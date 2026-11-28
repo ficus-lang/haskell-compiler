@@ -1,0 +1,113 @@
+module Native
+  ( ccParser
+  , cPathFor
+  , precheck
+  , compile
+  , ccFlags
+  )
+  where
+
+-- DX0: native executables. `make --output=NAME` (no extension) writes the generated C to elm-stuff/ficus-native/NAME.c and runs
+-- the system C compiler on it. The generated C carries its whole runtime (Ficus.Mono.CRuntime embeds runtime/*.h), so no
+-- include directory is needed. The compiler is `--cc=PROG`, else $CC, else `cc`; either may hold words ("ccache gcc").
+
+import qualified Control.Exception as E
+import qualified Data.List as List
+import qualified System.Directory as Dir
+import qualified System.Environment as Env
+import qualified System.Exit as Exit
+import qualified System.FilePath as FP
+import qualified System.Process as Proc
+
+import Terminal (Parser(..))
+
+
+ccParser :: Parser String
+ccParser =
+  Parser
+    { _singular = "C compiler"
+    , _plural = "C compilers"
+    , _parser = Just
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["gcc", "clang", "tcc"]
+    }
+
+
+-- | where the C of executable `exe` is written, relative to the project root: elm-stuff/ficus-native/<file name>.c
+cPathFor :: FilePath -> FilePath
+cPathFor exe =
+  "elm-stuff" FP.</> "ficus-native" FP.</> (FP.takeFileName exe FP.<.> "c")
+
+
+-- | the flags of the recipe of targets/run_all.py and the gates, without the warning flags (those are for the tests):
+-- C99, no contraction of floating point (output must equal JavaScript's), -O2, or -O0 -g with --debug
+ccFlags :: Bool -> [String]
+ccFlags debug =
+  ["-std=c99", "-ffp-contract=off"] ++ (if debug then ["-O0", "-g"] else ["-O2"])
+
+
+-- | the C compiler, its extra words and where the name came from
+resolve :: Maybe String -> IO (String, [String], String)
+resolve flag =
+  case fmap words flag of
+    Just (p : more) -> return (p, more, "--cc")
+    _ ->
+      do  env <- Env.lookupEnv "CC"
+          case fmap words env of
+            Just (p : more) -> return (p, more, "CC")
+            _ -> return ("cc", [], "the default")
+
+
+-- | Nothing when the C compiler is there, else the report (in the "@@ TITLE" form of Exit.MakeFicus)
+precheck :: Maybe String -> FilePath -> IO (Maybe String)
+precheck flag exe =
+  do  (prog, _, from) <- resolve flag
+      found <- findProg prog
+      return $
+        case found of
+          Just _ -> Nothing
+          Nothing -> Just (noCompiler prog from exe)
+
+
+findProg :: String -> IO (Maybe FilePath)
+findProg prog
+  | FP.pathSeparator `elem` prog =
+      do  there <- Dir.doesFileExist prog
+          ok <- if there then Dir.executable <$> Dir.getPermissions prog else return False
+          return (if ok then Just prog else Nothing)
+  | otherwise = Dir.findExecutable prog
+
+
+noCompiler :: String -> String -> FilePath -> String
+noCompiler prog from exe =
+  "@@ NO C COMPILER\n"
+    ++ "I need a C compiler to make the executable " ++ exe ++ ", but I cannot find `" ++ prog ++ "` ("
+    ++ (case from of { "--cc" -> "given with --cc"; "CC" -> "from the CC environment variable"; _ -> "the default" }) ++ ").\n"
+    ++ "\n"
+    ++ "Install gcc, clang or tcc, or name the compiler with --cc=PROG or CC=PROG."
+
+
+-- | run the C compiler on `cFile`, writing `exe`; its own messages go to the terminal. Left = the report
+compile :: Maybe String -> Bool -> FilePath -> FilePath -> IO (Either String ())
+compile flag debug cFile exe =
+  do  (prog, more, from) <- resolve flag
+      let args = more ++ ccFlags debug ++ [cFile, "-o", exe, "-lm"]
+      Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
+      result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
+      return $
+        case result of
+          Left e ->
+            let _ = e :: E.IOException in Left (noCompiler prog from exe)
+          Right Exit.ExitSuccess ->
+            Right ()
+          Right (Exit.ExitFailure n) ->
+            Left ( "@@ C COMPILER FAILED\n"
+                   ++ "The C compiler failed (exit code " ++ show n ++ ") on the generated C, so there is no executable " ++ exe ++ ".\n"
+                   ++ "\n"
+                   ++ "The command was:\n"
+                   ++ "\n"
+                   ++ "    " ++ List.unwords (prog : args) ++ "\n"
+                   ++ "\n"
+                   ++ "The C that Ficus generates should always compile, so this is probably a bug in Ficus (or a C compiler\n"
+                   ++ "that does not accept C99)."
+                 )

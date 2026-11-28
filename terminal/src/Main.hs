@@ -9,6 +9,7 @@ import Prelude hiding (init)
 import qualified Data.List as List
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 import Text.Read (readMaybe)
+import qualified System.Environment as Env
 
 import qualified Elm.Version as V
 import Terminal
@@ -18,10 +19,13 @@ import qualified Bump
 import qualified Develop
 import qualified Diff
 import qualified Init
+import qualified InitFiles
 import qualified Install
 import qualified Make
+import qualified Native
 import qualified Publish
 import qualified Repl
+import qualified Run
 
 
 
@@ -30,11 +34,22 @@ import qualified Repl
 
 main :: IO ()
 main =
+  -- DX0: the arguments of `run` after `--` are the program's, not ours
+  do  argStrings <- Env.getArgs
+      let (ours, progArgs) = case argStrings of
+                               "run" : rest -> let (before, after) = Run.splitArgs rest in ("run" : before, after)
+                               _ -> (argStrings, [])
+      Env.withArgs ours (commands progArgs)
+
+
+commands :: [String] -> IO ()
+commands progArgs =
   Terminal.app intro outro
     [ repl
     , init
     , reactor
     , make
+    , run progArgs
     , install
     , bump
     , diff
@@ -84,9 +99,14 @@ init =
     example =
       reflow
         "It will ask permission to create an elm.json file, the one thing common\
-        \ to all Elm projects. It also provides a link explaining what to do from there."
+        \ to all Elm projects. It also provides a link explaining what to do from there.\
+        \ Ficus: an application also gets src/Main.fic, a small working program, and a .gitignore."
+
+    initFlags =
+      flags InitFiles.Flags
+        |-- onOff "package" "Ficus: start a package (elm.json of type package, depending on elm/core) instead of an application."
   in
-  Terminal.Command "init" (Common summary) details example noArgs noFlags Init.run
+  Terminal.Command "init" (Common summary) details example noArgs initFlags Init.run
 
 
 
@@ -196,8 +216,41 @@ make =
         |-- flag "docs" Make.docsFile "Generate a JSON file of documentation for a package. Eventually it will be possible to preview docs with `reactor` because it is quite hard to deal with these JSON files directly."
         |-- onOff "rc" "Ficus: with --output=x.c, count references (dup/drop, stage iv). This is the default."
         |-- onOff "no-rc" "Ficus: with --output=x.c, do not count references: the program never frees (the oracle of the counted build)."
+        |-- flag "cc" Native.ccParser "Ficus: the C compiler for --output=NAME (an executable: a name without an extension). The default is $CC, else cc. With --debug the executable is built with -O0 -g instead of -O2."
   in
   Terminal.Command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
+
+
+
+-- RUN (DX0)
+
+
+run :: [String] -> Terminal.Command
+run progArgs =
+  let
+    summary =
+      "Ficus: build a program to a native executable and run it. Arguments\
+      \ after -- go to the program."
+
+    details =
+      "The `run` command builds a temporary native executable and runs it:"
+
+    example =
+      stack
+        [ P.indent 4 $ P.green "ficus run src/Main.fic -- some arguments"
+        , reflow
+            "The executable is built as `make --output=NAME` builds it, with the C compiler\
+            \ of $CC (else cc) or --cc=PROG, and removed afterwards. The exit code is the\
+            \ program's. The arguments after -- are the program's, and also its flags\
+            \ (FIC_FLAGS) as a JSON list of strings."
+        ]
+
+    runFlags =
+      flags Run.Flags
+        |-- onOff "debug" "Build with -O0 -g instead of -O2."
+        |-- flag "cc" Native.ccParser "The C compiler. The default is $CC, else cc."
+  in
+  Terminal.Command "run" (Common summary) details example (require1 id elmFile) runFlags (Run.run progArgs)
 
 
 

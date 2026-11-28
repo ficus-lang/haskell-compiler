@@ -7,7 +7,7 @@ finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (bi
 `nq/jobs/<timestamp>-NAME.job` (shell key=value). Refused when HEAD is not COMMIT, tracked files are changed
 (untracked files are allowed), a step is unknown, or NAME is already pending. A STEP is
 
-- `build`: `cabal -j1 build exe:elm --ghc-options="+RTS -M6g -RTS"` in the worktree (GHC itself runs -j1, no `-j`
+- `build`: `cabal -j1 build exe:ficus --ghc-options="+RTS -M6g -RTS"` in the worktree (`exe:elm` in a worktree from before DX0: run.sh reads elm.cabal) (GHC itself runs -j1, no `-j`
   in elm.cabal); writes only the ignored `dist-newstyle`; the binary is copied to `nq/bin` and used by later gate steps;
 - a step name of the worktree's `ficus-tests/gates.sh` (`attach`, `types`, ... `summary`); needs `build` or `BIN`
   (a name in `bin/` or an absolute path). Consecutive gate steps run as one gates.sh run, generated from gates.sh

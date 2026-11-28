@@ -19,7 +19,8 @@ license: BSD-3-Clause
 license-file: LICENSE
 
 
-executable elm
+-- DX0: the executable users type is `ficus` (the copies in bin/ stay elmfic<X>; nq/run.sh builds either name)
+executable ficus
     ghc-options: -O2 -rtsopts -threaded "-with-rtsopts=-N -qg -A64m" -Wall -Werror
         -- add -eventlog for (elm make src/Main.elm +RTS -l; threadscope elm.eventlog)
         -- https://www.oreilly.com/library/view/parallel-and-concurrent/9781449335939/
@@ -74,10 +75,13 @@ executable elm
         Develop
         Diff
         Init
+        InitFiles
         Install
         Make
+        Native
         Publish
         Repl
+        Run
 
         -- terminal args
         Terminal
