@@ -50,6 +50,7 @@ import qualified Ficus.Mono.Spec as Spec
 import qualified File
 import qualified Generate
 import qualified Generate.Html as Html
+import qualified Native
 import qualified Reporting
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
@@ -81,6 +82,7 @@ data Flags =
     , _docs :: Maybe FilePath
     , _rc :: Bool                -- Ficus: --output=x.c with reference counting (stage iv, `--rc`)
     , _noRc :: Bool              -- Ficus: --output=x.c without counts (`--no-rc`): the permanent oracle
+    , _cc :: Maybe String        -- DX0: the C compiler of `--output=NAME` (Native: else $CC, else cc)
     }
 
 
@@ -94,6 +96,8 @@ data Output
   | Html FilePath
   | C FilePath                 -- the dump of the optimized graph (milestone 1), `--output=x.optc`
   | FicC FilePath              -- the generated C of the specializer (stage iii), `--output=x.c`
+  | Exe FilePath Bool          -- DX0: an executable (`--output=NAME`, no extension): the C of FicC, then the C compiler (Native);
+                               -- False: no line `Main ───> NAME` at the end (`ficus run`: NAME is a temporary file)
   | Types FilePath
   | Mono FilePath
   | DevNull
@@ -111,17 +115,22 @@ type Task a = Task.Task Exit.Make a
 
 
 run :: [FilePath] -> Flags -> IO ()
-run paths flags@(Flags _ _ _ report _ _ _) =
+run paths flags@(Flags _ _ maybeOutput report _ _ _ ccFlag) =
   do  style <- getStyle report
       maybeRoot <- R.findRoot
+      -- DX0: no C compiler is reported before anything is built
+      ccProblem <- case maybeOutput of
+                     Just (Exe exe _) -> Native.precheck ccFlag exe
+                     _ -> return Nothing
       Reporting.attemptWithStyle style Exit.makeToReport $
-        case maybeRoot of
-          Just root -> runHelp root paths style flags
-          Nothing   -> return $ Left $ Exit.MakeNoOutline
+        case (ccProblem, maybeRoot) of
+          (Just problem, _) -> return $ Left $ Exit.MakeFicus [problem]
+          (Nothing, Just root) -> runHelp root paths style flags
+          (Nothing, Nothing) -> return $ Left $ Exit.MakeNoOutline
 
 
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Flags -> IO (Either Exit.Make ())
-runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _) =
+runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
   do  let elmJsonPath = R.toAbsolutePath root (R.Relative "elm.json")
       setting <- CorePackages.readSetting elmJsonPath
@@ -130,12 +139,13 @@ runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _) =
       case maybeOutput of
         Just (Mono _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
         Just (FicC _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
+        Just (Exe _ _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
         _ -> return ()
       runLocked root paths style flags
 
 
 runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Flags -> IO (Either Exit.Make ())
-runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag noRcFlag) =
+runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag noRcFlag ccFlag) =
   let rcMode = not noRcFlag && (rcFlag || rcDefault) in
   R.withRootLock root $ \writer stuff ->
   Task.run $
@@ -144,6 +154,7 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
         Just (Types _) -> Task.io (Flags.setTypedOutput True)
         Just (Mono _)  -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
         Just (FicC _)  -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
+        Just (Exe _ _) -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
         _              -> return ()
       -- Ficus (FIX2): the overlay is written, and its directory made known (Flags.setExtraSrcDir), before the dependencies are built, so
       -- that a package that imports the core `Vector` finds it (Details.crawlModule)
@@ -151,6 +162,7 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
         case (paths, maybeOutput) of
           (_ : _, Just (Mono _)) -> Task.io (writeOverlay root)
           (_ : _, Just (FicC _)) -> Task.io (writeOverlay root)
+          (_ : _, Just (Exe _ _)) -> Task.io (writeOverlay root)
           -- T1a-2: a build to JavaScript gets the Concurrent overlay alone (the JavaScript reference of the C run time)
           (_ : _, _) -> Task.io (writeConcOverlay root)
           _ -> return []
@@ -203,8 +215,8 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                       let program = if null mods then Nothing else Spec.specialize mods (Marks.computeWith (MonoMembers.exactRoots mods) facts)
                       generate writer style target (B.stringUtf8 (unlines (Print.renderProgram facts program))) (Build.getRootNames artifacts)
 
-                Just (FicC target) ->
-                  -- Ficus stage (iii): specialize, then generate C
+                Just out | Just (target, maybeExe) <- cOutput root out ->
+                  -- Ficus stage (iii): specialize, then generate C (DX0: and for an executable, run the C compiler on it)
                   do  facts <- Task.io Facts.takeAll
                       mods <- Task.io Modules.takeAll
                       case Spec.specialize mods (Marks.computeWith (MonoMembers.exactRoots mods) facts) of
@@ -295,12 +307,22 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                                   case CGen.generateWith order rcMode program' of
                                     Left errs -> failWith errs
                                     Right text ->
-                                      do  generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)
+                                      do  case maybeExe of
+                                            Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)
+                                            Just _ -> Task.io (Dir.createDirectoryIfMissing True (FP.takeDirectory target) >> File.writeBuilder writer target (B.stringUtf8 text))
                                           -- E3a (D2): the host's header `<Module>_ports.h` beside the C, for a program with ports or flags
                                           let mainName = case Build.getRootNames artifacts of { NE.List m _ -> Module.toChars m }
                                           case PortsHeader.portsHeader order mainName program' of
                                             Just h -> Task.io (writeFile (PortsHeader.portsHeaderPath target mainName) h)
                                             Nothing -> return ()
+                                          case maybeExe of
+                                            Nothing -> return ()
+                                            Just (exe, shown) ->
+                                              do  compiled <- Task.io (Native.compile ccFlag debug target exe)
+                                                  case compiled of
+                                                    Left problem -> failWith [problem]
+                                                    Right () | shown -> Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) exe)
+                                                    Right () -> return ()
 
                 Just (C target) ->
                   case getNoMains artifacts of
@@ -315,6 +337,19 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                   do  name <- hasOneMain artifacts
                       builder <- toBuilder stuff details desiredMode artifacts
                       generate writer style target (Html.sandwich name builder) (NE.List name [])
+
+                Just _ ->
+                  return ()     -- not reached: FicC and Exe are the C outputs of cOutput above
+
+
+
+-- | DX0: the C file of a C output, and the executable to make of it (Native.cPathFor: elm-stuff/ficus-native/NAME.c)
+cOutput :: R.Root -> Output -> Maybe (FilePath, Maybe (FilePath, Bool))
+cOutput root out =
+  case out of
+    FicC target -> Just (target, Nothing)
+    Exe exe shown -> Just (R.toAbsolutePath root (R.Relative (Native.cPathFor exe)), Just (exe, shown))
+    _ -> Nothing
 
 
 
@@ -568,7 +603,7 @@ output =
     , _plural = "output files"
     , _parser = parseOutput
     , _suggest = \_ -> return []
-    , _examples = \_ -> return [ "elm.js", "index.html", "x.c", "/dev/null" ]
+    , _examples = \_ -> return [ "elm.js", "index.html", "x.c", "hello", "/dev/null" ]
     }
 
 
@@ -581,6 +616,7 @@ parseOutput name
   | hasExt ".c"    name = Just (FicC name)
   | hasExt ".types" name = Just (Types name)
   | hasExt ".mono" name = Just (Mono name)
+  | null (FP.takeExtension name) && not (null (FP.takeFileName name)) = Just (Exe name True)     -- DX0: no extension
   | otherwise           = Nothing
 
 

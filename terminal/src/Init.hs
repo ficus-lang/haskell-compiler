@@ -7,16 +7,13 @@ module Init
 
 import Prelude hiding (init)
 import qualified Data.Map as Map
-import qualified Data.NonEmptyList as NE
 import qualified System.Directory as Dir
 
 import qualified File
 
 import qualified Deps.Solver as Solver
-import qualified Elm.Constraint as Con
 import qualified Elm.Outline as Outline
-import qualified Elm.Package as Pkg
-import qualified Elm.Version as V
+import qualified InitFiles
 import qualified Reporting
 import qualified Reporting.Doc as D
 import qualified Reporting.Exit as Exit
@@ -27,8 +24,8 @@ import qualified Root as R
 -- RUN
 
 
-run :: () -> () -> IO ()
-run () () =
+run :: () -> InitFiles.Flags -> IO ()
+run () flags =
   Reporting.attempt Exit.initToReport $
   do  exists <- Dir.doesFileExist "elm.json"
       if exists
@@ -36,7 +33,7 @@ run () () =
         else
           do  approved <- Reporting.ask question
               if approved
-                then init
+                then init flags
                 else
                   do  putStrLn "Okay, I did not make any changes!"
                       return (Right ())
@@ -66,8 +63,8 @@ question =
 -- INIT
 
 
-init :: IO (Either Exit.Init ())
-init =
+init :: InitFiles.Flags -> IO (Either Exit.Init ())
+init flags =
   do  eitherEnv <- Solver.initEnv
       case eitherEnv of
         Left problem ->
@@ -94,16 +91,10 @@ init =
                   do  File.withWriter $ \writer ->
                         do  root <- R.pwd
                             Dir.createDirectoryIfMissing True (R.src root)
-                            Outline.write writer root $ Outline.App $
-                              Outline.AppOutline V.compiler (NE.List (R.Relative "src") []) directs indirects Map.empty Map.empty
-                      putStrLn "Okay, I created it. Now read that link!"
+                            Outline.write writer root (InitFiles.outline flags directs indirects)
+                      -- DX0: src/Main.fic and .gitignore of an application (InitFiles)
+                      written <- InitFiles.writeStarter flags "."
+                      putStrLn ("Okay, I created " ++ concatMap (\f -> f ++ ", ") written ++ "elm.json. Now read that link!")
                       return (Right ())
-
-
-defaults :: Map.Map Pkg.Name Con.Constraint
-defaults =
-  Map.fromList
-    [ (Pkg.core, Con.anything)
-    , (Pkg.browser, Con.anything)
-    , (Pkg.html, Con.anything)
-    ]
+  where
+    defaults = InitFiles.defaults flags
