@@ -9,6 +9,7 @@ import argparse, os, subprocess, sys, tempfile, shutil, re
 
 here = os.path.dirname(os.path.abspath(__file__))
 ws = os.path.abspath(os.path.join(here, "../../.."))
+sys.path.insert(0, os.path.join(here, "..")); import safepath  # noqa: E402
 sys.path.insert(0, here)
 import bigint_cases
 
@@ -24,7 +25,7 @@ def safe(cmd, env=None, mem="3G", t="300"):
     e = {"SAFE_MEM": mem, "SAFE_TIMEOUT": t}
     if env:
         e.update(env)
-    return sh([ws + "/tools/safe"] + cmd, env=e, timeout=int(t) + 30)
+    return sh([safepath.safe()] + cmd, env=e, timeout=int(t) + 30)
 
 
 def parse_out(text):

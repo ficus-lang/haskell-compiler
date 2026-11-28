@@ -35,6 +35,13 @@ def run(cmd, **kw):
     return subprocess.run(cmd, capture_output=True, **kw)
 
 
+
+# R1 gates: the reference binaries were built before the rename Ficcus -> Ficus (rename/rename.sh), which changed comments and
+# names in the C text; the reference's text is compared with those names renamed (all cases). A no-op for a reference built after R1.
+def r1_names(t):
+    return None if t is None else t.replace("Ficcus", "Ficus").replace("ficcus", "ficus").replace("FICCUS", "FICUS")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--ref"); ap.add_argument("--elm-home", required=True)
@@ -148,6 +155,7 @@ def main():
                         if os.path.exists(o): os.remove(o)
                         p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home))
                         texts.append(open(o).read() if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
+                    texts[0] = r1_names(texts[0])
                     if texts[0] == texts[1] and not texts[0].startswith("COMPILE FAILED"): same += 1
                     elif texts[0] == texts[1]: same += 1; print("note %s/%s %s: both refuse (same message)" % (d, m, flag))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))

@@ -59,6 +59,12 @@ def sections(text):
 TEMP = re.compile(r"(?<![.>\w])(old_upd|arr|bf|bo|bp|cv|fv|iv|ix|jr|ok|po|pv|pw|rest|rn|rp|rv|sb|sh|tail|todo|upd|uv|vg|vx|a|c|h|k|l|m|o|s|t|u)(\d+)\b")
 
 
+# R1 gates: the reference binaries were built before the rename Ficcus -> Ficus (rename/rename.sh), which changed comments and
+# names in the C text; the reference's text is compared with those names renamed (all cases). A no-op for a reference built after R1.
+def r1_names(t):
+    return None if t is None else t.replace("Ficcus", "Ficus").replace("ficcus", "ficus").replace("FICCUS", "FICUS")
+
+
 def normal(t):
     seen = {}
     return TEMP.sub(lambda m: m.group(1) + "#" + str(seen.setdefault(m.group(0), len(seen))), t)
@@ -83,7 +89,7 @@ def main():
         for label, env, flags in (("nosplit --rc", {"FICUS_NO_LEAFSPLIT": "1"}, ["--rc"]), ("nosplit --no-rc", {"FICUS_NO_LEAFSPLIT": "1"}, ["--no-rc"]),
                                   ("split --no-rc", {}, ["--no-rc"])):
             new, err = compile_c(elm, a.elm_home, src, flags, env, tmp)
-            old, err2 = compile_c(ref, a.elm_home, src, flags, {}, tmp)
+            old, err2 = compile_c(ref, a.elm_home, src, flags, {}, tmp); old = r1_names(old)
             if new is None or old is None:
                 print("FAIL %s %s: does not compile  %s" % (name, label, (err + err2)[-300:])); bad += 1; continue
             same = new == old
@@ -91,7 +97,7 @@ def main():
             bad += 0 if same else 1
         # 3: the split on, --rc: per function
         new, err = compile_c(elm, a.elm_home, src, ["--rc"], {"FICUS_SPLIT_STATS": "1"}, tmp)
-        old, err2 = compile_c(ref, a.elm_home, src, ["--rc"], {}, tmp)
+        old, err2 = compile_c(ref, a.elm_home, src, ["--rc"], {}, tmp); old = r1_names(old)
         if new is None or old is None:
             print("FAIL %s split --rc: does not compile  %s" % (name, (err + err2)[-300:])); bad += 1; continue
         split = {}
