@@ -67,8 +67,8 @@ toReport source (Error region name unimportedModules problem) =
                   Nothing | Module.toChars name `elem` sizedModuleNames ->
                     D.toSimpleHint $
                       "`" ++ Module.toChars name ++ "` is a Ficus module for builds to C (`elm make Main.elm --output=main.c`).\
-                      \ The JavaScript output does not support the sized integers and `Float32` (yet), so this program cannot be\
-                      \ compiled to JavaScript."
+                      \ The JavaScript output does not support the 64 bit integers `Int64` and `Word64` (yet), so this program\
+                      \ cannot be compiled to JavaScript."
 
                   Nothing ->
                     D.toSimpleHint $
@@ -169,7 +169,7 @@ toSuggestions name unimportedModules =
     Suggest.sort (Module.toChars name) Module.toChars (Set.toList unimportedModules)
 
 
--- | the modules of the sized integers and Float32 (overlay/Int8.elm ...; Ficus.Mono.Sized): not in builds to JavaScript
+-- | the sized integer modules that builds to JavaScript do not have yet (JS-a: Int8 .. Word32, Float32, Float64 are in Ficus.JsOverlay)
 sizedModuleNames :: [String]
 sizedModuleNames =
-  ["Int8", "Int16", "Int32", "Int64", "Word8", "Word16", "Word32", "Word64", "Float32", "Float64"]
+  ["Int64", "Word64"]

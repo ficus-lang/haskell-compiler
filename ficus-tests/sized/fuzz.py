@@ -24,6 +24,11 @@ def lit(t, v):
     v = t.toint(v) if not t.isfloat else v
     return str(v) if v >= 0 else "(%d)" % v
 
+# MEMBERS (JS-a, ficus-tests/jsc): the operations are written as the type's members and functions called by name (`Word8.add a b`,
+# `Word8.compare`), literals through `fromInt`, and `Int` stays below 2^53: no operator, `compare` or `max` at a sized type, which the
+# JavaScript output cannot compile before the elaboration of slice JS-d. Off by default (the C gate's programs are unchanged).
+MEMBERS = False
+
 def gen_int(rng, t, depth, vars):
     M = t.name
     if depth == 0 or rng.random() < 0.2:
@@ -31,8 +36,9 @@ def gen_int(rng, t, depth, vars):
             n, v = rng.choice(vars); return n, v
         v = rng.choice([rng.choice(boundary(t)), t.wrap(rng.getrandbits(64))])
         if t.name == "Word64" and v >= 1 << 63: v = v >> 1                   # a literal is an Int
-        return lit(t, v), v
+        return ("(%s.fromInt %s)" % (M, lit(t, v)) if MEMBERS else lit(t, v)), v
     sub = lambda: gen_int(rng, t, depth - 1, vars)
+    if MEMBERS: return gen_int_members(rng, t, sub)
     op = rng.choice(["add", "sub", "mul", "pow", "idiv", "mod", "rem", "and", "or", "xor", "neg", "abs", "not", "shl", "shr", "if", "max", "min", "conv", "pop", "cmpn"])
     if op in ("add", "sub", "mul", "idiv"):
         (a, x), (b, y) = sub(), sub()
@@ -71,6 +77,38 @@ def gen_int(rng, t, depth, vars):
     (a, x), (b, y), (c, z) = sub(), sub(), sub()
     return "(if compare (id%s %s) %s == LT then %s else %s)" % (M, a, b, c, b), z if x < y else y
 
+def gen_int_members(rng, t, sub):
+    M = t.name
+    op = rng.choice(["add", "sub", "mul", "pow", "idiv", "mod", "rem", "and", "or", "xor", "neg", "abs", "not", "shl", "shr", "if", "max", "min", "conv", "pop", "cmpn"])
+    if op in ("add", "sub", "mul", "pow", "idiv", "mod", "rem"):               # `mod m x` is `modBy m x`, `rem m x` is `remainderBy m x`
+        (a, x), (b, y) = sub(), sub()
+        return "(%s.%s %s %s)" % (M, op, a, b), getattr(t, op)(x, y)
+    if op in ("and", "or", "xor"):
+        (a, x), (b, y) = sub(), sub()
+        return "(%s.%s %s %s)" % (M, op, a, b), getattr(t, op + "_" if op != "xor" else "xor")(x, y)
+    if op in ("neg", "abs"): a, x = sub(); return "(%s.%s %s)" % (M, op, a), getattr(t, op)(x)
+    if op == "not": a, x = sub(); return "(%s.complement %s)" % (M, a), t.complement(x)
+    if op in ("shl", "shr"):
+        a, x = sub(); n = rng.randint(-3, t.bits + 5)
+        return "(%s.%s (%d) %s)" % (M, "shiftLeftBy" if op == "shl" else "shiftRightBy", n, a), (t.shl if op == "shl" else t.shr)(n, x)
+    if op in ("max", "min"):                                                 # Basics.max a b = if a > b then a else b
+        (a, x), (b, y) = sub(), sub()
+        return "(if %s.compare %s %s == %s then %s else %s)" % (M, a, b, "GT" if op == "max" else "LT", a, b), (max if op == "max" else min)(x, y)
+    if op == "conv":                                                         # through Int, below 2^53 (Int is a double on JavaScript)
+        a, x = sub(); k = rng.choice([1, 3, 255, 65537, -7]); w = t.toint(x)
+        return "(%s.fromInt (%s.toInt %s * %d + 1))" % (M, M, a, k), t.fromint(wrap64(w * k + 1))
+    if op == "pop":
+        a, x = sub()
+        return "(%s.fromInt (%s.popCount %s))" % (M, M, a), t.fromint(t.popcount(x))
+    if op == "cmpn":
+        (a, x), (b, y), (c, z), (d, w) = sub(), sub(), sub(), sub()
+        cmp = rng.choice(["<", "<=", ">", ">=", "==", "/="])
+        res = {"<": x < y, "<=": x <= y, ">": x > y, ">=": x >= y, "==": x == y, "/=": x != y}[cmp]
+        test = {"<": "== LT", "<=": "/= GT", ">": "== GT", ">=": "/= LT", "==": "== EQ", "/=": "/= EQ"}[cmp]
+        return "(if %s.compare (id%s %s) %s %s then %s else %s)" % (M, M, a, b, test, c, d), z if res else w
+    (a, x), (b, y), (c, z) = sub(), sub(), sub()
+    return "(if %s.compare (id%s %s) %s == LT then %s else %s)" % (M, M, a, b, c, b), z if x < y else y
+
 def gen_f32(rng, depth, vars):
     t = BY_NAME["Float32"]
     if depth == 0 or rng.random() < 0.2:
@@ -81,6 +119,14 @@ def gen_f32(rng, depth, vars):
         return "(Float32.fromFloat %s)" % repr(float(v)).replace("e+", "e"), v
     sub = lambda: gen_f32(rng, depth - 1, vars)
     op = rng.choice(["add", "sub", "mul", "div", "neg", "abs", "conv", "int"])
+    if MEMBERS:
+        if op in ("add", "sub", "mul", "div"):
+            (a, x), (b, y) = sub(), sub()
+            return "(Float32.%s %s %s)" % (op, a, b), getattr(t, op)(x, y)
+        if op in ("neg", "abs"): a, x = sub(); return "(Float32.%s %s)" % (op, a), getattr(t, op)(x)
+        if op == "int":
+            n = rng.choice([1, 7, -3, 16777217, 123456789]); a, x = sub()
+            return "(Float32.add %s (Float32.fromInt (%d)))" % (a, n), t.add(x, t.fromint(n))
     if op in ("add", "sub", "mul", "div"):
         (a, x), (b, y) = sub(), sub()
         sym = {"add": "+", "sub": "-", "mul": "*", "div": "/"}[op]
@@ -92,10 +138,11 @@ def gen_f32(rng, depth, vars):
     a, x = sub()
     return "(%s + Float32.fromInt %d)" % (a, n), t.add(x, t.fromint(n))
 
-def program(seed):
+def program(seed, types=None):
+    """the program of a seed and its expected lines; `types`: the type names to cover (default all)"""
     rng = random.Random(seed)
     lines_elm, expected, defs, imports = [], [], [], []
-    for t in INTS + [BY_NAME["Float32"]]:
+    for t in [t for t in INTS + [BY_NAME["Float32"]] if types is None or t.name in types]:
         M = t.name
         imports.append("import %s exposing (%s)" % (M, M))
         defs.append("id%s : %s -> %s\nid%s x =\n    x\n" % (M, M, M, M))

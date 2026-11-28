@@ -38,6 +38,7 @@ import qualified Ficus.Mono.Marks as Marks
 import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.Print as Print
 import qualified Ficus.Mono.PortsHeader as PortsHeader
 import qualified Ficus.Mono.Rc as Rc
@@ -151,8 +152,8 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
         case (paths, maybeOutput) of
           (_ : _, Just (Mono _)) -> Task.io (writeOverlay root)
           (_ : _, Just (FicC _)) -> Task.io (writeOverlay root)
-          -- T1a-2: a build to JavaScript gets the Concurrent overlay alone (the JavaScript reference of the C run time)
-          (_ : _, _) -> Task.io (writeConcOverlay root)
+          -- T1a-2, JS-a: a build to JavaScript gets the overlays that have JavaScript kernels (Ficus.JsOverlay)
+          (_ : _, _) -> Task.io (writeJsOverlays root)
           _ -> return []
       details <- Task.eio Exit.MakeBadDetails (Details.load writer style root stuff)
       case paths of
@@ -368,18 +369,22 @@ writeOverlay root =
       return (file : sortFile : parserFiles ++ randomFiles ++ timeFiles ++ jsonFiles ++ bytesFiles ++ regexFiles)
 
 
--- | T1a-2: for a build to JavaScript, `elm-stuff/ficus-overlay-js/Concurrent.elm` is the only overlay module (Ficus.Mono.Concurrent); it
--- is not a root, so a program that does not import it is generated exactly as before
-writeConcOverlay :: R.Root -> IO [FilePath]
-writeConcOverlay root =
+-- | T1a-2, JS-a: for a build to JavaScript, the modules of Ficus.JsOverlay (Concurrent, the sized integers up to 32 bits, Float32,
+-- Float64) are written to `elm-stuff/ficus-overlay-js/`; they are not roots, so a program that imports none of them is generated
+-- exactly as before
+writeJsOverlays :: R.Root -> IO [FilePath]
+writeJsOverlays root =
   do  let dir = R.toAbsolutePath root (R.Relative "elm-stuff/ficus-overlay-js")
       Dir.createDirectoryIfMissing True dir
-      let file = dir FP.</> Conc.concFileName
-      old <- Dir.doesFileExist file
-      same <- if old then (== Conc.concSource) <$> readFileStrict file else return False
-      if same then return () else writeFile file Conc.concSource
+      mapM_ (writeIfChanged dir) JsO.jsOverlays
       Flags.setExtraSrcDir (Just dir)
       return []
+  where
+    writeIfChanged dir o =
+      do  let file = dir FP.</> JsO.joFile o
+          old <- Dir.doesFileExist file
+          same <- if old then (== JsO.joSource o) <$> readFileStrict file else return False
+          if same then return () else writeFile file (JsO.joSource o)
 
 
 -- | does a source directory of elm.json hold a module named `Vector` (`Vector.elm` or `Vector.fic`)?

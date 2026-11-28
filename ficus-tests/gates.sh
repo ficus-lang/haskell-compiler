@@ -33,6 +33,8 @@ step stringdiff; TMPDIR=$S python3 $R/ficus-tests/stringdiff.py --elm $B --safe 
 step types;    (cd tests/types && python3 typetests.py --elm $B --compare results/baseline.json > $G/types.txt 2>&1); tail -4 $G/types.txt
 step jsid;     $R/ficus-tests/jsid.sh $W/bin/elm0193 $B $S/jh $S/jw > $G/jsid.txt 2>&1; tail -2 $G/jsid.txt
 H=$(fresh ex); 
+step jsc;      python3 $R/ficus-tests/jsc/run.py --elm $B -j 2 > $G/jsc.txt 2>&1; tail -1 $G/jsc.txt     # JS-a (docs/JS-FEATURES-DESIGN.md section 5): the same program to JavaScript and to C, stdout compared; sized members by name, 40 fuzz seeds, Float32 printing, edge values (expected: jsc: 46 cases, 45 same, 1 known, 0 differ, 0 js-refused, 0 c-refused)
+step jsc-identity; sh $R/ficus-tests/jsc/identity.sh $B > $G/jscid.txt 2>&1; grep -E "^(JS identity|apps JS identity|jsc identity|DIFF)" $G/jscid.txt     # JS-a: Elm-only programs byte identical to elm0193 and elmficR1 (jsid fixtures and corpus apps, dev and --optimize) (expected: 28 identical x2, apps 7 identical x2, all identical)
 step examples; (cd $R && python3 ficus-tests/examples.py --elm $B --safe $SAFE --elm-home $H > $G/ex1.txt 2>&1); grep -c "^ok" $G/ex1.txt; grep -E "FAIL" $G/ex1.txt | head
 step ex-dropall; (cd $R && FIC_DROP_ALL=1 python3 ficus-tests/examples.py --elm $B --safe $SAFE --elm-home $H > $G/ex2.txt 2>&1); grep -c "^ok" $G/ex2.txt; grep -E "FAIL" $G/ex2.txt | head
 step ex-rcsan; (cd $R && FICTEST_RC=1 FICTEST_SAN=1 python3 ficus-tests/examples.py --elm $B --safe $SAFE --elm-home $H > $G/ex3.txt 2>&1); grep -c "^ok" $G/ex3.txt; grep -E "FAIL" $G/ex3.txt | head

@@ -194,6 +194,7 @@ executable elm
         Ficus.Mono.Marks
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
+        Ficus.JsOverlay
         Ficus.Mono.Layout
         Ficus.Mono.Free
         Ficus.Mono.Reuse
