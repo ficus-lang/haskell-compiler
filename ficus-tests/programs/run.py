@@ -11,7 +11,8 @@ FIC_STATS live 0). Elm compatible programs also JS identity: NEW make X.elm vs e
 import argparse, os, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-SAFE = os.path.join(WS, "tools", "safe")
+sys.path.insert(0, os.path.join(HERE, "..")); import safepath  # noqa: E402
+SAFE = safepath.safe()
 RT = os.path.join(WS, "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL"]
 

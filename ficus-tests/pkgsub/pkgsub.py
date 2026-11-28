@@ -14,6 +14,7 @@ import argparse, os, re, subprocess, sys, tempfile, shutil
 
 here = os.path.dirname(os.path.abspath(__file__))
 ws = os.path.abspath(os.path.join(here, "../../.."))
+sys.path.insert(0, os.path.join(here, "..")); import safepath  # noqa: E402
 sys.path.insert(0, os.path.join(here, "../bigint"))
 import bigint_cases
 
@@ -49,7 +50,7 @@ def build_c(d, a):
     r2 = sh(["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-I", ws + "/targets/c", d + "/main.c", "-o", d + "/main", "-lm"])
     if r2.returncode != 0:
         return None, r2.stderr[-2500:]
-    p = sh([ws + "/tools/safe", d + "/main"], env={"SAFE_MEM": "3G", "SAFE_TIMEOUT": "300"})
+    p = sh([safepath.safe(), d + "/main"], env={"SAFE_MEM": "3G", "SAFE_TIMEOUT": "300"})
     return (r.stdout + r.stderr, keep(p.stdout + p.stderr), p.returncode), ""
 
 
@@ -58,7 +59,7 @@ def build_js(d, a):
     if r.returncode != 0:
         return None, r.stdout[-2500:] + r.stderr[-2500:]
     open(d + "/run.js", "w").write("const {Elm}=require('./main.js');Elm.Main.init();")
-    p = sh([ws + "/tools/safe", "node", d + "/run.js"], env={"SAFE_MEM": "6G", "SAFE_TIMEOUT": "600"})
+    p = sh([safepath.safe(), "node", d + "/run.js"], env={"SAFE_MEM": "6G", "SAFE_TIMEOUT": "600"})
     return (keep(p.stdout + p.stderr), p.returncode, open(d + "/main.js", "rb").read()), ""
 
 

@@ -12,7 +12,8 @@
 #   JOBS   parallel cases (default 1; only rcsan may use more, up to 4)
 here=$(cd "$(dirname "$0")/../.." && pwd)
 mode=$1; elm=$(realpath "$2"); home=$(realpath "$3"); work=$(realpath -m "$4"); shift 4
-[ -x "$here/tools/safe" ] || { echo "libsuite.sh: $here/tools/safe is missing: not running without the memory cap" >&2; exit 2; }
+SP_REPO=$(dirname "$0")/..; . "$(dirname "$0")/safepath.sh"     # R1 gates: $FICUS_SAFE, the repository's ficus-tools/safe, else the workspace's tools/safe
+[ -x "$SAFE" ] || { echo "libsuite.sh: no safe ($SAFE): not running without the memory cap" >&2; exit 2; }
 jobs=${JOBS:-1}
 case "$mode" in
   norc)    cmd="$here/tools/ficc-exe.sh {src} -o {out}"; export FICUS_FLAGS=--no-rc FICCUS_FLAGS=--no-rc; jobs=1 ;;
@@ -22,7 +23,10 @@ case "$mode" in
 esac
 root="$work/root"
 mkdir -p "$root/tests"
-[ -e "$root/tools" ] || ln -s "$here/tools" "$root/tools"
+# tools/ of the copy: links to the workspace's tools/ entries, and safe = the one found above (libtests.py looks for ../../tools/safe)
+[ -L "$root/tools" ] && rm "$root/tools"; mkdir -p "$root/tools"
+for f in "$here"/tools/*; do [ -e "$f" ] && ln -sfn "$f" "$root/tools/$(basename "$f")"; done
+ln -sfn "$SAFE" "$root/tools/safe"
 [ -e "$root/bin" ] || ln -s "$here/bin" "$root/bin"
 lib="$root/tests/lib-$mode-${CASES:-lib}"
 mkdir -p "$lib"

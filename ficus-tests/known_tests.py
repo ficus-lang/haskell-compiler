@@ -10,7 +10,8 @@ import argparse, os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RT = os.path.join(HERE, "..", "..", "targets", "c")
-SAFE = os.path.join(HERE, "..", "ficus-tools", "safe")
+sys.path.insert(0, HERE); import safepath  # noqa: E402
+SAFE = safepath.safe()
 SETTINGS = [("on+check", {"FICUS_KNOWN_CHECK": "1"}), ("off", {"FICUS_NO_KNOWN": "1"}),
             ("no-expand", {"FICUS_KNOWN_NO_EXPAND": "1"}), ("budget20", {"FICUS_KNOWN_BUDGET": "20", "FICUS_KNOWN_SPEC_BUDGET": "20", "FICUS_KNOWN_CHECK": "1"}),
             ("no-spec", {"FICUS_KNOWN_NO_SPEC": "1", "FICUS_KNOWN_CHECK": "1"}),
