@@ -28,7 +28,8 @@ def _find_root():
             d = os.path.dirname(d)
     return os.path.abspath(os.path.join(HERE, "..", ".."))
 ROOT = _find_root()
-SAFE = os.path.join(ROOT, "tools", "safe")
+sys.path.insert(0, os.path.join(HERE, "..")); import safepath  # noqa: E402
+SAFE = safepath.safe()
 CASES = os.path.join(HERE, "cases")
 TITLE_RE = re.compile(r"-- ([A-Z][A-Z0-9 '\-/]+?) -{10,}")
 RT = os.path.join(ROOT, "targets", "c")

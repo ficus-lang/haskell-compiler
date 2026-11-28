@@ -9,7 +9,8 @@ identical in both settings.
 import argparse, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 RT = os.path.join(HERE, "..", "..", "targets", "c")
-SAFE = os.path.join(HERE, "..", "ficus-tools", "safe")
+sys.path.insert(0, HERE); import safepath  # noqa: E402
+SAFE = safepath.safe()
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL", "-Wno-maybe-uninitialized"]
 EXPECT_WORKERS = {"known14": True, "known15": True, "known16": True, "known17": False}
 

@@ -20,6 +20,7 @@ def cap_memory():
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE); import safepath  # noqa: E402
 RUNALL = os.path.join(HERE, "runall")
 sys.path.insert(0, RUNALL)
 import run_all  # noqa: E402   (normalize_c, the output normalization of the suite)
@@ -81,7 +82,7 @@ def main():
             rc, so, se = sh([a.cc] + flags + [cfile, "-o", exe, "-lm"])
             if rc != 0: status = "BUILD-FAIL"; print(name, mode, se[-300:]); break
             if mode == "san":
-                rc, so, se = sh([os.path.join(ROOT, "tools", "safe"), exe], env=dict(os.environ, ASAN_OPTIONS="detect_leaks=1", SAFE_MEM="6G", SAFE_TIMEOUT="900"))
+                rc, so, se = sh([safepath.safe(), exe], env=dict(os.environ, ASAN_OPTIONS="detect_leaks=1", SAFE_MEM="6G", SAFE_TIMEOUT="900"))
             else:
                 rc, so, se = sh([exe], env=dict(os.environ), capped=True)
             if rc != 0 and mode == "norc":

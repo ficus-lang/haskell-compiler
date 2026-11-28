@@ -12,6 +12,7 @@ KEEP=${KEEP:-}
 LOCK=${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock; exec 9>"$LOCK"
 if ! flock -n 9; then echo "=== waiting for the gate lock $LOCK (another gate run) $(date +%T)"; flock 9; echo "=== gate lock taken $(date +%T)"; fi
 if [ -z "$S" ]; then S=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/gates.XXXXXX"); OWN=1; fi
+SP_REPO=$R; . $R/ficus-tests/safepath.sh     # R1 gates: SAFE = $FICUS_SAFE, $R/ficus-tools/safe, else $W/tools/safe
 B=$W/bin/${BIN:-elmficN1}; G=$S/gates; mkdir -p $G; cd $W
 cleanup() {
   if [ -n "$KEEP" ]; then echo "KEEP=1: $S kept ($(du -sh $S | cut -f1))"; return; fi
@@ -29,17 +30,17 @@ step derive;   python3 $R/ficus-tests/derive/derive.py --elm $B -j 2 > $G/derive
 step p1;       python3 $R/ficus-tests/p1/run.py --elm $B > $G/p1.txt 2>&1; tail -1 $G/p1.txt     # P1: extensible-record fields of custom types and derive over them (M2 lifted), Elm twins, --no-rc and --rc ASan+UBSan live 0 (expected: p1: 13 cases, 0 failed)
 step dx0;      BIN=$B REF=${DX0_REF:-$W/bin/elmficR1} bash $R/ficus-tests/dx0/run.sh > $G/dx0.txt 2>&1; tail -1 $G/dx0.txt     # DX0: ficus init / make --output=NAME / run / no C compiler, HTML and .c equal to elmficR1 (expected: dx0: 27 checks, 0 failed)
 step sized-fuzz; python3 $R/ficus-tests/sized/fuzz.py --elm $B --seeds 40 --first 1000 -j 2 > $G/sizedfuzz.txt 2>&1; tail -1 $G/sizedfuzz.txt     # SIZED: 40 seeds of the 200 (expected: 40 seeds, 0 differ)
-step stringdiff; TMPDIR=$S python3 $R/ficus-tests/stringdiff.py --elm $B --safe $W/tools/safe --elm-home $(fresh sd) --seeds 6 --cases 300 --san > $G/stringdiff.txt 2>&1; tail -1 $G/stringdiff.txt
+step stringdiff; TMPDIR=$S python3 $R/ficus-tests/stringdiff.py --elm $B --safe $SAFE --elm-home $(fresh sd) --seeds 6 --cases 300 --san > $G/stringdiff.txt 2>&1; tail -1 $G/stringdiff.txt
 step types;    (cd tests/types && python3 typetests.py --elm $B --compare results/baseline.json > $G/types.txt 2>&1); tail -4 $G/types.txt
 step jsid;     $R/ficus-tests/jsid.sh $W/bin/elm0193 $B $S/jh $S/jw > $G/jsid.txt 2>&1; tail -2 $G/jsid.txt
 H=$(fresh ex); 
-step examples; (cd $R && python3 ficus-tests/examples.py --elm $B --safe $W/tools/safe --elm-home $H > $G/ex1.txt 2>&1); grep -c "^ok" $G/ex1.txt; grep -E "FAIL" $G/ex1.txt | head
-step ex-dropall; (cd $R && FIC_DROP_ALL=1 python3 ficus-tests/examples.py --elm $B --safe $W/tools/safe --elm-home $H > $G/ex2.txt 2>&1); grep -c "^ok" $G/ex2.txt; grep -E "FAIL" $G/ex2.txt | head
-step ex-rcsan; (cd $R && FICTEST_RC=1 FICTEST_SAN=1 python3 ficus-tests/examples.py --elm $B --safe $W/tools/safe --elm-home $H > $G/ex3.txt 2>&1); grep -c "^ok" $G/ex3.txt; grep -E "FAIL" $G/ex3.txt | head
-step fbip;     python3 $R/ficus-tests/fbip_check.py --elm $B --elm-home $H --safe $W/tools/safe > $G/fbip.txt 2>&1; tail -2 $G/fbip.txt
+step examples; (cd $R && python3 ficus-tests/examples.py --elm $B --safe $SAFE --elm-home $H > $G/ex1.txt 2>&1); grep -c "^ok" $G/ex1.txt; grep -E "FAIL" $G/ex1.txt | head
+step ex-dropall; (cd $R && FIC_DROP_ALL=1 python3 ficus-tests/examples.py --elm $B --safe $SAFE --elm-home $H > $G/ex2.txt 2>&1); grep -c "^ok" $G/ex2.txt; grep -E "FAIL" $G/ex2.txt | head
+step ex-rcsan; (cd $R && FICTEST_RC=1 FICTEST_SAN=1 python3 ficus-tests/examples.py --elm $B --safe $SAFE --elm-home $H > $G/ex3.txt 2>&1); grep -c "^ok" $G/ex3.txt; grep -E "FAIL" $G/ex3.txt | head
+step fbip;     python3 $R/ficus-tests/fbip_check.py --elm $B --elm-home $H --safe $SAFE > $G/fbip.txt 2>&1; tail -2 $G/fbip.txt
 step effects-e2; python3 $R/ficus-tests/effects_e2.py --elm $B --elm-home $H > $G/effects2.txt 2>&1; tail -1 $G/effects2.txt     # E2 (docs/EFFECTS-CHECK.md steps 4 to 8): scheduler, timers, Random, ports, teardown against Elm 0.19.3 goldens (expected: effects_e2: all ok)
 step effects-e3; python3 $R/ficus-tests/effects_e3.py --elm $B --elm-home $H > $G/effects3.txt 2>&1; tail -1 $G/effects3.txt     # E3a/E3b (docs/E3-PORTS-DESIGN.md): host value API, Array payloads, error texts, re-entrancy, flags against Elm 0.19.3 goldens (expected: effects_e3: all ok)
-step t1a;      python3 $R/ficus-tests/t1a/run.py --elm $B --ref ${A3B_REF:-$W/bin/elmficA5c} --elm-home $H > $G/t1a.txt 2>&1; tail -1 $G/t1a.txt     # T1a-1 (docs/attach/T1A-NOTES.md): Concurrent on the E2 scheduler, 9 hand-reasoned cases --rc (O2, ASan+UBSan, DROP_ALL; live 0) and --no-rc, the JavaScript reference under node (C = JS), O6, seeded shuffle, C identity of effects3/e2review against A3B_REF (expected: t1a: all ok)
+step t1a;      python3 $R/ficus-tests/t1a/run.py --elm $B --ref ${T1A_REF:-$W/bin/elmficR0} --elm-home $H > $G/t1a.txt 2>&1; tail -1 $G/t1a.txt     # R1 gates: identity against elmficR0 (ficcus b79504a6, the base of R1 before the rename; names renamed in the reference text) unless T1A_REF. T1a-1 (docs/attach/T1A-NOTES.md): Concurrent on the E2 scheduler, 9 hand-reasoned cases --rc (O2, ASan+UBSan, DROP_ALL; live 0) and --no-rc, the JavaScript reference under node (C = JS), O6, seeded shuffle, C identity of effects3/e2review against A3B_REF (expected: t1a: all ok)
 step e1review; python3 $R/ficus-tests/e1_review.py --elm $B --elm-home $H --targets > $G/e1review.txt 2>&1; tail -1 $G/e1review.txt     # E1 review (docs/E1-REVIEW.md): model ownership, R1..R5 with targets (expected: e1_review: all ok)
 step effects-e1; python3 $R/ficus-tests/effects_e1.py --elm $B --elm-home $H > $G/effects1.txt 2>&1; tail -1 $G/effects1.txt     # E1 (and E1p switches): G17b, G17bFields, managers, SubsOrder (expected: effects_e1: all ok)
 step e1p;      python3 $R/ficus-tests/e1p_measure.py --elm $B --elm-home $H --targets > $G/e1p.txt 2>&1; tail -1 $G/e1p.txt     # E1p (docs/E1P-DESIGN.md): the leaf split, H1..H7 and X programs at their targets (expected: e1p_measure: all ok)
@@ -51,7 +52,7 @@ step rcfaults; python3 $R/ficus-tests/rccheck_faults.py --elm $B --elm-home $H >
 step rcfaults-big; python3 $R/ficus-tests/rccheck_faults.py --elm $B --elm-home $H --only vec,fbip,reuse,evo,parse --sample 0.02 --seed 1 > $G/faults2.txt 2>&1; tail -2 $G/faults2.txt
 step rcgate-san; python3 $R/ficus-tests/rc_gate.py --elm $B --elm-home $H --san > $G/rcgate.txt 2>&1; tail -3 $G/rcgate.txt
 step suite;    python3 targets/run_all.py --san > $G/suite.txt 2>&1; tail -4 $G/suite.txt
-step typed;    python3 $R/ficus-tests/typed_check.py --elm $B --safe $W/tools/safe --elm-home $(fresh tc) --out $S/tcout --jobs 2 corpus/pkgs-sample corpus/apps > $G/typed.txt 2>&1; tail -3 $G/typed.txt
+step typed;    python3 $R/ficus-tests/typed_check.py --elm $B --safe $SAFE --elm-home $(fresh tc) --out $S/tcout --jobs 2 corpus/pkgs-sample corpus/apps > $G/typed.txt 2>&1; tail -3 $G/typed.txt
 step lib-rcsan; $R/ficus-tests/libsuite.sh rcsan $B $(fresh lib) $S/libw --compare results/baseline.json > $G/lib.txt 2>&1; tail -4 $G/lib.txt
 step elmdiff;  python3 elmdiff/elmdiff.py --a ./bin/elm0193 --b $B --pkgs corpus/pkgs-sample --apps corpus/apps --out $S/elmdiff80 --elm-home $(fresh ed) --timeout 120 > $G/elmdiff.txt 2>&1; tail -4 $G/elmdiff.txt
 # G53: the summary (the totals the steps above only show as the tail of their files)
