@@ -17,7 +17,8 @@ mkdir -p "$NQ/jobs" "$NQ/done" "$NQ/failed" "$NQ/logs" "$NQ/bin"
 say() { echo "nq $(date +%T) $*"; }
 past() { [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$DEADLINE" ]; }
 memgb() { awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo; }
-FAILRE='Traceback|REGRESSION|(^|[^X])FAIL|No such file|cannot open|command not found|(^|[^0-9.])[1-9][0-9]* (differ|failed|missed|DIFF|not PASS)'
+FAILRE='Traceback|REGRESSION|(^|[^X])FAIL|No such file|cannot open|command not found|(^|[^0-9.])[1-9][0-9]* (differ|failed|failures|missed|DIFF|not PASS)'
+EXPECTED=${NQ_EXPECTED:-$NQ/expected.txt}   # "step exact-line": a by-design failure line of that step (it does not fail the step)
 
 # the gates.sh text with only the steps in $1 (space separated), without its lock, with W, R and B fixed
 gates_subset() {
@@ -33,11 +34,12 @@ gates_subset() {
 
 # per-step verdicts of one gates run: the log lines from $1 on, the steps $2; prints "name status seconds" lines
 gate_verdicts() {
-  tail -n +"$1" "$LOG" | awk -v want="$2" -v endt="$(date +%T)" -v re="$FAILRE" '
+  tail -n +"$1" "$LOG" | awk -v want="$2" -v endt="$(date +%T)" -v re="$FAILRE" -v ef="$EXPECTED" '
+    BEGIN { while ((getline l < ef) > 0) if (l !~ /^#/ && (i = index(l, " ")) > 1) ok[substr(l, 1, i - 1) " " substr(l, i + 1)] = 1 }
     function sec(t,  a) { split(t, a, ":"); return a[1]*3600 + a[2]*60 + a[3] }
     function close_(t,  d) { if (cur == "") return; d = sec(t) - sec(st); if (d < 0) d += 86400; dur[cur] = d; cur = "" }
     /^=== [a-z0-9-]+ [0-9][0-9]:[0-9][0-9]:[0-9][0-9]$/ { close_($3); if ($2 == "DONE") next; cur = $2; st = $3; seen[cur] = 1; first[cur] = 1; next }
-    cur != "" { if ($0 ~ re) bad[cur] = 1; if (cur == "runtime" && first[cur] && $0 != "0") bad[cur] = 1; first[cur] = 0 }
+    cur != "" { if ($0 ~ re && !((cur " " $0) in ok)) bad[cur] = 1; if (cur == "runtime" && first[cur] && $0 != "0") bad[cur] = 1; first[cur] = 0 }
     END { close_(endt); n = split(want, w, " ")
           for (i = 1; i <= n; i++) { s = w[i]; print s, (!seen[s] ? "missing" : bad[s] ? "fail" : "pass"), dur[s] + 0 } }'
 }
@@ -70,8 +72,10 @@ run_one() {   # step: build or run:FILE
   echo "=== nq $1 $(date +%T)" >> "$LOG"
   start=$(($(wc -l < "$LOG") + 1)); t0=$(date +%s)
   case $1 in
-    build) ( cd "$WORKTREE" && cabal -j1 build exe:elm --ghc-options="+RTS -M6g -RTS" &&
-             cp "$(cabal list-bin exe:elm)" "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
+    # DX0: the executable is `ficus` from DX0 on, `elm` before (worktrees of either age are queued)
+    build) ( cd "$WORKTREE" && EXE=elm && { grep -q '^executable ficus' elm.cabal && EXE=ficus; true; } &&
+             cabal -j1 build exe:$EXE --ghc-options="+RTS -M6g -RTS" &&
+             cp "$(cabal list-bin exe:$EXE)" "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
            [ $rc -eq 0 ] && BINPATH=$NQ/bin/$NAME-elm;;
     run:*) f=${1#run:}; ( cd "$WORKTREE" && sh "$f" ) >> "$LOG" 2>&1; rc=$?;;
   esac

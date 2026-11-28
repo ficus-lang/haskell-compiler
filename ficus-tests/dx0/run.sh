@@ -1,0 +1,103 @@
+#!/bin/bash
+# DX0: the `ficus` command as a product: init, make to HTML and to a native executable, run, a missing C compiler.
+#   [BIN=elmficDX0] [REF=elmficR1] [S=scratch dir] ficus-tests/dx0/run.sh        (BIN, REF: names in bin/ or paths)
+# Works in a new directory under S (default the temp directory), removed at the end unless KEEP=1, with a fresh copy of elm-home-difftest/0.19.3 as FICUS_HOME; `ficus` on PATH is a link to BIN.
+# The C compiler is gcc (CC is set here). Prints `ok`/`FAIL` lines, then `dx0: N checks, M failed`; exit 1 on a failure.
+set -u
+W=$(cd "$(dirname "$0")/../../.." && pwd)
+bin() { case $1 in /*) echo "$1";; */*) realpath "$1";; *) echo "$W/bin/$1";; esac; }
+B=$(bin "${BIN:-elmficDX0}"); R=$(bin "${REF:-elmficR1}")
+S=$(mktemp -d "${S:-${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}}/dx0.XXXXXX")
+trap '[ -n "${KEEP:-}" ] || rm -rf "$S"' EXIT
+mkdir -p "$S/pbin" "$S/home"; ln -sf "$B" "$S/pbin/ficus"
+cp -r --reflink=auto "$W/elm-home-difftest/0.19.3" "$S/home/"
+export FICUS_HOME=$S/home PATH=$S/pbin:$PATH CC=gcc TMPDIR=$S/tmp; mkdir -p "$TMPDIR"
+unset FIC_FLAGS FIC_FLAGS_FILE ELM_HOME
+n=0; bad=0
+check() { n=$((n+1)); if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=$((bad+1)); fi; }
+
+# 1. init: Elm's elm.json, src/Main.fic, .gitignore
+P=$S/proj; mkdir -p "$P"; cd "$P"
+echo y | ficus init > "$S/init.txt" 2>&1; e=$?
+check "init exit 0" '[ $e -eq 0 ]'
+check "init wrote elm.json (application, elm/core, elm/browser, elm/html direct)" \
+  'grep -q "\"type\": \"application\"" elm.json && grep -q "\"elm/browser\"" elm.json && grep -q "\"elm/html\"" elm.json && grep -q "\"elm/core\"" elm.json'
+check "init wrote src/Main.fic" '[ -s src/Main.fic ] && grep -q "Browser.sandbox" src/Main.fic'
+check "init wrote .gitignore (elm-stuff)" '[ "$(cat .gitignore)" = elm-stuff ]'
+check "init again refused (elm.json exists)" '! (echo y | ficus init > /dev/null 2>&1)'
+
+# 2. the counter to HTML, equal to REF's HTML of the same program (in a copy of the project: the two do not share elm-stuff)
+cp -r "$P" "$S/projref"
+ficus make src/Main.fic --output=main.html > "$S/html.txt" 2>&1
+check "make src/Main.fic --output=main.html" '[ -s main.html ]'
+(cd "$S/projref" && "$R" make src/Main.fic --output=main.html > /dev/null 2>&1)
+check "HTML equal to $(basename "$R")" 'cmp -s main.html "$S/projref/main.html"'
+
+# 3. a native program: make --output=NAME, its output; the same as REF's .c built by hand (the audit's recipe); --output=x.c as before
+cat > src/Hello.fic <<'EOF'
+port module Hello exposing (main)
+
+
+port output : String -> Cmd msg
+
+
+main : Program (List String) () ()
+main =
+    Platform.worker
+        { init = \args -> ( (), output ("Hello from Ficus! " ++ String.join "|" args) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+EOF
+cp src/Hello.fic "$S/projref/src/"
+ficus make src/Hello.fic --output=hello > "$S/native.txt" 2>&1
+check "make --output=hello exit 0, executable" '[ -x hello ]'
+check "make --output=hello reports the executable" 'grep -q "> hello" "$S/native.txt"'
+check "C kept at elm-stuff/ficus-native/hello.c" '[ -s elm-stuff/ficus-native/hello.c ]'
+check "hello prints" '[ "$(FIC_FLAGS="[\"a\"]" ./hello)" = "Hello from Ficus! a" ]'
+(cd "$S/projref" && "$R" make src/Hello.fic --output=r.c > /dev/null 2>&1 && gcc -std=c99 -O2 -ffp-contract=off -w r.c -o r -lm)
+check "hello output equal to $(basename "$R") .c + gcc" '[ "$(FIC_FLAGS="[\"a\"]" ./hello)" = "$(cd "$S/projref" && FIC_FLAGS="[\"a\"]" ./r)" ]'
+ficus make src/Hello.fic --output=h.c > /dev/null 2>&1
+(cd "$S/projref" && "$R" make src/Hello.fic --output=h.c > /dev/null 2>&1)
+check "--output=x.c equal to $(basename "$R")" 'cmp -s h.c "$S/projref/h.c"'
+ficus make src/Hello.fic --output=hellodbg --debug > /dev/null 2>&1
+check "--debug builds with debug information" 'file hellodbg | grep -q "with debug_info"'
+
+# 4. run: output, arguments after --, stdout only the program's, exit codes passed through, nothing left in TMPDIR
+check "run" '[ "$(ficus run src/Hello.fic -- x "y z" 2>/dev/null)" = "Hello from Ficus! x|y z" ]'
+check "run with clang" '! command -v clang > /dev/null || [ "$(ficus run src/Hello.fic --cc=clang -- c 2>/dev/null)" = "Hello from Ficus! c" ]'
+check "run refuses -- args with FIC_FLAGS set" '! FIC_FLAGS="[]" ficus run src/Hello.fic -- x > /dev/null 2>&1'
+cat > "$S/fakecc" <<'EOF'
+#!/bin/sh
+# a stand-in C compiler: the "executable" it writes exits with $FAKE_EXIT or kills itself with $FAKE_SIG
+while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+printf '#!/bin/sh\n[ -n "$FAKE_SIG" ] && kill -$FAKE_SIG $$\nexit ${FAKE_EXIT:-0}\n' > "$out"; chmod +x "$out"
+EOF
+chmod +x "$S/fakecc"
+FAKE_EXIT=3 ficus run src/Hello.fic --cc="$S/fakecc" > /dev/null 2>&1; e=$?
+check "run passes exit code 3 through" '[ $e -eq 3 ]'
+FAKE_SIG=TERM ficus run src/Hello.fic --cc="$S/fakecc" > /dev/null 2>&1; e=$?
+check "run passes SIGTERM through as 143" '[ $e -eq 143 ]'
+ficus run src/Nope.fic > /dev/null 2>&1; e=$?
+check "run of a missing file exits 1" '[ $e -eq 1 ]'
+check "run leaves nothing in TMPDIR" '[ -z "$(ls -A "$TMPDIR")" ]'
+
+# 5. no C compiler: one clear message, exit 1, nothing built
+rm -f hello2
+CC=nonexistent ficus make src/Hello.fic --output=hello2 > "$S/nocc.txt" 2>&1; e=$?
+check "CC=nonexistent: exit 1" '[ $e -eq 1 ]'
+check "CC=nonexistent: NO C COMPILER naming the compiler" 'grep -q "NO C COMPILER" "$S/nocc.txt" && grep -q "cannot find \`nonexistent\` (from the CC environment variable)" "$S/nocc.txt"'
+check "CC=nonexistent: nothing compiled, no executable" '! grep -q Compiling "$S/nocc.txt" && [ ! -e hello2 ]'
+CC=nonexistent ficus run src/Hello.fic > "$S/nocc2.txt" 2>&1; e=$?
+check "CC=nonexistent run: exit 1, same message" '[ $e -eq 1 ] && grep -q "NO C COMPILER" "$S/nocc2.txt"'
+ficus make src/Hello.fic --output=hello2 --cc=false > "$S/ccfail.txt" 2>&1; e=$?
+check "a failing C compiler: exit 1, C COMPILER FAILED" '[ $e -eq 1 ] && grep -q "C COMPILER FAILED" "$S/ccfail.txt"'
+
+# 6. init --package
+Q=$S/pkg; mkdir -p "$Q"; cd "$Q"
+echo y | ficus init --package > /dev/null 2>&1
+check "init --package: package elm.json with elm/core only, src/, no Main.fic" \
+  'grep -q "\"type\": \"package\"" elm.json && grep -q "\"elm/core\": \"1.0.5 <= v < 2.0.0\"" elm.json && ! grep -q elm/html elm.json && [ -d src ] && [ ! -e src/Main.fic ]'
+
+echo "dx0: $n checks, $bad failed"
+[ $bad -eq 0 ]
