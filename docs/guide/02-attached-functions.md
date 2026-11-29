@@ -1,4 +1,4 @@
-# 1. Functions attached to a type, and constrained type variables
+# 2. Functions attached to a type, and constrained type variables
 
 State: binary `elmficA16` (branch `ficcus`, 17 Nov 2026). Every example below is a program in
 `ficus-tests/guide/<name>/`, built with the compiler and run in three modes (`python3 ficus-tests/guide/run.py`).
@@ -11,7 +11,7 @@ Everything is decided at compile time: every call is a direct call, nothing is l
 The syntax is new, so it only adds programs: no Elm 0.19 program changes meaning. It is accepted in `.elm` and `.fic`
 files alike (`a-elm-file` is `a-money` as `Main.elm`). A program that uses it is no longer valid Elm.
 
-## 1.1 Members: the `where` block of a type
+## 2.1 Members: the `where` block of a type
 
 <!-- guide: a-money/Main.fic -->
 ```elm
@@ -86,10 +86,10 @@ zero: 7
 How `P.f` is resolved, in this order: (1) `P` is a module or an import alias that exposes `f`, exactly as in Elm;
 (2) `P` is a type declared in this module that has the member `f`; (3) `P` is an imported type in scope that has it,
 or `Alias.Type.f` / `Module.Type.f`; (4) otherwise Elm's own "cannot find" error, except that for a type with members
-you get the list of its members (1.6). A local type hides an imported one of the same name.
+you get the list of its members (2.6). A local type hides an imported one of the same name.
 Two imported types with one name that both have `f` give an AMBIGUOUS NAME error naming both modules.
 
-## 1.2 Modules: export and import
+## 2.2 Modules: export and import
 
 `module M exposing (Money(..))` exports the type, its constructors **and its members**. `exposing (Money)` exports
 the type only, with no members for the importers, just as it hides the constructors. Members cannot be exported
@@ -163,7 +163,7 @@ Fix: export `Money(..)`, or give the module a function (`total`, `fromInt`) that
 Members also work across packages (the `.elmi` interface carries them), and a constrained function (next section)
 finds the members of a type wherever the type is known, as long as its module exported it with `(..)`.
 
-## 1.3 Constraints: `where` after a signature
+## 2.3 Constraints: `where` after a signature
 
 <!-- guide: c-sum/Main.fic -->
 ```elm
@@ -191,7 +191,7 @@ empty: Money 0
 Rules:
 
 - **A constrained function needs its signature.** Constraints are never inferred. A function without a signature
-  that calls `sum` gets an error (1.6). A function with plain members and no constraint needs no signature:
+  that calls `sum` gets an error (2.6). A function with plain members and no constraint needs no signature:
   `twice x = Money.add x x` is fine.
 - `has` is a keyword only on these lines. Each line is `var has member : type`; the lines are aligned under `where`.
 - The variable must occur in the signature's type. Zero-argument members (`zero`) work.
@@ -229,7 +229,7 @@ add: 42
   interface (`c-modules`: `Algebra.sum` used on `Types.Money`).
 - Elm's `number`, `comparable`, `appendable`, `compappend` are untouched and keep their Elm meaning.
 
-## 1.4 Errors and their fixes
+## 2.4 Errors and their fixes
 
 NO MEMBER: the type has no member of that name. The message lists the members it has.
 
@@ -301,7 +301,7 @@ name here with `as`:
 ```
 
 UNKNOWN MEMBER TYPE: a constrained function is used where its type is not settled, for example on `[ 1, 2, 3 ]`
-(`e-builtin`, see 1.5). A member name that does not exist, written as `Money.plus`:
+(`e-builtin`, see 2.5). A member name that does not exist, written as `Money.plus`:
 
 <!-- guide-out: n-unknown-member err -->
 ```text
@@ -335,7 +335,7 @@ NAME CLASH is also the error for two members of one type with one name ("The `T`
 MEMBER WITHOUT TYPE ANNOTATION (a member that has to satisfy a constraint inside its own module needs a signature),
 CYCLIC DEFINITION (two members defined by each other; it names `T.a` and `T.b`, never the internal `T$$a`).
 
-## 1.5 What is not there yet
+## 2.5 What is not there yet
 
 **Operators for your own types.** `+`, `==`-with-your-own-rule, `<`, `++` do not use members. `Money 1 + Money 2`
 is a type error, today and until the planned "well known members" (`add`, `compare`, `append`, ...) are wired in:

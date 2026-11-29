@@ -1,4 +1,4 @@
-# Quickstart
+# 1. Quickstart
 
 You need `ficus` on your `PATH` and, for native programs, a C compiler (gcc, clang or tcc).
 

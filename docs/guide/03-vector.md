@@ -1,7 +1,7 @@
-# 2. Vector: a flat array that updates in place
+# 3. Vector: a flat array that updates in place
 
 State: binary `elmficA16`. Examples are in `ficus-tests/guide/v-*`; "FIC_STATS" lines come from a run built with
-`-DFIC_STATS` (see 2.4). Source: `overlay/Vector.elm`, `runtime/fic_vector.h`; design notes `docs/STAGE4-V1.md`, `V2`, `V3`.
+`-DFIC_STATS` (see 3.4). Source: `overlay/Vector.elm`, `runtime/fic_vector.h`; design notes `docs/STAGE4-V1.md`, `V2`, `V3`.
 
 `Vector a` is a new type of the core library: a sequence of values stored side by side in one block of memory.
 It has the API of `Array`, and it is **updated in place when nobody else holds the vector**; otherwise the update
@@ -15,7 +15,7 @@ copies it. `import Vector exposing (Vector)` works in `.elm` and `.fic` files, *
 You are trying to import a `Vector` module:
 ```
 
-## 2.1 Vector against Array
+## 3.1 Vector against Array
 
 | | `Array` | `Vector` |
 |---|---|---|
@@ -63,7 +63,7 @@ Array prints as: Array.fromList [15,12,9,6,3]
 Vector prints as: Vector.fromList [15,12,9,6,3]
 ```
 
-## 2.2 The API
+## 3.2 The API
 
 ```text
 empty  singleton  initialize  repeat  withCapacity  fromList  toList
@@ -112,7 +112,7 @@ initialize 0 / repeat -3: (0,0)
 - Writing `Vector.fromList [ a, b, c ]` with a literal list builds the vector directly, without the list.
 - Equality `==` on vectors compares length and elements; a vector is not `comparable`.
 
-## 2.3 In place when unique
+## 3.3 In place when unique
 
 A vector is an immutable value: `Vector.set 0 99 v` never changes what other holders of `v` see. The runtime counts
 the holders. If the count is 1 the update writes into the existing block; if the vector is still used afterwards,
@@ -141,7 +141,7 @@ FIC_WARN_COPY: Vector.set copies a shared vector of 3 elements (2 references to 
 Only counted builds (the default) can tell; `--no-rc` builds never free and copy on every update, so a `push` loop
 is quadratic there (use `--no-rc` only for small programs, as the oracle).
 
-## 2.4 Counters: FIC_STATS and FIC_WARN_COPY
+## 3.4 Counters: FIC_STATS and FIC_WARN_COPY
 
 - **`FIC_STATS`** is a C macro of the generated program: build with `gcc -DFIC_STATS`. At exit the program prints one
   line on stderr: `FIC_STATS: allocs live peak dup drop free_slow reuse_hit reuse_miss inplace copied pap_steal clo_steal vec_copy`.
@@ -153,7 +153,7 @@ is quadratic there (use `--no-rc` only for small programs, as the oracle).
   The first copy of a shared vector prints the line shown above; later copies are not reported.
   Planned: a compiler lint for the same thing.
 
-## 2.5 Writing fast code
+## 3.5 Writing fast code
 
 **Pass the vector on, and do not use the old name again.** A loop that threads its accumulator keeps it unique:
 
@@ -243,7 +243,7 @@ paint i n g =
 8. **Out of range is a silent no-op** for `set`, `swap`, `update`: a wrong index shows as a wrong answer, not a crash.
    Test with `FIC_CHECK` (a build macro: `-DFIC_CHECK` tests every index read).
 
-## 2.6 The module rule
+## 3.6 The module rule
 
 `Vector` is a module of the core overlay, not a package. **A module named `Vector` in your project, or in a package you depend
 on, wins over it.** Then `import Vector` means yours, and the core one is unreachable under that name. Nothing else changes:
@@ -266,7 +266,7 @@ length: 5
 
 A package that itself imports the core `Vector` builds (the overlay is passed to packages). The same rule holds for `Bitwise64`.
 
-## 2.7 Not there yet
+## 3.7 Not there yet
 
 - No literal syntax (`[| 1, 2, 3 |]` or similar) and no `Vector` in the default imports: planned.
 - No `Word8`, `Int32`, ... element types; `Vector Int` is always 64 bit per element (planned).

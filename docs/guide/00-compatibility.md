@@ -23,7 +23,7 @@ the audit; `browser`, `html`, `virtual-dom` and `http` have no C kernels.
 ## 0.2 Decided deviations (C backend only)
 
 None applies to the JavaScript output, which keeps Elm's semantics; building for JavaScript is always a work around.
-Numbers are those of the decisions file; examples are in chapter 3.
+Numbers are those of the decisions file; examples are in chapter 4.
 
 | What | Why | Work around |
 |---|---|---|
@@ -60,7 +60,7 @@ From the playability audit (28 Nov):
 All optional.
 
 - `.fic` files beside `.elm`; native programs through C99, reference counted, no garbage collector.
-- 64 bit `Int`, sized integers `Int8` to `Word64` and `Float32`, `Bitwise64`, and `Vector` (chapter 2).
-- Attached functions and `derive` for `compare`, `hash`, `toString` and enumeration (chapter 1).
+- 64 bit `Int`, sized integers `Int8` to `Word64` and `Float32`, `Bitwise64`, and `Vector` (chapter 3).
+- Attached functions and `derive` for `compare`, `hash`, `toString` and enumeration (chapter 2).
 - `Concurrent` (lightweight processes, C and JS).
 - Syntax: `1_000_000`, `-1 ->` patterns, `[a]` for `List a`.
