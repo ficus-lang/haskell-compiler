@@ -17,7 +17,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True); ap.add_argument("--out", required=True); ap.add_argument("--p1", required=True)
     ap.add_argument("--sizes", default="7500,375000"); ap.add_argument("--runs", type=int, default=5); ap.add_argument("--only", default="")
-    ap.add_argument("--roc", default=os.path.expanduser("~/Documents/RocStuff/JsonComb"))
+    ap.add_argument("--roc", default=os.path.join(os.environ["ROC_DIR"], "JsonComb") if os.environ.get("ROC_DIR") else None)   # ROC_DIR: the directory of the Roc binaries
     a = ap.parse_args()
     avail = [int(l.split()[1]) for l in open("/proc/meminfo") if l.startswith("MemAvailable:")][0] / 1048576.0
     if avail < 8: print("less than 8 GB available: not run"); return 1
@@ -60,6 +60,7 @@ def main():
             if rc != 0: raise SystemExit("rustc " + src + ": " + msg[-500:])
             measure(name, lambda st: [exe, str(n), str(st)])
         if not only or "roc" in only:
+            if not a.roc: sys.exit("set ROC_DIR (the directory of the Roc binaries) or pass --roc")
             t, rss, out = timed([a.roc, "x", inp], a.runs)   # whole process (reads the file) ...
             ms = []
             for _ in range(a.runs):

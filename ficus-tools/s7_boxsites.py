@@ -1,6 +1,6 @@
 import re,sys,subprocess,os
-W="/home/gordon/Documents/HaskellWork/FiccusDevel"
 S=os.path.dirname(os.path.abspath(__file__))
+W=os.path.dirname(os.path.dirname(S))   # the workspace: the parent of the repository (targets/c)
 names=sys.argv[1:]
 pat=re.compile(r'\(\((\w+) \*\)fic_alloc\(sizeof\((\w+)\), FIC_TAG_BOX, (\d+)\)')
 for n in names:

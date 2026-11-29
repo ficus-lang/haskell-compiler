@@ -94,7 +94,7 @@ rebuilt on the API prints the same lines.
 ## 5. Gates (bin/elmficE3a, once, at the end)
 
 27 Nov 2026, 06:41 to 08:16 (queued behind another session's gate run), `BIN=elmficE3a A3B_REF=bin/elmficA5c KEEP=1`, log
-`/home/gordon/claude-tmp/gates-e3a.log`, files `/home/gordon/claude-tmp/gates-e3a/gates/`.
+`<tmp>/gates-e3a.log`, files `<tmp>/gates-e3a/gates/`.
 
 | Step | Result |
 |---|---|

@@ -33,7 +33,7 @@ and each new one starts an A3 walk over a type one level deeper (`List (List ...
 with 200 it takes under a second. A regular program does not nest 200 derived types in one another. **This is a deviation from the
 request.** The backstop cannot be reached from a source program while (b) is in place (a growing group always lies in one module,
 and (b) refuses it), so it has no attach case. It was tested with a scratch build whose `nonRegularGroup` returned Nothing
-(`/home/gordon/claude-tmp/elmficA4bf-nogroup`): `nonregular-mutual` and `nonregular-mutual-hash` are refused in about a second each.
+(`<tmp>/elmficA4bf-nogroup`): `nonregular-mutual` and `nonregular-mutual-hash` are refused in about a second each.
 
 ## 2. Cases
 
@@ -81,8 +81,8 @@ review's verdict unchanged (F4 `own-vector-member-fn`, F5 `phantom-wrapped`, F6 
 
 ## 5. Gates
 
-2026-11-27, once at the end, on `elmficA4bf` (83d77f94): `BIN=elmficA4bf KEEP=1 S=/home/gordon/claude-tmp/gates-a4bf
-ficus-tests/gates.sh` (log /home/gordon/claude-tmp/gates-a4bf.log). All green:
+2026-11-27, once at the end, on `elmficA4bf` (83d77f94): `BIN=elmficA4bf KEEP=1 S=<tmp>/gates-a4bf
+ficus-tests/gates.sh` (log <tmp>/gates-a4bf.log). All green:
 * runtime 0; attach 378/0 (with `--rc`, ASan+UBSan, 0 live); derive 56/0; sized-fuzz 40/0; stringdiff all agree;
 * types 267 PASS + 1 XFAIL; JS identity 28/0; examples 298 x3; fbip 0;
 * effects-e2, e1review, effects-e1, e1p all ok; e1pr all ok (2 target rows); e1p-identity all ok;

@@ -6,8 +6,13 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOP=$(cd "$HERE/../../.." && pwd)            # FiccusDevel
-W=${1:-${CLAUDE_CODE_TMPDIR:-/tmp}/wasm}
+W=${1:-${CLAUDE_CODE_TMPDIR:-/tmp}/wasm}; mkdir -p "$W"; W=$(cd "$W" && pwd)   # absolute: the steps below change directory
 FICUS=${FICUS:-$TOP/bin/elmficJD3}
+case $FICUS in
+  */*) [ -x "$FICUS" ] || { echo "build.sh: FICUS=$FICUS is not an executable file" >&2; exit 2; }
+       FICUS=$(cd "$(dirname "$FICUS")" && pwd)/$(basename "$FICUS") ;;   # a relative path, made absolute before any cd
+  *)   FICUS=$(command -v "$FICUS") || { echo "build.sh: FICUS not found on PATH" >&2; exit 2; } ;;
+esac
 if [ -z "${WASI_SYSROOT:-}" ]; then
   echo "build.sh: set WASI_SYSROOT to a wasi-libc sysroot (the directory with include/ and lib/wasm32-wasi/)" >&2; exit 2
 fi

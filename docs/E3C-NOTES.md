@@ -83,7 +83,7 @@ with the program's own `Vector.foldl` sum, dispatch, narrow, host check): 1 MB 6
 
 ## 4. Gates
 
-Targeted, serial, 2026-11-27, `bin/elmficE3c`, log `/home/gordon/claude-tmp/gates-e3c.log` (script `/home/gordon/claude-tmp/e3c/gates-e3c.sh`):
+Targeted, serial, 2026-11-27, `bin/elmficE3c`, log `<tmp>/gates-e3c.log` (script `<tmp>/e3c/gates-e3c.sh`):
 runtime 0; attach 378/0 `--rc`; types 267 PASS + 1 XFAIL; JS identity 28 identical; effects e1, e2, e3 all ok; effects_e3c all ok;
 e1p all ok; a3b-identity against `bin/elmficT1c` 100 compared, 4 differ: E2Ports and E2PortsIn (`--rc`, `--no-rc`), the port programs,
 by design (their C carries `fic_ports_fic.h` and the new decoder lines); rcgate-san 16 ok; suite 16/16 PASS. Not run: sized,

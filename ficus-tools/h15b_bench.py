@@ -3,7 +3,7 @@
 against our algorithm (targets/hamnth, targets/hamnthstream) and the user's prebuilt Roc binaries.
 
   python3 ficus-tools/h15b_bench.py --elm bin/elmficNN --elm-home H --out DIR [--sizes 1000000,100000000,1000000000] [--runs 5] [--only a,b]
-                                     [--roc-dir ~/Documents/RocStuff]
+                                     [--roc-dir DIR (default $ROC_DIR)]
 
 Ficus: --rc, gcc -O2 -ffp-contract=off; counters from a second build with -DFIC_STATS (+ per tag allocation counts, as h15_bench). C: best of
 gcc/clang -O2/-O3. Rust: -C opt-level=3. Roc: the user's binaries NthHamming and NthHammingCIS, run as `BIN x N` (read only). Serial, `ulimit -v` 6 GB,
@@ -26,7 +26,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--sizes", default="1000000,100000000,1000000000"); ap.add_argument("--runs", type=int, default=5)
-    ap.add_argument("--only", default=""); ap.add_argument("--roc-dir", default=os.path.expanduser("~/Documents/RocStuff"))
+    ap.add_argument("--only", default=""); ap.add_argument("--roc-dir", default=os.environ.get("ROC_DIR"))
     a = ap.parse_args()
     avail = [int(l.split()[1]) for l in open("/proc/meminfo") if l.startswith("MemAvailable:")][0] / 1048576.0
     if avail < 8: print("less than 8 GB available: not run"); return 1
@@ -74,6 +74,7 @@ def main():
         for w in ("16", "32"):
             meas("rs_roc%s_direct" % w, [built["hamroc" + w], str(n), "direct"]); meas("rs_roc%s_iter" % w, [built["hamroc" + w], str(n), "iter"])
         # Roc (the user's binaries)
+        if not a.roc_dir: sys.exit("set ROC_DIR (the directory of the Roc binaries) or pass --roc-dir")
         meas("roc_direct", [os.path.join(a.roc_dir, "NthHamming"), "x", str(n)]); meas("roc_cis", [os.path.join(a.roc_dir, "NthHammingCIS"), "x", str(n)])
         ref = r.get("c_hamnth", {}).get("answer")
         r["agree"] = all(v.get("answer") == ref for v in r.values() if isinstance(v, dict) and "answer" in v)

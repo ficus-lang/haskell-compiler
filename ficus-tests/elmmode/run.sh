@@ -25,6 +25,15 @@ ficrej() { # case: .fic, NEWELM must reject with BAD TYPE ARGUMENT
   else echo "FAIL $c: .fic rejected with another error"; head -20 "$d/new.log.err"; fail=1; fi
 }
 for c in top let union; do same $c; ficrej ${c}fic; done
+# Vector (overlay module): a .elm module importing it gets MODULE NOT FOUND, the same report as elm0193 (JS build; to C the overlay
+# is offered to .elm modules too, a known superset); the .fic twin compiles to C (JS has no Vector yet)
+n=$((n+1)); d=$W/vector; rm -rf "$d"; cp -r "$H/vector" "$d"
+build "$REF" "$d" Main.elm ref.js ref.log; rv=$?; rm -rf "$d/elm-stuff"; build "$NEW" "$d" Main.elm new.js new.log; nv=$?
+if [ $rv -ne 0 ] && [ $nv -ne 0 ] && grep -q "MODULE NOT FOUND" "$d/new.log.err" && cmp -s "$d/ref.log.err" "$d/new.log.err"; then echo "ok   vector: .elm rejected by both, MODULE NOT FOUND, same report"
+else echo "FAIL vector: verdict elm0193 $rv, new $nv (or the reports differ)"; head -20 "$d/new.log.err"; fail=1; fi
+n=$((n+1)); d=$W/vectorfic; rm -rf "$d"; cp -r "$H/vectorfic" "$d"
+if build "$NEW" "$d" Main.fic new.c new.log && [ -s "$d/new.c" ]; then echo "ok   vectorfic: .fic importing Vector compiles to C"
+else echo "FAIL vectorfic: .fic rejected"; head -20 "$d/new.log.err"; fail=1; fi
 n=$((n+1)); sh "$H/elmselect.sh" "$NEW" "$EH" "$W/select" || fail=1
 echo "elmmode: $n cases, fail=$fail"
 exit $fail

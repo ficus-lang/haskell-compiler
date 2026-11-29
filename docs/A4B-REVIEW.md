@@ -23,7 +23,7 @@ complete and the "always" switch is one change.
   rejections, measurements, or outputs I checked by hand (`mutual`, `alias`, `values`).
 * `elmficA5c` (ficcus 75e3ed9a) was used as the "before" binary for P1, M1 and the NaN sort.
 * Scratch build of the gate flip (`comparableContainers = True`), reusing a copy of a4b's `dist-newstyle`: 9 s, one module.
-  The binary is `/home/gordon/claude-tmp/elmficA4b-flip`; the source change was reverted. No full gates (the notes record them
+  The binary is `<tmp>/elmficA4b-flip`; the source change was reverted. No full gates (the notes record them
   green).
 
 ## Findings, ranked

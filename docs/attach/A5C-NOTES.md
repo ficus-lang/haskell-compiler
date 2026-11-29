@@ -126,8 +126,8 @@ and the a3b-identity of the suite C text cover the rest (section Gates).
 
 ## Gates
 
-2026-11-26, once at the end of part 2, `BIN=elmficA5c KEEP=1 S=/home/gordon/claude-tmp/gates-a5c ficus-tests/gates.sh` (log
-/home/gordon/claude-tmp/gates-a5c.log), all green: runtime 0; attach 340/0 (with `--rc`, ASan+UBSan, 0 live); sized-fuzz 40/0;
+2026-11-26, once at the end of part 2, `BIN=elmficA5c KEEP=1 S=<tmp>/gates-a5c ficus-tests/gates.sh` (log
+<tmp>/gates-a5c.log), all green: runtime 0; attach 340/0 (with `--rc`, ASan+UBSan, 0 live); sized-fuzz 40/0;
 stringdiff all agree; types 267 PASS + 1 XFAIL; JS identity 28/0; examples 298 x3; fbip 0; effects-e2, e1review, effects-e1, e1p
 all ok; e1pr all ok (2 target rows); e1p-identity all ok; **a3b-identity against elmficA5b: 100 compiles, 0 differ** (the C text of
 the 16 suite programs and the e1p/effects programs, `--rc` and `--no-rc`: programs without a `where` block are byte identical, no
