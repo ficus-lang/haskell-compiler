@@ -30,7 +30,7 @@ import qualified Generate.JavaScript.Expression as Expr
 import qualified Generate.JavaScript.Functions as Functions
 import qualified Generate.JavaScript.Name as JsName
 import qualified Generate.Mode as Mode
-import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.JsOverlay as JsO
 import qualified Reporting.Doc as D
 import qualified Reporting.Render.Type as RT
 import qualified Reporting.Render.Type.Localizer as L
@@ -189,42 +189,53 @@ addGlobal mode graph state@(State revKernels builders seen) global =
 
 addGlobalHelp :: Mode.Mode -> Graph -> Opt.Global -> State -> State
 addGlobalHelp mode graph global state =
-  case concKernelOf graph global of
-    Just k -> addConcKernel mode graph global k state
+  case jsKernelOf graph global of
+    Just (o, t) -> addJsKernel mode graph global o t state
     Nothing -> addGlobalHelp0 mode graph global state
 
 
--- Ficus T1a-2: a kernel definition of the Concurrent overlay (Ficus.Mono.Concurrent; its marker type is in the program) is the
--- JavaScript kernel `_FicConc_<name>` of runtime/fic_conc.js, which is emitted once, after the kernels of elm/core's Scheduler and
--- Platform (reached through Task.succeed and Platform.sendToSelf)
-concKernelOf :: Graph -> Opt.Global -> Maybe String
-concKernelOf graph (Opt.Global (ModuleName.Canonical p h) n) =
-  if Module.toChars h == "Concurrent" && Pkg.toChars p == "author/project" && N.toChars n `elem` Conc.concJsKernelNames
-     && any isMarker (Map.keys graph)
-  then Just (N.toChars n) else Nothing
-  where
-    isMarker (Opt.Global (ModuleName.Canonical p' h') n') = p' == p && h' == h && N.toChars n' == "FicConcPidBuiltin"
+-- Ficus JS-a (generalises T1a-2): a definition of a JavaScript overlay module (Ficus.JsOverlay: Concurrent, the sized integers,
+-- Float32) whose marker constructor is in the program is redirected to its kernel; the module's runtime file (runtime/fic_conc.js,
+-- runtime/fic_sized.js) is emitted once, after the globals it refers to (for Concurrent the kernels of elm/core's Scheduler and
+-- Platform, reached through Task.succeed and Platform.sendToSelf)
+jsKernelOf :: Graph -> Opt.Global -> Maybe (JsO.JsOverlay, JsO.Target)
+jsKernelOf graph (Opt.Global home@(ModuleName.Canonical p h) n) =
+  do  o <- JsO.overlayOf (Pkg.toChars p) (Module.toChars h)
+      t <- lookup (N.toChars n) (JsO.joKernels o)
+      m <- JsO.joMarker o
+      if Map.member (Opt.Global home (N.fromString (S.fromChars m))) graph then Just (o, t) else Nothing
 
 
-addConcKernel :: Mode.Mode -> Graph -> Opt.Global -> String -> State -> State
-addConcKernel mode graph global k state0 =
+addJsKernel :: Mode.Mode -> Graph -> Opt.Global -> JsO.JsOverlay -> JsO.Target -> State -> State
+addJsKernel mode graph global o target state0 =
   let
     named pkg m v = [ g | g@(Opt.Global (ModuleName.Canonical p h) n) <- Map.keys graph, Pkg.toChars p == pkg, Module.toChars h == m, N.toChars n == v ]
-    -- the marker constructor is never built, so it is never added as a global: its key in `seen` says the kernel is emitted
-    marker = named "author/project" "Concurrent" "FicConcPidBuiltin"
-    seenNow (State _ _ seen) = any (`Set.member` seen) marker
+    -- a marker constructor is never built, so it is never added as a global: the keys in `seen` of the markers of the modules that
+    -- share the runtime file say that the file is emitted
+    markers =
+      concat [ named "author/project" (JsO.joModule o') mk | o' <- JsO.jsOverlays, JsO.joRuntimeId o' == JsO.joRuntimeId o, Just mk <- [JsO.joMarker o'] ]
+    own = [ g | Just mk <- [JsO.joMarker o], g <- named "author/project" (JsO.joModule o) mk ]
+    seenNow (State _ _ seen) = any (`Set.member` seen) own
     withKernel st =
       if seenNow st then st else
         let
-          State ks bs seen = List.foldl' (addGlobal mode graph) st (named "elm/core" "Task" "succeed" ++ named "elm/core" "Platform" "sendToSelf")
-          seen' = foldr Set.insert seen marker
+          State ks bs seen = List.foldl' (addGlobal mode graph) st (concat [ named pkg m v | (pkg, m, v) <- JsO.joBefore o ])
+          seen' = foldr Set.insert seen markers
         in
-        addKernel (State ks bs seen') (B.stringUtf8 Conc.concJsKernel)
+        addKernel (State ks bs seen') (B.stringUtf8 (JsO.joRuntime o))
     Opt.Global home name = global
+    lhs = "var " <> JsName.toBuilder (JsName.fromGlobal home name) <> " = "
   in
-  addBuilder (withKernel state0) (
-    "var " <> JsName.toBuilder (JsName.fromGlobal home name) <> " = _FicConc_" <> B.stringUtf8 k <> ";\n"
-  )
+  case target of
+    JsO.Runtime expr ->
+      addBuilder (withKernel state0) (lhs <> B.stringUtf8 expr <> ";\n")
+
+    JsO.Alias pkg m v ->
+      case named pkg m v of
+        g@(Opt.Global ahome aname) : _ ->
+          addBuilder (addGlobal mode graph state0 g) (lhs <> JsName.toBuilder (JsName.fromGlobal ahome aname) <> ";\n")
+        [] ->
+          error ("Ficus.JsOverlay: " ++ pkg ++ ":" ++ m ++ "." ++ v ++ " is not in the program")
 
 
 addGlobalHelp0 :: Mode.Mode -> Graph -> Opt.Global -> State -> State

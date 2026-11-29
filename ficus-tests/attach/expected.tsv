@@ -147,7 +147,7 @@ sized-err-pattern	REJECTC	TYPE MISMATCH	can never match
 sized-err-word64-tuple	RUN	c	
 sized-err-float-literal	RUN	c	
 sized-err-float32-idiv	REJECTC	NO ATTACHED FUNCTION	idiv
-sized-js-refused	REJECT	MODULE NOT FOUND	does not support the sized integers
+sized-js-refused	REJECT	MODULE NOT FOUND	does not support the 64 bit integers
 sized-local-type	RUN	c	
 sized-local-module	RUN	js+c	
 sized-misc	RUN	c	

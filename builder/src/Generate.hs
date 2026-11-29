@@ -33,6 +33,7 @@ import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified Ficus.Mono.Overlay as Overlay
+import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.ManagerOrder as ManagerOrder
 import qualified Build
 import qualified Elm.Compiler.Type.Extract as Extract
@@ -51,6 +52,7 @@ import qualified Nitpick.Debug as Nitpick
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
+import qualified String as S
 
 
 -- NOTE: This is used by Make, Repl, and Reactor right now. But it may be
@@ -206,7 +208,7 @@ checkForDebugUses (Objects _ locals) =
 -- Ficus (ATTACH A2): a constrained function (AST.Constraints) cannot be called from JavaScript yet
 checkForConstraints :: Objects -> Task ()
 checkForConstraints (Objects (Opt.GlobalGraph foreignNodes _) locals) =
-  case concatMap NitpickConstraints.constrainedNodes (foreignNodes : map (\(Opt.LocalGraph _ nodes _) -> nodes) (Map.elems locals)) of
+  case filter (not . jsOverlayOwn) (concatMap NitpickConstraints.constrainedNodes (foreignNodes : map (\(Opt.LocalGraph _ nodes _) -> nodes) (Map.elems locals))) of
     [] -> return ()
     globals ->
       -- Ficus (A4a): a type with a `derive` line has its own report
@@ -214,6 +216,14 @@ checkForConstraints (Objects (Opt.GlobalGraph foreignNodes _) locals) =
         [] -> Task.throw (Exit.GenerateConstrainedFunctions (List.sort (map toChars globals)))
         derived -> Task.throw (Exit.GenerateDerivedMembers (List.sort derived))
   where
+    -- JS-a: a JavaScript overlay module with kernels (Ficus.JsOverlay; its marker constructor present, so not a project module of the
+    -- same name): its own uses (the literal `zero = 0` at the sized type) are generated as they are, the members are kernels
+    jsOverlayOwn (Opt.Global home@(ModuleName.Canonical p h) _) =
+      Maybe.fromMaybe False $
+        do  o <- JsO.overlayOf (Pkg.toChars p) (Module.toChars h)
+            m <- JsO.joMarker o
+            Opt.LocalGraph _ nodes _ <- Map.lookup h locals
+            return (Map.member (Opt.Global home (N.fromString (S.fromChars m))) nodes)
     globalHome (Opt.Global h _) = h
     toChars global@(Opt.Global (ModuleName.Canonical _ home) name)
       -- Ficus (A5b): a selector

@@ -1,11 +1,11 @@
 module Main exposing (main)
 
-import Int8 exposing (Int8)
+import Int64 exposing (Int64)
 
 
-x : Int8
+x : Int64
 x =
-    Int8.fromInt 5
+    Int64.fromInt 5
 
 
 main : Program () () ()

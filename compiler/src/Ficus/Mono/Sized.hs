@@ -153,12 +153,20 @@ sizedKernelSig cid = (`replicate` 's') <$> sizedKernelArity cid
 
 
 -- | the function of the module of the type that is the kernel of the same name (`Int8.toInt`, `Word8.shiftLeftBy`, ...)
+-- JS-a: a member called by its qualified name (`Word8.add a b`, the global `Word8$$add`) is the kernel of the member too; before, the
+-- member's placeholder body ran (`add a _ = a`)
 moduleFunctionOp :: Sized -> String -> Maybe String
 moduleFunctionOp s name =
-  if name `elem` ["fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount", "fromFloat", "toFloat"]
-     && name `elem` map fst (opsOf s)
-    then Just name
-    else Nothing
+  case List.stripPrefix (typeName s ++ "$$") name of
+    Just member ->
+      case memberOp member of
+        Just op | op /= "eq", op `elem` map fst (opsOf s) -> Just op
+        _ -> Nothing
+    Nothing ->
+      if name `elem` ["fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount", "fromFloat", "toFloat"]
+         && name `elem` map fst (opsOf s)
+        then Just name
+        else Nothing
 
 
 -- | the operation that an operator or a function of Basics is at a sized type (by the id the specializer uses)
