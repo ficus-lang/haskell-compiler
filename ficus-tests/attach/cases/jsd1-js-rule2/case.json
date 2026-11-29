@@ -1,1 +1,1 @@
-{"desc": "JS-d1: a constrained function called at a type variable of its caller (rule 2, JS-d2): refused, naming the callee"}
+{"desc": "JS-d1 refused, JS-d2 runs: a constrained function called at a type variable of its caller passes the caller's hidden parameter (rule 2)"}

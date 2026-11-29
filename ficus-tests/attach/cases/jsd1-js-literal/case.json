@@ -1,1 +1,1 @@
-{"desc": "JS-d1: an Int literal at Word8 (literals are JS-d2): refused"}
+{"desc": "JS-d1 refused, JS-d2 runs: an Int literal at Word8 is the value (checked as C checks it)"}

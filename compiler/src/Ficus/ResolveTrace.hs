@@ -1,0 +1,45 @@
+{-# OPTIONS_GHC -Wall #-}
+-- | Ficus (JS-d2, docs/JS-FEATURES-DESIGN.md section 8, risk 1): a trace of how the member of a hidden parameter is chosen.
+--
+-- The C specializer (`Ficus.Mono.Spec.memberRef`) and the JavaScript elaboration (`Ficus.JsElab.memberAt`) each choose the
+-- function that stands for `a has m` at a type.  When the environment variable FIC_RESOLVE_TRACE names a file, both append
+-- one line per choice to it:
+--
+--     side <TAB> member <TAB> type head <TAB> choice
+--
+-- side `c` or `js`; the head is the type id (`author/project:Main.Money`, `elm/core:Basics.Int`) or `(tuple)`, `(record)`,
+-- `(unit)`, `(fun)`; the choice is `member` (the type's own member, written or of the sized overlay) or `builtin` (elm/core's
+-- definition, structural `eq` included).  `ficus-tests/jsc/resolve_check.py` builds each program to both outputs and
+-- requires every JavaScript choice to be the one C made at the same member and head.  Without the variable nothing is written.
+module Ficus.ResolveTrace
+  ( enabled
+  , emit
+  )
+  where
+
+
+import qualified Control.Exception as E
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
+
+
+traceFile :: Maybe FilePath
+traceFile =
+  unsafePerformIO (lookupEnv "FIC_RESOLVE_TRACE")
+{-# NOINLINE traceFile #-}
+
+
+enabled :: Bool
+enabled =
+  traceFile /= Nothing
+
+
+-- | append the lines (when the trace is on); the result is () once they are written
+emit :: [String] -> ()
+emit lines_ =
+  case traceFile of
+    Nothing -> ()
+    Just path ->
+      if null lines_ then () else
+      unsafePerformIO (E.catch (appendFile path (unlines lines_)) (\e -> const (return ()) (e :: E.IOException)))
+{-# NOINLINE emit #-}

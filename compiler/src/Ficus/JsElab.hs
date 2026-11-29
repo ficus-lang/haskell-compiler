@@ -12,8 +12,24 @@
 --     `Word8$$add a b` (the JavaScript kernel, Ficus.JsOverlay), `a < b` at `Money` is `Money$$compare a b == LT`
 --     (the definitions `ficLt` .. `ficGe` of the C overlay).
 --
--- Every other use at a custom type (rules 2, 3 and 5: slices JS-d2, JS-d3) stays refused: a `$customOperators` marker
--- (operators, literals, containers) or a refusal marker `$jsRefuse$text` (a constrained call) in the object graph.
+-- JS-d2 adds (section 2, rules 2 and 3; section 8, risks 1 and 2):
+--
+--   * rule 2: inside a constrained definition, a use at one of its own type variables passes the definition's hidden
+--     parameter (`a$has$m as local`: the local), through any number of nested constrained calls;
+--   * rule 3: a member with requirements of its own (`show : Tree a -> String where a has show`) is passed as the member
+--     applied to the members it requires (`Tree$$show Money$$show`); a closure with no local in it is a constant, hoisted to a
+--     top level definition `jsd$hoistN` of the module (made once);
+--   * `max`, `min` and `clamp` at a type with `compare` are Elm's definitions with the member (`if compare x y == GT ...`);
+--     an Int literal at a custom type is its `fromInt`, at a sized type the value (Float32 beyond 2^24: `Float32.fromInt`),
+--     a Float literal at Float32 `Float32.fromFloat`, at a custom type its `fromFloat`, as the C specializer makes them;
+--   * risk 2: a let definition generalized over `number`/`comparable`/`appendable` whose uses all give it the same instance
+--     is elaborated at that instance (a use at a variable of the enclosing definition gets that definition's parameter);
+--     uses at different instances stay refused;
+--   * risk 1: `memberAt` and the C specializer's `memberRef` write their choices to the trace of Ficus.ResolveTrace.
+--
+-- Every other use at a custom type (rule 5, members inside containers, derived members, modules that define `eq`: slice
+-- JS-d3) stays refused: a `$customOperators` marker (operators, literals, containers) or a refusal marker `$jsRefuse$text`
+-- (a constrained call) in the object graph.
 -- The canonical module of the build (interface, docs, the C output) is not changed; only the objects are.
 --
 -- A module that went through here carries the stamp node `$jsElab1`.  `allowed` lets the JavaScript output call a
@@ -31,7 +47,8 @@ module Ficus.JsElab
   where
 
 
-import Control.Monad.State.Strict (State, runState, get, put, modify')
+import Control.Monad (replicateM)
+import Control.Monad.State.Strict (State, runState, get, gets, put, modify')
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
@@ -45,6 +62,8 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified Data.Index as Index
 import qualified Elm.ModuleName as ModuleName
+import qualified Ficus.Mono.Sized as Sized
+import qualified Ficus.ResolveTrace as ResolveTrace
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.TypeVar as TV
 import qualified Reporting.Annotation as A
@@ -133,10 +152,14 @@ data Result =
 elaborate :: Map.Map String (Map.Map N.Name (Maybe Can.Annotation)) -> Map.Map N.Name Can.Annotation -> R.Typed -> Can.Module -> Result
 elaborate table annotations typed modul@(Can.Module home _ _ decls _ _ _ _) =
   let
-    env = Env home table annotations typed Map.empty
-    (decls', st) = runState (elabDecls env decls) (St 0 0 False [])
+    env = Env home table annotations typed Map.empty Map.empty Map.empty
+    (decls', st) = runState (elabDecls env decls) (St 0 0 False [] Map.empty [])
+    -- (rule 3) the hoisted closures, as top level values in front of the definitions (the object graph orders them)
+    hoisted = List.sortOn fst [ (n, e) | (n, e) <- Map.elems (_hoisted st) ]
+    decls'' = foldr (\(n, e) rest -> Can.Declare (Can.Def (A.At A.zero n) [] e) rest) decls' hoisted
   in
-  Result (modul { Can._decls = decls' }) (_uses st) (_bad st) (List.nub (reverse (_refused st)))
+  ResolveTrace.emit (reverse (_trace st)) `seq`
+  Result (modul { Can._decls = decls'' }) (_uses st) (_bad st) (List.nub (reverse (_refused st)))
 
 
 data Env =
@@ -146,6 +169,8 @@ data Env =
     , _annotations :: Map.Map N.Name Can.Annotation
     , _typed :: R.Typed
     , _locals :: Map.Map N.Name (Maybe R.TType)    -- ^ the scheme of a let definition (Nothing: a monomorphic name)
+    , _dicts :: Map.Map (String, String) N.Name    -- ^ (rule 2) the hidden parameters of the enclosing definition, by type variable and member
+    , _subst :: R.Subst                            -- ^ (risk 2) the instance of the let definitions being elaborated at one type
     }
 
 
@@ -155,6 +180,8 @@ data St =
     , _uses :: !Int
     , _bad :: !Bool
     , _refused :: [String]
+    , _hoisted :: Map.Map String (N.Name, Can.Expr)  -- ^ (rule 3) the constant closures, by their text
+    , _trace :: [String]                             -- ^ (risk 1) the choices of memberAt, last first
     }
 
 
@@ -170,7 +197,11 @@ elabDecls env decls =
 
 
 elabDef :: Env -> Can.Def -> M Can.Def
-elabDef env def =
+elabDef env0 def =
+  let
+    -- (rule 2) a constrained definition: its hidden parameters stand for the members at its own type variables
+    env = env0 { _dicts = Map.union (Map.fromList [ ((v, N.toChars m), l) | Constraints.Hidden v m l <- Constraints.hiddenOfDef def ]) (_dicts env0) }
+  in
   case def of
     Can.Def name args body ->
       Can.Def name args <$> elabExpr (bindPatterns args env) body
@@ -206,9 +237,47 @@ bindDef env def =
       case def of
         Can.Def n _ _ -> n
         Can.TypedDef n _ _ _ _ -> n
-    scheme = Map.lookup (Recorder.defKey region name) (R._defs (_typed env))
+    scheme = fmap (substT (_subst env)) (Map.lookup (Recorder.defKey region name) (R._defs (_typed env)))
   in
   env { _locals = Map.insert name scheme (_locals env) }
+
+
+defNameOf :: Can.Def -> A.Located N.Name
+defNameOf def =
+  case def of
+    Can.Def n _ _ -> n
+    Can.TypedDef n _ _ _ _ -> n
+
+
+-- | (risk 2) a let definition generalized over a restricted variable (`number`, `comparable`, `appendable`) that a use
+-- gives a type Elm's kernels do not handle (`let lt = (<=) in lt (Money 4) (Money 5)`): when every use gives it the same
+-- instance, its body is elaborated at that instance and the name is monomorphic in the rest; otherwise Nothing (the uses
+-- stay unresolved, refused)
+letInstance :: Env -> Can.Def -> Can.Expr -> Maybe R.Subst
+letInstance env def rest =
+  do  let A.At region name = defNameOf def
+      scheme <- fmap (substT (_subst env)) (Map.lookup (Recorder.defKey region name) (R._defs (_typed env)))
+      if not (hasSuper scheme) then Nothing else Just ()
+      insts <- mapM (nodeType env) (usesOf name rest)
+      substs <- either (const Nothing) Just (mapM (R.matchT scheme) insts)
+      let fine s = all (uncurry superOk) (superBindings scheme s)
+      case substs of
+        s : others
+          | not (all fine substs)
+          , all (sameOn scheme s) others ->
+              Just (Map.filterWithKey (\v _ -> v `elem` map fst (R.tvars scheme)) s)
+        _ -> Nothing
+  where
+    sameOn scheme a b =
+      all (\(v, _) -> case (Map.lookup v a, Map.lookup v b) of { (Just x, Just y) -> R.eqT x y; (Nothing, Nothing) -> True; _ -> False }) (R.tvars scheme)
+
+
+-- the uses of a local name (Elm has no shadowing, so every `VarLocal name` is this definition)
+usesOf :: N.Name -> Can.Expr -> [Can.Expr]
+usesOf name located@(A.At _ expr) =
+  case expr of
+    Can.VarLocal n | n == name -> [located]
+    _ -> concatMap (usesOf name) (children expr)
 
 
 elabExpr :: Env -> Can.Expr -> M Can.Expr
@@ -229,6 +298,10 @@ elabExpr env located@(A.At region expr) =
             Keep -> return (at (Can.Binop op home name (Can.Forall fv scheme) l' r'))
             _ -> applyHead region (at (Can.VarForeign home name (Can.Forall fv scheme))) h [l', r']
 
+    -- a literal at a sized type (`-128` at Int8): the value, as C makes it (`128` alone does not fit)
+    Can.Negate (A.At _ (Can.Int n)) | Just t <- nodeType env located, Just _ <- sizedOf t ->
+      intLiteral env region True n t located
+
     Can.Negate e ->
       do  e' <- elabExpr env e
           case nodeType env located of
@@ -239,17 +312,15 @@ elabExpr env located@(A.At region expr) =
                     _ -> applyHead region (at (Can.Negate e')) h [e']
             _ -> return (at (Can.Negate e'))
 
-    Can.Int _ ->
-      do  case nodeType env located of
-            Just t | not (validFor "add" t) -> unresolved
-            _ -> return ()
-          return located
+    Can.Int n ->
+      case nodeType env located of
+        Just t | not (validFor "add" t) -> intLiteral env region False n t located
+        _ -> return located
 
     Can.Float _ ->
-      do  case fmap R.strip (nodeType env located) of
-            Just t | not (isBasics "Float" t) -> unresolved
-            _ -> return ()
-          return located
+      case fmap R.strip (nodeType env located) of
+        Just t | not (isBasics "Float" t) -> floatLiteral env region t located
+        _ -> return located
 
     _ | isVar expr ->
       do  (func', h) <- headOf env located
@@ -259,9 +330,15 @@ elabExpr env located@(A.At region expr) =
     Can.Lambda ps e -> at . Can.Lambda ps <$> elabExpr (bindPatterns ps env) e
     Can.If bs e -> at <$> (Can.If <$> mapM (\(c, x) -> (,) <$> elabExpr env c <*> elabExpr env x) bs <*> elabExpr env e)
     Can.Let d e ->
-      do  let env' = bindDef env d
-          d' <- elabLocalDef env d
-          at . Can.Let d' <$> elabExpr env' e
+      case letInstance env d e of
+        Just s ->
+          do  let A.At _ name = defNameOf d
+              d' <- elabLocalDef env { _subst = Map.union s (_subst env) } d
+              at . Can.Let d' <$> elabExpr env { _locals = Map.insert name Nothing (_locals env) } e
+        Nothing ->
+          do  let env' = bindDef env d
+              d' <- elabLocalDef env d
+              at . Can.Let d' <$> elabExpr env' e
     Can.LetRec ds e ->
       do  let env' = foldl bindDef env ds
           ds' <- mapM (elabLocalDef env') ds
@@ -399,7 +476,7 @@ classify env region home name scheme written inst =
                   return (Prefix (A.At region (varExpr env region home name)) hs)
             _ ->
               do  refuse (Module.toChars (ModuleName._module home) ++ "." ++ Members.displayName name
-                          ++ " (its members are not known at a type here: a type variable or a member with requirements, slice JS-d2)")
+                          ++ " (its members are not known at a type here: a container, a derived member or a type variable without the requirement, slice JS-d3)")
                   return Keep
 
     (Just _, Nothing) ->
@@ -420,7 +497,7 @@ classify env region home name scheme written inst =
 
 
 -- the `Basics` functions that stand for a member (AST.WellKnown.operatorMember) and the two the C overlay defines through
--- `compare`; `max`, `min` and `clamp` at a custom type are slice JS-d2
+-- `compare` (`max`, `min` and `clamp` too, JS-d2)
 basicsMembers :: [(String, String)]
 basicsMembers =
   [ ("add", "add"), ("sub", "sub"), ("mul", "mul"), ("pow", "pow"), ("negate", "neg"), ("abs", "abs")
@@ -437,7 +514,8 @@ opHead env region _ member t =
     R.TCon th tn _ | not (builtinHead th tn) ->
       case member of
         _ | member `elem` ["lt", "gt", "le", "ge"] ->
-              case memberOf env th tn "compare" of
+           do cmpM <- customMember env (R.strip t) th tn "compare"
+              case cmpM of
                 Just cmp ->
                   do  counted
                       let at = A.At region
@@ -449,22 +527,43 @@ opHead env region _ member t =
                               _    -> ("neq", "LT", Index.first)
                           order = at (Can.VarCtor Can.Enum ModuleName.basics (fromChars ctor) index dummy)
                           test = at (Can.VarForeign ModuleName.basics (fromChars op) dummy)
-                      return (Builder 2 (\xs -> at (Can.Call test [at (Can.Call (at cmp) xs), order])))
+                      return (Builder 2 (\xs -> at (Can.Call test [at (Can.Call cmp xs), order])))
                 Nothing -> unresolved >> return Keep
 
-          | member `elem` ["max", "min", "clamp"] -> unresolved >> return Keep
+          -- Elm's definitions (Basics.max, min, clamp) with the comparisons through the member `compare`
+          | member `elem` ["max", "min", "clamp"] ->
+           do cmpM <- customMember env (R.strip t) th tn "compare"
+              case cmpM of
+                Just cmp ->
+                  do  counted
+                      let arity = if member == "clamp" then 3 else 2
+                      names <- replicateM arity fresh
+                      let at = A.At region
+                          var x = at (Can.VarLocal x)
+                          order ctor index = at (Can.VarCtor Can.Enum ModuleName.basics (fromChars ctor) index dummy)
+                          is a b ctor index = at (Can.Call (at (basics "eq")) [at (Can.Call cmp [a, b]), order ctor index])
+                          body =
+                            case (member, map var names) of
+                              ("max", [x, y]) -> at (Can.If [(is x y "GT" Index.third, x)] y)
+                              ("min", [x, y]) -> at (Can.If [(is x y "LT" Index.first, x)] y)
+                              (_, [lo, hi, v]) -> at (Can.If [(is v lo "LT" Index.first, lo), (is v hi "GT" Index.third, hi)] v)
+                              _ -> at Can.Unit
+                          bind xs = foldr (\(n, x) b -> at (Can.Let (Can.Def (at n) [] x) b)) body (zip names xs)
+                      return (Builder arity bind)
+                Nothing -> unresolved >> return Keep
 
           | otherwise ->
-              case memberOf env th tn member of
-                Just f -> counted >> return (Prefix (A.At region f) [])
+           do fM <- customMember env (R.strip t) th tn member
+              case fM of
+                Just f -> counted >> return (Prefix f [])
                 Nothing -> unresolved >> return Keep
 
     _ -> unresolved >> return Keep
 
 
--- | the function that is the member `member` of the custom type `home.tipe`: Nothing when the type does not have it or
--- when the member has requirements of its own (rule 3, slice JS-d2)
-memberOf :: Env -> ModuleName.Canonical -> T.Name -> String -> Maybe Can.Expr_
+-- | the function that is the member `member` of the custom type `home.tipe`, with its constrained scheme when the member
+-- has requirements of its own (rule 3); Nothing when the type does not have it, or has it with an inferred scheme (JS-d3)
+memberOf :: Env -> ModuleName.Canonical -> T.Name -> String -> Maybe (Can.Expr_, Maybe Can.Type)
 memberOf env home tipe member =
   do  members <- Map.lookup (Members.typeId home tipe) (_table env)
       let mname = fromChars member
@@ -476,9 +575,75 @@ memberOf env home tipe member =
               Nothing | home == _home env -> Map.lookup global (_annotations env)
               Nothing -> Nothing
       case scheme of
-        Just (Can.Forall _ t) | Constraints.isWrapped t -> Nothing
+        Just (Can.Forall _ t) | Constraints.isWrapped t ->
+          if Constraints.isInferred t then Nothing else Just (varExpr env A.zero home global, Just t)
         Nothing -> Nothing
-        _ -> Just (varExpr env A.zero home global)
+        _ -> Just (varExpr env A.zero home global, Nothing)
+
+
+-- | (rules 1 and 3) the member `member` of the custom type `home.tipe` at the exact type `t`: the member itself, or a member
+-- with requirements applied to the members it requires at `t` (a constant one hoisted)
+customMember :: Env -> R.TType -> ModuleName.Canonical -> T.Name -> String -> M (Maybe Can.Expr)
+customMember env t home tipe member =
+  case memberOf env home tipe member of
+    Nothing -> return Nothing
+    Just (f, Nothing) -> return (Just (A.At A.zero f))
+    Just (f, Just wrapped) | Just (real, required) <- Constraints.unwrap wrapped ->
+      case subjectSubst home tipe (R.canToTType real) t of
+        Nothing -> return Nothing
+        Just s ->
+          do  args <- mapM (requiredAt env (Just s)) required
+              case sequence args of
+                Just as -> Just <$> closure env (A.At A.zero (Can.Call (A.At A.zero f) as))
+                Nothing -> return Nothing
+    Just _ -> return Nothing
+
+
+-- the variables of a member's scheme, from the first occurrence of its own type in it (`Tree a` in `Tree a -> String`)
+-- against the exact type
+subjectSubst :: ModuleName.Canonical -> T.Name -> R.TType -> R.TType -> Maybe R.Subst
+subjectSubst home tipe real t =
+  case findCon real of
+    Just c -> either (const Nothing) Just (R.matchT c t)
+    Nothing -> Nothing
+  where
+    findCon x =
+      case R.strip x of
+        c@(R.TCon h n args) -> if h == home && n == tipe then Just c else firstJust (map findCon args)
+        R.TFun a b -> firstJust [findCon a, findCon b]
+        R.TPair a b -> firstJust [findCon a, findCon b]
+        R.TTriple a b c -> firstJust [findCon a, findCon b, findCon c]
+        R.TRecord fs e -> firstJust (map findCon (Map.elems fs) ++ maybe [] (\x' -> [findCon x']) e)
+        _ -> Nothing
+    firstJust = Maybe.listToMaybe . Maybe.catMaybes
+
+
+-- | (rule 3) a closure that refers to no local is a constant: hoisted to a top level definition of the module, one per text
+closure :: Env -> Can.Expr -> M Can.Expr
+closure env e =
+  case exprText e of
+    Nothing -> return e
+    Just key ->
+      do  hs <- gets _hoisted
+          name <-
+            case Map.lookup key hs of
+              Just (n, _) -> return n
+              Nothing ->
+                do  let n = fromChars ("jsd$hoist" ++ show (Map.size hs + 1))
+                    modify' (\st -> st { _hoisted = Map.insert key (n, e) (_hoisted st) })
+                    return n
+          return (A.At A.zero (Can.VarTopLevel (_home env) name))
+
+
+-- the text of an expression made only of top level names and calls of them (Nothing when it holds a local)
+exprText :: Can.Expr -> Maybe String
+exprText (A.At _ expr) =
+  case expr of
+    Can.VarTopLevel h n -> Just (Members.homeChars h ++ "." ++ N.toChars n)
+    Can.VarForeign h n _ -> Just (Members.homeChars h ++ "." ++ N.toChars n)
+    Can.Int n -> Just (show n)
+    Can.Call f as -> do { ts <- mapM exprText (f : as); return ("(" ++ unwords ts ++ ")") }
+    _ -> Nothing
 
 
 varExpr :: Env -> A.Region -> ModuleName.Canonical -> N.Name -> Can.Expr_
@@ -488,30 +653,56 @@ varExpr env _ home name =
 
 -- | rule 1: the hidden argument for `a has m` at the type the use gives `a`
 hiddenArg :: Env -> Maybe R.Subst -> Constraints.Required -> M (Maybe Can.Expr)
-hiddenArg env subst (Constraints.Required member subject _) =
-  return $
-    do  s <- subst
-        v <- case subject of { Can.TVar v -> Just v; _ -> Nothing }
-        t <- Map.lookup (tvChars v) s
-        e <- memberAt env (N.toChars member) t
-        return (A.At A.zero e)
-  where
-    tvChars v = TV.varToChars v
+hiddenArg =
+  requiredAt
 
 
--- | the member `member` at the exact type `t`: the written member of a custom type, the definition of elm/core that is
--- the member of a built-in type (AST.WellKnown.builtinHas), Nothing at a type variable (rule 2) or otherwise
-memberAt :: Env -> String -> R.TType -> Maybe Can.Expr_
+-- the member a requirement `v has m` needs at the type the substitution gives `v`
+requiredAt :: Env -> Maybe R.Subst -> Constraints.Required -> M (Maybe Can.Expr)
+requiredAt env subst (Constraints.Required member subject _) =
+  case (subst, subject) of
+    (Just s, Can.TVar v) | Just t <- Map.lookup (TV.varToChars v) s -> memberAt env (N.toChars member) t
+    _ -> return Nothing
+
+
+-- | the member `member` at the exact type `t`: at a type variable of the enclosing constrained definition its hidden
+-- parameter (rule 2), the written member of a custom type (with the members it requires, rule 3), the definition of
+-- elm/core that is the member of a built-in type (AST.WellKnown.builtinHas); Nothing otherwise
+memberAt :: Env -> String -> R.TType -> M (Maybe Can.Expr)
 memberAt env member t =
   case R.strip t of
-    R.TCon th tn _ | not (builtinHead th tn) ->
-      case memberOf env th tn member of
-        Just f -> Just f
-        -- the structural `==` of a custom type without an `eq` member (a module that defines one is refused)
-        Nothing | member == "eq" && Map.notMember (fromChars "eq") (Map.findWithDefault Map.empty (Members.typeId th tn) (_table env)) -> Just (basics "eq")
-        Nothing -> Nothing
+    R.TVar n _ True | Just local <- Map.lookup (takeWhile (/= '#') n, member) (_dicts env) ->
+      do  traceChoice member (R.strip t) "dict"
+          return (Just (A.At A.zero (Can.VarLocal local)))
+    t'@(R.TCon th tn _) | not (builtinHead th tn) ->
+      do  r <- customMember env t' th tn member
+          case r of
+            Just f -> traceChoice member t' "member" >> return (Just f)
+            -- the structural `==` of a custom type without an `eq` member (a module that defines one is refused)
+            Nothing | member == "eq" && Map.notMember (fromChars "eq") (Map.findWithDefault Map.empty (Members.typeId th tn) (_table env)) ->
+              traceChoice member t' "builtin" >> return (Just (A.At A.zero (basics "eq")))
+            Nothing -> return Nothing
     t' ->
-      builtinMember member t'
+      case builtinMember member t' of
+        Just e -> traceChoice member t' "builtin" >> return (Just (A.At A.zero e))
+        Nothing -> return Nothing
+
+
+-- (risk 1) a line of the trace (Ficus.ResolveTrace), only when it is on
+traceChoice :: String -> R.TType -> String -> M ()
+traceChoice member t choice =
+  if not ResolveTrace.enabled then return () else
+  modify' (\st -> st { _trace = ("js\t" ++ member ++ "\t" ++ headText t ++ "\t" ++ choice) : _trace st })
+  where
+    headText x =
+      case x of
+        R.TCon h n _ -> Members.typeId h n
+        R.TPair _ _ -> "(tuple)"
+        R.TTriple _ _ _ -> "(tuple)"
+        R.TRecord _ _ -> "(record)"
+        R.TUnit -> "(unit)"
+        R.TFun _ _ -> "(fun)"
+        _ -> "(var)"
 
 
 builtinMember :: String -> R.TType -> Maybe Can.Expr_
@@ -567,12 +758,79 @@ dummy =
 
 nodeType :: Env -> Can.Expr -> Maybe R.TType
 nodeType env (A.At region expr) =
-  Map.lookup (Recorder.exprKey region expr) (R._nodes (_typed env))
+  fmap (substT (_subst env)) (Map.lookup (Recorder.exprKey region expr) (R._nodes (_typed env)))
 
 
 valueType :: Env -> Can.Expr -> Maybe R.TType
 valueType env (A.At region expr) =
-  Map.lookup (Recorder.valueKey region expr) (R._nodes (_typed env))
+  fmap (substT (_subst env)) (Map.lookup (Recorder.valueKey region expr) (R._nodes (_typed env)))
+
+
+-- (risk 2) a recorded type at the instance of the let definitions being elaborated at one type
+substT :: R.Subst -> R.TType -> R.TType
+substT s t0 =
+  if Map.null s then t0 else go t0
+  where
+    go t =
+      case t of
+        R.TVar n _ _ -> Map.findWithDefault t n s
+        R.TCon h n as -> R.TCon h n (map go as)
+        R.TFun a b -> R.TFun (go a) (go b)
+        R.TRecord fs e -> R.TRecord (Map.map go fs) (fmap go e)
+        R.TPair a b -> R.TPair (go a) (go b)
+        R.TTriple a b c -> R.TTriple (go a) (go b) (go c)
+        R.TAlias h n args real -> R.TAlias h n [ (v, go x) | (v, x) <- args ] (go real)
+        _ -> t
+
+
+
+-- LITERALS
+
+
+-- | the sized type of a type (one the JavaScript output has: not Word64)
+sizedOf :: R.TType -> Maybe Sized.Sized
+sizedOf t =
+  case R.strip t of
+    R.TCon h n [] | Just s <- Sized.sizedOfTypeId (Members.typeId h n), s /= Sized.U64 -> Just s
+    _ -> Nothing
+
+
+-- | an Int literal at a type that is not a `number` of Elm: at a sized type the value (checked as C checks it; a Float32
+-- beyond 2^24 through `Float32.fromInt`, rounded as C rounds), at a custom type its `fromInt` (C: Spec.specExpr)
+intLiteral :: Env -> A.Region -> Bool -> Int -> R.TType -> Can.Expr -> M Can.Expr
+intLiteral env region negated n t original =
+  let at = A.At region in
+  case R.strip t of
+    R.TCon th _ [] | Just s <- sizedOf t ->
+      case Sized.literalValue s negated (toInteger n) of
+        Right v
+          | Sized.literalNeedsCall s v ->
+              counted >> return (at (Can.Call (at (Can.VarForeign th (fromChars "fromInt") dummy)) [at (Can.Int (fromInteger v))]))
+          | otherwise ->
+              counted >> return (at (Can.Int (fromInteger v)))
+        Left _ -> unresolved >> return original
+    t'@(R.TCon th tn _) | not (builtinHead th tn), not negated ->
+      do  f <- customMember env t' th tn "fromInt"
+          case f of
+            Just g -> counted >> return (at (Can.Call g [at (Can.Int n)]))
+            Nothing -> unresolved >> return original
+    _ -> unresolved >> return original
+
+
+-- | a Float literal at a type that is not Float: at Float32 `Float32.fromFloat` (the kernel C calls), at a custom type its
+-- `fromFloat`
+floatLiteral :: Env -> A.Region -> R.TType -> Can.Expr -> M Can.Expr
+floatLiteral env region t original =
+  let at = A.At region in
+  case R.strip t of
+    R.TCon th _ [] | Just s <- sizedOf t, Sized.isFloat s ->
+      counted >> return (at (Can.Call (at (Can.VarForeign th (fromChars "fromFloat") dummy)) [original]))
+    t'@(R.TCon th tn _) | not (builtinHead th tn) ->
+      do  f <- customMember env t' th tn "fromFloat"
+          case f of
+            Just g -> counted >> return (at (Can.Call g [original]))
+            Nothing -> unresolved >> return original
+    _ -> unresolved >> return original
 
 
 firstArg :: R.TType -> Maybe R.TType
@@ -721,7 +979,9 @@ allowed :: Map.Map Opt.Global Opt.Node -> Map.Map Module.Name Opt.LocalGraph -> 
 allowed foreignNodes locals global@(Opt.Global (ModuleName.Canonical _ m) _) =
   Maybe.fromMaybe False $
     do  Opt.LocalGraph _ nodes _ <- Map.lookup m locals
-        node <- Map.lookup global nodes
+        node0 <- Map.lookup global nodes
+        -- (JS-d2) a recursive definition (a member that calls itself at its own type) is a link to its cycle
+        let node = case node0 of { Opt.Link g -> Map.findWithDefault node0 g nodes; _ -> node0 }
         return (stamped nodes && isDefinition node && not (any refersTo (Map.elems foreignNodes)) && all localOk (Map.elems locals))
   where
     stamped nodes =
@@ -731,6 +991,7 @@ allowed foreignNodes locals global@(Opt.Global (ModuleName.Canonical _ m) _) =
       case node of
         Opt.Define (Opt.Function _ _) _ -> True
         Opt.DefineTailFunc _ _ _ -> True
+        Opt.Cycle _ _ _ _ -> True
         Opt.Define _ _ -> False
         _ -> False
 
