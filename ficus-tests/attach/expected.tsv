@@ -113,7 +113,7 @@ a3-err-lib-remainderby	REJECT	TYPE MISMATCH;TYPE MISMATCH
 a3-modby-user	RUN	js+c	
 a3-rigid-div	RUN	c	
 a3-err-rigid-div	REJECT	INCOMPLETE TYPE ANNOTATION	number has div : number -> number -> number
-a3-js-eq-imported	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	N: operators on custom types
+a3-js-eq-imported	RUN	js+c
 a3-err-ambiguous-bundle	REJECT	UNUSED VARIABLE IN WHERE	mentions the type variable `z`
 a3-err-ambiguous-number	REJECT	UNUSED VARIABLE IN WHERE	mentions the type variable `b`
 a3-err-constraint-plus	REJECT	TYPE MISMATCH	
@@ -272,7 +272,7 @@ a3b-js-fromfloat	RUN	js+c
 a5a-top-infer-two-types	RUN	js+c	
 a5a-top-infer-recursive	RUN	js+c	
 a5a-cross-module	RUN	js+c	
-a5a-js-inferred	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
+a5a-js-inferred	RUN	js+c
 a5a-subject-decides	RUN	js+c	
 a5a-b2-chain	RUN	js+c	
 a5a-b4-held-generic	RUN	js+c	
@@ -334,7 +334,7 @@ a5c-zero-selector	RUN	js+c
 a5c-zero-own-wins	RUN	js+c	
 a5c-zero-neither	REJECTC	NO ATTACHED FUNCTION	needs `T` to have an attached `zero` function
 a5c-js-idiv	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.h (a `number`, `comparable` or `appendable` type variable of it at a custom type
-a5c-js-let	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
+a5c-js-let	RUN	js+c
 a5c-js-neutral	RUN	js+c
 a5c-mr-hint	REJECTC	TYPE MISMATCH	`g` in `f` is a value, not a function
 a5c-l6-hint	REJECTC	TYPE MISMATCH	Or keep `a` and say that it can be compared
@@ -405,7 +405,7 @@ jsd1-js-rule2	RUN	js+c
 jsd1-js-max	RUN	js+c	
 jsd1-js-literal	RUN	js+c	
 jsd2-js-letpoly-two	RUN	js+c
-jsd2-js-container	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.largest (its members are not known
+jsd2-js-container	RUN	js+c
 
 jsd3-js-eq-member	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq`, but on JavaScript List.member compares
 jsd3-js-eq-poly	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq`, but on JavaScript Main.twice compares

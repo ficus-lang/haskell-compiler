@@ -1,1 +1,3 @@
-{"desc": "F6: eq is refused by definition in the module that defines it"}
+{
+ "desc": "A3, JS-d3: == at a type with its own eq imported from another module (refused on JavaScript before JS-d3) runs on JavaScript (the member)"
+}
