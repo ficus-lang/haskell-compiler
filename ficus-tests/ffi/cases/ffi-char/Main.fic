@@ -1,0 +1,38 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_next" next : Char -> Char
+extern "fx_cp" cp : Int -> Char
+extern "fx_code" code : Char -> Int
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ String.fromChar (next 'a')
+    , String.fromInt (code 'é')
+    , String.fromInt (code '😀')
+    , String.fromInt (Char.toCode (cp 0xD800))
+    , String.fromInt (Char.toCode (cp 0x00110000))
+    , String.fromInt (Char.toCode (cp 0x0010FFFF))
+    , String.fromChar (cp 0x20AC)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -79,6 +79,7 @@ executable ficus
         Install
         Make
         Native
+        NativeFfi
         Publish
         Repl
         Run
@@ -151,6 +152,7 @@ executable ficus
         AST.Members
         AST.WellKnown
         AST.Derive
+        AST.Extern
         AST.Constraints
         AST.Selectors
         Parse.Constraints
@@ -195,6 +197,7 @@ executable ficus
         Compile
         Ficus.Flags
         Ficus.CorePackages
+        Ficus.Manifest
         Ficus.Mono.Facts
         Ficus.Mono.Marks
         Ficus.Mono.Class
@@ -217,6 +220,7 @@ executable ficus
         Ficus.Mono.Modules
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
+        Ficus.Mono.Extern
         Ficus.Mono.Kernel
         Ficus.Mono.Effects
         Ficus.Mono.Program
@@ -242,6 +246,7 @@ executable ficus
         Generate.JavaScript.Name
         Generate.Mode
         Nitpick.Debug
+        Nitpick.Extern
         Nitpick.PatternMatches
         Optimize.Case
         Optimize.DecisionTree
@@ -250,6 +255,7 @@ executable ficus
         Optimize.Names
         Optimize.Port
         Parse.Declaration
+        Parse.Extern
         Parse.Expression
         Parse.Keyword
         Parse.Members

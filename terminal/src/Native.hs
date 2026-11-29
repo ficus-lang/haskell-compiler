@@ -3,6 +3,7 @@ module Native
   , cPathFor
   , precheck
   , compile
+  , compileUnit
   , ccFlags
   )
   where
@@ -88,10 +89,12 @@ noCompiler prog from exe =
 
 
 -- | run the C compiler on `cFile`, writing `exe`; its own messages go to the terminal. Left = the report
-compile :: Maybe String -> Bool -> FilePath -> FilePath -> IO (Either String ())
-compile flag debug cFile exe =
+-- FFI-a2: `objects` (the compiled shims) and `linkFlags` (ldflags, pkg-config --libs, -l) of the "c-ffi" settings (NativeFfi)
+-- follow the C file; both are empty for a program without them, and the command is then the one of DX0.
+compile :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile flag debug cFile exe objects linkFlags =
   do  (prog, more, from) <- resolve flag
-      let args = more ++ ccFlags debug ++ [cFile, "-o", exe, "-lm"]
+      let args = more ++ ccFlags debug ++ [cFile] ++ objects ++ ["-o", exe] ++ linkFlags ++ ["-lm"]
       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
       result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
       return $
@@ -110,4 +113,25 @@ compile flag debug cFile exe =
                    ++ "\n"
                    ++ "The C that Ficus generates should always compile, so this is probably a bug in Ficus (or a C compiler\n"
                    ++ "that does not accept C99)."
+                 )
+
+
+-- | FFI-a2: compile one shim of the "c-ffi" settings (`args` hold its flags, -c, the source, -o and the object). Left = the report
+compileUnit :: Maybe String -> FilePath -> [String] -> IO (Either String ())
+compileUnit flag exe args0 =
+  do  (prog, more, from) <- resolve flag
+      let args = more ++ args0
+      result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
+      return $
+        case result of
+          Left e ->
+            let _ = e :: E.IOException in Left (noCompiler prog from exe)
+          Right Exit.ExitSuccess ->
+            Right ()
+          Right (Exit.ExitFailure n) ->
+            Left ( "@@ C SHIM FAILED\n"
+                   ++ "The C compiler failed (exit code " ++ show n ++ ") on a C source of the \"c-ffi\" settings, so there is no\n"
+                   ++ "executable " ++ exe ++ ". The command was:\n"
+                   ++ "\n"
+                   ++ "    " ++ List.unwords (prog : args)
                  )

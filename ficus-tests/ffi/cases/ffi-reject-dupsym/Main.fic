@@ -1,0 +1,25 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_add" add : Int -> Int -> Int
+extern "fx_add" addF : Float -> Float -> Float
+extern "fx_add" add2 : Int -> Int -> Int
+
+
+lines : List String
+lines =
+    [ String.fromInt (add 1 2)
+    , String.fromFloat (addF 1 2)
+    , String.fromInt (add2 3 4)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

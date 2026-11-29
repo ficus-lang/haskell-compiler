@@ -52,6 +52,7 @@ import qualified File
 import qualified Generate
 import qualified Generate.Html as Html
 import qualified Native
+import qualified NativeFfi
 import qualified Reporting
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
@@ -133,7 +134,7 @@ run paths flags@(Flags _ _ maybeOutput report _ _ _ ccFlag) =
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Flags -> IO (Either Exit.Make ())
 runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
-  do  let elmJsonPath = R.toAbsolutePath root (R.Relative "elm.json")
+  do  let elmJsonPath = R.elm_json root   -- FFI-a2: elm.json or ficus.json
       setting <- CorePackages.readSetting elmJsonPath
       Flags.setCorePackages setting
       mentioned <- CorePackages.mentionsCorePackage elmJsonPath
@@ -316,10 +317,14 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                                           case PortsHeader.portsHeader order mainName program' of
                                             Just h -> Task.io (writeFile (PortsHeader.portsHeaderPath target mainName) h)
                                             Nothing -> return ()
+                                          -- FFI-a2 (FFI-D8): the "c-ffi" settings: <c>.ffi.json beside the C, the shims compiled (NativeFfi)
+                                          let compileShim exe = Native.compileUnit ccFlag exe
+                                          linked <- Task.io (NativeFfi.prepare root target (fmap (compileShim . fst) maybeExe) debug)
+                                          link <- either (\problem -> failWith [problem]) return linked
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
-                                              do  compiled <- Task.io (Native.compile ccFlag debug target exe)
+                                              do  compiled <- Task.io (Native.compile ccFlag debug target exe (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of
                                                     Left problem -> failWith [problem]
                                                     Right () | shown -> Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) exe)
@@ -370,7 +375,7 @@ writeOverlay root =
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.sizedSources
       Flags.setExtraSrcDir (Just dir)
       -- the elm/parser overlay is a root module of the projects that depend on elm/parser
-      let elmJson = R.toAbsolutePath root (R.Relative "elm.json")
+      let elmJson = R.elm_json root
       hasJson <- Dir.doesFileExist elmJson
       jsonText <- if hasJson then readFileStrict elmJson else return ""
       let usesParser = "elm/parser" `List.isInfixOf` jsonText

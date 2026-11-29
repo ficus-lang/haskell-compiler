@@ -1,0 +1,42 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_repeat" rep : String -> Int -> String
+extern "fx_bytes" bytes : String -> Int
+
+
+type alias R =
+    { f : String -> Int -> String }
+
+
+lines : List String
+lines =
+    let
+        r : R
+        r =
+            { f = rep }
+
+        fresh =
+            List.map (\k -> rep (String.fromInt k) 2) [ 1, 2 ]
+
+        caps =
+            List.map rep fresh
+    in
+    [ String.join "," (List.map (rep "x") [ 1, 2, 3 ])
+    , String.join "," (List.map2 rep [ "a", "b" ] [ 2, 3 ])
+    , r.f "yz" 2
+    , String.join "," (List.map (\g -> g 2) caps)
+    , Maybe.withDefault "none" (Maybe.map (rep "m") (Just 3))
+    , String.fromInt (List.sum (List.map bytes [ "é", "abc", "" ]))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

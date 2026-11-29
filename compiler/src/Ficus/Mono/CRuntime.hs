@@ -16,6 +16,7 @@ module Ficus.Mono.CRuntime
   , schedRuntime
   , portsRuntime
   , portsApi
+  , ffiRuntime
   )
   where
 
@@ -128,3 +129,9 @@ portsRuntime =
 portsApi :: String
 portsApi =
   $(embedFiles [ "runtime/fic_ports_api.h" ])
+
+
+-- FFI-a1: the definitions a shim calls (runtime/fic_ffi.h declares them for the shim's author)
+ffiRuntime :: String
+ffiRuntime =
+  $(embedFiles [ "runtime/fic_ffi_impl.h" ])

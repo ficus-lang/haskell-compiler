@@ -1,0 +1,15 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "shim_scale" scale : Int -> Int
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.fromInt (scale 21)) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

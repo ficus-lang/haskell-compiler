@@ -27,7 +27,7 @@ import qualified Root as R
 run :: () -> InitFiles.Flags -> IO ()
 run () flags =
   Reporting.attempt Exit.initToReport $
-  do  exists <- Dir.doesFileExist "elm.json"
+  do  exists <- (||) <$> Dir.doesFileExist "elm.json" <*> Dir.doesFileExist "ficus.json"   -- FFI-a2
       if exists
         then return (Left Exit.InitAlreadyExists)
         else

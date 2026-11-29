@@ -8,6 +8,8 @@ module Root
   , getStuff
   --
   , elm_json
+  , manifestName
+  , manifestConflict
   , src
   , readme
   , license
@@ -69,12 +71,30 @@ import qualified Elm.Version as V
 -- ROOT
 
 
-newtype Root = Root FilePath
+-- FFI-a2 (FFI-D8): a project root remembers which manifest it has: `elm.json` (Elm compatible, Ficus settings in its
+-- "ficus" object) or `ficus.json` (a Ficus-only project, same schema). Both in one directory is an error that
+-- Outline.read reports (Exit.OutlineTwoManifests); the root is still found so that the error can be shown.
+data Root = Root FilePath Manifest
+
+
+data Manifest = ElmJson | FicusJson | BothManifests
 
 
 pwd :: IO Root
 pwd =
-  Root <$> Dir.getCurrentDirectory
+  do  dir <- Dir.getCurrentDirectory
+      Root dir <$> manifestIn dir
+
+
+manifestIn :: FilePath -> IO Manifest
+manifestIn dir =
+  do  elm <- Dir.doesFileExist (dir </> "elm.json")
+      fic <- Dir.doesFileExist (dir </> "ficus.json")
+      return $
+        case (elm, fic) of
+          (True, True) -> BothManifests
+          (False, True) -> FicusJson
+          _ -> ElmJson
 
 
 findRoot :: IO (Maybe Root)
@@ -90,9 +110,11 @@ findRootHelp dirs =
       return Nothing
 
     _:_ ->
-      do  exists <- Dir.doesFileExist (FP.joinPath dirs </> "elm.json")
-          if exists
-            then return $ Just $ Root $ FP.joinPath dirs
+      do  let dir = FP.joinPath dirs
+          elm <- Dir.doesFileExist (dir </> "elm.json")
+          fic <- Dir.doesFileExist (dir </> "ficus.json")
+          if elm || fic
+            then Just . Root dir <$> manifestIn dir
             else findRootHelp (init dirs)
 
 
@@ -104,7 +126,7 @@ newtype Stuff = Stuff FilePath
 
 
 getStuff :: Root -> IO Stuff
-getStuff (Root root) =
+getStuff (Root root _) =
   do  suffix <- Flags.getStuffSuffix   -- Ficus (G43)
       let dir = root </> "elm-stuff" </> (V.toChars V.compiler ++ suffix)
       Dir.createDirectoryIfMissing True dir
@@ -120,10 +142,26 @@ src      :: Root -> FilePath
 readme   :: Root -> FilePath
 license  :: Root -> FilePath
 
-elm_json (Root root) = root </> "elm.json"
-src      (Root root) = root </> "src"
-readme   (Root root) = root </> "README.md"
-license  (Root root) = root </> "LICENSE"
+elm_json root@(Root dir _) = dir </> manifestName root
+src      (Root root _) = root </> "src"
+readme   (Root root _) = root </> "README.md"
+license  (Root root _) = root </> "LICENSE"
+
+
+-- | the file name of the project's manifest: "elm.json" or "ficus.json" (FFI-D8)
+manifestName :: Root -> FilePath
+manifestName (Root _ m) =
+  case m of
+    FicusJson -> "ficus.json"
+    _ -> "elm.json"
+
+
+-- | True when the root has both an elm.json and a ficus.json (an error, reported by Outline.read)
+manifestConflict :: Root -> Bool
+manifestConflict (Root _ m) =
+  case m of
+    BothManifests -> True
+    _ -> False
 
 
 details    :: Stuff -> FilePath
@@ -167,14 +205,14 @@ data Path
 
 
 toAbsolutePath :: Root -> Path -> FilePath
-toAbsolutePath (Root root) path =
+toAbsolutePath (Root root _) path =
   case path of
     Absolute dir -> dir
     Relative dir -> root </> dir
 
 
 toRelativePath :: Root -> FilePath -> FilePath
-toRelativePath (Root root) path =
+toRelativePath (Root root _) path =
   FP.makeRelative root path
 
 
@@ -240,7 +278,7 @@ package (PackageCache dir) name version =
 
 packageRoot :: PackageCache -> Pkg.Name -> V.Version -> Root
 packageRoot c p v =
-  Root (package c p v)
+  Root (package c p v) ElmJson
 
 
 
@@ -255,7 +293,7 @@ getReplCache =
 getReplTmpRoot :: IO Root
 getReplTmpRoot =
   do  dir <- getCacheDir "repl"
-      return $ Root (dir </> "tmp")
+      return $ Root (dir </> "tmp") ElmJson
 
 
 getCacheDir :: FilePath -> IO FilePath
@@ -271,8 +309,8 @@ getCacheDir projectName =
 
 
 prepublishDir :: Root -> (Root, FilePath)
-prepublishDir (Root root) =
-    (Root dir, dir)
+prepublishDir (Root root _) =
+    (Root dir ElmJson, dir)
   where
     dir = root </> "prepublish"
 
