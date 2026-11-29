@@ -8,6 +8,7 @@ Cases (JS-a: the sized integers up to 32 bits and Float32, whose operators need 
   f32print-<k>  Float32.toString over random 32 bit patterns (and every special value), seeds 1..K
   edge          boundary values of every type (division by 0, minBound // -1, shift counts, fromInt truncation, fromString)
   known-*       programs whose outputs differ for a known reason (the KNOWN list), kept to show the mechanism and the limit
+  jsd1-*        JS-d1: operators and constrained calls at custom and sized types, elaborated for JavaScript (jsc/jsd1.py)
 
 Statuses: SAME (equal), DIFF (differ, not known), KNOWN (differ, listed in KNOWN), JS-REFUSED / C-REFUSED (the build or the run of
 that side failed). Exit status 1 on any DIFF or refusal.
@@ -21,6 +22,7 @@ sys.path.insert(0, os.path.join(TESTS, "sized"))
 import fuzz                                                              # noqa: E402
 from sizedmodel import BY_NAME                                           # noqa: E402
 import numpy as np                                                       # noqa: E402
+import jsd1                                                              # noqa: E402  (JS-d1 cases, jsc/jsd1.py)
 
 RUNJS = os.path.join(TESTS, "effects2", "ref", "run.js")
 JSA_TYPES = ["Int8", "Int16", "Int32", "Word8", "Word16", "Word32", "Float32"]
@@ -170,7 +172,8 @@ def run_case(name, make, elm, home, tmp, keep):
     src, model = make()
     work = tempfile.mkdtemp(prefix="jsc-%s-" % name, dir=tmp)
     os.makedirs(os.path.join(work, "src"))
-    open(os.path.join(work, "src", "Main.elm"), "w").write(src)
+    for f, text in (src if isinstance(src, dict) else {"Main.elm": src}).items():     # JS-d1: a case may have several modules
+        open(os.path.join(work, "src", f), "w").write(text)
     json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
                "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
                "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(work, "elm.json"), "w"))
@@ -209,6 +212,7 @@ def main():
     cases = [("fuzz-%d" % s, (lambda s=s: case_fuzz(s))) for s in range(1, a.seeds + 1)]
     cases += [("f32print-%d" % k, (lambda k=k: case_f32print(k))) for k in range(1, a.f32 + 1)]
     cases += [("edge", case_edge), ("known-debug-float32", case_known_debug_float32)]
+    cases += jsd1.cases()
     if a.only:
         want = set(a.only.split(","))
         cases = [c for c in cases if c[0] in want]

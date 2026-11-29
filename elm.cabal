@@ -199,6 +199,7 @@ executable ficus
         Ficus.Mono.Marks
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
+        Ficus.JsElab
         Ficus.JsOverlay
         Ficus.Mono.Layout
         Ficus.Mono.Free

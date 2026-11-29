@@ -36,7 +36,7 @@ constraint-equality	RUN	c
 constraint-member-where	RUN	c	
 constraint-modules	RUN	c	
 constraint-package	RUN	c	
-constraint-js	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.sum
+constraint-js	RUN	js+c	
 constraint-no-member	REJECT	NO ATTACHED FUNCTION	add : T -> T -> T
 constraint-no-members-at-all	RUN	c	
 constraint-builtin	REJECT	NO ATTACHED FUNCTION	`String` does not have them
@@ -92,7 +92,7 @@ a3-err-ambiguous-literal	RUN	c
 a3-err-wrong-shape	REJECT	OPERATOR FUNCTION WITH THE WRONG TYPE	add : Money -> Money -> Money
 a3-err-no-signature	REJECT	OPERATOR FUNCTION WITHOUT TYPE ANNOTATION	compare : Money -> Money -> Order
 a3-err-not-comparable	REJECT	TYPE MISMATCH	I do not know how to compare `Version` values
-a3-js	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	operators on custom types
+a3-js	RUN	js+c	
 a3-defaults	RUN	c	
 a3-c-holds-union	RUN	c	
 a3-c-holds-recursive	RUN	c	
@@ -400,3 +400,7 @@ a4c-err-min-float	REJECT	NO ATTACHED FUNCTION	minValue
 a4c-err-define-tostring	REJECT	DERIVE AND DEFINE	toString
 a4c-err-enum-fields	REJECT	DERIVE ON NON-ENUMERATION	Mix
 a4c-js-tostring	REJECT	DERIVED MEMBERS	derives toString
+jsd1-js-letpoly	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
+jsd1-js-rule2	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.inner (its members are not known
+jsd1-js-max	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
+jsd1-js-literal	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types

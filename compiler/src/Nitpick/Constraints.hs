@@ -20,6 +20,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as TV
 import qualified AST.WellKnown as WK
+import qualified Ficus.JsElab as JsElab
 import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Doc as D
 import qualified Reporting.Render.Type as RT
@@ -57,6 +58,7 @@ constrainedNodes nodes =
       Selectors.isAttachedHome h                                                   -- Ficus (A5b): a selector
         || name == Constraints.customOperators || Derive.markerText name /= Nothing    -- Ficus (A4a): a `derive` line
         || Constraints.splitInferredMarker name /= Nothing                         -- Ficus (A5a, D6): an inferred `where`
+        || JsElab.isRefusal name                                                   -- Ficus (JS-d1): a call that was not elaborated
 
     hiddenFirst body =
       case body of

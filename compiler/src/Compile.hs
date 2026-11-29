@@ -5,6 +5,7 @@ module Compile
   , compileTyped
   , compileWith
   , compileTypedWith
+  , compileJs
   )
   where
 
@@ -23,6 +24,7 @@ import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified Canonicalize.Module as Canonicalize
 import qualified Elm.Interface as I
+import qualified Ficus.JsElab as JsElab
 import qualified Elm.Package as Pkg
 import qualified Nitpick.PatternMatches as PatternMatches
 import qualified Optimize.Module as Optimize
@@ -87,6 +89,32 @@ compileTypedWith ficPayloads pkg ifaces modul =
       objects0    <- optimize modul annotations0 canonical
       let (annotations, objects) = markCustomOperators (Localizer.fromModule modul) canonical annotations0 objects0
       return (Artifacts canonical annotations objects, typed)
+
+
+
+-- Ficus (JS-d1): `compile` for a build to JavaScript.  A module that the JavaScript output would refuse (or that calls a
+-- constrained function) is type checked again with the recorder, and its objects are made from the elaborated module
+-- (Ficus.JsElab); the canonical module, the annotations and so the interface are those of `compile`.  Every other module
+-- (every Elm module) gets exactly what `compile` gives.
+compileJs :: Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
+compileJs pkg ifaces modul =
+  do  canonical   <- canonicalize False pkg ifaces modul
+      annotations0 <- typeCheck ifaces modul canonical
+      ()          <- nitpick canonical
+      objects0    <- optimize modul annotations0 canonical
+      let localizer = Localizer.fromModule modul
+      let (annotations, objects@(Opt.LocalGraph _ nodes _)) = markCustomOperators localizer canonical annotations0 objects0
+      if not (JsElab.needed (NitpickConstraints.constrainedNodes nodes) canonical)
+        then return (Artifacts canonical annotations objects)
+        else
+          do  (_, typed) <- typeCheckTyped ifaces modul canonical
+              let result = JsElab.elaborate (Members.toTable ifaces canonical) annotations0 typed canonical
+              objects1 <- optimize modul annotations0 (JsElab._module result)
+              -- the flag of the solver stays when a use at a custom type was not elaborated, or when none was found
+              let keepFlag = JsElab._unresolved result || JsElab._customUses result == 0
+              let annotations1 = if keepFlag then annotations0 else Map.delete Constraints.customOperators annotations0
+              let (_, objects2) = markCustomOperators localizer canonical annotations1 objects1
+              return (Artifacts canonical annotations (JsElab.stamp (Can._name canonical) (JsElab._refusals result) objects2))
 
 
 
