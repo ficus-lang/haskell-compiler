@@ -1,0 +1,252 @@
+# WASM backend: design note (2026-11-29)
+
+Scope: what it takes to turn the WASM spike (docs/WASM-SPIKE.md: the emitted C runs unchanged on wasm32-wasi, byte equal to
+Elm, 2.2 to 3 times native) into a backend that runs effects, ports and the DOM in a host that owns the event loop. Doc only;
+no compiler change. Marks: **[M]** measured for this note, **[S]** read in source or a design note, **[A]** judgement, not measured.
+
+Read: docs/WASM-SPIKE.md and `ficus-tools/wasm/*`, docs/E3-PORTS-DESIGN.md (D1, D8-D15), the IO design note (design/io,
+IO-D10, IO-D14), docs/JS-FEATURES-DESIGN.md sections 1 and 9, docs/T1-THREADING-DESIGN.md (T1-D7), `runtime/fic_rt.h`
+(allocator, big stack), `runtime/fic_sched.h` (`fic_sched_run`), `runtime/fic_ports_api.h`.
+
+## 0. Summary
+
+- No stack switching is needed: a waiting process is a heap task chain. The build returns to the host after each drain. No Asyncify.
+- Ports reuse E3's value API; JSON text by default, raw vectors zero copy.
+- The DOM is the large item: about 7 of the 12 sessions in section 8.
+- Engine call stacks limit recursion to about 11K to 16K frames by default **[M]**.
+- The pool allocator works on WASM; about a third of the native gap is gcc against clang **[M]**.
+
+## 1. Effects and the event loop when the host owns the loop
+
+**Today [S].** `fic_sched_run` loops while timers are left, `nanosleep`ing until the earliest deadline. E3 D13 already plans `fic_app_start` (does not block),
+`fic_run`, `fic_poll_once(timeout_ms)` for host driven loops, and `fic_hold`/`fic_unhold`. IO-D10 turns the sleep into a `poll` over
+watched fds. T1a green processes (T1-D7 (b)) live on the same scheduler: a process is a heap object whose continuation is a
+`Task` bind chain; it waits on a binding, never inside C frames. Pure code never blocks.
+
+**Consequence.** Whenever the scheduler has no ready work, the C stack is empty except the drain loop itself. Returning to the
+host at that point loses nothing, so the WASM build needs no stack switching.
+
+**Recommend: two execution models, one runtime.**
+
+1. **Command** (WASI `_start`, today's `main`): `fic_sched_run` as now; `nanosleep` maps to WASI `poll_oneoff`, so timers work under
+   wasmtime and node. Used by workers, CLI programs and the gates. No change beyond W0.
+2. **Reactor** (`-mexec-model=reactor`, no `main`): the host drives. Exports:
+
+```c
+double fic_wasm_start(const char *flags_json, size_t n);   /* fic_app_start, drain; returns the next deadline (ms) or -1 */
+double fic_wasm_tick(double now);                           /* run due timers once (fic_poll_once(0)), drain; next deadline */
+double fic_wasm_send(int port, const char *json, size_t n); /* fic_port_send_json, drain; next deadline */
+double fic_wasm_complete(uint32_t token, int ok, const char *p, size_t n); /* an async binding finished; resume; next deadline */
+```
+
+   The shim keeps one `setTimeout(tick, deadline - now)` and replaces it after each call. Every export returns the next
+   deadline, so the shim never asks. The clock is WASI `clock_time_get`, which the shim maps to `performance.now()` plus an epoch;
+   `FIC_TIME` (virtual clock) works unchanged, since only `fic_loop_now` reads time.
+
+**Asynchronous bindings** (Http, `Browser.Dom` tasks, file or stdin reads in a browser, FFI-e async externs): the binding calls one
+import `fic_host_start(kind, req, len, token)` and parks the process as `sleep` does today; the host answers through
+`fic_wasm_complete(token, ...)`. The token indexes a table of parked processes; kill (T1-D5) drops the entry and calls
+`fic_host_cancel(token)`. This is the same shape as IO-D10's watched fd with a callback, with the host in place of `poll`.
+
+**Re-entrancy** follows E3 D12: an export called from inside an outgoing callback (a JS subscriber that sends straight back) runs
+nested, as Elm's synchronous `sendToApp` does; `fic_wasm_tick` from inside a drain is refused (`FIC_E_INVALID`).
+
+**Why not Asyncify (or JSPI).** Asyncify lets C suspend mid stack by instrumenting every function that may reach an import,
+costing size and speed [A: tens of percent]. Nothing of ours suspends mid stack: the scheduler, T1 included, is already a
+continuation machine. JSPI serves the same purpose and is not in every engine.
+
+**Threads.** WASM targets T1a's ST mode only. T1c's M:N needs wasm threads (wasi-threads or Web Workers with SharedArrayBuffer and
+cross-origin isolation in browsers); refused on `--target=wasm` until there is a user (Q5).
+
+## 2. Ports
+
+**Recommend: E3's C API, unchanged, behind a JS shim that presents Elm's `app.ports` object.**
+
+- **Outgoing.** The runtime subscribes one C callback per outgoing port (`fic_port_subscribe`), which calls the import
+  `fic_host_port_out(port, kind, ptr, len)`. `kind` = JSON text (default) or raw vector. The shim decodes the UTF-8 with
+  `TextDecoder`, `JSON.parse`s it and calls the JS subscribers in order. Delivery stays asynchronous as in Elm (E2: the manager's
+  `sleep 0`), so the shim schedules nothing extra.
+- **Incoming.** `app.ports.p.send(v)` = `JSON.stringify`, encode into a buffer from the exported `fic_wasm_alloc`, then
+  `fic_wasm_send`. E3 D8's decode failure text (Elm's `Json.Decode` text) is what the shim throws, as Elm does.
+- **Port ids.** The generated code exports a table (port name, direction, payload kind) as a custom section or a function returning
+  JSON; the shim is generic, not generated per program.
+- **Flags.** `Elm.Main.init({ flags })` = stringify, `fic_wasm_start`.
+
+**Value encoding: JSON text against raw buffers.** JSON text costs a stringify and a parse per side, but it is exactly Elm's
+port semantics, reuses E3's tested parser and printer (`fic_json.h`, L20, D5's `JUINT`), and needs no second encoder in JS. A
+binary encoding of the `fic_hv` tree saves the text step [A]; defer it until E3's D16 benchmark under wasmtime says it matters.
+
+**Raw vectors (E3 D9).** A port whose payload type is a numeric `Vector` (top level only) crosses as `(elem, ptr, len)`:
+
+- outgoing: the shim makes a typed array on `memory.buffer` and **copies** it (`slice`) before returning, because any later call can
+  grow memory and detach the view; a borrowed view with explicit release is an option for very large buffers (later);
+- incoming: `fic_wasm_vector_alloc(elem, n)` returns the data pointer; JS fills a typed array view and calls `fic_wasm_send` with a
+  handle. Zero copy into the vector.
+- Until G30 `Vector Word8` is 8 bytes per element (E3 D10): the staging buffer of D10 serves both directions, one widening pass.
+- A vector inside a record crosses as a JSON array (one copy), as in E3 D9's rule for non-raw payloads.
+
+`Int64`/`Word64` in ports keep E3 D5's rule (JSON number exact to 2^53, error above); JS-FEATURES Q6 must agree.
+
+## 3. DOM
+
+**Today [S].** HTML programs on the JS backend equal Elm's (playability audit); the C path has no Browser or VirtualDom kernel.
+Elm's `VirtualDom.js` is 1589 lines and `Browser.js` about 460. The WASM backend shares the C path, so it has neither.
+
+**Recommend: view and diff inside WASM, a batched patch list in linear memory, a generic JS shim that applies it.** Running view
+in JS would require the model to cross every frame; rejected.
+
+- **Nodes in C.** VirtualDom node kinds as runtime heap objects: text, node, keyed node, custom, tagger (`Html.map`), thunk
+  (`Html.Lazy`, reference equality on arguments, which is pointer equality in C), with Elm's organized facts (attributes,
+  namespaced attributes, styles, properties, events). Kernel functions written as C kernels, like `fic_json.h`.
+- **Diff.** A port of `_VirtualDom_diff` with Elm's patch kinds and order (redraw, facts, text, thunk, tagger, remove-last, append,
+  remove, reorder, custom) and its index scheme for node addressing, so the resulting DOM equals Elm's. Recursion depth is DOM
+  depth, which is small.
+- **Patch protocol.** One buffer per frame: opcodes with node indices, strings as (offset, length) into the same buffer,
+  event handler ids. The shim walks it once (`_VirtualDom_applyPatches`), creating elements, setting facts, inserting, removing,
+  reordering. One import call per frame: `fic_host_patch(ptr, len)`.
+- **Rendering cadence.** Elm's `requestAnimationFrame` stepper: `update` marks the model dirty; the shim's frame callback calls an
+  export `fic_wasm_frame()` that runs view, diff, and the patch import.
+- **Events.** The shim adds one listener per (node, event) as Elm does; the listener calls `fic_wasm_event(handler, ev)`, which runs
+  the decoder synchronously (Elm decides `stopPropagation` and `preventDefault` from the decoded value, so it must be synchronous).
+  The event object cannot be serialized (cycles, size). **Recommend a host handle node kind in `Json.Value`**: the event is put in a
+  JS side table, C gets its index, and `Json.Decode` on that node reads fields through imports (`fic_host_field(h, name)` returning
+  a kind and a scalar, a string or a new handle). Handles are released when the event returns. `Json.Value` kept beyond the event
+  (`Decode.value`) is copied into a tree at that point [A: rare in practice].
+- **Browser.** `sandbox`, `element`, `document` (title), `application` (`pushUrl`, `replaceUrl`, `back`, `onUrlRequest` link
+  interception, `onUrlChange` via `popstate`), `Browser.Events` (document and window listeners, animation frames), `Browser.Dom`
+  (focus, blur, viewport, element: asynchronous bindings of section 1).
+
+**Size [A].** C virtual DOM about 1500 to 2000 lines, Browser kernels in C about 500, shim about 700 lines of JS, and a
+differential harness (section 7): about 7 sessions.
+
+## 4. Engine stack depth
+
+WASM has two stacks: the **shadow stack** in linear memory (size set at link time, holds address-taken locals and by-value
+structs) and the **engine call stack** (WASM frames on the host thread, not configurable in a browser).
+
+**Measured [M]**, `g(n)`: non-tail recursion returning a 16 byte struct (as a Ficus tuple), clang -O2, shadow stack 64 MB:
+
+| engine | default limit | on overflow | raised |
+|---|---|---|---|
+| wasmtime 29 | about 10,900 frames | trap `call stack exhausted`, exit 134 | `-W max-wasm-stack=32MB`: about 699,000 frames |
+| node 21 (WASI) | about 15,700 frames | `RangeError: Maximum call stack size exceeded`, exit 1 | `--stack-size` above the OS thread stack segfaults (exit 139); works with `ulimit -s unlimited` |
+| native (1 GB big stack) | millions | SIGSEGV | `FIC_STACK_MB` |
+
+Browsers: fixed, assumed close to node's [A]. A tail recursive `f(n)` became a loop and ran to 2^24 on both engines.
+
+**Recommend.**
+
+- Shadow stack **8 MB**, not 64 MB: the engine limit binds at 11K to 16K frames, so 8 MB allows 500 bytes per frame, and with
+  `--stack-first` the stack is part of initial memory that a browser must reserve (Q2).
+- **Overflow is fatal for the instance.** After a trap the runtime's state (counts, a half done `update`) is unknown. The shim
+  catches it, reports "stack overflow in Ficus code (WASM engine limit)", and refuses further calls, as Elm's crash does.
+- **Library kernels must not recurse on data size** on WASM: list folds, `Json` encode and decode of deep values (`fic_json.h`
+  depth is guarded by the big stack test today [S]), `Debug.toString`, derived `compare`/`hash`. Elm's own `List.foldr` bounds
+  depth (switches after 500); the C kernels must be checked to the same standard (W1).
+- **T3 small stack mode** (named in the T5 note, not designed yet) is the real fix for user code: generated code that turns
+  non-tail recursion into heap continuations or bounded loops. WASM, browsers and the T5 harness are its users; T3 should be
+  designed with a WASM target of 10K frames.
+
+## 5. Allocator
+
+**Today [S].** `fic_alloc` serves objects up to 256 bytes from size class free lists carved from 1 MB slabs; only slabs and larger
+objects (big vectors, long strings) reach `malloc`. On WASM, `malloc` is wasi-libc's dlmalloc on `sbrk`, which is `memory.grow`.
+
+**Measured [M]** (ms, best of 5, whole process; load average about 2.5; native gcc -O2 is the spike's reference):
+
+| build | nbody | bintree |
+|---|---|---|
+| native gcc -O2 | 278 | 188 |
+| native clang -O2 (the WASM compiler) | 381 | 248 |
+| native gcc, `-DFIC_NO_POOL` | 381 | 617 |
+| wasmtime | 620 | 461 |
+| wasmtime, precompiled (`wasmtime compile`) | 606 | 464 |
+| wasmtime, precompiled, `-mbulk-memory` | 624 | 464 |
+| wasmtime, precompiled, `-DFIC_NO_POOL` | 816 | 661 |
+| wasmtime, clang `-O3` | 605 | 446 |
+| wasmtime, `-msimd128` | 610 | 460 |
+| node WASM | 821 | 370 |
+| node WASM, `-mbulk-memory` / `-DFIC_NO_POOL` | 819 / 1659 | 373 / 622 |
+
+Reading:
+
+- The pool already works on WASM: without it, dlmalloc costs 1.35 to 2 times. A new size class allocator is not needed.
+- **About 1.35 of the 2.2 to 2.5 gap is gcc against clang** on the same C. Clang native to wasmtime is 1.6 (nbody) and 1.9 (bintree).
+- Not the cause: module compilation (precompiled is the same), `memory.copy`/`fill` (bulk memory), auto vectorization (SIMD),
+  `-O3`. Output stayed equal to golden in all builds.
+
+**Measurement plan for the rest (W4, half a session).** (1) wasmtime `--profile=perfmap` with `perf` on nbody and bintree
+against the clang native profile. (2) Count `call_indirect` (closure calls) and shadow stack traffic (`__stack_pointer` loads
+and stores) in the hot functions with `wasm-objdump -d`. Hypotheses [A]: records and tuples passed through the shadow stack
+instead of registers (nbody's bodies); closure calls; refcount updates without x86 addressing modes. (3) If (2) shows shadow
+stack traffic, try small structs as scalars in generated code (a codegen change, decided then). (4) Compare clang 17 with the
+pinned wasi-sdk's clang.
+
+**Memory growth.** Link with `--initial-memory` of shadow stack plus 16 MB and let dlmalloc grow in 1 MB slab steps; memory never
+shrinks, which matches the pool (it never returns slabs either). wasm32 caps at 4 GB; set `--max-memory=4GB`. The shim must
+re-create typed array views after any call that may have grown memory (section 2).
+
+## 6. Toolchain
+
+**Recommend:**
+
+- **A pinned wasi-sdk release** (clang, wasm-ld, compiler-rt builtins and the wasi-libc sysroot together), found through
+  `WASI_SDK_PATH`; `ficus make --target=wasm` checks the version file and says clearly what is missing. This removes the spike's
+  `-nodefaultlibs` workaround (it lacked compiler-rt; `long double` and `__int128` need it) (Q6).
+- **Flags:** `--target=wasm32-wasip1 -std=c99 -O2 -ffp-contract=off -DFIC_NO_BIG_STACK -Wl,--stack-first -Wl,-z,stack-size=8388608
+  -Wl,--max-memory=4294967296`, plus `-mexec-model=reactor` and `export_name` attributes for the reactor. `FIC_NO_BIG_STACK` is
+  implied by the target (no threads; the stack is set at link time).
+- **Ship:** `ficus make --target=wasm --output=app.wasm` writes `app.wasm` and `app.mjs`. `app.mjs` is the generic shim (one ES
+  module: loader, the WASI subset the runtime calls (`fd_write`, `clock_time_get`, `random_get`, `proc_exit`, empty args; about
+  100 lines), scheduler glue, ports, later the DOM applier). No WASI polyfill dependency.
+- **wasm-opt** optional (`--opt`): 13% smaller, no speed change (spike). Run it when found, never required.
+- **wasm2js: fallback only**, not a gate: it needs `i64` lowering (every `Int` is 64 bit), is slow [A], and every engine we
+  target runs WASM. Only clang builds WASM (not gcc or TinyC).
+
+**Semantics.** A WASM program runs the C runtime, so `.fic` programs get Ficus semantics (derive, `Vector`, sized ints, Ficus
+kernels), not the JS backend's Elm kernel choices of JS-FEATURES Q1. Elm programs print the same as native C, which equals Elm.
+
+## 7. Gates
+
+- **WASM golden step** (W0): `run_all.py --wasm` builds every target with the section 6 flags and runs it under wasmtime with the
+  default `max-wasm-stack` (so depth problems show), comparing with `targets/golden` exactly as the native step does, including
+  exit status 0 = no live object. Also the worker tests that use ports and timers through the command build. node as a second
+  engine in the full run only.
+- **Benchmark step** (W0): `bench.py` over all targets: wasmtime against native clang and native gcc, node against wasmtime; a
+  baseline JSON, flag a ratio that worsens by more than 15%. Not blocking (a loaded machine).
+- **Reactor and ports** (W2): a node script per port test drives the reactor through the shim and compares the port log with the
+  JS backend's on the same program.
+- **DOM** (DOM-a onward): a headless DOM (jsdom, Q4) runs elm0193's JS and the WASM build of the same program with the same
+  scripted events and compares `outerHTML` and the port log after every step.
+
+## 8. Slices and questions
+
+| slice | content | sessions [A] | depends on |
+|---|---|---|---|
+| W0 | pinned wasi-sdk, `ficus make --target=wasm` (command), flags, `run_all --wasm`, bench step | 1 | DX0 |
+| W1 | wasm32 audit: size assumptions in the runtime and codegen (pointers, `size_t`, Word8 slots, hash widths, `fic_json` depth guard, recursive kernels); all targets and the attach C programs under wasmtime | 1 | W0 |
+| W2 | reactor exports, deadline protocol, async binding tokens, `app.mjs` with the WASI subset, ports as JSON, flags | 1.5 | W0, E3 |
+| W3 | raw vector ports, `fic_wasm_vector_alloc`, host handle `Json.Value` node | 1 | W2 |
+| W4 | gap profile (measurement only, section 5) | 0.5 | W0 |
+| DOM-a | VirtualDom nodes and facts in C, `toHtml` string render, differential on static views | 1.5 | W1 |
+| DOM-b | diff, patch protocol, shim applier, rAF frames, `Browser.sandbox`/`element` | 2 | DOM-a, W2 |
+| DOM-c | events through host handles, `Html.map`, `Html.Lazy`, keyed nodes | 1.5 | DOM-b, W3 |
+| DOM-d | `document`, `application` and navigation, `Browser.Events`, `Browser.Dom`; jsdom gate over the HTML examples | 2 | DOM-c |
+
+Total about 12 sessions; W0 to W4 (5 sessions) give a usable WASI and embedding backend without the DOM.
+
+**Questions for the user.**
+
+- **Q1.** Order: WASI and embedding first (W0 to W4), the DOM after the JS-features slices? *Recommend yes.*
+- **Q2.** Shadow stack default 8 MB (engine limits bind first) rather than the spike's 64 MB, with a `--stack` option?
+  *Recommend 8 MB.*
+- **Q3.** Port encoding: JSON text by default, raw path only for top level numeric `Vector`s, binary tree encoding deferred to
+  a measurement? *Recommend yes.*
+- **Q4.** Allow jsdom (pinned, a dev dependency inside `ficus-tools/` only) for the DOM gate? *Recommend yes* over a hand
+  written DOM model.
+- **Q5.** WASM runs T1a's ST mode only; T1c (M:N) refused on WASM until requested? *Recommend yes.*
+- **Q6.** wasi-sdk pinned by version and found through `WASI_SDK_PATH`, never vendored in the repository? *Recommend yes.*
+- **Q7.** Event decoding through host handles (lazy field reads) rather than serializing a whitelist of event fields?
+  *Recommend handles:* a whitelist breaks user decoders that read uncommon fields.
+- **Q8.** Overflow and other traps end the instance (Elm style crash) rather than trying to recover the last model?
+  *Recommend end;* the runtime state after a trap is not trustworthy.
