@@ -4,7 +4,7 @@
 #include <gmp.h>
 #include "fic_ffi.h"
 
-fic_str fic_gmp_factorial(int64_t n)
+fic_str gmp_factorial(int64_t n)
 {
   mpz_t z;
   void (*free_fn)(void *, size_t);

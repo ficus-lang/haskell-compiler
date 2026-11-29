@@ -1,0 +1,35 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_repeat" rep : String -> Int -> String
+extern "fx_bytes" bytes : String -> Int
+extern "fx_show" show : Int -> String
+
+
+loop : Int -> String -> String
+loop n acc =
+    if n <= 0 then
+        acc
+
+    else
+        loop (n - 1) (rep acc 1 ++ show n)
+
+
+lines : List String
+lines =
+    [ rep (rep "ab" 2) 2
+    , "[" ++ rep (rep "" 3) 2 ++ "]"
+    , loop 3 ""
+    , show (bytes (rep "xyz" 4))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

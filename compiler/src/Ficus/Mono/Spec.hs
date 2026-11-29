@@ -452,16 +452,53 @@ memberRef st member mtype =
 -- same text, once)
 externDeclErrors :: [ModuleData] -> [String]
 externDeclErrors modules =
-  [ msg | m <- modules, mmProject m, d <- mmDefs m, Just sym <- [MonoExtern.canSymbol d]
-        , let what = externWhat (defIdOf (mmCtx m) (defKeyOf d)) sym d
-        , Just msg <- [check what m d] ]
+  [ msg | (_, what, m, d) <- decls, Just msg <- [check what m d] ]
+  ++ [ what ++ ": the C symbol is reserved (" ++ why ++ "): choose another name, or give it a prefix of your own"
+     | (sym, what, _, _) <- decls, Just why <- [reservedSymbol sym] ]
+  ++ dupErrors
   where
+    -- in source order (module, then position), so that a clash names the first declaration
+    decls =
+      map snd $ List.sortOn fst
+        [ (declOrder cid d, (sym, externWhat cid sym d, m, d))
+        | m <- modules, mmProject m, d <- mmDefs m, Just sym <- [MonoExtern.canSymbol d]
+        , let cid = defIdOf (mmCtx m) (defKeyOf d) ]
+    declOrder cid d =
+      ( reverse (drop 1 (dropWhile (/= '.') (reverse cid)))
+      , case d of { Can.TypedDef (A.At (A.Region st _) _) _ _ _ _ -> A.toRowCol st; Can.Def (A.At (A.Region st _) _) _ _ -> A.toRowCol st } )
+    typeOf m d =
+      case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
+        Just sc | not (MonoExtern.isPolymorphic d), Right mt <- mtypeOf Map.empty sc -> Just mt
+        _ -> Nothing
+    -- F2 (FFI-a1 review): one C symbol has one C prototype; a second extern of the symbol at another type is refused
+    typed = [ (sym, what, mt) | (sym, what, m, d) <- decls, Just mt <- [typeOf m d] ]
+    dupErrors =
+      [ what ++ ": the C symbol is also declared at another type, `" ++ MonoExtern.display mt0 ++ "` (" ++ what0
+          ++ "). One C function has one type: give the second extern its own C symbol"
+      | (k, (sym, what, mt)) <- zip [0 :: Int ..] typed
+      , Just (_, what0, mt0) <- [List.find (\(s0, _, _) -> s0 == sym) (take k typed)], mt0 /= mt ]
     check what m d
       | MonoExtern.isPolymorphic d = Just (externPolyMsg what)
       | otherwise =
           case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
             Just sc | Right mt <- mtypeOf Map.empty sc -> either Just (const Nothing) (MonoExtern.signature what mt)
             _ -> Nothing
+
+
+-- | F2 (FFI-a1 review): C symbols that would clash with the runtime or with names the C generator writes
+reservedSymbol :: String -> Maybe String
+reservedSymbol sym
+  | "fic_" `List.isPrefixOf` sym || "FIC_" `List.isPrefixOf` sym = Just "the prefixes fic_ and FIC_ belong to the Ficus runtime"
+  | numbered "f" = Just "the C generator names functions f<N>_..."
+  | numbered "val" = Just "the C generator names values val<N>_..."
+  | Just rest <- List.stripPrefix "code" sym, not (null rest), all isDigit rest = Just "the C generator names code<N>"
+  | otherwise = Nothing
+  where
+    isDigit c = c >= '0' && c <= '9'
+    numbered p =
+      case List.stripPrefix p sym of
+        Just rest -> case span isDigit rest of { (ds@(_:_), '_' : _) -> not (null ds); _ -> False }
+        Nothing -> False
 
 
 -- | `the extern `Main.f` (C symbol `f`, declared at 12:1-12:40)`

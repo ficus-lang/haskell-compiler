@@ -1,0 +1,8 @@
+C symbol `fic_dup`
+the prefixes fic_ and FIC_ belong to the Ficus runtime
+C symbol `f12_x`
+f<N>_
+C symbol `val3_y`
+val<N>_
+C symbol `code7`
+code<N>

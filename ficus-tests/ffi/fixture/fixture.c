@@ -6,8 +6,8 @@
 
 /* Int */
 int64_t fx_add(int64_t a, int64_t b) { return (int64_t)((uint64_t)a + (uint64_t)b); }   /* wraps, as Ficus Int */
-int64_t fx_mul3(int64_t a, int64_t b, int64_t c) { return a * b * c; }
-int64_t fx_sub(int64_t a, int64_t b) { return a - b; }
+int64_t fx_mul3(int64_t a, int64_t b, int64_t c) { return (int64_t)((uint64_t)a * (uint64_t)b * (uint64_t)c); }
+int64_t fx_sub(int64_t a, int64_t b) { return (int64_t)((uint64_t)a - (uint64_t)b); }
 
 /* Float */
 double fx_fid(double x) { return x; }
@@ -68,6 +68,13 @@ fic_str fx_bad(int64_t which) {
   static const char *const s[] = { "a\xff" "b", "\xe2\x82", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xc0\xaf", "ok\xe2\x82\xac" };
   static const size_t n[] = { 3, 2, 3, 4, 2, 5 };
   int64_t i = which < 0 ? 0 : which > 5 ? 5 : which;
+  return fic_ffi_string(s[i], n[i]);
+}
+/* F1 (FFI-a1 review): 3 byte bad prefixes (truncated 4 byte sequences) keep the byte count, so they must still be repaired */
+fic_str fx_bad3(int64_t which) {
+  static const char *const s[] = { "\xf0\x90\x80", "\xf0\x90\x80" "A", "\xf0\x9f\x98\xf0\x9f\x98z" };
+  static const size_t n[] = { 3, 4, 7 };
+  int64_t i = which < 0 ? 0 : which > 2 ? 2 : which;
   return fic_ffi_string(s[i], n[i]);
 }
 fic_str fx_empty(int64_t k) { (void)k; return fic_ffi_string("", 0); }

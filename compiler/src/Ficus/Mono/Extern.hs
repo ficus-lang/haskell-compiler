@@ -8,6 +8,7 @@ module Ficus.Mono.Extern
   , prototype
   , callText
   , protoMarker
+  , display
   )
   where
 

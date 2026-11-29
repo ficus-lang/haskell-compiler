@@ -3,7 +3,7 @@ module Main exposing (main)
 import Platform
 
 
-extern "fic_gmp_factorial" factorial : Int -> String
+extern "gmp_factorial" factorial : Int -> String
 
 
 main : Program () () ()
