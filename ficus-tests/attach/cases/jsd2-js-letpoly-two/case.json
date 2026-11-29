@@ -1,0 +1,1 @@
+{"desc": "JS-d2: a let definition generalized over comparable used at two different types (one of them custom) stays refused on JavaScript (one instance only; JS-d3)"}
