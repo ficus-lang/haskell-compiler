@@ -325,9 +325,15 @@ sortOverlaySource foreigns path name source =
 -- Ficus T1a-2: the overlay's Concurrent module (Ficus.Mono.Concurrent)
 isConcOverlay :: FilePath -> Module.Name -> IO Bool
 isConcOverlay path name =
-  do  extra <- Flags.getExtraSrcDir
-      let inOverlay = maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra
+  do  inOverlay <- isOverlayPath path
       return (inOverlay && Module.toChars name == "Concurrent")
+
+
+-- | Ficus: a module of the overlay directory (Flags.getExtraSrcDir: elm-stuff/ficus-overlay or ficus-overlay-js)
+isOverlayPath :: FilePath -> IO Bool
+isOverlayPath path =
+  do  extra <- Flags.getExtraSrcDir
+      return (maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra)
 
 
 -- | Ficus T1a-2 (O6): a .elm module of the project that imports the overlay's `Concurrent` (no module of that name in the project's
@@ -784,6 +790,13 @@ isFicPath path =
   FP.takeExtension path == ".fic"
 
 
+-- | Ficus (fix/elm-mode): the mode of Canonicalize: a `.fic` module, or a module of the overlay (Ficus code in `.elm` files, which
+-- uses the built-in `List.List`); every other `.elm` module follows Elm 0.19.3
+isFicCode :: FilePath -> IO Bool
+isFicCode path =
+  if isFicPath path then return True else isOverlayPath path
+
+
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result
 compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Local path time deps main lastChange _) source ifaces modul =
   let
@@ -792,7 +805,7 @@ compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Loc
   do  typedOutput <- Flags.getTypedOutput
       -- Ficus (fix/elm-mode): Ficus-only rules hold in a `.fic` module; (E3c) one of a build to C (typed output) may have
       -- ports of the Ficus payload types
-      let fic = isFicPath path
+      fic <- isFicCode path
       let mode = Mode.Mode fic (typedOutput && fic)
       let compiled =
             if typedOutput
@@ -1275,7 +1288,7 @@ compileOutside (Env key _ _ projectType _ _ _ _) (Details.Local path time _ _ _ 
     pkg = projectTypeToPkg projectType
     name = Src.getName modul
   in
-  case Compile.compileWith (Mode.Mode (isFicPath path) False) pkg ifaces modul of   -- Ficus (fix/elm-mode)
+  case Compile.compileWith (Mode.Mode (isFicPath path) False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
     Right (Compile.Artifacts canonical annotations objects) ->
       do  Reporting.report key Reporting.BDone
           return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects
