@@ -79,6 +79,7 @@ executable ficus
         Install
         Make
         Native
+        NativeFfi
         Publish
         Repl
         Run
@@ -195,6 +196,7 @@ executable ficus
         Compile
         Ficus.Flags
         Ficus.CorePackages
+        Ficus.Manifest
         Ficus.Mono.Facts
         Ficus.Mono.Marks
         Ficus.Mono.Class

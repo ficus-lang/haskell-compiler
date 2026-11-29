@@ -12,6 +12,9 @@ Each case is cases/<id>/ with its modules (Main.fic, ...) and a case.json (optio
   js-reject  the JavaScript compile must fail and its output must contain every line of expected.err;
   js-run     the JavaScript compile must succeed and node's stdout must equal expected.out;
   elm-same   a .elm module: the compiler's report must be the one of bin/elm0193 (from its first `-- ` line), byte for byte.
+
+The man-* cases (FFI-a2: the "ficus" object of the manifest, the link of `make --output=NAME` / `run`, `<c>.ffi.json`, the
+round trip of `install`, the GMP trial on gcc and tcc) are tables in manifest.py.
 """
 import argparse, json, os, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "attach"))
 import attach, mkhome
+import manifest
 
 ROOT = attach.ROOT
 RT = os.path.join(HERE, "..", "..", "runtime")
@@ -46,7 +50,21 @@ def expected_lines(src):
     return [t for t in open(os.path.join(src, "expected.err")).read().splitlines() if t]
 
 
+def one_manifest(cid, elm):
+    work = tempfile.mkdtemp(prefix="ffi-")
+    home = os.path.join(work, "home"); mkhome.make(home)
+    env = dict(os.environ, ELM_HOME=home, FICUS_HOME=home)
+    try:
+        return manifest.one(cid, elm, work, env, attach.elm_json([]), os.path.join(ROOT, "bin", "elm0193"))
+    except Exception as e:
+        return ["EXCEPTION %r" % e]
+    finally:
+        if not os.environ.get("KEEP"): shutil.rmtree(work, ignore_errors=True)
+        else: print("kept", work)
+
+
 def one(cid, elm, verbose):
+    if cid in manifest.CASES: return one_manifest(cid, elm)
     src = os.path.join(HERE, "cases", cid)
     spec = json.load(open(os.path.join(src, "case.json"))) if os.path.exists(os.path.join(src, "case.json")) else {}
     kind = spec.get("kind", "run")
@@ -115,7 +133,7 @@ def main():
     ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficFA1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
     ap.add_argument("-j", type=int, default=4, help="parallel cases (at most 4 with --rc builds)")
     a = ap.parse_args()
-    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases")))
+    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES)
     elm = os.path.abspath(a.elm)
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
         results = list(ex.map(lambda c: (c, one(c, elm, a.v)), ids))
