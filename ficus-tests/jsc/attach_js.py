@@ -19,8 +19,39 @@ import mkhome  # noqa: E402
 
 TITLE_RE = re.compile(r"-- ([A-Z][A-Z0-9 '\-/]+?) -{10,}")
 
-# the attach RUN c cases that stay C only, with the reason (the slice that lifts it)
+# the attach RUN c cases that stay C only on JS-d3, with the reason (the slice that lifts it)
 KNOWN = {
+    "a3-c-holds-generic": "a type with its own `eq` reaches a structural `==` (List.member, a polymorphic `==`): refused by the JS-d3 eq check (Ficus.JsEqCheck)",
+    "a3-c-holds-member": "a type with its own `eq` reaches a structural `==` (List.member, a polymorphic `==`): refused by the JS-d3 eq check (Ficus.JsEqCheck)",
+    "a3-c-holds-tuple": "a type with its own `eq` reaches a structural `==` (List.member, a polymorphic `==`): refused by the JS-d3 eq check (Ficus.JsEqCheck)",
+    "a3-neq": "a type with its own `eq` reaches a structural `==` (List.member, a polymorphic `==`): refused by the JS-d3 eq check (Ficus.JsEqCheck)",
+    "a3-values": "a type with its own `eq` reaches a structural `==` (List.member, a polymorphic `==`): refused by the JS-d3 eq check (Ficus.JsEqCheck)",
+    "a3-c-holds-alias": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3-c-holds-imported": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3-c-holds-imported-both": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3-c-holds-mutual": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3-c-holds-recursive": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3-c-holds-union": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3b-eq-builtin": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3b-eq-unions": "`==` at a custom type without `eq` (or Result) that holds a type with one: C compares field by field, slice JS-e",
+    "a3-bigint": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-c-holds-dictkey": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-f7-literal": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-keys": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-literals": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-money": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-param": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-rigid-div": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3b-ci-keys": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3b-cmp": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3b-imported": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "g71-q1-nosig-compare": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "g71-q1-nosig-lt": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "g71-q1-nosig-plus": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "g71-q7-idiv-lifted-nosig": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "g71-q7-idiv-lifted-sig": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "g71-q7-idiv-lifted-sig-typed": "a `number`/`comparable`/`appendable` variable at a custom type (Dict and Set keys, List.product, an unannotated `x + x`): Elm's kernels on JavaScript, slice JS-e",
+    "a3-c-holds-set": "a Set of a custom type with `compare` (Set keys): Elm's kernels on JavaScript, slice JS-e",
 }
 KNOWN_PREFIX = {
 }

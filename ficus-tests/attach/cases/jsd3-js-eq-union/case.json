@@ -1,0 +1,1 @@
+{"desc": "JS-d3 scope 5: == at a custom type without eq that holds a type with eq (C compares field by field) is refused on JavaScript (slice JS-e)"}

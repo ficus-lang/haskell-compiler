@@ -1,0 +1,1 @@
+{"desc": "JS-d3 scope 5: a type with its own eq reaching a polymorphic == of the program (same x y = x == y) through a call is refused, naming the function"}

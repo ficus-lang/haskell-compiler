@@ -27,14 +27,29 @@
 --     uses at different instances stay refused;
 --   * risk 1: `memberAt` and the C specializer's `memberRef` write their choices to the trace of Ficus.ResolveTrace.
 --
--- Every other use at a custom type (rule 5, members inside containers, derived members, modules that define `eq`: slice
--- JS-d3) stays refused: a `$customOperators` marker (operators, literals, containers) or a refusal marker `$jsRefuse$text`
--- (a constrained call) in the object graph.
+-- JS-d3 adds (section 2, rule 5; scope items of the slice):
+--
+--   * rule 5: a selector (a bare attached function name, A5b) is the member of its subject's type at the use; a top level
+--     definition whose requirements were inferred (A5a) gets hidden parameters on JavaScript in the order of its scheme
+--     (elabTop), so its uses pass them as for a written `where`; a scheme variable only a requirement has is decided by
+--     the member of the subject's type (`determined`, as Spec.determinedByMembers);
+--   * scope 4: a let definition whose generic elaboration leaves a use unresolved is copied once per instance (letCopies);
+--   * scope 2: `compare` (and `<` .. `>=`, `max` ..) on lists and tuples of types with `compare` (compareFn), `List.sort`
+--     and `List.sortBy` as `List.sortWith` with the member;
+--   * scope 5: `==` and `/=` at a type with its own `eq` are the member, inside lists, tuples, records, Maybe, Array, Set
+--     and Dict values a comparison that calls it (eqFn); `==` at a type variable is a fact for the whole-program check of
+--     Ficus.JsEqCheck (Generate), as are the uses that give a function's variable a type with `eq`;
+--   * packages are elaborated too (Details), and `allowed` reads the package graph.
+--
+-- What stays refused: a `number`/`comparable`/`appendable` variable at a custom type (Elm's kernels, `Dict` keys), a custom
+-- type without `eq` that holds one with it, a type with `eq` reaching a polymorphic `==` (slice JS-e): a refusal marker
+-- `$jsRefuse$text` that says why, or the `$customOperators` marker.
 -- The canonical module of the build (interface, docs, the C output) is not changed; only the objects are.
 --
--- A module that went through here carries the stamp node `$jsElab1`.  `allowed` lets the JavaScript output call a
--- constrained definition only when its module and every module that refers to it have the stamp, so an object file
--- written by an older compiler (no stamp: calls without the hidden arguments) is refused, never run (risk 6).
+-- A module that went through here carries the stamp node `$jsElab2` (JS-d3: `$jsElab1` before inferred definitions took
+-- hidden parameters).  `allowed` lets the JavaScript output call a constrained definition only when its module and every
+-- module that refers to it have the stamp, so an object file written by an older compiler (no stamp, or the old one:
+-- calls without the hidden arguments) is refused, never run (risk 6).
 module Ficus.JsElab
   ( needed
   , Result(..)
@@ -43,6 +58,8 @@ module Ficus.JsElab
   , isRefusal
   , refusalText
   , allowed
+  , unionsOf
+  , stampName
   )
   where
 
@@ -62,7 +79,10 @@ import qualified AST.Selectors as Selectors
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified Data.Index as Index
+import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
+import qualified Elm.Package as Pkg
+import qualified Ficus.JsEqCheck as EqCheck
 import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.ResolveTrace as ResolveTrace
 import qualified AST.Prim.Module as Module
@@ -80,9 +100,10 @@ import qualified Type.Recorder as Recorder
 -- | does the JavaScript output need the elaboration of this module?  Only when it would refuse the module today (one of
 -- its nodes is refused) or when the module calls a constrained function (its scheme is a `$where` scheme).  An Elm
 -- module has neither, so its objects are the ones `Compile.compile` makes (risk 4).
-needed :: [Opt.Global] -> Can.Module -> Bool
-needed refused (Can.Module _ _ _ decls _ _ _ _) =
-  not (null refused) || any defUses (defsOf decls)
+needed :: [Opt.Global] -> Map.Map String (Map.Map N.Name (Maybe Can.Annotation)) -> Can.Module -> Bool
+needed refused table (Can.Module _ _ _ decls _ _ _ _) =
+  -- (JS-d3, scope 5) a module that sees a type with its own `eq` writes the facts of Ficus.JsEqCheck
+  not (null refused) || any defUses (defsOf decls) || any (Map.member (fromChars "eq")) (Map.elems table)
   where
     defUses def =
       case def of
@@ -146,22 +167,24 @@ data Result =
     , _unresolved :: Bool        -- ^ a use at a custom type that was not (the `$customOperators` marker stays)
     , _refusals :: [String]      -- ^ constrained calls that were not elaborated
     , _inferred :: [N.Name]      -- ^ (JS-d3, rule 5) the inferred constrained top level definitions given hidden parameters
+    , _facts :: [EqCheck.Fact]   -- ^ (JS-d3, scope 5) the facts of the `eq` check
     }
 
 
 -- | the member table of the module (Type.Members.toTable), the annotations of its top level definitions (constrained
 -- ones as `$where` schemes), the recorded types
-elaborate :: Map.Map String (Map.Map N.Name (Maybe Can.Annotation)) -> Map.Map N.Name Can.Annotation -> R.Typed -> Can.Module -> Result
-elaborate table annotations typed modul@(Can.Module home _ _ decls _ _ _ _) =
+elaborate :: Map.Map String (Map.Map N.Name (Maybe Can.Annotation)) -> Unions -> Map.Map N.Name Can.Annotation -> R.Typed -> Can.Module -> Result
+elaborate table unions annotations typed modul@(Can.Module home _ _ decls _ _ _ _) =
   let
-    env = Env home table annotations typed Map.empty Map.empty Map.empty ""
-    (decls', st) = runState (elabDecls env decls) (St 0 0 False [] Map.empty [] 0 [] [])
+    env = Env home table annotations typed Map.empty Map.empty Map.empty "" unions Map.empty Map.empty Map.empty ""
+    (decls', st) = runState (elabDecls env decls) (St 0 0 False [] Map.empty [] 0 [] [] [])
     -- (rule 3) the hoisted closures, as top level values in front of the definitions (the object graph orders them)
     hoisted = List.sortOn fst [ (n, e) | (n, e) <- Map.elems (_hoisted st) ]
     decls'' = foldr (\(n, e) rest -> Can.Declare (Can.Def (A.At A.zero n) [] e) rest) decls' hoisted
   in
   ResolveTrace.emit (reverse (_trace st)) `seq`
   Result (modul { Can._decls = decls'' }) (_uses st) (_bad st) (List.nub (reverse (_refused st))) (_inferredDone st)
+    (Set.toList (Set.fromList (_eqFacts st)))
 
 
 data Env =
@@ -174,7 +197,17 @@ data Env =
     , _dicts :: Map.Map (String, String) N.Name    -- ^ (rule 2) the hidden parameters of the enclosing definition, by type variable and member
     , _subst :: R.Subst                            -- ^ (risk 2) the instance of the let definitions being elaborated at one type
     , _where :: String                             -- ^ (JS-d3) the top level definition being elaborated, for a refusal
+    , _unions :: Unions                            -- ^ (JS-d3) the custom types the module can see, for `==` (scope 5)
+    , _topVars :: Map.Map String String            -- ^ (JS-d3) the variables of the top level definition: unique name to its name in the scheme
+    , _letIds :: Map.Map N.Name String             -- ^ (JS-d3) the let definitions in scope, by name: their ids in the facts
+    , _letVars :: Map.Map String String            -- ^ (JS-d3) the variables the let definitions in scope are generalized over: their ids
+    , _encl :: String                              -- ^ (JS-d3) the id of the top level definition (`pkg:Module.name`)
     }
+
+
+-- | (JS-d3) the custom types a module can see: type id to its variables and the argument types of its constructors
+type Unions =
+  Map.Map String ([String], [[Can.Type]])
 
 
 data St =
@@ -188,6 +221,7 @@ data St =
     , _troubles :: !Int                              -- ^ (JS-d3) unresolved uses and refusals so far (a let tried at its instances)
     , _inferredDone :: [N.Name]                      -- ^ (JS-d3) the inferred definitions given hidden parameters
     , _requests :: [(String, String, Maybe R.TType)] -- ^ (JS-d3) members not found at a variable: unique name, member, member type
+    , _eqFacts :: [EqCheck.Fact]                     -- ^ (JS-d3, scope 5) the facts of the `eq` check
     }
 
 
@@ -222,7 +256,19 @@ elabDef env0 def =
 -- requirement is not at a variable of the recorded type, the definition stays as it is and keeps its refusal marker.
 elabTop :: Env -> Can.Def -> M Can.Def
 elabTop env0 def =
-  elabTop1 (env0 { _where = Module.toChars (ModuleName._module (_home env0)) ++ "." ++ Members.displayName (A.toValue (defNameOf def)) }) def
+  let
+    A.At region name = defNameOf def
+    -- the variables of its scheme by their unique names (the recorded type against the annotation)
+    topVars =
+      Maybe.fromMaybe Map.empty $
+        do  Can.Forall _ t <- Map.lookup name (_annotations env0)
+            recorded <- Map.lookup (Recorder.defKey region name) (R._defs (_typed env0))
+            s <- either (const Nothing) Just (R.matchT (R.canToTType (maybe t fst (Constraints.unwrap t))) recorded)
+            return (Map.fromList [ (n, v) | (v, x) <- Map.toList s, R.TVar n _ _ <- [R.strip x] ])
+  in
+  elabTop1 (env0 { _where = Module.toChars (ModuleName._module (_home env0)) ++ "." ++ Members.displayName name
+                 , _encl = Members.homeChars (_home env0) ++ "." ++ N.toChars name
+                 , _topVars = topVars }) def
 
 
 elabTop1 :: Env -> Can.Def -> M Can.Def
@@ -329,8 +375,19 @@ bindDef env def =
         Can.Def n _ _ -> n
         Can.TypedDef n _ _ _ _ -> n
     scheme = fmap (substT (_subst env)) (Map.lookup (Recorder.defKey region name) (R._defs (_typed env)))
+    lid = letId env region name
+    generalized = maybe [] (\sc -> [ n | (n, R.KAny) <- R.tvars sc, Map.notMember n (_topVars env) ]) scheme
   in
-  env { _locals = Map.insert name scheme (_locals env) }
+  env { _locals = Map.insert name scheme (_locals env)
+      , _letIds = Map.insert name lid (_letIds env)
+      , _letVars = foldr (\n -> Map.insert n lid) (_letVars env) generalized
+      }
+
+
+-- (JS-d3) the id of a let definition in the facts: `pkg:Module.top/name@line`
+letId :: Env -> A.Region -> N.Name -> String
+letId env region name =
+  _encl env ++ "/" ++ N.toChars name ++ "@" ++ show (A.startLine region)
 
 
 defNameOf :: Can.Def -> A.Located N.Name
@@ -384,6 +441,7 @@ elabExpr env located@(A.At region expr) =
       do  l' <- elabExpr env l
           r' <- elabExpr env r
           let inst = R.TFun <$> valueType env l <*> (R.TFun <$> valueType env r <*> nodeType env located)
+          recordGlobal env home name scheme inst
           h <- classify env region home name (R.canToTType scheme) Nothing inst
           case h of
             Keep -> return (at (Can.Binop op home name (Can.Forall fv scheme) l' r'))
@@ -574,23 +632,27 @@ headOf env located@(A.At region expr) =
     Can.VarLocal name ->
       case Map.lookup name (_locals env) of
         Just (Just scheme) ->
-          do  h <- classify env region (_home env) name scheme Nothing (nodeType env located)
+          do  mapM_ (\lid -> recordUse env lid scheme (nodeType env located)) (Map.lookup name (_letIds env))
+              h <- classify env region (_home env) name scheme Nothing (nodeType env located)
               return (located, h)
         _ -> return (located, Keep)
 
     Can.VarTopLevel home name ->
       case Map.lookup name (_annotations env) of
         Just (Can.Forall _ t) ->
-          do  h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
+          do  recordGlobal env home name t (nodeType env located)
+              h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
               return (located, h)
         Nothing -> return (located, Keep)
 
     Can.VarForeign home name (Can.Forall _ t) ->
-      do  h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
+      do  recordGlobal env home name t (nodeType env located)
+          h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
           return (located, h)
 
     Can.VarOperator _ home name (Can.Forall _ t) ->
-      do  h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
+      do  recordGlobal env home name t (nodeType env located)
+          h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
           return (located, h)
 
     _ ->
@@ -700,6 +762,10 @@ classify env region home name scheme written inst =
       do  refuse (Module.toChars (ModuleName._module home) ++ "." ++ Members.displayName name ++ " (no recorded type)")
           return Keep
 
+    -- (JS-d3, scope 5) `==` and `/=`: the member of a type with its own `eq`, a comparison of the containers that calls it
+    (Nothing, _) | home == ModuleName.basics, N.toChars name `elem` ["eq", "neq"] ->
+      eqHead env region (N.toChars name) inst
+
     (Nothing, _) | home == ModuleName.basics, Just member <- lookup (N.toChars name) basicsMembers ->
       case inst >>= firstArg of
         Just t | not (validFor member t) -> opHead env region (home, name) member t
@@ -708,9 +774,34 @@ classify env region home name scheme written inst =
     (Nothing, _) | hasSuper scheme ->
       case inst >>= \i -> either (const Nothing) Just (R.matchT scheme i) of
         Just s | all (uncurry superOk) (superBindings scheme s) -> return Keep
+        -- (JS-d3, scope 2) `List.sort` and `List.sortBy` at a type with `compare` (or a list or tuple of one) are
+        -- `List.sortWith` with the member
+        Just s | home == ModuleName.list, N.toChars name `elem` ["sort", "sortBy"], (R.KComparable, t) : more <- superBindings scheme s
+               , all (R.eqT t . snd) more ->
+          do  c <- compareFn env region t
+              case c of
+                Just cmp ->
+                  do  counted
+                      a <- fresh
+                      b <- fresh
+                      let at = A.At region
+                          sortWith = at (Can.VarForeign ModuleName.list (fromChars "sortWith") dummy)
+                          var x = at (Can.VarLocal x)
+                          by f = at (Can.Lambda [at (Can.PVar a), at (Can.PVar b)] (at (Can.Call cmp [at (Can.Call f [var a]), at (Can.Call f [var b])])))
+                      return $
+                        if N.toChars name == "sort"
+                          then Prefix sortWith [cmp]
+                          else Builder 2 (\xs -> case xs of { [f, l] -> at (Can.Call sortWith [by f, l]); _ -> at Can.Unit })
+                Nothing -> superRefusal t
+        Just s | (_, t) : _ <- filter (not . uncurry superOk) (superBindings scheme s) -> superRefusal t
         _ -> unresolved >> return Keep
 
     _ -> return Keep
+  where
+    superRefusal t =
+      do  refuse (Module.toChars (ModuleName._module home) ++ "." ++ Members.displayName name ++ " (a `number`, `comparable` or"
+                  ++ " `appendable` type variable of it at " ++ typeText t ++ ": JavaScript computes it with Elm's kernels, slice JS-e)")
+          return Keep
 
 
 -- | (JS-d3, A5a rule 3) the variables of a scheme that only its requirements have (`get2 : a -> d` with `a has f : a -> c`,
@@ -755,6 +846,242 @@ memberTypeOf env home tipe member =
       return (R.canToTType (maybe t fst (Constraints.unwrap t)))
 
 
+-- EQUALITY (JS-d3, scope 5)
+
+
+-- | a fact of the `eq` check (Ficus.JsEqCheck)
+fact :: EqCheck.Fact -> M ()
+fact f =
+  modify' (\st -> st { _eqFacts = f : _eqFacts st })
+
+
+-- | a let definition that compares at its own variable: tried at its instances (letCopies), not refused
+softTrouble :: M ()
+softTrouble =
+  modify' (\st -> st { _troubles = _troubles st + 1 })
+
+
+-- | the facts of a use of a top level function (not `==` itself, whose facts are eqHead's)
+recordGlobal :: Env -> ModuleName.Canonical -> N.Name -> Can.Type -> Maybe R.TType -> M ()
+recordGlobal env home name t inst
+  | Selectors.isAttachedHome home = return ()
+  | home == ModuleName.basics && N.toChars name `elem` ["eq", "neq"] = return ()
+  | otherwise = recordUse env (Members.homeChars home ++ "." ++ N.toChars name) (R.canToTType (maybe t fst (Constraints.unwrap t))) inst
+
+
+-- | the facts of a use of the function `callee` (its scheme, the instance of the use): `Reach` for a variable it gives a
+-- type with its own `eq`, `Flow` for a variable of the enclosing definition (or of a let definition) it passes on
+recordUse :: Env -> String -> R.TType -> Maybe R.TType -> M ()
+recordUse env callee scheme inst =
+  case inst >>= \i -> either (const Nothing) Just (R.matchT scheme i) of
+    Nothing -> return ()
+    Just s -> recordSubst env callee scheme s
+
+
+recordSubst :: Env -> String -> R.TType -> R.Subst -> M ()
+recordSubst env callee scheme s =
+  mapM_ one [ (v, t) | (v, R.KAny) <- R.tvars scheme, Just t <- [Map.lookup v s] ]
+  where
+    one (v, t) =
+      do  mapM_ (\d -> fact (EqCheck.Reach (_encl env) callee v d)) (eqTypeIn env t)
+          mapM_ (flowFrom v) [ n | (n, R.KAny) <- R.tvars t ]
+    flowFrom v n
+      | Just a <- Map.lookup n (_topVars env) = fact (EqCheck.Flow (_encl env) (_encl env) a callee v)
+      | Just lid <- Map.lookup n (_letVars env) = fact (EqCheck.Flow (_encl env) lid n callee v)
+      | otherwise = return ()
+
+
+data EqF
+  = Structural            -- ^ Elm's `==` gives C's answer
+  | EqFn Can.Expr         -- ^ this function (of two arguments) does
+  | Cannot String         -- ^ neither (why)
+
+
+eqHead :: Env -> A.Region -> String -> Maybe R.TType -> M Head
+eqHead env region op inst =
+  case inst >>= firstArg of
+    Nothing -> return Keep
+    Just t ->
+      do  r <- eqFn env region t
+          case r of
+            Structural -> return Keep
+            EqFn f ->
+              do  counted
+                  let at = A.At region
+                  if op == "eq"
+                    then return (Prefix f [])
+                    else return (Builder 2 (\xs -> at (Can.Call (at (basics "not")) [at (Can.Call f xs)])))
+            Cannot why ->
+              do  refuse (_where env ++ " (" ++ why ++ ", slice JS-e)")
+                  return Keep
+
+
+-- | how to compare two values of the type `t` as C does: Elm's `==` where no part of the type has its own `eq`, else a
+-- function that calls the member at those parts (lists, tuples, records, Maybe, Array, Set and Dict values; a custom
+-- type that holds a type with `eq` without one of its own is not done: C compares it field by field)
+eqFn :: Env -> A.Region -> R.TType -> M EqF
+eqFn env region t0 =
+  go t0
+  where
+    at = A.At region
+    var x = at (Can.VarLocal x)
+    call f as = at (Can.Call f as)
+    core home name = at (Can.VarForeign home (fromChars name) dummy)
+    coreIn m name = core (ModuleName.Canonical Pkg.core (Module.fromString (S.fromChars m))) name
+    andE a b = call (core ModuleName.basics "and") [a, b]
+    eqE a b = call (core ModuleName.basics "eq") [a, b]
+    use r a b = case r of { EqFn f -> call f [a, b]; _ -> eqE a b }
+    lambda2 body =
+      do  x <- fresh
+          y <- fresh
+          return (at (Can.Lambda [at (Can.PVar x), at (Can.PVar y)] (body (var x) (var y))))
+    listEq r =
+      lambda2 $ \x y ->
+        andE (eqE (call (core ModuleName.list "length") [x]) (call (core ModuleName.list "length") [y]))
+             (call (core ModuleName.list "all") [core ModuleName.basics "identity", call (core ModuleName.list "map2") [eqOf r, x, y]])
+    eqOf r = case r of { EqFn f -> f; _ -> core ModuleName.basics "eq" }
+    structural = all (\r -> case r of { Structural -> True; _ -> False })
+    firstCannot rs = case [ why | Cannot why <- rs ] of { why : _ -> Just why; [] -> Nothing }
+
+    go t =
+      case R.strip t of
+        t'@(R.TVar n k _) ->
+          do  d <- dictMember env "eq" t'
+              case d of
+                Just e -> return (EqFn e)
+                Nothing
+                  | k /= R.KAny -> return Structural
+                  | Just v <- Map.lookup n (_topVars env) -> fact (EqCheck.At (_encl env) (_encl env) v) >> return Structural
+                  | Just lid <- Map.lookup n (_letVars env) -> fact (EqCheck.At (_encl env) lid n) >> softTrouble >> return Structural
+                  | otherwise -> return Structural
+
+        t'@(R.TCon h n args)
+          | not (builtinHead h n), hasMember env h n "eq" ->
+              do  m <- customMember env t' h n "eq"
+                  return (maybe (Cannot ("`==` at " ++ typeText t' ++ ": its `eq` needs members not known here")) EqFn m)
+          | h == ModuleName.list, [e] <- args -> container e listEq
+          | isCoreType "Array" "Array" h n, [e] <- args -> container e (viaList "Array")
+          | isCoreType "Set" "Set" h n, [e] <- args -> container e (viaList "Set")
+          | isCoreType "Dict" "Dict" h n, [k, v] <- args -> container (R.TPair k v) (viaList "Dict")
+          | h == ModuleName.maybe, [e] <- args ->
+              container e $ \r -> lambda2 $ \x y ->
+                call (core ModuleName.maybe "withDefault") [eqE x y, call (core ModuleName.maybe "map2") [eqOf r, x, y]]
+          | otherwise ->
+              do  rs <- mapM go args
+                  case eqTypeIn env t' of
+                    Just d -> return (Cannot ("`==` at " ++ typeText t' ++ ", which holds " ++ d ++ " (a type with its own `eq`) in a type without one"))
+                    Nothing | structural rs -> return Structural
+                            | otherwise -> return (Cannot ("`==` at " ++ typeText t' ++ ", whose type variables have `eq` members"))
+
+        R.TPair a b ->
+          do  rs <- mapM go [a, b]
+              case (firstCannot rs, rs) of
+                (Just why, _) -> return (Cannot why)
+                (_, [ra, rb]) | not (structural rs) ->
+                  EqFn <$> lambda2 (\x y ->
+                    andE (use ra (call (core ModuleName.tuple "first") [x]) (call (core ModuleName.tuple "first") [y]))
+                         (use rb (call (core ModuleName.tuple "second") [x]) (call (core ModuleName.tuple "second") [y])))
+                _ -> return Structural
+
+        R.TTriple a b c ->
+          do  rs <- mapM go [a, b, c]
+              case firstCannot rs of
+                Just why -> return (Cannot why)
+                Nothing | structural rs -> return Structural
+                Nothing ->
+                  do  xs <- replicateM 3 fresh
+                      ys <- replicateM 3 fresh
+                      let triple ns = case map (at . Can.PVar) ns of { [p, q, r] -> at (Can.PTriple p q r); _ -> at Can.PAnything }
+                          tests = [ use r (var x) (var y) | (r, x, y) <- zip3 rs xs ys ]
+                      return (EqFn (at (Can.Lambda [triple xs, triple ys] (foldr1 andE tests))))
+
+        R.TRecord fields ext ->
+          do  rs <- mapM go (Map.elems fields)
+              case firstCannot rs of
+                Just why -> return (Cannot why)
+                Nothing | structural rs -> return Structural
+                Nothing | Just _ <- ext -> return (Cannot ("`==` at an extensible record that holds a type with its own `eq`"))
+                Nothing ->
+                  EqFn <$> lambda2 (\x y ->
+                    foldr1 andE [ use r (at (Can.Access x (at f))) (at (Can.Access y (at f))) | (f, r) <- zip (Map.keys fields) rs ])
+
+        _ -> return Structural
+
+    container e build =
+      do  r <- go e
+          case r of
+            Structural -> return Structural
+            Cannot why -> return (Cannot why)
+            EqFn _ -> EqFn <$> build r
+
+    viaList m r =
+      do  inner <- listEq r
+          lambda2 (\x y -> call inner [call (coreIn m "toList") [x], call (coreIn m "toList") [y]])
+
+
+isCoreType :: String -> String -> ModuleName.Canonical -> T.Name -> Bool
+isCoreType m tipe (ModuleName.Canonical p h) n =
+  p == Pkg.core && Module.toChars h == m && T.nameToChars n == tipe
+
+
+hasMember :: Env -> ModuleName.Canonical -> T.Name -> String -> Bool
+hasMember env h n member =
+  maybe False (Map.member (fromChars member)) (Map.lookup (Members.typeId h n) (_table env))
+
+
+-- | the first type with its own `eq` that a value of the type `t` can hold (through the constructors of custom types)
+eqTypeIn :: Env -> R.TType -> Maybe String
+eqTypeIn env =
+  go Set.empty
+  where
+    go seen t =
+      case R.strip t of
+        t'@(R.TCon h n args)
+          | hasMember env h n "eq" -> Just (typeText t')
+          | otherwise ->
+              let
+                tid = Members.typeId h n
+                fields =
+                  case Map.lookup tid (_unions env) of
+                    Just (vars, ctors) | Set.notMember tid seen ->
+                      let s = Map.fromList (zip vars args) in
+                      [ substT s (R.canToTType ct) | ct <- concat ctors ]
+                    _ -> []
+              in
+              firstJust (map (go seen) args ++ map (go (Set.insert tid seen)) fields)
+        R.TPair a b -> firstJust [go seen a, go seen b]
+        R.TTriple a b c -> firstJust [go seen a, go seen b, go seen c]
+        R.TRecord fs e -> firstJust (map (go seen) (Map.elems fs ++ Maybe.maybeToList e))
+        _ -> Nothing
+    firstJust = Maybe.listToMaybe . Maybe.catMaybes
+
+
+typeText :: R.TType -> String
+typeText t =
+  case R.strip t of
+    R.TCon h n [] -> Module.toChars (ModuleName._module h) ++ "." ++ T.nameToChars n
+    R.TCon h n args -> Module.toChars (ModuleName._module h) ++ "." ++ T.nameToChars n ++ " " ++ unwords (map paren args)
+    R.TPair a b -> "( " ++ typeText a ++ ", " ++ typeText b ++ " )"
+    R.TTriple a b c -> "( " ++ typeText a ++ ", " ++ typeText b ++ ", " ++ typeText c ++ " )"
+    R.TRecord _ _ -> "a record"
+    R.TVar n _ _ -> takeWhile (/= '#') n
+    _ -> "a type"
+  where
+    paren x = case R.strip x of { R.TCon _ _ (_ : _) -> "(" ++ typeText x ++ ")"; _ -> typeText x }
+
+
+-- | (JS-d3) the custom types of the module and of its imports
+unionsOf :: Map.Map Module.Name I.Interface -> Can.Module -> Unions
+unionsOf ifaces (Can.Module home _ _ _ unions _ _ _) =
+  Map.fromList $
+    [ (Members.typeId home n, entry u) | (n, u) <- Map.toList unions ]
+    ++ [ (Members.typeId (ModuleName.Canonical (I._home iface) m) n, entry (unionOf u))
+       | (m, iface) <- Map.toList ifaces, (n, u) <- Map.toList (I._unions iface) ]
+  where
+    entry (Can.Union vars alts _ _) = (map TV.varToChars vars, [ args | Can.Ctor _ _ _ args <- alts ])
+    unionOf u = case u of { I.OpenUnion c -> c; I.ClosedUnion c -> c; I.PrivateUnion c -> c }
+
+
 -- the `Basics` functions that stand for a member (AST.WellKnown.operatorMember) and the two the C overlay defines through
 -- `compare` (`max`, `min` and `clamp` too, JS-d2)
 basicsMembers :: [(String, String)]
@@ -774,12 +1101,13 @@ opHead env region _ member t =
     -- hidden parameter (JS-d3: `half x y = x / y` without a type annotation, A5a)
     memberHere m =
       case R.strip t of
+        t' | m == "compare", isContainer t' -> compareFn env region t'
         t'@(R.TCon th tn _) -> customMember env t' th tn m
         t'@(R.TVar _ _ _) -> dictMember env m t'
         _ -> return Nothing
   in
   case R.strip t of
-    t0 | isCustomOrVar t0 ->
+    t0 | isCustomOrVar t0 || isContainer t0 ->
       case member of
         _ | member `elem` ["lt", "gt", "le", "ge"] ->
            do cmpM <- memberHere "compare"
@@ -829,6 +1157,78 @@ opHead env region _ member t =
     _ -> unresolvedAt env t >> return Keep
 
 
+-- (JS-d3, scope 2) a list or a tuple: compared through the members of its parts
+isContainer :: R.TType -> Bool
+isContainer t =
+  case t of
+    R.TCon h _ [_] -> h == ModuleName.list
+    R.TPair _ _ -> True
+    R.TTriple _ _ _ -> True
+    _ -> False
+
+
+-- | (JS-d3, scope 2) `compare` at the type `t` as C orders it: the member of a custom type (or the parameter of the
+-- enclosing definition), Elm's `compare` where it gives C's order, and lists (lexicographic, the shorter first) and tuples
+-- (component by component) of those
+compareFn :: Env -> A.Region -> R.TType -> M (Maybe Can.Expr)
+compareFn env region t0 =
+  fmap (fmap fromOrd) (go t0)
+  where
+    at = A.At region
+    var x = at (Can.VarLocal x)
+    call f as = at (Can.Call f as)
+    core home name = at (Can.VarForeign home (fromChars name) dummy)
+    builtin = core ModuleName.basics "compare"
+    fromOrd r = case r of { Just f -> f; Nothing -> builtin }
+    eqOrder o = call (core ModuleName.basics "eq") [o, at (Can.VarCtor Can.Enum ModuleName.basics (fromChars "EQ") Index.second dummy)]
+    -- Nothing inside Just: Elm's `compare` gives C's order
+    go :: R.TType -> M (Maybe (Maybe Can.Expr))
+    go t =
+      case R.strip t of
+        t' | validFor "compare" t' -> return (Just Nothing)
+        R.TCon h _ [e] | h == ModuleName.list ->
+          do  r <- go e
+              case r of
+                Just (Just f) ->
+                  do  x <- fresh
+                      y <- fresh
+                      o <- fresh
+                      let notEq = at (Can.Lambda [at (Can.PVar o)] (call (core ModuleName.basics "not") [eqOrder (var o)]))
+                          firstDiff = call (core ModuleName.list "head") [call (core ModuleName.list "filter") [notEq, call (core ModuleName.list "map2") [f, var x, var y]]]
+                          byLength = call builtin [call (core ModuleName.list "length") [var x], call (core ModuleName.list "length") [var y]]
+                      return (Just (Just (at (Can.Lambda [at (Can.PVar x), at (Can.PVar y)] (call (core ModuleName.maybe "withDefault") [byLength, firstDiff])))))
+                Just Nothing -> return (Just Nothing)
+                Nothing -> return Nothing
+        R.TPair a b -> tuple [a, b]
+        R.TTriple a b c -> tuple [a, b, c]
+        t'@(R.TCon th tn _) | not (builtinHead th tn) -> fmap (fmap Just) (customMember env t' th tn "compare")
+        t'@(R.TVar _ _ _) -> fmap (fmap Just) (dictMember env "compare" t')
+        _ -> return Nothing
+
+    tuple parts =
+      do  rs <- mapM go parts
+          case sequence rs of
+            Nothing -> return Nothing
+            Just fs | all Maybe.isNothing fs -> return (Just Nothing)
+            Just fs ->
+              do  xs <- replicateM (length parts) fresh
+                  ys <- replicateM (length parts) fresh
+                  os <- replicateM (length parts) fresh
+                  let pat ns = case map (at . Can.PVar) ns of
+                                 [p, q] -> at (Can.PPair p q)
+                                 [p, q, r] -> at (Can.PTriple p q r)
+                                 _ -> at Can.PAnything
+                      cmps = [ call (fromOrd f) [var x, var y] | (f, x, y) <- zip3 fs xs ys ]
+                      -- let o1 = c1 in if o1 == EQ then (let o2 = c2 in ..) else o1
+                      chain cs ns =
+                        case (cs, ns) of
+                          ([c], _) -> c
+                          (c : rest, o : more) ->
+                            at (Can.Let (Can.Def (at o) [] c) (at (Can.If [(eqOrder (var o), chain rest more)] (var o))))
+                          _ -> at Can.Unit
+                  return (Just (Just (at (Can.Lambda [pat xs, pat ys] (chain cmps os)))))
+
+
 isCustomOrVar :: R.TType -> Bool
 isCustomOrVar t =
   case t of
@@ -875,6 +1275,16 @@ memberOf env home tipe member =
 -- with requirements applied to the members it requires at `t` (a constant one hoisted)
 customMember :: Env -> R.TType -> ModuleName.Canonical -> T.Name -> String -> M (Maybe Can.Expr)
 customMember env t home tipe member =
+  do  -- (JS-d3, scope 5) the member is used at the instance its subject gives it (`Pair a`'s `eq` at `Pair Name`)
+      case memberTypeOf env home tipe member of
+        Just mt | Just s <- subjectSubst home tipe mt t ->
+          recordSubst env (Members.homeChars home ++ "." ++ N.toChars (Members.mangle tipe (fromChars member))) mt s
+        _ -> return ()
+      customMember1 env t home tipe member
+
+
+customMember1 :: Env -> R.TType -> ModuleName.Canonical -> T.Name -> String -> M (Maybe Can.Expr)
+customMember1 env t home tipe member =
   case memberOf env home tipe member of
     Nothing -> return Nothing
     Just (f, Nothing) -> return (Just (A.At A.zero f))
@@ -1249,17 +1659,20 @@ noFunctions t =
 
 stampName :: N.Name
 stampName =
-  fromChars "$jsElab1"
+  fromChars "$jsElab2"
 
 
 refusalPrefix :: String
 refusalPrefix = "$jsRefuse$"
 
 
--- | the stamp, and a refusal marker for each constrained call that was not elaborated
-stamp :: ModuleName.Canonical -> [String] -> Opt.LocalGraph -> Opt.LocalGraph
-stamp home refusals (Opt.LocalGraph main nodes fields) =
-  Opt.LocalGraph main (foldr (\n -> Map.insert (Opt.Global home n) (Opt.Define Opt.Unit Set.empty)) nodes (stampName : map (fromChars . (refusalPrefix ++)) refusals)) fields
+-- | the stamp, a refusal marker for each constrained call that was not elaborated, and (JS-d3) the facts of the `eq`
+-- check (nodes nothing depends on: the JavaScript output never emits them)
+stamp :: ModuleName.Canonical -> [String] -> [EqCheck.Fact] -> Opt.LocalGraph -> Opt.LocalGraph
+stamp home refusals facts (Opt.LocalGraph main nodes fields) =
+  Opt.LocalGraph main (foldr (\n -> Map.insert (Opt.Global home n) (Opt.Define Opt.Unit Set.empty)) nodes names) fields
+  where
+    names = stampName : map (fromChars . (refusalPrefix ++)) refusals ++ zipWith EqCheck.factName [1 ..] facts
 
 
 isRefusal :: N.Name -> Bool
