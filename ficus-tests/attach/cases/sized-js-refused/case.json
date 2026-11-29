@@ -1,1 +1,1 @@
-{"desc": "import Int8 in a JavaScript build"}
+{"desc": "import Int64 in a JavaScript build (JS-a: Int8 .. Word32 and Float32 have JavaScript kernels; Int64 and Word64 are slice JS-b)"}

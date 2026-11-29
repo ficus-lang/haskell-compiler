@@ -171,7 +171,7 @@ def main():
     if stale and not a.only: sys.exit("in expected.tsv without a directory: " + ", ".join(stale))
     home = tempfile.mkdtemp(prefix="attach-home-")
     mkhome.make(home)
-    bad = 0
+    bad = 0; failed = []
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
             futs = {i: ex.submit(one, i, elm, home, table[i]) for i in ids}
@@ -179,14 +179,15 @@ def main():
                 got, ok, out = futs[i].result()
                 print("%-5s %-28s expected %s %-14s got %s %s" % ("ok" if ok else "FAIL", i, table[i][0], table[i][1], got[0], got[1]))
                 if not ok:
-                    bad += 1
+                    bad += 1; failed.append(i)
                     if a.v: print("      " + out.strip().replace("\n", "\n      ")[:1500])
                 if a.print_reports and table[i][0].startswith("REJECT"):
                     print("      " + first_paragraph(out).replace("\n", "\n      "))
     finally:
         if not KEEP: shutil.rmtree(home, ignore_errors=True)
         else: print("KEEP=1: %s kept" % home)
-    print("%d cases, %d differ from expected.tsv" % (len(ids), bad))
+    # the names of the differing cases on the summary line (nq shows only the tail of the output)
+    print("%d cases, %d differ from expected.tsv%s" % (len(ids), bad, (": " + ", ".join(failed[:10]) + (" ..." if len(failed) > 10 else "")) if failed else ""))
     return 1 if bad else 0
 
 
