@@ -331,7 +331,7 @@ Add it to the `where` block of `T`:
 - suite: the C text of the 16 programs byte identical to `elmficA4b`, `--rc` and `--no-rc`, 32/32. This is the section 3
   proof in practice.
 
-Heavy steps run one at a time (GHC `-j1`, `+RTS -M6g`, 8 GB free).
+Heavy steps run one at a time (GHC `-j1`, `+RTS -M6g`, at least 8 GB in the "available" column of `free -h`, not "free").
 
 **Opus review after A5a**, read only, before A5b builds on it. It should check:
 

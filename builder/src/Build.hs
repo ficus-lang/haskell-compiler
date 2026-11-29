@@ -40,6 +40,7 @@ import qualified AST.Source as Src
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
+import qualified Canonicalize.Mode as Mode
 import qualified Compile
 import qualified Elm.Details as Details
 import qualified Elm.Docs as Docs
@@ -324,9 +325,15 @@ sortOverlaySource foreigns path name source =
 -- Ficus T1a-2: the overlay's Concurrent module (Ficus.Mono.Concurrent)
 isConcOverlay :: FilePath -> Module.Name -> IO Bool
 isConcOverlay path name =
-  do  extra <- Flags.getExtraSrcDir
-      let inOverlay = maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra
+  do  inOverlay <- isOverlayPath path
       return (inOverlay && Module.toChars name == "Concurrent")
+
+
+-- | Ficus: a module of the overlay directory (Flags.getExtraSrcDir: elm-stuff/ficus-overlay or ficus-overlay-js)
+isOverlayPath :: FilePath -> IO Bool
+isOverlayPath path =
+  do  extra <- Flags.getExtraSrcDir
+      return (maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra)
 
 
 -- | Ficus T1a-2 (O6): a .elm module of the project that imports the overlay's `Concurrent` (no module of that name in the project's
@@ -353,7 +360,7 @@ crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expecte
       source <- sortOverlaySource foreigns path expectedName source0
       -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package
       concOverlay <- isConcOverlay path expectedName
-      result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") (if concOverlay then Parse.Package Pkg.kernel else projectType) source
+      result <- Parse.fromByteStringFic (isFicPath path) (if concOverlay then Parse.Package Pkg.kernel else projectType) source
       ficOnly <- either (const (return Nothing)) (ficOnlyImport env path) result
       case result of
         Left err ->
@@ -417,7 +424,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
           case depsStatus of
             DepsChange ifaces ->
               do  source <- File.readUtf8 path
-                  result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") projectType source
+                  result <- Parse.fromByteStringFic (isFicPath path) projectType source
                   case result of
                     Right modul -> compile writer env (DocsNeed False) local source ifaces modul
                     Left err ->
@@ -433,7 +440,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
 
             DepsNotFound problems ->
               do  source <- File.readUtf8 path
-                  result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") projectType source
+                  result <- Parse.fromByteStringFic (isFicPath path) projectType source
                   return $ RProblem $ Error.Module name path time source $
                     case result of
                       Right (Src.Module _ _ _ imports _ _ _ _ _) ->
@@ -776,18 +783,34 @@ checkInside name p1 status =
 -- COMPILE MODULE
 
 
+-- | Ficus: the one check that tells a `.fic` module from a `.elm` one; it gives Parse.Module its `fic` flag (FFI-a1: `extern`)
+-- and Canonicalize its mode (fix/elm-mode: Canonicalize.Mode)
+isFicPath :: FilePath -> Bool
+isFicPath path =
+  FP.takeExtension path == ".fic"
+
+
+-- | Ficus (fix/elm-mode): the mode of Canonicalize: a `.fic` module, or a module of the overlay (Ficus code in `.elm` files, which
+-- uses the built-in `List.List`); every other `.elm` module follows Elm 0.19.3
+isFicCode :: FilePath -> IO Bool
+isFicCode path =
+  if isFicPath path then return True else isOverlayPath path
+
+
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result
 compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Local path time deps main lastChange _) source ifaces modul =
   let
     pkg = projectTypeToPkg projectType
   in
   do  typedOutput <- Flags.getTypedOutput
-      -- Ficus (E3c): a `.fic` module of a build to C (typed output) may have ports of the Ficus payload types
-      let ficPayloads = typedOutput && FP.takeExtension path == ".fic"
+      -- Ficus (fix/elm-mode): Ficus-only rules hold in a `.fic` module; (E3c) one of a build to C (typed output) may have
+      -- ports of the Ficus payload types
+      fic <- isFicCode path
+      let mode = Mode.Mode fic (typedOutput && fic)
       let compiled =
             if typedOutput
-              then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith ficPayloads pkg ifaces modul)
-              else fmap (\a -> (a, Nothing)) (Compile.compileJs pkg ifaces modul)     -- Ficus (JS-d1)
+              then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith mode pkg ifaces modul)
+              else fmap (\a -> (a, Nothing)) (Compile.compileJs mode pkg ifaces modul)     -- Ficus (JS-d1)
       compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed source modul compiled
 
 
@@ -1207,7 +1230,7 @@ crawlRoot env@(Env _ _ _ projectType _ buildID _ _) mvar root =
     LOutside path ->
       do  time <- File.getTime path
           source <- File.readUtf8 path
-          result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") projectType source
+          result <- Parse.fromByteStringFic (isFicPath path) projectType source
           case result of
             Right modul@(Src.Module _ _ _ imports values _ _ _ _) ->
               do  let deps = map Src.getImportName imports
@@ -1265,7 +1288,7 @@ compileOutside (Env key _ _ projectType _ _ _ _) (Details.Local path time _ _ _ 
     pkg = projectTypeToPkg projectType
     name = Src.getName modul
   in
-  case Compile.compile pkg ifaces modul of
+  case Compile.compileWith (Mode.Mode (isFicPath path) False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
     Right (Compile.Artifacts canonical annotations objects) ->
       do  Reporting.report key Reporting.BDone
           return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects

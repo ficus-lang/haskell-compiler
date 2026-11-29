@@ -180,6 +180,8 @@ executable ficus
         AST.Utils.Type
         Canonicalize.Effects
         Canonicalize.FicPayload
+        Canonicalize.FicConstraintArgs
+        Canonicalize.Mode
         Canonicalize.Environment
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList

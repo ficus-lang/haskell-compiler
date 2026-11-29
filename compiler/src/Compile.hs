@@ -23,6 +23,7 @@ import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified Canonicalize.Module as Canonicalize
+import qualified Canonicalize.Mode as Mode
 import qualified Elm.Interface as I
 import qualified Ficus.JsElab as JsElab
 import qualified Elm.Package as Pkg
@@ -58,14 +59,14 @@ data Artifacts =
 
 compile :: Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
 compile =
-  compileWith False
+  compileWith Mode.elm
 
 
--- | Ficus (E3c): True lets the ports of the module carry the Ficus payload types (Canonicalize.FicPayload; Build.compile passes
--- it for a `.fic` module of a build to C)
-compileWith :: Bool -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
-compileWith ficPayloads pkg ifaces modul =
-  do  canonical   <- canonicalize ficPayloads pkg ifaces modul
+-- | Ficus: the mode tells a `.fic` module from a `.elm` one and lets the ports carry the Ficus payload types (E3c;
+-- Canonicalize.Mode; Build.compile gives it)
+compileWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
+compileWith mode pkg ifaces modul =
+  do  canonical   <- canonicalize mode pkg ifaces modul
       annotations0 <- typeCheck ifaces modul canonical
       ()          <- nitpick canonical
       objects0    <- optimize modul annotations0 canonical
@@ -78,12 +79,12 @@ compileWith ficPayloads pkg ifaces modul =
 -- result holds the type of every expression and pattern node.
 compileTyped :: Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error (Artifacts, Readout.Typed)
 compileTyped =
-  compileTypedWith False
+  compileTypedWith Mode.elm
 
 
-compileTypedWith :: Bool -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error (Artifacts, Readout.Typed)
-compileTypedWith ficPayloads pkg ifaces modul =
-  do  canonical   <- canonicalize ficPayloads pkg ifaces modul
+compileTypedWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error (Artifacts, Readout.Typed)
+compileTypedWith mode pkg ifaces modul =
+  do  canonical   <- canonicalize mode pkg ifaces modul
       (annotations0, typed) <- typeCheckTyped ifaces modul canonical
       ()          <- nitpick canonical
       objects0    <- optimize modul annotations0 canonical
@@ -96,9 +97,9 @@ compileTypedWith ficPayloads pkg ifaces modul =
 -- constrained function) is type checked again with the recorder, and its objects are made from the elaborated module
 -- (Ficus.JsElab); the canonical module, the annotations and so the interface are those of `compile`.  Every other module
 -- (every Elm module) gets exactly what `compile` gives.
-compileJs :: Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
-compileJs pkg ifaces modul =
-  do  canonical   <- canonicalize False pkg ifaces modul
+compileJs :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
+compileJs mode pkg ifaces modul =
+  do  canonical   <- canonicalize mode pkg ifaces modul
       annotations0 <- typeCheck ifaces modul canonical
       ()          <- nitpick canonical
       objects0    <- optimize modul annotations0 canonical
@@ -130,9 +131,9 @@ compileJs pkg ifaces modul =
 -- PHASES
 
 
-canonicalize :: Bool -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Can.Module
-canonicalize ficPayloads pkg ifaces modul =
-  case snd $ R.run $ Canonicalize.canonicalizeWith ficPayloads pkg ifaces modul of
+canonicalize :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Can.Module
+canonicalize mode pkg ifaces modul =
+  case snd $ R.run $ Canonicalize.canonicalizeWith mode pkg ifaces modul of
     Right canonical ->
       Right canonical
 

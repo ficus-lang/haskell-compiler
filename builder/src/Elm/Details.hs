@@ -46,6 +46,7 @@ import qualified AST.Canonical as Can
 import qualified AST.Source as Src
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
+import qualified Canonicalize.Mode as Mode
 import qualified Compile
 import qualified Deps.Registry as Registry
 import qualified Deps.Solver as Solver
@@ -732,10 +733,17 @@ data Result
 
 
 compile :: Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name -> MVar (Map.Map Module.Name (Fork.SafeMVar (Maybe Result))) -> Module.Name -> Status -> IO (Maybe Result)
-compile typed pkg mvar name status =
+compile =
+  compileIn Mode.elm
+
+
+-- Ficus (fix/elm-mode): a module of the overlay is Ficus code (Canonicalize.Mode: built-in `List.List`); a module of a package is
+-- Elm code
+compileIn :: Mode.Mode -> Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name -> MVar (Map.Map Module.Name (Fork.SafeMVar (Maybe Result))) -> Module.Name -> Status -> IO (Maybe Result)
+compileIn mode typed pkg mvar name status =
   case status of
     SOverlay docsStatus deps modul ->
-      compile typed Pkg.dummyName mvar name (SLocal docsStatus deps modul)
+      compileIn (Mode.Mode True False) typed Pkg.dummyName mvar name (SLocal docsStatus deps modul)
 
     SLocal docsStatus deps modul ->
       do  resultsDict <- readMVar mvar
@@ -748,8 +756,9 @@ compile typed pkg mvar name status =
               case typed of
                 Nothing ->
                   -- Ficus (JS-d3): a module of a package is elaborated for JavaScript as a project module is (an Elm module
-                  -- gets exactly what `Compile.compile` gives); not an overlay module (its kernels are the members)
-                  case (if pkg == Pkg.dummyName then Compile.compile else Compile.compileJs) pkg (Map.mapMaybe getInterface results) modul of
+                  -- gets exactly what `Compile.compile` gives: JsElab.needed is False without members); not an overlay
+                  -- module (its kernels are the members).  `mode` (fix/elm-mode) is Ficus for the overlay, Elm otherwise
+                  case (if pkg == Pkg.dummyName then Compile.compileWith mode else Compile.compileJs mode) pkg (Map.mapMaybe getInterface results) modul of
                     Left _ ->
                       return Nothing
 
@@ -759,7 +768,7 @@ compile typed pkg mvar name status =
                           return $ Just $ RLocal ifaces objects docs
 
                 Just (writer, stuff) ->
-                  case Compile.compileTyped pkg (Map.mapMaybe getInterface results) modul of
+                  case Compile.compileTypedWith mode pkg (Map.mapMaybe getInterface results) modul of
                     Left _ ->
                       return Nothing
 

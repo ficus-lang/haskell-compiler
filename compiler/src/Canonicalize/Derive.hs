@@ -29,6 +29,7 @@ import GHC.Exts (Int(I#), int2Word#, plusWord64#, wordToWord64#)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isNothing, mapMaybe, listToMaybe)
 
+import qualified AST.ListSugar as ListSugar
 import qualified AST.Canonical as Can
 import qualified Canonicalize.DeriveChecks as Checks
 import qualified Canonicalize.DeriveEnum as DeriveEnum
@@ -210,7 +211,7 @@ stub unionMap (Entry tipe member r _) =
         "decoder" -> qual "Json.Decode" "Decoder" [s]
         "succ" -> fn s (qual "Maybe" "Maybe" [s])
         "pred" -> fn s (qual "Maybe" "Maybe" [s])
-        "enumerate" -> qual "List" "List" [s]
+        "enumerate" -> at (Src.TType r ListSugar.sugarName [s])   -- the built-in List in every mode (fix/elm-mode: `List.List` is .fic only)
         _ -> s     -- minValue, maxValue
 
     real =

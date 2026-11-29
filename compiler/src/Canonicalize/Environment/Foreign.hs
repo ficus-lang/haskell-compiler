@@ -37,9 +37,10 @@ type Result i w a =
   Result.Result i w Error.Error a
 
 
-createInitialEnv :: ModuleName.Canonical -> Map.Map Module.Name I.Interface -> [Src.Import] -> Result i w Env.Env
-createInitialEnv home ifaces imports =
-  do  (State vs ts cs bs qvs qts qcs) <- foldM (addImport ifaces) emptyState (toSafeImports home imports)
+-- | Ficus (fix/elm-mode): the Bool is True for a `.fic` module (Canonicalize.Mode)
+createInitialEnv :: Bool -> ModuleName.Canonical -> Map.Map Module.Name I.Interface -> [Src.Import] -> Result i w Env.Env
+createInitialEnv fic home ifaces imports =
+  do  (State vs ts cs bs qvs qts qcs) <- foldM (addImport fic ifaces) emptyState (toSafeImports home imports)
       Result.ok (Env.Env home (Map.map infoToVar vs) ts cs bs qvs qts qcs)
 
 
@@ -102,8 +103,8 @@ isNormal (Src.Import (A.At _ name) maybeAlias _) =
 -- ADD IMPORTS
 
 
-addImport :: Map.Map Module.Name I.Interface -> State -> Src.Import -> Result i w State
-addImport ifaces (State vs ts cs bs qvs qts qcs) (Src.Import (A.At _ name) maybeAlias exposing) =
+addImport :: Bool -> Map.Map Module.Name I.Interface -> State -> Src.Import -> Result i w State
+addImport fic ifaces (State vs ts cs bs qvs qts qcs) (Src.Import (A.At _ name) maybeAlias exposing) =
   let
     (I.Interface pkg defs unions aliases binops) = $(Map.require 'addImport) name ifaces Module.toChars
     !prefix = case maybeAlias of { Just p -> p ; Nothing -> Module.toPrefix name }
@@ -114,12 +115,8 @@ addImport ifaces (State vs ts cs bs qvs qts qcs) (Src.Import (A.At _ name) maybe
         (Map.mapMaybeWithKey (unionToType home) unions)
         (Map.mapMaybeWithKey (aliasToType home) aliases)
 
-    -- Ficus (track E3): the built-in `List` type is reachable through the module `List` (`List.List`, `L.List`), also when
-    -- the module declares a `List` of its own, which wins for the unqualified name
-    !rawTypeInfo =
-      if home == ModuleName.list
-      then Map.insert T.list (Env.Union 1 ModuleName.list, Map.empty) rawTypeInfo0
-      else rawTypeInfo0
+    -- Ficus (track E3, `.fic` only since fix/elm-mode): the built-in `List.List` (Canonicalize.Environment.BuiltinList)
+    !rawTypeInfo = BuiltinList.addListType fic home rawTypeInfo0
 
     -- Ficus (ATTACH A1): the members of types are not plain values; they are reached through their type
     (plainDefs, memberDefs) = Members.partitionDefs defs
