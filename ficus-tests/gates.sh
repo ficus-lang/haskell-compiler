@@ -1,14 +1,14 @@
 #!/bin/bash
 # The serial regression gates of the compiler session (STAGE4-FIX1.md section 7). BIN=elmficNN [S=scratch dir] ficus-tests/gates.sh; takes about one hour (FIX2: step list unchanged, plus stringdiff).
 # Expected: runtime 0 non-ok lines; attach 395 cases 0 differ (159 + 37 G70 + 56 G71 + 15 A3b + 18 A5a + 22 A5b + 15 A5f + 18 A5c + 23 A4b + 15 A4bf + 17 A4c); derive 57 cases 0 differ; p1 13 cases 0 failed; dx0 27 checks 0 failed; types 267 PASS 1 XFAIL (one case may flake under load: rerun); JS identity 28; examples 298 ok x3 (296 + runtime test_sched gcc and clang); e2review gates all ok (the three modes must agree: a lower ex-rcsan count means FAIL lines);
-# fbip 0 failures; effects-e2 all ok; effects-e3 all ok (E3a: 124 checks; E3af: 168, 42 cases); e1review all ok; effects-e1 all ok; e1p all ok (E1p); e1pr all ok (2 target rows: E1pR14LambdaSet); e1p-identity all ok; a3b-identity 100 compiles 0 differ (against ID_REF, elmficR1 since R1 gates; elmficA5c from A4b; E3a: 4 differ, E2Ports and E2PortsIn in both modes: programs with ports get runtime/fic_ports.h; e1p-identity reports the same two); faults 0 missed; suite PASS; typed 568/12/1; library no REGRESSION; elmdiff 1160 SAME + 15 apps.
+# fbip 0 failures; effects-e2 all ok; effects-e3 all ok (E3a: 124 checks; E3af: 168, 42 cases); e1review all ok; effects-e1 all ok; e1p all ok (E1p); e1pr all ok (2 target rows: E1pR14LambdaSet); e1p-identity all ok; a3b-identity 100 compiles 0 differ (against ID_REF, elmficH1 since H1, elmficR1 since R1 gates; elmficA5c from A4b; E3a: 4 differ, E2Ports and E2PortsIn in both modes: programs with ports get runtime/fic_ports.h; e1p-identity reports the same two); faults 0 missed; suite PASS; typed 568/12/1; library no REGRESSION; elmdiff 1160 SAME + 15 apps.
 W=$(cd "$(dirname "$0")/../.." && pwd); R=${R:-$(cd "$(dirname "$0")/.." && pwd)}      # A3: the worktree this script is in (it was the main checkout)
 # Disk: every private ELM_HOME is a reflink copy where the file system has them (btrfs: no space used until a file is rewritten; a
 # hard link would be unsafe, elm rewrites artifacts.dat in place), and everything the run made under $S is removed when it ends, also
 # on an interrupt or a failure (trap). KEEP=1 keeps it (for a look at a failing step). A scratch directory given in S is emptied of
 # what the run made, not removed.
 KEEP=${KEEP:-}
-ID_REF=${ID_REF:-$W/bin/elmficR1}     # R1 gates: the reference of a3b-identity (elmficR1 = feat/r1 0e301429, the base after the rename; A3B_REF still overrides it)
+ID_REF=${ID_REF:-$W/bin/elmficH1}     # H1: the reference of a3b-identity (elmficH1 = ficus 05bc97f4, JS-a merged; identical to elmficR1 on the 100 compiles and JS 28/28; before H1 elmficR1; A3B_REF still overrides it)
 # (P1b) one gate run at a time across sessions: the second run waits for the first (the lock is released when this shell exits)
 LOCK=${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock; exec 9>"$LOCK"
 if ! flock -n 9; then echo "=== waiting for the gate lock $LOCK (another gate run) $(date +%T)"; flock 9; echo "=== gate lock taken $(date +%T)"; fi
