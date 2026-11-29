@@ -121,8 +121,8 @@ All RUN cases pass with gcc and clang (`-Wall -Wextra -pedantic`, no warning) an
 
 ## 8. Gates
 
-2026-11-27, targeted, on `elmficA4c` (19169bb2): `/home/gordon/claude-tmp/a4c/gates-a4c.sh` (the steps of `gates.sh` the slice asked
-for; log /home/gordon/claude-tmp/gates-a4c.log, S kept). All green:
+2026-11-27, targeted, on `elmficA4c` (19169bb2): `<tmp>/a4c/gates-a4c.sh` (the steps of `gates.sh` the slice asked
+for; log <tmp>/gates-a4c.log, S kept). All green:
 * runtime 0; attach 395/0 (`--rc`, ASan+UBSan, 0 live); derive 57/0; p1 13/0; sized-fuzz 40/0; stringdiff all agree;
 * types 267 PASS + 1 XFAIL; JS identity 28/0; effects e1, e2, e3 all ok; e1p all ok;
 * **a3b-identity against elmficT1c: 100 compiles, 0 differ** (programs without a derive line byte identical, `--rc`/`--no-rc`);

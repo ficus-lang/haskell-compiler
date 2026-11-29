@@ -6,7 +6,8 @@ the Debug.log lines (console.log) are the expected output (`expected/<name>.out`
 import argparse, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-NODE = os.environ.get("NODE", "/home/gordon/.local/node-linux-x64/bin/node")
+NODE = os.environ.get("NODE") or shutil.which("node")   # NODE: the node executable; else node on PATH
+if not NODE: sys.exit("golden.py: node not found: set NODE to the node executable or put node on PATH")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--elm0193", default=os.path.join(ROOT, "bin", "elm0193"))

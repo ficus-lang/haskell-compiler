@@ -1,7 +1,7 @@
 # A5a review cases (docs/A5A-REVIEW.md)
 
     python3 ficus-tests/a5ar/gen.py                     # (re)writes cases/ (every case comes from gen.py)
-    TMPDIR=/home/gordon/claude-tmp python3 ficus-tests/a5ar/run.py [--elm ../bin/elmficA5a] [--only a,b] [--js] [-v]
+    TMPDIR=<tmp> python3 ficus-tests/a5ar/run.py [--elm ../bin/elmficA5a] [--only a,b] [--js] [-v]
 
 Run from the worktree root. Each case is compiled to C with `--no-rc` (gcc -O2) and `--rc` (ASan+UBSan, FIC_STATS,
 FIC_NO_POOL, 0 live required). The expected output is `twin/` (plain Elm, run by bin/elm0193 + node) or `expected.out`.

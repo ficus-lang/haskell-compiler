@@ -8,7 +8,7 @@ Split of List.sort: in = fromList, sort = vsort - fromList, out = lsort - vsort.
 import argparse, os, shutil, statistics, subprocess, sys, time
 ap = argparse.ArgumentParser(); ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
 ap.add_argument("--runs", type=int, default=5); ap.add_argument("--last", type=int, default=0, help="median of the last N runs (steady state: --runs 60 --last 40)")
-ap.add_argument("--patterns", default=""); ap.add_argument("--ops", default=""); ap.add_argument("--work", default="/home/gordon/claude-tmp/sortbench")
+ap.add_argument("--patterns", default=""); ap.add_argument("--ops", default=""); ap.add_argument("--work", default=os.path.join(os.environ.get("CLAUDE_CODE_TMPDIR") or os.environ.get("TMPDIR") or "/tmp", "sortbench"))
 a = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__)); W = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 env = dict(os.environ, ELM_HOME=os.path.abspath(a.elm_home)); elm = os.path.abspath(a.elm)

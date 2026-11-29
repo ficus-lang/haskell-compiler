@@ -1,6 +1,6 @@
 # A4b review scratch cases (docs/A4B-REVIEW.md)
 
-    TMPDIR=/home/gordon/claude-tmp python3 ficus-tests/a4br/run.py [--elm ../bin/elmficA4bb] [--only a,b] [--js] [-v]
+    TMPDIR=<tmp> python3 ficus-tests/a4br/run.py [--elm ../bin/elmficA4bb] [--only a,b] [--js] [-v]
 
 Each case is `cases/<id>/` with `Main.elm` (and other modules). With `twin/`, the twin is plain Elm compiled by `bin/elm0193` and
 run by node, and both C runs (`--no-rc` gcc -O2; `--rc` gcc -O1 with ASan+UBSan, FIC_STATS, FIC_NO_POOL) must print the same and
@@ -44,4 +44,4 @@ Verdicts at `elmficA4bb` (feat/a4b ae24c16f), 27 Nov:
 | deep-derived-list | 1,000,000-deep derived recursive list: compare and hash | runs (ASan) |
 | gate-js-cross, gate-js-generic, gate-js-written-cross, gate-js-import-opens, gate-js-hash-int | the JS refusal across modules, without `derive`, gate opened by an import | JS refused in every case |
 | gate-plain-beside | a plain module beside a gated one | Elm's TYPE MISMATCH in the plain module |
-| flip-plain (twin) | plain Elm comparing records, `Result` keys, `Maybe` | gated: TYPE MISMATCH; with the predicate flipped (`/home/gordon/claude-tmp/elmficA4b-flip`): C ok, JS refused |
+| flip-plain (twin) | plain Elm comparing records, `Result` keys, `Maybe` | gated: TYPE MISMATCH; with the predicate flipped (`<tmp>/elmficA4b-flip`): C ok, JS refused |

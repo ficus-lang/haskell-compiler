@@ -177,8 +177,8 @@ TYPE ANNOTATION. 56 cases. `gates.sh` gained a `derive` step.
 
 ## 8. Gates
 
-2026-11-26, once at the end, on `elmficA4bb` (ae24c16f): `BIN=elmficA4bb KEEP=1 S=/home/gordon/claude-tmp/gates-a4bb
-ficus-tests/gates.sh` (log /home/gordon/claude-tmp/gates-a4bb.log). All green:
+2026-11-26, once at the end, on `elmficA4bb` (ae24c16f): `BIN=elmficA4bb KEEP=1 S=<tmp>/gates-a4bb
+ficus-tests/gates.sh` (log <tmp>/gates-a4bb.log). All green:
 * runtime 0; attach 363/0 (with `--rc`, ASan+UBSan, 0 live); derive 56/0; sized-fuzz 40/0; stringdiff all agree;
 * types 267 PASS + 1 XFAIL; JS identity 28/0; examples 298 x3; fbip 0;
 * effects-e2, e1review, effects-e1, e1p all ok; e1pr all ok (2 target rows); e1p-identity all ok;

@@ -92,7 +92,7 @@ Done in T1a-2 (section 8).
 
 ## 6. Gate results
 
-Targeted, serial, 27 Nov 12:44-13:06, `bin/elmficT1a`, log `/home/gordon/claude-tmp/gates-t1a.log`: runtime 0 non-ok; attach --rc
+Targeted, serial, 27 Nov 12:44-13:06, `bin/elmficT1a`, log `<tmp>/gates-t1a.log`: runtime 0 non-ok; attach --rc
 378 cases 0 differ; types 267 PASS 1 XFAIL; JS identity 28 identical; effects e1, e2, e3 all ok; e1p all ok; t1a all ok (identity 66
 texts 0 differ); a3b-identity --more vs elmficP1b 100 compiles 0 differ; rcgate-san 16 ok; suite 16/16 PASS.
 
@@ -176,7 +176,7 @@ exit code and message. Timers: C runs `FIC_TIME` (virtual), node real time; the 
 
 ## 11a. Gate results (T1a-2)
 
-Targeted, serial, 27 Nov 13:38-14:00, `bin/elmficT1b`, log `/home/gordon/claude-tmp/gates-t1b.log`: runtime 0 non-ok; attach --rc 378/0;
+Targeted, serial, 27 Nov 13:38-14:00, `bin/elmficT1b`, log `<tmp>/gates-t1b.log`: runtime 0 non-ok; attach --rc 378/0;
 types 267 PASS 1 XFAIL; JS identity 28 identical; effects e1, e2, e3 all ok; e1p all ok; t1a all ok (82 checks; identity 66/0);
 a3b-identity --more vs elmficP1b 100/0; rcgate-san 16 ok; suite 16/16 PASS.
 

@@ -64,7 +64,7 @@ The fix is local, as proposed: commits 7747e4b6 and b13a5e69, binary `bin/elmfic
 
 ## M2 (refusal of derive over such a field): the facts
 
-A scratch build with the refusal replaced by a check of the record's own fields (`/home/gordon/claude-tmp/elmficP1-noM2`,
+A scratch build with the refusal replaced by a check of the record's own fields (`<tmp>/elmficP1-noM2`,
 source reverted, not committed) on the review cases `ficus-tests/a4br`:
 
 * `row-var-derive` (`<` and `compare` with the row deciding) and `row-var-derive-string-rev`: equal their Elm twins,
@@ -77,7 +77,7 @@ So with P1 fixed the derive over an extensible-record field appears to work, and
 change in `Canonicalize/Derive.hs`, plus the derive matrix rows that expect the refusal). Kept as is here: a decision
 for the user.
 
-## Gates (2026-11-27, once, `KEEP=1 S=/home/gordon/claude-tmp/gates-p1 BIN=elmficP1 A3B_REF=bin/elmficA4bf`, log `/home/gordon/claude-tmp/gates-p1.log`)
+## Gates (2026-11-27, once, `KEEP=1 S=<tmp>/gates-p1 BIN=elmficP1 A3B_REF=bin/elmficA4bf`, log `<tmp>/gates-p1.log`)
 
 All green: runtime 0; attach 378/0 `--rc`; derive 56/0; sized fuzz 40/0; stringdiff all agree; types 267 PASS + 1 XFAIL;
 JS identity 28/0; examples 298 x3; fbip 0; effects e1/e2 ok; e1review, e1p, e1pr (2 target rows), e1p-identity ok;
@@ -101,7 +101,7 @@ elmdiff 1175 SAME. The P1 cases are not in `gates.sh` / attach yet (run `ficus-t
   checks `expected.err` (each line in the compiler output) and ends with `p1: N cases, M failed` (exit 1 on a failure).
 * `gates.sh`: a `p1` step after `derive`, and a lock (`flock` on `$CLAUDE_CODE_TMPDIR/ficcus-gates.lock`, else `/tmp`):
   a second gate run prints `=== waiting for the gate lock ...` and starts when the first ends.
-* Targeted gates 2026-11-27 (log `/home/gordon/claude-tmp/gates-p1b.log`), all green: runtime 0, attach 378/0 `--rc`,
+* Targeted gates 2026-11-27 (log `<tmp>/gates-p1b.log`), all green: runtime 0, attach 378/0 `--rc`,
   derive 56/0, p1 13/0, types 267 PASS + 1 XFAIL, JS identity 28, effects e1/e2/e3 all ok, e1p ok, a3b-identity
   against elmficE3b 100/0, rcgate-san ok, suite 16/16. Not run: sized, stringdiff, examples, fbip, e1review, e1pr,
   e1p-identity, e2review, rcfaults, typed, lib, elmdiff (all green on elmficP1).

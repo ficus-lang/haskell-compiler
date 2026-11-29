@@ -16,7 +16,7 @@ finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (bi
 
 **Run.** `nq/run.sh [--until HH:MM] [--once]` runs pending jobs in name order. Per job: wait until MemAvailable
 >= MINFREE_GB, take the gate lock (the same file as gates.sh: `${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock`, so
-start it from a shell with the sessions' CLAUDE_CODE_TMPDIR, `/home/gordon/claude-tmp`), check HEAD and the tree
+start it from a shell with the sessions' CLAUDE_CODE_TMPDIR), check HEAD and the tree
 again (else `stale`), run every step, write the summary, move the job. Without `--until` it stops when the queue is
 empty; with it, it waits for later submissions and starts no job after HH:MM. `--once` runs one job.
 

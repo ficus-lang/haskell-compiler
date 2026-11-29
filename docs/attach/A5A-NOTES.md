@@ -159,7 +159,7 @@ a5a-b2-chain; B4 by the G71 b4 cases, constraint-order and a5a-b4-held-generic.
 
 ## Gates
 
-2026-11-26, `BIN=elmficA5a KEEP=1 ficus-tests/gates.sh` (log /home/gordon/claude-tmp/gates-a5a.log), all green:
+2026-11-26, `BIN=elmficA5a KEEP=1 ficus-tests/gates.sh` (log <tmp>/gates-a5a.log), all green:
 runtime 0; attach 285/0 (with `--rc`, ASan+UBSan, 0 live); sized-fuzz 40/0; stringdiff all agree; types 267 PASS + 1 XFAIL;
 JS identity 28/0; examples 298 x3; fbip 0; effects-e2, e1review, effects-e1, e1p all ok; e1pr all ok (2 target rows);
 e1p-identity all ok; **a3b-identity against elmficA3b: 100 compiles, 0 differ** (the C text of the 16 suite programs and

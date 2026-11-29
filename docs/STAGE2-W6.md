@@ -35,7 +35,7 @@ Compile time (median of 5, `--rc`): A2 0.95 s off, 0.99 s W5, 1.03 s W6 (1.08 x)
 (`ficus-tests/w6_identity.py`: `--no-rc`, pass off, all four stage 2 switches off, the W6 switches off, defaults), so their times cannot change.
 
 ## Remaining parse allocation sites (A2, 1 MB, 3.04 M attributed; `ficus-tools/h16_w5_sites.py`)
-By call cycle (clones in a cycle of the call graph of Known's output; `/home/gordon/claude-tmp/w6/scc_attr.py` method: per-clone counts of the stage 2 run
+By call cycle (clones in a cycle of the call graph of Known's output; `<tmp>/w6/scc_attr.py` method: per-clone counts of the stage 2 run
 against the SCCs): **in a cycle 1.03 M (34 %), acyclic 2.01 M (66 %)**.
 | | allocations | share | note |
 |---|---|---|---|
