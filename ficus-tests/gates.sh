@@ -8,7 +8,7 @@ W=$(cd "$(dirname "$0")/../.." && pwd); R=${R:-$(cd "$(dirname "$0")/.." && pwd)
 # on an interrupt or a failure (trap). KEEP=1 keeps it (for a look at a failing step). A scratch directory given in S is emptied of
 # what the run made, not removed.
 KEEP=${KEEP:-}
-ID_REF=${ID_REF:-$W/bin/elmficH1}     # H1: the reference of a3b-identity (elmficH1 = ficus 05bc97f4, JS-a merged; identical to elmficR1 on the 100 compiles and JS 28/28; before H1 elmficR1; A3B_REF still overrides it)
+ID_REF=${ID_REF:-$W/bin/elmficEM1}     # fix/elm-mode: elmficEM1 (.elm follows Elm 0.19.3; a3b-identity vs elmficH1 100 compiles 0 differ, JS 28/28 = elm0193); before it elmficH1. H1: the reference of a3b-identity (elmficH1 = ficus 05bc97f4, JS-a merged; identical to elmficR1 on the 100 compiles and JS 28/28; before H1 elmficR1; A3B_REF still overrides it)
 # (P1b) one gate run at a time across sessions: the second run waits for the first (the lock is released when this shell exits)
 LOCK=${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock; exec 9>"$LOCK"
 if ! flock -n 9; then echo "=== waiting for the gate lock $LOCK (another gate run) $(date +%T)"; flock 9; echo "=== gate lock taken $(date +%T)"; fi
