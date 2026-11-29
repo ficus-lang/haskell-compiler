@@ -491,9 +491,11 @@ reservedSymbol sym
   | "fic_" `List.isPrefixOf` sym || "FIC_" `List.isPrefixOf` sym = Just "the prefixes fic_ and FIC_ belong to the Ficus runtime"
   | numbered "f" = Just "the C generator names functions f<N>_..."
   | numbered "val" = Just "the C generator names values val<N>_..."
-  | Just rest <- List.stripPrefix "code" sym, not (null rest), all isDigit rest = Just "the C generator names code<N>"
+  | numbered "g" = Just "the C generator names functions g<N>_..."
+  | Just p <- List.find counted ["code", "clo", "entry"] = Just ("the C generator names " ++ p ++ "<N>")
   | otherwise = Nothing
   where
+    counted p = case List.stripPrefix p sym of { Just rest -> not (null rest) && all isDigit rest; Nothing -> False }
     isDigit c = c >= '0' && c <= '9'
     numbered p =
       case List.stripPrefix p sym of

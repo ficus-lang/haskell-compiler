@@ -1,6 +1,7 @@
 /* ficus-tests/ffi/fixture/fixture.c: the shim of the FFI cases (FFI-a1, docs/FFI-DESIGN.md FFI-D12). One file, no dependencies
    beyond libc; compiled with -Wall -Wextra -Werror against runtime/fic_ffi.h. Every function is pure (FFI-D4). */
 #include "fic_ffi.h"
+#include <float.h>
 #include <math.h>
 #include <string.h>
 
@@ -84,6 +85,32 @@ fic_str fx_show(int64_t x) { char b[32]; int n = 0; uint64_t u = x < 0 ? (uint64
   while (m) b[n++] = t[--m];
   return fic_ffi_string(b, (size_t)n);
 }
+
+/* scalar edges (ffi-scalar-edge): k = 0 gives the minimum, otherwise the maximum; *_id pass a value through an argument and a result */
+int8_t fx_i8_edge(int64_t k) { return k ? INT8_MAX : INT8_MIN; }
+uint8_t fx_u8_edge(int64_t k) { return k ? UINT8_MAX : 0; }
+int16_t fx_i16_edge(int64_t k) { return k ? INT16_MAX : INT16_MIN; }
+uint16_t fx_u16_edge(int64_t k) { return k ? UINT16_MAX : 0; }
+int32_t fx_i32_edge(int64_t k) { return k ? INT32_MAX : INT32_MIN; }
+uint32_t fx_u32_edge(int64_t k) { return k ? UINT32_MAX : 0; }
+uint64_t fx_u64_edge(int64_t k) { return k ? UINT64_MAX : 0; }
+int64_t fx_i64_edge(int64_t k) { return k ? INT64_MAX : INT64_MIN; }
+int8_t fx_i8_id(int8_t x) { return x; }
+uint8_t fx_u8_id(uint8_t x) { return x; }
+int16_t fx_i16_id(int16_t x) { return x; }
+uint16_t fx_u16_id(uint16_t x) { return x; }
+int32_t fx_i32_id(int32_t x) { return x; }
+uint32_t fx_u32_id(uint32_t x) { return x; }
+uint64_t fx_u64_id(uint64_t x) { return x; }
+int64_t fx_i64_id(int64_t x) { return x; }
+/* Float edges: 0 NaN, 1 -0.0, 2 Infinity, 3 -Infinity, 4 the largest finite, 5 the smallest subnormal */
+double fx_f_edge(int64_t k) {
+  switch (k) { case 0: return NAN; case 1: return -0.0; case 2: return INFINITY; case 3: return -INFINITY; case 4: return DBL_MAX; default: return DBL_MIN * DBL_EPSILON; }
+}
+float fx_f32_edge(int64_t k) {
+  switch (k) { case 0: return NAN; case 1: return -0.0f; case 2: return INFINITY; case 3: return -INFINITY; case 4: return FLT_MAX; default: return FLT_MIN * FLT_EPSILON; }
+}
+float fx_f32_id(float x) { return x; }
 
 /* an impossible state */
 int64_t fx_check(int64_t x) { if (x < 0) fic_ffi_crash("fx_check: negative argument"); return x; }

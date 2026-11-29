@@ -1,0 +1,76 @@
+module Main exposing (main)
+
+import Platform
+import Float32 exposing (Float32)
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+extern "fx_i8_edge" i8e : Int -> Int8
+extern "fx_u8_edge" u8e : Int -> Word8
+extern "fx_i16_edge" i16e : Int -> Int16
+extern "fx_u16_edge" u16e : Int -> Word16
+extern "fx_i32_edge" i32e : Int -> Int32
+extern "fx_u32_edge" u32e : Int -> Word32
+extern "fx_u64_edge" u64e : Int -> Word64
+extern "fx_i64_edge" i64e : Int -> Int
+extern "fx_i8_id" i8id : Int8 -> Int8
+extern "fx_u8_id" u8id : Word8 -> Word8
+extern "fx_i16_id" i16id : Int16 -> Int16
+extern "fx_u16_id" u16id : Word16 -> Word16
+extern "fx_i32_id" i32id : Int32 -> Int32
+extern "fx_u32_id" u32id : Word32 -> Word32
+extern "fx_u64_id" u64id : Word64 -> Word64
+extern "fx_i64_id" i64id : Int -> Int
+extern "fx_f_edge" fe : Int -> Float
+extern "fx_fid" fid : Float -> Float
+extern "fx_signbit" signbit : Float -> Bool
+extern "fx_f32_edge" f32e : Int -> Float32
+extern "fx_f32_id" f32id : Float32 -> Float32
+extern "fx_f32_widen" widen : Float32 -> Float
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+both : (Int -> String) -> List String
+both show =
+    [ show 0, show 1 ]
+
+
+lines : List String
+lines =
+    List.concat
+        [ both (\k -> Int8.toString (i8id (i8e k)))
+        , both (\k -> Word8.toString (u8id (u8e k)))
+        , both (\k -> Int16.toString (i16id (i16e k)))
+        , both (\k -> Word16.toString (u16id (u16e k)))
+        , both (\k -> Int32.toString (i32id (i32e k)))
+        , both (\k -> Word32.toString (u32id (u32e k)))
+        , both (\k -> Word64.toString (u64id (u64e k)))
+        , both (\k -> String.fromInt (i64id (i64e k)))
+        , List.map (\k -> String.fromFloat (fid (fe k))) [ 0, 1, 2, 3, 4, 5 ]
+        , [ boolS (signbit (fid (fe 1))), boolS (signbit (fid (fe 2))) ]
+        , List.map (\k -> String.fromFloat (widen (f32id (f32e k)))) [ 0, 1, 2, 3, 4, 5 ]
+        , [ boolS (signbit (widen (f32id (f32e 1)))) ]
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
