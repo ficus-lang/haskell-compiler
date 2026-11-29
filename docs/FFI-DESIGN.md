@@ -1,0 +1,299 @@
+# F1: the C FFI (design note)
+
+Design session (Opus 5.5), 27 Nov 2026, branch `design/ffi` from `ficcus` `89e215a2`. Read only: no code, nothing built or run, no
+shared doc edited.
+
+**Read:** E3 D1-D3, D6, D9, D10, D12; T1-D2, D12-D15; T1A-NOTES 1, 8-11; EFFECTS-DESIGN 1.4, 1.5, 3.5, 3.6; decisions lines 122,
+134-136, 414-418, 605, 695, 707. **Marks:** **[S]** read in a named source; **[A]** assumption, not
+checked in the code.
+
+**Numbering.** The 25 Nov entry (line 605) called the port round trip "layer 1" and pure `extern` "layer 2". This note follows the
+user's current wording: **layer 1 = pure C functions, layer 2 = effectful C calls through Task/Cmd.** The port round trip is E3 itself.
+
+The user's fixed position (effects through Task/Cmd, no real threads, C only, GMP first) is taken as given.
+
+---
+
+## 1. Layer 1: pure `extern` functions
+
+### FFI-D1. Syntax
+
+**Recommend:** a top level declaration in `.fic` modules only:
+
+```elm
+extern "fic_fx_add" addI : Int -> Int -> Int
+extern "cbrt" cbrt : Float -> Float
+```
+
+`extern` is a **contextual** keyword: only at column 1 followed by a string literal (or by `type`, D5). Neither form is valid Elm, so
+no `.elm` program and no identifier named `extern` changes meaning. The declaration defines an ordinary exposable value; used first
+class or partially applied, the compiler wraps it in a closure like any top level function. Zero argument externs are refused (no
+constants from C in Phase 1). An `extern` in a `.elm` module gets `FICCUS ONLY` like the T1a O6 import check [S].
+
+Alternatives: (a) Haskell's `foreign import ccall "sym" name : T`: same content, more words. (b) A pragma on a bodiless
+annotation: invisible to tools that ignore pragmas. (c) C symbol = Ficcus name: renames become ABI changes.
+
+### FFI-D2. Type mapping and the C ABI
+
+**Recommend: the compiler emits the C prototype from the Ficcus type; the generated C file includes no user header.** A scalar only
+extern may name a library function directly when its real prototype is exactly the mapped one (`cbrt`); anything else goes through a
+**shim** the binding author writes against `fic_ffi.h`. This keeps the generated C text independent of system headers.
+
+| Ficcus | argument | result |
+|---|---|---|
+| `Int`, `Int8`..`Int64`, `Word8`..`Word64` | `int64_t`, `int8_t`..`uint64_t` (natural width; the 8 byte slot is narrowed by the call site) | same; widened on return |
+| `Float`, `Float32` | `double`, `float` | same |
+| `Bool` | `int` (0/1) | `int`, any non zero is `True` |
+| `Char` | `uint32_t` code point | `uint32_t`, invalid scalar → U+FFFD |
+| `String` | `const char *p, size_t n` (two arguments, UTF-8, borrowed) | `fic_str` built by `fic_ffi_string(p, n)` (copies, validates) |
+| `Vector T`, T fixed width | `const T *data, size_t len` (borrowed view) | built by `fic_ffi_vector_alloc(elem, n, &data)` |
+| handle type (D5) | `void *` to the payload (borrowed) | built by `fic_ffi_handle_new(&cls, &payload)` |
+| `( a, b )`, `( a, b, c )` | refused | `void` return, out pointers appended: `T1 *o1, T2 *o2` |
+| `Maybe a` | refused | `int` return (0 = `Just`), out pointer for `a` |
+
+Pointer plus length, not a struct by value: no struct ABI question between tcc and a gcc built shim. **Refused** with a message naming handles or ports: records, `List`, `Array`, `Dict`, custom types, functions,
+`Json.Value`, `Maybe` arguments, nested tuples, `()`. Records are refused because their C layout would be a second ABI (FFI-D10).
+
+**Vectors of narrow elements before G30 (as E3 D10):** a `Vector Word8` argument is narrowed into a staging buffer per call, freed
+after it; a result is built in a staging buffer and widened by `fic_ffi_vector_finish`. The API does not change when G30 lands; then
+both become zero copy. Strings validate on the way in (decision rev 134 (8)).
+
+Alternatives: (a) include the user's header, emit no prototype (checked match, but the generated file depends on include paths and
+tcc must parse every library header); (b) C's own types (`long`, `size_t`): needs platform sized types, left out in rev 132.
+
+### FFI-D3. Ownership under reference counting
+
+**Recommend: every argument is borrowed for the duration of the call; every result is owned (count 1).**
+
+- C must not keep or write argument data (views are `const`); no `retain` in layer 1. The Rc pass treats extern parameters as borrowed, which avoids a dup/drop pair per argument [A: that the Rc
+  pass's borrowed parameter convention (rule 2 `Borrow`) can be applied to an extern call site unchanged; checked in FFI-a].
+- Results are built only through the `fic_ffi_*` constructors, which return unique objects, so a result vector or handle can be
+  written in place by the next Ficcus operation (Perceus reuse as usual).
+- In place (`owned`) arguments: FFI-D11.
+
+Alternative: consumed arguments (C releases): a missed release is a leak invisible to `--rc`.
+
+### FFI-D4. The purity promise
+
+**Recommend:** `extern` promises that the result depends only on the arguments (handle payloads included), the call has no
+observable effect, is deterministic and terminates. The compiler may therefore drop a call whose result is unused, share equal calls
+(CSE), reorder, hoist out of loops and duplicate a call into specializations. It never evaluates C at compile time. A broken promise
+is undefined behaviour at the language level (as `unsafePerformIO`); the docs say so, the compiler cannot check it.
+
+Consequence for handles: a pure extern must not modify an argument handle's payload, so GMP shims allocate the result
+(`mpz_init(r); mpz_add(r, a, b)`). That costs one allocation per operation; FFI-f can remove it for unique arguments.
+
+**Errors:** a pure extern cannot throw. Expected failure is `Maybe a` (D2). An impossible state calls `fic_ffi_crash(msg)`, which ends
+the program as `Debug.todo` does (stdout flushed, message, exit 1). Out of range values cannot arrive: arguments are in range by type,
+results are exact C types, strings and chars are repaired to U+FFFD, `Bool` is normalised. A C crash or UB is the shim's bug; the
+sanitizer gate (FFI-D12) is the defence.
+
+Alternatives: (a) `Result String a` results (heavier ABI; the binding can map `Maybe` to `Result`); (b) every extern a Task (GMP
+arithmetic unusable).
+
+---
+
+## 2. Opaque handles with destructors
+
+### FFI-D5. `extern type` and the handle class
+
+**Recommend:**
+
+```elm
+extern type Mpz = "fic_gmp_mpz"        -- C defines: const fic_handle_class fic_gmp_mpz;
+```
+
+```c
+typedef struct fic_handle_class {
+    const char *name;
+    size_t size;                                    /* payload size, stored inline after the header */
+    void (*finalize)(void *payload);                /* required */
+    void (*copy)(void *dst, const void *src);       /* optional: needed by FFI-f `owned` arguments */
+    int  (*equal)(const void *a, const void *b);    /* optional: needed by == */
+    int  (*compare)(const void *a, const void *b);  /* optional: a `compare` member */
+} fic_handle_class;
+```
+
+- A handle type has no constructors; values come only from externs. It is an ordinary opaque type for the module system, so A3
+  `where` members (written in Ficcus over externs) attach to it and `+` works on a GMP `BigInt` (decision rev 425).
+- **Object:** the standard header (`nptr` 0), a pointer to the class, then the payload inline (`mpz_t` is 16 bytes [A]); one
+  allocation, no second `malloc`. [A: whether `cls` can mark "handle" so the drop path calls `finalize`; read `fic_rt.h` in FFI-c.]
+- **Finalizer** runs synchronously when the count reaches zero, on the loop thread. It must not allocate Ficcus values, call
+  externs or touch the scheduler; it may call `free`, `mpz_clear`, `close`. Teardown (`FIC_DROP_ALL`) runs the finalizers of
+  everything still reachable; under `--rc` handles are counted in `live` like any object.
+- `==` calls `equal`; without it, a runtime crash with Elm's wording for functions (`Trying to use (==) on ...`), because pointer
+  identity would let CSE change results. `Debug.toString` gives `<internals>` (as T1a O7 [S]). Handles are refused in port payloads.
+- No `nptr`: a handle cannot reference Ficcus values, so no cycles through C.
+
+**GMP as the first customer:** a Ficcus native package `gmp` (binding) and a second BigInt core package with the `cmditch/elm-bigint`
+API over `Mpz`, chosen by the package substitution table (rev 493) when the application asks for it; the pure Ficcus BigInt stays the
+oracle, the fallback and the JS path (rev 418 (3)). LGPL: dynamic link only.
+
+Alternatives: (a) a `void *` payload malloc'd by C (two allocations; kept as `size 0`); (b) deferred finalisers (only with threads);
+(c) `==` as identity.
+
+---
+
+## 3. Layer 2: effectful C calls
+
+### FFI-D6. Effectful externs are Tasks
+
+**Recommend:**
+
+```elm
+extern task "fic_fs_read" readFile : String -> Task Int (Vector Word8)
+```
+
+- Arguments and results use D2's table; the error type is a mapped type too (`Int` code or `String`); the binding maps it to a custom
+  error with `Task.mapError`. A `Cmd` comes from `Task.attempt`/`perform`: the Task manager is the manager (E2), the result reaches
+  `update` as every task result does (EFFECTS-DESIGN 1.5 [S]). No new manager and no new effect concept, as EFFECTS-DESIGN 3.6 says.
+- **No purity promise**: the call happens when the task runs, once per run, in program order on the process.
+- **ABI, two forms chosen by the shim's return:**
+
+```c
+/* synchronous: finishes now */
+int fic_fs_read(const char *p, size_t n, fic_vec *ok, int64_t *err);     /* 0 = succeed, 1 = fail */
+/* asynchronous: returns FIC_FFI_PENDING after keeping the pending token */
+int fic_fs_read(const char *p, size_t n, fic_ffi_pending *pt);
+void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pending pt, ...);   /* loop thread only */
+```
+
+  The asynchronous form is the runtime's binding (`start` + `resume` + cancel, EFFECTS-DESIGN 3.6 [S]) with the boxing hidden. `extern
+  task` binds the synchronous form, `extern task async` the asynchronous one (which may still finish at once).
+- **Kill** of the waiting process calls the extern's optional `cancel(pending)`; a completion that arrives after the kill is ignored
+  by an epoch, as T1a's stale `receiveWithin` timer [S].
+- **Blocking:** a synchronous call blocks the single scheduler thread: all processes, `Concurrent` included, and timers (they fire
+  late, in order). Accepted in Phase 1 and documented.
+- **Long work:** the shim starts its own thread, copies the borrowed arguments before returning `PENDING`, and completes through E3's thread safe post [A: the D14 function set, not read here], whose callback runs on the loop
+  thread and calls `fic_ffi_succeed`. No Ficcus value is touched off the loop thread, so non atomic counts stay sound (T1-D8/D9 not
+  needed). This is the user's "host's own threads through the E3 API".
+- **`Concurrent`:** spawning an extern task gives concurrent waiting, not computing (one thread [S T1a 1]).
+
+Alternatives: (a) externs as `Cmd msg` (a Cmd home per extern needs effect modules, kernel packages only [S T1a 8]); (b) a generic
+`Ffi` manager with a request table (no gain over the Task manager); (c) a pool thread per blocking call (excluded).
+
+### FFI-D7. Callbacks from C into Ficcus
+
+**Recommend: no Ficcus closures passed to C in Phase 1** (function types are refused, D2). C reaches Ficcus only by (1) completing a
+pending task, (2) `fic_port_send` to an incoming port (E3, D12's rules), from outside any drain or from a post. **A synchronous extern
+(layer 1 or `task`) must not call `fic_port_send`, `fic_run` or any scheduler entry**: it runs inside a process step, and a nested
+`update` there would replace the model under a running task. Debug builds check a "in extern" flag and crash with a message; release
+builds do not check. Subscriptions to C event sources use an incoming port (or later a `Concurrent.Channel` with a host send
+function).
+
+Alternatives: (a) pure callbacks (a `qsort` comparator as a borrowed closure): sound and useful, Phase 2 (a trampoline per type).
+(b) Re-entrant port sends from synchronous externs: E3 D12's argument covers only manager callbacks.
+
+---
+
+## 4. Supplying and linking C
+
+### FFI-D8. `ficcus.json`, packages, compilers
+
+**Recommend:**
+
+```json
+"c-ffi": { "sources": ["c/gmp_shim.c"], "include-dirs": ["c"], "pkg-config": ["gmp"],
+           "libraries": [], "cflags": [], "ldflags": [] }
+```
+
+- In the application's `ficcus.json` and in Ficcus native packages (decision rev 707 item 3). Elm registry packages cannot carry C.
+- **Opt in:** an application must list every package that carries C (`"c-packages": ["author/gmp"]`); a dependency that adds C
+  without being listed is a build error. Native code then never arrives silently with an update.
+- The compiler collects the settings of the dependency closure into `<out>.ffi.json` next to the generated C (sources with content
+  hashes, flags, the `pkg-config` output it resolved). The existing compile step (`run_all.py --ficcus-cmd`, a Makefile) passes them on;
+  a `--cc` convenience that runs the C compiler itself can come later [A: today the compiler writes C and does not run cc].
+- **Generated C**: the extern prototypes only; for a program without externs the text is byte identical to today's (gate).
+- **Compilers:** shims have their own flags and compiler (SysV ABI, no structs cross). tcc builds generated C plus shims and links shared libraries (libgmp) [A: trial in FFI-a].
+- **Reproducibility:** package C is in the hashed archive; system library versions are recorded in `<out>.ffi.json`.
+- **Symbols:** package shims use an `author_pkg_` prefix (warned when missing).
+
+Alternative: link settings in the source (`extern link "gmp"`): defeats the opt in list.
+
+---
+
+## 5. The JS backend
+
+### FFI-D9. Refusal
+
+**Recommend:** a JS build that **reaches** an `extern`, `extern task` or `extern type` from `main` fails with `C FFI NOT AVAILABLE`:
+"`Gmp.add` is an `extern` (a C function). The JavaScript backend has no C FFI. Use the C backend, or a package without externs
+(the pure `BigInt` core package has the same API)." Unreached externs in a package are allowed, so one package can serve both.
+
+Alternatives: (a) refuse any module with an extern (no mixed packages); (b) a Ficcus fallback body for JS (substitution already
+covers BigInt; later).
+
+---
+
+## 6. Relation to E3's typed structs per port
+
+### FFI-D10. No typed structs now
+
+**Recommend:** E3 D1 left typed C structs per port to this note. **Do not add them in F1.** Records are refused in externs as well,
+so Phase 1 has no generated struct ABI. The shared part is the **mapping module** (Int and sized ints, `Float32`, vector views,
+staging buffers, string validation): one CGen module used by externs and by E3's raw vector path. Typed structs return only if E3's
+throughput benchmark (E3 D16) shows the tree costs more than about 2x for flat record ports and a user needs that rate.
+
+---
+
+## 7. Tests and gates
+
+### FFI-D11. In place arguments (deferred, measured)
+
+**Recommend deciding after FFI-d's measurement:** an `owned` marker on a handle or vector argument (`extern "f" f : owned Mpz -> Mpz
+-> Mpz`) makes the call site pass a unique object (copy hook when shared; a class without `copy` cannot be `owned`); C may write it
+and must return it as the result. This is Perceus reuse across the boundary and removes the allocation per GMP operation.
+
+### FFI-D12. Fixture, oracles, gates
+
+**Recommend:**
+
+- **Fixture** `ficcus-tests/ffi/fixture/` (one C file, no dependencies): each mapped type at its boundaries (NaN, -0.0, `Float32`),
+  invalid UTF-8, empty strings and vectors, the `Word8` staging path, tuple and `Maybe` results, a handle class with `fixture_live()`
+  0 at exit, `equal` absent, sync/async tasks, host thread completion, cancel on kill, the re-entrancy crash, and every refusal.
+- **Oracles:** expected outputs are hand reasoned for the fixture (no Elm reference exists); for GMP, **differential** against the pure
+  Ficcus BigInt (same API, fuzzed operation sequences) and `cmditch/elm-bigint` under node.
+- **Gates per slice:** ASan+UBSan on generated C and shims; `FIC_DROP_ALL`; `--rc` live 0; a tcc build; a3b identity (C text of
+  every program without externs unchanged); JS identity 28; suite 16/16; attach, types, effects e1-e3, t1a as now; rcfuzz settings
+  over the FFI cases.
+
+---
+
+## 8. Slices
+
+All slices Sonnet.
+
+| Slice | Content | Size (Haskell / C / tests) | Opus review |
+|---|---|---|---|
+| FFI-a | D1 parsing, D2 scalars and strings, D3 borrowed call sites, D9 refusal, D8 manifest, fixture, tcc trial | 700 / 150 / 40 cases | short (Rc treatment of call sites) |
+| FFI-b | vectors (views, staging), tuple and `Maybe` results | 350 / 120 / 25 | no (in FFI-c's) |
+| FFI-c | D5 handles: class, inline payload, finalize on drop, teardown, `==`, `toString`, `live` | 450 / 200 / 30 | **yes** (RC soundness) |
+| FFI-d | GMP binding package, BigInt on GMP, substitution, piDigits, measurement | 50 / 250 + 600 `.fic` / differential fuzz | no |
+| FFI-e | D6/D7 `extern task` sync and async, cancel, host thread completion, debug check | 500 / 250 / 25 | **yes** (scheduler, re-entrancy) |
+| FFI-f | D11 `owned` arguments, if FFI-d shows the allocation matters | 300 / 50 / 20 | **yes** (uniqueness) |
+
+FFI-e needs E3's thread safe post only for host thread completion.
+
+---
+
+## 9. What needs a measurement or trial
+
+1. **piDigits** (n = 10,000) against the C GMP program: decides FFI-f.
+2. **tcc** linking `libgmp.so` beside a gcc built shim (FFI-a).
+3. **Rc**: does the borrowed parameter convention fit extern call sites unchanged (FFI-a).
+4. **Header**: can `cls` mark a handle without slowing ordinary drops (FFI-c).
+5. **Staging cost** of a 1 MB `Word8` vector per call before G30 (FFI-b).
+6. **Call overhead** against an inlined kernel (`cbrt` in a loop).
+
+---
+
+## 10. Proposed shared file entries (not applied)
+
+Decisions: "PROPOSED (27 Nov, `docs/FFI-DESIGN.md`) FFI-D1 to D12; layers renumbered against rev 605." Checklist: FFI-a to FFI-f.
+
+## 11. Decisions for the user, in recommendation order
+
+1. FFI-D3 borrowed arguments, owned results. 2. FFI-D4 purity promise; `Maybe` for failure. 3. FFI-D2 mapping table, emitted
+prototypes, shims. 4. FFI-D5 `extern type` handles, GMP first. 5. FFI-D6 `extern task` (sync/async), blocking accepted.
+6. FFI-D7 no closures to C, no re-entry. 7. FFI-D1 syntax. 8. FFI-D8 `c-ffi`, opt in list, manifest. 9. FFI-D9 JS refusal of
+reached externs. 10. FFI-D10 no typed port structs. 11. FFI-D12 gates and slices FFI-a to e. 12. FFI-D11 after piDigits.
