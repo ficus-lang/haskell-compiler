@@ -10,10 +10,10 @@ Claims marked *(not measured)* are judgement, not results of this spike.
 | part | version / place |
 |---|---|
 | C generator | `bin/elmficJD3` (feat/js-d2 ccdcaa19, merged into ficus as f8666566), `make --rc` |
-| compiler, linker | clang 17.0.0 + wasm-ld from the swiftly Swift 6.1.2 toolchain (`~/.local/share/swiftly/bin`) |
-| WASI sysroot | wasi-libc `wasi-sdk-25-18-g4720b34` (2025-06-02), a local build at `~/Documents/CWork/PrimeBench/wasi-libc/sysroot`, target `wasm32-wasi` (preview1); nothing downloaded |
+| compiler, linker | clang 17.0.0 and wasm-ld from a Swift 6.1.2 toolchain |
+| WASI sysroot | a local wasi-libc build, `wasi-sdk-25-18-g4720b34` (2025-06-02), target `wasm32-wasi` (preview1); nothing downloaded |
 | runners | wasmtime 29.0.1; node v21.5.0 `node:wasi` (preview1, experimental) via `ficus-tools/wasm/run_wasi.mjs` (11 lines) |
-| optional | binaryen `wasm-opt` version 123, already installed in emsdk (`~/emsdk-main/upstream/bin`) |
+| optional | binaryen wasm-opt 123 (from an existing emsdk install) |
 | native reference | gcc 16.2.1 |
 
 ## Flags
@@ -25,7 +25,7 @@ Claims marked *(not measured)* are judgement, not results of this spike.
 - `-Wl,--stack-first`: clang 17 does not pass it. Without it the stack grows down into static data, so an overflow corrupts memory silently; with it an overflow traps.
 - Stack size: with `--stack-first`, all three pass at 2 KB and trap at 1 KB, so the programs need under 2 KB (they loop and do not recurse deeply). The 64 MB from the brief costs only address space inside the 4 GB linear memory.
 
-Scripts: `ficus-tools/wasm/build.sh [WORKDIR]` (generates C and JS, builds, runs, diffs; `WASM_OPT=...` adds the wasm-opt builds) and `ficus-tools/wasm/bench.py WORKDIR [--opt]` (best of 5, whole-process wall time). Run both under `ficus-tools/safe`.
+Scripts: `ficus-tools/wasm/build.sh [WORKDIR]` (generates C and JS, builds, runs, diffs; needs `WASI_SYSROOT`; `WASM_OPT=...` adds the wasm-opt builds) and `ficus-tools/wasm/bench.py WORKDIR [--opt]` (best of 5, whole-process wall time). Run both under `ficus-tools/safe`.
 
 ## Correctness
 

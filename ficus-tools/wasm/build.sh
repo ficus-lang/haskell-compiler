@@ -2,13 +2,16 @@
 # WASM spike (docs/WASM-SPIKE.md): generate C (--rc) and JS with a ficus binary for sieve, nbody and bintree,
 # build native (gcc) and wasm32-wasi (clang), run native, wasmtime and node WASI, diff against targets/golden.
 # usage: ficus-tools/wasm/build.sh [WORKDIR]      (run the whole script under ficus-tools/safe)
-# env: FICUS (default bin/elmficJD3), WASI_SYSROOT, STACK (bytes, default 64 MB), CLANG, GCC
+# env: WASI_SYSROOT (required: a wasi-libc sysroot for wasm32-wasi), FICUS (default bin/elmficJD3), STACK (bytes, default 64 MB), CLANG, GCC
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOP=$(cd "$HERE/../../.." && pwd)            # FiccusDevel
 W=${1:-${CLAUDE_CODE_TMPDIR:-/tmp}/wasm}
 FICUS=${FICUS:-$TOP/bin/elmficJD3}
-SR=${WASI_SYSROOT:-$HOME/Documents/CWork/PrimeBench/wasi-libc/sysroot}
+if [ -z "${WASI_SYSROOT:-}" ]; then
+  echo "build.sh: set WASI_SYSROOT to a wasi-libc sysroot (the directory with include/ and lib/wasm32-wasi/)" >&2; exit 2
+fi
+SR=$WASI_SYSROOT
 STACK=${STACK:-67108864}
 CLANG=${CLANG:-clang}
 GCC=${GCC:-gcc}
@@ -34,7 +37,7 @@ for spec in sieve:Sieve:sieve_plain nbody:NBody:nbody bintree:BinaryTrees:bintre
   llvm-strip -o "$p.strip.wasm" "$p.wasm" 2>/dev/null || $CLANG $CFLAGS $WFLAGS -Wl,--strip-all "$p.c" -o "$p.strip.wasm" -lc -lm
   gzip -9 -c "$p.strip.wasm" >"$p.strip.wasm.gz"
   hows="native wasmtime node js"
-  if [ -n "${WASM_OPT:-}" ]; then           # optional: binaryen wasm-opt -O3 (e.g. emsdk's upstream/bin/wasm-opt)
+  if [ -n "${WASM_OPT:-}" ]; then           # optional: path to binaryen wasm-opt; adds -O3 builds
     "$WASM_OPT" -O3 --strip-debug "$p.wasm" -o "$p.opt.wasm"
     gzip -9 -c "$p.opt.wasm" >"$p.opt.wasm.gz"
     echo "$p wasm-opt sizes: opt=$(stat -c%s "$p.opt.wasm") gzip=$(stat -c%s "$p.opt.wasm.gz")"
