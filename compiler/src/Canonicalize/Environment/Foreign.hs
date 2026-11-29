@@ -19,6 +19,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
 import qualified Canonicalize.Environment as Env
+import qualified Canonicalize.Environment.BuiltinList as BuiltinList
 import qualified Canonicalize.Members as Members
 import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
@@ -137,7 +138,7 @@ addImport ifaces (State vs ts cs bs qvs qts qcs) (Src.Import (A.At _ name) maybe
         (addQualified prefix vars qvs)
         memberInfo
 
-    !qts2 = addQualified prefix types qts
+    !qts2 = BuiltinList.addQualifiedTypes home prefix types qts   -- Ficcus (E3, fix listamb)
     !qcs2 = addQualified prefix ctors qcs
   in
   case exposing of

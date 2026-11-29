@@ -182,6 +182,7 @@ executable ficus
         Canonicalize.FicPayload
         Canonicalize.Environment
         Canonicalize.Environment.Dups
+        Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.Foreign
         Canonicalize.Environment.Local
         Canonicalize.Expression
