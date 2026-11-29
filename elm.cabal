@@ -203,6 +203,7 @@ executable ficus
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
         Ficus.JsElab
+        Ficus.ResolveTrace
         Ficus.JsOverlay
         Ficus.Mono.Layout
         Ficus.Mono.Free

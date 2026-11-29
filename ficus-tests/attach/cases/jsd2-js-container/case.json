@@ -1,0 +1,1 @@
+{"desc": "JS-d2: a constrained function called at List a inside a constrained function (compare of a container holding a type variable, JS-d3) stays refused, naming the callee"}

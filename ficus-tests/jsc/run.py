@@ -9,6 +9,7 @@ Cases (JS-a: the sized integers up to 32 bits and Float32, whose operators need 
   edge          boundary values of every type (division by 0, minBound // -1, shift counts, fromInt truncation, fromString)
   known-*       programs whose outputs differ for a known reason (the KNOWN list), kept to show the mechanism and the limit
   jsd1-*        JS-d1: operators and constrained calls at custom and sized types, elaborated for JavaScript (jsc/jsd1.py)
+  jsd2-*        JS-d2: dictionary passing (rule 2), members with requirements (rule 3), max/min/clamp, literals, let-polymorphic uses (jsc/jsd2.py)
 
 Statuses: SAME (equal), DIFF (differ, not known), KNOWN (differ, listed in KNOWN), JS-REFUSED / C-REFUSED (the build or the run of
 that side failed). Exit status 1 on any DIFF or refusal.
@@ -23,6 +24,7 @@ import fuzz                                                              # noqa:
 from sizedmodel import BY_NAME                                           # noqa: E402
 import numpy as np                                                       # noqa: E402
 import jsd1                                                              # noqa: E402  (JS-d1 cases, jsc/jsd1.py)
+import jsd2                                                              # noqa: E402  (JS-d2 cases, jsc/jsd2.py)
 
 RUNJS = os.path.join(TESTS, "effects2", "ref", "run.js")
 JSA_TYPES = ["Int8", "Int16", "Int32", "Word8", "Word16", "Word32", "Float32"]
@@ -213,6 +215,7 @@ def main():
     cases += [("f32print-%d" % k, (lambda k=k: case_f32print(k))) for k in range(1, a.f32 + 1)]
     cases += [("edge", case_edge), ("known-debug-float32", case_known_debug_float32)]
     cases += jsd1.cases()
+    cases += jsd2.cases()
     if a.only:
         want = set(a.only.split(","))
         cases = [c for c in cases if c[0] in want]

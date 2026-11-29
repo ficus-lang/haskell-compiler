@@ -60,6 +60,7 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Kernel
 import Ficus.Mono.Effects (Manager(..), effectClassOf, leafKernelId, managerKernelId, mapKernelKind, noStepper, portKernelId)
 import qualified Ficus.Mono.Sized as Sized
+import qualified Ficus.ResolveTrace as ResolveTrace
 import qualified Ficus.Mono.BuiltinMembers as BuiltinMembers
 import Ficus.Mono.Overlay (overlayId, overlayModuleName, randomOverlayPrefix, vectorMarker, vectorModuleId, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concRedirect, concTypeNames)
@@ -434,6 +435,33 @@ memberRef :: MType -> String -> MType -> SM (Either String Ref)
 memberRef st member mtype =
   do  tops <- gets sTops
       unions <- gets sUnions
+      -- (JS-d2, risk 1) the choice for the trace of Ficus.ResolveTrace (nothing is written without FIC_RESOLVE_TRACE)
+      let traced = ResolveTrace.emit [ "c\t" ++ member ++ "\t" ++ traceHead st ++ "\t" ++ traceChoice tops unions st member ]
+      traced `seq` memberRef1 tops unions st member mtype
+
+
+-- (JS-d2) the head of a type and the choice of memberRef, for the trace
+traceHead :: MType -> String
+traceHead st =
+  case st of
+    TyCon tid _ -> tid
+    TyTuple _ -> "(tuple)"
+    TyRecord _ -> "(record)"
+    TyFun _ _ -> "(fun)"
+    TyUnit -> "(unit)"
+
+
+traceChoice :: Map.Map String Src -> Map.Map String UnionShape -> MType -> String -> String
+traceChoice tops unions st member =
+  case st of
+    TyCon tid _ | Just _ <- Sized.sizedEnabled unions tid ->
+      if Sized.memberOp member /= Nothing || Map.member (tid ++ "$$" ++ member) tops then "member" else "builtin"
+    TyCon tid _ | Map.member (tid ++ "$$" ++ member) tops -> "member"
+    _ -> "builtin"
+
+
+memberRef1 :: Map.Map String Src -> Map.Map String UnionShape -> MType -> String -> MType -> SM (Either String Ref)
+memberRef1 tops unions st member mtype =
       case st of
         -- SIZED: the members of a sized type are kernels (the overlay's bodies only give the types)
         TyCon tid _ | Just s <- Sized.sizedEnabled unions tid ->

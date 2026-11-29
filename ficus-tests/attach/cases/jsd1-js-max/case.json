@@ -1,1 +1,1 @@
-{"desc": "JS-d1: max at a custom type with compare (JS-d2): refused"}
+{"desc": "JS-d1 refused, JS-d2 runs: max at a custom type with compare is Basics.max through the member"}
