@@ -351,7 +351,7 @@ or folding it to a checksum) and a C host `bench_host.c`. Method of 19 Nov (the 
 
 References on the same machine: `memcpy` bandwidth for the same sizes (upper bound of a copying path); node 21 with Elm 0.19.3 for S,
 L, R and `Array Int`/`Array Float` through ports (the JavaScript baseline, `app.ports.x.send` of a JS object, subscriber counting);
-`JSON.parse`/`JSON.stringify` in node for the text path. Memory: `free -h` before each large case; the 64 MB cases need about 1 GB
+`JSON.parse`/`JSON.stringify` in node for the text path. Memory: check the "available" column of `free -h` (not "free") before each large case; the 64 MB cases need about 1 GB
 (8 byte storage, text form, node).
 
 **What counts as good** (proposed thresholds; the report states them against the results):
