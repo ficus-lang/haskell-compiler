@@ -267,7 +267,7 @@ a3b-fromfloat-float32	RUN	c
 a3b-err-fromfloat-missing	REJECT	NO ATTACHED FUNCTION	fromFloat
 a3b-err-fromfloat-shape	REJECT	OPERATOR FUNCTION WITH THE WRONG TYPE	fromFloat : Float -> Meters
 a3b-err-float-literal-elm	REJECT	TYPE MISMATCH	
-a3b-js-fromfloat	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	operators on custom types
+a3b-js-fromfloat	RUN	js+c	
 # A5a (a5agen.py): inference of requirements, let generalization, defaulting, the monomorphism restriction
 a5a-top-infer-two-types	RUN	c	
 a5a-top-infer-recursive	RUN	c	

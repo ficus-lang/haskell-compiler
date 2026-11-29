@@ -1,1 +1,1 @@
-{"desc": "--output=out.js of a program with a Float literal at a type with fromFloat: refused"}
+{"desc": "--output=out.js of a program with a Float literal at a type with fromFloat: refused until JS-d2, which makes the literal the fromFloat member"}
