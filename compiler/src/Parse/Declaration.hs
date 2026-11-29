@@ -3,6 +3,7 @@
 module Parse.Declaration
   ( Decl(..)
   , declaration
+  , declarationWith
   , infix_
   )
   where
@@ -46,9 +47,16 @@ data Decl
 
 declaration :: Space.Parser E.Decl Decl
 declaration =
+  declarationWith []
+
+
+-- Ficus (FFI-a1): with extra declaration parsers tried first (`extern` in a .fic module, Parse.Extern)
+declarationWith :: [Maybe Src.Comment -> A.Position -> Space.Parser E.Decl Decl] -> Space.Parser E.Decl Decl
+declarationWith extras =
   do  maybeDocs <- chompDocComment
       start <- getPosition
-      oneOf E.DeclStart
+      oneOf E.DeclStart $
+        [ extra maybeDocs start | extra <- extras ] ++
         [ typeDecl maybeDocs start
         , portDecl maybeDocs
         , valueDecl maybeDocs start

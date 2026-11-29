@@ -41,6 +41,8 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 
 import qualified AST.Derive as Derive
+import qualified AST.Extern as Extern
+import qualified Ficus.Mono.Extern as MonoExtern
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Prim.Module as Module
@@ -239,7 +241,7 @@ specialize modules marks =
                 rangeErrs = [ e | e <- reverse (sErrors extra), "@@ INTEGER OUT OF RANGE" `List.isPrefixOf` e, e `notElem` sErrors final0 ]
             in final0 { sErrors = reverse rangeErrs ++ sErrors final0 }
       in
-      case (reverse (sErrors final), root) of
+      case (externDeclErrors modules ++ [ e | e <- reverse (sErrors final), e `notElem` externDeclErrors modules ], root) of
         ([], Just r) -> Right (MProgram (ordered (sDone final) (Map.elems (sMemberTable final)) r) (Just r) unions (sMemberTable final)
                                        (sDerived final) (ownMembers unions tops))
         ([], Nothing) -> Left [ "internal: main was not requested" ]
@@ -444,6 +446,35 @@ memberRef st member mtype =
             Nothing -> return (Left ("the type " ++ Sized.typeName s ++ " has no member `" ++ member ++ "`"))
         TyCon tid _ | Map.member (tid ++ "$$" ++ member) tops -> memberClone tid member mtype
         _ -> builtinMember st member
+
+
+-- FFI-a1: the externs of the project are checked where they are declared, also when `main` does not reach them (a use reports the
+-- same text, once)
+externDeclErrors :: [ModuleData] -> [String]
+externDeclErrors modules =
+  [ msg | m <- modules, mmProject m, d <- mmDefs m, Just sym <- [MonoExtern.canSymbol d]
+        , let what = externWhat (defIdOf (mmCtx m) (defKeyOf d)) sym d
+        , Just msg <- [check what m d] ]
+  where
+    check what m d
+      | MonoExtern.isPolymorphic d = Just (externPolyMsg what)
+      | otherwise =
+          case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
+            Just sc | Right mt <- mtypeOf Map.empty sc -> either Just (const Nothing) (MonoExtern.signature what mt)
+            _ -> Nothing
+
+
+-- | `the extern `Main.f` (C symbol `f`, declared at 12:1-12:40)`
+externWhat :: String -> String -> Can.Def -> String
+externWhat cid sym def =
+  "the extern `" ++ drop 1 (dropWhile (/= ':') cid) ++ "` (C symbol `" ++ sym ++ "`, declared at " ++ regionText (defRegion def) ++ ")"
+  where
+    defRegion d = case d of { Can.TypedDef (A.At r _) _ _ _ _ -> r; Can.Def (A.At r _) _ _ -> r }
+
+
+externPolyMsg :: String -> String
+externPolyMsg what =
+  what ++ " has type variables in its type: an extern has one type, of C scalars and strings"
 
 
 -- the clone of the member `member` of the custom type `tid`
@@ -1789,7 +1820,25 @@ resolve se region e =
           do  tops <- gets sTops
               case Map.lookup cid tops of
                 Nothing -> report ("`" ++ cid ++ "` has no definition and is not in the kernel table (at " ++ regionText region ++ ")") >> return RNone
+                Just src | Just sym <- MonoExtern.canSymbol (srcDef src) -> externRef cid sym (srcDef src)
                 Just src -> viaClone src cid
+
+    -- FFI-a1: a pure extern (AST.Extern) is a kernel call of its C symbol at its one monomorphic type (Ficus.Mono.Extern)
+    externRef cid sym def =
+      let what = externWhat cid sym def
+      in
+      if MonoExtern.isPolymorphic def
+        then report (externPolyMsg what) >> return RNone
+        else
+          case schemeInst of
+            Nothing -> report ("internal: no type for " ++ what ++ " at " ++ regionText region) >> return RNone
+            Just (_, inst) ->
+              case mtypeOf (seEnv se) inst of
+                Left why -> report ("internal: no exact type for " ++ what ++ ": " ++ why) >> return RNone
+                Right mt ->
+                  case MonoExtern.signature what mt of
+                    Left why -> report why >> return RNone
+                    Right (as, _) -> return (RKernel (Extern.calleeId (length as) sym) (Key [ByType mt]) (length as))
 
     -- E1 step 2: the class pair (a, b) of a `Cmd.map`/`Sub.map` (`(a -> b) -> Cmd a -> Cmd b`): the managers' map functions are
     -- cloned at it

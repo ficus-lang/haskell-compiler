@@ -49,6 +49,7 @@ import qualified AST.Constraints as Constraints
 import qualified AST.Selectors as Selectors
 import qualified Nitpick.Constraints as NitpickConstraints
 import qualified Nitpick.Debug as Nitpick
+import qualified Nitpick.Extern as NitpickExtern
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
@@ -73,6 +74,7 @@ debug stuff details (Build.Artifacts pkg ifaces roots modules) =
   do  loading <- loadObjects stuff details modules
       types   <- loadTypes stuff ifaces modules
       objects <- finalizeObjects loading
+      checkForExterns pkg objects roots
       checkForConstraints objects
       let mode = Mode.Dev (Just types)
       let graph = objectsToGlobalGraph objects
@@ -83,6 +85,7 @@ debug stuff details (Build.Artifacts pkg ifaces roots modules) =
 dev :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
 dev stuff details (Build.Artifacts pkg _ roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
+      checkForExterns pkg objects roots
       checkForConstraints objects
       let mode = Mode.Dev Nothing
       let graph = objectsToGlobalGraph objects
@@ -94,6 +97,7 @@ prod :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
 prod stuff details (Build.Artifacts pkg _ roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
       checkForDebugUses objects
+      checkForExterns pkg objects roots
       checkForConstraints objects
       let graph = objectsToGlobalGraph objects
       let mode = Mode.Prod (Mode.shortenFieldNames graph)
@@ -203,6 +207,18 @@ checkForDebugUses (Objects _ locals) =
     []   -> return ()
     m:ms -> Task.throw (Exit.GenerateCannotOptimizeDebugValues m ms)
 
+
+
+-- Ficus (FFI-a1, FFI-D9): the JavaScript backend has no C FFI: a build that reaches an `extern` from a main is refused
+checkForExterns :: Pkg.Name -> Objects -> NE.List Build.Root -> Task ()
+checkForExterns pkg objects roots =
+  let
+    graph = objectsToGlobalGraph objects
+    mains = [ Opt.Global home N.main | home <- Map.keys (gatherMains pkg objects roots) ]
+  in
+  case NitpickExtern.reachedExterns graph mains of
+    [] -> return ()
+    externs -> Task.throw (Exit.GenerateCFfi externs)
 
 
 -- Ficus (ATTACH A2): a constrained function (AST.Constraints) cannot be called from JavaScript yet

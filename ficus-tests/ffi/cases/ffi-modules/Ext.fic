@@ -1,0 +1,13 @@
+module Ext exposing (add, twice, unusedLen)
+
+{-| Externs in a module of their own. -}
+
+
+extern "fx_add" add : Int -> Int -> Int
+extern "fx_repeat" rep : String -> Int -> String
+extern "fx_bytes" unusedLen : String -> Int
+
+
+twice : String -> String
+twice s =
+    rep s 2

@@ -1,0 +1,35 @@
+module Main exposing (main)
+
+import Platform
+import Ext
+
+extern "fx_sub" sub : Int -> Int -> Int
+
+
+neverCalled : Int -> Int
+neverCalled x =
+    sub x (Ext.add x 1)
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ String.fromInt (Ext.inc 41)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

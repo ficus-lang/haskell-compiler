@@ -1,0 +1,59 @@
+module Main exposing (main)
+
+import Platform
+import Int8 exposing (Int8)
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Word8 exposing (Word8)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+extern "fx_i8_widen" i8w : Int8 -> Int
+extern "fx_u8_widen" u8w : Word8 -> Int
+extern "fx_i16_widen" i16w : Int16 -> Int
+extern "fx_u16_widen" u16w : Word16 -> Int
+extern "fx_i32_widen" i32w : Int32 -> Int
+extern "fx_u32_widen" u32w : Word32 -> Int
+extern "fx_u8_of" u8of : Int -> Word8
+extern "fx_i8_of" i8of : Int -> Int8
+extern "fx_u64_max" u64max : Int -> Word64
+extern "fx_u64_half" u64half : Word64 -> Word64
+extern "fx_i32_neg" i32neg : Int32 -> Int32
+extern "fx_u32_mix" mix : Word32 -> Word16 -> Word8 -> Word32
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ String.fromInt (i8w (Int8.fromInt (-100)))
+    , String.fromInt (i8w (Int8.fromInt 200))
+    , String.fromInt (u8w (Word8.fromInt 255))
+    , String.fromInt (i16w (Int16.fromInt (-30000)))
+    , String.fromInt (u16w (Word16.fromInt 65535))
+    , String.fromInt (i32w (Int32.fromInt (-2147483648)))
+    , String.fromInt (u32w (Word32.fromInt 4294967295))
+    , Word8.toString (u8of 300)
+    , Int8.toString (i8of 200)
+    , Word64.toString (u64max 0)
+    , Word64.toString (u64half (u64max 0))
+    , Int32.toString (i32neg (Int32.fromInt 5))
+    , Word32.toString (mix (Word32.fromInt 65536) (Word16.fromInt 1) (Word8.fromInt 2))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

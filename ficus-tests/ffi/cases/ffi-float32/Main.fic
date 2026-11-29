@@ -1,0 +1,33 @@
+module Main exposing (main)
+
+import Platform
+import Float32 exposing (Float32)
+
+extern "fx_f32_third" third : Float32 -> Float32
+extern "fx_f32_widen" widen : Float32 -> Float
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ String.fromFloat (widen (Float32.fromFloat 0.1))
+    , String.fromFloat (widen (third (Float32.fromFloat 1)))
+    , String.fromFloat (Float32.toFloat (third (Float32.fromFloat 3)))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

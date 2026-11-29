@@ -1972,6 +1972,7 @@ data Generate
   | GenerateCannotOptimizeDebugValues Module.Name [Module.Name]
   | GenerateConstrainedFunctions [String]     -- Ficus (ATTACH A2)
   | GenerateDerivedMembers [String]           -- Ficus (A4a): `Main.Color derives compare, hash`
+  | GenerateCFfi [String]                    -- Ficus (FFI-a1, FFI-D9): `Main.cbrt (C symbol cbrt)`
 
 
 toGenerateReport :: Generate -> Help.Report
@@ -1993,6 +1994,16 @@ toGenerateReport problem =
             "The C output compiles every use for its own types, so it calls the attached functions directly.\
             \ Compile with an output file that ends in `.c`:"
         , D.indent 4 $ D.green "elm make src/Main.elm --output=main.c"
+        ]
+
+    GenerateCFfi externs ->
+      Help.report "C FFI NOT AVAILABLE" Nothing
+        "This program uses functions that are written in C (declared with `extern`):"
+        [ D.indent 4 $ D.red $ D.vcat $ map D.fromChars externs
+        , D.reflow
+            "The JavaScript backend has no C FFI. Use the C backend (an output file that ends in `.c`, or a native\
+            \ executable), or a package without externs: the pure `BigInt` core package has the same API as a GMP binding."
+        , D.indent 4 $ D.green "ficus make src/Main.fic --output=main.c"
         ]
 
     GenerateDerivedMembers types ->

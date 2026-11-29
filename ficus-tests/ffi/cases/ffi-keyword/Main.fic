@@ -1,0 +1,50 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern : Int
+extern =
+    5
+
+
+externPlus : Int -> Int
+externPlus x =
+    let
+        externLocal =
+            x + extern
+    in
+    externLocal
+
+
+extern "fx_add" add : Int -> Int -> Int
+
+
+{-| subtraction, declared over two lines -}
+extern "fx_sub"
+    sub : Int -> Int -> Int
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ String.fromInt (add extern (externPlus 1))
+    , String.fromInt (sub 10 3)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

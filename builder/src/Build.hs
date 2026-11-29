@@ -353,7 +353,7 @@ crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expecte
       source <- sortOverlaySource foreigns path expectedName source0
       -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package
       concOverlay <- isConcOverlay path expectedName
-      result <- Parse.fromByteString (if concOverlay then Parse.Package Pkg.kernel else projectType) source
+      result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") (if concOverlay then Parse.Package Pkg.kernel else projectType) source
       ficOnly <- either (const (return Nothing)) (ficOnlyImport env path) result
       case result of
         Left err ->
@@ -417,7 +417,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
           case depsStatus of
             DepsChange ifaces ->
               do  source <- File.readUtf8 path
-                  result <- Parse.fromByteString projectType source
+                  result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") projectType source
                   case result of
                     Right modul -> compile writer env (DocsNeed False) local source ifaces modul
                     Left err ->
@@ -433,7 +433,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
 
             DepsNotFound problems ->
               do  source <- File.readUtf8 path
-                  result <- Parse.fromByteString projectType source
+                  result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") projectType source
                   return $ RProblem $ Error.Module name path time source $
                     case result of
                       Right (Src.Module _ _ _ imports _ _ _ _ _) ->
@@ -1207,7 +1207,7 @@ crawlRoot env@(Env _ _ _ projectType _ buildID _ _) mvar root =
     LOutside path ->
       do  time <- File.getTime path
           source <- File.readUtf8 path
-          result <- Parse.fromByteString projectType source
+          result <- Parse.fromByteStringFic (FP.takeExtension path == ".fic") projectType source
           case result of
             Right modul@(Src.Module _ _ _ imports values _ _ _ _) ->
               do  let deps = map Src.getImportName imports

@@ -1,0 +1,43 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_fid" fid : Float -> Float
+extern "fx_signbit" signbit : Float -> Bool
+extern "fx_hypot" hypot : Float -> Float -> Float
+extern "cbrt" cbrt : Float -> Float
+extern "fx_nan" nan : Int -> Float
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ String.fromFloat (fid 1.5)
+    , String.fromFloat (hypot 3 4)
+    , String.fromFloat (cbrt 27)
+    , String.fromFloat (cbrt -8)
+    , boolS (signbit (fid -0.0))
+    , boolS (signbit (fid 0.0))
+    , String.fromFloat (fid (1 / 0))
+    , boolS (isNaN (nan 0))
+    , String.fromFloat (nan 1)
+    , String.fromFloat (fid 0.1 + fid 0.2)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
