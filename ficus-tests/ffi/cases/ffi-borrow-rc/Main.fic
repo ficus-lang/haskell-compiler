@@ -1,0 +1,58 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_bytes" bytes : String -> Int
+extern "fx_repeat" rep : String -> Int -> String
+extern "fx_same" same : String -> String -> Bool
+
+
+step : String -> String
+step acc =
+    rep acc 1 ++ String.fromInt (bytes acc)
+
+
+loop : Int -> String -> String
+loop n acc =
+    if n == 0 then
+        acc
+
+    else
+        loop (n - 1) (step acc)
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ let s = String.repeat 3 "ab" in String.fromInt (bytes s + bytes s)
+    , let s = rep "q" 2 in boolS (same s s)
+    , loop 3 ""
+    , let xs = List.map (\i -> rep "z" i) (List.range 1 4) in String.fromInt (List.sum (List.map bytes xs))
+    , let r = { name = rep "n" 3 } in String.fromInt (bytes r.name)
+    , case Just (rep "m" 2) of
+            Just s ->
+                String.fromInt (bytes s)
+
+            Nothing ->
+                "none"
+    , String.fromInt (List.foldl (\i acc -> acc + bytes (rep "ab" (modBy 5 i))) 0 (List.range 1 10000))
+    , let t = ( rep "a" 1, rep "bc" 1 ) in String.fromInt (bytes (Tuple.first t) + bytes (Tuple.second t))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

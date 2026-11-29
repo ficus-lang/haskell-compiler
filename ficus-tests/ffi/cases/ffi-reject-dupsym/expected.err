@@ -1,0 +1,2 @@
+the extern `Main.addF` (C symbol `fx_add`
+the C symbol is also declared at another type, `Int -> Int -> Int` (the extern `Main.add` (C symbol `fx_add`

@@ -1,0 +1,42 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_repeat" rep : String -> Int -> String
+extern "fx_bytes" bytes : String -> Int
+
+
+lines : List String
+lines =
+    let
+        _ =
+            rep "a" 3
+
+        unused =
+            rep "b" 2
+
+        pair =
+            ( rep "c" 1, rep "d" 2 )
+
+        rec =
+            { used = rep "e" 2, unused = rep "f" 3 }
+    in
+    [ always "kept" (rep "g" 2)
+    , Tuple.second pair
+    , rec.used
+    , if bytes "xy" > 5 then
+        rep "h" 2
+
+      else
+        "small"
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

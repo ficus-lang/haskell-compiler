@@ -13,6 +13,7 @@ module Reporting.Exit
   , Solver(..)
   , Outline(..)
   , OutlineProblem(..)
+  , FicusProblem(..)
   , Details(..)
   , DetailsBadDep(..)
   , PackageProblem(..)
@@ -958,6 +959,13 @@ data Outline
   | OutlineNoPkgCore
   | OutlineNoAppCore
   | OutlineNoAppJson
+  | OutlineTwoManifests FilePath                       -- FFI-a2: the project root
+  | OutlineBadFicus FilePath (Decode.Error FicusProblem) -- FFI-a2: the manifest's name, its "ficus" object
+
+
+-- FFI-a2 (FFI-D8): problems in the "ficus" object of elm.json or ficus.json
+data FicusProblem
+  = FP_UnknownCField BS.ByteString
 
 
 data OutlineProblem
@@ -1040,6 +1048,20 @@ toOutlineReport problem =
             \ and use `elm init` to start fresh."
         ]
 
+    OutlineTwoManifests root ->
+      Help.report "TWO PROJECT FILES" (Just "ficus.json")
+        "I found both an elm.json and a ficus.json in the project directory:"
+        [ D.indent 4 $ D.red $ D.fromChars root
+        , D.reflow $
+            "A project has one of them: elm.json for a project that Elm can build too (Ficus\
+            \ settings go in its \"ficus\" object, which Elm ignores), or ficus.json for a\
+            \ project that only Ficus builds. Remove one of the two files."
+        ]
+
+    OutlineBadFicus file decodeError ->
+      Json.toReport file (Json.FailureToReport toFicusProblemReport) decodeError $
+        Json.ExplicitReason ("I ran into a problem with the \"ficus\" object of your " ++ file ++ " file.")
+
     OutlineNoAppJson ->
       Help.report "MISSING DEPENDENCY" (Just "elm.json")
         "I need to see an \"elm/json\" dependency your elm.json file. It helps me handle\
@@ -1049,6 +1071,20 @@ toOutlineReport problem =
             \ having trouble getting back to a working elm.json, it may be easier to delete it\
             \ and use `elm init` to start fresh."
         ]
+
+
+toFicusProblemReport :: FilePath -> Code.Source -> Json.Context -> A.Region -> FicusProblem -> Help.Report
+toFicusProblemReport path source _ region problem =
+  case problem of
+    FP_UnknownCField name ->
+      Help.jsonReport "UNKNOWN C-FFI FIELD" (Just path) $
+        Code.toSnippet source region Nothing
+          ( D.reflow ("I do not know the field \"" ++ BS_UTF8.toString name ++ "\" in \"c-ffi\". Its fields are:")
+          , D.vcat
+              [ D.indent 4 $ D.dullyellow $ D.fromChars "\"sources\" \"include-dirs\" \"pkg-config\" \"libraries\" \"cflags\" \"ldflags\""
+              , D.reflow "Each one is optional and holds a list of strings."
+              ]
+          )
 
 
 toOutlineProblemReport :: FilePath -> Code.Source -> Json.Context -> A.Region -> OutlineProblem -> Help.Report
@@ -1278,6 +1314,7 @@ data Details
 data DetailsBadDep
   = BD_BadDownload Pkg.Name V.Version PackageProblem
   | BD_BadBuild Pkg.Name V.Version (Map.Map Pkg.Name V.Version)
+  | BD_CarriesC Pkg.Name V.Version   -- FFI-a2: a dependency with "ficus"."c-ffi" (packages carrying C come in FFI-a3)
 
 
 toDetailsReport :: Details -> Help.Report
@@ -1374,6 +1411,15 @@ toDetailsReport details =
             BD_BadDownload pkg vsn packageProblem ->
               toPackageProblemReport pkg vsn packageProblem
 
+            BD_CarriesC pkg vsn ->
+              Help.report "PACKAGE CARRIES C" Nothing
+                "The manifest of this dependency has a \"ficus\" object with \"c-ffi\" settings:"
+                [ D.indent 4 $ D.red $ D.fromChars $ Pkg.toChars pkg ++ " " ++ V.toChars vsn
+                , D.reflow $
+                    "Packages carrying C are not supported yet. Only the project itself can list\
+                    \ C sources and libraries for now."
+                ]
+
             BD_BadBuild pkg vsn fingerprint ->
               Help.report "PROBLEM BUILDING DEPENDENCIES" Nothing
                 "I ran into a compilation error when trying to build the following package:"
@@ -1401,6 +1447,7 @@ toBadDepRank badDep =
   case badDep of
     BD_BadDownload _ _ _ -> 0
     BD_BadBuild _ _ _ -> 1
+    BD_CarriesC _ _ -> 2
 
 
 
@@ -1972,6 +2019,7 @@ data Generate
   | GenerateCannotOptimizeDebugValues Module.Name [Module.Name]
   | GenerateConstrainedFunctions [String]     -- Ficus (ATTACH A2)
   | GenerateDerivedMembers [String]           -- Ficus (A4a): `Main.Color derives compare, hash`
+  | GenerateCFfi [String]                    -- Ficus (FFI-a1, FFI-D9): `Main.cbrt (C symbol cbrt)`
 
 
 toGenerateReport :: Generate -> Help.Report
@@ -1993,6 +2041,16 @@ toGenerateReport problem =
             "The C output compiles every use for its own types, so it calls the attached functions directly.\
             \ Compile with an output file that ends in `.c`:"
         , D.indent 4 $ D.green "elm make src/Main.elm --output=main.c"
+        ]
+
+    GenerateCFfi externs ->
+      Help.report "C FFI NOT AVAILABLE" Nothing
+        "This program uses functions that are written in C (declared with `extern`):"
+        [ D.indent 4 $ D.red $ D.vcat $ map D.fromChars externs
+        , D.reflow
+            "The JavaScript backend has no C FFI. Use the C backend (an output file that ends in `.c`, or a native\
+            \ executable), or a package without externs: the pure `BigInt` core package has the same API as a GMP binding."
+        , D.indent 4 $ D.green "ficus make src/Main.fic --output=main.c"
         ]
 
     GenerateDerivedMembers types ->

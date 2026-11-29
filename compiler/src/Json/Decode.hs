@@ -17,6 +17,8 @@ module Json.Decode
   , dict
   , pairs
   , field
+  , maybeField
+  , keys
   --
   , oneOf
   , failure
@@ -346,6 +348,35 @@ field key (Decoder kA) =
 
           Nothing ->
             err (Expecting region (TObjectWith key))
+
+      _ ->
+        err (Expecting region TObject)
+
+
+-- FFI-a2: an optional field (Nothing when the object lacks it; a present field must decode)
+maybeField :: BS.ByteString -> Decoder x a -> Decoder x (Maybe a)
+maybeField key (Decoder kA) =
+  Decoder $ \(A.At region ast) ok err ->
+    case ast of
+      Object kvs ->
+        case findField key kvs of
+          Just value ->
+            kA value (ok . Just) (err . Field key)
+
+          Nothing ->
+            ok Nothing
+
+      _ ->
+        err (Expecting region TObject)
+
+
+-- FFI-a2: the keys of an object, in source order
+keys :: Decoder x [BS.ByteString]
+keys =
+  Decoder $ \(A.At region ast) ok err ->
+    case ast of
+      Object kvs ->
+        ok [ BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos)) | (P.Snippet fpc pos end _, _) <- kvs ]
 
       _ ->
         err (Expecting region TObject)

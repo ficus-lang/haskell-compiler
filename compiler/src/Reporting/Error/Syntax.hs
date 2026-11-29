@@ -12,6 +12,7 @@ module Reporting.Error.Syntax
   , CustomType(..)
   , DeclDef(..)
   , Port(..)
+  , Extern(..)
   --
   , Expr(..)
   , Record(..)
@@ -142,6 +143,17 @@ data Decl
   | DeclDef N.Name DeclDef Cursor
   --
   | DeclFreshLineAfterDocComment Cursor
+  | DeclExtern Extern Cursor          -- Ficus (FFI-a1): an `extern` declaration of a .fic module
+
+
+-- Ficus (FFI-a1): the parts of `extern "symbol" name : Type`
+data Extern
+  = ExternSymbol Cursor
+  | ExternSpace Space Cursor
+  | ExternIndent Cursor
+  | ExternName Cursor
+  | ExternColon Cursor
+  | ExternType N.Name Type Cursor
 
 
 data DeclDef
@@ -1510,6 +1522,9 @@ toDeclarationsReport source decl =
     DeclDef name declDef cur ->
       toDeclDefReport source name declDef cur
 
+    DeclExtern extern startCur ->
+      toExternReport source extern startCur
+
     DeclFreshLineAfterDocComment cur ->
       let
         region = toRegion cur
@@ -1687,6 +1702,40 @@ toDeclStartReport source cur =
 
 
 -- PORT
+
+
+-- Ficus (FFI-a1)
+toExternReport :: Code.Source -> Extern -> Cursor -> Report.Report
+toExternReport source extern startCur =
+  case extern of
+    ExternSpace space cur -> toSpaceReport source space cur
+    ExternType name tipe cur -> toTypeReport source (TC_Annotation name) tipe cur
+    ExternSymbol cur -> problem cur
+      "The C function name in quotes must be a C identifier: a letter or `_`, then letters, digits or `_`, like this:"
+    ExternIndent cur -> problem cur
+      "The name, the colon and the type of an extern go on the same line as `extern` (or on indented lines after it), like this:"
+    ExternName cur -> problem cur
+      "After the C function name in quotes, I was expecting the Ficus name of the function, starting with a lower-case letter, like this:"
+    ExternColon cur -> problem cur
+      "After the Ficus name of the function, I was expecting a colon and its type, like this:"
+  where
+    problem cur text =
+      let
+        surroundings = A.Region startCur cur
+        region = toRegion cur
+      in
+      Report.Report "PROBLEM IN EXTERN" region [] $
+        Code.toSnippet source surroundings (Just region)
+          (
+            D.reflow "I just saw the start of an `extern` declaration, but then I got stuck here:"
+          ,
+            D.stack
+              [ D.reflow text
+              , D.indent 4 $ D.dullyellow $ D.fromChars "extern \"cbrt\" cbrt : Float -> Float"
+              , D.reflow "An extern declares a C function: the C generator calls the symbol in quotes with the arguments\
+                  \ of the type after the colon."
+              ]
+          )
 
 
 toPortReport :: Code.Source -> Port -> Cursor -> Report.Report

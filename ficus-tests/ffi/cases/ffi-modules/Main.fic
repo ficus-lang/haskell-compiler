@@ -1,0 +1,34 @@
+module Main exposing (main)
+
+import Platform
+import Ext exposing (add, twice)
+
+sum3 : Int -> Int -> Int -> Int
+sum3 a b c =
+    Ext.add a (add b c)
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ String.fromInt (Ext.add 40 2)
+    , twice "ab"
+    , String.fromInt (sum3 1 2 3)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

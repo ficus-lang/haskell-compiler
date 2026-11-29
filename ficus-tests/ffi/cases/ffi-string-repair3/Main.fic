@@ -1,0 +1,28 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_bad3" bad3 : Int -> String
+
+
+codes : String -> String
+codes s =
+    String.fromInt (String.length s) ++ ":" ++ String.join "," (List.map (Char.toCode >> String.fromInt) (String.toList s))
+
+
+lines : List String
+lines =
+    [ codes (bad3 0)
+    , codes (bad3 1)
+    , codes (bad3 2)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

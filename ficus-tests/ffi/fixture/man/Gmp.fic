@@ -1,0 +1,15 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "gmp_factorial" factorial : Int -> String
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" (List.map factorial [ 0, 5, 30, 52 ])) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

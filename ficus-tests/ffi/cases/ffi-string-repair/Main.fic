@@ -1,0 +1,42 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_bad" bad : Int -> String
+extern "fx_rev_bytes" revBytes : String -> String
+
+
+shown : String -> String
+shown s =
+    String.map (\c -> if c == '\u{FFFD}' then '?' else c) s ++ " " ++ String.fromInt (String.length s)
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ shown (bad 0)
+    , shown (bad 1)
+    , shown (bad 2)
+    , shown (bad 3)
+    , shown (bad 4)
+    , shown (bad 5)
+    , shown (revBytes "aé")
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

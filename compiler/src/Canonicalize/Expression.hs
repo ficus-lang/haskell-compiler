@@ -26,6 +26,7 @@ import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints_
 import qualified AST.Selectors as Selectors
 import qualified AST.Source as Src
+import qualified AST.Extern as Extern
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
@@ -814,7 +815,8 @@ findVarQualModule region (Env.Env localHome vs _ _ _ qvs _ _) prefix name =
 
     Nothing ->
       let prefixName = Module.fromString (Module.prefixToString prefix) in
-      if Module.isKernel prefixName && Pkg.isKernel (ModuleName._package localHome)
+      -- Ficus (FFI-a1): the body of an `extern` (AST.Extern; no program can write the name) in any package
+      if Module.isKernel prefixName && (Pkg.isKernel (ModuleName._package localHome) || Extern.isExternRef prefix name)
       then Result.ok $ Can.VarKernel (Module.getKernel prefixName) name
       else Result.throw $ Error.NotFoundVar region (Just prefix) name (toPossibleNames vs qvs)
 

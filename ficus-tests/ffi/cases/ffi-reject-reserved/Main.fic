@@ -1,0 +1,27 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fic_dup" dup : Int -> Int
+extern "f12_x" fx : Int -> Int
+extern "val3_y" vy : Int -> Int
+extern "code7" c7 : Int -> Int
+extern "g1_x" gx : Int -> Int
+extern "clo3" cl3 : Int -> Int
+extern "entry4" en4 : Int -> Int
+
+
+lines : List String
+lines =
+    [ String.fromInt (dup 1 + fx 2 + vy 3 + c7 4 + gx 5 + cl3 6 + en4 7)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

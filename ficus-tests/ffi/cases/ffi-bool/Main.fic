@@ -1,0 +1,43 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_is_even" isEven : Int -> Bool
+extern "fx_raw" raw : Int -> Bool
+extern "fx_bool_int" boolInt : Bool -> Int
+extern "fx_xor" bxor : Bool -> Bool -> Bool
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ boolS (isEven 4)
+    , boolS (isEven 7)
+    , boolS (raw 42)
+    , boolS (raw 42 == True)
+    , boolS (raw 256 == True)
+    , boolS (raw 0)
+    , String.fromInt (boolInt True)
+    , String.fromInt (boolInt False)
+    , boolS (bxor True False)
+    , boolS (bxor True True)
+    , if raw 2 then "yes" else "no"
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

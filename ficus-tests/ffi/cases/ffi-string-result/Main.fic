@@ -1,0 +1,39 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_repeat" rep : String -> Int -> String
+extern "fx_empty" empty : Int -> String
+extern "fx_show" show : Int -> String
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ rep "ab" 3
+    , "[" ++ rep "x" 0 ++ "]"
+    , String.fromInt (String.length (empty 0))
+    , show -12345
+    , show 0
+    , String.toUpper (rep "é" 2)
+    , String.fromInt (String.length (rep "😀" 2))
+    , String.reverse (rep "ab" 2)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

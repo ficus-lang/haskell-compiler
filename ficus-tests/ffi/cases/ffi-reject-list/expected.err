@@ -1,0 +1,2 @@
+the extern `Main.len` (C symbol `fx_len`
+the type `List Int` cannot cross the C FFI

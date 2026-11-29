@@ -1,0 +1,2 @@
+the extern `Main.unit` (C symbol `fx_unit`
+the type `()` cannot cross the C FFI

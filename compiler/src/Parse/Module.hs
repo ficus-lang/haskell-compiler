@@ -1,6 +1,7 @@
 {-# LANGUAGE ExtendedLiterals, OverloadedStrings #-}
 module Parse.Module
   ( fromByteString
+  , fromByteStringFic
   , ProjectType(..)
   , isKernel
   , chompImports
@@ -18,6 +19,7 @@ import qualified AST.Prim.TypeName as T
 import qualified Elm.Compiler.Imports as Imports
 import qualified Elm.Package as Pkg
 import qualified Parse.Declaration as Decl
+import qualified Parse.Extern as Extern
 import qualified Parse.Keyword as Keyword
 import qualified Parse.Members as Members
 import qualified Parse.Space as Space
@@ -34,8 +36,14 @@ import qualified Reporting.Error.Syntax as E
 
 
 fromByteString :: ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
-fromByteString projectType source =
-  do  result <- P.fromByteString (chompModule projectType) E.ModuleBadEnd source
+fromByteString =
+  fromByteStringFic False
+
+
+-- Ficus (FFI-a1): True for a .fic module, whose declarations may be `extern` (Parse.Extern)
+fromByteStringFic :: Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
+fromByteStringFic fic projectType source =
+  do  result <- P.fromByteString (chompModule fic projectType) E.ModuleBadEnd source
       case result of
         Right modul -> return $ checkModule projectType modul
         Left err    -> return $ Left $ E.ParseError err
@@ -77,12 +85,12 @@ data Module =
     }
 
 
-chompModule :: ProjectType -> Parser E.Module Module
-chompModule projectType =
+chompModule :: Bool -> ProjectType -> Parser E.Module Module
+chompModule fic projectType =
   do  header <- chompHeader
       imports <- chompImports (if isCore projectType then [] else Imports.defaults)
       infixes <- if isKernel projectType then chompInfixes [] else return []
-      decls <- specialize E.Declarations $ chompDecls []
+      decls <- specialize E.Declarations $ chompDecls (if fic then [Extern.externDecl] else []) []
       return (Module header imports infixes decls)
 
 
@@ -199,12 +207,12 @@ freshLine toFreshLineError =
 -- CHOMP DECLARATIONS
 
 
-chompDecls :: [Decl.Decl] -> Parser E.Decl [Decl.Decl]
-chompDecls decls =
-  do  (decl, _) <- Decl.declaration
+chompDecls :: [Maybe Src.Comment -> A.Position -> Space.Parser E.Decl Decl.Decl] -> [Decl.Decl] -> Parser E.Decl [Decl.Decl]
+chompDecls extras decls =
+  do  (decl, _) <- Decl.declarationWith extras
       oneOfWithFallback
         [ do  Space.checkFreshLine E.DeclStart
-              chompDecls (decl:decls)
+              chompDecls extras (decl:decls)
         ]
         (reverse (decl:decls))
 

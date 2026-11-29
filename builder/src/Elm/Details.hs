@@ -56,6 +56,7 @@ import qualified Elm.Interface as I
 import qualified Elm.Kernel as Kernel
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Outline as Outline
+import qualified Ficus.Manifest as Manifest
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified Ficus.CorePackages as CorePackages
@@ -193,7 +194,7 @@ load writer style root stuff =
           generate writer style root stuff newTime
 
         Just details@(Details oldTime _ (BuildID n) _ _ _) ->
-          if oldTime == newTime
+          if oldTime == newTime && not (R.manifestConflict root)   -- FFI-a2: the conflict is reported by Outline.read
           then return (Right details { _buildID = BuildID (n + 1) })
           else generate writer style root stuff newTime
 
@@ -458,7 +459,13 @@ type Fingerprint =
 build :: File.Writer R.PACKAGES -> Reporting.DKey -> R.PackageCache -> Maybe R.Stuff -> MVar (Map.Map Pkg.Name (Fork.SafeMVar Dep)) -> Pkg.Name -> Solver.Details -> Fingerprint -> Set.Set Fingerprint -> IO Dep
 build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
   do  eitherOutline <- Outline.read (R.packageRoot cache pkg vsn)
+      -- FFI-a2: a dependency whose manifest has "ficus"."c-ffi" is refused (packages carrying C come in FFI-a3)
+      carries <- Manifest.carriesC (R.elm_json (R.packageRoot cache pkg vsn))
       case eitherOutline of
+        Right _ | carries ->
+          do  Reporting.report key Reporting.DBroken
+              return $ Left $ Just $ Exit.BD_CarriesC pkg vsn
+
         Left _ ->
           do  Reporting.report key Reporting.DBroken
               return $ Left $ Just $ Exit.BD_BadBuild pkg vsn f

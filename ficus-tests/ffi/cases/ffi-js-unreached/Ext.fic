@@ -1,0 +1,9 @@
+module Ext exposing (add, inc)
+
+
+extern "fx_add" add : Int -> Int -> Int
+
+
+inc : Int -> Int
+inc x =
+    x + 1

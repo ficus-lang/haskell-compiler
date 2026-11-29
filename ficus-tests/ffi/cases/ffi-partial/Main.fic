@@ -1,0 +1,51 @@
+module Main exposing (main)
+
+import Platform
+
+
+extern "fx_add" add : Int -> Int -> Int
+extern "fx_mul3" mul3 : Int -> Int -> Int -> Int
+extern "fx_repeat" rep : String -> Int -> String
+extern "cbrt" cbrt : Float -> Float
+
+
+ints : List Int -> String
+ints xs =
+    String.join "," (List.map String.fromInt xs)
+
+
+twice : (a -> a) -> a -> a
+twice f x =
+    f (f x)
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    [ ints (List.map (add 10) [ 1, 2, 3 ])
+    , ints (List.map2 add [ 1, 2 ] [ 10, 20 ])
+    , String.fromInt (List.foldl add 0 [ 1, 2, 3, 4 ])
+    , let f = mul3 2 in String.fromInt (f 3 4)
+    , let g = mul3 2 3 in ints (List.map g [ 1, 2 ])
+    , String.join "," (List.map (cbrt >> String.fromFloat) [ 8, 64 ])
+    , String.join "|" (List.map (rep "ab") [ 0, 1, 2 ])
+    , let r = rep (String.fromInt 12) in r 2
+    , String.fromInt (twice (add 5) 1)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
