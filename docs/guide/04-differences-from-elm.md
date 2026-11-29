@@ -1,4 +1,4 @@
-# 3. Where Ficus differs from Elm 0.19.3
+# 4. Where Ficus differs from Elm 0.19.3
 
 State: binary `elmficA16`, C output. The goal is that a program that compiles with Elm 0.19.x compiles with Ficus
 and prints the same bytes. This page lists every place where it does not, and why. Each example is in
@@ -15,7 +15,7 @@ What does **not** differ: JavaScript output. `--output=x.js` and `--output=x.htm
 with Elm's semantics (doubles, 32 bit `Bitwise`, Elm's division by zero). None of the changes below applies there
 (checked by a JS identity suite and a differential run over the package corpus).
 
-## 3.1 What compiles to C
+## 4.1 What compiles to C
 
 `elm make src/Main.fic --output=main.c` (or `src/Main.elm`; `.fic` and `.elm` are read the same way).
 Today a C program is a `Platform.worker` that prints with `Debug.log`. Not available in C yet: `Html`, `Browser`, `Task`,
@@ -32,7 +32,7 @@ Today a C program is a `Platform.worker` that prints with `Debug.log`. Not avail
 application that uses them, even only through another package, compiles (L42). A project module that imports one of
 them without a dependency gets Elm's own error. Every example here has `elm/core` and `elm/json` in its `elm.json`.
 
-## 3.2 Int is 64 bit
+## 4.2 Int is 64 bit
 
 L2 and the numbers section of the decisions file. `Int` has 64 bits on every target, not 32 or 53. Arithmetic wraps
 around in 64 bit two's complement (observed below; the decisions file has no entry for overflow). An integer literal above 9223372036854775807 is a compile error.
@@ -99,7 +99,7 @@ The smallest `Int` has no literal: write `-9223372036854775807 - 1`. Only C buil
 `Float` is the C `double`; printing equals JavaScript's `Number.toString` (the runtime has its own shortest round-trip printer).
 `sin`, `cos`, `pow` and the other math functions are ports of V8's fdlibm, so the digits equal Elm on node (L18).
 
-## 3.3 Division, powers and rounding are total (L1, L2, L4, L5)
+## 4.3 Division, powers and rounding are total (L1, L2, L4, L5)
 
 <!-- guide: d-div/Main.fic -->
 ```elm
@@ -163,7 +163,7 @@ RUN ERROR: Error: Cannot perform mod 0. Division by zero error.
 
 Ficus prints `modBy 0 5: 0` for the same program, and `remainderBy 0 5: 0` where Elm prints `NaN`.
 
-## 3.4 Strings and Chars: code points, not UTF-16 units (L8, L9, L11, L12, L14)
+## 4.4 Strings and Chars: code points, not UTF-16 units (L8, L9, L11, L12, L14)
 
 Strings are UTF-8. `String.length`, `slice`, `left`, `right`, `dropLeft`, `dropRight`, `indexes` and comparison count and compare
 **code points** (L11, L12), so a character outside the Basic Multilingual Plane is one position, not two. `String.length` and
@@ -207,7 +207,7 @@ toInt: Just 9007199254740992
 ```
 
 (`compare "\u{FF5E}" "😀"`: by code point `U+FF5E` is below `U+1F600`; by UTF-16 unit it is above the surrogate `D83D`.)
-The same code point rule applies to the columns, offsets and indexes of `Parser` and `Regex` (L22, see 3.7).
+The same code point rule applies to the columns, offsets and indexes of `Parser` and `Regex` (L22, see 4.7).
 
 - **L8** `String.toUpper` and `toLower` use the full Unicode mapping (tables pinned to Unicode 15.1: `ß` to `SS`).
   `Char.toUpper 'ß'` is the simple one code point mapping, so it stays `'ß'`. Elm answers `'SS'`, a `Char` of two units.
@@ -227,7 +227,7 @@ Elm gives `NaN` for the first line (the other three equal).
   **L14** `toInt` and `toFloat` keep Elm's grammar; only the 2^53 precision bug is fixed (parse in 64 bit, overflow is `Nothing`).
   **L15** `sort`, `sortBy`, `sortWith` are stable (documented). **L16** `Debug.toString` keeps Elm's escapes.
 
-## 3.5 Bitwise and Bitwise64 (L6, L19)
+## 4.5 Bitwise and Bitwise64 (L6, L19)
 
 `Bitwise` is exactly Elm's, 32 bit, so hashing and random-number code that relies on the 32 bit wrap keeps working.
 The shift count is taken `& 31` (L19).
@@ -258,33 +258,33 @@ shiftRightBy 1 -8: -4
 shiftLeftBy 64 1: 1
 ```
 
-`Bitwise64` does not exist in Elm and not in the JS output. A module `Bitwise64` of your own wins over it (see 2.6).
+`Bitwise64` does not exist in Elm and not in the JS output. A module `Bitwise64` of your own wins over it (see 3.6).
 
-## 3.6 The library decisions L0 to L48
+## 4.6 The library decisions L0 to L48
 
 Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm quirk that packages depend on.
 
 | id | topic | Ficus |
 |---|---|---|
 | L0 | kernel bugs | fixed, not copied, unless packages depend on them (refined at L33) |
-| L1 | `//`, `modBy`, `remainderBy` by 0 | all 0 (3.3) |
-| L2 | `floor`/`round`/`truncate`/`ceiling` of NaN, infinity; Int literal range | saturate; NaN is 0; literal above 2^63-1 is an error (3.2) |
+| L1 | `//`, `modBy`, `remainderBy` by 0 | all 0 (4.3) |
+| L2 | `floor`/`round`/`truncate`/`ceiling` of NaN, infinity; Int literal range | saturate; NaN is 0; literal above 2^63-1 is an error (4.2) |
 | L3 | NaN ordering | as Elm (`compare` gives GT) |
 | L4, L5 | `Int ^ negative`, `logBase` | truncated integer; exact for 2 and 10 |
-| L6 | `Bitwise` | stays 32 bit; `Bitwise64` is new (3.5) |
+| L6 | `Bitwise` | stays 32 bit; `Bitwise64` is new (4.5) |
 | L7, L13, L16 | Char classes, `words`/`lines`, `Debug.toString` escapes | as Elm |
-| L8, L9 | case mapping, `Char.fromCode`, surrogate literals | full Unicode mapping; U+FFFD; literal error (3.4) |
+| L8, L9 | case mapping, `Char.fromCode`, surrogate literals | full Unicode mapping; U+FFFD; literal error (4.4) |
 | L10 | Int literals | covered by L2 (the library cases carry the number L10) |
-| L11, L12 | string length, slices, indexes, comparison | code points (3.4) |
+| L11, L12 | string length, slices, indexes, comparison | code points (4.4) |
 | L14 | `toInt`, `toFloat` | Elm's grammar, 64 bit exact |
 | L15 | sorting | stable |
 | L18 | `sin`, `cos`, `pow`, ... | V8's fdlibm ported: same digits as Elm on node |
 | L19 | shift counts | low 5 bits (`Bitwise`), 6 bits (`Bitwise64`) |
 | L20 | `Json.Encode` of NaN, infinity | `null`, as Elm |
-| L21 | `Decode.int`, `Decode.float` | integers exact to 2^63-1 and `Nothing` beyond; `float` rounds (3.7) |
-| L22 | `Parser`, `Regex` offsets, columns, match indexes | code points (3.7) |
-| L23 | `Bytes.Decode.string` on invalid UTF-8 | fails (`Nothing`); Elm returns a wrong string (3.7) |
-| L24 | `Regex` engine | ECMAScript subset backtracking matcher in the runtime (3.7) |
+| L21 | `Decode.int`, `Decode.float` | integers exact to 2^63-1 and `Nothing` beyond; `float` rounds (4.7) |
+| L22 | `Parser`, `Regex` offsets, columns, match indexes | code points (4.7) |
+| L23 | `Bytes.Decode.string` on invalid UTF-8 | fails (`Nothing`); Elm returns a wrong string (4.7) |
+| L24 | `Regex` engine | ECMAScript subset backtracking matcher in the runtime (4.7) |
 | L25, L26, L33, L34 | `Parser.int`/`float` edge cases, `deadEndsToString`, `chompUntil`, `lineComment`, `getIndent` | kept: Elm's actual behaviour (`123a` is `Ok 123`, `TODO deadEndsToString`, `getIndent` starts at 1); `multiComment NotNestable` fixed |
 | L27 | `Json.Decode.errorToString` | ported exactly; one fixed wording for text that is not JSON |
 | L28 | `Decode.index` with a negative index | fails like an index too large |
@@ -302,14 +302,14 @@ Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm qu
 | L44 | named groups `(?<n>..)`, `\k<n>` | work (numbered); Elm gives a wrong `Match` to `replace` callbacks |
 | L45 | `\p`, `\P` | identity escapes, as Elm |
 | L46 | case-insensitive matching of astral letters | by code point (Elm folds halves) |
-| L47 | `split` on empty text | `[""]` or `[]`; Elm: `[""]` or a RangeError (3.7) |
-| L48 | regex resource limits | a step budget, then abort (3.8) |
+| L47 | `split` on empty text | `[""]` or `[]`; Elm: `[""]` or a RangeError (4.7) |
+| L48 | regex resource limits | a step budget, then abort (4.8) |
 
 There is no L17 (the entry was removed: Elm's `Debug.toString` field order is already alphabetical).
 The library suite (`tests/lib`, 167 cases) marks 45 cases `deviation`; they are the rows above that differ from Elm
 (L1, L2, L4, L6, L8, L10, L9, L11, L14, L18, L21, L22, L23, L27, L28, L31, L32, L37, L39, L40, L41, L46, L47, L48 and the Vector cases).
 
-## 3.7 The kernels: Json, Parser, Bytes, Regex, Random
+## 4.7 The kernels: Json, Parser, Bytes, Regex, Random
 
 <!-- guide-out: d-json -->
 ```text
@@ -354,7 +354,7 @@ draws: (723,823,True)
 The two `Random.int` draws from seed 42 equal Elm's (L31). `Random.float 10 0` equals `Random.float 0 10` here (the last value
 `True`); Elm prints `False` because it returns a number outside the bounds (L32).
 
-## 3.8 Limits
+## 4.8 Limits
 
 - **Regex step budget (L48).** One regex search stops after 400,000,000 steps, or when its backtracking stack passes
   2^25 entries (about 800 MB), with a message and an abort. Elm has no limit and would run for a very long time.
@@ -383,8 +383,8 @@ Ficus: a regular expression exceeded its step budget
 - Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
   (`docs/KNOWN-REJECTS.md`: one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
-## 3.9 Planned, not implemented
+## 4.9 Planned, not implemented
 
 Sized integers `Int8..Int64`, `Word8..Word64`, `Float32` (decided names, rev 132); operators for your own types and
-`derive` (chapter 1); `Console` and file modules; `Vector` literal syntax; hashing `Dict`; JavaScript output for
+`derive` (chapter 2); `Console` and file modules; `Vector` literal syntax; hashing `Dict`; JavaScript output for
 `Vector`, `Bitwise64` and constrained functions; arbitrary-precision integers (a separate branch, `feat/bigint`, not in this binary).
