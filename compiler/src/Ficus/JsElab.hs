@@ -1397,14 +1397,14 @@ memberAt env member t =
         -- (JS-d3, scope 2) `compare` on a list or a tuple through the members of its parts
         Nothing | member == "compare", isContainer t' ->
           do  r <- compareFn env A.zero t'
-              mapM_ (const (traceChoice member t' "container")) r
+              mapM_ (const (traceChoice member t' "builtin")) r
               return r
         -- (JS-d3, scope 5) `eq` on a type that holds one with its own `eq`
         Nothing | member == "eq" ->
           do  r <- eqFn env A.zero t'
               case r of
                 Structural -> traceChoice member t' "builtin" >> return (Just (A.At A.zero (basics "eq")))
-                EqFn f -> traceChoice member t' "container" >> return (Just f)
+                EqFn f -> traceChoice member t' "builtin" >> return (Just f)
                 Cannot _ -> return Nothing
         Nothing -> return Nothing
 
