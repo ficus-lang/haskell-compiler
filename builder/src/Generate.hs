@@ -248,15 +248,11 @@ checkForConstraints (Objects (Opt.GlobalGraph foreignNodes _) locals) =
       | Selectors.isAttachedHome (globalHome global) = "the attached function `" ++ N.toChars name ++ "` by its bare name"
       | name == Constraints.customOperators = Module.toChars home ++ ": operators on custom types (`+`, `<`, `==`, ...)"
       | JsElab.isRefusal name = JsElab.refusalText name
-      -- Ficus (A5a, D6): an inferred `where`
+      -- Ficus (A5a, D6): an inferred `where` that the elaboration (JS-d3, rule 5) did not give its hidden parameters
       | Constraints.splitInferredMarker name /= Nothing =
           let def = maybe name id (Constraints.splitInferredMarker name) in
-          Module.toChars home ++ "." ++ Members.displayName def ++ " (no type annotation: "
-            ++ (case Constraints.inferredSuggestion name of
-                  -- (A5c, review B3) the type the solver would default it to
-                  Just text -> "give it one such as `" ++ Members.displayName def ++ " : " ++ text ++ "`"
-                  Nothing -> "give it one that names the types it is used at")
-            ++ " to compile it to JavaScript)"
+          Module.toChars home ++ "." ++ Members.displayName def ++ " (no type annotation, and the attached functions it needs"
+            ++ " are not known: if the program compiles to C, please report it as a compiler bug)"
       | otherwise = Module.toChars home ++ "." ++ Members.displayName name
 
 

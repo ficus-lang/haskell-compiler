@@ -111,9 +111,15 @@ compileJs pkg ifaces modul =
               let result = JsElab.elaborate (Members.toTable ifaces canonical) annotations0 typed canonical
               objects1 <- optimize modul annotations0 (JsElab._module result)
               -- the flag of the solver stays when a use at a custom type was not elaborated, or when none was found
-              let keepFlag = JsElab._unresolved result || JsElab._customUses result == 0
-              let annotations1 = if keepFlag then annotations0 else Map.delete Constraints.customOperators annotations0
-              let (_, objects2) = markCustomOperators localizer canonical annotations1 objects1
+              -- (JS-d3) an unresolved use is refused also where the solver did not flag one (an operator at a variable of an
+              -- inferred definition without the member: `x / y`)
+              let annotations1
+                    | JsElab._unresolved result = Map.insert Constraints.customOperators (Can.Forall Map.empty Can.TUnit) annotations0
+                    | JsElab._customUses result == 0 = annotations0
+                    | otherwise = Map.delete Constraints.customOperators annotations0
+              -- (JS-d3, rule 5) an inferred definition that got its hidden parameters loses its refusal marker (A5a D6)
+              let annotations2 = foldr Map.delete annotations1 (JsElab._inferred result)
+              let (_, objects2) = markCustomOperators localizer canonical annotations2 objects1
               return (Artifacts canonical annotations (JsElab.stamp (Can._name canonical) (JsElab._refusals result) objects2))
 
 

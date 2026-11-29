@@ -58,6 +58,7 @@ import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Members as Members
 import qualified AST.Optimized as Opt
+import qualified AST.Selectors as Selectors
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified Data.Index as Index
@@ -144,6 +145,7 @@ data Result =
     , _customUses :: Int         -- ^ uses at a custom type that were elaborated
     , _unresolved :: Bool        -- ^ a use at a custom type that was not (the `$customOperators` marker stays)
     , _refusals :: [String]      -- ^ constrained calls that were not elaborated
+    , _inferred :: [N.Name]      -- ^ (JS-d3, rule 5) the inferred constrained top level definitions given hidden parameters
     }
 
 
@@ -152,14 +154,14 @@ data Result =
 elaborate :: Map.Map String (Map.Map N.Name (Maybe Can.Annotation)) -> Map.Map N.Name Can.Annotation -> R.Typed -> Can.Module -> Result
 elaborate table annotations typed modul@(Can.Module home _ _ decls _ _ _ _) =
   let
-    env = Env home table annotations typed Map.empty Map.empty Map.empty
-    (decls', st) = runState (elabDecls env decls) (St 0 0 False [] Map.empty [])
+    env = Env home table annotations typed Map.empty Map.empty Map.empty ""
+    (decls', st) = runState (elabDecls env decls) (St 0 0 False [] Map.empty [] 0 [] [])
     -- (rule 3) the hoisted closures, as top level values in front of the definitions (the object graph orders them)
     hoisted = List.sortOn fst [ (n, e) | (n, e) <- Map.elems (_hoisted st) ]
     decls'' = foldr (\(n, e) rest -> Can.Declare (Can.Def (A.At A.zero n) [] e) rest) decls' hoisted
   in
   ResolveTrace.emit (reverse (_trace st)) `seq`
-  Result (modul { Can._decls = decls'' }) (_uses st) (_bad st) (List.nub (reverse (_refused st)))
+  Result (modul { Can._decls = decls'' }) (_uses st) (_bad st) (List.nub (reverse (_refused st))) (_inferredDone st)
 
 
 data Env =
@@ -171,6 +173,7 @@ data Env =
     , _locals :: Map.Map N.Name (Maybe R.TType)    -- ^ the scheme of a let definition (Nothing: a monomorphic name)
     , _dicts :: Map.Map (String, String) N.Name    -- ^ (rule 2) the hidden parameters of the enclosing definition, by type variable and member
     , _subst :: R.Subst                            -- ^ (risk 2) the instance of the let definitions being elaborated at one type
+    , _where :: String                             -- ^ (JS-d3) the top level definition being elaborated, for a refusal
     }
 
 
@@ -182,6 +185,9 @@ data St =
     , _refused :: [String]
     , _hoisted :: Map.Map String (N.Name, Can.Expr)  -- ^ (rule 3) the constant closures, by their text
     , _trace :: [String]                             -- ^ (risk 1) the choices of memberAt, last first
+    , _troubles :: !Int                              -- ^ (JS-d3) unresolved uses and refusals so far (a let tried at its instances)
+    , _inferredDone :: [N.Name]                      -- ^ (JS-d3) the inferred definitions given hidden parameters
+    , _requests :: [(String, String, Maybe R.TType)] -- ^ (JS-d3) members not found at a variable: unique name, member, member type
     }
 
 
@@ -191,8 +197,8 @@ type M = State St
 elabDecls :: Env -> Can.Decls -> M Can.Decls
 elabDecls env decls =
   case decls of
-    Can.Declare d rest -> Can.Declare <$> elabDef env d <*> elabDecls env rest
-    Can.DeclareRec d ds rest -> Can.DeclareRec <$> elabDef env d <*> mapM (elabDef env) ds <*> elabDecls env rest
+    Can.Declare d rest -> Can.Declare <$> elabTop env d <*> elabDecls env rest
+    Can.DeclareRec d ds rest -> Can.DeclareRec <$> elabTop env d <*> mapM (elabTop env) ds <*> elabDecls env rest
     Can.SaveTheEnvironment -> return Can.SaveTheEnvironment
 
 
@@ -207,6 +213,91 @@ elabDef env0 def =
       Can.Def name args <$> elabExpr (bindPatterns args env) body
     Can.TypedDef name free args body tipe ->
       Can.TypedDef name free args <$> elabExpr (bindPatterns (map fst args) env) body <*> pure tipe
+
+
+-- | (JS-d3, rule 5) a top level definition without a type annotation whose requirements the solver inferred (A5a; its
+-- scheme is `$where real $inferred ($has$m a t) ..`) gets hidden parameters on JavaScript, in the order of its scheme, as a
+-- written `where` has them (`total (a$has$add as jsd$h1) (a$has$zero as jsd$h2) xs`): every use passes them (rules 1 and
+-- 2), and the uses in its body at its own variables (the recorded unique names) are the parameters (rule 2).  When a
+-- requirement is not at a variable of the recorded type, the definition stays as it is and keeps its refusal marker.
+elabTop :: Env -> Can.Def -> M Can.Def
+elabTop env0 def =
+  elabTop1 (env0 { _where = Module.toChars (ModuleName._module (_home env0)) ++ "." ++ Members.displayName (A.toValue (defNameOf def)) }) def
+
+
+elabTop1 :: Env -> Can.Def -> M Can.Def
+elabTop1 env def =
+  case def of
+    Can.Def (A.At region name) args body
+      | Just (Can.Forall _ t) <- Map.lookup name (_annotations env)
+      , Constraints.isInferred t
+      , Just (real, required) <- Constraints.unwrap t
+      , Just recorded <- Map.lookup (Recorder.defKey region name) (R._defs (_typed env))
+      , Right s0 <- R.matchT (R.canToTType real) recorded ->
+          do  -- a requirement at a variable that is not in the real type (`get2 w = get (get w)`: `c has f` for the
+              -- result of the inner call): the members the body asks for at variables, followed from the known ones
+              st0 <- get
+              _ <- elabExpr (bindPatterns args env) body
+              requests <- gets _requests
+              put st0
+              let s = follow requests required s0
+              case mapM (uniqueOf s) required of
+                Just keys -> withHidden keys
+                Nothing -> elabDef env def
+    _ ->
+      elabDef env def
+  where
+    withHidden keys =
+      case def of
+        Can.Def located@(A.At _ name) args body ->
+          do  locals <- mapM (const freshHidden) keys
+              let hidden = [ A.At A.zero (Can.PAlias (A.At A.zero (Can.PVar (Constraints.marker v m))) l) | ((v, m, _), l) <- zip keys locals ]
+                  dicts = Map.fromList [ ((n, N.toChars m), l) | ((_, m, n), l) <- zip keys locals ]
+                  env' = env { _dicts = Map.union dicts (_dicts env) }
+              modify' (\st -> st { _inferredDone = name : _inferredDone st })
+              Can.Def located (hidden ++ args) <$> elabExpr (bindPatterns args env') body
+        _ -> elabDef env def
+
+    uniqueOf s (Constraints.Required m subject _) =
+      case subject of
+        Can.TVar v | Just (R.TVar n _ _) <- fmap R.strip (Map.lookup (TV.varToChars v) s) -> Just (TV.varToChars v, m, n)
+        _ -> Nothing
+
+
+-- | (JS-d3) the variables of requirements that the real type does not have: a requirement `v has m : t` whose `v` is known
+-- (the unique variable `n`) and a request of the body for `m` at `n` with the member type `ti` give the variables of `t`
+-- (matched against `ti`), until nothing changes
+follow :: [(String, String, Maybe R.TType)] -> [Constraints.Required] -> R.Subst -> R.Subst
+follow requests required =
+  go (length required + 1)
+  where
+    go :: Int -> R.Subst -> R.Subst
+    go fuel s =
+      let s' = foldl step s required in
+      if fuel <= 0 || Map.size s' == Map.size s then s' else go (fuel - 1) s'
+
+    step s (Constraints.Required m subject t) =
+      case subject of
+        Can.TVar v | Just (R.TVar n _ _) <- fmap R.strip (Map.lookup (TV.varToChars v) s) ->
+          case [ ti | (n', m', Just ti) <- requests, n' == n, m' == N.toChars m ] of
+            ti : _ | Right s2 <- R.matchT (R.canToTType t) ti -> Map.union s s2
+            _ -> s
+        _ -> s
+
+
+-- (JS-d3) a member not found at a variable: asked for (elabTop maps the requirements of an inferred scheme with it)
+request :: String -> R.TType -> Maybe R.TType -> M ()
+request member subject memberType =
+  case R.strip subject of
+    R.TVar n _ _ -> modify' (\st -> st { _requests = (n, member, memberType) : _requests st })
+    _ -> return ()
+
+
+freshHidden :: M N.Name
+freshHidden =
+  do  st <- get
+      put st { _fresh = _fresh st + 1 }
+      return (fromChars ("jsd$h" ++ show (_fresh st)))
 
 
 -- the names a pattern binds are monomorphic (they hide a let definition of the same name)
@@ -336,9 +427,20 @@ elabExpr env located@(A.At region expr) =
               d' <- elabLocalDef env { _subst = Map.union s (_subst env) } d
               at . Can.Let d' <$> elabExpr env { _locals = Map.insert name Nothing (_locals env) } e
         Nothing ->
-          do  let env' = bindDef env d
+          do  st0 <- get
+              let env' = bindDef env d
               d' <- elabLocalDef env d
-              at . Can.Let d' <$> elabExpr env' e
+              generic <- at . Can.Let d' <$> elabExpr env' e
+              st1 <- get
+              if _troubles st1 == _troubles st0 then return generic else
+                -- (JS-d3, scope 4) a let definition that is polymorphic in a way JavaScript cannot dispatch: one copy per
+                -- instance its uses give it (a use at a variable of the enclosing definition: that definition's parameter)
+                do  put st0
+                    copies <- letCopies env region d e
+                    st2 <- get
+                    case copies of
+                      Just r | _troubles st2 == _troubles st0 -> return r
+                      _ -> put st1 >> return generic
     Can.LetRec ds e ->
       do  let env' = foldl bindDef env ds
           ds' <- mapM (elabLocalDef env') ds
@@ -354,6 +456,89 @@ elabExpr env located@(A.At region expr) =
     Can.Pair a b -> at <$> (Can.Pair <$> elabExpr env a <*> elabExpr env b)
     Can.Triple a b c -> at <$> (Can.Triple <$> elabExpr env a <*> elabExpr env b <*> elabExpr env c)
     _ -> return located
+
+
+-- | (JS-d3) a let definition elaborated once per instance of its uses: `let f = .. in .. f (Money 1) .. f (Vec 1 2)` is
+-- `let f$jsd1 = ..(at Money).. in let f$jsd2 = ..(at Vec).. in .. f$jsd1 (Money 1) .. f$jsd2 (Vec 1 2)`.  Nothing when a
+-- use has no recorded type.
+letCopies :: Env -> A.Region -> Can.Def -> Can.Expr -> M (Maybe Can.Expr)
+letCopies env region def body =
+  let
+    A.At nameRegion name = defNameOf def
+    schemeM = fmap (substT (_subst env)) (Map.lookup (Recorder.defKey nameRegion name) (R._defs (_typed env)))
+  in
+  case schemeM of
+    Nothing -> return Nothing
+    Just scheme ->
+      let
+        vars = map fst (R.tvars scheme)
+        uses = usesOf name body
+        instOf u = nodeType env u >>= \i -> either (const Nothing) Just (R.matchT scheme i)
+      in
+      case mapM instOf uses of
+        Nothing -> return Nothing
+        Just substs0 ->
+          do  let substs = map (Map.filterWithKey (\v _ -> v `elem` vars)) substs0
+                  groups = groupBySubst vars (zip [ r | A.At r _ <- uses ] substs)
+                  named = zip [ (1 :: Int) .. ] groups
+                  newName k = if length groups == 1 then name else fromChars (N.toChars name ++ "$jsd" ++ show k)
+                  renames = Map.fromList [ (r, newName k) | (k, (_, rs)) <- named, r <- rs ]
+              copies <- mapM (\(k, (s, _)) -> elabLocalDef env { _subst = Map.union s (_subst env) } (renameDef (newName k) def)) named
+              let locals = foldr (\(k, _) -> Map.insert (newName k) Nothing) (Map.insert name Nothing (_locals env)) named
+              body' <- elabExpr env { _locals = locals } body
+              let body'' = renameUses name renames body'
+              return (Just (foldr (\d b -> A.At region (Can.Let d b)) body'' copies))
+
+
+-- the uses grouped by their instance (equal on the variables of the scheme), in the order of their first use
+groupBySubst :: [String] -> [(A.Region, R.Subst)] -> [(R.Subst, [A.Region])]
+groupBySubst vars =
+  foldl add []
+  where
+    add groups (r, s) =
+      case break (same s . fst) groups of
+        (before, (s', rs) : after) -> before ++ (s', rs ++ [r]) : after
+        _ -> groups ++ [(s, [r])]
+    same a b =
+      all (\v -> case (Map.lookup v a, Map.lookup v b) of { (Just x, Just y) -> R.eqT x y; (Nothing, Nothing) -> True; _ -> False }) vars
+
+
+renameDef :: N.Name -> Can.Def -> Can.Def
+renameDef new def =
+  case def of
+    Can.Def (A.At r _) args b -> Can.Def (A.At r new) args b
+    Can.TypedDef (A.At r _) free args b t -> Can.TypedDef (A.At r new) free args b t
+
+
+-- the uses of `name` at the regions of the map, renamed (Elm has no shadowing)
+renameUses :: N.Name -> Map.Map A.Region N.Name -> Can.Expr -> Can.Expr
+renameUses name renames =
+  go
+  where
+    go (A.At r expr) =
+      A.At r $
+        case expr of
+          Can.VarLocal n | n == name, Just new <- Map.lookup r renames -> Can.VarLocal new
+          Can.List es -> Can.List (map go es)
+          Can.Negate e -> Can.Negate (go e)
+          Can.Binop a b c d l x -> Can.Binop a b c d (go l) (go x)
+          Can.Lambda ps e -> Can.Lambda ps (go e)
+          Can.Call f as -> Can.Call (go f) (map go as)
+          Can.If bs e -> Can.If (map (\(c, x) -> (go c, go x)) bs) (go e)
+          Can.Let d e -> Can.Let (goDef d) (go e)
+          Can.LetRec ds e -> Can.LetRec (map goDef ds) (go e)
+          Can.LetDestruct p x e -> Can.LetDestruct p (go x) (go e)
+          Can.Case e bs -> Can.Case (go e) [ Can.CaseBranch p (go b) | Can.CaseBranch p b <- bs ]
+          Can.Access e f -> Can.Access (go e) f
+          Can.Update n e fs -> Can.Update n (go e) (fmap (\(Can.FieldUpdate fr x) -> Can.FieldUpdate fr (go x)) fs)
+          Can.Record fs -> Can.Record (fmap go fs)
+          Can.Pair a b -> Can.Pair (go a) (go b)
+          Can.Triple a b c -> Can.Triple (go a) (go b) (go c)
+          _ -> expr
+    goDef def =
+      case def of
+        Can.Def n args b -> Can.Def n args (go b)
+        Can.TypedDef n free args b t -> Can.TypedDef n free args (go b) t
 
 
 -- the body of a let definition sees its own arguments as monomorphic names
@@ -440,14 +625,26 @@ fresh =
       return (fromChars ("jsd$" ++ show (_fresh st)))
 
 
+-- | (JS-d3) an operator or a literal whose operand type has no member here: at a type variable (a `number` variable with
+-- attached functions, whose other operators and literals JavaScript would compute with Elm's kernels) a refusal that names
+-- the definition, else the `$customOperators` marker
+unresolvedAt :: Env -> R.TType -> M ()
+unresolvedAt env t =
+  case R.strip t of
+    R.TVar _ _ _ ->
+      refuse (_where env ++ " (an operator or a literal at a type variable that has attached functions, such as `number has div`:"
+              ++ " JavaScript needs every member of its type as a parameter, slice JS-e)")
+    _ -> unresolved
+
+
 unresolved :: M ()
 unresolved =
-  modify' (\st -> st { _bad = True })
+  modify' (\st -> st { _bad = True, _troubles = _troubles st + 1 })
 
 
 refuse :: String -> M ()
 refuse text =
-  modify' (\st -> st { _refused = text : _refused st })
+  modify' (\st -> st { _refused = text : _refused st, _troubles = _troubles st + 1 })
 
 
 counted :: M ()
@@ -464,19 +661,39 @@ counted =
 classify :: Env -> A.Region -> ModuleName.Canonical -> N.Name -> R.TType -> Maybe Can.Type -> Maybe R.TType -> M Head
 classify env region home name scheme written inst =
   case (written >>= Constraints.unwrap, inst) of
-    -- (A5a) an inferred scheme has no hidden parameters: its marker refuses it (rule 5, JS-d3)
-    (Just _, _) | maybe False Constraints.isInferred written -> return Keep
+    -- (JS-d3, rule 5) a selector (A5b): the member of its subject's type at this use
+    (_, _) | Selectors.isAttachedHome home ->
+      case (written >>= Selectors.parts . Can.Forall Map.empty, inst) of
+        (Just p, Just i) | Right s <- R.matchT (R.canToTType (Selectors._type p)) i, Just subject <- Map.lookup (Selectors._subject p) s ->
+          do  m <- memberAt env (N.toChars (Selectors._member p)) subject
+              case m of
+                Just e -> counted >> return (Prefix e [])
+                Nothing ->
+                  do  request (N.toChars (Selectors._member p)) subject (Just i)
+                      refuse ("the attached function `" ++ N.toChars name ++ "` by its bare name (its member is not known at the type here)")
+                      return Keep
+        _ ->
+          do  refuse ("the attached function `" ++ N.toChars name ++ "` by its bare name (no recorded type)")
+              return Keep
+
+    -- (JS-d3, rule 5) an inferred scheme (A5a) is called as a written one: its definition got the hidden parameters
+    -- (elabTop), or it keeps its marker and the program is refused
 
     (Just (real, required), Just i) ->
-      do  let subst = either (const Nothing) Just (R.matchT (R.canToTType real) i)
+      do  let subst = fmap (determined env required) (either (const Nothing) Just (R.matchT (R.canToTType real) i))
           hidden <- mapM (hiddenArg env subst) required
+          let display = Module.toChars (ModuleName._module home) ++ "." ++ Members.displayName name
           case sequence hidden of
             Just hs | Just s <- subst, all (uncurry superOk) (superBindings (R.canToTType real) s) ->
               do  counted
                   return (Prefix (A.At region (varExpr env region home name)) hs)
+            Just _ | Just _ <- subst ->
+              do  refuse (display ++ " (a `number`, `comparable` or `appendable` type variable of it at a custom type: JavaScript"
+                          ++ " computes its operators and literals with Elm's kernels, slice JS-e)")
+                  return Keep
             _ ->
-              do  refuse (Module.toChars (ModuleName._module home) ++ "." ++ Members.displayName name
-                          ++ " (its members are not known at a type here: a container, a derived member or a type variable without the requirement, slice JS-d3)")
+              do  refuse (display ++ " (the attached functions it needs are not known at the types of this use: if the program"
+                          ++ " compiles to C, please report it as a compiler bug)")
                   return Keep
 
     (Just _, Nothing) ->
@@ -496,6 +713,48 @@ classify env region home name scheme written inst =
     _ -> return Keep
 
 
+-- | (JS-d3, A5a rule 3) the variables of a scheme that only its requirements have (`get2 : a -> d` with `a has f : a -> c`,
+-- `c has f : c -> d`): decided by the member of the subject's exact type (`W.f : W -> T` gives `c = T`), as the C
+-- specializer decides them (Spec.determinedByMembers), until nothing changes
+determined :: Env -> [Constraints.Required] -> R.Subst -> R.Subst
+determined env required =
+  go (length required + 1)
+  where
+    go :: Int -> R.Subst -> R.Subst
+    go fuel s =
+      let s' = foldl step s required in
+      if fuel <= 0 || Map.size s' == Map.size s then s' else go (fuel - 1) s'
+
+    step s (Constraints.Required m subject t) =
+      case subject of
+        Can.TVar v
+          | Just (R.TCon th tn _) <- fmap R.strip (Map.lookup (TV.varToChars v) s)
+          , not (builtinHead th tn)
+          , Just mt <- memberTypeOf env th tn (N.toChars m)
+          , Right s2 <- R.matchT (R.canToTType t) mt
+          , all (\(k, x) -> maybe True (R.eqT x) (Map.lookup k s)) (Map.toList s2) ->
+              Map.union s (Map.filter closed s2)
+        _ -> s
+
+    -- a type of the member's own variables would be taken for the scheme's: only closed types decide
+    closed x =
+      null (R.tvars x)
+
+
+-- the type of the member `member` of a custom type (its real type when it has requirements)
+memberTypeOf :: Env -> ModuleName.Canonical -> T.Name -> String -> Maybe R.TType
+memberTypeOf env home tipe member =
+  do  members <- Map.lookup (Members.typeId home tipe) (_table env)
+      let mname = fromChars member
+      written <- Map.lookup mname members
+      Can.Forall _ t <-
+        case written of
+          Just ann -> Just ann
+          Nothing | home == _home env -> Map.lookup (Members.mangle tipe mname) (_annotations env)
+          Nothing -> Nothing
+      return (R.canToTType (maybe t fst (Constraints.unwrap t)))
+
+
 -- the `Basics` functions that stand for a member (AST.WellKnown.operatorMember) and the two the C overlay defines through
 -- `compare` (`max`, `min` and `clamp` too, JS-d2)
 basicsMembers :: [(String, String)]
@@ -510,11 +769,20 @@ basicsMembers =
 -- | rule 4: an operator or a `Basics` function whose operand type `t` is not one of Elm's: the member of `t`
 opHead :: Env -> A.Region -> (ModuleName.Canonical, N.Name) -> String -> R.TType -> M Head
 opHead env region _ member t =
+  let
+    -- the member at the operand type: a custom type's (rules 1 and 3) or, at a variable of the enclosing definition, its
+    -- hidden parameter (JS-d3: `half x y = x / y` without a type annotation, A5a)
+    memberHere m =
+      case R.strip t of
+        t'@(R.TCon th tn _) -> customMember env t' th tn m
+        t'@(R.TVar _ _ _) -> dictMember env m t'
+        _ -> return Nothing
+  in
   case R.strip t of
-    R.TCon th tn _ | not (builtinHead th tn) ->
+    t0 | isCustomOrVar t0 ->
       case member of
         _ | member `elem` ["lt", "gt", "le", "ge"] ->
-           do cmpM <- customMember env (R.strip t) th tn "compare"
+           do cmpM <- memberHere "compare"
               case cmpM of
                 Just cmp ->
                   do  counted
@@ -528,11 +796,11 @@ opHead env region _ member t =
                           order = at (Can.VarCtor Can.Enum ModuleName.basics (fromChars ctor) index dummy)
                           test = at (Can.VarForeign ModuleName.basics (fromChars op) dummy)
                       return (Builder 2 (\xs -> at (Can.Call test [at (Can.Call cmp xs), order])))
-                Nothing -> unresolved >> return Keep
+                Nothing -> unresolvedAt env t >> return Keep
 
           -- Elm's definitions (Basics.max, min, clamp) with the comparisons through the member `compare`
           | member `elem` ["max", "min", "clamp"] ->
-           do cmpM <- customMember env (R.strip t) th tn "compare"
+           do cmpM <- memberHere "compare"
               case cmpM of
                 Just cmp ->
                   do  counted
@@ -550,15 +818,37 @@ opHead env region _ member t =
                               _ -> at Can.Unit
                           bind xs = foldr (\(n, x) b -> at (Can.Let (Can.Def (at n) [] x) b)) body (zip names xs)
                       return (Builder arity bind)
-                Nothing -> unresolved >> return Keep
+                Nothing -> unresolvedAt env t >> return Keep
 
           | otherwise ->
-           do fM <- customMember env (R.strip t) th tn member
+           do fM <- memberHere member
               case fM of
                 Just f -> counted >> return (Prefix f [])
-                Nothing -> unresolved >> return Keep
+                Nothing -> unresolvedAt env t >> return Keep
 
-    _ -> unresolved >> return Keep
+    _ -> unresolvedAt env t >> return Keep
+
+
+isCustomOrVar :: R.TType -> Bool
+isCustomOrVar t =
+  case t of
+    R.TCon th tn _ -> not (builtinHead th tn)
+    R.TVar _ _ _ -> True
+    _ -> False
+
+
+-- | (rule 2) the hidden parameter of the enclosing definition for `member` at the variable `t`, if it has one
+dictMember :: Env -> String -> R.TType -> M (Maybe Can.Expr)
+dictMember env member t =
+  case t of
+    R.TVar n _ rigid
+      | Just local <- Map.lookup (n, member) (_dicts env) -> found local
+      | rigid, Just local <- Map.lookup (takeWhile (/= '#') n, member) (_dicts env) -> found local
+    _ -> return Nothing
+  where
+    found local =
+      do  traceChoice member t "dict"
+          return (Just (A.At A.zero (Can.VarLocal local)))
 
 
 -- | the function that is the member `member` of the custom type `home.tipe`, with its constrained scheme when the member
@@ -659,9 +949,14 @@ hiddenArg =
 
 -- the member a requirement `v has m` needs at the type the substitution gives `v`
 requiredAt :: Env -> Maybe R.Subst -> Constraints.Required -> M (Maybe Can.Expr)
-requiredAt env subst (Constraints.Required member subject _) =
+requiredAt env subst (Constraints.Required member subject memberType) =
   case (subst, subject) of
-    (Just s, Can.TVar v) | Just t <- Map.lookup (TV.varToChars v) s -> memberAt env (N.toChars member) t
+    (Just s, Can.TVar v) | Just t <- Map.lookup (TV.varToChars v) s ->
+      do  r <- memberAt env (N.toChars member) t
+          case r of
+            Nothing -> request (N.toChars member) t (Just (substT s (R.canToTType memberType)))
+            Just _ -> return ()
+          return r
     _ -> return Nothing
 
 
@@ -671,6 +966,10 @@ requiredAt env subst (Constraints.Required member subject _) =
 memberAt :: Env -> String -> R.TType -> M (Maybe Can.Expr)
 memberAt env member t =
   case R.strip t of
+    -- (JS-d3) a variable of an inferred definition, by its unique name
+    R.TVar n _ _ | Just local <- Map.lookup (n, member) (_dicts env) ->
+      do  traceChoice member (R.strip t) "dict"
+          return (Just (A.At A.zero (Can.VarLocal local)))
     R.TVar n _ True | Just local <- Map.lookup (takeWhile (/= '#') n, member) (_dicts env) ->
       do  traceChoice member (R.strip t) "dict"
           return (Just (A.At A.zero (Can.VarLocal local)))
@@ -814,7 +1113,7 @@ intLiteral env region negated n t original =
           case f of
             Just g -> counted >> return (at (Can.Call g [at (Can.Int n)]))
             Nothing -> unresolved >> return original
-    _ -> unresolved >> return original
+    _ -> unresolvedAt env t >> return original
 
 
 -- | a Float literal at a type that is not Float: at Float32 `Float32.fromFloat` (the kernel C calls), at a custom type its
@@ -830,7 +1129,7 @@ floatLiteral env region t original =
           case f of
             Just g -> counted >> return (at (Can.Call g [original]))
             Nothing -> unresolved >> return original
-    _ -> unresolved >> return original
+    _ -> unresolvedAt env t >> return original
 
 
 firstArg :: R.TType -> Maybe R.TType
@@ -974,18 +1273,22 @@ refusalText name =
 
 
 -- | may the JavaScript output keep this refused node?  Only a constrained definition (a function, not a marker) of a
--- stamped module that only stamped modules refer to: every call of it was elaborated (rule 1).
+-- stamped module that only stamped modules refer to: every call of it was elaborated (rule 1).  (JS-d3) The module may
+-- be one of a package: its nodes and its stamp are in the graph of the packages.
 allowed :: Map.Map Opt.Global Opt.Node -> Map.Map Module.Name Opt.LocalGraph -> Opt.Global -> Bool
-allowed foreignNodes locals global@(Opt.Global (ModuleName.Canonical _ m) _) =
+allowed foreignNodes locals global@(Opt.Global home@(ModuleName.Canonical _ m) _) =
   Maybe.fromMaybe False $
-    do  Opt.LocalGraph _ nodes _ <- Map.lookup m locals
-        node0 <- Map.lookup global nodes
+    do  (nodes, node0) <-
+          case Map.lookup m locals of
+            Just (Opt.LocalGraph _ ns _) | Map.member global ns -> fmap ((,) ns) (Map.lookup global ns)
+            _ -> fmap ((,) foreignNodes) (Map.lookup global foreignNodes)
         -- (JS-d2) a recursive definition (a member that calls itself at its own type) is a link to its cycle
         let node = case node0 of { Opt.Link g -> Map.findWithDefault node0 g nodes; _ -> node0 }
-        return (stamped nodes && isDefinition node && not (any refersTo (Map.elems foreignNodes)) && all localOk (Map.elems locals))
+        return (stampedHome home && isDefinition node && all foreignOk (Map.toList foreignNodes) && all localOk (Map.elems locals))
   where
-    stamped nodes =
-      any (\(Opt.Global _ n) -> n == stampName) (Map.keys nodes)
+    stampedHome h@(ModuleName.Canonical _ hm) =
+      Map.member (Opt.Global h stampName) foreignNodes
+        || maybe False (\(Opt.LocalGraph _ ns _) -> Map.member (Opt.Global h stampName) ns) (Map.lookup hm locals)
 
     isDefinition node =
       case node of
@@ -995,8 +1298,14 @@ allowed foreignNodes locals global@(Opt.Global (ModuleName.Canonical _ m) _) =
         Opt.Define _ _ -> False
         _ -> False
 
+    foreignOk (Opt.Global h _, node) =
+      not (refersTo node) || stampedHome h
+
     localOk (Opt.LocalGraph _ nodes _) =
       stamped nodes || not (any refersTo (Map.elems nodes))
+
+    stamped nodes =
+      any (\(Opt.Global _ n) -> n == stampName) (Map.keys nodes)
 
     refersTo node =
       Set.member global (depsOf node)

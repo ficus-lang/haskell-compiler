@@ -747,7 +747,9 @@ compile typed pkg mvar name status =
             Just results ->
               case typed of
                 Nothing ->
-                  case Compile.compile pkg (Map.mapMaybe getInterface results) modul of
+                  -- Ficus (JS-d3): a module of a package is elaborated for JavaScript as a project module is (an Elm module
+                  -- gets exactly what `Compile.compile` gives); not an overlay module (its kernels are the members)
+                  case (if pkg == Pkg.dummyName then Compile.compile else Compile.compileJs) pkg (Map.mapMaybe getInterface results) modul of
                     Left _ ->
                       return Nothing
 

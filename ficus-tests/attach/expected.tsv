@@ -272,7 +272,7 @@ a3b-js-fromfloat	RUN	js+c
 a5a-top-infer-two-types	RUN	c	
 a5a-top-infer-recursive	RUN	c	
 a5a-cross-module	RUN	c	
-a5a-js-inferred	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.half (no type annotation
+a5a-js-inferred	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
 a5a-subject-decides	RUN	c	
 a5a-b2-chain	RUN	c	
 a5a-b4-held-generic	RUN	c	
@@ -309,7 +309,7 @@ a5b-cross-module	RUN	c
 a5b-sized	RUN	c	
 a5b-shadow-top	RUN	c	
 a5b-shadow-local	RUN	c	
-a5b-js-refused	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	the attached function `add` by its bare name
+a5b-js-refused	RUN	js+c
 # A5f (a5fgen.py): the fixes of the A5a review (M1, M2, B1, B2)
 a5f-m1-builtin-append	REJECTC	OPERATOR FUNCTION WITH THE WRONG TYPE	a has append : a -> a -> a
 a5f-m1-builtin-inferred	REJECTC	OPERATOR FUNCTION WITH THE WRONG TYPE	a has compare : a -> a -> Order
@@ -333,9 +333,9 @@ a5c-zero-sized	RUN	c
 a5c-zero-selector	RUN	c	
 a5c-zero-own-wins	RUN	c	
 a5c-zero-neither	REJECTC	NO ATTACHED FUNCTION	needs `T` to have an attached `zero` function
-a5c-js-idiv	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	give it one such as `h : Int -> Int`
-a5c-js-let	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	give it one such as `f : a -> ( Int, a )`
-a5c-js-neutral	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	give it one that names the types it is used at
+a5c-js-idiv	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.h (a `number`, `comparable` or `appendable` type variable of it at a custom type
+a5c-js-let	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
+a5c-js-neutral	RUN	js+c
 a5c-mr-hint	REJECTC	TYPE MISMATCH	`g` in `f` is a value, not a function
 a5c-l6-hint	REJECTC	TYPE MISMATCH	Or keep `a` and say that it can be compared
 a5c-incomplete-one-type	REJECTC	INCOMPLETE TYPE ANNOTATION	If you mean the one of `Money`, write `Money.zero`.
@@ -404,5 +404,5 @@ jsd1-js-letpoly	RUN	js+c
 jsd1-js-rule2	RUN	js+c	
 jsd1-js-max	RUN	js+c	
 jsd1-js-literal	RUN	js+c	
-jsd2-js-letpoly-two	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
+jsd2-js-letpoly-two	RUN	js+c
 jsd2-js-container	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.largest (its members are not known
