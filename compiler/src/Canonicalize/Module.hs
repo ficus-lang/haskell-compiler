@@ -20,6 +20,8 @@ import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
 import qualified Canonicalize.Effects as Effects
 import qualified Canonicalize.FicPayload as FicPayload
+import qualified Canonicalize.FicConstraintArgs as FicConstraintArgs
+import qualified Canonicalize.Mode as Mode
 import qualified Canonicalize.Environment as Env
 import qualified Canonicalize.Environment.Foreign as Foreign
 import qualified Canonicalize.Environment.Local as Local
@@ -54,29 +56,30 @@ type Result i w a =
 
 canonicalize :: Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
 canonicalize =
-  canonicalizeWith False
+  canonicalizeWith Mode.elm
 
 
--- | Ficus (E3c): with True, the ports of the module may carry the Ficus payload types (a `.fic` module of a build to C;
--- Canonicalize.FicPayload)
-canonicalizeWith :: Bool -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
-canonicalizeWith ficPayloads pkg ifaces modul0 =
+-- | Ficus: the mode says whether the module is a `.fic` file and whether its ports may carry the Ficus payload types
+-- (E3c; Canonicalize.Mode)
+canonicalizeWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
+canonicalizeWith mode pkg ifaces modul0 =
   do  (modul, derived) <- Derive.prepare modul0     -- Ficus (A4a): the `derive` lines become members
-      canonicalizeModule ficPayloads pkg ifaces modul >>= Derive.finish ifaces derived
+      canonicalizeModule mode pkg ifaces modul >>= Derive.finish ifaces derived
 
 
-canonicalizeModule :: Bool -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
-canonicalizeModule ficPayloads pkg ifaces modul@(Src.Module _ exports docs imports values _ _ binops effects) =
+canonicalizeModule :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
+canonicalizeModule (Mode.Mode fic ficPayloads) pkg ifaces modul@(Src.Module _ exports docs imports values _ _ binops effects) =
   do  let home = ModuleName.Canonical pkg (Src.getName modul)
       let cbinops = Map.fromList (map canonicalizeBinop binops)
 
       (env, cunions, caliases) <-
         Local.add modul =<<
-          Foreign.createInitialEnv home ifaces imports
+          Foreign.createInitialEnv fic home ifaces imports
 
       cvalues <- canonicalizeValues env values
       ceffects <- Effects.canonicalize (FicPayload.checkPayload ficPayloads ifaces) env values cunions effects
       cexports <- canonicalizeExports values cunions caliases cbinops ceffects exports
+      if fic then FicConstraintArgs.check env modul else Result.ok ()   -- Ficus (fix/elm-mode): D10 case 2225, `.fic` only
 
       return $ Can.Module home cexports docs cvalues cunions caliases cbinops ceffects
 
