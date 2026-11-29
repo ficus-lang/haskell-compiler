@@ -105,17 +105,26 @@ compileJs mode pkg ifaces modul =
       objects0    <- optimize modul annotations0 canonical
       let localizer = Localizer.fromModule modul
       let (annotations, objects@(Opt.LocalGraph _ nodes _)) = markCustomOperators localizer canonical annotations0 objects0
-      if not (JsElab.needed (NitpickConstraints.constrainedNodes nodes) canonical)
+      let table = Members.toTable ifaces canonical
+      if not (JsElab.needed (NitpickConstraints.constrainedNodes nodes) table canonical)
         then return (Artifacts canonical annotations objects)
         else
           do  (_, typed) <- typeCheckTyped ifaces modul canonical
-              let result = JsElab.elaborate (Members.toTable ifaces canonical) annotations0 typed canonical
+              let result = JsElab.elaborate table (JsElab.unionsOf ifaces canonical) annotations0 typed canonical
               objects1 <- optimize modul annotations0 (JsElab._module result)
               -- the flag of the solver stays when a use at a custom type was not elaborated, or when none was found
-              let keepFlag = JsElab._unresolved result || JsElab._customUses result == 0
-              let annotations1 = if keepFlag then annotations0 else Map.delete Constraints.customOperators annotations0
-              let (_, objects2) = markCustomOperators localizer canonical annotations1 objects1
-              return (Artifacts canonical annotations (JsElab.stamp (Can._name canonical) (JsElab._refusals result) objects2))
+              -- (JS-d3) an unresolved use is refused also where the solver did not flag one (an operator at a variable of an
+              -- inferred definition without the member: `x / y`)
+              let annotations1
+                    | JsElab._unresolved result = Map.insert Constraints.customOperators (Can.Forall Map.empty Can.TUnit) annotations0
+                    | JsElab._customUses result == 0 = annotations0
+                    | otherwise = Map.delete Constraints.customOperators annotations0
+              -- (JS-d3, rule 5) an inferred definition that got its hidden parameters loses its refusal marker (A5a D6)
+              let annotations2 = foldr Map.delete annotations1 (JsElab._inferred result)
+              -- (JS-d3, scope 5) a module that defines `eq` is no longer refused as a whole: `==` was elaborated, and
+              -- Generate checks the polymorphic uses (Ficus.JsEqCheck)
+              let (_, objects2) = markCustomOperatorsWith False localizer canonical annotations2 objects1
+              return (Artifacts canonical annotations (JsElab.stamp (Can._name canonical) (JsElab._refusals result) (JsElab._facts result) objects2))
 
 
 
@@ -171,15 +180,20 @@ typeCheckTypedIO ifaces canonical =
 -- Ficus (ATTACH A3): a module that uses operators at a custom type gets a marker node in its object graph (the
 -- JavaScript output refuses it, Nitpick.Constraints); the annotation the solver made for the marker is dropped
 markCustomOperators :: Localizer.Localizer -> Can.Module -> Map.Map N.Name Can.Annotation -> Opt.LocalGraph -> (Map.Map N.Name Can.Annotation, Opt.LocalGraph)
-markCustomOperators localizer canonical@(Can.Module home _ _ _ _ _ _ _) annotations1 objects =
-  markCustomOperators1 canonical (Map.filterWithKey (\name _ -> Derive.markerText name == Nothing) annotations1)
+markCustomOperators =
+  markCustomOperatorsWith True
+
+
+markCustomOperatorsWith :: Bool -> Localizer.Localizer -> Can.Module -> Map.Map N.Name Can.Annotation -> Opt.LocalGraph -> (Map.Map N.Name Can.Annotation, Opt.LocalGraph)
+markCustomOperatorsWith eqRefused localizer canonical@(Can.Module home _ _ _ _ _ _ _) annotations1 objects =
+  markCustomOperators1 eqRefused canonical (Map.filterWithKey (\name _ -> Derive.markerText name == Nothing) annotations1)
     (NitpickConstraints.markSelectors (NitpickConstraints.markInferred localizer home annotations1 objects))     -- Ficus (A5a, D6; A5b; A5c B3)
   -- Ficus (A4a): the markers of the `derive` lines (Canonicalize.Derive) stay in the object graph, not in the interface
 
 
-markCustomOperators1 :: Can.Module -> Map.Map N.Name Can.Annotation -> Opt.LocalGraph -> (Map.Map N.Name Can.Annotation, Opt.LocalGraph)
-markCustomOperators1 (Can.Module home _ _ decls _ _ _ _) annotations objects@(Opt.LocalGraph main nodes fields) =
-  if Map.member Constraints.customOperators annotations || definesEq
+markCustomOperators1 :: Bool -> Can.Module -> Map.Map N.Name Can.Annotation -> Opt.LocalGraph -> (Map.Map N.Name Can.Annotation, Opt.LocalGraph)
+markCustomOperators1 eqRefused (Can.Module home _ _ decls _ _ _ _) annotations objects@(Opt.LocalGraph main nodes fields) =
+  if Map.member Constraints.customOperators annotations || (eqRefused && definesEq)
     then
       ( Map.delete Constraints.customOperators annotations
       , Opt.LocalGraph main (Map.insert (Opt.Global home Constraints.customOperators) (Opt.Define Opt.Unit Set.empty) nodes) fields

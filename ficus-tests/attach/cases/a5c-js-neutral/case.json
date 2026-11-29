@@ -1,1 +1,3 @@
-{"desc": "review B3: a requirement that Int and Float do not meet: the refusal says it in words"}
+{
+ "desc": "A5c, JS-d3: twice x = double (double x) without a type annotation (refused on JavaScript before JS-d3) runs on JavaScript: inferred requirements become hidden parameters (rule 5)"
+}

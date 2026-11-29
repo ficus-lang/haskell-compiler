@@ -755,7 +755,10 @@ compileIn mode typed pkg mvar name status =
             Just results ->
               case typed of
                 Nothing ->
-                  case Compile.compileWith mode pkg (Map.mapMaybe getInterface results) modul of
+                  -- Ficus (JS-d3): a module of a package is elaborated for JavaScript as a project module is (an Elm module
+                  -- gets exactly what `Compile.compile` gives: JsElab.needed is False without members); not an overlay
+                  -- module (its kernels are the members).  `mode` (fix/elm-mode) is Ficus for the overlay, Elm otherwise
+                  case (if pkg == Pkg.dummyName then Compile.compileWith mode else Compile.compileJs mode) pkg (Map.mapMaybe getInterface results) modul of
                     Left _ ->
                       return Nothing
 

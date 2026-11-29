@@ -1,1 +1,3 @@
-{"desc": "D6: the JavaScript output refuses an inferred constrained function (half x = x / 2 with Cash in sight) and suggests a type annotation"}
+{
+ "desc": "A5a D6, JS-d3: half x = x / 2 without a type annotation (refused on JavaScript before JS-d3) runs on JavaScript (rule 5)"
+}

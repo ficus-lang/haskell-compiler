@@ -1,1 +1,3 @@
-{"desc": "the JavaScript output refuses a selector like a constrained function"}
+{
+ "desc": "A5b, JS-d3: a bare attached function name in a top level value (refused on JavaScript before JS-d3) runs on JavaScript (rule 5)"
+}

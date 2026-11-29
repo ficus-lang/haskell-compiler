@@ -7,7 +7,7 @@ C is the oracle: every JavaScript line must have a C line with the same member a
   DIFF     a (member, head) whose choices differ: blocks the slice unless listed in KNOWN
   js-only  a JavaScript choice C never made (the use is not reached from `main`, so C does not specialize it): counted, not an error
   dict     JavaScript passed a hidden parameter (rule 2): C has no counterpart (it knows the exact type), not compared
-Programs: every jsd1-* and jsd2-* case of jsc, and every RUN case (js+c or c) of ficus-tests/attach that has a constrained call.
+Programs: every jsd1-*, jsd2-* and jsd3-* case of jsc, and every RUN case (js+c or c) of ficus-tests/attach that has a constrained call.
 
   python3 resolve_check.py --elm BIN [-j 4] [--only a,b]
 """
@@ -17,7 +17,7 @@ import argparse, concurrent.futures as cf, json, os, shutil, subprocess, sys, te
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "attach"))
-import jsd1, jsd2                                                           # noqa: E402
+import jsd1, jsd2, jsd3                                                     # noqa: E402
 from run import root                                                        # noqa: E402
 
 ATTACH = os.path.join(HERE, "..", "attach")
@@ -34,7 +34,7 @@ def elm_json(deps):
 
 def programs(only):
     out = []
-    for name, mk in jsd1.cases() + jsd2.cases():
+    for name, mk in jsd1.cases() + jsd2.cases() + jsd3.cases():
         src, _ = mk()
         out.append((name, src, "Main.elm", []))
     for line in open(os.path.join(ATTACH, "expected.tsv")):

@@ -27,23 +27,23 @@ no-last-segment	REJECT	NAMING ERROR	Finance.Money
 sibling-unqualified	RUN	js+c	
 sibling-shadow	REJECT	SHADOWING	`f`
 member-cycle	REJECT	CYCLIC DEFINITION	T.a
-constraint-basic	RUN	c	
-constraint-zero-arg	RUN	c	
-constraint-as	RUN	c	
+constraint-basic	RUN	js+c	
+constraint-zero-arg	RUN	js+c	
+constraint-as	RUN	js+c	
 constraint-chain	RUN	js+c	
-constraint-poly-member	RUN	c	
-constraint-equality	RUN	c	
-constraint-member-where	RUN	c	
-constraint-modules	RUN	c	
-constraint-package	RUN	c	
+constraint-poly-member	RUN	js+c	
+constraint-equality	RUN	js+c	
+constraint-member-where	RUN	js+c	
+constraint-modules	RUN	js+c	
+constraint-package	RUN	js+c	
 constraint-js	RUN	js+c	
 constraint-no-member	REJECT	NO ATTACHED FUNCTION	add : T -> T -> T
-constraint-no-members-at-all	RUN	c	
+constraint-no-members-at-all	RUN	js+c	
 constraint-builtin	REJECT	NO ATTACHED FUNCTION	`String` does not have them
 constraint-record	REJECT	NO ATTACHED FUNCTION	does not have them
 constraint-wrong-type	REJECT	ATTACHED FUNCTION MISMATCH	T.plus
 constraint-missing	REJECT	INCOMPLETE TYPE ANNOTATION	a has add : a -> a -> a
-constraint-no-signature	RUN	c	
+constraint-no-signature	RUN	js+c	
 constraint-given-mismatch	REJECT	OPERATOR FUNCTION WITH THE WRONG TYPE	a has add : a -> a -> a
 constraint-clash-top	REJECT	NAME CLASH	a has add as add_
 constraint-clash-two	REJECT	NAME CLASH	b has add as add_
@@ -55,26 +55,26 @@ constraint-member-unsigned	REJECT	ATTACHED FUNCTION WITHOUT TYPE ANNOTATION	T.ze
 constraint-closed-type	REJECT	NO ATTACHED FUNCTION	has only `secret`
 constraint-body-error	REJECT	TYPE MISMATCH	add
 constraint-let	REJECT	WHERE ON A LOCAL DEFINITION	Remove it:
-constraint-let-mono	RUN	c	
+constraint-let-mono	RUN	js+c	
 constraint-let-poly	REJECT	TYPE MISMATCH	
-constraint-flow	RUN	c	
-constraint-flow-package	RUN	c	
+constraint-flow	RUN	js+c	
+constraint-flow-package	RUN	js+c	
 constraint-arg-pattern	REJECT	TYPE MISMATCH	1st argument
 constraint-arg-count	REJECT	BAD TYPE ANNOTATION	can accept 1 argument
 package-imports-vector	RUN	c	
-constraint-ambiguous	RUN	c	
+constraint-ambiguous	RUN	js+c	
 constraint-ambiguous-subject	REJECT	UNUSED VARIABLE IN WHERE	mentions the type variable `b`
-constraint-var-in-type	RUN	c	
-constraint-let-generalize	RUN	c	
-constraint-let-generalize-later	RUN	c	
-constraint-let-fun-mono	RUN	c	
-constraint-let-fun-one	RUN	c	
-constraint-top-nosig-type	RUN	c	
-constraint-order	RUN	c	
+constraint-var-in-type	RUN	js+c	
+constraint-let-generalize	RUN	js+c	
+constraint-let-generalize-later	RUN	js+c	
+constraint-let-fun-mono	RUN	js+c	
+constraint-let-fun-one	RUN	js+c	
+constraint-top-nosig-type	RUN	js+c	
+constraint-order	RUN	js+c	
 constraint-order-bad-nested	REJECT	TYPE MISMATCH	
 constraint-order-bad-pipe	REJECT	TYPE MISMATCH	
 constraint-order-bad-two	REJECT	TYPE MISMATCH	
-constraint-top-nosig-hidden	RUN	c	
+constraint-top-nosig-hidden	RUN	js+c	
 package-own-vector	RUN	c+js	
 package-own-vector-mixed	RUN	c	
 package-vector-only	RUN	c	
@@ -83,17 +83,17 @@ a3-bigint	RUN	c
 a3-keys	RUN	c	
 a3-neq	RUN	c	
 a3-literals	RUN	c	
-a3-constraint-builtin	RUN	c	
+a3-constraint-builtin	RUN	js+c	
 a3-err-missing-member	REJECT	TYPE MISMATCH	It is missing: `sub`, `mul`
 a3-err-div	REJECT	TYPE MISMATCH;TYPE MISMATCH	The (/) operator is specifically for floating-point division
 a3-err-div-others	REJECT	NO ATTACHED FUNCTION	needs `Big` to have an attached `div` function
 a3-err-mix-int	REJECT	TYPE MISMATCH	do not mix: there is no automatic conversion
-a3-err-ambiguous-literal	RUN	c	
+a3-err-ambiguous-literal	RUN	js+c	
 a3-err-wrong-shape	REJECT	OPERATOR FUNCTION WITH THE WRONG TYPE	add : Money -> Money -> Money
 a3-err-no-signature	REJECT	OPERATOR FUNCTION WITHOUT TYPE ANNOTATION	compare : Money -> Money -> Order
 a3-err-not-comparable	REJECT	TYPE MISMATCH	I do not know how to compare `Version` values
 a3-js	RUN	js+c	
-a3-defaults	RUN	c	
+a3-defaults	RUN	js+c	
 a3-c-holds-union	RUN	c	
 a3-c-holds-recursive	RUN	c	
 a3-c-holds-mutual	RUN	c	
@@ -101,28 +101,28 @@ a3-c-holds-alias	RUN	c
 a3-c-holds-generic	RUN	c	
 a3-c-holds-member	RUN	c	
 a3-c-holds-tuple	RUN	c	
-a3-c-holds-record	RUN	c	
+a3-c-holds-record	RUN	js+c	
 a3-c-holds-dictkey	RUN	c	
-a3-c-holds-sortby	RUN	c	
+a3-c-holds-sortby	RUN	js+c	
 a3-c-holds-set	RUN	c	
 a3-c-holds-imported	RUN	c	
 a3-c-holds-imported-both	RUN	c	
-a3-holds-ok	RUN	c	
+a3-holds-ok	RUN	js+c	
 a3-err-lib-modby	REJECT	TYPE MISMATCH;TYPE MISMATCH	
 a3-err-lib-remainderby	REJECT	TYPE MISMATCH;TYPE MISMATCH	
-a3-modby-user	RUN	c	
+a3-modby-user	RUN	js+c	
 a3-rigid-div	RUN	c	
 a3-err-rigid-div	REJECT	INCOMPLETE TYPE ANNOTATION	number has div : number -> number -> number
-a3-js-eq-imported	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	N: operators on custom types
+a3-js-eq-imported	RUN	js+c
 a3-err-ambiguous-bundle	REJECT	UNUSED VARIABLE IN WHERE	mentions the type variable `z`
 a3-err-ambiguous-number	REJECT	UNUSED VARIABLE IN WHERE	mentions the type variable `b`
 a3-err-constraint-plus	REJECT	TYPE MISMATCH	
 a3-values	RUN	c	
 a3-param	RUN	c	
 a3-err-param-shape	REJECT	OPERATOR FUNCTION WITH THE WRONG TYPE	append : V a -> V a -> V a
-a3-known-let-div	RUN	c	
+a3-known-let-div	RUN	js+c	
 a3-f7-literal	RUN	c	
-a3-f7-err-literal-obligation	RUN	c	
+a3-f7-err-literal-obligation	RUN	js+c	
 a3-f8-closed-annotation	RUN	js+c	
 a3-f8-err-let-div-two-types	REJECT	NO ATTACHED FUNCTION	Use (//) for integers
 sized-bound-int8	RUN	c	
@@ -152,9 +152,9 @@ sized-local-type	RUN	js+c
 sized-local-module	RUN	js+c	
 sized-misc	RUN	c	
 sized-package-module	RUN	js+c	
-a3-sort-compare	RUN	c	
-a3-sortby-compare	RUN	c	
-a3-sortwith-compare	RUN	c	
+a3-sort-compare	RUN	js+c	
+a3-sortby-compare	RUN	js+c	
+a3-sortwith-compare	RUN	js+c	
 package-own-vector-sort	RUN	js+c	
 package-exposed-vector-sort	RUN	js+c	
 a3-sort-sized	RUN	c	
@@ -171,10 +171,10 @@ g70-open-alias	RUN	js+c
 g70-opaque-alias	RUN	js+c	
 g70-open-alias-exp-type	RUN	js+c	
 g70-opaque-alias-exp-type	RUN	js+c	
-g70-open-constraint	RUN	c	
-g70-opaque-constraint	RUN	c	
-g70-open-flow	RUN	c	
-g70-opaque-flow	RUN	c	
+g70-open-constraint	RUN	js+c	
+g70-opaque-constraint	RUN	js+c	
+g70-open-flow	RUN	js+c	
+g70-opaque-flow	RUN	js+c	
 g70-open-reexport-qual	RUN	js+c	
 g70-opaque-reexport-qual	RUN	js+c	
 g70-open-reexport-alias-name	REJECT	NAMING ERROR	Cash.add
@@ -197,13 +197,13 @@ g70-private-type-call	REJECT	NAMING ERROR	Finance.Money.toInt
 g70-private-type-flow	REJECT	NO ATTACHED FUNCTION	has no attached functions that I can see here
 g70-elm-opaque	RUN	js+c	
 # G71: inference of member constraints and local definitions, what the compiler does today (cases written by g71gen.py, results in g71expect.py; report docs/attach/G71-INFERENCE.md)
-g71-q1-nosig-qualified	RUN	c	
-g71-q1-nosig-bare-member	RUN	c	
-g71-q1-nosig-call	RUN	c	
-g71-q1-nosig-call-one-use	RUN	c	
+g71-q1-nosig-qualified	RUN	js+c	
+g71-q1-nosig-bare-member	RUN	js+c	
+g71-q1-nosig-call	RUN	js+c	
+g71-q1-nosig-call-one-use	RUN	js+c	
 g71-q1-nosig-lt	RUN	c	
 g71-q1-nosig-compare	RUN	c	
-g71-q1-nosig-eq	RUN	c	
+g71-q1-nosig-eq	RUN	js+c	
 g71-q1-nosig-plus	RUN	c	
 g71-q1-nosig-plus-money	REJECTC	TYPE MISMATCH	It is missing: `sub`, `mul`
 g71-q2-missing-all	REJECTC	INCOMPLETE TYPE ANNOTATION	a has add : a -> a -> a
@@ -211,54 +211,54 @@ g71-q2-missing-all-call	REJECTC	INCOMPLETE TYPE ANNOTATION	a has add : a -> a ->
 g71-q2-missing-one	REJECTC	INCOMPLETE TYPE ANNOTATION	a has zero : a
 g71-q2-missing-compare	REJECTC	INCOMPLETE TYPE ANNOTATION	a has compare : a -> a -> Order
 g71-q2-lt-plain-var	REJECTC	TYPE MISMATCH	specifically wants a `comparable`
-g71-q3-let-once	RUN	c	
-g71-q3-let-twice-one-type	RUN	c	
-g71-q3-let-two-types	RUN	c	
+g71-q3-let-once	RUN	js+c	
+g71-q3-let-twice-one-type	RUN	js+c	
+g71-q3-let-two-types	RUN	js+c	
 g71-q3-let-two-types-elm	RUN	js+c	
 g71-q3-lifted-two-types	RUN	js+c	
-g71-q3-lifted-nosig	RUN	c	
-g71-q4-two-locals-bare	RUN	c	
-g71-q4-two-locals-call	RUN	c	
-g71-q4-two-locals-concrete	RUN	c	
-g71-q4-two-locals-nosig	RUN	c	
-g71-q4-two-locals-nosig-pinned	RUN	c	
-g71-q4-lifted-one	RUN	c	
-g71-q5-capture	RUN	c	
+g71-q3-lifted-nosig	RUN	js+c	
+g71-q4-two-locals-bare	RUN	js+c	
+g71-q4-two-locals-call	RUN	js+c	
+g71-q4-two-locals-concrete	RUN	js+c	
+g71-q4-two-locals-nosig	RUN	js+c	
+g71-q4-two-locals-nosig-pinned	RUN	js+c	
+g71-q4-lifted-one	RUN	js+c	
+g71-q5-capture	RUN	js+c	
 g71-q5-capture-call	RUN	js+c	
-g71-q5-capture-concrete	RUN	c	
+g71-q5-capture-concrete	RUN	js+c	
 g71-q5-lifted	RUN	js+c	
-g71-q7-div-float	RUN	c	
-g71-q7-div-two	RUN	c	
-g71-q7-idiv-two	RUN	c	
-g71-q7-modby-two	RUN	c	
-g71-q7-plus-two	RUN	c	
-g71-q7-compare-two	RUN	c	
-g71-q7-lt-two	RUN	c	
-g71-q7-idiv-int	RUN	c	
-g71-q7-idiv-typed-int	RUN	c	
-g71-q7-modby-int	RUN	c	
+g71-q7-div-float	RUN	js+c	
+g71-q7-div-two	RUN	js+c	
+g71-q7-idiv-two	RUN	js+c	
+g71-q7-modby-two	RUN	js+c	
+g71-q7-plus-two	RUN	js+c	
+g71-q7-compare-two	RUN	js+c	
+g71-q7-lt-two	RUN	js+c	
+g71-q7-idiv-int	RUN	js+c	
+g71-q7-idiv-typed-int	RUN	js+c	
+g71-q7-modby-int	RUN	js+c	
 g71-q7-idiv-lifted-sig	RUN	c	
 g71-q7-idiv-lifted-sig-typed	RUN	c	
 g71-q7-idiv-lifted-nosig	RUN	c	
-g71-q7-div-cash-only	RUN	c	
+g71-q7-div-cash-only	RUN	js+c	
 g71-elm-nosig-bundles	RUN	js+c	
 g71-elm-let-ops	RUN	js+c	
 g71-elm-lt-plain-var	REJECTC	TYPE MISMATCH	specifically wants a `comparable`
-g71-b3-repro	RUN	c	
-g71-b3-nolet	RUN	c	
-g71-b3-same-type	RUN	c	
-g71-b4-let	RUN	c	
-g71-b4-pipe	RUN	c	
-g71-b4-two-bindings	RUN	c	
-g71-b4-nolet	RUN	c	
-g71-b3-module-use	RUN	c	
-g71-b3-module-nouse	RUN	c	
+g71-b3-repro	RUN	js+c	
+g71-b3-nolet	RUN	js+c	
+g71-b3-same-type	RUN	js+c	
+g71-b4-let	RUN	js+c	
+g71-b4-pipe	RUN	js+c	
+g71-b4-two-bindings	RUN	js+c	
+g71-b4-nolet	RUN	js+c	
+g71-b3-module-use	RUN	js+c	
+g71-b3-module-nouse	RUN	js+c	
 a3b-eq-builtin	RUN	c	
 a3b-eq-unions	RUN	c	
 a3b-eq-vector	RUN	c	
 a3b-ci-keys	RUN	c	
 a3b-cmp	RUN	c	
-a3b-member-forms	RUN	c	
+a3b-member-forms	RUN	js+c	
 a3b-imported	RUN	c	
 a3b-word64	RUN	c	
 a3b-fromfloat-user	RUN	js+c	
@@ -269,73 +269,73 @@ a3b-err-fromfloat-shape	REJECT	OPERATOR FUNCTION WITH THE WRONG TYPE	fromFloat :
 a3b-err-float-literal-elm	REJECT	TYPE MISMATCH	
 a3b-js-fromfloat	RUN	js+c	
 # A5a (a5agen.py): inference of requirements, let generalization, defaulting, the monomorphism restriction
-a5a-top-infer-two-types	RUN	c	
-a5a-top-infer-recursive	RUN	c	
-a5a-cross-module	RUN	c	
-a5a-js-inferred	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.half (no type annotation
-a5a-subject-decides	RUN	c	
-a5a-b2-chain	RUN	c	
-a5a-b4-held-generic	RUN	c	
-a5a-let-two-types	RUN	c	
-a5a-let-outer-determined	RUN	c	
-a5a-let-lambda	RUN	c	
-a5a-let-rem-two	RUN	c	
-a5a-div-two-customs	RUN	c	
+a5a-top-infer-two-types	RUN	js+c	
+a5a-top-infer-recursive	RUN	js+c	
+a5a-cross-module	RUN	js+c	
+a5a-js-inferred	RUN	js+c
+a5a-subject-decides	RUN	js+c	
+a5a-b2-chain	RUN	js+c	
+a5a-b4-held-generic	RUN	js+c	
+a5a-let-two-types	RUN	js+c	
+a5a-let-outer-determined	RUN	js+c	
+a5a-let-lambda	RUN	js+c	
+a5a-let-rem-two	RUN	js+c	
+a5a-div-two-customs	RUN	js+c	
 a5a-mr-let-value	REJECTC	TYPE MISMATCH	But `f` needs the 2nd argument to be:
 a5a-mr-top-value	REJECTC	INCOMPLETE TYPE ANNOTATION	pl : a -> a -> a
-a5a-default-top-value	RUN	c	
+a5a-default-top-value	RUN	js+c	
 a5a-undetermined-error	REJECTC	AMBIGUOUS TYPE	zero
 a5a-float-literal	RUN	c	
 a5a-rule1-poly-member	REJECTC	ATTACHED FUNCTION MISMATCH	pick
 # A5b (a5bgen.py): bare names of attached functions (selectors)
-a5b-bare-inferred	RUN	c	
-a5b-let-two-types	RUN	c	
-a5b-value-typed	RUN	c	
-a5b-default-literal	RUN	c	
-a5b-fromint	RUN	c	
+a5b-bare-inferred	RUN	js+c	
+a5b-let-two-types	RUN	js+c	
+a5b-value-typed	RUN	js+c	
+a5b-default-literal	RUN	js+c	
+a5b-fromint	RUN	js+c	
 a5b-mr-let-value	REJECTC	TYPE MISMATCH	But `f` needs the 2nd argument to be:
-a5b-subject-decides	RUN	c	
-a5b-parameterized	RUN	c	
+a5b-subject-decides	RUN	js+c	
+a5b-parameterized	RUN	js+c	
 a5b-shapes-differ	REJECT	NAMING ERROR	I cannot find a `scale` variable
 a5b-poly-member	REJECTC	ATTACHED FUNCTION MISMATCH	pick
 a5b-typo	REJECT	NAMING ERROR	I cannot find a `ad` variable
 a5b-no-type-has-it	REJECT	NAMING ERROR	I cannot find a `mul` variable
 a5b-not-named	REJECT	NAMING ERROR	I cannot find a `add` variable
 a5b-elm-naming	REJECT	NAMING ERROR	I cannot find a `add` variable
-a5b-import-exposing	RUN	c	
-a5b-import-qualified	RUN	c	
-a5b-import-opaque	RUN	c	
-a5b-cross-module	RUN	c	
+a5b-import-exposing	RUN	js+c	
+a5b-import-qualified	RUN	js+c	
+a5b-import-opaque	RUN	js+c	
+a5b-cross-module	RUN	js+c	
 a5b-sized	RUN	c	
-a5b-shadow-top	RUN	c	
-a5b-shadow-local	RUN	c	
-a5b-js-refused	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	the attached function `add` by its bare name
+a5b-shadow-top	RUN	js+c	
+a5b-shadow-local	RUN	js+c	
+a5b-js-refused	RUN	js+c
 # A5f (a5fgen.py): the fixes of the A5a review (M1, M2, B1, B2)
 a5f-m1-builtin-append	REJECTC	OPERATOR FUNCTION WITH THE WRONG TYPE	a has append : a -> a -> a
 a5f-m1-builtin-inferred	REJECTC	OPERATOR FUNCTION WITH THE WRONG TYPE	a has compare : a -> a -> Order
 a5f-m1-builtin-written	REJECTC	OPERATOR FUNCTION WITH THE WRONG TYPE	a has compare : a -> a -> Order
 a5f-m1-float32	REJECTC	OPERATOR FUNCTION WITH THE WRONG TYPE	a has fromInt : Int -> a
-a5f-m1-append-ok	RUN	c	
+a5f-m1-append-ok	RUN	js+c	
 a5f-m1-float32-ok	RUN	c	
 a5f-m2-recursive-ambiguous	REJECTC	AMBIGUOUS TYPE	call each other
 a5f-m2-recursive-todo	REJECTC	AMBIGUOUS TYPE	call each other
-a5f-b1-let	RUN	c	
-a5f-b1-let-after	RUN	c	
-a5f-b1-let-swapped	RUN	c	
-a5f-b1-let-renamed	RUN	c	
-a5f-b2-deep-9	RUN	c	
-a5f-b2-deep-12	RUN	c	
-a5f-b2-deep-30	RUN	c	
+a5f-b1-let	RUN	js+c	
+a5f-b1-let-after	RUN	js+c	
+a5f-b1-let-swapped	RUN	js+c	
+a5f-b1-let-renamed	RUN	js+c	
+a5f-b2-deep-9	RUN	js+c	
+a5f-b2-deep-12	RUN	js+c	
+a5f-b2-deep-30	RUN	js+c	
 # A5c (a5cgen.py): the built-in zero, the texts of the messages
-a5c-zero-int	RUN	c	
-a5c-zero-float	RUN	c	
+a5c-zero-int	RUN	js+c	
+a5c-zero-float	RUN	js+c	
 a5c-zero-sized	RUN	c	
-a5c-zero-selector	RUN	c	
-a5c-zero-own-wins	RUN	c	
+a5c-zero-selector	RUN	js+c	
+a5c-zero-own-wins	RUN	js+c	
 a5c-zero-neither	REJECTC	NO ATTACHED FUNCTION	needs `T` to have an attached `zero` function
-a5c-js-idiv	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	give it one such as `h : Int -> Int`
-a5c-js-let	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	give it one such as `f : a -> ( Int, a )`
-a5c-js-neutral	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	give it one that names the types it is used at
+a5c-js-idiv	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.h (a `number`, `comparable` or `appendable` type variable of it at a custom type
+a5c-js-let	RUN	js+c
+a5c-js-neutral	RUN	js+c
 a5c-mr-hint	REJECTC	TYPE MISMATCH	`g` in `f` is a value, not a function
 a5c-l6-hint	REJECTC	TYPE MISMATCH	Or keep `a` and say that it can be compared
 a5c-incomplete-one-type	REJECTC	INCOMPLETE TYPE ANNOTATION	If you mean the one of `Money`, write `Money.zero`.
@@ -404,5 +404,9 @@ jsd1-js-letpoly	RUN	js+c
 jsd1-js-rule2	RUN	js+c	
 jsd1-js-max	RUN	js+c	
 jsd1-js-literal	RUN	js+c	
-jsd2-js-letpoly-two	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main: operators on custom types
-jsd2-js-container	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.largest (its members are not known
+jsd2-js-letpoly-two	RUN	js+c
+jsd2-js-container	RUN	js+c
+
+jsd3-js-eq-member	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq`, but on JavaScript List.member compares
+jsd3-js-eq-poly	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq`, but on JavaScript Main.twice compares
+jsd3-js-eq-union	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	`==` at Main.Wrap, which holds Main.Name (a type with its own `eq`) in a type without one

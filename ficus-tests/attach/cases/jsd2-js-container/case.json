@@ -1,1 +1,3 @@
-{"desc": "JS-d2: a constrained function called at List a inside a constrained function (compare of a container holding a type variable, JS-d3) stays refused, naming the callee"}
+{
+ "desc": "JS-d2, JS-d3: a constrained function called at List a inside a constrained function runs on JavaScript (compare of a list through the parameter, scope 2)"
+}

@@ -34,6 +34,7 @@ import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.JsElab as JsElab
+import qualified Ficus.JsEqCheck as JsEqCheck
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.ManagerOrder as ManagerOrder
 import qualified Build
@@ -77,6 +78,7 @@ debug stuff details (Build.Artifacts pkg ifaces roots modules) =
       objects <- finalizeObjects loading
       checkForExterns pkg objects roots
       checkForConstraints objects
+      checkForEq pkg objects roots
       let mode = Mode.Dev (Just types)
       let graph = objectsToGlobalGraph objects
       let mains = gatherMains pkg objects roots
@@ -88,6 +90,7 @@ dev stuff details (Build.Artifacts pkg _ roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
       checkForExterns pkg objects roots
       checkForConstraints objects
+      checkForEq pkg objects roots
       let mode = Mode.Dev Nothing
       let graph = objectsToGlobalGraph objects
       let mains = gatherMains pkg objects roots
@@ -100,6 +103,7 @@ prod stuff details (Build.Artifacts pkg _ roots modules) =
       checkForDebugUses objects
       checkForExterns pkg objects roots
       checkForConstraints objects
+      checkForEq pkg objects roots
       let graph = objectsToGlobalGraph objects
       let mode = Mode.Prod (Mode.shortenFieldNames graph)
       let mains = gatherMains pkg objects roots
@@ -248,16 +252,26 @@ checkForConstraints (Objects (Opt.GlobalGraph foreignNodes _) locals) =
       | Selectors.isAttachedHome (globalHome global) = "the attached function `" ++ N.toChars name ++ "` by its bare name"
       | name == Constraints.customOperators = Module.toChars home ++ ": operators on custom types (`+`, `<`, `==`, ...)"
       | JsElab.isRefusal name = JsElab.refusalText name
-      -- Ficus (A5a, D6): an inferred `where`
+      -- Ficus (A5a, D6): an inferred `where` that the elaboration (JS-d3, rule 5) did not give its hidden parameters
       | Constraints.splitInferredMarker name /= Nothing =
           let def = maybe name id (Constraints.splitInferredMarker name) in
-          Module.toChars home ++ "." ++ Members.displayName def ++ " (no type annotation: "
-            ++ (case Constraints.inferredSuggestion name of
-                  -- (A5c, review B3) the type the solver would default it to
-                  Just text -> "give it one such as `" ++ Members.displayName def ++ " : " ++ text ++ "`"
-                  Nothing -> "give it one that names the types it is used at")
-            ++ " to compile it to JavaScript)"
+          Module.toChars home ++ "." ++ Members.displayName def ++ " (no type annotation, and the attached functions it needs"
+            ++ " are not known: if the program compiles to C, please report it as a compiler bug)"
       | otherwise = Module.toChars home ++ "." ++ Members.displayName name
+
+
+
+-- Ficus (JS-d3, scope 5): a type with its own `eq` that reaches a function comparing at a type variable with Elm's
+-- structural `==` (List.member, a polymorphic `==`): Ficus.JsEqCheck over the facts of the elaborated modules
+checkForEq :: Pkg.Name -> Objects -> NE.List Build.Root -> Task ()
+checkForEq pkg objects@(Objects (Opt.GlobalGraph foreignNodes _) locals) roots =
+  let
+    nodes = Map.unions (foreignNodes : map (\(Opt.LocalGraph _ ns _) -> ns) (Map.elems locals))
+    mains = [ Opt.Global home (N.fromString (S.fromChars "main")) | home <- Map.keys (gatherMains pkg objects roots) ]
+  in
+  case JsEqCheck.check nodes mains JsElab.stampName of
+    [] -> return ()
+    refusals -> Task.throw (Exit.GenerateConstrainedFunctions (List.sort refusals))
 
 
 
