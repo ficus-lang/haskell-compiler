@@ -17,7 +17,7 @@ SP_REPO=$R; . $R/ficus-tests/safepath.sh     # R1 gates: SAFE = $FICUS_SAFE, $R/
 B=$W/bin/${BIN:-elmficN1}; G=$S/gates; mkdir -p $G; cd $W
 cleanup() {
   if [ -n "$KEEP" ]; then echo "KEEP=1: $S kept ($(du -sh $S | cut -f1))"; return; fi
-  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_*
+  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em
   [ -n "$OWN" ] && rmdir "$S" 2>/dev/null
   echo "cleaned: $S"
 }
@@ -30,6 +30,8 @@ step attach;   python3 $R/ficus-tests/attach/attach.py --elm $B --rc > $G/attach
 step derive;   python3 $R/ficus-tests/derive/derive.py --elm $B -j 2 > $G/derive.txt 2>&1; tail -1 $G/derive.txt     # A4b: the derive matrix of A4a, with the rows A4b changed (expected: 57 cases, 0 differ; A4c: c-enum-use, c-tostring-use run)
 step p1;       python3 $R/ficus-tests/p1/run.py --elm $B > $G/p1.txt 2>&1; tail -1 $G/p1.txt     # P1: extensible-record fields of custom types and derive over them (M2 lifted), Elm twins, --no-rc and --rc ASan+UBSan live 0 (expected: p1: 13 cases, 0 failed)
 step ffi;      TMPDIR=$S python3 $R/ficus-tests/ffi/run.py --elm $B -j 4 > $G/ffi.txt 2>&1; tail -1 $G/ffi.txt     # FFI-a1 (docs/FFI-DESIGN.md D1-D4, D9, D12): pure externs in .fic modules, fixture shim, --no-rc and --rc ASan+UBSan live 0, refusals, JS refusal, .elm report equal to elm0193 (expected: ffi: 25 cases, 0 failed)
+step listamb;  bash $R/ficus-tests/listamb/run.sh $B $(fresh la)/0.19.3 $S/la > $G/listamb.txt 2>&1 && sh $R/ficus-tests/listamb/elmid.sh $B $S/h_la/0.19.3 $S/laid >> $G/listamb.txt 2>&1; grep -E "^(listamb:|ok   elm-id|FAIL)" $G/listamb.txt     # listamb (E3 List.List fallback) and elm-mode: 8 cases against elm0193, e3plain (.elm) rejected as by elm0193, e3plainfic accepted; Cindiary/elm-id docs.json = elm0193 (expected: listamb: 8 cases, fail=0; ok elm-id)
+step elmmode;  bash $R/ficus-tests/elmmode/run.sh $B $(fresh em)/0.19.3 $S/em > $G/elmmode.txt 2>&1; tail -1 $G/elmmode.txt     # fix/elm-mode: D10 case 2225 accepted in .elm (JS = elm0193) and BAD TYPE ARGUMENT in .fic (top, let, union); Confidenceman02/elm-select docs.json = elm0193 (expected: elmmode: 7 cases, fail=0)
 step dx0;      BIN=$B REF=${DX0_REF:-$W/bin/elmficR1} bash $R/ficus-tests/dx0/run.sh > $G/dx0.txt 2>&1; tail -1 $G/dx0.txt     # DX0: ficus init / make --output=NAME / run / no C compiler, HTML and .c equal to elmficR1 (expected: dx0: 27 checks, 0 failed)
 step sized-fuzz; python3 $R/ficus-tests/sized/fuzz.py --elm $B --seeds 40 --first 1000 -j 2 > $G/sizedfuzz.txt 2>&1; tail -1 $G/sizedfuzz.txt     # SIZED: 40 seeds of the 200 (expected: 40 seeds, 0 differ)
 step stringdiff; TMPDIR=$S python3 $R/ficus-tests/stringdiff.py --elm $B --safe $SAFE --elm-home $(fresh sd) --seeds 6 --cases 300 --san > $G/stringdiff.txt 2>&1; tail -1 $G/stringdiff.txt

@@ -14,6 +14,7 @@
 -- type variable, which is checked where it is bound) and must not repeat a field.
 module Canonicalize.Kind
   ( checkTypes
+  , checkTypesFic
   )
   where
 
@@ -53,6 +54,7 @@ data State_ =
     { _cache :: Map.Map (ModuleName.Canonical, T.Name) (Map.Map T.Var Kind)
     , _kinds :: Map.Map T.Var Kind
     , _problems :: [Kind.Problem]   -- newest first
+    , _unmet :: Bool                -- check alias arguments against constrained parameters (case 2225; `.fic` only)
     }
 
 type M = State State_
@@ -64,13 +66,26 @@ type M = State State_
 
 -- | The first problem found in the types of one declaration (they share their type variables).
 checkTypes :: [Can.Type] -> Maybe Kind.Problem
-checkTypes types =
+checkTypes =
+  checkTypesWith False
+
+
+-- | Ficus (fix/elm-mode): the same check with the D10 case 2225 rule as well (an alias argument that cannot satisfy a
+-- constrained parameter such as `comparable` is BAD TYPE ARGUMENT). Elm 0.19.3 accepts such programs, so the rule
+-- holds only in `.fic` modules (Canonicalize.FicConstraintArgs).
+checkTypesFic :: [Can.Type] -> Maybe Kind.Problem
+checkTypesFic =
+  checkTypesWith True
+
+
+checkTypesWith :: Bool -> [Can.Type] -> Maybe Kind.Problem
+checkTypesWith unmet types =
   let
     run =
       do  forM_ types (walkType Map.empty)
           gets (\s -> case _problems s of [] -> Nothing ; ps -> Just (last ps))
   in
-  evalState run (State_ Map.empty Map.empty [])
+  evalState run (State_ Map.empty Map.empty [] unmet)
 
 
 -- WALK
@@ -119,10 +134,12 @@ walkType env tipe =
     Can.TAlias home name args (Can.Holey body) ->
       do  kinds <- paramKinds home name body
           let aliasEnv = Map.fromList [ (p, Arg env a) | (p, a) <- args ]
+          unmet <- gets _unmet
           forM_ args $ \(param@(T.Var _ constraint), arg) ->
-            do  let given = Type.iteratedDealias (resolve env arg)
-                when (not (satisfies constraint given)) $
-                  problem (Kind.UnmetConstraint name param given)
+            when unmet $
+              do  let given = Type.iteratedDealias (resolve env arg)
+                  when (not (satisfies constraint given)) $
+                    problem (Kind.UnmetConstraint name param given)
           forM_ args $ \(param, arg) ->
             case Map.lookup param kinds of
               Just (KRow fields) -> walkRow (Just (name, param)) (Map.map (resolve aliasEnv) fields) env arg

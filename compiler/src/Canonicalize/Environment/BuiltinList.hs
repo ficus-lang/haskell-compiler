@@ -1,6 +1,7 @@
 {-# LANGUAGE BangPatterns #-}
 module Canonicalize.Environment.BuiltinList
-  ( addQualifiedTypes
+  ( addListType
+  , addQualifiedTypes
   )
   where
 
@@ -14,9 +15,24 @@ module Canonicalize.Environment.BuiltinList
 import qualified Data.Map.Strict as Map
 
 import qualified AST.Prim.Module as Module
+import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified Canonicalize.Environment as Env
 import qualified Elm.ModuleName as ModuleName
+
+
+-- | Ficcus (track E3; `.fic` only since fix/elm-mode): the type info of an imported module with the built-in `List` added
+-- when the module is `List`, so that `List.List` / `L.List` name it. Elm 0.19.3 has no `List.List`, so a `.elm` module
+-- (fic False) gets the info unchanged and `List.List` is an unknown type there, as in elm0193.
+addListType
+  :: Bool
+  -> ModuleName.Canonical
+  -> Map.Map T.Name (Env.Type, Env.Exposed N.Name Env.Ctor)
+  -> Map.Map T.Name (Env.Type, Env.Exposed N.Name Env.Ctor)
+addListType fic home rawTypeInfo =
+  if fic && home == ModuleName.list
+  then Map.insert T.list (Env.Union 1 ModuleName.list, Map.empty) rawTypeInfo
+  else rawTypeInfo
 
 
 addQualifiedTypes
