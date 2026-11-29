@@ -33,6 +33,7 @@ import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified Ficus.Mono.Overlay as Overlay
+import qualified Ficus.JsElab as JsElab
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.ManagerOrder as ManagerOrder
 import qualified Build
@@ -208,7 +209,8 @@ checkForDebugUses (Objects _ locals) =
 -- Ficus (ATTACH A2): a constrained function (AST.Constraints) cannot be called from JavaScript yet
 checkForConstraints :: Objects -> Task ()
 checkForConstraints (Objects (Opt.GlobalGraph foreignNodes _) locals) =
-  case filter (not . jsOverlayOwn) (concatMap NitpickConstraints.constrainedNodes (foreignNodes : map (\(Opt.LocalGraph _ nodes _) -> nodes) (Map.elems locals))) of
+  -- (JS-d1) a constrained definition whose calls were all elaborated (Ficus.JsElab.allowed) is not refused
+  case filter (\g -> not (jsOverlayOwn g) && not (JsElab.allowed foreignNodes locals g)) (concatMap NitpickConstraints.constrainedNodes (foreignNodes : map (\(Opt.LocalGraph _ nodes _) -> nodes) (Map.elems locals))) of
     [] -> return ()
     globals ->
       -- Ficus (A4a): a type with a `derive` line has its own report
@@ -229,6 +231,7 @@ checkForConstraints (Objects (Opt.GlobalGraph foreignNodes _) locals) =
       -- Ficus (A5b): a selector
       | Selectors.isAttachedHome (globalHome global) = "the attached function `" ++ N.toChars name ++ "` by its bare name"
       | name == Constraints.customOperators = Module.toChars home ++ ": operators on custom types (`+`, `<`, `==`, ...)"
+      | JsElab.isRefusal name = JsElab.refusalText name
       -- Ficus (A5a, D6): an inferred `where`
       | Constraints.splitInferredMarker name /= Nothing =
           let def = maybe name id (Constraints.splitInferredMarker name) in

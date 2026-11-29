@@ -787,7 +787,7 @@ compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Loc
       let compiled =
             if typedOutput
               then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith ficPayloads pkg ifaces modul)
-              else fmap (\a -> (a, Nothing)) (Compile.compile pkg ifaces modul)
+              else fmap (\a -> (a, Nothing)) (Compile.compileJs pkg ifaces modul)     -- Ficus (JS-d1)
       compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed source modul compiled
 
 
