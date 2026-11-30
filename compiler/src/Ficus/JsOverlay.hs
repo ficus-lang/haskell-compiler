@@ -19,6 +19,7 @@ module Ficus.JsOverlay
 import qualified Data.Map as Map
 
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
 import Ficus.Mono.Embed (embedFiles)
 
@@ -44,7 +45,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64 ]
+  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ]
 
 
 byModule :: Map.Map String JsOverlay
@@ -181,4 +182,22 @@ float64 =
     , joRuntime = ""
     , joBefore = []
     , joKernels = []
+    }
+
+
+-- VECTOR (JS-c1: Ficus.JsVector, runtime/fic_vector.js)
+
+
+vector :: JsOverlay
+vector =
+  let (m, file, text, marker, rid, rt, before, ks) = JsVector.vectorRow in
+  JsOverlay
+    { joModule = m
+    , joFile = file
+    , joSource = text
+    , joMarker = Just marker
+    , joRuntimeId = rid
+    , joRuntime = rt
+    , joBefore = before
+    , joKernels = [ (k, Runtime e) | (k, e) <- ks ]
     }

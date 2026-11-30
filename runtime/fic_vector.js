@@ -1,0 +1,423 @@
+// Ficus JS-c1 (docs/JS-VECTOR-DESIGN.md sections 1 to 4): the built-in `Vector` (overlay/Vector.elm) on JavaScript, kind `any`.
+//
+// A vector is a HANDLE (_FicVec, one class, one shape). The newest version of a family is the ROOT: it holds the buffer `a` (here a plain
+// Array). Every other version has `a === null`, a link `p` to a newer handle of the same family and one undo entry: `i >= 0` with `x` the
+// old element at index i, or a BLOCK entry `i = -(start + 1)` with `x` an Array of the old slots from `start` (append). Every handle
+// keeps its own length `n`. Content(h) is the root's buffer with the entries along h, h.p, .. applied newest first, cut to h.n; it never
+// changes. Pointers run from old to new only, so an unreachable version and its entry are garbage.
+//
+// An update (set, swap, push, append) on the root stores in place: a new root handle takes the buffer and the old handle gets the entry
+// that undoes the store. An update or read of an old version first REROOTS it (iteratively: the buffer moves along the path, each step
+// swapping one entry and leaving the inverse entry behind). The root's budget `w` (max(64, n), one more per pushed element) pays for
+// rerooting; a reroot farther than the budget FLATTENS instead: the version gets a copy of the buffer with the path's entries applied
+// and becomes the root of a new family (the old family is untouched), so alternating reads of two distant versions stay amortized O(1)
+// per element copied.
+//
+// An `any` buffer is a JavaScript Array, which grows in place: push and append never start a new family (typed kinds, JS-c2, have a
+// capacity). A version of length 0 never stores into its buffer (push and append on it start a new family), so the shared `empty` is
+// never part of another family.
+//
+// Rules every kernel keeps (the reviewer's invariants of section 3): no kernel holds a buffer across a call into Elm code (callbacks may
+// touch any version of the same family and reroot it, so the buffer is fetched again after each call, `_FicVec_buf`); an update first
+// calls the Elm code it needs, then allocates, then only stores; sorts work on a copy. `==` and `Debug.toString` see the content only:
+// Elm's _Utils_eqHelp and _Debug_toAnsiString are wrapped below (as fic_sized.js wraps the printer for a bigint).
+
+function _FicVec(k, a, n, p, i, x, w)
+{
+	this.k = k;     // the kind (here always _FicVec_any)
+	this.a = a;     // the buffer (root) or null
+	this.n = n;     // this version's length
+	this.p = p;     // a newer handle (null on the root)
+	this.i = i;     // the undo entry: index, or -(start + 1) for a block
+	this.x = x;     // the old element, or an Array of old elements
+	this.w = w;     // the reroot budget (root only)
+}
+
+var _FicVec_any = { name: 'any' };
+
+function _FicVec_new(k, a, n)
+{
+	return new _FicVec(k, a, n, null, 0, undefined, n > 64 ? n : 64);
+}
+
+// the buffer of h, h made the root first; makes no call into Elm code
+function _FicVec_buf(h)
+{
+	return h.a !== null ? h.a : _FicVec_reroot(h);
+}
+
+function _FicVec_reroot(h)
+{
+	var path = [], r = h, d, a, j, c, t, s, xs, q;
+	while (r.a === null) { path.push(r); r = r.p; }
+	d = path.length;
+	a = r.a;
+	if (d > r.w)
+	{
+		// flatten: h becomes the root of a copy; older handles that link to h still read their content through it
+		a = a.slice();
+		for (j = d - 1; j >= 0; j--)
+		{
+			c = path[j];
+			if (c.i >= 0) { a[c.i] = c.x; }
+			else { s = -c.i - 1; xs = c.x; for (q = 0; q < xs.length; q++) { a[s + q] = xs[q]; } }
+		}
+		h.a = a; h.p = null; h.i = 0; h.x = undefined; h.w = a.length > 64 ? a.length : 64;
+		return a;
+	}
+	var w = r.w - d;
+	for (j = d - 1; j >= 0; j--)
+	{
+		// c.p === r: apply c's entry, r keeps the inverse one and links to c, the buffer moves to c
+		c = path[j];
+		if (c.i >= 0) { t = a[c.i]; a[c.i] = c.x; r.x = t; }
+		else { s = -c.i - 1; xs = c.x; for (q = 0; q < xs.length; q++) { t = a[s + q]; a[s + q] = xs[q]; xs[q] = t; } r.x = xs; }
+		r.i = c.i; r.p = c; r.a = null;
+		c.a = a; c.p = null; c.i = 0; c.x = undefined;
+		r = c;
+	}
+	h.w = w;
+	return a;
+}
+
+// the new version of the root v (buffer a) with x at index i (i <= v.n) and length n: allocate, then only stores
+function _FicVec_store(v, a, i, x, n)
+{
+	var r = new _FicVec(v.k, a, n, null, 0, undefined, v.w);
+	v.a = null; v.p = r; v.i = i; v.x = a[i];
+	a[i] = x;
+	return r;
+}
+
+// a copy of the content
+function _FicVec_content(v)
+{
+	return _FicVec_buf(v).slice(0, v.n);
+}
+
+// the index rule of Array.slice (fic_vector_index): a negative index counts from the end, both ends are clamped
+function _FicVec_index(i, len)
+{
+	if (i < 0) { i += len; return i < 0 ? 0 : i; }
+	return i > len ? len : i;
+}
+
+
+// POWERSORT (runtime/fic_sort.h fic_ps_sort_inl, the same comparisons in the same order): natural runs (a strictly descending one
+// reversed), extended to the minimum run by binary insertion, merged in the order of the boundary powers. Stable. `gt(x, y)` is true when
+// x > y strictly; it may call Elm code, so it sorts a private Array.
+
+function _FicVec_minrun(n)
+{
+	var r = 0;
+	while (n >= 64) { r |= n & 1; n = Math.floor(n / 2); }
+	return n + r;
+}
+
+function _FicVec_power(n, s1, e1, s2, e2)
+{
+	var nn = 2 * n, a = s1 + e1, b = s2 + e2, k = 0, da, db;
+	for (;;)
+	{
+		k++; a *= 2; b *= 2;
+		da = a >= nn; db = b >= nn;
+		if (da !== db) { return k; }
+		if (da) { a -= nn; b -= nn; }
+	}
+}
+
+function _FicVec_insertion(v, lo, start, hi, gt)
+{
+	for (var i = start; i < hi; i++)
+	{
+		var l = lo, r = i, tmp, m, q;
+		if (i > lo && !gt(v[i - 1], v[i])) { continue; }
+		tmp = v[i];
+		while (l < r) { m = l + Math.floor((r - l) / 2); if (gt(v[m], tmp)) { r = m; } else { l = m + 1; } }
+		for (q = i; q > l; q--) { v[q] = v[q - 1]; }
+		v[l] = tmp;
+	}
+}
+
+function _FicVec_extend(v, n, s, minrun, gt)
+{
+	var e = s + 1, lo, hi, t, end;
+	if (e < n)
+	{
+		if (gt(v[s], v[e]))
+		{
+			lo = s;
+			e++;
+			while (e < n && gt(v[e - 1], v[e])) { e++; }
+			hi = e - 1;
+			while (lo < hi) { t = v[lo]; v[lo] = v[hi]; v[hi] = t; lo++; hi--; }
+		}
+		else
+		{
+			e++;
+			while (e < n && !gt(v[e - 1], v[e])) { e++; }
+		}
+	}
+	if (e - s < minrun)
+	{
+		end = s + minrun;
+		if (end > n) { end = n; }
+		_FicVec_insertion(v, s, e, end, gt);
+		e = end;
+	}
+	return e;
+}
+
+function _FicVec_merge(v, lo, mid, hi, gt)
+{
+	var a = mid - lo, b = hi - mid, i, j, k, t, scr;
+	if (!gt(v[mid - 1], v[mid])) { return; }
+	if (a <= b)
+	{
+		scr = v.slice(lo, mid);
+		i = 0; j = mid; k = lo;
+		while (i < a && j < hi)
+		{
+			if (gt(scr[i], v[j])) { v[k] = v[j]; j++; }
+			else { v[k] = scr[i]; i++; }
+			k++;
+		}
+		while (i < a) { v[k++] = scr[i++]; }
+	}
+	else
+	{
+		scr = v.slice(mid, hi);
+		i = mid - 1; t = b - 1; k = hi - 1;
+		while (i >= lo && t >= 0)
+		{
+			if (gt(v[i], scr[t])) { v[k] = v[i]; i--; }
+			else { v[k] = scr[t]; t--; }
+			k--;
+		}
+		for (j = 0; j <= t; j++) { v[lo + j] = scr[j]; }
+	}
+}
+
+function _FicVec_powersort(v, gt)
+{
+	var n = v.length, sb = [], sp = [], b1, e1, b2, e2, p, minrun;
+	if (n < 2) { return; }
+	minrun = _FicVec_minrun(n);
+	b1 = 0;
+	e1 = _FicVec_extend(v, n, 0, minrun, gt);
+	while (e1 < n)
+	{
+		b2 = e1; e2 = _FicVec_extend(v, n, b2, minrun, gt);
+		p = _FicVec_power(n, b1, e1, b2, e2);
+		while (sp.length > 0 && sp[sp.length - 1] > p) { sp.pop(); _FicVec_merge(v, sb[sb.length - 1], b1, e1, gt); b1 = sb.pop(); }
+		sb.push(b1); sp.push(p);
+		b1 = b2; e1 = e2;
+	}
+	while (sb.length > 0) { sp.pop(); _FicVec_merge(v, sb[sb.length - 1], b1, e1, gt); b1 = sb.pop(); }
+}
+
+function _FicVec_gtCompare(x, y) { return _Utils_cmp(x, y) > 0; }
+
+function _FicVec_gtOrder(f) { return function(x, y) { return A2(f, x, y) === $elm$core$Basics$GT; }; }
+
+
+// THE KERNELS OF KIND `any` (Ficus.JsVector: one per kernel function of overlay/Vector.elm, and the Elm-written loops)
+
+var _FicVec_any_empty = _FicVec_new(_FicVec_any, [], 0);
+
+function _FicVec_any_withCapacity(n) { return _FicVec_new(_FicVec_any, [], 0); }
+
+function _FicVec_any_length(v) { return v.n; }
+
+function _FicVec_any_isEmpty(v) { return v.n === 0; }
+
+function _FicVec_any_singleton(x) { return _FicVec_new(_FicVec_any, [x], 1); }
+
+var _FicVec_any_unsafeGet = F2(function(i, v) { return _FicVec_buf(v)[i]; });
+
+var _FicVec_any_get = F2(function(i, v)
+{
+	return 0 <= i && i < v.n ? $elm$core$Maybe$Just(_FicVec_buf(v)[i]) : $elm$core$Maybe$Nothing;
+});
+
+function _FicVec_set(i, x, v)
+{
+	return 0 <= i && i < v.n ? _FicVec_store(v, _FicVec_buf(v), i, x, v.n) : v;
+}
+
+var _FicVec_any_set = F3(_FicVec_set);
+var _FicVec_any_unsafeSet = _FicVec_any_set;
+
+var _FicVec_any_update = F3(function(i, f, v)
+{
+	if (!(0 <= i && i < v.n)) { return v; }
+	var y = f(_FicVec_buf(v)[i]);
+	return _FicVec_set(i, y, v);
+});
+
+function _FicVec_swap(i, j, v)
+{
+	if (!(0 <= i && i < v.n && 0 <= j && j < v.n) || i === j) { return v; }
+	var a = _FicVec_buf(v), xi = a[i], xj = a[j];
+	return _FicVec_store(_FicVec_store(v, a, i, xj, v.n), a, j, xi, v.n);
+}
+
+var _FicVec_any_swap = F3(_FicVec_swap);
+var _FicVec_any_unsafeSwap = _FicVec_any_swap;
+
+var _FicVec_any_push = F2(function(x, v)
+{
+	if (v.n === 0) { return _FicVec_new(v.k, [x], 1); }
+	var r = _FicVec_store(v, _FicVec_buf(v), v.n, x, v.n + 1);
+	r.w++;
+	return r;
+});
+
+var _FicVec_any_append = F2(function(x, y)
+{
+	if (y.n === 0) { return x; }
+	var ys = _FicVec_content(y);              // first: x and y may be versions of one family
+	if (x.n === 0) { return _FicVec_new(x.k, ys, ys.length); }
+	var a = _FicVec_buf(x), n = x.n, m = ys.length, old = a.slice(n, n + m), q, r;
+	while (old.length < m) { old.push(undefined); }
+	r = new _FicVec(x.k, a, n + m, null, 0, undefined, x.w + m);
+	x.a = null; x.p = r; x.i = -n - 1; x.x = old;
+	for (q = 0; q < m; q++) { a[n + q] = ys[q]; }
+	return r;
+});
+
+var _FicVec_any_slice = F3(function(from, to, v)
+{
+	var n = v.n, s = _FicVec_index(from, n), e = _FicVec_index(to, n);
+	if (e < s) { e = s; }
+	return _FicVec_new(v.k, _FicVec_buf(v).slice(s, e), e - s);
+});
+
+function _FicVec_any_fromList(xs)
+{
+	var a = _List_toArray(xs);
+	return _FicVec_new(_FicVec_any, a, a.length);
+}
+
+function _FicVec_any_toList(v)
+{
+	var a = _FicVec_buf(v), out = _List_Nil;
+	for (var i = v.n - 1; i >= 0; i--) { out = _List_Cons(a[i], out); }
+	return out;
+}
+
+function _FicVec_any_toIndexedList(v)
+{
+	var a = _FicVec_buf(v), out = _List_Nil;
+	for (var i = v.n - 1; i >= 0; i--) { out = _List_Cons(_Utils_Tuple2(i, a[i]), out); }
+	return out;
+}
+
+var _FicVec_any_repeat = F2(function(n, x)
+{
+	var a = [];
+	for (var i = 0; i < n; i++) { a.push(x); }
+	return _FicVec_new(_FicVec_any, a, a.length);
+});
+
+var _FicVec_any_initialize = F2(function(n, f)
+{
+	var a = [];
+	for (var i = 0; i < n; i++) { a.push(f(i)); }
+	return _FicVec_new(_FicVec_any, a, a.length);
+});
+
+var _FicVec_any_map = F2(function(f, v)
+{
+	var n = v.n, out = [];
+	for (var i = 0; i < n; i++) { out.push(f(_FicVec_buf(v)[i])); }
+	return _FicVec_new(_FicVec_any, out, n);
+});
+
+var _FicVec_any_indexedMap = F2(function(f, v)
+{
+	var n = v.n, out = [];
+	for (var i = 0; i < n; i++) { out.push(A2(f, i, _FicVec_buf(v)[i])); }
+	return _FicVec_new(_FicVec_any, out, n);
+});
+
+var _FicVec_any_foldl = F3(function(f, acc, v)
+{
+	var n = v.n;
+	for (var i = 0; i < n; i++) { acc = A2(f, _FicVec_buf(v)[i], acc); }
+	return acc;
+});
+
+var _FicVec_any_foldr = F3(function(f, acc, v)
+{
+	for (var i = v.n - 1; i >= 0; i--) { acc = A2(f, _FicVec_buf(v)[i], acc); }
+	return acc;
+});
+
+// as Array.filter: the function is called from the last element to the first
+var _FicVec_any_filter = F2(function(f, v)
+{
+	var keep = [], x;
+	for (var i = v.n - 1; i >= 0; i--) { x = _FicVec_buf(v)[i]; if (f(x)) { keep.push(x); } }
+	keep.reverse();
+	return _FicVec_new(v.k, keep, keep.length);
+});
+
+function _FicVec_any_sort(v)
+{
+	if (v.n < 2) { return v; }
+	var a = _FicVec_content(v);
+	_FicVec_powersort(a, _FicVec_gtCompare);
+	return _FicVec_new(v.k, a, a.length);
+}
+
+var _FicVec_any_sortWith = F2(function(f, v)
+{
+	if (v.n < 2) { return v; }
+	var a = _FicVec_content(v);
+	_FicVec_powersort(a, _FicVec_gtOrder(f));
+	return _FicVec_new(v.k, a, a.length);
+});
+
+// the indices that sort the keys (stable)
+function _FicVec_any_sortPerm(v)
+{
+	var keys = _FicVec_content(v), idx = [];
+	for (var i = 0; i < keys.length; i++) { idx.push(i); }
+	_FicVec_powersort(idx, function(i, j) { return _Utils_cmp(keys[i], keys[j]) > 0; });
+	return _FicVec_new(_FicVec_any, idx, idx.length);
+}
+
+var _FicVec_any_sortIdx = _FicVec_any_sortWith;
+
+
+// `==` and Debug.toString see the content only. Function declarations are hoisted, so this holds wherever the Utils and Debug kernels
+// stand in the output; a wrapper calls the global again for the elements (a vector of vectors).
+if (typeof _Utils_eqHelp !== 'undefined')
+{
+	var _FicVec_eqElm = _Utils_eqHelp;
+	_Utils_eqHelp = function(x, y, depth, stack)
+	{
+		if (!(x instanceof _FicVec)) { return _FicVec_eqElm(x, y, depth, stack); }
+		if (x === y) { return true; }
+		if (x.n !== y.n) { return false; }
+		var xs = _FicVec_content(x);
+		for (var i = 0; i < xs.length; i++)
+		{
+			if (!_Utils_eqHelp(xs[i], _FicVec_buf(y)[i], depth + 1, stack)) { return false; }
+		}
+		return true;
+	};
+}
+
+if (typeof _Debug_toAnsiString !== 'undefined')
+{
+	var _FicVec_debugElm = _Debug_toAnsiString;
+	_Debug_toAnsiString = function(ansi, value)
+	{
+		if (!(value instanceof _FicVec)) { return _FicVec_debugElm(ansi, value); }
+		var xs = _FicVec_content(value), out = [];
+		for (var i = 0; i < xs.length; i++) { out.push(_Debug_toAnsiString(ansi, xs[i])); }
+		return _Debug_ctorColor(ansi, 'Vector') + _Debug_fadeColor(ansi, '.fromList') + ' [' + out.join(',') + ']';
+	};
+}

@@ -61,7 +61,7 @@ constraint-flow	RUN	js+c
 constraint-flow-package	RUN	js+c	
 constraint-arg-pattern	REJECT	TYPE MISMATCH	1st argument
 constraint-arg-count	REJECT	BAD TYPE ANNOTATION	can accept 1 argument
-package-imports-vector	RUN	c	
+package-imports-vector	RUN	js+c	
 constraint-ambiguous	RUN	js+c	
 constraint-ambiguous-subject	REJECT	UNUSED VARIABLE IN WHERE	mentions the type variable `b`
 constraint-var-in-type	RUN	js+c	
@@ -76,8 +76,8 @@ constraint-order-bad-pipe	REJECT	TYPE MISMATCH
 constraint-order-bad-two	REJECT	TYPE MISMATCH	
 constraint-top-nosig-hidden	RUN	js+c	
 package-own-vector	RUN	c+js	
-package-own-vector-mixed	RUN	c	
-package-vector-only	RUN	c	
+package-own-vector-mixed	RUN	js+c	
+package-vector-only	RUN	js+c	
 a3-money	RUN	c	
 a3-bigint	RUN	c	
 a3-keys	RUN	c	
@@ -410,3 +410,4 @@ jsd2-js-container	RUN	js+c
 jsd3-js-eq-member	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq`, but on JavaScript List.member compares
 jsd3-js-eq-poly	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq`, but on JavaScript Main.twice compares
 jsd3-js-eq-union	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	`==` at Main.Wrap, which holds Main.Name (a type with its own `eq`) in a type without one
+vector-js-ops	RUN	js+c	
