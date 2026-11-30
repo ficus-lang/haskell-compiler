@@ -45,7 +45,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64 ] ++ [ cli, console ]
+  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64 ] ++ [ cli, console, clock ]
 
 
 byModule :: Map.Map String JsOverlay
@@ -206,9 +206,15 @@ io m text externs =
 
 cli :: JsOverlay
 cli =
-  io "Cli" Io.cliSource [ "exit" ]
+  io "Cli" Io.cliSource [ "exit", "arguments", "programName", "getEnv", "environment" ]
 
 
 console :: JsOverlay
 console =
-  io "Console" Io.consoleSource [ "print", "eprint", "flush" ]
+  io "Console" Io.consoleSource [ "print", "eprint", "flush", "isTerminal" ]
+
+
+-- IO-b (IO-D13): Clock.monotonic
+clock :: JsOverlay
+clock =
+  io "Clock" Io.clockSource [ "monotonic" ]

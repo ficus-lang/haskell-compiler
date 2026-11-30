@@ -1,4 +1,4 @@
-module Console exposing (print, printLine, eprint, eprintLine, flush)
+module Console exposing (print, printLine, eprint, eprintLine, flush, Stream(..), isTerminal)
 
 {-| Ficus IO-a (docs/IO-DESIGN.md IO-D6, IO-D9, IO-D14): the standard output and error streams of a command line program. Every
 operation is a `Task`; run it in `Cli.program`'s task, or with `Task.perform` / `Task.attempt` from a worker's `init` or `update`.
@@ -9,6 +9,7 @@ Importable from `.fic` modules only.
     eprint      : the text on stderr (stdout is flushed first, so the two interleave as written)
     eprintLine  : the text and a newline on stderr
     flush       : write what stdout holds now
+    isTerminal  : the stream is a terminal (IO-b; C isatty, node tty.isatty)
 
 stdout is the stream of `Debug.log` (their order is kept); it is buffered (by line on a terminal, in blocks otherwise) and flushed
 before every wait of the program, before every write to stderr, by `flush` and at the end. A write to a closed pipe ends the program
@@ -48,12 +49,37 @@ flush =
 
 
 
+type Stream
+    = Stdin
+    | Stdout
+    | Stderr
+
+
+isTerminal : Stream -> Task x Bool
+isTerminal stream =
+    Task.mapError never
+        (isTerminalRaw
+            (case stream of
+                Stdin ->
+                    0
+
+                Stdout ->
+                    1
+
+                Stderr ->
+                    2
+            )
+        )
+
+
+
 -- EXTERNS (runtime/fic_io.h, runtime/fic_io.js)
 
 
 extern task "fic_io_print" printRaw : String -> Task Never ()
 extern task "fic_io_eprint" eprintRaw : String -> Task Never ()
 extern task "fic_io_flush" flushRaw : Task Never ()
+extern task "fic_io_is_terminal" isTerminalRaw : Int -> Task Never Bool
 
 
 {-| the marker of the overlay module (Ficus.JsOverlay)
