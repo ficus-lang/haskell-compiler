@@ -44,6 +44,8 @@ import qualified AST.Derive as Derive
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
+import qualified Ficus.Mono.CliProgram as CliProgram
+import qualified Ficus.Mono.Io as Io
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Prim.Module as Module
@@ -230,7 +232,8 @@ specialize modules marks =
         mainId = defIdOf (mmCtx m) (defKeyOf d)
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
-        final0 = execState (requestRoot mainId >>= \r0 -> drain >> workerPhase mainId >> managerPhase mainId >> return r0) start
+        -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Ficus.Mono.CliProgram) before those phases
+        final0 = execState (requestRoot mainId >>= \r0 -> drain >> unfoldCliMain r0 >> workerPhase mainId >> managerPhase mainId >> return r0) start
         root = Map.lookup (CKey mainId Nothing (Key [])) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
@@ -248,6 +251,15 @@ specialize modules marks =
                                        (sDerived final) (ownMembers unions tops))
         ([], Nothing) -> Left [ "internal: main was not requested" ]
         (errs, _) -> Left errs
+
+
+-- | IO-a (docs/IO-DESIGN.md IO-D1): `main` applied to a function whose body is a Platform.worker gets that worker (Ficus.Mono.CliProgram)
+unfoldCliMain :: CloneId -> SM ()
+unfoldCliMain root =
+  do  done <- gets sDone
+      case CliProgram.unfoldMain root done of
+        Left msg -> report msg
+        Right done' -> modify' (\st -> st { sDone = done' })
 
 
 -- | (A4b) the (member, type id) of the written `eq`, `compare` and `hash` members of the program (not the derived ones): the C
@@ -483,7 +495,8 @@ externDeclErrors :: [ModuleData] -> [String]
 externDeclErrors modules =
   [ msg | (_, what, m, d) <- decls, Just msg <- [check what m d] ]
   ++ [ what ++ ": the C symbol is reserved (" ++ why ++ "): choose another name, or give it a prefix of your own"
-     | (sym, what, _, _) <- decls, Just why <- [reservedSymbol sym] ]
+     | (sym, what, m, _) <- decls, Just why <- [reservedSymbol sym]
+     , not (Io.runtimeOwned sym [ defNameChars d' | d' <- mmDefs m ]) ]     -- IO-a: the externs of Cli and Console are the runtime's
   ++ dupErrors
   where
     -- in source order (module, then position), so that a clash names the first declaration

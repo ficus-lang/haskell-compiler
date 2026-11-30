@@ -38,6 +38,7 @@ import qualified Ficus.Mono.Marks as Marks
 import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.Mono.Io as Io
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.Print as Print
 import qualified Ficus.Mono.PortsHeader as PortsHeader
@@ -380,6 +381,7 @@ writeOverlay root =
       writeFile (dir FP.</> Overlay.bitwise64FileName) Overlay.bitwise64Source
       writeFile (dir FP.</> Overlay.vectorFileName) Overlay.vectorSource
       writeFile (dir FP.</> Conc.concFileName) Conc.concSource     -- T1a: the Concurrent module (Ficus.Mono.Concurrent)
+      mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Io.ioSources     -- IO-a: Cli and Console (Ficus.Mono.Io)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.sizedSources
       Flags.setExtraSrcDir (Just dir)
       -- the elm/parser overlay is a root module of the projects that depend on elm/parser

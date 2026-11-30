@@ -1,0 +1,21 @@
+module Main exposing (main)
+
+-- IO-a (IO-D3): many lines into a pipe whose reader stops after the first line: exit 141 quietly (C: SIGPIPE; node: EPIPE)
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+loop : Int -> Task String Int
+loop n =
+    if n > 200000 then
+        Task.succeed 0
+
+    else
+        Console.printLine ("line " ++ String.fromInt n) |> Task.andThen (\_ -> loop (n + 1))
+
+
+main : Cli.Program
+main =
+    Cli.program identity (loop 1)

@@ -21,6 +21,7 @@ import qualified Data.Map as Map
 import qualified Ficus.Mono.Concurrent as Conc
 import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
+import qualified Ficus.Mono.Io as Io
 import Ficus.Mono.Embed (embedFiles)
 
 
@@ -45,7 +46,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ]
+  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console ]
 
 
 byModule :: Map.Map String JsOverlay
@@ -201,3 +202,30 @@ vector =
     , joBefore = before
     , joKernels = [ (k, Runtime e) | (k, e) <- ks ]
     }
+
+-- IO-a (docs/IO-DESIGN.md IO-D14): the runtime owned modules Cli and Console (overlay/Cli.fic, overlay/Console.fic); their externs are
+-- the twins of runtime/fic_io.js, which needs the scheduler's kernels (reached through Task.succeed)
+
+
+io :: String -> String -> [String] -> JsOverlay
+io m text externs =
+  JsOverlay
+    { joModule = m
+    , joFile = m ++ ".fic"
+    , joSource = text
+    , joMarker = Just ("fic" ++ m ++ "Builtin")
+    , joRuntimeId = "fic_io.js"
+    , joRuntime = Io.ioJsRuntime
+    , joBefore = [ ("elm/core", "Task", "succeed") ]
+    , joKernels = [ (k ++ "Raw", Runtime ("_FicIo_" ++ k)) | k <- externs ]
+    }
+
+
+cli :: JsOverlay
+cli =
+  io "Cli" Io.cliSource [ "exit" ]
+
+
+console :: JsOverlay
+console =
+  io "Console" Io.consoleSource [ "print", "eprint", "flush" ]

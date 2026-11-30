@@ -1,0 +1,18 @@
+module Main exposing (main)
+
+-- IO-a: run succeeds with 0: exit code 0, the output flushed at the end
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+run : Task String Int
+run =
+    Console.print "no newline at the end"
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

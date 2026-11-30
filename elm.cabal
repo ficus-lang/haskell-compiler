@@ -6,6 +6,7 @@ extra-source-files:
     runtime/*.py
     runtime/*.js
     overlay/*.elm
+    overlay/*.fic
     core-packages/*/*/*.fic
 
 name: elm
@@ -208,6 +209,8 @@ executable ficus
         Ficus.Mono.Marks
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
+        Ficus.Mono.CliProgram
+        Ficus.Mono.Io
         Ficus.JsElab
         Ficus.JsEqCheck
         Ficus.ResolveTrace
