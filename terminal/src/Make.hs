@@ -120,8 +120,11 @@ type Task a = Task.Task Exit.Make a
 
 
 run :: [FilePath] -> Flags -> IO ()
-run paths flags@(Flags debug _ maybeOutput report _ _ _ ccFlag target) =
+run paths flags0@(Flags debug _ maybeOutput report _ _ _ ccFlag target0) =
   do  style <- getStyle report
+      -- W2: --output=NAME.wasm or NAME.mjs implies --target=wasm
+      let target = Wasm.impliedTarget target0 (case maybeOutput of { Just (Exe exe _) -> Just exe; _ -> Nothing })
+          flags = flags0 { _target = target }
       maybeRoot <- R.findRoot
       -- DX0: no C compiler is reported before anything is built
       -- W0: --target=wasm needs --output=NAME.wasm (and the reverse), and a usable wasi-sdk (Wasm.precheck)
@@ -345,7 +348,7 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
-                                              do  let compileExe = if wasm then Wasm.compile debug else Native.compile ccFlag debug
+                                              do  let compileExe = if wasm then Wasm.compile debug mainName else Native.compile ccFlag debug
                                                   compiled <- Task.io (compileExe target exe (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of
                                                     Left problem -> failWith [problem]
@@ -649,7 +652,8 @@ parseOutput name
   | hasExt ".c"    name = Just (FicC name)
   | hasExt ".types" name = Just (Types name)
   | hasExt ".mono" name = Just (Mono name)
-  | hasExt ".wasm" name = Just (Exe name True)     -- W0: a WASI command, with --target=wasm (Wasm.checkOutput)
+  | hasExt ".wasm" name = Just (Exe name True)     -- W0: a WASI command (implies --target=wasm: Wasm.impliedTarget)
+  | hasExt ".mjs" name  = Just (Exe name True)     -- W2: a WASM reactor and its JavaScript module (WasmReactor)
   | null (FP.takeExtension name) && not (null (FP.takeFileName name)) = Just (Exe name True)     -- DX0: no extension
   | otherwise           = Nothing
 

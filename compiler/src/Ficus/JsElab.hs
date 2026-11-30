@@ -83,6 +83,7 @@ import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified Ficus.JsEqCheck as EqCheck
+import qualified Ficus.JsVecElab as JsVecElab
 import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.ResolveTrace as ResolveTrace
 import qualified AST.Prim.Module as Module
@@ -738,6 +739,10 @@ classify env region home name scheme written inst =
           do  refuse ("the attached function `" ++ N.toChars name ++ "` by its bare name (no recorded type)")
               return Keep
 
+    -- (JS-c2) `Vector.sort` and `Vector.sortBy` of the overlay at an element (key) type Elm's `compare` does not order as C does
+    (_, Just i) | isVectorHome env home, N.toChars name `elem` ["sort", "sortBy"], Just t <- sortKey i, not (validFor "compare" t) ->
+      sortVia t
+
     -- (JS-d3, rule 5) an inferred scheme (A5a) is called as a written one: its definition got the hidden parameters
     -- (elabTop), or it keeps its marker and the program is refused
 
@@ -778,21 +783,7 @@ classify env region home name scheme written inst =
         -- `List.sortWith` with the member
         Just s | home == ModuleName.list, N.toChars name `elem` ["sort", "sortBy"], (R.KComparable, t) : more <- superBindings scheme s
                , all (R.eqT t . snd) more ->
-          do  c <- compareFn env region t
-              case c of
-                Just cmp ->
-                  do  counted
-                      a <- fresh
-                      b <- fresh
-                      let at = A.At region
-                          sortWith = at (Can.VarForeign ModuleName.list (fromChars "sortWith") dummy)
-                          var x = at (Can.VarLocal x)
-                          by f = at (Can.Lambda [at (Can.PVar a), at (Can.PVar b)] (at (Can.Call cmp [at (Can.Call f [var a]), at (Can.Call f [var b])])))
-                      return $
-                        if N.toChars name == "sort"
-                          then Prefix sortWith [cmp]
-                          else Builder 2 (\xs -> case xs of { [f, l] -> at (Can.Call sortWith [by f, l]); _ -> at Can.Unit })
-                Nothing -> superRefusal t
+          sortVia t
         Just s | (_, t) : _ <- filter (not . uncurry superOk) (superBindings scheme s) -> superRefusal t
         _ -> unresolved >> return Keep
 
@@ -802,6 +793,24 @@ classify env region home name scheme written inst =
       do  refuse (Module.toChars (ModuleName._module home) ++ "." ++ Members.displayName name ++ " (a `number`, `comparable` or"
                   ++ " `appendable` type variable of it at " ++ typeText t ++ ": JavaScript computes it with Elm's kernels, slice JS-e)")
           return Keep
+
+    -- `sort` and `sortBy` (of List, or of the overlay's Vector, JS-c2) at the element (or key) type `t`: `sortWith` with `compare` at t
+    sortVia t =
+      do  c <- compareFn env region t
+          case c of
+            Just cmp ->
+              do  counted
+                  a <- fresh
+                  b <- fresh
+                  let at = A.At region
+                      sortWith = at (Can.VarForeign home (fromChars "sortWith") dummy)
+                      var x = at (Can.VarLocal x)
+                      by f = at (Can.Lambda [at (Can.PVar a), at (Can.PVar b)] (at (Can.Call cmp [at (Can.Call f [var a]), at (Can.Call f [var b])])))
+                  return $
+                    if N.toChars name == "sort"
+                      then Prefix sortWith [cmp]
+                      else Builder 2 (\xs -> case xs of { [f, l] -> at (Can.Call sortWith [by f, l]); _ -> at Can.Unit })
+            Nothing -> superRefusal t
 
 
 -- | (JS-d3, A5a rule 3) the variables of a scheme that only its requirements have (`get2 : a -> d` with `a has f : a -> c`,
@@ -956,6 +965,11 @@ eqFn env region t0 =
                   | otherwise -> return Structural
 
         t'@(R.TCon h n args)
+          -- (JS-c2) a Vector: its elements in order, as a List (C's vectorEq: the lengths, then the elements)
+          | isVectorT env t', [e] <- args ->
+              container e $ \r ->
+                do  inner <- listEq r
+                    lambda2 (\x y -> call inner [call (core h "toList") [x], call (core h "toList") [y]])
           | not (builtinHead h n), hasMember env h n "eq" ->
               do  m <- customMember env t' h n "eq"
                   return (maybe (Cannot ("`==` at " ++ typeText t' ++ ": its `eq` needs members not known here")) EqFn m)
@@ -1072,14 +1086,44 @@ typeText t =
 
 -- | (JS-d3) the custom types of the module and of its imports
 unionsOf :: Map.Map Module.Name I.Interface -> Can.Module -> Unions
-unionsOf ifaces (Can.Module home _ _ _ unions _ _ _) =
+unionsOf ifaces modul@(Can.Module home _ _ _ unions _ _ _) =
   Map.fromList $
-    [ (Members.typeId home n, entry u) | (n, u) <- Map.toList unions ]
+    -- (JS-c2) the overlay's Vector, when the module sees it (isVectorT)
+    [ (vectorKey, ([Members.typeId vhome (T.nameFromString (S.fromChars "Vector"))], [])) | Just vhome <- [JsVecElab.overlayHome ifaces modul] ]
+    ++ [ (Members.typeId home n, entry u) | (n, u) <- Map.toList unions ]
     ++ [ (Members.typeId (ModuleName.Canonical (I._home iface) m) n, entry (unionOf u))
        | (m, iface) <- Map.toList ifaces, (n, u) <- Map.toList (I._unions iface) ]
   where
     entry (Can.Union vars alts _ _) = (map TV.varToChars vars, [ args | Can.Ctor _ _ _ args <- alts ])
     unionOf u = case u of { I.OpenUnion c -> c; I.ClosedUnion c -> c; I.PrivateUnion c -> c }
+
+
+-- | (JS-c2) the key of the overlay's Vector in Unions (not a type id: those have a module part)
+vectorKey :: String
+vectorKey =
+  "$vector"
+
+
+-- | (JS-c2) is the type the overlay's Vector? (`==` and `compare` through its elements, as C's vectorEq and vectorCmp)
+isVectorT :: Env -> R.TType -> Bool
+isVectorT env t =
+  case (R.strip t, Map.lookup vectorKey (_unions env)) of
+    (R.TCon h n [_], Just ([tid], _)) -> tid == Members.typeId h n
+    _ -> False
+
+
+isVectorHome :: Env -> ModuleName.Canonical -> Bool
+isVectorHome env home =
+  isVectorT env (R.TCon home (T.nameFromString (S.fromChars "Vector")) [R.TVar "a" R.KAny False])
+
+
+-- | (JS-c2) the type `Vector.sort` (its element) or `Vector.sortBy` (its key) compares, from the instance type
+sortKey :: R.TType -> Maybe R.TType
+sortKey i =
+  case R.strip i of
+    R.TFun f _ | R.TFun _ k <- R.strip f -> Just k
+    R.TFun v _ | R.TCon _ _ [e] <- R.strip v -> Just e
+    _ -> Nothing
 
 
 -- the `Basics` functions that stand for a member (AST.WellKnown.operatorMember) and the two the C overlay defines through
@@ -1101,7 +1145,7 @@ opHead env region _ member t =
     -- hidden parameter (JS-d3: `half x y = x / y` without a type annotation, A5a)
     memberHere m =
       case R.strip t of
-        t' | m == "compare", isContainer t' -> compareFn env region t'
+        t' | m == "compare", isContainer t' || isVectorT env t' -> compareFn env region t'
         t'@(R.TCon th tn _) -> customMember env t' th tn m
         t'@(R.TVar _ _ _) -> dictMember env m t'
         _ -> return Nothing
@@ -1201,6 +1245,17 @@ compareFn env region t0 =
                 Nothing -> return Nothing
         R.TPair a b -> tuple [a, b]
         R.TTriple a b c -> tuple [a, b, c]
+        -- (JS-c2) a Vector: as the List of its elements (C's vectorCmp: lexicographic, the shorter first); Elm's `compare` cannot
+        -- take the handle, so this is always a function
+        t'@(R.TCon th _ [e]) | isVectorT env t' ->
+          do  r <- go (R.TCon ModuleName.list (T.nameFromString (S.fromChars "List")) [e])
+              case r of
+                Nothing -> return Nothing
+                Just f ->
+                  do  x <- fresh
+                      y <- fresh
+                      let toList v = call (core th "toList") [var v]
+                      return (Just (Just (at (Can.Lambda [at (Can.PVar x), at (Can.PVar y)] (call (fromOrd f) [toList x, toList y])))))
         t'@(R.TCon th tn _) | not (builtinHead th tn) -> fmap (fmap Just) (customMember env t' th tn "compare")
         t'@(R.TVar _ _ _) -> fmap (fmap Just) (dictMember env "compare" t')
         _ -> return Nothing
@@ -1383,6 +1438,17 @@ memberAt env member t =
     R.TVar n _ True | Just local <- Map.lookup (takeWhile (/= '#') n, member) (_dicts env) ->
       do  traceChoice member (R.strip t) "dict"
           return (Just (A.At A.zero (Can.VarLocal local)))
+    -- (JS-c2) `compare` and `eq` on a Vector through its elements
+    t' | isVectorT env t', member == "compare" ->
+      do  r <- compareFn env A.zero t'
+          mapM_ (const (traceChoice member t' "builtin")) r
+          return r
+    t' | isVectorT env t', member == "eq" ->
+      do  r <- eqFn env A.zero t'
+          case r of
+            Structural -> traceChoice member t' "builtin" >> return (Just (A.At A.zero (basics "eq")))
+            EqFn f -> traceChoice member t' "builtin" >> return (Just f)
+            Cannot _ -> return Nothing
     t'@(R.TCon th tn _) | not (builtinHead th tn) ->
       do  r <- customMember env t' th tn member
           case r of

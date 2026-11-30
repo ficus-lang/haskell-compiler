@@ -62,8 +62,11 @@ typedef char fic_conc_router_layout[(offsetof(fic_router, proc) == offsetof(fic_
                                      && offsetof(fic_router, mgr) == offsetof(fic_conc_router, mgr)
                                      && sizeof(((fic_router *)0)->mgr) == sizeof(((fic_conc_router *)0)->mgr)) ? 1 : -1];
 
-/* the operation closures: { code, a, b, w } with nptr = 2 + (w is a reference) */
-typedef struct { fic_hdr h; const fic_code *code; fic_ref a; fic_ref b; fic_word w; } fic_conc_op;
+/* the operation closures: { code, a, b, r, w } with nptr = 2 + (w is a reference). W2: the generic walks read the references packed
+   after the code pointer (a, b, r); w is an 8 byte word, which on wasm32 is not where a third packed reference would be, so a reference
+   w is also kept in r (the same pointer, one count: the walks release r, the entries read w) */
+typedef struct { fic_hdr h; const fic_code *code; fic_ref a; fic_ref b; fic_ref r; fic_word w; } fic_conc_op;
+FIC_STATIC_ASSERT(offsetof(fic_conc_op, r) == offsetof(fic_conc_op, a) + 2 * sizeof(fic_ref), conc_op_packed);
 
 static fic_ref *fic_conc_reg; static size_t fic_conc_nreg, fic_conc_capreg, fic_conc_sweep_at = 64;
 static size_t fic_conc_n_spawned, fic_conc_n_sent, fic_conc_n_dropped;
@@ -247,7 +250,7 @@ static fic_cproc *fic_conc_record(uint32_t kind) {                  /* a new rec
 
 static fic_ref fic_conc_op_task(const fic_code *code, fic_ref a, fic_ref b, fic_word w, int wref) {   /* consumes a, b, w */
   fic_conc_op *o = (fic_conc_op *)fic_alloc(sizeof(fic_conc_op), FIC_TAG_CLOSURE, (uint16_t)(2 + (wref ? 1 : 0)));
-  o->code = code; o->a = a; o->b = b; o->w = w;
+  o->code = code; o->a = a; o->b = b; o->r = wref ? w.p : NULL; o->w = w;
   return fic_task_and_then(&o->h, fic_task_succeed(FIC_W_UNIT, 0));
 }
 #define FIC_CONC_OP(self) ((fic_conc_op *)(self))
@@ -270,7 +273,7 @@ static fic_word fic_conc_spawn_entry(fic_ref self, fic_word u) {
   (void)u;
   FIC_RC_DUP(o->a); fic_conc_set(&c->killedv, o->a);
   fin = (fic_conc_op *)fic_alloc(sizeof(fic_conc_op), FIC_TAG_CLOSURE, 2);
-  fin->code = &fic_conc_finish_code; FIC_RC_DUP(&c->h); fin->a = &c->h; fin->b = fic_none(); fin->w = FIC_W_UNIT;
+  fin->code = &fic_conc_finish_code; FIC_RC_DUP(&c->h); fin->a = &c->h; fin->b = fic_none(); fin->r = NULL; fin->w = FIC_W_UNIT;
   FIC_RC_DUP(o->b); FIC_RC_DUP(&c->h);
   root = fic_task_and_then(&fin->h, fic_task_and_then(o->b, fic_task_succeed(fic_w_p(&c->h), 1)));
   p = fic_proc_new(root);

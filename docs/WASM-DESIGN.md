@@ -1,4 +1,4 @@
-# WASM backend: design note (2026-11-29)
+# WASM backend: design note (2026-11-29, amended 2026-11-30)
 
 Scope: what it takes to turn the WASM spike (docs/WASM-SPIKE.md: the emitted C runs unchanged on wasm32-wasi, byte equal to
 Elm, 2.2 to 3 times native) into a backend that runs effects, ports and the DOM in a host that owns the event loop. Doc only;
@@ -241,12 +241,31 @@ Total about 12 sessions; W0 to W4 (5 sessions) give a usable WASI and embedding 
 - **Q2.** Shadow stack default 8 MB (engine limits bind first) rather than the spike's 64 MB, with a `--stack` option?
   *Recommend 8 MB.*
 - **Q3.** Port encoding: JSON text by default, raw path only for top level numeric `Vector`s, binary tree encoding deferred to
-  a measurement? *Recommend yes.*
+  a measurement? *Recommend yes.* **Decided otherwise (2026-11-30), see section 9.**
 - **Q4.** Allow jsdom (pinned, a dev dependency inside `ficus-tools/` only) for the DOM gate? *Recommend yes* over a hand
   written DOM model.
-- **Q5.** WASM runs T1a's ST mode only; T1c (M:N) refused on WASM until requested? *Recommend yes.*
+- **Q5.** WASM runs T1a's ST mode only; T1c (M:N) refused on WASM until requested? *Recommend yes.* **Decided (2026-11-30), see section 9.**
 - **Q6.** wasi-sdk pinned by version and found through `WASI_SDK_PATH`, never vendored in the repository? *Recommend yes.*
 - **Q7.** Event decoding through host handles (lazy field reads) rather than serializing a whitelist of event fields?
   *Recommend handles:* a whitelist breaks user decoders that read uncommon fields.
 - **Q8.** Overflow and other traps end the instance (Elm style crash) rather than trying to recover the last model?
   *Recommend end;* the runtime state after a trap is not trustworthy.
+
+## 9. Decisions since this note was written (2026-11-30)
+
+These override the recommendations above where they differ.
+
+- **Q3, port encoding (decided).** A numeric `Vector` *anywhere* in a port payload (not only at top level) reaches JS as a
+  typed array, copied out of linear memory. Incoming ports accept either a typed array or a plain JS array in those positions.
+  The wire encoding is JSON text plus vector attachments: the runtime prints the payload as JSON with a placeholder in each
+  vector position and passes the vectors' `(elem, ptr, len)` alongside; the shim parses the text and splices the typed arrays
+  into the placeholders (incoming: the reverse). Payloads typed `Json.Value` keep E3 D9 (plain JSON, no attachments). The
+  raw-vector bullets of section 2 are replaced by this rule; W3 implements it.
+- **Q5, threads (decided).** Single-threaded now (T1a ST mode only). Web Workers (and wasi-threads) later, when there is a user.
+- **JSON nesting limit.** 500 on wasm32 (the engine stack binds before the native limit); native keeps its limit.
+- **Target from the output name.** `--output=NAME.wasm` implies `--target=wasm`.
+- **Output kind from `main`.** Chosen after type checking, from the type of `main`: Browser programs or `Html` give
+  `index.html`; `Cli.program` gives a native executable (or `.wasm` with the WASM target); a plain worker gives `index.html`.
+  `--output` overrides the choice.
+- **Refused in browser programs.** `--debug`, `FileSystem`, `Cli` and stdin are compile errors in a program whose output is a
+  browser page.

@@ -26,6 +26,7 @@ import qualified Canonicalize.Module as Canonicalize
 import qualified Canonicalize.Mode as Mode
 import qualified Elm.Interface as I
 import qualified Ficus.JsElab as JsElab
+import qualified Ficus.JsVecElab as JsVecElab
 import qualified Elm.Package as Pkg
 import qualified Nitpick.PatternMatches as PatternMatches
 import qualified Optimize.Module as Optimize
@@ -106,12 +107,20 @@ compileJs mode pkg ifaces modul =
       let localizer = Localizer.fromModule modul
       let (annotations, objects@(Opt.LocalGraph _ nodes _)) = markCustomOperators localizer canonical annotations0 objects0
       let table = Members.toTable ifaces canonical
+      -- (JS-c2) a module that uses the overlay's Vector picks the element kind of each kernel use (Ficus.JsVecElab)
+      let vec = JsVecElab.needed ifaces canonical
       if not (JsElab.needed (NitpickConstraints.constrainedNodes nodes) table canonical)
-        then return (Artifacts canonical annotations objects)
+        then
+          if not vec then return (Artifacts canonical annotations objects) else
+            do  (_, typed) <- typeCheckTyped ifaces modul canonical
+                objectsV <- optimizeWith True modul annotations0 (JsVecElab.rewrite ifaces typed canonical)
+                let (_, objectsV1) = markCustomOperators localizer canonical annotations0 objectsV
+                return (Artifacts canonical annotations objectsV1)
         else
           do  (_, typed) <- typeCheckTyped ifaces modul canonical
               let result = JsElab.elaborate table (JsElab.unionsOf ifaces canonical) annotations0 typed canonical
-              objects1 <- optimizeWith True modul annotations0 (JsElab._module result)
+              let elaborated = if vec then JsVecElab.rewrite ifaces typed (JsElab._module result) else JsElab._module result
+              objects1 <- optimizeWith True modul annotations0 elaborated
               -- the flag of the solver stays when a use at a custom type was not elaborated, or when none was found
               -- (JS-d3) an unresolved use is refused also where the solver did not flag one (an operator at a variable of an
               -- inferred definition without the member: `x / y`)

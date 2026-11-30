@@ -30,6 +30,11 @@ TESTS = {
     "zone-regina": ("WmZone", dict(T, TZ="America/Regina"), "here and getZoneName, -06:00"),
     "zone-gmt5": ("WmZone", dict(T, TZ="Etc/GMT+5"), "here and getZoneName, Etc/GMT+5 (-05:00)"),
 }
+# goldens for the WASM reactor only (wasmports/run.py): the zone comes from the host's Intl, so a renamed zone gives ICU's name as in
+# Elm; native C gives the IANA name (audit section 5) and does not run these
+WASM_ONLY = {
+    "zone-kolkata": ("WmZone", dict(T, TZ="Asia/Kolkata"), "WASM: here and getZoneName from Intl, \"Asia/Calcutta\" as Elm under node"),
+}
 
 
 def run(cmd, **kw):
@@ -47,7 +52,7 @@ def goldens(a, cases):
     bad = 0
     built = {}
     for case in cases:
-        prog, env, _ = TESTS[case]
+        prog, env, _ = TESTS[case] if case in TESTS else WASM_ONLY[case]
         if prog not in built:
             shutil.copy(os.path.join(HERE, "src", prog + ".fic"), os.path.join(proj, "src", prog + ".elm"))
             js = os.path.join(tmp, prog + ".js")
@@ -119,7 +124,7 @@ def main():
     ap.add_argument("--only")
     a = ap.parse_args()
     cases = [n for n in TESTS if not a.only or n in a.only.split(",")]
-    bad = goldens(a, cases) if a.goldens else check(a, cases)
+    bad = goldens(a, cases + [n for n in WASM_ONLY if not a.only or n in a.only.split(",")]) if a.goldens else check(a, cases)
     print("webmisc: %d cases, %s" % (len(cases), "%d failures" % bad if bad else "all ok"))
     return 1 if bad else 0
 

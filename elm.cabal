@@ -82,6 +82,7 @@ executable ficus
         Native
         NativeFfi
         Wasm
+        WasmReactor
         Publish
         Repl
         Run
@@ -217,6 +218,7 @@ executable ficus
         Ficus.ResolveTrace
         Ficus.JsOverlay
         Ficus.JsVector
+        Ficus.JsVecElab
         Ficus.Mono.Layout
         Ficus.Mono.Free
         Ficus.Mono.Reuse

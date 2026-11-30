@@ -4,29 +4,45 @@
 -- overlay/Vector.elm, and the Elm-written loops whose callbacks may touch the vector they walk, go to the kind `any` kernels of
 -- runtime/fic_vector.js (version array handles). The rest (`sortBy`, `permute`, the member sorts) keep their Elm bodies on these kernels.
 -- The marker is the type's constructor `FicVectorBuiltin`, so a module `Vector` of the project is never redirected.
+--
+-- JS-c2 (sections 1 and 4): the typed element kinds. runtime/fic_vector_kind.js is a template instantiated once per kind (separate source
+-- text, so separate V8 feedback); an instance is a CHUNK that Generate.JavaScript emits once, after fic_vector.js, when the first kernel
+-- of that kind is reached (unreached kinds are not emitted). The kernels of a kind are the definitions `ficVec_<kind>_<name>` appended
+-- to the JavaScript copy of the overlay (the C overlay is unchanged), which Ficus.JsVecElab writes where the element type is known.
 module Ficus.JsVector
   ( vectorRow
+  , Chunk
+  , kindKernels
+  , kindName
+  , sizedKind
   )
   where
 
 
 import qualified Ficus.Mono.Overlay as Overlay
+import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Embed (embedFiles)
 
 
--- | (module, file, source, marker, runtime id, runtime text, globals emitted first, kernels: definition name and JavaScript expression)
-vectorRow :: (String, FilePath, String, String, String, String, [(String, String, String)], [(String, String)])
+-- | a runtime text emitted once before a kernel that needs it: id, text, globals emitted before it
+type Chunk = (String, String, [(String, String, String)])
+
+
+-- | (module, file, source, marker, runtime id, runtime text, globals emitted first, kernels: definition name, the chunks it needs and
+-- JavaScript expression)
+vectorRow :: (String, FilePath, String, String, String, String, [(String, String, String)], [(String, [Chunk], String)])
 vectorRow =
   ( "Vector"
   , Overlay.vectorFileName
-  , Overlay.vectorSource
+  , Overlay.vectorSource ++ kindDefinitions
   , Overlay.vectorMarker
   , "fic_vector.js"
   , vectorJsKernel
     -- Maybe (get), Order (sortWith), the Utils kernel (Basics.compare: _Utils_cmp, _Utils_eqHelp, _Utils_Tuple2), the List kernel
   , [ ("elm/core", "Maybe", "Just"), ("elm/core", "Maybe", "Nothing"), ("elm/core", "Basics", "GT")
     , ("elm/core", "Basics", "compare"), ("elm/core", "List", "cons") ]
-  , [ (k, "_FicVec_any_" ++ k) | k <- kernels ]
+  , [ (k, if k == "sortPerm" then [chunk "f64"] else [], "_FicVec_any_" ++ k) | k <- kernels ]
+    ++ [ (kindName kd k, [chunk kd], "_FicVec_" ++ kd ++ "_" ++ k) | (kd, _) <- kinds, k <- kindKernels ]
   )
 
 
@@ -40,3 +56,68 @@ kernels =
 vectorJsKernel :: String
 vectorJsKernel =
   $(embedFiles [ "runtime/fic_vector.js" ])
+
+
+
+-- KINDS (JS-c2)
+
+
+-- | the typed kinds and their buffers (section 1; `Bool` and `Char` stay `any`, Q4)
+kinds :: [(String, String)]
+kinds =
+  [ ("f64", "Float64Array"), ("f32", "Float32Array"), ("i8", "Int8Array"), ("i16", "Int16Array"), ("i32", "Int32Array")
+  , ("u8", "Uint8Array"), ("u16", "Uint16Array"), ("u32", "Uint32Array"), ("u64", "BigUint64Array") ]
+
+
+sizedKind :: Sized.Sized -> String
+sizedKind s =
+  case s of
+    Sized.I8 -> "i8"; Sized.I16 -> "i16"; Sized.I32 -> "i32"
+    Sized.U8 -> "u8"; Sized.U16 -> "u16"; Sized.U32 -> "u32"; Sized.U64 -> "u64"
+    Sized.F32 -> "f32"
+
+
+-- | the kernels that have a copy per kind (`length` and `isEmpty` read only the handle; `sortPerm` gives f64 whatever it sorts)
+kindKernels :: [String]
+kindKernels =
+  filter (`notElem` ["length", "isEmpty", "sortPerm"]) kernels
+
+
+-- | the definition of the overlay's JavaScript copy that stands for a kernel of a kind
+kindName :: String -> String -> String
+kindName kd k =
+  "ficVec_" ++ kd ++ "_" ++ k
+
+
+kindDefinitions :: String
+kindDefinitions =
+  "\n\n-- Ficus JS-c2: the kernels of each typed element kind (Ficus.JsVector, Ficus.JsVecElab); JavaScript copy only\n"
+  ++ concat [ "\n\n" ++ kindName kd k ++ " =\n    " ++ k ++ "\n" | (kd, _) <- kinds, k <- kindKernels ]
+
+
+-- | the instance of the template for a kind; Float32 elements print as C prints them (fic_sized.js, reached through Float32.toString)
+chunk :: String -> Chunk
+chunk kd =
+  ( "fic_vector_" ++ kd ++ ".js"
+  , instantiate (maybe (error ("Ficus.JsVector: no kind " ++ kd)) id (lookup kd kinds))
+  , if kd == "f32" then [ ("author/project", "Float32", "toString") ] else []
+  )
+  where
+    instantiate tname = subst tname vectorKindTemplate
+    subst tname text =
+      case text of
+        '$' : 'K' : rest -> kd ++ subst tname rest
+        '$' : 'T' : rest -> tname ++ subst tname rest
+        '$' : 'S' : 'H' : 'O' : 'W' : rest -> showOf ++ subst tname rest
+        c : rest -> c : subst tname rest
+        [] -> []
+    showOf =
+      case kd of
+        "f32" -> "function(ansi, x) { return _Debug_numberColor(ansi, _FicSized_f32ToString(x)); }"
+        "u64" -> "function(ansi, x) { return _Debug_numberColor(ansi, x + ''); }"
+        _ -> "null"
+
+
+vectorKindTemplate :: String
+vectorKindTemplate =
+  $(embedFiles [ "runtime/fic_vector_kind.js" ])
