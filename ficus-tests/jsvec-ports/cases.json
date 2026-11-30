@@ -248,7 +248,7 @@
    "id": "int-not-array",
    "port": "iInt",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT elements or an ARRAY"
   },
   {
    "id": "int-object",
@@ -257,7 +257,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT elements or an ARRAY"
   },
   {
    "id": "float-array",
@@ -333,7 +333,7 @@
    "id": "float-not-array",
    "port": "iFloat",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of FLOAT elements or an ARRAY"
   },
   {
    "id": "float-object",
@@ -342,7 +342,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of FLOAT elements or an ARRAY"
   },
   {
    "id": "i8-array",
@@ -418,7 +418,7 @@
    "id": "i8-not-array",
    "port": "iI8",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT8 elements or an ARRAY"
   },
   {
    "id": "i8-object",
@@ -427,7 +427,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT8 elements or an ARRAY"
   },
   {
    "id": "i16-array",
@@ -499,7 +499,7 @@
    "id": "i16-not-array",
    "port": "iI16",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT16 elements or an ARRAY"
   },
   {
    "id": "i16-object",
@@ -508,7 +508,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT16 elements or an ARRAY"
   },
   {
    "id": "i32-array",
@@ -580,7 +580,7 @@
    "id": "i32-not-array",
    "port": "iI32",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT32 elements or an ARRAY"
   },
   {
    "id": "i32-object",
@@ -589,7 +589,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of INT32 elements or an ARRAY"
   },
   {
    "id": "u8-array",
@@ -661,7 +661,7 @@
    "id": "u8-not-array",
    "port": "iU8",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of WORD8 elements or an ARRAY"
   },
   {
    "id": "u8-object",
@@ -670,7 +670,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of WORD8 elements or an ARRAY"
   },
   {
    "id": "u16-array",
@@ -742,7 +742,7 @@
    "id": "u16-not-array",
    "port": "iU16",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of WORD16 elements or an ARRAY"
   },
   {
    "id": "u16-object",
@@ -751,7 +751,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of WORD16 elements or an ARRAY"
   },
   {
    "id": "u32-array",
@@ -823,7 +823,7 @@
    "id": "u32-not-array",
    "port": "iU32",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of WORD32 elements or an ARRAY"
   },
   {
    "id": "u32-object",
@@ -832,7 +832,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of WORD32 elements or an ARRAY"
   },
   {
    "id": "f32-array",
@@ -904,7 +904,7 @@
    "id": "f32-not-array",
    "port": "iF32",
    "input": 5,
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of FLOAT32 elements or an ARRAY"
   },
   {
    "id": "f32-object",
@@ -913,7 +913,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting an ARRAY"
+   "error": "json: Expecting a raw vector of FLOAT32 elements or an ARRAY"
   },
   {
    "id": "f32-round",
@@ -1540,6 +1540,45 @@
    }
   },
   {
+   "id": "u64-not-array",
+   "port": "iU64",
+   "input": 5,
+   "error": "json: Expecting a raw vector of WORD64 elements or an ARRAY"
+  },
+  {
+   "id": "u64-object",
+   "port": "iU64",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a raw vector of WORD64 elements or an ARRAY"
+  },
+  {
+   "id": "bool-not-array",
+   "port": "iBool",
+   "input": true,
+   "error": "json: Expecting an ARRAY"
+  },
+  {
+   "id": "str-not-array",
+   "port": "iStr",
+   "input": "ab",
+   "error": "json: Expecting an ARRAY"
+  },
+  {
+   "id": "rec-not-array",
+   "port": "iRec",
+   "input": null,
+   "error": "json: Expecting an ARRAY"
+  },
+  {
+   "id": "mvec-not-array",
+   "port": "iMVec",
+   "input": 3,
+   "error": "json: oneOf(json: Expecting null | json: Expecting a raw vector of INT16 elements or an ARRAY)"
+  },
+  {
    "id": "bool",
    "port": "iBool",
    "input": [
@@ -1744,7 +1783,7 @@
     ],
     7
    ],
-   "error": "json[1]: Expecting an ARRAY"
+   "error": "json[1]: Expecting a raw vector of INT elements or an ARRAY"
   },
   {
    "id": "list",

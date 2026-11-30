@@ -138,11 +138,22 @@ vectorKernels :: [(String, [JsVector.Chunk], String)]
 vectorKernels =
   concat
     [ [ ("ficPortEncode_" ++ kd, [JsVector.kindChunk kd, portsChunk], "_FicPort_vecOut(" ++ ty ++ ")")
-      , ("ficPortDecode_" ++ kd, [JsVector.kindChunk kd, portsChunk], "_FicPort_vecIn(_FicVec_" ++ kd ++ ", " ++ ty ++ ")") ]
+      , ("ficPortDecode_" ++ kd, [JsVector.kindChunk kd, portsChunk], "_FicPort_vecIn(_FicVec_" ++ kd ++ ", " ++ ty ++ ", " ++ raw kd ++ ")") ]
     | (kd, ty) <- JsVector.kinds ]
-  ++ [ ("ficPortDecode_f64int", [JsVector.kindChunk "f64", portsChunk], "_FicPort_vecIn(_FicVec_f64, null)")
+  ++ [ ("ficPortDecode_f64int", [JsVector.kindChunk "f64", portsChunk], "_FicPort_vecIn(_FicVec_f64, null, " ++ raw "f64int" ++ ")")
      , ("ficPortEncode_any", [portsChunk], "_FicPort_vecOutAny")
-     , ("ficPortDecode_any", [portsChunk], "_FicPort_vecIn(_FicVec_any, null)") ]
+     , ("ficPortDecode_any", [portsChunk], "_FicPort_vecIn(_FicVec_any, null, 'an ARRAY')") ]
+
+
+-- | C's text for a non-array where a numeric Vector is expected (runtime/fic_ports.h fic_pd_explain, fic_el_name), a JS string
+raw :: String -> String
+raw kd =
+  "'a raw vector of " ++ name ++ " elements or an ARRAY'"
+  where
+    name =
+      maybe (error ("Ficus.JsPorts: no kind " ++ kd)) id $ lookup kd
+        [ ("f64int", "INT"), ("f64", "FLOAT"), ("f32", "FLOAT32"), ("i8", "INT8"), ("i16", "INT16"), ("i32", "INT32")
+        , ("u8", "WORD8"), ("u16", "WORD16"), ("u32", "WORD32"), ("u64", "WORD64") ]
 
 
 -- | the decoder row of a sized module (Int8 .. Word64, Float32), if it has one

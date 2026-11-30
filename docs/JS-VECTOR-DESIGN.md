@@ -159,18 +159,18 @@ Word64) **[src]**. A typed array store converts again: `ToInt8` .. `ToUint32` wr
 only when a port reaches it, so a program without such a port is generated as before. A `.fic` module built to JavaScript now
 accepts every Ficus payload type, the same set as C (`Canonicalize.FicPayload`). The decoders are Elm `PRIM` decoders (a function
 from the raw value to a Result), so a failing element gives Elm's own `Index i (Failure ..)`, exactly the error a List decoder
-builds. A value that is neither an Array nor a typed array gives `Expecting an ARRAY`, which is C's text and that of Elm's Array
-decoder. The scalar texts are C's
+builds. A value that is neither an Array nor a typed array gives C's text (`runtime/fic_ports.h` `fic_pd_explain`): `Expecting a raw
+vector of <ELEMENT> elements or an ARRAY` for a numeric Vector (INT, FLOAT, INT8 .. WORD64, FLOAT32), and `Expecting an ARRAY` for
+any other. WASM passes a non-array to C, so it gives the same text. The scalar texts are C's
 (`runtime/fic_ports_fic.h`): `an INT8 (a whole number from -128 to 127)` and so on, `a WORD64 (...)`, and `a FLOAT` for Float32.
 Word64, as a scalar and as an element, takes a BigInt from 0 to 2^64 - 1 or a whole Number from 0 to 2^53. A typed array of
 exactly the kind is sliced without checks, except for `Vector Int`: Int and Float share `Float64Array`, so a `Vector Int` checks
 each element as Elm's Int decoder does (kernel `ficPortDecode_f64int`), and a 1.5 is refused. The sized scalars
 (`Int8` .. `Word32`, `Float32`) are now valid port types on JavaScript: a JSON number out, the range check in. Tests:
-`ficus-tests/jsvec-ports/` (135 cases as data in `cases.json`, `drive.js`, `run.py`; gates.sh step `jsvec-ports`).
+`ficus-tests/jsvec-ports/` (141 cases as data in `cases.json`, `drive.js`, `run.py`; gates.sh step `jsvec-ports`).
 - **Q5 as built:** a typed array inside a `Json.Value` is refused by Elm's decoders (`Decode.list` fails with `Expecting a
   LIST`; `Decode.field "0"` reads it, as on Elm). **WASM** converts it as C does (D9), so here the two backends differ by design.
-- **Texts against C:** the element errors are equal, and so is the text for a non-array where a Vector is expected, `Expecting an
-  ARRAY`. C names the raw kind as well when it has one (`a raw vector of .. elements or an ARRAY`).
+- **Texts against C:** the element errors are equal, and so is the text for a non-array where a Vector is expected, kind by kind.
 
 ## 6. Benchmark gate
 
