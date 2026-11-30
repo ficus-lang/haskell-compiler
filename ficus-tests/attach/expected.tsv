@@ -255,7 +255,7 @@ g71-b3-module-use	RUN	js+c
 g71-b3-module-nouse	RUN	js+c	
 a3b-eq-builtin	RUN	c	
 a3b-eq-unions	RUN	c	
-a3b-eq-vector	RUN	c	
+a3b-eq-vector	RUN	js+c	
 a3b-ci-keys	RUN	c	
 a3b-cmp	RUN	c	
 a3b-member-forms	RUN	js+c	
@@ -411,3 +411,4 @@ jsd3-js-eq-member	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `
 jsd3-js-eq-poly	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq`, but on JavaScript Main.twice compares
 jsd3-js-eq-union	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	`==` at Main.Wrap, which holds Main.Name (a type with its own `eq`) in a type without one
 vector-js-ops	RUN	js+c	
+vector-js-kinds	RUN	js+c	

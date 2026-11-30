@@ -15,7 +15,8 @@
 --
 -- `e` is the top level definition the fact is in (only facts of definitions the program reaches count).  The check
 -- closes `At` over `Flow` and refuses every `Reach` of a variable at which its function compares.  The functions of
--- elm/* packages are known (`List.member` is the one that compares at a variable); a function of any other module
+-- elm/* packages are known (`List.member` is the one that compares at a variable), so is the overlay's Vector (JS-c2: no kernel
+-- compares its elements); a function of any other module
 -- without the elaboration stamp (an Elm package, a module built before JS-d3) is taken to compare at every variable.
 module Ficus.JsEqCheck
   ( Fact(..)
@@ -141,9 +142,13 @@ check nodes roots stampName =
     compares g w =
       Set.member (g, w) eqAt || unknownHome g
 
-    -- a top level function of a module without the stamp that is not one of elm/*: it may compare anywhere
+    -- (JS-c2) the overlay's Vector (its marker constructor is in the graph, as Generate.JavaScript tells it): its kernels never
+    -- compare elements with `==` (`==` at a Vector type is elaborated where it is used, Ficus.JsElab.eqFn)
+    overlays = Set.fromList [ Members.homeChars h | Opt.Global h n <- Map.keys nodes, N.toChars n == "FicVectorBuiltin" ]
+
+    -- a top level function of a module without the stamp that is not one of elm/* (or the overlay's Vector): it may compare anywhere
     unknownHome g =
-      not (isLocal g) && not (Set.member (homeOf g) stamped) && not ("elm/" `List.isPrefixOf` g)
+      not (isLocal g) && not (Set.member (homeOf g) stamped) && not ("elm/" `List.isPrefixOf` g) && not (Set.member (homeOf g) overlays)
 
     message g w t =
       t ++ " has its own `eq`, but on JavaScript " ++ display g ++ " compares the values of its type variable `" ++ w
