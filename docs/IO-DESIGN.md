@@ -12,7 +12,7 @@ FFI-DESIGN (uncommitted, `design/ffi` worktree) all; `terminal/src/Run.hs`, `Nat
 **Decisions in force, not reopened:** effects through Task/Cmd with the Elm scheduler ported to C (E1, E2); ports carry `Json.Value`,
 flags from `FIC_FLAGS`/`FIC_FLAGS_FILE` (E3 D11); `Concurrent` green processes on one scheduler, a blocked process does not keep the
 program alive (T1-D13); FFI-D1 to D12 (`extern`, `extern task` sync/async, `extern type` handles with finalizers, blocking calls
-accepted, no closures to C, JS refuses reached externs); `.elm` follows Elm 0.19.3 exactly; Console and FileIO as library modules
+accepted, no closures to C, JS refuses reached externs); `.elm` follows Elm 0.19.3 exactly; Console and FileSystem as library modules
 (decisions line 56).
 
 ---
@@ -49,7 +49,12 @@ What CLI programs lack (audit): argv, stdin, files, environment, exit code; outp
 `type alias Program = Platform.Program () Model Msg` (opaque `Model`, `Msg`). It is ordinary Ficus in the `Cli` overlay: a
 `Platform.worker` whose `init` does `Task.attempt Finished run`, whose `update` on `Finished` calls `Cli.exit`. The C generator
 accepts `main = Cli.program f t` by unfolding that one known definition into the literal worker it already supports [U: that
-`Spec.specWorker` can unfold a known top level definition; else `Cli.program` becomes a recognised kernel shape]. A worker program
+`Spec.specWorker` can unfold a known top level definition; else `Cli.program` becomes a recognised kernel shape].
+
+**Amendment (30 Nov, decided): IO-a starts with a spike.** Before any other IO-a work, check that
+`main = Cli.program errToString run` with `run : Task e Int` reaches the C path as a worker. Named fallback if it does not:
+**`Cli.program` as a recognised shape** (Spec matches `main = Cli.program f t` by its canonical name and builds the worker itself,
+no general unfolding). If even that fails, IO-a stops and reports the fallback and its cost before going on. A worker program
 (A) uses the same task API through `Task.attempt` and ends with `Cli.exit` or by the existing end rule.
 
 **IO-D2. Exit code.**
@@ -75,11 +80,16 @@ node harness can give too, so the program stays differentially testable against 
 5. A node harness `ficus-tests/io/ref/run.js` implements 1 to 4 for the JS of `elm0193` and of Ficus.
 Changing the meaning of a port named `exit` or `input` changes only Ficus's own test runner output, not Elm behaviour.
 
+**Amendment (30 Nov, decided): the conventions live only in the runner and the node harness.** Items 1 to 4 are behaviour of the
+standalone runner (`fic_ports.h`, the C `main`) and of `ficus-tests/io/ref/run.js`; they never change the compiled output of a `.elm`
+program. The JS (and C program text) that Ficus emits for a `.elm` worker stays what it is today, so JS identity (jsid) against
+`elm0193` stays identical.
+
 ---
 
 ## 3. API surface (`.fic` only modules)
 
-**IO-D5. Modules.** `Cli` (program, exit, arguments, environment), `Console` (stdin, stdout, stderr), `FileIO` (files and
+**IO-D5. Modules.** `Cli` (program, exit, arguments, environment), `Console` (stdin, stdout, stderr), `FileSystem` (files and
 directories; `File` is taken by elm/file), `Clock` (monotonic time), `Io` (the shared error type). The names follow decisions line
 56. `.elm` modules importing them get FICCUS ONLY.
 
@@ -158,7 +168,7 @@ before any stderr write, at exit and before a crash message. stderr unbuffered. 
   `POLLIN` `read` once into the buffer and complete or re-watch. **No `O_NONBLOCK` on inherited fds** (it is a property of the file
   description shared with the shell): after `POLLIN` one `read` of a pipe or terminal does not block; a regular file redirected to
   stdin is always ready and reads at disk speed. Kill of the waiting process cancels the watch (FFI-D6 cancel).
-- **Files** (`FileIO`) are `extern task` synchronous: `poll` does not apply to regular files, and a local read does not wait in a way
+- **Files** (`FileSystem`) are `extern task` synchronous: `poll` does not apply to regular files, and a local read does not wait in a way
   the loop could use. They block every process briefly (FFI-D6, accepted). A slow file system (NFS, FUSE) is the case for moving them
   to a host thread through `fic_post` later (T1b's pool); the API does not change.
 - **What FFI-e provides:** the `extern task` sync and async forms, the pending token, `fic_ffi_succeed/fail`, cancel on kill and the
@@ -168,7 +178,7 @@ before any stderr write, at exit and before a crash message. stderr unbuffered. 
 
 ## 5. Files and environment
 
-**IO-D11. `FileIO`: whole file operations first, handles second.**
+**IO-D11. `FileSystem`: whole file operations first, handles second.**
 
 ```elm
 readText   : String -> Task Io.Error String        readBytes  : String -> Task Io.Error Bytes
@@ -212,7 +222,7 @@ virtual loop clock. Sleeping is `Process.sleep`; no other sleep (a blocking slee
 declarations whose C shims live in a new `runtime/fic_io.h` (emitted only when used), and whose JS twins live in `runtime/fic_io.js`,
 substituted by the JS generator as `fic_conc.js` is today (T1a [S]). FFI-D9's refusal therefore applies to user and package externs,
 not to runtime owned modules. The JS twins need node (`fs`, `process`); in a browser the first I/O call crashes with "Console and
-FileIO need node" (a check of `typeof process`).
+FileSystem need node" (a check of `typeof process`).
 
 | Part | C | node | note |
 |---|---|---|---|
@@ -254,7 +264,7 @@ FileIO need node" (a check of `typeof process`).
 | IO-D2 | exit code = result of `run`; `Cli.exit` from anywhere; `run` ending ends the program | one clear rule, as Go and Haskell |
 | IO-D3 | failure: message on stderr, exit 1; crash unchanged; SIGPIPE quiet 141 | matches C tool conventions |
 | IO-D4 | `.elm` workers: Elm semantics; runner gives argv as flags, `exit` and `input` ports; node harness the same | CLI use for `.elm` that stays differentially testable |
-| IO-D5 | modules `Cli`, `Console`, `FileIO`, `Clock`, `Io` | decided names; `File` is elm/file's |
+| IO-D5 | modules `Cli`, `Console`, `FileSystem`, `Clock`, `Io` | decided names; `File` is elm/file's |
 | IO-D6 | Tasks only; Subs later as effect overlays | one style; errors and sequencing work |
 | IO-D7 | String reads fail on invalid UTF-8; binary is `Bytes`; FFI-D2 gains a `Bytes` row | no silent damage; Bytes exists on both backends |
 | IO-D8 | `Io.Error` record with `Kind`, errno name, op, path; text built in Ficus | equal text on C and node |
@@ -276,11 +286,11 @@ effects e1 to e3, t1a.
 
 | Slice | Content | Needs | Size | Tests and specific gate | Review |
 |---|---|---|---|---|---|
-| IO-a | `Cli.program` shape in Spec/CGen and the JS entry; `Cli.exit`; `Console.print*`, `eprint*`, `flush`; flush rules; SIGPIPE 141; JS twins | FFI-a, FFI-e (sync) | 300 / 150 / 250 / 20 | C and node give equal stdout, stderr, exit code; FizzBuzz as `.fic` equals the `.elm` worker's output under elm0193 | short (exit and teardown) |
+| IO-a | spike first (IO-D1 amendment); `Cli.program` shape in Spec/CGen and the JS entry; `Cli.exit`; `Console.print*`, `eprint*`, `flush`; flush rules; SIGPIPE 141; JS twins | FFI-a, FFI-e (sync) | 300 / 150 / 250 / 20 | C and node give equal stdout, stderr, exit code; FizzBuzz as `.fic` equals the `.elm` worker's output under elm0193 | short (exit and teardown) |
 | IO-b | `arguments`, `programName`, `getEnv`, `environment`, `Clock.monotonic`, `isTerminal`; runner conventions IO-D4 1 and 3; node harness | IO-a | 50 / 150 / 200 / 20 | **differential**: `.elm` workers with argv flags and `port exit` under elm0193 + harness against C; non-UTF-8 argv | no |
 | IO-c | `poll` loop, wake fd, `fic_loop_watch`, `fic_post` (E3 D14); stdin buffer; `readLine`, `readChunk`, `readAll*`; runner convention 4 (`input` port) | IO-a, FFI-e (async), FFI-b | 100 / 400 / 200 / 30 | pipes, files, `/dev/null`, `\r\n`, no final newline, kill during a read, `Concurrent` process ticking while main waits on stdin; **differential** `.elm` line filter vs elm0193 + harness | **yes** (scheduler) |
-| IO-d | `Io.Error`, errno table (C and JS), `FileIO` whole file ops, directories, `metadata`; FFI-D2 `Bytes` row | IO-a, FFI-b | 100 / 350 / 350 / 40 | temp directory fixtures; every `Kind` provoked (ENOENT, EACCES as non root, EEXIST, ENOTDIR, EISDIR, ENOTEMPTY); invalid UTF-8; C and node equal | no |
-| IO-e | `FileIO` handles: `open`, `readSome`, `readLineFrom`, `write`, `close`, finalizer counter | IO-d, FFI-c | 50 / 250 / 150 / 25 | forgotten close closed by finalizer, live 0; close twice; use after close | short (handle RC) |
+| IO-d | `Io.Error`, errno table (C and JS), `FileSystem` whole file ops, directories, `metadata`; FFI-D2 `Bytes` row | IO-a, FFI-b | 100 / 350 / 350 / 40 | temp directory fixtures; every `Kind` provoked (ENOENT, EACCES as non root, EEXIST, ENOTDIR, EISDIR, ENOTEMPTY); invalid UTF-8; C and node equal | no |
+| IO-e | `FileSystem` handles: `open`, `readSome`, `readLineFrom`, `write`, `close`, finalizer counter | IO-d, FFI-c | 50 / 250 / 150 / 25 | forgotten close closed by finalizer, live 0; close twice; use after close | short (handle RC) |
 | IO-f | guide page `docs/guide/` for CLI programs; port of 2 benchmark programs that wait for I/O (fasta, reverse-complement) | IO-c, IO-d | 0 / 0 / 400 / bench | outputs equal the published expected outputs; timing recorded | no |
 | IO-g (later) | `Console.lines` and `Cli.onInterrupt` as `Sub`s (effect overlay as `Concurrent`); file ops on a host thread | IO-c, T1b | - | - | yes |
 
@@ -303,7 +313,7 @@ synchronous half of FFI-e are merged; if FFI-e slips, IO-a and IO-b can use runt
 ## 12. Proposed shared file entries (not applied)
 
 Decisions: "PROPOSED (29 Nov, `docs/IO-DESIGN.md` on `design/io`) IO-D1 to IO-D15: CLI programs as `Cli.program errToString run`
-over a worker, exit code from the result or `Cli.exit`; modules Cli, Console, FileIO, Clock, Io; Tasks only; `Bytes` for binary and a
+over a worker, exit code from the result or `Cli.exit`; modules Cli, Console, FileSystem, Clock, Io; Tasks only; `Bytes` for binary and a
 `Bytes` row in FFI-D2; structured `Io.Error`; a `poll` loop with stdin as an async extern task and synchronous files; runtime externs
-with node twins; runner conventions for `.elm` workers (argv as flags, `exit` and `input` ports)." Checklist: IO-a to IO-f after FFI-a
+with node twins; runner conventions for `.elm` workers (argv as flags, `exit` and `input` ports), in the runner and the node harness only." Checklist: IO-a to IO-f after FFI-a
 and FFI-e; IO-g later.
