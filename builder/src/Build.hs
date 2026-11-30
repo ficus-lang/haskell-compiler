@@ -48,6 +48,7 @@ import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified Ficus.ElmStrict as ElmStrict
+import qualified Ficus.BackendMark as BackendMark
 import qualified Ficus.Flags as Flags
 import qualified File
 import qualified Ficus.TypesFile as TypesFile
@@ -126,6 +127,8 @@ fromExposed :: File.Writer R.PROJECT -> Reporting.Style -> R.Root -> R.Stuff -> 
 fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
   Reporting.trackBuild style $ \key ->
   do  env <- makeEnv key root stuff details
+      typedOutput <- Flags.getTypedOutput
+      if typedOutput then BackendMark.recordC stuff else return ()     -- Ficus (JS-b)
       dmvar <- Details.loadInterfaces stuff details
 
       -- crawl
@@ -148,6 +151,7 @@ fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
               putMVar rmvar resultMVars
               results <- traverse Fork.await resultMVars
               writeDetails writer stuff details results
+              recordBackend typedOutput stuff results
               finalizeExposed writer root docsGoal exposed results
 
 
@@ -177,6 +181,8 @@ fromPaths :: File.Writer R.PROJECT -> Reporting.Style -> R.Root -> R.Stuff -> De
 fromPaths writer style root stuff details paths =
   Reporting.trackBuild style $ \key ->
   do  env <- makeEnv key root stuff details
+      typedOutput <- Flags.getTypedOutput
+      if typedOutput then BackendMark.recordC stuff else return ()     -- Ficus (JS-b)
 
       elroots <- findRoots env paths
       case elroots of
@@ -204,6 +210,7 @@ fromPaths writer style root stuff details paths =
                       rrootMVars <- traverse (Fork.fork_ . checkRoot env resultsMVars) sroots
                       results <- traverse Fork.await resultsMVars
                       writeDetails writer stuff details results
+                      recordBackend typedOutput stuff results
                       toArtifacts env foreigns results <$> traverse Fork.await rrootMVars
 
 
@@ -254,7 +261,7 @@ crawlDeps env mvar deps blockedValue =
 
 
 crawlModule :: Env -> MVar StatusDict -> DocsNeed -> Module.Name -> IO Status
-crawlModule env@(Env _ root _ projectType srcDirs buildID locals foreigns) mvar docsNeed name =
+crawlModule env@(Env _ root stuff projectType srcDirs buildID locals foreigns) mvar docsNeed name =
   do  let baseName = Module.toFilePath name
 
       paths0 <- concat <$> traverse (\d -> map AbsoluteElm <$> File.existingModuleFiles (coerce (toAbsoluteElm d baseName))) srcDirs
@@ -277,12 +284,14 @@ crawlModule env@(Env _ root _ projectType srcDirs buildID locals foreigns) mvar 
             Nothing ->
               do  newTime <- File.getTime path
                   typedOutput <- Flags.getTypedOutput
+                  -- Ficus (JS-b): objects written by a build to C are stale for a build to JavaScript (Ficus.BackendMark)
+                  cObjects <- if typedOutput then return False else BackendMark.jsStale stuff
                   case Map.lookup name locals of
                     Nothing ->
                       crawlFile env mvar docsNeed name elm newTime buildID
 
                     Just local@(Details.Local oldPath oldTime deps _ lastChange _) ->
-                      if path /= oldPath || oldTime /= newTime || needsDocs docsNeed || typedOutput
+                      if path /= oldPath || oldTime /= newTime || needsDocs docsNeed || typedOutput || cObjects
                       then crawlFile env mvar docsNeed name elm newTime lastChange
                       else crawlDeps env mvar deps (SCached local)
 
@@ -828,9 +837,9 @@ compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Loc
   in
   do  typedOutput <- Flags.getTypedOutput
       -- Ficus (fix/elm-mode): Ficus-only rules hold in a `.fic` module; (E3c) one of a build to C (typed output) may have
-      -- ports of the Ficus payload types
+      -- ports of the Ficus payload types, (JS-b) a `.fic` module of a build to JavaScript ports of `Word64`
       fic <- isFicCode path
-      let mode = Mode.Mode fic (typedOutput && fic)
+      let mode = Mode.Mode fic (typedOutput && fic) (not typedOutput && isFicPath path)
       let compiled =
             if typedOutput
               then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith mode pkg ifaces modul)
@@ -885,6 +894,24 @@ projectTypeToPkg projectType =
   case projectType of
     Parse.Package pkg -> pkg
     Parse.Application -> Pkg.dummyName
+
+
+
+-- Ficus (JS-b): after a build to JavaScript in which every module compiled, its objects are JavaScript's (Ficus.BackendMark)
+recordBackend :: Bool -> R.Stuff -> Map.Map Module.Name Result -> IO ()
+recordBackend typedOutput stuff results =
+  if typedOutput || not (all compiled results) then return () else BackendMark.recordJs stuff
+  where
+    compiled r =
+      case r of
+        RNew _ _ _ _ -> True
+        RSame _ _ _ _ -> True
+        RCached _ _ _ -> True
+        RForeign _ -> True
+        RKernel -> True
+        RNotFound _ -> False
+        RProblem _ -> False
+        RBlocked -> False
 
 
 
@@ -1319,7 +1346,7 @@ compileOutside (Env key _ _ projectType _ _ _ _) (Details.Local path time _ _ _ 
     pkg = projectTypeToPkg projectType
     name = Src.getName modul
   in
-  case Compile.compileWith (Mode.Mode (isFicPath path) False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
+  case Compile.compileWith (Mode.Mode (isFicPath path) False False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
     Right (Compile.Artifacts canonical annotations objects) ->
       do  Reporting.report key Reporting.BDone
           return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects

@@ -44,7 +44,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : map sizedInt sizedInts ++ [ float32, float64 ]
+  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64 ]
 
 
 byModule :: Map.Map String JsOverlay
@@ -77,7 +77,7 @@ concurrent =
 
 
 
--- SIZED (Int8 .. Word32, Float32; Int64 and Word64 are slice JS-b)
+-- SIZED (Int8 .. Word32, Float32; JS-b: Word64 on BigInt, Int64 and Bitwise64 exact on the 64 bit pattern of an Int)
 
 
 sizedJsKernel :: String
@@ -119,6 +119,47 @@ sizedInt m =
   sized m
     [ "fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount" ]
     [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem" ]
+
+
+-- | (JS-b) `Word64` is a BigInt: every function that touches the value is a kernel (also the Elm-written `fromString`, whose
+-- literals above 2^53 a Number cannot hold; it builds a Maybe, so Maybe's constructors come first), and the port converters of
+-- Optimize.Port (names only this table defines)
+word64 :: JsOverlay
+word64 =
+  let o = sized "Word64"
+            [ "fromInt", "toInt", "toString", "fromString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount"
+            , "ficPortEncode", "ficPortDecode" ]
+            [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem" ]
+  in
+  o { joBefore = [ ("elm/core", "Maybe", "Just"), ("elm/core", "Maybe", "Nothing") ] }
+
+
+-- | (JS-b) `Int64` is `Int` (SIZED decision a), a Number: its bit operations (and `popCount`, Elm-written for C) and those of
+-- `Bitwise64` are kernels computed on the 64 bit pattern. The modules have no type to carry a marker, so the JavaScript copy gets
+-- an unexposed value as one (the overlay text of C is unchanged).
+int64 :: JsOverlay
+int64 =
+  bits "Int64" (source "Int64") [ "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount" ]
+
+
+bitwise64 :: JsOverlay
+bitwise64 =
+  bits "Bitwise64" Overlay.bitwise64Source [ "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "shiftRightZfBy" ]
+
+
+bits :: String -> String -> [String] -> JsOverlay
+bits m text kernels =
+  let marker = "fic" ++ m ++ "Builtin" in
+  JsOverlay
+    { joModule = m
+    , joFile = m ++ ".elm"
+    , joSource = text ++ "\n\n-- Ficus JS-b: the marker of the overlay module (Ficus.JsOverlay)\n" ++ marker ++ " : ()\n" ++ marker ++ " =\n    ()\n"
+    , joMarker = Just marker
+    , joRuntimeId = "fic_sized.js"
+    , joRuntime = sizedJsKernel
+    , joBefore = []
+    , joKernels = [ (k, Runtime ("_FicSized_" ++ m ++ "." ++ k)) | k <- kernels ]
+    }
 
 
 float32 :: JsOverlay

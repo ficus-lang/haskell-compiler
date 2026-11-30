@@ -198,6 +198,7 @@ executable ficus
         Canonicalize.Type
         Compile
         Ficus.Flags
+        Ficus.BackendMark
         Ficus.ElmStrict
         Ficus.CorePackages
         Ficus.Manifest

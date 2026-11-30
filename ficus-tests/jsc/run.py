@@ -11,12 +11,15 @@ Cases (JS-a: the sized integers up to 32 bits and Float32, whose operators need 
   jsd1-*        JS-d1: operators and constrained calls at custom and sized types, elaborated for JavaScript (jsc/jsd1.py)
   jsd2-*        JS-d2: dictionary passing (rule 2), members with requirements (rule 3), max/min/clamp, literals, let-polymorphic uses (jsc/jsd2.py)
   jsd3-*        JS-d3: selectors and inferred requirements (rule 5), let copies, `eq` members inside containers, compare on lists and tuples (jsc/jsd3.py)
+  fuzz64-<seed> JS-b: the sized fuzz for Int64 and Word64 with operators (sized/fuzz.py JS64: Int64 within 2^53, Word64 full range);
+                the C output is also checked against the Python model
+  jsb-*         JS-b: Word64 as a BigInt, Int64/Bitwise64, a C build then a JavaScript build in one project, Word64 ports (jsc/jsb.py)
 
 Statuses: SAME (equal), DIFF (differ, not known), KNOWN (differ, listed in KNOWN), JS-REFUSED / C-REFUSED (the build or the run of
 that side failed). Exit status 1 on any DIFF or refusal.
-  python3 ficus-tests/jsc/run.py --elm BIN [--seeds 40] [--f32 4] [--only NAME,...] [-j 2] [--keep]
+  python3 ficus-tests/jsc/run.py --elm BIN [--seeds 40] [--seeds64 40] [--f32 4] [--only NAME,...] [-j 2] [--keep]
 """
-import argparse, concurrent.futures as cf, json, os, random, shutil, struct, subprocess, sys, tempfile
+import argparse, concurrent.futures as cf, json, os, random, shutil, struct, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
@@ -29,6 +32,7 @@ import numpy as np                                                       # noqa:
 import jsd1                                                              # noqa: E402  (JS-d1 cases, jsc/jsd1.py)
 import jsd2                                                              # noqa: E402  (JS-d2 cases, jsc/jsd2.py)
 import jsd3                                                              # noqa: E402  (JS-d3 cases, jsc/jsd3.py)
+import jsb                                                               # noqa: E402  (JS-b cases, jsc/jsb.py)
 
 RUNJS = os.path.join(TESTS, "effects2", "ref", "run.js")
 JSA_TYPES = ["Int8", "Int16", "Int32", "Word8", "Word16", "Word32", "Float32"]
@@ -77,9 +81,24 @@ main =
 
 # CASES
 
+FUZZ_LOCK = threading.Lock()                                             # fuzz.MEMBERS / fuzz.JS64 are module globals
+
+
 def case_fuzz(seed):
-    fuzz.MEMBERS = True
-    src, expected = fuzz.program(seed, JSA_TYPES)
+    with FUZZ_LOCK:
+        fuzz.MEMBERS, fuzz.JS64 = True, False
+        src, expected = fuzz.program(seed, JSA_TYPES)
+    return src, ['r: "%s"' % e for e in expected]
+
+
+def case_fuzz64(seed):
+    """JS-b: the sized fuzz for Int64 (within 2^53) and Word64 (full range), with operators (fuzz.JS64)"""
+    with FUZZ_LOCK:
+        fuzz.MEMBERS, fuzz.JS64 = False, True
+        try:
+            src, expected = fuzz.program(seed, ["Int64", "Word64"])
+        finally:
+            fuzz.JS64 = False
     return src, ['r: "%s"' % e for e in expected]
 
 
@@ -211,6 +230,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True)
     ap.add_argument("--seeds", type=int, default=40)
+    ap.add_argument("--seeds64", type=int, default=40, help="JS-b: Int64/Word64 fuzz programs (fuzz64-*)")
     ap.add_argument("--f32", type=int, default=4, help="number of Float32 printing programs (1500 values each)")
     ap.add_argument("--only", help="comma separated case names")
     ap.add_argument("-j", type=int, default=2)
@@ -223,6 +243,8 @@ def main():
     cases += jsd1.cases()
     cases += jsd2.cases()
     cases += jsd3.cases()
+    cases += [("fuzz64-%d" % s, (lambda s=s: case_fuzz64(2000 + s))) for s in range(1, a.seeds64 + 1)]
+    cases += jsb.cases()
     if a.only:
         want = set(a.only.split(","))
         cases = [c for c in cases if c[0] in want]
@@ -232,7 +254,7 @@ def main():
     counts = {}
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
-            futs = [ex.submit(run_case, n, mk, elm, home, tmp, a.keep) for n, mk in cases]
+            futs = [ex.submit(jsb.SPECIAL[n] if n in jsb.SPECIAL else run_case, n, mk, elm, home, tmp, a.keep) for n, mk in cases]
             for f in futs:
                 name, status, note = f.result()
                 counts[status] = counts.get(status, 0) + 1

@@ -1,5 +1,7 @@
 {-# LANGUAGE PatternGuards #-}
 {-# LANGUAGE QuasiQuotes, TemplateHaskell #-}
+-- Ficus (JS-b): every function takes `js`, True in a build to JavaScript (Compile.compileJs), where a `Word64` payload has converters
+-- of its own (Canonicalize.FicPayload lets it through there); False keeps Elm's converters exactly.
 module Optimize.Port
   ( toEncoder
   , toFlagsDecoder
@@ -30,11 +32,11 @@ import qualified Optimize.Names as Names
 -- ENCODE
 
 
-toEncoder :: Can.Type -> Names.Tracker Opt.Expr
-toEncoder tipe =
+toEncoder :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+toEncoder js tipe =
   case tipe of
     Can.TAlias _ _ args alias ->
-      toEncoder (Type.dealias args alias)
+      (toEncoder js) (Type.dealias args alias)
 
     Can.TLambda _ _ ->
       $(Crash.crash 'toEncoder) "function"
@@ -46,14 +48,21 @@ toEncoder tipe =
       Opt.Function [dollar] <$> encode [N.ascii|null|]
 
     Can.TPair a b ->
-      encodePair a b
+      (encodePair js) a b
 
     Can.TTriple a b c ->
-      encodeTriple a b c
+      (encodeTriple js) a b c
+
+    -- Ficus (JS-b, E3 D5): a `Word64` (a BigInt) of a build to JavaScript: a JSON number, exact up to 2^53, an error above it
+    Can.TType home name []
+      | js, FicPayload.isWord64 home name ->
+          do  portEncode <- Names.registerGlobal home FicPayload.word64PortEncode
+              float <- encode [N.ascii|float|]
+              return (Opt.Call portEncode [ float ])
 
     Can.TType home name args
       | Just t <- FicPayload.elmLike home name args ->      -- Ficus (E3c): never run (a build to C), only kept total
-          toEncoder t
+          (toEncoder js) t
 
     Can.TType _ name args ->
       case args of
@@ -65,9 +74,9 @@ toEncoder tipe =
           | name == T.value  -> Names.registerGlobal ModuleName.basics N.identity
 
         [arg]
-          | name == T.maybe -> encodeMaybe arg
-          | name == T.list  -> encodeList arg
-          | name == T.array -> encodeArray arg
+          | name == T.maybe -> (encodeMaybe js) arg
+          | name == T.list  -> (encodeList js) arg
+          | name == T.array -> (encodeArray js) arg
 
         _ ->
           $(Crash.crash 'toEncoder) "bad custom type"
@@ -78,7 +87,7 @@ toEncoder tipe =
     Can.TRecord fields Nothing ->
       let
         encodeField (name, Can.FieldType _ fieldType) =
-          do  encoder <- toEncoder fieldType
+          do  encoder <- (toEncoder js) fieldType
               let value = Opt.Call encoder [Opt.Access (Opt.VarLocal dollar) name]
               return $ Opt.Pair (Opt.Str (ES.fromName name)) value
       in
@@ -92,37 +101,37 @@ toEncoder tipe =
 -- ENCODE HELPERS
 
 
-encodeMaybe :: Can.Type -> Names.Tracker Opt.Expr
-encodeMaybe tipe =
+encodeMaybe :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+encodeMaybe js tipe =
   do  null <- encode [N.ascii|null|]
-      encoder <- toEncoder tipe
+      encoder <- (toEncoder js) tipe
       destruct <- Names.registerGlobal ModuleName.maybe [N.ascii|destruct|]
       return $ Opt.Function [dollar] $
         Opt.Call destruct [ null, encoder, Opt.VarLocal dollar ]
 
 
-encodeList :: Can.Type -> Names.Tracker Opt.Expr
-encodeList tipe =
+encodeList :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+encodeList js tipe =
   do  list <- encode [N.ascii|list|]
-      encoder <- toEncoder tipe
+      encoder <- (toEncoder js) tipe
       return $ Opt.Call list [ encoder ]
 
 
-encodeArray :: Can.Type -> Names.Tracker Opt.Expr
-encodeArray tipe =
+encodeArray :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+encodeArray js tipe =
   do  array <- encode [N.ascii|array|]
-      encoder <- toEncoder tipe
+      encoder <- (toEncoder js) tipe
       return $ Opt.Call array [ encoder ]
 
 
-encodePair :: Can.Type -> Can.Type -> Names.Tracker Opt.Expr
-encodePair a b =
+encodePair :: Bool -> Can.Type -> Can.Type -> Names.Tracker Opt.Expr
+encodePair js a b =
   let
     let_ arg index body =
       Opt.Destruct (Opt.Destructor arg (Opt.Index index (Opt.Root dollar))) body
 
     encodeArg arg tipe =
-      do  encoder <- toEncoder tipe
+      do  encoder <- (toEncoder js) tipe
           return $ Opt.Call encoder [ Opt.VarLocal arg ]
   in
   do  list <- encode [N.ascii|list|]
@@ -135,14 +144,14 @@ encodePair a b =
           Opt.Call list [ identity, Opt.List [ arg1, arg2 ] ]
 
 
-encodeTriple :: Can.Type -> Can.Type -> Can.Type -> Names.Tracker Opt.Expr
-encodeTriple a b c =
+encodeTriple :: Bool -> Can.Type -> Can.Type -> Can.Type -> Names.Tracker Opt.Expr
+encodeTriple js a b c =
   let
     let_ arg index body =
       Opt.Destruct (Opt.Destructor arg (Opt.Index index (Opt.Root dollar))) body
 
     encodeArg arg tipe =
-      do  encoder <- toEncoder tipe
+      do  encoder <- (toEncoder js) tipe
           return $ Opt.Call encoder [ Opt.VarLocal arg ]
   in
   do  list <- encode [N.ascii|list|]
@@ -165,23 +174,23 @@ dollar = [N.ascii|$|]
 -- FLAGS DECODER
 
 
-toFlagsDecoder :: Can.Type -> Names.Tracker Opt.Expr
-toFlagsDecoder tipe =
+toFlagsDecoder :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+toFlagsDecoder js tipe =
   case tipe of
     Can.TUnit ->
       do  succeed <- decode [N.ascii|succeed|]
           return $ Opt.Call succeed [ Opt.Unit ]
 
     _ ->
-      toDecoder tipe
+      (toDecoder js) tipe
 
 
 
 -- DECODE
 
 
-toDecoder :: Can.Type -> Names.Tracker Opt.Expr
-toDecoder tipe =
+toDecoder :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+toDecoder js tipe =
   case tipe of
     Can.TLambda _ _ ->
       $(Crash.crash 'toDecoder) "functions should not be allowed through input ports"
@@ -190,20 +199,30 @@ toDecoder tipe =
       $(Crash.crash 'toDecoder) "type variables should not be allowed through input ports"
 
     Can.TAlias _ _ args alias ->
-      toDecoder (Type.dealias args alias)
+      (toDecoder js) (Type.dealias args alias)
 
     Can.TUnit ->
       decodeUnit
 
     Can.TPair a b ->
-      decodePair a b
+      (decodePair js) a b
 
     Can.TTriple a b c ->
-      decodeTriple a b c
+      (decodeTriple js) a b c
+
+    -- Ficus (JS-b, E3 D5): a whole number from 0 to 2^53, else the failure C gives ("Expecting a WORD64 ...")
+    Can.TType home name []
+      | js, FicPayload.isWord64 home name ->
+          do  portDecode <- Names.registerGlobal home FicPayload.word64PortDecode
+              andThen <- decode [N.ascii|andThen|]
+              succeed <- decode [N.ascii|succeed|]
+              failure <- decode [N.ascii|fail|]
+              value <- decode [N.ascii|value|]
+              return (Opt.Call andThen [ Opt.Call portDecode [ succeed, failure ], value ])
 
     Can.TType home name args
       | Just t <- FicPayload.elmLike home name args ->      -- Ficus (E3c): never run (a build to C), only kept total
-          toDecoder t
+          (toDecoder js) t
 
     Can.TType _ name args ->
       case args of
@@ -215,9 +234,9 @@ toDecoder tipe =
           | name == T.value  -> decode [N.ascii|value|]
 
         [arg]
-          | name == T.maybe -> decodeMaybe arg
-          | name == T.list  -> decodeList arg
-          | name == T.array -> decodeArray arg
+          | name == T.maybe -> (decodeMaybe js) arg
+          | name == T.list  -> (decodeList js) arg
+          | name == T.array -> (decodeArray js) arg
 
         _ ->
           $(Crash.crash 'toDecoder) "bad type"
@@ -226,15 +245,15 @@ toDecoder tipe =
       $(Crash.crash 'toDecoder) "bad record"
 
     Can.TRecord fields Nothing ->
-      decodeRecord fields
+      (decodeRecord js) fields
 
 
 
 -- DECODE MAYBE
 
 
-decodeMaybe :: Can.Type -> Names.Tracker Opt.Expr
-decodeMaybe tipe =
+decodeMaybe :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+decodeMaybe js tipe =
   do  nothing <- Names.registerGlobal ModuleName.maybe [N.ascii|Nothing|]
       just    <- Names.registerGlobal ModuleName.maybe [N.ascii|Just|]
 
@@ -242,7 +261,7 @@ decodeMaybe tipe =
       null  <- decode [N.ascii|null|]
       map_  <- decode [N.ascii|map|]
 
-      subDecoder <- toDecoder tipe
+      subDecoder <- (toDecoder js) tipe
 
       return $
         Opt.Call oneOf
@@ -256,10 +275,10 @@ decodeMaybe tipe =
 -- DECODE LIST
 
 
-decodeList :: Can.Type -> Names.Tracker Opt.Expr
-decodeList tipe =
+decodeList :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+decodeList js tipe =
   do  list <- decode [N.ascii|list|]
-      decoder <- toDecoder tipe
+      decoder <- (toDecoder js) tipe
       return $ Opt.Call list [ decoder ]
 
 
@@ -267,10 +286,10 @@ decodeList tipe =
 -- DECODE ARRAY
 
 
-decodeArray :: Can.Type -> Names.Tracker Opt.Expr
-decodeArray tipe =
+decodeArray :: Bool -> Can.Type -> Names.Tracker Opt.Expr
+decodeArray js tipe =
   do  array <- decode [N.ascii|array|]
-      decoder <- toDecoder tipe
+      decoder <- (toDecoder js) tipe
       return $ Opt.Call array [ decoder ]
 
 
@@ -284,19 +303,19 @@ decodeUnit =
       return (Opt.Call null [ Opt.Unit ])
 
 
-decodePair :: Can.Type -> Can.Type -> Names.Tracker Opt.Expr
-decodePair a b =
+decodePair :: Bool -> Can.Type -> Can.Type -> Names.Tracker Opt.Expr
+decodePair js a b =
   do  succeed <- decode [N.ascii|succeed|]
-      indexAndThen 0 a =<<
-        indexAndThen 1 b (Opt.Call succeed [Opt.Pair (toLocal 0) (toLocal 1)])
+      (indexAndThen js) 0 a =<<
+        (indexAndThen js) 1 b (Opt.Call succeed [Opt.Pair (toLocal 0) (toLocal 1)])
 
 
-decodeTriple :: Can.Type -> Can.Type -> Can.Type -> Names.Tracker Opt.Expr
-decodeTriple a b c =
+decodeTriple :: Bool -> Can.Type -> Can.Type -> Can.Type -> Names.Tracker Opt.Expr
+decodeTriple js a b c =
   do  succeed <- decode [N.ascii|succeed|]
-      indexAndThen 0 a =<<
-        indexAndThen 1 b =<<
-          indexAndThen 2 c (Opt.Call succeed [Opt.Triple (toLocal 0) (toLocal 1) (toLocal 2)])
+      (indexAndThen js) 0 a =<<
+        (indexAndThen js) 1 b =<<
+          (indexAndThen js) 2 c (Opt.Call succeed [Opt.Triple (toLocal 0) (toLocal 1) (toLocal 2)])
 
 
 toLocal :: Int -> Opt.Expr
@@ -304,11 +323,11 @@ toLocal index =
   Opt.VarLocal (Names.fromVarIndex index)
 
 
-indexAndThen :: Int -> Can.Type -> Opt.Expr -> Names.Tracker Opt.Expr
-indexAndThen i tipe decoder =
+indexAndThen :: Bool -> Int -> Can.Type -> Opt.Expr -> Names.Tracker Opt.Expr
+indexAndThen js i tipe decoder =
   do  andThen <- decode [N.ascii|andThen|]
       index <- decode [N.ascii|index|]
-      typeDecoder <- toDecoder tipe
+      typeDecoder <- (toDecoder js) tipe
       return $
         Opt.Call andThen
           [ Opt.Function [Names.fromVarIndex i] decoder
@@ -320,8 +339,8 @@ indexAndThen i tipe decoder =
 -- DECODE RECORDS
 
 
-decodeRecord :: Map.Map N.Name Can.FieldType -> Names.Tracker Opt.Expr
-decodeRecord fields =
+decodeRecord :: Bool -> Map.Map N.Name Can.FieldType -> Names.Tracker Opt.Expr
+decodeRecord js fields =
   let
     toFieldExpr name _ =
       Opt.VarLocal name
@@ -330,15 +349,15 @@ decodeRecord fields =
       Opt.Record (Map.mapWithKey toFieldExpr fields)
   in
     do  succeed <- decode [N.ascii|succeed|]
-        foldM fieldAndThen (Opt.Call succeed [record]) =<<
+        foldM (fieldAndThen js) (Opt.Call succeed [record]) =<<
           Names.registerFieldDict fields (Map.toList fields)
 
 
-fieldAndThen :: Opt.Expr -> (N.Name, Can.FieldType) -> Names.Tracker Opt.Expr
-fieldAndThen decoder (key, Can.FieldType _ tipe) =
+fieldAndThen :: Bool -> Opt.Expr -> (N.Name, Can.FieldType) -> Names.Tracker Opt.Expr
+fieldAndThen js decoder (key, Can.FieldType _ tipe) =
   do  andThen <- decode [N.ascii|andThen|]
       field <- decode [N.ascii|field|]
-      typeDecoder <- toDecoder tipe
+      typeDecoder <- (toDecoder js) tipe
       return $
         Opt.Call andThen
           [ Opt.Function [key] decoder

@@ -181,3 +181,121 @@ var _FicSized_Float32 = {
 	neg: function(a) { return -a; },
 	abs: function(a) { return a < 0 ? -a : a === 0 ? 0 : a; }
 };
+
+
+// WORD64 AND INT64 (JS-b)
+//
+// A Word64 is a BigInt that always holds the normalized value, 0 to 2^64 - 1: every operation wraps its result with
+// BigInt.asUintN(64, ...), so it is exactly C's uint64_t arithmetic (SIZED-PLAN section 3: `//`, `modBy`, `remainderBy` by 0 give
+// 0; shift counts `& 63`; shiftRightBy is logical; `fromInt` keeps the low 64 bits of the Int; `toInt` reads the bits as a signed
+// Int). `==`, `compare`, Dict keys and List.sort work through _Utils_eq / _Utils_cmp, which take a bigint as they take a number.
+// An Int64 is an Int (SIZED decision a), a Number on JavaScript: its bit operations and those of Bitwise64 are computed exactly on
+// the 64 bit pattern (BigInt.asIntN(64, ...)) and given back as a Number, so they equal C's while the values stay within 2^53
+// (beyond that a JavaScript Int is not exact anyway).
+
+var _FicSized_u64 = function(x) { return BigInt.asUintN(64, x); };
+var _FicSized_i64 = function(x) { return BigInt.asIntN(64, x); };
+
+// a Number that is an Int (a whole number) as a BigInt; a non-finite one (only from Float arithmetic) as 0
+var _FicSized_big = function(n) { return Number.isFinite(n) ? BigInt(Math.trunc(n)) : 0n; };
+
+var _FicSized_popcount64 = function(x)
+{
+	x = BigInt.asUintN(64, x);
+	return _FicSized_popcount32(Number(x & 0xFFFFFFFFn)) + _FicSized_popcount32(Number(x >> 32n));
+};
+
+var _FicSized_Word64 = (function()
+{
+	var w = _FicSized_u64;
+	var mul = function(a, b) { return w(a * b); };
+	var pow = function(a, e)
+	{
+		var r = 1n;
+		for (; e > 0n; e >>= 1n)
+		{
+			if (e & 1n) { r = mul(r, a); }
+			a = mul(a, a);
+		}
+		return r;
+	};
+	var maxDecimal = 18446744073709551615n;
+	return {
+		fromInt: function(n) { return w(_FicSized_big(n)); },
+		toInt: function(a) { return Number(_FicSized_i64(a)); },
+		toString: function(a) { return a.toString(); },
+		// decimal digits only, no sign; Nothing when the number does not fit (it does not wrap around)
+		fromString: function(s)
+		{
+			if (!/^[0-9]+$/.test(s)) { return $elm$core$Maybe$Nothing; }
+			var v = BigInt(s);
+			return v > maxDecimal ? $elm$core$Maybe$Nothing : $elm$core$Maybe$Just(v);
+		},
+		add: F2(function(a, b) { return w(a + b); }),
+		sub: F2(function(a, b) { return w(a - b); }),
+		mul: F2(mul),
+		pow: F2(pow),
+		neg: function(a) { return w(-a); },
+		abs: function(a) { return a; },
+		idiv: F2(function(a, b) { return b === 0n ? 0n : a / b; }),
+		mod: F2(function(m, x) { return m === 0n ? 0n : x % m; }),
+		rem: F2(function(m, x) { return m === 0n ? 0n : x % m; }),
+		and: F2(function(a, b) { return a & b; }),
+		or: F2(function(a, b) { return a | b; }),
+		xor: F2(function(a, b) { return a ^ b; }),
+		complement: function(a) { return w(~a); },
+		shiftLeftBy: F2(function(n, a) { return w(a << BigInt(n & 63)); }),
+		shiftRightBy: F2(function(n, a) { return a >> BigInt(n & 63); }),
+		popCount: _FicSized_popcount64,
+		// ports (E3 D5): a JSON number, exact up to 2^53; an error above it. `encodeFloat` is Json.Encode.float.
+		ficPortEncode: function(encodeFloat)
+		{
+			return function(a)
+			{
+				if (a > 9007199254740992n)
+				{
+					throw new Error('Ficus: the Word64 ' + a + ' is above 2^53, the largest whole number a JSON number holds exactly on JavaScript');
+				}
+				return encodeFloat(Number(a));
+			};
+		},
+		// `succeed` and `fail` are those of Json.Decode, the value comes from Json.Decode.value; the failure text is C's
+		ficPortDecode: F3(function(succeed, fail, value)
+		{
+			var n = _Json_unwrap(value);
+			return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9007199254740992
+				? succeed(BigInt(n))
+				: fail('Expecting a WORD64 (a whole number from 0 to 18446744073709551615)');
+		})
+	};
+})();
+
+// Int64 (an Int) and Bitwise64: the 64 bit pattern of the Int, back as a Number
+var _FicSized_bw64 = (function()
+{
+	var on = function(f) { return F2(function(a, b) { return Number(_FicSized_i64(f(_FicSized_big(a), _FicSized_big(b)))); }); };
+	return {
+		and: on(function(a, b) { return a & b; }),
+		or: on(function(a, b) { return a | b; }),
+		xor: on(function(a, b) { return a ^ b; }),
+		complement: function(a) { return Number(_FicSized_i64(~_FicSized_big(a))); },
+		shiftLeftBy: F2(function(n, a) { return Number(_FicSized_i64(_FicSized_big(a) << BigInt(n & 63))); }),
+		shiftRightBy: F2(function(n, a) { return Number(_FicSized_i64(_FicSized_big(a)) >> BigInt(n & 63)); }),
+		shiftRightZfBy: F2(function(n, a) { return Number(_FicSized_i64(_FicSized_u64(_FicSized_big(a)) >> BigInt(n & 63))); }),
+		popCount: function(a) { return _FicSized_popcount64(_FicSized_big(a)); }
+	};
+})();
+
+var _FicSized_Int64 = _FicSized_bw64;
+var _FicSized_Bitwise64 = _FicSized_bw64;
+
+// Debug.toString of a Word64 (Elm's printer has no bigint case): the decimal digits, as C prints it. Function declarations are
+// hoisted, so this holds wherever the Debug kernel stands in the output; without it (no Debug.toString) there is nothing to do.
+if (typeof _Debug_toAnsiString !== 'undefined')
+{
+	var _FicSized_debugElm = _Debug_toAnsiString;
+	_Debug_toAnsiString = function(ansi, value)
+	{
+		return typeof value === 'bigint' ? _Debug_numberColor(ansi, value + '') : _FicSized_debugElm(ansi, value);
+	};
+}

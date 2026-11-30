@@ -169,7 +169,8 @@ toSuggestions name unimportedModules =
     Suggest.sort (Module.toChars name) Module.toChars (Set.toList unimportedModules)
 
 
--- | the sized integer modules that builds to JavaScript do not have yet (JS-a: Int8 .. Word32, Float32, Float64 are in Ficus.JsOverlay)
+-- | the sized integer modules that builds to JavaScript do not have yet (JS-a: Int8 .. Word32, Float32, Float64 are in Ficus.JsOverlay;
+-- JS-b: Int64, Word64 too, so none is left and the hint is not given)
 sizedModuleNames :: [String]
 sizedModuleNames =
-  ["Int64", "Word64"]
+  []

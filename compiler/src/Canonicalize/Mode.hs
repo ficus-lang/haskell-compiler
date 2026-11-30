@@ -12,14 +12,16 @@ module Canonicalize.Mode
 --                 the D10 case 2225 reject (Canonicalize.FicConstraintArgs). A `.elm` module accepts and rejects what
 --                 Elm 0.19.3 does.
 --   _ficPayloads  the ports may carry the Ficus payload types (E3c: a `.fic` module of a build to C; Canonicalize.FicPayload)
+--   _jsPayloads   (JS-b) the ports may carry `Word64` (a `.fic` module of a build to JavaScript; E3 D5, Optimize.Port)
 data Mode =
   Mode
     { _fic :: !Bool
     , _ficPayloads :: !Bool
+    , _jsPayloads :: !Bool
     }
 
 
 -- | A `.elm` module (and every module that has no file: packages, the REPL)
 elm :: Mode
 elm =
-  Mode False False
+  Mode False False False

@@ -97,7 +97,8 @@ marker switches on its redirect table and kernel file (`fic_vector.js`, `fic_siz
 | `Int8`, `Int16` | number | compute, then `(x << 24) >> 24` / `(x << 16) >> 16` |
 | `Word8`, `Word16` | number | `x & 0xFF` / `x & 0xFFFF` |
 | `Int32`, `Word32` | number | `x | 0` / `x >>> 0`; `*` through `Math.imul` (then `>>> 0`) so that no product passes 2^53 |
-| `Int64`, `Word64` | BigInt | `BigInt.asIntN(64, ...)` / `asUintN(64, ...)` after each operation |
+| `Word64` | BigInt | `BigInt.asUintN(64, ...)` after each operation |
+| `Int64` (JS-b) | number (it is `Int`, SIZED decision a) | bit operations, `popCount` and `Bitwise64` on the 64 bit pattern through `BigInt.asIntN(64, ...)`, back as a number |
 | `Float32` | number | `Math.fround` after each `+ - * /`; `^` is `Math.pow` rounded once (as C: `(double)(float)pow`) |
 | `Vector a` | Array | copy on update; bulk operations as JS kernels |
 
@@ -106,6 +107,7 @@ marker switches on its redirect table and kernel file (`fic_vector.js`, `fic_siz
 - **BigInt vs pairs:** BigInt is exact, short, in every current engine; pairs are faster but much more code. BigInt needs
   `toString` and port handling in `fic_sized.js` (Elm's `Debug.toString` has no bigint case, `JSON.stringify` throws)
   **[asm; `_Utils_eq`/`_Utils_cmp` probably work since `===` and `<` accept bigint]**.
+- **(JS-b) On JS, `.fic` `Int` and `Int64` are exact only within plus or minus 2^53 (C and WASM wrap at 64 bits).**
 - **Plain `Int` stays a double on JS** (byte identity, interop), so it differs from C's 64-bit `Int` above 2^53 **[run:
   `2 ^ 60 + 1` is `1152921504606847000` on JS, `1152921504606846977` on C]**.
 - **Float32 printing:** shortest digits that read back to the same float32 **[src]**; JS needs that search (1 to 9 digits,
