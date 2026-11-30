@@ -1,0 +1,31 @@
+module WmZone exposing (main)
+
+{-| WEB-misc: Time.here and Time.getZoneName read the host zone (TZ) on C as Elm does under node. -}
+
+import Task
+import Time
+
+
+type Msg
+    = Here Time.Zone
+    | Name Time.ZoneName
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.batch [ Task.perform Here Time.here, Task.perform Name Time.getZoneName ] )
+        , update =
+            \msg m ->
+                case msg of
+                    Here z ->
+                        let
+                            t =
+                                Time.millisToPosix 1700000000000
+                        in
+                        ( Debug.log "here hour minute" ( Time.toHour z t, Time.toMinute z t ) |> (\_ -> m), Cmd.none )
+
+                    Name n ->
+                        ( Debug.log "zone name" n |> (\_ -> m), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,8 @@
+inside map: LE
+got mapped: "LE"
+before chained: 2
+got chained: "LE"
+succeed: 1
+got first: "LE"
+got from update: "LE"
+sleep0: 3

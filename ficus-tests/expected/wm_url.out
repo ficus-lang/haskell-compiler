@@ -1,0 +1,61 @@
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+roundtrip: True
+encode: "%C2%80%DF%BF%E0%A0%80%EF%BF%BD%F0%90%80%80%F4%8F%BF%BF"
+encode: "%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88"
+encode: "%E2%82%AC%20%F0%9D%84%9E%20%F0%9F%98%80"
+encode: "h%C3%A9llo"
+encode: "%09%0A%00%7F"
+encode: "%5B%5D%7B%7D%7C%5C%5E%60%22%3C%3E%25"
+encode: "AZaz09"
+encode: "-_.!~*'()"
+encode: "a%20b%26c%3Dd%2Fe%3Ff%23g%2Bh%3Bi%2Cj%3Ak%40l%24m"
+encode: "plain"
+encode: ""
+decode: "%00 -> Just \0 (chars 1)"
+decode: "%2B%2F%3F%23%26 -> Just +/?#& (chars 5)"
+decode: "+ stays + -> Just + stays + (chars 9)"
+decode: "€ raw é -> Just € raw é (chars 7)"
+decode: "%F8%88%80%80%80 -> Nothing"
+decode: "%FE -> Nothing"
+decode: "%FF -> Nothing"
+decode: "%BF -> Nothing"
+decode: "%80 -> Nothing"
+decode: "%F5%80%80%80 -> Nothing"
+decode: "%F4%90%80%80 -> Nothing"
+decode: "%ED%9F%BF -> Just ퟿ (chars 1)"
+decode: "%ED%BF%BF -> Nothing"
+decode: "%ED%A0%80 -> Nothing"
+decode: "%F0%80%80%80 -> Nothing"
+decode: "%E0%80%80 -> Nothing"
+decode: "%C1%BF -> Nothing"
+decode: "%C0%80 -> Nothing"
+decode: "%E2%82% -> Nothing"
+decode: "%E2%82%41 -> Nothing"
+decode: "%E2%82 -> Nothing"
+decode: "%4G -> Nothing"
+decode: "%G1 -> Nothing"
+decode: "a%2 -> Nothing"
+decode: "%4 -> Nothing"
+decode: "% -> Nothing"
+decode: "%%41 -> Nothing"
+decode: "%2541 -> Just %41 (chars 3)"
+decode: "%25 -> Just % (chars 1)"
+decode: "%F4%8F%BF%BF -> Just 􏿿 (chars 1)"
+decode: "%F0%9F%98%80 -> Just 😀 (chars 1)"
+decode: "%C3%A9t%C3%A9 -> Just été (chars 3)"
+decode: "%E2%82%AC -> Just € (chars 1)"
+decode: "%e2%82%ac -> Just € (chars 1)"
+decode: "%41%42%43 -> Just ABC (chars 3)"
+decode: "a%20b -> Just a b (chars 3)"
+decode: "plain -> Just plain (chars 5)"
+decode: " -> Just  (chars 0)"
+counts: (11,38,11)
