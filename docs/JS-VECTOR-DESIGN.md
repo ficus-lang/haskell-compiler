@@ -250,6 +250,11 @@ on plain node. The sieve is still large: `n` is 5e6, so one family may hold 5M h
 than the 5 MB buffer, and `A2` keeps one family alive. A budget in bytes (for example a family of at most `n / 8` stores) would
 lower this at the cost of more copies. That choice is left open.
 
+**Measured (JS-c5, the byte budget, node v21.5.0, plain node, gate.py through gates.sh).** Ratios Ficus JS / baseline (report
+only): sieve 16.2x, peak heap 56 MB (JS-c4: 746 MB); n-body 28.4x, 19 MB; bytes 2.5x, 4 MB. All outputs equal C and the
+baselines. The S1 line (s1.fic): exhausted base 1025 ms, one store short 18 ms. The sieve's 60x of JS-c4 was mostly the GC moving
+old handles; the budget question above is decided (JS-c5).
+
 ## 7. Slices, tests, questions
 
 | slice | content | tests |
