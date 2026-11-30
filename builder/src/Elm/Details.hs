@@ -743,7 +743,7 @@ compileIn :: Mode.Mode -> Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name ->
 compileIn mode typed pkg mvar name status =
   case status of
     SOverlay docsStatus deps modul ->
-      compileIn (Mode.Mode True False) typed Pkg.dummyName mvar name (SLocal docsStatus deps modul)
+      compileIn (Mode.Mode True False False) typed Pkg.dummyName mvar name (SLocal docsStatus deps modul)
 
     SLocal docsStatus deps modul ->
       do  resultsDict <- readMVar mvar

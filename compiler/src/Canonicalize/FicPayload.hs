@@ -3,6 +3,9 @@
 module Canonicalize.FicPayload
   ( checkPayload
   , elmLike
+  , isWord64
+  , word64PortEncode
+  , word64PortDecode
   )
   where
 
@@ -38,13 +41,41 @@ import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified AST.Prim.TypeName as T
 import qualified Reporting.Error.Canonicalize as Error
+import qualified String as S
 
 
 
--- | the payload check of a module: Elm's when the flag is False; the interfaces are the module's imports
-checkPayload :: Bool -> Map.Map Module.Name I.Interface -> Can.Type -> Either (Can.Type, Error.InvalidPayload) ()
-checkPayload ficPayloads ifaces =
-  if ficPayloads then check (overlayIds ifaces) else Effects.checkPayload
+-- | the payload check of a module: Elm's when both flags are False; the interfaces are the module's imports. (JS-b) In a `.fic`
+-- module of a build to JavaScript (`jsPayloads`) the overlay's `Word64` is accepted (E3 D5: a JSON number, exact up to 2^53;
+-- Optimize.Port), every other Ficus type gets Elm's error as before.
+checkPayload :: Bool -> Bool -> Map.Map Module.Name I.Interface -> Can.Type -> Either (Can.Type, Error.InvalidPayload) ()
+checkPayload ficPayloads jsPayloads ifaces
+  | ficPayloads = check (overlayIds ifaces)
+  | jsPayloads = check (filter (== word64Id) (overlayIds ifaces))
+  | otherwise = Effects.checkPayload
+
+
+-- | (JS-b) the overlay's `Word64` (by its id; the payload check has seen the marker)
+isWord64 :: ModuleName.Canonical -> T.Name -> Bool
+isWord64 home name =
+  ficusId home name == word64Id
+
+
+word64Id :: String
+word64Id =
+  "author/project:Word64.Word64"
+
+
+-- | (JS-b) the port converters of `Word64` on JavaScript: names of the overlay module that only Ficus.JsOverlay defines (kernels of
+-- runtime/fic_sized.js)
+word64PortEncode :: N.Name
+word64PortEncode =
+  N.fromString (S.fromChars "ficPortEncode")
+
+
+word64PortDecode :: N.Name
+word64PortDecode =
+  N.fromString (S.fromChars "ficPortDecode")
 
 
 -- | the ids of the Ficus payload types whose module among the imports is the overlay's (its type has the marker constructor)

@@ -102,7 +102,7 @@ compileJs mode pkg ifaces modul =
   do  canonical   <- canonicalize mode pkg ifaces modul
       annotations0 <- typeCheck ifaces modul canonical
       ()          <- nitpick canonical
-      objects0    <- optimize modul annotations0 canonical
+      objects0    <- optimizeWith True modul annotations0 canonical
       let localizer = Localizer.fromModule modul
       let (annotations, objects@(Opt.LocalGraph _ nodes _)) = markCustomOperators localizer canonical annotations0 objects0
       let table = Members.toTable ifaces canonical
@@ -111,7 +111,7 @@ compileJs mode pkg ifaces modul =
         else
           do  (_, typed) <- typeCheckTyped ifaces modul canonical
               let result = JsElab.elaborate table (JsElab.unionsOf ifaces canonical) annotations0 typed canonical
-              objects1 <- optimize modul annotations0 (JsElab._module result)
+              objects1 <- optimizeWith True modul annotations0 (JsElab._module result)
               -- the flag of the solver stays when a use at a custom type was not elaborated, or when none was found
               -- (JS-d3) an unresolved use is refused also where the solver did not flag one (an operator at a variable of an
               -- inferred definition without the member: `x / y`)
@@ -226,8 +226,14 @@ nitpick canonical =
 
 
 optimize :: Src.Module -> Map.Map N.Name Can.Annotation -> Can.Module -> Either E.Error Opt.LocalGraph
-optimize modul annotations canonical =
-  case snd $ R.run $ Optimize.optimize annotations canonical of
+optimize =
+  optimizeWith False
+
+
+-- | Ficus (JS-b): `js` for a build to JavaScript (the port converters of `Word64`, Optimize.Port)
+optimizeWith :: Bool -> Src.Module -> Map.Map N.Name Can.Annotation -> Can.Module -> Either E.Error Opt.LocalGraph
+optimizeWith js modul annotations canonical =
+  case snd $ R.run $ Optimize.optimizeWith js annotations canonical of
     Right localGraph ->
       Right localGraph
 

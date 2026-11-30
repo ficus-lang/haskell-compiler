@@ -29,19 +29,60 @@ def lit(t, v):
 # JavaScript output cannot compile before the elaboration of slice JS-d. Off by default (the C gate's programs are unchanged).
 MEMBERS = False
 
+# JS64 (JS-b, ficus-tests/jsc fuzz64-*): the JavaScript leg of Int64 and Word64, written with operators (elaborated by JS-d).
+# Word64 is a BigInt there and covers the full range; Int64 is an Int (a Number), exact only within 2^53, so every Int64 value and
+# every intermediate result stays within 2^53, there is no `^` (Math.pow) and no `modBy`/`remainderBy` by 0 (Elm's JavaScript
+# crashes or gives NaN), `//` only below 2^31 (Elm's JavaScript `//` truncates to 32 bits), and no Int arithmetic beyond 2^53 in
+# `conv` for either type (a Word64 is read through `toInt`). An expression that breaks a rule is generated again.
+JS64 = False
+LIM53 = 1 << 53
+
+INT64 = Int("Int64", 64, True)                                               # the model of Int64 = Int on C (wraps at 64 bits)
+
+class Retry(Exception):
+    pass
+
+def js64_int(t):
+    return JS64 and t.name == "Int64"
+
+def check53(*vs):
+    if any(abs(v) > LIM53 for v in vs): raise Retry()
+
 def gen_int(rng, t, depth, vars):
+    if not JS64: return gen_int1(rng, t, depth, vars)
+    for _ in range(200):
+        try:
+            e, v = gen_int1(rng, t, depth, vars)
+            if t.name == "Int64": check53(v)
+            return e, v
+        except Retry:
+            pass
+    return rng.choice([(n, v) for n, v in vars])
+
+def word64_lit(t, v):
+    # (JS64) a Word64 literal at its type (elaborated, exact): one above 2^63 - 1 is not a literal, so its complement is written
+    return lit(t, v) if v < 1 << 63 else "(Word64.complement %d)" % ((1 << 64) - 1 - v)
+
+def gen_int1(rng, t, depth, vars):
     M = t.name
     if depth == 0 or rng.random() < 0.2:
         if rng.random() < 0.55:
             n, v = rng.choice(vars); return n, v
         v = rng.choice([rng.choice(boundary(t)), t.wrap(rng.getrandbits(64))])
+        if JS64 and t.name == "Word64": return word64_lit(t, v), v
+        if js64_int(t): check53(v)
         if t.name == "Word64" and v >= 1 << 63: v = v >> 1                   # a literal is an Int
         return ("(%s.fromInt %s)" % (M, lit(t, v)) if MEMBERS else lit(t, v)), v
     sub = lambda: gen_int(rng, t, depth - 1, vars)
     if MEMBERS: return gen_int_members(rng, t, sub)
     op = rng.choice(["add", "sub", "mul", "pow", "idiv", "mod", "rem", "and", "or", "xor", "neg", "abs", "not", "shl", "shr", "if", "max", "min", "conv", "pop", "cmpn"])
+    if js64_int(t) and op == "pow": raise Retry()
     if op in ("add", "sub", "mul", "idiv"):
         (a, x), (b, y) = sub(), sub()
+        if js64_int(t):
+            if op == "idiv":
+                if abs(x) >= 1 << 31 or abs(y) >= 1 << 31: raise Retry()
+            else: check53({"add": x + y, "sub": x - y, "mul": x * y}[op])
         sym = {"add": "+", "sub": "-", "mul": "*", "idiv": "//"}[op]
         return "(%s %s %s)" % (a, sym, b), getattr(t, op)(x, y)
     if op == "pow":
@@ -49,6 +90,7 @@ def gen_int(rng, t, depth, vars):
         return "(%s ^ %s)" % (a, b), t.pow(x, y)
     if op in ("mod", "rem"):
         (a, x), (b, y) = sub(), sub()
+        if js64_int(t) and x == 0: raise Retry()
         return "(%s %s %s)" % ("modBy" if op == "mod" else "remainderBy", a, b), getattr(t, op)(x, y)
     if op in ("and", "or", "xor"):
         (a, x), (b, y) = sub(), sub()
@@ -64,6 +106,7 @@ def gen_int(rng, t, depth, vars):
         return "(%s %s %s)" % (op, a, b), (max if op == "max" else min)(x, y)
     if op == "conv":                                                         # through Int: toInt, an Int operation (wraps at 64 bits), fromInt
         a, x = sub(); k = rng.choice([1, 3, 255, 65537, 1 << 40, -7]); w = t.toint(x)
+        if JS64: check53(w, w * k + 1)
         return "(%s.fromInt (%s.toInt %s * %d + 1))" % (M, M, a, k), t.fromint(wrap64(w * k + 1))
     if op == "pop":
         a, x = sub()
@@ -142,7 +185,9 @@ def program(seed, types=None):
     """the program of a seed and its expected lines; `types`: the type names to cover (default all)"""
     rng = random.Random(seed)
     lines_elm, expected, defs, imports = [], [], [], []
-    for t in [t for t in INTS + [BY_NAME["Float32"]] if types is None or t.name in types]:
+    # (JS-b) Int64 (an Int) only when asked for: the C gate's programs (types None) stay as they were
+    extra = [INT64] if types is not None and "Int64" in types else []
+    for t in [t for t in INTS + extra + [BY_NAME["Float32"]] if types is None or t.name in types]:
         M = t.name
         imports.append("import %s exposing (%s)" % (M, M))
         defs.append("id%s : %s -> %s\nid%s x =\n    x\n" % (M, M, M, M))
@@ -153,6 +198,10 @@ def program(seed, types=None):
                 lit_s = "(0 / 0)" if v != v else "(1 / 0)" if np.isinf(v) and v > 0 else "(-1 / 0)" if np.isinf(v) else repr(float(v)).replace("e+", "e")
                 defs.append("v%s%d : %s\nv%s%d =\n    %s.fromFloat %s\n" % (M, i, M, M, i, M, lit_s))
                 if v == v: vars.append(("v%s%d" % (M, i), v))
+            elif JS64:
+                v = rng.choice([x for x in boundary(t) if t.name != "Int64" or abs(x) <= LIM53] + [t.wrap(rng.getrandbits(64 if t.name == "Word64" else 53))])
+                defs.append("v%s%d : %s\nv%s%d =\n    %s\n" % (M, i, M, M, i, word64_lit(t, v) if t.name == "Word64" else lit(t, v)))
+                vars.append(("v%s%d" % (M, i), v))
             else:
                 v = rng.choice([rng.choice(boundary(t)), t.wrap(rng.getrandbits(64))])
                 defs.append("v%s%d : %s\nv%s%d =\n    %s.fromInt %s\n" % (M, i, M, M, i, M, lit(t, v)))

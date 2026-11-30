@@ -1,1 +1,1 @@
-{"desc": "import Int64 in a JavaScript build (JS-a: Int8 .. Word32 and Float32 have JavaScript kernels; Int64 and Word64 are slice JS-b)"}
+{"desc": "import Int64 in a JavaScript build: refused until JS-b (Int64 is Int; Word64 a BigInt), now it runs on both backends"}

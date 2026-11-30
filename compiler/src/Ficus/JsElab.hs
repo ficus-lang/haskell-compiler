@@ -1508,11 +1508,11 @@ substT s t0 =
 -- LITERALS
 
 
--- | the sized type of a type (one the JavaScript output has: not Word64)
+-- | the sized type of a type (JS-b: Word64 too)
 sizedOf :: R.TType -> Maybe Sized.Sized
 sizedOf t =
   case R.strip t of
-    R.TCon h n [] | Just s <- Sized.sizedOfTypeId (Members.typeId h n), s /= Sized.U64 -> Just s
+    R.TCon h n [] | Just s <- Sized.sizedOfTypeId (Members.typeId h n) -> Just s
     _ -> Nothing
 
 
@@ -1522,6 +1522,10 @@ intLiteral :: Env -> A.Region -> Bool -> Int -> R.TType -> Can.Expr -> M Can.Exp
 intLiteral env region negated n t original =
   let at = A.At region in
   case R.strip t of
+    R.TCon th _ [] | Just Sized.U64 <- sizedOf t ->
+      case Sized.literalValue Sized.U64 negated (toInteger n) of
+        Right v -> counted >> return (word64Literal region th v)
+        Left _ -> unresolved >> return original
     R.TCon th _ [] | Just s <- sizedOf t ->
       case Sized.literalValue s negated (toInteger n) of
         Right v
@@ -1536,6 +1540,23 @@ intLiteral env region negated n t original =
             Just g -> counted >> return (at (Can.Call g [at (Can.Int n)]))
             Nothing -> unresolved >> return original
     _ -> unresolvedAt env t >> return original
+
+
+-- | (JS-b) a `Word64` literal (a BigInt on JavaScript; `v` is C's int64 constant): `Word64.fromInt v` while a Number holds `v`
+-- exactly, else built from its two 32 bit halves: `Word64.or (Word64.shiftLeftBy 32 (Word64.fromInt hi)) (Word64.fromInt lo)`
+word64Literal :: A.Region -> ModuleName.Canonical -> Integer -> Can.Expr
+word64Literal region home v =
+  let
+    at = A.At region
+    var x = at (Can.VarForeign home (fromChars x) dummy)
+    int k = at (Can.Int (fromInteger k))
+    fromInt k = at (Can.Call (var "fromInt") [int k])
+    u = v `mod` (2 ^ (64 :: Int))
+    (hi, lo) = u `divMod` (2 ^ (32 :: Int))
+  in
+  if abs v <= 2 ^ (53 :: Int)
+    then fromInt v
+    else at (Can.Call (var "or") [at (Can.Call (var "shiftLeftBy") [int 32, fromInt hi]), fromInt lo])
 
 
 -- | a Float literal at a type that is not Float: at Float32 `Float32.fromFloat` (the kernel C calls), at a custom type its

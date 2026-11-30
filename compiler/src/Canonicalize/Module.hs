@@ -68,7 +68,7 @@ canonicalizeWith mode pkg ifaces modul0 =
 
 
 canonicalizeModule :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
-canonicalizeModule (Mode.Mode fic ficPayloads) pkg ifaces modul@(Src.Module _ exports docs imports values _ _ binops effects) =
+canonicalizeModule (Mode.Mode fic ficPayloads jsPayloads) pkg ifaces modul@(Src.Module _ exports docs imports values _ _ binops effects) =
   do  let home = ModuleName.Canonical pkg (Src.getName modul)
       let cbinops = Map.fromList (map canonicalizeBinop binops)
 
@@ -77,7 +77,7 @@ canonicalizeModule (Mode.Mode fic ficPayloads) pkg ifaces modul@(Src.Module _ ex
           Foreign.createInitialEnv fic home ifaces imports
 
       cvalues <- canonicalizeValues env values
-      ceffects <- Effects.canonicalize (FicPayload.checkPayload ficPayloads ifaces) env values cunions effects
+      ceffects <- Effects.canonicalize (FicPayload.checkPayload ficPayloads jsPayloads ifaces) env values cunions effects
       cexports <- canonicalizeExports values cunions caliases cbinops ceffects exports
       if fic then FicConstraintArgs.check env modul else Result.ok ()   -- Ficus (fix/elm-mode): D10 case 2225, `.fic` only
 

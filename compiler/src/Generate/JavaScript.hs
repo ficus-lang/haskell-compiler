@@ -216,10 +216,12 @@ addJsKernel mode graph global o target state0 =
       concat [ named "author/project" (JsO.joModule o') mk | o' <- JsO.jsOverlays, JsO.joRuntimeId o' == JsO.joRuntimeId o, Just mk <- [JsO.joMarker o'] ]
     own = [ g | Just mk <- [JsO.joMarker o], g <- named "author/project" (JsO.joModule o) mk ]
     seenNow (State _ _ seen) = any (`Set.member` seen) own
-    withKernel st =
+    -- (JS-b) the globals a row needs come first even when another row of its runtime file emitted that file (Word64's Maybe)
+    withKernel st0 =
+      let st = List.foldl' (addGlobal mode graph) st0 (concat [ named pkg m v | (pkg, m, v) <- JsO.joBefore o ]) in
       if seenNow st then st else
         let
-          State ks bs seen = List.foldl' (addGlobal mode graph) st (concat [ named pkg m v | (pkg, m, v) <- JsO.joBefore o ])
+          State ks bs seen = st
           seen' = foldr Set.insert seen markers
         in
         addKernel (State ks bs seen') (B.stringUtf8 (JsO.joRuntime o))

@@ -1,6 +1,7 @@
 {-# LANGUAGE QuasiQuotes, TemplateHaskell #-}
 module Optimize.Module
   ( optimize
+  , optimizeWith
   )
   where
 
@@ -45,9 +46,15 @@ type Annotations =
 
 
 optimize :: Annotations -> Can.Module -> Result i [W.Warning] Opt.LocalGraph
-optimize annotations (Can.Module home _ _ decls unions aliases _ effects) =
+optimize =
+  optimizeWith False
+
+
+-- | Ficus (JS-b): `js` is True in a build to JavaScript: the port converters of a `Word64` payload (Optimize.Port)
+optimizeWith :: Bool -> Annotations -> Can.Module -> Result i [W.Warning] Opt.LocalGraph
+optimizeWith js annotations (Can.Module home _ _ decls unions aliases _ effects) =
   addDecls home annotations decls $
-    addEffects home effects $
+    addEffects js home effects $
       addUnions home unions $
         addAliases home aliases $
           Opt.LocalGraph Nothing Map.empty Map.empty
@@ -122,14 +129,14 @@ addRecordCtorField name _ fields =
 -- ADD EFFECTS
 
 
-addEffects :: ModuleName.Canonical -> Can.Effects -> Opt.LocalGraph -> Opt.LocalGraph
-addEffects home effects graph@(Opt.LocalGraph main nodes fields) =
+addEffects :: Bool -> ModuleName.Canonical -> Can.Effects -> Opt.LocalGraph -> Opt.LocalGraph
+addEffects js home effects graph@(Opt.LocalGraph main nodes fields) =
   case effects of
     Can.NoEffects ->
       graph
 
     Can.Ports ports ->
-      Map.foldrWithKey (addPort home) graph ports
+      Map.foldrWithKey (addPort js home) graph ports
 
     Can.Manager _ _ _ manager ->
       let
@@ -155,19 +162,19 @@ addEffects home effects graph@(Opt.LocalGraph main nodes fields) =
       Opt.LocalGraph main newNodes fields
 
 
-addPort :: ModuleName.Canonical -> N.Name -> Can.Port -> Opt.LocalGraph -> Opt.LocalGraph
-addPort home name port_ graph =
+addPort :: Bool -> ModuleName.Canonical -> N.Name -> Can.Port -> Opt.LocalGraph -> Opt.LocalGraph
+addPort js home name port_ graph =
   case port_ of
     Can.Incoming _ payloadType _ ->
       let
-        (deps, fields, decoder) = Names.run (Port.toDecoder payloadType)
+        (deps, fields, decoder) = Names.run (Port.toDecoder js payloadType)
         node = Opt.PortIncoming decoder deps
       in
       addToGraph (Opt.Global home name) node fields graph
 
     Can.Outgoing _ payloadType _ ->
       let
-        (deps, fields, encoder) = Names.run (Port.toEncoder payloadType)
+        (deps, fields, encoder) = Names.run (Port.toEncoder js payloadType)
         node = Opt.PortOutgoing encoder deps
       in
       addToGraph (Opt.Global home name) node fields graph
@@ -268,7 +275,7 @@ addDefHelp region annotations home name args body graph@(Opt.LocalGraph _ nodes 
           case Effects.checkPayload flags of
             Right () ->
               Result.ok $ addMain $ Names.run $
-                Opt.Dynamic message <$> Port.toFlagsDecoder flags
+                Opt.Dynamic message <$> Port.toFlagsDecoder False flags
 
             Left (subType, invalidPayload) ->
               Result.throw (E.BadFlags region subType invalidPayload)
