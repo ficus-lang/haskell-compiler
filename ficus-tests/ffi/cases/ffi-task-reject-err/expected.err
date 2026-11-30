@@ -1,0 +1,2 @@
+the extern `Main.div` (C symbol `fx_t_div`
+the error type `List Int` cannot cross the C FFI

@@ -1,0 +1,52 @@
+module Main exposing (main)
+
+-- FFI-e1: extern tasks chained with Task.andThen (each call runs after the previous one, in order), recovered with onError, and in
+-- Task.sequence; a partial application of an extern task.
+
+import Platform
+import Task exposing (Task)
+
+
+extern task "fx_t_div" div : Int -> Int -> Task Int Int
+extern task "fx_t_say" say : String -> Task Never ()
+extern task "fx_t_greet" greet : String -> Task String String
+
+
+type Msg
+    = Chain (Result Int Int)
+    | Recovered (Result Int Int)
+    | Seq (Result Int (List Int))
+    | Words (Result String String)
+
+
+halve : Int -> Task Int Int
+halve n =
+    Task.mapError never (say ("halve " ++ String.fromInt n)) |> Task.andThen (\_ -> div n 2)
+
+
+init : Cmd Msg
+init =
+    Cmd.batch
+        [ Task.attempt Chain (div 100 5 |> Task.andThen halve |> Task.andThen halve)
+        , Task.attempt Recovered (div 100 5 |> Task.andThen (\q -> div q 0) |> Task.onError (\e -> Task.succeed (e + 1000)))
+        , Task.attempt Seq (Task.sequence (List.map (div 60) [ 1, 2, 3 ]))
+        , Task.attempt Words (greet "Bo" |> Task.andThen greet |> Task.map String.toUpper)
+        ]
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

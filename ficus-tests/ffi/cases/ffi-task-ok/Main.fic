@@ -1,0 +1,57 @@
+module Main exposing (main)
+
+-- FFI-e1: synchronous extern tasks that succeed: Int, String, no arguments (Never error), () value, Float -> Bool with a Char error.
+-- The call is made when the task runs, once per run: `unused` is never run, `tick` runs twice in one map2.
+
+import Platform
+import Task exposing (Task)
+
+
+extern task "fx_t_div" div : Int -> Int -> Task Int Int
+extern task "fx_t_greet" greet : String -> Task String String
+extern task "fx_t_tick" tick : Task Never Int
+extern task "fx_t_say" say : String -> Task Never ()
+extern task "fx_t_check" check : Float -> Task Char Bool
+
+
+type Msg
+    = Div (Result Int Int)
+    | Greet (Result String String)
+    | Ticks ( Int, Int )
+    | Said
+    | Check (Result Char Bool)
+
+
+unused : Task Never ()
+unused =
+    say "never printed"
+
+
+init : Cmd Msg
+init =
+    Cmd.batch
+        [ Task.attempt Div (div 7 2)
+        , Task.attempt Greet (greet "Ann")
+        , Task.perform Ticks (Task.map2 Tuple.pair tick tick)
+        , Task.perform (\_ -> Said) (say "said from C")
+        , Task.attempt Check (check 2.5)
+        , Task.attempt Check (check 0.5)
+        ]
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

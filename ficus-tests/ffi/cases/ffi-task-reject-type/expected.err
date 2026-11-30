@@ -1,0 +1,2 @@
+the extern `Main.div` (C symbol `fx_t_div`
+is an `extern task`, so its type must end in `Task error value`; it is `Int -> Int -> Int`

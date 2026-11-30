@@ -1,0 +1,4 @@
+msg: Mapped (Err (DivError 22))
+msg: Check (Err 'N')
+msg: Greet (Err "empty name")
+msg: Div (Err 22)

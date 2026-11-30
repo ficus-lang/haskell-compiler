@@ -46,10 +46,12 @@ isExternRef prefix name =
   S.toChars (Module.prefixToString prefix) == "Elm.Kernel." ++ kernelHome && List.isPrefixOf "#" (N.toChars name)
 
 
--- | the C symbol of a kernel reference that is an extern body (Ficus.Mono.Extern.canSymbol, Nitpick.Extern)
+-- | the C symbol of a kernel reference that is an extern body (Ficus.Mono.Extern.canSymbol, Nitpick.Extern); FFI-e1: also of an extern
+-- task (`#!symbol`, AST.ExternTask)
 symbolOf :: Module.Kernel -> N.Name -> Maybe String
 symbolOf home n =
   case N.toChars n of
+    '#' : '!' : sym | S.toChars (Module.kernelToString home) == kernelHome -> Just sym
     '#' : sym | S.toChars (Module.kernelToString home) == kernelHome -> Just sym
     _ -> Nothing
 

@@ -1,0 +1,41 @@
+/* fic_ffi_task.h: the support of synchronous `extern task` declarations (Ficus FFI-e1, docs/FFI-DESIGN.md FFI-D6, FFI-D7).
+
+   The compiler writes one helper per extern task (Ficus.Mono.ExternTask): it keeps the arguments in a closure and runs the shim as a
+   step of the process. This file is emitted after the scheduler in every program that has an extern task.
+
+   FFI-D7: a synchronous extern runs inside a step of the scheduler, so it must not call fic_port_send or fic_port_send_json (a nested update would replace the model under a running task). Debug builds (NDEBUG not defined) keep the symbol of
+   the running extern in fic_ffi_in_extern, and those entries (runtime/fic_ffi_task_ports.h) end the program with a message when it is
+   set. Release builds (-DNDEBUG) do not check. A runtime entry added later (IO's loop, E3's thread safe post) calls fic_ffi_reentry. */
+
+static const char *fic_ffi_in_extern;   /* the C symbol of the synchronous extern that runs now (debug builds), else NULL */
+
+#ifndef NDEBUG
+#define FIC_FFI_ENTER(sym) (fic_ffi_in_extern = (sym))
+#define FIC_FFI_LEAVE() (fic_ffi_in_extern = NULL)
+#else
+#define FIC_FFI_ENTER(sym) ((void)(sym))
+#define FIC_FFI_LEAVE() ((void)0)
+#endif
+
+static FIC_UNUSED void fic_ffi_reentry(const char *entry) {
+  if (fic_ffi_in_extern != NULL) {
+    fflush(stdout);
+    fprintf(stderr, "the synchronous extern task %s called %s: a synchronous extern runs inside a step of the scheduler and must not"
+            " send to a port or start the program (FFI-D7); complete an asynchronous extern task instead\n", fic_ffi_in_extern, entry);
+    exit(1);
+  }
+}
+
+/* a shim of an extern task whose error type is Never returned a failure */
+static FIC_UNUSED void fic_ffi_task_never(const char *sym) {
+  fflush(stdout);
+  fprintf(stderr, "the extern task %s failed, but its error type is Never: its shim must return 0\n", sym);
+  exit(1);
+}
+
+/* a shim returned a String value or error without setting it (build it with fic_ffi_string) */
+static FIC_UNUSED void fic_ffi_task_novalue(const char *sym) {
+  fflush(stdout);
+  fprintf(stderr, "the extern task %s returned without setting its String result (build it with fic_ffi_string)\n", sym);
+  exit(1);
+}

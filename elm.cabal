@@ -153,6 +153,7 @@ executable ficus
         AST.WellKnown
         AST.Derive
         AST.Extern
+        AST.ExternTask
         AST.Constraints
         AST.Selectors
         Parse.Constraints
@@ -225,6 +226,7 @@ executable ficus
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
         Ficus.Mono.Extern
+        Ficus.Mono.ExternTask
         Ficus.Mono.Kernel
         Ficus.Mono.Effects
         Ficus.Mono.Program
