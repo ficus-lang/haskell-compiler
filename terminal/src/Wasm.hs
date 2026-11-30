@@ -1,0 +1,191 @@
+module Wasm
+  ( Target(..)
+  , targetParser
+  , checkOutput
+  , precheck
+  , compile
+  , compileUnit
+  , sdkVersionMajor
+  , stackSize
+  , wasmFlags
+  )
+  where
+
+-- W0 (docs/WASM-DESIGN.md sections 6 and 7): `ficus make --target=wasm --output=NAME.wasm` builds a WASI command (a program
+-- with `main`). The C is generated as for the native target (Native, DX0: elm-stuff/ficus-native/NAME.wasm.c), then compiled
+-- and linked by the clang of one pinned wasi-sdk release, found through WASI_SDK_PATH. That release brings clang, wasm-ld,
+-- compiler-rt and the wasi-libc sysroot together, so no -nodefaultlibs workaround (WASM-SPIKE) is needed.
+-- FIC_NO_BIG_STACK is implied (WASI preview1 has no threads: the stack is set at link time, 8 MB), and --stack-first makes a
+-- stack overflow trap instead of overwriting static data.
+
+import qualified Control.Exception as E
+import qualified Data.Char as Char
+import qualified Data.List as List
+import qualified System.Directory as Dir
+import qualified System.Environment as Env
+import qualified System.Exit as Exit
+import qualified System.FilePath as FP
+import qualified System.Process as Proc
+
+import Terminal (Parser(..))
+
+
+data Target
+  = TargetNative
+  | TargetWasm
+  deriving (Eq)
+
+
+targetParser :: Parser Target
+targetParser =
+  Parser
+    { _singular = "target"
+    , _plural = "targets"
+    , _parser = \s -> case s of { "wasm" -> Just TargetWasm; "native" -> Just TargetNative; _ -> Nothing }
+    , _suggest = \_ -> return ["wasm", "native"]
+    , _examples = \_ -> return ["wasm", "native"]
+    }
+
+
+-- | the pinned wasi-sdk release (its VERSION file starts with this major number)
+sdkVersionMajor :: String
+sdkVersionMajor = "34"
+
+
+-- | the linked shadow stack (bytes): 8 MB (WASM-DESIGN section 6)
+stackSize :: Int
+stackSize = 8388608
+
+
+-- | Nothing when the combination of --target and --output is valid, else the report. `isExe`/`exe`: an executable output.
+checkOutput :: Maybe Target -> Maybe (FilePath, Bool) -> Maybe String
+checkOutput target exeOut =
+  let isWasmName = maybe False ((== ".wasm") . FP.takeExtension . fst) exeOut in
+  case (target, exeOut) of
+    (Just TargetWasm, Just (_, True)) | isWasmName -> Nothing
+    (Just TargetWasm, _) ->
+      Just ( "@@ WASM OUTPUT\n"
+             ++ "--target=wasm builds a WebAssembly command, so it needs an output file NAME.wasm, for example\n"
+             ++ "\n"
+             ++ "    ficus make src/Main.fic --target=wasm --output=main.wasm" )
+    (_, Just _) | isWasmName ->
+      Just ( "@@ WASM OUTPUT\n"
+             ++ "The output file ends in .wasm, so add --target=wasm to build WebAssembly:\n"
+             ++ "\n"
+             ++ "    ficus make src/Main.fic --target=wasm --output=" ++ maybe "main.wasm" fst exeOut )
+    _ -> Nothing
+
+
+-- | the wasi-sdk pieces: clang and the sysroot, or the report that names what is missing (in the "@@ TITLE" form)
+data Sdk = Sdk { _clang :: FilePath, _sysroot :: FilePath }
+
+
+findSdk :: IO (Either String Sdk)
+findSdk =
+  do  env <- Env.lookupEnv "WASI_SDK_PATH"
+      case env of
+        Nothing -> return (Left (noSdk "The environment variable WASI_SDK_PATH is not set."))
+        Just "" -> return (Left (noSdk "The environment variable WASI_SDK_PATH is empty."))
+        Just dir0 ->
+          do  dir <- Dir.makeAbsolute dir0
+              isDir <- Dir.doesDirectoryExist dir
+              let versionFile = dir FP.</> "VERSION"
+                  clang = dir FP.</> "bin" FP.</> "clang"
+                  sysroot = dir FP.</> "share" FP.</> "wasi-sysroot"
+              hasVersion <- Dir.doesFileExist versionFile
+              version <- if hasVersion then readFirstLine versionFile else return ""
+              hasClang <- Dir.doesFileExist clang
+              hasSysroot <- Dir.doesDirectoryExist (sysroot FP.</> "lib" FP.</> "wasm32-wasip1")
+              return $
+                if not isDir then Left (noSdk ("WASI_SDK_PATH is " ++ dir ++ ", which is not a directory."))
+                else if not hasVersion then Left (noSdk ("There is no VERSION file in " ++ dir ++ ", so I cannot check the release."))
+                else if not (versionOk version) then
+                  Left (noSdk ("The wasi-sdk in " ++ dir ++ " is version " ++ show version ++ "; Ficus needs " ++ sdkVersionMajor ++ ".x."))
+                else if not hasClang then Left (noSdk ("There is no clang at " ++ clang ++ "."))
+                else if not hasSysroot then Left (noSdk ("There is no wasm32-wasip1 sysroot at " ++ sysroot ++ "."))
+                else Right (Sdk clang sysroot)
+
+
+versionOk :: String -> Bool
+versionOk v =
+  let (major, rest) = span Char.isDigit v in
+  major == sdkVersionMajor && (null rest || "." `List.isPrefixOf` rest)
+
+
+readFirstLine :: FilePath -> IO String
+readFirstLine path =
+  do  text <- readFile path
+      let line = takeWhile (/= '\n') text
+      length line `seq` return (List.dropWhileEnd Char.isSpace (dropWhile Char.isSpace line))
+
+
+noSdk :: String -> String
+noSdk what =
+  "@@ NO WASI SDK\n"
+    ++ what ++ "\n"
+    ++ "\n"
+    ++ "--target=wasm needs wasi-sdk " ++ sdkVersionMajor ++ ".x (clang, wasm-ld, compiler-rt and the wasi-libc sysroot in one\n"
+    ++ "release). Install it and set WASI_SDK_PATH to its directory, the one that holds VERSION, bin/clang and\n"
+    ++ "share/wasi-sysroot."
+
+
+-- | Nothing when the wasi-sdk is usable, else the report (checked before anything is built)
+precheck :: IO (Maybe String)
+precheck =
+  either Just (const Nothing) <$> findSdk
+
+
+-- | the flags of section 6 for the command model, before the C file
+wasmFlags :: FilePath -> Bool -> [String]
+wasmFlags sysroot debug =
+  [ "--target=wasm32-wasip1", "--sysroot=" ++ sysroot
+  , "-std=c99", "-ffp-contract=off" ] ++ (if debug then ["-O0", "-g"] else ["-O2"]) ++
+  [ "-DFIC_NO_BIG_STACK" ]
+
+
+linkFlags :: [String]
+linkFlags =
+  [ "-Wl,--stack-first", "-Wl,-z,stack-size=" ++ show stackSize, "-Wl,--max-memory=4294967296" ]
+
+
+-- | compile and link `cFile` into the WASI command `out`; `objects` and `extra` as in Native.compile. Left = the report
+compile :: Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile debug cFile out objects extra =
+  do  found <- findSdk
+      case found of
+        Left problem -> return (Left problem)
+        Right (Sdk clang sysroot) ->
+          do  let args = wasmFlags sysroot debug ++ linkFlags ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
+              Dir.createDirectoryIfMissing True (FP.takeDirectory out)
+              runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ out ++ ".")
+
+
+-- | FFI-a2 shims for the wasm target: `args0` (flags, -c, source, -o, object) after the target flags
+compileUnit :: Bool -> FilePath -> [String] -> IO (Either String ())
+compileUnit debug out args0 =
+  do  found <- findSdk
+      case found of
+        Left problem -> return (Left problem)
+        Right (Sdk clang sysroot) ->
+          runClang clang (wasmFlags sysroot debug ++ args0) "@@ WASM SHIM FAILED" ("so there is no " ++ out ++ ".")
+
+
+runClang :: FilePath -> [String] -> String -> String -> IO (Either String ())
+runClang clang args title consequence =
+  do  result <- E.try (Proc.withCreateProcess (Proc.proc clang args) (\_ _ _ p -> Proc.waitForProcess p))
+      return $
+        case result of
+          Left e ->
+            Left (noSdk ("I could not run " ++ clang ++ ": " ++ show (e :: E.IOException)))
+          Right Exit.ExitSuccess ->
+            Right ()
+          Right (Exit.ExitFailure n) ->
+            Left ( title ++ "\n"
+                   ++ "The wasi-sdk clang failed (exit code " ++ show n ++ "), " ++ consequence ++ "\n"
+                   ++ "\n"
+                   ++ "The command was:\n"
+                   ++ "\n"
+                   ++ "    " ++ List.unwords (clang : args) ++ "\n"
+                   ++ "\n"
+                   ++ "The C that Ficus generates should always compile, so this is probably a bug in Ficus."
+                 )
