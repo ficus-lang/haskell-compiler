@@ -26,7 +26,7 @@ module Ficus.Mono.VDom
 --
 -- Static views. `main : Html msg` (Elm's static program) becomes `staticView main$view`: right after the specializer has drained
 -- the program, main's body moves into a value clone of its own and main's body is the call of this kernel on that global, the
--- shape of `Platform.worker init`. The C generator prints the HTML of the global (`fic_vd_print_html`) and exits.
+-- shape of `Platform.worker init`. The C generator prints the HTML of the global (`fic_vdom_print_html`) and exits.
 
 
 import qualified Data.Map.Strict as Map
@@ -72,15 +72,15 @@ staticViewId = "ficus:VirtualDom.staticView"
 vdomCName :: String -> Maybe String
 vdomCName cid =
   lookup cid
-    [ ("elm/core:VirtualDom.text", "fic_vd_text"), ("elm/core:VirtualDom.node", "fic_vd_node"), ("elm/core:VirtualDom.nodeNS", "fic_vd_node_ns")
-    , ("elm/core:VirtualDom.keyedNode", "fic_vd_keyed"), ("elm/core:VirtualDom.keyedNodeNS", "fic_vd_keyed_ns")
-    , ("elm/core:VirtualDom.style", "fic_vd_style"), ("elm/core:VirtualDom.property", "fic_vd_property")
-    , ("elm/core:VirtualDom.attribute", "fic_vd_attribute"), ("elm/core:VirtualDom.attributeNS", "fic_vd_attribute_ns")
-    , ("elm/core:VirtualDom.noScript", "fic_vd_no_script"), ("elm/core:VirtualDom.noOnOrFormAction", "fic_vd_no_on_or_form_action")
-    , ("elm/core:VirtualDom.noInnerHtmlOrFormAction", "fic_vd_no_inner_html_or_form_action")
-    , ("elm/core:VirtualDom.noJavaScriptUri", "fic_vd_no_js_uri"), ("elm/core:VirtualDom.noJavaScriptOrHtmlUri", "fic_vd_no_js_or_html_uri")
-    , ("elm/core:VirtualDom.noJavaScriptOrHtmlJson", "fic_vd_no_js_or_html_json")
-    , ("elm/virtual-dom:VirtualDom.on", "fic_vd_on")
+    [ ("elm/core:VirtualDom.text", "fic_vdom_text"), ("elm/core:VirtualDom.node", "fic_vdom_node"), ("elm/core:VirtualDom.nodeNS", "fic_vdom_node_ns")
+    , ("elm/core:VirtualDom.keyedNode", "fic_vdom_keyed"), ("elm/core:VirtualDom.keyedNodeNS", "fic_vdom_keyed_ns")
+    , ("elm/core:VirtualDom.style", "fic_vdom_style"), ("elm/core:VirtualDom.property", "fic_vdom_property")
+    , ("elm/core:VirtualDom.attribute", "fic_vdom_attribute"), ("elm/core:VirtualDom.attributeNS", "fic_vdom_attribute_ns")
+    , ("elm/core:VirtualDom.noScript", "fic_vdom_no_script"), ("elm/core:VirtualDom.noOnOrFormAction", "fic_vdom_no_on_or_form_action")
+    , ("elm/core:VirtualDom.noInnerHtmlOrFormAction", "fic_vdom_no_inner_html_or_form_action")
+    , ("elm/core:VirtualDom.noJavaScriptUri", "fic_vdom_no_js_uri"), ("elm/core:VirtualDom.noJavaScriptOrHtmlUri", "fic_vdom_no_js_or_html_uri")
+    , ("elm/core:VirtualDom.noJavaScriptOrHtmlJson", "fic_vdom_no_js_or_html_json")
+    , ("elm/virtual-dom:VirtualDom.on", "fic_vdom_on")
     ]
 
 
@@ -88,8 +88,8 @@ vdomCName cid =
 vdomCodes :: String -> Maybe (Either Int String)
 vdomCodes cid =
   case cid of
-    "elm/virtual-dom:VirtualDom.map" -> Just (Right "fic_vd_map")
-    "elm/virtual-dom:VirtualDom.mapAttribute" -> Just (Right "fic_vd_map_attribute")
+    "elm/virtual-dom:VirtualDom.map" -> Just (Right "fic_vdom_map")
+    "elm/virtual-dom:VirtualDom.mapAttribute" -> Just (Right "fic_vdom_map_attribute")
     _ -> lookup cid [ ("elm/virtual-dom:VirtualDom." ++ lazyName n, Left n) | n <- [1 .. 8] ]
 
 
