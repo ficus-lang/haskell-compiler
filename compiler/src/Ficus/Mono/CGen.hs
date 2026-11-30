@@ -36,6 +36,7 @@ import System.IO.Unsafe (unsafePerformIO)
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
+import qualified Ficus.Mono.Io as Io
 import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Effects (kernelTypeIds, leafHome, managerHome, noStepper, portOf)
 import Ficus.Mono.Program (Shape(..), programShape)
@@ -169,7 +170,10 @@ generateWith order rcMode program =
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def"]
               -- T1a: a program that calls a kernel of Concurrent gets the patched scheduler and runtime/fic_conc.h after it
               usesConc = usesSched && concUsed body
-              schedText = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ concRuntime else schedRuntime
+              schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ concRuntime else schedRuntime
+              -- IO-a: a program that reaches a shim of runtime/fic_io.h gets it before the scheduler, whose loops stop at Cli.exit
+              usesIoRt = Io.bodyUsesIo body
+              schedText = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
@@ -191,6 +195,7 @@ generateWith order rcMode program =
                     -- E3a: in a program with ports or flags, fic_sched.h's E2 section of the ports (under FIC_TAG_JNULL) is replaced by
                     -- runtime/fic_ports.h, so it is skipped; fic_sched.h itself is unchanged, and so is the C of every other program
                     ++ ExternTask.runtimeBefore body usesPorts     -- FFI-e1
+                    ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
@@ -237,6 +242,7 @@ program' info root clones =
       -- the runner (or the host's FIC_HOST_MAIN); every other program keeps the text it had
       let flagsT = workerFlags info root
           host = hasPorts info || flagsT /= Nothing
+          ioUsed = Io.usesIo clones        -- IO-a (runtime/fic_io.h)
       case (initFn, step) of
         (Just d, Just (ud, _)) | host -> appStart info d ud flagsT
         (_, Nothing) | flagsT /= Nothing -> () <$ failWith "internal: a worker with flags needs the typed stepper"
@@ -245,6 +251,7 @@ program' info root clones =
       indented $
         do  rcMode <- gets gRc
             emit "fic_init();"
+            when ioUsed (emit "fic_io_setup();                          /* IO-a: SIGPIPE ends the program with 141 (fic_io.h) */")
             case initFn of
               Just d
                 | Just (ud, _) <- step, host -> hostMain info ud flagsT
@@ -269,7 +276,7 @@ program' info root clones =
               do  emit "#ifdef FIC_UNBOX_CHECK"
                   emit "if (fic_live_objects == 0 && fic_nul0.rc != FIC_IMMORTAL) { fprintf(stderr, \"FIC_UNBOX_CHECK: the count of the sentinel drifted by %ld\\n\", (long)fic_nul0.rc - (long)FIC_IMMORTAL); return 3; }"
                   emit "#endif"
-            emit "return 0;"
+            emit (if ioUsed then "return fic_io_status();                 /* IO-a: the code of Cli.exit, else 0 */" else "return 0;")
       emit "}"
       emit ""
       emit "int main(void) { return fic_run_main(fic_main); }       /* on a big stack (fic_rt.h, S6) */"

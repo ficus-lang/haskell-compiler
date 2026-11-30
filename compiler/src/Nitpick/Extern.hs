@@ -1,4 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
+{-# LANGUAGE PatternGuards #-}
 module Nitpick.Extern
   ( reachedExterns
   )
@@ -18,12 +19,16 @@ import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified Elm.ModuleName as ModuleName
+import qualified Elm.Package as Pkg
+import qualified Ficus.JsOverlay as JsO
+import qualified String as S
 
 
 -- | `Module.name (C symbol sym)` of every extern reached from the given roots, in the order of the module names
 reachedExterns :: Opt.GlobalGraph -> [Opt.Global] -> [String]
 reachedExterns (Opt.GlobalGraph nodes _) roots =
-  [ display g sym | g <- Set.toList (go Set.empty roots), Just (Opt.Define expr _) <- [Map.lookup g nodes], Just sym <- [optSymbol expr] ]
+  [ display g sym | g <- Set.toList (go Set.empty roots), Just (Opt.Define expr _) <- [Map.lookup g nodes], Just sym <- [optSymbol expr]
+                  , not (hasJsTwin g) ]
   where
     go seen gs =
       case gs of
@@ -43,6 +48,15 @@ reachedExterns (Opt.GlobalGraph nodes _) roots =
         _ -> []
     display (Opt.Global (ModuleName.Canonical _ home) name) sym =
       Module.toChars home ++ "." ++ N.toChars name ++ " (C symbol " ++ sym ++ ")"
+
+
+-- IO-a (docs/IO-DESIGN.md IO-D14): an extern of a runtime owned overlay module (Ficus.JsOverlay: Cli, Console) has a JavaScript
+-- twin when the overlay's marker is in the graph (a project module of the same name has no marker and is refused as before)
+    hasJsTwin (Opt.Global home@(ModuleName.Canonical p h) n) =
+      case JsO.overlayOf (Pkg.toChars p) (Module.toChars h) of
+        Just o | Just _ <- lookup (N.toChars n) (JsO.joKernels o), Just m <- JsO.joMarker o ->
+          Map.member (Opt.Global home (N.fromString (S.fromChars m))) nodes
+        _ -> False
 
 
 optSymbol :: Opt.Expr -> Maybe String

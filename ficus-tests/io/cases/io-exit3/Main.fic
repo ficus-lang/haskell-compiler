@@ -1,0 +1,21 @@
+module Main exposing (main)
+
+-- IO-a (IO-D2): Cli.exit inside run ends the program at once with its code; nothing after it runs
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+run : Task String Int
+run =
+    Console.printLine "one"
+        |> Task.andThen (\_ -> Console.eprintLine "to stderr")
+        |> Task.andThen (\_ -> Cli.exit 3)
+        |> Task.andThen (\_ -> Console.printLine "never")
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

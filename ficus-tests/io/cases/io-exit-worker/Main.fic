@@ -1,0 +1,37 @@
+module Main exposing (main)
+
+-- IO-a (IO-D2): a worker (shape A) ends with Cli.exit from update, although a timer is still pending
+
+import Cli
+import Console
+import Platform
+import Process
+import Task
+
+
+type Msg
+    = Tick Int
+    | Late ()
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case msg of
+        Tick k ->
+            if k >= 3 then
+                ( n + k, Task.perform never (Console.printLine ("exit after " ++ String.fromInt (n + k)) |> Task.andThen (\_ -> Cli.exit 1)) )
+
+            else
+                ( n + k, Task.perform Tick (Console.printLine ("tick " ++ String.fromInt k) |> Task.map (\_ -> k + 1)) )
+
+        Late _ ->
+            ( n, Task.perform never (Console.printLine "late: never" |> Task.andThen (\_ -> Cli.exit 9)) )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Cmd.batch [ Task.perform Late (Process.sleep 60000), Task.perform Tick (Task.succeed 0) ] )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

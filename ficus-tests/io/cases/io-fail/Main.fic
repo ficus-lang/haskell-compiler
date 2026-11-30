@@ -1,0 +1,29 @@
+module Main exposing (main)
+
+-- IO-a (IO-D3): run fails: stdout flushed, errorToString e and a newline on stderr, exit code 1
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+type Error
+    = Bad Int String
+
+
+errorToString : Error -> String
+errorToString (Bad n what) =
+    "error " ++ String.fromInt n ++ ": " ++ what
+
+
+run : Task Error Int
+run =
+    Console.printLine "before"
+        |> Task.andThen (\_ -> Task.fail (Bad 42 "the input is ünlikely"))
+        |> Task.andThen (\_ -> Console.printLine "never")
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program errorToString run

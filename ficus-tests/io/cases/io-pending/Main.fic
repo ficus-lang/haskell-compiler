@@ -1,0 +1,21 @@
+module Main exposing (main)
+
+-- IO-a (IO-D2): the program ends when run ends, although a spawned process still sleeps (60 s): exit 7 at once
+
+import Cli
+import Console
+import Process
+import Task exposing (Task)
+
+
+run : Task String Int
+run =
+    Process.spawn (Process.sleep 60000 |> Task.andThen (\_ -> Console.printLine "never"))
+        |> Task.andThen (\_ -> Process.sleep 5)
+        |> Task.andThen (\_ -> Console.printLine "after 5 ms")
+        |> Task.map (\_ -> 7)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

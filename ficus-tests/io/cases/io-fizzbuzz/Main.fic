@@ -1,0 +1,35 @@
+module Main exposing (main)
+
+-- IO-a: FizzBuzz as a command line program; its stdout equals the .elm worker's (elm/Main.elm under elm0193, port output)
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+fizz : Int -> String
+fizz n =
+    if modBy 15 n == 0 then
+        "FizzBuzz"
+
+    else if modBy 3 n == 0 then
+        "Fizz"
+
+    else if modBy 5 n == 0 then
+        "Buzz"
+
+    else
+        String.fromInt n
+
+
+run : Task String Int
+run =
+    List.range 1 100
+        |> List.map (\n -> Console.printLine (fizz n))
+        |> Task.sequence
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run
