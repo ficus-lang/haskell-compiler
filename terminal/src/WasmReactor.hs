@@ -31,7 +31,7 @@ wasmPathFor out =
 
 reactorC :: String
 reactorC =
-  $(embedFiles [ "runtime/fic_wasm_reactor.c" ])
+  $(embedFiles [ "runtime/fic_wasm_reactor.c", "runtime/fic_wasm_vec.c" ])
 
 
 shimJs :: String
