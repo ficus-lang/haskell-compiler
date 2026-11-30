@@ -1,0 +1,17 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Int16 exposing (Int16)
+
+extern "fx_n" n : Int -> Maybe ( Int, Int )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (Debug.toString (n 1)) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

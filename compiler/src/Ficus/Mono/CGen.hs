@@ -36,8 +36,9 @@ import System.IO.Unsafe (unsafePerformIO)
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
+import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.Io as Io
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Effects (kernelTypeIds, leafHome, managerHome, noStepper, portOf)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
@@ -179,6 +180,7 @@ generateWith order rcMode program =
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
+                    ++ (if MonoExtern.userExterns body then ffiVecRuntime ++ "\n" else "")     -- FFI-b
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort"] then closureRuntime ++ "\n" else "")
@@ -2176,6 +2178,72 @@ portEncBody info t =
           emit "return fic_json_null();"
 
 
+-- FFI-b (docs/FFI-DESIGN.md FFI-D2, FFI-D3): the call of a pure extern with a Vector argument or a Vector, tuple or Maybe result;
+-- the texts are Ficus.Mono.FfiMap's. Narrow Vector arguments are staged before the call and freed after it; out variables are
+-- declared before it; a Vector result is finished (widened, checked) and a Maybe result builds its Just cell or takes Nothing.
+externCallB :: Info -> Class -> String -> MType -> FfiMap.Sig -> [MExpr] -> CG String
+externCallB info cls sym ft fsg@(FfiMap.Sig fargs fres) args =
+  do  vals <- atoms info args
+      let proto = FfiMap.prototype sym fsg
+      modify' (\g -> g { gProtos = if proto `elem` gProtos g then gProtos g else proto : gProtos g })
+      stages <- forM (zip fargs vals) $ \(a, v) ->
+        case FfiMap.stageText a v "" of
+          Just _ -> do { st <- fresh "fst"; mapM_ emit (FfiMap.stageText a v st); return (Just st) }
+          Nothing -> return Nothing
+      let call extra = sym ++ "(" ++ List.intercalate ", " (FfiMap.callArgs fargs vals stages ++ extra) ++ ")"
+          frees = forM_ stages (maybe (return ()) (\st -> emit ("free(" ++ st ++ ");")))
+          resT = let peel (TyFun _ b) = peel b; peel x = x in peel ft
+          checkSet r o = forM_ (FfiMap.needsSet sym r) (\msg -> emit ("if (" ++ o ++ " == NULL) fic_ffi_crash(\"" ++ msg ++ "\");"))
+          value r o =
+            case r of
+              FfiMap.RVector _ -> do { x <- fresh "fv"; emit ("fic_ref " ++ x ++ " = " ++ FfiMap.res1Value sym r o ++ ";"); return x }
+              _ -> return (FfiMap.res1Value sym r o)
+          outVar r = do { o <- fresh "fo"; emit (FfiMap.res1C r ++ " " ++ o ++ " = " ++ FfiMap.outInit r ++ ";"); return o }
+      case fres of
+        FfiMap.ROne r ->
+          do  o <- fresh "fo"
+              emit (FfiMap.res1C r ++ " " ++ o ++ " = " ++ call [] ++ ";")
+              frees
+              value r o
+        FfiMap.RTuple rs ->
+          do  os <- mapM outVar rs
+              emit (call [ "&" ++ o | o <- os ] ++ ";")
+              frees
+              mapM_ (uncurry checkSet) (zip rs os)
+              xs <- mapM (uncurry value) (zip rs os)
+              let tc = clsOf info resT
+              needClass info tc
+              adaptOwn tc cls ("(" ++ classType tc ++ "){ " ++ List.intercalate ", " xs ++ " }")
+        FfiMap.RMaybe r ->
+          case (resT, justOf info (case resT of { TyCon _ [e] -> e; _ -> resT })) of
+            (TyCon _ [e], Just (jt, fe)) | Just ctors <- ctorsOf info "elm/core:Maybe.Maybe" [e], [nt] <- [ tg | (_, tg, []) <- ctors ] ->
+              do  o <- outVar r
+                  ok <- fresh "fok"
+                  m <- fresh "fm"
+                  emit ("int " ++ ok ++ " = " ++ call ["&" ++ o] ++ ";")
+                  frees
+                  emit ("fic_ref " ++ m ++ ";")
+                  let fc = clsOf info fe
+                  needClass info fc
+                  needObj [boxedClass fc]
+                  emit ("if (" ++ ok ++ " == 0) {")
+                  indented $
+                    do  checkSet r o
+                        x <- value r o
+                        xb <- adaptOwn fc (boxedClass fc) x
+                        cell <- allocObj [boxedClass fc] jt [xb]
+                        emit (m ++ " = " ++ cell ++ ";")
+                  emit "} else {"
+                  indented $
+                    do  rcMode <- gets gRc
+                        when (rcMode && FfiMap.outInit r == "NULL") (emit ("if (" ++ o ++ " != NULL) fic_drop(" ++ o ++ ");"))
+                        nothing <- nullaryOwned nt
+                        emit (m ++ " = " ++ nothing ++ ";")
+                  emit "}"
+                  adaptOwn CRef cls m
+            _ -> failWith ("internal: the Maybe result of the extern of C symbol `" ++ sym ++ "`")
+
+
 -- | Just's tag and field type in Maybe t
 justOf :: Info -> MType -> Maybe (Int, MType)
 justOf info e =
@@ -2518,13 +2586,14 @@ kernelCall info cls name key args =
               return (ExternTask.callText sym sg vals)
     -- FFI-a1: a pure extern: the C symbol with the mapped arguments (Ficus.Mono.Extern); its prototype goes with the helpers
     _ | Just (_, sym) <- Extern.parseCalleeId name, Key [ByType ft] <- key ->
-      case MonoExtern.signature ("the extern of C symbol `" ++ sym ++ "`") ft of
+      case FfiMap.signature ("the extern of C symbol `" ++ sym ++ "`") ft of
         Left why -> failWith why
-        Right sg ->
+        Right fsg | Just sg <- FfiMap.plain fsg ->
           do  vals <- atoms info args
               let proto = MonoExtern.prototype sym sg
               modify' (\g -> g { gProtos = if proto `elem` gProtos g then gProtos g else proto : gProtos g })
               return (MonoExtern.callText sym sg vals)
+        Right fsg -> externCallB info cls sym ft fsg args     -- FFI-b: vectors, tuple and Maybe results
     _ | Just act <- jsonBytesCall info cls name key args -> act
     _ | Just act <- effectCall info name key args -> act
     _ ->

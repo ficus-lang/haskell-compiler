@@ -8,6 +8,17 @@
      Char                                  uint32_t code point (a result that is not a scalar value becomes U+FFFD)
      String argument                       const char *p, size_t n: UTF-8, borrowed for the call, not NUL terminated
      String result                         fic_str, built with fic_ffi_string (it copies, invalid UTF-8 becomes U+FFFD)
+     Vector T argument (T one of the above  const T *data, size_t len: borrowed for the call, read only (Int, Word64 and Float are
+       numbers: Int .. Float32)              views of the Vector itself; narrower kinds a copy made for the call, until G30)
+     Vector T result                       fic_ffi_vec, built with fic_ffi_vector_alloc(FIC_EL_<T>, n, &data): write the n
+                                           elements of type T at data, then return it (each made vector is returned exactly once)
+     ( a, b ), ( a, b, c ) result          void return; out pointers T1 *o1, T2 *o2 (, T3 *o3) appended to the arguments, each set
+                                           (a String or Vector out pointer must be set)
+     Maybe a result                        int return: 0 = Just, with *o set through the out pointer T *o appended to the arguments;
+                                           any other value = Nothing (*o is then not read; do not build a String or Vector for it)
+
+   Maybe arguments, tuple arguments, nested tuples or Maybes, records, lists, custom types, functions, Json.Value and () are refused
+   by the compiler.
 
    The shim must not keep or write argument data, must be pure (the result depends only on the arguments, no observable effect),
    and must terminate. An impossible state calls fic_ffi_crash, which ends the program as Debug.todo does.
@@ -27,8 +38,16 @@
 #include <stdint.h>
 
 typedef struct fic_hdr *fic_str;
+typedef struct fic_hdr *fic_ffi_vec;
+
+/* the element kinds (FFI-b): the same enum as runtime/fic_ports_api.h, under one guard, so the two headers go in either order */
+#ifndef FIC_EL_DEFINED
+#define FIC_EL_DEFINED
+enum fic_el { FIC_EL_I8, FIC_EL_I16, FIC_EL_I32, FIC_EL_I64, FIC_EL_U8, FIC_EL_U16, FIC_EL_U32, FIC_EL_U64, FIC_EL_F32, FIC_EL_F64 };
+#endif
 
 fic_str fic_ffi_string(const char *p, size_t n);
+fic_ffi_vec fic_ffi_vector_alloc(enum fic_el elem, size_t n, void **data);
 void fic_ffi_crash(const char *msg);
 
 #endif

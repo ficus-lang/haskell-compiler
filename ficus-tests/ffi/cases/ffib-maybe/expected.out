@@ -1,0 +1,10 @@
+Just 3 Nothing
+Just "=value" Nothing Nothing
+3,0.75
+Nothing
+
+Just True Just False Nothing
+18446744073709551610
+Nothing
+Nothing
+33,14: ()

@@ -1,0 +1,55 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Int16 exposing (Int16)
+import Word8 exposing (Word8)
+
+extern "fx_u8_sum" sumU8 : Vector Word8 -> Int
+extern "fx_u8_rev" revU8 : Vector Word8 -> Vector Word8
+extern "fx_i16_neg" negI16 : Vector Int16 -> Vector Int16
+extern "fx_vmk_u8" mkU8 : Int -> Vector Word8
+extern "fx_vmk_i16" mkI16 : Int -> Vector Int16
+
+
+n : Int
+n =
+    1000000
+
+
+-- built by C: a Vector.initialize of this size copies on every push with --no-rc (quadratic memory)
+big : Vector Word8
+big =
+    mkU8 n
+
+
+at : Int -> Vector Word8 -> String
+at i v =
+    Vector.get i v |> Maybe.map Word8.toString |> Maybe.withDefault "none"
+
+
+lines : List String
+lines =
+    let
+        r = revU8 big
+        rr = revU8 r
+        w = negI16 (mkI16 70000)
+    in
+    [ String.fromInt (sumU8 big)
+    , String.fromInt (sumU8 r)
+    , String.fromInt (Vector.length r)
+    , at 0 r ++ " " ++ at (n - 1) r ++ " " ++ at 12345 r ++ " " ++ at (n - 1 - 12345) big
+    , if rr == big then "round trip equal" else "round trip DIFFERS"
+    , String.fromInt (Vector.length w)
+    , Vector.foldl (\x acc -> acc + Int16.toInt x) 0 w |> String.fromInt
+    , Vector.get 2232 w |> Maybe.map Int16.toString |> Maybe.withDefault "none"
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,1 +1,1 @@
-the type `( Int, Int )` cannot cross the C FFI
+the type `( Int, Int )` cannot cross the C FFI as an argument: a tuple is only a result
