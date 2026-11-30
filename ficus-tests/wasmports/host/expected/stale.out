@@ -1,0 +1,10 @@
+host: start echo-after late (token 65536)
+host: cancel seen for late
+killed: ()
+host: start echo-after fresh (token 131072)
+host: stale answer to token 65536: ignored (1)
+fresh: Ok "fresh"
+done: stale
+host: late answer for late
+host: late answer through the export: ignored (2)
+stop: 0

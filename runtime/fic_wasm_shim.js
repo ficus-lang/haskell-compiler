@@ -14,6 +14,14 @@
 // the update runs nested (E3 D12). An exception of a subscriber is rethrown when the program's call returns.
 // Timers: every call into the program returns the next deadline; one setTimeout is kept for it.
 // The program ending (Debug.todo, a crash of the runtime) throws FicExit; the instance is dead afterwards.
+// Host bindings (W2b): hosts = { <kind>: (request, { signal, token }) => result or Promise<result> }, one handler per kind (WEB-http,
+// DOM and FFI-e2 add theirs). A binding of the program calls the handler of its kind with its request (a string); the result (a string,
+// else JSON.stringify'd) resumes the binding, a rejection (or a throw) fails it with the error's message. The answer always goes back on a
+// later microtask, never inside the program's call (the program refuses that). An unknown kind fails with "no host for kind <kind>".
+// A cancelled binding (its process was killed, or app.stop()) aborts the handler's signal; its later answer is dropped.
+// app.stop() ends the program (pending bindings cancelled, timers dropped, the native teardown, FIC_STATS / FIC_DROP_ALL reports);
+// app.debug: complete(token, ok, text) (the raw export, for tests: returns { code } of a refusal or null) and ignored() (the count of
+// answers the program ignored).
 // WASI: the subset a Ficus program imports (fd_write to 1 and 2, clocks, environ, proc_exit); anything else answers ENOSYS.
 
 const WASM_FILE = "__FIC_WASM_FILE__";
@@ -108,7 +116,30 @@ export async function init(options = {}) {
   const wasiImports = new Proxy(wasi, { get: (t, k) => t[k] || (() => 52) });      // ENOSYS
 
   const outs = {};                                                // port id -> the subscribers (Elm's array)
+  const hosts = options.hosts || {};
+  const inFlight = new Map();                                     // token -> its AbortController (host bindings not yet answered)
+  const errorText = (e) => (e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e));
   const ficus = {
+    host_start(kp, kn, rp, rn, token) {
+      const kind = dec.decode(bytes(kp, kn)), req = dec.decode(bytes(rp, rn));
+      const ctrl = new AbortController();
+      inFlight.set(token, ctrl);
+      const handler = Object.prototype.hasOwnProperty.call(hosts, kind) ? hosts[kind] : null;
+      let answer;
+      if (handler === null) answer = Promise.reject(new Error("no host for kind " + kind));
+      else {
+        try { answer = Promise.resolve(handler(req, { signal: ctrl.signal, token })); }
+        catch (e) { answer = Promise.reject(e); }
+      }
+      answer.then((v) => complete(token, 1, typeof v === "string" ? v : JSON.stringify(v)),
+                  (e) => complete(token, 0, errorText(e)));
+    },
+    host_cancel(token) {
+      const ctrl = inFlight.get(token);
+      if (ctrl === undefined) return;
+      inFlight.delete(token);
+      ctrl.abort();
+    },
     port_out(id, p, n) {
       const value = JSON.parse(dec.decode(bytes(p, n)));
       const currentSubs = outs[id];
@@ -142,6 +173,13 @@ export async function init(options = {}) {
     try { return f(p, b.length); } finally { if (!dead) ex.fic_wasm_free(p); }
   };
 
+  // a host's answer (always from a microtask: never inside a call of the program); a cancelled binding's answer is dropped here
+  function complete(token, ok, text) {
+    if (dead || !inFlight.has(token)) return;
+    inFlight.delete(token);
+    withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
+  }
+
   const given = Object.prototype.hasOwnProperty.call(options, "flags") && options.flags !== undefined;
   const failure = withText(given ? JSON.stringify(options.flags) : "", (p, n) => call(() => ex.fic_wasm_start(p, n, given ? 1 : 0)));
   if (failure) throw new Error(failure.text);
@@ -168,7 +206,21 @@ export async function init(options = {}) {
       };
     }
   }
-  return { ports };
+  const stop = () => {
+    if (dead) return 0;
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    const rc = ex.fic_wasm_stop();
+    dead = true;
+    return rc;
+  };
+  const debug = {
+    complete(token, ok, text) {
+      const f = withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
+      return f ? { code: f.code, text: f.text } : null;
+    },
+    ignored() { return ex.fic_wasm_host_ignored(); },
+  };
+  return { ports, stop, debug };
 }
 
 export const Elm = MODULE_NAME.split(".").reduceRight((inner, k) => ({ [k]: inner }), { init });

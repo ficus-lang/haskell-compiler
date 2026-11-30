@@ -267,5 +267,21 @@ These override the recommendations above where they differ.
 - **Output kind from `main`.** Chosen after type checking, from the type of `main`: Browser programs or `Html` give
   `index.html`; `Cli.program` gives a native executable (or `.wasm` with the WASM target); a plain worker gives `index.html`.
   `--output` overrides the choice.
-- **Refused in browser programs.** `--debug`, `FileSystem`, `Cli` and stdin are compile errors in a program whose output is a
-  browser page.
+- **`--debug` (rev 273 rule).** `--debug` means `-O0 -g` for executables, `.wasm` and `.mjs`; it is refused only for `.c`
+  output; with `.html`/`.js` output it builds JS with Elm's Debugger (also once HTML defaults to WASM).
+- **Refused in browser programs.** `FileSystem`, `Cli` and stdin are compile errors in a program whose output is a browser page
+  (at DOM-b).
+- **W2 as built.** `--output=NAME.mjs` gives the reactor `NAME.wasm` and the shim `NAME.mjs` (`await init({flags, env, stdout,
+  stderr, wasm, hosts})` returns `{ports, stop, debug}`). Every export that can run the program returns the next deadline as a
+  delay in ms (-1: no timer, -2: failure; then `fic_wasm_error_code`/`fic_wasm_error`); the shim keeps one `setTimeout`. Port
+  values cross as JSON text (vectors: W3). The generated C is included unchanged (macro renames in `fic_wasm_reactor.c`).
+- **W2b, asynchronous bindings as built.** A host binding (kind and request, Strings) calls the import
+  `ficus.host_start(kind, klen, req, rlen, token)` and parks its process as `sleep` does; the export
+  `fic_wasm_complete(token, ok, p, n)` resumes it (ok = 1: the result String, ok = 0: the task fails with it) and returns the next
+  delay. A token is `(generation << 16) | slot`; a slot's generation moves on each time it is freed, so an answer to an unknown,
+  cancelled or already answered token is ignored and counted (`fic_wasm_host_ignored`), never -2. Kill (T1-D5) frees the slot and
+  calls `ficus.host_cancel(token)`. `complete` inside a drain is refused (`FIC_E_INVALID`); the shim answers on a later microtask,
+  maps resolve/reject to ok 1/0, an unknown kind to "no host for kind K", and on cancel aborts the handler's `AbortSignal` and drops
+  its answer. `fic_wasm_stop` (shim `app.stop()`) cancels the pending bindings, drops the timers and runs the program's own native
+  teardown, so FIC_STATS/FIC_DROP_ALL work on reactors. Native C is unchanged (its host is IO-D10's poll loop, later); the only way
+  to a host binding today is the test-only module `FicusWasmHostTest` (WEB-http, DOM and FFI-e2 add kernels and `hosts` handlers).
