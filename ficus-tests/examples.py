@@ -101,6 +101,7 @@ def run_c(a, dst, name, mod):
 
 
 def main():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import native_cc; native_cc.require_native()     # W1: no wasm32 clang
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--safe", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--update", action="store_true"); ap.add_argument("--only")

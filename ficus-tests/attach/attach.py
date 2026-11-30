@@ -155,6 +155,7 @@ KEEP = bool(os.environ.get("KEEP"))       # KEEP=1: the private ELM_HOME and the
 
 
 def main():
+    sys.path.insert(0, os.path.dirname(HERE)); import native_cc; native_cc.require_native()     # W1: no wasm32 clang
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--only"); ap.add_argument("-j", type=int, default=2)
     ap.add_argument("--rc", action="store_true", help="also build every C RUN case counted (--rc) under ASan+UBSan with FIC_STATS: same output, 0 live")

@@ -8,6 +8,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/fic_test.XXXXXX")      # private scratch direct
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 143' TERM INT
 bad=0
+case "$(clang -dumpmachine 2>/dev/null)" in *wasm32*) echo "FAIL clang targets wasm32: put the native clang first in PATH"; exit 2;; esac     # W1: a wasi-sdk early in PATH
 if python3 "$here/gen_closure.py" | cmp -s - "$here/fic_closure.h"; then echo "ok   fic_closure.h is generated"; else echo "FAIL fic_closure.h differs from gen_closure.py"; bad=1; fi
 # name:source:extra flags. test_rc runs under a 256 KB stack (the generic drop must not recurse); its variants check the
 # layout test mode (-DFIC_DROP_ALL) and the counters (-DFIC_STATS -DFIC_CHECK) with smaller sizes; test_inplace is the S6 runtime
