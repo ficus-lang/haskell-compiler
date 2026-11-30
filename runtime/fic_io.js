@@ -96,6 +96,6 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
 	Promise.resolve().then(function() {
 		var elm = scope['Elm'];
 		var names = elm ? Object.keys(elm) : [];
-		if (names.length === 1 && elm[names[0]].init) { elm[names[0]].init({ flags: process.argv.slice(2) }); }     // IO-b: argv as flags (IO-D4 1)
+		if (names.length === 1 && elm[names[0]].init) { elm[names[0]].init(process.env.FIC_NO_FLAGS === '1' ? undefined : { flags: process.argv.slice(2) }); }     // IO-b: argv as flags (IO-D4 1); FIC_NO_FLAGS=1: absent
 	});
 }
