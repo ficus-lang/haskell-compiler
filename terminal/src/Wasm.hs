@@ -2,6 +2,7 @@ module Wasm
   ( Target(..)
   , targetParser
   , checkOutput
+  , impliedTarget
   , precheck
   , compile
   , compileUnit
@@ -28,6 +29,7 @@ import qualified System.FilePath as FP
 import qualified System.Process as Proc
 
 import Terminal (Parser(..))
+import qualified WasmReactor
 
 
 data Target
@@ -57,22 +59,36 @@ stackSize :: Int
 stackSize = 8388608
 
 
+-- | the target of the build: --output=NAME.wasm and --output=NAME.mjs imply --target=wasm (WASM-DESIGN section 9)
+impliedTarget :: Maybe Target -> Maybe FilePath -> Maybe Target
+impliedTarget target exe =
+  case (target, exe) of
+    (Nothing, Just out) | isWasmOutput out -> Just TargetWasm
+    _ -> target
+
+
+isWasmOutput :: FilePath -> Bool
+isWasmOutput out =
+  FP.takeExtension out == ".wasm" || WasmReactor.isReactorOutput out
+
+
 -- | Nothing when the combination of --target and --output is valid, else the report. `isExe`/`exe`: an executable output.
+-- W2: NAME.mjs is a reactor (NAME.wasm and the shim NAME.mjs)
 checkOutput :: Maybe Target -> Maybe (FilePath, Bool) -> Maybe String
 checkOutput target exeOut =
-  let isWasmName = maybe False ((== ".wasm") . FP.takeExtension . fst) exeOut in
+  let isWasmName = maybe False (isWasmOutput . fst) exeOut in
   case (target, exeOut) of
     (Just TargetWasm, Just (_, True)) | isWasmName -> Nothing
     (Just TargetWasm, _) ->
       Just ( "@@ WASM OUTPUT\n"
-             ++ "--target=wasm builds a WebAssembly command, so it needs an output file NAME.wasm, for example\n"
+             ++ "--target=wasm builds WebAssembly, so it needs an output file NAME.wasm (a WASI command) or NAME.mjs (a reactor\n"
+             ++ "with its JavaScript module), for example\n"
              ++ "\n"
-             ++ "    ficus make src/Main.fic --target=wasm --output=main.wasm" )
+             ++ "    ficus make src/Main.fic --output=main.wasm" )
     (_, Just _) | isWasmName ->
       Just ( "@@ WASM OUTPUT\n"
-             ++ "The output file ends in .wasm, so add --target=wasm to build WebAssembly:\n"
-             ++ "\n"
-             ++ "    ficus make src/Main.fic --target=wasm --output=" ++ maybe "main.wasm" fst exeOut )
+             ++ "The output file ends in " ++ maybe ".wasm" (FP.takeExtension . fst) exeOut ++ ", which is WebAssembly, but the target is native.\n"
+             ++ "Leave out --target=native, or give an output name without an extension for a native executable." )
     _ -> Nothing
 
 
@@ -149,15 +165,28 @@ linkFlags =
 
 
 -- | compile and link `cFile` into the WASI command `out`; `objects` and `extra` as in Native.compile. Left = the report
-compile :: Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
-compile debug cFile out objects extra =
+-- W2: an `out` NAME.mjs is a reactor: the unit of WasmReactor.glueText beside the C, linked to NAME.wasm with -mexec-model=reactor,
+-- and the shim written to NAME.mjs (`moduleName`: the main module, for `Elm.<Module>.init`)
+compile :: Bool -> String -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile debug moduleName cFile out objects extra =
   do  found <- findSdk
       case found of
         Left problem -> return (Left problem)
-        Right (Sdk clang sysroot) ->
-          do  let args = wasmFlags sysroot debug ++ linkFlags ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
-              Dir.createDirectoryIfMissing True (FP.takeDirectory out)
-              runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ out ++ ".")
+        Right (Sdk clang sysroot)
+          | WasmReactor.isReactorOutput out ->
+              do  let glue = FP.replaceExtension cFile "reactor.c"
+                      wasmOut = WasmReactor.wasmPathFor out
+                      args = wasmFlags sysroot debug ++ ["-mexec-model=reactor"] ++ linkFlags ++ [glue] ++ objects ++ ["-o", wasmOut] ++ extra ++ ["-lm"]
+                  writeFile glue (WasmReactor.glueText cFile)
+                  Dir.createDirectoryIfMissing True (FP.takeDirectory out)
+                  built <- runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ ".")
+                  case built of
+                    Left problem -> return (Left problem)
+                    Right () -> Right <$> writeFile out (WasmReactor.shimText wasmOut moduleName)
+          | otherwise ->
+              do  let args = wasmFlags sysroot debug ++ linkFlags ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
+                  Dir.createDirectoryIfMissing True (FP.takeDirectory out)
+                  runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ out ++ ".")
 
 
 -- | FFI-a2 shims for the wasm target: `args0` (flags, -c, source, -o, object) after the target flags

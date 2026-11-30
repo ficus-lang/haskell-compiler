@@ -53,6 +53,10 @@ typedef struct { fic_hdr h; fic_ref proc; uint32_t mgr; } fic_router;
 typedef struct { fic_hdr h; fic_word v; uint32_t mgr; } fic_bag_leaf_t;
 typedef struct { fic_hdr h; fic_ref list; } fic_bag_node_t;
 typedef struct { fic_hdr h; fic_ref f; fic_ref bag; uint32_t pair; } fic_bag_map_t;
+/* W2: the generic walks step 8 bytes between the reference words of these three objects (FIC_KID_STRIDE, fic_rt.h) */
+FIC_STATIC_ASSERT(FIC_TAG_TASK_BIND == 0xFFC2u && FIC_TAG_TASK_RECEIVE == 0xFFC5u && FIC_TAG_MAIL == 0xFFC8u
+                  && offsetof(fic_task_bind, b) == offsetof(fic_task_bind, a) + 8 && offsetof(fic_task_recv, state) == offsetof(fic_task_recv, router) + 8
+                  && offsetof(fic_mail, a) == offsetof(fic_mail, next) + 8 && offsetof(fic_mail, b) == offsetof(fic_mail, a) + 8, sched_word_stride);
 /* a list cell of references (List.cons with a reference head: tag 1, head and tail) */
 typedef struct { fic_hdr h; fic_ref head; fic_ref tail; } fic_sched_cell;
 

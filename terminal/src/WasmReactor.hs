@@ -1,0 +1,62 @@
+{-# LANGUAGE TemplateHaskell #-}
+module WasmReactor
+  ( isReactorOutput
+  , wasmPathFor
+  , glueText
+  , shimText
+  )
+  where
+
+-- W2 (docs/WASM-DESIGN.md sections 1 and 2): `ficus make --output=NAME.mjs` builds a WASM reactor: NAME.wasm (no `main`; the host
+-- drives it through the exports of runtime/fic_wasm_reactor.c) and NAME.mjs, the JavaScript shim that presents Elm's `app.ports`
+-- (runtime/fic_wasm_shim.js). The program's C is the one every target gets; the reactor unit includes it by name.
+
+import qualified Data.List as List
+import qualified System.FilePath as FP
+
+import Ficus.Mono.Embed (embedFiles)
+
+
+-- | an output NAME.mjs is a reactor (and implies --target=wasm)
+isReactorOutput :: FilePath -> Bool
+isReactorOutput out =
+  FP.takeExtension out == ".mjs"
+
+
+-- | the module beside the shim: NAME.wasm
+wasmPathFor :: FilePath -> FilePath
+wasmPathFor out =
+  FP.replaceExtension out "wasm"
+
+
+reactorC :: String
+reactorC =
+  $(embedFiles [ "runtime/fic_wasm_reactor.c" ])
+
+
+shimJs :: String
+shimJs =
+  $(embedFiles [ "runtime/fic_wasm_shim.js" ])
+
+
+-- | the reactor unit for the program's C file `cFile` (the unit is written beside it, so the include is by file name)
+glueText :: FilePath -> String
+glueText cFile =
+  "#define FIC_WASM_PROGRAM \"" ++ concatMap esc (FP.takeFileName cFile) ++ "\"\n" ++ reactorC
+  where
+    esc c = if c == '"' || c == '\\' then ['\\', c] else [c]
+
+
+-- | the shim for the module `wasmFile` (by file name, beside it) of the program whose main module is `moduleName`
+shimText :: FilePath -> String -> String
+shimText wasmFile moduleName =
+  replace "__FIC_MODULE__" moduleName (replace "__FIC_WASM_FILE__" (FP.takeFileName wasmFile) shimJs)
+
+
+replace :: String -> String -> String -> String
+replace old new = go
+  where
+    go [] = []
+    go s@(c:rest)
+      | old `List.isPrefixOf` s = new ++ go (drop (length old) s)
+      | otherwise = c : go rest

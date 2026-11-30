@@ -82,6 +82,7 @@ executable ficus
         Native
         NativeFfi
         Wasm
+        WasmReactor
         Publish
         Repl
         Run

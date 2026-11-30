@@ -74,6 +74,16 @@ static size_t fic_n_vcopy;          /* V1 (decision D3): updates of a Vector tha
 #  define FIC_STAT(x) ((void)0)
 #endif
 
+/* W2: the distance between the reference words of an object for the generic walks (release, the FIC_DROP_ALL check). Three objects of the
+   scheduler (runtime/fic_sched.h) keep references in 8 byte words: a binding { a, b } (tag 0xFFC2), a receive { router, state } (0xFFC5)
+   and a mail { next, a, b } (0xFFC8). On a 64 bit target that is the size of a reference; on wasm32 a reference is 4 bytes, so the
+   packed walk would read padding (fic_sched.h asserts the offsets). */
+#if UINTPTR_MAX == 0xFFFFFFFFu
+#  define FIC_KID_STRIDE(o) (((o)->tag == 0xFFC2u || (o)->tag == 0xFFC5u || (o)->tag == 0xFFC8u) ? (size_t)8 : sizeof(fic_ref))
+#else
+#  define FIC_KID_STRIDE(o) sizeof(fic_ref)
+#endif
+
 /* ---- the words of a closure, shared by the closure runtime and the generic drop ---- */
 typedef union fic_word { int64_t i; double d; uint32_t c; uint8_t b; fic_ref p; } fic_word;
 /* `own` (counted programs only, S7 part 3): the entry of a call that consumes a closure object nobody else holds (it takes the
@@ -399,10 +409,11 @@ static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
       for (i = 0; i < p->nargs; i++) if ((p->mask >> i) & 1u) FIC_RELEASE_CHILD(p->args[i].p);
       break; }
     default: {
-      fic_ref *kid = (fic_ref *)(o + 1);
+      char *kid = (char *)(o + 1);
       unsigned i, n = o->nptr;
-      if (o->tag == FIC_TAG_CLOSURE) kid = (fic_ref *)((char *)kid + sizeof(void *));   /* skip the code pointer */
-      for (i = 0; i < n; i++) FIC_RELEASE_CHILD(kid[i]);
+      size_t stride = FIC_KID_STRIDE(o);
+      if (o->tag == FIC_TAG_CLOSURE) kid += sizeof(void *);                              /* skip the code pointer */
+      for (i = 0; i < n; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(kid + i * stride));
       break; }
     }
     fic_free_obj(o);
@@ -455,9 +466,10 @@ static size_t fic_check_object(const fic_hdr *o) {
     for (i = 0; i < p->nargs; i++) if ((p->mask >> i) & 1u) bad += fic_check_child(o, p->args[i].p, i + 1);
     break; }
   default: {
-    fic_ref const *kid = (fic_ref const *)(o + 1);
-    if (o->tag == FIC_TAG_CLOSURE) kid = (fic_ref const *)((const char *)kid + sizeof(void *));
-    for (i = 0; i < o->nptr; i++) bad += fic_check_child(o, kid[i], i);
+    const char *kid = (const char *)(o + 1);
+    size_t stride = FIC_KID_STRIDE(o);
+    if (o->tag == FIC_TAG_CLOSURE) kid += sizeof(void *);
+    for (i = 0; i < o->nptr; i++) bad += fic_check_child(o, *(fic_ref const *)(const void *)(kid + i * stride), i);
     break; }
   }
   return bad;
