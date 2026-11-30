@@ -4,3 +4,6 @@
 e1p-identity e1p_identity: 8 failures
 # e2review: the info rows are not gates (docs/E2-REVIEW.md)
 e2review e2_review: gates all ok; targets not run; info: 3 differ
+# a3b-identity: W1 changed the embedded runtime (runtime/fic_*.h), so every C text differs from ID_REF; ficus-tests/w1_identity.py
+# shows 0 differ beyond the runtime diff (until ID_REF is a binary with the W1 runtime)
+a3b-identity 100 compiles compared, 100 differ

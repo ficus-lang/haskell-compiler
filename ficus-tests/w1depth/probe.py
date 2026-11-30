@@ -87,6 +87,7 @@ CHECKS = [
 
 # expected engine stack needs: name -> why
 KNOWN = {
+    "show-custom": "generated Debug.toString recurses on the depth of a value, as Elm's _Debug_toString does (T3 small stack mode)",
 }
 
 STACK_TRAP = re.compile(r"call stack exhausted|stack overflow|wasm trap: call stack", re.I)
