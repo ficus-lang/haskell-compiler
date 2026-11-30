@@ -178,6 +178,10 @@ static void fic_json_put_string(fic_sb *b, fic_ref s) {
 #ifndef FIC_JSON_MAX_DEPTH
 #  if !defined(FIC_NO_BIG_STACK) && (defined(__unix__) || defined(__APPLE__))
 #    define FIC_JSON_MAX_DEPTH 1000000
+#  elif defined(__wasm__)
+     /* W1: the engine's call stack binds (wasmtime 512 KiB by default): measured about 590 bytes per level for the parser and 850
+        for a decoder with Decode.lazy, so 500 levels leave room for the caller (ficus-tests/w1depth/probe.py) */
+#    define FIC_JSON_MAX_DEPTH 500
 #  else
 #    define FIC_JSON_MAX_DEPTH 2000
 #  endif

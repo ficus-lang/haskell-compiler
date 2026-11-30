@@ -118,7 +118,7 @@ static fic_ref fic_us_join(fic_ref sep, fic_ref list) {
   char *o;
   for (p = list; p->tag != 0u; p = ((fic_us_cell *)p)->f1) { total += FIC_STR(((fic_us_cell *)p)->f0)->len; count++; }
   if (count > 1) total += sl * (count - 1);
-  r = (fic_string *)fic_alloc(sizeof(fic_string) + (size_t)total + 1, FIC_TAG_STRING, 0);
+  r = (fic_string *)fic_alloc(fic_size(total, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
   r->len = total;
   r->cps = 0;
   o = r->data;
@@ -221,7 +221,7 @@ static int fic_us_final_sigma(const unsigned char *start, const unsigned char *a
 
 static fic_ref fic_us_case(fic_ref s, int upper) {
   const unsigned char *d = (const unsigned char *)FIC_STR(s)->data, *end = d + FIC_STR(s)->len, *p = d;
-  char *buf = (char *)malloc((size_t)FIC_STR(s)->len * 3u + 4u), *o = buf;
+  char *buf = (char *)malloc(fic_size(FIC_STR(s)->len, 3u, 4u)), *o = buf;
   fic_ref r;
   if (buf == NULL) abort();
   while (p < end) {
@@ -251,7 +251,7 @@ static fic_ref fic_us_lower(fic_ref s) { return fic_us_case(s, 0); }
 /* map: f is Char -> Char */
 static fic_ref fic_us_map(fic_ref f, fic_ref s) {
   const unsigned char *p = (const unsigned char *)FIC_STR(s)->data, *end = p + FIC_STR(s)->len;
-  char *buf = (char *)malloc((size_t)FIC_STR(s)->len * 4u + 4u), *o = buf;
+  char *buf = (char *)malloc(fic_size(FIC_STR(s)->len, 4u, 4u)), *o = buf;
   fic_ref r;
   if (buf == NULL) abort();
   while (p < end) { uint32_t c = fic_us_get(&p); o += fic_us_put(o, fic_ap1(f, 0u, fic_w_c(c)).c); }

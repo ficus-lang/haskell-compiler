@@ -17,6 +17,7 @@
 #ifndef FIC_RT_H
 #define FIC_RT_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,24 @@
 /* cls: allocation size class in 8 byte units (0 = plain malloc), so a free needs no size */
 typedef struct fic_hdr { uint32_t rc; uint16_t tag; uint8_t nptr; uint8_t cls; } fic_hdr;
 typedef fic_hdr *fic_ref;
+
+/* W1 (docs/WASM-DESIGN.md section 8): the same layout on 64 bit targets and on wasm32 (4 byte pointers and size_t). A C99 check
+   (a negative array size when it fails; _Static_assert from C11 on); the checks that need the other types follow them. */
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#  define FIC_STATIC_ASSERT(c, name) _Static_assert(c, #name)
+#else
+#  define FIC_STATIC_ASSERT(c, name) typedef char fic_assert_##name[(c) ? 1 : -1]
+#endif
+/* a 4 byte word that keeps flat element data at an 8 byte offset when pointers have 4 bytes; empty on 64 bit targets */
+#if UINTPTR_MAX == 0xFFFFFFFFu
+#  define FIC_PAD32(name) uint32_t name;
+#else
+#  define FIC_PAD32(name)
+#endif
+FIC_STATIC_ASSERT(sizeof(fic_hdr) == 8 && offsetof(fic_hdr, tag) == 4 && offsetof(fic_hdr, nptr) == 6 && offsetof(fic_hdr, cls) == 7, hdr_layout);
+FIC_STATIC_ASSERT(sizeof(void *) == 8 || sizeof(void *) == 4, ptr_size);
+FIC_STATIC_ASSERT(sizeof(size_t) == sizeof(void *) && sizeof(uintptr_t) == sizeof(void *), size_t_is_ptr);
+FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a free object keeps the free list link in its header */
 
 #define FIC_IMMORTAL        0x40000000u
 #define FIC_TAG_VEC_REF     0xFFFFu   /* a vector (fic_vec) whose elements are references */
@@ -68,6 +87,9 @@ typedef struct fic_code { void (*fn)(void); unsigned arity; } fic_code;
 #endif
 typedef struct fic_clo { fic_hdr h; const fic_code *code; } fic_clo;
 typedef struct fic_pap { fic_hdr h; const fic_code *code; fic_ref fun; uint32_t mask; uint32_t nargs; fic_word args[]; } fic_pap;
+FIC_STATIC_ASSERT(sizeof(fic_word) == 8, word_size);
+FIC_STATIC_ASSERT(offsetof(fic_clo, code) == 8, clo_code);       /* the code pointer right after the header (the generic drop skips it) */
+FIC_STATIC_ASSERT(offsetof(fic_pap, args) == 8 + 2 * sizeof(void *) + 8 && offsetof(fic_pap, args) % 8 == 0, pap_args);
 
 /* A case on a value that gcc knows is a static nullary object (8 bytes) contains the field reads of the other constructors
    behind a tag test that is false: dead code, but -Warray-bounds sees the read. */
@@ -133,7 +155,7 @@ static void fic_pool_release(void) {            /* give every slab back (all obj
 #ifdef FIC_DROP_ALL
 static uintptr_t *fic_reg_tab; static size_t fic_reg_cap, fic_reg_used, fic_reg_count;   /* used = entries and tombstones */
 #define FIC_REG_DEAD ((uintptr_t)1)
-static size_t fic_reg_hash(uintptr_t p) { p >>= 3; p *= (uintptr_t)0x9E3779B97F4A7C15ull; return (size_t)(p >> 20); }
+static size_t fic_reg_hash(uintptr_t p) { uint64_t q = (uint64_t)(p >> 3) * 0x9E3779B97F4A7C15ull; return (size_t)(q >> 20); }   /* W1: 64 bit product on wasm32 too */
 static void fic_reg_grow(void) {
   uintptr_t *old = fic_reg_tab; size_t oc = fic_reg_cap, i;
   fic_reg_cap = oc == 0 ? 1024 : (fic_reg_count * 2 >= oc ? oc * 2 : oc);   /* only tombstones: rehash at the same size */
@@ -174,6 +196,13 @@ static void fic_reg_del(void *o) {
   fprintf(stderr, "FIC_DROP_ALL: free of an object that is not live (double free) %p\n", o); abort();
 }
 #endif
+
+/* W1: the byte size n * esize + extra of a buffer or object whose counts are 64 bit. On a 4 byte size_t (wasm32) a size that does
+   not fit would wrap to a small allocation that is then overrun; it stops the program as a failed allocation does. */
+static inline size_t fic_size(int64_t n, size_t esize, size_t extra) {
+  if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - extra) / (esize != 0 ? esize : 1)) { fflush(stdout); fputs("Ficus: out of memory\n", stderr); abort(); }
+  return (size_t)n * esize + extra;
+}
 
 static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
   fic_hdr *h;
@@ -248,7 +277,7 @@ static inline void fic_free_obj(void *o) {
 }
 
 /* ---- counts, the generic drop ---- */
-typedef struct fic_vec { fic_hdr h; int64_t len; int64_t cap; size_t esize; unsigned char data[]; } fic_vec;
+typedef struct fic_vec { fic_hdr h; int64_t len; int64_t cap; size_t esize; FIC_PAD32(pad) unsigned char data[]; } fic_vec;
 #define FIC_VEC(r) ((fic_vec *)(r))
 
 /* The Vector of the language (V1, decisions D1 to D8; the operations are in fic_vector.h). Elements are stored flat, `esize` bytes each.
@@ -257,7 +286,8 @@ typedef struct fic_vec { fic_hdr h; int64_t len; int64_t cap; size_t esize; unsi
    copy and the layout check walk exactly those. The header's nptr is 1 when there is a descriptor and 0 when not, so a RAW vector is
    a leaf for the generic drop. */
 typedef struct fic_vdesc { uint32_t nref; const uint16_t *off; } fic_vdesc;
-typedef struct fic_vector { fic_hdr h; uint32_t esize; uint32_t spare; int64_t len; int64_t cap; const fic_vdesc *desc; unsigned char data[]; } fic_vector;
+typedef struct fic_vector { fic_hdr h; uint32_t esize; uint32_t spare; int64_t len; int64_t cap; const fic_vdesc *desc; FIC_PAD32(pad) unsigned char data[]; } fic_vector;
+FIC_STATIC_ASSERT(offsetof(fic_vec, data) == 32 && offsetof(fic_vector, data) == 40, vec_data);   /* element data at an 8 byte offset (W1) */
 #define FIC_VECTOR(r) ((fic_vector *)(r))
 
 static void fic_free_slow(fic_ref o);
@@ -346,9 +376,8 @@ static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
     switch (o->tag) {
     case FIC_TAG_VEC_REF: {
       fic_vec *v = FIC_VEC(o);
-      fic_ref *items = (fic_ref *)v->data;
-      int64_t i;
-      for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(items[i]);
+      int64_t i;                                   /* W1: elements are esize apart (a fic_word each, 8 bytes, also on wasm32) */
+      for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(v->data + (size_t)i * v->esize));
       break; }
     case FIC_TAG_VEC_RAW: case FIC_TAG_STRING:
       break;
@@ -389,7 +418,7 @@ static size_t fic_check_child(const fic_hdr *o, const void *k, size_t idx) {
   uintptr_t u = (uintptr_t)k;
   if (k != NULL && fic_reg_has(k)) return 0;
   /* a static object is not registered: recognised by its count, but only a 4-byte aligned address of a plausible size is read */
-  if (u >= 65536u && (u & 3u) == 0 && u < ((uintptr_t)1 << 47) && ((const fic_hdr *)k)->rc >= FIC_IMMORTAL / 2) return 0;
+  if (u >= 65536u && (u & 3u) == 0 && (uint64_t)u < ((uint64_t)1 << 47) && ((const fic_hdr *)k)->rc >= FIC_IMMORTAL / 2) return 0;
   fprintf(stderr, "FIC_DROP_ALL: object %p tag %u: reference word %zu is %p, not an object\n", (const void *)o, (unsigned)o->tag, idx, k);
   return 1;
 }
@@ -398,7 +427,7 @@ static size_t fic_check_object(const fic_hdr *o) {
   switch (o->tag) {
   case FIC_TAG_VEC_REF: {
     const fic_vec *v = (const fic_vec *)o;
-    for (i = 0; i < (size_t)v->len; i++) bad += fic_check_child(o, ((fic_ref const *)v->data)[i], i);
+    for (i = 0; i < (size_t)v->len; i++) bad += fic_check_child(o, *(fic_ref const *)(const void *)(v->data + i * v->esize), i);
     break; }
   case FIC_TAG_VEC_RAW: break;
   case FIC_TAG_VECTOR: {
@@ -505,7 +534,7 @@ static int fic_run_main(int (*f)(void)) { return f(); }
 static unsigned char *fic_vec_at(fic_ref v, int64_t i) { return FIC_VEC(v)->data + (size_t)i * FIC_VEC(v)->esize; }
 
 static fic_ref fic_vec_new(int64_t cap, size_t esize, uint16_t tag) {
-  fic_vec *v = (fic_vec *)fic_alloc(sizeof(fic_vec) + (size_t)cap * esize, tag, 0);
+  fic_vec *v = (fic_vec *)fic_alloc(fic_size(cap, esize, sizeof(fic_vec)), tag, 0);
   v->len = 0; v->cap = cap; v->esize = esize;
   return &v->h;
 }
@@ -513,7 +542,7 @@ static fic_ref fic_vec_new(int64_t cap, size_t esize, uint16_t tag) {
 static void fic_vec_dup_elems(fic_ref v, int64_t from, int64_t n) { /* count the copies of references */
   if (v->tag == FIC_TAG_VEC_REF) {
     int64_t i;
-    for (i = 0; i < n; i++) fic_dup(((fic_ref *)FIC_VEC(v)->data)[from + i]);
+    for (i = 0; i < n; i++) fic_dup(*(fic_ref *)fic_vec_at(v, from + i));         /* W1: esize apart, not sizeof(fic_ref) */
   }
 }
 
