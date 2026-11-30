@@ -1,7 +1,8 @@
 {-# LANGUAGE PatternGuards #-}
 {-# LANGUAGE QuasiQuotes, TemplateHaskell #-}
 -- Ficus (JS-b): every function takes `js`, True in a build to JavaScript (Compile.compileJs), where a `Word64` payload has converters
--- of its own (Canonicalize.FicPayload lets it through there); False keeps Elm's converters exactly.
+-- of its own (Canonicalize.FicPayload lets it through there); False keeps Elm's converters exactly. (JS-c3) So do the sized types and
+-- Vector (Ficus.JsPorts).
 module Optimize.Port
   ( toEncoder
   , toFlagsDecoder
@@ -18,6 +19,7 @@ import qualified Crash
 
 import qualified AST.Canonical as Can
 import qualified Canonicalize.FicPayload as FicPayload
+import qualified Ficus.JsPorts as JsPorts
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
@@ -59,6 +61,18 @@ toEncoder js tipe =
           do  portEncode <- Names.registerGlobal home FicPayload.word64PortEncode
               float <- encode [N.ascii|float|]
               return (Opt.Call portEncode [ float ])
+
+    -- Ficus (JS-c3): the sized scalars and Vector of a build to JavaScript (Ficus.JsPorts)
+    Can.TType home name args
+      | js, Just p <- JsPorts.payload home name args ->
+          case p of
+            JsPorts.SizedInt -> encode [N.ascii|int|]
+            JsPorts.Float32 -> encode [N.ascii|float|]
+            JsPorts.Vector kd@(Just _) _ -> Names.registerGlobal home (JsPorts.encodeName kd)
+            JsPorts.Vector Nothing arg ->
+              do  vecEncode <- Names.registerGlobal home (JsPorts.encodeName Nothing)
+                  encoder <- (toEncoder js) arg
+                  return (Opt.Call vecEncode [ encoder ])
 
     Can.TType home name args
       | Just t <- FicPayload.elmLike home name args ->      -- Ficus (E3c): never run (a build to C), only kept total
@@ -210,15 +224,21 @@ toDecoder js tipe =
     Can.TTriple a b c ->
       (decodeTriple js) a b c
 
-    -- Ficus (JS-b, E3 D5): a whole number from 0 to 2^53, else the failure C gives ("Expecting a WORD64 ...")
+    -- Ficus (JS-b, E3 D5): a whole number from 0 to 2^53, else the failure C gives ("Expecting a WORD64 ..."); (JS-c3) or a BigInt
+    -- from 0 to 2^64 - 1 (Ficus.JsPorts)
     Can.TType home name []
       | js, FicPayload.isWord64 home name ->
-          do  portDecode <- Names.registerGlobal home FicPayload.word64PortDecode
-              andThen <- decode [N.ascii|andThen|]
-              succeed <- decode [N.ascii|succeed|]
-              failure <- decode [N.ascii|fail|]
-              value <- decode [N.ascii|value|]
-              return (Opt.Call andThen [ Opt.Call portDecode [ succeed, failure ], value ])
+          Names.registerGlobal home JsPorts.decoderName
+
+    -- Ficus (JS-c3): the sized scalars and Vector of a build to JavaScript (Ficus.JsPorts)
+    Can.TType home name args
+      | js, Just p <- JsPorts.payload home name args ->
+          case p of
+            JsPorts.Vector kd arg ->
+              do  vecDecode <- Names.registerGlobal home (JsPorts.decodeName kd arg)
+                  decoder <- (toDecoder js) arg
+                  return (Opt.Call vecDecode [ decoder ])
+            _ -> Names.registerGlobal home JsPorts.decoderName
 
     Can.TType home name args
       | Just t <- FicPayload.elmLike home name args ->      -- Ficus (E3c): never run (a build to C), only kept total

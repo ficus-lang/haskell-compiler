@@ -85,6 +85,21 @@ standalone runner (`fic_ports.h`, the C `main`) and of `ficus-tests/io/ref/run.j
 program. The JS (and C program text) that Ficus emits for a `.elm` worker stays what it is today, so JS identity (jsid) against
 `elm0193` stays identical.
 
+**Amendment (30 Nov, IO-b, built): `port exit` ends the program at once**, not after the current turn. A value sent on it ends
+the run where it is delivered, like `Cli.exit`: stdout flushed, the scheduler runs nothing more (the rest of the turn included),
+teardown as at a natural end, the code's low 8 bits. Reason: the node harness can end an Elm program only with `process.exit`
+inside the port's subscriber (Elm's scheduler drains synchronously; there is no hook at the end of a turn), so C does the same
+and the two stay differentially equal. Which values of the same `Cmd.batch` come before the exit follows Elm's manager order
+(tested: `iob-elm-exit-batch`, nothing printed before `exit 5` on elm0193 and on C). A value that is not an integer is printed
+as on any other port. The runner code is `runtime/fic_runner.h`, applied only to programs with flags or an outgoing `exit` port
+(a worker with `List String` flags, such as dx0's Hello, therefore gets argv as flags and its C changes); the harness is
+`ficus-tests/io/elmrun.js` (not `ref/run.js`).
+
+**Note (30 Nov, IO-b): elm0193 starves ports under a perpetual `Task.perform`.** A worker whose every `update` returns
+`Cmd.batch [ Task.perform ..., port ... ]` without end never delivers a port value on node: no output at all, and an `exit`
+in the same batches never fires (the program runs until killed). Differential tests must let the task chain end (as
+`io-fizzbuzz`'s twin and `iob-elm-exit` do: the port value first in the batch, and a last turn with no task).
+
 ---
 
 ## 3. API surface (`.fic` only modules)

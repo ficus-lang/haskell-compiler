@@ -9,6 +9,7 @@ The cases run with the environment of their table (FIC_TIME: the virtual clock, 
 timers on the real clock (one setTimeout per deadline). Covered: timers (Process.sleep, Time.every), flags (every E3b case), ports
 both ways, re-entrant send from a subscriber (E3Reentry), crash 2 and crash 4 texts.
 Skipped: e3 cases marked "hand" (C runner behaviour, no Elm run) and the C-only "api" mode.
+W3: the typed array cases of w3/w3.py (w3/src/W3Vec.fic through w3/run_w3.mjs, release and counted builds; --only w3).
 Also the `@wasmtime` cases of command.py: WASI command builds of the programs whose scheduler and Concurrent objects keep references in
 8 byte words (the wasm32 regressions of the generic release), under wasmtime against the elm0193 goldens (T1a: t1a/expected).
 
@@ -34,6 +35,8 @@ spec = importlib.util.spec_from_file_location("wasmports_command", os.path.join(
 CMD = importlib.util.module_from_spec(spec); spec.loader.exec_module(CMD)
 spec = importlib.util.spec_from_file_location("wasmports_hostcases", os.path.join(HERE, "hostcases.py"))
 HOST = importlib.util.module_from_spec(spec); spec.loader.exec_module(HOST)      # W2b: host bindings
+spec = importlib.util.spec_from_file_location("wasmports_w3", os.path.join(HERE, "w3", "w3.py"))
+W3 = importlib.util.module_from_spec(spec); spec.loader.exec_module(W3)
 REAL = ["E2Sleep", "E2Ports", "E2PortsIn", "E2Order"]     # also on the real clock
 
 
@@ -114,6 +117,11 @@ def main():
         return (ok, name + ": stdout, stderr, exit = elm0193",
                 "exit %d (want %d)\n--- got\n%s\n--- want\n%s\n--- stderr\n%s\n--- want stderr\n%s" % (r.returncode, wcode, out[-500:], wout[-500:], err[-400:], werr[-400:]))
 
+    w3res = []
+    if not a.only or "w3" in a.only.split(","):             # W3: typed arrays (w3/w3.py)
+        w3built, msg = W3.build(a.elm, a.elm_home, tmp)
+        w3res = W3.run(w3built) if w3built else [(False, "w3/W3Vec compiles to a reactor (and a counted reactor)", msg)]
+
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
         for ok, what, detail in ex.map(one, todo):
             report(ok, what, detail)
@@ -121,8 +129,10 @@ def main():
             report(ok, what, detail)
         for ok, what, detail in ex.map(lambda c: HOST.run_case(c, hbuilt) if hbuilt else (False, c[0], "not built"), htodo):
             report(ok, what, detail)
+    for ok, what, detail in w3res:
+        report(ok, what, detail)
     shutil.rmtree(tmp, ignore_errors=True)
-    print("wasm-ports: %d cases, %d failed" % (len(todo) + len(ctodo) + len(htodo), bad))
+    print("wasm-ports: %d cases, %d failed" % (len(todo) + len(ctodo) + len(htodo) + len(w3res), bad))
     return 1 if bad else 0
 
 

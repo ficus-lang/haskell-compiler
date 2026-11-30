@@ -1,0 +1,32 @@
+module Clock exposing (monotonic)
+
+{-| Ficus IO-b (docs/IO-DESIGN.md IO-D13): a monotonic clock.
+
+    monotonic : milliseconds, with a fraction, from an arbitrary origin
+
+C: CLOCK_MONOTONIC (the scheduler's loop clock; under FIC_TIME its virtual clock), node: performance.now(). The origins are unrelated
+(and differ between C and node): only differences are meaningful. The wall clock is Time.now. Importable from `.fic` modules only;
+a module `Clock` of the project wins.
+
+-}
+
+import Task exposing (Task)
+
+
+monotonic : Task x Float
+monotonic =
+    Task.mapError never monotonicRaw
+
+
+
+-- EXTERNS (runtime/fic_io.h, runtime/fic_io.js)
+
+
+extern task "fic_io_monotonic" monotonicRaw : Task Never Float
+
+
+{-| the marker of the overlay module (Ficus.JsOverlay)
+-}
+ficClockBuiltin : ()
+ficClockBuiltin =
+    ()
