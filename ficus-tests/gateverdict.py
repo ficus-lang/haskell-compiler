@@ -29,6 +29,7 @@ NO_FORM = {
 ARGPARSE = re.compile(r"^(usage: |[\w./-]+: error: )")
 EXIT = re.compile(r"^--- exit status \d+ \(")
 HDR = re.compile(r"^=== ([a-z0-9-]+) (\d\d):(\d\d):(\d\d)$")
+END = re.compile(r"^--- gatelock: end ([a-z0-9-]+) (\d\d):(\d\d):(\d\d)$")     # gatelock.sh: the end of a step before a lock wait
 
 
 def strip_parens(t):
@@ -135,10 +136,14 @@ def main():
     out, start, cur, order = {}, {}, None, []
     end = None
     for line in open(a.log, encoding="utf-8", errors="replace").read().split("\n")[a.start - 1:]:
+        m = END.match(line)
+        if m:
+            if m.group(1) in start: end_of[m.group(1)] = int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4))
+            continue
         m = HDR.match(line)
         if m:
             t = int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4))
-            if cur is not None: end_of[cur] = t
+            if cur is not None and cur not in end_of: end_of[cur] = t
             if m.group(1) == "DONE": cur = None; continue
             cur = m.group(1); start[cur] = t; out[cur] = []; order.append(cur)
             continue

@@ -51,6 +51,8 @@ gl_writers() {     # 0 when a live heavy step (other than ours) waits
 
 gl_release() {
   gl_mem_stop
+  [ -n "$GL_STEP" ] && echo "--- gatelock: end $GL_STEP $(date +%T)"     # the step's end for nq (a lock wait before the next step is not its time)
+  GL_STEP=
   [ -n "$GL_CUR" ] || return 0
   # unlock first: a process of the step that is still alive shares the open descriptors and would keep the lock
   { flock -u 8; flock -u 7; } 2>/dev/null
