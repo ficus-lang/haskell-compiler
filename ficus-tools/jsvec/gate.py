@@ -12,6 +12,12 @@ REPORT ONLY (decided, replaces the ratio clause of Q3): the exit code is 1 only 
 program fails; a ratio above its target is printed, never a failure. Last line:
   jsvec-bench: 3 programs, 0 differ; ratios sieve Nx (target 10x, peak heap N MB), ...
 The JavaScript builds run on plain node (JS-c4: --no-use-osr is no longer needed), and once more with --trace-gc for the peak heap.
+
+JS-c5 (docs/JS-VECTOR-REVIEW.md S3): a build that lacks the typed kernels it must use fails (KERNELS: sieve `ficVec_u8_set`, n-body
+`ficVec_f64_get` and `ficVec_f64_set`), so a Ficus.JsVecElab that stopped renaming cannot pass on equal outputs alone.
+JS-c5 (S1): s1.fic, an exhausted base updated 20,000 times, is built at deep = the family budget and at one store less; both outputs
+must equal C, the two times are a REPORT ONLY line:
+  s1: exhausted base N ms, one store short N ms (report only)
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
 
@@ -19,6 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 BENCH = os.path.join(REPO, "ficus-tests", "jsvec-bench")
 PROGRAMS = [("sieve", 10), ("nbody", 6), ("bytes", 3)]
+KERNELS = {"sieve": ["ficVec_u8_set"], "nbody": ["ficVec_f64_get", "ficVec_f64_set"]}     # JS-c5 (S3): typed kernels the build must call
+S1_DEEP = 12500     # s1.fic: the family budget of a Vector Float of 1e5 elements, max(64, ceil(1e5 * 8 / 64))
 
 # (JS-c4) the memory test: each JavaScript build once more under plain node with --trace-gc; the peak heap is the largest heap size
 # a GC line reports before collecting. Before the family cut (docs/JS-VECTOR-DESIGN.md section 6) n-body ran out of heap and the
@@ -62,6 +70,38 @@ def best(cmd, cwd, runs):
     return min(ts)
 
 
+def s1_line(elm, env, cc, tmp, runs, startup):
+    """JS-c5 (S1): s1.fic at deep = the budget and one store short; outputs equal C, times report only; 1 on a difference"""
+    times, problems = [], []
+    for deep in (S1_DEEP, S1_DEEP - 1):
+        d = os.path.join(tmp, "s1-%d" % deep)
+        os.makedirs(os.path.join(d, "src"))
+        src = open(os.path.join(BENCH, "s1.fic")).read()
+        src = src.replace("deep =\n    %d\n" % S1_DEEP, "deep =\n    %d\n" % deep)
+        open(os.path.join(d, "src", "Main.fic"), "w").write(src)
+        json.dump(elm_json(), open(os.path.join(d, "elm.json"), "w"))
+        rc, o, e = run([elm, "make", "src/Main.fic", "--output=x.c"], d, env)
+        rc2, o2, e2 = run([elm, "make", "src/Main.fic", "--optimize", "--output=x.js"], d, env)
+        if rc or rc2:
+            problems.append("build refused at deep %d: %s" % (deep, (o + e + o2 + e2)[-400:]))
+            continue
+        rc, o, e = run([cc, "-std=c99", "-w", "-O2", "-ffp-contract=off", "x.c", "-o", "x", "-lm"], d)
+        if rc:
+            problems.append("cc: " + e[-400:])
+            continue
+        rc, oc, e = run(["./x"], d)
+        rc2, oj, e2 = run(["node", "x.js"], d)
+        if rc or rc2 or oc != oj:
+            problems.append("deep %d: JS %r, C %r" % (deep, (oj + e2)[-200:], (oc + e)[-200:]))
+            continue
+        times.append(max(best(["node", "x.js"], d, runs) - startup, 0.001))
+    if problems:
+        print("DIFF s1: " + " | ".join(problems))
+        return 1
+    print("s1: exhausted base %.0f ms, one store short %.0f ms (report only)" % (times[0] * 1000, times[1] * 1000))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True)
@@ -98,6 +138,11 @@ def main():
         if rc2 != 0:
             problems.append("JS build refused: " + (o2 + e2)[-400:])
         if not problems:
+            js = open(os.path.join(d, "x.js")).read()
+            for k in KERNELS.get(name, []):
+                if k not in js:
+                    problems.append("typed kernel %s missing from the JS build (Ficus.JsVecElab)" % k)
+        if not problems:
             rc, o, e = run([cc, "-std=c99", "-w", "-O2", "-ffp-contract=off", "x.c", "-o", "x", "-lm"], d)
             if rc != 0:
                 problems.append("cc: " + e[-400:])
@@ -129,6 +174,8 @@ def main():
               % (name, outs["c"].strip().replace("\n", " / "), tj * 1000, tb * 1000, tc * 1000, r, target, peak,
                  "" if r <= target else "  ABOVE TARGET (report only)"))
         ratios.append("%s %.1fx (target %dx, peak heap %.0f MB)" % (name, r, target, peak))
+    if not only or "s1" in only:
+        bad += s1_line(elm, env, cc, tmp, a.runs, startup)
     if not a.keep:
         shutil.rmtree(tmp, ignore_errors=True)
     else:
