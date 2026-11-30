@@ -1,0 +1,8 @@
+{
+  "name": "ficus-dom-harness",
+  "private": true,
+  "description": "DOM-a differential harness: jsdom is a dev dependency of the test tools only (WASM-DESIGN Q4)",
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
