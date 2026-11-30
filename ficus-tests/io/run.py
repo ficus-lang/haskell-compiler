@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""run.py -- the IO-a cases (docs/IO-DESIGN.md IO-D1 to IO-D3, IO-D9, IO-D14): Cli.program, Cli.exit, Console.  Standard library only.
+
+  python3 ficus-tests/io/run.py [--elm bin/elmficIA1] [--only a,b] [-j N] [-v]
+
+Each case is cases/<id>/ with Main.fic (or Main.elm) and a case.json (optional) whose "kind" is
+  run        (default) compiled to C with --no-rc (gcc -O2) and with --rc (gcc -O1, ASan+UBSan, FIC_STATS, FIC_NO_POOL), and to
+             JavaScript (run as `node x.js`: a Cli program starts by itself). For each of C --no-rc, C --rc and node: stdout must equal
+             expected.out, stderr expected.err (node: without Elm's DEV mode warning line), the exit code "exit" (default 0), and the
+             two streams merged into one pipe (2>&1) must be equal on C --no-rc and node (the flush order of IO-D9). The counted run must end
+             with 0 live objects and no sanitizer report. With "elm": "<dir>", <dir>/Main.elm (a worker with `port output`) compiled by
+             bin/elm0193 and run by elmrun.js under node must print the same stdout, and so must that program compiled to C by --elm.
+  pipe       C --no-rc and node: stdout into a pipe whose reader closes it after the first line; the exit code must be "exit"
+             (141: C by SIGPIPE, node by EPIPE), stderr empty.
+  elm-same   a .elm module: the compiler's report must be the one of bin/elm0193 (from its first `-- ` line), byte for byte.
+A run that takes more than 20 s fails (IO-D2: the program ends when run ends, whatever timers remain).
+"""
+import argparse, json, os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "attach"))
+import attach, mkhome
+
+ROOT = attach.ROOT
+CC = os.environ.get("CC", "gcc")
+SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
+DEV = "Compiled in DEV mode."
+ELM0193 = os.path.join(ROOT, "bin", "elm0193")
+
+
+def setup(src, dst, sub=None):
+    os.makedirs(dst)
+    s = os.path.join(src, sub) if sub else src
+    shutil.copytree(s, os.path.join(dst, "src"), ignore=shutil.ignore_patterns("case.json", "*.md", "expected.*", "elm"))
+    json.dump(attach.elm_json([]), open(os.path.join(dst, "elm.json"), "w"))
+
+
+def main_file(d):
+    return "src/Main.fic" if os.path.exists(os.path.join(d, "src", "Main.fic")) else "src/Main.elm"
+
+
+def report(out):
+    i = out.find("-- ")
+    return out[i:] if i >= 0 else out
+
+
+def run(cmd, cwd, env=None, merged=False):
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merged else subprocess.PIPE, timeout=20)
+    except subprocess.TimeoutExpired:
+        return None
+    return (p.stdout.decode("utf-8", "replace"), "" if merged else p.stderr.decode("utf-8", "replace"), p.returncode)
+
+
+def no_dev(text):
+    return "".join(l for l in text.splitlines(True) if not l.startswith(DEV))
+
+
+def pipe_run(cmd, cwd, env=None):
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    first = p.stdout.readline()
+    p.stdout.close()
+    try:
+        err = p.stderr.read()
+        code = p.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        p.kill(); return None
+    return (first.decode("utf-8", "replace"), err.decode("utf-8", "replace"), code)
+
+
+def build_c(elm, d, env, mode, tag):
+    rc, out = attach.run([elm, "make", main_file(d), "--output=%s.c" % tag, mode], d, env, limit=300)
+    if rc != 0: return None, "%s COMPILE-FAIL:\n%s" % (mode, out.strip()[-1500:])
+    flags = ["-std=c99", "-ffp-contract=off"] + (["-O2"] if mode == "--no-rc" else ["-O1", "-DFIC_STATS", "-DFIC_NO_POOL"] + SAN)
+    exe = os.path.join(d, tag)
+    b = subprocess.run([CC] + flags + ["-w", exe + ".c", "-o", exe, "-lm"], capture_output=True, text=True)
+    if b.returncode != 0: return None, "%s CC-FAIL %s" % (mode, b.stderr[-800:])
+    return exe, None
+
+
+def one(cid, elm, verbose):
+    src = os.path.join(HERE, "cases", cid)
+    spec = json.load(open(os.path.join(src, "case.json"))) if os.path.exists(os.path.join(src, "case.json")) else {}
+    kind = spec.get("kind", "run")
+    want = spec.get("exit", 0)
+    work = tempfile.mkdtemp(prefix="io-")
+    home = os.path.join(work, "home"); mkhome.make(home)
+    env = dict(os.environ, ELM_HOME=home)
+    res = []
+    try:
+        d = os.path.join(work, "p"); setup(src, d)
+        if kind == "elm-same":
+            _, ours = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
+            r = os.path.join(work, "r"); setup(src, r)
+            _, ref = attach.run([ELM0193, "make", main_file(r), "--output=x.js"], r, env, limit=300)
+            same = report(ours).rstrip() == report(ref).rstrip() and "-- " in ref
+            return ["elm-same ok"] if same else ["ELM-SAME DIFFERS\n--- ours\n%s\n--- elm0193\n%s" % (report(ours)[-1200:], report(ref)[-1200:])]
+        rc, out = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
+        if rc != 0: return ["js COMPILE-FAIL:\n%s" % out.strip()[-1500:]]
+        node = ["node", os.path.join(d, "x.js")]
+        if kind == "pipe":
+            exe, err = build_c(elm, d, env, "--no-rc", "xn")
+            if err: return [err]
+            for name, cmd in (("c", [exe]), ("node", node)):
+                r = pipe_run(cmd, d)
+                if r is None: res.append("%s TIMEOUT" % name); continue
+                first, e, code = r
+                bad = [] if code == want and no_dev(e) == "" and first == "line 1\n" else ["exit %d, stderr %r, first %r" % (code, e[-300:], first)]
+                res.append("%s pipe %s" % (name, ", ".join(bad) or "ok"))
+            return res
+        exp_out = open(os.path.join(src, "expected.out")).read()
+        exp_err = open(os.path.join(src, "expected.err")).read() if os.path.exists(os.path.join(src, "expected.err")) else ""
+        runs = {}
+        for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
+            exe, err = build_c(elm, d, env, mode, tag)
+            if err: res.append(err); continue
+            renv = dict(os.environ, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else None
+            runs[mode] = (exe, renv)
+        runs["node"] = (None, None)
+        merged = {}
+        for name, (exe, renv) in runs.items():
+            cmd = [exe] if exe else node
+            r = run(cmd, d, renv)
+            m = run(cmd, d, renv, merged=True)
+            if r is None or m is None: res.append("%s TIMEOUT (more than 20 s)" % name); continue
+            o, e, code = r
+            if name == "node": e = no_dev(e)
+            merged[name] = no_dev(m[0]) if name == "node" else m[0]
+            stats = ""
+            if name == "--rc":
+                lines = e.splitlines(True)
+                stats = "".join(l for l in lines if l.startswith("fic_stats") or " live " in l)
+                e = "".join(l for l in lines if not (l.startswith("fic_stats") or " live " in l or l.startswith("FIC_STATS")))
+            bad = []
+            if code != want: bad.append("exit %d (expected %d)" % (code, want))
+            if o != exp_out: bad.append("STDOUT DIFFERS")
+            if e != exp_err: bad.append("STDERR DIFFERS")
+            if name == "--rc" and " live 0 " not in stats: bad.append("live objects: " + stats.strip()[-200:])
+            if "runtime error" in e or "AddressSanitizer" in e or "LeakSanitizer" in e: bad.append("sanitizer report")
+            if bad or verbose:
+                res.append("%s %s\n--- stdout\n%s--- stderr\n%s" % (name, ", ".join(bad) or "ran", o[-1500:], e[-800:]))
+            else:
+                res.append("%s ok" % name)
+        if "--no-rc" in merged and "node" in merged:
+            res.append("merged ok" if merged["--no-rc"] == merged["node"]
+                       else "MERGED DIFFERS\n--- c\n%s--- node\n%s" % (merged["--no-rc"][-800:], merged["node"][-800:]))
+        if "elm" in spec:
+            r = os.path.join(work, "e"); setup(src, r, spec["elm"])
+            rc, out = attach.run([ELM0193, "make", "src/Main.elm", "--output=x.js"], r, env, limit=300)
+            if rc != 0: res.append("elm0193 COMPILE-FAIL:\n%s" % out.strip()[-800:])
+            else:
+                got = run(["node", os.path.join(HERE, "elmrun.js"), os.path.join(r, "x.js")], r)
+                res.append("elm0193 worker ok" if got and got[0] == exp_out else "ELM0193 WORKER DIFFERS\n%s" % (got[0][-800:] if got else "timeout"))
+            rc, out = attach.run([elm, "make", "src/Main.elm", "--output=w.c"], r, env, limit=300)
+            if rc != 0: res.append("elm worker C COMPILE-FAIL:\n%s" % out.strip()[-800:])
+            else:
+                b = subprocess.run([CC, "-std=c99", "-ffp-contract=off", "-O2", "-w", os.path.join(r, "w.c"), "-o", os.path.join(r, "w"), "-lm"], capture_output=True, text=True)
+                got = run([os.path.join(r, "w")], r) if b.returncode == 0 else None
+                res.append("elm worker C ok" if got and got[0] == exp_out and got[2] == 0 else "ELM WORKER C DIFFERS\n%s" % (got[0][-800:] if got else b.stderr[-800:]))
+        return res
+    finally:
+        if not os.environ.get("KEEP"): shutil.rmtree(work, ignore_errors=True)
+        else: print("kept", work)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficIA1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
+    ap.add_argument("-j", type=int, default=4, help="parallel cases (at most 4 with --rc builds)")
+    a = ap.parse_args()
+    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases")))
+    elm = os.path.abspath(a.elm)
+    with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
+        results = list(ex.map(lambda c: (c, one(c, elm, a.v)), ids))
+    bad = []
+    for cid, res in results:
+        print("==", cid)
+        for line in res: print("  " + line.replace("\n", "\n  "))
+        if not res or not all(l.endswith(" ok") for l in res): bad.append(cid)
+    print("io: %d cases, %d failed%s" % (len(ids), len(bad), (": " + ", ".join(bad)) if bad else ""))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

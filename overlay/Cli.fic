@@ -1,0 +1,76 @@
+module Cli exposing (Program, program, exit)
+
+{-| Ficus IO-a (docs/IO-DESIGN.md IO-D1 to IO-D3): command line programs.
+
+    main : Cli.Program
+    main =
+        Cli.program errorToString run
+
+    run : Task Error Int
+
+`program` runs the task once; its result is the exit code of the program. The program ends when the task ends, even if timers or
+processes of `Concurrent` remain. A failure `e` writes `errorToString e` and a newline to stderr and exits with 1. `exit n` ends the
+program with code `n` (its low 8 bits) from any task: of `run`, of a process, or of a worker's `update` (through `Task.perform never`);
+it never resumes. stdout is flushed first; the teardown is the one of a natural end.
+
+`program` is a `Platform.worker` written in Ficus: the C generator unfolds `main = Cli.program f t` into that worker (Ficus.Mono.CliProgram),
+JavaScript runs it as any worker. Importable from `.fic` modules only; a module `Cli` of the project wins.
+
+-}
+
+import Console
+import Platform
+import Process
+import Task exposing (Task)
+
+
+type alias Program =
+    Platform.Program () () Msg
+
+
+type Msg
+    = Finished (Result String Int)
+
+
+program : (e -> String) -> Task e Int -> Program
+program errorToString run =
+    Platform.worker
+        { init = \_ -> ( (), Task.attempt Finished (Task.mapError errorToString run) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update msg model =
+    case msg of
+        Finished (Ok code) ->
+            ( model, Task.perform never (exit code) )
+
+        Finished (Err text) ->
+            ( model, Task.perform never (Console.eprintLine text |> Task.andThen (\_ -> exit 1)) )
+
+
+exit : Int -> Task x a
+exit code =
+    Task.mapError never (exitRaw code) |> Task.andThen halt
+
+
+-- the rest of a process after `exit`: never reached on C (the scheduler stops), nor on node (process.exit)
+halt : () -> Task x a
+halt _ =
+    Process.sleep 2147483647 |> Task.andThen halt
+
+
+
+-- EXTERNS (runtime/fic_io.h, runtime/fic_io.js)
+
+
+extern task "fic_io_exit" exitRaw : Int -> Task Never ()
+
+
+{-| the marker of the overlay module (Ficus.JsOverlay)
+-}
+ficCliBuiltin : ()
+ficCliBuiltin =
+    ()

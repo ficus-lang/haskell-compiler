@@ -1,0 +1,27 @@
+module Main exposing (main)
+
+-- IO-a (IO-D9): stdout (shared with Debug.log) is flushed before every stderr write, so the merged streams keep the order written
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+run : Task String Int
+run =
+    Console.print "a"
+        |> Task.andThen (\_ -> Console.eprint "E1 ")
+        |> Task.andThen (\_ -> Console.printLine "b")
+        |> Task.andThen (\_ -> Task.succeed (Debug.log "dbg" 5))
+        |> Task.andThen (\n -> Console.eprintLine ("E2 " ++ String.fromInt n))
+        |> Task.andThen (\_ -> Console.printLine "c ✓ 日本")
+        |> Task.andThen (\_ -> Console.flush)
+        |> Task.andThen (\_ -> Console.eprintLine "")
+        |> Task.andThen (\_ -> Console.print "")
+        |> Task.andThen (\_ -> Console.printLine "end")
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

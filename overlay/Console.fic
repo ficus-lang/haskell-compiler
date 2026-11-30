@@ -1,0 +1,63 @@
+module Console exposing (print, printLine, eprint, eprintLine, flush)
+
+{-| Ficus IO-a (docs/IO-DESIGN.md IO-D6, IO-D9, IO-D14): the standard output and error streams of a command line program. Every
+operation is a `Task`; run it in `Cli.program`'s task, or with `Task.perform` / `Task.attempt` from a worker's `init` or `update`.
+Importable from `.fic` modules only.
+
+    print       : the text on stdout, no newline
+    printLine   : the text and a newline on stdout
+    eprint      : the text on stderr (stdout is flushed first, so the two interleave as written)
+    eprintLine  : the text and a newline on stderr
+    flush       : write what stdout holds now
+
+stdout is the stream of `Debug.log` (their order is kept); it is buffered (by line on a terminal, in blocks otherwise) and flushed
+before every wait of the program, before every write to stderr, by `flush` and at the end. A write to a closed pipe ends the program
+with exit code 141 (C and node alike).
+
+The module is added to the source directories of every build (Ficus.Mono.Io); a module `Console` of the project wins. The externs are
+the runtime's own (runtime/fic_io.h; in JavaScript runtime/fic_io.js, Ficus.JsOverlay).
+
+-}
+
+import Task exposing (Task)
+
+
+print : String -> Task x ()
+print text =
+    Task.mapError never (printRaw text)
+
+
+printLine : String -> Task x ()
+printLine text =
+    Task.mapError never (printRaw (text ++ "\n"))
+
+
+eprint : String -> Task x ()
+eprint text =
+    Task.mapError never (eprintRaw text)
+
+
+eprintLine : String -> Task x ()
+eprintLine text =
+    Task.mapError never (eprintRaw (text ++ "\n"))
+
+
+flush : Task x ()
+flush =
+    Task.mapError never flushRaw
+
+
+
+-- EXTERNS (runtime/fic_io.h, runtime/fic_io.js)
+
+
+extern task "fic_io_print" printRaw : String -> Task Never ()
+extern task "fic_io_eprint" eprintRaw : String -> Task Never ()
+extern task "fic_io_flush" flushRaw : Task Never ()
+
+
+{-| the marker of the overlay module (Ficus.JsOverlay)
+-}
+ficConsoleBuiltin : ()
+ficConsoleBuiltin =
+    ()
