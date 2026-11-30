@@ -15,15 +15,21 @@
 #ifndef FIC_IO_H
 #define FIC_IO_H
 
-#include <signal.h>
+#ifndef __wasi__
+#include <signal.h>                              /* WASI has no signals (IO-b sync: W2 reactor, W0 command builds) */
+#endif
 #include <unistd.h>
 #include <string.h>
 
 static int fic_io_code = -1;                     /* the code of Cli.exit; -1 while the program runs */
 
+#ifndef __wasi__
 static void fic_io_sigpipe(int sig) { (void)sig; _exit(141); }
 
 static FIC_UNUSED void fic_io_setup(void) { signal(SIGPIPE, fic_io_sigpipe); }
+#else
+static FIC_UNUSED void fic_io_setup(void) { }      /* WASI: a write to a closed stdout is the host's affair */
+#endif
 
 static FIC_UNUSED int fic_io_status(void) { return fic_io_code < 0 ? 0 : fic_io_code; }
 
