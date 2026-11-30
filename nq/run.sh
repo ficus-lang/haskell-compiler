@@ -10,7 +10,7 @@ NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 LOCK=${NQ_LOCK:-${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock}   # the same expression as gates.sh
 POLL=${NQ_POLL:-60}; DEADLINE=; ONCE=
 JOBS=${NQ_JOBS:-2}; case $JOBS in ''|*[!0-9]*|0) echo "NQ_JOBS must be a whole number > 0" >&2; exit 2;; esac
-GLK=$NQ/../ficus-tests/gatelock.sh    # the per-step lock helper of this nq's repository
+GLK=$(cd "$(dirname "$0")/.." && pwd)/ficus-tests/gatelock.sh    # the per-step lock helper of the repository this run.sh is in (not NQ_DIR)
 while [ $# -gt 0 ]; do
   case $1 in
     --until) DEADLINE=$(date -d "$2" +%s) || exit 2; [ "$DEADLINE" -gt "$(date +%s)" ] || DEADLINE=$((DEADLINE + 86400)); shift 2;;
