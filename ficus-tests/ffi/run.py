@@ -163,6 +163,26 @@ def wasm_runs(d, main, elm, env, exp, spec, want_exit):
     return res
 
 
+# FFI-b review: runtime/fic_ffi.h and runtime/fic_ports_api.h share `enum fic_el` under one guard, so a shim may include them in
+# either order (the fixture includes fic_ffi.h first; this case compiles both orders, C99, warnings as errors)
+HEADER_ORDER = "ffib-header-order"
+
+
+def header_order():
+    res = []
+    with tempfile.TemporaryDirectory() as d:
+        for first, second in (("fic_ports_api.h", "fic_ffi.h"), ("fic_ffi.h", "fic_ports_api.h")):
+            src = os.path.join(d, "order.c")
+            with open(src, "w") as f:
+                f.write('#include "%s"\n#include "%s"\n' % (first, second)
+                        + "int use(void) { void *p; return fic_ffi_vector_alloc(FIC_EL_U8, 0, &p) != 0"
+                        + " && fic_hv_vector_alloc(FIC_EL_F64, 0, &p) != 0; }\n")
+            r = subprocess.run([CC, "-std=c99", "-pedantic", "-Wall", "-Wextra", "-Werror", "-I", RT, "-c", src, "-o",
+                                os.path.join(d, "order.o")], capture_output=True, text=True)
+            res.append("%s then %s: %s" % (first, second, "ok" if r.returncode == 0 else "FAILED\n" + r.stderr.strip()))
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficFA1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
@@ -172,10 +192,10 @@ def main():
     global WASM
     if a.no_wasm: WASM = False
     print("wasm runs: %s" % ("on (wasmtime)" if WASM else "off (WASI_SDK_PATH or wasmtime missing, or --no-wasm)"))
-    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES)
+    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES) + [HEADER_ORDER]
     elm = os.path.abspath(a.elm)
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
-        results = list(ex.map(lambda c: (c, one(c, elm, a.v)), ids))
+        results = list(ex.map(lambda c: (c, header_order() if c == HEADER_ORDER else one(c, elm, a.v)), ids))
     bad = []
     for cid, res in results:
         print("==", cid)

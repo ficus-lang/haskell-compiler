@@ -40,8 +40,9 @@
 typedef struct fic_hdr *fic_str;
 typedef struct fic_hdr *fic_ffi_vec;
 
-/* the element kinds (FFI-b): the same enum as runtime/fic_ports_api.h; a shim that includes both includes that header first */
-#ifndef FIC_PORTS_API_H
+/* the element kinds (FFI-b): the same enum as runtime/fic_ports_api.h, under one guard, so the two headers go in either order */
+#ifndef FIC_EL_DEFINED
+#define FIC_EL_DEFINED
 enum fic_el { FIC_EL_I8, FIC_EL_I16, FIC_EL_I32, FIC_EL_I64, FIC_EL_U8, FIC_EL_U16, FIC_EL_U32, FIC_EL_U64, FIC_EL_F32, FIC_EL_F64 };
 #endif
 

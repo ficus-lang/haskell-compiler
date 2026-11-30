@@ -1,6 +1,7 @@
 /* ficus-tests/ffi/fixture/fixture.c: the shim of the FFI cases (FFI-a1, docs/FFI-DESIGN.md FFI-D12). One file, no dependencies
    beyond libc; compiled with -Wall -Wextra -Werror against runtime/fic_ffi.h. Every function is pure (FFI-D4). */
 #include "fic_ffi.h"
+#include "fic_ports_api.h"     /* after fic_ffi.h on purpose: either order compiles (run.py also checks the other order) */
 #include <float.h>
 #include <math.h>
 #include <string.h>
