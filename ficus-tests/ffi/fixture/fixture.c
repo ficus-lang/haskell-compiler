@@ -1,6 +1,7 @@
 /* ficus-tests/ffi/fixture/fixture.c: the shim of the FFI cases (FFI-a1, docs/FFI-DESIGN.md FFI-D12). One file, no dependencies
    beyond libc; compiled with -Wall -Wextra -Werror against runtime/fic_ffi.h. Every function is pure (FFI-D4). */
 #include "fic_ffi.h"
+#include "fic_ports_api.h"     /* after fic_ffi.h on purpose: either order compiles (run.py also checks the other order) */
 #include <float.h>
 #include <math.h>
 #include <string.h>
@@ -141,3 +142,105 @@ int fx_t_reenter(int64_t x, int64_t *ok) {
   if (fic_port_send) fic_port_send("inn", NULL);
   *ok = x; return 0;
 }
+
+/* FFI-b (docs/FFI-DESIGN.md FFI-D2, FFI-D3): Vector arguments (const T *, size_t views) and results (fic_ffi_vector_alloc), tuple
+   results (out pointers) and Maybe results (int return, 0 = Just). */
+
+/* each element kind as an argument: the count, the sum and the first and last elements, as an Int (bits of the view) */
+#define FX_VSUM(NAME, T) \
+  int64_t NAME(const T *d, size_t n) { \
+    uint64_t s = (uint64_t)n * 1000000u; size_t i; \
+    for (i = 0; i < n; i++) s += (uint64_t)(int64_t)d[i]; \
+    return (int64_t)s; }
+FX_VSUM(fx_vsum_i8, int8_t)
+FX_VSUM(fx_vsum_i16, int16_t)
+FX_VSUM(fx_vsum_i32, int32_t)
+FX_VSUM(fx_vsum_i64, int64_t)
+FX_VSUM(fx_vsum_u8, uint8_t)
+FX_VSUM(fx_vsum_u16, uint16_t)
+FX_VSUM(fx_vsum_u32, uint32_t)
+double fx_vsum_f32(const float *d, size_t n) { double s = (double)n * 1000000.0; size_t i; for (i = 0; i < n; i++) s += d[i]; return s; }
+double fx_vsum_f64(const double *d, size_t n) { double s = (double)n * 1000000.0; size_t i; for (i = 0; i < n; i++) s += d[i]; return s; }
+uint64_t fx_vxor_u64(const uint64_t *d, size_t n) { uint64_t s = n; size_t i; for (i = 0; i < n; i++) s ^= d[i]; return s; }
+/* two views and scalars in one call: k * (a . b) + length of the label */
+int64_t fx_vdot(int64_t k, const int64_t *a, size_t na, const char *p, size_t np, const int64_t *b, size_t nb) {
+  int64_t s = 0; size_t i; (void)p;
+  for (i = 0; i < na && i < nb; i++) s += a[i] * b[i];
+  return k * s + (int64_t)np;
+}
+int64_t fx_vlen_mix(const uint8_t *a, size_t na, const int16_t *b, size_t nb, const float *c, size_t nc) {
+  return (a && b && c) ? (int64_t)(na * 10000 + nb * 100 + nc) : -1;   /* never NULL, also when empty */
+}
+
+/* each element kind as a result: n elements of a pattern that reaches both ends of the type */
+#define FX_VMK(NAME, T, K, EXPR) \
+  fic_ffi_vec NAME(int64_t n) { \
+    void *p; fic_ffi_vec v = fic_ffi_vector_alloc(K, (size_t)n, &p); T *d = (T *)p; int64_t i; \
+    for (i = 0; i < n; i++) d[i] = (T)(EXPR); \
+    return v; }
+FX_VMK(fx_vmk_i8, int8_t, FIC_EL_I8, i % 2 ? -128 + i : 127 - i)
+FX_VMK(fx_vmk_i16, int16_t, FIC_EL_I16, i % 2 ? -32768 + i : 32767 - i)
+FX_VMK(fx_vmk_i32, int32_t, FIC_EL_I32, i % 2 ? INT32_MIN + i : INT32_MAX - i)
+FX_VMK(fx_vmk_i64, int64_t, FIC_EL_I64, i % 2 ? INT64_MIN + i : INT64_MAX - i)
+FX_VMK(fx_vmk_u8, uint8_t, FIC_EL_U8, i % 2 ? i : 255 - i)
+FX_VMK(fx_vmk_u16, uint16_t, FIC_EL_U16, i % 2 ? i : 65535 - i)
+FX_VMK(fx_vmk_u32, uint32_t, FIC_EL_U32, i % 2 ? (uint32_t)i : UINT32_MAX - (uint32_t)i)
+FX_VMK(fx_vmk_u64, uint64_t, FIC_EL_U64, i % 2 ? (uint64_t)i : UINT64_MAX - (uint64_t)i)
+FX_VMK(fx_vmk_f32, float, FIC_EL_F32, i % 2 ? -1.0f / (float)(1 << i) : 16777216.0f + 2.0f * (float)i)
+FX_VMK(fx_vmk_f64, double, FIC_EL_F64, i % 2 ? -0.1 * (double)i : 1e300 / (double)(i + 1))
+
+/* Word8 both ways through staging: the byte sum and the reverse */
+int64_t fx_u8_sum(const uint8_t *d, size_t n) { int64_t s = 0; size_t i; for (i = 0; i < n; i++) s += d[i]; return s; }
+fic_ffi_vec fx_u8_rev(const uint8_t *d, size_t n) {
+  void *p; fic_ffi_vec v = fic_ffi_vector_alloc(FIC_EL_U8, n, &p); uint8_t *o = (uint8_t *)p; size_t i;
+  for (i = 0; i < n; i++) o[i] = d[n - 1 - i];
+  return v;
+}
+/* Int16 both ways: each element negated (saturating -32768) */
+fic_ffi_vec fx_i16_neg(const int16_t *d, size_t n) {
+  void *p; fic_ffi_vec v = fic_ffi_vector_alloc(FIC_EL_I16, n, &p); int16_t *o = (int16_t *)p; size_t i;
+  for (i = 0; i < n; i++) o[i] = d[i] == INT16_MIN ? INT16_MAX : (int16_t)-d[i];
+  return v;
+}
+
+/* tuple results */
+void fx_divmod(int64_t a, int64_t b, int64_t *q, int64_t *r) { *q = b ? a / b : 0; *r = b ? a % b : 0; }
+void fx_split(const char *p, size_t n, fic_str *head, int *empty, uint32_t *first) {
+  *empty = n == 0; *first = n ? (uint32_t)(unsigned char)p[0] : 0x110000u;   /* repaired to U+FFFD */
+  *head = fic_ffi_string(p, n > 3 ? 3 : n);
+}
+void fx_stats(const double *d, size_t n, double *mean, float *lo, fic_ffi_vec *sq) {
+  void *p; double *o; size_t i; double s = 0; float m = INFINITY;
+  *sq = fic_ffi_vector_alloc(FIC_EL_F64, n, &p); o = (double *)p;
+  for (i = 0; i < n; i++) { s += d[i]; if ((float)d[i] < m) m = (float)d[i]; o[i] = d[i] * d[i]; }
+  *mean = n ? s / (double)n : 0.0; *lo = m;
+}
+void fx_bytes2(int64_t n, fic_ffi_vec *a, uint8_t *w) {
+  void *p; uint8_t *o; int64_t i;
+  *a = fic_ffi_vector_alloc(FIC_EL_U16, (size_t)n, &p); o = (uint8_t *)p;
+  for (i = 0; i < n; i++) { uint16_t x = (uint16_t)(i * 4097); memcpy(o + 2 * i, &x, 2); }
+  *w = (uint8_t)(n * 3);
+}
+
+/* Maybe results */
+int fx_safediv(int64_t a, int64_t b, int64_t *q) { if (b == 0) return 1; *q = a / b; return 0; }
+int fx_find(const char *p, size_t n, uint32_t c, fic_str *rest) {
+  size_t i; for (i = 0; i < n; i++) if ((unsigned char)p[i] == c) { *rest = fic_ffi_string(p + i, n - i); return 0; }
+  return 1;
+}
+int fx_halves(const float *d, size_t n, fic_ffi_vec *out) {
+  void *p; float *o; size_t i;
+  if (n % 2) return 7;
+  *out = fic_ffi_vector_alloc(FIC_EL_F32, n / 2, &p); o = (float *)p;
+  for (i = 0; i < n / 2; i++) o[i] = d[2 * i] + d[2 * i + 1];
+  return 0;
+}
+int fx_isodd(int64_t x, int *b) { if (x < 0) return 1; *b = (int)(x % 2) * 5; return 0; }        /* any non zero is True */
+int fx_word(int64_t x, uint64_t *w) { if (x < 0) return 1; *w = UINT64_MAX - (uint64_t)x; return 0; }
+/* builds a vector, then reports Nothing anyway (the generated code releases it) */
+int fx_sloppy(int64_t n, fic_ffi_vec *out) { void *p; *out = fic_ffi_vector_alloc(FIC_EL_I32, (size_t)n, &p); memset(p, 0, (size_t)n * 4); return 1; }
+
+/* misuse, each ends the program */
+fic_ffi_vec fx_wrong_kind(int64_t n) { void *p; fic_ffi_vec v = fic_ffi_vector_alloc(FIC_EL_U8, (size_t)n, &p); memset(p, 1, (size_t)n); return v; }
+void fx_twice(int64_t n, fic_ffi_vec *a, fic_ffi_vec *b) { void *p; *a = fic_ffi_vector_alloc(FIC_EL_I64, (size_t)n, &p); memset(p, 0, (size_t)n * 8); *b = *a; }
+void fx_noset(int64_t n, int64_t *a, fic_str *s) { *a = n; (void)s; }

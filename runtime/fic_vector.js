@@ -35,12 +35,20 @@ function _FicVec(k, a, n, p, i, x, w, c)
 	this.i = i;     // the undo entry: index, or -(start + 1) for a block
 	this.x = x;     // the old element, or an Array of old elements
 	this.w = w;     // the reroot budget (root only)
-	this.c = c;     // (JS-c4) the stores left in this family before a cut (root only)
+	this.c = c;     // (JS-c4, JS-c5) the derivation budget: the stores a version derived from this one may still take before a cut
 }
 
 // a kind: `mk(c)` a buffer of capacity c, `show` the element printer of Debug.toString (null: Elm's). The typed kinds (JS-c2) are the
 // instances of runtime/fic_vector_kind.js.
-var _FicVec_any = { name: 'any', mk: function(c) { return []; }, show: null };
+var _FicVec_any = { name: 'any', mk: function(c) { return []; }, show: null, bytes: 8 };
+
+// (JS-c5) the derivation budget of a new family: max(64, ceil(capacity * element bytes / 64)), so the undo entries a version keeps
+// alive hold about as many bytes as its buffer (docs/JS-VECTOR-DESIGN.md section 6)
+function _FicVec_budget(k, a)
+{
+	var c = Math.ceil(a.length * k.bytes / 64);
+	return c > 64 ? c : 64;
+}
 
 // a vector of kind k holding the elements of the Array or typed array xs (a fresh buffer)
 function _FicVec_fromArray(k, xs)
@@ -52,7 +60,7 @@ function _FicVec_fromArray(k, xs)
 
 function _FicVec_new(k, a, n)
 {
-	return new _FicVec(k, a, n, null, 0, undefined, n > 64 ? n : 64, n > 64 ? n : 64);
+	return new _FicVec(k, a, n, null, 0, undefined, n > 64 ? n : 64, _FicVec_budget(k, a));
 }
 
 // the buffer of h, h made the root first; makes no call into Elm code
@@ -77,7 +85,7 @@ function _FicVec_reroot(h)
 			if (c.i >= 0) { a[c.i] = c.x; }
 			else { s = -c.i - 1; xs = c.x; for (q = 0; q < xs.length; q++) { a[s + q] = xs[q]; } }
 		}
-		h.a = a; h.p = null; h.i = 0; h.x = undefined; h.w = a.length > 64 ? a.length : 64; h.c = h.w;
+		h.a = a; h.p = null; h.i = 0; h.x = undefined; h.w = a.length > 64 ? a.length : 64; h.c = _FicVec_budget(h.k, a);
 		return a;
 	}
 	var w = r.w - d;
@@ -91,14 +99,15 @@ function _FicVec_reroot(h)
 		c.a = a; c.p = null; c.i = 0; c.x = undefined;
 		r = c;
 	}
-	h.w = w;
-	h.c = r.c;      // (JS-c4) the family's count moves with the buffer
+	h.w = w;        // (JS-c5) h keeps its own derivation budget `c`: it does not move with the buffer
 	return a;
 }
 
 // the new version of the root v (buffer a) with x at index i (i <= v.n) and length n: allocate, then only stores.
-// (JS-c4) The FAMILY CUT: after max(64, n) stores in a family the new version is the root of a new family, a copy of the buffer, and
-// v is left as it is (the root of the old family, with its buffer); so any version keeps at most one family of entries alive.
+// (JS-c4) The FAMILY CUT: `c` is a per-version derivation budget (JS-c5): a new version gets v.c - 1, so every version is at most c0
+// stores from its family's first version (c0 = _FicVec_budget). When v.c is 0 the new version is the root of a new family, a copy of
+// the buffer, and v is left as it is (the root of the old family, with its buffer); a held version reaches at most 2 * c0 handles of
+// its family (up to the common ancestor, then down). An exhausted version (c = 0) copies on every update of it (S1, section 6).
 function _FicVec_store(v, a, i, x, n)
 {
 	if (v.c <= 0) { a = a.slice(); a[i] = x; return _FicVec_new(v.k, a, n); }
@@ -316,7 +325,7 @@ var _FicVec_any_append = F2(function(x, y)
 		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
 		return _FicVec_new(x.k, b, n + m);
 	}
-	if (x.c <= 0)                              // (JS-c4) the family cut, as in _FicVec_store
+	if (x.c < m)                               // (JS-c4) the family cut, as in _FicVec_store; (JS-c5) m elements count m stores
 	{
 		b = a.slice();
 		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
@@ -324,7 +333,7 @@ var _FicVec_any_append = F2(function(x, y)
 	}
 	old = a.slice(n, n + m);
 	while (old.length < m) { old.push(undefined); }
-	r = new _FicVec(x.k, a, n + m, null, 0, undefined, x.w + m, x.c - 1);
+	r = new _FicVec(x.k, a, n + m, null, 0, undefined, x.w + m, x.c - m);
 	x.a = null; x.p = r; x.i = -n - 1; x.x = old;
 	for (q = 0; q < m; q++) { a[n + q] = ys[q]; }
 	return r;

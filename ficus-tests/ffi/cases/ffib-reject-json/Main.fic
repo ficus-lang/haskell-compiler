@@ -1,0 +1,18 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Int16 exposing (Int16)
+import Json.Encode
+
+extern "fx_j" j : Json.Encode.Value -> Int
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.fromInt (j Json.Encode.null)) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -199,21 +199,42 @@ the content. JS-c3 measured two ordinary sources of such a reference:
 - **V8 on-stack replacement.** The OSR'd loop of n-body keeps the interpreter's registers from the moment of OSR. Plain node ran
   out of heap (160000 steps reached 1.2 GB), though a forced full GC freed it all.
 
-**The family cut (JS-c4, 30 Nov 2026).** A root carries `c`, the stores left in its family: `max(64, n)` when a family starts (a
-new vector, a flatten, a capacity growth, a cut), and a reroot moves it with the buffer to the new root. Each `set`, `swap` half,
-`push` and `append` on the root counts one. When `c` is 0, the store writes into a copy of the buffer, returns a root of a new
+**The family cut (JS-c4, 30 Nov 2026; budget and bound corrected by JS-c5 after the review, docs/JS-VECTOR-REVIEW.md S1, S2).**
+Every handle carries `c`, its **derivation budget**: the stores a version derived from it may still take before a cut. A family
+starts (a new vector, a flatten, a capacity growth, a cut) with `c0 = max(64, ceil(capacity × element bytes / 64))` (JS-c5; 8
+bytes for a slot of an `any` Array, `BYTES_PER_ELEMENT` for a typed array; JS-c4 used `max(64, n)`). A `set`, each `swap` half
+and a `push` give the new version `c - 1`; an `append` of `m` elements gives `c - m`. A reroot does not move `c`: every handle
+keeps the budget it was created with (JS-c4's `h.c = r.c` after the reroot loop was a no-op, `r === h`, and is deleted). When a
+store finds `c` too small (`c < 1`, or `c < m` for an append), it writes into a copy of the buffer, returns a root of a new
 family, and leaves the old root as it is: it keeps its buffer, gets no link and no entry. `swap` stores its second element
 through the first result's buffer, because a cut gives that result a copy.
 - **Every version still reads its own content.** A version's content is its family root's buffer with the entries on its path
   applied (section 1). A cut writes only into the new copy and changes no field of an existing handle, so every old buffer and
   every old entry is unchanged and every old version reads what it read before. The old family stays a valid family: a reroot or
   flatten inside it works as before, and a later update of its root is an ordinary store.
-- **The bound.** A family holds at most `max(64, n) + 1` handles, and a cut adds no link between families. A link from one family
-  into another comes only from a flatten (section 1: the older handles keep their link to the flattened version), and each flatten
-  needs a read of a distant version. Without such reads, a reference to any version keeps at most one family of entries and one
-  buffer alive. The cost is one buffer copy per `max(64, n)` stores: at most one element copied per store, amortized.
-- **Tests.** `test_vector.js` section 8: 3000 mixed stores per kind (`any` and the 9 typed kinds) with every version kept. The
-  first version reaches at most 101 handles, and every version reads its model content. The random model test passes.
+- **The bound (JS-c5).** The versions of a family form a derivation tree rooted at its first version `f` (`c(f) = c0`). A
+  version at stores-depth `s` below `f` has `c = c0 - s >= 0`, so every version is at most `c0` stores (and at most `c0`
+  handles) below `f`. Links join only parent and child in this tree (a store links parent to child; a reroot reverses links
+  along a path but adds no other), and they all lead to the one root, so the links from a held version `v` follow the simple
+  tree path from `v` to the root: up to their common ancestor, then down. That path has at most `2·c0` edges: `v` keeps at most
+  `2·c0 + 1` handles and undo entries of at most `2·c0` slots (an append counts its `m` slots) alive, plus the root's buffer.
+  With `c0 = capacity × bytes / 64` and a handle of about 70 bytes, that is about 2.2 times the buffer's bytes (JS-c4: `2·n`
+  handles, about 140 times the buffer for `Word8`). JS-c4 stated `max(64, n) + 1`, which held only before any read: the
+  reviewer reached 198 handles with `n = 100` (99 sets, a read of the first version, 99 sets from it). A cut adds no link
+  between families; a link into another family comes only from a flatten (section 1: the older handles keep their link to the
+  flattened version), and each flatten needs a read of a distant version. The cost is one buffer copy per `c0` stores: about
+  64 bytes copied per store, amortized.
+- **An exhausted version copies on every update (S1).** A version with `c = 0` (one `c0` stores below its family's first
+  version) keeps `c = 0` for good: every update *of that version* copies the whole buffer, O(n), because the old root may not
+  get a link. Its descendants are new families with full budgets, so a loop that threads its vector is not affected; a program
+  that keeps one exhausted version and updates it many times is (the reviewer's program: `Vector Float` of 1e5 elements, a base
+  built by 1e5 sets, then 20,000 one-store updates of that base: 56 ms when the base is one store short of the budget, about 3 s
+  under JS-c4 when exactly at it). The byte budget makes such versions occur once every `c0` stores instead of once every `n`.
+  jsvec-bench reports this program (`s1`, report only).
+- **Tests.** `test_vector.js` section 8: 3000 mixed stores per kind (`any` and the 9 typed kinds) with every version kept. Before
+  any read the first version reaches at most `c0 + 1` handles; every version reads its model content; after those reads every
+  version reaches at most `2·cmax + 1` (`cmax` the largest family budget of the run). The constructed worst case at 4096
+  elements reaches exactly `2·c0 - 1` handles for each kind (127 for `u8`, `c0 = 64`; 1023 for `f64`, `c0 = 512`).
 
 **Measured (JS-c4, node v21.5.0, best of 5, node startup subtracted, plain node; `ficus-tools/jsvec/gate.py`; the peak heap comes
 from `--trace-gc`).**
@@ -228,6 +249,11 @@ All three outputs equal C and the baselines; the ratios are report only (Q3 as d
 on plain node. The sieve is still large: `n` is 5e6, so one family may hold 5M handles of about 70 bytes each, which is far more
 than the 5 MB buffer, and `A2` keeps one family alive. A budget in bytes (for example a family of at most `n / 8` stores) would
 lower this at the cost of more copies. That choice is left open.
+
+**Measured (JS-c5, the byte budget, node v21.5.0, plain node, gate.py through gates.sh).** Ratios Ficus JS / baseline (report
+only): sieve 16.2x, peak heap 56 MB (JS-c4: 746 MB); n-body 28.4x, 19 MB; bytes 2.5x, 4 MB. All outputs equal C and the
+baselines. The S1 line (s1.fic): exhausted base 1025 ms, one store short 18 ms. The sieve's 60x of JS-c4 was mostly the GC moving
+old handles; the budget question above is decided (JS-c5).
 
 ## 7. Slices, tests, questions
 

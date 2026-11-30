@@ -14,7 +14,7 @@
 // a fresh one of twice the capacity, the root of a new family. The rules of fic_vector.js hold: no buffer is held across a call into
 // Elm code, an update calls Elm code first, then allocates, then only stores.
 
-var _FicVec_$K = { name: '$K', mk: function(c) { return new $T(c); }, show: $SHOW };
+var _FicVec_$K = { name: '$K', mk: function(c) { return new $T(c); }, show: $SHOW, bytes: $T.BYTES_PER_ELEMENT };
 
 var _FicVec_$K_empty = _FicVec_new(_FicVec_$K, new $T(0), 0);
 
@@ -116,14 +116,14 @@ var _FicVec_$K_append = F2(function(x, y)
 		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
 		return _FicVec_new(_FicVec_$K, b, n + m);
 	}
-	if (x.c <= 0)                              // (JS-c4) the family cut (fic_vector.js)
+	if (x.c < m)                               // (JS-c4) the family cut (fic_vector.js); (JS-c5) m elements count m stores
 	{
 		b = a.slice();
 		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
 		return _FicVec_new(_FicVec_$K, b, n + m);
 	}
 	old = a.slice(n, n + m);
-	r = new _FicVec(_FicVec_$K, a, n + m, null, 0, undefined, x.w + m, x.c - 1);
+	r = new _FicVec(_FicVec_$K, a, n + m, null, 0, undefined, x.w + m, x.c - m);
 	x.a = null; x.p = r; x.i = -n - 1; x.x = old;
 	for (q = 0; q < m; q++) { a[n + q] = ys[q]; }
 	return r;

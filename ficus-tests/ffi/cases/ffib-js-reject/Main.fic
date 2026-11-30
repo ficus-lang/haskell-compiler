@@ -1,0 +1,19 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Int16 exposing (Int16)
+
+extern "fx_u8_rev" rev : Vector Word8 -> Vector Word8
+extern "fx_divmod" divmod : Int -> Int -> ( Int, Int )
+extern "fx_safediv" safeDiv : Int -> Int -> Maybe Int
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (Debug.toString ( Vector.length (rev Vector.empty), divmod 1 2, safeDiv 1 0 )) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

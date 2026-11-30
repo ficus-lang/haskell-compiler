@@ -238,6 +238,7 @@ executable ficus
         Ficus.Mono.Sized
         Ficus.Mono.Extern
         Ficus.Mono.ExternTask
+        Ficus.Mono.FfiMap
         Ficus.Mono.Kernel
         Ficus.Mono.Effects
         Ficus.Mono.Program

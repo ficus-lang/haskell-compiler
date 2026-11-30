@@ -1,0 +1,1 @@
+the type `Vector String` cannot cross the C FFI: only a Vector of fixed width numbers
