@@ -8,6 +8,10 @@ module Ficus.Mono.Extern
   , prototype
   , callText
   , protoMarker
+  , pureMarker
+  , argC
+  , argText
+  , resultText
   , display
   , classify
   , scalarC
@@ -118,10 +122,16 @@ protoMarker :: String
 protoMarker = "/* fic_ffi_ extern */"
 
 
+-- | FFI-b: the end of the prototype of a pure extern (not of an extern task): the generator then also includes
+-- runtime/fic_ffi_vec.h, which a shim library may call although the program only uses its scalar externs
+pureMarker :: String
+pureMarker = protoMarker ++ " /* pure */"
+
+
 -- | the C prototype of the symbol
 prototype :: String -> ([FfiType], FfiType) -> String
 prototype sym (args, res) =
-  "extern " ++ resultC res ++ " " ++ sym ++ "(" ++ List.intercalate ", " (concatMap argC args) ++ "); " ++ protoMarker
+  "extern " ++ resultC res ++ " " ++ sym ++ "(" ++ List.intercalate ", " (concatMap argC args) ++ "); " ++ pureMarker
 
 
 argC :: FfiType -> [String]
@@ -166,20 +176,27 @@ sizedC s =
 -- be named twice
 callText :: String -> ([FfiType], FfiType) -> [String] -> String
 callText sym (args, res) vals =
-  result res (sym ++ "(" ++ List.intercalate ", " (concat (zipWith arg args vals)) ++ ")")
-  where
-    arg t v =
-      case t of
-        FString -> ["FIC_STR(" ++ v ++ ")->data", "(size_t)FIC_STR(" ++ v ++ ")->len"]
-        FInt -> [v]
-        FFloat -> [v]
-        _ -> ["(" ++ scalarC t ++ ")(" ++ v ++ ")"]
-    result t c =
-      case t of
-        FInt -> c
-        FFloat -> c
-        FString -> c
-        FBool -> "(uint8_t)((" ++ c ++ ") != 0)"
-        FChar -> "fic_ffi_char(" ++ c ++ ")"
-        FSized Sized.F32 -> "(double)(" ++ c ++ ")"
-        FSized _ -> "(int64_t)(" ++ c ++ ")"
+  resultText res (sym ++ "(" ++ List.intercalate ", " (concat (zipWith argText args vals)) ++ ")")
+
+
+-- | the C arguments of one argument atom
+argText :: FfiType -> String -> [String]
+argText t v =
+  case t of
+    FString -> ["FIC_STR(" ++ v ++ ")->data", "(size_t)FIC_STR(" ++ v ++ ")->len"]
+    FInt -> [v]
+    FFloat -> [v]
+    _ -> ["(" ++ scalarC t ++ ")(" ++ v ++ ")"]
+
+
+-- | the slot value of a C result
+resultText :: FfiType -> String -> String
+resultText t c =
+  case t of
+    FInt -> c
+    FFloat -> c
+    FString -> c
+    FBool -> "(uint8_t)((" ++ c ++ ") != 0)"
+    FChar -> "fic_ffi_char(" ++ c ++ ")"
+    FSized Sized.F32 -> "(double)(" ++ c ++ ")"
+    FSized _ -> "(int64_t)(" ++ c ++ ")"

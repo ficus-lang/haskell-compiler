@@ -44,6 +44,7 @@ import qualified AST.Derive as Derive
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
+import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.CliProgram as CliProgram
 import qualified Ficus.Mono.Io as Io
 import qualified AST.Canonical as Can
@@ -526,7 +527,7 @@ externDeclErrors modules =
             Just sc | Right mt <- mtypeOf Map.empty sc ->
               if ExternTask.isTaskDef d     -- FFI-e1
                 then either Just (const Nothing) (ExternTask.signature what mt)
-                else either Just (const Nothing) (MonoExtern.signature what mt)
+                else either Just (const Nothing) (FfiMap.signature what mt)     -- FFI-b: vectors, tuple and Maybe results
             _ -> Nothing
 
 
@@ -1926,9 +1927,9 @@ resolve se region e =
                         Left why -> report why >> return RNone
                         Right (ExternTask.TaskSig as _ _) -> return (RKernel (ExternTask.calleeId (length as) sym) (Key [ByType mt]) (length as))
                     else
-                      case MonoExtern.signature what mt of
+                      case FfiMap.signature what mt of
                         Left why -> report why >> return RNone
-                        Right (as, _) -> return (RKernel (Extern.calleeId (length as) sym) (Key [ByType mt]) (length as))
+                        Right (FfiMap.Sig as _) -> return (RKernel (Extern.calleeId (length as) sym) (Key [ByType mt]) (length as))
 
     -- E1 step 2: the class pair (a, b) of a `Cmd.map`/`Sub.map` (`(a -> b) -> Cmd a -> Cmd b`): the managers' map functions are
     -- cloned at it
