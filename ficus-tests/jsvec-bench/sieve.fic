@@ -1,0 +1,60 @@
+module Main exposing (main)
+
+-- JS-c3 benchmark (docs/JS-VECTOR-DESIGN.md section 6): the sieve of Eratosthenes on a `Vector Word8`, n = 5e6, the prime count.
+-- Mostly `set`. Baseline: ficus-tools/jsvec/baselines/sieve.js.
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+limit : Int
+limit =
+    5000000
+
+
+one : Word8
+one =
+    1
+
+
+zero : Word8
+zero =
+    0
+
+
+cross : Int -> Int -> Vector Word8 -> Vector Word8
+cross j step v =
+    if j > limit then
+        v
+
+    else
+        cross (j + step) step (Vector.set j zero v)
+
+
+sieve : Int -> Vector Word8 -> Vector Word8
+sieve i v =
+    if i * i > limit then
+        v
+
+    else if Maybe.map Word8.toInt (Vector.get i v) == Just 1 then
+        sieve (i + 1) (cross (i * i) i v)
+
+    else
+        sieve (i + 1) v
+
+
+count : () -> Int
+count _ =
+    Vector.repeat (limit + 1) one
+        |> Vector.set 0 zero
+        |> Vector.set 1 zero
+        |> sieve 2
+        |> Vector.foldl (\x n -> n + Word8.toInt x) 0
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Task.succeed () |> Task.andThen (\_ -> Console.printLine (String.fromInt (count ()))) |> Task.map (\_ -> 0))

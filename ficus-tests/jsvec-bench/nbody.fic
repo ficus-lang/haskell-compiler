@@ -1,0 +1,192 @@
+module Main exposing (main)
+
+-- JS-c3 benchmark (docs/JS-VECTOR-DESIGN.md section 6): n-body, 5 bodies, positions and velocities in `Vector Float` (3 per body),
+-- 1e6 steps of dt 0.01, the energy printed before and after. A `get`/`set` mix and Float printing. Baseline:
+-- ficus-tools/jsvec/baselines/nbody.js (the same operations in the same order).
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+
+
+solarMass : Float
+solarMass =
+    4 * pi * pi
+
+
+daysPerYear : Float
+daysPerYear =
+    365.24
+
+
+steps : Int
+steps =
+    1000000
+
+
+dt : Float
+dt =
+    0.01
+
+
+{-| x y z, vx vy vz (per day), mass (in solar masses) -}
+bodies : List (List Float)
+bodies =
+    [ [ 0, 0, 0, 0, 0, 0, 1 ]
+    , [ 4.8414314424647209, -1.16032004402742839, -0.103622044471123109, 0.00166007664274403694, 0.00769901118419740425, -0.0000690460016972063023, 0.000954791938424326609 ]
+    , [ 8.34336671824457987, 4.12479856412430479, -0.403523417114321381, -0.00276742510726862411, 0.00499852801234917238, 0.0000230417297573763929, 0.000285885980666130812 ]
+    , [ 12.894369562139131, -15.1111514016986312, -0.223307578892655734, 0.00296460137564761618, 0.0023784717395948095, -0.0000296589568540237556, 0.0000436624404335156298 ]
+    , [ 15.3796971148509165, -25.9193146099879641, 0.179258772950371181, 0.00268067772490389322, 0.00162824170038242295, -0.000095159225451971587, 0.0000515138902046611451 ]
+    ]
+
+
+pick : Int -> List Float -> Float
+pick k xs =
+    List.drop k xs |> List.head |> Maybe.withDefault 0
+
+
+masses : Vector Float
+masses =
+    Vector.fromList (List.map (\b -> pick 6 b * solarMass) bodies)
+
+
+at : Int -> Vector Float -> Float
+at i v =
+    case Vector.get i v of
+        Just x ->
+            x
+
+        Nothing ->
+            0
+
+
+{-| the velocities with the Sun's set so that the total momentum is 0 -}
+offset : Vector Float -> Vector Float
+offset vel =
+    let
+        p k =
+            List.foldl (\i s -> s + at (3 * i + k) vel * at i masses) 0 (List.range 0 4)
+    in
+    vel
+        |> Vector.set 0 (-(p 0) / solarMass)
+        |> Vector.set 1 (-(p 1) / solarMass)
+        |> Vector.set 2 (-(p 2) / solarMass)
+
+
+pairs : Int -> Int -> Vector Float -> Vector Float -> Vector Float
+pairs i j pos vel =
+    if i >= 5 then
+        vel
+
+    else if j >= 5 then
+        pairs (i + 1) (i + 2) pos vel
+
+    else
+        let
+            dx =
+                at (3 * i) pos - at (3 * j) pos
+
+            dy =
+                at (3 * i + 1) pos - at (3 * j + 1) pos
+
+            dz =
+                at (3 * i + 2) pos - at (3 * j + 2) pos
+
+            d2 =
+                dx * dx + dy * dy + dz * dz
+
+            mag =
+                dt / (d2 * sqrt d2)
+
+            mi =
+                at i masses * mag
+
+            mj =
+                at j masses * mag
+
+            vel1 =
+                vel
+                    |> Vector.set (3 * i) (at (3 * i) vel - dx * mj)
+                    |> Vector.set (3 * i + 1) (at (3 * i + 1) vel - dy * mj)
+                    |> Vector.set (3 * i + 2) (at (3 * i + 2) vel - dz * mj)
+        in
+        pairs i (j + 1) pos <|
+            (vel1
+                |> Vector.set (3 * j) (at (3 * j) vel1 + dx * mi)
+                |> Vector.set (3 * j + 1) (at (3 * j + 1) vel1 + dy * mi)
+                |> Vector.set (3 * j + 2) (at (3 * j + 2) vel1 + dz * mi)
+            )
+
+
+move : Int -> Vector Float -> Vector Float -> Vector Float
+move k vel pos =
+    if k >= 15 then
+        pos
+
+    else
+        move (k + 1) vel (Vector.set k (at k pos + dt * at k vel) pos)
+
+
+{-| the simulation, a loop that starts from empty vectors: the first step builds the start state and its energy, so that no frame
+keeps the first versions (on JavaScript an old version keeps every later version's undo entry alive: docs/JS-VECTOR-DESIGN.md section 1)
+-}
+run : Int -> Float -> Vector Float -> Vector Float -> String
+run n e0 pos vel =
+    if Vector.isEmpty pos then
+        run n (energy (startPos ()) (startVel ())) (startPos ()) (startVel ())
+
+    else if n <= 0 then
+        String.fromFloat e0 ++ "\n" ++ String.fromFloat (energy pos vel)
+
+    else
+        let
+            vel1 =
+                pairs 0 1 pos vel
+        in
+        run (n - 1) e0 (move 0 vel1 pos) vel1
+
+
+energy : Vector Float -> Vector Float -> Float
+energy pos vel =
+    let
+        kinetic i =
+            0.5 * at i masses * (at (3 * i) vel * at (3 * i) vel + at (3 * i + 1) vel * at (3 * i + 1) vel + at (3 * i + 2) vel * at (3 * i + 2) vel)
+
+        potential i j =
+            let
+                dx =
+                    at (3 * i) pos - at (3 * j) pos
+
+                dy =
+                    at (3 * i + 1) pos - at (3 * j + 1) pos
+
+                dz =
+                    at (3 * i + 2) pos - at (3 * j + 2) pos
+            in
+            at i masses * at j masses / sqrt (dx * dx + dy * dy + dz * dz)
+
+        body i e =
+            List.foldl (\j s -> s - potential i j) (e + kinetic i) (List.range (i + 1) 4)
+    in
+    List.foldl body 0 (List.range 0 4)
+
+
+startPos : () -> Vector Float
+startPos _ =
+    Vector.fromList (List.concatMap (List.take 3) bodies)
+
+
+startVel : () -> Vector Float
+startVel _ =
+    offset (Vector.fromList (List.concatMap (\b -> List.map (\x -> x * daysPerYear) (List.take 3 (List.drop 3 b))) bodies))
+
+
+report : () -> String
+report _ =
+    run steps 0 Vector.empty Vector.empty
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Task.succeed () |> Task.andThen (\_ -> Console.printLine (report ())) |> Task.map (\_ -> 0))

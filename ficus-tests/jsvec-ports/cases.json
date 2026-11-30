@@ -1,0 +1,2082 @@
+{
+ "program": "Main.fic",
+ "note": "JS-c3 Vector port converters (docs/JS-VECTOR-DESIGN.md section 5); encoding: drive.js; init: Elm sends the commands of one port in a Cmd.batch last first, so `init` lists them in that order",
+ "init": [
+  {
+   "port": "oInt",
+   "value": {
+    "$t": "Float64Array",
+    "v": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "port": "oInt",
+   "value": {
+    "$t": "Float64Array",
+    "v": [
+     9,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "port": "oInt",
+   "value": {
+    "$t": "Float64Array",
+    "v": [
+     5,
+     5
+    ]
+   }
+  },
+  {
+   "port": "oInt",
+   "value": {
+    "$t": "Float64Array",
+    "v": [
+     1,
+     -2,
+     3
+    ]
+   }
+  },
+  {
+   "port": "oFloat",
+   "value": {
+    "$t": "Float64Array",
+    "v": [
+     0.5,
+     -1.25
+    ]
+   }
+  },
+  {
+   "port": "oU8",
+   "value": {
+    "$t": "Uint8Array",
+    "v": []
+   }
+  },
+  {
+   "port": "oU8",
+   "value": {
+    "$t": "Uint8Array",
+    "v": [
+     7,
+     7,
+     7
+    ]
+   }
+  },
+  {
+   "port": "oU8",
+   "value": {
+    "$t": "Uint8Array",
+    "v": [
+     255,
+     0
+    ]
+   }
+  },
+  {
+   "port": "oI8",
+   "value": {
+    "$t": "Int8Array",
+    "v": [
+     -128,
+     127
+    ]
+   }
+  },
+  {
+   "port": "oU64",
+   "value": {
+    "$t": "BigUint64Array",
+    "v": [
+     "18446744073709551614",
+     "18446744073709551614"
+    ]
+   }
+  },
+  {
+   "port": "oU64",
+   "value": {
+    "$t": "BigUint64Array",
+    "v": [
+     "18446744073709551615",
+     "1"
+    ]
+   }
+  },
+  {
+   "port": "oF32",
+   "value": {
+    "$t": "Float32Array",
+    "v": [
+     0.1
+    ]
+   }
+  },
+  {
+   "port": "oBool",
+   "value": [
+    true,
+    false
+   ]
+  },
+  {
+   "port": "oRec",
+   "value": [
+    {
+     "a": 1,
+     "b": "x"
+    }
+   ]
+  },
+  {
+   "port": "oVV",
+   "value": [
+    {
+     "$t": "Float64Array",
+     "v": [
+      1
+     ]
+    },
+    {
+     "$t": "Float64Array",
+     "v": []
+    }
+   ]
+  },
+  {
+   "port": "oFields",
+   "value": {
+    "v": {
+     "$t": "Float32Array",
+     "v": [
+      1.5
+     ]
+    },
+    "w": {
+     "$t": "Int8Array",
+     "v": [
+      -1,
+      -1
+     ]
+    },
+    "n": 2
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "int-array",
+   "port": "iInt",
+   "input": [
+    1,
+    -2,
+    9007199254740992
+   ],
+   "out": {
+    "port": "oInt",
+    "value": {
+     "$t": "Float64Array",
+     "v": [
+      1,
+      -2,
+      9007199254740992
+     ]
+    }
+   }
+  },
+  {
+   "id": "int-typed",
+   "port": "iInt",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     1,
+     -2,
+     9007199254740992
+    ]
+   },
+   "out": {
+    "port": "oInt",
+    "value": {
+     "$t": "Float64Array",
+     "v": [
+      1,
+      -2,
+      9007199254740992
+     ]
+    }
+   }
+  },
+  {
+   "id": "int-empty",
+   "port": "iInt",
+   "input": [],
+   "out": {
+    "port": "oInt",
+    "value": {
+     "$t": "Float64Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "int-empty-typed",
+   "port": "iInt",
+   "input": {
+    "$t": "Float64Array",
+    "v": []
+   },
+   "out": {
+    "port": "oInt",
+    "value": {
+     "$t": "Float64Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "int-not-array",
+   "port": "iInt",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "int-object",
+   "port": "iInt",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "float-array",
+   "port": "iFloat",
+   "input": [
+    0.5,
+    -1e+300,
+    3
+   ],
+   "out": {
+    "port": "oFloat",
+    "value": {
+     "$t": "Float64Array",
+     "v": [
+      0.5,
+      -1e+300,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "float-typed",
+   "port": "iFloat",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     0.5,
+     -1e+300,
+     3
+    ]
+   },
+   "out": {
+    "port": "oFloat",
+    "value": {
+     "$t": "Float64Array",
+     "v": [
+      0.5,
+      -1e+300,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "float-empty",
+   "port": "iFloat",
+   "input": [],
+   "out": {
+    "port": "oFloat",
+    "value": {
+     "$t": "Float64Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "float-empty-typed",
+   "port": "iFloat",
+   "input": {
+    "$t": "Float64Array",
+    "v": []
+   },
+   "out": {
+    "port": "oFloat",
+    "value": {
+     "$t": "Float64Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "float-not-array",
+   "port": "iFloat",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "float-object",
+   "port": "iFloat",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "i8-array",
+   "port": "iI8",
+   "input": [
+    -128,
+    0,
+    127
+   ],
+   "out": {
+    "port": "oI8",
+    "value": {
+     "$t": "Int8Array",
+     "v": [
+      -128,
+      0,
+      127
+     ]
+    }
+   }
+  },
+  {
+   "id": "i8-typed",
+   "port": "iI8",
+   "input": {
+    "$t": "Int8Array",
+    "v": [
+     -128,
+     0,
+     127
+    ]
+   },
+   "out": {
+    "port": "oI8",
+    "value": {
+     "$t": "Int8Array",
+     "v": [
+      -128,
+      0,
+      127
+     ]
+    }
+   }
+  },
+  {
+   "id": "i8-empty",
+   "port": "iI8",
+   "input": [],
+   "out": {
+    "port": "oI8",
+    "value": {
+     "$t": "Int8Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "i8-empty-typed",
+   "port": "iI8",
+   "input": {
+    "$t": "Int8Array",
+    "v": []
+   },
+   "out": {
+    "port": "oI8",
+    "value": {
+     "$t": "Int8Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "i8-not-array",
+   "port": "iI8",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "i8-object",
+   "port": "iI8",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "i16-array",
+   "port": "iI16",
+   "input": [
+    -32768,
+    32767
+   ],
+   "out": {
+    "port": "oI16",
+    "value": {
+     "$t": "Int16Array",
+     "v": [
+      -32768,
+      32767
+     ]
+    }
+   }
+  },
+  {
+   "id": "i16-typed",
+   "port": "iI16",
+   "input": {
+    "$t": "Int16Array",
+    "v": [
+     -32768,
+     32767
+    ]
+   },
+   "out": {
+    "port": "oI16",
+    "value": {
+     "$t": "Int16Array",
+     "v": [
+      -32768,
+      32767
+     ]
+    }
+   }
+  },
+  {
+   "id": "i16-empty",
+   "port": "iI16",
+   "input": [],
+   "out": {
+    "port": "oI16",
+    "value": {
+     "$t": "Int16Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "i16-empty-typed",
+   "port": "iI16",
+   "input": {
+    "$t": "Int16Array",
+    "v": []
+   },
+   "out": {
+    "port": "oI16",
+    "value": {
+     "$t": "Int16Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "i16-not-array",
+   "port": "iI16",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "i16-object",
+   "port": "iI16",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "i32-array",
+   "port": "iI32",
+   "input": [
+    -2147483648,
+    2147483647
+   ],
+   "out": {
+    "port": "oI32",
+    "value": {
+     "$t": "Int32Array",
+     "v": [
+      -2147483648,
+      2147483647
+     ]
+    }
+   }
+  },
+  {
+   "id": "i32-typed",
+   "port": "iI32",
+   "input": {
+    "$t": "Int32Array",
+    "v": [
+     -2147483648,
+     2147483647
+    ]
+   },
+   "out": {
+    "port": "oI32",
+    "value": {
+     "$t": "Int32Array",
+     "v": [
+      -2147483648,
+      2147483647
+     ]
+    }
+   }
+  },
+  {
+   "id": "i32-empty",
+   "port": "iI32",
+   "input": [],
+   "out": {
+    "port": "oI32",
+    "value": {
+     "$t": "Int32Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "i32-empty-typed",
+   "port": "iI32",
+   "input": {
+    "$t": "Int32Array",
+    "v": []
+   },
+   "out": {
+    "port": "oI32",
+    "value": {
+     "$t": "Int32Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "i32-not-array",
+   "port": "iI32",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "i32-object",
+   "port": "iI32",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "u8-array",
+   "port": "iU8",
+   "input": [
+    0,
+    255
+   ],
+   "out": {
+    "port": "oU8",
+    "value": {
+     "$t": "Uint8Array",
+     "v": [
+      0,
+      255
+     ]
+    }
+   }
+  },
+  {
+   "id": "u8-typed",
+   "port": "iU8",
+   "input": {
+    "$t": "Uint8Array",
+    "v": [
+     0,
+     255
+    ]
+   },
+   "out": {
+    "port": "oU8",
+    "value": {
+     "$t": "Uint8Array",
+     "v": [
+      0,
+      255
+     ]
+    }
+   }
+  },
+  {
+   "id": "u8-empty",
+   "port": "iU8",
+   "input": [],
+   "out": {
+    "port": "oU8",
+    "value": {
+     "$t": "Uint8Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "u8-empty-typed",
+   "port": "iU8",
+   "input": {
+    "$t": "Uint8Array",
+    "v": []
+   },
+   "out": {
+    "port": "oU8",
+    "value": {
+     "$t": "Uint8Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "u8-not-array",
+   "port": "iU8",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "u8-object",
+   "port": "iU8",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "u16-array",
+   "port": "iU16",
+   "input": [
+    0,
+    65535
+   ],
+   "out": {
+    "port": "oU16",
+    "value": {
+     "$t": "Uint16Array",
+     "v": [
+      0,
+      65535
+     ]
+    }
+   }
+  },
+  {
+   "id": "u16-typed",
+   "port": "iU16",
+   "input": {
+    "$t": "Uint16Array",
+    "v": [
+     0,
+     65535
+    ]
+   },
+   "out": {
+    "port": "oU16",
+    "value": {
+     "$t": "Uint16Array",
+     "v": [
+      0,
+      65535
+     ]
+    }
+   }
+  },
+  {
+   "id": "u16-empty",
+   "port": "iU16",
+   "input": [],
+   "out": {
+    "port": "oU16",
+    "value": {
+     "$t": "Uint16Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "u16-empty-typed",
+   "port": "iU16",
+   "input": {
+    "$t": "Uint16Array",
+    "v": []
+   },
+   "out": {
+    "port": "oU16",
+    "value": {
+     "$t": "Uint16Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "u16-not-array",
+   "port": "iU16",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "u16-object",
+   "port": "iU16",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "u32-array",
+   "port": "iU32",
+   "input": [
+    0,
+    4294967295
+   ],
+   "out": {
+    "port": "oU32",
+    "value": {
+     "$t": "Uint32Array",
+     "v": [
+      0,
+      4294967295
+     ]
+    }
+   }
+  },
+  {
+   "id": "u32-typed",
+   "port": "iU32",
+   "input": {
+    "$t": "Uint32Array",
+    "v": [
+     0,
+     4294967295
+    ]
+   },
+   "out": {
+    "port": "oU32",
+    "value": {
+     "$t": "Uint32Array",
+     "v": [
+      0,
+      4294967295
+     ]
+    }
+   }
+  },
+  {
+   "id": "u32-empty",
+   "port": "iU32",
+   "input": [],
+   "out": {
+    "port": "oU32",
+    "value": {
+     "$t": "Uint32Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "u32-empty-typed",
+   "port": "iU32",
+   "input": {
+    "$t": "Uint32Array",
+    "v": []
+   },
+   "out": {
+    "port": "oU32",
+    "value": {
+     "$t": "Uint32Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "u32-not-array",
+   "port": "iU32",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "u32-object",
+   "port": "iU32",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "f32-array",
+   "port": "iF32",
+   "input": [
+    1.5,
+    -0.25
+   ],
+   "out": {
+    "port": "oF32",
+    "value": {
+     "$t": "Float32Array",
+     "v": [
+      1.5,
+      -0.25
+     ]
+    }
+   }
+  },
+  {
+   "id": "f32-typed",
+   "port": "iF32",
+   "input": {
+    "$t": "Float32Array",
+    "v": [
+     1.5,
+     -0.25
+    ]
+   },
+   "out": {
+    "port": "oF32",
+    "value": {
+     "$t": "Float32Array",
+     "v": [
+      1.5,
+      -0.25
+     ]
+    }
+   }
+  },
+  {
+   "id": "f32-empty",
+   "port": "iF32",
+   "input": [],
+   "out": {
+    "port": "oF32",
+    "value": {
+     "$t": "Float32Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "f32-empty-typed",
+   "port": "iF32",
+   "input": {
+    "$t": "Float32Array",
+    "v": []
+   },
+   "out": {
+    "port": "oF32",
+    "value": {
+     "$t": "Float32Array",
+     "v": []
+    }
+   }
+  },
+  {
+   "id": "f32-not-array",
+   "port": "iF32",
+   "input": 5,
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "f32-object",
+   "port": "iF32",
+   "input": {
+    "length": 1,
+    "0": 1
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "f32-round",
+   "port": "iF32",
+   "input": [
+    0.1,
+    1e+40
+   ],
+   "out": {
+    "port": "oF32",
+    "value": {
+     "$t": "Float32Array",
+     "v": [
+      0.1,
+      {
+       "$f": "Infinity"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "f32-from-f64",
+   "port": "iF32",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     0.1
+    ]
+   },
+   "out": {
+    "port": "oF32",
+    "value": {
+     "$t": "Float32Array",
+     "v": [
+      0.1
+     ]
+    }
+   }
+  },
+  {
+   "id": "i8-high",
+   "port": "iI8",
+   "input": [
+    127,
+    128
+   ],
+   "error": "json[1]: Expecting an INT8 (a whole number from -128 to 127)",
+   "twin": "iLI8"
+  },
+  {
+   "id": "i8-low",
+   "port": "iI8",
+   "input": [
+    -129
+   ],
+   "error": "json[0]: Expecting an INT8 (a whole number from -128 to 127)",
+   "twin": "iLI8"
+  },
+  {
+   "id": "i8-frac",
+   "port": "iI8",
+   "input": [
+    1,
+    1.5
+   ],
+   "error": "json[1]: Expecting an INT8 (a whole number from -128 to 127)",
+   "twin": "iLI8"
+  },
+  {
+   "id": "i8-string",
+   "port": "iI8",
+   "input": [
+    "1"
+   ],
+   "error": "json[0]: Expecting an INT8 (a whole number from -128 to 127)",
+   "twin": "iLI8"
+  },
+  {
+   "id": "i16-high",
+   "port": "iI16",
+   "input": [
+    32768
+   ],
+   "error": "json[0]: Expecting an INT16 (a whole number from -32768 to 32767)"
+  },
+  {
+   "id": "i32-high",
+   "port": "iI32",
+   "input": [
+    0,
+    0,
+    2147483648
+   ],
+   "error": "json[2]: Expecting an INT32 (a whole number from -2147483648 to 2147483647)"
+  },
+  {
+   "id": "u8-neg",
+   "port": "iU8",
+   "input": [
+    -1
+   ],
+   "error": "json[0]: Expecting a WORD8 (a whole number from 0 to 255)"
+  },
+  {
+   "id": "u8-high",
+   "port": "iU8",
+   "input": [
+    1,
+    256
+   ],
+   "error": "json[1]: Expecting a WORD8 (a whole number from 0 to 255)"
+  },
+  {
+   "id": "u16-high",
+   "port": "iU16",
+   "input": [
+    65536
+   ],
+   "error": "json[0]: Expecting a WORD16 (a whole number from 0 to 65535)"
+  },
+  {
+   "id": "u32-high",
+   "port": "iU32",
+   "input": [
+    4294967296
+   ],
+   "error": "json[0]: Expecting a WORD32 (a whole number from 0 to 4294967295)"
+  },
+  {
+   "id": "u32-neg",
+   "port": "iU32",
+   "input": [
+    -1
+   ],
+   "error": "json[0]: Expecting a WORD32 (a whole number from 0 to 4294967295)"
+  },
+  {
+   "id": "int-frac",
+   "port": "iInt",
+   "input": [
+    1,
+    2.5
+   ],
+   "error": "json[1]: Expecting an INT",
+   "twin": "iLInt"
+  },
+  {
+   "id": "int-null",
+   "port": "iInt",
+   "input": [
+    null
+   ],
+   "error": "json[0]: Expecting an INT",
+   "twin": "iLInt"
+  },
+  {
+   "id": "float-string",
+   "port": "iFloat",
+   "input": [
+    "x"
+   ],
+   "error": "json[0]: Expecting a FLOAT"
+  },
+  {
+   "id": "f32-string",
+   "port": "iF32",
+   "input": [
+    true
+   ],
+   "error": "json[0]: Expecting a FLOAT"
+  },
+  {
+   "id": "u8-from-u16",
+   "port": "iU8",
+   "input": {
+    "$t": "Uint16Array",
+    "v": [
+     1,
+     255
+    ]
+   },
+   "out": {
+    "port": "oU8",
+    "value": {
+     "$t": "Uint8Array",
+     "v": [
+      1,
+      255
+     ]
+    }
+   }
+  },
+  {
+   "id": "u8-from-i16",
+   "port": "iU8",
+   "input": {
+    "$t": "Int16Array",
+    "v": [
+     1,
+     -1
+    ]
+   },
+   "error": "json[1]: Expecting a WORD8 (a whole number from 0 to 255)"
+  },
+  {
+   "id": "u8-from-u16-high",
+   "port": "iU8",
+   "input": {
+    "$t": "Uint16Array",
+    "v": [
+     300
+    ]
+   },
+   "error": "json[0]: Expecting a WORD8 (a whole number from 0 to 255)"
+  },
+  {
+   "id": "int-from-i32",
+   "port": "iInt",
+   "input": {
+    "$t": "Int32Array",
+    "v": [
+     1,
+     -7
+    ]
+   },
+   "out": {
+    "port": "oInt",
+    "value": {
+     "$t": "Float64Array",
+     "v": [
+      1,
+      -7
+     ]
+    }
+   }
+  },
+  {
+   "id": "int-from-f32",
+   "port": "iInt",
+   "input": {
+    "$t": "Float32Array",
+    "v": [
+     1,
+     1.5
+    ]
+   },
+   "error": "json[1]: Expecting an INT"
+  },
+  {
+   "id": "i8-from-f64",
+   "port": "iI8",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     -3,
+     4
+    ]
+   },
+   "out": {
+    "port": "oI8",
+    "value": {
+     "$t": "Int8Array",
+     "v": [
+      -3,
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "float-from-big",
+   "port": "iFloat",
+   "input": {
+    "$t": "BigUint64Array",
+    "v": [
+     "1"
+    ]
+   },
+   "error": "json[0]: Expecting a FLOAT"
+  },
+  {
+   "id": "int-from-big",
+   "port": "iInt",
+   "input": {
+    "$t": "BigInt64Array",
+    "v": [
+     "1"
+    ]
+   },
+   "error": "json[0]: Expecting an INT"
+  },
+  {
+   "id": "f32-from-u8",
+   "port": "iF32",
+   "input": {
+    "$t": "Uint8Array",
+    "v": [
+     7
+    ]
+   },
+   "out": {
+    "port": "oF32",
+    "value": {
+     "$t": "Float32Array",
+     "v": [
+      7
+     ]
+    }
+   }
+  },
+  {
+   "id": "bool-from-u8",
+   "port": "iBool",
+   "input": {
+    "$t": "Uint8Array",
+    "v": [
+     1
+    ]
+   },
+   "error": "json[0]: Expecting a BOOL"
+  },
+  {
+   "id": "str-from-f64",
+   "port": "iStr",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     1
+    ]
+   },
+   "error": "json[0]: Expecting a STRING"
+  },
+  {
+   "id": "u64-big",
+   "port": "iU64",
+   "input": [
+    {
+     "$n": "1"
+    },
+    {
+     "$n": "18446744073709551615"
+    },
+    {
+     "$n": "9007199254740993"
+    }
+   ],
+   "out": {
+    "port": "oU64",
+    "value": {
+     "$t": "BigUint64Array",
+     "v": [
+      "1",
+      "18446744073709551615",
+      "9007199254740993"
+     ]
+    }
+   }
+  },
+  {
+   "id": "u64-number",
+   "port": "iU64",
+   "input": [
+    0,
+    7,
+    9007199254740992
+   ],
+   "out": {
+    "port": "oU64",
+    "value": {
+     "$t": "BigUint64Array",
+     "v": [
+      "0",
+      "7",
+      "9007199254740992"
+     ]
+    }
+   }
+  },
+  {
+   "id": "u64-mixed",
+   "port": "iU64",
+   "input": [
+    {
+     "$n": "5"
+    },
+    5
+   ],
+   "out": {
+    "port": "oU64",
+    "value": {
+     "$t": "BigUint64Array",
+     "v": [
+      "5",
+      "5"
+     ]
+    }
+   }
+  },
+  {
+   "id": "u64-number-above",
+   "port": "iU64",
+   "input": [
+    1,
+    9007199254740994
+   ],
+   "error": "json[1]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)",
+   "twin": "iLU64"
+  },
+  {
+   "id": "u64-big-above",
+   "port": "iU64",
+   "input": [
+    {
+     "$n": "18446744073709551616"
+    }
+   ],
+   "error": "json[0]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)",
+   "twin": "iLU64"
+  },
+  {
+   "id": "u64-big-neg",
+   "port": "iU64",
+   "input": [
+    {
+     "$n": "-1"
+    }
+   ],
+   "error": "json[0]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)",
+   "twin": "iLU64"
+  },
+  {
+   "id": "u64-number-neg",
+   "port": "iU64",
+   "input": [
+    -1
+   ],
+   "error": "json[0]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)",
+   "twin": "iLU64"
+  },
+  {
+   "id": "u64-frac",
+   "port": "iU64",
+   "input": [
+    0.5
+   ],
+   "error": "json[0]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)",
+   "twin": "iLU64"
+  },
+  {
+   "id": "u64-typed",
+   "port": "iU64",
+   "input": {
+    "$t": "BigUint64Array",
+    "v": [
+     "18446744073709551615"
+    ]
+   },
+   "out": {
+    "port": "oU64",
+    "value": {
+     "$t": "BigUint64Array",
+     "v": [
+      "18446744073709551615"
+     ]
+    }
+   }
+  },
+  {
+   "id": "u64-from-i64",
+   "port": "iU64",
+   "input": {
+    "$t": "BigInt64Array",
+    "v": [
+     "3"
+    ]
+   },
+   "out": {
+    "port": "oU64",
+    "value": {
+     "$t": "BigUint64Array",
+     "v": [
+      "3"
+     ]
+    }
+   }
+  },
+  {
+   "id": "u64-from-i64-neg",
+   "port": "iU64",
+   "input": {
+    "$t": "BigInt64Array",
+    "v": [
+     "3",
+     "-3"
+    ]
+   },
+   "error": "json[1]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)"
+  },
+  {
+   "id": "u64-from-f64",
+   "port": "iU64",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     1,
+     9007199254740992
+    ]
+   },
+   "out": {
+    "port": "oU64",
+    "value": {
+     "$t": "BigUint64Array",
+     "v": [
+      "1",
+      "9007199254740992"
+     ]
+    }
+   }
+  },
+  {
+   "id": "u64-from-f64-above",
+   "port": "iU64",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     1.8014398509481984e+16
+    ]
+   },
+   "error": "json[0]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)"
+  },
+  {
+   "id": "u64-from-u32",
+   "port": "iU64",
+   "input": {
+    "$t": "Uint32Array",
+    "v": [
+     4294967295
+    ]
+   },
+   "out": {
+    "port": "oU64",
+    "value": {
+     "$t": "BigUint64Array",
+     "v": [
+      "4294967295"
+     ]
+    }
+   }
+  },
+  {
+   "id": "bool",
+   "port": "iBool",
+   "input": [
+    true,
+    false,
+    true
+   ],
+   "out": {
+    "port": "oBool",
+    "value": [
+     true,
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "id": "str",
+   "port": "iStr",
+   "input": [
+    "a",
+    "",
+    "\u00e9"
+   ],
+   "out": {
+    "port": "oStr",
+    "value": [
+     "a",
+     "",
+     "\u00e9"
+    ]
+   }
+  },
+  {
+   "id": "str-empty",
+   "port": "iStr",
+   "input": [],
+   "out": {
+    "port": "oStr",
+    "value": []
+   }
+  },
+  {
+   "id": "rec",
+   "port": "iRec",
+   "input": [
+    {
+     "a": 1,
+     "b": "x"
+    },
+    {
+     "a": 2,
+     "b": "y",
+     "c": 0
+    }
+   ],
+   "out": {
+    "port": "oRec",
+    "value": [
+     {
+      "a": 1,
+      "b": "x"
+     },
+     {
+      "a": 2,
+      "b": "y"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rec-missing",
+   "port": "iRec",
+   "input": [
+    {
+     "a": 1,
+     "b": "x"
+    },
+    {
+     "a": 2
+    }
+   ],
+   "error": "json[1]: Expecting an OBJECT with a field named `b`"
+  },
+  {
+   "id": "maybe",
+   "port": "iMaybe",
+   "input": [
+    1,
+    null,
+    3
+   ],
+   "out": {
+    "port": "oMaybe",
+    "value": [
+     1,
+     null,
+     3
+    ]
+   }
+  },
+  {
+   "id": "maybe-bad",
+   "port": "iMaybe",
+   "input": [
+    1,
+    "x"
+   ],
+   "error": "json[1]: oneOf(json[1]: Expecting null | json[1]: Expecting an INT)"
+  },
+  {
+   "id": "vv",
+   "port": "iVV",
+   "input": [
+    [
+     1,
+     2
+    ],
+    [],
+    [
+     3
+    ]
+   ],
+   "out": {
+    "port": "oVV",
+    "value": [
+     {
+      "$t": "Float64Array",
+      "v": [
+       1,
+       2
+      ]
+     },
+     {
+      "$t": "Float64Array",
+      "v": []
+     },
+     {
+      "$t": "Float64Array",
+      "v": [
+       3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "vv-typed-inside",
+   "port": "iVV",
+   "input": [
+    {
+     "$t": "Int32Array",
+     "v": [
+      1
+     ]
+    },
+    {
+     "$t": "Float64Array",
+     "v": [
+      2
+     ]
+    }
+   ],
+   "out": {
+    "port": "oVV",
+    "value": [
+     {
+      "$t": "Float64Array",
+      "v": [
+       1
+      ]
+     },
+     {
+      "$t": "Float64Array",
+      "v": [
+       2
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "vv-bad",
+   "port": "iVV",
+   "input": [
+    [
+     1
+    ],
+    [
+     2,
+     "x"
+    ]
+   ],
+   "error": "json[1][1]: Expecting an INT"
+  },
+  {
+   "id": "vv-inner-not-array",
+   "port": "iVV",
+   "input": [
+    [
+     1
+    ],
+    7
+   ],
+   "error": "json[1]: Expecting a LIST"
+  },
+  {
+   "id": "list",
+   "port": "iList",
+   "input": [
+    {
+     "$t": "Uint8Array",
+     "v": [
+      1,
+      2
+     ]
+    },
+    [
+     3
+    ]
+   ],
+   "out": {
+    "port": "oList",
+    "value": [
+     {
+      "$t": "Uint8Array",
+      "v": [
+       1,
+       2
+      ]
+     },
+     {
+      "$t": "Uint8Array",
+      "v": [
+       3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "list-bad",
+   "port": "iList",
+   "input": [
+    [
+     1
+    ],
+    [
+     256
+    ]
+   ],
+   "error": "json[1][0]: Expecting a WORD8 (a whole number from 0 to 255)"
+  },
+  {
+   "id": "list-typed-outer",
+   "port": "iList",
+   "input": {
+    "$t": "Uint8Array",
+    "v": [
+     1
+    ]
+   },
+   "error": "json: Expecting a LIST"
+  },
+  {
+   "id": "fields",
+   "port": "iFields",
+   "input": {
+    "v": [
+     0.1
+    ],
+    "w": {
+     "$t": "Int8Array",
+     "v": [
+      -1
+     ]
+    },
+    "n": 3
+   },
+   "out": {
+    "port": "oFields",
+    "value": {
+     "v": {
+      "$t": "Float32Array",
+      "v": [
+       0.1
+      ]
+     },
+     "w": {
+      "$t": "Int8Array",
+      "v": [
+       -1
+      ]
+     },
+     "n": 3
+    }
+   }
+  },
+  {
+   "id": "fields-bad",
+   "port": "iFields",
+   "input": {
+    "v": [
+     0.1
+    ],
+    "w": [
+     200
+    ],
+    "n": 3
+   },
+   "error": "json.w[0]: Expecting an INT8 (a whole number from -128 to 127)"
+  },
+  {
+   "id": "pair",
+   "port": "iPair",
+   "input": [
+    [
+     1,
+     2
+    ],
+    [
+     {
+      "$n": "18446744073709551615"
+     },
+     3
+    ]
+   ],
+   "out": {
+    "port": "oPair",
+    "value": [
+     {
+      "$t": "Float64Array",
+      "v": [
+       1,
+       2
+      ]
+     },
+     {
+      "$t": "BigUint64Array",
+      "v": [
+       "18446744073709551615",
+       "3"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "pair-typed",
+   "port": "iPair",
+   "input": [
+    {
+     "$t": "Float64Array",
+     "v": [
+      1
+     ]
+    },
+    {
+     "$t": "BigUint64Array",
+     "v": [
+      "2"
+     ]
+    }
+   ],
+   "out": {
+    "port": "oPair",
+    "value": [
+     {
+      "$t": "Float64Array",
+      "v": [
+       1
+      ]
+     },
+     {
+      "$t": "BigUint64Array",
+      "v": [
+       "2"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "pair-bad",
+   "port": "iPair",
+   "input": [
+    [
+     1
+    ],
+    [
+     -1
+    ]
+   ],
+   "error": "json[1][0]: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)"
+  },
+  {
+   "id": "mvec-just",
+   "port": "iMVec",
+   "input": [
+    1,
+    -1
+   ],
+   "out": {
+    "port": "oMVec",
+    "value": {
+     "$t": "Int16Array",
+     "v": [
+      1,
+      -1
+     ]
+    }
+   }
+  },
+  {
+   "id": "mvec-nothing",
+   "port": "iMVec",
+   "input": null,
+   "out": {
+    "port": "oMVec",
+    "value": null
+   }
+  },
+  {
+   "id": "deep",
+   "port": "iDeep",
+   "input": [
+    {
+     "xs": [
+      [
+       1
+      ],
+      {
+       "$t": "Uint32Array",
+       "v": [
+        2,
+        3
+       ]
+      }
+     ]
+    },
+    {
+     "xs": []
+    }
+   ],
+   "out": {
+    "port": "oDeep",
+    "value": [
+     {
+      "xs": [
+       {
+        "$t": "Uint32Array",
+        "v": [
+         1
+        ]
+       },
+       {
+        "$t": "Uint32Array",
+        "v": [
+         2,
+         3
+        ]
+       }
+      ]
+     },
+     {
+      "xs": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "deep-bad",
+   "port": "iDeep",
+   "input": [
+    {
+     "xs": []
+    },
+    {
+     "xs": [
+      [
+       1
+      ],
+      [
+       2,
+       -3
+      ]
+     ]
+    }
+   ],
+   "error": "json[1].xs[1][1]: Expecting a WORD32 (a whole number from 0 to 4294967295)"
+  },
+  {
+   "id": "s-i8",
+   "port": "iSI8",
+   "input": -5,
+   "out": {
+    "port": "oSI8",
+    "value": -5
+   }
+  },
+  {
+   "id": "s-i8-high",
+   "port": "iSI8",
+   "input": 128,
+   "error": "json: Expecting an INT8 (a whole number from -128 to 127)"
+  },
+  {
+   "id": "s-u64-number",
+   "port": "iSU64",
+   "input": 9007199254740992,
+   "out": {
+    "port": "oSU64",
+    "value": 9007199254740992
+   }
+  },
+  {
+   "id": "s-u64-big",
+   "port": "iSU64",
+   "input": {
+    "$n": "12"
+   },
+   "out": {
+    "port": "oSU64",
+    "value": 12
+   }
+  },
+  {
+   "id": "s-u64-big-above",
+   "port": "iSU64",
+   "input": {
+    "$n": "18446744073709551616"
+   },
+   "error": "json: Expecting a WORD64 (a whole number from 0 to 18446744073709551615)"
+  },
+  {
+   "id": "s-f32",
+   "port": "iSF32",
+   "input": 0.1,
+   "out": {
+    "port": "oSF32",
+    "value": 0.10000000149011612
+   }
+  },
+  {
+   "id": "sum-u8-array",
+   "port": "iSumU8",
+   "input": [
+    1,
+    2,
+    3
+   ],
+   "out": {
+    "port": "oText",
+    "value": "3 6 6"
+   }
+  },
+  {
+   "id": "sum-u8-typed",
+   "port": "iSumU8",
+   "input": {
+    "$t": "Uint8Array",
+    "v": [
+     250,
+     10
+    ]
+   },
+   "out": {
+    "port": "oText",
+    "value": "2 260 11"
+   }
+  },
+  {
+   "id": "sum-int",
+   "port": "iSumInt",
+   "input": {
+    "$t": "Int32Array",
+    "v": [
+     1,
+     2
+    ]
+   },
+   "out": {
+    "port": "oText",
+    "value": "3 13"
+   }
+  },
+  {
+   "id": "value-array",
+   "port": "iVal",
+   "input": [
+    1,
+    2
+   ],
+   "out": {
+    "port": "oText",
+    "value": "list 2"
+   }
+  },
+  {
+   "id": "value-typed",
+   "port": "iVal",
+   "input": {
+    "$t": "Int32Array",
+    "v": [
+     4,
+     5
+    ]
+   },
+   "out": {
+    "port": "oText",
+    "value": "refused as a LIST, field 0 is 4"
+   }
+  }
+ ]
+}

@@ -237,7 +237,8 @@ addJsKernel mode graph global o target state0 =
     JsO.RuntimeWith chunks expr ->
       let
         addOne st (cid, text, before) =
-          let key = Opt.Global home (N.fromString (S.fromChars ("$jsChunk$" ++ cid))) in
+          -- (JS-c3) one key for every module: the chunk of the port converters is shared by the sized rows and Vector
+          let key = Opt.Global ModuleName.basics (N.fromString (S.fromChars ("$jsChunk$" ++ cid))) in
           if Set.member key (_seenGlobals st) then st else
             let State ks bs seen = List.foldl' (addGlobal mode graph) st (concat [ named pkg m v | (pkg, m, v) <- before ]) in
             addKernel (State ks bs (Set.insert key seen)) (B.stringUtf8 text)

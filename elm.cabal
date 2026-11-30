@@ -216,6 +216,7 @@ executable ficus
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
+        Ficus.JsPorts
         Ficus.JsVector
         Ficus.JsVecElab
         Ficus.Mono.Layout

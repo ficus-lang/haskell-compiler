@@ -15,6 +15,8 @@ module Ficus.JsVector
   , kindKernels
   , kindName
   , sizedKind
+  , kinds
+  , kindChunk
   )
   where
 
@@ -93,6 +95,12 @@ kindDefinitions :: String
 kindDefinitions =
   "\n\n-- Ficus JS-c2: the kernels of each typed element kind (Ficus.JsVector, Ficus.JsVecElab); JavaScript copy only\n"
   ++ concat [ "\n\n" ++ kindName kd k ++ " =\n    " ++ k ++ "\n" | (kd, _) <- kinds, k <- kindKernels ]
+
+
+-- | (JS-c3) the chunk of a kind, for the port kernels of Ficus.JsPorts
+kindChunk :: String -> Chunk
+kindChunk =
+  chunk
 
 
 -- | the instance of the template for a kind; Float32 elements print as C prints them (fic_sized.js, reached through Float32.toString)

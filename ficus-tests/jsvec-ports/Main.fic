@@ -1,0 +1,180 @@
+port module Main exposing (main)
+
+-- JS-c3 (docs/JS-VECTOR-DESIGN.md section 5): Vector port converters. Every `i<Name>` port echoes what it decodes to `o<Name>`; `init`
+-- sends vectors built here (typed kernels, a polymorphic builder whose buffer is a plain Array, an old version); `iSum*` use a decoded
+-- vector with the typed kernels; `iVal` decodes a Json.Value with Elm's own decoders (Q5). Cases: cases.json.
+
+import Float32 exposing (Float32)
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Json.Decode as D
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+type Msg
+    = Echo (Cmd Msg)
+
+
+port iInt : (Vector Int -> msg) -> Sub msg
+port oInt : Vector Int -> Cmd msg
+port iFloat : (Vector Float -> msg) -> Sub msg
+port oFloat : Vector Float -> Cmd msg
+port iI8 : (Vector Int8 -> msg) -> Sub msg
+port oI8 : Vector Int8 -> Cmd msg
+port iI16 : (Vector Int16 -> msg) -> Sub msg
+port oI16 : Vector Int16 -> Cmd msg
+port iI32 : (Vector Int32 -> msg) -> Sub msg
+port oI32 : Vector Int32 -> Cmd msg
+port iU8 : (Vector Word8 -> msg) -> Sub msg
+port oU8 : Vector Word8 -> Cmd msg
+port iU16 : (Vector Word16 -> msg) -> Sub msg
+port oU16 : Vector Word16 -> Cmd msg
+port iU32 : (Vector Word32 -> msg) -> Sub msg
+port oU32 : Vector Word32 -> Cmd msg
+port iU64 : (Vector Word64 -> msg) -> Sub msg
+port oU64 : Vector Word64 -> Cmd msg
+port iF32 : (Vector Float32 -> msg) -> Sub msg
+port oF32 : Vector Float32 -> Cmd msg
+port iBool : (Vector Bool -> msg) -> Sub msg
+port oBool : Vector Bool -> Cmd msg
+port iStr : (Vector String -> msg) -> Sub msg
+port oStr : Vector String -> Cmd msg
+port iRec : (Vector { a : Int, b : String } -> msg) -> Sub msg
+port oRec : Vector { a : Int, b : String } -> Cmd msg
+port iMaybe : (Vector (Maybe Int) -> msg) -> Sub msg
+port oMaybe : Vector (Maybe Int) -> Cmd msg
+port iVV : (Vector (Vector Int) -> msg) -> Sub msg
+port oVV : Vector (Vector Int) -> Cmd msg
+port iList : (List (Vector Word8) -> msg) -> Sub msg
+port oList : List (Vector Word8) -> Cmd msg
+port iFields : ({ v : Vector Float32, w : Vector Int8, n : Int } -> msg) -> Sub msg
+port oFields : { v : Vector Float32, w : Vector Int8, n : Int } -> Cmd msg
+port iPair : (( Vector Int, Vector Word64 ) -> msg) -> Sub msg
+port oPair : ( Vector Int, Vector Word64 ) -> Cmd msg
+port iMVec : (Maybe (Vector Int16) -> msg) -> Sub msg
+port oMVec : Maybe (Vector Int16) -> Cmd msg
+port iDeep : (List { xs : Vector (Vector Word32) } -> msg) -> Sub msg
+port oDeep : List { xs : Vector (Vector Word32) } -> Cmd msg
+port iSI8 : (Int8 -> msg) -> Sub msg
+port oSI8 : Int8 -> Cmd msg
+port iSU64 : (Word64 -> msg) -> Sub msg
+port oSU64 : Word64 -> Cmd msg
+port iSF32 : (Float32 -> msg) -> Sub msg
+port oSF32 : Float32 -> Cmd msg
+port iLInt : (List Int -> msg) -> Sub msg
+port oLInt : List Int -> Cmd msg
+port iLI8 : (List Int8 -> msg) -> Sub msg
+port oLI8 : List Int8 -> Cmd msg
+port iLU64 : (List Word64 -> msg) -> Sub msg
+port oLU64 : List Word64 -> Cmd msg
+port iSumU8 : (Vector Word8 -> msg) -> Sub msg
+port iSumInt : (Vector Int -> msg) -> Sub msg
+port iVal : (D.Value -> msg) -> Sub msg
+port oText : String -> Cmd msg
+
+
+{-| a builder at a type variable: the buffer is a plain Array (kind `any`), so the encoder copies by its loop -}
+rep : Int -> a -> Vector a
+rep n x =
+    Vector.repeat n x
+
+
+init : () -> ( (), Cmd Msg )
+init _ =
+    let
+        old =
+            Vector.fromList [ 1, 2, 3 ]
+
+        new =
+            Vector.set 0 9 old
+    in
+    ( ()
+    , Cmd.batch
+        [ oInt (Vector.fromList [ 1, -2, 3 ])
+        , oInt (rep 2 5)
+        , oInt new
+        , oInt old
+        , oFloat (Vector.fromList [ 0.5, -1.25 ])
+        , oU8 (Vector.fromList [ 255, 0 ])
+        , oU8 (rep 3 7)
+        , oU8 Vector.empty
+        , oI8 (Vector.fromList [ -128, 127 ])
+        , oU64 (Vector.fromList [ Word64.complement 0, 1 ])
+        , oU64 (rep 2 (Word64.complement 1))
+        , oF32 (rep 1 (Float32.fromFloat 0.1))
+        , oBool (Vector.fromList [ True, False ])
+        , oRec (Vector.fromList [ { a = 1, b = "x" } ])
+        , oVV (Vector.fromList [ Vector.fromList [ 1 ], Vector.empty ])
+        , oFields { v = Vector.fromList [ Float32.fromFloat 1.5 ], w = rep 2 -1, n = 2 }
+        ]
+    )
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update (Echo c) m =
+    ( m, c )
+
+
+sumText : Vector Int -> String
+sumText v =
+    String.fromInt (Vector.length v) ++ " " ++ String.fromInt (Vector.foldl (+) 0 v)
+
+
+subscriptions : () -> Sub Msg
+subscriptions _ =
+    Sub.batch
+        [ iInt (Echo << oInt)
+        , iFloat (Echo << oFloat)
+        , iI8 (Echo << oI8)
+        , iI16 (Echo << oI16)
+        , iI32 (Echo << oI32)
+        , iU8 (Echo << oU8)
+        , iU16 (Echo << oU16)
+        , iU32 (Echo << oU32)
+        , iU64 (Echo << oU64)
+        , iF32 (Echo << oF32)
+        , iBool (Echo << oBool)
+        , iStr (Echo << oStr)
+        , iRec (Echo << oRec)
+        , iMaybe (Echo << oMaybe)
+        , iVV (Echo << oVV)
+        , iList (Echo << oList)
+        , iFields (Echo << oFields)
+        , iPair (Echo << oPair)
+        , iMVec (Echo << oMVec)
+        , iDeep (Echo << oDeep)
+        , iSI8 (Echo << oSI8)
+        , iSU64 (Echo << oSU64)
+        , iSF32 (Echo << oSF32)
+        , iLInt (Echo << oLInt)
+        , iLI8 (Echo << oLI8)
+        , iLU64 (Echo << oLU64)
+        , iSumU8 (\v -> Echo (oText (sumText (Vector.map Word8.toInt v) ++ " " ++ String.fromInt (Vector.foldl (\x s -> s + Word8.toInt x) 0 (Vector.set 0 1 v)))))
+        , iSumInt (\v -> Echo (oText (sumText (Vector.push 10 v))))
+        , iVal (\v -> Echo (oText (valText v)))
+        ]
+
+
+valText : D.Value -> String
+valText v =
+    case D.decodeValue (D.list D.int) v of
+        Ok xs ->
+            "list " ++ String.fromInt (List.length xs)
+
+        Err e ->
+            case D.decodeValue (D.field "0" D.int) v of
+                Ok x ->
+                    "refused as a LIST, field 0 is " ++ String.fromInt x
+
+                Err _ ->
+                    "refused: " ++ D.errorToString e
+
+
+main : Program () () Msg
+main =
+    Platform.worker { init = init, update = update, subscriptions = subscriptions }

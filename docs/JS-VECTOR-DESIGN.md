@@ -155,6 +155,21 @@ Word64) **[src]**. A typed array store converts again: `ToInt8` .. `ToUint32` wr
 - **A typed array inside an incoming `Json.Value`:** Elm's `_Json_isArray` rejects it (`Decode.list` fails); C converts it
   (D9). Recommendation: keep Elm's decoder (Elm-only identity), document it (Q5).
 
+**As built (JS-c3, 30 Nov 2026).** `Ficus.JsPorts` (called by `Optimize.Port`) and the chunk `runtime/fic_ports_fic.js`, emitted once and
+only when a port reaches it, so a program without such a port is generated as before. A `.fic` module built to JavaScript now
+accepts every Ficus payload type, the same set as C (`Canonicalize.FicPayload`). The decoders are Elm `PRIM` decoders (a function
+from the raw value to a Result), so a failing element gives Elm's own `Index i (Failure ..)`, exactly the error a List decoder
+builds. A value that is neither an Array nor a typed array gives `Expecting a LIST`. The scalar texts are C's
+(`runtime/fic_ports_fic.h`): `an INT8 (a whole number from -128 to 127)` and so on, `a WORD64 (...)`, and `a FLOAT` for Float32.
+Word64, as a scalar and as an element, takes a BigInt from 0 to 2^64 - 1 or a whole Number from 0 to 2^53. A typed array of
+exactly the kind is sliced without checks, so a `Float64Array` holding 1.5 becomes a `Vector Int` holding 1.5. The sized scalars
+(`Int8` .. `Word32`, `Float32`) are now valid port types on JavaScript: a JSON number out, the range check in. Tests:
+`ficus-tests/jsvec-ports/` (131 cases as data in `cases.json`, `drive.js`, `run.py`; gates.sh step `jsvec-ports`).
+- **Q5 as built:** a typed array inside a `Json.Value` is refused by Elm's decoders (`Decode.list` fails with `Expecting a
+  LIST`; `Decode.field "0"` reads it, as on Elm). **WASM** converts it as C does (D9), so here the two backends differ by design.
+- **Texts against C:** the element errors are equal. A non-array where a Vector is expected reads `Expecting a LIST` here, while
+  C's `fic_pd_explain` says `an ARRAY` (or `a raw vector of .. elements or an ARRAY`). W3 should use the List text to agree with JS.
+
 ## 6. Benchmark gate
 
 **Programs** (`ficus-tests/jsvec-bench/`, each a `.fic` built to C and to JS, output equal to C, then timed):
@@ -173,6 +188,24 @@ read-heavy programs.
 
 **In gates.sh: timings report only** (noisy under `nq`). The step fails only when the output differs from C or a ratio is
 above **twice** its target, which catches a quadratic or megamorphic regression without flaking (Q3).
+
+**Measured (JS-c3, 30 Nov 2026, node v21.5.0, best of 5, node startup subtracted; `ficus-tools/jsvec/gate.py`).** Sieve 1309 ms
+against a 16 ms baseline, **81x** (target 10x). N-body 1701 ms against 75 ms, **23x** (target 6x), run with `node --no-use-osr`, see
+below. Bytes 68 ms against 38 ms, **1.8x** (target 3x). All three outputs equal C and the baselines. These are report only (Q3 as
+decided).
+
+**Finding: an old version keeps every later one alive.** Links run from old to new (section 1), so any reference to an early
+version keeps every later handle and undo entry reachable, and the memory used grows with the number of updates rather than with
+the content. Two ordinary sources of such a reference were measured:
+- **Elm's call helpers.** `A2(sieve, 2, v0)` holds `v0` in its frame for the whole tail-recursive loop. Sieve keeps about 12M
+  handles alive (about 1 GB, with or without OSR), and the GC work dominates its 81x.
+- **V8 on-stack replacement.** The OSR'd `run` loop of n-body keeps interpreter registers from the moment of OSR. Plain node runs
+  out of heap: 160000 steps reach 1.2 GB, and 1e6 steps exceed the default limit. A forced full GC (a heap snapshot) frees it all.
+  With `--no-use-osr` the peak is 66 MB.
+
+One possible bound for the review: every `max(64, n)` stores, the root copies its buffer into a new family and does not link the
+old root to it. That costs at most one element copy per store, amortized, and an early version then keeps at most one budget of
+entries. Not done in JS-c3: it changes the JS-c1 runtime.
 
 ## 7. Slices, tests, questions
 
