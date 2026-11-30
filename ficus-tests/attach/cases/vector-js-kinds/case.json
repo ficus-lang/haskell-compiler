@@ -1,0 +1,1 @@
+{"desc": "JS-c2: typed element kinds of Vector on JavaScript equal to C: polymorphic helpers (kind any) feeding typed uses and the reverse, push past a typed capacity, append and == across kinds, Float32 and Word64 elements in Debug.toString"}

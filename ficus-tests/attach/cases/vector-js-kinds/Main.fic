@@ -1,0 +1,84 @@
+module Main exposing (main)
+
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Word64 exposing (Word64)
+import Float32 exposing (Float32)
+
+
+grow : a -> Int -> Vector a -> Vector a
+grow x n v =
+    if n <= 0 then
+        v
+
+    else
+        grow x (n - 1) (Vector.push x v)
+
+
+build : List a -> Vector a
+build xs =
+    Vector.fromList xs
+
+
+swapEnds : Vector a -> Vector a
+swapEnds v =
+    Vector.swap 0 (Vector.length v - 1) v
+
+
+total : Vector Word8 -> Int
+total v =
+    Vector.foldl (\x acc -> acc + Word8.toInt x) 0 v
+
+
+typed : Vector Word8
+typed =
+    Vector.fromList (List.map Word8.fromInt [ 1, 2, 3, 250 ])
+
+
+plain : Vector Word8
+plain =
+    build (List.map Word8.fromInt [ 1, 2, 3, 250 ])
+
+
+f32s : Vector Float32
+f32s =
+    grow (Float32.fromFloat 0.1) 5 (build [ Float32.fromFloat 1.5 ])
+
+
+w64s : Vector Word64
+w64s =
+    grow (Word64.fromInt -1) 3 (Vector.fromList [ Word64.fromInt 7 ])
+
+
+lines : List String
+lines =
+    [ Debug.toString (typed == plain, plain == typed, Vector.push (Word8.fromInt 9) plain == Vector.push (Word8.fromInt 9) typed)
+    , Debug.toString typed ++ Debug.toString plain
+    , Debug.toString (grow (Word8.fromInt 7) 10 typed)
+    , Debug.toString (Vector.push (Word8.fromInt 5) (grow (Word8.fromInt 7) 3 plain))
+    , Debug.toString (Vector.map (\x -> Word8.add x x) plain, Vector.map (\x -> Word8.add x x) (swapEnds typed))
+    , Debug.toString (Vector.sort (swapEnds plain), Vector.sort plain == Vector.sort typed)
+    , Debug.toString (total plain, total (swapEnds typed), [ Vector.get 3 plain, Vector.get 0 (swapEnds typed) ])
+    , Debug.toString (Vector.append typed plain, Vector.append plain typed, Vector.append (grow (Word8.fromInt 1) 2 Vector.empty) typed)
+    , Debug.toString (Vector.set 1 (Word8.fromInt 99) plain, Vector.filter (\x -> Word8.toInt x > 2) plain)
+    , Debug.toString (Vector.slice 1 3 (grow (Word8.fromInt 4) 6 typed))
+    , Debug.toString (Vector.map identity f32s) ++ " " ++ Debug.toString (Vector.map identity (Vector.sort f32s))
+    , String.join "," (List.map Float32.toString (Vector.toList f32s))
+    , Debug.toString w64s ++ " " ++ Debug.toString (Vector.sort w64s)
+    , Debug.toString (Vector.foldl (\x acc -> Word64.add x acc) (Word64.fromInt 0) w64s)
+    , Debug.toString (build [ 1.5, -0.0 ] == Vector.fromList [ 1.5, 0 ], build [ 0 / 0 ] == Vector.fromList [ 0 / 0 ])
+    ]
+
+
+logAll : List String -> ()
+logAll items =
+    List.foldl (\s acc -> let _ = Debug.log "r" s in acc) () items
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> let _ = logAll lines in ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
