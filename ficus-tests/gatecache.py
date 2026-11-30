@@ -12,6 +12,7 @@ Cases whose sources use the real clock, host randomness or a delay (uses_host_st
 
   store   $GATECACHE_DIR, else <workspace>/results/gatecache   (outside the repository)
   off     GATES_NOCACHE=1
+  trace   GATECACHE_TRACE=FILE appends "HIT|MISS kind [name]" per lookup
 
 Library use (see attach/attach.py):
   k = gatecache.key("attach-c", [("c", x_c_path), ...])   # None when the cache is off
@@ -42,6 +43,7 @@ def enabled():
 
 
 _lock = threading.Lock()
+_labels = {}           # key -> "kind label" for GATECACHE_TRACE
 _versions = {}
 _files = {}
 
@@ -111,7 +113,9 @@ def key(kind, parts):
         b = s.encode("utf-8", "surrogateescape") if isinstance(s, str) else s
         h.update(label.encode() + b"\0" + str(len(b)).encode() + b"\0" + b)
     add("format", FORMAT); add("kind", kind)
+    tag = kind
     for label, v in parts:
+        if label in ("name", "case") and isinstance(v, str): tag += " " + v
         if isinstance(v, tuple) and v and v[0] == "file":
             add(label, file_digest(v[1]))
         elif isinstance(v, tuple) and v and v[0] == "cfile":
@@ -122,7 +126,9 @@ def key(kind, parts):
             add(label, tool_version(v[1]))
         else:
             add(label, v if isinstance(v, (str, bytes)) else repr(v))
-    return h.hexdigest()
+    k = h.hexdigest()
+    with _lock: _labels[k] = tag
+    return k
 
 
 def _path(k):
@@ -133,9 +139,13 @@ def hit(k):
     """the stored entry (a dict) of a pass, or None (also when k is None)"""
     if not k: return None
     try:
-        with open(_path(k), encoding="utf-8") as f: return json.load(f)
+        with open(_path(k), encoding="utf-8") as f: e = json.load(f)
     except (OSError, ValueError):
-        return None
+        e = None
+    trace = os.environ.get("GATECACHE_TRACE")      # one line per lookup: HIT|MISS kind [name]  (for tests; no harness output changes)
+    if trace:
+        with _lock, open(trace, "a") as f: f.write("%s %s\n" % ("HIT" if e else "MISS", _labels.get(k, "?")))
+    return e
 
 
 def put(k, **meta):
