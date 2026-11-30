@@ -1,0 +1,50 @@
+module Main exposing (main)
+
+-- FFI-e1: synchronous extern tasks that fail with their error type (Int, String, Char); Task.mapError to a custom error.
+
+import Platform
+import Task exposing (Task)
+
+
+extern task "fx_t_div" div : Int -> Int -> Task Int Int
+extern task "fx_t_greet" greet : String -> Task String String
+extern task "fx_t_check" check : Float -> Task Char Bool
+
+
+type Error
+    = DivError Int
+
+
+type Msg
+    = Div (Result Int Int)
+    | Greet (Result String String)
+    | Check (Result Char Bool)
+    | Mapped (Result Error Int)
+
+
+init : Cmd Msg
+init =
+    Cmd.batch
+        [ Task.attempt Div (div 1 0)
+        , Task.attempt Greet (greet "")
+        , Task.attempt Check (check -1)
+        , Task.attempt Mapped (div 5 0 |> Task.mapError DivError)
+        ]
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

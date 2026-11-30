@@ -35,6 +35,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
+import qualified Ficus.Mono.ExternTask as ExternTask
 import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Effects (kernelTypeIds, leafHome, managerHome, noStepper, portOf)
 import Ficus.Mono.Program (Shape(..), programShape)
@@ -189,11 +190,13 @@ generateWith order rcMode program =
                     -- E2: the scheduler and the dispatch, only for programs that use a task, a bag or a manager
                     -- E3a: in a program with ports or flags, fic_sched.h's E2 section of the ports (under FIC_TAG_JNULL) is replaced by
                     -- runtime/fic_ports.h, so it is skipped; fic_sched.h itself is unchanged, and so is the C of every other program
+                    ++ ExternTask.runtimeBefore body usesPorts     -- FFI-e1
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
+                    ++ ExternTask.runtimeAfter body usesPorts      -- FFI-e1
                     ++ "\n" ++ body)
         errs -> Left errs
 
@@ -1928,6 +1931,14 @@ kernelValue info name key =
     "elm/json:Json.Decode.value" -> return "fic_jd_prim(FIC_JD_VALUE)"
     "author/project:FicOverlayJson.objectKeys" -> return "fic_jd_prim(FIC_JD_KEYS)"
     "elm/json:Json.Encode.null" -> return "fic_json_null()"
+    -- FFI-e1: an extern task without arguments: a fresh task (owned), bound as Vector.empty is
+    _ | Just (0, sym) <- ExternTask.parseCalleeId name, Key [ByType ft] <- key ->
+      case ExternTask.signature ("the extern task of C symbol `" ++ sym ++ "`") ft of
+        Left why -> failWith why
+        Right sg ->
+          do  let taskHelper = ExternTask.helperText sym sg
+              modify' (\g -> g { gProtos = if taskHelper `elem` gProtos g then gProtos g else taskHelper : gProtos g })
+              variable CRef (ExternTask.callText sym sg [])
     _ -> failWith ("kernel value `" ++ name ++ "` is not supported by the C generator yet")
   where
     -- inline, like fic_jd_prim (not bound: a temporary would renumber every later one): a caller that mentions an atom twice only
@@ -2475,6 +2486,15 @@ kernelCall info cls name key args =
       do  avs <- atomsTo info [(f, CRef), (acc, cb), (s, CRef)]
           let fn = if name == "elm/core:String.foldl" then "fic_us_foldl" else "fic_us_foldr"
           adaptOwn cb cls (fn ++ "(" ++ (avs !! 0) ++ ", " ++ (if boxedClass cb == CRef then "2u" else "0u") ++ ", " ++ wordMk cb (avs !! 1) ++ ", " ++ (avs !! 2) ++ ")" ++ wordSel cb)
+    -- FFI-e1: an extern task: the helper that makes the task (Ficus.Mono.ExternTask), written once with the helpers
+    _ | Just (_, sym) <- ExternTask.parseCalleeId name, Key [ByType ft] <- key ->
+      case ExternTask.signature ("the extern task of C symbol `" ++ sym ++ "`") ft of
+        Left why -> failWith why
+        Right sg ->
+          do  vals <- atoms info args
+              let taskHelper = ExternTask.helperText sym sg
+              modify' (\g -> g { gProtos = if taskHelper `elem` gProtos g then gProtos g else taskHelper : gProtos g })
+              return (ExternTask.callText sym sg vals)
     -- FFI-a1: a pure extern: the C symbol with the mapped arguments (Ficus.Mono.Extern); its prototype goes with the helpers
     _ | Just (_, sym) <- Extern.parseCalleeId name, Key [ByType ft] <- key ->
       case MonoExtern.signature ("the extern of C symbol `" ++ sym ++ "`") ft of

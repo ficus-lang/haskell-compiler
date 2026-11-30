@@ -114,3 +114,30 @@ float fx_f32_id(float x) { return x; }
 
 /* an impossible state */
 int64_t fx_check(int64_t x) { if (x < 0) fic_ffi_crash("fx_check: negative argument"); return x; }
+
+/* FFI-e1 (FFI-D6): synchronous extern tasks: int f(args..., V *ok, E *err), 0 = succeed; no ok for (), no err for Never.
+   These have effects (a counter, stdout), as a task may. */
+#include <stdio.h>
+static int64_t fx_counter;
+int fx_t_div(int64_t a, int64_t b, int64_t *ok, int64_t *err) {
+  if (b == 0) { *err = 22; return 1; }
+  *ok = a / b; return 0;
+}
+int fx_t_greet(const char *p, size_t n, fic_str *ok, fic_str *err) {
+  char buf[80];
+  if (n == 0) { *err = fic_ffi_string("empty name", 10); return 1; }
+  if (n > 60) n = 60;
+  memcpy(buf, "hello ", 6); memcpy(buf + 6, p, n);
+  *ok = fic_ffi_string(buf, n + 6); return 0;
+}
+int fx_t_tick(int64_t *ok) { *ok = ++fx_counter; return 0; }                       /* Task Never Int, no arguments */
+int fx_t_say(const char *p, size_t n) { fwrite(p, 1, n, stdout); fputc('\n', stdout); return 0; }   /* String -> Task Never () */
+int fx_t_check(double x, int *ok, uint32_t *err) { if (x < 0) { *err = 'N'; return 1; } *ok = x > 1.0; return 0; }   /* Task Char Bool */
+int fx_t_broken(int64_t x, int64_t *ok) { *ok = x; return 1; }                     /* fails although its error type is Never */
+int fx_t_nostr(int64_t x, fic_str *ok) { (void)x; (void)ok; return 0; }            /* succeeds without setting its String */
+/* FFI-D7: a synchronous extern that sends to a port (the debug check ends the program); weak, so that programs without ports link */
+extern int fic_port_send(const char *port, fic_str v) __attribute__((weak));
+int fx_t_reenter(int64_t x, int64_t *ok) {
+  if (fic_port_send) fic_port_send("inn", NULL);
+  *ok = x; return 0;
+}

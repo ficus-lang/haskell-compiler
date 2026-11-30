@@ -17,6 +17,8 @@ module Ficus.Mono.CRuntime
   , portsRuntime
   , portsApi
   , ffiRuntime
+  , ffiTaskRuntime
+  , ffiTaskPortsRuntime
   )
   where
 
@@ -135,3 +137,14 @@ portsApi =
 ffiRuntime :: String
 ffiRuntime =
   $(embedFiles [ "runtime/fic_ffi_impl.h" ])
+
+
+-- FFI-e1: the support of synchronous extern tasks (Ficus.Mono.ExternTask), and in a program with ports the checked host entries
+ffiTaskRuntime :: String
+ffiTaskRuntime =
+  $(embedFiles [ "runtime/fic_ffi_task.h" ])
+
+
+ffiTaskPortsRuntime :: String
+ffiTaskPortsRuntime =
+  $(embedFiles [ "runtime/fic_ffi_task_ports.h" ])

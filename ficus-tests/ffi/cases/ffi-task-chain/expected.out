@@ -1,0 +1,6 @@
+msg: Words (Ok "HELLO HELLO BO")
+msg: Seq (Ok [60,30,20])
+msg: Recovered (Ok 1022)
+halve 20
+halve 10
+msg: Chain (Ok 5)

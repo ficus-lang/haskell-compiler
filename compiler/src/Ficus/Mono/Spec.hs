@@ -43,6 +43,7 @@ import qualified Data.Set as Set
 import qualified AST.Derive as Derive
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
+import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Prim.Module as Module
@@ -509,7 +510,10 @@ externDeclErrors modules =
       | MonoExtern.isPolymorphic d = Just (externPolyMsg what)
       | otherwise =
           case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
-            Just sc | Right mt <- mtypeOf Map.empty sc -> either Just (const Nothing) (MonoExtern.signature what mt)
+            Just sc | Right mt <- mtypeOf Map.empty sc ->
+              if ExternTask.isTaskDef d     -- FFI-e1
+                then either Just (const Nothing) (ExternTask.signature what mt)
+                else either Just (const Nothing) (MonoExtern.signature what mt)
             _ -> Nothing
 
 
@@ -1903,9 +1907,15 @@ resolve se region e =
               case mtypeOf (seEnv se) inst of
                 Left why -> report ("internal: no exact type for " ++ what ++ ": " ++ why) >> return RNone
                 Right mt ->
-                  case MonoExtern.signature what mt of
-                    Left why -> report why >> return RNone
-                    Right (as, _) -> return (RKernel (Extern.calleeId (length as) sym) (Key [ByType mt]) (length as))
+                  if ExternTask.isTaskDef def     -- FFI-e1: an extern task is a kernel that makes the task (Ficus.Mono.ExternTask)
+                    then
+                      case ExternTask.signature what mt of
+                        Left why -> report why >> return RNone
+                        Right (ExternTask.TaskSig as _ _) -> return (RKernel (ExternTask.calleeId (length as) sym) (Key [ByType mt]) (length as))
+                    else
+                      case MonoExtern.signature what mt of
+                        Left why -> report why >> return RNone
+                        Right (as, _) -> return (RKernel (Extern.calleeId (length as) sym) (Key [ByType mt]) (length as))
 
     -- E1 step 2: the class pair (a, b) of a `Cmd.map`/`Sub.map` (`(a -> b) -> Cmd a -> Cmd b`): the managers' map functions are
     -- cloned at it

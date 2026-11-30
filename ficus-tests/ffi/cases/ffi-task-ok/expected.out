@@ -1,0 +1,7 @@
+msg: Check (Ok False)
+msg: Check (Ok True)
+said from C
+msg: Said
+msg: Ticks (1,2)
+msg: Greet (Ok "hello Ann")
+msg: Div (Ok 3)

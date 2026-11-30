@@ -13,6 +13,7 @@ module Ficus.Mono.Kernel
 
 
 import qualified AST.Extern as Extern
+import qualified Ficus.Mono.ExternTask as ExternTask
 import Ficus.Mono.Class (AppClass(..), Key(..), KeyPart(..))
 import Ficus.Mono.Derived (hashKernelId)
 import Ficus.Mono.Effects (effectKernels, leafHome, portOf)
@@ -38,6 +39,7 @@ kernelArity cid =
     Nothing | Just _ <- leafHome cid -> Just 1          -- E1 step 2: the leaf constructor of an effect manager (Ficus.Mono.Effects)
     Nothing | Just _ <- portOf cid -> Just 1            -- E2 step 7: a port (the leaf of its manager)
     Nothing | Just (n, _) <- Extern.parseCalleeId cid -> Just n     -- FFI-a1: a pure extern (AST.Extern)
+    Nothing | Just (n, _) <- ExternTask.parseCalleeId cid -> Just n     -- FFI-e1: an extern task (Ficus.Mono.ExternTask)
     Nothing -> kernelArityTable cid
 
 
@@ -183,6 +185,7 @@ kernelSig cid key =
     _ | Just _ <- leafHome cid -> Just "o"
     _ | Just (isOut, _) <- portOf cid -> Just (if isOut then "b" else "o")     -- E2: the value is encoded at once; the tagger is stored
     _ | Just (n, _) <- Extern.parseCalleeId cid -> Just (replicate n 'b')     -- FFI-a1 (FFI-D3): every argument of an extern is borrowed
+    _ | Just (n, _) <- ExternTask.parseCalleeId cid -> Just (replicate n 'b')     -- FFI-e1: the helper counts the Strings it keeps
     ("elm/core:Basics.append", Key [ByApp AStr]) -> Just "bb"
     ("elm/core:Basics.append", _) -> Just "bo"           -- xs is copied (its elements are dup'd), ys becomes the tail of the result
     _ -> lookup cid table

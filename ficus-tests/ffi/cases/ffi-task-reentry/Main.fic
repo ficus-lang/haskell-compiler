@@ -1,0 +1,26 @@
+port module Main exposing (main)
+
+-- FFI-e1 (FFI-D7): a synchronous extern task that calls fic_port_send while it runs: the debug check ends the program.
+
+import Platform
+import Task exposing (Task)
+
+
+port inn : (Int -> msg) -> Sub msg
+
+
+extern task "fx_t_reenter" reenter : Int -> Task Never Int
+
+
+type Msg
+    = Got Int
+    | In Int
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (reenter 1) )
+        , update = \msg n -> ( Debug.log "msg" (n + 1), Cmd.none )
+        , subscriptions = \_ -> inn In
+        }

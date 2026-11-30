@@ -9,6 +9,8 @@ module Ficus.Mono.Extern
   , callText
   , protoMarker
   , display
+  , classify
+  , scalarC
   )
   where
 

@@ -11,7 +11,8 @@ Each case is cases/<id>/ with its modules (Main.fic, ...) and a case.json (optio
   reject     the C compile (--rc) must fail and its output must contain every line of expected.err;
   js-reject  the JavaScript compile must fail and its output must contain every line of expected.err;
   js-run     the JavaScript compile must succeed and node's stdout must equal expected.out;
-  elm-same   a .elm module: the compiler's report must be the one of bin/elm0193 (from its first `-- ` line), byte for byte.
+  elm-same   a .elm module: the compiler's report must be the one of bin/elm0193 (from its first `-- ` line), byte for byte; with
+             "hint": true (FFI-e1) the ELM-STRICT hint line must follow it (it is removed before the comparison).
 
 The man-* cases (FFI-a2: the "ficus" object of the manifest, the link of `make --output=NAME` / `run`, `<c>.ffi.json`, the
 round trip of `install`, the GMP trial on gcc and tcc) are tables in manifest.py.
@@ -79,7 +80,12 @@ def one(cid, elm, verbose):
             _, ours = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
             r = os.path.join(work, "r"); setup(src, r)
             _, ref = attach.run([os.path.join(ROOT, "bin", "elm0193"), "make", main, "--output=x.js"], r, env, limit=300)
-            same = report(ours) == report(ref) and "-- " in ref
+            # FFI-e1: "hint": the ELM-STRICT hint line follows Elm's report (an `extern` is Ficus syntax); it is checked, then removed
+            hint = "Hint: This is Ficus syntax; rename the file to .fic"
+            if spec.get("hint"):
+                if hint not in ours: return ["ELM-SAME: no ELM-STRICT hint\n%s" % report(ours)[-1200:]]
+                ours = "\n".join(l for l in ours.split("\n") if hint not in l)
+            same = report(ours).rstrip() == report(ref).rstrip() and "-- " in ref
             return ["elm-same ok"] if same else ["ELM-SAME DIFFERS\n--- ours\n%s\n--- elm0193\n%s" % (report(ours)[-1200:], report(ref)[-1200:])]
         if kind in ("reject", "js-reject"):
             args = [elm, "make", main] + (["--output=x.c", "--rc"] if kind == "reject" else ["--output=x.js"])

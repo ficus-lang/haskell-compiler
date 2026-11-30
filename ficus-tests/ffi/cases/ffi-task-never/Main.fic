@@ -1,0 +1,32 @@
+module Main exposing (main)
+
+-- FFI-e1: the shim of an extern task whose error type is Never returns a failure: the program ends with a message.
+
+import Platform
+import Task exposing (Task)
+
+
+extern task "fx_t_broken" broken : Int -> Task Never Int
+
+
+type Msg
+    = Got Int
+
+
+init : Cmd Msg
+init =
+    Task.perform Got (broken 3)
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    ( Debug.log "never" n, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

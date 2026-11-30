@@ -40,7 +40,8 @@ parse fic elm projectType source =
   do  result <- Parse.fromByteStringMode fic elm projectType source
       case result of
         Left err | elm ->
-          do  ficus <- Parse.fromByteStringMode fic False projectType source
+          -- FFI-e1: the Ficus parse has `extern` too, so an `extern` or `extern task` declaration in a .elm file gets the hint
+          do  ficus <- Parse.fromByteStringMode True False projectType source
               return $ Left $
                 case ficus of
                   Right _ -> Syntax.ElmStrictSyntax err

@@ -1,0 +1,42 @@
+module Main exposing (main)
+
+-- FFI-e1: an extern task used from Cmd through Task.attempt in a worker program: each update issues the next command until a
+-- failure; the model counts the results.
+
+import Platform
+import Task exposing (Task)
+
+
+extern task "fx_t_div" div : Int -> Int -> Task Int Int
+
+
+type Msg
+    = Got (Result Int Int)
+
+
+type alias Model =
+    { steps : Int, last : Int }
+
+
+step : Int -> Cmd Msg
+step n =
+    Task.attempt Got (div n (if n < 4 then 0 else 2))
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case Debug.log "msg" msg of
+        Got (Ok q) ->
+            ( { steps = model.steps + 1, last = q }, step q )
+
+        Got (Err e) ->
+            ( Debug.log "final" { model | last = -e }, Cmd.none )
+
+
+main : Program () Model Msg
+main =
+    Platform.worker
+        { init = \_ -> ( { steps = 0, last = 0 }, step 50 )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

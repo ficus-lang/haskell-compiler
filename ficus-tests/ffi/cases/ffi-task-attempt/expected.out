@@ -1,0 +1,6 @@
+msg: Got (Ok 25)
+msg: Got (Ok 12)
+msg: Got (Ok 6)
+msg: Got (Ok 3)
+msg: Got (Err 22)
+final: { last = -22, steps = 4 }
