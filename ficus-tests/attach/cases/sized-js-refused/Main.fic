@@ -1,6 +1,7 @@
 module Main exposing (main)
 
 import Int64 exposing (Int64)
+import Word64 exposing (Word64)
 
 
 x : Int64
@@ -8,10 +9,24 @@ x =
     Int64.fromInt 5
 
 
+w : Word64
+w =
+    Word64.complement 0
+
+
 main : Program () () ()
 main =
     Platform.worker
-        { init = \_ -> ( (), if x == x then Cmd.none else Cmd.none )
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "int64" ( Int64.toString (Int64.shiftLeftBy 40 x), Int64.popCount -1, x == x )
+
+                    _ =
+                        Debug.log "word64" ( Word64.toString (w * 3), w // 7, Word64.popCount w )
+                in
+                ( (), Cmd.none )
         , update = \_ m -> ( m, Cmd.none )
         , subscriptions = \_ -> Sub.none
         }
