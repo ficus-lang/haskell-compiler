@@ -170,7 +170,10 @@ helperText :: String -> TaskSig -> String
 helperText sym (TaskSig args er va) =
   unlines $
     [ "extern int " ++ sym ++ "(" ++ (if null protoArgs then "void" else List.intercalate ", " protoArgs) ++ "); " ++ protoMarker
-    , "typedef struct { fic_hdr h; const fic_code *code; fic_word w[" ++ show (max 1 n) ++ "]; } " ++ ty ++ ";"
+    -- W2: the generic walks read the references packed after the code pointer; the words w are 8 bytes (not where packed references
+    -- are on wasm32), so the string arguments are also kept in r (the same pointers, one count each: the walks release r)
+    , "typedef struct { fic_hdr h; const fic_code *code; " ++ (if nref > 0 then "fic_ref r[" ++ show nref ++ "]; " else "")
+        ++ "fic_word w[" ++ show (max 1 n) ++ "]; } " ++ ty ++ ";"
     , "static fic_word " ++ entry ++ "(fic_ref self, fic_word u) {"
     , "  " ++ ty ++ " *c = (" ++ ty ++ " *)self;"
     ]
@@ -205,7 +208,7 @@ helperText sym (TaskSig args er va) =
     , "  c->code = &" ++ code ++ ";"
     ]
     ++ [ "  c->w[0] = fic_w_i(0);" | n == 0 ]
-    ++ [ "  FIC_RC_DUP(a" ++ show i ++ "); c->w[" ++ show k ++ "] = " ++ slotMk t ("a" ++ show i) ++ ";"
+    ++ [ "  FIC_RC_DUP(a" ++ show i ++ "); c->r[" ++ show k ++ "] = a" ++ show i ++ "; c->w[" ++ show k ++ "] = " ++ slotMk t ("a" ++ show i) ++ ";"
        | (k, (i, t)) <- zip [0 :: Int ..] stored, t == FString ]
     ++ [ "  c->w[" ++ show k ++ "] = " ++ slotMk t ("a" ++ show i) ++ ";" | (k, (i, t)) <- zip [0 :: Int ..] stored, t /= FString ]
     ++

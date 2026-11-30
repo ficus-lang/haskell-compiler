@@ -28,6 +28,7 @@ import Ficus.Mono.Embed (embedFiles)
 -- | where a redirected definition goes
 data Target
   = Runtime String                  -- ^ a JavaScript expression of the module's runtime file
+  | RuntimeWith [JsVector.Chunk] String  -- ^ (JS-c2) the same, after more runtime texts (each emitted once, after the module's file)
   | Alias String String String      -- ^ another global (package, module, value), emitted first
 
 
@@ -200,7 +201,7 @@ vector =
     , joRuntimeId = rid
     , joRuntime = rt
     , joBefore = before
-    , joKernels = [ (k, Runtime e) | (k, e) <- ks ]
+    , joKernels = [ (k, if null cs then Runtime e else RuntimeWith cs e) | (k, cs, e) <- ks ]
     }
 
 -- IO-a (docs/IO-DESIGN.md IO-D14): the runtime owned modules Cli and Console (overlay/Cli.fic, overlay/Console.fic); their externs are

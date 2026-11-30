@@ -1,4 +1,5 @@
-// Ficus JS-c1 (docs/JS-VECTOR-DESIGN.md sections 1 to 4): the built-in `Vector` (overlay/Vector.elm) on JavaScript, kind `any`.
+// Ficus JS-c1 (docs/JS-VECTOR-DESIGN.md sections 1 to 4): the built-in `Vector` (overlay/Vector.elm) on JavaScript, kind `any`; JS-c2 adds
+// the typed kinds (runtime/fic_vector_kind.js, one instance per kind).
 //
 // A vector is a HANDLE (_FicVec, one class, one shape). The newest version of a family is the ROOT: it holds the buffer `a` (here a plain
 // Array). Every other version has `a === null`, a link `p` to a newer handle of the same family and one undo entry: `i >= 0` with `x` the
@@ -13,8 +14,11 @@
 // and becomes the root of a new family (the old family is untouched), so alternating reads of two distant versions stay amortized O(1)
 // per element copied.
 //
-// An `any` buffer is a JavaScript Array, which grows in place: push and append never start a new family (typed kinds, JS-c2, have a
-// capacity). A version of length 0 never stores into its buffer (push and append on it start a new family), so the shared `empty` is
+// An `any` buffer is a JavaScript Array, which grows in place: push and append never start a new family. A typed buffer (JS-c2,
+// fic_vector_kind.js) has a capacity: a full one moves to a fresh buffer of twice the size, a new family.
+//
+// The kernels below are those of kind `any`: the ones polymorphic code calls, and the fallback of every typed kernel. They work on a
+// vector of every kind (they keep its kind: push, append, filter, slice and the sorts give a vector of the argument's kind). A version of length 0 never stores into its buffer (push and append on it start a new family), so the shared `empty` is
 // never part of another family.
 //
 // Rules every kernel keeps (the reviewer's invariants of section 3): no kernel holds a buffer across a call into Elm code (callbacks may
@@ -24,7 +28,7 @@
 
 function _FicVec(k, a, n, p, i, x, w)
 {
-	this.k = k;     // the kind (here always _FicVec_any)
+	this.k = k;     // the kind: _FicVec_any (a plain Array) or a typed kind (fic_vector_kind.js)
 	this.a = a;     // the buffer (root) or null
 	this.n = n;     // this version's length
 	this.p = p;     // a newer handle (null on the root)
@@ -33,7 +37,17 @@ function _FicVec(k, a, n, p, i, x, w)
 	this.w = w;     // the reroot budget (root only)
 }
 
-var _FicVec_any = { name: 'any' };
+// a kind: `mk(c)` a buffer of capacity c, `show` the element printer of Debug.toString (null: Elm's). The typed kinds (JS-c2) are the
+// instances of runtime/fic_vector_kind.js.
+var _FicVec_any = { name: 'any', mk: function(c) { return []; }, show: null };
+
+// a vector of kind k holding the elements of the Array or typed array xs (a fresh buffer)
+function _FicVec_fromArray(k, xs)
+{
+	var n = xs.length, a = k.mk(n);
+	for (var i = 0; i < n; i++) { a[i] = xs[i]; }
+	return _FicVec_new(k, a, n);
+}
 
 function _FicVec_new(k, a, n)
 {
@@ -221,7 +235,8 @@ function _FicVec_gtCompare(x, y) { return _Utils_cmp(x, y) > 0; }
 function _FicVec_gtOrder(f) { return function(x, y) { return A2(f, x, y) === $elm$core$Basics$GT; }; }
 
 
-// THE KERNELS OF KIND `any` (Ficus.JsVector: one per kernel function of overlay/Vector.elm, and the Elm-written loops)
+// THE KERNELS OF KIND `any` (Ficus.JsVector: one per kernel function of overlay/Vector.elm, and the Elm-written loops; each also takes a
+// typed vector)
 
 var _FicVec_any_empty = _FicVec_new(_FicVec_any, [], 0);
 
@@ -267,18 +282,35 @@ var _FicVec_any_unsafeSwap = _FicVec_any_swap;
 
 var _FicVec_any_push = F2(function(x, v)
 {
-	if (v.n === 0) { return _FicVec_new(v.k, [x], 1); }
-	var r = _FicVec_store(v, _FicVec_buf(v), v.n, x, v.n + 1);
-	r.w++;
-	return r;
+	var n = v.n, a, b, r;
+	if (n === 0) { a = v.k.mk(1); a[0] = x; return _FicVec_new(v.k, a, 1); }
+	a = _FicVec_buf(v);
+	if (n < a.length || v.k === _FicVec_any)
+	{
+		r = _FicVec_store(v, a, n, x, n + 1);
+		r.w++;
+		return r;
+	}
+	b = v.k.mk(2 * n);
+	b.set(a.subarray(0, n));
+	b[n] = x;
+	return _FicVec_new(v.k, b, n + 1);
 });
 
 var _FicVec_any_append = F2(function(x, y)
 {
 	if (y.n === 0) { return x; }
 	var ys = _FicVec_content(y);              // first: x and y may be versions of one family
-	if (x.n === 0) { return _FicVec_new(x.k, ys, ys.length); }
-	var a = _FicVec_buf(x), n = x.n, m = ys.length, old = a.slice(n, n + m), q, r;
+	if (x.n === 0) { return _FicVec_fromArray(x.k, ys); }
+	var a = _FicVec_buf(x), n = x.n, m = ys.length, old, b, q, r;
+	if (x.k !== _FicVec_any && n + m > a.length)
+	{
+		b = x.k.mk(2 * (n + m));
+		b.set(a.subarray(0, n));
+		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
+		return _FicVec_new(x.k, b, n + m);
+	}
+	old = a.slice(n, n + m);
 	while (old.length < m) { old.push(undefined); }
 	r = new _FicVec(x.k, a, n + m, null, 0, undefined, x.w + m);
 	x.a = null; x.p = r; x.i = -n - 1; x.x = old;
@@ -360,7 +392,7 @@ var _FicVec_any_filter = F2(function(f, v)
 	var keep = [], x;
 	for (var i = v.n - 1; i >= 0; i--) { x = _FicVec_buf(v)[i]; if (f(x)) { keep.push(x); } }
 	keep.reverse();
-	return _FicVec_new(v.k, keep, keep.length);
+	return v.k === _FicVec_any ? _FicVec_new(v.k, keep, keep.length) : _FicVec_fromArray(v.k, keep);
 });
 
 function _FicVec_any_sort(v)
@@ -379,13 +411,13 @@ var _FicVec_any_sortWith = F2(function(f, v)
 	return _FicVec_new(v.k, a, a.length);
 });
 
-// the indices that sort the keys (stable)
+// the indices that sort the keys (stable), a vector of kind f64 (Ficus.JsVector emits that kind with this kernel)
 function _FicVec_any_sortPerm(v)
 {
 	var keys = _FicVec_content(v), idx = [];
 	for (var i = 0; i < keys.length; i++) { idx.push(i); }
 	_FicVec_powersort(idx, function(i, j) { return _Utils_cmp(keys[i], keys[j]) > 0; });
-	return _FicVec_new(_FicVec_any, idx, idx.length);
+	return _FicVec_fromArray(_FicVec_f64, idx);
 }
 
 var _FicVec_any_sortIdx = _FicVec_any_sortWith;
@@ -416,8 +448,9 @@ if (typeof _Debug_toAnsiString !== 'undefined')
 	_Debug_toAnsiString = function(ansi, value)
 	{
 		if (!(value instanceof _FicVec)) { return _FicVec_debugElm(ansi, value); }
-		var xs = _FicVec_content(value), out = [];
-		for (var i = 0; i < xs.length; i++) { out.push(_Debug_toAnsiString(ansi, xs[i])); }
+		// the element printer of the kind (f32: as C prints a Float32), else Elm's
+		var xs = _FicVec_content(value), show = value.k.show, out = [];
+		for (var i = 0; i < xs.length; i++) { out.push(show !== null ? show(ansi, xs[i]) : _Debug_toAnsiString(ansi, xs[i])); }
 		return _Debug_ctorColor(ansi, 'Vector') + _Debug_fadeColor(ansi, '.fromList') + ' [' + out.join(',') + ']';
 	};
 }
