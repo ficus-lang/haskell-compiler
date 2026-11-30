@@ -78,8 +78,11 @@ gl_acquire() {   # step
       if [ $i -ge "$GL_SLOTS" ]; then [ -z "$said" ] && gl_say "$1 (shared) waits for one of $GL_SLOTS slots"; said=1; sleep 3; continue; fi
       exec 8>>"$GL_RW"
       if flock -n -s 8; then break; fi
+      # an exclusive holder: wait in the kernel (a waiter that polls with -n loses every hand-over to the blocking `flock`
+      # of an older gates.sh or check script), at most 30 s at a time so that a heavy step's marker is seen again
+      [ -z "$said" ] && gl_say "$1 (shared) waits for an exclusive holder"; said=1
+      if flock -w 30 -s 8; then break; fi
       exec 7>&- 8>&-
-      [ -z "$said" ] && gl_say "$1 (shared) waits for an exclusive holder"; said=1; sleep 3
     done
   fi
   GL_CUR=$1
