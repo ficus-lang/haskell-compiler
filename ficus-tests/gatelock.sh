@@ -113,6 +113,18 @@ gl_step() {      # the lock of the step that starts (gates.sh: step())
   gl_mem_start
 }
 
+# GATES-speed part 5: the exit status of a Python harness is not in the log (the steps print `tail` of its output file), so an
+# ERR trap writes "--- exit status N (script.py)" for a Python command that exits non-zero; ficus-tests/gateverdict.py fails the
+# step on it unless nq/expected.txt lists the line (a by-design status). set -E: also inside the steps' ( ... ) subshells.
+gl_err() {
+  local rc=$1 cmd=$BASH_COMMAND
+  case " $cmd" in
+    *" python3 "*|*" python "*)
+      local py; py=$(echo "$cmd" | tr ' ' '\n' | grep -m1 '\.py$'); echo "--- exit status $rc (${py##*/})";;
+  esac
+}
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then set -E; trap 'gl_err $?' ERR; fi
+
 gl_info() {      # the C compilers the harnesses call (absolute path, first line of --version), and the lock mode
   local cc p
   for cc in gcc clang; do

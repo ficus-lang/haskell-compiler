@@ -4,3 +4,6 @@
 e1p-identity e1p_identity: 8 failures
 # e2review: the info rows are not gates (docs/E2-REVIEW.md)
 e2review e2_review: gates all ok; targets not run; info: 3 differ
+# GATES-speed part 5: by-design exit status 1 (the counts above, and typed's one VERDICT_DIFF of 568/12/1)
+e1p-identity --- exit status 1 (e1p_identity.py)
+typed --- exit status 1 (typed_check.py)

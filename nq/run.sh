@@ -37,8 +37,19 @@ gates_subset() {
     { print }' "$(g=$WORKTREE/ficus-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh; echo "$g")"   # R1: or a worktree from before the rename
 }
 
-# per-step verdicts of one gates run: the log lines from $1 on, the steps $2; prints "name status seconds" lines
+# per-step verdicts of one gates run: the log lines from $1 on, the steps $2; prints "name status seconds [-- reason]" lines.
+# GATES-speed part 5: ficus-tests/gateverdict.py of the worktree, else of this repository (expected counts of the step comments,
+# argparse errors, Python exit status); without either, the FAILRE check below (gate_verdicts_re)
 gate_verdicts() {
+  gv=$WORKTREE/ficus-tests/gateverdict.py; [ -f "$gv" ] || gv=$(dirname "$GLK")/gateverdict.py
+  if [ -f "$gv" ]; then
+    python3 "$gv" --log "$LOG" --start "$1" --steps "$2" --gates "$GATESF" --expected "$EXPECTED" --failre "$FAILRE" --end "$(date +%T)" \
+      || echo "${2%% *} fail 0 -- gateverdict.py exit status $?"
+    return
+  fi
+  gate_verdicts_re "$@"
+}
+gate_verdicts_re() {
   tail -n +"$1" "$LOG" | awk -v want="$2" -v endt="$(date +%T)" -v re="$FAILRE" -v ef="$EXPECTED" '
     BEGIN { while ((getline l < ef) > 0) if (l !~ /^#/ && (i = index(l, " ")) > 1) ok[substr(l, 1, i - 1) " " substr(l, i + 1)] = 1 }
     function sec(t,  a) { split(t, a, ":"); return a[1]*3600 + a[2]*60 + a[3] }
@@ -66,8 +77,8 @@ flush_gates() {
   gates_subset "$GROUP" > "$gs"
   S= bash "$gs" >> "$LOG" 2>&1; rc=$?
   gate_verdicts "$start" "$GROUP" > "$WORK/verdicts"
-  while read -r gn st d; do
-    gate_tail "$start" "$gn" > "$WORK/tail"; record "$gn" "$st" "$d" "$WORK/tail"
+  while read -r gn st d why; do
+    { [ -n "$why" ] && echo "verdict: ${why#-- }"; gate_tail "$start" "$gn"; } > "$WORK/tail"; record "$gn" "$st" "$d" "$WORK/tail"
   done < "$WORK/verdicts"
   [ $rc -eq 0 ] || { tail -30 "$LOG" > "$WORK/tail"; record "gates-exit" "fail(rc=$rc)" 0 "$WORK/tail"; }
   GROUP=
@@ -108,7 +119,7 @@ run_job() (   # a subshell: the whole-job lock (fd 9, older gates.sh only) is re
     past && { say "$NAME: $(memgb) GB available < $MINFREE_GB GB and past --until: left pending"; mv "$JOB" "$NQ/jobs/"; exit 3; }
     say "$NAME: waiting for $MINFREE_GB GB available (now $(memgb))"; sleep "$POLL"
   done
-  g=$WORKTREE/ficus-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh
+  g=$WORKTREE/ficus-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh; GATESF=$g
   if [ -f "$GLK" ] && grep -q 'ficus-tests/gatelock\.sh' "$g" 2>/dev/null; then
     STEPLOCK=1; say "$NAME: started (per-step locks)"
   else   # an older gates.sh: the whole job exclusive, with the waiting marker of gatelock.sh (no new shared step starts meanwhile)
