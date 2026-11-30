@@ -177,7 +177,8 @@ compile debug moduleName cFile out objects extra =
               do  let glue = FP.replaceExtension cFile "reactor.c"
                       wasmOut = WasmReactor.wasmPathFor out
                       args = wasmFlags sysroot debug ++ ["-mexec-model=reactor"] ++ linkFlags ++ [glue] ++ objects ++ ["-o", wasmOut] ++ extra ++ ["-lm"]
-                  writeFile glue (WasmReactor.glueText cFile)
+                  loop <- WasmReactor.hasLoop cFile
+                  writeFile glue (WasmReactor.glueText cFile loop)
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)
                   built <- runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ ".")
                   case built of

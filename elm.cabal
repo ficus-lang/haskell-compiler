@@ -210,6 +210,7 @@ executable ficus
         Ficus.Mono.Marks
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
+        Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram
         Ficus.Mono.Io
         Ficus.Mono.WebMisc
@@ -217,6 +218,7 @@ executable ficus
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
+        Ficus.JsPorts
         Ficus.JsVector
         Ficus.JsVecElab
         Ficus.Mono.Layout

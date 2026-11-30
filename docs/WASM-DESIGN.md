@@ -261,11 +261,46 @@ These override the recommendations above where they differ.
   vector position and passes the vectors' `(elem, ptr, len)` alongside; the shim parses the text and splices the typed arrays
   into the placeholders (incoming: the reverse). Payloads typed `Json.Value` keep E3 D9 (plain JSON, no attachments). The
   raw-vector bullets of section 2 are replaced by this rule; W3 implements it.
+- **W3 wire format (as built, 2026-11-30).** Element kinds are `enum fic_el` (I8 I16 I32 I64 U8 U16 U32 U64 F32 F64).
+  - *Out:* import `port_out(port, text, n, att, natt)` (the W2 import, extended): `att` holds `natt` triples of u32
+    `(elem, data, length)`; the text has the JSON string `"\udfffK"` at the K-th vector. A Ficus String is valid UTF-8, so no
+    user string parses to one starting with a lone low surrogate. The shim copies each vector with `memory.buffer.slice` (Int:
+    one rounding to Float64Array) and splices it in with a `JSON.parse` reviver, before any subscriber runs.
+  - *In:* `fic_wasm_ports()` gives `[id, name, dir, desc]` (`desc`: the payload's type description of `fic_pd_explain`).
+    The shim walks the value by `desc`. At a numeric Vector position it takes a typed array or a plain Array, checks each
+    element (a typed array of exactly the kind: no check), copies into `fic_wasm_vector_alloc(elem, n)` /
+    `fic_wasm_vector_data(h)`, and writes the integer literal `18446744073709551615 - 10K`. `JSON.stringify` never writes it
+    (a Number has at most 17 significant digits, so a 19 or 20 digit integer ends in 0; these end in 5). A BigInt standing
+    at a Vector position is written as a Number. `fic_wasm_send(port, text, n, hs, nh)` consumes the handles (also on
+    failure); C replaces such a literal by its handle only at numeric Vector positions of `desc`. If an element fails the check,
+    the array goes as JSON, so the program's decoder gives Elm's List text. If the encoder throws, the shim releases the handles
+    (`fic_wasm_vector_free`).
+  - Narrow kinds (Word8 until G30) use E3 D10's natural-width staging: one pass each way.
+  - `Json.Value`: plain JSON. A typed array inside one becomes an array of its numbers (Word64 exact through
+    `JSON.rawJSON`), as the C host interface does; Elm's decoder would refuse it (JS-VECTOR Q5).
+  - Records arrive in Elm's field order (name length, then bytes).
+  - Test builds only (`FIC_DROP_ALL`): the export `fic_wasm_finish` ends the program, for the leak check.
 - **Q5, threads (decided).** Single-threaded now (T1a ST mode only). Web Workers (and wasi-threads) later, when there is a user.
 - **JSON nesting limit.** 500 on wasm32 (the engine stack binds before the native limit); native keeps its limit.
 - **Target from the output name.** `--output=NAME.wasm` implies `--target=wasm`.
 - **Output kind from `main`.** Chosen after type checking, from the type of `main`: Browser programs or `Html` give
   `index.html`; `Cli.program` gives a native executable (or `.wasm` with the WASM target); a plain worker gives `index.html`.
   `--output` overrides the choice.
-- **Refused in browser programs.** `--debug`, `FileSystem`, `Cli` and stdin are compile errors in a program whose output is a
-  browser page.
+- **`--debug` (rev 273 rule).** `--debug` means `-O0 -g` for executables, `.wasm` and `.mjs`; it is refused only for `.c`
+  output; with `.html`/`.js` output it builds JS with Elm's Debugger (also once HTML defaults to WASM).
+- **Refused in browser programs.** `FileSystem`, `Cli` and stdin are compile errors in a program whose output is a browser page
+  (at DOM-b).
+- **W2 as built.** `--output=NAME.mjs` gives the reactor `NAME.wasm` and the shim `NAME.mjs` (`await init({flags, env, stdout,
+  stderr, wasm, hosts})` returns `{ports, stop, debug}`). Every export that can run the program returns the next deadline as a
+  delay in ms (-1: no timer, -2: failure; then `fic_wasm_error_code`/`fic_wasm_error`); the shim keeps one `setTimeout`. Port
+  values cross as JSON text (vectors: W3). The generated C is included unchanged (macro renames in `fic_wasm_reactor.c`).
+- **W2b, asynchronous bindings as built.** A host binding (kind and request, Strings) calls the import
+  `ficus.host_start(kind, klen, req, rlen, token)` and parks its process as `sleep` does; the export
+  `fic_wasm_complete(token, ok, p, n)` resumes it (ok = 1: the result String, ok = 0: the task fails with it) and returns the next
+  delay. A token is `(generation << 16) | slot`; a slot's generation moves on each time it is freed, so an answer to an unknown,
+  cancelled or already answered token is ignored and counted (`fic_wasm_host_ignored`), never -2. Kill (T1-D5) frees the slot and
+  calls `ficus.host_cancel(token)`. `complete` inside a drain is refused (`FIC_E_INVALID`); the shim answers on a later microtask,
+  maps resolve/reject to ok 1/0, an unknown kind to "no host for kind K", and on cancel aborts the handler's `AbortSignal` and drops
+  its answer. `fic_wasm_stop` (shim `app.stop()`) cancels the pending bindings, drops the timers and runs the program's own native
+  teardown, so FIC_STATS/FIC_DROP_ALL work on reactors. Native C is unchanged (its host is IO-D10's poll loop, later); the only way
+  to a host binding today is the test-only module `FicusWasmHostTest` (WEB-http, DOM and FFI-e2 add kernels and `hosts` handlers).

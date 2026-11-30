@@ -16,17 +16,44 @@
  * fic_wasm_start from inside any export are refused (FIC_E_INVALID).
  */
 #define FIC_WASM_REACTOR 1                 /* WEB-misc: Time.here and getZoneName ask the host (Ficus.Mono.WebMisc.patchZone) */
+/* W2b: two more renames, again without changing the program's text (runtime/fic_wasm_host.h):
+ *   - fic_sched_bind_async, the entry of the bindings that wait (Process.sleep; kill and Concurrent cancel through it with NULL):
+ *     its calls go to fic_wasm_bind_async, which takes the host bindings and passes the others on; its declaration and definition keep
+ *     the native body as fic_sched_bind_async_native. The two are told apart by the first token of the first argument (pasted): the
+ *     definition's is the type `fic_proc`, a call's is the variable `p` or `q` (an unknown name fails to compile: add it here).
+ *   - with the event loop (FIC_WASM_LOOP, from WasmReactor.hasLoop): the call `fic_init();` that starts fic_main jumps, when
+ *     fic_wasm_stop calls fic_main a second time, to a label right after the parked loop, so fic_main runs its own native teardown
+ *     (fic_platform_teardown, the globals, fic_shutdown with FIC_STATS and FIC_DROP_ALL). C99 allows the jump over the
+ *     initialisations (no variable length array is crossed).
+ */
+#define fic_sched_bind_async(x, y) FIC_WBA_##x, y)
+#define FIC_WBA_fic_proc fic_sched_bind_async_native(fic_proc
+#define FIC_WBA_p fic_wasm_bind_async(p
+#define FIC_WBA_q fic_wasm_bind_async(q
+static void fic_wasm_bind_async(void *p, void *b);
+static int fic_wasm_stopping;
 #define main fic_wasm_command_main
 #define FIC_HOST_MAIN fic_wasm_host_main
 #define fic_sched_run(x) fic_sched_run_##x
 #define fic_sched_run_void fic_wasm_command_loop(void)
-#define fic_sched_run_ return fic_wasm_parked()
+#if FIC_WASM_LOOP
+#  define fic_sched_run_ return fic_wasm_parked(); fic_wasm_tail: (void)0
+#  define fic_init(x) fic_init_##x
+#  define fic_init_void fic_wasm_init_real(void)
+#  define fic_init_ if (fic_wasm_stopping) goto fic_wasm_tail; fic_wasm_init_real()
+#else
+#  define fic_sched_run_ return fic_wasm_parked()
+#endif
 static int fic_wasm_parked(void) { return 0; }
 #include FIC_WASM_PROGRAM
 #undef main
 #undef fic_sched_run
 #undef fic_sched_run_void
 #undef fic_sched_run_
+#undef fic_init
+#undef fic_init_void
+#undef fic_init_
+#undef fic_sched_bind_async
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,8 +66,20 @@ enum { FIC_OK = 0, FIC_E_NO_PORT = -1, FIC_E_DECODE = -2, FIC_E_INVALID = -3, FI
 #define FIC_WASM_EXPORT(n) __attribute__((export_name(n)))
 #define FIC_WASM_IMPORT(n) __attribute__((import_module("ficus"), import_name(n)))
 
-/* an outgoing port delivered a value: JSON text (UTF-8) of n bytes at p, valid for the call only */
-FIC_WASM_IMPORT("port_out") void fic_host_port_out(int port, const char *p, size_t n);
+/* an outgoing port delivered a value: JSON text (UTF-8) of n bytes at p, and natt attachments at att (W3: the numeric Vectors of the
+   payload, triples of 32 bit words (elem, data, length) for the placeholders "\udfffK" of the text), all valid for the call only */
+FIC_WASM_IMPORT("port_out") void fic_host_port_out(int port, const char *p, size_t n, const uint32_t *att, size_t natt);
+
+typedef struct fic_wasm_atts { uint32_t *a; size_t n, cap; } fic_wasm_atts;   /* W3 attachments: (elem, data, length) triples */
+#ifdef FIC_PORTS_API_H
+static char *fic_wasm_json_out(fic_hv v, size_t *n, fic_wasm_atts *t);  /* runtime/fic_wasm_vec.c, embedded after this file */
+#define FIC_WASM_DESC(i) fic_port_descs[i]
+#else
+#define FIC_WASM_DESC(i) ""
+#endif
+#if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
+static int fic_wasm_send_vectors(int port, const char *json, size_t n, fic_hv *hs, size_t nh);
+#endif
 
 static int fic_wasm_depth;                 /* exports in progress (nesting through outgoing callbacks) */
 static int fic_wasm_started;
@@ -105,10 +144,12 @@ static int fic_wasm_app_rc;
 
 static void fic_wasm_out(void *env, fic_hv v) {
   size_t n;
-  char *j = fic_hv_to_json(v, &n);
+  struct fic_wasm_atts t = { NULL, 0, 0 };
+  char *j = fic_wasm_json_out(v, &n, &t);
   fflush(stdout);                                                   /* Debug.log text before the port message */
-  fic_host_port_out((int)(intptr_t)env, j, n);
+  fic_host_port_out((int)(intptr_t)env, j, n, t.a, t.n);
   free(j);
+  free(t.a);
 }
 
 /* fic_main's host entry: fic_app_start with the host's flags, then the shim's one subscriber on each outgoing port */
@@ -124,20 +165,22 @@ int fic_wasm_host_main(void) {
 }
 #endif
 
-/* the ports as JSON: [[id, "name", "in" | "out"], ...] in the manager table's order (valid after fic_wasm_start) */
+/* the ports as JSON: [[id, "name", "in" | "out", desc], ...] in the manager table's order (valid after fic_wasm_start); desc is the
+   type description of an incoming port's payload (runtime/fic_ports.h fic_pd_explain; letters, digits, '_', ':' and '='), else null */
 FIC_WASM_EXPORT("fic_wasm_ports") const char *fic_wasm_ports(void) {
   static char *text;
 #ifdef FIC_SCHED_H
   size_t cap = 3, n = 0; int i;
   if (text != NULL) return text;
-  for (i = 0; i < fic_nmgr; i++) cap += strlen(fic_mgrs[i].name) + 32;
+  for (i = 0; i < fic_nmgr; i++) cap += strlen(fic_mgrs[i].name) + 32 + (fic_mgrs[i].kind == FIC_MGR_PORT_IN ? strlen(FIC_WASM_DESC(i)) : 0);
   text = (char *)malloc(cap);
   if (text == NULL) abort();
   text[n++] = '[';
   for (i = 0; i < fic_nmgr; i++) {
     int k = fic_mgrs[i].kind;
     if (k != FIC_MGR_PORT_OUT && k != FIC_MGR_PORT_IN) continue;
-    n += (size_t)sprintf(text + n, "%s[%d,\"%s\",\"%s\"]", n > 1 ? "," : "", i, fic_mgrs[i].name, k == FIC_MGR_PORT_OUT ? "out" : "in");
+    n += (size_t)sprintf(text + n, "%s[%d,\"%s\",\"%s\",%s%s%s]", n > 1 ? "," : "", i, fic_mgrs[i].name, k == FIC_MGR_PORT_OUT ? "out" : "in",
+                         k == FIC_MGR_PORT_IN ? "\"" : "", k == FIC_MGR_PORT_IN ? FIC_WASM_DESC(i) : "null", k == FIC_MGR_PORT_IN ? "\"" : "");
   }
   text[n++] = ']'; text[n] = 0;
 #else
@@ -183,20 +226,27 @@ FIC_WASM_EXPORT("fic_wasm_tick") double fic_wasm_tick(void) {
   return fic_wasm_next();
 }
 
-/* sends the JSON text of n bytes at json to the incoming port `port` (an id of fic_wasm_ports); may run nested */
-FIC_WASM_EXPORT("fic_wasm_send") double fic_wasm_send(int port, const char *json, size_t n) {
+/* sends the JSON text of n bytes at json to the incoming port `port` (an id of fic_wasm_ports); may run nested. W3: hs[0..nh) are the
+   vectors of fic_wasm_vector_alloc for the placeholders of the text (consumed, also on failure; runtime/fic_wasm_vec.c) */
+FIC_WASM_EXPORT("fic_wasm_send") double fic_wasm_send(int port, const char *json, size_t n, void **hs, size_t nh) {
 #if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
   int rc;
-  if (!fic_wasm_started) return fic_wasm_fail(FIC_E_INVALID, "fic_wasm_send: the program has not started");
-  if (port < 0 || port >= fic_nmgr || fic_mgrs[port].kind != FIC_MGR_PORT_IN) return fic_wasm_fail(FIC_E_NO_PORT, "fic_wasm_send: no such incoming port");
+  size_t k;
+  if (!fic_wasm_started || port < 0 || port >= fic_nmgr || fic_mgrs[port].kind != FIC_MGR_PORT_IN) {
+    for (k = 0; k < nh; k++) fic_hv_release((fic_hv)hs[k]);
+    if (!fic_wasm_started) return fic_wasm_fail(FIC_E_INVALID, "fic_wasm_send: the program has not started");
+    return fic_wasm_fail(FIC_E_NO_PORT, "fic_wasm_send: no such incoming port");
+  }
   fic_wasm_depth++;
-  rc = fic_port_send_json(fic_mgrs[port].name, json, n);
+  rc = nh == 0 ? fic_port_send_json(fic_mgrs[port].name, json, n) : fic_wasm_send_vectors(port, json, n, (fic_hv *)hs, nh);
   fic_wasm_depth--;
   fflush(stdout);
   if (rc != FIC_OK) return fic_wasm_fail(rc, fic_port_error());
   return fic_wasm_next();
 #else
-  (void)port; (void)json; (void)n;
+  (void)port; (void)json; (void)n; (void)hs; (void)nh;
   return fic_wasm_fail(FIC_E_NO_PORT, "fic_wasm_send: the program has no incoming port");
 #endif
 }
+
+/* W2b: runtime/fic_wasm_host.h follows (WasmReactor appends it): the host bindings, fic_wasm_complete, fic_wasm_stop */

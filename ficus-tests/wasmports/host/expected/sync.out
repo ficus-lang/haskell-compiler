@@ -1,0 +1,4 @@
+host: synchronous answer: refused -3 (fic_wasm_complete: called inside a drain (a host answers from a later task, never synchronously))
+one: Ok "later"
+done: sync
+stop: 0

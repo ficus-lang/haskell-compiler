@@ -1,0 +1,61 @@
+module Main exposing (main)
+
+-- JS-c3 benchmark (docs/JS-VECTOR-DESIGN.md section 6): a byte buffer. 1e6 `push` of a `Word8`, a `foldl` checksum, the buffer cut
+-- into chunks by `slice` and joined again by `append`; prints the length and both checksums. Baseline:
+-- ficus-tools/jsvec/baselines/bytes.js.
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+size : Int
+size =
+    1000000
+
+
+chunk : Int
+chunk =
+    4096
+
+
+build : Int -> Vector Word8 -> Vector Word8
+build i v =
+    if i >= size then
+        v
+
+    else
+        build (i + 1) (Vector.push (Word8.fromInt (i * 7 + i // 3)) v)
+
+
+checksum : Vector Word8 -> Int
+checksum v =
+    Vector.foldl (\x acc -> modBy 1000000007 (acc * 31 + Word8.toInt x)) 0 v
+
+
+rejoin : Int -> Vector Word8 -> Vector Word8 -> Vector Word8
+rejoin start v acc =
+    if start >= Vector.length v then
+        acc
+
+    else
+        rejoin (start + chunk) v (Vector.append acc (Vector.slice start (min (Vector.length v) (start + chunk)) v))
+
+
+report : () -> String
+report _ =
+    let
+        v =
+            build 0 Vector.empty
+
+        w =
+            rejoin 0 v Vector.empty
+    in
+    String.fromInt (Vector.length w) ++ " " ++ String.fromInt (checksum v) ++ " " ++ String.fromInt (checksum w)
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Task.succeed () |> Task.andThen (\_ -> Console.printLine (report ())) |> Task.map (\_ -> 0))

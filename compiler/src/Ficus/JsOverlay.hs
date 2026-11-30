@@ -19,6 +19,7 @@ module Ficus.JsOverlay
 import qualified Data.Map as Map
 
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.JsPorts as JsPorts
 import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Io as Io
@@ -113,6 +114,8 @@ sized m top members =
         ++ [ (m ++ "$$" ++ k, Runtime ("_FicSized_" ++ m ++ "." ++ k)) | k <- members ]
         -- `compare` gives an Order: Basics.compare (`_Utils_compare`) orders numbers as C does (a NaN is GT)
         ++ [ (m ++ "$$compare", Alias "elm/core" "Basics" "compare") ]
+        -- (JS-c3) the port decoder (Ficus.JsPorts, runtime/fic_ports_fic.js)
+        ++ [ (k, RuntimeWith cs e) | (k, cs, e) <- JsPorts.sizedKernels m ]
     }
 
 
@@ -201,7 +204,7 @@ vector =
     , joRuntimeId = rid
     , joRuntime = rt
     , joBefore = before
-    , joKernels = [ (k, if null cs then Runtime e else RuntimeWith cs e) | (k, cs, e) <- ks ]
+    , joKernels = [ (k, if null cs then Runtime e else RuntimeWith cs e) | (k, cs, e) <- ks ++ JsPorts.vectorKernels ]
     }
 
 -- IO-a (docs/IO-DESIGN.md IO-D14): the runtime owned modules Cli and Console (overlay/Cli.fic, overlay/Console.fic); their externs are

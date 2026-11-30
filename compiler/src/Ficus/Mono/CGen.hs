@@ -45,6 +45,7 @@ import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (MgrEntry(..), Slot(..), MapPairs(..), managerSlots, mapPairs, mapCloneAt, pairIndex, mgrIndex)
 import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concRuntime, concTypeNames, concUsed, patchSched)
+import Ficus.Mono.WasmHost (hostRuntime, hostTaskKernelId, hostUsed)
 import Ficus.Mono.Class
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Free (captures, refClass)
@@ -203,6 +204,7 @@ generateWith order rcMode program =
                     ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
+                                          ++ (if hostUsed body then hostRuntime ++ "\n" else "")     -- W2b: the host binding
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
@@ -2004,6 +2006,8 @@ effectCall info name key args =
     ("elm/core:Concurrent.receive", [_]) -> call "fic_conc_receive"
     ("elm/core:Concurrent.await", [_]) -> call "fic_conc_await"
     ("elm/core:Concurrent.kill", [_]) -> call "fic_conc_kill"
+    -- W2b: the host binding of the test-only module FicusWasmHostTest (runtime/fic_host_task.h; Ficus.Mono.WasmHost)
+    (n, [_, _]) | n == hostTaskKernelId -> call "fic_host_task"
     -- T1a-2: receiveWithin (its result, a Maybe, is a reference), channels and the effect manager
     ("elm/core:Concurrent.receiveWithinRaw", [_, _, _, n])
       | abiClass (mRep n) /= CRef -> Just (failWith "internal: Concurrent: the result of receiveWithin is not a reference")

@@ -3,6 +3,7 @@ module WasmReactor
   ( isReactorOutput
   , wasmPathFor
   , glueText
+  , hasLoop
   , shimText
   )
   where
@@ -11,6 +12,7 @@ module WasmReactor
 -- drives it through the exports of runtime/fic_wasm_reactor.c) and NAME.mjs, the JavaScript shim that presents Elm's `app.ports`
 -- (runtime/fic_wasm_shim.js). The program's C is the one every target gets; the reactor unit includes it by name.
 
+import qualified Data.ByteString.Char8 as BS
 import qualified Data.List as List
 import qualified System.FilePath as FP
 
@@ -31,7 +33,7 @@ wasmPathFor out =
 
 reactorC :: String
 reactorC =
-  $(embedFiles [ "runtime/fic_wasm_reactor.c" ])
+  $(embedFiles [ "runtime/fic_wasm_reactor.c", "runtime/fic_wasm_vec.c" ]) ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_host.h" ])
 
 
 shimJs :: String
@@ -39,12 +41,20 @@ shimJs =
   $(embedFiles [ "runtime/fic_wasm_shim.js" ])
 
 
--- | the reactor unit for the program's C file `cFile` (the unit is written beside it, so the include is by file name)
-glueText :: FilePath -> String
-glueText cFile =
-  "#define FIC_WASM_PROGRAM \"" ++ concatMap esc (FP.takeFileName cFile) ++ "\"\n" ++ reactorC
+-- | the reactor unit for the program's C file `cFile` (the unit is written beside it, so the include is by file name); `loop`: the
+-- program's fic_main runs the event loop (W2b: then the reactor can reach the native teardown after it, export fic_wasm_stop)
+glueText :: FilePath -> Bool -> String
+glueText cFile loop =
+  "#define FIC_WASM_PROGRAM \"" ++ concatMap esc (FP.takeFileName cFile) ++ "\"\n"
+  ++ "#define FIC_WASM_LOOP " ++ (if loop then "1" else "0") ++ "\n" ++ reactorC
   where
     esc c = if c == '"' || c == '\\' then ['\\', c] else [c]
+
+
+-- | does the program's C run the event loop (the call `fic_sched_run();` of fic_main)?
+hasLoop :: FilePath -> IO Bool
+hasLoop cFile =
+  BS.isInfixOf (BS.pack "  fic_sched_run();") <$> BS.readFile cFile
 
 
 -- | the shim for the module `wasmFile` (by file name, beside it) of the program whose main module is `moduleName`
