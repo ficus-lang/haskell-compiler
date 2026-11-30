@@ -1,7 +1,7 @@
 /* Debug.toString of a String: quoted, with Elm's escapes */
 static fic_ref fic_show_string(fic_ref s) {
   int64_t i, n = FIC_STR(s)->len, o = 0;
-  char *buf = (char *)malloc((size_t)(n * 2 + 3));
+  char *buf = (char *)malloc(fic_size(n, 2, 3));
   fic_ref r;
   buf[o++] = '"';
   for (i = 0; i < n; i++) {
@@ -40,7 +40,7 @@ static void fic_sb_init(fic_sb *b) { b->cap = 64; b->n = 0; b->p = (char *)mallo
 static void fic_sb_putn(fic_sb *b, const char *s, int64_t k) {
   if (b->n + k > b->cap) {
     while (b->n + k > b->cap) b->cap *= 2;
-    b->p = (char *)realloc(b->p, (size_t)b->cap);
+    b->p = (char *)realloc(b->p, fic_size(b->cap, 1, 0));
     if (b->p == NULL) abort();
   }
   memcpy(b->p + b->n, s, (size_t)k);

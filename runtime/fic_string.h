@@ -19,7 +19,7 @@ static fic_ref fic_str_new_cps(const char *p, int64_t n, int64_t cps) {
 
 static fic_ref fic_str_append(fic_ref a, fic_ref b) {
   int64_t la = FIC_STR(a)->len, lb = FIC_STR(b)->len;
-  fic_string *s = (fic_string *)fic_alloc(sizeof(fic_string) + (size_t)(la + lb) + 1, FIC_TAG_STRING, 0);
+  fic_string *s = (fic_string *)fic_alloc(fic_size(la + lb, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
   s->len = la + lb;
   s->cps = FIC_STR(a)->cps + FIC_STR(b)->cps;
   memcpy(s->data, FIC_STR(a)->data, (size_t)la);

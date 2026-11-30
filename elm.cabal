@@ -215,6 +215,7 @@ executable ficus
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
+        Ficus.JsVector
         Ficus.Mono.Layout
         Ficus.Mono.Free
         Ficus.Mono.Reuse

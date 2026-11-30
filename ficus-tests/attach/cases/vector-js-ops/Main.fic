@@ -1,0 +1,83 @@
+module Main exposing (main)
+
+import Vector exposing (Vector)
+
+
+type Shape
+    = Dot
+    | Box Int String
+
+
+v0 : Vector Int
+v0 =
+    Vector.fromList [ 5, 3, 8, 1 ]
+
+
+chain : Int -> Vector Int -> List (Vector Int) -> List (Vector Int)
+chain i v acc =
+    if i >= 300 then
+        v :: acc
+
+    else
+        chain (i + 1) (Vector.set (modBy 4 i) (i * 10) (Vector.push i v)) (v :: acc)
+
+
+lines : List String
+lines =
+    let
+        v1 =
+            Vector.set 1 30 v0
+
+        v2 =
+            Vector.push 9 v0
+
+        v3 =
+            Vector.push 7 v0
+
+        same =
+            Vector.append v1 v1
+
+        versions =
+            chain 0 v0 []
+
+        oldest =
+            List.foldl (\v _ -> v) v0 versions
+
+        traced =
+            Vector.filter (\x -> Debug.log "filter" x > 2) v0
+
+        sorted =
+            Vector.sortWith (\a b -> compare (Debug.log "cmp" b) a) v0
+    in
+    [ Debug.toString ( v0, v1, v2 )
+    , Debug.toString ( v3, same, Vector.isEmpty Vector.empty )
+    , Debug.toString ( Vector.get 2 v1, Vector.get 4 v1, Vector.get -1 v1 )
+    , Debug.toString ( Vector.swap 0 3 v2, Vector.swap 0 9 v2, Vector.update 1 negate v3 )
+    , Debug.toString ( Vector.slice 1 -1 v2, Vector.slice -3 10 v2, Vector.slice 3 1 v2 )
+    , Debug.toString ( Vector.length (List.head versions |> Maybe.withDefault v0), Vector.toList oldest, Vector.length oldest )
+    , Debug.toString ( v0 == Vector.fromList [ 5, 3, 8, 1 ], v1 == v0, Vector.set 1 3 v1 == v0 )
+    , Debug.toString ( Vector.fromList [ v0, v1 ] == Vector.fromList [ Vector.set 1 3 v1, v1 ], Vector.fromList [ v0 ] == Vector.fromList [ v1 ] )
+    , Debug.toString ( Vector.map (\x -> x * 2) v1, Vector.indexedMap Tuple.pair v3 )
+    , Debug.toString ( Vector.foldl (::) [] v2, Vector.foldr (::) [] v2, Vector.toIndexedList v1 )
+    , Debug.toString ( traced, sorted )
+    , Debug.toString ( Vector.sort v2, Vector.sortBy negate v2, Vector.sort (Vector.fromList [ "b", "a", "c" ]) )
+    , Debug.toString ( Vector.initialize 4 (\i -> i * i), Vector.repeat 3 'x', Vector.singleton (Box 2 "two") )
+    , Debug.toString ( Vector.fromList [ Just (Vector.fromList [ Dot ]), Nothing ], Just (Vector.fromList [ 1.5, -0.0 ]) )
+    , Debug.toString ( Vector.withCapacity 10 |> Vector.push 1 |> Vector.push 2, Vector.initialize -2 identity, Vector.repeat 0 1 )
+    , Debug.toString ( { r = Vector.fromList [ ( 1, "a" ) ] } == { r = Vector.fromList [ ( 1, "a" ) ] }, Vector.fromList [ 0 / 0 ] == Vector.fromList [ 0 / 0 ] )
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        List.indexedMap (\i s -> Debug.log (String.fromInt i) s) lines
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
