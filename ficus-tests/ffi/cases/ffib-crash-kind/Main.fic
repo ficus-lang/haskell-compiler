@@ -1,0 +1,17 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Int16 exposing (Int16)
+
+extern "fx_wrong_kind" wrong : Int -> Vector Int16
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.fromInt (Vector.length (wrong 3))) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

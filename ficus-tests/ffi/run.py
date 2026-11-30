@@ -17,7 +17,7 @@ Each case is cases/<id>/ with its modules (Main.fic, ...) and a case.json (optio
 The man-* cases (FFI-a2: the "ficus" object of the manifest, the link of `make --output=NAME` / `run`, `<c>.ffi.json`, the
 round trip of `install`, the GMP trial on gcc and tcc) are tables in manifest.py.
 """
-import argparse, json, os, shutil, subprocess, sys, tempfile
+import argparse, json, os, resource, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,10 +32,12 @@ CC = os.environ.get("CC", "gcc")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
 
 
-def setup(src, dst):
+def setup(src, dst, deps=()):
     os.makedirs(dst)
     shutil.copytree(src, os.path.join(dst, "src"), ignore=shutil.ignore_patterns("case.json", "*.md", "expected.out", "expected.err"))
-    json.dump(attach.elm_json([]), open(os.path.join(dst, "elm.json"), "w"))
+    ej = attach.elm_json(list(deps))     # FFI-b: "deps" of case.json (a direct dependency is not also indirect)
+    for name in ej["dependencies"]["direct"]: ej["dependencies"]["indirect"].pop(name, None)
+    json.dump(ej, open(os.path.join(dst, "elm.json"), "w"))
 
 
 def main_file(d):
@@ -74,7 +76,7 @@ def one(cid, elm, verbose):
     env = dict(os.environ, ELM_HOME=home)
     res = []
     try:
-        d = os.path.join(work, "p"); setup(src, d)
+        d = os.path.join(work, "p"); setup(src, d, spec.get("deps", ()))
         main = main_file(d)
         if kind == "elm-same":
             _, ours = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
@@ -117,7 +119,9 @@ def one(cid, elm, verbose):
                 if b.returncode != 0: failed = b.stderr[-800:]; break
             if failed: res.append("%s CC-FAIL %s" % (mode, failed)); continue
             renv = dict(os.environ, ASAN_OPTIONS="detect_leaks=0") if want_exit != 0 else None
-            r = subprocess.run([exe], capture_output=True, text=True, timeout=120, env=renv)
+            # FFI-b: --no-rc never frees (an update copies): cap its address space so a runaway case fails, not the machine
+            cap = (lambda: resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))) if mode == "--no-rc" else None
+            r = subprocess.run([exe], capture_output=True, text=True, timeout=120, env=renv, preexec_fn=cap)
             bad = []
             if r.returncode != want_exit: bad.append("exit %d (expected %d)" % (r.returncode, want_exit))
             if r.stdout != exp: bad.append("OUTPUT DIFFERS")

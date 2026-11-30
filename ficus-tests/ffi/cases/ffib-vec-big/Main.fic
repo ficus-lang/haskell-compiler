@@ -8,6 +8,8 @@ import Word8 exposing (Word8)
 extern "fx_u8_sum" sumU8 : Vector Word8 -> Int
 extern "fx_u8_rev" revU8 : Vector Word8 -> Vector Word8
 extern "fx_i16_neg" negI16 : Vector Int16 -> Vector Int16
+extern "fx_vmk_u8" mkU8 : Int -> Vector Word8
+extern "fx_vmk_i16" mkI16 : Int -> Vector Int16
 
 
 n : Int
@@ -15,9 +17,10 @@ n =
     1000000
 
 
+-- built by C: a Vector.initialize of this size copies on every push with --no-rc (quadratic memory)
 big : Vector Word8
 big =
-    Vector.initialize n (\i -> Word8.fromInt (i * 7 + i // 256))
+    mkU8 n
 
 
 at : Int -> Vector Word8 -> String
@@ -30,7 +33,7 @@ lines =
     let
         r = revU8 big
         rr = revU8 r
-        w = negI16 (Vector.initialize 70000 (\i -> Int16.fromInt (i - 35000)))
+        w = negI16 (mkI16 70000)
     in
     [ String.fromInt (sumU8 big)
     , String.fromInt (sumU8 r)

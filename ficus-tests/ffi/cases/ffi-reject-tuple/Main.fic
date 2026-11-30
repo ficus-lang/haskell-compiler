@@ -3,7 +3,7 @@ module Main exposing (main)
 import Platform
 
 
-extern "fx_pair" pair : Int -> ( Int, Int )
+extern "fx_pair" pair : ( Int, Int ) -> Int
 
 
 boolS : Bool -> String
@@ -17,7 +17,7 @@ boolS b =
 
 lines : List String
 lines =
-    [ String.fromInt (Tuple.first (pair 1))
+    [ String.fromInt (pair ( 1, 2 ))
     ]
 
 
