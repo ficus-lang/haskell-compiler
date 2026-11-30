@@ -5,6 +5,8 @@ Rule (decision of rev 176, amending rev 128 and A2): the members of a type are v
 exported; `(..)` controls only the constructors.  Every case exists twice: `g70-open-*` (Finance exports `Money(..)`)
 and `g70-opaque-*` (Finance exports `Money`).  Run from this directory: python3 g70gen.py [--write]"""
 import json, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -160,7 +162,7 @@ def write(cid, desc, files, out):
     d = os.path.join(HERE, "cases", cid)
     os.makedirs(d, exist_ok=True)
     for name, text in files.items():
-        open(os.path.join(d, name), "w").write(text)
+        open(os.path.join(d, ficsource.file_name(name, text)), "w").write(text)
     json.dump({"desc": desc}, open(os.path.join(d, "case.json"), "w"), indent=1)
     if out is not None:
         open(os.path.join(d, "expected.out"), "w").write(out)

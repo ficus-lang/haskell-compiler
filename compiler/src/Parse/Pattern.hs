@@ -14,6 +14,7 @@ import GHC.Prim
 import qualified AST.Source as Src
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Variable as Var
+import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Keyword as Keyword
 import qualified Parse.Number as Number
 import qualified Parse.Space as Space
@@ -59,6 +60,7 @@ termHelp start =
               Var.Qualified h n -> Src.PCtorQual region h n []
     ,
       -- a negative literal, `-1` (Ficus, syntax track E1): an Int pattern
+      ElmStrict.ficusOnly E.PStart $     -- (fix/elm-strict) not in the Elm mode
       do  negativeStart
           number <- Number.number E.PStart E.PNumber
           end <- getPosition
@@ -120,13 +122,13 @@ negativeStart =
 
 wildcard :: Parser E.Pattern ()
 wildcard =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if eqAddr pos end || neIndex pos 0# 0x5F#Word8 {- _ -}
     then eerr cur E.PStart
     else
       let
         !newPos = plusAddr# pos 1#
-        !(# _, badOffset #) = chompInners newPos end
+        !(# badPos, badOffset #) = chompInners newPos end
       in
       case badOffset of
         0#Word64 ->
@@ -135,8 +137,12 @@ wildcard =
 
         _ ->
           -- Ficus (track E4): `_b_` is a variable with a leading underscore (read by Var.lower), not a
-          -- wildcard followed by letters
-          eerr cur E.PStart
+          -- wildcard followed by letters; (fix/elm-strict) Elm's error in the Elm mode
+          do  elm <- ElmStrict.isStrict
+              if elm
+                then do  name <- N.fromAddr pos badPos
+                         cerr cur (E.PWildcardNotVar name badOffset)
+                else eerr cur E.PStart
 
 
 chompInners :: Addr# -> Addr# -> (# Addr#, Word64# #)

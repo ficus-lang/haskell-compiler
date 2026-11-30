@@ -16,6 +16,7 @@ import GHC.Prim
 import GHC.Word (Word8(..))
 
 import qualified AST.Prim.Variable as Var
+import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.NumberUnderscore as NU
 import qualified Elm.Float as EF
 import Parse.Primitives (Parser, Cursor, ltAddr, notLtAddr, slide)
@@ -74,28 +75,38 @@ number toExpectation toError =
             isTrue# (eqWord8# w 0x30#Word8)
             && ltAddr (plusAddr# pos 1#) end
             && isTrue# (eqWord8# (indexWord8OffAddr# (plusAddr# pos 1#) 0#) 0x62#Word8 {-b-})
-        in
-        if binaryStart then underscored else
-        case outcome of
-          Err newPos problem
-            | underscoreAt newPos -> underscored
-            | otherwise ->
-                do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
-                    cerr newCur (toError problem)
+          -- (fix/elm-strict) in the Elm mode the literal is read as Elm reads it: no binary literal, no underscores
+          ficus orElm =
+            do  elm <- ElmStrict.isStrict
+                if elm then orElm else underscored
 
-          OkInt newPos n ->
-            do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
-                let !integer = Int n
-                let !newState = P.State newPos end indent newCur
-                cok integer newState
+          elmOutcome =
+            case outcome of
+              Err newPos problem
+                | underscoreAt newPos -> ficus (errAt newPos problem)
+                | otherwise -> errAt newPos problem
 
-          OkFloat newPos
-            | underscoreAt newPos -> underscored
-            | otherwise ->
+              OkInt newPos n ->
                 do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
+                    let !integer = Int n
                     let !newState = P.State newPos end indent newCur
-                    float <- EF.fromAddr pos newPos
-                    cok (Float float) newState
+                    cok integer newState
+
+              OkFloat newPos
+                | underscoreAt newPos -> ficus (floatAt newPos)
+                | otherwise -> floatAt newPos
+
+          errAt newPos problem =
+            do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
+                cerr newCur (toError problem)
+
+          floatAt newPos =
+            do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
+                let !newState = P.State newPos end indent newCur
+                float <- EF.fromAddr pos newPos
+                cok (Float float) newState
+        in
+        if binaryStart then ficus elmOutcome else elmOutcome
 
 
 

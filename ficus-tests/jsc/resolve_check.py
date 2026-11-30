@@ -18,6 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "attach"))
 import jsd1, jsd2, jsd3                                                     # noqa: E402
+sys.path.insert(0, os.path.join(HERE, ".."))
+import ficsource                                                         # noqa: E402  (fix/elm-strict)
 from run import root                                                        # noqa: E402
 
 ATTACH = os.path.join(HERE, "..", "attach")
@@ -36,7 +38,8 @@ def programs(only):
     out = []
     for name, mk in jsd1.cases() + jsd2.cases() + jsd3.cases():
         src, _ = mk()
-        out.append((name, src, "Main.elm", []))
+        src = ficsource.rename(src if isinstance(src, dict) else {"Main.elm": src})     # fix/elm-strict
+        out.append((name, src, ficsource.main_of(src), []))
     for line in open(os.path.join(ATTACH, "expected.tsv")):
         f = line.rstrip("\n").split("\t")
         if len(f) < 2 or f[0].startswith("#") or f[1] != "RUN": continue
@@ -44,11 +47,11 @@ def programs(only):
         files = {}
         for dirpath, _, names in os.walk(d):
             for n in names:
-                if n.endswith(".elm"): files[os.path.relpath(os.path.join(dirpath, n), d)] = open(os.path.join(dirpath, n)).read()
+                if n.endswith((".elm", ".fic")): files[os.path.relpath(os.path.join(dirpath, n), d)] = open(os.path.join(dirpath, n)).read()
         if not any("has " in t for t in files.values()): continue
         meta = json.load(open(os.path.join(d, "case.json"))) if os.path.exists(os.path.join(d, "case.json")) else {}
         if meta.get("c_only") or meta.get("deps"): continue
-        out.append(("attach:" + f[0], files, meta.get("main", "Main.elm"), meta.get("deps", [])))
+        out.append(("attach:" + f[0], files, meta.get("main", ficsource.main_of(files)), meta.get("deps", [])))
     if only:
         want = set(only.split(","))
         out = [p for p in out if p[0] in want]

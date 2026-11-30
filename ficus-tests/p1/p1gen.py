@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """p1gen.py -- writes cases/<id>/Main.elm for the P1 cases (plain Elm: each is its own twin).  python3 ficus-tests/p1/p1gen.py"""
 import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -329,7 +332,8 @@ lines =
 
 def write(d, body):
     os.makedirs(d, exist_ok=True)
-    open(os.path.join(d, "Main.elm"), "w").write("module Main exposing (main)\n\n" + body.strip("\n") + "\n" + TAIL)
+    text = "module Main exposing (main)\n\n" + body.strip("\n") + "\n" + TAIL
+    open(os.path.join(d, ficsource.file_name("Main.elm", text)), "w").write(text)
 
 
 def main():

@@ -33,6 +33,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.Variable as Var
 import Parse.Primitives (Parser, Cursor, eqIndex, eqAddr, ltAddr, slide)
 import qualified Parse.Primitives as P
+import qualified Parse.ElmStrict as ElmStrict
 
 
 
@@ -65,9 +66,11 @@ lower fromAddr toError =
       if isKeyword pos newPos
       then eerr cur toError
       else
-        do  let !newState = P.State newPos end indent newCur
-            !name <- fromAddr pos newPos
-            cok name newState
+        do  refused <- refusedUnderscore pos end      -- (fix/elm-strict)
+            if refused then eerr cur toError else
+              do  let !newState = P.State newPos end indent newCur
+                  !name <- fromAddr pos newPos
+                  cok name newState
 
 
 
@@ -161,17 +164,18 @@ foreignUpperHelp pos end cur
 foreignAlpha :: (Cursor -> x) -> Parser x Src.Expr_
 foreignAlpha toError =
   P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+    do
+    refused <- refusedUnderscore pos end      -- (fix/elm-strict)
     let
-      !(# lowerPos, lowerCur #) = chompLowerVar pos end cur
-    in
+      !(# lowerPos, lowerCur #) = if refused then (# pos, cur #) else chompLowerVar pos end cur
     if ltAddr pos lowerPos
-    then
+     then
       if isKeyword pos lowerPos
       then eerr cur toError
       else
         do  !name <- N.fromAddr pos lowerPos
             cok (Src.Var Src.LowVar name) (P.State lowerPos end indent lowerCur)
-    else
+     else
       let
         !(# upperPos, upperCur #) = chompUpperVar pos end cur
       in
@@ -182,16 +186,17 @@ foreignAlpha toError =
     loop moduleStart prevStart prevEnd end indent cur cok =
       if isDot prevEnd end
       then
+        do
+        let !pos = plusAddr# prevEnd 1#
+        refused <- refusedUnderscore pos end      -- (fix/elm-strict)
         let
-          !pos = plusAddr# prevEnd 1#
-          !(# lowerPos, lowerCur #) = chompLowerVar pos end (slide cur 1#Word64)
-        in
+          !(# lowerPos, lowerCur #) = if refused then (# pos, slide cur 1#Word64 #) else chompLowerVar pos end (slide cur 1#Word64)
         if ltAddr pos lowerPos
-        then
+         then
           do  !home <- Module.prefixFromAddr moduleStart prevEnd
               !name <- N.fromAddr pos lowerPos
               cok (Src.VarQual Src.LowVar home name) (P.State lowerPos end indent lowerCur)
-        else
+         else
           let
             !(# upperPos, upperCur #) = chompUpperVar pos end (slide cur 1#Word64)
           in
@@ -264,6 +269,12 @@ chompLowerVar pos end cur =
     else (# pos, cur #)
   else
     (# pos, cur #)
+
+
+-- Ficus (fix/elm-strict): in the Elm mode a name does not start with an underscore (Elm reads no name there)
+refusedUnderscore :: Addr# -> Addr# -> IO Bool
+refusedUnderscore pos end =
+  if ltAddr pos end && eqIndex pos 0# 0x5F#Word8 {-_-} then ElmStrict.isStrict else return False
 
 
 -- Ficus (track E4): a name may start with an underscore when a letter, digit or underscore follows,

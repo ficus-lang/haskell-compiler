@@ -191,12 +191,12 @@ def run_seed(seed, elm, home, cc, keep):
     work = tempfile.mkdtemp(prefix="szfuzz-", dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
     try:
         os.makedirs(os.path.join(work, "src"))
-        open(os.path.join(work, "src", "Main.elm"), "w").write(src)
+        open(os.path.join(work, "src", "Main.fic"), "w").write(src)
         json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
                    "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}}, "test-dependencies": {"direct": {}, "indirect": {}}},
                   open(os.path.join(work, "elm.json"), "w"))
         env = dict(os.environ, ELM_HOME=home)
-        p = subprocess.run([elm, "make", "src/Main.elm", "--output=x.c", "--no-rc"], cwd=work, env=env, capture_output=True, text=True)
+        p = subprocess.run([elm, "make", "src/Main.fic", "--output=x.c", "--no-rc"], cwd=work, env=env, capture_output=True, text=True)
         if p.returncode != 0: return seed, "compile failed: " + (p.stdout + p.stderr)[-600:], work
         b = subprocess.run([cc, "-std=c99", "-w", "-ffp-contract=off", "-O1", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=work, capture_output=True, text=True)
         if b.returncode != 0: return seed, "cc failed: " + b.stderr[-600:], work

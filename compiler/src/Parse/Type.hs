@@ -15,6 +15,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as T
 import Parse.Primitives (Parser, addLocation, addEnd, getPosition, inContext, specialize, oneOf, oneOfWithFallback, word1, word2)
+import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Space as Space
 import qualified Parse.Variable as Var
 import qualified Reporting.Annotation as A
@@ -58,6 +59,7 @@ term =
               ]
         ,
           -- lists: `[a]` is `List a` (Ficus, syntax track E2)
+          ElmStrict.ficusOnly E.TStart $     -- (fix/elm-strict) not in the Elm mode
           inContext E.TList (word1 0x5B#Word8 {-[-} E.TStart) $
             do  Space.chompAndCheckIndent E.TListSpace E.TListIndentType
                 (tipe, end) <- specialize E.TListType expression

@@ -13,6 +13,8 @@ The expected output of a RUN case is never written by hand: it is the output of 
 The converted cases (section 3 of the note: rejections that now run) keep their sources; only their twin and their row
 are here.  For the g71-* ones, g71expect.py holds the same outputs (its A5a block); --expect says when they disagree."""
 import argparse, contextlib, io, json, os, shutil, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases")
@@ -186,7 +188,7 @@ CASES_CONVERTED = {
 def twin_files(cid, twin):
     kind, files = twin
     if files.get("edit") is not None:       # the case's own sources with textual edits (the requirement written out)
-        src = open(os.path.join(CASES, cid, "Main.elm"), encoding="utf-8").read()
+        src = open(os.path.join(CASES, cid, ficsource.main_of(os.listdir(os.path.join(CASES, cid)))), encoding="utf-8").read()
         for old, new in files["edit"]:
             if old not in src: raise SystemExit("twin %s: %r not in Main.elm" % (cid, old))
             src = src.replace(old, new, 1)
@@ -201,7 +203,7 @@ def put_twin(cid, twin):
     kind, files = twin_files(cid, twin)
     open(os.path.join(td, "kind"), "w").write(kind + "\n")
     for fn, src in files.items():
-        open(os.path.join(td, fn), "w", encoding="utf-8").write(src)
+        open(os.path.join(td, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
 
 
 def write():
@@ -210,7 +212,7 @@ def write():
         d = os.path.join(CASES, cid)
         os.makedirs(d, exist_ok=True)          # expected.out (written by --expect) stays
         for fn, src in files.items():
-            open(os.path.join(d, fn), "w", encoding="utf-8").write(src)
+            open(os.path.join(d, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
         meta = {"desc": desc}
         if "import Float32" in files.get("Main.elm", ""): meta["c_only"] = True     # the overlay module exists only for the C output
         json.dump(meta, open(os.path.join(d, "case.json"), "w"))
@@ -245,16 +247,16 @@ def run_twin(cid, elm0193, old, home):
     try:
         os.makedirs(os.path.join(work, "src"))
         for fn in os.listdir(td):
-            if fn.endswith(".elm"): shutil.copy(os.path.join(td, fn), os.path.join(work, "src", fn))
+            if fn.endswith((".elm", ".fic")): shutil.copy(os.path.join(td, fn), os.path.join(work, "src", fn))
         json.dump(attach.elm_json([]), open(os.path.join(work, "elm.json"), "w"))
         env = dict(os.environ, ELM_HOME=home)
         if kind == "elm":
-            rc, out = attach.run([elm0193, "make", "src/Main.elm", "--output=out.js"], work, env)
+            rc, out = attach.run([elm0193, "make", "src/" + ficsource.main_of(os.listdir(os.path.join(work, "src"))), "--output=out.js"], work, env)
             if rc != 0: raise SystemExit("twin %s: %s" % (cid, out))
             p = subprocess.run(["node", "-e", "require('./out.js').Elm.Main.init()"], cwd=work, capture_output=True, text=True, timeout=60)
             if p.returncode != 0: raise SystemExit("twin %s: node: %s" % (cid, p.stderr))
             return p.stdout
-        rc, out = attach.run([old, "make", "src/Main.elm", "--output=x.c", "--no-rc"], work, env)
+        rc, out = attach.run([old, "make", "src/" + ficsource.main_of(os.listdir(os.path.join(work, "src"))), "--output=x.c", "--no-rc"], work, env)
         if rc != 0: raise SystemExit("twin %s: %s" % (cid, out))
         b = subprocess.run(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-I", attach.RT, "x.c", "-o", "x", "-lm"], cwd=work, capture_output=True, text=True)
         if b.returncode != 0: raise SystemExit("twin %s: gcc: %s" % (cid, b.stderr))

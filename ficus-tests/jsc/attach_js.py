@@ -76,7 +76,7 @@ def one(case, elm, home):
     src = os.path.join(attach.CASES, case)
     meta = json.load(open(os.path.join(src, "case.json"))) if os.path.exists(os.path.join(src, "case.json")) else {}
     if meta.get("c_only"): return "KNOWN", "c_only (needs the C overlay: Vector in a package)"
-    main = "src/" + meta.get("main", "Main.elm")
+    main = "src/" + attach.main_file(src, meta)
     work = tempfile.mkdtemp(prefix="attachjs-")
     try:
         dst = os.path.join(work, "p"); os.makedirs(dst)

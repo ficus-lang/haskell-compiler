@@ -3,7 +3,7 @@
 
   python3 ficus-tests/a3br/run.py [--elm bin/elmficA3b] [--only a,b] [-v]
 
-Each case is cases/<id>/ with Main.elm (and other modules) and optionally twin/ (a plain Elm program whose output is the
+Each case is cases/<id>/ with Main.fic or Main.elm (and other modules) and optionally twin/ (a plain Elm program whose output is the
 expected one: compiled by bin/elm0193, run by node).  For each case: the Ficus program is compiled to C with --no-rc (gcc -O2)
 and with --rc (gcc -O1, ASan+UBSan, FIC_STATS, FIC_NO_POOL); both outputs must equal the twin's (when there is one) and the
 counted run must end with 0 live objects.  Without a twin the outputs are printed (compile probes, error messages)."""
@@ -38,7 +38,7 @@ def one(cid, elm, home, verbose):
             exp = p.stdout
         d = os.path.join(work, "p"); setup(src, d)
         for mode in ("--no-rc", "--rc"):
-            rc, out = attach.run([elm, "make", "src/Main.elm", "--output=x.c", mode], d, env, limit=300)
+            rc, out = attach.run([elm, "make", "src/" + attach.main_file(src), "--output=x.c", mode], d, env, limit=300)
             if rc != 0:
                 res.append("%s COMPILE-FAIL:\n%s" % (mode, out.strip()[-1500:])); continue
             if mode == "--no-rc":

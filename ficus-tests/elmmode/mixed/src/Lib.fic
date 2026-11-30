@@ -1,0 +1,20 @@
+module Lib exposing (Money(..), total)
+
+import Vector
+
+
+type Money
+    = Money Int
+    where
+        zero : Money
+        zero =
+            Money 0
+
+        add : Money -> Money -> Money
+        add (Money a) (Money b) =
+            Money (a + b)
+
+
+total : List Int -> Money
+total xs =
+    List.foldl (\x m -> Money.add (Money x) m) Money.zero (Vector.toList (Vector.fromList xs))
