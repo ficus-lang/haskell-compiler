@@ -9,6 +9,8 @@ The cases run with the environment of their table (FIC_TIME: the virtual clock, 
 timers on the real clock (one setTimeout per deadline). Covered: timers (Process.sleep, Time.every), flags (every E3b case), ports
 both ways, re-entrant send from a subscriber (E3Reentry), crash 2 and crash 4 texts.
 Skipped: e3 cases marked "hand" (C runner behaviour, no Elm run) and the C-only "api" mode.
+Also the `@wasmtime` cases of command.py: WASI command builds of the programs whose scheduler and Concurrent objects keep references in
+8 byte words (the wasm32 regressions of the generic release), under wasmtime against the elm0193 goldens (T1a: t1a/expected).
 
   python3 ficus-tests/wasmports/run.py --elm bin/elmficNN --elm-home H [--only a,b] [-j 4]       exit 1 on any failure
 Needs WASI_SDK_PATH (wasi-sdk 34) and node."""
@@ -28,6 +30,8 @@ def load(name):
 
 
 E2, E3 = load("effects_e2"), load("effects_e3")
+spec = importlib.util.spec_from_file_location("wasmports_command", os.path.join(HERE, "command.py"))
+CMD = importlib.util.module_from_spec(spec); spec.loader.exec_module(CMD)
 REAL = ["E2Sleep", "E2Ports", "E2PortsIn", "E2Order"]     # also on the real clock
 
 
@@ -58,7 +62,10 @@ def main():
     E3.gen(tmp)
     for p in ("effects2", "effects3"):
         shutil.copytree(os.path.join(FT, p), os.path.join(tmp, p), ignore=shutil.ignore_patterns("elm-stuff", "ref", "host"))
-    todo = [c for c in cases(tmp) if not a.only or any(o in (c[0], c[2]) for o in a.only.split(","))]
+    CMD.copy_projects(tmp)
+    sel = lambda c: not a.only or any(o in (c[0], c[2]) for o in a.only.split(","))
+    todo = [c for c in cases(tmp) if sel(c)]
+    ctodo = [c for c in CMD.cases(E2) if sel(c)]
     built, bad = {}, 0
 
     def report(ok, what, detail=""):
@@ -73,6 +80,11 @@ def main():
                            env=dict(os.environ, ELM_HOME=a.elm_home), capture_output=True)
         built[key] = mjs if p.returncode == 0 and os.path.exists(mjs) and os.path.exists(mjs[:-4] + ".wasm") else None
         if built[key] is None: report(False, "%s/%s compiles to a reactor" % (proj, prog), (p.stdout + p.stderr).decode()[-400:])
+
+    cbuilt = {}
+    for c in ctodo:                                       # the WASI commands, one compile at a time
+        cbuilt[c[0]], msg = CMD.build(a.elm, a.elm_home, tmp, c[1], c[2])
+        if cbuilt[c[0]] is None: report(False, "%s/%s compiles to a WASI command" % (c[1], c[2]), msg)
 
     def one(c):
         name, proj, prog, env, want = c
@@ -97,8 +109,10 @@ def main():
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
         for ok, what, detail in ex.map(one, todo):
             report(ok, what, detail)
+        for ok, what, detail in ex.map(lambda c: CMD.run_case(c, cbuilt[c[0]]) if cbuilt[c[0]] else (False, c[0], "not built"), ctodo):
+            report(ok, what, detail)
     shutil.rmtree(tmp, ignore_errors=True)
-    print("wasm-ports: %d cases, %d failed" % (len(todo), bad))
+    print("wasm-ports: %d cases, %d failed" % (len(todo) + len(ctodo), bad))
     return 1 if bad else 0
 
 
