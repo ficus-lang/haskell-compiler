@@ -23,6 +23,7 @@ import qualified InitFiles
 import qualified Install
 import qualified Make
 import qualified Native
+import qualified Wasm
 import qualified Publish
 import qualified Repl
 import qualified Run
@@ -217,6 +218,7 @@ make =
         |-- onOff "rc" "Ficus: with --output=x.c, count references (dup/drop, stage iv). This is the default."
         |-- onOff "no-rc" "Ficus: with --output=x.c, do not count references: the program never frees (the oracle of the counted build)."
         |-- flag "cc" Native.ccParser "Ficus: the C compiler for --output=NAME (an executable: a name without an extension). The default is $CC, else cc. With --debug the executable is built with -O0 -g instead of -O2."
+        |-- flag "target" Wasm.targetParser "Ficus: --target=wasm with --output=NAME.wasm builds a WASI command with the wasi-sdk found through WASI_SDK_PATH (version 34.x). The default is native."
   in
   Terminal.Command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 

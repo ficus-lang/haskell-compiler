@@ -54,6 +54,7 @@ import qualified Generate.Html as Html
 import qualified Native
 import qualified NativeFfi
 import qualified Reporting
+import qualified Wasm
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
@@ -85,6 +86,7 @@ data Flags =
     , _rc :: Bool                -- Ficus: --output=x.c with reference counting (stage iv, `--rc`)
     , _noRc :: Bool              -- Ficus: --output=x.c without counts (`--no-rc`): the permanent oracle
     , _cc :: Maybe String        -- DX0: the C compiler of `--output=NAME` (Native: else $CC, else cc)
+    , _target :: Maybe Wasm.Target  -- W0: `--target=wasm` with `--output=NAME.wasm` (Wasm), else native
     }
 
 
@@ -117,12 +119,16 @@ type Task a = Task.Task Exit.Make a
 
 
 run :: [FilePath] -> Flags -> IO ()
-run paths flags@(Flags _ _ maybeOutput report _ _ _ ccFlag) =
+run paths flags@(Flags _ _ maybeOutput report _ _ _ ccFlag target) =
   do  style <- getStyle report
       maybeRoot <- R.findRoot
       -- DX0: no C compiler is reported before anything is built
-      ccProblem <- case maybeOutput of
-                     Just (Exe exe _) -> Native.precheck ccFlag exe
+      -- W0: --target=wasm needs --output=NAME.wasm (and the reverse), and a usable wasi-sdk (Wasm.precheck)
+      let exeOut = case maybeOutput of { Just (Exe exe shown) -> Just (exe, shown); _ -> Nothing }
+      ccProblem <- case (Wasm.checkOutput target exeOut, maybeOutput) of
+                     (Just problem, _) -> return (Just problem)
+                     (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
+                                                 | otherwise -> Native.precheck ccFlag exe
                      _ -> return Nothing
       Reporting.attemptWithStyle style Exit.makeToReport $
         case (ccProblem, maybeRoot) of
@@ -132,7 +138,7 @@ run paths flags@(Flags _ _ maybeOutput report _ _ _ ccFlag) =
 
 
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Flags -> IO (Either Exit.Make ())
-runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _ _) =
+runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
   do  let elmJsonPath = R.elm_json root   -- FFI-a2: elm.json or ficus.json
       setting <- CorePackages.readSetting elmJsonPath
@@ -147,7 +153,8 @@ runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _ _) =
 
 
 runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Flags -> IO (Either Exit.Make ())
-runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag noRcFlag ccFlag) =
+runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag noRcFlag ccFlag targetFlag) =
+  let wasm = targetFlag == Just Wasm.TargetWasm in
   let rcMode = not noRcFlag && (rcFlag || rcDefault) in
   R.withRootLock root $ \writer stuff ->
   Task.run $
@@ -318,13 +325,14 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                                             Just h -> Task.io (writeFile (PortsHeader.portsHeaderPath target mainName) h)
                                             Nothing -> return ()
                                           -- FFI-a2 (FFI-D8): the "c-ffi" settings: <c>.ffi.json beside the C, the shims compiled (NativeFfi)
-                                          let compileShim exe = Native.compileUnit ccFlag exe
+                                          let compileShim exe = if wasm then Wasm.compileUnit debug exe else Native.compileUnit ccFlag exe
                                           linked <- Task.io (NativeFfi.prepare root target (fmap (compileShim . fst) maybeExe) debug)
                                           link <- either (\problem -> failWith [problem]) return linked
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
-                                              do  compiled <- Task.io (Native.compile ccFlag debug target exe (NativeFfi._objects link) (NativeFfi._linkFlags link))
+                                              do  let compileExe = if wasm then Wasm.compile debug else Native.compile ccFlag debug
+                                                  compiled <- Task.io (compileExe target exe (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of
                                                     Left problem -> failWith [problem]
                                                     Right () | shown -> Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) exe)
@@ -626,6 +634,7 @@ parseOutput name
   | hasExt ".c"    name = Just (FicC name)
   | hasExt ".types" name = Just (Types name)
   | hasExt ".mono" name = Just (Mono name)
+  | hasExt ".wasm" name = Just (Exe name True)     -- W0: a WASI command, with --target=wasm (Wasm.checkOutput)
   | null (FP.takeExtension name) && not (null (FP.takeFileName name)) = Just (Exe name True)     -- DX0: no extension
   | otherwise           = Nothing
 

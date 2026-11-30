@@ -80,6 +80,7 @@ executable ficus
         Make
         Native
         NativeFfi
+        Wasm
         Publish
         Repl
         Run
