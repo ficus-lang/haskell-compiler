@@ -1,0 +1,50 @@
+module Main exposing (main)
+
+-- IO-b (IO-D6, IO-D7, IO-D12): arguments (empty, quotes, a newline, non-UTF-8 repaired to U+FFFD), programName, getEnv of a set, an
+-- unset, an empty and an `=` name, environment
+
+import Cli
+import Console
+import Dict
+import Task exposing (Task)
+
+
+show : Maybe String -> String
+show m =
+    case m of
+        Just s ->
+            "Just <" ++ s ++ ">"
+
+        Nothing ->
+            "Nothing"
+
+
+run : Task String Int
+run =
+    Cli.arguments
+        |> Task.andThen
+            (\args ->
+                Console.printLine (String.fromInt (List.length args) ++ " arguments")
+                    |> Task.andThen (\_ -> Console.printLine (String.join "\n" (List.map (\a -> "[" ++ a ++ "] " ++ String.fromInt (String.length a)) args)))
+            )
+        |> Task.andThen (\_ -> Cli.programName)
+        |> Task.andThen (\name -> Console.printLine ("program name given: " ++ (if String.isEmpty name then "no" else "yes")))
+        |> Task.andThen (\_ -> Task.map2 Tuple.pair (Cli.getEnv "IOB_SET") (Cli.getEnv "IOB_UNSET"))
+        |> Task.andThen (\( a, b ) -> Console.printLine ("IOB_SET " ++ show a ++ ", IOB_UNSET " ++ show b))
+        |> Task.andThen (\_ -> Task.map3 (\a b c -> [ a, b, c ]) (Cli.getEnv "IOB_EMPTY") (Cli.getEnv "") (Cli.getEnv "IOB_SET=x"))
+        |> Task.andThen (\l -> Console.printLine ("empty value, empty name, = name: " ++ String.join ", " (List.map show l)))
+        |> Task.andThen (\_ -> Cli.environment)
+        |> Task.andThen
+            (\env ->
+                Console.printLine
+                    ("environment: IOB_SET " ++ show (Dict.get "IOB_SET" env) ++ ", IOB_EQ " ++ show (Dict.get "IOB_EQ" env)
+                        ++ ", IOB_UNSET " ++ show (Dict.get "IOB_UNSET" env)
+                        ++ ", IOB_EMPTY " ++ show (Dict.get "IOB_EMPTY" env)
+                    )
+            )
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

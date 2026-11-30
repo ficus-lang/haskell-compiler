@@ -1,0 +1,18 @@
+12 arguments
+[a b] 3
+[] 0
+[q"\] 3
+[two
+lines] 9
+[é€] 2
+[�A] 2
+[�] 1
+[�A] 2
+[��] 2
+[���] 3
+[����] 4
+[last] 4
+program name given: yes
+IOB_SET Just <vé 1>, IOB_UNSET Nothing
+empty value, empty name, = name: Just <>, Nothing, Nothing
+environment: IOB_SET Just <vé 1>, IOB_EQ Just <a=b>, IOB_UNSET Nothing, IOB_EMPTY Just <>
