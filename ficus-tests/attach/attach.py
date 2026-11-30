@@ -36,6 +36,10 @@ RT = os.path.join(ROOT, "targets", "c")
 RC_SAN = False
 sys.path.insert(0, HERE)
 import mkhome
+import gatecache       # GATES-speed: passes of the JS run, the C builds and runs and the --rc ASan run, keyed by content
+CACHED = gatecache.Counter()
+C_FLAGS = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off", "-O2"]
+RC_FLAGS = ["-std=c99", "-O1", "-ffp-contract=off", "-w", "-DFIC_STATS", "-DFIC_NO_POOL", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
 
 
 def run(cmd, cwd, env, limit=120):
@@ -104,34 +108,49 @@ def one(case, elm, home, want):
         exp = open(os.path.join(dst, "expected.out"), encoding="utf-8").read()
         problems = []
         kinds = want[1].split("+")
+        nocache = gatecache.uses_host_state(src)
+        hits = []          # per part run: True when the cache passed it
+        def ckey(kind, parts):
+            return None if nocache else gatecache.key(kind, parts + [("exp", exp), ("want", repr(want)), ("harness", ("file", os.path.abspath(__file__)))])
         if "js" in kinds:
+            k = ckey("attach-js", [("js", ("file", os.path.join(dst, "out.js"))), ("main", main), ("node", ("tool", "node"))])
+            hits.append(bool(gatecache.hit(k)))
+        if "js" in kinds and not hits[-1]:
+            n0 = len(problems)
             p = subprocess.run(["node", "-e", "require('./out.js').Elm.%s.init()" % os.path.splitext(os.path.basename(main))[0]], cwd=dst, capture_output=True, text=True, timeout=60)
             if p.stdout != exp or p.returncode != 0: problems.append("js: exit %d, output %r" % (p.returncode, (p.stdout + p.stderr)[:300]))
+            if len(problems) == n0: gatecache.put(k, case=case)
         if "c" in kinds:
             rc, cout = run([elm, "make", main, "--output=x.c", "--no-rc"], dst, env)
             if rc != 0: problems.append("c: compiler exit %d: %s" % (rc, cout.strip()[-300:]))
             else:
-                for cc in ("gcc", "clang"):
-                    if shutil.which(cc) is None: continue
+                ccs = [cc for cc in ("gcc", "clang") if shutil.which(cc) is not None]
+                k = ckey("attach-c", [("c", ("cfile", os.path.join(dst, "x.c"), [RT])), ("flags", C_FLAGS)] + [("cc", ("tool", cc)) for cc in ccs])
+                hits.append(bool(gatecache.hit(k))); n0 = len(problems)
+                for cc in ([] if hits[-1] else ccs):
                     exe = os.path.join(dst, "x_" + cc)
-                    b = subprocess.run([cc, "-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off", "-O2", "-I", RT,
-                                        os.path.join(dst, "x.c"), "-o", exe, "-lm"], capture_output=True, text=True)
+                    b = subprocess.run([cc] + C_FLAGS + ["-I", RT, os.path.join(dst, "x.c"), "-o", exe, "-lm"], capture_output=True, text=True)
                     if b.returncode != 0 or b.stderr: problems.append("c %s: %s" % (cc, b.stderr[-300:])); continue
                     r = subprocess.run([exe], capture_output=True, text=True)
                     if r.stdout != exp or r.returncode != 0: problems.append("c %s: exit %d, output %r" % (cc, r.returncode, (r.stdout + r.stderr)[:300]))
+                if not hits[-1] and len(problems) == n0: gatecache.put(k, case=case)
         if "c" in kinds and RC_SAN and not problems:
             # counted build under ASan+UBSan with the counters: same output, clean exit, 0 live objects at the end
             rc, cout = run([elm, "make", main, "--output=xr.c", "--rc"], dst, env)
             if rc != 0: problems.append("rc: compiler exit %d: %s" % (rc, cout.strip()[-300:]))
             else:
                 exe = os.path.join(dst, "x_rcsan")
-                b = subprocess.run(["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-DFIC_STATS", "-DFIC_NO_POOL", "-fsanitize=address,undefined",
-                                    "-fno-sanitize-recover=undefined", "-g", "-I", RT, os.path.join(dst, "xr.c"), "-o", exe, "-lm"], capture_output=True, text=True)
-                if b.returncode != 0: problems.append("rc cc: %s" % b.stderr[-300:])
+                k = ckey("attach-rcsan", [("c", ("cfile", os.path.join(dst, "xr.c"), [RT])), ("flags", RC_FLAGS), ("cc", ("tool", "gcc"))])
+                hits.append(bool(gatecache.hit(k)))
+                b = None if hits[-1] else subprocess.run(["gcc"] + RC_FLAGS + ["-I", RT, os.path.join(dst, "xr.c"), "-o", exe, "-lm"], capture_output=True, text=True)
+                if b is None: pass
+                elif b.returncode != 0: problems.append("rc cc: %s" % b.stderr[-300:])
                 else:
                     r = subprocess.run([exe], capture_output=True, text=True, timeout=120)
                     if r.stdout != exp or r.returncode != 0: problems.append("rc+asan: exit %d, output %r" % (r.returncode, (r.stdout + r.stderr)[:300]))
                     elif " live 0 " not in r.stderr: problems.append("rc+asan: live objects at the end: %s" % r.stderr[-200:])
+                    else: gatecache.put(k, case=case)
+        if hits and all(hits) and not problems: CACHED.add()
         return ("RUN", want[1]) if not problems else ("RUN-FAIL", "; ".join(problems)), not problems, out
     finally:
         if not KEEP: shutil.rmtree(work, ignore_errors=True)
@@ -194,7 +213,7 @@ def main():
         if not KEEP: shutil.rmtree(home, ignore_errors=True)
         else: print("KEEP=1: %s kept" % home)
     # the names of the differing cases on the summary line (nq shows only the tail of the output)
-    print("%d cases, %d differ from expected.tsv%s" % (len(ids), bad, (": " + ", ".join(failed[:10]) + (" ..." if len(failed) > 10 else "")) if failed else ""))
+    print("%d cases, %d differ from expected.tsv%s%s" % (len(ids), bad, (": " + ", ".join(failed[:10]) + (" ..." if len(failed) > 10 else "")) if failed else "", CACHED.suffix()))
     return 1 if bad else 0
 
 

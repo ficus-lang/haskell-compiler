@@ -1,11 +1,16 @@
 #!/bin/sh
 # Night queue runner.  nq/run.sh [--until HH:MM] [--once]   (see docs/NQ.md)
-# Runs pending jobs in name order, one at a time, under the gate lock of ficus-tests/gates.sh. Never pushes; never
-# writes the worktree's tracked files (a build step writes only its ignored dist-newstyle).
+# Runs pending jobs in name order, up to NQ_JOBS (default 2) at once (GATES-speed). A worktree whose gates.sh uses
+# ficus-tests/gatelock.sh locks each gate step itself (exclusive for heavy steps, else shared); the build and run:FILE steps take
+# the same locks (build shared, run:FILE exclusive); an older gates.sh runs its whole job under the exclusive lock, as before.
+# A started job is moved to running/ (no second runner takes it). Never pushes; never writes the worktree's tracked files (a
+# build step writes only its ignored dist-newstyle).
 set -u
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 LOCK=${NQ_LOCK:-${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock}   # the same expression as gates.sh
 POLL=${NQ_POLL:-60}; DEADLINE=; ONCE=
+JOBS=${NQ_JOBS:-2}; case $JOBS in ''|*[!0-9]*|0) echo "NQ_JOBS must be a whole number > 0" >&2; exit 2;; esac
+GLK=$NQ/../ficus-tests/gatelock.sh    # the per-step lock helper of this nq's repository
 while [ $# -gt 0 ]; do
   case $1 in
     --until) DEADLINE=$(date -d "$2" +%s) || exit 2; [ "$DEADLINE" -gt "$(date +%s)" ] || DEADLINE=$((DEADLINE + 86400)); shift 2;;
@@ -13,7 +18,7 @@ while [ $# -gt 0 ]; do
     *) echo "usage: $0 [--until HH:MM] [--once]" >&2; exit 2;;
   esac
 done
-mkdir -p "$NQ/jobs" "$NQ/done" "$NQ/failed" "$NQ/logs" "$NQ/bin"
+mkdir -p "$NQ/jobs" "$NQ/done" "$NQ/failed" "$NQ/logs" "$NQ/bin" "$NQ/running"
 say() { echo "nq $(date +%T) $*"; }
 past() { [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$DEADLINE" ]; }
 memgb() { awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo; }
@@ -71,13 +76,16 @@ flush_gates() {
 run_one() {   # step: build or run:FILE
   echo "=== nq $1 $(date +%T)" >> "$LOG"
   start=$(($(wc -l < "$LOG") + 1)); t0=$(date +%s)
+  case $STEPLOCK in   # GATES-speed: build under a shared step lock, run:FILE exclusive (its content is unknown)
+    1) case $1 in build) LK="bash $GLK run build";; *) LK="bash $GLK run -x run";; esac;;
+    *) LK=;;
+  esac
   case $1 in
     # DX0: the executable is `ficus` from DX0 on, `elm` before (worktrees of either age are queued)
-    build) ( cd "$WORKTREE" && EXE=elm && { grep -q '^executable ficus' elm.cabal && EXE=ficus; true; } &&
-             cabal -j1 build exe:$EXE --ghc-options="+RTS -M6g -RTS" &&
-             cp "$(cabal list-bin exe:$EXE)" "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
+    build) ( cd "$WORKTREE" && $LK sh -c 'EXE=elm; grep -q "^executable ficus" elm.cabal && EXE=ficus
+             cabal -j1 build exe:$EXE --ghc-options="+RTS -M6g -RTS" && cp "$(cabal list-bin exe:$EXE)" "$1"' sh "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
            [ $rc -eq 0 ] && BINPATH=$NQ/bin/$NAME-elm;;
-    run:*) f=${1#run:}; ( cd "$WORKTREE" && sh "$f" ) >> "$LOG" 2>&1; rc=$?;;
+    run:*) f=${1#run:}; ( cd "$WORKTREE" && $LK sh "$f" ) >> "$LOG" 2>&1; rc=$?;;
   esac
   tail -n +"$start" "$LOG" | tail -30 > "$WORK/tail"
   if [ $rc -eq 0 ]; then st=pass; else st="fail(rc=$rc)"; fi
@@ -93,16 +101,22 @@ summary() {   # result
   } > "$NQ/done/$NAME.summary"
 }
 
-run_job() (   # a subshell: the lock (fd 9) is released when it ends
+run_job() (   # a subshell: the whole-job lock (fd 9, older gates.sh only) is released when it ends
   JOB=$1; NAME= WORKTREE= BRANCH= COMMIT= STEPS= BIN= MINFREE_GB=8 SUBMITTED=
   . "$JOB"
   while [ "$(memgb)" -lt "$MINFREE_GB" ]; do
-    past && { say "$NAME: $(memgb) GB available < $MINFREE_GB GB and past --until: left pending"; exit 3; }
+    past && { say "$NAME: $(memgb) GB available < $MINFREE_GB GB and past --until: left pending"; mv "$JOB" "$NQ/jobs/"; exit 3; }
     say "$NAME: waiting for $MINFREE_GB GB available (now $(memgb))"; sleep "$POLL"
   done
-  exec 9>"$LOCK"
-  if ! flock -n 9; then say "$NAME: waiting for the gate lock $LOCK"; flock 9; fi
-  say "$NAME: started (lock taken)"
+  g=$WORKTREE/ficus-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh
+  if [ -f "$GLK" ] && grep -q 'ficus-tests/gatelock\.sh' "$g" 2>/dev/null; then
+    STEPLOCK=1; say "$NAME: started (per-step locks)"
+  else   # an older gates.sh: the whole job exclusive, with the waiting marker of gatelock.sh (no new shared step starts meanwhile)
+    STEPLOCK=; me=$(exec sh -c 'echo $PPID'); wd=$(dirname "$LOCK")/ficcus-gates.d/writers; mkdir -p "$wd"
+    exec 9>>"$LOCK"
+    if ! flock -n -x 9; then : > "$wd/$me"; say "$NAME: waiting for the gate lock $LOCK (exclusive, older gates.sh)"; flock -x 9; fi
+    rm -f "$wd/$me"; say "$NAME: started (lock taken)"
+  fi
   LOG=$NQ/logs/$NAME.log; WORK=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/nq.XXXXXX")
   trap 'rm -rf "$WORK"' EXIT; trap 'exit 143' TERM INT
   STEPF=$WORK/steps; STEPFILE=$STEPF; TAILF=$WORK/firsttail; FIRST=; T0=$(date +%s); : > "$STEPF"
@@ -125,13 +139,24 @@ run_job() (   # a subshell: the lock (fd 9) is released when it ends
   else summary fail; mv "$JOB" "$NQ/failed/"; say "$NAME: FAIL at $FIRST"; fi
 )
 
+# GATES-speed: up to $JOBS jobs at once; each is claimed by moving it to running/ (atomic), so two runners never take the same job
+PIDS=; STARTED=0; STOP=
+reap() { live=; for p in $PIDS; do if kill -0 "$p" 2>/dev/null; then live="$live $p"; else wait "$p"; [ $? -eq 3 ] && STOP=1; fi; done; PIDS=$live; }
+nlive() { set -- $PIDS; echo $#; }
 while :; do
-  JOB=$(ls "$NQ"/jobs/*.job 2>/dev/null | head -1)
+  reap
+  [ -n "$STOP" ] && { say "a job was left pending (memory, past --until): no new jobs started"; break; }
   if past; then say "past --until: no new jobs started"; break; fi
+  [ -n "$ONCE" ] && [ "$STARTED" -ge 1 ] && break
+  if [ "$(nlive)" -ge "$JOBS" ]; then sleep 5; continue; fi
+  JOB=$(ls "$NQ"/jobs/*.job 2>/dev/null | head -1)
   if [ -z "$JOB" ]; then
-    [ -n "$DEADLINE" ] && [ -z "$ONCE" ] && { sleep "$POLL"; continue; }   # with --until: wait for later submissions
+    if [ -n "$DEADLINE" ] && [ -z "$ONCE" ] || [ "$(nlive)" -gt 0 ]; then sleep 5; [ "$(nlive)" -gt 0 ] || sleep "$POLL"; continue; fi   # with --until: wait for later submissions
     say "queue empty"; break
   fi
-  run_job "$JOB"; [ $? -eq 3 ] && break
-  [ -n "$ONCE" ] && break
+  RJ=$NQ/running/${JOB##*/}
+  mv "$JOB" "$RJ" 2>/dev/null || continue      # another runner took it
+  run_job "$RJ" & PIDS="$PIDS $!"; STARTED=$((STARTED + 1))
+  sleep 2      # the next job starts after this one has taken its first lock
 done
+for p in $PIDS; do wait "$p"; done

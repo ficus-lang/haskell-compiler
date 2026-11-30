@@ -14,9 +14,12 @@ finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (bi
   with only those steps, its lock lines removed and W, R, B fixed;
 - `run:FILE`: `sh FILE` in the worktree; passes on exit 0.
 
-**Run.** `nq/run.sh [--until HH:MM] [--once]` runs pending jobs in name order. Per job: wait until MemAvailable
->= MINFREE_GB, take the gate lock (the same file as gates.sh: `${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock`, so
-start it from a shell with the sessions' CLAUDE_CODE_TMPDIR), check HEAD and the tree
+**Run.** `[NQ_JOBS=2] nq/run.sh [--until HH:MM] [--once]` runs pending jobs in name order, up to NQ_JOBS at once
+(GATES-speed; a started job moves to `running/`). Per job: wait until MemAvailable >= MINFREE_GB; when the worktree's
+gates.sh uses `ficus-tests/gatelock.sh`, every step takes its own lock (heavy steps exclusive, others shared, at most 4,
+8 GB available; `build` shared, `run:FILE` exclusive; docs/GATES-SPEED.md), else the whole job takes the gate lock
+exclusively as before (the same file: `${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock`, so start it from a shell with
+the sessions' CLAUDE_CODE_TMPDIR); check HEAD and the tree
 again (else `stale`), run every step, write the summary, move the job. Without `--until` it stops when the queue is
 empty; with it, it waits for later submissions and starts no job after HH:MM. `--once` runs one job.
 

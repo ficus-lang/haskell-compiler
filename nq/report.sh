@@ -2,7 +2,7 @@
 # Night queue morning report.  nq/report.sh [SINCE]   (SINCE: any `date -d` text, default "14 hours ago")
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 SINCE=$(date -d "${1:-14 hours ago}" +%s) || exit 2
-echo "nq jobs finished since $(date -d "@$SINCE" '+%F %T'); pending: $(ls "$NQ"/jobs/*.job 2>/dev/null | wc -l)"
+echo "nq jobs finished since $(date -d "@$SINCE" '+%F %T'); pending: $(ls "$NQ"/jobs/*.job 2>/dev/null | wc -l); running: $(ls "$NQ"/running/*.job 2>/dev/null | wc -l)"
 printf '%-11s %-22s %-6s %6s  %-14s %-18s %s\n' FINISHED NAME RESULT MIN FIRST_FAIL BRANCH@COMMIT LOG
 for f in "$NQ"/done/*.summary; do
   [ -e "$f" ] || continue

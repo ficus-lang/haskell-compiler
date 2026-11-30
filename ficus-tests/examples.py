@@ -11,6 +11,9 @@ Exit status 1 on any difference.
 import argparse, os, shutil, subprocess, sys, tempfile, difflib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gatecache       # GATES-speed: the pass of one C build and run (per compiler) keyed by content; a hit prints the stored ok line
+CACHE = {"hit": 0, "runs": 0}
 NAMES = ["fib", "poly", "rec", "init", "marks", "log", "num", "poly3a", "groups", "clo", "lists", "bits", "order", "eqcmp", "dict", "nan", "eqfun", "ovl", "arr", "upd", "str", "rows", "acc", "letnum", "letunused", "jsondeep", "jsondeep1m", "indirectjson", "indirectbytes", "indirectregex", "inl", "clos", "str2", "init2", "silly", "grow1", "grow2", "grow3", "lit", "dbg", "parse", "unres", "rand", "synt", "evo", "comp", "reuse", "letop", "fbip", "regexex", "vec", "vecdiff", "vecorder", "vecself", "initlazy", "recfn", "consts", "consts64", "known3", "known4"]
 RUN = ["fib", "log", "num", "poly3a", "groups", "clo", "lists", "bits", "order", "eqcmp", "dict", "nan", "eqfun", "ovl", "arr", "upd", "str", "rows", "acc", "letnum", "letunused", "jsondeep", "jsondeep1m", "indirectjson", "indirectbytes", "indirectregex", "inl", "clos", "str2", "init2", "silly", "grow3", "lit", "dbg", "parse", "unres", "rand", "synt", "evo", "comp", "reuse", "letop", "fbip", "regexex", "vec", "vecdiff", "vecorder", "vecself", "initlazy", "recfn", "consts", "consts64", "known3", "known4"]      # also compiled to C (--output=x.c), built with gcc and clang and run: expected/<name>.out
 
@@ -79,11 +82,19 @@ def run_c(a, dst, name, mod):
             lit = "".join("\\%03o" % b for b in chr(cp).encode("utf-8"))
             if ('"' + lit + '"') not in c_text: print("FAIL lit.c: bytes of U+%X (%s) not found as a literal" % (cp, lit)); bad += 1
             else: print("ok   lit.c bytes of U+%X" % cp)
+    nocache = gatecache.uses_host_state(os.path.join(HERE, name))
     for cc in ("gcc", "clang"):
         if shutil.which(cc) is None: continue
         exe = os.path.join(dst, "x_" + cc)
-        b = subprocess.run([cc, "-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off", "-O2",
-                            *EXTRA, *(SAN_FLAGS[cc] if SAN and name not in NO_SAN else []), "-I", rt, os.path.join(dst, "x.c"), "-o", exe, "-lm"], capture_output=True)
+        flags = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off", "-O2",
+                 *EXTRA, *(SAN_FLAGS[cc] if SAN and name not in NO_SAN else [])]
+        k = None if nocache else gatecache.key("examples-c", [("name", name), ("c", ("cfile", os.path.join(dst, "x.c"), [rt])), ("flags", flags), ("cc", ("tool", cc)),
+                                                               ("mode", repr((RC, SAN, DROP_ALL, CRASH.get(name)))), ("exp", want), ("harness", ("file", os.path.abspath(__file__)))])
+        CACHE["runs"] += 1
+        e = gatecache.hit(k)
+        if e and e.get("line"):
+            CACHE["hit"] += 1; print(e["line"]); continue
+        b = subprocess.run([cc, *flags, "-I", rt, os.path.join(dst, "x.c"), "-o", exe, "-lm"], capture_output=True)
         if b.returncode != 0 or b.stderr:
             print("FAIL %s.c %s: %s" % (name, cc, b.stderr.decode()[-300:])); bad += 1; continue
         r = subprocess.run([exe], capture_output=True)
@@ -96,7 +107,9 @@ def run_c(a, dst, name, mod):
             print("FAIL %s.c %s: not 0 live objects at the end: %s" % (name, cc, r.stderr.decode("utf-8", "replace")[-300:])); bad += 1
         elif DROP_ALL and not crash and ("FIC_DROP_ALL: " not in r.stderr.decode("utf-8", "replace") or " 0 bad, 0 live" not in r.stderr.decode("utf-8", "replace")):
             print("FAIL %s.c %s: FIC_DROP_ALL check: %s" % (name, cc, r.stderr.decode("utf-8", "replace")[-300:])); bad += 1
-        else: print("ok   %s.c (%s)%s" % (name, cc, " " + r.stderr.decode("utf-8", "replace").strip().splitlines()[-1] if (DROP_ALL or RC) and not crash else ""))
+        else:
+            line = "ok   %s.c (%s)%s" % (name, cc, " " + r.stderr.decode("utf-8", "replace").strip().splitlines()[-1] if (DROP_ALL or RC) and not crash else "")
+            print(line); gatecache.put(k, line=line)
     return bad
 
 
@@ -151,6 +164,7 @@ def main():
                 f = subprocess.run([sys.executable, os.path.join(HERE, "float_format.py"), "--c", os.path.join(dst, "x.c"), "--n", "20000"], capture_output=True, text=True)
                 print(("ok   float format: " if f.returncode == 0 else "FAIL float format: ") + f.stdout.strip()); bad += 1 if f.returncode else 0
         shutil.rmtree(work, ignore_errors=True)
+    if CACHE["runs"]: print("gatecache: %d of %d C builds and runs passed by the cache (%d cached)" % (CACHE["hit"], CACHE["runs"], CACHE["hit"]))
     if R1:
         worst = max(R1, key=R1.get)
         print("R1   largest number of clones of one definition in any project: %d (%s)" % (R1[worst], worst))

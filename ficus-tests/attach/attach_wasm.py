@@ -16,6 +16,9 @@ import argparse, concurrent.futures as cf, json, os, re, shutil, signal, subproc
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import attach   # noqa: E402  (CASES, main_file, elm_json, run, mkhome)
+import gatecache   # noqa: E402  GATES-speed: the link of the program is keyed by the shim clang of gatecache.wasi_shim; a hit skips it and the run
+CACHED = gatecache.Counter()
+SHIM = None        # the shim SDK directory (main), None when the cache is off
 
 # cases that need more engine stack than wasmtime's default: id -> why (the measured need is printed by the run)
 KNOWN = {
@@ -66,10 +69,18 @@ def one(case, elm, home):
         json.dump(attach.elm_json(meta.get("deps", [])), open(os.path.join(dst, "elm.json"), "w"))
         exp = open(os.path.join(src, "expected.out"), encoding="utf-8").read()
         wasm = os.path.join(dst, "x.wasm")
-        rc, out = attach.run([elm, "make", main, "--target=wasm", "--output=" + wasm], dst, dict(os.environ, ELM_HOME=home), 300)
+        env = dict(os.environ, ELM_HOME=home)
+        if SHIM and case not in KNOWN and not gatecache.uses_host_state(src):
+            # the harness part of the key; the shim adds the C, the flags and the clang
+            env.update(WASI_SDK_PATH=SHIM, GATECACHE_EXTRA="|".join([gatecache.file_digest(os.path.abspath(__file__)), gatecache.tool_version(wasmtime_cmd("")[0]),
+                                                                       gatecache.key("exp", [("exp", exp)]), "attach-wasm"]))
+        rc, out = attach.run([elm, "make", main, "--target=wasm", "--output=" + wasm], dst, env, 300)
         if rc != 0 or not os.path.exists(wasm):
             return "FAIL", "build: " + out.strip().replace("\n", " ")[-400:]
+        if os.path.exists(wasm + ".gatehit"):
+            CACHED.add(); return "SAME", ""
         st, detail = check(wasm, exp)
+        if st == "SAME" and os.path.exists(wasm + ".gatekey"): gatecache.put(open(wasm + ".gatekey").read().strip(), case=case)
         if st == "STACK":
             need = measure_stack(wasm, exp)
             depth = ("needs max-wasm-stack %d KiB" % (need // 1024)) if need else "fails at 1 GiB too"
@@ -88,6 +99,8 @@ def main():
     if not os.environ.get("WASI_SDK_PATH"):
         print("attach-wasm: SKIP (WASI_SDK_PATH is not set)"); return 0
     elm = os.path.abspath(a.elm)
+    global SHIM
+    SHIM = gatecache.wasi_shim(os.environ["WASI_SDK_PATH"])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     ids = []
     for line in open(os.path.join(HERE, "expected.tsv"), encoding="utf-8"):
@@ -111,7 +124,7 @@ def main():
     finally:
         shutil.rmtree(home, ignore_errors=True)
     tail = "attach-wasm: %d programs, %d same, %d known" % (len(ids), counts["SAME"], counts["KNOWN"])
-    print(tail + (", %d failed: %s" % (counts["FAIL"], ", ".join(failed[:10])) if failed else ", all same or known"))
+    print(tail + (", %d failed: %s" % (counts["FAIL"], ", ".join(failed[:10])) if failed else ", all same or known") + CACHED.suffix())
     return 1 if failed else 0
 
 

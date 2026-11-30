@@ -7,9 +7,8 @@ W=$(cd "$(dirname "$0")/../.." && pwd); R=${R:-$(cd "$(dirname "$0")/.." && pwd)
 # what the run made, not removed.
 KEEP=${KEEP:-}
 ID_REF=${ID_REF:-$W/bin/elmficW11}     # W1: elmficW11 (the wasm32 runtime fixes change the embedded runtime of every program; w1_identity.py vs elmficEM1: 100 compiles, 0 differ beyond the runtime diff); before it elmficEM1. fix/elm-mode: elmficEM1 (.elm follows Elm 0.19.3; a3b-identity vs elmficH1 100 compiles 0 differ, JS 28/28 = elm0193); before it elmficH1. H1: the reference of a3b-identity (elmficH1 = ficus 05bc97f4, JS-a merged; identical to elmficR1 on the 100 compiles and JS 28/28; before H1 elmficR1; A3B_REF still overrides it)
-# (P1b) one gate run at a time across sessions: the second run waits for the first (the lock is released when this shell exits)
-LOCK=${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock; exec 9>"$LOCK"
-if ! flock -n 9; then echo "=== waiting for the gate lock $LOCK (another gate run) $(date +%T)"; flock 9; echo "=== gate lock taken $(date +%T)"; fi
+# GATES-speed: a lock per step (ficus-tests/gatelock.sh: exclusive for the heavy steps, else shared, at most 4, with 8 GB available) instead of one lock for the run; gl_info names the C compilers
+. $R/ficus-tests/gatelock.sh; gl_info
 if [ -z "$S" ]; then S=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/gates.XXXXXX"); OWN=1; fi
 SP_REPO=$R; . $R/ficus-tests/safepath.sh     # R1 gates: SAFE = $FICUS_SAFE, $R/ficus-tools/safe, else $W/tools/safe
 B=$W/bin/${BIN:-elmficN1}; G=$S/gates; mkdir -p $G; cd $W
@@ -22,7 +21,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 fresh() { rm -rf $S/h_$1; mkdir -p $S/h_$1; cp -r --reflink=auto $W/elm-home-difftest/0.19.3 $S/h_$1/; echo $S/h_$1; }
-step() { echo "=== $1 $(date +%T)"; }
+step() { gl_step "$1"; echo "=== $1 $(date +%T)"; }
 step runtime;  mkdir -p $S/rt_tmp; (cd $R && TMPDIR=$S/rt_tmp sh runtime/test.sh 2>&1 | grep -vc "^ok" ; ) > $G/runtime.txt 2>&1; cat $G/runtime.txt     # expected: 0 non-ok lines
 step attach;   python3 $R/ficus-tests/attach/attach.py --elm $B --rc > $G/attach.txt 2>&1; tail -1 $G/attach.txt     # expected: 405 cases, 0 differ (159 + 37 G70 + 56 G71 + 15 A3b + 18 A5a + 22 A5b + 15 A5f + 18 A5c + 23 A4b + 15 A4bf + 17 A4c + 4 JS-d1 + 2 JS-d2 + 3 JS-d3 + 1 JS-c1; JS-c1: 181 RUN js+c, 1 RUN c+js, 77 RUN c, those listed in jsc/attach_js.py; vector-js-ops and three package-*vector* cases run on JS)
 step derive;   python3 $R/ficus-tests/derive/derive.py --elm $B -j 2 > $G/derive.txt 2>&1; tail -1 $G/derive.txt     # A4b: the derive matrix of A4a, with the rows A4b changed (expected: 57 cases, 0 differ; A4c: c-enum-use, c-tostring-use run)
@@ -67,6 +66,7 @@ step lib-rcsan; $R/ficus-tests/libsuite.sh rcsan $B $(fresh lib) $S/libw --compa
 step elmdiff;  python3 elmdiff/elmdiff.py --a ./bin/elm0193 --b $B --pkgs corpus/pkgs-sample --apps corpus/apps --out $S/elmdiff80 --elm-home $(fresh ed) --timeout 120 > $G/elmdiff.txt 2>&1; tail -4 $G/elmdiff.txt     # expected: 1160 SAME + 15 apps
 # G53: the summary (the totals the steps above only show as the tail of their files)
 step summary
-awk -F'|' '/^\| [A-Z_]+ \| [0-9]+ \|$/{ if ($2 == " SAME ") s+=$3; else d+=$3 } END{printf "elmdiff: %d SAME, %d DIFF (packages and apps)\n", s, d}' $G/elmdiff.txt
-awk '/^test /{t=1; next} t && NF==0{t=0} t{n++; if ($NF=="PASS") p++} END{printf "suite: %d PASS of %d programs, %d not PASS\n", p, n, n-p}' $G/suite.txt
+# GATES-speed: a step that did not run in this run (a subset) has no result file: skipped, not a failure
+[ ! -f $G/elmdiff.txt ] && echo "elmdiff: not run" || awk -F'|' '/^\| [A-Z_]+ \| [0-9]+ \|$/{ if ($2 == " SAME ") s+=$3; else d+=$3 } END{printf "elmdiff: %d SAME, %d DIFF (packages and apps)\n", s, d}' $G/elmdiff.txt
+[ ! -f $G/suite.txt ] && echo "suite: not run" || awk '/^test /{t=1; next} t && NF==0{t=0} t{n++; if ($NF=="PASS") p++} END{printf "suite: %d PASS of %d programs, %d not PASS\n", p, n, n-p}' $G/suite.txt
 echo "=== DONE $(date +%T)"
