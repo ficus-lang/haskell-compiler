@@ -15,17 +15,44 @@
  * Re-entrancy (E3 D12): fic_wasm_send from inside an outgoing callback runs nested, as Elm's send does; fic_wasm_tick and
  * fic_wasm_start from inside any export are refused (FIC_E_INVALID).
  */
+/* W2b: two more renames, again without changing the program's text (runtime/fic_wasm_host.h):
+ *   - fic_sched_bind_async, the entry of the bindings that wait (Process.sleep; kill and Concurrent cancel through it with NULL):
+ *     its calls go to fic_wasm_bind_async, which takes the host bindings and passes the others on; its declaration and definition keep
+ *     the native body as fic_sched_bind_async_native. The two are told apart by the first token of the first argument (pasted): the
+ *     definition's is the type `fic_proc`, a call's is the variable `p` or `q` (an unknown name fails to compile: add it here).
+ *   - with the event loop (FIC_WASM_LOOP, from WasmReactor.hasLoop): the call `fic_init();` that starts fic_main jumps, when
+ *     fic_wasm_stop calls fic_main a second time, to a label right after the parked loop, so fic_main runs its own native teardown
+ *     (fic_platform_teardown, the globals, fic_shutdown with FIC_STATS and FIC_DROP_ALL). C99 allows the jump over the
+ *     initialisations (no variable length array is crossed).
+ */
+#define fic_sched_bind_async(x, y) FIC_WBA_##x, y)
+#define FIC_WBA_fic_proc fic_sched_bind_async_native(fic_proc
+#define FIC_WBA_p fic_wasm_bind_async(p
+#define FIC_WBA_q fic_wasm_bind_async(q
+static void fic_wasm_bind_async(void *p, void *b);
+static int fic_wasm_stopping;
 #define main fic_wasm_command_main
 #define FIC_HOST_MAIN fic_wasm_host_main
 #define fic_sched_run(x) fic_sched_run_##x
 #define fic_sched_run_void fic_wasm_command_loop(void)
-#define fic_sched_run_ return fic_wasm_parked()
+#if FIC_WASM_LOOP
+#  define fic_sched_run_ return fic_wasm_parked(); fic_wasm_tail: (void)0
+#  define fic_init(x) fic_init_##x
+#  define fic_init_void fic_wasm_init_real(void)
+#  define fic_init_ if (fic_wasm_stopping) goto fic_wasm_tail; fic_wasm_init_real()
+#else
+#  define fic_sched_run_ return fic_wasm_parked()
+#endif
 static int fic_wasm_parked(void) { return 0; }
 #include FIC_WASM_PROGRAM
 #undef main
 #undef fic_sched_run
 #undef fic_sched_run_void
 #undef fic_sched_run_
+#undef fic_init
+#undef fic_init_void
+#undef fic_init_
+#undef fic_sched_bind_async
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -220,3 +247,5 @@ FIC_WASM_EXPORT("fic_wasm_send") double fic_wasm_send(int port, const char *json
   return fic_wasm_fail(FIC_E_NO_PORT, "fic_wasm_send: the program has no incoming port");
 #endif
 }
+
+/* W2b: runtime/fic_wasm_host.h follows (WasmReactor appends it): the host bindings, fic_wasm_complete, fic_wasm_stop */

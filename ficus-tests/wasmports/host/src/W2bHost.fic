@@ -1,0 +1,105 @@
+port module W2bHost exposing (main)
+
+-- W2b: host bindings in the WASM reactor, one scenario per run (the flags): resolve, reject, several in flight answered out of order,
+-- kill while pending (the host sees the cancel, the later answer is ignored), a stale token after its slot is reused, a synchronous
+-- answer refused, an unknown kind. The host side is ficus-tests/wasmports/host_run.mjs; `done` tells it the scenario ended.
+-- Every scenario starts after a sleep, so the driver holds the app before the first binding starts.
+
+import FicusWasmHostTest exposing (hostTask)
+import Process
+import Task
+
+
+port done : String -> Cmd msg
+
+
+type Msg
+    = Go
+    | Got String (Result String String)
+    | Spawned Process.Id
+    | Killed
+
+
+type alias Model =
+    { scenario : String, left : Int }
+
+
+main : Program String Model Msg
+main =
+    Platform.worker
+        { init = \scenario -> ( { scenario = scenario, left = 0 }, Task.perform (\_ -> Go) (Process.sleep 1) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+attempt : String -> String -> String -> Cmd Msg
+attempt label kind request =
+    Task.attempt (Got label) (hostTask kind request)
+
+
+spawnLate : Cmd Msg
+spawnLate =
+    Task.perform Spawned (Process.spawn (hostTask "echo-after" "20|late" |> Task.map (Debug.log "never")))
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Go ->
+            case model.scenario of
+                "resolve" ->
+                    ( { model | left = 1 }, attempt "one" "echo-after" "10|hello" )
+
+                "reject" ->
+                    ( { model | left = 1 }, attempt "one" "echo-after" "10|boom|reject" )
+
+                "order" ->
+                    ( { model | left = 3 }
+                    , Cmd.batch [ attempt "a" "echo-after" "30|a", attempt "b" "echo-after" "10|b", attempt "c" "echo-after" "20|c" ]
+                    )
+
+                "kill" ->
+                    ( model, spawnLate )
+
+                "stale" ->
+                    ( model, spawnLate )
+
+                "sync" ->
+                    ( { model | left = 1 }, attempt "one" "sync-try" "5|later" )
+
+                "unknown" ->
+                    ( { model | left = 1 }, attempt "one" "no-such-kind" "x" )
+
+                _ ->
+                    ( model, done ("unknown scenario " ++ model.scenario) )
+
+        Got label r ->
+            let
+                _ =
+                    Debug.log label r
+
+                left =
+                    model.left - 1
+            in
+            ( { model | left = left }
+            , if left == 0 then
+                done model.scenario
+
+              else
+                Cmd.none
+            )
+
+        Spawned pid ->
+            ( model, Task.perform (\_ -> Killed) (Process.kill pid) )
+
+        Killed ->
+            let
+                _ =
+                    Debug.log "killed" ()
+            in
+            if model.scenario == "stale" then
+                ( { model | left = 1 }, attempt "fresh" "echo-after" "10|fresh" )
+
+            else
+                ( model, done model.scenario )

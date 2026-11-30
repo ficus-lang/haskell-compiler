@@ -1,0 +1,4 @@
+host: start echo-after hello (token 65536)
+one: Ok "hello"
+done: resolve
+stop: 0

@@ -1,0 +1,4 @@
+host: start echo-after boom (token 65536)
+one: Err "boom"
+done: reject
+stop: 0

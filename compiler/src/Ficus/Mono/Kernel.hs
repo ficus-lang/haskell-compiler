@@ -18,6 +18,7 @@ import Ficus.Mono.Class (AppClass(..), Key(..), KeyPart(..))
 import Ficus.Mono.Derived (hashKernelId)
 import Ficus.Mono.Effects (effectKernels, leafHome, portOf)
 import Ficus.Mono.Concurrent (concKernelId, concKernels)
+import Ficus.Mono.WasmHost (hostKernels)
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -91,6 +92,7 @@ kernelArityTable cid =
     ++ jsonKernels ++ bytesKernels ++ regexKernels ++ [ (vectorKernelId n, k) | (n, k, _) <- vectorKernels ]
     ++ [ (n, k) | (n, k, _) <- effectKernels ]      -- E1: the scheduler and platform kernels (Ficus.Mono.Effects)
     ++ [ (concKernelId n, k) | (n, k, _) <- concKernels ]      -- T1a: Concurrent (Ficus.Mono.Concurrent)
+    ++ [ (n, k) | (n, k, _) <- hostKernels ]      -- W2b: the host binding of the test-only module (Ficus.Mono.WasmHost)
 
 
 -- elm/json (runtime/fic_json.h). The functions of Json.Encode and Json.Decode that are kernel functions in Elm are kernels here by the
@@ -230,6 +232,7 @@ kernelSig cid key =
       ++ [ (vectorKernelId n, sig) | (n, _, sig) <- vectorKernels ]
       ++ [ (n, sig) | (n, _, sig) <- effectKernels ]
       ++ [ (concKernelId n, sig) | (n, _, sig) <- concKernels ]
+      ++ [ (n, sig) | (n, _, sig) <- hostKernels ]
       -- elm/json: a function that builds a decoder consumes what it stores (decoders, closures, the constant of succeed and null,
       -- the message of fail, the list of oneOf); running a decoder borrows it and the value; Encode.string returns its argument
       ++ [ ("elm/json:Json.Encode.encode", "sb"), ("elm/json:Json.Encode.string", "o"), ("elm/json:Json.Encode.int", "s"), ("elm/json:Json.Encode.float", "s")

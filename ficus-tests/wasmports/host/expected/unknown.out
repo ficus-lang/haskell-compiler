@@ -1,0 +1,3 @@
+one: Err "no host for kind no-such-kind"
+done: unknown
+stop: 0

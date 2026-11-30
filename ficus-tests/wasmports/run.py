@@ -33,6 +33,8 @@ def load(name):
 E2, E3 = load("effects_e2"), load("effects_e3")
 spec = importlib.util.spec_from_file_location("wasmports_command", os.path.join(HERE, "command.py"))
 CMD = importlib.util.module_from_spec(spec); spec.loader.exec_module(CMD)
+spec = importlib.util.spec_from_file_location("wasmports_hostcases", os.path.join(HERE, "hostcases.py"))
+HOST = importlib.util.module_from_spec(spec); spec.loader.exec_module(HOST)      # W2b: host bindings
 spec = importlib.util.spec_from_file_location("wasmports_w3", os.path.join(HERE, "w3", "w3.py"))
 W3 = importlib.util.module_from_spec(spec); spec.loader.exec_module(W3)
 REAL = ["E2Sleep", "E2Ports", "E2PortsIn", "E2Order"]     # also on the real clock
@@ -69,6 +71,8 @@ def main():
     sel = lambda c: not a.only or any(o in (c[0], c[2]) for o in a.only.split(","))
     todo = [c for c in cases(tmp) if sel(c)]
     ctodo = [c for c in CMD.cases(E2) if sel(c)]
+    HOST.copy_project(tmp)
+    htodo = [c for c in HOST.cases() if sel(c)]
     built, bad = {}, 0
 
     def report(ok, what, detail=""):
@@ -88,6 +92,10 @@ def main():
     for c in ctodo:                                       # the WASI commands, one compile at a time
         cbuilt[c[0]], msg = CMD.build(a.elm, a.elm_home, tmp, c[1], c[2])
         if cbuilt[c[0]] is None: report(False, "%s/%s compiles to a WASI command" % (c[1], c[2]), msg)
+    hbuilt = None
+    if htodo:                                             # W2b: the host binding program, as a reactor and its counted build
+        hbuilt, msg = HOST.build(a.elm, a.elm_home, tmp)
+        if hbuilt is None: report(False, "host/W2bHost compiles to a reactor and a counted reactor", msg)
 
     def one(c):
         name, proj, prog, env, want = c
@@ -119,10 +127,12 @@ def main():
             report(ok, what, detail)
         for ok, what, detail in ex.map(lambda c: CMD.run_case(c, cbuilt[c[0]]) if cbuilt[c[0]] else (False, c[0], "not built"), ctodo):
             report(ok, what, detail)
+        for ok, what, detail in ex.map(lambda c: HOST.run_case(c, hbuilt) if hbuilt else (False, c[0], "not built"), htodo):
+            report(ok, what, detail)
     for ok, what, detail in w3res:
         report(ok, what, detail)
     shutil.rmtree(tmp, ignore_errors=True)
-    print("wasm-ports: %d cases, %d failed" % (len(todo) + len(ctodo) + len(w3res), bad))
+    print("wasm-ports: %d cases, %d failed" % (len(todo) + len(ctodo) + len(htodo) + len(w3res), bad))
     return 1 if bad else 0
 
 
