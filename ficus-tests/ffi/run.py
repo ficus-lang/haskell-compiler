@@ -132,17 +132,46 @@ def one(cid, elm, verbose):
                 res.append("%s %s\n--- got\n%s--- stderr\n%s" % (mode, ", ".join(bad) or "ran", r.stdout, r.stderr[-800:]) + ("--- expected\n" + exp if bad else ""))
             else:
                 res.append("%s ok" % mode)
+        if WASM: res += wasm_runs(d, main, elm, env, exp, spec, want_exit)
         return res
     finally:
         if not os.environ.get("KEEP"): shutil.rmtree(work, ignore_errors=True)
         else: print("kept", work)
 
 
+# FFI-b: every run case also built with make --target=wasm (the fixture compiled into the module through the "c-ffi" settings of
+# the manifest, as a user's shims are) and run under wasmtime: stdout, exit code and stderr as natively (the live count is native only)
+WASM = bool(os.environ.get("WASI_SDK_PATH")) and shutil.which(os.environ.get("WASMTIME", "wasmtime")) is not None
+
+
+def wasm_runs(d, main, elm, env, exp, spec, want_exit):
+    os.makedirs(os.path.join(d, "c"), exist_ok=True)
+    shutil.copy(FIXTURE, os.path.join(d, "c", "fixture.c"))
+    ej = json.load(open(os.path.join(d, "elm.json")))
+    ej["ficus"] = {"c-ffi": {"sources": ["c/fixture.c"], "include-dirs": [os.path.abspath(RT)]}}
+    json.dump(ej, open(os.path.join(d, "elm.json"), "w"))
+    res = []
+    for mode in ("--no-rc", "--rc"):
+        rc, out = attach.run([elm, "make", main, "--target=wasm", "--output=xw.wasm", mode], d, env, limit=300)
+        if rc != 0: res.append("wasm %s COMPILE-FAIL:\n%s" % (mode, out.strip()[-1500:])); continue
+        r = subprocess.run([os.environ.get("WASMTIME", "wasmtime"), "run", "xw.wasm"], cwd=d, capture_output=True, text=True, timeout=300)
+        bad = []
+        if r.returncode != want_exit: bad.append("exit %d (expected %d)" % (r.returncode, want_exit))
+        if r.stdout != exp: bad.append("OUTPUT DIFFERS")
+        if "stderr" in spec and spec["stderr"] not in r.stderr: bad.append("stderr lacks %r" % spec["stderr"])
+        res.append("wasm %s %s" % (mode, ", ".join(bad) + "\n--- got\n" + r.stdout[-600:] + "--- stderr\n" + r.stderr[-600:] if bad else "ok"))
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficFA1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
     ap.add_argument("-j", type=int, default=4, help="parallel cases (at most 4 with --rc builds)")
+    ap.add_argument("--no-wasm", action="store_true", help="FFI-b: leave out the --target=wasm runs")
     a = ap.parse_args()
+    global WASM
+    if a.no_wasm: WASM = False
+    print("wasm runs: %s" % ("on (wasmtime)" if WASM else "off (WASI_SDK_PATH or wasmtime missing, or --no-wasm)"))
     ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES)
     elm = os.path.abspath(a.elm)
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:

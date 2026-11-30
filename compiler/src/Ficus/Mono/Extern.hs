@@ -8,7 +8,7 @@ module Ficus.Mono.Extern
   , prototype
   , callText
   , protoMarker
-  , pureMarker
+  , userExterns
   , argC
   , argText
   , resultText
@@ -122,16 +122,20 @@ protoMarker :: String
 protoMarker = "/* fic_ffi_ extern */"
 
 
--- | FFI-b: the end of the prototype of a pure extern (not of an extern task): the generator then also includes
--- runtime/fic_ffi_vec.h, which a shim library may call although the program only uses its scalar externs
-pureMarker :: String
-pureMarker = protoMarker ++ " /* pure */"
+-- | FFI-b: the program declares an extern (pure or task) of a user's C symbol: the generator then also includes
+-- runtime/fic_ffi_vec.h, which a shim library may call although the program uses none of its Vector externs. The runtime's own
+-- shims (fic_io_..., IO-a) do not count, so the C of the other programs does not change.
+userExterns :: String -> Bool
+userExterns body =
+  any user (lines body)
+  where
+    user l = protoMarker `List.isInfixOf` l && not (any (`List.isPrefixOf` l) ["extern int fic_", "extern void fic_", "extern int64_t fic_", "extern fic_ref fic_"])
 
 
 -- | the C prototype of the symbol
 prototype :: String -> ([FfiType], FfiType) -> String
 prototype sym (args, res) =
-  "extern " ++ resultC res ++ " " ++ sym ++ "(" ++ List.intercalate ", " (concatMap argC args) ++ "); " ++ pureMarker
+  "extern " ++ resultC res ++ " " ++ sym ++ "(" ++ List.intercalate ", " (concatMap argC args) ++ "); " ++ protoMarker
 
 
 argC :: FfiType -> [String]

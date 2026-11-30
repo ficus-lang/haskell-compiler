@@ -54,6 +54,8 @@ extern may name a library function directly when its real prototype is exactly t
 Pointer plus length, not a struct by value: no struct ABI question between tcc and a gcc built shim. **Refused** with a message naming handles or ports: records, `List`, `Array`, `Dict`, custom types, functions,
 `Json.Value`, `Maybe` arguments, nested tuples, `()`. Records are refused because their C layout would be a second ABI (FFI-D10).
 
+**As built (FFI-b):** a narrow result is not built in a separate buffer: `fic_ffi_vector_alloc` makes the Vector itself (8 bytes per element) and the shim writes natural width elements at its start; the generated code's `fic_ffi_vector_finish` widens in place from the last element down and checks the kind and a single return (runtime/fic_ffi_vec.h). Arguments are staged per call as below. The C texts are in Ficus.Mono.FfiMap (element kinds from E3's PortFic.rawElem; the narrow/widen loops are twins of runtime/fic_ports_fic.h's, which only programs with ports contain).
+
 **Vectors of narrow elements before G30 (as E3 D10):** a `Vector Word8` argument is narrowed into a staging buffer per call, freed
 after it; a result is built in a staging buffer and widened by `fic_ffi_vector_finish`. The API does not change when G30 lands; then
 both become zero copy. Strings validate on the way in (decision rev 134 (8)).
@@ -282,7 +284,7 @@ FFI-e needs E3's thread safe post only for host thread completion.
 2. **tcc** linking `libgmp.so` beside a gcc built shim (FFI-a).
 3. **Rc**: does the borrowed parameter convention fit extern call sites unchanged (FFI-a).
 4. **Header**: can `cls` mark a handle without slowing ordinary drops (FFI-c).
-5. **Staging cost** of a 1 MB `Word8` vector per call before G30 (FFI-b).
+5. **Staging cost** of a 1 MB `Word8` vector per call before G30 (FFI-b). **Measured (FFI-b, 2026-11-30, native gcc -O2, --rc, 2000 calls, best of 5):** a `Vector Word8` argument of 1 M elements costs about 220 us per call more than a `Vector Int` view of the same length (narrowing 8 MB into a malloc'd 1 MB buffer); a `Vector Word8` result about 160 us more than a `Vector Int` result (in place widening). Both are memory bound and vanish with G30.
 6. **Call overhead** against an inlined kernel (`cbrt` in a loop).
 
 ---

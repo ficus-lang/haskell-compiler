@@ -33,7 +33,7 @@ module Ficus.Mono.FfiMap
 import qualified Data.List as List
 
 import Ficus.Mono.Class (MType(..))
-import Ficus.Mono.Extern (FfiType(..), classify, display, scalarC, argC, argText, resultText, pureMarker)
+import Ficus.Mono.Extern (FfiType(..), classify, display, scalarC, argC, argText, resultText, protoMarker)
 import qualified Ficus.Mono.PortFic as PortFic
 
 
@@ -154,7 +154,7 @@ prototype sym (Sig args res) =
           ROne r -> (res1C r, [])
           RTuple rs -> ("void", map ((++ " *") . res1C) rs)
           RMaybe r -> ("int", [res1C r ++ " *"])
-  in "extern " ++ ret ++ " " ++ sym ++ "(" ++ List.intercalate ", " (ins ++ outs) ++ "); " ++ pureMarker
+  in "extern " ++ ret ++ " " ++ sym ++ "(" ++ List.intercalate ", " (ins ++ outs) ++ "); " ++ protoMarker
   where
     argProto a = case a of { AScalar f -> argC f; AVector e -> ["const " ++ elC e ++ " *", "size_t"] }
 
