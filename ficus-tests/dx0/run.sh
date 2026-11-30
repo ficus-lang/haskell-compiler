@@ -67,7 +67,9 @@ check "--debug builds with debug information" 'file hellodbg | grep -q "with deb
 # 4. run: output, arguments after --, stdout only the program's, exit codes passed through, nothing left in TMPDIR
 check "run" '[ "$(ficus run src/Hello.fic -- x "y z" 2>/dev/null)" = "Hello from Ficus! x|y z" ]'
 check "run with clang" '! command -v clang > /dev/null || [ "$(ficus run src/Hello.fic --cc=clang -- c 2>/dev/null)" = "Hello from Ficus! c" ]'
-check "run refuses -- args with FIC_FLAGS set" '! FIC_FLAGS="[]" ficus run src/Hello.fic -- x > /dev/null 2>&1'
+# IO-b (IO-D4 item 1): the runtime gives argv as the flags unless FIC_FLAGS / FIC_FLAGS_FILE is set, in a built executable and in run alike
+check "run: FIC_FLAGS wins over -- args (IO-b)" '[ "$(FIC_FLAGS="[\"f\"]" ficus run src/Hello.fic -- x 2>/dev/null)" = "Hello from Ficus! f" ]'
+check "built executable: argv as flags (IO-b)" '[ "$(./hello a "b c")" = "Hello from Ficus! a|b c" ]'
 cat > "$S/fakecc" <<'EOF'
 #!/bin/sh
 # a stand-in C compiler: the "executable" it writes exits with $FAKE_EXIT or kills itself with $FAKE_SIG

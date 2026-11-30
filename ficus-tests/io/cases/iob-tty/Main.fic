@@ -1,0 +1,22 @@
+module Main exposing (main)
+
+-- IO-b: Console.isTerminal of the three streams (piped: all False, stdin is /dev/null; on a pseudo terminal: all True)
+
+import Cli
+import Console exposing (Stream(..))
+import Task exposing (Task)
+
+
+run : Task String Int
+run =
+    Task.map3 (\a b c -> List.map (\t -> if t then "True" else "False") [ a, b, c ])
+        (Console.isTerminal Stdin)
+        (Console.isTerminal Stdout)
+        (Console.isTerminal Stderr)
+        |> Task.andThen (\l -> Console.printLine ("terminal: " ++ String.join " " l))
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

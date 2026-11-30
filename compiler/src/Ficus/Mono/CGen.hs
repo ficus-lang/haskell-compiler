@@ -181,7 +181,7 @@ generateWith order rcMode program =
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
-                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body then ffiRuntime ++ "\n" else "")     -- FFI-a1
+                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort"] then closureRuntime ++ "\n" else "")
@@ -206,6 +206,7 @@ generateWith order rcMode program =
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
+                    ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
                     ++ ExternTask.runtimeAfter body usesPorts      -- FFI-e1
                     ++ "\n" ++ body)
         errs -> Left errs
@@ -247,7 +248,8 @@ program' info root clones =
       -- the runner (or the host's FIC_HOST_MAIN); every other program keeps the text it had
       let flagsT = workerFlags info root
           host = hasPorts info || flagsT /= Nothing
-          ioUsed = Io.usesIo clones        -- IO-a (runtime/fic_io.h)
+          runner = host && Io.runnerUsed (flagsT /= Nothing) (outPorts info)     -- IO-b: the runner's conventions (runtime/fic_runner.h)
+          ioUsed = Io.usesIo clones || runner        -- IO-a (runtime/fic_io.h)
       case (initFn, step) of
         (Just d, Just (ud, _)) | host -> appStart info d ud flagsT
         (_, Nothing) | flagsT /= Nothing -> () <$ failWith "internal: a worker with flags needs the typed stepper"
@@ -259,7 +261,7 @@ program' info root clones =
             when ioUsed (emit "fic_io_setup();                          /* IO-a: SIGPIPE ends the program with 141 (fic_io.h) */")
             case initFn of
               Just d
-                | Just (ud, _) <- step, host -> hostMain info ud flagsT
+                | Just (ud, _) <- step, host -> hostMain info ud flagsT runner
                 | Just (ud, _) <- step -> stepperMain info d ud
                 | rcMode && refClass (mdResult d) ->
                     do  emit (classType (mdResult d) ++ " fic_res = " ++ functionName d ++ "(0);")
@@ -284,7 +286,9 @@ program' info root clones =
             emit (if ioUsed then "return fic_io_status();                 /* IO-a: the code of Cli.exit, else 0 */" else "return 0;")
       emit "}"
       emit ""
-      emit "int main(void) { return fic_run_main(fic_main); }       /* on a big stack (fic_rt.h, S6) */"
+      emit (if ioUsed
+              then "int main(int argc, char **argv) { fic_io_args(argc, argv); return fic_run_main(fic_main); }       /* IO-b: argv (fic_io.h); on a big stack (fic_rt.h, S6) */"
+              else "int main(void) { return fic_run_main(fic_main); }       /* on a big stack (fic_rt.h, S6) */")
 
 
 isFunction :: MDef -> Bool
@@ -535,15 +539,21 @@ appStart info initD ud flagsT =
 
 -- E3a: `fic_main` of a program with ports or flags: the flags of FIC_FLAGS / FIC_FLAGS_FILE (none read for () flags), fic_app_start
 -- (a failure prints its text, Elm's crash 2 for flags, and ends with 1), the test runner; or a host's FIC_HOST_MAIN (tests)
-hostMain :: Info -> MDef -> Maybe MType -> CG ()
-hostMain info ud flagsT =
+hostMain :: Info -> MDef -> Maybe MType -> Bool -> CG ()
+hostMain info ud flagsT runner =
   do  emit "#ifdef FIC_HOST_MAIN"
       emit "{ extern int FIC_HOST_MAIN(void); int fic_hrc = FIC_HOST_MAIN(); if (fic_hrc != 0) return fic_hrc; }    /* a host program (tests): it calls fic_app_start */"
       emit "#else"
-      emit ("if (fic_app_start(" ++ (if flagsT == Nothing then "NULL" else "fic_flags_env()") ++ ") != FIC_OK) { fflush(stdout); fprintf(stderr, \"%s\\n\", fic_port_error()); return 1; }")
+      emit ("if (fic_app_start(" ++ (if flagsT == Nothing then "NULL" else if runner then "fic_runner_flags()" else "fic_flags_env()") ++ ") != FIC_OK) { fflush(stdout); fprintf(stderr, \"%s\\n\", fic_port_error()); return 1; }")
       when (hasPorts info) (emit "fic_runner_start();                      /* E3a: the test runner: a printer on each outgoing port, then FIC_PORTS_IN */")
+      when (runner && "exit" `elem` outPorts info) (emit "fic_runner_exit_port();                  /* IO-b: `port exit` ends the program (fic_runner.h) */")
       emit "#endif"
       stepperRest info ud True
+
+
+-- | IO-b: the names of the outgoing ports
+outPorts :: Info -> [String]
+outPorts info = [ n | SPort True n _ <- iMgrs info ]
 
 
 hasPorts :: Info -> Bool

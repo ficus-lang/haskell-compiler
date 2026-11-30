@@ -1,0 +1,26 @@
+module Main exposing (main)
+
+-- IO-b (IO-D13): Clock.monotonic does not go back and measures a Process.sleep of 30 ms as at least 25 ms
+
+import Cli
+import Clock
+import Console
+import Process
+import Task exposing (Task)
+
+
+run : Task String Int
+run =
+    Clock.monotonic
+        |> Task.andThen (\t0 -> Clock.monotonic |> Task.map (\t1 -> ( t0, t1 )))
+        |> Task.andThen (\( t0, t1 ) -> Process.sleep 30 |> Task.andThen (\_ -> Clock.monotonic) |> Task.map (\t2 -> ( t0, t1, t2 )))
+        |> Task.andThen
+            (\( t0, t1, t2 ) ->
+                Console.printLine ("not back: " ++ (if t1 >= t0 then "yes" else "no") ++ ", slept 25 ms or more: " ++ (if t2 - t1 >= 25 then "yes" else "no"))
+            )
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run
