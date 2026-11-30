@@ -3,7 +3,7 @@
 
   python3 ficus-tests/p1/run.py [--elm bin/elmficP1] [--only a,b] [--js] [-v]
 
-Each case is cases/<id>/ with Main.elm (and other modules), which is also its own twin unless there is twin/ (a plain Elm program whose output is the
+Each case is cases/<id>/ with Main.fic or Main.elm (and other modules), which is also its own twin unless there is twin/ (a plain Elm program whose output is the
 expected one: compiled by bin/elm0193, run by node) or expected.out (the expected stdout, for cases with no Elm twin), or expected.err (an expected refusal: each
 line must appear in the compiler's output).
 For each case the Ficus program is compiled to C with --no-rc (gcc -O2) and with --rc (gcc -O1, ASan+UBSan, FIC_STATS,
@@ -37,7 +37,7 @@ def one(cid, elm, home, verbose, js):
         err = os.path.join(src, "expected.err")
         if os.path.exists(err):
             d = os.path.join(work, "p"); setup(src, d)
-            rc, out = attach.run([elm, "make", "src/Main.elm", "--output=x.c", "--no-rc"], d, env, limit=300)
+            rc, out = attach.run([elm, "make", "src/" + attach.main_file(src), "--output=x.c", "--no-rc"], d, env, limit=300)
             missing = [t for t in open(err).read().splitlines() if t and t not in out]
             if rc != 0 and not missing: return ["reject ok"]
             return ["REJECT EXPECTED (rc %d, missing %s):\n%s" % (rc, missing, out.strip()[-1200:])]
@@ -52,7 +52,7 @@ def one(cid, elm, home, verbose, js):
             exp = open(os.path.join(src, "expected.out")).read()
         d = os.path.join(work, "p"); setup(src, d)
         if js:
-            rc, out = attach.run([elm, "make", "src/Main.elm", "--output=x.js"], d, env, limit=300)
+            rc, out = attach.run([elm, "make", "src/" + attach.main_file(src), "--output=x.js"], d, env, limit=300)
             if rc != 0:
                 res.append("js REJECT:\n%s" % out.strip()[-1200:])
             else:
@@ -60,7 +60,7 @@ def one(cid, elm, home, verbose, js):
                 ok = exp is None or p.stdout == exp
                 res.append("js %s %s" % ("ok" if ok else "DIFFERS", p.stdout.strip()))
         for mode in ("--no-rc", "--rc"):
-            rc, out = attach.run([elm, "make", "src/Main.elm", "--output=x.c", mode], d, env, limit=300)
+            rc, out = attach.run([elm, "make", "src/" + attach.main_file(src), "--output=x.c", mode], d, env, limit=300)
             if rc != 0:
                 res.append("%s COMPILE-FAIL:\n%s" % (mode, out.strip()[-1500:])); break
             if mode == "--no-rc":

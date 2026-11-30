@@ -22,6 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(TESTS, "sized"))
 import fuzz                                                              # noqa: E402
+sys.path.insert(0, TESTS)
+import ficsource                                                         # noqa: E402  (fix/elm-strict)
 from sizedmodel import BY_NAME                                           # noqa: E402
 import numpy as np                                                       # noqa: E402
 import jsd1                                                              # noqa: E402  (JS-d1 cases, jsc/jsd1.py)
@@ -159,7 +161,8 @@ def build_run(elm, home, work, kind):
     """build to `x.js` or `x.c` and run it: (ok, stdout or the error text)"""
     env = dict(os.environ, FICUS_HOME=home, ELM_HOME=home)
     out = "x.js" if kind == "js" else "x.c"
-    p = subprocess.run([elm, "make", "src/Main.elm", "--output=" + out], cwd=work, env=env, capture_output=True, text=True)
+    main = ficsource.main_of(os.listdir(os.path.join(work, "src")))     # fix/elm-strict
+    p = subprocess.run([elm, "make", "src/" + main, "--output=" + out], cwd=work, env=env, capture_output=True, text=True)
     if p.returncode != 0: return False, (p.stdout + p.stderr)[-800:]
     if kind == "js":
         r = subprocess.run(["node", RUNJS, out, "Main"], cwd=work, capture_output=True, text=True, timeout=120)
@@ -176,7 +179,8 @@ def run_case(name, make, elm, home, tmp, keep):
     src, model = make()
     work = tempfile.mkdtemp(prefix="jsc-%s-" % name, dir=tmp)
     os.makedirs(os.path.join(work, "src"))
-    for f, text in (src if isinstance(src, dict) else {"Main.elm": src}).items():     # JS-d1: a case may have several modules
+    files = ficsource.rename(src if isinstance(src, dict) else {"Main.elm": src})     # JS-d1: several modules; fix/elm-strict: .fic
+    for f, text in files.items():
         open(os.path.join(work, "src", f), "w").write(text)
     json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
                "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},

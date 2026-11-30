@@ -47,6 +47,7 @@ import qualified Elm.Docs as Docs
 import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
+import qualified Ficus.ElmStrict as ElmStrict
 import qualified Ficus.Flags as Flags
 import qualified File
 import qualified Ficus.TypesFile as TypesFile
@@ -336,38 +337,16 @@ isOverlayPath path =
       return (maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra)
 
 
--- | Ficus T1a-2 (O6): a .elm module of the project that imports the overlay's `Concurrent` (no module of that name in the project's
--- source directories or its packages): the region of the import
-ficOnlyImport :: Env -> FilePath -> Src.Module -> IO (Maybe A.Region)
-ficOnlyImport (Env _ root _ _ srcDirs _ _ foreigns) path (Src.Module _ _ _ imports _ _ _ _ _) =
-  case [ region | Src.Import (A.At region n) _ _ <- imports, Module.toChars n == "Concurrent" ] of
-    region : _ | FP.takeExtension path == ".elm" ->
-      do  extra <- Flags.getExtraSrcDir
-          let inOverlay = maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra
-          own <- concat <$> traverse (\d -> File.existingModuleFiles (coerce (toAbsoluteElm d "Concurrent"))) srcDirs
-          let ownProject = [ p | p <- own, maybe True (\d -> not (FP.addTrailingPathSeparator d `List.isPrefixOf` p)) extra ]
-          return $
-            if inOverlay || not (null ownProject) || any ((== "Concurrent") . Module.toChars) (Map.keys foreigns) || null own
-            then Nothing else Just region
-    _ -> return Nothing
-  where
-    _unused = root
-
-
 crawlFile :: Env -> MVar StatusDict -> DocsNeed -> Module.Name -> AbsoluteElm -> File.Time -> Details.BuildID -> IO Status
 crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expectedName (AbsoluteElm path) time lastChange =
   do  source0 <- File.readUtf8 path
       source <- sortOverlaySource foreigns path expectedName source0
       -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package
       concOverlay <- isConcOverlay path expectedName
-      result <- Parse.fromByteStringFic (isFicPath path) (if concOverlay then Parse.Package Pkg.kernel else projectType) source
-      ficOnly <- either (const (return Nothing)) (ficOnlyImport env path) result
+      result <- parseFor path (if concOverlay then Parse.Package Pkg.kernel else projectType) source
       case result of
         Left err ->
           return $ SBadSyntax path time source err
-
-        Right _ | Just region <- ficOnly ->
-          return $ SBadSyntax path time source (Syntax.FicOnlyImport region)
 
         Right modul@(Src.Module maybeActualName _ _ imports values _ _ _ _) ->
           case maybeActualName of
@@ -424,7 +403,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
           case depsStatus of
             DepsChange ifaces ->
               do  source <- File.readUtf8 path
-                  result <- Parse.fromByteStringFic (isFicPath path) projectType source
+                  result <- parseFor path projectType source
                   case result of
                     Right modul -> compile writer env (DocsNeed False) local source ifaces modul
                     Left err ->
@@ -440,7 +419,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
 
             DepsNotFound problems ->
               do  source <- File.readUtf8 path
-                  result <- Parse.fromByteStringFic (isFicPath path) projectType source
+                  result <- parseFor path projectType source
                   return $ RProblem $ Error.Module name path time source $
                     case result of
                       Right (Src.Module _ _ _ imports _ _ _ _ _) ->
@@ -451,13 +430,13 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
 
     SChanged local@(Details.Local path time deps _ _ lastCompile) source modul@(Src.Module _ _ _ imports _ _ _ _ _) docsNeed ->
       do  results <- readMVar resultsMVar
-          hidden <- overlayOnlyImports env path imports      -- Ficus (L42)
+          hidden <- hiddenImports env path imports      -- Ficus (L42; fix/elm-strict)
           depsStatus <- if null hidden then checkDeps stuff results deps lastCompile else return DepsBlock
           case hidden of
            h : hs ->
-            let (env', results') = withoutOverlayOnly env results (map fst (h : hs))
-            in return $ RProblem $ Error.Module name path time source $
-                 Error.BadImports (toImportErrors env' results' imports (NE.List h hs))
+            do  (env', results') <- withoutHidden env results (map fst (h : hs))
+                return $ RProblem $ Error.Module name path time source $
+                  Error.BadImports (toImportErrors env' results' imports (NE.List h hs))
            [] ->
             case depsStatus of
               DepsChange ifaces ->
@@ -578,6 +557,43 @@ overlayOnlyImports (Env _ _ _ _ _ _ _ foreigns) path imports =
         , Just (Details.Foreign dep _) <- [Map.lookup n foreigns]
         , Pkg.toChars dep `elem` pkgs
         ]
+
+
+-- Ficus (fix/elm-strict): the imports that Elm would not find: those of L42 and (Ficus.ElmStrict) those of a .elm module that only
+-- the overlay answers, in the order of the imports
+hiddenImports :: Env -> FilePath -> [Src.Import] -> IO [(Module.Name, Import.Problem)]
+hiddenImports env path imports =
+  do  l42 <- overlayOnlyImports env path imports
+      fic <- isFicCode path
+      strict <- ElmStrict.overlayImports (onlyOverlay env) (ElmStrict.isElmModule fic) imports
+      let order = map Src.getImportName imports
+          position (n, _) = List.elemIndex n order
+      return (List.sortOn position (List.nubBy (\a b -> fst a == fst b) (l42 ++ strict)))
+
+
+-- | Ficus (fix/elm-strict): a module name that only a module of the overlay answers (no module of the project's source
+-- directories, no module of a package)
+onlyOverlay :: Env -> Module.Name -> IO Bool
+onlyOverlay (Env _ _ _ _ srcDirs _ _ foreigns) name =
+  if Map.member name foreigns then return False else
+  do  extra <- Flags.getExtraSrcDir
+      case extra of
+        Nothing -> return False
+        Just dir ->
+          do  let inOverlay p = FP.addTrailingPathSeparator dir `List.isPrefixOf` p
+              paths <- concat <$> traverse (\d -> File.existingModuleFiles (coerce (toAbsoluteElm d (Module.toFilePath name)))) srcDirs
+              let (overlay, own) = List.partition inOverlay paths
+              return (null own && not (null overlay))
+
+
+-- the environment and results as Elm sees them (for the suggestions of the message): without the modules of the overlay-only
+-- packages (L42) nor the modules of the overlay (fix/elm-strict)
+withoutHidden :: Env -> ResultDict -> [Module.Name] -> IO (Env, ResultDict)
+withoutHidden env results names =
+  do  let (env1, results1) = withoutOverlayOnly env results names
+      gone <- ElmStrict.overlayNames (onlyOverlay env1) (Map.keys results1 ++ Map.keys (_locals env1))
+      let goneSet = Set.fromList gone
+      return ( env1 { _locals = Map.withoutKeys (_locals env1) goneSet }, Map.withoutKeys results1 goneSet )
 
 
 -- the environment and results as Elm sees them: without the modules of the overlay-only packages (for the suggestions of the message)
@@ -795,6 +811,14 @@ isFicPath path =
 isFicCode :: FilePath -> IO Bool
 isFicCode path =
   if isFicPath path then return True else isOverlayPath path
+
+
+-- | Ficus (fix/elm-strict): parse a module of the project: `extern` in a .fic file, the Elm mode (Ficus.ElmStrict) in a .elm
+-- module that is not one of the overlay
+parseFor :: FilePath -> Parse.ProjectType -> B.ByteString -> IO (Either Syntax.Error Src.Module)
+parseFor path projectType source =
+  do  fic <- isFicCode path
+      ElmStrict.parse (isFicPath path) (ElmStrict.isElmModule fic) projectType source
 
 
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result
@@ -1230,7 +1254,7 @@ crawlRoot env@(Env _ _ _ projectType _ buildID _ _) mvar root =
     LOutside path ->
       do  time <- File.getTime path
           source <- File.readUtf8 path
-          result <- Parse.fromByteStringFic (isFicPath path) projectType source
+          result <- parseFor path projectType source
           case result of
             Right modul@(Src.Module _ _ _ imports values _ _ _ _) ->
               do  let deps = map Src.getImportName imports
@@ -1263,23 +1287,30 @@ checkRoot env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
       return (ROutsideErr err)
 
     SOutsideOk local@(Details.Local path time deps _ _ lastCompile) source modul@(Src.Module _ _ _ imports _ _ _ _ _) ->
-      do  depsStatus <- checkDeps stuff results deps lastCompile
-          case depsStatus of
-            DepsChange ifaces ->
-              compileOutside env local source ifaces modul
+      do  hidden <- hiddenImports env path imports      -- Ficus (fix/elm-strict)
+          depsStatus <- if null hidden then checkDeps stuff results deps lastCompile else return DepsBlock
+          case hidden of
+           h : hs ->
+            do  (env', results') <- withoutHidden env results (map fst (h : hs))
+                return $ ROutsideErr $ Error.Module (Src.getName modul) path time source $
+                  Error.BadImports (toImportErrors env' results' imports (NE.List h hs))
+           [] ->
+            case depsStatus of
+              DepsChange ifaces ->
+                compileOutside env local source ifaces modul
 
-            DepsSame same cached ->
-              do  maybeLoaded <- loadInterfaces stuff same cached
-                  case maybeLoaded of
-                    Nothing     -> return ROutsideBlocked
-                    Just ifaces -> compileOutside env local source ifaces modul
+              DepsSame same cached ->
+                do  maybeLoaded <- loadInterfaces stuff same cached
+                    case maybeLoaded of
+                      Nothing     -> return ROutsideBlocked
+                      Just ifaces -> compileOutside env local source ifaces modul
 
-            DepsBlock ->
-              return ROutsideBlocked
+              DepsBlock ->
+                return ROutsideBlocked
 
-            DepsNotFound problems ->
-              return $ ROutsideErr $ Error.Module (Src.getName modul) path time source $
-                  Error.BadImports (toImportErrors env results imports problems)
+              DepsNotFound problems ->
+                return $ ROutsideErr $ Error.Module (Src.getName modul) path time source $
+                    Error.BadImports (toImportErrors env results imports problems)
 
 
 compileOutside :: Env -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO RootResult

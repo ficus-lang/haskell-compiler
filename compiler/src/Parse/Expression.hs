@@ -12,6 +12,7 @@ import qualified AST.Source as Src
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified Parse.Constraints as Constraints
+import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Keyword as Keyword
 import qualified Parse.Number as Number
 import qualified Parse.Pattern as Pattern
@@ -521,7 +522,8 @@ definition =
                 do  word1 0x3A#Word8 {-:-} E.DefEquals
                     Space.chompAndCheckIndent E.DefSpace E.DefIndentType
                     (tipe, typeEnd) <- specialize E.DefType Type.expression
-                    Constraints.noLocalWhere typeEnd      -- Ficus (ATTACH A2): no constraints on a local definition
+                    elm <- ElmStrict.strict               -- Ficus (fix/elm-strict): Elm's path in the Elm mode
+                    if elm then return () else Constraints.noLocalWhere typeEnd      -- Ficus (ATTACH A2): no constraints on a local definition
                     Space.checkAligned E.DefAlignment
                     defName <- chompMatchingName name
                     Space.chompAndCheckIndent E.DefSpace E.DefIndentEquals

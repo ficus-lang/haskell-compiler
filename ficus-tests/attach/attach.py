@@ -5,7 +5,7 @@ Standard library only.  Needs `node` for the JS runs and gcc (clang if present) 
   python3 tests/attach/attach.py --elm bin/elmficA2                 # all cases
   python3 tests/attach/attach.py --elm bin/elmficA2 --only dup-member,unknown-member
 
-Each case is a directory cases/<id>/ with its sources (Main.elm, other modules), optional case.json
+Each case is a directory cases/<id>/ with its sources (Main.fic or Main.elm, other modules; Ficus code in .fic files), optional case.json
 {"desc": "...", "main": "Main.elm", "deps": ["ficus/money@1.0.0"]} and, for a RUN case, expected.out.
 The expected results are the table expected.tsv (tab separated: id, outcome, error titles, text the output must contain):
   ACCEPT   `elm make` succeeds
@@ -56,10 +56,16 @@ def titles(out):
     return TITLE_RE.findall(out)
 
 
+def main_file(src, meta=None):
+    """fix/elm-strict: the main module of a case: case.json "main", else Main.fic when the case has one (Ficus code), else Main.elm"""
+    if meta and meta.get("main"): return meta["main"]
+    return "Main.fic" if os.path.exists(os.path.join(src, "Main.fic")) else "Main.elm"
+
+
 def one(case, elm, home, want):
     src = os.path.join(CASES, case)
     meta = json.load(open(os.path.join(src, "case.json"))) if os.path.exists(os.path.join(src, "case.json")) else {}
-    main = "src/" + meta.get("main", "Main.elm")
+    main = "src/" + main_file(src, meta)
     work = tempfile.mkdtemp(prefix="attach-")
     try:
         dst = os.path.join(work, "p"); os.makedirs(dst)

@@ -13,6 +13,8 @@ another generator.  The helpers (MAIN, GROUP, TWINLIB, the writer, the twins) ar
 The expected output of a RUN case is never written by hand: it is the output of its twin, plain Elm compiled by bin/elm0193
 and run by node (see a4bgen.py for the representations)."""
 import argparse, json, os, shutil, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases")
@@ -653,7 +655,7 @@ def write():
         d = os.path.join(CASES, c["id"])
         os.makedirs(d, exist_ok=True)          # expected.out (written by --expect) stays
         for fn, src in c["files"].items():
-            open(os.path.join(d, fn), "w", encoding="utf-8").write(src)
+            open(os.path.join(d, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
         meta = {"desc": c["desc"]}
         if c["c_only"]: meta["c_only"] = True
         if c.get("deps"): meta["deps"] = c["deps"]
@@ -665,7 +667,7 @@ def write():
             os.makedirs(td)
             open(os.path.join(td, "kind"), "w").write(c["twin"][0] + "\n")
             for fn, src in c["twin"][1].items():
-                open(os.path.join(td, fn), "w", encoding="utf-8").write(src)
+                open(os.path.join(td, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
     path = os.path.join(HERE, "expected.tsv")
     out, seen = [], set()
     for line in open(path, encoding="utf-8"):
@@ -687,16 +689,16 @@ def run_twin(cid, elm0193, old, home):
     try:
         os.makedirs(os.path.join(work, "src"))
         for fn in os.listdir(td):
-            if fn.endswith(".elm"): shutil.copy(os.path.join(td, fn), os.path.join(work, "src", fn))
+            if fn.endswith((".elm", ".fic")): shutil.copy(os.path.join(td, fn), os.path.join(work, "src", fn))
         json.dump(attach.elm_json([]), open(os.path.join(work, "elm.json"), "w"))
         env = dict(os.environ, ELM_HOME=home)
         if kind == "elm":
-            rc, out = attach.run([elm0193, "make", "src/Main.elm", "--output=out.js"], work, env)
+            rc, out = attach.run([elm0193, "make", "src/" + ficsource.main_of(os.listdir(os.path.join(work, "src"))), "--output=out.js"], work, env)
             if rc != 0: raise SystemExit("twin %s: %s" % (cid, out))
             p = subprocess.run(["node", "-e", "require('./out.js').Elm.Main.init()"], cwd=work, capture_output=True, text=True, timeout=60)
             if p.returncode != 0: raise SystemExit("twin %s: node: %s" % (cid, p.stderr))
             return p.stdout
-        rc, out = attach.run([old, "make", "src/Main.elm", "--output=x.c", "--no-rc"], work, env)
+        rc, out = attach.run([old, "make", "src/" + ficsource.main_of(os.listdir(os.path.join(work, "src"))), "--output=x.c", "--no-rc"], work, env)
         if rc != 0: raise SystemExit("twin %s: %s" % (cid, out))
         b = subprocess.run(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-I", attach.RT, "x.c", "-o", "x", "-lm"], cwd=work, capture_output=True, text=True)
         if b.returncode != 0: raise SystemExit("twin %s: gcc: %s" % (cid, b.stderr))

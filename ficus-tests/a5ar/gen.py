@@ -2,6 +2,9 @@
 """gen.py -- writes the A5a review cases (ficus-tests/a5ar/cases/<id>/Main.elm, twin/Main.elm, expected.out).
 Run from the worktree root: python3 ficus-tests/a5ar/gen.py"""
 import os, shutil
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases")
@@ -1003,9 +1006,9 @@ def write():
     for cid, (main, twin, expected, extra) in CASES_.items():
         d = os.path.join(CASES, cid)
         os.makedirs(d)
-        open(os.path.join(d, "Main.elm"), "w").write(main)
+        open(os.path.join(d, ficsource.file_name("Main.elm", main)), "w").write(main)
         for name, text in extra.items():
-            open(os.path.join(d, name), "w").write(text)
+            open(os.path.join(d, ficsource.file_name(name, text)), "w").write(text)
         if twin:
             os.makedirs(os.path.join(d, "twin"))
             open(os.path.join(d, "twin", "Main.elm"), "w").write(twin)

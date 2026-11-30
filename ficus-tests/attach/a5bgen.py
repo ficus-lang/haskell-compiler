@@ -12,6 +12,8 @@ The expected output of a RUN case is never written by hand: it is the output of 
 The converted cases (g71-q1-nosig-bare-member, g71-q2-missing-all, g71-q2-missing-one) keep their sources; only their
 twin and their row are here.  g71expect.py holds the same outcomes (its A5b block); --expect says when they disagree."""
 import argparse, contextlib, io, json, os, shutil, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases")
@@ -150,9 +152,9 @@ def write():
         d = os.path.join(CASES, cid)
         os.makedirs(d, exist_ok=True)
         for fn in os.listdir(d):
-            if fn.endswith(".elm") and fn not in files: os.remove(os.path.join(d, fn))
+            if fn.endswith((".elm", ".fic")) and fn not in files: os.remove(os.path.join(d, fn))
         for fn, src in files.items():
-            open(os.path.join(d, fn), "w", encoding="utf-8").write(src)
+            open(os.path.join(d, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
         meta = {"desc": desc}
         if "import Float32" in files.get("Main.elm", ""): meta["c_only"] = True
         json.dump(meta, open(os.path.join(d, "case.json"), "w"))

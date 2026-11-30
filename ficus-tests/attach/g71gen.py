@@ -7,6 +7,8 @@ captures, the review 1 findings B3 and B4, and which let definitions using `/`, 
 generalized.  Every case is checked in C mode (RUN c, or REJECTC with the report title: `--output=x.c`).
 The report is docs/attach/G71-INFERENCE.md.  Run from this directory: python3 g71gen.py [--write]"""
 import json, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -390,7 +392,7 @@ def write(cid, desc, files, out):
     d = os.path.join(HERE, "cases", cid)
     os.makedirs(d, exist_ok=True)
     for name, text in files.items():
-        open(os.path.join(d, name), "w").write(text)
+        open(os.path.join(d, ficsource.file_name(name, text)), "w").write(text)
     json.dump({"desc": desc}, open(os.path.join(d, "case.json"), "w"), indent=1)
     p = os.path.join(d, "expected.out")
     if out is not None: open(p, "w").write(out)

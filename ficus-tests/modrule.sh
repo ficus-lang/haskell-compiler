@@ -22,7 +22,10 @@ expect local_elm Main.elm 'local Vector: (4,10)' 1
 expect local_fic Main.fic 'local Vector: (4,10)' 1
 expect pkg Main.fic 'package Vector: 3' 1
 expect core Main.fic 'core Vector: (4,[1,20,3,4])' 0
-expect core_elm Main.elm 'core Vector: (4,[1,20,3,4])' 0
+# fix/elm-strict: a .elm module does not see the core library's Vector (Elm 0.19.3 has none): MODULE NOT FOUND, also to C
+d=$W/core_elm; rm -rf "$d"; cp -r "$H/modrule/core_elm" "$d"
+if (cd "$d" && ELM_HOME=$EH "$SAFE" "$NEW" make src/Main.elm --output=x.c --rc >new.log 2>&1); then echo "FAIL core_elm: .elm importing the core Vector compiled"; fail=1
+elif grep -q "MODULE NOT FOUND" "$d/new.log"; then echo "ok   core_elm (Main.elm): MODULE NOT FOUND to C"; else echo "FAIL core_elm: another error"; head -5 "$d/new.log"; fail=1; fi
 # JS identity for the Elm project with its own Vector (no overlay directory in a JS build, but the rule must not move anything)
 for p in local_elm; do
   d=$W/js_$p; rm -rf "$d"; cp -r "$H/modrule/$p" "$d"

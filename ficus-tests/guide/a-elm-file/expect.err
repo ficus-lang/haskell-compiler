@@ -1,0 +1,10 @@
+-- SYNTAX PROBLEM ------------------------------------------------- src/Main.elm
+
+I got stuck here:
+
+6|     where
+       ^
+Whatever I am running into is confusing me a lot! Normally I can give fairly
+specific hints, but something is really tripping me up this time.
+
+Hint: This is Ficus syntax; rename the file to .fic

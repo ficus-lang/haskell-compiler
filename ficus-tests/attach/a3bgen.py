@@ -14,6 +14,8 @@ The expected output of a RUN case is never written by hand: it is the output of 
 The converted A3 cases (a3-c-holds-*, sized-err-word64-tuple, sized-err-float-literal) keep their sources; only their twin
 and their row are here."""
 import argparse, json, os, shutil, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))     # fix/elm-strict: ficsource
+import ficsource  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases")
@@ -924,7 +926,7 @@ def lowered_twin(cid):
     out = {}
     d = os.path.join(CASES, cid)
     for fn in os.listdir(d):
-        if not fn.endswith(".elm"): continue
+        if not fn.endswith((".elm", ".fic")): continue
         src = open(os.path.join(d, fn), encoding="utf-8").read()
         keep, skip = [], False
         for line in src.splitlines():
@@ -948,7 +950,7 @@ def write():
         d = os.path.join(CASES, c["id"])
         os.makedirs(d, exist_ok=True)          # expected.out (written by --expect) stays
         for fn, src in c["files"].items():
-            open(os.path.join(d, fn), "w", encoding="utf-8").write(src)
+            open(os.path.join(d, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
         meta = {"desc": c["desc"]}
         if c["c_only"]: meta["c_only"] = True
         json.dump(meta, open(os.path.join(d, "case.json"), "w"))
@@ -959,7 +961,7 @@ def write():
             os.makedirs(td)
             open(os.path.join(td, "kind"), "w").write(c["twin"][0] + "\n")
             for fn, src in c["twin"][1].items():
-                open(os.path.join(td, fn), "w", encoding="utf-8").write(src)
+                open(os.path.join(td, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
     for cid, twin in CASES_CONVERTED:
         rows[cid] = ("RUN", "c", "")
         td = os.path.join(TWINS, cid)
@@ -969,7 +971,7 @@ def write():
         elif isinstance(twin, dict): twin = ("elm", twin)
         open(os.path.join(td, "kind"), "w").write(twin[0] + "\n")
         for fn, src in (twin[1] or {}).items():
-            open(os.path.join(td, fn), "w", encoding="utf-8").write(src)
+            open(os.path.join(td, ficsource.file_name(fn, src)), "w", encoding="utf-8").write(src)
     # expected.tsv: replace the rows of these ids, append the new ones
     path = os.path.join(HERE, "expected.tsv")
     out, seen = [], set()
@@ -993,16 +995,16 @@ def run_twin(cid, elm0193, old, home):
     try:
         os.makedirs(os.path.join(work, "src"))
         for fn in os.listdir(td):
-            if fn.endswith(".elm"): shutil.copy(os.path.join(td, fn), os.path.join(work, "src", fn))
+            if fn.endswith((".elm", ".fic")): shutil.copy(os.path.join(td, fn), os.path.join(work, "src", fn))
         json.dump(attach.elm_json([]), open(os.path.join(work, "elm.json"), "w"))
         env = dict(os.environ, ELM_HOME=home)
         if kind == "elm":
-            rc, out = attach.run([elm0193, "make", "src/Main.elm", "--output=out.js"], work, env)
+            rc, out = attach.run([elm0193, "make", "src/" + ficsource.main_of(os.listdir(os.path.join(work, "src"))), "--output=out.js"], work, env)
             if rc != 0: raise SystemExit("twin %s: %s" % (cid, out))
             p = subprocess.run(["node", "-e", "require('./out.js').Elm.Main.init()"], cwd=work, capture_output=True, text=True, timeout=60)
             if p.returncode != 0: raise SystemExit("twin %s: node: %s" % (cid, p.stderr))
             return p.stdout
-        rc, out = attach.run([old, "make", "src/Main.elm", "--output=x.c", "--no-rc"], work, env)
+        rc, out = attach.run([old, "make", "src/" + ficsource.main_of(os.listdir(os.path.join(work, "src"))), "--output=x.c", "--no-rc"], work, env)
         if rc != 0: raise SystemExit("twin %s: %s" % (cid, out))
         b = subprocess.run(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-I", attach.RT, "x.c", "-o", "x", "-lm"], cwd=work, capture_output=True, text=True)
         if b.returncode != 0: raise SystemExit("twin %s: gcc: %s" % (cid, b.stderr))

@@ -9,7 +9,7 @@ same last line as the deterministic run, each sender's order kept (FILTERS), the
 different orders are seen (programs marked so); seeds 1..4 also on the sanitizer build with live 0.
 JavaScript reference (T1a-2): each case is also compiled to JavaScript (runtime/fic_conc.js) and run under node with
 effects2/ref/run.js; its stdout must equal the same expected file (C = JS = expected); a crash case must fail on both with the message.
-O6: a .elm module that imports Concurrent is refused (C and JavaScript builds) with "FICUS ONLY MODULE"; the same file as .fic compiles.
+O6 (fix/elm-strict): a .elm module that imports Concurrent gets Elm's MODULE NOT FOUND (C and JavaScript builds); the same file as .fic compiles.
 Identity (T1-D12): the C text of programs that do not use Concurrent (effects3/src, e2review/src; a3b_identity.py --more covers the
 suite, effects, effects2 and e1p) equals the reference binary's, --rc and --no-rc.
 
@@ -135,7 +135,7 @@ def main():
     od = os.path.join(tmp, "o6"); shutil.copytree(os.path.join(HERE, "o6"), od, ignore=shutil.ignore_patterns("elm-stuff"))
     for out_name in ("o6.c", "o6.js"):
         p = run([os.path.abspath(a.elm), "make", "src/Main.elm", "--output=" + os.path.join(tmp, out_name)], cwd=od, env=dict(os.environ, ELM_HOME=a.elm_home))
-        report(p.returncode != 0 and "FICUS ONLY MODULE" in (p.stdout + p.stderr).decode(), "O6: a .elm importer of Concurrent is refused (%s)" % out_name,
+        report(p.returncode != 0 and "MODULE NOT FOUND" in (p.stdout + p.stderr).decode(), "O6: a .elm importer of Concurrent is refused (%s)" % out_name,
                (p.stdout + p.stderr).decode()[-400:])
     os.rename(os.path.join(od, "src", "Main.elm"), os.path.join(od, "src", "Main.fic"))
     for out_name in ("o6.c", "o6.js"):

@@ -20,6 +20,7 @@ import qualified Literals
 import qualified Elm.String as ES
 import Parse.Primitives (Parser, Cursor, slide, newline, ltAddr, leAddr, notLtAddr, eqIndex, neIndex)
 import qualified Ficus.Flags as Flags
+import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Number as Number
 import qualified Parse.Primitives as P
 import qualified Parse.StringLayout as StringLayout
@@ -121,25 +122,23 @@ string toExpectation toError =
     if isDoubleQuote pos end then
       let
         !pos1 = plusAddr# pos 1#
+        !pos2 = plusAddr# pos 2#
+        multi = isDoubleQuote pos1 end && isDoubleQuote pos2 end
       in
       case
         if isDoubleQuote pos1 end then
-          let !pos2 = plusAddr# pos 2# in
           if isDoubleQuote pos2 end
-          then
-            case multiString pos end cur of
-              Ok p c u -> Ok p (StringLayout.afterMultiline cur c) u   -- Ficus track E4
-              result -> result
+          then multiString pos end cur
           else Ok pos2 (slide cur 2#Word64) Utf8.empty
         else
           singleString pos1 end (slide cur 1#Word64)
       of
-        Ok newPos newCur utf8 ->
-          let
-            !newState =
-              P.State newPos end indent newCur
-          in
-          cok utf8 newState
+        Ok newPos newCur0 utf8 ->
+          do  -- Ficus track E4: the layout after a multi-line string; (fix/elm-strict) Elm's column in the Elm mode
+              elm <- if multi then ElmStrict.isStrict else return True
+              let !newCur = if elm then newCur0 else StringLayout.afterMultiline cur newCur0
+              let !newState = P.State newPos end indent newCur
+              cok utf8 newState
 
         Err c x ->
           cerr c (toError x)

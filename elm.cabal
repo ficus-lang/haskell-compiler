@@ -198,6 +198,7 @@ executable ficus
         Canonicalize.Type
         Compile
         Ficus.Flags
+        Ficus.ElmStrict
         Ficus.CorePackages
         Ficus.Manifest
         Ficus.Mono.Facts
@@ -262,6 +263,7 @@ executable ficus
         Parse.Expression
         Parse.Keyword
         Parse.Members
+        Parse.ElmStrict
         Parse.Keyword_TH
         Parse.Module
         Parse.Number
@@ -277,6 +279,7 @@ executable ficus
         Parse.Primitives
         Reporting.Annotation
         Reporting.Doc
+        Reporting.ElmStrictHint
         Reporting.Error
         Reporting.Error.Canonicalize
         Reporting.Error.Derive

@@ -19,6 +19,7 @@ import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as T
 import qualified Parse.Constraints as Constraints
+import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Expression as Expr
 import qualified Parse.Pattern as Pattern
 import qualified Parse.Keyword as Keyword
@@ -103,7 +104,9 @@ valueDeclWith checkLine maybeDocs start =
                     Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefIndentType
                     (tipe0, typeEnd) <- specialize E.DeclDefType Type.expression
                     -- Ficus (ATTACH A2): a `where` block of constraints makes hidden leading parameters
-                    (tipe, hidden) <- Constraints.signatureWhere typeEnd tipe0
+                    -- (fix/elm-strict) not in the Elm mode
+                    elm <- ElmStrict.strict
+                    (tipe, hidden) <- if elm then return (tipe0, []) else Constraints.signatureWhere typeEnd tipe0
                     checkLine
                     defName <- chompMatchingName name
                     Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefIndentEquals
@@ -187,7 +190,8 @@ typeDecl maybeDocs start =
               do  Space.chompAndCheckIndent E.AliasSpace E.AliasIndentEquals
                   (name, args) <- chompAliasNameToEquals
                   (tipe, end) <- specialize E.AliasBody Type.expression
-                  Members.noWhere end
+                  elm <- ElmStrict.strict                 -- Ficus (fix/elm-strict): Elm's path in the Elm mode
+                  if elm then return () else Members.noWhere end
                   let alias = A.at start end (Src.Alias name args tipe)
                   return (Alias maybeDocs alias, end)
           ,
@@ -195,7 +199,8 @@ typeDecl maybeDocs start =
               do  (name, args) <- chompCustomNameToEquals
                   (firstVariant, firstEnd) <- Type.variant
                   (variants, variantsEnd) <- chompVariants [firstVariant] firstEnd
-                  (members, end) <- Members.whereBlock memberDecl variantsEnd
+                  elm <- ElmStrict.strict                 -- Ficus (fix/elm-strict): no `where` block in the Elm mode
+                  (members, end) <- if elm then return ([], variantsEnd) else Members.whereBlock memberDecl variantsEnd
                   let union = A.at start variantsEnd (Src.Union name args variants)
                   case members of
                     [] -> return (Union maybeDocs union, end)

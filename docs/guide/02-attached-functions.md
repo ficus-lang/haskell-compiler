@@ -8,8 +8,9 @@ The examples print with `Debug.log`; the `main` that calls `report` is the same 
 A custom type can carry its own functions, called *members*. A function can also say "my type variable `a` must
 have a member `add` of this type". This replaces the "abilities" of the early proposals (`docs/ABILITIES-PROPOSAL.md`).
 Everything is decided at compile time: every call is a direct call, nothing is looked up at run time.
-The syntax is new, so it only adds programs: no Elm 0.19 program changes meaning. It is accepted in `.elm` and `.fic`
-files alike (`a-elm-file` is `a-money` as `Main.elm`). A program that uses it is no longer valid Elm.
+The syntax is new, so it only adds programs: no Elm 0.19 program changes meaning. It is accepted in `.fic` files only: a
+`.elm` file follows Elm 0.19.3 and gets Elm's own error with the hint "This is Ficus syntax; rename the file to .fic"
+(`a-elm-file` is `a-money` as `Main.elm`). A program that uses it is no longer valid Elm.
 
 ## 2.1 Members: the `where` block of a type
 

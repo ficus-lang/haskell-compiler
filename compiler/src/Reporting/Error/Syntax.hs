@@ -59,6 +59,7 @@ import Parse.Primitives (Cursor, Indent, slide, isLineStart, distanceToIndent)
 import Parse.Symbol (BadOperator(..))
 import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
+import qualified Reporting.ElmStrictHint as Hint
 import qualified Reporting.Report as Report
 import qualified Reporting.Render.Code as Code
 
@@ -75,7 +76,7 @@ data Error
   | NoPortsInPackage (A.Located N.Name)
   | NoPortModulesInPackage A.Region
   | NoEffectsOutsideKernel A.Region
-  | FicOnlyImport A.Region            -- Ficus T1a-2 (O6): `import Concurrent` in a .elm module
+  | ElmStrictSyntax Error             -- Ficus (fix/elm-strict): Elm's error for Ficus syntax in a .elm module, with a hint
   | ParseError Module
 
 
@@ -636,19 +637,8 @@ toReport source err =
               ]
           )
 
-    FicOnlyImport region ->
-      Report.Report "FICUS ONLY MODULE" region [] $
-        Code.toSnippet source region Nothing
-          (
-            D.reflow $
-              "The module `Concurrent` is part of Ficus, so only a Ficus module (a file with a .fic extension) can import it:"
-          ,
-            D.stack
-              [ D.reflow $
-                  "Rename this file from .elm to .fic, or remove the import. An Elm module stays\
-                  \ compatible with Elm 0.19, which has no `Concurrent`."
-              ]
-          )
+    ElmStrictSyntax inner ->
+      Hint.withHint (toReport source inner)
 
     NoEffectsOutsideKernel region ->
       Report.Report "INVALID EFFECT MODULE" region [] $

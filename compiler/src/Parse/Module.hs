@@ -2,6 +2,7 @@
 module Parse.Module
   ( fromByteString
   , fromByteStringFic
+  , fromByteStringMode
   , ProjectType(..)
   , isKernel
   , chompImports
@@ -19,6 +20,7 @@ import qualified AST.Prim.TypeName as T
 import qualified Elm.Compiler.Imports as Imports
 import qualified Elm.Package as Pkg
 import qualified Parse.Declaration as Decl
+import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Extern as Extern
 import qualified Parse.Keyword as Keyword
 import qualified Parse.Members as Members
@@ -42,8 +44,14 @@ fromByteString =
 
 -- Ficus (FFI-a1): True for a .fic module, whose declarations may be `extern` (Parse.Extern)
 fromByteStringFic :: Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
-fromByteStringFic fic projectType source =
-  do  result <- P.fromByteString (chompModule fic projectType) E.ModuleBadEnd source
+fromByteStringFic fic =
+  fromByteStringMode fic False
+
+
+-- Ficus (fix/elm-strict): with the Elm mode of Parse.ElmStrict (True for a .elm module of a project): no Ficus syntax
+fromByteStringMode :: Bool -> Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
+fromByteStringMode fic elm projectType source =
+  do  result <- ElmStrict.withMode elm $ P.fromByteString (chompModule fic projectType) E.ModuleBadEnd source
       case result of
         Right modul -> return $ checkModule projectType modul
         Left err    -> return $ Left $ E.ParseError err
@@ -407,7 +415,10 @@ chompAs :: A.Located Module.Name -> Parser E.Module Src.Import
 chompAs name =
   do  Keyword.as_ E.ImportAs
       Space.chompAndCheckIndent E.ModuleSpace E.ImportIndentAlias
-      alias <- fmap Module.toPrefix (Var.moduleName E.ImportAlias)   -- Ficus track E4: a dotted alias, `as Tree.Path`
+      elm <- ElmStrict.strict      -- Ficus (fix/elm-strict): Elm's single-name alias in the Elm mode
+      alias <-
+        if elm then Var.upper Module.prefixFromAddr E.ImportAlias
+        else fmap Module.toPrefix (Var.moduleName E.ImportAlias)   -- Ficus track E4: a dotted alias, `as Tree.Path`
       end <- getPosition
       Space.chomp E.ModuleSpace
       oneOf E.ImportEnd
