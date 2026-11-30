@@ -26,7 +26,7 @@
 // calls the Elm code it needs, then allocates, then only stores; sorts work on a copy. `==` and `Debug.toString` see the content only:
 // Elm's _Utils_eqHelp and _Debug_toAnsiString are wrapped below (as fic_sized.js wraps the printer for a bigint).
 
-function _FicVec(k, a, n, p, i, x, w)
+function _FicVec(k, a, n, p, i, x, w, c)
 {
 	this.k = k;     // the kind: _FicVec_any (a plain Array) or a typed kind (fic_vector_kind.js)
 	this.a = a;     // the buffer (root) or null
@@ -35,6 +35,7 @@ function _FicVec(k, a, n, p, i, x, w)
 	this.i = i;     // the undo entry: index, or -(start + 1) for a block
 	this.x = x;     // the old element, or an Array of old elements
 	this.w = w;     // the reroot budget (root only)
+	this.c = c;     // (JS-c4) the stores left in this family before a cut (root only)
 }
 
 // a kind: `mk(c)` a buffer of capacity c, `show` the element printer of Debug.toString (null: Elm's). The typed kinds (JS-c2) are the
@@ -51,7 +52,7 @@ function _FicVec_fromArray(k, xs)
 
 function _FicVec_new(k, a, n)
 {
-	return new _FicVec(k, a, n, null, 0, undefined, n > 64 ? n : 64);
+	return new _FicVec(k, a, n, null, 0, undefined, n > 64 ? n : 64, n > 64 ? n : 64);
 }
 
 // the buffer of h, h made the root first; makes no call into Elm code
@@ -76,7 +77,7 @@ function _FicVec_reroot(h)
 			if (c.i >= 0) { a[c.i] = c.x; }
 			else { s = -c.i - 1; xs = c.x; for (q = 0; q < xs.length; q++) { a[s + q] = xs[q]; } }
 		}
-		h.a = a; h.p = null; h.i = 0; h.x = undefined; h.w = a.length > 64 ? a.length : 64;
+		h.a = a; h.p = null; h.i = 0; h.x = undefined; h.w = a.length > 64 ? a.length : 64; h.c = h.w;
 		return a;
 	}
 	var w = r.w - d;
@@ -91,13 +92,17 @@ function _FicVec_reroot(h)
 		r = c;
 	}
 	h.w = w;
+	h.c = r.c;      // (JS-c4) the family's count moves with the buffer
 	return a;
 }
 
-// the new version of the root v (buffer a) with x at index i (i <= v.n) and length n: allocate, then only stores
+// the new version of the root v (buffer a) with x at index i (i <= v.n) and length n: allocate, then only stores.
+// (JS-c4) The FAMILY CUT: after max(64, n) stores in a family the new version is the root of a new family, a copy of the buffer, and
+// v is left as it is (the root of the old family, with its buffer); so any version keeps at most one family of entries alive.
 function _FicVec_store(v, a, i, x, n)
 {
-	var r = new _FicVec(v.k, a, n, null, 0, undefined, v.w);
+	if (v.c <= 0) { a = a.slice(); a[i] = x; return _FicVec_new(v.k, a, n); }
+	var r = new _FicVec(v.k, a, n, null, 0, undefined, v.w, v.c - 1);
 	v.a = null; v.p = r; v.i = i; v.x = a[i];
 	a[i] = x;
 	return r;
@@ -274,7 +279,8 @@ function _FicVec_swap(i, j, v)
 {
 	if (!(0 <= i && i < v.n && 0 <= j && j < v.n) || i === j) { return v; }
 	var a = _FicVec_buf(v), xi = a[i], xj = a[j];
-	return _FicVec_store(_FicVec_store(v, a, i, xj, v.n), a, j, xi, v.n);
+	var r = _FicVec_store(v, a, i, xj, v.n);
+	return _FicVec_store(r, r.a, j, xi, v.n);     // r.a: a cut gives r a copy
 }
 
 var _FicVec_any_swap = F3(_FicVec_swap);
@@ -310,9 +316,15 @@ var _FicVec_any_append = F2(function(x, y)
 		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
 		return _FicVec_new(x.k, b, n + m);
 	}
+	if (x.c <= 0)                              // (JS-c4) the family cut, as in _FicVec_store
+	{
+		b = a.slice();
+		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
+		return _FicVec_new(x.k, b, n + m);
+	}
 	old = a.slice(n, n + m);
 	while (old.length < m) { old.push(undefined); }
-	r = new _FicVec(x.k, a, n + m, null, 0, undefined, x.w + m);
+	r = new _FicVec(x.k, a, n + m, null, 0, undefined, x.w + m, x.c - 1);
 	x.a = null; x.p = r; x.i = -n - 1; x.x = old;
 	for (q = 0; q < m; q++) { a[n + q] = ys[q]; }
 	return r;

@@ -5,7 +5,6 @@ module Canonicalize.FicPayload
   , elmLike
   , isWord64
   , word64PortEncode
-  , word64PortDecode
   )
   where
 
@@ -47,11 +46,11 @@ import qualified String as S
 
 -- | the payload check of a module: Elm's when both flags are False; the interfaces are the module's imports. (JS-b) In a `.fic`
 -- module of a build to JavaScript (`jsPayloads`) the overlay's `Word64` is accepted (E3 D5: a JSON number, exact up to 2^53;
--- Optimize.Port), every other Ficus type gets Elm's error as before.
+-- Optimize.Port); (JS-c3) and every other Ficus payload type, the set of C (converters: Ficus.JsPorts).
 checkPayload :: Bool -> Bool -> Map.Map Module.Name I.Interface -> Can.Type -> Either (Can.Type, Error.InvalidPayload) ()
 checkPayload ficPayloads jsPayloads ifaces
   | ficPayloads = check (overlayIds ifaces)
-  | jsPayloads = check (filter (== word64Id) (overlayIds ifaces))
+  | jsPayloads = check (overlayIds ifaces)       -- (JS-c3) every Ficus payload type, as C
   | otherwise = Effects.checkPayload
 
 
@@ -66,16 +65,12 @@ word64Id =
   "author/project:Word64.Word64"
 
 
--- | (JS-b) the port converters of `Word64` on JavaScript: names of the overlay module that only Ficus.JsOverlay defines (kernels of
+-- | (JS-b) the port encoder of `Word64` on JavaScript (its decoder: Ficus.JsPorts): names of the overlay module that only Ficus.JsOverlay defines (kernels of
 -- runtime/fic_sized.js)
 word64PortEncode :: N.Name
 word64PortEncode =
   N.fromString (S.fromChars "ficPortEncode")
 
-
-word64PortDecode :: N.Name
-word64PortDecode =
-  N.fromString (S.fromChars "ficPortDecode")
 
 
 -- | the ids of the Ficus payload types whose module among the imports is the overlay's (its type has the marker constructor)

@@ -42,7 +42,8 @@ var _FicVec_$K_get = F2(function(i, v)
 // the new version of the root v (buffer a) with x at index i (i <= v.n) and length n: allocate, then only stores
 function _FicVec_$K_store(v, a, i, x, n)
 {
-	var r = new _FicVec(_FicVec_$K, a, n, null, 0, undefined, v.w);
+	if (v.c <= 0) { a = a.slice(); a[i] = x; return _FicVec_new(_FicVec_$K, a, n); }     // (JS-c4) the family cut (fic_vector.js)
+	var r = new _FicVec(_FicVec_$K, a, n, null, 0, undefined, v.w, v.c - 1);
 	v.a = null; v.p = r; v.i = i; v.x = a[i];
 	a[i] = x;
 	return r;
@@ -75,7 +76,8 @@ var _FicVec_$K_swap = F3(function(i, j, v)
 	if (v.k !== _FicVec_$K) { return _FicVec_any_swap.f(i, j, v); }
 	if (!(0 <= i && i < v.n && 0 <= j && j < v.n) || i === j) { return v; }
 	var a = v.a !== null ? v.a : _FicVec_reroot(v), xi = a[i], xj = a[j];
-	return _FicVec_$K_store(_FicVec_$K_store(v, a, i, xj, v.n), a, j, xi, v.n);
+	var r = _FicVec_$K_store(v, a, i, xj, v.n);
+	return _FicVec_$K_store(r, r.a, j, xi, v.n);     // r.a: a cut gives r a copy
 });
 
 var _FicVec_$K_unsafeSwap = _FicVec_$K_swap;
@@ -114,8 +116,14 @@ var _FicVec_$K_append = F2(function(x, y)
 		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
 		return _FicVec_new(_FicVec_$K, b, n + m);
 	}
+	if (x.c <= 0)                              // (JS-c4) the family cut (fic_vector.js)
+	{
+		b = a.slice();
+		for (q = 0; q < m; q++) { b[n + q] = ys[q]; }
+		return _FicVec_new(_FicVec_$K, b, n + m);
+	}
 	old = a.slice(n, n + m);
-	r = new _FicVec(_FicVec_$K, a, n + m, null, 0, undefined, x.w + m);
+	r = new _FicVec(_FicVec_$K, a, n + m, null, 0, undefined, x.w + m, x.c - 1);
 	x.a = null; x.p = r; x.i = -n - 1; x.x = old;
 	for (q = 0; q < m; q++) { a[n + q] = ys[q]; }
 	return r;
