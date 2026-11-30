@@ -12,6 +12,11 @@
 // crash 4 text); an outgoing value is JSON.parse'd once and given to every subscriber, in Elm's order and with Elm's subscribe and
 // unsubscribe (subscribe during a delivery is seen by that delivery; unsubscribe copies the list). A subscriber may send at once:
 // the update runs nested (E3 D12). An exception of a subscriber is rethrown when the program's call returns.
+// Vectors (W3; docs/WASM-DESIGN.md section 9 "W3 wire format", JS-VECTOR-DESIGN section 5): a numeric Vector anywhere in a payload
+// reaches a subscriber as a NEW typed array (Int and Float: Float64Array, Word64: BigUint64Array, Float32: Float32Array, the sized
+// integers their own); send takes a typed array or a plain Array there, checks each element (a value that fails is left to the
+// program's decoder, which gives Elm's List decoder text) and copies it into the program's memory. Json.Value payloads are plain
+// JSON (E3 D9); a typed array inside one becomes an array of its numbers, as the C host interface does.
 // Timers: every call into the program returns the next deadline; one setTimeout is kept for it.
 // The program ending (Debug.todo, a crash of the runtime) throws FicExit; the instance is dead afterwards.
 // WASI: the subset a Ficus program imports (fd_write to 1 and 2, clocks, environ, proc_exit); anything else answers ENOSYS.
@@ -109,8 +114,15 @@ export async function init(options = {}) {
 
   const outs = {};                                                // port id -> the subscribers (Elm's array)
   const ficus = {
-    port_out(id, p, n) {
-      const value = JSON.parse(dec.decode(bytes(p, n)));
+    port_out(id, p, n, att, natt) {
+      const text = dec.decode(bytes(p, n));
+      let value;
+      if (natt === 0) value = JSON.parse(text);
+      else {                                                      // copy every attachment out before any subscriber runs
+        const dv = mem(), arrays = [];
+        for (let k = 0; k < natt; k++) arrays.push(vectorOut(dv.getUint32(att + 12 * k, true), dv.getUint32(att + 12 * k + 4, true), dv.getUint32(att + 12 * k + 8, true)));
+        value = JSON.parse(text, (_k, v) => (typeof v === "string" && v.charCodeAt(0) === 0xdfff ? arrays[+v.slice(1)] : v));
+      }
       const currentSubs = outs[id];
       for (let i = 0; i < currentSubs.length; i++) {
         try { currentSubs[i](value); }
@@ -134,12 +146,123 @@ export async function init(options = {}) {
     if (pending !== null) { const e = pending; pending = null; throw e; }
     return failure;
   };
+  // ---- W3: vectors. Element kinds as runtime/fic_ports_api.h enum fic_el, by the letters of the payload's type description
+  const EL = { c: 0, h: 1, n: 2, i: 3, C: 4, H: 5, N: 6, W: 7, g: 8, f: 9 };
+  const SIZE = [1, 2, 4, 8, 1, 2, 4, 8, 4, 8];
+  const NATIVE = [Int8Array, Int16Array, Int32Array, null, Uint8Array, Uint16Array, Uint32Array, BigUint64Array, Float32Array, Float64Array];
+  const RANGE = [[-128, 127], [-32768, 32767], [-2147483648, 2147483647], null, [0, 255], [0, 65535], [0, 4294967295]];
+  const vectorOut = (el, p, n) => {
+    const buf = ex.memory.buffer.slice(p, p + n * SIZE[el]);      // a copy: a later call may grow the memory
+    if (el !== 3) return new NATIVE[el](buf);
+    const w = new Int32Array(buf), out = new Float64Array(n);      // Int: one rounding of the 64 bit value, as Number(BigInt)
+    for (let i = 0; i < n; i++) out[i] = w[2 * i + 1] * 4294967296 + (w[2 * i] >>> 0);
+    return out;
+  };
+  const isTyped = (x) => ArrayBuffer.isView(x) && !(x instanceof DataView);
+  // the bytes of x as a vector of kind el (natural width), or null when an element does not fit (the decoder then explains it)
+  const vectorBytes = (el, x) => {
+    const n = x.length;
+    if (el === 9 && x instanceof Float64Array || el === 8 && x instanceof Float32Array || el === 7 && x instanceof BigUint64Array
+        || el === 3 && x instanceof BigInt64Array || el !== 3 && RANGE[el] && x instanceof NATIVE[el])
+      return new Uint8Array(x.buffer, x.byteOffset, n * SIZE[el]);  // exactly the kind: no checks
+    if (el === 3) {
+      const buf = new ArrayBuffer(8 * n), w = new Int32Array(buf), b = new BigInt64Array(buf);
+      for (let i = 0; i < n; i++) {
+        const e = x[i];
+        if (typeof e === "number" && Number.isInteger(e) && e >= -9223372036854775808 && e < 9223372036854775808) {
+          const hi = Math.floor(e / 4294967296); w[2 * i] = e - hi * 4294967296; w[2 * i + 1] = hi;
+        } else if (typeof e === "bigint" && e >= -9223372036854775808n && e < 9223372036854775808n) b[i] = e;
+        else return null;
+      }
+      return new Uint8Array(buf);
+    }
+    const out = new NATIVE[el](n);
+    for (let i = 0; i < n; i++) {
+      let e = x[i];
+      if (el === 7) {
+        if (typeof e === "bigint" ? e < 0n || e > 18446744073709551615n : !(Number.isSafeInteger(e) && e >= 0)) return null;
+        out[i] = BigInt(e);
+      } else if (el >= 8) {
+        if (typeof e !== "number") return null;
+        out[i] = e;
+      } else {
+        if (typeof e === "bigint") e = e >= RANGE[el][0] && e <= RANGE[el][1] ? Number(e) : 0.5;
+        if (typeof e !== "number" || !Number.isInteger(e) || e < RANGE[el][0] || e > RANGE[el][1]) return null;
+        out[i] = e;
+      }
+    }
+    return new Uint8Array(out.buffer);
+  };
+  // the type description of a port (runtime/fic_ports.h fic_pd_explain) as a tree; w: the subtree has a numeric Vector or a Json.Value
+  const parseDesc = (d) => {
+    let i = 0;
+    const go = () => {
+      const k = d[i++];
+      let t;
+      if (k === "m" || k === "l" || k === "a" || k === "V") { t = { k, e: go() }; t.el = k === "V" && t.e.k in EL ? EL[t.e.k] : -1; t.w = t.el >= 0 || t.e.w; }
+      else if (k === "t") { const n = +d[i++], es = []; for (let j = 0; j < n; j++) es.push(go()); t = { k, es, w: es.some((e) => e.w) }; }
+      else if (k === "r") {
+        const c = d.indexOf(":", i), n = +d.slice(i, c), fs = new Map();
+        i = c + 1;
+        for (let j = 0; j < n; j++) { const q = d.indexOf("=", i), name = d.slice(i, q); i = q + 1; fs.set(name, go()); }
+        t = { k, fs, w: [...fs.values()].some((e) => e.w) };
+      } else t = { k, w: k === "v" };
+      return t;
+    };
+    return go();
+  };
+  const PH = 18446744073709551615n;                                // the K-th vector: the literal PH - 10 K (runtime/fic_wasm_vec.c)
+  const numbers = (x) => "[" + Array.from(x, (e) => (typeof e === "bigint" ? e.toString() : JSON.stringify(e) ?? "null")).join(",") + "]";
+  // inside a Json.Value: a typed array is an array of its numbers (Word64 and BigInt64 exact when JSON.rawJSON exists)
+  const valueReplacer = (_k, v) => (isTyped(v) ? (v instanceof BigInt64Array || v instanceof BigUint64Array
+    ? Array.from(v, (b) => (JSON.rawJSON ? JSON.rawJSON(b.toString()) : Number(b))) : Array.from(v)) : v);
+  // JSON text of x at a position of type t; a numeric Vector there becomes a placeholder and an entry of hs
+  const encode = (t, x, hs) => {
+    if (!t.w) return JSON.stringify(x);
+    if (t.k === "v") return JSON.stringify(x, valueReplacer);
+    if (t.k === "m") return x === null ? "null" : encode(t.e, x, hs);
+    if (t.k === "V" && t.el >= 0) {
+      if (!isTyped(x) && !Array.isArray(x)) return JSON.stringify(typeof x === "bigint" ? Number(x) : x);   // never a placeholder
+      const b = vectorBytes(t.el, x);
+      if (b === null) return numbers(x);
+      const h = ex.fic_wasm_vector_alloc(t.el, x.length);
+      if (h === 0) throw new RangeError("a Vector of " + x.length + " elements does not fit in the program's memory");
+      hs.push(h);
+      if (b.length) bytes(ex.fic_wasm_vector_data(h), b.length).set(b);
+      return (PH - 10n * BigInt(hs.length - 1)).toString();
+    }
+    if (t.k === "V" || t.k === "l" || t.k === "a" || t.k === "t") {
+      if (!Array.isArray(x)) return JSON.stringify(x);
+      const parts = [];
+      for (let i = 0; i < x.length; i++) {
+        const et = t.k === "t" ? t.es[i] : t.e;
+        parts.push((et ? encode(et, x[i], hs) : JSON.stringify(x[i])) ?? "null");
+      }
+      return "[" + parts.join(",") + "]";
+    }
+    if (x === null || typeof x !== "object" || Array.isArray(x) || typeof x.toJSON === "function" || x instanceof Number || x instanceof String || x instanceof Boolean)
+      return JSON.stringify(x);                                   // t.k === "r", and not a record: the decoder refuses it
+    const parts = [];
+    for (const k of Object.keys(x)) {
+      const ft = t.fs.get(k), s = ft ? encode(ft, x[k], hs) : JSON.stringify(x[k]);
+      if (s !== undefined) parts.push(JSON.stringify(k) + ":" + s);
+    }
+    return "{" + parts.join(",") + "}";
+  };
+
   const tick = () => { timer = null; call(() => ex.fic_wasm_tick()); };
-  const withText = (text, f) => {
-    const b = enc.encode(text);
-    const p = ex.fic_wasm_alloc(b.length);
-    bytes(p, b.length).set(b);
-    try { return f(p, b.length); } finally { if (!dead) ex.fic_wasm_free(p); }
+  const withText = (text, f, hs = []) => {
+    let p = 0, q = 0, b = null;
+    try {
+      b = enc.encode(text);
+      p = ex.fic_wasm_alloc(b.length);
+      bytes(p, b.length).set(b);
+      if (hs.length) { q = ex.fic_wasm_alloc(4 * hs.length); new Uint32Array(ex.memory.buffer, q, hs.length).set(hs); }
+    } catch (e) {                                                 // nothing was sent: the vectors are still ours
+      if (!dead) { for (const h of hs) ex.fic_wasm_vector_free(h); if (p) ex.fic_wasm_free(p); }
+      throw e;
+    }
+    try { return f(p, b.length, q, hs.length); } finally { if (!dead) { ex.fic_wasm_free(p); if (q) ex.fic_wasm_free(q); } }
   };
 
   const given = Object.prototype.hasOwnProperty.call(options, "flags") && options.flags !== undefined;
@@ -147,7 +270,7 @@ export async function init(options = {}) {
   if (failure) throw new Error(failure.text);
 
   const ports = {};
-  for (const [id, name, dir] of JSON.parse(cstr(ex.fic_wasm_ports()))) {
+  for (const [id, name, dir, desc] of JSON.parse(cstr(ex.fic_wasm_ports()))) {
     if (dir === "out") {
       let subs = (outs[id] = []);
       ports[name] = {
@@ -159,10 +282,14 @@ export async function init(options = {}) {
         },
       };
     } else {
+      const type = parseDesc(desc);
       ports[name] = {
         send(incomingValue) {
-          const text = JSON.stringify(incomingValue);
-          const f = withText(text === undefined ? "null" : text, (p, n) => call(() => ex.fic_wasm_send(id, p, n)));
+          const hs = [];
+          let text;
+          try { text = encode(type, incomingValue, hs); }
+          catch (e) { if (!dead) for (const h of hs) ex.fic_wasm_vector_free(h); throw e; }
+          const f = withText(text === undefined ? "null" : text, (p, n, q, nh) => call(() => ex.fic_wasm_send(id, p, n, q, nh)), hs);
           if (f) throw new Error(f.code === -2 ? "Trying to send an unexpected type of value through port `" + name + "`:\n" + f.text : f.text);
         },
       };
