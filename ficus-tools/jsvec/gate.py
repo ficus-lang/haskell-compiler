@@ -10,22 +10,32 @@ Times are wall clock minus the best time of an empty node process (the startup),
 
 REPORT ONLY (decided, replaces the ratio clause of Q3): the exit code is 1 only when an output differs, a build is refused or a
 program fails; a ratio above its target is printed, never a failure. Last line:
-  jsvec-bench: 3 programs, 0 differ; ratios sieve Nx (target 10x), nbody Nx (target 6x), bytes Nx (target 3x)
+  jsvec-bench: 3 programs, 0 differ; ratios sieve Nx (target 10x, peak heap N MB), ...
+The JavaScript builds run on plain node (JS-c4: --no-use-osr is no longer needed), and once more with --trace-gc for the peak heap.
 """
-import argparse, json, os, shutil, subprocess, sys, tempfile, time
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 BENCH = os.path.join(REPO, "ficus-tests", "jsvec-bench")
 PROGRAMS = [("sieve", 10), ("nbody", 6), ("bytes", 3)]
 
-# node flags of the Ficus JS run (the baseline always runs plain). n-body: under plain node the JavaScript build runs out of heap
-# (measured: 160000 steps reach 1.2 GB, 1e6 steps exceed the default limit; a forced full GC frees it all). V8's on-stack
-# replacement of the `run` loop keeps the interpreter frame's registers, so a version from the moment of OSR stays reachable, and
-# with it (links run from old to new, docs/JS-VECTOR-DESIGN.md section 1) every later version's handle and undo entry. Without OSR
-# it peaks at 66 MB. Reported to the review as a finding of JS-c3; until the runtime bounds what an old version keeps alive, the gate
-# measures n-body without OSR.
-NODE_FLAGS = {"nbody": ["--no-use-osr"]}
+# (JS-c4) the memory test: each JavaScript build once more under plain node with --trace-gc; the peak heap is the largest heap size
+# a GC line reports before collecting. Before the family cut (docs/JS-VECTOR-DESIGN.md section 6) n-body ran out of heap and the
+# sieve kept about 1 GB.
+
+
+def peak_heap(cmd, cwd):
+    """(stdout without the GC lines, peak heap in MB) of one run with --trace-gc"""
+    p = subprocess.run(cmd[:1] + ["--trace-gc"] + cmd[1:], cwd=cwd, capture_output=True, text=True, timeout=600)
+    peak, out = 0.0, []
+    for line in p.stdout.splitlines():
+        m = re.search(r"ms: (?:Scavenge|Mark-Compact|Mark-Sweep|Minor Mark-Sweep)[^0-9]*([0-9.]+) \(", line)
+        if m:
+            peak = max(peak, float(m.group(1)))
+        else:
+            out.append(line)
+    return p.returncode, "\n".join(out) + ("\n" if out else ""), peak
 
 
 def workspace():
@@ -93,8 +103,7 @@ def main():
                 problems.append("cc: " + e[-400:])
         if not problems:
             outs = {}
-            flags = NODE_FLAGS.get(name, [])
-            for k, cmd in (("c", ["./x"]), ("js", ["node"] + flags + ["x.js"]), ("baseline", ["node", base])):
+            for k, cmd in (("c", ["./x"]), ("js", ["node", "x.js"]), ("baseline", ["node", base])):
                 rc, o, e = run(cmd, d)
                 if rc != 0:
                     problems.append("%s exit %d: %s" % (k, rc, (o + e)[-300:]))
@@ -102,6 +111,9 @@ def main():
             if not problems:
                 if outs["js"] != outs["c"]:
                     problems.append("JS output %r differs from C %r" % (outs["js"][-200:], outs["c"][-200:]))
+                rc, o, peak = peak_heap(["node", "x.js"], d)
+                if rc != 0 or o != outs["c"]:
+                    problems.append("memory run (node --trace-gc): exit %d, output %r" % (rc, o[-200:]))
                 if outs["baseline"] != outs["c"]:
                     problems.append("baseline output %r differs from C %r" % (outs["baseline"][-200:], outs["c"][-200:]))
         if problems:
@@ -109,14 +121,14 @@ def main():
             print("DIFF %s: %s" % (name, " | ".join(problems)))
             ratios.append("%s - (target %dx)" % (name, target))
             continue
-        tj = max(best(["node"] + flags + ["x.js"], d, a.runs) - startup, 0.001)
+        tj = max(best(["node", "x.js"], d, a.runs) - startup, 0.001)
         tb = max(best(["node", base], d, a.runs) - startup, 0.001)
         tc = best(["./x"], d, a.runs)
         r = tj / tb
-        print("%-6s output %s | Ficus JS%s %.0f ms, baseline %.0f ms, C %.0f ms | ratio %.1fx (target %dx)%s"
-              % (name, outs["c"].strip().replace("\n", " / "), (" (node " + " ".join(flags) + ")") if flags else "", tj * 1000, tb * 1000, tc * 1000, r, target,
+        print("%-6s output %s | Ficus JS %.0f ms, baseline %.0f ms, C %.0f ms | ratio %.1fx (target %dx) | peak heap %.0f MB%s"
+              % (name, outs["c"].strip().replace("\n", " / "), tj * 1000, tb * 1000, tc * 1000, r, target, peak,
                  "" if r <= target else "  ABOVE TARGET (report only)"))
-        ratios.append("%s %.1fx (target %dx)" % (name, r, target))
+        ratios.append("%s %.1fx (target %dx, peak heap %.0f MB)" % (name, r, target, peak))
     if not a.keep:
         shutil.rmtree(tmp, ignore_errors=True)
     else:

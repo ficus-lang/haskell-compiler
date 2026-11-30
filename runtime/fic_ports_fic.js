@@ -4,8 +4,8 @@
 //
 // Decoders are Elm's PRIM decoders (`_Json_decodePrim`: a function from the raw value to a Result), so a failure is an ordinary Elm
 // Error: `Failure` with C's text for a scalar (runtime/fic_ports_fic.h), `Index i e` for an element of a Vector, exactly as Elm's List
-// decoder builds it, and "Expecting a LIST" for a value that is neither an Array nor a typed array. A typed array inside a Json.Value
-// stays refused by Elm's own decoders (Q5).
+// decoder builds it, and "Expecting an ARRAY" (C's text, Elm's Array decoder's) for a value that is neither an Array nor a typed
+// array. A typed array inside a Json.Value stays refused by Elm's own decoders (Q5).
 //
 // The kernels of a Vector take the kind object of runtime/fic_vector.js (`_FicVec_any`) or of fic_vector_kind.js (`_FicVec_u8`, ..) and
 // its typed array constructor (null for `any`).
@@ -72,7 +72,8 @@ function _FicPort_vecOutAny(f)
 	};
 }
 
-// incoming: an Array or a typed array, always copied; each element checked by `elem`. Fast path: a typed array of exactly the kind.
+// incoming: an Array or a typed array, always copied; each element checked by `elem`. Fast path: a typed array of exactly the kind
+// (T null: none, as for `Vector Int`, whose kind f64 is also Float's).
 function _FicPort_vecIn(k, T)
 {
 	return function(elem)
@@ -80,7 +81,7 @@ function _FicPort_vecIn(k, T)
 		return _Json_decodePrim(function(x)
 		{
 			if (T !== null && x instanceof T) { return $elm$core$Result$Ok(_FicVec_new(k, x.slice(), x.length)); }
-			if (!_Json_isArray(x) && !_FicPort_isTyped(x)) { return _Json_expecting('a LIST', x); }
+			if (!_Json_isArray(x) && !_FicPort_isTyped(x)) { return _Json_expecting('an ARRAY', x); }
 			var n = x.length, a = k.mk(n);
 			for (var i = 0; i < n; i++)
 			{

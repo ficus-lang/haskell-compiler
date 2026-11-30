@@ -235,7 +235,7 @@ toDecoder js tipe =
       | js, Just p <- JsPorts.payload home name args ->
           case p of
             JsPorts.Vector kd arg ->
-              do  vecDecode <- Names.registerGlobal home (JsPorts.decodeName kd)
+              do  vecDecode <- Names.registerGlobal home (JsPorts.decodeName kd arg)
                   decoder <- (toDecoder js) arg
                   return (Opt.Call vecDecode [ decoder ])
             _ -> Names.registerGlobal home JsPorts.decoderName

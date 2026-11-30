@@ -9,7 +9,7 @@
 -- Outgoing: a Vector of a numeric kind gives a new typed array of the kind (`Int`, `Float`: Float64Array; `Word64`: BigUint64Array,
 -- `Float32`, the sized integers: their own); every other Vector a plain Array of its encoded elements. A sized scalar is a JSON number.
 -- Incoming: a Vector takes an Array or a typed array (always copied, each element checked by its scalar decoder; a typed array of
--- exactly the kind is sliced unchecked); the sized scalars have the range checks and texts of C (runtime/fic_ports_fic.h).
+-- exactly the kind is sliced unchecked, except a Float64Array for `Vector Int`); the sized scalars have the range checks and texts of C (runtime/fic_ports_fic.h).
 module Ficus.JsPorts
   ( Payload(..)
   , payload
@@ -94,10 +94,19 @@ encodeName kd =
   N.fromString (S.fromChars ("ficPortEncode_" ++ maybe "any" id kd))
 
 
--- | Vector: the decoder of a kind, applied to the element decoder
-decodeName :: Maybe String -> N.Name
-decodeName kd =
-  N.fromString (S.fromChars ("ficPortDecode_" ++ maybe "any" id kd))
+-- | Vector: the decoder of a kind and element type, applied to the element decoder. `Int` and `Float` share the kind f64, but only
+-- `Float` takes a Float64Array unchecked: a `Vector Int` checks each element as Elm's Int decoder does (`f64int`)
+decodeName :: Maybe String -> Can.Type -> N.Name
+decodeName kd arg =
+  N.fromString (S.fromChars ("ficPortDecode_" ++ maybe "any" id kd ++ (if kd == Just "f64" && isInt arg then "int" else "")))
+
+
+isInt :: Can.Type -> Bool
+isInt t =
+  case t of
+    Can.TAlias _ _ args alias -> isInt (Type.dealias args alias)
+    Can.TType home name [] -> home == ModuleName.basics && name == T.int
+    _ -> False
 
 
 -- | a sized module's decoder (a Decoder value)
@@ -131,7 +140,8 @@ vectorKernels =
     [ [ ("ficPortEncode_" ++ kd, [JsVector.kindChunk kd, portsChunk], "_FicPort_vecOut(" ++ ty ++ ")")
       , ("ficPortDecode_" ++ kd, [JsVector.kindChunk kd, portsChunk], "_FicPort_vecIn(_FicVec_" ++ kd ++ ", " ++ ty ++ ")") ]
     | (kd, ty) <- JsVector.kinds ]
-  ++ [ ("ficPortEncode_any", [portsChunk], "_FicPort_vecOutAny")
+  ++ [ ("ficPortDecode_f64int", [JsVector.kindChunk "f64", portsChunk], "_FicPort_vecIn(_FicVec_f64, null)")
+     , ("ficPortEncode_any", [portsChunk], "_FicPort_vecOutAny")
      , ("ficPortDecode_any", [portsChunk], "_FicPort_vecIn(_FicVec_any, null)") ]
 
 

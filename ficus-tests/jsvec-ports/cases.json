@@ -248,7 +248,7 @@
    "id": "int-not-array",
    "port": "iInt",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "int-object",
@@ -257,7 +257,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "float-array",
@@ -333,7 +333,7 @@
    "id": "float-not-array",
    "port": "iFloat",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "float-object",
@@ -342,7 +342,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "i8-array",
@@ -418,7 +418,7 @@
    "id": "i8-not-array",
    "port": "iI8",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "i8-object",
@@ -427,7 +427,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "i16-array",
@@ -499,7 +499,7 @@
    "id": "i16-not-array",
    "port": "iI16",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "i16-object",
@@ -508,7 +508,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "i32-array",
@@ -580,7 +580,7 @@
    "id": "i32-not-array",
    "port": "iI32",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "i32-object",
@@ -589,7 +589,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "u8-array",
@@ -661,7 +661,7 @@
    "id": "u8-not-array",
    "port": "iU8",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "u8-object",
@@ -670,7 +670,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "u16-array",
@@ -742,7 +742,7 @@
    "id": "u16-not-array",
    "port": "iU16",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "u16-object",
@@ -751,7 +751,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "u32-array",
@@ -823,7 +823,7 @@
    "id": "u32-not-array",
    "port": "iU32",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "u32-object",
@@ -832,7 +832,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "f32-array",
@@ -904,7 +904,7 @@
    "id": "f32-not-array",
    "port": "iF32",
    "input": 5,
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "f32-object",
@@ -913,7 +913,7 @@
     "length": 1,
     "0": 1
    },
-   "error": "json: Expecting a LIST"
+   "error": "json: Expecting an ARRAY"
   },
   {
    "id": "f32-round",
@@ -1162,6 +1162,81 @@
     ]
    },
    "error": "json[1]: Expecting an INT"
+  },
+  {
+   "id": "int-f64-frac",
+   "port": "iInt",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     1,
+     1.5
+    ]
+   },
+   "error": "json[1]: Expecting an INT"
+  },
+  {
+   "id": "int-f64-whole",
+   "port": "iInt",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     1,
+     -2,
+     9007199254740992
+    ]
+   },
+   "out": {
+    "port": "oInt",
+    "value": {
+     "$t": "Float64Array",
+     "v": [
+      1,
+      -2,
+      9007199254740992
+     ]
+    }
+   }
+  },
+  {
+   "id": "float-f64-frac",
+   "port": "iFloat",
+   "input": {
+    "$t": "Float64Array",
+    "v": [
+     1.5,
+     -0.25
+    ]
+   },
+   "out": {
+    "port": "oFloat",
+    "value": {
+     "$t": "Float64Array",
+     "v": [
+      1.5,
+      -0.25
+     ]
+    }
+   }
+  },
+  {
+   "id": "vv-int-f64-frac",
+   "port": "iVV",
+   "input": [
+    {
+     "$t": "Float64Array",
+     "v": [
+      2
+     ]
+    },
+    {
+     "$t": "Float64Array",
+     "v": [
+      0.5
+     ]
+    }
+   ],
+   "error": "json[1][0]: Expecting an INT"
   },
   {
    "id": "i8-from-f64",
@@ -1669,7 +1744,7 @@
     ],
     7
    ],
-   "error": "json[1]: Expecting a LIST"
+   "error": "json[1]: Expecting an ARRAY"
   },
   {
    "id": "list",

@@ -159,16 +159,18 @@ Word64) **[src]**. A typed array store converts again: `ToInt8` .. `ToUint32` wr
 only when a port reaches it, so a program without such a port is generated as before. A `.fic` module built to JavaScript now
 accepts every Ficus payload type, the same set as C (`Canonicalize.FicPayload`). The decoders are Elm `PRIM` decoders (a function
 from the raw value to a Result), so a failing element gives Elm's own `Index i (Failure ..)`, exactly the error a List decoder
-builds. A value that is neither an Array nor a typed array gives `Expecting a LIST`. The scalar texts are C's
+builds. A value that is neither an Array nor a typed array gives `Expecting an ARRAY`, which is C's text and that of Elm's Array
+decoder. The scalar texts are C's
 (`runtime/fic_ports_fic.h`): `an INT8 (a whole number from -128 to 127)` and so on, `a WORD64 (...)`, and `a FLOAT` for Float32.
 Word64, as a scalar and as an element, takes a BigInt from 0 to 2^64 - 1 or a whole Number from 0 to 2^53. A typed array of
-exactly the kind is sliced without checks, so a `Float64Array` holding 1.5 becomes a `Vector Int` holding 1.5. The sized scalars
+exactly the kind is sliced without checks, except for `Vector Int`: Int and Float share `Float64Array`, so a `Vector Int` checks
+each element as Elm's Int decoder does (kernel `ficPortDecode_f64int`), and a 1.5 is refused. The sized scalars
 (`Int8` .. `Word32`, `Float32`) are now valid port types on JavaScript: a JSON number out, the range check in. Tests:
-`ficus-tests/jsvec-ports/` (131 cases as data in `cases.json`, `drive.js`, `run.py`; gates.sh step `jsvec-ports`).
+`ficus-tests/jsvec-ports/` (135 cases as data in `cases.json`, `drive.js`, `run.py`; gates.sh step `jsvec-ports`).
 - **Q5 as built:** a typed array inside a `Json.Value` is refused by Elm's decoders (`Decode.list` fails with `Expecting a
   LIST`; `Decode.field "0"` reads it, as on Elm). **WASM** converts it as C does (D9), so here the two backends differ by design.
-- **Texts against C:** the element errors are equal. A non-array where a Vector is expected reads `Expecting a LIST` here, while
-  C's `fic_pd_explain` says `an ARRAY` (or `a raw vector of .. elements or an ARRAY`). W3 should use the List text to agree with JS.
+- **Texts against C:** the element errors are equal, and so is the text for a non-array where a Vector is expected, `Expecting an
+  ARRAY`. C names the raw kind as well when it has one (`a raw vector of .. elements or an ARRAY`).
 
 ## 6. Benchmark gate
 
@@ -189,23 +191,43 @@ read-heavy programs.
 **In gates.sh: timings report only** (noisy under `nq`). The step fails only when the output differs from C or a ratio is
 above **twice** its target, which catches a quadratic or megamorphic regression without flaking (Q3).
 
-**Measured (JS-c3, 30 Nov 2026, node v21.5.0, best of 5, node startup subtracted; `ficus-tools/jsvec/gate.py`).** Sieve 1309 ms
-against a 16 ms baseline, **81x** (target 10x). N-body 1701 ms against 75 ms, **23x** (target 6x), run with `node --no-use-osr`, see
-below. Bytes 68 ms against 38 ms, **1.8x** (target 3x). All three outputs equal C and the baselines. These are report only (Q3 as
-decided).
+**Finding of JS-c3: an old version kept every later one alive.** Links run from old to new (section 1), so any reference to an
+early version kept every later handle and undo entry reachable, and the memory grew with the number of updates rather than with
+the content. JS-c3 measured two ordinary sources of such a reference:
+- **Elm's call helpers.** `A2(sieve, 2, v0)` holds `v0` in its frame for the whole tail-recursive loop. The sieve kept about 12M
+  handles alive (about 1 GB).
+- **V8 on-stack replacement.** The OSR'd loop of n-body keeps the interpreter's registers from the moment of OSR. Plain node ran
+  out of heap (160000 steps reached 1.2 GB), though a forced full GC freed it all.
 
-**Finding: an old version keeps every later one alive.** Links run from old to new (section 1), so any reference to an early
-version keeps every later handle and undo entry reachable, and the memory used grows with the number of updates rather than with
-the content. Two ordinary sources of such a reference were measured:
-- **Elm's call helpers.** `A2(sieve, 2, v0)` holds `v0` in its frame for the whole tail-recursive loop. Sieve keeps about 12M
-  handles alive (about 1 GB, with or without OSR), and the GC work dominates its 81x.
-- **V8 on-stack replacement.** The OSR'd `run` loop of n-body keeps interpreter registers from the moment of OSR. Plain node runs
-  out of heap: 160000 steps reach 1.2 GB, and 1e6 steps exceed the default limit. A forced full GC (a heap snapshot) frees it all.
-  With `--no-use-osr` the peak is 66 MB.
+**The family cut (JS-c4, 30 Nov 2026).** A root carries `c`, the stores left in its family: `max(64, n)` when a family starts (a
+new vector, a flatten, a capacity growth, a cut), and a reroot moves it with the buffer to the new root. Each `set`, `swap` half,
+`push` and `append` on the root counts one. When `c` is 0, the store writes into a copy of the buffer, returns a root of a new
+family, and leaves the old root as it is: it keeps its buffer, gets no link and no entry. `swap` stores its second element
+through the first result's buffer, because a cut gives that result a copy.
+- **Every version still reads its own content.** A version's content is its family root's buffer with the entries on its path
+  applied (section 1). A cut writes only into the new copy and changes no field of an existing handle, so every old buffer and
+  every old entry is unchanged and every old version reads what it read before. The old family stays a valid family: a reroot or
+  flatten inside it works as before, and a later update of its root is an ordinary store.
+- **The bound.** A family holds at most `max(64, n) + 1` handles, and a cut adds no link between families. A link from one family
+  into another comes only from a flatten (section 1: the older handles keep their link to the flattened version), and each flatten
+  needs a read of a distant version. Without such reads, a reference to any version keeps at most one family of entries and one
+  buffer alive. The cost is one buffer copy per `max(64, n)` stores: at most one element copied per store, amortized.
+- **Tests.** `test_vector.js` section 8: 3000 mixed stores per kind (`any` and the 9 typed kinds) with every version kept. The
+  first version reaches at most 101 handles, and every version reads its model content. The random model test passes.
 
-One possible bound for the review: every `max(64, n)` stores, the root copies its buffer into a new family and does not link the
-old root to it. That costs at most one element copy per store, amortized, and an early version then keeps at most one budget of
-entries. Not done in JS-c3: it changes the JS-c1 runtime.
+**Measured (JS-c4, node v21.5.0, best of 5, node startup subtracted, plain node; `ficus-tools/jsvec/gate.py`; the peak heap comes
+from `--trace-gc`).**
+
+| program | Ficus JS | baseline | ratio | target | peak heap |
+|---|---|---|---|---|---|
+| sieve | 1218 ms | 20 ms | **60x** | 10x | **746 MB** |
+| n-body | 2482 ms | 73 ms | **34x** | 6x | **11 MB** |
+| bytes | 70 ms | 38 ms | **1.8x** | 3x | **5 MB** |
+
+All three outputs equal C and the baselines; the ratios are report only (Q3 as decided). Before the cut, n-body ran out of heap
+on plain node. The sieve is still large: `n` is 5e6, so one family may hold 5M handles of about 70 bytes each, which is far more
+than the 5 MB buffer, and `A2` keeps one family alive. A budget in bytes (for example a family of at most `n / 8` stores) would
+lower this at the cost of more copies. That choice is left open.
 
 ## 7. Slices, tests, questions
 
