@@ -183,16 +183,16 @@ above **twice** its target, which catches a quadratic or megamorphic regression 
 | **JS-c3** (Sonnet) | port encoders/decoders, benchmark programs, baselines, `gate.py`, gates.sh step | node port harness (each element type, nested, out of range, BigInt and Number Word64, foreign typed kinds); gate report |
 | **review** (Opus) | invariants 1 to 7, Elm-only identity, gate numbers | |
 
-**Questions:**
-- **Q1.** Polymorphic code: `any` kind with the `v.k` fallback (recommended), or pass the kind as a hidden parameter (rule
+**Questions** (all decided 30 Nov 2026 as the note recommends; each marked **Decided**). The JS backend is for debugging and WASM for production, so the benchmark gate of JS-c3 is report only: it fails on wrong output, never on timings or ratios (this replaces the ratio clause of Q3).
+- **Q1 (Decided: the recommendation).** Polymorphic code: `any` kind with the `v.k` fallback (recommended), or pass the kind as a hidden parameter (rule
   2) now?
-- **Q2.** Reroot budget `max(64, n)` per root, then flatten (recommended), or never flatten?
-- **Q3.** Gate: timings report only, failing on output and on a ratio above twice the target (recommended), or failing on
+- **Q2 (Decided: the recommendation).** Reroot budget `max(64, n)` per root, then flatten (recommended), or never flatten?
+- **Q3 (Decided: the recommendation).** Gate: timings report only, failing on output and on a ratio above twice the target (recommended), or failing on
   the targets?
-- **Q4.** `Vector Bool`/`Vector Char` as plain Arrays (recommended), or `Uint8Array`/`Uint32Array` with conversion on read?
-- **Q5.** Typed array inside an incoming `Json.Value`: keep Elm's rejection and document it (recommended), or patch
+- **Q4 (Decided: the recommendation).** `Vector Bool`/`Vector Char` as plain Arrays (recommended), or `Uint8Array`/`Uint32Array` with conversion on read?
+- **Q5 (Decided: the recommendation).** Typed array inside an incoming `Json.Value`: keep Elm's rejection and document it (recommended), or patch
   `_Json_isArray` when the Vector marker is present (equal to C)?
-- **Q6.** Add `Vector.encode : (a -> Value) -> Vector a -> Value` to the overlay on both backends (recommended later, not
+- **Q6 (Decided: the recommendation).** Add `Vector.encode : (a -> Value) -> Vector a -> Value` to the overlay on both backends (recommended later, not
   in JS-c), or nothing?
-- **Q7.** `append` in place with a block undo entry (recommended: a loop of appends stays linear), or always copy (simpler,
+- **Q7 (Decided: the recommendation).** `append` in place with a block undo entry (recommended: a loop of appends stays linear), or always copy (simpler,
   quadratic loops)?
