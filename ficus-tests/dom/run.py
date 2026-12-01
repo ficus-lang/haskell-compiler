@@ -10,7 +10,9 @@ Each case is a module src/Dom*.elm of this project whose `main : Html msg` is a 
   - WASM (with WASI_SDK_PATH): make --output=X.wasm run under wasmtime (default engine stack), and the --rc C built for wasm32 with
     -DFIC_STATS -DFIC_DROP_ALL (the layout check of every live object, then nothing alive): stdout equal, `0 objects checked, 0 bad`.
 DOM-b: the browser programs of browser/src/B*.elm (Browser.sandbox, Browser.element; a script B*.json beside each, else
-{"until": 2000}). ficus-tools/dom/drive.mjs runs a build in jsdom on a fake clock (timers, intervals, animation frames) and prints
+{"until": 2000}). DOM-c: the BE* cases run scripted events (drive.mjs "events"): the event results and the values of the form
+controls are part of the output. A sandbox case's native --rc run replays the WASM run's listener calls (FIC_EVENT_TRACE,
+FIC_DOM_EVENTS: the decoders, taggers and sends under ASan+UBSan; at least one must find its handler). ficus-tools/dom/drive.mjs runs a build in jsdom on a fake clock (timers, intervals, animation frames) and prints
 body.innerHTML after init and after every frame that changed it, and the outgoing port values:
   - Elm: bin/elm0193 make --optimize, driven; that is the expected output.
   - WASM (needs WASI_SDK_PATH): make --output=x.mjs (the reactor and the shim), driven by the same script: equal output. The
@@ -142,7 +144,8 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
         if rc != 0 or not os.path.exists(unit):
             bad.append("wasm make failed: %s" % (out + err)[-600:])
         else:
-            rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/x.wasm", script], df)
+            trace = os.path.join(df, "events.txt")
+            rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/x.wasm", script], df, env=dict(os.environ, FIC_EVENT_TRACE=trace))
             if rc != 0 or out != exp: bad.append("wasm: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS\n--- wasm\n%s--- elm\n%s" % (out, exp)) + err[-400:])
             sdk = os.environ["WASI_SDK_PATH"]
             rc, out, err = sh([os.path.join(sdk, "bin", "clang"), "--target=wasm32-wasip1", "--sysroot=" + os.path.join(sdk, "share", "wasi-sysroot"),
@@ -155,6 +158,7 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
                 if rc != 0 or out != exp: bad.append("wasm counted: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS"))
                 if not re.search(r"^FIC_DROP_ALL: 0 objects checked, 0 bad", err, re.M) or not re.search(r"^FIC_STATS: allocs \d+ live 0 ", err, re.M):
                     bad.append("wasm counted: " + err.strip()[-300:])
+    replayed = ""
     rc, out, err = sh([elm, "make", src, "--output=xr.c", "--rc"], df, env)
     if rc != 0:
         bad.append("--rc make failed: %s" % (out + err)[-600:])
@@ -165,10 +169,16 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
         else:
             renv = dict(os.environ, ASAN_OPTIONS="hard_rss_limit_mb=4096", FIC_TIME="0", FIC_DOM_TRACE="1")
             if flags is not None: renv["FIC_FLAGS"] = flags
+            replay = os.path.exists(os.path.join(df, "events.txt")) and "events" in sj and "Browser.sandbox" in open(os.path.join(df, src)).read()
+            if replay: renv["FIC_DOM_EVENTS"] = os.path.join(df, "events.txt")     # DOM-c: the WASM run's listener calls, replayed
             rc, out, err = sh([os.path.join(df, "xr")], df, env=renv, timeout=120)
             frames = len(re.findall(r"^dom frame ", err, re.M))
             if rc != 0: bad.append("--rc exit %d: %s" % (rc, err[-300:]))
             if frames == 0: bad.append("--rc: no frame drawn")
+            if replay:
+                m = re.search(r"^dom events: (\d+) replayed, (\d+) skipped", err, re.M)
+                if not m or int(m.group(1)) == 0: bad.append("--rc: no event replayed: " + (m.group(0) if m else "no report"))
+                else: replayed = "; native replay %s of %d" % (m.group(1), int(m.group(1)) + int(m.group(2)))
             if " live 0 " not in err: bad.append("--rc live objects: " + err.strip()[-300:])
             if "runtime error" in err or "AddressSanitizer" in err: bad.append("--rc sanitizer report: %s" % err[-600:])
             m = re.search(r"^dom kinds: (.*)$", err, re.M)
@@ -178,19 +188,24 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
     if bad:
         return False, "FAIL %s: %s" % (name, "\n  ".join(bad))
     n = len(json.loads(exp)["snaps"])
-    return True, "ok   %s (%d snapshots)%s" % (name, n, "\n" + exp if verbose else "")
+    ne = sum(1 for o in json.loads(exp)["outs"] if o[1] == "event")
+    return True, "ok   %s (%d snapshots%s%s)%s" % (name, n, ", %d events" % ne if ne else "", replayed, "\n" + exp if verbose else "")
 
 
-REFUSALS = {"RefuseCli": "uses `Cli.arguments`"}    # DOM-b: modules refused in a browser program (Ficus.Mono.BrowserProgram.refusals)
+# DOM-b: modules refused in a browser program (Ficus.Mono.BrowserProgram.refusals); DOM-c: main through a function of its own
+# (wrapperErrors). The texts the report must contain.
+REFUSALS = {"RefuseCli": ["uses `Cli.arguments`", "browser program"],
+            "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "not unfolded"]}
 
 
 def run_refusal(name, elm, home, work):
     d = os.path.join(work, name)
     shutil.copytree(BROWSER, d, ignore=shutil.ignore_patterns("elm-stuff"))
-    rc, out, err = sh([elm, "make", "src/%s.fic" % name, "--output=x.c"], d, dict(os.environ, ELM_HOME=home))
-    if rc != 0 and REFUSALS[name] in out + err and "browser program" in out + err:
+    src = "src/%s.fic" % name if os.path.exists(os.path.join(d, "src", name + ".fic")) else "src/%s.elm" % name
+    rc, out, err = sh([elm, "make", src, "--output=x.c"], d, dict(os.environ, ELM_HOME=home))
+    if rc != 0 and all(t in out + err for t in REFUSALS[name]):
         return True, "ok   %s (refused)" % name
-    return False, "FAIL %s: exit %d, expected a refusal naming %s\n%s" % (name, rc, REFUSALS[name], (out + err)[-600:])
+    return False, "FAIL %s: exit %d, expected a refusal naming %s\n%s" % (name, rc, "; ".join(REFUSALS[name]), (out + err)[-600:])
 
 
 def main():

@@ -359,7 +359,10 @@ export async function init(options = {}) {
           bytes(p, b.length).set(b);
           const r = ex.fic_wasm_event_decode(hid, p, b.length);
           ex.fic_wasm_free(p);
-          if (r !== -1) return r;
+          if (r !== -1) {
+            if (options.onEvent) options.onEvent(event.type, dom.pathOf(event.currentTarget), dec.decode(b));   // tests: the native replay
+            return r;
+          }
           let grew = false;
           for (const m of JSON.parse(cstr(ex.fic_wasm_event_misses()))) grew = dom.addPath(trie, m) || grew;
           if (!grew) return 0;

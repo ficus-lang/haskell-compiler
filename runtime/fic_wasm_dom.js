@@ -369,6 +369,11 @@ function ficDom(rootNode) {
     root: () => root,
     // DOM-c
     connect(h) { host = h; },
+    pathOf(node) {                                             // the child positions from the root (tests)
+      const path = [];
+      for (let d = node; d && d !== root; d = d.parentNode) path.unshift(Array.prototype.indexOf.call(d.parentNode.childNodes, d));
+      return path;
+    },
     snapshot: (event, trie) => snap(event, [], trie),
     newTrie,
     addPath,

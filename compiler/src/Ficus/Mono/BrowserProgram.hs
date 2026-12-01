@@ -9,6 +9,7 @@ module Ficus.Mono.BrowserProgram
   , substLifted
   , viewOf
   , refusals
+  , wrapperErrors
   )
   where
 
@@ -119,3 +120,29 @@ refusals hasDef done root =
                                         , mdName d /= "author/project:" ++ m ++ "." ++ marker ])
       , not (null names)
       ]
+
+
+-- | DOM-c: main must apply Browser.sandbox or Browser.element itself (CliProgram.unfoldMain unfolds one level: the overlay's
+-- function). A program whose main reaches them through a function of its own compiles to the overlay's worker call inside that
+-- function, which the C generator cannot take as the program: say so, naming the function and the supported forms.
+wrapperErrors :: Map.Map CloneId MDef -> CloneId -> [String]
+wrapperErrors done root =
+  case viewOf done root of
+    Just _ -> []
+    Nothing
+      | null used -> []
+      | otherwise ->
+          [ "`main` reaches " ++ List.intercalate " and " [ "`Browser." ++ u ++ "`" | u <- used ] ++ via
+            ++ ", which is not supported: main must apply it itself, as in\n\n"
+            ++ "    main =\n        Browser.sandbox { init = init, view = view, update = update }\n\n"
+            ++ "    main =\n        Browser.element { init = init, view = view, update = update, subscriptions = subscriptions }\n\n"
+            ++ "where the record may also be a top-level value. A function that wraps Browser.sandbox or Browser.element is not unfolded:"
+            ++ " call it in main directly." ]
+  where
+    used = List.nub [ u | d <- Map.elems done, u <- ["sandbox", "element"], mdName d == "author/project:FicOverlayBrowser." ++ u ]
+    via =
+      case Map.lookup root done >>= mdBody of
+        Just (MExpr _ (MCall (MExpr _ (MGlobal p)) _)) | Just pd <- Map.lookup p done, not ("author/project:FicOverlayBrowser." `List.isPrefixOf` mdName pd) ->
+          " through `" ++ shortName (mdName pd) ++ "`"
+        _ -> ""
+    shortName n = case break (== ':') n of { (_, ':' : r) -> r; _ -> n }

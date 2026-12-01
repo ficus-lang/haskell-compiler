@@ -458,7 +458,7 @@ stepperSection info (ud, sd) =
               -- DOM-c: the events' sendToApp (runtime/fic_vdom_event.h), with or without effect managers; without them an empty
               -- event loop, so that the WASM reactor parks fic_main there (runtime/fic_wasm_reactor.c) and the events find the model
               when (isJustV (iView info) && not fx) $
-                do  emit "static void fic_sched_run(void) { }     /* DOM-c: a browser program without effects: the reactor parks here */"
+                do  emit "static void fic_sched_run(void) { fic_browser_replay(); }     /* DOM-c: the reactor parks here; natively the test replay */"
                     emit ""
               when (isJustV (iView info)) $
                 do  emit "static void fic_browser_send(fic_word fic_w) {"

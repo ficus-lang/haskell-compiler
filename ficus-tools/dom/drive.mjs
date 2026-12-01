@@ -4,6 +4,7 @@
 // equal.
 //   node drive.mjs elm  <elm.js> <Module.Name> <script.json>
 //   node drive.mjs wasm <x.mjs> <x.wasm> <script.json> [stop]       (stop: app.stop() at the end; its stderr report goes to stderr)
+//   FIC_EVENT_TRACE=file: the WASM run writes its listener calls there (type, path, snapshot) for a native replay (FIC_DOM_EVENTS)
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
 //                "events": [[ms, "type", "selector", { options }], ...] }
 // DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
@@ -82,6 +83,10 @@ if (mode === "elm") {
   install(globalThis);
   const { init } = await import(pathToFileURL(path.resolve(file)).href);
   const opts = { node: w.document.getElementById("root"), wasm: fs.readFileSync(third) };
+  if (process.env.FIC_EVENT_TRACE) {                         // DOM-c: the listener calls, for the native replay (FIC_DOM_EVENTS)
+    fs.writeFileSync(process.env.FIC_EVENT_TRACE, "");
+    opts.onEvent = (type, p, text) => fs.appendFileSync(process.env.FIC_EVENT_TRACE, type + "\t" + p.join(",") + "\t" + text + "\n");
+  }
   if ("flags" in script) opts.flags = script.flags;
   app = await init(opts);
 }

@@ -413,6 +413,80 @@ static void fic_vdev_stop(void) {
   free(fic_vdev_miss.p); fic_vdev_miss.p = NULL; fic_vdev_miss.n = fic_vdev_miss.cap = 0; fic_vdev_nmiss = 0;
 }
 
+#ifndef FIC_WASM_REACTOR
+/* ---- natively (tests): FIC_DOM_EVENTS=file replays the listener calls of a WASM run (ficus-tools/dom/drive.mjs with
+        FIC_EVENT_TRACE): a line "type<TAB>path<TAB>json", path the child positions of the listener's node (comma separated, "" the
+        root), json the event's last snapshot. The node is found in the node drawn last (taggers and thunks are their node's DOM
+        node; the taggers on the way are the listener's eventNode chain), then the handler of that type decodes and sends. Natively
+        every update draws at once, so the node drawn last may not be the one the WASM run had: a missing node or handler, or a
+        snapshot without what the decoder reads, skips the line. Run by the empty event loop of a program without effects. ---- */
+static int fic_vdev_replay_one(char *line) {
+  char *path = strchr(line, '\t'), *json, *p;
+  fic_ref n = fic_browser_curr, facts, ev = NULL, cat = fic_vdom_sstr_ref(1 + FIC_VD_EVENT);
+  uint32_t chains[64], hid;
+  size_t nc = 0, k;
+  int64_t i, m;
+  int r;
+  if (path == NULL || n == NULL) { FIC_RC_DROP(cat); return 0; }
+  *path++ = 0;
+  json = strchr(path, '\t');
+  if (json == NULL) { FIC_RC_DROP(cat); return 0; }
+  *json++ = 0;
+  for (p = path;;) {
+    while (n->tag == FIC_TAG_VD_TAGGER || n->tag == FIC_TAG_VD_THUNK) {
+      if (n->tag == FIC_TAG_VD_THUNK) { n = fic_vdom_force(n); continue; }
+      if (nc < 64) chains[nc++] = fic_vdev_chain_id(n);
+      while (n->tag == FIC_TAG_VD_TAGGER) n = ((fic_vdom_tagger *)n)->node;
+    }
+    if (*p == 0) break;
+    if (n->tag != FIC_TAG_VD_NODE && n->tag != FIC_TAG_VD_KEYED) { FIC_RC_DROP(cat); return 0; }
+    i = strtoll(p, &p, 10);
+    if (i < 0 || i >= fic_ja_length(FIC_VD_NODE(n)->kids)) { FIC_RC_DROP(cat); return 0; }
+    n = fic_ja_data(FIC_VD_NODE(n)->kids)[i].p;
+    if (*p == ',') p++;
+  }
+  if (n->tag != FIC_TAG_VD_NODE && n->tag != FIC_TAG_VD_KEYED) { FIC_RC_DROP(cat); return 0; }
+  facts = FIC_VD_NODE(n)->facts;
+  m = fic_ja_length(((fic_vdom_facts *)facts)->keys);
+  for (i = 0; i < m; i++)
+    if (fic_vdb_streq(fic_ja_data(((fic_vdom_facts *)facts)->keys)[i].p, cat)) {
+      fic_ref map = fic_ja_data(((fic_vdom_facts *)facts)->vals)[i].p, t = fic_str_new(line, (int64_t)strlen(line));
+      int64_t j = fic_vdb_find(FIC_VD_MAPO(map)->keys, t);
+      FIC_RC_DROP(t);
+      if (j >= 0) ev = fic_ja_data(FIC_VD_MAPO(map)->vals)[j].p;
+    }
+  FIC_RC_DROP(cat);
+  if (ev == NULL) return 0;
+  hid = fic_vdev_fact_id(ev);
+  r = fic_vdev_decode(hid, json, strlen(json));
+  if (r < 0) return 0;
+  for (k = 0; k < nc / 2; k++) { uint32_t t = chains[k]; chains[k] = chains[nc - 1 - k]; chains[nc - 1 - k] = t; }   /* innermost first */
+  if (r > 0) fic_vdev_send(chains, nc, (r & 2) != 0);
+  return 1;
+}
+static FIC_UNUSED void fic_browser_replay(void) {
+  const char *f = getenv("FIC_DOM_EVENTS"), *t = getenv("FIC_DOM_TRACE");
+  FILE *in;
+  long ran = 0, skipped = 0;
+  int c;
+  if (f == NULL || (in = fopen(f, "r")) == NULL) return;
+  for (c = 0; c != EOF;) {
+    fic_sb line;
+    fic_sb_init(&line);
+    while ((c = fgetc(in)) != EOF && c != '\n') { char ch = (char)c; fic_sb_putn(&line, &ch, 1); }
+    if (line.n > 0) {
+      fic_sb_putn(&line, "", 1);
+      if (fic_vdev_replay_one(line.p)) ran++; else skipped++;
+    }
+    free(line.p);
+  }
+  fclose(in);
+  if (t != NULL && t[0] == '1') fprintf(stderr, "dom events: %ld replayed, %ld skipped\n", ran, skipped);
+}
+#else
+static FIC_UNUSED void fic_browser_replay(void) { }
+#endif
+
 #ifdef FIC_WASM_REACTOR
 double fic_wasm_next(void);
 /* the shim's listener (DOM-c): see the header comment; json is copied out before anything can grow the memory */

@@ -261,7 +261,8 @@ specialize modules marks =
             in final0 { sErrors = reverse rangeErrs ++ sErrors final0 }
       in
       -- DOM-b: Cli and FileSystem are refused in a browser program (Ficus.Mono.BrowserProgram.refusals)
-      let browserErrs = maybe [] (Browser.refusals (`Map.member` sTops final) (sDone final)) root in
+      -- DOM-c: a function of the program's own that wraps Browser.sandbox or Browser.element (Ficus.Mono.BrowserProgram.wrapperErrors)
+      let browserErrs = maybe [] (\r -> Browser.refusals (`Map.member` sTops final) (sDone final) r ++ Browser.wrapperErrors (sDone final) r) root in
       case (externDeclErrors modules ++ [ e | e <- reverse (sErrors final), e `notElem` externDeclErrors modules ] ++ browserErrs, root) of
         ([], Just r) -> Right (MProgram (ordered (sDone final) (Map.elems (sMemberTable final)) r) (Just r) unions (sMemberTable final)
                                        (sDerived final) (ownMembers unions tops))
