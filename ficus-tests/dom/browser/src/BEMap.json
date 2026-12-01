@@ -1,0 +1,9 @@
+{"until": 1200, "events": [
+  [100, "click", "#linc", {}], [101, "click", "#lset", {}], [140, "click", "#rinc", {}], [160, "click", "#rset", {}],
+  [200, "click", "#finc", {}], [240, "click", "#finc", {}], [260, "click", "#fset", {}],
+  [300, "click", "#cnt", {}], [320, "input", "#nm", {"set": {"value": "hi"}}], [340, "click", "#rec", {}], [360, "click", "#fn", {}],
+  [380, "click", "#bool", {}], [400, "click", "#am", {}], [420, "click", "#amstop", {}],
+  [500, "click", "#repl", {}], [520, "click", "#repl", {}], [540, "click", "#cnt", {}], [560, "click", "#repl", {}], [580, "click", "#repl", {}],
+  [600, "click", "#kind", {}], [620, "click", "#lset", {}], [640, "click", "#kind", {}], [660, "click", "#kind", {}],
+  [700, "click", "#rec", {}]
+]}

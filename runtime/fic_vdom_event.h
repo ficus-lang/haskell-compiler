@@ -8,8 +8,9 @@
    buffer: every frame's ids are released after it.
 
    Events. The shim calls fic_wasm_event_decode(handler id, JSON) with a snapshot of the event: an object of the host is a "partial"
-   object, the JSON object whose key "\u0000" holds the path from the event to it, with the fields read so far; a field the host
-   object lacks is the "absent" object {"\u0000": null}. fic_vdev_run is Json.Decode's interpreter (runtime/fic_json.h fic_jd_run)
+   object, the JSON object whose key "\u0000" holds [path, own, all] (the path from the event to it; once asked for, the lists of
+   its own enumerable keys and of every enumerable key, else null) and the fields read so far; a field the host object lacks is
+   the "absent" object {"\u0000": null}. fic_vdev_run is Json.Decode's interpreter (runtime/fic_json.h fic_jd_run)
    that records a miss where a decoder reads past the snapshot: a field not in a partial object, or the keys of one (keyValuePairs,
    dict, keys, value). With misses the result is dropped and the shim extends the snapshot and calls again (a decoder is pure). Then:
    the Handler's value gives the message, stopPropagation and preventDefault as in _VirtualDom_makeCallback (through the Elm
@@ -125,38 +126,49 @@ static int fic_vdev_event_same(fic_ref x, fic_ref y) {
 }
 
 /* ---- the snapshot: partial and absent objects, and the misses ---- */
-static fic_sb fic_vdev_miss;                              /* the misses as JSON: [[path..., key], ...], key null: all its keys */
+static fic_sb fic_vdev_miss;          /* the misses as JSON: [[path..., key], ...]; key null: its own keys (as elm/json's keyValuePairs
+                                         reads them), true: every enumerable key (Decode.value) */
 static int fic_vdev_nmiss;
 static int fic_vdev_is_marker(fic_ref k) { return FIC_STR(k)->len == 1 && FIC_STR(k)->data[0] == 0; }
-static fic_ref fic_vdev_marker(fic_ref v) {               /* a partial object's path (a Json array), else NULL */
+static fic_ref fic_vdev_marker(fic_ref v) {               /* a partial object's [path, own, all], else NULL */
   fic_ref keys;
   int64_t i, n;
   if (v->tag != FIC_TAG_JOBJ) return NULL;
   keys = ((fic_jobj *)v)->keys; n = fic_json_len(keys);
   for (i = 0; i < n; i++)
-    if (fic_vdev_is_marker(fic_json_at(keys, i))) { fic_ref p = fic_json_at(((fic_jobj *)v)->vals, i); return p->tag == FIC_TAG_VEC_REF ? p : NULL; }
+    if (fic_vdev_is_marker(fic_json_at(keys, i))) {
+      fic_ref m = fic_json_at(((fic_jobj *)v)->vals, i);
+      return m->tag == FIC_TAG_VEC_REF && fic_json_len(m) == 3 ? m : NULL;
+    }
   return NULL;
+}
+/* the object as Elm sees it through a key list (own or all): those keys in that order (JavaScript's), their values (owned) */
+static fic_ref fic_vdev_view(fic_ref obj, fic_ref list) {
+  int64_t n = fic_json_len(list), i;
+  fic_ref keys = fic_ja_new(n, FIC_TAG_VEC_REF), vals = fic_ja_new(n, FIC_TAG_VEC_REF);
+  for (i = 0; i < n; i++) {
+    fic_ref k = fic_json_at(list, i);
+    int64_t j = fic_json_find_key(((fic_jobj *)obj)->keys, k);
+    fic_ref v = j >= 0 ? fic_json_at(((fic_jobj *)obj)->vals, j) : &fic_json_null_obj;
+    FIC_RC_DUP(k); FIC_RC_DUP(v);
+    fic_ja_data(keys)[i].p = k; fic_ja_data(vals)[i].p = v;
+  }
+  return fic_json_obj_new(keys, vals);
 }
 static int fic_vdev_absent(fic_ref v) {
   return v->tag == FIC_TAG_JOBJ && fic_json_len(((fic_jobj *)v)->keys) == 1 && fic_vdev_is_marker(fic_json_at(((fic_jobj *)v)->keys, 0))
          && fic_json_at(((fic_jobj *)v)->vals, 0)->tag == FIC_TAG_JNULL;
 }
-static void fic_vdev_record(fic_ref path, fic_ref key) {  /* key NULL: all the keys */
+static void fic_vdev_record(fic_ref path, fic_ref key, int all) {  /* key NULL: the keys (all: every enumerable one) */
   fic_ref t = fic_json_encode(0, path);
   int64_t n = FIC_STR(t)->len;
   fic_sb_puts(&fic_vdev_miss, fic_vdev_nmiss++ ? "," : "[");
   fic_sb_putn(&fic_vdev_miss, FIC_STR(t)->data, n - 1);   /* without its ']' */
   if (n > 2) fic_sb_puts(&fic_vdev_miss, ",");
-  if (key == NULL) fic_sb_puts(&fic_vdev_miss, "null");
+  if (key == NULL) fic_sb_puts(&fic_vdev_miss, all ? "true" : "null");
   else { fic_ref k = fic_json_encode(0, key); fic_sb_putn(&fic_vdev_miss, FIC_STR(k)->data, FIC_STR(k)->len); FIC_RC_DROP(k); }
   fic_sb_puts(&fic_vdev_miss, "]");
   FIC_RC_DROP(t);
-}
-static fic_ref fic_vdev_needs_keys(fic_ref val) {         /* a partial object read whole: a miss and a failure */
-  fic_ref p = fic_vdev_marker(val);
-  if (p == NULL) return NULL;
-  fic_vdev_record(p, NULL);
-  return fic_jd_expecting("the keys of the event's object", val);
 }
 
 /* ---- fic_jd_run with the misses (dec and val borrowed; NULL and *out on success, else an owned Error) ---- */
@@ -197,15 +209,26 @@ static fic_ref fic_vdev_run(fic_ref dec, fic_ref val, fic_word *out, char *code)
   fic_jdec *d = FIC_JDEC(dec);
   fic_ref e;
   switch (d->kind) {
-  case FIC_JD_KEYS: case FIC_JD_VALUES:
-    if ((e = fic_vdev_needs_keys(val)) != NULL) { out->i = 0; *code = d->code; return e; }
-    if (d->kind == FIC_JD_KEYS) return fic_jd_run(dec, val, out, code);
+  case FIC_JD_KEYS: case FIC_JD_VALUES: {              /* keyValuePairs, dict: the own keys (elm/json's hasOwnProperty) */
+    fic_ref m = fic_vdev_marker(val), view;
     out->i = 0; *code = d->code;
-    if (val->tag != FIC_TAG_JOBJ) return fic_jd_expecting("an OBJECT", val);
-    return fic_vdev_run_seq(d->a, ((fic_jobj *)val)->vals, ((fic_jobj *)val)->keys, out);
-  case FIC_JD_VALUE:
-    if (fic_vdev_marker(val) != NULL) fic_vdev_record(fic_vdev_marker(val), NULL);
-    return fic_jd_run(dec, val, out, code);
+    if (m != NULL && fic_json_at(m, 1)->tag != FIC_TAG_VEC_REF) {
+      fic_vdev_record(fic_json_at(m, 0), NULL, 0);
+      return fic_jd_expecting("the keys of the event's object", val);
+    }
+    view = m != NULL ? fic_vdev_view(val, fic_json_at(m, 1)) : val;
+    if (d->kind == FIC_JD_KEYS) e = fic_jd_run(dec, view, out, code);
+    else if (view->tag != FIC_TAG_JOBJ) e = fic_jd_expecting("an OBJECT", view);
+    else e = fic_vdev_run_seq(d->a, ((fic_jobj *)view)->vals, ((fic_jobj *)view)->keys, out);
+    if (m != NULL) FIC_RC_DROP(view);
+    return e; }
+  case FIC_JD_VALUE: {                                   /* Decode.value: every enumerable key, one level */
+    fic_ref m = fic_vdev_marker(val);
+    if (m == NULL) return fic_jd_run(dec, val, out, code);
+    *code = d->code;
+    if (fic_json_at(m, 2)->tag != FIC_TAG_VEC_REF) { fic_vdev_record(fic_json_at(m, 0), NULL, 1); FIC_RC_DUP(val); out->p = val; return NULL; }
+    out->p = fic_vdev_view(val, fic_json_at(m, 2));
+    return NULL; }
   case FIC_JD_LIST: case FIC_JD_ARRAY:
     out->i = 0; *code = d->code;
     if (val->tag != FIC_TAG_VEC_REF) return fic_jd_expecting(d->kind == FIC_JD_LIST ? "a LIST" : "an ARRAY", val);
@@ -228,8 +251,8 @@ static fic_ref fic_vdev_run(fic_ref dec, fic_ref val, fic_word *out, char *code)
       }
     }
     if (i < 0) {
-      fic_ref p = fic_vdev_marker(val);
-      if (p != NULL) fic_vdev_record(p, d->a);
+      fic_ref m = fic_vdev_marker(val);
+      if (m != NULL) fic_vdev_record(fic_json_at(m, 0), d->a, 0);
       return fic_vdev_missing_field(d, val);
     }
     if (fic_vdev_absent(fic_json_at(((fic_jobj *)val)->vals, i))) return fic_vdev_missing_field(d, val);

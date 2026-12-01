@@ -169,10 +169,12 @@ function ficDom(rootNode) {
 
   // ---- the event's snapshot (runtime/fic_vdom_event.h): the fields the decoders have read (a trie per event type, grown by the
   // program's misses); an object of the host is partial: the key "\u0000" holds its path, a field it lacks is {"\u0000": null}.
-  // An array (or a FileList, as elm/json's _Json_isArray) is sent whole, and an object whose keys were asked for (keyValuePairs,
-  // dict, keys, value) with every enumerable key. Not as Elm: a function, a symbol, a bigint and undefined read as an absent
-  // field; NaN and the infinities as null.
+  // An array (or a FileList, as elm/json's _Json_isArray) and a plain object (prototype Object.prototype or null) are sent whole; an object whose keys were asked for whole: with its own
+  // enumerable keys for keyValuePairs and dict (elm/json's hasOwnProperty), with every enumerable key for Decode.value (Elm gives
+  // the object itself). Not as Elm: a function, a symbol, a bigint and undefined read as an absent field; NaN and the infinities
+  // as null; a value kept from Decode.value has only the fields read during the event, its nested objects none.
   const ABSENT = '{"\\u0000":null}', MARK = JSON.stringify("\u0000");
+  const plain = new Set();
   const isArr = (v) => Array.isArray(v) || (doc.defaultView.FileList !== undefined && v instanceof doc.defaultView.FileList);
   const snap = (v, path, node) => {
     switch (typeof v) {
@@ -188,30 +190,51 @@ function ficDom(rootNode) {
       for (let i = 0; i < v.length; i++) parts.push(snap(v[i], path.concat(i), node ? node.kids.get(i) : undefined));
       return "[" + parts.join(",") + "]";
     }
-    if (node && node.full) {
-      for (const k in v) {
-        let x;
-        try { x = v[k]; } catch (e) { continue; }
-        parts.push(JSON.stringify(k) + ":" + snap(x, path.concat(k), node.kids.get(k)));
-      }
+    const proto = Object.getPrototypeOf(v);
+    if (proto === Object.prototype || proto === null) {          // plain data (a CustomEvent's detail): whole, no marker
+      if (plain.has(v)) return ABSENT;                         // a cycle
+      plain.add(v);
+      for (const k in v) parts.push(JSON.stringify(k) + ":" + snap(v[k], path.concat(k), node ? node.kids.get(k) : undefined));
+      plain.delete(v);
       return "{" + parts.join(",") + "}";
     }
-    parts.push(MARK + ":" + JSON.stringify(path));
+    const seen = new Set();
+    let own = null, all = null;
+    if (node && node.full) {                                   // the keys asked for whole: 1 own, 2 every enumerable one
+      if (node.full & 1) own = [];
+      if (node.full & 2) all = [];
+      for (const k in v) {
+        const isOwn = Object.prototype.hasOwnProperty.call(v, k);
+        if (own && isOwn) own.push(k);
+        if (all) all.push(k);
+        if (!(all || isOwn)) continue;
+        let x;
+        try { x = v[k]; } catch (e) { x = undefined; }
+        seen.add(k);
+        parts.push(JSON.stringify(k) + ":" + snap(x, path.concat(k), node.kids.get(k)));
+      }
+    }
+    parts.unshift(MARK + ":" + JSON.stringify([path, own, all]));
     if (node) for (const [k, sub] of node.kids) {
-      if (typeof k !== "string") continue;
+      if (typeof k !== "string" || seen.has(k)) continue;
       let has = false, x;
       try { has = k in v; if (has) x = v[k]; } catch (e) { has = false; }
       parts.push(JSON.stringify(k) + ":" + (has ? snap(x, path.concat(k), sub) : ABSENT));
     }
     return "{" + parts.join(",") + "}";
   };
-  const newTrie = () => ({ kids: new Map(), full: false });
-  // a miss [path..., key] (key null: all the keys); true when the trie grew
+  const newTrie = () => ({ kids: new Map(), full: 0 });            // full: bit 1 the own keys, bit 2 every enumerable key
+  // a miss [path..., key] (key null: the own keys, true: every enumerable key); true when the trie grew
   const addPath = (trie, m) => {
     let n = trie;
     for (let i = 0; i < m.length - 1; i++) { let c = n.kids.get(m[i]); if (!c) { c = newTrie(); n.kids.set(m[i], c); } n = c; }
     const last = m[m.length - 1];
-    if (last === null) { if (n.full) return false; n.full = true; return true; }
+    if (last === null || last === true) {
+      const f = last === true ? 2 : 1;
+      if (n.full & f) return false;
+      n.full |= f;
+      return true;
+    }
     if (n.kids.has(last)) return false;
     n.kids.set(last, newTrie());
     return true;
