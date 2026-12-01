@@ -1,6 +1,6 @@
 module X6Element exposing (main)
 
--- E2 review Q4: Browser.element is not a worker: a clear compile error (the GUI platform is D-fx-1 step 3).
+-- E2 review Q4: Browser.element compiles since DOM-b (index.html by default; C only when asked, drawn through the patch buffer).
 
 import Browser
 import Html
