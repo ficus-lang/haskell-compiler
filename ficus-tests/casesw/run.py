@@ -73,6 +73,7 @@ def main():
             text = open(os.path.join(d, mode + ".c")).read()
             has = "switch (((fic_hdr *)(s" in text or any(l.lstrip().startswith("switch (s") for l in text.split("\n"))
             if has != (mode == "switch"): print("FAIL %s %s: switch from CaseSwitch %s" % (name, mode, "missing" if mode == "switch" else "present")); bad += 1
+            if ("#pragma GCC optimize" in text) != (mode == "switch"): print("FAIL %s %s: the GCC no-jump-tables pragma is %s" % (name, mode, "missing" if mode == "switch" else "present")); bad += 1
             builds.append(mode)
         legs = [("switch", "gcc", WARN), ("switch", "clang", WARN), ("switch", "gcc", WARN + SAN), ("chain", "gcc", WARN)]
         for mode, cc, flags in legs:

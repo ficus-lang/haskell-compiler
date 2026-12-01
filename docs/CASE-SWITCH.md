@@ -1,6 +1,6 @@
 # CASE-sw: `switch (tag)` for `case` on custom types
 
-Status: measured and implemented (branch feat/case-sw, binary elmficCS1). Module `Ficus.Mono.CaseSwitch`, called from
+Status: measured and implemented (branch feat/case-sw, binary elmficCS2; CS1 had no GCC pragma). Module `Ficus.Mono.CaseSwitch`, called from
 `CGen.genCase`; `FICUS_NO_CASESW=1` restores the chain.
 
 ## Before
@@ -31,7 +31,7 @@ Ratio = chain / switch, so a ratio above 1 means the switch is faster.
 | 60 | runs | 0.427 | 0.274 | 1.56 | 0.172 | 0.170 | 1.01 |
 | 200 | runs | 1.341 | 0.131 | 10.2 | 0.168 | 0.167 | 1.01 |
 
-The compiler's own switch output (part B) reproduces these numbers within noise: GCC 0.75 / 0.83 / 2.20 at random
+The compiler's own switch output (part B, before B2) reproduces these numbers within noise: GCC 0.75 / 0.83 / 2.20 at random
 N = 8 / 60 / 200, and 1.15 / 1.59 / 9.7 for runs.
 
 | N | order | wasm chain | wasm switch | nojt chain | nojt switch |
@@ -68,11 +68,40 @@ The rule is to implement part B if the switch is at least 10% faster at any N on
 not convert the chain. Both conditions hold: GCC never converts the chain, the GCC switch is 2.3× faster at N = 200
 random (1.56× at N = 60 runs), and wasm32 is 12% faster at N = 200. Part B is done.
 
-Known cost: on GCC, with a uniformly random message stream and N between 8 and 60, the switch is 17–25% slower than
-the chain. A real update stream is closer to "runs", where the switch wins. If this matters, a later option is to
-emit GCC-only `-fno-jump-tables` for these functions, or a hand-written binary tree. Neither was done.
+## B2: the rule for GCC (elmficCS2)
 
-WASM: there is no threshold. With `-fno-jump-tables` the switch compiles to the same code as the chain up to N = 60
+GCC is the default native compiler, and its jump table lost to its chain on a random tag. Second measurement, GCC 16
+and Clang 23, N = 4 to 200 (the 10^8-call benchmark; seconds, minimum of 7; chain / switch / switch with
+`-fno-jump-tables` = binary tree):
+
+| N | gcc random | gcc runs | clang random: chain, tree | clang runs: chain, tree |
+|---|---|---|---|---|
+| 4 | .111 / .104 / .107 | .106 / .105 / .108 | .108, .104 | .106, .109 |
+| 8 | .129 / .163 / .107 | .143 / .131 / .129 | .112, .111 | .158, .119 |
+| 16 | .150 / .156 / .137 | .192 / .144 / .145 | .117, .115 | .166, .119 |
+| 60 | .379 / .455 / .339 | .480 / .308 / .182 | .387, .290 | .187, .165 |
+| 80 | .638 / .686 / .347 | .829 / .441 / .201 | .382, .268 | .160, .171 |
+| 100 | .596 / .526 / .342 | .805 / .146 / .223 | .416, .309 | .156, .176 |
+| 128 | .829 / .177 / .308 | .763 / .236 / .277 | .133, .213 | .160, .181 |
+| 160 | .936 / .353 / .436 | 1.115 / .226 / .334 | .296, .311 | .159, .206 |
+| 200 | 1.110 / .488 / .439 | 1.464 / .153 / .342 | .372, .328 | .205, .195 |
+
+- GCC: the jump-table switch is slower than the chain on random input up to N = 80 (crossover about 90 to 100), so a
+  threshold alone would leave GCC with the chain, up to 3 times slower than a tree, for N below 100 on runs. The tree is
+  never slower than the chain, at any N, in either order. Where the table wins on runs (N = 100 and above, by 1.3 to 2.2
+  times over the tree) the tree is still 3 to 4 times faster than the chain.
+- Clang: the tree is slower than the chain (which Clang turns into a table) at N = 128 on random input (.133 to .213) and
+  from N = 80 on runs (up to 30%). A flag in the native C flags would hit Clang, so it is not used.
+
+Rule: switch everywhere (3 or more constructor branches), and a program that has a switch gets
+`#if defined(__GNUC__) && !defined(__clang__)` / `#pragma GCC optimize ("no-jump-tables")` / `#endif` in its C, before the
+generated functions (`CaseSwitch.gccPragma`). It is in the C text, so it holds for every harness, for `--output=x.c`
+built by hand, and for `cc` of any family: Clang takes the chain-equal switch (a table), tcc ignores it. Programs
+without a switch have no pragma and their text is unchanged. The pragma build equals `-fno-jump-tables` (same times at
+N = 8..200). Suite check with GCC: only sievestream and wordfreq contain a switch; chain / switch / switch+pragma =
+0.045 / 0.042 / 0.043 and 0.110 / 0.112 / 0.112 s (no change); the other 11 programs have the same C text.
+
+WASM has no threshold: with `-fno-jump-tables` (W4b) the switch compiles to the same code as the chain up to N = 60
 and is faster at 200, so the same C serves native and WASM.
 
 ## Shape (part B)
@@ -91,8 +120,8 @@ Bool never qualifies (2 constructors, no arguments). Literals, String, lists, tu
 - `ficus-tests/casesw/run.py` (the gate step `casesw`): the benchmarks at N = 4, 8, 16, 60 and 200, random and runs,
   plus `Edge.elm` (goto fall-through, non-adjacent constructor branches, aliases, a variable catch-all, enum cases,
   case as a value, case in a tail loop). Each program is checked against Elm's output in these builds: switch C with
-  gcc and clang at `-Wall -Wextra -pedantic` (no diagnostics), gcc with ASan and UBSan, the chain C, and wasm32 with
-  and without jump tables. Expected result: 66 ok.
+  gcc and clang at `-Wall -Wextra -pedantic` (no diagnostics), gcc with ASan and UBSan, the chain C, wasm32 with
+  and without jump tables, and the pragma present exactly in the switch C. Expected result: 66 ok.
 - Identity: with `FICUS_NO_CASESW=1` the C text equals the merge base build for all 100 a3b-identity compiles and all
   66 t1a identity compiles. With the switch on, 13 suite and effects programs and 9 effects3 / e2review programs differ.
   They are listed in `identity-expect.txt`.

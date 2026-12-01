@@ -93,6 +93,7 @@ data G =
     , gSiteTab :: [String]             -- allocation site counters (FICUS_ALLOC_SITES=1): the labels, reversed
     , gSiteN :: Int
     , gWhat :: String                  -- the label of the next allocation (set by the caller of allocObj, cleared by allocObjAt)
+    , gSwitch :: Bool                  -- CASE-sw: a case was written as switch (tag): the program gets CaseSwitch.gccPragma
     }
 
 
@@ -164,7 +165,7 @@ generateWith order rcMode program =
         info = Info byId0 (captures clones) (mpUnions program)
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
-        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 ""
+        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 "" False
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
@@ -173,7 +174,7 @@ generateWith order rcMode program =
                       ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
-              body = unlines (concatMap (\l -> if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              body = unlines (concatMap (\l -> if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
               pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_off)
               -- the closure runtime (words, apply functions) only for programs that use closures, the sort runtime for sorts
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def"]
@@ -245,6 +246,7 @@ program' info root clones =
       forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
       emit ""
       emit helperMark
+      emit CaseSwitch.pragmaMark
       closureSection info (closureClones info clones)
       forM_ funs (genFunction info)
       forM_ values (genValue info)
@@ -1482,7 +1484,7 @@ genCase info finish scrut branches =
       emit (classType (mRep scrut) ++ " " ++ s ++ " = " ++ v ++ ";")
       emit ("(void)" ++ s ++ ";")
       case CaseSwitch.plan (mRep scrut) (map fst branches) of
-        Just p -> CaseSwitch.emitSwitch emit indented (mRep scrut) s p (arm s)
+        Just p -> modify' (\g -> g { gSwitch = True }) >> CaseSwitch.emitSwitch emit indented (mRep scrut) s p (arm s)
         Nothing -> go s branches
   where
     -- CASE-sw: the conditions and the bindings and body of branch i; `dropTop` leaves out its top-level tag test

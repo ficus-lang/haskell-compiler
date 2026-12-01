@@ -30,6 +30,8 @@ module Ficus.Mono.CaseSwitch
   ( Plan(..)
   , plan
   , tagExpr
+  , pragmaMark
+  , gccPragma
   , emitSwitch
   )
   where
@@ -80,6 +82,21 @@ plan cls pats
               order = List.nub (map snd tagged)
               groups = [ (t, [ i | (i, t') <- tagged, t' == t ]) | t <- order ]
           if length tagged >= minBranches then Just (Plan groups catchAll) else Nothing
+
+
+-- | the line CGen writes before the functions; a program with a switch gets `gccPragma` in its place, any other none
+pragmaMark :: String
+pragmaMark = "/* CASESW_MARK */"
+
+
+-- | B2: GCC makes a jump table of a switch, which loses to its own compare chain on an unpredictable tag up to about 90
+-- constructors; without jump tables it makes a binary tree that is never slower than the chain (docs/CASE-SWITCH.md). Clang
+-- makes a table of the chain too and the tree is slower there, so the pragma is for GCC only (tcc ignores unknown pragmas).
+gccPragma :: [String]
+gccPragma =
+  [ "#if defined(__GNUC__) && !defined(__clang__)"
+  , "#pragma GCC optimize (\"no-jump-tables\")     /* CASE-sw: a binary tree for the switches below, not a jump table */"
+  , "#endif" ]
 
 
 -- | the tag of the scrutinee temporary `s`, read once
