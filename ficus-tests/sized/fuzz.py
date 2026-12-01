@@ -39,6 +39,11 @@ MEMBERS = False
 JS64 = False
 LIM53 = 1 << 53
 
+# VECTOR (JS-c2, ficus-tests/jsc vfuzz-*): every value of a type is stored in a `Vector` of the type (fromList, push, set, swap,
+# append) and read back (get, toList of a map, foldr, sort for the integer types), then the vector is shown with Debug.toString:
+# the JavaScript leg over the typed element kinds. Off by default (the C gate's programs are unchanged).
+VECTOR = False
+
 INT64 = Int("Int64", 64, True)                                               # the model of Int64 = Int on C (wraps at 64 bits)
 
 class Retry(Exception):
@@ -189,6 +194,7 @@ def program(seed, types=None):
     lines_elm, expected, defs, imports = [], [], [], []
     # (JS-b) Int64 (an Int) only when asked for: the C gate's programs (types None) stay as they were
     extra = [INT64] if types is not None and "Int64" in types else []
+    if VECTOR: imports.append("import Vector exposing (Vector)")
     for t in [t for t in INTS + extra + [BY_NAME["Float32"]] if types is None or t.name in types]:
         M = t.name
         imports.append("import %s exposing (%s)" % (M, M))
@@ -208,10 +214,14 @@ def program(seed, types=None):
                 v = rng.choice([rng.choice(boundary(t)), t.wrap(rng.getrandbits(64))])
                 defs.append("v%s%d : %s\nv%s%d =\n    %s.fromInt %s\n" % (M, i, M, M, i, M, lit(t, v)))
                 vars.append(("v%s%d" % (M, i), v))
+        vexprs = []
         for k in range(14):
             e, v = gen_f32(rng, 3, vars) if t.isfloat else gen_int(rng, t, 3, vars)
+            if VECTOR: vexprs.append((e, v)); continue
             lines_elm.append("%s.toString %s" % (M, e))
             expected.append(t.tostr(v))
+        if VECTOR:
+            vector_lines(t, M, vexprs, vars, defs, lines_elm, expected)
     src = "module Main exposing (main)\n\n" + "\n".join(imports) + "\n\n\n" + "\n\n".join(defs) + """
 
 logAll : List String -> ()
@@ -236,6 +246,29 @@ main =
         }
 """
     return src, expected
+
+def vector_lines(t, M, vexprs, vars, defs, lines_elm, expected):
+    """(VECTOR) the values in a vector `vec<M>`: the first 5 by fromList, the rest pushed, element 2 set to itself, two swaps that
+    cancel, then appended to an empty vector; read back by get, toList of a map, foldr and (integers) sort"""
+    vs = [v for _, v in vexprs]
+    first = " ".join(["(Vector.fromList [ %s ])" % ", ".join(e for e, _ in vexprs[:5])])
+    pushes = "".join(" |> Vector.push %s" % e for e, _ in vexprs[5:])
+    defs.append("vec%s : Vector %s\nvec%s =\n    Vector.append Vector.empty (%s%s |> Vector.set 2 %s |> Vector.swap 0 13 |> Vector.swap 13 0)\n"
+                % (M, M, M, first, pushes, vexprs[2][0]))
+    v0 = vars[0][0]
+    for k in range(len(vs)):
+        lines_elm.append("%s.toString (Maybe.withDefault %s (Vector.get %d vec%s))" % (M, v0, k, M))
+        expected.append(t.tostr(vs[k]))
+    lines_elm.append("String.join \",\" (Vector.toList (Vector.map %s.toString vec%s))" % (M, M))
+    expected.append(",".join(t.tostr(v) for v in vs))
+    lines_elm.append("String.join \",\" (Vector.foldr (\\x acc -> %s.toString x :: acc) [] (Vector.map identity vec%s))" % (M, M))
+    expected.append(",".join(t.tostr(v) for v in vs))
+    if not t.isfloat:
+        lines_elm.append("String.join \",\" (List.map %s.toString (Vector.toList (Vector.sort vec%s)))" % (M, M))
+        expected.append(",".join(t.tostr(v) for v in sorted(vs)))
+    lines_elm.append("Debug.toString vec%s" % M)
+    expected.append("Vector.fromList [" + ",".join(t.tostr(v) for v in vs) + "]")
+
 
 def run_seed(seed, elm, home, cc, keep):
     src, expected = program(seed)

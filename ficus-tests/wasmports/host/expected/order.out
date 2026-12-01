@@ -1,0 +1,8 @@
+host: start echo-after c (token 65536)
+host: start echo-after b (token 65537)
+host: start echo-after a (token 65538)
+b: Ok "b"
+c: Ok "c"
+a: Ok "a"
+done: order
+stop: 0

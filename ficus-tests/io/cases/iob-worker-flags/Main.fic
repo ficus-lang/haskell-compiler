@@ -1,0 +1,22 @@
+module Main exposing (main)
+
+-- IO-b (IO-D4 item 1): a .fic Platform.worker with List String flags gets argv as its flags, on C (the runner) and on node (fic_io.js
+-- starts it with process.argv[2..]); Cli.exit from update
+
+import Cli
+import Console
+import Platform
+import Task
+
+
+type Msg
+    = Printed
+
+
+main : Program (List String) () Msg
+main =
+    Platform.worker
+        { init = \flags -> ( (), Task.perform (\_ -> Printed) (Console.printLine ("flags: " ++ String.join "|" flags)) )
+        , update = \_ m -> ( m, Task.perform never (Cli.exit 4) )
+        , subscriptions = \_ -> Sub.none
+        }

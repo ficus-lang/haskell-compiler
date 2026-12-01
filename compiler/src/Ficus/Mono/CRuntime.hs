@@ -9,6 +9,7 @@ module Ficus.Mono.CRuntime
   , jsonRuntime
   , bytesRuntime
   , regexRuntime
+  , vdomRuntime
   , vectorRuntime
   , sizedRuntime
   , sortRuntime
@@ -17,6 +18,7 @@ module Ficus.Mono.CRuntime
   , portsRuntime
   , portsApi
   , ffiRuntime
+  , ffiVecRuntime
   , ffiTaskRuntime
   , ffiTaskPortsRuntime
   )
@@ -89,6 +91,13 @@ regexRuntime =
   $(embedFiles [ "runtime/fic_regex.h" ])
 
 
+-- DOM-a: the virtual DOM of elm/virtual-dom and toHtml (needs the closure, JsArray, String and Json runtimes): emitted only by programs
+-- that use it
+vdomRuntime :: String
+vdomRuntime =
+  $(embedFiles [ "runtime/fic_vdom.h" ])
+
+
 -- the flat Vector (V1; needs only the prelude): emitted only by programs that use it
 vectorRuntime :: String
 vectorRuntime =
@@ -137,6 +146,12 @@ portsApi =
 ffiRuntime :: String
 ffiRuntime =
   $(embedFiles [ "runtime/fic_ffi_impl.h" ])
+
+
+-- FFI-b: Vector arguments and results of pure externs (after ffiRuntime, in every program with a pure extern)
+ffiVecRuntime :: String
+ffiVecRuntime =
+  $(embedFiles [ "runtime/fic_ffi_vec.h" ])
 
 
 -- FFI-e1: the support of synchronous extern tasks (Ficus.Mono.ExternTask), and in a program with ports the checked host entries

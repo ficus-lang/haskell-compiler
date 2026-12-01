@@ -13,9 +13,16 @@ Each case is cases/<id>/ with Main.fic (or Main.elm) and a case.json (optional) 
   pipe       C --no-rc and node: stdout into a pipe whose reader closes it after the first line; the exit code must be "exit"
              (141: C by SIGPIPE, node by EPIPE), stderr empty.
   elm-same   a .elm module: the compiler's report must be the one of bin/elm0193 (from its first `-- ` line), byte for byte.
+  elm-worker (IO-b, IO-D4 items 1 and 3) Main.elm, a port module worker: compiled by bin/elm0193 and by --elm to JavaScript, both run
+             by elmrun.js under node (argv as flags, `port output` lines, other ports `<port>: <json>`, `port exit` ends with its
+             code), and by --elm to C with --no-rc and --rc (the standalone runner, the same conventions): stdout must be expected.out
+             and the exit code "exit" on all four (stderr is not compared: node's crash text is not the C runner's).
+IO-b keys of case.json: "args" (argv after the program; an item {"hex": "ff41"} is raw bytes, for argv that is not UTF-8), "env"
+(variables set for the run), "unset" (variables removed), "tty": true (C --no-rc and node also run on a pseudo terminal: stdout,
+\r\n read as \n, must be expected.tty). stdin is /dev/null in every other run.
 A run that takes more than 20 s fails (IO-D2: the program ends when run ends, whatever timers remain).
 """
-import argparse, json, os, shutil, subprocess, sys, tempfile
+import argparse, json, os, pty, select, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,10 +54,39 @@ def report(out):
 
 def run(cmd, cwd, env=None, merged=False):
     try:
-        p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merged else subprocess.PIPE, timeout=20)
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merged else subprocess.PIPE, timeout=20)
     except subprocess.TimeoutExpired:
         return None
     return (p.stdout.decode("utf-8", "replace"), "" if merged else p.stderr.decode("utf-8", "replace"), p.returncode)
+
+
+def args_of(spec):
+    return [bytes.fromhex(a["hex"]) if isinstance(a, dict) else a for a in spec.get("args", [])]
+
+
+def env_of(spec, base=None):
+    e = dict(base if base is not None else os.environ)
+    for k in spec.get("unset", []): e.pop(k, None)
+    e.update(spec.get("env", {}))
+    return e
+
+
+def tty_run(cmd, cwd, env):
+    """stdin, stdout and stderr on one pseudo terminal; what it shows, \r\n as \n"""
+    m, s = pty.openpty()
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=s, stdout=s, stderr=s, close_fds=True)
+    os.close(s)
+    out = b""
+    while True:
+        r, _, _ = select.select([m], [], [], 20)
+        if not r: p.kill(); os.close(m); return None
+        try: chunk = os.read(m, 4096)
+        except OSError: break
+        if not chunk: break
+        out += chunk
+    os.close(m)
+    p.wait()
+    return out.decode("utf-8", "replace").replace("\r\n", "\n")
 
 
 def no_dev(text):
@@ -100,9 +136,12 @@ def one(cid, elm, verbose):
             _, ref = attach.run([ELM0193, "make", main_file(r), "--output=x.js"], r, ref_env(), limit=300)
             same = report(ours).rstrip() == report(ref).rstrip() and "-- " in ref
             return ["elm-same ok"] if same else ["ELM-SAME DIFFERS\n--- ours\n%s\n--- elm0193\n%s" % (report(ours)[-1200:], report(ref)[-1200:])]
+        args, renv0 = args_of(spec), env_of(spec)
+        if kind == "elm-worker":
+            return elm_worker(src, d, work, elm, env, args, renv0, want, verbose)
         rc, out = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
         if rc != 0: return ["js COMPILE-FAIL:\n%s" % out.strip()[-1500:]]
-        node = ["node", os.path.join(d, "x.js")]
+        node = ["node", os.path.join(d, "x.js")] + args
         if kind == "pipe":
             exe, err = build_c(elm, d, env, "--no-rc", "xn")
             if err: return [err]
@@ -119,12 +158,12 @@ def one(cid, elm, verbose):
         for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
             exe, err = build_c(elm, d, env, mode, tag)
             if err: res.append(err); continue
-            renv = dict(os.environ, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else None
+            renv = dict(renv0, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv0
             runs[mode] = (exe, renv)
-        runs["node"] = (None, None)
+        runs["node"] = (None, renv0)
         merged = {}
         for name, (exe, renv) in runs.items():
-            cmd = [exe] if exe else node
+            cmd = [exe] + args if exe else node
             r = run(cmd, d, renv)
             m = run(cmd, d, renv, merged=True)
             if r is None or m is None: res.append("%s TIMEOUT (more than 20 s)" % name); continue
@@ -146,6 +185,12 @@ def one(cid, elm, verbose):
                 res.append("%s %s\n--- stdout\n%s--- stderr\n%s" % (name, ", ".join(bad) or "ran", o[-1500:], e[-800:]))
             else:
                 res.append("%s ok" % name)
+        if spec.get("tty"):
+            exp_tty = open(os.path.join(src, "expected.tty")).read()
+            for name in ("--no-rc", "node"):
+                if name not in runs: continue
+                got = tty_run([runs[name][0]] + args if runs[name][0] else node, d, renv0)
+                res.append("%s tty ok" % name if got is not None and no_dev(got) == exp_tty else "%s TTY DIFFERS\n%s" % (name, got))
         if "--no-rc" in merged and "node" in merged:
             res.append("merged ok" if merged["--no-rc"] == merged["node"]
                        else "MERGED DIFFERS\n--- c\n%s--- node\n%s" % (merged["--no-rc"][-800:], merged["node"][-800:]))
@@ -168,9 +213,39 @@ def one(cid, elm, verbose):
         else: print("kept", work)
 
 
+def elm_worker(src, d, work, elm, env, args, renv, want, verbose):
+    """IO-b: a .elm port worker under elm0193 + elmrun.js, ours + elmrun.js, ours on C --no-rc and --rc"""
+    exp_out = open(os.path.join(src, "expected.out")).read()
+    elmrun = os.path.join(HERE, "elmrun.js")
+    res = []
+    r = os.path.join(work, "r"); setup(src, r)
+    for name, comp, dd in (("elm0193 node", ELM0193, r), ("ours node", elm, d)):
+        rc, out = attach.run([comp, "make", "src/Main.elm", "--output=x.js"], dd, env, limit=300)
+        if rc != 0: res.append("%s COMPILE-FAIL:\n%s" % (name, out.strip()[-800:])); continue
+        res.append(check(name, run(["node", elmrun, os.path.join(dd, "x.js")] + args, dd, renv), exp_out, want, verbose))
+    for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
+        exe, err = build_c(elm, d, env, mode, tag)
+        if err: res.append(err); continue
+        e = dict(renv, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv
+        res.append(check("C " + mode, run([exe] + args, d, e), exp_out, want, verbose, mode == "--rc"))
+    return res
+
+
+def check(name, r, exp_out, want, verbose, counted=False):
+    if r is None: return "%s TIMEOUT" % name
+    o, e, code = r
+    bad = []
+    if code != want: bad.append("exit %d (expected %d)" % (code, want))
+    if o != exp_out: bad.append("STDOUT DIFFERS")
+    if counted and " live 0 " not in e and "fic_stats" in e: bad.append("live objects")
+    if "runtime error" in e or "AddressSanitizer" in e or "LeakSanitizer" in e: bad.append("sanitizer report")
+    if bad or verbose: return "%s %s\n--- stdout\n%s--- stderr\n%s" % (name, ", ".join(bad) or "ran", o[-1500:], e[-800:])
+    return "%s ok" % name
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficIA1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
+    ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficIB1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
     ap.add_argument("-j", type=int, default=4, help="parallel cases (at most 4 with --rc builds)")
     a = ap.parse_args()
     ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases")))

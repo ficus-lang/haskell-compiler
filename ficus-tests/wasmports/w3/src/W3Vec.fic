@@ -1,0 +1,215 @@
+port module W3Vec exposing (main)
+
+-- W3 (docs/WASM-DESIGN.md section 9, W3 wire format): numeric Vectors anywhere in a port payload cross the WASM reactor as typed
+-- arrays. Every incoming port echoes its value on the outgoing port of the same type; a Word8 vector also reports its sum on
+-- `output` (the widening of the incoming staging buffer). Driven by w3/run_w3.mjs.
+
+import Float32 exposing (Float32)
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Json.Encode as E
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+port output : String -> Cmd msg
+
+
+port viIn : (Vector Int -> msg) -> Sub msg
+
+
+port viOut : Vector Int -> Cmd msg
+
+
+port vfIn : (Vector Float -> msg) -> Sub msg
+
+
+port vfOut : Vector Float -> Cmd msg
+
+
+port vcIn : (Vector Int8 -> msg) -> Sub msg
+
+
+port vcOut : Vector Int8 -> Cmd msg
+
+
+port vhIn : (Vector Int16 -> msg) -> Sub msg
+
+
+port vhOut : Vector Int16 -> Cmd msg
+
+
+port vnIn : (Vector Int32 -> msg) -> Sub msg
+
+
+port vnOut : Vector Int32 -> Cmd msg
+
+
+port vbIn : (Vector Word8 -> msg) -> Sub msg
+
+
+port vbOut : Vector Word8 -> Cmd msg
+
+
+port vHIn : (Vector Word16 -> msg) -> Sub msg
+
+
+port vHOut : Vector Word16 -> Cmd msg
+
+
+port vNIn : (Vector Word32 -> msg) -> Sub msg
+
+
+port vNOut : Vector Word32 -> Cmd msg
+
+
+port vwIn : (Vector Word64 -> msg) -> Sub msg
+
+
+port vwOut : Vector Word64 -> Cmd msg
+
+
+port vgIn : (Vector Float32 -> msg) -> Sub msg
+
+
+port vgOut : Vector Float32 -> Cmd msg
+
+
+port recIn : ({ name : String, xs : Vector Float } -> msg) -> Sub msg
+
+
+port recOut : { name : String, xs : Vector Float } -> Cmd msg
+
+
+port lstIn : (List (Vector Int32) -> msg) -> Sub msg
+
+
+port lstOut : List (Vector Int32) -> Cmd msg
+
+
+port nestIn : ({ a : { b : Vector Word16 }, c : List (Maybe (Vector Int8)) } -> msg) -> Sub msg
+
+
+port nestOut : { a : { b : Vector Word16 }, c : List (Maybe (Vector Int8)) } -> Cmd msg
+
+
+port multiIn : (( Vector Float32, Vector Word64, Vector Int ) -> msg) -> Sub msg
+
+
+port multiOut : ( Vector Float32, Vector Word64, Vector Int ) -> Cmd msg
+
+
+port vrecIn : (Vector { v : Vector Int } -> msg) -> Sub msg
+
+
+port vrecOut : Vector { v : Vector Int } -> Cmd msg
+
+
+port vsIn : (Vector String -> msg) -> Sub msg
+
+
+port vsOut : Vector String -> Cmd msg
+
+
+port jsonIn : (E.Value -> msg) -> Sub msg
+
+
+port jsonOut : E.Value -> Cmd msg
+
+
+port lcIn : (List Int8 -> msg) -> Sub msg
+
+
+port lcOut : List Int8 -> Cmd msg
+
+
+type Msg
+    = Mvi (Vector Int)
+    | Mvf (Vector Float)
+    | Mvc (Vector Int8)
+    | Mvh (Vector Int16)
+    | Mvn (Vector Int32)
+    | Mvb (Vector Word8)
+    | MvH (Vector Word16)
+    | MvN (Vector Word32)
+    | Mvw (Vector Word64)
+    | Mvg (Vector Float32)
+    | Mrec ({ name : String, xs : Vector Float })
+    | Mlst (List (Vector Int32))
+    | Mnest ({ a : { b : Vector Word16 }, c : List (Maybe (Vector Int8)) })
+    | Mmulti (( Vector Float32, Vector Word64, Vector Int ))
+    | Mvrec (Vector { v : Vector Int })
+    | Mvs (Vector String)
+    | Mjson (E.Value)
+    | Mlc (List Int8)
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update msg m =
+    case msg of
+        Mvi v ->
+            ( m, viOut v )
+
+        Mvf v ->
+            ( m, vfOut v )
+
+        Mvc v ->
+            ( m, vcOut v )
+
+        Mvh v ->
+            ( m, vhOut v )
+
+        Mvn v ->
+            ( m, vnOut v )
+
+        Mvb v ->
+            ( m, Cmd.batch [ output ("vb sum " ++ String.fromInt (Vector.foldl (\x a -> a + Word8.toInt x) 0 v)), vbOut v ] )
+
+        MvH v ->
+            ( m, vHOut v )
+
+        MvN v ->
+            ( m, vNOut v )
+
+        Mvw v ->
+            ( m, vwOut v )
+
+        Mvg v ->
+            ( m, vgOut v )
+
+        Mrec v ->
+            ( m, recOut v )
+
+        Mlst v ->
+            ( m, lstOut v )
+
+        Mnest v ->
+            ( m, nestOut v )
+
+        Mmulti v ->
+            ( m, multiOut v )
+
+        Mvrec v ->
+            ( m, vrecOut v )
+
+        Mvs v ->
+            ( m, vsOut v )
+
+        Mjson v ->
+            ( m, jsonOut v )
+
+        Mlc v ->
+            ( m, lcOut v )
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = update
+        , subscriptions = \_ -> Sub.batch [ viIn Mvi, vfIn Mvf, vcIn Mvc, vhIn Mvh, vnIn Mvn, vbIn Mvb, vHIn MvH, vNIn MvN, vwIn Mvw, vgIn Mvg, recIn Mrec, lstIn Mlst, nestIn Mnest, multiIn Mmulti, vrecIn Mvrec, vsIn Mvs, jsonIn Mjson, lcIn Mlc ]
+        }

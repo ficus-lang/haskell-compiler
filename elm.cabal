@@ -82,6 +82,7 @@ executable ficus
         Native
         NativeFfi
         Wasm
+        WasmReactor
         Publish
         Repl
         Run
@@ -209,13 +210,18 @@ executable ficus
         Ficus.Mono.Marks
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
+        Ficus.Mono.VDom
+        Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram
         Ficus.Mono.Io
+        Ficus.Mono.WebMisc
         Ficus.JsElab
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
+        Ficus.JsPorts
         Ficus.JsVector
+        Ficus.JsVecElab
         Ficus.Mono.Layout
         Ficus.Mono.Free
         Ficus.Mono.Reuse
@@ -233,6 +239,7 @@ executable ficus
         Ficus.Mono.Sized
         Ficus.Mono.Extern
         Ficus.Mono.ExternTask
+        Ficus.Mono.FfiMap
         Ficus.Mono.Kernel
         Ficus.Mono.Effects
         Ficus.Mono.Program

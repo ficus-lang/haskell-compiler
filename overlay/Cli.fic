@@ -1,4 +1,4 @@
-module Cli exposing (Program, program, exit)
+module Cli exposing (Program, program, exit, arguments, programName, getEnv, environment)
 
 {-| Ficus IO-a (docs/IO-DESIGN.md IO-D1 to IO-D3): command line programs.
 
@@ -16,9 +16,20 @@ it never resumes. stdout is flushed first; the teardown is the one of a natural 
 `program` is a `Platform.worker` written in Ficus: the C generator unfolds `main = Cli.program f t` into that worker (Ficus.Mono.CliProgram),
 JavaScript runs it as any worker. Importable from `.fic` modules only; a module `Cli` of the project wins.
 
+IO-b (IO-D6, IO-D12): the command line and the environment, constant for the run (tasks because a pure value from C would be a zero
+argument extern):
+
+    arguments   : the arguments, without the program name (argv[1..]; node: process.argv after the script)
+    programName : argv[0] as given (node: the script's path); under `ficus run` the temporary executable's path
+    getEnv      : the value of a variable, Nothing when it is unset (an empty name, or one with `=`, is unset)
+    environment : every variable
+
+Text that is not UTF-8 is repaired to U+FFFD (each bad sequence one U+FFFD, as JavaScript's TextDecoder).
+
 -}
 
 import Console
+import Dict exposing (Dict)
 import Platform
 import Process
 import Task exposing (Task)
@@ -63,10 +74,68 @@ halt _ =
 
 
 
+arguments : Task x (List String)
+arguments =
+    Task.map items (Task.mapError never argumentsRaw)
+
+
+programName : Task x String
+programName =
+    Task.mapError never programNameRaw
+
+
+getEnv : String -> Task x (Maybe String)
+getEnv name =
+    Task.mapError never (getEnvRaw name)
+        |> Task.map
+            (\raw ->
+                if raw == "\u{0000}" then
+                    Nothing
+
+                else
+                    Just raw
+            )
+
+
+environment : Task x (Dict String String)
+environment =
+    Task.map (\raw -> Dict.fromList (List.filterMap entry (items raw))) (Task.mapError never environmentRaw)
+
+
+-- the items of a list that crossed the extern boundary as one String, each item followed by a NUL
+items : String -> List String
+items raw =
+    if raw == "" then
+        []
+
+    else
+        String.split "\u{0000}" (String.dropRight 1 raw)
+
+
+-- `name=value` (the first `=` ends the name); an entry without one is left out
+entry : String -> Maybe ( String, String )
+entry text =
+    case String.indexes "=" text of
+        i :: _ ->
+            if i == 0 then
+                Nothing
+
+            else
+                Just ( String.left i text, String.dropLeft (i + 1) text )
+
+        [] ->
+            Nothing
+
+
+
 -- EXTERNS (runtime/fic_io.h, runtime/fic_io.js)
 
 
 extern task "fic_io_exit" exitRaw : Int -> Task Never ()
+extern task "fic_io_arguments" argumentsRaw : Task Never String
+extern task "fic_io_program_name" programNameRaw : Task Never String
+extern task "fic_io_get_env" getEnvRaw : String -> Task Never String
+extern task "fic_io_environment" environmentRaw : Task Never String
 
 
 {-| the marker of the overlay module (Ficus.JsOverlay)

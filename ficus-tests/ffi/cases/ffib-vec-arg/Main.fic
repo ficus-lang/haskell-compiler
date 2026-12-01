@@ -1,0 +1,69 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Int8 exposing (Int8)
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Word8 exposing (Word8)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Float32 exposing (Float32)
+
+extern "fx_vsum_i8" sumI8 : Vector Int8 -> Int
+extern "fx_vsum_i16" sumI16 : Vector Int16 -> Int
+extern "fx_vsum_i32" sumI32 : Vector Int32 -> Int
+extern "fx_vsum_i64" sumI64 : Vector Int -> Int
+extern "fx_vsum_u8" sumU8 : Vector Word8 -> Int
+extern "fx_vsum_u16" sumU16 : Vector Word16 -> Int
+extern "fx_vsum_u32" sumU32 : Vector Word32 -> Int
+extern "fx_vsum_f32" sumF32 : Vector Float32 -> Float
+extern "fx_vsum_f64" sumF64 : Vector Float -> Float
+extern "fx_vxor_u64" xorU64 : Vector Word64 -> Word64
+extern "fx_vdot" dot : Int -> Vector Int -> String -> Vector Int -> Int
+extern "fx_vlen_mix" lenMix : Vector Word8 -> Vector Int16 -> Vector Float32 -> Int
+
+
+ints : List Int
+ints =
+    [ -2147483648, -32769, -32768, -129, -128, -1, 0, 1, 127, 128, 255, 256, 32767, 32768, 65535, 65536, 2147483647, 4294967295 ]
+
+
+lines : List String
+lines =
+    let
+        v = Vector.fromList [ 1, 2, 3, 4 ]
+    in
+    [ String.fromInt (sumI8 (Vector.fromList (List.map Int8.fromInt ints)))
+    , String.fromInt (sumI16 (Vector.fromList (List.map Int16.fromInt ints)))
+    , String.fromInt (sumI32 (Vector.fromList (List.map Int32.fromInt ints)))
+    , String.fromInt (sumI64 (Vector.fromList [ 9223372036854775807, -9223372036854775807, 5 ]))
+    , String.fromInt (sumU8 (Vector.fromList (List.map Word8.fromInt ints)))
+    , String.fromInt (sumU16 (Vector.fromList (List.map Word16.fromInt ints)))
+    , String.fromInt (sumU32 (Vector.fromList (List.map Word32.fromInt ints)))
+    , String.fromFloat (sumF32 (Vector.fromList (List.map Float32.fromFloat [ 0.5, -0.25, 16777217, 1.0e-3 ])))
+    , String.fromFloat (sumF64 (Vector.fromList [ 0.1, 0.2, -1.5e300 ]))
+    , Word64.toString (xorU64 (Vector.fromList [ Word64.fromInt -1, Word64.fromInt 255 ]))
+    , String.fromInt (dot 3 v "abc" v)
+    , String.fromInt (List.sum (List.map (\k -> dot k v "" (Vector.fromList [ 10 ])) [ 1, 2 ]))
+    , String.fromInt (lenMix (Vector.fromList [ Word8.fromInt 1 ]) (Vector.fromList [ Int16.fromInt 1, Int16.fromInt 2 ]) Vector.empty)
+    , "empty"
+    , String.fromInt (sumI8 Vector.empty)
+    , String.fromInt (sumU8 Vector.empty)
+    , String.fromInt (sumI64 Vector.empty)
+    , String.fromFloat (sumF32 Vector.empty)
+    , String.fromFloat (sumF64 Vector.empty)
+    , Word64.toString (xorU64 Vector.empty)
+    , String.fromInt (lenMix Vector.empty Vector.empty Vector.empty)
+    , String.fromInt (Vector.length v)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

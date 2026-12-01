@@ -44,7 +44,9 @@ import qualified AST.Derive as Derive
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
+import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.CliProgram as CliProgram
+import qualified Ficus.Mono.VDom as VDom
 import qualified Ficus.Mono.Io as Io
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
@@ -230,11 +232,22 @@ specialize modules marks =
         ports = Map.fromList (concatMap mmPorts modules)
         start = S 0 Map.empty Map.empty Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing ports Map.empty Set.empty Set.empty []
         mainId = defIdOf (mmCtx m) (defKeyOf d)
+        -- DOM-a: `main : Html msg`, Elm's static program (Ficus.Mono.VDom)
+        staticView =
+          case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
+            Just t | TCon h n _ <- dealiasT t -> VDom.isStaticViewType (moduleChars h) (N.toChars (T.nameToName n))
+            _ -> False
+        dealiasT t = case t of { TAlias _ _ _ real -> dealiasT real; _ -> t }
+        -- its `msg` is free: a reference class (only Debug.toString could tell, and it prints <internals>)
+        mainKey =
+          case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
+            Just t | staticView -> Key [ ByClass CRef | _ <- canonVars t ]
+            _ -> Key []
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
         -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Ficus.Mono.CliProgram) before those phases
-        final0 = execState (requestRoot mainId >>= \r0 -> drain >> unfoldCliMain r0 >> workerPhase mainId >> managerPhase mainId >> return r0) start
-        root = Map.lookup (CKey mainId Nothing (Key [])) (sClones final0)
+        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> managerPhase mainId >> return r0) start
+        root = Map.lookup (CKey mainId Nothing mainKey) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
         final =
@@ -260,6 +273,14 @@ unfoldCliMain root =
       case CliProgram.unfoldMain root done of
         Left msg -> report msg
         Right done' -> modify' (\st -> st { sDone = done' })
+
+
+-- | DOM-a (docs/DOM-DESIGN.md): `main : Html msg` becomes `staticView main$view` (Ficus.Mono.VDom), before the worker phase
+unfoldStaticMain :: Bool -> CloneId -> SM ()
+unfoldStaticMain isView root =
+  when isView $
+    do  v <- freshId
+        modify' (\st -> st { sDone = VDom.unfoldStaticView root v (sDone st) })
 
 
 -- | (A4b) the (member, type id) of the written `eq`, `compare` and `hash` members of the program (not the derived ones): the C
@@ -299,6 +320,15 @@ requestRoot mainId =
       case Map.lookup mainId tops of
         Nothing -> freshId
         Just src -> requestClone (CKey mainId Nothing (Key [])) src
+
+
+-- | DOM-a: the root with a key (a static view's free `msg`)
+requestRootKey :: String -> Key -> SM CloneId
+requestRootKey mainId key =
+  do  tops <- gets sTops
+      case Map.lookup mainId tops of
+        Nothing -> freshId
+        Just src -> requestClone (CKey mainId Nothing key) src
 
 
 -- | dependencies first: the clones in the order a depth first walk from the root finishes them. A cycle of clones (top level values
@@ -526,7 +556,7 @@ externDeclErrors modules =
             Just sc | Right mt <- mtypeOf Map.empty sc ->
               if ExternTask.isTaskDef d     -- FFI-e1
                 then either Just (const Nothing) (ExternTask.signature what mt)
-                else either Just (const Nothing) (MonoExtern.signature what mt)
+                else either Just (const Nothing) (FfiMap.signature what mt)     -- FFI-b: vectors, tuple and Maybe results
             _ -> Nothing
 
 
@@ -1117,6 +1147,7 @@ classOfName enums name _ =
     "elm/json:Json.Encode.Value" -> CRef      -- declared with one constructor without fields: built-ins (runtime/fic_json.h, fic_bytes.h)
     "elm/json:Json.Decode.Decoder" -> CRef
     "elm/bytes:Bytes.Bytes" -> CRef
+    _ | name `elem` VDom.vdomTypeNames -> CRef      -- DOM-a: declared with one constructor without fields: runtime/fic_vdom.h
     "elm/regex:Regex.Regex" -> CRef            -- declared with one constructor without fields: the compiled program (runtime/fic_regex.h)
     "author/project:FicOverlayRegex.Caps" -> CRef
     _ -> case Map.lookup name enums of { Just True -> CEnum; _ -> CRef }
@@ -1399,6 +1430,8 @@ specExpr se (A.At region e) =
           -- Ficus (A4a): a derived member has a signature but no body yet
           do  report ("the derived member `" ++ Derive.stubDisplay name ++ "` (derive line at " ++ regionText region ++ ") is not generated yet: A4a checks the `derive` line and gives the member its type, the bodies come with A4b to A4f; a program that uses a derived member cannot be compiled to C before then")
               return unitLit
+    -- DOM-a: `text = Elm.Kernel.VirtualDom.text` (a kernel used as a value: a constant or a partial application, Ficus.Mono.VDom)
+    Can.VarKernel home _ | String.toChars (Module.kernelToString home) == "VirtualDom" -> specRef se region e
     Can.VarKernel home name -> unsupported ("the kernel function Elm.Kernel." ++ String.toChars (Module.kernelToString home) ++ "." ++ N.toChars name ++ " (it has no Elm body; the runtime table is Ficus.Mono.Kernel)") region
     _ -> unsupported ("expression " ++ Recorder.exprKind e) region
 
@@ -1926,9 +1959,9 @@ resolve se region e =
                         Left why -> report why >> return RNone
                         Right (ExternTask.TaskSig as _ _) -> return (RKernel (ExternTask.calleeId (length as) sym) (Key [ByType mt]) (length as))
                     else
-                      case MonoExtern.signature what mt of
+                      case FfiMap.signature what mt of
                         Left why -> report why >> return RNone
-                        Right (as, _) -> return (RKernel (Extern.calleeId (length as) sym) (Key [ByType mt]) (length as))
+                        Right (FfiMap.Sig as _) -> return (RKernel (Extern.calleeId (length as) sym) (Key [ByType mt]) (length as))
 
     -- E1 step 2: the class pair (a, b) of a `Cmd.map`/`Sub.map` (`(a -> b) -> Cmd a -> Cmd b`): the managers' map functions are
     -- cloned at it

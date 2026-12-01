@@ -1,0 +1,1 @@
+{"exit": 1, "stderr": "fx_wrong_kind: the Vector result was not made by fic_ffi_vector_alloc with the element kind"}

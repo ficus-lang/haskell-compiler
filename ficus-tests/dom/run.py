@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""DOM-a (docs/DOM-DESIGN.md, docs/WASM-DESIGN.md section 7): the differential harness of static views.
+
+Each case is a module src/Dom*.elm of this project whose `main : Html msg` is a static view (no events run, no subscriptions).
+  - Elm: bin/elm0193 make --optimize, then ficus-tools/dom/render.js runs it in jsdom (pinned) and prints document.body.innerHTML;
+    that is the expected output (the C runtime follows an --optimize build: a refused javascript: URI becomes "").
+  - C: the Ficus compiler makes the C of the same module; --no-rc (gcc -O2, address space capped at 4 GB) and --rc (gcc -O1,
+    ASan+UBSan, FIC_STATS, FIC_NO_POOL, ASan's RSS limit 4 GB) print toHtml of main; both must equal the expected output, the
+    counted run must end with 0 live objects and no sanitizer report.
+  - WASM (with WASI_SDK_PATH): make --output=X.wasm run under wasmtime (default engine stack), and the --rc C built for wasm32 with
+    -DFIC_STATS -DFIC_DROP_ALL (the layout check of every live object, then nothing alive): stdout equal, `0 objects checked, 0 bad`.
+Usage: run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B] [--no-wasm] [-v]
+Prints one line per case and `dom: N cases, F failed`."""
+import argparse, concurrent.futures, os, re, resource, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+WS = os.path.dirname(REPO)
+RENDER = os.path.join(REPO, "ficus-tools", "dom", "render.js")
+STACK = 8388608                                  # terminal/src/Wasm.hs stackSize
+SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
+CAP = 4 << 30
+
+
+def cases():
+    return sorted(f[:-4] for f in os.listdir(os.path.join(HERE, "src")) if f.startswith("Dom") and f.endswith(".elm"))
+
+
+def sh(cmd, cwd, env=None, timeout=300, cap=False, input_=None):
+    pre = (lambda: resource.setrlimit(resource.RLIMIT_AS, (CAP, CAP))) if cap else None
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, timeout=timeout, preexec_fn=pre)
+        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
+
+
+def cc():
+    # a native compiler: the user's PATH may put wasi-sdk's clang first
+    return "gcc"
+
+
+def run_case(name, elm, home, work, wasm, verbose):
+    d = os.path.join(work, name)
+    shutil.copytree(HERE, d, ignore=shutil.ignore_patterns("elm-stuff", "run.py", "__pycache__"))
+    env = dict(os.environ, ELM_HOME=home)
+    src = "src/%s.elm" % name
+    bad = []
+    rc, out, err = sh([os.path.join(WS, "bin", "elm0193"), "make", src, "--optimize", "--output=e.js"], d, env)
+    if rc != 0:
+        return False, "%s: elm0193 failed\n%s" % (name, (out + err)[-600:])
+    rc, exp, err = sh(["node", RENDER, "e.js", name], d)
+    if rc != 0:
+        return False, "%s: jsdom failed\n%s" % (name, err[-600:])
+    for mode in ("--no-rc", "--rc"):
+        rc, out, err = sh([elm, "make", src, "--output=x%s.c" % mode, mode], d, env)
+        if rc != 0:
+            bad.append("%s make failed: %s" % (mode, (out + err)[-600:]))
+            continue
+        exe = os.path.join(d, "x" + mode)
+        flags = ["-std=c99", "-ffp-contract=off", "-w"] + (["-O2"] if mode == "--no-rc" else ["-O1", "-DFIC_STATS", "-DFIC_NO_POOL"] + SAN)
+        rc, out, err = sh([cc()] + flags + ["x%s.c" % mode, "-o", exe, "-lm"], d)
+        if rc != 0:
+            bad.append("%s cc failed: %s" % (mode, err[-600:]))
+            continue
+        renv = dict(os.environ, ASAN_OPTIONS="hard_rss_limit_mb=4096")
+        rc, out, err = sh([exe], d, env=renv, timeout=120, cap=(mode == "--no-rc"))
+        if rc != 0: bad.append("%s exit %d" % (mode, rc))
+        if out != exp: bad.append("%s OUTPUT DIFFERS\n--- C\n%s--- jsdom\n%s" % (mode, out, exp))
+        if mode == "--rc" and " live 0 " not in err: bad.append("--rc live objects: " + err.strip()[-300:])
+        if "runtime error" in err or "AddressSanitizer" in err: bad.append("%s sanitizer report: %s" % (mode, err[-600:]))
+    if wasm:
+        sdk = os.environ["WASI_SDK_PATH"]
+        rc, out, err = sh([elm, "make", src, "--output=x.wasm"], d, env)
+        if rc != 0:
+            bad.append("wasm make failed: %s" % (out + err)[-600:])
+        else:
+            rc, out, err = sh([os.environ.get("WASMTIME", "wasmtime"), "run", "x.wasm"], d, timeout=120)
+            if rc != 0 or out != exp: bad.append("wasmtime: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS\n--- wasm\n" + out))
+        if os.path.exists(os.path.join(d, "x--rc.c")):
+            rc, out, err = sh([os.path.join(sdk, "bin", "clang"), "--target=wasm32-wasip1", "--sysroot=" + os.path.join(sdk, "share", "wasi-sysroot"),
+                               "-std=c99", "-ffp-contract=off", "-O1", "-w", "-DFIC_NO_BIG_STACK", "-DFIC_STATS", "-DFIC_DROP_ALL",
+                               "-Wl,--stack-first", "-Wl,-z,stack-size=%d" % STACK, "x--rc.c", "-o", "xs.wasm", "-lm"], d)
+            if rc != 0:
+                bad.append("wasm32 counted build failed: %s" % err[-600:])
+            else:
+                rc, out, err = sh([os.environ.get("WASMTIME", "wasmtime"), "run", "xs.wasm"], d, timeout=120)
+                if rc != 0 or out != exp: bad.append("wasmtime counted: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS"))
+                if not re.search(r"^FIC_DROP_ALL: 0 objects checked, 0 bad", err, re.M): bad.append("wasmtime counted: " + err.strip()[-300:])
+    if bad:
+        return False, "FAIL %s: %s" % (name, "\n  ".join(bad))
+    return True, "ok   %s%s" % (name, "\n" + exp if verbose else "")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True)
+    ap.add_argument("--elm-home", help="an ELM_HOME with the packages (default: a copy of elm-home-difftest/0.19.3 per worker)")
+    ap.add_argument("-j", type=int, default=2)
+    ap.add_argument("--only")
+    ap.add_argument("--no-wasm", action="store_true")
+    ap.add_argument("-v", action="store_true")
+    a = ap.parse_args()
+    elm = os.path.abspath(a.elm)
+    names = cases()
+    if a.only: names = [n for n in names if n in a.only.split(",")]
+    wasm = bool(os.environ.get("WASI_SDK_PATH")) and not a.no_wasm
+    work = tempfile.mkdtemp(prefix="dom.", dir=os.environ.get("TMPDIR"))
+    try:
+        homes = []
+        for i in range(max(1, a.j)):        # the compilers lock ELM_HOME: one copy per worker
+            h = os.path.join(work, "home%d" % i)
+            os.makedirs(h)
+            subprocess.run(["cp", "-r", "--reflink=auto", a.elm_home or os.path.join(WS, "elm-home-difftest", "0.19.3"), h], check=True)
+            homes.append(os.path.join(h, os.path.basename((a.elm_home or os.path.join(WS, "elm-home-difftest", "0.19.3")).rstrip("/"))))
+        free = list(homes)
+        import threading
+        lock = threading.Lock()
+
+        def one(n):
+            with lock: h = free.pop()
+            try: return run_case(n, elm, h, work, wasm, a.v)
+            finally:
+                with lock: free.append(h)
+
+        failed = 0
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.j)) as ex:
+            for ok, line in ex.map(one, names):
+                print(line, flush=True)
+                failed += 0 if ok else 1
+        print("dom: %d cases, %d failed%s" % (len(names), failed, "" if wasm else " (no wasm: WASI_SDK_PATH unset)"))
+        return 1 if failed else 0
+    finally:
+        if not os.environ.get("KEEP"): shutil.rmtree(work, ignore_errors=True)
+        else: print("kept", work)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

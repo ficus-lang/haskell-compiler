@@ -1,0 +1,121 @@
+{-# OPTIONS_GHC -Wall #-}
+{-# LANGUAGE PatternGuards #-}
+module Ficus.Mono.VDom
+  ( vdomKernels
+  , vdomSig
+  , vdomTypeNames
+  , vdomCName
+  , vdomCodes
+  , staticViewId
+  , isStaticViewType
+  , unfoldStaticView
+  , staticViewOf
+  )
+  where
+
+
+-- Ficus DOM-a (docs/DOM-DESIGN.md): elm/virtual-dom, elm/html and elm/svg on the C path (runtime/fic_vdom.h).
+--
+-- Kernels. elm/html and elm/svg call `Elm.Kernel.VirtualDom.node`, `attribute`, ... directly, so the kernel functions of
+-- VirtualDom.js are kernels here by their default id (`elm/core:VirtualDom.<name>`, Ficus.Mono.Kernel.directKernelIds); their
+-- msg is a phantom, so no key is needed. The functions whose arguments are polymorphic values (`map`, `mapAttribute`, `on`,
+-- `lazy` .. `lazy8`) are kernels by the id of their Elm wrapper instead (`elm/virtual-dom:VirtualDom.<name>`, like the map of
+-- Json.Decode), so their key gives the classes of those values: `lazy` stores its arguments as words with a class code each,
+-- `map` and `mapAttribute` keep the codes of the function's argument and result for the events of DOM-c. The scheme variables
+-- of a key are in alphabetical order (`a` .. `h`, then `msg`).
+--
+-- Static views. `main : Html msg` (Elm's static program) becomes `staticView main$view`: right after the specializer has drained
+-- the program, main's body moves into a value clone of its own and main's body is the call of this kernel on that global, the
+-- shape of `Platform.worker init`. The C generator prints the HTML of the global (`fic_vdom_print_html`) and exits.
+
+
+import qualified Data.Map.Strict as Map
+
+import Ficus.Mono.Class (Class(..), Key(..))
+import Ficus.Mono.Ir
+
+
+-- | (callee id, arity, ownership signature)
+vdomKernels :: [(String, Int, String)]
+vdomKernels =
+  [ (core "text", 1, "b"), (core "node", 3, "bbb"), (core "nodeNS", 4, "bbbb"), (core "keyedNode", 3, "bbb"), (core "keyedNodeNS", 4, "bbbb")
+  , (core "style", 2, "bb"), (core "property", 2, "bb"), (core "attribute", 2, "bb"), (core "attributeNS", 3, "bbb")
+  , (core "noScript", 1, "b"), (core "noOnOrFormAction", 1, "b"), (core "noInnerHtmlOrFormAction", 1, "b")
+  , (core "noJavaScriptUri", 1, "b"), (core "noJavaScriptOrHtmlUri", 1, "b"), (core "noJavaScriptOrHtmlJson", 1, "b")
+  , (wrap "on", 2, "bb"), (wrap "map", 2, "bb"), (wrap "mapAttribute", 2, "bb")
+  , (staticViewId, 1, "b")
+  ]
+  ++ [ (wrap (lazyName n), n + 1, 'b' : replicate n 'o') | n <- [1 .. 8] ]     -- the function borrowed, the arguments stored
+  where
+    core n = "elm/core:VirtualDom." ++ n
+    wrap n = "elm/virtual-dom:VirtualDom." ++ n
+
+
+lazyName :: Int -> String
+lazyName n = if n == 1 then "lazy" else "lazy" ++ show n
+
+
+vdomSig :: String -> Maybe String
+vdomSig cid = lookup cid [ (i, s) | (i, _, s) <- vdomKernels ]
+
+
+-- | the types declared with one constructor without fields that are built-in objects (reference classes, not enumerations)
+vdomTypeNames :: [String]
+vdomTypeNames = ["elm/virtual-dom:VirtualDom.Node", "elm/virtual-dom:VirtualDom.Attribute"]
+
+
+staticViewId :: String
+staticViewId = "ficus:VirtualDom.staticView"
+
+
+-- | the C function of a kernel whose arguments are passed as they are (Nothing: map, mapAttribute, lazy; see vdomCodes)
+vdomCName :: String -> Maybe String
+vdomCName cid =
+  lookup cid
+    [ ("elm/core:VirtualDom.text", "fic_vdom_text"), ("elm/core:VirtualDom.node", "fic_vdom_node"), ("elm/core:VirtualDom.nodeNS", "fic_vdom_node_ns")
+    , ("elm/core:VirtualDom.keyedNode", "fic_vdom_keyed"), ("elm/core:VirtualDom.keyedNodeNS", "fic_vdom_keyed_ns")
+    , ("elm/core:VirtualDom.style", "fic_vdom_style"), ("elm/core:VirtualDom.property", "fic_vdom_property")
+    , ("elm/core:VirtualDom.attribute", "fic_vdom_attribute"), ("elm/core:VirtualDom.attributeNS", "fic_vdom_attribute_ns")
+    , ("elm/core:VirtualDom.noScript", "fic_vdom_no_script"), ("elm/core:VirtualDom.noOnOrFormAction", "fic_vdom_no_on_or_form_action")
+    , ("elm/core:VirtualDom.noInnerHtmlOrFormAction", "fic_vdom_no_inner_html_or_form_action")
+    , ("elm/core:VirtualDom.noJavaScriptUri", "fic_vdom_no_js_uri"), ("elm/core:VirtualDom.noJavaScriptOrHtmlUri", "fic_vdom_no_js_or_html_uri")
+    , ("elm/core:VirtualDom.noJavaScriptOrHtmlJson", "fic_vdom_no_js_or_html_json")
+    , ("elm/virtual-dom:VirtualDom.on", "fic_vdom_on")
+    ]
+
+
+-- | map and mapAttribute: the C function and the class codes of the key's two variables; lazyN: Left n (the codes of the first n)
+vdomCodes :: String -> Maybe (Either Int String)
+vdomCodes cid =
+  case cid of
+    "elm/virtual-dom:VirtualDom.map" -> Just (Right "fic_vdom_map")
+    "elm/virtual-dom:VirtualDom.mapAttribute" -> Just (Right "fic_vdom_map_attribute")
+    _ -> lookup cid [ ("elm/virtual-dom:VirtualDom." ++ lazyName n, Left n) | n <- [1 .. 8] ]
+
+
+-- | is this (dealiased) type of main `VirtualDom.Node msg`: the module and type name of its constructor
+isStaticViewType :: String -> String -> Bool
+isStaticViewType home name = home == "elm/virtual-dom:VirtualDom" && name == "Node"
+
+
+-- | main's body `e` becomes `staticView v` with a new value clone `v` (id given) whose body is `e`
+unfoldStaticView :: CloneId -> CloneId -> Map.Map CloneId MDef -> Map.Map CloneId MDef
+unfoldStaticView root v done =
+  case Map.lookup root done of
+    Just rd | Just body <- mdBody rd, mdKind rd /= Function ->
+      let view = rd { mdClone = v, mdName = mdName rd ++ "View", mdLifted = Nothing }
+          rd' = rd { mdBody = Just (MExpr (mRep body) (MCall (MExpr CRef (MKernel staticViewId (Key []))) [MExpr CRef (MGlobal v)])) }
+      in Map.insert v view (Map.insert root rd' (Map.map (relift v) done))
+    _ -> done
+  where
+    -- a lambda lifted out of main now belongs to the view's clone
+    relift nv d = if mdLifted d == Just root then d { mdLifted = Just nv } else d
+
+
+-- | the view's clone when main is a static view
+staticViewOf :: Map.Map CloneId MDef -> CloneId -> Maybe MDef
+staticViewOf byId root =
+  case Map.lookup root byId >>= mdBody of
+    Just (MExpr _ (MCall (MExpr _ (MKernel cid _)) [MExpr _ (MGlobal v)])) | cid == staticViewId -> Map.lookup v byId
+    _ -> Nothing
+

@@ -37,7 +37,7 @@ targets/** : suite
 nq/** ficus-tests/gates.sh ficus-tests/gatelock.sh ficus-tests/gateverdict.py ficus-tests/gateverdict_test.sh ficus-tests/affected.py ficus-tests/affected.map : @runner
 ficus-tests/gatecache.py ficus-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
 ficus-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
-ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity t1a dx0
+ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0
 ficus-tests/safepath.* ficus-tools/safe/** : @safe
 ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports
 

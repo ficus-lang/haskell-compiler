@@ -72,6 +72,8 @@ overlayId cid =
         -- E2 step 5: elm/time's zone tasks on the C run time's kernels (overlay/FicOverlayTime.elm)
         "elm/time:Time.here" -> Just "author/project:FicOverlayTime.here"
         "elm/time:Time.getZoneName" -> Just "author/project:FicOverlayTime.getZoneName"
+        -- WEB-misc: a binding of the C run time (Ficus.Mono.WebMisc)
+        "elm/bytes:Bytes.getHostEndianness" -> Just "author/project:FicOverlayBytes.getHostEndianness"
         _ | Just n <- List.stripPrefix "elm/json:Json.Encode." cid, n `elem` ["list", "array", "set", "object", "dict"] ->
               Just ("author/project:FicOverlayJson.encode" ++ capital n)
           | Just n <- List.stripPrefix "elm/json:Json.Decode." cid, n `elem` ["array", "keyValuePairs", "map3", "map4", "map5", "map6", "map7", "map8"] ->

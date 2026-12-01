@@ -1,0 +1,12 @@
+module FicusWasmHostTest exposing (hostTask)
+
+-- W2b, test only: the host binding of the WASM reactor (runtime/fic_host_task.h, runtime/fic_wasm_host.h). The compiler makes
+-- `hostTask` of a module of this name the kernel (Ficus.Mono.WasmHost), as it does the functions of overlay/FicOverlayTime.elm; no
+-- public module reaches it. The shim answers with the handler of `kind` given to init({ hosts }) (ficus-tests/wasmports/host_run.mjs).
+
+import Task exposing (Task)
+
+
+hostTask : String -> String -> Task String String
+hostTask kind request =
+    hostTask kind request

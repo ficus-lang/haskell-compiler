@@ -232,6 +232,19 @@ addJsKernel mode graph global o target state0 =
     JsO.Runtime expr ->
       addBuilder (withKernel state0) (lhs <> B.stringUtf8 expr <> ";\n")
 
+    -- (JS-c2) the chunks (the kind instances of runtime/fic_vector_kind.js) each once, after the module's runtime file; a key in `seen`
+    -- under the module's home says that a chunk is emitted
+    JsO.RuntimeWith chunks expr ->
+      let
+        addOne st (cid, text, before) =
+          -- (JS-c3) one key for every module: the chunk of the port converters is shared by the sized rows and Vector
+          let key = Opt.Global ModuleName.basics (N.fromString (S.fromChars ("$jsChunk$" ++ cid))) in
+          if Set.member key (_seenGlobals st) then st else
+            let State ks bs seen = List.foldl' (addGlobal mode graph) st (concat [ named pkg m v | (pkg, m, v) <- before ]) in
+            addKernel (State ks bs (Set.insert key seen)) (B.stringUtf8 text)
+      in
+      addBuilder (List.foldl' addOne (withKernel state0) chunks) (lhs <> B.stringUtf8 expr <> ";\n")
+
     JsO.Alias pkg m v ->
       case named pkg m v of
         g@(Opt.Global ahome aname) : _ ->

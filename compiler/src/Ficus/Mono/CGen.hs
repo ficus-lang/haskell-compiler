@@ -36,15 +36,19 @@ import System.IO.Unsafe (unsafePerformIO)
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
+import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.Io as Io
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
+import qualified Ficus.Mono.WebMisc as WebMisc
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, vdomRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Effects (kernelTypeIds, leafHome, managerHome, noStepper, portOf)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (MgrEntry(..), Slot(..), MapPairs(..), managerSlots, mapPairs, mapCloneAt, pairIndex, mgrIndex)
 import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concRuntime, concTypeNames, concUsed, patchSched)
+import Ficus.Mono.WasmHost (hostRuntime, hostTaskKernelId, hostUsed)
 import Ficus.Mono.Class
+import qualified Ficus.Mono.VDom as VDom
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Free (captures, refClass)
 import Ficus.Mono.Ir
@@ -173,23 +177,29 @@ generateWith order rcMode program =
               schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ concRuntime else schedRuntime
               -- IO-a: a program that reaches a shim of runtime/fic_io.h gets it before the scheduler, whose loops stop at Cli.exit
               usesIoRt = Io.bodyUsesIo body
-              schedText = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
+              schedText1 = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
+              -- WEB-misc: the binding of Bytes.getHostEndianness, only in programs that call it
+              schedText2 = if WebMisc.bodyUsesEndian body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchSched schedText1) else schedText1
+              schedText = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
-                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body then ffiRuntime ++ "\n" else "")     -- FFI-a1
+                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
+                    ++ (if MonoExtern.userExterns body then ffiVecRuntime ++ "\n" else "")     -- FFI-b
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort"] then closureRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_"] then closureRuntime ++ "\n" else "")
                     ++ (if "fic_vsort" `List.isInfixOf` body then sortRuntime ++ "\n" else "")
                     ++ (if "fic_fd_" `List.isInfixOf` body then fdlibmRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_sz_", "FIC_SZ_"] then sizedRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_"] then jsArrayRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_"] then stringRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_", "fic_vdom_"] then jsArrayRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_", "fic_vdom_"] then stringRuntime ++ "\n" else "")
                     -- the kernels of elm/json and elm/bytes, after the runtimes they are written with
-                    ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_"] then jsonRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_", "fic_vdom_"] then jsonRuntime ++ "\n" else "")
                     ++ (if "fic_bytes_" `List.isInfixOf` body then bytesRuntime ++ "\n" else "")
                     ++ (if "fic_re_" `List.isInfixOf` body then regexRuntime ++ "\n" else "")
+                    ++ (if "fic_vdom_" `List.isInfixOf` body then vdomRuntime ++ "\n" else "")     -- DOM-a
+                    ++ (if WebMisc.bodyUsesUrl body then WebMisc.urlRuntime ++ "\n" else "")     -- WEB-misc
                     ++ (if any (`List.isInfixOf` body) ["fic_bag_", "fic_app_model"] then platformRuntime ++ "\n" else "")
                     -- E2: the scheduler and the dispatch, only for programs that use a task, a bag or a manager
                     -- E3a: in a program with ports or flags, fic_sched.h's E2 section of the ports (under FIC_TAG_JNULL) is replaced by
@@ -198,9 +208,11 @@ generateWith order rcMode program =
                     ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
+                                          ++ (if hostUsed body then hostRuntime ++ "\n" else "")     -- W2b: the host binding
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
+                    ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
                     ++ ExternTask.runtimeAfter body usesPorts      -- FFI-e1
                     ++ "\n" ++ body)
         errs -> Left errs
@@ -242,7 +254,8 @@ program' info root clones =
       -- the runner (or the host's FIC_HOST_MAIN); every other program keeps the text it had
       let flagsT = workerFlags info root
           host = hasPorts info || flagsT /= Nothing
-          ioUsed = Io.usesIo clones        -- IO-a (runtime/fic_io.h)
+          runner = host && Io.runnerUsed (flagsT /= Nothing) (outPorts info)     -- IO-b: the runner's conventions (runtime/fic_runner.h)
+          ioUsed = Io.usesIo clones || runner        -- IO-a (runtime/fic_io.h)
       case (initFn, step) of
         (Just d, Just (ud, _)) | host -> appStart info d ud flagsT
         (_, Nothing) | flagsT /= Nothing -> () <$ failWith "internal: a worker with flags needs the typed stepper"
@@ -254,13 +267,15 @@ program' info root clones =
             when ioUsed (emit "fic_io_setup();                          /* IO-a: SIGPIPE ends the program with 141 (fic_io.h) */")
             case initFn of
               Just d
-                | Just (ud, _) <- step, host -> hostMain info ud flagsT
+                | Just (ud, _) <- step, host -> hostMain info ud flagsT runner
                 | Just (ud, _) <- step -> stepperMain info d ud
                 | rcMode && refClass (mdResult d) ->
                     do  emit (classType (mdResult d) ++ " fic_res = " ++ functionName d ++ "(0);")
                         mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) "fic_res")
                 | otherwise -> emit ("(void)" ++ functionName d ++ "(0);")
               Nothing -> return ()
+            -- DOM-a: a static view (main : Html msg) prints its HTML (runtime/fic_vdom.h)
+            forM_ (VDom.staticViewOf (iClones info) root) (\vd -> emit ("fic_vdom_print_html(" ++ globalName vd ++ ");"))
             -- the global values hold one count each for ever: they are dropped only for the checks of the test builds
             when rcMode $
               do  emit "#if defined(FIC_DROP_ALL) || defined(FIC_STATS)"
@@ -279,7 +294,9 @@ program' info root clones =
             emit (if ioUsed then "return fic_io_status();                 /* IO-a: the code of Cli.exit, else 0 */" else "return 0;")
       emit "}"
       emit ""
-      emit "int main(void) { return fic_run_main(fic_main); }       /* on a big stack (fic_rt.h, S6) */"
+      emit (if ioUsed
+              then "int main(int argc, char **argv) { fic_io_args(argc, argv); return fic_run_main(fic_main); }       /* IO-b: argv (fic_io.h); on a big stack (fic_rt.h, S6) */"
+              else "int main(void) { return fic_run_main(fic_main); }       /* on a big stack (fic_rt.h, S6) */")
 
 
 isFunction :: MDef -> Bool
@@ -356,6 +373,7 @@ workerInit info root =
     Just (MExpr _ (MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) (MExpr _ (MGlobal i) : rest))) ->
       do  _ <- return rest                -- E2: the manager table is read by Ficus.Mono.ManagerTable (iMgrs)
           return (Map.lookup i (iClones info))
+    _ | Just _ <- VDom.staticViewOf (iClones info) root -> return Nothing      -- DOM-a: a static view
     _ ->
       do  _ <- failWith "main is not `Platform.worker { init = \\flags -> ... }` (the only program shape supported in slice 1)"
           return Nothing
@@ -530,15 +548,21 @@ appStart info initD ud flagsT =
 
 -- E3a: `fic_main` of a program with ports or flags: the flags of FIC_FLAGS / FIC_FLAGS_FILE (none read for () flags), fic_app_start
 -- (a failure prints its text, Elm's crash 2 for flags, and ends with 1), the test runner; or a host's FIC_HOST_MAIN (tests)
-hostMain :: Info -> MDef -> Maybe MType -> CG ()
-hostMain info ud flagsT =
+hostMain :: Info -> MDef -> Maybe MType -> Bool -> CG ()
+hostMain info ud flagsT runner =
   do  emit "#ifdef FIC_HOST_MAIN"
       emit "{ extern int FIC_HOST_MAIN(void); int fic_hrc = FIC_HOST_MAIN(); if (fic_hrc != 0) return fic_hrc; }    /* a host program (tests): it calls fic_app_start */"
       emit "#else"
-      emit ("if (fic_app_start(" ++ (if flagsT == Nothing then "NULL" else "fic_flags_env()") ++ ") != FIC_OK) { fflush(stdout); fprintf(stderr, \"%s\\n\", fic_port_error()); return 1; }")
+      emit ("if (fic_app_start(" ++ (if flagsT == Nothing then "NULL" else if runner then "fic_runner_flags()" else "fic_flags_env()") ++ ") != FIC_OK) { fflush(stdout); fprintf(stderr, \"%s\\n\", fic_port_error()); return 1; }")
       when (hasPorts info) (emit "fic_runner_start();                      /* E3a: the test runner: a printer on each outgoing port, then FIC_PORTS_IN */")
+      when (runner && "exit" `elem` outPorts info) (emit "fic_runner_exit_port();                  /* IO-b: `port exit` ends the program (fic_runner.h) */")
       emit "#endif"
       stepperRest info ud True
+
+
+-- | IO-b: the names of the outgoing ports
+outPorts :: Info -> [String]
+outPorts info = [ n | SPort True n _ <- iMgrs info ]
 
 
 hasPorts :: Info -> Bool
@@ -1978,6 +2002,7 @@ effectCall info name key args =
     ("elm/time:Time.setInterval", [_, _]) -> call "fic_task_interval"
     ("author/project:FicOverlayTime.hereOffset", [_]) -> Just (do { _ <- atoms info args; return "fic_task_here()" })
     ("author/project:FicOverlayTime.zoneName", [_]) -> Just (do { _ <- atoms info args; return "fic_task_zone()" })
+    ("author/project:FicOverlayBytes.hostEndianness", [_]) -> Just (do { _ <- atoms info args; return "fic_task_endian()" })     -- WEB-misc
     -- T1a: Concurrent (runtime/fic_conc.h; Ficus.Mono.Concurrent): the exit value is a reference (an `Exit err a`)
     ("elm/core:Concurrent.spawnRaw", [k, _])
       | abiClass (mRep k) /= CRef -> Just (failWith "internal: Concurrent: the exit value of a process is not a reference")
@@ -1988,6 +2013,8 @@ effectCall info name key args =
     ("elm/core:Concurrent.receive", [_]) -> call "fic_conc_receive"
     ("elm/core:Concurrent.await", [_]) -> call "fic_conc_await"
     ("elm/core:Concurrent.kill", [_]) -> call "fic_conc_kill"
+    -- W2b: the host binding of the test-only module FicusWasmHostTest (runtime/fic_host_task.h; Ficus.Mono.WasmHost)
+    (n, [_, _]) | n == hostTaskKernelId -> call "fic_host_task"
     -- T1a-2: receiveWithin (its result, a Maybe, is a reference), channels and the effect manager
     ("elm/core:Concurrent.receiveWithinRaw", [_, _, _, n])
       | abiClass (mRep n) /= CRef -> Just (failWith "internal: Concurrent: the result of receiveWithin is not a reference")
@@ -2162,6 +2189,72 @@ portEncBody info t =
           emit "return fic_json_null();"
 
 
+-- FFI-b (docs/FFI-DESIGN.md FFI-D2, FFI-D3): the call of a pure extern with a Vector argument or a Vector, tuple or Maybe result;
+-- the texts are Ficus.Mono.FfiMap's. Narrow Vector arguments are staged before the call and freed after it; out variables are
+-- declared before it; a Vector result is finished (widened, checked) and a Maybe result builds its Just cell or takes Nothing.
+externCallB :: Info -> Class -> String -> MType -> FfiMap.Sig -> [MExpr] -> CG String
+externCallB info cls sym ft fsg@(FfiMap.Sig fargs fres) args =
+  do  vals <- atoms info args
+      let proto = FfiMap.prototype sym fsg
+      modify' (\g -> g { gProtos = if proto `elem` gProtos g then gProtos g else proto : gProtos g })
+      stages <- forM (zip fargs vals) $ \(a, v) ->
+        case FfiMap.stageText a v "" of
+          Just _ -> do { st <- fresh "fst"; mapM_ emit (FfiMap.stageText a v st); return (Just st) }
+          Nothing -> return Nothing
+      let call extra = sym ++ "(" ++ List.intercalate ", " (FfiMap.callArgs fargs vals stages ++ extra) ++ ")"
+          frees = forM_ stages (maybe (return ()) (\st -> emit ("free(" ++ st ++ ");")))
+          resT = let peel (TyFun _ b) = peel b; peel x = x in peel ft
+          checkSet r o = forM_ (FfiMap.needsSet sym r) (\msg -> emit ("if (" ++ o ++ " == NULL) fic_ffi_crash(\"" ++ msg ++ "\");"))
+          value r o =
+            case r of
+              FfiMap.RVector _ -> do { x <- fresh "fv"; emit ("fic_ref " ++ x ++ " = " ++ FfiMap.res1Value sym r o ++ ";"); return x }
+              _ -> return (FfiMap.res1Value sym r o)
+          outVar r = do { o <- fresh "fo"; emit (FfiMap.res1C r ++ " " ++ o ++ " = " ++ FfiMap.outInit r ++ ";"); return o }
+      case fres of
+        FfiMap.ROne r ->
+          do  o <- fresh "fo"
+              emit (FfiMap.res1C r ++ " " ++ o ++ " = " ++ call [] ++ ";")
+              frees
+              value r o
+        FfiMap.RTuple rs ->
+          do  os <- mapM outVar rs
+              emit (call [ "&" ++ o | o <- os ] ++ ";")
+              frees
+              mapM_ (uncurry checkSet) (zip rs os)
+              xs <- mapM (uncurry value) (zip rs os)
+              let tc = clsOf info resT
+              needClass info tc
+              adaptOwn tc cls ("(" ++ classType tc ++ "){ " ++ List.intercalate ", " xs ++ " }")
+        FfiMap.RMaybe r ->
+          case (resT, justOf info (case resT of { TyCon _ [e] -> e; _ -> resT })) of
+            (TyCon _ [e], Just (jt, fe)) | Just ctors <- ctorsOf info "elm/core:Maybe.Maybe" [e], [nt] <- [ tg | (_, tg, []) <- ctors ] ->
+              do  o <- outVar r
+                  ok <- fresh "fok"
+                  m <- fresh "fm"
+                  emit ("int " ++ ok ++ " = " ++ call ["&" ++ o] ++ ";")
+                  frees
+                  emit ("fic_ref " ++ m ++ ";")
+                  let fc = clsOf info fe
+                  needClass info fc
+                  needObj [boxedClass fc]
+                  emit ("if (" ++ ok ++ " == 0) {")
+                  indented $
+                    do  checkSet r o
+                        x <- value r o
+                        xb <- adaptOwn fc (boxedClass fc) x
+                        cell <- allocObj [boxedClass fc] jt [xb]
+                        emit (m ++ " = " ++ cell ++ ";")
+                  emit "} else {"
+                  indented $
+                    do  rcMode <- gets gRc
+                        when (rcMode && FfiMap.outInit r == "NULL") (emit ("if (" ++ o ++ " != NULL) fic_drop(" ++ o ++ ");"))
+                        nothing <- nullaryOwned nt
+                        emit (m ++ " = " ++ nothing ++ ";")
+                  emit "}"
+                  adaptOwn CRef cls m
+            _ -> failWith ("internal: the Maybe result of the extern of C symbol `" ++ sym ++ "`")
+
+
 -- | Just's tag and field type in Maybe t
 justOf :: Info -> MType -> Maybe (Int, MType)
 justOf info e =
@@ -2321,6 +2414,26 @@ portDecBody info t =
                     fv <- if v' == v then return v else do { w <- fresh "pw"; emit (classType (fieldCls i) ++ " " ++ w ++ " = " ++ v' ++ ";"); return w }
                     go ((fv, fieldCls i) : done) rest
           map fst <$> go [] srcs
+
+
+-- DOM-a: elm/virtual-dom (Ficus.Mono.VDom, runtime/fic_vdom.h). map and mapAttribute get the class codes of their function's argument
+-- and result (the key's two variables); lazyN gets its arguments as words with a code each (a struct boxed, as for a closure)
+vdomCall :: Info -> String -> Key -> [MExpr] -> Maybe (CG String)
+vdomCall info name key args
+  | Just fn <- VDom.vdomCName name = Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " vs ++ ")") })
+  | Just (Right fn) <- VDom.vdomCodes name =
+      Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " (codeAt 0 : codeAt 1 : vs) ++ ")") })
+  | Just (Left n) <- VDom.vdomCodes name, f : xs <- args, length xs == n =
+      Just $
+        do  fv <- atomsTo info [(f, CRef)]
+            vs <- atomsTo info [ (x, abiClass (mRep x)) | x <- xs ]
+            let ws = [ wordMk (mRep x) v | (x, v) <- zip xs vs ]
+            return ("fic_vdom_lazy(" ++ concat fv ++ ", " ++ show n ++ ", \"" ++ concatMap (codeChar . mRep) xs ++ "\", (fic_word[]){ "
+                    ++ List.intercalate ", " ws ++ " })")
+  | otherwise = Nothing
+  where
+    codeAt i = case key of { Key ps | ByClass c : _ <- drop i ps -> "'" ++ codeChar c ++ "'"; _ -> "'p'" }
+    codeChar c = case abiClass c of { CI64 -> "i"; CF64 -> "d"; CU32 -> "c"; CEnum -> "e"; CUnit -> "e"; _ -> "p" }
 
 
 jsonBytesCall :: Info -> Class -> String -> Key -> [MExpr] -> Maybe (CG String)
@@ -2504,13 +2617,15 @@ kernelCall info cls name key args =
               return (ExternTask.callText sym sg vals)
     -- FFI-a1: a pure extern: the C symbol with the mapped arguments (Ficus.Mono.Extern); its prototype goes with the helpers
     _ | Just (_, sym) <- Extern.parseCalleeId name, Key [ByType ft] <- key ->
-      case MonoExtern.signature ("the extern of C symbol `" ++ sym ++ "`") ft of
+      case FfiMap.signature ("the extern of C symbol `" ++ sym ++ "`") ft of
         Left why -> failWith why
-        Right sg ->
+        Right fsg | Just sg <- FfiMap.plain fsg ->
           do  vals <- atoms info args
               let proto = MonoExtern.prototype sym sg
               modify' (\g -> g { gProtos = if proto `elem` gProtos g then gProtos g else proto : gProtos g })
               return (MonoExtern.callText sym sg vals)
+        Right fsg -> externCallB info cls sym ft fsg args     -- FFI-b: vectors, tuple and Maybe results
+    _ | Just act <- vdomCall info name key args -> act      -- DOM-a
     _ | Just act <- jsonBytesCall info cls name key args -> act
     _ | Just act <- effectCall info name key args -> act
     _ ->
@@ -2591,6 +2706,9 @@ kernelCall info cls name key args =
             ("elm/core:String.join", [sep, l]) -> return ("fic_us_join(" ++ sep ++ ", " ++ l ++ ")")
             ("elm/core:String.words", [s]) -> return ("fic_us_words(" ++ s ++ ")")
             ("elm/core:String.toUpper", [s]) -> return ("fic_us_upper(" ++ s ++ ")")
+            -- WEB-misc: elm/url (runtime/fic_url.h); percentDecode gives NULL where decodeURIComponent throws
+            ("elm/url:Url.percentEncode", [s]) -> return ("fic_url_encode(" ++ s ++ ")")
+            ("elm/url:Url.percentDecode", [s]) -> maybeOf CRef (\ok -> do { v <- fresh "ud"; emit ("fic_ref " ++ v ++ " = fic_url_decode(" ++ s ++ ");"); emit ("uint8_t " ++ ok ++ " = " ++ v ++ " != NULL;"); return v })
             ("elm/core:String.toLower", [s]) -> return ("fic_us_lower(" ++ s ++ ")")
             ("elm/core:String.map", [f, s]) -> return ("fic_us_map(" ++ f ++ ", " ++ s ++ ")")
             ("elm/core:Char.toUpper", [c]) -> return ("fic_us_cupper(" ++ c ++ ")")
@@ -2784,6 +2902,7 @@ showStmt info t sb v =
     -- Json values and decoders print as Elm's `<internals>`, Bytes as `<3 bytes>` (decision L29)
     TyCon "elm/json:Json.Encode.Value" [] -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
     TyCon "elm/json:Json.Decode.Decoder" [_] -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
+    TyCon n [_] | n `elem` VDom.vdomTypeNames -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")      -- DOM-a: as Elm
     TyCon "elm/regex:Regex.Regex" [] -> emit ("fic_sb_puts(" ++ sb ++ ", \"{}\");")      -- as Elm (decision L29)
     -- E2: the platform's kernel types (a process id, a task, a command, a router) print as Elm's `<internals>`
     TyCon n _ | n `elem` kernelTypeIds -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")

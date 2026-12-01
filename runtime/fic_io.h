@@ -15,14 +15,21 @@
 #ifndef FIC_IO_H
 #define FIC_IO_H
 
-#include <signal.h>
+#ifndef __wasi__
+#include <signal.h>                              /* WASI has no signals (IO-b sync: W2 reactor, W0 command builds) */
+#endif
 #include <unistd.h>
+#include <string.h>
 
 static int fic_io_code = -1;                     /* the code of Cli.exit; -1 while the program runs */
 
+#ifndef __wasi__
 static void fic_io_sigpipe(int sig) { (void)sig; _exit(141); }
 
 static FIC_UNUSED void fic_io_setup(void) { signal(SIGPIPE, fic_io_sigpipe); }
+#else
+static FIC_UNUSED void fic_io_setup(void) { }      /* WASI: a write to a closed stdout is the host's affair */
+#endif
 
 static FIC_UNUSED int fic_io_status(void) { return fic_io_code < 0 ? 0 : fic_io_code; }
 
@@ -51,5 +58,74 @@ int fic_io_exit(int64_t code) {
   if (fic_io_code < 0) fic_io_code = (int)(code & 255);
   return 0;
 }
+
+/* ---- IO-b (IO-D4, IO-D6, IO-D12): the command line and the environment. main(argc, argv) records them (fic_io_args) before
+        fic_main. A list of strings crosses the extern boundary as one String, each item followed by a NUL byte (an argument or an
+        environment entry cannot hold one); fic_ffi_string repairs invalid UTF-8 to U+FFFD (a bad sequence cannot span a NUL, so
+        this is the repair of each item). The overlay (Cli.fic) splits it. ---- */
+
+static int fic_io_argc;
+static char **fic_io_argv;
+extern char **environ;
+
+static FIC_UNUSED void fic_io_args(int argc, char **argv) { fic_io_argc = argc; fic_io_argv = argv; }
+
+/* the items of a NULL terminated array of C strings, from index `from`, each followed by NUL, as one Ficus String */
+static fic_ref fic_io_join(char **items, int from) {
+  size_t n = 0, k;
+  int i;
+  char *buf;
+  fic_ref r;
+  for (i = from; items != NULL && items[i] != NULL; i++) n += strlen(items[i]) + 1;
+  buf = (char *)malloc(n + 1);
+  if (buf == NULL) { fputs("out of memory\n", stderr); exit(1); }
+  for (i = from, n = 0; items != NULL && items[i] != NULL; i++) { k = strlen(items[i]); memcpy(buf + n, items[i], k); n += k; buf[n++] = 0; }
+  r = fic_ffi_string(buf, n);
+  free(buf);
+  return r;
+}
+
+/* Cli.arguments: argv[1..] */
+int fic_io_arguments(fic_ref *ok) {
+  *ok = fic_io_join(fic_io_argc > 1 ? fic_io_argv : NULL, 1);
+  return 0;
+}
+
+/* Cli.programName: argv[0] as given ("" when the system gives none) */
+int fic_io_program_name(fic_ref *ok) {
+  const char *s = fic_io_argc > 0 && fic_io_argv[0] != NULL ? fic_io_argv[0] : "";
+  *ok = fic_ffi_string(s, strlen(s));
+  return 0;
+}
+
+/* Cli.getEnv: the value, or a single NUL for an unset variable (a value cannot hold one); a name that is empty or holds `=` or NUL
+   is unset, as on node */
+int fic_io_get_env(const char *name, size_t n, fic_ref *ok) {
+  char *key;
+  const char *v = NULL;
+  if (n != 0 && memchr(name, '=', n) == NULL && memchr(name, 0, n) == NULL) {
+    key = (char *)malloc(n + 1);
+    if (key == NULL) { fputs("out of memory\n", stderr); exit(1); }
+    memcpy(key, name, n); key[n] = 0;
+    v = getenv(key);
+    free(key);
+  }
+  *ok = v != NULL ? fic_ffi_string(v, strlen(v)) : fic_ffi_string("", 1);
+  return 0;
+}
+
+/* Cli.environment: every `name=value` entry */
+int fic_io_environment(fic_ref *ok) {
+  *ok = fic_io_join(environ, 0);
+  return 0;
+}
+
+/* Console.isTerminal: 0 stdin, 1 stdout, 2 stderr */
+int fic_io_is_terminal(int64_t fd, int *ok) {
+  *ok = (fd >= 0 && fd <= 2) ? isatty((int)fd) != 0 : 0;
+  return 0;
+}
+
+/* Clock.monotonic (fic_io_monotonic) is after the scheduler: Ficus.Mono.Io.patchSched appends it, it reads the loop's clock */
 
 #endif /* FIC_IO_H */

@@ -9,9 +9,14 @@
      `fic_dup(` + `fic_drop(` per changed function is reported (it should not grow; the report lists any that does).
 Programs: the 16 of ficus-tests/runall/suite.json; with --more also ficus-tests/{e1p,effects,effects2}/src/*.fic.
   python3 ficus-tests/e1p_identity.py --elm bin/elmficNN --ref bin/elmficG70a --elm-home H [--more] [--verbose]
-Each compile runs in a fresh copy of the program's project (no elm-stuff shared between the binaries). Exit 1 on a violation."""
+Each compile runs in a fresh copy of the program's project (no elm-stuff shared between the binaries). Exit 1 on a violation.
+GATES-identity: --ref1 is the reference of part 1 only (gates.sh: the build of the merge base with ficus, idref.py; default --ref);
+it compiles with FICUS_NO_LEAFSPLIT=1 too (a reference from before E1p ignores it). A part 1 difference listed in
+ficus-tests/identity-expect.txt (PROGRAM --rc|--no-rc REASON) is printed as "listed" and not counted. Parts 2 and 3 use --ref."""
 import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import identity_expect
 MARK = re.compile(r"^/\* c(\d+) (\S+)", re.M)
 
 
@@ -77,9 +82,12 @@ def counts(t):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--elm-home", required=True)
+    ap.add_argument("--ref1", help="the reference of part 1 (default --ref)")
     ap.add_argument("--more", action="store_true"); ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
     elm, ref = os.path.abspath(a.elm), os.path.abspath(a.ref)
+    ref1 = os.path.abspath(a.ref1) if a.ref1 else ref
+    expect = identity_expect.load()
     tmp = tempfile.mkdtemp(dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
     bad = 0
     changed_programs = []
@@ -89,12 +97,14 @@ def main():
         for label, env, flags in (("nosplit --rc", {"FICUS_NO_LEAFSPLIT": "1"}, ["--rc"]), ("nosplit --no-rc", {"FICUS_NO_LEAFSPLIT": "1"}, ["--no-rc"]),
                                   ("split --no-rc", {}, ["--no-rc"])):
             new, err = compile_c(elm, a.elm_home, src, flags, env, tmp)
-            old, err2 = compile_c(ref, a.elm_home, src, flags, {}, tmp); old = r1_names(old)
+            part1 = label.startswith("nosplit")
+            old, err2 = compile_c(ref1 if part1 else ref, a.elm_home, src, flags, env if part1 else {}, tmp); old = r1_names(old)
             if new is None or old is None:
                 print("FAIL %s %s: does not compile  %s" % (name, label, (err + err2)[-300:])); bad += 1; continue
             same = new == old
-            line.append("%s %s" % (label, "identical" if same else "DIFFERS"))
-            bad += 0 if same else 1
+            why = None if same or not part1 else identity_expect.listed(name, flags[0], expect)
+            line.append("%s %s" % (label, "identical" if same else "listed (%s)" % why if why else "DIFFERS"))
+            bad += 0 if same or why else 1
         # 3: the split on, --rc: per function
         new, err = compile_c(elm, a.elm_home, src, ["--rc"], {"FICUS_SPLIT_STATS": "1"}, tmp)
         old, err2 = compile_c(ref, a.elm_home, src, ["--rc"], {}, tmp); old = r1_names(old)

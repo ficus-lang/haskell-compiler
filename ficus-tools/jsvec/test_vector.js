@@ -5,7 +5,15 @@
 //  3. callbacks (map, foldl, filter, update, sortWith) that update other versions of the vector they walk;
 //  4. a throwing callback: no version changes;
 //  5. == and Debug.toString through the wrapped Elm kernels (stubs here);
-//  6. the sort: the comparison trace and the result equal runtime/fic_sort.h's (ficus-tools/jsvec/sort_trace.c, needs cc).
+//  6. the sort: the comparison trace and the result equal runtime/fic_sort.h's (ficus-tools/jsvec/sort_trace.c, needs cc);
+//  7. (JS-c2) the typed kinds (runtime/fic_vector_kind.js, instantiated here as Ficus.JsVector does): random operations per kind
+//     against the copying model, on vectors built by the kind's kernels and by the `any` kernels (the fallback of every typed kernel),
+//     capacity growth by push and append, sort of numbers as _Utils_cmp orders them (NaN, -0).
+//  8. (JS-c4) the family cut: long runs of set, swap, push and append (kind any and each typed kind) keeping every version; before any
+//     read, the handles an early version reaches through its links stay within one family (c0 + 1, c0 = _FicVec_budget); then every
+//     version reads its own content (the copying model), the old ones first, and (JS-c5) after those reads every version reaches at
+//     most 2 * c0 + 1 handles. The constructed worst case (c0 - 1 stores, a read of the first version, c0 - 1 more stores from it)
+//     reaches exactly 2 * c0 - 1, at 4096 elements (budget by bytes: 64 for u8, 512 for f64 and any).
 // Prints one line per section and a summary; exit 1 on a failure.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), cp = require('child_process'), os = require('os');
@@ -39,6 +47,13 @@ var $elm$core$Basics$LT = { $: 'LT' }, $elm$core$Basics$EQ = { $: 'EQ' }, $elm$c
 `;
 const ctx = vm.createContext({});
 vm.runInContext(STUBS + fs.readFileSync(path.join(ROOT, 'runtime', 'fic_vector.js'), 'utf8'), ctx, { filename: 'fic_vector.js' });
+// (JS-c2) every kind, as Ficus.JsVector.chunk instantiates the template ($SHOW: null here, the printers are checked in compiled programs)
+const KINDS = { f64: 'Float64Array', f32: 'Float32Array', i8: 'Int8Array', i16: 'Int16Array', i32: 'Int32Array', u8: 'Uint8Array',
+  u16: 'Uint16Array', u32: 'Uint32Array', u64: 'BigUint64Array' };
+const TEMPLATE = fs.readFileSync(path.join(ROOT, 'runtime', 'fic_vector_kind.js'), 'utf8');
+for (const [kd, t] of Object.entries(KINDS)) {
+  vm.runInContext(TEMPLATE.replace(/\$K/g, kd).replace(/\$T/g, t).replace(/\$SHOW/g, 'null'), ctx, { filename: 'fic_vector_' + kd + '.js' });
+}
 const K = (name) => ctx['_FicVec_any_' + name];
 const wrap = (x) => typeof x === 'function' && x.a === undefined && x.length === 2 ? ctx.F2(x) : x;
 const call = (f, ...ys) => { const xs = ys.map(wrap); return callN(f, xs); };
@@ -119,6 +134,57 @@ function distant() {
   for (let s = 0; s < 50000; s++) { v = call(V.push, s, v); pushes.push(v); }
   for (let r = 0; r < 200; r++) { if (call(V.length, pushes[r]) !== r || call(V.get, 0, pushes[1 + r]).a !== 0) { fail('push chain ' + r); break; } }
   return ms;
+}
+
+// 8. THE FAMILY CUT (JS-c4)
+function familyCut(kd) {
+  const T = {};
+  for (const k of Object.keys(V)) { T[k] = (kd && ctx['_FicVec_' + kd + '_' + k]) || V[k]; }
+  const n = 100, start = Array.from({ length: n }, (_, q) => q % 50);
+  let v = call(T.fromList, start.reduceRight((t, x) => ctx._List_Cons(kd === 'u64' ? BigInt(x) : x, t), ctx._List_Nil));
+  const versions = [v], models = [start.slice()];
+  let cmax = v.c;      // the largest family budget of the run (push and append grow the capacity, so later families may get more)
+  const val = (s) => kd === 'u64' ? BigInt(s % 50) : s % 50;
+  for (let s = 0; s < 3000; s++) {
+    const m = models[models.length - 1].slice(), op = s % 10;
+    if (op < 6) { const i = (s * 37) % m.length; v = call(T.set, i, val(s), v); m[i] = s % 50; }
+    else if (op < 8) { const i = (s * 13) % m.length, j = (s * 29) % m.length; v = call(T.swap, i, j, v); const t = m[i]; m[i] = m[j]; m[j] = t; }
+    else if (op === 8) { v = call(T.push, val(s), v); m.push(s % 50); }
+    else { const w = call(T.slice, 0, 3, v); v = call(T.append, v, w); m.push(...m.slice(0, 3)); }
+    versions.push(v); models.push(m); cmax = Math.max(cmax, v.c);
+  }
+  // what the first version keeps alive: the handles reachable from it through `p` (no read yet, so no reroot reversed a link)
+  const c0 = ctx._FicVec_budget(versions[0].k, { length: n });    // fromList: capacity n
+  let reach = reachOf(versions[0]);
+  const bound = c0 + 2;
+  if (reach > bound) { fail('family cut ' + (kd || 'any') + ': the first version reaches ' + reach + ' handles (bound ' + bound + ')'); }
+  for (let q = 0; q < versions.length; q++) {
+    const got = toArr(versions[q]).map(Number);
+    if (!same(got, models[q])) { fail('family cut ' + (kd || 'any') + ': version ' + q); break; }
+  }
+  // (JS-c5) after the reads (reroots reversed links): every version within 2 * cmax + 1
+  let after = 0;
+  for (const h of versions) { after = Math.max(after, reachOf(h)); }
+  if (after > 2 * cmax + 1) { fail('family cut ' + (kd || 'any') + ': after reads a version reaches ' + after + ' handles (bound ' + (2 * cmax + 1) + ')'); }
+  // (JS-c5) the reviewer's construction: c0 - 1 sets, read the first version, c0 - 1 sets from it
+  const big = 4096, val0 = kd === 'u64' ? 0n : 0;
+  let w = call(T.repeat, big, val0);
+  const cw = w.c, first = w;
+  for (let q = 1; q < cw; q++) { w = call(T.set, q, kd === 'u64' ? 1n : 1, w); }
+  const end1 = w;
+  call(T.get, 0, first);
+  let w2 = first;
+  for (let q = 1; q < cw; q++) { w2 = call(T.set, q, kd === 'u64' ? 2n : 2, w2); }
+  const built = reachOf(end1);
+  if (built > 2 * cw) { fail('family cut ' + (kd || 'any') + ': constructed path ' + built + ' handles (bound ' + (2 * cw) + ')'); }
+  if (Number(toArr(end1)[cw - 1]) !== 1 || Number(toArr(w2)[cw - 1]) !== 2 || Number(toArr(first)[1]) !== 0) { fail('family cut ' + (kd || 'any') + ': constructed contents'); }
+  return [reach, after, built, cw, cmax];
+}
+
+function reachOf(v) {
+  let r = 0;
+  for (let h = v; h !== null && r < 1000000; h = h.p) { r++; }
+  return r;
 }
 
 // 3. CALLBACKS THAT UPDATE THE SAME FAMILY
@@ -213,6 +279,60 @@ function sortTrace() {
   return cases;
 }
 
+// 7. TYPED KINDS (JS-c2)
+const NORM = {
+  f64: (x) => x, f32: (x) => Math.fround(x), i8: (x) => (x << 24) >> 24, i16: (x) => (x << 16) >> 16, i32: (x) => x | 0,
+  u8: (x) => x & 255, u16: (x) => x & 65535, u32: (x) => x >>> 0, u64: (x) => BigInt.asUintN(64, BigInt(x)) };
+function typedOps(kd, seed, steps) {
+  rs = BigInt(seed) * 40503n + 7n;
+  const T = {}, norm = NORM[kd], u64 = kd === 'u64';
+  for (const k of Object.keys(V)) { T[k] = ctx['_FicVec_' + kd + '_' + k] || V[k]; }
+  const num = (y) => u64 ? Number(BigInt.asIntN(64, y)) : y;
+  const val = () => norm(rnd(7) === 0 ? (kd[0] === 'f' ? (rnd(2) ? NaN : -0) : -1) : kd[0] === 'f' ? (rnd(4001) - 2000) / 8 : rnd(70000) - 300);
+  const list = (a) => a.reduceRight((t, x) => ctx._List_Cons(x, t), ctx._List_Nil);
+  const arr = (v) => ctx._List_toArray(call(V.toList, v));
+  const eq = (a, b) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+  // (`==` of one handle is True without looking at the elements, as C's vectorEq: `a == b`, NaN too)
+  const pool = [{ v: T.empty, m: [] }, { v: call(T.fromList, list([val(), val()])), m: null }, { v: call(V.fromList, list([val()])), m: null }];
+  pool.forEach((e) => { e.m = arr(e.v); });
+  const pick = () => pool[rnd(pool.length)];
+  const check = (e, where) => {
+    const got = arr(e.v), got2 = ctx._List_toArray(call(T.toList, e.v));
+    if (!eq(got, e.m) || !eq(got2, e.m) || call(V.length, e.v) !== e.m.length) { fail(kd + ' ' + where + ': ' + got + ' != ' + e.m); }
+  };
+  for (let s = 0; s < steps; s++) {
+    const e = pick(), n = e.m.length, i = rnd(n + 2) - 1, j = rnd(n + 2) - 1, x = val();
+    const W = rnd(5) === 0 ? V : T;           // a typed vector through the `any` kernels too
+    let r = null;
+    switch (rnd(15)) {
+      case 0: case 1: r = { v: call(W.set, i, x, e.v), m: (0 <= i && i < n) ? Object.assign(e.m.slice(), { [i]: x }) : e.m }; break;
+      case 2: case 3: case 4: r = { v: call(W.push, x, e.v), m: e.m.concat([x]) }; break;
+      case 5: { const m = e.m.slice(); if (0 <= i && i < n && 0 <= j && j < n) { [m[i], m[j]] = [m[j], m[i]]; } r = { v: call(W.swap, i, j, e.v), m }; break; }
+      case 6: { const o = rnd(3) === 0 ? e : pick(); r = { v: call(W.append, e.v, o.v), m: e.m.concat(o.m) }; break; }
+      case 7: { const a = rnd(n + 4) - 2, b = rnd(n + 4) - 2; const ix = (k) => k < 0 ? Math.max(0, k + n) : Math.min(k, n);
+                const lo = ix(a), hi = Math.max(lo, ix(b)); r = { v: call(W.slice, a, b, e.v), m: e.m.slice(lo, hi) }; break; }
+      case 8: { const g = call(W.get, i, e.v); const ok = 0 <= i && i < n;
+                if (ok !== (g.$ === 'Just') || (ok && !Object.is(g.a, e.m[i]))) { fail(kd + ' get ' + i); } break; }
+      case 9: r = { v: call(W.update, i, (y) => norm(num(y) + 1), e.v), m: (0 <= i && i < n) ? Object.assign(e.m.slice(), { [i]: norm(num(e.m[i]) + 1) }) : e.m }; break;
+      case 10: r = { v: call(T.map, (y) => norm(num(y) * 3), e.v), m: e.m.map((y) => norm(num(y) * 3)) }; break;
+      case 11: { const keep = (y) => num(y) % 2 === 0; r = { v: call(W.filter, keep, e.v), m: e.m.filter(keep) }; break; }
+      case 12: { const m = e.m.slice(); ctx._FicVec_powersort(m, (a, b) => ctx._Utils_cmp(a, b) > 0); r = { v: call(W.sort, e.v), m }; break; }
+      case 13: { const o = pick(); const want = e === o || e.m.length === o.m.length && e.m.every((y, q) => y === o.m[q]);
+                 if (ctx._Utils_eq(e.v, o.v) !== want) { fail(kd + ' == at step ' + s); } break; }
+      default: { const k = rnd(n + 3); r = rnd(2) ? { v: call(T.initialize, k, (q) => norm(q * 37 - 5)), m: Array.from({ length: k }, (_, q) => norm(q * 37 - 5)) }
+                                                  : { v: call(T.repeat, k, x), m: Array.from({ length: k }, () => x) }; }
+    }
+    if (r) { check(r, 'step ' + s); pool.push(r); if (pool.length > 50) { pool.splice(3 + rnd(pool.length - 3), 1); } }
+    if (s % 25 === 0) { pool.forEach((p, q) => check(p, 'pool ' + q + ' at step ' + s)); }
+  }
+  pool.forEach((p, q) => check(p, 'final pool ' + q));
+  // a long push chain grows the capacity (fresh buffers, new families); the old versions keep their content
+  let v = T.empty; const vs = [v];
+  for (let q = 0; q < 300; q++) { v = call(q % 7 ? T.push : V.push, norm(q), v); vs.push(v); }
+  for (let q = 0; q <= 300; q += 37) { if (!eq(arr(vs[q]), Array.from({ length: q }, (_, t) => norm(t)))) { fail(kd + ' push chain ' + q); } }
+  if (v.k !== ctx['_FicVec_' + kd]) { fail(kd + ' push chain lost its kind'); }
+}
+
 const seeds = Number(process.argv[2] || 40), steps = Number(process.argv[3] || 2000);
 for (let s = 1; s <= seeds; s++) { randomOps(s, steps); }
 console.log('random ops: ' + seeds + ' seeds x ' + steps + ' steps');
@@ -221,5 +341,11 @@ callbacks(); console.log('callbacks touching the family');
 throwing(); console.log('throwing callbacks');
 eqShow(); console.log('== and Debug.toString');
 const nc = sortTrace(); console.log('sort trace vs fic_sort.h: ' + nc + ' cases');
+for (const kd of Object.keys(KINDS)) { for (let s = 1; s <= Math.max(1, seeds >> 2); s++) { typedOps(kd, s, steps); } }
+console.log('typed kinds: ' + Object.keys(KINDS).length + ' kinds x ' + Math.max(1, seeds >> 2) + ' seeds x ' + steps + ' steps');
+const reaches = [null, ...Object.keys(KINDS)].map(familyCut);
+console.log('family cut: 10 kinds x 3000 stores, the first version reaches at most ' + Math.max(...reaches.map((r) => r[0])) +
+            ' handles before reads, ' + Math.max(...reaches.map((r) => r[1])) + ' after (bound 2 * ' + Math.max(...reaches.map((r) => r[4])) + ' + 1); constructed (4096 elements) ' +
+            reaches.map((r, q) => (q ? Object.keys(KINDS)[q - 1] : 'any') + ' ' + r[2] + '/' + (2 * r[3])).join(', '));
 console.log(failures === 0 ? 'test_vector: PASS' : 'test_vector: FAIL (' + failures + ')');
 process.exit(failures === 0 ? 0 : 1);

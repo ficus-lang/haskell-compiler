@@ -1,0 +1,95 @@
+module W2ConcSend exposing (main)
+
+-- W2 follow-up (wasm32 regression): Concurrent.send of values built at run time (a String, a record with a String), so the message is
+-- a counted reference held in the send operation's word (fic_conc_op w). On wasm32 the generic release once read padding there and
+-- every message leaked one count (FIC_STATS live > 0); the scalar sends (Num) keep the other path covered. Elm has no Concurrent:
+-- the expected output is the C and the JavaScript builds' (C = JS = expected, as t1a).
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+type Item
+    = Num Int
+    | Word String
+    | Pair { k : Int, s : String }
+
+
+say : String -> a -> Task x a
+say label v =
+    Task.succeed () |> Task.map (\_ -> Debug.log label v)
+
+
+receiver : Int -> ( Int, Int ) -> Mailbox Item -> Task Never ( Int, Int )
+receiver n ( sum, len ) box =
+    if n == 0 then
+        Task.succeed ( sum, len )
+
+    else
+        Concurrent.receive box
+            |> Task.andThen
+                (\got ->
+                    case got of
+                        Num k ->
+                            receiver (n - 1) ( sum + k, len ) box
+
+                        Word w ->
+                            receiver (n - 1) ( sum, len + String.length w ) box
+
+                        Pair p ->
+                            receiver (n - 1) ( sum + p.k, len + String.length p.s ) box
+                )
+
+
+item : Int -> Item
+item k =
+    case modBy 3 k of
+        0 ->
+            Num k
+
+        1 ->
+            Word (String.repeat (modBy 5 k + 1) (String.fromInt k))
+
+        _ ->
+            Pair { k = k, s = "p" ++ String.fromInt k }
+
+
+sender : String -> Address Item -> Int -> Int -> Task Never ()
+sender name to k n =
+    if k > n then
+        say (name ++ " done") (k - 1)
+            |> Task.map (\_ -> ())
+
+    else
+        Concurrent.send to (item k) |> Task.andThen (\_ -> sender name to (k + 1) n)
+
+
+parent : Task Never (Exit Never ( Int, Int ))
+parent =
+    Concurrent.spawnWith (receiver 3000 ( 0, 0 ))
+        |> Task.andThen
+            (\r ->
+                Concurrent.spawn (sender "S1" (Concurrent.address r) 1 1500)
+                    |> Task.andThen (\_ -> Concurrent.spawn (sender "S2" (Concurrent.address r) 1501 3000))
+                    |> Task.andThen (\_ -> Concurrent.await r)
+            )
+
+
+type Msg
+    = Got (Exit Never ( Int, Int ))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

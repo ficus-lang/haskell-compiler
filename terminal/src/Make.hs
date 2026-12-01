@@ -120,14 +120,19 @@ type Task a = Task.Task Exit.Make a
 
 
 run :: [FilePath] -> Flags -> IO ()
-run paths flags@(Flags _ _ maybeOutput report _ _ _ ccFlag target) =
+run paths flags0@(Flags debug _ maybeOutput report _ _ _ ccFlag target0) =
   do  style <- getStyle report
+      -- W2: --output=NAME.wasm or NAME.mjs implies --target=wasm
+      let target = Wasm.impliedTarget target0 (case maybeOutput of { Just (Exe exe _) -> Just exe; _ -> Nothing })
+          flags = flags0 { _target = target }
       maybeRoot <- R.findRoot
       -- DX0: no C compiler is reported before anything is built
       -- W0: --target=wasm needs --output=NAME.wasm (and the reverse), and a usable wasi-sdk (Wasm.precheck)
+      -- WEB-misc: --debug with --output=NAME.c is refused (for an executable, .wasm and .mjs it is -O0 -g, DX0)
       let exeOut = case maybeOutput of { Just (Exe exe shown) -> Just (exe, shown); _ -> Nothing }
       ccProblem <- case (Wasm.checkOutput target exeOut, maybeOutput) of
                      (Just problem, _) -> return (Just problem)
+                     (Nothing, Just (FicC cOut)) | debug -> return (Just (debugCProblem cOut))
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
                                                  | otherwise -> Native.precheck ccFlag exe
                      _ -> return Nothing
@@ -136,6 +141,17 @@ run paths flags@(Flags _ _ maybeOutput report _ _ _ ccFlag target) =
           (Just problem, _) -> return $ Left $ Exit.MakeFicus [problem]
           (Nothing, Just root) -> runHelp root paths style flags
           (Nothing, Nothing) -> return $ Left $ Exit.MakeNoOutline
+
+
+-- WEB-misc: the Elm Debugger is a JavaScript program; the generated C has no debug mode
+debugCProblem :: FilePath -> String
+debugCProblem cOut =
+  "@@ DEBUG WITH C OUTPUT\n"
+  ++ "--debug adds the Elm Debugger, which exists only for JavaScript and HTML output (--output=NAME.js or NAME.html).\n"
+  ++ "The C output (" ++ cOut ++ ") has no debug mode. Remove --debug, or build an executable, which --debug compiles\n"
+  ++ "with -O0 -g:\n"
+  ++ "\n"
+  ++ "    ficus make src/Main.fic --debug --output=main"
 
 
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Flags -> IO (Either Exit.Make ())
@@ -332,7 +348,7 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
-                                              do  let compileExe = if wasm then Wasm.compile debug else Native.compile ccFlag debug
+                                              do  let compileExe = if wasm then Wasm.compile debug mainName else Native.compile ccFlag debug
                                                   compiled <- Task.io (compileExe target exe (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of
                                                     Left problem -> failWith [problem]
@@ -636,7 +652,8 @@ parseOutput name
   | hasExt ".c"    name = Just (FicC name)
   | hasExt ".types" name = Just (Types name)
   | hasExt ".mono" name = Just (Mono name)
-  | hasExt ".wasm" name = Just (Exe name True)     -- W0: a WASI command, with --target=wasm (Wasm.checkOutput)
+  | hasExt ".wasm" name = Just (Exe name True)     -- W0: a WASI command (implies --target=wasm: Wasm.impliedTarget)
+  | hasExt ".mjs" name  = Just (Exe name True)     -- W2: a WASM reactor and its JavaScript module (WasmReactor)
   | null (FP.takeExtension name) && not (null (FP.takeFileName name)) = Just (Exe name True)     -- DX0: no extension
   | otherwise           = Nothing
 

@@ -19,6 +19,7 @@ module Ficus.JsOverlay
 import qualified Data.Map as Map
 
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.JsPorts as JsPorts
 import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Io as Io
@@ -28,6 +29,7 @@ import Ficus.Mono.Embed (embedFiles)
 -- | where a redirected definition goes
 data Target
   = Runtime String                  -- ^ a JavaScript expression of the module's runtime file
+  | RuntimeWith [JsVector.Chunk] String  -- ^ (JS-c2) the same, after more runtime texts (each emitted once, after the module's file)
   | Alias String String String      -- ^ another global (package, module, value), emitted first
 
 
@@ -46,7 +48,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console ]
+  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock ]
 
 
 byModule :: Map.Map String JsOverlay
@@ -112,6 +114,8 @@ sized m top members =
         ++ [ (m ++ "$$" ++ k, Runtime ("_FicSized_" ++ m ++ "." ++ k)) | k <- members ]
         -- `compare` gives an Order: Basics.compare (`_Utils_compare`) orders numbers as C does (a NaN is GT)
         ++ [ (m ++ "$$compare", Alias "elm/core" "Basics" "compare") ]
+        -- (JS-c3) the port decoder (Ficus.JsPorts, runtime/fic_ports_fic.js)
+        ++ [ (k, RuntimeWith cs e) | (k, cs, e) <- JsPorts.sizedKernels m ]
     }
 
 
@@ -200,7 +204,7 @@ vector =
     , joRuntimeId = rid
     , joRuntime = rt
     , joBefore = before
-    , joKernels = [ (k, Runtime e) | (k, e) <- ks ]
+    , joKernels = [ (k, if null cs then Runtime e else RuntimeWith cs e) | (k, cs, e) <- ks ++ JsPorts.vectorKernels ]
     }
 
 -- IO-a (docs/IO-DESIGN.md IO-D14): the runtime owned modules Cli and Console (overlay/Cli.fic, overlay/Console.fic); their externs are
@@ -223,9 +227,15 @@ io m text externs =
 
 cli :: JsOverlay
 cli =
-  io "Cli" Io.cliSource [ "exit" ]
+  io "Cli" Io.cliSource [ "exit", "arguments", "programName", "getEnv", "environment" ]
 
 
 console :: JsOverlay
 console =
-  io "Console" Io.consoleSource [ "print", "eprint", "flush" ]
+  io "Console" Io.consoleSource [ "print", "eprint", "flush", "isTerminal" ]
+
+
+-- IO-b (IO-D13): Clock.monotonic
+clock :: JsOverlay
+clock =
+  io "Clock" Io.clockSource [ "monotonic" ]

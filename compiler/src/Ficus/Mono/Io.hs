@@ -2,8 +2,10 @@
 {-# LANGUAGE TemplateHaskell, PatternGuards #-}
 module Ficus.Mono.Io
   ( ioSources
-  , cliSource, consoleSource
+  , cliSource, consoleSource, clockSource
   , ioRuntime
+  , runnerRuntime
+  , runnerUsed
   , ioJsRuntime
   , usesIo
   , bodyUsesIo
@@ -30,9 +32,10 @@ import Ficus.Mono.Embed (embedFiles)
 import Ficus.Mono.Ir
 
 
-cliSource, consoleSource :: String
+cliSource, consoleSource, clockSource :: String
 cliSource = $(embedFiles [ "overlay/Cli.fic" ])
 consoleSource = $(embedFiles [ "overlay/Console.fic" ])
+clockSource = $(embedFiles [ "overlay/Clock.fic" ])
 
 
 -- | (file name, text) of the modules, written beside FicOverlay.elm; a module of the same name in the project wins
@@ -40,12 +43,26 @@ ioSources :: [(FilePath, String)]
 ioSources =
   [ ("Cli.fic", cliSource)
   , ("Console.fic", consoleSource)
+  , ("Clock.fic", clockSource)
   ]
 
 
 ioRuntime :: String
 ioRuntime =
   $(embedFiles [ "runtime/fic_io.h" ])
+
+
+-- | IO-b: the runner's conventions (argv as flags, `port exit`), after runtime/fic_ports.h
+runnerRuntime :: String
+runnerRuntime =
+  $(embedFiles [ "runtime/fic_runner.h" ])
+
+
+-- | IO-b (IO-D4 items 1 and 3): the generated main of a program with flags or with an outgoing port `exit` uses the runner's
+-- conventions (runtime/fic_runner.h); such a program gets runtime/fic_io.h too (argv, the stop of the scheduler, the exit code)
+runnerUsed :: Bool -> [String] -> Bool
+runnerUsed hasFlags outPorts =
+  hasFlags || "exit" `elem` outPorts
 
 
 ioJsRuntime :: String
@@ -62,7 +79,7 @@ symbolPrefix = "fic_io_"
 -- module's definitions): the reserved prefix `fic_` is allowed there
 runtimeOwned :: String -> [String] -> Bool
 runtimeOwned sym names =
-  symbolPrefix `List.isPrefixOf` sym && any (`elem` names) [ "ficCliBuiltin", "ficConsoleBuiltin" ]
+  symbolPrefix `List.isPrefixOf` sym && any (`elem` names) [ "ficCliBuiltin", "ficConsoleBuiltin", "ficClockBuiltin" ]
 
 
 -- | the program calls a shim of runtime/fic_io.h (a kernel `ficus-ffi-task:<n>:fic_io_...` of Ficus.Mono.ExternTask)
@@ -77,10 +94,10 @@ usesIo clones =
         _ -> False
 
 
--- | the generated text refers to a shim (its prototype is in the body)
+-- | the generated text refers to a shim (its prototype is in the body), or its main records argv (IO-b: the runner's conventions)
 bodyUsesIo :: String -> Bool
 bodyUsesIo body =
-  ("int " ++ symbolPrefix) `List.isInfixOf` body
+  ("int " ++ symbolPrefix) `List.isInfixOf` body || "fic_io_args(argc, argv)" `List.isInfixOf` body
 
 
 -- | runtime/fic_sched.h (or its Concurrent patch) with the stops of Cli.exit
@@ -98,8 +115,11 @@ patchSched text =
               "  free(fic_rq); fic_rq = NULL;"
               "  while (fic_rq_len != 0) { fic_ref q = fic_rq[fic_rq_head]; fic_rq_head = (fic_rq_head + 1) % fic_rq_cap; fic_rq_len--; FIC_RC_DROP(q); }   /* IO-a: queued at Cli.exit */\n  free(fic_rq); fic_rq = NULL;"
               t2
-      return ("/* IO-a: fic_sched.h with the stops of Cli.exit (Ficus.Mono.Io.patchSched) */\n" ++ t3)
+      return ("/* IO-a: fic_sched.h with the stops of Cli.exit (Ficus.Mono.Io.patchSched) */\n" ++ t3 ++ monotonic)
   where
+    -- IO-b (IO-D13): Clock.monotonic, ms with a fraction since the loop's start (CLOCK_MONOTONIC; the virtual clock under FIC_TIME)
+    monotonic =
+      "\nint fic_io_monotonic(double *ok) { *ok = fic_loop_now(); return 0; }     /* IO-b: Clock.monotonic (fic_io.h) */\n"
     replaceOnce old new t =
       case breakOn old t of
         Just (a, b) | Nothing <- breakOn old b -> Right (a ++ new ++ b)

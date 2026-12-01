@@ -50,7 +50,10 @@ enum { FIC_OK = 0,
        FIC_E_THREAD = -5 };                        /* reserved (E3e: a call from another thread) */
 
 /* the element kinds of a raw vector (E3d, D9): a Vector of Int, Float or a sized type crosses as one, never as an array of nodes */
+#ifndef FIC_EL_DEFINED                             /* the same enum in runtime/fic_ffi.h: either header may come first */
+#define FIC_EL_DEFINED
 enum fic_el { FIC_EL_I8, FIC_EL_I16, FIC_EL_I32, FIC_EL_I64, FIC_EL_U8, FIC_EL_U16, FIC_EL_U32, FIC_EL_U64, FIC_EL_F32, FIC_EL_F64 };
+#endif
 
 /* build (each returns an OWNED value; NULL on bad input) */
 fic_hv fic_hv_null(void);
