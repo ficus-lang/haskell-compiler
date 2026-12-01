@@ -2,6 +2,7 @@
 # Night queue: submit one job.  [BIN=elmficX|/abs/path] [MINFREE_GB=8] nq/submit.sh NAME WORKTREE COMMIT STEP...
 # STEP: build | a step name of WORKTREE/ficus-tests/gates.sh | run:FILE (sh FILE in the worktree) | affected (GATES-speed2: the
 # steps that the files COMMIT changed since its merge base with ficus can affect, by ficus-tests/affected.map). See docs/NQ.md.
+# A pending job of the same branch (same worktree when detached) is replaced by this one, whatever its name, and moved to replaced/.
 set -eu
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 die() { echo "nq submit: $*" >&2; exit 2; }
@@ -37,7 +38,17 @@ BIN=${BIN:-}; MINFREE_GB=${MINFREE_GB:-8}
 case $MINFREE_GB in ''|*[!0-9]*) die "MINFREE_GB must be a whole number";; esac
 [ -z "$GATE" ] || [ -n "$BUILD" ] || [ -n "$BIN" ] || die "gate steps need a build step or BIN"
 mkdir -p "$NQ/jobs"
-for j in "$NQ"/jobs/*-"$NAME".job; do [ -e "$j" ] && die "already pending: $j"; done
+# GATES-speed2: a pending job of the same branch (of the same worktree when detached) is replaced: it would go stale (its commit is
+# no longer HEAD) or run an older commit. A job of another branch with this NAME is an error, as before.
+mkdir -p "$NQ/replaced"
+for j in "$NQ"/jobs/*.job; do
+  [ -e "$j" ] || continue
+  jb=$(sed -n "s/^BRANCH='\(.*\)'$/\1/p" "$j"); jw=$(sed -n "s/^WORKTREE='\(.*\)'$/\1/p" "$j"); jn=$(sed -n "s/^NAME='\(.*\)'$/\1/p" "$j")
+  if { [ "$BRANCH" != detached ] && [ "$jb" = "$BRANCH" ]; } || { [ "$BRANCH" = detached ] && [ "$jb" = detached ] && [ "$jw" = "$WT" ]; }; then
+    if mv "$j" "$NQ/replaced/" 2>/dev/null; then echo "nq submit: replaced pending job $jn of $BRANCH ($(basename "$j"), now in replaced/)"
+    else echo "nq submit: job $jn of $BRANCH started meanwhile; not replaced"; fi
+  elif [ "$jn" = "$NAME" ]; then die "already pending for branch $jb: $j"; fi
+done
 q() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
 F=$NQ/jobs/$(date +%Y%m%d-%H%M%S)-$NAME.job
 { echo "NAME=$(q "$NAME")"; echo "WORKTREE=$(q "$WT")"; echo "BRANCH=$(q "$BRANCH")"
