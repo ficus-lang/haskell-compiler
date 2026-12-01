@@ -79,7 +79,7 @@ starts and gives it back when the next starts. The steps of one run stay in orde
   locks are skipped (`--- gatelock: under the whole-run lock of the parent`).
 - Log lines (never `=== name HH:MM:SS`): the C compilers at the start (`--- cc gcc: /usr/bin/gcc: gcc (GCC) ...`), every
   wait, and `--- gatelock: end STEP HH:MM:SS` (nq takes the step's time up to it, not up to the next step's start).
-- nq/run.sh: up to `NQ_JOBS` (default 2) jobs at once; a job is claimed by moving it to `running/`; `build` takes a
+- nq/run.sh: up to `NQ_JOBS` (default 3 since GATES-speed2; 2 before) jobs at once; a job is claimed by moving it to `running/`; `build` takes a
   shared lock, `run:FILE` an exclusive one; a worktree whose gates.sh does not use gatelock.sh runs its whole job
   exclusive, as before. `--until` and stale skipping are unchanged.
 - GATES_MEMLOG=FILE samples the RSS sum of the run's processes once a second (the peaks of section 1).
@@ -179,6 +179,50 @@ under a parent holding the old lock the step locks are skipped. `ficus-tests/gat
 - Two jobs with the same NAME in one queue share a log file (a leftover runner of a killed test wrote a summary from
   the other's log). submit.sh refuses a pending duplicate only.
 - Stale expected counts that now fail under section 5: ffi (46 in the comment, 58 run), attach-wasm (258, 259 run).
-- dx0's `.c equal to elmficR1` fails on ficus head (DX0_REF stale); not changed here.
+- dx0's `.c equal to elmficR1` fails on ficus head (DX0_REF stale); fixed by section 8 (the merge base reference).
 - Not cached: ffi, io, jsc, lib-rcsan (ranked lower); the compiler-only steps cannot be.
 - The clang on PATH of these runs is swiftly's clang 17 (now visible through gl_info); the harnesses call `clang` by name.
+
+## 8. GATES-speed2: identity against the merge base, affected steps, job replacement
+
+**Identity reference** (`ficus-tests/idref.py`, `identity_expect.py`, `identity-expect.txt`). a3b-identity, t1a (identity part)
+and dx0 (HTML, hello output, `--output=x.c`) compare against a build of the merge base of HEAD with ficus, not a fixed binary.
+idref.py builds it once per merge base in a private worktree `results/gatecache/refs/src` (detached, checked out at each base,
+so builds are incremental; the first one seeds its dist-newstyle with a reflink copy) and keeps the binary at
+`results/gatecache/refs/<commit>/ficus`; gates.sh resolves it once, before the first step, under the exclusive lock (only when an
+identity step is in the run). No merge base or a failed build: each step keeps its fixed reference (ID_REF, elmficR0,
+elmficR1; A3B_REF, T1A_REF, DX0_REF still override) and prints `idref: fixed reference NAME used (...)`.
+A branch lists its intended differences in `ficus-tests/identity-expect.txt` (`PROGRAM MODE REASON`, shell patterns): listed
+differences print as `listed ...` and do not count. The file should be emptied on ficus after a merge (two branches' lists
+would otherwise accumulate).
+
+**Affected steps** (`ficus-tests/affected.map`, `affected.py`). `gates.sh --affected [BASE]` runs only the steps that the files
+changed since BASE (default the merge base with ficus; uncommitted and untracked files included) can affect; `gates.sh --steps
+"a b"` runs the steps named; both run a subset script of gates.sh (as nq does). The map: `PATTERN... : STEP...`, first match
+wins, `@group`s, `*` all, `-name` removes; an unmapped file gives every step; a change under runtime/ or to the runner always
+includes effects-e2/e3; step names gates.sh lacks are ignored. `nq/submit.sh ... affected` expands to the list at submit time.
+`affected.py explain` shows the line each changed file takes.
+
+**Job replacement.** submit.sh moves a pending job of the same branch (same worktree when detached), whatever its name, to
+`nq/replaced/` and says so; a pending job of another branch with the same NAME is still refused, checked before anything moves.
+
+**Tests (2026-11-30).**
+- Reference: the first build of merge base 27699268 took 23 s (seeded); a3b-identity of elmficGS1 (same source) against it:
+  100 compiles compared, 0 differ.
+- Deliberate difference: a test branch (from this branch) adds one comment line to runtime/fic_ports.h. a3b-identity against
+  its merge base build: nothing listed: 4 differ (E2Ports, E2PortsIn, both modes), exit 1; `E2Ports* *` listed: 0 differ
+  (4 listed), exit 0; `E2Ports* --rc` only: 2 differ (2 listed), exit 1. dx0 with REF=elmficIB5 (hello.c differs): 1 failed;
+  with `hello c` listed: 0 failed, `(listed: ...)`. dx0 against the merge base: 27 checks, 0 failed (it failed against
+  elmficR1); t1a identity: 66 C texts identical, 0 differ.
+- Affected: runtime/fic_json.h: 36 steps (all but jsid, jsc-identity, elmdiff, types, wasm-bench, suite) + summary;
+  runtime/fic_vector.js: attach io dx0 jsc jsc-resolve effects-e2 effects-e3 t1a summary; compiler/src/Ficus/JsVector.hs:
+  those plus listamb elmmode jsid jsc-identity elmdiff; docs only: none (`gates.sh --affected` prints `steps: none`, exit 0).
+- Replacement: a resubmit under another name replaced the pending job; a NAME pending for another branch was refused and
+  the same-branch job was left in place.
+- NQ_JOBS=3: three jobs (derive p1 dx0 jsid ffi io, elmficGS1) in one private queue, all started 20:52 and waited behind the
+  main queue's whole-run lock until 21:53; then each step ran in all three at once (derive, ffi, io headers at the same
+  second) with equal times (derive 21 s, p1 29 s, dx0 17-18 s, jsid 32 s, ffi 38-39 s, io 15 s). Peak RSS per step (all
+  descendants): ffi 1.7-1.8 GB, io 1.7 GB; three ffi together about 5.2 GB, inside the 8 GB available check, which stays.
+  ffi "failed" in all three only by the stale comment (`expected 'ffi: 46 cases' not found`; ran 58 cases, 0 failed), fixed at
+  the sync. The free-memory sampler of this test recorded nothing (its start value was too low); the per-step RSS log did.
+  Default now 3.

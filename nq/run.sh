@@ -1,6 +1,6 @@
 #!/bin/sh
 # Night queue runner.  nq/run.sh [--until HH:MM] [--once]   (see docs/NQ.md)
-# Runs pending jobs in name order, up to NQ_JOBS (default 2) at once (GATES-speed). A worktree whose gates.sh uses
+# Runs pending jobs in name order, up to NQ_JOBS (default 3) at once (GATES-speed). A worktree whose gates.sh uses
 # ficus-tests/gatelock.sh locks each gate step itself (exclusive for heavy steps, else shared); the build and run:FILE steps take
 # the same locks (build shared, run:FILE exclusive); an older gates.sh runs its whole job under the exclusive lock, as before.
 # A started job is moved to running/ (no second runner takes it). Never pushes; never writes the worktree's tracked files (a
@@ -9,7 +9,7 @@ set -u
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 LOCK=${NQ_LOCK:-${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock}   # the same expression as gates.sh
 POLL=${NQ_POLL:-60}; DEADLINE=; ONCE=
-JOBS=${NQ_JOBS:-2}; case $JOBS in ''|*[!0-9]*|0) echo "NQ_JOBS must be a whole number > 0" >&2; exit 2;; esac
+JOBS=${NQ_JOBS:-3}; case $JOBS in ''|*[!0-9]*|0) echo "NQ_JOBS must be a whole number > 0" >&2; exit 2;; esac
 GLK=$(cd "$(dirname "$0")/.." && pwd)/ficus-tests/gatelock.sh    # the per-step lock helper of the repository this run.sh is in (not NQ_DIR)
 while [ $# -gt 0 ]; do
   case $1 in
