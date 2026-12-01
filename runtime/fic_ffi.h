@@ -45,7 +45,8 @@
    UTF-8 bytes), _bytes (copies). The arguments are borrowed for the start call only: copy what a thread needs before returning.
    The completion is applied by the program's loop at a later turn (never inside the call). While a token is pending the program does
    not end. fic_ffi_on_cancel (in the start call, or later on the program's thread) registers a cancel that runs once, on the
-   program's thread, if the waiting process is killed or the program ends first; a completion after it is ignored. Debug builds end the
+   program's thread, if the waiting process is killed or the program ends before the completion is applied (so possibly after the
+   shim completed: a cancel must accept a finished operation); a completion after it is ignored. Debug builds end the
    program with a message on a second completion of a token, a completion of the wrong class, and a fic_port_send from the start
    call, the cancel or another thread. fic_post runs fn(env) on the program's thread at a later turn (any thread). */
 #ifndef FIC_FFI_H

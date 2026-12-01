@@ -151,7 +151,7 @@ static size_t fic_ffia_alloc(void) {
   if (fic_ffia_len == fic_ffia_cap) {
     size_t cap = fic_ffia_cap == 0 ? 16 : fic_ffia_cap * 2;
     fic_ffia_slot *t;
-    if (cap > (size_t)0x7FFFFFF0) { fprintf(stderr, "fic_ffi_async: too many extern tasks in flight\n"); abort(); }
+    if (cap > (size_t)0x7FFF0000) {                /* FIC_FFIA_BASE + slot stays an int32_t */ fprintf(stderr, "fic_ffi_async: too many extern tasks in flight\n"); abort(); }
     t = (fic_ffia_slot *)realloc(fic_ffia_tab, cap * sizeof *t);
     if (t == NULL) abort();
     fic_ffia_tab = t; fic_ffia_cap = cap;
