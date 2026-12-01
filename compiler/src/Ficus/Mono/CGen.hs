@@ -60,6 +60,7 @@ import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.PortDesc as PortDesc
 import qualified Ficus.Mono.PortFic as PortFic
 import qualified Ficus.Mono.Derived as Derived
+import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
 
 
@@ -1445,8 +1446,19 @@ genCase info finish scrut branches =
       s <- fresh "s"
       emit (classType (mRep scrut) ++ " " ++ s ++ " = " ++ v ++ ";")
       emit ("(void)" ++ s ++ ";")
-      go s branches
+      case CaseSwitch.plan (mRep scrut) (map fst branches) of
+        Just p -> CaseSwitch.emitSwitch emit indented (mRep scrut) s p (arm s)
+        Nothing -> go s branches
   where
+    -- CASE-sw: the conditions and the bindings and body of branch i; `dropTop` leaves out its top-level tag test
+    arm s dropTop i =
+      do  let (pat, body) = branches !! i
+          (conds, binds) <- compilePat s (mRep scrut) pat
+          return ( if dropTop then drop 1 conds else conds
+                 , do  forM_ binds $ \(n, c, path) ->
+                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ localName n ++ ";")
+                       finish body )
     go _ [] = emit "FIC_UNREACHABLE();"
     go s ((pat, body) : rest) =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
