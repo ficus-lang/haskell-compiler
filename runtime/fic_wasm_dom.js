@@ -4,12 +4,25 @@
 // buffer per frame through the import ficus.dom_patch; this applies it as _VirtualDom_applyPatches does (render, applyFacts,
 // applyPatch, applyPatchReorder ported from elm/virtual-dom 1.0.5). Elm finds each patch's DOM node by walking the old virtual tree
 // (addDomNodes); the buffer gives the path of child positions instead, resolved for every patch before any is applied (as Elm does).
-// Events (DOM-c): a listener is registered as Elm registers it (one per node and event, passive for Normal and MayStopPropagation
-// handlers), but it does nothing yet; taggers are kept as Elm keeps them (elm_event_node_ref) with no function.
+// DOM-c (docs/DOM-DESIGN.md section 7): events. A listener is registered as Elm registers it (_VirtualDom_applyEvents: one per node
+// and event, passive for Normal and MayStopPropagation handlers, the handler swapped when its constructor stays) and runs
+// _VirtualDom_makeCallback through the host (the shim): the handler id and a snapshot of the event go to the program, which decodes;
+// then stopPropagation and preventDefault, then the tagger chain ids of the listener's eventNode chain (Elm's objects, kept as Elm
+// keeps them: elm_event_node_ref, the tagger patch, the redraw that copies the reference) and the send. An id names an object the
+// program keeps alive: it is released when it is replaced, or when its listener or eventNode is collected (FinalizationRegistry).
 function ficDom(rootNode) {
   const doc = rootNode.ownerDocument;
   const dec = new TextDecoder(), enc = new TextEncoder();
   let root = rootNode;
+  let host = null;                                               // { decode(id, event), send(chains, sync), release(id) }
+  const rootEventNode = {};                                      // Elm's sendToApp: no tagger
+  const release = (cell) => { const id = cell.id; cell.id = 0; if (id && host) host.release(id); };
+  const registry = typeof FinalizationRegistry !== "undefined" ? new FinalizationRegistry(release) : null;
+  const newEventNode = (id, parent) => {
+    const en = { tagger: id, parent, cell: { id } };
+    if (registry) registry.register(en, en.cell);
+    return en;
+  };
   let passiveSupported = false;
   try {
     doc.defaultView.addEventListener("t", null, Object.defineProperty({}, "passive", { get: () => { passiveSupported = true; return true; } }));
@@ -31,7 +44,7 @@ function ficDom(rootNode) {
     const n = r.w(), items = [];
     for (let j = 0; j < n; j++) {
       const kind = r.w(), key = r.s();
-      if (kind === 0) items.push({ kind, key, h: r.w() });
+      if (kind === 0) { const h = r.w(); items.push({ kind, key, h, id: h !== 255 ? r.w() : 0 }); }
       else if (kind === 1) items.push({ kind, key, v: r.s() });
       else if (kind === 2) {
         const vt = r.w();
@@ -44,7 +57,7 @@ function ficDom(rootNode) {
   const readVNode = (r) => {
     const k = r.w();
     if (k === 0) return { k, text: r.s() };
-    if (k === 2) return { k, node: readVNode(r) };
+    if (k === 2) { const id = r.w(); return { k, id, node: readVNode(r) }; }
     const tag = r.s(), ns = r.s(), facts = readFacts(r), n = r.w(), kids = [];
     for (let j = 0; j < n; j++) kids.push(readVNode(r));
     return { k, tag, ns, facts, kids };
@@ -54,13 +67,14 @@ function ficDom(rootNode) {
     for (let j = 0; j < n; j++) {
       const type = r.w(), plen = r.w(), path = [];
       for (let q = 0; q < plen; q++) path.push(r.w());
-      const p = { $: type, path, data: undefined, domNode: undefined, eventNode: undefined };
+      const edepth = r.w();
+      const p = { $: type, path, edepth, data: undefined, domNode: undefined, eventNode: undefined };
       switch (type) {
         case 0: p.data = readVNode(r); break;
         case 1: p.data = readFacts(r); break;
         case 2: p.data = r.s(); break;
         case 3: p.data = readPatches(r, entries); break;
-        case 4: break;
+        case 4: p.data = r.w(); break;
         case 5: p.data = { length: r.w(), diff: r.w() }; break;
         case 6: { const length = r.w(), m = r.w(), kids = []; for (let q = 0; q < m; q++) kids.push(readVNode(r)); p.data = { length, kids }; break; }
         case 7: if (r.w()) { const entry = entries[r.w()]; p.data = { entry, patches: readPatches(r, entries) }; } break;
@@ -84,8 +98,8 @@ function ficDom(rootNode) {
     if (v.k === 0) return doc.createTextNode(v.text);
     if (v.k === 2) {
       let sub = v.node;
-      while (sub.k === 2) sub = sub.node;
-      const subEventRoot = { tagger: undefined, parent: eventNode };
+      while (sub.k === 2) sub = sub.node;                       // the program sends the nested taggers as one chain
+      const subEventRoot = newEventNode(v.id, eventNode);
       const domNode = render(sub, subEventRoot);
       domNode.elm_event_node_ref = subEventRoot;
       return domNode;
@@ -98,7 +112,7 @@ function ficDom(rootNode) {
   const applyFacts = (domNode, eventNode, facts) => {
     for (const f of facts) {
       switch (f.kind) {
-        case 0: applyEvent(domNode, eventNode, f.key, f.h); break;
+        case 0: applyEvent(domNode, eventNode, f.key, f.h, f.id); break;
         case 1: domNode.style[f.key] = f.v; break;
         case 2: ((f.key !== "value" && f.key !== "checked") || domNode[f.key] !== f.v) && (domNode[f.key] = f.v); break;
         case 3: f.v !== undefined ? domNode.setAttribute(f.key, f.v) : domNode.removeAttribute(f.key); break;
@@ -106,32 +120,117 @@ function ficDom(rootNode) {
       }
     }
   };
-  // _VirtualDom_applyEvents for one key; h: the Handler's constructor, 255 removed. The callback runs nothing until DOM-c.
-  const applyEvent = (domNode, eventNode, key, h) => {
+  // _VirtualDom_applyEvents for one key; h: the Handler's constructor, 255 removed; id: the handler's id
+  const applyEvent = (domNode, eventNode, key, h, id) => {
     const allCallbacks = domNode.elmFs || (domNode.elmFs = {});
     let oldCallback = allCallbacks[key];
     if (h === 255) {
       domNode.removeEventListener(key, oldCallback);
+      if (oldCallback) release(oldCallback.cell);
       allCallbacks[key] = undefined;
       return;
     }
     if (oldCallback) {
-      if (oldCallback.handler === h) return;
+      if (oldCallback.handler === h) {                         // oldCallback.__handler = newHandler
+        const old = oldCallback.cell.id;
+        oldCallback.cell.id = id;
+        if (old && host) host.release(old);
+        return;
+      }
       domNode.removeEventListener(key, oldCallback);
+      release(oldCallback.cell);
     }
-    oldCallback = function callback() {};
-    oldCallback.handler = h;
-    oldCallback.eventNode = eventNode;
+    oldCallback = makeCallback(eventNode, h, id);
     domNode.addEventListener(key, oldCallback, passiveSupported && { passive: h < 2 });
     allCallbacks[key] = oldCallback;
+  };
+  // _VirtualDom_makeCallback: the program decodes (and applies the mapAttribute functions), the listener stops or prevents, and
+  // the message goes up the eventNode chain's taggers to sendToApp (isSync: stopPropagation)
+  const makeCallback = (eventNode, h, id) => {
+    const callback = function (event) {
+      if (host === null) return;
+      const r = host.decode(callback.cell.id, event);
+      if (r <= 0) return;
+      const stop = (r & 2) !== 0;
+      if (stop) event.stopPropagation();
+      if (r & 4) event.preventDefault();
+      const chains = [];
+      let en = callback.eventNode;
+      while (en && en.tagger) { chains.push(en.tagger); en = en.parent; }
+      if (!en) return;                                         // Elm: a TypeError in the listener; the message is lost
+      host.send(chains, stop);
+    };
+    callback.handler = h;
+    callback.eventNode = eventNode;
+    callback.cell = { id };
+    if (registry) registry.register(callback, callback.cell);
+    return callback;
+  };
+
+  // ---- the event's snapshot (runtime/fic_vdom_event.h): the fields the decoders have read (a trie per event type, grown by the
+  // program's misses); an object of the host is partial: the key "\u0000" holds its path, a field it lacks is {"\u0000": null}.
+  // An array (or a FileList, as elm/json's _Json_isArray) is sent whole, and an object whose keys were asked for (keyValuePairs,
+  // dict, keys, value) with every enumerable key. Not as Elm: a function, a symbol, a bigint and undefined read as an absent
+  // field; NaN and the infinities as null.
+  const ABSENT = '{"\\u0000":null}', MARK = JSON.stringify("\u0000");
+  const isArr = (v) => Array.isArray(v) || (doc.defaultView.FileList !== undefined && v instanceof doc.defaultView.FileList);
+  const snap = (v, path, node) => {
+    switch (typeof v) {
+      case "string": return JSON.stringify(v);
+      case "number": return Number.isFinite(v) ? JSON.stringify(v) : "null";
+      case "boolean": return v ? "true" : "false";
+      case "object": break;
+      default: return ABSENT;
+    }
+    if (v === null) return "null";
+    const parts = [];
+    if (isArr(v)) {
+      for (let i = 0; i < v.length; i++) parts.push(snap(v[i], path.concat(i), node ? node.kids.get(i) : undefined));
+      return "[" + parts.join(",") + "]";
+    }
+    if (node && node.full) {
+      for (const k in v) {
+        let x;
+        try { x = v[k]; } catch (e) { continue; }
+        parts.push(JSON.stringify(k) + ":" + snap(x, path.concat(k), node.kids.get(k)));
+      }
+      return "{" + parts.join(",") + "}";
+    }
+    parts.push(MARK + ":" + JSON.stringify(path));
+    if (node) for (const [k, sub] of node.kids) {
+      if (typeof k !== "string") continue;
+      let has = false, x;
+      try { has = k in v; if (has) x = v[k]; } catch (e) { has = false; }
+      parts.push(JSON.stringify(k) + ":" + (has ? snap(x, path.concat(k), sub) : ABSENT));
+    }
+    return "{" + parts.join(",") + "}";
+  };
+  const newTrie = () => ({ kids: new Map(), full: false });
+  // a miss [path..., key] (key null: all the keys); true when the trie grew
+  const addPath = (trie, m) => {
+    let n = trie;
+    for (let i = 0; i < m.length - 1; i++) { let c = n.kids.get(m[i]); if (!c) { c = newTrie(); n.kids.set(m[i], c); } n = c; }
+    const last = m[m.length - 1];
+    if (last === null) { if (n.full) return false; n.full = true; return true; }
+    if (n.kids.has(last)) return false;
+    n.kids.set(last, newTrie());
+    return true;
   };
 
   // ---- patches (_VirtualDom_addDomNodes by paths, _VirtualDom_applyPatchesHelp, applyPatch, applyPatchReorder)
   const nodeAt = (path) => { let d = root; for (const j of path) d = d.childNodes[j]; return d; };
+  // the patch's eventNode, as _VirtualDom_addDomNodesHelp threads it: the program's, or the innermost tagger's DOM reference
+  const eventNodeOf = (p) => {
+    if (p.edepth === 0) return rootEventNode;
+    let d = root;
+    for (let j = 0; j < p.edepth - 1; j++) d = d.childNodes[p.path[j]];
+    return d.elm_event_node_ref;
+  };
   const locate = (patches) => {
     for (const p of patches) {
       if (p.$ === 3) { locate(p.data); continue; }                // Elm leaves a thunk patch's own domNode unset
       p.domNode = nodeAt(p.path);
+      p.eventNode = eventNodeOf(p);
       if (p.$ === 8) locate(p.data.patches);
       else if (p.$ === 7 && p.data) { p.data.entry.data = p.domNode; locate(p.data.patches); }
     }
@@ -151,8 +250,11 @@ function ficDom(rootNode) {
       case 2: domNode.replaceData(0, domNode.length, patch.data); return domNode;
       case 3: return applyPatchesHelp(domNode, patch.data);
       case 4:
-        if (domNode.elm_event_node_ref) domNode.elm_event_node_ref.tagger = patch.data;
-        else domNode.elm_event_node_ref = { tagger: patch.data, parent: patch.eventNode };
+        if (domNode.elm_event_node_ref) {
+          const ref = domNode.elm_event_node_ref, old = ref.cell.id;
+          ref.tagger = patch.data; ref.cell.id = patch.data;
+          if (old && host) host.release(old);
+        } else domNode.elm_event_node_ref = newEventNode(patch.data, patch.eventNode);
         return domNode;
       case 5: {
         const data = patch.data;
@@ -242,5 +344,10 @@ function ficDom(rootNode) {
       return out;
     },
     root: () => root,
+    // DOM-c
+    connect(h) { host = h; },
+    snapshot: (event, trie) => snap(event, [], trie),
+    newTrie,
+    addPath,
   };
 }

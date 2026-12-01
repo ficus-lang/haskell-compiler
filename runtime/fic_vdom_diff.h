@@ -16,19 +16,30 @@
    Buffer (one per frame, little endian 32 bit words, then the string bytes; a string is (offset, length) into the bytes):
      header  [magic 0x31424446 "FDB1", nwords]  then  [nentries, entry..., npatches, patch...]
      entry   [tag (0 INSERT, 1 MOVE, 2 REMOVE), hasIndex, index, (INSERT: vnode)]
-     patch   [kind, plen, path...] then by kind:
-       0 REDRAW vnode | 1 FACTS facts | 2 TEXT str | 3 THUNK [n, patch...] | 4 TAGGER [] | 5 REMOVE_LAST [length, diff]
+     patch   [kind, plen, path..., edepth] then by kind (edepth, DOM-c: 0 when the patch's eventNode is the program's own, else
+             k + 1 when it is the elm_event_node_ref of the node at the first k steps of path, the innermost tagger above it, as
+             _VirtualDom_addDomNodesHelp threads it):
+       0 REDRAW vnode | 1 FACTS facts | 2 TEXT str | 3 THUNK [n, patch...] | 4 TAGGER [chain id] | 5 REMOVE_LAST [length, diff]
        6 APPEND [length, n, vnode...] | 7 REMOVE [hasData, (entry, n, patch...)]
        8 REORDER [n, patch..., ninserts, (index, entry)..., hasEnd, nend, entry...] | 9 CUSTOM (never built)
-     vnode   [0, str] text | [1, tag, ns, facts, nkids, vnode...] element ("" ns: none) | [2, vnode] tagger (DOM-c: its functions)
-             a thunk is its node (forced)
+     vnode   [0, str] text | [1, tag, ns, facts, nkids, vnode...] element ("" ns: none) | [2, chain id, vnode] the nested taggers
+             (Elm's render collapses them; vnode is the first node below them that is not a tagger); a thunk is its node (forced)
      facts   [n, item...] in Elm's object order (a category's entries where the category is):
-       [0, key, h] event, h the Handler's constructor (0 Normal .. 3 Custom), 255 removed
+       [0, key, h, id] event, h the Handler's constructor (0 Normal .. 3 Custom) and id its handler id; [0, key, 255] removed
        [1, key, str] style | [2, key, vt, ...] property: vt 0 str, 1 number (two words, a double), 2 bool w, 3 null, 4 JSON str
        [3, key, has, (str)] attribute (has 0: removed) | [4, key, ns, has, (str)] namespaced attribute
    Frames: fic_browser_start draws once (Elm's makeAnimator draws at init); on WASM a step sets the wish for a frame
    (fic_wasm_frame_wanted) and the shim's requestAnimationFrame callback calls fic_wasm_frame (Elm's state machine is in the shim);
-   natively every step draws at once (FIC_DOM_TRACE=1 prints a line per frame on stderr). */
+   natively every step draws at once (FIC_DOM_TRACE=1 prints a line per frame on stderr).
+   DOM-c (runtime/fic_vdom_event.h, emitted after this file): handler ids and chain ids name objects that the id table keeps alive
+   until the shim releases them (as Elm's listeners and eventNode objects keep their handler and taggers); events equal by Elm's
+   _VirtualDom_equalEvents (decoders by _Json_equality) keep the listener and its old handler. */
+
+static uint32_t fic_vdev_fact_id(fic_ref fact);
+static uint32_t fic_vdev_chain_id(fic_ref tagger);
+static int fic_vdev_event_same(fic_ref x, fic_ref y);
+static void fic_vdev_frame_done(void);
+static void fic_vdev_stop(void);
 
 #define FIC_VDP_REDRAW 0
 #define FIC_VDP_FACTS 1
@@ -60,7 +71,7 @@ typedef struct fic_vdfitem { fic_ref key; int op; fic_ref val; fic_ref ns; int c
 typedef struct fic_vdflist { fic_vdfitem *a; int n, cap; int kind; } fic_vdflist;   /* kind: the category (FIC_VD_*), or -1 the top */
 
 struct fic_vdpatch {
-  int type; int32_t *path; int plen;
+  int type; int32_t *path; int plen; int tdepth;   /* tdepth: the length of the innermost tagger's path, -1: none (DOM-c) */
   fic_ref node;                         /* REDRAW: y; TEXT: the string */
   fic_ref kids; int64_t len, diff;      /* APPEND: y's kids from len; REMOVE_LAST: length, diff */
   fic_vdflist *facts;                   /* FACTS */
@@ -71,6 +82,7 @@ struct fic_vdpatch {
 
 typedef struct fic_vdframe {
   int32_t *path; int plen, pcap;        /* the path of the node being diffed */
+  int tdepth;                           /* DOM-c: the length of the path to the innermost tagger above it, -1 none */
   fic_vdentry **entries; int nentries, centries;
 } fic_vdframe;
 
@@ -87,6 +99,7 @@ static int32_t *fic_vdb_path_copy(fic_vdframe *f, int *plen) {
 static fic_vdpatch *fic_vdb_push(fic_vdframe *f, fic_vdplist *l, int type) {     /* _VirtualDom_pushPatch at the current path */
   fic_vdpatch *p = (fic_vdpatch *)fic_vdb_xalloc(sizeof(fic_vdpatch));
   p->type = type;
+  p->tdepth = f->tdepth;
   p->path = fic_vdb_path_copy(f, &p->plen);
   if (l->n == l->cap) { l->cap = l->cap ? 2 * l->cap : 8; l->a = (fic_vdpatch **)realloc(l->a, (size_t)l->cap * sizeof(fic_vdpatch *)); if (l->a == NULL) abort(); }
   l->a[l->n++] = p;
@@ -146,17 +159,14 @@ static int fic_vdb_json_same(fic_ref a, fic_ref b) {     /* a property's Json va
   default: return 0;
   }
 }
-/* _VirtualDom_equalEvents for DOM-b: the same Handler constructor and the same decoder (and, for a mapped event, the same functions);
-   Elm compares decoders structurally (DOM-c); only the listener's bookkeeping depends on it, never the DOM */
-static fic_ref fic_vdb_handler(fic_ref fact) { while (fact->nptr == 3) fact = FIC_VD_FACT(fact)->value; return FIC_VD_FACT(fact)->value; }
-static int fic_vdb_event_same(fic_ref x, fic_ref y) {
-  fic_ref hx, hy;
-  if (x == y) return 1;
-  if (x->nptr != y->nptr) return 0;
-  if (x->nptr == 3) return fic_vdb_same(FIC_VD_FACT(x)->tagger, FIC_VD_FACT(y)->tagger) && fic_vdb_event_same(FIC_VD_FACT(x)->value, FIC_VD_FACT(y)->value);
-  hx = FIC_VD_FACT(x)->value; hy = FIC_VD_FACT(y)->value;
-  return hx == hy || (hx->tag == hy->tag && ((fic_vdom_cell2 *)hx)->f0 == ((fic_vdom_cell2 *)hy)->f0);
+/* the Handler of an EVENT fact (under its mapAttribute facts; the overlay's on wraps it in an EVH) */
+static fic_ref fic_vdb_handler(fic_ref fact) {
+  fic_ref h;
+  while (fact->nptr == 3) fact = FIC_VD_FACT(fact)->value;
+  h = FIC_VD_FACT(fact)->value;
+  return h->tag == FIC_TAG_VD_EVH ? ((fic_vdom_evh *)h)->handler : h;
 }
+static int fic_vdb_event_same(fic_ref x, fic_ref y) { return fic_vdev_event_same(x, y); }   /* _VirtualDom_equalEvents (DOM-c) */
 
 /* ---- _VirtualDom_diffFacts ---- */
 static fic_vdflist *fic_vdb_flist(int kind) { fic_vdflist *l = (fic_vdflist *)fic_vdb_xalloc(sizeof(fic_vdflist)); l->kind = kind; return l; }
@@ -451,12 +461,14 @@ static void fic_vdb_diff(fic_vdframe *f, fic_ref x, fic_ref y, fic_vdplist *patc
     return; }
   case FIC_TAG_VD_TAGGER: {
     fic_ref xf[64], yf[64], xs, ys;
-    int nx = fic_vdb_tagger_chain(x, xf, 64, &xs), ny = fic_vdb_tagger_chain(y, yf, 64, &ys), nesting = nx > 1 || ny > 1, i, same = 1;
+    int nx = fic_vdb_tagger_chain(x, xf, 64, &xs), ny = fic_vdb_tagger_chain(y, yf, 64, &ys), nesting = nx > 1 || ny > 1, i, same = 1, td;
     if (nesting && nx != ny) { fic_vdb_push(f, patches, FIC_VDP_REDRAW)->node = y; return; }
     if (nx > 64) same = 0;
     for (i = 0; i < nx && i < 64 && same; i++) same = fic_vdb_same(xf[i], yf[i]);
-    if (!same) fic_vdb_push(f, patches, FIC_VDP_TAGGER);
+    if (!same) fic_vdb_push(f, patches, FIC_VDP_TAGGER)->node = y;
+    td = f->tdepth; f->tdepth = f->plen;              /* below the taggers: their DOM node's elm_event_node_ref */
     fic_vdb_diff(f, xs, ys, patches);
+    f->tdepth = td;
     return; }
   case FIC_TAG_VD_TEXT:
     if (!fic_vdb_streq(((fic_vdom_text_o *)x)->text, ((fic_vdom_text_o *)y)->text)) fic_vdb_push(f, patches, FIC_VDP_TEXT)->node = ((fic_vdom_text_o *)y)->text;
@@ -508,7 +520,9 @@ static int fic_vdb_handler_tag(fic_ref fact) { return (int)fic_vdb_handler(fact)
 static void fic_vdb_cat_item(fic_vdbuf *o, int kind, fic_ref key, fic_ref v, fic_ref ns, int op) {
   fic_vdb_w(o, (uint32_t)kind); fic_vdb_str(o, key);
   switch (kind) {
-  case FIC_VD_EVENT: fic_vdb_w(o, op == FIC_VDF_SET ? (uint32_t)fic_vdb_handler_tag(v) : 255u); break;
+  case FIC_VD_EVENT:
+    if (op == FIC_VDF_SET) { fic_vdb_w(o, (uint32_t)fic_vdb_handler_tag(v)); fic_vdb_w(o, fic_vdev_fact_id(v)); } else fic_vdb_w(o, 255u);
+    break;
   case FIC_VD_STYLE: if (op == FIC_VDF_SET) fic_vdb_str(o, v); else fic_vdb_cstr(o, ""); break;
   case FIC_VD_ATTR: fic_vdb_w(o, op == FIC_VDF_SET); if (op == FIC_VDF_SET) fic_vdb_str(o, v); break;
   default:                                              /* ATTR_NS */
@@ -559,7 +573,11 @@ static void fic_vdb_vnode(fic_vdbuf *o, fic_ref n) {
   while (n->tag == FIC_TAG_VD_THUNK) n = fic_vdom_force(n);
   switch (n->tag) {
   case FIC_TAG_VD_TEXT: fic_vdb_w(o, 0); fic_vdb_str(o, ((fic_vdom_text_o *)n)->text); break;
-  case FIC_TAG_VD_TAGGER: fic_vdb_w(o, 2); fic_vdb_vnode(o, ((fic_vdom_tagger *)n)->node); break;
+  case FIC_TAG_VD_TAGGER: {
+    fic_ref sub = n;
+    while (sub->tag == FIC_TAG_VD_TAGGER) sub = ((fic_vdom_tagger *)sub)->node;
+    fic_vdb_w(o, 2); fic_vdb_w(o, fic_vdev_chain_id(n)); fic_vdb_vnode(o, sub);
+    break; }
   default: {
     fic_vdom_node_o *e = FIC_VD_NODE(n);
     int64_t i, k = fic_ja_length(e->kids);
@@ -578,12 +596,13 @@ static void fic_vdb_patches(fic_vdbuf *o, fic_vdplist *l) {
     fic_vdb_kinds[p->type]++;
     fic_vdb_w(o, (uint32_t)p->type); fic_vdb_w(o, (uint32_t)p->plen);
     for (k = 0; k < p->plen; k++) fic_vdb_w(o, (uint32_t)p->path[k]);
+    fic_vdb_w(o, (uint32_t)(p->tdepth + 1));
     switch (p->type) {
     case FIC_VDP_REDRAW: fic_vdb_vnode(o, p->node); break;
     case FIC_VDP_FACTS: fic_vdb_facts_diff(o, p->facts); break;
     case FIC_VDP_TEXT: fic_vdb_str(o, p->node); break;
     case FIC_VDP_THUNK: fic_vdb_patches(o, &p->sub); break;
-    case FIC_VDP_TAGGER: break;
+    case FIC_VDP_TAGGER: fic_vdb_w(o, fic_vdev_chain_id(p->node)); break;
     case FIC_VDP_REMOVE_LAST: fic_vdb_w(o, (uint32_t)p->len); fic_vdb_w(o, (uint32_t)p->diff); break;
     case FIC_VDP_APPEND: {
       int64_t j, n = fic_ja_length(p->kids);
@@ -613,6 +632,7 @@ static uint8_t *fic_vdom_diff_buffer(fic_ref x, fic_ref y, size_t *len, int *npa
   uint8_t *out;
   int i;
   memset(&f, 0, sizeof f); memset(&o, 0, sizeof o);
+  f.tdepth = -1;
   fic_vdb_diff(&f, x, y, &top);
   fic_vdb_w(&o, 0x31424446u); fic_vdb_w(&o, 0);
   fic_vdb_w(&o, (uint32_t)f.nentries);
@@ -674,6 +694,7 @@ static fic_ref fic_vdb_virtual(const uint8_t *bytes, const uint32_t *w, size_t *
 static fic_ref fic_browser_view(void);                    /* the generated C: view of the model slot (owned result) */
 static fic_ref fic_browser_curr;                          /* the node drawn last (Elm's currNode) */
 static int fic_browser_wanted, fic_browser_frames;
+static int fic_browser_sync;                              /* DOM-c: the next step is Elm's stepper with isSync (stopPropagation) */
 
 #ifdef FIC_WASM_REACTOR
 __attribute__((import_module("ficus"), import_name("dom_patch"))) void fic_host_dom_patch(const uint8_t *p, size_t n);
@@ -683,6 +704,7 @@ static void fic_browser_host(const uint8_t *p, size_t n, int npatches) {
   const char *t = getenv("FIC_DOM_TRACE");
   (void)p;
   if (t != NULL && t[0] == '1') fprintf(stderr, "dom frame %d: %d patches, %lu bytes\n", fic_browser_frames, npatches, (unsigned long)n);
+  fic_vdev_frame_done();                                  /* DOM-c: no shim holds the buffer's ids */
 }
 #endif
 
@@ -705,10 +727,16 @@ static FIC_UNUSED void fic_browser_start(void) {
   }
   fic_browser_draw();
 }
+/* Elm's stepper: isSync (an event with stopPropagation, DOM-c) draws at once and turns a pending frame request into an extra one
+   (bit 2 of fic_wasm_frame_wanted), else the shim asks for a frame (bit 1) */
 static FIC_UNUSED void fic_browser_step(void) {
+  int sync = fic_browser_sync;
+  fic_browser_sync = 0;
 #ifdef FIC_WASM_REACTOR
-  fic_browser_wanted = 1;
+  if (sync) { fic_browser_draw(); fic_browser_wanted |= 2; }
+  else fic_browser_wanted |= 1;
 #else
+  (void)sync;
   fic_browser_draw();                                     /* no animation frames natively: every update draws */
 #endif
 }
@@ -721,6 +749,7 @@ static FIC_UNUSED void fic_browser_stop(void) {
             fic_vdb_kinds[7], fic_vdb_kinds[8], fic_vdb_lazy_hit, fic_vdb_lazy_miss, fic_vdb_moves);
 #endif
   if (fic_browser_curr != NULL) { FIC_RC_DROP(fic_browser_curr); fic_browser_curr = NULL; }
+  fic_vdev_stop();                                        /* DOM-c: the ids the shim still holds, a pending message */
 }
 
 #ifdef FIC_WASM_REACTOR
@@ -737,7 +766,8 @@ __attribute__((export_name("fic_wasm_dom_root"))) void fic_wasm_dom_root(const u
   fic_browser_curr = fic_vdb_virtual(p + 4 * nw, w, &i);
   free(w);
 }
-/* 1 when an update happened since the last call (the shim then asks for an animation frame, Elm's stepper) */
+/* what the steps since the last call asked of the shim's animator (Elm's stepper): bit 2 a synchronous draw happened (pending ->
+   extra request), bit 1 an update wants a frame; a synchronous draw always precedes the updates of the same call (DOM-c) */
 __attribute__((export_name("fic_wasm_frame_wanted"))) int fic_wasm_frame_wanted(void) { int r = fic_browser_wanted; fic_browser_wanted = 0; return r; }
 /* the animation frame: view, diff, and the patch import */
 __attribute__((export_name("fic_wasm_frame"))) void fic_wasm_frame(void) {

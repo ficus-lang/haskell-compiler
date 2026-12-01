@@ -99,10 +99,10 @@ vdomRuntime =
   $(embedFiles [ "runtime/fic_vdom.h" ])
 
 
--- DOM-b: the diff, the patch buffer and the frames of a browser program (after vdomRuntime)
+-- DOM-b: the diff, the patch buffer and the frames of a browser program (after vdomRuntime); DOM-c: its events
 vdomDiffRuntime :: String
 vdomDiffRuntime =
-  $(embedFiles [ "runtime/fic_vdom_diff.h" ])
+  $(embedFiles [ "runtime/fic_vdom_diff.h", "runtime/fic_vdom_event.h" ])
 
 
 -- the flat Vector (V1; needs only the prelude): emitted only by programs that use it

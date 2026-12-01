@@ -78,6 +78,7 @@ overlayId cid =
         -- DOM-b: the browser programs (overlay/FicOverlayBrowser.elm, Ficus.Mono.BrowserProgram)
         "elm/browser:Browser.sandbox" -> Just "author/project:FicOverlayBrowser.sandbox"
         "elm/browser:Browser.element" -> Just "author/project:FicOverlayBrowser.element"
+        "elm/virtual-dom:VirtualDom.on" -> Just "author/project:FicOverlayBrowser.on"     -- DOM-c: the events of browser programs
         _ | Just n <- List.stripPrefix "elm/json:Json.Encode." cid, n `elem` ["list", "array", "set", "object", "dict"] ->
               Just ("author/project:FicOverlayJson.encode" ++ capital n)
           | Just n <- List.stripPrefix "elm/json:Json.Decode." cid, n `elem` ["array", "keyValuePairs", "map3", "map4", "map5", "map6", "map7", "map8"] ->

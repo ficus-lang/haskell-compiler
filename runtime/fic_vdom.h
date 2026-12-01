@@ -22,6 +22,10 @@
      MAP     { keys, vals ; kind }                       a category of facts, the same order rule; vals: Strings (styles,
                                                          attributes), NSVALs, or the EVENT FACTs themselves
      NSVAL   { ns, value }
+     EVH     { handler, first, second, message, stop, prevent ; cmsg }   DOM-c: an event of a browser program (the overlay's `on`,
+                                                         overlay/FicOverlayBrowser.elm): the Handler and Elm functions that read its
+                                                         decoded value (Tuple.first and Tuple.second; the Custom record's fields),
+                                                         so C never needs those layouts; cmsg: the class code of msg
    Ownership: every kernel BORROWS its reference arguments (it counts what it keeps) except fic_vdom_lazy, which CONSUMES the
    arguments it stores (`b` then `o..` in Ficus.Mono.VDom); the results are owned. */
 
@@ -35,6 +39,7 @@
 #define FIC_TAG_VD_FACTS   0xFFA7u
 #define FIC_TAG_VD_MAP     0xFFA8u
 #define FIC_TAG_VD_NSVAL   0xFFA9u
+#define FIC_TAG_VD_EVH     0xFFAAu
 
 enum { FIC_VD_EVENT, FIC_VD_STYLE, FIC_VD_PROP, FIC_VD_ATTR, FIC_VD_ATTR_NS };
 #define FIC_VD_LAZY_MAX 8
@@ -48,6 +53,7 @@ typedef struct fic_vdom_fact { fic_hdr h; fic_ref key; fic_ref value; fic_ref ta
 typedef struct fic_vdom_facts { fic_hdr h; fic_ref keys; fic_ref vals; } fic_vdom_facts;
 typedef struct fic_vdom_map_o { fic_hdr h; fic_ref keys; fic_ref vals; uint8_t kind; } fic_vdom_map_o;
 typedef struct fic_vdom_nsval { fic_hdr h; fic_ref ns; fic_ref value; } fic_vdom_nsval;
+typedef struct fic_vdom_evh { fic_hdr h; fic_ref handler; fic_ref first; fic_ref second; fic_ref message; fic_ref stop; fic_ref prevent; char cmsg; } fic_vdom_evh;
 
 #define FIC_VD_REF_AT(T, f, k) FIC_STATIC_ASSERT(offsetof(T, f) == sizeof(fic_hdr) + (k) * sizeof(fic_ref), vd_##T##_##f)
 FIC_VD_REF_AT(fic_vdom_text_o, text, 0);
@@ -58,6 +64,7 @@ FIC_VD_REF_AT(fic_vdom_fact, tagger, 2);
 FIC_VD_REF_AT(fic_vdom_facts, vals, 1);
 FIC_VD_REF_AT(fic_vdom_map_o, vals, 1);
 FIC_VD_REF_AT(fic_vdom_nsval, value, 1);
+FIC_VD_REF_AT(fic_vdom_evh, prevent, 5);
 
 #define FIC_VD_NODE(r)  ((fic_vdom_node_o *)(r))
 #define FIC_VD_THUNK(r) ((fic_vdom_thunk *)(r))
@@ -307,8 +314,18 @@ static fic_ref fic_vdom_attribute_ns(fic_ref ns, fic_ref key, fic_ref value) {
   FIC_RC_DROP(&p->h);
   return f;
 }
-/* VirtualDom.on: the handler is stored (events run at DOM-c) */
+/* VirtualDom.on: the handler is stored (a static view runs no events) */
 static fic_ref fic_vdom_on(fic_ref key, fic_ref handler) { return fic_vdom_fact_new(FIC_VD_EVENT, key, handler); }
+/* DOM-c: the overlay's VirtualDom.on (FicOverlayBrowser.onEvent): the EVENT fact's value is an EVH; all borrowed */
+static fic_ref fic_vdom_on_ev(char cmsg, fic_ref key, fic_ref handler, fic_ref first, fic_ref second, fic_ref message, fic_ref stop, fic_ref prevent) {
+  fic_vdom_evh *e = (fic_vdom_evh *)fic_alloc(sizeof(fic_vdom_evh), FIC_TAG_VD_EVH, 6);
+  fic_ref f;
+  FIC_RC_DUP(handler); FIC_RC_DUP(first); FIC_RC_DUP(second); FIC_RC_DUP(message); FIC_RC_DUP(stop); FIC_RC_DUP(prevent);
+  e->handler = handler; e->first = first; e->second = second; e->message = message; e->stop = stop; e->prevent = prevent; e->cmsg = cmsg;
+  f = fic_vdom_fact_new(FIC_VD_EVENT, key, &e->h);
+  FIC_RC_DROP(&e->h);
+  return f;
+}
 /* VirtualDom.mapAttribute: an event gets the function (applied to the message when the event runs, DOM-c); any other fact is itself.
    A second mapping of an event composes: the new fact holds the function and, as its value, the mapped fact. */
 static fic_ref fic_vdom_map_attribute(char cin, char cout, fic_ref func, fic_ref attr) {

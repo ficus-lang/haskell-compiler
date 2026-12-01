@@ -455,6 +455,18 @@ stepperSection info (ud, sd) =
                           emit ("fic_app_step(" ++ m ++ ");")
                     emit "}"
                     emit ""
+              -- DOM-c: the events' sendToApp (runtime/fic_vdom_event.h), with or without effect managers; without them an empty
+              -- event loop, so that the WASM reactor parks fic_main there (runtime/fic_wasm_reactor.c) and the events find the model
+              when (isJustV (iView info) && not fx) $
+                do  emit "static void fic_sched_run(void) { }     /* DOM-c: a browser program without effects: the reactor parks here */"
+                    emit ""
+              when (isJustV (iView info)) $
+                do  emit "static void fic_browser_send(fic_word fic_w) {"
+                    indented $
+                      do  m <- adaptOwn (abiClass msgC) msgC ("fic_w" ++ wordSel msgC)
+                          emit ("fic_app_step(" ++ m ++ ");")
+                    emit "}"
+                    emit ""
         _ -> () <$ failWith "internal: the update or subscriptions of the program has an unexpected shape"
   where
     dropPaths c v = mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths c v)
@@ -528,7 +540,7 @@ stepperRest info ud host =
                       emit ("{ long fic_i; for (fic_i = 0; fic_i < (long)(FIC_STEP_TEST); fic_i++) fic_app_step((" ++ classType msgC ++ ")(FIC_STEP_TEST_MSG)); }")
                 else emit "#error \"FIC_STEP_TEST needs a message type of a scalar class\""
               emit "#endif"
-              when fx (emit "fic_sched_run();                         /* E2: the event loop, until no source is left */")
+              when (fx || isJustV (iView info)) (emit "fic_sched_run();                         /* E2: the event loop, until no source is left */")
               emit "#ifdef FIC_STATS"
               emit "fic_model_report();"
               emit "#endif"
@@ -2451,6 +2463,7 @@ portDecBody info t =
 vdomCall :: Info -> String -> Key -> [MExpr] -> Maybe (CG String)
 vdomCall info name key args
   | Just fn <- VDom.vdomCName name = Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " vs ++ ")") })
+  | name == VDom.onEventId = Just (do { vs <- atoms info args; return ("fic_vdom_on_ev(" ++ List.intercalate ", " (codeAt 0 : vs) ++ ")") })     -- DOM-c
   | Just (Right fn) <- VDom.vdomCodes name =
       Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " (codeAt 0 : codeAt 1 : vs) ++ ")") })
   | Just (Left n) <- VDom.vdomCodes name, f : xs <- args, length xs == n =

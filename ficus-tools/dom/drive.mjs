@@ -4,7 +4,13 @@
 // equal.
 //   node drive.mjs elm  <elm.js> <Module.Name> <script.json>
 //   node drive.mjs wasm <x.mjs> <x.wasm> <script.json> [stop]       (stop: app.stop() at the end; its stderr report goes to stderr)
-// script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...] }
+// script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
+//                "events": [[ms, "type", "selector", { options }], ...] }
+// DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
+// of class options.class (default Event; MouseEvent, KeyboardEvent, InputEvent, FocusEvent, ...) with init {bubbles: true,
+// cancelable: true, ...options.init} is dispatched on it; the output gets [ms, "event", type, selector, defaultPrevented, reached],
+// reached: whether it bubbled to the document. A missing element is [ms, "event", type, selector, "missing"]. Every snapshot also
+// lists the value (checked for a checkbox or a radio button) of each input, textarea and select, which innerHTML does not show.
 // The clock: setTimeout, setInterval, requestAnimationFrame (frames every 16 ms), Date.now and performance.now all read one
 // virtual time; the earliest event runs next (ties: timers before a frame, then in the order they were set). Delays follow node's
 // rule (outside [1, 2^31-1] ms is 1 ms, else truncated), as Elm under node and the C scheduler (runtime/fic_sched.h) do.
@@ -43,7 +49,26 @@ const dom = new JSDOM('<!DOCTYPE html><html><head></head><body><div id="root"></
 const w = dom.window;
 install(w);
 const snaps = [], outs = [];
-const snap = () => { const h = w.document.body.innerHTML; if (snaps.length === 0 || snaps[snaps.length - 1][1] !== h) snaps.push([now, h]); };
+const controls = () => [...w.document.querySelectorAll("input, textarea, select")].map((e) => (e.type === "checkbox" || e.type === "radio" ? e.checked : e.value));
+const snap = () => {
+  const h = w.document.body.innerHTML + " " + JSON.stringify(controls());
+  if (snaps.length === 0 || snaps[snaps.length - 1][1] !== h) snaps.push([now, h]);
+};
+let reached = 0;
+const fire = (type, selector, opts) => {
+  const el = w.document.querySelector(selector);
+  if (el === null) { outs.push([now, "event", type, selector, "missing"]); return; }
+  for (const [k, v] of Object.entries(opts.set || {})) el[k] = v;
+  const Cls = w[opts.class || "Event"];
+  const ev = new Cls(type, { bubbles: true, cancelable: true, ...(opts.init || {}) });
+  reached = 0;
+  const onDoc = () => { reached++; };
+  w.document.addEventListener(type, onDoc);
+  el.dispatchEvent(ev);
+  w.document.removeEventListener(type, onDoc);
+  outs.push([now, "event", type, selector, ev.defaultPrevented, reached > 0]);
+  snap();
+};
 const flush = () => new Promise((r) => setImmediate(r));
 
 let app;
@@ -63,6 +88,7 @@ if (mode === "elm") {
 for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));
 snap();
 for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);
+for (const [at, type, selector, opts] of script.events || []) clock.setTimeout(() => fire(type, selector, opts || {}), at);
 
 const until = script.until ?? 2000;
 for (;;) {
