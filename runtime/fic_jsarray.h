@@ -139,14 +139,8 @@ static fic_word fic_ja_foldr(fic_ref f, unsigned fmask, fic_word acc, fic_ref a)
   return acc;
 }
 
-/* map: f is a -> b, fmask bit 0 set when a is a reference; tag is the tag of the result. W4b: always inlined on WASM, where
-   clang's wasm32 cost model leaves it a call (9% of n-body under wasmtime); native clang inlines it already. */
-#if defined(__wasm__) && defined(__GNUC__)
-#  define FIC_JA_MAP_FN static inline __attribute__((always_inline))
-#else
-#  define FIC_JA_MAP_FN static
-#endif
-FIC_JA_MAP_FN fic_ref fic_ja_map(uint16_t tag, fic_ref f, unsigned fmask, fic_ref a) {
+/* map: f is a -> b, fmask bit 0 set when a is a reference; tag is the tag of the result */
+static fic_ref fic_ja_map(uint16_t tag, fic_ref f, unsigned fmask, fic_ref a) {
   int64_t i, n = FIC_VEC(a)->len;
   fic_ref r = fic_ja_new(n, tag);
   for (i = 0; i < n; i++) { if (fmask & 1u) FIC_RC_DUP(fic_ja_data(a)[i].p); fic_ja_data(r)[i] = fic_ap1(f, fmask, fic_ja_data(a)[i]); }
