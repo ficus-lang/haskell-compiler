@@ -1,0 +1,21 @@
+module Main exposing (main)
+
+{-| IO-c: Cli.program ends while a read waits (stdin open): the program exits at once, the token is cancelled, live 0 -}
+
+import Cli
+import Clock
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn Console.readLine
+            |> Task.andThen (\_ -> Process.sleep 30)
+            |> Task.andThen (\_ -> Console.printLine "bye")
+            |> Task.map (\_ -> 3)
+        )

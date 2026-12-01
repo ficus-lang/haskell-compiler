@@ -28,7 +28,7 @@ import qualified Elm.Details as Details
 import qualified Ficus.CorePackages as CorePackages
 import qualified Ficus.Flags as Flags
 import qualified Ficus.Mono.CGen as CGen
-import qualified Ficus.Mono.ExternAsync as ExternAsync
+import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.Facts as Facts
 import qualified Ficus.Mono.Ir as Mono
 import qualified Ficus.Mono.Members as MonoMembers
@@ -334,7 +334,7 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                                     _ -> return ()
                                   case CGen.generateWith order rcMode program' of
                                     Left errs -> failWith errs
-                                    Right text | wasm, Just why <- ExternAsync.wasmRefusal text -> failWith [why]     -- FFI-e2
+                                    Right text | wasm, Just why <- Stdin.wasmRefusal text -> failWith [why]     -- FFI-e2; IO-c: Console reads
                                     Right text ->
                                       do  case maybeExe of
                                             Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)
@@ -417,6 +417,7 @@ writeOverlay root =
       let usesBytes = "\"elm/bytes\"" `List.isInfixOf` jsonText
       let usesRegex = "\"elm/regex\"" `List.isInfixOf` jsonText
       writeFile (dir FP.</> "FileSystem.fic") (FsOverlay.fileSystemSource usesBytes usesTime)     -- IO-d: Bytes and Time.Posix parts as listed
+      writeFile (dir FP.</> "Console.fic") (Stdin.consoleSource usesBytes)     -- IO-c: readChunk and readAllBytes as listed
       let optional used name source =
             do  let f = dir FP.</> name
                 if used
@@ -450,7 +451,9 @@ writeJsOverlays root =
       hasJson <- Dir.doesFileExist (R.elm_json root)
       jsonText <- if hasJson then readFileStrict (R.elm_json root) else return ""
       let fsText = FsOverlay.fileSystemSource ("\"elm/bytes\"" `List.isInfixOf` jsonText) ("\"elm/time\"" `List.isInfixOf` jsonText)
-      mapM_ (\o -> writeIfChanged dir (if JsO.joModule o == "FileSystem" then o { JsO.joSource = fsText } else o)) JsO.jsOverlays     -- IO-d
+      let conText = Stdin.consoleSource ("\"elm/bytes\"" `List.isInfixOf` jsonText)     -- IO-c
+          srcOf o = case JsO.joModule o of { "FileSystem" -> o { JsO.joSource = fsText }; "Console" -> o { JsO.joSource = conText }; _ -> o }
+      mapM_ (\o -> writeIfChanged dir (srcOf o)) JsO.jsOverlays     -- IO-d
       Flags.setExtraSrcDir (Just dir)
       return []
   where

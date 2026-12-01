@@ -1,0 +1,1 @@
+{"stdin": {"text": "abcdef\nline2\r\nrest of\ninput"}, "deps": ["elm/bytes@1.0.8"], "exit": 1}

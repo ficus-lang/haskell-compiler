@@ -36,6 +36,8 @@ import System.IO.Unsafe (unsafePerformIO)
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternAsync as ExternAsync
+import qualified Ficus.Mono.Loop as Loop
+import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.FileSystem as FileSystem
@@ -186,13 +188,16 @@ generateWith order rcMode program =
               schedText2 = if WebMisc.bodyUsesEndian body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchSched schedText1) else schedText1
               schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
-              schedText = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText3) else schedText3
+              -- IO-c: the poll wait of runtime/fic_loop.h (asynchronous extern tasks, the runner's stdin lines)
+              usesLoopRt = Loop.usesLoop body
+              schedText4 = if usesLoopRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Loop.patchSched schedText3) else schedText3
+              schedText = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText4) else schedText4
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then ffiVecRuntime ++ "\n" else "")     -- FFI-b
-                    ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body then FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
+                    ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
                     ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
@@ -215,16 +220,18 @@ generateWith order rcMode program =
                     -- runtime/fic_ports.h, so it is skipped; fic_sched.h itself is unchanged, and so is the C of every other program
                     ++ ExternTask.runtimeBefore body usesPorts     -- FFI-e1
                     ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
+                    ++ (if usesSched && usesLoopRt then Loop.loopRuntime ++ "\n" else "")     -- IO-c
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
                                           ++ (if hostUsed body then hostRuntime ++ "\n" else "")     -- W2b: the host binding
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
-                    ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
+                    ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()", "fic_runner_input()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
                     ++ ExternAsync.runtimePre body                 -- FFI-e2
                     ++ ExternTask.runtimeAfterWith (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
                     ++ ExternAsync.runtimeAfter body               -- FFI-e2
+                    ++ (if Stdin.bodyUsesStdin body then Stdin.stdinRuntime ++ "\n" else "")     -- IO-c: Console's reads
                     ++ "\n" ++ body)
         errs -> Left errs
 
@@ -265,7 +272,7 @@ program' info root clones =
       -- the runner (or the host's FIC_HOST_MAIN); every other program keeps the text it had
       let flagsT = workerFlags info root
           host = hasPorts info || flagsT /= Nothing
-          runner = host && Io.runnerUsed (flagsT /= Nothing) (outPorts info)     -- IO-b: the runner's conventions (runtime/fic_runner.h)
+          runner = host && (Io.runnerUsed (flagsT /= Nothing) (outPorts info) || Stdin.runnerInputUsed (inPorts info))     -- IO-b, IO-c: the runner's conventions (runtime/fic_runner.h)
           ioUsed = Io.usesIo clones || runner        -- IO-a (runtime/fic_io.h)
       case (initFn, step) of
         (Just d, Just (ud, _)) | host -> appStart info d ud flagsT
@@ -591,6 +598,7 @@ hostMain info ud flagsT runner =
       emit ("if (fic_app_start(" ++ (if flagsT == Nothing then "NULL" else if runner then "fic_runner_flags()" else "fic_flags_env()") ++ ") != FIC_OK) { fflush(stdout); fprintf(stderr, \"%s\\n\", fic_port_error()); return 1; }")
       when (hasPorts info) (emit "fic_runner_start();                      /* E3a: the test runner: a printer on each outgoing port, then FIC_PORTS_IN */")
       when (runner && "exit" `elem` outPorts info) (emit "fic_runner_exit_port();                  /* IO-b: `port exit` ends the program (fic_runner.h) */")
+      when (runner && Stdin.runnerInputUsed (inPorts info)) (emit "fic_runner_input();                      /* IO-c: stdin lines on `port input` (fic_runner.h) */")
       emit "#endif"
       stepperRest info ud True
 
@@ -598,6 +606,11 @@ hostMain info ud flagsT runner =
 -- | IO-b: the names of the outgoing ports
 outPorts :: Info -> [String]
 outPorts info = [ n | SPort True n _ <- iMgrs info ]
+
+
+-- | IO-c: the names of the incoming ports
+inPorts :: Info -> [String]
+inPorts info = [ n | SPort False n _ <- iMgrs info ]
 
 
 hasPorts :: Info -> Bool
