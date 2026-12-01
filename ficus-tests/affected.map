@@ -1,0 +1,93 @@
+# affected.map -- which gate steps a changed file can affect (GATES-speed2; read by ficus-tests/affected.py, used by
+# `gates.sh --affected [BASE]` and the `affected` step of nq/submit.sh).
+#
+#   PATTERN... : STEP...        a changed file takes the steps of the FIRST line with a pattern that matches its path
+#   @group = STEP...            a named set of steps (use it as @group)
+# Patterns are relative to the repository: '*' within one path part, '**' any number of parts. Steps: names of gates.sh steps,
+# '-' none, '*' every step, '-name' removes a step (after '*'). Names that gates.sh does not have are ignored (a step of another
+# branch). A file that no line matches gives every step; so does '*'. `summary` is added when any step is chosen.
+# Built from the step comments of gates.sh and the paths each harness reads (2026-11-30). Rule: a change under runtime/ or to the
+# runner (gates.sh, its helpers, nq/) always includes effects-e2 and effects-e3.
+
+@jsonly  = jsid jsc-identity elmdiff
+@c       = * -jsid -jsc-identity -elmdiff -types -wasm-bench -suite
+@jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench
+@js      = @jsrt @jsonly elmmode listamb
+@runner  = runtime effects-e2 effects-e3
+@prog    = examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
+@safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
+
+# no step: documentation and files no harness reads
+docs/** **/*.md LICENSE hints/** installers/** rename/** : -
+.gitignore **/.gitignore : -
+
+# the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
+runtime/*.js : @jsrt
+runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
+runtime/** : @c
+
+# the compiler: JavaScript code generation only, else everything
+compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Ficus/Js*.hs : @js
+compiler/** builder/** terminal/** reactor/** worker/** core-packages/** overlay/** elm.cabal cabal.* : *
+
+# the acceptance suite of targets/
+targets/** : suite
+
+# the runner and its helpers (GATES-speed): a smoke of the runner, plus the harnesses each helper changes
+nq/** ficus-tests/gates.sh ficus-tests/gatelock.sh ficus-tests/gateverdict.py ficus-tests/gateverdict_test.sh ficus-tests/affected.py ficus-tests/affected.map : @runner
+ficus-tests/gatecache.py ficus-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
+ficus-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
+ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0
+ficus-tests/safepath.* ficus-tools/safe/** : @safe
+ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports
+
+# one harness, its step(s)
+ficus-tests/attach/** : attach attach-wasm
+ficus-tests/jsc/attach_js.py : attach jsc
+ficus-tests/jsc/** : jsc jsc-resolve jsc-identity
+ficus-tests/derive/** : derive
+ficus-tests/p1/** : p1
+ficus-tests/ffi/** : ffi
+ficus-tests/io/** : io
+ficus-tests/listamb/** : listamb
+ficus-tests/elmmode/** : elmmode
+ficus-tests/dx0/** : dx0
+ficus-tests/sized/** : sized-fuzz
+ficus-tests/stringdiff.py : stringdiff
+ficus-tests/jsid.sh ficus-tests/jsid/** : jsid
+ficus-tests/examples.py ficus-tests/expected/** ficus-tests/rejects.py ficus-tests/kernel_sigs.py ficus-tests/float_format.py : examples ex-dropall ex-rcsan
+ficus-tests/fbip_check.py ficus-tests/fbip/** : fbip examples ex-dropall ex-rcsan rcfaults rcfaults-big
+ficus-tests/effects_e2.py : effects-e2
+ficus-tests/effects2/** : effects-e2 t1a e1p-identity a3b-identity e2review jsc
+ficus-tests/effects_e3.py : effects-e3
+ficus-tests/effects3/** : effects-e3 t1a e2review
+ficus-tests/t1a/** : t1a
+ficus-tests/e1_review.py : e1review
+ficus-tests/effects_e1.py : effects-e1
+ficus-tests/effects/** : effects-e1 e1review a3b-identity e1p-identity rcfaults rcfaults-big
+ficus-tests/e1p_measure.py : e1p
+ficus-tests/e1p/** : e1p e1p-identity a3b-identity rcfaults rcfaults-big
+ficus-tests/e1p_review.py ficus-tests/e1pr/** : e1pr
+ficus-tests/e1p_identity.py : e1p-identity
+ficus-tests/a3b_identity.py : a3b-identity
+ficus-tests/e2_review.py ficus-tests/e2review/** : e2review t1a
+ficus-tests/rccheck_faults.py : rcfaults rcfaults-big
+ficus-tests/rc_gate.py ficus-tests/fannkuch/** ficus-tests/fic/** : rcgate-san
+ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san
+ficus-tests/typed_check.py : typed
+ficus-tests/libsuite.sh ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
+
+# the test programs of examples.py (ficus-tests/expected/NAME.*) and rccheck_faults.py; some are also read by other harnesses
+ficus-tests/acc/** ficus-tests/arr/** ficus-tests/bits/** ficus-tests/clo/** ficus-tests/clos/** ficus-tests/comp/** : @prog
+ficus-tests/consts/** ficus-tests/consts64/** ficus-tests/dbg/** ficus-tests/dict/** ficus-tests/eqcmp/** ficus-tests/eqfun/** : @prog
+ficus-tests/evo/** ficus-tests/fib/** ficus-tests/groups/** ficus-tests/grow1/** ficus-tests/grow2/** ficus-tests/grow3/** : @prog
+ficus-tests/indirectbytes/** ficus-tests/indirectjson/** ficus-tests/indirectregex/** ficus-tests/init/** ficus-tests/init2/** : @prog
+ficus-tests/initlazy/** ficus-tests/inl/** ficus-tests/jsondeep/** ficus-tests/jsondeep1m/** ficus-tests/known*/** : @prog
+ficus-tests/letnum/** ficus-tests/letop/** ficus-tests/letunused/** ficus-tests/lists/** ficus-tests/lit/** ficus-tests/log/** : @prog
+ficus-tests/marks/** ficus-tests/nan/** ficus-tests/num/** ficus-tests/order/** ficus-tests/ovl/** ficus-tests/parse/** : @prog
+ficus-tests/poly/** ficus-tests/poly3a/** ficus-tests/rand/** ficus-tests/rec/** ficus-tests/recfn/** ficus-tests/regexex/** : @prog
+ficus-tests/reuse/** ficus-tests/rows/** ficus-tests/silly/** ficus-tests/str/** ficus-tests/str2/** ficus-tests/synt/** : @prog
+ficus-tests/unres/** ficus-tests/upd/** ficus-tests/vec/** ficus-tests/vecdiff/** ficus-tests/vecorder/** ficus-tests/vecself/** : @prog
+
+# review and benchmark directories that no gate step reads
+ficus-tests/a3br/** ficus-tests/a4br/** ficus-tests/e3ar/** ficus-tests/e3cr/** ficus-tests/t1ar/** ficus-tools/*.py ficus-tools/*.sh : -

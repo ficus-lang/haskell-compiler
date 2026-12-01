@@ -7,6 +7,8 @@ set -u
 W=$(cd "$(dirname "$0")/../../.." && pwd)
 bin() { case $1 in /*) echo "$1";; */*) realpath "$1";; *) echo "$W/bin/$1";; esac; }
 B=$(bin "${BIN:-elmficDX0}"); R=$(bin "${REF:-elmficR1}")
+TD=$(cd "$(dirname "$0")/.." && pwd)     # ficus-tests (identity_expect.py)
+RN=$(basename "$R"); [ "$RN" = ficus ] && RN="merge base $(basename "$(dirname "$R")" | cut -c1-8)"    # GATES-identity: idref.py's build
 S=$(mktemp -d "${S:-${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}}/dx0.XXXXXX")
 trap '[ -n "${KEEP:-}" ] || rm -rf "$S"' EXIT
 mkdir -p "$S/pbin" "$S/home"; ln -sf "$B" "$S/pbin/ficus"
@@ -16,6 +18,9 @@ unset FIC_FLAGS FIC_FLAGS_FILE ELM_HOME
 n=0; bad=0
 case "$(clang -dumpmachine 2>/dev/null)" in *wasm32*) echo "FAIL clang targets wasm32: put the native clang first in PATH"; exit 2;; esac     # W1: a wasi-sdk early in PATH
 check() { n=$((n+1)); if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=$((bad+1)); fi; }
+# GATES-identity: a check against REF; a difference listed in ficus-tests/identity-expect.txt (PROGRAM MODE) passes, saying so
+idcheck() { n=$((n+1)); if eval "$4"; then echo "ok   $1"; elif why=$(python3 "$TD/identity_expect.py" has "$2" "$3"); then echo "ok   $1 (listed: $why)"
+  else echo "FAIL $1"; bad=$((bad+1)); fi; }
 
 # 1. init: Elm's elm.json, src/Main.fic, .gitignore
 P=$S/proj; mkdir -p "$P"; cd "$P"
@@ -32,7 +37,7 @@ cp -r "$P" "$S/projref"
 ficus make src/Main.fic --output=main.html > "$S/html.txt" 2>&1
 check "make src/Main.fic --output=main.html" '[ -s main.html ]'
 (cd "$S/projref" && "$R" make src/Main.fic --output=main.html > /dev/null 2>&1)
-check "HTML equal to $(basename "$R")" 'cmp -s main.html "$S/projref/main.html"'
+idcheck "HTML equal to $RN" counter html 'cmp -s main.html "$S/projref/main.html"'
 
 # 3. a native program: make --output=NAME, its output; the same as REF's .c built by hand (the audit's recipe); --output=x.c as before
 cat > src/Hello.fic <<'EOF'
@@ -57,10 +62,10 @@ check "make --output=hello reports the executable" 'grep -q "> hello" "$S/native
 check "C kept at elm-stuff/ficus-native/hello.c" '[ -s elm-stuff/ficus-native/hello.c ]'
 check "hello prints" '[ "$(FIC_FLAGS="[\"a\"]" ./hello)" = "Hello from Ficus! a" ]'
 (cd "$S/projref" && "$R" make src/Hello.fic --output=r.c > /dev/null 2>&1 && gcc -std=c99 -O2 -ffp-contract=off -w r.c -o r -lm)
-check "hello output equal to $(basename "$R") .c + gcc" '[ "$(FIC_FLAGS="[\"a\"]" ./hello)" = "$(cd "$S/projref" && FIC_FLAGS="[\"a\"]" ./r)" ]'
+idcheck "hello output equal to $RN .c + gcc" hello run '[ "$(FIC_FLAGS="[\"a\"]" ./hello)" = "$(cd "$S/projref" && FIC_FLAGS="[\"a\"]" ./r)" ]'
 ficus make src/Hello.fic --output=h.c > /dev/null 2>&1
 (cd "$S/projref" && "$R" make src/Hello.fic --output=h.c > /dev/null 2>&1)
-check "--output=x.c equal to $(basename "$R")" 'cmp -s h.c "$S/projref/h.c"'
+idcheck "--output=x.c equal to $RN" hello c 'cmp -s h.c "$S/projref/h.c"'
 ficus make src/Hello.fic --output=hellodbg --debug > /dev/null 2>&1
 check "--debug builds with debug information" 'file hellodbg | grep -q "with debug_info"'
 

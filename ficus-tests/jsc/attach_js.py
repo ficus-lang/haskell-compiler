@@ -16,6 +16,7 @@ ATTACH = os.path.join(HERE, "..", "attach")
 sys.path.insert(0, ATTACH)
 import attach  # noqa: E402  (elm_json, run, mkhome)
 import mkhome  # noqa: E402
+import workerhome  # noqa: E402  GATES-speed: one ELM_HOME per worker thread
 
 TITLE_RE = re.compile(r"-- ([A-Z][A-Z0-9 '\-/]+?) -{10,}")
 
@@ -113,10 +114,11 @@ def main():
     if a.only: ids = [i for i in ids if i in a.only.split(",")]
     home = tempfile.mkdtemp(prefix="attachjs-home-")
     mkhome.make(home)
+    wh = workerhome.Homes(home)
     counts = {}; bad = []
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
-            futs = {i: ex.submit(one, i, elm, home) for i in ids}
+            futs = {i: ex.submit(wh.wrap(one), i, elm, home) for i in ids}
             for i in ids:
                 status, note = futs[i].result()
                 r = reason_of(i)
@@ -127,6 +129,7 @@ def main():
                 if a.all or status not in ("SAME", "KNOWN"):
                     print("%-12s %-30s %s" % (status, i, note[:600]))
     finally:
+        wh.cleanup()
         shutil.rmtree(home, ignore_errors=True)
     print("attach_js: %d RUN c cases, %d same, %d known, %d js-refused, %d differ, %d listed-same%s"
           % (len(ids), counts.get("SAME", 0), counts.get("KNOWN", 0), counts.get("JS-REFUSED", 0), counts.get("DIFF", 0),

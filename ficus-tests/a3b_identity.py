@@ -5,9 +5,13 @@
 
 Programs: the 16 of ficus-tests/runall/suite.json (13 distinct sources); with --more also ficus-tests/{e1p,effects,effects2}/src/*.fic.
 Each is compiled with --rc and with --no-rc by both binaries, each compile in a fresh copy of the program's project (no elm-stuff shared).
-Prints one line per program and mode; exit 1 when any C text differs."""
+Prints one line per program and mode; exit 1 when any C text differs.
+GATES-identity: a difference listed in ficus-tests/identity-expect.txt (PROGRAM MODE REASON: an intended difference of the branch
+against its merge base) is printed as "listed" and not counted."""
 import argparse, glob, json, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import identity_expect
 
 
 def programs(more):
@@ -50,7 +54,8 @@ def main():
     ap.add_argument("--more", action="store_true")
     a = ap.parse_args()
     elm, ref = os.path.abspath(a.elm), os.path.abspath(a.ref)
-    bad = n = 0
+    bad = n = nlisted = 0
+    expect = identity_expect.load()
     for name, src in programs(a.more):
         for mode in ("--no-rc", "--rc"):
             x, ex = compile_c(elm, src, mode, a.elm_home)
@@ -58,11 +63,13 @@ def main():
             n += 1
             if x is None or y is None:
                 print("ERROR     %-28s %s  %s" % (name, mode, ex or ey)); bad += 1
+            elif x != y and identity_expect.listed(name, mode, expect):
+                print("listed    %-28s %s  (%s)" % (name, mode, identity_expect.listed(name, mode, expect))); nlisted += 1
             elif x != y:
                 print("DIFFERENT %-28s %s" % (name, mode)); bad += 1
             else:
                 print("identical %-28s %s" % (name, mode))
-    print("%d compiles compared, %d differ" % (n, bad))
+    print("%d compiles compared, %d differ%s" % (n, bad, " (%d listed in identity-expect.txt)" % nlisted if nlisted else ""))
     return 1 if bad else 0
 
 

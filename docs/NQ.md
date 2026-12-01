@@ -5,7 +5,14 @@ finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (bi
 
 **Submit.** `[BIN=elmficX] [MINFREE_GB=8] nq/submit.sh NAME WORKTREE COMMIT STEP...` writes
 `nq/jobs/<timestamp>-NAME.job` (shell key=value). Refused when HEAD is not COMMIT, tracked files are changed
-(untracked files are allowed), a step is unknown, or NAME is already pending. A STEP is
+(untracked files are allowed), a step is unknown, or NAME is already pending for another branch. A pending job of the
+same branch (of the same worktree when HEAD is detached), whatever its name, is replaced: it is moved to `nq/replaced/` and
+submit says so (GATES-speed2; it would go stale or test an older commit). A STEP is
+
+- `affected` (GATES-speed2): the gate steps that the files COMMIT changed since its merge base with ficus can affect, by
+  `ficus-tests/affected.map` (path pattern -> steps; an unmapped file gives every step); submit prints the list it chose and
+  writes those steps into the job (none and no other step: nothing is queued). `gates.sh --affected [BASE]` does the same
+  for a run by hand;
 
 - `build`: `cabal -j1 build exe:ficus --ghc-options="+RTS -M6g -RTS"` in the worktree (`exe:elm` in a worktree from before DX0: run.sh reads elm.cabal) (GHC itself runs -j1, no `-j`
   in elm.cabal); writes only the ignored `dist-newstyle`; the binary is copied to `nq/bin` and used by later gate steps;
@@ -14,9 +21,12 @@ finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (bi
   with only those steps, its lock lines removed and W, R, B fixed;
 - `run:FILE`: `sh FILE` in the worktree; passes on exit 0.
 
-**Run.** `nq/run.sh [--until HH:MM] [--once]` runs pending jobs in name order. Per job: wait until MemAvailable
->= MINFREE_GB, take the gate lock (the same file as gates.sh: `${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock`, so
-start it from a shell with the sessions' CLAUDE_CODE_TMPDIR), check HEAD and the tree
+**Run.** `[NQ_JOBS=3] nq/run.sh [--until HH:MM] [--once]` runs pending jobs in name order, up to NQ_JOBS at once
+(GATES-speed; a started job moves to `running/`). Per job: wait until MemAvailable >= MINFREE_GB; when the worktree's
+gates.sh uses `ficus-tests/gatelock.sh`, every step takes its own lock (heavy steps exclusive, others shared, at most 4,
+8 GB available; `build` shared, `run:FILE` exclusive; docs/GATES-SPEED.md), else the whole job takes the gate lock
+exclusively as before (the same file: `${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock`, so start it from a shell with
+the sessions' CLAUDE_CODE_TMPDIR); check HEAD and the tree
 again (else `stale`), run every step, write the summary, move the job. Without `--until` it stops when the queue is
 empty; with it, it waits for later submissions and starts no job after HH:MM. `--once` runs one job.
 

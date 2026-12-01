@@ -143,7 +143,10 @@ def main():
         report(p.returncode == 0, "O6: the same module as .fic compiles (%s)" % out_name, (p.stdout + p.stderr).decode()[-400:])
 
     if not a.no_identity and a.ref:
-        same = diff = 0
+        same = diff = nlisted = 0
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import identity_expect      # GATES-identity: intended differences of the branch (ficus-tests/identity-expect.txt)
+        expect = identity_expect.load()
         for d in IDENTITY_DIRS:
             pd = os.path.join(tmp, "id-" + d); shutil.copytree(os.path.join(TESTS_DIR, d), pd, ignore=shutil.ignore_patterns("elm-stuff"))
             for f in sorted(glob.glob(os.path.join(pd, "src", "*.fic"))):
@@ -158,8 +161,12 @@ def main():
                     texts[0] = r1_names(texts[0])
                     if texts[0] == texts[1] and not texts[0].startswith("COMPILE FAILED"): same += 1
                     elif texts[0] == texts[1]: same += 1; print("note %s/%s %s: both refuse (same message)" % (d, m, flag))
+                    elif identity_expect.listed("%s/%s" % (d, m), flag, expect):
+                        nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))
-        report(diff == 0, "identity vs %s: %d C texts identical, %d differ (%s)" % (os.path.basename(a.ref), same, diff, ", ".join(IDENTITY_DIRS)))
+        refname = os.path.basename(a.ref) if os.path.basename(a.ref) != "ficus" else "merge base " + os.path.basename(os.path.dirname(a.ref))[:8]
+        report(diff == 0, "identity vs %s: %d C texts identical, %d differ%s (%s)" % (refname, same, diff,
+               ", %d listed" % nlisted if nlisted else "", ", ".join(IDENTITY_DIRS)))
     shutil.rmtree(tmp, ignore_errors=True)
     print("t1a: %s" % ("%d failures" % bad if bad else "all ok"))
     return 1 if bad else 0

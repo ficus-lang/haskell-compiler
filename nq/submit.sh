@@ -1,6 +1,8 @@
 #!/bin/sh
 # Night queue: submit one job.  [BIN=elmficX|/abs/path] [MINFREE_GB=8] nq/submit.sh NAME WORKTREE COMMIT STEP...
-# STEP: build | a step name of WORKTREE/ficus-tests/gates.sh | run:FILE (sh FILE in the worktree). See docs/NQ.md.
+# STEP: build | a step name of WORKTREE/ficus-tests/gates.sh | run:FILE (sh FILE in the worktree) | affected (GATES-speed2: the
+# steps that the files COMMIT changed since its merge base with ficus can affect, by ficus-tests/affected.map). See docs/NQ.md.
+# A pending job of the same branch (same worktree when detached) is replaced by this one, whatever its name, and moved to replaced/.
 set -eu
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 die() { echo "nq submit: $*" >&2; exit 2; }
@@ -14,6 +16,16 @@ HEAD=$(git -C "$WT" rev-parse HEAD)
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no)" ] || die "$WT has uncommitted changes"
 BRANCH=$(git -C "$WT" symbolic-ref --short -q HEAD || echo detached)
 GATES=$WT/ficus-tests/gates.sh; [ -f "$GATES" ] || GATES=$WT/ficcus-tests/gates.sh; BUILD=; GATE=
+ALL=
+for s in "$@"; do      # GATES-speed2: `affected` becomes the steps it stands for
+  if [ "$s" = affected ]; then
+    [ -f "$WT/ficus-tests/affected.py" ] || die "affected: $WT has no ficus-tests/affected.py"
+    AFF=$(python3 "$WT/ficus-tests/affected.py" steps --repo "$WT" --rev "$COMMIT") || die "affected: affected.py failed"
+    echo "nq submit: affected = ${AFF:-no gate steps}"; ALL="$ALL $AFF"
+  else ALL="$ALL $s"; fi
+done
+set -- $ALL
+[ $# -gt 0 ] || { echo "nq submit: nothing to run (no affected step); nothing queued"; exit 0; }
 for s in "$@"; do
   case $s in
     build) BUILD=1;;
@@ -26,7 +38,20 @@ BIN=${BIN:-}; MINFREE_GB=${MINFREE_GB:-8}
 case $MINFREE_GB in ''|*[!0-9]*) die "MINFREE_GB must be a whole number";; esac
 [ -z "$GATE" ] || [ -n "$BUILD" ] || [ -n "$BIN" ] || die "gate steps need a build step or BIN"
 mkdir -p "$NQ/jobs"
-for j in "$NQ"/jobs/*-"$NAME".job; do [ -e "$j" ] && die "already pending: $j"; done
+# GATES-speed2: a pending job of the same branch (of the same worktree when detached) is replaced: it would go stale (its commit is
+# no longer HEAD) or run an older commit. A job of another branch with this NAME is an error, as before.
+mkdir -p "$NQ/replaced"
+jfield() { sed -n "s/^$1='\\(.*\\)'\$/\\1/p" "$2"; }
+mine() { { [ "$BRANCH" != detached ] && [ "$(jfield BRANCH "$1")" = "$BRANCH" ]; } || { [ "$BRANCH" = detached ] && [ "$(jfield BRANCH "$1")" = detached ] && [ "$(jfield WORKTREE "$1")" = "$WT" ]; }; }
+for j in "$NQ"/jobs/*-"$NAME".job; do [ -e "$j" ] && ! mine "$j" && die "already pending for branch $(jfield BRANCH "$j"): $j"; done   # checked before anything is moved
+for j in "$NQ"/jobs/*.job; do
+  [ -e "$j" ] || continue
+  jn=$(jfield NAME "$j")
+  if mine "$j"; then
+    if mv "$j" "$NQ/replaced/" 2>/dev/null; then echo "nq submit: replaced pending job $jn of $BRANCH ($(basename "$j"), now in replaced/)"
+    else echo "nq submit: job $jn of $BRANCH started meanwhile; not replaced"; fi
+  fi
+done
 q() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
 F=$NQ/jobs/$(date +%Y%m%d-%H%M%S)-$NAME.job
 { echo "NAME=$(q "$NAME")"; echo "WORKTREE=$(q "$WT")"; echo "BRANCH=$(q "$BRANCH")"
