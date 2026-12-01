@@ -1,0 +1,121 @@
+module Main exposing (main)
+
+{-| IO-d (IO-D11): metadata of a file (size, permission bits, modification time in ms), a directory, a FIFO (Special), a link (its
+target), a file just written (mode 0666 less the umask 022), and of a missing path
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+import Time
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+kind : FS.EntryKind -> String
+kind k =
+    case k of
+        FS.File ->
+            "File"
+
+        FS.Directory ->
+            "Directory"
+
+        FS.Special ->
+            "Special"
+
+
+full : FS.Metadata -> String
+full m =
+    kind m.kind ++ " size " ++ String.fromInt m.size ++ " mode " ++ String.fromInt m.mode ++ " modified " ++ String.fromInt (Time.posixToMillis m.modified)
+
+
+run : Task Io.Error Int
+run =
+    steps
+        [ try "file" (FS.metadata "m.txt") full
+        , try "link to file" (FS.metadata "ml") full
+        , try "dir" (FS.metadata "md") (\m -> kind m.kind ++ " mode " ++ String.fromInt m.mode ++ " modified " ++ String.fromInt (Time.posixToMillis m.modified))
+        , try "fifo" (FS.metadata "pipe") (\m -> kind m.kind ++ " mode " ++ String.fromInt m.mode)
+        , try "missing" (FS.metadata "missing") full
+        , try "below a file" (FS.metadata "m.txt/x") full
+        , try "new file" (FS.writeText "new.txt" "abc" |> Task.andThen (\_ -> FS.metadata "new.txt"))
+            (\m -> kind m.kind ++ " size " ++ String.fromInt m.size ++ " mode " ++ String.fromInt m.mode ++ " recent " ++ (if Time.posixToMillis m.modified > 1700000000000 then "yes" else "no"))
+        ]
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+escape : String -> String
+escape s =
+    "\"" ++ (s |> String.replace "\\" "\\\\" |> String.replace "\r" "\\r" |> String.replace "\n" "\\n" |> String.replace "\u{FEFF}" "<BOM>") ++ "\""
+

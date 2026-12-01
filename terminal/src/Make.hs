@@ -38,6 +38,7 @@ import qualified Ficus.Mono.Marks as Marks
 import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.Mono.FileSystem as FsOverlay
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.Print as Print
@@ -413,6 +414,7 @@ writeOverlay root =
       let usesJson = "\"elm/json\"" `List.isInfixOf` jsonText
       let usesBytes = "\"elm/bytes\"" `List.isInfixOf` jsonText
       let usesRegex = "\"elm/regex\"" `List.isInfixOf` jsonText
+      writeFile (dir FP.</> "FileSystem.fic") (FsOverlay.fileSystemSource usesBytes usesTime)     -- IO-d: Bytes and Time.Posix parts as listed
       let optional used name source =
             do  let f = dir FP.</> name
                 if used
@@ -426,13 +428,14 @@ writeOverlay root =
       jsonFiles <- optional usesJson Overlay.jsonFileName Overlay.jsonSource
       bytesFiles <- optional usesBytes Overlay.bytesFileName Overlay.bytesSource
       regexFiles <- optional usesRegex Overlay.regexFileName Overlay.regexSource
+      browserFiles <- optional ("\"elm/browser\"" `List.isInfixOf` jsonText) Overlay.browserFileName Overlay.browserSource     -- DOM-b
       -- H21b: the sorts of the List module are written on the Vector, unless the project has a module `Vector` of its own (which wins
       -- over the overlay's: the overlay must not import it); then the list variant is written
       own <- hasOwnVector root jsonText
       let sortFile = dir FP.</> Overlay.sortFileName
       writeFile sortFile (if own then Overlay.sortListSource else Overlay.sortSource)
       writeFile (dir FP.</> "FicOverlaySort.list.txt") Overlay.sortListSource      -- read instead by Build.sortOverlaySource when a package exposes a `Vector`
-      return (file : sortFile : parserFiles ++ randomFiles ++ timeFiles ++ jsonFiles ++ bytesFiles ++ regexFiles)
+      return (file : sortFile : parserFiles ++ randomFiles ++ timeFiles ++ jsonFiles ++ bytesFiles ++ regexFiles ++ browserFiles)
 
 
 -- | T1a-2, JS-a: for a build to JavaScript, the modules of Ficus.JsOverlay (Concurrent, the sized integers up to 32 bits, Float32,
@@ -442,7 +445,10 @@ writeJsOverlays :: R.Root -> IO [FilePath]
 writeJsOverlays root =
   do  let dir = R.toAbsolutePath root (R.Relative "elm-stuff/ficus-overlay-js")
       Dir.createDirectoryIfMissing True dir
-      mapM_ (writeIfChanged dir) JsO.jsOverlays
+      hasJson <- Dir.doesFileExist (R.elm_json root)
+      jsonText <- if hasJson then readFileStrict (R.elm_json root) else return ""
+      let fsText = FsOverlay.fileSystemSource ("\"elm/bytes\"" `List.isInfixOf` jsonText) ("\"elm/time\"" `List.isInfixOf` jsonText)
+      mapM_ (\o -> writeIfChanged dir (if JsO.joModule o == "FileSystem" then o { JsO.joSource = fsText } else o)) JsO.jsOverlays     -- IO-d
       Flags.setExtraSrcDir (Just dir)
       return []
   where

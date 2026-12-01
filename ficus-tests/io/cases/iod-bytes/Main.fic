@@ -1,0 +1,137 @@
+module Main exposing (main)
+
+{-| IO-d (IO-D7, FFI-D2's Bytes row): Bytes round trips: all 256 byte values, append, empty Bytes and empty files, bytes that are
+not UTF-8, a copy of a binary file, the errors of the Bytes operations
+-}
+
+import Bytes exposing (Bytes)
+import Bytes.Decode as D
+import Bytes.Encode as E
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+allBytes : Bytes
+allBytes =
+    E.encode (E.sequence (List.map E.unsignedInt8 (List.range 0 255)))
+
+
+toList : Bytes -> List Int
+toList b =
+    Maybe.withDefault [ -1 ] (D.decode (D.loop ( Bytes.width b, [] ) step) b)
+
+
+step : ( Int, List Int ) -> D.Decoder (D.Step ( Int, List Int ) (List Int))
+step ( n, acc ) =
+    if n <= 0 then
+        D.succeed (D.Done (List.reverse acc))
+
+    else
+        D.map (\x -> D.Loop ( n - 1, x :: acc )) D.unsignedInt8
+
+
+list : Bytes -> String
+list b =
+    String.fromInt (Bytes.width b) ++ " [" ++ String.join "," (List.map String.fromInt (toList b)) ++ "]"
+
+
+run : Task Io.Error Int
+run =
+    steps
+        [ try "write all 256" (FS.writeBytes "all.bin" allBytes) done
+        , try "read all 256" (FS.readBytes "all.bin") (\b -> String.fromInt (Bytes.width b) ++ (if toList b == List.range 0 255 then " equal" else " DIFFERENT"))
+        , try "append 3" (FS.appendBytes "all.bin" (E.encode (E.sequence [ E.unsignedInt8 1, E.unsignedInt8 2, E.unsignedInt8 3 ]))) done
+        , try "read appended" (FS.readBytes "all.bin") (\b -> String.fromInt (Bytes.width b) ++ " last " ++ String.join "," (List.map String.fromInt (List.drop 256 (toList b))))
+        , try "write empty" (FS.writeBytes "empty.bin" (E.encode (E.sequence []))) done
+        , try "read written empty" (FS.readBytes "empty.bin") list
+        , try "read empty fixture" (FS.readBytes "zero.bin") list
+        , try "read text as bytes" (FS.readBytes "text.txt") list
+        , try "read not UTF-8 as bytes" (FS.readBytes "bad.bin") list
+        , try "append creates" (FS.appendBytes "new.bin" (E.encode (E.unsignedInt16 Bytes.BE 258))) done
+        , try "copy" (FS.readBytes "bad.bin" |> Task.andThen (FS.writeBytes "copy.bin")) done
+        , try "read missing" (FS.readBytes "missing.bin") list
+        , try "read a dir" (FS.readBytes "d") list
+        , try "write into missing dir" (FS.writeBytes "nodir/x.bin" allBytes) done
+        , try "write a dir" (FS.writeBytes "d" allBytes) done
+        , try "append a dir" (FS.appendBytes "d" allBytes) done
+        ]
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+escape : String -> String
+escape s =
+    "\"" ++ (s |> String.replace "\\" "\\\\" |> String.replace "\r" "\\r" |> String.replace "\n" "\\n" |> String.replace "\u{FEFF}" "<BOM>") ++ "\""
+

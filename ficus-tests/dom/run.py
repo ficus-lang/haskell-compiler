@@ -9,6 +9,15 @@ Each case is a module src/Dom*.elm of this project whose `main : Html msg` is a 
     counted run must end with 0 live objects and no sanitizer report.
   - WASM (with WASI_SDK_PATH): make --output=X.wasm run under wasmtime (default engine stack), and the --rc C built for wasm32 with
     -DFIC_STATS -DFIC_DROP_ALL (the layout check of every live object, then nothing alive): stdout equal, `0 objects checked, 0 bad`.
+DOM-b: the browser programs of browser/src/B*.elm (Browser.sandbox, Browser.element; a script B*.json beside each, else
+{"until": 2000}). ficus-tools/dom/drive.mjs runs a build in jsdom on a fake clock (timers, intervals, animation frames) and prints
+body.innerHTML after init and after every frame that changed it, and the outgoing port values:
+  - Elm: bin/elm0193 make --optimize, driven; that is the expected output.
+  - WASM (needs WASI_SDK_PATH): make --output=x.mjs (the reactor and the shim), driven by the same script: equal output. The
+    reactor unit again at -O1 with -DFIC_STATS -DFIC_DROP_ALL, driven, then app.stop(): equal output, nothing alive.
+  - C: make --output=x.c --rc, gcc ASan+UBSan, FIC_TIME=0 (virtual clock), FIC_DOM_TRACE=1: every update draws (diff and patch
+    buffer natively), exit 0, live 0, no sanitizer report.
+  elm0193 and Ficus build in separate copies of the project: they must not share elm-stuff (o.dat holds the kernels' text).
 Usage: run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B] [--no-wasm] [-v]
 Prints one line per case and `dom: N cases, F failed`."""
 import argparse, concurrent.futures, os, re, resource, shutil, subprocess, sys, tempfile
@@ -22,8 +31,16 @@ SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
 CAP = 4 << 30
 
 
+DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
+BROWSER = os.path.join(HERE, "browser")
+
+
 def cases():
     return sorted(f[:-4] for f in os.listdir(os.path.join(HERE, "src")) if f.startswith("Dom") and f.endswith(".elm"))
+
+
+def browser_cases():
+    return sorted(f[:-4] for f in os.listdir(os.path.join(BROWSER, "src")) if f.startswith("B") and f.endswith(".elm"))
 
 
 def sh(cmd, cwd, env=None, timeout=300, cap=False, input_=None):
@@ -92,6 +109,90 @@ def run_case(name, elm, home, work, wasm, verbose):
     return True, "ok   %s%s" % (name, "\n" + exp if verbose else "")
 
 
+import threading
+KINDS, KINDS_LOCK = {}, threading.Lock()      # the native trace's counts over the browser cases: every patch kind must occur
+
+
+def run_browser_case(name, elm, home, work, wasm, verbose):
+    d = os.path.join(work, name)
+    for sub in ("elm", "fic"):
+        shutil.copytree(BROWSER, os.path.join(d, sub), ignore=shutil.ignore_patterns("elm-stuff"))
+    de, df = os.path.join(d, "elm"), os.path.join(d, "fic")
+    script = os.path.join(BROWSER, "src", name + ".json")
+    if not os.path.exists(script):
+        script = os.path.join(d, "script.json")
+        with open(script, "w") as f: f.write('{"until": 2000}\n')
+    flags = None
+    import json
+    with open(script) as f: sj = json.load(f)
+    if "flags" in sj: flags = json.dumps(sj["flags"])
+    env = dict(os.environ, ELM_HOME=home)
+    src = "src/%s.elm" % name
+    node = ["node", "--max-old-space-size=2048", DRIVE]
+    bad = []
+    rc, out, err = sh([os.path.join(WS, "bin", "elm0193"), "make", src, "--optimize", "--output=e.js"], de, env)
+    if rc != 0:
+        return False, "FAIL %s: elm0193 failed\n%s" % (name, (out + err)[-600:])
+    rc, exp, err = sh(node + ["elm", "e.js", name, script], de)
+    if rc != 0:
+        return False, "FAIL %s: jsdom (Elm) failed\n%s" % (name, err[-600:])
+    if wasm:
+        rc, out, err = sh([elm, "make", src, "--output=out/x.mjs"], df, env)
+        unit = os.path.join(df, "elm-stuff", "ficus-native", "x.mjs.reactor.c")
+        if rc != 0 or not os.path.exists(unit):
+            bad.append("wasm make failed: %s" % (out + err)[-600:])
+        else:
+            rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/x.wasm", script], df)
+            if rc != 0 or out != exp: bad.append("wasm: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS\n--- wasm\n%s--- elm\n%s" % (out, exp)) + err[-400:])
+            sdk = os.environ["WASI_SDK_PATH"]
+            rc, out, err = sh([os.path.join(sdk, "bin", "clang"), "--target=wasm32-wasip1", "--sysroot=" + os.path.join(sdk, "share", "wasi-sysroot"),
+                               "-std=c99", "-ffp-contract=off", "-O1", "-w", "-DFIC_NO_BIG_STACK", "-DFIC_STATS", "-DFIC_DROP_ALL", "-mexec-model=reactor",
+                               "-Wl,--stack-first", "-Wl,-z,stack-size=%d" % STACK, "-Wl,--max-memory=4294967296", unit, "-o", "out/xs.wasm", "-lm"], df)
+            if rc != 0:
+                bad.append("wasm32 counted build failed: %s" % err[-600:])
+            else:
+                rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/xs.wasm", script, "stop"], df)
+                if rc != 0 or out != exp: bad.append("wasm counted: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS"))
+                if not re.search(r"^FIC_DROP_ALL: 0 objects checked, 0 bad", err, re.M) or not re.search(r"^FIC_STATS: allocs \d+ live 0 ", err, re.M):
+                    bad.append("wasm counted: " + err.strip()[-300:])
+    rc, out, err = sh([elm, "make", src, "--output=xr.c", "--rc"], df, env)
+    if rc != 0:
+        bad.append("--rc make failed: %s" % (out + err)[-600:])
+    else:
+        rc, out, err = sh([cc(), "-std=c99", "-ffp-contract=off", "-w", "-O1", "-DFIC_STATS", "-DFIC_NO_POOL"] + SAN + ["xr.c", "-o", "xr", "-lm"], df)
+        if rc != 0:
+            bad.append("--rc cc failed: %s" % err[-600:])
+        else:
+            renv = dict(os.environ, ASAN_OPTIONS="hard_rss_limit_mb=4096", FIC_TIME="0", FIC_DOM_TRACE="1")
+            if flags is not None: renv["FIC_FLAGS"] = flags
+            rc, out, err = sh([os.path.join(df, "xr")], df, env=renv, timeout=120)
+            frames = len(re.findall(r"^dom frame ", err, re.M))
+            if rc != 0: bad.append("--rc exit %d: %s" % (rc, err[-300:]))
+            if frames == 0: bad.append("--rc: no frame drawn")
+            if " live 0 " not in err: bad.append("--rc live objects: " + err.strip()[-300:])
+            if "runtime error" in err or "AddressSanitizer" in err: bad.append("--rc sanitizer report: %s" % err[-600:])
+            m = re.search(r"^dom kinds: (.*)$", err, re.M)
+            if m:
+                with KINDS_LOCK:
+                    for k, v in re.findall(r"([a-z -]+?) (\d+)", m.group(1).replace(";", "")): KINDS[k.strip()] = KINDS.get(k.strip(), 0) + int(v)
+    if bad:
+        return False, "FAIL %s: %s" % (name, "\n  ".join(bad))
+    n = len(json.loads(exp)["snaps"])
+    return True, "ok   %s (%d snapshots)%s" % (name, n, "\n" + exp if verbose else "")
+
+
+REFUSALS = {"RefuseCli": "uses `Cli.arguments`"}    # DOM-b: modules refused in a browser program (Ficus.Mono.BrowserProgram.refusals)
+
+
+def run_refusal(name, elm, home, work):
+    d = os.path.join(work, name)
+    shutil.copytree(BROWSER, d, ignore=shutil.ignore_patterns("elm-stuff"))
+    rc, out, err = sh([elm, "make", "src/%s.fic" % name, "--output=x.c"], d, dict(os.environ, ELM_HOME=home))
+    if rc != 0 and REFUSALS[name] in out + err and "browser program" in out + err:
+        return True, "ok   %s (refused)" % name
+    return False, "FAIL %s: exit %d, expected a refusal naming %s\n%s" % (name, rc, REFUSALS[name], (out + err)[-600:])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True)
@@ -102,7 +203,7 @@ def main():
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     elm = os.path.abspath(a.elm)
-    names = cases()
+    names = cases() + browser_cases() + sorted(REFUSALS)
     if a.only: names = [n for n in names if n in a.only.split(",")]
     wasm = bool(os.environ.get("WASI_SDK_PATH")) and not a.no_wasm
     work = tempfile.mkdtemp(prefix="dom.", dir=os.environ.get("TMPDIR"))
@@ -119,7 +220,9 @@ def main():
 
         def one(n):
             with lock: h = free.pop()
-            try: return run_case(n, elm, h, work, wasm, a.v)
+            try:
+                if n in REFUSALS: return run_refusal(n, elm, h, work)
+                return (run_browser_case if n in browser_cases() else run_case)(n, elm, h, work, wasm, a.v)
             finally:
                 with lock: free.append(h)
 
@@ -128,6 +231,12 @@ def main():
             for ok, line in ex.map(one, names):
                 print(line, flush=True)
                 failed += 0 if ok else 1
+        if KINDS:
+            print("browser coverage (native, all cases): " + ", ".join("%s %d" % kv for kv in sorted(KINDS.items())))
+            missing = [k for k in ("redraw", "facts", "text", "thunk", "tagger", "remove-last", "append", "remove", "reorder", "lazy hit", "miss", "moves") if not KINDS.get(k)]
+            if missing and not a.only:
+                print("FAIL coverage: no " + ", ".join(missing))
+                failed += 1
         print("dom: %d cases, %d failed%s" % (len(names), failed, "" if wasm else " (no wasm: WASI_SDK_PATH unset)"))
         return 1 if failed else 0
     finally:

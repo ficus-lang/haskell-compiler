@@ -1,0 +1,3 @@
+{"kind": "fs", "deps": ["elm/bytes@1.0.8"],
+ "fixture": [{"file": "zero.bin", "text": ""}, {"file": "text.txt", "text": "héllo"}, {"file": "bad.bin", "hex": "00ff80c0fe"},
+             {"dir": "d"}]}

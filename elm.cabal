@@ -213,7 +213,9 @@ executable ficus
         Ficus.Mono.VDom
         Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram
+        Ficus.Mono.BrowserProgram
         Ficus.Mono.Io
+        Ficus.Mono.FileSystem
         Ficus.Mono.WebMisc
         Ficus.JsElab
         Ficus.JsEqCheck

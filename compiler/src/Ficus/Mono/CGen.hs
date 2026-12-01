@@ -37,9 +37,10 @@ import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
+import qualified Ficus.Mono.FileSystem as FileSystem
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, vdomRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Effects (kernelTypeIds, leafHome, managerHome, noStepper, portOf)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
@@ -49,6 +50,7 @@ import Ficus.Mono.Concurrent (concOn, concRuntime, concTypeNames, concUsed, patc
 import Ficus.Mono.WasmHost (hostRuntime, hostTaskKernelId, hostUsed)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.VDom as VDom
+import qualified Ficus.Mono.BrowserProgram as BrowserProgram
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Free (captures, refClass)
 import Ficus.Mono.Ir
@@ -107,6 +109,7 @@ data Info =
     , iMembers :: Map.Map (String, MType) CloneId   -- A3b: the member clones `==`/`compare` call inside containers
     , iDerived :: Set.Set (String, MType)            -- A4b: the exact types whose `compare`/`hash` is derived (mpDerived)
     , iOwn :: Set.Set (String, String)               -- A4b: (member, type id) of the written `eq`/`compare`/`hash` (mpOwnMembers)
+    , iView :: Maybe MDef                            -- DOM-b: the view clone of a browser program (Ficus.Mono.BrowserProgram)
     }
 
 
@@ -158,7 +161,7 @@ generateWith order rcMode program =
         mgrs = managerSlots order byId0 root
         info = Info byId0 (captures clones) (mpUnions program)
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
-                    (mpDerived program) (mpOwnMembers program)
+                    (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
         g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 ""
         final = execState (program' info root clones) g0
       in
@@ -186,6 +189,8 @@ generateWith order rcMode program =
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then ffiVecRuntime ++ "\n" else "")     -- FFI-b
+                    ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body then FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
+                    ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_"] then closureRuntime ++ "\n" else "")
@@ -199,6 +204,7 @@ generateWith order rcMode program =
                     ++ (if "fic_bytes_" `List.isInfixOf` body then bytesRuntime ++ "\n" else "")
                     ++ (if "fic_re_" `List.isInfixOf` body then regexRuntime ++ "\n" else "")
                     ++ (if "fic_vdom_" `List.isInfixOf` body then vdomRuntime ++ "\n" else "")     -- DOM-a
+                    ++ (if "fic_browser_" `List.isInfixOf` body then vdomDiffRuntime ++ "\n" else "")     -- DOM-b
                     ++ (if WebMisc.bodyUsesUrl body then WebMisc.urlRuntime ++ "\n" else "")     -- WEB-misc
                     ++ (if any (`List.isInfixOf` body) ["fic_bag_", "fic_app_model"] then platformRuntime ++ "\n" else "")
                     -- E2: the scheduler and the dispatch, only for programs that use a task, a bag or a manager
@@ -403,6 +409,7 @@ stepperSection info (ud, sd) =
           do  emit ("/* E1: the model slot and the typed stepper (D-fx-3 amended) */")
               emit ("static " ++ classType modelC ++ " fic_app_model;")
               emit ""
+              browserView info modelC
               -- subscriptions: the slot is borrowed (a count of its own when the parameter is owned)
               -- E2: with effect managers the result goes to the dispatch (fic_app_subs); without, E1's text exactly
               emit (if fx then "static fic_ref fic_app_subs(void) {" else "static void fic_app_subscriptions(void) {")
@@ -423,6 +430,7 @@ stepperSection info (ud, sd) =
                     when (rcMode && msgOwn == Borrowed) (dropPaths msgC "fic_msg")
                     m' <- adaptOwn resModelC modelC "fic_r.f0"
                     emit ("fic_app_model = " ++ m' ++ ";")
+                    when (isJustV (iView info)) (emit "fic_browser_step();                    /* DOM-b: Elm's stepper (runtime/fic_vdom_diff.h) */")
                     if fx
                       then
                         do  emit "fic_ref fic_sub = fic_app_subs();"
@@ -452,6 +460,26 @@ stepperSection info (ud, sd) =
     dropPaths c v = mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths c v)
 
 
+-- DOM-b: `fic_browser_view`, the view of the model slot (borrowed; a count of its own when the parameter is owned), for
+-- runtime/fic_vdom_diff.h
+browserView :: Info -> Class -> CG ()
+browserView info modelC =
+  case iView info of
+    Nothing -> return ()
+    Just vd ->
+      do  rcMode <- gets gRc
+          case (mdParams vd, paramOwns vd) of
+            ([(_, c)], [own]) | c == modelC ->
+              do  emit "/* DOM-b: the view of a browser program (runtime/fic_vdom_diff.h) */"
+                  emit "static fic_ref fic_browser_view(void) {"
+                  indented $
+                    do  when (rcMode && own == Owned) (dupVars' modelC "fic_app_model")
+                        emit ("return " ++ functionName vd ++ "(fic_app_model);")
+                  emit "}"
+                  emit ""
+            _ -> () <$ failWith "internal: the view of the browser program has an unexpected shape"
+
+
 -- the part of `fic_main` from init to the end of the program's model
 stepperMain :: Info -> MDef -> MDef -> CG ()
 stepperMain info initD ud =
@@ -469,6 +497,7 @@ stepperStart info initD ud flagsArg =
           do  emit (classType (mdResult initD) ++ " fic_res = " ++ functionName initD ++ "(" ++ flagsArg ++ ");")
               m <- adaptOwn resModelC modelC "fic_res.f0"
               emit ("fic_app_model = " ++ m ++ ";")
+              when (isJustV (iView info)) (emit "fic_browser_start();                     /* DOM-b: the first draw (Elm's makeAnimator) */")
               if fx
                 then
                   do  managerTable info
@@ -505,6 +534,7 @@ stepperRest info ud host =
               emit "#endif"
               when fx (emit "fic_platform_teardown();                 /* E2: the effect state, so a counted program ends with nothing live */")
               when (host && hasPorts info) (emit "fic_ports_stop();                        /* E3a: the subscribers; later calls are FIC_E_STOPPED */")
+              when (isJustV (iView info)) (emit "fic_browser_stop();                      /* DOM-b: the node drawn last */")
               when rcMode (mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths modelC "fic_app_model"))
         _ -> () <$ failWith "internal: the update of the program does not take two arguments"
 
@@ -2428,8 +2458,15 @@ vdomCall info name key args
         do  fv <- atomsTo info [(f, CRef)]
             vs <- atomsTo info [ (x, abiClass (mRep x)) | x <- xs ]
             let ws = [ wordMk (mRep x) v | (x, v) <- zip xs vs ]
-            return ("fic_vdom_lazy(" ++ concat fv ++ ", " ++ show n ++ ", \"" ++ concatMap (codeChar . mRep) xs ++ "\", (fic_word[]){ "
-                    ++ List.intercalate ", " ws ++ " })")
+            -- DOM-b: a record argument (boxed) gets code 's' and its box's size, so the diff compares it field by field (decision rev 294)
+            let isRec x = case mRep x of { CStruct _ -> True; _ -> False }
+                codes = concatMap (\x -> if isRec x then "s" else codeChar (mRep x)) xs
+                sizes = [ if isRec x then "sizeof(" ++ objType [mRep x] ++ ")" else "0" | x <- xs ]
+            return (if any isRec xs
+                      then "fic_vdom_lazy_s(" ++ concat fv ++ ", " ++ show n ++ ", \"" ++ codes ++ "\", (fic_word[]){ "
+                             ++ List.intercalate ", " ws ++ " }, (uint32_t[]){ " ++ List.intercalate ", " sizes ++ " })"
+                      else "fic_vdom_lazy(" ++ concat fv ++ ", " ++ show n ++ ", \"" ++ codes ++ "\", (fic_word[]){ "
+                             ++ List.intercalate ", " ws ++ " })")
   | otherwise = Nothing
   where
     codeAt i = case key of { Key ps | ByClass c : _ <- drop i ps -> "'" ++ codeChar c ++ "'"; _ -> "'p'" }
@@ -3858,3 +3895,8 @@ condText s =
           | c == '(' -> balanced (d + 1) cs
           | c == ')' -> d > 1 && balanced (d - 1) cs
           | otherwise -> balanced d cs
+
+
+-- DOM-b: a browser program (Info's view)
+isJustV :: Maybe MDef -> Bool
+isJustV = maybe False (const True)

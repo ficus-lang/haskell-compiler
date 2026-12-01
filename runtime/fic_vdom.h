@@ -207,9 +207,9 @@ static int64_t fic_vdom_to_int32(double d) {          /* WebIDL long: ToInt32 */
   return m >= 2147483648.0 ? (int64_t)(m - 4294967296.0) : (int64_t)m;
 }
 
-/* ---- the XSS checks of elm/virtual-dom 1.0.5 (VirtualDom.js: _VirtualDom_noScript .. _VirtualDom_noJavaScriptOrHtmlJson), as in
-   an --optimize build (a refused URI becomes ""). 1.0.6 also refuses "svg:script" ((^|:)script) and leading control characters
-   ([\0-\x20\s]*), and renames a property __proto__: not followed (the C kernel is one version; DOM-DESIGN.md) ---- */
+/* ---- the XSS checks of elm/virtual-dom 1.0.6 (VirtualDom.js: _VirtualDom_noScript .. _VirtualDom_noJavaScriptOrHtmlJson), as in
+   an --optimize build (a refused URI becomes ""), whatever version the project lists (decision rev 294; DOM-DESIGN.md): 1.0.5
+   lacks three of them, "svg:script" ((^|:)script), leading control characters ([\0-\x20\s]*) and the property __proto__ ---- */
 static int fic_vdom_re_space(const unsigned char *p, int64_t n, int64_t *i) {     /* \s of a JavaScript regex (no u flag) */
   int64_t k = *i;
   if (k >= n) return 0;
@@ -233,7 +233,7 @@ static int fic_vdom_spaced(const unsigned char *p, int64_t n, int64_t *i, const 
 static int fic_vdom_re_js(fic_ref s, int html) {
   const unsigned char *p = (const unsigned char *)FIC_STR(s)->data;
   int64_t n = FIC_STR(s)->len, i = 0, k;
-  while (fic_vdom_re_space(p, n, &i)) {}
+  for (;;) { if (i < n && p[i] <= 0x20) { i++; continue; } if (!fic_vdom_re_space(p, n, &i)) break; }     /* [\0-\x20\s]* */
   k = i;
   if (fic_vdom_spaced(p, n, &k, "javascript:")) return 1;
   if (!html) return 0;
@@ -257,8 +257,10 @@ static fic_ref fic_vdom_prefixed(const char *pre, fic_ref s) {
   fic_sb_putn(&b, FIC_STR(s)->data, FIC_STR(s)->len);
   return fic_sb_str(&b);
 }
-static fic_ref fic_vdom_no_script(fic_ref tag) {                      /* /^script$/i gives "p" */
-  if (fic_vdom_ieq(FIC_STR(tag)->data, FIC_STR(tag)->len, "script")) return fic_vdom_str("p");
+static fic_ref fic_vdom_no_script(fic_ref tag) {                      /* /(^|:)script$/i gives "p" */
+  const char *t = FIC_STR(tag)->data;
+  int64_t n = FIC_STR(tag)->len;
+  if (n >= 6 && fic_vdom_ieq(t + n - 6, 6, "script") && (n == 6 || t[n - 7] == ':')) return fic_vdom_str("p");
   FIC_RC_DUP(tag);
   return tag;
 }
@@ -270,7 +272,8 @@ static fic_ref fic_vdom_no_on_or_form_action(fic_ref key) {           /* /^(on|f
   return key;
 }
 static fic_ref fic_vdom_no_inner_html_or_form_action(fic_ref key) {
-  if (fic_vdom_streq(key, "innerHTML") || fic_vdom_streq(key, "outerHTML") || fic_vdom_streq(key, "formAction")) return fic_vdom_prefixed("data-", key);
+  if (fic_vdom_streq(key, "innerHTML") || fic_vdom_streq(key, "outerHTML") || fic_vdom_streq(key, "formAction") || fic_vdom_streq(key, "__proto__"))
+    return fic_vdom_prefixed("data-", key);
   FIC_RC_DUP(key);
   return key;
 }
@@ -453,7 +456,10 @@ static fic_ref fic_vdom_map(char cin, char cout, fic_ref tagger, fic_ref node) {
   return &t->h;
 }
 /* Html.Lazy: func borrowed, the n arguments consumed (codes[i] == 'p': a reference, stored among the packed references) */
-static fic_ref fic_vdom_lazy(fic_ref func, int n, const char *codes, const fic_word *args) {
+static fic_ref fic_vdom_lazy_s(fic_ref func, int n, const char *codes, const fic_word *args, const uint32_t *sizes);
+static fic_ref fic_vdom_lazy(fic_ref func, int n, const char *codes, const fic_word *args) { return fic_vdom_lazy_s(func, n, codes, args, NULL); }
+/* DOM-b: code 's' is a record (a box) of sizes[i] bytes, a reference kept with its size in words[i] (the diff compares it field by field) */
+static fic_ref fic_vdom_lazy_s(fic_ref func, int n, const char *codes, const fic_word *args, const uint32_t *sizes) {
   fic_vdom_thunk *t = (fic_vdom_thunk *)fic_alloc(sizeof(fic_vdom_thunk), FIC_TAG_VD_THUNK, 2);
   int i, r = 0;
   FIC_RC_DUP(func);
@@ -462,7 +468,7 @@ static fic_ref fic_vdom_lazy(fic_ref func, int n, const char *codes, const fic_w
   for (i = 0; i < n; i++) {
     t->codes[i] = codes[i];
     t->words[i].i = 0;
-    if (codes[i] == 'p') t->refs[r++] = args[i].p; else t->words[i] = args[i];
+    if (codes[i] == 'p' || codes[i] == 's') { t->refs[r++] = args[i].p; if (codes[i] == 's') t->words[i].i = (int64_t)sizes[i]; } else t->words[i] = args[i];
   }
   t->h.nptr = (uint8_t)(2 + r);
   return &t->h;
@@ -476,7 +482,7 @@ static fic_ref fic_vdom_force(fic_ref th) {
   fic_word res;
   if (t->node != (fic_ref)&fic_nul0) return t->node;
   for (i = 0; i < (int)t->nargs; i++) {
-    if (t->codes[i] == 'p') { a[i].i = 0; a[i].p = t->refs[r++]; FIC_RC_DUP(a[i].p); mask |= 1u << i; }
+    if (t->codes[i] == 'p' || t->codes[i] == 's') { a[i].i = 0; a[i].p = t->refs[r++]; FIC_RC_DUP(a[i].p); mask |= 1u << i; }
     else a[i] = t->words[i];
   }
   switch (t->nargs) {

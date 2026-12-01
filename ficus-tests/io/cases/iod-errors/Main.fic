@@ -1,0 +1,119 @@
+module Main exposing (main)
+
+{-| IO-d: every Kind of Io.Error provoked (ENOENT, EACCES as non-root, EEXIST, ENOTDIR, EISDIR, ENOTEMPTY, EINVAL), its fields and
+its text; the run fails at the end with an Io.Error (Cli.program: errorToString on stderr, exit 1)
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    steps
+        [ try "read missing" (FS.readText "missing.txt") identity
+        , try "read unreadable" (FS.readText "secret.txt") identity
+        , try "write in read-only dir" (FS.writeText "ro/new.txt" "x") done
+        , try "mkdir in read-only dir" (FS.createDirectory "ro/new") done
+        , try "remove in read-only dir" (FS.removeFile "ro/keep.txt") done
+        , try "mkdir existing" (FS.createDirectory "d") done
+        , try "mkdir over file" (FS.createDirectory "file.txt") done
+        , try "read below a file" (FS.readText "file.txt/x") identity
+        , try "rmdir a file" (FS.removeDirectory "file.txt") done
+        , try "list a file" (FS.listDirectory "file.txt") (String.join ",")
+        , try "list missing" (FS.listDirectory "nodir") (String.join ",")
+        , try "read a dir" (FS.readText "d") identity
+        , try "write a dir" (FS.writeText "d" "x") done
+        , try "append a dir" (FS.appendText "d" "x") done
+        , try "remove a dir as file" (FS.removeFile "d") done
+        , try "rmdir not empty" (FS.removeDirectory "full") done
+        , try "rmdir missing" (FS.removeDirectory "nodir") done
+        , try "remove missing" (FS.removeFile "missing.txt") done
+        , try "rename missing" (FS.rename "missing.txt" "x.txt") done
+        , try "rename into missing dir" (FS.rename "file.txt" "nodir/x.txt") done
+        , try "path with NUL" (FS.readText "a\u{0000}b") identity
+        , try "write path with NUL" (FS.writeText "a\u{0000}b" "x") done
+        , try "empty path" (FS.readText "") identity
+        , FS.exists "a\u{0000}b" |> Task.map (\b -> "exists NUL path: " ++ (if b then "yes" else "no"))
+        ]
+        |> Task.andThen (\_ -> FS.readText "missing2.txt")
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+escape : String -> String
+escape s =
+    "\"" ++ (s |> String.replace "\\" "\\\\" |> String.replace "\r" "\\r" |> String.replace "\n" "\\n" |> String.replace "\u{FEFF}" "<BOM>") ++ "\""
+

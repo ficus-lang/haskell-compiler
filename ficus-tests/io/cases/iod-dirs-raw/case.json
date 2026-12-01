@@ -1,0 +1,1 @@
+{"kind": "fs", "fixture": [{"dir": "raw"}, {"file": "raw/a", "text": ""}, {"file": {"hex": "7261772fff61"}, "text": ""}, {"file": {"hex": "7261772fe28241"}, "text": ""}, {"file": "raw/zz", "text": ""}], "wasm": false, "wasm-note": "WASI names are UTF-8: wasmtime fails the readdir of a name that is not"}

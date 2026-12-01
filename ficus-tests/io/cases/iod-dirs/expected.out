@@ -1,0 +1,28 @@
+list: B|a|b|c|z|~|Ä|é|｡|𝄞
+list empty: 0 names
+list .: dead|empty|f.txt|list|lnk
+exists dir: yes
+exists file: yes
+exists missing: no
+exists link: yes
+exists dead link: no
+exists empty path: no
+mkdir -p: done
+mkdir -p again: done
+mkdir -p trailing slash: done
+mkdir -p double slash: done
+mkdir -p below a file: NotADirectory ENOTDIR createDirectoryAll f.txt/x/y | createDirectoryAll f.txt/x/y: not a directory (ENOTDIR)
+mkdir -p over a file: AlreadyExists EEXIST createDirectoryAll f.txt | createDirectoryAll f.txt: already exists (EEXIST)
+mkdir -p empty: NotFound ENOENT createDirectoryAll  | createDirectoryAll : not found (ENOENT)
+mkdir: done
+mkdir missing parent: NotFound ENOENT createDirectory m/n | createDirectory m/n: not found (ENOENT)
+rename file: done
+rename dir: done
+rename replaces file: done
+rename dir onto non-empty dir: NotEmpty ENOTEMPTY rename p2 | rename p2: directory not empty (ENOTEMPTY)
+rename dir onto file: NotADirectory ENOTDIR rename n | rename n: not a directory (ENOTDIR)
+remove link: done
+remove file: done
+rmdir: done
+rmdir again: NotFound ENOENT removeDirectory empty | removeDirectory empty: not found (ENOENT)
+list after: dead|list|n|p2

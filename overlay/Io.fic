@@ -1,0 +1,207 @@
+module Io exposing (Error, Kind(..), errorToString, ficFromCode)
+
+{-| Ficus IO-d (docs/IO-DESIGN.md IO-D8): the one error type of the I/O modules (`FileSystem`; later `Console` reads and handles).
+
+    type alias Error = { kind : Kind, code : String, op : String, path : Maybe String }
+
+`code` is the symbolic error name, `"ENOENT"` (node's `err.code`); numeric errno values differ between systems and are not shown.
+`op` is the name of the operation (`"readText"`), `path` its path (for `rename`, the source). `errorToString` writes the fields in
+Ficus, never with the C library's wording, so C and node print the same text:
+
+    readText src/a.txt: not found (ENOENT)
+
+A text read of bytes that are not UTF-8 fails with `InvalidUtf8 offset` (the byte offset of the first bad sequence) and the code
+`EILSEQ`. An error the table below does not name has the code `UNKNOWN` and the kind `Other`.
+
+Importable from `.fic` modules only; a module `Io` of the project wins.
+
+-}
+
+
+type alias Error =
+    { kind : Kind, code : String, op : String, path : Maybe String }
+
+
+type Kind
+    = NotFound
+    | PermissionDenied
+    | AlreadyExists
+    | NotADirectory
+    | IsADirectory
+    | NotEmpty
+    | InvalidUtf8 Int
+    | Closed
+    | InvalidArgument
+    | Other
+
+
+errorToString : Error -> String
+errorToString error =
+    error.op
+        ++ (case error.path of
+                Just p ->
+                    " " ++ p
+
+                Nothing ->
+                    ""
+           )
+        ++ ": "
+        ++ kindText error.kind
+        ++ " ("
+        ++ error.code
+        ++ ")"
+
+
+kindText : Kind -> String
+kindText kind =
+    case kind of
+        NotFound ->
+            "not found"
+
+        PermissionDenied ->
+            "permission denied"
+
+        AlreadyExists ->
+            "already exists"
+
+        NotADirectory ->
+            "not a directory"
+
+        IsADirectory ->
+            "is a directory"
+
+        NotEmpty ->
+            "directory not empty"
+
+        InvalidUtf8 offset ->
+            "invalid UTF-8 at byte " ++ String.fromInt offset
+
+        Closed ->
+            "closed"
+
+        InvalidArgument ->
+            "invalid argument"
+
+        Other ->
+            "failed"
+
+
+{-| (for the I/O overlays) the error of an operation from the code its shim gives: an index of the errno table, the same on C
+(runtime/fic_fs.h, fic_fs_errno) and node (runtime/fic_fs.js, by `err.code`); a negative code `-1 - offset` is invalid UTF-8 at
+that byte offset
+-}
+ficFromCode : String -> Maybe String -> Int -> Error
+ficFromCode op path code =
+    if code < 0 then
+        { kind = InvalidUtf8 (-1 - code), code = "EILSEQ", op = op, path = path }
+
+    else
+        let
+            ( name, kind ) =
+                entry code
+        in
+        { kind = kind, code = name, op = op, path = path }
+
+
+-- THE ERRNO TABLE (the indexes are the ones of fic_fs_errno and _FicFs_codes; append only)
+
+
+entry : Int -> ( String, Kind )
+entry code =
+    case code of
+        1 ->
+            ( "ENOENT", NotFound )
+
+        2 ->
+            ( "EACCES", PermissionDenied )
+
+        3 ->
+            ( "EPERM", PermissionDenied )
+
+        4 ->
+            ( "EEXIST", AlreadyExists )
+
+        5 ->
+            ( "ENOTDIR", NotADirectory )
+
+        6 ->
+            ( "EISDIR", IsADirectory )
+
+        7 ->
+            ( "ENOTEMPTY", NotEmpty )
+
+        8 ->
+            ( "EINVAL", InvalidArgument )
+
+        9 ->
+            ( "EBADF", Other )
+
+        10 ->
+            ( "EIO", Other )
+
+        11 ->
+            ( "ENOSPC", Other )
+
+        12 ->
+            ( "EROFS", Other )
+
+        13 ->
+            ( "ELOOP", Other )
+
+        14 ->
+            ( "ENAMETOOLONG", Other )
+
+        15 ->
+            ( "EMFILE", Other )
+
+        16 ->
+            ( "ENFILE", Other )
+
+        17 ->
+            ( "EBUSY", Other )
+
+        18 ->
+            ( "EXDEV", Other )
+
+        19 ->
+            ( "EFBIG", Other )
+
+        20 ->
+            ( "ENOMEM", Other )
+
+        21 ->
+            ( "EAGAIN", Other )
+
+        22 ->
+            ( "EINTR", Other )
+
+        23 ->
+            ( "ETXTBSY", Other )
+
+        24 ->
+            ( "EDQUOT", Other )
+
+        25 ->
+            ( "ESPIPE", Other )
+
+        26 ->
+            ( "ENXIO", Other )
+
+        27 ->
+            ( "ENODEV", Other )
+
+        28 ->
+            ( "EOVERFLOW", Other )
+
+        29 ->
+            ( "EMLINK", Other )
+
+        _ ->
+            ( "UNKNOWN", Other )
+
+
+{-| the marker of the overlay module (Ficus.JsOverlay)
+-}
+ficIoBuiltin : ()
+ficIoBuiltin =
+    ()
