@@ -107,5 +107,45 @@ echo y | ficus init --package > /dev/null 2>&1
 check "init --package: package elm.json with elm/core only, src/, no Main.fic" \
   'grep -q "\"type\": \"package\"" elm.json && grep -q "\"elm/core\": \"1.0.5 <= v < 2.0.0\"" elm.json && ! grep -q elm/html elm.json && [ -d src ] && [ ! -e src/Main.fic ]'
 
+# 7. FIX-stuff: elm0193 and Ficus in the same project never share elm-stuff (Ficus uses elm-stuff/<version>-ficus*, Elm its own
+#    elm-stuff/<version>); elm0193's JS is byte identical before and after Ficus builds, in both orders, and runs
+E=$W/bin/elm0193
+for order in elm-first ficus-first; do
+  F=$S/shared-$order; mkdir -p "$F/src"; cd "$F"
+  cp "$P/elm.json" .
+  cat > src/Main.elm <<'EOF'
+port module Main exposing (main)
+
+
+port output : String -> Cmd msg
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), output ("shared " ++ String.fromInt (List.sum [ 1, 2, 3 ])) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+EOF
+  cat > run.cjs <<'EOF'
+const {Elm} = require(process.argv[2]); Elm.Main.init({flags: null}).ports.output.subscribe(s => console.log(s));
+EOF
+  elm1() { ELM_HOME=$S/home "$E" make src/Main.elm --output="$1" > /dev/null 2>&1; }
+  [ $order = elm-first ] && elm1 e1.js
+  ficus make src/Main.elm --output=f.js > /dev/null 2>&1; fj=$?
+  [ $order = ficus-first ] && elm1 e1.js
+  elm1 e2.js
+  [ $order = ficus-first ] && ficus make src/Main.elm --output=f2.js > /dev/null 2>&1 && cp f2.js f.js
+  ficus make src/Main.elm --output=fc > /dev/null 2>&1; fc=$?
+  ficus make src/Main.elm --target=wasm --output=fw.wasm > /dev/null 2>&1; fw=$?
+  elm1 e3.js
+  check "shared $order: elm0193 JS byte identical around Ficus JS, C, WASM builds" '[ -s e1.js ] && cmp -s e1.js e2.js && cmp -s e1.js e3.js'
+  check "shared $order: elm0193 JS runs" '[ "$(node run.cjs ./e3.js)" = "shared 6" ]'
+  check "shared $order: Ficus JS, C and WASM built and run" '[ $fj -eq 0 ] && [ "$(node run.cjs ./f.js)" = "shared 6" ] && [ $fc -eq 0 ] && [ "$(./fc)" = "shared 6" ] && [ $fw -eq 0 ] && [ "$(wasmtime fw.wasm)" = "shared 6" ]'
+  check "shared $order: Elm writes only elm-stuff/0.19.3, Ficus only 0.19.3-ficus*" \
+    '[ "$(ls elm-stuff | grep "^0\.19" | grep -v "^0\.19\.3$" | grep -v "^0\.19\.3-ficus" | wc -l)" -eq 0 ] && [ -d elm-stuff/0.19.3 ] && [ -d elm-stuff/0.19.3-ficus ]'
+done
+
 echo "dx0: $n checks, $bad failed"
 [ $bad -eq 0 ]
