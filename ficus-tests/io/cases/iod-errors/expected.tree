@@ -1,0 +1,7 @@
+d dir 755
+file.txt file 644 1 "f"
+full dir 755
+full/x file 644 1 "x"
+ro dir 555
+ro/keep.txt file 644 1 "k"
+secret.txt file 000 unreadable

@@ -1,0 +1,3 @@
+{"kind": "fs",
+ "fixture": [{"file": "empty.txt", "text": ""}, {"file": "crlf.txt", "text": "a\r\nb\r\n"}, {"file": "bom.txt", "hex": "efbbbf6869"},
+             {"dir": "sub"}]}

@@ -1,0 +1,13 @@
+above-max file 644 4 hex f4908080
+bad-after-4-byte file 644 5 hex f09d849ec3
+bad-ff-at-2 file 644 4 hex 6162ff63
+cut-at-end file 644 3 hex 61e282
+cut-in-middle file 644 6 hex 616263e28241
+empty file 644 0 ""
+f5 file 644 5 hex 41f5808080
+fe file 644 1 hex fe
+lone-continuation file 644 1 hex 80
+nul-inside file 644 3 "a\u0000b"
+overlong file 644 2 hex c0af
+surrogate file 644 3 hex eda080
+valid file 644 11 "Aé€𝄞"

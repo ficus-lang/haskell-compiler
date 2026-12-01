@@ -1,0 +1,23 @@
+module Main exposing (main)
+
+{-| IO-d (IO-D11): a name on disk that is not UTF-8 is listed with U+FFFD (each bad sequence one U+FFFD, as node's decoding) and
+sorted by its bytes
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    FS.listDirectory "raw"
+        |> Task.andThen (\ns -> Console.printLine (String.join "|" ns))
+        |> Task.map (\_ -> 0)

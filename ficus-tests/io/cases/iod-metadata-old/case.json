@@ -1,0 +1,1 @@
+{"kind": "fs", "deps": ["elm/time@1.0.0"], "wasm": false, "wasm-note": "wasmtime panics on a modification time before 1970 (its host side)", "fixture": [{"file": "old.txt", "text": ""}, {"mtime": "old.txt", "ms": -1500}]}

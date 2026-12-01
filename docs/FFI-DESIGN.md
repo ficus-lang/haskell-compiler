@@ -56,6 +56,11 @@ Pointer plus length, not a struct by value: no struct ABI question between tcc a
 
 **As built (FFI-b):** a narrow result is not built in a separate buffer: `fic_ffi_vector_alloc` makes the Vector itself (8 bytes per element) and the shim writes natural width elements at its start; the generated code's `fic_ffi_vector_finish` widens in place from the last element down and checks the kind and a single return (runtime/fic_ffi_vec.h). Arguments are staged per call as below. The C texts are in Ficus.Mono.FfiMap (element kinds from E3's PortFic.rawElem; the narrow/widen loops are twins of runtime/fic_ports_fic.h's, which only programs with ports contain). `enum fic_el` is declared by both runtime/fic_ffi.h and runtime/fic_ports_api.h under one guard (`FIC_EL_DEFINED`), so a shim may include them in either order.
 
+**As built (IO-d):** the `Bytes` row (elm/bytes): argument `const uint8_t *data, size_t len`, a borrowed view of the Bytes value
+itself (a raw vector of 1 byte elements, no copy); result `fic_ffi_bytes_t` built by `fic_ffi_bytes(p, n)` (copies). It is a scalar
+like `String` for pure externs and extern tasks (`FBytes` in Ficus.Mono.Extern; runtime/fic_ffi_bytes.h, emitted with user externs and
+with FileSystem's shims).
+
 **Vectors of narrow elements before G30 (as E3 D10):** a `Vector Word8` argument is narrowed into a staging buffer per call, freed
 after it; a result is built in a staging buffer and widened by `fic_ffi_vector_finish`. The API does not change when G30 lands; then
 both become zero copy. Strings validate on the way in (decision rev 134 (8)).

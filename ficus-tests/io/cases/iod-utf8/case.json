@@ -1,0 +1,6 @@
+{"kind": "fs",
+ "fixture": [{"file": "bad-ff-at-2", "hex": "6162ff63"}, {"file": "lone-continuation", "hex": "80"}, {"file": "cut-at-end", "hex": "61e282"},
+             {"file": "overlong", "hex": "c0af"}, {"file": "surrogate", "hex": "eda080"}, {"file": "above-max", "hex": "f4908080"},
+             {"file": "cut-in-middle", "hex": "616263e28241"}, {"file": "bad-after-4-byte", "hex": "f09d849ec3"},
+             {"file": "f5", "hex": "41f5808080"}, {"file": "fe", "hex": "fe"},
+             {"file": "valid", "hex": "41c3a9e282acf09d849e7f"}, {"file": "empty", "hex": ""}, {"file": "nul-inside", "hex": "610062"}]}

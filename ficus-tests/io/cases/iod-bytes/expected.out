@@ -1,0 +1,16 @@
+write all 256: done
+read all 256: 256 equal
+append 3: done
+read appended: 259 last 1,2,3
+write empty: done
+read written empty: 0 []
+read empty fixture: 0 []
+read text as bytes: 6 [104,195,169,108,108,111]
+read not UTF-8 as bytes: 5 [0,255,128,192,254]
+append creates: done
+copy: done
+read missing: NotFound ENOENT readBytes missing.bin | readBytes missing.bin: not found (ENOENT)
+read a dir: IsADirectory EISDIR readBytes d | readBytes d: is a directory (EISDIR)
+write into missing dir: NotFound ENOENT writeBytes nodir/x.bin | writeBytes nodir/x.bin: not found (ENOENT)
+write a dir: IsADirectory EISDIR writeBytes d | writeBytes d: is a directory (EISDIR)
+append a dir: IsADirectory EISDIR appendBytes d | appendBytes d: is a directory (EISDIR)

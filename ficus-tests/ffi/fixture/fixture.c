@@ -244,3 +244,22 @@ int fx_sloppy(int64_t n, fic_ffi_vec *out) { void *p; *out = fic_ffi_vector_allo
 fic_ffi_vec fx_wrong_kind(int64_t n) { void *p; fic_ffi_vec v = fic_ffi_vector_alloc(FIC_EL_U8, (size_t)n, &p); memset(p, 1, (size_t)n); return v; }
 void fx_twice(int64_t n, fic_ffi_vec *a, fic_ffi_vec *b) { void *p; *a = fic_ffi_vector_alloc(FIC_EL_I64, (size_t)n, &p); memset(p, 0, (size_t)n * 8); *b = *a; }
 void fx_noset(int64_t n, int64_t *a, fic_str *s) { *a = n; (void)s; }
+
+/* IO-d (docs/FFI-DESIGN.md FFI-D2's Bytes row): elm/bytes Bytes arguments (const uint8_t *, size_t views) and results (fic_ffi_bytes) */
+int64_t fx_bsum(const uint8_t *p, size_t n) { int64_t s = 0; size_t i; for (i = 0; i < n; i++) s += p[i]; return s; }
+fic_ffi_bytes_t fx_brev(const uint8_t *p, size_t n) {
+  uint8_t buf[64]; size_t i;
+  if (n > sizeof buf) fic_ffi_crash("fx_brev: at most 64 bytes");
+  for (i = 0; i < n; i++) buf[i] = p[n - 1 - i];
+  return fic_ffi_bytes(buf, n);
+}
+fic_ffi_bytes_t fx_bfrom(const char *s, size_t n) { return fic_ffi_bytes((const uint8_t *)s, n); }     /* String -> Bytes, the UTF-8 */
+int64_t fx_bat(const uint8_t *p, size_t n, int64_t i) { return i >= 0 && (size_t)i < n ? p[i] : -1; }   /* Bytes -> Int -> Int */
+/* Bytes -> Task String Bytes: the bytes twice; fails on empty bytes */
+int fx_t_btwice(const uint8_t *p, size_t n, fic_ffi_bytes_t *ok, fic_str *err) {
+  uint8_t buf[128];
+  if (n == 0) { *err = fic_ffi_string("no bytes", 8); return 1; }
+  if (n > 64) n = 64;
+  memcpy(buf, p, n); memcpy(buf + n, p, n);
+  *ok = fic_ffi_bytes(buf, 2 * n); return 0;
+}

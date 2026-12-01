@@ -97,7 +97,7 @@ signature what t =
     refuse bad why = Left (what ++ ": the type `" ++ display bad ++ "` cannot cross the C FFI" ++ why)
 
     general =
-      ". An extern takes Int, Float, Bool, Char, String, the sized integers (Int8 .. Word64), Float32 and a Vector of those numbers,"
+      ". An extern takes Int, Float, Bool, Char, String, Bytes, the sized integers (Int8 .. Word64), Float32 and a Vector of those numbers,"
       ++ " and returns one of them, a tuple of two or three of them, or a Maybe of one; a record, a list, a custom type, Json.Value, ()"
       ++ " or a function goes through an opaque handle type (`extern type`, not implemented yet) or a port"
 
@@ -191,7 +191,7 @@ callArgs args vals stages =
 
 -- | the initial value of an out variable
 outInit :: Res1 -> String
-outInit r = case r of { RScalar FString -> "NULL"; RScalar _ -> "0"; RVector _ -> "NULL" }
+outInit r = case r of { RScalar FString -> "NULL"; RScalar FBytes -> "NULL"; RScalar _ -> "0"; RVector _ -> "NULL" }
 
 
 -- | the out value must be set by the shim (a String or a Vector): its message when it is not
@@ -199,6 +199,7 @@ needsSet :: String -> Res1 -> Maybe String
 needsSet sym r =
   case r of
     RScalar FString -> Just (sym ++ ": the shim did not set its String result")
+    RScalar FBytes -> Just (sym ++ ": the shim did not set its Bytes result")
     RVector _ -> Just (sym ++ ": the shim did not set its Vector result")
     _ -> Nothing
 

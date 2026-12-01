@@ -1,0 +1,30 @@
+module Main exposing (main)
+
+{-| IO-d: a project without elm/bytes and elm/time still gets FileSystem's text and directory operations (the Bytes operations and
+metadata are left out of the overlay, Ficus.Mono.FileSystem)
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    FS.createDirectoryAll "out/logs"
+        |> Task.andThen (\_ -> FS.writeText "out/logs/a.txt" "one\n")
+        |> Task.andThen (\_ -> FS.appendText "out/logs/a.txt" "two\n")
+        |> Task.andThen (\_ -> FS.readText "out/logs/a.txt")
+        |> Task.andThen Console.print
+        |> Task.andThen (\_ -> FS.listDirectory "out")
+        |> Task.andThen (\names -> Console.printLine (String.join "," names))
+        |> Task.andThen (\_ -> FS.exists "out/logs/a.txt")
+        |> Task.andThen (\b -> Console.printLine (if b then "exists" else "missing"))
+        |> Task.map (\_ -> 0)

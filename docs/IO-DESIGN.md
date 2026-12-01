@@ -219,6 +219,16 @@ Paths are `String` (UTF-8; a path that is not UTF-8 on disk shows as U+FFFD and 
 0666 less the umask; `setPermissions` is later. `removeDirectory` removes only an empty directory; recursive removal is a library
 function over the primitives, not a primitive. Write is not atomic; `writeAtomic` (temp file plus rename) is a library function.
 
+**As built (IO-d):** overlay/Io.fic and overlay/FileSystem.fic, shims runtime/fic_fs.h (emitted only by programs that reach one,
+after the FFI runtime) and node twins runtime/fic_fs.js (Ficus.Mono.FileSystem, Ficus.JsOverlay). A shim's error is an index of one
+errno table (C: a switch on errno; node: `err.code`), mapped to `Kind` and the name by `Io.ficFromCode`; `-1 - offset` is
+`InvalidUtf8 offset` (code `EILSEQ`); an errno outside the table is `UNKNOWN`/`Other`. `rename`'s error path is the source. Deviations:
+the file removal is `removeFile` (as listed above); `metadata` follows links and gives `{ kind : EntryKind, size, modified, mode }` with
+`type EntryKind = File | Directory | Special`, `mode` the permission bits; the `Bytes` operations exist only when elm.json lists
+elm/bytes and `metadata` only when it lists elm/time (Make writes the overlay without them otherwise, so text only programs need no
+new dependency); an empty path fails with ENOENT and a path holding NUL with EINVAL on every backend. WASM (WASI): `mode` is always 0;
+names that are not UTF-8 and modification times before 1970 cannot be tested under wasmtime (it fails the readdir, it panics).
+
 **IO-D12. Environment and arguments** as in 3: `arguments` excludes the program name, `programName` gives `argv[0]`; under
 `ficus run` that is the temporary executable's path [S `Run.hs`], so tools that print their name should use a literal.
 

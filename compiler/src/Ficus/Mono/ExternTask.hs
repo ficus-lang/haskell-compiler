@@ -43,7 +43,7 @@ import qualified AST.ExternTask as AstTask
 import qualified Reporting.Annotation as A
 import Ficus.Mono.Class (MType(..))
 import Ficus.Mono.CRuntime (ffiTaskPortsRuntime, ffiTaskRuntime)
-import Ficus.Mono.Extern (FfiType(..), classify, display, protoMarker, scalarC)
+import Ficus.Mono.Extern (FfiType(..), argC, classify, display, protoMarker, scalarC)
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -81,20 +81,20 @@ signature what t =
   where
     peel (TyFun a b) = let (as, r) = peel b in (a : as, r)
     peel x = ([], x)
-    allowed = "An extern task takes Int, Float, Bool, Char, String, the sized integers (Int8 .. Word64) and Float32"
+    allowed = "An extern task takes Int, Float, Bool, Char, String, Bytes, the sized integers (Int8 .. Word64) and Float32"
     errType e =
       case e of
         TyCon "elm/core:Basics.Never" [] -> Right Nothing
         _ | Just f <- classify e -> Right (Just f)
         _ -> Left (what ++ ": the error type `" ++ display e ++ "` cannot cross the C FFI: the error of an extern task is one of"
-                   ++ " the scalar types (Int, Float, Bool, Char, a sized integer), String, or Never. Map it to your own error type"
+                   ++ " the scalar types (Int, Float, Bool, Char, a sized integer), String, Bytes, or Never. Map it to your own error type"
                    ++ " with Task.mapError")
     valType v =
       case v of
         TyUnit -> Right Nothing
         _ | Just f <- classify v -> Right (Just f)
         _ -> Left (what ++ ": the value type `" ++ display v ++ "` cannot cross the C FFI: the value of an extern task is one of"
-                   ++ " the scalar types, String, or (). A record, a tuple, a list or a custom type is built from those with Task.map")
+                   ++ " the scalar types, String, Bytes, or (). A record, a tuple, a list or a custom type is built from those with Task.map")
 
 
 -- | the kernel id of a use of an extern task (Ficus.Mono.Ir.MKernel): `ficus-ffi-task:<arity>:<symbol>`
@@ -122,6 +122,7 @@ slotC :: FfiType -> String
 slotC t =
   case t of
     FString -> "fic_ref"
+    FBytes -> "fic_ref"
     FFloat -> "double"
     FSized Sized.F32 -> "double"
     _ -> "int64_t"
@@ -130,7 +131,7 @@ slotC t =
 slotMk :: FfiType -> String -> String
 slotMk t v =
   case t of
-    FString -> "fic_w_p(" ++ v ++ ")"
+    _ | isRef t -> "fic_w_p(" ++ v ++ ")"
     _ | slotC t == "double" -> "fic_w_d(" ++ v ++ ")"
     _ -> "fic_w_i(" ++ v ++ ")"
 
@@ -140,6 +141,7 @@ argFrom :: FfiType -> String -> [String]
 argFrom t w =
   case t of
     FString -> ["FIC_STR(" ++ w ++ ".p)->data", "(size_t)FIC_STR(" ++ w ++ ".p)->len"]
+    FBytes -> ["(const uint8_t *)FIC_VEC(" ++ w ++ ".p)->data", "(size_t)FIC_VEC(" ++ w ++ ".p)->len"]
     FInt -> [w ++ ".i"]
     FFloat -> [w ++ ".d"]
     FSized Sized.F32 -> ["(float)(" ++ w ++ ".d)"]
@@ -148,15 +150,21 @@ argFrom t w =
 
 -- the type of an out parameter's variable, its initial value, and the task value (word, is a reference) made from it
 outC :: FfiType -> String
-outC t = if t == FString then "fic_ref" else scalarC t
+outC t = if isRef t then "fic_ref" else scalarC t
 
 outInit :: FfiType -> String
-outInit t = if t == FString then "NULL" else "0"
+outInit t = if isRef t then "NULL" else "0"
+
+
+-- | a reference value (IO-d: Bytes as String)
+isRef :: FfiType -> Bool
+isRef t = t == FString || t == FBytes
 
 outWord :: FfiType -> String -> (String, Bool)
 outWord t v =
   case t of
     FString -> ("fic_w_p(" ++ v ++ ")", True)
+    FBytes -> ("fic_w_p(" ++ v ++ ")", True)
     FInt -> ("fic_w_i(" ++ v ++ ")", False)
     FFloat -> ("fic_w_d(" ++ v ++ ")", False)
     FBool -> ("fic_w_b((uint8_t)(" ++ v ++ " != 0))", False)
@@ -209,8 +217,8 @@ helperText sym (TaskSig args er va) =
     ]
     ++ [ "  c->w[0] = fic_w_i(0);" | n == 0 ]
     ++ [ "  FIC_RC_DUP(a" ++ show i ++ "); c->r[" ++ show k ++ "] = a" ++ show i ++ "; c->w[" ++ show k ++ "] = " ++ slotMk t ("a" ++ show i) ++ ";"
-       | (k, (i, t)) <- zip [0 :: Int ..] stored, t == FString ]
-    ++ [ "  c->w[" ++ show k ++ "] = " ++ slotMk t ("a" ++ show i) ++ ";" | (k, (i, t)) <- zip [0 :: Int ..] stored, t /= FString ]
+       | (k, (i, t)) <- zip [0 :: Int ..] stored, isRef t ]
+    ++ [ "  c->w[" ++ show k ++ "] = " ++ slotMk t ("a" ++ show i) ++ ";" | (k, (i, t)) <- zip [0 :: Int ..] stored, not (isRef t) ]
     ++
     [ "  return fic_task_and_then(&c->h, fic_task_succeed(FIC_W_UNIT, 0));"
     , "}"
@@ -219,14 +227,14 @@ helperText sym (TaskSig args er va) =
     n = length args
     indexed = zip [0 :: Int ..] args
     -- the references first (the header counts them), then the scalars
-    stored = [ x | x@(_, t) <- indexed, t == FString ] ++ [ x | x@(_, t) <- indexed, t /= FString ]
-    nref = length [ () | t <- args, t == FString ]
+    stored = [ x | x@(_, t) <- indexed, isRef t ] ++ [ x | x@(_, t) <- indexed, not (isRef t) ]
+    nref = length [ () | t <- args, isRef t ]
     slotOf i = case List.findIndex ((== i) . fst) stored of { Just k -> k; Nothing -> 0 }
     callArgs =
       concat [ argFrom t ("c->w[" ++ show (slotOf i) ++ "]") | (i, t) <- indexed ]
       ++ [ "&ok" | Just _ <- [va] ] ++ [ "&err" | Just _ <- [er] ]
     protoArgs =
-      concatMap (\t -> if t == FString then ["const char *", "size_t"] else [scalarC t]) args
+      concatMap argC args
       ++ [ outC t ++ " *" | Just t <- [va] ] ++ [ outC t ++ " *" | Just t <- [er] ]
     ty = "fic_ffit_" ++ sym ++ "_t"
     entry = "fic_ffit_" ++ sym ++ "_entry"
@@ -239,7 +247,7 @@ callText :: String -> TaskSig -> [String] -> String
 callText sym (TaskSig args _ _) vals =
   "fic_ffit_" ++ sym ++ "(" ++ List.intercalate ", " (zipWith arg args vals) ++ ")"
   where
-    arg t v = if t == FString then v else "(" ++ slotC t ++ ")(" ++ v ++ ")"
+    arg t v = if isRef t then v else "(" ++ slotC t ++ ")(" ++ v ++ ")"
 
 
 -- | before the scheduler (only with an extern task and ports): the three host entries of runtime/fic_ports.h are renamed, so that the

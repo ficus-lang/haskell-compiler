@@ -1,0 +1,178 @@
+module FileSystem exposing
+    ( readText, writeText, appendText
+    , exists, listDirectory, createDirectory, createDirectoryAll, removeFile, removeDirectory, rename
+    , readBytes, writeBytes, appendBytes {-bytes-}
+    , metadata, Metadata, EntryKind(..) {-time-}
+    )
+
+{-| Ficus IO-d (docs/IO-DESIGN.md IO-D7, IO-D8, IO-D10, IO-D11): files and directories, whole file operations. Every operation is a
+synchronous `Task` (it blocks every process while it runs, IO-D10); a failure is an `Io.Error` (`Io.errorToString` gives its text).
+
+    readText           : the file's text; bytes that are not UTF-8 fail with `InvalidUtf8 offset` (nothing is repaired)
+    writeText path t   : create or truncate the file, write the text (UTF-8)
+    appendText path t  : create the file or add at its end
+    readBytes, writeBytes, appendBytes : the same with `Bytes` (only when elm.json lists elm/bytes)
+    exists             : something is there (a symbolic link counts when its target exists); never fails
+    metadata           : kind, size in bytes, last modification, permission bits (only when elm.json lists elm/time)
+    listDirectory      : the names in the directory (no `.` or `..`), sorted by their UTF-8 bytes (readdir order is not portable)
+    createDirectory    : one new directory (its parent must exist)
+    createDirectoryAll : the directory and its missing parents; nothing to do when it is already a directory
+    removeFile         : a file (or a symbolic link), never a directory
+    removeDirectory    : an empty directory
+    rename from to     : move or rename (replaces `to` as the system allows); the error's path is `from`
+
+New files get mode 0666 less the umask. Writes are not atomic. Paths are UTF-8; a name on disk that is not UTF-8 is listed with
+U+FFFD and cannot be opened by that name. A path holding a NUL character fails with `InvalidArgument`.
+
+The module is added to the source directories of every build (Ficus.Mono.FileSystem); a module `FileSystem` of the project wins.
+The externs are the runtime's own (runtime/fic_fs.h; in JavaScript runtime/fic_fs.js, for node). Importable from `.fic` modules only.
+
+-}
+
+import Bytes exposing (Bytes) {-bytes-}
+import Io
+import Task exposing (Task)
+import Time {-time-}
+
+
+readText : String -> Task Io.Error String
+readText path =
+    Task.mapError (Io.ficFromCode "readText" (Just path)) (readTextRaw path)
+
+
+writeText : String -> String -> Task Io.Error ()
+writeText path text =
+    Task.mapError (Io.ficFromCode "writeText" (Just path)) (writeTextRaw path text)
+
+
+appendText : String -> String -> Task Io.Error ()
+appendText path text =
+    Task.mapError (Io.ficFromCode "appendText" (Just path)) (appendTextRaw path text)
+
+
+-- {bytes
+readBytes : String -> Task Io.Error Bytes
+readBytes path =
+    Task.mapError (Io.ficFromCode "readBytes" (Just path)) (readBytesRaw path)
+
+
+writeBytes : String -> Bytes -> Task Io.Error ()
+writeBytes path bytes =
+    Task.mapError (Io.ficFromCode "writeBytes" (Just path)) (writeBytesRaw path bytes)
+
+
+appendBytes : String -> Bytes -> Task Io.Error ()
+appendBytes path bytes =
+    Task.mapError (Io.ficFromCode "appendBytes" (Just path)) (appendBytesRaw path bytes)
+-- bytes}
+
+
+exists : String -> Task x Bool
+exists path =
+    Task.mapError never (existsRaw path)
+
+
+listDirectory : String -> Task Io.Error (List String)
+listDirectory path =
+    Task.mapError (Io.ficFromCode "listDirectory" (Just path)) (listDirectoryRaw path)
+        |> Task.map
+            (\raw ->
+                if raw == "" then
+                    []
+
+                else
+                    String.split "\u{0000}" (String.dropRight 1 raw)
+            )
+
+
+createDirectory : String -> Task Io.Error ()
+createDirectory path =
+    Task.mapError (Io.ficFromCode "createDirectory" (Just path)) (createDirectoryRaw path)
+
+
+createDirectoryAll : String -> Task Io.Error ()
+createDirectoryAll path =
+    Task.mapError (Io.ficFromCode "createDirectoryAll" (Just path)) (createDirectoryAllRaw path)
+
+
+removeFile : String -> Task Io.Error ()
+removeFile path =
+    Task.mapError (Io.ficFromCode "removeFile" (Just path)) (removeFileRaw path)
+
+
+removeDirectory : String -> Task Io.Error ()
+removeDirectory path =
+    Task.mapError (Io.ficFromCode "removeDirectory" (Just path)) (removeDirectoryRaw path)
+
+
+rename : String -> String -> Task Io.Error ()
+rename from to =
+    Task.mapError (Io.ficFromCode "rename" (Just from)) (renameRaw from to)
+
+
+-- {time
+type EntryKind
+    = File
+    | Directory
+    | Special
+
+
+type alias Metadata =
+    { kind : EntryKind, size : Int, modified : Time.Posix, mode : Int }
+
+
+{-| a symbolic link is followed (the metadata of its target); `mode` holds the permission bits (`0o644` is 420), `modified` is in
+whole milliseconds
+-}
+metadata : String -> Task Io.Error Metadata
+metadata path =
+    Task.mapError (Io.ficFromCode "metadata" (Just path)) (metadataRaw path)
+        |> Task.map
+            (\raw ->
+                case List.map (\s -> Maybe.withDefault 0 (String.toInt s)) (String.split " " raw) of
+                    [ k, size, modified, mode ] ->
+                        { kind =
+                            if k == 1 then
+                                File
+
+                            else if k == 2 then
+                                Directory
+
+                            else
+                                Special
+                        , size = size
+                        , modified = Time.millisToPosix modified
+                        , mode = mode
+                        }
+
+                    _ ->
+                        { kind = Special, size = 0, modified = Time.millisToPosix 0, mode = 0 }
+            )
+-- time}
+
+
+
+-- EXTERNS (runtime/fic_fs.h, runtime/fic_fs.js); an error is an index of the errno table of Io.ficFromCode
+
+
+extern task "fic_fs_read_text" readTextRaw : String -> Task Int String
+extern task "fic_fs_write_text" writeTextRaw : String -> String -> Task Int ()
+extern task "fic_fs_append_text" appendTextRaw : String -> String -> Task Int ()
+extern task "fic_fs_read_bytes" readBytesRaw : String -> Task Int Bytes {-bytes-}
+extern task "fic_fs_write_bytes" writeBytesRaw : String -> Bytes -> Task Int () {-bytes-}
+extern task "fic_fs_append_bytes" appendBytesRaw : String -> Bytes -> Task Int () {-bytes-}
+extern task "fic_fs_exists" existsRaw : String -> Task Never Bool
+extern task "fic_fs_metadata" metadataRaw : String -> Task Int String {-time-}
+extern task "fic_fs_list_directory" listDirectoryRaw : String -> Task Int String
+extern task "fic_fs_create_directory" createDirectoryRaw : String -> Task Int ()
+extern task "fic_fs_create_directory_all" createDirectoryAllRaw : String -> Task Int ()
+extern task "fic_fs_remove_file" removeFileRaw : String -> Task Int ()
+extern task "fic_fs_remove_directory" removeDirectoryRaw : String -> Task Int ()
+extern task "fic_fs_rename" renameRaw : String -> String -> Task Int ()
+
+
+{-| the marker of the overlay module (Ficus.JsOverlay)
+-}
+ficFileSystemBuiltin : ()
+ficFileSystemBuiltin =
+    ()

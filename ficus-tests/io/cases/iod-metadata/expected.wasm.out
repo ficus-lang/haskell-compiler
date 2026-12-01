@@ -1,0 +1,7 @@
+file: File size 5 mode 0 modified 1700000000123
+link to file: File size 5 mode 0 modified 1700000000123
+dir: Directory mode 0 modified 1600000000999
+fifo: Special mode 0
+missing: NotFound ENOENT metadata missing | metadata missing: not found (ENOENT)
+below a file: NotADirectory ENOTDIR metadata m.txt/x | metadata m.txt/x: not a directory (ENOTDIR)
+new file: File size 3 mode 0 recent yes
