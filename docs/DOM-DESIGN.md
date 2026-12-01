@@ -1,4 +1,4 @@
-# DOM-a: the virtual DOM in C (2026-11-30)
+# DOM-a and DOM-b: the virtual DOM in C (2026-11-30, 2026-12-01)
 
 Slice DOM-a of docs/WASM-DESIGN.md. Code: `runtime/fic_vdom.h`, `Ficus/Mono/VDom.hs`, hooks in Kernel, Spec, CGen. Tests:
 `ficus-tests/dom/` (gate step `dom`); jsdom 26.1.0 (the newest that runs on node 21) pinned in `ficus-tools/dom/` (Q4).
@@ -71,8 +71,10 @@ every case finds nothing alive).
   attributes). Text in HTML `style script xmp iframe noembed noframes plaintext noscript` is raw (`noscript` as a browser with
   scripting; jsdom escapes it, so no case covers it).
 - **Void** HTML elements print no children and no end tag; `template` prints no children (they are not its content).
-- **XSS checks** are elm/virtual-dom 1.0.5's, as `--optimize` builds them (a refused URI is `""`; the harness builds Elm with
-  `--optimize`). 1.0.6 also refuses `svg:script`, leading control characters and `__proto__`; not followed yet.
+- **XSS checks** are elm/virtual-dom 1.0.6's, as `--optimize` builds them (a refused URI is `""`; the harness builds Elm with
+  `--optimize`), whatever version the project lists (decision rev 294, DOM-b). **A 1.0.5 project differs from Elm** in three cases
+  1.0.5 lets through: a tag ending in `:script` (`svg:script` becomes `p`), control characters before `javascript:` or
+  `data:text/html` (refused), the property `__proto__` (renamed `data-__proto__`).
 
 **jsdom differs from the standard** (C follows the standard; no case covers these): it does not reflect `form.autocomplete`,
 `contentEditable`, `spellcheck`, `iframe.sandbox`, `ping`, `autofocus` outside form controls.
@@ -96,3 +98,45 @@ wasmtime, and the wasm32 FIC_DROP_ALL build. Memory: RLIMIT_AS 4 GB, ASan `hard_
 - **Patch protocol:** facts go to the shim as category, key and value; the reflection table is a test oracle only (the real DOM
   reflects), so its approximations cannot reach the patches.
 - Browser programs (sandbox, element) need their own entry shape; `staticView` stays for `main : Html msg`.
+
+## 6. DOM-b: diff, patches, frames, Browser.sandbox and Browser.element (2026-12-01)
+
+Code: `runtime/fic_vdom_diff.h` (diff, buffer, frames), `runtime/fic_wasm_dom.js` (appended to the shim), `overlay/FicOverlayBrowser.elm`,
+`Ficus/Mono/BrowserProgram.hs`. Tests: `ficus-tests/dom/browser/` (step `dom`), driver `ficus-tools/dom/drive.mjs`.
+
+- **Diff.** A port of `_VirtualDom_diffHelp` .. `removeNode` (1.0.5 = 1.0.6): the same patch kinds, order and keyed entries
+  (`_elmW6BL` duplicates, end inserts, moves with sub-patches). Equality is Elm's `===`: strings by content, Json numbers by value,
+  other objects by pointer, a closure without captures by its code. Html.Lazy compares the function and each argument by that rule
+  and a record argument (a box, code `s` with its size) field by field. A hit moves the cache to the new thunk. Events compare
+  the Handler's constructor and decoder pointer (only listener bookkeeping depends on it until DOM-c).
+- **Addressing.** Elm finds a patch's node through the old tree's indices before applying anything; each patch here carries the
+  path of child positions (taggers and thunks are their node's DOM node), resolved by the shim for all patches first. A thunk patch's
+  own node stays unset, as in Elm (read, not covered by a case: Elm then keeps the old root after a redraw inside a root thunk).
+- **Buffer** (one per frame, header comment of `fic_vdom_diff.h`): 32 bit words, then string bytes as (offset, length); entries, then
+  nested patches; vnodes serialized for redraw, append and inserts; facts in Elm's object order with categories inline. One import
+  `ficus.dom_patch(ptr, len)`; the shim copies the bytes out before decoding. The shim's applier is `_VirtualDom_applyPatchesHelp`,
+  `applyPatch`, `applyPatchReorder`, `render`, `applyFacts` ported.
+- **Frames.** `fic_browser_start` draws once inside init, before the init commands, as `_Browser_makeAnimator` does. An update sets
+  a wish (`fic_wasm_frame_wanted`); the shim runs Elm's three-state animator with `requestAnimationFrame` (or `setTimeout` 1000/60)
+  and calls `fic_wasm_frame` (view, diff, import). The root is `_VirtualDom_virtualize` of `node` (`fic_wasm_dom_root`). Natively
+  every update draws (`FIC_DOM_TRACE=1`: a line per frame, and the counts per patch kind at the end).
+- **Programs.** `Browser.sandbox` and `Browser.element` are redirected to the overlay, which calls `browserProgram`: the specializer
+  takes it as `Platform.worker` plus a view clone (`ficus:Browser.view` in main's worker call). CliProgram's unfolding puts main's
+  record into init; `substLifted` puts it into update, subscriptions and view and turns `{..}.update` back into a direct call.
+  Element's flags are keyed by exact type (`forcedExact`). elm/virtual-dom is importable by overlays (Details, L42). Not supported:
+  a user function wrapping Browser.element (one unfolding level, as Cli.program).
+- **Refusals.** In a browser program the runtime's `Cli` and `FileSystem` (by their marker definitions) are compile errors; a stdin
+  read joins them when it exists.
+- **Shim timer.** A timer already armed for no later than the new deadline is kept: re-arming a due timer cost node's 1 ms minimum
+  and ran it after timers set since (Elm's outgoing port manager sleeps 0 between messages).
+
+**Tests** (`run.py`: 16 static views, 13 browser programs, 1 refusal = 30). Each browser case: elm0193 `--optimize` and the WASM
+reactor driven by the same script in jsdom 26.1.0 (fake clock: timers with node's delay rule, intervals, frames every 16 ms;
+flags, port sends, port outputs), `body.innerHTML` after init and every changed frame equal; the reactor again with
+`FIC_DROP_ALL` (stop: nothing alive); native `--rc` ASan+UBSan, live 0. Coverage over the cases: every patch kind, lazy hits and
+misses, keyed moves. elm0193 and Ficus build in separate project copies (`elm-stuff/0.19.3/o.dat` is not shared).
+
+**For DOM-c.** Events: a listener exists per (node, event) but runs nothing; the buffer's event item has the handler's constructor
+only: it needs a handler id, the tagger functions of TAGGER vnodes and patches (`[2, vnode]` has no id yet), and the event node chain
+(`eventNode` is undefined in patches). `_VirtualDom_equalEvents` needs Json decoder equality. `isSync` (events with
+`stopPropagation`/`preventDefault` draw synchronously) is not modelled. `divertHrefToApp` belongs to DOM-d.

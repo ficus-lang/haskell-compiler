@@ -43,6 +43,8 @@
 #define FIC_VDE_MOVE 1
 #define FIC_VDE_REMOVE 2
 
+/* the counts of the native trace (FIC_DOM_TRACE=1): patches by kind, lazy hits and misses, keyed moves */
+static long fic_vdb_kinds[10], fic_vdb_lazy_hit, fic_vdb_lazy_miss, fic_vdb_moves;
 static void *fic_vdb_xalloc(size_t n) { void *p = calloc(1, n != 0 ? n : 1); if (p == NULL) abort(); return p; }
 
 /* ---- the patch tree of one frame (malloc'd, freed after encoding); vnodes and strings are borrowed from x and y ---- */
@@ -436,11 +438,13 @@ static void fic_vdb_diff(fic_vdframe *f, fic_ref x, fic_ref y, fic_vdplist *patc
     fic_ref xn = fic_vdom_force(x);
     if (fic_vdb_thunk_same(x, y)) {
       fic_ref old = ty->node;
+      fic_vdb_lazy_hit++;
       FIC_RC_DUP(xn);
       ty->node = xn;
       if (old != (fic_ref)&fic_nul0) FIC_RC_DROP(old);
       return;
     }
+    fic_vdb_lazy_miss++;
     fic_vdb_diff(f, xn, fic_vdom_force(y), &sub);
     if (sub.n > 0) fic_vdb_push(f, patches, FIC_VDP_THUNK)->sub = sub;
     else free(sub.a);
@@ -571,6 +575,7 @@ static void fic_vdb_patches(fic_vdbuf *o, fic_vdplist *l) {
   fic_vdb_w(o, (uint32_t)l->n);
   for (i = 0; i < l->n; i++) {
     fic_vdpatch *p = l->a[i];
+    fic_vdb_kinds[p->type]++;
     fic_vdb_w(o, (uint32_t)p->type); fic_vdb_w(o, (uint32_t)p->plen);
     for (k = 0; k < p->plen; k++) fic_vdb_w(o, (uint32_t)p->path[k]);
     switch (p->type) {
@@ -613,6 +618,7 @@ static uint8_t *fic_vdom_diff_buffer(fic_ref x, fic_ref y, size_t *len, int *npa
   fic_vdb_w(&o, (uint32_t)f.nentries);
   for (i = 0; i < f.nentries; i++) {
     fic_vdentry *e = f.entries[i];
+    if (e->tag == FIC_VDE_MOVE) fic_vdb_moves++;
     fic_vdb_w(&o, (uint32_t)e->tag); fic_vdb_w(&o, (uint32_t)e->has_index); fic_vdb_w(&o, (uint32_t)e->index);
     if (e->tag == FIC_VDE_INSERT) fic_vdb_vnode(&o, e->vnode);
   }
@@ -707,6 +713,13 @@ static FIC_UNUSED void fic_browser_step(void) {
 #endif
 }
 static FIC_UNUSED void fic_browser_stop(void) {
+#ifndef FIC_WASM_REACTOR
+  const char *t = getenv("FIC_DOM_TRACE");
+  if (t != NULL && t[0] == '1')
+    fprintf(stderr, "dom kinds: redraw %ld facts %ld text %ld thunk %ld tagger %ld remove-last %ld append %ld remove %ld reorder %ld; lazy hit %ld miss %ld; moves %ld\n",
+            fic_vdb_kinds[0], fic_vdb_kinds[1], fic_vdb_kinds[2], fic_vdb_kinds[3], fic_vdb_kinds[4], fic_vdb_kinds[5], fic_vdb_kinds[6],
+            fic_vdb_kinds[7], fic_vdb_kinds[8], fic_vdb_lazy_hit, fic_vdb_lazy_miss, fic_vdb_moves);
+#endif
   if (fic_browser_curr != NULL) { FIC_RC_DROP(fic_browser_curr); fic_browser_curr = NULL; }
 }
 

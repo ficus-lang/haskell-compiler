@@ -69,7 +69,7 @@ export async function init(options = {}) {
   const decoders = { 1: new TextDecoder(), 2: new TextDecoder() };
   const env = Object.entries(options.env || {}).map(([k, v]) => k + "=" + v);
   const enc = new TextEncoder(), dec = new TextDecoder();
-  let ex = null, dead = false, timer = null, pending = null;
+  let ex = null, dead = false, timer = null, timerAt = 0, pending = null;
   const dom = options.node != null ? ficDom(options.node) : null;      // DOM-b
   const mem = () => new DataView(ex.memory.buffer);
   const bytes = (p, n) => new Uint8Array(ex.memory.buffer, p, n);
@@ -193,8 +193,11 @@ export async function init(options = {}) {
     let r = f();
     let failure = null;
     if (r === -2) { failure = { code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) }; r = ex.fic_wasm_next(); }
-    if (timer !== null) { clearTimeout(timer); timer = null; }
-    if (r >= 0) timer = setTimeout(tick, r);
+    // DOM-b: a timer already armed for no later than the new deadline stays (re-arming a due timer would cost node's 1 ms minimum
+    // and run it after timers set since, where Elm's own setTimeout would have run in order)
+    const at = r >= 0 ? performance.now() + r : Infinity;
+    if (timer !== null && !(r >= 0 && timerAt <= at)) { clearTimeout(timer); timer = null; }
+    if (r >= 0 && timer === null) { timer = setTimeout(tick, r); timerAt = at; }
     if (!dead && ex.fic_wasm_frame_wanted && ex.fic_wasm_frame_wanted()) stepped();      // DOM-b
     if (pending !== null) { const e = pending; pending = null; throw e; }
     return failure;

@@ -207,9 +207,9 @@ static int64_t fic_vdom_to_int32(double d) {          /* WebIDL long: ToInt32 */
   return m >= 2147483648.0 ? (int64_t)(m - 4294967296.0) : (int64_t)m;
 }
 
-/* ---- the XSS checks of elm/virtual-dom 1.0.5 (VirtualDom.js: _VirtualDom_noScript .. _VirtualDom_noJavaScriptOrHtmlJson), as in
-   an --optimize build (a refused URI becomes ""). 1.0.6 also refuses "svg:script" ((^|:)script) and leading control characters
-   ([\0-\x20\s]*), and renames a property __proto__: not followed (the C kernel is one version; DOM-DESIGN.md) ---- */
+/* ---- the XSS checks of elm/virtual-dom 1.0.6 (VirtualDom.js: _VirtualDom_noScript .. _VirtualDom_noJavaScriptOrHtmlJson), as in
+   an --optimize build (a refused URI becomes ""), whatever version the project lists (decision rev 294; DOM-DESIGN.md): 1.0.5
+   lacks three of them, "svg:script" ((^|:)script), leading control characters ([\0-\x20\s]*) and the property __proto__ ---- */
 static int fic_vdom_re_space(const unsigned char *p, int64_t n, int64_t *i) {     /* \s of a JavaScript regex (no u flag) */
   int64_t k = *i;
   if (k >= n) return 0;
@@ -233,7 +233,7 @@ static int fic_vdom_spaced(const unsigned char *p, int64_t n, int64_t *i, const 
 static int fic_vdom_re_js(fic_ref s, int html) {
   const unsigned char *p = (const unsigned char *)FIC_STR(s)->data;
   int64_t n = FIC_STR(s)->len, i = 0, k;
-  while (fic_vdom_re_space(p, n, &i)) {}
+  for (;;) { if (i < n && p[i] <= 0x20) { i++; continue; } if (!fic_vdom_re_space(p, n, &i)) break; }     /* [\0-\x20\s]* */
   k = i;
   if (fic_vdom_spaced(p, n, &k, "javascript:")) return 1;
   if (!html) return 0;
@@ -257,8 +257,10 @@ static fic_ref fic_vdom_prefixed(const char *pre, fic_ref s) {
   fic_sb_putn(&b, FIC_STR(s)->data, FIC_STR(s)->len);
   return fic_sb_str(&b);
 }
-static fic_ref fic_vdom_no_script(fic_ref tag) {                      /* /^script$/i gives "p" */
-  if (fic_vdom_ieq(FIC_STR(tag)->data, FIC_STR(tag)->len, "script")) return fic_vdom_str("p");
+static fic_ref fic_vdom_no_script(fic_ref tag) {                      /* /(^|:)script$/i gives "p" */
+  const char *t = FIC_STR(tag)->data;
+  int64_t n = FIC_STR(tag)->len;
+  if (n >= 6 && fic_vdom_ieq(t + n - 6, 6, "script") && (n == 6 || t[n - 7] == ':')) return fic_vdom_str("p");
   FIC_RC_DUP(tag);
   return tag;
 }
@@ -270,7 +272,8 @@ static fic_ref fic_vdom_no_on_or_form_action(fic_ref key) {           /* /^(on|f
   return key;
 }
 static fic_ref fic_vdom_no_inner_html_or_form_action(fic_ref key) {
-  if (fic_vdom_streq(key, "innerHTML") || fic_vdom_streq(key, "outerHTML") || fic_vdom_streq(key, "formAction")) return fic_vdom_prefixed("data-", key);
+  if (fic_vdom_streq(key, "innerHTML") || fic_vdom_streq(key, "outerHTML") || fic_vdom_streq(key, "formAction") || fic_vdom_streq(key, "__proto__"))
+    return fic_vdom_prefixed("data-", key);
   FIC_RC_DUP(key);
   return key;
 }

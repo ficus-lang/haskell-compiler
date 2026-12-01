@@ -8,6 +8,7 @@ module Ficus.Mono.BrowserProgram
   , capture
   , substLifted
   , viewOf
+  , refusals
   )
   where
 
@@ -25,6 +26,7 @@ module Ficus.Mono.BrowserProgram
 -- the field's expression: `update msg model` is a direct call of the program's update again (the typed stepper's guarantee).
 
 
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 
 import Ficus.Mono.CliProgram (freeLocals, mapChildren, substLocals)
@@ -97,3 +99,23 @@ viewOf byId root =
         v : _ -> Map.lookup v byId
         [] -> Nothing
     _ -> Nothing
+
+
+-- | WEB-misc's deferred refusals (docs/WEB-KERNELS-AUDIT.md section 5, WASM-DESIGN section 9): a browser program that uses the
+-- runtime's `Cli` (argv, environment, exit) or `FileSystem` (and, once it exists, a stdin read of `Console`) does not compile: a page has
+-- none of them. A module is the runtime's when its marker is defined (`hasDef`), so a project's own module `Cli` is not refused.
+refusals :: (String -> Bool) -> Map.Map CloneId MDef -> CloneId -> [String]
+refusals hasDef done root =
+  case viewOf done root of
+    Nothing -> []
+    Just _ ->
+      [ "A browser program (main is Browser.sandbox or Browser.element) uses " ++ List.intercalate ", " [ "`" ++ n ++ "`" | n <- names ]
+        ++ ":\na page has no command line, environment, process exit, file system or standard input. `" ++ m
+        ++ "` is for command line programs (Cli.program); in a page use ports, or elm/file and elm/http."
+      | (m, marker) <- [("Cli", "ficCliBuiltin"), ("FileSystem", "ficFileSystemBuiltin")]
+      , hasDef ("author/project:" ++ m ++ "." ++ marker)
+      , let names = List.sort (List.nub [ drop (length "author/project:") (mdName d) | d <- Map.elems done
+                                        , ("author/project:" ++ m ++ ".") `List.isPrefixOf` mdName d
+                                        , mdName d /= "author/project:" ++ m ++ "." ++ marker ])
+      , not (null names)
+      ]

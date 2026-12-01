@@ -6,7 +6,8 @@
 //   node drive.mjs wasm <x.mjs> <x.wasm> <script.json> [stop]       (stop: app.stop() at the end; its stderr report goes to stderr)
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...] }
 // The clock: setTimeout, setInterval, requestAnimationFrame (frames every 16 ms), Date.now and performance.now all read one
-// virtual time; the earliest event runs next (ties: timers before a frame, then in the order they were set).
+// virtual time; the earliest event runs next (ties: timers before a frame, then in the order they were set). Delays follow node's
+// rule (outside [1, 2^31-1] ms is 1 ms, else truncated), as Elm under node and the C scheduler (runtime/fic_sched.h) do.
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,9 +24,10 @@ const timers = new Map();                                  // id -> { at, seq, f
 let frames = [];                                           // the requestAnimationFrame callbacks of the next frame
 let nextFrame = FRAME;
 
+const delay = (ms) => { ms = +ms; return ms >= 1 && ms <= 2147483647 ? Math.trunc(ms) : 1; };     // node's rule (as the C scheduler's)
 const clock = {
-  setTimeout(fn, ms) { const id = ++seq; timers.set(id, { at: now + Math.max(0, +ms || 0), seq: id, fn, every: 0 }); return id; },
-  setInterval(fn, ms) { const id = ++seq; const p = Math.max(0, +ms || 0); timers.set(id, { at: now + p, seq: id, fn, every: p }); return id; },
+  setTimeout(fn, ms) { const id = ++seq; timers.set(id, { at: now + delay(ms), seq: id, fn, every: 0 }); return id; },
+  setInterval(fn, ms) { const id = ++seq; const p = delay(ms); timers.set(id, { at: now + p, seq: id, fn, every: p }); return id; },
   clearTimeout(id) { timers.delete(id); },
   clearInterval(id) { timers.delete(id); },
   requestAnimationFrame(fn) { const id = ++seq; frames.push({ id, fn }); return id; },

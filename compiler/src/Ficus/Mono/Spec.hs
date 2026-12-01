@@ -260,7 +260,9 @@ specialize modules marks =
                 rangeErrs = [ e | e <- reverse (sErrors extra), "@@ INTEGER OUT OF RANGE" `List.isPrefixOf` e, e `notElem` sErrors final0 ]
             in final0 { sErrors = reverse rangeErrs ++ sErrors final0 }
       in
-      case (externDeclErrors modules ++ [ e | e <- reverse (sErrors final), e `notElem` externDeclErrors modules ], root) of
+      -- DOM-b: Cli and FileSystem are refused in a browser program (Ficus.Mono.BrowserProgram.refusals)
+      let browserErrs = maybe [] (Browser.refusals (`Map.member` sTops final) (sDone final)) root in
+      case (externDeclErrors modules ++ [ e | e <- reverse (sErrors final), e `notElem` externDeclErrors modules ] ++ browserErrs, root) of
         ([], Just r) -> Right (MProgram (ordered (sDone final) (Map.elems (sMemberTable final)) r) (Just r) unions (sMemberTable final)
                                        (sDerived final) (ownMembers unions tops))
         ([], Nothing) -> Left [ "internal: main was not requested" ]
@@ -2345,6 +2347,14 @@ specWorker se region fregion f args =
           -- (Ficus.Mono.PortDesc), which the C generator decodes with the port decoder of that type; () flags keep the key unchanged
           flagsPart <-
             case fmap strip (nodeType se (Recorder.exprKey region call)) of
+              -- DOM-b: inside the overlay's Browser.element the flags are a variable of its scheme: its type comes from the key
+              Just (TCon _ _ [flagsT@(TVar _ _ _), _, _]) | browser ->
+                case mtypeOf (seEnv se) flagsT of
+                  Right TyUnit -> return []
+                  Right t | Just _ <- PortDesc.portDesc t -> return [PortDesc.flagsKeyPart t]
+                  Right _ -> do report ("main is a browser program whose flags type is not one the C generator can decode at " ++ regionText region)
+                                return []
+                  Left _ -> return []
               Just (TCon _ _ [flagsT, _, _]) | not (unitFlags flagsT) ->
                 case mtypeOf (seEnv se) flagsT of
                   Right t | Just _ <- PortDesc.portDesc t -> return [PortDesc.flagsKeyPart t]
