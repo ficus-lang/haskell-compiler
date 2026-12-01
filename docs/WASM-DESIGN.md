@@ -182,6 +182,61 @@ instead of registers (nbody's bodies); closure calls; refcount updates without x
 stack traffic, try small structs as scalars in generated code (a codegen change, decided then). (4) Compare clang 17 with the
 pinned wasi-sdk's clang.
 
+**Measured (W4)** [M] (2026-11-30; wasmtime 29.0.1, wasi-sdk 34 = clang 23, native clang 17; ms best of 5 whole process,
+4 GB cap; tools in `ficus-tools/wasmprof/`). Profiles (`perf -e
+cycles:u`, `wasmtime --profile=perfmap`), millions of user cycles:
+
+| function | native clang | wasmtime | ratio |
+|---|---|---|---|
+| bintree `f8_itemCheck` | 354 | 1044 | 2.95 |
+| bintree `fic_drop` (with free) | 441 | 786 | 1.78 |
+| bintree `f6_bottomUp` | 270 | 377 | 1.40 |
+| bintree total | 1091 | 2248 | 2.06 |
+| nbody `fic_drop` | 734 | 921 | 1.25 |
+| nbody `f16_set` (Array.set) | 550 | 783 | 1.42 |
+| nbody `f8_run` | 409 | 519 | 1.27 |
+| nbody `fic_ja_map` (inlined natively) | – | 238 | |
+| nbody total | 1761 | 2566 | 1.46 |
+
+Causes:
+
+1. **`br_table`.** Clang lowers the tag test to `br_table`; Cranelift emits a clamped jump table and an indirect `jmp`
+   where native has two compares. With `-fno-jump-tables`, `itemCheck` drops from 1044 to 558
+   (bintree -27%, SieveStream -10%, the rest within ±4%; neutral under node).
+2. **Engine overhead per call and per access** (the rest, 1.25 to 1.45): every Cranelift function entry checks the stack
+   limit (two dependent vmctx loads) and reloads the heap base, and every access zero-extends the 32-bit address. `fic_drop` is
+   625 x86 instructions against 366 native.
+3. **Hypotheses.** *Shadow stack: refuted.* `fic_drop`, `itemCheck`, `bottomUp` and `run` have no frame. nbody's frames come
+   from the runtime's `fic_word` union passed by value (`fic_ja_set`), not from records. The multivalue ABI (`-mmultivalue
+   -Xclang -target-abi -Xclang experimental-mv`, structs and unions as scalars) removes the frame from 40 of 48 nbody functions:
+   -2%. *Closure calls:* one `call_indirect` in the hot set (`fic_ja_map`, per Array element). The cost is
+   that `fic_ja_map` is not inlined (9% of nbody). *Refcounts without addressing modes:
+   refuted.* Cranelift uses base+index+displacement and read-modify-write on memory (10 in `fic_drop`, 6 native); the extra
+   cost is item 2.
+
+All runall programs (`variants.py`; 16 tests, all equal to golden), ratio to the base build, median of the 8 compute programs:
+
+| build | median | BinaryTrees | NBody | SieveStream | Fannkuch |
+|---|---|---|---|---|---|
+| base (wasmtime, ms) | 1.00 | 500 | 551 | 113 | 1167 |
+| clang 17 to wasm32 | 1.01 | 0.97 | 1.03 | 1.05 | 1.00 |
+| `-fno-jump-tables` | 0.98 | 0.73 | 1.01 | 0.90 | 0.99 |
+| multivalue ABI | 0.97 | 0.97 | 0.98 | 0.93 | 1.01 |
+| wasmer 5.0.4 | 1.00 | 0.93 | 1.00 | 0.96 | 0.97 |
+| native clang 17 | 0.70 | 0.50 | 0.68 | 0.54 | 0.73 |
+| native gcc | 0.60 | 0.39 | 0.52 | 0.52 | 0.68 |
+
+**Compiler version:** no effect. wasi-sdk's clang has no x86 backend; the system clang 23 stood in natively: nbody 353 / 356
+ms, bintree 226 / 229 against clang 17. **wasmer**: same output everywhere, equal on compute,
+startup programs 3 to 9 ms slower; now a report-only leg of `wasm-bench` (`wasmer/wasmtime`, never
+compared with the baseline).
+
+**Recommendation, by expected gain:** (1) add `-fno-jump-tables` to the section 6 WASM flags. A one-line toolchain
+change, not codegen; gate it with attach-wasm and wasm-bench.
+(2) Inline `fic_ja_map` (and small closure-calling kernels) on WASM: at most 9% of nbody. (3) **No slice for small structs as
+scalars:** the multivalue ABI is an upper bound for it and gains 3% at the median. Revisit if a record-heavy profile
+shows frame traffic. (4) The remaining 1.3 to 1.45 is engine cost; no action.
+
 **Memory growth.** Link with `--initial-memory` of shadow stack plus 16 MB and let dlmalloc grow in 1 MB slab steps; memory never
 shrinks, which matches the pool (it never returns slabs either). wasm32 caps at 4 GB; set `--max-memory=4GB`. The shim must
 re-create typed array views after any call that may have grown memory (section 2).
