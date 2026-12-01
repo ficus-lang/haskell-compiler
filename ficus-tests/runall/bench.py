@@ -3,7 +3,8 @@
 
 For every distinct .fic source of suite.json: the C that `ficus make --target=wasm` generates is also built natively with
 clang and gcc (-std=c99 -O2 -ffp-contract=off); each build is timed as a whole process, best of --repeat runs: native gcc,
-native clang, wasmtime, node (node:wasi). Ratios per program: wasmtime/clang, wasmtime/gcc, node/wasmtime, and the median of
+native clang, wasmtime, node (node:wasi), wasmer when installed (W4, report only: never compared with the baseline).
+Ratios per program: wasmtime/clang, wasmtime/gcc, node/wasmtime, wasmer/wasmtime, and the median of
 each over the compute group (native gcc 20 ms or more), the startup group (under 20 ms) and all. The first run writes the baseline JSON; later runs compare with it and print a WORSE line for every
 ratio that grew by more than --tolerance (default 15%). The latest results are written beside the baseline.
 
@@ -15,6 +16,7 @@ import argparse, datetime, json, os, shutil, statistics, subprocess, sys, tempfi
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import wasm  # noqa: E402
+import wasmer_leg  # noqa: E402  (W4: wasmer, report only)
 
 STARTUP_MS = 20
 RATIOS = [("wasmtime/clang", "wasmtime", "clang"), ("wasmtime/gcc", "wasmtime", "gcc"), ("node/wasmtime", "node", "wasmtime")]
@@ -64,8 +66,9 @@ def main():
                     exes[cc] = [exe]
             exes["wasmtime"] = wasm.wasmtime_cmd(out)
             exes["node"] = wasm.node_cmd(out)
+            if wasmer_leg.cmd(out): exes["wasmer"] = wasmer_leg.cmd(out)
             ms = {k: best_ms(cmd, a.repeat) for k, cmd in exes.items()}
-            ratios = {r: (ms[x] / ms[y]) if ms.get(x) and ms.get(y) else None for r, x, y in RATIOS}
+            ratios = {r: (ms[x] / ms[y]) if ms.get(x) and ms.get(y) else None for r, x, y in RATIOS + [wasmer_leg.RATIO]}
             res["programs"][name] = {"ms": ms, "ratios": ratios}
             print("%-14s %s   %s" % (name, " ".join("%s=%.0f" % (k, v) for k, v in ms.items() if v is not None),
                                      " ".join("%s=%.2f" % (r, v) for r, v in ratios.items() if v is not None)), flush=True)
@@ -77,7 +80,7 @@ def main():
     for g in ("compute", "startup", "all"):
         ps = [p for p in res["programs"].values() if g == "all" or group(p) == g]
         med = {}
-        for r, _, _ in RATIOS:
+        for r, _, _ in RATIOS + [wasmer_leg.RATIO]:
             vs = [p["ratios"][r] for p in ps if p["ratios"].get(r)]
             med[r] = statistics.median(vs) if vs else None
         res["median"][g] = med
@@ -88,6 +91,7 @@ def main():
         base = json.load(open(a.baseline))
         for name, p in res["programs"].items():
             for r, v in p["ratios"].items():
+                if r == wasmer_leg.RATIO[0]: continue   # report only (W4)
                 b = base.get("programs", {}).get(name, {}).get("ratios", {}).get(r)
                 if v and b and v > b * (1 + a.tolerance):
                     worse += 1

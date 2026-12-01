@@ -151,11 +151,13 @@ precheck =
   either Just (const Nothing) <$> findSdk
 
 
--- | the flags of section 6 for the command model, before the C file
+-- | the flags of section 6 for the command model, before the C file (also the reactor and the shim builds).
+-- W4b: -fno-jump-tables, because Cranelift (wasmtime) lowers a br_table to a clamped jump table and an indirect jump, where
+-- a compare chain is predicted better (WASM-DESIGN section 5, "Measured (W4)": BinaryTrees -27%, SieveStream -10%).
 wasmFlags :: FilePath -> Bool -> [String]
 wasmFlags sysroot debug =
   [ "--target=wasm32-wasip1", "--sysroot=" ++ sysroot
-  , "-std=c99", "-ffp-contract=off" ] ++ (if debug then ["-O0", "-g"] else ["-O2"]) ++
+  , "-std=c99", "-ffp-contract=off" ] ++ (if debug then ["-O0", "-g"] else ["-O2", "-fno-jump-tables"]) ++
   [ "-DFIC_NO_BIG_STACK" ]
 
 
