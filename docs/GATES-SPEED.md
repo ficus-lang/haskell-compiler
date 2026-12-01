@@ -226,3 +226,21 @@ includes effects-e2/e3; step names gates.sh lacks are ignored. `nq/submit.sh ...
   ffi "failed" in all three only by the stale comment (`expected 'ffi: 46 cases' not found`; ran 58 cases, 0 failed), fixed at
   the sync. The free-memory sampler of this test recorded nothing (its start value was too low); the per-step RSS log did.
   Default now 3.
+
+### 8a. Sync with ficus 58c70e0f (DOM-a merged), 2026-12-01
+
+- e1p-identity: part 1 (split off against the reference) uses the merge base build and identity-expect.txt, as a3b-identity, t1a
+  and dx0 do. Parts 2 and 3 no longer use a reference: they compare the binary under test with itself run with
+  FICUS_NO_LEAFSPLIT=1, same --rc/--no-rc flags (part 2: --no-rc byte identical; part 3: --rc, every differing function has a
+  split in FICUS_SPLIT_STATS). Against the pinned elmficG70a, parts 2 and 3 had failed on every program (prelude drift), so the
+  gate's purpose was lost; the merge base would also have the split. Local run: all ok. The nq/expected.txt exemptions are gone.
+- examples, ex-dropall, ex-rcsan: the golden indirectbytes.mono was stale on ficus since WEB-misc (9b5fe120) moved
+  overlay/FicOverlayBytes.elm by two lines (25 lines, line numbers only); regenerated. The steps now print DIFF lines as well as
+  FAIL lines, so the log names the cause.
+- gatecache.py clear and stats leave refs/ (the merge base builds) alone.
+- Expected comments checked against the run (ffi 80 cases, io 17, webmisc 8, dx0 28 checks, attach 406, attach-wasm 260,
+  wasm-ports 183, dom 16, jsc 190/188/2, jsvec-ports 141).
+- 27 steps (the touched ones plus e1p-identity, effects-e2, effects-e3), private queue, elmficGS2: cold (cache cleared,
+  refs kept) 3651 s with the stale golden failing 3 steps; cached, after the fix, 3256 s, all pass. Most of the time is in
+  steps the cache does not cover (rcfaults 519 s, typed 499 s, e1p-identity 305 s); attach went 414 s -> 283 s, examples
+  158 s -> 117 s, ex-rcsan 275 s -> 120 s.
