@@ -1,0 +1,1 @@
+{"wasm": "reject", "exit": 1, "stderr": "the asynchronous extern task fx_a_twice was completed twice (the second time by fic_ffi_succeed_int)"}

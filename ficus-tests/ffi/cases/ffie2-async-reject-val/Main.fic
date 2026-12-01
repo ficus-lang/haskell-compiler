@@ -1,0 +1,16 @@
+module Main exposing (main)
+
+import Platform
+import Task exposing (Task)
+
+
+extern task async "fx_a_now" now : Int -> Task String (List Int)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Task.attempt (\_ -> ()) (now 2) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

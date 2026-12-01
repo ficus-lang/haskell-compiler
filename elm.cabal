@@ -240,6 +240,7 @@ executable ficus
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
         Ficus.Mono.Extern
+        Ficus.Mono.ExternAsync
         Ficus.Mono.ExternTask
         Ficus.Mono.FfiMap
         Ficus.Mono.Kernel

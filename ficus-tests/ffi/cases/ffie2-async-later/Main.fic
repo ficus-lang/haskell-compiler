@@ -1,0 +1,45 @@
+module Main exposing (main)
+
+-- FFI-e2: finished later on the loop thread: fx_a_later keeps its tokens; the synchronous fx_t_flush (after a sleep) completes them,
+-- the newest first, an odd value fails. The completions are applied at the next turn, in the order they were posted.
+
+import Platform
+import Process
+import Task exposing (Task)
+
+
+extern task async "fx_a_later" later : Int -> Task Int Int
+extern task "fx_t_flush" flush : Task Never Int
+
+
+type Msg
+    = Later (Result Int Int)
+    | Flushed Int
+
+
+init : Cmd Msg
+init =
+    Cmd.batch
+        [ Task.attempt Later (later 1)
+        , Task.attempt Later (later 2)
+        , Task.attempt Later (later 4)
+        , Task.perform Flushed (Process.sleep 1 |> Task.andThen (\_ -> flush))
+        ]
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

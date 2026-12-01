@@ -1,0 +1,44 @@
+module Main exposing (main)
+
+-- FFI-e2: asynchronous extern tasks that finish at once: by the return code (0 and 1, as the synchronous form: the process is queued
+-- behind the others) and through the token inside the start call (posted: the process continues at a later turn, after the others).
+
+import Platform
+import Task exposing (Task)
+
+
+extern task async "fx_a_now" now : Int -> Task String Int
+extern task async "fx_a_self" self : String -> Task Never String
+
+
+type Msg
+    = Now (Result String Int)
+    | Self String
+
+
+init : Cmd Msg
+init =
+    Cmd.batch
+        [ Task.attempt Now (now 21)
+        , Task.attempt Now (now -1)
+        , Task.perform Self (self "posted")
+        , Task.attempt Now (now 5)
+        ]
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

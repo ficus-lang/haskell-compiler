@@ -1,0 +1,10 @@
+echo: Ok "hi!"
+echo: Err "no xyz"
+bool: False
+bool: True
+char: 'A'
+char: '�'
+word8: 44
+unit: Ok ()
+unit: Err -3
+msg: Done 3
