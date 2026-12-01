@@ -176,6 +176,14 @@ void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pendin
   needed). This is the user's "host's own threads through the E3 API".
 - **`Concurrent`:** spawning an extern task gives concurrent waiting, not computing (one thread [S T1a 1]).
 
+**As built (FFI-e2):** `extern task async "sym" f : A -> Task E V`, native C only (`--target=wasm` refuses it: the reactor's token path
+is answered by JavaScript, WASI has no threads). Shim `int sym(args, V *ok, E *err, fic_ffi_pending pt)`: 0/1 finish at once, `FIC_FFI_PENDING`
+keeps `pt`. Completion from any thread by class (`fic_ffi_succeed`, `_int`, `_float`, `_string`, `_bytes`, `fic_ffi_fail_*`): it copies the
+result and posts it (`fic_post`, a mutex FIFO plus a self pipe; the loop polls it with the next deadline); the loop applies it at the top
+of a later turn. `fic_ffi_on_cancel(pt, fn, env)` runs once on kill or teardown. Tokens: generation << 32 | slot; stale completions
+counted, a second one refused in debug builds. The scheduler hooks are text patches (Ficus.Mono.ExternAsync), so other programs' C is
+unchanged. E3e should build on `fic_post`.
+
 Alternatives: (a) externs as `Cmd msg` (a Cmd home per extern needs effect modules, kernel packages only [S T1a 8]); (b) a generic
 `Ffi` manager with a request table (no gain over the Task manager); (c) a pool thread per blocking call (excluded).
 
