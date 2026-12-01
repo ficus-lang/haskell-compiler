@@ -7,7 +7,9 @@ Each case is cases/<id>/ with its modules (Main.fic, ...) and a case.json (optio
   run        (default) compiled to C with --no-rc (gcc -O2) and with --rc (gcc -O1, ASan+UBSan, FIC_STATS, FIC_NO_POOL), linked with
              fixture/fixture.c (compiled with -Wall -Wextra -Werror against runtime/fic_ffi.h); stdout must equal expected.out (hand
              computed from the fixture's C), the exit code must equal "exit" (default 0), stderr must contain "stderr" (if given), and
-             the counted run must end with 0 live objects (when it exits 0);
+             the counted run must end with 0 live objects (when it exits 0); FFI-e2: "rc_stderr" must be in the counted run's stderr
+             (its FIC_STATS lines); "tsan": true adds a counted build under ThreadSanitizer (gcc -O1, FIC_STATS), same checks, no
+             report (--no-tsan to skip); "wasm": "reject" expects the --target=wasm compile to fail with the FFI-e2 refusal;
   reject     the C compile (--rc) must fail and its output must contain every line of expected.err;
   js-reject  the JavaScript compile must fail and its output must contain every line of expected.err;
   js-run     the JavaScript compile must succeed and node's stdout must equal expected.out;
@@ -129,16 +131,57 @@ def one(cid, elm, verbose):
             if r.stdout != exp: bad.append("OUTPUT DIFFERS")
             if "stderr" in spec and spec["stderr"] not in r.stderr: bad.append("stderr lacks %r" % spec["stderr"])
             if mode == "--rc" and want_exit == 0 and " live 0 " not in r.stderr: bad.append("live objects: " + r.stderr.strip()[-200:])
+            if mode == "--rc" and "rc_stderr" in spec and spec["rc_stderr"] not in r.stderr: bad.append("stderr lacks %r" % spec["rc_stderr"])
             if "runtime error" in r.stderr or "AddressSanitizer" in r.stderr: bad.append("sanitizer report")
             if bad or verbose:
                 res.append("%s %s\n--- got\n%s--- stderr\n%s" % (mode, ", ".join(bad) or "ran", r.stdout, r.stderr[-800:]) + ("--- expected\n" + exp if bad else ""))
             else:
                 res.append("%s ok" % mode)
+        if spec.get("tsan") and TSAN: res += tsan_run(d, exp, spec, want_exit)
         if WASM: res += wasm_runs(d, main, elm, env, exp, spec, want_exit)
         return res
     finally:
         if not os.environ.get("KEEP"): shutil.rmtree(work, ignore_errors=True)
         else: print("kept", work)
+
+
+# FFI-e2: the host thread cases again under ThreadSanitizer (the counted C of the --rc leg, x.c, which is the last one built). The
+# compiler is the first that links a TSan program: $TSAN_CC, gcc, clang, then clang with the runtime of an installed older clang
+# (a system clang whose own compiler-rt lacks TSan); none: the legs are off (said in the header)
+TSAN = None
+
+
+def tsan_cc():
+    import glob, shlex
+    cands = ([shlex.split(os.environ["TSAN_CC"])] if os.environ.get("TSAN_CC") else []) + [["gcc"], ["clang"]]
+    cands += [[cc, "-resource-dir", d] for cc in ("clang", "/usr/bin/clang") for d in sorted(glob.glob("/usr/lib/clang/*"), reverse=True)]
+    with tempfile.TemporaryDirectory() as t:
+        src = os.path.join(t, "t.c"); open(src, "w").write("int main(void) { return 0; }\n")
+        for c in cands:
+            try:
+                b = subprocess.run(c + ["-fsanitize=thread", src, "-o", os.path.join(t, "t")], capture_output=True, text=True)
+                if b.returncode == 0 and subprocess.run([os.path.join(t, "t")], capture_output=True).returncode == 0: return c
+            except OSError:
+                pass
+    return None
+
+
+def tsan_run(d, exp, spec, want_exit):
+    flags = ["-std=c99", "-ffp-contract=off", "-O1", "-g", "-fsanitize=thread", "-DFIC_STATS", "-DFIC_NO_POOL"]
+    exe = os.path.join(d, "x-tsan")
+    for s in (TSAN + flags + ["-w", "-c", os.path.join(d, "x.c"), "-o", exe + ".o"],
+              TSAN + flags + ["-w", "-I", RT, "-c", FIXTURE, "-o", exe + ".fx.o"],     # the gcc legs check its warnings
+              TSAN + ["-fsanitize=thread", exe + ".o", exe + ".fx.o", "-o", exe, "-lm"]):
+        b = subprocess.run(s, capture_output=True, text=True)
+        if b.returncode != 0: return ["tsan CC-FAIL %s" % b.stderr[-800:]]
+    r = subprocess.run([exe], capture_output=True, text=True, timeout=300, env=dict(os.environ, TSAN_OPTIONS="halt_on_error=1"))
+    bad = []
+    if r.returncode != want_exit: bad.append("exit %d (expected %d)" % (r.returncode, want_exit))
+    if r.stdout != exp: bad.append("OUTPUT DIFFERS")
+    if "ThreadSanitizer" in r.stderr: bad.append("tsan report")
+    if want_exit == 0 and " live 0 " not in r.stderr: bad.append("live objects")
+    if "rc_stderr" in spec and spec["rc_stderr"] not in r.stderr: bad.append("stderr lacks %r" % spec["rc_stderr"])
+    return ["tsan %s\n--- got\n%s--- stderr\n%s" % (", ".join(bad), r.stdout[-600:], r.stderr[-1500:])] if bad else ["tsan ok"]
 
 
 # FFI-b: every run case also built with make --target=wasm (the fixture compiled into the module through the "c-ffi" settings of
@@ -153,6 +196,10 @@ def wasm_runs(d, main, elm, env, exp, spec, want_exit):
     ej["ficus"] = {"c-ffi": {"sources": ["c/fixture.c"], "include-dirs": [os.path.abspath(RT)]}}
     json.dump(ej, open(os.path.join(d, "elm.json"), "w"))
     res = []
+    if spec.get("wasm") == "reject":     # FFI-e2: an asynchronous extern task is refused on WASM
+        rc, out = attach.run([elm, "make", main, "--target=wasm", "--output=xw.wasm"], d, env, limit=300)
+        ok = rc != 0 and "EXTERN TASK ASYNC ON WASM" in out
+        return ["wasm reject ok" if ok else "wasm reject EXPECTED (rc %d):\n%s" % (rc, out.strip()[-1200:])]
     for mode in ("--no-rc", "--rc"):
         rc, out = attach.run([elm, "make", main, "--target=wasm", "--output=xw.wasm", mode], d, env, limit=300)
         if rc != 0: res.append("wasm %s COMPILE-FAIL:\n%s" % (mode, out.strip()[-1500:])); continue
@@ -190,9 +237,13 @@ def main():
     ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficFA1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
     ap.add_argument("-j", type=int, default=4, help="parallel cases (at most 4 with --rc builds)")
     ap.add_argument("--no-wasm", action="store_true", help="FFI-b: leave out the --target=wasm runs")
+    ap.add_argument("--no-tsan", action="store_true", help="FFI-e2: leave out the ThreadSanitizer runs")
     a = ap.parse_args()
     global WASM
     if a.no_wasm: WASM = False
+    global TSAN
+    TSAN = None if a.no_tsan else tsan_cc()
+    print("tsan runs: %s" % ("on (%s)" % " ".join(TSAN) if TSAN else "off (no compiler links -fsanitize=thread, or --no-tsan)"))
     print("wasm runs: %s" % ("on (wasmtime)" if WASM else "off (WASI_SDK_PATH or wasmtime missing, or --no-wasm)"))
     ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES) + [HEADER_ORDER]
     elm = os.path.abspath(a.elm)

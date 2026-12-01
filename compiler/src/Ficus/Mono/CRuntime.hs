@@ -10,6 +10,7 @@ module Ficus.Mono.CRuntime
   , bytesRuntime
   , regexRuntime
   , vdomRuntime
+  , vdomDiffRuntime
   , vectorRuntime
   , sizedRuntime
   , sortRuntime
@@ -20,6 +21,7 @@ module Ficus.Mono.CRuntime
   , ffiRuntime
   , ffiVecRuntime
   , ffiTaskRuntime
+  , ffiAsyncRuntime
   , ffiTaskPortsRuntime
   )
   where
@@ -98,6 +100,12 @@ vdomRuntime =
   $(embedFiles [ "runtime/fic_vdom.h" ])
 
 
+-- DOM-b: the diff, the patch buffer and the frames of a browser program (after vdomRuntime)
+vdomDiffRuntime :: String
+vdomDiffRuntime =
+  $(embedFiles [ "runtime/fic_vdom_diff.h" ])
+
+
 -- the flat Vector (V1; needs only the prelude): emitted only by programs that use it
 vectorRuntime :: String
 vectorRuntime =
@@ -158,6 +166,12 @@ ffiVecRuntime =
 ffiTaskRuntime :: String
 ffiTaskRuntime =
   $(embedFiles [ "runtime/fic_ffi_task.h" ])
+
+
+-- FFI-e2: the support of asynchronous extern tasks (Ficus.Mono.ExternAsync): tokens, the thread safe post, completion
+ffiAsyncRuntime :: String
+ffiAsyncRuntime =
+  $(embedFiles [ "runtime/fic_ffi_async.h" ])
 
 
 ffiTaskPortsRuntime :: String

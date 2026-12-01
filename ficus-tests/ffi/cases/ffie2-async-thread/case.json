@@ -1,0 +1,1 @@
+{"wasm": "reject", "tsan": true, "deps": ["elm/bytes@1.0.8"], "rc_stderr": "started 10 at once 0 completed 10 cancelled 0 ignored 0"}

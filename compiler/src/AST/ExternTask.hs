@@ -1,7 +1,9 @@
 {-# OPTIONS_GHC -Wall #-}
 module AST.ExternTask
   ( sourceBody
+  , asyncBody
   , taskSymbolOf
+  , asyncMark
   )
   where
 
@@ -28,6 +30,17 @@ import qualified String as S
 sourceBody :: A.Region -> String -> Src.Expr
 sourceBody region sym =
   Extern.sourceBody region ('!' : sym)
+
+
+-- | FFI-e2: the body of the definition of an asynchronous extern task (`extern task async`): the symbol after `!?`. The kernel id and
+-- the symbol that Ficus.Mono.ExternTask sees keep the `?` (`asyncMark`); Ficus.Mono.ExternAsync writes the C of the asynchronous form
+asyncBody :: A.Region -> String -> Src.Expr
+asyncBody region sym =
+  Extern.sourceBody region ('!' : asyncMark : sym)
+
+
+asyncMark :: Char
+asyncMark = '?'
 
 
 -- | the C symbol of a kernel reference that is the body of an extern task

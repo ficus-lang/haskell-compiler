@@ -1,0 +1,5 @@
+m.txt file 640 5 "12345"
+md dir 750
+ml link -> m.txt
+new.txt file 644 3 "abc"
+pipe fifo 644

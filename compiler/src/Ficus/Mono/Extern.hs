@@ -45,6 +45,7 @@ data FfiType
   | FBool
   | FChar
   | FString
+  | FBytes                -- ^ IO-d: elm/bytes `Bytes` (FFI-D2's Bytes row: runtime/fic_ffi_bytes.h)
   | FSized Sized.Sized
   deriving (Eq, Show)
 
@@ -62,7 +63,7 @@ signature what t =
         _ ->
           let bad = case [ x | x <- args ++ [res], classify x == Nothing ] of { x : _ -> x; [] -> res }
           in Left (what ++ ": the type `" ++ display bad ++ "` cannot cross the C FFI. An extern takes and returns Int, Float, Bool, Char,"
-                   ++ " String, the sized integers (Int8 .. Word64) and Float32; a record, a tuple, a list, a custom type or a function"
+                   ++ " String, Bytes, the sized integers (Int8 .. Word64) and Float32; a record, a tuple, a list, a custom type or a function"
                    ++ " goes through an opaque handle type (`extern type`, not implemented yet) or a port")
   where
     peel (TyFun a b) = let (as, r) = peel b in (a : as, r)
@@ -77,6 +78,7 @@ classify t =
     TyCon "elm/core:Basics.Bool" [] -> Just FBool
     TyCon "elm/core:Char.Char" [] -> Just FChar
     TyCon "elm/core:String.String" [] -> Just FString
+    TyCon "elm/bytes:Bytes.Bytes" [] -> Just FBytes
     TyCon tid [] | Just s <- Sized.sizedOfTypeId tid -> Just (FSized s)
     _ -> Nothing
 
@@ -142,6 +144,7 @@ argC :: FfiType -> [String]
 argC t =
   case t of
     FString -> ["const char *", "size_t"]
+    FBytes -> ["const uint8_t *", "size_t"]
     _ -> [scalarC t]
 
 
@@ -149,6 +152,7 @@ resultC :: FfiType -> String
 resultC t =
   case t of
     FString -> "fic_ref"
+    FBytes -> "fic_ref"
     _ -> scalarC t
 
 
@@ -160,6 +164,7 @@ scalarC t =
     FBool -> "int"
     FChar -> "uint32_t"
     FString -> "fic_ref"
+    FBytes -> "fic_ref"
     FSized s -> sizedC s
 
 
@@ -188,6 +193,7 @@ argText :: FfiType -> String -> [String]
 argText t v =
   case t of
     FString -> ["FIC_STR(" ++ v ++ ")->data", "(size_t)FIC_STR(" ++ v ++ ")->len"]
+    FBytes -> ["(const uint8_t *)FIC_VEC(" ++ v ++ ")->data", "(size_t)FIC_VEC(" ++ v ++ ")->len"]
     FInt -> [v]
     FFloat -> [v]
     _ -> ["(" ++ scalarC t ++ ")(" ++ v ++ ")"]
@@ -200,6 +206,7 @@ resultText t c =
     FInt -> c
     FFloat -> c
     FString -> c
+    FBytes -> c
     FBool -> "(uint8_t)((" ++ c ++ ") != 0)"
     FChar -> "fic_ffi_char(" ++ c ++ ")"
     FSized Sized.F32 -> "(double)(" ++ c ++ ")"

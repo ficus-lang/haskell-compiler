@@ -1,0 +1,9 @@
+big.txt file 644 1000000 "01234567890123456789012345678901234567890123456789012345678901234567890123456789"... (1000000 bytes)
+bom.txt file 644 5 "﻿hi"
+crlf.txt file 644 6 "a\r\nb\r\n"
+empty.txt file 644 0 ""
+emptyw.txt file 644 0 ""
+fresh.txt file 644 1 "x"
+new.txt file 644 22 "héllo € 𝄞\nsecond"
+over.txt file 644 5 "short"
+sub dir 755

@@ -13,6 +13,7 @@ stop with a compile error matching a pattern; programs in e2review/rejects, an E
   python3 ficus-tests/e2_review.py --elm bin/elmficNN --elm-home H [--targets] [--only a,b]     exit 1 on a failing gate (or target)
   python3 ficus-tests/e2_review.py --goldens --ref bin/elm0193 --elm-home H [--only a,b]"""
 import argparse, os, re, shutil, subprocess, sys, tempfile
+import e2review_browser
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, "e2review")
 RT = os.path.join(HERE, "..", "..", "targets", "c")
@@ -54,8 +55,9 @@ TESTS = {
 REJECTS = {
     "X4BrowserEvents": ("gate", r"FICUS: the program cannot be compiled", "Q4: Browser.Events in a worker (message names kernels)"),
     "X5Http": ("gate", r"FICUS: the program cannot be compiled", "Q4: Http in a worker (message names kernels)"),
-    "X6Element": ("gate", r"FICUS: the program cannot be compiled", "Q4: Browser.element"),
 }
+# FIX-stuff: X6Element (Q4: Browser.element) compiles since DOM-b (index.html by default, C only when asked, drawn through the patch
+# buffer): an accepted program, checked by ficus-tests/e2review_browser.py (its source stays in e2review/rejects, an elm/browser project)
 
 
 def envOf(env):
@@ -187,6 +189,8 @@ def main():
         return 1 if bad else 0
     c = check(a, pick(TESTS), a.targets)
     r = rejects(a, pick(REJECTS), a.targets)
+    if pick([e2review_browser.CASE]):
+        r["gate"] = [x + y for x, y in zip(r["gate"], e2review_browser.check(a.elm, a.elm_home, os.path.join(D, "rejects")))]
     gate_bad = c["gate"][1] + r["gate"][1]
     tgt_bad = c["target"][1] + r["target"][1]
     print("e2_review: gates %s; targets %s; info: %d differ"

@@ -46,6 +46,7 @@ import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.CliProgram as CliProgram
+import qualified Ficus.Mono.BrowserProgram as Browser
 import qualified Ficus.Mono.VDom as VDom
 import qualified Ficus.Mono.Io as Io
 import qualified AST.Canonical as Can
@@ -169,7 +170,7 @@ data S =
     , sLeafHomes :: Set.Set String                -- the managers whose `command` or `subscription` the program uses
     , sMapPairs :: Set.Set (Bool, Class, Class)   -- the (Cmd?, a, b) class pairs of the program's `Cmd.map`/`Sub.map`
     , sAppMsg :: Maybe Class                      -- the class of the program's `msg` (set by `specWorker`)
-    , sWorkerFields :: Maybe (SEnv, Can.Expr, Can.Expr)   -- (E1 step 3) `update` and `subscriptions` of the worker, cloned by `workerPhase`
+    , sWorkerFields :: Maybe (SEnv, Can.Expr, Can.Expr, Maybe Can.Expr)   -- (E1 step 3) `update` and `subscriptions` of the worker, cloned by `workerPhase`; (DOM-b) a browser program's `view`
     , sPorts :: Map.Map String Bool               -- (E2 step 7) the ports of the program (`Module.name`, outgoing?)
     , sMemberTable :: Map.Map (String, MType) CloneId   -- (A3b) the member clones the structural ==/compare helpers call
     , sDerived :: Set.Set (String, MType)         -- (A4b) the exact types whose derived `compare`/`hash` the C helpers generate
@@ -246,7 +247,7 @@ specialize modules marks =
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
         -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Ficus.Mono.CliProgram) before those phases
-        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> managerPhase mainId >> return r0) start
+        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> substBrowser r0 cap >> managerPhase mainId >> return r0) start
         root = Map.lookup (CKey mainId Nothing mainKey) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
@@ -259,7 +260,9 @@ specialize modules marks =
                 rangeErrs = [ e | e <- reverse (sErrors extra), "@@ INTEGER OUT OF RANGE" `List.isPrefixOf` e, e `notElem` sErrors final0 ]
             in final0 { sErrors = reverse rangeErrs ++ sErrors final0 }
       in
-      case (externDeclErrors modules ++ [ e | e <- reverse (sErrors final), e `notElem` externDeclErrors modules ], root) of
+      -- DOM-b: Cli and FileSystem are refused in a browser program (Ficus.Mono.BrowserProgram.refusals)
+      let browserErrs = maybe [] (Browser.refusals (`Map.member` sTops final) (sDone final)) root in
+      case (externDeclErrors modules ++ [ e | e <- reverse (sErrors final), e `notElem` externDeclErrors modules ] ++ browserErrs, root) of
         ([], Just r) -> Right (MProgram (ordered (sDone final) (Map.elems (sMemberTable final)) r) (Just r) unions (sMemberTable final)
                                        (sDerived final) (ownMembers unions tops))
         ([], Nothing) -> Left [ "internal: main was not requested" ]
@@ -273,6 +276,21 @@ unfoldCliMain root =
       case CliProgram.unfoldMain root done of
         Left msg -> report msg
         Right done' -> modify' (\st -> st { sDone = done' })
+
+
+-- | DOM-b (Ficus.Mono.BrowserProgram): `main = Browser.sandbox r` (or element) applies an overlay function whose body is the
+-- worker call; its parameter is captured before CliProgram.unfoldMain, and put into the clones workerPhase makes inside it after
+captureBrowser :: CloneId -> SM Browser.Captured
+captureBrowser root =
+  do  pending <- gets sWorkerFields
+      done <- gets sDone
+      let browser = case pending of { Just (_, _, _, Just _) -> True; _ -> False }
+      return (Browser.capture browser root done)
+
+
+substBrowser :: CloneId -> Browser.Captured -> SM ()
+substBrowser root cap =
+  modify' (\st -> st { sDone = Browser.substLifted root cap (sDone st) })
 
 
 -- | DOM-a (docs/DOM-DESIGN.md): `main : Html msg` becomes `staticView main$view` (Ficus.Mono.VDom), before the worker phase
@@ -1636,6 +1654,9 @@ specCall :: SEnv -> A.Region -> Can.Expr_ -> A.Region -> Can.Expr_ -> [Can.Expr]
 specCall se region resNode fregion f args =
   case f of
     Can.VarForeign _ _ _ | isWorker f -> specWorker se region fregion f args
+    -- DOM-b: the overlay's browserProgram (Ficus.Mono.BrowserProgram) is a worker with a view
+    Can.VarTopLevel h n | Browser.isBrowserProgram (moduleChars h ++ "." ++ N.toChars n) -> specWorker se region fregion f args
+    Can.VarForeign h n _ | Browser.isBrowserProgram (moduleChars h ++ "." ++ N.toChars n) -> specWorker se region fregion f args
     Can.Call (A.At gregion g) gargs -> specCall se region resNode gregion g (gargs ++ args)   -- (g a) b is g a b
     _ | isVarLike f -> specCall' se region resNode fregion f args
     _ ->
@@ -1957,7 +1978,7 @@ resolve se region e =
                     then
                       case ExternTask.signature what mt of
                         Left why -> report why >> return RNone
-                        Right (ExternTask.TaskSig as _ _) -> return (RKernel (ExternTask.calleeId (length as) sym) (Key [ByType mt]) (length as))
+                        Right (ExternTask.TaskSig as _ _) -> return (RKernel (ExternTask.calleeId (length as) (maybe sym id (ExternTask.taskSymbol def))) (Key [ByType mt]) (length as))     -- FFI-e2: `?` kept
                     else
                       case FfiMap.signature what mt of
                         Left why -> report why >> return RNone
@@ -2168,13 +2189,18 @@ workerPhase mainId =
   do  pending <- gets sWorkerFields
       case pending of
         Nothing -> return ()
-        Just (se, u, sb) ->
+        Just (se, u, sb, view) ->
           do  uc <- workerFn se "update" 2 u
               sc <- workerFn se "subscriptions" 1 sb
+              -- DOM-b: a browser program's view, named by the kernel Browser.browserViewId (Ficus.Mono.BrowserProgram)
+              vcall <- case view of
+                         Nothing -> return []
+                         Just v -> do  vc <- workerFn se "view" 1 v
+                                       return [MExpr CRef (MCall (MExpr CRef (MKernel Browser.browserViewId (Key []))) [MExpr CRef (MGlobal vc)])]
               drain
               clones <- gets sClones
               case Map.lookup (CKey mainId Nothing (Key [])) clones of
-                Just r -> modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs [MExpr CRef (MGlobal uc), MExpr CRef (MGlobal sc)]) r (sDone st) })
+                Just r -> modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs ([MExpr CRef (MGlobal uc), MExpr CRef (MGlobal sc)] ++ vcall)) r (sDone st) })
                 Nothing -> return ()
 
 
@@ -2305,6 +2331,11 @@ specWorker se region fregion f args =
     [A.At _ (Can.Record fields)] | [A.At _ (Can.Lambda [pat] body)] <- [ x | (k, x) <- Map.toList fields, N.toChars k == "init" ] ->
       do  _ <- return fregion
           let call = Can.Call (A.At fregion f) args
+              browser = case f of
+                          Can.VarTopLevel h n -> Browser.isBrowserProgram (moduleChars h ++ "." ++ N.toChars n)
+                          Can.VarForeign h n _ -> Browser.isBrowserProgram (moduleChars h ++ "." ++ N.toChars n)
+                          _ -> False
+              view = if browser then case [ x | (k, x) <- Map.toList fields, N.toChars k == "view" ] of { [v] -> Just v; _ -> Nothing } else Nothing
           cls <- exprClass se region call
           -- E1 step 2: the class of the program's `msg` (`Program flags model msg`), the key of the effect managers
           case fmap strip (nodeType se (Recorder.exprKey region call)) of
@@ -2316,17 +2347,26 @@ specWorker se region fregion f args =
           -- (Ficus.Mono.PortDesc), which the C generator decodes with the port decoder of that type; () flags keep the key unchanged
           flagsPart <-
             case fmap strip (nodeType se (Recorder.exprKey region call)) of
+              -- DOM-b: inside the overlay's Browser.element the flags are a variable of its scheme: its type comes from the key
+              Just (TCon _ _ [flagsT@(TVar _ _ _), _, _]) | browser ->
+                case mtypeOf (seEnv se) flagsT of
+                  Right TyUnit -> return []
+                  Right t | Just _ <- PortDesc.portDesc t -> return [PortDesc.flagsKeyPart t]
+                  Right _ -> do report ("main is a browser program whose flags type is not one the C generator can decode at " ++ regionText region)
+                                return []
+                  Left _ -> return []
               Just (TCon _ _ [flagsT, _, _]) | not (unitFlags flagsT) ->
                 case mtypeOf (seEnv se) flagsT of
                   Right t | Just _ <- PortDesc.portDesc t -> return [PortDesc.flagsKeyPart t]
                   _ -> do report ("main is a Platform.worker whose flags type is not one the C generator can decode at " ++ regionText region)
                           return []
               _ -> return []
-          key <- do ref <- resolve se fregion f
-                    return (case ref of { RKernel _ (Key ps) _ -> Key (ps ++ flagsPart); _ -> Key flagsPart })
+          key <- if browser then return (Key flagsPart)
+                 else do ref <- resolve se fregion f
+                         return (case ref of { RKernel _ (Key ps) _ -> Key (ps ++ flagsPart); _ -> Key flagsPart })
           -- E1 step 3: update and subscriptions are cloned after the rest of the program (`workerPhase`: the existing clones keep their ids)
           case ([ x | (k, x) <- Map.toList fields, N.toChars k == "update" ], [ x | (k, x) <- Map.toList fields, N.toChars k == "subscriptions" ]) of
-            ([u], [sb]) | not noStepper -> modify' (\st -> st { sWorkerFields = Just (se, u, sb) })
+            ([u], [sb]) | not noStepper -> modify' (\st -> st { sWorkerFields = Just (se, u, sb, view) })
             _ -> return ()
           initId <- freshId
           p <- param se (0, pat)

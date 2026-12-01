@@ -56,6 +56,11 @@ Pointer plus length, not a struct by value: no struct ABI question between tcc a
 
 **As built (FFI-b):** a narrow result is not built in a separate buffer: `fic_ffi_vector_alloc` makes the Vector itself (8 bytes per element) and the shim writes natural width elements at its start; the generated code's `fic_ffi_vector_finish` widens in place from the last element down and checks the kind and a single return (runtime/fic_ffi_vec.h). Arguments are staged per call as below. The C texts are in Ficus.Mono.FfiMap (element kinds from E3's PortFic.rawElem; the narrow/widen loops are twins of runtime/fic_ports_fic.h's, which only programs with ports contain). `enum fic_el` is declared by both runtime/fic_ffi.h and runtime/fic_ports_api.h under one guard (`FIC_EL_DEFINED`), so a shim may include them in either order.
 
+**As built (IO-d):** the `Bytes` row (elm/bytes): argument `const uint8_t *data, size_t len`, a borrowed view of the Bytes value
+itself (a raw vector of 1 byte elements, no copy); result `fic_ffi_bytes_t` built by `fic_ffi_bytes(p, n)` (copies). It is a scalar
+like `String` for pure externs and extern tasks (`FBytes` in Ficus.Mono.Extern; runtime/fic_ffi_bytes.h, emitted with user externs and
+with FileSystem's shims).
+
 **Vectors of narrow elements before G30 (as E3 D10):** a `Vector Word8` argument is narrowed into a staging buffer per call, freed
 after it; a result is built in a staging buffer and widened by `fic_ffi_vector_finish`. The API does not change when G30 lands; then
 both become zero copy. Strings validate on the way in (decision rev 134 (8)).
@@ -170,6 +175,14 @@ void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pendin
   thread and calls `fic_ffi_succeed`. No Ficcus value is touched off the loop thread, so non atomic counts stay sound (T1-D8/D9 not
   needed). This is the user's "host's own threads through the E3 API".
 - **`Concurrent`:** spawning an extern task gives concurrent waiting, not computing (one thread [S T1a 1]).
+
+**As built (FFI-e2):** `extern task async "sym" f : A -> Task E V`, native C only (`--target=wasm` refuses it: the reactor's token path
+is answered by JavaScript, WASI has no threads). Shim `int sym(args, V *ok, E *err, fic_ffi_pending pt)`: 0/1 finish at once, `FIC_FFI_PENDING`
+keeps `pt`. Completion from any thread by class (`fic_ffi_succeed`, `_int`, `_float`, `_string`, `_bytes`, `fic_ffi_fail_*`): it copies the
+result and posts it (`fic_post`, a mutex FIFO plus a self pipe; the loop polls it with the next deadline); the loop applies it at the top
+of a later turn. `fic_ffi_on_cancel(pt, fn, env)` runs once on kill or teardown. Tokens: generation << 32 | slot; stale completions
+counted, a second one refused in debug builds. The scheduler hooks are text patches (Ficus.Mono.ExternAsync), so other programs' C is
+unchanged. E3e should build on `fic_post`.
 
 Alternatives: (a) externs as `Cmd msg` (a Cmd home per extern needs effect modules, kernel packages only [S T1a 8]); (b) a generic
 `Ffi` manager with a request table (no gain over the Task manager); (c) a pool thread per blocking call (excluded).

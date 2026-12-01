@@ -1,0 +1,22 @@
+module RefuseCli exposing (main)
+
+-- refused (DOM-b): Cli in a browser program
+
+import Browser
+import Cli
+import Html exposing (Html, text)
+import Task
+
+
+type Msg
+    = Args (List String)
+
+
+main : Program () (List String) Msg
+main =
+    Browser.element
+        { init = \_ -> ( [], Task.perform Args Cli.arguments )
+        , update = \(Args a) _ -> ( a, Cmd.none )
+        , view = \m -> text (String.join " " m)
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,121 @@
+{-# OPTIONS_GHC -Wall #-}
+{-# LANGUAGE PatternGuards #-}
+module Ficus.Mono.BrowserProgram
+  ( browserProgramId
+  , browserViewId
+  , isBrowserProgram
+  , Captured
+  , capture
+  , substLifted
+  , viewOf
+  , refusals
+  )
+  where
+
+
+-- Ficus DOM-b (docs/DOM-DESIGN.md section 6): `Browser.sandbox` and `Browser.element` on the C path.
+--
+-- The specializer redirects both to overlay/FicOverlayBrowser.elm (Ficus.Mono.Overlay), where each is a function whose body is
+-- `browserProgram { init = \flags -> ..., view = \model -> impl.view model, update = ..., subscriptions = ... }`. A call of
+-- `browserProgram` is specialized as `Platform.worker` is (Spec.specWorker: the init lambda a clone of its own, update and
+-- subscriptions cloned by workerPhase), and the view becomes a clone too, named in `main`'s worker call by the kernel
+-- `ficus:Browser.view` (after update and subscriptions, before the managers; it is not a bare global, so Program.programShape is
+-- unchanged). `main = Browser.sandbox r` is then `main = sandbox' r`: Ficus.Mono.CliProgram.unfoldMain makes it the worker call
+-- and puts `r` for the parameter in init'. The update, subscriptions and view clones are made after that (workerPhase) and also
+-- use the parameter (`impl.update msg model`), so `substLifted` puts `r` in them too, and turns `r.update` of a record literal into
+-- the field's expression: `update msg model` is a direct call of the program's update again (the typed stepper's guarantee).
+
+
+import qualified Data.List as List
+import qualified Data.Map.Strict as Map
+
+import Ficus.Mono.CliProgram (freeLocals, mapChildren, substLocals)
+import Ficus.Mono.Ir
+
+
+-- | the overlay's function that stands for Elm.Kernel.Browser.element
+browserProgramId :: String
+browserProgramId = "author/project:FicOverlayBrowser.browserProgram"
+
+
+-- | `ficus:Browser.view v` in main's worker call: v is the view clone
+browserViewId :: String
+browserViewId = "ficus:Browser.view"
+
+
+isBrowserProgram :: String -> Bool
+isBrowserProgram cid = cid == browserProgramId
+
+
+-- | (the program function's clone, its parameters with main's arguments)
+type Captured = Maybe (CloneId, Map.Map String MExpr)
+
+
+-- | before CliProgram.unfoldMain: `main = p a..` where p's body is a worker call (only for browser programs: `browser`)
+capture :: Bool -> CloneId -> Map.Map CloneId MDef -> Captured
+capture browser root done =
+  case Map.lookup root done >>= mdBody of
+    Just (MExpr _ (MCall (MExpr _ (MGlobal p)) args))
+      | browser
+      , Just pd <- Map.lookup p done
+      , Just (MExpr _ (MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) _)) <- mdBody pd
+      , length args == length (mdParams pd)
+      , all (null . freeLocals) args ->
+          Just (p, Map.fromList (zip (map fst (mdParams pd)) args))
+    _ -> Nothing
+
+
+-- | after workerPhase: the clones made inside p (update, subscriptions, view) get main's arguments; init' (already substituted)
+-- and they lose the field accesses of record literals
+substLifted :: CloneId -> Captured -> Map.Map CloneId MDef -> Map.Map CloneId MDef
+substLifted root cap done =
+  case cap of
+    Nothing -> done
+    Just (p, sub) ->
+      let inits = case Map.lookup root done >>= mdBody of
+                    Just (MExpr _ (MCall _ (MExpr _ (MGlobal i) : _))) -> [i]
+                    _ -> []
+          fix d
+            | mdLifted d == Just p = d { mdBody = fmap (simplify . substLocals sub) (mdBody d) }
+            | mdClone d `elem` inits = d { mdBody = fmap simplify (mdBody d) }
+            | otherwise = d
+      in Map.map fix done
+
+
+-- `{ f = e, .. }.f` is e (the other fields are closed and pure: main's own expressions)
+simplify :: MExpr -> MExpr
+simplify e =
+  case mNode e of
+    MAccess r n _ | MRecord fs <- mNode (simplify r), Just v <- lookup n fs -> v
+    _ -> mapChildren simplify e
+
+
+-- | the view clone of a browser program
+viewOf :: Map.Map CloneId MDef -> CloneId -> Maybe MDef
+viewOf byId root =
+  case Map.lookup root byId >>= mdBody of
+    Just (MExpr _ (MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) args)) ->
+      case [ v | MExpr _ (MCall (MExpr _ (MKernel k _)) [MExpr _ (MGlobal v)]) <- args, k == browserViewId ] of
+        v : _ -> Map.lookup v byId
+        [] -> Nothing
+    _ -> Nothing
+
+
+-- | WEB-misc's deferred refusals (docs/WEB-KERNELS-AUDIT.md section 5, WASM-DESIGN section 9): a browser program that uses the
+-- runtime's `Cli` (argv, environment, exit) or `FileSystem` (and, once it exists, a stdin read of `Console`) does not compile: a page has
+-- none of them. A module is the runtime's when its marker is defined (`hasDef`), so a project's own module `Cli` is not refused.
+refusals :: (String -> Bool) -> Map.Map CloneId MDef -> CloneId -> [String]
+refusals hasDef done root =
+  case viewOf done root of
+    Nothing -> []
+    Just _ ->
+      [ "A browser program (main is Browser.sandbox or Browser.element) uses " ++ List.intercalate ", " [ "`" ++ n ++ "`" | n <- names ]
+        ++ ":\na page has no command line, environment, process exit, file system or standard input. `" ++ m
+        ++ "` is for command line programs (Cli.program); in a page use ports, or elm/file and elm/http."
+      | (m, marker) <- [("Cli", "ficCliBuiltin"), ("FileSystem", "ficFileSystemBuiltin")]
+      , hasDef ("author/project:" ++ m ++ "." ++ marker)
+      , let names = List.sort (List.nub [ drop (length "author/project:") (mdName d) | d <- Map.elems done
+                                        , ("author/project:" ++ m ++ ".") `List.isPrefixOf` mdName d
+                                        , mdName d /= "author/project:" ++ m ++ "." ++ marker ])
+      , not (null names)
+      ]

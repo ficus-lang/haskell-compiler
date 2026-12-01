@@ -29,6 +29,7 @@ module Ficus.Mono.Io
 import qualified Data.List as List
 
 import Ficus.Mono.Embed (embedFiles)
+import qualified Ficus.Mono.FileSystem as FileSystem
 import Ficus.Mono.Ir
 
 
@@ -44,6 +45,7 @@ ioSources =
   [ ("Cli.fic", cliSource)
   , ("Console.fic", consoleSource)
   , ("Clock.fic", clockSource)
+  , ("Io.fic", FileSystem.ioErrorSource)     -- IO-d (FileSystem.fic is written by Make.writeOverlay: its text depends on elm.json)
   ]
 
 
@@ -79,7 +81,8 @@ symbolPrefix = "fic_io_"
 -- module's definitions): the reserved prefix `fic_` is allowed there
 runtimeOwned :: String -> [String] -> Bool
 runtimeOwned sym names =
-  symbolPrefix `List.isPrefixOf` sym && any (`elem` names) [ "ficCliBuiltin", "ficConsoleBuiltin", "ficClockBuiltin" ]
+  (symbolPrefix `List.isPrefixOf` sym && any (`elem` names) [ "ficCliBuiltin", "ficConsoleBuiltin", "ficClockBuiltin" ])
+  || FileSystem.runtimeOwned sym names     -- IO-d: the shims of runtime/fic_fs.h
 
 
 -- | the program calls a shim of runtime/fic_io.h (a kernel `ficus-ffi-task:<n>:fic_io_...` of Ficus.Mono.ExternTask)

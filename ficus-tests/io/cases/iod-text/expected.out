@@ -1,0 +1,18 @@
+read empty: ""
+write: done
+read back: "héllo € 𝄞\n"
+append: done
+read appended: "héllo € 𝄞\nsecond"
+append creates: done
+write long: done
+overwrite short: done
+read overwritten: "short"
+write empty: done
+append empty: done
+read written empty: ""
+read crlf: "a\r\nb\r\n"
+read bom: "<BOM>hi" length 3
+write 1 MB: done
+read 1 MB: 1000000 equal
+write into missing dir: NotFound ENOENT writeText nodir/x.txt | writeText nodir/x.txt: not found (ENOENT)
+read via ./ and dir/..: "héllo € 𝄞\nsecond"

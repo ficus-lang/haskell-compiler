@@ -1,5 +1,6 @@
 /* ficus-tests/ffi/fixture/fixture.c: the shim of the FFI cases (FFI-a1, docs/FFI-DESIGN.md FFI-D12). One file, no dependencies
    beyond libc; compiled with -Wall -Wextra -Werror against runtime/fic_ffi.h. Every function is pure (FFI-D4). */
+#define _POSIX_C_SOURCE 200809L   /* FFI-e2: pthreads and nanosleep with -std=c99 */
 #include "fic_ffi.h"
 #include "fic_ports_api.h"     /* after fic_ffi.h on purpose: either order compiles (run.py also checks the other order) */
 #include <float.h>
@@ -244,3 +245,192 @@ int fx_sloppy(int64_t n, fic_ffi_vec *out) { void *p; *out = fic_ffi_vector_allo
 fic_ffi_vec fx_wrong_kind(int64_t n) { void *p; fic_ffi_vec v = fic_ffi_vector_alloc(FIC_EL_U8, (size_t)n, &p); memset(p, 1, (size_t)n); return v; }
 void fx_twice(int64_t n, fic_ffi_vec *a, fic_ffi_vec *b) { void *p; *a = fic_ffi_vector_alloc(FIC_EL_I64, (size_t)n, &p); memset(p, 0, (size_t)n * 8); *b = *a; }
 void fx_noset(int64_t n, int64_t *a, fic_str *s) { *a = n; (void)s; }
+
+/* IO-d (docs/FFI-DESIGN.md FFI-D2's Bytes row): elm/bytes Bytes arguments (const uint8_t *, size_t views) and results (fic_ffi_bytes) */
+int64_t fx_bsum(const uint8_t *p, size_t n) { int64_t s = 0; size_t i; for (i = 0; i < n; i++) s += p[i]; return s; }
+fic_ffi_bytes_t fx_brev(const uint8_t *p, size_t n) {
+  uint8_t buf[64]; size_t i;
+  if (n > sizeof buf) fic_ffi_crash("fx_brev: at most 64 bytes");
+  for (i = 0; i < n; i++) buf[i] = p[n - 1 - i];
+  return fic_ffi_bytes(buf, n);
+}
+fic_ffi_bytes_t fx_bfrom(const char *s, size_t n) { return fic_ffi_bytes((const uint8_t *)s, n); }     /* String -> Bytes, the UTF-8 */
+int64_t fx_bat(const uint8_t *p, size_t n, int64_t i) { return i >= 0 && (size_t)i < n ? p[i] : -1; }   /* Bytes -> Int -> Int */
+/* Bytes -> Task String Bytes: the bytes twice; fails on empty bytes */
+int fx_t_btwice(const uint8_t *p, size_t n, fic_ffi_bytes_t *ok, fic_str *err) {
+  uint8_t buf[128];
+  if (n == 0) { *err = fic_ffi_string("no bytes", 8); return 1; }
+  if (n > 64) n = 64;
+  memcpy(buf, p, n); memcpy(buf + n, p, n);
+  *ok = fic_ffi_bytes(buf, 2 * n); return 0;
+}
+
+/* FFI-e2 (FFI-D6, FFI-D7): asynchronous extern tasks. Not in WASM modules (refused there; WASI has no threads). */
+#ifndef __wasi__
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+/* weak, so that programs without an asynchronous extern task link (they never call these shims) */
+#pragma weak fic_ffi_succeed
+#pragma weak fic_ffi_succeed_int
+#pragma weak fic_ffi_succeed_string
+#pragma weak fic_ffi_succeed_bytes
+#pragma weak fic_ffi_fail_int
+#pragma weak fic_ffi_fail_float
+#pragma weak fic_ffi_fail_string
+#pragma weak fic_ffi_on_cancel
+
+static void fx_sleep_ms(int ms) { struct timespec t; t.tv_sec = ms / 1000; t.tv_nsec = (long)(ms % 1000) * 1000000L; nanosleep(&t, NULL); }
+static void fx_spawn(void *(*fn)(void *), void *arg) {
+  pthread_t t;
+  if (pthread_create(&t, NULL, fn, arg) != 0) abort();
+  pthread_detach(t);
+}
+
+/* finished at once: the return code, as the synchronous form (Int -> Task String Int) */
+int fx_a_now(int64_t x, int64_t *ok, fic_str *err, fic_ffi_pending pt) {
+  (void)pt;
+  if (x < 0) { *err = fic_ffi_string("negative", 8); return 1; }
+  *ok = x * 2; return 0;
+}
+/* completed through the token inside the start call, on the loop thread (String -> Task Never String) */
+int fx_a_self(const char *p, size_t n, fic_str *ok, fic_ffi_pending pt) { (void)ok; fic_ffi_succeed_string(pt, p, n); return FIC_FFI_PENDING; }
+
+/* finished later on the loop thread: kept, then completed by fx_t_flush, newest first, an odd one fails (Int -> Task Int Int) */
+static fic_ffi_pending fx_q[64]; static int64_t fx_qv[64]; static int fx_qn;
+int fx_a_later(int64_t x, int64_t *ok, int64_t *err, fic_ffi_pending pt) {
+  (void)ok; (void)err;
+  fx_q[fx_qn] = pt; fx_qv[fx_qn++] = x;
+  return FIC_FFI_PENDING;
+}
+int fx_t_flush(int64_t *ok) {
+  int k = fx_qn;
+  while (fx_qn > 0) {
+    fx_qn--;
+    if (fx_qv[fx_qn] % 2 != 0) fic_ffi_fail_int(fx_q[fx_qn], -fx_qv[fx_qn]); else fic_ffi_succeed_int(fx_q[fx_qn], fx_qv[fx_qn] * 10);
+  }
+  *ok = k; return 0;
+}
+
+/* finished from a host thread after ms: one job per call */
+typedef struct { fic_ffi_pending pt; int ms, what; int64_t i; double d; char s[64]; size_t n; } fx_job;
+enum { FX_STR, FX_STR_FAIL, FX_INT, FX_FLOAT_FAIL, FX_UNIT, FX_BYTES };
+static void *fx_job_run(void *a) {
+  fx_job *j = (fx_job *)a;
+  fx_sleep_ms(j->ms);
+  switch (j->what) {
+  case FX_STR: fic_ffi_succeed_string(j->pt, j->s, j->n); break;
+  case FX_STR_FAIL: fic_ffi_fail_string(j->pt, j->s, j->n); break;
+  case FX_INT: fic_ffi_succeed_int(j->pt, j->i); break;
+  case FX_FLOAT_FAIL: fic_ffi_fail_float(j->pt, j->d); break;
+  case FX_UNIT: fic_ffi_succeed(j->pt); break;
+  case FX_BYTES: fic_ffi_succeed_bytes(j->pt, (const uint8_t *)j->s, j->n); break;
+  }
+  free(j);
+  return NULL;
+}
+static int fx_job_start(fic_ffi_pending pt, int ms, int what, int64_t i, double d, const char *p, size_t n) {
+  fx_job *j = (fx_job *)calloc(1, sizeof *j);
+  if (j == NULL) abort();
+  j->pt = pt; j->ms = ms; j->what = what; j->i = i; j->d = d;
+  j->n = n < sizeof j->s ? n : sizeof j->s;
+  if (p != NULL) memcpy(j->s, p, j->n);        /* the argument is borrowed for the call only: copied before the thread starts */
+  fx_spawn(fx_job_run, j);
+  return FIC_FFI_PENDING;
+}
+/* String -> Int -> Task String String: "<s>!" after ms, or fails with "no <s>" when s starts with 'x' */
+int fx_a_echo(const char *p, size_t n, int64_t ms, fic_str *ok, fic_str *err, fic_ffi_pending pt) {
+  char b[64];
+  size_t k = n < 60 ? n : 60;
+  (void)ok; (void)err;
+  if (k > 0 && p[0] == 'x') { memcpy(b, "no ", 3); memcpy(b + 3, p, k); return fx_job_start(pt, (int)ms, FX_STR_FAIL, 0, 0, b, k + 3); }
+  memcpy(b, p, k); b[k] = '!';
+  return fx_job_start(pt, (int)ms, FX_STR, 0, 0, b, k + 1);
+}
+int fx_a_bool(int64_t x, int *ok, fic_ffi_pending pt) { (void)ok; return fx_job_start(pt, 1, FX_INT, x, 0, NULL, 0); }          /* Int -> Task Never Bool */
+int fx_a_char(int64_t x, uint32_t *ok, fic_ffi_pending pt) { (void)ok; return fx_job_start(pt, 1, FX_INT, x, 0, NULL, 0); }     /* Int -> Task Never Char */
+int fx_a_word8(int64_t x, uint8_t *ok, fic_ffi_pending pt) { (void)ok; return fx_job_start(pt, 1, FX_INT, x, 0, NULL, 0); }     /* Int -> Task Never Word8 */
+int fx_a_unit(double x, double *err, fic_ffi_pending pt) {                                                                       /* Float -> Task Float () */
+  (void)err;
+  return x < 0 ? fx_job_start(pt, 1, FX_FLOAT_FAIL, 0, x * 2, NULL, 0) : fx_job_start(pt, 1, FX_UNIT, 0, 0, NULL, 0);
+}
+int fx_a_bytes(const char *p, size_t n, fic_ffi_bytes_t *ok, fic_ffi_pending pt) { (void)ok; return fx_job_start(pt, 1, FX_BYTES, 0, 0, p, n); }   /* String -> Task Never Bytes */
+
+/* many pending at once: every start keeps its token; the n-th start makes a thread that completes all, the last first, with i*i */
+static fic_ffi_pending *fx_many_pt; static int64_t *fx_many_v; static int64_t fx_many_k, fx_many_n;
+static void *fx_many_run(void *a) {
+  int64_t i;
+  (void)a;
+  for (i = fx_many_n - 1; i >= 0; i--) fic_ffi_succeed_int(fx_many_pt[i], fx_many_v[i] * fx_many_v[i]);
+  free(fx_many_pt); free(fx_many_v);
+  return NULL;
+}
+int fx_a_many(int64_t x, int64_t n, int64_t *ok, fic_ffi_pending pt) {          /* Int -> Int -> Task Never Int */
+  (void)ok;
+  if (fx_many_pt == NULL) {
+    fx_many_n = n; fx_many_k = 0;
+    fx_many_pt = (fic_ffi_pending *)malloc((size_t)n * sizeof *fx_many_pt); fx_many_v = (int64_t *)malloc((size_t)n * sizeof *fx_many_v);
+    if (fx_many_pt == NULL || fx_many_v == NULL) abort();
+  }
+  fx_many_pt[fx_many_k] = pt; fx_many_v[fx_many_k++] = x;
+  if (fx_many_k == fx_many_n) fx_spawn(fx_many_run, NULL);
+  return FIC_FFI_PENDING;
+}
+
+/* kill before completion: the cancel is counted; fx_t_late completes the cancelled token from a host thread (joined before it
+   returns, so the completion is posted when the program goes on: the loop ignores it) */
+static int fx_cancels; static fic_ffi_pending fx_held;
+static void fx_on_cancel(fic_ffi_pending pt, void *env) { (void)env; if (pt == fx_held) fx_cancels++; else fx_cancels += 100; }
+int fx_a_hold(int64_t x, int64_t *ok, fic_ffi_pending pt) {                       /* Int -> Task Never Int */
+  (void)x; (void)ok;
+  fx_held = pt;
+  fic_ffi_on_cancel(pt, fx_on_cancel, NULL);
+  return FIC_FFI_PENDING;
+}
+int fx_t_cancels(int64_t *ok) { *ok = fx_cancels; return 0; }                    /* Task Never Int */
+static void *fx_late_run(void *a) { (void)a; fic_ffi_succeed_int(fx_held, 99); return NULL; }
+int fx_t_late(void) {                                                             /* Task Never () */
+  pthread_t t;
+  if (pthread_create(&t, NULL, fx_late_run, NULL) != 0) abort();
+  pthread_join(t, NULL);
+  return 0;
+}
+
+/* a token completed twice (debug builds refuse it), and completed with the wrong class */
+int fx_a_twice(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)ok; fic_ffi_succeed_int(pt, x); fic_ffi_succeed_int(pt, x + 1); return FIC_FFI_PENDING; }
+int fx_a_wrong(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; fic_ffi_succeed_string(pt, "s", 1); return FIC_FFI_PENDING; }
+
+/* re-entrancy (FFI-D7): a start that sends to a port, and a host thread that sends to a port */
+int fx_a_reenter(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)pt; if (fic_port_send) fic_port_send("inn", NULL); *ok = x; return 0; }
+static void *fx_send_run(void *a) { (void)a; if (fic_port_send) fic_port_send("inn", NULL); return NULL; }
+int fx_a_thread_send(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; (void)pt; fx_spawn(fx_send_run, NULL); return FIC_FFI_PENDING; }
+
+/* a gate: the waiter's thread completes with x + 100 once fx_t_open runs (a Concurrent ticker opens it after its ticks) */
+static pthread_mutex_t fx_gate_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t fx_gate_cv = PTHREAD_COND_INITIALIZER;
+static int fx_gate_open;
+typedef struct { fic_ffi_pending pt; int64_t x; } fx_gate_job;
+static void *fx_gate_run(void *a) {
+  fx_gate_job *j = (fx_gate_job *)a;
+  pthread_mutex_lock(&fx_gate_mu);
+  while (!fx_gate_open) pthread_cond_wait(&fx_gate_cv, &fx_gate_mu);
+  pthread_mutex_unlock(&fx_gate_mu);
+  fic_ffi_succeed_int(j->pt, j->x + 100);
+  free(j);
+  return NULL;
+}
+int fx_a_gate(int64_t x, int64_t *ok, fic_ffi_pending pt) {                       /* Int -> Task Never Int */
+  fx_gate_job *j = (fx_gate_job *)malloc(sizeof *j);
+  (void)ok;
+  if (j == NULL) abort();
+  j->pt = pt; j->x = x;
+  fx_spawn(fx_gate_run, j);
+  return FIC_FFI_PENDING;
+}
+int fx_t_open(void) {                                                             /* Task Never () */
+  pthread_mutex_lock(&fx_gate_mu); fx_gate_open = 1; pthread_cond_broadcast(&fx_gate_cv); pthread_mutex_unlock(&fx_gate_mu);
+  return 0;
+}
+#endif

@@ -163,6 +163,8 @@ vectorKernelId n = "elm/core:Vector." ++ n
 forcedExact :: String -> Int -> Bool
 forcedExact cid ix =
   (cid, ix) `elem` [("elm/core:Debug.log", 0), ("elm/core:Debug.toString", 0)]
+  -- DOM-b: the flags of Browser.element (overlay/FicOverlayBrowser.elm), decoded by the port decoder of their exact type
+  || (cid, ix) == ("author/project:FicOverlayBrowser.element", 0)
   || (ix == 0 && cid `elem` [ vectorKernelId n | (n, _, _) <- vectorKernels ])
 
 

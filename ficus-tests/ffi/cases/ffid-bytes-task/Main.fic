@@ -1,0 +1,45 @@
+module Main exposing (main)
+
+-- IO-d (FFI-D2's Bytes row, FFI-e1): an extern task with a Bytes argument (kept by the task until it runs) and a Bytes result,
+-- succeeding and failing
+
+import Bytes exposing (Bytes)
+import Bytes.Encode as E
+import Platform
+import Task exposing (Task)
+
+
+extern task "fx_t_btwice" twice : Bytes -> Task String Bytes
+
+
+type Msg
+    = Got (Result String Bytes)
+
+
+bytes : List Int -> Bytes
+bytes xs =
+    E.encode (E.sequence (List.map E.unsignedInt8 xs))
+
+
+init : Cmd Msg
+init =
+    Cmd.batch
+        [ Task.attempt Got (twice (bytes [ 1, 2, 3 ]))
+        , Task.attempt Got (twice (bytes []))
+        , Task.attempt Got (twice (bytes [ 9 ]) |> Task.andThen twice)
+        ]
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update msg model =
+    case msg of
+        Got (Ok b) ->
+            ( Debug.log ("ok " ++ String.fromInt (Bytes.width b)) model, Cmd.none )
+
+        Got (Err e) ->
+            ( Debug.log ("err " ++ e) model, Cmd.none )
+
+
+main : Program () () Msg
+main =
+    Platform.worker { init = \_ -> ( (), init ), update = update, subscriptions = \_ -> Sub.none }

@@ -1,0 +1,4 @@
+msg: Now (Ok 10)
+msg: Now (Err "negative")
+msg: Now (Ok 42)
+msg: Self "posted"

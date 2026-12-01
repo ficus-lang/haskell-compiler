@@ -1,0 +1,26 @@
+port module Main exposing (main)
+
+-- FFI-e2 (FFI-D7): a host thread (started by an asynchronous extern task) sends to a port: the debug check ends the program.
+
+import Platform
+import Task exposing (Task)
+
+
+port inn : (Int -> msg) -> Sub msg
+
+
+extern task async "fx_a_thread_send" f : Int -> Task Never Int
+
+
+type Msg
+    = Got Int
+    | In Int
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (f 1) )
+        , update = \msg n -> ( Debug.log "msg" (n + 1), Cmd.none )
+        , subscriptions = \_ -> inn In
+        }

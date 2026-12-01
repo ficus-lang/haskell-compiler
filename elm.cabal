@@ -213,7 +213,9 @@ executable ficus
         Ficus.Mono.VDom
         Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram
+        Ficus.Mono.BrowserProgram
         Ficus.Mono.Io
+        Ficus.Mono.FileSystem
         Ficus.Mono.WebMisc
         Ficus.JsElab
         Ficus.JsEqCheck
@@ -238,6 +240,7 @@ executable ficus
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
         Ficus.Mono.Extern
+        Ficus.Mono.ExternAsync
         Ficus.Mono.ExternTask
         Ficus.Mono.FfiMap
         Ficus.Mono.Kernel
