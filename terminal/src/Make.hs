@@ -38,6 +38,7 @@ import qualified Ficus.Mono.Marks as Marks
 import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.Mono.FileSystem as FsOverlay
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.Print as Print
@@ -413,6 +414,7 @@ writeOverlay root =
       let usesJson = "\"elm/json\"" `List.isInfixOf` jsonText
       let usesBytes = "\"elm/bytes\"" `List.isInfixOf` jsonText
       let usesRegex = "\"elm/regex\"" `List.isInfixOf` jsonText
+      writeFile (dir FP.</> "FileSystem.fic") (FsOverlay.fileSystemSource usesBytes usesTime)     -- IO-d: Bytes and Time.Posix parts as listed
       let optional used name source =
             do  let f = dir FP.</> name
                 if used
@@ -442,7 +444,10 @@ writeJsOverlays :: R.Root -> IO [FilePath]
 writeJsOverlays root =
   do  let dir = R.toAbsolutePath root (R.Relative "elm-stuff/ficus-overlay-js")
       Dir.createDirectoryIfMissing True dir
-      mapM_ (writeIfChanged dir) JsO.jsOverlays
+      hasJson <- Dir.doesFileExist (R.elm_json root)
+      jsonText <- if hasJson then readFileStrict (R.elm_json root) else return ""
+      let fsText = FsOverlay.fileSystemSource ("\"elm/bytes\"" `List.isInfixOf` jsonText) ("\"elm/time\"" `List.isInfixOf` jsonText)
+      mapM_ (\o -> writeIfChanged dir (if JsO.joModule o == "FileSystem" then o { JsO.joSource = fsText } else o)) JsO.jsOverlays     -- IO-d
       Flags.setExtraSrcDir (Just dir)
       return []
   where

@@ -1,0 +1,17 @@
+dead link -> nowhere
+list dir 755
+list/B file 644 1 "B"
+list/a file 644 1 "f"
+list/c dir 755
+list/z file 644 0 ""
+list/~ file 644 0 ""
+list/Ä file 644 0 ""
+list/é file 644 0 ""
+list/｡ file 644 0 ""
+list/𝄞 file 644 0 ""
+n dir 755
+p2 dir 755
+p2/q dir 755
+p2/q/r dir 755
+p2/q/s dir 755
+p2/t dir 755

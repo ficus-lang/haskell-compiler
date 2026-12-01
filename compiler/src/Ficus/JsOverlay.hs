@@ -23,6 +23,7 @@ import qualified Ficus.JsPorts as JsPorts
 import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Io as Io
+import qualified Ficus.Mono.FileSystem as FileSystem
 import Ficus.Mono.Embed (embedFiles)
 
 
@@ -48,7 +49,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock ]
+  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem ]
 
 
 byModule :: Map.Map String JsOverlay
@@ -239,3 +240,24 @@ console =
 clock :: JsOverlay
 clock =
   io "Clock" Io.clockSource [ "monotonic" ]
+
+
+-- IO-d (IO-D8, IO-D11): Io (the error type, no externs) and FileSystem, whose externs are the twins of runtime/fic_fs.js (failures
+-- through _Scheduler_fail, reached by Task.fail). The source written is FileSystem.fileSystemSource for the project
+-- (Make.writeJsOverlays); the row's is the full text.
+ioModule :: JsOverlay
+ioModule =
+  (io "Io" FileSystem.ioErrorSource []) { joRuntimeId = "fic_io_error.js", joRuntime = "" }
+
+
+fileSystem :: JsOverlay
+fileSystem =
+  (io "FileSystem" FileSystem.fileSystemFull [])
+    { joRuntimeId = "fic_fs.js"
+    , joRuntime = FileSystem.fsJsRuntime
+    , joBefore = [ ("elm/core", "Task", "succeed"), ("elm/core", "Task", "fail") ]
+    , joKernels =
+        [ (k ++ "Raw", Runtime ("_FicFs_" ++ k))
+        | k <- [ "readText", "writeText", "appendText", "readBytes", "writeBytes", "appendBytes", "exists", "metadata"
+               , "listDirectory", "createDirectory", "createDirectoryAll", "removeFile", "removeDirectory", "rename" ] ]
+    }

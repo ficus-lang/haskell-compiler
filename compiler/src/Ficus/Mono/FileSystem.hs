@@ -1,0 +1,85 @@
+{-# OPTIONS_GHC -Wall #-}
+{-# LANGUAGE TemplateHaskell, PatternGuards #-}
+module Ficus.Mono.FileSystem
+  ( ioErrorSource
+  , fileSystemSource
+  , fileSystemFull
+  , fsRuntime
+  , fsJsRuntime
+  , ffiBytesRuntime
+  , bodyUsesFs
+  , runtimeOwned
+  )
+  where
+
+
+-- Ficus IO-d (docs/IO-DESIGN.md IO-D7, IO-D8, IO-D11, IO-D14): the runtime owned modules `Io` (the error type, overlay/Io.fic) and
+-- `FileSystem` (overlay/FileSystem.fic), and the `Bytes` row of FFI-D2 (runtime/fic_ffi_bytes.h).
+--
+-- * Both sources are written into the overlay directories of every build (Make.writeOverlay, Make.writeJsOverlays) as `.fic` files.
+--   FileSystem's `Bytes` operations import elm/bytes and its `metadata` elm/time: the lines tagged `{-bytes-}` / `{-time-}` and the
+--   blocks between `-- {bytes` and `-- bytes}` (`-- {time`, `-- time}`) are left out when elm.json does not list the package (such a
+--   project could not name a `Bytes` or a `Time.Posix` anyway), so a program that only reads text needs no new dependency.
+-- * The shims are runtime/fic_fs.h (emitted after the FFI runtime by a program that reaches one, `bodyUsesFs`) and their node twins
+--   runtime/fic_fs.js (Ficus.JsOverlay). The other programs' C and JavaScript do not change.
+
+
+import qualified Data.List as List
+
+import Ficus.Mono.Embed (embedFiles)
+
+
+ioErrorSource :: String
+ioErrorSource = $(embedFiles [ "overlay/Io.fic" ])
+
+
+-- | the full text (every operation)
+fileSystemFull :: String
+fileSystemFull = $(embedFiles [ "overlay/FileSystem.fic" ])
+
+
+-- | the text for a project that lists elm/bytes (first) and elm/time (second)
+fileSystemSource :: Bool -> Bool -> String
+fileSystemSource bytes time =
+  unlines (go (lines fileSystemFull))
+  where
+    keep tag = case tag of { "bytes" -> bytes; _ -> time }
+    tags = [ "bytes", "time" ]
+    go [] = []
+    go (l : rest)
+      | Just t <- blockStart l = if keep t then go rest else go (skipTo t rest)
+      | any (\t -> l == "-- " ++ t ++ "}") tags = go rest
+      | Just t <- lineTag l = if keep t then l : go rest else go rest
+      | otherwise = l : go rest
+    blockStart l = case [ t | t <- tags, l == "-- {" ++ t ] of { t : _ -> Just t; [] -> Nothing }
+    lineTag l = case [ t | t <- tags, ("{-" ++ t ++ "-}") `List.isSuffixOf` l ] of { t : _ -> Just t; [] -> Nothing }
+    skipTo t rest = drop 1 (dropWhile (/= ("-- " ++ t ++ "}")) rest)
+
+
+fsRuntime :: String
+fsRuntime = $(embedFiles [ "runtime/fic_fs.h" ])
+
+
+fsJsRuntime :: String
+fsJsRuntime = $(embedFiles [ "runtime/fic_fs.js" ])
+
+
+-- | FFI-D2's `Bytes` row: fic_ffi_bytes, for user shims and runtime/fic_fs.h
+ffiBytesRuntime :: String
+ffiBytesRuntime = $(embedFiles [ "runtime/fic_ffi_bytes.h" ])
+
+
+symbolPrefix :: String
+symbolPrefix = "fic_fs_"
+
+
+-- | the generated text declares a shim of runtime/fic_fs.h (its prototype is in the body)
+bodyUsesFs :: String -> Bool
+bodyUsesFs body =
+  ("extern int " ++ symbolPrefix) `List.isInfixOf` body
+
+
+-- | an extern symbol of runtime/fic_fs.h declared in the overlay's FileSystem (it has the marker): the prefix `fic_` is allowed there
+runtimeOwned :: String -> [String] -> Bool
+runtimeOwned sym names =
+  symbolPrefix `List.isPrefixOf` sym && "ficFileSystemBuiltin" `elem` names

@@ -1,0 +1,8 @@
+all.bin file 644 259 hex 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f... (259 bytes)
+bad.bin file 644 5 hex 00ff80c0fe
+copy.bin file 644 5 hex 00ff80c0fe
+d dir 755
+empty.bin file 644 0 ""
+new.bin file 644 2 "\u0001\u0002"
+text.txt file 644 6 "héllo"
+zero.bin file 644 0 ""

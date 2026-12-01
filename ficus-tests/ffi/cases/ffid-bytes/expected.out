@@ -1,0 +1,9 @@
+sum 256
+sum empty 0
+sum 1 MB 1048576
+rev 5 [255,0,3,2,1]
+rev empty 0 []
+from string 4 [104,195,169,33]
+from empty string 0 []
+at 9 -1
+round trip 3 [97,98,99]: ()

@@ -1,0 +1,4 @@
+{"kind": "fs", "exit": 1,
+ "fixture": [{"file": "secret.txt", "text": "s"}, {"chmod": "secret.txt", "mode": "000"},
+             {"dir": "ro"}, {"file": "ro/keep.txt", "text": "k"}, {"chmod": "ro", "mode": "555"},
+             {"dir": "d"}, {"file": "file.txt", "text": "f"}, {"dir": "full"}, {"file": "full/x", "text": "x"}]}

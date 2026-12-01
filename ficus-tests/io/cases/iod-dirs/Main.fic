@@ -1,0 +1,131 @@
+module Main exposing (main)
+
+{-| IO-d (IO-D11): listDirectory sorted by bytes (a name that is not UTF-8 shown with U+FFFD), createDirectory(All), rename of
+files and directories, exists (links followed), removeFile (a link, not its target), removeDirectory
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+yesNo : Bool -> String
+yesNo b =
+    if b then
+        "yes"
+
+    else
+        "no"
+
+
+run : Task Io.Error Int
+run =
+    steps
+        [ try "list" (FS.listDirectory "list") (String.join "|")
+        , try "list empty" (FS.listDirectory "empty") (\ns -> String.fromInt (List.length ns) ++ " names")
+        , try "list ." (FS.listDirectory ".") (String.join "|")
+        , FS.exists "list" |> Task.map (\b -> "exists dir: " ++ yesNo b)
+        , FS.exists "list/a" |> Task.map (\b -> "exists file: " ++ yesNo b)
+        , FS.exists "nope" |> Task.map (\b -> "exists missing: " ++ yesNo b)
+        , FS.exists "lnk" |> Task.map (\b -> "exists link: " ++ yesNo b)
+        , FS.exists "dead" |> Task.map (\b -> "exists dead link: " ++ yesNo b)
+        , FS.exists "" |> Task.map (\b -> "exists empty path: " ++ yesNo b)
+        , try "mkdir -p" (FS.createDirectoryAll "p/q/r") done
+        , try "mkdir -p again" (FS.createDirectoryAll "p/q/r") done
+        , try "mkdir -p trailing slash" (FS.createDirectoryAll "p/q/s/") done
+        , try "mkdir -p double slash" (FS.createDirectoryAll "p//t") done
+        , try "mkdir -p below a file" (FS.createDirectoryAll "f.txt/x/y") done
+        , try "mkdir -p over a file" (FS.createDirectoryAll "f.txt") done
+        , try "mkdir -p empty" (FS.createDirectoryAll "") done
+        , try "mkdir" (FS.createDirectory "n") done
+        , try "mkdir missing parent" (FS.createDirectory "m/n") done
+        , try "rename file" (FS.rename "f.txt" "g.txt") done
+        , try "rename dir" (FS.rename "p" "p2") done
+        , try "rename replaces file" (FS.rename "g.txt" "list/a") done
+        , try "rename dir onto non-empty dir" (FS.rename "p2" "list") done
+        , try "rename dir onto file" (FS.rename "n" "list/b") done
+        , try "remove link" (FS.removeFile "lnk") done
+        , try "remove file" (FS.removeFile "list/b") done
+        , try "rmdir" (FS.removeDirectory "empty") done
+        , try "rmdir again" (FS.removeDirectory "empty") done
+        , try "list after" (FS.listDirectory ".") (String.join "|")
+        ]
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+escape : String -> String
+escape s =
+    "\"" ++ (s |> String.replace "\\" "\\\\" |> String.replace "\r" "\\r" |> String.replace "\n" "\\n" |> String.replace "\u{FEFF}" "<BOM>") ++ "\""
+

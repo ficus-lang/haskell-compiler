@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run.py -- the IO-a cases (docs/IO-DESIGN.md IO-D1 to IO-D3, IO-D9, IO-D14): Cli.program, Cli.exit, Console.  Standard library only.
+"""run.py -- the IO-a cases (docs/IO-DESIGN.md IO-D1 to IO-D3, IO-D9, IO-D14): Cli.program, Cli.exit, Console; IO-d: FileSystem.  Standard library only.
 
   python3 ficus-tests/io/run.py [--elm bin/elmficIA1] [--only a,b] [-j N] [-v]
 
@@ -17,8 +17,9 @@ Each case is cases/<id>/ with Main.fic (or Main.elm) and a case.json (optional) 
              by elmrun.js under node (argv as flags, `port output` lines, other ports `<port>: <json>`, `port exit` ends with its
              code), and by --elm to C with --no-rc and --rc (the standalone runner, the same conventions): stdout must be expected.out
              and the exit code "exit" on all four (stderr is not compared: node's crash text is not the C runner's).
+  fs         (IO-d) FileSystem and Io.Error, run in a fixture directory on C --no-rc, C --rc, node and wasmtime: fsrun.py.
 IO-b keys of case.json: "args" (argv after the program; an item {"hex": "ff41"} is raw bytes, for argv that is not UTF-8), "env"
-(variables set for the run), "unset" (variables removed), "tty": true (C --no-rc and node also run on a pseudo terminal: stdout,
+(variables set for the run), "unset" (variables removed), "deps" (IO-d: packages of elm.json, as ffi/run.py), "tty": true (C --no-rc and node also run on a pseudo terminal: stdout,
 \r\n read as \n, must be expected.tty). stdin is /dev/null in every other run.
 A run that takes more than 20 s fails (IO-D2: the program ends when run ends, whatever timers remain).
 """
@@ -28,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "attach"))
 import attach, mkhome
+import fsrun
 
 ROOT = attach.ROOT
 CC = os.environ.get("CC", "gcc")
@@ -36,11 +38,11 @@ DEV = "Compiled in DEV mode."
 ELM0193 = os.path.join(ROOT, "bin", "elm0193")
 
 
-def setup(src, dst, sub=None):
+def setup(src, dst, sub=None, deps=()):
     os.makedirs(dst)
     s = os.path.join(src, sub) if sub else src
     shutil.copytree(s, os.path.join(dst, "src"), ignore=shutil.ignore_patterns("case.json", "*.md", "expected.*", "elm"))
-    json.dump(attach.elm_json([]), open(os.path.join(dst, "elm.json"), "w"))
+    json.dump(attach.elm_json(list(deps)), open(os.path.join(dst, "elm.json"), "w"))     # IO-d: "deps" of case.json
 
 
 def main_file(d):
@@ -129,7 +131,9 @@ def one(cid, elm, verbose):
         return dict(env, ELM_HOME=rh)
     res = []
     try:
-        d = os.path.join(work, "p"); setup(src, d)
+        d = os.path.join(work, "p"); setup(src, d, deps=spec.get("deps", ()))
+        if kind == "fs":     # IO-d (fsrun.py)
+            return fsrun.one(src, d, work, elm, env, spec, want, verbose, sys.modules[__name__])
         if kind == "elm-same":
             _, ours = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
             r = os.path.join(work, "r"); setup(src, r)

@@ -1,0 +1,67 @@
+module Main exposing (main)
+
+-- IO-d (FFI-D2's Bytes row): elm/bytes Bytes as an argument (a borrowed const uint8_t *, size_t view: empty, 1 MB) and as a result
+-- built by fic_ffi_bytes (reverse, from a String's UTF-8, empty)
+
+import Bytes exposing (Bytes)
+import Bytes.Decode as D
+import Bytes.Encode as E
+import Platform
+
+
+extern "fx_bsum" sum : Bytes -> Int
+extern "fx_brev" rev : Bytes -> Bytes
+extern "fx_bfrom" fromString : String -> Bytes
+extern "fx_bat" at : Bytes -> Int -> Int
+
+
+bytes : List Int -> Bytes
+bytes xs =
+    E.encode (E.sequence (List.map E.unsignedInt8 xs))
+
+
+toList : Bytes -> List Int
+toList b =
+    Maybe.withDefault [ -1 ] (D.decode (D.loop ( Bytes.width b, [] ) step) b)
+
+
+step : ( Int, List Int ) -> D.Decoder (D.Step ( Int, List Int ) (List Int))
+step ( n, acc ) =
+    if n <= 0 then
+        D.succeed (D.Done (List.reverse acc))
+
+    else
+        D.map (\x -> D.Loop ( n - 1, x :: acc )) D.unsignedInt8
+
+
+show : Bytes -> String
+show b =
+    String.fromInt (Bytes.width b) ++ " [" ++ String.join "," (List.map String.fromInt (toList b)) ++ "]"
+
+
+big : Bytes
+big =
+    E.encode (E.sequence (List.repeat 1024 (E.string (String.repeat 1024 "\u{0001}"))))
+
+
+lines : List String
+lines =
+    [ "sum " ++ String.fromInt (sum (bytes [ 1, 2, 3, 250 ]))
+    , "sum empty " ++ String.fromInt (sum (bytes []))
+    , "sum 1 MB " ++ String.fromInt (sum big)
+    , "rev " ++ show (rev (bytes [ 1, 2, 3, 0, 255 ]))
+    , "rev empty " ++ show (rev (bytes []))
+    , "from string " ++ show (fromString "h\u{00E9}!")
+    , "from empty string " ++ show (fromString "")
+    , "at " ++ String.fromInt (at (bytes [ 7, 8, 9 ]) 2) ++ " " ++ String.fromInt (at (bytes [ 7, 8, 9 ]) 3)
+    , "round trip " ++ show (rev (rev (fromString "abc")))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
