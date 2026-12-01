@@ -35,6 +35,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
+import qualified Ficus.Mono.ExternAsync as ExternAsync
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.FileSystem as FileSystem
@@ -183,7 +184,9 @@ generateWith order rcMode program =
               schedText1 = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
               -- WEB-misc: the binding of Bytes.getHostEndianness, only in programs that call it
               schedText2 = if WebMisc.bodyUsesEndian body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchSched schedText1) else schedText1
-              schedText = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
+              schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
+              -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
+              schedText = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText3) else schedText3
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
@@ -219,7 +222,9 @@ generateWith order rcMode program =
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
                     ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
-                    ++ ExternTask.runtimeAfter body usesPorts      -- FFI-e1
+                    ++ ExternAsync.runtimePre body                 -- FFI-e2
+                    ++ ExternTask.runtimeAfterWith (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
+                    ++ ExternAsync.runtimeAfter body               -- FFI-e2
                     ++ "\n" ++ body)
         errs -> Left errs
 
@@ -1994,12 +1999,12 @@ kernelValue info name key =
     "elm/json:Json.Encode.null" -> return "fic_json_null()"
     -- FFI-e1: an extern task without arguments: a fresh task (owned), bound as Vector.empty is
     _ | Just (0, sym) <- ExternTask.parseCalleeId name, Key [ByType ft] <- key ->
-      case ExternTask.signature ("the extern task of C symbol `" ++ sym ++ "`") ft of
+      case ExternTask.signature ("the extern task of C symbol `" ++ ExternAsync.cSymbol sym ++ "`") ft of
         Left why -> failWith why
         Right sg ->
-          do  let taskHelper = ExternTask.helperText sym sg
+          do  let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText) sym sg     -- FFI-e2
               modify' (\g -> g { gProtos = if taskHelper `elem` gProtos g then gProtos g else taskHelper : gProtos g })
-              variable CRef (ExternTask.callText sym sg [])
+              variable CRef ((if ExternAsync.isAsyncSym sym then ExternAsync.callText else ExternTask.callText) sym sg [])
     _ -> failWith ("kernel value `" ++ name ++ "` is not supported by the C generator yet")
   where
     -- inline, like fic_jd_prim (not bound: a temporary would renumber every later one): a caller that mentions an atom twice only
@@ -2645,13 +2650,13 @@ kernelCall info cls name key args =
           adaptOwn cb cls (fn ++ "(" ++ (avs !! 0) ++ ", " ++ (if boxedClass cb == CRef then "2u" else "0u") ++ ", " ++ wordMk cb (avs !! 1) ++ ", " ++ (avs !! 2) ++ ")" ++ wordSel cb)
     -- FFI-e1: an extern task: the helper that makes the task (Ficus.Mono.ExternTask), written once with the helpers
     _ | Just (_, sym) <- ExternTask.parseCalleeId name, Key [ByType ft] <- key ->
-      case ExternTask.signature ("the extern task of C symbol `" ++ sym ++ "`") ft of
+      case ExternTask.signature ("the extern task of C symbol `" ++ ExternAsync.cSymbol sym ++ "`") ft of
         Left why -> failWith why
         Right sg ->
           do  vals <- atoms info args
-              let taskHelper = ExternTask.helperText sym sg
+              let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText) sym sg     -- FFI-e2
               modify' (\g -> g { gProtos = if taskHelper `elem` gProtos g then gProtos g else taskHelper : gProtos g })
-              return (ExternTask.callText sym sg vals)
+              return ((if ExternAsync.isAsyncSym sym then ExternAsync.callText else ExternTask.callText) sym sg vals)
     -- FFI-a1: a pure extern: the C symbol with the mapped arguments (Ficus.Mono.Extern); its prototype goes with the helpers
     _ | Just (_, sym) <- Extern.parseCalleeId name, Key [ByType ft] <- key ->
       case FfiMap.signature ("the extern of C symbol `" ++ sym ++ "`") ft of

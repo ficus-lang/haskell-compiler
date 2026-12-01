@@ -1,0 +1,82 @@
+module Main exposing (main)
+
+-- FFI-e2: finished from host threads (one detached pthread per call, after a few ms), one at a time: a String value and a String
+-- error, Bool, Char (a code point that is not a scalar value becomes U+FFFD), Word8 (300 wraps to 44), () with a Float error, Bytes.
+
+import Bytes exposing (Bytes)
+import Platform
+import Task exposing (Task)
+import Word8 exposing (Word8)
+
+
+extern task async "fx_a_echo" echo : String -> Int -> Task String String
+extern task async "fx_a_bool" bool : Int -> Task Never Bool
+extern task async "fx_a_char" char : Int -> Task Never Char
+extern task async "fx_a_word8" word8 : Int -> Task Never Word8
+extern task async "fx_a_unit" unit : Float -> Task Float ()
+extern task async "fx_a_bytes" bytes : String -> Task Never Bytes
+
+
+res : Task e a -> Task Never (Result e a)
+res t =
+    Task.map Ok t |> Task.onError (\e -> Task.succeed (Err e))
+
+
+logged : String -> a -> Task Never ()
+logged tag v =
+    let
+        _ =
+            Debug.log tag v
+    in
+    Task.succeed ()
+
+
+chain : Task Never Int
+chain =
+    res (echo "hi" 20)
+        |> Task.andThen (logged "echo")
+        |> Task.andThen (\_ -> res (echo "xyz" 1))
+        |> Task.andThen (logged "echo")
+        |> Task.andThen (\_ -> bool 0)
+        |> Task.andThen (logged "bool")
+        |> Task.andThen (\_ -> bool 7)
+        |> Task.andThen (logged "bool")
+        |> Task.andThen (\_ -> char 65)
+        |> Task.andThen (logged "char")
+        |> Task.andThen (\_ -> char 55296)
+        |> Task.andThen (logged "char")
+        |> Task.andThen (\_ -> word8 300)
+        |> Task.andThen (\w -> logged "word8" (Word8.toInt w))
+        |> Task.andThen (\_ -> res (unit 1.5))
+        |> Task.andThen (logged "unit")
+        |> Task.andThen (\_ -> res (unit -1.5))
+        |> Task.andThen (logged "unit")
+        |> Task.andThen (\_ -> bytes "abc")
+        |> Task.map Bytes.width
+
+
+type Msg
+    = Done Int
+
+
+init : Cmd Msg
+init =
+    Task.perform Done chain
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

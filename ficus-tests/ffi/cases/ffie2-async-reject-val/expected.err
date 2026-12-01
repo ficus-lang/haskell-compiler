@@ -1,0 +1,2 @@
+the extern `Main.now` (C symbol `fx_a_now`
+the value type `List Int` cannot cross the C FFI

@@ -33,7 +33,22 @@
    V and E are mapped as results above (a String is a fic_str built with fic_ffi_string); the `ok` parameter is left out for a value
    of type (), the `err` parameter for an error of type Never (a failure then ends the program). The shim must not call
    fic_port_send or fic_port_send_json (FFI-D7: debug builds end the program with a message; release builds, -DNDEBUG, do not
-   check). It blocks every process while it runs. */
+   check). It blocks every process while it runs.
+
+   FFI-e2: `extern task async "sym" f : A -> Task E V` binds an asynchronous shim (native C only; refused with --target=wasm):
+
+     int sym(<arguments>, V *ok, E *err, fic_ffi_pending pt);
+
+   0 or 1: finished at once, as above. FIC_FFI_PENDING: the shim keeps pt and completes it exactly once later, from any thread, with
+   the function of the class of V (on success) or E (on failure): fic_ffi_succeed (V = ()), fic_ffi_succeed_int / fic_ffi_fail_int
+   (Int, the sized integers, Bool as 0/1, Char as a code point; Word64 as its bits), _float (Float, Float32), _string (copies the
+   UTF-8 bytes), _bytes (copies). The arguments are borrowed for the start call only: copy what a thread needs before returning.
+   The completion is applied by the program's loop at a later turn (never inside the call). While a token is pending the program does
+   not end. fic_ffi_on_cancel (in the start call, or later on the program's thread) registers a cancel that runs once, on the
+   program's thread, if the waiting process is killed or the program ends before the completion is applied (so possibly after the
+   shim completed: a cancel must accept a finished operation); a completion after it is ignored. Debug builds end the
+   program with a message on a second completion of a token, a completion of the wrong class, and a fic_port_send from the start
+   call, the cancel or another thread. fic_post runs fn(env) on the program's thread at a later turn (any thread). */
 #ifndef FIC_FFI_H
 #define FIC_FFI_H
 #include <stddef.h>
@@ -53,5 +68,20 @@ fic_ffi_vec fic_ffi_vector_alloc(enum fic_el elem, size_t n, void **data);
 typedef struct fic_hdr *fic_ffi_bytes_t;
 fic_ffi_bytes_t fic_ffi_bytes(const uint8_t *p, size_t n);
 void fic_ffi_crash(const char *msg);
+
+/* FFI-e2: asynchronous extern tasks (runtime/fic_ffi_async.h) */
+#define FIC_FFI_PENDING 2
+typedef uint64_t fic_ffi_pending;
+int fic_ffi_succeed(fic_ffi_pending pt);
+int fic_ffi_succeed_int(fic_ffi_pending pt, int64_t v);
+int fic_ffi_succeed_float(fic_ffi_pending pt, double v);
+int fic_ffi_succeed_string(fic_ffi_pending pt, const char *p, size_t n);
+int fic_ffi_succeed_bytes(fic_ffi_pending pt, const uint8_t *p, size_t n);
+int fic_ffi_fail_int(fic_ffi_pending pt, int64_t v);
+int fic_ffi_fail_float(fic_ffi_pending pt, double v);
+int fic_ffi_fail_string(fic_ffi_pending pt, const char *p, size_t n);
+int fic_ffi_fail_bytes(fic_ffi_pending pt, const uint8_t *p, size_t n);
+void fic_ffi_on_cancel(fic_ffi_pending pt, void (*cancel)(fic_ffi_pending pt, void *env), void *env);
+int fic_post(void (*fn)(void *env), void *env);
 
 #endif
