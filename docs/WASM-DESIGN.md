@@ -237,6 +237,13 @@ change, not codegen; gate it with attach-wasm and wasm-bench.
 scalars:** the multivalue ABI is an upper bound for it and gains 3% at the median. Revisit if a record-heavy profile
 shows frame traffic. (4) The remaining 1.3 to 1.45 is engine cost; no action.
 
+**Done (W4b)** [M] (2026-12-01): `-fno-jump-tables` is in the release WASM flags (command, reactor, shim; not `--debug`).
+Generated C is unchanged (no identity entries), native machine code identical. wasmtime, ms before/after: BinaryTrees
+483/360, Sieve 28/18, SieveStream 113/101, WordFreq 166/159, SievePQ 56/50, NBody 547/543, the rest within ±4%.
+Ratio to native clang, compute median 1.41. Item (2) measured void: `fic_ja_map` always inlined, NBody 545 against 543 ms. Its cycles move into
+the callers: the 9% was the loop's closure call per element, not the call, so the change was dropped. Hand-written C
+sieve (`primesbench_macro.c`, 15000 loops, same flags): native clang 4888 ms, wasmtime 6357 (1.30), wasmer 6369 (1.30).
+
 **Memory growth.** Link with `--initial-memory` of shadow stack plus 16 MB and let dlmalloc grow in 1 MB slab steps; memory never
 shrinks, which matches the pool (it never returns slabs either). wasm32 caps at 4 GB; set `--max-memory=4GB`. The shim must
 re-create typed array views after any call that may have grown memory (section 2).
@@ -248,7 +255,7 @@ re-create typed array views after any call that may have grown memory (section 2
 - **A pinned wasi-sdk release** (clang, wasm-ld, compiler-rt builtins and the wasi-libc sysroot together), found through
   `WASI_SDK_PATH`; `ficus make --target=wasm` checks the version file and says clearly what is missing. This removes the spike's
   `-nodefaultlibs` workaround (it lacked compiler-rt; `long double` and `__int128` need it) (Q6).
-- **Flags:** `--target=wasm32-wasip1 -std=c99 -O2 -ffp-contract=off -DFIC_NO_BIG_STACK -Wl,--stack-first -Wl,-z,stack-size=8388608
+- **Flags:** `--target=wasm32-wasip1 -std=c99 -O2 -fno-jump-tables -ffp-contract=off -DFIC_NO_BIG_STACK -Wl,--stack-first -Wl,-z,stack-size=8388608
   -Wl,--max-memory=4294967296`, plus `-mexec-model=reactor` and `export_name` attributes for the reactor. `FIC_NO_BIG_STACK` is
   implied by the target (no threads; the stack is set at link time).
 - **Ship:** `ficus make --target=wasm --output=app.wasm` writes `app.wasm` and `app.mjs`. `app.mjs` is the generic shim (one ES
