@@ -1,0 +1,5 @@
+{"until": 600, "outs": ["tell"], "events": [
+  [31, "click", "#b", {}], [33, "input", "#i", {"set": {"value": "ab"}}], [34, "click", "#b", {}], [40, "input", "#i", {"set": {"value": "abc"}}],
+  [61, "input", "#i", {"set": {"value": "xy"}}], [62, "input", "#i", {"set": {"value": "xyz"}}], [91, "click", "#b", {}], [91, "input", "#i", {"set": {"value": "q"}}],
+  [151, "click", "#b", {}], [152, "click", "#b", {}], [153, "input", "#i", {"set": {"value": "end"}}]
+]}
