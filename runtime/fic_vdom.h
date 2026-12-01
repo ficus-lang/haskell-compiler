@@ -453,7 +453,10 @@ static fic_ref fic_vdom_map(char cin, char cout, fic_ref tagger, fic_ref node) {
   return &t->h;
 }
 /* Html.Lazy: func borrowed, the n arguments consumed (codes[i] == 'p': a reference, stored among the packed references) */
-static fic_ref fic_vdom_lazy(fic_ref func, int n, const char *codes, const fic_word *args) {
+static fic_ref fic_vdom_lazy_s(fic_ref func, int n, const char *codes, const fic_word *args, const uint32_t *sizes);
+static fic_ref fic_vdom_lazy(fic_ref func, int n, const char *codes, const fic_word *args) { return fic_vdom_lazy_s(func, n, codes, args, NULL); }
+/* DOM-b: code 's' is a record (a box) of sizes[i] bytes, a reference kept with its size in words[i] (the diff compares it field by field) */
+static fic_ref fic_vdom_lazy_s(fic_ref func, int n, const char *codes, const fic_word *args, const uint32_t *sizes) {
   fic_vdom_thunk *t = (fic_vdom_thunk *)fic_alloc(sizeof(fic_vdom_thunk), FIC_TAG_VD_THUNK, 2);
   int i, r = 0;
   FIC_RC_DUP(func);
@@ -462,7 +465,7 @@ static fic_ref fic_vdom_lazy(fic_ref func, int n, const char *codes, const fic_w
   for (i = 0; i < n; i++) {
     t->codes[i] = codes[i];
     t->words[i].i = 0;
-    if (codes[i] == 'p') t->refs[r++] = args[i].p; else t->words[i] = args[i];
+    if (codes[i] == 'p' || codes[i] == 's') { t->refs[r++] = args[i].p; if (codes[i] == 's') t->words[i].i = (int64_t)sizes[i]; } else t->words[i] = args[i];
   }
   t->h.nptr = (uint8_t)(2 + r);
   return &t->h;
@@ -476,7 +479,7 @@ static fic_ref fic_vdom_force(fic_ref th) {
   fic_word res;
   if (t->node != (fic_ref)&fic_nul0) return t->node;
   for (i = 0; i < (int)t->nargs; i++) {
-    if (t->codes[i] == 'p') { a[i].i = 0; a[i].p = t->refs[r++]; FIC_RC_DUP(a[i].p); mask |= 1u << i; }
+    if (t->codes[i] == 'p' || t->codes[i] == 's') { a[i].i = 0; a[i].p = t->refs[r++]; FIC_RC_DUP(a[i].p); mask |= 1u << i; }
     else a[i] = t->words[i];
   }
   switch (t->nargs) {

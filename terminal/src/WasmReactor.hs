@@ -38,7 +38,7 @@ reactorC =
 
 shimJs :: String
 shimJs =
-  $(embedFiles [ "runtime/fic_wasm_shim.js" ])
+  $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])     -- DOM-b: the DOM side of browser programs
 
 
 -- | the reactor unit for the program's C file `cFile` (the unit is written beside it, so the include is by file name); `loop`: the

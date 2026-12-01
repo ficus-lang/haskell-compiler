@@ -18,6 +18,7 @@ module Ficus.Mono.Overlay
   , jsonSource, jsonFileName
   , bytesSource, bytesFileName
   , regexSource, regexFileName
+  , browserSource, browserFileName
   )
   where
 
@@ -49,7 +50,7 @@ overlayModuleName = "FicOverlay"
 -- | the modules that are not part of the project in the listings (`x.mono`, `x.types`): the overlay of elm/core and the Elm parts of
 -- the Json and Bytes kernels, which are compiled into every project that lists the package
 supportModuleNames :: [String]
-supportModuleNames = [overlayModuleName, "FicOverlaySort", "FicOverlayJson", "FicOverlayBytes", "FicOverlayRegex", "FicOverlayTime"]
+supportModuleNames = [overlayModuleName, "FicOverlaySort", "FicOverlayJson", "FicOverlayBytes", "FicOverlayRegex", "FicOverlayTime", "FicOverlayBrowser"]
 
 
 overlayFileName :: FilePath
@@ -74,6 +75,9 @@ overlayId cid =
         "elm/time:Time.getZoneName" -> Just "author/project:FicOverlayTime.getZoneName"
         -- WEB-misc: a binding of the C run time (Ficus.Mono.WebMisc)
         "elm/bytes:Bytes.getHostEndianness" -> Just "author/project:FicOverlayBytes.getHostEndianness"
+        -- DOM-b: the browser programs (overlay/FicOverlayBrowser.elm, Ficus.Mono.BrowserProgram)
+        "elm/browser:Browser.sandbox" -> Just "author/project:FicOverlayBrowser.sandbox"
+        "elm/browser:Browser.element" -> Just "author/project:FicOverlayBrowser.element"
         _ | Just n <- List.stripPrefix "elm/json:Json.Encode." cid, n `elem` ["list", "array", "set", "object", "dict"] ->
               Just ("author/project:FicOverlayJson.encode" ++ capital n)
           | Just n <- List.stripPrefix "elm/json:Json.Decode." cid, n `elem` ["array", "keyValuePairs", "map3", "map4", "map5", "map6", "map7", "map8"] ->
@@ -215,3 +219,13 @@ sortListSource = $(embedFiles [ "overlay/FicOverlaySortList.elm" ])
 
 sortFileName :: FilePath
 sortFileName = "FicOverlaySort.elm"
+
+
+-- | DOM-b: Browser.sandbox and Browser.element (Ficus.Mono.BrowserProgram); written for the projects that depend on elm/browser
+browserSource :: String
+browserSource =
+  $(embedFiles [ "overlay/FicOverlayBrowser.elm" ])
+
+
+browserFileName :: FilePath
+browserFileName = "FicOverlayBrowser.elm"

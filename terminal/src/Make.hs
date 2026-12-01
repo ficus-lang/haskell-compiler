@@ -426,13 +426,14 @@ writeOverlay root =
       jsonFiles <- optional usesJson Overlay.jsonFileName Overlay.jsonSource
       bytesFiles <- optional usesBytes Overlay.bytesFileName Overlay.bytesSource
       regexFiles <- optional usesRegex Overlay.regexFileName Overlay.regexSource
+      browserFiles <- optional ("\"elm/browser\"" `List.isInfixOf` jsonText) Overlay.browserFileName Overlay.browserSource     -- DOM-b
       -- H21b: the sorts of the List module are written on the Vector, unless the project has a module `Vector` of its own (which wins
       -- over the overlay's: the overlay must not import it); then the list variant is written
       own <- hasOwnVector root jsonText
       let sortFile = dir FP.</> Overlay.sortFileName
       writeFile sortFile (if own then Overlay.sortListSource else Overlay.sortSource)
       writeFile (dir FP.</> "FicOverlaySort.list.txt") Overlay.sortListSource      -- read instead by Build.sortOverlaySource when a package exposes a `Vector`
-      return (file : sortFile : parserFiles ++ randomFiles ++ timeFiles ++ jsonFiles ++ bytesFiles ++ regexFiles)
+      return (file : sortFile : parserFiles ++ randomFiles ++ timeFiles ++ jsonFiles ++ bytesFiles ++ regexFiles ++ browserFiles)
 
 
 -- | T1a-2, JS-a: for a build to JavaScript, the modules of Ficus.JsOverlay (Concurrent, the sized integers up to 32 bits, Float32,

@@ -1,0 +1,89 @@
+// DOM-b (docs/DOM-DESIGN.md section 6): run a browser program (Browser.sandbox / Browser.element) in jsdom on a fake clock and
+// print, as JSON, document.body.innerHTML after init and after every animation frame that changed it, and the values of the
+// outgoing ports with their (virtual) times. The same driver runs Elm's build and the Ficus WASM build, so the two outputs must be
+// equal.
+//   node drive.mjs elm  <elm.js> <Module.Name> <script.json>
+//   node drive.mjs wasm <x.mjs> <x.wasm> <script.json> [stop]       (stop: app.stop() at the end; its stderr report goes to stderr)
+// script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...] }
+// The clock: setTimeout, setInterval, requestAnimationFrame (frames every 16 ms), Date.now and performance.now all read one
+// virtual time; the earliest event runs next (ties: timers before a frame, then in the order they were set).
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { JSDOM } = require(path.join(path.dirname(fileURLToPath(import.meta.url)), "node_modules", "jsdom"));
+
+const [mode, file, third, scriptFile, stopArg] = process.argv.slice(2);
+const script = JSON.parse(fs.readFileSync(scriptFile, "utf8"));
+const EPOCH = 1700000000000, FRAME = 16;
+let now = 0, seq = 0;
+const timers = new Map();                                  // id -> { at, seq, fn, every }
+let frames = [];                                           // the requestAnimationFrame callbacks of the next frame
+let nextFrame = FRAME;
+
+const clock = {
+  setTimeout(fn, ms) { const id = ++seq; timers.set(id, { at: now + Math.max(0, +ms || 0), seq: id, fn, every: 0 }); return id; },
+  setInterval(fn, ms) { const id = ++seq; const p = Math.max(0, +ms || 0); timers.set(id, { at: now + p, seq: id, fn, every: p }); return id; },
+  clearTimeout(id) { timers.delete(id); },
+  clearInterval(id) { timers.delete(id); },
+  requestAnimationFrame(fn) { const id = ++seq; frames.push({ id, fn }); return id; },
+  cancelAnimationFrame(id) { frames = frames.filter((f) => f.id !== id); },
+};
+const install = (g) => {
+  for (const k of Object.keys(clock)) g[k] = clock[k];
+  g.Date.now = () => EPOCH + now;
+  if (g.performance) g.performance.now = () => now;
+};
+
+const dom = new JSDOM('<!DOCTYPE html><html><head></head><body><div id="root"></div></body></html>', { runScripts: "outside-only" });
+const w = dom.window;
+install(w);
+const snaps = [], outs = [];
+const snap = () => { const h = w.document.body.innerHTML; if (snaps.length === 0 || snaps[snaps.length - 1][1] !== h) snaps.push([now, h]); };
+const flush = () => new Promise((r) => setImmediate(r));
+
+let app;
+if (mode === "elm") {
+  w.eval(fs.readFileSync(file, "utf8"));
+  const mod = third.split(".").reduce((o, k) => o[k], w.Elm);
+  const args = { node: w.document.getElementById("root") };
+  if ("flags" in script) args.flags = script.flags;
+  app = mod.init(args);
+} else {
+  install(globalThis);
+  const { init } = await import(pathToFileURL(path.resolve(file)).href);
+  const opts = { node: w.document.getElementById("root"), wasm: fs.readFileSync(third) };
+  if ("flags" in script) opts.flags = script.flags;
+  app = await init(opts);
+}
+for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));
+snap();
+for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);
+
+const until = script.until ?? 2000;
+for (;;) {
+  await flush();
+  let t = null;
+  for (const x of timers.values()) if (t === null || x.at < t.at || (x.at === t.at && x.seq < t.seq)) t = x;
+  const frameAt = frames.length ? Math.max(nextFrame, now) : Infinity;
+  const at = Math.min(t ? t.at : Infinity, frameAt);
+  if (at === Infinity || at > until) break;
+  now = at;
+  if (t && t.at === at) {
+    if (t.every) t.at += t.every; else timers.delete(t.seq);
+    t.fn();
+  } else {
+    const run = frames;
+    frames = [];
+    nextFrame = now + FRAME;
+    for (const f of run) f.fn(now);
+    snap();
+  }
+}
+await flush();
+let stopCode = null;
+if (mode === "wasm" && stopArg === "stop") stopCode = app.stop();
+process.stdout.write(JSON.stringify({ snaps, outs }) + "\n");
+if (stopCode !== null && stopCode !== 0) process.exitCode = 3;
