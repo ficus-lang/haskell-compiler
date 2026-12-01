@@ -47,6 +47,7 @@ ficus-tests/jsc/attach_js.py : attach jsc
 ficus-tests/jsc/** : jsc jsc-resolve jsc-identity
 ficus-tests/derive/** : derive
 ficus-tests/p1/** : p1
+ficus-tests/dom/** ficus-tools/dom/** : dom
 ficus-tests/ffi/** : ffi
 ficus-tests/io/** : io
 ficus-tests/listamb/** : listamb
