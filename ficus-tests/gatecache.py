@@ -23,7 +23,7 @@ wasm: the compiler calls $WASI_SDK_PATH/bin/clang, so wasi_shim() makes a shim S
 program; on a hit it writes an empty output and OUT.gatehit, on a miss it runs the real clang and writes OUT.gatekey.
 Without GATECACHE_EXTRA, or for a -c compile (an FFI shim object), it only runs the real clang.
 
-CLI (also through gatecache.sh): stats | clear | versions TOOL...
+CLI (also through gatecache.sh): stats | clear (keeps refs/) | versions TOOL...
 """
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
@@ -248,11 +248,14 @@ def main(argv):
         r = root()
         if os.path.isdir(r):
             for base, subs, files in os.walk(r):
-                subs[:] = [s for s in subs if not s.startswith("shim-")]
+                subs[:] = [s for s in subs if not s.startswith("shim-") and not (base == r and s == "refs")]
                 for f in files: n += 1; size += os.path.getsize(os.path.join(base, f))
         print("gatecache: %s: %d entries, %d KB%s" % (r, n, size // 1024, "" if enabled() else " (off: GATES_NOCACHE)")); return 0
     if len(argv) >= 2 and argv[1] == "clear":
-        shutil.rmtree(root(), ignore_errors=True); print("gatecache: cleared " + root()); return 0
+        r = root()     # GATES-speed2: refs/ (idref.py's merge base builds) is kept
+        for e in os.listdir(r) if os.path.isdir(r) else []:
+            if e != "refs": shutil.rmtree(os.path.join(r, e), ignore_errors=True)
+        print("gatecache: cleared " + r + " (refs/ kept)"); return 0
     if len(argv) >= 2 and argv[1] == "versions":
         for t in argv[2:]: print(tool_version(t))
         return 0
