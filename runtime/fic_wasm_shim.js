@@ -27,6 +27,9 @@
 // app.stop() ends the program (pending bindings cancelled, timers dropped, the native teardown, FIC_STATS / FIC_DROP_ALL reports);
 // app.debug: complete(token, ok, text) (the raw export, for tests: returns { code } of a refusal or null) and ignored() (the count of
 // answers the program ignored).
+// Browser programs (DOM-b; fic_wasm_dom.js below): node (Elm's `node`, required) is the element the program takes over. The first
+// draw happens inside init; after that every update asks for an animation frame (Elm's stepper: requestAnimationFrame, or a
+// setTimeout of 1000/60 ms where there is none, as looked up when init is called) and the frame draws through one patch buffer.
 // WASI: the subset a Ficus program imports (fd_write to 1 and 2, clocks, environ, proc_exit); anything else answers ENOSYS.
 
 const WASM_FILE = "__FIC_WASM_FILE__";
@@ -66,7 +69,8 @@ export async function init(options = {}) {
   const decoders = { 1: new TextDecoder(), 2: new TextDecoder() };
   const env = Object.entries(options.env || {}).map(([k, v]) => k + "=" + v);
   const enc = new TextEncoder(), dec = new TextDecoder();
-  let ex = null, dead = false, timer = null, pending = null;
+  let ex = null, dead = false, timer = null, timerAt = 0, pending = null;
+  const dom = options.node != null ? ficDom(options.node) : null;      // DOM-b
   const mem = () => new DataView(ex.memory.buffer);
   const bytes = (p, n) => new Uint8Array(ex.memory.buffer, p, n);
   const cstr = (p) => { const b = new Uint8Array(ex.memory.buffer); let e = p; while (b[e]) e++; return dec.decode(b.subarray(p, e)); };
@@ -157,6 +161,11 @@ export async function init(options = {}) {
       inFlight.delete(token);
       ctrl.abort();
     },
+    // DOM-b: a frame's patches (copied out of the memory first)
+    dom_patch(p, n) {
+      if (dom === null) throw new Error("a browser program needs the option node (the element it takes over)");
+      dom.patch(bytes(p, n).slice());
+    },
     port_out(id, p, n, att, natt) {
       const text = dec.decode(bytes(p, n));
       let value;
@@ -184,11 +193,27 @@ export async function init(options = {}) {
     let r = f();
     let failure = null;
     if (r === -2) { failure = { code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) }; r = ex.fic_wasm_next(); }
-    if (timer !== null) { clearTimeout(timer); timer = null; }
-    if (r >= 0) timer = setTimeout(tick, r);
+    // DOM-b: a timer already armed for no later than the new deadline stays (re-arming a due timer would cost node's 1 ms minimum
+    // and run it after timers set since, where Elm's own setTimeout would have run in order)
+    const at = r >= 0 ? performance.now() + r : Infinity;
+    if (timer !== null && !(r >= 0 && timerAt <= at)) { clearTimeout(timer); timer = null; }
+    if (r >= 0 && timer === null) { timer = setTimeout(tick, r); timerAt = at; }
+    if (!dead && ex.fic_wasm_frame_wanted && ex.fic_wasm_frame_wanted()) stepped();      // DOM-b
     if (pending !== null) { const e = pending; pending = null; throw e; }
     return failure;
   };
+  // DOM-b: Elm's _Browser_makeAnimator (states 0 no request, 1 pending, 2 extra request); the first draw is the program's own
+  const raf = typeof requestAnimationFrame !== "undefined" ? requestAnimationFrame : (callback) => setTimeout(callback, 1000 / 60);
+  let animState = 0;
+  const updateIfNeeded = () => {
+    if (dead) return;
+    if (animState === 2) { animState = 0; return; }
+    raf(updateIfNeeded);
+    ex.fic_wasm_frame();
+    animState = 2;
+    if (pending !== null) { const e = pending; pending = null; throw e; }
+  };
+  const stepped = () => { if (animState === 0) raf(updateIfNeeded); animState = 1; };
   // ---- W3: vectors. Element kinds as runtime/fic_ports_api.h enum fic_el, by the letters of the payload's type description
   const EL = { c: 0, h: 1, n: 2, i: 3, C: 4, H: 5, N: 6, W: 7, g: 8, f: 9 };
   const SIZE = [1, 2, 4, 8, 1, 2, 4, 8, 4, 8];
@@ -315,6 +340,12 @@ export async function init(options = {}) {
     withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
   }
 
+  if (dom !== null && ex.fic_wasm_dom_root) {                      // DOM-b: _VirtualDom_virtualize of the node
+    const b = dom.virtualRoot(), p = ex.fic_wasm_alloc(b.length);
+    bytes(p, b.length).set(b);
+    ex.fic_wasm_dom_root(p, b.length);
+    ex.fic_wasm_free(p);
+  }
   const given = Object.prototype.hasOwnProperty.call(options, "flags") && options.flags !== undefined;
   const failure = withText(given ? JSON.stringify(options.flags) : "", (p, n) => call(() => ex.fic_wasm_start(p, n, given ? 1 : 0)));
   if (failure) throw new Error(failure.text);

@@ -1,0 +1,3 @@
+{"flags": {"title": "ports", "start": 5}, "until": 2000, "outs": ["toJs"],
+ "sends": [[100, "fromJs", ["a", "b", "c"]], [250, "fromJs", ["c", "a", "b"]], [251, "fromJs", ["c", "x", "b"]], [400, "fromJs", []],
+           [600, "fromJs", ["z"]], [600, "fromJs", ["y", "z"]]]}

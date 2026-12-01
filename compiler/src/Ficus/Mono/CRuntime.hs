@@ -10,6 +10,7 @@ module Ficus.Mono.CRuntime
   , bytesRuntime
   , regexRuntime
   , vdomRuntime
+  , vdomDiffRuntime
   , vectorRuntime
   , sizedRuntime
   , sortRuntime
@@ -96,6 +97,12 @@ regexRuntime =
 vdomRuntime :: String
 vdomRuntime =
   $(embedFiles [ "runtime/fic_vdom.h" ])
+
+
+-- DOM-b: the diff, the patch buffer and the frames of a browser program (after vdomRuntime)
+vdomDiffRuntime :: String
+vdomDiffRuntime =
+  $(embedFiles [ "runtime/fic_vdom_diff.h" ])
 
 
 -- the flat Vector (V1; needs only the prelude): emitted only by programs that use it

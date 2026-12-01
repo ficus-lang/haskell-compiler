@@ -43,7 +43,7 @@ vdomKernels =
   , (core "noScript", 1, "b"), (core "noOnOrFormAction", 1, "b"), (core "noInnerHtmlOrFormAction", 1, "b")
   , (core "noJavaScriptUri", 1, "b"), (core "noJavaScriptOrHtmlUri", 1, "b"), (core "noJavaScriptOrHtmlJson", 1, "b")
   , (wrap "on", 2, "bb"), (wrap "map", 2, "bb"), (wrap "mapAttribute", 2, "bb")
-  , (staticViewId, 1, "b")
+  , (staticViewId, 1, "b"), ("ficus:Browser.view", 1, "b")      -- DOM-b: Ficus.Mono.BrowserProgram.browserViewId
   ]
   ++ [ (wrap (lazyName n), n + 1, 'b' : replicate n 'o') | n <- [1 .. 8] ]     -- the function borrowed, the arguments stored
   where

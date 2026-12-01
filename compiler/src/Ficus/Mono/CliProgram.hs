@@ -2,6 +2,9 @@
 {-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.CliProgram
   ( unfoldMain
+  , substLocals
+  , freeLocals
+  , mapChildren
   )
   where
 
