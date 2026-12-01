@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 """E1p identity (docs/E1P-DESIGN.md section 4, step 5 of the slice): the C text may change only where a leaf split happens.
 
-  1. FICUS_NO_LEAFSPLIT=1: the --rc and --no-rc C text of every program is byte identical to the reference binary's (elmficG70a).
-  2. The split on, --no-rc: identical too (the split is in the Rc pass only).
-  3. The split on, --rc: the C is cut at the `/* cNN name key */` markers; every function that differs must have at least one split
+  1. FICUS_NO_LEAFSPLIT=1: the --rc and --no-rc C text of every program is byte identical to the reference binary's (--ref; gates.sh:
+     the build of the merge base with ficus, idref.py, else elmficG70a), which also compiles with FICUS_NO_LEAFSPLIT=1 (a reference
+     from before E1p ignores it). A difference listed in ficus-tests/identity-expect.txt (PROGRAM --rc|--no-rc REASON) is printed
+     as "listed" and not counted.
+  Parts 2 and 3 compare the binary under test with itself run with FICUS_NO_LEAFSPLIT=1 (split off, the same flag), not with --ref:
+  2. The split on, --no-rc: byte identical to the split off, --no-rc (the split is in the Rc pass only).
+  3. The split on, --rc, against the split off, --rc: the C is cut at the `/* cNN name key */` markers; every function that differs must have at least one split
      in FICUS_SPLIT_STATS (the separate `_spN` counter, and Rc's `fresh` counter set after a split clone to its value without the
      split, keep every other function's text; CGen's temporaries are renumbered per function first), and the static number of
      `fic_dup(` + `fic_drop(` per changed function is reported (it should not grow; the report lists any that does).
 Programs: the 16 of ficus-tests/runall/suite.json; with --more also ficus-tests/{e1p,effects,effects2}/src/*.fic.
-  python3 ficus-tests/e1p_identity.py --elm bin/elmficNN --ref bin/elmficG70a --elm-home H [--more] [--verbose]
-Each compile runs in a fresh copy of the program's project (no elm-stuff shared between the binaries). Exit 1 on a violation."""
+  python3 ficus-tests/e1p_identity.py --elm bin/elmficNN --ref REF --elm-home H [--more] [--verbose]
+Each compile runs in a fresh copy of the program's project (no elm-stuff shared between compiles). Exit 1 on a violation."""
 import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import identity_expect
 MARK = re.compile(r"^/\* c(\d+) (\S+)", re.M)
 
 
@@ -80,6 +86,8 @@ def main():
     ap.add_argument("--more", action="store_true"); ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
     elm, ref = os.path.abspath(a.elm), os.path.abspath(a.ref)
+    OFF = {"FICUS_NO_LEAFSPLIT": "1"}
+    expect = identity_expect.load()
     tmp = tempfile.mkdtemp(dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
     bad = 0
     changed_programs = []
@@ -89,15 +97,18 @@ def main():
         for label, env, flags in (("nosplit --rc", {"FICUS_NO_LEAFSPLIT": "1"}, ["--rc"]), ("nosplit --no-rc", {"FICUS_NO_LEAFSPLIT": "1"}, ["--no-rc"]),
                                   ("split --no-rc", {}, ["--no-rc"])):
             new, err = compile_c(elm, a.elm_home, src, flags, env, tmp)
-            old, err2 = compile_c(ref, a.elm_home, src, flags, {}, tmp); old = r1_names(old)
+            part1 = label.startswith("nosplit")
+            if part1: old, err2 = compile_c(ref, a.elm_home, src, flags, OFF, tmp); old = r1_names(old)
+            else: old, err2 = compile_c(elm, a.elm_home, src, flags, OFF, tmp)      # 2: against itself, split off
             if new is None or old is None:
                 print("FAIL %s %s: does not compile  %s" % (name, label, (err + err2)[-300:])); bad += 1; continue
             same = new == old
-            line.append("%s %s" % (label, "identical" if same else "DIFFERS"))
-            bad += 0 if same else 1
+            why = None if same or not part1 else identity_expect.listed(name, flags[0], expect)
+            line.append("%s %s" % (label, "identical" if same else "listed (%s)" % why if why else "DIFFERS"))
+            bad += 0 if same or why else 1
         # 3: the split on, --rc: per function
         new, err = compile_c(elm, a.elm_home, src, ["--rc"], {"FICUS_SPLIT_STATS": "1"}, tmp)
-        old, err2 = compile_c(ref, a.elm_home, src, ["--rc"], {}, tmp); old = r1_names(old)
+        old, err2 = compile_c(elm, a.elm_home, src, ["--rc"], OFF, tmp)      # 3: against itself, split off
         if new is None or old is None:
             print("FAIL %s split --rc: does not compile  %s" % (name, (err + err2)[-300:])); bad += 1; continue
         split = {}

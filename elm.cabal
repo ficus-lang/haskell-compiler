@@ -210,6 +210,7 @@ executable ficus
         Ficus.Mono.Marks
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
+        Ficus.Mono.VDom
         Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram
         Ficus.Mono.Io

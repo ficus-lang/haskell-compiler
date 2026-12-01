@@ -272,6 +272,8 @@ change).
   `undefined` (as JSON.stringify gives to Elm's `indent`), so `Program Int` started without flags fails with Elm's exact text. `()`
   flags accept anything, also absent, as Elm. A `Json.Value` flags type started without flags would pass `undefined` into the program in
   Elm; Ficus refuses to start instead (a recorded deviation: `JUNDEF` must never enter a `Json.Value`).
+  *Amendment (30 Nov, fix/iob-e3):* since IO-b a runner program with neither variable gets argv as its flags (`[]` without
+  arguments, IO-D4 item 1); `FIC_NO_FLAGS=1` starts it with absent flags (`undefined`), as the effects-e3 `*_missing` cases do.
 - **Failure:** crash 2, the text `Problem with the flags given to your Elm program on initialization.\n\n` + `errorToString`, stdout
   flushed, exit 1, before `init` runs. `fic_app_start` returns `FIC_E_DECODE` with the same text instead of exiting.
 - `Browser.*` programs (later) reuse the same entry.

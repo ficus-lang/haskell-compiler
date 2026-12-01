@@ -9,6 +9,7 @@ module Ficus.Mono.CRuntime
   , jsonRuntime
   , bytesRuntime
   , regexRuntime
+  , vdomRuntime
   , vectorRuntime
   , sizedRuntime
   , sortRuntime
@@ -88,6 +89,13 @@ bytesRuntime =
 regexRuntime :: String
 regexRuntime =
   $(embedFiles [ "runtime/fic_regex.h" ])
+
+
+-- DOM-a: the virtual DOM of elm/virtual-dom and toHtml (needs the closure, JsArray, String and Json runtimes): emitted only by programs
+-- that use it
+vdomRuntime :: String
+vdomRuntime =
+  $(embedFiles [ "runtime/fic_vdom.h" ])
 
 
 -- the flat Vector (V1; needs only the prelude): emitted only by programs that use it

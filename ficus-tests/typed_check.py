@@ -20,6 +20,8 @@ project itself (it has an elm.json).
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import workerhome      # GATES-speed: one ELM_HOME per worker thread (args.wh)
 
 
 # the output file of the typed run; `x.mono` writes the .mono file and x.types beside it (marks_check.py)
@@ -89,7 +91,7 @@ def check(job):
     work = tempfile.mkdtemp(dir=tmproot)
     dst = os.path.join(work, "p")
     shutil.copytree(proj, dst, ignore=shutil.ignore_patterns("elm-stuff", ".git", "node_modules"))
-    env = dict(os.environ, ELM_HOME=args.elm_home)
+    env = dict(os.environ, ELM_HOME=args.wh.get() if getattr(args, "wh", None) else args.elm_home)
     ra, ta = run(args.safe, args.elm, ["make"] + files + ["--output=/dev/null"], dst, env, args.timeout)
     rb, tb = run(args.safe, args.elm, ["make"] + files + ["--output=" + TYPED_OUT], dst, env, args.timeout)
     res = {"name": name, "exit_a": ra, "exit_b": rb}
@@ -149,11 +151,13 @@ def main():
         jobs = jobs[: args.limit]
 
     results = []
+    args.wh = workerhome.Homes(args.elm_home)
     with ThreadPoolExecutor(max_workers=args.jobs) as ex:
         for i, r in enumerate(ex.map(check, jobs), 1):
             results.append(r)
             if r["status"] not in ("SAME", "BOTH_REJECT_SAME"):
                 print("%4d/%d %-22s %s %s" % (i, len(jobs), r["status"], r["name"], r.get("detail", "")[:160].replace("\n", " | ")), flush=True)
+    args.wh.cleanup()
     counts = {}
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1

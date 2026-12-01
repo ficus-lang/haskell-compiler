@@ -18,8 +18,14 @@ takes of `Vector.update` (elements with references).
 E1p (FICUS_RC_MUTATE=pK), also always in full: the faults at a leaf split site (Rc.rcMutateSplit): a field dropped twice, the drop of an
 unused field skipped (a leak), a field moved and also read from the struct after the unpack. The removal kinds above already reach a
 split's MUnpack. SPLIT programs (`dir/Module`, after the default list) are tested with the p kind only: they are the programs whose
-splits matter (docs/E1P-DESIGN.md), and their many Array/Dict dup/drop sites are the same as in the default list's programs."""
+splits matter (docs/E1P-DESIGN.md), and their many Array/Dict dup/drop sites are the same as in the default list's programs.
+
+GATES-speed: -j J (default $RCFAULTS_JOBS, else 4) compiles J mutants at once, each in its own copy of the project, in batches of
+the next J site numbers, and its own reflink copy of ELM_HOME (the compiler holds a lock in ELM_HOME: with one home the compiles
+mostly wait for each other); the results are taken in site order and the batch past the last site is discarded, so the output, the
+counts and the sample (the random numbers are drawn in the same order) are those of the serial run (-j 1)."""
 import argparse, os, random, subprocess, sys, shutil, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPLIT = ["e1p/H1Helper", "e1p/H2HelperFull", "e1p/H3CallerLive", "e1p/H4TwoLevel", "e1p/H5Nested", "e1p/H6DictUpd", "e1p/H7Closure", "effects/G17b",
@@ -27,7 +33,8 @@ SPLIT = ["e1p/H1Helper", "e1p/H2HelperFull", "e1p/H3CallerLive", "e1p/H4TwoLevel
 DEFAULT = ["fib", "lists", "acc", "clo", "dict", "letnum", "str2", "inl", "clos", "vecself", "recfn", "known14", "known15", "known16"]      # known14..16: worker programs of the unboxed results (W7a); recfn: calls of functions in record fields (issues 01, 02); inl: the output of Ficus.Mono.Inline (S7); clos: the twins of Ficus.Mono.Twin (S7 part 3)
 
 
-def compile_mutant(elm, home, work, mod, n, prefix=""):
+def compile_mutant(elm, home, work, mod, n, prefix="", homes=None):
+    if homes: home = homes.get(work, home)
     env = dict(os.environ, ELM_HOME=home, FICUS_RC_MUTATE=prefix + str(n))
     p = subprocess.run([elm, "make", "src/" + mod, "--output=x.c", "--rc"], cwd=work, env=env, capture_output=True, text=True, timeout=300)
     return p.returncode, p.stdout + p.stderr
@@ -37,7 +44,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--only", default=",".join(DEFAULT + SPLIT)); ap.add_argument("--sample", type=float, default=1.0, help="fraction of the sites to test (1.0: all)"); ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("-j", type=int, default=int(os.environ.get("RCFAULTS_JOBS", "4")), help="mutants compiled at once (default $RCFAULTS_JOBS, else 4)")
     a = ap.parse_args()
+    J = max(1, a.j)
+    pool = ThreadPoolExecutor(J)
+    hroot = tempfile.mkdtemp(dir=os.environ.get("CLAUDE_CODE_TMPDIR"), prefix="rcf-homes-")
+    homes_list = [a.elm_home] + [os.path.join(hroot, "h%d" % k) for k in range(1, J)]
+    for h in homes_list[1:]: subprocess.run(["cp", "-r", "--reflink=auto", a.elm_home, h], check=True)
     elm = os.path.abspath(a.elm)
     bad = total = 0
     for name in a.only.split(","):
@@ -54,22 +67,34 @@ def main():
         rng = random.Random(a.seed)
         reuse_n = 0
         split_n = 0
+        dsts = [dst]           # one project copy per parallel compile (made after the first compile: elm-stuff is warm)
+        for k in range(1, J):
+            dsts.append(os.path.join(work, "j%d" % k, d)); shutil.copytree(dst, dsts[-1])
+        homes = dict(zip(dsts, homes_list))
         for prefix in (("p",) if one else ("", "r", "s", "p")):
-            n = 0
-            while True:
-                if prefix == "" and a.sample < 1.0 and rng.random() >= a.sample: n += 1; continue
-                rc, text = compile_mutant(elm, a.elm_home, dst, mod, n, prefix)
-                if any(t in text for t in ("there is no dup or drop number", "there is no reset or reuse number", "there is no S6 site number",
-                                           "there is no split fault number")): break
-                if rc != 0 and "rc check:" in text: caught += 1
-                else:
-                    missed += 1; print("MISSED %s: removing %ssite %d was accepted (exit %d) %s" % (name, prefix, n, rc, text[-200:]))
-                if prefix in ("r", "s"): reuse_n += 1
-                if prefix == "p": split_n += 1
-                n += 1
+            def sites():       # the site numbers to try, in order (the sample draws one random number per site, as before)
+                n = 0
+                while True:
+                    if not (prefix == "" and a.sample < 1.0 and rng.random() >= a.sample): yield n
+                    n += 1
+            it = sites(); done = False
+            while not done:
+                batch = [next(it) for _ in range(J)]
+                futs = [pool.submit(compile_mutant, elm, a.elm_home, dsts[i], mod, n, prefix, homes) for i, n in enumerate(batch)]
+                for n, f in zip(batch, futs):
+                    rc, text = f.result()
+                    if done: continue
+                    if any(t in text for t in ("there is no dup or drop number", "there is no reset or reuse number", "there is no S6 site number",
+                                               "there is no split fault number")): done = True; continue
+                    if rc != 0 and "rc check:" in text: caught += 1
+                    else:
+                        missed += 1; print("MISSED %s: removing %ssite %d was accepted (exit %d) %s" % (name, prefix, n, rc, text[-200:]))
+                    if prefix in ("r", "s"): reuse_n += 1
+                    if prefix == "p": split_n += 1
         total += caught + missed; bad += missed
         print("%-8s %d mutations (%d reset/reuse/S6, %d split): %d caught, %d missed" % (name, caught + missed, reuse_n, split_n, caught, missed), flush=True)
         shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(hroot, ignore_errors=True)
     print("total %d mutations, %d missed" % (total, bad))
     return 1 if bad else 0
 

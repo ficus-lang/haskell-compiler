@@ -123,13 +123,17 @@ def one(cid, elm, verbose):
     work = tempfile.mkdtemp(prefix="io-")
     home = os.path.join(work, "home"); mkhome.make(home)
     env = dict(os.environ, ELM_HOME=home)
+    def ref_env():     # GATES-speed: elm0193 in a home of its own (it shares the 0.19.3 artifact store with the Ficus compiler otherwise)
+        rh = os.path.join(work, "home-ref")
+        if not os.path.isdir(rh): mkhome.make(rh)
+        return dict(env, ELM_HOME=rh)
     res = []
     try:
         d = os.path.join(work, "p"); setup(src, d)
         if kind == "elm-same":
             _, ours = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
             r = os.path.join(work, "r"); setup(src, r)
-            _, ref = attach.run([ELM0193, "make", main_file(r), "--output=x.js"], r, env, limit=300)
+            _, ref = attach.run([ELM0193, "make", main_file(r), "--output=x.js"], r, ref_env(), limit=300)
             same = report(ours).rstrip() == report(ref).rstrip() and "-- " in ref
             return ["elm-same ok"] if same else ["ELM-SAME DIFFERS\n--- ours\n%s\n--- elm0193\n%s" % (report(ours)[-1200:], report(ref)[-1200:])]
         args, renv0 = args_of(spec), env_of(spec)
@@ -192,7 +196,7 @@ def one(cid, elm, verbose):
                        else "MERGED DIFFERS\n--- c\n%s--- node\n%s" % (merged["--no-rc"][-800:], merged["node"][-800:]))
         if "elm" in spec:
             r = os.path.join(work, "e"); setup(src, r, spec["elm"])
-            rc, out = attach.run([ELM0193, "make", "src/Main.elm", "--output=x.js"], r, env, limit=300)
+            rc, out = attach.run([ELM0193, "make", "src/Main.elm", "--output=x.js"], r, ref_env(), limit=300)
             if rc != 0: res.append("elm0193 COMPILE-FAIL:\n%s" % out.strip()[-800:])
             else:
                 got = run(["node", os.path.join(HERE, "elmrun.js"), os.path.join(r, "x.js")], r)
