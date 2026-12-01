@@ -101,6 +101,11 @@ without a switch have no pragma and their text is unchanged. The pragma build eq
 N = 8..200). Suite check with GCC: only sievestream and wordfreq contain a switch; chain / switch / switch+pragma =
 0.045 / 0.042 / 0.043 and 0.110 / 0.112 / 0.112 s (no change); the other 11 programs have the same C text.
 
+Pragma check (`casesw/pragma_check.sh`, system GCC 16.2): after the pragma `-ffp-contract=off` still holds (no `vfmadd` for
+`a*b+c` with `-mfma`; the control with `-ffp-contract=fast` has one), -O2 still applies (the code of `fic_main` after the
+pragma equals the build without the pragma and with `-fno-jump-tables`), and the `-Wall -Wextra` warnings still appear.
+If a GCC version ever fails this, the fallback is `Native.hs` detecting GCC and adding `-fno-jump-tables`.
+
 WASM has no threshold: with `-fno-jump-tables` (W4b) the switch compiles to the same code as the chain up to N = 60
 and is faster at 200, so the same C serves native and WASM.
 
