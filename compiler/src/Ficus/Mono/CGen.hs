@@ -39,7 +39,7 @@ import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, vdomRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Effects (kernelTypeIds, leafHome, managerHome, noStepper, portOf)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
@@ -48,6 +48,7 @@ import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concRuntime, concTypeNames, concUsed, patchSched)
 import Ficus.Mono.WasmHost (hostRuntime, hostTaskKernelId, hostUsed)
 import Ficus.Mono.Class
+import qualified Ficus.Mono.VDom as VDom
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Free (captures, refClass)
 import Ficus.Mono.Ir
@@ -187,16 +188,17 @@ generateWith order rcMode program =
                     ++ (if MonoExtern.userExterns body then ffiVecRuntime ++ "\n" else "")     -- FFI-b
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort"] then closureRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_"] then closureRuntime ++ "\n" else "")
                     ++ (if "fic_vsort" `List.isInfixOf` body then sortRuntime ++ "\n" else "")
                     ++ (if "fic_fd_" `List.isInfixOf` body then fdlibmRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_sz_", "FIC_SZ_"] then sizedRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_"] then jsArrayRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_"] then stringRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_", "fic_vdom_"] then jsArrayRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_", "fic_vdom_"] then stringRuntime ++ "\n" else "")
                     -- the kernels of elm/json and elm/bytes, after the runtimes they are written with
-                    ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_"] then jsonRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_", "fic_vdom_"] then jsonRuntime ++ "\n" else "")
                     ++ (if "fic_bytes_" `List.isInfixOf` body then bytesRuntime ++ "\n" else "")
                     ++ (if "fic_re_" `List.isInfixOf` body then regexRuntime ++ "\n" else "")
+                    ++ (if "fic_vdom_" `List.isInfixOf` body then vdomRuntime ++ "\n" else "")     -- DOM-a
                     ++ (if WebMisc.bodyUsesUrl body then WebMisc.urlRuntime ++ "\n" else "")     -- WEB-misc
                     ++ (if any (`List.isInfixOf` body) ["fic_bag_", "fic_app_model"] then platformRuntime ++ "\n" else "")
                     -- E2: the scheduler and the dispatch, only for programs that use a task, a bag or a manager
@@ -272,6 +274,8 @@ program' info root clones =
                         mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) "fic_res")
                 | otherwise -> emit ("(void)" ++ functionName d ++ "(0);")
               Nothing -> return ()
+            -- DOM-a: a static view (main : Html msg) prints its HTML (runtime/fic_vdom.h)
+            forM_ (VDom.staticViewOf (iClones info) root) (\vd -> emit ("fic_vdom_print_html(" ++ globalName vd ++ ");"))
             -- the global values hold one count each for ever: they are dropped only for the checks of the test builds
             when rcMode $
               do  emit "#if defined(FIC_DROP_ALL) || defined(FIC_STATS)"
@@ -369,6 +373,7 @@ workerInit info root =
     Just (MExpr _ (MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) (MExpr _ (MGlobal i) : rest))) ->
       do  _ <- return rest                -- E2: the manager table is read by Ficus.Mono.ManagerTable (iMgrs)
           return (Map.lookup i (iClones info))
+    _ | Just _ <- VDom.staticViewOf (iClones info) root -> return Nothing      -- DOM-a: a static view
     _ ->
       do  _ <- failWith "main is not `Platform.worker { init = \\flags -> ... }` (the only program shape supported in slice 1)"
           return Nothing
@@ -2411,6 +2416,26 @@ portDecBody info t =
           map fst <$> go [] srcs
 
 
+-- DOM-a: elm/virtual-dom (Ficus.Mono.VDom, runtime/fic_vdom.h). map and mapAttribute get the class codes of their function's argument
+-- and result (the key's two variables); lazyN gets its arguments as words with a code each (a struct boxed, as for a closure)
+vdomCall :: Info -> String -> Key -> [MExpr] -> Maybe (CG String)
+vdomCall info name key args
+  | Just fn <- VDom.vdomCName name = Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " vs ++ ")") })
+  | Just (Right fn) <- VDom.vdomCodes name =
+      Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " (codeAt 0 : codeAt 1 : vs) ++ ")") })
+  | Just (Left n) <- VDom.vdomCodes name, f : xs <- args, length xs == n =
+      Just $
+        do  fv <- atomsTo info [(f, CRef)]
+            vs <- atomsTo info [ (x, abiClass (mRep x)) | x <- xs ]
+            let ws = [ wordMk (mRep x) v | (x, v) <- zip xs vs ]
+            return ("fic_vdom_lazy(" ++ concat fv ++ ", " ++ show n ++ ", \"" ++ concatMap (codeChar . mRep) xs ++ "\", (fic_word[]){ "
+                    ++ List.intercalate ", " ws ++ " })")
+  | otherwise = Nothing
+  where
+    codeAt i = case key of { Key ps | ByClass c : _ <- drop i ps -> "'" ++ codeChar c ++ "'"; _ -> "'p'" }
+    codeChar c = case abiClass c of { CI64 -> "i"; CF64 -> "d"; CU32 -> "c"; CEnum -> "e"; CUnit -> "e"; _ -> "p" }
+
+
 jsonBytesCall :: Info -> Class -> String -> Key -> [MExpr] -> Maybe (CG String)
 jsonBytesCall info cls name key args =
   case (name, args) of
@@ -2600,6 +2625,7 @@ kernelCall info cls name key args =
               modify' (\g -> g { gProtos = if proto `elem` gProtos g then gProtos g else proto : gProtos g })
               return (MonoExtern.callText sym sg vals)
         Right fsg -> externCallB info cls sym ft fsg args     -- FFI-b: vectors, tuple and Maybe results
+    _ | Just act <- vdomCall info name key args -> act      -- DOM-a
     _ | Just act <- jsonBytesCall info cls name key args -> act
     _ | Just act <- effectCall info name key args -> act
     _ ->
@@ -2876,6 +2902,7 @@ showStmt info t sb v =
     -- Json values and decoders print as Elm's `<internals>`, Bytes as `<3 bytes>` (decision L29)
     TyCon "elm/json:Json.Encode.Value" [] -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
     TyCon "elm/json:Json.Decode.Decoder" [_] -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
+    TyCon n [_] | n `elem` VDom.vdomTypeNames -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")      -- DOM-a: as Elm
     TyCon "elm/regex:Regex.Regex" [] -> emit ("fic_sb_puts(" ++ sb ++ ", \"{}\");")      -- as Elm (decision L29)
     -- E2: the platform's kernel types (a process id, a task, a command, a router) print as Elm's `<internals>`
     TyCon n _ | n `elem` kernelTypeIds -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")

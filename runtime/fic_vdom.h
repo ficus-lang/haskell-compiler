@@ -1,0 +1,901 @@
+/* DOM-a (docs/DOM-DESIGN.md): the virtual DOM of elm/virtual-dom (and so of elm/html and elm/svg) as heap objects, and `toHtml`,
+   the HTML a browser's serializer gives for the DOM that Elm's _VirtualDom_render builds from a node (innerHTML of its parent).
+   Needs the closure runtime, fic_jsarray.h, fic_ustring.h and fic_json.h (property values are Json values); emitted only into
+   programs that use a fic_vdom_ function.
+
+   Objects (header, then the reference fields packed, then scalars: the generic release and the FIC_DROP_ALL check walk the first
+   nptr reference words; offsets are asserted below, also for wasm32):
+     TEXT    { text }                                    the text (a String)
+     NODE    { tag, ns, facts, kids ; desc }             ns: a String, "" for none; kids: JsArray of nodes; desc: Elm's descendantsCount
+     KEYED   { tag, ns, facts, kids, keys ; desc }       keys: JsArray of Strings, parallel to kids
+     TAGGER  { tagger, node ; desc, cin, cout }          Html.map: the function and the class codes of its argument and result
+     THUNK   { node, func, refargs.. ; nargs, codes, words }   Html.Lazy: node is the cache (fic_nul0 until forced); the reference
+                                                         arguments packed after func, the others in words[i]; codes[i] says which
+     CUSTOM  reserved (only package kernels build one; none on the C path yet)
+     FACT    { key, value [, tagger] ; kind, cin, cout } an Attribute: kind EVENT 0, STYLE 1, PROP 2, ATTR 3, ATTR_NS 4 (Elm's order);
+                                                         value: a Handler (EVENT), a String (STYLE, ATTR), a Json value (PROP), an
+                                                         NSVAL (ATTR_NS); an EVENT mapped by mapAttribute holds the function (3 refs)
+     FACTS   { keys, vals }                              Elm's organized facts: one JS object in JS order (keys that are array
+                                                         indices first, ascending, then insertion order; a repeated key keeps its
+                                                         place, the last value wins). A property maps to its Json value; a category
+                                                         ("a0" events, "a1" styles, "a3" attributes, "a4" namespaced) to a MAP.
+     MAP     { keys, vals ; kind }                       a category of facts, the same order rule; vals: Strings (styles,
+                                                         attributes), NSVALs, or the EVENT FACTs themselves
+     NSVAL   { ns, value }
+   Ownership: every kernel BORROWS its reference arguments (it counts what it keeps) except fic_vdom_lazy, which CONSUMES the
+   arguments it stores (`b` then `o..` in Ficus.Mono.VDom); the results are owned. */
+
+#define FIC_TAG_VD_TEXT    0xFFA0u
+#define FIC_TAG_VD_NODE    0xFFA1u
+#define FIC_TAG_VD_KEYED   0xFFA2u
+#define FIC_TAG_VD_CUSTOM  0xFFA3u
+#define FIC_TAG_VD_TAGGER  0xFFA4u
+#define FIC_TAG_VD_THUNK   0xFFA5u
+#define FIC_TAG_VD_FACT    0xFFA6u
+#define FIC_TAG_VD_FACTS   0xFFA7u
+#define FIC_TAG_VD_MAP     0xFFA8u
+#define FIC_TAG_VD_NSVAL   0xFFA9u
+
+enum { FIC_VD_EVENT, FIC_VD_STYLE, FIC_VD_PROP, FIC_VD_ATTR, FIC_VD_ATTR_NS };
+#define FIC_VD_LAZY_MAX 8
+
+typedef struct fic_vdom_text_o { fic_hdr h; fic_ref text; } fic_vdom_text_o;
+typedef struct fic_vdom_node_o { fic_hdr h; fic_ref tag; fic_ref ns; fic_ref facts; fic_ref kids; fic_ref keys; int64_t desc; } fic_vdom_node_o;
+typedef struct fic_vdom_tagger { fic_hdr h; fic_ref tagger; fic_ref node; int64_t desc; char cin, cout; } fic_vdom_tagger;
+typedef struct fic_vdom_thunk { fic_hdr h; fic_ref node; fic_ref func; fic_ref refs[FIC_VD_LAZY_MAX];
+                              uint32_t nargs; char codes[FIC_VD_LAZY_MAX + 1]; fic_word words[FIC_VD_LAZY_MAX]; } fic_vdom_thunk;
+typedef struct fic_vdom_fact { fic_hdr h; fic_ref key; fic_ref value; fic_ref tagger; uint8_t kind; char cin, cout; } fic_vdom_fact;
+typedef struct fic_vdom_facts { fic_hdr h; fic_ref keys; fic_ref vals; } fic_vdom_facts;
+typedef struct fic_vdom_map_o { fic_hdr h; fic_ref keys; fic_ref vals; uint8_t kind; } fic_vdom_map_o;
+typedef struct fic_vdom_nsval { fic_hdr h; fic_ref ns; fic_ref value; } fic_vdom_nsval;
+
+#define FIC_VD_REF_AT(T, f, k) FIC_STATIC_ASSERT(offsetof(T, f) == sizeof(fic_hdr) + (k) * sizeof(fic_ref), vd_##T##_##f)
+FIC_VD_REF_AT(fic_vdom_text_o, text, 0);
+FIC_VD_REF_AT(fic_vdom_node_o, keys, 4);
+FIC_VD_REF_AT(fic_vdom_tagger, node, 1);
+FIC_VD_REF_AT(fic_vdom_thunk, refs, 2);
+FIC_VD_REF_AT(fic_vdom_fact, tagger, 2);
+FIC_VD_REF_AT(fic_vdom_facts, vals, 1);
+FIC_VD_REF_AT(fic_vdom_map_o, vals, 1);
+FIC_VD_REF_AT(fic_vdom_nsval, value, 1);
+
+#define FIC_VD_NODE(r)  ((fic_vdom_node_o *)(r))
+#define FIC_VD_THUNK(r) ((fic_vdom_thunk *)(r))
+#define FIC_VD_FACT(r)  ((fic_vdom_fact *)(r))
+#define FIC_VD_MAPO(r)  ((fic_vdom_map_o *)(r))
+
+/* static strings: the empty namespace and the category keys of the facts object (Elm's 'a__1_EVENT' .. 'a__1_ATTR_NS') */
+typedef struct fic_vdom_sstr { fic_hdr h; int64_t len; int64_t cps; char data[4]; } fic_vdom_sstr;
+static fic_vdom_sstr fic_vdom_strs[6] = {
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 0, 0, "" },
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a0" }, { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a1" },
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a2" }, { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a3" },
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a4" } };
+static fic_ref fic_vdom_sstr_ref(int i) { fic_ref r = &fic_vdom_strs[i].h; FIC_RC_DUP(r); return r; }
+
+static fic_ref fic_vdom_str(const char *s) { return fic_str_new(s, (int64_t)strlen(s)); }
+static int fic_vdom_streq(fic_ref s, const char *c) { size_t n = strlen(c); return FIC_STR(s)->len == (int64_t)n && memcmp(FIC_STR(s)->data, c, n) == 0; }
+static int fic_vdom_lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+static int fic_vdom_ieq(const char *a, int64_t n, const char *c) {       /* ASCII case-insensitive equality with a C string */
+  int64_t i;
+  if ((int64_t)strlen(c) != n) return 0;
+  for (i = 0; i < n; i++) if (fic_vdom_lower((unsigned char)a[i]) != fic_vdom_lower((unsigned char)c[i])) return 0;
+  return 1;
+}
+
+/* ---- the lists of the arguments: List (Attribute msg), List (Node msg), List (String, Node msg): cons cells { head, tail }; a tuple
+   element is boxed (FIC_TAG_BOX, its two references flattened: { key, node }) ---- */
+typedef struct fic_vdom_cell2 { fic_hdr h; fic_ref f0; fic_ref f1; } fic_vdom_cell2;
+static int64_t fic_vdom_list_len(fic_ref l) {
+  int64_t n = 0;
+  for (; l->tag != 0u; l = ((fic_vdom_cell2 *)l)->f1) n++;
+  return n;
+}
+
+/* ---- JavaScript conversions of Json values (ToString, ToNumber, ToBoolean) ---- */
+static int fic_vdom_is_jsarray(fic_ref v) { return v->tag == FIC_TAG_VEC_REF; }
+static void fic_vdom_to_string_sb(fic_sb *b, fic_ref v) {
+  switch (v->tag) {
+  case FIC_TAG_STRING: fic_sb_putn(b, FIC_STR(v)->data, FIC_STR(v)->len); break;
+  case FIC_TAG_JBOOL: fic_sb_puts(b, ((fic_jbool *)v)->b ? "true" : "false"); break;
+  case FIC_TAG_JINT: fic_sb_int(b, ((fic_jint *)v)->i); break;
+  case FIC_TAG_JFLOAT: fic_sb_float(b, ((fic_jfloat *)v)->d); break;
+  case FIC_TAG_JNULL: fic_sb_puts(b, "null"); break;
+  case FIC_TAG_VEC_REF: {               /* Array.prototype.join(","): null and undefined elements give "" */
+    int64_t i, n = fic_json_len(v);
+    for (i = 0; i < n; i++) {
+      fic_ref e = fic_json_at(v, i);
+      if (i > 0) fic_sb_puts(b, ",");
+      if (e->tag != FIC_TAG_JNULL) fic_vdom_to_string_sb(b, e);
+    }
+    break; }
+  default: fic_sb_puts(b, "[object Object]"); break;
+  }
+}
+static fic_ref fic_vdom_to_string(fic_ref v) {
+  fic_sb b;
+  if (v->tag == FIC_TAG_STRING) { FIC_RC_DUP(v); return v; }
+  fic_sb_init(&b);
+  fic_vdom_to_string_sb(&b, v);
+  return fic_sb_str(&b);
+}
+static int fic_vdom_js_space(uint32_t c) {        /* WhiteSpace and LineTerminator of ECMAScript */
+  return c == 9 || c == 10 || c == 11 || c == 12 || c == 13 || c == 32 || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A)
+      || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000 || c == 0xFEFF;
+}
+static uint32_t fic_vdom_utf8(const unsigned char *s, int64_t n, int64_t *i) {   /* the code point at *i (valid UTF-8), *i moves on */
+  uint32_t c = s[*i];
+  int k = c < 0x80 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3, j;
+  if (k > 0) c &= (uint32_t)(0x3F >> k);
+  for (j = 1; j <= k && *i + j < n; j++) c = (c << 6) | (s[*i + j] & 0x3Fu);
+  *i += k + 1;
+  return c;
+}
+/* StringToNumber: trimmed; "" is 0; decimal literals, Infinity, 0x 0o 0b integers; anything else NaN */
+static double fic_vdom_string_to_number(fic_ref s) {
+  const unsigned char *p = (const unsigned char *)FIC_STR(s)->data;
+  int64_t n = FIC_STR(s)->len, a = 0, z = n, i, j;
+  char buf[512];
+  for (;;) { int64_t k = a; if (a >= z) break; if (!fic_vdom_js_space(fic_vdom_utf8(p, z, &k))) break; a = k; }
+  while (z > a) {                                   /* trailing: step back over one code point */
+    int64_t k = z - 1;
+    while (k > a && (p[k] & 0xC0u) == 0x80u) k--;
+    { int64_t m = k; if (!fic_vdom_js_space(fic_vdom_utf8(p, z, &m))) break; }
+    z = k;
+  }
+  if (a == z) return 0.0;
+  if (z - a >= 2 && p[a] == '0' && ((p[a + 1] | 32) == 'x' || (p[a + 1] | 32) == 'o' || (p[a + 1] | 32) == 'b')) {
+    int base = (p[a + 1] | 32) == 'x' ? 16 : (p[a + 1] | 32) == 'o' ? 8 : 2;
+    double v = 0;
+    if (z - a == 2) return NAN;
+    for (i = a + 2; i < z; i++) {
+      int c = p[i], d = c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : 99;
+      if (d >= base) return NAN;
+      v = v * base + d;
+    }
+    return v;
+  }
+  i = a;
+  if (p[i] == '+' || p[i] == '-') i++;
+  if (z - i == 8 && memcmp(p + i, "Infinity", 8) == 0) return p[a] == '-' ? -INFINITY : INFINITY;
+  {                                                  /* StrDecimalLiteral: digits [. digits] [e [+-] digits], at least one digit */
+    int64_t d0 = i, digits = 0;
+    while (i < z && p[i] >= '0' && p[i] <= '9') { i++; digits++; }
+    if (i < z && p[i] == '.') { i++; while (i < z && p[i] >= '0' && p[i] <= '9') { i++; digits++; } }
+    if (digits == 0) return NAN;
+    if (i < z && (p[i] | 32) == 'e') {
+      j = i + 1;
+      if (j < z && (p[j] == '+' || p[j] == '-')) j++;
+      if (j >= z || p[j] < '0' || p[j] > '9') return NAN;
+      while (j < z && p[j] >= '0' && p[j] <= '9') j++;
+      i = j;
+    }
+    (void)d0;
+    if (i != z || z - a >= (int64_t)sizeof(buf)) return NAN;
+    memcpy(buf, p + a, (size_t)(z - a));
+    buf[z - a] = 0;
+    return strtod(buf, NULL);
+  }
+}
+static double fic_vdom_to_number(fic_ref v) {
+  switch (v->tag) {
+  case FIC_TAG_STRING: return fic_vdom_string_to_number(v);
+  case FIC_TAG_JBOOL: return ((fic_jbool *)v)->b ? 1.0 : 0.0;
+  case FIC_TAG_JINT: return (double)((fic_jint *)v)->i;
+  case FIC_TAG_JFLOAT: return ((fic_jfloat *)v)->d;
+  case FIC_TAG_JNULL: return 0.0;
+  case FIC_TAG_VEC_REF: { fic_ref s = fic_vdom_to_string(v); double d = fic_vdom_string_to_number(s); FIC_RC_DROP(s); return d; }
+  default: return NAN;
+  }
+}
+static int fic_vdom_truthy(fic_ref v) {
+  switch (v->tag) {
+  case FIC_TAG_STRING: return FIC_STR(v)->len > 0;
+  case FIC_TAG_JBOOL: return ((fic_jbool *)v)->b != 0;
+  case FIC_TAG_JINT: return ((fic_jint *)v)->i != 0;
+  case FIC_TAG_JFLOAT: { double d = ((fic_jfloat *)v)->d; return d == d && d != 0.0; }
+  case FIC_TAG_JNULL: return 0;
+  default: return 1;
+  }
+}
+static int64_t fic_vdom_to_int32(double d) {          /* WebIDL long: ToInt32 */
+  double m;
+  if (d != d || d == INFINITY || d == -INFINITY) return 0;
+  d = d < 0 ? ceil(d) : floor(d);
+  m = fmod(d, 4294967296.0);
+  if (m < 0) m += 4294967296.0;
+  return m >= 2147483648.0 ? (int64_t)(m - 4294967296.0) : (int64_t)m;
+}
+
+/* ---- the XSS checks of elm/virtual-dom 1.0.5 (VirtualDom.js: _VirtualDom_noScript .. _VirtualDom_noJavaScriptOrHtmlJson), as in
+   an --optimize build (a refused URI becomes ""). 1.0.6 also refuses "svg:script" ((^|:)script) and leading control characters
+   ([\0-\x20\s]*), and renames a property __proto__: not followed (the C kernel is one version; DOM-DESIGN.md) ---- */
+static int fic_vdom_re_space(const unsigned char *p, int64_t n, int64_t *i) {     /* \s of a JavaScript regex (no u flag) */
+  int64_t k = *i;
+  if (k >= n) return 0;
+  if (!fic_vdom_js_space(fic_vdom_utf8(p, n, &k))) return 0;
+  *i = k;
+  return 1;
+}
+/* the letters of `word` in order, each followed by \s*, case insensitive (ASCII); a ':' or other non letter matches itself */
+static int fic_vdom_spaced(const unsigned char *p, int64_t n, int64_t *i, const char *word) {
+  int64_t k = *i;
+  for (; *word; word++) {
+    if (k >= n || fic_vdom_lower(p[k]) != fic_vdom_lower((unsigned char)*word)) return 0;
+    k++;
+    if (word[1] != 0) while (fic_vdom_re_space(p, n, &k)) {}
+  }
+  *i = k;
+  return 1;
+}
+/* _VirtualDom_RE_js: leading \s, then the letters of "javascript:" each followed by \s (zero or more);
+   _VirtualDom_RE_js_html also accepts "data:text/html" spelled the same way and followed by a comma or a semicolon */
+static int fic_vdom_re_js(fic_ref s, int html) {
+  const unsigned char *p = (const unsigned char *)FIC_STR(s)->data;
+  int64_t n = FIC_STR(s)->len, i = 0, k;
+  while (fic_vdom_re_space(p, n, &i)) {}
+  k = i;
+  if (fic_vdom_spaced(p, n, &k, "javascript:")) return 1;
+  if (!html) return 0;
+  k = i;
+  if (!fic_vdom_spaced(p, n, &k, "data")) return 0;
+  while (fic_vdom_re_space(p, n, &k)) {}
+  if (!fic_vdom_spaced(p, n, &k, ":")) return 0;
+  while (fic_vdom_re_space(p, n, &k)) {}
+  if (!fic_vdom_spaced(p, n, &k, "text")) return 0;
+  while (fic_vdom_re_space(p, n, &k)) {}
+  if (!fic_vdom_spaced(p, n, &k, "/")) return 0;
+  while (fic_vdom_re_space(p, n, &k)) {}
+  if (!fic_vdom_spaced(p, n, &k, "html")) return 0;
+  while (fic_vdom_re_space(p, n, &k)) {}
+  return k < n && (p[k] == ',' || p[k] == ';');
+}
+static fic_ref fic_vdom_prefixed(const char *pre, fic_ref s) {
+  fic_sb b;
+  fic_sb_init(&b);
+  fic_sb_puts(&b, pre);
+  fic_sb_putn(&b, FIC_STR(s)->data, FIC_STR(s)->len);
+  return fic_sb_str(&b);
+}
+static fic_ref fic_vdom_no_script(fic_ref tag) {                      /* /^script$/i gives "p" */
+  if (fic_vdom_ieq(FIC_STR(tag)->data, FIC_STR(tag)->len, "script")) return fic_vdom_str("p");
+  FIC_RC_DUP(tag);
+  return tag;
+}
+static fic_ref fic_vdom_no_on_or_form_action(fic_ref key) {           /* /^(on|formAction$)/i gives "data-" + key */
+  const char *p = FIC_STR(key)->data;
+  int64_t n = FIC_STR(key)->len;
+  if ((n >= 2 && fic_vdom_ieq(p, 2, "on")) || fic_vdom_ieq(p, n, "formAction")) return fic_vdom_prefixed("data-", key);
+  FIC_RC_DUP(key);
+  return key;
+}
+static fic_ref fic_vdom_no_inner_html_or_form_action(fic_ref key) {
+  if (fic_vdom_streq(key, "innerHTML") || fic_vdom_streq(key, "outerHTML") || fic_vdom_streq(key, "formAction")) return fic_vdom_prefixed("data-", key);
+  FIC_RC_DUP(key);
+  return key;
+}
+static fic_ref fic_vdom_no_js_uri(fic_ref v) { if (fic_vdom_re_js(v, 0)) return fic_vdom_str(""); FIC_RC_DUP(v); return v; }
+static fic_ref fic_vdom_no_js_or_html_uri(fic_ref v) { if (fic_vdom_re_js(v, 1)) return fic_vdom_str(""); FIC_RC_DUP(v); return v; }
+static fic_ref fic_vdom_no_js_or_html_json(fic_ref v) {
+  int bad = 0;
+  if (v->tag == FIC_TAG_STRING) bad = fic_vdom_re_js(v, 1);
+  else if (fic_vdom_is_jsarray(v)) { fic_ref s = fic_vdom_to_string(v); bad = fic_vdom_re_js(s, 1); FIC_RC_DROP(s); }
+  if (bad) return fic_vdom_str("");
+  FIC_RC_DUP(v);
+  return v;
+}
+
+/* ---- facts ---- */
+static fic_ref fic_vdom_fact_new(int kind, fic_ref key, fic_ref value) {       /* both borrowed */
+  fic_vdom_fact *f = (fic_vdom_fact *)fic_alloc(sizeof(fic_vdom_fact), FIC_TAG_VD_FACT, 2);
+  FIC_RC_DUP(key); FIC_RC_DUP(value);
+  f->key = key; f->value = value; f->tagger = NULL; f->kind = (uint8_t)kind; f->cin = f->cout = 'p';
+  return &f->h;
+}
+static fic_ref fic_vdom_style(fic_ref key, fic_ref value) { return fic_vdom_fact_new(FIC_VD_STYLE, key, value); }
+static fic_ref fic_vdom_property(fic_ref key, fic_ref value) { return fic_vdom_fact_new(FIC_VD_PROP, key, value); }
+static fic_ref fic_vdom_attribute(fic_ref key, fic_ref value) { return fic_vdom_fact_new(FIC_VD_ATTR, key, value); }
+static fic_ref fic_vdom_attribute_ns(fic_ref ns, fic_ref key, fic_ref value) {
+  fic_vdom_nsval *p = (fic_vdom_nsval *)fic_alloc(sizeof(fic_vdom_nsval), FIC_TAG_VD_NSVAL, 2);
+  fic_ref f;
+  FIC_RC_DUP(ns); FIC_RC_DUP(value);
+  p->ns = ns; p->value = value;
+  f = fic_vdom_fact_new(FIC_VD_ATTR_NS, key, &p->h);
+  FIC_RC_DROP(&p->h);
+  return f;
+}
+/* VirtualDom.on: the handler is stored (events run at DOM-c) */
+static fic_ref fic_vdom_on(fic_ref key, fic_ref handler) { return fic_vdom_fact_new(FIC_VD_EVENT, key, handler); }
+/* VirtualDom.mapAttribute: an event gets the function (applied to the message when the event runs, DOM-c); any other fact is itself.
+   A second mapping of an event composes: the new fact holds the function and, as its value, the mapped fact. */
+static fic_ref fic_vdom_map_attribute(char cin, char cout, fic_ref func, fic_ref attr) {
+  fic_vdom_fact *a = FIC_VD_FACT(attr), *f;
+  if (a->kind != FIC_VD_EVENT) { FIC_RC_DUP(attr); return attr; }
+  f = (fic_vdom_fact *)fic_alloc(sizeof(fic_vdom_fact), FIC_TAG_VD_FACT, 3);
+  FIC_RC_DUP(a->key); FIC_RC_DUP(attr); FIC_RC_DUP(func);
+  f->key = a->key; f->value = attr; f->tagger = func; f->kind = FIC_VD_EVENT; f->cin = cin; f->cout = cout;
+  return &f->h;
+}
+
+/* an ordered map under construction (JS object order: index keys ascending first, then insertion order) */
+typedef struct fic_vdom_om { fic_ref *k; fic_ref *v; int64_t n, cap; } fic_vdom_om;
+static void fic_vdom_om_put(fic_vdom_om *m, fic_ref key, fic_ref val) {          /* key borrowed, val consumed */
+  int64_t i, at, ix = fic_json_index_key(key);
+  for (i = 0; i < m->n; i++)
+    if (FIC_STR(m->k[i])->len == FIC_STR(key)->len && memcmp(FIC_STR(m->k[i])->data, FIC_STR(key)->data, (size_t)FIC_STR(key)->len) == 0) {
+      FIC_RC_DROP(m->v[i]); m->v[i] = val; return;
+    }
+  if (m->n == m->cap) {
+    m->cap = m->cap == 0 ? 8 : m->cap * 2;
+    m->k = (fic_ref *)realloc(m->k, (size_t)m->cap * sizeof(fic_ref));
+    m->v = (fic_ref *)realloc(m->v, (size_t)m->cap * sizeof(fic_ref));
+    if (m->k == NULL || m->v == NULL) abort();
+  }
+  at = m->n;
+  if (ix >= 0) { at = 0; while (at < m->n && fic_json_index_key(m->k[at]) >= 0 && fic_json_index_key(m->k[at]) < ix) at++; }
+  for (i = m->n; i > at; i--) { m->k[i] = m->k[i - 1]; m->v[i] = m->v[i - 1]; }
+  FIC_RC_DUP(key);
+  m->k[at] = key; m->v[at] = val; m->n++;
+}
+static fic_ref fic_vdom_om_get(const fic_vdom_om *m, fic_ref key) {
+  int64_t i;
+  for (i = 0; i < m->n; i++)
+    if (FIC_STR(m->k[i])->len == FIC_STR(key)->len && memcmp(FIC_STR(m->k[i])->data, FIC_STR(key)->data, (size_t)FIC_STR(key)->len) == 0) return m->v[i];
+  return NULL;
+}
+static void fic_vdom_om_arrays(fic_vdom_om *m, fic_ref *keys, fic_ref *vals) {   /* moves the entries into two JsArrays */
+  int64_t i;
+  *keys = fic_ja_new(m->n, FIC_TAG_VEC_REF);
+  *vals = fic_ja_new(m->n, FIC_TAG_VEC_REF);
+  for (i = 0; i < m->n; i++) { fic_ja_data(*keys)[i].p = m->k[i]; fic_ja_data(*vals)[i].p = m->v[i]; }
+  free(m->k); free(m->v);
+}
+/* _VirtualDom_addClass: classes ? classes + ' ' + newClass : newClass (JS truthiness and string conversion); newClass borrowed */
+static void fic_vdom_add_class(fic_vdom_om *m, fic_ref key, fic_ref newClass) {
+  fic_ref old = fic_vdom_om_get(m, key);
+  if (old != NULL && fic_vdom_truthy(old)) {
+    fic_sb b;
+    fic_sb_init(&b);
+    fic_vdom_to_string_sb(&b, old);
+    fic_sb_puts(&b, " ");
+    fic_vdom_to_string_sb(&b, newClass);
+    fic_vdom_om_put(m, key, fic_sb_str(&b));
+  } else {
+    FIC_RC_DUP(newClass);
+    fic_vdom_om_put(m, key, newClass);
+  }
+}
+/* _VirtualDom_organizeFacts: the list is borrowed */
+static fic_ref fic_vdom_organize(fic_ref list) {
+  fic_vdom_om top = { NULL, NULL, 0, 0 }, cat[5] = { { NULL, NULL, 0, 0 }, { NULL, NULL, 0, 0 }, { NULL, NULL, 0, 0 }, { NULL, NULL, 0, 0 }, { NULL, NULL, 0, 0 } };
+  int used[5] = { 0, 0, 0, 0, 0 };
+  int64_t i;
+  fic_vdom_facts *r;
+  for (; list->tag != 0u; list = ((fic_vdom_cell2 *)list)->f1) {
+    fic_vdom_fact *f = FIC_VD_FACT(((fic_vdom_cell2 *)list)->f0);
+    if (f->kind == FIC_VD_PROP) {
+      if (fic_vdom_streq(f->key, "className")) fic_vdom_add_class(&top, f->key, f->value);
+      else { FIC_RC_DUP(f->value); fic_vdom_om_put(&top, f->key, f->value); }
+      continue;
+    }
+    if (!used[f->kind]) {                     /* the category's place in the object: where it first appears (a placeholder) */
+      fic_ref k = fic_vdom_sstr_ref(1 + f->kind);
+      used[f->kind] = 1;
+      fic_vdom_om_put(&top, k, fic_vdom_sstr_ref(0));
+      FIC_RC_DROP(k);
+    }
+    if (f->kind == FIC_VD_ATTR && fic_vdom_streq(f->key, "class")) fic_vdom_add_class(&cat[f->kind], f->key, f->value);
+    else {
+      fic_ref v = f->kind == FIC_VD_EVENT ? &f->h : f->value;
+      FIC_RC_DUP(v);
+      fic_vdom_om_put(&cat[f->kind], f->key, v);
+    }
+  }
+  for (i = 0; i < top.n; i++) {
+    int k;
+    for (k = 0; k < 5; k++)
+      if (used[k] && top.k[i] == &fic_vdom_strs[1 + k].h) {
+        fic_vdom_map_o *mp = (fic_vdom_map_o *)fic_alloc(sizeof(fic_vdom_map_o), FIC_TAG_VD_MAP, 2);
+        fic_vdom_om_arrays(&cat[k], &mp->keys, &mp->vals);
+        mp->kind = (uint8_t)k;
+        FIC_RC_DROP(top.v[i]);
+        top.v[i] = &mp->h;
+      }
+  }
+  r = (fic_vdom_facts *)fic_alloc(sizeof(fic_vdom_facts), FIC_TAG_VD_FACTS, 2);
+  fic_vdom_om_arrays(&top, &r->keys, &r->vals);
+  return &r->h;
+}
+
+/* ---- nodes ---- */
+static int64_t fic_vdom_desc_of(fic_ref n) {
+  return n->tag == FIC_TAG_VD_NODE || n->tag == FIC_TAG_VD_KEYED ? FIC_VD_NODE(n)->desc : n->tag == FIC_TAG_VD_TAGGER ? ((fic_vdom_tagger *)n)->desc : 0;
+}
+static fic_ref fic_vdom_text(fic_ref s) {
+  fic_vdom_text_o *t = (fic_vdom_text_o *)fic_alloc(sizeof(fic_vdom_text_o), FIC_TAG_VD_TEXT, 1);
+  FIC_RC_DUP(s);
+  t->text = s;
+  return &t->h;
+}
+static fic_ref fic_vdom_node_any(fic_ref ns, fic_ref tag, fic_ref facts, fic_ref kids, int keyed) {
+  int64_t n = fic_vdom_list_len(kids), i = 0, desc = 0;
+  fic_vdom_node_o *o = (fic_vdom_node_o *)fic_alloc(sizeof(fic_vdom_node_o), keyed ? FIC_TAG_VD_KEYED : FIC_TAG_VD_NODE, keyed ? 5 : 4);
+  fic_ref l;
+  FIC_RC_DUP(tag); FIC_RC_DUP(ns);
+  o->tag = tag; o->ns = ns; o->facts = fic_vdom_organize(facts);
+  o->kids = fic_ja_new(n, FIC_TAG_VEC_REF);
+  o->keys = keyed ? fic_ja_new(n, FIC_TAG_VEC_REF) : NULL;
+  for (l = kids; l->tag != 0u; i++) {
+    fic_ref kid;
+    kid = ((fic_vdom_cell2 *)l)->f0;
+    l = ((fic_vdom_cell2 *)l)->f1;
+    if (keyed) {
+      fic_vdom_cell2 *box = (fic_vdom_cell2 *)kid;
+      FIC_RC_DUP(box->f0);
+      fic_ja_data(o->keys)[i].p = box->f0;
+      kid = box->f1;
+    }
+    FIC_RC_DUP(kid);
+    fic_ja_data(o->kids)[i].p = kid;
+    desc += fic_vdom_desc_of(kid);
+  }
+  o->desc = desc + n;
+  return &o->h;
+}
+static fic_ref fic_vdom_node(fic_ref tag, fic_ref facts, fic_ref kids) { return fic_vdom_node_any(&fic_vdom_strs[0].h, tag, facts, kids, 0); }
+static fic_ref fic_vdom_node_ns(fic_ref ns, fic_ref tag, fic_ref facts, fic_ref kids) { return fic_vdom_node_any(ns, tag, facts, kids, 0); }
+static fic_ref fic_vdom_keyed(fic_ref tag, fic_ref facts, fic_ref kids) { return fic_vdom_node_any(&fic_vdom_strs[0].h, tag, facts, kids, 1); }
+static fic_ref fic_vdom_keyed_ns(fic_ref ns, fic_ref tag, fic_ref facts, fic_ref kids) { return fic_vdom_node_any(ns, tag, facts, kids, 1); }
+static fic_ref fic_vdom_map(char cin, char cout, fic_ref tagger, fic_ref node) {
+  fic_vdom_tagger *t = (fic_vdom_tagger *)fic_alloc(sizeof(fic_vdom_tagger), FIC_TAG_VD_TAGGER, 2);
+  FIC_RC_DUP(tagger); FIC_RC_DUP(node);
+  t->tagger = tagger; t->node = node; t->desc = 1 + fic_vdom_desc_of(node); t->cin = cin; t->cout = cout;
+  return &t->h;
+}
+/* Html.Lazy: func borrowed, the n arguments consumed (codes[i] == 'p': a reference, stored among the packed references) */
+static fic_ref fic_vdom_lazy(fic_ref func, int n, const char *codes, const fic_word *args) {
+  fic_vdom_thunk *t = (fic_vdom_thunk *)fic_alloc(sizeof(fic_vdom_thunk), FIC_TAG_VD_THUNK, 2);
+  int i, r = 0;
+  FIC_RC_DUP(func);
+  t->node = (fic_ref)&fic_nul0; t->func = func; t->nargs = (uint32_t)n;
+  memset(t->codes, 0, sizeof(t->codes));
+  for (i = 0; i < n; i++) {
+    t->codes[i] = codes[i];
+    t->words[i].i = 0;
+    if (codes[i] == 'p') t->refs[r++] = args[i].p; else t->words[i] = args[i];
+  }
+  t->h.nptr = (uint8_t)(2 + r);
+  return &t->h;
+}
+/* the node of a thunk: computed once (Elm keeps it in the thunk) */
+static fic_ref fic_vdom_force(fic_ref th) {
+  fic_vdom_thunk *t = FIC_VD_THUNK(th);
+  fic_word a[FIC_VD_LAZY_MAX];
+  unsigned mask = 0;
+  int i, r = 0;
+  fic_word res;
+  if (t->node != (fic_ref)&fic_nul0) return t->node;
+  for (i = 0; i < (int)t->nargs; i++) {
+    if (t->codes[i] == 'p') { a[i].i = 0; a[i].p = t->refs[r++]; FIC_RC_DUP(a[i].p); mask |= 1u << i; }
+    else a[i] = t->words[i];
+  }
+  switch (t->nargs) {
+  case 1: res = fic_ap1(t->func, mask, a[0]); break;
+  case 2: res = fic_ap2(t->func, mask, a[0], a[1]); break;
+  case 3: res = fic_ap3(t->func, mask, a[0], a[1], a[2]); break;
+  case 4: res = fic_ap4(t->func, mask, a[0], a[1], a[2], a[3]); break;
+  case 5: res = fic_ap5(t->func, mask, a[0], a[1], a[2], a[3], a[4]); break;
+  case 6: res = fic_ap6(t->func, mask, a[0], a[1], a[2], a[3], a[4], a[5]); break;
+  case 7: res = fic_ap7(t->func, mask, a[0], a[1], a[2], a[3], a[4], a[5], a[6]); break;
+  default: res = fic_ap8(t->func, mask, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]); break;
+  }
+  t->node = res.p;
+  return t->node;
+}
+
+/* ---- toHtml: the DOM of _VirtualDom_render, then the HTML fragment serialization (innerHTML of its parent) ----
+   The element is simulated as an ordered attribute list; properties change attributes through the reflection table below. */
+#define FIC_VD_NS_HTML  "http://www.w3.org/1999/xhtml"
+#define FIC_VD_NS_SVG   "http://www.w3.org/2000/svg"
+#define FIC_VD_NS_XML   "http://www.w3.org/XML/1998/namespace"
+#define FIC_VD_NS_XMLNS "http://www.w3.org/2000/xmlns/"
+#define FIC_VD_NS_XLINK "http://www.w3.org/1999/xlink"
+
+typedef struct fic_vdom_attr { fic_ref ns; char *qname; char *local; fic_sb value; } fic_vdom_attr;   /* ns NULL: no namespace */
+typedef struct fic_vdom_el {
+  int html;                       /* an element of the HTML namespace (createElement, or nodeNS with the XHTML namespace) */
+  int svg;
+  char *local;                    /* the name it serializes as: lowercase for createElement, the qualified name for createElementNS */
+  fic_vdom_attr *a; int64_t n, cap;
+  int styleSet;                   /* a declaration was set: the style attribute exists */
+  fic_vdom_om style;                /* declarations: CSS name -> value (insertion order) */
+  int64_t styleAt;                /* index of the style attribute in a */
+  int dirty; fic_sb ivalue;       /* an input's value set in the value mode (the dirty value), see fic_vdom_type_changed */
+} fic_vdom_el;
+
+static char *fic_vdom_cdup(const char *p, int64_t n) { char *s = (char *)malloc((size_t)n + 1); if (s == NULL) abort(); memcpy(s, p, (size_t)n); s[n] = 0; return s; }
+static fic_vdom_attr *fic_vdom_attr_find(fic_vdom_el *e, const char *qname) {
+  int64_t i;
+  for (i = 0; i < e->n; i++) if (strcmp(e->a[i].qname, qname) == 0) return &e->a[i];
+  return NULL;
+}
+static fic_vdom_attr *fic_vdom_attr_add(fic_vdom_el *e, fic_ref ns, const char *qname, const char *local) {
+  fic_vdom_attr *a;
+  if (e->n == e->cap) { e->cap = e->cap == 0 ? 8 : e->cap * 2; e->a = (fic_vdom_attr *)realloc(e->a, (size_t)e->cap * sizeof(fic_vdom_attr)); if (e->a == NULL) abort(); }
+  a = &e->a[e->n++];
+  a->ns = ns; a->qname = fic_vdom_cdup(qname, (int64_t)strlen(qname)); a->local = fic_vdom_cdup(local, (int64_t)strlen(local));
+  fic_sb_init(&a->value);
+  return a;
+}
+static void fic_vdom_attr_remove(fic_vdom_el *e, const char *qname) {
+  int64_t i;
+  for (i = 0; i < e->n; i++)
+    if (strcmp(e->a[i].qname, qname) == 0 && e->a[i].ns == NULL) {
+      free(e->a[i].qname); free(e->a[i].local); free(e->a[i].value.p);
+      if (e->styleAt > i) e->styleAt--;
+      memmove(&e->a[i], &e->a[i + 1], (size_t)(e->n - i - 1) * sizeof(fic_vdom_attr));
+      e->n--;
+      return;
+    }
+}
+/* setAttribute(name, value): an HTML element lowercases the name (ASCII) */
+static int fic_vdom_input_value_attr(fic_vdom_el *e, int *on);
+static void fic_vdom_type_changed(fic_vdom_el *e, int wasDefault);
+static void fic_vdom_set_attr(fic_vdom_el *e, const char *name, int64_t nlen, const char *val, int64_t vlen) {
+  char *q = fic_vdom_cdup(name, nlen);
+  fic_vdom_attr *a;
+  int64_t i;
+  int on, wasDefault = 0, isType;
+  if (e->html) for (i = 0; i < nlen; i++) q[i] = (char)fic_vdom_lower((unsigned char)q[i]);
+  isType = e->html && strcmp(e->local, "input") == 0 && strcmp(q, "type") == 0;
+  if (isType) wasDefault = fic_vdom_input_value_attr(e, &on);
+  a = fic_vdom_attr_find(e, q);
+  if (a == NULL) a = fic_vdom_attr_add(e, NULL, q, q); else a->value.n = 0;
+  fic_sb_putn(&a->value, val, vlen);
+  free(q);
+  if (isType) fic_vdom_type_changed(e, wasDefault);
+}
+static void fic_vdom_set_attr_c(fic_vdom_el *e, const char *name, const char *val) { fic_vdom_set_attr(e, name, (int64_t)strlen(name), val, (int64_t)strlen(val)); }
+/* setAttributeNS(ns, qualifiedName, value): an attribute with the same namespace and local name keeps its place */
+static void fic_vdom_set_attr_ns(fic_vdom_el *e, fic_ref ns, fic_ref qname, fic_ref val) {
+  const char *q = FIC_STR(qname)->data, *colon = strchr(q, ':');
+  const char *local = colon ? colon + 1 : q;
+  fic_ref nsr = FIC_STR(ns)->len == 0 ? NULL : ns;
+  fic_vdom_attr *a = NULL;
+  int64_t i;
+  for (i = 0; i < e->n; i++) {
+    fic_vdom_attr *b = &e->a[i];
+    if (strcmp(b->local, local) == 0 && ((b->ns == NULL && nsr == NULL) || (b->ns != NULL && nsr != NULL && FIC_STR(b->ns)->len == FIC_STR(nsr)->len
+          && memcmp(FIC_STR(b->ns)->data, FIC_STR(nsr)->data, (size_t)FIC_STR(nsr)->len) == 0))) { a = b; break; }
+  }
+  if (a == NULL) a = fic_vdom_attr_add(e, nsr, q, local); else a->value.n = 0;
+  fic_sb_putn(&a->value, FIC_STR(val)->data, FIC_STR(val)->len);
+}
+
+/* the CSS name of a key of domNode.style: a key with '-' as it is; camelCase to dashes (webkitX to -webkit-x, cssFloat to float) */
+static void fic_vdom_css_name(fic_sb *b, fic_ref key) {
+  const char *p = FIC_STR(key)->data;
+  int64_t n = FIC_STR(key)->len, i;
+  if (memchr(p, '-', (size_t)n) != NULL) { fic_sb_putn(b, p, n); return; }
+  if (fic_vdom_streq(key, "cssFloat")) { fic_sb_puts(b, "float"); return; }
+  if (n > 6 && memcmp(p, "webkit", 6) == 0 && p[6] >= 'A' && p[6] <= 'Z') fic_sb_puts(b, "-");
+  for (i = 0; i < n; i++) {
+    if (p[i] >= 'A' && p[i] <= 'Z') { char c[2] = { '-', (char)(p[i] + 32) }; fic_sb_putn(b, c, 2); }
+    else fic_sb_putn(b, p + i, 1);
+  }
+}
+/* domNode.style[key] = value: values are kept as written (a browser also drops invalid values and normalizes: see DOM-DESIGN.md) */
+static void fic_vdom_set_style(fic_vdom_el *e, fic_ref key, fic_ref value) {
+  fic_sb b;
+  fic_ref name;
+  int64_t i;
+  fic_sb_init(&b);
+  fic_vdom_css_name(&b, key);
+  name = fic_sb_str(&b);
+  if (FIC_STR(value)->len == 0) {
+    for (i = 0; i < e->style.n; i++)
+      if (FIC_STR(e->style.k[i])->len == FIC_STR(name)->len && memcmp(FIC_STR(e->style.k[i])->data, FIC_STR(name)->data, (size_t)FIC_STR(name)->len) == 0) {
+        FIC_RC_DROP(e->style.k[i]); FIC_RC_DROP(e->style.v[i]);
+        memmove(&e->style.k[i], &e->style.k[i + 1], (size_t)(e->style.n - i - 1) * sizeof(fic_ref));
+        memmove(&e->style.v[i], &e->style.v[i + 1], (size_t)(e->style.n - i - 1) * sizeof(fic_ref));
+        e->style.n--;
+        break;
+      }
+    if (!e->styleSet) { FIC_RC_DROP(name); return; }
+  } else {
+    FIC_RC_DUP(value);
+    fic_vdom_om_put(&e->style, name, value);
+  }
+  FIC_RC_DROP(name);
+  if (!e->styleSet) { fic_vdom_attr *a = fic_vdom_attr_find(e, "style"); e->styleSet = 1; if (a == NULL) a = fic_vdom_attr_add(e, NULL, "style", "style"); e->styleAt = a - e->a; }
+  {
+    fic_vdom_attr *a = &e->a[e->styleAt];
+    a->value.n = 0;
+    for (i = 0; i < e->style.n; i++) {
+      if (i > 0) fic_sb_puts(&a->value, " ");
+      fic_sb_putn(&a->value, FIC_STR(e->style.k[i])->data, FIC_STR(e->style.k[i])->len);
+      fic_sb_puts(&a->value, ": ");
+      fic_sb_putn(&a->value, FIC_STR(e->style.v[i])->data, FIC_STR(e->style.v[i])->len);
+      fic_sb_puts(&a->value, ";");
+    }
+  }
+}
+
+/* the reflection of properties of HTML elements as content attributes (the HTML standard's IDL; see DOM-DESIGN.md).
+   kind: S string, B boolean, L long, U unsigned long, D double, T "true"/"false", Y "yes"/"no", H hidden, C contentEditable,
+   V the value of an input (only in the value modes "default" and "default/on"). tags: " a b " or "*" for every HTML element. */
+typedef struct fic_vdom_refl { const char *prop; const char *attr; char kind; const char *tags; } fic_vdom_refl;
+static const fic_vdom_refl fic_vdom_refls[] = {
+  { "title", "title", 'S', "*" }, { "lang", "lang", 'S', "*" }, { "dir", "dir", 'S', "*" }, { "accessKey", "accesskey", 'S', "*" },
+  { "hidden", "hidden", 'H', "*" }, { "tabIndex", "tabindex", 'L', "*" }, { "draggable", "draggable", 'T', "*" },
+  { "spellcheck", "spellcheck", 'T', "*" }, { "translate", "translate", 'Y', "*" }, { "autofocus", "autofocus", 'B', "*" },
+  { "contentEditable", "contenteditable", 'C', "*" }, { "inputMode", "inputmode", 'S', "*" }, { "enterKeyHint", "enterkeyhint", 'S', "*" },
+  { "autocapitalize", "autocapitalize", 'S', "*" },
+  { "alt", "alt", 'S', " img input area " },
+  { "src", "src", 'S', " img input video audio track iframe embed script source frame " },
+  { "srcdoc", "srcdoc", 'S', " iframe " }, { "sandbox", "sandbox", 'S', " iframe " },
+  { "autoplay", "autoplay", 'B', " video audio " }, { "controls", "controls", 'B', " video audio " }, { "loop", "loop", 'B', " video audio " },
+  { "preload", "preload", 'S', " video audio " }, { "poster", "poster", 'S', " video " },
+  { "default", "default", 'B', " track " }, { "kind", "kind", 'S', " track " }, { "label", "label", 'S', " track option optgroup " },
+  { "srclang", "srclang", 'S', " track " },
+  { "type", "type", 'S', " input button a link ol li object embed source script style " },
+  { "value", "value", 'V', " input " }, { "value", "value", 'S', " option button data param " }, { "value", "value", 'L', " li " },
+  { "value", "value", 'D', " meter progress " },
+  { "defaultValue", "value", 'S', " input " }, { "defaultChecked", "checked", 'B', " input " }, { "defaultSelected", "selected", 'B', " option " },
+  { "placeholder", "placeholder", 'S', " input textarea " }, { "accept", "accept", 'S', " input " },
+  { "acceptCharset", "accept-charset", 'S', " form " }, { "action", "action", 'S', " form " },
+  { "autocomplete", "autocomplete", 'S', " input textarea select form " }, { "enctype", "enctype", 'S', " form " },
+  { "method", "method", 'S', " form " }, { "noValidate", "novalidate", 'B', " form " },
+  { "target", "target", 'S', " a area form base " },
+  { "name", "name", 'S', " input button textarea select form iframe img map a object output param meta fieldset slot embed " },
+  { "disabled", "disabled", 'B', " input button textarea select option optgroup fieldset " },
+  { "multiple", "multiple", 'B', " input select " }, { "pattern", "pattern", 'S', " input " },
+  { "readOnly", "readonly", 'B', " input textarea " }, { "required", "required", 'B', " input textarea select " },
+  { "htmlFor", "for", 'S', " label output " },
+  { "max", "max", 'S', " input " }, { "min", "min", 'S', " input " }, { "step", "step", 'S', " input " },
+  { "max", "max", 'D', " meter progress " }, { "min", "min", 'D', " meter " },
+  { "wrap", "wrap", 'S', " textarea " }, { "isMap", "ismap", 'B', " img " }, { "useMap", "usemap", 'S', " img input object " },
+  { "shape", "shape", 'S', " area a " }, { "coords", "coords", 'S', " area a " },
+  { "align", "align", 'S', " div img input td th iframe p h1 h2 h3 h4 h5 h6 table tr thead tbody tfoot caption col colgroup legend hr embed object " },
+  { "cite", "cite", 'S', " blockquote q del ins " },
+  { "href", "href", 'S', " a area link base " }, { "download", "download", 'S', " a area " }, { "hreflang", "hreflang", 'S', " a link " },
+  { "ping", "ping", 'S', " a area " }, { "rel", "rel", 'S', " a area link form " },
+  { "reversed", "reversed", 'B', " ol " }, { "start", "start", 'L', " ol " },
+  { "headers", "headers", 'S', " td th " }, { "scope", "scope", 'S', " td th " }, { "abbr", "abbr", 'S', " td th " },
+  { "span", "span", 'U', " col colgroup " }, { "colSpan", "colspan", 'U', " td th " }, { "rowSpan", "rowspan", 'U', " td th " },
+  { "cols", "cols", 'U', " textarea " }, { "rows", "rows", 'U', " textarea " }, { "size", "size", 'U', " input select " },
+  { "maxLength", "maxlength", 'L', " input textarea " }, { "minLength", "minlength", 'L', " input textarea " },
+  { "width", "width", 'U', " img input video canvas " }, { "height", "height", 'U', " img input video canvas " },
+  { NULL, NULL, 0, NULL } };
+
+static int fic_vdom_tag_in(const char *local, const char *tags) {
+  const char *p;
+  size_t n = strlen(local);
+  if (tags[0] == '*') return 1;
+  for (p = strstr(tags, local); p != NULL; p = strstr(p + 1, local))
+    if (p[-1] == ' ' && p[n] == ' ') return 1;
+  return 0;
+}
+static void fic_vdom_set_attr_s(fic_vdom_el *e, const char *attr, fic_ref s) { fic_vdom_set_attr(e, attr, (int64_t)strlen(attr), FIC_STR(s)->data, FIC_STR(s)->len); }
+static void fic_vdom_set_attr_num(fic_vdom_el *e, const char *attr, double d, int integer) {
+  fic_sb b;
+  fic_ref s;
+  fic_sb_init(&b);
+  if (integer) fic_sb_int(&b, (int64_t)d); else fic_sb_float(&b, d);
+  s = fic_sb_str(&b);
+  fic_vdom_set_attr_s(e, attr, s);
+  FIC_RC_DROP(s);
+}
+/* the input's value mode is "default" or "default/on" (then .value is the value attribute) */
+static int fic_vdom_input_value_attr(fic_vdom_el *e, int *on) {
+  fic_vdom_attr *t = fic_vdom_attr_find(e, "type");
+  static const char *modes[] = { "hidden", "submit", "image", "reset", "button", "checkbox", "radio", NULL };
+  int i;
+  *on = 0;
+  if (t == NULL) return 0;
+  for (i = 0; modes[i] != NULL; i++)
+    if (fic_vdom_ieq(t->value.p, t->value.n, modes[i])) { *on = i >= 5; return 1; }
+  return 0;
+}
+/* the type of an input changed (HTML, the type attribute): from the value mode to a default mode, a non-empty value goes into the
+   value attribute; from a default mode to the value mode, the value is the attribute's again (not dirty) */
+static void fic_vdom_type_changed(fic_vdom_el *e, int wasDefault) {
+  int on, isDefault = fic_vdom_input_value_attr(e, &on);
+  if (!wasDefault && isDefault && e->dirty && e->ivalue.n > 0) fic_vdom_set_attr(e, "value", 5, e->ivalue.p, e->ivalue.n);
+  if (wasDefault != isDefault) e->dirty = 0;
+}
+/* domNode[key] = value, with Elm's guard for value and checked: ((key !== 'value' && key !== 'checked') || domNode[key] !== value) */
+static void fic_vdom_set_prop(fic_vdom_el *e, fic_ref key, fic_ref v) {
+  const fic_vdom_refl *r;
+  if (fic_vdom_streq(key, "id")) { fic_ref s = fic_vdom_to_string(v); fic_vdom_set_attr_s(e, "id", s); FIC_RC_DROP(s); return; }
+  if (fic_vdom_streq(key, "className")) {
+    if (!e->svg) { fic_ref s = fic_vdom_to_string(v); fic_vdom_set_attr_s(e, "class", s); FIC_RC_DROP(s); }   /* SVG: read-only (a TypeError in Elm's strict code) */
+    return;
+  }
+  if (e->svg && fic_vdom_streq(key, "tabIndex")) { fic_vdom_set_attr_num(e, "tabindex", (double)fic_vdom_to_int32(fic_vdom_to_number(v)), 1); return; }
+  if (!e->html) return;
+  for (r = fic_vdom_refls; r->prop != NULL; r++) {
+    if (!fic_vdom_streq(key, r->prop) || !fic_vdom_tag_in(e->local, r->tags)) continue;
+    switch (r->kind) {
+    case 'V': {
+      int on;
+      if (!fic_vdom_input_value_attr(e, &on)) {          /* the value mode: no attribute, the value is dirty */
+        fic_ref s = fic_vdom_to_string(v);
+        if (!(v->tag == FIC_TAG_STRING && FIC_STR(v)->len == 0 && !e->dirty)) {
+          if (e->ivalue.p == NULL) fic_sb_init(&e->ivalue);
+          e->ivalue.n = 0;
+          fic_sb_putn(&e->ivalue, FIC_STR(s)->data, FIC_STR(s)->len);
+          e->dirty = 1;
+        }
+        FIC_RC_DROP(s);
+        return;
+      }
+      /* fall through: the value attribute */ }
+      /* FALLTHROUGH */
+    case 'S': {
+      fic_ref s;
+      if (fic_vdom_streq(key, "value") && v->tag == FIC_TAG_STRING) {      /* the guard: unchanged when .value already equals it */
+        fic_vdom_attr *a = fic_vdom_attr_find(e, "value");
+        int on = 0;
+        const char *cur = a != NULL ? a->value.p : "";
+        int64_t curn = a != NULL ? a->value.n : 0;
+        if (a == NULL && r->kind == 'V') { (void)fic_vdom_input_value_attr(e, &on); if (on) { cur = "on"; curn = 2; } }
+        if (curn == FIC_STR(v)->len && (curn == 0 || memcmp(cur, FIC_STR(v)->data, (size_t)curn) == 0)) return;
+      }
+      s = fic_vdom_to_string(v);
+      fic_vdom_set_attr_s(e, r->attr, s);
+      FIC_RC_DROP(s);
+      return; }
+    case 'B': if (fic_vdom_truthy(v)) { if (fic_vdom_attr_find(e, r->attr) == NULL) fic_vdom_set_attr_c(e, r->attr, ""); else fic_vdom_set_attr_c(e, r->attr, ""); } else fic_vdom_attr_remove(e, r->attr); return;
+    case 'H':
+      if (v->tag == FIC_TAG_STRING && fic_vdom_ieq(FIC_STR(v)->data, FIC_STR(v)->len, "until-found")) fic_vdom_set_attr_c(e, r->attr, "until-found");
+      else if (fic_vdom_truthy(v)) fic_vdom_set_attr_c(e, r->attr, "");
+      else fic_vdom_attr_remove(e, r->attr);
+      return;
+    case 'T': fic_vdom_set_attr_c(e, r->attr, fic_vdom_truthy(v) ? "true" : "false"); return;
+    case 'Y': fic_vdom_set_attr_c(e, r->attr, fic_vdom_truthy(v) ? "yes" : "no"); return;
+    case 'C': {
+      fic_ref s = fic_vdom_to_string(v);
+      const char *p = FIC_STR(s)->data;
+      int64_t n = FIC_STR(s)->len;
+      if (fic_vdom_ieq(p, n, "true")) fic_vdom_set_attr_c(e, r->attr, "true");
+      else if (fic_vdom_ieq(p, n, "false")) fic_vdom_set_attr_c(e, r->attr, "false");
+      else if (fic_vdom_ieq(p, n, "plaintext-only")) fic_vdom_set_attr_c(e, r->attr, "plaintext-only");
+      else if (fic_vdom_ieq(p, n, "inherit")) fic_vdom_attr_remove(e, r->attr);
+      FIC_RC_DROP(s);
+      return; }
+    case 'L': {
+      if (fic_vdom_streq(key, "value") && v->tag != FIC_TAG_STRING && fic_vdom_to_number(v) == 0.0 && fic_vdom_attr_find(e, "value") == NULL) return;   /* li: .value is 0 */
+      fic_vdom_set_attr_num(e, r->attr, (double)fic_vdom_to_int32(fic_vdom_to_number(v)), 1);
+      return; }
+    case 'U': {
+      double d = fic_vdom_to_number(v);
+      int64_t u = fic_vdom_to_int32(d);
+      if (u < 0) u += 4294967296LL;
+      if (u > 2147483647) u = 0;
+      fic_vdom_set_attr_num(e, r->attr, (double)u, 1);
+      return; }
+    case 'D': {
+      double d = fic_vdom_to_number(v);
+      if (d == d && d != INFINITY && d != -INFINITY) fic_vdom_set_attr_num(e, r->attr, d, 0);
+      return; }
+    default: return;
+    }
+  }
+}
+
+static void fic_vdom_apply_facts(fic_vdom_el *e, fic_ref facts) {
+  fic_vdom_facts *f = (fic_vdom_facts *)facts;
+  int64_t i, j, n = fic_json_len(f->keys);
+  for (i = 0; i < n; i++) {
+    fic_ref k = fic_json_at(f->keys, i), v = fic_json_at(f->vals, i);
+    if (v->tag == FIC_TAG_VD_MAP) {
+      fic_vdom_map_o *m = FIC_VD_MAPO(v);
+      int64_t mn = fic_json_len(m->keys);
+      for (j = 0; j < mn; j++) {
+        fic_ref mk = fic_json_at(m->keys, j), mv = fic_json_at(m->vals, j);
+        switch (m->kind) {
+        case FIC_VD_STYLE: fic_vdom_set_style(e, mk, mv); break;
+        case FIC_VD_ATTR: fic_vdom_set_attr(e, FIC_STR(mk)->data, FIC_STR(mk)->len, FIC_STR(mv)->data, FIC_STR(mv)->len); break;
+        case FIC_VD_ATTR_NS: fic_vdom_set_attr_ns(e, ((fic_vdom_nsval *)mv)->ns, mk, ((fic_vdom_nsval *)mv)->value); break;
+        default: break;         /* events: listeners, no attribute */
+        }
+      }
+    } else fic_vdom_set_prop(e, k, v);
+  }
+}
+
+static void fic_vdom_escape(fic_sb *b, const char *p, int64_t n, int attr) {
+  int64_t i, s = 0;
+  for (i = 0; i < n; i++) {
+    const char *rep = NULL;
+    int64_t w = 1;
+    unsigned char c = (unsigned char)p[i];
+    if (c == '&') rep = "&amp;";
+    else if (c == 0xC2 && i + 1 < n && (unsigned char)p[i + 1] == 0xA0) { rep = "&nbsp;"; w = 2; }
+    else if (attr && c == '"') rep = "&quot;";
+    else if (!attr && c == '<') rep = "&lt;";
+    else if (!attr && c == '>') rep = "&gt;";
+    if (rep != NULL) { fic_sb_putn(b, p + s, i - s); fic_sb_puts(b, rep); s = i + w; i += w - 1; }
+  }
+  fic_sb_putn(b, p + s, n - s);
+}
+static int fic_vdom_one_of(const char *local, const char *list) { return fic_vdom_tag_in(local, list); }
+
+static void fic_vdom_html(fic_sb *b, fic_ref node, int rawParent);
+static void fic_vdom_html_element(fic_sb *b, fic_ref node) {
+  fic_vdom_node_o *o = FIC_VD_NODE(node);
+  fic_vdom_el e;
+  int64_t i, n;
+  int raw;
+  memset(&e, 0, sizeof(e));
+  e.styleAt = -1;
+  if (FIC_STR(o->ns)->len == 0) {                    /* createElement: lowercase in an HTML document */
+    e.html = 1;
+    e.local = fic_vdom_cdup(FIC_STR(o->tag)->data, FIC_STR(o->tag)->len);
+    for (i = 0; e.local[i]; i++) e.local[i] = (char)fic_vdom_lower((unsigned char)e.local[i]);
+  } else {                                           /* createElementNS: serialized by its qualified name as written (as jsdom) */
+    e.html = fic_vdom_streq(o->ns, FIC_VD_NS_HTML);
+    e.svg = fic_vdom_streq(o->ns, FIC_VD_NS_SVG);
+    e.local = fic_vdom_cdup(FIC_STR(o->tag)->data, FIC_STR(o->tag)->len);
+  }
+  fic_vdom_apply_facts(&e, o->facts);
+  fic_sb_puts(b, "<");
+  fic_sb_puts(b, e.local);
+  for (i = 0; i < e.n; i++) {
+    fic_vdom_attr *a = &e.a[i];
+    fic_sb_puts(b, " ");
+    if (a->ns == NULL) fic_sb_puts(b, a->local);
+    else if (fic_vdom_streq(a->ns, FIC_VD_NS_XML)) { fic_sb_puts(b, "xml:"); fic_sb_puts(b, a->local); }
+    else if (fic_vdom_streq(a->ns, FIC_VD_NS_XMLNS)) { if (strcmp(a->local, "xmlns") != 0) fic_sb_puts(b, "xmlns:"); fic_sb_puts(b, a->local); }
+    else if (fic_vdom_streq(a->ns, FIC_VD_NS_XLINK)) { fic_sb_puts(b, "xlink:"); fic_sb_puts(b, a->local); }
+    else fic_sb_puts(b, a->qname);
+    fic_sb_puts(b, "=\"");
+    fic_vdom_escape(b, a->value.p, a->value.n, 1);
+    fic_sb_puts(b, "\"");
+    free(a->qname); free(a->local); free(a->value.p);
+  }
+  free(e.a);
+  free(e.ivalue.p);
+  for (i = 0; i < e.style.n; i++) { FIC_RC_DROP(e.style.k[i]); FIC_RC_DROP(e.style.v[i]); }
+  free(e.style.k); free(e.style.v);
+  fic_sb_puts(b, ">");
+  if (e.html && fic_vdom_one_of(e.local, " area base basefont bgsound br col embed frame hr img input keygen link meta param source track wbr ")) { free(e.local); return; }
+  raw = e.html && fic_vdom_one_of(e.local, " style script xmp iframe noembed noframes plaintext noscript ");
+  if (!(e.html && strcmp(e.local, "template") == 0)) {       /* a template serializes its (empty) content, not its children */
+    n = fic_json_len(o->kids);
+    for (i = 0; i < n; i++) fic_vdom_html(b, fic_json_at(o->kids, i), raw);
+  }
+  fic_sb_puts(b, "</");
+  fic_sb_puts(b, e.local);
+  fic_sb_puts(b, ">");
+  free(e.local);
+}
+static void fic_vdom_html(fic_sb *b, fic_ref node, int rawParent) {
+  switch (node->tag) {
+  case FIC_TAG_VD_TEXT: {
+    fic_ref s = ((fic_vdom_text_o *)node)->text;
+    if (rawParent) fic_sb_putn(b, FIC_STR(s)->data, FIC_STR(s)->len);
+    else fic_vdom_escape(b, FIC_STR(s)->data, FIC_STR(s)->len, 0);
+    break; }
+  case FIC_TAG_VD_TAGGER: fic_vdom_html(b, ((fic_vdom_tagger *)node)->node, rawParent); break;
+  case FIC_TAG_VD_THUNK: fic_vdom_html(b, fic_vdom_force(node), rawParent); break;
+  case FIC_TAG_VD_NODE: case FIC_TAG_VD_KEYED: fic_vdom_html_element(b, node); break;
+  default: break;
+  }
+}
+/* the HTML of a node (borrowed) */
+static fic_ref fic_vdom_to_html(fic_ref node) {
+  fic_sb b;
+  fic_sb_init(&b);
+  fic_vdom_html(&b, node, 0);
+  return fic_sb_str(&b);
+}
+/* the static view program (main : Html msg): print its HTML and a newline */
+static void fic_vdom_print_html(fic_ref node) {
+  fic_ref s = fic_vdom_to_html(node);
+  fwrite(FIC_STR(s)->data, 1, (size_t)FIC_STR(s)->len, stdout);
+  fputc('\n', stdout);
+  fflush(stdout);
+  FIC_RC_DROP(s);
+}
