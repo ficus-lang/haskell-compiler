@@ -1,6 +1,15 @@
 #!/bin/bash
 # The serial regression gates of the compiler session (STAGE4-FIX1.md section 7). BIN=elmficNN [S=scratch dir] ficus-tests/gates.sh; takes about one hour (FIX2: step list unchanged, plus stringdiff).
 W=$(cd "$(dirname "$0")/../.." && pwd); R=${R:-$(cd "$(dirname "$0")/.." && pwd)}      # A3: the worktree this script is in (it was the main checkout)
+# GATES-speed2: gates.sh --affected [BASE]: only the steps that the files changed since BASE (default: the merge base with ficus)
+# can affect, by ficus-tests/affected.map; gates.sh --steps "a b": only those steps. Both run a subset of this script (as nq does).
+case ${1:-} in --affected|--steps)
+  if [ "$1" = --affected ]; then GSTEPS=$(python3 $R/ficus-tests/affected.py steps --repo $R ${2:+--base $2}) || exit 2; else GSTEPS=${2:-}; fi
+  echo "--- gates: steps: ${GSTEPS:-none}"; [ -n "$GSTEPS" ] || exit 0
+  GSUB=$(mktemp "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/gates-subset.XXXXXX")
+  python3 $R/ficus-tests/affected.py script --gates "$0" --steps "$GSTEPS" --w "$W" --r "$R" > "$GSUB" || exit 2
+  bash "$GSUB"; rc=$?; rm -f "$GSUB"; exit $rc;;
+esac
 # Disk: every private ELM_HOME is a reflink copy where the file system has them (btrfs: no space used until a file is rewritten; a
 # hard link would be unsafe, elm rewrites artifacts.dat in place), and everything the run made under $S is removed when it ends, also
 # on an interrupt or a failure (trap). KEEP=1 keeps it (for a look at a failing step). A scratch directory given in S is emptied of
@@ -12,6 +21,7 @@ ID_REF=${ID_REF:-$W/bin/elmficW11}     # W1: elmficW11 (the wasm32 runtime fixes
 if [ -z "$S" ]; then S=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/gates.XXXXXX"); OWN=1; fi
 SP_REPO=$R; . $R/ficus-tests/safepath.sh     # R1 gates: SAFE = $FICUS_SAFE, $R/ficus-tools/safe, else $W/tools/safe
 B=$W/bin/${BIN:-elmficN1}; G=$S/gates; mkdir -p $G; cd $W
+case ${BIN:-} in /*) B=$BIN;; esac     # GATES-speed2: BIN may be an absolute path
 cleanup() {
   if [ -n "$KEEP" ]; then echo "KEEP=1: $S kept ($(du -sh $S | cut -f1))"; return; fi
   rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em
