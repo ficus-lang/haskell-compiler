@@ -38,6 +38,7 @@ import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.Io as Io
+import qualified Ficus.Mono.WebMisc as WebMisc
 import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Effects (kernelTypeIds, leafHome, managerHome, noStepper, portOf)
 import Ficus.Mono.Program (Shape(..), programShape)
@@ -175,7 +176,10 @@ generateWith order rcMode program =
               schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ concRuntime else schedRuntime
               -- IO-a: a program that reaches a shim of runtime/fic_io.h gets it before the scheduler, whose loops stop at Cli.exit
               usesIoRt = Io.bodyUsesIo body
-              schedText = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
+              schedText1 = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
+              -- WEB-misc: the binding of Bytes.getHostEndianness, only in programs that call it
+              schedText2 = if WebMisc.bodyUsesEndian body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchSched schedText1) else schedText1
+              schedText = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
@@ -193,6 +197,7 @@ generateWith order rcMode program =
                     ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_"] then jsonRuntime ++ "\n" else "")
                     ++ (if "fic_bytes_" `List.isInfixOf` body then bytesRuntime ++ "\n" else "")
                     ++ (if "fic_re_" `List.isInfixOf` body then regexRuntime ++ "\n" else "")
+                    ++ (if WebMisc.bodyUsesUrl body then WebMisc.urlRuntime ++ "\n" else "")     -- WEB-misc
                     ++ (if any (`List.isInfixOf` body) ["fic_bag_", "fic_app_model"] then platformRuntime ++ "\n" else "")
                     -- E2: the scheduler and the dispatch, only for programs that use a task, a bag or a manager
                     -- E3a: in a program with ports or flags, fic_sched.h's E2 section of the ports (under FIC_TAG_JNULL) is replaced by
@@ -1992,6 +1997,7 @@ effectCall info name key args =
     ("elm/time:Time.setInterval", [_, _]) -> call "fic_task_interval"
     ("author/project:FicOverlayTime.hereOffset", [_]) -> Just (do { _ <- atoms info args; return "fic_task_here()" })
     ("author/project:FicOverlayTime.zoneName", [_]) -> Just (do { _ <- atoms info args; return "fic_task_zone()" })
+    ("author/project:FicOverlayBytes.hostEndianness", [_]) -> Just (do { _ <- atoms info args; return "fic_task_endian()" })     -- WEB-misc
     -- T1a: Concurrent (runtime/fic_conc.h; Ficus.Mono.Concurrent): the exit value is a reference (an `Exit err a`)
     ("elm/core:Concurrent.spawnRaw", [k, _])
       | abiClass (mRep k) /= CRef -> Just (failWith "internal: Concurrent: the exit value of a process is not a reference")
@@ -2674,6 +2680,9 @@ kernelCall info cls name key args =
             ("elm/core:String.join", [sep, l]) -> return ("fic_us_join(" ++ sep ++ ", " ++ l ++ ")")
             ("elm/core:String.words", [s]) -> return ("fic_us_words(" ++ s ++ ")")
             ("elm/core:String.toUpper", [s]) -> return ("fic_us_upper(" ++ s ++ ")")
+            -- WEB-misc: elm/url (runtime/fic_url.h); percentDecode gives NULL where decodeURIComponent throws
+            ("elm/url:Url.percentEncode", [s]) -> return ("fic_url_encode(" ++ s ++ ")")
+            ("elm/url:Url.percentDecode", [s]) -> maybeOf CRef (\ok -> do { v <- fresh "ud"; emit ("fic_ref " ++ v ++ " = fic_url_decode(" ++ s ++ ");"); emit ("uint8_t " ++ ok ++ " = " ++ v ++ " != NULL;"); return v })
             ("elm/core:String.toLower", [s]) -> return ("fic_us_lower(" ++ s ++ ")")
             ("elm/core:String.map", [f, s]) -> return ("fic_us_map(" ++ f ++ ", " ++ s ++ ")")
             ("elm/core:Char.toUpper", [c]) -> return ("fic_us_cupper(" ++ c ++ ")")

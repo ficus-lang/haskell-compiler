@@ -9,6 +9,7 @@ The cases run with the environment of their table (FIC_TIME: the virtual clock, 
 timers on the real clock (one setTimeout per deadline). Covered: timers (Process.sleep, Time.every), flags (every E3b case), ports
 both ways, re-entrant send from a subscriber (E3Reentry), crash 2 and crash 4 texts.
 Skipped: e3 cases marked "hand" (C runner behaviour, no Elm run) and the C-only "api" mode.
+WEB-misc: the webmisc cases (wm-*, webmisc/run.py goldens), the zone from the host's Intl through the shim's host_zone import.
 W3: the typed array cases of w3/w3.py (w3/src/W3Vec.fic through w3/run_w3.mjs, release and counted builds; --only w3).
 Also the `@wasmtime` cases of command.py: WASI command builds of the programs whose scheduler and Concurrent objects keep references in
 8 byte words (the wasm32 regressions of the generic release), under wasmtime against the elm0193 goldens (T1a: t1a/expected).
@@ -31,6 +32,8 @@ def load(name):
 
 
 E2, E3 = load("effects_e2"), load("effects_e3")
+_wm = importlib.util.spec_from_file_location("webmisc_run", os.path.join(FT, "webmisc", "run.py"))
+WM = importlib.util.module_from_spec(_wm); _wm.loader.exec_module(WM)
 spec = importlib.util.spec_from_file_location("wasmports_command", os.path.join(HERE, "command.py"))
 CMD = importlib.util.module_from_spec(spec); spec.loader.exec_module(CMD)
 spec = importlib.util.spec_from_file_location("wasmports_hostcases", os.path.join(HERE, "hostcases.py"))
@@ -53,6 +56,9 @@ def cases(tmp):
         if kind == "hand" or mode == "api":
             continue
         out.append(("e3-" + n, "effects3", prog, E3.envOf(env, tmp), ("e3",) + E3.expected(n)))
+    # WEB-misc: Url, getHostEndianness, and Time.here/getZoneName through the shim's host_zone (TZ of node)
+    for n, (prog, env, _) in list(WM.TESTS.items()) + list(WM.WASM_ONLY.items()):
+        out.append(("wm-" + n, "webmisc", prog, dict(env), ("e2", open(WM.golden_path(n)).read(), None)))
     return out
 
 
@@ -65,7 +71,7 @@ def main():
         print("wasm-ports: SKIP (WASI_SDK_PATH is not set)"); return 0
     tmp = tempfile.mkdtemp(dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
     E3.gen(tmp)
-    for p in ("effects2", "effects3"):
+    for p in ("effects2", "effects3", "webmisc"):
         shutil.copytree(os.path.join(FT, p), os.path.join(tmp, p), ignore=shutil.ignore_patterns("elm-stuff", "ref", "host"))
     CMD.copy_projects(tmp)
     sel = lambda c: not a.only or any(o in (c[0], c[2]) for o in a.only.split(","))
