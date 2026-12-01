@@ -41,13 +41,16 @@ mkdir -p "$NQ/jobs"
 # GATES-speed2: a pending job of the same branch (of the same worktree when detached) is replaced: it would go stale (its commit is
 # no longer HEAD) or run an older commit. A job of another branch with this NAME is an error, as before.
 mkdir -p "$NQ/replaced"
+jfield() { sed -n "s/^$1='\\(.*\\)'\$/\\1/p" "$2"; }
+mine() { { [ "$BRANCH" != detached ] && [ "$(jfield BRANCH "$1")" = "$BRANCH" ]; } || { [ "$BRANCH" = detached ] && [ "$(jfield BRANCH "$1")" = detached ] && [ "$(jfield WORKTREE "$1")" = "$WT" ]; }; }
+for j in "$NQ"/jobs/*-"$NAME".job; do [ -e "$j" ] && ! mine "$j" && die "already pending for branch $(jfield BRANCH "$j"): $j"; done   # checked before anything is moved
 for j in "$NQ"/jobs/*.job; do
   [ -e "$j" ] || continue
-  jb=$(sed -n "s/^BRANCH='\(.*\)'$/\1/p" "$j"); jw=$(sed -n "s/^WORKTREE='\(.*\)'$/\1/p" "$j"); jn=$(sed -n "s/^NAME='\(.*\)'$/\1/p" "$j")
-  if { [ "$BRANCH" != detached ] && [ "$jb" = "$BRANCH" ]; } || { [ "$BRANCH" = detached ] && [ "$jb" = detached ] && [ "$jw" = "$WT" ]; }; then
+  jn=$(jfield NAME "$j")
+  if mine "$j"; then
     if mv "$j" "$NQ/replaced/" 2>/dev/null; then echo "nq submit: replaced pending job $jn of $BRANCH ($(basename "$j"), now in replaced/)"
     else echo "nq submit: job $jn of $BRANCH started meanwhile; not replaced"; fi
-  elif [ "$jn" = "$NAME" ]; then die "already pending for branch $jb: $j"; fi
+  fi
 done
 q() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
 F=$NQ/jobs/$(date +%Y%m%d-%H%M%S)-$NAME.job
