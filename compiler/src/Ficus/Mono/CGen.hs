@@ -52,6 +52,7 @@ import Ficus.Mono.WasmHost (hostRuntime, hostTaskKernelId, hostUsed)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.VDom as VDom
 import qualified Ficus.Mono.BrowserProgram as BrowserProgram
+import qualified Ficus.Mono.BrowserFx as BrowserFx
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Free (captures, refClass)
 import Ficus.Mono.Ir
@@ -111,6 +112,7 @@ data Info =
     , iDerived :: Set.Set (String, MType)            -- A4b: the exact types whose `compare`/`hash` is derived (mpDerived)
     , iOwn :: Set.Set (String, String)               -- A4b: (member, type id) of the written `eq`/`compare`/`hash` (mpOwnMembers)
     , iView :: Maybe MDef                            -- DOM-b: the view clone of a browser program (Ficus.Mono.BrowserProgram)
+    , iUrl :: (Maybe MDef, Maybe MDef)               -- DOM-d: an application's urlChange and urlRequest clones
     }
 
 
@@ -163,10 +165,15 @@ generateWith order rcMode program =
         info = Info byId0 (captures clones) (mpUnions program)
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
+                    (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root)
         g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 ""
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
+        -- DOM-d: Browser.Events and Browser.Navigation need a page (their kernels use the browser program's runtime)
+        [] | null (BrowserProgram.viewOf byId0 root), any (\l -> "fic_bx_" `List.isInfixOf` l) (gOut final) ->
+          Left [ "This program uses Browser.Events or Browser.Navigation, which need a page: main must be Browser.element, "
+                 ++ "Browser.document or Browser.application (Browser.sandbox has no subscriptions or commands)." ]
         [] ->
           let extra = concatMap structDef (Set.toList (gExtraStructs final))
                       ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
@@ -186,7 +193,9 @@ generateWith order rcMode program =
               schedText2 = if WebMisc.bodyUsesEndian body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchSched schedText1) else schedText1
               schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
-              schedText = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText3) else schedText3
+              schedText4 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText3) else schedText3
+              -- DOM-d: the bindings of elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx), only in programs that use them
+              schedText = if BrowserFx.bodyUsesBrowserFx body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchSched schedText4) else schedText4
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
@@ -218,6 +227,7 @@ generateWith order rcMode program =
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
                                           ++ (if hostUsed body then hostRuntime ++ "\n" else "")     -- W2b: the host binding
+                                          ++ (if BrowserFx.bodyUsesBrowserFx body then BrowserFx.browserFxRuntime ++ "\n" else "")     -- DOM-d
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
@@ -472,6 +482,7 @@ stepperSection info (ud, sd) =
                           emit ("fic_app_step(" ++ m ++ ");")
                     emit "}"
                     emit ""
+              browserUrl info msgC
         _ -> () <$ failWith "internal: the update or subscriptions of the program has an unexpected shape"
   where
     dropPaths c v = mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths c v)
@@ -487,14 +498,49 @@ browserView info modelC =
       do  rcMode <- gets gRc
           case (mdParams vd, paramOwns vd) of
             ([(_, c)], [own]) | c == modelC ->
-              do  emit "/* DOM-b: the view of a browser program (runtime/fic_vdom_diff.h) */"
+              do  emit "/* DOM-b: the view of a browser program (runtime/fic_vdom_diff.h); DOM-d: a document's view gives (title, body) */"
                   emit "static fic_ref fic_browser_view(void) {"
                   indented $
                     do  when (rcMode && own == Owned) (dupVars' modelC "fic_app_model")
-                        emit ("return " ++ functionName vd ++ "(fic_app_model);")
+                        case mdResult vd of
+                          CStruct [CRef, CRef] ->
+                            do  emit (classType (mdResult vd) ++ " fic_d = " ++ functionName vd ++ "(fic_app_model);")
+                                emit "fic_browser_set_title(fic_d.f0);"
+                                emit "return fic_d.f1;"
+                          _ -> emit ("return " ++ functionName vd ++ "(fic_app_model);")
                   emit "}"
+                  let kind = case (iUrl info, mdResult vd) of { ((Just _, Just _), _) -> "2"; (_, CStruct _) -> "1"; _ -> "0" }
+                  emit ("static FIC_UNUSED int fic_browser_kind_of(void) { return " ++ kind ++ "; }     /* DOM-d: 0 sandbox or element, 1 document, 2 application */")
                   emit ""
             _ -> () <$ failWith "internal: the view of the browser program has an unexpected shape"
+
+
+-- DOM-d: an application's onUrlChange (Elm's key()) and onUrlRequest sends, for runtime/fic_vdom_diff.h's pointers
+browserUrl :: Info -> Class -> CG ()
+browserUrl info msgC =
+  case iUrl info of
+    (Just uc, Just ur)
+      | [(_, uc0)] <- mdParams uc, [(_, hc)] <- mdParams ur, [hOwn] <- paramOwns ur, hc == CRef ->
+          do  rcMode <- gets gRc
+              let caps = Map.findWithDefault [] (mdClone uc) (iCaptured info) ++ Map.findWithDefault [] (mdClone ur) (iCaptured info)
+              when (not (null caps)) (() <$ failWith "internal: the URL functions of the application capture variables")
+              emit "/* DOM-d: an application's URL functions (runtime/fic_vdom_diff.h) */"
+              emit "static void fic_browser_url_change(void) {"
+              indented $
+                do  emit (classType (mdResult uc) ++ " fic_m = " ++ functionName uc ++ "((" ++ classType uc0 ++ ")0);")
+                    m <- adaptOwn (mdResult uc) msgC "fic_m"
+                    emit ("fic_app_step(" ++ m ++ ");")
+              emit "}"
+              emit "static void fic_browser_url_request(fic_ref fic_href) {"
+              indented $
+                do  emit (classType (mdResult ur) ++ " fic_m = " ++ functionName ur ++ "(fic_href);")
+                    when (rcMode && hOwn == Borrowed) (emit "fic_drop(fic_href);")
+                    m <- adaptOwn (mdResult ur) msgC "fic_m"
+                    emit ("fic_app_step(" ++ m ++ ");")
+              emit "}"
+              emit ""
+    (Nothing, Nothing) -> return ()
+    _ -> () <$ failWith "internal: the URL functions of the application have an unexpected shape"
 
 
 -- the part of `fic_main` from init to the end of the program's model
@@ -511,7 +557,10 @@ stepperStart info initD ud flagsArg =
       let fx = not (null (iMgrs info))
       case (mdResult initD, mdParams ud) of
         (CStruct [resModelC, cmdC], [(_, _), (_, modelC)]) ->
-          do  emit (classType (mdResult initD) ++ " fic_res = " ++ functionName initD ++ "(" ++ flagsArg ++ ");")
+          do  case iUrl info of
+                (Just _, Just _) -> emit "fic_browser_url_change_fn = fic_browser_url_change; fic_browser_url_request_fn = fic_browser_url_request;   /* DOM-d: Elm's setup */"
+                _ -> return ()
+              emit (classType (mdResult initD) ++ " fic_res = " ++ functionName initD ++ "(" ++ flagsArg ++ ");")
               m <- adaptOwn resModelC modelC "fic_res.f0"
               emit ("fic_app_model = " ++ m ++ ";")
               when (isJustV (iView info)) (emit "fic_browser_start();                     /* DOM-b: the first draw (Elm's makeAnimator) */")
@@ -2009,6 +2058,8 @@ kernelValue info name key =
     "elm/json:Json.Decode.value" -> return "fic_jd_prim(FIC_JD_VALUE)"
     "author/project:FicOverlayJson.objectKeys" -> return "fic_jd_prim(FIC_JD_KEYS)"
     "elm/json:Json.Encode.null" -> return "fic_json_null()"
+    "elm/core:Browser.doc" -> literal CRef (LString "d")          -- DOM-d: the targets of Elm.Kernel.Browser.on (runtime/fic_browser.h)
+    "elm/core:Browser.window" -> literal CRef (LString "w")
     -- FFI-e1: an extern task without arguments: a fresh task (owned), bound as Vector.empty is
     _ | Just (0, sym) <- ExternTask.parseCalleeId name, Key [ByType ft] <- key ->
       case ExternTask.signature ("the extern task of C symbol `" ++ ExternAsync.cSymbol sym ++ "`") ft of
@@ -2050,6 +2101,13 @@ effectCall info name key args =
     ("author/project:FicOverlayTime.hereOffset", [_]) -> Just (do { _ <- atoms info args; return "fic_task_here()" })
     ("author/project:FicOverlayTime.zoneName", [_]) -> Just (do { _ <- atoms info args; return "fic_task_zone()" })
     ("author/project:FicOverlayBytes.hostEndianness", [_]) -> Just (do { _ <- atoms info args; return "fic_task_endian()" })     -- WEB-misc
+    -- DOM-d: elm/browser's effect modules and navigation (runtime/fic_browser.h, runtime/fic_vdom_diff.h; Ficus.Mono.BrowserFx)
+    ("elm/core:Browser.on", [_, _, _]) -> call "fic_bx_on"
+    ("elm/core:Browser.rAF", [_]) -> Just (do { _ <- atoms info args; return "fic_bx_raf()" })
+    ("elm/core:Browser.now", [_]) -> Just (do { _ <- atoms info args; return "fic_bx_now()" })
+    ("author/project:FicOverlayBrowser.navigate", [_, _]) -> call "fic_bx_nav"
+    ("author/project:FicOverlayBrowser.locationHref", [_]) -> Just (do { _ <- atoms info args; return "fic_browser_href()" })
+    ("author/project:FicOverlayBrowser.navKey", [_]) -> Just (do { _ <- atoms info args; return "0" })
     -- T1a: Concurrent (runtime/fic_conc.h; Ficus.Mono.Concurrent): the exit value is a reference (an `Exit err a`)
     ("elm/core:Concurrent.spawnRaw", [k, _])
       | abiClass (mRep k) /= CRef -> Just (failWith "internal: Concurrent: the exit value of a process is not a reference")
@@ -2516,6 +2574,25 @@ jsonBytesCall info cls name key args =
     ("elm/json:Json.Decode.map2", [_, _, _]) | Just c <- lastClass -> callWith "fic_jd_map2" [codeOf c]
     ("elm/json:Json.Decode.decodeValue", [_, _]) | Just c <- lastClass -> Just (run "fic_jd_decode_value" c)
     ("elm/json:Json.Decode.decodeString", [_, _]) | Just c <- lastClass -> Just (run "fic_jd_decode_string" c)
+    -- DOM-d: Browser.Events' decodeEvent: Json.Decode.decodeValue through the live event's snapshot, as a Maybe
+    ("elm/core:Browser.decodeEvent", [_, _]) | Just c <- lastClass ->
+      Just $
+        case ctorsOf info "elm/core:Maybe.Maybe" [TyCon "ref" []] of
+          Just ctors | [jt] <- [ t | (_, t, [_]) <- ctors ], [nt] <- [ t | (_, t, []) <- ctors ] ->
+            do  vs <- atoms info args
+                let fc = abiClass c
+                needObj [fc]
+                w <- fresh "jw"; e <- fresh "je"; r <- fresh "jr"
+                emit ("fic_word " ++ w ++ ";")
+                emit ("fic_ref " ++ e ++ " = fic_bx_decode(" ++ List.intercalate ", " vs ++ ", &" ++ w ++ ");")
+                emit ("fic_ref " ++ r ++ ";")
+                emit ("if (" ++ e ++ " == NULL) {")
+                indented (do { o <- allocObj [fc] jt [w ++ wordSel fc]; emit (r ++ " = " ++ o ++ ";") })
+                emit "} else {"
+                indented (do { emit ("FIC_RC_DROP(" ++ e ++ ");"); nothing <- nullaryOwned nt; emit (r ++ " = " ++ nothing ++ ";") })
+                emit "}"
+                return r
+          _ -> failWith "internal: Browser.Events' decodeEvent needs Maybe"
     -- elm/regex (overlay/FicOverlayRegex.elm): scalars, borrowed strings and vectors; the results are new objects or scalars
     ("author/project:FicOverlayRegex.compile", [_, _]) -> call "fic_re_compile"
     ("author/project:FicOverlayRegex.valid", [_]) -> call "fic_re_valid"

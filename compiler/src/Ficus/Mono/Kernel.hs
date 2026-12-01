@@ -22,6 +22,7 @@ import Ficus.Mono.WasmHost (hostKernels)
 import Ficus.Mono.VDom (vdomKernels, vdomSig)
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.WebMisc (webKernels)
+import Ficus.Mono.BrowserFx (browserFxKernels)
 
 
 -- Ficus, stage (iii) slice 1: the kernel table (decision A2).
@@ -96,6 +97,7 @@ kernelArityTable cid =
     ++ [ (concKernelId n, k) | (n, k, _) <- concKernels ]      -- T1a: Concurrent (Ficus.Mono.Concurrent)
     ++ [ (n, k) | (n, k, _) <- webKernels ]      -- WEB-misc: elm/url, Bytes.getHostEndianness (Ficus.Mono.WebMisc)
     ++ [ (n, k) | (n, k, _) <- hostKernels ]      -- W2b: the host binding of the test-only module (Ficus.Mono.WasmHost)
+    ++ [ (n, k) | (n, k, _) <- browserFxKernels ]      -- DOM-d: elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx)
     ++ [ (n, k) | (n, k, _) <- vdomKernels ]      -- DOM-a: elm/virtual-dom (Ficus.Mono.VDom, runtime/fic_vdom.h)
 
 
@@ -242,6 +244,7 @@ kernelSig cid key =
       ++ [ (concKernelId n, sig) | (n, _, sig) <- concKernels ]
       ++ [ (n, sig) | (n, _, sig) <- webKernels ]
       ++ [ (n, sig) | (n, _, sig) <- hostKernels ]
+      ++ [ (n, sig) | (n, _, sig) <- browserFxKernels ]
       -- elm/json: a function that builds a decoder consumes what it stores (decoders, closures, the constant of succeed and null,
       -- the message of fail, the list of oneOf); running a decoder borrows it and the value; Encode.string returns its argument
       ++ [ ("elm/json:Json.Encode.encode", "sb"), ("elm/json:Json.Encode.string", "o"), ("elm/json:Json.Encode.int", "s"), ("elm/json:Json.Encode.float", "s")

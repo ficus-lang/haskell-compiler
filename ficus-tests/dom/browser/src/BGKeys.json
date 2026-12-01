@@ -1,0 +1,16 @@
+{"until": 400, "events": [
+  [20, "keydown", "#t", {"class": "KeyboardEvent", "init": {"key": "a", "code": "KeyA"}}],
+  [25, "keypress", "#t", {"class": "KeyboardEvent", "init": {"key": "a"}}],
+  [30, "keyup", "#t", {"class": "KeyboardEvent", "init": {"key": "a", "code": "KeyA"}}],
+  [40, "keydown", "document", {"class": "KeyboardEvent", "init": {"key": "Shift", "code": "ShiftLeft", "repeat": true}}],
+  [45, "keypress", "#t", {"class": "KeyboardEvent", "init": {"key": "x"}}],
+  [60, "mousemove", "#log", {"class": "MouseEvent", "init": {"clientX": 5, "clientY": 6}}],
+  [70, "click", "#t", {"class": "MouseEvent"}],
+  [90, "mousemove", "#log", {"class": "MouseEvent", "init": {"clientX": 7, "clientY": 8}}],
+  [95, "mousedown", "#log", {"class": "MouseEvent", "init": {"button": 2}}],
+  [100, "mouseup", "#log", {"class": "MouseEvent"}],
+  [120, "mouseup", "#log", {"class": "MouseEvent"}],
+  [130, "click", "#t", {"class": "MouseEvent"}],
+  [150, "mousemove", "#log", {"class": "MouseEvent", "init": {"clientX": 9, "clientY": 9}}],
+  [170, "keydown", "#t", {"class": "KeyboardEvent", "init": {"key": "Enter", "code": "Enter"}}]
+]}

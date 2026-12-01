@@ -20,6 +20,9 @@ body.innerHTML after init and after every frame that changed it, and the outgoin
   - C: make --output=x.c --rc, gcc ASan+UBSan, FIC_TIME=0 (virtual clock), FIC_DOM_TRACE=1: every update draws (diff and patch
     buffer natively), exit 0, live 0, no sanitizer report.
   elm0193 and Ficus build in separate copies of the project: they must not share elm-stuff (o.dat holds the kernels' text).
+DOM-d: Browser.document and Browser.application (BDoc, BApp: title and location are in every snapshot; links, navigation commands and
+history steps), Browser.Events (BGKeys, BGWin: document and window listeners whose decoders grow the event's snapshot; BGAnim: animation
+frames), and the refusal of Browser.Events in a worker.
 Usage: run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B] [--no-wasm] [-v]
 Prints one line per case and `dom: N cases, F failed`."""
 import argparse, concurrent.futures, os, re, resource, shutil, subprocess, sys, tempfile
@@ -195,7 +198,8 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
 # DOM-b: modules refused in a browser program (Ficus.Mono.BrowserProgram.refusals); DOM-c: main through a function of its own
 # (wrapperErrors). The texts the report must contain.
 REFUSALS = {"RefuseCli": ["uses `Cli.arguments`", "browser program"],
-            "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "not unfolded"]}
+            "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "not unfolded"],
+            "RefuseWorkerEvents": ["uses Browser.Events or Browser.Navigation, which need a page"]}     # DOM-d
 
 
 def run_refusal(name, elm, home, work):

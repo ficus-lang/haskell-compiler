@@ -12,6 +12,9 @@
 // cancelable: true, ...options.init} is dispatched on it; the output gets [ms, "event", type, selector, defaultPrevented, reached],
 // reached: whether it bubbled to the document. A missing element is [ms, "event", type, selector, "missing"]. Every snapshot also
 // lists the value (checked for a checkbox or a radio button) of each input, textarea and select, which innerHTML does not show.
+// DOM-d: "url" (the page's URL, default about:blank) for Browser.application; every snapshot starts with document.title and
+// location.href; a selector "window" or "document" is that object (Browser.Events); options.define gives own properties (a getter
+// such as document.hidden cannot be set); "history": [[ms, n], ...] calls history.go(n) at ms (back and forward buttons).
 // The clock: setTimeout, setInterval, requestAnimationFrame (frames every 16 ms), Date.now and performance.now all read one
 // virtual time; the earliest event runs next (ties: timers before a frame, then in the order they were set). Delays follow node's
 // rule (outside [1, 2^31-1] ms is 1 ms, else truncated), as Elm under node and the C scheduler (runtime/fic_sched.h) do.
@@ -21,7 +24,7 @@ import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { JSDOM } = require(path.join(path.dirname(fileURLToPath(import.meta.url)), "node_modules", "jsdom"));
+const { JSDOM, VirtualConsole } = require(path.join(path.dirname(fileURLToPath(import.meta.url)), "node_modules", "jsdom"));
 
 const [mode, file, third, scriptFile, stopArg] = process.argv.slice(2);
 const script = JSON.parse(fs.readFileSync(scriptFile, "utf8"));
@@ -46,20 +49,26 @@ const install = (g) => {
   if (g.performance) g.performance.now = () => now;
 };
 
-const dom = new JSDOM('<!DOCTYPE html><html><head></head><body><div id="root"></div></body></html>', { runScripts: "outside-only" });
+// DOM-d: a link that an application does not divert (a modifier key, target, download) makes jsdom report that it cannot navigate
+const virtualConsole = new VirtualConsole();
+virtualConsole.sendTo(console, { omitJSDOMErrors: true });
+virtualConsole.on("jsdomError", (e) => { if (!/^Not implemented: navigation/.test(e.message)) console.error(e.stack, e.detail); });
+const dom = new JSDOM('<!DOCTYPE html><html><head></head><body><div id="root"></div></body></html>',
+                      { runScripts: "outside-only", virtualConsole, ...(script.url ? { url: script.url } : {}) });
 const w = dom.window;
 install(w);
 const snaps = [], outs = [];
 const controls = () => [...w.document.querySelectorAll("input, textarea, select")].map((e) => (e.type === "checkbox" || e.type === "radio" ? e.checked : e.value));
 const snap = () => {
-  const h = w.document.body.innerHTML + " " + JSON.stringify(controls());
+  const h = JSON.stringify([w.document.title, w.location.href]) + " " + w.document.body.innerHTML + " " + JSON.stringify(controls());
   if (snaps.length === 0 || snaps[snaps.length - 1][1] !== h) snaps.push([now, h]);
 };
 let reached = 0;
 const fire = (type, selector, opts) => {
-  const el = w.document.querySelector(selector);
+  const el = selector === "window" ? w : selector === "document" ? w.document : w.document.querySelector(selector);
   if (el === null) { outs.push([now, "event", type, selector, "missing"]); return; }
   for (const [k, v] of Object.entries(opts.set || {})) el[k] = v;
+  for (const [k, v] of Object.entries(opts.define || {})) Object.defineProperty(el, k, { value: v, configurable: true });
   const Cls = w[opts.class || "Event"];
   const ev = new Cls(type, { bubbles: true, cancelable: true, ...(opts.init || {}) });
   reached = 0;
@@ -94,6 +103,7 @@ for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push
 snap();
 for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);
 for (const [at, type, selector, opts] of script.events || []) clock.setTimeout(() => fire(type, selector, opts || {}), at);
+for (const [at, n] of script.history || []) clock.setTimeout(() => { w.history.go(n); outs.push([now, "history", n]); }, at);
 
 const until = script.until ?? 2000;
 for (;;) {

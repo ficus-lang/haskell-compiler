@@ -28,9 +28,15 @@
        [0, key, h, id] event, h the Handler's constructor (0 Normal .. 3 Custom) and id its handler id; [0, key, 255] removed
        [1, key, str] style | [2, key, vt, ...] property: vt 0 str, 1 number (two words, a double), 2 bool w, 3 null, 4 JSON str
        [3, key, has, (str)] attribute (has 0: removed) | [4, key, ns, has, (str)] namespaced attribute
-   Frames: fic_browser_start draws once (Elm's makeAnimator draws at init); on WASM a step sets the wish for a frame
-   (fic_wasm_frame_wanted) and the shim's requestAnimationFrame callback calls fic_wasm_frame (Elm's state machine is in the shim);
-   natively every step draws at once (FIC_DOM_TRACE=1 prints a line per frame on stderr).
+   Frames: fic_browser_start draws once (Elm's makeAnimator draws at init); on WASM a step tells the shim at once, as Elm's stepper
+   runs (the import dom_step: 1 a frame wish, 2 a synchronous draw happened; DOM-d: so the animator's requestAnimationFrame comes
+   before those of the step's commands, as in Elm), and the shim's requestAnimationFrame callback calls fic_wasm_frame (Elm's state
+   machine is in the shim); natively every step draws at once (FIC_DOM_TRACE=1 prints a line per frame on stderr).
+   DOM-d (docs/DOM-DESIGN.md section 8): Browser.document and Browser.application. The generated C gives the program's kind
+   (fic_browser_kind_of: 0 sandbox or element, 1 document, 2 application; the shim takes over document.body for 1 and 2), sets the
+   view's title (fic_browser_set_title), which goes to the host after the frame's patches when it changed, and for an application
+   the two URL functions (Elm's key() and the divertHrefToApp listener's send). The page's location is the host's (natively
+   FIC_LOCATION, else http://localhost/, changed by pushUrl and replaceUrl).
    DOM-c (runtime/fic_vdom_event.h, emitted after this file): handler ids and chain ids name objects that the id table keeps alive
    until the shim releases them (as Elm's listeners and eventNode objects keep their handler and taggers); events equal by Elm's
    _VirtualDom_equalEvents (decoders by _Json_equality) keep the listener and its old handler. */
@@ -693,14 +699,87 @@ static fic_ref fic_vdb_virtual(const uint8_t *bytes, const uint32_t *w, size_t *
 
 /* ---- the frames of a browser program ---- */
 static fic_ref fic_browser_view(void);                    /* the generated C: view of the model slot (owned result) */
+static FIC_UNUSED int fic_browser_kind_of(void);          /* DOM-d, the generated C: 0 sandbox or element, 1 document, 2 application */
 static fic_ref fic_browser_curr;                          /* the node drawn last (Elm's currNode) */
-static int fic_browser_wanted, fic_browser_frames;
+static int fic_browser_frames;
 static int fic_browser_sync;                              /* DOM-c: the next step is Elm's stepper with isSync (stopPropagation) */
+static fic_ref fic_browser_title_new, fic_browser_title_last;   /* DOM-d: the title of the view being drawn, and the one set last */
+static FIC_UNUSED void (*fic_browser_url_change_fn)(void);           /* DOM-d, an application: Elm's key() (onUrlChange of the location) */
+static FIC_UNUSED void (*fic_browser_url_request_fn)(fic_ref href);  /* DOM-d, an application: the link's send (onUrlRequest; href consumed) */
+
+/* DOM-d: the view of a document gives its title (consumed) before its body is diffed */
+static FIC_UNUSED void fic_browser_set_title(fic_ref t) {
+  if (fic_browser_title_new != NULL) FIC_RC_DROP(fic_browser_title_new);
+  fic_browser_title_new = t;
+}
 
 #ifdef FIC_WASM_REACTOR
 __attribute__((import_module("ficus"), import_name("dom_patch"))) void fic_host_dom_patch(const uint8_t *p, size_t n);
+__attribute__((import_module("ficus"), import_name("dom_step"))) void fic_host_dom_step(int bits);
+__attribute__((import_module("ficus"), import_name("dom_title"))) void fic_host_dom_title(const char *p, size_t n);
+__attribute__((import_module("ficus"), import_name("nav_href"))) int32_t fic_host_nav_href(char *buf, size_t cap);
 static void fic_browser_host(const uint8_t *p, size_t n, int npatches) { (void)npatches; fic_host_dom_patch(p, n); }
+static void fic_browser_host_title(fic_ref t) { fic_host_dom_title(FIC_STR(t)->data, (size_t)FIC_STR(t)->len); }
+/* the page's location.href (Elm's _Browser_getUrl reads document.location.href) */
+static FIC_UNUSED fic_ref fic_browser_href(void) {
+  char b[512];
+  int32_t n = fic_host_nav_href(b, sizeof b);
+  fic_ref s;
+  if (n < 0) n = 0;
+  if ((size_t)n <= sizeof b) return fic_str_new(b, (int64_t)n);
+  {
+    char *h = (char *)malloc((size_t)n);
+    if (h == NULL) abort();
+    n = fic_host_nav_href(h, (size_t)n);
+    s = fic_str_new(h, (int64_t)(n < 0 ? 0 : n));
+    free(h);
+  }
+  return s;
+}
 #else
+static void fic_browser_host_title(fic_ref t) {
+  const char *e = getenv("FIC_DOM_TRACE");
+  if (e != NULL && e[0] == '1') fprintf(stderr, "dom title: %.*s\n", (int)FIC_STR(t)->len, FIC_STR(t)->data);
+}
+static char *fic_browser_loc;                             /* natively: the page's location (FIC_LOCATION, pushUrl, replaceUrl) */
+static size_t fic_browser_loc_n;
+static void fic_browser_loc_set(const char *p, size_t n) {
+  char *q = (char *)malloc(n + 1);
+  if (q == NULL) abort();
+  memcpy(q, p, n); q[n] = 0;
+  free(fic_browser_loc); fic_browser_loc = q; fic_browser_loc_n = n;
+}
+static void fic_browser_loc_init(void) {
+  const char *e;
+  if (fic_browser_loc != NULL) return;
+  e = getenv("FIC_LOCATION");
+  if (e == NULL || *e == 0) e = "http://localhost/";
+  fic_browser_loc_set(e, strlen(e));
+}
+static FIC_UNUSED fic_ref fic_browser_href(void) { fic_browser_loc_init(); return fic_str_new(fic_browser_loc, (int64_t)fic_browser_loc_n); }
+/* pushUrl and replaceUrl natively: an absolute URL replaces the location, "/x" its path, "?x" and "#x" its query or fragment, anything
+   else the last segment of its path (enough for the tests' URLs; the browser resolves them by the URL standard) */
+static FIC_UNUSED void fic_browser_loc_go(const char *u, size_t n) {
+  const char *b, *s, *e;
+  size_t keep;
+  fic_sb t;
+  fic_browser_loc_init();
+  b = fic_browser_loc;
+  if (memchr(u, ':', n) != NULL) { fic_browser_loc_set(u, n); return; }
+  s = strstr(b, "://"); s = s != NULL ? strchr(s + 3, '/') : NULL;
+  if (s == NULL) s = b + fic_browser_loc_n;               /* the end of the origin */
+  e = b + strcspn(b, "#");
+  if (n > 0 && u[0] == '#') keep = (size_t)(e - b);
+  else if (n > 0 && u[0] == '?') keep = strcspn(b, "?#");
+  else if (n > 0 && u[0] == '/') keep = (size_t)(s - b);
+  else { const char *q = b + strcspn(b, "?#"), *l = q; while (l > s && l[-1] != '/') l--; keep = (size_t)(l - b); }
+  fic_sb_init(&t);
+  fic_sb_putn(&t, b, (int64_t)keep);
+  if (n > 0 && u[0] != '/' && u[0] != '?' && u[0] != '#' && (keep == 0 || b[keep - 1] != '/')) fic_sb_puts(&t, "/");
+  fic_sb_putn(&t, u, (int64_t)n);
+  fic_browser_loc_set(t.p, (size_t)t.n);
+  free(t.p);
+}
 static void fic_browser_host(const uint8_t *p, size_t n, int npatches) {
   const char *t = getenv("FIC_DOM_TRACE");
   (void)p;
@@ -719,6 +798,13 @@ static void fic_browser_draw(void) {
   free(buf);
   FIC_RC_DROP(fic_browser_curr);
   fic_browser_curr = y;
+  if (fic_browser_title_new != NULL) {                    /* DOM-d: Elm's (title !== doc.title) && (document.title = ...) */
+    fic_ref t = fic_browser_title_new;
+    fic_browser_title_new = NULL;
+    if (fic_browser_title_last == NULL || !fic_vdb_streq(fic_browser_title_last, t)) fic_browser_host_title(t);
+    if (fic_browser_title_last != NULL) FIC_RC_DROP(fic_browser_title_last);
+    fic_browser_title_last = t;
+  }
 }
 static FIC_UNUSED void fic_browser_start(void) {
   if (fic_browser_curr == NULL) {                         /* natively: <div></div> */
@@ -729,13 +815,13 @@ static FIC_UNUSED void fic_browser_start(void) {
   fic_browser_draw();
 }
 /* Elm's stepper: isSync (an event with stopPropagation, DOM-c) draws at once and turns a pending frame request into an extra one
-   (bit 2 of fic_wasm_frame_wanted), else the shim asks for a frame (bit 1) */
+   (dom_step 2), else the shim asks for a frame (dom_step 1); the shim hears it at once (DOM-d) */
 static FIC_UNUSED void fic_browser_step(void) {
   int sync = fic_browser_sync;
   fic_browser_sync = 0;
 #ifdef FIC_WASM_REACTOR
-  if (sync) { fic_browser_draw(); fic_browser_wanted |= 2; }
-  else fic_browser_wanted |= 1;
+  if (sync) { fic_browser_draw(); fic_host_dom_step(2); }
+  else fic_host_dom_step(1);
 #else
   (void)sync;
   fic_browser_draw();                                     /* no animation frames natively: every update draws */
@@ -750,6 +836,11 @@ static FIC_UNUSED void fic_browser_stop(void) {
             fic_vdb_kinds[7], fic_vdb_kinds[8], fic_vdb_lazy_hit, fic_vdb_lazy_miss, fic_vdb_moves);
 #endif
   if (fic_browser_curr != NULL) { FIC_RC_DROP(fic_browser_curr); fic_browser_curr = NULL; }
+  if (fic_browser_title_new != NULL) { FIC_RC_DROP(fic_browser_title_new); fic_browser_title_new = NULL; }       /* DOM-d */
+  if (fic_browser_title_last != NULL) { FIC_RC_DROP(fic_browser_title_last); fic_browser_title_last = NULL; }
+#ifndef FIC_WASM_REACTOR
+  free(fic_browser_loc); fic_browser_loc = NULL;
+#endif
   fic_vdev_stop();                                        /* DOM-c: the ids the shim still holds, a pending message */
 }
 
@@ -767,9 +858,20 @@ __attribute__((export_name("fic_wasm_dom_root"))) void fic_wasm_dom_root(const u
   fic_browser_curr = fic_vdb_virtual(p + 4 * nw, w, &i);
   free(w);
 }
-/* what the steps since the last call asked of the shim's animator (Elm's stepper): bit 2 a synchronous draw happened (pending ->
-   extra request), bit 1 an update wants a frame; a synchronous draw always precedes the updates of the same call (DOM-c) */
-__attribute__((export_name("fic_wasm_frame_wanted"))) int fic_wasm_frame_wanted(void) { int r = fic_browser_wanted; fic_browser_wanted = 0; return r; }
+/* DOM-d: the program's kind (0 sandbox or element: the shim's node; 1 document, 2 application: document.body), before fic_wasm_start */
+__attribute__((export_name("fic_wasm_dom_kind"))) int fic_wasm_dom_kind(void) { return fic_browser_kind_of(); }
+double fic_wasm_next(void);
+/* DOM-d, an application: popstate (Elm's key()), and a click on a link that the shim's divertHrefToApp listener took (its href) */
+__attribute__((export_name("fic_wasm_url_change"))) double fic_wasm_url_change(void) {
+  if (fic_browser_url_change_fn != NULL) fic_browser_url_change_fn();
+  fflush(stdout);
+  return fic_wasm_next();
+}
+__attribute__((export_name("fic_wasm_url_request"))) double fic_wasm_url_request(const char *p, size_t n) {
+  if (fic_browser_url_request_fn != NULL) fic_browser_url_request_fn(fic_str_new(p, (int64_t)n));
+  fflush(stdout);
+  return fic_wasm_next();
+}
 /* the animation frame: view, diff, and the patch import */
 __attribute__((export_name("fic_wasm_frame"))) void fic_wasm_frame(void) {
   if (fic_browser_curr == NULL) return;

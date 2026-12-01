@@ -3,6 +3,11 @@
 module Ficus.Mono.BrowserProgram
   ( browserProgramId
   , browserViewId
+  , urlChangeId
+  , urlRequestId
+  , extraFields
+  , extraFieldName
+  , extraOf
   , isBrowserProgram
   , Captured
   , capture
@@ -44,8 +49,37 @@ browserViewId :: String
 browserViewId = "ficus:Browser.view"
 
 
+-- | DOM-d: the overlay's functions that stand for Elm.Kernel.Browser.document and application (their views give the title too)
 isBrowserProgram :: String -> Bool
-isBrowserProgram cid = cid == browserProgramId
+isBrowserProgram cid =
+  cid `elem` [browserProgramId, "author/project:FicOverlayBrowser.browserDocument", "author/project:FicOverlayBrowser.browserApplication"]
+
+
+-- | DOM-d: `ficus:Browser.urlChange c` and `ficus:Browser.urlRequest c` in an application's worker call: c the clone of the field
+-- (`\() -> onUrlChange (current url)`, `\href -> onUrlRequest (...)`, overlay/FicOverlayBrowser.elm)
+urlChangeId, urlRequestId :: String
+urlChangeId = "ficus:Browser.urlChange"
+urlRequestId = "ficus:Browser.urlRequest"
+
+
+-- | the fields of a browser program's record that become clones named in main's worker call, by their kernels (in this order)
+extraFields :: [(String, String)]
+extraFields = [(browserViewId, "view"), (urlChangeId, "urlChange"), (urlRequestId, "urlRequest")]
+
+
+extraFieldName :: String -> String
+extraFieldName k = maybe "view" id (lookup k extraFields)
+
+
+-- | the clone named by kernel k in main's worker call
+extraOf :: String -> Map.Map CloneId MDef -> CloneId -> Maybe MDef
+extraOf k byId root =
+  case Map.lookup root byId >>= mdBody of
+    Just (MExpr _ (MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) args)) ->
+      case [ v | MExpr _ (MCall (MExpr _ (MKernel k' _)) [MExpr _ (MGlobal v)]) <- args, k' == k ] of
+        v : _ -> Map.lookup v byId
+        [] -> Nothing
+    _ -> Nothing
 
 
 -- | (the program function's clone, its parameters with main's arguments)
@@ -93,13 +127,7 @@ simplify e =
 
 -- | the view clone of a browser program
 viewOf :: Map.Map CloneId MDef -> CloneId -> Maybe MDef
-viewOf byId root =
-  case Map.lookup root byId >>= mdBody of
-    Just (MExpr _ (MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) args)) ->
-      case [ v | MExpr _ (MCall (MExpr _ (MKernel k _)) [MExpr _ (MGlobal v)]) <- args, k == browserViewId ] of
-        v : _ -> Map.lookup v byId
-        [] -> Nothing
-    _ -> Nothing
+viewOf = extraOf browserViewId
 
 
 -- | WEB-misc's deferred refusals (docs/WEB-KERNELS-AUDIT.md section 5, WASM-DESIGN section 9): a browser program that uses the
@@ -139,7 +167,7 @@ wrapperErrors done root =
             ++ "where the record may also be a top-level value. A function that wraps Browser.sandbox or Browser.element is not unfolded:"
             ++ " call it in main directly." ]
   where
-    used = List.nub [ u | d <- Map.elems done, u <- ["sandbox", "element"], mdName d == "author/project:FicOverlayBrowser." ++ u ]
+    used = List.nub [ u | d <- Map.elems done, u <- ["sandbox", "element", "document", "application"], mdName d == "author/project:FicOverlayBrowser." ++ u ]
     via =
       case Map.lookup root done >>= mdBody of
         Just (MExpr _ (MCall (MExpr _ (MGlobal p)) _)) | Just pd <- Map.lookup p done, not ("author/project:FicOverlayBrowser." `List.isPrefixOf` mdName pd) ->

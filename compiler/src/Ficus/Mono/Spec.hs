@@ -47,6 +47,7 @@ import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.CliProgram as CliProgram
 import qualified Ficus.Mono.BrowserProgram as Browser
+import qualified Ficus.Mono.BrowserFx as BrowserFx
 import qualified Ficus.Mono.VDom as VDom
 import qualified Ficus.Mono.Io as Io
 import qualified AST.Canonical as Can
@@ -170,7 +171,7 @@ data S =
     , sLeafHomes :: Set.Set String                -- the managers whose `command` or `subscription` the program uses
     , sMapPairs :: Set.Set (Bool, Class, Class)   -- the (Cmd?, a, b) class pairs of the program's `Cmd.map`/`Sub.map`
     , sAppMsg :: Maybe Class                      -- the class of the program's `msg` (set by `specWorker`)
-    , sWorkerFields :: Maybe (SEnv, Can.Expr, Can.Expr, Maybe Can.Expr)   -- (E1 step 3) `update` and `subscriptions` of the worker, cloned by `workerPhase`; (DOM-b) a browser program's `view`
+    , sWorkerFields :: Maybe (SEnv, Can.Expr, Can.Expr, [(String, Can.Expr)])   -- (E1 step 3) `update` and `subscriptions` of the worker, cloned by `workerPhase`; (DOM-b) a browser program's `view`
     , sPorts :: Map.Map String Bool               -- (E2 step 7) the ports of the program (`Module.name`, outgoing?)
     , sMemberTable :: Map.Map (String, MType) CloneId   -- (A3b) the member clones the structural ==/compare helpers call
     , sDerived :: Set.Set (String, MType)         -- (A4b) the exact types whose derived `compare`/`hash` the C helpers generate
@@ -285,7 +286,7 @@ captureBrowser :: CloneId -> SM Browser.Captured
 captureBrowser root =
   do  pending <- gets sWorkerFields
       done <- gets sDone
-      let browser = case pending of { Just (_, _, _, Just _) -> True; _ -> False }
+      let browser = case pending of { Just (_, _, _, _ : _) -> True; _ -> False }
       return (Browser.capture browser root done)
 
 
@@ -1365,6 +1366,9 @@ specExpr se (A.At region e) =
           bs <- forM branches (\(c, b) -> (,) <$> specExpr se c <*> specExpr se b)
           f <- specExpr se final
           return (MExpr cls (MIf bs f))
+    -- DOM-d: Browser.Events' `let info = Elm.Kernel.Browser.visibilityInfo () in .. info.change .. info.hidden ..`: the kernel's type
+    -- is free, so `info` is let-polymorphic and each access a record of one field; the accesses are the strings (Ficus.Mono.BrowserFx)
+    Can.Let (Can.Def _ [] rhs) body | BrowserFx.isVisibilityInfo rhs -> specExpr se body
     Can.Let def body -> specLet se [def] False body
     Can.LetRec defs body -> specLet se defs True body
     Can.LetDestruct (A.At _ Can.PAnything) x body ->
@@ -1395,6 +1399,8 @@ specExpr se (A.At region e) =
                   -- every field replaced: the old record is only evaluated (it may have an effect)
                   return (if length news == length names then MExpr cls (MSeq r'' rec) else MExpr (mRep r'') (MLetVal tmp r'' rec))
             _ -> unsupported "a record update on an extensible record (row polymorphism: slice 5)" region
+    Can.Access (A.At _ (Can.VarLocal n)) (A.At _ fld)
+      | Just v <- BrowserFx.visibilityField (seDid se) (N.toChars n) (N.toChars fld) -> return (MExpr CRef (MLit (LString v)))
     Can.Access r@(A.At rregion r') (A.At _ fld) ->
       do  cls <- exprClass se region e
           r'' <- specExpr se r
@@ -1451,6 +1457,8 @@ specExpr se (A.At region e) =
               return unitLit
     -- DOM-a: `text = Elm.Kernel.VirtualDom.text` (a kernel used as a value: a constant or a partial application, Ficus.Mono.VDom)
     Can.VarKernel home _ | String.toChars (Module.kernelToString home) == "VirtualDom" -> specRef se region e
+    -- DOM-d: `Elm.Kernel.Browser.doc` and `window` as values (overlay definitions, Ficus.Mono.BrowserFx)
+    Can.VarKernel home _ | String.toChars (Module.kernelToString home) == "Browser" -> specRef se region e
     Can.VarKernel home name -> unsupported ("the kernel function Elm.Kernel." ++ String.toChars (Module.kernelToString home) ++ "." ++ N.toChars name ++ " (it has no Elm body; the runtime table is Ficus.Mono.Kernel)") region
     _ -> unsupported ("expression " ++ Recorder.exprKind e) region
 
@@ -1837,6 +1845,12 @@ resolve se region e =
     Can.VarDebug _ n _ -> foreignOrTop ("elm/core:Debug." ++ N.toChars n)
     -- `Elm.Kernel.Basics.log x` written directly in an elm/core body (logBase): a kernel function without variables
     Can.VarKernel home _ | String.toChars (Module.kernelToString home) == Derive.kernelHome -> return RNone    -- A4a: reported by spec
+    -- DOM-d: Browser.Events' decodeEvent, keyed by the class of its message (the C generator builds the Maybe; Ficus.Mono.BrowserFx)
+    Can.VarKernel home name | String.toChars (Module.kernelToString home) == "Browser", N.toChars name == "decodeEvent" ->
+      case nodeType se (Recorder.exprKey region e) >>= peelFun 2 >>= (typeArg . snd) of
+        Just m -> do  c <- classOfTy se m
+                      return (RKernel BrowserFx.decodeEventId (Key [ByClass (boxed c)]) 2)
+        Nothing -> report ("internal: no message type for Elm.Kernel.Browser.decodeEvent at " ++ regionText region) >> return RNone
     Can.VarKernel home name ->
       let kmod = String.toChars (Module.kernelToString home)
       in case [ (cid, a) | cid <- directKernelIds kmod (N.toChars name), Just a <- [kernelArity cid] ] of
@@ -2193,11 +2207,11 @@ workerPhase mainId =
         Just (se, u, sb, view) ->
           do  uc <- workerFn se "update" 2 u
               sc <- workerFn se "subscriptions" 1 sb
-              -- DOM-b: a browser program's view, named by the kernel Browser.browserViewId (Ficus.Mono.BrowserProgram)
-              vcall <- case view of
-                         Nothing -> return []
-                         Just v -> do  vc <- workerFn se "view" 1 v
-                                       return [MExpr CRef (MCall (MExpr CRef (MKernel Browser.browserViewId (Key []))) [MExpr CRef (MGlobal vc)])]
+              -- DOM-b: a browser program's view, named by the kernel Browser.browserViewId (Ficus.Mono.BrowserProgram); DOM-d: and an
+              -- application's two URL functions, each by its kernel
+              vcall <- mapM (\(k, v) -> do  vc <- workerFn se (Browser.extraFieldName k) 1 v
+                                            return (MExpr CRef (MCall (MExpr CRef (MKernel k (Key []))) [MExpr CRef (MGlobal vc)])))
+                            view
               drain
               clones <- gets sClones
               case Map.lookup (CKey mainId Nothing (Key [])) clones of
@@ -2336,7 +2350,7 @@ specWorker se region fregion f args =
                           Can.VarTopLevel h n -> Browser.isBrowserProgram (moduleChars h ++ "." ++ N.toChars n)
                           Can.VarForeign h n _ -> Browser.isBrowserProgram (moduleChars h ++ "." ++ N.toChars n)
                           _ -> False
-              view = if browser then case [ x | (k, x) <- Map.toList fields, N.toChars k == "view" ] of { [v] -> Just v; _ -> Nothing } else Nothing
+              view = if browser then [ (kid, x) | (kid, name) <- Browser.extraFields, (k, x) <- Map.toList fields, N.toChars k == name ] else []
           cls <- exprClass se region call
           -- E1 step 2: the class of the program's `msg` (`Program flags model msg`), the key of the effect managers
           case fmap strip (nodeType se (Recorder.exprKey region call)) of

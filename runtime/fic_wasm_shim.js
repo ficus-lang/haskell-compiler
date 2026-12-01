@@ -70,7 +70,18 @@ export async function init(options = {}) {
   const env = Object.entries(options.env || {}).map(([k, v]) => k + "=" + v);
   const enc = new TextEncoder(), dec = new TextDecoder();
   let ex = null, dead = false, timer = null, timerAt = 0, pending = null;
-  const dom = options.node != null ? ficDom(options.node) : null;      // DOM-b
+  // DOM-d: the page (document and window), the title Elm keeps, Browser.Events' listeners and frame requests, the live global event
+  let page = null, win = null, title = null, live = null;
+  const globals = new Map(), rafs = new Map(), tries = new Map();
+  const trieOf = (type) => { let t = tries.get(type); if (t === undefined) tries.set(type, (t = dom.newTrie())); return t; };
+  // DOM-d: Elm's divertHrefToApp listener of an application's links: Internal or External is decided by the program (onUrlRequest)
+  const divertHrefToApp = (domNode) => (event) => {
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button < 1 && !domNode.target && !domNode.hasAttribute("download")) {
+      event.preventDefault();
+      if (!dead) withText(domNode.href, (q, m) => call(() => ex.fic_wasm_url_request(q, m)));
+    }
+  };
+  let dom = null;                                                 // DOM-b (DOM-d: made once the program's kind is known)
   const mem = () => new DataView(ex.memory.buffer);
   const bytes = (p, n) => new Uint8Array(ex.memory.buffer, p, n);
   const cstr = (p) => { const b = new Uint8Array(ex.memory.buffer); let e = p; while (b[e]) e++; return dec.decode(b.subarray(p, e)); };
@@ -161,6 +172,73 @@ export async function init(options = {}) {
       inFlight.delete(token);
       ctrl.abort();
     },
+    // DOM-d: Elm's stepper, as it runs (1 a frame wish, 2 a synchronous draw happened), so the animator's frame request comes before
+    // those of the step's commands, as in Elm
+    dom_step(bits) {
+      if (bits & 2) { if (animState === 1) animState = 2; }
+      else stepped();
+    },
+    // DOM-d: a document's title after the frame's patches: Elm's (title !== doc.title) && (document.title = title = doc.title)
+    dom_title(p, n) {
+      const t = dec.decode(bytes(p, n));
+      if (t !== title) page.title = title = t;
+    },
+    // DOM-d: location.href into buf (at most cap bytes); the result is its length in bytes
+    nav_href(buf, cap) {
+      const b = enc.encode(page.location.href);
+      if (b.length <= cap) bytes(buf, b.length).set(b);
+      return b.length;
+    },
+    // DOM-d: Browser.Navigation as _Browser_pushUrl, replaceUrl, go, load, reload (the program sends onUrlChange itself after 0 to 2)
+    nav(op, p, n) {
+      const url = dec.decode(bytes(p, n)), hist = win.history;
+      if (op === 0) hist.pushState({}, "", url);
+      else if (op === 1) hist.replaceState({}, "", url);
+      else if (op === 2) { const k = +url; if (k) hist.go(k); }
+      else if (op === 3) { try { win.location = url; } catch (err) { page.location.reload(false); } }
+      else page.location.reload(op === 5);
+    },
+    // DOM-d: Browser.Events' listeners (_Browser_on: passive, on the document (0) or the window (1)); the event's snapshot (DOM-c's
+    // partial objects, the trie of its type) goes to fic_wasm_global_event, and stays live for dom_more while the program runs it
+    dom_listen(target, p, n, token) {
+      const name = dec.decode(bytes(p, n)), node = target === 1 ? win : page;
+      const handler = (event) => {
+        if (dead) return;
+        const trie = trieOf(event.type), prev = live;
+        live = { event, trie };
+        try { withText(dom.snapshot(event, trie), (q, m) => call(() => ex.fic_wasm_global_event(token, q, m))); }
+        finally { live = prev; }
+      };
+      globals.set(token, { node, name, handler });
+      node.addEventListener(name, handler, { passive: true });
+    },
+    dom_unlisten(token) {
+      const g = globals.get(token);
+      if (g === undefined) return;
+      globals.delete(token);
+      g.node.removeEventListener(g.name, g.handler);
+    },
+    // DOM-d: the live event's snapshot grown by the misses (JSON) of a decoder; its bytes at *outp (fic_wasm_alloc'd), else -1
+    dom_more(token, p, n, outp) {
+      if (live === null) return -1;
+      let grew = false;
+      for (const m of JSON.parse(dec.decode(bytes(p, n)))) grew = dom.addPath(live.trie, m) || grew;
+      if (!grew) return -1;
+      const b = enc.encode(dom.snapshot(live.event, live.trie)), q = ex.fic_wasm_alloc(b.length);
+      bytes(q, b.length).set(b);
+      mem().setUint32(outp, q, true);
+      return b.length;
+    },
+    // DOM-d: _Browser_rAF: the next animation frame resumes the request with Date.now()
+    dom_raf(token) {
+      rafs.set(token, raf(() => { rafs.delete(token); if (!dead) call(() => ex.fic_wasm_raf(token, Date.now())); }));
+    },
+    dom_raf_cancel(token) {
+      const id = rafs.get(token);
+      if (id === undefined) return;
+      rafs.delete(token);
+      caf(id);
+    },
     // DOM-b: a frame's patches (copied out of the memory first)
     dom_patch(p, n) {
       if (dom === null) throw new Error("a browser program needs the option node (the element it takes over)");
@@ -186,6 +264,16 @@ export async function init(options = {}) {
   const instance = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: wasiImports, ficus });
   ex = instance.exports;
   if (ex._initialize) ex._initialize();
+  // DOM-d: a document or an application (fic_wasm_dom_kind 1, 2) takes over document.body (options.document, else the node's
+  // document, else the global one); an element its node
+  const kind = ex.fic_wasm_dom_kind ? ex.fic_wasm_dom_kind() : 0;
+  page = options.document || (options.node != null ? options.node.ownerDocument : typeof document !== "undefined" ? document : null);
+  win = page ? page.defaultView : null;
+  if (kind >= 1) {
+    if (page === null) throw new Error("a Browser.document or Browser.application program needs a document (the option document)");
+    title = page.title;
+    dom = ficDom(page.body, kind === 2 ? divertHrefToApp : null);
+  } else if (options.node != null) dom = ficDom(options.node);
 
   // every call into the program: the result is the next deadline (a delay in ms), -1 for none, -2 for a failure
   const call = (f) => {
@@ -198,16 +286,12 @@ export async function init(options = {}) {
     const at = r >= 0 ? performance.now() + r : Infinity;
     if (timer !== null && !(r >= 0 && timerAt <= at)) { clearTimeout(timer); timer = null; }
     if (r >= 0 && timer === null) { timer = setTimeout(tick, r); timerAt = at; }
-    if (!dead && ex.fic_wasm_frame_wanted) {                       // DOM-b; DOM-c: bit 2 a synchronous draw, bit 1 a frame wish
-      const fw = ex.fic_wasm_frame_wanted();
-      if ((fw & 2) && animState === 1) animState = 2;
-      if (fw & 1) stepped();
-    }
     if (pending !== null) { const e = pending; pending = null; throw e; }
     return failure;
   };
   // DOM-b: Elm's _Browser_makeAnimator (states 0 no request, 1 pending, 2 extra request); the first draw is the program's own
   const raf = typeof requestAnimationFrame !== "undefined" ? requestAnimationFrame : (callback) => setTimeout(callback, 1000 / 60);
+  const caf = typeof cancelAnimationFrame !== "undefined" ? cancelAnimationFrame : (id) => clearTimeout(id);
   let animState = 0;
   const updateIfNeeded = () => {
     if (dead) return;
@@ -348,12 +432,10 @@ export async function init(options = {}) {
   // grows by the decoders' misses (a trie per event type, kept for the next events) until a round has none; the text is copied
   // into the memory right after the allocation, before any other call
   if (dom !== null && ex.fic_wasm_event_decode) {
-    const tries = new Map();
     dom.connect({
       decode(hid, event) {
         if (dead || !hid) return 0;
-        let trie = tries.get(event.type);
-        if (trie === undefined) tries.set(event.type, (trie = dom.newTrie()));
+        const trie = trieOf(event.type);
         for (let round = 0; round < 64; round++) {
           const b = enc.encode(dom.snapshot(event, trie)), p = ex.fic_wasm_alloc(b.length);
           bytes(p, b.length).set(b);
@@ -379,6 +461,8 @@ export async function init(options = {}) {
       release(id) { if (!dead) ex.fic_wasm_event_release(id); },
     });
   }
+  // DOM-d: an application's popstate listener (Elm's setup: key(), onUrlChange of the location)
+  if (kind === 2) win.addEventListener("popstate", () => { if (!dead) call(() => ex.fic_wasm_url_change()); });
   if (dom !== null && ex.fic_wasm_dom_root) {                      // DOM-b: _VirtualDom_virtualize of the node
     const b = dom.virtualRoot(), p = ex.fic_wasm_alloc(b.length);
     bytes(p, b.length).set(b);
