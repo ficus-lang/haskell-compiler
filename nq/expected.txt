@@ -1,9 +1,7 @@
 # nq/run.sh: by-design failure lines. "STEP LINE": a log line of gate step STEP equal to LINE does not fail the step,
 # though it reports N failures, N differ or N DIFF. Any other such line still does.
-# e1p-identity: E2Ports and E2PortsIn, --rc and --no-rc (E3a: programs with ports get runtime/fic_ports.h; gates.sh line 4)
-e1p-identity e1p_identity: 8 failures
 # e2review: the info rows are not gates (docs/E2-REVIEW.md)
 e2review e2_review: gates all ok; targets not run; info: 3 differ
-# GATES-speed part 5: by-design exit status 1 (the counts above, and typed's one VERDICT_DIFF of 568/12/1)
-e1p-identity --- exit status 1 (e1p_identity.py)
+# GATES-speed part 5: by-design exit status 1 (typed's one VERDICT_DIFF of 568/12/1). GATES-speed2: e1p-identity's 8 failures are gone
+# (part 1 against the merge base, parts 2 and 3 against the same binary with the split off)
 typed --- exit status 1 (typed_check.py)
