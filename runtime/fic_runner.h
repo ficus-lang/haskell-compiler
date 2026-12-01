@@ -4,7 +4,8 @@
  * Emitted after runtime/fic_ports.h, only in a program that has flags or an outgoing port named `exit` (Ficus.Mono.Io), with
  * runtime/fic_io.h (argv, the stop of the scheduler, the exit code).
  *
- *   1. flags: FIC_FLAGS / FIC_FLAGS_FILE as before (fic_flags_env); with neither, the JSON list of argv[1..] (invalid UTF-8 becomes
+ *   1. flags: FIC_FLAGS / FIC_FLAGS_FILE as before (fic_flags_env); with neither, FIC_NO_FLAGS=1 makes them absent (undefined, as
+ *      Elm's init() without flags); otherwise the JSON list of argv[1..] (`[]` with no argument; invalid UTF-8 becomes
  *      U+FFFD, as node decodes its argv). `()` flags accept anything, so a program that does not read them is not affected.
  *   3. `port exit : Int -> Cmd msg`: a value sent on it is not printed; it ends the program as Cli.exit does: stdout is flushed, the
  *      scheduler runs nothing more (the rest of the turn included), the teardown is the one of a natural end, the exit code is the
@@ -31,14 +32,16 @@ static size_t fic_runner_utf8_at(const unsigned char *p, size_t n, size_t *bad) 
   return need;
 }
 
-/* the flags of the runner: FIC_FLAGS / FIC_FLAGS_FILE, else argv[1..] as a JSON list of strings */
+/* the flags of the runner: FIC_FLAGS / FIC_FLAGS_FILE, else absent with FIC_NO_FLAGS=1, else argv[1..] as a JSON list of strings */
 static FIC_UNUSED fic_hv fic_runner_flags(void) {
   const char *t = getenv("FIC_FLAGS"), *f = getenv("FIC_FLAGS_FILE");
   size_t cap = 3, n = 0, k, bad;
   int i;
   char *buf;
   fic_hv v;
+  const char *nf = getenv("FIC_NO_FLAGS");
   if ((t != NULL && *t != 0) || (f != NULL && *f != 0)) return fic_flags_env();
+  if (nf != NULL && strcmp(nf, "1") == 0) return fic_flags_env();     /* absent flags (undefined): fic_flags_env with neither set */
   for (i = 1; i < fic_io_argc; i++) cap += 6 * strlen(fic_io_argv[i]) + 3;     /* \u00XX is 6 bytes for 1; U+FFFD 3 for at least 1 */
   buf = (char *)malloc(cap);
   if (buf == NULL) { fputs("out of memory\n", stderr); exit(1); }

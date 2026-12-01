@@ -10,7 +10,7 @@ const [, , file, ...args] = process.argv;
 console.warn = () => {};
 const mod = require(path.resolve(file));
 const name = process.env.ELMRUN_MODULE || Object.keys(mod.Elm)[0];
-const app = mod.Elm[name].init({ flags: args });
+const app = mod.Elm[name].init(process.env.FIC_NO_FLAGS === '1' ? undefined : { flags: args });     // FIC_NO_FLAGS=1: absent flags, as the C runner
 for (const port of Object.keys(app.ports || {})) {
   const p = app.ports[port];
   if (!p.subscribe) continue;

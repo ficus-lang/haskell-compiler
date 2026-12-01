@@ -94,6 +94,8 @@ and the two stay differentially equal. Which values of the same `Cmd.batch` come
 as on any other port. The runner code is `runtime/fic_runner.h`, applied only to programs with flags or an outgoing `exit` port
 (a worker with `List String` flags, such as dx0's Hello, therefore gets argv as flags and its C changes); the harness is
 `ficus-tests/io/elmrun.js` (not `ref/run.js`).
+**Amendment (30 Nov, fix/iob-e3, decided):** item 1 stays (no argument and no `FIC_FLAGS` gives `[]`); `FIC_NO_FLAGS=1`, checked
+after `FIC_FLAGS`/`FIC_FLAGS_FILE`, gives absent flags (`undefined`, Elm's `init()` without flags) on C, in `fic_io.js` and in `elmrun.js`.
 
 **Note (30 Nov, IO-b): elm0193 starves ports under a perpetual `Task.perform`.** A worker whose every `update` returns
 `Cmd.batch [ Task.perform ..., port ... ]` without end never delivers a port value on node: no output at all, and an `exit`
