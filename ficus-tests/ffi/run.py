@@ -17,7 +17,7 @@ Each case is cases/<id>/ with its modules (Main.fic, ...) and a case.json (optio
 The man-* cases (FFI-a2: the "ficus" object of the manifest, the link of `make --output=NAME` / `run`, `<c>.ffi.json`, the
 round trip of `install`, the GMP trial on gcc and tcc) are tables in manifest.py.
 """
-import argparse, json, os, shutil, subprocess, sys, tempfile
+import argparse, json, os, resource, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,10 +32,12 @@ CC = os.environ.get("CC", "gcc")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
 
 
-def setup(src, dst):
+def setup(src, dst, deps=()):
     os.makedirs(dst)
     shutil.copytree(src, os.path.join(dst, "src"), ignore=shutil.ignore_patterns("case.json", "*.md", "expected.out", "expected.err"))
-    json.dump(attach.elm_json([]), open(os.path.join(dst, "elm.json"), "w"))
+    ej = attach.elm_json(list(deps))     # FFI-b: "deps" of case.json (a direct dependency is not also indirect)
+    for name in ej["dependencies"]["direct"]: ej["dependencies"]["indirect"].pop(name, None)
+    json.dump(ej, open(os.path.join(dst, "elm.json"), "w"))
 
 
 def main_file(d):
@@ -74,7 +76,7 @@ def one(cid, elm, verbose):
     env = dict(os.environ, ELM_HOME=home)
     res = []
     try:
-        d = os.path.join(work, "p"); setup(src, d)
+        d = os.path.join(work, "p"); setup(src, d, spec.get("deps", ()))
         main = main_file(d)
         if kind == "elm-same":
             _, ours = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
@@ -117,7 +119,9 @@ def one(cid, elm, verbose):
                 if b.returncode != 0: failed = b.stderr[-800:]; break
             if failed: res.append("%s CC-FAIL %s" % (mode, failed)); continue
             renv = dict(os.environ, ASAN_OPTIONS="detect_leaks=0") if want_exit != 0 else None
-            r = subprocess.run([exe], capture_output=True, text=True, timeout=120, env=renv)
+            # FFI-b: --no-rc never frees (an update copies): cap its address space so a runaway case fails, not the machine
+            cap = (lambda: resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))) if mode == "--no-rc" else None
+            r = subprocess.run([exe], capture_output=True, text=True, timeout=120, env=renv, preexec_fn=cap)
             bad = []
             if r.returncode != want_exit: bad.append("exit %d (expected %d)" % (r.returncode, want_exit))
             if r.stdout != exp: bad.append("OUTPUT DIFFERS")
@@ -128,21 +132,70 @@ def one(cid, elm, verbose):
                 res.append("%s %s\n--- got\n%s--- stderr\n%s" % (mode, ", ".join(bad) or "ran", r.stdout, r.stderr[-800:]) + ("--- expected\n" + exp if bad else ""))
             else:
                 res.append("%s ok" % mode)
+        if WASM: res += wasm_runs(d, main, elm, env, exp, spec, want_exit)
         return res
     finally:
         if not os.environ.get("KEEP"): shutil.rmtree(work, ignore_errors=True)
         else: print("kept", work)
 
 
+# FFI-b: every run case also built with make --target=wasm (the fixture compiled into the module through the "c-ffi" settings of
+# the manifest, as a user's shims are) and run under wasmtime: stdout, exit code and stderr as natively (the live count is native only)
+WASM = bool(os.environ.get("WASI_SDK_PATH")) and shutil.which(os.environ.get("WASMTIME", "wasmtime")) is not None
+
+
+def wasm_runs(d, main, elm, env, exp, spec, want_exit):
+    os.makedirs(os.path.join(d, "c"), exist_ok=True)
+    shutil.copy(FIXTURE, os.path.join(d, "c", "fixture.c"))
+    ej = json.load(open(os.path.join(d, "elm.json")))
+    ej["ficus"] = {"c-ffi": {"sources": ["c/fixture.c"], "include-dirs": [os.path.abspath(RT)]}}
+    json.dump(ej, open(os.path.join(d, "elm.json"), "w"))
+    res = []
+    for mode in ("--no-rc", "--rc"):
+        rc, out = attach.run([elm, "make", main, "--target=wasm", "--output=xw.wasm", mode], d, env, limit=300)
+        if rc != 0: res.append("wasm %s COMPILE-FAIL:\n%s" % (mode, out.strip()[-1500:])); continue
+        r = subprocess.run([os.environ.get("WASMTIME", "wasmtime"), "run", "xw.wasm"], cwd=d, capture_output=True, text=True, timeout=300)
+        bad = []
+        if r.returncode != want_exit: bad.append("exit %d (expected %d)" % (r.returncode, want_exit))
+        if r.stdout != exp: bad.append("OUTPUT DIFFERS")
+        if "stderr" in spec and spec["stderr"] not in r.stderr: bad.append("stderr lacks %r" % spec["stderr"])
+        res.append("wasm %s %s" % (mode, ", ".join(bad) + "\n--- got\n" + r.stdout[-600:] + "--- stderr\n" + r.stderr[-600:] if bad else "ok"))
+    return res
+
+
+# FFI-b review: runtime/fic_ffi.h and runtime/fic_ports_api.h share `enum fic_el` under one guard, so a shim may include them in
+# either order (the fixture includes fic_ffi.h first; this case compiles both orders, C99, warnings as errors)
+HEADER_ORDER = "ffib-header-order"
+
+
+def header_order():
+    res = []
+    with tempfile.TemporaryDirectory() as d:
+        for first, second in (("fic_ports_api.h", "fic_ffi.h"), ("fic_ffi.h", "fic_ports_api.h")):
+            src = os.path.join(d, "order.c")
+            with open(src, "w") as f:
+                f.write('#include "%s"\n#include "%s"\n' % (first, second)
+                        + "int use(void) { void *p; return fic_ffi_vector_alloc(FIC_EL_U8, 0, &p) != 0"
+                        + " && fic_hv_vector_alloc(FIC_EL_F64, 0, &p) != 0; }\n")
+            r = subprocess.run([CC, "-std=c99", "-pedantic", "-Wall", "-Wextra", "-Werror", "-I", RT, "-c", src, "-o",
+                                os.path.join(d, "order.o")], capture_output=True, text=True)
+            res.append("%s then %s: %s" % (first, second, "ok" if r.returncode == 0 else "FAILED\n" + r.stderr.strip()))
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficFA1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
     ap.add_argument("-j", type=int, default=4, help="parallel cases (at most 4 with --rc builds)")
+    ap.add_argument("--no-wasm", action="store_true", help="FFI-b: leave out the --target=wasm runs")
     a = ap.parse_args()
-    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES)
+    global WASM
+    if a.no_wasm: WASM = False
+    print("wasm runs: %s" % ("on (wasmtime)" if WASM else "off (WASI_SDK_PATH or wasmtime missing, or --no-wasm)"))
+    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES) + [HEADER_ORDER]
     elm = os.path.abspath(a.elm)
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
-        results = list(ex.map(lambda c: (c, one(c, elm, a.v)), ids))
+        results = list(ex.map(lambda c: (c, header_order() if c == HEADER_ORDER else one(c, elm, a.v)), ids))
     bad = []
     for cid, res in results:
         print("==", cid)

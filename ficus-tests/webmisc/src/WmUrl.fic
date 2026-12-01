@@ -1,0 +1,98 @@
+module WmUrl exposing (main)
+
+{-| WEB-misc: Url.percentEncode and Url.percentDecode (encodeURIComponent, decodeURIComponent; Nothing where JavaScript throws). -}
+
+import Url
+
+
+encodeCases : List String
+encodeCases =
+    [ ""
+    , "plain"
+    , "a b&c=d/e?f#g+h;i,j:k@l$m"
+    , "-_.!~*'()"
+    , "AZaz09"
+    , "[]{}|\\^`\"<>%"
+    , "\t\n\u{0000}\u{007F}"
+    , "héllo"
+    , "€ 𝄞 😀"
+    , "日本語のテキスト"
+    , "\u{0080}\u{07FF}\u{0800}\u{FFFD}\u{10000}\u{10FFFF}"
+    ]
+
+
+decodeCases : List String
+decodeCases =
+    [ ""
+    , "plain"
+    , "a%20b"
+    , "%41%42%43"
+    , "%e2%82%ac"
+    , "%E2%82%AC"
+    , "%C3%A9t%C3%A9"
+    , "%F0%9F%98%80"
+    , "%F4%8F%BF%BF"
+    , "%25"
+    , "%2541"
+    , "%%41"
+    , "%"
+    , "%4"
+    , "a%2"
+    , "%G1"
+    , "%4G"
+    , "%E2%82"
+    , "%E2%82%41"
+    , "%E2%82%"
+    , "%C0%80"
+    , "%C1%BF"
+    , "%E0%80%80"
+    , "%F0%80%80%80"
+    , "%ED%A0%80"
+    , "%ED%BF%BF"
+    , "%ED%9F%BF"
+    , "%F4%90%80%80"
+    , "%F5%80%80%80"
+    , "%80"
+    , "%BF"
+    , "%FF"
+    , "%FE"
+    , "%F8%88%80%80%80"
+    , "€ raw é"
+    , "+ stays +"
+    , "%2B%2F%3F%23%26"
+    , "%00"
+    ]
+
+
+show : String -> Maybe String -> String
+show input result =
+    case result of
+        Just s ->
+            input ++ " -> Just " ++ s ++ " (chars " ++ String.fromInt (List.length (String.toList s)) ++ ")"
+
+        Nothing ->
+            input ++ " -> Nothing"
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( logAll, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+logAll : ()
+logAll =
+    let
+        enc =
+            List.map (\s -> Debug.log "encode" (Url.percentEncode s)) encodeCases
+
+        dec =
+            List.map (\s -> Debug.log "decode" (show s (Url.percentDecode s))) decodeCases
+
+        trip =
+            List.map (\s -> Debug.log "roundtrip" (Url.percentDecode (Url.percentEncode s) == Just s)) encodeCases
+    in
+    Debug.log "counts" ( List.length enc, List.length dec, List.length trip ) |> (\_ -> ())

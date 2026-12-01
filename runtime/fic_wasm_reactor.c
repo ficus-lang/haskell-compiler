@@ -15,6 +15,7 @@
  * Re-entrancy (E3 D12): fic_wasm_send from inside an outgoing callback runs nested, as Elm's send does; fic_wasm_tick and
  * fic_wasm_start from inside any export are refused (FIC_E_INVALID).
  */
+#define FIC_WASM_REACTOR 1                 /* WEB-misc: Time.here and getZoneName ask the host (Ficus.Mono.WebMisc.patchZone) */
 /* W2b: two more renames, again without changing the program's text (runtime/fic_wasm_host.h):
  *   - fic_sched_bind_async, the entry of the bindings that wait (Process.sleep; kill and Concurrent cancel through it with NULL):
  *     its calls go to fic_wasm_bind_async, which takes the host bindings and passes the others on; its declaration and definition keep

@@ -1,0 +1,17 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Int16 exposing (Int16)
+
+extern "fx_noset" noset : Int -> ( Int, String )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (Tuple.second (noset 2)) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

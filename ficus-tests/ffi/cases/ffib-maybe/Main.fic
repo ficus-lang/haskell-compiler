@@ -1,0 +1,48 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Int32 exposing (Int32)
+import Word64 exposing (Word64)
+import Float32 exposing (Float32)
+
+extern "fx_safediv" safeDiv : Int -> Int -> Maybe Int
+extern "fx_find" find : String -> Char -> Maybe String
+extern "fx_halves" halves : Vector Float32 -> Maybe (Vector Float32)
+extern "fx_isodd" isOdd : Int -> Maybe Bool
+extern "fx_word" word : Int -> Maybe Word64
+extern "fx_sloppy" sloppy : Int -> Maybe (Vector Int32)
+
+
+f32s : List Float -> Vector Float32
+f32s xs =
+    Vector.fromList (List.map Float32.fromFloat xs)
+
+
+showV : Vector Float32 -> String
+showV v =
+    String.join "," (List.map (\x -> String.fromFloat (Float32.toFloat x)) (Vector.toList v))
+
+
+lines : List String
+lines =
+    [ Debug.toString (safeDiv 7 2) ++ " " ++ Debug.toString (safeDiv 7 0)
+    , Debug.toString (find "key=value" '=') ++ " " ++ Debug.toString (find "abc" 'z') ++ " " ++ Debug.toString (find "" 'a')
+    , Maybe.map showV (halves (f32s [ 1, 2, 0.5, 0.25 ])) |> Maybe.withDefault "Nothing"
+    , Maybe.map showV (halves (f32s [ 1, 2, 3 ])) |> Maybe.withDefault "Nothing"
+    , Maybe.map showV (halves Vector.empty) |> Maybe.withDefault "Nothing"
+    , Debug.toString (isOdd 3) ++ " " ++ Debug.toString (isOdd 4) ++ " " ++ Debug.toString (isOdd -1)
+    , Maybe.map Word64.toString (word 5) |> Maybe.withDefault "Nothing"
+    , Maybe.map Word64.toString (word -5) |> Maybe.withDefault "Nothing"
+    , Debug.toString (Maybe.map Vector.length (sloppy 1000))
+    , List.filterMap (safeDiv 100) [ 0, 3, 0, 7 ] |> List.map String.fromInt |> String.join ","
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

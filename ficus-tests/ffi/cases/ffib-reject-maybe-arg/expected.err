@@ -1,0 +1,1 @@
+the type `Maybe Int` cannot cross the C FFI as an argument: a Maybe is only a result

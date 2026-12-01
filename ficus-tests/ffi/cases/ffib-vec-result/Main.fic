@@ -1,0 +1,61 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Int8 exposing (Int8)
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Word8 exposing (Word8)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Float32 exposing (Float32)
+
+extern "fx_vmk_i8" mkI8 : Int -> Vector Int8
+extern "fx_vmk_i16" mkI16 : Int -> Vector Int16
+extern "fx_vmk_i32" mkI32 : Int -> Vector Int32
+extern "fx_vmk_i64" mkI64 : Int -> Vector Int
+extern "fx_vmk_u8" mkU8 : Int -> Vector Word8
+extern "fx_vmk_u16" mkU16 : Int -> Vector Word16
+extern "fx_vmk_u32" mkU32 : Int -> Vector Word32
+extern "fx_vmk_u64" mkU64 : Int -> Vector Word64
+extern "fx_vmk_f32" mkF32 : Int -> Vector Float32
+extern "fx_vmk_f64" mkF64 : Int -> Vector Float
+
+
+show : (a -> String) -> Vector a -> String
+show f v =
+    String.fromInt (Vector.length v) ++ " [" ++ String.join "," (List.map f (Vector.toList v)) ++ "]"
+
+
+lines : Int -> List String
+lines n =
+    [ show Int8.toString (mkI8 n)
+    , show Int16.toString (mkI16 n)
+    , show Int32.toString (mkI32 n)
+    , show String.fromInt (mkI64 n)
+    , show Word8.toString (mkU8 n)
+    , show Word16.toString (mkU16 n)
+    , show Word32.toString (mkU32 n)
+    , show Word64.toString (mkU64 n)
+    , show (\x -> String.fromFloat (Float32.toFloat x)) (mkF32 n)
+    , show String.fromFloat (mkF64 n)
+    ]
+
+
+all : List String
+all =
+    let
+        -- the result is unique: these updates are in place
+        v = mkU8 4 |> Vector.set 0 (Word8.fromInt 7) |> Vector.push (Word8.fromInt 300)
+    in
+    lines 5 ++ lines 0 ++ [ show Word8.toString v, show Int16.toString (Vector.append (mkI16 2) (mkI16 3)) ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" all) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

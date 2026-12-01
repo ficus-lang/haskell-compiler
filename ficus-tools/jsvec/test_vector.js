@@ -10,8 +10,10 @@
 //     against the copying model, on vectors built by the kind's kernels and by the `any` kernels (the fallback of every typed kernel),
 //     capacity growth by push and append, sort of numbers as _Utils_cmp orders them (NaN, -0).
 //  8. (JS-c4) the family cut: long runs of set, swap, push and append (kind any and each typed kind) keeping every version; before any
-//     read, the handles an early version reaches through its links stay within one family (max(64, n) stores); then every version
-//     reads its own content (the copying model), the old ones first.
+//     read, the handles an early version reaches through its links stay within one family (c0 + 1, c0 = _FicVec_budget); then every
+//     version reads its own content (the copying model), the old ones first, and (JS-c5) after those reads every version reaches at
+//     most 2 * c0 + 1 handles. The constructed worst case (c0 - 1 stores, a read of the first version, c0 - 1 more stores from it)
+//     reaches exactly 2 * c0 - 1, at 4096 elements (budget by bytes: 64 for u8, 512 for f64 and any).
 // Prints one line per section and a summary; exit 1 on a failure.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), cp = require('child_process'), os = require('os');
@@ -141,6 +143,7 @@ function familyCut(kd) {
   const n = 100, start = Array.from({ length: n }, (_, q) => q % 50);
   let v = call(T.fromList, start.reduceRight((t, x) => ctx._List_Cons(kd === 'u64' ? BigInt(x) : x, t), ctx._List_Nil));
   const versions = [v], models = [start.slice()];
+  let cmax = v.c;      // the largest family budget of the run (push and append grow the capacity, so later families may get more)
   const val = (s) => kd === 'u64' ? BigInt(s % 50) : s % 50;
   for (let s = 0; s < 3000; s++) {
     const m = models[models.length - 1].slice(), op = s % 10;
@@ -148,18 +151,40 @@ function familyCut(kd) {
     else if (op < 8) { const i = (s * 13) % m.length, j = (s * 29) % m.length; v = call(T.swap, i, j, v); const t = m[i]; m[i] = m[j]; m[j] = t; }
     else if (op === 8) { v = call(T.push, val(s), v); m.push(s % 50); }
     else { const w = call(T.slice, 0, 3, v); v = call(T.append, v, w); m.push(...m.slice(0, 3)); }
-    versions.push(v); models.push(m);
+    versions.push(v); models.push(m); cmax = Math.max(cmax, v.c);
   }
   // what the first version keeps alive: the handles reachable from it through `p` (no read yet, so no reroot reversed a link)
-  let reach = 0;
-  for (let h = versions[0]; h !== null && reach < 100000; h = h.p) { reach++; }
-  const bound = Math.max(64, n) + 2;
+  const c0 = ctx._FicVec_budget(versions[0].k, { length: n });    // fromList: capacity n
+  let reach = reachOf(versions[0]);
+  const bound = c0 + 2;
   if (reach > bound) { fail('family cut ' + (kd || 'any') + ': the first version reaches ' + reach + ' handles (bound ' + bound + ')'); }
   for (let q = 0; q < versions.length; q++) {
     const got = toArr(versions[q]).map(Number);
     if (!same(got, models[q])) { fail('family cut ' + (kd || 'any') + ': version ' + q); break; }
   }
-  return reach;
+  // (JS-c5) after the reads (reroots reversed links): every version within 2 * cmax + 1
+  let after = 0;
+  for (const h of versions) { after = Math.max(after, reachOf(h)); }
+  if (after > 2 * cmax + 1) { fail('family cut ' + (kd || 'any') + ': after reads a version reaches ' + after + ' handles (bound ' + (2 * cmax + 1) + ')'); }
+  // (JS-c5) the reviewer's construction: c0 - 1 sets, read the first version, c0 - 1 sets from it
+  const big = 4096, val0 = kd === 'u64' ? 0n : 0;
+  let w = call(T.repeat, big, val0);
+  const cw = w.c, first = w;
+  for (let q = 1; q < cw; q++) { w = call(T.set, q, kd === 'u64' ? 1n : 1, w); }
+  const end1 = w;
+  call(T.get, 0, first);
+  let w2 = first;
+  for (let q = 1; q < cw; q++) { w2 = call(T.set, q, kd === 'u64' ? 2n : 2, w2); }
+  const built = reachOf(end1);
+  if (built > 2 * cw) { fail('family cut ' + (kd || 'any') + ': constructed path ' + built + ' handles (bound ' + (2 * cw) + ')'); }
+  if (Number(toArr(end1)[cw - 1]) !== 1 || Number(toArr(w2)[cw - 1]) !== 2 || Number(toArr(first)[1]) !== 0) { fail('family cut ' + (kd || 'any') + ': constructed contents'); }
+  return [reach, after, built, cw, cmax];
+}
+
+function reachOf(v) {
+  let r = 0;
+  for (let h = v; h !== null && r < 1000000; h = h.p) { r++; }
+  return r;
 }
 
 // 3. CALLBACKS THAT UPDATE THE SAME FAMILY
@@ -319,6 +344,8 @@ const nc = sortTrace(); console.log('sort trace vs fic_sort.h: ' + nc + ' cases'
 for (const kd of Object.keys(KINDS)) { for (let s = 1; s <= Math.max(1, seeds >> 2); s++) { typedOps(kd, s, steps); } }
 console.log('typed kinds: ' + Object.keys(KINDS).length + ' kinds x ' + Math.max(1, seeds >> 2) + ' seeds x ' + steps + ' steps');
 const reaches = [null, ...Object.keys(KINDS)].map(familyCut);
-console.log('family cut: 10 kinds x 3000 stores, the first version reaches at most ' + Math.max(...reaches) + ' handles');
+console.log('family cut: 10 kinds x 3000 stores, the first version reaches at most ' + Math.max(...reaches.map((r) => r[0])) +
+            ' handles before reads, ' + Math.max(...reaches.map((r) => r[1])) + ' after (bound 2 * ' + Math.max(...reaches.map((r) => r[4])) + ' + 1); constructed (4096 elements) ' +
+            reaches.map((r, q) => (q ? Object.keys(KINDS)[q - 1] : 'any') + ' ' + r[2] + '/' + (2 * r[3])).join(', '));
 console.log(failures === 0 ? 'test_vector: PASS' : 'test_vector: FAIL (' + failures + ')');
 process.exit(failures === 0 ? 0 : 1);

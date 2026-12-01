@@ -1,7 +1,7 @@
 # WEB kernels audit
 
 30 Nov 2026. Read only, from ficus ddb3f73c. This note lists what the C path (and so the WASM path) lacks to run Elm web programs,
-so that the WEB and DOM slices can be sized. Nothing was changed.
+so that the WEB and DOM slices can be sized. Nothing was changed. Section 5 (added by WEB-misc) records its results.
 
 ## Method
 
@@ -102,6 +102,27 @@ A browser program has no blocking call: every wait has to return to the shim's e
 
 Everything else (Debug.log to the console, `Process.sleep` and `Time.every` through the deadline protocol, `Random`, json, regex,
 parser, bytes) works on WASM in a browser once W2 is in.
+
+## 5. WEB-misc results (feat/web-misc, part A)
+
+- `Url.percentEncode`, `percentDecode`: runtime/fic_url.h (Ficus.Mono.WebMisc), encodeURIComponent and decodeURIComponent on UTF-8;
+  `Nothing` where JavaScript throws (a `%` without two hex digits, a stray continuation or a lead byte above 4, a bad continuation,
+  overlong forms, surrogates, above U+10FFFF). JavaScript's throw on a lone surrogate cannot happen: Ficus strings are valid UTF-8 (L9).
+- `Bytes.getHostEndianness`: a binding that succeeds at once (as Elm's: the process yields), LE on x86_64 and wasm32; the binding kind
+  is added to fic_sched.h by a text patch only in programs that use it.
+- `Time.here`, `getZoneName` already read the host zone natively (TZ, else /etc/localtime). Decision on the name: C returns the IANA
+  name unchanged: TZ without a leading `:` (a path loses its prefix up to `zoneinfo/`), else the target of /etc/localtime after
+  `zoneinfo/`, else `UTC`; `Etc/UTC` is `UTC` as under node. Node 21.5 (the Elm reference) gives ICU's legacy names for 145 renamed
+  zones (`Europe/Kyiv` is `Europe/Kiev`, `Asia/Kolkata` is `Asia/Calcutta`), Firefox gives IANA names, and a path in TZ gives
+  `undefined` under node. The name is host data, so it is not compared byte for byte; the tests use only zones whose names agree under
+  node. The new name function is a text patch of fic_sched.h in programs that call getZoneName (E2Time's C changes by that hunk).
+- `--debug`: refused with `--output=NAME.c` (the Elm Debugger exists only for JavaScript and HTML output); for an executable, `.wasm`
+  and `.mjs` it stays `-O0 -g` (DX0); `.html` and `.js` keep Elm's debug mode.
+- Refusing FileSystem, Cli and stdin in a browser program is not done: the compiler does not know a browser `main` on C or WASM yet
+  (there are no Browser kernels; such a program stops at the first missing kernel). It needs the program kind from `main`
+  (`Browser.element` and the others, DOM-b) before the check can be written.
+- Found on the way (Elm, not changed): elm0193 emits the literal `"\u{FFFF}"` as the broken pair `\uD7FF\uDFFF` (code points from
+  U+FFFF up are split into surrogates), so `Url.percentEncode "\u{FFFF}"` throws a URIError under Elm.
 
 ## Summary
 

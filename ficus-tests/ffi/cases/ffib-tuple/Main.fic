@@ -1,0 +1,51 @@
+module Main exposing (main)
+
+import Platform
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Word16 exposing (Word16)
+import Float32 exposing (Float32)
+
+extern "fx_divmod" divmod : Int -> Int -> ( Int, Int )
+extern "fx_split" split : String -> ( String, Bool, Char )
+extern "fx_stats" stats : Vector Float -> ( Float, Float32, Vector Float )
+extern "fx_bytes2" bytes2 : Int -> ( Vector Word16, Word8 )
+
+
+boolS : Bool -> String
+boolS b =
+    if b then
+        "True"
+
+    else
+        "False"
+
+
+lines : List String
+lines =
+    let
+        ( q, r ) = divmod 47 5
+        ( h, e, c ) = split "héllo"
+        ( h2, e2, c2 ) = split ""
+        ( mean, lo, sq ) = stats (Vector.fromList [ 1.5, -2, 4 ])
+        ( mean0, lo0, sq0 ) = stats Vector.empty
+        ( ws, w ) = bytes2 3
+    in
+    [ String.fromInt q ++ " " ++ String.fromInt r
+    , Debug.toString (divmod -7 2)
+    , h ++ " " ++ boolS e ++ " " ++ String.fromInt (Char.toCode c)
+    , "[" ++ h2 ++ "] " ++ boolS e2 ++ " " ++ String.fromInt (Char.toCode c2)
+    , String.fromFloat mean ++ " " ++ String.fromFloat (Float32.toFloat lo) ++ " " ++ String.join "," (List.map String.fromFloat (Vector.toList sq))
+    , String.fromFloat mean0 ++ " " ++ String.fromFloat (Float32.toFloat lo0) ++ " " ++ String.fromInt (Vector.length sq0)
+    , String.join "," (List.map Word16.toString (Vector.toList ws)) ++ " " ++ Word8.toString w
+    , List.map (\k -> Tuple.second (divmod 100 k)) [ 3, 7, 0 ] |> List.map String.fromInt |> String.join ","
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
