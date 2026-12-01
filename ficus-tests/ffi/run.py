@@ -79,7 +79,9 @@ def one(cid, elm, verbose):
         if kind == "elm-same":
             _, ours = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
             r = os.path.join(work, "r"); setup(src, r)
-            _, ref = attach.run([os.path.join(ROOT, "bin", "elm0193"), "make", main, "--output=x.js"], r, env, limit=300)
+            # GATES-speed: elm0193 in a home of its own (it shares the 0.19.3 artifact store with the Ficus compiler otherwise)
+            rhome = os.path.join(work, "home-ref"); mkhome.make(rhome)
+            _, ref = attach.run([os.path.join(ROOT, "bin", "elm0193"), "make", main, "--output=x.js"], r, dict(env, ELM_HOME=rhome), limit=300)
             # FFI-e1: "hint": the ELM-STRICT hint line follows Elm's report (an `extern` is Ficus syntax); it is checked, then removed
             hint = "Hint: This is Ficus syntax; rename the file to .fic"
             if spec.get("hint"):

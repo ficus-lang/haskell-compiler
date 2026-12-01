@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "attach"))
 import jsd1, jsd2, jsd3                                                     # noqa: E402
 sys.path.insert(0, os.path.join(HERE, ".."))
 import ficsource                                                         # noqa: E402  (fix/elm-strict)
+import workerhome                                                       # noqa: E402  GATES-speed: one ELM_HOME per worker thread
 from run import root                                                        # noqa: E402
 
 ATTACH = os.path.join(HERE, "..", "attach")
@@ -102,14 +103,16 @@ def main():
     shutil.copytree(os.path.join(root(), "elm-home-difftest", "0.19.3"), os.path.join(home, "0.19.3"), copy_function=shutil.copy2)
     progs = programs(a.only)
     tot = {"same": 0, "jsonly": 0, "dict": 0, "diff": 0, "traced": 0}
+    wh = workerhome.Homes(home)
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
-            for name, same, jsonly, dicts, diffs in ex.map(lambda p: check(p, elm, home, tmp), progs):
+            for name, same, jsonly, dicts, diffs in ex.map(lambda p: wh.wrap(check)(p, elm, home, tmp), progs):
                 tot["same"] += same; tot["jsonly"] += jsonly; tot["dict"] += dicts; tot["diff"] += len(diffs)
                 if same or jsonly or dicts or diffs: tot["traced"] += 1
                 print("%-6s %s  same %d, js-only %d, dict %d%s" % ("DIFF" if diffs else "ok", name, same, jsonly, dicts,
                                                                   "".join("\n         " + d for d in diffs)), flush=True)
     finally:
+        wh.cleanup()
         shutil.rmtree(tmp, ignore_errors=True)
     print("resolve_check: %d programs (%d with JavaScript choices), %d choices equal to C, %d js-only, %d dict, %d differ"
           % (len(progs), tot["traced"], tot["same"], tot["jsonly"], tot["dict"], tot["diff"]))

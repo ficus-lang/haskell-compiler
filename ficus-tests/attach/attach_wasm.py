@@ -16,6 +16,7 @@ import argparse, concurrent.futures as cf, json, os, re, shutil, signal, subproc
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import attach   # noqa: E402  (CASES, main_file, elm_json, run, mkhome)
+import workerhome  # noqa: E402  GATES-speed: one ELM_HOME per worker thread
 import gatecache   # noqa: E402  GATES-speed: the link of the program is keyed by the shim clang of gatecache.wasi_shim; a hit skips it and the run
 CACHED = gatecache.Counter()
 SHIM = None        # the shim SDK directory (main), None when the cache is off
@@ -112,16 +113,18 @@ def main():
         want = a.only.split(","); ids = [i for i in ids if i in want]
     home = tempfile.mkdtemp(prefix="attachw-home-", dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
     attach.mkhome.make(home)
+    wh = workerhome.Homes(home)
     counts = {"SAME": 0, "KNOWN": 0, "FAIL": 0}; failed = []
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
-            futs = {i: ex.submit(one, i, elm, home) for i in ids}
+            futs = {i: ex.submit(wh.wrap(one), i, elm, home) for i in ids}
             for i in ids:
                 st, detail = futs[i].result()
                 counts[st] += 1
                 if st == "FAIL": failed.append(i)
                 print("%-6s %-30s %s" % (st, i, detail), flush=True)
     finally:
+        wh.cleanup()
         shutil.rmtree(home, ignore_errors=True)
     tail = "attach-wasm: %d programs, %d same, %d known" % (len(ids), counts["SAME"], counts["KNOWN"])
     print(tail + (", %d failed: %s" % (counts["FAIL"], ", ".join(failed[:10])) if failed else ", all same or known") + CACHED.suffix())

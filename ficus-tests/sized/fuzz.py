@@ -6,6 +6,8 @@ Exit status 1 when any seed differs (the program and both outputs of the first f
 import argparse, concurrent.futures as cf, json, os, random, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.append(os.path.dirname(HERE))
+import workerhome   # noqa: E402  GATES-speed: one ELM_HOME per worker thread
 from sizedmodel import *
 
 def root():
@@ -271,9 +273,10 @@ def main():
     home = tempfile.mkdtemp(prefix="szfuzz-home-", dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
     shutil.copytree(os.path.join(ROOT, "elm-home-difftest", "0.19.3"), os.path.join(home, "0.19.3"), copy_function=shutil.copy2)
     fails = 0
+    wh = workerhome.Homes(home)
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
-            futs = [ex.submit(run_seed, s, elm, home, a.cc, a.keep) for s in range(a.first, a.first + a.seeds)]
+            futs = [ex.submit(wh.wrap(run_seed), s, elm, home, a.cc, a.keep) for s in range(a.first, a.first + a.seeds)]
             for f in futs:
                 seed, err, work = f.result()
                 if err: fails += 1; print("seed %d: %s\n  kept: %s" % (seed, err, work)); 
@@ -281,6 +284,7 @@ def main():
                     if not a.keep: shutil.rmtree(work, ignore_errors=True)
         print("%d seeds, %d differ" % (a.seeds, fails))
     finally:
+        wh.cleanup()
         shutil.rmtree(home, ignore_errors=True)
     sys.exit(1 if fails else 0)
 

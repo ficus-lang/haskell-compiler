@@ -33,6 +33,7 @@ import jsd1                                                              # noqa:
 import jsd2                                                              # noqa: E402  (JS-d2 cases, jsc/jsd2.py)
 import jsd3                                                              # noqa: E402  (JS-d3 cases, jsc/jsd3.py)
 import jsb                                                               # noqa: E402  (JS-b cases, jsc/jsb.py)
+import workerhome                                                       # noqa: E402  GATES-speed: one ELM_HOME per worker thread
 
 RUNJS = os.path.join(TESTS, "effects2", "ref", "run.js")
 JSA_TYPES = ["Int8", "Int16", "Int32", "Word8", "Word16", "Word32", "Float32"]
@@ -252,14 +253,16 @@ def main():
     home = os.path.join(tmp, "home")
     shutil.copytree(os.path.join(root(), "elm-home-difftest", "0.19.3"), os.path.join(home, "0.19.3"), copy_function=shutil.copy2)
     counts = {}
+    wh = workerhome.Homes(home)
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
-            futs = [ex.submit(jsb.SPECIAL[n] if n in jsb.SPECIAL else run_case, n, mk, elm, home, tmp, a.keep) for n, mk in cases]
+            futs = [ex.submit(wh.wrap(jsb.SPECIAL[n] if n in jsb.SPECIAL else run_case), n, mk, elm, home, tmp, a.keep) for n, mk in cases]
             for f in futs:
                 name, status, note = f.result()
                 counts[status] = counts.get(status, 0) + 1
                 print("%-12s %s%s" % (status, name, ("  " + note) if note else ""), flush=True)
     finally:
+        wh.cleanup()
         if not a.keep: shutil.rmtree(home, ignore_errors=True)
     bad = sum(counts.get(k, 0) for k in ("DIFF", "JS-REFUSED", "C-REFUSED"))
     print("jsc: %d cases, %d same, %d known, %d differ, %d js-refused, %d c-refused"

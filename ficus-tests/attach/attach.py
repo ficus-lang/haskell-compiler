@@ -36,6 +36,7 @@ RT = os.path.join(ROOT, "targets", "c")
 RC_SAN = False
 sys.path.insert(0, HERE)
 import mkhome
+import workerhome   # GATES-speed: one ELM_HOME per worker thread
 import gatecache       # GATES-speed: passes of the JS run, the C builds and runs and the --rc ASan run, keyed by content
 CACHED = gatecache.Counter()
 C_FLAGS = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off", "-O2"]
@@ -198,9 +199,10 @@ def main():
     home = tempfile.mkdtemp(prefix="attach-home-")
     mkhome.make(home)
     bad = 0; failed = []
+    wh = workerhome.Homes(home)
     try:
         with cf.ThreadPoolExecutor(a.j) as ex:
-            futs = {i: ex.submit(one, i, elm, home, table[i]) for i in ids}
+            futs = {i: ex.submit(wh.wrap(one), i, elm, home, table[i]) for i in ids}
             for i in ids:
                 got, ok, out = futs[i].result()
                 print("%-5s %-28s expected %s %-14s got %s %s" % ("ok" if ok else "FAIL", i, table[i][0], table[i][1], got[0], got[1]))
@@ -210,6 +212,7 @@ def main():
                 if a.print_reports and table[i][0].startswith("REJECT"):
                     print("      " + first_paragraph(out).replace("\n", "\n      "))
     finally:
+        wh.cleanup()
         if not KEEP: shutil.rmtree(home, ignore_errors=True)
         else: print("KEEP=1: %s kept" % home)
     # the names of the differing cases on the summary line (nq shows only the tail of the output)

@@ -93,6 +93,15 @@ on fib, acc, e1p/H1Helper and on vec, reuse with --sample 0.05). Finding: the co
 one home four compiles took 1.9 s against 2.6 s serial; with a reflink copy each, 0.9 s. Every other `-j` harness that
 shares one home (attach -j 2, typed --jobs 2, ...) is limited the same way: a candidate for later.
 
+### 4a. One ELM_HOME per worker in every parallel harness (`ficus-tests/workerhome.py`)
+
+`workerhome.Homes(home)` gives each worker thread a reflink copy of the harness's home the first time it asks
+(`wh.wrap(fn)` swaps the home argument; `WORKERHOME=0` turns it off). Used by attach, attach-wasm, jsc, jsc-resolve,
+attach_js, sized-fuzz and typed. ffi and io already make a home per case; their `elm-same` cases (and io's elm0193
+build) now give elm0193 a home of its own instead of the one the Ficus compiler just wrote 0.19.3 artifacts into, the
+likely cause of the one ffi-elm-module flake under nq (its text was not in the log; not reproduced). Measured: 40 attach
+cases, -j 4, no cache: 33 s with one home, 16 s with one per worker.
+
 ## 5. Verdicts against the expected counts (`ficus-tests/gateverdict.py`)
 
 nq/run.sh calls `ficus-tests/gateverdict.py` (of the worktree, else of its own repository; the old awk when neither has it).
