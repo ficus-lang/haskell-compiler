@@ -125,6 +125,18 @@ export async function init(options = {}) {
   const inFlight = new Map();                                     // token -> its AbortController (host bindings not yet answered)
   const errorText = (e) => (e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e));
   const ficus = {
+    // WEB-misc: Time.here and getZoneName (Ficus.Mono.WebMisc.patchZone) as Elm's kernels read them: the offset now in minutes east
+    // of UTC at offP (int32), the name of Intl's timeZone into buf (at most cap bytes); the result is the name's length in bytes,
+    // -1 when Intl throws or gives no string (Elm's catch: Offset)
+    host_zone(offP, buf, cap) {
+      mem().setInt32(offP, -(new Date()).getTimezoneOffset(), true);
+      let name;
+      try { name = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return -1; }
+      if (typeof name !== "string") return -1;
+      const b = enc.encode(name);
+      if (cap > 0) bytes(buf, Math.min(cap, b.length)).set(b.subarray(0, Math.min(cap, b.length)));
+      return b.length;
+    },
     host_start(kp, kn, rp, rn, token) {
       const kind = dec.decode(bytes(kp, kn)), req = dec.decode(bytes(rp, rn));
       const ctrl = new AbortController();

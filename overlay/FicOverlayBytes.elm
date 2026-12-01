@@ -5,6 +5,7 @@ module FicOverlayBytes exposing
     , signedInt8, signedInt16, signedInt32, unsignedInt8, unsignedInt16, unsignedInt32, float32, float64
     , bytes, string
     , map, map2, map3, map4, map5, andThen, succeed, fail, loop
+    , getHostEndianness, hostEndianness
     )
 
 {-| Ficus: `Bytes.Decode` of elm/bytes without exceptions. In Elm a read beyond the end of the bytes and `fail` throw a JavaScript
@@ -20,6 +21,7 @@ in Ficus.Mono.Kernel, runtime/fic_bytes.h), their bodies are never compiled to C
 
 import Bytes exposing (Bytes, Endianness(..))
 import Bytes.Decode exposing (Decoder, Step(..))
+import Task exposing (Task)
 
 
 
@@ -295,3 +297,29 @@ loopHelp state callback bites offset =
 
             Done result ->
                 ( newOffset, result )
+
+
+
+-- HOST ENDIANNESS (WEB-misc)
+
+
+{-| `Bytes.getHostEndianness`: in Elm a binding whose callback succeeds at once (Ficus.Mono.WebMisc)
+-}
+getHostEndianness : Task x Endianness
+getHostEndianness =
+    Task.map
+        (\n ->
+            if n == 0 then
+                LE
+
+            else
+                BE
+        )
+        (hostEndianness ())
+
+
+{-| kernel: 0 on a little-endian host, 1 on a big-endian one
+-}
+hostEndianness : () -> Task x Int
+hostEndianness u =
+    hostEndianness u

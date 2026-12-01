@@ -214,6 +214,7 @@ executable ficus
         Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram
         Ficus.Mono.Io
+        Ficus.Mono.WebMisc
         Ficus.JsElab
         Ficus.JsEqCheck
         Ficus.ResolveTrace
