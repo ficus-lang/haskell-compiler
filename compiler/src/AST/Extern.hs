@@ -51,6 +51,7 @@ isExternRef prefix name =
 symbolOf :: Module.Kernel -> N.Name -> Maybe String
 symbolOf home n =
   case N.toChars n of
+    '#' : '!' : '?' : sym | S.toChars (Module.kernelToString home) == kernelHome -> Just sym     -- FFI-e2: extern task async
     '#' : '!' : sym | S.toChars (Module.kernelToString home) == kernelHome -> Just sym
     '#' : sym | S.toChars (Module.kernelToString home) == kernelHome -> Just sym
     _ -> Nothing

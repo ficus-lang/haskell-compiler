@@ -1979,7 +1979,7 @@ resolve se region e =
                     then
                       case ExternTask.signature what mt of
                         Left why -> report why >> return RNone
-                        Right (ExternTask.TaskSig as _ _) -> return (RKernel (ExternTask.calleeId (length as) sym) (Key [ByType mt]) (length as))
+                        Right (ExternTask.TaskSig as _ _) -> return (RKernel (ExternTask.calleeId (length as) (maybe sym id (ExternTask.taskSymbol def))) (Key [ByType mt]) (length as))     -- FFI-e2: `?` kept
                     else
                       case FfiMap.signature what mt of
                         Left why -> report why >> return RNone

@@ -126,10 +126,13 @@ getCorePackages =
 
 -- G43: a build to C that may use a core package keeps its caches in `elm-stuff/<version>-ficus-core`, so that a later build to
 -- JavaScript in the same project never reads artifacts that contain the core package (Root.getStuff). Set by Make.run.
+-- FIX-stuff: every other Ficus build (JS, WASM, C without core packages, and the other commands) uses
+-- `elm-stuff/<version>-ficus`: Elm 0.19.x's own `elm-stuff/<version>` is never read or written, because Ficus's artifacts
+-- (o.dat holds kernel text) made elm0193 emit broken JavaScript.
 {-# NOINLINE stuffSuffixRef #-}
 stuffSuffixRef :: IORef String
 stuffSuffixRef =
-  unsafePerformIO (newIORef "")
+  unsafePerformIO (newIORef "-ficus")
 
 
 setStuffSuffix :: String -> IO ()

@@ -1,0 +1,36 @@
+module Main exposing (main)
+
+-- FFI-e2: a shim completes its token twice: the first completion resumes the process, the second ends the program (debug builds).
+
+import Platform
+import Task exposing (Task)
+
+
+extern task async "fx_a_twice" twice : Int -> Task Never Int
+
+
+type Msg
+    = Got Int
+
+
+init : Cmd Msg
+init =
+    Task.perform Got (twice 1)
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

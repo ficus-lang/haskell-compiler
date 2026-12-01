@@ -1,0 +1,52 @@
+module Main exposing (main)
+
+-- FFI-e2: Process.kill of a process that waits in an extern task: the extern's cancel runs once (fx_t_cancels), the process never
+-- continues; a completion of the cancelled token from a host thread afterwards (fx_t_late) is ignored (FIC_STATS: ignored 1).
+
+import Platform
+import Process
+import Task exposing (Task)
+
+
+extern task async "fx_a_hold" hold : Int -> Task Never Int
+extern task "fx_t_cancels" cancels : Task Never Int
+extern task "fx_t_late" late : Task Never ()
+
+
+type Msg
+    = Cancels String Int
+
+
+run : Task Never Int
+run =
+    Process.spawn (hold 1 |> Task.map (Debug.log "never"))
+        |> Task.andThen (\pid -> Process.sleep 5 |> Task.andThen (\_ -> Process.kill pid))
+        |> Task.andThen (\_ -> cancels)
+
+
+after : Task Never Int
+after =
+    Process.sleep 20 |> Task.andThen (\_ -> late) |> Task.andThen (\_ -> Process.sleep 5) |> Task.andThen (\_ -> cancels)
+
+
+init : Cmd Msg
+init =
+    Cmd.batch [ Task.perform (Cancels "kill") run, Task.perform (Cancels "late") after ]
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

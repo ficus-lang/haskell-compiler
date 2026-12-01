@@ -1,0 +1,44 @@
+module Main exposing (main)
+
+-- FFI-e2: 1000 extern tasks pending at once (one process each); the 1000th start makes one host thread that completes them all, the
+-- last first, with i * i. The sum and the count are checked at the end.
+
+import Platform
+import Task exposing (Task)
+
+
+extern task async "fx_a_many" many : Int -> Int -> Task Never Int
+
+
+type Msg
+    = Got Int
+
+
+init : Cmd Msg
+init =
+    Cmd.batch (List.map (\i -> Task.perform Got (many i 1000)) (List.range 1 1000))
+
+
+update : Msg -> ( Int, Int ) -> ( ( Int, Int ), Cmd Msg )
+update (Got v) ( n, s ) =
+    let
+        next =
+            ( n + 1, s + v )
+
+        _ =
+            if n + 1 == 1000 then
+                Debug.log "done" next
+
+            else
+                next
+    in
+    ( next, Cmd.none )
+
+
+main : Program () ( Int, Int ) Msg
+main =
+    Platform.worker
+        { init = \_ -> ( ( 0, 0 ), init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

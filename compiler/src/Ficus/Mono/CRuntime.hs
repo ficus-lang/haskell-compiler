@@ -21,6 +21,7 @@ module Ficus.Mono.CRuntime
   , ffiRuntime
   , ffiVecRuntime
   , ffiTaskRuntime
+  , ffiAsyncRuntime
   , ffiTaskPortsRuntime
   )
   where
@@ -165,6 +166,12 @@ ffiVecRuntime =
 ffiTaskRuntime :: String
 ffiTaskRuntime =
   $(embedFiles [ "runtime/fic_ffi_task.h" ])
+
+
+-- FFI-e2: the support of asynchronous extern tasks (Ficus.Mono.ExternAsync): tokens, the thread safe post, completion
+ffiAsyncRuntime :: String
+ffiAsyncRuntime =
+  $(embedFiles [ "runtime/fic_ffi_async.h" ])
 
 
 ffiTaskPortsRuntime :: String

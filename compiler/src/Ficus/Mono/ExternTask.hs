@@ -3,7 +3,9 @@
 module Ficus.Mono.ExternTask
   ( TaskSig(..)
   , isTaskDef
+  , taskSymbol
   , signature
+  , slotC, slotMk, argFrom, outC, outInit, outWord, isRef
   , calleeId
   , parseCalleeId
   , helperText
@@ -11,6 +13,7 @@ module Ficus.Mono.ExternTask
   , marker
   , runtimeBefore
   , runtimeAfter
+  , runtimeAfterWith
   )
   where
 
@@ -59,6 +62,15 @@ isTaskDef def =
     Can.TypedDef _ _ [] (A.At _ (Can.VarKernel home n)) _ | Just _ <- AstTask.taskSymbolOf home n -> True
     Can.Def _ [] (A.At _ (Can.VarKernel home n)) | Just _ <- AstTask.taskSymbolOf home n -> True
     _ -> False
+
+
+-- | FFI-e2: the symbol of an extern task as its kernel id keeps it: `?sym` for `extern task async` (Ficus.Mono.ExternAsync)
+taskSymbol :: Can.Def -> Maybe String
+taskSymbol def =
+  case def of
+    Can.TypedDef _ _ [] (A.At _ (Can.VarKernel home n)) _ -> AstTask.taskSymbolOf home n
+    Can.Def _ [] (A.At _ (Can.VarKernel home n)) -> AstTask.taskSymbolOf home n
+    _ -> Nothing
 
 
 -- | the signature of an extern task at its (monomorphic) type, or why the type is not one
@@ -262,6 +274,11 @@ runtimeBefore body usesPorts
 
 -- | after the ports runtime: the support of extern tasks, and with ports the checked host entries
 runtimeAfter :: String -> Bool -> String
-runtimeAfter body usesPorts
-  | marker `List.isInfixOf` body = ffiTaskRuntime ++ "\n" ++ (if usesPorts then ffiTaskPortsRuntime ++ "\n" else "")
+runtimeAfter = runtimeAfterWith ""
+
+
+-- | the same with a text between runtime/fic_ffi_task.h and the checked host entries (FFI-e2: Ficus.Mono.ExternAsync.runtimeMid)
+runtimeAfterWith :: String -> String -> Bool -> String
+runtimeAfterWith mid body usesPorts
+  | marker `List.isInfixOf` body = ffiTaskRuntime ++ "\n" ++ mid ++ (if usesPorts then ffiTaskPortsRuntime ++ "\n" else "")
   | otherwise = ""

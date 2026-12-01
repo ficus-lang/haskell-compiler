@@ -1,0 +1,1 @@
+{"wasm": "reject", "exit": 1, "stderr": "the asynchronous extern task fx_a_wrong was completed by fic_ffi_succeed_string, but its value type needs fic_ffi_succeed_int"}

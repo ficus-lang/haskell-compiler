@@ -1,0 +1,26 @@
+module Main exposing (main)
+
+-- FFI-e2: Cli.exit while a spawned process waits in an extern task: the loop stops, the teardown cancels the token (the extern's
+-- cancel runs once, FIC_STATS: cancelled 1) and nothing stays alive.
+
+import Cli
+import Console
+import Process
+import Task exposing (Task)
+
+
+extern task async "fx_a_hold" hold : Int -> Task Never Int
+
+
+run : Task String Int
+run =
+    Process.spawn (hold 1)
+        |> Task.andThen (\_ -> Process.sleep 5)
+        |> Task.andThen (\_ -> Console.printLine "exit")
+        |> Task.andThen (\_ -> Cli.exit 0)
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run
