@@ -12,6 +12,7 @@
  * until the earliest timer (0 under FIC_TIME, the virtual clock, which never waits), -1 when no timer is left, or -2 when the call
  * failed (then fic_wasm_error_code and fic_wasm_error give the code and the text, and fic_wasm_next the delay). The shim keeps one
  * setTimeout and replaces it after every call.
+ * WASM-yield (runtime/fic_wasm_yield.h): -3 = the call stopped on its budget with work queued; the shim calls fic_wasm_continue later.
  * Re-entrancy (E3 D12): fic_wasm_send from inside an outgoing callback runs nested, as Elm's send does; fic_wasm_tick and
  * fic_wasm_start from inside any export are refused (FIC_E_INVALID).
  */
@@ -100,10 +101,15 @@ FIC_WASM_EXPORT("fic_wasm_error") const char *fic_wasm_error(void) { return fic_
 FIC_WASM_EXPORT("fic_wasm_alloc") void *fic_wasm_alloc(size_t n) { return malloc(n != 0 ? n : 1); }
 FIC_WASM_EXPORT("fic_wasm_free") void fic_wasm_free(void *p) { free(p); }
 
-/* the next deadline as a delay (ms), or -1 */
+#ifdef FIC_SCHED_H
+static int fic_wasm_yield_more(void);      /* WASM-yield: runtime/fic_wasm_yield.h, appended to the unit */
+#endif
+
+/* the next deadline as a delay (ms), or -1; WASM-yield: -3 when an outermost call stopped on its budget with work queued */
 FIC_WASM_EXPORT("fic_wasm_next") double fic_wasm_next(void) {
 #ifdef FIC_SCHED_H
   double d;
+  if (fic_wasm_depth == 0 && fic_wasm_yield_more()) return -3;
   if (fic_tm_len == 0) return -1;
   if (fic_clock_virtual == 1) return 0;
   d = fic_tm[0].deadline - fic_loop_now();
@@ -114,12 +120,13 @@ FIC_WASM_EXPORT("fic_wasm_next") double fic_wasm_next(void) {
 }
 
 #ifdef FIC_SCHED_H
+static int fic_wasm_yield_held(void);      /* WASM-yield: runtime/fic_wasm_yield.h */
 /* run the timers that are due (fic_sched_run's body without the wait); under FIC_TIME the clock first moves to the earliest
    deadline, so one tick runs one virtual instant */
 static void fic_wasm_run_due(void) {
   fic_clock_init();
   if (fic_clock_virtual && fic_tm_len != 0 && fic_tm[0].deadline > fic_clock_vnow) fic_clock_vnow = fic_tm[0].deadline;
-  while (fic_tm_len != 0 && fic_tm[0].deadline <= fic_loop_now()) {
+  while (fic_tm_len != 0 && fic_tm[0].deadline <= fic_loop_now() && !fic_wasm_yield_held()) {   /* WASM-yield: not past a stop */
     fic_timer t = fic_tm_pop_at(0);
     if (t.task == NULL) {                                           /* Process.sleep: resume the process with () */
       fic_proc *p = (fic_proc *)t.proc;

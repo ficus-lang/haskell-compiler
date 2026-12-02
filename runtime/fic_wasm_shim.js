@@ -18,6 +18,14 @@
 // program's decoder, which gives Elm's List decoder text) and copies it into the program's memory. Json.Value payloads are plain
 // JSON (E3 D9); a typed array inside one becomes an array of its numbers, as the C host interface does.
 // Timers: every call into the program returns the next deadline; one setTimeout is kept for it.
+// WASM-yield (runtime/fic_wasm_yield.h): a call that stops on its budget with work queued returns -3; the work goes on from the
+// next macrotask (a MessageChannel post in a browser, not a clamped setTimeout; setImmediate under node, which runs port messages
+// posted during a message in the same pass and so starves its timers), so frames and input run in between. Elm's order: while work
+// is queued, an outside event (a port send, a DOM event's message, a timer, a host answer, Browser.Events and Browser.Dom answers,
+// URL changes) is held, in order, and runs when the work has ended, as it would have after Elm's synchronous drain. A DOM event is
+// decoded at once (preventDefault and stopPropagation as before); only its message waits. A held send is decoded at once
+// (fic_wasm_check), so a value the program's decoder refuses throws from send, as in Elm (a payload with vectors: from the later
+// task). A send from a subscriber (inside a call) is never held: it runs nested (E3 D12).
 // The program ending (Debug.todo, a crash of the runtime) throws FicExit; the instance is dead afterwards.
 // Host bindings (W2b): hosts = { <kind>: (request, { signal, token }) => result or Promise<result> }, one handler per kind (WEB-http,
 // DOM and FFI-e2 add theirs). A binding of the program calls the handler of its kind with its request (a string); the result (a string,
@@ -70,6 +78,10 @@ export async function init(options = {}) {
   const env = Object.entries(options.env || {}).map(([k, v]) => k + "=" + v);
   const enc = new TextEncoder(), dec = new TextDecoder();
   let ex = null, dead = false, timer = null, timerAt = 0, pending = null;
+  let more = false, posted = false;                               // WASM-yield: work queued at a budget stop; a continuation posted
+  let inCall = 0, flushing = false;                               // WASM-yield: calls in progress (a nested send is never held);
+  const held = [];                                                // a held event runs; the outside events held while work is queued
+  const later = (fn) => { if (inCall > 0 || flushing || (!more && held.length === 0)) return false; held.push(fn); return true; };
   // DOM-d: the page (document and window), the title Elm keeps, Browser.Events' listeners and frame requests, the live global event
   let page = null, win = null, title = null, live = null;
   const globals = new Map(), rafs = new Map(), tries = new Map();
@@ -80,7 +92,8 @@ export async function init(options = {}) {
   const divertHrefToApp = (domNode) => (event) => {
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button < 1 && !domNode.target && !domNode.hasAttribute("download")) {
       event.preventDefault();
-      if (!dead) { trace("R\t" + domNode.href); withText(domNode.href, (q, m) => call(() => ex.fic_wasm_url_request(q, m))); }
+      const href = domNode.href, go = () => { if (!dead) { trace("R\t" + href); withText(href, (q, m) => call(() => ex.fic_wasm_url_request(q, m))); } };
+      if (!later(go)) go();
     }
   };
   let dom = null;                                                 // DOM-b (DOM-d: made once the program's kind is known)
@@ -205,7 +218,7 @@ export async function init(options = {}) {
     dom_listen(target, p, n, token) {
       const name = dec.decode(bytes(p, n)), node = target === 1 ? win : page;
       const handler = (event) => {
-        if (dead) return;
+        if (dead || later(() => handler(event))) return;
         const trie = trieOf(event.type), prev = live;
         live = { event, trie };
         try { withText(dom.snapshot(event, trie), (q, m) => call(() => ex.fic_wasm_global_event(token, q, m))); }
@@ -261,12 +274,17 @@ export async function init(options = {}) {
           out = JSON.stringify({ scene: scene(), viewport: winViewport(), element: { x: x + rect.left, y: y + rect.top, width: rect.width, height: rect.height } });
         }
         trace("D\t" + ok + "\t" + out);
-        withText(out, (q, m) => call(() => ex.fic_wasm_dom_done(token, ok, q, m)));
+        const answer = () => { if (!dead) withText(out, (q, m) => call(() => ex.fic_wasm_dom_done(token, ok, q, m))); };
+        if (!later(answer)) answer();
       });
     },
     // DOM-d: _Browser_rAF: the next animation frame resumes the request with Date.now()
     dom_raf(token) {
-      rafs.set(token, raf(() => { rafs.delete(token); if (!dead) { trace("F"); call(() => ex.fic_wasm_raf(token, Date.now())); } }));
+      rafs.set(token, raf(() => {
+        rafs.delete(token);
+        const t = Date.now(), go = () => { if (!dead) { trace("F"); call(() => ex.fic_wasm_raf(token, t)); } };
+        if (!later(go)) go();
+      }));
     },
     dom_raf_cancel(token) {
       const id = rafs.get(token);
@@ -311,11 +329,15 @@ export async function init(options = {}) {
   } else if (options.node != null) dom = ficDom(options.node);
 
   // every call into the program: the result is the next deadline (a delay in ms), -1 for none, -2 for a failure
-  const call = (f) => {
+  const call = (f, cont = false) => {
     if (dead) throw new Error("the program has ended");
-    let r = f();
+    if (more && !cont && inCall === 0) { more = false; ex.fic_wasm_yield_finish(); }     // WASM-yield: an entry that is not held
+    let r;
+    inCall++;
+    try { r = f(); } finally { inCall--; }
     let failure = null;
     if (r === -2) { failure = { code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) }; r = ex.fic_wasm_next(); }
+    if (r === -3) { more = true; r = -1; if (!posted) { posted = true; yieldPost(); } }   // WASM-yield: no timer until the work ends
     // DOM-b: a timer already armed for no later than the new deadline stays (re-arming a due timer would cost node's 1 ms minimum
     // and run it after timers set since, where Elm's own setTimeout would have run in order)
     const at = r >= 0 ? performance.now() + r : Infinity;
@@ -441,7 +463,26 @@ export async function init(options = {}) {
     return "{" + parts.join(",") + "}";
   };
 
-  const tick = () => { timer = null; call(() => ex.fic_wasm_tick()); };
+  const tick = () => { timer = null; if (!dead && !later(tick)) call(() => ex.fic_wasm_tick()); };
+  // WASM-yield: the continuation's macrotask, then the held events in order while no work is queued (an event that throws leaves
+  // the rest for the next task)
+  const resume = () => {
+    posted = false;
+    if (dead) return;
+    if (more) { more = false; call(() => ex.fic_wasm_continue(), true); }
+    while (!more && !dead && held.length) {
+      const fn = held.shift();
+      flushing = true;
+      try { fn(); } catch (e) { if (held.length && !posted) { posted = true; yieldPost(); } throw e; } finally { flushing = false; }
+    }
+  };
+  const yieldPost = (() => {
+    if (isNode && typeof setImmediate === "function") return () => setImmediate(resume);
+    if (typeof MessageChannel === "undefined") return () => setTimeout(resume, 0);
+    const ch = new MessageChannel();
+    ch.port1.onmessage = resume;
+    return () => ch.port2.postMessage(0);
+  })();
   const withText = (text, f, hs = []) => {
     let p = 0, q = 0, b = null;
     try {
@@ -458,7 +499,7 @@ export async function init(options = {}) {
 
   // a host's answer (always from a microtask: never inside a call of the program); a cancelled binding's answer is dropped here
   function complete(token, ok, text) {
-    if (dead || !inFlight.has(token)) return;
+    if (dead || !inFlight.has(token) || later(() => complete(token, ok, text))) return;
     inFlight.delete(token);
     withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
   }
@@ -467,7 +508,7 @@ export async function init(options = {}) {
   // grows by the decoders' misses (a trie per event type, kept for the next events) until a round has none; the text is copied
   // into the memory right after the allocation, before any other call
   if (dom !== null && ex.fic_wasm_event_decode) {
-    dom.connect({
+    const host = {
       decode(hid, event) {
         if (dead || !hid) return 0;
         const trie = trieOf(event.type);
@@ -487,17 +528,19 @@ export async function init(options = {}) {
         return 0;
       },
       send(chains, sync) {
-        if (dead) return;
+        if (dead || later(() => host.send(chains.slice(), sync))) return;
         const q = chains.length ? ex.fic_wasm_alloc(4 * chains.length) : 0;
         if (q) new Uint32Array(ex.memory.buffer, q, chains.length).set(chains);
         try { call(() => ex.fic_wasm_event_send(q, chains.length, sync ? 1 : 0)); }
         finally { if (q && !dead) ex.fic_wasm_free(q); }
       },
-      release(id) { if (!dead) ex.fic_wasm_event_release(id); },
-    });
+      release(id) { if (!dead && !(held.length && later(() => host.release(id)))) ex.fic_wasm_event_release(id); },
+    };
+    dom.connect(host);
   }
   // DOM-d: an application's popstate listener (Elm's setup: key(), onUrlChange of the location)
-  if (kind === 2) win.addEventListener("popstate", () => { if (!dead) { trace("U"); call(() => ex.fic_wasm_url_change()); } });
+  const popstate = () => { if (!dead && !later(popstate)) { trace("U"); call(() => ex.fic_wasm_url_change()); } };
+  if (kind === 2) win.addEventListener("popstate", popstate);
   if (dom !== null && ex.fic_wasm_dom_root) {                      // DOM-b: _VirtualDom_virtualize of the node
     const b = dom.virtualRoot(), p = ex.fic_wasm_alloc(b.length);
     bytes(p, b.length).set(b);
@@ -528,8 +571,19 @@ export async function init(options = {}) {
           let text;
           try { text = encode(type, incomingValue, hs); }
           catch (e) { if (!dead) for (const h of hs) ex.fic_wasm_vector_free(h); throw e; }
-          const f = withText(text === undefined ? "null" : text, (p, n, q, nh) => call(() => ex.fic_wasm_send(id, p, n, q, nh)), hs);
-          if (f) throw new Error(f.code === -2 ? "Trying to send an unexpected type of value through port `" + name + "`:\n" + f.text : f.text);
+          if (text === undefined) text = "null";
+          const fail = (f) => new Error(f.code === -2 ? "Trying to send an unexpected type of value through port `" + name + "`:\n" + f.text : f.text);
+          // WASM-yield: held while work is queued; the value is read now and, without vectors, decoded now (Elm's error at once)
+          if (!hs.length && later(() => { const f = withText(text, (p, n) => call(() => ex.fic_wasm_send(id, p, n, 0, 0))); if (f) throw fail(f); })) {
+            if (withText(text, (p, n) => ex.fic_wasm_check(id, p, n)) === -2) {
+              held.pop();
+              throw fail({ code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) });
+            }
+            return;
+          }
+          if (hs.length && later(() => ports[name].send(incomingValue))) { for (const h of hs) ex.fic_wasm_vector_free(h); return; }
+          const f = withText(text, (p, n, q, nh) => call(() => ex.fic_wasm_send(id, p, n, q, nh)), hs);
+          if (f) throw fail(f);
         },
       };
     }
@@ -537,6 +591,8 @@ export async function init(options = {}) {
   const stop = () => {
     if (dead) return 0;
     if (timer !== null) { clearTimeout(timer); timer = null; }
+    if (more) { more = false; ex.fic_wasm_yield_drop(); }         // WASM-yield: the queued work and the held events are dropped
+    held.length = 0;
     const rc = ex.fic_wasm_stop();
     dead = true;
     return rc;
