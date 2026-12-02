@@ -82,6 +82,8 @@ int fic_ffi_fail_float(fic_ffi_pending pt, double v);
 int fic_ffi_fail_string(fic_ffi_pending pt, const char *p, size_t n);
 int fic_ffi_fail_bytes(fic_ffi_pending pt, const uint8_t *p, size_t n);
 void fic_ffi_on_cancel(fic_ffi_pending pt, void (*cancel)(fic_ffi_pending pt, void *env), void *env);
+/* FFI-hold: this token's host thread waits on the program: under FIC_TIME it does not hold the virtual clock (any thread; harmless twice) */
+void fic_ffi_no_hold(fic_ffi_pending pt);
 int fic_post(void (*fn)(void *env), void *env);
 
 #endif

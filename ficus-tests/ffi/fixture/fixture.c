@@ -281,6 +281,7 @@ int fx_t_btwice(const uint8_t *p, size_t n, fic_ffi_bytes_t *ok, fic_str *err) {
 #pragma weak fic_ffi_fail_float
 #pragma weak fic_ffi_fail_string
 #pragma weak fic_ffi_on_cancel
+#pragma weak fic_ffi_no_hold
 
 static void fx_sleep_ms(int ms) { struct timespec t; t.tv_sec = ms / 1000; t.tv_nsec = (long)(ms % 1000) * 1000000L; nanosleep(&t, NULL); }
 static void fx_spawn(void *(*fn)(void *), void *arg) {
@@ -427,6 +428,29 @@ int fx_a_gate(int64_t x, int64_t *ok, fic_ffi_pending pt) {                     
   if (j == NULL) abort();
   j->pt = pt; j->x = x;
   fx_spawn(fx_gate_run, j);
+  return FIC_FFI_PENDING;
+}
+/* FFI-hold: the gate's waiter declares that it waits on the program (fic_ffi_no_hold), so FIC_TIME does not hold the virtual clock for
+   it. _free: from the start call (loop thread), twice. _free_t: from the host thread, before it waits, and again after it completed
+   the token (a stale token: harmless). Without FIC_TIME the call does nothing. */
+int fx_a_gate_free(int64_t x, int64_t *ok, fic_ffi_pending pt) {                  /* Int -> Task Never Int */
+  fic_ffi_no_hold(pt); fic_ffi_no_hold(pt);
+  return fx_a_gate(x, ok, pt);
+}
+static void *fx_gate_free_run(void *a) {
+  fx_gate_job *j = (fx_gate_job *)a;
+  fic_ffi_pending pt = j->pt;
+  fic_ffi_no_hold(pt);
+  fx_gate_run(a);
+  fic_ffi_no_hold(pt);
+  return NULL;
+}
+int fx_a_gate_free_t(int64_t x, int64_t *ok, fic_ffi_pending pt) {                /* Int -> Task Never Int */
+  fx_gate_job *j = (fx_gate_job *)malloc(sizeof *j);
+  (void)ok;
+  if (j == NULL) abort();
+  j->pt = pt; j->x = x;
+  fx_spawn(fx_gate_free_run, j);
   return FIC_FFI_PENDING;
 }
 int fx_t_open(void) {                                                             /* Task Never () */

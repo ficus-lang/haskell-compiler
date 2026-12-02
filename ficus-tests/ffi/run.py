@@ -126,6 +126,13 @@ def one(cid, elm, verbose):
             if spec.get("env"): renv = dict(renv or os.environ, **spec["env"])     # IO-c: e.g. FIC_TIME
             # FFI-b: --no-rc never frees (an update copies): cap its address space so a runaway case fails, not the machine
             cap = (lambda: resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))) if mode == "--no-rc" else None
+            if "stall" in spec:     # FFI-hold: the control: the program never finishes (killed after "stall" seconds, no output)
+                try:
+                    subprocess.run([exe], capture_output=True, text=True, timeout=spec["stall"], env=renv, preexec_fn=cap)
+                    res.append("%s STALL-EXPECTED but the program finished" % mode)
+                except subprocess.TimeoutExpired as e:
+                    res.append("%s stalled ok" % mode if not e.stdout else "%s stalled with output %r" % (mode, e.stdout))
+                continue
             r = subprocess.run([exe], capture_output=True, text=True, timeout=120, env=renv, preexec_fn=cap)
             bad = []
             if r.returncode != want_exit: bad.append("exit %d (expected %d)" % (r.returncode, want_exit))

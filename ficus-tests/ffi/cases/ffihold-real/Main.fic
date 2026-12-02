@@ -1,0 +1,67 @@
+module Main exposing (main)
+
+-- FFI-hold: without FIC_TIME fic_ffi_no_hold does nothing (real clock): same result as ffie2-async-conc.
+
+import Concurrent exposing (Exit(..))
+import Platform
+import Process
+import Task exposing (Task)
+
+
+extern task async "fx_a_gate_free" gate : Int -> Task Never Int
+extern task "fx_t_open" open : Task Never ()
+
+
+ticker : Int -> Task Never Int
+ticker i =
+    if i > 5 then
+        open |> Task.map (\_ -> Debug.log "opened" i)
+
+    else
+        Process.sleep 2
+            |> Task.andThen
+                (\_ ->
+                    let
+                        _ =
+                            Debug.log "tick" i
+                    in
+                    ticker (i + 1)
+                )
+
+
+run : Task Never ( Exit Never Int, Exit Never Int )
+run =
+    Concurrent.spawn (gate 1)
+        |> Task.andThen
+            (\w ->
+                Concurrent.spawn (ticker 1)
+                    |> Task.andThen (\t -> Concurrent.await t)
+                    |> Task.andThen (\te -> Concurrent.await w |> Task.map (\we -> ( te, we )))
+            )
+
+
+type Msg
+    = Finished ( Exit Never Int, Exit Never Int )
+
+
+init : Cmd Msg
+init =
+    Task.perform Finished run
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    let
+        _ =
+            Debug.log "msg" msg
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

@@ -184,6 +184,13 @@ of a later turn. `fic_ffi_on_cancel(pt, fn, env)` runs once on kill or teardown.
 counted, a second one refused in debug builds. The scheduler hooks are text patches (Ficus.Mono.ExternAsync), so other programs' C is
 unchanged. E3e should build on `fic_post`.
 
+**As built (FFI-hold, 1 Dec):** `void fic_ffi_no_hold(fic_ffi_pending pt)`, from the start call or any host thread: the token's thread waits
+on the program (a timer, a message), so under `FIC_TIME` the token does not hold the virtual clock (`fic_loop_holds`; it is marked as the
+stdin tokens are, `onfd`). From the loop thread it applies at once, from another thread it is posted (`fic_post`). Harmless twice, after the
+completion or kill, for a stale token; without `FIC_TIME` it does nothing (the token keeps the loop alive as before). Only the
+declaration is the shim's: a thread that waits on something the program never provides still stalls the program. Cases `ffihold-*`
+(`ffihold-stall` proves the stall without the call). The text of programs without an asynchronous extern task is unchanged.
+
 Alternatives: (a) externs as `Cmd msg` (a Cmd home per extern needs effect modules, kernel packages only [S T1a 8]); (b) a generic
 `Ffi` manager with a request table (no gain over the Task manager); (c) a pool thread per blocking call (excluded).
 
