@@ -1,7 +1,7 @@
 module FicOverlayBrowser exposing
     ( application, back, browserApplication, browserDocument, browserProgram, currentUrl, document
     , element, forward, load, locationHref, navKey, navigate, on, onEvent, pushUrl, reload, reloadAndSkipCache, replaceUrl, sandbox
-    , urlRequestOf
+    , urlRequestOf, focus, blur, getViewport, getViewportOf, setViewport, setViewportOf, getElement, domCall
     )
 
 {-| Ficus DOM-b: `Browser.sandbox` and `Browser.element` on the C path (docs/DOM-DESIGN.md section 6, Ficus.Mono.BrowserProgram).
@@ -12,7 +12,10 @@ specializer takes its call as a `Platform.worker` with a view (the Elm body belo
 -}
 
 import Browser
+import Browser.Dom
 import Browser.Navigation
+import Json.Decode
+import Json.Encode
 import Task exposing (Task)
 import Url
 import VirtualDom
@@ -229,3 +232,94 @@ reloadAndSkipCache =
 navigate : Int -> String -> Task Never Never
 navigate op url =
     navigate op url
+
+
+{-| Browser.Dom (DOM-d): Elm's `_Browser_withNode` and `_Browser_withWindow` run in the next animation frame; here every call is the
+kernel `domCall`, answered by the host in the next animation frame (in request order, as rAF): the answer is JSON for the values, a
+failure the element's id (NotFound).
+-}
+focus : String -> Task Browser.Dom.Error ()
+focus id =
+    Task.map (\_ -> ()) (Task.mapError Browser.Dom.NotFound (domCall "focus" id))
+
+
+blur : String -> Task Browser.Dom.Error ()
+blur id =
+    Task.map (\_ -> ()) (Task.mapError Browser.Dom.NotFound (domCall "blur" id))
+
+
+getViewport : Task x Browser.Dom.Viewport
+getViewport =
+    Task.map (decodeOr viewportDecoder zeroViewport) (Task.onError (\_ -> Task.succeed "") (domCall "viewport" ""))
+
+
+getViewportOf : String -> Task Browser.Dom.Error Browser.Dom.Viewport
+getViewportOf id =
+    Task.map (decodeOr viewportDecoder zeroViewport) (Task.mapError Browser.Dom.NotFound (domCall "viewportOf" id))
+
+
+setViewport : Float -> Float -> Task x ()
+setViewport x y =
+    Task.map (\_ -> ()) (Task.onError (\_ -> Task.succeed "") (domCall "setViewport" (Json.Encode.encode 0 (Json.Encode.list Json.Encode.float [ x, y ]))))
+
+
+setViewportOf : String -> Float -> Float -> Task Browser.Dom.Error ()
+setViewportOf id x y =
+    Task.map (\_ -> ())
+        (Task.mapError Browser.Dom.NotFound
+            (domCall "setViewportOf" (Json.Encode.encode 0 (Json.Encode.list identity [ Json.Encode.string id, Json.Encode.float x, Json.Encode.float y ])))
+        )
+
+
+getElement : String -> Task Browser.Dom.Error Browser.Dom.Element
+getElement id =
+    Task.map (decodeOr elementDecoder zeroElement) (Task.mapError Browser.Dom.NotFound (domCall "element" id))
+
+
+{-| kernel: op and request to the host, answered in the next animation frame (runtime/fic_browser.h)
+-}
+domCall : String -> String -> Task String String
+domCall op req =
+    domCall op req
+
+
+decodeOr : Json.Decode.Decoder a -> a -> String -> a
+decodeOr decoder zero text =
+    Result.withDefault zero (Json.Decode.decodeString decoder text)
+
+
+sizeDecoder : Json.Decode.Decoder { width : Float, height : Float }
+sizeDecoder =
+    Json.Decode.map2 (\w h -> { width = w, height = h }) (Json.Decode.field "width" Json.Decode.float) (Json.Decode.field "height" Json.Decode.float)
+
+
+boxDecoder : Json.Decode.Decoder { x : Float, y : Float, width : Float, height : Float }
+boxDecoder =
+    Json.Decode.map4 (\x y w h -> { x = x, y = y, width = w, height = h })
+        (Json.Decode.field "x" Json.Decode.float)
+        (Json.Decode.field "y" Json.Decode.float)
+        (Json.Decode.field "width" Json.Decode.float)
+        (Json.Decode.field "height" Json.Decode.float)
+
+
+viewportDecoder : Json.Decode.Decoder Browser.Dom.Viewport
+viewportDecoder =
+    Json.Decode.map2 (\s v -> { scene = s, viewport = v }) (Json.Decode.field "scene" sizeDecoder) (Json.Decode.field "viewport" boxDecoder)
+
+
+elementDecoder : Json.Decode.Decoder Browser.Dom.Element
+elementDecoder =
+    Json.Decode.map3 (\s v e -> { scene = s, viewport = v, element = e })
+        (Json.Decode.field "scene" sizeDecoder)
+        (Json.Decode.field "viewport" boxDecoder)
+        (Json.Decode.field "element" boxDecoder)
+
+
+zeroViewport : Browser.Dom.Viewport
+zeroViewport =
+    { scene = { width = 0, height = 0 }, viewport = { x = 0, y = 0, width = 0, height = 0 } }
+
+
+zeroElement : Browser.Dom.Element
+zeroElement =
+    { scene = zeroViewport.scene, viewport = zeroViewport.viewport, element = zeroViewport.viewport }

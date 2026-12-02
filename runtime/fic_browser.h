@@ -13,6 +13,8 @@
  *   Elm.Kernel.Browser.rAF (): completes with Date.now() in the next animation frame (dom_raf; the shim's callback calls fic_wasm_raf,
  *     in the order of the requests, after the program's own frame request when a step asked for one first, as in Elm).
  *   Elm.Kernel.Browser.now (): completes at once with the time (Elm's _Browser_now: Date.now()).
+ *   domCall op request (Browser.Dom, overlay): the host answers in the next animation frame, in request order as Elm's withNode and
+ *     withWindow do (dom_call, fic_wasm_dom_done): a String (JSON of the values) or a failure (the id: NotFound).
  *   navigate op url (Browser.Navigation): history.pushState (0), replaceState (1), go (2: the Int in url), location = url (3), reload
  *     (4, 5 skipping the cache), then for 0 to 2 Elm's key(): onUrlChange of the location, sent at once inside the binding. The task
  *     never completes (Task.perform never).
@@ -21,10 +23,11 @@
  * its F lines animation frames); navigation changes the native location (runtime/fic_vdom_diff.h). */
 #define FIC_BX_TABLE_H 1
 
-typedef struct { fic_ref proc; uint16_t gen; uint8_t live, kind; } fic_bx_slot;
+typedef struct { fic_ref proc; uint32_t seq; uint16_t gen; uint8_t live, kind; } fic_bx_slot;
 
 static fic_bx_slot *fic_bx;
 static size_t fic_bx_len, fic_bx_cap;
+static uint32_t fic_bx_seq;                              /* the order of the requests (Browser.Dom's answers come in it) */
 static long fic_bx_n_listen, fic_bx_n_raf, fic_bx_n_events, fic_bx_n_more;
 
 #ifdef FIC_WASM_REACTOR
@@ -36,6 +39,8 @@ __attribute__((import_module("ficus"), import_name("dom_raf_cancel"))) void fic_
    here), or -1 when nothing new could be read */
 __attribute__((import_module("ficus"), import_name("dom_more"))) int32_t fic_host_dom_more(int32_t token, const char *miss, size_t n, char **out);
 __attribute__((import_module("ficus"), import_name("nav"))) void fic_host_nav(int op, const char *url, size_t n);
+/* Browser.Dom: "op<TAB>request", answered in the next animation frame by fic_wasm_dom_done (a killed request's answer is ignored) */
+__attribute__((import_module("ficus"), import_name("dom_call"))) void fic_host_dom_call(const char *p, size_t n, int32_t token);
 #endif
 
 static int32_t fic_bx_token(size_t i) { return (int32_t)(((uint32_t)fic_bx[i].gen << 16) | (uint32_t)i); }
@@ -47,11 +52,13 @@ static size_t fic_bx_slot_of(int32_t token) {           /* the live slot of a to
 #ifndef FIC_WASM_REACTOR
 static int fic_bx_replay_global(const char *type, char target, const char *json);
 static int fic_bx_replay_frame(double ms);
+static int fic_bx_replay_dom(int ok, const char *text);
 #endif
 static size_t fic_bx_take(fic_proc *p, int kind) {
   size_t i;
 #ifndef FIC_WASM_REACTOR
   fic_vdev_global_fn = fic_bx_replay_global; fic_vdev_frame_fn = fic_bx_replay_frame;     /* the native replay (fic_vdom_event.h) */
+  fic_vdev_dom_fn = fic_bx_replay_dom;
 #endif
   for (i = 0; i < fic_bx_len && fic_bx[i].live; i++) {}
   if (i == fic_bx_len) {
@@ -67,7 +74,7 @@ static size_t fic_bx_take(fic_proc *p, int kind) {
     fic_bx_len++;
   }
   FIC_RC_DUP(&p->h);
-  fic_bx[i].proc = &p->h; fic_bx[i].live = 1; fic_bx[i].kind = (uint8_t)kind;
+  fic_bx[i].proc = &p->h; fic_bx[i].live = 1; fic_bx[i].kind = (uint8_t)kind; fic_bx[i].seq = fic_bx_seq++;
   p->timer = FIC_BX_PARKED;
   return i;
 }
@@ -80,7 +87,8 @@ static fic_ref fic_bx_release(size_t i) {               /* the slot's count of t
 }
 static void fic_bx_unhost(size_t i) {
 #ifdef FIC_WASM_REACTOR
-  if (fic_bx[i].kind == FIC_BIND_BX_ON) fic_host_dom_unlisten(fic_bx_token(i)); else fic_host_dom_raf_cancel(fic_bx_token(i));
+  if (fic_bx[i].kind == FIC_BIND_BX_ON) fic_host_dom_unlisten(fic_bx_token(i));
+  else if (fic_bx[i].kind == FIC_BIND_BX_RAF) fic_host_dom_raf_cancel(fic_bx_token(i));     /* Browser.Dom: Elm runs it anyway */
 #else
   (void)i;
 #endif
@@ -100,6 +108,17 @@ static FIC_UNUSED fic_ref fic_bx_on(fic_ref node, fic_ref name, fic_ref f) {
 }
 static FIC_UNUSED fic_ref fic_bx_raf(void) { return fic_task_bind_new(FIC_BIND_BX_RAF, FIC_W_UNIT, FIC_W_UNIT, 0, 0); }
 static FIC_UNUSED fic_ref fic_bx_now(void) { return fic_task_bind_new(FIC_BIND_BX_NOW, FIC_W_UNIT, FIC_W_UNIT, 0, 0); }
+/* Browser.Dom (overlay domCall op req, both borrowed): a task of the host's answer (a String), or its failure (the id: NotFound) */
+static FIC_UNUSED fic_ref fic_bx_dom(fic_ref op, fic_ref req) {
+  fic_string *a = FIC_STR(op), *b = FIC_STR(req);
+  fic_ref s;
+  char *t = (char *)malloc((size_t)(a->len + b->len) + 2);
+  if (t == NULL) abort();
+  memcpy(t, a->data, (size_t)a->len); t[a->len] = '\t'; memcpy(t + a->len + 1, b->data, (size_t)b->len);
+  s = fic_str_new(t, a->len + b->len + 1);
+  free(t);
+  return fic_task_bind_new(FIC_BIND_BX_DOM, fic_w_p(s), FIC_W_UNIT, 1, 0);
+}
 static FIC_UNUSED fic_ref fic_bx_nav(int64_t op, fic_ref url) { return fic_task_bind_new(FIC_BIND_BX_NAV, fic_w_p(url), FIC_W_UNIT, 1, (double)op); }
 
 static void fic_bx_navigate(int op, fic_ref url) {
@@ -135,6 +154,13 @@ static void fic_bx_start(void *pv, void *bv) {
     fic_bx_n_raf++;
 #ifdef FIC_WASM_REACTOR
     fic_host_dom_raf(fic_bx_token(i));
+#endif
+    (void)i;
+    return;
+  case FIC_BIND_BX_DOM:
+    i = fic_bx_take(p, FIC_BIND_BX_DOM);
+#ifdef FIC_WASM_REACTOR
+    fic_host_dom_call(FIC_STR(b->a.p)->data, (size_t)FIC_STR(b->a.p)->len, fic_bx_token(i));
 #endif
     (void)i;
     return;
@@ -243,6 +269,15 @@ static void fic_bx_event(int32_t token, const char *json, size_t n) {
   FIC_RC_DROP(fic_bx_live_val); fic_bx_live_val = NULL;
 }
 
+/* Browser.Dom's answer: ok, the text (n bytes) as the result; else the text (the id) as the failure */
+static void fic_bx_dom_done(size_t i, int ok, const char *p, size_t n) {
+  fic_proc *q = (fic_proc *)fic_bx_release(i);
+  fic_ref s = fic_str_new(p, (int64_t)n);
+  if (q->root != FIC_NONE && q->root->tag == FIC_TAG_TASK_BIND) fic_sched_resume(q, ok ? fic_task_succeed(fic_w_p(s), 1) : fic_task_fail(fic_w_p(s), 1));
+  else FIC_RC_DROP(s);
+  FIC_RC_DROP(&q->h);
+}
+
 /* an animation frame: the request's process continues with the time */
 static void fic_bx_frame(int32_t token, int64_t time) {
   size_t i = fic_bx_slot_of(token);
@@ -278,6 +313,15 @@ static int fic_bx_replay_frame(double ms) {
   (void)ms;
   return any;
 }
+/* a D line: the answer to the oldest pending Browser.Dom call (the host answers them in request order) */
+static int fic_bx_replay_dom(int ok, const char *text) {
+  size_t i, best = fic_bx_len;
+  for (i = 0; i < fic_bx_len; i++)
+    if (fic_bx[i].live && fic_bx[i].kind == FIC_BIND_BX_DOM && (best == fic_bx_len || fic_bx[i].seq - fic_bx[best].seq > 0x80000000u)) best = i;
+  if (best == fic_bx_len) return 0;
+  fic_bx_dom_done(best, ok, text, strlen(text));
+  return 1;
+}
 #endif
 
 #ifdef FIC_WASM_REACTOR
@@ -285,6 +329,13 @@ double fic_wasm_next(void);
 /* the shim's listener of a global event (Browser.Events): the snapshot is copied out before anything can grow the memory */
 __attribute__((export_name("fic_wasm_global_event"))) double fic_wasm_global_event(int32_t token, const char *json, size_t n) {
   fic_bx_event(token, json, n);
+  fflush(stdout);
+  return fic_wasm_next();
+}
+/* Browser.Dom: the host's answer in the animation frame after the request (ok 1: the result, 0: the failure, the n bytes at p) */
+__attribute__((export_name("fic_wasm_dom_done"))) double fic_wasm_dom_done(int32_t token, int ok, const char *p, size_t n) {
+  size_t i = fic_bx_slot_of(token);
+  if (i != fic_bx_len && fic_bx[i].kind == FIC_BIND_BX_DOM) fic_bx_dom_done(i, ok, p, n);
   fflush(stdout);
   return fic_wasm_next();
 }

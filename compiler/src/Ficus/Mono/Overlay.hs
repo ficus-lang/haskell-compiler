@@ -80,6 +80,9 @@ overlayId cid =
         "elm/browser:Browser.element" -> Just "author/project:FicOverlayBrowser.element"
         "elm/virtual-dom:VirtualDom.on" -> Just "author/project:FicOverlayBrowser.on"     -- DOM-c: the events of browser programs
         -- DOM-d: Browser.document, Browser.application, Browser.Navigation (Ficus.Mono.BrowserFx)
+        _ | Just n <- List.stripPrefix "elm/browser:Browser.Dom." cid
+          , n `elem` ["focus", "blur", "getViewport", "getViewportOf", "setViewport", "setViewportOf", "getElement"] ->
+              Just ("author/project:FicOverlayBrowser." ++ n)
         "elm/browser:Browser.document" -> Just "author/project:FicOverlayBrowser.document"
         "elm/browser:Browser.application" -> Just "author/project:FicOverlayBrowser.application"
         _ | Just n <- List.stripPrefix "elm/browser:Browser.Navigation." cid

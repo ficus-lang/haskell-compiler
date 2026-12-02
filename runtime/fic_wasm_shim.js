@@ -232,6 +232,38 @@ export async function init(options = {}) {
       mem().setUint32(outp, q, true);
       return b.length;
     },
+    // DOM-d: Browser.Dom, as Elm's _Browser_withNode / _Browser_withWindow: in the next animation frame, the element by id (else
+    // the failure with the id: NotFound), then the call; values as JSON. The answer is traced for the native replay (D lines).
+    dom_call(p, n, token) {
+      const text = dec.decode(bytes(p, n)), tab = text.indexOf("\t"), op = text.slice(0, tab), req = text.slice(tab + 1);
+      raf(() => {
+        if (dead) return;
+        const scene = () => {
+          const body = page.body, elem = page.documentElement;
+          return { width: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
+                   height: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight) };
+        };
+        const winViewport = () => ({ x: win.pageXOffset, y: win.pageYOffset, width: page.documentElement.clientWidth, height: page.documentElement.clientHeight });
+        let ok = 1, out = "";
+        const args = op === "setViewport" || op === "setViewportOf" ? JSON.parse(req) : null;
+        const id = op === "setViewportOf" ? args[0] : req;
+        const node = op === "viewport" || op === "setViewport" ? null : page.getElementById(id);
+        if (op !== "viewport" && op !== "setViewport" && !node) { ok = 0; out = id; }
+        else if (op === "focus" || op === "blur") node[op]();
+        else if (op === "viewport") out = JSON.stringify({ scene: scene(), viewport: winViewport() });
+        else if (op === "viewportOf")
+          out = JSON.stringify({ scene: { width: node.scrollWidth, height: node.scrollHeight },
+                                 viewport: { x: node.scrollLeft, y: node.scrollTop, width: node.clientWidth, height: node.clientHeight } });
+        else if (op === "setViewport") win.scroll(args[0], args[1]);
+        else if (op === "setViewportOf") { node.scrollLeft = args[1]; node.scrollTop = args[2]; }
+        else if (op === "element") {
+          const rect = node.getBoundingClientRect(), x = win.pageXOffset, y = win.pageYOffset;
+          out = JSON.stringify({ scene: scene(), viewport: winViewport(), element: { x: x + rect.left, y: y + rect.top, width: rect.width, height: rect.height } });
+        }
+        trace("D\t" + ok + "\t" + out);
+        withText(out, (q, m) => call(() => ex.fic_wasm_dom_done(token, ok, q, m)));
+      });
+    },
     // DOM-d: _Browser_rAF: the next animation frame resumes the request with Date.now()
     dom_raf(token) {
       rafs.set(token, raf(() => { rafs.delete(token); if (!dead) { trace("F"); call(() => ex.fic_wasm_raf(token, Date.now())); } }));

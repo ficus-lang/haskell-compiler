@@ -44,7 +44,7 @@ browserFxKernels =
   , ("author/project:FicOverlayBrowser.locationHref", 1, "s"), ("author/project:FicOverlayBrowser.navKey", 1, "s")
   , ("author/project:FicOverlayBrowser.navigate", 2, "so")
   , ("elm/core:Browser.doc", 0, ""), ("elm/core:Browser.window", 0, "")
-  , (decodeEventId, 2, "bb")
+  , (decodeEventId, 2, "bb"), ("author/project:FicOverlayBrowser.domCall", 2, "bb")
   ]
 
 
@@ -89,7 +89,7 @@ patchSched text =
               text
       t2 <- replaceOnce
               "  case FIC_BIND_INTERVAL: {"
-              "  case FIC_BIND_BX_ON: case FIC_BIND_BX_RAF: case FIC_BIND_BX_NOW: case FIC_BIND_BX_NAV: fic_bx_start(p, b); break;   /* DOM-d */\n  case FIC_BIND_INTERVAL: {"
+              "  case FIC_BIND_BX_ON: case FIC_BIND_BX_RAF: case FIC_BIND_BX_NOW: case FIC_BIND_BX_NAV: case FIC_BIND_BX_DOM: fic_bx_start(p, b); break;   /* DOM-d */\n  case FIC_BIND_INTERVAL: {"
               t1
       t3 <- replaceOnce
               "static FIC_UNUSED void fic_platform_teardown(void) {\n  int i;\n"
@@ -99,7 +99,7 @@ patchSched text =
   where
     header =
       "/* DOM-d: fic_sched.h with the hooks of runtime/fic_browser.h (Ficus.Mono.BrowserFx.patchSched) */\n"
-      ++ "#define FIC_BIND_BX_ON 80u\n#define FIC_BIND_BX_RAF 81u\n#define FIC_BIND_BX_NOW 82u\n#define FIC_BIND_BX_NAV 83u\n"
+      ++ "#define FIC_BIND_BX_ON 80u\n#define FIC_BIND_BX_RAF 81u\n#define FIC_BIND_BX_NOW 82u\n#define FIC_BIND_BX_NAV 83u\n#define FIC_BIND_BX_DOM 84u\n"
       ++ "#define FIC_BX_PARKED 3                      /* fic_proc.timer of a listener or a frame request (runtime/fic_browser.h) */\n"
       ++ "static void fic_bx_start(void *p, void *b);\nstatic void fic_bx_cancel(void *p);\nstatic void fic_bx_teardown(void);\n"
 

@@ -222,7 +222,10 @@ Code: `Ficus/Mono/BrowserFx.hs`, `runtime/fic_browser.h` (new), `overlay/FicOver
 subscriptions toggled, failing decoders, resize through `target.innerWidth`, visibility, animation frames with the view's one-frame
 lag, links (internal, external, other port; modifier, `target`, `download` not diverted), push/replace/back/forward with Elm's double
 onUrlChange, browser history steps, fragment `load`. **Not covered:** `load` of another page and `reload` (jsdom cannot navigate);
-Browser.Dom (item 3).
+nothing else of DOM-d.
 
-**Left for DOM-d2.** Browser.Dom (focus, blur, viewports, getElement, `NotFound`): host bindings answered in the next animation
-frame (Elm's `_Browser_withNode`), in request order as `rAF`.
+**Browser.Dom** (item 3): the seven functions are overlay functions over the kernel `domCall op request` (binding kind 84), which
+the shim answers in the next animation frame in request order, as Elm's `_Browser_withNode`/`withWindow` (`dom_call`,
+`fic_wasm_dom_done`): JSON of the values, decoded in Elm into Viewport and Element, or a failure with the id (`NotFound`). Natively a
+traced `D` line answers the oldest pending call. BDom equals Elm: every call, NotFound for all five that take an id, focus and blur
+events, a chain of two calls; jsdom has no layout, so the sizes are zeros on both sides (setViewportOf's scroll values do show).

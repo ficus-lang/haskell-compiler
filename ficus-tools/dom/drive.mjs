@@ -50,10 +50,11 @@ const install = (g) => {
   if (g.performance) g.performance.now = () => now;
 };
 
-// DOM-d: a link that an application does not divert (a modifier key, target, download) makes jsdom report that it cannot navigate
+// DOM-d: a link that an application does not divert (a modifier key, target, download) makes jsdom report that it cannot navigate;
+// Browser.Dom.setViewport that it cannot scroll the window
 const virtualConsole = new VirtualConsole();
 virtualConsole.sendTo(console, { omitJSDOMErrors: true });
-virtualConsole.on("jsdomError", (e) => { if (!/^Not implemented: navigation/.test(e.message)) console.error(e.stack, e.detail); });
+virtualConsole.on("jsdomError", (e) => { if (!/^Not implemented: (navigation|window\.scroll)/.test(e.message)) console.error(e.stack, e.detail); });
 const dom = new JSDOM('<!DOCTYPE html><html><head></head><body><div id="root"></div></body></html>',
                       { runScripts: "outside-only", virtualConsole, ...(script.url ? { url: script.url } : {}) });
 const w = dom.window;

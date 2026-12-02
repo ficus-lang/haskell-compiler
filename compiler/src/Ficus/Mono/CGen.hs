@@ -2108,6 +2108,7 @@ effectCall info name key args =
     ("elm/core:Browser.rAF", [_]) -> Just (do { _ <- atoms info args; return "fic_bx_raf()" })
     ("elm/core:Browser.now", [_]) -> Just (do { _ <- atoms info args; return "fic_bx_now()" })
     ("author/project:FicOverlayBrowser.navigate", [_, _]) -> call "fic_bx_nav"
+    ("author/project:FicOverlayBrowser.domCall", [_, _]) -> call "fic_bx_dom"
     ("author/project:FicOverlayBrowser.locationHref", [_]) -> Just (do { _ <- atoms info args; return "fic_browser_href()" })
     ("author/project:FicOverlayBrowser.navKey", [_]) -> Just (do { _ <- atoms info args; return "0" })
     -- T1a: Concurrent (runtime/fic_conc.h; Ficus.Mono.Concurrent): the exit value is a reference (an `Exit err a`)

@@ -466,11 +466,12 @@ static int fic_vdev_replay_one(char *line) {
 }
 /* DOM-d: the trace has a time and a kind per line: "ms<TAB>E<TAB>type<TAB>path<TAB>json" (a listener of the view, as above),
    "ms G type target json" (a Browser.Events listener: target d or w), "ms F" (an animation frame), "ms U" (popstate: onUrlChange),
-   "ms R href" (a link the application diverted). A program with effects runs each line in its event loop before the first timer due
+   "ms R href" (a link the application diverted), "ms D ok text" (the answer to the oldest Browser.Dom call). A program with effects runs each line in its event loop before the first timer due
    after it (runtime/fic_sched.h, patched by Ficus.Mono.BrowserFx.patchReplay; FIC_TIME's virtual clock is the trace's time); one
    without runs them all after init. G and F go to runtime/fic_browser.h through these hooks (set when it has a listener or a request). */
 static int (*fic_vdev_global_fn)(const char *type, char target, const char *json);
 static int (*fic_vdev_frame_fn)(double ms);
+static int (*fic_vdev_dom_fn)(int ok, const char *text);
 static FILE *fic_vdev_trace;
 static int fic_vdev_trace_state;                          /* 0 not opened, 1 reading, 2 done */
 static fic_sb fic_vdev_line;                              /* the next line (NUL terminated), when fic_vdev_line_ms >= 0 */
@@ -517,6 +518,7 @@ static FIC_UNUSED void fic_browser_replay_one(void) {
     if (b != NULL && b[1] != 0 && b[2] == '\t' && fic_vdev_global_fn != NULL) { *b = 0; ok = fic_vdev_global_fn(a, b[1], b + 3); }
     break;
   case 'F': ok = fic_vdev_frame_fn != NULL && fic_vdev_frame_fn(ms); break;
+  case 'D': ok = a[0] != 0 && a[1] == '\t' && fic_vdev_dom_fn != NULL && fic_vdev_dom_fn(a[0] == '1', a + 2); break;
   case 'U': if (fic_browser_url_change_fn != NULL) { fic_browser_url_change_fn(); ok = 1; } break;
   case 'R': if (fic_browser_url_request_fn != NULL) { fic_browser_url_request_fn(fic_str_new(a, (int64_t)strlen(a))); ok = 1; } break;
   default: break;
