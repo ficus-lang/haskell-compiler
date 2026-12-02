@@ -6,7 +6,12 @@ module WebHtml
   , reactorFor
   , writePage
   , noSdkNotice
-  , cliExeName
+  , isCliMain
+  , cliExe
+  , severalCliProblem
+  , cliPageProblem
+  , setRerun
+  , takeRerun
   )
   where
 
@@ -16,8 +21,10 @@ module WebHtml
 --
 -- * `--output=NAME.html --target=wasm`: NAME.html, NAME.mjs (the shim) and NAME.wasm, separate files for serving (a page loads the
 --   shim as a module, the shim fetches NAME.wasm beside it).
--- * no --output, one main: a `Cli.program` gives a native executable (NAME.wasm with --target=wasm), NAME the main module's file
---   name in lower case; a page (Browser programs, Html, a plain worker) gives index.html: WASM when the wasi-sdk is found, with the
+-- * no --output, one main: a `Cli.program` (main's message type is Cli.Msg) gives a native executable NAME in the current directory
+--   (NAME.wasm with --target=wasm; NAME.exe on Windows), NAME the entry's file name (src/Main.fic: Main); several entries of which
+--   one is a Cli.program are an error that asks for --output, as is a directory named NAME; a page (Browser programs, Html, a plain
+--   worker) gives index.html: WASM when the wasi-sdk is found, with the
 --   .wasm (base64) and the shim inside the page, so that it opens from file:// as Elm's does (browsers refuse to fetch a .wasm
 --   from file://); else Elm's JavaScript page with a one-line notice. --debug, an Elm module (.elm) and --target=native keep
 --   Elm's JavaScript page (rev 273: --debug with HTML output is JS with Elm's Debugger).
@@ -25,13 +32,19 @@ module WebHtml
 -- program as the global `app` (Elm's `var app`: its ports), set once init's promise resolves.
 
 import qualified Data.ByteString as BS
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import System.IO.Unsafe (unsafePerformIO)
+import qualified System.Info
 import qualified Data.ByteString.Builder as B
-import qualified Data.ByteString.Char8 as BC
-import qualified Data.Char as Char
 import Data.Bits ((.&.), shiftL, shiftR, (.|.))
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 
+import qualified AST.Canonical as Can
+import qualified AST.Optimized as Opt
+import qualified AST.Prim.Module as Module
+import qualified AST.Prim.TypeName as TypeName
+import qualified Elm.ModuleName as ModuleName
 import qualified WasmReactor
 
 
@@ -41,11 +54,10 @@ defaultWasm :: Bool
 defaultWasm = True
 
 
--- | what `make` without --output builds
+-- | what `make` without --output builds before main's type is known (Make: a Cli.program found after the build gives an executable)
 data Default
   = DefaultJs (Maybe String)   -- Elm's choice (index.html, or elm.js for several mains); Just: the notice to print first
   | DefaultPage                -- index.html with the WASM inside
-  | DefaultExe FilePath        -- a Cli.program: the executable NAME (NAME.wasm with --target=wasm)
 
 
 -- | the default for the entry files `paths`; `debug`: --debug; `target`: Just True for --target=wasm, Just False for
@@ -53,18 +65,12 @@ data Default
 defaultOutput :: [FilePath] -> Bool -> Maybe Bool -> IO Bool -> IO Default
 defaultOutput paths debug target sdk =
   case paths of
-    [path] ->
-      do  cli <- importsCli path
-          if cli
-            then return (DefaultExe (cliExeName path ++ (if target == Just True then ".wasm" else "")))
-            else page
+    [_] | target == Just True -> return DefaultPage
+        | debug || elmOnly || target == Just False || not defaultWasm -> return (DefaultJs Nothing)
+        | otherwise -> do { ok <- sdk; return (if ok then DefaultPage else DefaultJs (Just noSdkNotice)) }
     _ -> return (DefaultJs Nothing)
   where
     elmOnly = all ((== ".elm") . FP.takeExtension) paths
-    page
-      | target == Just True = return DefaultPage
-      | debug || elmOnly || target == Just False || not defaultWasm = return (DefaultJs Nothing)
-      | otherwise = do { ok <- sdk; return (if ok then DefaultPage else DefaultJs (Just noSdkNotice)) }
 
 
 noSdkNotice :: String
@@ -72,25 +78,66 @@ noSdkNotice =
   "Notice: no wasi-sdk found (set WASI_SDK_PATH), so index.html is JavaScript; it would be WebAssembly with one."
 
 
--- | the executable of a Cli.program built without --output: src/Main.fic gives `main`
-cliExeName :: FilePath -> FilePath
-cliExeName path =
-  map Char.toLower (FP.takeBaseName path)
-
-
--- | a Cli.program's main module imports Cli (a page may not: Cli is refused in browser programs, so the import decides before the
--- build which compiler path it takes). A line that starts with `import Cli` followed by a space or its end.
-importsCli :: FilePath -> IO Bool
-importsCli path =
-  do  exists <- Dir.doesFileExist path
-      if not exists then return False else
-        do  text <- BS.readFile path
-            return (any isCliImport (BC.lines text))
+-- | is this main a Cli.program (overlay/Cli.fic: `type alias Program = Platform.Program () () Msg`, so its message type is Cli.Msg)?
+isCliMain :: Opt.Main -> Bool
+isCliMain main =
+  case main of
+    Opt.Dynamic msg _ -> isCliMsg msg
+    Opt.Static -> False
   where
-    isCliImport line =
-      case BC.stripPrefix "import Cli" (BC.filter (/= '\r') line) of
-        Just rest -> BS.null rest || BC.head rest == ' '
-        Nothing -> False
+    isCliMsg t =
+      case t of
+        Can.TType (ModuleName.Canonical _ home) name _ -> Module.toChars home == "Cli" && TypeName.nameToChars name == "Msg"
+        Can.TAlias _ _ _ (Can.Filled inner) -> isCliMsg inner
+        Can.TAlias _ _ _ (Can.Holey inner) -> isCliMsg inner
+        _ -> False
+
+
+-- | the executable of a Cli.program built without --output, in the current directory: src/Main.fic gives Main (Main.exe on
+-- Windows, Main.wasm with --target=wasm); Left: the report when a directory has that name
+cliExe :: FilePath -> Bool -> IO (Either String FilePath)
+cliExe entry wasm =
+  do  let name = FP.takeBaseName entry ++ (if wasm then ".wasm" else if System.Info.os == "mingw32" then ".exe" else "")
+      isDir <- Dir.doesDirectoryExist name
+      return $
+        if not isDir then Right name else
+          Left ( "@@ OUTPUT IS A DIRECTORY\n"
+                 ++ "This is a command line program (Cli.program), so without --output I would build the executable " ++ name ++ "\n"
+                 ++ "in the current directory, but there is a directory of that name. Give the executable another name:\n"
+                 ++ "\n"
+                 ++ "    ficus make " ++ entry ++ " --output=" ++ FP.takeBaseName entry ++ "-cli" )
+
+
+severalCliProblem :: [String] -> String
+severalCliProblem names =
+  "@@ SEVERAL EXECUTABLES\n"
+  ++ "Without --output each command line program (Cli.program) would become an executable of its own, and that is not done\n"
+  ++ "for several entries at once (" ++ unwords names ++ "). Build each with its own --output, for example\n"
+  ++ "\n"
+  ++ "    ficus make src/Main.fic --output=main"
+
+
+cliPageProblem :: FilePath -> String
+cliPageProblem html =
+  "@@ COMMAND LINE PROGRAM AS A PAGE\n"
+  ++ "main is a Cli.program, which runs from a command line, not in a page (" ++ html ++ "). Build an executable instead:\n"
+  ++ "\n"
+  ++ "    ficus make src/Main.fic --output=main          (or --output=main.wasm)"
+
+
+-- | a Cli.program found after a JavaScript build (the default without a wasi-sdk, --debug, --target=native): Make builds again
+-- with --output=NAME (the C overlays differ from the JavaScript ones, so the first build cannot be reused)
+{-# NOINLINE rerun #-}
+rerun :: IORef (Maybe FilePath)
+rerun = unsafePerformIO (newIORef Nothing)
+
+
+setRerun :: FilePath -> IO ()
+setRerun exe = writeIORef rerun (Just exe)
+
+
+takeRerun :: IO (Maybe FilePath)
+takeRerun = do { r <- readIORef rerun; writeIORef rerun Nothing; return r }
 
 
 -- | the reactor (NAME.mjs, with NAME.wasm beside it) of the page `html`: beside it for the separate form; for the embedded form in

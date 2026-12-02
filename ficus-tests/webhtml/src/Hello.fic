@@ -1,6 +1,6 @@
 module Hello exposing (main)
 
--- WEB-html: `ficus make src/Hello.fic` without --output gives the executable `hello` (a Cli.program is not a page).
+-- WEB-html: `ficus make src/Hello.fic` without --output gives the executable `Hello` (a Cli.program is not a page).
 
 import Cli
 import Console

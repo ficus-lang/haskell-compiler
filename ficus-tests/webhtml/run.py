@@ -7,10 +7,14 @@ worker) is built by bin/elm0193 (`make src/X.elm`: Elm's index.html) and loaded 
 console lines after every frame and event):
   - embedded: `make src/X.fic` (no --output) gives index.html with the shim and the .wasm (base64) inside, and nothing beside it;
   - separate: `make src/X.fic --output=out/page.html --target=wasm` gives out/page.html, out/page.mjs and out/page.wasm;
-  - debug: `make --debug src/X.fic` gives Elm's JavaScript page with the Debugger; equal to elm0193 `make --debug src/X.elm`.
+  - debug: `make --debug src/X.fic` gives Elm's JavaScript page with the Debugger; equal to elm0193 `make --debug src/X.elm`;
+  - clihelper: X.fic imports Cli for a definition main does not reach: main's type (not the import) decides, so still the page;
+  - elmwasm: the .elm entry itself, `make src/X.elm --output=index.html --target=wasm` (separate files): the WASM page;
+  - elmwasm-embedded: `make src/X.elm --target=wasm` (no --output): the embedded WASM page.
 Plus: without a wasi-sdk the default is Elm's JavaScript page and a one-line notice (equal trace); an .elm entry keeps Elm's page byte
-for byte; `--output=X.wasm` alone implies --target=wasm; a Cli.program without --output gives the executable `hello` (native, and
-hello.wasm with --target=wasm). Prints the page sizes (embedded page, its .wasm, Elm's page) and `webhtml: N cases, F failed`.
+for byte; `--output=X.wasm` alone implies --target=wasm; a Cli.program (by main's type) without --output gives the executable
+`Hello` in the current directory (native; Hello.wasm with --target=wasm; native also without a wasi-sdk and with --debug, after a
+JavaScript build), two Cli entries are an error asking for --output, and a directory named Hello stops it with a clear error. Prints the page sizes (embedded page, its .wasm, Elm's page) and `webhtml: N cases, F failed`.
 Needs WASI_SDK_PATH."""
 import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, threading
 
@@ -21,6 +25,7 @@ BROWSER = os.path.join(REPO, "ficus-tests", "dom", "browser")
 DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
 PAGES = ["BEBasic", "BEDecode", "BDoc", "BApp", "WWorker"]     # sandbox, element, document, application, worker
 DEBUG = ["BEBasic", "BDoc", "WWorker"]
+ELMWASM = ["BEBasic", "BApp"]
 SIZES = ["BEBasic", "BDoc", "BApp"]
 
 
@@ -63,22 +68,27 @@ def page_case(name, kind, elm, home, work):
     if rc != 0: return False, "FAIL %s %s: elm0193 failed\n%s" % (name, kind, (out + err)[-600:])
     rc, exp, err = drive("index.html", script, de)
     if rc != 0: return False, "FAIL %s %s: jsdom (Elm) failed\n%s" % (name, kind, err[-600:])
-    df = project(w, "fic", True)
-    src = "src/%s.fic" % name
+    df = project(w, "fic", not kind.startswith("elmwasm"))
+    src = "src/%s.%s" % (name, "elm" if kind.startswith("elmwasm") else "fic")
+    if kind == "clihelper":      # Cli imported for a definition that main does not reach
+        with open(os.path.join(df, src)) as f: text = f.read()
+        text = re.sub(r"^(import .*)$", r"import Cli\n\1", text, count=1, flags=re.M) + "\n\nunusedExit =\n    Cli.exit 3\n"
+        with open(os.path.join(df, src), "w") as f: f.write(text)
     bad = []
-    if kind == "separate":
-        rc, out, err = sh([elm, "make", src, "--output=out/page.html", "--target=wasm"], df, env)
-        page = "out/page.html"
-        missing = [f for f in ("out/page.html", "out/page.mjs", "out/page.wasm") if not os.path.exists(os.path.join(df, f))]
+    if kind in ("separate", "elmwasm"):
+        page = "out/page.html" if kind == "separate" else "index.html"
+        rc, out, err = sh([elm, "make", src, "--output=" + page, "--target=wasm"], df, env)
+        base = page[:-len(".html")]
+        missing = [f for f in (page, base + ".mjs", base + ".wasm") if not os.path.exists(os.path.join(df, f))]
         if rc == 0 and missing: bad.append("missing " + ", ".join(missing))
     else:
         fenv = env if kind != "nosdk" else dict(env, WASI_SDK_PATH=os.path.join(w, "no-sdk"))
-        rc, out, err = sh([elm, "make", src] + (["--debug"] if kind == "debug" else []), df, fenv)
+        rc, out, err = sh([elm, "make", src] + (["--debug"] if kind == "debug" else []) + (["--target=wasm"] if kind == "elmwasm-embedded" else []), df, fenv)
         page = "index.html"
         if rc == 0:
             text = open(os.path.join(df, page), encoding="utf-8").read()
             module = '<script type="module">' in text
-            if kind == "embedded":
+            if kind in ("embedded", "clihelper", "elmwasm-embedded"):
                 if not module or "ficWasmText" not in text: bad.append("index.html is not the embedded WASM page")
                 extra = [f for f in os.listdir(df) if f.endswith((".mjs", ".wasm", ".js"))]
                 if extra: bad.append("files beside index.html: " + ", ".join(extra))
@@ -110,18 +120,29 @@ def other_cases(elm, home, work):
     rc, out, err = sh([elm, "make", "src/BEBasic.fic", "--output=b.wasm"], d, env)
     ok = rc == 0 and os.path.exists(os.path.join(d, "b.wasm"))
     res.append((ok, "%s wasm-implied: --output=b.wasm without --target%s" % ("ok  " if ok else "FAIL", "" if ok else ": " + (out + err)[-400:])))
-    # a Cli.program without --output: the executable `hello`; with --target=wasm hello.wasm
-    d = project(os.path.join(work, "cli"), "fic", True)
-    rc, out, err = sh([elm, "make", "src/Hello.fic"], d, env)
-    exe = os.path.join(d, "hello")
-    run = sh([exe], d) if rc == 0 and os.path.exists(exe) else (1, "", "")
-    ok = run[0] == 0 and run[1] == "hello from Cli\n" and not os.path.exists(os.path.join(d, "index.html"))
-    res.append((ok, "%s cli-native: make src/Hello.fic gives ./hello%s" % ("ok  " if ok else "FAIL", "" if ok else ": " + (out + err + run[1] + run[2])[-400:])))
-    rc, out, err = sh([elm, "make", "src/Hello.fic", "--target=wasm"], d, env)
-    w = os.path.join(d, "hello.wasm")
-    run = sh(["wasmtime", w], d) if rc == 0 and os.path.exists(w) and shutil.which("wasmtime") else (rc, "hello from Cli\n" if rc == 0 and os.path.exists(w) else "", "")
-    ok = run[0] == 0 and run[1] == "hello from Cli\n"
-    res.append((ok, "%s cli-wasm: make src/Hello.fic --target=wasm gives hello.wasm%s" % ("ok  " if ok else "FAIL", "" if ok else ": " + (out + err + run[2])[-400:])))
+    # a Cli.program (main's type) without --output: the executable Hello in the current directory
+    def cli(tag, args, extra_env=None, expect="Hello", mkdir=None, error=None, run=True):
+        d = project(os.path.join(work, "cli-" + tag), "fic", True)
+        if mkdir: os.makedirs(os.path.join(d, mkdir))
+        rc, out, err = sh([elm, "make"] + args, d, dict(env, **(extra_env or {})))
+        text = out + err
+        if error is not None:
+            ok = rc != 0 and error in text and not os.path.exists(os.path.join(d, "index.html"))
+        else:
+            exe = os.path.join(d, expect)
+            if not run: r = (0, "hello from Cli\n", "") if rc == 0 and os.path.isfile(exe) else (1, "", "")
+            elif expect.endswith(".wasm"): r = sh(["wasmtime", exe], d) if rc == 0 and os.path.isfile(exe) else (1, "", "")
+            else: r = sh([exe], d) if rc == 0 and os.path.isfile(exe) else (1, "", "")
+            ok = (r[0] == 0 and r[1] == "hello from Cli\n" and not os.path.exists(os.path.join(d, "index.html"))
+                  and not os.path.exists(os.path.join(d, "elm.js")) and "Notice:" not in text)
+            text += r[1] + r[2]
+        res.append((ok, "%s cli-%s: make %s%s" % ("ok  " if ok else "FAIL", tag, " ".join(args), "" if ok else ": " + text[-500:])))
+    cli("native", ["src/Hello.fic"])
+    cli("wasm", ["src/Hello.fic", "--target=wasm"], expect="Hello.wasm", run=bool(shutil.which("wasmtime")))
+    cli("nosdk", ["src/Hello.fic"], extra_env={"WASI_SDK_PATH": os.path.join(work, "no-sdk")})
+    cli("debug", ["src/Hello.fic", "--debug"])
+    cli("several", ["src/Hello.fic", "src/Hello2.fic"], error="SEVERAL EXECUTABLES")
+    cli("dirclash", ["src/Hello.fic"], mkdir="Hello", error="OUTPUT IS A DIRECTORY")
     return res
 
 
@@ -151,7 +172,8 @@ def main():
     if not os.environ.get("WASI_SDK_PATH"):
         print("webhtml: SKIP (WASI_SDK_PATH is not set)"); return 0
     elm = os.path.abspath(a.elm)
-    jobs = [(n, k) for n in PAGES for k in ("embedded", "separate")] + [(n, "debug") for n in DEBUG] + [("BEBasic", "nosdk")]
+    jobs = ([(n, k) for n in PAGES for k in ("embedded", "separate")] + [(n, "debug") for n in DEBUG] + [("BEBasic", "nosdk"), ("BEBasic", "clihelper")]
+            + [(n, k) for n in ELMWASM for k in ("elmwasm", "elmwasm-embedded")])
     if a.only:
         want = a.only.split(",")
         jobs = [j for j in jobs if "%s-%s" % j in want]
