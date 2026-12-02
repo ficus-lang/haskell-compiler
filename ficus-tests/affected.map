@@ -23,6 +23,7 @@ docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 .gitignore **/.gitignore : -
 
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
+runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield     # the reactor's shim and DOM glue (WASM-yield)
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c
