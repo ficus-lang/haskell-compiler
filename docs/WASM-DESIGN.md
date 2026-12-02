@@ -366,3 +366,16 @@ These override the recommendations above where they differ.
   its answer. `fic_wasm_stop` (shim `app.stop()`) cancels the pending bindings, drops the timers and runs the program's own native
   teardown, so FIC_STATS/FIC_DROP_ALL work on reactors. Native C is unchanged (its host is IO-D10's poll loop, later); the only way
   to a host binding today is the test-only module `FicusWasmHostTest` (WEB-http, DOM and FFI-e2 add kernels and `hosts` handlers).
+
+- **WEB-html as built (2 Dec).** `terminal/src/WebHtml.hs`, the output `Page` of `Make`. `--output=NAME.html --target=wasm` gives
+  NAME.html, NAME.mjs (the shim) and NAME.wasm; the page imports `./NAME.mjs` as a module (serve the directory: browsers refuse a
+  module or a fetch from file://). `make` without `--output` and one entry: a main module that imports `Cli` gives the executable
+  `name` (the entry's file name in lower case; `name.wasm` with `--target=wasm`), decided before the build from the import (a page
+  may not use Cli); any other program gives `index.html`: with a usable wasi-sdk the WASM page with the shim and the .wasm (base64)
+  inside one module script, so it opens from file:// as Elm's does (the reactor stays in `elm-stuff/ficus-web/`); without one,
+  Elm's JavaScript page and the notice `Notice: no wasi-sdk found ...` on stderr. Elm's JavaScript page also for `--debug` (rev
+  273, also with `--output=NAME.html --target=wasm`), for `.elm` entries (byte identical to elm0193's) and `--target=native`;
+  several entries keep Elm's `elm.js`. The page is Elm's sandwich (title, `<pre id="elm">`, the Initialization Error display) and
+  sets the global `app` once init resolves (Elm's `var app`). Size (wasi-sdk 34, -O2): BEBasic 555 KB (.wasm 378 KB, base64
+  504 KB, shim and page 52 KB) against Elm's 123 KB (122 KB --optimize); BDoc 569 KB vs 125 KB; BApp 598 KB vs 118 KB. Tests:
+  `ficus-tests/webhtml/run.py` (gate step webhtml, 18 cases; `drive.mjs page` loads whole pages in jsdom).

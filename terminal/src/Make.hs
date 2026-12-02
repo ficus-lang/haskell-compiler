@@ -58,6 +58,7 @@ import qualified Native
 import qualified NativeFfi
 import qualified Reporting
 import qualified Wasm
+import qualified WebHtml
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
@@ -105,6 +106,8 @@ data Output
   | FicC FilePath              -- the generated C of the specializer (stage iii), `--output=x.c`
   | Exe FilePath Bool          -- DX0: an executable (`--output=NAME`, no extension): the C of FicC, then the C compiler (Native);
                                -- False: no line `Main ───> NAME` at the end (`ficus run`: NAME is a temporary file)
+  | Page FilePath Bool         -- WEB-html: a page over the WASM reactor: `--output=NAME.html --target=wasm` (False: NAME.html,
+                               -- NAME.mjs and NAME.wasm), or `make` without --output (True: index.html with the shim and the .wasm inside)
   | Types FilePath
   | Mono FilePath
   | DevNull
@@ -122,19 +125,22 @@ type Task a = Task.Task Exit.Make a
 
 
 run :: [FilePath] -> Flags -> IO ()
-run paths flags0@(Flags debug _ maybeOutput report _ _ _ ccFlag target0) =
+run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1) =
   do  style <- getStyle report
+      -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
+      (maybeOutput, target0) <- pageOutput paths debug maybeOutput1 target1
       -- W2: --output=NAME.wasm or NAME.mjs implies --target=wasm
       let target = Wasm.impliedTarget target0 (case maybeOutput of { Just (Exe exe _) -> Just exe; _ -> Nothing })
-          flags = flags0 { _target = target }
+          flags = flags1 { _output = maybeOutput, _target = target }
       maybeRoot <- R.findRoot
       -- DX0: no C compiler is reported before anything is built
       -- W0: --target=wasm needs --output=NAME.wasm (and the reverse), and a usable wasi-sdk (Wasm.precheck)
       -- WEB-misc: --debug with --output=NAME.c is refused (for an executable, .wasm and .mjs it is -O0 -g, DX0)
-      let exeOut = case maybeOutput of { Just (Exe exe shown) -> Just (exe, shown); _ -> Nothing }
+      let exeOut = case maybeOutput of { Just (Exe exe shown) -> Just (exe, shown); Just (Page html _) -> Just (FP.replaceExtension html "mjs", True); _ -> Nothing }
       ccProblem <- case (Wasm.checkOutput target exeOut, maybeOutput) of
                      (Just problem, _) -> return (Just problem)
                      (Nothing, Just (FicC cOut)) | debug -> return (Just (debugCProblem cOut))
+                     (Nothing, Just (Page _ _)) -> Wasm.precheck
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
                                                  | otherwise -> Native.precheck ccFlag exe
                      _ -> return Nothing
@@ -143,6 +149,23 @@ run paths flags0@(Flags debug _ maybeOutput report _ _ _ ccFlag target0) =
           (Just problem, _) -> return $ Left $ Exit.MakeFicus [problem]
           (Nothing, Just root) -> runHelp root paths style flags
           (Nothing, Nothing) -> return $ Left $ Exit.MakeNoOutline
+
+
+-- | WEB-html: `--output=NAME.html --target=wasm` is a page over the reactor, except with --debug (rev 273: JS with Elm's Debugger,
+-- so the target is dropped); without --output, WebHtml.defaultOutput decides (a page, Elm's JavaScript, or a Cli executable)
+pageOutput :: [FilePath] -> Bool -> Maybe Output -> Maybe Wasm.Target -> IO (Maybe Output, Maybe Wasm.Target)
+pageOutput paths debug maybeOutput target =
+  case maybeOutput of
+    Just (Html html) | target == Just Wasm.TargetWasm ->
+      return (if debug then (maybeOutput, Nothing) else (Just (Page html False), target))
+    Nothing | not (null paths) ->
+      do  let wasmFlag = case target of { Just Wasm.TargetWasm -> Just True; Just _ -> Just False; Nothing -> Nothing }
+          choice <- WebHtml.defaultOutput paths debug wasmFlag (Maybe.isNothing <$> Wasm.precheck)
+          case choice of
+            WebHtml.DefaultJs notice -> do { mapM_ (hPutStrLn stderr) notice; return (Nothing, target) }
+            WebHtml.DefaultPage -> return (Just (Page "index.html" True), Just Wasm.TargetWasm)
+            WebHtml.DefaultExe exe -> return (Just (Exe exe True), target)
+    _ -> return (maybeOutput, target)
 
 
 -- WEB-misc: the Elm Debugger is a JavaScript program; the generated C has no debug mode
@@ -167,6 +190,7 @@ runHelp root paths style flags@(Flags _ _ maybeOutput _ _ _ _ _ _) =
         Just (Mono _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
         Just (FicC _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
         Just (Exe _ _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
+        Just (Page _ _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
         _ -> return ()
       runLocked root paths style flags
 
@@ -183,6 +207,7 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
         Just (Mono _)  -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
         Just (FicC _)  -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
         Just (Exe _ _) -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
+        Just (Page _ _) -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
         _              -> return ()
       -- Ficus (FIX2): the overlay is written, and its directory made known (Flags.setExtraSrcDir), before the dependencies are built, so
       -- that a package that imports the core `Vector` finds it (Details.crawlModule)
@@ -191,6 +216,7 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
           (_ : _, Just (Mono _)) -> Task.io (writeOverlay root)
           (_ : _, Just (FicC _)) -> Task.io (writeOverlay root)
           (_ : _, Just (Exe _ _)) -> Task.io (writeOverlay root)
+          (_ : _, Just (Page _ _)) -> Task.io (writeOverlay root)
           -- T1a-2, JS-a: a build to JavaScript gets the overlays that have JavaScript kernels (Ficus.JsOverlay)
           (_ : _, _) -> Task.io (writeJsOverlays root)
           _ -> return []
@@ -355,6 +381,10 @@ runLocked root paths style (Flags debug optimize maybeOutput _ maybeDocs rcFlag 
                                                   compiled <- Task.io (compileExe target exe (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of
                                                     Left problem -> failWith [problem]
+                                                    Right () | Page html embedded <- out ->
+                                                      -- WEB-html: the page around the reactor
+                                                      do  Task.io (WebHtml.writePage html mainName exe embedded)
+                                                          Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) html)
                                                     Right () | shown -> Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) exe)
                                                     Right () -> return ()
 
@@ -383,6 +413,9 @@ cOutput root out =
   case out of
     FicC target -> Just (target, Nothing)
     Exe exe shown -> Just (R.toAbsolutePath root (R.Relative (Native.cPathFor exe)), Just (exe, shown))
+    Page html embedded ->
+      let mjs = WebHtml.reactorFor html embedded (R.toAbsolutePath root (R.Relative ("elm-stuff" FP.</> "ficus-web"))) in
+      Just (R.toAbsolutePath root (R.Relative (Native.cPathFor mjs)), Just (mjs, False))
     _ -> Nothing
 
 
