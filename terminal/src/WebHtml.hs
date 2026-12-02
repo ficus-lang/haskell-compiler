@@ -36,9 +36,9 @@ import qualified WasmReactor
 
 
 -- | WEB-html: does `make` without --output give a WASM page when it can (False: Elm's JavaScript page, as before WEB-html)?
--- The switch is the last commit of WEB-html (after DOM-d and WEB-html passed their gates).
+-- Switched on in the last commit of WEB-html (DOM-d merged, its gates passed; the WEB-html gate step covers it).
 defaultWasm :: Bool
-defaultWasm = False
+defaultWasm = True
 
 
 -- | what `make` without --output builds
