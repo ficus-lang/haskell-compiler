@@ -1,2 +1,24 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
+sievestream --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+wordfreq --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+H3CallerLive --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+H6DictFull --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+H6DictUpd --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+X3CallerLive --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+G17b --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+G17bFields --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+E2PortsIn --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+E2Teardown --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+E2Time --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+G17 --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+G17a --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+effects3/E3Array.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R11PortsBad.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R11Ports.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R6Maps.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R7OrderA.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R7OrderB.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R7OrderC.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R8Every.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
+e2review/R9Slow.fic --*rc CASE-sw: case on 3+ constructors is switch (tag); with FICUS_NO_CASESW=1 the C equals the merge base
