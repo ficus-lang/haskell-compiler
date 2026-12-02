@@ -1,0 +1,9 @@
+{"until": 300, "events": [
+  [10, "resize", "window", {"set": {"innerWidth": 800, "innerHeight": 600}}],
+  [20, "visibilitychange", "document", {"define": {"hidden": true}}],
+  [30, "visibilitychange", "document", {"define": {"hidden": false}}],
+  [40, "resize", "window", {"set": {"innerWidth": 640, "innerHeight": 480}}],
+  [50, "resize", "window", {"set": {"innerWidth": 1, "innerHeight": 2}}],
+  [60, "visibilitychange", "document", {"define": {"hidden": true}}],
+  [70, "resize", "window", {"set": {"innerWidth": 1280, "innerHeight": 720}}]
+]}

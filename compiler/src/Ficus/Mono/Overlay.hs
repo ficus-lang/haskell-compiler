@@ -79,6 +79,15 @@ overlayId cid =
         "elm/browser:Browser.sandbox" -> Just "author/project:FicOverlayBrowser.sandbox"
         "elm/browser:Browser.element" -> Just "author/project:FicOverlayBrowser.element"
         "elm/virtual-dom:VirtualDom.on" -> Just "author/project:FicOverlayBrowser.on"     -- DOM-c: the events of browser programs
+        -- DOM-d: Browser.document, Browser.application, Browser.Navigation (Ficus.Mono.BrowserFx)
+        _ | Just n <- List.stripPrefix "elm/browser:Browser.Dom." cid
+          , n `elem` ["focus", "blur", "getViewport", "getViewportOf", "setViewport", "setViewportOf", "getElement"] ->
+              Just ("author/project:FicOverlayBrowser." ++ n)
+        "elm/browser:Browser.document" -> Just "author/project:FicOverlayBrowser.document"
+        "elm/browser:Browser.application" -> Just "author/project:FicOverlayBrowser.application"
+        _ | Just n <- List.stripPrefix "elm/browser:Browser.Navigation." cid
+          , n `elem` ["pushUrl", "replaceUrl", "back", "forward", "load", "reload", "reloadAndSkipCache"] ->
+              Just ("author/project:FicOverlayBrowser." ++ n)
         _ | Just n <- List.stripPrefix "elm/json:Json.Encode." cid, n `elem` ["list", "array", "set", "object", "dict"] ->
               Just ("author/project:FicOverlayJson.encode" ++ capital n)
           | Just n <- List.stripPrefix "elm/json:Json.Decode." cid, n `elem` ["array", "keyValuePairs", "map3", "map4", "map5", "map6", "map7", "map8"] ->

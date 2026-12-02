@@ -1,0 +1,4 @@
+{"until": 400, "events": [
+  [30, "click", "#same", {"class": "MouseEvent"}], [60, "click", "#inc", {"class": "MouseEvent"}], [80, "click", "#inc", {"class": "MouseEvent"}],
+  [120, "click", "#inc", {"class": "MouseEvent"}], [130, "click", "#same", {"class": "MouseEvent"}]
+]}

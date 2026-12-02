@@ -10,7 +10,7 @@
 // then stopPropagation and preventDefault, then the tagger chain ids of the listener's eventNode chain (Elm's objects, kept as Elm
 // keeps them: elm_event_node_ref, the tagger patch, the redraw that copies the reference) and the send. An id names an object the
 // program keeps alive: it is released when it is replaced, or when its listener or eventNode is collected (FinalizationRegistry).
-function ficDom(rootNode) {
+function ficDom(rootNode, divert) {               // DOM-d: divert, an application's divertHrefToApp (links of `a` elements)
   const doc = rootNode.ownerDocument;
   const dec = new TextDecoder(), enc = new TextEncoder();
   let root = rootNode;
@@ -105,6 +105,7 @@ function ficDom(rootNode) {
       return domNode;
     }
     const domNode = v.ns ? doc.createElementNS(v.ns, v.tag) : doc.createElement(v.tag);
+    if (divert && v.tag == "a") domNode.addEventListener("click", divert(domNode));      // DOM-d: as _VirtualDom_render
     applyFacts(domNode, eventNode, v.facts);
     for (const kid of v.kids) domNode.appendChild(render(kid, eventNode));
     return domNode;

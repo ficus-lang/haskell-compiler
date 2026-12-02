@@ -1,4 +1,4 @@
-# DOM-a, DOM-b and DOM-c: the virtual DOM in C (2026-11-30, 2026-12-01)
+# DOM-a to DOM-d1: the virtual DOM in C, browser programs, events and Browser.Events (2026-11-30, 2026-12-01)
 
 Slice DOM-a of docs/WASM-DESIGN.md. Code: `runtime/fic_vdom.h`, `Ficus/Mono/VDom.hs`, hooks in Kernel, Spec, CGen. Tests:
 `ficus-tests/dom/` (gate step `dom`); jsdom 26.1.0 (the newest that runs on node 21) pinned in `ficus-tools/dom/` (Q4).
@@ -190,3 +190,42 @@ teardown at init: events found a freed model); `fic_wasm_stop` runs its teardown
 **For DOM-d.** `divertHrefToApp` (application links), `Browser.Events` (document and window listeners through the same snapshot
 path), `Browser.Dom`; native replay for programs with effects (the scheduler owns the loop); a decoder-driven prefetch could replace
 the warm-up round.
+
+## 8. DOM-d1: Browser.document, Browser.application, Browser.Events (2026-12-01)
+
+Code: `Ficus/Mono/BrowserFx.hs`, `runtime/fic_browser.h` (new), `overlay/FicOverlayBrowser.elm` (document, application, navigation),
+`BrowserProgram` (three program ids, extra worker fields), hooks in Spec, CGen, `fic_vdom_diff.h`, the shim. Tests: `BDoc`, `BApp`,
+`BGKeys`, `BGWin`, `BGAnim`, `RefuseWorkerEvents`.
+
+- **Programs.** `document` and `application` are overlay functions over `browserDocument`/`browserApplication` (taken as
+  `browserProgram`). The view clone returns `(title, body node)`; C sets the title after the frame's patches when it changed (the
+  shim applies Elm's `title !== doc.title` test). An application adds two clones named in main's worker call: `urlChange`
+  (Elm's `key()`: onUrlChange of the location) and `urlRequest` (the link's href: Internal when protocol, host and port equal the
+  page's). `fic_wasm_dom_kind` tells the shim to take over `document.body`; `divertHrefToApp` is the shim's, on rendered `a` elements.
+- **Navigation** is redirected to the overlay: `Task.perform never (navigate op url)`. The binding calls the host (pushState,
+  replaceState, go, location =, reload), then for push, replace and go sends onUrlChange at once, as Elm does inside its binding.
+  Natively `pushUrl`/`replaceUrl` change a native location (`FIC_LOCATION`, else `http://localhost/`).
+- **Browser.Events and AnimationManager** compile from elm/browser's source. Their kernels are scheduler bindings (kinds 80 to 83, a
+  patch of `fic_sched.h` only in programs that call `fic_bx_`): `on` parks a process per listener (the shim adds it, passive; kill
+  removes it); an event runs `sendToSelf event` in a new process while the event is live, and `decodeEvent` decodes with DOM-c's
+  misses, asking the shim to grow the live event's snapshot (`dom_more`) until nothing is missing. `rAF` completes in the next
+  frame with `Date.now()`, `now` at once. `visibilityInfo`'s record is let-polymorphic in Elm's code (each access typed alone), so
+  the specializer reads `info.change`/`info.hidden` as the strings every current browser gives.
+- **Frame order.** The stepper now tells the shim at once (`dom_step`), so the animator's `requestAnimationFrame` precedes those of
+  the step's commands, as in Elm (`fic_wasm_frame_wanted` is gone).
+- **Refused:** Browser.Events or Navigation without a page (a worker).
+- **Native replay** (item 4): the WASM run traces its host calls with their times (`E` view listener, `G` Browser.Events listener,
+  `F` frame, `U` popstate, `R` diverted link); natively every browser program's event loop (`BrowserFx.patchReplay`, also over IO's
+  loop) runs each line before the first timer due after it, the virtual clock moved to its time. Every case replays, ASan+UBSan.
+
+**Equals Elm** (jsdom, same script): body, title, location and port values after every frame and event in all 5 cases: keys, mouse,
+subscriptions toggled, failing decoders, resize through `target.innerWidth`, visibility, animation frames with the view's one-frame
+lag, links (internal, external, other port; modifier, `target`, `download` not diverted), push/replace/back/forward with Elm's double
+onUrlChange, browser history steps, fragment `load`. **Not covered:** `load` of another page and `reload` (jsdom cannot navigate);
+nothing else of DOM-d.
+
+**Browser.Dom** (item 3): the seven functions are overlay functions over the kernel `domCall op request` (binding kind 84), which
+the shim answers in the next animation frame in request order, as Elm's `_Browser_withNode`/`withWindow` (`dom_call`,
+`fic_wasm_dom_done`): JSON of the values, decoded in Elm into Viewport and Element, or a failure with the id (`NotFound`). Natively a
+traced `D` line answers the oldest pending call. BDom equals Elm: every call, NotFound for all five that take an id, focus and blur
+events, a chain of two calls; jsdom has no layout, so the sizes are zeros on both sides (setViewportOf's scroll values do show).

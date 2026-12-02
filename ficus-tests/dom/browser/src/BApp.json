@@ -1,0 +1,7 @@
+{"until": 600, "url": "https://example.com/start?x=1#top", "events": [
+  [20, "click", "#in", {"class": "MouseEvent"}], [40, "click", "#q", {"class": "MouseEvent"}], [60, "click", "#out", {"class": "MouseEvent"}],
+  [80, "click", "#port", {"class": "MouseEvent"}], [100, "click", "#in", {"class": "MouseEvent", "init": {"ctrlKey": true}}],
+  [120, "click", "#blank", {"class": "MouseEvent"}], [140, "click", "#dl", {"class": "MouseEvent"}],
+  [160, "click", "#rep", {"class": "MouseEvent"}], [180, "click", "#back", {"class": "MouseEvent"}],
+  [260, "click", "#fwd", {"class": "MouseEvent"}], [340, "click", "#load", {"class": "MouseEvent"}]
+], "history": [[220, -1], [300, 1]]}

@@ -11,8 +11,9 @@ Each case is a module src/Dom*.elm of this project whose `main : Html msg` is a 
     -DFIC_STATS -DFIC_DROP_ALL (the layout check of every live object, then nothing alive): stdout equal, `0 objects checked, 0 bad`.
 DOM-b: the browser programs of browser/src/B*.elm (Browser.sandbox, Browser.element; a script B*.json beside each, else
 {"until": 2000}). DOM-c: the BE* cases run scripted events (drive.mjs "events"): the event results and the values of the form
-controls are part of the output. A sandbox case's native --rc run replays the WASM run's listener calls (FIC_EVENT_TRACE,
-FIC_DOM_EVENTS: the decoders, taggers and sends under ASan+UBSan; at least one must find its handler). ficus-tools/dom/drive.mjs runs a build in jsdom on a fake clock (timers, intervals, animation frames) and prints
+controls are part of the output. A case's native --rc run replays the WASM run's host calls (FIC_EVENT_TRACE,
+FIC_DOM_EVENTS: the decoders, taggers and sends under ASan+UBSan; at least one must find its handler). DOM-d: programs with effects
+too (the event loop runs each traced call before the first timer due after it), with global events, frames and URL calls. ficus-tools/dom/drive.mjs runs a build in jsdom on a fake clock (timers, intervals, animation frames) and prints
 body.innerHTML after init and after every frame that changed it, and the outgoing port values:
   - Elm: bin/elm0193 make --optimize, driven; that is the expected output.
   - WASM (needs WASI_SDK_PATH): make --output=x.mjs (the reactor and the shim), driven by the same script: equal output. The
@@ -20,6 +21,9 @@ body.innerHTML after init and after every frame that changed it, and the outgoin
   - C: make --output=x.c --rc, gcc ASan+UBSan, FIC_TIME=0 (virtual clock), FIC_DOM_TRACE=1: every update draws (diff and patch
     buffer natively), exit 0, live 0, no sanitizer report.
   elm0193 and Ficus build in separate copies of the project: they must not share elm-stuff (o.dat holds the kernels' text).
+DOM-d: Browser.document and Browser.application (BDoc, BApp: title and location are in every snapshot; links, navigation commands and
+history steps), Browser.Events (BGKeys, BGWin: document and window listeners whose decoders grow the event's snapshot; BGAnim: animation
+frames), Browser.Dom (BDom: every call, NotFound for each that takes an id), and the refusal of Browser.Events in a worker.
 Usage: run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B] [--no-wasm] [-v]
 Prints one line per case and `dom: N cases, F failed`."""
 import argparse, concurrent.futures, os, re, resource, shutil, subprocess, sys, tempfile
@@ -169,8 +173,9 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
         else:
             renv = dict(os.environ, ASAN_OPTIONS="hard_rss_limit_mb=4096", FIC_TIME="0", FIC_DOM_TRACE="1")
             if flags is not None: renv["FIC_FLAGS"] = flags
-            replay = os.path.exists(os.path.join(df, "events.txt")) and "events" in sj and "Browser.sandbox" in open(os.path.join(df, src)).read()
-            if replay: renv["FIC_DOM_EVENTS"] = os.path.join(df, "events.txt")     # DOM-c: the WASM run's listener calls, replayed
+            tr = os.path.join(df, "events.txt")
+            replay = os.path.exists(tr) and os.path.getsize(tr) > 0          # DOM-d: every program (DOM-c: sandboxes), effects too
+            if replay: renv["FIC_DOM_EVENTS"] = tr     # the WASM run's host calls (listeners, frames, popstate, links), replayed
             rc, out, err = sh([os.path.join(df, "xr")], df, env=renv, timeout=120)
             frames = len(re.findall(r"^dom frame ", err, re.M))
             if rc != 0: bad.append("--rc exit %d: %s" % (rc, err[-300:]))
@@ -195,7 +200,8 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
 # DOM-b: modules refused in a browser program (Ficus.Mono.BrowserProgram.refusals); DOM-c: main through a function of its own
 # (wrapperErrors). The texts the report must contain.
 REFUSALS = {"RefuseCli": ["uses `Cli.arguments`", "browser program"],
-            "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "not unfolded"]}
+            "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "not unfolded"],
+            "RefuseWorkerEvents": ["uses Browser.Events or Browser.Navigation, which need a page"]}     # DOM-d
 
 
 def run_refusal(name, elm, home, work):
