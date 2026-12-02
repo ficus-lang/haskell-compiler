@@ -135,8 +135,12 @@ static int fic_wasm_send_vectors(int port, const char *json, size_t n, fic_hv *h
 #ifdef FIC_DROP_ALL
 /* test builds: the end of the program as fic_main's tail and main would run it (the effect state, the subscribers, the counts), then
    fic_shutdown's check. Only for programs whose model and top-level values hold no reference (the wasm-ports W3 cases). */
+#ifdef FIC_SCHED_H
+int fic_wasm_yield_finish(void);              /* WASM-yield: runtime/fic_wasm_yield.h */
+#endif
 FIC_WASM_EXPORT("fic_wasm_finish") int fic_wasm_finish(void) {
 #ifdef FIC_SCHED_H
+  fic_wasm_yield_finish();                    /* WASM-yield: work queued at a budget stop runs first, as before the budget */
   fic_platform_teardown();
 #endif
 #if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)

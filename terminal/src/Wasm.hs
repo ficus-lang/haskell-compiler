@@ -20,6 +20,7 @@ module Wasm
 -- stack overflow trap instead of overwriting static data.
 
 import qualified Control.Exception as E
+import qualified Data.ByteString.Char8 as BS
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified System.Directory as Dir
@@ -30,6 +31,7 @@ import qualified System.Process as Proc
 
 import Terminal (Parser(..))
 import qualified WasmReactor
+import qualified WasmYield
 
 
 data Target
@@ -181,8 +183,11 @@ compile debug moduleName cFile out objects extra =
                       args = wasmFlags sysroot debug ++ ["-mexec-model=reactor"] ++ linkFlags ++ [glue] ++ objects ++ ["-o", wasmOut] ++ extra ++ ["-lm"]
                   loop <- WasmReactor.hasLoop cFile
                   writeFile glue (WasmReactor.glueText cFile loop)
+                  -- WASM-yield: the drain of the program's scheduler stops on a budget (WasmYield; the C file is the reactor's own)
+                  program <- BS.readFile cFile
+                  patched <- either (return . Left) (\t -> Right <$> BS.writeFile cFile (BS.pack t)) (WasmYield.patchProgram (BS.unpack program))
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)
-                  built <- runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ ".")
+                  built <- either (return . Left) (const (runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ "."))) patched
                   case built of
                     Left problem -> return (Left problem)
                     Right () -> Right <$> writeFile out (WasmReactor.shimText wasmOut moduleName)
