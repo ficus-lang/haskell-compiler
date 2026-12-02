@@ -1,0 +1,30 @@
+module Main exposing (main)
+
+{-| IO-c: a Concurrent process ticks while main waits for stdin (the line arrives after 500 ms) -}
+
+import Cli
+import Clock
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+ticks : Int -> Task x ()
+ticks k =
+    if k > 5 then
+        Task.succeed ()
+
+    else
+        Process.sleep 40 |> Task.andThen (\_ -> Console.printLine ("tick " ++ String.fromInt k)) |> Task.andThen (\_ -> ticks (k + 1))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn (ticks 1)
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\m -> Console.printLine ("main: " ++ Maybe.withDefault "Nothing" m))
+            |> Task.map (\_ -> 0)
+        )

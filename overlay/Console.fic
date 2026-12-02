@@ -1,4 +1,8 @@
-module Console exposing (print, printLine, eprint, eprintLine, flush, Stream(..), isTerminal)
+module Console exposing
+    ( print, printLine, eprint, eprintLine, flush, Stream(..), isTerminal
+    , readLine, readAll
+    , readChunk, readAllBytes {-bytes-}
+    )
 
 {-| Ficus IO-a (docs/IO-DESIGN.md IO-D6, IO-D9, IO-D14): the standard output and error streams of a command line program. Every
 operation is a `Task`; run it in `Cli.program`'s task, or with `Task.perform` / `Task.attempt` from a worker's `init` or `update`.
@@ -10,6 +14,14 @@ Importable from `.fic` modules only.
     eprintLine  : the text and a newline on stderr
     flush       : write what stdout holds now
     isTerminal  : the stream is a terminal (IO-b; C isatty, node tty.isatty)
+    readLine    : the next line of stdin without its `\n` (and a `\r` before it); a last line without `\n` as it is; then Nothing
+    readChunk n : at most n bytes of stdin (what is there now), Nothing at the end (only when elm.json lists elm/bytes)
+    readAll     : the rest of stdin ("" at the end)
+    readAllBytes : the same as Bytes (only when elm.json lists elm/bytes)
+
+The reads (IO-c) share one buffer, so they can be mixed. They wait without blocking the other processes (`Concurrent`, timers):
+the program goes on while one waits. Text that is not UTF-8 fails with `Io.InvalidUtf8 offset` (the offset in the line for
+readLine; the line is consumed). stdout is flushed before every read. On WASM the reads are refused at `make` (IO-c).
 
 stdout is the stream of `Debug.log` (their order is kept); it is buffered (by line on a terminal, in blocks otherwise) and flushed
 before every wait of the program, before every write to stderr, by `flush` and at the end. A write to a closed pipe ends the program
@@ -20,6 +32,8 @@ the runtime's own (runtime/fic_io.h; in JavaScript runtime/fic_io.js, Ficus.JsOv
 
 -}
 
+import Bytes exposing (Bytes) {-bytes-}
+import Io
 import Task exposing (Task)
 
 
@@ -73,6 +87,46 @@ isTerminal stream =
 
 
 
+-- READS (IO-c; runtime/fic_stdin.h, runtime/fic_stdin.js): the end of input is the error code eofCode of the externs
+
+
+eofCode : Int
+eofCode =
+    1000
+
+
+atEnd : String -> a -> Int -> Task Io.Error a
+atEnd op none code =
+    if code == eofCode then
+        Task.succeed none
+
+    else
+        Task.fail (Io.ficFromCode op Nothing code)
+
+
+readLine : Task Io.Error (Maybe String)
+readLine =
+    Task.onError (atEnd "readLine" Nothing) (Task.map Just readLineRaw)
+
+
+readAll : Task Io.Error String
+readAll =
+    Task.onError (atEnd "readAll" "") readAllRaw
+
+
+-- {bytes
+readChunk : Int -> Task Io.Error (Maybe Bytes)
+readChunk n =
+    Task.onError (atEnd "readChunk" Nothing) (Task.map Just (readChunkRaw n))
+
+
+readAllBytes : Task Io.Error Bytes
+readAllBytes =
+    Task.mapError (Io.ficFromCode "readAllBytes" Nothing) readAllBytesRaw
+-- bytes}
+
+
+
 -- EXTERNS (runtime/fic_io.h, runtime/fic_io.js)
 
 
@@ -80,6 +134,10 @@ extern task "fic_io_print" printRaw : String -> Task Never ()
 extern task "fic_io_eprint" eprintRaw : String -> Task Never ()
 extern task "fic_io_flush" flushRaw : Task Never ()
 extern task "fic_io_is_terminal" isTerminalRaw : Int -> Task Never Bool
+extern task async "fic_io_read_line" readLineRaw : Task Int String
+extern task async "fic_io_read_all" readAllRaw : Task Int String
+extern task async "fic_io_read_chunk" readChunkRaw : Int -> Task Int Bytes {-bytes-}
+extern task async "fic_io_read_all_bytes" readAllBytesRaw : Task Int Bytes {-bytes-}
 
 
 {-| the marker of the overlay module (Ficus.JsOverlay)

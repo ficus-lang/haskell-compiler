@@ -1,0 +1,36 @@
+module Main exposing (main)
+
+{-| IO-c review fix (a): two readers wait, one read answers both in the same drain; the first, resumed by its answer, kills the
+second before the second's answer is applied: that line goes back to the front of the buffer, and main reads it. -}
+
+import Cli
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawnWith
+            (\box ->
+                Console.readLine
+                    |> Task.onError (\_ -> Task.succeed Nothing)
+                    |> Task.andThen (\m -> Console.printLine ("A: " ++ Maybe.withDefault "Nothing" m))
+                    |> Task.andThen (\_ -> Concurrent.receive box)
+                    |> Task.andThen Concurrent.kill
+            )
+            |> Task.andThen
+                (\a ->
+                    Concurrent.spawn (Console.readLine |> Task.andThen (\_ -> Console.printLine "B: got a line (wrong)"))
+                        |> Task.andThen (\b -> Concurrent.send (Concurrent.address a) b)
+                )
+            |> Task.andThen (\_ -> Process.sleep 500)
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\m -> Console.printLine ("main: " ++ Maybe.withDefault "Nothing" m))
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\m -> Console.printLine ("main: " ++ Maybe.withDefault "Nothing" m))
+            |> Task.map (\_ -> 0)
+        )

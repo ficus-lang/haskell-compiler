@@ -36,6 +36,8 @@ import System.IO.Unsafe (unsafePerformIO)
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternAsync as ExternAsync
+import qualified Ficus.Mono.Loop as Loop
+import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.FileSystem as FileSystem
@@ -64,6 +66,7 @@ import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.PortDesc as PortDesc
 import qualified Ficus.Mono.PortFic as PortFic
 import qualified Ficus.Mono.Derived as Derived
+import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
 
 
@@ -93,6 +96,7 @@ data G =
     , gSiteTab :: [String]             -- allocation site counters (FICUS_ALLOC_SITES=1): the labels, reversed
     , gSiteN :: Int
     , gWhat :: String                  -- the label of the next allocation (set by the caller of allocObj, cleared by allocObjAt)
+    , gSwitch :: Bool                  -- CASE-sw: a case was written as switch (tag): the program gets CaseSwitch.gccPragma
     }
 
 
@@ -166,7 +170,7 @@ generateWith order rcMode program =
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root)
-        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 ""
+        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 "" False
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
@@ -179,7 +183,7 @@ generateWith order rcMode program =
                       ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
-              body = unlines (concatMap (\l -> if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              body = unlines (concatMap (\l -> if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
               pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_off)
               -- the closure runtime (words, apply functions) only for programs that use closures, the sort runtime for sorts
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def"]
@@ -193,17 +197,20 @@ generateWith order rcMode program =
               schedText2 = if WebMisc.bodyUsesEndian body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchSched schedText1) else schedText1
               schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
-              schedText4 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText3) else schedText3
+              -- IO-c: the poll wait of runtime/fic_loop.h (asynchronous extern tasks, the runner's stdin lines)
+              usesLoopRt = Loop.usesLoop body
+              schedText4 = if usesLoopRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Loop.patchSched schedText3) else schedText3
+              schedText5 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText4) else schedText4
               -- DOM-d: the bindings of elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx), only in programs that use them
-              schedText5 = if BrowserFx.bodyUsesBrowserFx body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchSched schedText4) else schedText4
+              schedText6 = if BrowserFx.bodyUsesBrowserFx body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchSched schedText5) else schedText5
               -- DOM-d: a browser program's event loop runs a replayed trace natively (FIC_DOM_EVENTS)
-              schedText = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText5) else schedText5
+              schedText = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText6) else schedText6
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then ffiVecRuntime ++ "\n" else "")     -- FFI-b
-                    ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body then FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
+                    ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
                     ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
@@ -226,6 +233,7 @@ generateWith order rcMode program =
                     -- runtime/fic_ports.h, so it is skipped; fic_sched.h itself is unchanged, and so is the C of every other program
                     ++ ExternTask.runtimeBefore body usesPorts     -- FFI-e1
                     ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
+                    ++ (if usesSched && usesLoopRt then Loop.loopRuntime ++ "\n" else "")     -- IO-c
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
                                           ++ (if hostUsed body then hostRuntime ++ "\n" else "")     -- W2b: the host binding
@@ -233,10 +241,12 @@ generateWith order rcMode program =
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
-                    ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
+                    ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()", "fic_runner_input()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
+                    ++ Stdin.runnerInputRuntime body     -- IO-c: `port input`
                     ++ ExternAsync.runtimePre body                 -- FFI-e2
                     ++ ExternTask.runtimeAfterWith (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
                     ++ ExternAsync.runtimeAfter body               -- FFI-e2
+                    ++ (if Stdin.bodyUsesStdin body then Stdin.stdinRuntime ++ "\n" else "")     -- IO-c: Console's reads
                     ++ "\n" ++ body)
         errs -> Left errs
 
@@ -256,6 +266,7 @@ program' info root clones =
       forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
       emit ""
       emit helperMark
+      emit CaseSwitch.pragmaMark
       closureSection info (closureClones info clones)
       forM_ funs (genFunction info)
       forM_ values (genValue info)
@@ -277,7 +288,7 @@ program' info root clones =
       -- the runner (or the host's FIC_HOST_MAIN); every other program keeps the text it had
       let flagsT = workerFlags info root
           host = hasPorts info || flagsT /= Nothing
-          runner = host && Io.runnerUsed (flagsT /= Nothing) (outPorts info)     -- IO-b: the runner's conventions (runtime/fic_runner.h)
+          runner = host && (Io.runnerUsed (flagsT /= Nothing) (outPorts info) || Stdin.runnerInputUsed (inPorts info))     -- IO-b, IO-c: the runner's conventions (runtime/fic_runner.h)
           ioUsed = Io.usesIo clones || runner        -- IO-a (runtime/fic_io.h)
       case (initFn, step) of
         (Just d, Just (ud, _)) | host -> appStart info d ud flagsT
@@ -654,6 +665,7 @@ hostMain info ud flagsT runner =
       emit ("if (fic_app_start(" ++ (if flagsT == Nothing then "NULL" else if runner then "fic_runner_flags()" else "fic_flags_env()") ++ ") != FIC_OK) { fflush(stdout); fprintf(stderr, \"%s\\n\", fic_port_error()); return 1; }")
       when (hasPorts info) (emit "fic_runner_start();                      /* E3a: the test runner: a printer on each outgoing port, then FIC_PORTS_IN */")
       when (runner && "exit" `elem` outPorts info) (emit "fic_runner_exit_port();                  /* IO-b: `port exit` ends the program (fic_runner.h) */")
+      when (runner && Stdin.runnerInputUsed (inPorts info)) (emit "fic_runner_input();                      /* IO-c: stdin lines on `port input` (fic_runner.h) */")
       emit "#endif"
       stepperRest info ud True
 
@@ -661,6 +673,11 @@ hostMain info ud flagsT runner =
 -- | IO-b: the names of the outgoing ports
 outPorts :: Info -> [String]
 outPorts info = [ n | SPort True n _ <- iMgrs info ]
+
+
+-- | IO-c: the names of the incoming ports
+inPorts :: Info -> [String]
+inPorts info = [ n | SPort False n _ <- iMgrs info ]
 
 
 hasPorts :: Info -> Bool
@@ -1543,8 +1560,19 @@ genCase info finish scrut branches =
       s <- fresh "s"
       emit (classType (mRep scrut) ++ " " ++ s ++ " = " ++ v ++ ";")
       emit ("(void)" ++ s ++ ";")
-      go s branches
+      case CaseSwitch.plan (mRep scrut) (map fst branches) of
+        Just p -> modify' (\g -> g { gSwitch = True }) >> CaseSwitch.emitSwitch emit indented (mRep scrut) s p (arm s)
+        Nothing -> go s branches
   where
+    -- CASE-sw: the conditions and the bindings and body of branch i; `dropTop` leaves out its top-level tag test
+    arm s dropTop i =
+      do  let (pat, body) = branches !! i
+          (conds, binds) <- compilePat s (mRep scrut) pat
+          return ( if dropTop then drop 1 conds else conds
+                 , do  forM_ binds $ \(n, c, path) ->
+                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ localName n ++ ";")
+                       finish body )
     go _ [] = emit "FIC_UNREACHABLE();"
     go s ((pat, body) : rest) =
       do  (conds, binds) <- compilePat s (mRep scrut) pat

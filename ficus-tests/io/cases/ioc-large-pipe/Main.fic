@@ -1,0 +1,25 @@
+module Main exposing (main)
+
+{-| IO-c: 200000 lines (about 10 MB) through a pipe in 64 KiB writes -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Task Io.Error ( Int, Int )
+loop n chars =
+    Console.readLine
+        |> Task.andThen
+            (\m ->
+                case m of
+                    Nothing -> Task.succeed ( n, chars )
+                    Just l -> loop (n + 1) (chars + String.length l)
+            )
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (loop 0 0 |> Task.andThen (\( n, c ) -> Console.printLine ("lines " ++ String.fromInt n ++ " chars " ++ String.fromInt c)) |> Task.map (\_ -> 0))

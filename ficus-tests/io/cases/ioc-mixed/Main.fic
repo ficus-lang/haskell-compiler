@@ -1,0 +1,51 @@
+module Main exposing (main)
+
+{-| IO-c: readChunk, readLine and readAllBytes mixed over one buffer; readChunk at the end and with 0 -}
+
+import Bytes exposing (Bytes)
+import Bytes.Decode as D
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+text : Bytes -> String
+text b =
+    Maybe.withDefault "?" (D.decode (D.string (Bytes.width b)) b)
+
+
+chunk : Maybe Bytes -> String
+chunk m =
+    case m of
+        Nothing -> "Nothing"
+        Just b -> "Just " ++ String.fromInt (Bytes.width b) ++ " [" ++ text b ++ "]"
+
+
+line : Maybe String -> String
+line m =
+    case m of
+        Nothing -> "Nothing"
+        Just s -> "Just [" ++ s ++ "]"
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Console.readChunk 3
+            |> Task.andThen (\c -> Console.printLine ("chunk 3: " ++ chunk c))
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\l -> Console.printLine ("line: " ++ line l))
+            |> Task.andThen (\_ -> Console.readChunk 4)
+            |> Task.andThen (\c -> Console.printLine ("chunk 4: " ++ chunk c))
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\l -> Console.printLine ("line: " ++ line l))
+            |> Task.andThen (\_ -> Console.readChunk 1000)
+            |> Task.andThen (\c -> Console.printLine ("chunk 1000: " ++ chunk c))
+            |> Task.andThen (\_ -> Console.readChunk 5)
+            |> Task.andThen (\c -> Console.printLine ("chunk at end: " ++ chunk c))
+            |> Task.andThen (\_ -> Console.readAllBytes)
+            |> Task.andThen (\b -> Console.printLine ("all bytes at end: " ++ String.fromInt (Bytes.width b)))
+            |> Task.andThen (\_ -> Console.readChunk 0)
+            |> Task.map (\_ -> 0)
+        )

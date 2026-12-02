@@ -1,0 +1,47 @@
+module Main exposing (main)
+
+-- IO-c (FFI-e2's open item): under FIC_TIME a pending host thread completion holds the virtual clock. A Concurrent process sleeps
+-- 10 ms (virtual), the main process waits for a host thread that answers after 300 ms (real): the completion comes first (at
+-- virtual time 0), the timer after it, on every run; the timers then fire in virtual time order.
+
+import Concurrent
+import Platform
+import Process
+import Task exposing (Task)
+
+
+extern task async "fx_a_echo" echo : String -> Int -> Task String String
+
+
+logged : String -> a -> Task Never ()
+logged tag v =
+    let
+        _ =
+            Debug.log tag v
+    in
+    Task.succeed ()
+
+
+chain : Task Never Int
+chain =
+    Concurrent.spawn (Process.sleep 10 |> Task.andThen (\_ -> logged "timer" 10))
+        |> Task.andThen (\_ -> Task.map Ok (echo "late" 300) |> Task.onError (\e -> Task.succeed (Err e)))
+        |> Task.andThen (logged "echo")
+        |> Task.andThen (\_ -> Concurrent.spawn (Process.sleep 20 |> Task.andThen (\_ -> logged "timer" 20)))
+        |> Task.andThen (\_ -> Process.sleep 5)
+        |> Task.andThen (\_ -> logged "slept" 5)
+        |> Task.andThen (\_ -> Process.sleep 50)
+        |> Task.map (\_ -> 0)
+
+
+type Msg
+    = Done Int
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Done chain )
+        , update = \(Done n) m -> ( m + n, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

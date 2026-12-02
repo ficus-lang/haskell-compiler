@@ -242,6 +242,8 @@ executable ficus
         Ficus.Mono.Sized
         Ficus.Mono.Extern
         Ficus.Mono.ExternAsync
+        Ficus.Mono.Loop
+        Ficus.Mono.Stdin
         Ficus.Mono.ExternTask
         Ficus.Mono.FfiMap
         Ficus.Mono.Kernel
@@ -258,6 +260,7 @@ executable ficus
         Ficus.Mono.Embed
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
+        Ficus.Mono.CaseSwitch
         Ficus.Mono.CGen
         Ficus.TypesFile
         Generate.C

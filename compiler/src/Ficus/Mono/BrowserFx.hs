@@ -109,19 +109,18 @@ patchSched text =
 patchReplay :: String -> Either String String
 patchReplay text =
   do  t1 <- replaceOnce "  fic_clock_init();\n  while (fic_tm_len != 0" "  fic_clock_init();\n  while ((fic_tm_len != 0 || fic_browser_replay_at() >= 0)" text     -- also IO's condition
-      replaceOnce
-        "    fic_timer t = fic_tm[0];\n"
-        (unlines
-          [ "    fic_timer t;"
-          , "    double fic_rp = fic_browser_replay_at();                     /* DOM-d: the replayed host calls (fic_vdom_event.h) */"
-          , "    if (fic_rp >= 0 && (fic_tm_len == 0 || !fic_clock_virtual || fic_rp < fic_tm[0].deadline)) {"
-          , "      if (fic_clock_virtual && fic_rp > fic_clock_vnow) fic_clock_vnow = fic_rp;"
-          , "      fic_browser_replay_one();"
-          , "      continue;"
-          , "    }"
-          , "    t = fic_tm[0];"
-          ])
-        t1
+      if "    fic_timer t = fic_tm[0];\n" `List.isInfixOf` t1
+        then replaceOnce "    fic_timer t = fic_tm[0];\n" (unlines ("    fic_timer t;" : step ++ ["    t = fic_tm[0];"])) t1
+        else replaceOnce "    fic_timer t;\n" (unlines ("    fic_timer t;" : step)) t1     -- IO-c's loop patch (Ficus.Mono.Loop) declares t first
+  where
+    step =
+      [ "    double fic_rp = fic_browser_replay_at();                     /* DOM-d: the replayed host calls (fic_vdom_event.h) */"
+      , "    if (fic_rp >= 0 && (fic_tm_len == 0 || !fic_clock_virtual || fic_rp < fic_tm[0].deadline)) {"
+      , "      if (fic_clock_virtual && fic_rp > fic_clock_vnow) fic_clock_vnow = fic_rp;"
+      , "      fic_browser_replay_one();"
+      , "      continue;"
+      , "    }"
+      ]
 
 
 replaceOnce :: String -> String -> String -> Either String String

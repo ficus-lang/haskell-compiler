@@ -123,6 +123,7 @@ def one(cid, elm, verbose):
                 if b.returncode != 0: failed = b.stderr[-800:]; break
             if failed: res.append("%s CC-FAIL %s" % (mode, failed)); continue
             renv = dict(os.environ, ASAN_OPTIONS="detect_leaks=0") if want_exit != 0 else None
+            if spec.get("env"): renv = dict(renv or os.environ, **spec["env"])     # IO-c: e.g. FIC_TIME
             # FFI-b: --no-rc never frees (an update copies): cap its address space so a runaway case fails, not the machine
             cap = (lambda: resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))) if mode == "--no-rc" else None
             r = subprocess.run([exe], capture_output=True, text=True, timeout=120, env=renv, preexec_fn=cap)
@@ -174,7 +175,7 @@ def tsan_run(d, exp, spec, want_exit):
               TSAN + ["-fsanitize=thread", exe + ".o", exe + ".fx.o", "-o", exe, "-lm"]):
         b = subprocess.run(s, capture_output=True, text=True)
         if b.returncode != 0: return ["tsan CC-FAIL %s" % b.stderr[-800:]]
-    r = subprocess.run([exe], capture_output=True, text=True, timeout=300, env=dict(os.environ, TSAN_OPTIONS="halt_on_error=1"))
+    r = subprocess.run([exe], capture_output=True, text=True, timeout=300, env=dict(os.environ, TSAN_OPTIONS="halt_on_error=1", **spec.get("env", {})))
     bad = []
     if r.returncode != want_exit: bad.append("exit %d (expected %d)" % (r.returncode, want_exit))
     if r.stdout != exp: bad.append("OUTPUT DIFFERS")

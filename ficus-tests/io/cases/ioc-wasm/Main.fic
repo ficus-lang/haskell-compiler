@@ -1,0 +1,28 @@
+module Main exposing (main)
+
+{-| IO-c: Console reads are refused for --target=wasm -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+loop : Int -> Task Io.Error Int
+loop n =
+    Console.readLine
+        |> Task.andThen
+            (\m ->
+                case m of
+                    Nothing ->
+                        Console.printLine ("end after " ++ String.fromInt n ++ " lines") |> Task.map (\_ -> 0)
+
+                    Just l ->
+                        Console.printLine (String.fromInt (n + 1) ++ " " ++ String.fromInt (String.length l) ++ " [" ++ l ++ "]")
+                            |> Task.andThen (\_ -> loop (n + 1))
+            )
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString (loop 0)

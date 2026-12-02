@@ -1,0 +1,32 @@
+module Main exposing (main)
+
+{-| IO-c: a line that is not UTF-8 fails with InvalidUtf8 (offset in the line) and is consumed; readAll of bad bytes -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+step : Task Io.Error (Maybe String) -> Task x String
+step t =
+    t
+        |> Task.map (\m -> Maybe.withDefault "Nothing" (Maybe.map (\s -> "[" ++ s ++ "]") m))
+        |> Task.onError (\e -> Task.succeed (Io.errorToString e))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (step Console.readLine
+            |> Task.andThen Console.printLine
+            |> Task.andThen (\_ -> step Console.readLine)
+            |> Task.andThen Console.printLine
+            |> Task.andThen (\_ -> step Console.readLine)
+            |> Task.andThen Console.printLine
+            |> Task.andThen (\_ -> step (Task.map Just Console.readAll))
+            |> Task.andThen Console.printLine
+            |> Task.andThen (\_ -> step Console.readLine)
+            |> Task.andThen Console.printLine
+            |> Task.map (\_ -> 0)
+        )

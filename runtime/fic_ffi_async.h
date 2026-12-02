@@ -18,16 +18,13 @@
    resumes the process at the top of its next turn, as a timer does. So a completion is never applied inside a step or inside a C call,
    also when it comes from the loop thread (from the start call itself, a later extern, a posted function).
 
-   fic_post (E3 D14): a mutex protected FIFO plus a self pipe that wakes the loop's wait (poll on the pipe with the deadline of the next
-   timer). It is the one thread safe entry; the posted function runs on the loop thread, outside every step, and may call
-   fic_port_send. E3e will add fic_post_json and the embedding loop on top of it. */
+   fic_post (E3 D14) is in runtime/fic_loop.h (IO-c): a mutex protected FIFO plus a self pipe that wakes the loop's wait (poll on the
+   pipe, the watched fds and the deadline of the next timer). It is the one thread safe entry; the posted function runs on the loop
+   thread, outside every step, and may call fic_port_send. E3e will add fic_post_json and the embedding loop on top of it. A pending
+   token is a hold of the loop (fic_loop_holds). */
 #ifndef FIC_FFI_ASYNC_H
 #define FIC_FFI_ASYNC_H
-#include <errno.h>
-#include <fcntl.h>
-#include <poll.h>
 #include <pthread.h>
-#include <unistd.h>
 
 #define FIC_FFI_PENDING 2                  /* a start's return: the shim keeps the token and completes it later */
 #define FIC_FFIA_BASE 16                   /* fic_proc.timer of a process parked on slot i: FIC_FFIA_BASE + i */
@@ -56,6 +53,7 @@ typedef struct {
   uint32_t gen, prev_gen;                          /* the generation now, and of the last use (debug: prev_state) */
   int32_t next_free;
   uint8_t live, prev_state;
+  uint8_t onfd;                                    /* IO-c: waits on a watched fd (stdin), not a hold of the loop */
 } fic_ffia_slot;
 
 static fic_ffia_slot *fic_ffia_tab;
@@ -72,70 +70,6 @@ static void fic_ffia_die(const char *what, const char *sym) {
   fflush(stdout);
   fprintf(stderr, "the asynchronous extern task %s: %s\n", sym, what);
   exit(1);
-}
-
-/* ---- the post queue (thread safe) ---- */
-
-typedef struct fic_post_item { void (*fn)(void *); void *env; struct fic_post_item *next; } fic_post_item;
-static pthread_mutex_t fic_post_mu = PTHREAD_MUTEX_INITIALIZER;
-static pthread_once_t fic_post_once = PTHREAD_ONCE_INIT;
-static fic_post_item *fic_post_head, *fic_post_tail;
-static int fic_post_fd[2] = { -1, -1 };
-
-static void fic_post_init(void) {
-  int i;
-  if (pipe(fic_post_fd) != 0) { perror("fic_post: pipe"); abort(); }
-  for (i = 0; i < 2; i++) {
-    fcntl(fic_post_fd[i], F_SETFL, fcntl(fic_post_fd[i], F_GETFL) | O_NONBLOCK);
-    fcntl(fic_post_fd[i], F_SETFD, FD_CLOEXEC);
-  }
-}
-
-/* runs fn(env) on the loop thread, in the order of the posts, at the top of a later turn; any thread; 0, or -1 (no memory) */
-int fic_post(void (*fn)(void *env), void *env) {
-  fic_post_item *it = (fic_post_item *)malloc(sizeof *it);
-  int wake;
-  if (it == NULL) return -1;
-  it->fn = fn; it->env = env; it->next = NULL;
-  pthread_once(&fic_post_once, fic_post_init);
-  pthread_mutex_lock(&fic_post_mu);
-  wake = fic_post_head == NULL;                    /* one byte per non empty period: the drain empties both under the lock */
-  if (fic_post_tail != NULL) fic_post_tail->next = it; else fic_post_head = it;
-  fic_post_tail = it;
-  if (wake) { char c = 1; while (write(fic_post_fd[1], &c, 1) < 0 && errno == EINTR) {} }
-  pthread_mutex_unlock(&fic_post_mu);
-  return 0;
-}
-
-/* the loop: runs what was posted (1 if anything ran) */
-static int fic_ffia_drain(void) {
-  fic_post_item *it;
-  char buf[64];
-  pthread_once(&fic_post_once, fic_post_init);
-  pthread_mutex_lock(&fic_post_mu);
-  it = fic_post_head;
-  fic_post_head = fic_post_tail = NULL;
-  while (read(fic_post_fd[0], buf, sizeof buf) > 0) {}
-  pthread_mutex_unlock(&fic_post_mu);
-  if (it == NULL) return 0;
-  while (it != NULL) {
-    fic_post_item *next = it->next;
-    it->fn(it->env);
-    free(it);
-    it = next;
-  }
-  return 1;
-}
-
-/* the loop: waits ms (< 0: until a post) or until a post arrives */
-static void fic_ffia_wait(double ms) {
-  struct pollfd pf;
-  int t;
-  pthread_once(&fic_post_once, fic_post_init);
-  fflush(stdout);
-  pf.fd = fic_post_fd[0]; pf.events = POLLIN; pf.revents = 0;
-  t = ms < 0 ? -1 : ms >= 2147483647.0 ? 2147483647 : (int)ms + ((double)(int)ms < ms ? 1 : 0);   /* rounded up: never early */
-  while (poll(&pf, 1, t) < 0 && errno == EINTR) {}
 }
 
 /* ---- the table (loop thread) ---- */
@@ -174,6 +108,8 @@ static fic_ref fic_ffia_release(size_t i, int state) {
   fic_ffia_free_tail = (int32_t)i;
   ((fic_proc *)p)->timer = -1;
   fic_ffia_live--;
+  if (!s->onfd) fic_loop_holds--;                   /* IO-c: runtime/fic_loop.h */
+  s->onfd = 0;
   return p;
 }
 
@@ -215,7 +151,7 @@ static void fic_ffia_start(void *pv, void *bv) {
   FIC_RC_DUP(&p->h);
   fic_ffia_tab[i].proc = &p->h; fic_ffia_tab[i].desc = d; fic_ffia_tab[i].live = 1;
   p->timer = FIC_FFIA_BASE + (int32_t)i;
-  fic_ffia_live++;
+  fic_ffia_live++; fic_loop_holds++;
   fic_ffia_n_started++;
   if (d->start(b->a.p, fic_ffia_token(i), &task)) {
     fic_ref q;
@@ -260,16 +196,7 @@ static void fic_ffia_teardown(void) {
             fic_ffia_n_at_once, fic_ffia_n_completed, fic_ffia_n_cancelled, fic_ffia_n_ignored);
 #endif
   free(fic_ffia_tab); fic_ffia_tab = NULL; fic_ffia_len = fic_ffia_cap = 0; fic_ffia_free_head = fic_ffia_free_tail = -1;
-  fic_ffia_drain();                                 /* posted messages: freed (every token is stale now) */
-}
-
-/* the loop stops (IO-a: Cli.exit) */
-static int fic_ffia_stopped(void) {
-#ifdef FIC_IO_H
-  return fic_io_code >= 0;
-#else
-  return 0;
-#endif
+  fic_loop_drain();                                 /* posted messages: freed (every token is stale now) */
 }
 
 /* ---- completion (any thread) ---- */
@@ -356,6 +283,15 @@ int fic_ffi_fail_string(fic_ffi_pending pt, const char *p, size_t n) {
 }
 int fic_ffi_fail_bytes(fic_ffi_pending pt, const uint8_t *p, size_t n) {
   return fic_ffia_post(pt, 0, FIC_FFIA_BYTES, 0, 0, p, n, "fic_ffi_fail_bytes");
+}
+
+/* IO-c: the pending token waits on a watched fd (runtime/fic_stdin.h): it is not a hold of the loop (the watch keeps the loop going;
+   under FIC_TIME the clock does not wait for it, fic_loop.h); loop thread */
+static FIC_UNUSED void fic_ffia_on_fd(fic_ffi_pending pt) {
+  long k = fic_ffia_find(pt);
+  if (k < 0 || fic_ffia_tab[k].onfd) return;
+  fic_ffia_tab[k].onfd = 1;
+  fic_loop_holds--;
 }
 
 /* the extern's cancel of a pending token (loop thread: in the start call, or later from a posted function); called at most once, on

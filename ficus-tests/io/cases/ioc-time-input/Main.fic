@@ -1,0 +1,46 @@
+module Main exposing (main)
+
+{-| IO-c: FIC_TIME with input supplied up front: the ready lines are read before the virtual clock moves (C; node on the real clock gives the same order) -}
+
+import Cli
+import Clock
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+ticks : Int -> Task x ()
+ticks k =
+    if k > 3 then
+        Task.succeed ()
+
+    else
+        Process.sleep 100
+            |> Task.andThen (\_ -> Clock.monotonic)
+            |> Task.andThen (\t -> Console.printLine ("tick " ++ String.fromInt k))
+            |> Task.andThen (\_ -> ticks (k + 1))
+
+
+readAll : Task Io.Error ()
+readAll =
+    Console.readLine
+        |> Task.andThen
+            (\m ->
+                case m of
+                    Nothing -> Task.succeed ()
+                    Just l -> Console.printLine ("line " ++ l) |> Task.andThen (\_ -> readAll)
+            )
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn (ticks 1)
+            |> Task.andThen (\_ -> readAll)
+            |> Task.andThen (\_ -> Process.sleep 500)
+            |> Task.andThen (\_ -> Clock.monotonic)
+            |> Task.andThen (\t -> Console.printLine "end")
+            |> Task.map (\_ -> 0)
+        )

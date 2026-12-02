@@ -1,0 +1,25 @@
+module Main exposing (main)
+
+{-| IO-c: a reader killed while it waits; the line that arrives later is not lost, main reads it -}
+
+import Cli
+import Clock
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn (Console.readLine |> Task.andThen (\_ -> Console.printLine "reader: got a line (wrong)"))
+            |> Task.andThen (\pid -> Process.sleep 50 |> Task.andThen (\_ -> Concurrent.kill pid))
+            |> Task.andThen (\_ -> Console.printLine "killed the reader")
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\m -> Console.printLine ("main: " ++ Maybe.withDefault "Nothing" m))
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\m -> Console.printLine ("main: " ++ Maybe.withDefault "Nothing" m))
+            |> Task.map (\_ -> 0)
+        )
