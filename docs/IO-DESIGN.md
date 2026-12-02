@@ -201,12 +201,12 @@ the bytes. End of input is sticky. readChunk gives what is buffered (at most n; 
 as node) when `FIC_PORTS_IN` is unset; `elmrun.js` does the same. **FIC_TIME, split rule (decided 1 Dec):** ready input on watched fds
 is taken (poll, timeout 0) before the clock moves; input must be supplied up front (a file, a here-string, a written and closed
 pipe), and a live slow producer is not deterministic. A pending host thread token holds the clock until its completion is applied,
-so a timer racing a host thread fires after it, and a host thread that waits for a timer never finishes under FIC_TIME.
+so a timer racing a host thread fires after it; a host thread that waits for a program timer must declare it with `fic_ffi_no_hold(pt)`, else it never finishes under FIC_TIME.
 **WASM:** Console reads are refused at `make` (blocking reads would stall every process; no threads for the token path); `port input` works on a WASI command (poll on fd 0, checked under wasmtime). A closed stdin is the end of input on C (EBADF) and node
 (which reopens fd 0). An answer posted to a reader that is killed before it is applied puts its bytes back at the front of the buffer.
-node reads through `process.stdin`, paused and unref'd while no read waits, so a killed read does not keep it alive. Open: under
-FIC_TIME a host thread waiting on a virtual timer deadlocks (the runtime cannot see what a thread waits on; a shim-declared
-"does not hold" call would be a new FFI entry, not built).
+node reads through `process.stdin`, paused and unref'd while no read waits, so a killed read does not keep it alive. **Closed (FFI-hold,
+1 Dec):** a host thread that waits on a program timer deadlocked under FIC_TIME (the runtime cannot see what a thread waits on); the
+shim now declares it with `fic_ffi_no_hold(pt)` (FFI-DESIGN, as built FFI-hold), after which its token does not hold the virtual clock. Cases `ffihold-*`.
 
 ---
 

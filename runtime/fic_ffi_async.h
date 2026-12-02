@@ -53,7 +53,7 @@ typedef struct {
   uint32_t gen, prev_gen;                          /* the generation now, and of the last use (debug: prev_state) */
   int32_t next_free;
   uint8_t live, prev_state;
-  uint8_t onfd;                                    /* IO-c: waits on a watched fd (stdin), not a hold of the loop */
+  uint8_t onfd;                                    /* IO-c: 1 waits on a watched fd (stdin), not a hold of the loop; FFI-hold: 2 waits on the program */
 } fic_ffia_slot;
 
 static fic_ffia_slot *fic_ffia_tab;
@@ -108,7 +108,8 @@ static fic_ref fic_ffia_release(size_t i, int state) {
   fic_ffia_free_tail = (int32_t)i;
   ((fic_proc *)p)->timer = -1;
   fic_ffia_live--;
-  if (!s->onfd) fic_loop_holds--;                   /* IO-c: runtime/fic_loop.h */
+  if (s->onfd == 0) fic_loop_holds--;               /* IO-c: runtime/fic_loop.h */
+  else if (s->onfd == 2) fic_loop_waits--;          /* FFI-hold */
   s->onfd = 0;
   return p;
 }
@@ -292,6 +293,29 @@ static FIC_UNUSED void fic_ffia_on_fd(fic_ffi_pending pt) {
   if (k < 0 || fic_ffia_tab[k].onfd) return;
   fic_ffia_tab[k].onfd = 1;
   fic_loop_holds--;
+}
+
+/* FFI-hold: a shim declares that its host thread waits on the program (a program timer, a message), so under FIC_TIME the token does
+   not hold the virtual clock (fic_loop_holds): the clock may move on to the timer the thread waits for. Any thread; on the loop thread
+   it applies at once (the start call), elsewhere it is posted and applies at the top of a later turn (the loop is woken). Harmless
+   twice, after the completion, the kill or for a stale token; without FIC_TIME it does nothing (the token keeps the loop alive). */
+static void fic_ffia_no_hold_apply(void *env) {
+  fic_ffi_pending pt = *(fic_ffi_pending *)env;     /* the token is 64 bits: posted in a block, as a pointer is not */
+  long k;
+  free(env);
+  fic_clock_init();                                 /* a start call runs before the loop reads FIC_TIME */
+  if (fic_clock_virtual != 1) return;
+  k = fic_ffia_find(pt);
+  if (k < 0 || fic_ffia_tab[k].onfd) return;
+  fic_ffia_tab[k].onfd = 2;
+  fic_loop_holds--; fic_loop_waits++;
+}
+void fic_ffi_no_hold(fic_ffi_pending pt) {
+  fic_ffi_pending *b = (fic_ffi_pending *)malloc(sizeof *b);
+  if (b == NULL) return;
+  *b = pt;
+  if (pthread_equal(pthread_self(), fic_ffia_loop_thread)) { fic_ffia_no_hold_apply(b); return; }
+  if (fic_post(fic_ffia_no_hold_apply, b) != 0) free(b);   /* the clock is the loop thread's: it decides there */
 }
 
 /* the extern's cancel of a pending token (loop thread: in the start call, or later from a posted function); called at most once, on

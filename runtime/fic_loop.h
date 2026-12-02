@@ -110,6 +110,7 @@ static fic_loop_w *fic_loop_ws;
 static size_t fic_loop_nw, fic_loop_capw;
 static int fic_loop_next_id = 1;
 static size_t fic_loop_holds;                      /* host thread work pending (FFI-e2's tokens that are not on a watched fd) */
+static size_t fic_loop_waits;                      /* FFI-hold: tokens that wait on the program (fic_ffi_no_hold): they keep the loop running, not the clock */
 static struct pollfd *fic_loop_pf;                  /* the poll set of a wait: [wake fd] + one per watch */
 static int *fic_loop_pf_id;
 static size_t fic_loop_pf_cap;
@@ -155,7 +156,7 @@ static FIC_UNUSED void fic_loop_on_teardown(void (*fn)(void)) {
 }
 
 /* the loop goes on after its last timer: a source outside the program is pending */
-static int fic_loop_busy(void) { return fic_loop_holds != 0 || fic_loop_nw != 0; }
+static int fic_loop_busy(void) { return fic_loop_holds != 0 || fic_loop_waits != 0 || fic_loop_nw != 0; }
 
 /* the loop: flush stdout, wait ms (< 0: no limit) for a post or a watched fd, then run the callbacks of the ready fds */
 static FIC_UNUSED int fic_loop_wait(double ms) {
