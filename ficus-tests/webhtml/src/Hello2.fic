@@ -1,0 +1,12 @@
+module Hello2 exposing (main)
+
+-- WEB-html: `ficus make src/Hello.fic` with src/Hello.fic is a second Cli entry: several executables, an error asking for --output.
+
+import Cli
+import Console
+import Task
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Console.printLine "hello from Cli" |> Task.map (\_ -> 0))

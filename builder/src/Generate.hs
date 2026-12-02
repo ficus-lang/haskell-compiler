@@ -5,6 +5,7 @@ module Generate
   , prod
   , c
   , managerOrder
+  , rootMains
   , typeDumps
   , repl
   )
@@ -292,6 +293,19 @@ lookupMain pkg locals root =
   case root of
     Build.Inside  name     -> toPair name =<< Map.lookup name locals
     Build.Outside name _ g -> toPair name g
+
+
+
+-- | WEB-html: the main of each root module, from the local graphs only (Make reads main's type to choose the output of `make`
+-- without --output: a Cli.program's message type is Cli.Msg)
+rootMains :: R.Stuff -> Build.Artifacts -> Task (Map.Map ModuleName.Canonical Opt.Main)
+rootMains stuff (Build.Artifacts pkg _ roots modules) =
+  Task.eio id $
+  do  mvars <- traverse (loadObject stuff) modules
+      locals <- traverse Fork.await (Map.fromList mvars)
+      case sequence locals of
+        Just loaded -> return (Right (Map.fromList (Maybe.mapMaybe (lookupMain pkg loaded) (NE.toList roots))))
+        Nothing -> return (Left Exit.GenerateCannotLoadArtifacts)
 
 
 

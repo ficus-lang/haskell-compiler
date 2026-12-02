@@ -83,6 +83,7 @@ executable ficus
         NativeFfi
         Wasm
         WasmReactor
+        WebHtml
         Publish
         Repl
         Run
