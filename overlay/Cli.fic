@@ -1,4 +1,4 @@
-module Cli exposing (Program, program, exit, arguments, programName, getEnv, environment)
+module Cli exposing (Program, program, interact, interactLines, exit, arguments, programName, getEnv, environment)
 
 {-| Ficus IO-a (docs/IO-DESIGN.md IO-D1 to IO-D3): command line programs.
 
@@ -16,6 +16,17 @@ it never resumes. stdout is flushed first; the teardown is the one of a natural 
 `program` is a `Platform.worker` written in Ficus: the C generator unfolds `main = Cli.program f t` into that worker (Ficus.Mono.CliProgram),
 JavaScript runs it as any worker. Importable from `.fic` modules only; a module `Cli` of the project wins.
 
+IO-h (the beginner on-ramp): whole programs from one pure function, no `Task` needed.
+
+    interact      : all of stdin goes through the function and its result is written to stdout (Haskell's `interact`). stdin is read to
+                    its end first, so at a terminal nothing appears before the end of input (Ctrl-D).
+    interactLines : the function is applied to each line (without its `\n`, and a `\r` before it) and its result and a newline are
+                    written and flushed as each line arrives, so it works at a terminal. A last line without a newline is a line like
+                    the others and its output gets the newline. Empty input writes nothing.
+
+Both exit 0, and exit 1 with the `Io.errorToString` text on stderr when stdin is not UTF-8 (interactLines: the lines before the bad one
+have been written). Like `program`, they are workers the C generator unfolds, so `main = Cli.interact f` is the whole program.
+
 IO-b (IO-D6, IO-D12): the command line and the environment, constant for the run (tasks because a pure value from C would be a zero
 argument extern):
 
@@ -30,6 +41,7 @@ Text that is not UTF-8 is repaired to U+FFFD (each bad sequence one U+FFFD, as J
 
 import Console
 import Dict exposing (Dict)
+import Io
 import Platform
 import Process
 import Task exposing (Task)
@@ -60,6 +72,47 @@ update msg model =
 
         Finished (Err text) ->
             ( model, Task.perform never (Console.eprintLine text |> Task.andThen (\_ -> exit 1)) )
+
+
+interact : (String -> String) -> Program
+interact f =
+    Platform.worker
+        { init = \_ -> ( (), Task.attempt Finished (Task.mapError Io.errorToString (interactTask f)) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+interactTask : (String -> String) -> Task Io.Error Int
+interactTask f =
+    Console.readAll
+        |> Task.andThen (\text -> Console.print (f text))
+        |> Task.map (\_ -> 0)
+
+
+interactLines : (String -> String) -> Program
+interactLines f =
+    Platform.worker
+        { init = \_ -> ( (), Task.attempt Finished (Task.mapError Io.errorToString (linesTask f)) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+linesTask : (String -> String) -> Task Io.Error Int
+linesTask f =
+    Console.readLine
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Nothing ->
+                        Task.succeed 0
+
+                    Just l ->
+                        Console.printLine (f l)
+                            |> Task.andThen (\_ -> Console.flush)
+                            |> Task.andThen (\_ -> linesTask f)
+            )
 
 
 exit : Int -> Task x a

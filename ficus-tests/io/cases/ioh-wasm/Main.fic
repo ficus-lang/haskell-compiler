@@ -1,0 +1,13 @@
+module Main exposing (main)
+
+{-| IO-h: interact is refused on WASM (stdin reads: IO-c) -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.interact identity

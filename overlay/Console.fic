@@ -1,6 +1,6 @@
 module Console exposing
     ( print, printLine, eprint, eprintLine, flush, Stream(..), isTerminal
-    , readLine, readAll
+    , readLine, readAll, prompt
     , readChunk, readAllBytes {-bytes-}
     )
 
@@ -17,6 +17,8 @@ Importable from `.fic` modules only.
     readLine    : the next line of stdin without its `\n` (and a `\r` before it); a last line without `\n` as it is; then Nothing
     readChunk n : at most n bytes of stdin (what is there now), Nothing at the end (only when elm.json lists elm/bytes)
     readAll     : the rest of stdin ("" at the end)
+    prompt text : writes `text` (no newline), flushes, then reads one line as readLine does; at the end of input it fails with
+                  `Io.Error` kind `Closed`, code "EOF" (so a loop that asks again cannot spin on "")
     readAllBytes : the same as Bytes (only when elm.json lists elm/bytes)
 
 The reads (IO-c) share one buffer, so they can be mixed. They wait without blocking the other processes (`Concurrent`, timers):
@@ -112,6 +114,22 @@ readLine =
 readAll : Task Io.Error String
 readAll =
     Task.onError (atEnd "readAll" "") readAllRaw
+
+
+prompt : String -> Task Io.Error String
+prompt text =
+    print text
+        |> Task.andThen (\_ -> flush)
+        |> Task.andThen (\_ -> readLine)
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Just l ->
+                        Task.succeed l
+
+                    Nothing ->
+                        Task.fail { kind = Io.Closed, code = "EOF", op = "prompt", path = Nothing }
+            )
 
 
 -- {bytes

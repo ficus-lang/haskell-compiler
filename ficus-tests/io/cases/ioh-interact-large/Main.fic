@@ -1,0 +1,18 @@
+module Main exposing (main)
+
+{-| IO-h: Cli.interact over a large input (200000 lines, 12 MB): counts lines and characters -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+count : String -> String
+count text =
+    String.fromInt (List.length (String.lines text)) ++ " " ++ String.fromInt (String.length text) ++ "\n"
+
+
+main : Cli.Program
+main =
+    Cli.interact count

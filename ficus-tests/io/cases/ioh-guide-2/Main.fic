@@ -1,0 +1,25 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    Console.prompt "Your name? "
+        |> Task.andThen (\name -> Console.printLine ("Hello, " ++ name ++ "!"))
+        |> Task.andThen (\_ -> Console.readAll)
+        |> Task.andThen (\rest -> Console.printLine (String.fromInt (List.length (nonEmpty rest)) ++ " more lines"))
+        |> Task.map (\_ -> 0)
+
+
+nonEmpty : String -> List String
+nonEmpty text =
+    List.filter (\line -> line /= "") (String.lines text)

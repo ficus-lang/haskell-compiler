@@ -1,0 +1,13 @@
+module Main exposing (main)
+
+{-| IO-h: Cli.interactLines reverses each line -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.interactLines String.reverse

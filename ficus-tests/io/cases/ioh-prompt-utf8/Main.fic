@@ -1,0 +1,24 @@
+module Main exposing (main)
+
+{-| IO-h: Console.prompt with interactive style input (slow pipe, no final newline); at the end of input it fails with Closed -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+ask : Task Io.Error Int
+ask =
+    Console.prompt "Name: "
+        |> Task.andThen (\name -> Console.prompt ("Hello, " ++ name ++ ". Age? "))
+        |> Task.andThen (\age -> Console.printLine ("Age " ++ age ++ "."))
+        |> Task.andThen (\_ -> Console.prompt "Again? ")
+        |> Task.andThen (\a -> Console.printLine ("Got " ++ a))
+        |> Task.andThen (\_ -> Console.prompt "More? ")
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString ask
