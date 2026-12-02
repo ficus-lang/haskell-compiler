@@ -202,8 +202,11 @@ as node) when `FIC_PORTS_IN` is unset; `elmrun.js` does the same. **FIC_TIME, sp
 is taken (poll, timeout 0) before the clock moves; input must be supplied up front (a file, a here-string, a written and closed
 pipe), and a live slow producer is not deterministic. A pending host thread token holds the clock until its completion is applied,
 so a timer racing a host thread fires after it, and a host thread that waits for a timer never finishes under FIC_TIME.
-**WASM:** Console reads are refused at `make` (blocking reads would stall every process; no threads for the token path); `port input` works on a WASI command (poll on fd 0, checked under wasmtime). Deviations: a closed stdin is EBADF on C but EOF on
-node (node reopens fd 0 on /dev/null); on node a killed read still in `fs.read` keeps the process alive until data or EOF.
+**WASM:** Console reads are refused at `make` (blocking reads would stall every process; no threads for the token path); `port input` works on a WASI command (poll on fd 0, checked under wasmtime). A closed stdin is the end of input on C (EBADF) and node
+(which reopens fd 0). An answer posted to a reader that is killed before it is applied puts its bytes back at the front of the buffer.
+node reads through `process.stdin`, paused and unref'd while no read waits, so a killed read does not keep it alive. Open: under
+FIC_TIME a host thread waiting on a virtual timer deadlocks (the runtime cannot see what a thread waits on; a shim-declared
+"does not hold" call would be a new FFI entry, not built).
 
 ---
 

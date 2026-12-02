@@ -1,11 +1,11 @@
 // fic_stdin.js -- Ficus IO-c (docs/IO-DESIGN.md IO-D7, IO-D10, "Lines"): the node twins of Console's reads (runtime/fic_stdin.h),
 // a chunk of the Console row of Ficus.JsOverlay, emitted only in a program that reaches a read. One buffer serves every read; a read
-// the buffer answers finishes at once; otherwise the request is queued (answered in order) and fd 0 is read with fs.read (one at a
-// time, 64 KiB, asynchronous: the other processes and timers go on). The rules are the C ones: readLine strips `\n` and one `\r`
+// the buffer answers finishes at once; otherwise the request is queued (answered in order) and process.stdin flows (asynchronous: the
+// other processes and timers go on); with no request waiting it is paused and unref'd (IO-c review fix: a killed read does not keep
+// node alive). The rules are the C ones: readLine strips `\n` and one `\r`
 // before it, a last line without `\n` is returned, then the end; a line that is not UTF-8 fails with -1 - offset (consumed); readChunk
 // gives what the buffer holds, at most n (n < 1: EINVAL); readAll / readAllBytes wait for the end. The end of input is the error code
-// 1000 (overlay/Console.fic eofCode). A kill removes the request; a read already started still lands in the buffer (and keeps node
-// alive until it returns: a difference from C, where the watch ends with the last request).
+// 1000 (overlay/Console.fic eofCode). A kill removes the request; data that arrives later stays in the buffer.
 
 var _FicIn_b = null, _FicIn_s = 0, _FicIn_e = 0, _FicIn_scan = 0, _FicIn_eof = false, _FicIn_reading = false, _FicIn_q = [];
 var _FicIn_EOF = 1000;
@@ -103,30 +103,41 @@ function _FicIn_append(chunk, n)
 	_FicIn_e += n;
 }
 
-// one fs.read at a time while a request waits
+// process.stdin flows while a request waits; with none it is paused and unref'd, so a killed read does not keep node alive
+var _FicIn_stream = null;
+
+function _FicIn_idle()
+{
+	if (_FicIn_stream !== null && _FicIn_q.length === 0)
+	{
+		_FicIn_stream.pause();
+		if (_FicIn_stream.unref) { _FicIn_stream.unref(); }
+	}
+}
+
 function _FicIn_pump()
 {
-	if (_FicIn_reading || _FicIn_q.length === 0) { return; }
-	var fs = _FicIo_node();
-	var chunk = Buffer.alloc(65536);
-	_FicIn_reading = true;
-	fs.read(0, chunk, 0, 65536, null, function(err, n) {
-		_FicIn_reading = false;
-		if (err)
-		{
-			if (err.code === 'EAGAIN' || err.code === 'EINTR') { setTimeout(_FicIn_pump, 5); return; }
+	if (_FicIn_q.length === 0 || _FicIn_eof) { return; }
+	_FicIo_node();
+	if (_FicIn_stream === null)
+	{
+		var s = process.stdin;
+		s.on('data', function(chunk) { _FicIn_append(chunk, chunk.length); _FicIn_serve(); _FicIn_idle(); });
+		s.on('end', function() { _FicIn_eof = true; _FicIn_serve(); _FicIn_idle(); });
+		s.on('error', function(err) {
 			if (_FicIn_q.length > 0)
 			{
 				var code = _FicIn_errs[err.code];
 				_FicIn_q.shift().cb(_Scheduler_fail(code === undefined ? 0 : code));
 			}
-			_FicIn_pump();
-			return;
-		}
-		if (n === 0) { _FicIn_eof = true; } else { _FicIn_append(chunk, n); }
-		_FicIn_serve();
-		_FicIn_pump();
-	});
+			_FicIn_eof = true;
+			_FicIn_serve();
+			_FicIn_idle();
+		});
+		_FicIn_stream = s;
+	}
+	if (_FicIn_stream.ref) { _FicIn_stream.ref(); }
+	_FicIn_stream.resume();
 }
 
 function _FicIn_op(kind, want)
@@ -140,7 +151,7 @@ function _FicIn_op(kind, want)
 		var r = { kind: kind, n: want, cb: callback };
 		_FicIn_q.push(r);
 		_FicIn_pump();
-		return function() { var i = _FicIn_q.indexOf(r); if (i >= 0) { _FicIn_q.splice(i, 1); } };
+		return function() { var i = _FicIn_q.indexOf(r); if (i >= 0) { _FicIn_q.splice(i, 1); } _FicIn_idle(); };
 	});
 }
 

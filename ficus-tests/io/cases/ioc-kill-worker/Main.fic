@@ -1,0 +1,31 @@
+module Main exposing (main)
+
+{-| IO-c review fix (c): a worker kills its only reader while stdin stays open; nothing is left to wait for, so the program ends
+(C: the watch ends with the request; node: process.stdin is paused and unref'd). -}
+
+import Concurrent
+import Console
+import Platform
+import Process
+import Task
+
+
+type Msg
+    = Done ()
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( ()
+                , Task.perform Done
+                    (Concurrent.spawn Console.readLine
+                        |> Task.andThen (\pid -> Process.sleep 50 |> Task.andThen (\_ -> Concurrent.kill pid))
+                        |> Task.andThen (\_ -> Console.printLine "killed the reader")
+                    )
+                )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

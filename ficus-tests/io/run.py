@@ -236,6 +236,7 @@ def one(cid, elm, verbose):
             if o != exp_out: bad.append("STDOUT DIFFERS")
             if e != exp_err: bad.append("STDERR DIFFERS")
             if name == "--rc" and " live 0 " not in stats: bad.append("live objects: " + stats.strip()[-200:])
+            if name == "--rc" and "rc_stderr" in spec and spec["rc_stderr"] not in "".join(lines): bad.append("stderr lacks %r" % spec["rc_stderr"])     # IO-c
             if "runtime error" in e or "AddressSanitizer" in e or "LeakSanitizer" in e: bad.append("sanitizer report")
             if bad or verbose:
                 res.append("%s %s\n--- stdout\n%s--- stderr\n%s" % (name, ", ".join(bad) or "ran", o[-1500:], e[-800:]))

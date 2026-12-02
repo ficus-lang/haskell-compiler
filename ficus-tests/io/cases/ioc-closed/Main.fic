@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-{-| IO-c: stdin is closed: EBADF (node reopens fd 0 on /dev/null at its start: C only) -}
+{-| IO-c: stdin is closed: the end of input, on C (EBADF reads as the end) and node (which reopens fd 0 on /dev/null) -}
 
 import Cli
 import Console
