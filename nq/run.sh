@@ -170,6 +170,7 @@ while :; do
   done
   if [ -z "$JOB" ] && [ -n "$BLOCKED" ]; then
     if [ "$(nlive)" -gt 0 ]; then sleep 5; continue; fi
+    if [ -n "$DEADLINE" ] && [ -z "$ONCE" ]; then sleep "$POLL"; continue; fi   # with --until: wait for the other runner's job, as for an empty queue
     say "pending jobs wait for a running job of the same name (not ours): no new jobs started"; break
   fi
   if [ -z "$JOB" ]; then
