@@ -198,7 +198,11 @@ export async function init(options = {}) {
     const at = r >= 0 ? performance.now() + r : Infinity;
     if (timer !== null && !(r >= 0 && timerAt <= at)) { clearTimeout(timer); timer = null; }
     if (r >= 0 && timer === null) { timer = setTimeout(tick, r); timerAt = at; }
-    if (!dead && ex.fic_wasm_frame_wanted && ex.fic_wasm_frame_wanted()) stepped();      // DOM-b
+    if (!dead && ex.fic_wasm_frame_wanted) {                       // DOM-b; DOM-c: bit 2 a synchronous draw, bit 1 a frame wish
+      const fw = ex.fic_wasm_frame_wanted();
+      if ((fw & 2) && animState === 1) animState = 2;
+      if (fw & 1) stepped();
+    }
     if (pending !== null) { const e = pending; pending = null; throw e; }
     return failure;
   };
@@ -340,6 +344,41 @@ export async function init(options = {}) {
     withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
   }
 
+  // DOM-c: the listeners' host (runtime/fic_wasm_dom.js makeCallback, runtime/fic_vdom_event.h). decode: the snapshot of the event
+  // grows by the decoders' misses (a trie per event type, kept for the next events) until a round has none; the text is copied
+  // into the memory right after the allocation, before any other call
+  if (dom !== null && ex.fic_wasm_event_decode) {
+    const tries = new Map();
+    dom.connect({
+      decode(hid, event) {
+        if (dead || !hid) return 0;
+        let trie = tries.get(event.type);
+        if (trie === undefined) tries.set(event.type, (trie = dom.newTrie()));
+        for (let round = 0; round < 64; round++) {
+          const b = enc.encode(dom.snapshot(event, trie)), p = ex.fic_wasm_alloc(b.length);
+          bytes(p, b.length).set(b);
+          const r = ex.fic_wasm_event_decode(hid, p, b.length);
+          ex.fic_wasm_free(p);
+          if (r !== -1) {
+            if (options.onEvent) options.onEvent(event.type, dom.pathOf(event.currentTarget), dec.decode(b));   // tests: the native replay
+            return r;
+          }
+          let grew = false;
+          for (const m of JSON.parse(cstr(ex.fic_wasm_event_misses()))) grew = dom.addPath(trie, m) || grew;
+          if (!grew) return 0;
+        }
+        return 0;
+      },
+      send(chains, sync) {
+        if (dead) return;
+        const q = chains.length ? ex.fic_wasm_alloc(4 * chains.length) : 0;
+        if (q) new Uint32Array(ex.memory.buffer, q, chains.length).set(chains);
+        try { call(() => ex.fic_wasm_event_send(q, chains.length, sync ? 1 : 0)); }
+        finally { if (q && !dead) ex.fic_wasm_free(q); }
+      },
+      release(id) { if (!dead) ex.fic_wasm_event_release(id); },
+    });
+  }
   if (dom !== null && ex.fic_wasm_dom_root) {                      // DOM-b: _VirtualDom_virtualize of the node
     const b = dom.virtualRoot(), p = ex.fic_wasm_alloc(b.length);
     bytes(p, b.length).set(b);

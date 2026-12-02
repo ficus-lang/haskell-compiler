@@ -1,4 +1,4 @@
-# DOM-a and DOM-b: the virtual DOM in C (2026-11-30, 2026-12-01)
+# DOM-a, DOM-b and DOM-c: the virtual DOM in C (2026-11-30, 2026-12-01)
 
 Slice DOM-a of docs/WASM-DESIGN.md. Code: `runtime/fic_vdom.h`, `Ficus/Mono/VDom.hs`, hooks in Kernel, Spec, CGen. Tests:
 `ficus-tests/dom/` (gate step `dom`); jsdom 26.1.0 (the newest that runs on node 21) pinned in `ficus-tools/dom/` (Q4).
@@ -124,7 +124,7 @@ Code: `runtime/fic_vdom_diff.h` (diff, buffer, frames), `runtime/fic_wasm_dom.js
   takes it as `Platform.worker` plus a view clone (`ficus:Browser.view` in main's worker call). CliProgram's unfolding puts main's
   record into init; `substLifted` puts it into update, subscriptions and view and turns `{..}.update` back into a direct call.
   Element's flags are keyed by exact type (`forcedExact`). elm/virtual-dom is importable by overlays (Details, L42). Not supported:
-  a user function wrapping Browser.element (one unfolding level, as Cli.program).
+  a user function wrapping Browser.element (one unfolding level, as Cli.program; DOM-c: a compile error says so).
 - **Refusals.** In a browser program the runtime's `Cli` and `FileSystem` (by their marker definitions) are compile errors; a stdin
   read joins them when it exists.
 - **Shim timer.** A timer already armed for no later than the new deadline is kept: re-arming a due timer cost node's 1 ms minimum
@@ -136,7 +136,57 @@ flags, port sends, port outputs), `body.innerHTML` after init and every changed 
 `FIC_DROP_ALL` (stop: nothing alive); native `--rc` ASan+UBSan, live 0. Coverage over the cases: every patch kind, lazy hits and
 misses, keyed moves. elm0193 and Ficus build in separate project copies (`elm-stuff/0.19.3/o.dat` is not shared).
 
-**For DOM-c.** Events: a listener exists per (node, event) but runs nothing; the buffer's event item has the handler's constructor
-only: it needs a handler id, the tagger functions of TAGGER vnodes and patches (`[2, vnode]` has no id yet), and the event node chain
-(`eventNode` is undefined in patches). `_VirtualDom_equalEvents` needs Json decoder equality. `isSync` (events with
-`stopPropagation`/`preventDefault` draw synchronously) is not modelled. `divertHrefToApp` belongs to DOM-d.
+**For DOM-c.** Done in section 7 (handler and chain ids, the eventNode chain, Elm's decoder equality, isSync: only `stopPropagation`
+draws at once, as `_VirtualDom_makeCallback` passes it). `divertHrefToApp` belongs to DOM-d.
+
+## 7. DOM-c: events (2026-12-01)
+
+Code: `runtime/fic_vdom_event.h` (new, after the diff), hooks in `fic_vdom_diff.h`, `fic_vdom.h` (EVH, `fic_vdom_on_ev`),
+`fic_wasm_dom.js`, `fic_wasm_shim.js`; `overlay/FicOverlayBrowser.elm` (`on`, `onEvent`); `Ficus.Mono.VDom.onEventId`,
+`BrowserProgram.wrapperErrors`. Tests: `ficus-tests/dom/browser/src/BE*.elm` and `RefuseWrap.elm`.
+
+**Protocol additions.** An event item is `[0, key, h, id]` (id: a handler id) or `[0, key, 255]`; a tagger vnode is `[2, chain id,
+vnode]` (C collapses nested taggers as Elm's render does); a TAGGER patch carries the new chain id; every patch carries `edepth`
+after its path: 0 for the program's eventNode, else k + 1 for the `elm_event_node_ref` of the node at the first k steps (the
+innermost tagger above it, as `_VirtualDom_addDomNodesHelp` threads it). Exports: `fic_wasm_event_decode(id, json, n)` (-1 misses,
+0 nothing, else 1 | 2 stop | 4 prevent), `fic_wasm_event_misses`, `fic_wasm_event_send(chains, n, sync)` (returns the next deadline),
+`fic_wasm_event_release(id)`. `fic_wasm_frame_wanted` returns bits: 2 a synchronous draw (pending becomes extra), 1 a frame wish.
+
+**Ids.** A slot table keeps each id's object alive (an EVENT fact with its mapAttribute facts; a chain of tagger functions with
+their class codes). The shim releases an id when it replaces it (same-kind handler, tagger patch) and through a
+FinalizationRegistry when the listener or eventNode is collected, the lifetime Elm's garbage collector gives; stop frees the rest.
+So an event equal by `_VirtualDom_equalEvents` keeps its old handler, as in Elm.
+
+**Handler values.** In a project with elm/browser `VirtualDom.on` is redirected to the overlay's `on`, which passes `Tuple.first`,
+`Tuple.second`, `.message`, `.stopPropagation`, `.preventDefault` to the kernel `onEvent`: C reads `(msg, Bool)` and the Custom
+record through those closures, never their layouts. Equality: elm/json's `_Json_equality` (functions and `succeed`/`null`
+constants by `===`). A closure equals another of the same code only when both are static: one that captures only scalars has
+`nptr` 0 (a DOM-b bug: `onClick (f n)` kept the old `n`).
+
+**The event object** cannot cross. The brief's choice: JSON through linear memory, written right after its allocation. The
+snapshot is demand-driven: a host object is a partial object (key `"\u0000"`: `[path, own keys, all keys]`), a field it lacks is
+`{"\u0000": null}`; arrays, FileLists and plain objects go whole. The decoder runs in a copy of `fic_jd_run` that records a miss
+where it reads past the snapshot (a field, or the keys for keyValuePairs/dict (own, as elm/json) or `Decode.value` (every
+enumerable key)); the shim extends a per-event-type trie and calls again (at most 64 rounds; usually one once the trie is warm).
+`fic_json.h` is unchanged, so other programs' C text is too.
+
+**Order as `makeCallback`:** decode; `stopPropagation`, `preventDefault`; tagger chain ids up the eventNode chain (innermost first,
+each chain innermost function first; mapAttribute functions before them); `sendToApp` with isSync = stopPropagation.
+
+**Equals Elm:** every case's `body.innerHTML`, form control values, port values and each event's `defaultPrevented` and whether it
+reached the document. **Does not:** a value kept from `Decode.value` on a host object has only the fields read during the event
+(nested host objects empty); `decodeValue` inside a handler on such a value sees no misses; functions, symbols, bigints and
+`undefined` read as absent, NaN and infinities as null; a listener on an eventNode Elm would leave undefined drops the message
+(Elm throws); an event at exactly a timer's instant may run in another order in the fake clock (shim's one re-armed timeout).
+
+**Programs.** A browser program without effect managers now parks in an empty `fic_sched_run` (the reactor kept running its
+teardown at init: events found a freed model); `fic_wasm_stop` runs its teardown. A function of the program's own that wraps
+`Browser.sandbox`/`element` is a compile error naming it and the supported forms (not unfolded: lambdas lifted out of it would need
+`substLifted` too).
+
+**Tests** (36): DOM-b's 30, BEBasic, BEMap, BELazy, BEDecode, BETiming, RefuseWrap. `drive.mjs` takes `events`; a sandbox's native
+`--rc` run replays the WASM run's listener calls (`FIC_EVENT_TRACE`, `FIC_DOM_EVENTS`) under ASan+UBSan, live 0.
+
+**For DOM-d.** `divertHrefToApp` (application links), `Browser.Events` (document and window listeners through the same snapshot
+path), `Browser.Dom`; native replay for programs with effects (the scheduler owns the loop); a decoder-driven prefetch could replace
+the warm-up round.

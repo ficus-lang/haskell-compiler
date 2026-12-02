@@ -1,0 +1,19 @@
+{"until": 1200, "outs": ["out"], "events": [
+  [100, "input", "#t", {"set": {"value": "x y"}}],
+  [120, "click", "#c", {"class": "MouseEvent"}],
+  [140, "click", "#kv", {}],
+  [160, "click", "#dkv", {"class": "CustomEvent", "init": {"detail": {"b": 2, "a": 1, "10": 3, "2": 4}}}],
+  [180, "click", "#val", {"class": "CustomEvent", "init": {"detail": {"x": [1, {"y": null}], "s": "t"}}}],
+  [200, "keydown", "#and", {"class": "KeyboardEvent", "init": {"key": "Enter"}}],
+  [220, "keydown", "#and", {"class": "KeyboardEvent", "init": {"key": "q", "keyCode": 81}}],
+  [240, "click", "#and", {"class": "MouseEvent"}],
+  [260, "click", "#one", {"class": "CustomEvent", "init": {"detail": {"x": "dx"}}}],
+  [280, "click", "#one", {}],
+  [300, "click", "#m3", {"class": "MouseEvent", "init": {"clientX": 12, "clientY": 34}}],
+  [320, "click", "#tag", {}],
+  [340, "click", "#list", {"class": "CustomEvent", "init": {"detail": [3, 1, 2]}}],
+  [360, "click", "#idx", {"class": "CustomEvent", "init": {"detail": ["p", "q"]}}],
+  [380, "click", "#fail", {"class": "CustomEvent", "init": {"detail": 5}}],
+  [400, "click", "#deep", {"class": "CustomEvent", "init": {"detail": {"a": {"b": 9}}}}],
+  [420, "click", "#m3", {"class": "MouseEvent", "init": {"clientX": 1.5}}]
+]}

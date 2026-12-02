@@ -1,0 +1,7 @@
+{"until": 1500, "events": [
+  [100, "click", "#kb", {}], [140, "click", "#ka", {}], [180, "click", "#kd", {}], [181, "click", "#kc", {}],
+  [220, "click", "#lz", {}], [240, "click", "#lz", {}], [260, "click", "#lz2", {}], [280, "click", "#bump", {}], [300, "click", "#lz2", {}],
+  [320, "click", "#lz", {}], [340, "click", "#lzi", {}], [360, "click", "#lz", {}], [380, "click", "#lzi", {}],
+  [400, "click", "#swb", {}], [420, "click", "#bump", {}], [440, "click", "#swb", {}], [460, "click", "#bump", {}], [480, "click", "#swb", {}],
+  [500, "click", "#bump", {}], [501, "click", "#swb", {}], [540, "click", "#kb", {}], [560, "click", "#kb", {}], [580, "click", "#ka", {}]
+]}

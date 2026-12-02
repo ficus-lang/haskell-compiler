@@ -1,0 +1,18 @@
+{"until": 1000, "events": [
+  [100, "click", "#inc", {"class": "MouseEvent"}],
+  [120, "click", "#inc", {"class": "MouseEvent"}],
+  [121, "click", "#dec", {"class": "MouseEvent"}],
+  [200, "input", "#name", {"set": {"value": "ab"}, "class": "InputEvent"}],
+  [201, "input", "#name", {"set": {"value": "abc"}, "class": "InputEvent"}],
+  [300, "keydown", "#key", {"class": "KeyboardEvent", "init": {"key": "Enter", "keyCode": 13}}],
+  [301, "keydown", "#key", {"class": "KeyboardEvent", "init": {"key": "a"}}],
+  [400, "click", "#cb", {"class": "MouseEvent"}],
+  [430, "click", "#cb", {"class": "MouseEvent"}],
+  [500, "submit", "#f", {}],
+  [600, "click", "#stop", {"class": "MouseEvent"}],
+  [650, "click", "#nostop", {"class": "MouseEvent"}],
+  [700, "click", "#custom", {"class": "CustomEvent", "init": {"detail": 7}}],
+  [720, "click", "#custom", {"class": "CustomEvent", "init": {"detail": 3}}],
+  [740, "click", "#custom", {"class": "MouseEvent"}],
+  [800, "click", "#link", {"class": "MouseEvent"}]
+]}

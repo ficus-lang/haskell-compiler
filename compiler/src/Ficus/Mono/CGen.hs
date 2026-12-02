@@ -65,6 +65,7 @@ import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.PortDesc as PortDesc
 import qualified Ficus.Mono.PortFic as PortFic
 import qualified Ficus.Mono.Derived as Derived
+import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
 
 
@@ -94,6 +95,7 @@ data G =
     , gSiteTab :: [String]             -- allocation site counters (FICUS_ALLOC_SITES=1): the labels, reversed
     , gSiteN :: Int
     , gWhat :: String                  -- the label of the next allocation (set by the caller of allocObj, cleared by allocObjAt)
+    , gSwitch :: Bool                  -- CASE-sw: a case was written as switch (tag): the program gets CaseSwitch.gccPragma
     }
 
 
@@ -165,7 +167,7 @@ generateWith order rcMode program =
         info = Info byId0 (captures clones) (mpUnions program)
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
-        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 ""
+        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 "" False
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
@@ -174,7 +176,7 @@ generateWith order rcMode program =
                       ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
-              body = unlines (concatMap (\l -> if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              body = unlines (concatMap (\l -> if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
               pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_off)
               -- the closure runtime (words, apply functions) only for programs that use closures, the sort runtime for sorts
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def"]
@@ -252,6 +254,7 @@ program' info root clones =
       forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
       emit ""
       emit helperMark
+      emit CaseSwitch.pragmaMark
       closureSection info (closureClones info clones)
       forM_ funs (genFunction info)
       forM_ values (genValue info)
@@ -468,6 +471,18 @@ stepperSection info (ud, sd) =
                           emit ("fic_app_step(" ++ m ++ ");")
                     emit "}"
                     emit ""
+              -- DOM-c: the events' sendToApp (runtime/fic_vdom_event.h), with or without effect managers; without them an empty
+              -- event loop, so that the WASM reactor parks fic_main there (runtime/fic_wasm_reactor.c) and the events find the model
+              when (isJustV (iView info) && not fx) $
+                do  emit "static void fic_sched_run(void) { fic_browser_replay(); }     /* DOM-c: the reactor parks here; natively the test replay */"
+                    emit ""
+              when (isJustV (iView info)) $
+                do  emit "static void fic_browser_send(fic_word fic_w) {"
+                    indented $
+                      do  m <- adaptOwn (abiClass msgC) msgC ("fic_w" ++ wordSel msgC)
+                          emit ("fic_app_step(" ++ m ++ ");")
+                    emit "}"
+                    emit ""
         _ -> () <$ failWith "internal: the update or subscriptions of the program has an unexpected shape"
   where
     dropPaths c v = mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths c v)
@@ -541,7 +556,7 @@ stepperRest info ud host =
                       emit ("{ long fic_i; for (fic_i = 0; fic_i < (long)(FIC_STEP_TEST); fic_i++) fic_app_step((" ++ classType msgC ++ ")(FIC_STEP_TEST_MSG)); }")
                 else emit "#error \"FIC_STEP_TEST needs a message type of a scalar class\""
               emit "#endif"
-              when fx (emit "fic_sched_run();                         /* E2: the event loop, until no source is left */")
+              when (fx || isJustV (iView info)) (emit "fic_sched_run();                         /* E2: the event loop, until no source is left */")
               emit "#ifdef FIC_STATS"
               emit "fic_model_report();"
               emit "#endif"
@@ -1494,8 +1509,19 @@ genCase info finish scrut branches =
       s <- fresh "s"
       emit (classType (mRep scrut) ++ " " ++ s ++ " = " ++ v ++ ";")
       emit ("(void)" ++ s ++ ";")
-      go s branches
+      case CaseSwitch.plan (mRep scrut) (map fst branches) of
+        Just p -> modify' (\g -> g { gSwitch = True }) >> CaseSwitch.emitSwitch emit indented (mRep scrut) s p (arm s)
+        Nothing -> go s branches
   where
+    -- CASE-sw: the conditions and the bindings and body of branch i; `dropTop` leaves out its top-level tag test
+    arm s dropTop i =
+      do  let (pat, body) = branches !! i
+          (conds, binds) <- compilePat s (mRep scrut) pat
+          return ( if dropTop then drop 1 conds else conds
+                 , do  forM_ binds $ \(n, c, path) ->
+                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ localName n ++ ";")
+                       finish body )
     go _ [] = emit "FIC_UNREACHABLE();"
     go s ((pat, body) : rest) =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
@@ -2470,6 +2496,7 @@ portDecBody info t =
 vdomCall :: Info -> String -> Key -> [MExpr] -> Maybe (CG String)
 vdomCall info name key args
   | Just fn <- VDom.vdomCName name = Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " vs ++ ")") })
+  | name == VDom.onEventId = Just (do { vs <- atoms info args; return ("fic_vdom_on_ev(" ++ List.intercalate ", " (codeAt 0 : vs) ++ ")") })     -- DOM-c
   | Just (Right fn) <- VDom.vdomCodes name =
       Just (do { vs <- atoms info args; return (fn ++ "(" ++ List.intercalate ", " (codeAt 0 : codeAt 1 : vs) ++ ")") })
   | Just (Left n) <- VDom.vdomCodes name, f : xs <- args, length xs == n =

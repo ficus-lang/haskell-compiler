@@ -140,6 +140,11 @@ FIC_WASM_EXPORT("fic_wasm_stop") int fic_wasm_stop(void) {
     fic_wasm_depth--;
     free(fic_wh); fic_wh = NULL; fic_wh_len = fic_wh_cap = 0;
   }
+#elif FIC_WASM_LOOP                          /* DOM-c: a browser program without effects parks in an empty loop: its teardown */
+  fic_wasm_depth++;
+  fic_wasm_stopping = 1;
+  rc = fic_main();
+  fic_wasm_depth--;
 #else
   fic_wasm_stopping = 1;
 #endif

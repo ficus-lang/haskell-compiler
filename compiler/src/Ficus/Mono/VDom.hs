@@ -7,6 +7,7 @@ module Ficus.Mono.VDom
   , vdomCName
   , vdomCodes
   , staticViewId
+  , onEventId
   , isStaticViewType
   , unfoldStaticView
   , staticViewOf
@@ -44,6 +45,7 @@ vdomKernels =
   , (core "noJavaScriptUri", 1, "b"), (core "noJavaScriptOrHtmlUri", 1, "b"), (core "noJavaScriptOrHtmlJson", 1, "b")
   , (wrap "on", 2, "bb"), (wrap "map", 2, "bb"), (wrap "mapAttribute", 2, "bb")
   , (staticViewId, 1, "b"), ("ficus:Browser.view", 1, "b")      -- DOM-b: Ficus.Mono.BrowserProgram.browserViewId
+  , (onEventId, 7, "bbbbbbb")                                    -- DOM-c: the overlay's VirtualDom.on
   ]
   ++ [ (wrap (lazyName n), n + 1, 'b' : replicate n 'o') | n <- [1 .. 8] ]     -- the function borrowed, the arguments stored
   where
@@ -66,6 +68,14 @@ vdomTypeNames = ["elm/virtual-dom:VirtualDom.Node", "elm/virtual-dom:VirtualDom.
 
 staticViewId :: String
 staticViewId = "ficus:VirtualDom.staticView"
+
+
+-- | DOM-c: in a project with elm/browser, VirtualDom.on is redirected to the overlay's `on` (overlay/FicOverlayBrowser.elm), which
+-- calls this kernel with the Handler and the Elm functions that read its decoded value (Tuple.first, Tuple.second, the Custom
+-- record's fields), so the C runtime never needs the layouts of those values; the key's one variable is msg
+-- (runtime/fic_vdom.h fic_vdom_on_ev)
+onEventId :: String
+onEventId = "author/project:FicOverlayBrowser.onEvent"
 
 
 -- | the C function of a kernel whose arguments are passed as they are (Nothing: map, mapAttribute, lazy; see vdomCodes)
