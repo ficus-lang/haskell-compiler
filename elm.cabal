@@ -241,6 +241,8 @@ executable ficus
         Ficus.Mono.Sized
         Ficus.Mono.Extern
         Ficus.Mono.ExternAsync
+        Ficus.Mono.Loop
+        Ficus.Mono.Stdin
         Ficus.Mono.ExternTask
         Ficus.Mono.FfiMap
         Ficus.Mono.Kernel

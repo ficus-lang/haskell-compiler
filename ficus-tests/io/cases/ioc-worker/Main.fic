@@ -1,0 +1,42 @@
+module Main exposing (main)
+
+{-| IO-c: a .fic worker reads stdin line by line through Task.attempt; the loop stays alive while a read waits -}
+
+import Console
+import Io
+import Platform
+import Task
+
+
+type Msg
+    = Got (Result Io.Error (Maybe String))
+    | Printed
+    | Finished
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.attempt Got Console.readLine )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case msg of
+        Got (Ok (Just l)) ->
+            ( n + 1, Task.perform (\_ -> Printed) (Console.printLine (String.fromInt (n + 1) ++ ": " ++ String.toUpper l)) )
+
+        Got (Ok Nothing) ->
+            ( n, Task.perform (\_ -> Finished) (Console.printLine ("done, " ++ String.fromInt n ++ " lines")) )
+
+        Got (Err e) ->
+            ( n, Task.perform (\_ -> Finished) (Console.eprintLine (Io.errorToString e)) )
+
+        Printed ->
+            ( n, Task.attempt Got Console.readLine )
+
+        Finished ->
+            ( n, Cmd.none )

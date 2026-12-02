@@ -1,0 +1,1 @@
+{"kind": "elm-worker", "stdin": {"text": "banana\r\nkiwi\n\napple pie\nw\u00e4sser \u0950 a\nlast a", "via": "pipe", "chunk": 5, "delay": 0.01}}

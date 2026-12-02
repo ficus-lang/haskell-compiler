@@ -1,0 +1,17 @@
+module Main exposing (main)
+
+{-| IO-c: readAll of 200000 lines from a file -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Console.readAll
+            |> Task.andThen (\s -> Console.printLine ("lines " ++ String.fromInt (List.length (String.lines s)) ++ " chars " ++ String.fromInt (String.length s)))
+            |> Task.map (\_ -> 0)
+        )

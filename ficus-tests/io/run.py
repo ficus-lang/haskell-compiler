@@ -20,10 +20,15 @@ Each case is cases/<id>/ with Main.fic (or Main.elm) and a case.json (optional) 
   fs         (IO-d) FileSystem and Io.Error, run in a fixture directory on C --no-rc, C --rc, node and wasmtime: fsrun.py.
 IO-b keys of case.json: "args" (argv after the program; an item {"hex": "ff41"} is raw bytes, for argv that is not UTF-8), "env"
 (variables set for the run), "unset" (variables removed), "deps" (IO-d: packages of elm.json, as ffi/run.py), "tty": true (C --no-rc and node also run on a pseudo terminal: stdout,
-\r\n read as \n, must be expected.tty). stdin is /dev/null in every other run.
+\r\n read as \n, must be expected.tty). stdin is /dev/null in every other run, unless "stdin" says (IO-c):
+  "null" (default), "closed" (fd 0 closed), or an object: the bytes {"text": s} / {"hex": h} / {"gen": n} (n generated lines,
+  gen_lines), fed "via" "file" (default: a regular file), "pipe" (after "pre" s, written in pieces of "chunk" bytes, "delay" s apart, then closed)
+  or "hold" (written, then the pipe stays open until the program ends).
+IO-c keys: "node": false (no node run: FIC_TIME cases), "tcc": true (also built with tcc --no-rc, its stdout must be expected.out).
+  wasm-refuse  (IO-c) `make --target=wasm` must fail with a report holding "refuse".
 A run that takes more than 20 s fails (IO-D2: the program ends when run ends, whatever timers remain).
 """
-import argparse, json, os, pty, select, shutil, subprocess, sys, tempfile
+import argparse, json, os, pty, select, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,12 +59,55 @@ def report(out):
     return out[i:] if i >= 0 else out
 
 
-def run(cmd, cwd, env=None, merged=False):
+def gen_lines(n):
+    """IO-c: the generated input of {"gen": n}: lines of varying length, one with \\r\\n every 7th, no final newline"""
+    return "".join("line %d %s%s" % (i, "x" * (i % 97), "\r\n" if i % 7 == 0 else "\n") for i in range(1, n)).encode() + b"last"
+
+
+def stdin_of(spec, work):
+    """IO-c: (via, bytes, spec) of the case's stdin"""
+    s = spec.get("stdin", "null")
+    if isinstance(s, str): return (s, b"", {})
+    data = s["text"].encode() if "text" in s else bytes.fromhex(s["hex"]) if "hex" in s else gen_lines(s["gen"]) if "gen" in s else b""
+    via = s.get("via", "file")
+    if via == "file":
+        path = os.path.join(work, "stdin-%d.bin" % threading.get_ident())
+        open(path, "wb").write(data)
+        return ("file", path, s)
+    return (via, data, s)
+
+
+def run(cmd, cwd, env=None, merged=False, stdin=None, limit=20):
+    via, data, s = stdin or ("null", b"", {})
+    pre, sin, f = None, subprocess.DEVNULL, None
+    if via == "file": f = open(data, "rb"); sin = f
+    elif via == "closed": sin = None; pre = lambda: os.close(0)
+    elif via in ("pipe", "hold"): sin = subprocess.PIPE
     try:
-        p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merged else subprocess.PIPE, timeout=20)
+        p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=sin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merged else subprocess.PIPE, preexec_fn=pre)
+    finally:
+        if f: f.close()
+    w = p.stdin; p.stdin = None
+    def feed():
+        try:
+            time.sleep(s.get("pre", 0))
+            chunk = s.get("chunk") or max(1, len(data))
+            for i in range(0, len(data), chunk):
+                if i: time.sleep(s.get("delay", 0.02))
+                w.write(data[i:i + chunk]); w.flush()
+            if via == "hold": p.wait()
+        except (BrokenPipeError, OSError): pass
+        finally:
+            try: w.close()
+            except OSError: pass
+    t = threading.Thread(target=feed, daemon=True) if w else None
+    if t: t.start()
+    try:
+        out, err = p.communicate(timeout=limit)
     except subprocess.TimeoutExpired:
-        return None
-    return (p.stdout.decode("utf-8", "replace"), "" if merged else p.stderr.decode("utf-8", "replace"), p.returncode)
+        p.kill(); p.communicate(); return None
+    if t: t.join(5)
+    return (out.decode("utf-8", "replace"), "" if merged else err.decode("utf-8", "replace"), p.returncode)
 
 
 def args_of(spec):
@@ -141,8 +189,12 @@ def one(cid, elm, verbose):
             same = report(ours).rstrip() == report(ref).rstrip() and "-- " in ref
             return ["elm-same ok"] if same else ["ELM-SAME DIFFERS\n--- ours\n%s\n--- elm0193\n%s" % (report(ours)[-1200:], report(ref)[-1200:])]
         args, renv0 = args_of(spec), env_of(spec)
+        sin = stdin_of(spec, work)
         if kind == "elm-worker":
-            return elm_worker(src, d, work, elm, env, args, renv0, want, verbose)
+            return elm_worker(src, d, work, elm, env, args, renv0, want, verbose, sin)
+        if kind == "wasm-refuse":     # IO-c
+            rc, out = attach.run([elm, "make", main_file(d), "--target=wasm", "--output=x.wasm"], d, env, limit=300)
+            return ["wasm-refuse ok"] if rc != 0 and spec.get("refuse", "CONSOLE READS ON WASM") in out else ["WASM NOT REFUSED (rc %d):\n%s" % (rc, out[-1200:])]
         rc, out = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
         if rc != 0: return ["js COMPILE-FAIL:\n%s" % out.strip()[-1500:]]
         node = ["node", os.path.join(d, "x.js")] + args
@@ -156,20 +208,20 @@ def one(cid, elm, verbose):
                 bad = [] if code == want and no_dev(e) == "" and first == "line 1\n" else ["exit %d, stderr %r, first %r" % (code, e[-300:], first)]
                 res.append("%s pipe %s" % (name, ", ".join(bad) or "ok"))
             return res
-        exp_out = open(os.path.join(src, "expected.out")).read()
-        exp_err = open(os.path.join(src, "expected.err")).read() if os.path.exists(os.path.join(src, "expected.err")) else ""
+        exp_out = open(os.path.join(src, "expected.out"), newline="").read()
+        exp_err = open(os.path.join(src, "expected.err"), newline="").read() if os.path.exists(os.path.join(src, "expected.err")) else ""
         runs = {}
         for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
             exe, err = build_c(elm, d, env, mode, tag)
             if err: res.append(err); continue
             renv = dict(renv0, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv0
             runs[mode] = (exe, renv)
-        runs["node"] = (None, renv0)
+        if spec.get("node", True): runs["node"] = (None, renv0)
         merged = {}
         for name, (exe, renv) in runs.items():
             cmd = [exe] + args if exe else node
-            r = run(cmd, d, renv)
-            m = run(cmd, d, renv, merged=True)
+            r = run(cmd, d, renv, stdin=sin)
+            m = run(cmd, d, renv, merged=True, stdin=sin)
             if r is None or m is None: res.append("%s TIMEOUT (more than 20 s)" % name); continue
             o, e, code = r
             if name == "node": e = no_dev(e)
@@ -184,11 +236,17 @@ def one(cid, elm, verbose):
             if o != exp_out: bad.append("STDOUT DIFFERS")
             if e != exp_err: bad.append("STDERR DIFFERS")
             if name == "--rc" and " live 0 " not in stats: bad.append("live objects: " + stats.strip()[-200:])
+            if name == "--rc" and "rc_stderr" in spec and spec["rc_stderr"] not in "".join(lines): bad.append("stderr lacks %r" % spec["rc_stderr"])     # IO-c
             if "runtime error" in e or "AddressSanitizer" in e or "LeakSanitizer" in e: bad.append("sanitizer report")
             if bad or verbose:
                 res.append("%s %s\n--- stdout\n%s--- stderr\n%s" % (name, ", ".join(bad) or "ran", o[-1500:], e[-800:]))
             else:
                 res.append("%s ok" % name)
+        if spec.get("tcc"):     # IO-c: tcc builds the poll loop
+            rc, out = attach.run([elm, "make", main_file(d), "--output=xt.c", "--no-rc"], d, env, limit=300)
+            b = subprocess.run(["tcc", "-w", os.path.join(d, "xt.c"), "-o", os.path.join(d, "xt"), "-lm", "-lpthread"], capture_output=True, text=True) if rc == 0 else None
+            got = run([os.path.join(d, "xt")] + args, d, renv0, stdin=sin) if b is not None and b.returncode == 0 else None
+            res.append("tcc ok" if got and got[0] == exp_out and got[2] == want else "TCC DIFFERS\n%s" % (got[0][-800:] if got else (b.stderr[-800:] if b else out[-800:])))
         if spec.get("tty"):
             exp_tty = open(os.path.join(src, "expected.tty")).read()
             for name in ("--no-rc", "node"):
@@ -203,13 +261,13 @@ def one(cid, elm, verbose):
             rc, out = attach.run([ELM0193, "make", "src/Main.elm", "--output=x.js"], r, ref_env(), limit=300)
             if rc != 0: res.append("elm0193 COMPILE-FAIL:\n%s" % out.strip()[-800:])
             else:
-                got = run(["node", os.path.join(HERE, "elmrun.js"), os.path.join(r, "x.js")], r)
+                got = run(["node", os.path.join(HERE, "elmrun.js"), os.path.join(r, "x.js")], r, stdin=sin)
                 res.append("elm0193 worker ok" if got and got[0] == exp_out else "ELM0193 WORKER DIFFERS\n%s" % (got[0][-800:] if got else "timeout"))
             rc, out = attach.run([elm, "make", "src/Main.elm", "--output=w.c"], r, env, limit=300)
             if rc != 0: res.append("elm worker C COMPILE-FAIL:\n%s" % out.strip()[-800:])
             else:
                 b = subprocess.run([CC, "-std=c99", "-ffp-contract=off", "-O2", "-w", os.path.join(r, "w.c"), "-o", os.path.join(r, "w"), "-lm"], capture_output=True, text=True)
-                got = run([os.path.join(r, "w")], r) if b.returncode == 0 else None
+                got = run([os.path.join(r, "w")], r, stdin=sin) if b.returncode == 0 else None
                 res.append("elm worker C ok" if got and got[0] == exp_out and got[2] == 0 else "ELM WORKER C DIFFERS\n%s" % (got[0][-800:] if got else b.stderr[-800:]))
         return res
     finally:
@@ -217,21 +275,21 @@ def one(cid, elm, verbose):
         else: print("kept", work)
 
 
-def elm_worker(src, d, work, elm, env, args, renv, want, verbose):
+def elm_worker(src, d, work, elm, env, args, renv, want, verbose, sin=None):
     """IO-b: a .elm port worker under elm0193 + elmrun.js, ours + elmrun.js, ours on C --no-rc and --rc"""
-    exp_out = open(os.path.join(src, "expected.out")).read()
+    exp_out = open(os.path.join(src, "expected.out"), newline="").read()
     elmrun = os.path.join(HERE, "elmrun.js")
     res = []
     r = os.path.join(work, "r"); setup(src, r)
     for name, comp, dd in (("elm0193 node", ELM0193, r), ("ours node", elm, d)):
         rc, out = attach.run([comp, "make", "src/Main.elm", "--output=x.js"], dd, env, limit=300)
         if rc != 0: res.append("%s COMPILE-FAIL:\n%s" % (name, out.strip()[-800:])); continue
-        res.append(check(name, run(["node", elmrun, os.path.join(dd, "x.js")] + args, dd, renv), exp_out, want, verbose))
+        res.append(check(name, run(["node", elmrun, os.path.join(dd, "x.js")] + args, dd, renv, stdin=sin), exp_out, want, verbose))
     for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
         exe, err = build_c(elm, d, env, mode, tag)
         if err: res.append(err); continue
         e = dict(renv, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv
-        res.append(check("C " + mode, run([exe] + args, d, e), exp_out, want, verbose, mode == "--rc"))
+        res.append(check("C " + mode, run([exe] + args, d, e, stdin=sin), exp_out, want, verbose, mode == "--rc"))
     return res
 
 

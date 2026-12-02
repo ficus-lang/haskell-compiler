@@ -1,0 +1,8 @@
+chunk 3: Just 3 [abc]
+line: Just [def]
+chunk 4: Just 4 [line]
+line: Just [2]
+chunk 1000: Just 13 [rest of
+input]
+chunk at end: Nothing
+all bytes at end: 0

@@ -24,6 +24,7 @@ import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.FileSystem as FileSystem
+import qualified Ficus.Mono.Stdin as Stdin
 import Ficus.Mono.Embed (embedFiles)
 
 
@@ -233,7 +234,10 @@ cli =
 
 console :: JsOverlay
 console =
-  io "Console" Io.consoleSource [ "print", "eprint", "flush", "isTerminal" ]
+  let o = io "Console" Io.consoleSource [ "print", "eprint", "flush", "isTerminal" ]
+      -- IO-c: the reads, whose twins are runtime/fic_stdin.js (a chunk: emitted only when a read is reached)
+      chunk = ("fic_stdin.js", Stdin.stdinJsRuntime, [ ("elm/core", "Task", "fail") ])
+  in o { joKernels = joKernels o ++ [ (k ++ "Raw", RuntimeWith [chunk] ("_FicIn_" ++ k)) | k <- [ "readLine", "readChunk", "readAll", "readAllBytes" ] ] }
 
 
 -- IO-b (IO-D13): Clock.monotonic

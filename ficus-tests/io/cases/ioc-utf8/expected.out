@@ -1,0 +1,5 @@
+[ok]
+readLine: invalid UTF-8 at byte 1 (EILSEQ)
+[next]
+readAll: invalid UTF-8 at byte 2 (EILSEQ)
+Nothing

@@ -5,6 +5,8 @@
 // anything). Each String sent on the port `output` is a line on stdout; a value sent on `exit` that is an integer ends the program
 // with that code (its low 8 bits) at once, as the C runner does; a value on any other outgoing port is printed `<port>: <json>`.
 // Elm's DEV mode warning (console.warn) is not printed.
+// IO-c (item 4): with an incoming port `input` and no FIC_PORTS_IN, each line of stdin is sent on it (without `\n` and one `\r`
+// before it; a last line without `\n` too); the lines are split on bytes, then decoded (invalid UTF-8 becomes U+FFFD), as the C runner.
 const path = require("path");
 const [, , file, ...args] = process.argv;
 console.warn = () => {};
@@ -19,4 +21,17 @@ for (const port of Object.keys(app.ports || {})) {
     else if (port === "exit" && Number.isInteger(v)) process.exit(v & 255);
     else process.stdout.write(port + ": " + JSON.stringify(v) + "\n");
   });
+}
+if (app.ports && app.ports.input && app.ports.input.send && !process.env.FIC_PORTS_IN) {
+  let pending = Buffer.alloc(0);
+  const send = (b) => {
+    if (b.length > 0 && b[b.length - 1] === 13) b = b.subarray(0, b.length - 1);
+    app.ports.input.send(b.toString("utf8"));
+  };
+  process.stdin.on("data", (chunk) => {
+    let buf = Buffer.concat([pending, chunk]), from = 0, i;
+    while ((i = buf.indexOf(10, from)) >= 0) { send(buf.subarray(from, i)); from = i + 1; }
+    pending = buf.subarray(from);
+  });
+  process.stdin.on("end", () => { if (pending.length > 0) send(pending); });
 }

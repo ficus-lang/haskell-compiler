@@ -1,0 +1,28 @@
+module Main exposing (main)
+
+{-| IO-c: stdin is a pipe closed at once -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+show : Maybe String -> String
+show m =
+    case m of
+        Nothing -> "Nothing"
+        Just s -> "Just [" ++ s ++ "]"
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Console.readLine
+            |> Task.andThen (\a -> Console.printLine ("readLine " ++ show a))
+            |> Task.andThen (\_ -> Console.readAll)
+            |> Task.andThen (\s -> Console.printLine ("readAll [" ++ s ++ "]"))
+            |> Task.andThen (\_ -> Console.readLine)
+            |> Task.andThen (\a -> Console.printLine ("readLine " ++ show a))
+            |> Task.map (\_ -> 0)
+        )

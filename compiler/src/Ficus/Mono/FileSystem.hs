@@ -4,6 +4,7 @@ module Ficus.Mono.FileSystem
   ( ioErrorSource
   , fileSystemSource
   , fileSystemFull
+  , taggedSource
   , fsRuntime
   , fsJsRuntime
   , ffiBytesRuntime
@@ -40,8 +41,13 @@ fileSystemFull = $(embedFiles [ "overlay/FileSystem.fic" ])
 
 -- | the text for a project that lists elm/bytes (first) and elm/time (second)
 fileSystemSource :: Bool -> Bool -> String
-fileSystemSource bytes time =
-  unlines (go (lines fileSystemFull))
+fileSystemSource bytes time = taggedSource bytes time fileSystemFull
+
+
+-- | a source with its `{-bytes-}` / `{-time-}` lines and blocks kept as listed (IO-c: overlay/Console.fic too)
+taggedSource :: Bool -> Bool -> String -> String
+taggedSource bytes time full =
+  unlines (go (lines full))
   where
     keep tag = case tag of { "bytes" -> bytes; _ -> time }
     tags = [ "bytes", "time" ]

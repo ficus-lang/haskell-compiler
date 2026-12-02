@@ -178,7 +178,8 @@ usesAsync :: String -> Bool
 usesAsync body = "static const fic_ffia_desc " `List.isInfixOf` body
 
 
--- | runtime/fic_sched.h (after the other patches) with the hooks of runtime/fic_ffi_async.h
+-- | runtime/fic_sched.h (after the other patches, Loop's included: IO-c moved the wait and the run of posted work there) with the
+-- hooks of runtime/fic_ffi_async.h
 patchSched :: String -> Either String String
 patchSched text =
   do  t1 <- replaceOnce
@@ -190,44 +191,16 @@ patchSched text =
               "  case FIC_BIND_FFI: fic_ffia_start(p, b); break;                 /* FFI-e2: an asynchronous extern task */\n  case FIC_BIND_SLEEP: fic_tm_add(p, NULL, fic_timer_delay(b->ms), 0); break;\n"
               t1
       t3 <- replaceOnce
-              "static FIC_UNUSED void fic_sched_run(void) {\n"
-              "static void fic_sched_run_timers(void) {                         /* FFI-e2: fic_sched_run below waits for the tokens */\n"
-              t2
-      t4 <- replaceOnce
-              "    fic_timer t = fic_tm[0];\n"
-              "    fic_timer t;\n    if (fic_ffia_drain()) continue;                             /* FFI-e2: the posted completions first */\n    t = fic_tm[0];\n"
-              t3
-      t5 <- replaceOnce
-              "        nanosleep(&d, NULL);\n"
-              "        (void)d; fic_ffia_wait(w);                               /* FFI-e2: a post ends the wait */\n"
-              t4
-      t6 <- replaceOnce
-              "/* ---- ports (step 7;"
-              (unlines
-                [ "/* FFI-e2: the timers; then, while an extern task is pending, wait for a post and run it */"
-                , "static FIC_UNUSED void fic_sched_run(void) {"
-                , "  for (;;) {"
-                , "    fic_sched_run_timers();"
-                , "    if (fic_ffia_live == 0 || fic_ffia_stopped()) break;"
-                , "    fic_ffia_wait(-1.0);"
-                , "    fic_ffia_drain();"
-                , "  }"
-                , "}"
-                , ""
-                ] ++ "/* ---- ports (step 7;")
-              t5
-      t7 <- replaceOnce
               "static FIC_UNUSED void fic_platform_teardown(void) {\n  int i;\n"
               "static FIC_UNUSED void fic_platform_teardown(void) {\n  int i;\n  fic_ffia_teardown();                                              /* FFI-e2: the pending tokens */\n"
-              t6
-      return (header ++ t7)
+              t2
+      return (header ++ t3)
   where
     header =
       "/* FFI-e2: fic_sched.h with the hooks of runtime/fic_ffi_async.h (Ficus.Mono.ExternAsync.patchSched) */\n"
       ++ "#define FIC_BIND_FFI 66u\n#define FIC_FFIA_BASE 16\n"
-      ++ "static size_t fic_ffia_live;\nstatic int fic_ffia_drain(void);\nstatic void fic_ffia_wait(double ms);\n"
+      ++ "static size_t fic_ffia_live;\n"
       ++ "static void fic_ffia_start(void *p, void *b);\nstatic void fic_ffia_cancel(void *p);\nstatic void fic_ffia_teardown(void);\n"
-      ++ "static int fic_ffia_stopped(void);\n"
 
 
 replaceOnce :: String -> String -> String -> Either String String

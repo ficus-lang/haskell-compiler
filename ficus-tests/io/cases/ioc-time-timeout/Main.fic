@@ -1,0 +1,22 @@
+module Main exposing (main)
+
+{-| IO-c: FIC_TIME: a read with a timeout, stdin open but empty: the timer fires at its virtual time (C only) -}
+
+import Cli
+import Clock
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn (Console.readLine |> Task.andThen (\_ -> Console.printLine "got a line (wrong)"))
+            |> Task.andThen (\pid -> Process.sleep 1000 |> Task.andThen (\_ -> Concurrent.kill pid))
+            |> Task.andThen (\_ -> Clock.monotonic)
+            |> Task.andThen (\t -> Console.printLine ("timeout at " ++ String.fromFloat t))
+            |> Task.map (\_ -> 0)
+        )
