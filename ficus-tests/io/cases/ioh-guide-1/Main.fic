@@ -1,0 +1,13 @@
+module Main exposing (main)
+
+import Cli
+
+
+main : Cli.Program
+main =
+    Cli.interact countWords
+
+
+countWords : String -> String
+countWords text =
+    String.fromInt (List.length (String.words text)) ++ " words\n"

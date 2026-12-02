@@ -178,6 +178,7 @@ def check_docs(names):
                 marker = lines[i - 1].strip() if i else ""
                 m = re.match(r"<!-- guide: (\S+)/(\S+) -->$", marker)
                 o = re.match(r"<!-- guide-out: (\S+)(?: (err|stderr|elm))? -->$", marker)
+                io = re.match(r"<!-- guide-io: (\S+) (Main.fic|expected.out|expected.err) -->$", marker)     # IO-h: a case of ficus-tests/io/cases, whole file
                 if m:
                     n += 1
                     text = read(os.path.join(HERE, m.group(1), m.group(2)))
@@ -188,6 +189,11 @@ def check_docs(names):
                         t = [l.rstrip() for l in text.split("\n") if l.strip()]
                         if not any(t[k:k + len(a)] == a for k in range(len(t) - len(a) + 1)):
                             bad.append("%s:%d block is not in %s/%s" % (f, i + 1, m.group(1), m.group(2)))
+                elif io:
+                    n += 1
+                    text = read(os.path.join(HERE, "..", "io", "cases", io.group(1), io.group(2)))
+                    if text is None: bad.append("%s:%d no io case file %s" % (f, i + 1, io.group(0)))
+                    elif body.strip("\n") != text.replace("\r", "").strip("\n"): bad.append("%s:%d block differs from io/cases/%s/%s" % (f, i + 1, io.group(1), io.group(2)))
                 elif o:
                     n += 1
                     kind = {None: "expect.out", "err": "expect.err", "stderr": "expect.stderr", "elm": "elm.out"}[o.group(2)]
