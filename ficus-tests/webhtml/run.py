@@ -29,6 +29,10 @@ ELMWASM = ["BEBasic", "BApp"]
 SIZES = ["BEBasic", "BDoc", "BApp"]
 
 
+# compiled test programs run with a memory cap (systemd-run --user --scope, when there is one), so a runaway cannot take the machine
+CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+
+
 def sh(cmd, cwd, env=None, timeout=600):
     p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
     return p.returncode, p.stdout, p.stderr
@@ -54,7 +58,7 @@ def script_of(name, work):
 
 
 def drive(html, script, cwd):
-    return sh(["node", "--max-old-space-size=2048", DRIVE, "page", html, "-", script], cwd)
+    return sh(CAP + ["node", "--max-old-space-size=2048", DRIVE, "page", html, "-", script], cwd)
 
 
 def page_case(name, kind, elm, home, work):
@@ -131,8 +135,8 @@ def other_cases(elm, home, work):
         else:
             exe = os.path.join(d, expect)
             if not run: r = (0, "hello from Cli\n", "") if rc == 0 and os.path.isfile(exe) else (1, "", "")
-            elif expect.endswith(".wasm"): r = sh(["wasmtime", exe], d) if rc == 0 and os.path.isfile(exe) else (1, "", "")
-            else: r = sh([exe], d) if rc == 0 and os.path.isfile(exe) else (1, "", "")
+            elif expect.endswith(".wasm"): r = sh(CAP + ["wasmtime", exe], d) if rc == 0 and os.path.isfile(exe) else (1, "", "")
+            else: r = sh(CAP + [exe], d) if rc == 0 and os.path.isfile(exe) else (1, "", "")
             ok = (r[0] == 0 and r[1] == "hello from Cli\n" and not os.path.exists(os.path.join(d, "index.html"))
                   and not os.path.exists(os.path.join(d, "elm.js")) and "Notice:" not in text)
             text += r[1] + r[2]
