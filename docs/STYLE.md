@@ -118,8 +118,8 @@ fromInt : Int -> Maybe Port
 module Port exposing (Port(..))   -- anyone can build Port -1
 ```
 
-Note: a type exposed without `(..)` exposes no members either (guide 2.2). An opaque type that must satisfy a constraint in another
-module cannot be opaque today; see section 5.
+An exported type carries its members whether or not it is exposed with `(..)` (G70), so an opaque type still meets constraints in
+other modules; see section 5.
 
 **No partial functions.** Return `Maybe` or `Result`; never loop forever or crash on a bad input. *Why:* Elm programs do not crash,
 and Ficus keeps that. The library's own choice for out-of-range writes (`Vector.set` leaves the vector unchanged) is documented, not
@@ -192,8 +192,42 @@ type Invoice = Invoice Data
         printFooter : Invoice -> String
 ```
 
-An opaque type (section 3) has no members outside its module. Until single members can be exported (guide 2.5), a type that must meet a
-constraint elsewhere is exposed with `(..)` and its module documents which constructors are internal.
+**Keep a type opaque when it has members.** Exporting the type exports its members too (G70), so hiding the constructors costs the
+generic code nothing. *Why:* the invariant and the shared abstraction live in one module; importers get both without the constructors.
+
+```elm
+-- good: Money.fic hides the constructor, its members still meet `sum`'s constraint
+module Money exposing (Money, fromCents)
+
+type Money
+    = Money Int
+    where
+        zero : Money
+        zero =
+            Money 0
+
+        add : Money -> Money -> Money
+        add (Money a) (Money b) =
+            Money (a + b)
+
+-- Algebra.fic
+sum : List a -> a
+    where
+        a has zero : a
+        a has add : a -> a -> a
+sum values =
+    List.foldl add zero values
+
+-- Main.fic
+import Algebra
+import Money exposing (Money)
+
+total : List Money -> Money
+total =
+    Algebra.sum
+
+-- bad: `exposing (Money(..))` only to make the members reachable; it lets importers build any Money
+```
 
 ## 6. Effects and concurrency
 
