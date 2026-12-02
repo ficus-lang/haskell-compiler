@@ -228,6 +228,7 @@ generateWith order rcMode program =
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)
                     ++ (if usesPorts then portsRuntime ++ "\n" else "")
                     ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()", "fic_runner_input()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
+                    ++ Stdin.runnerInputRuntime body     -- IO-c: `port input`
                     ++ ExternAsync.runtimePre body                 -- FFI-e2
                     ++ ExternTask.runtimeAfterWith (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
                     ++ ExternAsync.runtimeAfter body               -- FFI-e2

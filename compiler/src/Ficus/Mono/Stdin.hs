@@ -6,6 +6,7 @@ module Ficus.Mono.Stdin
   , stdinJsRuntime
   , bodyUsesStdin
   , runnerInputUsed
+  , runnerInputRuntime
   , wasmRefusal
   )
   where
@@ -18,9 +19,10 @@ module Ficus.Mono.Stdin
 --   of Ficus.JsOverlay, emitted only when a read is reached). The wait is runtime/fic_loop.h (Ficus.Mono.Loop).
 -- * readChunk and readAllBytes import elm/bytes: they are tagged `{-bytes-}` and left out when elm.json does not list it (as
 --   FileSystem's, Ficus.Mono.FileSystem.taggedSource).
--- * IO-D4 item 4: a worker with an incoming `port input` gets the runner's stdin lines (runtime/fic_runner.h fic_runner_input) when
+-- * IO-D4 item 4: a worker with an incoming `port input` gets the runner's stdin lines (runtime/fic_runner_input.h) when
 --   FIC_PORTS_IN is not set.
--- * WASM: the reads are refused at `make` (an asynchronous extern task; WASI has no threads and the reactor parks on the host).
+-- * WASM: the reads are refused at `make` (an asynchronous extern task; WASI has no threads and the reactor parks on the host);
+--   the runner's `port input` works on a WASI command (wasi-libc poll on fd 0).
 
 
 import qualified Data.List as List
@@ -51,6 +53,12 @@ stdinJsRuntime = $(embedFiles [ "runtime/fic_stdin.js" ])
 bodyUsesStdin :: String -> Bool
 bodyUsesStdin body =
   any (\s -> ("extern int " ++ s ++ "(") `List.isInfixOf` body) [ "fic_io_read_line", "fic_io_read_chunk", "fic_io_read_all", "fic_io_read_all_bytes" ]
+
+
+-- | IO-D4 item 4: the runner's `port input` (runtime/fic_runner_input.h), after runtime/fic_runner.h, only in a program that calls it
+runnerInputRuntime :: String -> String
+runnerInputRuntime body =
+  if "fic_runner_input();" `List.isInfixOf` body then $(embedFiles [ "runtime/fic_runner_input.h" ]) ++ "\n" else ""
 
 
 -- | IO-D4 item 4: the runner feeds stdin lines to an incoming port named `input`

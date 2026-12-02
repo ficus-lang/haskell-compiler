@@ -1,6 +1,6 @@
 /* fic_loop.h -- Ficus IO-c (docs/IO-DESIGN.md IO-D10; E3-PORTS-DESIGN D14): the wait of the event loop. Emitted before the scheduler
  * in a program that has an asynchronous extern task (FFI-e2, runtime/fic_ffi_async.h; Console's reads) or whose runner reads stdin
- * lines for `port input` (runtime/fic_runner.h); that program's fic_sched.h gets the hooks of Ficus.Mono.Loop.patchSched. Every other
+ * lines for `port input` (runtime/fic_runner_input.h); that program's fic_sched.h gets the hooks of Ficus.Mono.Loop.patchSched. Every other
  * program keeps the timer loop of fic_sched.h (nanosleep), so its C text is unchanged.
  *
  *   fic_post (any thread): a mutex protected FIFO plus a self pipe (the wake fd; eventfd is Linux only). The posted function runs on

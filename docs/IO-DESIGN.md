@@ -191,6 +191,20 @@ before any stderr write, at exit and before a crash message. stderr unbuffered. 
 - **What FFI-e provides:** the `extern task` sync and async forms, the pending token, `fic_ffi_succeed/fail`, cancel on kill and the
   re-entrancy check. **What IO adds:** the poll wait, the fd watch, the wake fd, the stdin buffer, the conventions of 2.
 
+**As built (IO-c):** `runtime/fic_loop.h` holds `fic_post` (moved from `fic_ffi_async.h`), `fic_loop_watch`/`unwatch` and the poll wait
+(wake fd plus watched fds); `Ficus.Mono.Loop` patches the scheduler only in programs with an async extern task or the runner's stdin
+lines, so other programs' C is unchanged. A due timer polls the watched fds once first. Console's `readLine`, `readChunk`, `readAll`,
+`readAllBytes` are `extern task async` shims (`runtime/fic_stdin.h`, node `fic_stdin.js`) over one buffer: an answer the buffer (or a
+ready fd 0) gives finishes at once; else the request queues (answered in order) and fd 0 is watched. A kill drops the request, not
+the bytes. End of input is sticky. readChunk gives what is buffered (at most n; n < 1 is `InvalidArgument`); readLine's
+`InvalidUtf8` offset is within the line, and the line is consumed. Runner convention 4: stdin lines on `port input` (U+FFFD repair,
+as node) when `FIC_PORTS_IN` is unset; `elmrun.js` does the same. **FIC_TIME, split rule (decided 1 Dec):** ready input on watched fds
+is taken (poll, timeout 0) before the clock moves; input must be supplied up front (a file, a here-string, a written and closed
+pipe), and a live slow producer is not deterministic. A pending host thread token holds the clock until its completion is applied,
+so a timer racing a host thread fires after it, and a host thread that waits for a timer never finishes under FIC_TIME.
+**WASM:** Console reads are refused at `make` (blocking reads would stall every process; no threads for the token path); `port input` works on a WASI command (poll on fd 0, checked under wasmtime). Deviations: a closed stdin is EBADF on C but EOF on
+node (node reopens fd 0 on /dev/null); on node a killed read still in `fs.read` keeps the process alive until data or EOF.
+
 ---
 
 ## 5. Files and environment
@@ -332,8 +346,8 @@ synchronous half of FFI-e are merged; if FFI-e slips, IO-a and IO-b can use runt
 1. `Spec` can unfold `Cli.program` to the literal worker (IO-a); otherwise a recognised shape.
 2. node: `TextDecoder` fatal behaviour, argv decoding of invalid UTF-8, `fs.writeSync` on pipes synchronous, reading stdin
    synchronously after a readable event without losing data (IO-a to IO-c).
-3. tcc accepts `<poll.h>` and the self pipe code (IO-c).
-4. `FIC_TIME` stays deterministic with fds in the wait (IO-c).
+3. tcc accepts `<poll.h>` and the self pipe code (IO-c). **Checked (IO-c):** `tcc ... -lpthread` builds and runs the cases `ioc-lines`, `ioc-tick`.
+4. `FIC_TIME` stays deterministic with fds in the wait (IO-c). **Checked (IO-c)** under the split rule above: `ioc-time-timeout`, `ioc-time-input`, `ffic-time-race`.
 5. The JS generator's substitution used for `fic_conc.js` takes a second runtime file without new machinery (IO-a).
 6. FFI-c payloads can hold a read buffer inline or need a pointer (IO-e).
 
