@@ -160,7 +160,19 @@ while :; do
   if past; then say "past --until: no new jobs started"; break; fi
   [ -n "$ONCE" ] && [ "$STARTED" -ge 1 ] && break
   if [ "$(nlive)" -ge "$JOBS" ]; then sleep 5; continue; fi
-  JOB=$(ls "$NQ"/jobs/*.job 2>/dev/null | head -1)
+  # a job whose NAME is that of a job in running/ stays pending (they share LOG and done/NAME.summary); its stale check runs when it starts
+  JOB=; BLOCKED=
+  RUNNAMES=$(for r in "$NQ"/running/*.job; do [ -f "$r" ] && sed -n 's/^NAME=//p' "$r" | head -1; done 2>/dev/null)
+  for j in $(ls "$NQ"/jobs/*.job 2>/dev/null); do
+    jn=$(sed -n 's/^NAME=//p' "$j" | head -1)
+    if [ -n "$jn" ] && printf '%s\n' "$RUNNAMES" | grep -qxF -- "$jn"; then BLOCKED=1; continue; fi
+    JOB=$j; break
+  done
+  if [ -z "$JOB" ] && [ -n "$BLOCKED" ]; then
+    if [ "$(nlive)" -gt 0 ]; then sleep 5; continue; fi
+    if [ -n "$DEADLINE" ] && [ -z "$ONCE" ]; then sleep "$POLL"; continue; fi   # with --until: wait for the other runner's job, as for an empty queue
+    say "pending jobs wait for a running job of the same name (not ours): no new jobs started"; break
+  fi
   if [ -z "$JOB" ]; then
     if [ -n "$DEADLINE" ] && [ -z "$ONCE" ] || [ "$(nlive)" -gt 0 ]; then sleep 5; [ "$(nlive)" -gt 0 ] || sleep "$POLL"; continue; fi   # with --until: wait for later submissions
     say "queue empty"; break

@@ -244,3 +244,33 @@ includes effects-e2/e3; step names gates.sh lacks are ignored. `nq/submit.sh ...
   refs kept) 3651 s with the stale golden failing 3 steps; cached, after the fix, 3256 s, all pass. Most of the time is in
   steps the cache does not cover (rcfaults 519 s, typed 499 s, e1p-identity 305 s); attach went 414 s -> 283 s, examples
   158 s -> 117 s, ex-rcsan 275 s -> 120 s.
+
+## 9. GATES-speed3
+
+Targeted jobs were long because any change to a compiler `.hs` file (or a module added to `elm.cabal`) took all 46 steps, with
+the exclusive heavy ones (elmdiff 15 min, typed, types, suite, lib-rcsan, stringdiff, ex-rcsan, rcgate-san) waiting on each
+other (w4b-sync: 264 min wall for 106 min of steps). Scripts and the map only; no compiler change.
+
+- `affected.map`: `compiler/src/Ficus/Mono/**`, `terminal/src/Wasm.hs`, `terminal/src/WasmReactor.hs` take `@c` (every step but
+  jsid, jsc-identity, elmdiff, types, wasm-bench, suite). Mono modules that C and JavaScript both read (Io, FileSystem,
+  Concurrent, Sized, Overlay) and `overlay/**` take `@shared` (`@c` plus the JavaScript steps, still no elmdiff, types, suite).
+  Embed, Facts, Class, Ir, ManagerOrder (builder, Type.Dump, the shared IR) and all other compiler, builder, terminal paths
+  keep `*`. `elm.cabal`, `cabal.*`: `@runner` only (the build job rebuilds). `ficus-tools/wasmprof/**`: no step.
+  elmdiff, types and suite are so taken only by a front-end path (or `targets/**` for suite); otherwise the nightly full set runs
+  them. runtime/ and runner changes still always take effects-e2 and effects-e3.
+- `gates.sh` outside nq/run.sh refuses more than 5 steps or any heavy step (`GATES_HEAVY` list) unless `FICUS_GATES_FORCE=1`,
+  with one line naming nq/submit.sh. The guard line contains the word `flock`, so nq's `gates_subset` drops it: nq runs are not refused.
+- `affected.py selftest`: old map (`ficus`) against this one, for the diff of each merged branch; minutes = sum of the medians of
+  the `STEP name status Ns` lines of the nq summaries (steps without a summary count 0, so the totals are a lower bound).
+
+| branch | diff | old steps | old min | new steps | new min | dropped |
+|---|---|---:|---:|---:|---:|---|
+| feat/case-sw | merge 0049db43 parents | 47 | 94.0 | 41 | 77.5 | wasm-bench types jsid jsc-identity suite elmdiff |
+| feat/io-c | ficus...feat/io-c | 47 | 94.0 | 47 | 94.0 | none (Make.hs and elm.cabal-with-Make: front-end `*`) |
+| feat/dom-c | merge f7e5b436 parents | 47 | 94.0 | 43 | 79.8 | wasm-bench types suite elmdiff |
+| feat/wasm-w4 | merge a82043c6 parents | 47 | 94.0 | 41 | 77.5 | wasm-bench types jsid jsc-identity suite elmdiff |
+| feat/ffi-e2 | merge 01cebf61 parents | 47 | 94.0 | 47 | 94.0 | none (AST/Parse Extern files: front end) |
+| total | | | 469.9 | | 422.8 | |
+
+io-c and ffi-e2 stay full because they change `terminal/src/Make.hs` or parser/AST files, which are front-end paths. The saving
+in wall time is larger than the minutes: the dropped steps are the exclusive ones.
