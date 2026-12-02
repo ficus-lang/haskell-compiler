@@ -10,8 +10,8 @@ case ${1:-} in --affected|--steps)
   python3 $R/ficus-tests/affected.py script --gates "$0" --steps "$GSTEPS" --w "$W" --r "$R" > "$GSUB" || exit 2
   bash "$GSUB"; rc=$?; rm -f "$GSUB"; exit $rc;;
 esac
-# GATES-speed3: a run outside nq/run.sh (a session's own run) of more than 5 steps, or with a heavy step, needs FICUS_GATES_FORCE=1; use nq/submit.sh instead. (This line says flock so that nq/run.sh's gates_subset drops it: nq runs are not refused.)
-[ -n "$FICUS_GATES_FORCE" ] || { gs_n=$(grep -Ec '^step [a-z0-9-]+' "$0"); gs_n=$((gs_n - $(grep -Ec '^step summary' "$0"))); gs_h=$(grep -E "^step ($(echo "${GATES_HEAVY:-elmdiff typed lib-rcsan ex-rcsan rcgate-san stringdiff suite types}" | tr " " "|"))[; ]" "$0" | head -1 | cut -d' ' -f2 | tr -d ';'); if [ "$gs_n" -gt 5 ] || [ -n "$gs_h" ]; then echo "gates.sh: refused ($gs_n steps${gs_h:+, heavy step $gs_h}): use ficcus-haskell-compiler/nq/submit.sh instead, or set FICUS_GATES_FORCE=1"; exit 2; fi; }
+# GATES-speed3: a run outside nq/run.sh (a session's own run) of more than 5 steps, or with a heavy step, needs FICUS_GATES_FORCE=1; use nq/submit.sh instead. nq runs the subset as gates-subset.sh (its guard line is kept, but skipped by name).
+[ -n "$FICUS_GATES_FORCE" ] || [ "$(basename "$0")" = gates-subset.sh ] || { gs_n=$(grep -Ec '^step [a-z0-9-]+' "$0"); gs_n=$((gs_n - $(grep -Ec '^step summary' "$0"))); gs_h=$(grep -E "^step ($(echo "${GATES_HEAVY:-elmdiff typed lib-rcsan ex-rcsan rcgate-san stringdiff suite types}" | tr " " "|"))[; ]" "$0" | head -1 | cut -d' ' -f2 | tr -d ';'); if [ "$gs_n" -gt 5 ] || [ -n "$gs_h" ]; then echo "gates.sh: refused ($gs_n steps${gs_h:+, heavy step $gs_h}): use ficcus-haskell-compiler/nq/submit.sh instead, or set FICUS_GATES_FORCE=1"; exit 2; fi; }
 # Disk: every private ELM_HOME is a reflink copy where the file system has them (btrfs: no space used until a file is rewritten; a
 # hard link would be unsafe, elm rewrites artifacts.dat in place), and everything the run made under $S is removed when it ends, also
 # on an interrupt or a failure (trap). KEEP=1 keeps it (for a look at a failing step). A scratch directory given in S is emptied of
