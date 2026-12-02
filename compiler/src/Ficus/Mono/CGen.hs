@@ -195,7 +195,9 @@ generateWith order rcMode program =
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
               schedText4 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText3) else schedText3
               -- DOM-d: the bindings of elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx), only in programs that use them
-              schedText = if BrowserFx.bodyUsesBrowserFx body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchSched schedText4) else schedText4
+              schedText5 = if BrowserFx.bodyUsesBrowserFx body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchSched schedText4) else schedText4
+              -- DOM-d: a browser program's event loop runs a replayed trace natively (FIC_DOM_EVENTS)
+              schedText = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText5) else schedText5
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"

@@ -464,27 +464,73 @@ static int fic_vdev_replay_one(char *line) {
   if (r > 0) fic_vdev_send(chains, nc, (r & 2) != 0);
   return 1;
 }
-static FIC_UNUSED void fic_browser_replay(void) {
-  const char *f = getenv("FIC_DOM_EVENTS"), *t = getenv("FIC_DOM_TRACE");
-  FILE *in;
-  long ran = 0, skipped = 0;
+/* DOM-d: the trace has a time and a kind per line: "ms<TAB>E<TAB>type<TAB>path<TAB>json" (a listener of the view, as above),
+   "ms G type target json" (a Browser.Events listener: target d or w), "ms F" (an animation frame), "ms U" (popstate: onUrlChange),
+   "ms R href" (a link the application diverted). A program with effects runs each line in its event loop before the first timer due
+   after it (runtime/fic_sched.h, patched by Ficus.Mono.BrowserFx.patchReplay; FIC_TIME's virtual clock is the trace's time); one
+   without runs them all after init. G and F go to runtime/fic_browser.h through these hooks (set when it has a listener or a request). */
+static int (*fic_vdev_global_fn)(const char *type, char target, const char *json);
+static int (*fic_vdev_frame_fn)(double ms);
+static FILE *fic_vdev_trace;
+static int fic_vdev_trace_state;                          /* 0 not opened, 1 reading, 2 done */
+static fic_sb fic_vdev_line;                              /* the next line (NUL terminated), when fic_vdev_line_ms >= 0 */
+static double fic_vdev_line_ms = -1;
+static long fic_vdev_ran, fic_vdev_skipped;
+
+/* the time of the next line of the trace, or -1 when there is none (the report is printed then) */
+static FIC_UNUSED double fic_browser_replay_at(void) {
   int c;
-  if (f == NULL || (in = fopen(f, "r")) == NULL) return;
-  for (c = 0; c != EOF;) {
-    fic_sb line;
-    fic_sb_init(&line);
-    while ((c = fgetc(in)) != EOF && c != '\n') { char ch = (char)c; fic_sb_putn(&line, &ch, 1); }
-    if (line.n > 0) {
-      fic_sb_putn(&line, "", 1);
-      if (fic_vdev_replay_one(line.p)) ran++; else skipped++;
-    }
-    free(line.p);
+  if (fic_vdev_line_ms >= 0) return fic_vdev_line_ms;
+  if (fic_vdev_trace_state == 0) {
+    const char *f = getenv("FIC_DOM_EVENTS");
+    fic_vdev_trace = f != NULL ? fopen(f, "r") : NULL;
+    fic_vdev_trace_state = fic_vdev_trace != NULL ? 1 : 2;
   }
-  fclose(in);
-  if (t != NULL && t[0] == '1') fprintf(stderr, "dom events: %ld replayed, %ld skipped\n", ran, skipped);
+  while (fic_vdev_trace_state == 1) {
+    free(fic_vdev_line.p);
+    fic_sb_init(&fic_vdev_line);
+    while ((c = fgetc(fic_vdev_trace)) != EOF && c != '\n') { char ch = (char)c; fic_sb_putn(&fic_vdev_line, &ch, 1); }
+    fic_sb_putn(&fic_vdev_line, "", 1);
+    if (fic_vdev_line.n > 1) { fic_vdev_line_ms = strtod(fic_vdev_line.p, NULL); return fic_vdev_line_ms; }
+    if (c == EOF) {
+      const char *t = getenv("FIC_DOM_TRACE");
+      fclose(fic_vdev_trace); fic_vdev_trace = NULL; fic_vdev_trace_state = 2;
+      free(fic_vdev_line.p); fic_vdev_line.p = NULL;
+      if (t != NULL && t[0] == '1') fprintf(stderr, "dom events: %ld replayed, %ld skipped\n", fic_vdev_ran, fic_vdev_skipped);
+    }
+  }
+  return -1;
+}
+/* runs the next line of the trace (fic_browser_replay_at said there is one) */
+static FIC_UNUSED void fic_browser_replay_one(void) {
+  char *k = strchr(fic_vdev_line.p, '\t'), *a, *b;
+  int ok = 0;
+  double ms = fic_vdev_line_ms;
+  fic_vdev_line_ms = -1;
+  if (k == NULL) { fic_vdev_skipped++; return; }
+  k++;
+  a = k[0] != 0 && k[1] == '\t' ? k + 2 : k + 1;
+  switch (k[0]) {
+  case 'E': ok = fic_vdev_replay_one(a); break;
+  case 'G':
+    b = strchr(a, '\t');
+    if (b != NULL && b[1] != 0 && b[2] == '\t' && fic_vdev_global_fn != NULL) { *b = 0; ok = fic_vdev_global_fn(a, b[1], b + 3); }
+    break;
+  case 'F': ok = fic_vdev_frame_fn != NULL && fic_vdev_frame_fn(ms); break;
+  case 'U': if (fic_browser_url_change_fn != NULL) { fic_browser_url_change_fn(); ok = 1; } break;
+  case 'R': if (fic_browser_url_request_fn != NULL) { fic_browser_url_request_fn(fic_str_new(a, (int64_t)strlen(a))); ok = 1; } break;
+  default: break;
+  }
+  if (ok) fic_vdev_ran++; else fic_vdev_skipped++;
+}
+/* a program without effects: every line after init */
+static FIC_UNUSED void fic_browser_replay(void) {
+  while (fic_browser_replay_at() >= 0) fic_browser_replay_one();
 }
 #else
 static FIC_UNUSED void fic_browser_replay(void) { }
+static FIC_UNUSED double fic_browser_replay_at(void) { return -1; }
+static FIC_UNUSED void fic_browser_replay_one(void) { }
 #endif
 
 #ifdef FIC_WASM_REACTOR

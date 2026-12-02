@@ -73,12 +73,14 @@ export async function init(options = {}) {
   // DOM-d: the page (document and window), the title Elm keeps, Browser.Events' listeners and frame requests, the live global event
   let page = null, win = null, title = null, live = null;
   const globals = new Map(), rafs = new Map(), tries = new Map();
+  // tests (DOM-c, DOM-d): options.onTrace(line) gets the host calls a native run replays (FIC_DOM_EVENTS, runtime/fic_vdom_event.h)
+  const trace = (line) => { if (options.onTrace) options.onTrace(performance.now() + "\t" + line); };
   const trieOf = (type) => { let t = tries.get(type); if (t === undefined) tries.set(type, (t = dom.newTrie())); return t; };
   // DOM-d: Elm's divertHrefToApp listener of an application's links: Internal or External is decided by the program (onUrlRequest)
   const divertHrefToApp = (domNode) => (event) => {
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button < 1 && !domNode.target && !domNode.hasAttribute("download")) {
       event.preventDefault();
-      if (!dead) withText(domNode.href, (q, m) => call(() => ex.fic_wasm_url_request(q, m)));
+      if (!dead) { trace("R\t" + domNode.href); withText(domNode.href, (q, m) => call(() => ex.fic_wasm_url_request(q, m))); }
     }
   };
   let dom = null;                                                 // DOM-b (DOM-d: made once the program's kind is known)
@@ -208,6 +210,7 @@ export async function init(options = {}) {
         live = { event, trie };
         try { withText(dom.snapshot(event, trie), (q, m) => call(() => ex.fic_wasm_global_event(token, q, m))); }
         finally { live = prev; }
+        trace("G\t" + event.type + "\t" + (target === 1 ? "w" : "d") + "\t" + dom.snapshot(event, trie));
       };
       globals.set(token, { node, name, handler });
       node.addEventListener(name, handler, { passive: true });
@@ -231,7 +234,7 @@ export async function init(options = {}) {
     },
     // DOM-d: _Browser_rAF: the next animation frame resumes the request with Date.now()
     dom_raf(token) {
-      rafs.set(token, raf(() => { rafs.delete(token); if (!dead) call(() => ex.fic_wasm_raf(token, Date.now())); }));
+      rafs.set(token, raf(() => { rafs.delete(token); if (!dead) { trace("F"); call(() => ex.fic_wasm_raf(token, Date.now())); } }));
     },
     dom_raf_cancel(token) {
       const id = rafs.get(token);
@@ -442,7 +445,7 @@ export async function init(options = {}) {
           const r = ex.fic_wasm_event_decode(hid, p, b.length);
           ex.fic_wasm_free(p);
           if (r !== -1) {
-            if (options.onEvent) options.onEvent(event.type, dom.pathOf(event.currentTarget), dec.decode(b));   // tests: the native replay
+            trace("E\t" + event.type + "\t" + dom.pathOf(event.currentTarget).join(",") + "\t" + dec.decode(b));   // tests: the native replay
             return r;
           }
           let grew = false;
@@ -462,7 +465,7 @@ export async function init(options = {}) {
     });
   }
   // DOM-d: an application's popstate listener (Elm's setup: key(), onUrlChange of the location)
-  if (kind === 2) win.addEventListener("popstate", () => { if (!dead) call(() => ex.fic_wasm_url_change()); });
+  if (kind === 2) win.addEventListener("popstate", () => { if (!dead) { trace("U"); call(() => ex.fic_wasm_url_change()); } });
   if (dom !== null && ex.fic_wasm_dom_root) {                      // DOM-b: _VirtualDom_virtualize of the node
     const b = dom.virtualRoot(), p = ex.fic_wasm_alloc(b.length);
     bytes(p, b.length).set(b);

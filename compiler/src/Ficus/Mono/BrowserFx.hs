@@ -8,6 +8,7 @@ module Ficus.Mono.BrowserFx
   , browserFxRuntime
   , bodyUsesBrowserFx
   , patchSched
+  , patchReplay
   )
   where
 
@@ -101,6 +102,26 @@ patchSched text =
       ++ "#define FIC_BIND_BX_ON 80u\n#define FIC_BIND_BX_RAF 81u\n#define FIC_BIND_BX_NOW 82u\n#define FIC_BIND_BX_NAV 83u\n"
       ++ "#define FIC_BX_PARKED 3                      /* fic_proc.timer of a listener or a frame request (runtime/fic_browser.h) */\n"
       ++ "static void fic_bx_start(void *p, void *b);\nstatic void fic_bx_cancel(void *p);\nstatic void fic_bx_teardown(void);\n"
+
+
+-- | DOM-d: in a browser program with effects, the event loop runs the lines of a replayed trace (FIC_DOM_EVENTS, natively; the
+-- reactor's stubs give none) before the first timer due after each; under FIC_TIME the virtual clock moves to the line's time
+patchReplay :: String -> Either String String
+patchReplay text =
+  do  t1 <- replaceOnce "  fic_clock_init();\n  while (fic_tm_len != 0" "  fic_clock_init();\n  while ((fic_tm_len != 0 || fic_browser_replay_at() >= 0)" text     -- also IO's condition
+      replaceOnce
+        "    fic_timer t = fic_tm[0];\n"
+        (unlines
+          [ "    fic_timer t;"
+          , "    double fic_rp = fic_browser_replay_at();                     /* DOM-d: the replayed host calls (fic_vdom_event.h) */"
+          , "    if (fic_rp >= 0 && (fic_tm_len == 0 || !fic_clock_virtual || fic_rp < fic_tm[0].deadline)) {"
+          , "      if (fic_clock_virtual && fic_rp > fic_clock_vnow) fic_clock_vnow = fic_rp;"
+          , "      fic_browser_replay_one();"
+          , "      continue;"
+          , "    }"
+          , "    t = fic_tm[0];"
+          ])
+        t1
 
 
 replaceOnce :: String -> String -> String -> Either String String

@@ -214,12 +214,15 @@ Code: `Ficus/Mono/BrowserFx.hs`, `runtime/fic_browser.h` (new), `overlay/FicOver
 - **Frame order.** The stepper now tells the shim at once (`dom_step`), so the animator's `requestAnimationFrame` precedes those of
   the step's commands, as in Elm (`fic_wasm_frame_wanted` is gone).
 - **Refused:** Browser.Events or Navigation without a page (a worker).
+- **Native replay** (item 4): the WASM run traces its host calls with their times (`E` view listener, `G` Browser.Events listener,
+  `F` frame, `U` popstate, `R` diverted link); natively every browser program's event loop (`BrowserFx.patchReplay`, also over IO's
+  loop) runs each line before the first timer due after it, the virtual clock moved to its time. Every case replays, ASan+UBSan.
 
 **Equals Elm** (jsdom, same script): body, title, location and port values after every frame and event in all 5 cases: keys, mouse,
 subscriptions toggled, failing decoders, resize through `target.innerWidth`, visibility, animation frames with the view's one-frame
 lag, links (internal, external, other port; modifier, `target`, `download` not diverted), push/replace/back/forward with Elm's double
 onUrlChange, browser history steps, fragment `load`. **Not covered:** `load` of another page and `reload` (jsdom cannot navigate);
-native replay of global events (DOM-d2).
+Browser.Dom (item 3).
 
-**For DOM-d2.** Browser.Dom (focus, blur, viewports, getElement, `NotFound`) as host bindings in the next frame; native replay of
-programs with effects (listener calls, frames and navigation traced as DOM-c's events).
+**Left for DOM-d2.** Browser.Dom (focus, blur, viewports, getElement, `NotFound`): host bindings answered in the next animation
+frame (Elm's `_Browser_withNode`), in request order as `rAF`.

@@ -16,8 +16,9 @@
  *   navigate op url (Browser.Navigation): history.pushState (0), replaceState (1), go (2: the Int in url), location = url (3), reload
  *     (4, 5 skipping the cache), then for 0 to 2 Elm's key(): onUrlChange of the location, sent at once inside the binding. The task
  *     never completes (Task.perform never).
- * Natively there is no host: a listener and an animation frame wait until the program ends (FIC_DOM_TRACE counts them); navigation
- * changes the native location (runtime/fic_vdom_diff.h). */
+ * Natively there is no host: a listener and an animation frame wait until the program ends (FIC_DOM_TRACE counts them), unless
+ * FIC_DOM_EVENTS replays a WASM run's trace (runtime/fic_vdom_event.h: its G lines are events of the listener of that type and target,
+ * its F lines animation frames); navigation changes the native location (runtime/fic_vdom_diff.h). */
 #define FIC_BX_TABLE_H 1
 
 typedef struct { fic_ref proc; uint16_t gen; uint8_t live, kind; } fic_bx_slot;
@@ -43,8 +44,15 @@ static size_t fic_bx_slot_of(int32_t token) {           /* the live slot of a to
   if (token <= 0 || i >= fic_bx_len || !fic_bx[i].live || fic_bx[i].gen != (uint16_t)((uint32_t)token >> 16)) return fic_bx_len;
   return i;
 }
+#ifndef FIC_WASM_REACTOR
+static int fic_bx_replay_global(const char *type, char target, const char *json);
+static int fic_bx_replay_frame(double ms);
+#endif
 static size_t fic_bx_take(fic_proc *p, int kind) {
   size_t i;
+#ifndef FIC_WASM_REACTOR
+  fic_vdev_global_fn = fic_bx_replay_global; fic_vdev_frame_fn = fic_bx_replay_frame;     /* the native replay (fic_vdom_event.h) */
+#endif
   for (i = 0; i < fic_bx_len && fic_bx[i].live; i++) {}
   if (i == fic_bx_len) {
     if (fic_bx_len == fic_bx_cap) {
@@ -244,6 +252,33 @@ static void fic_bx_frame(int32_t token, int64_t time) {
   if (p->root != FIC_NONE && p->root->tag == FIC_TAG_TASK_BIND) fic_sched_resume(p, fic_task_succeed(fic_w_i(time), 0));
   FIC_RC_DROP(&p->h);
 }
+
+#ifndef FIC_WASM_REACTOR
+/* the native replay: a G line runs the event of the listener with that target and type (0: none is live); an F line every frame request */
+static int fic_bx_replay_global(const char *type, char target, const char *json) {
+  size_t i, n = strlen(type);
+  for (i = 0; i < fic_bx_len; i++)
+    if (fic_bx[i].live && fic_bx[i].kind == FIC_BIND_BX_ON) {
+      fic_proc *p = (fic_proc *)fic_bx[i].proc;
+      fic_string *s;
+      if (p->root == FIC_NONE || p->root->tag != FIC_TAG_TASK_BIND) continue;
+      s = FIC_STR(((fic_task_bind *)p->root)->a.p);
+      if ((size_t)s->len == n + 1 && s->data[0] == target && memcmp(s->data + 1, type, n) == 0) {
+        fic_bx_event(fic_bx_token(i), json, strlen(json));
+        return 1;
+      }
+    }
+  return 0;
+}
+static int fic_bx_replay_frame(double ms) {
+  size_t i;
+  int any = 0;
+  for (i = 0; i < fic_bx_len; i++)
+    if (fic_bx[i].live && fic_bx[i].kind == FIC_BIND_BX_RAF) { fic_bx_frame(fic_bx_token(i), fic_time_now_ms()); any = 1; }
+  (void)ms;
+  return any;
+}
+#endif
 
 #ifdef FIC_WASM_REACTOR
 double fic_wasm_next(void);
