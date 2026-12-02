@@ -13,6 +13,7 @@
 @c       = * -jsid -jsc-identity -elmdiff -types -wasm-bench -suite
 @jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench
 @js      = @jsrt @jsonly elmmode listamb
+@shared  = @c @jsrt jsid jsc-identity elmmode listamb
 @runner  = runtime effects-e2 effects-e3
 @prog    = examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
 @safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
@@ -28,7 +29,18 @@ runtime/** : @c
 
 # the compiler: JavaScript code generation only, else everything
 compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Ficus/Js*.hs : @js
-compiler/** builder/** terminal/** reactor/** worker/** core-packages/** overlay/** elm.cabal cabal.* : *
+# GATES-speed3: the C back end (Ficus/Mono) only generates or checks C; elmdiff, types and suite (the front end against Elm) are taken
+# only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem
+# Concurrent Sized Overlay, overlay/**) take the C and JavaScript steps but not elmdiff, types, suite (Elm-only programs never read
+# them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
+compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : *
+compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : *
+compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src/Ficus/Mono/Concurrent.hs : @shared
+compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** : @shared
+compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c
+# elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
+elm.cabal cabal.* : @runner
+compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : *
 
 # the acceptance suite of targets/
 targets/** : suite
@@ -40,6 +52,7 @@ ficus-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuz
 ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0
 ficus-tests/safepath.* ficus-tools/safe/** : @safe
 ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports
+ficus-tools/wasmprof/** : -
 
 # one harness, its step(s)
 ficus-tests/attach/** : attach attach-wasm
