@@ -235,6 +235,7 @@ executable ficus
         Ficus.JsElab.Literals
         Ficus.JsElab.Operators
         Ficus.JsElab.Expr
+        Ficus.JsElab.Decls
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
