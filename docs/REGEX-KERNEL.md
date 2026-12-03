@@ -80,7 +80,8 @@ group that did not take part is `Nothing` (library case R-capture-empty).
 `split` follows `String.prototype.split` with the limit of Elm and without the captured groups (L30): a match that starts at the end of the
 text is not a separator, and neither is an empty match where the current piece starts (so `split "" "abc"` is `["a","b","c"]` and
 `split "\\b" "foo bar"` is `["foo"," ","bar"]`); `splitAtMost n` splits at the first n separators and keeps the rest of the text as the last piece
-(`n <= 0`: the text). `findAtMost` and `replaceAtMost` with `n <= 0` give `[]` and the text.
+(`n = 0`: the text; a negative n splits at every separator, as Elm's `while (n--)`). `findAtMost` and `replaceAtMost` with `n <= 0` give
+`[]` and the text.
 
 ## 2. Points that L24 does not decide (choices made, to confirm)
 
