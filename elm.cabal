@@ -278,6 +278,7 @@ executable ficus
         Ficus.Mono.CGen.Compare
         Ficus.Mono.CGen.Pattern
         Ficus.Mono.CGen.Closures
+        Ficus.Mono.CGen.Ports
         Ficus.TypesFile
         Generate.C
         Generate.Html
