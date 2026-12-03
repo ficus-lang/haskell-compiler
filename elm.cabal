@@ -249,6 +249,7 @@ executable ficus
         Ficus.Mono.Rc
         Ficus.Mono.Rc.Base
         Ficus.Mono.Rc.Reuse
+        Ficus.Mono.Rc.Mutate
         Ficus.Mono.Inline
         Ficus.Mono.Known
         Ficus.Mono.Twin
