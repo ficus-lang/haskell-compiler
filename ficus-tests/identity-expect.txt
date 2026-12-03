@@ -28,3 +28,4 @@ effects3/X1Flags.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
 effects3/X1FlagsString.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
 effects3/X2ArrayPortOut.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
 effects3/X3ArrayPortIn.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+hello  c  G30: dx0's Hello is a port module with List String flags, so its .c holds runtime/fic_ports_fic.h (comment and raw vector text)
