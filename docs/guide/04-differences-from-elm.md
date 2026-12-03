@@ -283,7 +283,7 @@ Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm qu
 | L20 | `Json.Encode` of NaN, infinity | `null`, as Elm |
 | L21 | `Decode.int`, `Decode.float` | integers exact to 2^63-1 and `Nothing` beyond; `float` rounds (4.7) |
 | L22 | `Parser`, `Regex` offsets, columns, match indexes | code points (4.7) |
-| L23 | `Bytes.Decode.string` on invalid UTF-8 | fails (`Nothing`); Elm returns a wrong string (4.7) |
+| L23 | `Bytes.Decode.string` on invalid UTF-8 | `Just`, U+FFFD for each invalid part (as `TextDecoder`); Elm returns a wrong string (4.7) |
 | L24 | `Regex` engine | ECMAScript subset backtracking matcher in the runtime (4.7) |
 | L25, L26, L33, L34 | `Parser.int`/`float` edge cases, `deadEndsToString`, `chompUntil`, `lineComment`, `getIndent` | kept: Elm's actual behaviour (`123a` is `Ok 123`, `TODO deadEndsToString`, `getIndent` starts at 1); `multiComment NotNestable` fixed |
 | L27 | `Json.Decode.errorToString` | ported exactly; one fixed wording for text that is not JSON |
@@ -341,10 +341,11 @@ Elm: `RangeError: Invalid array length` (L47). `Regex.split "," ""` is `[""]` in
 
 <!-- guide-out: d-bytes -->
 ```text
-decode string: Nothing
+decode string: Just "�("
 ```
 
-Elm decodes the invalid bytes C3 28 to `Just "è"` (a wrong string; L23).
+Elm decodes the invalid bytes C3 28 to `Just "è"` (a wrong string); Ficus replaces each maximal invalid part by U+FFFD, as
+WHATWG's `TextDecoder` (L23, rev 374).
 
 <!-- guide-out: d-random -->
 ```text
