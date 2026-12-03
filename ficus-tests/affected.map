@@ -62,7 +62,8 @@ ficus-tests/jsc/** : jsc jsc-resolve jsc-identity
 ficus-tests/derive/** : derive
 ficus-tests/p1/** : p1
 ficus-tests/dom/** : dom webhtml
-ficus-tools/dom/** : dom webhtml wasmyield
+ficus-tests/compat/** : compat
+ficus-tools/dom/** : dom webhtml wasmyield compat
 ficus-tests/webhtml/** : webhtml
 ficus-tests/wasmyield/** : wasmyield
 ficus-tests/ffi/** : ffi

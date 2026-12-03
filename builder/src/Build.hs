@@ -47,6 +47,7 @@ import qualified Elm.Docs as Docs
 import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
+import qualified Ficus.ParserCompat as ParserCompat
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Ficus.BackendMark as BackendMark
 import qualified Ficus.Flags as Flags
@@ -559,12 +560,13 @@ overlayOnlyImports (Env _ _ _ _ _ _ _ foreigns) path imports =
   do  pkgs <- Flags.getOverlayOnlyPkgs
       extra <- Flags.getExtraSrcDir
       let inOverlay = maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra
+      let named = [ (n, dep) | n <- map Src.getImportName imports, Just (Details.Foreign dep _) <- [Map.lookup n foreigns] ]
+      hidden <- mapM (\(n, dep) -> ParserCompat.hidden dep n) named          -- COMPAT-a C1
       return
         [ (n, Import.NotFound)
-        | not (null pkgs), not inOverlay
-        , n <- map Src.getImportName imports
-        , Just (Details.Foreign dep _) <- [Map.lookup n foreigns]
-        , Pkg.toChars dep `elem` pkgs
+        | not inOverlay
+        , ((n, dep), only) <- zip named hidden
+        , only || Pkg.toChars dep `elem` pkgs
         ]
 
 
@@ -1188,7 +1190,16 @@ getRootInfo env path =
 
 
 getRootInfoHelp :: Env -> FilePath -> FilePath -> IO (Either Exit.BuildProjectProblem RootInfo)
-getRootInfoHelp (Env _ _ _ _ srcDirs _ _ _) path absolutePath =
+getRootInfoHelp (Env _ _ _ _ allSrcDirs _ _ _) path absolutePath =
+  do  -- Ficus (COMPAT-a C3): a root in the overlay directory belongs to that directory alone: a source directory "." holds it too
+      extra <- Flags.getExtraSrcDir
+      overlay <- isOverlayPath absolutePath
+      let srcDirs = if overlay then [ d | d@(AbsoluteSrcDir p) <- allSrcDirs, Just p == extra ] else allSrcDirs
+      rootInfoIn srcDirs path absolutePath
+
+
+rootInfoIn :: [AbsoluteSrcDir] -> FilePath -> FilePath -> IO (Either Exit.BuildProjectProblem RootInfo)
+rootInfoIn srcDirs path absolutePath =
   let
     (dirs, file) = FP.splitFileName absolutePath
     (final, ext) = FP.splitExtension file

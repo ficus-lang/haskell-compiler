@@ -206,6 +206,7 @@ executable ficus
         Ficus.Flags
         Ficus.BackendMark
         Ficus.ElmStrict
+        Ficus.ParserCompat
         Ficus.CorePackages
         Ficus.Manifest
         Ficus.Mono.Facts
@@ -216,6 +217,8 @@ executable ficus
         Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram
         Ficus.Mono.BrowserProgram
+        Ficus.Mono.StaticPage
+        Ficus.Mono.WrapperMain
         Ficus.Mono.BrowserFx
         Ficus.Mono.Io
         Ficus.Mono.FileSystem

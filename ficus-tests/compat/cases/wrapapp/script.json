@@ -1,0 +1,1 @@
+{"until": 400, "url": "https://example.com/start", "events": [[50, "click", "#b", {"class": "MouseEvent"}], [100, "click", "#in", {"class": "MouseEvent"}], [200, "click", "#b", {"class": "MouseEvent"}]]}

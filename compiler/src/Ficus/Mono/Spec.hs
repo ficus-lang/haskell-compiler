@@ -29,7 +29,7 @@ module Ficus.Mono.Spec
 
 
 import Control.Monad (foldM, forM, when)
-import Control.Monad.State.Strict (State, execState, gets, modify')
+import Control.Monad.State.Strict (State, execState, get, gets, modify', put)
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy.Char8 as BLC
 import Data.Char (ord)
@@ -49,6 +49,7 @@ import qualified Ficus.Mono.CliProgram as CliProgram
 import qualified Ficus.Mono.BrowserProgram as Browser
 import qualified Ficus.Mono.BrowserFx as BrowserFx
 import qualified Ficus.Mono.VDom as VDom
+import qualified Ficus.Mono.WrapperMain as WrapperMain
 import qualified Ficus.Mono.Io as Io
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
@@ -248,7 +249,7 @@ specialize modules marks =
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
         -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Ficus.Mono.CliProgram) before those phases
-        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> substBrowser r0 cap >> managerPhase mainId >> return r0) start
+        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> unfoldWrapperMain r0 >>= \plan -> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> substBrowser r0 cap >> substWrapper plan >> managerPhase mainId >> return r0) start
         root = Map.lookup (CKey mainId Nothing mainKey) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
@@ -269,6 +270,20 @@ specialize modules marks =
                                        (sDerived final) (ownMembers unions tops))
         ([], Nothing) -> Left [ "internal: main was not requested" ]
         (errs, _) -> Left errs
+
+
+-- | COMPAT-a A (Ficus.Mono.WrapperMain): a worker call reached through functions of the program or of a package
+unfoldWrapperMain :: CloneId -> SM (Maybe WrapperMain.Plan)
+unfoldWrapperMain root =
+  do  st <- get
+      case WrapperMain.unfold root (sNext st) (sDone st) of
+        Nothing -> return Nothing
+        Just (plan, next, done') -> do { put st { sNext = next, sDone = done' }; return (Just plan) }
+
+
+substWrapper :: Maybe WrapperMain.Plan -> SM ()
+substWrapper plan =
+  modify' (\st -> st { sDone = WrapperMain.finish plan (sDone st) })
 
 
 -- | IO-a (docs/IO-DESIGN.md IO-D1): `main` applied to a function whose body is a Platform.worker gets that worker (Ficus.Mono.CliProgram)
@@ -2237,22 +2252,25 @@ workerFn se name arity fieldExpr@(A.At region e) =
           do  ref <- resolve se region e
               case ref of
                 RClone c n False | n == arity -> return c
-                _ -> applied
-    _ -> applied
-  where
-    applied =
-      case nodeType se (Recorder.exprKey region e) >>= peelFun arity of
-        Nothing -> report ("the `" ++ name ++ "` of Platform.worker is not a function of " ++ show arity ++ " arguments at " ++ regionText region) >> freshId
-        Just (ptys, rty) ->
-          do  fid <- freshId
-              let se' = se { seClone = fid }
-              pcls <- mapM (classOfTy se) ptys
-              rcls <- classOfTy se rty
-              f <- specExpr se' fieldExpr
-              let ps = [ ("_w" ++ show i, c) | (i, c) <- zip [0 :: Int ..] pcls ]
-              let body = MExpr rcls (MCall f [ MExpr c (MLocal p) | (p, c) <- ps ])
-              modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False) (sDone st) })
-              return fid
+                _ -> appliedFn se name arity fieldExpr
+    _ -> appliedFn se name arity fieldExpr
+
+
+-- | a clone of `arity` parameters that applies the value of the field
+appliedFn :: SEnv -> String -> Int -> Can.Expr -> SM CloneId
+appliedFn se name arity fieldExpr@(A.At region e) =
+  case nodeType se (Recorder.exprKey region e) >>= peelFun arity of
+    Nothing -> report ("the `" ++ name ++ "` of Platform.worker is not a function of " ++ show arity ++ " arguments at " ++ regionText region) >> freshId
+    Just (ptys, rty) ->
+      do  fid <- freshId
+          let se' = se { seClone = fid }
+          pcls <- mapM (classOfTy se) ptys
+          rcls <- classOfTy se rty
+          f <- specExpr se' fieldExpr
+          let ps = [ ("_w" ++ show i, c) | (i, c) <- zip [0 :: Int ..] pcls ]
+          let body = MExpr rcls (MCall f [ MExpr c (MLocal p) | (p, c) <- ps ])
+          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False) (sDone st) })
+          return fid
 
 
 
@@ -2343,7 +2361,7 @@ typeArg t =
 specWorker :: SEnv -> A.Region -> A.Region -> Can.Expr_ -> [Can.Expr] -> SM MExpr
 specWorker se region fregion f args =
   case args of
-    [A.At _ (Can.Record fields)] | [A.At _ (Can.Lambda [pat] body)] <- [ x | (k, x) <- Map.toList fields, N.toChars k == "init" ] ->
+    [A.At _ (Can.Record fields)] | [initField] <- [ x | (k, x) <- Map.toList fields, N.toChars k == "init" ] ->
       do  _ <- return fregion
           let call = Can.Call (A.At fregion f) args
               browser = case f of
@@ -2383,13 +2401,18 @@ specWorker se region fregion f args =
           case ([ x | (k, x) <- Map.toList fields, N.toChars k == "update" ], [ x | (k, x) <- Map.toList fields, N.toChars k == "subscriptions" ]) of
             ([u], [sb]) | not noStepper -> modify' (\st -> st { sWorkerFields = Just (se, u, sb, view) })
             _ -> return ()
-          initId <- freshId
-          p <- param se (0, pat)
-          body' <- specExpr (se { seClone = initId }) body
-          let def = MDef initId "init" (Key []) Function [p] (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False
-          modify' (\s -> s { sDone = Map.insert initId def (sDone s) })
+          initId <- case initField of
+            A.At _ (Can.Lambda [pat] initBody) ->
+              do  i <- freshId
+                  p <- param se (0, pat)
+                  body' <- specExpr (se { seClone = i }) initBody
+                  let def = MDef i "init" (Key []) Function [p] (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False
+                  modify' (\s -> s { sDone = Map.insert i def (sDone s) })
+                  return i
+            -- COMPAT-a E: any other function (`init = start 21`) is applied to the flags in a clone of its own
+            _ -> appliedFn se "init" 1 initField
           return (MExpr cls (MCall (MExpr CRef (MKernel "elm/core:Platform.worker" key)) [MExpr CRef (MGlobal initId)]))
-    _ -> unsupported "Platform.worker without a literal record with an `init` lambda" region
+    _ -> unsupported "Platform.worker without a literal record with an `init` field" region
 
 
 -- | flags the worker can run without: `()`, or a free variable (no value is ever decoded)

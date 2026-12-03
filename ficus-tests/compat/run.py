@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""COMPAT-a: programs that failed in COMPAT-try (third-party code), as small cases, and a few of the programs themselves
+(ficus-tests/compat/programs/NAME, below).
+
+Each case (ficus-tests/compat/cases/NAME: elm.json, Main.elm in src/ or in ".", script.json) is built by bin/elm0193 (Elm's
+index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
+  - js: the .elm project built by Ficus gives Elm's index.html byte for byte;
+  - page: the project with .fic files, `make` (the embedded WASM page): the same trace as Elm's page;
+  - native: the .fic project, `make --output=out/prog`: it builds; a worker prints Elm's console lines, a static view prints Elm's
+    DOM; a browser program is built only (no page natively).
+Cases with a module in `deny` must give Elm's MODULE NOT FOUND report in a .fic project (C1: Parser.Advanced of elm/parser 1.0.0).
+The programs are copies: ellie-graphicsvg is the project owner's own Ellie program, graphicsvg-tick is
+src/Tests/TransformationTests.elm of MacCASOutreach/graphicsvg 9.0.0, visualization-pie is examples/app/PieChart.elm of
+gampleman/elm-visualization with the modules of its src/ that it imports; each LICENSE is next to the sources it covers.
+Their packages come from the ELM_HOME, like those of the cases."""
+
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+WS = os.path.dirname(REPO)
+DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
+
+# compiled test programs run with a memory cap (systemd-run --user --scope, when there is one)
+CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+
+# name: (kind, entry directory)
+CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit": ("worker", "src"), "polysort": ("worker", "src"),
+         "static": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
+
+# programs that build to the WASM page and natively since COMPAT-a: (project directory below programs/NAME, entry)
+PROGRAMS = {"ellie-graphicsvg": (".", "src/Main"),                  # A: GraphicSVG gameApp
+            "graphicsvg-tick": (".", "src/Main"),                   # A: GraphicSVG appWithTick
+            "visualization-pie": ("examples", "app/PieChart")}      # C2
+
+DENY = {"parser100": "Parser.Advanced"}
+
+
+def sh(cmd, cwd, env=None, timeout=600):
+    p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+    return p.returncode, p.stdout, p.stderr
+
+
+def copy(src, dst, fic):
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("elm-stuff", "node_modules", "out", "log", "log_*", "script.json"), symlinks=True)
+    if fic:
+        for base, _, files in os.walk(dst):
+            for f in files:
+                if f.endswith(".elm"): os.rename(os.path.join(base, f), os.path.join(base, f[:-4] + ".fic"))
+
+
+def drive(html, script, cwd):
+    return sh(CAP + ["node", "--max-old-space-size=2048", DRIVE, "page", html, "-", script], cwd)
+
+
+def console(trace):
+    return [o[2] for o in json.loads(trace)["outs"] if o[1] == "console" and not o[2].startswith("Compiled in DEV mode")]
+
+
+def case(name, kind, tree, sub, entry, script, elm, home, work):
+    w = os.path.join(work, name)
+    env = dict(os.environ, ELM_HOME=home, FICUS_HOME=home)
+    de, dj, df = (os.path.join(w, k) for k in ("elm", "js", "fic"))
+    copy(tree, de, False); copy(tree, dj, False); copy(tree, df, True)
+    de, dj, df = (os.path.normpath(os.path.join(d, sub)) for d in (de, dj, df))
+    if not script:
+        script = os.path.join(w, "script.json")
+        with open(script, "w") as f: f.write('{"until": 1000}\n')
+    rc, out, err = sh([os.path.join(WS, "bin", "elm0193"), "make", entry + ".elm", "--output=index.html"], de, env)
+    if rc != 0: return ["elm0193 failed: " + (out + err)[-600:]]
+    rc, exp, err = drive("index.html", script, de)
+    if rc != 0: return ["jsdom (Elm) failed: " + err[-600:]]
+    bad = []
+    rc, out, err = sh([elm, "make", entry + ".elm", "--output=index.html"], dj, env)
+    if rc != 0 or open(os.path.join(dj, "index.html"), "rb").read() != open(os.path.join(de, "index.html"), "rb").read():
+        bad.append("js: not Elm's index.html: " + (out + err)[-600:])
+    rc, out, err = sh([elm, "make", entry + ".fic"], df, env)
+    if rc != 0: bad.append("page: make failed: " + (out + err)[-1500:])
+    else:
+        rc, got, err = drive("index.html", script, df)
+        if rc != 0 or got != exp: bad.append("page: exit %d, TRACE DIFFERS\n--- ficus\n%s--- elm\n%s%s" % (rc, got[:2000], exp[:2000], err[-600:]))
+    rc, out, err = sh([elm, "make", entry + ".fic", "--output=out/prog"], df, env)
+    if rc != 0: bad.append("native: make failed: " + (out + err)[-1500:])
+    elif kind != "browser":
+        rc, out, err = sh(CAP + [os.path.join(df, "out", "prog")], df, timeout=60)
+        if kind == "worker":
+            got, want = (err + out).splitlines(), console(exp)
+        else:
+            snap = json.loads(exp)["snaps"][-1][1]           # "[title, url] \n\n body \n..."
+            got, want = out.strip(), (snap.split("\n\n") + [""])[1].strip()
+        if rc != 0 or got != want: bad.append("native: exit %d\n--- ficus\n%r\n--- elm\n%r" % (rc, got, want))
+    if name in DENY:
+        p = os.path.join(df, entry + ".fic")
+        text = open(p).read()
+        with open(p, "w") as f: f.write(re.sub(r"^(import .*)$", r"import %s\n\1" % DENY[name], text, count=1, flags=re.M))
+        rc, out, err = sh([elm, "make", entry + ".fic", "--output=out/deny.c"], df, env)
+        if rc == 0 or "MODULE NOT FOUND" not in out + err: bad.append("deny: import %s was not refused: %s" % (DENY[name], (out + err)[-600:]))
+    return bad
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True)
+    ap.add_argument("--elm-home", help="default: a copy of elm-home-difftest/0.19.3")
+    ap.add_argument("--only", help="comma separated case names")
+    a = ap.parse_args()
+    if not os.environ.get("WASI_SDK_PATH"):
+        print("compat: SKIP (WASI_SDK_PATH is not set)"); return 0
+    elm = os.path.abspath(a.elm)
+    want = a.only.split(",") if a.only else None
+    work = tempfile.mkdtemp(prefix="compat.", dir=os.environ.get("TMPDIR"))
+    try:
+        def private(src, tag):
+            h = os.path.join(work, tag)
+            os.makedirs(h)
+            subprocess.run(["cp", "-r", "--reflink=auto", src, h], check=True)
+            return os.path.join(h, os.path.basename(src.rstrip("/")))
+        home = a.elm_home or private(os.path.join(WS, "elm-home-difftest", "0.19.3"), "home")
+        jobs = []
+        for n, (kind, sub) in CASES.items():
+            d = os.path.join(HERE, "cases", n)
+            if not os.path.isdir(d): continue
+            s = os.path.join(d, "script.json")
+            jobs.append((n, kind, d, ".", "Main" if sub == "." else sub + "/Main", s if os.path.exists(s) else None, home))
+        for n, (sub, entry) in PROGRAMS.items():
+            d = os.path.join(HERE, "programs", n)
+            jobs.append((n, "browser", d, sub, entry, os.path.join(d, "script.json"), home))
+        failed = total = 0
+        for n, kind, tree, sub, entry, script, h in jobs:
+            if want and n not in want: continue
+            bad = case(n, kind, tree, sub, entry, script, elm, h, work)
+            total += 1; failed += 1 if bad else 0
+            print(("FAIL %s: %s" % (n, "\n  ".join(bad))) if bad else "ok   %s" % n, flush=True)
+        print("compat: %d cases, %d failed" % (total, failed))
+        return 1 if failed else 0
+    finally:
+        if not os.environ.get("KEEP"): shutil.rmtree(work, ignore_errors=True)
+        else: print("kept", work)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

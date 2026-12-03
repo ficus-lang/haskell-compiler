@@ -54,6 +54,7 @@ import Ficus.Mono.WasmHost (hostRuntime, hostTaskKernelId, hostUsed)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.VDom as VDom
 import qualified Ficus.Mono.BrowserProgram as BrowserProgram
+import qualified Ficus.Mono.StaticPage as StaticPage
 import qualified Ficus.Mono.BrowserFx as BrowserFx
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Free (captures, refClass)
@@ -294,6 +295,7 @@ program' info root clones =
         (Just d, Just (ud, _)) | host -> appStart info d ud flagsT
         (_, Nothing) | flagsT /= Nothing -> () <$ failWith "internal: a worker with flags needs the typed stepper"
         _ -> return ()
+      forM_ (VDom.staticViewOf (iClones info) root) (\vd -> mapM_ emit (StaticPage.definitions (globalName vd)))     -- COMPAT-a
       emit "static int fic_main(void) {"
       indented $
         do  rcMode <- gets gRc
@@ -308,8 +310,8 @@ program' info root clones =
                         mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) "fic_res")
                 | otherwise -> emit ("(void)" ++ functionName d ++ "(0);")
               Nothing -> return ()
-            -- DOM-a: a static view (main : Html msg) prints its HTML (runtime/fic_vdom.h)
-            forM_ (VDom.staticViewOf (iClones info) root) (\vd -> emit ("fic_vdom_print_html(" ++ globalName vd ++ ");"))
+            -- DOM-a: a static view (main : Html msg) prints its HTML (runtime/fic_vdom.h); in a page it is drawn (Ficus.Mono.StaticPage)
+            forM_ (VDom.staticViewOf (iClones info) root) (\vd -> mapM_ emit (StaticPage.mainCall (globalName vd)))
             -- the global values hold one count each for ever: they are dropped only for the checks of the test builds
             when rcMode $
               do  emit "#if defined(FIC_DROP_ALL) || defined(FIC_STATS)"
