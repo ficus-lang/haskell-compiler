@@ -1,0 +1,226 @@
+module Gourdon.Tables exposing (Tables, build, factorAt, oddIndex, piAt, piOf, primeAt)
+
+{-| The tables over the odd numbers up to `y`: the factor table (least prime factor and Moebius
+sign), the prime counts, and the primes themselves.
+
+Ficus port of the table setup of Math/NumberTheory/Primes/Counting/CountingImpl.hs.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise64
+import Gourdon.Bounds exposing (Bounds)
+import Sieve.Pattern as Pattern exposing (Pattern)
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+{-| `factors[oddIndex n]` is 0 when the odd number `n` is divisible by a square or by one of 3, 5
+and the pre-culled primes; 0xFFFF when `n` is another prime; and otherwise its least prime factor
+with the lowest bit flipped once for every further prime factor, so that the lowest bit gives the
+Moebius value (1 for an odd number of prime factors). 1 has 0xFFFE.
+
+`pis[oddIndex n]` is the number of primes up to `n` (valid from the last pre-culled prime on).
+`primes` are the primes above the pre-culled ones, up to `y`: prime number `knownPrimes + i + 1`
+is `primes[i]`. The `pi...` fields are prime counts of the split points.
+
+-}
+type alias Tables =
+    { factors : Vector Word16
+    , pis : Vector Word32
+    , primes : Vector Word32
+    , pattern : Pattern
+    , piY : Int
+    , piCubeRootLimit : Int
+    , piSqrtLimitDivY : Int
+    , piLimitStar : Int
+    , piSqrtY : Int
+    , piCubeRootLimitDivY : Int
+    }
+
+
+oddIndex : Int -> Int
+oddIndex n =
+    Bitwise64.shiftRightBy 1 (n - 1)
+
+
+factorAt : Int -> Vector Word16 -> Int
+factorAt i factors =
+    Word16.toInt (Maybe.withDefault 0 (Vector.get i factors))
+
+
+piAt : Int -> Vector Word32 -> Int
+piAt i pis =
+    Word32.toInt (Maybe.withDefault 0 (Vector.get i pis))
+
+
+{-| The number of primes up to `n`, for `n` from 1 to `y`.
+-}
+piOf : Tables -> Int -> Int
+piOf tables n =
+    piAt (oddIndex n) tables.pis
+
+
+primeAt : Int -> Vector Word32 -> Int
+primeAt i primes =
+    Word32.toInt (Maybe.withDefault 0 (Vector.get i primes))
+
+
+build : Bounds -> Tables
+build bounds =
+    let
+        factors =
+            factorTable bounds
+
+        ( pis, primes ) =
+            countPrimesIn factors
+                0
+                bounds.knownPrimes
+                (Vector.repeat (Vector.length factors) 0)
+                Vector.empty
+
+        pi n =
+            piAt (oddIndex n) pis
+
+        cubeRootLimitDivY =
+            Word64.toInt (Wheel.integerCubeRoot (Word64.fromInt bounds.limitDivY))
+    in
+    { factors = factors
+    , pis = pis
+    , primes = primes
+    , pattern = Pattern.make bounds.preCulled
+    , piY = bounds.knownPrimes + Vector.length primes
+    , piCubeRootLimit = pi bounds.cubeRootLimit
+    , piSqrtLimitDivY = pi bounds.sqrtLimitDivY
+    , piLimitStar = pi bounds.limitStar
+    , piSqrtY = pi bounds.sqrtY
+    , piCubeRootLimitDivY = max bounds.knownPrimes (pi cubeRootLimitDivY)
+    }
+
+
+countPrimesIn :
+    Vector Word16
+    -> Int
+    -> Int
+    -> Vector Word32
+    -> Vector Word32
+    -> ( Vector Word32, Vector Word32 )
+countPrimesIn factors i count pis primes =
+    if i >= Vector.length factors then
+        ( pis, primes )
+
+    else if factorAt i factors >= 0xFFFF then
+        countPrimesIn factors
+            (i + 1)
+            (count + 1)
+            (Vector.set i (Word32.fromInt (count + 1)) pis)
+            (Vector.push (Word32.fromInt (2 * i + 1)) primes)
+
+    else
+        countPrimesIn factors (i + 1) count (Vector.set i (Word32.fromInt count) pis) primes
+
+
+
+-- THE FACTOR TABLE
+
+
+factorTable : Bounds -> Vector Word16
+factorTable bounds =
+    let
+        zeroed =
+            List.foldl excludePrime
+                (Vector.repeat (oddIndex bounds.y + 1) 0xFFFF)
+                (3 :: 5 :: bounds.preCulled)
+
+        sqrtEnd =
+            oddIndex bounds.sqrtY + 1
+    in
+    zeroed
+        |> lowPrimes 1 sqrtEnd
+        |> highPrimes sqrtEnd
+        |> Vector.set 0 0xFFFE
+
+
+{-| Zero `prime` and every odd multiple of it from its square on.
+-}
+excludePrime : Int -> Vector Word16 -> Vector Word16
+excludePrime prime factors =
+    strideZero (oddIndex (prime * prime)) prime (Vector.set (oddIndex prime) 0 factors)
+
+
+strideZero : Int -> Int -> Vector Word16 -> Vector Word16
+strideZero i step factors =
+    if i >= Vector.length factors then
+        factors
+
+    else
+        strideZero (i + step) step (Vector.set i 0 factors)
+
+
+{-| The primes up to the square root of `y`: record them as least factor or flip the sign of their
+multiples, and zero the multiples of their squares.
+-}
+lowPrimes : Int -> Int -> Vector Word16 -> Vector Word16
+lowPrimes i end factors =
+    if i >= end then
+        factors
+
+    else if factorAt i factors >= 0xFFFF then
+        let
+            prime =
+                2 * i + 1
+
+            marked =
+                markFactor (Word16.fromInt prime) (oddIndex prime + prime) prime factors
+        in
+        lowPrimes (i + 1) end (strideZero (oddIndex (prime * prime)) (prime * prime) marked)
+
+    else
+        lowPrimes (i + 1) end factors
+
+
+markFactor : Word16 -> Int -> Int -> Vector Word16 -> Vector Word16
+markFactor prime i step factors =
+    if i >= Vector.length factors then
+        factors
+
+    else
+        markFactor prime
+            (i + step)
+            step
+            (Vector.update i
+                (\entry ->
+                    if entry >= 0xFFFF then
+                        prime
+
+                    else
+                        Word16.xor entry 1
+                )
+                factors
+            )
+
+
+{-| The primes above the square root of `y` only flip the sign of their multiples.
+-}
+highPrimes : Int -> Vector Word16 -> Vector Word16
+highPrimes i factors =
+    if i >= Vector.length factors then
+        factors
+
+    else if factorAt i factors >= 0xFFFF then
+        highPrimes (i + 1) (strideFlip (oddIndex (2 * i + 1) + 2 * i + 1) (2 * i + 1) factors)
+
+    else
+        highPrimes (i + 1) factors
+
+
+strideFlip : Int -> Int -> Vector Word16 -> Vector Word16
+strideFlip i step factors =
+    if i >= Vector.length factors then
+        factors
+
+    else
+        strideFlip (i + step) step (Vector.update i (\entry -> Word16.xor entry 1) factors)

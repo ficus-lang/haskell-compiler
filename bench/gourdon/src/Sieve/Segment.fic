@@ -1,4 +1,5 @@
-module Sieve.Segment exposing (countSurvivors, sieveSegment, survivorIndex)
+module Sieve.Segment exposing
+    (Span, countSurvivors, cullPrimeCounted, cullPrimes, sieveSegment, spanAt, survivorIndex)
 
 {-| Sieving one segment (one or more pages) that starts at byte index `startByte`, so at the value
 `30 * startByte`: copy a pattern that already holds the multiples of 7, 11, 13 and 17, then cull the
@@ -16,6 +17,7 @@ import Sieve.Cull as Cull
 import Sieve.Pattern as Pattern exposing (Pattern)
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
+import Word16 exposing (Word16)
 import Word32 exposing (Word32)
 import Word64 exposing (Word64)
 
@@ -126,6 +128,26 @@ cullOne prime span page =
 
     else
         page
+
+
+{-| Cull one prime over a span, keeping the block counts (see `Sieve.Cull.cullPrimeCounted`).
+-}
+cullPrimeCounted :
+    Int
+    -> Span
+    -> Vector Word64
+    -> Vector Word16
+    -> ( Vector Word64, Vector Word16, Int )
+cullPrimeCounted prime span page blocks =
+    let
+        ( start, position ) =
+            firstMultiple span.low (Word64.fromInt prime)
+    in
+    if start < 30 * (span.to - span.from) then
+        Cull.cullPrimeCounted prime start position span.from span.to page blocks
+
+    else
+        ( page, blocks, 0 )
 
 
 primeAt : Int -> Vector Word32 -> Int

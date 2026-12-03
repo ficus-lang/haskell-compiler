@@ -1,0 +1,207 @@
+module Gourdon.Queries exposing
+    (Counting(..), View, aLoop, compactSize, muLoop, pairLoop)
+
+{-| The three query loops: each sums survivor counts of the current page at the points
+`x // (p * m)` that fall in it. The queries divide in two steps: `x // p` once per outer prime (a
+`Word64` division), then that quotient by `m`.
+
+Ficus port of `muLoopC` (and `muLoopCZ`), `pairLoop` and `aLoop` of
+Math/NumberTheory/Primes/Counting/CountingImpl.hs.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise64
+import Gourdon.Tables as Tables
+import Sieve.Counts as Counts
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+{-| Which prefix counts a page has: per block while it is partially sieved (D), per word after.
+-}
+type Counting
+    = ByBlocks
+    | ByWords
+
+
+{-| The page that queries look at: it starts at byte index `lowByte`.
+-}
+type alias View =
+    { counting : Counting, lowByte : Int, prefixes : Vector Word32, words : Vector Word64 }
+
+
+countAt : View -> Int -> Int
+countAt view value =
+    case view.counting of
+        ByBlocks ->
+            Counts.countAtByBlocks view.lowByte view.prefixes view.words value
+
+        ByWords ->
+            Counts.countAt view.lowByte view.prefixes view.words value
+
+
+
+-- SUMS OVER SQUARE-FREE FACTORS (D1 and C1)
+
+
+{-| The length of the buffer for `muLoop`.
+-}
+compactSize : Int
+compactSize =
+    256
+
+
+{-| Over the factor table indices `i` from `low + 1` to `high` whose entry is above `prime`
+(square-free numbers `m = 2 i + 1` with least prime factor above `prime`): the sum of
+`mu(m) * (count (x // (prime * m)) + add)`, and the sum of the signs `mu` turned round (the
+factor of whatever the caller left out of `add`). `numerator` is `x // prime`.
+
+The qualifying indices are first copied to `selected`, one store each with the output position
+advanced by 0 or 1, so that the test does not branch.
+
+-}
+muLoop :
+    Word64
+    -> Vector Word16
+    -> View
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Int
+    -> ( Int, Int, Vector Int )
+muLoop numerator factors view prime high low add selected =
+    muChunks numerator factors view prime high add (low + 1) 0 0 selected
+
+
+muChunks :
+    Word64
+    -> Vector Word16
+    -> View
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Int
+    -> ( Int, Int, Vector Int )
+muChunks numerator factors view prime high add first acc signs selected =
+    if first > high then
+        ( acc, signs, selected )
+
+    else
+        let
+            length =
+                min compactSize (high - first + 1)
+
+            ( found, filled ) =
+                compact factors prime first length 0 0 selected
+
+            ( sum, signSum ) =
+                querySelected numerator factors view add filled 0 found acc signs
+        in
+        muChunks numerator factors view prime high add (first + length) sum signSum filled
+
+
+compact : Vector Word16 -> Int -> Int -> Int -> Int -> Int -> Vector Int -> ( Int, Vector Int )
+compact factors prime first length t found selected =
+    if t >= length then
+        ( found, selected )
+
+    else
+        let
+            i =
+                first + t
+
+            step =
+                if Tables.factorAt i factors > prime then
+                    1
+
+                else
+                    0
+        in
+        compact factors prime first length (t + 1) (found + step) (Vector.set found i selected)
+
+
+querySelected :
+    Word64
+    -> Vector Word16
+    -> View
+    -> Int
+    -> Vector Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> ( Int, Int )
+querySelected numerator factors view add selected j end acc signs =
+    if j >= end then
+        ( acc, signs )
+
+    else
+        let
+            i =
+                Maybe.withDefault 0 (Vector.get j selected)
+
+            sign =
+                2 * Bitwise64.and (Tables.factorAt i factors) 1 - 1
+
+            count =
+                countAt view (Word64.toInt (numerator // Word64.fromInt (2 * i + 1)))
+        in
+        querySelected numerator
+            factors
+            view
+            add
+            selected
+            (j + 1)
+            end
+            (acc + sign * (count + add))
+            (signs + sign)
+
+
+
+-- SUMS OVER PRIMES (D2 and C2, and A)
+
+
+{-| The sum of `count (numerator // p) + add` over the primes with index `i` down to `low`.
+`numerator` is `x // p1`.
+-}
+pairLoop : Word64 -> Vector Word32 -> View -> Int -> Int -> Int -> Int -> Int
+pairLoop numerator primes view i low add acc =
+    if i < low then
+        acc
+
+    else
+        let
+            value =
+                Word64.toInt (numerator // Word64.fromInt (Tables.primeAt i primes))
+        in
+        pairLoop numerator primes view (i - 1) low add (acc + countAt view value + add)
+
+
+{-| A term loop: the sum of `weight * (add + count (limitDivP1 // p))` over the primes with index
+`i` down to `low`.
+-}
+aLoop : Vector Word32 -> View -> Int -> Int -> Int -> Int -> Int -> Int -> Int
+aLoop primes view limitDivP1 weight add i low acc =
+    if i < low then
+        acc
+
+    else
+        let
+            value =
+                limitDivP1 // Tables.primeAt i primes
+        in
+        aLoop primes
+            view
+            limitDivP1
+            weight
+            add
+            (i - 1)
+            low
+            (acc + weight * (add + countAt view value))

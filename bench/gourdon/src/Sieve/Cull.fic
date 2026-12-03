@@ -1,4 +1,4 @@
-module Sieve.Cull exposing (cullPrime)
+module Sieve.Cull exposing (cullPrime, cullPrimeCounted)
 
 {-| Marking the multiples of one sieving prime in a page. A page is a `Vector Word64`; byte `b` of
 the sieve is bits `8 * (b mod 8)` upwards of word `b // 8`. A SET bit means composite.
@@ -13,6 +13,7 @@ Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gour
 import Bitwise64
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
+import Word16 exposing (Word16)
 import Word64 exposing (Word64)
 
 
@@ -70,3 +71,105 @@ markBit index page =
     Vector.update (Bitwise64.shiftRightBy 6 index)
         (\word -> Word64.or word (Word64.shiftLeftBy index 1))
         page
+
+
+
+-- COUNTED CULLING
+
+
+{-| `cullPrime` for the partial sieving of the counting: it also keeps the number of survivors of
+each block of 8 words (64 bytes) up to date, and returns the number of survivors it removed.
+-}
+cullPrimeCounted :
+    Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Word64
+    -> Vector Word16
+    -> ( Vector Word64, Vector Word16, Int )
+cullPrimeCounted prime start position from to page blocks =
+    countedPlanes 0 prime start position from to page blocks 0
+
+
+countedPlanes :
+    Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Word64
+    -> Vector Word16
+    -> Int
+    -> ( Vector Word64, Vector Word16, Int )
+countedPlanes plane prime value position from to page blocks removed =
+    if plane >= 8 then
+        ( page, blocks, removed )
+
+    else
+        let
+            index =
+                Wheel.wheelIndex value
+
+            ( marked, counted, total ) =
+                countedStride (from + Bitwise64.shiftRightBy 3 index)
+                    to
+                    prime
+                    (Bitwise64.and 7 index)
+                    page
+                    blocks
+                    removed
+        in
+        countedPlanes (plane + 1)
+            prime
+            (value + prime * Wheel.residueGap position)
+            (position + 1)
+            from
+            to
+            marked
+            counted
+            total
+
+
+{-| The innermost loop of the counting's partial sieve. A cull is effective (counted) when the bit
+was still clear; there is no branch on that.
+-}
+countedStride :
+    Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Word64
+    -> Vector Word16
+    -> Int
+    -> ( Vector Word64, Vector Word16, Int )
+countedStride byte to stride bit page blocks removed =
+    if byte >= to then
+        ( page, blocks, removed )
+
+    else
+        let
+            index =
+                8 * byte + bit
+
+            i =
+                Bitwise64.shiftRightBy 6 index
+
+            old =
+                Maybe.withDefault 0 (Vector.get i page)
+
+            effective =
+                Word64.toInt (Word64.and (Word64.shiftRightBy index (Word64.complement old)) 1)
+        in
+        countedStride (byte + stride)
+            to
+            stride
+            bit
+            (Vector.set i (Word64.or old (Word64.shiftLeftBy index 1)) page)
+            (Vector.update (Bitwise64.shiftRightBy 6 byte)
+                (\count -> count - Word16.fromInt effective)
+                blocks
+            )
+            (removed + effective)

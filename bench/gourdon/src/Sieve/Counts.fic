@@ -1,0 +1,189 @@
+module Sieve.Counts exposing
+    (countAt, countAtByBlocks, countBlocks, countUnset, survivorsOfPage, syncBlocks, syncWords)
+
+{-| Survivor counts of a sieve page, for the counting part. A page of words starts at byte index
+`lowByte`; "survivors up to a value" means the clear bits of the page that stand for numbers not
+above that value.
+
+Two forms of prefix counts: per word (`syncWords`, then a query is one population count) and per
+block of 8 words (`syncBlocks` from block counts that the counted cull keeps, so that a sync is a
+running sum with no population counts, and a query counts at most 8 words).
+
+Ficus port of the counting operations of Math/NumberTheory/Primes/Sieve/Sieve.hs (`syncBlk`,
+`pntCnt`, `syncChnk`, `syncBlkB`, `pntCntB`, `countUnset`).
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise64
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+{-| The number of survivors in the whole page.
+-}
+countUnset : Vector Word64 -> Int
+countUnset words =
+    sumUnset words 0 (Vector.length words) 0
+
+
+{-| The survivors of the words `i` to `end - 1`, added to `acc`.
+-}
+sumUnset : Vector Word64 -> Int -> Int -> Int -> Int
+sumUnset words i end acc =
+    if i >= end then
+        acc
+
+    else
+        sumUnset words (i + 1) end (acc + Word64.popCount (Word64.complement (wordAt i words)))
+
+
+wordAt : Int -> Vector Word64 -> Word64
+wordAt i words =
+    Maybe.withDefault 0 (Vector.get i words)
+
+
+prefixAt : Int -> Vector Word32 -> Int
+prefixAt i prefixes =
+    Word32.toInt (Maybe.withDefault 0 (Vector.get i prefixes))
+
+
+{-| The survivors of word `w` up to bit `bit`.
+-}
+countInWord : Int -> Int -> Vector Word64 -> Int
+countInWord w bit words =
+    -- for bit 63 the shift gives 0 and the mask is all ones
+    Word64.popCount
+        (Word64.and (Word64.complement (wordAt w words)) (Word64.shiftLeftBy bit 2 - 1))
+
+
+
+-- PREFIX COUNTS PER WORD
+
+
+{-| `prefixes[i]` becomes the survivors in words `0` to `i - 1`, for the words needed to answer up
+to `upTo` (nothing when `upTo` is below the page). `prefixes` is one longer than the page.
+-}
+syncWords : Int -> Int -> Vector Word64 -> Vector Word32 -> Vector Word32
+syncWords lowByte upTo words prefixes =
+    let
+        -- an arithmetic shift: at most 0 when `upTo` is below the page
+        needed =
+            Bitwise64.shiftRightBy 6 (Wheel.wheelIndex upTo - 8 * lowByte + 64)
+    in
+    sumWords words (min (Vector.length words) needed) 0 0 (Vector.set 0 0 prefixes)
+
+
+sumWords : Vector Word64 -> Int -> Int -> Int -> Vector Word32 -> Vector Word32
+sumWords words end i acc prefixes =
+    if i >= end then
+        prefixes
+
+    else
+        let
+            total =
+                acc + Word64.popCount (Word64.complement (wordAt i words))
+        in
+        sumWords words end (i + 1) total (Vector.set (i + 1) (Word32.fromInt total) prefixes)
+
+
+{-| The survivors of the whole page, after `syncWords` up to beyond it.
+-}
+survivorsOfPage : Vector Word32 -> Int
+survivorsOfPage prefixes =
+    prefixAt (Vector.length prefixes - 1) prefixes
+
+
+{-| The survivors of the page up to `value`, from word prefixes.
+-}
+countAt : Int -> Vector Word32 -> Vector Word64 -> Int -> Int
+countAt lowByte prefixes words value =
+    let
+        relative =
+            Wheel.wheelIndex value - 8 * lowByte
+    in
+    if relative < 0 then
+        0
+
+    else
+        let
+            w =
+                Bitwise64.shiftRightBy 6 relative
+        in
+        prefixAt w prefixes + countInWord w (Bitwise64.and 63 relative) words
+
+
+
+-- PREFIX COUNTS PER BLOCK OF 8 WORDS
+
+
+{-| Fill `blocks[b]` with the survivors of block `b`, and also return the total of the page.
+-}
+countBlocks : Vector Word64 -> Vector Word16 -> ( Vector Word16, Int )
+countBlocks words blocks =
+    countBlocksFrom words 0 0 blocks
+
+
+countBlocksFrom : Vector Word64 -> Int -> Int -> Vector Word16 -> ( Vector Word16, Int )
+countBlocksFrom words b total blocks =
+    if b >= Vector.length blocks then
+        ( blocks, total )
+
+    else
+        let
+            here =
+                sumUnset words (8 * b) (8 * b + 8) 0
+        in
+        countBlocksFrom words (b + 1) (total + here) (Vector.set b (Word16.fromInt here) blocks)
+
+
+{-| `prefixes[b]` becomes the survivors in blocks `0` to `b - 1`, for the blocks needed to answer up
+to `upTo`.
+-}
+syncBlocks : Int -> Int -> Vector Word16 -> Vector Word32 -> Vector Word32
+syncBlocks lowByte upTo blocks prefixes =
+    let
+        needed =
+            Bitwise64.shiftRightBy 9 (Wheel.wheelIndex upTo - 8 * lowByte + 512)
+    in
+    sumBlocks blocks (min (Vector.length blocks) needed) 0 0 (Vector.set 0 0 prefixes)
+
+
+sumBlocks : Vector Word16 -> Int -> Int -> Int -> Vector Word32 -> Vector Word32
+sumBlocks blocks end b acc prefixes =
+    if b >= end then
+        prefixes
+
+    else
+        let
+            total =
+                acc + Word16.toInt (Maybe.withDefault 0 (Vector.get b blocks))
+        in
+        sumBlocks blocks end (b + 1) total (Vector.set (b + 1) (Word32.fromInt total) prefixes)
+
+
+{-| The survivors of the page up to `value`, from block prefixes.
+-}
+countAtByBlocks : Int -> Vector Word32 -> Vector Word64 -> Int -> Int
+countAtByBlocks lowByte prefixes words value =
+    let
+        relative =
+            Wheel.wheelIndex value - 8 * lowByte
+    in
+    if relative < 0 then
+        0
+
+    else
+        let
+            w =
+                Bitwise64.shiftRightBy 6 relative
+        in
+        sumUnset words
+            (Bitwise64.and w -8)
+            w
+            (prefixAt (Bitwise64.shiftRightBy 3 w) prefixes
+                + countInWord w (Bitwise64.and 63 relative) words
+            )

@@ -1,0 +1,161 @@
+module Gourdon.Count exposing (primeCount, primeCountWith)
+
+{-| The number of primes up to `x`, by Gourdon's formula:
+
+    pi(x) = A - B + C + D + Phi0 + Sigma
+
+Phi0 and Sigma come from the tables; A, B, C and D from one pass over the sieve up to `x // y`, in
+pages. Each page is a work item (`Gourdon.Page`) computed without knowledge of the pages below; the
+loop here runs them one after another and merges the results in page order. The same items can later
+go to workers.
+
+Ficus port of Math/NumberTheory/Primes/Counting/CountingImpl.hs (the structure of `bigCountT`, run
+on one thread; see "HowPrimeCountingWorks.md" there for the method).
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Gourdon.Bounds as Bounds exposing (Bounds)
+import Gourdon.Page as Page exposing (Buffers, Totals)
+import Gourdon.Tables as Tables exposing (Tables)
+import Gourdon.Terms as Terms
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+
+
+{-| `primeCount x` is the number of primes up to `x`.
+-}
+primeCount : Word64 -> Int
+primeCount limit =
+    primeCountWith (Bounds.defaultAlpha limit) limit
+
+
+{-| `primeCount` with the tuning factor alpha given; the result does not depend on it.
+-}
+primeCountWith : Float -> Word64 -> Int
+primeCountWith alpha limit =
+    if limit < 49 then
+        smallCount (Word64.toInt limit)
+
+    else
+        let
+            bounds =
+                Bounds.make alpha limit
+
+            tables =
+                Tables.build bounds
+
+            carriers =
+                tables.piLimitStar - bounds.knownPrimes
+
+            -- the running prime count starts with the primes that the pattern marks
+            merged =
+                pageLoop bounds
+                    tables
+                    carriers
+                    0
+                    (Page.newBuffers bounds)
+                    { dSum = 0
+                    , restSum = 0
+                    , runningPi = bounds.knownPrimes - 1
+                    , reversePrimes = 0
+                    , carried = Vector.repeat (max 1 carriers) 0
+                    }
+        in
+        merged.restSum
+            + merged.dSum
+            + Terms.phi0 bounds tables
+            + Terms.sigma bounds tables merged.reversePrimes
+
+
+{-| The primes up to `l` for `l < 49`.
+-}
+smallCount : Int -> Int
+smallCount l =
+    if l < 2 then
+        0
+
+    else if l < 3 then
+        1
+
+    else if l < 9 then
+        (l + 1) // 2
+
+    else if l < 25 then
+        (l - 1) // 2 - (l // 3 - 1) // 2 + 1
+
+    else
+        (l + 1) // 2 - (l // 3 + 1) // 2 - (l // 5 + 1) // 2 + (l // 15 + 1) // 2 + 2
+
+
+
+-- THE ORDERED MERGE
+
+
+{-| The sums so far and the values carried to the next page.
+-}
+type alias Merged =
+    { dSum : Int
+    , restSum : Int
+    , runningPi : Int
+    , reversePrimes : Int
+    , carried : Vector Int
+    }
+
+
+pageLoop : Bounds -> Tables -> Int -> Int -> Buffers -> Merged -> Merged
+pageLoop bounds tables carriers lowByte buffers merged =
+    if lowByte >= bounds.sieveBytes then
+        merged
+
+    else
+        let
+            ( totals, used ) =
+                Page.runPage bounds tables carriers lowByte buffers
+        in
+        pageLoop bounds
+            tables
+            carriers
+            (lowByte + bounds.pageBytes)
+            used
+            (merge carriers totals merged)
+
+
+merge : Int -> Totals -> Merged -> Merged
+merge carriers totals merged =
+    let
+        carriedPart =
+            dot totals.dFactors merged.carried 0 carriers 0
+    in
+    { dSum = merged.dSum + totals.dSum + carriedPart
+    , restSum = merged.restSum + totals.restSum + totals.restFactor * merged.runningPi
+    , runningPi = merged.runningPi + totals.survivors
+    , reversePrimes = merged.reversePrimes + totals.reversePrimes
+    , carried = addInto totals.increments 0 carriers merged.carried
+    }
+
+
+dot : Vector Int -> Vector Int -> Int -> Int -> Int -> Int
+dot factors values i end acc =
+    if i >= end then
+        acc
+
+    else
+        dot factors values (i + 1) end (acc + intAt i factors * intAt i values)
+
+
+addInto : Vector Int -> Int -> Int -> Vector Int -> Vector Int
+addInto increments i end values =
+    if i >= end then
+        values
+
+    else
+        addInto increments
+            (i + 1)
+            end
+            (Vector.update i (\value -> value + intAt i increments) values)
+
+
+intAt : Int -> Vector Int -> Int
+intAt i values =
+    Maybe.withDefault 0 (Vector.get i values)
