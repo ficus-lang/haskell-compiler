@@ -426,37 +426,35 @@ addDefNodes env nodes (A.At _ def) =
             Pattern.verify Error.DPDestruct $
               Pattern.canonicalize env pattern
 
-          Result.Result $ \fs ws bad good ->
+          Result.Result $ \(Result.RState fs ws) ->
             case canonicalize env body of
               Result.Result k ->
-                k Map.empty ws
-                  (\freeLocals warnings errors ->
-                      bad (Map.unionWith combineUses freeLocals fs) warnings errors
-                  )
-                  (\freeLocals warnings cbody ->
-                      let
-                        names = getPatternNames [] pattern
-                        name = fromManyNames (map A.toValue names)
-                        node = Graph.Node name (Destruct cpattern cbody) (Map.keys freeLocals)
-                      in
-                      good
-                        (Map.unionWith combineUses fs freeLocals)
-                        warnings
-                        (List.foldl' (addEdge [name]) (node:nodes) names)
-                  )
+                case k (Result.RState Map.empty ws) of
+                  Result.Bad freeLocals warnings errors ->
+                    Result.Bad (Map.unionWith combineUses freeLocals fs) warnings errors
+
+                  Result.Good cbody (Result.RState freeLocals warnings) ->
+                    let
+                      names = getPatternNames [] pattern
+                      name = fromManyNames (map A.toValue names)
+                      node = Graph.Node name (Destruct cpattern cbody) (Map.keys freeLocals)
+                    in
+                    Result.Good
+                      (List.foldl' (addEdge [name]) (node:nodes) names)
+                      (Result.RState (Map.unionWith combineUses fs freeLocals) warnings)
 
 
 logLetLocals :: [arg] -> FreeLocals -> value -> Result FreeLocals w value
 logLetLocals args letLocals value =
-  Result.Result $ \freeLocals warnings _ good ->
-    good
-      ( Map.unionWith combineUses freeLocals $
-          case args of
-            [] -> letLocals
-            _ -> Map.map delayUse letLocals
-      )
-      warnings
-      value
+  Result.Result $ \(Result.RState freeLocals warnings) ->
+    Result.Good value $
+      Result.RState
+        ( Map.unionWith combineUses freeLocals $
+            case args of
+              [] -> letLocals
+              _ -> Map.map delayUse letLocals
+        )
+        warnings
 
 
 addEdge :: [N.Name] -> [Node] -> A.Located N.Name -> [Node]
@@ -650,8 +648,8 @@ getDefName def =
 
 logVar :: N.Name -> a -> Result FreeLocals w a
 logVar name value =
-  Result.Result $ \freeLocals warnings _ good ->
-    good (Map.insertWith combineUses name oneDirectUse freeLocals) warnings value
+  Result.Result $ \(Result.RState freeLocals warnings) ->
+    Result.Good value (Result.RState (Map.insertWith combineUses name oneDirectUse freeLocals) warnings)
 
 
 {-# NOINLINE oneDirectUse #-}
@@ -680,27 +678,26 @@ verifyBindings
   -> Result FreeLocals [W.Warning] value
   -> Result info [W.Warning] (value, FreeLocals)
 verifyBindings context bindings (Result.Result k) =
-  Result.Result $ \info warnings bad good ->
-    k Map.empty warnings
-      (\_ warnings1 err ->
-          bad info warnings1 err
-      )
-      (\freeLocals warnings1 value ->
-          let
-            outerFreeLocals =
-              Map.difference freeLocals bindings
+  Result.Result $ \(Result.RState info warnings) ->
+    case k (Result.RState Map.empty warnings) of
+      Result.Bad _ warnings1 err ->
+        Result.Bad info warnings1 err
 
-            warnings2 =
-              -- NOTE: Uses Map.size for O(1) lookup. This means there is
-              -- no dictionary allocation unless a problem is detected.
-              if Map.size bindings + Map.size outerFreeLocals == Map.size freeLocals then
-                warnings1
-              else
-                Map.foldlWithKey (addUnusedWarning context) warnings1 $
-                  Map.difference bindings freeLocals
-          in
-          good info warnings2 (value, outerFreeLocals)
-      )
+      Result.Good value (Result.RState freeLocals warnings1) ->
+        let
+          outerFreeLocals =
+            Map.difference freeLocals bindings
+
+          warnings2 =
+            -- NOTE: Uses Map.size for O(1) lookup. This means there is
+            -- no dictionary allocation unless a problem is detected.
+            if Map.size bindings + Map.size outerFreeLocals == Map.size freeLocals then
+              warnings1
+            else
+              Map.foldlWithKey (addUnusedWarning context) warnings1 $
+                Map.difference bindings freeLocals
+        in
+        Result.Good (value, outerFreeLocals) (Result.RState info warnings2)
 
 
 addUnusedWarning :: W.Context -> [W.Warning] -> N.Name -> A.Region -> [W.Warning]
@@ -710,23 +707,25 @@ addUnusedWarning context warnings name region =
 
 directUsage :: Result () w (expr, FreeLocals) -> Result FreeLocals w expr
 directUsage (Result.Result k) =
-  Result.Result $ \freeLocals warnings bad good ->
-    k () warnings
-      (\() ws es -> bad freeLocals ws es)
-      (\() ws (value, newFreeLocals) ->
-          good (Map.unionWith combineUses freeLocals newFreeLocals) ws value
-      )
+  Result.Result $ \(Result.RState freeLocals warnings) ->
+    case k (Result.RState () warnings) of
+      Result.Bad () ws es ->
+        Result.Bad freeLocals ws es
+
+      Result.Good (value, newFreeLocals) (Result.RState () ws) ->
+        Result.Good value (Result.RState (Map.unionWith combineUses freeLocals newFreeLocals) ws)
 
 
 delayedUsage :: Result () w (expr, FreeLocals) -> Result FreeLocals w expr
 delayedUsage (Result.Result k) =
-  Result.Result $ \freeLocals warnings bad good ->
-    k () warnings
-      (\() ws es -> bad freeLocals ws es)
-      (\() ws (value, newFreeLocals) ->
-          let delayedLocals = Map.map delayUse newFreeLocals in
-          good (Map.unionWith combineUses freeLocals delayedLocals) ws value
-      )
+  Result.Result $ \(Result.RState freeLocals warnings) ->
+    case k (Result.RState () warnings) of
+      Result.Bad () ws es ->
+        Result.Bad freeLocals ws es
+
+      Result.Good (value, newFreeLocals) (Result.RState () ws) ->
+        let delayedLocals = Map.map delayUse newFreeLocals in
+        Result.Good value (Result.RState (Map.unionWith combineUses freeLocals delayedLocals) ws)
 
 
 
