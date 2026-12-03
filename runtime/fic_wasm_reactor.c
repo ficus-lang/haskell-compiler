@@ -46,6 +46,9 @@ static int fic_wasm_stopping;
 #  define fic_sched_run_ return fic_wasm_parked()
 #endif
 static int fic_wasm_parked(void) { return 0; }
+static int fic_wasm_enter(const char *what);   /* R2 #5: the DOM exports' prologue (runtime/fic_wasm_entry.h, appended to the unit) */
+static void fic_wasm_leave(void);
+static int fic_wasm_running(void);
 #include FIC_WASM_PROGRAM
 #undef main
 #undef fic_sched_run

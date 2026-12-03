@@ -549,9 +549,11 @@ __attribute__((export_name("fic_wasm_event_misses"))) const char *fic_wasm_event
   return fic_vdev_miss.p;
 }
 __attribute__((export_name("fic_wasm_event_send"))) double fic_wasm_event_send(const uint32_t *chains, size_t nc, int sync) {
+  if (!fic_wasm_enter("fic_wasm_event_send: the program is not running")) return -2;     /* R2 #5 */
   fic_vdev_send(chains, nc, sync);
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
-__attribute__((export_name("fic_wasm_event_release"))) void fic_wasm_event_release(uint32_t id) { fic_vdev_release(id); }
+__attribute__((export_name("fic_wasm_event_release"))) void fic_wasm_event_release(uint32_t id) { if (fic_wasm_running()) fic_vdev_release(id); }
 #endif

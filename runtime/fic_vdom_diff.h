@@ -873,19 +873,25 @@ __attribute__((export_name("fic_wasm_dom_kind"))) int fic_wasm_dom_kind(void) { 
 double fic_wasm_next(void);
 /* DOM-d, an application: popstate (Elm's key()), and a click on a link that the shim's divertHrefToApp listener took (its href) */
 __attribute__((export_name("fic_wasm_url_change"))) double fic_wasm_url_change(void) {
+  if (!fic_wasm_enter("fic_wasm_url_change: the program is not running")) return -2;     /* R2 #5 */
   if (fic_browser_url_change_fn != NULL) fic_browser_url_change_fn();
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
 __attribute__((export_name("fic_wasm_url_request"))) double fic_wasm_url_request(const char *p, size_t n) {
+  if (!fic_wasm_enter("fic_wasm_url_request: the program is not running")) return -2;     /* R2 #5 */
   if (fic_browser_url_request_fn != NULL) fic_browser_url_request_fn(fic_str_new(p, (int64_t)n));
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
 /* the animation frame: view, diff, and the patch import; the next delay (R2 #3: the shim runs it through call(), so an event that the
    patch fires runs nested as a call of its own and the timer is kept) */
 __attribute__((export_name("fic_wasm_frame"))) double fic_wasm_frame(void) {
+  if (!fic_wasm_enter("fic_wasm_frame: the program is not running")) return -2;     /* R2 #5 */
   if (fic_browser_curr != NULL) fic_browser_draw();
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }

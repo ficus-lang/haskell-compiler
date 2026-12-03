@@ -336,20 +336,27 @@ static int fic_bx_replay_dom(int ok, const char *text) {
 double fic_wasm_next(void);
 /* the shim's listener of a global event (Browser.Events): the snapshot is copied out before anything can grow the memory */
 __attribute__((export_name("fic_wasm_global_event"))) double fic_wasm_global_event(int32_t token, int32_t id, const char *json, size_t n) {
+  if (!fic_wasm_enter("fic_wasm_global_event: the program is not running")) { fic_host_dom_end(id); return -2; }     /* R2 #5 */
   fic_bx_event(token, id, json, n);
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
 /* Browser.Dom: the host's answer in the animation frame after the request (ok 1: the result, 0: the failure, the n bytes at p) */
 __attribute__((export_name("fic_wasm_dom_done"))) double fic_wasm_dom_done(int32_t token, int ok, const char *p, size_t n) {
-  size_t i = fic_bx_slot_of(token);
+  size_t i;
+  if (!fic_wasm_enter("fic_wasm_dom_done: the program is not running")) return -2;     /* R2 #5 */
+  i = fic_bx_slot_of(token);
   if (i != fic_bx_len && fic_bx[i].kind == FIC_BIND_BX_DOM) fic_bx_dom_done(i, ok, p, n);
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
 /* the shim's animation frame callback for a rAF request: time is Date.now() */
 __attribute__((export_name("fic_wasm_raf"))) double fic_wasm_raf(int32_t token, double time) {
+  if (!fic_wasm_enter("fic_wasm_raf: the program is not running")) return -2;     /* R2 #5 */
   fic_bx_frame(token, (int64_t)time);
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }

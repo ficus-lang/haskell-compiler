@@ -34,6 +34,7 @@ wasmPathFor out =
 reactorC :: String
 reactorC =
   $(embedFiles [ "runtime/fic_wasm_reactor.c", "runtime/fic_wasm_vec.c" ]) ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_host.h" ])
+  ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_entry.h" ])     -- R2 #5: the DOM exports' prologue
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_yield.h" ])     -- WASM-yield: the drain's budget, fic_wasm_continue
 
 
