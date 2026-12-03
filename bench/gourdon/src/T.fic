@@ -1,0 +1,22 @@
+module T exposing (main)
+
+import Cli
+import Console
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+run : Task String Int
+run =
+    let
+        v : Vector Word64
+        v = Vector.repeat 4 (Word64.fromInt 7)
+        w : Word64
+        w = Vector.foldl (+) 0 (Vector.map (\x -> x * 3) v)
+    in
+    Console.printLine (Word64.toString w) |> Task.map (\_ -> 0)
+
+main : Cli.Program
+main =
+    Cli.program identity run
