@@ -272,6 +272,7 @@ executable ficus
         Ficus.Mono.CGen
         Ficus.Mono.CGen.Base
         Ficus.Mono.CGen.CText
+        Ficus.Mono.CGen.Structs
         Ficus.TypesFile
         Generate.C
         Generate.Html
