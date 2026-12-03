@@ -1,0 +1,5 @@
+{"until": 600, "events": [
+ [100,"click","button",{"class":"MouseEvent"}],
+ [200,"click","button",{"class":"MouseEvent"}],
+ [300,"click","button:last-of-type",{"class":"MouseEvent"}]
+]}

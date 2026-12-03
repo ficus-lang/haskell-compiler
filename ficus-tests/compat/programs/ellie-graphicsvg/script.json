@@ -1,0 +1,1 @@
+{"until": 1500, "url": "http://localhost/index.html", "events": [[300,"keydown","document",{"class":"KeyboardEvent","init":{"key":"c","keyCode":67}}],[320,"keyup","document",{"class":"KeyboardEvent","init":{"key":"c","keyCode":67}}]]}

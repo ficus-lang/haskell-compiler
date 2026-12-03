@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""COMPAT-a: programs that failed in COMPAT-try (third-party code), as small cases, and a few of the third-party programs themselves.
+"""COMPAT-a: programs that failed in COMPAT-try (third-party code), as small cases, and a few of the programs themselves
+(ficus-tests/compat/programs/NAME, below).
 
 Each case (ficus-tests/compat/cases/NAME: elm.json, Main.elm in src/ or in ".", script.json) is built by bin/elm0193 (Elm's
 index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
@@ -8,7 +9,10 @@ index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
   - native: the .fic project, `make --output=out/prog`: it builds; a worker prints Elm's console lines, a static view prints Elm's
     DOM; a browser program is built only (no page natively).
 Cases with a module in `deny` must give Elm's MODULE NOT FOUND report in a .fic project (C1: Parser.Advanced of elm/parser 1.0.0).
-The third-party programs are read from $W/compat-try (the scratch of COMPAT-try) and are skipped when it is not there."""
+The programs are copies: ellie-graphicsvg is the project owner's own Ellie program, graphicsvg-tick is
+src/Tests/TransformationTests.elm of MacCASOutreach/graphicsvg 9.0.0, visualization-pie is examples/app/PieChart.elm of
+gampleman/elm-visualization with the modules of its src/ that it imports; each LICENSE is next to the sources it covers.
+Their packages come from the ELM_HOME, like those of the cases."""
 
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -16,7 +20,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
 DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
-TRY = os.path.join(WS, "compat-try")
 
 # compiled test programs run with a memory cap (systemd-run --user --scope, when there is one)
 CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
@@ -25,10 +28,10 @@ CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p"
 CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit": ("worker", "src"), "polysort": ("worker", "src"),
          "static": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
 
-# third-party programs of COMPAT-try that build to the WASM page and natively since COMPAT-a: (tree, subdirectory, entry, script)
-THIRD = {"ellie-graphicsvg": ("ellie", ".", "src/Main", "s.json"),     # A: GraphicSVG gameApp
-         "graphicsvg-tick": ("gsvg", ".", "src/Main", "s.json"),       # A: GraphicSVG appWithTick
-         "visualization-pie": ("vis", "examples", "app/PieChart", "s_btn.json")}     # C2
+# programs that build to the WASM page and natively since COMPAT-a: (project directory below programs/NAME, entry)
+PROGRAMS = {"ellie-graphicsvg": (".", "src/Main"),                  # A: GraphicSVG gameApp
+            "graphicsvg-tick": (".", "src/Main"),                   # A: GraphicSVG appWithTick
+            "visualization-pie": ("examples", "app/PieChart")}      # C2
 
 DENY = {"parser100": "Parser.Advanced"}
 
@@ -119,18 +122,15 @@ def main():
             if not os.path.isdir(d): continue
             s = os.path.join(d, "script.json")
             jobs.append((n, kind, d, ".", "Main" if sub == "." else sub + "/Main", s if os.path.exists(s) else None, home))
-        failed = total = skipped = 0
-        third = None
-        for n, (tree, sub, entry, script) in THIRD.items():
-            if not os.path.isdir(os.path.join(TRY, "p", tree)): skipped += 1; continue
-            third = third or private(os.path.join(TRY, "home"), "third")
-            jobs.append((n, "browser", os.path.join(TRY, "p", tree), sub, entry, os.path.join(TRY, "tools", script), third))
+        for n, (sub, entry) in PROGRAMS.items():
+            d = os.path.join(HERE, "programs", n)
+            jobs.append((n, "browser", d, sub, entry, os.path.join(d, "script.json"), home))
+        failed = total = 0
         for n, kind, tree, sub, entry, script, h in jobs:
             if want and n not in want: continue
             bad = case(n, kind, tree, sub, entry, script, elm, h, work)
             total += 1; failed += 1 if bad else 0
             print(("FAIL %s: %s" % (n, "\n  ".join(bad))) if bad else "ok   %s" % n, flush=True)
-        if skipped: print("compat: %d third-party programs skipped (no %s)" % (skipped, TRY))
         print("compat: %d cases, %d failed" % (total, failed))
         return 1 if failed else 0
     finally:
