@@ -65,12 +65,11 @@ module Ficus.JsElab
 
 
 import Control.Monad (replicateM)
-import Control.Monad.State.Strict (State, runState, get, gets, put, modify')
+import Control.Monad.State.Strict (runState, get, gets, put, modify')
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Members as Members
@@ -92,6 +91,8 @@ import qualified Reporting.Annotation as A
 import qualified String as S
 import qualified Type.Readout as R
 import qualified Type.Recorder as Recorder
+
+import Ficus.JsElab.Base (Result(..), Env(..), Unions, St(..), M, request, freshHidden, isVar, fresh, unresolved, refuse, counted, varExpr, varMembers, basics, dummy, firstArg, fromChars)
 
 
 
@@ -157,21 +158,6 @@ defsOf decls =
     Can.SaveTheEnvironment -> []
 
 
-
--- ELABORATE
-
-
-data Result =
-  Result
-    { _module :: Can.Module      -- ^ the module to optimize for JavaScript
-    , _customUses :: Int         -- ^ uses at a custom type that were elaborated
-    , _unresolved :: Bool        -- ^ a use at a custom type that was not (the `$customOperators` marker stays)
-    , _refusals :: [String]      -- ^ constrained calls that were not elaborated
-    , _inferred :: [N.Name]      -- ^ (JS-d3, rule 5) the inferred constrained top level definitions given hidden parameters
-    , _facts :: [EqCheck.Fact]   -- ^ (JS-d3, scope 5) the facts of the `eq` check
-    }
-
-
 -- | the member table of the module (Type.Members.toTable), the annotations of its top level definitions (constrained
 -- ones as `$where` schemes), the recorded types
 elaborate :: Map.Map String (Map.Map N.Name (Maybe Can.Annotation)) -> Unions -> Map.Map N.Name Can.Annotation -> R.Typed -> Can.Module -> Result
@@ -186,47 +172,6 @@ elaborate table unions annotations typed modul@(Can.Module home _ _ decls _ _ _ 
   ResolveTrace.emit (reverse (_trace st)) `seq`
   Result (modul { Can._decls = decls'' }) (_uses st) (_bad st) (List.nub (reverse (_refused st))) (_inferredDone st)
     (Set.toList (Set.fromList (_eqFacts st)))
-
-
-data Env =
-  Env
-    { _home :: ModuleName.Canonical
-    , _table :: Map.Map String (Map.Map N.Name (Maybe Can.Annotation))
-    , _annotations :: Map.Map N.Name Can.Annotation
-    , _typed :: R.Typed
-    , _locals :: Map.Map N.Name (Maybe R.TType)    -- ^ the scheme of a let definition (Nothing: a monomorphic name)
-    , _dicts :: Map.Map (String, String) N.Name    -- ^ (rule 2) the hidden parameters of the enclosing definition, by type variable and member
-    , _subst :: R.Subst                            -- ^ (risk 2) the instance of the let definitions being elaborated at one type
-    , _where :: String                             -- ^ (JS-d3) the top level definition being elaborated, for a refusal
-    , _unions :: Unions                            -- ^ (JS-d3) the custom types the module can see, for `==` (scope 5)
-    , _topVars :: Map.Map String String            -- ^ (JS-d3) the variables of the top level definition: unique name to its name in the scheme
-    , _letIds :: Map.Map N.Name String             -- ^ (JS-d3) the let definitions in scope, by name: their ids in the facts
-    , _letVars :: Map.Map String String            -- ^ (JS-d3) the variables the let definitions in scope are generalized over: their ids
-    , _encl :: String                              -- ^ (JS-d3) the id of the top level definition (`pkg:Module.name`)
-    }
-
-
--- | (JS-d3) the custom types a module can see: type id to its variables and the argument types of its constructors
-type Unions =
-  Map.Map String ([String], [[Can.Type]])
-
-
-data St =
-  St
-    { _fresh :: !Int
-    , _uses :: !Int
-    , _bad :: !Bool
-    , _refused :: [String]
-    , _hoisted :: Map.Map String (N.Name, Can.Expr)  -- ^ (rule 3) the constant closures, by their text
-    , _trace :: [String]                             -- ^ (risk 1) the choices of memberAt, last first
-    , _troubles :: !Int                              -- ^ (JS-d3) unresolved uses and refusals so far (a let tried at its instances)
-    , _inferredDone :: [N.Name]                      -- ^ (JS-d3) the inferred definitions given hidden parameters
-    , _requests :: [(String, String, Maybe R.TType)] -- ^ (JS-d3) members not found at a variable: unique name, member, member type
-    , _eqFacts :: [EqCheck.Fact]                     -- ^ (JS-d3, scope 5) the facts of the `eq` check
-    }
-
-
-type M = State St
 
 
 elabDecls :: Env -> Can.Decls -> M Can.Decls
@@ -330,21 +275,6 @@ follow requests required =
             ti : _ | Right s2 <- R.matchT (R.canToTType t) ti -> Map.union s s2
             _ -> s
         _ -> s
-
-
--- (JS-d3) a member not found at a variable: asked for (elabTop maps the requirements of an inferred scheme with it)
-request :: String -> R.TType -> Maybe R.TType -> M ()
-request member subject memberType =
-  case R.strip subject of
-    R.TVar n _ _ -> modify' (\st -> st { _requests = (n, member, memberType) : _requests st })
-    _ -> return ()
-
-
-freshHidden :: M N.Name
-freshHidden =
-  do  st <- get
-      put st { _fresh = _fresh st + 1 }
-      return (fromChars ("jsd$h" ++ show (_fresh st)))
 
 
 -- the names a pattern binds are monomorphic (they hide a let definition of the same name)
@@ -606,16 +536,6 @@ elabLocalDef env def =
   elabDef env def
 
 
-isVar :: Can.Expr_ -> Bool
-isVar expr =
-  case expr of
-    Can.VarLocal _ -> True
-    Can.VarTopLevel _ _ -> True
-    Can.VarForeign _ _ _ -> True
-    Can.VarOperator _ _ _ _ -> True
-    _ -> False
-
-
 
 -- HEADS
 
@@ -681,13 +601,6 @@ applyHead region func h args =
               return (at (Can.Lambda params (build (args ++ map (\x -> at (Can.VarLocal x)) names))))
 
 
-fresh :: M N.Name
-fresh =
-  do  st <- get
-      put st { _fresh = _fresh st + 1 }
-      return (fromChars ("jsd$" ++ show (_fresh st)))
-
-
 -- | (JS-d3) an operator or a literal whose operand type has no member here: at a type variable (a `number` variable with
 -- attached functions, whose other operators and literals JavaScript would compute with Elm's kernels) a refusal that names
 -- the definition, else the `$customOperators` marker
@@ -698,21 +611,6 @@ unresolvedAt env t =
       refuse (_where env ++ " (an operator or a literal at a type variable that has attached functions, such as `number has div`:"
               ++ " JavaScript needs every member of its type as a parameter, slice JS-e)")
     _ -> unresolved
-
-
-unresolved :: M ()
-unresolved =
-  modify' (\st -> st { _bad = True, _troubles = _troubles st + 1 })
-
-
-refuse :: String -> M ()
-refuse text =
-  modify' (\st -> st { _refused = text : _refused st, _troubles = _troubles st + 1 })
-
-
-counted :: M ()
-counted =
-  modify' (\st -> st { _uses = _uses st + 1 })
 
 
 
@@ -1401,11 +1299,6 @@ exprText (A.At _ expr) =
     _ -> Nothing
 
 
-varExpr :: Env -> A.Region -> ModuleName.Canonical -> N.Name -> Can.Expr_
-varExpr env _ home name =
-  if home == _home env then Can.VarTopLevel home name else Can.VarForeign home name dummy
-
-
 -- | rule 1: the hidden argument for `a has m` at the type the use gives `a`
 hiddenArg :: Env -> Maybe R.Subst -> Constraints.Required -> M (Maybe Can.Expr)
 hiddenArg =
@@ -1523,22 +1416,6 @@ builtinMember member t
   | otherwise = Nothing
 
 
-varMembers :: [(R.Kind, [String])]
-varMembers =
-  [ (R.KNumber, ["add", "sub", "mul", "pow", "neg", "abs", "compare", "eq", "zero", "fromInt"])
-  , (R.KComparable, ["compare", "eq"]), (R.KCompAppend, ["compare", "eq", "append"]), (R.KAppendable, ["append", "eq"]) ]
-
-
-basics :: String -> Can.Expr_
-basics name =
-  Can.VarForeign ModuleName.basics (fromChars name) dummy
-
-
-dummy :: Can.Annotation
-dummy =
-  Can.Forall Map.empty Can.TUnit
-
-
 
 -- TYPES
 
@@ -1639,13 +1516,6 @@ floatLiteral env region t original =
             Just g -> counted >> return (at (Can.Call g [original]))
             Nothing -> unresolved >> return original
     _ -> unresolvedAt env t >> return original
-
-
-firstArg :: R.TType -> Maybe R.TType
-firstArg t =
-  case R.strip t of
-    R.TFun a _ -> Just a
-    _ -> Nothing
 
 
 -- the variables of a scheme that Elm restricts (`number`, `comparable`, `appendable`, `compappend`) and what the use binds them to
@@ -1832,13 +1702,3 @@ depsOf node =
     Opt.PortIncoming _ deps -> deps
     Opt.PortOutgoing _ deps -> deps
     _ -> Set.empty
-
-
-
--- HELPERS
-
-
-fromChars :: String -> N.Name
-fromChars =
-  N.fromString . S.fromChars
-

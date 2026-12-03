@@ -225,6 +225,7 @@ executable ficus
         Ficus.Mono.FileSystem
         Ficus.Mono.WebMisc
         Ficus.JsElab
+        Ficus.JsElab.Base
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
