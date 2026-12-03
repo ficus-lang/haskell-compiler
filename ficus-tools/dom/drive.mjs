@@ -14,6 +14,7 @@
 //   popstate, diverted links) for a native replay (FIC_DOM_EVENTS, runtime/fic_vdom_event.h)
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
 //                "events": [[ms, "type", "selector", { options }], ...] }
+// R2: "env": { NAME: value, ... } is the environment of a WASM run (the reactor's getenv; Elm ignores it).
 // DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
 // of class options.class (default Event; MouseEvent, KeyboardEvent, InputEvent, FocusEvent, ...) with init {bubbles: true,
 // cancelable: true, ...options.init} is dispatched on it; the output gets [ms, "event", type, selector, defaultPrevented, reached],
@@ -101,7 +102,12 @@ const fire = (type, selector, opts) => {
   outs.push([now, "event", type, selector, ev.defaultPrevented, reached > 0]);
   snap();
 };
-const flush = () => new Promise((r) => setImmediate(r));
+// R2: a WASM-yield continuation (the shim's setImmediate under node) runs before the virtual clock moves on, as many as are posted,
+// so a run with a small budget (script env FIC_WASM_YIELD_STEPS) still ends its work at the instant Elm's synchronous drain does
+const realSetImmediate = globalThis.setImmediate;
+let immediates = 0;
+globalThis.setImmediate = (fn, ...args) => { immediates++; return realSetImmediate(() => { immediates--; fn(...args); }); };
+const flush = async () => { do await new Promise((r) => realSetImmediate(r)); while (immediates > 0); };
 
 let app;
 if (mode === "page") {
@@ -140,6 +146,7 @@ if (mode === "page") {
     opts.onTrace = (line) => fs.appendFileSync(process.env.FIC_EVENT_TRACE, line + "\n");     // DOM-d: "ms kind ..." lines
   }
   if ("flags" in script) opts.flags = script.flags;
+  if ("env" in script) opts.env = script.env;                // R2: the WASM program's environment (FIC_WASM_YIELD_STEPS ...)
   app = await init(opts);
 }
 if (app) for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));

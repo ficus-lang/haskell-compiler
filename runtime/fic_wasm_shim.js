@@ -83,10 +83,11 @@ export async function init(options = {}) {
   const held = [];                                                // a held event runs; the outside events held while work is queued
   const later = (fn) => { if (inCall > 0 || flushing || (!more && held.length === 0)) return false; held.push(fn); return true; };
   // DOM-d: the page (document and window), the title Elm keeps, Browser.Events' listeners and frame requests, the live global event
-  let page = null, win = null, title = null, live = null;
+  let page = null, win = null, title = null, liveSeq = 0;
+  const lives = new Map();                                        // R2 #2: the live global events by id, until dom_end
   const globals = new Map(), rafs = new Map(), tries = new Map();
   // tests (DOM-c, DOM-d): options.onTrace(line) gets the host calls a native run replays (FIC_DOM_EVENTS, runtime/fic_vdom_event.h)
-  const trace = (line) => { if (options.onTrace) options.onTrace(performance.now() + "\t" + line); };
+  const trace = (line, at = performance.now()) => { if (options.onTrace) options.onTrace(at + "\t" + line); };
   const trieOf = (type) => { let t = tries.get(type); if (t === undefined) tries.set(type, (t = dom.newTrie())); return t; };
   // DOM-d: Elm's divertHrefToApp listener of an application's links: Internal or External is decided by the program (onUrlRequest)
   const divertHrefToApp = (domNode) => (event) => {
@@ -214,19 +215,24 @@ export async function init(options = {}) {
       else page.location.reload(op === 5);
     },
     // DOM-d: Browser.Events' listeners (_Browser_on: passive, on the document (0) or the window (1)); the event's snapshot (DOM-c's
-    // partial objects, the trie of its type) goes to fic_wasm_global_event, and stays live for dom_more while the program runs it
+    // partial objects, the trie of its type) goes to fic_wasm_global_event, and stays live for dom_more until the program has
+    // decoded it (R2 #2: dom_end(id), also after a budget stop of WASM-yield); its trace line then has the snapshot as it grew
     dom_listen(target, p, n, token) {
       const name = dec.decode(bytes(p, n)), node = target === 1 ? win : page;
       const handler = (event) => {
         if (dead || later(() => handler(event))) return;
-        const trie = trieOf(event.type), prev = live;
-        live = { event, trie };
-        try { withText(dom.snapshot(event, trie), (q, m) => call(() => ex.fic_wasm_global_event(token, q, m))); }
-        finally { live = prev; }
-        trace("G\t" + event.type + "\t" + (target === 1 ? "w" : "d") + "\t" + dom.snapshot(event, trie));
+        const trie = trieOf(event.type), id = liveSeq = liveSeq >= 0x7FFFFFFF ? 1 : liveSeq + 1;
+        lives.set(id, { event, trie, at: performance.now(), where: target === 1 ? "w" : "d" });
+        withText(dom.snapshot(event, trie), (q, m) => call(() => ex.fic_wasm_global_event(token, id, q, m)));
       };
       globals.set(token, { node, name, handler });
       node.addEventListener(name, handler, { passive: true });
+    },
+    dom_end(id) {                                                 // R2 #2: the program has done with the event
+      const live = lives.get(id);
+      if (live === undefined) return;
+      lives.delete(id);
+      trace("G\t" + live.event.type + "\t" + live.where + "\t" + dom.snapshot(live.event, live.trie), live.at);
     },
     dom_unlisten(token) {
       const g = globals.get(token);
@@ -235,8 +241,9 @@ export async function init(options = {}) {
       g.node.removeEventListener(g.name, g.handler);
     },
     // DOM-d: the live event's snapshot grown by the misses (JSON) of a decoder; its bytes at *outp (fic_wasm_alloc'd), else -1
-    dom_more(token, p, n, outp) {
-      if (live === null) return -1;
+    dom_more(id, p, n, outp) {
+      const live = lives.get(id);
+      if (live === undefined) return -1;
       let grew = false;
       for (const m of JSON.parse(dec.decode(bytes(p, n)))) grew = dom.addPath(live.trie, m) || grew;
       if (!grew) return -1;
@@ -593,6 +600,7 @@ export async function init(options = {}) {
     if (timer !== null) { clearTimeout(timer); timer = null; }
     if (more) { more = false; ex.fic_wasm_yield_drop(); }         // WASM-yield: the queued work and the held events are dropped
     held.length = 0;
+    lives.clear();                                                // R2 #2
     const rc = ex.fic_wasm_stop();
     dead = true;
     return rc;
