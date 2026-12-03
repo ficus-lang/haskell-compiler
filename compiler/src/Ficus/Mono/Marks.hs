@@ -34,7 +34,7 @@ import qualified Data.Set as Set
 import qualified AST.Selectors as Selectors
 import Ficus.Mono.Facts
 import Ficus.Mono.Kernel (vectorKernels)
-import Ficus.Mono.Overlay (vectorModuleId)
+import Ficus.Mono.Overlay (overlayId, vectorModuleId)
 
 
 data Mark = Equatable | Printed | Element
@@ -57,7 +57,9 @@ computeWith exactRoots modules =
   Map.unionsWith Set.union [fixpoint Equatable (equatableRoots ++ exactRoots), fixpoint Printed printedRoots, fixpoint Element elementRoots]
   where
     uses = concatMap mfUses modules
-    byCallee = Map.fromListWith (++) [ (ufCallee u, [u]) | u <- uses ]
+    -- (COMPAT-a C2) a use of a function that the overlay replaces (Ficus.Mono.Overlay.overlayId: the sorts of List on the Vector)
+    -- is a use of the replacement too: its marks reach the caller
+    byCallee = Map.fromListWith (++) [ (c, [u]) | u <- uses, c <- ufCallee u : maybe [] (: []) (overlayId (ufCallee u)) ]
     known = Set.fromList [ dfId d | m <- modules, d <- mfDefs m ]
 
     equatableRoots = [ ("elm/core:Basics.eq", 0), ("elm/core:Basics.neq", 0) ] ++ relaxedRoots ++ selectorRoots
