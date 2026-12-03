@@ -382,3 +382,10 @@ These override the recommendations above where they differ.
   sets the global `app` once init resolves (Elm's `var app`). Size (wasi-sdk 34, -O2): BEBasic 555 KB (.wasm 378 KB, base64
   504 KB, shim and page 52 KB) against Elm's 123 KB (122 KB --optimize); BDoc 569 KB vs 125 KB; BApp 598 KB vs 118 KB. Tests:
   `ficus-tests/webhtml/run.py` (gate step webhtml, 27 cases; `drive.mjs page` loads whole pages in jsdom).
+- **R2 runtime review (2 Dec 2026), WASM-yield and DOM.** (1) Concurrent's O9 hold check also sees an FX mail that WASM-yield
+  deferred (`terminal/src/WasmYieldO9.hs`, `fic_wasm_yield_fx_to`). (2) A Browser.Events event stays live per event until the
+  manager has decoded it (`runtime/fic_bx_live.h`; `dom_more(id, ...)`, import `dom_end(id)`), across budget stops; no settle without
+  a budget. (3) A draw asked for during a draw runs after it (`fic_browser_drawing`), and the shim runs `fic_wasm_frame` through
+  `call()`. (5) The DOM exports share the entry prologue (`runtime/fic_wasm_entry.h`). **Note:** a frame can draw while work a budget
+  stop left is queued (`updateIfNeeded` does not wait for it), so a page may show a model that Elm's synchronous drain would never
+  paint; this is cosmetic and kept (the next frame shows the settled model).

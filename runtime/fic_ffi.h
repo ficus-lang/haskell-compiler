@@ -87,6 +87,8 @@ int fic_ffi_fail_bytes(fic_ffi_pending pt, const uint8_t *p, size_t n);
 void fic_ffi_on_cancel(fic_ffi_pending pt, void (*cancel)(fic_ffi_pending pt, void *env), void *env);
 /* FFI-hold: this token's host thread waits on the program: under FIC_TIME it does not hold the virtual clock (any thread; harmless twice) */
 void fic_ffi_no_hold(fic_ffi_pending pt);
+/* fic_post: fn(env) runs on the program's thread at a later turn. At the program's end the queue is drained once during the teardown
+   (after Cli.exit: a port send there runs updates that may stop partway); an item posted after that drain never runs (R2 #8) */
 int fic_post(void (*fn)(void *env), void *env);
 
 #endif
