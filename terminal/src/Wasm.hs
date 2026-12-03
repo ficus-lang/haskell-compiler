@@ -32,6 +32,7 @@ import qualified System.Process as Proc
 import Terminal (Parser(..))
 import qualified WasmReactor
 import qualified WasmYield
+import qualified WasmYieldO9
 
 
 data Target
@@ -185,7 +186,7 @@ compile debug moduleName cFile out objects extra =
                   writeFile glue (WasmReactor.glueText cFile loop)
                   -- WASM-yield: the drain of the program's scheduler stops on a budget (WasmYield; the C file is the reactor's own)
                   program <- BS.readFile cFile
-                  patched <- either (return . Left) (\t -> Right <$> BS.writeFile cFile (BS.pack t)) (WasmYield.patchProgram (BS.unpack program))
+                  patched <- either (return . Left) (\t -> Right <$> BS.writeFile cFile (BS.pack t)) (WasmYield.patchProgram (BS.unpack program) >>= WasmYieldO9.patchConc)
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)
                   built <- either (return . Left) (const (runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ "."))) patched
                   case built of

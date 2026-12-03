@@ -74,10 +74,13 @@ patchSched text =
       return ("/* WEB-misc: fic_sched.h with the binding of Bytes.getHostEndianness (Ficus.Mono.WebMisc.patchSched) */\n" ++ t3)
 
 
+-- | R2 #6: the anchor must occur exactly once (as the other patchers require), else the failure becomes `#error`
 replaceOnce :: String -> String -> String -> Either String String
 replaceOnce old new text =
   case breakOn old text of
-    Just (before, after) -> Right (before ++ new ++ drop (length old) after)
+    Just (before, after)
+      | breakOn old (drop (length old) after) == Nothing -> Right (before ++ new ++ drop (length old) after)
+      | otherwise -> Left ("WebMisc.patchSched: the runtime text has the anchor more than once (" ++ takeWhile (/= '\n') old ++ ")")
     Nothing -> Left ("WebMisc.patchSched: the runtime text has changed (" ++ takeWhile (/= '\n') old ++ ")")
   where
     breakOn pat s = go [] s

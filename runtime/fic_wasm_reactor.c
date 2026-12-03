@@ -46,6 +46,9 @@ static int fic_wasm_stopping;
 #  define fic_sched_run_ return fic_wasm_parked()
 #endif
 static int fic_wasm_parked(void) { return 0; }
+static int fic_wasm_enter(const char *what);   /* R2 #5: the DOM exports' prologue (runtime/fic_wasm_entry.h, appended to the unit) */
+static void fic_wasm_leave(void);
+static int fic_wasm_running(void);
 #include FIC_WASM_PROGRAM
 #undef main
 #undef fic_sched_run
@@ -109,6 +112,9 @@ static int fic_wasm_yield_more(void);      /* WASM-yield: runtime/fic_wasm_yield
 FIC_WASM_EXPORT("fic_wasm_next") double fic_wasm_next(void) {
 #ifdef FIC_SCHED_H
   double d;
+#ifdef FIC_BX_TABLE_H
+  if (fic_wasm_depth == 0) fic_bx_live_sweep();       /* R2 #2: the global events the manager has decoded (runtime/fic_bx_live.h) */
+#endif
   if (fic_wasm_depth == 0 && fic_wasm_yield_more()) return -3;
   if (fic_tm_len == 0) return -1;
   if (fic_clock_virtual == 1) return 0;

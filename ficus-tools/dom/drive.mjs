@@ -14,6 +14,8 @@
 //   popstate, diverted links) for a native replay (FIC_DOM_EVENTS, runtime/fic_vdom_event.h)
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
 //                "events": [[ms, "type", "selector", { options }], ...] }
+// R2 #3: an event with options {"call": "focus"} calls that method of the element instead (type is only a label); "blurOnRemove".
+// R2: "env": { NAME: value, ... } is the environment of a WASM run (the reactor's getenv; Elm ignores it).
 // DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
 // of class options.class (default Event; MouseEvent, KeyboardEvent, InputEvent, FocusEvent, ...) with init {bubbles: true,
 // cancelable: true, ...options.init} is dispatched on it; the output gets [ms, "event", type, selector, defaultPrevented, reached],
@@ -68,6 +70,18 @@ const dom = new JSDOM(mode === "page" ? fs.readFileSync(file, "utf8") : '<!DOCTY
                       { runScripts: "outside-only", virtualConsole, ...(script.url ? { url: script.url } : {}) });
 const w = dom.window;
 install(w);
+// R2 #3: "blurOnRemove": true emulates Chrome, which blurs the focused element synchronously when a DOM change removes it (jsdom does
+// not): removeChild and replaceChild first call blur() on the focused element inside the node that goes (blur and focusout run there)
+if (script.blurOnRemove) {
+  for (const m of ["removeChild", "replaceChild"]) {
+    const orig = w.Node.prototype[m];
+    w.Node.prototype[m] = function (...args) {
+      const gone = m === "removeChild" ? args[0] : args[1], f = w.document.activeElement;
+      if (f && f !== w.document.body && gone && gone.contains && gone.contains(f)) { outs.push([now, "blur on remove", f.id || f.tagName]); f.blur(); }
+      return orig.apply(this, args);
+    };
+  }
+}
 const snaps = [], outs = [];
 const consoleOut = () => {                                 // WEB-html: the page's console lines so far, at the current time
   for (const t of pageLines.splice(0))
@@ -89,6 +103,7 @@ let reached = 0;
 const fire = (type, selector, opts) => {
   const el = selector === "window" ? w : selector === "document" ? w.document : w.document.querySelector(selector);
   if (el === null) { outs.push([now, "event", type, selector, "missing"]); return; }
+  if (opts.call) { el[opts.call](); outs.push([now, "call", opts.call, selector]); snap(); return; }     // R2 #3: e.g. focus()
   for (const [k, v] of Object.entries(opts.set || {})) el[k] = v;
   for (const [k, v] of Object.entries(opts.define || {})) Object.defineProperty(el, k, { value: v, configurable: true });
   const Cls = w[opts.class || "Event"];
@@ -101,7 +116,12 @@ const fire = (type, selector, opts) => {
   outs.push([now, "event", type, selector, ev.defaultPrevented, reached > 0]);
   snap();
 };
-const flush = () => new Promise((r) => setImmediate(r));
+// R2: a WASM-yield continuation (the shim's setImmediate under node) runs before the virtual clock moves on, as many as are posted,
+// so a run with a small budget (script env FIC_WASM_YIELD_STEPS) still ends its work at the instant Elm's synchronous drain does
+const realSetImmediate = globalThis.setImmediate;
+let immediates = 0;
+globalThis.setImmediate = (fn, ...args) => { immediates++; return realSetImmediate(() => { immediates--; fn(...args); }); };
+const flush = async () => { do await new Promise((r) => realSetImmediate(r)); while (immediates > 0); };
 
 let app;
 if (mode === "page") {
@@ -140,6 +160,7 @@ if (mode === "page") {
     opts.onTrace = (line) => fs.appendFileSync(process.env.FIC_EVENT_TRACE, line + "\n");     // DOM-d: "ms kind ..." lines
   }
   if ("flags" in script) opts.flags = script.flags;
+  if ("env" in script) opts.env = script.env;                // R2: the WASM program's environment (FIC_WASM_YIELD_STEPS ...)
   app = await init(opts);
 }
 if (app) for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));

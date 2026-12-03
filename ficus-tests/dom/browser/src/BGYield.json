@@ -1,0 +1,8 @@
+{"until": 300, "env": {"FIC_WASM_YIELD_STEPS": "1"}, "events": [
+  [20, "mousemove", "document", {"class": "MouseEvent", "init": {"clientX": 5, "clientY": 6}}],
+  [40, "mousemove", "document", {"class": "MouseEvent", "init": {"clientX": 7, "clientY": 8}}],
+  [60, "keydown", "document", {"class": "KeyboardEvent", "init": {"key": "a"}}],
+  [61, "mousemove", "document", {"class": "MouseEvent", "init": {"clientX": 9, "clientY": 10}}],
+  [62, "keydown", "document", {"class": "KeyboardEvent", "init": {"key": "b"}}],
+  [100, "mousemove", "document", {"class": "MouseEvent", "init": {"clientX": 11, "clientY": 12}}]
+]}
