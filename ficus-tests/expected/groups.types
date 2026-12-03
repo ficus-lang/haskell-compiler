@@ -15,22 +15,22 @@ def count :: List a -> Int    [27:1-27:6]   id: author/project:Groups.count   si
       33:17-33:27 Call :: Int
         33:17-33:22 VarTopLevel :: List a -> Int   callee: author/project:Groups.count   use: rec   sig#: 8f686fa0   subst: v0 := <<author/project:Groups.count|v0>>
         33:23-33:27 VarLocal :: List a
-def chase :: List a -> a1 -> a1    [36:1-36:6]   id: author/project:Groups.chase   sig: List v0 -> v1 -> v1   kinds: v0:any,v1:any   group: author/project:Groups.chase rec inferred
-  36:7-36:9 PVar xs :: List a
-  36:10-36:11 PVar y :: a1
-  37:5-42:25 Case :: a1
-    37:10-37:12 VarLocal :: List a
-    38:9-38:11 PList :: List a
-    39:13-39:19 Call :: a1
-      39:13-39:17 VarTopLevel :: a1 -> a1   callee: author/project:Groups.stop   use: rec   sig#: 1f734da5   subst: v0 := <<author/project:Groups.chase|v1>>
-      39:18-39:19 VarLocal :: a1
-    41:9-41:18 PCons :: List a
-      41:9-41:10 PAnything :: a
-      41:14-41:18 PVar rest :: List a
-    42:13-42:25 Call :: a1
-      42:13-42:18 VarTopLevel :: List a -> a1 -> a1   callee: author/project:Groups.chase   use: rec   sig#: 481958f0   subst: v0 := <<author/project:Groups.chase|v0>>, v1 := <<author/project:Groups.chase|v1>>
-      42:19-42:23 VarLocal :: List a
-      42:24-42:25 VarLocal :: a1
+def chase :: List b -> a -> a    [36:1-36:6]   id: author/project:Groups.chase   sig: List v0 -> v1 -> v1   kinds: v0:any,v1:any   group: author/project:Groups.chase rec inferred
+  36:7-36:9 PVar xs :: List b
+  36:10-36:11 PVar y :: a
+  37:5-42:25 Case :: a
+    37:10-37:12 VarLocal :: List b
+    38:9-38:11 PList :: List b
+    39:13-39:19 Call :: a
+      39:13-39:17 VarTopLevel :: a -> a   callee: author/project:Groups.stop   use: rec   sig#: 1f734da5   subst: v0 := <<author/project:Groups.chase|v1>>
+      39:18-39:19 VarLocal :: a
+    41:9-41:18 PCons :: List b
+      41:9-41:10 PAnything :: b
+      41:14-41:18 PVar rest :: List b
+    42:13-42:25 Call :: a
+      42:13-42:18 VarTopLevel :: List b -> a -> a   callee: author/project:Groups.chase   use: rec   sig#: 481958f0   subst: v0 := <<author/project:Groups.chase|v0>>, v1 := <<author/project:Groups.chase|v1>>
+      42:19-42:23 VarLocal :: List b
+      42:24-42:25 VarLocal :: a
 def stop :: a -> a    [45:1-45:5]   id: author/project:Groups.stop   sig: v0 -> v0   kinds: v0:any   group: author/project:Groups.chase rec inferred
   45:6-45:7 PVar z :: a
   46:5-50:10 If :: a
@@ -41,8 +41,8 @@ def stop :: a -> a    [45:1-45:5]   id: author/project:Groups.stop   sig: v0 -> 
           46:16-46:17 VarLocal :: a
       46:22-46:23 Int :: Int
     47:9-47:19 Call :: a
-      47:9-47:14 VarTopLevel :: List ref -> a -> a   <= List a2 -> a -> a   callee: author/project:Groups.chase   use: rec   sig#: 481958f0   subst: v0 := ref, v1 := <<author/project:Groups.stop|v0>>
-      47:15-47:17 List :: List ref   <= List a2
+      47:9-47:14 VarTopLevel :: List ref -> a -> a   <= List b -> a -> a   callee: author/project:Groups.chase   use: rec   sig#: 481958f0   subst: v0 := ref, v1 := <<author/project:Groups.stop|v0>>
+      47:15-47:17 List :: List ref   <= List b
       47:18-47:19 VarLocal :: a
     50:9-50:10 VarLocal :: a
 def evens :: List a -> List a    [8:1-8:6]   id: author/project:Groups.evens   sig: List v0 -> List v0   kinds: v0:any   group: author/project:Groups.evens rec inferred
@@ -120,7 +120,7 @@ def main :: Program () () ()    [54:1-54:5]   id: author/project:Groups.main   s
           69:25-69:34 VarDebug :: String -> String -> String   callee: elm/core:Debug.log   instance: a := String   sig#: 6ecaa5dd   subst: v0 := String
           69:35-69:42 Str :: String
           69:44-69:67 Call :: String
-            69:44-69:49 VarTopLevel :: List Int -> String -> String   <= List number1 -> String -> String   callee: author/project:Groups.chase   use: gen   instance: a2 := Int (defaulted), a3 := String   sig#: 481958f0   subst: v0 := Int, v1 := String
+            69:44-69:49 VarTopLevel :: List Int -> String -> String   <= List number1 -> String -> String   callee: author/project:Groups.chase   use: gen   instance: a2 := String, b := Int (defaulted)   sig#: 481958f0   subst: v0 := Int, v1 := String
             69:50-69:61 List :: List Int   <= List number1
               69:52-69:53 Int :: Int   <= number1
               69:55-69:56 Int :: Int   <= number1
@@ -131,7 +131,7 @@ def main :: Program () () ()    [54:1-54:5]   id: author/project:Groups.main   s
           72:25-72:34 VarDebug :: String -> Int -> Int   <= String -> number2 -> number2   callee: elm/core:Debug.log   instance: a := Int (defaulted)   sig#: 6ecaa5dd   subst: v0 := Int
           72:35-72:41 Str :: String
           72:43-72:49 Call :: Int   <= number2
-            72:43-72:47 VarTopLevel :: Int -> Int   <= number2 -> number2   callee: author/project:Groups.stop   use: gen   instance: a3 := Int (defaulted)   sig#: 1f734da5   subst: v0 := Int
+            72:43-72:47 VarTopLevel :: Int -> Int   <= number2 -> number2   callee: author/project:Groups.stop   use: gen   instance: a2 := Int (defaulted)   sig#: 1f734da5   subst: v0 := Int
             72:48-72:49 Int :: Int   <= number2
         74:17-74:33 Pair :: ( (), Cmd () )
           74:19-74:21 Unit :: ()
