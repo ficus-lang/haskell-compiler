@@ -206,6 +206,7 @@ executable ficus
         Ficus.Flags
         Ficus.BackendMark
         Ficus.ElmStrict
+        Ficus.ParserCompat
         Ficus.CorePackages
         Ficus.Manifest
         Ficus.Mono.Facts

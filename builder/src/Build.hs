@@ -47,6 +47,7 @@ import qualified Elm.Docs as Docs
 import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
+import qualified Ficus.ParserCompat as ParserCompat
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Ficus.BackendMark as BackendMark
 import qualified Ficus.Flags as Flags
@@ -559,12 +560,13 @@ overlayOnlyImports (Env _ _ _ _ _ _ _ foreigns) path imports =
   do  pkgs <- Flags.getOverlayOnlyPkgs
       extra <- Flags.getExtraSrcDir
       let inOverlay = maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra
+      let named = [ (n, dep) | n <- map Src.getImportName imports, Just (Details.Foreign dep _) <- [Map.lookup n foreigns] ]
+      hidden <- mapM (\(n, dep) -> ParserCompat.hidden dep n) named          -- COMPAT-a C1
       return
         [ (n, Import.NotFound)
-        | not (null pkgs), not inOverlay
-        , n <- map Src.getImportName imports
-        , Just (Details.Foreign dep _) <- [Map.lookup n foreigns]
-        , Pkg.toChars dep `elem` pkgs
+        | not inOverlay
+        , ((n, dep), only) <- zip named hidden
+        , only || Pkg.toChars dep `elem` pkgs
         ]
 
 
