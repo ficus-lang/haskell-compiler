@@ -230,6 +230,7 @@ executable ficus
         Ficus.JsElab.Stamp
         Ficus.JsElab.When
         Ficus.JsElab.Facts
+        Ficus.JsElab.Let
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
