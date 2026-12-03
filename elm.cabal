@@ -271,6 +271,7 @@ executable ficus
         Ficus.Mono.CaseSwitch
         Ficus.Mono.CGen
         Ficus.Mono.CGen.Base
+        Ficus.Mono.CGen.CText
         Ficus.TypesFile
         Generate.C
         Generate.Html
