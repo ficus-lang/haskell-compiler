@@ -1,3 +1,31 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
 E2PortsIn  --*  IO-c IO-D4 item 4: has `port input`, so the runner feeds it stdin lines (fic_runner_input.h, fic_loop.h, patched scheduler)
+# G30: the runtime text of ports and flags (runtime/fic_ports_fic.h: raw vectors zero copy for every kind; fic_ports_api.h comment)
+E2Ports  --*  G30: has ports, so it holds runtime/fic_ports_fic.h (raw vectors zero copy for every element kind)
+e2review/R11PortsBad.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+e2review/R11Ports.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+e2review/R12Crash.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+e2review/R5PortBacklog.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+e2review/R6Maps.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+e2review/R7OrderA.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+e2review/R7OrderB.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+e2review/R7OrderC.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3Api.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3Array.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3Errors.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3FlagsInt.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3FlagsListMaybeInt.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3FlagsListMaybeStr.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3FlagsListNested.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3FlagsMaybe.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3FlagsRec.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3FlagsValue.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/E3Reentry.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/R3FlagsList.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/R3PortList.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/X1Flags.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/X1FlagsString.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/X2ArrayPortOut.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+effects3/X3ArrayPortIn.fic  --*  G30: ports or flags, runtime/fic_ports_fic.h text
+hello  c  G30: dx0's Hello is a port module with List String flags, so its .c holds runtime/fic_ports_fic.h (comment and raw vector text)

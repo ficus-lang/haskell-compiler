@@ -8,12 +8,10 @@
  *           integer literal in (2^63 - 1, 2^64 - 1]. A Word64 decoder takes it exactly, a Float decoder as the double it parses to,
  *           every other decoder refuses it as it refuses the double (an Int is below 2^63, L21); inside a Json.Value payload it becomes
  *           that double (fic_pv_plain), so Json.Decode results do not change.
- *   HV_VEC  {vec, n, elem, data[]}: a raw vector of n numbers of one element kind (D9). The 8 byte kinds (I64, U64, F64) hold the
- *           program's Vector itself (vec, counted): zero copy both ways. The narrow kinds hold their elements at natural width in
- *           data[] (D10, until G30 makes a Vector Word8 one byte per element): outgoing, the encoder narrows into it once; incoming,
- *           it is the staging buffer of fic_hv_vector_alloc, widened into a new Vector by the decoder in one pass. A uint8_t cannot be
- *           out of range, so the widening needs no check. A Vector port takes such a node only of its own element kind; inside a
- *           Json.Value payload it becomes an array of numbers.
+ *   HV_VEC  {vec, n, elem}: a raw vector of n numbers of one element kind (D9). It holds the program's Vector itself (vec,
+ *           counted), whose elements are stored at their natural width (G30; before G30 the narrow kinds were staged in the node and
+ *           narrowed or widened once, D10): zero copy both ways for every kind. A Vector port takes such a node only of its own
+ *           element kind; inside a Json.Value payload it becomes an array of numbers.
  *
  * Depth (F2): the JSON text parser of the host, the JSON writer (fic_hv_to_json, the value in an error text) and the conversion of a
  * Json.Value payload keep their own stack of open containers, so no depth exits or overflows the C stack. An error text stops
@@ -28,7 +26,7 @@
 #endif
 
 typedef struct { fic_hdr h; uint64_t u; } fic_juint;
-typedef struct { fic_hdr h; fic_ref vec; int64_t n; uint32_t elem; uint32_t spare; unsigned char data[]; } fic_hvvec;
+typedef struct { fic_hdr h; fic_ref vec; int64_t n; uint32_t elem; uint32_t spare; } fic_hvvec;
 
 /* the number of JUINT and HV_VEC nodes ever made: while it is 0 a Json.Value payload cannot hold one, and is not walked
    (never decremented: after the first such node every Json.Value payload is walked once; results are the same, performance only) */
@@ -36,7 +34,6 @@ static uint64_t fic_hv_specials;
 
 static const unsigned char fic_el_size[10] = { 1, 2, 4, 8, 1, 2, 4, 8, 4, 8 };
 static const char *const fic_el_name[10] = { "INT8", "INT16", "INT32", "INT", "WORD8", "WORD16", "WORD32", "WORD64", "FLOAT32", "FLOAT" };
-#define FIC_EL_WIDE(k) ((k) == FIC_EL_I64 || (k) == FIC_EL_U64 || (k) == FIC_EL_F64)
 
 static int fic_hv_int_of(fic_ref v, int64_t *out);         /* runtime/fic_ports.h (Json.Decode.int's rule, L21) */
 
@@ -135,16 +132,17 @@ static int fic_pv_desc_el(char d) {
   }
 }
 
-/* a Vector of n 8 byte elements without references (runtime/fic_vector.h fic_vector_new, which a program may not contain) */
-static fic_ref fic_pv_vector_new(int64_t n) {
-  fic_vector *v = (fic_vector *)fic_alloc(sizeof(fic_vector) + (size_t)n * 8u, FIC_TAG_VECTOR, 0);
-  v->esize = 8; v->spare = 0; v->len = n; v->cap = n; v->desc = NULL;
+/* a Vector of n elements of kind elem, without references, at the natural width of the kind (G30; runtime/fic_vector.h
+   fic_vector_new, which a program may not contain) */
+static fic_ref fic_pv_vector_new(int elem, int64_t n) {
+  fic_vector *v = (fic_vector *)fic_alloc(sizeof(fic_vector) + (size_t)n * fic_el_size[elem], FIC_TAG_VECTOR, 0);
+  v->esize = fic_el_size[elem]; v->spare = 0; v->len = n; v->cap = n; v->desc = NULL;
   return &v->h;
 }
 
+/* the raw node of vec (moved in) */
 static fic_hvvec *fic_pv_hvvec_new(int elem, int64_t n, fic_ref vec) {
-  size_t extra = vec != NULL ? 0 : (size_t)n * fic_el_size[elem];
-  fic_hvvec *h = (fic_hvvec *)fic_alloc(sizeof(fic_hvvec) + extra, FIC_TAG_HV_VEC, vec != NULL ? 1 : 0);
+  fic_hvvec *h = (fic_hvvec *)fic_alloc(sizeof(fic_hvvec), FIC_TAG_HV_VEC, 1);
   h->vec = vec; h->n = n; h->elem = (uint32_t)elem; h->spare = 0;
   fic_hv_specials++;
   return h;
@@ -155,17 +153,11 @@ static int fic_pv_count_ok(int elem, size_t n) {
 }
 
 fic_hv fic_hv_vector_alloc(enum fic_el elem, size_t n, void **data) {
-  fic_hvvec *h;
+  fic_ref vec;
   if (data == NULL || !fic_pv_count_ok((int)elem, n)) return NULL;
-  if (FIC_EL_WIDE(elem)) {
-    fic_ref vec = fic_pv_vector_new((int64_t)n);
-    h = fic_pv_hvvec_new((int)elem, (int64_t)n, vec);
-    *data = FIC_VECTOR(vec)->data;
-  } else {
-    h = fic_pv_hvvec_new((int)elem, (int64_t)n, NULL);
-    *data = h->data;
-  }
-  return &h->h;
+  vec = fic_pv_vector_new((int)elem, (int64_t)n);
+  *data = FIC_VECTOR(vec)->data;
+  return &fic_pv_hvvec_new((int)elem, (int64_t)n, vec)->h;
 }
 
 fic_hv fic_hv_vector_copy(enum fic_el elem, const void *data, size_t n) {
@@ -182,56 +174,26 @@ const void *fic_hv_vector(fic_hv v, enum fic_el *elem, size_t *n) {
   if (v == NULL || v->tag != FIC_TAG_HV_VEC) return NULL;
   if (elem != NULL) *elem = (enum fic_el)h->elem;
   if (n != NULL) *n = (size_t)h->n;
-  return h->vec != NULL ? (const void *)FIC_VECTOR(h->vec)->data : (const void *)h->data;
+  return (const void *)FIC_VECTOR(h->vec)->data;
 }
 
-/* the encoder of a Vector of fixed width numbers (vec borrowed; 8 byte elements, as every such Vector is stored today) */
+/* the encoder of a Vector of fixed width numbers (vec borrowed; its elements are at the kind's natural width): the node holds it */
 static FIC_UNUSED fic_ref fic_pv_vec_out(fic_ref vec, int elem) {
-  int64_t i, n = FIC_VECTOR(vec)->len;
-  const int64_t *xi = (const int64_t *)(const void *)FIC_VECTOR(vec)->data;
-  const double *xd = (const double *)(const void *)FIC_VECTOR(vec)->data;
-  fic_hvvec *h;
-  if (FIC_EL_WIDE(elem)) { FIC_RC_DUP(vec); return &fic_pv_hvvec_new(elem, n, vec)->h; }
-  h = fic_pv_hvvec_new(elem, n, NULL);
-  switch (elem) {                                           /* the values are in range: the type's invariant */
-  case FIC_EL_I8:  { int8_t *o = (int8_t *)(void *)h->data; for (i = 0; i < n; i++) o[i] = (int8_t)xi[i]; break; }
-  case FIC_EL_I16: { int16_t *o = (int16_t *)(void *)h->data; for (i = 0; i < n; i++) o[i] = (int16_t)xi[i]; break; }
-  case FIC_EL_I32: { int32_t *o = (int32_t *)(void *)h->data; for (i = 0; i < n; i++) o[i] = (int32_t)xi[i]; break; }
-  case FIC_EL_U8:  { uint8_t *o = (uint8_t *)(void *)h->data; for (i = 0; i < n; i++) o[i] = (uint8_t)xi[i]; break; }
-  case FIC_EL_U16: { uint16_t *o = (uint16_t *)(void *)h->data; for (i = 0; i < n; i++) o[i] = (uint16_t)xi[i]; break; }
-  case FIC_EL_U32: { uint32_t *o = (uint32_t *)(void *)h->data; for (i = 0; i < n; i++) o[i] = (uint32_t)xi[i]; break; }
-  default:         { float *o = (float *)(void *)h->data; for (i = 0; i < n; i++) o[i] = (float)xd[i]; break; }   /* F32: exact */
-  }
-  return &h->h;
+  FIC_RC_DUP(vec);
+  return &fic_pv_hvvec_new(elem, FIC_VECTOR(vec)->len, vec)->h;
 }
 
 /* the decoder of a Vector of fixed width numbers from a raw node j (borrowed): 0 when its element kind is another one */
 static FIC_UNUSED int fic_pv_vec_in(fic_ref j, int elem, fic_ref *out) {
   fic_hvvec *h = (fic_hvvec *)j;
-  fic_ref r;
-  int64_t i, n = h->n;
-  int64_t *wi;
-  double *wd;
   if ((int)h->elem != elem) return 0;
-  if (FIC_EL_WIDE(elem)) { FIC_RC_DUP(h->vec); *out = h->vec; return 1; }   /* moved: unique once send releases the node (D3) */
-  r = fic_pv_vector_new(n);
-  wi = (int64_t *)(void *)FIC_VECTOR(r)->data; wd = (double *)(void *)FIC_VECTOR(r)->data;
-  switch (elem) {                                           /* D10: one widening pass; a natural width value is in range */
-  case FIC_EL_I8:  { const int8_t *s = (const int8_t *)(const void *)h->data; for (i = 0; i < n; i++) wi[i] = s[i]; break; }
-  case FIC_EL_I16: { const int16_t *s = (const int16_t *)(const void *)h->data; for (i = 0; i < n; i++) wi[i] = s[i]; break; }
-  case FIC_EL_I32: { const int32_t *s = (const int32_t *)(const void *)h->data; for (i = 0; i < n; i++) wi[i] = s[i]; break; }
-  case FIC_EL_U8:  { const uint8_t *s = (const uint8_t *)(const void *)h->data; for (i = 0; i < n; i++) wi[i] = s[i]; break; }
-  case FIC_EL_U16: { const uint16_t *s = (const uint16_t *)(const void *)h->data; for (i = 0; i < n; i++) wi[i] = s[i]; break; }
-  case FIC_EL_U32: { const uint32_t *s = (const uint32_t *)(const void *)h->data; for (i = 0; i < n; i++) wi[i] = s[i]; break; }
-  default:         { const float *s = (const float *)(const void *)h->data; for (i = 0; i < n; i++) wd[i] = s[i]; break; }
-  }
-  *out = r;
+  FIC_RC_DUP(h->vec); *out = h->vec;                       /* moved: unique once send releases the node (D3) */
   return 1;
 }
 
 /* element i of a raw node as a JSON number node (Json.Value's view) */
 static fic_ref fic_pv_vec_node(fic_hvvec *h, int64_t i) {
-  const void *p = h->vec != NULL ? (const void *)FIC_VECTOR(h->vec)->data : (const void *)h->data;
+  const void *p = (const void *)FIC_VECTOR(h->vec)->data;
   switch (h->elem) {
   case FIC_EL_I8: return fic_json_int(((const int8_t *)p)[i]);
   case FIC_EL_I16: return fic_json_int(((const int16_t *)p)[i]);
@@ -329,7 +291,7 @@ static void fic_pv_put_leaf(fic_sb *b, fic_ref v) {
 }
 
 static void fic_pv_put_el(fic_sb *b, fic_hvvec *h, int64_t i) {
-  const void *p = h->vec != NULL ? (const void *)FIC_VECTOR(h->vec)->data : (const void *)h->data;
+  const void *p = (const void *)FIC_VECTOR(h->vec)->data;
   char buf[32];
   double d;
   switch (h->elem) {

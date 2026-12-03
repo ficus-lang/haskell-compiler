@@ -41,6 +41,8 @@ import qualified Ficus.Mono.Loop as Loop
 import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
+import qualified Ficus.Mono.VecStore as VecStore
+import Ficus.Mono.VecStore (Store(..))
 import qualified Ficus.Mono.FileSystem as FileSystem
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
@@ -1849,6 +1851,32 @@ vecElem info key =
     _ -> CRef
 
 
+-- | G30: the element storage of a Vector of this key (a sized element type at its natural width)
+vecStore :: Info -> Key -> Store
+vecStore info key =
+  case key of
+    Key [ByType m] -> VecStore.storeOf (iUnions info) m
+    _ -> Slot
+
+
+-- | G30: the storage of a Vector of elements of this exact type
+elemStore :: Info -> MType -> Store
+elemStore info = VecStore.storeOf (iUnions info)
+
+
+-- | G30: element i of the Vector v (C texts) whose elements have the exact type e, as a value of e's class
+vecRead :: Info -> MType -> String -> String -> String
+vecRead info e v i =
+  let c = clsOf info e
+      st = elemStore info e
+  in VecStore.fromStore st c ("FIC_VECTOR_AT(" ++ v ++ ", " ++ VecStore.storeType st c ++ ", " ++ i ++ ")")
+
+
+-- | G30: the C type of a stored element of a Vector of elements of the exact type e
+vecStoreType :: Info -> MType -> String
+vecStoreType info e = VecStore.storeType (elemStore info e) (clsOf info e)
+
+
 vecHasRefs :: Class -> Bool
 vecHasRefs c = CRef `elem` leavesOf c
 
@@ -1896,7 +1924,8 @@ isVectorType info n =
 vectorCall :: Info -> Class -> String -> Key -> [MExpr] -> CG String
 vectorCall info cls op key args =
   do  let c = vecElem info key
-          ty = classType c
+          st = vecStore info key
+          ty = VecStore.storeType st c        -- G30: the C type of a stored element (the class's, or a sized type's natural one)
           esize = "(uint32_t)sizeof(" ++ ty ++ ")"
           at v i = "FIC_VECTOR_AT(" ++ v ++ ", " ++ ty ++ ", " ++ i ++ ")"
       desc <- vecDesc info c
@@ -1905,8 +1934,10 @@ vectorCall info cls op key args =
       let wh = "\"" ++ fst (cString w) ++ "\""
           -- the vector of an update in a variable of its own (the result of the update)
           target a = do { t <- fresh "upd"; emit ("fic_ref " ++ t ++ " = " ++ a ++ ";"); return t }
-          -- the element to store, in a variable (the slow path takes its address)
-          stored x = do { t <- fresh "vx"; emit (ty ++ " " ++ t ++ " = " ++ x ++ ";"); return t }
+          -- the element to store, in a variable of the stored type (the slow path takes its address and copies esize bytes)
+          stored x = do { t <- fresh "vx"; emit (ty ++ " " ++ t ++ " = " ++ VecStore.toStore st x ++ ";"); return t }
+          -- a read element in a variable of its class (widened when it is stored narrow)
+          readTo g x = emit (classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";")
           unique check t = case check of { CheckCount -> t ++ "->rc == 1 && "; KnownUnique -> "" }
           subject check t = case check of { CheckCount -> t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
       case (op, args) of
@@ -1919,14 +1950,14 @@ vectorCall info cls op key args =
         ("unsafeGet", [i, v]) ->
           do  vs <- atomsTo info [(i, CI64), (v, CRef)]
               g <- fresh "vg"
-              emit (ty ++ " " ++ g ++ unusedOk c ++ " = FIC_VECTOR_GET(" ++ (vs !! 1) ++ ", " ++ ty ++ ", " ++ (vs !! 0) ++ ");")
+              readTo g ("FIC_VECTOR_GET(" ++ (vs !! 1) ++ ", " ++ ty ++ ", " ++ (vs !! 0) ++ ")")
               adapt c cls g
         ("unsafeTake", [i, v]) ->                 -- only made by the Rc pass: the result is owned
           do  vs <- atomsTo info [(i, CI64), (v, CRef)]
               let i' = vs !! 0
                   v' = vs !! 1
               g <- fresh "vg"
-              emit (ty ++ " " ++ g ++ unusedOk c ++ " = FIC_VECTOR_GET(" ++ v' ++ ", " ++ ty ++ ", " ++ i' ++ ");")
+              readTo g ("FIC_VECTOR_GET(" ++ v' ++ ", " ++ ty ++ ", " ++ i' ++ ")")
               when (rcMode && vecHasRefs c) $
                 do  emit ("if (" ++ v' ++ "->rc == 1) { " ++ concat [ p ++ " = fic_nil(); " | p <- refPaths c (at v' i') ] ++ "}")
                     emit ("else { " ++ concat [ "fic_dup(" ++ p ++ "); " | p <- refPaths c g ] ++ "}")
@@ -2049,18 +2080,18 @@ vectorCall info cls op key args =
               return ("fic_vsort_perm(" ++ vs !! 0 ++ ", " ++ mode ++ ", " ++ cmp ++ ")")
         ("sortWith", [f, v]) ->
           do  vs <- atomsTo info [(f, CRef), (v, CRef)]
-              h <- helper (HVecSortCmp c)
+              h <- helper (HVecSortCmp c st)
               return ("fic_vsort_gt(" ++ vs !! 1 ++ ", " ++ h ++ ", " ++ vs !! 0 ++ ", " ++ wh ++ ")")
         ("sortIdx", [f, v]) ->
           do  vs <- atomsTo info [(f, CRef), (v, CRef)]
               return ("fic_vsort_idx(" ++ vs !! 0 ++ ", " ++ vs !! 1 ++ ", " ++ wh ++ ")")
         ("fromList", [xs]) ->
           do  vs <- atomsTo info [(xs, CRef)]
-              h <- helper (HVecFromList c)
+              h <- helper (HVecFromList c st)
               return (h ++ "(" ++ (vs !! 0) ++ ")")
         ("toList", [v]) ->
           do  vs <- atomsTo info [(v, CRef)]
-              h <- helper (HVecToList c)
+              h <- helper (HVecToList c st)
               return (h ++ "(" ++ (vs !! 0) ++ ")")
         _ -> failWith ("the Vector intrinsic " ++ op ++ " (with " ++ show (length args) ++ " arguments) is not supported by the C generator")
 
@@ -2085,7 +2116,7 @@ kernelValue info name key =
       do  let c = vecElem info key
           desc <- vecDesc info c
           -- a fresh object, so it is bound: callers may mention an atom more than once (Debug.log shows it and returns it)
-          variable CRef ("fic_vector_new(0, (uint32_t)sizeof(" ++ classType c ++ "), " ++ desc ++ ")")
+          variable CRef ("fic_vector_new(0, (uint32_t)sizeof(" ++ VecStore.storeType (vecStore info key) c ++ "), " ++ desc ++ ")")
     "elm/core:Elm.JsArray.empty" | Key [ByClass c] <- key -> return ("fic_ja_empty(" ++ vecTag c ++ ")")
     "elm/core:Basics.e" -> return "2.718281828459045"
     "elm/core:Basics.pi" -> return "3.141592653589793"
@@ -2299,13 +2330,12 @@ portEncBody info t =
     -- E3c (D6): any other Vector is a JSON array of its elements, as an Array
     _ | Just e <- PortFic.vectorElem t ->
       do  let ec = clsOf info e
-              ty = classType ec
           needClass info ec
           emit "int64_t i, n = FIC_VECTOR_LEN(x);"
           emit "fic_ref r = fic_ja_new(n, FIC_TAG_VEC_REF);"
           emit "for (i = 0; i < n; i++) {"
           indented $
-            do  j <- portEncode e ("FIC_VECTOR_AT(x, " ++ ty ++ ", i)")
+            do  j <- portEncode e (vecRead info e "x" "i")
                 emit ("fic_ja_data(r)[i].p = " ++ j ++ ";")
           emit "}"
           emit "return r;"
@@ -2338,19 +2368,14 @@ portEncBody info t =
 
 
 -- FFI-b (docs/FFI-DESIGN.md FFI-D2, FFI-D3): the call of a pure extern with a Vector argument or a Vector, tuple or Maybe result;
--- the texts are Ficus.Mono.FfiMap's. Narrow Vector arguments are staged before the call and freed after it; out variables are
--- declared before it; a Vector result is finished (widened, checked) and a Maybe result builds its Just cell or takes Nothing.
+-- the texts are Ficus.Mono.FfiMap's. Vector arguments are views of the vectors (G30); out variables are declared before the call; a
+-- Vector result is finished (checked) and a Maybe result builds its Just cell or takes Nothing.
 externCallB :: Info -> Class -> String -> MType -> FfiMap.Sig -> [MExpr] -> CG String
 externCallB info cls sym ft fsg@(FfiMap.Sig fargs fres) args =
   do  vals <- atoms info args
       let proto = FfiMap.prototype sym fsg
       modify' (\g -> g { gProtos = if proto `elem` gProtos g then gProtos g else proto : gProtos g })
-      stages <- forM (zip fargs vals) $ \(a, v) ->
-        case FfiMap.stageText a v "" of
-          Just _ -> do { st <- fresh "fst"; mapM_ emit (FfiMap.stageText a v st); return (Just st) }
-          Nothing -> return Nothing
-      let call extra = sym ++ "(" ++ List.intercalate ", " (FfiMap.callArgs fargs vals stages ++ extra) ++ ")"
-          frees = forM_ stages (maybe (return ()) (\st -> emit ("free(" ++ st ++ ");")))
+      let call extra = sym ++ "(" ++ List.intercalate ", " (FfiMap.callArgs fargs vals ++ extra) ++ ")"
           resT = let peel (TyFun _ b) = peel b; peel x = x in peel ft
           checkSet r o = forM_ (FfiMap.needsSet sym r) (\msg -> emit ("if (" ++ o ++ " == NULL) fic_ffi_crash(\"" ++ msg ++ "\");"))
           value r o =
@@ -2362,12 +2387,10 @@ externCallB info cls sym ft fsg@(FfiMap.Sig fargs fres) args =
         FfiMap.ROne r ->
           do  o <- fresh "fo"
               emit (FfiMap.res1C r ++ " " ++ o ++ " = " ++ call [] ++ ";")
-              frees
               value r o
         FfiMap.RTuple rs ->
           do  os <- mapM outVar rs
               emit (call [ "&" ++ o | o <- os ] ++ ";")
-              frees
               mapM_ (uncurry checkSet) (zip rs os)
               xs <- mapM (uncurry value) (zip rs os)
               let tc = clsOf info resT
@@ -2380,7 +2403,6 @@ externCallB info cls sym ft fsg@(FfiMap.Sig fargs fres) args =
                   ok <- fresh "fok"
                   m <- fresh "fm"
                   emit ("int " ++ ok ++ " = " ++ call ["&" ++ o] ++ ";")
-                  frees
                   emit ("fic_ref " ++ m ++ ";")
                   let fc = clsOf info fe
                   needClass info fc
@@ -2492,12 +2514,12 @@ portDecBody info t =
           emit "fic_ref r;"
           emit "if (j->tag != FIC_TAG_VEC_REF) return 0;"
           emit "n = fic_json_len(j);"
-          emit ("r = fic_vector_new(n, (uint32_t)sizeof(" ++ ty ++ "), " ++ desc ++ ");")
+          emit ("r = fic_vector_new(n, (uint32_t)sizeof(" ++ vecStoreType info e ++ "), " ++ desc ++ ");")
           emit "for (i = 0; i < n; i++) {"
           indented $
             do  emit (ty ++ " ev;")
                 emit ("if (!" ++ d ++ "(fic_json_at(j, i), &ev)) { FIC_VECTOR_LEN(r) = i; FIC_RC_DROP(r); return 0; }")
-                emit ("FIC_VECTOR_AT(r, " ++ ty ++ ", i) = ev;")
+                emit ("FIC_VECTOR_AT(r, " ++ vecStoreType info e ++ ", i) = " ++ VecStore.toStore (elemStore info e) "ev" ++ ";")
           emit "}"
           emit "FIC_VECTOR_LEN(r) = n;"
           emit "*out = r;"
@@ -3117,9 +3139,9 @@ data HKey
   | HFromList Class
   | HShow MType
   | HShowTree MType
-  | HVecFromList Class         -- V1: a Vector of this element class from a list, and back
-  | HVecToList Class
-  | HVecSortCmp Class          -- H21d: `a > b` through a user comparison function (closure) on element addresses
+  | HVecFromList Class Store   -- V1: a Vector of this element class (and G30 storage) from a list, and back
+  | HVecToList Class Store
+  | HVecSortCmp Class Store    -- H21d: `a > b` through a user comparison function (closure) on element addresses
   | HVecCmp MType              -- H21: the comparator on element addresses of a Vector sort (FIC_SORT_CMP)
   | HPortEnc MType             -- E2 step 7: a value of an outgoing port to JSON (borrowed; an owned Json value)
   | HPortDec MType             -- E2 step 7: JSON of an incoming port to a value (1, or 0 when the JSON does not fit the type)
@@ -3154,10 +3176,10 @@ helper k =
         HCmp _ -> "fic_cmp_"
         HApp _ -> "fic_app_"
         HFromList _ -> "fic_jafl_"
-        HVecFromList _ -> "fic_vfl_"
-        HVecToList _ -> "fic_vtl_"
+        HVecFromList _ _ -> "fic_vfl_"
+        HVecToList _ _ -> "fic_vtl_"
         HVecCmp _ -> "fic_vcmp_"
-        HVecSortCmp _ -> "fic_vsw_"
+        HVecSortCmp _ _ -> "fic_vsw_"
         HShow _ -> "fic_show_"
         HShowTree _ -> "fic_showtree_"
         HPortEnc _ -> "fic_penc_"
@@ -3325,9 +3347,9 @@ genHelper info k name =
             emit ("*out = " ++ wordMk c w ++ ";")
             emit "return 1;"
     HFromList c -> withProto ("static fic_ref " ++ name ++ "(int64_t max, fic_ref xs, fic_ref *rest)") (fromListBody c)
-    HVecFromList c -> withProto ("static fic_ref " ++ name ++ "(fic_ref xs)") (vecFromListBody c)
-    HVecToList c -> withProto ("static fic_ref " ++ name ++ "(fic_ref v)") (vecToListBody c)
-    HVecSortCmp c -> withProto ("static int " ++ name ++ "(void *f, const void *pa, const void *pb)") (vecSortCmpBody c)
+    HVecFromList c st -> withProto ("static fic_ref " ++ name ++ "(fic_ref xs)") (vecFromListBody c st)
+    HVecToList c st -> withProto ("static fic_ref " ++ name ++ "(fic_ref v)") (vecToListBody c st)
+    HVecSortCmp c st -> withProto ("static int " ++ name ++ "(void *f, const void *pa, const void *pb)") (vecSortCmpBody c st)
     HVecCmp t -> withProto ("static int " ++ name ++ "(const void *pa, const void *pb)") (vecCmpBody t)
     HHash t -> withProto ("static uint64_t " ++ name ++ "(" ++ classType (clsOf info t) ++ " a)") (needClass info (clsOf info t) >> hashBody t)
     HArrAt -> withProto ("static fic_word " ++ name ++ "(fic_ref arr, int64_t i)") arrAtBody
@@ -3382,8 +3404,8 @@ genHelper info k name =
           emit "if (n != FIC_VECTOR_LEN(b)) return 0;"
           emit "for (i = 0; i < n; i++) {"
           indented $
-            do  emit (classType ec ++ " xe = FIC_VECTOR_AT(a, " ++ classType ec ++ ", i);")
-                emit (classType ec ++ " ye = FIC_VECTOR_AT(b, " ++ classType ec ++ ", i);")
+            do  emit (classType ec ++ " xe = " ++ vecRead info e "a" "i" ++ ";")
+                emit (classType ec ++ " ye = " ++ vecRead info e "b" "i" ++ ";")
                 en <- eqExpr info e "xe" "ye"
                 emit ("if (!" ++ en ++ ") return 0;")
           emit "}"
@@ -3392,11 +3414,13 @@ genHelper info k name =
     -- V1: the elements of a list, in order, as a new Vector (the list is borrowed: the elements get counts of their own)
     -- H21d: the comparison function f (a closure, borrowed) on two elements that stay in the vector: each is copied out, given its own counts
     -- (the closure consumes its arguments), put in the closure ABI (a struct is boxed) and f is applied; GT (2) means "a goes after b"
-    vecSortCmpBody c =
+    vecSortCmpBody c st =
       do  let ty = classType c
+              sty = VecStore.storeType st c
+              load q = VecStore.fromStore st c ("*(const " ++ sty ++ " *)" ++ q)
           needClass info c
           rcMode <- gets gRc
-          emit (ty ++ " x = *(const " ++ ty ++ " *)pa, y = *(const " ++ ty ++ " *)pb;")
+          emit (ty ++ " x = " ++ load "pa" ++ ", y = " ++ load "pb" ++ ";")
           when rcMode (dupVars' c "x" >> dupVars' c "y")
           bx <- adaptOwn c (abiClass c) "x"
           by <- adaptOwn c (abiClass c) "y"
@@ -3404,15 +3428,18 @@ genHelper info k name =
 
     -- H21: the sign of the comparison of two elements (addresses), the compare of `compare` at the exact element type
     vecCmpBody t =
-      do  let ty = classType (clsOf info t)
-          needClass info (clsOf info t)
-          emit (ty ++ " a = *(const " ++ ty ++ " *)pa, b = *(const " ++ ty ++ " *)pb;")
+      do  let ec = clsOf info t
+              st = elemStore info t
+              load q = VecStore.fromStore st ec ("*(const " ++ VecStore.storeType st ec ++ " *)" ++ q)
+          needClass info ec
+          emit (classType ec ++ " a = " ++ load "pa" ++ ", b = " ++ load "pb" ++ ";")
           c <- cmpExpr info t "a" "b"
           emit ("return " ++ c ++ ";")
 
-    vecFromListBody c =
+    vecFromListBody c st =
       do  let fcs = [boxedClass c, CRef]
               ty = classType c
+              sty = VecStore.storeType st c
               cell = "((" ++ objType fcs ++ " *)p)"
           needObj fcs
           needClass info c
@@ -3421,23 +3448,24 @@ genHelper info k name =
           emit "int64_t n = 0, i;"
           emit "fic_ref p = xs, r;"
           emit ("while (" ++ tagOf "p" ++ " != 0u) { n++; p = " ++ fl fcs 1 cell ++ "; }")
-          emit ("r = fic_vector_new(n, (uint32_t)sizeof(" ++ ty ++ "), " ++ desc ++ ");")
+          emit ("r = fic_vector_new(n, (uint32_t)sizeof(" ++ sty ++ "), " ++ desc ++ ");")
           emit "p = xs;"
           emit "for (i = 0; i < n; i++) {"
           indented $
             do  x <- readF fcs 0 cell c
                 emit (ty ++ " el = " ++ x ++ ";")
                 when rcMode (dupVars' c "el")
-                emit ("FIC_VECTOR_AT(r, " ++ ty ++ ", i) = el;")
+                emit ("FIC_VECTOR_AT(r, " ++ sty ++ ", i) = " ++ VecStore.toStore st "el" ++ ";")
                 emit ("p = " ++ fl fcs 1 cell ++ ";")
           emit "}"
           emit "FIC_VECTOR_LEN(r) = n;"
           emit "return r;"
 
     -- V1: the elements of a (borrowed) Vector as a list
-    vecToListBody c =
+    vecToListBody c st =
       do  let bc = boxedClass c
               ty = classType c
+              sty = VecStore.storeType st c
           needObj [bc, CRef]
           needClass info c
           rcMode <- gets gRc
@@ -3446,7 +3474,7 @@ genHelper info k name =
           emit ("fic_ref r = " ++ nil ++ ";")
           emit "for (i = FIC_VECTOR_LEN(v) - 1; i >= 0; i--) {"
           indented $
-            do  emit (ty ++ " el = FIC_VECTOR_AT(v, " ++ ty ++ ", i);")
+            do  emit (ty ++ " el = " ++ VecStore.fromStore st c ("FIC_VECTOR_AT(v, " ++ sty ++ ", i)") ++ ";")
                 when rcMode (dupVars' c "el")
                 b <- adapt c bc "el"
                 o <- allocObj [bc, CRef] 1 [b, "r"]
@@ -3623,8 +3651,8 @@ genHelper info k name =
           emit "int64_t n = la < lb ? la : lb;"
           emit "for (i = 0; i < n; i++) {"
           indented $
-            do  emit (classType ec ++ " xe = FIC_VECTOR_AT(a, " ++ classType ec ++ ", i);")
-                emit (classType ec ++ " ye = FIC_VECTOR_AT(b, " ++ classType ec ++ ", i);")
+            do  emit (classType ec ++ " xe = " ++ vecRead info e "a" "i" ++ ";")
+                emit (classType ec ++ " ye = " ++ vecRead info e "b" "i" ++ ";")
                 c <- cmpExpr info e "xe" "ye"
                 emit ("{ int c = " ++ c ++ "; if (c != 0) return c; }")
           emit "}"
@@ -3720,7 +3748,7 @@ genHelper info k name =
               emit "uint64_t h = 0x4C6973744C697374ULL;"
               emit "for (i = 0; i < n; i++) {"
               indented $
-                do  emit (classType ec ++ " xe = FIC_VECTOR_AT(a, " ++ classType ec ++ ", i);")
+                do  emit (classType ec ++ " xe = " ++ vecRead info e "a" "i" ++ ";")
                     hx <- hashExpr info e "xe"
                     emit ("h = fic_hash_combine(h, " ++ hx ++ ");")
               emit "}"
@@ -3886,7 +3914,7 @@ genHelper info k name =
               emit "for (i = 0; i < n; i++) {"
               indented $
                 do  emit "if (i > 0) fic_sb_puts(b, \",\");"
-                    emit (classType ec ++ " el" ++ unusedOk ec ++ " = FIC_VECTOR_AT(x, " ++ classType ec ++ ", i);")
+                    emit (classType ec ++ " el" ++ unusedOk ec ++ " = " ++ vecRead info e "x" "i" ++ ";")
                     showStmt info e "b" "el"
               emit "}"
               emit "fic_sb_puts(b, \"]\");"
