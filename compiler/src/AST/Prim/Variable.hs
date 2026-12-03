@@ -3,6 +3,7 @@ module AST.Prim.Variable
   ( chompUpper
   , chompLower
   , chompInner
+  , chompInnerElm
   )
   where
 
@@ -23,13 +24,17 @@ import qualified Literals
 {-# INLINE chompUpper #-}
 {-# INLINE chompLower #-}
 {-# INLINE chompInner #-}
+{-# INLINE chompInnerElm #-}
 
 chompUpper :: Addr# -> Addr# -> Word8# -> Addr#
 chompLower :: Addr# -> Addr# -> Word8# -> Addr#
 chompInner :: Addr# -> Addr# -> Word8# -> Addr#
+chompInnerElm :: Addr# -> Addr# -> Word8# -> Addr#
 
 chompUpper = chomp isUpper Char.isUpper
 chompLower = chomp isLower Char.isLower
+-- Elm's inner character, without the prime: for the tags of kernel JavaScript (Elm.Kernel), where a quote ends a string
+chompInnerElm = chomp isInner Char.isAlpha
 chompInner pos end w =
   if isTrue# (eqWord8# w 0x27#Word8 {-'-})
   then
@@ -37,7 +42,7 @@ chompInner pos end w =
     -- literal (`f'a'`, `f'\n'`) still ends the name.
     if charLiteralAt pos end then pos else plusAddr# pos 1#
   else
-    chomp isInner Char.isAlpha pos end w
+    chompInnerElm pos end w
 
 
 -- | Does a character literal, `'a'` or `'\n'` or `'\u{1F600}'`, start at the quote at `pos`?

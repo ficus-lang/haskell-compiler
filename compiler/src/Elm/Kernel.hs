@@ -31,11 +31,11 @@ import qualified AST.Source as Src
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
+import qualified AST.Prim.Variable as Var
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified Parse.Module as Module (chompImports)
 import qualified Parse.Space as Space
-import qualified Parse.Variable as Var
 import Parse.Primitives hiding (fromByteString)
 import qualified Parse.Primitives as P
 import qualified Reporting.Annotation as A
@@ -174,7 +174,7 @@ toBS fpc pos end =
 chompTag :: VarTable -> Enums -> Fields -> ForeignPtrContents -> Addr# -> Addr# -> Cursor -> [Chunk] -> IO Answer
 chompTag vs es fs fpc pos end cur revChunks =
   let
-    !(# newPos, newCur #) = Var.chompInners pos end cur
+    !(# newPos, newCur #) = chompTagName pos end cur
     !tagPos = plusAddr# pos (-1#)
     !word = W8# (indexWord8OffAddr# tagPos 0#)
   in
@@ -201,6 +201,22 @@ chompTag vs es fs fpc pos end cur revChunks =
                 case Map.lookup (coerce name) vs of
                   Just chunk -> chompChunks vs es fs fpc newPos end newCur newPos (chunk : revChunks)
                   Nothing    -> pure $ Answer (reverse revChunks) pos cur
+
+
+-- Ficus (CACHE-1): the name of a tag has Elm's characters only. Parse.Variable.chompInners also takes the prime of a Ficus
+-- name (x'), which here would take the closing quote of a string such as '__1_STYLE' into the tag and lose it.
+chompTagName :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
+chompTagName pos end !cur =
+  if ltAddr pos end
+  then
+    let
+      !next = Var.chompInnerElm pos end (indexWord8OffAddr# pos 0#)
+    in
+    if ltAddr pos next
+    then chompTagName next end (slide cur 1#Word64)
+    else (# pos, cur #)
+  else
+    (# pos, cur #)
 
 
 {-# NOINLINE _DEBUG #-}; _DEBUG :: N.Name; _DEBUG = [N.ascii|DEBUG|]
