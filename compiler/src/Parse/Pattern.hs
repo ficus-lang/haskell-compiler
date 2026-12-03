@@ -69,7 +69,7 @@ termHelp start =
               return (A.at start end (Src.PInt (negate int)))
 
             Number.Float float ->
-              P.Parser $ \_ (P.State _ _ _ cur) _ _ cerr _ ->
+              P.cps $ \_ (P.State _ _ _ cur) _ _ cerr _ ->
                 let
                   !width = wordToWord64# (int2Word# (Utf8.size# float))
                 in
@@ -82,7 +82,7 @@ termHelp start =
               return (A.at start end (Src.PInt int))
 
             Number.Float float ->
-              P.Parser $ \_ (P.State _ _ _ cur) _ _ cerr _ ->
+              P.cps $ \_ (P.State _ _ _ cur) _ _ cerr _ ->
                 let
                   !width = wordToWord64# (int2Word# (Utf8.size# float))
                 in
@@ -104,7 +104,7 @@ termHelp start =
 -- a pattern list, as in `\\_ -> e`)
 negativeStart :: Parser E.Pattern ()
 negativeStart =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let
       !pos1 = plusAddr# pos 1#
     in
@@ -122,7 +122,7 @@ negativeStart =
 
 wildcard :: Parser E.Pattern ()
 wildcard =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if eqAddr pos end || neIndex pos 0# 0x5F#Word8 {- _ -}
     then eerr cur E.PStart
     else

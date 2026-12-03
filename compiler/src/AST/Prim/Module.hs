@@ -317,7 +317,7 @@ jsonDecodeName toErr =
       toErr (A.Position cur)
 
     parser =
-      P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+      P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
         chomper pos end
           (\p _ -> (if P.eqAddr pos p then eerr else cerr) (slide cur pos p) err)
           (\p n -> cok n (P.State p end indent (slide cur pos p)))

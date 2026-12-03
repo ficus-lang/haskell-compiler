@@ -49,7 +49,7 @@ shader start@(A.Position cur) =
 
 parseBlock :: Parser E.Expr [Char]
 parseBlock =
-  P.Parser $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
     let
       !pos6 = plusAddr# pos 6#
     in
@@ -117,7 +117,7 @@ parseGlsl cur src =
       return (foldr addInput emptyTypes (concatMap extractInputs decls))
 
     Left err ->
-      P.Parser $ \_ _ _ _ cerr _ ->
+      P.cps $ \_ _ _ _ cerr _ ->
         let
           pos = Parsec.errorPos err
           row = fromIntegral (Parsec.sourceLine   pos - 1)

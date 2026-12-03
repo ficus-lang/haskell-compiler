@@ -60,7 +60,7 @@ noLocalWhere end =
     [ do  Space.checkIndent end E.DefIndentType       -- an empty error: only selects the fallback
           A.Position cur <- getPosition
           Keyword.where_ E.DefEquals                  -- same
-          P.Parser $ \_ _ _ _ cerr _ -> cerr cur E.DefWhere
+          P.cps $ \_ _ _ _ cerr _ -> cerr cur E.DefWhere
     ]
     ()
 
@@ -72,9 +72,8 @@ chompConstraints revConstraints =
           A.Position cur <- getPosition
           -- the repeated name of the definition can be aligned with the constraints only by mistake: a line
           -- that is not a constraint is reported as one
-          (c, _) <- P.Parser $ \fpc state cok eok cerr _ ->
-            let P.Parser run = constraint in
-            run fpc state cok eok cerr (\_ _ -> cerr cur E.DeclDefConstraint)
+          (c, _) <- P.cps $ \fpc state cok eok cerr _ ->
+            P.runCps constraint fpc state cok eok cerr (\_ _ -> cerr cur E.DeclDefConstraint)
           chompConstraints (c : revConstraints)
     ]
     (reverse revConstraints)
@@ -89,7 +88,7 @@ constraint =
       A.Position hasCur <- getPosition
       has <- Var.lower N.fromAddr E.DeclDefConstraint
       if N.toChars has /= "has"
-        then P.Parser $ \_ _ _ _ cerr _ -> cerr hasCur E.DeclDefConstraint
+        then P.cps $ \_ _ _ _ cerr _ -> cerr hasCur E.DeclDefConstraint
         else return ()
       Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefConstraint
       memberStart <- getPosition

@@ -70,7 +70,7 @@ keyword =
 
 k2 :: Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k2 (W8# w1) (W8# w2) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos2 = plusAddr# pos 2# in
     if leAddr pos2 end
       && eqIndex pos 0# w1
@@ -84,7 +84,7 @@ k2 (W8# w1) (W8# w2) toError =
 
 k3 :: Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k3 (W8# w1) (W8# w2) (W8# w3) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos3 = plusAddr# pos 3# in
     if leAddr pos3 end
       && eqIndex pos 0# w1
@@ -99,7 +99,7 @@ k3 (W8# w1) (W8# w2) (W8# w3) toError =
 
 k4 :: Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k4 (W8# w1) (W8# w2) (W8# w3) (W8# w4) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos4 = plusAddr# pos 4# in
     if leAddr pos4 end
       && eqIndex pos 0# w1
@@ -115,7 +115,7 @@ k4 (W8# w1) (W8# w2) (W8# w3) (W8# w4) toError =
 
 k5 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k5 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos5 = plusAddr# pos 5# in
     if leAddr pos5 end
       && eqIndex pos 0# w1
@@ -132,7 +132,7 @@ k5 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) toError =
 
 k6 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k6 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos6 = plusAddr# pos 6# in
     if leAddr pos6 end
       && eqIndex pos 0# w1
@@ -150,7 +150,7 @@ k6 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) toError =
 
 k7 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k7 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos7 = plusAddr# pos 7# in
     if leAddr pos7 end
       && eqIndex pos 0# w1
@@ -169,7 +169,7 @@ k7 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) toError =
 
 k8 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k8 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos8 = plusAddr# pos 8# in
     if leAddr pos8 end
       && eqIndex pos 0# w1
@@ -189,7 +189,7 @@ k8 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) toErr
 
 k9 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k9 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) (W8# w9) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos9 = plusAddr# pos 9# in
     if leAddr pos9 end
       && eqIndex pos 0# w1
@@ -210,7 +210,7 @@ k9 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) (W8# 
 
 k10 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k10 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) (W8# w9) (W8# w10) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos10 = plusAddr# pos 10# in
     if leAddr pos10 end
       && eqIndex pos 0# w1
@@ -232,7 +232,7 @@ k10 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) (W8#
 
 k11 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k11 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) (W8# w9) (W8# w10) (W8# w11) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos11 = plusAddr# pos 11# in
     if leAddr pos11 end
       && eqIndex pos  0# w1
@@ -255,7 +255,7 @@ k11 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) (W8#
 
 k12 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k12 (W8# w1) (W8# w2) (W8# w3) (W8# w4) (W8# w5) (W8# w6) (W8# w7) (W8# w8) (W8# w9) (W8# w10) (W8# w11) (W8# w12) toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !pos12 = plusAddr# pos 12# in
     if leAddr pos12 end
       && eqIndex pos  0# w1

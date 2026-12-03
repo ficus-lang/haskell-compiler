@@ -4,6 +4,10 @@ UnliftedDatatypes
 module Parse.Primitives
   ( fromByteString
   , Parser(..)
+  , PStep(..)
+  , cps
+  , runCps
+  , cok, eok, cerr, eerr
   , State(..)
   , Indent
   --
@@ -50,17 +54,77 @@ import qualified Reporting.Annotation as A
 -- PARSER
 
 
+-- T5-A1: a first order step type (rank 1, so it can be translated to Ficus).
+-- The parser stays in IO: names and strings are copied out of the buffer.
+
+
 newtype Parser x a =
-  Parser (
-    forall b.
-      ForeignPtrContents
-      -> State
-      -> (a -> State -> IO b)               -- consumed ok
-      -> (a -> State -> IO b)               -- empty ok
-      -> (Cursor -> (Cursor -> x) -> IO b)  -- consumed err
-      -> (Cursor -> (Cursor -> x) -> IO b)  -- empty err
-      -> IO b
-  )
+  Parser (ForeignPtrContents -> State -> IO (PStep x a))
+
+
+data PStep x a
+  = Cok a State                  -- consumed ok
+  | Eok a State                  -- empty ok
+  | Cerr Cursor (Cursor -> x)    -- consumed err
+  | Eerr Cursor (Cursor -> x)    -- empty err
+
+
+{-# INLINE cok #-}
+cok :: a -> State -> IO (PStep x a)
+cok a s =
+  return (Cok a s)
+
+
+{-# INLINE eok #-}
+eok :: a -> State -> IO (PStep x a)
+eok a s =
+  return (Eok a s)
+
+
+{-# INLINE cerr #-}
+cerr :: Cursor -> (Cursor -> x) -> IO (PStep x a)
+cerr cur toError =
+  return (Cerr cur toError)
+
+
+{-# INLINE eerr #-}
+eerr :: Cursor -> (Cursor -> x) -> IO (PStep x a)
+eerr cur toError =
+  return (Eerr cur toError)
+
+
+{-# INLINE cps #-}
+cps
+  :: (forall b.
+        ForeignPtrContents
+        -> State
+        -> (a -> State -> IO b)
+        -> (a -> State -> IO b)
+        -> (Cursor -> (Cursor -> x) -> IO b)
+        -> (Cursor -> (Cursor -> x) -> IO b)
+        -> IO b)
+  -> Parser x a
+cps k =
+  Parser $ \fpc state -> k fpc state cok eok cerr eerr
+
+
+{-# INLINE runCps #-}
+runCps
+  :: Parser x a
+  -> ForeignPtrContents
+  -> State
+  -> (a -> State -> IO b)
+  -> (a -> State -> IO b)
+  -> (Cursor -> (Cursor -> x) -> IO b)
+  -> (Cursor -> (Cursor -> x) -> IO b)
+  -> IO b
+runCps (Parser parser) fpc state k1 k2 k3 k4 =
+  do  step_ <- parser fpc state
+      case step_ of
+        Cok a s -> k1 a s
+        Eok a s -> k2 a s
+        Cerr c t -> k3 c t
+        Eerr c t -> k4 c t
 
 
 type State :: UnliftedType
@@ -127,12 +191,13 @@ distanceToIndent indent cur =
 instance Functor (Parser x) where
   {-# INLINE fmap #-}
   fmap f (Parser parser) =
-    Parser $ \fpc state cok eok cerr eerr ->
-      let
-        cok' a s = cok (f a) s
-        eok' a s = eok (f a) s
-      in
-      parser fpc state cok' eok' cerr eerr
+    Parser $ \fpc state ->
+      do  result <- parser fpc state
+          case result of
+            Cok a s -> cok (f a) s
+            Eok a s -> eok (f a) s
+            Cerr c t -> cerr c t
+            Eerr c t -> eerr c t
 
 
 
@@ -142,27 +207,32 @@ instance Functor (Parser x) where
 instance Applicative.Applicative (Parser x) where
   {-# INLINE pure #-}
   pure value =
-    Parser $ \_ state _ eok _ _ ->
+    Parser $ \_ state ->
       eok value state
 
   {-# INLINE (<*>) #-}
   (<*>) (Parser parserFunc) (Parser parserArg) =
-    Parser $ \fpc state cok eok cerr eerr ->
-      let
-        cokF func s1 =
-          let
-            cokA arg s2 = cok (func arg) s2
-          in
-          parserArg fpc s1 cokA cokA cerr cerr
+    Parser $ \fpc state ->
+      do  result <- parserFunc fpc state
+          case result of
+            Cok func s1 ->
+              do  result2 <- parserArg fpc s1
+                  case result2 of
+                    Cok arg s2 -> cok (func arg) s2
+                    Eok arg s2 -> cok (func arg) s2
+                    Cerr c t -> cerr c t
+                    Eerr c t -> cerr c t
 
-        eokF func s1 =
-          let
-            cokA arg s2 = cok (func arg) s2
-            eokA arg s2 = eok (func arg) s2
-          in
-          parserArg fpc s1 cokA eokA cerr eerr
-      in
-      parserFunc fpc state cokF eokF cerr eerr
+            Eok func s1 ->
+              do  result2 <- parserArg fpc s1
+                  case result2 of
+                    Cok arg s2 -> cok (func arg) s2
+                    Eok arg s2 -> eok (func arg) s2
+                    Cerr c t -> cerr c t
+                    Eerr c t -> eerr c t
+
+            Cerr c t -> cerr c t
+            Eerr c t -> eerr c t
 
 
 
@@ -172,25 +242,18 @@ instance Applicative.Applicative (Parser x) where
 {-# INLINE oneOf #-}
 oneOf :: (Cursor -> x) -> [Parser x a] -> Parser x a
 oneOf toError parsers =
-  Parser $ \fpc state cok eok cerr eerr ->
-    oneOfHelp fpc state cok eok cerr eerr toError parsers
+  Parser $ \fpc state ->
+    oneOfHelp fpc state toError parsers
 
 
-oneOfHelp
-  :: ForeignPtrContents
-  -> State
-  -> (a -> State -> IO b)
-  -> (a -> State -> IO b)
-  -> (Cursor -> (Cursor -> x) -> IO b)
-  -> (Cursor -> (Cursor -> x) -> IO b)
-  -> (Cursor -> x)
-  -> [Parser x a]
-  -> IO b
-oneOfHelp fpc state cok eok cerr eerr toError parsers =
+oneOfHelp :: ForeignPtrContents -> State -> (Cursor -> x) -> [Parser x a] -> IO (PStep x a)
+oneOfHelp fpc state toError parsers =
   case parsers of
     Parser parser : parsers' ->
-      parser fpc state cok eok cerr
-        (\_ _ -> oneOfHelp fpc state cok eok cerr eerr toError parsers')
+      do  result <- parser fpc state
+          case result of
+            Eerr _ _ -> oneOfHelp fpc state toError parsers'
+            _ -> return result
 
     [] ->
       let
@@ -206,27 +269,21 @@ oneOfHelp fpc state cok eok cerr eerr toError parsers =
 {-# INLINE oneOfWithFallback #-}
 oneOfWithFallback :: [Parser x a] -> a -> Parser x a -- PERF is this function okay? Worried about allocation/laziness with fallback values.
 oneOfWithFallback parsers fallback =
-  Parser $ \fpc state cok eok cerr _ ->
-    oowfHelp fpc state cok eok cerr parsers fallback
+  Parser $ \fpc state ->
+    oowfHelp fpc state parsers fallback
 
 
-oowfHelp
-  :: ForeignPtrContents
-  -> State
-  -> (a -> State -> IO b)
-  -> (a -> State -> IO b)
-  -> (Cursor -> (Cursor -> x) -> IO b)
-  -> [Parser x a]
-  -> a
-  -> IO b
-oowfHelp fpc state cok eok cerr parsers fallback =
+oowfHelp :: ForeignPtrContents -> State -> [Parser x a] -> a -> IO (PStep x a)
+oowfHelp fpc state parsers fallback =
   case parsers of
     [] ->
       eok fallback state
 
     Parser parser : parsers' ->
-      parser fpc state cok eok cerr
-        (\_ _ -> oowfHelp fpc state cok eok cerr parsers' fallback)
+      do  result <- parser fpc state
+          case result of
+            Eerr _ _ -> oowfHelp fpc state parsers' fallback
+            _ -> return result
 
 
 
@@ -236,17 +293,24 @@ oowfHelp fpc state cok eok cerr parsers fallback =
 instance Monad (Parser x) where
   {-# INLINE (>>=) #-}
   (Parser parserA) >>= callback =
-    Parser $ \fpc state cok eok cerr eerr ->
-      let
-        cok' a s =
-          case callback a of
-            Parser parserB -> parserB fpc s cok cok cerr cerr
+    Parser $ \fpc state ->
+      do  result <- parserA fpc state
+          case result of
+            Cok a s ->
+              case callback a of
+                Parser parserB ->
+                  do  result2 <- parserB fpc s
+                      case result2 of
+                        Eok b s2 -> cok b s2
+                        Eerr c t -> cerr c t
+                        _ -> return result2
 
-        eok' a s =
-          case callback a of
-            Parser parserB -> parserB fpc s cok eok cerr eerr
-      in
-      parserA fpc state cok' eok' cerr eerr
+            Eok a s ->
+              case callback a of
+                Parser parserB -> parserB fpc s
+
+            Cerr c t -> cerr c t
+            Eerr c t -> eerr c t
 
 
 
@@ -255,11 +319,20 @@ instance Monad (Parser x) where
 
 fromByteString :: Parser x a -> (Cursor -> x) -> B.ByteString -> IO (Either x a)
 fromByteString (Parser parser) toBadEnd (B.BS (ForeignPtr pos fpc) (I# len)) =
-  do  !result <- parser fpc state toOk' toOk' toErr toErr
+  do  !result <- finish toBadEnd =<< parser fpc state
       Bytes.touch fpc result
   where
     state = State pos (plusAddr# pos len) 0#Word32 0#Word64
-    toOk' = toOk toBadEnd
+
+
+{-# INLINE finish #-}
+finish :: (Cursor -> x) -> PStep x a -> IO (Either x a)
+finish toBadEnd result =
+  case result of
+    Cok a s -> toOk toBadEnd a s
+    Eok a s -> toOk toBadEnd a s
+    Cerr c t -> toErr c t
+    Eerr c t -> toErr c t
 
 
 toOk :: (Cursor -> x) -> a -> State -> IO (Either x a)
@@ -289,11 +362,10 @@ data Snippet =
 
 fromSnippet :: Parser x a -> (Cursor -> x) -> Snippet -> IO (Either x a)
 fromSnippet (Parser parser) toBadEnd (Snippet fpc pos end cur) =
-  do  !result <- parser fpc state toOk' toOk' toErr toErr
+  do  !result <- finish toBadEnd =<< parser fpc state
       Bytes.touch fpc result
   where
     state = State pos end 0#Word32 cur
-    toOk' = toOk toBadEnd
 
 
 
@@ -303,33 +375,35 @@ fromSnippet (Parser parser) toBadEnd (Snippet fpc pos end cur) =
 {-# INLINE getPosition #-}
 getPosition :: Parser x A.Position
 getPosition =
-  Parser $ \_ state@(State _ _ _ cur) _ eok _ _ ->
+  Parser $ \_ state@(State _ _ _ cur) ->
     eok (A.Position cur) state
 
 
 getRegion :: Parser x () -> Parser x A.Region
 getRegion (Parser parser) =
-  Parser $ \fpc state@(State _ _ _ start) cok eok cerr eerr ->
-    let
-      cok' () s@(State _ _ _ end) = cok (A.Region start end) s
-      eok' () s@(State _ _ _ end) = eok (A.Region start end) s
-    in
-    parser fpc state cok' eok' cerr eerr
+  Parser $ \fpc state@(State _ _ _ start) ->
+    do  result <- parser fpc state
+        case result of
+          Cok () s@(State _ _ _ end) -> cok (A.Region start end) s
+          Eok () s@(State _ _ _ end) -> eok (A.Region start end) s
+          Cerr c t -> cerr c t
+          Eerr c t -> eerr c t
 
 
 addLocation :: Parser x a -> Parser x (A.Located a)
 addLocation (Parser parser) =
-  Parser $ \fpc state@(State _ _ _ start) cok eok cerr eerr ->
-    let
-      cok' a s@(State _ _ _ end) = cok (A.At (A.Region start end) a) s
-      eok' a s@(State _ _ _ end) = eok (A.At (A.Region start end) a) s
-    in
-    parser fpc state cok' eok' cerr eerr
+  Parser $ \fpc state@(State _ _ _ start) ->
+    do  result <- parser fpc state
+        case result of
+          Cok a s@(State _ _ _ end) -> cok (A.At (A.Region start end) a) s
+          Eok a s@(State _ _ _ end) -> eok (A.At (A.Region start end) a) s
+          Cerr c t -> cerr c t
+          Eerr c t -> eerr c t
 
 
 addEnd :: A.Position -> a -> Parser x (A.Located a)
 addEnd start value =
-  Parser $ \_ state@(State _ _ _ cur) _ eok _ _ ->
+  Parser $ \_ state@(State _ _ _ cur) ->
     eok (A.at start (A.Position cur) value) state
 
 
@@ -339,22 +413,25 @@ addEnd start value =
 
 withIndent :: Parser x a -> Parser x a
 withIndent (Parser parser) =
-  Parser $ \fpc (State pos end oldIndent cur) cok eok cerr eerr ->
-    let
-      cok' a (State p e _ c) = cok a (State p e oldIndent c)
-      eok' a (State p e _ c) = eok a (State p e oldIndent c)
-    in
-    parser fpc (State pos end (toIndent cur) cur) cok' eok' cerr eerr
+  Parser $ \fpc (State pos end oldIndent cur) ->
+    do  result <- parser fpc (State pos end (toIndent cur) cur)
+        restoreIndent oldIndent result
 
 
 withBacksetIndent :: Word32 -> Parser x a -> Parser x a
 withBacksetIndent (W32# backset) (Parser parser) =
-  Parser $ \fpc (State pos end oldIndent cur) cok eok cerr eerr ->
-    let
-      cok' a (State p e _ c) = cok a (State p e oldIndent c)
-      eok' a (State p e _ c) = eok a (State p e oldIndent c)
-    in
-    parser fpc (State pos end (subWord32# (toIndent cur) backset) cur) cok' eok' cerr eerr
+  Parser $ \fpc (State pos end oldIndent cur) ->
+    do  result <- parser fpc (State pos end (subWord32# (toIndent cur) backset) cur)
+        restoreIndent oldIndent result
+
+
+{-# INLINE restoreIndent #-}
+restoreIndent :: Indent -> PStep x a -> IO (PStep x a)
+restoreIndent indent result =
+  case result of
+    Cok a (State p e _ c) -> cok a (State p e indent c)
+    Eok a (State p e _ c) -> eok a (State p e indent c)
+    _ -> return result
 
 
 toIndent :: Cursor -> Indent
@@ -368,20 +445,38 @@ toIndent cur =
 
 inContext :: (x -> Cursor -> y) -> Parser y start -> Parser x a -> Parser y a
 inContext addContext (Parser parserStart) (Parser parserA) =
-  Parser $ \fpc state@(State _ _ _ cur) cok eok cerr eerr ->
-    let
-      cokS _ s = parserA fpc s cok cok (\c tx -> cerr cur (addContext (tx c))) (\c tx -> cerr cur (addContext (tx c)))
-      eokS _ s = parserA fpc s cok eok (\c tx -> cerr cur (addContext (tx c))) (\c tx -> eerr cur (addContext (tx c)))
-    in
-    parserStart fpc state cokS eokS cerr eerr
+  Parser $ \fpc state@(State _ _ _ cur) ->
+    do  resultS <- parserStart fpc state
+        case resultS of
+          Cok _ s ->
+            do  result <- parserA fpc s
+                case result of
+                  Cok a s2 -> cok a s2
+                  Eok a s2 -> cok a s2
+                  Cerr c tx -> cerr cur (addContext (tx c))
+                  Eerr c tx -> cerr cur (addContext (tx c))
+
+          Eok _ s ->
+            do  result <- parserA fpc s
+                case result of
+                  Cok a s2 -> cok a s2
+                  Eok a s2 -> eok a s2
+                  Cerr c tx -> cerr cur (addContext (tx c))
+                  Eerr c tx -> eerr cur (addContext (tx c))
+
+          Cerr c t -> cerr c t
+          Eerr c t -> eerr c t
 
 
 specialize :: (x -> Cursor -> y) -> Parser x a -> Parser y a
 specialize addContext (Parser parser) =
-  Parser $ \fpc state@(State _ _ _ cur) cok eok cerr eerr ->
-    parser fpc state cok eok
-      (\c tx -> cerr cur (addContext (tx c)))
-      (\c tx -> eerr cur (addContext (tx c)))
+  Parser $ \fpc state@(State _ _ _ cur) ->
+    do  result <- parser fpc state
+        case result of
+          Cok a s -> cok a s
+          Eok a s -> eok a s
+          Cerr c tx -> cerr cur (addContext (tx c))
+          Eerr c tx -> eerr cur (addContext (tx c))
 
 
 
@@ -390,7 +485,7 @@ specialize addContext (Parser parser) =
 
 word1 :: Word8# -> (Cursor -> x) -> Parser x ()
 word1 word toError =
-  Parser $ \_ (State pos end indent cur) cok _ _ eerr ->
+  Parser $ \_ (State pos end indent cur) ->
     if ltAddr pos end && eqIndex pos 0# word then
       let !newState = State (plusAddr# pos 1#) end indent (slide cur 1#Word64) in
       cok () newState
@@ -400,7 +495,7 @@ word1 word toError =
 
 word2 :: Word8# -> Word8# -> (Cursor -> x) -> Parser x ()
 word2 w1 w2 toError =
-  Parser $ \_ (State pos end indent cur) cok _ _ eerr ->
+  Parser $ \_ (State pos end indent cur) ->
     if ltAddrOff pos 1# end && eqIndex pos 0# w1 && eqIndex pos 1# w2 then
       let !newState = State (plusAddr# pos 2#) end indent (slide cur 2#Word64) in
       cok () newState

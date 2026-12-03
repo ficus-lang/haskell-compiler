@@ -35,7 +35,7 @@ data Number
 
 number :: (Cursor -> x) -> (E.Number -> Cursor -> x) -> Parser x Number
 number toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if notLtAddr pos end then
       eerr cur toExpectation
 

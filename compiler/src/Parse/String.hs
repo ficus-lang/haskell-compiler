@@ -33,7 +33,7 @@ import qualified Reporting.Error.Syntax as E
 
 character :: (Cursor -> x) -> (E.Char -> Cursor -> x) -> Parser x Char
 character toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if notLtAddr pos end || neIndex pos 0# 0x27#Word8 {-'-} then
       eerr cur toExpectation
 
@@ -118,7 +118,7 @@ placeholder =
 
 string :: (Cursor -> x) -> (E.String -> Cursor -> x) -> Parser x ES.String
 string toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if isDoubleQuote pos end then
       let
         !pos1 = plusAddr# pos 1#

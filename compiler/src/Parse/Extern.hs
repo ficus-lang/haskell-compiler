@@ -53,7 +53,7 @@ externDecl maybeDocs start =
 -- (1); FFI-e2: `extern task async "symbol"` the asynchronous one (2); 0 is a pure extern.
 symbolPart :: Parser E.Extern (Int, String, A.Region)
 symbolPart =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     let
       avail = I# (minusAddr# end pos)
       byteAt (I# i) = W8# (indexWord8OffAddr# pos i)

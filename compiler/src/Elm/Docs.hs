@@ -409,7 +409,7 @@ chompOperator =
 --
 chompUntilDocs :: Parser Bool
 chompUntilDocs =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ _ ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ _ ->
     let
       !(# isDocs, newPos, newCur #) = untilDocs pos end cur
       !newState = P.State newPos end indent newCur

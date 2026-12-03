@@ -634,7 +634,7 @@ pArrayHelp !len revEntries =
 
 pString :: (Cursor -> ParseError) -> Parser P.Snippet
 pString start =
-  P.Parser $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
     if P.ltAddr pos end && P.eqIndex pos 0# 0x22#Word8 {-"-} then
 
       let
@@ -729,7 +729,7 @@ isHex w =
 
 spaces :: Parser ()
 spaces =
-  P.Parser $ \_ state@(P.State pos end indent cur) cok eok _ _ ->
+  P.cps $ \_ state@(P.State pos end indent cur) cok eok _ _ ->
     let
       !(# newPos, newCur #) =
         eatSpaces pos end cur
@@ -765,7 +765,7 @@ eatSpaces pos end cur =
 
 pInt :: Parser AST_
 pInt =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if P.notLtAddr pos end then
       eerr cur Start
 

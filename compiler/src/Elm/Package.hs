@@ -286,7 +286,7 @@ parser =
 
 parseName :: (Word8# -> Bool) -> (Word8# -> Bool) -> P.Parser A.Position S.String
 parseName isGoodStart isGoodInner =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if P.notLtAddr pos end then
       eerr cur A.Position
     else

@@ -371,7 +371,7 @@ headerKeyDecoder =
 
 boundParser :: Int# -> x -> P.Parser x Json.String
 boundParser bound tooLong =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr _ ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr _ ->
     let
       len = minusAddr# end pos
       newCur = P.slide cur (wordToWord64# (int2Word# len))

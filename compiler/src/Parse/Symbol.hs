@@ -32,7 +32,7 @@ data BadOperator
 
 operator :: (Cursor -> x) -> (BadOperator -> Cursor -> x) -> Parser x Op.Name
 operator toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     if ltAddr pos end
     then
       let

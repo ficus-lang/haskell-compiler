@@ -186,7 +186,7 @@ parser =
 
 numberParser :: P.Parser A.Position Word32
 numberParser =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     if P.notLtAddr pos end then
       eerr cur A.Position
     else

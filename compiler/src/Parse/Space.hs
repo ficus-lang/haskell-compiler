@@ -38,7 +38,7 @@ type Parser x a =
 
 chomp :: (E.Space -> Cursor -> x) -> P.Parser x ()
 chomp toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr _ ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr _ ->
     let
       !(# status, newPos, newCur #) = eatSpaces pos end cur
     in
@@ -60,7 +60,7 @@ chomp toError =
 
 checkIndent :: A.Position -> (Cursor -> x) -> P.Parser x ()
 checkIndent (A.Position endCur) toError =
-  P.Parser $ \_ state@(P.State _ _ indent cur) _ eok _ eerr ->
+  P.cps $ \_ state@(P.State _ _ indent cur) _ eok _ eerr ->
     if P.isIndented indent cur
     then eok () state
     else eerr endCur toError
@@ -68,7 +68,7 @@ checkIndent (A.Position endCur) toError =
 
 checkAligned :: (Indent -> Cursor -> x) -> P.Parser x ()
 checkAligned toError =
-  P.Parser $ \_ state@(P.State _ _ indent cur) _ eok _ eerr ->
+  P.cps $ \_ state@(P.State _ _ indent cur) _ eok _ eerr ->
     if P.isAligned indent cur
     then eok () state
     else eerr cur (toError indent)
@@ -76,7 +76,7 @@ checkAligned toError =
 
 checkFreshLine :: (Cursor -> x) -> P.Parser x ()
 checkFreshLine toError =
-  P.Parser $ \_ state@(P.State _ _ _ cur) _ eok _ eerr ->
+  P.cps $ \_ state@(P.State _ _ _ cur) _ eok _ eerr ->
     if P.isLineStart cur
     then eok () state
     else eerr cur toError
@@ -88,7 +88,7 @@ checkFreshLine toError =
 
 chompAndCheckIndent :: (E.Space -> Cursor -> x) -> (Cursor -> x) -> P.Parser x ()
 chompAndCheckIndent toSpaceError toIndentError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr _ ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr _ ->
     let
       !(# status, newPos, newCur #) = eatSpaces pos end cur
     in
@@ -241,7 +241,7 @@ eatMultiCommentHelp pos end cur openComments =
 
 docComment :: (Cursor -> x) -> (E.Space -> Cursor -> x) -> P.Parser x Src.Comment
 docComment toExpectation toSpaceError =
-  P.Parser $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
     let
       !pos3 = plusAddr# pos 3#
     in

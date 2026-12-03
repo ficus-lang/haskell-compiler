@@ -125,11 +125,11 @@ ignoreError _ _ =
 
 parseChunks :: VarTable -> Enums -> Fields -> Parser () [Chunk]
 parseChunks vtable enums fields =
-  P.Parser $ \fpc (P.State pos end indent cur) cok _ cerr _ ->
+  P.cps $ \fpc (P.State pos end indent cur) k_cok _ k_cerr _ ->
     do  !(Answer chunks newPos newCur) <- chompChunks vtable enums fields fpc pos end cur pos []
         if eqAddr newPos end
-          then cok chunks (P.State newPos end indent newCur)
-          else cerr cur toError
+          then k_cok chunks (P.State newPos end indent newCur)
+          else k_cerr cur toError
 
 
 data Answer = Answer [Chunk] Addr# Cursor

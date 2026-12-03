@@ -42,7 +42,7 @@ import qualified Parse.ElmStrict as ElmStrict
 
 upper :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x name
 upper fromAddr toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !(# newPos, newCur #) = chompUpperVar pos end cur in
     if eqAddr pos newPos then
       eerr cur toError
@@ -58,7 +58,7 @@ upper fromAddr toError =
 
 lower :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x name
 lower fromAddr toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !(# newPos, newCur #) = chompLowerVar pos end cur in
     if eqAddr pos newPos then
       eerr cur toError
@@ -79,7 +79,7 @@ lower fromAddr toError =
 
 moduleName :: (Cursor -> x) -> Parser x Module.Name
 moduleName toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
     let
       !(# pos1, cur1 #) = chompUpperVar pos end cur
     in
@@ -132,7 +132,7 @@ data Upper name
 
 foreignUpper :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x (Upper name)
 foreignUpper fromAddr toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     let !(# upperStart, upperEnd, newCur #) = foreignUpperHelp pos end cur in
     if eqAddr upperStart upperEnd
     then eerr newCur toError
@@ -163,7 +163,7 @@ foreignUpperHelp pos end cur
 
 foreignAlpha :: (Cursor -> x) -> Parser x Src.Expr_
 foreignAlpha toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
     do
     refused <- refusedUnderscore pos end      -- (fix/elm-strict)
     let
