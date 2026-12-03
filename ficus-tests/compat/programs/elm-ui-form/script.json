@@ -1,0 +1,7 @@
+{"until": 800, "events": [
+ [100,"click","[role=\"radio\"]",{"class":"MouseEvent"}],
+ [200,"input","input[type=\"text\"]",{"set":{"value":"abc"},"class":"InputEvent"}],
+ [300,"input","input[type=\"password\"]",{"set":{"value":"pw"},"class":"InputEvent"}],
+ [400,"input","textarea",{"set":{"value":"hello"},"class":"InputEvent"}],
+ [500,"click","[role=\"checkbox\"]",{"class":"MouseEvent"}]
+]}

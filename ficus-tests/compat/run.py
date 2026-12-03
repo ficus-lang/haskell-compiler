@@ -9,7 +9,9 @@ index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
   - native: the .fic project, `make --output=out/prog`: it builds; a worker prints Elm's console lines, a static view prints Elm's
     DOM; a browser program is built only (no page natively).
 Cases with a module in `deny` must give Elm's MODULE NOT FOUND report in a .fic project (C1: Parser.Advanced of elm/parser 1.0.0).
-The programs are copies: ellie-graphicsvg is the project owner's own Ellie program, graphicsvg-tick is
+The programs are copies (RP5 added elm-ui-form: examples/app/Form.elm of mdgriffith/elm-ui with its src/ modules; markdown:
+examples/src/ElmUi.elm and SimpleHtml.elm of dillonkearns/elm-markdown with its src/ modules; visualization-bar:
+examples/app/BarChart.elm of gampleman/elm-visualization with the modules of its src/ that it imports): ellie-graphicsvg is the project owner's own Ellie program, graphicsvg-tick is
 src/Tests/TransformationTests.elm of MacCASOutreach/graphicsvg 9.0.0, visualization-pie is examples/app/PieChart.elm of
 gampleman/elm-visualization with the modules of its src/ that it imports, elmui-table is examples/app/Table.elm of
 mdgriffith/elm-ui 1.1.8; each LICENSE is next to the sources it covers.
@@ -29,11 +31,17 @@ CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p"
 CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit": ("worker", "src"), "polysort": ("worker", "src"),
          "static": ("static", "src"), "staticeq": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
 
-# programs that build to the WASM page and natively: (kind, project directory below programs/NAME, entry)
+# programs that build to the WASM page and natively: (kind, project directory below programs/NAME, entry), or
+# (kind, project directory, entry, programs/ directory, script file or None) when several share a directory or the script differs
 PROGRAMS = {"ellie-graphicsvg": ("browser", ".", "src/Main"),                  # A: GraphicSVG gameApp
             "graphicsvg-tick": ("browser", ".", "src/Main"),                   # A: GraphicSVG appWithTick
             "visualization-pie": ("browser", "examples", "app/PieChart"),      # C2
-            "elmui-table": ("static", ".", "src/Table")}                       # static `main : Html msg`, msg keyed exactly
+            "elmui-table": ("static", ".", "src/Table"),                       # static `main : Html msg`, msg keyed exactly
+            # RP5 (row polymorphism slice 5: record patterns on extensible records)
+            "elm-ui-form": ("browser", "examples", "app/Form"),                                         # mdgriffith/elm-ui examples/app/Form.elm
+            "markdown-elmui": ("static", "examples", "src/ElmUi", "markdown", None),                     # dillonkearns/elm-markdown examples
+            "markdown-simplehtml": ("browser", "examples", "src/SimpleHtml", "markdown", "script-simplehtml.json"),
+            "visualization-bar": ("static", "examples", "app/BarChart", "visualization-bar", None)}     # gampleman/elm-visualization
 
 DENY = {"parser100": "Parser.Advanced"}
 
@@ -125,9 +133,11 @@ def main():
             if not os.path.isdir(d): continue
             s = os.path.join(d, "script.json")
             jobs.append((n, kind, d, ".", "Main" if sub == "." else sub + "/Main", s if os.path.exists(s) else None, home))
-        for n, (kind, sub, entry) in PROGRAMS.items():
-            d = os.path.join(HERE, "programs", n)
-            jobs.append((n, kind, d, sub, entry, os.path.join(d, "script.json"), home))
+        for n, spec in PROGRAMS.items():
+            kind, sub, entry = spec[:3]
+            pdir, sname = spec[3:] if len(spec) == 5 else (n, "script.json")
+            d = os.path.join(HERE, "programs", pdir)
+            jobs.append((n, kind, d, sub, entry, os.path.join(d, sname) if sname else None, home))
         failed = total = 0
         for n, kind, tree, sub, entry, script, h in jobs:
             if want and n not in want: continue

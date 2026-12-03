@@ -20,7 +20,7 @@ module Ficus.Mono.Spec
 --   number, comparable, compappend, equatable / printed (marks)  -> the exact type (ByType)
 --   appendable                                                    -> string or list of an element class (ByApp)
 --   any other                                                     -> the class of the instance (ByClass)
---   row                                                           -> not yet (slice 5)
+--   row (also a custom type's row parameter: RP5)                 -> the layout of the use's fields (ByLayout)
 --
 -- Local functions are lifted: each (definition, owner clone, key) is a clone of its own; the captured
 -- variables are found by `Generate.C`. Kernel callees (Ficus.Mono.Kernel) stay `MKernel`.
@@ -63,7 +63,7 @@ import qualified Elm.Float as EF
 import qualified Elm.String as ES
 import qualified Ficus.Mono.PortDesc as PortDesc
 import Ficus.Mono.Class
-import Ficus.Mono.RowShape (substShape)
+import Ficus.Mono.RowShape (rowParams, substShape)
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel
 import Ficus.Mono.Effects (Manager(..), effectClassOf, leafKernelId, managerKernelId, mapKernelKind, noStepper, portKernelId)
@@ -1219,7 +1219,7 @@ mtypeOf env t =
     TPair a b -> (\x y -> TyTuple [x, y]) <$> go a <*> go b
     TTriple a b c -> (\x y z -> TyTuple [x, y, z]) <$> go a <*> go b <*> go c
     TRecord fields Nothing -> TyRecord <$> mapM (\(k, v) -> (,) (N.toChars k) <$> go v) (Map.toList fields)
-    TRecord _ (Just _) -> Left "an extensible record in an exact type (row variables: slice 5)"
+    TRecord _ (Just _) -> Left "an extensible record in an exact type (a row is keyed by its layout, not by an exact type)"
     TVar n k _ ->
       case Map.lookup n env of
         Just (ByType m) -> Right m
@@ -1255,15 +1255,20 @@ keyFor :: SEnv -> String -> TType -> Subst -> (String -> Bool) -> SM Key
 keyFor se cid scheme subst isOuter =
   do  marks <- gets sMarks
       enums <- gets sEnums
+      unions <- gets sUnions
       let kinds = kindList scheme
       let env = seEnv se
       let dead n = not (Map.member n env)
+      let viaUnion = unionRowVars unions scheme
       parts <- forM [ (n, i) | (n, i) <- canonVars scheme, not (isOuter n) ] $ \(n, i) ->
         do  let kind = if i < length kinds then kinds !! i else "any"
             let t = maybe (defaultKind KAny) (applyDefault dead) (Map.lookup n subst)
             let marked = not (Set.null (Marks.marksOf marks cid i)) || forcedExact cid i
             case () of
-              _ | kind == "row" ->
+              -- (RP5) a row that is a parameter of a custom type (`getX : T r -> Int`, `type T r = T { r | x : Int }`) is keyed by
+              -- its layout when the use gives one, so that `r.x`, `{ r | x = .. }` and `{ x }` in the body find their slots
+              _ | kind == "any", Set.member n viaUnion, not marked, Just fl <- rowFieldsT enums env t -> return (ByLayout fl)
+                | kind == "row" ->
                     case rowFieldsT enums env t of
                       Just fl -> return (ByLayout fl)
                       Nothing -> report ("cannot key the row variable v" ++ show i ++ " of " ++ cid) >> return (ByLayout [])
@@ -1280,6 +1285,25 @@ keyFor se cid scheme subst isOuter =
                           _ -> return (ByApp (appClassOf enums env t))
                 | otherwise -> return (ByClass (boxed (classOfT enums env t)))
       return (Key parts)
+
+
+-- (RP5) the variables of a scheme that stand at a row parameter of a custom type (RowShape.rowParams)
+unionRowVars :: Map.Map String UnionShape -> TType -> Set.Set String
+unionRowVars unions t =
+  case t of
+    TCon h n args ->
+      let tid = moduleChars h ++ "." ++ N.toChars (T.nameToName n)
+          rows = rowParams unions tid
+          here = Set.fromList [ v | (j, a) <- zip [0 ..] args, Set.member j rows, TVar v _ _ <- [strip a] ]
+      in Set.unions (here : map go args)
+    TFun a b -> Set.union (go a) (go b)
+    TPair a b -> Set.union (go a) (go b)
+    TTriple a b c -> Set.unions [go a, go b, go c]
+    TRecord fields ext -> Set.unions (maybe Set.empty go ext : map go (Map.elems fields))
+    TAlias _ _ _ real -> go real
+    _ -> Set.empty
+  where
+    go = unionRowVars unions
 
 
 -- EXPRESSIONS
@@ -1415,7 +1439,7 @@ specExpr se (A.At region e) =
                   let rec = MExpr cls (MRecord (map field (zip [0 ..] (zip names fcs))))
                   -- every field replaced: the old record is only evaluated (it may have an effect)
                   return (if length news == length names then MExpr cls (MSeq r'' rec) else MExpr (mRep r'') (MLetVal tmp r'' rec))
-            _ -> unsupported "a record update on an extensible record (row polymorphism: slice 5)" region
+            _ -> unsupported "a record update on an extensible record whose row has no layout here (the row variable is not keyed by the fields of a use)" region
     Can.Access (A.At _ (Can.VarLocal n)) (A.At _ fld)
       | Just v <- BrowserFx.visibilityField (seDid se) (N.toChars n) (N.toChars fld) -> return (MExpr CRef (MLit (LString v)))
     Can.Access r@(A.At rregion r') (A.At _ fld) ->
@@ -1427,7 +1451,7 @@ specExpr se (A.At region e) =
                 Nothing -> Nothing
           case fields >>= \fs -> lookup (N.toChars fld) (zip fs [0 :: Int ..]) of
             Just i -> return (MExpr cls (MAccess r'' (N.toChars fld) i))
-            Nothing -> unsupported "a field access on an extensible record (row polymorphism: slice 5)" region
+            Nothing -> unsupported "a field access on an extensible record whose row has no layout here (the row variable is not keyed by the fields of a use)" region
     Can.Case scrut branches ->
       do  cls <- exprClass se region e
           s' <- specExpr se scrut
@@ -1480,6 +1504,15 @@ specExpr se (A.At region e) =
     _ -> unsupported ("expression " ++ Recorder.exprKind e) region
 
 
+-- (RP5) the fields an extensible record type writes (its own and those of record rows), not those of a row variable
+ownFields :: TType -> Map.Map N.Name TType
+ownFields t =
+  case strip t of
+    TRecord fs (Just ext) -> Map.union fs (ownFields ext)
+    TRecord fs Nothing -> fs
+    _ -> Map.empty
+
+
 -- a pattern with the classes of its parts
 -- the result classes of kernel functions whose result type the recorder cannot give when the kernel is called directly in a package
 -- body (`let (a, b, c) = Elm.Kernel.Parser.findSubString ...`: the pattern variables are generalized variables there)
@@ -1520,12 +1553,23 @@ specPat se pat@(A.At region p) =
         Can.PRecord names ->
           do  let t = Map.lookup (Recorder.patKey region p) (_nodes (_typed (seCtx se)))
               -- E2: through aliases (`onEffects router subs {processes}` on `State msg`, elm/time's manager)
+              enums <- gets sEnums
               case fmap strip t of
                 Just (TRecord fs Nothing) ->
                   do  fields <- forM (zip [0 :: Int ..] (Map.toList fs)) $ \(i, (k, ft)) ->
                         if k `elem` names then (\c -> [(i, N.toChars k, c)]) <$> classOfTy se (applyDefault (\v -> not (Map.member v (seEnv se))) ft) else return []
                       mk (PRecord (concat fields))
-                _ -> report ("a record pattern on an extensible record (row polymorphism: slice 5) at " ++ regionText region) >> mk PWild
+                -- (RP5) `{ top, left }` on `{ a | top : Int, left : Int }`: the slots are those of the layout the row has in the key
+                Just rt@(TRecord _ (Just _))
+                  | Just layout <- rowFieldsT enums (seEnv se) rt
+                  , own <- ownFields rt
+                  , all (\k -> Map.member k own) names ->
+                      do  fields <- forM names $ \k ->
+                            case lookup (N.toChars k) (zip (map fst layout) [0 :: Int ..]) of
+                              Just i -> (\c -> (i, N.toChars k, c)) <$> classOfTy se (applyDefault (\v -> not (Map.member v (seEnv se))) (own Map.! k))
+                              Nothing -> report ("internal: the field " ++ N.toChars k ++ " is not in the layout of its record at " ++ regionText region) >> return (0, N.toChars k, CRef)
+                          mk (PRecord (List.sortOn (\(i, _, _) -> i) fields))
+                _ -> report ("a record pattern on an extensible record whose row has no layout here (the row variable is not keyed by the fields of a use) at " ++ regionText region) >> mk PWild
         Can.PList ps -> foldr (\x acc -> do { x' <- specPat se x; a <- acc; return (MPat CRef (PCons x' a)) }) (return (MPat CRef PNil)) ps
         Can.PCons h t -> (\x y -> MPat cls (PCons x y)) <$> specPat se h <*> specPat se t
         Can.PBool _ b -> mk (PLit (LInt (if b then 1 else 0)))
