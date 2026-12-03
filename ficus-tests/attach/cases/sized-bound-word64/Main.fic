@@ -58,6 +58,8 @@ main =
                             , row1 "abs" (\a -> Word64.toString (abs a))
                             , row1 "complement" (\a -> Word64.toString (Word64.complement a))
                             , row1 "popCount" (\a -> String.fromInt (Word64.popCount a))
+                            , row1 "countLeadingZeros" (\a -> String.fromInt (Word64.countLeadingZeros a))
+                            , row1 "countTrailingZeros" (\a -> String.fromInt (Word64.countTrailingZeros a))
                             , row1 "toInt" (\a -> String.fromInt (Word64.toInt a))
                             , row1 "toString" (\a -> Word64.toString a)
                             , row1 "roundtrip" (\a -> Word64.toString (Word64.fromInt (Word64.toInt a)))

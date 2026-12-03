@@ -125,7 +125,8 @@ sized m top members =
 sizedInt :: String -> JsOverlay
 sizedInt m =
   sized m
-    [ "fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount" ]
+    [ "fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount"
+    , "countLeadingZeros", "countTrailingZeros" ]
     [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem" ]
 
 
@@ -136,7 +137,7 @@ word64 :: JsOverlay
 word64 =
   let o = sized "Word64"
             [ "fromInt", "toInt", "toString", "fromString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount"
-            , "ficPortEncode", "ficPortDecode" ]
+            , "countLeadingZeros", "countTrailingZeros", "ficPortEncode", "ficPortDecode" ]
             [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem" ]
   in
   o { joBefore = [ ("elm/core", "Maybe", "Just"), ("elm/core", "Maybe", "Nothing") ] }
@@ -147,7 +148,8 @@ word64 =
 -- an unexposed value as one (the overlay text of C is unchanged).
 int64 :: JsOverlay
 int64 =
-  bits "Int64" (source "Int64") [ "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount" ]
+  bits "Int64" (source "Int64")
+    [ "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount", "countLeadingZeros", "countTrailingZeros" ]
 
 
 bitwise64 :: JsOverlay

@@ -149,6 +149,8 @@ def case_edge():
                   s("(%s.shiftLeftBy (-1) %s)" % (M, f(1))), s("(%s.shiftLeftBy 33 %s)" % (M, f(3))), s("(%s.shiftLeftBy 7 %s)" % (M, mx)),
                   s("(%s.shiftRightBy 1 %s)" % (M, mn)), s("(%s.shiftRightBy 100 %s)" % (M, mn)), s("(%s.shiftRightBy (-1) %s)" % (M, mx)),
                   "String.fromInt (%s.popCount %s)" % (M, mn), "String.fromInt (%s.popCount %s)" % (M, f(-1)),
+                  *["String.fromInt (%s.%s %s)" % (M, op, v) for op in ("countLeadingZeros", "countTrailingZeros")
+                    for v in (mn, mx, f(0), f(1), f(-1), f(40), f(2 ** 31))],
                   s("(%s.complement %s)" % (M, f(0))), s("(%s.and %s %s)" % (M, f(-1), f(0x5A5A5A5A))),
                   s("(%s.or %s %s)" % (M, mn, f(5))), s("(%s.xor %s %s)" % (M, mx, f(-1))),
                   s(f(2 ** 40 + 3)), s(f(-(2 ** 40) - 3)), s(f(-1)), s(f(300)), s(f(65537)), s(f(2 ** 31)), s(f(2 ** 32 - 1)),

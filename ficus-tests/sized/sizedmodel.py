@@ -41,6 +41,8 @@ class Int:
     def shl(self, n, a): return self.wrap(a << (n & (self.bits - 1)))
     def shr(self, n, a): return self.wrap(a >> (n & (self.bits - 1)))
     def popcount(self, a): return bin(a & self.mask).count("1")
+    def clz(self, a): return self.bits - (a & self.mask).bit_length()
+    def ctz(self, a): x = a & self.mask; return self.bits if x == 0 else (x & -x).bit_length() - 1
     def tostr(self, a): return str(a)
     def toint(self, a): return a - (1 << 64) if (self.bits == 64 and not self.signed and a >= (1 << 63)) else a
     def fromint(self, n): return self.wrap(n)

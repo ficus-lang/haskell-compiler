@@ -58,6 +58,8 @@ main =
                             , row1 "abs" (\a -> Int32.toString (abs a))
                             , row1 "complement" (\a -> Int32.toString (Int32.complement a))
                             , row1 "popCount" (\a -> String.fromInt (Int32.popCount a))
+                            , row1 "countLeadingZeros" (\a -> String.fromInt (Int32.countLeadingZeros a))
+                            , row1 "countTrailingZeros" (\a -> String.fromInt (Int32.countTrailingZeros a))
                             , row1 "toInt" (\a -> String.fromInt (Int32.toInt a))
                             , row1 "toString" (\a -> Int32.toString a)
                             , row1 "roundtrip" (\a -> Int32.toString (Int32.fromInt (Int32.toInt a)))

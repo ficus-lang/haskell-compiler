@@ -82,7 +82,7 @@ def gen_int1(rng, t, depth, vars):
         return ("(%s.fromInt %s)" % (M, lit(t, v)) if MEMBERS else lit(t, v)), v
     sub = lambda: gen_int(rng, t, depth - 1, vars)
     if MEMBERS: return gen_int_members(rng, t, sub)
-    op = rng.choice(["add", "sub", "mul", "pow", "idiv", "mod", "rem", "and", "or", "xor", "neg", "abs", "not", "shl", "shr", "if", "max", "min", "conv", "pop", "cmpn"])
+    op = rng.choice(["add", "sub", "mul", "pow", "idiv", "mod", "rem", "and", "or", "xor", "neg", "abs", "not", "shl", "shr", "if", "max", "min", "conv", "pop", "clz", "ctz", "cmpn"])
     if js64_int(t) and op == "pow": raise Retry()
     if op in ("add", "sub", "mul", "idiv"):
         (a, x), (b, y) = sub(), sub()
@@ -118,6 +118,9 @@ def gen_int1(rng, t, depth, vars):
     if op == "pop":
         a, x = sub()
         return "(%s.fromInt (%s.popCount %s))" % (M, M, a), t.fromint(t.popcount(x))
+    if op in ("clz", "ctz"):
+        a, x = sub()
+        return "(%s.fromInt (%s.%s %s))" % (M, M, "countLeadingZeros" if op == "clz" else "countTrailingZeros", a), t.fromint(getattr(t, op)(x))
     if op == "cmpn":                                                         # a comparison chooses between two values
         (a, x), (b, y), (c, z), (d, w) = sub(), sub(), sub(), sub()
         cmp = rng.choice(["<", "<=", ">", ">=", "==", "/="])
@@ -129,7 +132,7 @@ def gen_int1(rng, t, depth, vars):
 
 def gen_int_members(rng, t, sub):
     M = t.name
-    op = rng.choice(["add", "sub", "mul", "pow", "idiv", "mod", "rem", "and", "or", "xor", "neg", "abs", "not", "shl", "shr", "if", "max", "min", "conv", "pop", "cmpn"])
+    op = rng.choice(["add", "sub", "mul", "pow", "idiv", "mod", "rem", "and", "or", "xor", "neg", "abs", "not", "shl", "shr", "if", "max", "min", "conv", "pop", "clz", "ctz", "cmpn"])
     if op in ("add", "sub", "mul", "pow", "idiv", "mod", "rem"):               # `mod m x` is `modBy m x`, `rem m x` is `remainderBy m x`
         (a, x), (b, y) = sub(), sub()
         return "(%s.%s %s %s)" % (M, op, a, b), getattr(t, op)(x, y)
@@ -150,6 +153,9 @@ def gen_int_members(rng, t, sub):
     if op == "pop":
         a, x = sub()
         return "(%s.fromInt (%s.popCount %s))" % (M, M, a), t.fromint(t.popcount(x))
+    if op in ("clz", "ctz"):
+        a, x = sub()
+        return "(%s.fromInt (%s.%s %s))" % (M, M, "countLeadingZeros" if op == "clz" else "countTrailingZeros", a), t.fromint(getattr(t, op)(x))
     if op == "cmpn":
         (a, x), (b, y), (c, z), (d, w) = sub(), sub(), sub(), sub()
         cmp = rng.choice(["<", "<=", ">", ">=", "==", "/="])
