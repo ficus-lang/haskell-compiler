@@ -1,0 +1,190 @@
+-- module Rcroots: problems=0 instances=39 instance-failures=0 defaulted=0
+-- equality-uses: total=0 at-function=0
+module author/project:Rcroots
+type F   id: author/project:Rcroots.F   params: 0   ctors: 1   layout: normal
+  ctor F   id: author/project:Rcroots.F   tag: 0   arity: 2   fields: F -> Int ;; Int   sig: (F -> Int) -> Int -> F   kinds: 
+type W   id: author/project:Rcroots.W   params: 0   ctors: 1   layout: unbox
+  ctor W   id: author/project:Rcroots.W   tag: 0   arity: 1   fields: M   sig: M -> W   kinds: 
+def viaPattern :: F -> Int    [35:1-35:11]   id: author/project:Rcroots.viaPattern   sig: F -> Int   kinds:    group: author/project:Rcroots.viaPattern nonrec ann
+  35:12-35:13 PVar f :: F
+  36:5-38:20 Case :: Int
+    36:10-36:11 VarLocal :: F
+    37:9-37:14 PCtor F :: F
+      37:11-37:12 PVar g :: F -> Int
+      37:13-37:14 PVar n :: Int
+    38:13-38:20 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      38:13-38:16 Call :: Int
+        38:13-38:14 VarLocal :: F -> Int
+        38:15-38:16 VarLocal :: F
+      38:19-38:20 VarLocal :: Int
+def viaField :: M -> List Int    [30:1-30:9]   id: author/project:Rcroots.viaField   sig: M -> List Int   kinds:    group: author/project:Rcroots.viaField nonrec ann
+  30:10-30:11 PVar m :: M
+  31:5-31:15 Call :: List Int
+    31:5-31:10 Access :: W -> List Int
+      31:5-31:6 VarLocal :: { k : Int, xs : List Int, run : W -> List Int }
+    31:12-31:15 Call :: W
+      31:12-31:13 VarCtor :: M -> W   callee: author/project:Rcroots.W
+      31:14-31:15 VarLocal :: M
+def wrapXs :: W -> List Int    [23:1-23:7]   id: author/project:Rcroots.wrapXs   sig: W -> List Int   kinds:    group: author/project:Rcroots.wrapXs nonrec ann
+  23:8-23:9 PVar w :: W
+  24:5-26:42 Case :: List Int
+    24:10-24:11 VarLocal :: W
+    25:9-25:12 PCtor W :: W
+      25:11-25:12 PVar r :: M
+    26:13-26:42 Call :: List Int
+      26:13-26:21 VarForeign :: (Int -> Int) -> List Int -> List Int   callee: elm/core:List.map   instance: a := Int, b := Int   sig#: 6a702f63   subst: v0 := Int, v1 := Int
+      26:23-26:36 Lambda :: Int -> Int
+        26:24-26:25 PVar x :: Int
+        26:29-26:36 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          26:29-26:30 VarLocal :: Int
+          26:33-26:36 Access :: Int
+            26:33-26:34 VarLocal :: { k : Int, xs : List Int, run : W -> List Int }
+      26:38-26:42 Access :: List Int
+        26:38-26:39 VarLocal :: { k : Int, xs : List Int, run : W -> List Int }
+def kernelView :: M -> List Int    [42:1-42:11]   id: author/project:Rcroots.kernelView   sig: M -> List Int   kinds:    group: author/project:Rcroots.kernelView nonrec ann
+  42:12-42:13 PVar m :: M
+  43:5-43:25 Binop :: List Int   callee: elm/core:Basics.append   instance: appendable := List Int   sig#: 08810ccc   subst: v0 := List Int
+    43:5-43:9 Access :: List Int
+      43:5-43:6 VarLocal :: { k : Int, xs : List Int, run : W -> List Int }
+    43:13-43:24 Call :: List Int
+      43:13-43:19 VarTopLevel :: W -> List Int   callee: author/project:Rcroots.wrapXs   use: gen
+      43:21-43:24 Call :: W
+        43:21-43:22 VarCtor :: M -> W   callee: author/project:Rcroots.W
+        43:23-43:24 VarLocal :: M
+def triple :: Int -> ( List Int, String )    [54:1-54:7]   id: author/project:Rcroots.triple   sig: Int -> ( List Int, String )   kinds:    group: author/project:Rcroots.triple nonrec ann
+  54:8-54:9 PVar k :: Int
+  55:5-57:33 Case :: ( List Int, String )
+    55:10-55:65 Record :: { a : List Int, b : String, c : List Int }
+      55:16-55:21 List :: List Int
+        55:18-55:19 VarLocal :: Int
+      55:27-55:43 Call :: String
+        55:27-55:41 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+        55:42-55:43 VarLocal :: Int
+      55:49-55:63 Call :: List Int
+        55:49-55:59 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+        55:60-55:61 Int :: Int
+        55:62-55:63 Int :: Int
+    56:9-56:20 PRecord {a,b,c} :: { a : List Int, b : String, c : List Int }
+    57:13-57:33 Pair :: ( List Int, String )
+      57:15-57:21 Binop :: List Int   callee: elm/core:Basics.append   instance: appendable := List Int   sig#: 08810ccc   subst: v0 := List Int
+        57:15-57:16 VarLocal :: List Int
+        57:20-57:21 VarLocal :: List Int
+      57:23-57:31 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+        57:23-57:24 VarLocal :: String
+        57:28-57:31 Str :: String
+def pairs :: Int -> List Int    [47:1-47:6]   id: author/project:Rcroots.pairs   sig: Int -> List Int   kinds:    group: author/project:Rcroots.pairs nonrec ann
+  47:7-47:8 PVar k :: Int
+  48:5-50:39 Case :: List Int
+    48:10-48:44 Pair :: ( List Int, List Int )
+      48:12-48:26 Call :: List Int
+        48:12-48:22 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+        48:23-48:24 Int :: Int
+        48:25-48:26 VarLocal :: Int
+      48:28-48:42 Call :: List Int
+        48:28-48:38 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+        48:39-48:40 Int :: Int
+        48:41-48:42 Int :: Int
+    49:9-49:17 PPair :: ( List Int, List Int )
+      49:11-49:12 PVar a :: List Int
+      49:14-49:15 PVar b :: List Int
+    50:13-50:39 Binop :: List Int   callee: elm/core:Basics.append   instance: appendable := List Int   sig#: 08810ccc   subst: v0 := List Int
+      50:13-50:27 Call :: List Int
+        50:13-50:25 VarForeign :: List Int -> List Int   callee: elm/core:List.reverse   instance: a := Int   sig#: c2fcf511   subst: v0 := Int
+        50:26-50:27 VarLocal :: List Int
+      50:32-50:38 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+        50:32-50:33 Int :: Int
+        50:37-50:38 VarLocal :: List Int
+def count :: F -> Int    [66:1-66:6]   id: author/project:Rcroots.count   sig: F -> Int   kinds:    group: author/project:Rcroots.count nonrec ann
+  66:7-66:8 PVar f :: F
+  67:5-69:19 Case :: Int
+    67:10-67:11 VarLocal :: F
+    68:9-68:14 PCtor F :: F
+      68:11-68:12 PAnything :: F -> Int
+      68:13-68:14 PVar n :: Int
+    69:13-69:19 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      69:13-69:14 VarLocal :: Int
+      69:17-69:19 Int :: Int
+def mk :: Int -> M    [61:1-61:3]   id: author/project:Rcroots.mk   sig: Int -> M   kinds:    group: author/project:Rcroots.mk nonrec ann
+  61:4-61:5 PVar k :: Int
+  62:5-62:49 Record :: M
+    62:46-62:47 VarLocal :: Int
+    62:26-62:40 Call :: List Int
+      62:26-62:36 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+      62:37-62:38 Int :: Int
+      62:39-62:40 VarLocal :: Int
+    62:13-62:19 VarTopLevel :: W -> List Int   callee: author/project:Rcroots.wrapXs   use: gen
+def main :: Program () () ()    [73:1-73:5]   id: author/project:Rcroots.main   sig: Program () () ()   kinds:    group: author/project:Rcroots.main nonrec ann
+  74:5-96:10 Call :: Program () () ()
+    74:5-74:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
+    75:9-96:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
+      76:13-93:33 Lambda :: () -> ( (), Cmd () )
+        76:14-76:15 PAnything :: ()
+        78:21-78:22 PAnything :: ( List Int, List Int )
+        79:25-79:82 Call :: ( List Int, List Int )
+          79:25-79:34 VarDebug :: String -> ( List Int, List Int ) -> ( List Int, List Int )   callee: elm/core:Debug.log   instance: a := ( List Int, List Int )   sig#: 6ecaa5dd   subst: v0 := ( List Int, List Int )
+          79:35-79:45 Str :: String
+          79:46-79:82 Pair :: ( List Int, List Int )
+            79:48-79:62 Call :: List Int
+              79:48-79:56 VarTopLevel :: M -> List Int   callee: author/project:Rcroots.viaField   use: gen
+              79:58-79:62 Call :: M
+                79:58-79:60 VarTopLevel :: Int -> M   callee: author/project:Rcroots.mk   use: gen
+                79:61-79:62 Int :: Int
+            79:65-79:79 Call :: List Int
+              79:65-79:73 VarTopLevel :: M -> List Int   callee: author/project:Rcroots.viaField   use: gen
+              79:75-79:79 Call :: M
+                79:75-79:77 VarTopLevel :: Int -> M   callee: author/project:Rcroots.mk   use: gen
+                79:78-79:79 Int :: Int
+        81:21-81:22 PAnything :: Int
+        82:25-82:70 Call :: Int
+          82:25-82:34 VarDebug :: String -> Int -> Int   callee: elm/core:Debug.log   instance: a := Int   sig#: 6ecaa5dd   subst: v0 := Int
+          82:35-82:47 Str :: String
+          82:49-82:70 Call :: Int
+            82:49-82:59 VarTopLevel :: F -> Int   callee: author/project:Rcroots.viaPattern   use: gen
+            82:61-82:70 Call :: F
+              82:61-82:62 VarCtor :: (F -> Int) -> Int -> F   callee: author/project:Rcroots.F
+              82:63-82:68 VarTopLevel :: F -> Int   callee: author/project:Rcroots.count   use: gen
+              82:69-82:70 Int :: Int
+        84:21-84:22 PAnything :: List Int
+        85:25-85:65 Call :: List Int
+          85:25-85:34 VarDebug :: String -> List Int -> List Int   callee: elm/core:Debug.log   instance: a := List Int   sig#: 6ecaa5dd   subst: v0 := List Int
+          85:35-85:47 Str :: String
+          85:49-85:65 Call :: List Int
+            85:49-85:59 VarTopLevel :: M -> List Int   callee: author/project:Rcroots.kernelView   use: gen
+            85:61-85:65 Call :: M
+              85:61-85:63 VarTopLevel :: Int -> M   callee: author/project:Rcroots.mk   use: gen
+              85:64-85:65 Int :: Int
+        87:21-87:22 PAnything :: List Int
+        88:25-88:51 Call :: List Int
+          88:25-88:34 VarDebug :: String -> List Int -> List Int   callee: elm/core:Debug.log   instance: a := List Int   sig#: 6ecaa5dd   subst: v0 := List Int
+          88:35-88:42 Str :: String
+          88:44-88:51 Call :: List Int
+            88:44-88:49 VarTopLevel :: Int -> List Int   callee: author/project:Rcroots.pairs   use: gen
+            88:50-88:51 Int :: Int
+        90:21-90:22 PAnything :: ( List Int, String )
+        91:25-91:53 Call :: ( List Int, String )
+          91:25-91:34 VarDebug :: String -> ( List Int, String ) -> ( List Int, String )   callee: elm/core:Debug.log   instance: a := ( List Int, String )   sig#: 6ecaa5dd   subst: v0 := ( List Int, String )
+          91:35-91:43 Str :: String
+          91:45-91:53 Call :: ( List Int, String )
+            91:45-91:51 VarTopLevel :: Int -> ( List Int, String )   callee: author/project:Rcroots.triple   use: gen
+            91:52-91:53 Int :: Int
+        93:17-93:33 Pair :: ( (), Cmd () )
+          93:19-93:21 Unit :: ()
+          93:23-93:31 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      94:20-94:44 Lambda :: () -> () -> ( (), Cmd () )
+        94:21-94:22 PAnything :: ()
+        94:23-94:24 PAnything :: ()
+        94:28-94:44 Pair :: ( (), Cmd () )
+          94:30-94:32 Unit :: ()
+          94:34-94:42 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      95:27-95:41 Lambda :: () -> Sub ()
+        95:28-95:29 PAnything :: ()
+        95:33-95:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
+init: 0   id: author/project:Rcroots.viaPattern   kind: function   reads:    needs: 
+init: 1   id: author/project:Rcroots.viaField   kind: function   reads:    needs: 
+init: 2   id: author/project:Rcroots.wrapXs   kind: function   reads:    needs: 
+init: 3   id: author/project:Rcroots.kernelView   kind: function   reads: author/project:Rcroots.wrapXs   needs: 
+init: 4   id: author/project:Rcroots.triple   kind: function   reads:    needs: 
+init: 5   id: author/project:Rcroots.pairs   kind: function   reads:    needs: 
+init: 6   id: author/project:Rcroots.count   kind: function   reads:    needs: 
+init: 7   id: author/project:Rcroots.mk   kind: function   reads: author/project:Rcroots.wrapXs   needs: 
+init: 8   id: author/project:Rcroots.main   kind: value   reads: author/project:Rcroots.viaPattern,author/project:Rcroots.viaField,author/project:Rcroots.kernelView,author/project:Rcroots.triple,author/project:Rcroots.pairs,author/project:Rcroots.count,author/project:Rcroots.mk   needs:    init-dep: no

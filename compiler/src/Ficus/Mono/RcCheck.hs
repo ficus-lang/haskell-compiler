@@ -59,6 +59,8 @@ data Cx =
     , cxCaps :: Map.Map CloneId [(String, Class)]
     , cxTokens :: Map.Map String (Maybe Int)     -- the reuse tokens in scope (S4) and the size class of their cell
     , cxCells :: Map.Map String Cell             -- the variables that an enclosing case branch matched against one constructor (S4, S6)
+    , cxStructs :: Map.Map String [(String, Int)]   -- R2b 3: the struct variables an enclosing case branch matched with a tuple or record
+                                                    -- pattern, with the field index of each pattern variable bound to a whole field
     }
 
 
@@ -73,7 +75,7 @@ rcCheck program =
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]
   in [ msg
      | d <- clones, Just (mdClone d) /= mpMain program, Just body <- [mdBody d]
-     , Left err <- [evalStateT (checkDef d caps body) (Cx Map.empty byId caps Map.empty Map.empty)]
+     , Left err <- [evalStateT (checkDef d caps body) (Cx Map.empty byId caps Map.empty Map.empty Map.empty)]
      , let msg = "rc check: " ++ mdName d ++ ": " ++ err ]
      ++ [ "rc check: " ++ mdName d ++ ": " ++ err
         | d <- clones, Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- tailCheck byId d body ]
@@ -229,7 +231,20 @@ owned e =
           when (length taken /= length (List.nub taken) || any (\k -> k < 0 || k >= nleaves) taken)
             (bad "a component of a struct is taken twice, or does not exist")
           forM_ bs (\(v, vc, ix) -> when (length ix /= length (refLeaves vc)) (bad ("the pattern variable " ++ v ++ " takes the wrong number of components")))
-          forM_ bs (\(v, vc, _) -> when (refClass vc) (modify' (\st -> st { cxScope = Map.adjust (\x -> x { vCount = vCount x + 1 }) v (cxScope st) })))
+          -- R2b 3: each variable takes the leaves of the field its pattern binds it to (recomputed from the pattern of the enclosing case)
+          fieldsOf <- gets (Map.lookup s . cxStructs)
+          case (c, fieldsOf) of
+            (CStruct fs, Just pat) ->
+              forM_ bs $ \(v, vc, ix) ->
+                case lookup v pat of
+                  Just i | i < length fs, fs !! i == vc, ix == fieldLeaves fs i -> return ()
+                  _ -> bad ("the pattern variable " ++ v ++ " does not take the components of the field its pattern binds it to")
+            _ -> bad ("an unpack of " ++ s ++ ", which is not a struct that an enclosing case matched with a tuple or record pattern")
+          forM_ bs $ \(v, vc, _) ->
+            when (refClass vc) $
+              do  known <- gets (Map.member v . cxScope)
+                  unless known (bad ("the pattern variable " ++ v ++ " of an unpack is not in scope"))
+                  modify' (\st -> st { cxScope = Map.adjust (\x -> x { vCount = vCount x + 1 }) v (cxScope st) })
           consume s
           owned b
 
@@ -285,6 +300,8 @@ call e h args =
             MAccess _ _ _ -> view h          -- a function stored in a field of a borrowed record: read where it is, never counted (`view` checks the root)
             _ -> bad "the function of a call of a function value is not a variable or a global"
           mapM_ owned args
+          -- R2b 2: the function is read when the call happens, after the arguments have been consumed: its root must still be alive
+          forM_ (viewRoot h) borrow
 
 
 kernelCallArgs :: String -> [MExpr] -> CK ()
@@ -300,7 +317,8 @@ kernelCallArgs' name key args =
       | otherwise ->
           do  zipWithM_ (\l a -> if not (refClass (mRep a)) then owned a else if l == 'o' then owned a else view a) sig args
               -- the borrowed variables must still be alive when the call happens (after the owned arguments have been consumed)
-              forM_ [ n | (l, MExpr c (MLocal n)) <- zip sig args, l /= 'o', refClass c ] borrow
+              -- (R2b 2: a field view too, by its root)
+              forM_ [ n | (l, a) <- zip sig args, l /= 'o', refClass (mRep a), Just n <- [viewRoot a] ] borrow
 
 
 ifChain :: [(MExpr, MExpr)] -> MExpr -> CK ()
@@ -366,9 +384,28 @@ branchBody root p b =
     Nothing -> owned b
     Just r ->
       do  old <- gets cxCells
-          modify' (\st -> st { cxCells = maybe (Map.delete r old) (\cell -> Map.insert r cell old) (cellOfPat p) })
+          oldS <- gets cxStructs
+          modify' (\st -> st { cxCells = maybe (Map.delete r old) (\cell -> Map.insert r cell old) (cellOfPat p)
+                             , cxStructs = maybe (Map.delete r oldS) (\fv -> Map.insert r fv oldS) (structPat p) })
           owned b
-          modify' (\st -> st { cxCells = old })
+          modify' (\st -> st { cxCells = old, cxStructs = oldS })
+
+
+-- | R2b 3: the pattern variables of a tuple or record pattern that are bound to a whole field, with the index of the field
+structPat :: MPat -> Maybe [(String, Int)]
+structPat p =
+  case mpNode p of
+    PTuple ps -> Just [ (v, i) | (i, q) <- zip [0 :: Int ..] ps, PVar v <- [mpNode q] ]
+    PRecord rs -> Just [ (v, i) | (i, v, _) <- rs ]
+    _ -> Nothing
+
+
+-- | the indices (among the reference leaves of a struct with these fields) of the leaves of field i; computed here from the layout,
+-- independently of the pass
+fieldLeaves :: [Class] -> Int -> [Int]
+fieldLeaves fs i =
+  let before = length (concatMap refLeaves (take i fs))
+  in take (length (refLeaves (fs !! i))) [before ..]
 
 
 -- | a drop specialization (S4; S6: anywhere inside the branch of the case that matched the variable, where the variable dies): the
