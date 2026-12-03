@@ -220,6 +220,7 @@ lines =
     ]
 ''',
 # pre-existing limit (not P1): field access and update on a row-polymorphic record are refused ("slice 5"), before and after
+# (RP5) field access and update on a row-polymorphic record inside a custom type: runs since row polymorphism slice 5
 "p1-poly-row-limit": '''
 type T r
     = T { r | x : Int }
@@ -239,6 +240,223 @@ lines : List String
 lines =
     [ String.fromInt (getX (T { x = 7, w = "w" }) + getX (T { x = 8 }))
     , Debug.toString (bump (T { x = 0, f = 1.5 }))
+    ]
+''',
+
+# (RP5) row polymorphism slice 5: field access on an extensible record at several layouts (direct rows, a custom type's row,
+# the `.x` accessor, a polymorphic function calling another, a let-polymorphic helper, recursion over a list)
+"rp5-access": '''
+type T r
+    = T { r | x : Int }
+
+
+getX : { r | x : Int } -> Int
+getX r =
+    r.x
+
+
+nameOf : { r | name : String, x : Int } -> String
+nameOf r =
+    r.name ++ ":" ++ String.fromInt (getX r)
+
+
+fromT : T r -> Int
+fromT (T r) =
+    getX r * 10
+
+
+sumX : List { r | x : Int } -> Int
+sumX rs =
+    case rs of
+        [] ->
+            0
+
+        r :: rest ->
+            r.x + sumX rest
+
+
+twoLayouts : Int -> String
+twoLayouts n =
+    let
+        pick rec =
+            rec.x + n
+    in
+    String.fromInt (pick { x = 1, aa = "a" } + pick { x = 2, zzzzzz = 2.5, b = [ 1 ] })
+
+
+lines : List String
+lines =
+    [ String.fromInt (getX { x = 3 } + getX { x = 4, a = "a" } + getX { longname = 1.5, x = 5, b = True })
+    , nameOf { name = "n", x = 6, extra = [ "e" ] }
+    , nameOf { x = 7, name = "m", zz = { q = 1 } }
+    , String.fromInt (fromT (T { x = 8, s = "s" }) + fromT (T { x = 9 }))
+    , String.fromInt (sumX [ { x = 1, f = 0.5 }, { x = 2, f = 1.5 } ] + sumX [ { x = 10 } ])
+    , Debug.toString (List.map .x [ { x = 1, label = "a" }, { x = 2, label = "bb" } ])
+    , twoLayouts 100
+    ]
+''',
+# (RP5) record update on an extensible record: one and several fields, a string field, inside a custom type, in a fold,
+# the result shown at the caller's closed type
+"rp5-update": '''
+type T r
+    = T { r | x : Int }
+
+
+bump : { r | x : Int } -> { r | x : Int }
+bump r =
+    { r | x = r.x + 1 }
+
+
+move : { r | x : Int, y : Int, tag : String } -> { r | x : Int, y : Int, tag : String }
+move r =
+    { r | y = r.y * 2, tag = r.tag ++ "!", x = r.x - 1 }
+
+
+bumpT : T r -> T r
+bumpT (T r) =
+    T { r | x = r.x + 100 }
+
+
+bumpN : Int -> { r | x : Int } -> { r | x : Int }
+bumpN n r =
+    List.foldl (\\_ acc -> bump acc) r (List.range 1 n)
+
+
+lines : List String
+lines =
+    [ Debug.toString (bump { x = 1, name = "a" })
+    , Debug.toString (bump (bump { x = 1, list = [ 1, 2 ], f = 2.5 }))
+    , Debug.toString (move { x = 1, y = 2, tag = "t", other = Just "o" })
+    , Debug.toString (bumpT (T { x = 0, w = "w" }))
+    , Debug.toString (bumpN 5 { x = 0, z = { inner = "i" } })
+    , Debug.toString (bumpN 3 { x = 0 })
+    ]
+''',
+# (RP5) nested extensible records: a row in the row's field, access, update and pattern through both levels, and a type
+# alias with a row
+"rp5-nested": '''
+type alias Named r =
+    { r | name : String }
+
+
+type T r s
+    = T { r | inner : { s | y : Int } }
+
+
+innerY : { r | inner : { s | y : Int } } -> Int
+innerY r =
+    r.inner.y
+
+
+bumpY : { s | y : Int } -> { s | y : Int }
+bumpY s =
+    { s | y = s.y + 1 }
+
+
+bumpInner : { r | inner : { s | y : Int } } -> { r | inner : { s | y : Int } }
+bumpInner r =
+    { r | inner = bumpY r.inner }
+
+
+patInner : { r | inner : { s | y : Int, label : String } } -> String
+patInner { inner } =
+    inner.label ++ String.fromInt inner.y
+
+
+greet : Named r -> String
+greet n =
+    "hi " ++ n.name
+
+
+rename : Named r -> Named r
+rename n =
+    { n | name = String.toUpper n.name }
+
+
+fromT : T r s -> Int
+fromT (T r) =
+    r.inner.y + innerY r
+
+
+lines : List String
+lines =
+    [ String.fromInt (innerY { inner = { y = 1 } } + innerY { a = "a", inner = { y = 2, z = 0.5 } })
+    , Debug.toString (bumpInner { inner = { y = 1, q = "q" }, other = [ 1 ] })
+    , patInner { inner = { y = 3, label = "L", more = True }, n = 1 }
+    , greet { name = "x", age = 3 } ++ greet { name = "y" }
+    , Debug.toString (rename { name = "abc", id = 7 })
+    , String.fromInt (fromT (T { inner = { y = 4, w = "w" }, k = 1 }))
+    ]
+''',
+# (RP5) record patterns on an extensible record: function heads (unannotated, as elm-ui's renderBox), a let-bound annotated
+# helper (as elm-markdown's isAngleBracketOpen), case, lambda, inside a tuple and a constructor, names out of Name order,
+# string and list fields, and a closure over the pattern's variables (as elm-visualization's Axis.element)
+"rp5-pattern": '''
+type Meaning
+    = Open
+    | Close
+
+
+type T r
+    = T { r | x : Int, label : String }
+
+
+renderBox { top, right, bottom, left } =
+    String.fromInt top ++ "px " ++ String.fromInt right ++ "px " ++ String.fromInt bottom ++ "px " ++ String.fromInt left ++ "px"
+
+
+countOpen : List { b | meaning : Meaning, name : String } -> Int
+countOpen items =
+    let
+        isOpen : { a | meaning : Meaning } -> Bool
+        isOpen { meaning } =
+            case meaning of
+                Open ->
+                    True
+
+                Close ->
+                    False
+    in
+    List.length (List.filter isOpen items)
+
+
+zetaFirst : { r | zeta : String, a : List Int } -> String
+zetaFirst { zeta, a } =
+    zeta ++ Debug.toString a
+
+
+viaCase : { r | x : Int, y : Int } -> Int
+viaCase r =
+    case r of
+        { x, y } ->
+            x * y
+
+
+inTuple : ( { r | x : Int }, Int ) -> Int
+inTuple ( { x }, n ) =
+    x + n
+
+
+fromT : T r -> String
+fromT (T { x, label }) =
+    label ++ String.fromInt x
+
+
+element { x, label } k =
+    \\m -> label ++ String.fromInt (x + k + m)
+
+
+lines : List String
+lines =
+    [ renderBox { top = 1, right = 2, bottom = 3, left = 4 }
+    , renderBox { top = 5, right = 6, bottom = 7, left = 8, extra = "e" }
+    , String.fromInt (countOpen [ { meaning = Open, name = "a" }, { meaning = Close, name = "b" }, { meaning = Open, name = "c" } ])
+    , zetaFirst { zeta = "z", a = [ 1, 2 ], mid = 0.5 }
+    , String.fromInt (viaCase { x = 6, y = 7, s = "s" } + viaCase { x = 1, y = 1 })
+    , String.fromInt (inTuple ( { x = 1, w = [ "w" ] }, 2 ))
+    , fromT (T { x = 3, label = "t", more = 1.5 }) ++ fromT (T { x = 4, label = "u" })
+    , String.join "," (List.map (\\{ x } -> String.fromInt x) [ { x = 1, q = "a" }, { x = 2, q = "b" } ])
+    , (element { x = 1, label = "e", y = 9 } 10) 100
     ]
 ''',
 }
@@ -345,9 +563,6 @@ def main():
     for cid, (body, texts) in REJECTS.items():
         write(os.path.join(HERE, "cases", cid), body)
         open(os.path.join(HERE, "cases", cid, "expected.err"), "w").write("\n".join(texts) + "\n")
-    # a pre-existing limit, not P1 (row polymorphism: slice 5)
-    open(os.path.join(HERE, "cases", "p1-poly-row-limit", "expected.err"), "w").write(
-        "a field access on an extensible record (row polymorphism: slice 5)\na record update on an extensible record (row polymorphism: slice 5)\n")
 
 
 if __name__ == "__main__":
