@@ -241,10 +241,12 @@ specialize modules marks =
             Just t | TCon h n _ <- dealiasT t -> VDom.isStaticViewType (moduleChars h) (N.toChars (T.nameToName n))
             _ -> False
         dealiasT t = case t of { TAlias _ _ _ real -> dealiasT real; _ -> t }
-        -- its `msg` is free: a reference class (only Debug.toString could tell, and it prints <internals>)
+        -- its `msg` is free: a reference class; a marked one (`==` on a type holding `msg`) is keyed by the exact type `ref`,
+        -- as keyForM keys a variable without a type
         mainKey =
           case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
-            Just t | staticView -> Key [ ByClass CRef | _ <- canonVars t ]
+            Just t | staticView ->
+              Key [ if Set.null (Marks.marksOf marks mainId i) then ByClass CRef else ByType (TyCon "ref" []) | (_, i) <- canonVars t ]
             _ -> Key []
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
