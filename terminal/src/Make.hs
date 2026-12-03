@@ -324,6 +324,12 @@ runLocked root paths style (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no reset or reuse number " ++ show k]) Right (Rc.rcMutate True k prog)
                                                Just ('s' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no S6 site number " ++ show k]) Right (Rc.rcMutateS6 k prog)
+                                               -- "vN" (R2b 2): the dup that keeps the root of a borrowed view alive across an owned argument (Rc.rcMutateView)
+                                               Just ('v' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no view root number " ++ show k]) Right (Rc.rcMutateView k prog)
+                                               -- "uN" (R2b 3): two leaf ranges of an unpack swapped (Rc.rcMutateUnpack)
+                                               Just ('u' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no unpack swap number " ++ show k]) Right (Rc.rcMutateUnpack k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no split fault number " ++ show k]) Right (Rc.rcMutateSplit k prog)

@@ -6,6 +6,8 @@ module Ficus.Mono.Rc
   , rcMutate
   , rcMutateSplit
   , rcMutateS6
+  , rcMutateView
+  , rcMutateUnpack
   )
   where
 
@@ -583,10 +585,12 @@ rcCase ctx env live cls s bs =
           return (MExpr cls (MLetVal t s' (MExpr cls (MCase (MExpr (mRep s) (MLocal t)) bs'))))
   where
     -- S6: `(C a b) as x` on a variable `n`: `x` is another name of `n` (when no lifted function captures `x`), so that the branch is
-    -- an ordinary constructor match that can be specialized
+    -- an ordinary constructor match that can be specialized. Not when `n` is a view (a pattern variable of an enclosing case that
+    -- `viewBranch` or `lateBranch` left uncounted): the rename would make the branch consume `n`, which `ownedVars` never saw (R2b 1)
     aliased n (p, b) =
       case mpNode p of
-        PAlias _ a -> lateOn && a /= n && mpRep p == mRep s && and [ a `notElem` map fst (Map.findWithDefault [] c (cCaps ctx)) | c <- exprRefs b ]
+        PAlias _ a -> lateOn && a /= n && not (Map.member n (cViews ctx)) && mpRep p == mRep s
+                      && and [ a `notElem` map fst (Map.findWithDefault [] c (cCaps ctx)) | c <- exprRefs b ]
         _ -> False
     unalias n (p, b) =
       case mpNode p of
@@ -933,3 +937,123 @@ rcMutateSplit n program =
         MReuse t b -> MReuse t <$> mut b
         MFreeTok t b -> MFreeTok t <$> mut b
         other -> return other
+
+
+-- | R2b 2, fault injection (`FICUS_RC_MUTATE=vK`): the K-th count that keeps the root of a borrowed view alive across an owned argument
+-- of the same call is removed. The site: `let r = call in drop [.., n, ..] r`, where `n` is the root of a view the call borrows (the head
+-- of a call of a function value; an argument of a kernel at a letter other than `o`), and an owned argument of the call dups `n` (the
+-- `liveBase` dup of `callArgs`). The fault removes that dup and the drop of `n` after the call: the counts still balance, but the owned
+-- argument now takes the last count of `n` before the call reads the view (a use after free). The checker must reject it.
+rcMutateView :: Int -> MProgram -> Maybe MProgram
+rcMutateView n program =
+  let (clones', total) = runState (mapM mutDef (mpClones program)) 0
+  in if total > n then Just program { mpClones = clones' } else Nothing
+  where
+    hit :: State Int Bool
+    hit = do { k <- get; put (k + 1); return (k == n) }
+    mutDef d =
+      case mdBody d of
+        Nothing -> return d
+        Just b -> do { b' <- mut b; return d { mdBody = Just b' } }
+    mut :: MExpr -> State Int MExpr
+    mut e =
+      case mNode e of
+        MLetVal r (MExpr vc (MCall h args)) (MExpr bc (MDrop drops body@(MExpr _ (MLocal r')))) | r == r' ->
+          do  args' <- mapM mut args
+              let (roots, ownedIx) = guarded h args'
+              let go [] as ds = return (as, ds)
+                  go (x : xs) as ds
+                    | x `elem` map fst ds, Just (i, a') <- firstDup x [ (i, a) | (i, a) <- zip [0 :: Int ..] as, i `elem` ownedIx ] =
+                        do  broken <- hit
+                            if broken
+                              then return ([ if j == i then a' else a | (j, a) <- zip [0 ..] as ], deleteFirst x ds)
+                              else go xs as ds
+                    | otherwise = go xs as ds
+              (args2, drops2) <- go (List.nub roots) args' drops
+              let call = MExpr vc (MCall h args2)
+              return e { mNode = MLetVal r call (if null drops2 then body else MExpr bc (MDrop drops2 body)) }
+        node -> do { node' <- descendRc mut node; return e { mNode = node' } }
+    -- the roots of the views the call borrows, and the positions of its owned arguments
+    guarded h args =
+      case mNode h of
+        MKernel name key
+          | name == applyOwnKernel -> ([], [])
+          | Just sig <- kernelSig name key, length sig == length args ->
+              ( [ x | (l, a) <- zip sig args, l /= 'o', refClass (mRep a), Just x <- [viewRoot a] ]
+              , [ i | (i, l, a) <- zip3 [0 ..] sig args, l == 'o' || not (refClass (mRep a)) ] )
+          | otherwise -> ([], [])
+        MLocal _ -> (maybe [] pure (viewRoot h), [0 .. length args - 1])
+        MAccess _ _ _ -> (maybe [] pure (viewRoot h), [0 .. length args - 1])
+        _ -> ([], [])
+    firstDup x cands =
+      case [ (i, a') | (i, a) <- cands, let (a', found) = removeDup x a, found ] of
+        r : _ -> Just r
+        [] -> Nothing
+    deleteFirst x ds = case break ((== x) . fst) ds of { (pre, _ : post) -> pre ++ post; _ -> ds }
+    removeDup :: String -> MExpr -> (MExpr, Bool)
+    removeDup x e0 = runState (rm e0) False
+      where
+        rm :: MExpr -> State Bool MExpr
+        rm e =
+          do  done <- get
+              if done then return e else
+                case mNode e of
+                  MDup vs b | x `elem` map fst vs ->
+                    do  put True
+                        let vs' = deleteFirst x vs
+                        return (if null vs' then b else e { mNode = MDup vs' b })
+                  node -> do { node' <- descendRc rm node; return e { mNode = node' } }
+
+
+-- | R2b 3, fault injection (`FICUS_RC_MUTATE=uK`): at the K-th `MUnpack` that binds two variables of the same class, their leaf ranges
+-- are swapped. The counts are the same, but each variable takes the leaves of the other's field (wrong values, or a leaf dropped while a
+-- variable still reads it). The checker must reject it.
+rcMutateUnpack :: Int -> MProgram -> Maybe MProgram
+rcMutateUnpack n program =
+  let (clones', total) = runState (mapM mutDef (mpClones program)) 0
+  in if total > n then Just program { mpClones = clones' } else Nothing
+  where
+    hit :: State Int Bool
+    hit = do { k <- get; put (k + 1); return (k == n) }
+    mutDef d =
+      case mdBody d of
+        Nothing -> return d
+        Just b -> do { b' <- mut b; return d { mdBody = Just b' } }
+    mut :: MExpr -> State Int MExpr
+    mut e =
+      case mNode e of
+        MUnpack s c bs b ->
+          do  b' <- mut b
+              case [ (i, j) | (i, (_, ci, xi)) <- zip [0 :: Int ..] bs, (j, (_, cj, xj)) <- zip [0 ..] bs, i < j, ci == cj, xi /= xj ] of
+                (i, j) : _ ->
+                  do  broken <- hit
+                      let ix k = let (_, _, x) = bs !! k in x
+                          swap k (v, vc, x) = if k == i then (v, vc, ix j) else if k == j then (v, vc, ix i) else (v, vc, x)
+                      return e { mNode = MUnpack s c (if broken then zipWith swap [0 ..] bs else bs) b' }
+                [] -> return e { mNode = MUnpack s c bs b' }
+        node -> do { node' <- descendRc mut node; return e { mNode = node' } }
+
+
+-- | the sub-expressions of a node (the Rc nodes included) replaced
+descendRc :: Applicative f => (MExpr -> f MExpr) -> MNode -> f MNode
+descendRc go node =
+  case node of
+    MCall f as -> MCall <$> go f <*> traverse go as
+    MLam ps b -> MLam ps <$> go b
+    MIf bs f -> MIf <$> traverse (\(c, b) -> (,) <$> go c <*> go b) bs <*> go f
+    MLetVal v x b -> MLetVal v <$> go x <*> go b
+    MSeq a b -> MSeq <$> go a <*> go b
+    MCase sc bs -> MCase <$> go sc <*> traverse (\(p, b) -> (,) p <$> go b) bs
+    MAccess r f i -> (\r' -> MAccess r' f i) <$> go r
+    MUpdate r fs -> MUpdate <$> go r <*> traverse (\(f, x) -> (,) f <$> go x) fs
+    MRecord fs -> MRecord <$> traverse (\(f, x) -> (,) f <$> go x) fs
+    MTuple xs -> MTuple <$> traverse go xs
+    MList xs -> MList <$> traverse go xs
+    MDup vs b -> MDup vs <$> go b
+    MDrop vs b -> MDrop vs <$> go b
+    MUnpack s c bs b -> MUnpack s c bs <$> go b
+    MSpec s fcs bs mt b -> MSpec s fcs bs mt <$> go b
+    MReuse t b -> MReuse t <$> go b
+    MFreeTok t b -> MFreeTok t <$> go b
+    MOwn b -> MOwn <$> go b
+    other -> pure other

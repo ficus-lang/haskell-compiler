@@ -1,0 +1,115 @@
+module Rcalias exposing (main)
+
+-- R2b finding 1: `(p :: ps) as x` on a pattern variable `n` that is a view of an owned value (Rc's alias rename made the branch
+-- consume the view: "internal: the view n is consumed"). split: `n` a view made by viewBranch; ranged: the same under a let of an
+-- `if`; late: the branch also consumes the other binder and the scrutinee; lateB: `n` a deferred binder of lateBranch (the scrutinee
+-- is named only in a tail arm that names no binder, the other arm consumes a binder; the alias match is in a `let` value before
+-- that, where `n` is still a deferred view).
+
+
+type P
+    = P (List Int) (List Int)
+
+
+split : Maybe (List Int) -> ( List Int, Maybe (List Int) )
+split m =
+    case m of
+        Just n ->
+            case n of
+                (a :: rest) as x ->
+                    ( x, m )
+
+                [] ->
+                    ( [], m )
+
+        Nothing ->
+            ( [], m )
+
+
+ranged : Int -> ( List Int, Maybe (List Int) )
+ranged k =
+    let
+        m =
+            if k > 0 then
+                Just (List.range 1 k)
+
+            else
+                Nothing
+    in
+    case m of
+        Just n ->
+            case n of
+                (a :: rest) as x ->
+                    ( x, m )
+
+                [] ->
+                    ( [], m )
+
+        Nothing ->
+            ( [], m )
+
+
+size : P -> Int
+size p =
+    case p of
+        P a b ->
+            List.length a + List.length b
+
+
+late : P -> ( List Int, List Int, P )
+late p =
+    case p of
+        P n o ->
+            ( o
+            , case n of
+                (a :: r) as x ->
+                    x
+
+                [] ->
+                    []
+            , p
+            )
+
+
+lateB : Int -> P -> P
+lateB k p =
+    case p of
+        P n o ->
+            let
+                y =
+                    case n of
+                        (a :: r) as x ->
+                            a :: x
+
+                        [] ->
+                            [ k ]
+            in
+            if k > 0 then
+                p
+
+            else
+                P y o
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "split" ( split (Just [ 1, 2, 3 ]), split (Just []), split Nothing )
+
+                    _ =
+                        Debug.log "ranged" ( ranged 3, ranged 0 )
+
+                    _ =
+                        Debug.log "late" ( late (P [ 4, 5 ] [ 6 ]), late (P [] [ 7 ]) )
+
+                    _ =
+                        Debug.log "lateB" ( lateB 1 (P [ 8 ] [ 9 ]), lateB 0 (P [ 8 ] [ 9, 10 ]), lateB 0 (P [] []) )
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
