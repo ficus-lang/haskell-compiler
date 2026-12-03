@@ -63,6 +63,9 @@ typedef struct fic_hdr *fic_ffi_vec;
 enum fic_el { FIC_EL_I8, FIC_EL_I16, FIC_EL_I32, FIC_EL_I64, FIC_EL_U8, FIC_EL_U16, FIC_EL_U32, FIC_EL_U64, FIC_EL_F32, FIC_EL_F64 };
 #endif
 
+/* the builders (fic_ffi_string, fic_ffi_vector_alloc, fic_ffi_bytes) and fic_ffi_on_cancel: the program's thread only (R2 #4: a debug
+   build of a program with asynchronous extern tasks ends with a message when another thread calls one; a host thread passes its
+   result through the completion functions, which copy) */
 fic_str fic_ffi_string(const char *p, size_t n);
 fic_ffi_vec fic_ffi_vector_alloc(enum fic_el elem, size_t n, void **data);
 typedef struct fic_hdr *fic_ffi_bytes_t;

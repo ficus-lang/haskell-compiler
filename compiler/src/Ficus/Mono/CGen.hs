@@ -36,6 +36,7 @@ import System.IO.Unsafe (unsafePerformIO)
 import qualified AST.Extern as Extern
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternAsync as ExternAsync
+import qualified Ficus.Mono.FfiBuilderCheck as FfiBuilderCheck
 import qualified Ficus.Mono.Loop as Loop
 import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.ExternTask as ExternTask
@@ -206,11 +207,12 @@ generateWith order rcMode program =
               -- DOM-d: a browser program's event loop runs a replayed trace natively (FIC_DOM_EVENTS)
               schedText = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText6) else schedText6
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
+              builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
-                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
-                    ++ (if MonoExtern.userExterns body then ffiVecRuntime ++ "\n" else "")     -- FFI-b
-                    ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
+                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
+                    ++ (if MonoExtern.userExterns body then builderCheck ffiVecRuntime ++ "\n" else "")     -- FFI-b
+                    ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then builderCheck FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
                     ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")

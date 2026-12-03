@@ -1,0 +1,19 @@
+module Main exposing (main)
+
+-- R2 #4: a host thread (started by an asynchronous extern task) calls the value builder fic_ffi_string, which allocates from the
+-- program's non-atomic allocator: the debug check ends the program with a message.
+
+import Platform
+import Task exposing (Task)
+
+
+extern task async "fx_a_thread_build" f : Int -> Task Never Int
+
+
+main : Program () Int Int
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform identity (f 1) )
+        , update = \msg n -> ( Debug.log "msg" (n + msg), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
