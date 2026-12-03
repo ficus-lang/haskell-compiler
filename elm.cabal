@@ -267,6 +267,7 @@ executable ficus
         Ficus.Mono.Spec
         Ficus.Mono.Spec.Base
         Ficus.Mono.Spec.Types
+        Ficus.Mono.Spec.Keys
         Ficus.Mono.Embed
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
