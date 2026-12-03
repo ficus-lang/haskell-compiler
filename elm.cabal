@@ -273,6 +273,7 @@ executable ficus
         Ficus.Mono.Spec.Members
         Ficus.Mono.Spec.Resolve
         Ficus.Mono.Spec.Expr
+        Ficus.Mono.Spec.Phases
         Ficus.Mono.Embed
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
