@@ -9,7 +9,9 @@ index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
   - native: the .fic project, `make --output=out/prog`: it builds; a worker prints Elm's console lines, a static view prints Elm's
     DOM; a browser program is built only (no page natively).
 Cases with a module in `deny` must give Elm's MODULE NOT FOUND report in a .fic project (C1: Parser.Advanced of elm/parser 1.0.0).
-The programs are copies: ellie-graphicsvg is the project owner's own Ellie program, graphicsvg-tick is
+The programs are copies (RP5 added elm-ui-form: examples/app/Form.elm of mdgriffith/elm-ui with its src/ modules; markdown:
+examples/src/ElmUi.elm and SimpleHtml.elm of dillonkearns/elm-markdown with its src/ modules; visualization-bar:
+examples/app/BarChart.elm of gampleman/elm-visualization with the modules of its src/ that it imports): ellie-graphicsvg is the project owner's own Ellie program, graphicsvg-tick is
 src/Tests/TransformationTests.elm of MacCASOutreach/graphicsvg 9.0.0, visualization-pie is examples/app/PieChart.elm of
 gampleman/elm-visualization with the modules of its src/ that it imports; each LICENSE is next to the sources it covers.
 Their packages come from the ELM_HOME, like those of the cases."""
@@ -28,10 +30,16 @@ CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p"
 CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit": ("worker", "src"), "polysort": ("worker", "src"),
          "static": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
 
-# programs that build to the WASM page and natively since COMPAT-a: (project directory below programs/NAME, entry)
+# programs that build to the WASM page and natively since COMPAT-a: (project directory below programs/NAME, entry), or
+# (project directory, entry, kind, programs/ directory, script file) for one that is not a browser program with programs/NAME/script.json
 PROGRAMS = {"ellie-graphicsvg": (".", "src/Main"),                  # A: GraphicSVG gameApp
             "graphicsvg-tick": (".", "src/Main"),                   # A: GraphicSVG appWithTick
-            "visualization-pie": ("examples", "app/PieChart")}      # C2
+            "visualization-pie": ("examples", "app/PieChart"),      # C2
+            # RP5 (row polymorphism slice 5: record patterns on extensible records)
+            "elm-ui-form": ("examples", "app/Form"),                                                    # mdgriffith/elm-ui examples/app/Form.elm
+            "markdown-elmui": ("examples", "src/ElmUi", "static", "markdown", None),                     # dillonkearns/elm-markdown examples
+            "markdown-simplehtml": ("examples", "src/SimpleHtml", "browser", "markdown", "script-simplehtml.json"),
+            "visualization-bar": ("examples", "app/BarChart", "static", "visualization-bar", None)}     # gampleman/elm-visualization
 
 DENY = {"parser100": "Parser.Advanced"}
 
@@ -87,7 +95,9 @@ def case(name, kind, tree, sub, entry, script, elm, home, work):
             got, want = (err + out).splitlines(), console(exp)
         else:
             snap = json.loads(exp)["snaps"][-1][1]           # "[title, url] \n\n body \n..."
-            got, want = out.strip(), (snap.split("\n\n") + [""])[1].strip()
+            # the body is between the page's blank-line text nodes; its own text may hold blank lines (elm-ui's <style>)
+            parts = snap.split("\n\n")
+            got, want = out.strip(), "\n\n".join(parts[1:-1] if len(parts) > 2 else parts[1:2]).strip()
         if rc != 0 or got != want: bad.append("native: exit %d\n--- ficus\n%r\n--- elm\n%r" % (rc, got, want))
     if name in DENY:
         p = os.path.join(df, entry + ".fic")
@@ -122,9 +132,11 @@ def main():
             if not os.path.isdir(d): continue
             s = os.path.join(d, "script.json")
             jobs.append((n, kind, d, ".", "Main" if sub == "." else sub + "/Main", s if os.path.exists(s) else None, home))
-        for n, (sub, entry) in PROGRAMS.items():
-            d = os.path.join(HERE, "programs", n)
-            jobs.append((n, "browser", d, sub, entry, os.path.join(d, "script.json"), home))
+        for n, spec in PROGRAMS.items():
+            sub, entry = spec[:2]
+            kind, pdir, sname = spec[2:] if len(spec) == 5 else ("browser", n, "script.json")
+            d = os.path.join(HERE, "programs", pdir)
+            jobs.append((n, kind, d, sub, entry, os.path.join(d, sname) if sname else None, home))
         failed = total = 0
         for n, kind, tree, sub, entry, script, h in jobs:
             if want and n not in want: continue
