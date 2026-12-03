@@ -8,8 +8,8 @@
      Char                                  uint32_t code point (a result that is not a scalar value becomes U+FFFD)
      String argument                       const char *p, size_t n: UTF-8, borrowed for the call, not NUL terminated
      String result                         fic_str, built with fic_ffi_string (it copies, invalid UTF-8 becomes U+FFFD)
-     Vector T argument (T one of the above  const T *data, size_t len: borrowed for the call, read only (Int, Word64 and Float are
-       numbers: Int .. Float32)              views of the Vector itself; narrower kinds a copy made for the call, until G30)
+     Vector T argument (T one of the above  const T *data, size_t len: borrowed for the call, read only (a view of the Vector
+       numbers: Int .. Float32)              itself: G30 stores every kind at its natural width)
      Vector T result                       fic_ffi_vec, built with fic_ffi_vector_alloc(FIC_EL_<T>, n, &data): write the n
                                            elements of type T at data, then return it (each made vector is returned exactly once)
      Bytes argument (elm/bytes)            const uint8_t *data, size_t len: the bytes, borrowed for the call, read only (IO-d)

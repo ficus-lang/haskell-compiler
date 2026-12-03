@@ -9,8 +9,6 @@ module Ficus.Mono.FfiMap
   , plain
   , prototype
   , elemOf
-  , isWide
-  , stageText
   , callArgs
   , res1C
   , outInit
@@ -24,9 +22,9 @@ module Ficus.Mono.FfiMap
 -- not take: `Vector T` arguments (borrowed `const T *data, size_t len` views) and results (built by `fic_ffi_vector_alloc`), tuple
 -- results (`void` return, out pointers appended) and `Maybe a` results (`int` return, 0 = Just, an out pointer for `a`). A
 -- signature of scalars and Strings only is `plain` and keeps FFI-a's text (Ficus.Mono.Extern), so the C of FFI-a programs does not
--- change. The element kinds of vectors are E3's raw vector kinds (Ficus.Mono.PortFic.vectorElem, rawElem: `enum fic_el`); the C
--- loops that narrow and widen are in runtime/fic_ffi_vec.h (the twins of E3's in runtime/fic_ports_fic.h, which only programs with
--- ports contain). The statements around the call (staging, out variables, the Just cell) are written by Ficus.Mono.CGen
+-- change. The element kinds of vectors are E3's raw vector kinds (Ficus.Mono.PortFic.vectorElem, rawElem: `enum fic_el`); a Vector
+-- stores them at their natural width (G30), so an argument is a view of the Vector itself and a result is the Vector the shim fills
+-- (runtime/fic_ffi_vec.h). The statements around the call (out variables, the Just cell) are written by Ficus.Mono.CGen
 -- (externCallB) from the texts here.
 
 
@@ -75,11 +73,6 @@ elemOf e =
         "FIC_EL_F32" -> Just (Elem 8 "float")
         "FIC_EL_F64" -> Just (Elem 9 "double")
         _ -> Nothing
-
-
--- | 8 bytes per element: the Vector's own data is the view (zero copy before G30 too)
-isWide :: Elem -> Bool
-isWide e = elKind e `elem` [3, 7, 9]
 
 
 -- | the argument and result types of an extern at its (monomorphic) type, or why it cannot cross the FFI
@@ -168,24 +161,16 @@ res1C r =
     RVector _ -> "fic_ref"
 
 
--- | the statement that makes the staging buffer of a narrow Vector argument (in the variable s), or Nothing
-stageText :: Arg -> String -> String -> Maybe String
-stageText a v s =
-  case a of
-    AVector e | not (isWide e) -> Just ("void *" ++ s ++ " = fic_ffi_vector_stage(" ++ v ++ ", " ++ show (elKind e) ++ ");")
-    _ -> Nothing
-
-
--- | the C arguments of the call: each argument atom, with its staging buffer when it has one
-callArgs :: [Arg] -> [String] -> [Maybe String] -> [String]
-callArgs args vals stages =
-  concat (zipWith3 one args vals stages)
+-- | the C arguments of the call: each argument atom; a Vector is a view of its own data (G30: every kind at its natural width)
+callArgs :: [Arg] -> [String] -> [String]
+callArgs args vals =
+  concat (zipWith one args vals)
   where
-    one a v st =
+    one a v =
       case a of
         AScalar f -> argText f v
         AVector e ->
-          [ "(const " ++ elC e ++ " *)" ++ maybe ("(const void *)FIC_VECTOR(" ++ v ++ ")->data") id st
+          [ "(const " ++ elC e ++ " *)(const void *)FIC_VECTOR(" ++ v ++ ")->data"
           , "(size_t)FIC_VECTOR(" ++ v ++ ")->len" ]
 
 
@@ -204,7 +189,7 @@ needsSet sym r =
     _ -> Nothing
 
 
--- | the slot value of one result value c (a variable); a Vector is finished (fic_ffi_vector_finish: owned, widened, checked)
+-- | the slot value of one result value c (a variable); a Vector is finished (fic_ffi_vector_finish: owned, checked)
 res1Value :: String -> Res1 -> String -> String
 res1Value sym r c =
   case r of

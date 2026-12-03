@@ -67,7 +67,7 @@ FIC_WASM_EXPORT("fic_wasm_vector_alloc") fic_hv fic_wasm_vector_alloc(int elem, 
   if (elem < FIC_EL_I8 || elem > FIC_EL_F64) return NULL;
   return fic_hv_vector_alloc((enum fic_el)elem, n, &p);
 }
-/* where to write its elements (natural C width: 1, 2, 4 or 8 bytes; Word8 and the other narrow kinds are widened by the decoder) */
+/* where to write its elements (natural C width: 1, 2, 4 or 8 bytes; the Vector itself, G30) */
 FIC_WASM_EXPORT("fic_wasm_vector_data") void *fic_wasm_vector_data(fic_hv h) { return (void *)(uintptr_t)fic_hv_vector(h, NULL, NULL); }
 /* a handle that will not be sent (the shim failed before the send) */
 FIC_WASM_EXPORT("fic_wasm_vector_free") void fic_wasm_vector_free(fic_hv h) { fic_hv_release(h); }

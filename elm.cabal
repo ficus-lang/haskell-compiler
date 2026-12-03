@@ -246,6 +246,7 @@ executable ficus
         Ficus.Mono.Modules
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
+        Ficus.Mono.VecStore
         Ficus.Mono.Extern
         Ficus.Mono.ExternAsync
         Ficus.Mono.FfiBuilderCheck
