@@ -276,6 +276,7 @@ executable ficus
         Ficus.Mono.CGen.Values
         Ficus.Mono.CGen.VectorHelpers
         Ficus.Mono.CGen.Compare
+        Ficus.Mono.CGen.Pattern
         Ficus.TypesFile
         Generate.C
         Generate.Html
