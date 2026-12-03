@@ -55,6 +55,8 @@ def case_word64():
         "Word64.toString (0 - mid)", "Word64.toString (negate mid)", "Word64.toString (abs mid)",
         "Word64.toString (Word64.shiftRightBy 3 mid)", "Word64.toString (Word64.shiftLeftBy 67 mid)",
         "Word64.toString (Word64.shiftRightBy -1 big)", "String.fromInt (Word64.popCount mid)", "String.fromInt (Word64.popCount big)",
+        *["String.fromInt (Word64.%s %s)" % (f, v) for f in ("countLeadingZeros", "countTrailingZeros")
+          for v in ("mid", "big", "(Word64.fromInt 0)", "(Word64.fromInt 1)", "(Word64.fromInt 4294967296)", "(Word64.shiftLeftBy 63 1)")],
         "String.fromInt (Word64.toInt (Word64.fromInt 12345))", "String.fromInt (Word64.toInt (Word64.fromInt -77))",
         "Word64.toString (Word64.fromInt -1)", "Word64.toString (Word64.and mid 65535)", "Word64.toString (Word64.or mid 1)",
         "Word64.toString (Word64.xor mid big)", "Word64.toString (mid ^ 3)", "Word64.toString (3 ^ 41)",
@@ -83,6 +85,8 @@ def case_int64():
         "String.fromInt (Int64.and i 255)", "String.fromInt (Int64.or i 255)", "String.fromInt (Int64.xor i -1)",
         "String.fromInt (Int64.shiftRightBy 4 i)", "String.fromInt (Int64.shiftLeftBy 9 i)", "String.fromInt (Int64.shiftLeftBy 64 i)",
         "String.fromInt (Int64.popCount i)", "String.fromInt (Int64.popCount -1)", "String.fromInt (Int64.popCount 0)",
+        *["String.fromInt (Int64.%s %s)" % (f, v) for f in ("countLeadingZeros", "countTrailingZeros")
+          for v in ("i", "-1", "0", "1", "4294967296", "9007199254740992", "-9007199254740992")],
         "String.fromInt (Int64.complement i)", "Int64.toString (i * 1000)", "Debug.toString (Int64.fromString \"-9007199254740992\")",
         "String.fromInt (Bitwise64.shiftRightZfBy 60 i)", "String.fromInt (Bitwise64.shiftRightZfBy 11 -1)",
         "String.fromInt (Bitwise64.and 9007199254740991 -4294967296)", "String.fromInt (Bitwise64.or 4294967296 1)",

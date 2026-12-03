@@ -58,6 +58,8 @@ main =
                             , row1 "abs" (\a -> Word8.toString (abs a))
                             , row1 "complement" (\a -> Word8.toString (Word8.complement a))
                             , row1 "popCount" (\a -> String.fromInt (Word8.popCount a))
+                            , row1 "countLeadingZeros" (\a -> String.fromInt (Word8.countLeadingZeros a))
+                            , row1 "countTrailingZeros" (\a -> String.fromInt (Word8.countTrailingZeros a))
                             , row1 "toInt" (\a -> String.fromInt (Word8.toInt a))
                             , row1 "toString" (\a -> Word8.toString a)
                             , row1 "roundtrip" (\a -> Word8.toString (Word8.fromInt (Word8.toInt a)))

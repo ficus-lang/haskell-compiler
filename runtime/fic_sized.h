@@ -14,6 +14,27 @@ static int fic_sz_popcount(uint64_t x) {
   return (int)((x * 0x0101010101010101ull) >> 56);
 }
 
+/* the zero bits above the highest and below the lowest one bit of a value of `bits` bits (already masked); `bits` for 0.
+   The builtins are undefined at 0; a compiler without them (tcc) counts with popcount. */
+static int fic_sz_clz(uint64_t x, int bits) {
+  if (x == 0) return bits;
+#ifdef __GNUC__
+  return __builtin_clzll(x) - (64 - bits);
+#else
+  x |= x >> 1; x |= x >> 2; x |= x >> 4; x |= x >> 8; x |= x >> 16; x |= x >> 32;
+  return bits - fic_sz_popcount(x);
+#endif
+}
+
+static int fic_sz_ctz(uint64_t x, int bits) {
+  if (x == 0) return bits;
+#ifdef __GNUC__
+  return __builtin_ctzll(x);
+#else
+  return fic_sz_popcount(~x & (x - 1));
+#endif
+}
+
 /* b ^ e with wrapping; `sgn` says that the exponent is signed: a negative one gives the truncated integer result (decision L4) */
 static uint64_t fic_sz_pow(int64_t b, int64_t e, int sgn) {
   uint64_t r = 1, bb = (uint64_t)b, ue = (uint64_t)e;
@@ -56,6 +77,8 @@ static int64_t fic_sz_##T##_shr(int64_t n, int64_t a) { \
   if (SGN && a < 0) return (int64_t)~(~(uint64_t)a >> s); \
   return (int64_t)((uint64_t)a >> s); } \
 static int64_t fic_sz_##T##_popcount(int64_t a) { return fic_sz_popcount((uint64_t)a & MASK); } \
+static int64_t fic_sz_##T##_clz(int64_t a) { return fic_sz_clz((uint64_t)a & MASK, BITS); } \
+static int64_t fic_sz_##T##_ctz(int64_t a) { return fic_sz_ctz((uint64_t)a & MASK, BITS); } \
 static uint8_t fic_sz_##T##_lt(int64_t a, int64_t b) { return (DT)a < (DT)b; } \
 static uint8_t fic_sz_##T##_le(int64_t a, int64_t b) { return (DT)a <= (DT)b; } \
 static uint8_t fic_sz_##T##_gt(int64_t a, int64_t b) { return (DT)a > (DT)b; } \
