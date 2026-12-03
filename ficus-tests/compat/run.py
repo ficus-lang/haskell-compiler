@@ -81,9 +81,8 @@ def case(name, kind, tree, sub, entry, script, elm, home, work):
         if kind == "worker":
             got, want = (err + out).splitlines(), console(exp)
         else:
-            dom = json.loads(exp)["snaps"][-1]
-            got, want = out.strip(), (dom[-1] if isinstance(dom, list) else dom)
-            got, want = got, got if got and got in json.dumps(want).replace('\\"', '"') else want
+            snap = json.loads(exp)["snaps"][-1][1]           # "[title, url] \n\n body \n..."
+            got, want = out.strip(), (snap.split("\n\n") + [""])[1].strip()
         if rc != 0 or got != want: bad.append("native: exit %d\n--- ficus\n%r\n--- elm\n%r" % (rc, got, want))
     if name in DENY:
         p = os.path.join(df, entry + ".fic")
