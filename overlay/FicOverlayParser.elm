@@ -7,7 +7,7 @@ public API only. `Nestable` is elm/parser's own `nestableComment` (copied: it is
 that depend on elm/parser (Ficus.Mono.Overlay); the specializer redirects `Parser.Advanced.multiComment` here.
 -}
 
-import Parser.Advanced exposing ((|.), Nestable(..), Parser, Token(..), andThen, chompIf, chompWhile, oneOf, problem, token)
+import Parser.Advanced exposing ((|.), Nestable(..), Parser, Token(..), andThen, chompIf, chompWhile, map, oneOf, problem, succeed, token)
 
 
 multiComment : Token x -> Token x -> Nestable -> Parser c x ()
@@ -32,12 +32,20 @@ notNestableComment (Token _ _ as open) (Token cStr cX as close) =
 
 notNestableHelp : (Char -> Bool) -> Parser c x () -> x -> Parser c x ()
 notNestableHelp isNotClose close expectingClose =
+    -- `close` is tried inside a `oneOf` that cannot fail, so its dead end is dropped: at the end of the text only `chompIf`
+    -- reports, one dead end as Elm's `chompUntil` (decision PKG-cov d)
     chompWhile isNotClose
-        |. oneOf
-            [ close
-            , chompIf isChar expectingClose
-                |> andThen (\_ -> notNestableHelp isNotClose close expectingClose)
-            ]
+        |. (oneOf [ map (\_ -> True) close, succeed False ]
+                |> andThen
+                    (\closed ->
+                        if closed then
+                            succeed ()
+
+                        else
+                            chompIf isChar expectingClose
+                                |> andThen (\_ -> notNestableHelp isNotClose close expectingClose)
+                    )
+           )
 
 
 nestableComment : Token x -> Token x -> Parser c x ()

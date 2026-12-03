@@ -513,159 +513,177 @@ init: 7   id: author/project:Parse.eval   kind: function   reads:    needs:    g
 init: 8   id: author/project:Parse.run   kind: function   reads: author/project:Parse.show,author/project:Parse.expr,author/project:Parse.eval   needs: author/project:Parse.factor,author/project:Parse.term,author/project:Parse.expr
 init: 9   id: author/project:Parse.main   kind: value   reads: author/project:Parse.where_,author/project:Parse.run   needs: author/project:Parse.where_,author/project:Parse.factor,author/project:Parse.term,author/project:Parse.expr   init-dep: yes
 
--- module FicOverlayParser: problems=0 instances=49 instance-failures=0 defaulted=0
+-- module FicOverlayParser: problems=0 instances=56 instance-failures=0 defaulted=0
 -- equality-uses: total=4 at-function=0
 module author/project:FicOverlayParser
-def isChar :: Char -> Bool    [83:1-83:7]   id: author/project:FicOverlayParser.isChar   sig: Char -> Bool   kinds:    group: author/project:FicOverlayParser.isChar nonrec ann
-  83:8-83:9 PAnything :: Char
-  84:5-84:9 VarCtor :: Bool   callee: elm/core:Basics.True
-def nestableHelp :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()    [66:1-66:13]   id: author/project:FicOverlayParser.nestableHelp   sig: (Char -> Bool) -> Parser v0 v1 () -> Parser v0 v1 () -> v1 -> Int -> Parser v0 v1 ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.nestableHelp rec ann
-  66:14-66:27 PVar isNotRelevant :: Char -> Bool
-  66:28-66:32 PVar open :: Parser c x ()
-  66:33-66:38 PVar close :: Parser c x ()
-  66:39-66:53 PVar expectingClose :: x
-  66:54-66:63 PVar nestLevel :: Int
-  67:5-79:14 Binop :: Parser c x ()   callee: elm/parser:Parser.Advanced.ignorer   instance: c := c, ignore := (), keep := (), x := x   sig#: 7b092515   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v2 := (), v3 := ()
-    67:5-67:29 Call :: Parser c x ()
-      67:5-67:15 VarForeign :: (Char -> Bool) -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompWhile   instance: c := c, x := x   sig#: a99168e6   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
-      67:16-67:29 VarLocal :: Char -> Bool
-    68:12-79:14 Call :: Parser c x ()
-      68:12-68:17 VarForeign :: List (Parser c x ()) -> Parser c x ()   callee: elm/parser:Parser.Advanced.oneOf   instance: a := (), c := c, x := x   sig#: 06ed7884   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v2 := ()
-      69:13-79:14 List :: List (Parser c x ())
-        69:15-74:108 If :: Parser c x ()
-          69:18-69:32 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
-            69:18-69:27 VarLocal :: Int
-            69:31-69:32 Int :: Int
-          70:17-70:22 VarLocal :: Parser c x ()
-          73:17-74:108 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> ()
-            73:17-73:22 VarLocal :: Parser c x ()
-            74:24-74:107 Call :: Parser c x () -> Parser c x ()
-              74:24-74:31 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v3 := ()
-              74:33-74:107 Lambda :: () -> Parser c x ()
-                74:34-74:35 PAnything :: ()
-                74:39-74:106 Call :: Parser c x ()
-                  74:39-74:51 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: rec   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
-                  74:52-74:65 VarLocal :: Char -> Bool
-                  74:66-74:70 VarLocal :: Parser c x ()
-                  74:71-74:76 VarLocal :: Parser c x ()
-                  74:77-74:91 VarLocal :: x
-                  74:93-74:106 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
-                    74:93-74:102 VarLocal :: Int
-                    74:105-74:106 Int :: Int
-        75:15-76:104 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> ()
-          75:15-75:19 VarLocal :: Parser c x ()
-          76:20-76:103 Call :: Parser c x () -> Parser c x ()
-            76:20-76:27 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v3 := ()
-            76:29-76:103 Lambda :: () -> Parser c x ()
-              76:30-76:31 PAnything :: ()
-              76:35-76:102 Call :: Parser c x ()
-                76:35-76:47 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: rec   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
-                76:48-76:61 VarLocal :: Char -> Bool
-                76:62-76:66 VarLocal :: Parser c x ()
-                76:67-76:72 VarLocal :: Parser c x ()
-                76:73-76:87 VarLocal :: x
-                76:89-76:102 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
-                  76:89-76:98 VarLocal :: Int
-                  76:101-76:102 Int :: Int
-        77:15-78:98 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> ()
-          77:15-77:44 Call :: Parser c x ()
-            77:15-77:22 VarForeign :: (Char -> Bool) -> x -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompIf   instance: c := c, x := x   sig#: ceb61832   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>
-            77:23-77:29 VarTopLevel :: Char -> Bool   callee: author/project:FicOverlayParser.isChar   use: gen
-            77:30-77:44 VarLocal :: x
-          78:20-78:97 Call :: Parser c x () -> Parser c x ()
-            78:20-78:27 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v3 := ()
-            78:29-78:97 Lambda :: () -> Parser c x ()
-              78:30-78:31 PAnything :: ()
-              78:35-78:97 Call :: Parser c x ()
-                78:35-78:47 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: rec   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
-                78:48-78:61 VarLocal :: Char -> Bool
-                78:62-78:66 VarLocal :: Parser c x ()
-                78:67-78:72 VarLocal :: Parser c x ()
-                78:73-78:87 VarLocal :: x
-                78:88-78:97 VarLocal :: Int
-def nestableComment :: Token x -> Token x -> Parser c x ()    [44:1-44:16]   id: author/project:FicOverlayParser.nestableComment   sig: Token v0 -> Token v0 -> Parser v1 v0 ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.nestableComment nonrec ann
-  44:18-44:39 PAlias as open :: Token x
-    44:18-44:31 PCtor Token :: Token x
-      44:24-44:28 PVar oStr :: String
-      44:29-44:31 PVar oX :: x
-  44:42-44:64 PAlias as close :: Token x
-    44:42-44:55 PCtor Token :: Token x
-      44:48-44:52 PVar cStr :: String
-      44:53-44:55 PVar cX :: x
-  45:5-62:89 Case :: Parser c x ()
-    45:10-45:28 Call :: Maybe ( Char, String )
-      45:10-45:23 VarForeign :: String -> Maybe ( Char, String )   callee: elm/core:String.uncons
-      45:24-45:28 VarLocal :: String
-    46:9-46:16 PCtor Nothing :: Maybe ( Char, String )
-    47:13-47:23 Call :: Parser c x ()
-      47:13-47:20 VarForeign :: x -> Parser c x ()   callee: elm/parser:Parser.Advanced.problem   instance: a := (), c := c, x := x   sig#: 5908dded   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.nestableComment|v1>>, v2 := ()
-      47:21-47:23 VarLocal :: x
-    49:9-49:29 PCtor Just :: Maybe ( Char, String )
-      49:14-49:29 PPair :: ( Char, String )
-        49:16-49:24 PVar openChar :: Char
-        49:26-49:27 PAnything :: String
-    50:13-62:89 Case :: Parser c x ()
-      50:18-50:36 Call :: Maybe ( Char, String )
-        50:18-50:31 VarForeign :: String -> Maybe ( Char, String )   callee: elm/core:String.uncons
-        50:32-50:36 VarLocal :: String
-      51:17-51:24 PCtor Nothing :: Maybe ( Char, String )
-      52:21-52:31 Call :: Parser c x ()
-        52:21-52:28 VarForeign :: x -> Parser c x ()   callee: elm/parser:Parser.Advanced.problem   instance: a := (), c := c, x := x   sig#: 5908dded   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.nestableComment|v1>>, v2 := ()
-        52:29-52:31 VarLocal :: x
-      54:17-54:38 PCtor Just :: Maybe ( Char, String )
-        54:22-54:38 PPair :: ( Char, String )
-          54:24-54:33 PVar closeChar :: Char
-          54:35-54:36 PAnything :: String
-      def isNotRelevant :: Char -> Bool    [56:25-56:38]   id: author/project:FicOverlayParser.isNotRelevant@56:25   sig: Char -> Bool   kinds:    group: author/project:FicOverlayParser.isNotRelevant@56:25 nonrec inferred
-        56:39-56:43 PVar char :: Char
-        57:29-57:66 Binop :: Bool   callee: elm/core:Basics.and
-          57:29-57:45 Binop :: Bool   callee: elm/core:Basics.neq   instance: a := Char   sig#: 2cdc0786   subst: v0 := Char
-            57:29-57:33 VarLocal :: Char
-            57:37-57:45 VarLocal :: Char
-          57:49-57:66 Binop :: Bool   callee: elm/core:Basics.neq   instance: a := Char   sig#: 2cdc0786   subst: v0 := Char
-            57:49-57:53 VarLocal :: Char
-            57:57-57:66 VarLocal :: Char
-      def chompOpen :: Parser c1 x ()    [59:25-59:34]   id: author/project:FicOverlayParser.chompOpen@59:25   sig: Parser v0 <<author/project:FicOverlayParser.nestableComment|v0>> ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.chompOpen@59:25 nonrec inferred
-        60:29-60:39 Call :: Parser c1 x ()
-          60:29-60:34 VarForeign :: Token x -> Parser c1 x ()   callee: elm/parser:Parser.Advanced.token   instance: c := c1, x := x   sig#: 9ddf688c   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.chompOpen@59:25|v0>>
-          60:35-60:39 VarLocal :: Token x
-      62:21-62:89 Binop :: Parser c x ()   callee: elm/parser:Parser.Advanced.ignorer   instance: c := c, ignore := (), keep := (), x := x   sig#: 7b092515   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>, v1 := <<author/project:FicOverlayParser.nestableComment|v0>>, v2 := (), v3 := ()
-        62:21-62:30 VarLocal :: Parser c x ()   callee: author/project:FicOverlayParser.chompOpen@59:25   use: gen   instance: c1 := c   sig#: b1c688ef   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>
-        62:34-62:89 Call :: Parser c x ()
-          62:34-62:46 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: gen   instance: c2 := c, x1 := x   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>, v1 := <<author/project:FicOverlayParser.nestableComment|v0>>
-          62:47-62:60 VarLocal :: Char -> Bool   callee: author/project:FicOverlayParser.isNotRelevant@56:25   use: gen
-          62:61-62:70 VarLocal :: Parser c x ()   callee: author/project:FicOverlayParser.chompOpen@59:25   use: gen   instance: c1 := c   sig#: b1c688ef   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>
-          62:72-62:83 Call :: Parser c x ()
-            62:72-62:77 VarForeign :: Token x -> Parser c x ()   callee: elm/parser:Parser.Advanced.token   instance: c := c, x := x   sig#: 9ddf688c   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.nestableComment|v1>>
-            62:78-62:83 VarLocal :: Token x
-          62:85-62:87 VarLocal :: x
-          62:88-62:89 Int :: Int
+def isChar :: Char -> Bool    [91:1-91:7]   id: author/project:FicOverlayParser.isChar   sig: Char -> Bool   kinds:    group: author/project:FicOverlayParser.isChar nonrec ann
+  91:8-91:9 PAnything :: Char
+  92:5-92:9 VarCtor :: Bool   callee: elm/core:Basics.True
+def nestableHelp :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()    [74:1-74:13]   id: author/project:FicOverlayParser.nestableHelp   sig: (Char -> Bool) -> Parser v0 v1 () -> Parser v0 v1 () -> v1 -> Int -> Parser v0 v1 ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.nestableHelp rec ann
+  74:14-74:27 PVar isNotRelevant :: Char -> Bool
+  74:28-74:32 PVar open :: Parser c x ()
+  74:33-74:38 PVar close :: Parser c x ()
+  74:39-74:53 PVar expectingClose :: x
+  74:54-74:63 PVar nestLevel :: Int
+  75:5-87:14 Binop :: Parser c x ()   callee: elm/parser:Parser.Advanced.ignorer   instance: c := c, ignore := (), keep := (), x := x   sig#: 7b092515   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v2 := (), v3 := ()
+    75:5-75:29 Call :: Parser c x ()
+      75:5-75:15 VarForeign :: (Char -> Bool) -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompWhile   instance: c := c, x := x   sig#: a99168e6   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
+      75:16-75:29 VarLocal :: Char -> Bool
+    76:12-87:14 Call :: Parser c x ()
+      76:12-76:17 VarForeign :: List (Parser c x ()) -> Parser c x ()   callee: elm/parser:Parser.Advanced.oneOf   instance: a := (), c := c, x := x   sig#: 06ed7884   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v2 := ()
+      77:13-87:14 List :: List (Parser c x ())
+        77:15-82:108 If :: Parser c x ()
+          77:18-77:32 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+            77:18-77:27 VarLocal :: Int
+            77:31-77:32 Int :: Int
+          78:17-78:22 VarLocal :: Parser c x ()
+          81:17-82:108 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> ()
+            81:17-81:22 VarLocal :: Parser c x ()
+            82:24-82:107 Call :: Parser c x () -> Parser c x ()
+              82:24-82:31 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v3 := ()
+              82:33-82:107 Lambda :: () -> Parser c x ()
+                82:34-82:35 PAnything :: ()
+                82:39-82:106 Call :: Parser c x ()
+                  82:39-82:51 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: rec   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
+                  82:52-82:65 VarLocal :: Char -> Bool
+                  82:66-82:70 VarLocal :: Parser c x ()
+                  82:71-82:76 VarLocal :: Parser c x ()
+                  82:77-82:91 VarLocal :: x
+                  82:93-82:106 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+                    82:93-82:102 VarLocal :: Int
+                    82:105-82:106 Int :: Int
+        83:15-84:104 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> ()
+          83:15-83:19 VarLocal :: Parser c x ()
+          84:20-84:103 Call :: Parser c x () -> Parser c x ()
+            84:20-84:27 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v3 := ()
+            84:29-84:103 Lambda :: () -> Parser c x ()
+              84:30-84:31 PAnything :: ()
+              84:35-84:102 Call :: Parser c x ()
+                84:35-84:47 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: rec   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
+                84:48-84:61 VarLocal :: Char -> Bool
+                84:62-84:66 VarLocal :: Parser c x ()
+                84:67-84:72 VarLocal :: Parser c x ()
+                84:73-84:87 VarLocal :: x
+                84:89-84:102 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+                  84:89-84:98 VarLocal :: Int
+                  84:101-84:102 Int :: Int
+        85:15-86:98 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.nestableHelp|v0>> <<author/project:FicOverlayParser.nestableHelp|v1>> ()
+          85:15-85:44 Call :: Parser c x ()
+            85:15-85:22 VarForeign :: (Char -> Bool) -> x -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompIf   instance: c := c, x := x   sig#: ceb61832   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>
+            85:23-85:29 VarTopLevel :: Char -> Bool   callee: author/project:FicOverlayParser.isChar   use: gen
+            85:30-85:44 VarLocal :: x
+          86:20-86:97 Call :: Parser c x () -> Parser c x ()
+            86:20-86:27 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.nestableHelp|v1>>, v3 := ()
+            86:29-86:97 Lambda :: () -> Parser c x ()
+              86:30-86:31 PAnything :: ()
+              86:35-86:97 Call :: Parser c x ()
+                86:35-86:47 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: rec   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.nestableHelp|v1>>
+                86:48-86:61 VarLocal :: Char -> Bool
+                86:62-86:66 VarLocal :: Parser c x ()
+                86:67-86:72 VarLocal :: Parser c x ()
+                86:73-86:87 VarLocal :: x
+                86:88-86:97 VarLocal :: Int
+def nestableComment :: Token x -> Token x -> Parser c x ()    [52:1-52:16]   id: author/project:FicOverlayParser.nestableComment   sig: Token v0 -> Token v0 -> Parser v1 v0 ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.nestableComment nonrec ann
+  52:18-52:39 PAlias as open :: Token x
+    52:18-52:31 PCtor Token :: Token x
+      52:24-52:28 PVar oStr :: String
+      52:29-52:31 PVar oX :: x
+  52:42-52:64 PAlias as close :: Token x
+    52:42-52:55 PCtor Token :: Token x
+      52:48-52:52 PVar cStr :: String
+      52:53-52:55 PVar cX :: x
+  53:5-70:89 Case :: Parser c x ()
+    53:10-53:28 Call :: Maybe ( Char, String )
+      53:10-53:23 VarForeign :: String -> Maybe ( Char, String )   callee: elm/core:String.uncons
+      53:24-53:28 VarLocal :: String
+    54:9-54:16 PCtor Nothing :: Maybe ( Char, String )
+    55:13-55:23 Call :: Parser c x ()
+      55:13-55:20 VarForeign :: x -> Parser c x ()   callee: elm/parser:Parser.Advanced.problem   instance: a := (), c := c, x := x   sig#: 5908dded   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.nestableComment|v1>>, v2 := ()
+      55:21-55:23 VarLocal :: x
+    57:9-57:29 PCtor Just :: Maybe ( Char, String )
+      57:14-57:29 PPair :: ( Char, String )
+        57:16-57:24 PVar openChar :: Char
+        57:26-57:27 PAnything :: String
+    58:13-70:89 Case :: Parser c x ()
+      58:18-58:36 Call :: Maybe ( Char, String )
+        58:18-58:31 VarForeign :: String -> Maybe ( Char, String )   callee: elm/core:String.uncons
+        58:32-58:36 VarLocal :: String
+      59:17-59:24 PCtor Nothing :: Maybe ( Char, String )
+      60:21-60:31 Call :: Parser c x ()
+        60:21-60:28 VarForeign :: x -> Parser c x ()   callee: elm/parser:Parser.Advanced.problem   instance: a := (), c := c, x := x   sig#: 5908dded   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.nestableComment|v1>>, v2 := ()
+        60:29-60:31 VarLocal :: x
+      62:17-62:38 PCtor Just :: Maybe ( Char, String )
+        62:22-62:38 PPair :: ( Char, String )
+          62:24-62:33 PVar closeChar :: Char
+          62:35-62:36 PAnything :: String
+      def isNotRelevant :: Char -> Bool    [64:25-64:38]   id: author/project:FicOverlayParser.isNotRelevant@64:25   sig: Char -> Bool   kinds:    group: author/project:FicOverlayParser.isNotRelevant@64:25 nonrec inferred
+        64:39-64:43 PVar char :: Char
+        65:29-65:66 Binop :: Bool   callee: elm/core:Basics.and
+          65:29-65:45 Binop :: Bool   callee: elm/core:Basics.neq   instance: a := Char   sig#: 2cdc0786   subst: v0 := Char
+            65:29-65:33 VarLocal :: Char
+            65:37-65:45 VarLocal :: Char
+          65:49-65:66 Binop :: Bool   callee: elm/core:Basics.neq   instance: a := Char   sig#: 2cdc0786   subst: v0 := Char
+            65:49-65:53 VarLocal :: Char
+            65:57-65:66 VarLocal :: Char
+      def chompOpen :: Parser c1 x ()    [67:25-67:34]   id: author/project:FicOverlayParser.chompOpen@67:25   sig: Parser v0 <<author/project:FicOverlayParser.nestableComment|v0>> ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.chompOpen@67:25 nonrec inferred
+        68:29-68:39 Call :: Parser c1 x ()
+          68:29-68:34 VarForeign :: Token x -> Parser c1 x ()   callee: elm/parser:Parser.Advanced.token   instance: c := c1, x := x   sig#: 9ddf688c   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.chompOpen@67:25|v0>>
+          68:35-68:39 VarLocal :: Token x
+      70:21-70:89 Binop :: Parser c x ()   callee: elm/parser:Parser.Advanced.ignorer   instance: c := c, ignore := (), keep := (), x := x   sig#: 7b092515   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>, v1 := <<author/project:FicOverlayParser.nestableComment|v0>>, v2 := (), v3 := ()
+        70:21-70:30 VarLocal :: Parser c x ()   callee: author/project:FicOverlayParser.chompOpen@67:25   use: gen   instance: c1 := c   sig#: b1c688ef   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>
+        70:34-70:89 Call :: Parser c x ()
+          70:34-70:46 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FicOverlayParser.nestableHelp   use: gen   instance: c2 := c, x1 := x   sig#: e1b047fb   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>, v1 := <<author/project:FicOverlayParser.nestableComment|v0>>
+          70:47-70:60 VarLocal :: Char -> Bool   callee: author/project:FicOverlayParser.isNotRelevant@64:25   use: gen
+          70:61-70:70 VarLocal :: Parser c x ()   callee: author/project:FicOverlayParser.chompOpen@67:25   use: gen   instance: c1 := c   sig#: b1c688ef   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v1>>
+          70:72-70:83 Call :: Parser c x ()
+            70:72-70:77 VarForeign :: Token x -> Parser c x ()   callee: elm/parser:Parser.Advanced.token   instance: c := c, x := x   sig#: 9ddf688c   subst: v0 := <<author/project:FicOverlayParser.nestableComment|v0>>, v1 := <<author/project:FicOverlayParser.nestableComment|v1>>
+            70:78-70:83 VarLocal :: Token x
+          70:85-70:87 VarLocal :: x
+          70:88-70:89 Int :: Int
 def notNestableHelp :: (Char -> Bool) -> Parser c x () -> x -> Parser c x ()    [34:1-34:16]   id: author/project:FicOverlayParser.notNestableHelp   sig: (Char -> Bool) -> Parser v0 v1 () -> v1 -> Parser v0 v1 ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.notNestableHelp rec ann
   34:17-34:27 PVar isNotClose :: Char -> Bool
   34:28-34:33 PVar close :: Parser c x ()
   34:34-34:48 PVar expectingClose :: x
-  35:5-40:14 Binop :: Parser c x ()   callee: elm/parser:Parser.Advanced.ignorer   instance: c := c, ignore := (), keep := (), x := x   sig#: 7b092515   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v2 := (), v3 := ()
-    35:5-35:26 Call :: Parser c x ()
-      35:5-35:15 VarForeign :: (Char -> Bool) -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompWhile   instance: c := c, x := x   sig#: a99168e6   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>
-      35:16-35:26 VarLocal :: Char -> Bool
-    36:12-40:14 Call :: Parser c x ()
-      36:12-36:17 VarForeign :: List (Parser c x ()) -> Parser c x ()   callee: elm/parser:Parser.Advanced.oneOf   instance: a := (), c := c, x := x   sig#: 06ed7884   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v2 := ()
-      37:13-40:14 List :: List (Parser c x ())
-        37:15-37:20 VarLocal :: Parser c x ()
-        38:15-39:83 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.notNestableHelp|v0>> <<author/project:FicOverlayParser.notNestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.notNestableHelp|v0>> <<author/project:FicOverlayParser.notNestableHelp|v1>> ()
-          38:15-38:44 Call :: Parser c x ()
-            38:15-38:22 VarForeign :: (Char -> Bool) -> x -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompIf   instance: c := c, x := x   sig#: ceb61832   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v0>>
-            38:23-38:29 VarTopLevel :: Char -> Bool   callee: author/project:FicOverlayParser.isChar   use: gen
-            38:30-38:44 VarLocal :: x
-          39:20-39:82 Call :: Parser c x () -> Parser c x ()
-            39:20-39:27 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v3 := ()
-            39:29-39:82 Lambda :: () -> Parser c x ()
-              39:30-39:31 PAnything :: ()
-              39:35-39:82 Call :: Parser c x ()
-                39:35-39:50 VarTopLevel :: (Char -> Bool) -> Parser c x () -> x -> Parser c x ()   callee: author/project:FicOverlayParser.notNestableHelp   use: rec   sig#: 057d4411   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>
-                39:51-39:61 VarLocal :: Char -> Bool
-                39:62-39:67 VarLocal :: Parser c x ()
-                39:68-39:82 VarLocal :: x
+  37:5-48:13 Binop :: Parser c x ()   callee: elm/parser:Parser.Advanced.ignorer   instance: c := c, ignore := (), keep := (), x := x   sig#: 7b092515   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v2 := (), v3 := ()
+    37:5-37:26 Call :: Parser c x ()
+      37:5-37:15 VarForeign :: (Char -> Bool) -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompWhile   instance: c := c, x := x   sig#: a99168e6   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>
+      37:16-37:26 VarLocal :: Char -> Bool
+    38:13-47:22 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x Bool, b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.notNestableHelp|v0>> <<author/project:FicOverlayParser.notNestableHelp|v1>> Bool, v1 := Parser <<author/project:FicOverlayParser.notNestableHelp|v0>> <<author/project:FicOverlayParser.notNestableHelp|v1>> ()
+      38:13-38:60 Call :: Parser c x Bool
+        38:13-38:18 VarForeign :: List (Parser c x Bool) -> Parser c x Bool   callee: elm/parser:Parser.Advanced.oneOf   instance: a := Bool, c := c, x := x   sig#: 06ed7884   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v2 := Bool
+        38:19-38:60 List :: List (Parser c x Bool)
+          38:21-38:43 Call :: Parser c x Bool
+            38:21-38:24 VarForeign :: (() -> Bool) -> Parser c x () -> Parser c x Bool   callee: elm/parser:Parser.Advanced.map   instance: a := (), b := Bool, c := c, x := x   sig#: cd3659d2   subst: v0 := (), v1 := Bool, v2 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v3 := <<author/project:FicOverlayParser.notNestableHelp|v1>>
+            38:26-38:36 Lambda :: () -> Bool
+              38:27-38:28 PAnything :: ()
+              38:32-38:36 VarCtor :: Bool   callee: elm/core:Basics.True
+            38:38-38:43 VarLocal :: Parser c x ()
+          38:45-38:58 Call :: Parser c x Bool
+            38:45-38:52 VarForeign :: Bool -> Parser c x Bool   callee: elm/parser:Parser.Advanced.succeed   instance: a := Bool, c := c, x := x   sig#: 5909f6ad   subst: v0 := Bool, v1 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.notNestableHelp|v1>>
+            38:53-38:58 VarCtor :: Bool   callee: elm/core:Basics.False
+      39:20-46:99 Call :: Parser c x Bool -> Parser c x ()
+        39:20-39:27 VarForeign :: (Bool -> Parser c x ()) -> Parser c x Bool -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := Bool, b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := Bool, v1 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v3 := ()
+        40:22-46:99 Lambda :: Bool -> Parser c x ()
+          40:23-40:29 PVar closed :: Bool
+          41:25-46:99 If :: Parser c x ()
+            41:28-41:34 VarLocal :: Bool
+            42:29-42:39 Call :: Parser c x ()
+              42:29-42:36 VarForeign :: () -> Parser c x ()   callee: elm/parser:Parser.Advanced.succeed   instance: a := (), c := c, x := x   sig#: 5909f6ad   subst: v0 := (), v1 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.notNestableHelp|v1>>
+              42:37-42:39 Unit :: ()
+            45:29-46:99 Binop :: Parser c x ()   callee: elm/core:Basics.apR   instance: a := Parser c x (), b := Parser c x ()   sig#: 742a0ff5   subst: v0 := Parser <<author/project:FicOverlayParser.notNestableHelp|v0>> <<author/project:FicOverlayParser.notNestableHelp|v1>> (), v1 := Parser <<author/project:FicOverlayParser.notNestableHelp|v0>> <<author/project:FicOverlayParser.notNestableHelp|v1>> ()
+              45:29-45:58 Call :: Parser c x ()
+                45:29-45:36 VarForeign :: (Char -> Bool) -> x -> Parser c x ()   callee: elm/parser:Parser.Advanced.chompIf   instance: c := c, x := x   sig#: ceb61832   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v0>>
+                45:37-45:43 VarTopLevel :: Char -> Bool   callee: author/project:FicOverlayParser.isChar   use: gen
+                45:44-45:58 VarLocal :: x
+              46:36-46:98 Call :: Parser c x () -> Parser c x ()
+                46:36-46:43 VarForeign :: (() -> Parser c x ()) -> Parser c x () -> Parser c x ()   callee: elm/parser:Parser.Advanced.andThen   instance: a := (), b := (), c := c, x := x   sig#: e46c2bab   subst: v0 := (), v1 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v2 := <<author/project:FicOverlayParser.notNestableHelp|v1>>, v3 := ()
+                46:45-46:98 Lambda :: () -> Parser c x ()
+                  46:46-46:47 PAnything :: ()
+                  46:51-46:98 Call :: Parser c x ()
+                    46:51-46:66 VarTopLevel :: (Char -> Bool) -> Parser c x () -> x -> Parser c x ()   callee: author/project:FicOverlayParser.notNestableHelp   use: rec   sig#: 057d4411   subst: v0 := <<author/project:FicOverlayParser.notNestableHelp|v0>>, v1 := <<author/project:FicOverlayParser.notNestableHelp|v1>>
+                    46:67-46:77 VarLocal :: Char -> Bool
+                    46:78-46:83 VarLocal :: Parser c x ()
+                    46:84-46:98 VarLocal :: x
 def notNestableComment :: Token x -> Token x -> Parser c x ()    [24:1-24:19]   id: author/project:FicOverlayParser.notNestableComment   sig: Token v0 -> Token v0 -> Parser v1 v0 ()   kinds: v0:any,v1:any   group: author/project:FicOverlayParser.notNestableComment nonrec ann
   24:21-24:38 PAlias as open :: Token x
     24:21-24:30 PCtor Token :: Token x
