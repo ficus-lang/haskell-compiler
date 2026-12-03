@@ -282,6 +282,7 @@ executable ficus
         Ficus.Mono.CGen.Helpers
         Ficus.Mono.CGen.Expr
         Ficus.Mono.CGen.Functions
+        Ficus.Mono.CGen.Entry
         Ficus.TypesFile
         Generate.C
         Generate.Html
