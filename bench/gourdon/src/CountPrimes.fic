@@ -1,8 +1,10 @@
 module CountPrimes exposing (main)
 
-{-| `countprimes LIMIT` prints the number of primes up to LIMIT (0 to 2^64 - 1), by the page-segmented sieve.
+{-| `countprimes LIMIT` prints the number of primes up to LIMIT (0 to 2^64 - 1), by the
+page-segmented sieve.
 
-Ficus port of the sieve of arithmoi (branch Gourdon-Counting-and-Sieving). MIT licence, see bench/gourdon/LICENSE.
+Ficus port of the sieve of arithmoi (branch Gourdon-Counting-and-Sieving). MIT licence, see
+bench/gourdon/LICENSE.
 
 -}
 
@@ -22,7 +24,8 @@ count : List String -> Task String Int
 count arguments =
     case List.map Word64.fromString arguments of
         [ Just limit ] ->
-            Console.printLine (String.fromInt (Count.countPrimesBetween Count.defaultConfig 0 limit))
+            Console.printLine
+                (String.fromInt (Count.countPrimesBetween Count.defaultConfig 0 limit))
                 |> Task.map (\_ -> 0)
 
         _ ->

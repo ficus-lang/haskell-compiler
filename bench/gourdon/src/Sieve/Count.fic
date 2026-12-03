@@ -2,10 +2,12 @@ module Sieve.Count exposing (Config, countPrimesBetween, defaultConfig)
 
 {-| Counting primes by sieving segment after segment, and finding the base primes that this needs.
 
-Ficus port of the counting functions of Math/NumberTheory/Primes/Sieve/Eratosthenes.hs. The original sparks
-the segments of a group in parallel; here they run one after another. All base primes are found at the start
-(the original grows them group by group, which a counting run with a known end does not need).
-Copyright (c) 2011 Daniel Fischer, (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+Ficus port of the counting functions of Math/NumberTheory/Primes/Sieve/Eratosthenes.hs. The
+original sparks the segments of a group in parallel; here they run one after another. All base
+primes are found at the start (the original grows them group by group, which a counting run with a
+known end does not need).
+Copyright (c) 2011 Daniel Fischer, (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see
+bench/gourdon/LICENSE.
 
 -}
 
@@ -16,7 +18,8 @@ import Word32 exposing (Word32)
 import Word64 exposing (Word64)
 
 
-{-| `segmentPages` pages are sieved as one segment; primes from `largeFrom` up are culled once per segment.
+{-| `countPrimesBetween config above upTo` is the number of primes `p` with
+`above < p <= upTo`.
 -}
 type alias Config =
     { segmentPages : Int, largeFrom : Int }
@@ -65,7 +68,8 @@ countOnWheel config low high =
         countSegments config primes low high first last (Vector.repeat (bytes // 8) 0) 0
 
 
-{-| The base primes needed to sieve values below `end` go up to just past its square root; all are below 2^32.
+{-| The base primes needed to sieve values below `end` go up to just past its square root; all are
+below 2^32.
 -}
 baseLimit : Word64 -> Word64
 baseLimit end =
@@ -88,7 +92,10 @@ countSegments config primes low high segment last page acc =
                 Segment.sieveSegment primes config.largeFrom (segment * (bits // 8)) page
 
             count =
-                Segment.countSurvivors (max 0 (low - segment * bits)) (min bits (high - segment * bits)) sieved
+                Segment.countSurvivors
+                    (max 0 (low - segment * bits))
+                    (min bits (high - segment * bits))
+                    sieved
         in
         countSegments config primes low high (segment + 1) last sieved (acc + count)
 
@@ -97,8 +104,8 @@ countSegments config primes low high segment last page acc =
 -- BASE PRIMES
 
 
-{-| The primes from 19 to `limit` (7 to 17 are handled by the pattern), found by the same sieve with smaller
-base primes: the recursion ends below 19.
+{-| The primes from 19 to `limit` (7 to 17 are handled by the pattern), found by the same sieve with
+smaller base primes: the recursion ends below 19.
 -}
 basePrimes : Word64 -> Vector Word32
 basePrimes limit =
@@ -133,22 +140,34 @@ collectPages smaller bits pageNumber found =
     else
         let
             page =
-                Segment.sieveSegment smaller Wheel.pageBytes (pageNumber * Wheel.pageBytes) (Vector.repeat words 0)
+                Segment.sieveSegment
+                    smaller
+                    Wheel.pageBytes
+                    (pageNumber * Wheel.pageBytes)
+                    (Vector.repeat words 0)
         in
-        collectPages smaller bits (pageNumber + 1) (collectWords (64 * pageNumber * pageWords) bits 0 page found)
+        collectPages smaller
+            bits
+            (pageNumber + 1)
+            (collectWords (64 * pageNumber * pageWords) bits 0 page found)
 
 
 collectWords : Int -> Int -> Int -> Vector Word64 -> Vector Word32 -> Vector Word32
 collectWords offset bits i page found =
     case Vector.get i page of
         Just word ->
-            collectWords offset bits (i + 1) page (collectBits (offset + 64 * i) bits (Word64.complement word) found)
+            collectWords offset
+                bits
+                (i + 1)
+                page
+                (collectBits (offset + 64 * i) bits (Word64.complement word) found)
 
         Nothing ->
             found
 
 
-{-| Push the value of every set bit of `survivors`, lowest first; `base` is the wheel index of its bit 0.
+{-| Push the value of every set bit of `survivors`, lowest first; `base` is the wheel index of its
+bit 0.
 -}
 collectBits : Int -> Int -> Word64 -> Vector Word32 -> Vector Word32
 collectBits base bits survivors found =

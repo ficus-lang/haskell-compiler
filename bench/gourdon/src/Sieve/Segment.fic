@@ -1,10 +1,13 @@
 module Sieve.Segment exposing (countSurvivors, sieveSegment)
 
-{-| Sieving one segment (one or more pages) that starts at byte index `startByte`, so at the value `30 * startByte`:
-copy a pattern that already holds the multiples of 7, 11, 13 and 17, then cull the larger base primes.
+{-| Sieving one segment (one or more pages) that starts at byte index `startByte`, so at the value
+`30 * startByte`: copy a pattern that already holds the multiples of 7, 11, 13 and 17, then cull the
+larger base primes.
 
-Ficus port of the page sieve of Math/NumberTheory/Primes/Sieve/Eratosthenes.hs (and `fillPage` of Sieve.hs).
-Copyright (c) 2011 Daniel Fischer, (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+Ficus port of the page sieve of Math/NumberTheory/Primes/Sieve/Eratosthenes.hs (and `fillPage` of
+Sieve.hs).
+Copyright (c) 2011 Daniel Fischer, (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see
+bench/gourdon/LICENSE.
 
 -}
 
@@ -34,7 +37,8 @@ chunkWords =
     2048
 
 
-{-| One period of the pattern and a tail, so that a whole chunk can be read from any offset in the period.
+{-| One period of the pattern and a tail, so that a whole chunk can be read from any offset in the
+period.
 -}
 pattern : Vector Word64
 pattern =
@@ -44,12 +48,17 @@ pattern =
 patternWord : Int -> Word64
 patternWord i =
     List.foldl
-        (\lane word -> Word64.or word (Word64.shiftLeftBy (8 * lane) (Word64.fromInt (patternByte (8 * i + lane)))))
+        (\lane word ->
+            Word64.or
+                word
+                (Word64.shiftLeftBy (8 * lane) (Word64.fromInt (patternByte (8 * i + lane))))
+        )
         0
         (List.range 0 7)
 
 
-{-| The byte of the pattern for the numbers from `30 * b` (`b` is the byte index): the multiples of the four primes, the primes included.
+{-| The byte of the pattern for the numbers from `30 * b` (`b` is the byte index): the multiples of
+the four primes, the primes included.
 -}
 patternByte : Int -> Int
 patternByte b =
@@ -100,8 +109,9 @@ fillChunks startByte first page =
             (copyWords (offset // 8) (8 * remainderBy 8 offset) first count 0 page)
 
 
-{-| Copy `count` words from the pattern, starting `shift` bits into pattern word `source`, to page word
-`first` onwards. The original copies bytes; in words, an odd byte offset joins two neighbouring words.
+{-| Copy `count` words from the pattern, starting `shift` bits into pattern word `source`, to page
+word `first` onwards. The original copies bytes; in words, an odd byte offset joins two neighbouring
+words.
 -}
 copyWords : Int -> Int -> Int -> Int -> Int -> Vector Word64 -> Vector Word64
 copyWords source shift first count i page =
@@ -118,7 +128,9 @@ copyWords source shift first count i page =
                     low
 
                 else
-                    Word64.or (Word64.shiftRightBy shift low) (Word64.shiftLeftBy (64 - shift) (patternAt (source + i + 1)))
+                    Word64.or
+                        (Word64.shiftRightBy shift low)
+                        (Word64.shiftLeftBy (64 - shift) (patternAt (source + i + 1)))
         in
         copyWords source shift first count (i + 1) (Vector.set (first + i) word page)
 
@@ -127,7 +139,8 @@ copyWords source shift first count i page =
 -- CULLING THE BASE PRIMES
 
 
-{-| The bytes `from` to `to - 1` of a segment buffer, which cover the values from `low` up to below `top`.
+{-| The bytes `from` to `to - 1` of a segment buffer, which cover the values from `low` up to below
+`top`.
 -}
 type alias Span =
     { low : Word64, top : Word64, from : Int, to : Int }
@@ -135,12 +148,16 @@ type alias Span =
 
 spanAt : Int -> Int -> Int -> Span
 spanAt startByte from to =
-    { low = 30 * Word64.fromInt (startByte + from), top = Wheel.saturatedValue (startByte + to), from = from, to = to }
+    { low = 30 * Word64.fromInt (startByte + from)
+    , top = Wheel.saturatedValue (startByte + to)
+    , from = from
+    , to = to
+    }
 
 
-{-| The first multiple `prime * m` (`m` coprime to 30 and `>= prime`) at or after `low`, as its distance from
-`low` and the wheel position of `m`. Worked out in `Word64` so that it stays exact up to 2^64.
-A distance too large for the caller's span just means that there is no multiple in it.
+{-| The first multiple `prime * m` (`m` coprime to 30 and `>= prime`) at or after `low`, as its
+distance from `low` and the wheel position of `m`. Worked out in `Word64` so that it stays exact up
+to 2^64. A distance too large for the caller's span just means that there is no multiple in it.
 -}
 firstMultiple : Word64 -> Word64 -> ( Int, Int )
 firstMultiple low prime =
@@ -182,8 +199,8 @@ clampDistance d =
         Word64.toInt d
 
 
-{-| Cull the base primes `i` to `end - 1` (ascending) over one span, stopping at the first prime whose
-square lies beyond it.
+{-| Cull the base primes `i` to `end - 1` (ascending) over one span, stopping at the first prime
+whose square lies beyond it.
 -}
 cullPrimes : Vector Word32 -> Int -> Int -> Span -> Vector Word64 -> Vector Word64
 cullPrimes primes i end span page =
@@ -260,14 +277,20 @@ cullByPages primes end startByte from page =
             end
             startByte
             (from + Wheel.pageBytes)
-            (cullPrimes primes 0 end (spanAt startByte from (min bytes (from + Wheel.pageBytes))) page)
+            (cullPrimes primes
+                0
+                end
+                (spanAt startByte from (min bytes (from + Wheel.pageBytes)))
+                page
+            )
 
 
-{-| Sieve the segment at byte index `startByte` into `page`, whose length sets the segment size. `primes` must hold
-every prime from 19 whose square is below the end of the segment.
+{-| Sieve the segment at byte index `startByte` into `page`, whose length sets the segment size.
+`primes` must hold every prime from 19 whose square is below the end of the segment.
 
-A segment longer than a page is culled in two tiers: primes below `largeFrom` page by page, the rest once
-over the whole segment, which saves working out their start in pages where they mostly have no multiple.
+A segment longer than a page is culled in two tiers: primes below `largeFrom` page by page, the rest
+once over the whole segment, which saves working out their start in pages where they mostly have no
+multiple.
 
 -}
 sieveSegment : Vector Word32 -> Int -> Int -> Vector Word64 -> Vector Word64
@@ -299,7 +322,8 @@ sieveSegment primes largeFrom startByte page =
         culled
 
 
-{-| The pattern marked 7, 11, 13 and 17 themselves (bits 1 to 4), and the number 1 (bit 0) is not prime.
+{-| The pattern marked 7, 11, 13 and 17 themselves (bits 1 to 4), and the number 1 (bit 0) is not
+prime.
 -}
 repairFirstByte : Vector Word64 -> Vector Word64
 repairFirstByte page =
@@ -330,7 +354,11 @@ countWords low high i acc page =
             inRange =
                 Word64.and (bitsFrom (low - 64 * i)) (bitsBelow (high - 64 * i))
         in
-        countWords low high (i + 1) (acc + Word64.popCount (Word64.and (Word64.complement word) inRange)) page
+        countWords low
+            high
+            (i + 1)
+            (acc + Word64.popCount (Word64.and (Word64.complement word) inRange))
+            page
 
 
 bitsFrom : Int -> Word64
