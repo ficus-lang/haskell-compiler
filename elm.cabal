@@ -270,6 +270,7 @@ executable ficus
         Ficus.Mono.CRuntime
         Ficus.Mono.CaseSwitch
         Ficus.Mono.CGen
+        Ficus.Mono.CGen.Base
         Ficus.TypesFile
         Generate.C
         Generate.Html
