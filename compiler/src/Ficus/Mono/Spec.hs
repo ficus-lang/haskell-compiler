@@ -29,7 +29,7 @@ module Ficus.Mono.Spec
 
 
 import Control.Monad (foldM, forM, when)
-import Control.Monad.State.Strict (State, execState, gets, modify')
+import Control.Monad.State.Strict (State, execState, get, gets, modify', put)
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy.Char8 as BLC
 import Data.Char (ord)
@@ -49,6 +49,7 @@ import qualified Ficus.Mono.CliProgram as CliProgram
 import qualified Ficus.Mono.BrowserProgram as Browser
 import qualified Ficus.Mono.BrowserFx as BrowserFx
 import qualified Ficus.Mono.VDom as VDom
+import qualified Ficus.Mono.WrapperMain as WrapperMain
 import qualified Ficus.Mono.Io as Io
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
@@ -248,7 +249,7 @@ specialize modules marks =
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
         -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Ficus.Mono.CliProgram) before those phases
-        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> substBrowser r0 cap >> managerPhase mainId >> return r0) start
+        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> unfoldWrapperMain r0 >>= \plan -> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> substBrowser r0 cap >> substWrapper plan >> managerPhase mainId >> return r0) start
         root = Map.lookup (CKey mainId Nothing mainKey) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
@@ -269,6 +270,20 @@ specialize modules marks =
                                        (sDerived final) (ownMembers unions tops))
         ([], Nothing) -> Left [ "internal: main was not requested" ]
         (errs, _) -> Left errs
+
+
+-- | COMPAT-a A (Ficus.Mono.WrapperMain): a worker call reached through functions of the program or of a package
+unfoldWrapperMain :: CloneId -> SM (Maybe WrapperMain.Plan)
+unfoldWrapperMain root =
+  do  st <- get
+      case WrapperMain.unfold root (sNext st) (sDone st) of
+        Nothing -> return Nothing
+        Just (plan, next, done') -> do { put st { sNext = next, sDone = done' }; return (Just plan) }
+
+
+substWrapper :: Maybe WrapperMain.Plan -> SM ()
+substWrapper plan =
+  modify' (\st -> st { sDone = WrapperMain.finish plan (sDone st) })
 
 
 -- | IO-a (docs/IO-DESIGN.md IO-D1): `main` applied to a function whose body is a Platform.worker gets that worker (Ficus.Mono.CliProgram)

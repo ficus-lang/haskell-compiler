@@ -218,6 +218,7 @@ executable ficus
         Ficus.Mono.CliProgram
         Ficus.Mono.BrowserProgram
         Ficus.Mono.StaticPage
+        Ficus.Mono.WrapperMain
         Ficus.Mono.BrowserFx
         Ficus.Mono.Io
         Ficus.Mono.FileSystem
