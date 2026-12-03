@@ -1,0 +1,28 @@
+module Closed exposing (main)
+
+import Parser as P exposing ((|.), (|=))
+
+
+{-| closed comments: Elm 1.1.0 stops before the closing token (decision L33), so the expected output is a golden file
+-}
+closed : List String
+closed =
+    [ "{--}", "{- a -}", "{- a - b -}", "{- } -- -}tail", "{-\n é\n-} x", "{- --}" ]
+
+
+run : String -> ()
+run s =
+    let
+        _ =
+            Debug.log "closed" (Debug.toString (P.run (P.succeed (\a b c -> ( a, b, c )) |. P.multiComment "{-" "-}" P.NotNestable |= P.getOffset |= P.getRow |= P.getCol) s))
+    in
+    ()
+
+
+main : Program () () Never
+main =
+    Platform.worker
+        { init = \_ -> ( always () (List.map run closed), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

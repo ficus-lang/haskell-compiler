@@ -65,6 +65,7 @@ ficus-tests/dom/** : dom webhtml
 ficus-tests/compat/** : compat
 ficus-tools/dom/** : dom webhtml wasmyield compat
 ficus-tests/webhtml/** : webhtml
+ficus-tests/pkgfix/** : pkgfix
 ficus-tests/wasmyield/** : wasmyield
 ficus-tests/ffi/** : ffi
 ficus-tests/io/** : io
