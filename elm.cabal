@@ -228,6 +228,7 @@ executable ficus
         Ficus.JsElab.Base
         Ficus.JsElab.Types
         Ficus.JsElab.Stamp
+        Ficus.JsElab.When
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
