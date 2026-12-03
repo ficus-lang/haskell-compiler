@@ -1,4 +1,4 @@
-module Sieve.Segment exposing (countSurvivors, sieveSegment)
+module Sieve.Segment exposing (countSurvivors, sieveSegment, survivorIndex)
 
 {-| Sieving one segment (one or more pages) that starts at byte index `startByte`, so at the value
 `30 * startByte`: copy a pattern that already holds the multiples of 7, 11, 13 and 17, then cull the
@@ -12,6 +12,7 @@ bench/gourdon/LICENSE.
 -}
 
 import Bitwise64
+import Sieve.Bits as Bits
 import Sieve.Cull as Cull
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
@@ -356,6 +357,41 @@ countWords low high i acc page =
             (i + 1)
             (acc + Word64.popCount (Word64.and (Word64.complement word) inRange))
             page
+
+
+{-| The bit index of the `k`th clear bit (prime) of the page, counting from 1. The page must hold at
+least `k` of them.
+-}
+survivorIndex : Int -> Vector Word64 -> Int
+survivorIndex k page =
+    survivorFrom 0 k page
+
+
+survivorFrom : Int -> Int -> Vector Word64 -> Int
+survivorFrom i k page =
+    let
+        survivors =
+            Word64.complement (Maybe.withDefault 0 (Vector.get i page))
+
+        here =
+            Word64.popCount survivors
+    in
+    if k > here && i < Vector.length page then
+        survivorFrom (i + 1) (k - here) page
+
+    else
+        64 * i + Bits.trailingZeros (dropLowest (k - 1) survivors)
+
+
+{-| Clear the `count` lowest set bits.
+-}
+dropLowest : Int -> Word64 -> Word64
+dropLowest count word =
+    if count <= 0 then
+        word
+
+    else
+        dropLowest (count - 1) (Word64.and word (word - 1))
 
 
 bitsFrom : Int -> Word64

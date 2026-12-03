@@ -1,7 +1,7 @@
 module CountPrimes exposing (main)
 
-{-| `countprimes LIMIT` prints the number of primes up to LIMIT (0 to 2^64 - 1), by the
-page-segmented sieve.
+{-| `countprimes LIMIT` prints the number of primes up to LIMIT (0 to 2^64 - 1) and
+`countprimes -n N` the Nth prime (`-n 1` gives 2), both by the page-segmented sieve.
 
 Ficus port of the sieve of arithmoi (branch Gourdon-Counting-and-Sieving). MIT licence, see
 bench/gourdon/LICENSE.
@@ -11,27 +11,46 @@ bench/gourdon/LICENSE.
 import Cli
 import Console
 import Sieve.Count as Count
+import Sieve.Nth as Nth
 import Task exposing (Task)
 import Word64 exposing (Word64)
 
 
 usage : String
 usage =
-    "usage: countprimes LIMIT   (0 to 18446744073709551615)"
+    "usage: countprimes LIMIT   (0 to 18446744073709551615)\n"
+        ++ "       countprimes -n N    (the Nth prime; N from 1)"
 
 
-count : List String -> Task String Int
-count arguments =
-    case List.map Word64.fromString arguments of
-        [ Just limit ] ->
-            Console.printLine
-                (String.fromInt (Count.countPrimesBetween Count.defaultConfig 0 limit))
-                |> Task.map (\_ -> 0)
+run : List String -> Task String Int
+run arguments =
+    case answer arguments of
+        Just line ->
+            Console.printLine line |> Task.map (\_ -> 0)
+
+        Nothing ->
+            Task.fail usage
+
+
+{-| The line to print, or `Nothing` when the arguments are not understood.
+-}
+answer : List String -> Maybe String
+answer arguments =
+    case arguments of
+        [ "-n", text ] ->
+            String.toInt text
+                |> Maybe.andThen (Nth.nthPrime Count.defaultConfig)
+                |> Maybe.map Word64.toString
+
+        [ text ] ->
+            Word64.fromString text
+                |> Maybe.map (Count.countPrimesBetween Count.defaultConfig 0)
+                |> Maybe.map String.fromInt
 
         _ ->
-            Task.fail usage
+            Nothing
 
 
 main : Cli.Program
 main =
-    Cli.program identity (Cli.arguments |> Task.andThen count)
+    Cli.program identity (Cli.arguments |> Task.andThen run)

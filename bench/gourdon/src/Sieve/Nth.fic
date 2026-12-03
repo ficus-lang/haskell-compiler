@@ -1,0 +1,166 @@
+module Sieve.Nth exposing (nthPrime, nthPrimeFrom)
+
+{-| Finding the nth prime by sieving upwards from the start, counting the primes of each segment,
+until the segment that holds it.
+
+The original (Math/NumberTheory/Primes/Counting/NthPrimeImpl.hs) estimates the prime closely,
+counts the primes up to the estimate by Gourdon's method and sieves only the rest. That needs the
+counting part, which is not ported yet; so here every segment below the answer is sieved, and the
+estimate only decides how many base primes are found at the start.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Sieve.Count as Count
+import Sieve.Segment as Segment
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+{-| The number of primes up to 2^64 - 1: the largest `n` whose prime fits in a `Word64`.
+-}
+largestArgument : Int
+largestArgument =
+    425656284035217743
+
+
+{-| `nthPrime config n` is the `n`th prime, counting from 1 (so `nthPrime config 1` is `Just 2`).
+`Nothing` when `n` is below 1 or the prime does not fit in a `Word64`.
+-}
+nthPrime : Count.Config -> Int -> Maybe Word64
+nthPrime config n =
+    nthPrimeFrom config (estimate n) n
+
+
+{-| `nthPrime` with the first guess of an upper limit given. The answer is the same for every guess:
+when the sieve passes a guess without reaching the prime, the guess is raised and sieving goes on.
+-}
+nthPrimeFrom : Count.Config -> Word64 -> Int -> Maybe Word64
+nthPrimeFrom config limit n =
+    if n < 1 || n > largestArgument then
+        Nothing
+
+    else
+        case n of
+            1 ->
+                Just 2
+
+            2 ->
+                Just 3
+
+            3 ->
+                Just 5
+
+            _ ->
+                let
+                    page =
+                        Vector.repeat (config.segmentPages * Wheel.pageBytes // 8) 0
+                in
+                Just (search config limit (n - 3) 0 page)
+
+
+{-| An upper limit for the `n`th prime from the prime number theorem, in the form of Cipolla's
+expansion `n (ln n + ln ln n - 1 + (ln ln n - 2) / ln n)` with a margin of 0.1 percent. It is not a
+proven bound: for some small `n` it falls short. Values past 4 * 10^18 are held there.
+-}
+estimate : Int -> Word64
+estimate n =
+    if n < 6 then
+        13
+
+    else
+        let
+            x =
+                toFloat n
+
+            logX =
+                logBase e x
+
+            logLogX =
+                logBase e logX
+
+            value =
+                1.001 * x * (logX + logLogX - 1 + (logLogX - 2) / logX)
+        in
+        Word64.fromInt (ceiling (min 4.0e18 value))
+
+
+{-| The limit to try after `limit` proved too low: a quarter higher, held at 2^64 - 1.
+-}
+raise : Word64 -> Word64
+raise limit =
+    let
+        step =
+            limit // 4 + 100
+    in
+    if limit > Word64.maxValue - step then
+        Word64.maxValue
+
+    else
+        limit + step
+
+
+
+-- SEARCH
+
+
+{-| `wanted` counts from 1 among the primes from 7 up that lie in `segment` or beyond. The base
+primes are enough for all segments up to the one that holds `limit`.
+-}
+search : Count.Config -> Word64 -> Int -> Int -> Vector Word64 -> Word64
+search config limit wanted segment page =
+    let
+        bits =
+            8 * config.segmentPages * Wheel.pageBytes
+
+        last =
+            (Wheel.wheelCount limit - 1) // bits
+
+        primes =
+            Count.primesToSieveBelow (Wheel.saturatedValue ((last + 1) * (bits // 8)))
+    in
+    case searchSegments config primes wanted segment last page of
+        Found prime ->
+            prime
+
+        Beyond stillWanted buffer ->
+            search config (raise limit) stillWanted (max segment (last + 1)) buffer
+
+
+type Outcome
+    = Found Word64
+    | Beyond Int (Vector Word64)
+
+
+{-| Sieve segments `segment` to `last`, until one holds the wanted prime.
+-}
+searchSegments : Count.Config -> Vector Word32 -> Int -> Int -> Int -> Vector Word64 -> Outcome
+searchSegments config primes wanted segment last page =
+    if segment > last then
+        Beyond wanted page
+
+    else
+        let
+            bytes =
+                config.segmentPages * Wheel.pageBytes
+
+            sieved =
+                Segment.sieveSegment primes config.largeFrom (segment * bytes) page
+
+            here =
+                Segment.countSurvivors 0 (8 * bytes) sieved
+        in
+        if wanted > here then
+            searchSegments config primes (wanted - here) (segment + 1) last sieved
+
+        else
+            Found (valueAt (segment * bytes) (Segment.survivorIndex wanted sieved))
+
+
+{-| The number that bit `bit` stands for in a segment starting at byte index `startByte`.
+-}
+valueAt : Int -> Int -> Word64
+valueAt startByte bit =
+    30 * Word64.fromInt (startByte + bit // 8) + Word64.fromInt (Wheel.residue (remainderBy 8 bit))

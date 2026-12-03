@@ -1,4 +1,5 @@
-module Sieve.Count exposing (Config, countPrimesBetween, defaultConfig)
+module Sieve.Count exposing
+    (Config, countPrimesBetween, defaultConfig, primesToSieveBelow)
 
 {-| Counting primes by sieving segment after segment, and finding the base primes that this needs.
 
@@ -11,6 +12,7 @@ bench/gourdon/LICENSE.
 
 -}
 
+import Sieve.Bits as Bits
 import Sieve.Segment as Segment
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
@@ -60,20 +62,12 @@ countOnWheel config low high =
                 (high - 1) // (8 * bytes)
 
             primes =
-                basePrimes (baseLimit (Wheel.saturatedValue ((last + 1) * bytes)))
+                primesToSieveBelow (Wheel.saturatedValue ((last + 1) * bytes))
 
             first =
                 low // (8 * bytes)
         in
         countSegments config primes low high first last (Vector.repeat (bytes // 8) 0) 0
-
-
-{-| The base primes needed to sieve values below `end` go up to just past its square root; all are
-below 2^32.
--}
-baseLimit : Word64 -> Word64
-baseLimit end =
-    min 4294967296 (Wheel.integerSquareRoot end + 1)
 
 
 {-| Sieve and count segments `segment` to `last`, reusing one buffer.
@@ -102,6 +96,14 @@ countSegments config primes low high segment last page acc =
 
 
 -- BASE PRIMES
+
+
+{-| The base primes that `Segment.sieveSegment` needs for segments of values below `end`: they go up
+to just past its square root, and all are below 2^32.
+-}
+primesToSieveBelow : Word64 -> Vector Word32
+primesToSieveBelow end =
+    basePrimes (min 4294967296 (Wheel.integerSquareRoot end + 1))
 
 
 {-| The primes from 19 to `limit` (7 to 17 are handled by the pattern), found by the same sieve with
@@ -177,7 +179,7 @@ collectBits base bits survivors found =
     else
         let
             index =
-                base + trailingZeros survivors
+                base + Bits.trailingZeros survivors
 
             value =
                 30 * (index // 8) + Wheel.residue (remainderBy 8 index)
@@ -190,10 +192,3 @@ collectBits base bits survivors found =
 
         else
             collectBits base bits rest found
-
-
-{-| The number of zero bits below the lowest set bit (`word` is not 0).
--}
-trailingZeros : Word64 -> Int
-trailingZeros word =
-    Word64.popCount (Word64.and (Word64.complement word) (word - 1))
