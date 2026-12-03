@@ -231,6 +231,7 @@ executable ficus
         Ficus.JsElab.When
         Ficus.JsElab.Facts
         Ficus.JsElab.Let
+        Ficus.JsElab.Members
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
