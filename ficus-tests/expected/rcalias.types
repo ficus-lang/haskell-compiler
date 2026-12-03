@@ -1,0 +1,234 @@
+-- module Rcalias: problems=0 instances=41 instance-failures=0 defaulted=0
+-- equality-uses: total=0 at-function=0
+module author/project:Rcalias
+type P   id: author/project:Rcalias.P   params: 0   ctors: 1   layout: normal
+  ctor P   id: author/project:Rcalias.P   tag: 0   arity: 2   fields: List Int ;; List Int   sig: List Int -> List Int -> P   kinds: 
+def ranged :: Int -> ( List Int, Maybe (List Int) )    [30:1-30:7]   id: author/project:Rcalias.ranged   sig: Int -> ( List Int, Maybe (List Int) )   kinds:    group: author/project:Rcalias.ranged nonrec ann
+  30:8-30:9 PVar k :: Int
+  def m :: Maybe (List Int)    [32:9-32:10]   id: author/project:Rcalias.m@32:9   sig: Maybe (List Int)   kinds:    group: author/project:Rcalias.m@32:9 nonrec inferred
+    33:13-37:24 If :: Maybe (List Int)
+      33:16-33:21 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        33:16-33:17 VarLocal :: Int
+        33:20-33:21 Int :: Int
+      34:17-34:37 Call :: Maybe (List Int)
+        34:17-34:21 VarCtor :: List Int -> Maybe (List Int)   callee: elm/core:Maybe.Just   instance: a := List Int   sig#: c14b2381   subst: v0 := List Int
+        34:23-34:37 Call :: List Int
+          34:23-34:33 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+          34:34-34:35 Int :: Int
+          34:36-34:37 VarLocal :: Int
+      37:17-37:24 VarCtor :: Maybe (List Int)   callee: elm/core:Maybe.Nothing   instance: a := List Int   sig#: d83d645a   subst: v0 := List Int
+  39:5-49:22 Case :: ( List Int, Maybe (List Int) )
+    39:10-39:11 VarLocal :: Maybe (List Int)   callee: author/project:Rcalias.m@32:9   use: gen
+    40:9-40:15 PCtor Just :: Maybe (List Int)
+      40:14-40:15 PVar n :: List Int
+    41:13-46:30 Case :: ( List Int, Maybe (List Int) )
+      41:18-41:19 VarLocal :: List Int
+      42:17-42:33 PAlias as x :: List Int
+        42:18-42:27 PCons :: List Int
+          42:18-42:19 PVar a :: Int
+          42:23-42:27 PVar rest :: List Int
+      43:21-43:29 Pair :: ( List Int, Maybe (List Int) )
+        43:23-43:24 VarLocal :: List Int
+        43:26-43:27 VarLocal :: Maybe (List Int)   callee: author/project:Rcalias.m@32:9   use: gen
+      45:17-45:19 PList :: List Int
+      46:21-46:30 Pair :: ( List Int, Maybe (List Int) )
+        46:23-46:25 List :: List Int
+        46:27-46:28 VarLocal :: Maybe (List Int)   callee: author/project:Rcalias.m@32:9   use: gen
+    48:9-48:16 PCtor Nothing :: Maybe (List Int)
+    49:13-49:22 Pair :: ( List Int, Maybe (List Int) )
+      49:15-49:17 List :: List Int
+      49:19-49:20 VarLocal :: Maybe (List Int)   callee: author/project:Rcalias.m@32:9   use: gen
+def split :: Maybe (List Int) -> ( List Int, Maybe (List Int) )    [15:1-15:6]   id: author/project:Rcalias.split   sig: Maybe (List Int) -> ( List Int, Maybe (List Int) )   kinds:    group: author/project:Rcalias.split nonrec ann
+  15:7-15:8 PVar m :: Maybe (List Int)
+  16:5-26:22 Case :: ( List Int, Maybe (List Int) )
+    16:10-16:11 VarLocal :: Maybe (List Int)
+    17:9-17:15 PCtor Just :: Maybe (List Int)
+      17:14-17:15 PVar n :: List Int
+    18:13-23:30 Case :: ( List Int, Maybe (List Int) )
+      18:18-18:19 VarLocal :: List Int
+      19:17-19:33 PAlias as x :: List Int
+        19:18-19:27 PCons :: List Int
+          19:18-19:19 PVar a :: Int
+          19:23-19:27 PVar rest :: List Int
+      20:21-20:29 Pair :: ( List Int, Maybe (List Int) )
+        20:23-20:24 VarLocal :: List Int
+        20:26-20:27 VarLocal :: Maybe (List Int)
+      22:17-22:19 PList :: List Int
+      23:21-23:30 Pair :: ( List Int, Maybe (List Int) )
+        23:23-23:25 List :: List Int
+        23:27-23:28 VarLocal :: Maybe (List Int)
+    25:9-25:16 PCtor Nothing :: Maybe (List Int)
+    26:13-26:22 Pair :: ( List Int, Maybe (List Int) )
+      26:15-26:17 List :: List Int
+      26:19-26:20 VarLocal :: Maybe (List Int)
+def lateB :: Int -> P -> P    [75:1-75:6]   id: author/project:Rcalias.lateB   sig: Int -> P -> P   kinds:    group: author/project:Rcalias.lateB nonrec ann
+  75:7-75:8 PVar k :: Int
+  75:9-75:10 PVar p :: P
+  76:5-91:22 Case :: P
+    76:10-76:11 VarLocal :: P
+    77:9-77:14 PCtor P :: P
+      77:11-77:12 PVar n :: List Int
+      77:13-77:14 PVar o :: List Int
+    def y :: List Int    [79:17-79:18]   id: author/project:Rcalias.y@79:17   sig: List Int   kinds:    group: author/project:Rcalias.y@79:17 nonrec inferred
+      80:21-85:34 Case :: List Int
+        80:26-80:27 VarLocal :: List Int
+        81:25-81:38 PAlias as x :: List Int
+          81:26-81:32 PCons :: List Int
+            81:26-81:27 PVar a :: Int
+            81:31-81:32 PVar r :: List Int
+        82:29-82:35 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+          82:29-82:30 VarLocal :: Int
+          82:34-82:35 VarLocal :: List Int
+        84:25-84:27 PList :: List Int
+        85:29-85:34 List :: List Int
+          85:31-85:32 VarLocal :: Int
+    87:13-91:22 If :: P
+      87:16-87:21 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        87:16-87:17 VarLocal :: Int
+        87:20-87:21 Int :: Int
+      88:17-88:18 VarLocal :: P
+      91:17-91:22 Call :: P
+        91:17-91:18 VarCtor :: List Int -> List Int -> P   callee: author/project:Rcalias.P
+        91:19-91:20 VarLocal :: List Int   callee: author/project:Rcalias.y@79:17   use: gen
+        91:21-91:22 VarLocal :: List Int
+def size :: P -> Int    [53:1-53:5]   id: author/project:Rcalias.size   sig: P -> Int   kinds:    group: author/project:Rcalias.size nonrec ann
+  53:6-53:7 PVar p :: P
+  54:5-56:42 Case :: Int
+    54:10-54:11 VarLocal :: P
+    55:9-55:14 PCtor P :: P
+      55:11-55:12 PVar a :: List Int
+      55:13-55:14 PVar b :: List Int
+    56:13-56:42 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      56:13-56:26 Call :: Int
+        56:13-56:24 VarForeign :: List Int -> Int   callee: elm/core:List.length   instance: a := Int   sig#: 8f686fa0   subst: v0 := Int
+        56:25-56:26 VarLocal :: List Int
+      56:29-56:42 Call :: Int
+        56:29-56:40 VarForeign :: List Int -> Int   callee: elm/core:List.length   instance: a := Int   sig#: 8f686fa0   subst: v0 := Int
+        56:41-56:42 VarLocal :: List Int
+def late :: P -> ( List Int, List Int, P )    [60:1-60:5]   id: author/project:Rcalias.late   sig: P -> ( List Int, List Int, P )   kinds:    group: author/project:Rcalias.late nonrec ann
+  60:6-60:7 PVar p :: P
+  61:5-71:14 Case :: ( List Int, List Int, P )
+    61:10-61:11 VarLocal :: P
+    62:9-62:14 PCtor P :: P
+      62:11-62:12 PVar n :: List Int
+      62:13-62:14 PVar o :: List Int
+    63:13-71:14 Triple :: ( List Int, List Int, P )
+      63:15-63:16 VarLocal :: List Int
+      64:15-69:23 Case :: List Int
+        64:20-64:21 VarLocal :: List Int
+        65:17-65:30 PAlias as x :: List Int
+          65:18-65:24 PCons :: List Int
+            65:18-65:19 PVar a :: Int
+            65:23-65:24 PVar r :: List Int
+        66:21-66:22 VarLocal :: List Int
+        68:17-68:19 PList :: List Int
+        69:21-69:23 List :: List Int
+      70:15-70:16 VarLocal :: P
+def main :: Program () () ()    [95:1-95:5]   id: author/project:Rcalias.main   sig: Program () () ()   kinds:    group: author/project:Rcalias.main nonrec ann
+  96:5-115:10 Call :: Program () () ()
+    96:5-96:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
+    97:9-115:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
+      98:13-112:33 Lambda :: () -> ( (), Cmd () )
+        98:14-98:15 PAnything :: ()
+        100:21-100:22 PAnything :: ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+        101:25-101:103 Call :: ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+          101:25-101:34 VarDebug :: String -> ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) ) -> ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+          101:35-101:42 Str :: String
+          101:43-101:103 Triple :: ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+            101:45-101:68 Call :: ( List Int, Maybe (List Int) )
+              101:45-101:50 VarTopLevel :: Maybe (List Int) -> ( List Int, Maybe (List Int) )   callee: author/project:Rcalias.split   use: gen
+              101:52-101:68 Call :: Maybe (List Int)
+                101:52-101:56 VarCtor :: List Int -> Maybe (List Int)   callee: elm/core:Maybe.Just   instance: a := List Int   sig#: c14b2381   subst: v0 := List Int
+                101:57-101:68 List :: List Int
+                  101:59-101:60 Int :: Int
+                  101:62-101:63 Int :: Int
+                  101:65-101:66 Int :: Int
+            101:71-101:85 Call :: ( List Int, Maybe (List Int) )
+              101:71-101:76 VarTopLevel :: Maybe (List Int) -> ( List Int, Maybe (List Int) )   callee: author/project:Rcalias.split   use: gen
+              101:78-101:85 Call :: Maybe (List Int)
+                101:78-101:82 VarCtor :: List Int -> Maybe (List Int)   callee: elm/core:Maybe.Just   instance: a := List Int   sig#: c14b2381   subst: v0 := List Int
+                101:83-101:85 List :: List Int
+            101:88-101:101 Call :: ( List Int, Maybe (List Int) )
+              101:88-101:93 VarTopLevel :: Maybe (List Int) -> ( List Int, Maybe (List Int) )   callee: author/project:Rcalias.split   use: gen
+              101:94-101:101 VarCtor :: Maybe (List Int)   callee: elm/core:Maybe.Nothing   instance: a := List Int   sig#: d83d645a   subst: v0 := List Int
+        103:21-103:22 PAnything :: ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+        104:25-104:66 Call :: ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+          104:25-104:34 VarDebug :: String -> ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) ) -> ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+          104:35-104:43 Str :: String
+          104:44-104:66 Pair :: ( ( List Int, Maybe (List Int) ), ( List Int, Maybe (List Int) ) )
+            104:46-104:54 Call :: ( List Int, Maybe (List Int) )
+              104:46-104:52 VarTopLevel :: Int -> ( List Int, Maybe (List Int) )   callee: author/project:Rcalias.ranged   use: gen
+              104:53-104:54 Int :: Int
+            104:56-104:64 Call :: ( List Int, Maybe (List Int) )
+              104:56-104:62 VarTopLevel :: Int -> ( List Int, Maybe (List Int) )   callee: author/project:Rcalias.ranged   use: gen
+              104:63-104:64 Int :: Int
+        106:21-106:22 PAnything :: ( ( List Int, List Int, P ), ( List Int, List Int, P ) )
+        107:25-107:88 Call :: ( ( List Int, List Int, P ), ( List Int, List Int, P ) )
+          107:25-107:34 VarDebug :: String -> ( ( List Int, List Int, P ), ( List Int, List Int, P ) ) -> ( ( List Int, List Int, P ), ( List Int, List Int, P ) )   callee: elm/core:Debug.log   instance: a := ( ( List Int, List Int, P ), ( List Int, List Int, P ) )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, List Int, P ), ( List Int, List Int, P ) )
+          107:35-107:41 Str :: String
+          107:42-107:88 Pair :: ( ( List Int, List Int, P ), ( List Int, List Int, P ) )
+            107:44-107:66 Call :: ( List Int, List Int, P )
+              107:44-107:48 VarTopLevel :: P -> ( List Int, List Int, P )   callee: author/project:Rcalias.late   use: gen
+              107:50-107:66 Call :: P
+                107:50-107:51 VarCtor :: List Int -> List Int -> P   callee: author/project:Rcalias.P
+                107:52-107:60 List :: List Int
+                  107:54-107:55 Int :: Int
+                  107:57-107:58 Int :: Int
+                107:61-107:66 List :: List Int
+                  107:63-107:64 Int :: Int
+            107:69-107:85 Call :: ( List Int, List Int, P )
+              107:69-107:73 VarTopLevel :: P -> ( List Int, List Int, P )   callee: author/project:Rcalias.late   use: gen
+              107:75-107:85 Call :: P
+                107:75-107:76 VarCtor :: List Int -> List Int -> P   callee: author/project:Rcalias.P
+                107:77-107:79 List :: List Int
+                107:80-107:85 List :: List Int
+                  107:82-107:83 Int :: Int
+        109:21-109:22 PAnything :: ( P, P, P )
+        110:25-110:118 Call :: ( P, P, P )
+          110:25-110:34 VarDebug :: String -> ( P, P, P ) -> ( P, P, P )   callee: elm/core:Debug.log   instance: a := ( P, P, P )   sig#: 6ecaa5dd   subst: v0 := ( P, P, P )
+          110:35-110:42 Str :: String
+          110:43-110:118 Triple :: ( P, P, P )
+            110:45-110:67 Call :: P
+              110:45-110:50 VarTopLevel :: Int -> P -> P   callee: author/project:Rcalias.lateB   use: gen
+              110:51-110:52 Int :: Int
+              110:54-110:67 Call :: P
+                110:54-110:55 VarCtor :: List Int -> List Int -> P   callee: author/project:Rcalias.P
+                110:56-110:61 List :: List Int
+                  110:58-110:59 Int :: Int
+                110:62-110:67 List :: List Int
+                  110:64-110:65 Int :: Int
+            110:70-110:96 Call :: P
+              110:70-110:75 VarTopLevel :: Int -> P -> P   callee: author/project:Rcalias.lateB   use: gen
+              110:76-110:77 Int :: Int
+              110:79-110:96 Call :: P
+                110:79-110:80 VarCtor :: List Int -> List Int -> P   callee: author/project:Rcalias.P
+                110:81-110:86 List :: List Int
+                  110:83-110:84 Int :: Int
+                110:87-110:96 List :: List Int
+                  110:89-110:90 Int :: Int
+                  110:92-110:94 Int :: Int
+            110:99-110:115 Call :: P
+              110:99-110:104 VarTopLevel :: Int -> P -> P   callee: author/project:Rcalias.lateB   use: gen
+              110:105-110:106 Int :: Int
+              110:108-110:115 Call :: P
+                110:108-110:109 VarCtor :: List Int -> List Int -> P   callee: author/project:Rcalias.P
+                110:110-110:112 List :: List Int
+                110:113-110:115 List :: List Int
+        112:17-112:33 Pair :: ( (), Cmd () )
+          112:19-112:21 Unit :: ()
+          112:23-112:31 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      113:20-113:44 Lambda :: () -> () -> ( (), Cmd () )
+        113:21-113:22 PAnything :: ()
+        113:23-113:24 PAnything :: ()
+        113:28-113:44 Pair :: ( (), Cmd () )
+          113:30-113:32 Unit :: ()
+          113:34-113:42 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      114:27-114:41 Lambda :: () -> Sub ()
+        114:28-114:29 PAnything :: ()
+        114:33-114:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
+init: 0   id: author/project:Rcalias.ranged   kind: function   reads:    needs: 
+init: 1   id: author/project:Rcalias.split   kind: function   reads:    needs: 
+init: 2   id: author/project:Rcalias.lateB   kind: function   reads:    needs: 
+init: 3   id: author/project:Rcalias.size   kind: function   reads:    needs: 
+init: 4   id: author/project:Rcalias.late   kind: function   reads:    needs: 
+init: 5   id: author/project:Rcalias.main   kind: value   reads: author/project:Rcalias.ranged,author/project:Rcalias.split,author/project:Rcalias.lateB,author/project:Rcalias.late   needs:    init-dep: no

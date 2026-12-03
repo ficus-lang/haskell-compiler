@@ -583,10 +583,13 @@ rcCase ctx env live cls s bs =
           return (MExpr cls (MLetVal t s' (MExpr cls (MCase (MExpr (mRep s) (MLocal t)) bs'))))
   where
     -- S6: `(C a b) as x` on a variable `n`: `x` is another name of `n` (when no lifted function captures `x`), so that the branch is
-    -- an ordinary constructor match that can be specialized
+    -- an ordinary constructor match that can be specialized. Not when `n` is a view (a pattern variable of an enclosing case that
+    -- `viewBranch` or `lateBranch` left uncounted): the rename would make the branch consume `n`, which `ownedVars` never saw (R2b 1)
     aliased n (p, b) =
       case mpNode p of
-        PAlias _ a -> lateOn && a /= n && mpRep p == mRep s && and [ a `notElem` map fst (Map.findWithDefault [] c (cCaps ctx)) | c <- exprRefs b ]
+        PAlias _ a -> lateOn && a /= n && not (Map.member n (cViews ctx)) && mpRep p == mRep s
+                      && and [ a `notElem` map fst (Map.findWithDefault [] c (cCaps ctx)) | c <- exprRefs b ]
+        _ -> False
         _ -> False
     unalias n (p, b) =
       case mpNode p of
