@@ -1190,7 +1190,16 @@ getRootInfo env path =
 
 
 getRootInfoHelp :: Env -> FilePath -> FilePath -> IO (Either Exit.BuildProjectProblem RootInfo)
-getRootInfoHelp (Env _ _ _ _ srcDirs _ _ _) path absolutePath =
+getRootInfoHelp (Env _ _ _ _ allSrcDirs _ _ _) path absolutePath =
+  do  -- Ficus (COMPAT-a C3): a root in the overlay directory belongs to that directory alone: a source directory "." holds it too
+      extra <- Flags.getExtraSrcDir
+      overlay <- isOverlayPath absolutePath
+      let srcDirs = if overlay then [ d | d@(AbsoluteSrcDir p) <- allSrcDirs, Just p == extra ] else allSrcDirs
+      rootInfoIn srcDirs path absolutePath
+
+
+rootInfoIn :: [AbsoluteSrcDir] -> FilePath -> FilePath -> IO (Either Exit.BuildProjectProblem RootInfo)
+rootInfoIn srcDirs path absolutePath =
   let
     (dirs, file) = FP.splitFileName absolutePath
     (final, ext) = FP.splitExtension file
