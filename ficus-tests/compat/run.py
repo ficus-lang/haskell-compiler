@@ -26,7 +26,9 @@ CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit"
          "static": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
 
 # third-party programs of COMPAT-try that build to the WASM page and natively since COMPAT-a: (tree, subdirectory, entry, script)
-THIRD = {}
+THIRD = {"ellie-graphicsvg": ("ellie", ".", "src/Main", "s.json"),     # A: GraphicSVG gameApp
+         "graphicsvg-tick": ("gsvg", ".", "src/Main", "s.json"),       # A: GraphicSVG appWithTick
+         "visualization-pie": ("vis", "examples", "app/PieChart", "s_btn.json")}     # C2
 
 DENY = {"parser100": "Parser.Advanced"}
 
@@ -37,7 +39,7 @@ def sh(cmd, cwd, env=None, timeout=600):
 
 
 def copy(src, dst, fic):
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("elm-stuff", "node_modules", "out", "log*", "script.json"), symlinks=True)
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("elm-stuff", "node_modules", "out", "log", "log_*", "script.json"), symlinks=True)
     if fic:
         for base, _, files in os.walk(dst):
             for f in files:
