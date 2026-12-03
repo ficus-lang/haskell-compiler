@@ -42,18 +42,17 @@ type Bindings =
 
 verify :: Error.DuplicatePatternContext -> Result DupsDict w a -> Result i w (a, Bindings)
 verify context (Result.Result k) =
-  Result.Result $ \info warnings bad good ->
-    k Dups.none warnings
-      (\_ warnings1 errors ->
-          bad info warnings1 errors
-      )
-      (\bindings warnings1 value ->
-          case Dups.detect (Error.DuplicatePattern context) bindings of
-            Result.Result k1 ->
-              k1 () ()
-                (\() () errs -> bad info warnings1 errs)
-                (\() () dict -> good info warnings1 (value, dict))
-      )
+  Result.Result $ \(Result.RState info warnings) ->
+    case k (Result.RState Dups.none warnings) of
+      Result.Bad _ warnings1 errors ->
+        Result.Bad info warnings1 errors
+
+      Result.Good value (Result.RState bindings warnings1) ->
+        case Dups.detect (Error.DuplicatePattern context) bindings of
+          Result.Result k1 ->
+            case k1 (Result.RState () ()) of
+              Result.Bad () () errs -> Result.Bad info warnings1 errs
+              Result.Good dict (Result.RState () ()) -> Result.Good (value, dict) (Result.RState info warnings1)
 
 
 
@@ -157,8 +156,8 @@ canonicalizeList env list =
 
 logVar :: N.Name -> A.Region -> a -> Result DupsDict w a
 logVar name region value =
-  Result.Result $ \bindings warnings _ ok ->
-    ok (Dups.insert name region region bindings) warnings value
+  Result.Result $ \(Result.RState bindings warnings) ->
+    Result.Good value (Result.RState (Dups.insert name region region bindings) warnings)
 
 
 logFields :: [A.Located N.Name] -> a -> Result DupsDict w a
@@ -167,5 +166,5 @@ logFields fields value =
     addField dict (A.At region name) =
       Dups.insert name region region dict
   in
-  Result.Result $ \bindings warnings _ ok ->
-    ok (List.foldl' addField bindings fields) warnings value
+  Result.Result $ \(Result.RState bindings warnings) ->
+    Result.Good value (Result.RState (List.foldl' addField bindings fields) warnings)
