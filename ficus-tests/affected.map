@@ -63,7 +63,7 @@ ficus-tests/derive/** : derive
 ficus-tests/p1/** : p1
 ficus-tests/dom/** : dom webhtml
 ficus-tests/compat/** : compat
-ficus-tools/dom/** : dom webhtml wasmyield compat
+ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix
 ficus-tests/webhtml/** : webhtml
 ficus-tests/pkgfix/** : pkgfix
 ficus-tests/wasmyield/** : wasmyield

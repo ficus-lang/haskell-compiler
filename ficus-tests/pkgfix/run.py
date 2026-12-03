@@ -7,13 +7,17 @@ Each program src/NAME.fic is built by bin/elm0193 as NAME.elm (the reference, ru
 --rc under ASan+UBSan with 0 live objects) and to WASM (wasmtime). The trace (node: stdout; C, WASM: stderr then stdout) must equal the
 reference's byte for byte; a program with expected/NAME.out is compared with that file instead (a decided difference from Elm).
 
+Static Html with custom property styles (static/src, rev 382) is compared with Elm's page in jsdom (ficus-tools/dom).
+
   python3 ficus-tests/pkgfix/run.py --elm B --elm-home H          WASM is skipped without WASI_SDK_PATH; exit 1 on any failure"""
-import argparse, os, re, shutil, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
 RT = os.path.join(WS, "targets", "c")
+DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
+STATIC = ["CustomStyle", "CustomStyles"]      # static Html mains (pkgfix/static)
 CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_NO_POOL", "-DFIC_STATS"]
 PROGRAMS = ["AtMost", "Unclosed", "NotNestable", "Comments", "Closed", "BadUtf8"]
@@ -76,6 +80,41 @@ def main():
             b = run([elm, "make", "src/%s.fic" % p, "--target=wasm", "--output=" + out], cwd=fic, env=env)
             if b.returncode != 0: report(False, p + " wasm builds", (b.stdout + b.stderr).decode()[-600:]); continue
             same(p + " wasm", run(CAP + [wasmtime, "run", out]), want)
+    # static Html (rev 382): Elm's index.html in jsdom is the reference; the C program prints the same DOM, the WASM page the same trace
+    sref, sfic = os.path.join(work, "selm"), os.path.join(work, "sfic")
+    for d, ext in ((sref, ".elm"), (sfic, ".fic")):
+        os.makedirs(os.path.join(d, "src")); shutil.copy(os.path.join(HERE, "static", "elm.json"), d)
+        for p in STATIC: shutil.copy(os.path.join(HERE, "static", "src", p + ".fic"), os.path.join(d, "src", p + ext))
+    script = os.path.join(work, "script.json")
+    with open(script, "w") as f: f.write('{"until": 1000}\n')
+
+    def drive(d, html):
+        return run(CAP + ["node", "--max-old-space-size=2048", DRIVE, "page", html, "-", script], cwd=d)
+
+    for p in STATIC:
+        html = p + ".html"
+        b = run([os.path.join(WS, "bin", "elm0193"), "make", "src/%s.elm" % p, "--output=" + html], cwd=sref, env=env)
+        if b.returncode != 0: report(False, p + " reference builds", (b.stdout + b.stderr).decode()[-600:]); continue
+        r = drive(sref, html)
+        if r.returncode != 0: report(False, p + " reference runs (jsdom)", r.stderr.decode()[-600:]); continue
+        trace = r.stdout
+        body = (json.loads(trace)["snaps"][-1][1].split("\n\n") + [""])[1].strip()
+        for flag in ("--no-rc", "--rc"):
+            c = os.path.join(work, p + flag + ".c")
+            b = run([elm, "make", "src/%s.fic" % p, "--output=" + c, flag], cwd=sfic, env=env)
+            if b.returncode != 0: report(False, "%s c %s compiles" % (p, flag), (b.stdout + b.stderr).decode()[-600:]); continue
+            exe = c[:-2]
+            b = run(["gcc", "-std=c99", "-ffp-contract=off", "-w"] + (SAN if flag == "--rc" else ["-O2"]) + ["-I", RT, c, "-o", exe, "-lm"])
+            if b.returncode != 0: report(False, "%s c %s builds" % (p, flag), b.stderr.decode()[-600:]); continue
+            r = run(CAP + [exe])
+            ok = r.returncode == 0 and r.stdout.decode().strip() == body
+            if flag == "--rc": ok = ok and re.search(rb"FIC_STATS: [^\n]* live 0 ", r.stderr) is not None
+            report(ok, "%s c %s" % (p, flag), "exit %d\n--- got\n%s\n--- want\n%s\n%s" % (r.returncode, r.stdout.decode(), body, r.stderr.decode(errors="replace")[-600:]))
+        if wasm:
+            b = run([elm, "make", "src/%s.fic" % p, "--target=wasm", "--output=" + html], cwd=sfic, env=env)
+            if b.returncode != 0: report(False, p + " wasm page builds", (b.stdout + b.stderr).decode()[-600:]); continue
+            r = drive(sfic, html)
+            report(r.returncode == 0 and r.stdout == trace, p + " wasm page", "exit %d\n--- got\n%s\n--- want\n%s%s" % (r.returncode, r.stdout.decode()[-1500:], trace.decode()[-1500:], r.stderr.decode()[-600:]))
     shutil.rmtree(work, ignore_errors=True)
     print("pkgfix: %d checks, %d failed%s" % (total, bad, "" if wasm else " (WASM skipped: WASI_SDK_PATH is not set)"))
     return 1 if bad or not total else 0

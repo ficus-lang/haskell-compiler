@@ -612,6 +612,8 @@ static void fic_vdom_set_style(fic_vdom_el *e, fic_ref key, fic_ref value) {
   fic_sb b;
   fic_ref name;
   int64_t i;
+  /* Elm sets node.style[key], which does nothing for a custom property ("--name"): no declaration, no style attribute (rev 382) */
+  if (FIC_STR(key)->len >= 2 && FIC_STR(key)->data[0] == '-' && FIC_STR(key)->data[1] == '-') return;
   fic_sb_init(&b);
   fic_vdom_css_name(&b, key);
   name = fic_sb_str(&b);

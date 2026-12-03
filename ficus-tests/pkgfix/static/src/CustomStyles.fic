@@ -1,0 +1,14 @@
+module CustomStyles exposing (main)
+
+import Html exposing (..)
+import Html.Attributes exposing (..)
+
+
+main : Html msg
+main =
+    div []
+        [ div [ style "--v" "7", style "color" "red", style "--w" "", style "margin-top" "1px" ] [ text "mixed" ]
+        , div [ style "--only" "a", style "--other" "b" ] [ text "custom only" ]
+        , div [ style "color" "blue", style "--color" "green", style "color" "" ] []
+        , div [ attribute "style" "--kept: 1", style "--v" "7" ] []
+        ]
