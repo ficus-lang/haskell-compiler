@@ -79,11 +79,6 @@ hasSmallFactor n =
     remainderBy 7 n == 0 || remainderBy 11 n == 0 || remainderBy 13 n == 0 || remainderBy 17 n == 0
 
 
-patternAt : Int -> Word64
-patternAt i =
-    Maybe.withDefault 0 (Vector.get i pattern)
-
-
 {-| Overwrite the whole page with the pattern for the segment at byte index `startByte`.
 -}
 fill : Int -> Vector Word64 -> Vector Word64
@@ -121,16 +116,18 @@ copyWords source shift first count i page =
     else
         let
             low =
-                patternAt (source + i)
+                Maybe.withDefault 0 (Vector.get (source + i) pattern)
 
             word =
                 if shift == 0 then
                     low
 
                 else
-                    Word64.or
-                        (Word64.shiftRightBy shift low)
-                        (Word64.shiftLeftBy (64 - shift) (patternAt (source + i + 1)))
+                    let
+                        high =
+                            Maybe.withDefault 0 (Vector.get (source + i + 1) pattern)
+                    in
+                    Word64.or (Word64.shiftRightBy shift low) (Word64.shiftLeftBy (64 - shift) high)
         in
         copyWords source shift first count (i + 1) (Vector.set (first + i) word page)
 
