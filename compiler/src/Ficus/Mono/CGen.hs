@@ -1003,7 +1003,15 @@ genExpr info e =
               allocObjAt (Just (localName t)) [c, CRef] "1u" vals
         _ -> failWith "internal: a reuse of something that is not a constructor application"
     MOwn b ->
-      do  v <- genExpr info b
+      do  -- R2b 5: `adapt` would put a struct (a global value, a field) into a new box here, and the count added below would go on that
+          -- fresh box (count 2, its components never counted: a leak per use). The Rc pass is not known to make this; fail loudly.
+          let boxedRead = case mNode b of
+                MGlobal c | Just d <- Map.lookup c (iClones info), not (isFunction d) -> isStruct (mdResult d) && mRep b == CRef
+                MAccess r _ i | CStruct fs <- mRep r, i < length fs -> isStruct (fs !! i) && mRep b == CRef
+                _ -> False
+              isStruct k = case k of { CStruct _ -> True; _ -> False }
+          when boxedRead (failWith "internal: an Own of a struct that is boxed where it is read (R2b 5: the box, not the struct, would get the count)" >> return ())
+          v <- genExpr info b
           t <- variable (mRep b) v
           dupVars' (mRep b) t
           return t
