@@ -1,6 +1,6 @@
 module Sieve.Wheel exposing
-    ( integerSquareRoot, maxByteIndex, pageBytes, residue, residueGap, roundUp, saturatedValue
-    , wheelCount, wheelIndex, wheelPosition
+    ( integerCubeRoot, integerSquareRoot, maxByteIndex, pageBytes, residue, residueGap, roundUp
+    , saturatedValue, wheelCount, wheelIndex, wheelPosition
     )
 
 {-| The 30-wheel: one byte of a sieve stands for 30 consecutive numbers, and its 8 bits for the 8
@@ -47,13 +47,6 @@ saturatedValue k =
 -- Int, so that a lookup is a shift and a mask with no memory access and no range test.
 
 
-{-| Bit `r` is set when `r` is one of the 8 residues.
--}
-residueMask : Int
-residueMask =
-    545925250
-
-
 {-| The residue (1 to 29) at wheel position 0 to 7: one byte per residue.
 -}
 residue : Int -> Int
@@ -68,18 +61,25 @@ residueGap position =
     Bitwise64.and 15 (Bitwise64.shiftRightZfBy (4 * Bitwise64.and 7 position) 0x26424246)
 
 
-{-| How many residues are below `r`, for `r` from 0 to 30.
+{-| How many residues are `<= r`, for `r` from -1 to 29. The count only changes at odd `r`, so one
+hex digit serves each pair `r = 2j - 1, 2j`: digit `j`, from the right. It is on the path of every
+query of the counting, so it must be cheap: no table in memory and no population count.
 -}
-residuesBelow : Int -> Int
-residuesBelow r =
-    Word64.popCount (Word64.fromInt (Bitwise64.and residueMask (Bitwise64.shiftLeftBy r 1 - 1)))
+residuesUpTo : Int -> Int
+residuesUpTo r =
+    Bitwise64.and 15 (Bitwise64.shiftRightZfBy (4 * Bitwise64.shiftRightZfBy 1 (r + 1)) countDigits)
+
+
+countDigits : Int
+countDigits =
+    Bitwise64.or (Bitwise64.shiftLeftBy 60 8) 0x0777665443221110
 
 
 {-| The wheel position of the largest residue `<= r` (`r` from 0 to 29); -1 for `r = 0`.
 -}
 wheelPosition : Int -> Int
 wheelPosition r =
-    residuesBelow (r + 1) - 1
+    residuesUpTo r - 1
 
 
 {-| The wheel index of the largest wheel number `<= x`, for `x >= 0`; -1 for `x = 0`.
@@ -105,7 +105,7 @@ roundUp v =
             30 * (v // 30)
 
         position =
-            residuesBelow (v - base)
+            residuesUpTo (v - base - 1)
     in
     if position == 8 then
         ( base + 31, 0 )
@@ -136,3 +136,32 @@ squareRootDigits steps rest root bit =
 
     else
         squareRootDigits (steps - 1) rest (Word64.shiftRightBy 1 root) (Word64.shiftRightBy 2 bit)
+
+
+{-| The integer cube root, exact for every `Word64`.
+-}
+integerCubeRoot : Word64 -> Word64
+integerCubeRoot n =
+    cubeRootDigits 63 n 0
+
+
+{-| The binary digit-by-digit method: one bit of the root per three bits of the argument.
+-}
+cubeRootDigits : Int -> Word64 -> Word64 -> Word64
+cubeRootDigits shift rest root =
+    if shift < 0 then
+        root
+
+    else
+        let
+            doubled =
+                2 * root
+
+            step =
+                3 * doubled * (doubled + 1) + 1
+        in
+        if Word64.shiftRightBy shift rest >= step then
+            cubeRootDigits (shift - 3) (rest - Word64.shiftLeftBy shift step) (doubled + 1)
+
+        else
+            cubeRootDigits (shift - 3) rest doubled

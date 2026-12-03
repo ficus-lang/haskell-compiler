@@ -12,7 +12,6 @@ bench/gourdon/LICENSE.
 
 -}
 
-import Sieve.Bits as Bits
 import Sieve.Segment as Segment
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
@@ -179,7 +178,7 @@ collectBits base bits survivors found =
     else
         let
             index =
-                base + Bits.trailingZeros survivors
+                base + Word64.countTrailingZeros survivors
 
             value =
                 30 * (index // 8) + Wheel.residue (remainderBy 8 index)

@@ -12,8 +12,8 @@ bench/gourdon/LICENSE.
 -}
 
 import Bitwise64
-import Sieve.Bits as Bits
 import Sieve.Cull as Cull
+import Sieve.Pattern as Pattern exposing (Pattern)
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
 import Word32 exposing (Word32)
@@ -24,113 +24,11 @@ import Word64 exposing (Word64)
 -- THE PRE-CULL PATTERN
 
 
-{-| The pattern repeats after this many bytes.
+{-| The sieve starts each segment with the multiples of these primes already marked.
 -}
-patternPeriod : Int
-patternPeriod =
-    7 * 11 * 13 * 17
-
-
-{-| The pattern is copied in chunks of this many words (16 KB), each from a freshly reduced offset.
--}
-chunkWords : Int
-chunkWords =
-    2048
-
-
-{-| One period of the pattern and a tail, so that a whole chunk can be read from any offset in the
-period.
--}
-pattern : Vector Word64
-pattern =
-    Vector.initialize ((patternPeriod + 8 * chunkWords) // 8 + 2) patternWord
-
-
-patternWord : Int -> Word64
-patternWord i =
-    List.foldl
-        (\lane word ->
-            Word64.or
-                word
-                (Word64.shiftLeftBy (8 * lane) (Word64.fromInt (patternByte (8 * i + lane))))
-        )
-        0
-        (List.range 0 7)
-
-
-{-| The byte of the pattern for the numbers from `30 * b` (`b` is the byte index): the multiples of
-the four primes, the primes included.
--}
-patternByte : Int -> Int
-patternByte b =
-    List.foldl
-        (\bit byte ->
-            if hasSmallFactor (30 * b + Wheel.residue bit) then
-                Bitwise64.or byte (Bitwise64.shiftLeftBy bit 1)
-
-            else
-                byte
-        )
-        0
-        (List.range 0 7)
-
-
-hasSmallFactor : Int -> Bool
-hasSmallFactor n =
-    remainderBy 7 n == 0 || remainderBy 11 n == 0 || remainderBy 13 n == 0 || remainderBy 17 n == 0
-
-
-{-| Overwrite the whole page with the pattern for the segment at byte index `startByte`.
--}
-fill : Int -> Vector Word64 -> Vector Word64
-fill startByte page =
-    fillChunks startByte 0 page
-
-
-fillChunks : Int -> Int -> Vector Word64 -> Vector Word64
-fillChunks startByte first page =
-    if first >= Vector.length page then
-        page
-
-    else
-        let
-            offset =
-                remainderBy patternPeriod (startByte + 8 * first)
-
-            count =
-                min chunkWords (Vector.length page - first)
-        in
-        fillChunks startByte
-            (first + chunkWords)
-            (copyWords (offset // 8) (8 * remainderBy 8 offset) first count 0 page)
-
-
-{-| Copy `count` words from the pattern, starting `shift` bits into pattern word `source`, to page
-word `first` onwards. The original copies bytes; in words, an odd byte offset joins two neighbouring
-words.
--}
-copyWords : Int -> Int -> Int -> Int -> Int -> Vector Word64 -> Vector Word64
-copyWords source shift first count i page =
-    if i >= count then
-        page
-
-    else
-        let
-            low =
-                Maybe.withDefault 0 (Vector.get (source + i) pattern)
-
-            word =
-                if shift == 0 then
-                    low
-
-                else
-                    let
-                        high =
-                            Maybe.withDefault 0 (Vector.get (source + i + 1) pattern)
-                    in
-                    Word64.or (Word64.shiftRightBy shift low) (Word64.shiftLeftBy (64 - shift) high)
-        in
-        copyWords source shift first count (i + 1) (Vector.set (first + i) word page)
+smallPattern : Pattern
+smallPattern =
+    Pattern.make [ 7, 11, 13, 17 ]
 
 
 
@@ -308,7 +206,10 @@ sieveSegment primes largeFrom startByte page =
                 firstAtLeast largeFrom primes 0 count
 
         smallDone =
-            cullByPages primes split startByte 0 (fill startByte page)
+            cullByPages primes split startByte 0 filled
+
+        filled =
+            Pattern.fill smallPattern startByte (Vector.length page) page
 
         culled =
             cullPrimes primes split count (spanAt startByte 0 bytes) smallDone
@@ -380,7 +281,7 @@ survivorFrom i k page =
         survivorFrom (i + 1) (k - here) page
 
     else
-        64 * i + Bits.trailingZeros (dropLowest (k - 1) survivors)
+        64 * i + Word64.countTrailingZeros (dropLowest (k - 1) survivors)
 
 
 {-| Clear the `count` lowest set bits.

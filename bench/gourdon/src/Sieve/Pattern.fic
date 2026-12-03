@@ -1,0 +1,106 @@
+module Sieve.Pattern exposing (Pattern, fill, make)
+
+{-| The pre-cull pattern: the multiples of a few small primes repeat with a short period, so a page
+starts as a copy of the pattern instead of having those primes culled from it.
+
+Ficus port of the pattern copy (`fillPage`) of Math/NumberTheory/Primes/Sieve/Sieve.hs.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Sieve.Cull as Cull
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+
+
+{-| `period` is in bytes (the product of the primes). `words` holds one period and a tail, so that a
+whole chunk can be read from any offset in the period. The primes themselves are marked too.
+-}
+type alias Pattern =
+    { period : Int, words : Vector Word64 }
+
+
+{-| The pattern is copied in chunks of this many words (16 KB), each from a freshly reduced offset.
+-}
+chunkWords : Int
+chunkWords =
+    2048
+
+
+make : List Int -> Pattern
+make primes =
+    let
+        period =
+            List.product primes
+
+        count =
+            (period + 8 * chunkWords) // 8 + 2
+    in
+    { period = period
+    , words = List.foldl (markPrime (8 * count)) (Vector.repeat count 0) primes
+    }
+
+
+{-| Mark every wheel multiple of `prime`, from the prime itself (cofactor 1, wheel position 0).
+-}
+markPrime : Int -> Int -> Vector Word64 -> Vector Word64
+markPrime bytes prime words =
+    Cull.cullPrime prime prime 0 0 bytes words
+
+
+{-| `fill pattern startByte count page` overwrites the first `count` words of the page with the
+pattern for the sieve bytes from `startByte` on.
+-}
+fill : Pattern -> Int -> Int -> Vector Word64 -> Vector Word64
+fill pattern startByte count page =
+    fillChunks pattern startByte (min count (Vector.length page)) 0 page
+
+
+fillChunks : Pattern -> Int -> Int -> Int -> Vector Word64 -> Vector Word64
+fillChunks pattern startByte count first page =
+    if first >= count then
+        page
+
+    else
+        let
+            offset =
+                remainderBy pattern.period (startByte + 8 * first)
+
+            filled =
+                copyWords pattern.words
+                    (offset // 8)
+                    (8 * remainderBy 8 offset)
+                    first
+                    (min chunkWords (count - first))
+                    0
+                    page
+        in
+        fillChunks pattern startByte count (first + chunkWords) filled
+
+
+{-| Copy `count` words from the pattern, starting `shift` bits into pattern word `source`, to page
+word `first` onwards. The original copies bytes; in words, an odd byte offset joins two neighbouring
+words.
+-}
+copyWords : Vector Word64 -> Int -> Int -> Int -> Int -> Int -> Vector Word64 -> Vector Word64
+copyWords words source shift first count i page =
+    if i >= count then
+        page
+
+    else
+        let
+            low =
+                Maybe.withDefault 0 (Vector.get (source + i) words)
+
+            word =
+                if shift == 0 then
+                    low
+
+                else
+                    let
+                        high =
+                            Maybe.withDefault 0 (Vector.get (source + i + 1) words)
+                    in
+                    Word64.or (Word64.shiftRightBy shift low) (Word64.shiftLeftBy (64 - shift) high)
+        in
+        copyWords words source shift first count (i + 1) (Vector.set (first + i) word page)
