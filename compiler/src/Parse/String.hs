@@ -33,9 +33,9 @@ import qualified Reporting.Error.Syntax as E
 
 character :: (Cursor -> x) -> (E.Char -> Cursor -> x) -> Parser x Char
 character toExpectation toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if notLtAddr pos end || neIndex pos 0# 0x27#Word8 {-'-} then
-      eerr cur toExpectation
+      P.eerr cur toExpectation
 
     else
       case chompChar (plusAddr# pos 1#) end (slide cur 1#Word64) of
@@ -43,14 +43,14 @@ character toExpectation toError =
           case numChars of
             1# ->
               do  let !newState = P.State newPos end indent newCur
-                  cok latestChar newState
+                  P.cok latestChar newState
 
             _ ->
-              cerr cur (toError (E.CharNotString (subWord64# newCur cur)))
+              P.cerr cur (toError (E.CharNotString (subWord64# newCur cur)))
 
-        CharEscape  c e -> cerr c (toError (E.CharEscape e))
-        CharEndless c   -> cerr c (toError E.CharEndless)
-        CharNotUtf8 c   -> cerr c (toError E.CharNotUtf8)
+        CharEscape  c e -> P.cerr c (toError (E.CharEscape e))
+        CharEndless c   -> P.cerr c (toError E.CharEndless)
+        CharNotUtf8 c   -> P.cerr c (toError E.CharNotUtf8)
 
 
 
@@ -118,7 +118,7 @@ placeholder =
 
 string :: (Cursor -> x) -> (E.String -> Cursor -> x) -> Parser x ES.String
 string toExpectation toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if isDoubleQuote pos end then
       let
         !pos1 = plusAddr# pos 1#
@@ -138,13 +138,13 @@ string toExpectation toError =
               elm <- if multi then ElmStrict.isStrict else return True
               let !newCur = if elm then newCur0 else StringLayout.afterMultiline cur newCur0
               let !newState = P.State newPos end indent newCur
-              cok utf8 newState
+              P.cok utf8 newState
 
         Err c x ->
-          cerr c (toError x)
+          P.cerr c (toError x)
 
     else
-      eerr cur toExpectation
+      P.eerr cur toExpectation
 
 
 {-# INLINE isDoubleQuote #-}

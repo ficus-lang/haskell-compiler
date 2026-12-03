@@ -634,7 +634,7 @@ pArrayHelp !len revEntries =
 
 pString :: (Cursor -> ParseError) -> Parser P.Snippet
 pString start =
-  P.cps $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \fpc (P.State pos end indent cur) ->
     if P.ltAddr pos end && P.eqIndex pos 0# 0x22#Word8 {-"-} then
 
       let
@@ -650,13 +650,13 @@ pString start =
             !snp = P.Snippet fpc pos1 (plusAddr# newPos (-1#)) cur1
             !newState = P.State newPos end indent newCur
           in
-          cok snp newState
+          P.cok snp newState
 
         BadString problem ->
-          cerr newCur (StringProblem problem)
+          P.cerr newCur (StringProblem problem)
 
     else
-      eerr cur start
+      P.eerr cur start
 
 
 data StringStatus
@@ -729,19 +729,19 @@ isHex w =
 
 spaces :: Parser ()
 spaces =
-  P.cps $ \_ state@(P.State pos end indent cur) cok eok _ _ ->
+  P.Parser $ \_ state@(P.State pos end indent cur) ->
     let
       !(# newPos, newCur #) =
         eatSpaces pos end cur
     in
     if P.eqAddr pos newPos then
-      eok () state
+      P.eok () state
     else
       let
         !newState =
           P.State newPos end indent newCur
       in
-      cok () newState
+      P.cok () newState
 
 
 eatSpaces :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
@@ -765,14 +765,14 @@ eatSpaces pos end cur =
 
 pInt :: Parser AST_
 pInt =
-  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if P.notLtAddr pos end then
-      eerr cur Start
+      P.eerr cur Start
 
     else
       let !word = indexWord8OffAddr# pos 0# in
       if not (isDecimalDigit word) then
-        eerr cur Start
+        P.eerr cur Start
 
       else if isTrue# (eqWord8# word 0x30#Word8 {-0-}) then
 
@@ -783,13 +783,13 @@ pInt =
         if P.ltAddr pos1 end then
           let !word1 = indexWord8OffAddr# pos1 0# in
           if isDecimalDigit word1 then
-            cerr (slide cur 1#Word64) NoLeadingZeros
+            P.cerr (slide cur 1#Word64) NoLeadingZeros
           else if isTrue# (eqWord8# word1 0x2E#Word8 {-.-}) then
-            cerr (slide cur 1#Word64) NoFloats
+            P.cerr (slide cur 1#Word64) NoFloats
           else
-            cok (Int 0) newState
+            P.cok (Int 0) newState
         else
-          cok (Int 0) newState
+          P.cok (Int 0) newState
 
       else
         let
@@ -804,10 +804,10 @@ pInt =
               !newState =
                 P.State newPos end indent (slide cur len)
             in
-            cok (Int n) newState
+            P.cok (Int n) newState
 
           BadIntEnd ->
-            cerr (slide cur len) NoFloats
+            P.cerr (slide cur len) NoFloats
 
 
 data IntStatus = GoodInt | BadIntEnd

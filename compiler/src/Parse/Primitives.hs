@@ -1,12 +1,10 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, Rank2Types, UnboxedTuples,
+{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, UnboxedTuples,
 UnliftedDatatypes
 #-}
 module Parse.Primitives
   ( fromByteString
   , Parser(..)
   , PStep(..)
-  , cps
-  , runCps
   , cok, eok, cerr, eerr
   , State(..)
   , Indent
@@ -91,40 +89,6 @@ cerr cur toError =
 eerr :: Cursor -> (Cursor -> x) -> IO (PStep x a)
 eerr cur toError =
   return (Eerr cur toError)
-
-
-{-# INLINE cps #-}
-cps
-  :: (forall b.
-        ForeignPtrContents
-        -> State
-        -> (a -> State -> IO b)
-        -> (a -> State -> IO b)
-        -> (Cursor -> (Cursor -> x) -> IO b)
-        -> (Cursor -> (Cursor -> x) -> IO b)
-        -> IO b)
-  -> Parser x a
-cps k =
-  Parser $ \fpc state -> k fpc state cok eok cerr eerr
-
-
-{-# INLINE runCps #-}
-runCps
-  :: Parser x a
-  -> ForeignPtrContents
-  -> State
-  -> (a -> State -> IO b)
-  -> (a -> State -> IO b)
-  -> (Cursor -> (Cursor -> x) -> IO b)
-  -> (Cursor -> (Cursor -> x) -> IO b)
-  -> IO b
-runCps (Parser parser) fpc state k1 k2 k3 k4 =
-  do  step_ <- parser fpc state
-      case step_ of
-        Cok a s -> k1 a s
-        Eok a s -> k2 a s
-        Cerr c t -> k3 c t
-        Eerr c t -> k4 c t
 
 
 type State :: UnliftedType

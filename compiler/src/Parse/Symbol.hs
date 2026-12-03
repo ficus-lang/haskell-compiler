@@ -32,7 +32,7 @@ data BadOperator
 
 operator :: (Cursor -> x) -> (BadOperator -> Cursor -> x) -> Parser x Op.Name
 operator toExpectation toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if ltAddr pos end
     then
       let
@@ -46,26 +46,26 @@ operator toExpectation toError =
         case minusAddr# newPos pos of
           1# ->
             case w of
-              0x2E#Word8 {-.-} -> eerr cur (toError BadDot)
-              0x7C#Word8 {-|-} -> cerr cur (toError BadPipe)
-              0x3D#Word8 {-=-} -> cerr cur (toError BadEquals)
-              0x3A#Word8 {-:-} -> cerr cur (toError BadHasType)
+              0x2E#Word8 {-.-} -> P.eerr cur (toError BadDot)
+              0x7C#Word8 {-|-} -> P.cerr cur (toError BadPipe)
+              0x3D#Word8 {-=-} -> P.cerr cur (toError BadEquals)
+              0x3A#Word8 {-:-} -> P.cerr cur (toError BadHasType)
               _ ->
                 do  let !newState = P.State newPos end indent (slide cur 1#Word64)
                     op <- Op.fromAddr pos newPos
-                    cok op newState
+                    P.cok op newState
 
           2#
-            | isTrue# (eqWord8# w 0x2D#Word8) {---} && eqIndex pos 1# 0x3E#Word8 {->-} -> cerr cur (toError BadArrow)
+            | isTrue# (eqWord8# w 0x2D#Word8) {---} && eqIndex pos 1# 0x3E#Word8 {->-} -> P.cerr cur (toError BadArrow)
 
           width ->
             do  let !newState = P.State newPos end indent (slide cur (wordToWord64# (int2Word# width)))
                 op <- Op.fromAddr pos newPos
-                cok op newState
+                P.cok op newState
       else
-        eerr cur toExpectation
+        P.eerr cur toExpectation
     else
-      eerr cur toExpectation
+      P.eerr cur toExpectation
 
 
 chompOps :: Addr# -> Addr# -> Addr#

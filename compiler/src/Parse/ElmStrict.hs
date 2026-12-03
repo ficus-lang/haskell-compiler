@@ -62,15 +62,15 @@ isStrict =
 -- | the mode, consuming nothing
 strict :: Parser x Bool
 strict =
-  P.cps $ \_ state _ eok _ _ ->
+  P.Parser $ \_ state ->
     do  s <- isStrict
-        eok s state
+        P.eok s state
 
 
 -- | a Ficus-only alternative: in the Elm mode it fails without consuming anything, so a surrounding `oneOf` goes on as
 -- Elm's would (and reports Elm's error when nothing else matches)
 ficusOnly :: (Cursor -> x) -> Parser x a -> Parser x a
-ficusOnly toError parser =
-  P.cps $ \fpc state@(P.State _ _ _ cur) cok eok cerr eerr ->
+ficusOnly toError (P.Parser parser) =
+  P.Parser $ \fpc state@(P.State _ _ _ cur) ->
     do  s <- isStrict
-        if s then eerr cur toError else P.runCps parser fpc state cok eok cerr eerr
+        if s then P.eerr cur toError else parser fpc state

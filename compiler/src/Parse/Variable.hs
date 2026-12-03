@@ -42,14 +42,14 @@ import qualified Parse.ElmStrict as ElmStrict
 
 upper :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x name
 upper fromAddr toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let !(# newPos, newCur #) = chompUpperVar pos end cur in
     if eqAddr pos newPos then
-      eerr cur toError
+      P.eerr cur toError
     else
       do  let !newState = P.State newPos end indent newCur
           !name <- fromAddr pos newPos
-          cok name newState
+          P.cok name newState
 
 
 
@@ -58,19 +58,19 @@ upper fromAddr toError =
 
 lower :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x name
 lower fromAddr toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let !(# newPos, newCur #) = chompLowerVar pos end cur in
     if eqAddr pos newPos then
-      eerr cur toError
+      P.eerr cur toError
     else
       if isKeyword pos newPos
-      then eerr cur toError
+      then P.eerr cur toError
       else
         do  refused <- refusedUnderscore pos end      -- (fix/elm-strict)
-            if refused then eerr cur toError else
+            if refused then P.eerr cur toError else
               do  let !newState = P.State newPos end indent newCur
                   !name <- fromAddr pos newPos
-                  cok name newState
+                  P.cok name newState
 
 
 
@@ -79,12 +79,12 @@ lower fromAddr toError =
 
 moduleName :: (Cursor -> x) -> Parser x Module.Name
 moduleName toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let
       !(# pos1, cur1 #) = chompUpperVar pos end cur
     in
     if eqAddr pos pos1 then
-      eerr cur toError
+      P.eerr cur toError
     else
       let
         !(# status, newPos, newCur #) = moduleNameHelp pos1 end cur1
@@ -93,10 +93,10 @@ moduleName toError =
         Good ->
           do  let !newState = P.State newPos end indent newCur
               !name <- Module.fromAddr pos newPos
-              cok name newState
+              P.cok name newState
 
         Bad ->
-          cerr newCur toError
+          P.cerr newCur toError
 
 
 type ModuleNameStatus :: UnliftedType
@@ -132,10 +132,10 @@ data Upper name
 
 foreignUpper :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x (Upper name)
 foreignUpper fromAddr toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let !(# upperStart, upperEnd, newCur #) = foreignUpperHelp pos end cur in
     if eqAddr upperStart upperEnd
-    then eerr newCur toError
+    then P.eerr newCur toError
     else
       do  let !newState = P.State upperEnd end indent newCur
           !upperName <-
@@ -145,7 +145,7 @@ foreignUpper fromAddr toError =
               do  !home <- Module.prefixFromAddr pos (plusAddr# upperStart (-1#))
                   !name <- fromAddr upperStart upperEnd
                   return (Qualified home name)
-          cok upperName newState
+          P.cok upperName newState
 
 
 foreignUpperHelp :: Addr# -> Addr# -> Cursor -> (# Addr#, Addr#, Cursor #)
@@ -163,7 +163,7 @@ foreignUpperHelp pos end cur
 
 foreignAlpha :: (Cursor -> x) -> Parser x Src.Expr_
 foreignAlpha toError =
-  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     do
     refused <- refusedUnderscore pos end      -- (fix/elm-strict)
     let
@@ -171,19 +171,19 @@ foreignAlpha toError =
     if ltAddr pos lowerPos
      then
       if isKeyword pos lowerPos
-      then eerr cur toError
+      then P.eerr cur toError
       else
         do  !name <- N.fromAddr pos lowerPos
-            cok (Src.Var Src.LowVar name) (P.State lowerPos end indent lowerCur)
+            P.cok (Src.Var Src.LowVar name) (P.State lowerPos end indent lowerCur)
      else
       let
         !(# upperPos, upperCur #) = chompUpperVar pos end cur
       in
       if eqAddr pos upperPos
-      then eerr cur toError
-      else loop pos pos upperPos end indent upperCur cok
+      then P.eerr cur toError
+      else loop pos pos upperPos end indent upperCur
   where
-    loop moduleStart prevStart prevEnd end indent cur cok =
+    loop moduleStart prevStart prevEnd end indent cur =
       if isDot prevEnd end
       then
         do
@@ -195,26 +195,26 @@ foreignAlpha toError =
          then
           do  !home <- Module.prefixFromAddr moduleStart prevEnd
               !name <- N.fromAddr pos lowerPos
-              cok (Src.VarQual Src.LowVar home name) (P.State lowerPos end indent lowerCur)
+              P.cok (Src.VarQual Src.LowVar home name) (P.State lowerPos end indent lowerCur)
          else
           let
             !(# upperPos, upperCur #) = chompUpperVar pos end (slide cur 1#Word64)
           in
           if ltAddr pos upperPos
-          then loop moduleStart pos upperPos end indent upperCur cok
-          else done moduleStart prevStart prevEnd end indent cur cok
+          then loop moduleStart pos upperPos end indent upperCur
+          else done moduleStart prevStart prevEnd end indent cur
       else
-        done moduleStart prevStart prevEnd end indent cur cok
+        done moduleStart prevStart prevEnd end indent cur
 
-    done moduleStart upperStart upperEnd end indent cur cok =
+    done moduleStart upperStart upperEnd end indent cur =
       if eqAddr moduleStart upperStart
       then
         do  !name <- N.fromAddr upperStart upperEnd
-            cok (Src.Var Src.CapVar name) (P.State upperEnd end indent cur)
+            P.cok (Src.Var Src.CapVar name) (P.State upperEnd end indent cur)
       else
         do  !home <- Module.prefixFromAddr moduleStart (plusAddr# upperStart (-1#))
             !name <- N.fromAddr upperStart upperEnd
-            cok (Src.VarQual Src.CapVar home name) (P.State upperEnd end indent cur)
+            P.cok (Src.VarQual Src.CapVar home name) (P.State upperEnd end indent cur)
 
 
 

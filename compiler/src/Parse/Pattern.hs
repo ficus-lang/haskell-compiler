@@ -69,11 +69,11 @@ termHelp start =
               return (A.at start end (Src.PInt (negate int)))
 
             Number.Float float ->
-              P.cps $ \_ (P.State _ _ _ cur) _ _ cerr _ ->
+              P.Parser $ \_ (P.State _ _ _ cur) ->
                 let
                   !width = wordToWord64# (int2Word# (Utf8.size# float))
                 in
-                cerr (subWord64# cur width) (E.PFloat width)
+                P.cerr (subWord64# cur width) (E.PFloat width)
     ,
       do  number <- Number.number E.PStart E.PNumber
           end <- getPosition
@@ -82,11 +82,11 @@ termHelp start =
               return (A.at start end (Src.PInt int))
 
             Number.Float float ->
-              P.cps $ \_ (P.State _ _ _ cur) _ _ cerr _ ->
+              P.Parser $ \_ (P.State _ _ _ cur) ->
                 let
                   !width = wordToWord64# (int2Word# (Utf8.size# float))
                 in
-                cerr (subWord64# cur width) (E.PFloat width)
+                P.cerr (subWord64# cur width) (E.PFloat width)
     ,
       do  str <- String.string E.PStart E.PString
           addEnd start (Src.PStr str)
@@ -104,7 +104,7 @@ termHelp start =
 -- a pattern list, as in `\\_ -> e`)
 negativeStart :: Parser E.Pattern ()
 negativeStart =
-  P.cps $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let
       !pos1 = plusAddr# pos 1#
     in
@@ -112,8 +112,8 @@ negativeStart =
        && not (neIndex pos 0# 0x2D#Word8 {---})
        && isTrue# (geWord8# (indexWord8OffAddr# pos 1#) 0x30#Word8)
        && isTrue# (leWord8# (indexWord8OffAddr# pos 1#) 0x39#Word8)
-    then cok () (P.State pos1 end indent (slide cur 1#Word64))
-    else eerr cur E.PStart
+    then P.cok () (P.State pos1 end indent (slide cur 1#Word64))
+    else P.eerr cur E.PStart
 
 
 
@@ -122,9 +122,9 @@ negativeStart =
 
 wildcard :: Parser E.Pattern ()
 wildcard =
-  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if eqAddr pos end || neIndex pos 0# 0x5F#Word8 {- _ -}
-    then eerr cur E.PStart
+    then P.eerr cur E.PStart
     else
       let
         !newPos = plusAddr# pos 1#
@@ -133,7 +133,7 @@ wildcard =
       case badOffset of
         0#Word64 ->
           do  let !newState = P.State newPos end indent (slide cur 1#Word64)
-              cok () newState
+              P.cok () newState
 
         _ ->
           -- Ficus (track E4): `_b_` is a variable with a leading underscore (read by Var.lower), not a
@@ -141,8 +141,8 @@ wildcard =
           do  elm <- ElmStrict.isStrict
               if elm
                 then do  name <- N.fromAddr pos badPos
-                         cerr cur (E.PWildcardNotVar name badOffset)
-                else eerr cur E.PStart
+                         P.cerr cur (E.PWildcardNotVar name badOffset)
+                else P.eerr cur E.PStart
 
 
 chompInners :: Addr# -> Addr# -> (# Addr#, Word64# #)

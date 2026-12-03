@@ -552,21 +552,26 @@ chompDefArgsAndBody start name tipe revArgs =
 chompMatchingName :: N.Name -> Parser E.Def (A.Located N.Name)
 chompMatchingName expectedName =
   let
-    k = Var.lower N.fromAddr E.DefNameRepeat
+    (P.Parser k) = Var.lower N.fromAddr E.DefNameRepeat
   in
-  P.cps $ \fpc state@(P.State _ _ _ startCur) k_cok k_eok k_cerr k_eerr ->
+  P.Parser $ \fpc state@(P.State _ _ _ startCur) ->
     let
       cokL name newState@(P.State _ _ _ endCur) =
         if expectedName == name
-        then k_cok (A.At (A.Region startCur endCur) name) newState
-        else k_cerr startCur (E.DefNameMatch name)
+        then P.cok (A.At (A.Region startCur endCur) name) newState
+        else P.cerr startCur (E.DefNameMatch name)
 
       eokL name newState@(P.State _ _ _ endCur) =
         if expectedName == name
-        then k_eok (A.At (A.Region startCur endCur) name) newState
-        else k_eerr startCur (E.DefNameMatch name)
+        then P.eok (A.At (A.Region startCur endCur) name) newState
+        else P.eerr startCur (E.DefNameMatch name)
     in
-    P.runCps k fpc state cokL eokL k_cerr k_eerr
+    do  result <- k fpc state
+        case result of
+          P.Cok name newState -> cokL name newState
+          P.Eok name newState -> eokL name newState
+          P.Cerr c t -> P.cerr c t
+          P.Eerr c t -> P.eerr c t
 
 
 

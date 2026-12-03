@@ -286,13 +286,13 @@ parser =
 
 parseName :: (Word8# -> Bool) -> (Word8# -> Bool) -> P.Parser A.Position S.String
 parseName isGoodStart isGoodInner =
-  P.cps $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if P.notLtAddr pos end then
-      eerr cur A.Position
+      P.eerr cur A.Position
     else
       let !word = indexWord8OffAddr# pos 0# in
       if not (isGoodStart word) then
-        eerr cur A.Position
+        P.eerr cur A.Position
       else
         let
           !(# isGood, newPos #) = chompName isGoodInner (plusAddr# pos 1#) end False
@@ -302,9 +302,9 @@ parseName isGoodStart isGoodInner =
         if isGood && isTrue# (len <# 256#) then
           do  let !newState = P.State newPos end indent newCur
               name <- S.fromAddr pos newPos
-              cok name newState
+              P.cok name newState
         else
-          cerr newCur A.Position
+          P.cerr newCur A.Position
 
 
 isLower :: Word8# -> Bool

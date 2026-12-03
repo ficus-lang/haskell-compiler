@@ -49,7 +49,7 @@ shader start@(A.Position cur) =
 
 parseBlock :: Parser E.Expr [Char]
 parseBlock =
-  P.cps $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \fpc (P.State pos end indent cur) ->
     let
       !pos6 = plusAddr# pos 6#
     in
@@ -71,13 +71,13 @@ parseBlock =
             !block = BS_UTF8.toString (BS.BS (ForeignPtr pos6 fpc) (I# (minusAddr# newPos pos6)))
             !newState = P.State (plusAddr# newPos 2#) end indent (P.slide newCur 2#Word64)
           in
-          cok block newState
+          P.cok block newState
 
-        Unending -> cerr cur E.ShaderEndless
-        NotUtf8  -> cerr cur E.ShaderNotUtf8
+        Unending -> P.cerr cur E.ShaderEndless
+        NotUtf8  -> P.cerr cur E.ShaderNotUtf8
 
     else
-      eerr cur E.Start
+      P.eerr cur E.Start
 
 
 data Status
@@ -117,7 +117,7 @@ parseGlsl cur src =
       return (foldr addInput emptyTypes (concatMap extractInputs decls))
 
     Left err ->
-      P.cps $ \_ _ _ _ cerr _ ->
+      P.Parser $ \_ _ ->
         let
           pos = Parsec.errorPos err
           row = fromIntegral (Parsec.sourceLine   pos - 1)
@@ -131,7 +131,7 @@ parseGlsl cur src =
               "end of input"
               (Parsec.errorMessages err)
         in
-        cerr (jump (P.slide cur 6#Word64) row col) (E.ShaderProblem msg)
+        P.cerr (jump (P.slide cur 6#Word64) row col) (E.ShaderProblem msg)
 
 
 jump :: Cursor -> Word64 -> Word64 -> Cursor
