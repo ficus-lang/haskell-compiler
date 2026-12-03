@@ -1,0 +1,180 @@
+module Sieve.Count exposing (Config, countPrimesBetween, defaultConfig)
+
+{-| Counting primes by sieving segment after segment, and finding the base primes that this needs.
+
+Ficus port of the counting functions of Math/NumberTheory/Primes/Sieve/Eratosthenes.hs. The original sparks
+the segments of a group in parallel; here they run one after another. All base primes are found at the start
+(the original grows them group by group, which a counting run with a known end does not need).
+Copyright (c) 2011 Daniel Fischer, (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Sieve.Segment as Segment
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+{-| `segmentPages` pages are sieved as one segment; primes from `largeFrom` up are culled once per segment.
+-}
+type alias Config =
+    { segmentPages : Int, largeFrom : Int }
+
+
+{-| One page per segment: the plain page sieve.
+-}
+defaultConfig : Config
+defaultConfig =
+    { segmentPages = 1, largeFrom = Wheel.pageBytes }
+
+
+{-| `countPrimesBetween config above upTo` is the number of primes `p` with `above < p <= upTo`.
+-}
+countPrimesBetween : Config -> Word64 -> Word64 -> Int
+countPrimesBetween config above upTo =
+    if upTo <= above then
+        0
+
+    else
+        List.length (List.filter (\prime -> above < prime && prime <= upTo) [ 2, 3, 5 ])
+            + countOnWheel config (Wheel.wheelCount above) (Wheel.wheelCount upTo)
+
+
+{-| The primes from 7 up: those with wheel index from `low` to `high - 1`.
+-}
+countOnWheel : Config -> Int -> Int -> Int
+countOnWheel config low high =
+    if high <= low then
+        0
+
+    else
+        let
+            bytes =
+                config.segmentPages * Wheel.pageBytes
+
+            last =
+                (high - 1) // (8 * bytes)
+
+            primes =
+                basePrimes (baseLimit (Wheel.saturatedValue ((last + 1) * bytes)))
+
+            first =
+                low // (8 * bytes)
+        in
+        countSegments config primes low high first last (Vector.repeat (bytes // 8) 0) 0
+
+
+{-| The base primes needed to sieve values below `end` go up to just past its square root; all are below 2^32.
+-}
+baseLimit : Word64 -> Word64
+baseLimit end =
+    min 4294967296 (Wheel.integerSquareRoot end + 1)
+
+
+{-| Sieve and count segments `segment` to `last`, reusing one buffer.
+-}
+countSegments : Config -> Vector Word32 -> Int -> Int -> Int -> Int -> Vector Word64 -> Int -> Int
+countSegments config primes low high segment last page acc =
+    if segment > last then
+        acc
+
+    else
+        let
+            bits =
+                8 * config.segmentPages * Wheel.pageBytes
+
+            sieved =
+                Segment.sieveSegment primes config.largeFrom (segment * (bits // 8)) page
+
+            count =
+                Segment.countSurvivors (max 0 (low - segment * bits)) (min bits (high - segment * bits)) sieved
+        in
+        countSegments config primes low high (segment + 1) last sieved (acc + count)
+
+
+
+-- BASE PRIMES
+
+
+{-| The primes from 19 to `limit` (7 to 17 are handled by the pattern), found by the same sieve with smaller
+base primes: the recursion ends below 19.
+-}
+basePrimes : Word64 -> Vector Word32
+basePrimes limit =
+    if limit < 19 then
+        Vector.empty
+
+    else
+        let
+            bits =
+                Wheel.wheelCount limit
+
+            smaller =
+                basePrimes (Wheel.integerSquareRoot limit)
+        in
+        collectPages smaller bits 0 Vector.empty
+
+
+{-| Sieve the pages that cover wheel indices below `bits` and gather their primes.
+-}
+collectPages : Vector Word32 -> Int -> Int -> Vector Word32 -> Vector Word32
+collectPages smaller bits pageNumber found =
+    let
+        pageWords =
+            Wheel.pageBytes // 8
+
+        words =
+            min pageWords ((bits + 63) // 64 - pageNumber * pageWords)
+    in
+    if words <= 0 then
+        found
+
+    else
+        let
+            page =
+                Segment.sieveSegment smaller Wheel.pageBytes (pageNumber * Wheel.pageBytes) (Vector.repeat words 0)
+        in
+        collectPages smaller bits (pageNumber + 1) (collectWords (64 * pageNumber * pageWords) bits 0 page found)
+
+
+collectWords : Int -> Int -> Int -> Vector Word64 -> Vector Word32 -> Vector Word32
+collectWords offset bits i page found =
+    case Vector.get i page of
+        Just word ->
+            collectWords offset bits (i + 1) page (collectBits (offset + 64 * i) bits (Word64.complement word) found)
+
+        Nothing ->
+            found
+
+
+{-| Push the value of every set bit of `survivors`, lowest first; `base` is the wheel index of its bit 0.
+-}
+collectBits : Int -> Int -> Word64 -> Vector Word32 -> Vector Word32
+collectBits base bits survivors found =
+    if survivors == 0 then
+        found
+
+    else
+        let
+            index =
+                base + trailingZeros survivors
+
+            value =
+                30 * (index // 8) + Wheel.residue (remainderBy 8 index)
+
+            rest =
+                Word64.and survivors (survivors - 1)
+        in
+        if index < bits && value >= 19 then
+            collectBits base bits rest (Vector.push (Word32.fromInt value) found)
+
+        else
+            collectBits base bits rest found
+
+
+{-| The number of zero bits below the lowest set bit (`word` is not 0).
+-}
+trailingZeros : Word64 -> Int
+trailingZeros word =
+    Word64.popCount (Word64.and (Word64.complement word) (word - 1))

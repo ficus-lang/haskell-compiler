@@ -1,0 +1,133 @@
+module Sieve.Wheel exposing
+    ( integerSquareRoot, maxByteIndex, pageBytes, residue, residueGap, roundUp, saturatedValue
+    , wheelCount, wheelIndex, wheelPosition
+    )
+
+{-| The 30-wheel: one byte of a sieve stands for 30 consecutive numbers, and its 8 bits for the 8 residues
+coprime to 30 (1 7 11 13 17 19 23 29). Wheel index `i` is bit `i mod 8` of byte `i // 8`.
+
+Ficus port of Math/NumberTheory/Primes/Sieve/WheelIndexing.hs (and the wheel helpers of Eratosthenes.hs).
+Copyright (c) 2011 Daniel Fischer, (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise64
+import Word64 exposing (Word64)
+
+
+{-| Bytes in one sieve page: 512 KB, which covers 15 728 640 numbers.
+-}
+pageBytes : Int
+pageBytes =
+    524288
+
+
+{-| The largest byte index `k` with `30 * k <= 2^64 - 1`.
+-}
+maxByteIndex : Int
+maxByteIndex =
+    614891469123651720
+
+
+{-| The value at byte index `k`, held at `2^64 - 1` instead of wrapping around.
+-}
+saturatedValue : Int -> Word64
+saturatedValue k =
+    if k > maxByteIndex then
+        Word64.maxValue
+
+    else
+        30 * Word64.fromInt k
+
+
+
+-- The Haskell original reads these tables from string literals. Here each table is packed into one Int,
+-- so that a lookup is a shift and a mask with no memory access and no range test.
+
+
+{-| Bit `r` is set when `r` is one of the 8 residues.
+-}
+residueMask : Int
+residueMask =
+    545925250
+
+
+{-| The residue (1 to 29) at wheel position 0 to 7: one byte per residue.
+-}
+residue : Int -> Int
+residue position =
+    Bitwise64.and 255 (Bitwise64.shiftRightZfBy (8 * position) 0x1D1713110D0B0701)
+
+
+{-| The distance from the residue at a position to the next residue; positions wrap around.
+-}
+residueGap : Int -> Int
+residueGap position =
+    Bitwise64.and 15 (Bitwise64.shiftRightZfBy (4 * Bitwise64.and 7 position) 0x26424246)
+
+
+{-| How many residues are below `r`, for `r` from 0 to 30.
+-}
+residuesBelow : Int -> Int
+residuesBelow r =
+    Word64.popCount (Word64.fromInt (Bitwise64.and residueMask (Bitwise64.shiftLeftBy r 1 - 1)))
+
+
+{-| The wheel position of the largest residue `<= r` (`r` from 0 to 29); -1 for `r = 0`.
+-}
+wheelPosition : Int -> Int
+wheelPosition r =
+    residuesBelow (r + 1) - 1
+
+
+{-| The wheel index of the largest wheel number `<= x`, for `x >= 0`; -1 for `x = 0`.
+-}
+wheelIndex : Int -> Int
+wheelIndex x =
+    8 * (x // 30) + wheelPosition (remainderBy 30 x)
+
+
+{-| How many wheel numbers are `<= v`: the exclusive upper bound of the wheel indices up to `v`.
+-}
+wheelCount : Word64 -> Int
+wheelCount v =
+    8 * Word64.toInt (v // 30) + wheelPosition (Word64.toInt (v - 30 * (v // 30))) + 1
+
+
+{-| The smallest wheel number `>= v` (for `v >= 0`) and its wheel position.
+-}
+roundUp : Int -> ( Int, Int )
+roundUp v =
+    let
+        base =
+            30 * (v // 30)
+
+        position =
+            residuesBelow (v - base)
+    in
+    if position == 8 then
+        ( base + 31, 0 )
+
+    else
+        ( base + residue position, position )
+
+
+{-| The integer square root, exact for every `Word64` (a Float square root is not, above 2^53).
+-}
+integerSquareRoot : Word64 -> Word64
+integerSquareRoot n =
+    squareRootDigits 32 n 0 0x4000000000000000
+
+
+{-| The binary digit-by-digit method: one bit of the root per step.
+-}
+squareRootDigits : Int -> Word64 -> Word64 -> Word64 -> Word64
+squareRootDigits steps rest root bit =
+    if steps == 0 then
+        root
+
+    else if rest >= root + bit then
+        squareRootDigits (steps - 1) (rest - (root + bit)) (Word64.shiftRightBy 1 root + bit) (Word64.shiftRightBy 2 bit)
+
+    else
+        squareRootDigits (steps - 1) rest (Word64.shiftRightBy 1 root) (Word64.shiftRightBy 2 bit)
