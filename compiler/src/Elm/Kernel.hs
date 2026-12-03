@@ -203,14 +203,14 @@ chompTag vs es fs fpc pos end cur revChunks =
                   Nothing    -> pure $ Answer (reverse revChunks) pos cur
 
 
--- Ficus (CACHE-1): the name of a tag has Elm's characters only. Parse.Variable.chompInners also takes the prime of a Ficus
--- name (x'), which here would take the closing quote of a string such as '__1_STYLE' into the tag and lose it.
+-- Ficus (CACHE-1): the name of a tag never takes a quote, which ends a string such as '__1_STYLE' there. A guard of its own,
+-- whatever Parse.Variable takes as the characters of a source name (the primed names of E4 once lost that quote here).
 chompTagName :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
 chompTagName pos end !cur =
-  if ltAddr pos end
+  if ltAddr pos end && neIndex pos 0# 0x27#Word8 {-'-}
   then
     let
-      !next = Var.chompInnerElm pos end (indexWord8OffAddr# pos 0#)
+      !next = Var.chompInner pos end (indexWord8OffAddr# pos 0#)
     in
     if ltAddr pos next
     then chompTagName next end (slide cur 1#Word64)

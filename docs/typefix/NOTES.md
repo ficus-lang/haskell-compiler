@@ -21,8 +21,8 @@ Static check: `Canonicalize.Kind` with `AST.Utils.Row.mergeField`; solver: `Type
 packages that name an alias parameter `comparable` keep compiling. 2097 (crash in 0.19.3) is rejected by the
 kind check: its argument `()` is not a record; with `{}` instead of `()` 0.19.3 and this compiler accept.
 
-## E4 prime
+## E4 prime (withdrawn)
 
-`x'` is one name; a quote that starts a character literal (`f'a'`, `f'\n'`, `f'\u{0041}'`, `f'\''`)
-ends the name, as in 0.19.3. Corpus scan (40796 .elm files, 581 projects): 0 files change their Elm tokens
-(the only primes after a name are inside GLSL blocks). Test: docs/typefix/e4-prime/run.sh.
+Withdrawn on 2026-12-03 (CACHE-1, rev 383): a name has no prime, `x'` is rejected as by Elm 0.19.3, in `.fic` and `.elm`.
+The lexer change also reached the tags of kernel JavaScript and took the closing quote of `'__1_STYLE'` with them.
+Test: ficus-tests/cache (gate step `cache`); docs/typefix/e4-prime/run.sh now expects the rejection.
