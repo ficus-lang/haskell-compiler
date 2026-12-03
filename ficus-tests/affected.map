@@ -69,6 +69,7 @@ ficus-tests/wasmyield/** : wasmyield
 ficus-tests/ffi/** : ffi
 ficus-tests/io/** : io
 ficus-tests/listamb/** : listamb
+ficus-tests/fix2207/** : fix2207
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
 ficus-tests/sized/** : sized-fuzz

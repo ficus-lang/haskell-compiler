@@ -298,6 +298,7 @@ toSuper (T.Var _ c) =
 toAnnotation :: Variable -> IO Can.Annotation
 toAnnotation variable =
   do  userNames <- getVarNames variable Map.empty
+      clearVarNamesMarks variable
       (tipe, NameState freeVars _ _ _ _ _) <-
         State.runStateT (variableToCanType variable) (makeNameState userNames)
       return $ Can.Forall freeVars tipe
@@ -636,6 +637,30 @@ getVarNames var takenNames =
                   Unit1         -> return takenNames
                   Pair1   a b   -> getVarNames a =<< getVarNames b takenNames
                   Triple1 a b c -> getVarNames a =<< getVarNames b =<< getVarNames c takenNames
+
+
+
+-- Ficus (FIX-2207, elm/compiler#2207): take getVarNamesMark off again. Solve.run calls toAnnotation on each
+-- definition in turn, and the definitions of a recursive group share type variables. With the marks left on, the
+-- second getVarNames saw nothing (the names the first call gave were missing from its Forall, so an importing module
+-- crashed in srcTypeToVar) and its fresh names could repeat them. Only called after solving, so noMark is safe.
+clearVarNamesMarks :: Variable -> IO ()
+clearVarNamesMarks var =
+  do  (Descriptor content rank mark copy) <- UF.get var
+      if mark /= getVarNamesMark then return () else
+        do  UF.set var (Descriptor content rank noMark copy)
+            case content of
+              Alias _ _ args _ -> mapM_ (clearVarNamesMarks . snd) args
+              Structure flatType ->
+                case flatType of
+                  App1 _ _ xs   -> mapM_ clearVarNamesMarks xs
+                  Fun1 x e      -> clearVarNamesMarks x >> clearVarNamesMarks e
+                  Record1 fs x  -> mapM_ clearVarNamesMarks (Map.elems fs) >> clearVarNamesMarks x
+                  Pair1   a b   -> clearVarNamesMarks a >> clearVarNamesMarks b
+                  Triple1 a b c -> mapM_ clearVarNamesMarks [a, b, c]
+                  EmptyRecord1  -> return ()
+                  Unit1         -> return ()
+              _ -> return ()
 
 
 
