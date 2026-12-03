@@ -1,0 +1,6 @@
+{"until": 300, "blurOnRemove": true, "compare": "final", "events": [
+  [20, "focus", "#f", {"call": "focus"}],
+  [40, "click", "#b", {"class": "MouseEvent"}],
+  [80, "click", "#t", {"class": "MouseEvent"}],
+  [120, "click", "#t", {"class": "MouseEvent"}]
+]}

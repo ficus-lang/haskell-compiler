@@ -361,9 +361,8 @@ export async function init(options = {}) {
     if (dead) return;
     if (animState === 2) { animState = 0; return; }
     raf(updateIfNeeded);
-    ex.fic_wasm_frame();
-    animState = 2;
-    if (pending !== null) { const e = pending; pending = null; throw e; }
+    call(() => ex.fic_wasm_frame(), true);                        // R2 #3: a call (an event fired by the patch runs nested in it);
+    animState = 2;                                                // queued work is not finished first (cont)
   };
   const stepped = () => { if (animState === 0) raf(updateIfNeeded); animState = 1; };
   // ---- W3: vectors. Element kinds as runtime/fic_ports_api.h enum fic_el, by the letters of the payload's type description

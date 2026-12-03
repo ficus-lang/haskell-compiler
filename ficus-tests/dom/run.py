@@ -132,6 +132,10 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
     import json
     with open(script) as f: sj = json.load(f)
     if "flags" in sj: flags = json.dumps(sj["flags"])
+    # R2 #3: "compare": "final" (Elm's own run throws inside a nested draw, so its intermediate snapshots are not the reference): the
+    # last snapshot and the outputs must equal Elm's, and the WASM run must have no uncaught error
+    final = sj.get("compare") == "final"
+    same = (lambda o, e: o == e) if not final else (lambda o, e: o.strip() != "" and (lambda a, b: a["snaps"][-1][1] == b["snaps"][-1][1] and a["outs"] == b["outs"])(json.loads(o), json.loads(e)))
     env = dict(os.environ, ELM_HOME=home)
     src = "src/%s.elm" % name
     node = ["node", "--max-old-space-size=2048", DRIVE]
@@ -150,7 +154,8 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
         else:
             trace = os.path.join(df, "events.txt")
             rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/x.wasm", script], df, env=dict(os.environ, FIC_EVENT_TRACE=trace))
-            if rc != 0 or out != exp: bad.append("wasm: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS\n--- wasm\n%s--- elm\n%s" % (out, exp)) + err[-400:])
+            if final and "Uncaught" in err: bad.append("wasm: an uncaught error: " + err[:600])
+            if rc != 0 or not same(out, exp): bad.append("wasm: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS\n--- wasm\n%s--- elm\n%s" % (out, exp)) + err[-400:])
             sdk = os.environ["WASI_SDK_PATH"]
             rc, out, err = sh([os.path.join(sdk, "bin", "clang"), "--target=wasm32-wasip1", "--sysroot=" + os.path.join(sdk, "share", "wasi-sysroot"),
                                "-std=c99", "-ffp-contract=off", "-O1", "-w", "-DFIC_NO_BIG_STACK", "-DFIC_STATS", "-DFIC_DROP_ALL", "-mexec-model=reactor",
@@ -159,7 +164,7 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
                 bad.append("wasm32 counted build failed: %s" % err[-600:])
             else:
                 rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/xs.wasm", script, "stop"], df)
-                if rc != 0 or out != exp: bad.append("wasm counted: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS"))
+                if rc != 0 or not same(out, exp): bad.append("wasm counted: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS"))
                 if not re.search(r"^FIC_DROP_ALL: 0 objects checked, 0 bad", err, re.M) or not re.search(r"^FIC_STATS: allocs \d+ live 0 ", err, re.M):
                     bad.append("wasm counted: " + err.strip()[-300:])
     replayed = ""

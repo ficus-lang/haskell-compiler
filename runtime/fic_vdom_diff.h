@@ -788,23 +788,33 @@ static void fic_browser_host(const uint8_t *p, size_t n, int npatches) {
 }
 #endif
 
+/* R2 #3: a draw asked for while one runs (a DOM event fired synchronously by the host's patch, e.g. blur of a removed focused element,
+   whose handler has stopPropagation) runs after it, against the tree that draw installed: never a diff of a half patched DOM */
+static int fic_browser_drawing, fic_browser_redraw;
 static void fic_browser_draw(void) {
-  fic_ref y = fic_browser_view();
-  size_t n;
-  int np;
-  uint8_t *buf = fic_vdom_diff_buffer(fic_browser_curr, y, &n, &np);
-  fic_browser_frames++;
-  fic_browser_host(buf, n, np);
-  free(buf);
-  FIC_RC_DROP(fic_browser_curr);
-  fic_browser_curr = y;
-  if (fic_browser_title_new != NULL) {                    /* DOM-d: Elm's (title !== doc.title) && (document.title = ...) */
-    fic_ref t = fic_browser_title_new;
-    fic_browser_title_new = NULL;
-    if (fic_browser_title_last == NULL || !fic_vdb_streq(fic_browser_title_last, t)) fic_browser_host_title(t);
-    if (fic_browser_title_last != NULL) FIC_RC_DROP(fic_browser_title_last);
-    fic_browser_title_last = t;
-  }
+  if (fic_browser_drawing) { fic_browser_redraw = 1; return; }
+  fic_browser_drawing = 1;
+  do {
+    fic_ref y = fic_browser_view();
+    size_t n;
+    int np;
+    uint8_t *buf;
+    fic_browser_redraw = 0;
+    buf = fic_vdom_diff_buffer(fic_browser_curr, y, &n, &np);
+    fic_browser_frames++;
+    fic_browser_host(buf, n, np);
+    free(buf);
+    FIC_RC_DROP(fic_browser_curr);
+    fic_browser_curr = y;
+    if (fic_browser_title_new != NULL) {                  /* DOM-d: Elm's (title !== doc.title) && (document.title = ...) */
+      fic_ref t = fic_browser_title_new;
+      fic_browser_title_new = NULL;
+      if (fic_browser_title_last == NULL || !fic_vdb_streq(fic_browser_title_last, t)) fic_browser_host_title(t);
+      if (fic_browser_title_last != NULL) FIC_RC_DROP(fic_browser_title_last);
+      fic_browser_title_last = t;
+    }
+  } while (fic_browser_redraw);
+  fic_browser_drawing = 0;
 }
 static FIC_UNUSED void fic_browser_start(void) {
   if (fic_browser_curr == NULL) {                         /* natively: <div></div> */
@@ -872,10 +882,11 @@ __attribute__((export_name("fic_wasm_url_request"))) double fic_wasm_url_request
   fflush(stdout);
   return fic_wasm_next();
 }
-/* the animation frame: view, diff, and the patch import */
-__attribute__((export_name("fic_wasm_frame"))) void fic_wasm_frame(void) {
-  if (fic_browser_curr == NULL) return;
-  fic_browser_draw();
+/* the animation frame: view, diff, and the patch import; the next delay (R2 #3: the shim runs it through call(), so an event that the
+   patch fires runs nested as a call of its own and the timer is kept) */
+__attribute__((export_name("fic_wasm_frame"))) double fic_wasm_frame(void) {
+  if (fic_browser_curr != NULL) fic_browser_draw();
   fflush(stdout);
+  return fic_wasm_next();
 }
 #endif

@@ -14,6 +14,7 @@
 //   popstate, diverted links) for a native replay (FIC_DOM_EVENTS, runtime/fic_vdom_event.h)
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
 //                "events": [[ms, "type", "selector", { options }], ...] }
+// R2 #3: an event with options {"call": "focus"} calls that method of the element instead (type is only a label); "blurOnRemove".
 // R2: "env": { NAME: value, ... } is the environment of a WASM run (the reactor's getenv; Elm ignores it).
 // DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
 // of class options.class (default Event; MouseEvent, KeyboardEvent, InputEvent, FocusEvent, ...) with init {bubbles: true,
@@ -69,6 +70,18 @@ const dom = new JSDOM(mode === "page" ? fs.readFileSync(file, "utf8") : '<!DOCTY
                       { runScripts: "outside-only", virtualConsole, ...(script.url ? { url: script.url } : {}) });
 const w = dom.window;
 install(w);
+// R2 #3: "blurOnRemove": true emulates Chrome, which blurs the focused element synchronously when a DOM change removes it (jsdom does
+// not): removeChild and replaceChild first call blur() on the focused element inside the node that goes (blur and focusout run there)
+if (script.blurOnRemove) {
+  for (const m of ["removeChild", "replaceChild"]) {
+    const orig = w.Node.prototype[m];
+    w.Node.prototype[m] = function (...args) {
+      const gone = m === "removeChild" ? args[0] : args[1], f = w.document.activeElement;
+      if (f && f !== w.document.body && gone && gone.contains && gone.contains(f)) { outs.push([now, "blur on remove", f.id || f.tagName]); f.blur(); }
+      return orig.apply(this, args);
+    };
+  }
+}
 const snaps = [], outs = [];
 const consoleOut = () => {                                 // WEB-html: the page's console lines so far, at the current time
   for (const t of pageLines.splice(0))
@@ -90,6 +103,7 @@ let reached = 0;
 const fire = (type, selector, opts) => {
   const el = selector === "window" ? w : selector === "document" ? w.document : w.document.querySelector(selector);
   if (el === null) { outs.push([now, "event", type, selector, "missing"]); return; }
+  if (opts.call) { el[opts.call](); outs.push([now, "call", opts.call, selector]); snap(); return; }     // R2 #3: e.g. focus()
   for (const [k, v] of Object.entries(opts.set || {})) el[k] = v;
   for (const [k, v] of Object.entries(opts.define || {})) Object.defineProperty(el, k, { value: v, configurable: true });
   const Cls = w[opts.class || "Event"];
