@@ -85,6 +85,7 @@ executable ficus
         WasmReactor
         WebHtml
         WasmYield
+        WasmYieldO9
         Publish
         Repl
         Run

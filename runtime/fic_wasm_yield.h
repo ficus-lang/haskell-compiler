@@ -77,6 +77,14 @@ static void fic_wasm_yield_defer(fic_ref proc, fic_ref mail) {
   if (mail != NULL) fic_sched_raw_send(proc, mail); else fic_sched_enqueue(proc);
 }
 
+/* R2 #1 (WasmYieldO9): an FX mail for proc waits among the deferred actions, so its manager's dispatch is under way (Concurrent's O9) */
+static FIC_UNUSED int fic_wasm_yield_fx_to(fic_ref proc) {
+  size_t i;
+  for (i = fic_wy_a0; i < fic_wy_na; i++)
+    if (fic_wy_acts[i].proc == proc && fic_wy_acts[i].mail != NULL && ((fic_mail *)fic_wy_acts[i].mail)->kind == FIC_MAIL_FX) return 1;
+  return 0;
+}
+
 /* the patched drain's first condition: a process is queued, else the next deferred action is taken (inside the drain it only
    queues) until one queues something */
 static int fic_wasm_yield_next(void) {
