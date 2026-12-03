@@ -280,6 +280,7 @@ executable ficus
         Ficus.Mono.CGen.Closures
         Ficus.Mono.CGen.Ports
         Ficus.Mono.CGen.Helpers
+        Ficus.Mono.CGen.Expr
         Ficus.TypesFile
         Generate.C
         Generate.Html
