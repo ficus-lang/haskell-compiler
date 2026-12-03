@@ -23,7 +23,7 @@ module Ficus.Mono.CGen
 --     places where the generator itself makes or consumes values (objects, struct boxes, closures) follow the same convention.
 
 
-import Control.Monad (forM, forM_, when)
+import Control.Monad (forM_, when)
 import Control.Monad.State.Strict (execState, gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -57,13 +57,14 @@ import qualified Ficus.Mono.Derived as Derived
 import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, fresh, isFunction, siteMark, HKey(..), helperMark, helper, clsOf, isJustV)
-import Ficus.Mono.CGen.CText (constText, functionName, globalName, valueName, localName, signature, cloneComment, abiClass, wordSel, staticString, condText)
+import Ficus.Mono.CGen.CText (constText, functionName, globalName, valueName, signature, abiClass, wordSel, staticString)
 import Ficus.Mono.CGen.Structs (structsOf, allObjects, structDef)
-import Ficus.Mono.CGen.Values (allocSitesOn, siteBlock, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', siteName)
+import Ficus.Mono.CGen.Values (allocSitesOn, siteBlock, adaptOwn, dupVars')
 import Ficus.Mono.CGen.VectorHelpers (vecDescDef)
 import Ficus.Mono.CGen.Closures (closureClones, closureSection, closureValue)
 import Ficus.Mono.CGen.Helpers (genHelpers)
-import Ficus.Mono.CGen.Expr (genExpr, genCase)
+import Ficus.Mono.CGen.Expr (genExpr)
+import Ficus.Mono.CGen.Functions (genFunction, genValue)
 
 
 
@@ -583,104 +584,3 @@ managerTable info =
               b x = if x then "1" else "0"
           emit ("fic_mgr_def(" ++ show (meHome me) ++ ", fic_mi" ++ n ++ ", " ++ eff ++ ", " ++ slf ++ ", " ++ cm ++ ", " ++ sm ++ ", "
                 ++ b (meHasCmd me) ++ ", " ++ b (meHasSub me) ++ ", " ++ b stateRef ++ ");")
-
-
-genFunction :: Info -> MDef -> CG ()
-genFunction info d =
-  do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
-      emit (cloneComment d)
-      emit (signature info d ++ " {")
-      when allocSitesOn (emit "  FIC_ENTER();")
-      modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d), gLooped = False })
-      -- the body is generated first to know whether a loop is needed
-      saved <- gets gOut
-      savedIndent <- gets gIndent
-      modify' (\g -> g { gOut = [], gIndent = savedIndent + 1 })
-      let usedNames = maybe Set.empty usedLocals (mdBody d)
-      forM_ (mdParams d) $ \(n, _) ->
-        when (not (Set.member n usedNames)) (emit ("(void)" ++ localName n ++ ";"))
-      case mdBody d of
-        Just b -> genRet info b
-        Nothing -> return ()
-      body <- gets gOut
-      looped <- gets gLooped
-      modify' (\g -> g { gOut = saved, gIndent = savedIndent, gSelf = Nothing })
-      if looped
-        then
-          do  emit "  for (;;) {"
-              modify' (\g -> g { gOut = map ("  " ++) body ++ gOut g })
-              emit "  }"
-        else modify' (\g -> g { gOut = body ++ gOut g })
-      emit "}"
-      emit ""
-
-
-genValue :: Info -> MDef -> CG ()
-genValue info d =
-  do  modify' (\g -> g { gWhere = valueName d, gSite = siteName d })
-      emit (cloneComment d)
-      emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void) {")
-      when allocSitesOn (emit "  FIC_ENTER();")
-      modify' (\g -> g { gSelf = Nothing, gSelfParams = [], gLooped = False })
-      indented (maybe (return ()) (genRet info) (mdBody d))
-      emit "}"
-      emit ""
-
-
--- statements that return the value of an expression; a self tail call becomes a jump to the loop start
-genRet :: Info -> MExpr -> CG ()
-genRet info e =
-  case mNode e of
-    MIf bs final -> genIfRet bs final
-    MCase scrut bs -> genCase info (genRet info) scrut bs
-    MDup vs b -> do { dupVars vs; genRet info b }
-    MDrop vs b -> do { dropVars vs; genRet info b }
-    MUnpack s c bs b -> do { unpackDrops s c bs; genRet info b }
-    MSpec s fcs bs mt b -> do { specCode s fcs bs mt; genRet info b }
-    MFreeTok t b -> do { freeToken t; genRet info b }
-    MLetVal n v b ->
-      do  v' <- genExpr info v
-          emit (classType (mRep v) ++ " " ++ localName n ++ " = " ++ v' ++ ";")
-          when (take 3 n == "_pv") (emit ("(void)" ++ localName n ++ ";"))
-          genRet info b
-    MSeq a b ->
-      do  a' <- genExpr info a
-          emit ("(void)(" ++ a' ++ ");")
-          genRet info b
-    MCall (MExpr _ (MGlobal c)) args ->
-      do  self <- gets gSelf
-          params <- gets gSelfParams
-          if Just c == self && length args == length params
-            then
-              do  let pcls = maybe [] (map snd . mdParams) (Map.lookup c (iClones info))
-                  let targets = pcls ++ map mRep (drop (length pcls) args)
-              -- evaluate all arguments, in order, into temporaries before assigning any parameter (a value that is an expression
-              -- must be computed now: a later argument may drop what it uses)
-                  temps <- forM (zip3 args targets params) $ \(a, pc, p) ->
-                    do  v <- genExpr info a >>= adaptOwn (mRep a) pc
-                        t <- fresh "tail"
-                        emit (classType pc ++ " " ++ t ++ " = " ++ v ++ ";")
-                        return (p, t)
-                  forM_ temps (\(p, t) -> emit (localName p ++ " = " ++ t ++ ";"))
-                  emit "continue;"
-                  modify' (\g -> g { gLooped = True })
-            else plain
-    _ -> plain
-  where
-    plain =
-      do  v <- genExpr info e
-          emit ("return " ++ v ++ ";")
-    genIfRet [] final = genRet info final
-    genIfRet ((c, b) : rest) final =
-      do  c' <- genExpr info c
-          emit ("if (" ++ condText c' ++ ") {")
-          indented (genRet info b)
-          emit "} else {"
-          indented (genIfRet rest final)
-          emit "}"
-
-
--- the names of the local variables an expression reads
-usedLocals :: MExpr -> Set.Set String
-usedLocals e =
-  Set.unions ((case mNode e of { MLocal n -> Set.singleton n; _ -> Set.empty }) : map usedLocals (children e))
