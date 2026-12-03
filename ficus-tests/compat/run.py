@@ -11,7 +11,8 @@ index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
 Cases with a module in `deny` must give Elm's MODULE NOT FOUND report in a .fic project (C1: Parser.Advanced of elm/parser 1.0.0).
 The programs are copies: ellie-graphicsvg is the project owner's own Ellie program, graphicsvg-tick is
 src/Tests/TransformationTests.elm of MacCASOutreach/graphicsvg 9.0.0, visualization-pie is examples/app/PieChart.elm of
-gampleman/elm-visualization with the modules of its src/ that it imports; each LICENSE is next to the sources it covers.
+gampleman/elm-visualization with the modules of its src/ that it imports, elmui-table is examples/app/Table.elm of
+mdgriffith/elm-ui 1.1.8; each LICENSE is next to the sources it covers.
 Their packages come from the ELM_HOME, like those of the cases."""
 
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
@@ -26,12 +27,13 @@ CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p"
 
 # name: (kind, entry directory)
 CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit": ("worker", "src"), "polysort": ("worker", "src"),
-         "static": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
+         "static": ("static", "src"), "staticeq": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
 
-# programs that build to the WASM page and natively since COMPAT-a: (project directory below programs/NAME, entry)
-PROGRAMS = {"ellie-graphicsvg": (".", "src/Main"),                  # A: GraphicSVG gameApp
-            "graphicsvg-tick": (".", "src/Main"),                   # A: GraphicSVG appWithTick
-            "visualization-pie": ("examples", "app/PieChart")}      # C2
+# programs that build to the WASM page and natively: (kind, project directory below programs/NAME, entry)
+PROGRAMS = {"ellie-graphicsvg": ("browser", ".", "src/Main"),                  # A: GraphicSVG gameApp
+            "graphicsvg-tick": ("browser", ".", "src/Main"),                   # A: GraphicSVG appWithTick
+            "visualization-pie": ("browser", "examples", "app/PieChart"),      # C2
+            "elmui-table": ("static", ".", "src/Table")}                       # static `main : Html msg`, msg keyed exactly
 
 DENY = {"parser100": "Parser.Advanced"}
 
@@ -86,8 +88,9 @@ def case(name, kind, tree, sub, entry, script, elm, home, work):
         if kind == "worker":
             got, want = (err + out).splitlines(), console(exp)
         else:
-            snap = json.loads(exp)["snaps"][-1][1]           # "[title, url] \n\n body \n..."
-            got, want = out.strip(), (snap.split("\n\n") + [""])[1].strip()
+            snap = json.loads(exp)["snaps"][-1][1]           # "[title, url] body [controls]"; the body may hold blank lines
+            body = snap[json.JSONDecoder().raw_decode(snap)[1]:]
+            got, want = out.strip(), re.sub(r" \[[^\n]*\]$", "", body).strip()
         if rc != 0 or got != want: bad.append("native: exit %d\n--- ficus\n%r\n--- elm\n%r" % (rc, got, want))
     if name in DENY:
         p = os.path.join(df, entry + ".fic")
@@ -122,9 +125,9 @@ def main():
             if not os.path.isdir(d): continue
             s = os.path.join(d, "script.json")
             jobs.append((n, kind, d, ".", "Main" if sub == "." else sub + "/Main", s if os.path.exists(s) else None, home))
-        for n, (sub, entry) in PROGRAMS.items():
+        for n, (kind, sub, entry) in PROGRAMS.items():
             d = os.path.join(HERE, "programs", n)
-            jobs.append((n, "browser", d, sub, entry, os.path.join(d, "script.json"), home))
+            jobs.append((n, kind, d, sub, entry, os.path.join(d, "script.json"), home))
         failed = total = 0
         for n, kind, tree, sub, entry, script, h in jobs:
             if want and n not in want: continue
