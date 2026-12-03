@@ -7,7 +7,7 @@ Each program src/NAME.fic is built by bin/elm0193 as NAME.elm (the reference, ru
 --rc under ASan+UBSan with 0 live objects) and to WASM (wasmtime). The trace (node: stdout; C, WASM: stderr then stdout) must equal the
 reference's byte for byte; a program with expected/NAME.out is compared with that file instead (a decided difference from Elm).
 
-Static Html with custom property styles (static/src, rev 382) is compared with Elm's page in jsdom (ficus-tools/dom).
+Static Html (static/src, rev 382, 383: custom property styles, textContent, form control state; static/expected for C where it differs) is compared with Elm's page in jsdom (ficus-tools/dom).
 
   python3 ficus-tests/pkgfix/run.py --elm B --elm-home H          WASM is skipped without WASI_SDK_PATH; exit 1 on any failure"""
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
@@ -17,7 +17,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
 RT = os.path.join(WS, "targets", "c")
 DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
-STATIC = ["CustomStyle", "CustomStyles"]      # static Html mains (pkgfix/static)
+STATIC = ["CustomStyle", "CustomStyles", "TextContentProp", "Props", "Forms"]      # static Html mains (pkgfix/static)
 CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_NO_POOL", "-DFIC_STATS"]
 PROGRAMS = ["AtMost", "Unclosed", "NotNestable", "Comments", "Closed", "BadUtf8"]
@@ -99,6 +99,8 @@ def main():
         if r.returncode != 0: report(False, p + " reference runs (jsdom)", r.stderr.decode()[-600:]); continue
         trace = r.stdout
         body = (json.loads(trace)["snaps"][-1][1].split("\n\n") + [""])[1].strip()
+        golden = os.path.join(HERE, "static", "expected", p + ".out")       # C only, where Elm's DOM has no HTML form (rev 383)
+        if os.path.exists(golden): body = open(golden, encoding="utf-8").read().strip()
         for flag in ("--no-rc", "--rc"):
             c = os.path.join(work, p + flag + ".c")
             b = run([elm, "make", "src/%s.fic" % p, "--output=" + c, flag], cwd=sfic, env=env)
