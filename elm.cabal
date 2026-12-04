@@ -22,7 +22,12 @@ license-file: LICENSE
 
 -- DX0: the executable users type is `ficus` (the copies in bin/ stay elmfic<X>; nq/run.sh builds either name)
 executable ficus
-    ghc-options: -O2 -rtsopts -threaded "-with-rtsopts=-N -qg -A64m" -Wall -Werror
+    -- DEADLOCK-1: -ki256k, a 256 KB first stack chunk per thread. With GHC's 1 KB default, package module threads that
+    -- grow their stacks early (canonicalization through the first order Reporting.Result of T5-A1) while other module
+    -- threads first evaluate the same shared thunks ended in a blackhole cycle (`<<loop>>`, then "thread blocked
+    -- indefinitely in an MVar operation"): about 1 cold package build in 3 on ficus 4642379e..ecb0a8e9, 0 in 30 with
+    -- -ki64k and with -ki512k (ficus-tests/deadlock/run.sh)
+    ghc-options: -O2 -rtsopts -threaded "-with-rtsopts=-N -qg -A64m -ki256k" -Wall -Werror
         -- add -eventlog for (elm make src/Main.elm +RTS -l; threadscope elm.eventlog)
         -- https://www.oreilly.com/library/view/parallel-and-concurrent/9781449335939/
 
@@ -225,6 +230,17 @@ executable ficus
         Ficus.Mono.FileSystem
         Ficus.Mono.WebMisc
         Ficus.JsElab
+        Ficus.JsElab.Base
+        Ficus.JsElab.Types
+        Ficus.JsElab.Stamp
+        Ficus.JsElab.When
+        Ficus.JsElab.Facts
+        Ficus.JsElab.Let
+        Ficus.JsElab.Members
+        Ficus.JsElab.Literals
+        Ficus.JsElab.Operators
+        Ficus.JsElab.Expr
+        Ficus.JsElab.Decls
         Ficus.JsEqCheck
         Ficus.ResolveTrace
         Ficus.JsOverlay
@@ -236,6 +252,11 @@ executable ficus
         Ficus.Mono.Reuse
         Ficus.Mono.Borrow
         Ficus.Mono.Rc
+        Ficus.Mono.Rc.Base
+        Ficus.Mono.Rc.Reuse
+        Ficus.Mono.Rc.Mutate
+        Ficus.Mono.Rc.Walk
+        Ficus.Mono.Rc.Top
         Ficus.Mono.Inline
         Ficus.Mono.Known
         Ficus.Mono.Twin
@@ -246,6 +267,7 @@ executable ficus
         Ficus.Mono.Modules
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
+        Ficus.Mono.VecStore
         Ficus.Mono.Extern
         Ficus.Mono.ExternAsync
         Ficus.Mono.FfiBuilderCheck
@@ -264,11 +286,35 @@ executable ficus
         Ficus.Mono.LeafSplit
         Ficus.Mono.ModelUnpack
         Ficus.Mono.Spec
+        Ficus.Mono.Spec.Base
+        Ficus.Mono.Spec.Types
+        Ficus.Mono.Spec.Keys
+        Ficus.Mono.Spec.Inference
+        Ficus.Mono.Spec.Externs
+        Ficus.Mono.Spec.Members
+        Ficus.Mono.Spec.Resolve
+        Ficus.Mono.Spec.Expr
+        Ficus.Mono.Spec.Phases
+        Ficus.Mono.Spec.Main
         Ficus.Mono.Embed
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
         Ficus.Mono.CaseSwitch
         Ficus.Mono.CGen
+        Ficus.Mono.CGen.Base
+        Ficus.Mono.CGen.CText
+        Ficus.Mono.CGen.Structs
+        Ficus.Mono.CGen.Values
+        Ficus.Mono.CGen.VectorHelpers
+        Ficus.Mono.CGen.Compare
+        Ficus.Mono.CGen.Pattern
+        Ficus.Mono.CGen.Closures
+        Ficus.Mono.CGen.Ports
+        Ficus.Mono.CGen.Helpers
+        Ficus.Mono.CGen.Expr
+        Ficus.Mono.CGen.Functions
+        Ficus.Mono.CGen.Entry
+        Ficus.Mono.CGen.Program
         Ficus.TypesFile
         Generate.C
         Generate.Html

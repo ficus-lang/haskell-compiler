@@ -517,7 +517,12 @@ static fic_ref fic_vdom_force(fic_ref th) {
 }
 
 /* ---- toHtml: the DOM of _VirtualDom_render, then the HTML fragment serialization (innerHTML of its parent) ----
-   The element is simulated as an ordered attribute list; properties change attributes through the reflection table below. */
+   The element is simulated as an ordered attribute list; properties change attributes through the reflection table below. It prints
+   static views only (main : Html msg). Rendered are the properties that have an HTML form (rev 383): those of the table (className as
+   class, id, htmlFor as for, disabled and the other booleans: present when true), textContent as the element's text (escaped, before the
+   children), and, unlike a browser's serializer, the live state of form controls: value of an input as the value attribute and of a
+   textarea as its content, checked and selected as attributes. Documented limit: every other property (a select's value,
+   indeterminate, a custom element's own properties) is not rendered. */
 #define FIC_VD_NS_HTML  "http://www.w3.org/1999/xhtml"
 #define FIC_VD_NS_SVG   "http://www.w3.org/2000/svg"
 #define FIC_VD_NS_XML   "http://www.w3.org/XML/1998/namespace"
@@ -534,6 +539,7 @@ typedef struct fic_vdom_el {
   fic_vdom_om style;                /* declarations: CSS name -> value (insertion order) */
   int64_t styleAt;                /* index of the style attribute in a */
   int dirty; fic_sb ivalue;       /* an input's value set in the value mode (the dirty value), see fic_vdom_type_changed */
+  fic_ref text, area;             /* the textContent property; a textarea's value property (owned, or NULL) */
 } fic_vdom_el;
 
 static char *fic_vdom_cdup(const char *p, int64_t n) { char *s = (char *)malloc((size_t)n + 1); if (s == NULL) abort(); memcpy(s, p, (size_t)n); s[n] = 0; return s; }
@@ -612,6 +618,8 @@ static void fic_vdom_set_style(fic_vdom_el *e, fic_ref key, fic_ref value) {
   fic_sb b;
   fic_ref name;
   int64_t i;
+  /* Elm sets node.style[key], which does nothing for a custom property ("--name"): no declaration, no style attribute (rev 382) */
+  if (FIC_STR(key)->len >= 2 && FIC_STR(key)->data[0] == '-' && FIC_STR(key)->data[1] == '-') return;
   fic_sb_init(&b);
   fic_vdom_css_name(&b, key);
   name = fic_sb_str(&b);
@@ -662,6 +670,7 @@ static const fic_vdom_refl fic_vdom_refls[] = {
   { "default", "default", 'B', " track " }, { "kind", "kind", 'S', " track " }, { "label", "label", 'S', " track option optgroup " },
   { "srclang", "srclang", 'S', " track " },
   { "type", "type", 'S', " input button a link ol li object embed source script style " },
+  { "checked", "checked", 'B', " input " }, { "selected", "selected", 'B', " option " },
   { "value", "value", 'V', " input " }, { "value", "value", 'S', " option button data param " }, { "value", "value", 'L', " li " },
   { "value", "value", 'D', " meter progress " },
   { "defaultValue", "value", 'S', " input " }, { "defaultChecked", "checked", 'B', " input " }, { "defaultSelected", "selected", 'B', " option " },
@@ -699,6 +708,8 @@ static int fic_vdom_tag_in(const char *local, const char *tags) {
     if (p[-1] == ' ' && p[n] == ' ') return 1;
   return 0;
 }
+/* the string a text property of the DOM (textContent, the value of a form control) gets from a value: null is "" */
+static fic_ref fic_vdom_text_value(fic_ref v) { return v->tag == FIC_TAG_JNULL ? fic_str_new("", 0) : fic_vdom_to_string(v); }
 static void fic_vdom_set_attr_s(fic_vdom_el *e, const char *attr, fic_ref s) { fic_vdom_set_attr(e, attr, (int64_t)strlen(attr), FIC_STR(s)->data, FIC_STR(s)->len); }
 static void fic_vdom_set_attr_num(fic_vdom_el *e, const char *attr, double d, int integer) {
   fic_sb b;
@@ -736,15 +747,28 @@ static void fic_vdom_set_prop(fic_vdom_el *e, fic_ref key, fic_ref v) {
     return;
   }
   if (e->svg && fic_vdom_streq(key, "tabIndex")) { fic_vdom_set_attr_num(e, "tabindex", (double)fic_vdom_to_int32(fic_vdom_to_number(v)), 1); return; }
+  if (fic_vdom_streq(key, "textContent")) {
+    if (e->text != NULL) FIC_RC_DROP(e->text);
+    e->text = fic_vdom_text_value(v);
+    return;
+  }
   if (!e->html) return;
+  if (fic_vdom_streq(key, "value") && strcmp(e->local, "textarea") == 0) {      /* the guard: "" leaves an empty untouched textarea */
+    fic_ref s = fic_vdom_text_value(v);
+    if (FIC_STR(s)->len == 0 && e->area == NULL && (e->text == NULL || FIC_STR(e->text)->len == 0)) { FIC_RC_DROP(s); return; }
+    if (e->area != NULL) FIC_RC_DROP(e->area);
+    e->area = s;
+    return;
+  }
   for (r = fic_vdom_refls; r->prop != NULL; r++) {
     if (!fic_vdom_streq(key, r->prop) || !fic_vdom_tag_in(e->local, r->tags)) continue;
     switch (r->kind) {
     case 'V': {
       int on;
       if (!fic_vdom_input_value_attr(e, &on)) {          /* the value mode: no attribute, the value is dirty */
-        fic_ref s = fic_vdom_to_string(v);
-        if (!(v->tag == FIC_TAG_STRING && FIC_STR(v)->len == 0 && !e->dirty)) {
+        fic_ref s = fic_vdom_text_value(v);
+        fic_vdom_attr *d = fic_vdom_attr_find(e, "value");
+        if (!(FIC_STR(s)->len == 0 && !e->dirty && (d == NULL || d->value.n == 0))) {
           if (e->ivalue.p == NULL) fic_sb_init(&e->ivalue);
           e->ivalue.n = 0;
           fic_sb_putn(&e->ivalue, FIC_STR(s)->data, FIC_STR(s)->len);
@@ -863,6 +887,10 @@ static void fic_vdom_html_element(fic_sb *b, fic_ref node) {
     e.local = fic_vdom_cdup(FIC_STR(o->tag)->data, FIC_STR(o->tag)->len);
   }
   fic_vdom_apply_facts(&e, o->facts);
+  if (e.html && e.dirty && strcmp(e.local, "input") == 0) {        /* the live value of an input in the value mode */
+    int on;
+    if (!fic_vdom_input_value_attr(&e, &on)) fic_vdom_set_attr(&e, "value", 5, e.ivalue.p, e.ivalue.n);
+  }
   fic_sb_puts(b, "<");
   fic_sb_puts(b, e.local);
   for (i = 0; i < e.n; i++) {
@@ -883,15 +911,22 @@ static void fic_vdom_html_element(fic_sb *b, fic_ref node) {
   for (i = 0; i < e.style.n; i++) { FIC_RC_DROP(e.style.k[i]); FIC_RC_DROP(e.style.v[i]); }
   free(e.style.k); free(e.style.v);
   fic_sb_puts(b, ">");
-  if (e.html && fic_vdom_one_of(e.local, " area base basefont bgsound br col embed frame hr img input keygen link meta param source track wbr ")) { free(e.local); return; }
+  if (e.html && fic_vdom_one_of(e.local, " area base basefont bgsound br col embed frame hr img input keygen link meta param source track wbr ")) { if (e.text != NULL) FIC_RC_DROP(e.text); free(e.local); return; }
   raw = e.html && fic_vdom_one_of(e.local, " style script xmp iframe noembed noframes plaintext noscript ");
-  if (!(e.html && strcmp(e.local, "template") == 0)) {       /* a template serializes its (empty) content, not its children */
+  if (e.area != NULL) fic_vdom_escape(b, FIC_STR(e.area)->data, FIC_STR(e.area)->len, 0);       /* a textarea's value replaces its content */
+  else if (!(e.html && strcmp(e.local, "template") == 0)) {  /* a template serializes its (empty) content, not its children */
+    if (e.text != NULL) {
+      if (raw) fic_sb_putn(b, FIC_STR(e.text)->data, FIC_STR(e.text)->len);
+      else fic_vdom_escape(b, FIC_STR(e.text)->data, FIC_STR(e.text)->len, 0);
+    }
     n = fic_json_len(o->kids);
     for (i = 0; i < n; i++) fic_vdom_html(b, fic_json_at(o->kids, i), raw);
   }
   fic_sb_puts(b, "</");
   fic_sb_puts(b, e.local);
   fic_sb_puts(b, ">");
+  if (e.text != NULL) FIC_RC_DROP(e.text);
+  if (e.area != NULL) FIC_RC_DROP(e.area);
   free(e.local);
 }
 static void fic_vdom_html(fic_sb *b, fic_ref node, int rawParent) {

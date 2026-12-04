@@ -1,0 +1,27 @@
+module Props exposing (main)
+
+import Html exposing (..)
+import Html.Attributes exposing (..)
+import Json.Encode as E
+
+
+text_ : String -> Attribute msg
+text_ s =
+    property "textContent" (E.string s)
+
+
+main : Html msg
+main =
+    div [ property "className" (E.string "viaProp"), id "r" ]
+        [ label [ for "a" ] [ text "l" ]
+        , input [ id "a", disabled True ] []
+        , button [ disabled False, class "b" ] [ text "on" ]
+        , node "custom-el" [ text_ "a < b & \"c\" >" ] []
+        , div [ text_ "first " ] [ b [] [ text "kid" ] ]
+        , div [ property "textContent" E.null ] []
+        , div [ property "textContent" (E.int 42) ] []
+        , div [ text_ "" ] []
+        , node "style" [ text_ "a > b { }" ] []
+        , textarea [ text_ "area <x>" ] []
+        , br [ text_ "void" ] []
+        ]

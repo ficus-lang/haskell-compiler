@@ -86,12 +86,11 @@ fic_hv fic_hv_field(fic_hv o, const char *key);                       /* NULL if
 
 /* raw vectors (E3d; D9, D10). Outgoing, a Vector of Int, Float or a sized type arrives as a FIC_HV_VECTOR value: fic_hv_vector gives
    its elements at their natural C width (int8_t .. uint64_t, float, double), borrowed like any read (retain the value to keep them).
-   Int, Word64 and Float vectors are the program's own memory (zero copy); the narrow kinds are a copy made once by the encoder (D10,
-   until G30). Incoming, fic_hv_vector_alloc returns a vector of n elements to fill at *data (all n, before the value is sent; do not
-   write after sending), and a Vector port takes it when the element kind is the port's (zero copy for the 8 byte kinds, one widening
-   pass for the others); a Vector port also takes a JSON array. Inside a Json.Value payload a raw vector becomes an array of numbers.
-   WARNING: the *data pointer of fic_hv_vector_alloc is valid only until the value is sent. Reading it after fic_port_send is a use
-   after free for the narrow kinds (the send frees the staging node); for the 8 byte kinds (zero copy) the memory becomes the
+   They are the program's own memory (zero copy; G30 stores every kind at its natural width). Incoming, fic_hv_vector_alloc returns a
+   vector of n elements to fill at *data (all n, before the value is sent; do not write after sending), and a Vector port takes it,
+   zero copy, when the element kind is the port's; a Vector port also takes a JSON array. Inside a Json.Value payload a raw vector
+   becomes an array of numbers.
+   WARNING: the *data pointer of fic_hv_vector_alloc is valid only until the value is sent. After fic_port_send the memory is the
    program's, so a read is a use after free once the program drops the Vector, and a write silently changes the program's
    (immutable) value, unseen by any sanitizer. To keep reading, fic_hv_retain the value before sending and read through
    fic_hv_vector. */

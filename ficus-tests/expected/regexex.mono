@@ -774,7 +774,7 @@ clone c47   def: author/project:RegexEx.lambda@76:62   key: ()   kind: function 
 clone c48   def: author/project:RegexEx.lambda@76:101   key: ()   kind: function   params: _a0:struct(i64,ref,i64,ref)   result: ref   lifted-from: c2
   Lit "y" :: ref
 clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: function   params: limit:i64 count:i64 re:ref string:ref p:i64 from:i64 fromCp:i64 len:i64 acc:ref   result: ref
-  Let c@282:9 :: ref
+  Let c@283:9 :: ref
     Call :: ref
       Kernel author/project:FicOverlayRegex.exec () :: ref
       Local re :: ref
@@ -788,12 +788,12 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
           Kernel elm/core:Basics.not () :: ref
           Call :: enum
             Kernel author/project:FicOverlayRegex.found () :: ref
-            Local c@282:9 :: ref
+            Local c@283:9 :: ref
         Call :: enum
           Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
           Call :: i64
             Kernel author/project:FicOverlayRegex.cap () :: ref
-            Local c@282:9 :: ref
+            Local c@283:9 :: ref
             Lit 0 :: i64
           Local len :: i64
       Call :: ref
@@ -812,7 +812,7 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
         Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
         Call :: i64
           Kernel author/project:FicOverlayRegex.cap () :: ref
-          Local c@282:9 :: ref
+          Local c@283:9 :: ref
           Lit 1 :: i64
         Local p :: i64
       Call :: ref
@@ -827,13 +827,13 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
           Local string :: ref
           Call :: i64
             Kernel author/project:FicOverlayRegex.cap () :: ref
-            Local c@282:9 :: ref
+            Local c@283:9 :: ref
             Lit 0 :: i64
         Call :: i64
           Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
           Call :: i64
             Kernel author/project:FicOverlayRegex.cap () :: ref
-            Local c@282:9 :: ref
+            Local c@283:9 :: ref
             Lit 2 :: i64
           Lit 1 :: i64
         Local len :: i64
@@ -854,7 +854,7 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
             Local string :: ref
             Call :: i64
               Kernel author/project:FicOverlayRegex.cap () :: ref
-              Local c@282:9 :: ref
+              Local c@283:9 :: ref
               Lit 1 :: i64
             Call :: i64
               Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
@@ -867,7 +867,7 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
               Local p :: i64
               Call :: i64
                 Kernel author/project:FicOverlayRegex.cap () :: ref
-                Local c@282:9 :: ref
+                Local c@283:9 :: ref
                 Lit 0 :: i64
             Local acc :: ref
       Call :: ref
@@ -881,15 +881,15 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
         Local string :: ref
         Call :: i64
           Kernel author/project:FicOverlayRegex.cap () :: ref
-          Local c@282:9 :: ref
+          Local c@283:9 :: ref
           Lit 1 :: i64
         Call :: i64
           Kernel author/project:FicOverlayRegex.cap () :: ref
-          Local c@282:9 :: ref
+          Local c@283:9 :: ref
           Lit 1 :: i64
         Call :: i64
           Kernel author/project:FicOverlayRegex.cap () :: ref
-          Local c@282:9 :: ref
+          Local c@283:9 :: ref
           Lit 3 :: i64
         Local len :: i64
         Call :: ref
@@ -900,13 +900,13 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
             Local p :: i64
             Call :: i64
               Kernel author/project:FicOverlayRegex.cap () :: ref
-              Local c@282:9 :: ref
+              Local c@283:9 :: ref
               Lit 0 :: i64
           Local acc :: ref
 clone c50   def: author/project:FicOverlayRegex.splitAtMost   key: ()   kind: function   params: n:i64 re:ref string:ref   result: ref
   If :: ref
     Call :: enum
-      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
       Local n :: i64
       Lit 0 :: i64
     List :: ref
@@ -931,7 +931,13 @@ clone c50   def: author/project:FicOverlayRegex.splitAtMost   key: ()   kind: fu
         Local string :: ref
     Call :: ref
       Global c71 :: ref
-      Local n :: i64
+      If :: i64
+        Call :: enum
+          Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+          Local n :: i64
+          Lit 0 :: i64
+        Global c57 :: i64
+        Local n :: i64
       Lit 0 :: i64
       Local re :: ref
       Local string :: ref

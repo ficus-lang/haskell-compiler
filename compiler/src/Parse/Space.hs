@@ -38,7 +38,7 @@ type Parser x a =
 
 chomp :: (E.Space -> Cursor -> x) -> P.Parser x ()
 chomp toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr _ ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let
       !(# status, newPos, newCur #) = eatSpaces pos end cur
     in
@@ -47,11 +47,11 @@ chomp toError =
         let
           !newState = P.State newPos end indent newCur
         in
-        cok () newState
+        P.cok () newState
 
-      HasTab              -> cerr newCur (toError E.HasTab)
-      HasNonUtf8          -> cerr newCur (toError E.HasNonUtf8)
-      EndlessMultiComment -> cerr newCur (toError E.EndlessMultiComment)
+      HasTab              -> P.cerr newCur (toError E.HasTab)
+      HasNonUtf8          -> P.cerr newCur (toError E.HasNonUtf8)
+      EndlessMultiComment -> P.cerr newCur (toError E.EndlessMultiComment)
 
 
 
@@ -60,26 +60,26 @@ chomp toError =
 
 checkIndent :: A.Position -> (Cursor -> x) -> P.Parser x ()
 checkIndent (A.Position endCur) toError =
-  P.Parser $ \_ state@(P.State _ _ indent cur) _ eok _ eerr ->
+  P.Parser $ \_ state@(P.State _ _ indent cur) ->
     if P.isIndented indent cur
-    then eok () state
-    else eerr endCur toError
+    then P.eok () state
+    else P.eerr endCur toError
 
 
 checkAligned :: (Indent -> Cursor -> x) -> P.Parser x ()
 checkAligned toError =
-  P.Parser $ \_ state@(P.State _ _ indent cur) _ eok _ eerr ->
+  P.Parser $ \_ state@(P.State _ _ indent cur) ->
     if P.isAligned indent cur
-    then eok () state
-    else eerr cur (toError indent)
+    then P.eok () state
+    else P.eerr cur (toError indent)
 
 
 checkFreshLine :: (Cursor -> x) -> P.Parser x ()
 checkFreshLine toError =
-  P.Parser $ \_ state@(P.State _ _ _ cur) _ eok _ eerr ->
+  P.Parser $ \_ state@(P.State _ _ _ cur) ->
     if P.isLineStart cur
-    then eok () state
-    else eerr cur toError
+    then P.eok () state
+    else P.eerr cur toError
 
 
 
@@ -88,7 +88,7 @@ checkFreshLine toError =
 
 chompAndCheckIndent :: (E.Space -> Cursor -> x) -> (Cursor -> x) -> P.Parser x ()
 chompAndCheckIndent toSpaceError toIndentError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr _ ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let
       !(# status, newPos, newCur #) = eatSpaces pos end cur
     in
@@ -99,14 +99,14 @@ chompAndCheckIndent toSpaceError toIndentError =
           let
             !newState = P.State newPos end indent newCur
           in
-          cok () newState
+          P.cok () newState
 
         else
-          cerr cur toIndentError
+          P.cerr cur toIndentError
 
-      HasTab              -> cerr newCur (toSpaceError E.HasTab)
-      HasNonUtf8          -> cerr newCur (toSpaceError E.HasNonUtf8)
-      EndlessMultiComment -> cerr newCur (toSpaceError E.EndlessMultiComment)
+      HasTab              -> P.cerr newCur (toSpaceError E.HasTab)
+      HasNonUtf8          -> P.cerr newCur (toSpaceError E.HasNonUtf8)
+      EndlessMultiComment -> P.cerr newCur (toSpaceError E.EndlessMultiComment)
 
 
 
@@ -241,7 +241,7 @@ eatMultiCommentHelp pos end cur openComments =
 
 docComment :: (Cursor -> x) -> (E.Space -> Cursor -> x) -> P.Parser x Src.Comment
 docComment toExpectation toSpaceError =
-  P.Parser $ \fpc (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \fpc (P.State pos end indent cur) ->
     let
       !pos3 = plusAddr# pos 3#
     in
@@ -261,11 +261,11 @@ docComment toExpectation toSpaceError =
             !comment = Src.Comment snippet
             !newState = P.State newPos end indent newCur
           in
-          cok comment newState
+          P.cok comment newState
 
-        MultiTab     -> cerr newCur (toSpaceError E.HasTab)
-        MultiNonUtf8 -> cerr newCur (toSpaceError E.HasNonUtf8)
-        MultiEndless -> cerr cur    (toSpaceError E.EndlessMultiComment)
+        MultiTab     -> P.cerr newCur (toSpaceError E.HasTab)
+        MultiNonUtf8 -> P.cerr newCur (toSpaceError E.HasNonUtf8)
+        MultiEndless -> P.cerr cur    (toSpaceError E.EndlessMultiComment)
     else
-      eerr cur toExpectation
+      P.eerr cur toExpectation
 

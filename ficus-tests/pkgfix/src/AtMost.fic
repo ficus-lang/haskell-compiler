@@ -1,0 +1,58 @@
+module AtMost exposing (main)
+
+import Regex exposing (Match, Regex)
+
+
+re : String -> Regex
+re s =
+    Maybe.withDefault Regex.never (Regex.fromString s)
+
+
+counts : List Int
+counts =
+    [ -9007199254740991, -2147483649, -2, -1, 0, 1, 2, 3, 4, 1000, 2147483647, 4294967296, 9007199254740991 ]
+
+
+{-| pattern and text; no pattern here matches the empty text (empty matches follow node's RegExp, not Elm's kernel)
+-}
+inputs : List ( String, String )
+inputs =
+    [ ( ",", "a,b,c,d" )
+    , ( ",", ",a,,b," )
+    , ( ",", "abc" )
+    , ( ",", "" )
+    , ( "\\s*(;)\\s*", "é ; b;c ;" )
+    , ( "a+", "aaxaxaaa" )
+    ]
+
+
+showMatch : Match -> String
+showMatch m =
+    String.fromInt m.number ++ "@" ++ String.fromInt m.index ++ ":" ++ m.match
+
+
+run : ( String, String ) -> Int -> ()
+run ( p, s ) n =
+    let
+        label =
+            p ++ " | " ++ s ++ " | " ++ String.fromInt n
+
+        _ =
+            Debug.log ("split " ++ label) (Debug.toString (Regex.splitAtMost n (re p) s))
+
+        _ =
+            Debug.log ("find " ++ label) (Debug.toString (List.map showMatch (Regex.findAtMost n (re p) s)))
+
+        _ =
+            Debug.log ("replace " ++ label) (Regex.replaceAtMost n (re p) (\m -> "<" ++ showMatch m ++ ">") s)
+    in
+    ()
+
+
+main : Program () () Never
+main =
+    Platform.worker
+        { init = \_ -> ( always () (List.map (\i -> List.map (run i) counts) inputs), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

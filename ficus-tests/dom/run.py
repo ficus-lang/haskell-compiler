@@ -5,7 +5,7 @@ Each case is a module src/Dom*.elm of this project whose `main : Html msg` is a 
   - Elm: bin/elm0193 make --optimize, then ficus-tools/dom/render.js runs it in jsdom (pinned) and prints document.body.innerHTML;
     that is the expected output (the C runtime follows an --optimize build: a refused javascript: URI becomes "").
   - C: the Ficus compiler makes the C of the same module; --no-rc (gcc -O2, address space capped at 4 GB) and --rc (gcc -O1,
-    ASan+UBSan, FIC_STATS, FIC_NO_POOL, ASan's RSS limit 4 GB) print toHtml of main; both must equal the expected output, the
+    ASan+UBSan, FIC_STATS, FIC_NO_POOL, ASan's RSS limit 4 GB) print toHtml of main; both must equal the expected output (or expected/NAME.html where C prints the state of form controls, which innerHTML lacks), the
     counted run must end with 0 live objects and no sanitizer report.
   - WASM (with WASI_SDK_PATH): make --output=X.wasm run under wasmtime (default engine stack), and the --rc C built for wasm32 with
     -DFIC_STATS -DFIC_DROP_ALL (the layout check of every live object, then nothing alive): stdout equal, `0 objects checked, 0 bad`.
@@ -75,6 +75,8 @@ def run_case(name, elm, home, work, wasm, verbose):
     rc, exp, err = sh(["node", RENDER, "e.js", name], d)
     if rc != 0:
         return False, "%s: jsdom failed\n%s" % (name, err[-600:])
+    golden = os.path.join(HERE, "expected", name + ".html")     # rev 383: C also prints the live state of form controls
+    if os.path.exists(golden): exp = open(golden, encoding="utf-8").read()
     for mode in ("--no-rc", "--rc"):
         rc, out, err = sh([elm, "make", src, "--output=x%s.c" % mode, mode], d, env)
         if rc != 0:

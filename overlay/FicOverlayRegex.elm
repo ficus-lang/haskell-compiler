@@ -15,7 +15,7 @@ kernel are byte offsets of the UTF-8 text; the `index` of a match is a code poin
 
 Iteration is the one of JavaScript's `matchAll` (L24): the next search starts where the last match ended, and after an empty match one
 code point further. `split` follows `String.prototype.split` (an empty match at the start of a piece, or at the end of the text, is not
-a separator), with the limit of Elm (at most that many separators) and without the captured groups (L30).
+a separator), with the limit of Elm (at most that many separators; a negative limit: no limit) and without the captured groups (L30).
 
 -}
 
@@ -258,7 +258,8 @@ split re string =
 
 splitAtMost : Int -> Regex -> String -> List String
 splitAtMost n re string =
-    if n <= 0 then
+    -- Elm's kernel counts `while (n--)`: 0 splits nowhere, a negative n never reaches 0 and splits at every match
+    if n == 0 then
         [ string ]
 
     else if size string == 0 then
@@ -270,7 +271,7 @@ splitAtMost n re string =
             [ string ]
 
     else
-        splitLoop n 0 re string 0 0 0 (size string) []
+        splitLoop (if n < 0 then maxInt else n) 0 re string 0 0 0 (size string) []
 
 
 {-| `p` is the start of the current piece, `from` where the search continues. A match that starts at the end of the text is not a

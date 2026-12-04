@@ -87,8 +87,11 @@ item member =
 -- | `p`, or `q` when `p` fails without consuming anything (unlike `oneOf`, the error of `q` is kept as it is)
 orElse :: Parser x a -> Parser x a -> Parser x a
 orElse (P.Parser p) (P.Parser q) =
-  P.Parser $ \fpc state cok eok cerr eerr ->
-    p fpc state cok eok cerr (\_ _ -> q fpc state cok eok cerr eerr)
+  P.Parser $ \fpc state ->
+    do  result <- p fpc state
+        case result of
+          P.Eerr _ _ -> q fpc state
+          _ -> return result
 
 
 
@@ -128,7 +131,7 @@ noMoreOnTheLine end =
   oneOfWithFallback
     [ do  Space.checkIndent end E.CT_Derive                    -- an empty error: only selects the fallback
           A.Position cur <- getPosition
-          P.Parser $ \_ _ _ _ cerr _ -> cerr cur E.CT_DeriveComma
+          P.Parser $ \_ _ -> P.cerr cur E.CT_DeriveComma
     ]
     ()
 
@@ -144,7 +147,7 @@ noWhere end =
     [ do  Space.checkIndent end E.AliasIndentBody     -- an empty error: only selects the fallback
           A.Position cur <- getPosition
           Keyword.where_ E.AliasEquals                -- same
-          P.Parser $ \_ _ _ _ cerr _ -> cerr cur E.AliasWhere
+          P.Parser $ \_ _ -> P.cerr cur E.AliasWhere
     ]
     ()
 
