@@ -13,6 +13,7 @@ WEB-misc: the webmisc cases (wm-*, webmisc/run.py goldens), the zone from the ho
 W3: the typed array cases of w3/w3.py (w3/src/W3Vec.fic through w3/run_w3.mjs, release and counted builds; --only w3).
 Also the `@wasmtime` cases of command.py: WASI command builds of the programs whose scheduler and Concurrent objects keep references in
 8 byte words (the wasm32 regressions of the generic release), under wasmtime against the elm0193 goldens (T1a: t1a/expected).
+WEB-size2: host32.py, the size caps of the host value builders on wasm32 (a C host of effects3/src/E3Api.fic, counted; --only host32).
 
   python3 ficus-tests/wasmports/run.py --elm bin/elmficNN --elm-home H [--only a,b] [-j 4]       exit 1 on any failure
 Needs WASI_SDK_PATH (wasi-sdk 34) and node."""
@@ -40,6 +41,8 @@ spec = importlib.util.spec_from_file_location("wasmports_hostcases", os.path.joi
 HOST = importlib.util.module_from_spec(spec); spec.loader.exec_module(HOST)      # W2b: host bindings
 spec = importlib.util.spec_from_file_location("wasmports_w3", os.path.join(HERE, "w3", "w3.py"))
 W3 = importlib.util.module_from_spec(spec); spec.loader.exec_module(W3)
+spec = importlib.util.spec_from_file_location("wasmports_host32", os.path.join(HERE, "host32.py"))
+H32 = importlib.util.module_from_spec(spec); spec.loader.exec_module(H32)   # WEB-size2
 REAL = ["E2Sleep", "E2Ports", "E2PortsIn", "E2Order"]     # also on the real clock
 
 
@@ -128,6 +131,11 @@ def main():
         w3built, msg = W3.build(a.elm, a.elm_home, tmp)
         w3res = W3.run(w3built) if w3built else [(False, "w3/W3Vec compiles to a reactor (and a counted reactor)", msg)]
 
+    h32res = []
+    if not a.only or "host32" in a.only.split(","):         # WEB-size2: the host value builders' size caps (host32.py)
+        wasm, msg = H32.build(a.elm, a.elm_home, tmp)
+        h32res = [H32.run_case(wasm)] if wasm else [(False, H32.NAME + " builds", msg)]
+
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
         for ok, what, detail in ex.map(one, todo):
             report(ok, what, detail)
@@ -135,10 +143,10 @@ def main():
             report(ok, what, detail)
         for ok, what, detail in ex.map(lambda c: HOST.run_case(c, hbuilt) if hbuilt else (False, c[0], "not built"), htodo):
             report(ok, what, detail)
-    for ok, what, detail in w3res:
+    for ok, what, detail in w3res + h32res:
         report(ok, what, detail)
     shutil.rmtree(tmp, ignore_errors=True)
-    print("wasm-ports: %d cases, %d failed" % (len(todo) + len(ctodo) + len(htodo) + len(w3res), bad))
+    print("wasm-ports: %d cases, %d failed" % (len(todo) + len(ctodo) + len(htodo) + len(w3res) + len(h32res), bad))
     return 1 if bad else 0
 
 

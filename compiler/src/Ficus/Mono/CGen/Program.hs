@@ -31,7 +31,7 @@ import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
 import Ficus.Mono.Concurrent (concRuntime, concUsed, patchSched)
 import Ficus.Mono.WasmHost (hostRuntime, hostUsed)
 import Ficus.Mono.WebHttp (httpRuntime, httpUsed)
-import Ficus.Mono.WebFile (fileRuntime, fileUsed)
+import Ficus.Mono.WebFile (fileRuntimeFor)
 import qualified Ficus.Mono.VDom as VDom
 import qualified Ficus.Mono.BrowserProgram as BrowserProgram
 import qualified Ficus.Mono.StaticPage as StaticPage
@@ -146,7 +146,7 @@ generateWith order rcMode program =
                                           ++ schedText ++ "\n"
                                           ++ (if hostUsed body then hostRuntime ++ "\n" else "")     -- W2b: the host binding
                                           ++ (if httpUsed body then httpRuntime ++ "\n" else "")     -- WEB-http: elm/http's binding
-                                          ++ (if fileUsed body then fileRuntime ++ "\n" else "")     -- WEB-file: elm/file's values and bindings
+                                          ++ fileRuntimeFor body     -- WEB-file: elm/file's values and bindings (Http alone: a stub)
                                           ++ (if BrowserFx.bodyUsesBrowserFx body then BrowserFx.browserFxRuntime ++ "\n" else "")     -- DOM-d
                                           ++ (if usesPorts then "#define FIC_TAG_JNULL  0xFFE0u\n" else "") else "")
                     -- E3a, E3b: the host interface of ports and flags (its port part needs the scheduler, above)

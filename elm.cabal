@@ -64,7 +64,8 @@ executable ficus
         unordered-containers,
         utf8-string,
         vector,
-        zip-archive
+        zip-archive,
+        zlib
 
     hs-source-dirs:
         compiler/src

@@ -5,6 +5,7 @@ module Ficus.Mono.WebFile
   , fileKernels
   , fileCallName
   , fileRuntime
+  , fileRuntimeFor
   , fileUsed
   , nativeRefusal
   )
@@ -65,6 +66,29 @@ fileCallName n =
 fileRuntime :: String
 fileRuntime =
   $(embedFiles [ "runtime/fic_file.h" ])
+
+
+-- | the runtime a body needs: runtime/fic_file.h when it can make File values (a kernel of elm/file other than Http.ficFileToken),
+-- else, for an Http program whose body encoder only names fileBody's and filePart's token (no File value can exist: one comes only
+-- from File.decoder or File.Select), a stub of fic_file_token, so neither fic_file.h nor its shim part (runtime/fic_wasm_file.js,
+-- WasmReactor.kernelShims: keyed on fic_file.h's "#define FIC_FILE_H ") is in the program (WEB-size2)
+fileRuntimeFor :: String -> String
+fileRuntimeFor body
+  | fileValues body = fileRuntime ++ "\n"
+  | "fic_file_token" `List.isInfixOf` body =
+      "static FIC_UNUSED int64_t fic_file_token(fic_ref f) { (void)f; return 0; }     /* WEB-file: no File value in this program */\n"
+  | otherwise = ""
+
+
+-- | can the body make File values (does it call a kernel of elm/file other than fic_file_token)?
+fileValues :: String -> Bool
+fileValues body = go body
+  where
+    go s = case List.stripPrefix "fic_file_" s of
+      Just rest -> not ("token" `List.isPrefixOf` rest) || go rest
+      Nothing -> case s of
+        _ : t -> go t
+        [] -> False
 
 
 -- | does the generated body use elm/file?

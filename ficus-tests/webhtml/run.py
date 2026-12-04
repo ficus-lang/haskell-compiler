@@ -10,13 +10,15 @@ console lines after every frame and event):
   - debug: `make --debug src/X.fic` gives Elm's JavaScript page with the Debugger; equal to elm0193 `make --debug src/X.elm`;
   - clihelper: X.fic imports Cli for a definition main does not reach: main's type (not the import) decides, so still the page;
   - elmwasm: the .elm entry itself, `make src/X.elm --output=index.html --target=wasm` (separate files): the WASM page;
-  - elmwasm-embedded: `make src/X.elm --target=wasm` (no --output): the embedded WASM page.
+  - elmwasm-embedded: `make src/X.elm --target=wasm` (no --output): the embedded WASM page;
+  - inflate (WEB-size2): the embedded page run without DecompressionStream, so that its own inflater unpacks the .wasm.
+Also (WEB-size2): unpack.mjs, runtime/fic_wasm_unpack.js against node's zlib; the shim of a page without elm/http has no ficHttp part.
 Plus: without a wasi-sdk the default is Elm's JavaScript page and a one-line notice (equal trace); an .elm entry keeps Elm's page byte
 for byte; `--output=X.wasm` alone implies --target=wasm; a Cli.program (by main's type) without --output gives the executable
 `Hello` in the current directory (native; Hello.wasm with --target=wasm; native also without a wasi-sdk and with --debug, after a
 JavaScript build), two Cli entries are an error asking for --output, and a directory named Hello stops it with a clear error. Prints the page sizes (embedded page, its .wasm, Elm's page) and `webhtml: N cases, F failed`.
 Needs WASI_SDK_PATH."""
-import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, threading
+import argparse, concurrent.futures, gzip, json, os, re, shutil, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -26,6 +28,7 @@ DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
 PAGES = ["BEBasic", "BEDecode", "BDoc", "BApp", "WWorker"]     # sandbox, element, document, application, worker
 DEBUG = ["BEBasic", "BDoc", "WWorker"]
 ELMWASM = ["BEBasic", "BApp"]
+INFLATE = ["BEBasic", "BEDecode", "BApp"]
 SIZES = ["BEBasic", "BDoc", "BApp"]
 
 
@@ -87,13 +90,20 @@ def page_case(name, kind, elm, home, work):
         if rc == 0 and missing: bad.append("missing " + ", ".join(missing))
     else:
         fenv = env if kind != "nosdk" else dict(env, WASI_SDK_PATH=os.path.join(w, "no-sdk"))
+        if kind == "inflate":
+            with open(script) as f: j = json.load(f)
+            j["noDecompressionStream"] = True
+            nods = os.path.join(w, "inflate.json")
+            with open(nods, "w") as f: json.dump(j, f)
+            script = nods
         rc, out, err = sh([elm, "make", src] + (["--debug"] if kind == "debug" else []) + (["--target=wasm"] if kind == "elmwasm-embedded" else []), df, fenv)
         page = "index.html"
         if rc == 0:
             text = open(os.path.join(df, page), encoding="utf-8").read()
             module = '<script type="module">' in text
-            if kind in ("embedded", "clihelper", "elmwasm-embedded"):
+            if kind in ("embedded", "inflate", "clihelper", "elmwasm-embedded"):
                 if not module or "ficWasmText" not in text: bad.append("index.html is not the embedded WASM page")
+                if "function ficHttp(" in text: bad.append("the shim part of elm/http in a page without elm/http")
                 extra = [f for f in os.listdir(df) if f.endswith((".mjs", ".wasm", ".js"))]
                 if extra: bad.append("files beside index.html: " + ", ".join(extra))
             elif module: bad.append("index.html is not Elm's JavaScript page")
@@ -147,6 +157,9 @@ def other_cases(elm, home, work):
     cli("debug", ["src/Hello.fic", "--debug"])
     cli("several", ["src/Hello.fic", "src/Hello2.fic"], error="SEVERAL EXECUTABLES")
     cli("dirclash", ["src/Hello.fic"], mkdir="Hello", error="OUTPUT IS A DIRECTORY")
+    # WEB-size2: the page's unpacking of its .wasm against node's zlib, both routes
+    rc, out, err = sh(CAP + ["node", os.path.join(HERE, "unpack.mjs"), os.path.join(REPO, "runtime", "fic_wasm_unpack.js")], work)
+    res.append((rc == 0, "%s unpack: %s" % ("ok  " if rc == 0 else "FAIL", (out + err).strip()[-600:])))
     return res
 
 
@@ -160,9 +173,18 @@ def sizes(elm, home, work):
         sh([elm, "make", "src/%s.fic" % name], df, env)
         wasm = os.path.join(df, "elm-stuff", "ficus-web", "index.wasm")
         sz = lambda p: os.path.getsize(p) if os.path.exists(p) else -1
-        lines.append("size %s: embedded index.html %d bytes (.wasm %d, base64 %d, shim and page %d); Elm index.html %d, --optimize %d"
-                     % (name, sz(os.path.join(df, "index.html")), sz(wasm), (sz(wasm) + 2) // 3 * 4,
-                        sz(os.path.join(df, "index.html")) - (sz(wasm) + 2) // 3 * 4, sz(os.path.join(de, "index.html")), sz(os.path.join(de, "o.html"))))
+        def gz(p):
+            if not os.path.exists(p): return -1
+            with open(p, "rb") as f: return len(gzip.compress(f.read(), 9, mtime=0))
+        page = os.path.join(df, "index.html")
+        packed = -1
+        if os.path.exists(page):
+            with open(page, encoding="utf-8") as f: m = re.search(r'const ficWasmText = "([^"]*)"', f.read())
+            if m: packed = len(m.group(1))
+        lines.append("size %s: embedded index.html %d bytes, gzipped %d (.wasm %d, in the page gzipped as base64 %d, shim and page %d); "
+                     "Elm index.html %d, --optimize %d, gzipped %d"
+                     % (name, sz(page), gz(page), sz(wasm), packed, sz(page) - packed,
+                        sz(os.path.join(de, "index.html")), sz(os.path.join(de, "o.html")), gz(os.path.join(de, "o.html"))))
     return lines
 
 
@@ -176,7 +198,7 @@ def main():
     if not os.environ.get("WASI_SDK_PATH"):
         print("webhtml: SKIP (WASI_SDK_PATH is not set)"); return 0
     elm = os.path.abspath(a.elm)
-    jobs = ([(n, k) for n in PAGES for k in ("embedded", "separate")] + [(n, "debug") for n in DEBUG] + [("BEBasic", "nosdk"), ("BEBasic", "clihelper")]
+    jobs = ([(n, k) for n in PAGES for k in ("embedded", "separate")] + [(n, "debug") for n in DEBUG] + [("BEBasic", "nosdk"), ("BEBasic", "clihelper")] + [(n, "inflate") for n in INFLATE]
             + [(n, k) for n in ELMWASM for k in ("elmwasm", "elmwasm-embedded")])
     if a.only:
         want = a.only.split(",")

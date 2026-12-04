@@ -21,6 +21,7 @@
 // cancelable: true, ...options.init} is dispatched on it; the output gets [ms, "event", type, selector, defaultPrevented, reached],
 // reached: whether it bubbled to the document. A missing element is [ms, "event", type, selector, "missing"]. Every snapshot also
 // lists the value (checked for a checkbox or a radio button) of each input, textarea and select, which innerHTML does not show.
+// WEB-size2: "noDecompressionStream": true (mode page) runs the page's module without the global DecompressionStream.
 // DOM-d: "url" (the page's URL, default about:blank) for Browser.application; every snapshot starts with document.title and
 // location.href; a selector "window" or "document" is that object (Browser.Events); options.define gives own properties (a getter
 // such as document.hidden cannot be set); "history": [[ms, n], ...] calls history.go(n) at ms (back and forward buttons).
@@ -135,6 +136,7 @@ if (mode === "page") {
     for (const line of parts) pageLines.push(line);
     return true;
   };
+  if (script.noDecompressionStream) delete globalThis.DecompressionStream;     // WEB-size2: the page's own inflater
   const dir = path.dirname(path.resolve(file));
   let k = 0;
   for (const s of [...w.document.querySelectorAll("script")]) {

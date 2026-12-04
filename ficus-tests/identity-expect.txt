@@ -1,4 +1,31 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
-# G30: the runtime text of ports and flags (runtime/fic_ports_fic.h: raw vectors zero copy for every kind; fic_ports_api.h comment)
-counter    html  CACHE-1: the merge base lexes the virtual-dom kernel tags with the prime of a name and writes unterminated strings ('a0,); this branch's HTML parses
+# WEB-size2: C text of programs with ports or flags differs by the FIC_HV_MAX_* hunk of runtime/fic_ports.h only
+E2Ports                            --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+E2PortsIn                          --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R11Ports.fic              --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R11PortsBad.fic           --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R12Crash.fic              --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R5PortBacklog.fic         --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R6Maps.fic                --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R7OrderA.fic              --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R7OrderB.fic              --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+e2review/R7OrderC.fic              --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3Api.fic                 --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3Array.fic               --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3Errors.fic              --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3FlagsInt.fic            --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3FlagsListMaybeInt.fic   --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3FlagsListMaybeStr.fic   --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3FlagsListNested.fic     --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3FlagsMaybe.fic          --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3FlagsRec.fic            --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3FlagsValue.fic          --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/E3Reentry.fic             --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/R3FlagsList.fic           --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/R3PortList.fic            --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/X1Flags.fic               --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/X1FlagsString.fic         --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/X2ArrayPortOut.fic        --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+effects3/X3ArrayPortIn.fic         --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+hello                              c     WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
