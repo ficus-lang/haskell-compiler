@@ -23,6 +23,7 @@ import qualified Ficus.Mono.VecStore as VecStore
 import Ficus.Mono.Effects (leafHome, portOf)
 import Ficus.Mono.ManagerTable (pairIndex, mgrIndex)
 import Ficus.Mono.WasmHost (hostTaskKernelId)
+import Ficus.Mono.WebHttp (httpSendKernelId)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.VDom as VDom
 import Ficus.Mono.Ir
@@ -534,6 +535,8 @@ effectCall info name key args =
     ("elm/core:Concurrent.kill", [_]) -> call "fic_conc_kill"
     -- W2b: the host binding of the test-only module FicusWasmHostTest (runtime/fic_host_task.h; Ficus.Mono.WasmHost)
     (n, [_, _]) | n == hostTaskKernelId -> call "fic_host_task"
+    -- WEB-http: Http.ficSend of the core package elm/http (runtime/fic_http.h; Ficus.Mono.WebHttp)
+      | n == httpSendKernelId -> call "fic_http_send"
     -- T1a-2: receiveWithin (its result, a Maybe, is a reference), channels and the effect manager
     ("elm/core:Concurrent.receiveWithinRaw", [_, _, _, n])
       | abiClass (mRep n) /= CRef -> Just (failWith "internal: Concurrent: the result of receiveWithin is not a reference")

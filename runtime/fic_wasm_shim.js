@@ -154,6 +154,7 @@ export async function init(options = {}) {
   const outs = {};                                                // port id -> the subscribers (Elm's array)
   const hosts = options.hosts || {};
   const inFlight = new Map();                                     // token -> its AbortController (host bindings not yet answered)
+  let http = null;                                                // WEB-http: ficHttp, made at the first request
   const errorText = (e) => (e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e));
   const ficus = {
     // WEB-misc: Time.here and getZoneName (Ficus.Mono.WebMisc.patchZone) as Elm's kernels read them: the offset now in minutes east
@@ -181,6 +182,13 @@ export async function init(options = {}) {
       }
       answer.then((v) => complete(token, 1, typeof v === "string" ? v : JSON.stringify(v)),
                   (e) => complete(token, 0, errorText(e)));
+    },
+    // WEB-http (runtime/fic_wasm_http.js): an elm/http request; its token is in inFlight as a host binding's, so host_cancel aborts it
+    http_start(p, n, token) {
+      const ctrl = new AbortController();
+      inFlight.set(token, ctrl);
+      if (http === null) http = ficHttp(httpDone, httpProgress, (t) => sinks[2] && sinks[2](t));
+      http.start(bytes(p, n).slice(), token, ctrl.signal);
     },
     host_cancel(token) {
       const ctrl = inFlight.get(token);
@@ -508,6 +516,19 @@ export async function init(options = {}) {
     if (dead || !inFlight.has(token) || later(() => complete(token, ok, text))) return;
     inFlight.delete(token);
     withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
+  }
+
+  // WEB-http: the end of a request (its raw response) and the progress events of a tracked one; as complete, on a later microtask
+  function httpDone(token, raw) {
+    if (dead || !inFlight.has(token) || later(() => httpDone(token, raw))) return;
+    inFlight.delete(token);
+    const p = ex.fic_wasm_alloc(raw.length);
+    bytes(p, raw.length).set(raw);
+    try { call(() => ex.fic_wasm_http_done(token, p, raw.length)); } finally { if (!dead) ex.fic_wasm_free(p); }
+  }
+  function httpProgress(token, text) {
+    if (dead || !inFlight.has(token) || later(() => httpProgress(token, text))) return;
+    withText(text, (p, n) => call(() => ex.fic_wasm_http_progress(token, p, n)));
   }
 
   // DOM-c: the listeners' host (runtime/fic_wasm_dom.js makeCallback, runtime/fic_vdom_event.h). decode: the snapshot of the event

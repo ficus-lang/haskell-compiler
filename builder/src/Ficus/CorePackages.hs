@@ -48,6 +48,11 @@ corePackages :: [CorePackage]
 corePackages =
   [ CorePackage "cmditch/elm-bigint" (Con.untilNextMajor (V.toVersion 2 0 0))
       [ ("BigInt.elm", $(embedFiles [ "core-packages/cmditch/elm-bigint/BigInt.fic" ])) ]
+    -- WEB-http: elm/http 2.x on the WASM reactor (Ficus.Mono.WebHttp): Expect, Body and Part as Elm types and one kernel, Http.ficSend.
+    -- It imports elm/http's own dependencies (elm/bytes, elm/file, elm/json), which the package's elm.json lists. (A change of the
+    -- .fic alone may leave cabal "Up to date": change this module too.)
+  , CorePackage "elm/http" (Con.untilNextMajor (V.toVersion 2 0 0))
+      [ ("Http.elm", $(embedFiles [ "core-packages/elm/http/Http.fic" ])) ]
   ]
 
 
