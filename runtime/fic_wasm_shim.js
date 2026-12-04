@@ -155,6 +155,13 @@ export async function init(options = {}) {
   const hosts = options.hosts || {};
   const inFlight = new Map();                                     // token -> its AbortController (host bindings not yet answered)
   let http = null;                                                // WEB-http: ficHttp, made at the first request
+  let files = null;                                               // WEB-file: ficFile (runtime/fic_wasm_file.js), made at the first use
+  const fileHost = () => files || (files = ficFile({ answer: fileDone, doc: () => page || (typeof document !== "undefined" ? document : null) }));
+  const fileStart = (token) => {                                  // a read or a selection: in inFlight as a host binding, host_cancel ends it
+    const ctrl = new AbortController();
+    inFlight.set(token, ctrl);
+    ctrl.signal.addEventListener("abort", () => fileHost().cancel(token));
+  };
   const errorText = (e) => (e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e));
   const ficus = {
     // WEB-misc: Time.here and getZoneName (Ficus.Mono.WebMisc.patchZone) as Elm's kernels read them: the offset now in minutes east
@@ -187,9 +194,15 @@ export async function init(options = {}) {
     http_start(p, n, token) {
       const ctrl = new AbortController();
       inFlight.set(token, ctrl);
-      if (http === null) http = ficHttp(httpDone, httpProgress, (t) => sinks[2] && sinks[2](t));
+      if (http === null) http = ficHttp(httpDone, httpProgress, (t) => sinks[2] && sinks[2](t), (f) => fileHost().fileOf(f));
       http.start(bytes(p, n).slice(), token, ctrl.signal);
     },
+    // WEB-file (runtime/fic_wasm_file.h): the handles the program holds, its reads, selections and downloads
+    file_hold(file) { fileHost().hold(file); },
+    file_release(file) { if (files !== null) files.release(file); },
+    file_read(op, file, token) { fileStart(token); fileHost().read(op, file, token); },
+    file_select(multiple, p, n, token) { fileStart(token); fileHost().select(multiple, dec.decode(bytes(p, n)), token); },
+    file_download(wp, wn, p, n) { fileHost().download(JSON.parse(dec.decode(bytes(wp, wn))), bytes(p, n).slice()); },
     host_cancel(token) {
       const ctrl = inFlight.get(token);
       if (ctrl === undefined) return;
@@ -531,6 +544,15 @@ export async function init(options = {}) {
     withText(text, (p, n) => call(() => ex.fic_wasm_http_progress(token, p, n)));
   }
 
+  // WEB-file: the answer of a read or a selection (make: its bytes, made when the program takes it); as httpDone
+  function fileDone(token, make) {
+    if (dead || !inFlight.has(token) || later(() => fileDone(token, make))) return;
+    inFlight.delete(token);
+    const raw = make(), p = ex.fic_wasm_alloc(raw.length);
+    bytes(p, raw.length).set(raw);
+    try { call(() => ex.fic_wasm_file_done(token, p, raw.length)); } finally { if (!dead) ex.fic_wasm_free(p); }
+  }
+
   // DOM-c: the listeners' host (runtime/fic_wasm_dom.js makeCallback, runtime/fic_vdom_event.h). decode: the snapshot of the event
   // grows by the decoders' misses (a trie per event type, kept for the next events) until a round has none; the text is copied
   // into the memory right after the allocation, before any other call
@@ -562,6 +584,8 @@ export async function init(options = {}) {
         finally { if (q && !dead) ex.fic_wasm_free(q); }
       },
       release(id) { if (!dead && !(held.length && later(() => host.release(id)))) ex.fic_wasm_event_release(id); },
+      // WEB-file: the description of a File in a snapshot (programs with elm/file only)
+      files: ex.fic_wasm_file_done ? (v) => (fileHost().isFile(v) ? fileHost().describe(v) : null) : null,
     };
     dom.connect(host);
   }
@@ -631,6 +655,7 @@ export async function init(options = {}) {
       return f ? { code: f.code, text: f.text } : null;
     },
     ignored() { return ex.fic_wasm_host_ignored(); },
+    files() { return files === null ? 0 : files.live(); },        // WEB-file: the File handles the shim still keeps
   };
   return { ports, stop, debug };
 }

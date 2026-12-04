@@ -64,7 +64,8 @@ executable ficus
         unordered-containers,
         utf8-string,
         vector,
-        zip-archive
+        zip-archive,
+        zlib
 
     hs-source-dirs:
         compiler/src
@@ -230,6 +231,7 @@ executable ficus
         Ficus.Mono.FileSystem
         Ficus.Mono.WebMisc
         Ficus.Mono.WebHttp
+        Ficus.Mono.WebFile
         Ficus.JsElab
         Ficus.JsElab.Base
         Ficus.JsElab.Types

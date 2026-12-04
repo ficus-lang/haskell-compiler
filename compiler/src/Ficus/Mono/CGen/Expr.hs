@@ -24,6 +24,7 @@ import Ficus.Mono.Effects (leafHome, portOf)
 import Ficus.Mono.ManagerTable (pairIndex, mgrIndex)
 import Ficus.Mono.WasmHost (hostTaskKernelId)
 import Ficus.Mono.WebHttp (httpSendKernelId)
+import Ficus.Mono.WebFile (fileCallName)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.VDom as VDom
 import Ficus.Mono.Ir
@@ -533,6 +534,8 @@ effectCall info name key args =
     ("elm/core:Concurrent.receive", [_]) -> call "fic_conc_receive"
     ("elm/core:Concurrent.await", [_]) -> call "fic_conc_await"
     ("elm/core:Concurrent.kill", [_]) -> call "fic_conc_kill"
+    -- WEB-file: the kernels of the core package elm/file and Http.ficFileToken (runtime/fic_file.h; Ficus.Mono.WebFile)
+    (n, _) | Just fn <- fileCallName n -> call fn
     -- W2b: the host binding of the test-only module FicusWasmHostTest (runtime/fic_host_task.h; Ficus.Mono.WasmHost)
     (n, [_, _]) | n == hostTaskKernelId -> call "fic_host_task"
     -- WEB-http: Http.ficSend of the core package elm/http (runtime/fic_http.h; Ficus.Mono.WebHttp)

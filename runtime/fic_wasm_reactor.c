@@ -107,6 +107,9 @@ FIC_WASM_EXPORT("fic_wasm_free") void fic_wasm_free(void *p) { free(p); }
 #ifdef FIC_SCHED_H
 static int fic_wasm_yield_more(void);      /* WASM-yield: runtime/fic_wasm_yield.h, appended to the unit */
 #endif
+#ifdef FIC_FILE_H
+static void fic_wf_sweep(void);            /* WEB-file: runtime/fic_wasm_file.h */
+#endif
 
 /* the next deadline as a delay (ms), or -1; WASM-yield: -3 when an outermost call stopped on its budget with work queued */
 FIC_WASM_EXPORT("fic_wasm_next") double fic_wasm_next(void) {
@@ -114,6 +117,9 @@ FIC_WASM_EXPORT("fic_wasm_next") double fic_wasm_next(void) {
   double d;
 #ifdef FIC_BX_TABLE_H
   if (fic_wasm_depth == 0) fic_bx_live_sweep();       /* R2 #2: the global events the manager has decoded (runtime/fic_bx_live.h) */
+#endif
+#ifdef FIC_FILE_H
+  if (fic_wasm_depth == 0) fic_wf_sweep();            /* WEB-file: the Files only the table still holds */
 #endif
   if (fic_wasm_depth == 0 && fic_wasm_yield_more()) return -3;
   if (fic_tm_len == 0) return -1;

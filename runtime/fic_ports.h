@@ -84,6 +84,11 @@ static int fic_hv_sealed(fic_ref v) {
 
 /* ---- build ---- */
 
+/* the largest requests of the builders. WEB-size2: chosen by the width of size_t (wasm32 has 32 bits, where a shift by 40 or 48 is
+   undefined); there every byte size below stays under SIZE_MAX / 2, as in fic_pv_count_ok */
+#define FIC_HV_MAX_BYTES ((size_t)(SIZE_MAX > 0xFFFFFFFFu ? (uint64_t)1 << 48 : (uint64_t)(SIZE_MAX / 2)))     /* of a string */
+#define FIC_HV_MAX_ITEMS ((size_t)(SIZE_MAX > 0xFFFFFFFFu ? (uint64_t)1 << 40 : (uint64_t)(SIZE_MAX / 16)))    /* of an array or object */
+
 fic_hv fic_hv_null(void) { return fic_json_null(); }
 fic_hv fic_hv_bool(int b) { return fic_json_bool(b != 0 ? 1u : 0u); }
 fic_hv fic_hv_int(int64_t i) { return fic_json_int(i); }
@@ -97,7 +102,7 @@ fic_hv fic_hv_string(const char *utf8, size_t n) {
 
 fic_hv fic_hv_string_alloc(size_t n, char **p) {
   fic_string *s;
-  if (p == NULL || n > ((size_t)1 << 48)) return NULL;
+  if (p == NULL || n > FIC_HV_MAX_BYTES) return NULL;
   s = (fic_string *)fic_alloc(sizeof(fic_string) + n + 1, FIC_TAG_HV_STRBUF, 0);
   s->len = (int64_t)n; s->cps = 0; s->data[n] = 0;
   *p = s->data;
@@ -126,7 +131,7 @@ static fic_ref fic_hv_slots(size_t n) {                /* a JsArray of n unset s
 
 fic_hv fic_hv_array(size_t n) {
   fic_hv_arr_b *b;
-  if (n > ((size_t)1 << 40)) return NULL;
+  if (n > FIC_HV_MAX_ITEMS) return NULL;
   b = (fic_hv_arr_b *)fic_alloc(sizeof(fic_hv_arr_b), FIC_TAG_HV_ARR, 1);
   b->items = fic_hv_slots(n);
   return &b->h;
@@ -134,7 +139,7 @@ fic_hv fic_hv_array(size_t n) {
 
 fic_hv fic_hv_object(size_t n) {
   fic_hv_obj_b *b;
-  if (n > ((size_t)1 << 40)) return NULL;
+  if (n > FIC_HV_MAX_ITEMS) return NULL;
   b = (fic_hv_obj_b *)fic_alloc(sizeof(fic_hv_obj_b), FIC_TAG_HV_OBJ, 2);
   b->keys = fic_hv_slots(n); b->vals = fic_hv_slots(n);
   return &b->h;

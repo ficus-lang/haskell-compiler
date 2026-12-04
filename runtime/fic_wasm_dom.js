@@ -14,7 +14,7 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
   const doc = rootNode.ownerDocument;
   const dec = new TextDecoder(), enc = new TextEncoder();
   let root = rootNode;
-  let host = null;                                               // { decode(id, event), send(chains, sync), release(id) }
+  let host = null;                                               // { decode(id, event), send(chains, sync), release(id), files(v) }
   const rootEventNode = {};                                      // Elm's sendToApp: no tagger
   const release = (cell) => { const id = cell.id; cell.id = 0; if (id && host) host.release(id); };
   const registry = typeof FinalizationRegistry !== "undefined" ? new FinalizationRegistry(release) : null;
@@ -215,6 +215,9 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
         parts.push(JSON.stringify(k) + ":" + snap(x, path.concat(k), node.kids.get(k)));
       }
     }
+    // WEB-file: a File (runtime/fic_wasm_file.js) has its description under "\u0000f", which Decode.value keeps (File.decoder)
+    const file = host && host.files ? host.files(v) : null;
+    if (file !== null) { all = (all || []).concat("\u0000f"); parts.push(JSON.stringify("\u0000f") + ":" + JSON.stringify(file)); }
     parts.unshift(MARK + ":" + JSON.stringify([path, own, all]));
     if (node) for (const [k, sub] of node.kids) {
       if (typeof k !== "string" || seen.has(k)) continue;

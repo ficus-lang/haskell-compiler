@@ -10,9 +10,9 @@
 // UTF-8 for responseType "", the ArrayBuffer for "arraybuffer"). Progress events of a tracked request go as text ("S sent size",
 // "R received size computable"). Both go back on a later microtask, never inside the program's call. A cancel (Http.cancel through
 // Process.kill, or app.stop()) aborts the signal: as Elm's `xhr.__isAborted = true; xhr.abort()`, nothing more is reported.
-// fileBody and filePart: not supported on WASM until WEB-file (a File cannot reach the program yet); such a request says so on stderr
-// and ends as NetworkError_.
-function ficHttp(done, progress, warn) {
+// fileBody and filePart (WEB-file): the body's JSON names the File by its handle ({"f": token}, a part {"n": key, "f": token});
+// fileOf gives the File object (runtime/fic_wasm_file.js), sent as Elm sends it: xhr.send(file), FormData.append(key, file).
+function ficHttp(done, progress, warn, fileOf) {
   const enc = new TextEncoder(), dec = new TextDecoder();
   const u32 = (n) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n >>> 0, true); return b; };
   const concat = (parts) => {
@@ -42,16 +42,17 @@ function ficHttp(done, progress, warn) {
     return { meta, segs };
   }
 
-  const fileRefused = (b) => b !== null && (b.f || (b.p && b.p.some((p) => p.f)));
-
-  // Elm's xhr.send(request.body.b): undefined, the string, the bytes (a DataView in Elm), a FormData (Blob parts with their type)
+  // Elm's xhr.send(request.body.b): undefined, the string, the bytes (a DataView in Elm), a File, a FormData (Blob parts with their
+  // type, Files)
   function payload(b, segs) {
     if (b === null) return undefined;
     if (b.s !== undefined) return b.s;
     if (b.b !== undefined) return new DataView(segs[b.b].buffer);
+    if (b.f !== undefined) return fileOf(b.f);
     const form = new FormData();
     for (const p of b.p) {
       if (p.s !== undefined) form.append(p.n, p.s);
+      else if (p.f !== undefined) form.append(p.n, fileOf(p.f));
       else form.append(p.n, new Blob([segs[p.b]], { type: p.m }));
     }
     return form;
@@ -133,10 +134,6 @@ function ficHttp(done, progress, warn) {
       const later = (f) => Promise.resolve().then(f);
       const answer = (raw) => { if (ended || signal.aborted) return; ended = true; later(() => done(token, raw)); };
       const report = (text) => { if (!ended && !signal.aborted) later(() => progress(token, text)); };
-      if (fileRefused(meta.body)) {                               // WEB-file: not supported on WASM until WEB-file
-        warn("Http: fileBody and filePart are not supported on WASM until WEB-file; the request ends as NetworkError_\n");
-        return answer(kind(2));
-      }
       const XHR = globalThis.XMLHttpRequest;
       if (typeof XHR === "function") startXhr(XHR, meta, segs, signal, answer, report);
       else startFetch(meta, segs, signal, answer, report);

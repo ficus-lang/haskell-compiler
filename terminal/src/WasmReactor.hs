@@ -5,6 +5,7 @@ module WasmReactor
   , glueText
   , hasLoop
   , shimText
+  , unpackJs
   )
   where
 
@@ -37,12 +38,28 @@ reactorC =
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_entry.h" ])     -- R2 #5: the DOM exports' prologue
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_yield.h" ])     -- WASM-yield: the drain's budget, fic_wasm_continue
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_http.h" ])     -- WEB-http: the answers to elm/http's requests
+  ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_file.h" ])     -- WEB-file: elm/file's handles, reads, selections, downloads
 
 
 shimJs :: String
 shimJs =
   $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])     -- DOM-b: the DOM side of browser programs
-  ++ $(embedFiles [ "runtime/fic_wasm_http.js" ])     -- WEB-http: elm/http's requests (XMLHttpRequest, else fetch)
+
+
+-- | WEB-size2: the parts of the shim that only a program with their kernel carries, appended in this order. A part is named by the
+-- start of a line that the kernel's runtime header puts into the program's C (a header is emitted only by a program that calls the
+-- kernel); no string literal of a program can make such a line, since the C escapes its line breaks.
+kernelShims :: [(String, String)]
+kernelShims =
+  [ ( "#define FIC_BIND_HTTP ", $(embedFiles [ "runtime/fic_wasm_http.js" ]) )     -- WEB-http: elm/http's requests (XMLHttpRequest, else fetch)
+  , ( "#define FIC_FILE_H ", $(embedFiles [ "runtime/fic_wasm_file.js" ]) )     -- WEB-file: elm/file (Http's fileBody, filePart: theirs)
+  ]
+
+
+-- | WEB-size2: the embedded page's decompression of its .wasm (not part of NAME.mjs)
+unpackJs :: String
+unpackJs =
+  $(embedFiles [ "runtime/fic_wasm_unpack.js" ])
 
 
 -- | the reactor unit for the program's C file `cFile` (the unit is written beside it, so the include is by file name); `loop`: the
@@ -61,10 +78,12 @@ hasLoop cFile =
   BS.isInfixOf (BS.pack "  fic_sched_run();") <$> BS.readFile cFile
 
 
--- | the shim for the module `wasmFile` (by file name, beside it) of the program whose main module is `moduleName`
-shimText :: FilePath -> String -> String
-shimText wasmFile moduleName =
+-- | the shim for the module `wasmFile` (by file name, beside it) of the program whose C is `program` and whose main module is
+-- `moduleName`
+shimText :: BS.ByteString -> FilePath -> String -> String
+shimText program wasmFile moduleName =
   replace "__FIC_MODULE__" moduleName (replace "__FIC_WASM_FILE__" (FP.takeFileName wasmFile) shimJs)
+  ++ concat [ part | (line, part) <- kernelShims, BS.isInfixOf (BS.pack ('\n' : line)) program ]
 
 
 replace :: String -> String -> String -> String

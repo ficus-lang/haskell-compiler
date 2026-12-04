@@ -54,6 +54,18 @@ static int fic_wh_http(size_t i) {
 }
 #endif
 
+#ifdef FIC_FILE_H
+/* WEB-file (runtime/fic_wasm_file.h): is slot i (live) a File read or selection? */
+static int fic_wh_file(size_t i) {
+  fic_proc *p = (fic_proc *)fic_wh[i].proc;
+  return p->root != FIC_NONE && p->root->tag == FIC_TAG_TASK_BIND
+         && (((fic_task_bind *)p->root)->kind == FIC_BIND_FILE_READ || ((fic_task_bind *)p->root)->kind == FIC_BIND_FILE_SELECT);
+}
+static void fic_wf_start(fic_task_bind *b, int32_t token);
+static void fic_wf_download(fic_task_bind *b);
+static void fic_wf_clear(void);
+#endif
+
 static void fic_wh_cancel_slot(size_t i) {
   int32_t tok = fic_wh_token(i);
   fic_ref p = fic_wh_release(i);
@@ -72,11 +84,17 @@ static void fic_wasm_bind_async(void *pv, void *bv) {
     fic_sched_bind_async_native(p, NULL);
     return;
   }
-#ifdef FIC_BIND_HTTP
-  if (b->kind != FIC_BIND_HOST && b->kind != FIC_BIND_HTTP) { fic_sched_bind_async_native(p, b); return; }   /* WEB-http: same table */
-#else
-  if (b->kind != FIC_BIND_HOST) { fic_sched_bind_async_native(p, b); return; }
+#ifdef FIC_FILE_H
+  if (b->kind == FIC_BIND_FILE_DOWNLOAD) { fic_wf_download(b); return; }         /* WEB-file: at once, never answered */
 #endif
+  if (b->kind != FIC_BIND_HOST
+#ifdef FIC_BIND_HTTP
+      && b->kind != FIC_BIND_HTTP                                  /* WEB-http: same table */
+#endif
+#ifdef FIC_FILE_H
+      && b->kind != FIC_BIND_FILE_READ && b->kind != FIC_BIND_FILE_SELECT          /* WEB-file: same table */
+#endif
+     ) { fic_sched_bind_async_native(p, b); return; }
   for (i = 0; i < fic_wh_len && fic_wh[i].live; i++) {}            /* the lowest free slot */
   if (i == fic_wh_len) {
     if (fic_wh_len == fic_wh_cap) {
@@ -99,6 +117,9 @@ static void fic_wasm_bind_async(void *pv, void *bv) {
     fic_http_start((const char *)FIC_VEC(b->b.p)->data, (size_t)FIC_VEC(b->b.p)->len, fic_wh_token(i));
     return;
   }
+#endif
+#ifdef FIC_FILE_H
+  if (b->kind == FIC_BIND_FILE_READ || b->kind == FIC_BIND_FILE_SELECT) { fic_wf_start(b, fic_wh_token(i)); return; }   /* WEB-file */
 #endif
   fic_host_start(FIC_STR(b->a.p)->data, (size_t)FIC_STR(b->a.p)->len, FIC_STR(b->b.p)->data, (size_t)FIC_STR(b->b.p)->len, fic_wh_token(i));
 }
@@ -124,6 +145,9 @@ FIC_WASM_EXPORT("fic_wasm_complete") double fic_wasm_complete(int32_t token, int
   if (token <= 0 || i >= fic_wh_len || !fic_wh[i].live || fic_wh[i].gen != (uint16_t)((uint32_t)token >> 16)
 #ifdef FIC_BIND_HTTP
       || fic_wh_http(i)                                            /* WEB-http: answered by fic_wasm_http_done only */
+#endif
+#ifdef FIC_FILE_H
+      || fic_wh_file(i)                                            /* WEB-file: answered by fic_wasm_file_done only */
 #endif
      ) {
     fic_wh_n_ignored++;
@@ -157,6 +181,9 @@ FIC_WASM_EXPORT("fic_wasm_stop") int fic_wasm_stop(void) {
     fic_wasm_depth++;
     for (i = 0; i < fic_wh_len; i++) if (fic_wh[i].live) fic_wh_cancel_slot(i);
     while (fic_tm_len != 0) { fic_timer t = fic_tm_pop_at(0); FIC_RC_DROP(t.proc); if (t.task != NULL) FIC_RC_DROP(t.task); }
+#  ifdef FIC_FILE_H
+    fic_wf_clear();                                                /* WEB-file: the Files the program still has */
+#  endif
 #  ifdef FIC_STATS
     fprintf(stderr, "FIC_STATS host: started %u completed %u cancelled %u ignored %u\n",
             (unsigned)fic_wh_n_started, (unsigned)fic_wh_n_completed, (unsigned)fic_wh_n_cancelled, (unsigned)fic_wh_n_ignored);

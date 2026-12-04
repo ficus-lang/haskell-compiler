@@ -180,6 +180,7 @@ classOfName enums name _ =
     "elm/bytes:Bytes.Bytes" -> CRef
     _ | name `elem` VDom.vdomTypeNames -> CRef      -- DOM-a: declared with one constructor without fields: runtime/fic_vdom.h
     "elm/regex:Regex.Regex" -> CRef            -- declared with one constructor without fields: the compiled program (runtime/fic_regex.h)
+    "elm/file:File.File" -> CRef               -- WEB-file: declared with one constructor without fields: runtime/fic_file.h
     "author/project:FicOverlayRegex.Caps" -> CRef
     _ -> case Map.lookup name enums of { Just True -> CEnum; _ -> CRef }
 
