@@ -5,8 +5,11 @@ DIR holds a copy of elm-home-difftest/0.19.3 (it is written to). Checks: Ficus's
 program parses (node --check) when Ficus fills the cache first, when Elm does, and when they alternate; Ficus reads and
 writes artifacts-ficus.dat only; a damaged or short cache file ends in a rebuild or an error, not a hang (upstream f5406f6e,
 elm/compiler issue 2367). A primed name, x', is rejected as by Elm 0.19.3, in .elm and .fic, with Elm's report; f'a'
-stays a call."""
-import argparse, glob, hashlib, os, shutil, subprocess, sys, tempfile
+stays a call.
+
+A failing check prints "FAIL name" and, indented by four spaces, its reason and the time of every command it ran under the
+fixed timeout; the gate step prints those lines (the log file is deleted with the run directory)."""
+import argparse, glob, hashlib, os, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TIMEOUT = 60
@@ -28,6 +31,16 @@ x =
 """
 
 checks = fails = 0
+times = []      # the commands under TIMEOUT since the last check
+
+
+def timed(what, cmd, **kw):
+    """subprocess.run under TIMEOUT, its time recorded for the next check"""
+    t = time.monotonic()
+    try:
+        return subprocess.run(cmd, timeout=TIMEOUT, **kw)
+    finally:
+        times.append("%s %.1f s" % (what, time.monotonic() - t))
 
 
 def check(name, ok, detail=""):
@@ -35,7 +48,14 @@ def check(name, ok, detail=""):
     checks += 1
     if not ok:
         fails += 1
-    print("%s %s%s" % ("ok  " if ok else "FAIL", name, "" if ok else "\n" + detail[-2000:]))
+    print("%s %s" % ("ok  " if ok else "FAIL", name))
+    if not ok:
+        reason = detail[-2000:].strip() or "the condition of the check is false (no output)"
+        if times:
+            reason += "\ntimes (limit %d s each): %s" % (TIMEOUT, ", ".join(times))
+        print("\n".join("    " + l for l in reason.splitlines()))
+    del times[:]
+    sys.stdout.flush()
 
 
 def elm0193():
@@ -79,8 +99,8 @@ class Run:
         if os.path.exists(path):
             os.remove(path)
         try:
-            p = subprocess.run([compiler, "make", "src/A.elm", "--output=" + out], cwd=self.proj, env=env,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT)
+            p = timed("make", [compiler, "make", "src/A.elm", "--output=" + out], cwd=self.proj, env=env,
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         except subprocess.TimeoutExpired:
             return None, "time out after %d s" % TIMEOUT
         return p.returncode, p.stdout.decode("utf-8", "replace")
@@ -91,8 +111,12 @@ class Run:
             check(name, False, "exit %s\n%s" % (code, text))
             return None
         path = os.path.join(self.proj, "out.js")
-        p = subprocess.run(["node", "--check", path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT)
-        check(name, p.returncode == 0, p.stdout.decode("utf-8", "replace"))
+        try:
+            p = timed("node --check", ["node", "--check", path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except subprocess.TimeoutExpired:
+            check(name, False, "node --check: time out after %d s" % TIMEOUT)
+            return None
+        check(name, p.returncode == 0, "node --check: exit %d\n%s" % (p.returncode, p.stdout.decode("utf-8", "replace")))
         with open(path, "rb") as f:
             return f.read()
 
@@ -111,11 +135,15 @@ def order(r, label, compilers):
         before_elm, before_ficus = r.sums("artifacts.dat"), r.sums("artifacts-ficus.dat")
         outputs.append(r.good("%s: build %d (%s), node --check" % (label, i + 1, who), r.ficus if who == "ficus" else r.elm))
         if who == "ficus":
-            check("%s: build %d leaves Elm's artifacts.dat" % (label, i + 1), r.sums("artifacts.dat") == before_elm)
-            check("%s: build %d has artifacts-ficus.dat" % (label, i + 1), len(r.dats("artifacts-ficus.dat")) > 0)
+            check("%s: build %d leaves Elm's artifacts.dat" % (label, i + 1), r.sums("artifacts.dat") == before_elm,
+                  "an artifacts.dat was written, changed or removed")
+            check("%s: build %d has artifacts-ficus.dat" % (label, i + 1), len(r.dats("artifacts-ficus.dat")) > 0,
+                  "no artifacts-ficus.dat in ELM_HOME")
         else:
-            check("%s: build %d leaves artifacts-ficus.dat" % (label, i + 1), r.sums("artifacts-ficus.dat") == before_ficus)
-    check(label + ": every output equals the first", all(o is not None and o == outputs[0] for o in outputs))
+            check("%s: build %d leaves artifacts-ficus.dat" % (label, i + 1), r.sums("artifacts-ficus.dat") == before_ficus,
+                  "an artifacts-ficus.dat was written, changed or removed")
+    check(label + ": every output equals the first", all(o is not None and o == outputs[0] for o in outputs),
+          "output sizes (None: no output): %s" % [None if o is None else len(o) for o in outputs])
 
 
 def damage(r):
@@ -137,9 +165,9 @@ def damage(r):
             os.truncate(p, os.path.getsize(p) // 2 if size is None else size)
         r.clean()
         code, text = r.make(r.ficus)
-        check("damage: artifacts-ficus.dat cut to %s: rebuild, same output" % what,
-              bool(files) and code == 0 and open(os.path.join(r.proj, "out.js"), "rb").read() == first,
-              "exit %s\n%s" % (code, text))
+        same = code == 0 and open(os.path.join(r.proj, "out.js"), "rb").read() == first
+        check("damage: artifacts-ficus.dat cut to %s: rebuild, same output" % what, bool(files) and same,
+              "files cut %d, exit %s, output %s\n%s" % (len(files), code, "equal" if same else "not equal or missing", text))
 
     # the project's own cache files (upstream 2367): any end but a hang
     for name in ("B.elmi", "B.elmo", "d.dat", "i.dat", "o.dat"):
@@ -179,10 +207,10 @@ def primes(r):
             r.clean()
             env = dict(os.environ, ELM_HOME=r.home, FICUS_HOME=r.home)
             try:
-                p = subprocess.run([compiler, "make", os.path.relpath(path, r.proj), "--output=out.js", "--report=json"],
-                                   cwd=r.proj, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=TIMEOUT)
+                p = timed("make " + os.path.basename(path), [compiler, "make", os.path.relpath(path, r.proj), "--output=out.js",
+                          "--report=json"], cwd=r.proj, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             except subprocess.TimeoutExpired:
-                return None, "time out"
+                return None, "time out after %d s" % TIMEOUT
             finally:
                 os.remove(path)
             return p.returncode, p.stderr.decode("utf-8", "replace").replace("A.fic", "A.elm")

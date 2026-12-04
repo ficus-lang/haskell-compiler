@@ -91,6 +91,8 @@ TESTS = {
     "x2arrayportout": ("X2ArrayPortOut", "runner", {}, "elm", "E2 review X2: an outgoing Array"),
     "x3arrayportin": ("X3ArrayPortIn", "runner", {"FIC_PORTS_IN": os.path.join(S, "X3ArrayPortIn.in")}, "elm",
                       "E2 review X3: a record with an Array field, then a value that does not fit"),
+    "portimport": ("E3PortImport", "runner", {"FIC_PORTS_IN": os.path.join(S, "E3PortImport.in")}, "elm",
+                   "FIX-ports: ports defined in an imported module (Wire.Echo), exposed, qualified and as values"),
 }
 
 
@@ -124,6 +126,12 @@ def goldens(a, names):
     gen(tmp)
     proj = os.path.join(tmp, "ref"); os.makedirs(os.path.join(proj, "src"))
     shutil.copy(os.path.join(E3, "elm.json"), proj)
+    for d, _, files in os.walk(os.path.join(E3, "src")):          # the imported modules (src/<dir>/*.fic)
+        rel = os.path.relpath(d, os.path.join(E3, "src"))
+        if rel == ".": continue
+        os.makedirs(os.path.join(proj, "src", rel), exist_ok=True)
+        for f in files:
+            if f.endswith(".fic"): shutil.copy(os.path.join(d, f), os.path.join(proj, "src", rel, f[:-4] + ".elm"))
     bad, built = 0, {}
     for n in names:
         prog, mode, env, kind, _ = TESTS[n]

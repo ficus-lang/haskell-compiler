@@ -1,0 +1,21 @@
+module E3PortImport exposing (main)
+-- FIX-ports: ports defined in Wire.Echo and used here: exposed and qualified, applied and passed as values.
+
+import Wire.Echo as Echo exposing (Note, hear)
+
+
+type Msg
+    = Got Note
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Cmd.batch (Echo.start :: List.map Echo.shout [ "a", "b" ]) )
+        , update =
+            \(Got note) count ->
+                ( count + 1
+                , Cmd.batch [ Echo.say { note | n = note.n + count }, Echo.shout note.text ]
+                )
+        , subscriptions = \_ -> hear Got
+        }

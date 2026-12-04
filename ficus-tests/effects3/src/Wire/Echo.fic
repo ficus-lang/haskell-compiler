@@ -1,0 +1,20 @@
+port module Wire.Echo exposing (Note, hear, say, shout, start)
+-- FIX-ports: ports used from a module that imports them (and, `start`, from their own module). Imported by E3PortImport.
+
+
+type alias Note =
+    { text : String, n : Int }
+
+
+port say : Note -> Cmd msg
+
+
+port shout : String -> Cmd msg
+
+
+port hear : (Note -> msg) -> Sub msg
+
+
+start : Cmd msg
+start =
+    say { text = "start", n = 0 }
