@@ -1,0 +1,3 @@
+hear {"text":"x","n":10}
+hear {"n":20,"text":"y","extra":true}
+hear {"text":"z","n":30}

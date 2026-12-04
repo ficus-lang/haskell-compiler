@@ -1,0 +1,9 @@
+say: {"n":0,"text":"start"}
+shout: "b"
+shout: "a"
+say: {"n":10,"text":"x"}
+shout: "x"
+say: {"n":21,"text":"y"}
+shout: "y"
+say: {"n":32,"text":"z"}
+shout: "z"

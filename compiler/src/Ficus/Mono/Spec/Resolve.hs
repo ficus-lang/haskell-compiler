@@ -105,13 +105,9 @@ resolve se region e =
           case (Map.lookup home mgrs, Map.member cid tops) of
             (Just _, False) -> leafRef home
             _ -> foreignOrTop cid
-    Can.VarTopLevel h n ->
-      do  ports <- gets sPorts
-          case Map.lookup (moduleChars h ++ "." ++ N.toChars n) ports of
-            Just isOut -> portRef isOut (N.toChars n)
-            Nothing -> foreignOrTop (moduleChars h ++ "." ++ N.toChars n)
+    Can.VarTopLevel h n -> portOrGlobal h n
     Can.VarForeign h n ann | Selectors.isAttachedHome h -> selectorRef (N.toChars n) ann     -- (A5b) a bare attached function name
-    Can.VarForeign h n _ -> foreignOrTop (moduleChars h ++ "." ++ N.toChars n)
+    Can.VarForeign h n _ -> portOrGlobal h n
     Can.VarOperator _ h n _ -> foreignOrTop (moduleChars h ++ "." ++ N.toChars n)
     Can.Binop _ h n _ _ _ -> foreignOrTop (moduleChars h ++ "." ++ N.toChars n)
     Can.VarDebug _ n _ -> foreignOrTop ("elm/core:Debug." ++ N.toChars n)
@@ -147,6 +143,13 @@ resolve se region e =
               return (RKernel (leafKernelId home) (Key [ByClass (boxed c)]) 1)
         _ -> report ("internal: no type for the leaf of the effect manager " ++ home ++ " at " ++ regionText region) >> return RNone
     arrows t = case t of { Can.TLambda _ r -> 1 + arrows r; _ -> 0 :: Int }
+
+    -- a port has no definition of its own, in its own module or in a module that imports it (FIX-ports)
+    portOrGlobal h n =
+      do  ports <- gets sPorts
+          case Map.lookup (moduleChars h ++ "." ++ N.toChars n) ports of
+            Just isOut -> portRef isOut (N.toChars n)
+            Nothing -> foreignOrTop (moduleChars h ++ "." ++ N.toChars n)
 
     -- E2 step 7: a port is the leaf kernel of its manager, keyed by the payload type (`T -> Cmd msg`, `(T -> msg) -> Sub msg`)
     portRef isOut name =
