@@ -22,7 +22,12 @@ license-file: LICENSE
 
 -- DX0: the executable users type is `ficus` (the copies in bin/ stay elmfic<X>; nq/run.sh builds either name)
 executable ficus
-    ghc-options: -O2 -rtsopts -threaded "-with-rtsopts=-N -qg -A64m" -Wall -Werror
+    -- DEADLOCK-1: -ki256k, a 256 KB first stack chunk per thread. With GHC's 1 KB default, package module threads that
+    -- grow their stacks early (canonicalization through the first order Reporting.Result of T5-A1) while other module
+    -- threads first evaluate the same shared thunks ended in a blackhole cycle (`<<loop>>`, then "thread blocked
+    -- indefinitely in an MVar operation"): about 1 cold package build in 3 on ficus 4642379e..ecb0a8e9, 0 in 30 with
+    -- -ki64k and with -ki512k (ficus-tests/deadlock/run.sh)
+    ghc-options: -O2 -rtsopts -threaded "-with-rtsopts=-N -qg -A64m -ki256k" -Wall -Werror
         -- add -eventlog for (elm make src/Main.elm +RTS -l; threadscope elm.eventlog)
         -- https://www.oreilly.com/library/view/parallel-and-concurrent/9781449335939/
 
