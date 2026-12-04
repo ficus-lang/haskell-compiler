@@ -1,0 +1,303 @@
+module CountPage exposing (main)
+
+{-| The prime counter as a web page: type a limit, press Enter or the button, and watch the count
+come in. Build it with `ficus make src/CountPage.fic`, which writes `index.html` with the
+WebAssembly inside.
+
+The count runs on the page's only thread, so it is cut into slices of about a twentieth of a second
+(`Gourdon.Slices`); between two slices the browser draws the progress and takes a click on Cancel.
+Building the tables, before the first slice, is not cut.
+
+The layout and texts follow the JavaScript page, github.com/GordonBGood/gourdon-pi-webpage.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Browser
+import Gourdon.Count as Gourdon
+import Gourdon.Slices as Slices exposing (Slice)
+import Html exposing (Html)
+import Html.Attributes as Attributes
+import Html.Events as Events
+import Process
+import Task
+import Time
+import Word64 exposing (Word64)
+
+
+main : Program () Model Msg
+main =
+    Browser.element
+        { init = \_ -> ( init, Cmd.none )
+        , update = update
+        , view = view
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+
+-- MODEL
+
+
+type alias Model =
+    { input : String
+
+    -- the number of the latest count; messages of earlier ones, cancelled, are ignored
+    , count : Int
+    , state : State
+    }
+
+
+type State
+    = Waiting
+    | Refused
+    | Preparing Word64
+    | Running Run
+    | Finished Word64 Int Int
+    | Cancelled
+
+
+{-| A count under way: when it started, in milliseconds, and the percentage of the sieve range that
+is done. The work itself travels with the tasks and messages, so that the model never shares it.
+-}
+type alias Run =
+    { limit : Word64, started : Int, percent : Float }
+
+
+init : Model
+init =
+    { input = "1e12", count = 0, state = Waiting }
+
+
+
+-- UPDATE
+
+
+type Msg
+    = Typed String
+    | Pressed
+    | Began Int Word64 Time.Posix
+    | Sliced Int Slice
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Typed text ->
+            ( { model | input = text }, Cmd.none )
+
+        Pressed ->
+            if isBusy model.state then
+                ( { model | count = model.count + 1, state = Cancelled }, Cmd.none )
+
+            else
+                begin model
+
+        Began count limit time ->
+            if count /= model.count then
+                ( model, Cmd.none )
+
+            else
+                ( { model
+                    | state =
+                        Running { limit = limit, started = Time.posixToMillis time, percent = 0 }
+                  }
+                , next count (Slices.start (Gourdon.start limit))
+                )
+
+        Sliced count slice ->
+            case model.state of
+                Running run ->
+                    if count /= model.count then
+                        ( model, Cmd.none )
+
+                    else
+                        advance run slice model
+
+                _ ->
+                    ( model, Cmd.none )
+
+
+isBusy : State -> Bool
+isBusy state =
+    case state of
+        Preparing _ ->
+            True
+
+        Running _ ->
+            True
+
+        _ ->
+            False
+
+
+begin : Model -> ( Model, Cmd Msg )
+begin model =
+    case parseLimit model.input of
+        Just limit ->
+            let
+                count =
+                    model.count + 1
+            in
+            -- the pause lets the page show that it has started before the tables are built
+            ( { model | count = count, state = Preparing limit }
+            , Process.sleep 30
+                |> Task.andThen (\_ -> Time.now)
+                |> Task.perform (Began count limit)
+            )
+
+        Nothing ->
+            ( { model | state = Refused }, Cmd.none )
+
+
+{-| Show how far the count has come and run its next slice, or show the answer.
+-}
+advance : Run -> Slice -> Model -> ( Model, Cmd Msg )
+advance run slice model =
+    case slice.progress of
+        Gourdon.Counted total ->
+            ( { model | state = Finished run.limit total (slice.time - run.started) }, Cmd.none )
+
+        Gourdon.Counting job ->
+            ( { model | state = Running { run | percent = Gourdon.donePercent job } }
+            , next model.count slice
+            )
+
+
+next : Int -> Slice -> Cmd Msg
+next count slice =
+    Task.perform (Sliced count) (Slices.run slice)
+
+
+{-| A limit from 0 to 2^64 - 1, written as digits (commas and underscores are skipped) or in the
+form `3e15`.
+-}
+parseLimit : String -> Maybe Word64
+parseLimit text =
+    let
+        plain =
+            String.filter (\char -> char /= ',' && char /= '_' && char /= ' ') text
+    in
+    case String.split "e" (String.toLower plain) of
+        [ digits ] ->
+            parseDigits digits
+
+        [ digits, exponent ] ->
+            Maybe.map2 Tuple.pair (parseDigits digits) (String.toInt exponent)
+                |> Maybe.andThen (\( value, power ) -> timesPowerOfTen power value)
+
+        _ ->
+            Nothing
+
+
+parseDigits : String -> Maybe Word64
+parseDigits digits =
+    if String.all Char.isDigit digits then
+        Word64.fromString digits
+
+    else
+        Nothing
+
+
+timesPowerOfTen : Int -> Word64 -> Maybe Word64
+timesPowerOfTen power value =
+    if power < 0 then
+        Nothing
+
+    else if power == 0 || value == 0 then
+        Just value
+
+    else if value > Word64.maxValue // 10 then
+        Nothing
+
+    else
+        timesPowerOfTen (power - 1) (10 * value)
+
+
+
+-- VIEW
+
+
+view : Model -> Html Msg
+view model =
+    Html.main_
+        [ Attributes.style "font-family" "sans-serif"
+        , Attributes.style "max-width" "40rem"
+        , Attributes.style "margin" "2rem auto"
+        , Attributes.style "padding" "0 1rem"
+        ]
+        [ Html.h1 [] [ Html.text "Gourdon Prime Counting Function" ]
+        , Html.form [ Events.onSubmit Pressed ]
+            [ Html.label [ Attributes.for "limit" ] [ Html.text "Top counting limit value: " ]
+            , Html.input
+                [ Attributes.id "limit"
+                , Attributes.value model.input
+                , Attributes.size 24
+                , Attributes.disabled (isBusy model.state)
+                , Events.onInput Typed
+                ]
+                []
+            , Html.text " "
+            , Html.button [ Attributes.id "go", Attributes.type_ "submit" ]
+                [ Html.text (buttonText model.state) ]
+            ]
+        , Html.p [ Attributes.id "output" ] [ Html.text (outputText model.state) ]
+        , note
+            "The limit is a whole number from 0 to 18446744073709551615 (2^64 - 1), such as 1e12."
+        , note
+            "10^16 takes some seconds; each further power of ten about four to five times longer."
+        , note "The count runs in WebAssembly on a single thread, compiled from Ficus."
+        ]
+
+
+note : String -> Html msg
+note text =
+    Html.p [ Attributes.style "color" "#555" ] [ Html.text text ]
+
+
+buttonText : State -> String
+buttonText state =
+    if isBusy state then
+        "Cancel"
+
+    else
+        "Start counting"
+
+
+outputText : State -> String
+outputText state =
+    case state of
+        Waiting ->
+            "Waiting to start..."
+
+        Refused ->
+            "The limit must be a whole number from 0 to 18446744073709551615."
+
+        Preparing _ ->
+            "Preparing the tables..."
+
+        Running run ->
+            "Sieved " ++ percentText run.percent ++ "% of the range..."
+
+        Finished limit total milliseconds ->
+            "Found "
+                ++ String.fromInt total
+                ++ " primes up to "
+                ++ Word64.toString limit
+                ++ " in "
+                ++ String.fromInt milliseconds
+                ++ " milliseconds."
+
+        Cancelled ->
+            "Cancelled."
+
+
+{-| A percentage with one digit after the point.
+-}
+percentText : Float -> String
+percentText percent =
+    let
+        tenths =
+            floor (10 * percent)
+    in
+    String.fromInt (tenths // 10) ++ "." ++ String.fromInt (remainderBy 10 tenths)

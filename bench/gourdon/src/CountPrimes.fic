@@ -1,0 +1,69 @@
+module CountPrimes exposing (main)
+
+{-| `countprimes LIMIT` prints the number of primes up to LIMIT (0 to 2^64 - 1), by Gourdon's
+method; `countprimes -s LIMIT` counts them by the page-segmented sieve instead, and
+`countprimes -n N` prints the Nth prime (`-n 1` gives 2), also by the sieve.
+
+The counting is the faster of the two at every limit: even below 10^7 the sieve works through a
+whole page, so there is no limit below which it is worth switching.
+
+Ficus port of the prime counting and sieve of arithmoi (branch Gourdon-Counting-and-Sieving). MIT
+licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Cli
+import Console
+import Gourdon.Count as Gourdon
+import Sieve.Count as Count
+import Sieve.Nth as Nth
+import Task exposing (Task)
+import Word64 exposing (Word64)
+
+
+usage : String
+usage =
+    "usage: countprimes LIMIT      (primes up to LIMIT, 0 to 18446744073709551615)\n"
+        ++ "       countprimes -s LIMIT   (the same, by sieving)\n"
+        ++ "       countprimes -n N       (the Nth prime; N from 1)"
+
+
+run : List String -> Task String Int
+run arguments =
+    case answer arguments of
+        Just line ->
+            Console.printLine line |> Task.map (\_ -> 0)
+
+        Nothing ->
+            Task.fail usage
+
+
+{-| The line to print, or `Nothing` when the arguments are not understood.
+-}
+answer : List String -> Maybe String
+answer arguments =
+    case arguments of
+        [ "-n", text ] ->
+            String.toInt text
+                |> Maybe.andThen (Nth.nthPrime Count.defaultConfig)
+                |> Maybe.map Word64.toString
+
+        [ "-s", text ] ->
+            countWith (Count.countPrimesBetween Count.defaultConfig 0) text
+
+        [ text ] ->
+            countWith Gourdon.primeCount text
+
+        _ ->
+            Nothing
+
+
+countWith : (Word64 -> Int) -> String -> Maybe String
+countWith method text =
+    Word64.fromString text
+        |> Maybe.map (method >> String.fromInt)
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Cli.arguments |> Task.andThen run)

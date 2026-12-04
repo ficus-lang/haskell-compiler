@@ -1,0 +1,176 @@
+module Gourdon.Terms exposing (phi0, sigma)
+
+{-| The two terms of Gourdon's formula that need no sieving beyond the tables: Phi0 (the ordinary
+leaves) and Sigma.
+
+Ficus port of Math/NumberTheory/Primes/Counting/CountingImpl.hs.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise64
+import Gourdon.Bounds as Bounds exposing (Bounds)
+import Gourdon.Tables as Tables exposing (Tables)
+import Sieve.Counts as Counts
+import Sieve.Pattern as Pattern
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+
+-- PHI0
+
+
+{-| The first page of the sieve with only the pre-culled primes marked, and its word prefixes.
+`tiny phi(v, knownPrimes)` is a lookup in it, because the pattern repeats.
+-}
+type alias Wheel0 =
+    { words : Vector Word64
+    , prefixes : Vector Word32
+    , circle : Int
+    , hits : Int
+    }
+
+
+phi0 : Bounds -> Tables -> Int
+phi0 bounds tables =
+    let
+        count =
+            bounds.pageBytes // 8
+
+        words =
+            Pattern.fill tables.pattern 0 count (Vector.repeat count 0)
+
+        wheel =
+            { words = words
+            , prefixes =
+                Counts.syncWords 0 (30 * bounds.pageBytes) words (Vector.repeat (count + 1) 0)
+
+            -- the pattern repeats every `circle` odd numbers, each time with `hits` survivors
+            , circle = 15 * tables.pattern.period
+            , hits = 8 * List.product (List.map (\prime -> prime - 1) bounds.preCulled)
+            }
+    in
+    leaves bounds tables wheel 0 0
+
+
+{-| The sum of `mu(n) * phi(x // n, knownPrimes)` over the odd `n <= y` of the factor table. The sum
+may wrap around on the way; the final total of all terms is exact.
+-}
+leaves : Bounds -> Tables -> Wheel0 -> Int -> Int -> Int
+leaves bounds tables wheel i acc =
+    if i >= Vector.length tables.factors then
+        acc
+
+    else
+        let
+            factor =
+                Tables.factorAt i tables.factors
+        in
+        if factor <= 1 then
+            leaves bounds tables wheel (i + 1) acc
+
+        else
+            let
+                sign =
+                    2 * Bitwise64.and factor 1 - 1
+
+                phi =
+                    tinyPhi wheel (bounds.limit // Word64.fromInt (2 * i + 1))
+            in
+            leaves bounds tables wheel (i + 1) (acc - sign * phi)
+
+
+{-| The numbers up to `v` that no prime up to the last pre-culled one divides.
+-}
+tinyPhi : Wheel0 -> Word64 -> Int
+tinyPhi wheel v =
+    let
+        odd =
+            Word64.toInt (Word64.shiftRightBy 1 (v - 1))
+
+        rounds =
+            odd // wheel.circle
+    in
+    rounds * wheel.hits
+        + Counts.countAt 0 wheel.prefixes wheel.words (2 * (odd - rounds * wheel.circle) + 1)
+
+
+
+-- SIGMA
+
+
+{-| `sigma bounds tables reversePrimes`, where `reversePrimes` is the number of primes in
+`(y, sqrt x]`, counted while sieving.
+
+The largest products: `pi(sqrt x) <= 203280221`, so its square is below `2^56`; `pi(cbrt x)` is
+below 200000, so the cubic term is below `2^54`; `pi(y)` is below `10^7`.
+
+-}
+sigma : Bounds -> Tables -> Int -> Int
+sigma bounds tables reversePrimes =
+    let
+        k =
+            bounds.knownPrimes
+
+        a =
+            tables.piY
+
+        b =
+            tables.piCubeRootLimit
+
+        c =
+            tables.piSqrtLimitDivY
+
+        d =
+            tables.piLimitStar
+
+        e =
+            a + reversePrimes
+
+        polynomial =
+            (a - 1 + e * (e - 1) // 2 - a * (a - 1) // 2)
+                + ((a - b) * (a - b - 1) // 2)
+                + (a * (b - c - c * (c - 3) // 2 + d * (d - 3) // 2))
+                + (b * (b - 1) * (b + b - 1) // 6 - b - d * (d - 1) * (d + d - 1) // 6 + d)
+
+        quotient prime =
+            Bounds.limitDiv bounds prime
+
+        sum4 =
+            sumPrimes tables (\p -> Tables.piOf tables (quotient p // bounds.y)) (d - k) (c - k) 0
+
+        sum5 =
+            sumPrimes tables (\p -> Tables.piOf tables (quotient p // p)) (c - k) (b - k) 0
+
+        sum6 =
+            sumPrimes tables
+                (\p -> square (Tables.piOf tables (root (quotient p))))
+                (d - k)
+                (b - k)
+                0
+    in
+    polynomial + a * sum4 + sum5 - sum6
+
+
+square : Int -> Int
+square n =
+    n * n
+
+
+root : Int -> Int
+root n =
+    Word64.toInt (Wheel.integerSquareRoot (Word64.fromInt n))
+
+
+{-| The sum of `term prime` over the primes with index `i` to `end - 1`.
+-}
+sumPrimes : Tables -> (Int -> Int) -> Int -> Int -> Int -> Int
+sumPrimes tables term i end acc =
+    if i >= end then
+        acc
+
+    else
+        sumPrimes tables term (i + 1) end (acc + term (Tables.primeAt i tables.primes))

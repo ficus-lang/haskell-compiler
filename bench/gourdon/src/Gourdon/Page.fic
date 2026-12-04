@@ -1,0 +1,968 @@
+module Gourdon.Page exposing
+    ( Buffers
+    , Step(..)
+    , Totals
+    , Work
+    , advance
+    , newBuffers
+    , runPage
+    , stageNumber
+    , start
+    )
+
+{-| One page of the counting's sieve as a work item: the D, C, A and B terms whose query points lie
+in it. A page is computed with the values carried over from the pages below (the phi value of each
+base prime up to `limitStar`, and the running prime count) taken as ZERO; it returns, besides its
+sums, the factors by which those carried values must be multiplied. So pages can be computed in any
+order, and a merge in page order completes them (`Gourdon.Count`).
+
+Ficus port of the page work of `bigCountT` (`runTask`, `dLoopZ`, `bItem` and the loop bounds) of
+Math/NumberTheory/Primes/Counting/CountingImpl.hs. The original also cuts the expensive low pages
+into chunks of work units to balance its threads; here every task is a whole page, which can be
+done at once (`runPage`) or a few units at a time (`start`, `advance`).
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Gourdon.Bounds as Bounds exposing (Bounds)
+import Gourdon.Queries as Queries exposing (Counting(..), View)
+import Gourdon.Tables as Tables exposing (Tables)
+import Sieve.Counts as Counts
+import Sieve.Pattern as Pattern
+import Sieve.Segment as Segment
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+
+-- BUFFERS AND RESULTS
+
+
+{-| The memory a worker owns for its whole life: the page, its prefix counts, the block counts of
+the partial sieve, the index buffer of `Queries.muLoop`, and the window in which the B primes are
+sieved.
+-}
+type alias Buffers =
+    { page : Vector Word64
+    , prefixes : Vector Word32
+    , blocks : Vector Word16
+    , selected : Vector Int
+    , window : Vector Word64
+    }
+
+
+newBuffers : Bounds -> Buffers
+newBuffers bounds =
+    let
+        words =
+            bounds.pageBytes // 8
+    in
+    { page = Vector.repeat words 0
+    , prefixes = Vector.repeat (words + 1) 0
+    , blocks = Vector.repeat (words // 8) 0
+    , selected = Vector.repeat Queries.compactSize 0
+    , window = Vector.repeat (words + 8) 0
+    }
+
+
+{-| What a page adds up to with zero carried values. With `c` the carried phi values and `pi` the
+running prime count below the page: D is `dSum + sum (dFactors[b] * c[b])`, A - B + C is
+`restSum + restFactor * pi`; the page then adds `increments[b]` to `c[b]` and `survivors` to `pi`.
+-}
+type alias Totals =
+    { dSum : Int
+    , restSum : Int
+    , restFactor : Int
+    , survivors : Int
+    , reversePrimes : Int
+    , dFactors : Vector Int
+    , increments : Vector Int
+    }
+
+
+
+-- THE BOUNDS OF A PAGE
+
+
+{-| The page of the sieve at byte index `lowByte`: the values from `first` up to below `next`.
+`mps` is `x // first`, the largest `x // m` whose query is in this page or beyond.
+-}
+type alias PageBounds =
+    { lowByte : Int
+    , first : Int
+    , next : Int
+    , guardedNext : Int
+    , mps : Word64
+    , limitDivSplit : Int
+    , basePrimes : Int
+    , firstC2 : Int
+    , countC2 : Int
+    , firstA : Int
+    , countA : Int
+    }
+
+
+pageBounds : Bounds -> Tables -> Int -> PageBounds
+pageBounds bounds tables lowByte =
+    let
+        k =
+            bounds.knownPrimes
+
+        first =
+            30 * lowByte
+
+        next =
+            first + 30 * bounds.pageBytes
+
+        guardedFirst =
+            max first 1
+
+        mps =
+            bounds.limit // Word64.fromInt guardedFirst
+
+        maxPrime =
+            Word64.toInt (Wheel.integerSquareRoot mps)
+
+        split =
+            min next bounds.sqrtLimit
+
+        limitDivSplit =
+            Bounds.limitDiv bounds split
+
+        firstC2 =
+            max (max tables.piCubeRootLimitDivY tables.piSqrtY)
+                (max (Tables.piOf tables (root guardedFirst))
+                    (Tables.piOf tables (min (limitDivSplit // bounds.y) bounds.limitStar))
+                )
+                - k
+
+        firstA =
+            Tables.piOf tables
+                (max bounds.limitStar (min (limitDivSplit // split) bounds.cubeRootLimit))
+                - k
+    in
+    { lowByte = lowByte
+    , first = first
+    , next = next
+    , guardedNext = min next bounds.limitDivY
+    , mps = mps
+    , limitDivSplit = limitDivSplit
+    , basePrimes = Tables.piOf tables (root (min (next - 1) bounds.limitDivY)) - k
+    , firstC2 = firstC2
+    , countC2 = max 0 (Tables.piOf tables (min maxPrime bounds.limitStar) - k - firstC2)
+    , firstA = firstA
+    , countA =
+        if first <= bounds.sqrtLimit then
+            max 0 (Tables.piOf tables (min bounds.cubeRootLimit maxPrime) - k - firstA)
+
+        else
+            0
+    }
+
+
+root : Int -> Int
+root n =
+    Word64.toInt (Wheel.integerSquareRoot (Word64.fromInt n))
+
+
+{-| `min (mps // d) cap`. `mps` may be as large as `x`, so the quotient is compared as a `Word64`.
+-}
+mpsDiv : PageBounds -> Int -> Int -> Int
+mpsDiv page d cap =
+    Word64.toInt (min (page.mps // Word64.fromInt d) (Word64.fromInt cap))
+
+
+
+-- THE INDEX BOUNDS OF EVERY QUERY LOOP
+-- Each pair is the highest index and the lower end of a loop over factors or primes.
+
+
+{-| The largest cofactor of a D query of base prime `bp` in this page, and the end below which the
+queries belong to later pages or to other terms.
+-}
+dRange : Bounds -> PageBounds -> Int -> ( Int, Int )
+dRange bounds page bp =
+    let
+        quotient =
+            Bounds.limitDiv bounds bp
+    in
+    ( min (quotient // bp // bp) (mpsDiv page bp bounds.y)
+    , min (quotient // page.guardedNext) bounds.y
+    )
+
+
+{-| D1, base primes up to `sqrt y`: factor table indices, for `Queries.muLoop`.
+-}
+d1Indices : Bounds -> PageBounds -> Int -> ( Int, Int )
+d1Indices bounds page bp =
+    let
+        ( high, low ) =
+            dRange bounds page bp
+    in
+    ( Tables.oddIndex high, Tables.oddIndex (max low (bounds.y // bp)) )
+
+
+{-| D2, base primes above `sqrt y`: prime indices, for `Queries.pairLoop`.
+-}
+d2Indices : Bounds -> Tables -> PageBounds -> Int -> ( Int, Int )
+d2Indices bounds tables page bp =
+    let
+        ( high, low ) =
+            dRange bounds page bp
+    in
+    ( Tables.piOf tables high - bounds.knownPrimes - 1
+    , Tables.piOf tables (min (max low bp) high) - bounds.knownPrimes
+    )
+
+
+{-| C1: factor table indices. The third lower bound keeps the query points inside this page (needed
+once `y` exceeds the value range of a page, for x above about 2 * 10^17).
+-}
+c1Indices : Bounds -> PageBounds -> Int -> ( Int, Int )
+c1Indices bounds page bp =
+    let
+        quotient =
+            Bounds.limitDiv bounds bp
+    in
+    ( Tables.oddIndex (min (mpsDiv page bp bounds.y) (quotient // bp))
+    , Tables.oddIndex
+        (max (max (quotient // bp // bp) (bounds.y // bp)) (quotient // page.guardedNext))
+    )
+
+
+{-| C2: prime indices.
+-}
+c2Indices : Bounds -> Tables -> PageBounds -> Int -> ( Int, Int )
+c2Indices bounds tables page p1 =
+    let
+        quotient =
+            Bounds.limitDiv bounds p1
+
+        high =
+            min (mpsDiv page p1 bounds.y) (quotient // p1)
+
+        low =
+            min (max (max (page.limitDivSplit // p1) (quotient // p1 // p1)) p1) high
+
+        lowIndex =
+            min (Vector.length tables.pis - 1) (Tables.oddIndex low)
+    in
+    ( Tables.piOf tables high - bounds.knownPrimes - 1
+    , Tables.piAt lowIndex tables.pis - bounds.knownPrimes
+    )
+
+
+{-| The A queries of `p1` in this page: primes from index `high` down to `split` with weight 2, and
+from `after` down to `low` with weight 1.
+-}
+type alias ARange =
+    { quotient : Int, high : Int, split : Int, after : Int, low : Int }
+
+
+aRange : Bounds -> Tables -> PageBounds -> Int -> ARange
+aRange bounds tables page p1 =
+    let
+        k =
+            bounds.knownPrimes
+
+        quotient =
+            Bounds.limitDiv bounds p1
+
+        sqrtQuotient =
+            root quotient
+
+        top =
+            min sqrtQuotient (mpsDiv page p1 sqrtQuotient)
+
+        bottom =
+            min (page.limitDivSplit // p1) sqrtQuotient
+
+        high =
+            Tables.piOf tables top - k - 1
+
+        split =
+            Tables.piOf tables (max (max (quotient // bounds.y) bottom) p1) - k
+    in
+    { quotient = quotient
+    , high = high
+    , split = split
+    , after = min (split - 1) high
+    , low = Tables.piOf tables (max bottom p1) - k
+    }
+
+
+
+-- D: THE PARTIAL SIEVE
+
+
+{-| The state of the D loop over the base primes of a page. `phi` is the number of survivors of the
+page before the next base prime is culled.
+-}
+type alias Partial =
+    { page : Vector Word64
+    , prefixes : Vector Word32
+    , blocks : Vector Word16
+    , selected : Vector Int
+    , window : Vector Word64
+    , dFactors : Vector Int
+    , increments : Vector Int
+    , phi : Int
+    , sum : Int
+    }
+
+
+dLoop : Bounds -> Tables -> PageBounds -> Int -> Int -> Partial -> Partial
+dLoop bounds tables page i end partial =
+    if i >= end then
+        partial
+
+    else
+        dLoop bounds tables page (i + 1) end (dPrime bounds tables page i partial)
+
+
+{-| The queries of one base prime against the page as sieved so far, then its cull.
+-}
+dPrime : Bounds -> Tables -> PageBounds -> Int -> Partial -> Partial
+dPrime bounds tables page i partial =
+    let
+        bp =
+            Tables.primeAt i tables.primes
+
+        numerator =
+            bounds.limit // Word64.fromInt bp
+
+        view =
+            { counting = ByBlocks
+            , lowByte = page.lowByte
+            , prefixes = partial.prefixes
+            , words = partial.page
+            }
+    in
+    if bp <= bounds.sqrtY then
+        let
+            ( high, low ) =
+                d1Indices bounds page bp
+
+            ( sum, signs, selected ) =
+                Queries.muLoop numerator tables.factors view bp high low -i partial.selected
+        in
+        cullD bounds bp i page.next sum signs { partial | selected = selected } page
+
+    else
+        let
+            ( high, low ) =
+                d2Indices bounds tables page bp
+
+            sum =
+                Queries.pairLoop numerator tables.primes view high low -i 0
+        in
+        cullD bounds
+            bp
+            i
+            (Bounds.limitDiv bounds bp // bp)
+            sum
+            (max 0 (high - low + 1))
+            partial
+            page
+
+
+{-| Cull base prime number `i` (value `bp`) with counting, and sync the block prefixes as far as the
+next queries need them (`upTo`). `sum` and `factor` are the result of this prime's queries.
+-}
+cullD : Bounds -> Int -> Int -> Int -> Int -> Int -> Partial -> PageBounds -> Partial
+cullD bounds bp i upTo sum factor partial page =
+    let
+        ( culled, blocks, removed ) =
+            Segment.cullPrimeCounted bp
+                (Segment.spanAt page.lowByte 0 bounds.pageBytes)
+                partial.page
+                partial.blocks
+    in
+    { page = culled
+    , prefixes = Counts.syncBlocks page.lowByte upTo blocks partial.prefixes
+    , blocks = blocks
+    , selected = partial.selected
+    , window = partial.window
+    , dFactors = Vector.set i factor partial.dFactors
+    , increments = Vector.set i partial.phi partial.increments
+    , phi = partial.phi - removed
+    , sum = partial.sum + sum
+    }
+
+
+
+-- THE PAGE IN STAGES
+
+
+{-| A page under way. The stages follow each other in the order of the constructors; each goes
+through its units in order: the base primes (D, then those culled without counting), the base primes
+of C1, the primes of C2 and of A, and the windows of B.
+-}
+type Work
+    = Starting PageBounds Buffers
+    | Sieving PageBounds SieveStage Int Partial
+    | Querying PageBounds QueryStage Int Sieved Sums
+
+
+type SieveStage
+    = CountedCull
+    | PlainCull
+
+
+type QueryStage
+    = C1
+    | C2
+    | A
+    | B
+
+
+{-| What the sieve stages leave for the queries, and the buffers.
+-}
+type alias Sieved =
+    { page : Vector Word64
+    , prefixes : Vector Word32
+    , blocks : Vector Word16
+    , selected : Vector Int
+    , window : Vector Word64
+    , dSum : Int
+    , dFactors : Vector Int
+    , increments : Vector Int
+    , survivors : Int
+    }
+
+
+{-| The sums of the queries: C and A in `sum` and `factor`, B apart.
+-}
+type alias Sums =
+    { sum : Int, factor : Int, bSum : Int, bCount : Int }
+
+
+type Step
+    = Working Work
+    | Done Totals Buffers
+
+
+{-| Compute the page at byte index `lowByte`. `carriers` is the number of base primes up to
+`limitStar` (those that carry a phi value).
+-}
+runPage : Bounds -> Tables -> Int -> Int -> Buffers -> ( Totals, Buffers )
+runPage bounds tables carriers lowByte buffers =
+    finish bounds tables carriers (start bounds tables lowByte buffers)
+
+
+finish : Bounds -> Tables -> Int -> Work -> ( Totals, Buffers )
+finish bounds tables carriers work =
+    -- no stage has anywhere near this many units
+    case advance bounds tables carriers 0x7FFFFFFF work of
+        Working rest ->
+            finish bounds tables carriers rest
+
+        Done totals buffers ->
+            ( totals, buffers )
+
+
+{-| A number for each stage, from 0 to 6. The units of one stage cost about the same, those of
+different stages do not.
+-}
+stageNumber : Work -> Int
+stageNumber work =
+    case work of
+        Starting _ _ ->
+            6
+
+        Sieving _ CountedCull _ _ ->
+            0
+
+        Sieving _ PlainCull _ _ ->
+            1
+
+        Querying _ C1 _ _ _ ->
+            2
+
+        Querying _ C2 _ _ _ ->
+            3
+
+        Querying _ A _ _ _ ->
+            4
+
+        Querying _ B _ _ _ ->
+            5
+
+
+{-| Take the buffers for the page at byte index `lowByte`; the first `advance` fills it.
+
+The record is kept whole here. Taken apart at once, the compiler would only borrow it, the caller
+would still hold it while the page is worked on, and every buffer would be copied once a page.
+-}
+start : Bounds -> Tables -> Int -> Buffers -> Work
+start bounds tables lowByte buffers =
+    Starting (pageBounds bounds tables lowByte) buffers
+
+
+{-| Fill the page with the pattern and count it, ready for the first base prime.
+-}
+fill : Bounds -> Tables -> Int -> PageBounds -> Buffers -> Partial
+fill bounds tables carriers here { page, prefixes, blocks, selected, window } =
+    countPage here
+        (min here.basePrimes carriers)
+        { page = Pattern.fill tables.pattern here.lowByte (bounds.pageBytes // 8) page
+        , prefixes = prefixes
+        , blocks = blocks
+        , selected = selected
+        , window = window
+        , dFactors = Vector.repeat (max 1 carriers) 0
+        , increments = Vector.repeat (max 1 carriers) 0
+        , phi = 0
+        , sum = 0
+        }
+
+
+{-| Do at most `units` units (at least one) of the stage the page is in.
+-}
+advance : Bounds -> Tables -> Int -> Int -> Work -> Step
+advance bounds tables carriers units work =
+    case work of
+        Starting page buffers ->
+            Working (Sieving page CountedCull 0 (fill bounds tables carriers page buffers))
+
+        Sieving page CountedCull next partial ->
+            let
+                counted =
+                    min page.basePrimes carriers
+
+                end =
+                    min counted (next + max 1 units)
+
+                done =
+                    dLoop bounds tables page next end partial
+            in
+            if end < counted then
+                Working (Sieving page CountedCull end done)
+
+            else
+                Working (Sieving page PlainCull counted done)
+
+        Sieving page PlainCull next partial ->
+            let
+                end =
+                    min page.basePrimes (next + max 1 units)
+
+                -- the base primes that carry no phi are culled without counting
+                culled =
+                    Segment.cullPrimes tables.primes
+                        next
+                        end
+                        (Segment.spanAt page.lowByte 0 bounds.pageBytes)
+                        partial.page
+            in
+            if end < page.basePrimes then
+                Working (Sieving page PlainCull end { partial | page = culled })
+
+            else
+                Working (startQueries tables carriers page { partial | page = culled })
+
+        Querying page stage next sieved sums ->
+            query bounds tables page stage next (max 1 units) sieved sums
+
+
+{-| The sieve is complete: record the phi values that the base primes without counted queries
+add, and sync the prefix counts.
+-}
+startQueries : Tables -> Int -> PageBounds -> Partial -> Work
+startQueries tables carriers page partial =
+    let
+        increments =
+            setRange page.basePrimes carriers partial.phi partial.increments
+
+        prefixes =
+            Counts.syncWords page.lowByte page.next partial.page partial.prefixes
+    in
+    Querying page
+        C1
+        tables.piCubeRootLimitDivY
+        { page = partial.page
+        , prefixes = prefixes
+        , blocks = partial.blocks
+        , selected = partial.selected
+        , window = partial.window
+        , dSum = partial.sum
+        , dFactors = partial.dFactors
+        , increments = increments
+        , survivors = Counts.survivorsOfPage prefixes
+        }
+        { sum = 0, factor = 0, bSum = 0, bCount = 0 }
+
+
+query :
+    Bounds
+    -> Tables
+    -> PageBounds
+    -> QueryStage
+    -> Int
+    -> Int
+    -> Sieved
+    -> Sums
+    -> Step
+query bounds tables page stage next units sieved sums =
+    let
+        view =
+            { counting = ByWords
+            , lowByte = page.lowByte
+            , prefixes = sieved.prefixes
+            , words = sieved.page
+            }
+    in
+    case stage of
+        C1 ->
+            let
+                end =
+                    min tables.piSqrtY (next + units)
+
+                ( sum, factor, selected ) =
+                    c1Loop bounds tables page view next end sums.sum sums.factor sieved.selected
+
+                reached =
+                    { sums | sum = sum, factor = factor }
+            in
+            if end < tables.piSqrtY then
+                Working (Querying page C1 end { sieved | selected = selected } reached)
+
+            else
+                Working (Querying page C2 0 { sieved | selected = selected } reached)
+
+        C2 ->
+            let
+                end =
+                    min page.countC2 (next + units)
+
+                ( sum, factor ) =
+                    c2Loop bounds tables page view next end sums.sum sums.factor
+
+                reached =
+                    { sums | sum = sum, factor = factor }
+            in
+            if end < page.countC2 then
+                Working (Querying page C2 end sieved reached)
+
+            else
+                Working (Querying page A 0 sieved reached)
+
+        A ->
+            let
+                end =
+                    min page.countA (next + units)
+
+                ( sum, factor ) =
+                    aItems bounds tables page view next end sums.sum sums.factor
+
+                reached =
+                    { sums | sum = sum, factor = factor }
+            in
+            if end < page.countA then
+                Working (Querying page A end sieved reached)
+
+            else
+                Working (Querying page B (bLow bounds page) sieved reached)
+
+        B ->
+            let
+                high =
+                    bHigh bounds page
+
+                ( above, ( bSum, bCount ), window ) =
+                    bWindows bounds tables view next high units sums.bSum sums.bCount sieved.window
+            in
+            if above < high then
+                Working
+                    (Querying page
+                        B
+                        above
+                        { sieved | window = window }
+                        { sums | bSum = bSum, bCount = bCount }
+                    )
+
+            else
+                pageDone { sieved | window = window } { sums | bSum = bSum, bCount = bCount }
+
+
+pageDone : Sieved -> Sums -> Step
+pageDone sieved sums =
+    Done
+        { dSum = sieved.dSum
+        , restSum = sums.sum - sums.bSum
+        , restFactor = sums.factor - sums.bCount
+        , survivors = sieved.survivors
+        , reversePrimes = sums.bCount
+        , dFactors = sieved.dFactors
+        , increments = sieved.increments
+        }
+        { page = sieved.page
+        , prefixes = sieved.prefixes
+        , blocks = sieved.blocks
+        , selected = sieved.selected
+        , window = sieved.window
+        }
+
+
+{-| Ready the block counts for the D loop over the first `counted` base primes. `phi` is the number
+of survivors of the page; with nothing to count, it is read off the page alone.
+-}
+countPage : PageBounds -> Int -> Partial -> Partial
+countPage page counted partial =
+    if counted <= 0 then
+        { partial | phi = Counts.countUnset partial.page }
+
+    else
+        let
+            ( blocks, total ) =
+                Counts.countBlocks partial.page partial.blocks
+        in
+        { partial
+            | blocks = blocks
+            , prefixes = Counts.syncBlocks page.lowByte page.next blocks partial.prefixes
+            , phi = total
+        }
+
+
+setRange : Int -> Int -> Int -> Vector Int -> Vector Int
+setRange i end value values =
+    if i >= end then
+        values
+
+    else
+        setRange (i + 1) end value (Vector.set i value values)
+
+
+
+-- C AND A
+
+
+{-| C1: base primes up to `sqrt y`, from prime number `number` (counting 2 as 1) up to `end`.
+-}
+c1Loop :
+    Bounds
+    -> Tables
+    -> PageBounds
+    -> View
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Int
+    -> ( Int, Int, Vector Int )
+c1Loop bounds tables page view number end acc factor selected =
+    if number >= end then
+        ( acc, factor, selected )
+
+    else
+        let
+            i =
+                number - bounds.knownPrimes
+
+            bp =
+                Tables.primeAt i tables.primes
+
+            ( high, low ) =
+                c1Indices bounds page bp
+
+            ( sum, signs, filled ) =
+                Queries.muLoop (bounds.limit // Word64.fromInt bp)
+                    tables.factors
+                    view
+                    bp
+                    high
+                    low
+                    (1 - i - bounds.knownPrimes)
+                    selected
+        in
+        c1Loop bounds tables page view (number + 1) end (acc + sum) (factor + signs) filled
+
+
+{-| C2: prime pairs.
+-}
+c2Loop : Bounds -> Tables -> PageBounds -> View -> Int -> Int -> Int -> Int -> ( Int, Int )
+c2Loop bounds tables page view item end acc factor =
+    if item >= end then
+        ( acc, factor )
+
+    else
+        let
+            i =
+                page.firstC2 + item
+
+            p1 =
+                Tables.primeAt i tables.primes
+
+            ( high, low ) =
+                c2Indices bounds tables page p1
+
+            sum =
+                Queries.pairLoop (bounds.limit // Word64.fromInt p1)
+                    tables.primes
+                    view
+                    high
+                    low
+                    (1 - i - bounds.knownPrimes)
+                    0
+        in
+        c2Loop bounds
+            tables
+            page
+            view
+            (item + 1)
+            end
+            (acc + sum)
+            (factor + max 0 (high - low + 1))
+
+
+{-| A: the pages up to `sqrt x` hold all of its queries. The factor is the sum of the weights.
+-}
+aItems : Bounds -> Tables -> PageBounds -> View -> Int -> Int -> Int -> Int -> ( Int, Int )
+aItems bounds tables page view item end acc factor =
+    if item >= end then
+        ( acc, factor )
+
+    else
+        let
+            p1 =
+                Tables.primeAt (page.firstA + item) tables.primes
+
+            range =
+                aRange bounds tables page p1
+
+            twice =
+                Queries.aLoop tables.primes view range.quotient 2 0 range.high range.split acc
+
+            once =
+                Queries.aLoop tables.primes view range.quotient 1 0 range.after range.low twice
+
+            weights =
+                2 * max 0 (range.high - range.split + 1) + max 0 (range.after - range.low + 1)
+        in
+        aItems bounds tables page view (item + 1) end once (factor + weights)
+
+
+
+-- B: THE PRIMES FROM y TO sqrt x WHOSE POINTS ARE IN THE PAGE
+
+
+{-| For every prime `p` in `(y, sqrt x]` with `x // p` in the page: the sum of the survivor counts
+at `x // p`, and how many there are. The primes are those of `(bLow, bHigh]`, sieved in windows of
+at most about a page.
+-}
+bLow : Bounds -> PageBounds -> Int
+bLow bounds page =
+    max bounds.y (Bounds.limitDiv bounds page.next)
+
+
+bHigh : Bounds -> PageBounds -> Int
+bHigh bounds page =
+    if page.first == 0 then
+        bounds.sqrtLimit
+
+    else
+        min bounds.sqrtLimit (Bounds.limitDiv bounds page.first)
+
+
+{-| Do up to `windows` windows of the B primes above `above`; the result starts with the new
+`above`.
+-}
+bWindows :
+    Bounds
+    -> Tables
+    -> View
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Word64
+    -> ( Int, ( Int, Int ), Vector Word64 )
+bWindows bounds tables view above upTo windows sum count window =
+    if above >= upTo || windows <= 0 then
+        ( above, ( sum, count ), window )
+
+    else
+        let
+            end =
+                min upTo (above + 30 * (bounds.pageBytes + 56))
+
+            lowByte =
+                (above + 1) // 30
+
+            words =
+                (end // 30 - lowByte + 8) // 8
+
+            sieved =
+                Segment.cullPrimes tables.primes
+                    0
+                    (Tables.piOf tables (root end) - bounds.knownPrimes)
+                    (Segment.spanAt lowByte 0 (8 * words))
+                    (Pattern.fill tables.pattern lowByte words window)
+
+            ( newSum, newCount ) =
+                bWords bounds view lowByte above end sieved 0 words sum count
+        in
+        bWindows bounds tables view end upTo (windows - 1) newSum newCount sieved
+
+
+bWords :
+    Bounds
+    -> View
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Word64
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> ( Int, Int )
+bWords bounds view lowByte above upTo window j end sum count =
+    if j >= end then
+        ( sum, count )
+
+    else
+        let
+            survivors =
+                Word64.complement (Maybe.withDefault 0 (Vector.get j window))
+
+            ( newSum, newCount ) =
+                bBits bounds view (30 * (lowByte + 8 * j)) above upTo survivors sum count
+        in
+        bWords bounds view lowByte above upTo window (j + 1) end newSum newCount
+
+
+{-| The primes of one window word whose bit 0 stands for the numbers from `base` on.
+-}
+bBits : Bounds -> View -> Int -> Int -> Int -> Word64 -> Int -> Int -> ( Int, Int )
+bBits bounds view base above upTo survivors sum count =
+    if survivors == 0 then
+        ( sum, count )
+
+    else
+        let
+            bit =
+                Word64.countTrailingZeros survivors
+
+            prime =
+                base + 30 * (bit // 8) + Wheel.residue (remainderBy 8 bit)
+
+            rest =
+                Word64.and survivors (survivors - 1)
+        in
+        if prime > above && prime <= upTo then
+            bBits bounds view base above upTo rest
+                (sum + countAtWords view (Bounds.limitDiv bounds prime))
+                (count + 1)
+
+        else
+            bBits bounds view base above upTo rest sum count
+
+
+countAtWords : View -> Int -> Int
+countAtWords view value =
+    Counts.countAt view.lowByte view.prefixes view.words value

@@ -1,0 +1,145 @@
+module Gourdon.Slices exposing (Slice, run, start)
+
+{-| A count run in slices of a set time, for a program that must stay responsive: each slice is a
+task that pauses, so that the host can draw and take input, and then advances the count until the
+time is up.
+
+A slice is made of chunks, calls of `Gourdon.Count.advance` of a few milliseconds each, with the
+clock read after each one. The number of units in a chunk is found by trial: doubled while chunks
+are short and halved while they are long. Within a stage the units get cheaper, so what suits the
+end of a stage is far too much for the start of the same stage in the next page; the size of the
+first chunk is therefore kept for each kind of stage, apart from the size reached later.
+
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Gourdon.Count as Gourdon
+import Process
+import Task exposing (Task)
+import Time
+import Vector exposing (Vector)
+
+
+{-| Where a count stands after a slice: what remains or the answer, the time in milliseconds at the
+end of the slice, and the chunk sizes found so far.
+-}
+type alias Slice =
+    { progress : Gourdon.Progress, time : Int, pace : Pace }
+
+
+{-| The stage of the last chunk, the units for its next one, and by stage number the units for the
+first chunk of a stage.
+-}
+type alias Pace =
+    { stage : Int, units : Int, openings : Vector Int }
+
+
+{-| The time after which a slice stops starting chunks, in milliseconds.
+-}
+sliceTime : Int
+sliceTime =
+    50
+
+
+{-| No stage has more units in a page than are worth doing in one chunk beyond this.
+-}
+mostUnits : Int
+mostUnits =
+    4096
+
+
+{-| A count before its first slice.
+-}
+start : Gourdon.Progress -> Slice
+start progress =
+    { progress = progress
+    , time = 0
+    , pace = { stage = -1, units = 1, openings = Vector.repeat 8 1 }
+    }
+
+
+{-| Pause, then advance the count for one slice.
+-}
+run : Slice -> Task x Slice
+run slice =
+    Process.sleep 1
+        |> Task.andThen (\_ -> clock)
+        |> Task.andThen (\now -> chunks (now + sliceTime) { slice | time = now })
+
+
+clock : Task x Int
+clock =
+    Task.map Time.posixToMillis Time.now
+
+
+{-| Run chunks until the count is done or the time reaches `deadline`.
+-}
+chunks : Int -> Slice -> Task x Slice
+chunks deadline slice =
+    case slice.progress of
+        Gourdon.Counted _ ->
+            Task.succeed slice
+
+        Gourdon.Counting job ->
+            if slice.time >= deadline then
+                Task.succeed slice
+
+            else
+                let
+                    stage =
+                        Gourdon.stageNumber job
+
+                    opening =
+                        stage /= slice.pace.stage
+
+                    units =
+                        if opening then
+                            Maybe.withDefault 1 (Vector.get stage slice.pace.openings)
+
+                        else
+                            slice.pace.units
+
+                    progress =
+                        Gourdon.advance units job
+                in
+                clock
+                    |> Task.andThen
+                        (\now ->
+                            let
+                                resized =
+                                    resize (now - slice.time) units
+                            in
+                            chunks deadline
+                                { progress = progress
+                                , time = now
+                                , pace = paced stage opening resized slice.pace
+                                }
+                        )
+
+
+paced : Int -> Bool -> Int -> Pace -> Pace
+paced stage opening units pace =
+    { stage = stage
+    , units = units
+    , openings =
+        if opening then
+            Vector.set stage units pace.openings
+
+        else
+            pace.openings
+    }
+
+
+{-| The units for the next chunk of a stage, after one of `units` took `elapsed` milliseconds.
+-}
+resize : Int -> Int -> Int
+resize elapsed units =
+    if elapsed <= 2 then
+        min mostUnits (2 * units)
+
+    else if elapsed >= 8 then
+        max 1 (units // 2)
+
+    else
+        units

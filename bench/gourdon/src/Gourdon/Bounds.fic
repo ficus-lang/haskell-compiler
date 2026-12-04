@@ -1,0 +1,129 @@
+module Gourdon.Bounds exposing (Bounds, defaultAlpha, limitDiv, make)
+
+{-| The numbers that follow from the counting limit `x` and the tuning factor alpha: the split
+points of Gourdon's formula and the sizes of the sieve.
+
+Ficus port of the derived constants of Math/NumberTheory/Primes/Counting/CountingImpl.hs.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Sieve.Wheel as Wheel
+import Word64 exposing (Word64)
+
+
+{-| `limit` is x. `y` is alpha times the cube root of x, held between `cubeRootLimit + 2` (and 64)
+and the square root of x. `limitStar` is the largest base prime that carries a phi value from page
+to page. The D and C terms need the sieve up to `x // y`: `sieveBytes` in all, in pages of
+`pageBytes`. `preCulled` are the primes held in the pattern; `knownPrimes` is the number of primes
+up to the last of them (2, 3, 5 and those).
+-}
+type alias Bounds =
+    { limit : Word64
+    , sqrtLimit : Int
+    , cubeRootLimit : Int
+    , y : Int
+    , sqrtY : Int
+    , limitDivY : Int
+    , sqrtLimitDivY : Int
+    , limitStar : Int
+    , sieveBytes : Int
+    , pageBytes : Int
+    , preCulled : List Int
+    , knownPrimes : Int
+    }
+
+
+{-| The bounds for `limit`, which must be at least 49.
+
+No product here leaves 64 bits: `sqrtLimit < 2^32`, `cubeRootLimit < 2642246`, and `y` is at most
+alpha (below 40) times that, so `y * y < 2^54`. `x // y` is below `x^(2/3)`, under `2^43`.
+
+-}
+make : Float -> Word64 -> Bounds
+make alpha limit =
+    let
+        sqrtLimit =
+            Word64.toInt (Wheel.integerSquareRoot limit)
+
+        cubeRootLimit =
+            Word64.toInt (Wheel.integerCubeRoot limit)
+
+        y =
+            min sqrtLimit
+                (max (truncate (alpha * toFloat cubeRootLimit)) (max (cubeRootLimit + 2) 64))
+
+        limitDivY =
+            Word64.toInt (limit // Word64.fromInt y)
+
+        maxSieveBits =
+            Wheel.wheelIndex limitDivY + 512
+
+        sieveBytes =
+            (maxSieveBits - remainderBy 512 maxSieveBits) // 8
+
+        pageBytes =
+            min Wheel.pageBytes sieveBytes
+
+        preCulled =
+            preCullFor limit pageBytes 1 [ 7, 11, 13, 17, 19 ]
+    in
+    { limit = limit
+    , sqrtLimit = sqrtLimit
+    , cubeRootLimit = cubeRootLimit
+    , y = y
+    , sqrtY = integerSquareRoot y
+    , limitDivY = limitDivY
+    , sqrtLimitDivY = integerSquareRoot limitDivY
+    , limitStar = max (integerSquareRoot sqrtLimit) (limitDivY // y)
+    , sieveBytes = sieveBytes
+    , pageBytes = pageBytes
+    , preCulled = preCulled
+    , knownPrimes = List.length preCulled + 3
+    }
+
+
+integerSquareRoot : Int -> Int
+integerSquareRoot n =
+    Word64.toInt (Wheel.integerSquareRoot (Word64.fromInt n))
+
+
+{-| The primes to put in the pattern: while their square is not above the limit and their product
+(the pattern's period) fits in a page.
+-}
+preCullFor : Word64 -> Int -> Int -> List Int -> List Int
+preCullFor limit pageBytes product candidates =
+    case candidates of
+        prime :: rest ->
+            if Word64.fromInt (prime * prime) <= limit && product * prime <= pageBytes then
+                prime :: preCullFor limit pageBytes (product * prime) rest
+
+            else
+                []
+
+        [] ->
+            []
+
+
+{-| `x // d` as an `Int`, for `d >= 7` (so that it fits).
+-}
+limitDiv : Bounds -> Int -> Int
+limitDiv bounds d =
+    Word64.toInt (bounds.limit // Word64.fromInt d)
+
+
+{-| The default tuning factor: a cubic in `ln x`, fitted to tuned points of the Haskell original
+(about 5 at 10^12, 14 at 10^16, 33 at 2^64); constant up to 10^12.
+-}
+defaultAlpha : Word64 -> Float
+defaultAlpha limit =
+    if limit <= 1000000000000 then
+        4.82536
+
+    else
+        let
+            -- halved first, because `Word64.toInt` of 2^63 and above is negative
+            ln =
+                logBase e (2 * toFloat (Word64.toInt (Word64.shiftRightBy 1 limit)))
+        in
+        -285.25017727 + ln * (26.13202015 + ln * (-0.79414795 + ln * 0.00826392))

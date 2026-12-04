@@ -1,0 +1,49 @@
+module M exposing (main)
+
+import Cli
+import Console
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+
+
+orAt : Int -> Word64 -> Vector Word64 -> Vector Word64
+orAt ci m page =
+    Vector.update (ci // 8) (\w -> Word64.or w (Word64.shiftLeftBy (8 * modBy 8 ci) m)) page
+
+
+stride : Int -> Int -> Int -> Word64 -> Vector Word64 -> Vector Word64
+stride ci bp sz m page =
+    if ci >= sz then
+        page
+
+    else
+        stride (ci + bp) bp sz m (orAt ci m page)
+
+
+reps : Int -> Int -> Vector Word64 -> Vector Word64
+reps n bp page =
+    if n <= 0 then
+        page
+
+    else
+        reps (n - 1) bp (stride (n * 3 + 1) bp 524288 (Word64.fromInt 4) page)
+
+
+popAll : Vector Word64 -> Int
+popAll page =
+    Vector.foldl (\w acc -> acc + Word64.popCount w) 0 page
+
+
+run : Task String Int
+run =
+    let
+        page : Vector Word64
+        page = Vector.repeat 65536 (Word64.fromInt 0)
+        p2 = reps 2000 7 page
+    in
+    Console.printLine (String.fromInt (popAll p2)) |> Task.map (\_ -> 0)
+
+main : Cli.Program
+main =
+    Cli.program identity run
