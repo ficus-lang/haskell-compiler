@@ -10,7 +10,7 @@ module Ficus.Mono.Spec.Main
 
 
 import Control.Monad (when)
-import Control.Monad.State.Strict (execState, get, gets, modify', put)
+import Control.Monad.State.Strict (evalState, execState, get, gets, modify', put)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -28,14 +28,13 @@ import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concTypeNames)
 import Ficus.Mono.Marks (Marks)
-import qualified Ficus.Mono.Marks as Marks
 import qualified Ficus.Mono.Derived as Derived
 import Ficus.Mono.Modules
-import Type.Dump (Ctx(..), canonVars, defIdOf, defKeyOf, moduleChars)
+import Type.Dump (Ctx(..), canonVars, kindList, defIdOf, defKeyOf, moduleChars)
 import Type.Readout
 
 import Ficus.Mono.Spec.Base (CKey(..), Src(..), S(..), SM, report, freshId, defNameChars)
-import Ficus.Mono.Spec.Keys (requestRoot, requestRootKey, ordered)
+import Ficus.Mono.Spec.Keys (requestRoot, requestRootKey, keyForM, ordered)
 import Ficus.Mono.Spec.Externs (externDeclErrors)
 import Ficus.Mono.Spec.Expr (drain)
 import Ficus.Mono.Spec.Phases (workerPhase, managerPhase)
@@ -75,17 +74,18 @@ specialize modules marks =
             Just t | TCon h n _ <- dealiasT t -> VDom.isStaticViewType (moduleChars h) (N.toChars (T.nameToName n))
             _ -> False
         dealiasT t = case t of { TAlias _ _ _ real -> dealiasT real; _ -> t }
-        -- its `msg` is free: a reference class; a marked one (`==` on a type holding `msg`) is keyed by the exact type `ref`,
-        -- as keyForM keys a variable without a type
-        mainKey =
+        -- FIX-main14: the variables of `main` (the `msg` of a static view or of a Program whose messages nothing makes) are free,
+        -- so any instance will do: Elm's defaults, `number` is Int, every other variable as keyForM keys one without a type
+        mainKeyM =
           case Map.lookup (defKeyOf d) (_defs (_typed (mmCtx m))) of
-            Just t | staticView ->
-              Key [ if Set.null (Marks.marksOf marks mainId i) then ByClass CRef else ByType (TyCon "ref" []) | (_, i) <- canonVars t ]
-            _ -> Key []
+            Just t ->
+              keyForM mainId t (Map.fromList [ (v, TyCon "elm/core:Basics.Int" []) | (v, i) <- canonVars t, take 1 (drop i (kindList t)) == ["number"] ])
+            Nothing -> return (Key [])
+        mainKey = evalState mainKeyM start
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
         -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Ficus.Mono.CliProgram) before those phases
-        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> unfoldWrapperMain r0 >>= \plan -> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase mainId >> substBrowser r0 cap >> substWrapper plan >> managerPhase mainId >> return r0) start
+        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> unfoldWrapperMain r0 >>= \plan -> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase r0 >> substBrowser r0 cap >> substWrapper plan >> managerPhase r0 >> return r0) start
         root = Map.lookup (CKey mainId Nothing mainKey) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
