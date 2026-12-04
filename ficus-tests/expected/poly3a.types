@@ -187,27 +187,27 @@ def boxes :: String    [186:1-186:6]   id: author/project:Poly3a.boxes   sig: St
             194:55-194:71 VarForeign :: Float -> String   callee: elm/core:String.fromFloat
             194:72-194:78 Access :: Float
               194:72-194:73 VarLocal :: { name : String, size : Float }   callee: author/project:Poly3a.r@191:9   use: gen
-def chase :: List a -> a1 -> b    [55:1-55:6]   id: author/project:Poly3a.chase   sig: List v0 -> v1 -> v2   kinds: v0:any,v1:any,v2:any   group: author/project:Poly3a.chase rec inferred
-  55:7-55:9 PVar xs :: List a
-  55:10-55:11 PVar y :: a1
+def chase :: List c -> a -> b    [55:1-55:6]   id: author/project:Poly3a.chase   sig: List v0 -> v1 -> v2   kinds: v0:any,v1:any,v2:any   group: author/project:Poly3a.chase rec inferred
+  55:7-55:9 PVar xs :: List c
+  55:10-55:11 PVar y :: a
   56:5-61:25 Case :: b
-    56:10-56:12 VarLocal :: List a
-    57:9-57:11 PList :: List a
+    56:10-56:12 VarLocal :: List c
+    57:9-57:11 PList :: List c
     58:13-58:19 Call :: b
-      58:13-58:17 VarTopLevel :: a1 -> b   callee: author/project:Poly3a.stop   use: rec   sig#: 1f734da6   subst: v0 := <<author/project:Poly3a.chase|v1>>, v1 := <<author/project:Poly3a.chase|v2>>
-      58:18-58:19 VarLocal :: a1
-    60:9-60:18 PCons :: List a
-      60:9-60:10 PAnything :: a
-      60:14-60:18 PVar rest :: List a
+      58:13-58:17 VarTopLevel :: a -> b   callee: author/project:Poly3a.stop   use: rec   sig#: 1f734da6   subst: v0 := <<author/project:Poly3a.chase|v1>>, v1 := <<author/project:Poly3a.chase|v2>>
+      58:18-58:19 VarLocal :: a
+    60:9-60:18 PCons :: List c
+      60:9-60:10 PAnything :: c
+      60:14-60:18 PVar rest :: List c
     61:13-61:25 Call :: b
-      61:13-61:18 VarTopLevel :: List a -> a1 -> b   callee: author/project:Poly3a.chase   use: rec   sig#: 481958f1   subst: v0 := <<author/project:Poly3a.chase|v0>>, v1 := <<author/project:Poly3a.chase|v1>>, v2 := <<author/project:Poly3a.chase|v2>>
-      61:19-61:23 VarLocal :: List a
-      61:24-61:25 VarLocal :: a1
+      61:13-61:18 VarTopLevel :: List c -> a -> b   callee: author/project:Poly3a.chase   use: rec   sig#: 481958f1   subst: v0 := <<author/project:Poly3a.chase|v0>>, v1 := <<author/project:Poly3a.chase|v1>>, v2 := <<author/project:Poly3a.chase|v2>>
+      61:19-61:23 VarLocal :: List c
+      61:24-61:25 VarLocal :: a
 def stop :: a -> b    [64:1-64:5]   id: author/project:Poly3a.stop   sig: v0 -> v1   kinds: v0:any,v1:any   group: author/project:Poly3a.chase rec inferred
   64:6-64:7 PVar z :: a
   65:5-65:15 Call :: b
-    65:5-65:10 VarTopLevel :: List ref -> a -> b   <= List a1 -> a -> b   callee: author/project:Poly3a.chase   use: rec   sig#: 481958f1   subst: v0 := ref, v1 := <<author/project:Poly3a.stop|v0>>, v2 := <<author/project:Poly3a.stop|v1>>
-    65:11-65:13 List :: List ref   <= List a1
+    65:5-65:10 VarTopLevel :: List ref -> a -> b   <= List c -> a -> b   callee: author/project:Poly3a.chase   use: rec   sig#: 481958f1   subst: v0 := ref, v1 := <<author/project:Poly3a.stop|v0>>, v2 := <<author/project:Poly3a.stop|v1>>
+    65:11-65:13 List :: List ref   <= List c
     65:14-65:15 VarLocal :: a
 def guarded :: String    [118:1-118:8]   id: author/project:Poly3a.guarded   sig: String   kinds:    group: author/project:Poly3a.guarded nonrec ann
   119:5-123:18 If :: String
@@ -217,7 +217,7 @@ def guarded :: String    [118:1-118:8]   id: author/project:Poly3a.guarded   sig
         119:14-119:16 List :: List ref   <= List a
       119:19-119:20 Int :: Int
     120:9-120:32 Call :: String
-      120:9-120:14 VarTopLevel :: List Int -> String -> String   <= List number -> String -> String   callee: author/project:Poly3a.chase   use: gen   instance: a2 := Int (defaulted), a3 := String, b := String   sig#: 481958f1   subst: v0 := Int, v1 := String, v2 := String
+      120:9-120:14 VarTopLevel :: List Int -> String -> String   <= List number -> String -> String   callee: author/project:Poly3a.chase   use: gen   instance: a2 := String, b := String, c := Int (defaulted)   sig#: 481958f1   subst: v0 := Int, v1 := String, v2 := String
       120:15-120:26 List :: List Int   <= List number
         120:17-120:18 Int :: Int   <= number
         120:20-120:21 Int :: Int   <= number

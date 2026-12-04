@@ -19,27 +19,27 @@ def wrap :: a -> List a    [36:1-36:5]   id: author/project:Rec.wrap   sig: v0 -
   36:6-36:7 PVar x :: a
   37:5-37:10 List :: List a
     37:7-37:8 VarLocal :: a
-def chase :: List a -> a1 -> b    [70:1-70:6]   id: author/project:Rec.chase   sig: List v0 -> v1 -> v2   kinds: v0:any,v1:any,v2:any   group: author/project:Rec.chase rec inferred
-  70:7-70:9 PVar xs :: List a
-  70:10-70:11 PVar y :: a1
+def chase :: List c -> a -> b    [70:1-70:6]   id: author/project:Rec.chase   sig: List v0 -> v1 -> v2   kinds: v0:any,v1:any,v2:any   group: author/project:Rec.chase rec inferred
+  70:7-70:9 PVar xs :: List c
+  70:10-70:11 PVar y :: a
   71:5-76:25 Case :: b
-    71:10-71:12 VarLocal :: List a
-    72:9-72:11 PList :: List a
+    71:10-71:12 VarLocal :: List c
+    72:9-72:11 PList :: List c
     73:13-73:19 Call :: b
-      73:13-73:17 VarTopLevel :: a1 -> b   callee: author/project:Rec.stop   use: rec   sig#: 1f734da6   subst: v0 := <<author/project:Rec.chase|v1>>, v1 := <<author/project:Rec.chase|v2>>
-      73:18-73:19 VarLocal :: a1
-    75:9-75:18 PCons :: List a
-      75:9-75:10 PAnything :: a
-      75:14-75:18 PVar rest :: List a
+      73:13-73:17 VarTopLevel :: a -> b   callee: author/project:Rec.stop   use: rec   sig#: 1f734da6   subst: v0 := <<author/project:Rec.chase|v1>>, v1 := <<author/project:Rec.chase|v2>>
+      73:18-73:19 VarLocal :: a
+    75:9-75:18 PCons :: List c
+      75:9-75:10 PAnything :: c
+      75:14-75:18 PVar rest :: List c
     76:13-76:25 Call :: b
-      76:13-76:18 VarTopLevel :: List a -> a1 -> b   callee: author/project:Rec.chase   use: rec   sig#: 481958f1   subst: v0 := <<author/project:Rec.chase|v0>>, v1 := <<author/project:Rec.chase|v1>>, v2 := <<author/project:Rec.chase|v2>>
-      76:19-76:23 VarLocal :: List a
-      76:24-76:25 VarLocal :: a1
+      76:13-76:18 VarTopLevel :: List c -> a -> b   callee: author/project:Rec.chase   use: rec   sig#: 481958f1   subst: v0 := <<author/project:Rec.chase|v0>>, v1 := <<author/project:Rec.chase|v1>>, v2 := <<author/project:Rec.chase|v2>>
+      76:19-76:23 VarLocal :: List c
+      76:24-76:25 VarLocal :: a
 def stop :: a -> b    [79:1-79:5]   id: author/project:Rec.stop   sig: v0 -> v1   kinds: v0:any,v1:any   group: author/project:Rec.chase rec inferred
   79:6-79:7 PVar z :: a
   80:5-80:15 Call :: b
-    80:5-80:10 VarTopLevel :: List ref -> a -> b   <= List a1 -> a -> b   callee: author/project:Rec.chase   use: rec   sig#: 481958f1   subst: v0 := ref, v1 := <<author/project:Rec.stop|v0>>, v2 := <<author/project:Rec.stop|v1>>
-    80:11-80:13 List :: List ref   <= List a1
+    80:5-80:10 VarTopLevel :: List ref -> a -> b   <= List c -> a -> b   callee: author/project:Rec.chase   use: rec   sig#: 481958f1   subst: v0 := ref, v1 := <<author/project:Rec.stop|v0>>, v2 := <<author/project:Rec.stop|v1>>
+    80:11-80:13 List :: List ref   <= List c
     80:14-80:15 VarLocal :: a
 def evens :: List a -> List a    [5:1-5:6]   id: author/project:Rec.evens   sig: List v0 -> List v0   kinds: v0:any   group: author/project:Rec.evens rec inferred
   5:7-5:9 PVar xs :: List a
