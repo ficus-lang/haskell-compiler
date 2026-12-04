@@ -417,7 +417,7 @@ verifyDep writer (Env key stuff cache manager _ _) depsMVar solution pkg details
               maybeCache <-
                 if typedOutput
                   then return Nothing
-                  else File.readBytes dArtifactCache (R.package cache pkg vsn </> "artifacts.dat")
+                  else File.readBytes dArtifactCache (artifactsPath cache pkg vsn)
               case maybeCache of
                 Nothing ->
                   build writer key cache typed depsMVar pkg details fingerprint Set.empty
@@ -456,6 +456,13 @@ type Fingerprint =
 
 
 -- BUILD
+
+
+-- Ficus (CACHE-1): the compiled package, in a file of Ficus's own. The package cache is shared with Elm (sources, docs.json,
+-- registry.dat); Elm's artifacts.dat is neither read nor written, so that nothing Ficus compiles reaches an Elm build.
+artifactsPath :: R.PackageCache -> Pkg.Name -> V.Version -> FilePath
+artifactsPath cache pkg vsn =
+  R.package cache pkg vsn </> "artifacts-ficus.dat"
 
 
 build :: File.Writer R.PACKAGES -> Reporting.DKey -> R.PackageCache -> Maybe R.Stuff -> MVar (Map.Map Pkg.Name (Fork.SafeMVar Dep)) -> Pkg.Name -> Solver.Details -> Fingerprint -> Set.Set Fingerprint -> IO Dep
@@ -521,7 +528,7 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
 
                                 Just results ->
                                   let
-                                    path = R.package cache pkg vsn </> "artifacts.dat"
+                                    path = artifactsPath cache pkg vsn
                                     ifaces = gatherInterfaces exposedDict results
                                     objects = gatherObjects results
                                     artifacts = Artifacts ifaces objects

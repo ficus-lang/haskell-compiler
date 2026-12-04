@@ -1,3 +1,4 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
 # G30: the runtime text of ports and flags (runtime/fic_ports_fic.h: raw vectors zero copy for every kind; fic_ports_api.h comment)
+counter    html  CACHE-1: the merge base lexes the virtual-dom kernel tags with the prime of a name and writes unterminated strings ('a0,); this branch's HTML parses

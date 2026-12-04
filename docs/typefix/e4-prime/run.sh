@@ -1,6 +1,4 @@
 #!/bin/bash
-# E4 prime test: expects `result: ((97,10,65),(39,(1,2)))` from the Ficus compiler to C (tools/ficc-exe.sh)
-# and the same numbers from `elm make` with node for the f'a' part (0.19.3 rejects x', so that part is Ficus only).
-here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../../../.." && pwd)
-FICUS_ELM=${FICUS_ELM:-$(ls -v "$root"/bin/elmfict* | tail -1)} "$root/tools/ficc-exe.sh" "$here/Main.elm" -o /tmp/e4-prime.exe && /tmp/e4-prime.exe
+# E4 prime, withdrawn (CACHE-1, rev 383): the primed names of Main.elm are rejected, as by Elm 0.19.3. Tested by the gate
+# step `cache` (ficus-tests/cache/run.py).
+echo "e4-prime: withdrawn, see ficus-tests/cache/run.py"

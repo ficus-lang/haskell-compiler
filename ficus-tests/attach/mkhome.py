@@ -61,7 +61,7 @@ def make(dest):
     shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(os.path.join(pk, "elm"))
     for name in ("core", "json"):
-        shutil.copytree(os.path.join(SRC, "elm", name), os.path.join(pk, "elm", name), ignore=shutil.ignore_patterns("artifacts.dat"), copy_function=clone)
+        shutil.copytree(os.path.join(SRC, "elm", name), os.path.join(pk, "elm", name), ignore=shutil.ignore_patterns("artifacts.dat", "artifacts-ficus.dat"), copy_function=clone)
     count, entries = read_registry(os.path.join(SRC, "registry.dat"))
     entries = [e for e in entries if (e[0], e[1]) in {(b"elm", b"core"), (b"elm", b"json")}]
     count = len(entries)

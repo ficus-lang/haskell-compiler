@@ -96,10 +96,11 @@ step rcfaults; python3 $R/ficus-tests/rccheck_faults.py --elm $B --elm-home $H >
 step rcfaults-big; python3 $R/ficus-tests/rccheck_faults.py --elm $B --elm-home $H --only vec,fbip,reuse,evo,parse --sample 0.02 --seed 1 > $G/faults2.txt 2>&1; tail -2 $G/faults2.txt     # expected: 0 missed
 step rcgate-san; python3 $R/ficus-tests/rc_gate.py --elm $B --elm-home $H --san > $G/rcgate.txt 2>&1; tail -3 $G/rcgate.txt
 step suite;    python3 targets/run_all.py --san > $G/suite.txt 2>&1; tail -4 $G/suite.txt     # expected: PASS
-step typed;    python3 $R/ficus-tests/typed_check.py --elm $B --safe $SAFE --elm-home $(fresh tc) --out $S/tcout --jobs 2 corpus/pkgs-sample corpus/apps > $G/typed.txt 2>&1; tail -3 $G/typed.txt     # expected: 568/12/1
+step typed;    python3 $R/ficus-tests/typed_check.py --elm $B --safe $SAFE --elm-home $(fresh tc) --out $S/tcout --jobs 2 corpus/pkgs-sample corpus/apps > $G/typed.txt 2>&1; tail -3 $G/typed.txt     # expected: 568/13 (CACHE-2: 568 SAME, 13 BOTH_REJECT_SAME; the-sett/salix-aws-spec was the one VERDICT_DIFF while the recorder-off run read Elm's artifacts.dat of mdgriffith/elm-markup 3.0.1; with artifacts-ficus.dat both runs build it from source and D15 rejects it, docs/KNOWN-REJECTS.md)
 step lib-rcsan; $R/ficus-tests/libsuite.sh rcsan $B $(fresh lib) $S/libw --compare results/baseline.json > $G/lib.txt 2>&1; tail -4 $G/lib.txt     # expected: no REGRESSION
 step elmdiff;  python3 elmdiff/elmdiff.py --a ./bin/elm0193 --b $B --pkgs corpus/pkgs-sample --apps corpus/apps --out $S/elmdiff80 --elm-home $(fresh ed) --timeout 120 > $G/elmdiff.txt 2>&1; tail -4 $G/elmdiff.txt     # expected: 1160 SAME + 15 apps
 # G53: the summary (the totals the steps above only show as the tail of their files)
+step cache;    python3 $R/ficus-tests/cache/run.py --elm $B --elm-home $(fresh ca) > $G/cache.txt 2>&1; tail -1 $G/cache.txt     # CACHE-1: the package cache shared with Elm (JavaScript of a virtual-dom program parses in either order; Ficus's own artifacts-ficus.dat; short cache files do not hang; primed names rejected as by Elm) (expected: 0 fail)
 step summary
 # GATES-speed: a step that did not run in this run (a subset) has no result file: skipped, not a failure
 [ ! -f $G/elmdiff.txt ] && echo "elmdiff: not run" || awk -F'|' '/^\| [A-Z_]+ \| [0-9]+ \|$/{ if ($2 == " SAME ") s+=$3; else d+=$3 } END{printf "elmdiff: %d SAME, %d DIFF (packages and apps)\n", s, d}' $G/elmdiff.txt
