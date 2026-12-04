@@ -169,6 +169,16 @@ linkFlags =
   [ "-Wl,--stack-first", "-Wl,-z,stack-size=" ++ show stackSize, "-Wl,--max-memory=4294967296" ]
 
 
+-- | WEB-size: what the link drops from a release module. wasi-libc and compiler-rt are shipped with DWARF, which wasm-ld copies
+-- into the output (more than half of a small page). A reactor (a page's module, or a host's) loses the function names too; a
+-- WASI command keeps them, for wasmtime's backtraces and for profiles. --debug keeps everything. The code is the same either way.
+stripFlags :: Bool -> Bool -> [String]
+stripFlags debug reactor
+  | debug = []
+  | reactor = ["-Wl,--strip-all"]
+  | otherwise = ["-Wl,--strip-debug"]
+
+
 -- | compile and link `cFile` into the WASI command `out`; `objects` and `extra` as in Native.compile. Left = the report
 -- W2: an `out` NAME.mjs is a reactor: the unit of WasmReactor.glueText beside the C, linked to NAME.wasm with -mexec-model=reactor,
 -- and the shim written to NAME.mjs (`moduleName`: the main module, for `Elm.<Module>.init`)
@@ -181,7 +191,7 @@ compile debug moduleName cFile out objects extra =
           | WasmReactor.isReactorOutput out ->
               do  let glue = FP.replaceExtension cFile "reactor.c"
                       wasmOut = WasmReactor.wasmPathFor out
-                      args = wasmFlags sysroot debug ++ ["-mexec-model=reactor"] ++ linkFlags ++ [glue] ++ objects ++ ["-o", wasmOut] ++ extra ++ ["-lm"]
+                      args = wasmFlags sysroot debug ++ ["-mexec-model=reactor"] ++ linkFlags ++ stripFlags debug True ++ [glue] ++ objects ++ ["-o", wasmOut] ++ extra ++ ["-lm"]
                   loop <- WasmReactor.hasLoop cFile
                   writeFile glue (WasmReactor.glueText cFile loop)
                   -- WASM-yield: the drain of the program's scheduler stops on a budget (WasmYield; the C file is the reactor's own)
@@ -193,7 +203,7 @@ compile debug moduleName cFile out objects extra =
                     Left problem -> return (Left problem)
                     Right () -> Right <$> writeFile out (WasmReactor.shimText wasmOut moduleName)
           | otherwise ->
-              do  let args = wasmFlags sysroot debug ++ linkFlags ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
+              do  let args = wasmFlags sysroot debug ++ linkFlags ++ stripFlags debug False ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)
                   runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ out ++ ".")
 
