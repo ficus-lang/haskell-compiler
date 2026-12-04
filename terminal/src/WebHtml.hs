@@ -32,6 +32,7 @@ module WebHtml
 -- program as the global `app` (Elm's `var app`: its ports), set once init's promise resolves.
 
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Char8 as BS8
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import System.IO.Unsafe (unsafePerformIO)
 import qualified System.Info
@@ -159,7 +160,7 @@ writePage html moduleName mjs embedded =
           do  shim <- BS.readFile mjs
               wasm <- BS.readFile (WasmReactor.wasmPathFor mjs)
               return $
-                B.byteString shim
+                B.byteString (compactShim shim)
                 <> "\nconst ficWasmText = \"" <> base64 wasm <> "\";\n"
                 <> "try {\n"
                 <> "  const ficWasmChars = atob(ficWasmText), ficWasmBytes = new Uint8Array(ficWasmChars.length);\n"
@@ -173,6 +174,22 @@ writePage html moduleName mjs embedded =
               <> "  globalThis.app = await init({ node: document.getElementById(\"elm\") });\n"
               <> "}\n"
       B.writeFile html (sandwich moduleName body)
+
+
+-- | WEB-size: the shim as the embedded page carries it, without comment lines, blank lines and indentation. The code lines and
+-- their breaks stay, so JavaScript's semicolon insertion is unchanged. The text is left as it is when a code line could open
+-- something that spans lines: an odd number of backticks, an unclosed block comment, or a final backslash. NAME.mjs keeps all.
+compactShim :: BS.ByteString -> BS.ByteString
+compactShim text
+  | any mayContinue code = text
+  | otherwise = BS8.unlines code
+  where
+    code = filter isCode (map (BS8.dropWhile (\c -> c == ' ' || c == '\t')) (BS8.lines text))
+    isCode line = not (BS.null line || "//" `BS.isPrefixOf` line)
+    mayContinue line =
+      odd (BS8.count '`' line)
+      || ("/*" `BS.isInfixOf` line && not ("*/" `BS.isInfixOf` line))
+      || "\\" `BS.isSuffixOf` line
 
 
 -- | Elm's page (Generate.Html.sandwich) around a module script
