@@ -18,17 +18,20 @@ that needs more memory than any machine has when built with `--no-rc`.
     node --experimental-websocket web/check.mjs index.html 1e12=37607912018
 
 Needs the wasi-sdk (`WASI_SDK_PATH`). `web/check.mjs` drives the page in headless Chrome: answers,
-progress, Cancel and refused inputs. The count runs in steps of whole sieve pages
-(`Gourdon.Count.step`) on the page's thread. 10^16 takes 9.2 s in Chrome; its first page alone
-takes about 4 s, during which the page does not respond (9 s of 27 s natively at 10^17). Cutting
-that page into smaller steps, or running the count in a web worker, is not done.
+the longest time the page is frozen (under 100 ms), Cancel (under 200 ms) and refused inputs.
+
+The count runs on the page's thread in slices of about 50 ms (`Gourdon.Slices`), each made of
+chunks of work inside a sieve page (`Gourdon.Count.advance`). At 10^16 the page is never frozen
+for more than 80 ms and takes about 9 percent longer than when run in whole pages. Building the
+tables is not sliced: it is the longest freeze at 10^17 (about 160 to 220 ms).
 
 ## Modules
 
     CountPrimes          the command line
     CountPage            the web page
     Gourdon.Count        pi(x) = A - B + C + D + Phi0 + Sigma: the page loop and the ordered merge
-    Gourdon.Page         one page as a work item: D, C, A and B with zero carried values
+    Gourdon.Slices       a count run in timed slices, for a program that must stay responsive
+    Gourdon.Page         one page as a work item (D, C, A, B), whole or a few units at a time
     Gourdon.Queries      the query loops
     Gourdon.Terms        Phi0 and Sigma
     Gourdon.Tables       factor table, prime counts and primes up to y

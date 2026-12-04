@@ -4,7 +4,9 @@
 //
 // The page is the one `ficus make src/CountPage.fic` writes (WebAssembly inside, so it loads from a
 // file). For each limit: the time the page reports, the number of progress texts seen, and the
-// longest time the page's thread was busy. Needs Node 21 or later and Google Chrome (or CHROME).
+// longest time the page's thread was busy, which must stay under 100 ms (GAPS=1 lists the long
+// ones). Cancel, tried at several points of a count of 10^17, must answer within 200 ms.
+// Needs Node 21 or later and Google Chrome (or CHROME).
 // Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
 
 import { spawn } from "node:child_process";
@@ -89,11 +91,18 @@ const enter = (limit) => evaluate(`(async () => {
   window.observer = new MutationObserver(() => window.texts.push(shown.textContent));
   window.observer.observe(shown, { subtree: true, childList: true, characterData: true });
   window.longest = 0;
+  window.where = "";
+  window.gaps = [];
   let previous = performance.now();
   clearInterval(window.watch);
   window.watch = setInterval(() => {
     const now = performance.now();
-    window.longest = Math.max(window.longest, now - previous);
+    const text = shown.textContent;
+    if (now - previous > window.longest) {
+      window.longest = now - previous;
+      window.where = text;
+    }
+    if (now - previous > 90) window.gaps.push(Math.round(now - previous) + " " + text);
     previous = now;
   }, 10);
   box.form.requestSubmit();
@@ -109,20 +118,27 @@ for (const one of cases) {
   const [limit, answer] = one.split("=");
   await enter(limit);
   const text = await until((now) => now.startsWith("Found"), 600);
-  const [seen, longest] = await evaluate(`[window.texts.length, Math.round(window.longest)]`);
-  check(limit, text.startsWith(`Found ${answer} primes`),
-    `${text} (${seen} texts, thread busy ${longest} ms at most)`);
+  const [seen, longest, where, gaps] = await evaluate(
+    `[window.texts.length, Math.round(window.longest), window.where, window.gaps]`);
+  check(limit, text.startsWith(`Found ${answer} primes`) && longest < 100,
+    `${text} (${seen} texts, thread busy ${longest} ms at most, then showing "${where}")`);
+  if (process.env.GAPS && gaps.length) console.log("     " + gaps.join("\n     "));
 }
 
-await enter("1e17");
-await until((text) => text.startsWith("Sieved"), 60);
-await pause(500);
-const before = Date.now();
-await evaluate(`document.getElementById("go").click()`);
-await until((text) => text === "Cancelled.", 30);
-const answered = Date.now() - before;
-await pause(1000);
-check("cancel", await output() === "Cancelled.", `answered in ${answered} ms and stayed cancelled`);
+// Cancel at several points of a long count, the first while the tables are being built
+for (const after of [0, 300, 1500, 6000, 12000]) {
+  await enter("1e17");
+  await until((text) => text.startsWith(after ? "Sieved" : "Preparing"), 60);
+  await pause(after);
+  const before = Date.now();
+  await evaluate(`document.getElementById("go").click()`);
+  await until((text) => text === "Cancelled.", 30);
+  const answered = Date.now() - before;
+  const shown = await output();
+  await pause(300);
+  check(`cancel after ${after} ms`, answered < 200 && await output() === "Cancelled.",
+    `answered in ${answered} ms, from "${shown}", and stayed cancelled`);
+}
 
 await enter("99");
 const again = await until((text) => text.startsWith("Found"), 30);
