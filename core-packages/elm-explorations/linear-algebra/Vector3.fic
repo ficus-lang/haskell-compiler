@@ -1,0 +1,234 @@
+module Math.Vector3 exposing
+    ( Vec3
+    , add
+    , cross
+    , direction
+    , distance
+    , distanceSquared
+    , dot
+    , fromRecord
+    , getX
+    , getY
+    , getZ
+    , i
+    , j
+    , k
+    , length
+    , lengthSquared
+    , negate
+    , normalize
+    , scale
+    , setX
+    , setY
+    , setZ
+    , sub
+    , toRecord
+    , vec3
+    )
+
+{-| Three dimensional vectors, with the API of elm-explorations/linear-algebra 1.0.3, without kernel code.
+
+Each function does the arithmetic of its `_MJS_v3*` function in the same order, so the Float results are the same bit for bit.
+A vector is a constructor of 3 Floats: in a build to C that is one heap object with the numbers unboxed.
+
+@docs Vec3, add, cross, direction, distance, distanceSquared, dot, fromRecord, getX, getY, getZ, i, j, k, length, lengthSquared, negate, normalize, scale, setX, setY, setZ, sub, toRecord, vec3
+
+-}
+
+
+{-| Three dimensional vector type
+-}
+type Vec3
+    = Vec3 Float Float Float
+
+
+{-| Creates a new vector with the given values.
+-}
+vec3 : Float -> Float -> Float -> Vec3
+vec3 =
+    Vec3
+
+
+{-| A unit vector.
+-}
+i : Vec3
+i =
+    Vec3 1 0 0
+
+
+{-| A unit vector.
+-}
+j : Vec3
+j =
+    Vec3 0 1 0
+
+
+{-| A unit vector.
+-}
+k : Vec3
+k =
+    Vec3 0 0 1
+
+
+{-| Extract the x component.
+-}
+getX : Vec3 -> Float
+getX (Vec3 x _ _) =
+    x
+
+
+{-| Extract the y component.
+-}
+getY : Vec3 -> Float
+getY (Vec3 _ y _) =
+    y
+
+
+{-| Extract the z component.
+-}
+getZ : Vec3 -> Float
+getZ (Vec3 _ _ z) =
+    z
+
+
+{-| A new vector with the x component replaced.
+-}
+setX : Float -> Vec3 -> Vec3
+setX x (Vec3 _ ay az) =
+    Vec3 x ay az
+
+
+{-| A new vector with the y component replaced.
+-}
+setY : Float -> Vec3 -> Vec3
+setY y (Vec3 ax _ az) =
+    Vec3 ax y az
+
+
+{-| A new vector with the z component replaced.
+-}
+setZ : Float -> Vec3 -> Vec3
+setZ z (Vec3 ax ay _) =
+    Vec3 ax ay z
+
+
+{-| Convert a vector to a record.
+-}
+toRecord : Vec3 -> { x : Float, y : Float, z : Float }
+toRecord (Vec3 ax ay az) =
+    { x = ax, y = ay, z = az }
+
+
+{-| Convert a record to a vector.
+-}
+fromRecord : { x : Float, y : Float, z : Float } -> Vec3
+fromRecord r =
+    Vec3 r.x r.y r.z
+
+
+{-| Vector addition: a + b
+-}
+add : Vec3 -> Vec3 -> Vec3
+add (Vec3 ax ay az) (Vec3 bx by bz) =
+    Vec3 (ax + bx) (ay + by) (az + bz)
+
+
+{-| Vector subtraction: a - b
+-}
+sub : Vec3 -> Vec3 -> Vec3
+sub (Vec3 ax ay az) (Vec3 bx by bz) =
+    Vec3 (ax - bx) (ay - by) (az - bz)
+
+
+{-| Vector negation: -a
+-}
+negate : Vec3 -> Vec3
+negate (Vec3 ax ay az) =
+    Vec3 (-ax) (-ay) (-az)
+
+
+{-| The normalized direction from b to a: (a - b) / |a - b|
+-}
+direction : Vec3 -> Vec3 -> Vec3
+direction a b =
+    normalize (sub a b)
+
+
+{-| The length of the vector: |a|
+-}
+length : Vec3 -> Float
+length (Vec3 ax ay az) =
+    sqrt (ax * ax + ay * ay + az * az)
+
+
+{-| The square of the length of the vector.
+-}
+lengthSquared : Vec3 -> Float
+lengthSquared (Vec3 ax ay az) =
+    ax * ax + ay * ay + az * az
+
+
+{-| The distance between two vectors.
+-}
+distance : Vec3 -> Vec3 -> Float
+distance (Vec3 ax ay az) (Vec3 bx by bz) =
+    let
+        dx =
+            ax - bx
+
+        dy =
+            ay - by
+
+        dz =
+            az - bz
+    in
+    sqrt (dx * dx + dy * dy + dz * dz)
+
+
+{-| The square of the distance between two vectors.
+-}
+distanceSquared : Vec3 -> Vec3 -> Float
+distanceSquared (Vec3 ax ay az) (Vec3 bx by bz) =
+    let
+        dx =
+            ax - bx
+
+        dy =
+            ay - by
+
+        dz =
+            az - bz
+    in
+    dx * dx + dy * dy + dz * dz
+
+
+{-| A unit vector with the direction of the given vector: a / |a|
+-}
+normalize : Vec3 -> Vec3
+normalize ((Vec3 ax ay az) as a) =
+    let
+        im =
+            1.0 / length a
+    in
+    Vec3 (ax * im) (ay * im) (az * im)
+
+
+{-| Multiply the vector by a scalar: s * v
+-}
+scale : Float -> Vec3 -> Vec3
+scale s (Vec3 ax ay az) =
+    Vec3 (ax * s) (ay * s) (az * s)
+
+
+{-| The dot product of a and b
+-}
+dot : Vec3 -> Vec3 -> Float
+dot (Vec3 ax ay az) (Vec3 bx by bz) =
+    ax * bx + ay * by + az * bz
+
+
+{-| The cross product of a and b
+-}
+cross : Vec3 -> Vec3 -> Vec3
+cross (Vec3 ax ay az) (Vec3 bx by bz) =
+    Vec3 (ay * bz - az * by) (az * bx - ax * bz) (ax * by - ay * bx)
