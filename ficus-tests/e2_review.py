@@ -54,7 +54,8 @@ TESTS = {
 # are compared with Elm by ficus-tests/effects_e3.py (their sources moved to effects3/src)
 REJECTS = {
     "X4BrowserEvents": ("gate", r"FICUS: the program cannot be compiled", "Q4: Browser.Events in a worker (message names kernels)"),
-    "X5Http": ("gate", r"FICUS: the program cannot be compiled", "Q4: Http in a worker (message names kernels)"),
+    # WEB-http: elm/http works in a browser page; C output is refused, naming elm/http and the WASM build
+    "X5Http": ("gate", r"(?s)HTTP WITHOUT A BROWSER.*elm/http.*--target=wasm", "Q4: Http in a worker, C output (message suggests --target=wasm)"),
 }
 # FIX-stuff: X6Element (Q4: Browser.element) compiles since DOM-b (index.html by default, C only when asked, drawn through the patch
 # buffer): an accepted program, checked by ficus-tests/e2review_browser.py (its source stays in e2review/rejects, an elm/browser project)
