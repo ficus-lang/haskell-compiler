@@ -28,6 +28,7 @@ cases =
     , ( "truncated 4", [240,159,152] )
     , ( "truncated then ascii", [240,159,152,65] )
     , ( "lone continuation", [128] )
+    , ( "ff", [255] )
     , ( "ff fe", [255,254] )
     , ( "overlong nul", [192,128] )
     , ( "overlong 3", [224,128,175] )
@@ -39,6 +40,46 @@ cases =
     , ( "byte order mark", [239,187,191,65] )
     , ( "valid", [0,65,195,169,226,130,172,240,159,152,128] )
     ]
+
+
+{-| (name, (bytes skipped, string width), bytes): a sequence cut by the string's width but not by the end of the Bytes value
+-}
+prefixes : List ( String, ( Int, Int ), List Int )
+prefixes =
+    [ ( "cut 2, byte after", ( 0, 1 ), [195,65] )
+    , ( "cut 2 of valid", ( 0, 1 ), [195,169] )
+    , ( "cut 3, byte after", ( 0, 2 ), [226,130,172] )
+    , ( "cut 3, none after", ( 0, 2 ), [226,130] )
+    , ( "cut 4, byte after", ( 0, 3 ), [240,159,152,128] )
+    , ( "continuation, 3 after", ( 0, 1 ), [128,65,65,65] )
+    , ( "continuation, 2 after", ( 0, 1 ), [128,65,65] )
+    , ( "ff, 3 after", ( 0, 1 ), [255,0,0,0] )
+    , ( "ff, 2 after", ( 0, 1 ), [255,0,0] )
+    , ( "skipped, cut at end", ( 1, 1 ), [65,195] )
+    , ( "skipped, byte after", ( 1, 1 ), [65,195,65] )
+    , ( "second lead runs out", ( 0, 3 ), [255,65,195] )
+    , ( "overrun skips a lead", ( 0, 3 ), [195,255,65] )
+    ]
+
+
+decodeAt : Int -> Int -> List Int -> Maybe (List Int)
+decodeAt skip n xs =
+    D.decode (D.map2 (\_ s -> s) (D.bytes skip) (D.string n)) (bytes xs)
+        |> Maybe.map (String.toList >> List.map Char.toCode)
+
+
+logPrefixes : List ( String, ( Int, Int ), List Int ) -> ()
+logPrefixes list =
+    case list of
+        [] ->
+            ()
+
+        ( name, ( skip, n ), xs ) :: rest ->
+            let
+                _ =
+                    Debug.log name (decodeAt skip n xs)
+            in
+            logPrefixes rest
 
 
 alphabet : List Int
@@ -101,6 +142,9 @@ run _ =
     let
         _ =
             logCases cases
+
+        _ =
+            logPrefixes prefixes
 
         _ =
             logSweeps alphabet

@@ -3,22 +3,36 @@ bad continuation: Just [65533,65]
 encoded surrogate: Just [65533,65533,65533]
 above 10FFFF: Just [65533,65533,65533,65533]
 empty: Just []
-truncated 2: Just [65533]
-truncated 3: Just [65533]
-truncated 4: Just [65533]
+truncated 2: Nothing
+truncated 3: Nothing
+truncated 4: Nothing
 truncated then ascii: Just [65533,65]
-lone continuation: Just [65533]
-ff fe: Just [65533,65533]
+lone continuation: Nothing
+ff: Nothing
+ff fe: Nothing
 overlong nul: Just [65533,65533]
 overlong 3: Just [65533,65533,65533]
 overlong 4: Just [65533,65533,65533,65533]
 lead C1: Just [65533,65533]
 lead F5: Just [65533,65533,65533,65533]
-two truncated: Just [65533,65533]
-valid between: Just [65533,65,8364,66,65533]
+two truncated: Nothing
+valid between: Nothing
 byte order mark: Just [65279,65]
 valid: Just [0,65,233,8364,128512]
-sweep 65: 914723439
+cut 2, byte after: Just [65533]
+cut 2 of valid: Just [65533]
+cut 3, byte after: Just [65533]
+cut 3, none after: Nothing
+cut 4, byte after: Just [65533]
+continuation, 3 after: Just [65533]
+continuation, 2 after: Nothing
+ff, 3 after: Just [65533]
+ff, 2 after: Nothing
+skipped, cut at end: Nothing
+skipped, byte after: Just [65533]
+second lead runs out: Nothing
+overrun skips a lead: Just [65533,65533,65]
+sweep 65: 126505555
 sweep 128: 914148684
 sweep 143: 914148684
 sweep 144: 914148684
@@ -26,11 +40,11 @@ sweep 159: 914148684
 sweep 160: 914148684
 sweep 175: 914148684
 sweep 191: 914148684
-sweep 192: 914148684
-sweep 194: 259149255
-sweep 224: 870503911
-sweep 237: 255317191
-sweep 239: 397381150
+sweep 192: 308263446
+sweep 194: 114609496
+sweep 224: 319769589
+sweep 237: 583231364
+sweep 239: 391170621
 sweep 240: 472047396
 sweep 244: 392678597
 sweep 245: 914148684
