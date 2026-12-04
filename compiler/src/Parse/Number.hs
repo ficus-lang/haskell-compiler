@@ -35,14 +35,14 @@ data Number
 
 number :: (Cursor -> x) -> (E.Number -> Cursor -> x) -> Parser x Number
 number toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if notLtAddr pos end then
-      eerr cur toExpectation
+      P.eerr cur toExpectation
 
     else
       let !w = indexWord8OffAddr# pos 0# in
       if not (isDecDigit w) then
-        eerr cur toExpectation
+        P.eerr cur toExpectation
 
       else
         let
@@ -59,16 +59,16 @@ number toExpectation toError =
               NU.OkInt (I# n) value ->
                 do  let !np = plusAddr# pos n
                     let !newCur = slide cur (wordToWord64# (int2Word# n))
-                    cok (Int value) (P.State np end indent newCur)
+                    P.cok (Int value) (P.State np end indent newCur)
 
               NU.OkFloat (I# n) float ->
                 do  let !np = plusAddr# pos n
                     let !newCur = slide cur (wordToWord64# (int2Word# n))
-                    cok (Float float) (P.State np end indent newCur)
+                    P.cok (Float float) (P.State np end indent newCur)
 
               NU.Err (I# n) bad ->
                 do  let !newCur = slide cur (wordToWord64# (int2Word# n))
-                    cerr newCur (toError bad)
+                    P.cerr newCur (toError bad)
 
           -- Ficus (track E4): a binary literal, `0b1010`; the scanner above does not know it
           binaryStart =
@@ -90,7 +90,7 @@ number toExpectation toError =
                 do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
                     let !integer = Int n
                     let !newState = P.State newPos end indent newCur
-                    cok integer newState
+                    P.cok integer newState
 
               OkFloat newPos
                 | underscoreAt newPos -> ficus (floatAt newPos)
@@ -98,13 +98,13 @@ number toExpectation toError =
 
           errAt newPos problem =
             do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
-                cerr newCur (toError problem)
+                P.cerr newCur (toError problem)
 
           floatAt newPos =
             do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
                 let !newState = P.State newPos end indent newCur
                 float <- EF.fromAddr pos newPos
-                cok (Float float) newState
+                P.cok (Float float) newState
         in
         if binaryStart then ficus elmOutcome else elmOutcome
 

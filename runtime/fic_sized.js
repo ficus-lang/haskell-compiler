@@ -17,6 +17,9 @@ var _FicSized_popcount32 = function(x)
 	return Math.imul(x, 0x01010101) >>> 24;
 };
 
+// the zero bits below the lowest one bit of a nonzero 32 bit pattern
+var _FicSized_ctz32 = function(x) { return 31 - Math.clz32(x & -x); };
+
 // bits: 8, 16 or 32; signed: IntN (true) or WordN (false)
 var _FicSized_int = function(bits, signed)
 {
@@ -66,7 +69,9 @@ var _FicSized_int = function(bits, signed)
 		shiftLeftBy: F2(function(n, a) { return w(a << (n & (bits - 1))); }),
 		// arithmetic for IntN (the value is sign extended), logical for WordN (zero extended)
 		shiftRightBy: F2(function(n, a) { return signed ? a >> (n & (bits - 1)) : a >>> (n & (bits - 1)); }),
-		popCount: function(a) { return _FicSized_popcount32(a & mask); }
+		popCount: function(a) { return _FicSized_popcount32(a & mask); },
+		countLeadingZeros: function(a) { return Math.clz32((a & mask) >>> 0) - (32 - bits); },
+		countTrailingZeros: function(a) { var x = a & mask; return x === 0 ? bits : _FicSized_ctz32(x); }
 	};
 };
 
@@ -205,6 +210,20 @@ var _FicSized_popcount64 = function(x)
 	return _FicSized_popcount32(Number(x & 0xFFFFFFFFn)) + _FicSized_popcount32(Number(x >> 32n));
 };
 
+var _FicSized_clz64 = function(x)
+{
+	x = BigInt.asUintN(64, x);
+	var high = Number(x >> 32n);
+	return high !== 0 ? Math.clz32(high) : 32 + Math.clz32(Number(x & 0xFFFFFFFFn));
+};
+
+var _FicSized_ctz64 = function(x)
+{
+	x = BigInt.asUintN(64, x);
+	var low = Number(x & 0xFFFFFFFFn), high = Number(x >> 32n);
+	return low !== 0 ? _FicSized_ctz32(low) : high !== 0 ? 32 + _FicSized_ctz32(high) : 64;
+};
+
 var _FicSized_Word64 = (function()
 {
 	var w = _FicSized_u64;
@@ -247,6 +266,8 @@ var _FicSized_Word64 = (function()
 		shiftLeftBy: F2(function(n, a) { return w(a << BigInt(n & 63)); }),
 		shiftRightBy: F2(function(n, a) { return a >> BigInt(n & 63); }),
 		popCount: _FicSized_popcount64,
+		countLeadingZeros: _FicSized_clz64,
+		countTrailingZeros: _FicSized_ctz64,
 		// ports (E3 D5): a JSON number, exact up to 2^53; an error above it. `encodeFloat` is Json.Encode.float.
 		ficPortEncode: function(encodeFloat)
 		{
@@ -282,7 +303,9 @@ var _FicSized_bw64 = (function()
 		shiftLeftBy: F2(function(n, a) { return Number(_FicSized_i64(_FicSized_big(a) << BigInt(n & 63))); }),
 		shiftRightBy: F2(function(n, a) { return Number(_FicSized_i64(_FicSized_big(a)) >> BigInt(n & 63)); }),
 		shiftRightZfBy: F2(function(n, a) { return Number(_FicSized_i64(_FicSized_u64(_FicSized_big(a)) >> BigInt(n & 63))); }),
-		popCount: function(a) { return _FicSized_popcount64(_FicSized_big(a)); }
+		popCount: function(a) { return _FicSized_popcount64(_FicSized_big(a)); },
+		countLeadingZeros: function(a) { return _FicSized_clz64(_FicSized_big(a)); },
+		countTrailingZeros: function(a) { return _FicSized_ctz64(_FicSized_big(a)); }
 	};
 })();
 

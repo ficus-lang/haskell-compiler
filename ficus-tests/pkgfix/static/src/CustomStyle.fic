@@ -1,0 +1,9 @@
+module CustomStyle exposing (main)
+
+import Html exposing (..)
+import Html.Attributes exposing (..)
+
+
+main : Html msg
+main =
+    div [ style "--v" "7" ] []

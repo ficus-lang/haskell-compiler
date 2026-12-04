@@ -1,0 +1,96 @@
+module Rcroots exposing (main)
+
+-- R2b findings 2 and 3: the shapes of the RcCheck fault sites (rccheck_faults.py, FICUS_RC_MUTATE=vK and uK).
+-- v: a borrowed view whose root an owned argument of the same call consumes; the root is dup'd for the argument and dropped after
+-- the call (Rc's liveBase): the head of a call of a function value (a field of a record, a pattern variable) and a borrowed field
+-- view argument of a kernel (`++` on lists borrows its first argument).
+-- u: a struct that dies at a match unpacked into two variables of the same class (their leaf ranges swapped by the fault).
+
+
+type alias M =
+    { run : W -> List Int, xs : List Int, k : Int }
+
+
+type W
+    = W M
+
+
+type F
+    = F (F -> Int) Int
+
+
+wrapXs : W -> List Int
+wrapXs w =
+    case w of
+        W r ->
+            List.map (\x -> x + r.k) r.xs
+
+
+viaField : M -> List Int
+viaField m =
+    m.run (W m)
+
+
+viaPattern : F -> Int
+viaPattern f =
+    case f of
+        F g n ->
+            g f + n
+
+
+kernelView : M -> List Int
+kernelView m =
+    m.xs ++ wrapXs (W m)
+
+
+pairs : Int -> List Int
+pairs k =
+    case ( List.range 1 k, List.range 7 8 ) of
+        ( a, b ) ->
+            List.reverse a ++ (0 :: b)
+
+
+triple : Int -> ( List Int, String )
+triple k =
+    case { a = [ k ], b = String.fromInt k, c = List.range 2 3 } of
+        { a, b, c } ->
+            ( c ++ a, b ++ "!" )
+
+
+mk : Int -> M
+mk k =
+    { run = wrapXs, xs = List.range 1 k, k = k }
+
+
+count : F -> Int
+count f =
+    case f of
+        F _ n ->
+            n * 10
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "viaField" ( viaField (mk 3), viaField (mk 0) )
+
+                    _ =
+                        Debug.log "viaPattern" (viaPattern (F count 4))
+
+                    _ =
+                        Debug.log "kernelView" (kernelView (mk 2))
+
+                    _ =
+                        Debug.log "pairs" (pairs 3)
+
+                    _ =
+                        Debug.log "triple" (triple 5)
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

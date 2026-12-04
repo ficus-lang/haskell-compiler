@@ -407,6 +407,9 @@ int fx_a_wrong(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; 
 int fx_a_reenter(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)pt; if (fic_port_send) fic_port_send("inn", NULL); *ok = x; return 0; }
 static void *fx_send_run(void *a) { (void)a; if (fic_port_send) fic_port_send("inn", NULL); return NULL; }
 int fx_a_thread_send(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; (void)pt; fx_spawn(fx_send_run, NULL); return FIC_FFI_PENDING; }
+/* R2 #4: a host thread calls a value builder (the non-atomic allocator): debug builds end the program */
+static void *fx_build_run(void *a) { (void)a; (void)fic_ffi_string("x", 1); return NULL; }
+int fx_a_thread_build(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; (void)pt; fx_spawn(fx_build_run, NULL); return FIC_FFI_PENDING; }
 
 /* a gate: the waiter's thread completes with x + 100 once fx_t_open runs (a Concurrent ticker opens it after its ticks) */
 static pthread_mutex_t fx_gate_mu = PTHREAD_MUTEX_INITIALIZER;

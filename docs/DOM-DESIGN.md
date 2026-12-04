@@ -63,8 +63,10 @@ every case finds nothing alive).
   `contentEditable`. `id` on every element; `className` except on SVG (read-only there: Elm's strict code throws). An input's
   `value` reflects only in the default modes (hidden, submit, image, reset, button, checkbox, radio); changing the type from the
   value mode to a default mode writes a non-empty value into the attribute. Elm's guard for `value` is kept (unchanged when the
-  current value equals the new string, `on` for a checkbox). Unknown properties (`textContent`, expandos) change nothing.
-- **Styles.** A key with `-` is the CSS name; camelCase becomes dashes (`cssFloat` is `float`, `webkitX` `-webkit-x`); values
+  current value equals the new string, `on` for a checkbox). `textContent` is the element's text, before the children. The static C renderer also prints the live state of form controls (rev 383),
+  which a browser's serializer does not: an input's `value` as the attribute, a textarea's as its content, `checked` and `selected`
+  as attributes. Every other property (a select's `value`, expandos) changes nothing: a documented limit.
+- **Styles.** A key starting with `--` is dropped (Elm's `node.style[key]` ignores custom properties); another key with `-` is the CSS name; camelCase becomes dashes (`cssFloat` is `float`, `webkitX` `-webkit-x`); values
   are written as given, `name: value;` joined by a space; `""` removes a declaration. A browser also drops unknown properties
   and invalid values and normalizes (`#FFF` to `rgb(...)`, `0` to `0px`); toHtml does not, so the cases use canonical values.
 - **Escaping.** Text: `&`, U+00A0, `<`, `>`. Attributes: `&`, U+00A0, `"` (jsdom 26; newer browsers also escape `<` `>` in

@@ -3,7 +3,7 @@
 
    A `Bytes` value is an immutable raw vector (fic_vec, FIC_TAG_VEC_RAW, element size 1). `Bytes.Encode.encode` walks the `Encoder`
    value (an ordinary Elm custom type, the layouts are below) and writes a new vector. The readers of `Bytes.Decode` take the bytes
-   and an offset and give the new offset and the value; a read that fails (not enough bytes, text that is not UTF-8: L23) gives the
+   and an offset and give the new offset and the value; a read that fails (not enough bytes) gives the
    offset -1: the combinators of overlay/FicOverlayBytes.elm test it, so a failed decode needs no exception and frees everything.
 
    Ownership: every Bytes, Encoder and String argument is BORROWED; results are owned (new objects). */
@@ -147,29 +147,46 @@ static int64_t fic_bytes_read_bytes(int64_t n, fic_ref bs, int64_t off, fic_ref 
   return off + n;
 }
 
-/* well formed UTF-8 (Unicode table 3-7): no overlong forms, no surrogates, nothing above U+10FFFF, nothing truncated */
-static int fic_bytes_utf8_ok(const unsigned char *s, int64_t n) {
-  int64_t i = 0;
-  while (i < n) {
-    unsigned char c = s[i];
-    int k, j;
-    unsigned char lo = 0x80u, hi = 0xBFu;
-    if (c < 0x80u) { i++; continue; }
-    if (c >= 0xC2u && c <= 0xDFu) k = 1;
-    else if (c >= 0xE0u && c <= 0xEFu) { k = 2; if (c == 0xE0u) lo = 0xA0u; if (c == 0xEDu) hi = 0x9Fu; }
-    else if (c >= 0xF0u && c <= 0xF4u) { k = 3; if (c == 0xF0u) lo = 0x90u; if (c == 0xF4u) hi = 0x8Fu; }
-    else return 0;
-    if (i + k >= n) return 0;
-    if (s[i + 1] < lo || s[i + 1] > hi) return 0;
-    for (j = 2; j <= k; j++) if (s[i + j] < 0x80u || s[i + j] > 0xBFu) return 0;
-    i += k + 1;
+/* the sequence at s[0] (n >= 1 bytes are left): its length when it is well formed UTF-8 (Unicode table 3-7); else *ok = 0 and the
+   length of the maximal invalid subpart (the lead byte and the continuations that fit it, at least one byte), as WHATWG's decoder */
+static int64_t fic_bytes_utf8_seq(const unsigned char *s, int64_t n, int *ok) {
+  unsigned char c = s[0], lo = 0x80u, hi = 0xBFu;
+  int k, j;
+  *ok = 1;
+  if (c < 0x80u) return 1;
+  if (c >= 0xC2u && c <= 0xDFu) k = 1;
+  else if (c >= 0xE0u && c <= 0xEFu) { k = 2; if (c == 0xE0u) lo = 0xA0u; if (c == 0xEDu) hi = 0x9Fu; }
+  else if (c >= 0xF0u && c <= 0xF4u) { k = 3; if (c == 0xF0u) lo = 0x90u; if (c == 0xF4u) hi = 0x8Fu; }
+  else { *ok = 0; return 1; }
+  for (j = 1; j <= k; j++) {
+    if (j >= n || s[j] < lo || s[j] > hi) { *ok = 0; return j; }
+    lo = 0x80u; hi = 0xBFu;
   }
-  return 1;
+  return k + 1;
 }
 
-/* a string of n bytes of UTF-8; *out is always a string (empty when the read fails); L23: bytes that are not UTF-8 fail */
+/* a string of n bytes of UTF-8; *out is always a string (empty when the read fails: not enough bytes). Bytes that are not UTF-8 do not
+   fail: each maximal invalid subpart becomes one U+FFFD, the rule of WHATWG and TextDecoder (rev 374); a byte order mark is kept */
 static int64_t fic_bytes_read_string(int64_t n, fic_ref bs, int64_t off, fic_ref *out) {
-  if (n < 0 || off < 0 || off > FIC_VEC(bs)->len - n || !fic_bytes_utf8_ok(FIC_VEC(bs)->data + off, n)) { *out = fic_str_new("", 0); return -1; }
-  *out = fic_str_new((const char *)FIC_VEC(bs)->data + off, n);
+  const unsigned char *p;
+  int64_t i, len, m = 0;
+  int ok, bad = 0;
+  if (n < 0 || off < 0 || off > FIC_VEC(bs)->len - n) { *out = fic_str_new("", 0); return -1; }
+  p = FIC_VEC(bs)->data + off;
+  for (i = 0; i < n; i += len) { len = fic_bytes_utf8_seq(p + i, n - i, &ok); m += ok ? len : 3; bad |= !ok; }
+  if (!bad) *out = fic_str_new((const char *)p, n);
+  else {
+    fic_string *s = (fic_string *)fic_alloc(fic_size(m, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
+    char *d = s->data;
+    for (i = 0; i < n; i += len) {
+      len = fic_bytes_utf8_seq(p + i, n - i, &ok);
+      if (ok) { memcpy(d, p + i, (size_t)len); d += len; }
+      else { memcpy(d, "\xEF\xBF\xBD", 3); d += 3; }
+    }
+    *d = 0;
+    s->len = m;
+    s->cps = fic_str_cps_of(s->data, m);
+    *out = &s->h;
+  }
   return off + n;
 }

@@ -1,6 +1,7 @@
-{-# LANGUAGE Rank2Types #-}
 module Reporting.Result
   ( Result(..)
+  , RState(..)
+  , RType(..)
   , run
   , ok
   , warn
@@ -19,22 +20,28 @@ import qualified Reporting.Warning as Warning
 -- RESULT
 
 
+-- T5-A1: a first order step type (rank 1, so it can be translated to Ficus).
+-- The fields are lazy, as the info and warnings passed to continuations were.
+
+
 newtype Result info warnings error a =
-  Result (
-    forall result.
-      info
-      -> warnings
-      -> (info -> warnings -> OneOrMore.OneOrMore error -> result)
-      -> (info -> warnings -> a -> result)
-      -> result
-  )
+  Result (RState info warnings -> RType info warnings error a)
+
+
+data RState info warnings =
+  RState info warnings
+
+
+data RType info warnings error a
+  = Good a (RState info warnings)
+  | Bad info warnings (OneOrMore.OneOrMore error)
 
 
 run :: Result () [w] e a -> ([w], Either (OneOrMore.OneOrMore e) a)
 run (Result k) =
-  k () []
-    (\() w e -> (reverse w, Left e))
-    (\() w a -> (reverse w, Right a))
+  case k (RState () []) of
+    Bad () w e -> (reverse w, Left e)
+    Good a (RState () w) -> (reverse w, Right a)
 
 
 
@@ -43,36 +50,34 @@ run (Result k) =
 
 ok :: a -> Result i w e a
 ok a =
-  Result $ \i w _ good ->
-    good i w a
+  Result $ \state ->
+    Good a state
 
 
 warn :: Warning.Warning -> Result i [Warning.Warning] e ()
 warn warning =
-  Result $ \i warnings _ good ->
-    good i (warning:warnings) ()
+  Result $ \(RState i warnings) ->
+    Good () (RState i (warning:warnings))
 
 
 throw :: e -> Result i w e a
 throw e =
-  Result $ \i w bad _ ->
-    bad i w (OneOrMore.one e)
+  Result $ \(RState i w) ->
+    Bad i w (OneOrMore.one e)
 
 
 throws :: OneOrMore.OneOrMore e -> Result i w e a
 throws xs =
-  Result $ \i w bad _ ->
-    bad i w xs
+  Result $ \(RState i w) ->
+    Bad i w xs
 
 
 mapError :: (e -> e') -> Result i w e a -> Result i w e' a
 mapError func (Result k) =
-  Result $ \i w bad good ->
-    let
-      bad1 i1 w1 e1 =
-        bad i1 w1 (OneOrMore.map func e1)
-    in
-    k i w bad1 good
+  Result $ \state ->
+    case k state of
+      Good a state1 -> Good a state1
+      Bad i w e -> Bad i w (OneOrMore.map func e)
 
 
 
@@ -81,53 +86,47 @@ mapError func (Result k) =
 
 instance Functor (Result i w e) where
   fmap func (Result k) =
-    Result $ \i w bad good ->
-      let
-        good1 i1 w1 value =
-          good i1 w1 (func value)
-      in
-      k i w bad good1
+    Result $ \state ->
+      case k state of
+        Good a state1 -> Good (func a) state1
+        Bad i w e -> Bad i w e
+  {-# INLINE fmap #-}
 
 
 instance Applicative (Result i w e) where
   pure = ok
+  {-# INLINE pure #-}
 
+  -- the second action runs even when the first fails: the errors accumulate
   (<*>) (Result kf) (Result kv) =
-    Result $ \i w bad good ->
-      let
-        bad1 i1 w1 e1 =
-          let
-            bad2 i2 w2 e2 = bad i2 w2 (OneOrMore.more e1 e2)
-            good2 i2 w2 _value = bad i2 w2 e1
-          in
-          kv i1 w1 bad2 good2
+    Result $ \state ->
+      case kf state of
+        Bad i1 w1 e1 ->
+          case kv (RState i1 w1) of
+            Bad i2 w2 e2 -> Bad i2 w2 (OneOrMore.more e1 e2)
+            Good _ (RState i2 w2) -> Bad i2 w2 e1
 
-        good1 i1 w1 func =
-          let
-            bad2 i2 w2 e2 = bad i2 w2 e2
-            good2 i2 w2 value = good i2 w2 (func value)
-          in
-          kv i1 w1 bad2 good2
-      in
-      kf i w bad1 good1
+        Good func state1 ->
+          case kv state1 of
+            Bad i2 w2 e2 -> Bad i2 w2 e2
+            Good value state2 -> Good (func value) state2
+  {-# INLINE (<*>) #-}
 
   (*>) (Result ka) (Result kb) =
-    Result $ \i w bad good ->
-      let
-        good1 i1 w1 _ =
-          kb i1 w1 bad good
-      in
-      ka i w bad good1
+    Result $ \state ->
+      case ka state of
+        Bad i w e -> Bad i w e
+        Good _ state1 -> kb state1
+  {-# INLINE (*>) #-}
 
 
 instance Monad (Result i w e) where
   (>>=) (Result ka) callback =
-    Result $ \i w bad good ->
-      let
-        good1 i1 w1 a =
+    Result $ \state ->
+      case ka state of
+        Bad i w e -> Bad i w e
+        Good a state1 ->
           case callback a of
-            Result kb -> kb i1 w1 bad good
-      in
-      ka i w bad good1
+            Result kb -> kb state1
+  {-# INLINE (>>=) #-}
 
-  -- PERF add INLINE to these?

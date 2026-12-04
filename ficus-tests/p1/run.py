@@ -18,6 +18,8 @@ import attach, mkhome
 
 ROOT = attach.ROOT
 RT = os.path.join(ROOT, "targets", "c")
+# compiled programs run under a memory cap (systemd-run --user --scope, when there is one)
+CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
 
 
 def setup(src, dst):
@@ -46,7 +48,7 @@ def one(cid, elm, home, verbose, js):
             t = os.path.join(work, "twin"); setup(tsrc, t)
             rc, out = attach.run([os.path.join(ROOT, "bin", "elm0193"), "make", "src/Main.elm", "--output=out.js"], t, env)
             if rc != 0: return ["TWIN-FAIL " + out[-600:]]
-            p = subprocess.run(["node", "-e", "require('./out.js').Elm.Main.init()"], cwd=t, capture_output=True, text=True, timeout=60)
+            p = subprocess.run(CAP + ["node", "-e", "require('./out.js').Elm.Main.init()"], cwd=t, capture_output=True, text=True, timeout=60)
             exp = p.stdout
         elif os.path.exists(os.path.join(src, "expected.out")):
             exp = open(os.path.join(src, "expected.out")).read()
@@ -56,7 +58,7 @@ def one(cid, elm, home, verbose, js):
             if rc != 0:
                 res.append("js REJECT:\n%s" % out.strip()[-1200:])
             else:
-                p = subprocess.run(["node", "-e", "require('./x.js').Elm.Main.init()"], cwd=d, capture_output=True, text=True, timeout=60)
+                p = subprocess.run(CAP + ["node", "-e", "require('./x.js').Elm.Main.init()"], cwd=d, capture_output=True, text=True, timeout=60)
                 ok = exp is None or p.stdout == exp
                 res.append("js %s %s" % ("ok" if ok else "DIFFERS", p.stdout.strip()))
         for mode in ("--no-rc", "--rc"):
@@ -70,7 +72,7 @@ def one(cid, elm, home, verbose, js):
             exe = os.path.join(d, "x" + mode)
             b = subprocess.run(flags + ["-I", RT, os.path.join(d, "x.c"), "-o", exe, "-lm"], capture_output=True, text=True)
             if b.returncode != 0: res.append("%s CC-FAIL %s" % (mode, b.stderr[-800:])); continue
-            r = subprocess.run([exe], capture_output=True, text=True, timeout=120)
+            r = subprocess.run(CAP + [exe], capture_output=True, text=True, timeout=120)
             bad = []
             if r.returncode != 0: bad.append("exit %d" % r.returncode)
             if exp is not None and r.stdout != exp: bad.append("OUTPUT DIFFERS")

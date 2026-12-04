@@ -143,8 +143,9 @@ def no_dev(text):
     return "".join(l for l in text.splitlines(True) if not l.startswith(DEV))
 
 
-def pipe_run(cmd, cwd, env=None):
-    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def pipe_run(cmd, cwd, env=None, stdin=None):
+    f = open(stdin, "rb") if stdin else subprocess.DEVNULL     # IO-h: stdin of a pipe case ("stdin" as for run cases, a file)
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     first = p.stdout.readline()
     p.stdout.close()
     try:
@@ -202,10 +203,11 @@ def one(cid, elm, verbose):
             exe, err = build_c(elm, d, env, "--no-rc", "xn")
             if err: return [err]
             for name, cmd in (("c", [exe]), ("node", node)):
-                r = pipe_run(cmd, d)
+                sv = stdin_of(spec, d)
+                r = pipe_run(cmd, d, stdin=sv[1] if sv[0] == "file" else None)
                 if r is None: res.append("%s TIMEOUT" % name); continue
                 first, e, code = r
-                bad = [] if code == want and no_dev(e) == "" and first == "line 1\n" else ["exit %d, stderr %r, first %r" % (code, e[-300:], first)]
+                bad = [] if code == want and no_dev(e) == "" and first == spec.get("first", "line 1\n") else ["exit %d, stderr %r, first %r" % (code, e[-300:], first)]
                 res.append("%s pipe %s" % (name, ", ".join(bad) or "ok"))
             return res
         exp_out = open(os.path.join(src, "expected.out"), newline="").read()

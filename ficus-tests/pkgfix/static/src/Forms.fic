@@ -1,0 +1,26 @@
+module Forms exposing (main)
+
+import Html exposing (..)
+import Html.Attributes exposing (..)
+import Json.Encode as E
+
+
+main : Html msg
+main =
+    div []
+        [ input [ value "typed <\"&>", name "n" ] []
+        , input [ value "" ] []
+        , input [ attribute "value" "default", value "" ] []
+        , input [ value "live", attribute "value" "default" ] []
+        , input [ property "value" (E.int 3) ] []
+        , input [ property "value" E.null ] []
+        , input [ type_ "checkbox", checked True ] []
+        , input [ type_ "checkbox", checked False, value "yes" ] []
+        , input [ type_ "radio", attribute "checked" "", checked False ] []
+        , select [] [ option [ value "1", selected False ] [ text "one" ], option [ value "2", selected True ] [ text "two" ] ]
+        , textarea [ value "v <&>" ] [ text "inside" ]
+        , textarea [ value "" ] [ text "inside" ]
+        , textarea [ property "textContent" (E.string "t"), value "" ] []
+        , textarea [] [ text "kept" ]
+        , div [ property "checked" (E.bool True), property "custom" (E.int 3) ] []
+        ]

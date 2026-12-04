@@ -58,6 +58,7 @@ import qualified Elm.Kernel as Kernel
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Outline as Outline
 import qualified Ficus.Manifest as Manifest
+import qualified Ficus.ParserCompat as ParserCompat
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified Ficus.CorePackages as CorePackages
@@ -495,7 +496,8 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                                 return dir
                           _ -> return (R.package cache pkg vsn </> "src")
                       let foreignDeps = gatherForeignInterfaces directArtifacts
-                      let exposedDict = Map.fromKeys (\_ -> ()) (Outline.flattenExposed exposed)
+                      -- Ficus (COMPAT-a C1): elm/parser 1.0.0's Parser.Advanced, public for the parser overlay (Ficus.ParserCompat)
+                      exposedDict <- ParserCompat.exposedFor keep pkg (Map.fromKeys (\_ -> ()) (Outline.flattenExposed exposed))
                       docsStatus <- if Maybe.isJust typed then return DocsNotNeeded else getDocsStatus cache pkg vsn
                       mvar <- newEmptyMVar
                       mvars <- Fork.forkWithKey (crawlModule foreignDeps mvar pkg src docsStatus) exposedDict

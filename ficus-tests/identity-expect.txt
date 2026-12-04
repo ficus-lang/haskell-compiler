@@ -1,3 +1,3 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
-E2PortsIn  --*  IO-c IO-D4 item 4: has `port input`, so the runner feeds it stdin lines (fic_runner_input.h, fic_loop.h, patched scheduler)
+# G30: the runtime text of ports and flags (runtime/fic_ports_fic.h: raw vectors zero copy for every kind; fic_ports_api.h comment)

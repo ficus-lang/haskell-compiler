@@ -5,7 +5,7 @@ Each case is a module src/Dom*.elm of this project whose `main : Html msg` is a 
   - Elm: bin/elm0193 make --optimize, then ficus-tools/dom/render.js runs it in jsdom (pinned) and prints document.body.innerHTML;
     that is the expected output (the C runtime follows an --optimize build: a refused javascript: URI becomes "").
   - C: the Ficus compiler makes the C of the same module; --no-rc (gcc -O2, address space capped at 4 GB) and --rc (gcc -O1,
-    ASan+UBSan, FIC_STATS, FIC_NO_POOL, ASan's RSS limit 4 GB) print toHtml of main; both must equal the expected output, the
+    ASan+UBSan, FIC_STATS, FIC_NO_POOL, ASan's RSS limit 4 GB) print toHtml of main; both must equal the expected output (or expected/NAME.html where C prints the state of form controls, which innerHTML lacks), the
     counted run must end with 0 live objects and no sanitizer report.
   - WASM (with WASI_SDK_PATH): make --output=X.wasm run under wasmtime (default engine stack), and the --rc C built for wasm32 with
     -DFIC_STATS -DFIC_DROP_ALL (the layout check of every live object, then nothing alive): stdout equal, `0 objects checked, 0 bad`.
@@ -75,6 +75,8 @@ def run_case(name, elm, home, work, wasm, verbose):
     rc, exp, err = sh(["node", RENDER, "e.js", name], d)
     if rc != 0:
         return False, "%s: jsdom failed\n%s" % (name, err[-600:])
+    golden = os.path.join(HERE, "expected", name + ".html")     # rev 383: C also prints the live state of form controls
+    if os.path.exists(golden): exp = open(golden, encoding="utf-8").read()
     for mode in ("--no-rc", "--rc"):
         rc, out, err = sh([elm, "make", src, "--output=x%s.c" % mode, mode], d, env)
         if rc != 0:
@@ -132,6 +134,10 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
     import json
     with open(script) as f: sj = json.load(f)
     if "flags" in sj: flags = json.dumps(sj["flags"])
+    # R2 #3: "compare": "final" (Elm's own run throws inside a nested draw, so its intermediate snapshots are not the reference): the
+    # last snapshot and the outputs must equal Elm's, and the WASM run must have no uncaught error
+    final = sj.get("compare") == "final"
+    same = (lambda o, e: o == e) if not final else (lambda o, e: o.strip() != "" and (lambda a, b: a["snaps"][-1][1] == b["snaps"][-1][1] and a["outs"] == b["outs"])(json.loads(o), json.loads(e)))
     env = dict(os.environ, ELM_HOME=home)
     src = "src/%s.elm" % name
     node = ["node", "--max-old-space-size=2048", DRIVE]
@@ -150,7 +156,8 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
         else:
             trace = os.path.join(df, "events.txt")
             rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/x.wasm", script], df, env=dict(os.environ, FIC_EVENT_TRACE=trace))
-            if rc != 0 or out != exp: bad.append("wasm: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS\n--- wasm\n%s--- elm\n%s" % (out, exp)) + err[-400:])
+            if final and "Uncaught" in err: bad.append("wasm: an uncaught error: " + err[:600])
+            if rc != 0 or not same(out, exp): bad.append("wasm: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS\n--- wasm\n%s--- elm\n%s" % (out, exp)) + err[-400:])
             sdk = os.environ["WASI_SDK_PATH"]
             rc, out, err = sh([os.path.join(sdk, "bin", "clang"), "--target=wasm32-wasip1", "--sysroot=" + os.path.join(sdk, "share", "wasi-sysroot"),
                                "-std=c99", "-ffp-contract=off", "-O1", "-w", "-DFIC_NO_BIG_STACK", "-DFIC_STATS", "-DFIC_DROP_ALL", "-mexec-model=reactor",
@@ -159,7 +166,7 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
                 bad.append("wasm32 counted build failed: %s" % err[-600:])
             else:
                 rc, out, err = sh(node + ["wasm", "out/x.mjs", "out/xs.wasm", script, "stop"], df)
-                if rc != 0 or out != exp: bad.append("wasm counted: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS"))
+                if rc != 0 or not same(out, exp): bad.append("wasm counted: exit %d%s" % (rc, "" if out == exp else ", OUTPUT DIFFERS"))
                 if not re.search(r"^FIC_DROP_ALL: 0 objects checked, 0 bad", err, re.M) or not re.search(r"^FIC_STATS: allocs \d+ live 0 ", err, re.M):
                     bad.append("wasm counted: " + err.strip()[-300:])
     replayed = ""
@@ -200,7 +207,7 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
 # DOM-b: modules refused in a browser program (Ficus.Mono.BrowserProgram.refusals); DOM-c: main through a function of its own
 # (wrapperErrors). The texts the report must contain.
 REFUSALS = {"RefuseCli": ["uses `Cli.arguments`", "browser program"],
-            "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "not unfolded"],
+            "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "no `if` or `case`"],
             "RefuseWorkerEvents": ["uses Browser.Events or Browser.Navigation, which need a page"]}     # DOM-d
 
 

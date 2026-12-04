@@ -1,0 +1,39 @@
+overlong 2: Just [65533,65533]
+bad continuation: Just [65533,65]
+encoded surrogate: Just [65533,65533,65533]
+above 10FFFF: Just [65533,65533,65533,65533]
+empty: Just []
+truncated 2: Just [65533]
+truncated 3: Just [65533]
+truncated 4: Just [65533]
+truncated then ascii: Just [65533,65]
+lone continuation: Just [65533]
+ff fe: Just [65533,65533]
+overlong nul: Just [65533,65533]
+overlong 3: Just [65533,65533,65533]
+overlong 4: Just [65533,65533,65533,65533]
+lead C1: Just [65533,65533]
+lead F5: Just [65533,65533,65533,65533]
+two truncated: Just [65533,65533]
+valid between: Just [65533,65,8364,66,65533]
+byte order mark: Just [65279,65]
+valid: Just [0,65,233,8364,128512]
+sweep 65: 914723439
+sweep 128: 914148684
+sweep 143: 914148684
+sweep 144: 914148684
+sweep 159: 914148684
+sweep 160: 914148684
+sweep 175: 914148684
+sweep 191: 914148684
+sweep 192: 914148684
+sweep 194: 259149255
+sweep 224: 870503911
+sweep 237: 255317191
+sweep 239: 397381150
+sweep 240: 472047396
+sweep 244: 392678597
+sweep 245: 914148684
+sweep 255: 914148684
+offset: Just ([65533],65)
+short: Nothing

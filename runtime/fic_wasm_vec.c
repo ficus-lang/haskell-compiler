@@ -67,7 +67,7 @@ FIC_WASM_EXPORT("fic_wasm_vector_alloc") fic_hv fic_wasm_vector_alloc(int elem, 
   if (elem < FIC_EL_I8 || elem > FIC_EL_F64) return NULL;
   return fic_hv_vector_alloc((enum fic_el)elem, n, &p);
 }
-/* where to write its elements (natural C width: 1, 2, 4 or 8 bytes; Word8 and the other narrow kinds are widened by the decoder) */
+/* where to write its elements (natural C width: 1, 2, 4 or 8 bytes; the Vector itself, G30) */
 FIC_WASM_EXPORT("fic_wasm_vector_data") void *fic_wasm_vector_data(fic_hv h) { return (void *)(uintptr_t)fic_hv_vector(h, NULL, NULL); }
 /* a handle that will not be sent (the shim failed before the send) */
 FIC_WASM_EXPORT("fic_wasm_vector_free") void fic_wasm_vector_free(fic_hv h) { fic_hv_release(h); }
@@ -135,8 +135,12 @@ static int fic_wasm_send_vectors(int port, const char *json, size_t n, fic_hv *h
 #ifdef FIC_DROP_ALL
 /* test builds: the end of the program as fic_main's tail and main would run it (the effect state, the subscribers, the counts), then
    fic_shutdown's check. Only for programs whose model and top-level values hold no reference (the wasm-ports W3 cases). */
+#ifdef FIC_SCHED_H
+int fic_wasm_yield_finish(void);              /* WASM-yield: runtime/fic_wasm_yield.h */
+#endif
 FIC_WASM_EXPORT("fic_wasm_finish") int fic_wasm_finish(void) {
 #ifdef FIC_SCHED_H
+  fic_wasm_yield_finish();                    /* WASM-yield: work queued at a budget stop runs first, as before the budget */
   fic_platform_teardown();
 #endif
 #if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)

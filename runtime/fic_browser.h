@@ -7,7 +7,7 @@
  *     (Elm's _Browser_on); the process waits in a slot of the table below. On the WASM reactor the import dom_listen adds it (node "d"
  *     the document, "w" the window, passive) and the shim's listener calls fic_wasm_global_event with the event's snapshot (DOM-c's
  *     partial objects): `sendToSelf event` runs in a new process (Elm's rawSpawn), so Browser.Events' onSelfMsg decodes the event
- *     while it is live. Killing the process removes the listener (dom_unlisten).
+ *     while it is live (R2 #2: until it has decoded it, runtime/fic_bx_live.h). Killing the process removes the listener (dom_unlisten).
  *   decodeEvent (Browser.Events, fic_bx_decode): fic_jd_run with the misses (runtime/fic_vdom_event.h); a miss on the live
  *     event asks the shim for a larger snapshot of it (the import dom_more) and decodes again, so every decoder sees what Elm's sees.
  *   Elm.Kernel.Browser.rAF (): completes with Date.now() in the next animation frame (dom_raf; the shim's callback calls fic_wasm_raf,
@@ -36,8 +36,8 @@ __attribute__((import_module("ficus"), import_name("dom_unlisten"))) void fic_ho
 __attribute__((import_module("ficus"), import_name("dom_raf"))) void fic_host_dom_raf(int32_t token);
 __attribute__((import_module("ficus"), import_name("dom_raf_cancel"))) void fic_host_dom_raf_cancel(int32_t token);
 /* the live event's snapshot grown by the misses (JSON [[path..., key], ...]): its length, the bytes at *out (fic_wasm_alloc'd: freed
-   here), or -1 when nothing new could be read */
-__attribute__((import_module("ficus"), import_name("dom_more"))) int32_t fic_host_dom_more(int32_t token, const char *miss, size_t n, char **out);
+   here), or -1 when nothing new could be read; id: the event's (R2 #2: runtime/fic_bx_live.h) */
+__attribute__((import_module("ficus"), import_name("dom_more"))) int32_t fic_host_dom_more(int32_t id, const char *miss, size_t n, char **out);
 __attribute__((import_module("ficus"), import_name("nav"))) void fic_host_nav(int op, const char *url, size_t n);
 /* Browser.Dom: "op<TAB>request", answered in the next animation frame by fic_wasm_dom_done (a killed request's answer is ignored) */
 __attribute__((import_module("ficus"), import_name("dom_call"))) void fic_host_dom_call(const char *p, size_t n, int32_t token);
@@ -195,34 +195,36 @@ static void fic_bx_teardown(void) {
       FIC_RC_DROP(&p->h);
     }
   free(fic_bx); fic_bx = NULL; fic_bx_len = fic_bx_cap = 0;
+  fic_bx_live_clear();                                  /* R2 #2 */
   t = getenv("FIC_DOM_TRACE");
   if (t != NULL && t[0] == '1')
     fprintf(stderr, "dom globals: %ld listeners, %ld frame requests, %ld events, %ld snapshot extensions\n", fic_bx_n_listen, fic_bx_n_raf,
             fic_bx_n_events, fic_bx_n_more);
 }
 
-/* ---- the live event (fic_wasm_global_event) and decodeEvent ---- */
-static int32_t fic_bx_live_tok;          /* the listener's token while its event runs, else 0 */
-static fic_ref fic_bx_live_val;          /* the value given to sendToSelf (compared by pointer) */
-static fic_ref fic_bx_live_cur;          /* the largest snapshot of it so far (owned) */
+/* ---- the live events (fic_wasm_global_event; R2 #2: one entry per event until the manager has decoded it, runtime/fic_bx_live.h)
+   and decodeEvent ---- */
 
 /* Json.Decode.decodeValue with DOM-c's misses (dec, val borrowed): NULL and *out, or the Error (as fic_jd_decode_value) */
 static FIC_UNUSED fic_ref fic_bx_decode(fic_ref dec, fic_ref val, fic_word *out) {
-  fic_ref v = (fic_bx_live_tok != 0 && val == fic_bx_live_val) ? fic_bx_live_cur : val, err;
+  int k = fic_bx_live_of(val);
+  int32_t id = k >= 0 ? fic_bx_lv[k].id : 0;
+  fic_ref v = k >= 0 ? fic_bx_lv[k].cur : val, err;
   char code = 'p';
   int round;
   FIC_RC_DUP(v);
   for (round = 0;; round++) {
     free(fic_vdev_miss.p); fic_sb_init(&fic_vdev_miss); fic_vdev_nmiss = 0;
     err = fic_vdev_run(dec, v, out, &code);
-    if (fic_vdev_nmiss == 0 || fic_bx_live_tok == 0 || v != fic_bx_live_cur || round >= 63) break;
+    k = id != 0 ? fic_bx_live_by_id(id) : -1;
+    if (fic_vdev_nmiss == 0 || k < 0 || v != fic_bx_lv[k].cur || round >= 63) break;
 #ifdef FIC_WASM_REACTOR
     {
       char *p = NULL;
       int32_t n;
       fic_ref text, nv;
       fic_sb_puts(&fic_vdev_miss, "]");
-      n = fic_host_dom_more(fic_bx_live_tok, fic_vdev_miss.p, (size_t)fic_vdev_miss.n, &p);
+      n = fic_host_dom_more(id, fic_vdev_miss.p, (size_t)fic_vdev_miss.n, &p);
       if (n < 0 || p == NULL) break;
       text = fic_str_new(p, (int64_t)n);
       free(p);
@@ -232,8 +234,8 @@ static FIC_UNUSED fic_ref fic_bx_decode(fic_ref dec, fic_ref val, fic_word *out)
       fic_bx_n_more++;
       if (err != NULL) FIC_RC_DROP(err); else if (code == 'p') FIC_RC_DROP(out->p);
       FIC_RC_DROP(v);
-      FIC_RC_DROP(fic_bx_live_cur);
-      fic_bx_live_cur = nv;
+      FIC_RC_DROP(fic_bx_lv[k].cur);
+      fic_bx_lv[k].cur = nv;
       FIC_RC_DUP(nv);
       v = nv;
     }
@@ -246,27 +248,33 @@ static FIC_UNUSED fic_ref fic_bx_decode(fic_ref dec, fic_ref val, fic_word *out)
   return err;
 }
 
-/* a listener's event (the snapshot as JSON text of n bytes): sendToSelf event in a new process, run before this returns */
-static void fic_bx_event(int32_t token, const char *json, size_t n) {
+/* a listener's event (the snapshot as JSON text of n bytes; id: the shim's name of the event, 0 natively): sendToSelf event in a new
+   process. R2 #2: the event stays live (an entry of runtime/fic_bx_live.h) until the manager has decoded it, also across a budget
+   stop of WASM-yield; without an entry the shim is told at once that the id is done */
+static void fic_bx_event(int32_t token, int32_t id, const char *json, size_t n) {
   size_t i = fic_bx_slot_of(token);
   fic_proc *p;
   fic_ref text, ev, task, q;
-  if (i == fic_bx_len || fic_bx[i].kind != FIC_BIND_BX_ON) return;
+  if (i == fic_bx_len || fic_bx[i].kind != FIC_BIND_BX_ON) goto none;
   p = (fic_proc *)fic_bx[i].proc;
-  if (p->root == FIC_NONE || p->root->tag != FIC_TAG_TASK_BIND) return;
+  if (p->root == FIC_NONE || p->root->tag != FIC_TAG_TASK_BIND) goto none;
   text = fic_str_new(json, (int64_t)n);
   ev = fic_json_parse(text);
   FIC_RC_DROP(text);
-  if (ev == NULL) return;
+  if (ev == NULL) goto none;
   fic_bx_n_events++;
-  fic_bx_live_tok = token; fic_bx_live_val = ev; fic_bx_live_cur = ev;
-  FIC_RC_DUP(ev); FIC_RC_DUP(ev);                         /* the live value's and the current snapshot's counts */
+#ifdef FIC_WASM_REACTOR
+  fic_bx_live_add(ev, id);
+#endif
   task = fic_ap1(((fic_task_bind *)p->root)->b.p, 1u, fic_w_p(ev)).p;
   q = fic_sched_raw_spawn(task);
   FIC_RC_DROP(q);
-  fic_bx_live_tok = 0;
-  FIC_RC_DROP(fic_bx_live_cur); fic_bx_live_cur = NULL;
-  FIC_RC_DROP(fic_bx_live_val); fic_bx_live_val = NULL;
+  return;
+none:
+#ifdef FIC_WASM_REACTOR
+  fic_host_dom_end(id);
+#endif
+  (void)id;
 }
 
 /* Browser.Dom's answer: ok, the text (n bytes) as the result; else the text (the id) as the failure */
@@ -299,7 +307,7 @@ static int fic_bx_replay_global(const char *type, char target, const char *json)
       if (p->root == FIC_NONE || p->root->tag != FIC_TAG_TASK_BIND) continue;
       s = FIC_STR(((fic_task_bind *)p->root)->a.p);
       if ((size_t)s->len == n + 1 && s->data[0] == target && memcmp(s->data + 1, type, n) == 0) {
-        fic_bx_event(fic_bx_token(i), json, strlen(json));
+        fic_bx_event(fic_bx_token(i), 0, json, strlen(json));
         return 1;
       }
     }
@@ -327,21 +335,28 @@ static int fic_bx_replay_dom(int ok, const char *text) {
 #ifdef FIC_WASM_REACTOR
 double fic_wasm_next(void);
 /* the shim's listener of a global event (Browser.Events): the snapshot is copied out before anything can grow the memory */
-__attribute__((export_name("fic_wasm_global_event"))) double fic_wasm_global_event(int32_t token, const char *json, size_t n) {
-  fic_bx_event(token, json, n);
+__attribute__((export_name("fic_wasm_global_event"))) double fic_wasm_global_event(int32_t token, int32_t id, const char *json, size_t n) {
+  if (!fic_wasm_enter("fic_wasm_global_event: the program is not running")) { fic_host_dom_end(id); return -2; }     /* R2 #5 */
+  fic_bx_event(token, id, json, n);
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
 /* Browser.Dom: the host's answer in the animation frame after the request (ok 1: the result, 0: the failure, the n bytes at p) */
 __attribute__((export_name("fic_wasm_dom_done"))) double fic_wasm_dom_done(int32_t token, int ok, const char *p, size_t n) {
-  size_t i = fic_bx_slot_of(token);
+  size_t i;
+  if (!fic_wasm_enter("fic_wasm_dom_done: the program is not running")) return -2;     /* R2 #5 */
+  i = fic_bx_slot_of(token);
   if (i != fic_bx_len && fic_bx[i].kind == FIC_BIND_BX_DOM) fic_bx_dom_done(i, ok, p, n);
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
 /* the shim's animation frame callback for a rAF request: time is Date.now() */
 __attribute__((export_name("fic_wasm_raf"))) double fic_wasm_raf(int32_t token, double time) {
+  if (!fic_wasm_enter("fic_wasm_raf: the program is not running")) return -2;     /* R2 #5 */
   fic_bx_frame(token, (int64_t)time);
+  fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }

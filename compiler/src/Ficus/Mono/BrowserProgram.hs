@@ -150,9 +150,9 @@ refusals hasDef done root =
       ]
 
 
--- | DOM-c: main must apply Browser.sandbox or Browser.element itself (CliProgram.unfoldMain unfolds one level: the overlay's
--- function). A program whose main reaches them through a function of its own compiles to the overlay's worker call inside that
--- function, which the C generator cannot take as the program: say so, naming the function and the supported forms.
+-- | DOM-c: main must reach its browser program by calls and `let`s alone (Ficus.Mono.CliProgram, Ficus.Mono.WrapperMain). One that
+-- chooses it with an `if` or a `case` compiles to the overlay's worker call inside a function, which the C generator cannot take as
+-- the program: say so, naming the function and the supported forms.
 wrapperErrors :: Map.Map CloneId MDef -> CloneId -> [String]
 wrapperErrors done root =
   case viewOf done root of
@@ -161,11 +161,11 @@ wrapperErrors done root =
       | null used -> []
       | otherwise ->
           [ "`main` reaches " ++ List.intercalate " and " [ "`Browser." ++ u ++ "`" | u <- used ] ++ via
-            ++ ", which is not supported: main must apply it itself, as in\n\n"
+            ++ " in a way that is not supported: main must reach it through function calls and `let`s only (no `if` or `case`\n"
+            ++ "choosing it), as in\n\n"
             ++ "    main =\n        Browser.sandbox { init = init, view = view, update = update }\n\n"
             ++ "    main =\n        Browser.element { init = init, view = view, update = update, subscriptions = subscriptions }\n\n"
-            ++ "where the record may also be a top-level value. A function that wraps Browser.sandbox or Browser.element is not unfolded:"
-            ++ " call it in main directly." ]
+            ++ "where the record may also be a top-level value." ]
   where
     used = List.nub [ u | d <- Map.elems done, u <- ["sandbox", "element", "document", "application"], mdName d == "author/project:FicOverlayBrowser." ++ u ]
     via =

@@ -206,6 +206,17 @@ function).
 Alternatives: (a) pure callbacks (a `qsort` comparator as a borrowed closure): sound and useful, Phase 2 (a trampoline per type).
 (b) Re-entrant port sends from synchronous externs: E3 D12's argument covers only manager callbacks.
 
+**Known deviation (R2 review #8, 2 Dec 2026): posted work at the program's end.** `fic_ffia_teardown` drains the post queue
+(`fic_loop_drain`, `runtime/fic_ffi_async.h`, `runtime/fic_loop.h`) inside `fic_platform_teardown`. A function a shim posted with
+`fic_post` therefore runs during teardown, after `Cli.exit`: if it sends to a port (E3 D14 allows that in a post) it runs Ficus
+updates then, and IO's `fic_io_code` stops their steps partway, so that batch is processed only in part. A host thread that posts
+after this drain leaks its item, which never runs. Accepted; `runtime/fic_ffi.h` states it for shim authors.
+
+**R2 review #4 (2 Dec 2026): the builders are the program's thread's.** `fic_ffi_string`, `fic_ffi_vector_alloc`, `fic_ffi_bytes`
+and `fic_ffi_on_cancel` use the non-atomic allocator; a host thread passes values through the completion functions, which copy. In a
+program with asynchronous extern tasks a debug build ends with a message when another thread calls a builder
+(`Ficus.Mono.FfiBuilderCheck`); `runtime/fic_ffi.h` states the contract.
+
 ---
 
 ## 4. Supplying and linking C

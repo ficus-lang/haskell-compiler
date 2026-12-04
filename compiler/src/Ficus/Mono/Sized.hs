@@ -133,7 +133,8 @@ opsOf s
   | isFloat s = common ++ [ ("div", 2), ("fromFloat", 1), ("toFloat", 1) ]
   | otherwise =
       common ++ [ ("idiv", 2), ("mod", 2), ("rem", 2), ("and", 2), ("or", 2), ("xor", 2), ("complement", 1)
-                , ("shiftLeftBy", 2), ("shiftRightBy", 2), ("popCount", 1) ]
+                , ("shiftLeftBy", 2), ("shiftRightBy", 2), ("popCount", 1)
+                , ("countLeadingZeros", 1), ("countTrailingZeros", 1) ]
   where
     common =
       [ ("fromInt", 1), ("toInt", 1), ("add", 2), ("sub", 2), ("mul", 2), ("pow", 2), ("neg", 1), ("abs", 1)
@@ -163,7 +164,8 @@ moduleFunctionOp s name =
         Just op | op /= "eq", op `elem` map fst (opsOf s) -> Just op
         _ -> Nothing
     Nothing ->
-      if name `elem` ["fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount", "fromFloat", "toFloat"]
+      if name `elem` ["fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount", "countLeadingZeros", "countTrailingZeros"
+                     , "fromFloat", "toFloat"]
          && name `elem` map fst (opsOf s)
         then Just name
         else Nothing
@@ -211,7 +213,7 @@ kernelC cid args =
         _ | Just _ <- lookup op (opsOf s) -> Just (call (lower op))
         _ -> Nothing
   where
-    lower op = case op of { "fromInt" -> "fromint"; "toInt" -> "toint"; "fromFloat" -> "fromfloat"; "toFloat" -> "tofloat"; "popCount" -> "popcount"; _ -> op }
+    lower op = case op of { "fromInt" -> "fromint"; "toInt" -> "toint"; "fromFloat" -> "fromfloat"; "toFloat" -> "tofloat"; "popCount" -> "popcount"; "countLeadingZeros" -> "clz"; "countTrailingZeros" -> "ctz"; _ -> op }
 
 
 -- | the sign of the comparison of two values of the type, as an `int` expression (the structural code of lists, tuples, records)

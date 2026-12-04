@@ -53,7 +53,7 @@ externDecl maybeDocs start =
 -- (1); FFI-e2: `extern task async "symbol"` the asynchronous one (2); 0 is a pure extern.
 symbolPart :: Parser E.Extern (Int, String, A.Region)
 symbolPart =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ cerr eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     let
       avail = I# (minusAddr# end pos)
       byteAt (I# i) = W8# (indexWord8OffAddr# pos i)
@@ -73,7 +73,7 @@ symbolPart =
       unI (I# i) = i
     in
     if not isKeyword || afterKw == 6 || quoteAt >= avail || byteAt quoteAt /= 0x22 then
-      eerr cur E.ExternSymbol
+      P.eerr cur E.ExternSymbol
     else
       let
         symStart = quoteAt + 1
@@ -81,11 +81,11 @@ symbolPart =
         sym = map (toEnum . fromIntegral . byteAt) [symStart .. symEnd - 1]
       in
       if symEnd == symStart || not (isIdStart (byteAt symStart)) || symEnd >= avail || byteAt symEnd /= 0x22 then
-        cerr (colAt (if symEnd == symStart then symStart else symEnd)) E.ExternSymbol
+        P.cerr (colAt (if symEnd == symStart then symStart else symEnd)) E.ExternSymbol
       else
         let
           !(I# off) = symEnd + 1
           !newState = P.State (plusAddr# pos off) end indent (colAt (symEnd + 1))
           region = A.Region (colAt quoteAt) (colAt (symEnd + 1))
         in
-        cok (if isAsync then 2 else if isTask then 1 else 0 :: Int, sym, region) newState
+        P.cok (if isAsync then 2 else if isTask then 1 else 0 :: Int, sym, region) newState

@@ -412,3 +412,10 @@ jsd3-js-eq-poly	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	Main.Name has its own `eq
 jsd3-js-eq-union	REJECT	NOT AVAILABLE IN JAVASCRIPT YET	`==` at Main.Wrap, which holds Main.Name (a type with its own `eq`) in a type without one
 vector-js-ops	RUN	js+c	
 vector-js-kinds	RUN	js+c	
+g30-ops-int8	RUN	c	
+g30-ops-int16	RUN	c	
+g30-ops-int32	RUN	c	
+g30-ops-word8	RUN	c	
+g30-ops-word16	RUN	c	
+g30-ops-word32	RUN	c	
+g30-ops-float32	RUN	c	

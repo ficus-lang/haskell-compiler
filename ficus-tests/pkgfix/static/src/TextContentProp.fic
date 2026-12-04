@@ -1,0 +1,10 @@
+module TextContentProp exposing (main)
+
+import Html exposing (..)
+import Html.Attributes exposing (..)
+import Json.Encode
+
+
+main : Html msg
+main =
+    node "custom-el" [ property "textContent" (Json.Encode.string "from property") ] []

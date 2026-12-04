@@ -73,7 +73,7 @@ visibilityField did local field
 
 browserFxRuntime :: String
 browserFxRuntime =
-  $(embedFiles [ "runtime/fic_browser.h" ])
+  $(embedFiles [ "runtime/fic_bx_live.h", "runtime/fic_browser.h" ])     -- R2 #2: the live events first
 
 
 bodyUsesBrowserFx :: String -> Bool

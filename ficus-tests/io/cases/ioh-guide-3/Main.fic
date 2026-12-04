@@ -1,0 +1,84 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+type alias Model =
+    { total : Int, numbers : Int }
+
+
+type Msg
+    = Add Int
+    | Skip String
+
+
+init : Model
+init =
+    { total = 0, numbers = 0 }
+
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        Add n ->
+            { model | total = model.total + n, numbers = model.numbers + 1 }
+
+        Skip _ ->
+            model
+
+
+view : Msg -> Model -> String
+view msg model =
+    case msg of
+        Add n ->
+            "+" ++ String.fromInt n ++ " -> total " ++ String.fromInt model.total
+
+        Skip text ->
+            "skipped " ++ text
+
+
+toMsg : String -> Msg
+toMsg line =
+    case String.toInt (String.trim line) of
+        Just n ->
+            Add n
+
+        Nothing ->
+            Skip line
+
+
+loop : Model -> Task Io.Error Model
+loop model =
+    Console.readLine
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Nothing ->
+                        Task.succeed model
+
+                    Just text ->
+                        let
+                            msg =
+                                toMsg text
+
+                            next =
+                                update msg model
+                        in
+                        Console.printLine (view msg next)
+                            |> Task.andThen (\_ -> loop next)
+            )
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (loop init
+            |> Task.andThen
+                (\model ->
+                    Console.printLine (String.fromInt model.numbers ++ " numbers, total " ++ String.fromInt model.total)
+                        |> Task.map (\_ -> 0)
+                )
+        )

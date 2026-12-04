@@ -4,10 +4,18 @@
 // equal.
 //   node drive.mjs elm  <elm.js> <Module.Name> <script.json>
 //   node drive.mjs wasm <x.mjs> <x.wasm> <script.json> [stop]       (stop: app.stop() at the end; its stderr report goes to stderr)
+//   node drive.mjs page <index.html> - <script.json>
+// WEB-html: "page" loads a whole page (Elm's index.html, or Ficus's WASM page, embedded or with its NAME.mjs and NAME.wasm beside
+// it) and runs its scripts in order: a classic script in the window, a module script as a file beside the page imported by node
+// (with document and window as globals, so the shim reads NAME.wasm with node's fs). The program's node is the page's own; the
+// console of the page and the program's stdout and stderr become [ms, "console", line] outputs (Elm's Debug.log is console.log,
+// a WASM program's goes to its stderr); ports are driven only through Elm's global `app`.
 //   FIC_EVENT_TRACE=file: the WASM run writes its host calls there (time, kind, ...: listener calls with their snapshots, frames,
 //   popstate, diverted links) for a native replay (FIC_DOM_EVENTS, runtime/fic_vdom_event.h)
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
 //                "events": [[ms, "type", "selector", { options }], ...] }
+// R2 #3: an event with options {"call": "focus"} calls that method of the element instead (type is only a label); "blurOnRemove".
+// R2: "env": { NAME: value, ... } is the environment of a WASM run (the reactor's getenv; Elm ignores it).
 // DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
 // of class options.class (default Event; MouseEvent, KeyboardEvent, InputEvent, FocusEvent, ...) with init {bubbles: true,
 // cancelable: true, ...options.init} is dispatched on it; the output gets [ms, "event", type, selector, defaultPrevented, reached],
@@ -28,6 +36,7 @@ const require = createRequire(import.meta.url);
 const { JSDOM, VirtualConsole } = require(path.join(path.dirname(fileURLToPath(import.meta.url)), "node_modules", "jsdom"));
 
 const [mode, file, third, scriptFile, stopArg] = process.argv.slice(2);
+const realStdoutWrite = process.stdout.write.bind(process.stdout);
 const script = JSON.parse(fs.readFileSync(scriptFile, "utf8"));
 const EPOCH = 1700000000000, FRAME = 16;
 let now = 0, seq = 0;
@@ -53,22 +62,48 @@ const install = (g) => {
 // DOM-d: a link that an application does not divert (a modifier key, target, download) makes jsdom report that it cannot navigate;
 // Browser.Dom.setViewport that it cannot scroll the window
 const virtualConsole = new VirtualConsole();
-virtualConsole.sendTo(console, { omitJSDOMErrors: true });
+const pageLines = [];
+if (mode !== "page") virtualConsole.sendTo(console, { omitJSDOMErrors: true });
+else for (const k of ["log", "info", "warn", "error"]) virtualConsole.on(k, (...a) => pageLines.push(a.join(" ")));
 virtualConsole.on("jsdomError", (e) => { if (!/^Not implemented: (navigation|window\.scroll)/.test(e.message)) console.error(e.stack, e.detail); });
-const dom = new JSDOM('<!DOCTYPE html><html><head></head><body><div id="root"></div></body></html>',
+const dom = new JSDOM(mode === "page" ? fs.readFileSync(file, "utf8") : '<!DOCTYPE html><html><head></head><body><div id="root"></div></body></html>',
                       { runScripts: "outside-only", virtualConsole, ...(script.url ? { url: script.url } : {}) });
 const w = dom.window;
 install(w);
+// R2 #3: "blurOnRemove": true emulates Chrome, which blurs the focused element synchronously when a DOM change removes it (jsdom does
+// not): removeChild and replaceChild first call blur() on the focused element inside the node that goes (blur and focusout run there)
+if (script.blurOnRemove) {
+  for (const m of ["removeChild", "replaceChild"]) {
+    const orig = w.Node.prototype[m];
+    w.Node.prototype[m] = function (...args) {
+      const gone = m === "removeChild" ? args[0] : args[1], f = w.document.activeElement;
+      if (f && f !== w.document.body && gone && gone.contains && gone.contains(f)) { outs.push([now, "blur on remove", f.id || f.tagName]); f.blur(); }
+      return orig.apply(this, args);
+    };
+  }
+}
 const snaps = [], outs = [];
+const consoleOut = () => {                                 // WEB-html: the page's console lines so far, at the current time
+  for (const t of pageLines.splice(0))
+    for (const line of String(t).replace(/\n$/, "").split("\n"))
+      if (!/^Compiled in DEV mode\. Follow the advice at https:\/\/elm-lang\.org\//.test(line)) outs.push([now, "console", line]);     // Elm's notice, not the program's
+};
 const controls = () => [...w.document.querySelectorAll("input, textarea, select")].map((e) => (e.type === "checkbox" || e.type === "radio" ? e.checked : e.value));
+const bodyHtml = () => {                                   // WEB-html: a page's script elements are not the program's output
+  if (mode !== "page") return w.document.body.innerHTML;
+  const b = w.document.body.cloneNode(true);
+  for (const e of b.querySelectorAll("script")) e.remove();
+  return b.innerHTML;
+};
 const snap = () => {
-  const h = JSON.stringify([w.document.title, w.location.href]) + " " + w.document.body.innerHTML + " " + JSON.stringify(controls());
+  const h = JSON.stringify([w.document.title, w.location.href]) + " " + bodyHtml() + " " + JSON.stringify(controls());
   if (snaps.length === 0 || snaps[snaps.length - 1][1] !== h) snaps.push([now, h]);
 };
 let reached = 0;
 const fire = (type, selector, opts) => {
   const el = selector === "window" ? w : selector === "document" ? w.document : w.document.querySelector(selector);
   if (el === null) { outs.push([now, "event", type, selector, "missing"]); return; }
+  if (opts.call) { el[opts.call](); outs.push([now, "call", opts.call, selector]); snap(); return; }     // R2 #3: e.g. focus()
   for (const [k, v] of Object.entries(opts.set || {})) el[k] = v;
   for (const [k, v] of Object.entries(opts.define || {})) Object.defineProperty(el, k, { value: v, configurable: true });
   const Cls = w[opts.class || "Event"];
@@ -81,10 +116,36 @@ const fire = (type, selector, opts) => {
   outs.push([now, "event", type, selector, ev.defaultPrevented, reached > 0]);
   snap();
 };
-const flush = () => new Promise((r) => setImmediate(r));
+// R2: a WASM-yield continuation (the shim's setImmediate under node) runs before the virtual clock moves on, as many as are posted,
+// so a run with a small budget (script env FIC_WASM_YIELD_STEPS) still ends its work at the instant Elm's synchronous drain does
+const realSetImmediate = globalThis.setImmediate;
+let immediates = 0;
+globalThis.setImmediate = (fn, ...args) => { immediates++; return realSetImmediate(() => { immediates--; fn(...args); }); };
+const flush = async () => { do await new Promise((r) => realSetImmediate(r)); while (immediates > 0); };
 
 let app;
-if (mode === "elm") {
+if (mode === "page") {
+  install(globalThis);
+  globalThis.document = w.document;
+  globalThis.window = w;
+  let partial = "";                                        // the program's stdout and stderr, by whole lines
+  for (const stream of [process.stdout, process.stderr]) stream.write = (chunk) => {
+    const parts = (partial + String(chunk)).split("\n");
+    partial = parts.pop();
+    for (const line of parts) pageLines.push(line);
+    return true;
+  };
+  const dir = path.dirname(path.resolve(file));
+  let k = 0;
+  for (const s of [...w.document.querySelectorAll("script")]) {
+    if (s.type === "module") {
+      const tmp = path.join(dir, `.page-script-${process.pid}-${k++}.mjs`);
+      fs.writeFileSync(tmp, s.textContent);
+      try { await import(pathToFileURL(tmp).href); } finally { fs.unlinkSync(tmp); }
+    } else w.eval(s.textContent);
+  }
+  app = w.app ?? globalThis.app;                           // Elm's classic script sets the window's, a module script node's global
+} else if (mode === "elm") {
   w.eval(fs.readFileSync(file, "utf8"));
   const mod = third.split(".").reduce((o, k) => o[k], w.Elm);
   const args = { node: w.document.getElementById("root") };
@@ -99,11 +160,13 @@ if (mode === "elm") {
     opts.onTrace = (line) => fs.appendFileSync(process.env.FIC_EVENT_TRACE, line + "\n");     // DOM-d: "ms kind ..." lines
   }
   if ("flags" in script) opts.flags = script.flags;
+  if ("env" in script) opts.env = script.env;                // R2: the WASM program's environment (FIC_WASM_YIELD_STEPS ...)
   app = await init(opts);
 }
-for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));
+if (app) for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));
 snap();
-for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);
+if (mode === "page") { await flush(); consoleOut(); }
+if (app) for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);
 for (const [at, type, selector, opts] of script.events || []) clock.setTimeout(() => fire(type, selector, opts || {}), at);
 for (const [at, n] of script.history || []) clock.setTimeout(() => { w.history.go(n); outs.push([now, "history", n]); }, at);
 
@@ -116,6 +179,7 @@ for (;;) {
   const at = Math.min(t ? t.at : Infinity, frameAt);
   if (at === Infinity || at > until) break;
   now = at;
+  consoleOut();
   if (t && t.at === at) {
     if (t.every) t.at += t.every; else timers.delete(t.seq);
     t.fn();
@@ -126,9 +190,11 @@ for (;;) {
     for (const f of run) f.fn(now);
     snap();
   }
+  consoleOut();
 }
 await flush();
+consoleOut();
 let stopCode = null;
 if (mode === "wasm" && stopArg === "stop") stopCode = app.stop();
-process.stdout.write(JSON.stringify({ snaps, outs }) + "\n");
+(mode === "page" ? realStdoutWrite : (t) => process.stdout.write(t))(JSON.stringify({ snaps, outs }) + "\n");
 if (stopCode !== null && stopCode !== 0) process.exitCode = 3;

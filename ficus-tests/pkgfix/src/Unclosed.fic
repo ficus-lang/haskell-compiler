@@ -1,0 +1,12 @@
+module Unclosed exposing (main)
+
+import Parser as P exposing ((|.), (|=))
+
+
+main : Program () () Never
+main =
+    Platform.worker
+        { init = \_ -> ( always () (Debug.log "Unclosed" (Debug.toString (P.run (P.multiComment "{-" "-}" P.NotNestable) "{- open"))), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

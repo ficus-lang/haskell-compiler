@@ -1,0 +1,1 @@
+{"stdin": {"text": "abc\r\n\n  sp \n\u00fc\u20ac\nlast", "via": "pipe", "chunk": 3, "delay": 0.005}}

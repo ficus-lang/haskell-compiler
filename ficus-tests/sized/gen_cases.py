@@ -92,6 +92,8 @@ def int_boundary(t):
     una("abs", "%s.toString (abs a)" % M, lambda a: S(t.abs(a)))
     una("complement", "%s.toString (%s.complement a)" % (M, M), lambda a: S(t.complement(a)))
     una("popCount", "String.fromInt (%s.popCount a)" % M, lambda a: S(t.popcount(a)))
+    una("countLeadingZeros", "String.fromInt (%s.countLeadingZeros a)" % M, lambda a: S(t.clz(a)))
+    una("countTrailingZeros", "String.fromInt (%s.countTrailingZeros a)" % M, lambda a: S(t.ctz(a)))
     una("toInt", "String.fromInt (%s.toInt a)" % M, lambda a: S(t.toint(a)))
     una("toString", "%s.toString a" % M, lambda a: S(a))
     una("roundtrip", "%s.toString (%s.fromInt (%s.toInt a))" % (M, M, M), lambda a: S(t.fromint(t.toint(a))))
@@ -337,6 +339,10 @@ def conv_case():
         ('Float32.toString (Float32.fromInt 16777217)', "16777216"), ('Float32.toString (Float32.fromInt -3)', "-3"),
         ('Float32.toString (Float32.fromFloat 1.0e-46)', "0"),
         ('String.fromInt (Int64.toInt (Int64.fromInt 7))', "7"), ('String.fromInt (Int64.popCount -1)', "64"), ('String.fromInt (Int64.popCount 0)', "0"),
+        ('String.fromInt (Int64.countLeadingZeros 0)', "64"), ('String.fromInt (Int64.countLeadingZeros 1)', "63"),
+        ('String.fromInt (Int64.countLeadingZeros -1)', "0"), ('String.fromInt (Int64.countLeadingZeros Int64.maxValue)', "1"),
+        ('String.fromInt (Int64.countTrailingZeros 0)', "64"), ('String.fromInt (Int64.countTrailingZeros 8)', "3"),
+        ('String.fromInt (Int64.countTrailingZeros -1)', "0"), ('String.fromInt (Int64.countTrailingZeros Int64.minValue)', "63"),
         ('Int64.toString (Int64.shiftLeftBy 63 1)', "-9223372036854775808"), ('Int64.toString (Int64.shiftLeftBy 64 1)', "1"),
         ('Int64.toString (Int64.shiftRightBy 1 -8)', "-4"), ('Int64.toString (Int64.and 12 10)', "8"), ('Int64.toString (Int64.xor 12 10)', "6"),
         ('Int64.toString (Int64.complement 0)', "-1"), ('Int64.toString Int64.maxValue', "9223372036854775807"),

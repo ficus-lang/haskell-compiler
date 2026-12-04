@@ -55,6 +55,23 @@ def expected_lines(src):
     return [t for t in open(os.path.join(src, "expected.err")).read().splitlines() if t]
 
 
+RAW_LOG = os.environ.get("FFI_RAW_LOG") or os.path.join(tempfile.gettempdir(), "ffi-elm-same-raw.log")
+
+
+def raw_log(cid, what, orc, ours, frc, ref):
+    """R2 #9: appends both raw outputs of an elm-same case to RAW_LOG (--raw-log); returns its path"""
+    import datetime
+    with _RAW_LOCK:
+        with open(RAW_LOG, "a") as f:
+            f.write("=== %s %s %s\n--- ours (exit %s)\n%s\n--- elm0193 (exit %s)\n%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"),
+                    cid, what, orc, ours, frc, ref))
+    return RAW_LOG
+
+
+import threading
+_RAW_LOCK = threading.Lock()
+
+
 def one_manifest(cid, elm):
     work = tempfile.mkdtemp(prefix="ffi-")
     home = os.path.join(work, "home"); mkhome.make(home)
@@ -81,18 +98,28 @@ def one(cid, elm, verbose):
         d = os.path.join(work, "p"); setup(src, d, spec.get("deps", ()))
         main = main_file(d)
         if kind == "elm-same":
-            _, ours = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
             r = os.path.join(work, "r"); setup(src, r)
             # GATES-speed: elm0193 in a home of its own (it shares the 0.19.3 artifact store with the Ficus compiler otherwise)
             rhome = os.path.join(work, "home-ref"); mkhome.make(rhome)
-            _, ref = attach.run([os.path.join(ROOT, "bin", "elm0193"), "make", main, "--output=x.js"], r, dict(env, ELM_HOME=rhome), limit=300)
+            def both():
+                o = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
+                f = attach.run([os.path.join(ROOT, "bin", "elm0193"), "make", main, "--output=x.js"], r, dict(env, ELM_HOME=rhome), limit=300)
+                return o, f
+            (orc, ours), (frc, ref) = both()
+            # R2 #9: neither output has a report (a `-- ` line): not a compiler answer (a scope that systemd-run could not start, a
+            # timeout, elm0193's builder MVar error); both raw outputs go to a log file, and the case runs once more
+            if "-- " not in ours and "-- " not in ref:
+                log = raw_log(cid, "first try", orc, ours, frc, ref)
+                (orc, ours), (frc, ref) = both()
+                if "-- " not in ours and "-- " not in ref: raw_log(cid, "retry", orc, ours, frc, ref)
+                res.append("elm-same retried once (no report in either output; raw outputs in %s): ok" % log)
             # FFI-e1: "hint": the ELM-STRICT hint line follows Elm's report (an `extern` is Ficus syntax); it is checked, then removed
             hint = "Hint: This is Ficus syntax; rename the file to .fic"
             if spec.get("hint"):
                 if hint not in ours: return ["ELM-SAME: no ELM-STRICT hint\n%s" % report(ours)[-1200:]]
                 ours = "\n".join(l for l in ours.split("\n") if hint not in l)
             same = report(ours).rstrip() == report(ref).rstrip() and "-- " in ref
-            return ["elm-same ok"] if same else ["ELM-SAME DIFFERS\n--- ours\n%s\n--- elm0193\n%s" % (report(ours)[-1200:], report(ref)[-1200:])]
+            return res + (["elm-same ok"] if same else ["ELM-SAME DIFFERS\n--- ours\n%s\n--- elm0193\n%s" % (report(ours)[-1200:], report(ref)[-1200:])])
         if kind in ("reject", "js-reject"):
             args = [elm, "make", main] + (["--output=x.c", "--rc"] if kind == "reject" else ["--output=x.js"])
             rc, out = attach.run(args, d, env, limit=300)
@@ -246,7 +273,11 @@ def main():
     ap.add_argument("-j", type=int, default=4, help="parallel cases (at most 4 with --rc builds)")
     ap.add_argument("--no-wasm", action="store_true", help="FFI-b: leave out the --target=wasm runs")
     ap.add_argument("--no-tsan", action="store_true", help="FFI-e2: leave out the ThreadSanitizer runs")
+    ap.add_argument("--raw-log", help="R2 #9: the file for the raw outputs of an elm-same case without a report (default $FFI_RAW_LOG, "
+                    "else ffi-elm-same-raw.log in the temporary directory)")
     a = ap.parse_args()
+    global RAW_LOG
+    if a.raw_log: RAW_LOG = os.path.abspath(a.raw_log)
     global WASM
     if a.no_wasm: WASM = False
     global TSAN

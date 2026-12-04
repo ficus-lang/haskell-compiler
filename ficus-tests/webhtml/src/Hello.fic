@@ -1,0 +1,12 @@
+module Hello exposing (main)
+
+-- WEB-html: `ficus make src/Hello.fic` without --output gives the executable `Hello` (a Cli.program is not a page).
+
+import Cli
+import Console
+import Task
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Console.printLine "hello from Cli" |> Task.map (\_ -> 0))

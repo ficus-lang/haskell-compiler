@@ -137,7 +137,7 @@ memberDecl =
       (decl, end) <- valueDeclWith (Space.checkAligned (\_ cur -> E.DeclDefNameRepeat cur)) maybeDocs start
       case decl of
         Value _ value -> return (value, end)
-        _ -> P.Parser $ \_ (P.State _ _ _ cur) _ _ _ eerr -> eerr cur E.DeclStart
+        _ -> P.Parser $ \_ (P.State _ _ _ cur) -> P.eerr cur E.DeclStart
 
 
 chompDefArgsAndBody :: Maybe Src.Comment -> A.Position -> A.Located N.Name -> Maybe Src.Type -> [Src.Pattern] -> Space.Parser E.DeclDef Decl
@@ -160,19 +160,24 @@ chompMatchingName expectedName =
   let
     (P.Parser k) = Var.lower N.fromAddr E.DeclDefNameRepeat
   in
-  P.Parser $ \fpc state@(P.State _ _ _ start) cok eok cerr eerr ->
+  P.Parser $ \fpc state@(P.State _ _ _ start) ->
     let
       cokL name newState@(P.State _ _ _ end) =
         if expectedName == name
-        then cok (A.At (A.Region start end) name) newState
-        else cerr start (E.DeclDefNameMatch name)
+        then P.cok (A.At (A.Region start end) name) newState
+        else P.cerr start (E.DeclDefNameMatch name)
 
       eokL name newState@(P.State _ _ _ end) =
         if expectedName == name
-        then eok (A.At (A.Region start end) name) newState
-        else eerr start (E.DeclDefNameMatch name)
+        then P.eok (A.At (A.Region start end) name) newState
+        else P.eerr start (E.DeclDefNameMatch name)
     in
-    k fpc state cokL eokL cerr eerr
+    do  result <- k fpc state
+        case result of
+          P.Cok name newState -> cokL name newState
+          P.Eok name newState -> eokL name newState
+          P.Cerr c t -> P.cerr c t
+          P.Eerr c t -> P.eerr c t
 
 
 
@@ -327,19 +332,19 @@ infix_ =
 
 precedence :: (Cursor -> x) -> Parser x Op.Precedence
 precedence toExpectation =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if P.notLtAddr pos end then
-      eerr cur toExpectation
+      P.eerr cur toExpectation
 
     else
       let !word = indexWord8OffAddr# pos 0# in
       if isDecDigit word then
-        cok
+        P.cok
           (Op.Precedence (fromIntegral (W8# word - 0x30 {-0-})))
           (P.State (plusAddr# pos 1#) end indent (P.slide cur 1#Word64))
 
       else
-        eerr cur toExpectation
+        P.eerr cur toExpectation
 
 
 {-# INLINE isDecDigit #-}

@@ -8,15 +8,19 @@
 module Ficus.Mono.RowShape
   ( rowSlot
   , substShape
+  , rowParams
   )
   where
 
 
 import qualified Data.List as List
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 
 import qualified AST.Prim.Name as N
 import qualified String as S
 import Ficus.Mono.Class (MType(..))
+import Ficus.Mono.Ir (UnionShape(..))
 
 
 -- | the name of the slot that holds the row variable of an extensible record field
@@ -46,3 +50,27 @@ substShape args ty =
 -- and the order `Debug.toString` prints (shorter names first)
 nameOrder :: String -> N.Name
 nameOrder = N.fromString . S.fromChars
+
+
+-- | (RP5) the type parameters of a custom type that are rows: the parameter is the row of an extensible record field
+-- (`type T r = T { r | x : Int }`), or it is passed at a row parameter of another custom type (followed across types, each
+-- type entered once). A phantom row (`type Value p = Value String` used as `Value { p | a : A }`) is not one.
+rowParams :: Map.Map String UnionShape -> String -> Set.Set Int
+rowParams unions tid0 = go Set.empty tid0
+  where
+    go seen tid =
+      case Map.lookup tid unions of
+        Just u | not (Set.member tid seen) -> Set.unions [ inField (Set.insert tid seen) f | (_, _, fs) <- usCtors u, f <- fs ]
+        _ -> Set.empty
+    inField seen ty =
+      case ty of
+        TyRecord fs ->
+          let own = Set.fromList [ i | (n, TyCon ('#' : ds) []) <- fs, n == rowSlot, [(i, "")] <- [reads ds] ]
+          in Set.unions (own : [ inField seen x | (_, x) <- fs ])
+        TyCon c xs ->
+          let inner = go seen c
+              direct = Set.fromList [ i | (j, TyCon ('#' : ds) []) <- zip [0 ..] xs, Set.member j inner, [(i, "")] <- [reads ds] ]
+          in Set.unions (direct : map (inField seen) xs)
+        TyFun a b -> Set.union (inField seen a) (inField seen b)
+        TyTuple xs -> Set.unions (map (inField seen) xs)
+        TyUnit -> Set.empty

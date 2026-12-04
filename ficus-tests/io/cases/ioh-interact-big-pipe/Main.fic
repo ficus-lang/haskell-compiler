@@ -1,0 +1,13 @@
+module Main exposing (main)
+
+{-| IO-h: interact, the output pipe closes after the first line: exit 141 -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.interact (\s -> String.repeat 20000 (s ++ "\n"))

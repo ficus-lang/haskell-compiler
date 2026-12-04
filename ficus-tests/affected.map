@@ -23,6 +23,7 @@ docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 .gitignore **/.gitignore : -
 
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
+runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield     # the reactor's shim and DOM glue (WASM-yield)
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c
@@ -51,7 +52,7 @@ ficus-tests/gatecache.py ficus-tests/gatecache.sh : @runner attach attach-wasm e
 ficus-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
 ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0
 ficus-tests/safepath.* ficus-tools/safe/** : @safe
-ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports
+ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
 ficus-tools/wasmprof/** : -
 
 # one harness, its step(s)
@@ -60,13 +61,21 @@ ficus-tests/jsc/attach_js.py : attach jsc
 ficus-tests/jsc/** : jsc jsc-resolve jsc-identity
 ficus-tests/derive/** : derive
 ficus-tests/p1/** : p1
-ficus-tests/dom/** ficus-tools/dom/** : dom
+ficus-tests/dom/** : dom webhtml
+ficus-tests/compat/** : compat
+ficus-tests/deadlock/** : deadlock
+ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix
+ficus-tests/webhtml/** : webhtml
+ficus-tests/pkgfix/** : pkgfix
+ficus-tests/wasmyield/** : wasmyield
 ficus-tests/ffi/** : ffi
 ficus-tests/io/** : io
 ficus-tests/listamb/** : listamb
+ficus-tests/fix2207/** : fix2207
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
 ficus-tests/sized/** : sized-fuzz
+ficus-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
 ficus-tests/stringdiff.py : stringdiff
 ficus-tests/jsid.sh ficus-tests/jsid/** : jsid
 ficus-tests/examples.py ficus-tests/expected/** ficus-tests/rejects.py ficus-tests/kernel_sigs.py ficus-tests/float_format.py : examples ex-dropall ex-rcsan
@@ -98,6 +107,7 @@ ficus-tests/consts/** ficus-tests/consts64/** ficus-tests/dbg/** ficus-tests/dic
 ficus-tests/evo/** ficus-tests/fib/** ficus-tests/groups/** ficus-tests/grow1/** ficus-tests/grow2/** ficus-tests/grow3/** : @prog
 ficus-tests/indirectbytes/** ficus-tests/indirectjson/** ficus-tests/indirectregex/** ficus-tests/init/** ficus-tests/init2/** : @prog
 ficus-tests/initlazy/** ficus-tests/inl/** ficus-tests/jsondeep/** ficus-tests/jsondeep1m/** ficus-tests/known*/** : @prog
+ficus-tests/rcalias/** ficus-tests/rcroots/** : @prog
 ficus-tests/letnum/** ficus-tests/letop/** ficus-tests/letunused/** ficus-tests/lists/** ficus-tests/lit/** ficus-tests/log/** : @prog
 ficus-tests/marks/** ficus-tests/nan/** ficus-tests/num/** ficus-tests/order/** ficus-tests/ovl/** ficus-tests/parse/** : @prog
 ficus-tests/poly/** ficus-tests/poly3a/** ficus-tests/rand/** ficus-tests/rec/** ficus-tests/recfn/** ficus-tests/regexex/** : @prog

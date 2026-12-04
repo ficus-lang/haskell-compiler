@@ -1,0 +1,42 @@
+module Comments exposing (main)
+
+import Parser as P exposing ((|.), (|=))
+
+
+comment : P.Parser ()
+comment =
+    P.multiComment "{-" "-}" P.NotNestable
+
+
+{-| unclosed comments: one dead end at the end of the text, as Elm's `chompUntil`
+-}
+unclosed : List String
+unclosed =
+    [ "{-", "{- open", "{- a -", "{--", "{- }", "{-\n a\n  b", "{- é 😀\n-" ]
+
+
+run : String -> ()
+run s =
+    let
+        _ =
+            Debug.log "alone" (Debug.toString (P.run comment s))
+
+        _ =
+            Debug.log "after" (Debug.toString (P.run (P.symbol "x " |. comment) ("x " ++ s)))
+
+        _ =
+            Debug.log "oneOf" (Debug.toString (P.run (P.oneOf [ comment, P.symbol "y" ]) s))
+
+        _ =
+            Debug.log "backtrackable" (Debug.toString (P.run (P.oneOf [ P.backtrackable comment, P.symbol "y" ]) s))
+    in
+    ()
+
+
+main : Program () () Never
+main =
+    Platform.worker
+        { init = \_ -> ( always () (List.map run unclosed), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

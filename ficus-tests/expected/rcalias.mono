@@ -1,0 +1,220 @@
+-- mono: stage (iii) slice 3b, modules=21
+-- module author/project:Rcalias (project)
+clone c0   def: author/project:Rcalias.ranged   key: ()   kind: function   init: 0   needs: 
+clone c1   def: author/project:Rcalias.split   key: ()   kind: function   init: 1   needs: 
+clone c2   def: author/project:Rcalias.lateB   key: ()   kind: function   init: 2   needs: 
+clone c3   def: author/project:Rcalias.size   key: ()   kind: function   init: 3   needs: 
+clone c4   def: author/project:Rcalias.late   key: ()   kind: function   init: 4   needs: 
+clone c5   def: author/project:Rcalias.main   key: ()   kind: value   init: 5   needs: 
+-- program: 10 clones, reachable from main, dependencies first
+clone c2   def: author/project:Rcalias.split   key: ()   kind: function   params: m:ref   result: struct(ref,ref)
+  Case :: struct(ref,ref)
+    Local m :: ref
+    branch Just #0 n :: ref :: ref
+      Case :: struct(ref,ref)
+        Local n :: ref
+        branch a :: i64 :: rest :: ref :: ref as x :: ref
+          Tuple :: struct(ref,ref)
+            Local x :: ref
+            Local m :: ref
+        branch [] :: ref
+          Tuple :: struct(ref,ref)
+            List :: ref
+            Local m :: ref
+    branch Nothing #1 :: ref
+      Tuple :: struct(ref,ref)
+        List :: ref
+        Local m :: ref
+clone c7   def: elm/core:List.rangeHelp   key: ()   kind: function   params: lo:i64 hi:i64 list:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local lo :: i64
+      Local hi :: i64
+    Call :: ref
+      Global c7 :: ref
+      Local lo :: i64
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Local hi :: i64
+        Lit 1 :: i64
+      Call :: ref
+        Kernel elm/core:List.cons (v0=i64) :: ref
+        Local hi :: i64
+        Local list :: ref
+    Local list :: ref
+clone c6   def: elm/core:List.range   key: ()   kind: function   params: lo:i64 hi:i64   result: ref
+  Call :: ref
+    Global c7 :: ref
+    Local lo :: i64
+    Local hi :: i64
+    List :: ref
+clone c3   def: author/project:Rcalias.ranged   key: ()   kind: function   params: k:i64   result: struct(ref,ref)
+  Let m@32:9 :: struct(ref,ref)
+    If :: ref
+      Call :: enum
+        Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+        Local k :: i64
+        Lit 0 :: i64
+      Call :: ref
+        Ctor Just tag 0 (v0=ref) :: ref
+        Call :: ref
+          Global c6 :: ref
+          Lit 1 :: i64
+          Local k :: i64
+      Ctor Nothing tag 1 () :: ref
+    Case :: struct(ref,ref)
+      Local m@32:9 :: ref
+      branch Just #0 n :: ref :: ref
+        Case :: struct(ref,ref)
+          Local n :: ref
+          branch a :: i64 :: rest :: ref :: ref as x :: ref
+            Tuple :: struct(ref,ref)
+              Local x :: ref
+              Local m@32:9 :: ref
+          branch [] :: ref
+            Tuple :: struct(ref,ref)
+              List :: ref
+              Local m@32:9 :: ref
+      branch Nothing #1 :: ref
+        Tuple :: struct(ref,ref)
+          List :: ref
+          Local m@32:9 :: ref
+clone c4   def: author/project:Rcalias.late   key: ()   kind: function   params: p:ref   result: struct(ref,ref,ref)
+  Case :: struct(ref,ref,ref)
+    Local p :: ref
+    branch P #0 n :: ref o :: ref :: ref
+      Tuple :: struct(ref,ref,ref)
+        Local o :: ref
+        Case :: ref
+          Local n :: ref
+          branch a :: i64 :: r :: ref :: ref as x :: ref
+            Local x :: ref
+          branch [] :: ref
+            List :: ref
+        Local p :: ref
+clone c5   def: author/project:Rcalias.lateB   key: ()   kind: function   params: k:i64 p:ref   result: ref
+  Case :: ref
+    Local p :: ref
+    branch P #0 n :: ref o :: ref :: ref
+      Let y@79:17 :: ref
+        Case :: ref
+          Local n :: ref
+          branch a :: i64 :: r :: ref :: ref as x :: ref
+            Call :: ref
+              Kernel elm/core:List.cons (v0=i64) :: ref
+              Local a :: i64
+              Local x :: ref
+          branch [] :: ref
+            List :: ref
+              Local k :: i64
+        If :: ref
+          Call :: enum
+            Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+            Local k :: i64
+            Lit 0 :: i64
+          Local p :: ref
+          Call :: ref
+            Ctor P tag 0 (v0=ref; v1=ref) :: ref
+            Local y@79:17 :: ref
+            Local o :: ref
+clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
+  Seq :: struct(unit,ref)
+    Call :: struct(ref,ref,ref)
+      Kernel elm/core:Debug.log (v0=type (((elm/core:List.List elm/core:Basics.Int), (elm/core:Maybe.Maybe (elm/core:List.List elm/core:Basics.Int))), ((elm/core:List.List elm/core:Basics.Int), (elm/core:Maybe.Maybe (elm/core:List.List elm/core:Basics.Int))), ((elm/core:List.List elm/core:Basics.Int), (elm/core:Maybe.Maybe (elm/core:List.List elm/core:Basics.Int))))) :: ref
+      Lit "split" :: ref
+      Tuple :: struct(ref,ref,ref)
+        Call :: struct(ref,ref)
+          Global c2 :: ref
+          Call :: ref
+            Ctor Just tag 0 (v0=ref) :: ref
+            List :: ref
+              Lit 1 :: i64
+              Lit 2 :: i64
+              Lit 3 :: i64
+        Call :: struct(ref,ref)
+          Global c2 :: ref
+          Call :: ref
+            Ctor Just tag 0 (v0=ref) :: ref
+            List :: ref
+        Call :: struct(ref,ref)
+          Global c2 :: ref
+          Ctor Nothing tag 1 () :: ref
+    Seq :: struct(unit,ref)
+      Call :: struct(ref,ref)
+        Kernel elm/core:Debug.log (v0=type (((elm/core:List.List elm/core:Basics.Int), (elm/core:Maybe.Maybe (elm/core:List.List elm/core:Basics.Int))), ((elm/core:List.List elm/core:Basics.Int), (elm/core:Maybe.Maybe (elm/core:List.List elm/core:Basics.Int))))) :: ref
+        Lit "ranged" :: ref
+        Tuple :: struct(ref,ref)
+          Call :: struct(ref,ref)
+            Global c3 :: ref
+            Lit 3 :: i64
+          Call :: struct(ref,ref)
+            Global c3 :: ref
+            Lit 0 :: i64
+      Seq :: struct(unit,ref)
+        Call :: struct(ref,ref)
+          Kernel elm/core:Debug.log (v0=type (((elm/core:List.List elm/core:Basics.Int), (elm/core:List.List elm/core:Basics.Int), author/project:Rcalias.P), ((elm/core:List.List elm/core:Basics.Int), (elm/core:List.List elm/core:Basics.Int), author/project:Rcalias.P))) :: ref
+          Lit "late" :: ref
+          Tuple :: struct(ref,ref)
+            Call :: struct(ref,ref,ref)
+              Global c4 :: ref
+              Call :: ref
+                Ctor P tag 0 (v0=ref; v1=ref) :: ref
+                List :: ref
+                  Lit 4 :: i64
+                  Lit 5 :: i64
+                List :: ref
+                  Lit 6 :: i64
+            Call :: struct(ref,ref,ref)
+              Global c4 :: ref
+              Call :: ref
+                Ctor P tag 0 (v0=ref; v1=ref) :: ref
+                List :: ref
+                List :: ref
+                  Lit 7 :: i64
+        Seq :: struct(unit,ref)
+          Call :: struct(ref,ref,ref)
+            Kernel elm/core:Debug.log (v0=type (author/project:Rcalias.P, author/project:Rcalias.P, author/project:Rcalias.P)) :: ref
+            Lit "lateB" :: ref
+            Tuple :: struct(ref,ref,ref)
+              Call :: ref
+                Global c5 :: ref
+                Lit 1 :: i64
+                Call :: ref
+                  Ctor P tag 0 (v0=ref; v1=ref) :: ref
+                  List :: ref
+                    Lit 8 :: i64
+                  List :: ref
+                    Lit 9 :: i64
+              Call :: ref
+                Global c5 :: ref
+                Lit 0 :: i64
+                Call :: ref
+                  Ctor P tag 0 (v0=ref; v1=ref) :: ref
+                  List :: ref
+                    Lit 8 :: i64
+                  List :: ref
+                    Lit 9 :: i64
+                    Lit 10 :: i64
+              Call :: ref
+                Global c5 :: ref
+                Lit 0 :: i64
+                Call :: ref
+                  Ctor P tag 0 (v0=ref; v1=ref) :: ref
+                  List :: ref
+                  List :: ref
+          Tuple :: struct(unit,ref)
+            Lit () :: unit
+            Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c8   def: update   key: ()   kind: function   params: _a0:unit _a1:unit   result: struct(unit,ref)   lifted-from: c0
+  Tuple :: struct(unit,ref)
+    Lit () :: unit
+    Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c9   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+  Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
+clone c0   def: author/project:Rcalias.main   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
+    Global c1 :: ref
+    Global c8 :: ref
+    Global c9 :: ref

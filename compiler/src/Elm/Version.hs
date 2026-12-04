@@ -186,9 +186,9 @@ parser =
 
 numberParser :: P.Parser A.Position Word32
 numberParser =
-  P.Parser $ \_ (P.State pos end indent cur) cok _ _ eerr ->
+  P.Parser $ \_ (P.State pos end indent cur) ->
     if P.notLtAddr pos end then
-      eerr cur A.Position
+      P.eerr cur A.Position
     else
       let !word = indexWord8OffAddr# pos 0# in
       if isTrue# (eqWord8# word 0x30#Word8 {-0-}) then
@@ -196,7 +196,7 @@ numberParser =
         let
           !newState = P.State (plusAddr# pos 1#) end indent (P.slide cur 1#Word64)
         in
-        cok 0 newState
+        P.cok 0 newState
 
       else if isDigit word then
 
@@ -204,10 +204,10 @@ numberParser =
           !(# total, newPos #) = chompWord32 (plusAddr# pos 1#) end (fromIntegral (W8# word - 0x30))
           !newState = P.State newPos end indent (P.slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos))))
         in
-        cok total newState
+        P.cok total newState
 
       else
-        eerr cur A.Position
+        P.eerr cur A.Position
 
 
 chompWord32 :: Addr# -> Addr# -> Word32 -> (# Word32, Addr# #)
