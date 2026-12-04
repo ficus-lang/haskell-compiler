@@ -1,0 +1,12 @@
+module NotNestable exposing (main)
+
+import Parser as P exposing ((|.), (|=))
+
+
+main : Program () () Never
+main =
+    Platform.worker
+        { init = \_ -> ( always () (Debug.log "NotNestable" (Debug.toString (P.run (P.succeed identity |. P.multiComment "{-" "-}" P.NotNestable |= P.getOffset) "{- a -}"))), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
