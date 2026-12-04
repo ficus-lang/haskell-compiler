@@ -310,6 +310,7 @@ executable ficus
         Ficus.Mono.CGen.Compare
         Ficus.Mono.CGen.Pattern
         Ficus.Mono.CGen.Closures
+        Ficus.Mono.CGen.ClosureChain
         Ficus.Mono.CGen.Ports
         Ficus.Mono.CGen.Helpers
         Ficus.Mono.CGen.Expr

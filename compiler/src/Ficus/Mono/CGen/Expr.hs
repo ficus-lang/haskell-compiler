@@ -38,7 +38,8 @@ import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDro
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
-import Ficus.Mono.CGen.Closures (maxArity, closureValue)
+import Ficus.Mono.CGen.Closures (closureValue)
+import Ficus.Mono.CGen.ClosureChain (chainedApply)
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import Ficus.Mono.CGen.Helpers (showStmt)
 
@@ -169,8 +170,8 @@ unknownCall info e h args = closureCall False info (mRep e) h args
 -- `own`: the call consumes the function value (S6, `fic_ap<n>_own`: a unique partial application gives up its arguments)
 closureCall :: Bool -> Info -> Class -> MExpr -> [MExpr] -> CG String
 closureCall own info cls h args =
-  if null args || length args > maxArity
-    then failWith ("a call of a function value with " ++ show (length args) ++ " arguments (the closure runtime has arities 1 to " ++ show maxArity ++ ")")
+  if null args
+    then failWith "a call of a function value with 0 arguments"
     else
       do  hv <- genExpr info h
           hr <- if atom h then return hv else
@@ -178,9 +179,8 @@ closureCall own info cls h args =
                       emit ("fic_ref " ++ t ++ " = " ++ hv ++ ";")
                       return t
           vals <- atomsTo info [ (a, abiClass (mRep a)) | a <- args ]
-          let mask = sum [ 2 ^ i | (i, a) <- zip [0 :: Int ..] args, abiClass (mRep a) == CRef ] :: Int
-          let call = "fic_ap" ++ show (length args) ++ (if own then "_own(" else "(") ++ hr ++ ", " ++ show mask ++ "u, "
-                     ++ List.intercalate ", " [ wordMk (mRep a) v | (a, v) <- zip args vals ] ++ ")"
+          -- CLOSURE-N: more than 9 arguments are applied in chunks of 9 (ClosureChain)
+          let call = chainedApply own hr [ (abiClass (mRep a) == CRef, wordMk (mRep a) v) | (a, v) <- zip args vals ]
           adaptOwn (abiClass cls) cls (call ++ wordSel cls)
 
 

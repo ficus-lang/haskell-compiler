@@ -24,6 +24,7 @@ import Ficus.Mono.Layout
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, fresh, isFunction)
 import Ficus.Mono.CGen.CText (functionName, localName, cloneComment, abiClass, wordSel, wordMk)
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
+import Ficus.Mono.CGen.ClosureChain (chainLayouts, emitChain)
 
 
 
@@ -86,15 +87,15 @@ capLayouts info ds =
 -- the stubs, code descriptors and static closures, after the prototypes of the clones they call
 closureSection :: Info -> [MDef] -> CG ()
 closureSection info ds =
-  do  forM_ (capLayouts info ds) $ \l ->
+  do  forM_ (List.nubBy (\a b -> capType a == capType b) (capLayouts info ds ++ chainLayouts ds)) $ \l ->
         emit (objectDefWith "const fic_code *code; " (capType l) [ fc | (_, _, fc) <- l ])
       forM_ ds $ \d ->
         do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
             let caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
             let layout = capLayout caps
             let ps = mdParams d
-            when (null ps || length ps > maxArity) $
-              void' (failWith ("a closure of " ++ show (length ps) ++ " parameters (the closure runtime has arities 1 to " ++ show maxArity ++ ")"))
+            when (null ps) $
+              void' (failWith "a closure of 0 parameters")
             emit (cloneComment d)
             emit ("static fic_word " ++ stubName d ++ "(fic_ref self" ++ concat [ ", fic_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ] ++ ") {")
             indented $
@@ -125,7 +126,7 @@ closureSection info ds =
             -- taken out of the object (their counts pass to the twin, which owns them), the object is freed (its shell only), the twin runs
             ownEntry <-
               case mdTwin d >>= \t -> Map.lookup t (iClones info) of
-                Just twin | rcMode, not (null layout) ->
+                Just twin | rcMode, not (null layout), length ps <= maxArity ->
                   do  emit ("static fic_word " ++ stubName d ++ "_own(fic_ref self" ++ concat [ ", fic_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ] ++ ") {")
                       indented $
                         do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
@@ -149,7 +150,11 @@ closureSection info ds =
                       emit "}"
                       return ("(void (*)(void))" ++ stubName d ++ "_own")
                 _ -> return "0"
-            emit ("static const fic_code " ++ codeName d ++ " = { (void (*)(void))" ++ stubName d ++ ", " ++ show (length ps) ++ "u" ++ (if rcMode then ", " ++ ownEntry else "") ++ " };")
+            -- CLOSURE-N: a closure of more than 9 parameters has code of arity 9 that returns the closure of the rest (ClosureChain)
+            (entry, arity) <-
+              if length ps <= maxArity then return (stubName d, length ps)
+              else do { e <- emitChain capType d (stubName d) (stubName d); return (e, maxArity) }
+            emit ("static const fic_code " ++ codeName d ++ " = { (void (*)(void))" ++ entry ++ ", " ++ show arity ++ "u" ++ (if rcMode then ", " ++ ownEntry else "") ++ " };")
             when (null layout) $
               emit ("static fic_clo " ++ cloName d ++ " = { { FIC_IMMORTAL, FIC_TAG_CLOSURE, 0, 0 }, &" ++ codeName d ++ " };")
             emit ""
