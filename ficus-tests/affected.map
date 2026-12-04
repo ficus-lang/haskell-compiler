@@ -28,8 +28,10 @@ bench/gourdon/** : -
 core-packages/elm/http/** : webhttp compat typed
 runtime/fic_http.h runtime/fic_wasm_http.* : webhttp wasm-ports wasmyield effects-e2 effects-e3
 compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
+# WEB-size2: the embedded page's unpacking of its .wasm
+runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
-runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhttp     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp     # the reactor's shim and DOM glue (WASM-yield)
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c
@@ -75,6 +77,7 @@ ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
 ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp
 ficus-tests/webhtml/** : webhtml
+ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp
 ficus-tests/pkgfix/** : pkgfix
 ficus-tests/wasmyield/** : wasmyield

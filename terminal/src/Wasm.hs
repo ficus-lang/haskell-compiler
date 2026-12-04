@@ -201,7 +201,7 @@ compile debug moduleName cFile out objects extra =
                   built <- either (return . Left) (const (runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ "."))) patched
                   case built of
                     Left problem -> return (Left problem)
-                    Right () -> Right <$> writeFile out (WasmReactor.shimText wasmOut moduleName)
+                    Right () -> Right <$> writeFile out (WasmReactor.shimText program wasmOut moduleName)
           | otherwise ->
               do  let args = wasmFlags sysroot debug ++ linkFlags ++ stripFlags debug False ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)

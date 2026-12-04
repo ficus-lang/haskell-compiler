@@ -25,9 +25,9 @@ module WebHtml
 --   (NAME.wasm with --target=wasm; NAME.exe on Windows), NAME the entry's file name (src/Main.fic: Main); several entries of which
 --   one is a Cli.program are an error that asks for --output, as is a directory named NAME; a page (Browser programs, Html, a plain
 --   worker) gives index.html: WASM when the wasi-sdk is found, with the
---   .wasm (base64) and the shim inside the page, so that it opens from file:// as Elm's does (browsers refuse to fetch a .wasm
---   from file://); else Elm's JavaScript page with a one-line notice. --debug, an Elm module (.elm) and --target=native keep
---   Elm's JavaScript page (rev 273: --debug with HTML output is JS with Elm's Debugger).
+--   .wasm (gzipped, WEB-size2; base64) and the shim inside the page, so that it opens from file:// as Elm's does (browsers
+--   refuse to fetch a .wasm from file://); else Elm's JavaScript page with a one-line notice. --debug, an Elm module (.elm) and
+--   --target=native keep Elm's JavaScript page (rev 273: --debug with HTML output is JS with Elm's Debugger).
 -- The page is Elm's (Generate.Html.sandwich): the same head, `<pre id="elm">`, the same display of an initialization error, and the
 -- program as the global `app` (Elm's `var app`: its ports), set once init's promise resolves.
 
@@ -37,6 +37,8 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import System.IO.Unsafe (unsafePerformIO)
 import qualified System.Info
 import qualified Data.ByteString.Builder as B
+import qualified Data.ByteString.Lazy as BL
+import qualified Codec.Compression.GZip as GZip
 import Data.Bits ((.&.), shiftL, shiftR, (.|.))
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
@@ -151,7 +153,7 @@ reactorFor html embedded stuffDir =
 
 
 -- | write the page `html` of the main module `moduleName`, whose reactor `mjs` (and its .wasm) is built: embedded = the shim and
--- the .wasm inside the page
+-- the .wasm inside the page, the .wasm gzipped (WEB-size2) and unpacked by runtime/fic_wasm_unpack.js before init
 writePage :: FilePath -> String -> FilePath -> Bool -> IO ()
 writePage html moduleName mjs embedded =
   do  Dir.createDirectoryIfMissing True (FP.takeDirectory html)
@@ -161,10 +163,12 @@ writePage html moduleName mjs embedded =
               wasm <- BS.readFile (WasmReactor.wasmPathFor mjs)
               return $
                 B.byteString (compactShim shim)
-                <> "\nconst ficWasmText = \"" <> base64 wasm <> "\";\n"
+                <> B.byteString (compactShim (BS8.pack WasmReactor.unpackJs))
+                <> "\nconst ficWasmText = \"" <> base64 (gzip wasm) <> "\";\n"
                 <> "try {\n"
-                <> "  const ficWasmChars = atob(ficWasmText), ficWasmBytes = new Uint8Array(ficWasmChars.length);\n"
-                <> "  for (let i = 0; i < ficWasmChars.length; i++) ficWasmBytes[i] = ficWasmChars.charCodeAt(i);\n"
+                <> "  const ficWasmChars = atob(ficWasmText), ficWasmPacked = new Uint8Array(ficWasmChars.length);\n"
+                <> "  for (let i = 0; i < ficWasmChars.length; i++) ficWasmPacked[i] = ficWasmChars.charCodeAt(i);\n"
+                <> "  const ficWasmBytes = await ficUnpack(ficWasmPacked);\n"
                 <> "  globalThis.app = await init({ node: document.getElementById(\"elm\"), wasm: ficWasmBytes });\n"
                 <> "}\n"
           else
@@ -174,6 +178,12 @@ writePage html moduleName mjs embedded =
               <> "  globalThis.app = await init({ node: document.getElementById(\"elm\") });\n"
               <> "}\n"
       B.writeFile html (sandwich moduleName body)
+
+
+-- | WEB-size2: one gzip member without optional header fields (what ficGunzip of runtime/fic_wasm_unpack.js reads)
+gzip :: BS.ByteString -> BS.ByteString
+gzip =
+  BL.toStrict . GZip.compressWith GZip.defaultCompressParams { GZip.compressLevel = GZip.bestCompression } . BL.fromStrict
 
 
 -- | WEB-size: the shim as the embedded page carries it, without comment lines, blank lines and indentation. The code lines and
