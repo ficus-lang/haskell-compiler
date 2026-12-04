@@ -30,6 +30,9 @@ runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c
 
+# a core package read by one step only (VENDOR-la); the table itself (builder/) takes every step
+core-packages/elm-explorations/linear-algebra/** : corepkg-la
+
 # the compiler: JavaScript code generation only, else everything
 compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Ficus/Js*.hs : @js
 # GATES-speed3: the C back end (Ficus/Mono) only generates or checks C; elmdiff, types and suite (the front end against Elm) are taken
@@ -74,6 +77,7 @@ ficus-tests/ffi/** : ffi
 ficus-tests/io/** : io
 ficus-tests/listamb/** : listamb
 ficus-tests/fix2207/** : fix2207
+ficus-tests/corepkg-la/** : corepkg-la
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
 ficus-tests/sized/** : sized-fuzz

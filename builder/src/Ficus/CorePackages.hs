@@ -11,10 +11,10 @@ module Ficus.CorePackages
   where
 
 
--- Ficus (G43, G38): package substitution in the builds to C. The list of core packages below is the table.
+-- Ficus (G43, G38): package substitution in the builds to C and WASM. The list of core packages below is the table.
 --
--- A project that depends on a package for which Ficus core has a package of the same name gets the core one in a C build
--- (`--output=x.c` or `x.mono`), provided the dependency's version is inside the range that the core package declares; otherwise the
+-- A project that depends on a package for which Ficus core has a package of the same name gets the core one in a build to C or
+-- WASM (`--output=x.c`, `x.mono`, an executable, `x.wasm`, `x.mjs`, a WASM page), provided the dependency's version is inside the range that the core package declares; otherwise the
 -- Elm package is used. A build to JavaScript always uses the Elm package. The core package's source ships inside the compiler (like the
 -- overlay) and is written to `elm-stuff/<compiler version>/ficus-core/<author>/<project>/src/` for the build of that package, whose
 -- `elm.json` (exposed modules, dependencies) is still the Elm package's. The package is compiled under its own name, so its ids are
@@ -40,7 +40,7 @@ data CorePackage =
   CorePackage
     { _name :: String                   -- `author/project`
     , _range :: Con.Constraint          -- the versions of the Elm package whose API the core package implements
-    , _modules :: [(String, String)]    -- (module file name, source): the exposed modules
+    , _modules :: [(String, String)]    -- (module file path under src, source): the exposed modules
     }
 
 
@@ -48,10 +48,16 @@ corePackages :: [CorePackage]
 corePackages =
   [ CorePackage "cmditch/elm-bigint" (Con.untilNextMajor (V.toVersion 2 0 0))
       [ ("BigInt.elm", $(embedFiles [ "core-packages/cmditch/elm-bigint/BigInt.fic" ])) ]
+  , CorePackage "elm-explorations/linear-algebra" (Con.untilNextMajor (V.toVersion 1 0 0))
+      [ ("Math/Vector2.elm", $(embedFiles [ "core-packages/elm-explorations/linear-algebra/Vector2.fic" ]))
+      , ("Math/Vector3.elm", $(embedFiles [ "core-packages/elm-explorations/linear-algebra/Vector3.fic" ]))
+      , ("Math/Vector4.elm", $(embedFiles [ "core-packages/elm-explorations/linear-algebra/Vector4.fic" ]))
+      , ("Math/Matrix4.elm", $(embedFiles [ "core-packages/elm-explorations/linear-algebra/Matrix4.fic" ]))
+      ]
   ]
 
 
--- | the core package that replaces this package version in a C build, if there is one
+-- | the core package that replaces this package version in a C or WASM build, if there is one
 substitute :: Pkg.Name -> V.Version -> Maybe CorePackage
 substitute pkg vsn =
   case [ c | c <- corePackages, _name c == Pkg.toChars pkg, Con.satisfies (_range c) vsn ] of
@@ -64,7 +70,11 @@ writeSource :: FilePath -> Pkg.Name -> CorePackage -> IO FilePath
 writeSource stuffDir pkg core =
   do  let src = takeDirectory stuffDir </> "ficus-core" </> Pkg.toUrl pkg </> "src"
       Dir.createDirectoryIfMissing True src
-      mapM_ (\(file, text) -> writeFile (src </> file) text) (_modules core)
+      mapM_
+        (\(file, text) ->
+          do  Dir.createDirectoryIfMissing True (takeDirectory (src </> file))
+              writeFile (src </> file) text)
+        (_modules core)
       return src
 
 

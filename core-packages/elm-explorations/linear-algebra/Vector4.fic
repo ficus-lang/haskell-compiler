@@ -1,0 +1,224 @@
+module Math.Vector4 exposing
+    ( Vec4
+    , add
+    , direction
+    , distance
+    , distanceSquared
+    , dot
+    , fromRecord
+    , getX
+    , getY
+    , getZ
+    , getW
+    , length
+    , lengthSquared
+    , negate
+    , normalize
+    , scale
+    , setX
+    , setY
+    , setZ
+    , setW
+    , sub
+    , toRecord
+    , vec4
+    )
+
+{-| Four dimensional vectors, with the API of elm-explorations/linear-algebra 1.0.3, without kernel code.
+
+Each function does the arithmetic of its `_MJS_v4*` function in the same order, so the Float results are the same bit for bit.
+A vector is a constructor of 4 Floats: in a build to C that is one heap object with the numbers unboxed.
+
+@docs Vec4, add, direction, distance, distanceSquared, dot, fromRecord, getX, getY, getZ, getW, length, lengthSquared, negate, normalize, scale, setX, setY, setZ, setW, sub, toRecord, vec4
+
+-}
+
+
+{-| Four dimensional vector type
+-}
+type Vec4
+    = Vec4 Float Float Float Float
+
+
+{-| Creates a new vector with the given values.
+-}
+vec4 : Float -> Float -> Float -> Float -> Vec4
+vec4 =
+    Vec4
+
+
+{-| Extract the x component.
+-}
+getX : Vec4 -> Float
+getX (Vec4 x _ _ _) =
+    x
+
+
+{-| Extract the y component.
+-}
+getY : Vec4 -> Float
+getY (Vec4 _ y _ _) =
+    y
+
+
+{-| Extract the z component.
+-}
+getZ : Vec4 -> Float
+getZ (Vec4 _ _ z _) =
+    z
+
+
+{-| Extract the w component.
+-}
+getW : Vec4 -> Float
+getW (Vec4 _ _ _ w) =
+    w
+
+
+{-| A new vector with the x component replaced.
+-}
+setX : Float -> Vec4 -> Vec4
+setX x (Vec4 _ ay az aw) =
+    Vec4 x ay az aw
+
+
+{-| A new vector with the y component replaced.
+-}
+setY : Float -> Vec4 -> Vec4
+setY y (Vec4 ax _ az aw) =
+    Vec4 ax y az aw
+
+
+{-| A new vector with the z component replaced.
+-}
+setZ : Float -> Vec4 -> Vec4
+setZ z (Vec4 ax ay _ aw) =
+    Vec4 ax ay z aw
+
+
+{-| A new vector with the w component replaced.
+-}
+setW : Float -> Vec4 -> Vec4
+setW w (Vec4 ax ay az _) =
+    Vec4 ax ay az w
+
+
+{-| Convert a vector to a record.
+-}
+toRecord : Vec4 -> { x : Float, y : Float, z : Float, w : Float }
+toRecord (Vec4 ax ay az aw) =
+    { x = ax, y = ay, z = az, w = aw }
+
+
+{-| Convert a record to a vector.
+-}
+fromRecord : { x : Float, y : Float, z : Float, w : Float } -> Vec4
+fromRecord r =
+    Vec4 r.x r.y r.z r.w
+
+
+{-| Vector addition: a + b
+-}
+add : Vec4 -> Vec4 -> Vec4
+add (Vec4 ax ay az aw) (Vec4 bx by bz bw) =
+    Vec4 (ax + bx) (ay + by) (az + bz) (aw + bw)
+
+
+{-| Vector subtraction: a - b
+-}
+sub : Vec4 -> Vec4 -> Vec4
+sub (Vec4 ax ay az aw) (Vec4 bx by bz bw) =
+    Vec4 (ax - bx) (ay - by) (az - bz) (aw - bw)
+
+
+{-| Vector negation: -a
+-}
+negate : Vec4 -> Vec4
+negate (Vec4 ax ay az aw) =
+    Vec4 (-ax) (-ay) (-az) (-aw)
+
+
+{-| The normalized direction from b to a: (a - b) / |a - b|
+-}
+direction : Vec4 -> Vec4 -> Vec4
+direction a b =
+    normalize (sub a b)
+
+
+{-| The length of the vector: |a|
+-}
+length : Vec4 -> Float
+length (Vec4 ax ay az aw) =
+    sqrt (ax * ax + ay * ay + az * az + aw * aw)
+
+
+{-| The square of the length of the vector.
+-}
+lengthSquared : Vec4 -> Float
+lengthSquared (Vec4 ax ay az aw) =
+    ax * ax + ay * ay + az * az + aw * aw
+
+
+{-| The distance between two vectors.
+-}
+distance : Vec4 -> Vec4 -> Float
+distance (Vec4 ax ay az aw) (Vec4 bx by bz bw) =
+    let
+        dx =
+            ax - bx
+
+        dy =
+            ay - by
+
+        dz =
+            az - bz
+
+        dw =
+            aw - bw
+    in
+    sqrt (dx * dx + dy * dy + dz * dz + dw * dw)
+
+
+{-| The square of the distance between two vectors.
+-}
+distanceSquared : Vec4 -> Vec4 -> Float
+distanceSquared (Vec4 ax ay az aw) (Vec4 bx by bz bw) =
+    let
+        dx =
+            ax - bx
+
+        dy =
+            ay - by
+
+        dz =
+            az - bz
+
+        dw =
+            aw - bw
+    in
+    dx * dx + dy * dy + dz * dz + dw * dw
+
+
+{-| A unit vector with the direction of the given vector: a / |a|
+-}
+normalize : Vec4 -> Vec4
+normalize ((Vec4 ax ay az aw) as a) =
+    let
+        im =
+            1.0 / length a
+    in
+    Vec4 (ax * im) (ay * im) (az * im) (aw * im)
+
+
+{-| Multiply the vector by a scalar: s * v
+-}
+scale : Float -> Vec4 -> Vec4
+scale s (Vec4 ax ay az aw) =
+    Vec4 (ax * s) (ay * s) (az * s) (aw * s)
+
+
+{-| The dot product of a and b
+-}
+dot : Vec4 -> Vec4 -> Float
+dot (Vec4 ax ay az aw) (Vec4 bx by bz bw) =
+    ax * bx + ay * by + az * bz + aw * bw

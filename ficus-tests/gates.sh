@@ -26,7 +26,7 @@ B=$W/bin/${BIN:-elmficN1}; G=$S/gates; mkdir -p $G; cd $W
 case ${BIN:-} in /*) B=$BIN;; esac     # GATES-speed2: BIN may be an absolute path
 cleanup() {
   if [ -n "$KEEP" ]; then echo "KEEP=1: $S kept ($(du -sh $S | cut -f1))"; return; fi
-  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em "$S"/f2207
+  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em "$S"/f2207 "$S"/cla
   [ -n "$OWN" ] && rmdir "$S" 2>/dev/null
   echo "cleaned: $S"
 }
@@ -68,6 +68,7 @@ step wasm-bench; if [ -z "$WASI_SDK_PATH" ]; then echo "wasm-bench: SKIP (WASI_S
 step sized-fuzz; python3 $R/ficus-tests/sized/fuzz.py --elm $B --seeds 40 --first 1000 -j 2 > $G/sizedfuzz.txt 2>&1; tail -1 $G/sizedfuzz.txt     # SIZED: 40 seeds of the 200 (expected: 40 seeds, 0 differ)
 step deadlock; bash $R/ficus-tests/deadlock/run.sh $B > $G/deadlock.txt 2>&1; grep -E "^(round|deadlock:)" $G/deadlock.txt     # DEADLOCK-1: cold package builds, 3 at once, 6 rounds: carwow/elm-review-rules then marcodaniels/elm-robots-humans in one empty cache (elm-explorations/test from source beside cached dependencies); fails on an exit, a 120 s timeout, "MVar operation" or "<<loop>>" (about 1 trial in 3 failed before the fix) (expected: deadlock: 18 trials, 0 failed)
 step g30;      TMPDIR=$S python3 $R/ficus-tests/g30/run.py --elm $B --elm-home $(fresh g3) > $G/g30.txt 2>&1; tail -1 $G/g30.txt     # G30 (docs/G30-PLAN.md): natural width Vector storage of the sized kinds: sizeof in the C text and peak memory of 8e6 elements (expected: g30: 10 kinds, 0 failed)
+step corepkg-la; if [ -z "$WASI_SDK_PATH" ]; then echo "corepkg-la: SKIP (WASI_SDK_PATH is not set)"; else bash $R/ficus-tests/corepkg-la/run.sh $B $(fresh cla)/0.19.3 $S/cla > $G/corepkgla.txt 2>&1; grep -E "^(FAIL|corepkg-la:)" $G/corepkgla.txt; fi     # VENDOR-la: the core package of elm-explorations/linear-algebra: 3 programs of packages/linear-algebra that depend on the package, C and WASM (replaced) against elm0193 with the original (expected: corepkg-la: 6 results, 0 failed)
 step stringdiff; TMPDIR=$S python3 $R/ficus-tests/stringdiff.py --elm $B --safe $SAFE --elm-home $(fresh sd) --seeds 6 --cases 300 --san > $G/stringdiff.txt 2>&1; tail -1 $G/stringdiff.txt
 step types;    echo "tests/types $(git -C tests/types rev-parse --short HEAD)" > $G/types.txt; (cd tests/types && python3 typetests.py --elm $B --compare results/baseline.json --results $G/types-results >> $G/types.txt 2>&1); head -1 $G/types.txt; tail -4 $G/types.txt     # expected: 284 cases against the elm0193 baseline with the -fic twins (the PASS/FIXED/XFAIL split follows the tests/types commit on the step line; one case may flake under load: rerun)
 step jsid;     $R/ficus-tests/jsid.sh $W/bin/elm0193 $B $S/jh $S/jw > $G/jsid.txt 2>&1; tail -2 $G/jsid.txt     # expected: JS identity 28
