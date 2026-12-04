@@ -20,6 +20,8 @@
 
 # no step: documentation and files no harness reads
 docs/** **/*.md LICENSE hints/** installers/** rename/** : -
+# the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
+bench/gourdon/** : -
 .gitignore **/.gitignore : -
 
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
