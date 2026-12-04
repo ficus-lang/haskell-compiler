@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """FIX-pkg1 (decision PKG-cov c, d): Regex.findAtMost/replaceAtMost/splitAtMost with a negative, zero and large n, and the dead ends
-of an unclosed non-nestable multiComment, and Bytes.Decode.string on invalid UTF-8 (rev 374; expected/BadUtf8.out is written by
-gen_badutf8.js from node's TextDecoder: Elm gives other characters), on C and WASM.
+of an unclosed non-nestable multiComment, and Bytes.Decode.string on invalid UTF-8 (rev 374, 401; expected/BadUtf8.out is written by
+gen_badutf8.js: Nothing or Just from elm0193, the characters from node's TextDecoder, where Elm gives other ones), on C and WASM.
 
 Each program src/NAME.fic is built by bin/elm0193 as NAME.elm (the reference, run under node) and by the Ficus compiler to C (--no-rc,
 --rc under ASan+UBSan with 0 live objects) and to WASM (wasmtime). The trace (node: stdout; C, WASM: stderr then stdout) must equal the

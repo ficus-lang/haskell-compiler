@@ -165,8 +165,21 @@ static int64_t fic_bytes_utf8_seq(const unsigned char *s, int64_t n, int *ok) {
   return k + 1;
 }
 
-/* a string of n bytes of UTF-8; *out is always a string (empty when the read fails: not enough bytes). Bytes that are not UTF-8 do not
-   fail: each maximal invalid subpart becomes one U+FFFD, the rule of WHATWG and TextDecoder (rev 374); a byte order mark is kept */
+/* does elm/bytes' _Bytes_read_string read past the end of the Bytes value? It takes each sequence's width from the lead byte alone
+   (below 0x80: 1; 110xxxxx: 2; 1110xxxx: 3; anything else: 4), and getUint8 throws only past the end of the buffer, which has
+   `left` bytes from s[0]; the string is the first n <= left of them */
+static int fic_bytes_elm_overrun(const unsigned char *s, int64_t n, int64_t left) {
+  int64_t i, w;
+  for (i = 0; i < n; i += w) {
+    w = s[i] < 0x80u ? 1 : (s[i] & 0xE0u) == 0xC0u ? 2 : (s[i] & 0xF0u) == 0xE0u ? 3 : 4;
+    if (w > left - i) return 1;
+  }
+  return 0;
+}
+
+/* a string of n bytes of UTF-8; *out is always a string (empty when the read fails). It fails when there are not n bytes, and on bytes
+   that are not UTF-8 exactly when Elm fails (fic_bytes_elm_overrun, rev 401). Otherwise each maximal invalid subpart within the n
+   bytes becomes one U+FFFD, the rule of WHATWG and TextDecoder (rev 374), and the read ends after the n bytes; a byte order mark is kept */
 static int64_t fic_bytes_read_string(int64_t n, fic_ref bs, int64_t off, fic_ref *out) {
   const unsigned char *p;
   int64_t i, len, m = 0;
@@ -174,7 +187,8 @@ static int64_t fic_bytes_read_string(int64_t n, fic_ref bs, int64_t off, fic_ref
   if (n < 0 || off < 0 || off > FIC_VEC(bs)->len - n) { *out = fic_str_new("", 0); return -1; }
   p = FIC_VEC(bs)->data + off;
   for (i = 0; i < n; i += len) { len = fic_bytes_utf8_seq(p + i, n - i, &ok); m += ok ? len : 3; bad |= !ok; }
-  if (!bad) *out = fic_str_new((const char *)p, n);
+  if (!bad) *out = fic_str_new((const char *)p, n);       /* well formed: every Elm width ends within the n bytes */
+  else if (fic_bytes_elm_overrun(p, n, FIC_VEC(bs)->len - off)) { *out = fic_str_new("", 0); return -1; }
   else {
     fic_string *s = (fic_string *)fic_alloc(fic_size(m, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
     char *d = s->data;
