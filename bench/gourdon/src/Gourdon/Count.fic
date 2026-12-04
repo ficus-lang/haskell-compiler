@@ -1,4 +1,12 @@
-module Gourdon.Count exposing (Job, Progress(..), donePercent, primeCount, primeCountWith, start, step)
+module Gourdon.Count exposing
+    ( Job
+    , Progress(..)
+    , donePercent
+    , primeCount
+    , primeCountWith
+    , start
+    , step
+    )
 
 {-| The number of primes up to `x`, by Gourdon's formula:
 

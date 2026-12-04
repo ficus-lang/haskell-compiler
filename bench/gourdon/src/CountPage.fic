@@ -1,8 +1,8 @@
 module CountPage exposing (main)
 
 {-| The prime counter as a web page: type a limit, press Enter or the button, and watch the count
-come in. Build it with `ficus make src/CountPage.fic`, which writes `index.html` with the WebAssembly
-inside.
+come in. Build it with `ficus make src/CountPage.fic`, which writes `index.html` with the
+WebAssembly inside.
 
 The count runs on the page's only thread, so it is cut into steps of about a tenth of a second
 (`Gourdon.Count.step`); between two steps the browser draws the progress and takes a click on
@@ -275,11 +275,13 @@ view model =
                 [ Html.text (buttonText model.state) ]
             ]
         , Html.p [ Attributes.id "output" ] [ Html.text (outputText model.state) ]
-        , note "The limit is a whole number from 0 to 18446744073709551615 (2^64 - 1), such as 1e12."
-        , note "10^16 takes some seconds; each further power of ten about four to five times longer."
         , note
-            ("The count runs in WebAssembly on a single thread, compiled from Ficus. At large limits"
-                ++ " the first step is long, and the page does not respond until it ends."
+            "The limit is a whole number from 0 to 18446744073709551615 (2^64 - 1), such as 1e12."
+        , note
+            "10^16 takes some seconds; each further power of ten about four to five times longer."
+        , note
+            ("The count runs in WebAssembly on a single thread, compiled from Ficus. At large"
+                ++ " limits the first step is long, and the page does not respond until it ends."
             )
         ]
 

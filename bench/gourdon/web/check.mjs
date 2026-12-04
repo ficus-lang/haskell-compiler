@@ -17,7 +17,8 @@ const [page, ...cases] = process.argv.slice(2);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "gourdon-chrome-"));
 const chrome = spawn(process.env.CHROME || "google-chrome",
   ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,
-    "--no-first-run", "--window-size=900,600", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    "--no-first-run", "--window-size=900,600", "about:blank"],
+  { stdio: ["ignore", "ignore", "pipe"] });
 
 const endpoint = await new Promise((resolve, reject) => {
   let text = "";
@@ -48,14 +49,16 @@ const send = (method, params = {}, sessionId) => new Promise((resolve) => {
 });
 
 const target = await send("Target.createTarget", { url: "about:blank" });
-const attached = await send("Target.attachToTarget", { targetId: target.result.targetId, flatten: true });
+const attached = await send("Target.attachToTarget",
+  { targetId: target.result.targetId, flatten: true });
 const session = attached.result.sessionId;
 await send("Runtime.enable", {}, session);
 await send("Page.enable", {}, session);
 await send("Page.navigate", { url: pathToFileURL(path.resolve(page)).href }, session);
 
 const evaluate = async (expression) => {
-  const reply = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, session);
+  const reply = await send("Runtime.evaluate",
+    { expression, awaitPromise: true, returnByValue: true }, session);
   if (reply.result.exceptionDetails) throw new Error(JSON.stringify(reply.result.exceptionDetails));
   return reply.result.result.value;
 };
