@@ -1,0 +1,8 @@
+pipeline full: Ok { a = 1, b = "bee", c = 2.5, d = True, e = 5, f = "eff", g = [1,2,3], h = Just "aitch", i = 9, j = "jay", k = 0.125, l = 12 }
+pipeline partial: Ok { a = 1, b = "bee", c = 2.5, d = False, e = 42, f = "eff", g = [], h = Nothing, i = 9, j = "jay", k = 0.5, l = 12 }
+pipeline bad: Err "Problem with the value at json.i:\n\n    \"nine\"\n\nExpecting an INT"
+pipeline list: Ok [12,12,12]
+map8 r16: Ok { f0 = 0, f1 = 1, f2 = 2, f3 = 3, f4 = 4, f5 = 5, f6 = 6, f7 = 7, f8 = "8", f9 = "9", f10 = "10", f11 = "11", f12 = "12", f13 = "13", f14 = "14", f15 = "15" }
+map8 r12: Ok { a = 1, b = "bee", c = 2.5, d = True, e = 5, f = "eff", g = [1,2,3], h = Just "aitch", i = 9, j = "jay", k = 0.125, l = 12 }
+map8 r12 null: Ok { a = 1, b = "b", c = 1, d = False, e = 0, f = "f", g = [], h = Nothing, i = 1, j = "j", k = 1, l = 1 }
+maybe ap: (Just { g0 = 1, g1 = 2, g2 = 3, g3 = 4, g4 = 5, g5 = 6, g6 = 7, g7 = 8, g8 = 9, g9 = 10 },Nothing,[19,29])

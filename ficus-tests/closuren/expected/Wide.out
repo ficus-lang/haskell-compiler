@@ -1,0 +1,13 @@
+s20 value: "abcdefghijklmnopqrst"
+s20 lambda: "tsrqponmlkjihgfedcba"
+i27 direct: 6552
+list s20: ["abcdefghijklmnopqrst","tsrqponmlkjihgfedcba"]
+list s20 partial: [("abcdefghijklmnopqrst","abcdefghijabcdefghij"),("tsrqponmlkjihgfedcba","jihgfedcbajihgfedcba")]
+list s20 steps: ["abcdefghijklmnopqrxy","abcdefghijklmnopqr12","yxrqponmlkjihgfedcba","21rqponmlkjihgfedcba"]
+list i27: [6552,3276]
+list i27 steps: [(6552,(6552,11166)),(3276,(3276,4206))]
+list i27 over: [18200,6916]
+s20 shared q9: ("ABCDEFGHI012345678910","ABCDEFGHI2021222324252627282930")
+s20 shared q18: ("ABCDEFGHIJKLMNOPQRyz","ABCDEFGHIJKLMNOPQR12",["ABCDEFGHIJKLMNOPQRxp","ABCDEFGHIJKLMNOPQRxq"])
+i27 one by one: 3147
+i27 chunks: (6552,6552,2660)
