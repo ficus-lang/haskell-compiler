@@ -1,5 +1,5 @@
 #!/bin/bash
-# (R1) the old FICCUS_ELM/FICCUS_FLAGS are also set for the workspace tools/ficc-exe.sh (outside this repo, not renamed)
+# (R1) the old FICCUS_ELM/FICCUS_FLAGS are also set for the workspace tools/fic-exe.sh (outside this repo, not renamed)
 # libsuite.sh MODE ELM ELM_HOME WORK [libtests.py arguments]
 #
 # Runs the library suite (tests/lib/libtests.py of the workspace, owned by the LIBRARY session) from a fresh scratch copy, so that
@@ -16,8 +16,8 @@ SP_REPO=$(dirname "$0")/..; . "$(dirname "$0")/safepath.sh"     # R1 gates: $FIC
 [ -x "$SAFE" ] || { echo "libsuite.sh: no safe ($SAFE): not running without the memory cap" >&2; exit 2; }
 jobs=${JOBS:-1}
 case "$mode" in
-  norc)    cmd="$here/tools/ficc-exe.sh {src} -o {out}"; export FICUS_FLAGS=--no-rc FICCUS_FLAGS=--no-rc; jobs=1 ;;
-  default) cmd="$here/tools/ficc-exe.sh {src} -o {out}"; unset FICUS_FLAGS FICCUS_FLAGS; jobs=1 ;;
+  norc)    cmd="$here/tools/fic-exe.sh {src} -o {out}"; export FICUS_FLAGS=--no-rc FICCUS_FLAGS=--no-rc; jobs=1 ;;
+  default) cmd="$here/tools/fic-exe.sh {src} -o {out}"; unset FICUS_FLAGS FICCUS_FLAGS; jobs=1 ;;
   rcsan)   cmd="$here/ficcus-haskell-compiler/ficus-tests/fic-exe-rc.sh {src} -o {out}"; export FICUS_SAN=1 ;;
   *) echo "libsuite.sh: MODE is norc, default or rcsan" >&2; exit 2 ;;
 esac

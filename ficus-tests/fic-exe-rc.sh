@@ -1,5 +1,5 @@
 #!/bin/bash
-# fic-exe-rc.sh SRC.fic -o EXE : like tools/ficc-exe.sh, but the program is compiled with `--rc` and built with -DFIC_STATS, so that
+# fic-exe-rc.sh SRC.fic -o EXE : like tools/fic-exe.sh, but the program is compiled with `--rc` and built with -DFIC_STATS, so that
 # it ends with a nonzero exit status when objects are still live; with FICUS_SAN=1 also with AddressSanitizer + UBSan (malloc, no
 # pool, leaks reported). For tests/lib/libtests.py --ficcus-cmd "ficus-tests/fic-exe-rc.sh {src} -o {out}".
 here=$(cd "$(dirname "$0")/../.." && pwd)
