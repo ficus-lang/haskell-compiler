@@ -229,7 +229,7 @@ type FicBody
   | FicText String
   | FicBytes Bytes
   | FicParts (List Part)
-  | FicFile File          -- WEB-file: not supported on WASM until WEB-file (the shim answers NetworkError_ and says so on stderr)
+  | FicFile File          -- WEB-file: the File's handle goes in the request ({"f": token}); the shim sends the File itself
 
 
 {-| Create an empty body for your `Request`. This is useful for GET requests
@@ -297,7 +297,7 @@ This will automatically set the `Content-Type` to the MIME type of the file.
 -}
 fileBody : File -> Body
 fileBody file =
-  Body "" (FicFile file)       -- WEB-file: not supported on WASM until WEB-file
+  Body "" (FicFile file)       -- Elm's `pair ""`: no Content-Type of Elm's (the XMLHttpRequest takes the File's type)
 
 
 
@@ -359,7 +359,7 @@ type Part = Part String FicPart
 type FicPart
   = FicPartText String
   | FicPartBytes String Bytes
-  | FicPartFile File      -- WEB-file: not supported on WASM until WEB-file
+  | FicPartFile File      -- WEB-file: by its handle, as FicFile
 
 
 {-| A part that contains `String` data.
@@ -388,7 +388,7 @@ browser. From there, you can send it along to a server like this:
 -}
 filePart : String -> File -> Part
 filePart key file =
-  Part key (FicPartFile file)      -- WEB-file: not supported on WASM until WEB-file
+  Part key (FicPartFile file)
 
 
 {-| A part that contains bytes, allowing you to use
@@ -1096,6 +1096,14 @@ ficSend progress raw =
   ficSend progress raw
 
 
+{-| WEB-file: the handle of a File (a kernel: runtime/fic_file.h fic_file_token; Ficus.Mono.WebFile), which the shim's table maps to
+the browser's File object
+-}
+ficFileToken : File -> Int
+ficFileToken file =
+  ficFileToken file
+
+
 {-| Elm's _Http_track: `rawSpawn (sendToSelf router (tracker, progress))` for each progress event of the request. The host reports
 "S sent size" (upload) and "R received size c" (c: 1 when the size is known, Elm's event.lengthComputable).
 -}
@@ -1164,8 +1172,8 @@ ficEncodeRequest responseType r =
           in
           ( Encode.object [ ( "p", Encode.list identity (List.reverse partItems) ) ], partSegs )
 
-        FicFile _ ->
-          ( Encode.object [ ( "f", Encode.bool True ) ], [] )
+        FicFile file ->
+          ( Encode.object [ ( "f", Encode.int (ficFileToken file) ) ], [] )
 
     meta =
       Encode.encode 0 <|
@@ -1199,8 +1207,8 @@ ficPartJson (Part key value) ( items, segs ) =
       , segs ++ [ bytes ]
       )
 
-    FicPartFile _ ->
-      ( Encode.object [ ( "n", Encode.string key ), ( "f", Encode.bool True ) ] :: items, segs )
+    FicPartFile file ->
+      ( Encode.object [ ( "n", Encode.string key ), ( "f", Encode.int (ficFileToken file) ) ] :: items, segs )
 
 
 ficU32 : Int -> BE.Encoder

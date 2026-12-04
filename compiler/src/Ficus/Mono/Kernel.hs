@@ -20,6 +20,7 @@ import Ficus.Mono.Effects (effectKernels, leafHome, portOf)
 import Ficus.Mono.Concurrent (concKernelId, concKernels)
 import Ficus.Mono.WasmHost (hostKernels)
 import Ficus.Mono.WebHttp (httpKernels)
+import Ficus.Mono.WebFile (fileKernels)
 import Ficus.Mono.VDom (vdomKernels, vdomSig)
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.WebMisc (webKernels)
@@ -99,6 +100,7 @@ kernelArityTable cid =
     ++ [ (n, k) | (n, k, _) <- webKernels ]      -- WEB-misc: elm/url, Bytes.getHostEndianness (Ficus.Mono.WebMisc)
     ++ [ (n, k) | (n, k, _) <- hostKernels ]      -- W2b: the host binding of the test-only module (Ficus.Mono.WasmHost)
     ++ [ (n, k) | (n, k, _) <- httpKernels ]      -- WEB-http: Http.ficSend of the core package elm/http (Ficus.Mono.WebHttp)
+    ++ [ (n, k) | (n, k, _) <- fileKernels ]      -- WEB-file: the kernels of the core package elm/file (Ficus.Mono.WebFile)
     ++ [ (n, k) | (n, k, _) <- browserFxKernels ]      -- DOM-d: elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx)
     ++ [ (n, k) | (n, k, _) <- vdomKernels ]      -- DOM-a: elm/virtual-dom (Ficus.Mono.VDom, runtime/fic_vdom.h)
 
@@ -247,6 +249,7 @@ kernelSig cid key =
       ++ [ (n, sig) | (n, _, sig) <- webKernels ]
       ++ [ (n, sig) | (n, _, sig) <- hostKernels ]
       ++ [ (n, sig) | (n, _, sig) <- httpKernels ]
+      ++ [ (n, sig) | (n, _, sig) <- fileKernels ]
       ++ [ (n, sig) | (n, _, sig) <- browserFxKernels ]
       -- elm/json: a function that builds a decoder consumes what it stores (decoders, closures, the constant of succeed and null,
       -- the message of fail, the list of oneOf); running a decoder borrows it and the value; Encode.string returns its argument

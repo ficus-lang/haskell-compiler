@@ -59,6 +59,12 @@ corePackages =
     -- .fic alone may leave cabal "Up to date": change this module too.)
   , CorePackage "elm/http" (Con.untilNextMajor (V.toVersion 2 0 0))
       [ ("Http.elm", $(embedFiles [ "core-packages/elm/http/Http.fic" ])) ]
+    -- WEB-file: elm/file 1.x on the WASM reactor (Ficus.Mono.WebFile): Elm's three modules, kernel calls replaced by Ficus kernels
+  , CorePackage "elm/file" (Con.untilNextMajor (V.toVersion 1 0 0))
+      [ ("File.elm", $(embedFiles [ "core-packages/elm/file/File.fic" ]))
+      , ("File/Select.elm", $(embedFiles [ "core-packages/elm/file/Select.fic" ]))
+      , ("File/Download.elm", $(embedFiles [ "core-packages/elm/file/Download.fic" ]))
+      ]
   ]
 
 

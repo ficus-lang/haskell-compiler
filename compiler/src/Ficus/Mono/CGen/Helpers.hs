@@ -51,6 +51,9 @@ showStmt info t sb v =
     TyCon "elm/json:Json.Decode.Decoder" [_] -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
     TyCon n [_] | n `elem` VDom.vdomTypeNames -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")      -- DOM-a: as Elm
     TyCon "elm/regex:Regex.Regex" [] -> emit ("fic_sb_puts(" ++ sb ++ ", \"{}\");")      -- as Elm (decision L29)
+    -- WEB-file: Elm's `<` ++ the file's name ++ `>` (runtime/fic_file.h)
+    TyCon "elm/file:File.File" [] ->
+      emit ("{ fic_ref n_ = fic_file_name(" ++ v ++ "); fic_sb_puts(" ++ sb ++ ", \"<\"); fic_sb_putn(" ++ sb ++ ", FIC_STR(n_)->data, FIC_STR(n_)->len); fic_sb_puts(" ++ sb ++ ", \">\"); FIC_RC_DROP(n_); }")
     -- E2: the platform's kernel types (a process id, a task, a command, a router) print as Elm's `<internals>`
     TyCon n _ | n `elem` kernelTypeIds -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
     -- T1a-2 (O7): the handles of Concurrent likewise
@@ -131,6 +134,7 @@ genHelper info k name =
         TyCon "elm/json:Json.Decode.Decoder" [_] -> emit "return fic_jd_eq(a, b);"
         TyCon "elm/bytes:Bytes.Bytes" [] -> emit "return fic_bytes_eq(a, b);"
         TyCon "elm/regex:Regex.Regex" [] -> emit "return fic_re_eq(a, b);"
+        TyCon "elm/file:File.File" [] -> emit "return fic_file_eq(a, b);"     -- WEB-file: as Elm's _Utils_eqHelp on two File objects
         TyCon n args | Just ctors <- ctorsOf info n args, Map.member n (iUnions info) -> customEq n ctors
         _ -> failUnit ("equality at " ++ mtypeText t ++ " is not supported by the C generator yet") >> emit "return 0;"
 

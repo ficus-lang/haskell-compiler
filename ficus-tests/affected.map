@@ -25,11 +25,15 @@ bench/gourdon/** : -
 .gitignore **/.gitignore : -
 
 # WEB-http: elm/http's core package, binding and shim side (also the C steps that read every program's runtime, and the reactor's)
-core-packages/elm/http/** : webhttp compat typed
-runtime/fic_http.h runtime/fic_wasm_http.* : webhttp wasm-ports wasmyield effects-e2 effects-e3
+core-packages/elm/http/** : webhttp webfile compat typed
+runtime/fic_http.h runtime/fic_wasm_http.* : webhttp webfile wasm-ports wasmyield effects-e2 effects-e3
+# WEB-file: elm/file's core package, values and bindings, the shim's part (elm/http's core package sends a File's handle: webhttp too)
+core-packages/elm/file/** : webfile webhttp compat typed
+runtime/fic_file.h runtime/fic_wasm_file.* : webfile webhttp wasm-ports wasmyield dom effects-e2 effects-e3
+compiler/src/Ficus/Mono/WebFile.hs : webfile webhttp @c
 compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
-runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhttp     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhttp webfile     # the reactor's shim and DOM glue (WASM-yield)
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c
@@ -73,9 +77,10 @@ ficus-tests/p1/** : p1
 ficus-tests/dom/** : dom webhtml
 ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
-ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp
+ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile
 ficus-tests/webhtml/** : webhtml
-ficus-tests/webhttp/** : webhttp
+ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
+ficus-tests/webfile/** : webfile
 ficus-tests/pkgfix/** : pkgfix
 ficus-tests/wasmyield/** : wasmyield
 ficus-tests/ffi/** : ffi

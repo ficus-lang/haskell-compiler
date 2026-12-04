@@ -37,12 +37,14 @@ reactorC =
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_entry.h" ])     -- R2 #5: the DOM exports' prologue
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_yield.h" ])     -- WASM-yield: the drain's budget, fic_wasm_continue
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_http.h" ])     -- WEB-http: the answers to elm/http's requests
+  ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_file.h" ])     -- WEB-file: elm/file's handles, reads, selections, downloads
 
 
 shimJs :: String
 shimJs =
   $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])     -- DOM-b: the DOM side of browser programs
   ++ $(embedFiles [ "runtime/fic_wasm_http.js" ])     -- WEB-http: elm/http's requests (XMLHttpRequest, else fetch)
+  ++ $(embedFiles [ "runtime/fic_wasm_file.js" ])     -- WEB-file: elm/file (a part of its own: WEB-size2 includes it by use)
 
 
 -- | the reactor unit for the program's C file `cFile` (the unit is written beside it, so the include is by file name); `loop`: the
