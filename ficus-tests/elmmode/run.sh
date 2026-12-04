@@ -4,7 +4,7 @@
 # `type alias A appendable = ...`): each .elm case is built to JS with NEWELM and bin/elm0193 (both accept, JS identical); its
 # .fic twin (case name + fic) must be rejected by NEWELM with BAD TYPE ARGUMENT. Places: top-level annotation (top), let
 # annotation (let), argument of a custom type constructor (union). Then the overlay and syntax cases of fix/elm-strict (vector, vector-c,
-# member, mixed) and elmselect.sh (Confidenceman02/elm-select, docs.json).
+# member, mixed), mainfree.sh (FIX-main14) and elmselect.sh (Confidenceman02/elm-select, docs.json).
 R=$(cd "$(dirname "$0")/../../.." && pwd); H=$(cd "$(dirname "$0")" && pwd); SP_REPO=$H/../..; . "$H/../safepath.sh"
 NEW=$(realpath "$1"); EH=$(realpath "$2"); W=$(realpath -m "$3"); REF=$R/bin/elm0193
 mkdir -p "$W"; fail=0; n=0
@@ -48,6 +48,8 @@ else echo "FAIL mixed: rejected"; head -20 "$d/new.log.err"; fail=1; fi
 n=$((n+1)); d=$W/vectorfic; rm -rf "$d"; cp -r "$H/vectorfic" "$d"
 if build "$NEW" "$d" Main.fic new.c new.log && [ -s "$d/new.c" ]; then echo "ok   vectorfic: .fic importing Vector compiles to C"
 else echo "FAIL vectorfic: .fic rejected"; head -20 "$d/new.log.err"; fail=1; fi
+# FIX-main14: unannotated `main` with free type variables, to C and WASM against elm0193
+n=$((n+1)); sh "$H/mainfree.sh" "$NEW" "$EH" "$W/mainfree" || fail=1
 n=$((n+1)); sh "$H/elmselect.sh" "$NEW" "$EH" "$W/select" || fail=1
 echo "elmmode: $n cases, fail=$fail"
 exit $fail

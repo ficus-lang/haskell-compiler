@@ -10,7 +10,7 @@ module Ficus.Mono.Spec.Phases
 -- Ficus.Mono.Spec: the worker and effect manager phases.
 
 
-import Control.Monad (forM)
+import Control.Monad (forM, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -37,8 +37,8 @@ import Ficus.Mono.Spec.Expr (drain, wrapParams, specExpr, isVarLike, appliedFn)
 -- | `update` and `subscriptions` of the worker become clones that the typed stepper of the C generator calls directly (the model as a
 -- struct by value, never through a closure). They are appended to `main`'s worker call after `init`: `worker init update subscriptions`
 -- (then the managers of step 2). Done after the first drain, so the clones of the rest of the program keep their ids (and names).
-workerPhase :: String -> SM ()
-workerPhase mainId =
+workerPhase :: CloneId -> SM ()
+workerPhase root =
   do  pending <- gets sWorkerFields
       case pending of
         Nothing -> return ()
@@ -51,10 +51,7 @@ workerPhase mainId =
                                             return (MExpr CRef (MCall (MExpr CRef (MKernel k (Key []))) [MExpr CRef (MGlobal vc)])))
                             view
               drain
-              clones <- gets sClones
-              case Map.lookup (CKey mainId Nothing (Key [])) clones of
-                Just r -> modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs ([MExpr CRef (MGlobal uc), MExpr CRef (MGlobal sc)] ++ vcall)) r (sDone st) })
-                Nothing -> return ()
+              modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs ([MExpr CRef (MGlobal uc), MExpr CRef (MGlobal sc)] ++ vcall)) root (sDone st) })
 
 
 -- | a field of the worker as a function clone of `arity` parameters: a lambda of that many parameters is a clone of its own (like
@@ -86,8 +83,8 @@ workerFn se name arity fieldExpr@(A.At region e) =
 -- | after the program is specialized: the managers whose leaves it uses are cloned (init, onEffects, onSelfMsg at the program's
 -- `msg` class, cmdMap/subMap at every map pair), which can reach new leaves and map pairs, until nothing changes; then the table is
 -- appended to the arguments of `main`'s worker call
-managerPhase :: String -> SM ()
-managerPhase mainId =
+managerPhase :: CloneId -> SM ()
+managerPhase root =
   do  appMsg <- gets sAppMsg
       case appMsg of
         Nothing -> return ()
@@ -99,10 +96,7 @@ managerPhase mainId =
           if seen == Just (homes, pairs)
             then
               do  entries <- mapM (requestManager msgC pairs) (Set.toList homes)
-                  clones <- gets sClones
-                  case Map.lookup (CKey mainId Nothing (Key [])) clones of
-                    Just r | not (null entries) -> modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs entries) r (sDone st) })
-                    _ -> return ()
+                  when (not (null entries)) $ modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs entries) root (sDone st) })
             else
               do  mapM_ (requestManager msgC pairs) (Set.toList homes)
                   drain
