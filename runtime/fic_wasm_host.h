@@ -25,6 +25,10 @@
 FIC_WASM_IMPORT("host_start") void fic_host_start(const char *kind, size_t klen, const char *req, size_t rlen, int32_t token);
 /* a pending binding was cancelled (its process was killed, or the program stops): a later answer to the token is ignored */
 FIC_WASM_IMPORT("host_cancel") void fic_host_cancel(int32_t token);
+#ifdef FIC_BIND_HTTP
+/* WEB-http: an Http request starts (runtime/fic_http.h: its bytes, valid for the call only); cancelled through host_cancel */
+FIC_WASM_IMPORT("http_start") void fic_http_start(const char *req, size_t n, int32_t token);
+#endif
 
 typedef struct { fic_ref proc; uint16_t gen; uint8_t live; } fic_wh_slot;
 static fic_wh_slot *fic_wh;
@@ -41,6 +45,14 @@ static fic_ref fic_wh_release(size_t i) {
   ((fic_proc *)p)->timer = -1;
   return p;
 }
+
+#ifdef FIC_BIND_HTTP
+/* WEB-http: is slot i (live) an Http request? (its process is parked on the binding) */
+static int fic_wh_http(size_t i) {
+  fic_proc *p = (fic_proc *)fic_wh[i].proc;
+  return p->root != FIC_NONE && p->root->tag == FIC_TAG_TASK_BIND && ((fic_task_bind *)p->root)->kind == FIC_BIND_HTTP;
+}
+#endif
 
 static void fic_wh_cancel_slot(size_t i) {
   int32_t tok = fic_wh_token(i);
@@ -60,7 +72,11 @@ static void fic_wasm_bind_async(void *pv, void *bv) {
     fic_sched_bind_async_native(p, NULL);
     return;
   }
+#ifdef FIC_BIND_HTTP
+  if (b->kind != FIC_BIND_HOST && b->kind != FIC_BIND_HTTP) { fic_sched_bind_async_native(p, b); return; }   /* WEB-http: same table */
+#else
   if (b->kind != FIC_BIND_HOST) { fic_sched_bind_async_native(p, b); return; }
+#endif
   for (i = 0; i < fic_wh_len && fic_wh[i].live; i++) {}            /* the lowest free slot */
   if (i == fic_wh_len) {
     if (fic_wh_len == fic_wh_cap) {
@@ -78,6 +94,12 @@ static void fic_wasm_bind_async(void *pv, void *bv) {
   fic_wh[i].proc = &p->h; fic_wh[i].live = 1;
   p->timer = FIC_WH_PARKED;
   fic_wh_n_started++;
+#ifdef FIC_BIND_HTTP
+  if (b->kind == FIC_BIND_HTTP) {                                  /* WEB-http (runtime/fic_wasm_http.h): the request is one Bytes */
+    fic_http_start((const char *)FIC_VEC(b->b.p)->data, (size_t)FIC_VEC(b->b.p)->len, fic_wh_token(i));
+    return;
+  }
+#endif
   fic_host_start(FIC_STR(b->a.p)->data, (size_t)FIC_STR(b->a.p)->len, FIC_STR(b->b.p)->data, (size_t)FIC_STR(b->b.p)->len, fic_wh_token(i));
 }
 #endif
@@ -99,7 +121,11 @@ FIC_WASM_EXPORT("fic_wasm_complete") double fic_wasm_complete(int32_t token, int
   if (!fic_wasm_started || fic_wasm_stopping) return fic_wasm_fail(FIC_E_INVALID, "fic_wasm_complete: the program is not running");
   if (fic_wasm_depth != 0 || fic_sched_working)
     return fic_wasm_fail(FIC_E_INVALID, "fic_wasm_complete: called inside a drain (a host answers from a later task, never synchronously)");
-  if (token <= 0 || i >= fic_wh_len || !fic_wh[i].live || fic_wh[i].gen != (uint16_t)((uint32_t)token >> 16)) {
+  if (token <= 0 || i >= fic_wh_len || !fic_wh[i].live || fic_wh[i].gen != (uint16_t)((uint32_t)token >> 16)
+#ifdef FIC_BIND_HTTP
+      || fic_wh_http(i)                                            /* WEB-http: answered by fic_wasm_http_done only */
+#endif
+     ) {
     fic_wh_n_ignored++;
     return fic_wasm_next();
   }

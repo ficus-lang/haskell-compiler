@@ -24,8 +24,12 @@ docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
 
+# WEB-http: elm/http's core package, binding and shim side (also the C steps that read every program's runtime, and the reactor's)
+core-packages/elm/http/** : webhttp compat typed
+runtime/fic_http.h runtime/fic_wasm_http.* : webhttp wasm-ports wasmyield effects-e2 effects-e3
+compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
-runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhttp     # the reactor's shim and DOM glue (WASM-yield)
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c
@@ -69,8 +73,9 @@ ficus-tests/p1/** : p1
 ficus-tests/dom/** : dom webhtml
 ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
-ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix
+ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp
 ficus-tests/webhtml/** : webhtml
+ficus-tests/webhttp/** : webhttp
 ficus-tests/pkgfix/** : pkgfix
 ficus-tests/wasmyield/** : wasmyield
 ficus-tests/ffi/** : ffi

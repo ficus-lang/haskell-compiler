@@ -30,6 +30,7 @@ import qualified Ficus.CorePackages as CorePackages
 import qualified Ficus.Flags as Flags
 import qualified Ficus.Mono.CGen as CGen
 import qualified Ficus.Mono.Stdin as Stdin
+import qualified Ficus.Mono.WebHttp as WebHttp
 import qualified Ficus.Mono.Facts as Facts
 import qualified Ficus.Mono.Ir as Mono
 import qualified Ficus.Mono.Members as MonoMembers
@@ -405,6 +406,7 @@ runLocked root paths style (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag
                                   case CGen.generateWith order rcMode program' of
                                     Left errs -> failWith errs
                                     Right text | wasm, Just why <- Stdin.wasmRefusal text -> failWith [why]     -- FFI-e2; IO-c: Console reads
+                                    Right text | not wasm, Just why <- WebHttp.nativeRefusal text -> failWith [why]     -- WEB-http
                                     Right text ->
                                       do  case maybeExe of
                                             Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)

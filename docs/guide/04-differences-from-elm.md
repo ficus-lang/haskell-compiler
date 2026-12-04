@@ -382,6 +382,7 @@ Ficus: a regular expression exceeded its step budget
 - **JSON nesting** 1,000,000 levels (L41), **Regex** see above, **`Int`** 64 bit.
 - **Equality of functions** crashes at run time, as in Elm: "Trying to use `(==)` on functions.".
 - **Memory** is reference counted: a value is freed when its last holder goes away. Cycles cannot be built (as in Elm); there is no collector.
+- **elm/http** works in WASM pages (with XMLHttpRequest, as Elm); where a host has no XMLHttpRequest the page uses `fetch`, which cannot report upload progress, so `Http.track` gets no `Sending` events there. Native executables refuse elm/http for now.
 - Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
   (`docs/KNOWN-REJECTS.md`: one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
