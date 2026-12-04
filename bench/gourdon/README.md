@@ -8,12 +8,25 @@ Prime counting by Gourdon's method, a page-segmented sieve and the nth prime, si
     ./countprimes -s 1000000000      # 50847534, by sieving
     ./countprimes -n 1000000         # 15485863
 
-Needs a compiler with `Word64.countTrailingZeros`. Counted builds only. `src/M.fic` is an old probe
+Needs a compiler with `Word64.countTrailingZeros`; one with packed sized vectors (G30) halves the
+memory (10^16: 12.7 MB, 6.5 s). Counted builds only. `src/M.fic` is an old probe
 that needs more memory than any machine has when built with `--no-rc`.
+
+## Web page
+
+    ficus make src/CountPage.fic                      # index.html, WebAssembly inside
+    node --experimental-websocket web/check.mjs index.html 1e12=37607912018
+
+Needs the wasi-sdk (`WASI_SDK_PATH`). `web/check.mjs` drives the page in headless Chrome: answers,
+progress, Cancel and refused inputs. The count runs in steps of whole sieve pages
+(`Gourdon.Count.step`) on the page's thread. 10^16 takes 9.2 s in Chrome; its first page alone
+takes about 4 s, during which the page does not respond (9 s of 27 s natively at 10^17). Cutting
+that page into smaller steps, or running the count in a web worker, is not done.
 
 ## Modules
 
     CountPrimes          the command line
+    CountPage            the web page
     Gourdon.Count        pi(x) = A - B + C + D + Phi0 + Sigma: the page loop and the ordered merge
     Gourdon.Page         one page as a work item: D, C, A and B with zero carried values
     Gourdon.Queries      the query loops

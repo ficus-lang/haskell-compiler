@@ -1,0 +1,342 @@
+module CountPage exposing (main)
+
+{-| The prime counter as a web page: type a limit, press Enter or the button, and watch the count
+come in. Build it with `ficus make src/CountPage.fic`, which writes `index.html` with the WebAssembly
+inside.
+
+The count runs on the page's only thread, so it is cut into steps of about a tenth of a second
+(`Gourdon.Count.step`); between two steps the browser draws the progress and takes a click on
+Cancel. A single page of the sieve is never cut, and the first page, which holds most of the A
+queries, is by far the costliest: in Chrome it blocks the page for about 4 seconds at 10^16.
+
+The layout and texts follow the JavaScript page, github.com/GordonBGood/gourdon-pi-webpage.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Browser
+import Gourdon.Count as Gourdon
+import Html exposing (Html)
+import Html.Attributes as Attributes
+import Html.Events as Events
+import Process
+import Task
+import Time
+import Word64 exposing (Word64)
+
+
+main : Program () Model Msg
+main =
+    Browser.element
+        { init = \_ -> ( init, Cmd.none )
+        , update = update
+        , view = view
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+
+-- MODEL
+
+
+type alias Model =
+    { input : String
+
+    -- the number of the latest count; messages of earlier ones, cancelled, are ignored
+    , count : Int
+    , state : State
+    }
+
+
+type State
+    = Waiting
+    | Refused
+    | Preparing Word64
+    | Running Run
+    | Finished Word64 Int Int
+    | Cancelled
+
+
+{-| A count under way. Times are in milliseconds; `pages` is the size of the next step.
+-}
+type alias Run =
+    { limit : Word64
+    , started : Int
+    , previous : Int
+    , pages : Int
+    , progress : Gourdon.Progress
+    }
+
+
+init : Model
+init =
+    { input = "1e12", count = 0, state = Waiting }
+
+
+
+-- UPDATE
+
+
+type Msg
+    = Typed String
+    | Pressed
+    | Began Int Word64 Time.Posix
+    | Stepped Int Time.Posix
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Typed text ->
+            ( { model | input = text }, Cmd.none )
+
+        Pressed ->
+            if isBusy model.state then
+                ( { model | count = model.count + 1, state = Cancelled }, Cmd.none )
+
+            else
+                begin model
+
+        Began count limit time ->
+            if count /= model.count then
+                ( model, Cmd.none )
+
+            else
+                let
+                    now =
+                        Time.posixToMillis time
+                in
+                ( { model
+                    | state =
+                        Running
+                            { limit = limit
+                            , started = now
+                            , previous = now
+                            , pages = 1
+                            , progress = Gourdon.start limit
+                            }
+                  }
+                , later 1 (Stepped count)
+                )
+
+        Stepped count time ->
+            case model.state of
+                Running run ->
+                    if count /= model.count then
+                        ( model, Cmd.none )
+
+                    else
+                        advance (Time.posixToMillis time) run model
+
+                _ ->
+                    ( model, Cmd.none )
+
+
+isBusy : State -> Bool
+isBusy state =
+    case state of
+        Preparing _ ->
+            True
+
+        Running _ ->
+            True
+
+        _ ->
+            False
+
+
+begin : Model -> ( Model, Cmd Msg )
+begin model =
+    case parseLimit model.input of
+        Just limit ->
+            let
+                count =
+                    model.count + 1
+            in
+            -- the pause lets the page show that it has started before the tables are built
+            ( { model | count = count, state = Preparing limit }, later 30 (Began count limit) )
+
+        Nothing ->
+            ( { model | state = Refused }, Cmd.none )
+
+
+{-| Run the next step of the count, or show the answer if the last step reached it.
+-}
+advance : Int -> Run -> Model -> ( Model, Cmd Msg )
+advance now run model =
+    case run.progress of
+        Gourdon.Counted total ->
+            ( { model | state = Finished run.limit total (now - run.started) }, Cmd.none )
+
+        Gourdon.Counting job ->
+            let
+                pages =
+                    stepSize (now - run.previous) run.pages
+
+                next =
+                    { run | previous = now, pages = pages, progress = Gourdon.step pages job }
+            in
+            ( { model | state = Running next }, later 1 (Stepped model.count) )
+
+
+{-| Double or halve the number of pages in a step to keep it near a tenth of a second.
+-}
+stepSize : Int -> Int -> Int
+stepSize elapsed pages =
+    if elapsed < 60 then
+        2 * pages
+
+    else if elapsed > 160 then
+        max 1 (pages // 2)
+
+    else
+        pages
+
+
+{-| Send the time after a pause of `milliseconds`, during which the browser can draw and take input.
+-}
+later : Float -> (Time.Posix -> Msg) -> Cmd Msg
+later milliseconds toMsg =
+    Process.sleep milliseconds
+        |> Task.andThen (\_ -> Time.now)
+        |> Task.perform toMsg
+
+
+{-| A limit from 0 to 2^64 - 1, written as digits (commas and underscores are skipped) or in the
+form `3e15`.
+-}
+parseLimit : String -> Maybe Word64
+parseLimit text =
+    let
+        plain =
+            String.filter (\char -> char /= ',' && char /= '_' && char /= ' ') text
+    in
+    case String.split "e" (String.toLower plain) of
+        [ digits ] ->
+            parseDigits digits
+
+        [ digits, exponent ] ->
+            Maybe.map2 Tuple.pair (parseDigits digits) (String.toInt exponent)
+                |> Maybe.andThen (\( value, power ) -> timesPowerOfTen power value)
+
+        _ ->
+            Nothing
+
+
+parseDigits : String -> Maybe Word64
+parseDigits digits =
+    if String.all Char.isDigit digits then
+        Word64.fromString digits
+
+    else
+        Nothing
+
+
+timesPowerOfTen : Int -> Word64 -> Maybe Word64
+timesPowerOfTen power value =
+    if power < 0 then
+        Nothing
+
+    else if power == 0 || value == 0 then
+        Just value
+
+    else if value > Word64.maxValue // 10 then
+        Nothing
+
+    else
+        timesPowerOfTen (power - 1) (10 * value)
+
+
+
+-- VIEW
+
+
+view : Model -> Html Msg
+view model =
+    Html.main_
+        [ Attributes.style "font-family" "sans-serif"
+        , Attributes.style "max-width" "40rem"
+        , Attributes.style "margin" "2rem auto"
+        , Attributes.style "padding" "0 1rem"
+        ]
+        [ Html.h1 [] [ Html.text "Gourdon Prime Counting Function" ]
+        , Html.form [ Events.onSubmit Pressed ]
+            [ Html.label [ Attributes.for "limit" ] [ Html.text "Top counting limit value: " ]
+            , Html.input
+                [ Attributes.id "limit"
+                , Attributes.value model.input
+                , Attributes.size 24
+                , Attributes.disabled (isBusy model.state)
+                , Events.onInput Typed
+                ]
+                []
+            , Html.text " "
+            , Html.button [ Attributes.id "go", Attributes.type_ "submit" ]
+                [ Html.text (buttonText model.state) ]
+            ]
+        , Html.p [ Attributes.id "output" ] [ Html.text (outputText model.state) ]
+        , note "The limit is a whole number from 0 to 18446744073709551615 (2^64 - 1), such as 1e12."
+        , note "10^16 takes some seconds; each further power of ten about four to five times longer."
+        , note
+            ("The count runs in WebAssembly on a single thread, compiled from Ficus. At large limits"
+                ++ " the first step is long, and the page does not respond until it ends."
+            )
+        ]
+
+
+note : String -> Html msg
+note text =
+    Html.p [ Attributes.style "color" "#555" ] [ Html.text text ]
+
+
+buttonText : State -> String
+buttonText state =
+    if isBusy state then
+        "Cancel"
+
+    else
+        "Start counting"
+
+
+outputText : State -> String
+outputText state =
+    case state of
+        Waiting ->
+            "Waiting to start..."
+
+        Refused ->
+            "The limit must be a whole number from 0 to 18446744073709551615."
+
+        Preparing _ ->
+            "Preparing the tables..."
+
+        Running run ->
+            case run.progress of
+                Gourdon.Counting job ->
+                    "Sieved " ++ percentText (Gourdon.donePercent job) ++ "% of the range..."
+
+                Gourdon.Counted _ ->
+                    "Sieved 100% of the range..."
+
+        Finished limit total milliseconds ->
+            "Found "
+                ++ String.fromInt total
+                ++ " primes up to "
+                ++ Word64.toString limit
+                ++ " in "
+                ++ String.fromInt milliseconds
+                ++ " milliseconds."
+
+        Cancelled ->
+            "Cancelled."
+
+
+{-| A percentage with one digit after the point.
+-}
+percentText : Float -> String
+percentText percent =
+    let
+        tenths =
+            floor (10 * percent)
+    in
+    String.fromInt (tenths // 10) ++ "." ++ String.fromInt (remainderBy 10 tenths)

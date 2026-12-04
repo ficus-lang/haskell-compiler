@@ -1,4 +1,4 @@
-module Gourdon.Count exposing (primeCount, primeCountWith)
+module Gourdon.Count exposing (Job, Progress(..), donePercent, primeCount, primeCountWith, start, step)
 
 {-| The number of primes up to `x`, by Gourdon's formula:
 
@@ -34,8 +34,59 @@ primeCount limit =
 -}
 primeCountWith : Float -> Word64 -> Int
 primeCountWith alpha limit =
+    finish (startWith alpha limit)
+
+
+finish : Progress -> Int
+finish progress =
+    case progress of
+        Counted total ->
+            total
+
+        Counting job ->
+            -- no limit has anywhere near this many pages
+            finish (step 0x7FFFFFFF job)
+
+
+
+-- COUNTING IN STEPS
+
+
+{-| A count under way: either the pages that remain, or the answer. A program that has other things
+to do, such as a web page, calls `start` once and then `step` until the answer is there; the result
+is that of `primeCount`.
+-}
+type Progress
+    = Counting Job
+    | Counted Int
+
+
+{-| The tables of a count, how far its pages have come, and their sums so far.
+-}
+type Job
+    = Job Plan Int Buffers Merged
+
+
+{-| The part of a job that its pages only read.
+-}
+type alias Plan =
+    { bounds : Bounds
+    , tables : Tables
+    , carriers : Int
+    }
+
+
+{-| Build the tables for `limit`; no page has run yet. A limit below 49 is answered at once.
+-}
+start : Word64 -> Progress
+start limit =
+    startWith (Bounds.defaultAlpha limit) limit
+
+
+startWith : Float -> Word64 -> Progress
+startWith alpha limit =
     if limit < 49 then
-        smallCount (Word64.toInt limit)
+        Counted (smallCount (Word64.toInt limit))
 
     else
         let
@@ -47,25 +98,47 @@ primeCountWith alpha limit =
 
             carriers =
                 tables.piLimitStar - bounds.knownPrimes
-
-            -- the running prime count starts with the primes that the pattern marks
-            merged =
-                pageLoop bounds
-                    tables
-                    carriers
-                    0
-                    (Page.newBuffers bounds)
-                    { dSum = 0
-                    , restSum = 0
-                    , runningPi = bounds.knownPrimes - 1
-                    , reversePrimes = 0
-                    , carried = Vector.repeat (max 1 carriers) 0
-                    }
         in
-        merged.restSum
-            + merged.dSum
-            + Terms.phi0 bounds tables
-            + Terms.sigma bounds tables merged.reversePrimes
+        -- the running prime count starts with the primes that the pattern marks
+        Counting
+            (Job { bounds = bounds, tables = tables, carriers = carriers }
+                0
+                (Page.newBuffers bounds)
+                { dSum = 0
+                , restSum = 0
+                , runningPi = bounds.knownPrimes - 1
+                , reversePrimes = 0
+                , carried = Vector.repeat (max 1 carriers) 0
+                }
+            )
+
+
+{-| Run up to `pages` more pages (at least one), and add the remaining terms after the last.
+-}
+step : Int -> Job -> Progress
+step pages (Job plan lowByte buffers merged) =
+    let
+        ( reached, used, sums ) =
+            pageLoop plan (max 1 pages) lowByte buffers merged
+    in
+    if reached < plan.bounds.sieveBytes then
+        Counting (Job plan reached used sums)
+
+    else
+        Counted
+            (sums.restSum
+                + sums.dSum
+                + Terms.phi0 plan.bounds plan.tables
+                + Terms.sigma plan.bounds plan.tables sums.reversePrimes
+            )
+
+
+{-| The share of the sieve range that is done, in percent. The pages are not equally costly, so
+this is not the share of the time.
+-}
+donePercent : Job -> Float
+donePercent (Job plan lowByte _ _) =
+    100 * toFloat lowByte / toFloat plan.bounds.sieveBytes
 
 
 {-| The primes up to `l` for `l < 49`.
@@ -103,22 +176,24 @@ type alias Merged =
     }
 
 
-pageLoop : Bounds -> Tables -> Int -> Int -> Buffers -> Merged -> Merged
-pageLoop bounds tables carriers lowByte buffers merged =
-    if lowByte >= bounds.sieveBytes then
-        merged
+{-| Run pages from `lowByte` on until `pages` of them are done or the sieve range ends. The result
+is the byte reached, the buffers for the next page and the sums.
+-}
+pageLoop : Plan -> Int -> Int -> Buffers -> Merged -> ( Int, Buffers, Merged )
+pageLoop plan pages lowByte buffers merged =
+    if pages <= 0 || lowByte >= plan.bounds.sieveBytes then
+        ( lowByte, buffers, merged )
 
     else
         let
             ( totals, used ) =
-                Page.runPage bounds tables carriers lowByte buffers
+                Page.runPage plan.bounds plan.tables plan.carriers lowByte buffers
         in
-        pageLoop bounds
-            tables
-            carriers
-            (lowByte + bounds.pageBytes)
+        pageLoop plan
+            (pages - 1)
+            (lowByte + plan.bounds.pageBytes)
             used
-            (merge carriers totals merged)
+            (merge plan.carriers totals merged)
 
 
 merge : Int -> Totals -> Merged -> Merged
