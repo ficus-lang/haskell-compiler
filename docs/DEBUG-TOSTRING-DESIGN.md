@@ -1,6 +1,6 @@
 # Debug.toString on C and WASM (packages request 12)
 
-Design note only. Base: ficus b1ea0315 (`bin/elmficHb1ea0315`), compared with `bin/elm0193` under node 21.5.
+Base: ficus b1ea0315 (`bin/elmficHb1ea0315`) against `bin/elm0193` under node 21.5.
 
 ## What works today
 
@@ -54,19 +54,19 @@ type gives names, field order, Char against Int, Float against Int, and the cont
 **(b) Runtime type descriptor passed as a dictionary.** Code: one generic printer plus static descriptors (names,
 field names, field classes, container kinds); smaller than (a) only past many printed types. Every function on a
 `Printed` path takes an extra argument, a second calling convention beside monomorphization, which already removes
-the need. WASM: smaller code, more data; similar total. RC: descriptors immortal, none. Exactness: full if the
+the need. WASM: less code, more data. RC: descriptors immortal, none. Exactness: full if the
 descriptor has everything (a) knows. Only use: code that defeats monomorphization, which the compiler rejects today.
 
-**(c) Printing from the heap header only.** Code: one runtime walker, smallest. RC: none. Exactness: poor. The header
+**(c) Printing from the heap header only.** Code: one walker, smallest. RC: none. Exactness: poor. The header
 (`rc, tag, nptr, cls`) has no constructor or field names; records and tuples are unboxed structs with no header;
 Int, Float and Char fields are untyped words; Dict, Set and Array are indistinguishable from their trees. Output
-would be like `<1> <ptr> 3`; Expect messages would be useless and every comparison with Elm fails.
+like `<1> <ptr> 3` fails every comparison with Elm.
 
 ## Recommendation
 
 Keep (a); route the kernel to it. `Elm.Kernel.Debug.toString` (and `Elm.Kernel.Debug.log`) become aliases of
 `elm/core:Debug.toString` / `Debug.log`, accepted only from `elm/*` and `elm-explorations/*` packages, which alone may
-use kernel code. No printer, runtime or WASM change.
+use kernel code. No runtime change.
 
 Slices:
 
