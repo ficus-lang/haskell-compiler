@@ -185,6 +185,9 @@ keyFor se cid scheme subst isOuter =
                 | kind == "row" ->
                     case rowFieldsT enums env t of
                       Just fl -> return (ByLayout fl)
+                      -- (RP6) a row that nothing at this use fixes (`use w`: it was defaulted): no value of it reaches this
+                      -- clone, so the empty row is a valid instance
+                      Nothing | TRef _ <- t -> return (ByLayout [])
                       Nothing -> report ("cannot key the row variable v" ++ show i ++ " of " ++ cid) >> return (ByLayout [])
                 | kind `elem` ["number", "comparable", "compappend"] || marked ->
                     case mtypeOf env t of
