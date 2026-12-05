@@ -14,8 +14,7 @@ and nested arguments, `Dict`, `Set`, `Array`, tuples, `()`, `Result`, functions 
 `Infinity`, `NaN`). Also through `show : a -> String`, point-free `pointFree = Debug.toString`,
 `List.map Debug.toString`, and values with free variables (`([], Nothing, Dict.empty)`, a phantom type).
 
-The only accepted differences are the ones already decided: linear-algebra vectors and `toRecord` field order (rev 406)
-and `Dom.getElement` field order (rev 383 g).
+Accepted differences stay as decided: linear-algebra (rev 406), `Dom.getElement` order (rev 383 g).
 
 ## What fails
 
@@ -28,7 +27,7 @@ toString =
     Elm.Kernel.Debug.toString
 ```
 
-`Expect.equal`, `Expect.ok`, `Expect.within`, the Dict/List diffs and fuzz reports call it. Repro B:
+`Expect.equal`, `within`, `ok`, the diffs and fuzz reports call it. Repro B:
 
 ```elm
 Debug.log "f" (Test.Runner.getFailureReason (Expect.equal { a = 1, b = "x" } { a = 2, b = "y" }))
@@ -65,8 +64,7 @@ like `<1> <ptr> 3` fails every comparison with Elm.
 ## Recommendation
 
 Keep (a); route the kernel to it. `Elm.Kernel.Debug.toString` (and `Elm.Kernel.Debug.log`) become aliases of
-`elm/core:Debug.toString` / `Debug.log`, accepted only from `elm/*` and `elm-explorations/*` packages, which alone may
-use kernel code. No runtime change.
+`elm/core:Debug.toString` / `Debug.log`, from `elm/*` and `elm-explorations/*` (the only kernel users). No runtime change.
 
 Slices:
 
