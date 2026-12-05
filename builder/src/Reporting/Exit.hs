@@ -1422,13 +1422,13 @@ toDetailsReport details =
                     \ C sources and libraries for now."
                 ]
 
-            BD_Surrogate pkg vsn name (Report.Report title (A.Region (A.Position line _) _) _ message) ->
+            BD_Surrogate pkg vsn name (Report.Report title _ _ message) ->
               Help.docReport title Nothing
                 ( D.vcat
                     [ D.reflow "This error is in a dependency of your project:"
                     , ""
                     , D.indent 4 $ D.red $ D.fromChars $ "package " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn
-                    , D.indent 4 $ D.red $ D.fromChars $ "module " ++ Module.toChars name ++ ", line " ++ show line
+                    , D.indent 4 $ D.red $ D.fromChars $ "module " ++ Module.toChars name
                     , ""
                     , message
                     ]

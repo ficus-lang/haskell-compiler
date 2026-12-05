@@ -74,7 +74,7 @@ def main():
         ("surrogate-in-dependency", {"elm/core": "1.0.5", "hecrj/html-parser": "2.4.0"},
          {"elm/html": "1.0.0", "elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/virtual-dom": "1.0.2", "rtfeldman/elm-hex": "1.0.0"},
          HEAD.replace("\n\n\nmain :", "\n\nimport Html.Parser\n\n\nmain :", 1),
-         ["This is a surrogate, not a character", "package hecrj/html-parser 2.4.0", "module Html.Parser.NamedCharacterReferences, line "]),
+         ["This is a surrogate, not a character", "package hecrj/html-parser 2.4.0", "module Html.Parser.NamedCharacterReferences"]),
         ("markdown-refused", {"elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm-explorations/markdown": "1.0.0"},
          {"elm/json": "1.1.3", "elm/time": "1.0.0", "elm/url": "1.0.0", "elm/virtual-dom": "1.0.2"},
          'module Main exposing (main)\n\nimport Markdown\n\n\nmain =\n    Markdown.toHtml [] "# Hi"\n',
