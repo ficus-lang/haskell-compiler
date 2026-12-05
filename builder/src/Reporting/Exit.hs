@@ -62,6 +62,7 @@ import qualified Reporting.Error.Json as Json
 import qualified Reporting.Exit.Help as Help
 import qualified Reporting.Error as Error
 import qualified Reporting.Render.Code as Code
+import qualified Reporting.Report as Report
 import qualified Root as R
 
 
@@ -1315,6 +1316,7 @@ data DetailsBadDep
   = BD_BadDownload Pkg.Name V.Version PackageProblem
   | BD_BadBuild Pkg.Name V.Version (Map.Map Pkg.Name V.Version)
   | BD_CarriesC Pkg.Name V.Version   -- FFI-a2: a dependency with "ficus"."c-ffi" (packages carrying C come in FFI-a3)
+  | BD_Surrogate Pkg.Name V.Version Module.Name Report.Report   -- ERR-1: decision L9 in a module of a dependency
 
 
 toDetailsReport :: Details -> Help.Report
@@ -1420,6 +1422,19 @@ toDetailsReport details =
                     \ C sources and libraries for now."
                 ]
 
+            BD_Surrogate pkg vsn name (Report.Report title (A.Region (A.Position line _) _) _ message) ->
+              Help.docReport title Nothing
+                ( D.vcat
+                    [ D.reflow "This error is in a dependency of your project:"
+                    , ""
+                    , D.indent 4 $ D.red $ D.fromChars $ "package " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn
+                    , D.indent 4 $ D.red $ D.fromChars $ "module " ++ Module.toChars name ++ ", line " ++ show line
+                    , ""
+                    , message
+                    ]
+                )
+                []
+
             BD_BadBuild pkg vsn fingerprint ->
               Help.report "PROBLEM BUILDING DEPENDENCIES" Nothing
                 "I ran into a compilation error when trying to build the following package:"
@@ -1448,6 +1463,7 @@ toBadDepRank badDep =
     BD_BadDownload _ _ _ -> 0
     BD_BadBuild _ _ _ -> 1
     BD_CarriesC _ _ -> 2
+    BD_Surrogate _ _ _ _ -> 0
 
 
 

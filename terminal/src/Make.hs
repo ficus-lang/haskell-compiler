@@ -38,6 +38,7 @@ import qualified Ficus.Mono.Members as MonoMembers
 import qualified Ficus.Mono.LeafSplit as LeafSplit
 import qualified Ficus.Mono.ModelUnpack as ModelUnpack
 import qualified Ficus.Mono.ManagerTable as ManagerTable
+import qualified Ficus.Mono.Markdown as Markdown
 import qualified Ficus.Mono.Marks as Marks
 import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
@@ -76,7 +77,7 @@ readMaybeInt s = case reads s of { [(k, "")] -> Just k; _ -> Nothing }
 -- Ficus: report problems of the specializer or the C generator and stop
 failWith :: [String] -> Task a
 failWith msgs =
-  Task.throw (Exit.MakeFicus msgs)
+  Task.throw (Exit.MakeFicus (maybe msgs return (Markdown.refusal msgs)))
 
 
 
