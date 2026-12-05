@@ -33,7 +33,13 @@ typedef struct fic_file { fic_hdr h; fic_ref name; fic_ref mime; int64_t size; i
 static fic_ref *fic_file_tab;
 static size_t fic_file_len, fic_file_cap;
 
+#ifdef FIC_WASM_PROGRAM
 static void fic_wf_hold(int32_t token);                  /* runtime/fic_wasm_file.h: the import file_hold */
+#else
+/* ERR-1: a command (--output=NAME.wasm) has no reactor and no shim: no handle to keep (a program can use File.decoder, as
+   mpizenberg/elm-pointer-events does, and still be built so) */
+static FIC_UNUSED void fic_wf_hold(int32_t token) { (void)token; }
+#endif
 
 /* ---- metadata (File.name, mime, size, lastModified; the argument borrowed) ---- */
 static FIC_UNUSED fic_ref fic_file_name(fic_ref f) { FIC_RC_DUP(FIC_FILE(f)->name); return FIC_FILE(f)->name; }

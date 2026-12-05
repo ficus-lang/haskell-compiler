@@ -106,6 +106,15 @@ def main():
                     n += 1
                     print(("ok   " if ok else "FAIL ") + name + ("" if ok else ": " + why))
                     if not ok: failed.append(name)
+        # ERR-1: a command (no reactor, no shim) of a program that uses elm/file links and runs under wasmtime
+        if not only or "command" in only:
+            dc = project(os.path.join(work, "command"), True)
+            rc, out, err = sh([elm, "make", "src/FCommand.fic", "--output=fcommand.wasm", "--target=wasm"], dc, env)
+            if rc == 0: rc, out, err = sh(CAP + ["wasmtime", "run", "fcommand.wasm"], dc, env, timeout=60)
+            ok = rc == 0 and "decoded: Nothing" in out + err
+            n += 1
+            print(("ok   " if ok else "FAIL ") + "command FCommand" + ("" if ok else ": status %d\n%s" % (rc, (out + err)[-1200:])))
+            if not ok: failed.append("command")
         # the JavaScript of an elm/file program is Elm's
         if not only or "jsid" in only:
             dj = project(os.path.join(work, "jsid"), False)
