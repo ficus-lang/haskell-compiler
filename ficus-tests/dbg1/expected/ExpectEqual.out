@@ -1,0 +1,2 @@
+equal: Just { given = Nothing, reason = Equality "{ a = 1, b = \"x\" }" "{ a = 2, b = \"y\" }", description = "Expect.equal" }
+runner: [["Nothing"],["Just { given = Nothing, reason = Equality \"[Just 'c',Nothing]\" \"[]\", description = \"Expect.equal\" }"]]

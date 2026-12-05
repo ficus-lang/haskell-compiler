@@ -50,6 +50,7 @@ import GHC.Word (Word64(..))
 
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
+import qualified AST.KernelDebug as KernelDebug
 import qualified Data.Index as Index
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
@@ -582,6 +583,7 @@ calleeOf ctx e =
     Can.VarTopLevel home name -> Just (home, name)
     Can.VarForeign home name _ -> Just (home, name)
     Can.VarDebug home name _ -> Just (home, name)
+    Can.VarKernel _ _ | Just (name, _) <- KernelDebug.debugKernel e -> Just (ModuleName.debug, name)
     Can.VarCtor _ home name _ _ -> Just (home, name)
     Can.VarOperator _ home name _ -> Just (home, name)
     Can.Binop _ home name _ _ _ -> Just (home, name)
@@ -616,6 +618,7 @@ calleeId ctx e =
         _ -> Nothing
     -- VarDebug carries the home of the module that uses it, not of Debug
     Can.VarDebug _ name _ -> Just ("elm/core:Debug." ++ N.toChars name)
+    Can.VarKernel _ _ | Just (name, _) <- KernelDebug.debugKernel e -> Just ("elm/core:Debug." ++ N.toChars name)
     _ -> fmap (\(home, name) -> moduleChars home ++ "." ++ N.toChars name) (calleeOf ctx e)
 
 
@@ -825,6 +828,7 @@ schemeOf ctx e raw =
     Can.VarForeign _ _ ann -> Just (constrained ann)
     Can.VarCtor _ _ _ _ ann -> Just (annotation ann, raw)
     Can.VarDebug _ _ ann -> Just (annotation ann, raw)
+    Can.VarKernel _ _ | Just (_, ann) <- KernelDebug.debugKernel e -> Just (annotation ann, raw)
     Can.VarOperator _ _ _ ann -> Just (annotation ann, raw)
     Can.Binop _ _ _ ann l r ->
       do  lt <- nodeType l

@@ -242,3 +242,11 @@ ficIntMinValue =
 ficIntMaxValue : Int
 ficIntMaxValue =
     9223372036854775807
+
+
+-- DBG-1: `Test.Runner.runThunk` (Elm.Kernel.Test.runThunk). There are no exceptions to catch: a crash ends the run.
+
+
+testRunThunk : (() -> a) -> Result String a
+testRunThunk thunk =
+    Ok (thunk ())
