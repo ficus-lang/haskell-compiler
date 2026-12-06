@@ -65,6 +65,8 @@ overlayId cid =
     Just name -> Just ("author/project:" ++ overlayModuleName ++ "." ++ name)
     Nothing ->
       case cid of
+        -- DBG-1: no exceptions in C: the thunk is called and its result is `Ok`; a crash ends the run
+        "elm-explorations/test:Test.Runner.runThunk" -> Just ("author/project:" ++ overlayModuleName ++ ".testRunThunk")
         "elm/core:List.sort" -> Just ("author/project:FicOverlaySort.listSort")
         "elm/core:List.sortBy" -> Just ("author/project:FicOverlaySort.listSortBy")
         "elm/core:List.sortWith" -> Just ("author/project:FicOverlaySort.listSortWith")

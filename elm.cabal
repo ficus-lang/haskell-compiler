@@ -165,6 +165,7 @@ executable ficus
         AST.WellKnown
         AST.Derive
         AST.Extern
+        AST.KernelDebug
         AST.ExternTask
         AST.Constraints
         AST.Selectors

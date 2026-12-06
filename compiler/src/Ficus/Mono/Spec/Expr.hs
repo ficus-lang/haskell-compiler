@@ -24,6 +24,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified AST.Derive as Derive
+import qualified AST.KernelDebug as KernelDebug
 import qualified Ficus.Mono.BrowserProgram as Browser
 import qualified Ficus.Mono.BrowserFx as BrowserFx
 import qualified AST.Canonical as Can
@@ -268,6 +269,7 @@ specExpr se (A.At region e) =
     Can.VarForeign {} -> specRef se region e
     Can.VarDebug {} -> specRef se region e
     Can.VarOperator {} -> specRef se region e
+    Can.VarKernel _ _ | Just _ <- KernelDebug.debugKernel e -> specRef se region e     -- DBG-1
     Can.VarKernel home name
       | String.toChars (Module.kernelToString home) == Derive.kernelHome ->
           -- Ficus (A4a): a derived member has a signature but no body yet

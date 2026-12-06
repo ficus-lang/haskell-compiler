@@ -101,6 +101,7 @@ ficus-tests/examples.py ficus-tests/expected/** ficus-tests/rejects.py ficus-tes
 ficus-tests/fbip_check.py ficus-tests/fbip/** : fbip examples ex-dropall ex-rcsan rcfaults rcfaults-big
 ficus-tests/casesw/** : casesw
 ficus-tests/closuren/** : closure-n
+ficus-tests/dbg1/** : dbg1
 ficus-tests/cache/** : cache
 ficus-tests/effects_e2.py : effects-e2
 ficus-tests/effects2/** : effects-e2 t1a e1p-identity a3b-identity e2review jsc

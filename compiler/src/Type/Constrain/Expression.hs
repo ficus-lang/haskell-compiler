@@ -1,3 +1,4 @@
+{-# LANGUAGE PatternGuards #-}
 module Type.Constrain.Expression
   ( Env(..)
   , RTV
@@ -11,6 +12,7 @@ module Type.Constrain.Expression
 import qualified Data.Map.Strict as Map
 
 import qualified AST.Canonical as Can
+import qualified AST.KernelDebug as KernelDebug
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
@@ -91,8 +93,12 @@ constrainHelp env region expression expected =
     Can.VarTopLevel _ name ->
       return (CLocal region name expected)
 
-    Can.VarKernel _ _ ->
-      return CTrue
+    -- Ficus (DBG-1): the kernels of Debug have their types (AST.KernelDebug)
+    Can.VarKernel _ _
+      | Just (name, annotation) <- KernelDebug.debugKernel expression ->
+          return $ CForeign region name ModuleName.debug annotation expected
+      | otherwise ->
+          return CTrue
 
     Can.VarForeign home name annotation ->
       return $ CForeign region name home annotation expected

@@ -18,6 +18,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified AST.Derive as Derive
 import qualified AST.Extern as Extern
+import qualified AST.KernelDebug as KernelDebug
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
@@ -119,6 +120,8 @@ resolve se region e =
         Just m -> do  c <- classOfTy se m
                       return (RKernel BrowserFx.decodeEventId (Key [ByClass (boxed c)]) 2)
         Nothing -> report ("internal: no message type for Elm.Kernel.Browser.decodeEvent at " ++ regionText region) >> return RNone
+    -- DBG-1: Elm.Kernel.Debug.toString and .log are Debug.toString and Debug.log
+    Can.VarKernel _ _ | Just (n, _) <- KernelDebug.debugKernel e -> foreignOrTop ("elm/core:Debug." ++ N.toChars n)
     Can.VarKernel home name ->
       let kmod = String.toChars (Module.kernelToString home)
       in case [ (cid, a) | cid <- directKernelIds kmod (N.toChars name), Just a <- [kernelArity cid] ] of

@@ -1,0 +1,5 @@
+kernel: { c = 'y', f = -0.5 }
+kernel: { c = 'x', f = 1.5 }
+kernel: { c = 'x', f = 1.5 }
+kernel: { c = 'y', f = -0.5 }
+equal: Just { given = Nothing, reason = Equality "{ c = 'x', f = 1.5 }" "{ c = 'y', f = -0.5 }", description = "Expect.equal" }
