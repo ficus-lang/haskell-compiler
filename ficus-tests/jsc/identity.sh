@@ -23,6 +23,9 @@ for REF in "$@"; do
     for f in $(cd "$W" && python3 -c "import sys; sys.path.insert(0, 'elmdiff'); import elmdiff; print(' '.join(elmdiff.app_entries('$app', 3)))"); do
       for mode in "" "--optimize"; do
         (cd "$S/$n/app" && rm -rf elm-stuff a.js b.js
+         # DBG-1: elm0193 writes the packages' artifacts.dat first: a reference older than CACHE-1 (elmficR1) compiles a kernel
+         # package from source to invalid JavaScript ($: 'a0, in elm/virtual-dom) when the shared cache has no artifacts.dat
+         ELM_HOME="$S/$n/ha" "$W/bin/elm0193" make "$f" --output=prime.js >/dev/null 2>&1; rm -rf elm-stuff prime.js
          ELM_HOME="$S/$n/ha" FICUS_HOME="$S/$n/ha" "$REF" make "$f" $mode --output=a.js >/dev/null 2>&1; rm -rf elm-stuff
          ELM_HOME="$S/$n/ha" FICUS_HOME="$S/$n/ha" "$NEW" make "$f" $mode --output=b.js >/dev/null 2>&1)
         if [ ! -e "$S/$n/app/a.js" ] && [ ! -e "$S/$n/app/b.js" ]; then echo "both fail $a $f $mode (not counted)"
