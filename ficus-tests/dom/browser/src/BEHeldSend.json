@@ -1,0 +1,1 @@
+{"until": 200, "env": {"FIC_WASM_YIELD_STEPS": "1"}, "events": [[50, "click", "#b", {"class": "MouseEvent"}]]}

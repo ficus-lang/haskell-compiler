@@ -16,7 +16,9 @@
    the Handler's value gives the message, stopPropagation and preventDefault as in _VirtualDom_makeCallback (through the Elm
    functions of the EVH, overlay/FicOverlayBrowser.elm), the mapAttribute functions apply innermost first, and the message waits.
    The shim calls stopPropagation and preventDefault, then fic_wasm_event_send with the tagger chain ids of the listener's eventNode
-   chain (innermost first): each chain applies innermost first, then fic_browser_send, with isSync = stopPropagation. */
+   chain (innermost first): each chain applies innermost first, then fic_browser_send, with isSync = stopPropagation.
+   FIX-r2c (R2 #1): each decoded message waits under its own ticket (the decode's result is ticket << 3 | flags), and the send names
+   it: the shim may hold several sends while WASM-yield work is queued, and each must deliver its own event's message. */
 
 #define FIC_VDEV_FACT 1
 #define FIC_VDEV_CHAIN 2
@@ -319,26 +321,62 @@ static fic_ref fic_vdev_run(fic_ref dec, fic_ref val, fic_word *out, char *code)
 }
 
 /* ---- decode and send ---- */
-static fic_word fic_vdev_msg;                             /* the decoded message, waiting for its send */
-static int fic_vdev_has_msg;
-static char fic_vdev_msg_code;
+/* FIX-r2c (R2 #1): the decoded messages waiting for their sends, oldest first, each under a ticket (1 .. 2^27 - 1, wrapping) */
+typedef struct fic_vdev_wait { fic_word msg; uint32_t ticket; char code; } fic_vdev_wait;
+static fic_vdev_wait *fic_vdev_waits;
+static size_t fic_vdev_nwait, fic_vdev_capwait;
+static uint32_t fic_vdev_next_ticket;
+#define FIC_VDEV_TICKETS 0x7FFFFFFu
 
-static void fic_vdev_drop_msg(void) {
-  if (fic_vdev_has_msg && fic_vdev_msg_code == 'p') FIC_RC_DROP(fic_vdev_msg.p);
-  fic_vdev_has_msg = 0;
+static FIC_UNUSED uint32_t fic_vdev_wait_add(fic_word msg, char code) {
+  if (fic_vdev_nwait == fic_vdev_capwait) {
+    fic_vdev_capwait = fic_vdev_capwait ? 2 * fic_vdev_capwait : 8;
+    fic_vdev_waits = (fic_vdev_wait *)realloc(fic_vdev_waits, fic_vdev_capwait * sizeof(fic_vdev_wait));
+    if (fic_vdev_waits == NULL) abort();
+  }
+  fic_vdev_next_ticket = fic_vdev_next_ticket >= FIC_VDEV_TICKETS ? 1 : fic_vdev_next_ticket + 1;
+  fic_vdev_waits[fic_vdev_nwait].msg = msg;
+  fic_vdev_waits[fic_vdev_nwait].code = code;
+  fic_vdev_waits[fic_vdev_nwait].ticket = fic_vdev_next_ticket;
+  fic_vdev_nwait++;
+  return fic_vdev_next_ticket;
+}
+/* takes the message of `ticket` out of the table: 0 when no message waits under it */
+static FIC_UNUSED int fic_vdev_wait_take(uint32_t ticket, fic_word *msg, char *code) {
+  size_t i;
+  for (i = 0; i < fic_vdev_nwait; i++)
+    if (fic_vdev_waits[i].ticket == ticket) {
+      *msg = fic_vdev_waits[i].msg; *code = fic_vdev_waits[i].code;
+      memmove(fic_vdev_waits + i, fic_vdev_waits + i + 1, (fic_vdev_nwait - i - 1) * sizeof(fic_vdev_wait));
+      fic_vdev_nwait--;
+      return 1;
+    }
+  return 0;
+}
+/* the message of `ticket` dropped unsent (Elm: a listener whose eventNode chain does not reach the root loses it) */
+static FIC_UNUSED void fic_vdev_wait_drop(uint32_t ticket) {
+  fic_word msg;
+  char code;
+  if (fic_vdev_wait_take(ticket, &msg, &code) && code == 'p') FIC_RC_DROP(msg.p);
+}
+static void fic_vdev_drop_msg(void) {                     /* every waiting message (stop) */
+  size_t i;
+  for (i = 0; i < fic_vdev_nwait; i++) if (fic_vdev_waits[i].code == 'p') FIC_RC_DROP(fic_vdev_waits[i].msg.p);
+  free(fic_vdev_waits); fic_vdev_waits = NULL;
+  fic_vdev_nwait = fic_vdev_capwait = 0;
 }
 static fic_word fic_vdev_dup(fic_word w, char code) { if (code == 'p') FIC_RC_DUP(w.p); return w; }
 #define FIC_VDEV_MASK(c) ((c) == 'p' ? 1u : 0u)
 
 /* the handler `hid` on the event (Json text of n bytes): -1 misses (fic_vdev_misses), 0 nothing to do (an unknown handler, a failed
-   decoder), else 1 | 2 stopPropagation | 4 preventDefault, and the message waits for fic_vdev_send */
+   decoder), else ticket << 3 | 1 | 2 stopPropagation | 4 preventDefault, and the message waits for fic_vdev_send of that ticket */
 static FIC_UNUSED int fic_vdev_decode(uint32_t hid, const char *json, size_t n) {
   fic_ref fact = (fic_ref)fic_vdev_get(hid, FIC_VDEV_FACT), inner, h, text, ev, err, maps[64];
   fic_vdom_evh *evh;
   fic_word v, msg;
   char code, cmsg;
   int kind, nm = 0, i, stop = 0, prevent = 0;
-  fic_vdev_drop_msg();
+  uint32_t ticket;
   free(fic_vdev_miss.p); fic_sb_init(&fic_vdev_miss); fic_vdev_nmiss = 0;
   if (fact == NULL) return 0;
   for (inner = fact; inner->nptr == 3; inner = FIC_VD_FACT(inner)->value) if (nm < 64) maps[nm++] = inner;
@@ -379,25 +417,26 @@ static FIC_UNUSED int fic_vdev_decode(uint32_t hid, const char *json, size_t n) 
     msg = fic_ap1(m->tagger, FIC_VDEV_MASK(m->cin), msg);
     cmsg = m->cout;
   }
-  fic_vdev_msg = msg; fic_vdev_msg_code = cmsg; fic_vdev_has_msg = 1;
-  return 1 | (stop ? 2 : 0) | (prevent ? 4 : 0);
+  ticket = fic_vdev_wait_add(msg, cmsg);
+  return (int)(ticket << 3) | 1 | (stop ? 2 : 0) | (prevent ? 4 : 0);
 }
 
-/* the waiting message through the tagger chains (ids, innermost eventNode first), then sendToApp; sync: Elm's isSync */
-static FIC_UNUSED void fic_vdev_send(const uint32_t *chains, size_t nc, int sync) {
+/* the message waiting under `ticket` (a decode's result >> 3) through the tagger chains (ids, innermost eventNode first), then
+   sendToApp; sync: Elm's isSync. An unknown ticket (dropped by stop) sends nothing. */
+static FIC_UNUSED void fic_vdev_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync) {
   fic_word msg;
+  char code;
   size_t k;
-  if (!fic_vdev_has_msg) return;
-  msg = fic_vdev_msg; fic_vdev_has_msg = 0;
+  if (!fic_vdev_wait_take(ticket, &msg, &code)) return;
   for (k = 0; k < nc; k++) {
     fic_vdev_chain *c = (fic_vdev_chain *)fic_vdev_get(chains[k], FIC_VDEV_CHAIN);
     int i;
     if (c == NULL) {                                      /* released: Elm would still hold it; the message is dropped */
-      if (fic_vdev_msg_code == 'p') FIC_RC_DROP(msg.p);
+      if (code == 'p') FIC_RC_DROP(msg.p);
       return;
     }
     for (i = c->n - 1; i >= 0; i--) msg = fic_ap1(c->f[i], FIC_VDEV_MASK(c->cin[i]), msg);
-    if (c->n > 0) fic_vdev_msg_code = c->cout[0];
+    if (c->n > 0) code = c->cout[0];
   }
   fic_browser_sync = sync;
   fic_browser_send(msg);
@@ -461,7 +500,7 @@ static int fic_vdev_replay_one(char *line) {
   r = fic_vdev_decode(hid, json, strlen(json));
   if (r < 0) return 0;
   for (k = 0; k < nc / 2; k++) { uint32_t t = chains[k]; chains[k] = chains[nc - 1 - k]; chains[nc - 1 - k] = t; }   /* innermost first */
-  if (r > 0) fic_vdev_send(chains, nc, (r & 2) != 0);
+  if (r > 0) fic_vdev_send((uint32_t)r >> 3, chains, nc, (r & 2) != 0);
   return 1;
 }
 /* DOM-d: the trace has a time and a kind per line: "ms<TAB>E<TAB>type<TAB>path<TAB>json" (a listener of the view, as above),
@@ -548,12 +587,14 @@ __attribute__((export_name("fic_wasm_event_misses"))) const char *fic_wasm_event
   fic_vdev_miss.n--;
   return fic_vdev_miss.p;
 }
-__attribute__((export_name("fic_wasm_event_send"))) double fic_wasm_event_send(const uint32_t *chains, size_t nc, int sync) {
+__attribute__((export_name("fic_wasm_event_send"))) double fic_wasm_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync) {
   if (!fic_wasm_enter("fic_wasm_event_send: the program is not running")) return -2;     /* R2 #5 */
-  fic_vdev_send(chains, nc, sync);
+  fic_vdev_send(ticket, chains, nc, sync);
   fic_wasm_leave();
   fflush(stdout);
   return fic_wasm_next();
 }
+/* FIX-r2c: a decoded message whose send will not come (the listener's eventNode chain does not reach the root) */
+__attribute__((export_name("fic_wasm_event_drop"))) void fic_wasm_event_drop(uint32_t ticket) { if (fic_wasm_running()) fic_vdev_wait_drop(ticket); }
 __attribute__((export_name("fic_wasm_event_release"))) void fic_wasm_event_release(uint32_t id) { if (fic_wasm_running()) fic_vdev_release(id); }
 #endif

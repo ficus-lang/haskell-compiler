@@ -14,7 +14,7 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
   const doc = rootNode.ownerDocument;
   const dec = new TextDecoder(), enc = new TextEncoder();
   let root = rootNode;
-  let host = null;                                               // { decode(id, event), send(chains, sync), release(id), files(v) }
+  let host = null;                                               // { decode(id, event), send(ticket, chains, sync), drop(ticket), release(id), files(v) }
   const rootEventNode = {};                                      // Elm's sendToApp: no tagger
   const release = (cell) => { const id = cell.id; cell.id = 0; if (id && host) host.release(id); };
   const registry = typeof FinalizationRegistry !== "undefined" ? new FinalizationRegistry(release) : null;
@@ -158,8 +158,8 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
       const chains = [];
       let en = callback.eventNode;
       while (en && en.tagger) { chains.push(en.tagger); en = en.parent; }
-      if (!en) return;                                         // Elm: a TypeError in the listener; the message is lost
-      host.send(chains, stop);
+      if (!en) { host.drop(r >>> 3); return; }                 // Elm: a TypeError in the listener; the message is lost
+      host.send(r >>> 3, chains, stop);                        // FIX-r2c (R2 #1): the decode's ticket names its message
     };
     callback.handler = h;
     callback.eventNode = eventNode;

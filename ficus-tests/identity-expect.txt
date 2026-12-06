@@ -30,3 +30,5 @@ effects3/X1FlagsString.fic         --*   WEB-size2: the size caps of the host va
 effects3/X2ArrayPortOut.fic        --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
 effects3/X3ArrayPortIn.fic         --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
 hello                              c     WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+# FIX-r2c (R2 #1, #2): browser programs' C differs by runtime/fic_vdom_event.h (decode tickets); every WASM page by the shim and fic_wasm_dom.js
+counter                            html  FIX-r2c: the decode ticket in fic_vdom_event.h, the shim (tickets, checked fic_wasm_alloc) and fic_wasm_dom.js
