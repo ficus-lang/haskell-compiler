@@ -3,7 +3,7 @@
 pattern) and a surrogate in a string literal are errors with these titles; the smallest Int written as -9223372036854775807 - 1 and
 the largest literal are accepted; the JavaScript build still accepts all of them (Elm's behaviour, the corpus comparisons stay equal).
 usage: rejects.py --elm BIN --safe tools/safe --elm-home DIR"""
-import argparse, os, shutil, subprocess, sys, tempfile
+import argparse, json, os, shutil, subprocess, sys, tempfile
 
 HEAD = '''module Main exposing (main)
 
@@ -67,6 +67,31 @@ def main():
         ok = c.returncode != 0 and "MODULE NOT FOUND" in text and (("Running elm install %s should make it available" % pkg) if pkg == "elm/json" else "but I cannot find it!") in text
         print(("ok   " if ok else "FAIL ") + "rejects import-of-indirect-package " + module); bad += 0 if ok else 1
         if not ok: print((c.stdout + c.stderr)[-300:])
+        shutil.rmtree(d, ignore_errors=True)
+    # ERR-1: a surrogate literal in a dependency (L9): the report names the package and the module; elm-explorations/markdown is
+    # JavaScript only: a build to C is refused with a pointer to dillonkearns/elm-markdown. JavaScript builds accept both.
+    for name, deps, indirect, source, wants in [
+        ("surrogate-in-dependency", {"elm/core": "1.0.5", "hecrj/html-parser": "2.4.0"},
+         {"elm/html": "1.0.0", "elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/virtual-dom": "1.0.2", "rtfeldman/elm-hex": "1.0.0"},
+         HEAD.replace("\n\n\nmain :", "\n\nimport Html.Parser\n\n\nmain :", 1),
+         ["This is a surrogate, not a character", "package hecrj/html-parser 2.4.0", "module Html.Parser.NamedCharacterReferences"]),
+        ("markdown-refused", {"elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm-explorations/markdown": "1.0.0"},
+         {"elm/json": "1.1.3", "elm/time": "1.0.0", "elm/url": "1.0.0", "elm/virtual-dom": "1.0.2"},
+         'module Main exposing (main)\n\nimport Markdown\n\n\nmain =\n    Markdown.toHtml [] "# Hi"\n',
+         ["MARKDOWN WITHOUT JAVASCRIPT", "dillonkearns/elm-markdown"])]:
+        d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, "src"))
+        outline = json.loads(elm_json); outline["dependencies"] = {"direct": deps, "indirect": indirect}
+        open(os.path.join(d, "elm.json"), "w").write(json.dumps(outline))
+        src = os.path.join(d, "src", "Main.fic"); open(src, "w").write(source)
+        env = dict(os.environ, ELM_HOME=a.elm_home)
+        c = subprocess.run([a.safe, a.elm, "make", "src/Main.fic", "--output=x.c"], cwd=d, env=env, capture_output=True, text=True)
+        text = c.stdout + c.stderr
+        ok = c.returncode != 0 and all(w in text for w in wants)
+        shutil.move(src, os.path.join(d, "src", "Main.elm")); shutil.rmtree(os.path.join(d, "elm-stuff"), ignore_errors=True)
+        j = subprocess.run([a.safe, a.elm, "make", "src/Main.elm", "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
+        if j.returncode != 0: ok = False; text += "\n(the JS build rejected it)\n" + j.stdout + j.stderr
+        print(("ok   " if ok else "FAIL ") + "rejects " + name); bad += 0 if ok else 1
+        if not ok: print(text[-1500:])
         shutil.rmtree(d, ignore_errors=True)
     return 1 if bad else 0
 

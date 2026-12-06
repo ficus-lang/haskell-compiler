@@ -232,6 +232,7 @@ executable ficus
         Ficus.Mono.WebMisc
         Ficus.Mono.WebHttp
         Ficus.Mono.WebFile
+        Ficus.Mono.Markdown
         Ficus.JsElab
         Ficus.JsElab.Base
         Ficus.JsElab.Types

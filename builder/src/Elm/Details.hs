@@ -29,7 +29,10 @@ import qualified Data.NonEmptyList as NE
 import qualified Data.OneOrMore as OneOrMore
 import qualified Data.Set as Set
 import qualified Data.Utf8 as Utf8
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import qualified Data.List as List
 import Data.Word (Word64)
+import System.IO.Unsafe (unsafePerformIO)
 import qualified System.Directory as Dir
 import System.FilePath ((</>), (<.>))
 import System.IO (hPutStrLn, stderr)
@@ -38,6 +41,7 @@ import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 import qualified Crash
 import qualified Control.Exception as Exception
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
 import qualified ThreadSafe.Fork as Fork
@@ -71,6 +75,10 @@ import qualified Json.Encode as JE
 import qualified Parse.Module as Parse
 import qualified Reporting
 import qualified Reporting.Annotation as A
+import qualified Reporting.Doc as RDoc
+import qualified Reporting.Error.Syntax as Syntax
+import qualified Reporting.Render.Code as Code
+import qualified Reporting.Report as Report
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
@@ -514,7 +522,7 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                       case sequence maybeStatuses of
                         Nothing ->
                           do  Reporting.report key Reporting.DBroken
-                              return $ Left $ Just $ Exit.BD_BadBuild pkg vsn f
+                              Left . Just <$> badBuild pkg vsn f
 
                         Just statuses ->
                           do  rmvar <- newEmptyMVar
@@ -689,8 +697,40 @@ crawlFile foreignDeps mvar pkg src docsStatus expectedName path =
           do  deps <- crawlImports foreignDeps mvar pkg src imports
               return (Just (SLocal docsStatus deps modul))
 
+        Left err ->
+          do  noteSurrogate pkg expectedName bytes err
+              return Nothing
+
         _ ->
           return Nothing
+
+
+-- ERR-1: decision L9 (a surrogate in a string literal is an error in a build to C) inside a dependency. Elm's report of a package
+-- that does not build names neither the module nor the error, so the error of such a module is kept for that report.
+{-# NOINLINE surrogatesRef #-}
+surrogatesRef :: IORef [(Pkg.Name, Module.Name, Report.Report)]
+surrogatesRef =
+  unsafePerformIO (newIORef [])
+
+
+noteSurrogate :: Pkg.Name -> Module.Name -> BS.ByteString -> Syntax.Error -> IO ()
+noteSurrogate pkg name bytes err =
+  let
+    report = Syntax.toReport (Code.toSource bytes) err
+  in
+  if Flags.ficusChecks && "This is a surrogate, not a character" `List.isInfixOf` RDoc.toString (Report._message report)
+    then atomicModifyIORef' surrogatesRef (\found -> ((pkg, name, report) : found, ()))
+    else return ()
+
+
+-- | the report of a package that did not build: the surrogate error of its first module (by name), else Elm's report
+badBuild :: Pkg.Name -> V.Version -> Fingerprint -> IO Exit.DetailsBadDep
+badBuild pkg vsn f =
+  do  found <- readIORef surrogatesRef
+      return $
+        case List.sortOn fst [ (name, report) | (p, name, report) <- found, p == pkg ] of
+          (name, report) : _ -> Exit.BD_Surrogate pkg vsn name report
+          [] -> Exit.BD_BadBuild pkg vsn f
 
 
 crawlImports :: Map.Map Module.Name ForeignInterface -> MVar StatusDict -> Pkg.Name -> FilePath -> [Src.Import] -> IO (Map.Map Module.Name ())
