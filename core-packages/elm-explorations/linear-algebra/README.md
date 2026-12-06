@@ -1,7 +1,7 @@
 # elm-explorations/linear-algebra, Ficus core package
 
 The four modules (`Math.Vector2/3/4`, `Math.Matrix4`) of `elm-explorations/linear-algebra` **1.0.3** without kernel code,
-copied unchanged from the package repository `FiccusDevel/packages/linear-algebra`, commit `ebb2410` (PKG-la). Its README
+copied unchanged from `ficus-lang/linear-algebra@ebb2410` (a private repository; PKG-la). Its README
 there has the representation, the differences from the original (only visible through `Debug`) and the tests.
 
 In a build to C or WASM of a project whose `elm.json` depends on `elm-explorations/linear-algebra` at a version in

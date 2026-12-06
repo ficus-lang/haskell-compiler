@@ -52,7 +52,7 @@ From the playability audit (28 Nov):
   code. Output goes to ports and `Debug.log`.
 - `make` stops at a `.c` file; you run gcc yourself with `-I` pointing at the compiler's `runtime/`.
 - Derived `encode` and `decoder` are not generated yet.
-- Ficus only features (`derive`, `Vector`, sized integers) do not compile to JavaScript yet.
+- `derive` and sized integers do not compile to JavaScript yet; `Vector` does.
 - There is no `ficus` command yet.
 
 ## 0.4 What Ficus adds
