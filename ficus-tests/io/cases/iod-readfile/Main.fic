@@ -1,0 +1,26 @@
+module Main exposing (main)
+
+{-| FIX-dist (DIST-AUDIT P09): the plain program that reads a file and prints what it read, on every backend that has FileSystem
+(C --no-rc, C --rc, node, wasmtime --dir=.). The audit's P09 declared its own `port readFile`: a port the program names itself has
+no host behind it (nothing reads), which is Elm's behaviour too; FileSystem.readText is the way to read a file.
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    FS.readText "hello.txt"
+        |> Task.andThen (\s -> Console.printLine ("read: " ++ String.fromInt (String.length s) ++ " chars: " ++ s))
+        |> Task.andThen (\_ -> FS.readText "sub/uni.txt")
+        |> Task.andThen (\s -> Console.printLine ("read: " ++ s))
+        |> Task.map (\_ -> 0)

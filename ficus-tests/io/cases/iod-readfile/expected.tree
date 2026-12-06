@@ -1,0 +1,3 @@
+hello.txt file 644 11 "hello, file"
+sub dir 755
+sub/uni.txt file 644 10 "héllo €"
