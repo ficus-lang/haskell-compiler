@@ -17,7 +17,7 @@ fixed var args dirtyMark =
         _ ->
           runIO $
             do  base <- git args
-                dirty <- if dirtyMark then git ["status", "--porcelain", "--untracked-files=no"] else return ""
+                dirty <- if dirtyMark then git ["status", "--porcelain", "--untracked-files=no", "--", ".", ":!compiler/src/Ficus/BuildInfo.hs"] else return ""
                 return $ case base of
                   "" -> "unknown"
                   b -> b ++ (if null dirty then "" else "+dirty")

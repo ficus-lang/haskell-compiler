@@ -9,14 +9,14 @@ OUT=$(realpath -m "${1:-$R/dist-out}")
 VERSION=$(sed -n 's/^ficusVersion = "\(.*\)"$/\1/p' compiler/src/Ficus/Dist.hs)
 [ -n "$VERSION" ] || { echo "dist.sh: cannot read the version from compiler/src/Ficus/Dist.hs" >&2; exit 1; }
 if [ -n "${FICUS_BIN:-}" ]; then BIN=$FICUS_BIN; else
-  # the commit and date are compiled in: drop the objects of Ficus.BuildInfo so they are taken again
-  find dist-newstyle -path "*Ficus/BuildInfo.*" -type f -delete 2>/dev/null || true
+  # the commit and date are compiled in (Ficus.BuildInfo): change that file for the build so they are taken again, restore it after
+  echo "-- stamp $(date +%s)" >> compiler/src/Ficus/BuildInfo.hs; trap 'git checkout -q -- compiler/src/Ficus/BuildInfo.hs' EXIT
   cabal -j1 build exe:ficus --ghc-options="+RTS -M6g -RTS" >&2
   BIN=$(cabal list-bin exe:ficus)
 fi
 [ -x "$BIN" ] || { echo "dist.sh: no binary at $BIN" >&2; exit 1; }
 NAME=ficus-$VERSION-linux-x86_64
-STAGE=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/dist.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+STAGE=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/dist.XXXXXX"); trap 'rm -rf "$STAGE"; git checkout -q -- compiler/src/Ficus/BuildInfo.hs' EXIT
 mkdir -p "$STAGE/$NAME/bin" "$STAGE/$NAME/docs"
 install -m755 "$BIN" "$STAGE/$NAME/bin/ficus"
 strip "$STAGE/$NAME/bin/ficus" 2>/dev/null || true
