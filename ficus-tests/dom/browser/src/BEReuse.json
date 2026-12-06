@@ -1,0 +1,1 @@
+{"until": 200, "env": {"FIC_WASM_YIELD_STEPS": "1"}, "burst": [[50, [["click", "#b", {"class": "MouseEvent"}], ["click", "#x", {"class": "MouseEvent"}], ["click", "#x", {"class": "MouseEvent"}], ["click", "#q", {"class": "MouseEvent"}]]]], "compare": "final"}

@@ -68,6 +68,10 @@ update msg model =
                 "sync" ->
                     ( { model | left = 1 }, attempt "one" "sync-try" "5|later" )
 
+                "stopin" ->
+                    -- FIX-r2d (R2 #3): the host's subscriber of done calls app.stop() inside this call; the binding is cancelled
+                    ( { model | left = 1 }, Cmd.batch [ attempt "one" "echo-after" "50|x", done "stopin" ] )
+
                 "unknown" ->
                     ( { model | left = 1 }, attempt "one" "no-such-kind" "x" )
 

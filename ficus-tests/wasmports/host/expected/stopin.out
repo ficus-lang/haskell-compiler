@@ -1,0 +1,7 @@
+done: stopin
+stop inside: -1
+host: start echo-after x (token 65536)
+host: cancel seen for x
+host: late answer for x
+host: late answer: the program has ended
+stop again: 0
