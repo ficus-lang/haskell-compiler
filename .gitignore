@@ -10,3 +10,4 @@ travis.log
 *.pyc
 __pycache__/
 targets/roc/SortBench
+dist-out/
