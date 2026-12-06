@@ -1,0 +1,19 @@
+module Main exposing (main)
+
+import Other exposing (Vector)
+
+v : Vector
+v =
+    Other.mk 9
+
+n : Int
+n =
+    Other.get v
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "out" (Other.get v) |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,19 @@
+module Main exposing (main)
+
+
+
+unused : Maybe (Vector Int)
+unused =
+    Nothing
+
+n : Int
+n =
+    41 + 1
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "out" n |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

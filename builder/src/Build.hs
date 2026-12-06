@@ -40,6 +40,7 @@ import qualified AST.Source as Src
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
+import qualified Canonicalize.Environment.PreludeVector as PreludeVector
 import qualified Canonicalize.Mode as Mode
 import qualified Compile
 import qualified Elm.Details as Details
@@ -829,7 +830,9 @@ isFicCode path =
 parseFor :: FilePath -> Parse.ProjectType -> B.ByteString -> IO (Either Syntax.Error Src.Module)
 parseFor path projectType source =
   do  fic <- isFicCode path
-      ElmStrict.parse (isFicPath path) (ElmStrict.isElmModule fic) projectType source
+      result <- ElmStrict.parse (isFicPath path) (ElmStrict.isElmModule fic) projectType source
+      -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector` in a `.fic` module (Canonicalize.Environment.PreludeVector)
+      return $ if isFicPath path then fmap (PreludeVector.addSoftImport source) result else result
 
 
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result

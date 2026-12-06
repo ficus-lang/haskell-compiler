@@ -1,0 +1,12 @@
+module Other exposing (Vector, mk, get)
+
+type Vector
+    = O Int
+
+mk : Int -> Vector
+mk =
+    O
+
+get : Vector -> Int
+get (O i) =
+    i

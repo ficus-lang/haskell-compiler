@@ -1,0 +1,15 @@
+module Main exposing (main)
+
+import Vector exposing (Vector)
+
+v : Vector Int
+v =
+    Vector.push 4 (Vector.fromList [ 1, 2, 3 ])
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "out" (Vector.toList v) |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

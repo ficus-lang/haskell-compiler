@@ -20,6 +20,7 @@ import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
 import qualified Canonicalize.Environment as Env
 import qualified Canonicalize.Environment.BuiltinList as BuiltinList
+import qualified Canonicalize.Environment.PreludeVector as PreludeVector
 import qualified Canonicalize.Members as Members
 import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
@@ -40,7 +41,9 @@ type Result i w a =
 -- | Ficus (fix/elm-mode): the Bool is True for a `.fic` module (Canonicalize.Mode)
 createInitialEnv :: Bool -> ModuleName.Canonical -> Map.Map Module.Name I.Interface -> [Src.Import] -> Result i w Env.Env
 createInitialEnv fic home ifaces imports =
-  do  (State vs ts cs bs qvs qts qcs) <- foldM (addImport fic ifaces) emptyState (toSafeImports home imports)
+  do  (State vs ts0 cs bs qvs qts qcs) <- foldM (addImport fic ifaces) emptyState (toSafeImports home (PreludeVector.withoutSoft imports))
+      -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector`, after all the others
+      let !ts = if any PreludeVector.isSoft imports then PreludeVector.addVectorType ifaces ts0 else ts0
       Result.ok (Env.Env home (Map.map infoToVar vs) ts cs bs qvs qts qcs)
 
 
