@@ -36,6 +36,7 @@ compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
 runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fic_lazy.js : lazy1 @jsrt     # LAZY-1b: the JavaScript cells
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c

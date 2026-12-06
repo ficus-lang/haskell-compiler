@@ -6,6 +6,7 @@ module Ficus.Mono.Lazy
   , lazyRedirect
   , lazyKernels, lazyKernelId
   , lazyRuntime, lazyUsed
+  , lazyJsKernel
   )
   where
 
@@ -82,3 +83,9 @@ lazyRuntime =
 -- | does the generated body call a kernel of Lazy?
 lazyUsed :: String -> Bool
 lazyUsed body = "fic_lazy_" `List.isInfixOf` body
+
+
+-- | LAZY-1b: the JavaScript kernels (runtime/fic_lazy.js; Ficus.JsOverlay, row `Lazy`)
+lazyJsKernel :: String
+lazyJsKernel =
+  $(embedFiles [ "runtime/fic_lazy.js" ])
