@@ -304,6 +304,7 @@ executable ficus
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.Main
         Ficus.Mono.Embed
+        Ficus.BuildGit
         Ficus.BuildInfo
         Ficus.Dist
         Ficus.Mono.Overlay
