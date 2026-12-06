@@ -30,3 +30,26 @@ effects3/X1FlagsString.fic         --*   WEB-size2: the size caps of the host va
 effects3/X2ArrayPortOut.fic        --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
 effects3/X3ArrayPortIn.fic         --*   WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
 hello                              c     WEB-size2: the size caps of the host value builders (runtime/fic_ports.h) in programs with ports or flags
+# FIX-dist: C text of programs that embed fic_sched.h differs by the browser-host cases of fic_sched_bind_async only
+E2Order                            --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+E2Perform                          --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+E2Random                           --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+E2Seed                             --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+E2Sleep                            --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+E2Tasks                            --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+E2Teardown                         --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+E2Time                             --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+FxManagers                         --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+G17                                --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+G17a                               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+G17c                               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+G17s                               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+S2Perform                          --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R10Zone.fic               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R1Kill.fic                --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R1KillTwice.fic           --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R2Spawn.fic               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R3Yield.fic               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R4Delay.fic               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R8Every.fic               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+e2review/R9Slow.fic                --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
