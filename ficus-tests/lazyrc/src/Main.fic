@@ -1,0 +1,49 @@
+module Main exposing (main)
+
+{-| LAZY-1 test 10: the counts around makeLazy (stores the closure) and lazyValue (borrows the cell, the value is owned) for
+Ficus.Mono.RcCheck's fault injection (ficus-tests/rccheck_faults.py): cells captured, nested, held in a record and a list,
+values that are references, boxed records and scalars. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+type alias Pair =
+    { name : String, cell : Lazy (List String) }
+
+
+pair : String -> Pair
+pair s =
+    { name = s, cell = makeLazy (\() -> [ s, s ++ "!" ]) }
+
+
+run : Int -> List String
+run n =
+    let
+        a =
+            makeLazy (\() -> List.range 1 n)
+
+        b =
+            makeLazy (\() -> { total = List.sum (lazyValue a), label = "b" })
+
+        pairs =
+            List.map pair [ "x", "y" ]
+
+        texts =
+            List.concatMap (\p -> p.name :: lazyValue p.cell) pairs
+
+        again =
+            List.map (\p -> String.concat (lazyValue p.cell)) pairs
+
+        rec =
+            lazyValue b
+    in
+    texts ++ again ++ [ rec.label, String.fromInt rec.total, String.fromInt (List.length (lazyValue a)) ]
+
+
+main : Program () (List String) ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "lazyrc" (run 4), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

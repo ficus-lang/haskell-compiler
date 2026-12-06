@@ -1,0 +1,14 @@
+module CompareLazy exposing (main)
+
+{-| LAZY-1 test 8: a Lazy value is not comparable. -}
+
+import Lazy exposing (Lazy, makeLazy)
+
+
+main : Program () Order ()
+main =
+    Platform.worker
+        { init = \_ -> ( compare (makeLazy (\() -> 1)) (makeLazy (\() -> 2)), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

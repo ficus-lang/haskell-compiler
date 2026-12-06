@@ -1,0 +1,19 @@
+module SelfDirect exposing (main)
+
+{-| LAZY-1 test 4a: a top-level cell whose thunk forces itself: the crash with its message. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+loop : Lazy Int
+loop =
+    makeLazy (\() -> Debug.log "thunk ran" (lazyValue loop + 1))
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "result" (lazyValue loop), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

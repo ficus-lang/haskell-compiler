@@ -6,6 +6,7 @@ module Ficus.Mono.CGen.Structs
   , structDef
   , isConcType
   , isVectorType
+  , isLazyType
   )
   where
 
@@ -17,6 +18,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concTypeNames)
+import Ficus.Mono.Lazy (lazyOn, lazyTypeName)
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
@@ -105,6 +107,12 @@ structDef fs =
 isConcType :: Info -> String -> Bool
 isConcType info n =
   n `elem` concTypeNames && concOn (\u -> [ c | (c, _, _) <- usCtors u ]) (iUnions info)
+
+
+-- | LAZY-1a: the cell type of the Lazy overlay (its marker is there; a module `Lazy` of the project is ordinary code)
+isLazyType :: Info -> String -> Bool
+isLazyType info n =
+  n == lazyTypeName && lazyOn (\u -> [ c | (c, _, _) <- usCtors u ]) (iUnions info)
 
 
 isVectorType :: Info -> String -> Bool

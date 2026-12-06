@@ -26,7 +26,7 @@ import qualified Ficus.Mono.Derived as Derived
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, HKey(..), failUnit, helper, needObj, needClass, clsOf, ctorsOf)
 import Ficus.Mono.CGen.CText (unusedOk, boxedClass, abiClass, wordSel, wordMk)
-import Ficus.Mono.CGen.Structs (isConcType, isVectorType)
+import Ficus.Mono.CGen.Structs (isConcType, isLazyType, isVectorType)
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, dupVars', allocObj, nullaryOwned, structField, tagOf, fl, readF)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, elemStore, vecRead, vecDesc)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
@@ -46,6 +46,7 @@ showStmt info t sb v =
     TyCon "elm/core:Basics.Bool" [] -> emit ("fic_sb_puts(" ++ sb ++ ", " ++ v ++ " ? \"True\" : \"False\");")
     TyUnit -> emit ("fic_sb_puts(" ++ sb ++ ", \"()\");")
     TyFun _ _ -> emit ("fic_sb_puts(" ++ sb ++ ", \"<function>\");")
+    TyCon n _ | isLazyType info n -> emit ("(void)" ++ v ++ "; fic_sb_puts(" ++ sb ++ ", \"<function>\");")     -- LAZY-1a: a cell is a closure in JavaScript
     -- Json values and decoders print as Elm's `<internals>`, Bytes as `<3 bytes>` (decision L29)
     TyCon "elm/json:Json.Encode.Value" [] -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
     TyCon "elm/json:Json.Decode.Decoder" [_] -> emit ("fic_sb_puts(" ++ sb ++ ", \"<internals>\");")
@@ -128,6 +129,11 @@ genHelper info k name =
         TyCon n [e] | isVectorType info n -> vectorEq e
         -- T1a-2 (O7): a handle of Concurrent is one record per process or channel: equal records, equal ids
         TyCon n _ | isConcType info n -> emit "return a == b;"
+        -- LAZY-1a: a cell is a closure in JavaScript, so `==` is the crash of `==` on functions after the identity test
+        TyCon n _ | isLazyType info n ->
+          do  emit "if (a == b) return 1;"
+              emit "fic_panic_eq_fun();"
+              emit "return 0;"
         TyCon "elm/core:Dict.Dict" [kt, vt] -> dictEq kt vt
         -- the built-in types of elm/json and elm/bytes: structural equality in the runtime
         TyCon "elm/json:Json.Encode.Value" [] -> emit "return fic_json_eq(a, b);"

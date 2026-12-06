@@ -1,0 +1,24 @@
+module SelfTwo exposing (main)
+
+{-| LAZY-1 test 4b: two top-level cells that force each other: the crash, when the first is needed again. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+ping : Lazy Int
+ping =
+    makeLazy (\() -> Debug.log "ping ran" (lazyValue pong + 1))
+
+
+pong : Lazy Int
+pong =
+    makeLazy (\() -> Debug.log "pong ran" (lazyValue ping * 2))
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "result" (lazyValue ping), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

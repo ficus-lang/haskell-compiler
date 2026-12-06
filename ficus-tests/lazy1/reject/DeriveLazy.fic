@@ -1,0 +1,17 @@
+module DeriveLazy exposing (main)
+
+{-| LAZY-1 test 8: a derived member over a Lazy field is refused, as over a function field. -}
+
+import Lazy exposing (Lazy, makeLazy)
+
+
+type Item = Item { name : String, cell : Lazy Int } where derive toString
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

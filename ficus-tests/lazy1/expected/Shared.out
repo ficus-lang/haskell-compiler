@@ -1,0 +1,5 @@
+thunk ran: "value 7"
+step: "a: value 7"
+step: "b: value 7,value 7"
+step: "c: value 7"
+step: "direct: value 7"

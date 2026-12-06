@@ -1,0 +1,64 @@
+module Holders exposing (main)
+
+{-| LAZY-1 test 6: temporary cells (`lazyValue (makeLazy f)`), cells in List, Dict and Vector, forced in a map, a fold and a Vector
+update around them. -}
+
+import Dict
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+import Vector
+
+
+square : Int -> Lazy Int
+square n =
+    makeLazy (\() -> Debug.log "square" (n * n))
+
+
+run : () -> List String
+run () =
+    let
+        temp =
+            lazyValue (makeLazy (\() -> Debug.log "temp thunk" "temporary"))
+
+        list =
+            List.map square (List.range 1 4)
+
+        dict =
+            Dict.fromList (List.map (\n -> ( n, square (10 * n) )) (List.range 1 3))
+
+        vec =
+            Vector.fromList (List.map square [ 5, 6 ])
+
+        vec2 =
+            Vector.push (square 7) vec
+
+        sumList =
+            List.foldl (\c acc -> acc + lazyValue c) 0 list
+
+        sumAgain =
+            List.sum (List.map lazyValue list)
+
+        dictVals =
+            Dict.values (Dict.map (\_ c -> lazyValue c) dict)
+
+        vecVals =
+            List.map lazyValue (Vector.toList vec2)
+
+        vecValsAgain =
+            List.map lazyValue (Vector.toList vec)
+    in
+    [ Debug.log "temp" temp
+    , Debug.log "sum" (String.fromInt sumList)
+    , Debug.log "sum again" (String.fromInt sumAgain)
+    , Debug.log "dict" (Debug.toString dictVals)
+    , Debug.log "vector" (Debug.toString vecVals)
+    , Debug.log "vector again" (Debug.toString vecValsAgain)
+    ]
+
+
+main : Program () (List String) ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

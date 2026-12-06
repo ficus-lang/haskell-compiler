@@ -19,6 +19,7 @@ module Ficus.JsOverlay
 import qualified Data.Map as Map
 
 import qualified Ficus.Mono.Concurrent as Conc
+import qualified Ficus.Mono.Lazy as Lazy
 import qualified Ficus.JsPorts as JsPorts
 import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
@@ -50,7 +51,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem ]
+  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem ]
 
 
 byModule :: Map.Map String JsOverlay
@@ -81,6 +82,24 @@ concurrent =
     , joKernels = [ (k, Runtime ("_FicConc_" ++ k)) | k <- Conc.concJsKernelNames ]
     }
 
+
+
+
+-- LAZY (LAZY-1b, docs/LAZY-DESIGN.md): a cell is a closure (runtime/fic_lazy.js)
+
+
+lazy :: JsOverlay
+lazy =
+  JsOverlay
+    { joModule = "Lazy"
+    , joFile = Lazy.lazyFileName
+    , joSource = Lazy.lazySource
+    , joMarker = Just "FicLazyBuiltin"
+    , joRuntimeId = "fic_lazy.js"
+    , joRuntime = Lazy.lazyJsKernel
+    , joBefore = [ ("elm/core", "Basics", "eq") ]     -- the thunk is called with `_Utils_Tuple0`: elm/core's Utils kernel first
+    , joKernels = [ (k, Runtime ("_FicLazy_" ++ k)) | (k, _, _) <- Lazy.lazyKernels ]
+    }
 
 
 -- SIZED (Int8 .. Word32, Float32; JS-b: Word64 on BigInt, Int64 and Bitwise64 exact on the 64 bit pattern of an Int)

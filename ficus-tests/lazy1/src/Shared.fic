@@ -1,0 +1,44 @@
+module Shared exposing (main)
+
+{-| LAZY-1 test 1: one cell held by a record, a list and a tuple; forced through every holder; the thunk runs once. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+cell : Int -> Lazy String
+cell n =
+    makeLazy (\() -> Debug.log "thunk ran" ("value " ++ String.fromInt n))
+
+
+run : () -> List String
+run () =
+    let
+        c =
+            cell 7
+
+        holderA =
+            { name = "a", lazy = c }
+
+        holderB =
+            [ c, c ]
+
+        holderC =
+            ( 1, c )
+
+        steps =
+            [ \() -> "a: " ++ lazyValue holderA.lazy
+            , \() -> "b: " ++ String.join "," (List.map lazyValue holderB)
+            , \() -> "c: " ++ lazyValue (Tuple.second holderC)
+            , \() -> "direct: " ++ lazyValue c
+            ]
+    in
+    List.foldl (\f acc -> acc ++ [ Debug.log "step" (f ()) ]) [] steps
+
+
+main : Program () (List String) ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

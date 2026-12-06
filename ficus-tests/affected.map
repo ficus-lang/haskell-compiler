@@ -36,6 +36,7 @@ compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
 runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fic_lazy.js : lazy1 @jsrt     # LAZY-1b: the JavaScript cells
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
 runtime/** : @c
@@ -51,7 +52,7 @@ compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
 compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : *
 compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : *
-compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src/Ficus/Mono/Concurrent.hs : @shared
+compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src/Ficus/Mono/Concurrent.hs compiler/src/Ficus/Mono/Lazy.hs : @shared
 compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** : @shared
 compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c
 # elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
@@ -102,6 +103,8 @@ ficus-tests/fbip_check.py ficus-tests/fbip/** : fbip examples ex-dropall ex-rcsa
 ficus-tests/casesw/** : casesw
 ficus-tests/closuren/** : closure-n
 ficus-tests/dbg1/** : dbg1
+ficus-tests/lazy1/** : lazy1
+ficus-tests/lazyrc/** : rcfaults
 ficus-tests/cache/** : cache
 ficus-tests/effects_e2.py : effects-e2
 ficus-tests/effects2/** : effects-e2 t1a e1p-identity a3b-identity e2review jsc

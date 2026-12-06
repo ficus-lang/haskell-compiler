@@ -1,0 +1,31 @@
+module NeverForced exposing (main)
+
+{-| LAZY-1 test 2: cells that are never forced: their thunks never run and their captured values are freed with them. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+make : String -> Lazy (List String)
+make s =
+    makeLazy (\() -> Debug.log "never" [ s, s ++ s ])
+
+
+run : () -> Int
+run () =
+    let
+        cells =
+            List.map (\i -> make (String.fromInt i)) (List.range 1 50)
+
+        forced =
+            makeLazy (\() -> Debug.log "forced" (List.length cells))
+    in
+    Debug.log "count" (lazyValue forced)
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
