@@ -1,0 +1,17 @@
+port module PortLazy exposing (main)
+
+{-| LAZY-1 test 8: a Lazy value cannot go through a port. -}
+
+import Lazy exposing (Lazy, makeLazy)
+
+
+port out : Lazy Int -> Cmd msg
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), out (makeLazy (\() -> 1)) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

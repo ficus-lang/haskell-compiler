@@ -1,0 +1,10 @@
+a ran: 2
+b ran: 20
+c ran: 42
+inner ran: 2
+d ran: 44
+step: 44
+step: 42
+step: 20
+step: 2
+step: 44

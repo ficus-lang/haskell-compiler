@@ -1,0 +1,8 @@
+step: "<function>"
+step: "{ cell = <function>, label = \"b\" }"
+step: "True"
+step: "True"
+step: "3"
+Trying to use `(==)` on functions.
+There is no way to know if functions are "the same" in the Elm sense.
+Read more about this at https://package.elm-lang.org/packages/elm/core/latest/Basics#== which describes why it is this way and what the better version will look like.

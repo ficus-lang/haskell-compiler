@@ -31,3 +31,5 @@
 10. RcCheck fault injection covers the sites; programs without Lazy byte identical.
 
 **Slices.** LAZY-1a: C/WASM runtime, overlay, Marks/Kernel, sever, tests on C and WASM. LAZY-1b: `fic_lazy.js`, redirect as Ficus.JsVector, JS legs. T1c: the CAS.
+
+**Implementation (LAZY-1a, 6 Dec).** Layout simplified: `{ hdr, fic_word slot, u32 state, u32 spare }`, 24 bytes. The slot holds the closure, or the value as one closure-ABI word (a struct boxed, as for Task and Concurrent), right after the header; `nptr` (1 or 0) says whether it holds a reference now. The generic walks of fic_rt.h therefore need no new case: fic_rt.h and the C of programs without Lazy are unchanged. No Element keying, no `desc`. Rev 454's added test (a cell forced inside another cell's thunk) is `Nested`; test 9 waits for T1c.

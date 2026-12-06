@@ -1,0 +1,97 @@
+module Values exposing (main)
+
+{-| LAZY-1 test 3: values of every class in a cell, each forced twice (one thunk run each). -}
+
+import Dict
+import Int8 exposing (Int8)
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+import Vector exposing (Vector)
+
+
+type Shape
+    = Circle Float
+    | Rect { w : Int, h : Int } String
+    | Empty
+
+
+twice : String -> Lazy a -> (a -> String) -> String
+twice label c show =
+    let
+        first =
+            show (lazyValue c)
+
+        second =
+            show (lazyValue c)
+    in
+    Debug.log label (first ++ " | " ++ second)
+
+
+run : () -> List String
+run () =
+    let
+        int =
+            makeLazy (\() -> Debug.log "int thunk" (6 * 7))
+
+        float =
+            makeLazy (\() -> Debug.log "float thunk" (1 / 3))
+
+        bool =
+            makeLazy (\() -> Debug.log "bool thunk" (3 > 2))
+
+        char =
+            makeLazy (\() -> Debug.log "char thunk" 'λ')
+
+        unit =
+            makeLazy (\() -> Debug.log "unit thunk" ())
+
+        str =
+            makeLazy (\() -> Debug.log "string thunk" (String.repeat 3 "ab"))
+
+        i8 =
+            makeLazy (\() -> Debug.log "int8 thunk" (Int8.fromInt 300))
+
+        record =
+            makeLazy (\() -> Debug.log "record thunk" { name = "rec", items = [ 1, 2, 3 ], score = 2.5 })
+
+        tuple =
+            makeLazy (\() -> Debug.log "tuple thunk" ( "t", 9 ))
+
+        custom =
+            makeLazy (\() -> Debug.log "custom thunk" (Rect { w = 2, h = 3 } "box"))
+
+        vector =
+            makeLazy (\() -> Debug.log "vector thunk" (Vector.push 4 (Vector.fromList [ 1, 2, 3 ])))
+
+        dict =
+            makeLazy (\() -> Debug.log "dict thunk" (Dict.fromList [ ( "k", 1 ), ( "j", 2 ) ]))
+
+        fn =
+            makeLazy (\() -> Debug.log "function thunk" (\x -> x * 10 + 1))
+
+        nested =
+            makeLazy (\() -> Debug.log "nested thunk" (makeLazy (\() -> Debug.log "inner thunk" "inner")))
+    in
+    [ twice "int" int String.fromInt
+    , twice "float" float String.fromFloat
+    , twice "bool" bool Debug.toString
+    , twice "char" char String.fromChar
+    , twice "unit" unit (\u -> Debug.toString ( u, 0 ))     -- not Debug.toString itself: its lifted copy at () has an unused parameter (pre-existing, -Wextra)
+    , twice "string" str identity
+    , twice "int8" i8 Int8.toString
+    , twice "record" record (\r -> r.name ++ " " ++ Debug.toString r.items ++ " " ++ String.fromFloat r.score)
+    , twice "tuple" tuple Debug.toString
+    , twice "custom" custom Debug.toString
+    , twice "vector" vector (\v -> Debug.toString (Vector.toList v))
+    , twice "dict" dict (\d -> Debug.toString (Dict.toList d))
+    , twice "function" fn (\f -> String.fromInt (f 4))
+    , twice "nested" nested lazyValue
+    ]
+
+
+main : Program () (List String) ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

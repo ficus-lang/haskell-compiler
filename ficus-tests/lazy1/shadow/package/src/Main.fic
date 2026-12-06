@@ -1,0 +1,15 @@
+module Main exposing (main)
+
+{-| LAZY-1 test 8: a package that exposes a module Lazy (turboMaCk/lazy-tree-with-zipper 3.4.1, installed by run.py from the
+workspace corpus) wins over the core library's: its own `lazy` and `force` compile. -}
+
+import Lazy exposing (force, lazy)
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "package Lazy" (force (lazy (\() -> 41)) + 1), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

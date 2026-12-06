@@ -1,0 +1,18 @@
+module Lazy exposing (Lazy, lazyValue, makeLazy)
+
+{-| LAZY-1 test 8: a module Lazy of the project wins over the core library's. This one does not memoize: each lazyValue runs the
+thunk again, which the output shows. -}
+
+
+type Lazy a
+    = Lazy (() -> a)
+
+
+makeLazy : (() -> a) -> Lazy a
+makeLazy =
+    Lazy
+
+
+lazyValue : Lazy a -> a
+lazyValue (Lazy f) =
+    f ()

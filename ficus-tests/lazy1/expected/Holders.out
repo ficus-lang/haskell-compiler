@@ -1,0 +1,17 @@
+temp thunk: "temporary"
+square: 1
+square: 4
+square: 9
+square: 16
+square: 400
+square: 100
+square: 900
+square: 49
+square: 36
+square: 25
+temp: "temporary"
+sum: "30"
+sum again: "30"
+dict: "[100,400,900]"
+vector: "[25,36,49]"
+vector again: "[25,36]"

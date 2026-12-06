@@ -1,0 +1,29 @@
+int thunk: 42
+int: "42 | 42"
+float thunk: 0.3333333333333333
+float: "0.3333333333333333 | 0.3333333333333333"
+bool thunk: True
+bool: "True | True"
+char thunk: 'λ'
+char: "λ | λ"
+unit thunk: ()
+unit: "((),0) | ((),0)"
+string thunk: "ababab"
+string: "ababab | ababab"
+int8 thunk: 44
+int8: "44 | 44"
+record thunk: { name = "rec", items = [1,2,3], score = 2.5 }
+record: "rec [1,2,3] 2.5 | rec [1,2,3] 2.5"
+tuple thunk: ("t",9)
+tuple: "(\"t\",9) | (\"t\",9)"
+custom thunk: Rect { h = 3, w = 2 } "box"
+custom: "Rect { h = 3, w = 2 } \"box\" | Rect { h = 3, w = 2 } \"box\""
+vector thunk: Vector.fromList [1,2,3,4]
+vector: "[1,2,3,4] | [1,2,3,4]"
+dict thunk: Dict.fromList [("j",2),("k",1)]
+dict: "[(\"j\",2),(\"k\",1)] | [(\"j\",2),(\"k\",1)]"
+function thunk: <function>
+function: "41 | 41"
+nested thunk: <function>
+inner thunk: "inner"
+nested: "inner | inner"

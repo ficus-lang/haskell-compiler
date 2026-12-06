@@ -34,7 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPLIT = ["e1p/H1Helper", "e1p/H2HelperFull", "e1p/H3CallerLive", "e1p/H4TwoLevel", "e1p/H5Nested", "e1p/H6DictUpd", "e1p/H7Closure", "effects/G17b",
          "effects/G17bFields", "effects/R1Partial"]
-DEFAULT = ["fib", "lists", "acc", "clo", "dict", "letnum", "str2", "inl", "clos", "vecself", "recfn", "known14", "known15", "known16", "rcroots", "rcalias"]      # rcroots, rcalias: R2b findings 1 to 3; known14..16: worker programs of the unboxed results (W7a); recfn: calls of functions in record fields (issues 01, 02); inl: the output of Ficus.Mono.Inline (S7); clos: the twins of Ficus.Mono.Twin (S7 part 3)
+DEFAULT = ["fib", "lists", "acc", "clo", "dict", "letnum", "str2", "inl", "clos", "vecself", "recfn", "known14", "known15", "known16", "rcroots", "rcalias", "lazyrc"]      # rcroots, rcalias: R2b findings 1 to 3; lazyrc: the kernels of Lazy (LAZY-1a); known14..16: worker programs of the unboxed results (W7a); recfn: calls of functions in record fields (issues 01, 02); inl: the output of Ficus.Mono.Inline (S7); clos: the twins of Ficus.Mono.Twin (S7 part 3)
 
 
 def compile_mutant(elm, home, work, mod, n, prefix="", homes=None):

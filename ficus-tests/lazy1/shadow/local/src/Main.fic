@@ -1,0 +1,18 @@
+module Main exposing (main)
+
+import Lazy exposing (lazyValue, makeLazy)
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    c =
+                        makeLazy (\() -> Debug.log "project thunk" 21)
+                in
+                ( Debug.log "project Lazy" (lazyValue c + lazyValue c), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

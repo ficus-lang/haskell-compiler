@@ -27,6 +27,7 @@ import Ficus.Mono.Effects (Manager(..))
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concTypeNames)
+import Ficus.Mono.Lazy (lazyOn, lazyTypeName)
 import Ficus.Mono.Marks (Marks)
 import qualified Ficus.Mono.Derived as Derived
 import Ficus.Mono.Modules
@@ -58,7 +59,9 @@ specialize modules marks =
         vecOn = or [ n == vectorTypeName && [ c | (c, _, _) <- usCtors u ] == [vectorMarker] | m' <- modules, (n, u) <- mmUnions m' ]
         -- T1a: the handle types of the Concurrent overlay likewise (Ficus.Mono.Concurrent)
         allUnions = Map.fromList (concatMap mmUnions modules)
-        concTys = if concOn (\u -> [ c | (c, _, _) <- usCtors u ]) allUnions then concTypeNames else []
+        concTys0 = if concOn (\u -> [ c | (c, _, _) <- usCtors u ]) allUnions then concTypeNames else []
+        -- LAZY-1a: the cell of the Lazy overlay likewise (Ficus.Mono.Lazy)
+        concTys = concTys0 ++ [ lazyTypeName | lazyOn (\u -> [ c | (c, _, _) <- usCtors u ]) allUnions ]
         builtin = (if vecOn then Map.insert vectorTypeName False else id) . (\e -> foldr (\t -> Map.insert t False) e concTys)
         unions0 = foldr (Map.adjust (\u -> u { usEnum = False })) ((if vecOn then Map.adjust (\u -> u { usEnum = False }) vectorTypeName else id) allUnions) concTys
         -- SIZED: the sized integers and Float32 of the overlay are scalars (their union is not an enumeration)

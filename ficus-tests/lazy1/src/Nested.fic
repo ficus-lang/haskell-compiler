@@ -1,0 +1,39 @@
+module Nested exposing (main)
+
+{-| LAZY-1 test 7 (rev 454): a cell forced inside another cell's thunk (nested, not self forcing): it works, and each thunk runs once,
+however often and through whichever cell the values are needed. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+run : () -> List Int
+run () =
+    let
+        a =
+            makeLazy (\() -> Debug.log "a ran" 2)
+
+        b =
+            makeLazy (\() -> Debug.log "b ran" (lazyValue a * 10))
+
+        c =
+            makeLazy (\() -> Debug.log "c ran" (lazyValue b + lazyValue a + lazyValue b))
+
+        d =
+            makeLazy (\() -> Debug.log "d ran" (lazyValue c + lazyValue (makeLazy (\() -> Debug.log "inner ran" (lazyValue a)))))
+    in
+    List.foldl (\f acc -> acc ++ [ Debug.log "step" (f ()) ]) []
+        [ \() -> lazyValue d
+        , \() -> lazyValue c
+        , \() -> lazyValue b
+        , \() -> lazyValue a
+        , \() -> lazyValue d
+        ]
+
+
+main : Program () (List Int) ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

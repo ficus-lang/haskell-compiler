@@ -36,6 +36,7 @@ import Ficus.Mono.Effects (leafKernelId, mapKernelKind, portKernelId)
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Overlay (overlayId, randomOverlayPrefix, vectorModuleId)
 import Ficus.Mono.Concurrent (concRedirect)
+import Ficus.Mono.Lazy (lazyRedirect)
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), calleeId, defIdOf, moduleChars, regionText, schemeOf)
 import Type.Readout
@@ -235,6 +236,8 @@ resolve se region e =
               | vecOn, Just n <- List.stripPrefix vectorModuleId cid0, n `elem` [ k | (k, _, _) <- vectorKernels ] -> foreignOrTop' (vectorKernelId n)
               -- T1a: the kernel section of the Concurrent overlay
               | Just k <- concRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
+              -- LAZY-1a: makeLazy and lazyValue of the Lazy overlay
+              | Just k <- lazyRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               | otherwise -> foreignOrTop' cid0
 
     foreignOrTop' cid =

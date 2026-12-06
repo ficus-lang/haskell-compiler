@@ -1,0 +1,45 @@
+module EqShow exposing (main)
+
+{-| LAZY-1 test 8a: a cell is a function for the rest of the language: Debug.toString prints <function>, `==` of a cell with
+itself is True (the identity test), `==` of two cells is the crash of `==` on functions. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+type alias Box =
+    { label : String, cell : Lazy Int }
+
+
+run : () -> Bool
+run () =
+    let
+        c =
+            makeLazy (\() -> 1)
+
+        d =
+            makeLazy (\() -> 2)
+
+        box =
+            { label = "b", cell = c }
+
+        steps =
+            [ \() -> Debug.toString c
+            , \() -> Debug.toString box
+            , \() -> Debug.toString (c == c)
+            , \() -> Debug.toString (box == { box | label = "b" })
+            , \() -> String.fromInt (lazyValue c + lazyValue d)
+            ]
+
+        shown =
+            List.foldl (\f acc -> acc ++ [ Debug.log "step" (f ()) ]) [] steps
+    in
+    Debug.log "different" (List.length shown > 0 && c == d)
+
+
+main : Program () Bool ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

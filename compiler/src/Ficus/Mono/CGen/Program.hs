@@ -10,7 +10,7 @@ module Ficus.Mono.CGen.Program
 -- Ficus.Mono.CGen: program assembly: the C file of a Mono program.
 
 
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Control.Monad.State.Strict (execState, gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -29,6 +29,7 @@ import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
 import Ficus.Mono.Concurrent (concRuntime, concUsed, patchSched)
+import Ficus.Mono.Lazy (lazyRuntime, lazyUsed)
 import Ficus.Mono.WasmHost (hostRuntime, hostUsed)
 import Ficus.Mono.WebHttp (httpRuntime, httpUsed)
 import Ficus.Mono.WebFile (fileRuntimeFor)
@@ -90,7 +91,10 @@ generateWith order rcMode program =
                       ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
-              body = unlines (concatMap (\l -> if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              lazyOut = lazyUsed (unlines (filter (not . isLazyLine) (gOut final)))
+              body = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              isLazyLine l = lazyMark `List.isPrefixOf` dropWhile (== ' ') l
+              unLazy l = let (ind, rest) = span (== ' ') l in ind ++ drop (length lazyMark) rest
               pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_off)
               -- the closure runtime (words, apply functions) only for programs that use closures, the sort runtime for sorts
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
@@ -122,7 +126,8 @@ generateWith order rcMode program =
                     ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_"] then closureRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then closureRuntime ++ "\n" else "")
+                    ++ (if lazyUsed body then lazyRuntime ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
                     ++ (if "fic_vsort" `List.isInfixOf` body then sortRuntime ++ "\n" else "")
                     ++ (if "fic_fd_" `List.isInfixOf` body then fdlibmRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_sz_", "FIC_SZ_"] then sizedRuntime ++ "\n" else "")
@@ -224,6 +229,11 @@ program' info root clones =
             -- the global values hold one count each for ever: they are dropped only for the checks of the test builds
             when rcMode $
               do  emit "#if defined(FIC_DROP_ALL) || defined(FIC_STATS)"
+                  -- LAZY-1a: the cycles through a global's own Lazy cell are cut first (runtime/fic_lazy.h); the lines are kept only in a
+                  -- program that uses Lazy (`lazyMark`)
+                  unless (null values) $
+                    do  forM_ values (\d -> mapM_ (\p -> emit (lazyMark ++ "fic_lazy_sever_root(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d)))
+                        emit (lazyMark ++ "fic_lazy_sever_run();")
                   forM_ values (\d -> mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d)))
                   emit "#endif"
             when rcMode (emit "/* PK_RELEASE */")
@@ -242,3 +252,8 @@ program' info root clones =
       emit (if ioUsed
               then "int main(int argc, char **argv) { fic_io_args(argc, argv); return fic_run_main(fic_main); }       /* IO-b: argv (fic_io.h); on a big stack (fic_rt.h, S6) */"
               else "int main(void) { return fic_run_main(fic_main); }       /* on a big stack (fic_rt.h, S6) */")
+
+
+-- | LAZY-1a: the prefix of the generated lines that only a program that uses Lazy keeps (the cut of the global cycles)
+lazyMark :: String
+lazyMark = "/*LAZY*/ "

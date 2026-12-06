@@ -843,6 +843,14 @@ kernelCall info cls name key args =
               allocObj [c, CRef] 1 vals
         _ -> failWith "internal: the key of (::) is not a class"
     ("ficus:applyOwn", f : rest) -> closureCall True info cls f rest
+    -- LAZY-1a: the cells of Lazy (runtime/fic_lazy.h): the value is a closure word, a struct boxed (as a Task's)
+    ("elm/core:Lazy.makeLazy", [f]) ->
+      do  vs <- atomsTo info [(f, CRef)]
+          return ("fic_lazy_make(" ++ concat vs ++ ")")
+    ("elm/core:Lazy.lazyValue", [c]) ->
+      do  vs <- atomsTo info [(c, CRef)]
+          let ac = abiClass cls
+          adaptOwn ac cls ("fic_lazy_value(" ++ concat vs ++ ", " ++ (if ac == CRef then "1" else "0") ++ ")" ++ wordSel cls)
     _ | Just op <- List.stripPrefix "elm/core:Elm.JsArray." name -> jsArrayCall info cls op key args
     _ | Just op <- List.stripPrefix "elm/core:Vector." name -> vectorCall info cls op key args
     -- SIZED: the operations of the sized integers and Float32 (runtime/fic_sized.h)

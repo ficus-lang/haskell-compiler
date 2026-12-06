@@ -1,0 +1,40 @@
+module GlobalCycle exposing (main)
+
+{-| LAZY-1 test 5: a top-level cell whose value holds the cell itself (Elm accepts the self reference of a top-level value under a
+lambda): forced, the value points back at its own cell, a cycle that the test builds cut before they drop the globals. -}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+type Stream
+    = Cons Int (Lazy Stream)
+
+
+ones : Lazy Stream
+ones =
+    makeLazy (\() -> Debug.log "ones ran" (Cons 1 ones))
+
+
+nats : Lazy Stream
+nats =
+    makeLazy (\() -> Cons 0 (makeLazy (\() -> Debug.log "tail ran" (Cons 1 nats))))
+
+
+take : Int -> Lazy Stream -> List Int
+take n s =
+    if n <= 0 then
+        []
+
+    else
+        case lazyValue s of
+            Cons x rest ->
+                x :: take (n - 1) rest
+
+
+main : Program () (List Int) ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "taken" (take 5 ones ++ take 6 nats), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
