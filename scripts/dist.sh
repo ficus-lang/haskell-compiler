@@ -9,6 +9,8 @@ OUT=$(realpath -m "${1:-$R/dist-out}")
 VERSION=$(sed -n 's/^ficusVersion = "\(.*\)"$/\1/p' compiler/src/Ficus/Dist.hs)
 [ -n "$VERSION" ] || { echo "dist.sh: cannot read the version from compiler/src/Ficus/Dist.hs" >&2; exit 1; }
 if [ -n "${FICUS_BIN:-}" ]; then BIN=$FICUS_BIN; else
+  # the commit and date are compiled in: drop the objects of Ficus.BuildInfo so they are taken again
+  find dist-newstyle -path "*Ficus/BuildInfo.*" -type f -delete 2>/dev/null || true
   cabal -j1 build exe:ficus --ghc-options="+RTS -M6g -RTS" >&2
   BIN=$(cabal list-bin exe:ficus)
 fi
