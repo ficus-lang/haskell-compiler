@@ -40,9 +40,11 @@ wasiSdkCandidates =
   do  env <- Env.lookupEnv "WASI_SDK_PATH"
       exe <- Env.getExecutablePath
       let beside = FP.takeDirectory (FP.takeDirectory exe) FP.</> "share" FP.</> "ficus" FP.</> "wasi-sdk"
+      -- an explicit WASI_SDK_PATH is the only candidate: a wrong path is reported, never silently replaced by another SDK
       return $
-        [ ("$WASI_SDK_PATH", d) | Just d <- [env], not (null d) ]
-          ++ [ ("<bin>/../share/ficus/wasi-sdk", beside), ("/opt/wasi-sdk", "/opt/wasi-sdk") ]
+        case env of
+          Just d | not (null d) -> [ ("$WASI_SDK_PATH", d) ]
+          _ -> [ ("<bin>/../share/ficus/wasi-sdk", beside), ("/opt/wasi-sdk", "/opt/wasi-sdk") ]
 
 
 explainHomeError :: FilePath -> String -> String

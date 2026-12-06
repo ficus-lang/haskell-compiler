@@ -15,7 +15,7 @@ NEW=$(realpath "$1"); EH=$(realpath "$2"); W=$(realpath -m "$3"); OLD=$R/bin/elm
 CAP=(systemd-run --user --scope --quiet -p MemoryMax=4G -p MemorySwapMax=0 timeout -k 5 60)
 mkdir -p "$W"; fail=0; n=0
 build() { # elm dir out log   (elm.json takes the compiler's own version: elm0194 refuses 0.19.3)
-  local ver; ver=$("$1" --version 2>/dev/null | head -1); [ -n "$ver" ] || ver=0.19.3
+  local ver; ver=$("$1" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1); [ -n "$ver" ] || ver=0.19.3
   sed -i "s/\"elm-version\": \"[0-9.]*\"/\"elm-version\": \"$ver\"/" "$2/elm.json"
   (cd "$2" && rm -rf elm-stuff && ELM_HOME=$EH "$SAFE" "$1" make src/Main.elm --output="$3" > "$4" 2> "$4.err")
 }
