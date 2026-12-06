@@ -2,6 +2,7 @@
 """DBG-1 (packages request 12): Elm.Kernel.Debug.toString (and .log) written in elm-explorations/test are Debug.toString and
 Debug.log (AST.KernelDebug), and Test.Runner.runThunk calls the thunk and wraps it in Ok (overlay/FicOverlay.elm).
 
+src/KernelLog.elm: Elm.Kernel.Debug.log written in a package (see PATCHED).
 src/ExpectEqual.elm: the message of a failing Expect.equal, and a test run through Test.Runner (one passing and one failing test),
 against Elm's output (expected/ExpectEqual.out, made by --regen with elm0193 and node). Built by Ficus:
   --rc to C: gcc and clang -O2 -Wall -Wextra -pedantic (no diagnostics); gcc with ASan/UBSan and -DFIC_STATS (0 live
@@ -15,7 +16,11 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 RT = os.path.abspath(os.path.join(REPO, "..", "targets", "c"))
-CASES = ["ExpectEqual"]
+CASES = ["ExpectEqual", "KernelLog"]
+# KernelLog: no published package writes Elm.Kernel.Debug.log, so a private copy of ELM_HOME has Test.Internal.toString log
+# its value with the kernel first (Elm and Ficus build the same patched package)
+PATCHED = {"KernelLog": ("Test/Internal.elm", "toString =\n    Elm.Kernel.Debug.toString\n",
+                         "toString x =\n    Elm.Kernel.Debug.toString (Elm.Kernel.Debug.log \"kernel\" x)\n")}
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
             "dependencies": {"direct": {"elm/core": "1.0.5", "elm/json": "1.1.4", "elm/random": "1.0.0", "elm-explorations/test": "2.2.1"},
                              "indirect": {"elm/bytes": "1.0.8", "elm/html": "1.0.1", "elm/time": "1.0.0", "elm/virtual-dom": "1.0.6"}},
@@ -30,6 +35,19 @@ def project(d, name):
     with open(os.path.join(d, "elm.json"), "w") as f: json.dump(ELM_JSON, f, indent=4)
     shutil.copy(os.path.join(HERE, "src", name + ".elm"), os.path.join(d, "src", name + ".elm"))
     return "src/" + name + ".elm"
+
+
+def patched_home(home, dest, name):
+    shutil.copytree(home, dest, symlinks=True)
+    pkg = os.path.join(dest, "0.19.3", "packages", "elm-explorations", "test", "2.2.1")
+    rel, old, new = PATCHED[name]
+    path = os.path.join(pkg, "src", rel)
+    text = open(path).read()
+    assert text.count(old) == 1, "patch of %s does not apply" % rel
+    open(path, "w").write(text.replace(old, new))
+    for f in os.listdir(pkg):
+        if f.startswith("artifacts"): os.remove(os.path.join(pkg, f))
+    return dest
 
 
 def native_env():
@@ -55,6 +73,8 @@ def main():
     for name in CASES:
         if only and name not in only: continue
         exp_path = os.path.join(HERE, "expected", name + ".out")
+        env = dict(native_env(), ELM_HOME=os.path.abspath(a.elm_home))
+        if name in PATCHED: env["ELM_HOME"] = patched_home(env["ELM_HOME"], os.path.join(tmp, "home-" + name), name)
         if a.regen:
             d = os.path.join(tmp, "elm-" + name); src = project(d, name)
             p = subprocess.run([a.elm_ref, "make", src, "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
