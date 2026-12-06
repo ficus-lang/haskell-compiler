@@ -25,7 +25,7 @@ import System.IO (hPutStr, hPutStrLn, stdout)
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 import qualified Text.Read as Read
 
-import qualified Elm.Version as V
+import qualified Ficus.Dist as Dist
 import Terminal.Internal
 import qualified Terminal.Chomp as Chomp
 import qualified Terminal.Error as Error
@@ -41,7 +41,7 @@ _command details example args_ flags_ callback =
       argStrings <- Env.getArgs
       case argStrings of
         ["--version"] ->
-          do  hPutStrLn stdout (V.toChars V.compiler)
+          do  hPutStrLn stdout Dist.versionText
               Exit.exitSuccess
 
         chunks ->
@@ -73,7 +73,7 @@ app intro outro commands =
           Error.exitWithOverview intro outro commands
 
         ["--version"] ->
-          do  hPutStrLn stdout (V.toChars V.compiler)
+          do  hPutStrLn stdout Dist.versionText
               Exit.exitSuccess
 
         command : chunks ->

@@ -11,7 +11,7 @@ import qualified Text.PrettyPrint.ANSI.Leijen as P
 import Text.Read (readMaybe)
 import qualified System.Environment as Env
 
-import qualified Elm.Version as V
+import qualified Ficus.Dist as Dist
 import Terminal
 import Terminal.Helpers
 
@@ -63,14 +63,14 @@ intro =
   P.vcat
     [ P.fillSep
         ["Hi,","thank","you","for","trying","out"
-        ,P.green "Elm"
-        ,P.green (P.text (V.toChars V.compiler)) <> "."
+        ,P.green "Ficus"
+        ,P.green (P.text Dist.ficusVersion) <> "."
         ,"I hope you like it!"
         ]
     , ""
     , P.black "-------------------------------------------------------------------------------"
     , P.black "I highly recommend working through <https://guide.elm-lang.org> to get started."
-    , P.black "It teaches many important concepts, including how to use `elm` in the terminal."
+    , P.black "It teaches many important concepts, including how to use `ficus` in the terminal."
     , P.black "-------------------------------------------------------------------------------"
     ]
 
@@ -78,9 +78,8 @@ intro =
 outro :: P.Doc
 outro =
   P.fillSep $ map P.text $ words $
-    "Be sure to ask on the Elm slack if you run into trouble! Folks are friendly and\
-    \ happy to help out. They hang out there because it is fun, so be kind to get the\
-    \ best results!"
+    "This is a private pre-release: report problems as README-TESTERS.md says. Ficus is\
+    \ based on Elm 0.19.3, so the Elm guide and the Elm community are good places to learn."
 
 
 
@@ -91,11 +90,11 @@ init :: Terminal.Command
 init =
   let
     summary =
-      "Start an Elm project. It creates a starter elm.json file and\
+      "Start a Ficus project. It creates a starter elm.json file and\
       \ provides a link explaining what to do from there."
 
     details =
-      "The `init` command helps start Elm projects:"
+      "The `init` command helps start Ficus projects:"
 
     example =
       reflow
@@ -118,7 +117,7 @@ repl :: Terminal.Command
 repl =
   let
     summary =
-      "Open up an interactive programming session. Type in Elm expressions\
+      "Open up an interactive programming session. Type in Ficus expressions\
       \ like (2 + 2) or (String.length \"test\") and see if they equal four!"
 
     details =
@@ -158,7 +157,7 @@ reactor =
   let
     summary =
       "Compile code with a click. It opens a file viewer in your browser, and\
-      \ when you click on an Elm file, it compiles and you see the result."
+      \ when you click on a Ficus file, it compiles and you see the result."
 
     details =
       "The `reactor` command starts a local server on your computer:"
@@ -196,15 +195,15 @@ make :: Terminal.Command
 make =
   let
     details =
-      "The `make` command compiles Elm code into JS or HTML:"
+      "The `make` command compiles Ficus code into JS or HTML:"
 
     example =
       stack
         [ reflow
             "For example:"
-        , P.indent 4 $ P.green "elm make src/Main.elm"
+        , P.indent 4 $ P.green "ficus make src/Main.fic"
         , reflow
-            "This tries to compile an Elm file named src/Main.elm, generating an index.html\
+            "This tries to compile a Ficus file named src/Main.fic, generating an index.html\
             \ file if possible."
         ]
 
@@ -218,7 +217,7 @@ make =
         |-- onOff "rc" "Ficus: with --output=x.c, count references (dup/drop, stage iv). This is the default."
         |-- onOff "no-rc" "Ficus: with --output=x.c, do not count references: the program never frees (the oracle of the counted build)."
         |-- flag "cc" Native.ccParser "Ficus: the C compiler for --output=NAME (an executable: a name without an extension). The default is $CC, else cc. With --debug the executable is built with -O0 -g instead of -O2."
-        |-- flag "target" Wasm.targetParser "Ficus: --target=wasm with --output=NAME.wasm builds a WASI command with the wasi-sdk found through WASI_SDK_PATH (version 34.x). The default is native."
+        |-- flag "target" Wasm.targetParser "Ficus: --target=wasm with --output=NAME.wasm builds a WASI command with the wasi-sdk found through WASI_SDK_PATH, else <bin>/../share/ficus/wasi-sdk, else /opt/wasi-sdk (version 34.x). The default is native."
   in
   Terminal.Command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 
@@ -271,8 +270,8 @@ install =
         [ reflow
             "For example, if you want to get packages for HTTP and JSON, you would say:"
         , P.indent 4 $ P.green $ P.vcat $
-              [ "elm install elm/http"
-              , "elm install elm/json"
+              [ "ficus install elm/http"
+              , "ficus install elm/json"
               ]
         , reflow
             "Notice that you must say the AUTHOR name and PROJECT name! After running those\
@@ -300,14 +299,14 @@ publish =
   let
     details =
       "The `publish` command publishes your package on <https://package.elm-lang.org>\
-      \ so that anyone in the Elm community can use it."
+      \ so that anyone in the Ficus community can use it."
 
     example =
       stack
         [ reflow
             "Think hard if you are ready to publish NEW packages though!"
         , reflow
-            "Part of what makes Elm great is the packages ecosystem. The fact that\
+            "Part of what makes Ficus great is the packages ecosystem. The fact that\
             \ there is usually one option (usually very well done) makes it way\
             \ easier to pick packages and become productive. So having a million\
             \ packages would be a failure in Elm. We do not need twenty of\
@@ -343,7 +342,7 @@ bump =
         "Say you just published version 1.0.0, but then decided to remove a function.\
         \ I will compare the published API to what you have locally, figure out that\
         \ it is a MAJOR change, and bump your version number to 2.0.0. I do this with\
-        \ all packages, so there cannot be MAJOR changes hiding in PATCH releases in Elm!"
+        \ all packages, so there cannot be MAJOR changes hiding in PATCH releases in Ficus!"
   in
   Terminal.Command "bump" Uncommon details example noArgs noFlags Bump.run
 
@@ -363,7 +362,7 @@ diff =
         [ reflow
             "For example, to see what changed in the HTML package between\
             \ versions 1.0.0 and 2.0.0, you can say:"
-        , P.indent 4 $ P.green $ "elm diff elm/html 1.0.0 2.0.0"
+        , P.indent 4 $ P.green $ "ficus diff elm/html 1.0.0 2.0.0"
         , reflow
             "Sometimes a MAJOR change is not actually very big, so\
             \ this can help you plan your upgrade timelines."
