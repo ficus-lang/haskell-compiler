@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE BangPatterns, PatternGuards #-}
 module Canonicalize.Environment.PreludeVector
   ( addSoftImport
   , isSoft
