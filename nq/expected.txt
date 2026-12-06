@@ -2,3 +2,5 @@
 # though it reports N failures, N differ or N DIFF. Any other such line still does.
 # e2review: the info rows are not gates (docs/E2-REVIEW.md)
 e2review e2_review: gates all ok; targets not run; info: 3 differ
+# the 2 DIFF are the-sett/salix-aws-spec check and docs: Ficus rejects its dependency mdgriffith/elm-markup 3.0.1 (D15, docs/KNOWN-REJECTS.md)
+summary elmdiff: 1173 SAME, 2 DIFF (packages and apps)
