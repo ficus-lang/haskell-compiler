@@ -1,0 +1,22 @@
+module Main exposing (main)
+
+
+
+type Vector
+    = V Int
+
+v : Vector
+v =
+    V 7
+
+unV : Vector -> Int
+unV (V i) =
+    i
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "out" (unV v) |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

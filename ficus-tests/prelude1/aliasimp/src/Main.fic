@@ -1,0 +1,15 @@
+module Main exposing (main)
+
+import Vector as V
+
+v : Vector Int
+v =
+    V.fromList [ 5, 6 ]
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "out" (V.toList v) |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

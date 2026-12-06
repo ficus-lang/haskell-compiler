@@ -1,0 +1,18 @@
+module Main exposing (main)
+
+
+
+type alias Vector =
+    { x : Int }
+
+v : Vector
+v =
+    { x = 8 }
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "out" v.x |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
