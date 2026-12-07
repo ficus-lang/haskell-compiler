@@ -1,10 +1,8 @@
 # 4. Where Ficus differs from Elm 0.19.3
 
-State: binary `elmficA16`, C output. The goal is that a program that compiles with Elm 0.19.x compiles with Ficus
-and prints the same bytes. This page lists every place where it does not, and why. Each example is in
-`ficus-tests/guide/d-*`. Where the example is `vs-elm`, the runner also compiles it as Elm 0.19.3 and runs it under node,
-so the "Elm 0.19.3 prints" blocks are real output. Decision numbers (L0 to L48) are those of
-`docs/Ficus-Design-Decisions.md`.
+The goal is that a program that compiles with Elm 0.19.x compiles with Ficus and prints the same bytes. This page lists
+every place where it does not, and why. The numbers L0 to L48 name the library decisions listed in 4.6. Where a block says
+"Elm 0.19.3 prints", it is real output.
 
 The rule behind most differences (L0): where Elm's kernel is wrong against its own documentation or arithmetic,
 Ficus gives the right answer, unless published packages depend on the wrong behaviour (then Elm's behaviour is kept,
@@ -15,18 +13,12 @@ What does **not** differ: JavaScript output. `--output=x.js` and `--output=x.htm
 with Elm's semantics (doubles, 32 bit `Bitwise`, Elm's division by zero). None of the changes below applies there
 (checked by a JS identity suite and a differential run over the package corpus).
 
-## 4.1 What compiles to C
+## 4.1 What compiles to C and WebAssembly
 
-`elm make src/Main.fic --output=main.c` (or `src/Main.elm`; `.fic` and `.elm` are read the same way).
-Today a C program is a `Platform.worker` that prints with `Debug.log`. Not available in C yet: `Html`, `Browser`, `Task`,
-`Process`, `Time`, ports, `Bytes.getHostEndianness` (L43). A program that reaches them stops with a message:
-
-<!-- guide-out: n-task err -->
-```text
--- FICUS: the program cannot be compiled to C yet ---------------------------------
-
-`elm/core:Task.command` has no definition and is not in the kernel table (at 284:3-284:10)
-```
+`ficus make src/Main.fic --output=main` (native), `--output=main.wasm` (WASI command) or `--output=main.c`; `.elm` files
+build too. Programs that use `Platform.worker`, ports, `Task`, `Process`, `Time`, `Html` and `Browser` compile; a browser
+program runs in a page (WebAssembly). Command line programs are in chapter 6. A program that reaches something the C output
+does not have stops with a message that says what it is.
 
 `elm/json`, `elm/bytes`, `elm/parser`, `elm/random` and `elm/regex` are built in (their kernels are in the runtime), so an
 application that uses them, even only through another package, compiles (L42). A project module that imports one of
@@ -242,7 +234,7 @@ shiftRightZfBy 0 -1: 4294967295
 shiftRightBy 1 -8: -4
 ```
 
-Elm prints the same six lines. Ficus adds a module **`Bitwise64`** (C builds; `import Bitwise64`) with the same seven functions
+Elm prints the same six lines. Ficus adds a module **`Bitwise64`** (`.fic` files; `import Bitwise64`) with the same seven functions
 (`and or xor complement shiftLeftBy shiftRightBy shiftRightZfBy`, count first) on the whole 64 bit `Int`, count taken `& 63`.
 `shiftRightZfBy` returns the 64 bit pattern read back as a signed `Int`.
 
@@ -258,7 +250,7 @@ shiftRightBy 1 -8: -4
 shiftLeftBy 64 1: 1
 ```
 
-`Bitwise64` does not exist in Elm and not in the JS output. A module `Bitwise64` of your own wins over it (see 3.6).
+`Bitwise64` does not exist in Elm. A module `Bitwise64` of your own wins over it (see 3.6).
 
 ## 4.6 The library decisions L0 to L48
 
@@ -298,7 +290,6 @@ Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm qu
 | L40 | lone surrogate escape in JSON text | U+FFFD |
 | L41 | JSON nesting limit | 1,000,000 levels (2000 without the big stack), then a clean error |
 | L42 | json, bytes, parser, random, regex | built in for C; reached through a package is fine |
-| L43 | `Bytes.getHostEndianness` | not available until `Task` exists |
 | L44 | named groups `(?<n>..)`, `\k<n>` | work (numbered); Elm gives a wrong `Match` to `replace` callbacks |
 | L45 | `\p`, `\P` | identity escapes, as Elm |
 | L46 | case-insensitive matching of astral letters | by code point (Elm folds halves) |
@@ -306,8 +297,6 @@ Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm qu
 | L48 | regex resource limits | a step budget, then abort (4.8) |
 
 There is no L17 (the entry was removed: Elm's `Debug.toString` field order is already alphabetical).
-The library suite (`tests/lib`, 167 cases) marks 45 cases `deviation`; they are the rows above that differ from Elm
-(L1, L2, L4, L6, L8, L10, L9, L11, L14, L18, L21, L22, L23, L27, L28, L31, L32, L37, L39, L40, L41, L46, L47, L48 and the Vector cases).
 
 ## 4.7 The kernels: Json, Parser, Bytes, Regex, Random
 
@@ -345,8 +334,8 @@ decode string: Just "�("
 ```
 
 Elm decodes the invalid bytes C3 28 to `Just "è"` (a wrong string); Ficus replaces each maximal invalid part by U+FFFD, as
-WHATWG's `TextDecoder` (L23, rev 374). Both give `Nothing` when a lead byte asks for more bytes than the `Bytes` value
-has left (rev 401).
+WHATWG's `TextDecoder` (L23). Both give `Nothing` when a lead byte asks for more bytes than the `Bytes` value
+has left.
 
 <!-- guide-out: d-random -->
 ```text
@@ -385,7 +374,7 @@ Ficus: a regular expression exceeded its step budget
 - **elm/http** works in WASM pages (with XMLHttpRequest, as Elm); where a host has no XMLHttpRequest the page uses `fetch`, which cannot report upload progress, so `Http.track` gets no `Sending` events there. Native executables refuse elm/http for now.
 - **elm/file** works in WASM pages; native executables refuse it (read and write files there with `FileSystem`). A `File` that `Decode.value` keeps from an event is a JSON object whose only key is `"\u0000f"` (Elm keeps the File object itself), so `Json.Encode.encode` of it differs; a File cannot go through a port. A read that fails gives `""` (Elm: `null`), and a selection's `change` without files is not answered.
 - Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
-  (`docs/KNOWN-REJECTS.md`: one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
+  (one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
 ## 4.9 Differences and limits, short list
 
@@ -393,11 +382,16 @@ Ficus: a regular expression exceeded its step budget
 - Http and File are refused on native C. A WASM command needs the browser host for Http and File.
 - `derive` is refused on JavaScript output. `Vector` works on JavaScript.
 - `elm-explorations/markdown` is JavaScript only.
-- Known rejects: see `docs/KNOWN-REJECTS.md` in the workspace (one package, `mdgriffith/elm-markup 3.0.1`).
+- Known rejects: one package, `mdgriffith/elm-markup 3.0.1` (4.8).
 - `ficus test` is planned, not yet available.
+- The C foreign function interface (`extern`) is not documented in this preview.
 
-## 4.10 Planned, not implemented
+## 4.10 Sized integers, and what is planned
 
-Sized integers `Int8..Int64`, `Word8..Word64`, `Float32` (decided names, rev 132); operators for your own types;
-`Console` and file modules; `Vector` literal syntax; hashing `Dict`; JavaScript output for
-`Bitwise64` and constrained functions; arbitrary-precision integers (a separate branch, `feat/bigint`, not in this binary).
+The sized types `Int8`, `Int16`, `Int32`, `Int64`, `Word8`, `Word16`, `Word32`, `Word64`, `Float32` and `Float64` are
+available in `.fic` files, one module each (`import Word8 exposing (Word8)`), for C, WebAssembly and JavaScript output.
+Integer arithmetic wraps around, division by zero gives 0, and a literal out of range is a compile error. A `Vector` of a
+sized type stores each element at its own width.
+
+Planned, not implemented: operators for your own types; `Vector` literal syntax; a hashing `Dict`; arbitrary-precision
+integers.

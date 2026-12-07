@@ -1,7 +1,8 @@
 # 1. Quickstart
 
-You need `ficus` on your `PATH` and, for native programs, a C compiler (gcc, clang or tcc).
-`ficus --version` prints exactly `0.19.3`, as Elm does, so tools that parse Elm's version keep working. `ficus version` prints the Ficus version, for example `ficus 0.1.0-dev (da64dfec, 2026-12-06)` and `based on Elm 0.19.3`; include it in any report. The head of `ficus --help` shows it too.
+You need Linux x86-64, `ficus` on your `PATH`, a C compiler (gcc; clang and tcc work too) for native programs, and
+wasi-sdk 34.x for WebAssembly.
+`ficus --version` prints exactly `0.19.3`, as Elm does, so tools that parse Elm's version keep working. `ficus version` prints the Ficus version, for example `ficus 0.1.0-dev (1234abcd, 2026-12-07)` and `based on Elm 0.19.3`; include it in any report. The head of `ficus --help` shows it too.
 The package cache is `~/.ficus` (set `FICUS_HOME` to move it); Elm's `~/.elm` is not touched. The first `init` or `make` needs the network to download packages.
 
 ## Start a project
@@ -18,10 +19,27 @@ Answer `y`. You get `elm.json` (the file `elm init` writes), `src/Main.fic` (a c
 ## Make a web page
 
 ```
-ficus make src/Main.fic --output=main.html
+ficus make src/Main.fic
 ```
 
-Open `main.html` in a browser. For a plain Elm program the JavaScript is the same as Elm 0.19.3's.
+Open `index.html` in a browser. For a `.fic` program it holds WebAssembly when wasi-sdk is found, else JavaScript, and
+`ficus` says so in a notice. `ficus make src/Main.fic --output=main.html` always gives JavaScript; for a plain Elm program
+it is the same as Elm 0.19.3's.
+
+## What `make` writes
+
+Without `--output`:
+
+- a command line program (`Cli.program`, `Cli.interact`, chapter 6): a native executable named after the file
+  (`src/Main.fic` gives `Main`), or `Main.wasm` with `--target=wasm`;
+- any other `.fic` file: `index.html`, WebAssembly if wasi-sdk is found, else JavaScript with a notice;
+- a `.elm` file: `index.html` in JavaScript, as Elm (WebAssembly with `--target=wasm`);
+- `--debug` and `--target=native` give the JavaScript `index.html` for a page program; several page entry files give
+  `elm.js`.
+
+With `--output`, the name decides: `x.js`, `x.html` (JavaScript; `x.html --target=wasm` is a WebAssembly page), a name
+without an extension (native executable), `x.c` (C), `x.wasm` (WASI command), `x.mjs` (WebAssembly module with its
+JavaScript).
 
 ## Make a native executable
 
@@ -60,6 +78,7 @@ ficus run src/Hello.fic
 ```
 
 This builds a temporary executable, runs it, deletes it and exits with the program's exit code. Build messages go to stderr.
+A browser program is refused: build it with `ficus make` and open the page.
 Arguments after `--` go to the program as its flags, as a JSON list of strings, for a `Program (List String) ...`:
 
 ```
@@ -70,5 +89,6 @@ ficus run src/Hello.fic -- one "two words"
 
 ## WebAssembly
 
-`ficus make src/Main.fic --output=main.wasm` needs wasi-sdk 34.x. Set `WASI_SDK_PATH` to its directory. Without it you get a
-"NO WASI SDK" message; C and JavaScript output do not need it.
+`ficus make src/Hello.fic --output=hello.wasm` builds a WASI command. It needs wasi-sdk 34.x: in `WASI_SDK_PATH` when that
+is set, else in `<bin>/../share/ficus/wasi-sdk`, else in `/opt/wasi-sdk`. Without it you get a "NO WASI SDK" message; C and
+JavaScript output do not need it.

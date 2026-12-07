@@ -107,8 +107,13 @@ findSdk =
       case [ sdk | Right sdk <- results ] of
         sdk : _ -> return (Right sdk)
         [] ->
-          let bad = [ why | Left (True, why) <- results ]
-          in return (Left (noSdk (case bad of { why : _ -> why; [] -> "No wasi-sdk was found." })))
+          do  explicit <- Dist.explicitWasiSdk
+              let bad = [ why | Left (True, why) <- results ]
+              return $ Left $
+                case (explicit, results) of
+                  -- DIST-3: an explicit WASI_SDK_PATH is the only candidate: name it, list nothing else
+                  (Just _, Left (_, why) : _) -> noSdkAt why
+                  _ -> noSdk (case bad of { why : _ -> why; [] -> "No wasi-sdk was found." })
 
 
 -- | (whether the directory exists, the reason it is not usable)
@@ -159,6 +164,16 @@ noSdk what =
     ++ "  3. /opt/wasi-sdk\n"
     ++ "Install wasi-sdk there, or set WASI_SDK_PATH to its directory, the one that holds VERSION, bin/clang and\n"
     ++ "share/wasi-sysroot."
+
+
+noSdkAt :: String -> String
+noSdkAt why =
+  "@@ NO WASI SDK\n"
+    ++ why ++ "\n"
+    ++ "\n"
+    ++ "WebAssembly needs wasi-sdk " ++ sdkVersionMajor ++ ".x. WASI_SDK_PATH is set, so I looked nowhere else.\n"
+    ++ "Set it to the directory that holds VERSION, bin/clang and share/wasi-sysroot, or unset it to use the\n"
+    ++ "default places."
 
 
 -- | Nothing when the wasi-sdk is usable, else the report (checked before anything is built)

@@ -1,6 +1,6 @@
 /* fic_fdlibm.h -- the Float functions of V8 (src/base/ieee754.cc), which are fdlibm (Sun, 1993) with a few changes: so that
    Math.sin, Math.exp, Math.pow, ... of node give the same digits as the compiled program (decision L18; every digit of a Float is
-   printed). Differential test against node: tools in runtime/fdlibm_test.py. Needs -ffp-contract=off (CLAUDE.md).
+   printed). Differential test against node: tools in runtime/fdlibm_test.py. Needs -ffp-contract=off.
    Copyright (C) 1993 by Sun Microsystems, Inc. Permission to use, copy, modify, and distribute this software is freely granted,
    provided that this notice is preserved. (Parts: musl libm, MIT licence, for the kernels that are identical in FreeBSD msun.) */
 #include <math.h>

@@ -55,3 +55,40 @@ e2review/R8Every.fic               --*   FIX-dist: the browser-host binding mess
 e2review/R9Slow.fic                --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
 # FIX-r2c (R2 #1, #2), FIX-r2d (shim only): browser programs' C differs by runtime/fic_vdom_event.h (decode tickets); every WASM page by the shim and fic_wasm_dom.js
 counter                            html  FIX-r2c: the decode ticket in fic_vdom_event.h, the shim (tickets, checked fic_wasm_alloc) and fic_wasm_dom.js; FIX-r2d: the shim (held chain releases, stop after the call, G1 pop)
+# DIST-3: one comment line of runtime/fic_fdlibm.h, in programs that embed it
+G17                                --*   DIST-3: comment of runtime/fic_fdlibm.h
+G17a                               --*   DIST-3: comment of runtime/fic_fdlibm.h
+G17b                               --*   DIST-3: comment of runtime/fic_fdlibm.h
+G17bFields                         --*   DIST-3: comment of runtime/fic_fdlibm.h
+G17c                               --*   DIST-3: comment of runtime/fic_fdlibm.h
+G17s                               --*   DIST-3: comment of runtime/fic_fdlibm.h
+H1Helper                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+H2HelperFull                       --*   DIST-3: comment of runtime/fic_fdlibm.h
+H3CallerLive                       --*   DIST-3: comment of runtime/fic_fdlibm.h
+H4TwoLevel                         --*   DIST-3: comment of runtime/fic_fdlibm.h
+H5Nested                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+H6DictFull                         --*   DIST-3: comment of runtime/fic_fdlibm.h
+H6DictUpd                          --*   DIST-3: comment of runtime/fic_fdlibm.h
+H7Closure                          --*   DIST-3: comment of runtime/fic_fdlibm.h
+R1Partial                          --*   DIST-3: comment of runtime/fic_fdlibm.h
+R2Alias                            --*   DIST-3: comment of runtime/fic_fdlibm.h
+R3History                          --*   DIST-3: comment of runtime/fic_fdlibm.h
+R4Lambda                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+R5Capture                          --*   DIST-3: comment of runtime/fic_fdlibm.h
+X1Helper                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+X3CallerLive                       --*   DIST-3: comment of runtime/fic_fdlibm.h
+X5Nested                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+X7Closure                          --*   DIST-3: comment of runtime/fic_fdlibm.h
+fannkuch                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+hamming                            --*   DIST-3: comment of runtime/fic_fdlibm.h
+hamvec                             --*   DIST-3: comment of runtime/fic_fdlibm.h
+mandel                             --*   DIST-3: comment of runtime/fic_fdlibm.h
+nbody                              --*   DIST-3: comment of runtime/fic_fdlibm.h
+sieve_user                         --*   DIST-3: comment of runtime/fic_fdlibm.h
+spectral                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+wordfreq                           --*   DIST-3: comment of runtime/fic_fdlibm.h
+effects3/E3Array.fic               --*   DIST-3: comment of runtime/fic_fdlibm.h
+effects3/X2ArrayPortOut.fic        --*   DIST-3: comment of runtime/fic_fdlibm.h
+hamming_heap_records               --*   DIST-3: comment of runtime/fic_fdlibm.h
+sieve_plain                        --*   DIST-3: comment of runtime/fic_fdlibm.h
+sieve_plain_hoist                  --*   DIST-3: comment of runtime/fic_fdlibm.h

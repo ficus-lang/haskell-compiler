@@ -5,33 +5,81 @@ This is a private test build. Please do not pass it on.
 
 ## Requirements
 
-- Linux x86_64 (built on Fedora).
+- Linux x86-64 (built on Fedora).
 - A C compiler on the PATH: gcc (or clang, tcc; or name one with `--cc=PROG` or `CC=PROG`).
 - Shared libraries libgmp, libz and libtinfo (Fedora: `gmp`, `zlib-ng-compat` or `zlib`, `ncurses-libs`; Debian/Ubuntu: `libgmp10`, `zlib1g`, `libtinfo6`).
 - Network access to https://package.elm-lang.org the first time you start a project: the packages are cached in `~/.ficus`
   (override with `FICUS_HOME`). Elm's `~/.elm` is never touched.
-- Optional, for `--target=wasm`: wasi-sdk 34.x, in `$WASI_SDK_PATH`, else `<bin>/../share/ficus/wasi-sdk`, else `/opt/wasi-sdk`.
+- For WebAssembly: wasi-sdk 34.x, in `$WASI_SDK_PATH` when that is set, else in `<bin>/../share/ficus/wasi-sdk`, else in `/opt/wasi-sdk`.
 - Optional: node, for `ficus repl` and for running JavaScript output.
 
 ## Quickstart (three steps)
 
 ```
-export PATH=$PWD/bin:$PATH            # from the unpacked directory
+export PATH=$PWD/bin:$PATH              # from the unpacked directory
 mkdir hello && cd hello && ficus init   # answer y; writes elm.json, src/Main.fic
-ficus run src/Main.fic                  # builds a native program, runs it, exits with its code
+ficus make src/Main.fic                 # writes index.html: open it in a browser
 ```
 
-Also: `ficus make src/Main.fic --output=main.html` makes a web page; `--output=NAME` (no extension) makes a native executable.
+`src/Main.fic` is a browser program, so it runs in a page; `ficus run` is for command line and worker programs.
 The full text is `docs/guide/01-quickstart.md`.
+
+## What `ficus make` writes
+
+Without `--output`:
+
+| entry | output |
+|---|---|
+| a command line program (`Cli.program`, `Cli.interact`) | a native executable named after the file (`src/Main.fic` gives `Main`); `Main.wasm` with `--target=wasm` |
+| any other `.fic` file | `index.html`: WebAssembly if wasi-sdk is found, else JavaScript, with a notice |
+| a `.elm` file | `index.html`: JavaScript, as Elm writes it (WebAssembly with `--target=wasm`) |
+
+`--debug` and `--target=native` give the JavaScript `index.html` for a page program. Several page entry files give `elm.js`.
+
+With `--output`, the name decides: `x.js` and `x.html` are JavaScript (`x.html --target=wasm` is a WebAssembly page);
+a name without an extension is a native executable; `x.c` is C; `x.wasm` is a WASI command; `x.mjs` is a WebAssembly module
+with its JavaScript.
 
 ## What Ficus adds to Elm
 
 - 64 bit `Int`, UTF-8 strings with code point `Char`s, total division and powers (see chapter 4).
 - Functions attached to a type (`where` blocks, constraints) and derived members (chapter 2).
-- `Vector`, a flat array updated in place when unique, and sized integers (chapter 3).
+- `Vector`, a flat array updated in place when unique (chapter 3), and sized integers (chapter 4).
 - Native C output with reference counting (no tracing GC), plus WebAssembly (WASI) and JavaScript.
 - Command line programs: `Cli.interact`, `Cli.program`, tasks, `FileSystem`, stdin and stdout (chapter 6).
-- C FFI (`extern`), and threads and concurrency in native programs.
+- Concurrency: lightweight processes with typed mailboxes (`import Concurrent`), on one thread.
+- A C foreign function interface (`extern`) exists; it is not documented in this preview.
+
+## What to expect
+
+This is a preview. What was measured:
+
+- **JavaScript** output is byte for byte what Elm 0.19.3 writes.
+- **The 100 most used packages:** 97 compile to C and 99 to WebAssembly (sweep of 6 December 2026).
+- **Whole programs:** 16 third party and sample Elm applications (GraphicSVG, elm-ui, elm-css, elm-visualization,
+  elm-markdown, syntax highlighting, elm-spa-example and two Elm compilers written in Elm), measured on 7 December 2026:
+
+| | result |
+|---|---|
+| JavaScript identical to Elm's | 16 of 16 |
+| builds to WebAssembly | 14 of 16 |
+| builds to a native executable (C) | 13 of 16 |
+| WebAssembly pages that behave as Elm's page (scripted run in a simulated DOM) | 13 of 13 that build |
+| native programs with a static view that print Elm's page | 4 of 4 |
+
+Native builds of interactive browser programs were only built, since they have no page to run in; the two compilers
+were only built.
+
+The gaps, by cause:
+
+- `elm-explorations/markdown` is a JavaScript library: JavaScript output only (elm-spa-example: no C, no WebAssembly).
+  `dillonkearns/elm-markdown` is written in Elm and builds for every target.
+- `elm/http` has no native client yet: no C output (one of the compilers; it builds to WebAssembly).
+- A limit of the C and WebAssembly code generator: one generic function needed at more than 64 types is refused
+  ("cannot specialize ... more than 64 instances"). The larger compiler stops here.
+
+**Please try your own Elm projects**, on WebAssembly and native: copy the project, rename its `.elm` files to `.fic`,
+and run `ficus make` (add `--output=NAME` for native). The gaps you hit are the feedback we want most.
 
 ## Targets and limits to know
 
