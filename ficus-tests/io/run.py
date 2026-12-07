@@ -310,6 +310,12 @@ def check(name, r, exp_out, want, verbose, counted=False):
     return "%s ok" % name
 
 
+def one_caught(cid, elm, verbose):
+    """a case that raises is a failed case: the others are still run and reported"""
+    try: return one(cid, elm, verbose)
+    except Exception as ex: return ["RAISED %s: %s" % (type(ex).__name__, ex)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficIB1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
@@ -318,7 +324,7 @@ def main():
     ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases")))
     elm = os.path.abspath(a.elm)
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
-        results = list(ex.map(lambda c: (c, one(c, elm, a.v)), ids))
+        results = list(ex.map(lambda c: (c, one_caught(c, elm, a.v)), ids))
     bad = []
     for cid, res in results:
         print("==", cid)

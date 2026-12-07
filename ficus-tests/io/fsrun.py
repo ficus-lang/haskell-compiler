@@ -19,7 +19,7 @@ case.json keys: "deps" (packages, as ffi/run.py), "fixture": a list of
 leave WASM out. IO_BLESS=1 writes the missing expected.out / .err / .tree from the C --no-rc leg (to be reviewed).
 A case with a chmod needs a user that is not root (root ignores permission bits): as root it is skipped and reported.
 """
-import json, os, resource, shutil, stat, subprocess, sys
+import errno, json, os, resource, shutil, stat, subprocess, sys
 
 WASMTIME = os.environ.get("WASMTIME", "wasmtime")
 WASM = bool(os.environ.get("WASI_SDK_PATH")) and shutil.which(WASMTIME) is not None
@@ -134,7 +134,11 @@ def one(src, d, work, elm, env, spec, want, verbose, iorun):
         res.append("wasm left out (%s) ok" % spec.get("wasm-note", "no reason given"))
     for i, (name, cmd, renv, wasm) in enumerate(legs):
         fx = os.path.join(work, "fx%d" % i)
-        make_fixture(fx, spec.get("fixture", []))
+        try:
+            make_fixture(fx, spec.get("fixture", []))
+        except OSError as ex:
+            if sys.platform != "darwin" or ex.errno != errno.EILSEQ: raise
+            return res + ["skipped (MAC-1: macOS refuses file names that are not UTF-8) ok"]
         r = _run(cmd, fx, renv, cap=name == "C --no-rc")
         got_tree = tree(fx)
         unlock(fx)
