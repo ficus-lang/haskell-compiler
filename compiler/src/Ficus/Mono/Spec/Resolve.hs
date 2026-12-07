@@ -222,7 +222,9 @@ resolve se region e =
           vecOn <- gets sVector
           unionsNow <- gets sUnions
           -- Random.peel (decision L31): the Int product is rounded to a double like Elm's (JavaScript's) `*`, the fork's roundTo53
-          let cid0 = if cid00 == "elm/core:Basics.mul" && "elm/random:Random.peel" `List.isPrefixOf` seDid se then "elm/core:Basics.mulRound53" else cid00
+          -- TEST-1: the same for elm-explorations/test's FNV hash of a label (`fnvHash`), from which every fuzz test's seed comes
+          let rounds53 = any (`List.isPrefixOf` seDid se) ["elm/random:Random.peel", "elm-explorations/test:Test.Runner.fnvHash"]
+          let cid0 = if cid00 == "elm/core:Basics.mul" && rounds53 then "elm/core:Basics.mulRound53" else cid00
           -- a kernel function written in Elm in the overlay (Ficus.Mono.Overlay) is an ordinary definition (the overlay's own
           -- calls of the function it replaces are not redirected)
           case (if randomOverlayPrefix `List.isPrefixOf` seDid se then Nothing else overlayId cid0) >>= \o -> fmap (\src -> (o, src)) (Map.lookup o tops0) of
