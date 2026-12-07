@@ -2,6 +2,7 @@
 module Ficus.Dist
   ( ficusVersion
   , versionText
+  , ficusVersionText
   , exeName
   , defaultHomeName
   , wasiSdkCandidates
@@ -18,9 +19,14 @@ ficusVersion :: String
 ficusVersion = "0.1.0-dev"
 
 
--- | `ficus --version`
+-- | `ficus --version`: exactly what Elm 0.19.3 prints, whatever the binary is called (tools parse it)
 versionText :: String
-versionText =
+versionText = "0.19.3"
+
+
+-- | `ficus version` and the head of `ficus --help`
+ficusVersionText :: String
+ficusVersionText =
   "ficus " ++ ficusVersion ++ " (" ++ B.buildCommit ++ ", " ++ B.buildDate ++ ")\nbased on Elm 0.19.3"
 
 
