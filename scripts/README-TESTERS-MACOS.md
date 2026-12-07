@@ -1,6 +1,6 @@
 ## Requirements
 
-- macOS on Apple silicon (arm64). Built and tested on macOS 14 (GitHub's runner); `bin/ficus` links only system libraries.
+- macOS 14 or later on Apple silicon (arm64). Built and tested on macOS 15 (GitHub's runner); `bin/ficus` links only system libraries.
 - The Xcode command line tools, for the C compiler (`cc` is clang): `xcode-select --install`.
 - The binary is not signed or notarized. A browser download is quarantined and macOS refuses to start it; from the unpacked
   directory run once: `xattr -d com.apple.quarantine bin/ficus`

@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15     # arm64; GitHub no longer offers macos-14
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'     # the tarball's binary starts on macOS 14 and later
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -32,8 +34,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ steps.hs.outputs.cabal-store }}
-          key: mac-arm64-ghc9.10.3-${{ hashFiles('cabal.project.freeze', 'elm.cabal') }}
-          restore-keys: mac-arm64-ghc9.10.3-
+          key: mac-arm64-14.0-ghc9.10.3-${{ hashFiles('cabal.project.freeze', 'elm.cabal') }}
+          restore-keys: mac-arm64-14.0-ghc9.10.3-
       - name: Build the dependencies
         run: |
           set -o pipefail
@@ -59,6 +61,7 @@ jobs:
           set -o pipefail
           { "$FICUS" --version; "$FICUS" version; file "$FICUS"; } 2>&1 | tee logs/version.txt
           otool -L "$FICUS" | tee logs/otool.txt
+          otool -l "$FICUS" | grep -A4 LC_BUILD_VERSION | tee logs/minos.txt
           # only libraries of the system
           if tail -n +2 logs/otool.txt | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
             echo "ficus links a library that macOS does not have"; exit 1
