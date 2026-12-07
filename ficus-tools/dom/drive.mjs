@@ -170,6 +170,8 @@ snap();
 if (mode === "page") { await flush(); consoleOut(); }
 if (app) for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);
 for (const [at, type, selector, opts] of script.events || []) clock.setTimeout(() => fire(type, selector, opts || {}), at);
+// R2-fable F1: "burst": [[at, [[type, selector, opts], ...]]] fires several events in one task (no flush in between)
+for (const [at, list] of script.burst || []) clock.setTimeout(() => { for (const [type, selector, opts] of list) fire(type, selector, opts || {}); }, at);
 for (const [at, n] of script.history || []) clock.setTimeout(() => { w.history.go(n); outs.push([now, "history", n]); }, at);
 
 const until = script.until ?? 2000;

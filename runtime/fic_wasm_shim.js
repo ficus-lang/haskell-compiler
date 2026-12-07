@@ -23,7 +23,8 @@
 // posted during a message in the same pass and so starves its timers), so frames and input run in between. Elm's order: while work
 // is queued, an outside event (a port send, a DOM event's message, a timer, a host answer, Browser.Events and Browser.Dom answers,
 // URL changes) is held, in order, and runs when the work has ended, as it would have after Elm's synchronous drain. A DOM event is
-// decoded at once (preventDefault and stopPropagation as before); only its message waits. A held send is decoded at once
+// decoded at once (preventDefault and stopPropagation as before); only its message waits, in C under the decode's ticket, which
+// the held send names (FIX-r2c, R2 #1: several sends may be held, each with its own message). A held send is decoded at once
 // (fic_wasm_check), so a value the program's decoder refuses throws from send, as in Elm (a payload with vectors: from the later
 // task). A send from a subscriber (inside a call) is never held: it runs nested (E3 D12).
 // The program ending (Debug.todo, a crash of the runtime) throws FicExit; the instance is dead afterwards.
@@ -33,6 +34,7 @@
 // later microtask, never inside the program's call (the program refuses that). An unknown kind fails with "no host for kind <kind>".
 // A cancelled binding (its process was killed, or app.stop()) aborts the handler's signal; its later answer is dropped.
 // app.stop() ends the program (pending bindings cancelled, timers dropped, the native teardown, FIC_STATS / FIC_DROP_ALL reports);
+// called inside a call of the program (a port subscriber) it returns -1 and the stop runs when the outermost call returns (R2 #3);
 // app.debug: complete(token, ok, text) (the raw export, for tests: returns { code } of a refusal or null) and ignored() (the count of
 // answers the program ignored).
 // Browser programs (DOM-b; fic_wasm_dom.js below): node (Elm's `node`, required) is the element the program takes over. The first
@@ -79,7 +81,7 @@ export async function init(options = {}) {
   const enc = new TextEncoder(), dec = new TextDecoder();
   let ex = null, dead = false, timer = null, timerAt = 0, pending = null;
   let more = false, posted = false;                               // WASM-yield: work queued at a budget stop; a continuation posted
-  let inCall = 0, flushing = false;                               // WASM-yield: calls in progress (a nested send is never held);
+  let inCall = 0, flushing = false, stopAfterCall = false;                               // WASM-yield: calls in progress (a nested send is never held);
   const held = [];                                                // a held event runs; the outside events held while work is queued
   const later = (fn) => { if (inCall > 0 || flushing || (!more && held.length === 0)) return false; held.push(fn); return true; };
   // DOM-d: the page (document and window), the title Elm keeps, Browser.Events' listeners and frame requests, the live global event
@@ -100,6 +102,11 @@ export async function init(options = {}) {
   let dom = null;                                                 // DOM-b (DOM-d: made once the program's kind is known)
   const mem = () => new DataView(ex.memory.buffer);
   const bytes = (p, n) => new Uint8Array(ex.memory.buffer, p, n);
+  // FIX-r2c (R2 #2): fic_wasm_alloc gives 0 when the memory cannot grow (past 4 GB, or where a browser refuses); never write through
+  // it. alloc throws a RangeError, as the Vector port path does; the callers fail the task, or end the program, where one waits.
+  const tooBig = (n) => new RangeError(n + " bytes do not fit in the program's memory");
+  const alloc = (n) => { const p = ex.fic_wasm_alloc(n); if (p === 0) throw tooBig(n); return p; };
+  const warn = (t) => { if (sinks[2]) sinks[2]("Ficus: " + t + "\n"); };
   const cstr = (p) => { const b = new Uint8Array(ex.memory.buffer); let e = p; while (b[e]) e++; return dec.decode(b.subarray(p, e)); };
 
   const wasi = {
@@ -269,6 +276,12 @@ export async function init(options = {}) {
       for (const m of JSON.parse(dec.decode(bytes(p, n)))) grew = dom.addPath(live.trie, m) || grew;
       if (!grew) return -1;
       const b = enc.encode(dom.snapshot(live.event, live.trie)), q = ex.fic_wasm_alloc(b.length);
+      if (q === 0) {                                              // G2: the decoder sees no more; the program ends after this call
+        warn("an event of " + b.length + " bytes does not fit in the program's memory; the program has ended");
+        if (pending === null) pending = tooBig(b.length);
+        stopSoon();
+        return -1;
+      }
       bytes(q, b.length).set(b);
       mem().setUint32(outp, q, true);
       return b.length;
@@ -362,7 +375,8 @@ export async function init(options = {}) {
     if (more && !cont && inCall === 0) { more = false; ex.fic_wasm_yield_finish(); }     // WASM-yield: an entry that is not held
     let r;
     inCall++;
-    try { r = f(); } finally { inCall--; }
+    try { r = f(); } finally { inCall--; if (inCall === 0 && stopAfterCall) stopNow(); }
+    if (dead) { if (pending !== null) { const e = pending; pending = null; throw e; } return null; }   // R2 #3: stopped after the call
     let failure = null;
     if (r === -2) { failure = { code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) }; r = ex.fic_wasm_next(); }
     if (r === -3) { more = true; r = -1; if (!posted) { posted = true; yieldPost(); } }   // WASM-yield: no timer until the work ends
@@ -514,9 +528,9 @@ export async function init(options = {}) {
     let p = 0, q = 0, b = null;
     try {
       b = enc.encode(text);
-      p = ex.fic_wasm_alloc(b.length);
+      p = alloc(b.length);
       bytes(p, b.length).set(b);
-      if (hs.length) { q = ex.fic_wasm_alloc(4 * hs.length); new Uint32Array(ex.memory.buffer, q, hs.length).set(hs); }
+      if (hs.length) { q = alloc(4 * hs.length); new Uint32Array(ex.memory.buffer, q, hs.length).set(hs); }
     } catch (e) {                                                 // nothing was sent: the vectors are still ours
       if (!dead) { for (const h of hs) ex.fic_wasm_vector_free(h); if (p) ex.fic_wasm_free(p); }
       throw e;
@@ -528,14 +542,24 @@ export async function init(options = {}) {
   function complete(token, ok, text) {
     if (dead || !inFlight.has(token) || later(() => complete(token, ok, text))) return;
     inFlight.delete(token);
-    withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
+    let sent = false;
+    try { withText(text, (p, n) => { sent = true; return call(() => ex.fic_wasm_complete(token, ok, p, n)); }); }
+    catch (e) {                                                   // R2 #2: the answer does not fit; the binding fails
+      if (sent || dead || !(e instanceof RangeError)) throw e;
+      withText("the answer (" + e.message + ")", (p, n) => call(() => ex.fic_wasm_complete(token, 0, p, n)));
+    }
   }
 
   // WEB-http: the end of a request (its raw response) and the progress events of a tracked one; as complete, on a later microtask
   function httpDone(token, raw) {
     if (dead || !inFlight.has(token) || later(() => httpDone(token, raw))) return;
     inFlight.delete(token);
-    const p = ex.fic_wasm_alloc(raw.length);
+    let p = ex.fic_wasm_alloc(raw.length);
+    if (p === 0) {                                                // R2 #2: the request fails with NetworkError
+      warn("an Http response of " + raw.length + " bytes does not fit in the program's memory; the request fails with NetworkError");
+      raw = new Uint8Array([2]);
+      p = alloc(1);
+    }
     bytes(p, raw.length).set(raw);
     try { call(() => ex.fic_wasm_http_done(token, p, raw.length)); } finally { if (!dead) ex.fic_wasm_free(p); }
   }
@@ -549,6 +573,11 @@ export async function init(options = {}) {
     if (dead || !inFlight.has(token) || later(() => fileDone(token, make))) return;
     inFlight.delete(token);
     const raw = make(), p = ex.fic_wasm_alloc(raw.length);
+    if (p === 0) {                                                // R2 #2: a File task cannot fail (Task x); the program ends
+      warn("a File of " + raw.length + " bytes does not fit in the program's memory; the program has ended");
+      stop();
+      throw tooBig(raw.length);
+    }
     bytes(p, raw.length).set(raw);
     try { call(() => ex.fic_wasm_file_done(token, p, raw.length)); } finally { if (!dead) ex.fic_wasm_free(p); }
   }
@@ -562,7 +591,7 @@ export async function init(options = {}) {
         if (dead || !hid) return 0;
         const trie = trieOf(event.type);
         for (let round = 0; round < 64; round++) {
-          const b = enc.encode(dom.snapshot(event, trie)), p = ex.fic_wasm_alloc(b.length);
+          const b = enc.encode(dom.snapshot(event, trie)), p = alloc(b.length);     // R2 #2: else the listener throws, the event is lost
           bytes(p, b.length).set(b);
           const r = ex.fic_wasm_event_decode(hid, p, b.length);
           ex.fic_wasm_free(p);
@@ -576,14 +605,25 @@ export async function init(options = {}) {
         }
         return 0;
       },
-      send(chains, sync) {
-        if (dead || later(() => host.send(chains.slice(), sync))) return;
+      send(ticket, chains, sync) {
+        if (dead || later(() => host.send(ticket, chains.slice(), sync))) return;
         const q = chains.length ? ex.fic_wasm_alloc(4 * chains.length) : 0;
+        if (chains.length && !q) { ex.fic_wasm_event_drop(ticket); throw tooBig(4 * chains.length); }    // R2 #2
         if (q) new Uint32Array(ex.memory.buffer, q, chains.length).set(chains);
-        try { call(() => ex.fic_wasm_event_send(q, chains.length, sync ? 1 : 0)); }
+        try { call(() => ex.fic_wasm_event_send(ticket, q, chains.length, sync ? 1 : 0)); }
         finally { if (q && !dead) ex.fic_wasm_free(q); }
       },
-      release(id) { if (!dead && !(held.length && later(() => host.release(id)))) ex.fic_wasm_event_release(id); },
+      drop(ticket) { if (!dead) ex.fic_wasm_event_drop(ticket); },
+      // F1 (R2-fable): a held send names chain ids; while any send is held, a release waits behind it (inside a call and during the
+      // flush too), so the id is not reused by another Html.map before the send runs. The queued entry releases directly.
+      release(id) {
+        if (dead) return;
+        if (held.length) {
+          held.push(() => { if (!dead) ex.fic_wasm_event_release(id); });
+          if (!posted && !flushing) { posted = true; yieldPost(); }
+        }
+        else ex.fic_wasm_event_release(id);
+      },
       // WEB-file: the description of a File in a snapshot (programs with elm/file only)
       files: ex.fic_wasm_file_done ? (v) => (fileHost().isFile(v) ? fileHost().describe(v) : null) : null,
     };
@@ -593,7 +633,7 @@ export async function init(options = {}) {
   const popstate = () => { if (!dead && !later(popstate)) { trace("U"); call(() => ex.fic_wasm_url_change()); } };
   if (kind === 2) win.addEventListener("popstate", popstate);
   if (dom !== null && ex.fic_wasm_dom_root) {                      // DOM-b: _VirtualDom_virtualize of the node
-    const b = dom.virtualRoot(), p = ex.fic_wasm_alloc(b.length);
+    const b = dom.virtualRoot(), p = alloc(b.length);             // R2 #2: else init throws
     bytes(p, b.length).set(b);
     ex.fic_wasm_dom_root(p, b.length);
     ex.fic_wasm_free(p);
@@ -626,7 +666,10 @@ export async function init(options = {}) {
           const fail = (f) => new Error(f.code === -2 ? "Trying to send an unexpected type of value through port `" + name + "`:\n" + f.text : f.text);
           // WASM-yield: held while work is queued; the value is read now and, without vectors, decoded now (Elm's error at once)
           if (!hs.length && later(() => { const f = withText(text, (p, n) => call(() => ex.fic_wasm_send(id, p, n, 0, 0))); if (f) throw fail(f); })) {
-            if (withText(text, (p, n) => ex.fic_wasm_check(id, p, n)) === -2) {
+            let checked;
+            try { checked = withText(text, (p, n) => ex.fic_wasm_check(id, p, n)); }
+            catch (e) { held.pop(); throw e; }                     // G1: a value that does not fit is not delivered later
+            if (checked === -2) {
               held.pop();
               throw fail({ code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) });
             }
@@ -639,7 +682,14 @@ export async function init(options = {}) {
       };
     }
   }
+  // R2 #3: inside a call the C side refuses the stop; it runs when the outermost call returns (call), -1 meanwhile
   const stop = () => {
+    if (dead) return 0;
+    if (inCall > 0) { stopAfterCall = true; return -1; }
+    return stopNow();
+  };
+  function stopNow() {
+    stopAfterCall = false;
     if (dead) return 0;
     if (timer !== null) { clearTimeout(timer); timer = null; }
     if (more) { more = false; ex.fic_wasm_yield_drop(); }         // WASM-yield: the queued work and the held events are dropped
@@ -647,8 +697,16 @@ export async function init(options = {}) {
     lives.clear();                                                // R2 #2
     const rc = ex.fic_wasm_stop();
     dead = true;
+    if (rc === -3) {                                              // refused (a trap left a call open): the host side's teardown
+      for (const ctrl of inFlight.values()) ctrl.abort();
+      inFlight.clear();
+      for (const g of globals.values()) g.node.removeEventListener(g.name, g.handler);
+      globals.clear();
+    }
     return rc;
-  };
+  }
+  // G2: a stop asked for by the host inside a call of the program
+  function stopSoon() { if (inCall > 0) stopAfterCall = true; else queueMicrotask(() => { if (!dead) stop(); }); }
   const debug = {
     complete(token, ok, text) {
       const f = withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));

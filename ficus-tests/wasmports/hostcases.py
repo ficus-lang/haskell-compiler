@@ -14,7 +14,7 @@ import os, re, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DRIVER = os.path.join(HERE, "host_run.mjs")
-SCENARIOS = ["resolve", "reject", "order", "kill", "stale", "sync", "unknown"]
+SCENARIOS = ["resolve", "reject", "order", "kill", "stale", "sync", "unknown", "stopin"]
 ENV = {"FIC_TIME": "1700000000000", "TZ": "UTC"}
 STACK = 8388608                                       # terminal/src/Wasm.hs stackSize
 

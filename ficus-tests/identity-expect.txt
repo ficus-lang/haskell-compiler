@@ -53,3 +53,5 @@ e2review/R3Yield.fic               --*   FIX-dist: the browser-host binding mess
 e2review/R4Delay.fic               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
 e2review/R8Every.fic               --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
 e2review/R9Slow.fic                --*   FIX-dist: the browser-host binding message of fic_sched_bind_async (runtime/fic_sched.h) in programs that embed the scheduler
+# FIX-r2c (R2 #1, #2), FIX-r2d (shim only): browser programs' C differs by runtime/fic_vdom_event.h (decode tickets); every WASM page by the shim and fic_wasm_dom.js
+counter                            html  FIX-r2c: the decode ticket in fic_vdom_event.h, the shim (tickets, checked fic_wasm_alloc) and fic_wasm_dom.js; FIX-r2d: the shim (held chain releases, stop after the call, G1 pop)

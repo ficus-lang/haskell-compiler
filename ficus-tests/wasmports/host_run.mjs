@@ -41,8 +41,9 @@ const hosts = {
     setTimeout(() => {
       if (signal.aborted) {
         log(`host: late answer for ${text}`);
-        const f = app.debug.complete(token, 1, text);
-        log(`host: late answer through the export: ${f ? "refused " + f.code : "ignored (" + app.debug.ignored() + ")"}`);
+        try { const f = app.debug.complete(token, 1, text);
+        log(`host: late answer through the export: ${f ? "refused " + f.code : "ignored (" + app.debug.ignored() + ")"}`); }
+        catch (e) { log("host: late answer: " + e.message); }
       }
       if (mode === "reject") reject(new Error(text)); else resolve(text);
     }, Number(ms));
@@ -58,6 +59,8 @@ const hosts = {
 app = await shim.init({ flags: scenario, env: process.env, stdout, stderr, hosts, wasm: wasm ? path.resolve(wasm) : undefined });
 app.ports.done.subscribe((s) => {
   log(`done: ${s}`);
+  // FIX-r2d (R2 #3): app.stop() inside the call (a subscriber) is refused by C; the shim stops when the call returns (-1 meanwhile)
+  if (s === "stopin") { log(`stop inside: ${app.stop()}`); setTimeout(() => log(`stop again: ${app.stop()}`), 100); return; }
   setTimeout(() => {                                            // after the late answers (20 ms) of a cancelled binding
     const rc = app.stop();
     log(`stop: ${rc}`);
