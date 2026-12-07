@@ -84,6 +84,7 @@ executable ficus
         Bump
         Develop
         Diff
+        GuiApp
         Init
         InitFiles
         Install

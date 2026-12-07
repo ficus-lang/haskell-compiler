@@ -87,6 +87,7 @@ ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
 ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile
 ficus-tests/webhtml/** : webhtml
+terminal/src/GuiApp.hs ficus-tests/guiapp/** : guiapp webhtml dx0
 ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile
