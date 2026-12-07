@@ -12,7 +12,7 @@
 // program keeps alive: it is released when it is replaced, or when its listener or eventNode is collected (FinalizationRegistry).
 function ficDom(rootNode, divert) {               // DOM-d: divert, an application's divertHrefToApp (links of `a` elements)
   const doc = rootNode.ownerDocument;
-  const dec = new TextDecoder(), enc = new TextEncoder();
+  const dec = new TextDecoder("utf-8", { ignoreBOM: true }), enc = new TextEncoder();
   let root = rootNode;
   let host = null;                                               // { decode(id, event), send(ticket, chains, sync), drop(ticket), release(id), files(v) }
   const rootEventNode = {};                                      // Elm's sendToApp: no tagger

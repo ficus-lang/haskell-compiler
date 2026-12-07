@@ -13,6 +13,8 @@
 // fileBody and filePart (WEB-file): the body's JSON names the File by its handle ({"f": token}, a part {"n": key, "f": token});
 // fileOf gives the File object (runtime/fic_wasm_file.js), sent as Elm sends it: xhr.send(file), FormData.append(key, file).
 function ficHttp(done, progress, warn, fileOf) {
+  // FIX-bom: dec keeps its default (a leading BOM is dropped): it decodes the fetch fallback's response text as XMLHttpRequest,
+  // and so Elm, does. The request's JSON begins with "{".
   const enc = new TextEncoder(), dec = new TextDecoder();
   const u32 = (n) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n >>> 0, true); return b; };
   const concat = (parts) => {

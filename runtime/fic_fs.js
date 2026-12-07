@@ -116,7 +116,7 @@ var _FicFs_listDirectory = function(p)
 	return _FicFs_op(function(fs) {
 		var names = fs.readdirSync(_FicFs_path(p), { encoding: 'buffer' });
 		names.sort(Buffer.compare);
-		var dec = new TextDecoder('utf-8');
+		var dec = new TextDecoder('utf-8', { ignoreBOM: true });   // as C: a name keeps a leading U+FEFF
 		return names.map(function(b) { return dec.decode(b) + '\0'; }).join('');
 	});
 };
