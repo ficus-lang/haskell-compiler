@@ -33,9 +33,9 @@ podman run --rm --memory=12g --memory-swap=12g \
     state=$(sed -n "s/^index-state: hackage.haskell.org //p" cabal.project.freeze)
     [ -e /build/cabal/packages/hackage.haskell.org/01-index.tar ] || cabal update "hackage.haskell.org,$state"
     flags="--builddir=/build/dist --enable-executable-static"
-    # snap-server imports sendfile64, which musl (1.2.4 on) does not offer to a static link; its sendfile has 64 bit offsets
-    alias="-optl-Wl,--undefined=sendfile,--defsym=sendfile64=sendfile"
-    cabal -j1 build exe:ficus $flags --ghc-options="$alias +RTS -M6g -RTS"
+    # the one thing a static musl link lacks: see scripts/static-sendfile64.c
+    gcc -O2 -Wall -Werror -c scripts/static-sendfile64.c -o /build/sendfile64.o
+    cabal -j1 build exe:ficus $flags --ghc-options="-optl/build/sendfile64.o +RTS -M6g -RTS"
     bin=$(cabal list-bin $flags exe:ficus)
     strip -o /build/out/ficus "$bin"
     echo "unstripped: $(stat -c %s "$bin") bytes, stripped: $(stat -c %s /build/out/ficus) bytes"
