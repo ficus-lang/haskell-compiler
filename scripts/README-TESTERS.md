@@ -50,6 +50,37 @@ with its JavaScript.
 - Concurrency: lightweight processes with typed mailboxes (`import Concurrent`), on one thread.
 - A C foreign function interface (`extern`) exists; it is not documented in this preview.
 
+## What to expect
+
+This is a preview. What was measured:
+
+- **JavaScript** output is byte for byte what Elm 0.19.3 writes.
+- **The 100 most used packages:** 97 compile to C and 99 to WebAssembly (sweep of 6 December 2026).
+- **Whole programs:** 16 third party and sample Elm applications (GraphicSVG, elm-ui, elm-css, elm-visualization,
+  elm-markdown, syntax highlighting, elm-spa-example and two Elm compilers written in Elm), measured on 7 December 2026:
+
+| | result |
+|---|---|
+| JavaScript identical to Elm's | 16 of 16 |
+| builds to WebAssembly | 14 of 16 |
+| builds to a native executable (C) | 13 of 16 |
+| WebAssembly pages that behave as Elm's page (scripted run in a simulated DOM) | 13 of 13 that build |
+| native programs with a static view that print Elm's page | 4 of 4 |
+
+Native builds of interactive browser programs were only built, since they have no page to run in; the two compilers
+were only built.
+
+The gaps, by cause:
+
+- `elm-explorations/markdown` is a JavaScript library: JavaScript output only (elm-spa-example: no C, no WebAssembly).
+  `dillonkearns/elm-markdown` is written in Elm and builds for every target.
+- `elm/http` has no native client yet: no C output (one of the compilers; it builds to WebAssembly).
+- A limit of the C and WebAssembly code generator: one generic function needed at more than 64 types is refused
+  ("cannot specialize ... more than 64 instances"). The larger compiler stops here.
+
+**Please try your own Elm projects**, on WebAssembly and native: copy the project, rename its `.elm` files to `.fic`,
+and run `ficus make` (add `--output=NAME` for native). The gaps you hit are the feedback we want most.
+
 ## Targets and limits to know
 
 - Http and File on WASM need the browser host. A WASM command that uses Http exits with code 1 and a message saying so.
