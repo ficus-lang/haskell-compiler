@@ -1,7 +1,7 @@
 // WEB-http: the local HTTP test server of ficus-tests/webhttp/run.py. Listens on 127.0.0.1 (an ephemeral port) and prints
 // "PORT REFUSED": its port, and a port that was bound and closed again, so a connection there is refused (NetworkError).
 // No Date header (sendDate off), so every answer is the same in every run.
-//   /text /utf8 /json /headers       fixed bodies (/headers: a repeated header, an empty value, a value with ": ")
+//   /text /utf8 /json /headers /bom /bom2     fixed bodies (/headers: a repeated header, an empty value, a value with ": ")
 //   /status/N                        status N, body "status N" (204: no body)
 //   /redirect                        302 to /text
 //   /delay/MS                        "delayed MS" after MS ms
@@ -55,6 +55,8 @@ const server = http.createServer((req, res) => {
     let m;
     if (p === "/text") send(200, "hello");
     else if (p === "/utf8") send(200, "café \u{1F600} 中");
+    else if (p === "/bom") send(200, "\uFEFFbom");
+    else if (p === "/bom2") send(200, "\uFEFF\uFEFFbom");
     else if (p === "/json") send(200, '{"items":[1,2,3],"name":"x"}', { "Content-Type": "application/json" });
     else if (p === "/headers") {
       res.setHeader("X-Dup", ["first", "second"]);

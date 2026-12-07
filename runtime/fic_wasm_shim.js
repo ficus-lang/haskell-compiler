@@ -76,9 +76,10 @@ async function loadModule(src) {
 export async function init(options = {}) {
   const mod = await loadModule(options.wasm);
   const sinks = { 1: options.stdout || defaultSink(1), 2: options.stderr || defaultSink(2) };
-  const decoders = { 1: new TextDecoder(), 2: new TextDecoder() };
+  // FIX-bom: a leading U+FEFF of a program's string is a character, as in Elm; without ignoreBOM a TextDecoder drops it
+  const decoders = { 1: new TextDecoder("utf-8", { ignoreBOM: true }), 2: new TextDecoder("utf-8", { ignoreBOM: true }) };
   const env = Object.entries(options.env || {}).map(([k, v]) => k + "=" + v);
-  const enc = new TextEncoder(), dec = new TextDecoder();
+  const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { ignoreBOM: true });
   let ex = null, dead = false, timer = null, timerAt = 0, pending = null;
   let more = false, posted = false;                               // WASM-yield: work queued at a budget stop; a continuation posted
   let inCall = 0, flushing = false, stopAfterCall = false;                               // WASM-yield: calls in progress (a nested send is never held);

@@ -18,6 +18,9 @@ steps base _ =
     -- not here: expectJson of a text that is not JSON (BadBody quotes JSON.parse's message: V8's in Elm, "Syntax error" in Ficus)
     , Http.get { url = base ++ "/text", expect = Http.expectWhatever (line "whatever") }
     , Http.get { url = base ++ "/status/404", expect = Http.expectWhatever (line "whatever 404") }
+    -- FIX-bom: XMLHttpRequest drops one leading U+FEFF of a text response, a second one stays
+    , Http.get { url = base ++ "/bom", expect = Http.expectString (line "bom" << Result.map (\s -> ( String.length s, s ))) }
+    , Http.get { url = base ++ "/bom2", expect = Http.expectString (line "bom2" << Result.map (\s -> ( String.length s, s ))) }
     , Cmd.map (\m -> case m of
                         Line s -> Line ("mapped " ++ s)
                         other -> other)
