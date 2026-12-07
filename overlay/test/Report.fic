@@ -1,0 +1,332 @@
+module FicusTest.Report exposing (Options, run)
+
+{-| TEST-1: the runner of `ficus test`, in place of node-test-runner's `Test.Runner.Node`, its supervisor and its console
+reporter (0.19.1-revision12, monochrome; BSD-3-Clause, overlay/test/LICENSE). One task per test, in order; failures are written as
+they happen, then the summary. The program's exit code: 0 passed, 2 failed, 3 incomplete (todo, Test.only, Test.skip).
+-}
+
+import Cli
+import Console
+import Expect exposing (Expectation)
+import FicusTest.Format exposing (format)
+import FicusTest.Monochrome
+import Random
+import Task exposing (Task)
+import Test exposing (Test)
+import Test.Distribution
+import Test.Runner exposing (Runner, SeededRunners(..), formatLabels)
+import Test.Runner.Failure exposing (Reason)
+import Time
+
+
+type alias Options =
+    { seed : Int
+    , runs : Int
+    , command : String -- the command that repeats the run, for the first line
+    , listAll : Bool -- FICUS_TEST_LIST=1: one line on stderr per test with its result (the differential check)
+    }
+
+
+type alias Failure =
+    { given : Maybe String
+    , description : String
+    , reason : Reason
+    }
+
+
+type Outcome
+    = Passed Test.Distribution.DistributionReport
+    | Todo String
+    | Failed (List ( Failure, Test.Distribution.DistributionReport ))
+
+
+type alias Tally =
+    { count : Int
+    , failed : Int
+    , todos : List ( List String, String ) -- the latest first; the summary writes them in test order, as elm-test
+    , autoFail : Maybe String
+    , start : Time.Posix
+    , listAll : Bool
+    }
+
+
+run : Options -> List Test -> Cli.Program
+run options tests =
+    Cli.program never (suite options tests)
+
+
+suite : Options -> List Test -> Task Never Int
+suite options tests =
+    Task.succeed ()
+        |> Task.andThen
+            (\_ ->
+                let
+                    ( runners, autoFail ) =
+                        case Test.Runner.fromTest options.runs (Random.initialSeed options.seed) (Test.concat tests) of
+                            Plain list ->
+                                ( list, Nothing )
+
+                            Only list ->
+                                ( list, Just "Test.only was used" )
+
+                            Skipping list ->
+                                ( list, Just "Test.skip was used" )
+
+                            Invalid message ->
+                                ( [], Just message )
+
+                    count =
+                        List.length runners
+
+                    begin =
+                        "\nficus test\n----------\n\nRunning "
+                            ++ pluralize "test" "tests" count
+                            ++ ". To reproduce these results, run: "
+                            ++ options.command
+                            ++ "\n\n"
+                in
+                Time.now
+                    |> Task.andThen
+                        (\start ->
+                            Console.print begin
+                                |> Task.andThen
+                                    (\_ ->
+                                        loop
+                                            { count = count
+                                            , failed = 0
+                                            , todos = []
+                                            , autoFail = autoFail
+                                            , start = start
+                                            , listAll = options.listAll
+                                            }
+                                            runners
+                                    )
+                        )
+            )
+
+
+loop : Tally -> List Runner -> Task Never Int
+loop tally runners =
+    case runners of
+        [] ->
+            Time.now |> Task.andThen (summary tally)
+
+        runner :: rest ->
+            Task.succeed ()
+                |> Task.andThen
+                    (\_ ->
+                        let
+                            -- as the supervisor: a test with several expectations is reported by its last outcome
+                            outcome =
+                                List.head (List.reverse (outcomes (runner.run ())))
+
+                            ( next, text, status ) =
+                                case outcome of
+                                    Just (Failed failures) ->
+                                        ( { tally | failed = tally.failed + 1 }
+                                        , failuresText runner.labels failures ++ "\n"
+                                        , "fail"
+                                        )
+
+                                    Just (Todo message) ->
+                                        ( { tally | todos = ( runner.labels, message ) :: tally.todos }, "", "todo" )
+
+                                    Just (Passed report) ->
+                                        ( tally
+                                        , case distributionText report of
+                                            Nothing ->
+                                                ""
+
+                                            Just table ->
+                                                passedText runner.labels table ++ "\n"
+                                        , "pass"
+                                        )
+
+                                    Nothing ->
+                                        ( tally, "", "pass" )
+                        in
+                        Console.print text
+                            |> Task.andThen
+                                (\_ ->
+                                    if tally.listAll then
+                                        Console.eprintLine
+                                            ("ficus-test " ++ status ++ " " ++ String.join " > " (List.reverse runner.labels))
+
+                                    else
+                                        Task.succeed ()
+                                )
+                            |> Task.andThen (\_ -> loop next rest)
+                    )
+
+
+summary : Tally -> Time.Posix -> Task Never Int
+summary tally end =
+    let
+        todos =
+            List.length tally.todos
+
+        headline =
+            case ( tally.autoFail, tally.failed, todos ) of
+                ( Nothing, 0, 0 ) ->
+                    "\nTEST RUN PASSED\n\n"
+
+                ( Nothing, 0, 1 ) ->
+                    "\nTEST RUN INCOMPLETE because there is 1 TODO remaining\n\n"
+
+                ( Nothing, 0, n ) ->
+                    "\nTEST RUN INCOMPLETE because there are " ++ String.fromInt n ++ " TODOs remaining\n\n"
+
+                ( Just why, 0, _ ) ->
+                    "\nTEST RUN INCOMPLETE because " ++ why ++ "\n\n"
+
+                _ ->
+                    "\nTEST RUN FAILED\n\n"
+
+        stats =
+            [ "Duration: " ++ String.fromInt (Time.posixToMillis end - Time.posixToMillis tally.start) ++ " ms\n"
+            , "Passed:   " ++ String.fromInt (tally.count - tally.failed - todos) ++ "\n"
+            , "Failed:   " ++ String.fromInt tally.failed ++ "\n"
+            , if todos == 0 then
+                ""
+
+              else
+                "Todo:     " ++ String.fromInt todos ++ "\n"
+            , if tally.failed > 0 then
+                ""
+
+              else
+                String.concat (List.map todoText (List.reverse tally.todos))
+            ]
+
+        code =
+            if tally.failed > 0 then
+                2
+
+            else if tally.autoFail == Nothing && todos == 0 then
+                0
+
+            else
+                3
+    in
+    Console.print (headline ++ String.concat stats ++ "\n")
+        |> Task.map (\_ -> code)
+
+
+outcomes : List Expectation -> List Outcome
+outcomes expectations =
+    let
+        classify expectation =
+            case Test.Runner.getFailureReason expectation of
+                Nothing ->
+                    Passed (Test.Runner.getDistributionReport expectation)
+
+                Just failure ->
+                    if Test.Runner.isTodo expectation then
+                        Todo failure.description
+
+                    else
+                        Failed [ ( failure, Test.Runner.getDistributionReport expectation ) ]
+    in
+    case expectations of
+        [ one ] ->
+            [ classify one ]
+
+        _ ->
+            let
+                add expectation ( passes, todos, failures ) =
+                    case classify expectation of
+                        Passed report ->
+                            ( Passed report :: passes, todos, failures )
+
+                        Todo message ->
+                            ( passes, Todo message :: todos, failures )
+
+                        Failed failure ->
+                            ( passes, todos, failure ++ failures )
+
+                ( allPasses, allTodos, allFailures ) =
+                    List.foldl add ( [], [], [] ) expectations
+            in
+            allPasses
+                ++ allTodos
+                ++ (if List.isEmpty allFailures then
+                        []
+
+                    else
+                        [ Failed allFailures ]
+                   )
+
+
+failuresText : List String -> List ( Failure, Test.Distribution.DistributionReport ) -> String
+failuresText labels failures =
+    String.concat (formatLabels (withChar '↓') (withChar '✗') labels ++ List.map failureText failures)
+
+
+failureText : ( Failure, Test.Distribution.DistributionReport ) -> String
+failureText ( failure, report ) =
+    String.concat
+        [ case distributionText report of
+            Nothing ->
+                ""
+
+            Just table ->
+                "\n" ++ indent table ++ "\n"
+        , case failure.given of
+            Nothing ->
+                ""
+
+            Just given ->
+                "\nGiven " ++ given ++ "\n"
+        , "\n" ++ indent (format FicusTest.Monochrome.formatEquality failure.description failure.reason) ++ "\n\n"
+        ]
+
+
+passedText : List String -> String -> String
+passedText labels table =
+    String.concat (formatLabels (withChar '↓') (withChar '✓') labels) ++ "\n" ++ indent table ++ "\n\n"
+
+
+todoText : ( List String, String ) -> String
+todoText ( labels, message ) =
+    String.concat (formatLabels (withChar '↓') (withChar '↓') labels) ++ "◦ TODO: " ++ message ++ "\n\n"
+
+
+distributionText : Test.Distribution.DistributionReport -> Maybe String
+distributionText report =
+    case report of
+        Test.Distribution.NoDistribution ->
+            Nothing
+
+        Test.Distribution.DistributionToReport r ->
+            Just (Test.Distribution.distributionReportTable r)
+
+        Test.Distribution.DistributionCheckSucceeded _ ->
+            Nothing
+
+        Test.Distribution.DistributionCheckFailed r ->
+            Just (Test.Distribution.distributionReportTable r)
+
+
+withChar : Char -> String -> String
+withChar icon str =
+    String.fromChar icon ++ " " ++ str ++ "\n"
+
+
+indent : String -> String
+indent str =
+    str
+        |> String.split "\n"
+        |> List.map ((++) "    ")
+        |> String.join "\n"
+
+
+pluralize : String -> String -> Int -> String
+pluralize singular plural count =
+    String.fromInt count
+        ++ " "
+        ++ (if count == 1 then
+                singular
+
+            else
+                plural
+           )

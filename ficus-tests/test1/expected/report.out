@@ -1,0 +1,156 @@
+Running 25 tests.
+
+↓ Abb
+✗ second
+
+    Abb second
+
+
+↓ Abb
+✗ first
+
+    Abb first
+
+
+↓ ABc
+✗ second
+
+    ABc second
+
+
+↓ ABc
+✗ first
+
+    ABc first
+
+
+↓ Alpha
+✗ second
+
+    Alpha second
+
+
+↓ Alpha
+✗ first
+
+    Alpha first
+
+
+↓ Alpha.Beta
+✗ second
+
+    Alpha.Beta second
+
+
+↓ Alpha.Beta
+✗ first
+
+    Alpha.Beta first
+
+
+↓ AlphaZ
+✗ second
+
+    AlphaZ second
+
+
+↓ AlphaZ
+✗ first
+
+    AlphaZ first
+
+
+↓ SmokeTests
+↓ double
+✗ fail ints
+
+    6
+    ╷
+    │ Expect.equal
+    ╵
+    7
+
+
+↓ SmokeTests
+↓ double
+✗ fail records
+
+          ▼           ▼   
+    { a = 2, b = "hellp" }
+    ╷
+    │ Expect.equal
+    ╵
+    { a = 1, b = "hello" }
+          ▲           ▲   
+
+
+↓ SmokeTests
+↓ double
+✗ fail list
+
+    1, 5, 3
+    ╷
+    │ Expect.equalLists
+    ╵
+    1, 2, 3
+    
+    The first diff is at index 1: it was `5`, but `2` was expected.
+
+
+↓ SmokeTests
+↓ double
+✗ less
+
+    3
+    ╷
+    │ Expect.lessThan
+    ╵
+    2
+
+
+↓ SmokeTests
+↓ double
+✗ float
+
+    0.30000000000000004
+    ╷
+    │ Expect.within Absolute 1e-20
+    ╵
+    0.3
+
+
+↓ SmokeTests
+↓ double
+✗ ints
+
+Given 500
+
+    500
+    ╷
+    │ Expect.lessThan
+    ╵
+    500
+
+
+↓ SmokeTests
+↓ double
+✗ two
+
+Given (["","",""],0)
+
+    ▼▼▼▼ 
+    False
+    ╷
+    │ Expect.equal
+    ╵
+    True
+    ▲▲▲ 
+
+
+
+TEST RUN FAILED
+
+Passed:   7
+Failed:   17
+Todo:     1
+

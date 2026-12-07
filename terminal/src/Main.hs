@@ -18,6 +18,7 @@ import Terminal.Helpers
 import qualified Bump
 import qualified Develop
 import qualified Diff
+import qualified FicusTest
 import qualified Init
 import qualified InitFiles
 import qualified Install
@@ -52,6 +53,7 @@ commands progArgs =
     , reactor
     , make
     , run progArgs
+    , test
     , install
     , bump
     , diff
@@ -271,6 +273,51 @@ run progArgs =
         |-- flag "cc" Native.ccParser "The C compiler. The default is $CC, else cc."
   in
   Terminal.Command "run" (Common summary) details example (require1 id elmFile) runFlags (Run.run progArgs)
+
+
+
+-- TEST (TEST-1)
+
+
+test :: Terminal.Command
+test =
+  let
+    summary =
+      "Ficus: run the tests of tests/ (elm-explorations/test) as elm-test does,\
+      \ on native C or WebAssembly."
+
+    details =
+      "The `test` command builds the tests to a native executable and runs them:"
+
+    example =
+      stack
+        [ P.indent 4 $ P.green "ficus test"
+        , P.indent 4 $ P.green "ficus test tests/FooTests.elm --seed=7 --fuzz=1000"
+        , reflow
+            "The arguments are test files or directories (default: tests/). The exit code is 0\
+            \ when all tests pass, 2 when one fails, 3 when the run is incomplete (Test.todo,\
+            \ Test.only, Test.skip) and 1 on any other problem. A crash in a test ends the run."
+        ]
+
+    testFlags =
+      flags FicusTest.Flags
+        |-- flag "seed" FicusTest.seedParser "The seed of the fuzz tests. The default is a new random one."
+        |-- flag "fuzz" FicusTest.fuzzParser "How many times each fuzz test runs. The default is 100."
+        |-- flag "target" Wasm.targetParser "--target=wasm builds a .wasm and runs it with wasmtime (or $WASMTIME). The default is native C."
+        |-- flag "cc" Native.ccParser "The C compiler. The default is $CC, else cc."
+  in
+  Terminal.Command "test" (Common summary) details example (zeroOrMore testFile) testFlags FicusTest.run
+
+
+testFile :: Parser FilePath
+testFile =
+  Parser
+    { _singular = "test file"
+    , _plural = "test files"
+    , _parser = Just
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["tests", "tests/Example.elm"]
+    }
 
 
 
