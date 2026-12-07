@@ -5,13 +5,18 @@ This is a private test build. Please do not pass it on.
 
 ## Requirements
 
-- Linux x86-64 (built on Fedora).
-- A C compiler on the PATH: gcc (or clang, tcc; or name one with `--cc=PROG` or `CC=PROG`).
-- Shared libraries libgmp, libz and libtinfo (Fedora: `gmp`, `zlib-ng-compat` or `zlib`, `ncurses-libs`; Debian/Ubuntu: `libgmp10`, `zlib1g`, `libtinfo6`).
-- Network access to https://package.elm-lang.org the first time you start a project: the packages are cached in `~/.ficus`
-  (override with `FICUS_HOME`). Elm's `~/.elm` is never touched.
-- For WebAssembly: wasi-sdk 34.x, in `$WASI_SDK_PATH` when that is set, else in `<bin>/../share/ficus/wasi-sdk`, else in `/opt/wasi-sdk`.
-- Optional: node, for `ficus repl` and for running JavaScript output.
+- Linux x86-64. Tested: Ubuntu 22.04, Debian 12, Fedora 45. `bin/ficus` is statically linked: it needs no shared libraries.
+- A C compiler and the C library headers: gcc (Debian/Ubuntu: `gcc` and `libc6-dev`; Fedora: `gcc`), or clang or tcc
+  (or name one with `--cc=PROG` or `CC=PROG`).
+- `ca-certificates`: without it the package download fails.
+- Network access to https://package.elm-lang.org and https://github.com the first time you start a project: the packages are
+  cached in `~/.ficus` (override with `FICUS_HOME`). Elm's `~/.elm` is never touched.
+- For WebAssembly only: wasi-sdk 34 (tested with 34.0). Download `wasi-sdk-34.0-x86_64-linux.tar.gz` from
+  https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34, unpack it, and either set `WASI_SDK_PATH` to the unpacked
+  directory or put it at `/opt/wasi-sdk` (or `<bin>/../share/ficus/wasi-sdk`). When `WASI_SDK_PATH` is set, only it is used.
+- node, only for `ficus repl` and for running JavaScript output yourself. `ficus reactor` needs no node.
+
+The licences of what is inside the binary are in `THIRD-PARTY-NOTICES`.
 
 ## Quickstart (three steps)
 
@@ -23,6 +28,8 @@ ficus make src/Main.fic                 # writes index.html: open it in a browse
 
 `src/Main.fic` is a browser program, so it runs in a page; `ficus run` is for command line and worker programs.
 The full text is `docs/guide/01-quickstart.md`.
+
+`ficus reactor` compiles `.elm` files only: it shows a `.fic` file as source text. For `.fic` use `ficus make`.
 
 ## What `ficus make` writes
 
