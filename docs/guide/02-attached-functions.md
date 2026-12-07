@@ -360,15 +360,19 @@ Write `Money.add`. `==` keeps working structurally on any type without functions
 types ... do not have members yet"). Wrap the type in a custom type to give it members. A single field wrapper is
 planned to cost nothing.
 
-**`derive`.** `where derive compare` is planned, not implemented; today it is a syntax error:
+**`derive`.** A line `derive compare, toString` in the `where` block generates those members from the constructors.
+It works in C and WASM output and is refused in JavaScript output (message DERIVED MEMBERS). This compiles to C
+(`ficus make src/Main.fic --output=main` and run it: it logs `r: (LT,"Spades")`):
 
-<!-- guide-out: n-derive err -->
-```text
-I got stuck while parsing the `derive` definition:
-
-8|         derive compare
-                         ^
+```elm
+type Suit
+    = Hearts
+    | Spades
+    where
+        derive compare, toString
 ```
+
+A derived `compare` ignores a hand written `eq`; a type with its own `eq` must write `compare` itself.
 
 **Constraints on local definitions.** Only top level functions and members can have a `where` after the signature.
 

@@ -387,8 +387,17 @@ Ficus: a regular expression exceeded its step budget
 - Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
   (`docs/KNOWN-REJECTS.md`: one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
-## 4.9 Planned, not implemented
+## 4.9 Differences and limits, short list
 
-Sized integers `Int8..Int64`, `Word8..Word64`, `Float32` (decided names, rev 132); operators for your own types and
-`derive` (chapter 2); `Console` and file modules; `Vector` literal syntax; hashing `Dict`; JavaScript output for
-`Vector`, `Bitwise64` and constrained functions; arbitrary-precision integers (a separate branch, `feat/bigint`, not in this binary).
+- `.elm` files follow Elm 0.19.3 exactly. `.fic` files get the Ficus features: `Vector` without an import, `List.List`, `Lazy`, members, `derive`.
+- Http and File are refused on native C. A WASM command needs the browser host for Http and File.
+- `derive` is refused on JavaScript output. `Vector` works on JavaScript.
+- `elm-explorations/markdown` is JavaScript only.
+- Known rejects: see `docs/KNOWN-REJECTS.md` in the workspace (one package, `mdgriffith/elm-markup 3.0.1`).
+- `ficus test` is planned, not yet available.
+
+## 4.10 Planned, not implemented
+
+Sized integers `Int8..Int64`, `Word8..Word64`, `Float32` (decided names, rev 132); operators for your own types;
+`Console` and file modules; `Vector` literal syntax; hashing `Dict`; JavaScript output for
+`Bitwise64` and constrained functions; arbitrary-precision integers (a separate branch, `feat/bigint`, not in this binary).

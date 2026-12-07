@@ -1,6 +1,8 @@
 # 1. Quickstart
 
 You need `ficus` on your `PATH` and, for native programs, a C compiler (gcc, clang or tcc).
+`ficus --version` prints the version, for example `ficus 0.1.0-dev (da64dfec, 2026-12-06)`, and `based on Elm 0.19.3`; include it in any report.
+The package cache is `~/.ficus` (set `FICUS_HOME` to move it); Elm's `~/.elm` is not touched. The first `init` or `make` needs the network to download packages.
 
 ## Start a project
 
@@ -65,3 +67,8 @@ ficus run src/Hello.fic -- one "two words"
 ```
 
 `Hello` has `()` flags, so it ignores them.
+
+## WebAssembly
+
+`ficus make src/Main.fic --output=main.wasm` needs wasi-sdk 34.x. Set `WASI_SDK_PATH` to its directory. Without it you get a
+"NO WASI SDK" message; C and JavaScript output do not need it.
