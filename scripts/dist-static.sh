@@ -23,8 +23,9 @@ rm -rf "$WORK/src"; mkdir -p "$WORK/src" "$WORK/cabal" "$OUT"
 git archive HEAD | tar -x -C "$WORK/src"
 
 # no git inside the build: Ficus.BuildInfo takes these
-FICUS_BUILD_COMMIT=$(git rev-parse --short=8 HEAD)
-FICUS_BUILD_DATE=$(git log -1 --format=%cs)
+# set both to stamp another commit when HEAD differs from it in the packing scripts only
+FICUS_BUILD_COMMIT=${FICUS_BUILD_COMMIT:-$(git rev-parse --short=8 HEAD)}
+FICUS_BUILD_DATE=${FICUS_BUILD_DATE:-$(git log -1 --format=%cs)}
 
 # the build directory is inside the container, so ficus itself is compiled afresh; the dependencies are kept in WORK.
 # The reactor front end is compiled by Template Haskell during the build and downloads its Elm packages (FICUS_HOME).
