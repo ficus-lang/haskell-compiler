@@ -443,9 +443,11 @@ reportExceptionsNicely :: SomeException -> IO a
 reportExceptionsNicely e =
   case fromException e of
     Just UserInterrupt -> throw e
-    -- DIST-3: an exit that was asked for (Root.checkHome has said why) is not an internal error
-    _ | Just code <- fromException e -> throw (code :: Exit.ExitCode)
-    _                  -> putException e >> throw e
+    _                  ->
+      -- DIST-3: an exit that was asked for (Root.checkHome has said why) is not an internal error
+      case fromException e :: Maybe Exit.ExitCode of
+        Just _  -> throw e
+        Nothing -> putException e >> throw e
 
 
 putException :: SomeException -> IO ()
