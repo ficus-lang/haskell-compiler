@@ -1,16 +1,14 @@
 # 2. Functions attached to a type, and constrained type variables
 
-State: binary `elmficA16` (branch `ficcus`, 17 Nov 2026). Every example below is a program in
-`ficus-tests/guide/<name>/`, built with the compiler and run in three modes (`python3 ficus-tests/guide/run.py`).
-The examples print with `Debug.log`; the `main` that calls `report` is the same in all of them and left out here
-(see `a-money/Main.fic`). Output lines are what a run prints on stdout.
+The examples print with `Debug.log`; the `main` that calls `report` is the same in all of them and left out here.
+Output lines are what a run prints on stdout.
 
 A custom type can carry its own functions, called *members*. A function can also say "my type variable `a` must
-have a member `add` of this type". This replaces the "abilities" of the early proposals (`docs/ABILITIES-PROPOSAL.md`).
+have a member `add` of this type".
 Everything is decided at compile time: every call is a direct call, nothing is looked up at run time.
 The syntax is new, so it only adds programs: no Elm 0.19 program changes meaning. It is accepted in `.fic` files only: a
 `.elm` file follows Elm 0.19.3 and gets Elm's own error with the hint "This is Ficus syntax; rename the file to .fic"
-(`a-elm-file` is `a-money` as `Main.elm`). A program that uses it is no longer valid Elm.
+A program that uses it is no longer valid Elm.
 
 ## 2.1 Members: the `where` block of a type
 
@@ -255,7 +253,7 @@ That type has these members:
 ```
 
 Fix: add the member to the type's `where` block (and export the type with `(..)` if it lives in another module).
-MEMBER TYPE MISMATCH is the same with a member of the wrong type (`e-wrong-type`: `T.add : T -> Int -> T`
+MEMBER TYPE MISMATCH is the same with a member of the wrong type (for example `T.add : T -> Int -> T`
 where `T -> T -> T` is needed).
 
 MISSING CONSTRAINT: generic code uses a constrained function at its own type variable without saying so.
@@ -278,7 +276,7 @@ a `where` block after the type annotation:
 ```
 
 The same title appears when the calling function has **no signature** at all; the message then prints the signature
-to write (`e-no-signature`). Fix: copy the `where` block it shows.
+to write. Fix: copy the `where` block it shows.
 
 NAME CLASH: the constraint name is already a top level name.
 
@@ -302,7 +300,7 @@ name here with `as`:
 ```
 
 UNKNOWN MEMBER TYPE: a constrained function is used where its type is not settled, for example on `[ 1, 2, 3 ]`
-(`e-builtin`, see 2.5). A member name that does not exist, written as `Money.plus`:
+(see 2.5). A member name that does not exist, written as `Money.plus`:
 
 <!-- guide-out: n-unknown-member err -->
 ```text
@@ -332,7 +330,7 @@ occur in the type of `size`:
 Fix: use `b` in the type of the function, or remove the constraint.
 
 NAME CLASH is also the error for two members of one type with one name ("The `T` type has multiple `zero` members",
-`e-dup-member`). Other titles seen in the tests: PROBLEM IN CONSTRAINT (a syntax error in a `has` line),
+Other titles: PROBLEM IN CONSTRAINT (a syntax error in a `has` line),
 MEMBER WITHOUT TYPE ANNOTATION (a member that has to satisfy a constraint inside its own module needs a signature),
 CYCLIC DEFINITION (two members defined by each other; it names `T.a` and `T.b`, never the internal `T$$a`).
 
@@ -386,7 +384,7 @@ The type annotation of `twice` is in a `let`, but I got stuck at this `where`:
 **JavaScript output.** A program that contains a constrained function does not compile to JavaScript yet
 (the member functions would have to be passed at run time; that design is not decided). The C output has no such
 limit. Members themselves (without constraints) are ordinary top level functions in the JS output and work
-(`a-js`: the program of 1.1 compiled to JavaScript and run under node prints the same two lines).
+(the program of 1.1 compiled to JavaScript and run under node prints the same two lines).
 
 <!-- guide-out: e-js err -->
 ```text
@@ -398,6 +396,6 @@ constraints:
     Main.sum
 ```
 
-Also not there: members in `elm make --docs` output (a doc comment on a member is ignored), inferred constraints, exporting
+Also not there: members in `ficus make --docs` output (a doc comment on a member is ignored), inferred constraints, exporting
 single members. Not planned: method syntax `x.add(y)`, instances for types you do not own (wrap the type), higher-kinded
 constraints (`Functor`, `Monad`). In the `.types` and `.mono` dumps a member shows as `Money$$add`; error messages never do.

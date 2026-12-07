@@ -20,7 +20,9 @@ STAGE=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/dist.XXXXXX"); trap 'r
 mkdir -p "$STAGE/$NAME/bin" "$STAGE/$NAME/docs"
 install -m755 "$BIN" "$STAGE/$NAME/bin/ficus"
 strip "$STAGE/$NAME/bin/ficus" 2>/dev/null || true
-cp -r docs/guide "$STAGE/$NAME/docs/guide"
+# the guide chapters that ship (00-compatibility.md is a stale draft); the test markers of the examples are left out
+mkdir "$STAGE/$NAME/docs/guide"
+for f in docs/guide/0[1-6]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
 cp LICENSE "$STAGE/$NAME/LICENSE"
 sed "s/@VERSION@/$VERSION/g" scripts/README-TESTERS.md > "$STAGE/$NAME/README-TESTERS.md"
 mkdir -p "$OUT"

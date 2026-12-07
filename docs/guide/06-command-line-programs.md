@@ -1,9 +1,6 @@
 # 6. Command line programs: `interact`, tasks and the Elm architecture
 
-State: binary `elmficIH1`. Every program below is a test case in `ficus-tests/io/cases/ioh-guide-*` (source, input and output are
-checked by `python3 ficus-tests/io/run.py --only ioh-guide-1,ioh-guide-2,ioh-guide-2-eof,ioh-guide-3`; the guide check
-`python3 ficus-tests/guide/run.py --docs` compares each block here with its case file). Design: `docs/IO-DESIGN.md`.
-They are `.fic` programs (`Cli` and `Console` are not importable from `.elm`), and run the same on C, on node
+The programs here are `.fic` programs (`Cli` and `Console` are not importable from `.elm`), and run the same on C, on node
 (`--output=x.js`, then `node x.js`) and, for the programs that do not read stdin, on WASM. Reading stdin is refused on WASM.
 
 ## 6.1 The shortest program: `Cli.interact`

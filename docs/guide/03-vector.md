@@ -1,19 +1,9 @@
 # 3. Vector: a flat array that updates in place
 
-State: binary `elmficA16`. Examples are in `ficus-tests/guide/v-*`; "FIC_STATS" lines come from a run built with
-`-DFIC_STATS` (see 3.4). Source: `overlay/Vector.elm`, `runtime/fic_vector.h`; design notes `docs/STAGE4-V1.md`, `V2`, `V3`.
-
 `Vector a` is a new type of the core library: a sequence of values stored side by side in one block of memory.
 It has the API of `Array`, and it is **updated in place when nobody else holds the vector**; otherwise the update
-copies it. `import Vector exposing (Vector)` works in `.elm` and `.fic` files, **in C builds only**: there is no
-`Vector` in the JavaScript output (the same line gives Elm's MODULE NOT FOUND there):
-
-<!-- guide-out: v-js err -->
-```text
--- MODULE NOT FOUND ----------------------------------------------- src/Main.fic
-
-You are trying to import a `Vector` module:
-```
+copies it. `Vector` is available in `.fic` files only (a `.elm` file gets Elm's MODULE NOT FOUND), for C, WebAssembly and
+JavaScript output.
 
 ## 3.1 Vector against Array
 
@@ -27,11 +17,11 @@ You are trying to import a `Vector` module:
 | Printed as | `Array.fromList [1,2]` | `Vector.fromList [1,2]` |
 | `==` | by length and elements | by length and elements |
 | `comparable` | no | no |
-| Available in JS output | yes | no |
+| Available in `.elm` files | yes | no |
 
 Measured on five benchmark programs, the `Vector` version is 1.7 to 10.5 times faster than the `Array` version
-(`docs/STAGE4-V3.md`: nbody 1.7, spectral 2.7, fannkuch 3.6, hamvec 6.1, sieve 10.5), because it avoids the tree, the boxing
-and the per-update allocation. See 4.4 for the numbers against C and Rust. Use `Array` when the program must also
+(nbody 1.7, spectral 2.7, fannkuch 3.6, hamvec 6.1, sieve 10.5), because it avoids the tree, the boxing
+and the per-update allocation. See 5.5 for the numbers against C and Rust. Use `Array` when the program must also
 build as Elm; use `Vector` when you want speed in a C build. The same steps on both, with the same results:
 
 <!-- guide: v-array-same/Main.fic -->
@@ -211,8 +201,8 @@ Rules of thumb:
 1. **One owner.** Update the vector you were handed and return it. Do not store it in two places, and do not read the
    old value after the update. A vector held in a record field, a closure or a second variable counts as another holder.
 2. **No sharing in loops.** `Vector.repeat n x` puts the *same* `x` in every slot. For a vector of vectors the first update of
-   each row copies the shared row (`v-repeat-shared`: `vec_copy 99`). Build with `Vector.initialize n (\_ -> ...)` and each row
-   is its own (`v-nested`: `vec_copy 0`, 10,300 in-place writes). Then `Vector.update y (Vector.set x v)` is in place on both levels:
+   each row copies the shared row (`vec_copy 99`). Build with `Vector.initialize n (\_ -> ...)` and each row
+   is its own (`vec_copy 0`, 10,300 in-place writes). Then `Vector.update y (Vector.set x v)` is in place on both levels:
 
 <!-- guide: v-nested/Main.fic -->
 ```elm
@@ -235,11 +225,11 @@ paint i n g =
 4. **Prefer the library loops** (`foldl`, `initialize`, `map`, `filter`): they build their result with in-place pushes.
 5. **Size the vector.** `Vector.withCapacity n` plus `push` avoids regrowth; `initialize n f` and `repeat n x` allocate once.
 6. **`slice` of a unique vector cuts in place**, so a queue read from the front is cheap: 900 `slice 1 n v` steps on
-   1000 elements copy nothing (`v-slice`: `vec_copy 0`). `append a b` extends `a` in place when it is unique and has room.
+   1000 elements copy nothing (`vec_copy 0`). `append a b` extends `a` in place when it is unique and has room.
 7. **Layout.** `Vector Int` uses 8 bytes per element, `Vector Float` 8, `Vector Char` 4, `Vector Bool` 1; a record of
    scalars is stored inline (a flat struct per element). A record with a `String` or `List` field is stored inline with a pointer
-   map. A `Vector Int` of a million elements is 8 MB. There are no `Word8` vectors yet (planned with the sized integers), so a
-   byte buffer costs 8 bytes per byte.
+   map. A `Vector Int` of a million elements is 8 MB. The sized integers (`import Word8 exposing (Word8)` and so on) are stored
+   at their own width, so use `Vector Word8` for a byte buffer.
 8. **Out of range is a silent no-op** for `set`, `swap`, `update`: a wrong index shows as a wrong answer, not a crash.
    Test with `FIC_CHECK` (a build macro: `-DFIC_CHECK` tests every index read).
 
@@ -269,6 +259,4 @@ A package that itself imports the core `Vector` builds (the overlay is passed to
 ## 3.7 Not there yet
 
 - No literal syntax (`[| 1, 2, 3 |]` or similar) and no `Vector` in the default imports: planned.
-- No `Word8`, `Int32`, ... element types; `Vector Int` is always 64 bit per element (planned).
-- No JavaScript output (planned with the later JS target decision).
 - Two cheaper checks inside updates (the uniqueness test hoisted out of loops) are not done: measured upper bound 14 % on the sieve.
