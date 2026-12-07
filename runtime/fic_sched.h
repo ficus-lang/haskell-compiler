@@ -584,6 +584,10 @@ static void fic_sched_bind_async(fic_proc *p, fic_task_bind *b) {
   switch (b->kind) {
   case FIC_BIND_SLEEP: fic_tm_add(p, NULL, fic_timer_delay(b->ms), 0); break;
   case FIC_BIND_INTERVAL: { double ms = fic_timer_delay(b->ms); FIC_RC_DUP(b->a.p); fic_tm_add(p, b->a.p, ms, ms); break; }
+  /* FIX-dist: a browser-host binding (kinds 64 host, 65 Http, 67-69 File) reaches here only in a program with no browser host (a WASM
+     command, run by wasmtime or node:wasi): a clear error and exit 1, not a trap. Kind numbers are literal: their headers may be absent. */
+  case 65u: fflush(stdout); fprintf(stderr, "Http needs the browser host; run the generated index.html\n"); exit(1);
+  case 64u: case 67u: case 68u: case 69u: fflush(stdout); fprintf(stderr, "This program needs the browser host (a host binding of kind %u); run the generated index.html\n", (unsigned)b->kind); exit(1);
   default: fprintf(stderr, "internal: a binding of kind %u\n", (unsigned)b->kind); abort();
   }
 }

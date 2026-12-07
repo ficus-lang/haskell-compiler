@@ -9,6 +9,8 @@ with jsdom's XMLHttpRequest (drive.mjs); the traces must be equal. Plus:
   - fallback: HGet, HErrors and HStatus again with no XMLHttpRequest (the shim's fetch), against the same Elm trace;
   - yield: HGet, HTrack and HCancel again with a budget of 2 steps a drain (FIC_WASM_YIELD_STEPS=2: answers and progress events
     arrive while work is queued and are held, runtime/fic_wasm_yield.h), against the same Elm trace;
+  - command: a WASM command (--output=X.wasm) of an Http program, run by wasmtime and node:wasi, exits 1 with "Http needs the browser
+    host; run the generated index.html", no trap;
   - native: a native executable and C output of an Http program are refused at compile time ("HTTP WITHOUT A BROWSER");
   - jsid: the compiler's JavaScript for an Http program (`make src/HGet.elm --output=x.js`) is byte identical to elm0193's.
 Prints `webhttp: N cases, F failed`. Needs WASI_SDK_PATH and ficus-tools/dom/node_modules (jsdom)."""
@@ -93,6 +95,18 @@ def main():
                     rc, out, err = sh([elm, "make", "src/HGet.fic", "--output=" + out_name], d, env)
                     ok = rc != 0 and "HTTP WITHOUT A BROWSER" in out + err and not os.path.exists(os.path.join(d, out_name))
                     res.append(("HGet native " + out_name, ok, "" if ok else "status %d\n%s" % (rc, (out + err)[-800:])))
+            if name == "HGet" and os.environ.get("WASI_SDK_PATH"):   # HCmd = the audit's P03 (Browser.element, Http.get)
+                # FIX-dist: a WASM command (--output=X.wasm) has no browser host: a clear message and exit 1, not a trap
+                rc, out, err = sh([elm, "make", "src/HCmd.fic", "--output=hcmd.wasm"], d, env)
+                if rc != 0: res.append(("HCmd command build", False, "build failed\n" + (out + err)[-800:]))
+                else:
+                    runs = [("wasmtime", ["wasmtime", "run", "hcmd.wasm"])] if shutil.which("wasmtime") else []
+                    runs.append(("node:wasi", ["node", "--no-warnings", "-e", "const {WASI}=require('node:wasi');const w=new WASI({version:'preview1',returnOnExit:true});"
+                                 "WebAssembly.instantiate(require('fs').readFileSync('hcmd.wasm'),w.getImportObject()).then(r=>process.exit(w.start(r.instance)))"]))
+                    for tag, cmd in runs:
+                        rc, o, e = sh(cmd, d, env, timeout=60)
+                        ok = rc == 1 and "Http needs the browser host; run the generated index.html" in e and "trap" not in e and "unreachable" not in e + o
+                        res.append(("HCmd command " + tag, ok, "" if ok else "status %d\n%s%s" % (rc, o[-400:], e[-800:])))
             return res
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.j) as ex:

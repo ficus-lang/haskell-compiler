@@ -1,0 +1,2 @@
+{"kind": "fs",
+ "fixture": [{"file": "hello.txt", "text": "hello, file"}, {"dir": "sub"}, {"file": "sub/uni.txt", "text": "héllo €"}]}
