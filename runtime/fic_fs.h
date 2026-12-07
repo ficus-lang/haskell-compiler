@@ -200,7 +200,13 @@ int fic_fs_metadata(const char *p, size_t n, fic_ref *ok, int64_t *err) {
   if (path == NULL) return 1;
   if (stat(path, &st) != 0) { *err = fic_fs_errno(errno); free(path); return 1; }
   free(path);
+#if defined(__APPLE__) && defined(_POSIX_C_SOURCE) && !defined(_DARWIN_C_SOURCE)     /* MAC-1: macOS has no st_mtim */
+  ms = (int64_t)st.st_mtime * 1000 + (int64_t)(st.st_mtimensec / 1000000);
+#elif defined(__APPLE__)
+  ms = (int64_t)st.st_mtimespec.tv_sec * 1000 + (int64_t)(st.st_mtimespec.tv_nsec / 1000000);
+#else
   ms = (int64_t)st.st_mtim.tv_sec * 1000 + (int64_t)(st.st_mtim.tv_nsec / 1000000);
+#endif
   snprintf(text, sizeof text, "%d %lld %lld %d", S_ISREG(st.st_mode) ? 1 : S_ISDIR(st.st_mode) ? 2 : 3,
            (long long)st.st_size, (long long)ms, (int)(st.st_mode & 07777));
   *ok = fic_ffi_string(text, strlen(text));

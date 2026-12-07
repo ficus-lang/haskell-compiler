@@ -1,0 +1,108 @@
+# MAC-1: builds and tests a native macOS arm64 ficus and packs its tarball. Runs only on a push to a branch ci/mac*.
+name: mac
+
+on:
+  push:
+    branches: ['ci/mac*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: haskell-actions/setup@v2
+        id: hs
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.16'
+          cabal-update: false
+      - name: Versions
+        run: |
+          mkdir -p logs
+          { sw_vers; uname -m; ghc --version; cabal --version; clang --version; node --version; python3 --version; } | tee logs/versions.txt
+      - name: Cache the cabal store
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.hs.outputs.cabal-store }}
+          key: mac-arm64-ghc9.10.3-${{ hashFiles('cabal.project.freeze', 'elm.cabal') }}
+          restore-keys: mac-arm64-ghc9.10.3-
+      - name: Build the dependencies
+        run: |
+          set -o pipefail
+          cabal update "hackage.haskell.org,$(sed -n 's/^index-state: hackage.haskell.org //p' cabal.project.freeze)"
+          start=$(date +%s)
+          cabal build -j3 --only-dependencies exe:ficus 2>&1 | tee logs/build-deps.txt
+          echo "dependencies: $(( $(date +%s) - start )) s" | tee -a logs/build-time.txt
+      - name: Save the cabal store
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.hs.outputs.cabal-store }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Build ficus
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          cabal build -j3 exe:ficus 2>&1 | tee logs/build-ficus.txt
+          echo "ficus: $(( $(date +%s) - start )) s" | tee -a logs/build-time.txt
+          echo "FICUS=$(cabal list-bin exe:ficus)" >> "$GITHUB_ENV"
+      - name: Version and linked libraries
+        run: |
+          set -o pipefail
+          { "$FICUS" --version; "$FICUS" version; file "$FICUS"; } 2>&1 | tee logs/version.txt
+          otool -L "$FICUS" | tee logs/otool.txt
+          # only libraries of the system
+          if tail -n +2 logs/otool.txt | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
+            echo "ficus links a library that macOS does not have"; exit 1
+          fi
+      - name: Pack
+        run: |
+          set -o pipefail
+          FICUS_BIN="$FICUS" scripts/dist.sh dist-out 2>&1 | tee logs/dist.txt
+          shasum -a 256 dist-out/*.tar.gz | tee logs/sha256.txt
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -xzf dist-out/*.tar.gz -C "$RUNNER_TEMP/unpacked"
+          TESTED=$(echo "$RUNNER_TEMP"/unpacked/ficus-*/bin/ficus)
+          codesign -dv "$TESTED" 2>&1 | tee logs/codesign.txt
+          echo "TESTED=$TESTED" >> "$GITHUB_ENV"
+      # the tests use the binary of the tarball (stripped); each runs even when an earlier test failed
+      - name: Quickstart, C and JavaScript
+        if: ${{ !cancelled() && env.TESTED != '' }}
+        run: |
+          set -o pipefail
+          .github/mac/quickstart.sh "$TESTED" 2>&1 | tee logs/quickstart.txt
+      - name: The 16 targets (clang)
+        if: ${{ !cancelled() && env.TESTED != '' }}
+        run: |
+          set -o pipefail
+          FICUS_HOME="$RUNNER_TEMP/targets-home" python3 .github/mac/targets.py "$TESTED" clang 2>&1 | tee logs/targets.txt
+      - name: The native programs of the io gate
+        if: ${{ !cancelled() && env.TESTED != '' }}
+        run: |
+          set -o pipefail
+          # the package home that ficus-tests/attach/mkhome.py copies from: filled by one new project
+          mkdir -p "$RUNNER_TEMP/seed"
+          (cd "$RUNNER_TEMP/seed" && echo y | FICUS_HOME="$GITHUB_WORKSPACE/elm-home-difftest/0.19.3" "$TESTED" init)
+          (cd "$RUNNER_TEMP/seed" && FICUS_HOME="$GITHUB_WORKSPACE/elm-home-difftest/0.19.3" "$TESTED" make src/Main.fic --output=x.js)
+          CC=clang IO_NO_ELM0193=1 IO_NO_WASM=1 FICUS_SAFE="$PWD/.github/mac/safe" \
+            python3 ficus-tests/io/run.py --elm "$TESTED" -j 3 2>&1 | tee logs/io.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: logs
+          path: logs/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && env.TESTED != '' }}
+        with:
+          name: tarball
+          path: dist-out/*.tar.gz
+          retention-days: 7

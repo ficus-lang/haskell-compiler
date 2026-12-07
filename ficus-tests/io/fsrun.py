@@ -19,7 +19,7 @@ case.json keys: "deps" (packages, as ffi/run.py), "fixture": a list of
 leave WASM out. IO_BLESS=1 writes the missing expected.out / .err / .tree from the C --no-rc leg (to be reviewed).
 A case with a chmod needs a user that is not root (root ignores permission bits): as root it is skipped and reported.
 """
-import json, os, resource, shutil, stat, subprocess
+import json, os, resource, shutil, stat, subprocess, sys
 
 WASMTIME = os.environ.get("WASMTIME", "wasmtime")
 WASM = bool(os.environ.get("WASI_SDK_PATH")) and shutil.which(WASMTIME) is not None
@@ -91,7 +91,8 @@ def _umask():
 def _capped():
     """the C --no-rc leg: at most 4 GB of address space (ASan, node and wasmtime reserve more than that, so they are not capped)"""
     os.umask(0o022)
-    resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
+    if sys.platform != "darwin":     # MAC-1: macOS refuses an address space limit
+        resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
 
 
 def _run(cmd, cwd, env, cap=False):
@@ -120,7 +121,7 @@ def one(src, d, work, elm, env, spec, want, verbose, iorun):
     for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
         exe, err = iorun.build_c(elm, d, env, mode, tag)
         if err: res.append(err); continue
-        e = dict(os.environ, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else dict(os.environ)
+        e = dict(os.environ, ASAN_OPTIONS=iorun.LEAKS) if mode == "--rc" else dict(os.environ)
         legs.append(("C " + mode, [exe], e, False))
     rc, out = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
     if rc != 0: res.append("js COMPILE-FAIL:\n%s" % out.strip()[-1500:])

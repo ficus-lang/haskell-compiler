@@ -38,6 +38,8 @@ import fsrun
 
 ROOT = attach.ROOT
 CC = os.environ.get("CC", "gcc")
+NO_REF = bool(os.environ.get("IO_NO_ELM0193"))     # MAC-1: elm0193 is a Linux binary: leave its legs out
+LEAKS = "detect_leaks=0" if sys.platform == "darwin" else "detect_leaks=1"     # MAC-1: Apple clang has no LeakSanitizer (FIC_STATS still checks live 0)
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
 DEV = "Compiled in DEV mode."
 ELM0193 = os.path.join(ROOT, "bin", "elm0193")
@@ -184,6 +186,7 @@ def one(cid, elm, verbose):
         if kind == "fs":     # IO-d (fsrun.py)
             return fsrun.one(src, d, work, elm, env, spec, want, verbose, sys.modules[__name__])
         if kind == "elm-same":
+            if NO_REF: return ["skipped (needs elm0193) ok"]
             _, ours = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
             r = os.path.join(work, "r"); setup(src, r)
             _, ref = attach.run([ELM0193, "make", main_file(r), "--output=x.js"], r, ref_env(), limit=300)
@@ -216,7 +219,7 @@ def one(cid, elm, verbose):
         for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
             exe, err = build_c(elm, d, env, mode, tag)
             if err: res.append(err); continue
-            renv = dict(renv0, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv0
+            renv = dict(renv0, ASAN_OPTIONS=LEAKS) if mode == "--rc" else renv0
             runs[mode] = (exe, renv)
         if spec.get("node", True): runs["node"] = (None, renv0)
         merged = {}
@@ -244,7 +247,7 @@ def one(cid, elm, verbose):
                 res.append("%s %s\n--- stdout\n%s--- stderr\n%s" % (name, ", ".join(bad) or "ran", o[-1500:], e[-800:]))
             else:
                 res.append("%s ok" % name)
-        if spec.get("tcc"):     # IO-c: tcc builds the poll loop
+        if spec.get("tcc") and (sys.platform != "darwin" or shutil.which("tcc")):     # IO-c: tcc builds the poll loop
             rc, out = attach.run([elm, "make", main_file(d), "--output=xt.c", "--no-rc"], d, env, limit=300)
             b = subprocess.run(["tcc", "-w", os.path.join(d, "xt.c"), "-o", os.path.join(d, "xt"), "-lm", "-lpthread"], capture_output=True, text=True) if rc == 0 else None
             got = run([os.path.join(d, "xt")] + args, d, renv0, stdin=sin) if b is not None and b.returncode == 0 else None
@@ -258,7 +261,7 @@ def one(cid, elm, verbose):
         if "--no-rc" in merged and "node" in merged:
             res.append("merged ok" if merged["--no-rc"] == merged["node"]
                        else "MERGED DIFFERS\n--- c\n%s--- node\n%s" % (merged["--no-rc"][-800:], merged["node"][-800:]))
-        if "elm" in spec:
+        if "elm" in spec and not NO_REF:
             r = os.path.join(work, "e"); setup(src, r, spec["elm"])
             rc, out = attach.run([ELM0193, "make", "src/Main.elm", "--output=x.js"], r, ref_env(), limit=300)
             if rc != 0: res.append("elm0193 COMPILE-FAIL:\n%s" % out.strip()[-800:])
@@ -283,14 +286,14 @@ def elm_worker(src, d, work, elm, env, args, renv, want, verbose, sin=None):
     elmrun = os.path.join(HERE, "elmrun.js")
     res = []
     r = os.path.join(work, "r"); setup(src, r)
-    for name, comp, dd in (("elm0193 node", ELM0193, r), ("ours node", elm, d)):
+    for name, comp, dd in (("elm0193 node", ELM0193, r), ("ours node", elm, d))[1 if NO_REF else 0:]:
         rc, out = attach.run([comp, "make", "src/Main.elm", "--output=x.js"], dd, env, limit=300)
         if rc != 0: res.append("%s COMPILE-FAIL:\n%s" % (name, out.strip()[-800:])); continue
         res.append(check(name, run(["node", elmrun, os.path.join(dd, "x.js")] + args, dd, renv, stdin=sin), exp_out, want, verbose))
     for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
         exe, err = build_c(elm, d, env, mode, tag)
         if err: res.append(err); continue
-        e = dict(renv, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv
+        e = dict(renv, ASAN_OPTIONS=LEAKS) if mode == "--rc" else renv
         res.append(check("C " + mode, run([exe] + args, d, e, stdin=sin), exp_out, want, verbose, mode == "--rc"))
     return res
 
