@@ -89,3 +89,6 @@ spectral                           --*   DIST-3: comment of runtime/fic_fdlibm.h
 wordfreq                           --*   DIST-3: comment of runtime/fic_fdlibm.h
 effects3/E3Array.fic               --*   DIST-3: comment of runtime/fic_fdlibm.h
 effects3/X2ArrayPortOut.fic        --*   DIST-3: comment of runtime/fic_fdlibm.h
+hamming_heap_records               --*   DIST-3: comment of runtime/fic_fdlibm.h
+sieve_plain                        --*   DIST-3: comment of runtime/fic_fdlibm.h
+sieve_plain_hoist                  --*   DIST-3: comment of runtime/fic_fdlibm.h

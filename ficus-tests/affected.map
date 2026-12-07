@@ -23,6 +23,8 @@ docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
+# packing the testers' build: no harness reads these
+scripts/dist*.sh scripts/Containerfile.static : -
 
 # WEB-http: elm/http's core package, binding and shim side (also the C steps that read every program's runtime, and the reactor's)
 core-packages/elm/http/** : webhttp webfile compat typed
