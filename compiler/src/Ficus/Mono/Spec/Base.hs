@@ -1,9 +1,7 @@
 {-# OPTIONS_GHC -Wall #-}
 {-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.Spec.Base
-  ( keyLimit
-  , limitMessage
-  , typeSizeUpTo
+  ( typeSizeUpTo
   , typeSizeLimit
   , growthMessage
   , Env
@@ -45,25 +43,14 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Effects (Manager(..))
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Marks (Marks)
+import Ficus.Mono.Spec.Growth (Growth)
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), canonVars, defKeyOf, regionText)
 import Type.Readout
 
 
 
--- THE LIMIT (STAGE3-DESIGN (f)); the message is written here only
-
-keyLimit :: Int
-keyLimit = 64
-
-
-limitMessage :: String -> Key -> String
-limitMessage did key =
-  "cannot specialize `" ++ did ++ "`: more than " ++ show keyLimit ++ " instances are needed (the last key: "
-  ++ shorten (keyText key) ++ "). It is called at types that keep growing: a polymorphic recursion through a `comparable` or `==` variable "
-  ++ "(give the function a fixed type or hide the growth in a custom type)."
-  where shorten t = if length t > 160 then take 160 t ++ " ..." else t
-
+-- THE LIMITS (STAGE3-DESIGN (f)): the growth of one type here, the count of growing instances in Spec.Growth
 
 -- the number of nodes of a type, counted up to a cap (a type that doubles at each step is a shared tree: counting it all would never end)
 typeSizeUpTo :: Int -> MType -> Int
@@ -121,7 +108,7 @@ data S =
   S
     { sNext :: Int
     , sClones :: Map.Map CKey CloneId
-    , sCount :: Map.Map String Int
+    , sGrowth :: Growth                           -- (SPEC-64) the chains of requests and the growing instances
     , sQueue :: Seq.Seq (CloneId, CKey, Src)
     , sDone :: Map.Map CloneId MDef
     , sErrors :: [String]

@@ -47,6 +47,7 @@ import qualified Type.Recorder as Recorder
 
 import Ficus.Mono.Spec.Base (CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
 import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
+import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
 import Ficus.Mono.Spec.Inference (deadByMembers)
 import Ficus.Mono.Spec.Members (hiddenMembers, memberClone, sizedLiteral)
@@ -60,9 +61,10 @@ drain =
       case Seq.viewl q of
         Seq.EmptyL -> return ()
         (cid, ck, src) Seq.:< rest ->
-          do  modify' (\s -> s { sQueue = rest })
+          do  outer <- gets (growthCurrent . sGrowth)    -- `drain` runs inside `genClone` too (hoisted values)
+              modify' (\s -> s { sQueue = rest, sGrowth = setGrowthCurrent (Just cid) (sGrowth s) })
               def <- genClone cid ck src
-              modify' (\s -> s { sDone = Map.insert cid def (sDone s) })
+              modify' (\s -> s { sDone = Map.insert cid def (sDone s), sGrowth = setGrowthCurrent outer (sGrowth s) })
               drain
 
 

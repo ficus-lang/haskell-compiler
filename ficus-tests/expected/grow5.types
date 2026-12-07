@@ -1,0 +1,503 @@
+-- module Grow5: problems=0 instances=90 instance-failures=0 defaulted=352
+-- equality-uses: total=1 at-function=0
+module author/project:Grow5
+def same :: a -> a -> Int    [9:1-9:5]   id: author/project:Grow5.same   sig: v0 -> v0 -> Int   kinds: v0:any   group: author/project:Grow5.same nonrec ann
+  9:6-9:7 PVar x :: a
+  9:8-9:9 PVar y :: a
+  10:5-14:10 If :: Int
+    10:8-10:14 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := a   sig#: 2cdc0786   subst: v0 := <<author/project:Grow5.same|v0>>
+      10:8-10:9 VarLocal :: a
+      10:13-10:14 VarLocal :: a
+    11:9-11:10 Int :: Int
+    14:9-14:10 Int :: Int
+def wrap :: Int -> a -> Int    [18:1-18:5]   id: author/project:Grow5.wrap   sig: Int -> v0 -> Int   kinds: v0:any   group: author/project:Grow5.wrap rec ann
+  18:6-18:7 PVar n :: Int
+  18:8-18:9 PVar x :: a
+  19:5-23:44 If :: Int
+    19:8-19:14 Binop :: Bool   callee: elm/core:Basics.le   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      19:8-19:9 VarLocal :: Int
+      19:13-19:14 Int :: Int
+    20:9-20:17 Call :: Int
+      20:9-20:13 VarTopLevel :: a -> a -> Int   callee: author/project:Grow5.same   use: gen   instance: a1 := a   sig#: 18a1ef56   subst: v0 := <<author/project:Grow5.wrap|v0>>
+      20:14-20:15 VarLocal :: a
+      20:16-20:17 VarLocal :: a
+    23:9-23:44 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      23:9-23:17 Call :: Int
+        23:9-23:13 VarTopLevel :: a -> a -> Int   callee: author/project:Grow5.same   use: gen   instance: a1 := a   sig#: 18a1ef56   subst: v0 := <<author/project:Grow5.wrap|v0>>
+        23:14-23:15 VarLocal :: a
+        23:16-23:17 VarLocal :: a
+      23:20-23:44 Call :: Int
+        23:20-23:25 VarTopLevel :: Int -> ( Char, Int ) -> Int   callee: author/project:Grow5.wrap2   use: rec   instance: a2 := ( Char, Int )   sig#: 917aa64e   subst: v0 := ( Char, Int )
+        23:27-23:32 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          23:27-23:28 VarLocal :: Int
+          23:31-23:32 Int :: Int
+        23:34-23:44 Pair :: ( Char, Int )
+          23:36-23:39 Chr :: Char
+          23:41-23:42 VarLocal :: Int
+def wrap2 :: Int -> a -> Int    [27:1-27:6]   id: author/project:Grow5.wrap2   sig: Int -> v0 -> Int   kinds: v0:any   group: author/project:Grow5.wrap rec ann
+  28:5-28:9 VarTopLevel :: Int -> a -> Int   callee: author/project:Grow5.wrap   use: rec   instance: a1 := a   sig#: 917aa64e   subst: v0 := <<author/project:Grow5.wrap2|v0>>
+def total :: Int    [32:1-32:6]   id: author/project:Grow5.total   sig: Int   kinds:    group: author/project:Grow5.total nonrec ann
+  33:5-105:10 Call :: Int
+    33:5-33:13 VarForeign :: List Int -> Int   callee: elm/core:List.sum   instance: number := Int   sig#: 78b59c50   subst: v0 := Int
+    34:9-105:10 List :: List Int
+      34:11-34:37 Call :: Int
+        34:11-34:15 VarTopLevel :: { f0 : Int } -> { f0 : Int } -> Int   <= { f0 : number } -> { f0 : number } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f0 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f0 : Int }
+        34:16-34:26 Record :: { f0 : Int }   <= { f0 : number }
+          34:23-34:24 Int :: Int   <= number
+        34:27-34:37 Record :: { f0 : Int }   <= { f0 : number }
+          34:34-34:35 Int :: Int   <= number
+      35:11-35:37 Call :: Int
+        35:11-35:15 VarTopLevel :: { f1 : Int } -> { f1 : Int } -> Int   <= { f1 : number1 } -> { f1 : number1 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f1 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f1 : Int }
+        35:16-35:26 Record :: { f1 : Int }   <= { f1 : number1 }
+          35:23-35:24 Int :: Int   <= number1
+        35:27-35:37 Record :: { f1 : Int }   <= { f1 : number1 }
+          35:34-35:35 Int :: Int   <= number1
+      36:11-36:37 Call :: Int
+        36:11-36:15 VarTopLevel :: { f2 : Int } -> { f2 : Int } -> Int   <= { f2 : number2 } -> { f2 : number2 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f2 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f2 : Int }
+        36:16-36:26 Record :: { f2 : Int }   <= { f2 : number2 }
+          36:23-36:24 Int :: Int   <= number2
+        36:27-36:37 Record :: { f2 : Int }   <= { f2 : number2 }
+          36:34-36:35 Int :: Int   <= number2
+      37:11-37:37 Call :: Int
+        37:11-37:15 VarTopLevel :: { f3 : Int } -> { f3 : Int } -> Int   <= { f3 : number3 } -> { f3 : number3 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f3 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f3 : Int }
+        37:16-37:26 Record :: { f3 : Int }   <= { f3 : number3 }
+          37:23-37:24 Int :: Int   <= number3
+        37:27-37:37 Record :: { f3 : Int }   <= { f3 : number3 }
+          37:34-37:35 Int :: Int   <= number3
+      38:11-38:37 Call :: Int
+        38:11-38:15 VarTopLevel :: { f4 : Int } -> { f4 : Int } -> Int   <= { f4 : number4 } -> { f4 : number4 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f4 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f4 : Int }
+        38:16-38:26 Record :: { f4 : Int }   <= { f4 : number4 }
+          38:23-38:24 Int :: Int   <= number4
+        38:27-38:37 Record :: { f4 : Int }   <= { f4 : number4 }
+          38:34-38:35 Int :: Int   <= number4
+      39:11-39:37 Call :: Int
+        39:11-39:15 VarTopLevel :: { f5 : Int } -> { f5 : Int } -> Int   <= { f5 : number5 } -> { f5 : number5 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f5 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f5 : Int }
+        39:16-39:26 Record :: { f5 : Int }   <= { f5 : number5 }
+          39:23-39:24 Int :: Int   <= number5
+        39:27-39:37 Record :: { f5 : Int }   <= { f5 : number5 }
+          39:34-39:35 Int :: Int   <= number5
+      40:11-40:37 Call :: Int
+        40:11-40:15 VarTopLevel :: { f6 : Int } -> { f6 : Int } -> Int   <= { f6 : number6 } -> { f6 : number6 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f6 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f6 : Int }
+        40:16-40:26 Record :: { f6 : Int }   <= { f6 : number6 }
+          40:23-40:24 Int :: Int   <= number6
+        40:27-40:37 Record :: { f6 : Int }   <= { f6 : number6 }
+          40:34-40:35 Int :: Int   <= number6
+      41:11-41:37 Call :: Int
+        41:11-41:15 VarTopLevel :: { f7 : Int } -> { f7 : Int } -> Int   <= { f7 : number7 } -> { f7 : number7 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f7 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f7 : Int }
+        41:16-41:26 Record :: { f7 : Int }   <= { f7 : number7 }
+          41:23-41:24 Int :: Int   <= number7
+        41:27-41:37 Record :: { f7 : Int }   <= { f7 : number7 }
+          41:34-41:35 Int :: Int   <= number7
+      42:11-42:37 Call :: Int
+        42:11-42:15 VarTopLevel :: { f8 : Int } -> { f8 : Int } -> Int   <= { f8 : number8 } -> { f8 : number8 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f8 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f8 : Int }
+        42:16-42:26 Record :: { f8 : Int }   <= { f8 : number8 }
+          42:23-42:24 Int :: Int   <= number8
+        42:27-42:37 Record :: { f8 : Int }   <= { f8 : number8 }
+          42:34-42:35 Int :: Int   <= number8
+      43:11-43:37 Call :: Int
+        43:11-43:15 VarTopLevel :: { f9 : Int } -> { f9 : Int } -> Int   <= { f9 : number9 } -> { f9 : number9 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f9 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f9 : Int }
+        43:16-43:26 Record :: { f9 : Int }   <= { f9 : number9 }
+          43:23-43:24 Int :: Int   <= number9
+        43:27-43:37 Record :: { f9 : Int }   <= { f9 : number9 }
+          43:34-43:35 Int :: Int   <= number9
+      44:11-44:40 Call :: Int
+        44:11-44:15 VarTopLevel :: { f10 : Int } -> { f10 : Int } -> Int   <= { f10 : number10 } -> { f10 : number10 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f10 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f10 : Int }
+        44:16-44:28 Record :: { f10 : Int }   <= { f10 : number10 }
+          44:24-44:26 Int :: Int   <= number10
+        44:29-44:40 Record :: { f10 : Int }   <= { f10 : number10 }
+          44:37-44:38 Int :: Int   <= number10
+      45:11-45:40 Call :: Int
+        45:11-45:15 VarTopLevel :: { f11 : Int } -> { f11 : Int } -> Int   <= { f11 : number11 } -> { f11 : number11 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f11 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f11 : Int }
+        45:16-45:28 Record :: { f11 : Int }   <= { f11 : number11 }
+          45:24-45:26 Int :: Int   <= number11
+        45:29-45:40 Record :: { f11 : Int }   <= { f11 : number11 }
+          45:37-45:38 Int :: Int   <= number11
+      46:11-46:40 Call :: Int
+        46:11-46:15 VarTopLevel :: { f12 : Int } -> { f12 : Int } -> Int   <= { f12 : number12 } -> { f12 : number12 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f12 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f12 : Int }
+        46:16-46:28 Record :: { f12 : Int }   <= { f12 : number12 }
+          46:24-46:26 Int :: Int   <= number12
+        46:29-46:40 Record :: { f12 : Int }   <= { f12 : number12 }
+          46:37-46:38 Int :: Int   <= number12
+      47:11-47:40 Call :: Int
+        47:11-47:15 VarTopLevel :: { f13 : Int } -> { f13 : Int } -> Int   <= { f13 : number13 } -> { f13 : number13 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f13 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f13 : Int }
+        47:16-47:28 Record :: { f13 : Int }   <= { f13 : number13 }
+          47:24-47:26 Int :: Int   <= number13
+        47:29-47:40 Record :: { f13 : Int }   <= { f13 : number13 }
+          47:37-47:38 Int :: Int   <= number13
+      48:11-48:40 Call :: Int
+        48:11-48:15 VarTopLevel :: { f14 : Int } -> { f14 : Int } -> Int   <= { f14 : number14 } -> { f14 : number14 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f14 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f14 : Int }
+        48:16-48:28 Record :: { f14 : Int }   <= { f14 : number14 }
+          48:24-48:26 Int :: Int   <= number14
+        48:29-48:40 Record :: { f14 : Int }   <= { f14 : number14 }
+          48:37-48:38 Int :: Int   <= number14
+      49:11-49:40 Call :: Int
+        49:11-49:15 VarTopLevel :: { f15 : Int } -> { f15 : Int } -> Int   <= { f15 : number15 } -> { f15 : number15 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f15 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f15 : Int }
+        49:16-49:28 Record :: { f15 : Int }   <= { f15 : number15 }
+          49:24-49:26 Int :: Int   <= number15
+        49:29-49:40 Record :: { f15 : Int }   <= { f15 : number15 }
+          49:37-49:38 Int :: Int   <= number15
+      50:11-50:40 Call :: Int
+        50:11-50:15 VarTopLevel :: { f16 : Int } -> { f16 : Int } -> Int   <= { f16 : number16 } -> { f16 : number16 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f16 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f16 : Int }
+        50:16-50:28 Record :: { f16 : Int }   <= { f16 : number16 }
+          50:24-50:26 Int :: Int   <= number16
+        50:29-50:40 Record :: { f16 : Int }   <= { f16 : number16 }
+          50:37-50:38 Int :: Int   <= number16
+      51:11-51:40 Call :: Int
+        51:11-51:15 VarTopLevel :: { f17 : Int } -> { f17 : Int } -> Int   <= { f17 : number17 } -> { f17 : number17 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f17 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f17 : Int }
+        51:16-51:28 Record :: { f17 : Int }   <= { f17 : number17 }
+          51:24-51:26 Int :: Int   <= number17
+        51:29-51:40 Record :: { f17 : Int }   <= { f17 : number17 }
+          51:37-51:38 Int :: Int   <= number17
+      52:11-52:40 Call :: Int
+        52:11-52:15 VarTopLevel :: { f18 : Int } -> { f18 : Int } -> Int   <= { f18 : number18 } -> { f18 : number18 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f18 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f18 : Int }
+        52:16-52:28 Record :: { f18 : Int }   <= { f18 : number18 }
+          52:24-52:26 Int :: Int   <= number18
+        52:29-52:40 Record :: { f18 : Int }   <= { f18 : number18 }
+          52:37-52:38 Int :: Int   <= number18
+      53:11-53:40 Call :: Int
+        53:11-53:15 VarTopLevel :: { f19 : Int } -> { f19 : Int } -> Int   <= { f19 : number19 } -> { f19 : number19 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f19 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f19 : Int }
+        53:16-53:28 Record :: { f19 : Int }   <= { f19 : number19 }
+          53:24-53:26 Int :: Int   <= number19
+        53:29-53:40 Record :: { f19 : Int }   <= { f19 : number19 }
+          53:37-53:38 Int :: Int   <= number19
+      54:11-54:40 Call :: Int
+        54:11-54:15 VarTopLevel :: { f20 : Int } -> { f20 : Int } -> Int   <= { f20 : number20 } -> { f20 : number20 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f20 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f20 : Int }
+        54:16-54:28 Record :: { f20 : Int }   <= { f20 : number20 }
+          54:24-54:26 Int :: Int   <= number20
+        54:29-54:40 Record :: { f20 : Int }   <= { f20 : number20 }
+          54:37-54:38 Int :: Int   <= number20
+      55:11-55:40 Call :: Int
+        55:11-55:15 VarTopLevel :: { f21 : Int } -> { f21 : Int } -> Int   <= { f21 : number21 } -> { f21 : number21 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f21 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f21 : Int }
+        55:16-55:28 Record :: { f21 : Int }   <= { f21 : number21 }
+          55:24-55:26 Int :: Int   <= number21
+        55:29-55:40 Record :: { f21 : Int }   <= { f21 : number21 }
+          55:37-55:38 Int :: Int   <= number21
+      56:11-56:40 Call :: Int
+        56:11-56:15 VarTopLevel :: { f22 : Int } -> { f22 : Int } -> Int   <= { f22 : number22 } -> { f22 : number22 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f22 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f22 : Int }
+        56:16-56:28 Record :: { f22 : Int }   <= { f22 : number22 }
+          56:24-56:26 Int :: Int   <= number22
+        56:29-56:40 Record :: { f22 : Int }   <= { f22 : number22 }
+          56:37-56:38 Int :: Int   <= number22
+      57:11-57:40 Call :: Int
+        57:11-57:15 VarTopLevel :: { f23 : Int } -> { f23 : Int } -> Int   <= { f23 : number23 } -> { f23 : number23 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f23 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f23 : Int }
+        57:16-57:28 Record :: { f23 : Int }   <= { f23 : number23 }
+          57:24-57:26 Int :: Int   <= number23
+        57:29-57:40 Record :: { f23 : Int }   <= { f23 : number23 }
+          57:37-57:38 Int :: Int   <= number23
+      58:11-58:40 Call :: Int
+        58:11-58:15 VarTopLevel :: { f24 : Int } -> { f24 : Int } -> Int   <= { f24 : number24 } -> { f24 : number24 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f24 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f24 : Int }
+        58:16-58:28 Record :: { f24 : Int }   <= { f24 : number24 }
+          58:24-58:26 Int :: Int   <= number24
+        58:29-58:40 Record :: { f24 : Int }   <= { f24 : number24 }
+          58:37-58:38 Int :: Int   <= number24
+      59:11-59:40 Call :: Int
+        59:11-59:15 VarTopLevel :: { f25 : Int } -> { f25 : Int } -> Int   <= { f25 : number25 } -> { f25 : number25 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f25 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f25 : Int }
+        59:16-59:28 Record :: { f25 : Int }   <= { f25 : number25 }
+          59:24-59:26 Int :: Int   <= number25
+        59:29-59:40 Record :: { f25 : Int }   <= { f25 : number25 }
+          59:37-59:38 Int :: Int   <= number25
+      60:11-60:40 Call :: Int
+        60:11-60:15 VarTopLevel :: { f26 : Int } -> { f26 : Int } -> Int   <= { f26 : number26 } -> { f26 : number26 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f26 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f26 : Int }
+        60:16-60:28 Record :: { f26 : Int }   <= { f26 : number26 }
+          60:24-60:26 Int :: Int   <= number26
+        60:29-60:40 Record :: { f26 : Int }   <= { f26 : number26 }
+          60:37-60:38 Int :: Int   <= number26
+      61:11-61:40 Call :: Int
+        61:11-61:15 VarTopLevel :: { f27 : Int } -> { f27 : Int } -> Int   <= { f27 : number27 } -> { f27 : number27 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f27 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f27 : Int }
+        61:16-61:28 Record :: { f27 : Int }   <= { f27 : number27 }
+          61:24-61:26 Int :: Int   <= number27
+        61:29-61:40 Record :: { f27 : Int }   <= { f27 : number27 }
+          61:37-61:38 Int :: Int   <= number27
+      62:11-62:40 Call :: Int
+        62:11-62:15 VarTopLevel :: { f28 : Int } -> { f28 : Int } -> Int   <= { f28 : number28 } -> { f28 : number28 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f28 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f28 : Int }
+        62:16-62:28 Record :: { f28 : Int }   <= { f28 : number28 }
+          62:24-62:26 Int :: Int   <= number28
+        62:29-62:40 Record :: { f28 : Int }   <= { f28 : number28 }
+          62:37-62:38 Int :: Int   <= number28
+      63:11-63:40 Call :: Int
+        63:11-63:15 VarTopLevel :: { f29 : Int } -> { f29 : Int } -> Int   <= { f29 : number29 } -> { f29 : number29 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f29 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f29 : Int }
+        63:16-63:28 Record :: { f29 : Int }   <= { f29 : number29 }
+          63:24-63:26 Int :: Int   <= number29
+        63:29-63:40 Record :: { f29 : Int }   <= { f29 : number29 }
+          63:37-63:38 Int :: Int   <= number29
+      64:11-64:40 Call :: Int
+        64:11-64:15 VarTopLevel :: { f30 : Int } -> { f30 : Int } -> Int   <= { f30 : number30 } -> { f30 : number30 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f30 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f30 : Int }
+        64:16-64:28 Record :: { f30 : Int }   <= { f30 : number30 }
+          64:24-64:26 Int :: Int   <= number30
+        64:29-64:40 Record :: { f30 : Int }   <= { f30 : number30 }
+          64:37-64:38 Int :: Int   <= number30
+      65:11-65:40 Call :: Int
+        65:11-65:15 VarTopLevel :: { f31 : Int } -> { f31 : Int } -> Int   <= { f31 : number31 } -> { f31 : number31 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f31 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f31 : Int }
+        65:16-65:28 Record :: { f31 : Int }   <= { f31 : number31 }
+          65:24-65:26 Int :: Int   <= number31
+        65:29-65:40 Record :: { f31 : Int }   <= { f31 : number31 }
+          65:37-65:38 Int :: Int   <= number31
+      66:11-66:40 Call :: Int
+        66:11-66:15 VarTopLevel :: { f32 : Int } -> { f32 : Int } -> Int   <= { f32 : number32 } -> { f32 : number32 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f32 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f32 : Int }
+        66:16-66:28 Record :: { f32 : Int }   <= { f32 : number32 }
+          66:24-66:26 Int :: Int   <= number32
+        66:29-66:40 Record :: { f32 : Int }   <= { f32 : number32 }
+          66:37-66:38 Int :: Int   <= number32
+      67:11-67:40 Call :: Int
+        67:11-67:15 VarTopLevel :: { f33 : Int } -> { f33 : Int } -> Int   <= { f33 : number33 } -> { f33 : number33 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f33 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f33 : Int }
+        67:16-67:28 Record :: { f33 : Int }   <= { f33 : number33 }
+          67:24-67:26 Int :: Int   <= number33
+        67:29-67:40 Record :: { f33 : Int }   <= { f33 : number33 }
+          67:37-67:38 Int :: Int   <= number33
+      68:11-68:40 Call :: Int
+        68:11-68:15 VarTopLevel :: { f34 : Int } -> { f34 : Int } -> Int   <= { f34 : number34 } -> { f34 : number34 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f34 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f34 : Int }
+        68:16-68:28 Record :: { f34 : Int }   <= { f34 : number34 }
+          68:24-68:26 Int :: Int   <= number34
+        68:29-68:40 Record :: { f34 : Int }   <= { f34 : number34 }
+          68:37-68:38 Int :: Int   <= number34
+      69:11-69:40 Call :: Int
+        69:11-69:15 VarTopLevel :: { f35 : Int } -> { f35 : Int } -> Int   <= { f35 : number35 } -> { f35 : number35 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f35 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f35 : Int }
+        69:16-69:28 Record :: { f35 : Int }   <= { f35 : number35 }
+          69:24-69:26 Int :: Int   <= number35
+        69:29-69:40 Record :: { f35 : Int }   <= { f35 : number35 }
+          69:37-69:38 Int :: Int   <= number35
+      70:11-70:40 Call :: Int
+        70:11-70:15 VarTopLevel :: { f36 : Int } -> { f36 : Int } -> Int   <= { f36 : number36 } -> { f36 : number36 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f36 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f36 : Int }
+        70:16-70:28 Record :: { f36 : Int }   <= { f36 : number36 }
+          70:24-70:26 Int :: Int   <= number36
+        70:29-70:40 Record :: { f36 : Int }   <= { f36 : number36 }
+          70:37-70:38 Int :: Int   <= number36
+      71:11-71:40 Call :: Int
+        71:11-71:15 VarTopLevel :: { f37 : Int } -> { f37 : Int } -> Int   <= { f37 : number37 } -> { f37 : number37 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f37 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f37 : Int }
+        71:16-71:28 Record :: { f37 : Int }   <= { f37 : number37 }
+          71:24-71:26 Int :: Int   <= number37
+        71:29-71:40 Record :: { f37 : Int }   <= { f37 : number37 }
+          71:37-71:38 Int :: Int   <= number37
+      72:11-72:40 Call :: Int
+        72:11-72:15 VarTopLevel :: { f38 : Int } -> { f38 : Int } -> Int   <= { f38 : number38 } -> { f38 : number38 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f38 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f38 : Int }
+        72:16-72:28 Record :: { f38 : Int }   <= { f38 : number38 }
+          72:24-72:26 Int :: Int   <= number38
+        72:29-72:40 Record :: { f38 : Int }   <= { f38 : number38 }
+          72:37-72:38 Int :: Int   <= number38
+      73:11-73:40 Call :: Int
+        73:11-73:15 VarTopLevel :: { f39 : Int } -> { f39 : Int } -> Int   <= { f39 : number39 } -> { f39 : number39 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f39 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f39 : Int }
+        73:16-73:28 Record :: { f39 : Int }   <= { f39 : number39 }
+          73:24-73:26 Int :: Int   <= number39
+        73:29-73:40 Record :: { f39 : Int }   <= { f39 : number39 }
+          73:37-73:38 Int :: Int   <= number39
+      74:11-74:40 Call :: Int
+        74:11-74:15 VarTopLevel :: { f40 : Int } -> { f40 : Int } -> Int   <= { f40 : number40 } -> { f40 : number40 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f40 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f40 : Int }
+        74:16-74:28 Record :: { f40 : Int }   <= { f40 : number40 }
+          74:24-74:26 Int :: Int   <= number40
+        74:29-74:40 Record :: { f40 : Int }   <= { f40 : number40 }
+          74:37-74:38 Int :: Int   <= number40
+      75:11-75:40 Call :: Int
+        75:11-75:15 VarTopLevel :: { f41 : Int } -> { f41 : Int } -> Int   <= { f41 : number41 } -> { f41 : number41 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f41 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f41 : Int }
+        75:16-75:28 Record :: { f41 : Int }   <= { f41 : number41 }
+          75:24-75:26 Int :: Int   <= number41
+        75:29-75:40 Record :: { f41 : Int }   <= { f41 : number41 }
+          75:37-75:38 Int :: Int   <= number41
+      76:11-76:40 Call :: Int
+        76:11-76:15 VarTopLevel :: { f42 : Int } -> { f42 : Int } -> Int   <= { f42 : number42 } -> { f42 : number42 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f42 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f42 : Int }
+        76:16-76:28 Record :: { f42 : Int }   <= { f42 : number42 }
+          76:24-76:26 Int :: Int   <= number42
+        76:29-76:40 Record :: { f42 : Int }   <= { f42 : number42 }
+          76:37-76:38 Int :: Int   <= number42
+      77:11-77:40 Call :: Int
+        77:11-77:15 VarTopLevel :: { f43 : Int } -> { f43 : Int } -> Int   <= { f43 : number43 } -> { f43 : number43 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f43 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f43 : Int }
+        77:16-77:28 Record :: { f43 : Int }   <= { f43 : number43 }
+          77:24-77:26 Int :: Int   <= number43
+        77:29-77:40 Record :: { f43 : Int }   <= { f43 : number43 }
+          77:37-77:38 Int :: Int   <= number43
+      78:11-78:40 Call :: Int
+        78:11-78:15 VarTopLevel :: { f44 : Int } -> { f44 : Int } -> Int   <= { f44 : number44 } -> { f44 : number44 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f44 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f44 : Int }
+        78:16-78:28 Record :: { f44 : Int }   <= { f44 : number44 }
+          78:24-78:26 Int :: Int   <= number44
+        78:29-78:40 Record :: { f44 : Int }   <= { f44 : number44 }
+          78:37-78:38 Int :: Int   <= number44
+      79:11-79:40 Call :: Int
+        79:11-79:15 VarTopLevel :: { f45 : Int } -> { f45 : Int } -> Int   <= { f45 : number45 } -> { f45 : number45 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f45 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f45 : Int }
+        79:16-79:28 Record :: { f45 : Int }   <= { f45 : number45 }
+          79:24-79:26 Int :: Int   <= number45
+        79:29-79:40 Record :: { f45 : Int }   <= { f45 : number45 }
+          79:37-79:38 Int :: Int   <= number45
+      80:11-80:40 Call :: Int
+        80:11-80:15 VarTopLevel :: { f46 : Int } -> { f46 : Int } -> Int   <= { f46 : number46 } -> { f46 : number46 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f46 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f46 : Int }
+        80:16-80:28 Record :: { f46 : Int }   <= { f46 : number46 }
+          80:24-80:26 Int :: Int   <= number46
+        80:29-80:40 Record :: { f46 : Int }   <= { f46 : number46 }
+          80:37-80:38 Int :: Int   <= number46
+      81:11-81:40 Call :: Int
+        81:11-81:15 VarTopLevel :: { f47 : Int } -> { f47 : Int } -> Int   <= { f47 : number47 } -> { f47 : number47 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f47 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f47 : Int }
+        81:16-81:28 Record :: { f47 : Int }   <= { f47 : number47 }
+          81:24-81:26 Int :: Int   <= number47
+        81:29-81:40 Record :: { f47 : Int }   <= { f47 : number47 }
+          81:37-81:38 Int :: Int   <= number47
+      82:11-82:40 Call :: Int
+        82:11-82:15 VarTopLevel :: { f48 : Int } -> { f48 : Int } -> Int   <= { f48 : number48 } -> { f48 : number48 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f48 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f48 : Int }
+        82:16-82:28 Record :: { f48 : Int }   <= { f48 : number48 }
+          82:24-82:26 Int :: Int   <= number48
+        82:29-82:40 Record :: { f48 : Int }   <= { f48 : number48 }
+          82:37-82:38 Int :: Int   <= number48
+      83:11-83:40 Call :: Int
+        83:11-83:15 VarTopLevel :: { f49 : Int } -> { f49 : Int } -> Int   <= { f49 : number49 } -> { f49 : number49 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f49 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f49 : Int }
+        83:16-83:28 Record :: { f49 : Int }   <= { f49 : number49 }
+          83:24-83:26 Int :: Int   <= number49
+        83:29-83:40 Record :: { f49 : Int }   <= { f49 : number49 }
+          83:37-83:38 Int :: Int   <= number49
+      84:11-84:40 Call :: Int
+        84:11-84:15 VarTopLevel :: { f50 : Int } -> { f50 : Int } -> Int   <= { f50 : number50 } -> { f50 : number50 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f50 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f50 : Int }
+        84:16-84:28 Record :: { f50 : Int }   <= { f50 : number50 }
+          84:24-84:26 Int :: Int   <= number50
+        84:29-84:40 Record :: { f50 : Int }   <= { f50 : number50 }
+          84:37-84:38 Int :: Int   <= number50
+      85:11-85:40 Call :: Int
+        85:11-85:15 VarTopLevel :: { f51 : Int } -> { f51 : Int } -> Int   <= { f51 : number51 } -> { f51 : number51 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f51 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f51 : Int }
+        85:16-85:28 Record :: { f51 : Int }   <= { f51 : number51 }
+          85:24-85:26 Int :: Int   <= number51
+        85:29-85:40 Record :: { f51 : Int }   <= { f51 : number51 }
+          85:37-85:38 Int :: Int   <= number51
+      86:11-86:40 Call :: Int
+        86:11-86:15 VarTopLevel :: { f52 : Int } -> { f52 : Int } -> Int   <= { f52 : number52 } -> { f52 : number52 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f52 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f52 : Int }
+        86:16-86:28 Record :: { f52 : Int }   <= { f52 : number52 }
+          86:24-86:26 Int :: Int   <= number52
+        86:29-86:40 Record :: { f52 : Int }   <= { f52 : number52 }
+          86:37-86:38 Int :: Int   <= number52
+      87:11-87:40 Call :: Int
+        87:11-87:15 VarTopLevel :: { f53 : Int } -> { f53 : Int } -> Int   <= { f53 : number53 } -> { f53 : number53 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f53 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f53 : Int }
+        87:16-87:28 Record :: { f53 : Int }   <= { f53 : number53 }
+          87:24-87:26 Int :: Int   <= number53
+        87:29-87:40 Record :: { f53 : Int }   <= { f53 : number53 }
+          87:37-87:38 Int :: Int   <= number53
+      88:11-88:40 Call :: Int
+        88:11-88:15 VarTopLevel :: { f54 : Int } -> { f54 : Int } -> Int   <= { f54 : number54 } -> { f54 : number54 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f54 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f54 : Int }
+        88:16-88:28 Record :: { f54 : Int }   <= { f54 : number54 }
+          88:24-88:26 Int :: Int   <= number54
+        88:29-88:40 Record :: { f54 : Int }   <= { f54 : number54 }
+          88:37-88:38 Int :: Int   <= number54
+      89:11-89:40 Call :: Int
+        89:11-89:15 VarTopLevel :: { f55 : Int } -> { f55 : Int } -> Int   <= { f55 : number55 } -> { f55 : number55 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f55 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f55 : Int }
+        89:16-89:28 Record :: { f55 : Int }   <= { f55 : number55 }
+          89:24-89:26 Int :: Int   <= number55
+        89:29-89:40 Record :: { f55 : Int }   <= { f55 : number55 }
+          89:37-89:38 Int :: Int   <= number55
+      90:11-90:40 Call :: Int
+        90:11-90:15 VarTopLevel :: { f56 : Int } -> { f56 : Int } -> Int   <= { f56 : number56 } -> { f56 : number56 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f56 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f56 : Int }
+        90:16-90:28 Record :: { f56 : Int }   <= { f56 : number56 }
+          90:24-90:26 Int :: Int   <= number56
+        90:29-90:40 Record :: { f56 : Int }   <= { f56 : number56 }
+          90:37-90:38 Int :: Int   <= number56
+      91:11-91:40 Call :: Int
+        91:11-91:15 VarTopLevel :: { f57 : Int } -> { f57 : Int } -> Int   <= { f57 : number57 } -> { f57 : number57 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f57 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f57 : Int }
+        91:16-91:28 Record :: { f57 : Int }   <= { f57 : number57 }
+          91:24-91:26 Int :: Int   <= number57
+        91:29-91:40 Record :: { f57 : Int }   <= { f57 : number57 }
+          91:37-91:38 Int :: Int   <= number57
+      92:11-92:40 Call :: Int
+        92:11-92:15 VarTopLevel :: { f58 : Int } -> { f58 : Int } -> Int   <= { f58 : number58 } -> { f58 : number58 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f58 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f58 : Int }
+        92:16-92:28 Record :: { f58 : Int }   <= { f58 : number58 }
+          92:24-92:26 Int :: Int   <= number58
+        92:29-92:40 Record :: { f58 : Int }   <= { f58 : number58 }
+          92:37-92:38 Int :: Int   <= number58
+      93:11-93:40 Call :: Int
+        93:11-93:15 VarTopLevel :: { f59 : Int } -> { f59 : Int } -> Int   <= { f59 : number59 } -> { f59 : number59 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f59 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f59 : Int }
+        93:16-93:28 Record :: { f59 : Int }   <= { f59 : number59 }
+          93:24-93:26 Int :: Int   <= number59
+        93:29-93:40 Record :: { f59 : Int }   <= { f59 : number59 }
+          93:37-93:38 Int :: Int   <= number59
+      94:11-94:40 Call :: Int
+        94:11-94:15 VarTopLevel :: { f60 : Int } -> { f60 : Int } -> Int   <= { f60 : number60 } -> { f60 : number60 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f60 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f60 : Int }
+        94:16-94:28 Record :: { f60 : Int }   <= { f60 : number60 }
+          94:24-94:26 Int :: Int   <= number60
+        94:29-94:40 Record :: { f60 : Int }   <= { f60 : number60 }
+          94:37-94:38 Int :: Int   <= number60
+      95:11-95:40 Call :: Int
+        95:11-95:15 VarTopLevel :: { f61 : Int } -> { f61 : Int } -> Int   <= { f61 : number61 } -> { f61 : number61 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f61 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f61 : Int }
+        95:16-95:28 Record :: { f61 : Int }   <= { f61 : number61 }
+          95:24-95:26 Int :: Int   <= number61
+        95:29-95:40 Record :: { f61 : Int }   <= { f61 : number61 }
+          95:37-95:38 Int :: Int   <= number61
+      96:11-96:40 Call :: Int
+        96:11-96:15 VarTopLevel :: { f62 : Int } -> { f62 : Int } -> Int   <= { f62 : number62 } -> { f62 : number62 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f62 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f62 : Int }
+        96:16-96:28 Record :: { f62 : Int }   <= { f62 : number62 }
+          96:24-96:26 Int :: Int   <= number62
+        96:29-96:40 Record :: { f62 : Int }   <= { f62 : number62 }
+          96:37-96:38 Int :: Int   <= number62
+      97:11-97:40 Call :: Int
+        97:11-97:15 VarTopLevel :: { f63 : Int } -> { f63 : Int } -> Int   <= { f63 : number63 } -> { f63 : number63 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f63 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f63 : Int }
+        97:16-97:28 Record :: { f63 : Int }   <= { f63 : number63 }
+          97:24-97:26 Int :: Int   <= number63
+        97:29-97:40 Record :: { f63 : Int }   <= { f63 : number63 }
+          97:37-97:38 Int :: Int   <= number63
+      98:11-98:40 Call :: Int
+        98:11-98:15 VarTopLevel :: { f64 : Int } -> { f64 : Int } -> Int   <= { f64 : number64 } -> { f64 : number64 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f64 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f64 : Int }
+        98:16-98:28 Record :: { f64 : Int }   <= { f64 : number64 }
+          98:24-98:26 Int :: Int   <= number64
+        98:29-98:40 Record :: { f64 : Int }   <= { f64 : number64 }
+          98:37-98:38 Int :: Int   <= number64
+      99:11-99:40 Call :: Int
+        99:11-99:15 VarTopLevel :: { f65 : Int } -> { f65 : Int } -> Int   <= { f65 : number65 } -> { f65 : number65 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f65 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f65 : Int }
+        99:16-99:28 Record :: { f65 : Int }   <= { f65 : number65 }
+          99:24-99:26 Int :: Int   <= number65
+        99:29-99:40 Record :: { f65 : Int }   <= { f65 : number65 }
+          99:37-99:38 Int :: Int   <= number65
+      100:11-100:40 Call :: Int
+        100:11-100:15 VarTopLevel :: { f66 : Int } -> { f66 : Int } -> Int   <= { f66 : number66 } -> { f66 : number66 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f66 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f66 : Int }
+        100:16-100:28 Record :: { f66 : Int }   <= { f66 : number66 }
+          100:24-100:26 Int :: Int   <= number66
+        100:29-100:40 Record :: { f66 : Int }   <= { f66 : number66 }
+          100:37-100:38 Int :: Int   <= number66
+      101:11-101:40 Call :: Int
+        101:11-101:15 VarTopLevel :: { f67 : Int } -> { f67 : Int } -> Int   <= { f67 : number67 } -> { f67 : number67 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f67 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f67 : Int }
+        101:16-101:28 Record :: { f67 : Int }   <= { f67 : number67 }
+          101:24-101:26 Int :: Int   <= number67
+        101:29-101:40 Record :: { f67 : Int }   <= { f67 : number67 }
+          101:37-101:38 Int :: Int   <= number67
+      102:11-102:40 Call :: Int
+        102:11-102:15 VarTopLevel :: { f68 : Int } -> { f68 : Int } -> Int   <= { f68 : number68 } -> { f68 : number68 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f68 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f68 : Int }
+        102:16-102:28 Record :: { f68 : Int }   <= { f68 : number68 }
+          102:24-102:26 Int :: Int   <= number68
+        102:29-102:40 Record :: { f68 : Int }   <= { f68 : number68 }
+          102:37-102:38 Int :: Int   <= number68
+      103:11-103:40 Call :: Int
+        103:11-103:15 VarTopLevel :: { f69 : Int } -> { f69 : Int } -> Int   <= { f69 : number69 } -> { f69 : number69 } -> Int   callee: author/project:Grow5.same   use: gen   instance: a := { f69 : Int } (defaulted)   sig#: 18a1ef56   subst: v0 := { f69 : Int }
+        103:16-103:28 Record :: { f69 : Int }   <= { f69 : number69 }
+          103:24-103:26 Int :: Int   <= number69
+        103:29-103:40 Record :: { f69 : Int }   <= { f69 : number69 }
+          103:37-103:38 Int :: Int   <= number69
+      104:11-104:19 Call :: Int
+        104:11-104:15 VarTopLevel :: Int -> Int -> Int   <= Int -> number70 -> Int   callee: author/project:Grow5.wrap   use: gen   instance: a1 := Int (defaulted)   sig#: 917aa64e   subst: v0 := Int
+        104:16-104:17 Int :: Int
+        104:18-104:19 Int :: Int   <= number70
+def main :: Program () () ()    [109:1-109:5]   id: author/project:Grow5.main   sig: Program () () ()   kinds:    group: author/project:Grow5.main nonrec ann
+  110:5-114:10 Call :: Program () () ()
+    110:5-110:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
+    111:9-114:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
+      111:18-111:131 Lambda :: () -> ( (), Cmd () )
+        111:19-111:20 PAnything :: ()
+        111:24-111:131 If :: ( (), Cmd () )
+          111:27-111:87 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+            111:27-111:81 Call :: Int
+              111:27-111:40 VarForeign :: String -> Int   callee: elm/core:String.length
+              111:42-111:81 Call :: String
+                111:42-111:51 VarDebug :: String -> String -> String   callee: elm/core:Debug.log   instance: a := String   sig#: 6ecaa5dd   subst: v0 := String
+                111:52-111:59 Str :: String
+                111:61-111:81 Call :: String
+                  111:61-111:75 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+                  111:76-111:81 VarTopLevel :: Int   callee: author/project:Grow5.total   use: gen
+            111:86-111:87 Int :: Int
+          111:93-111:109 Pair :: ( (), Cmd () )
+            111:95-111:97 Unit :: ()
+            111:99-111:107 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+          111:115-111:131 Pair :: ( (), Cmd () )
+            111:117-111:119 Unit :: ()
+            111:121-111:129 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      112:20-112:43 Lambda :: () -> () -> ( (), Cmd () )
+        112:21-112:22 PAnything :: ()
+        112:23-112:24 PVar m :: ()
+        112:28-112:43 Pair :: ( (), Cmd () )
+          112:30-112:31 VarLocal :: ()
+          112:33-112:41 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      113:27-113:41 Lambda :: () -> Sub ()
+        113:28-113:29 PAnything :: ()
+        113:33-113:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
+init: 0   id: author/project:Grow5.same   kind: function   reads:    needs: 
+init: 1   id: author/project:Grow5.wrap   kind: function   reads: author/project:Grow5.same,author/project:Grow5.wrap2   needs: author/project:Grow5.wrap2   group: author/project:Grow5.wrap
+init: 2   id: author/project:Grow5.wrap2   kind: value   reads: author/project:Grow5.wrap   needs:    init-dep: no   group: author/project:Grow5.wrap
+init: 3   id: author/project:Grow5.total   kind: value   reads: author/project:Grow5.same,author/project:Grow5.wrap   needs: author/project:Grow5.wrap2   init-dep: yes
+init: 4   id: author/project:Grow5.main   kind: value   reads: author/project:Grow5.total   needs: author/project:Grow5.wrap2,author/project:Grow5.total   init-dep: yes

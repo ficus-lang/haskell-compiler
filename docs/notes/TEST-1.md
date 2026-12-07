@@ -31,6 +31,6 @@ All the above, monochrome only. `Format`, `Monochrome`, `Highlightable` and `Dif
 - **Differs:**
   - A crash in a test ends the run (exit 1), without naming the test.
   - `Fuzz.string` filters on `String.length`: code points here (L11), UTF-16 units in Elm, so the stream differs after an astral character goes over the limit. Open: keep, or count UTF-16 in that filter only (breaks `stringOfLength`'s promise).
-  - core-extra does not build: `Expect.isJust` and `Test.Internal.toString` need more than the specializer's 64 instances. Any large suite can hit this.
+  - core-extra did not build (the specializer's 64 instances); it does since SPEC-64 (docs/notes/SPEC-64.md).
   - todos are listed in test order (elm-test: the order its workers finish).
 - **Not yet:** colour, `--watch`, `--report`, quoted globs, a project's native FFI settings, `Test.Html` (not tried).

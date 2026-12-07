@@ -300,6 +300,7 @@ executable ficus
         Ficus.Mono.ModelUnpack
         Ficus.Mono.Spec
         Ficus.Mono.Spec.Base
+        Ficus.Mono.Spec.Growth
         Ficus.Mono.Spec.Types
         Ficus.Mono.Spec.Keys
         Ficus.Mono.Spec.Inference

@@ -135,7 +135,7 @@ ficus-tests/libsuite.sh ficus-tests/libcases/** ficus-tests/libshape.py : lib-rc
 # the test programs of examples.py (ficus-tests/expected/NAME.*) and rccheck_faults.py; some are also read by other harnesses
 ficus-tests/acc/** ficus-tests/arr/** ficus-tests/bits/** ficus-tests/clo/** ficus-tests/clos/** ficus-tests/comp/** : @prog
 ficus-tests/consts/** ficus-tests/consts64/** ficus-tests/dbg/** ficus-tests/dict/** ficus-tests/eqcmp/** ficus-tests/eqfun/** : @prog
-ficus-tests/evo/** ficus-tests/fib/** ficus-tests/groups/** ficus-tests/grow1/** ficus-tests/grow2/** ficus-tests/grow3/** : @prog
+ficus-tests/evo/** ficus-tests/fib/** ficus-tests/groups/** ficus-tests/grow1/** ficus-tests/grow2/** ficus-tests/grow3/** ficus-tests/grow4/** ficus-tests/grow5/** : @prog
 ficus-tests/indirectbytes/** ficus-tests/indirectjson/** ficus-tests/indirectregex/** ficus-tests/init/** ficus-tests/init2/** : @prog
 ficus-tests/initlazy/** ficus-tests/inl/** ficus-tests/jsondeep/** ficus-tests/jsondeep1m/** ficus-tests/known*/** : @prog
 ficus-tests/rcalias/** ficus-tests/rcroots/** : @prog

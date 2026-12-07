@@ -28,6 +28,7 @@ module Ficus.Mono.Spec
 -- `Debug.log`, number clones, local functions and self recursion. Anything else is reported by name.
 --
 -- The code is in Ficus.Mono.Spec.* (no cycles; a module imports only modules above it in this list):
+--   * Growth     the bound on instances that grow (an unbounded specialization);
 --   * Base       the state of the specializer: environments, clone keys, errors, fresh names and limits;
 --   * Types      types of nodes, uses and patterns, and their value classes;
 --   * Keys       clone keys and clone requests;
@@ -40,6 +41,6 @@ module Ficus.Mono.Spec
 --   * Main       the entry point `specialize` and the unfolding of program shapes of `main`.
 
 
-import Ficus.Mono.Spec.Base (keyLimit, limitMessage)
+import Ficus.Mono.Spec.Growth (keyLimit, limitMessage)
 import Ficus.Mono.Spec.Types (classOfM, boxed)
 import Ficus.Mono.Spec.Main (specialize)
