@@ -48,6 +48,7 @@ commands progArgs =
   Terminal.app intro outro
     [ repl
     , init
+    , versionCmd
     , reactor
     , make
     , run progArgs
@@ -67,6 +68,7 @@ intro =
         ,P.green (P.text Dist.ficusVersion) <> "."
         ,"I hope you like it!"
         ]
+    , P.black (P.text Dist.ficusVersionText)
     , ""
     , P.black "-------------------------------------------------------------------------------"
     , P.black "I highly recommend working through <https://guide.elm-lang.org> to get started."
@@ -107,6 +109,20 @@ init =
         |-- onOff "package" "Ficus: start a package (elm.json of type package, depending on elm/core) instead of an application."
   in
   Terminal.Command "init" (Common summary) details example noArgs initFlags Init.run
+
+
+
+-- VERSION
+
+
+versionCmd :: Terminal.Command
+versionCmd =
+  let
+    summary = "Show the Ficus version, commit and date. (`--version` prints 0.19.3, as Elm does.)"
+    details = "The `version` command prints the Ficus version, the commit and the date of this build:"
+    example = reflow "`ficus --version` prints 0.19.3 on purpose, so tools that parse Elm's version keep working."
+  in
+  Terminal.Command "version" (Common summary) details example noArgs noFlags (\() () -> putStrLn Dist.ficusVersionText)
 
 
 

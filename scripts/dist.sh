@@ -1,7 +1,7 @@
 #!/bin/bash
 # DIST-1: builds ficus-<version>-linux-x86_64.tar.gz (bin/ficus, docs/guide, LICENSE, README-TESTERS.md).
 # usage: scripts/dist.sh [OUT_DIR]      (default: ./dist-out)
-# FICUS_BIN=path uses that binary instead of building one; the commit and date in `ficus --version` are those the binary was built with
+# FICUS_BIN=path uses that binary instead of building one; the commit and date in `ficus version` are those the binary was built with
 # (touch compiler/src/Ficus/BuildInfo.hs before building to refresh them).
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); cd "$R"

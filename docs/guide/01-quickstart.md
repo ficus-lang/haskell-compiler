@@ -1,7 +1,7 @@
 # 1. Quickstart
 
 You need `ficus` on your `PATH` and, for native programs, a C compiler (gcc, clang or tcc).
-`ficus --version` prints the version, for example `ficus 0.1.0-dev (da64dfec, 2026-12-06)`, and `based on Elm 0.19.3`; include it in any report.
+`ficus --version` prints exactly `0.19.3`, as Elm does, so tools that parse Elm's version keep working. `ficus version` prints the Ficus version, for example `ficus 0.1.0-dev (da64dfec, 2026-12-06)` and `based on Elm 0.19.3`; include it in any report. The head of `ficus --help` shows it too.
 The package cache is `~/.ficus` (set `FICUS_HOME` to move it); Elm's `~/.elm` is not touched. The first `init` or `make` needs the network to download packages.
 
 ## Start a project
