@@ -3,6 +3,8 @@
 # usage: scripts/dist-static.sh [OUT_DIR]      (default: ./dist-out/static; writes OUT_DIR/ficus)
 # FICUS_STATIC_WORK keeps the source copy, the cabal store and the index between runs (default ./dist-out/static-work).
 # Pack it with: FICUS_BIN=OUT_DIR/ficus scripts/dist.sh
+# Also writes OUT_DIR/ficus-relink.tar.gz (object files, dependency libraries, relink.sh): what the GMP offer in
+# THIRD-PARTY-NOTICES promises. Keep it with every tarball you send; it does not go into the tarball.
 # The versions come from cabal.project.freeze, which is read as it is; static linking is only a command line flag.
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); cd "$R"
@@ -21,8 +23,9 @@ rm -rf "$WORK/src"; mkdir -p "$WORK/src" "$WORK/cabal" "$OUT"
 git archive HEAD | tar -x -C "$WORK/src"
 
 # no git inside the build: Ficus.BuildInfo takes these
-FICUS_BUILD_COMMIT=$(git rev-parse --short=8 HEAD)
-FICUS_BUILD_DATE=$(git log -1 --format=%cs)
+# set both to stamp another commit when HEAD differs from it in the packing scripts only
+FICUS_BUILD_COMMIT=${FICUS_BUILD_COMMIT:-$(git rev-parse --short=8 HEAD)}
+FICUS_BUILD_DATE=${FICUS_BUILD_DATE:-$(git log -1 --format=%cs)}
 
 # the build directory is inside the container, so ficus itself is compiled afresh; the dependencies are kept in WORK.
 # The reactor front end is compiled by Template Haskell during the build and downloads its Elm packages (FICUS_HOME).
@@ -40,5 +43,6 @@ podman run --rm --memory=12g --memory-swap=12g \
     strip -o /build/out/ficus "$bin"
     echo "unstripped: $(stat -c %s "$bin") bytes, stripped: $(stat -c %s /build/out/ficus) bytes"
     file /build/out/ficus
+    perl scripts/static-relink-kit.pl /build/dist "$bin"
   '
 echo "$OUT/ficus"
