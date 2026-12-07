@@ -106,7 +106,8 @@ def _run(cmd, cwd, env, cap=False):
 def _expected(src, name, wasm):
     if wasm and os.path.exists(os.path.join(src, "expected.wasm." + name)):
         return open(os.path.join(src, "expected.wasm." + name), encoding="utf-8").read()
-    f = os.path.join(src, "expected." + name)
+    f = os.path.join(src, "expected.darwin." + name)     # MAC-1: where macOS's system calls answer differently
+    if sys.platform != "darwin" or not os.path.exists(f): f = os.path.join(src, "expected." + name)
     return open(f, encoding="utf-8").read() if os.path.exists(f) else ""
 
 

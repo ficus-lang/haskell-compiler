@@ -82,7 +82,11 @@ def stdin_of(spec, work):
 def run(cmd, cwd, env=None, merged=False, stdin=None, limit=20):
     via, data, s = stdin or ("null", b"", {})
     pre, sin, f = None, subprocess.DEVNULL, None
-    if via == "file": f = open(data, "rb"); sin = f
+    # MAC-1: under the virtual clock the input must be there before the first poll (fic_loop.h), so a pipe that is only written
+    # and closed is filled before the program starts (small inputs: they fit in the pipe's buffer)
+    if via == "pipe" and "FIC_TIME" in (env or {}) and not (s.get("pre") or s.get("chunk")) and len(data) <= 4096:
+        r, w0 = os.pipe(); os.write(w0, data); os.close(w0); f = os.fdopen(r, "rb"); sin = f; via = "filled"
+    elif via == "file": f = open(data, "rb"); sin = f
     elif via == "closed": sin = None; pre = lambda: os.close(0)
     elif via in ("pipe", "hold"): sin = subprocess.PIPE
     try:
@@ -197,6 +201,7 @@ def one(cid, elm, verbose):
         if kind == "elm-worker":
             return elm_worker(src, d, work, elm, env, args, renv0, want, verbose, sin)
         if kind == "wasm-refuse":     # IO-c
+            if os.environ.get("IO_NO_WASM"): return ["skipped (IO_NO_WASM) ok"]
             rc, out = attach.run([elm, "make", main_file(d), "--target=wasm", "--output=x.wasm"], d, env, limit=300)
             return ["wasm-refuse ok"] if rc != 0 and spec.get("refuse", "CONSOLE READS ON WASM") in out else ["WASM NOT REFUSED (rc %d):\n%s" % (rc, out[-1200:])]
         rc, out = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)

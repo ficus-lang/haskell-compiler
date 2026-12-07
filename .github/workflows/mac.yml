@@ -95,8 +95,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/seed"
           (cd "$RUNNER_TEMP/seed" && echo y | FICUS_HOME="$GITHUB_WORKSPACE/elm-home-difftest/0.19.3" "$TESTED" init)
           (cd "$RUNNER_TEMP/seed" && FICUS_HOME="$GITHUB_WORKSPACE/elm-home-difftest/0.19.3" "$TESTED" make src/Main.fic --output=x.js)
-          CC=clang IO_NO_ELM0193=1 IO_NO_WASM=1 FICUS_SAFE="$PWD/.github/mac/safe" \
+          # some fixtures hold names that differ only in case: the tests run on a case-sensitive disk image
+          hdiutil create -quiet -size 2g -fs 'Case-sensitive APFS' -volname ficuscs "$RUNNER_TEMP/cs.dmg"
+          hdiutil attach -quiet "$RUNNER_TEMP/cs.dmg"
+          TMPDIR=/Volumes/ficuscs CC=clang IO_NO_ELM0193=1 IO_NO_WASM=1 FICUS_SAFE="$PWD/.github/mac/safe" \
             python3 ficus-tests/io/run.py --elm "$TESTED" -j 3 2>&1 | tee logs/io.txt
+      - name: Diagnose closed stdin (temporary)
+        if: ${{ !cancelled() && env.TESTED != '' }}
+        run: .github/mac/diag.sh "$TESTED" 2>&1 | tee logs/diag.txt
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
