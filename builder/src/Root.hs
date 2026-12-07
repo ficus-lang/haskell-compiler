@@ -50,7 +50,10 @@ module Root
   where
 
 
+import qualified Control.Exception as E
 import qualified System.Directory as Dir
+import qualified System.Exit as Exit
+import qualified Ficus.Dist as Dist
 import qualified System.Environment as Env
 import qualified Data.IORef as IORef
 import qualified System.IO as IO
@@ -327,12 +330,38 @@ getElmHome :: IO ElmHome
 getElmHome =
   do  ficusHome <- Env.lookupEnv "FICUS_HOME"
       elmHome <- Env.lookupEnv "ELM_HOME"
-      case (ficusHome, elmHome) of
-        (Just customHome, _) -> return $ ElmHome customHome
-        (Nothing, Just customHome) ->
-          do  warnElmHome
-              return $ ElmHome customHome
-        (Nothing, Nothing) -> ElmHome <$> Dir.getAppUserDataDirectory "elm"
+      home <-
+        case (nonEmpty ficusHome, nonEmpty elmHome) of
+          (Just customHome, _) -> return customHome
+          (Nothing, Just customHome) ->
+            do  warnElmHome
+                return customHome
+          -- DIST-1: ~/.ficus; Elm's ~/.elm is never used, so it is never written to
+          (Nothing, Nothing) -> Dir.getAppUserDataDirectory (drop 1 Dist.defaultHomeName)
+      checkHome home
+      return (ElmHome home)
+
+
+nonEmpty :: Maybe String -> Maybe String
+nonEmpty m =
+  case m of
+    Just "" -> Nothing
+    _ -> m
+
+
+-- DIST-1: the home must exist and be writable (packages and the cache are written there); otherwise say so and stop
+checkHome :: FilePath -> IO ()
+checkHome home =
+  do  result <- E.try (Dir.createDirectoryIfMissing True home >> probe) :: IO (Either E.IOException ())
+      case result of
+        Right () -> return ()
+        Left e ->
+          do  IO.hPutStrLn IO.stderr (Dist.explainHomeError home (show e))
+              Exit.exitWith (Exit.ExitFailure 1)
+  where
+    probe =
+      do  perms <- Dir.getPermissions home
+          if Dir.writable perms then return () else ioError (userError "the directory is not writable")
 
 
 -- R1: ELM_HOME is the deprecated fallback of FICUS_HOME. The warning goes to an interactive stderr only, once per

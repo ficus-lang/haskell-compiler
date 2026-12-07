@@ -33,6 +33,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 fresh() { rm -rf $S/h_$1; mkdir -p $S/h_$1; cp -r --reflink=auto $W/elm-home-difftest/0.19.3 $S/h_$1/; echo $S/h_$1; }
+# DIST-1: the default package home is now ~/.ficus (empty), no longer Elm's ~/.elm. No step may depend on it: every step that does not name its own
+# home gets this private copy (FICUS_HOME would beat the steps' ELM_HOME, so it is unset).
+unset FICUS_HOME; export ELM_HOME=$(fresh default)
 step() { gl_step "$1"; echo "=== $1 $(date +%T)"; }
 # GATES-identity: the reference of a3b-identity, e1p-identity part 1, t1a and dx0 is the build of the merge base with ficus (ficus-tests/idref.py, cached
 # by commit under results/gatecache/refs/; built once, before the first step, under the exclusive lock); a branch lists its intended

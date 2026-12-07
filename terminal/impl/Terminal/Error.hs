@@ -16,12 +16,11 @@ module Terminal.Error
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import GHC.IO.Handle (hIsTerminalDevice)
-import qualified System.Environment as Env
 import qualified System.Exit as Exit
-import qualified System.FilePath as FP
 import System.IO (hPutStrLn, stderr)
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 
+import qualified Ficus.Dist as Dist
 import Reporting.Suggest as Suggest
 import Terminal.Internal
 
@@ -81,7 +80,7 @@ exitWith code docs =
 
 getExeName :: IO String
 getExeName =
-  FP.takeFileName <$> Env.getProgName
+  return Dist.exeName
 
 
 stack :: [P.Doc] -> P.Doc

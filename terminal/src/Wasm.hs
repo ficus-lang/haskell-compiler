@@ -24,7 +24,7 @@ import qualified Data.ByteString.Char8 as BS
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified System.Directory as Dir
-import qualified System.Environment as Env
+import qualified Ficus.Dist as Dist
 import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import qualified System.Process as Proc
@@ -101,28 +101,37 @@ data Sdk = Sdk { _clang :: FilePath, _sysroot :: FilePath }
 
 findSdk :: IO (Either String Sdk)
 findSdk =
-  do  env <- Env.lookupEnv "WASI_SDK_PATH"
-      case env of
-        Nothing -> return (Left (noSdk "The environment variable WASI_SDK_PATH is not set."))
-        Just "" -> return (Left (noSdk "The environment variable WASI_SDK_PATH is empty."))
-        Just dir0 ->
-          do  dir <- Dir.makeAbsolute dir0
-              isDir <- Dir.doesDirectoryExist dir
-              let versionFile = dir FP.</> "VERSION"
-                  clang = dir FP.</> "bin" FP.</> "clang"
-                  sysroot = dir FP.</> "share" FP.</> "wasi-sysroot"
-              hasVersion <- Dir.doesFileExist versionFile
-              version <- if hasVersion then readFirstLine versionFile else return ""
-              hasClang <- Dir.doesFileExist clang
-              hasSysroot <- Dir.doesDirectoryExist (sysroot FP.</> "lib" FP.</> "wasm32-wasip1")
-              return $
-                if not isDir then Left (noSdk ("WASI_SDK_PATH is " ++ dir ++ ", which is not a directory."))
-                else if not hasVersion then Left (noSdk ("There is no VERSION file in " ++ dir ++ ", so I cannot check the release."))
-                else if not (versionOk version) then
-                  Left (noSdk ("The wasi-sdk in " ++ dir ++ " is version " ++ show version ++ "; Ficus needs " ++ sdkVersionMajor ++ ".x."))
-                else if not hasClang then Left (noSdk ("There is no clang at " ++ clang ++ "."))
-                else if not hasSysroot then Left (noSdk ("There is no wasm32-wasip1 sysroot at " ++ sysroot ++ "."))
-                else Right (Sdk clang sysroot)
+  do  candidates <- Dist.wasiSdkCandidates
+      results <- mapM (\(name, dir) -> checkSdk name dir) candidates
+      -- the first directory that is a good SDK wins; a directory that exists but is bad is reported before "not found"
+      case [ sdk | Right sdk <- results ] of
+        sdk : _ -> return (Right sdk)
+        [] ->
+          let bad = [ why | Left (True, why) <- results ]
+          in return (Left (noSdk (case bad of { why : _ -> why; [] -> "No wasi-sdk was found." })))
+
+
+-- | (whether the directory exists, the reason it is not usable)
+checkSdk :: String -> FilePath -> IO (Either (Bool, String) Sdk)
+checkSdk name dir0 =
+  do  dir <- Dir.makeAbsolute dir0
+      isDir <- Dir.doesDirectoryExist dir
+      let versionFile = dir FP.</> "VERSION"
+          clang = dir FP.</> "bin" FP.</> "clang"
+          sysroot = dir FP.</> "share" FP.</> "wasi-sysroot"
+          from = name ++ " (" ++ dir ++ ")"
+      hasVersion <- Dir.doesFileExist versionFile
+      version <- if hasVersion then readFirstLine versionFile else return ""
+      hasClang <- Dir.doesFileExist clang
+      hasSysroot <- Dir.doesDirectoryExist (sysroot FP.</> "lib" FP.</> "wasm32-wasip1")
+      return $
+        if not isDir then Left (False, from ++ " is not a directory.")
+        else if not hasVersion then Left (True, "There is no VERSION file in " ++ from ++ ", so I cannot check the release.")
+        else if not (versionOk version) then
+          Left (True, "The wasi-sdk in " ++ from ++ " is version " ++ show version ++ "; Ficus needs " ++ sdkVersionMajor ++ ".x.")
+        else if not hasClang then Left (True, "There is no clang at " ++ clang ++ ".")
+        else if not hasSysroot then Left (True, "There is no wasm32-wasip1 sysroot at " ++ sysroot ++ ".")
+        else Right (Sdk clang sysroot)
 
 
 versionOk :: String -> Bool
@@ -144,7 +153,11 @@ noSdk what =
     ++ what ++ "\n"
     ++ "\n"
     ++ "--target=wasm needs wasi-sdk " ++ sdkVersionMajor ++ ".x (clang, wasm-ld, compiler-rt and the wasi-libc sysroot in one\n"
-    ++ "release). Install it and set WASI_SDK_PATH to its directory, the one that holds VERSION, bin/clang and\n"
+    ++ "release). I looked, in this order, in:\n"
+    ++ "  1. $WASI_SDK_PATH\n"
+    ++ "  2. <the directory of ficus>/../share/ficus/wasi-sdk\n"
+    ++ "  3. /opt/wasi-sdk\n"
+    ++ "Install wasi-sdk there, or set WASI_SDK_PATH to its directory, the one that holds VERSION, bin/clang and\n"
     ++ "share/wasi-sysroot."
 
 
