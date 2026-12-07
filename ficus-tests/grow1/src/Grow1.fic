@@ -2,7 +2,7 @@ module Grow1 exposing (main)
 
 -- Growth through a `comparable` variable: grow calls grow2 with a pair of its argument, grow2 is grow, so the exact type of
 -- the argument grows without end (Int, (Int, Int), ((Int, Int), (Int, Int)) ...). Elm accepts the program; the Ficus
--- specializer stops at 64 instances with a message (expected/grow1.mono has the text).
+-- specializer stops with a message when a type reaches 4000 parts (expected/grow1.mono has the text).
 
 
 grow : comparable -> Int

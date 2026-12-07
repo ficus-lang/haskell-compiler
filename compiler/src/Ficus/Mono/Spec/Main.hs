@@ -38,6 +38,7 @@ import Ficus.Mono.Spec.Base (CKey(..), Src(..), S(..), SM, report, freshId, defN
 import Ficus.Mono.Spec.Keys (requestRoot, requestRootKey, keyForM, ordered)
 import Ficus.Mono.Spec.Externs (externDeclErrors)
 import Ficus.Mono.Spec.Expr (drain)
+import Ficus.Mono.Spec.Growth (noGrowth)
 import Ficus.Mono.Spec.Phases (workerPhase, managerPhase)
 
 
@@ -69,7 +70,7 @@ specialize modules marks =
         enums = Map.union (Sized.sizedEnums unions0) (builtin (Map.fromList (concatMap mmEnums modules)))
         managers = Map.fromList [ (mgHome mg, mg) | m' <- modules, Just mg <- [mmManager m'] ]
         ports = Map.fromList (concatMap mmPorts modules)
-        start = S 0 Map.empty Map.empty Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing ports Map.empty Set.empty Set.empty []
+        start = S 0 Map.empty noGrowth Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing ports Map.empty Set.empty Set.empty []
         mainId = defIdOf (mmCtx m) (defKeyOf d)
         -- DOM-a: `main : Html msg`, Elm's static program (Ficus.Mono.VDom)
         staticView =

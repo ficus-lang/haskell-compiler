@@ -1,7 +1,7 @@
 module Grow2 exposing (main)
 
 -- Growth through `==` (an equatable variable keyed by its exact type): eg calls eg2 at Maybe a, eg2 is eg.
--- The Ficus specializer stops at 64 instances (expected/grow2.mono has the text).
+-- The Ficus specializer stops after 64 growing instances (expected/grow2.mono has the text).
 
 
 eg : a -> Bool

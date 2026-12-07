@@ -33,7 +33,8 @@ import qualified Reporting.Annotation as A
 import Type.Dump (canonVars, kindList, moduleChars)
 import Type.Readout
 
-import Ficus.Mono.Spec.Base (keyLimit, limitMessage, typeSizeUpTo, typeSizeLimit, growthMessage, CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId)
+import Ficus.Mono.Spec.Base (typeSizeUpTo, typeSizeLimit, growthMessage, CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId)
+import Ficus.Mono.Spec.Growth (limitMessage, keySize, Verdict(..), admit)
 import Ficus.Mono.Spec.Types (patClass, classOfT, rowFieldsT, classOfM, boxed, mtypeOf, appClassOf)
 
 
@@ -113,13 +114,16 @@ requestClone ck@(CKey did _ key) src =
       case known of
         Just c -> return c
         Nothing ->
-          do  count <- gets (Map.findWithDefault 0 did . sCount)
-              cid <- freshId
+          do  cid <- freshId
               modify' (\s -> s { sClones = Map.insert ck cid (sClones s) })
-              if count >= keyLimit
-                then report (limitMessage did key)
-                else modify' (\s -> s { sCount = Map.insert did (count + 1) (sCount s)
-                                      , sQueue = sQueue s Seq.|> (cid, ck, src) })
+              let Key parts = key
+              growth <- gets sGrowth
+              let (verdict, growth') = admit cid did (keySize (Map.elems (srcOuter src) ++ parts)) growth
+              modify' (\s -> s { sGrowth = growth' })
+              case verdict of
+                Admitted -> modify' (\s -> s { sQueue = sQueue s Seq.|> (cid, ck, src) })
+                Refused -> report (limitMessage did key)
+                Dropped -> return ()
               return cid
 
 

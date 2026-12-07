@@ -1,0 +1,8 @@
+-- mono: stage (iii) slice 3b, modules=21
+-- module author/project:Grow4 (project)
+mark author/project:Grow4.eg   v0=any+equatable
+mark author/project:Grow4.eg2   v0=any+equatable
+clone c0   def: author/project:Grow4.main   key: ()   kind: value   init: 2   needs: 
+-- program: not specialized
+!! cannot specialize `author/project:Grow4.eg2`: more than 64 instances of it are needed that each come from an instance at a smaller type (the last key: (v0=type (elm/core:Maybe.Maybe (elm/core:Maybe.Maybe (elm/core:List.List (elm/core:Maybe.Maybe (elm/core:Maybe.Maybe (elm/core:Maybe.Maybe elm/core:Basics.Int)) ...). It is called at types that keep growing: a polymorphic recursion through a `comparable` or `==` variable (give the function a fixed type or hide the growth in a custom type).
+!! cannot specialize `author/project:Grow4.eg`: more than 64 instances of it are needed that each come from an instance at a smaller type (the last key: (v0=type (elm/core:Maybe.Maybe (elm/core:List.List (elm/core:Maybe.Maybe (elm/core:Maybe.Maybe (elm/core:Maybe.Maybe (elm/core:Maybe.Maybe elm/core:Basics.Int)) ...). It is called at types that keep growing: a polymorphic recursion through a `comparable` or `==` variable (give the function a fixed type or hide the growth in a custom type).

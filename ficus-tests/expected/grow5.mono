@@ -1,0 +1,1128 @@
+-- mono: stage (iii) slice 3b, modules=21
+-- module author/project:Grow5 (project)
+mark author/project:Grow5.same   v0=any+equatable
+mark author/project:Grow5.wrap   v0=any+equatable
+mark author/project:Grow5.wrap2   v0=any+equatable
+clone c0   def: author/project:Grow5.total   key: ()   kind: value   init: 3   needs: 
+clone c1   def: author/project:Grow5.main   key: ()   kind: value   init: 4   needs: c0
+-- program: 83 clones, reachable from main, dependencies first
+clone c75   def: elm/core:List.foldl   key: (v0=i64; v1=i64)   name: foldl__i64__i64   kind: function   params: func:ref acc:i64 list:ref   result: i64
+  Case :: i64
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: i64
+    branch x :: i64 :: xs :: ref :: ref
+      Call :: i64
+        Global c75 :: ref
+        Local func :: ref
+        Call :: i64
+          Local func :: ref
+          Local x :: i64
+          Local acc :: i64
+        Local xs :: ref
+clone c76   def: elm/core:List.lambda@345:9   key: ()   outer: c3 (v0=type elm/core:Basics.Int)   kind: function   params: _pb76_0:i64 _pb76_1:i64   result: i64   lifted-from: c3
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Local _pb76_0 :: i64
+    Local _pb76_1 :: i64
+clone c3   def: elm/core:List.sum   key: (v0=type elm/core:Basics.Int)   name: sum__i64   kind: function   params: numbers:ref   result: i64
+  Call :: i64
+    Global c75 :: ref
+    Global c76 :: ref
+    Lit 0 :: i64
+    Local numbers :: ref
+clone c4   def: author/project:Grow5.same   key: (v0=type {f0:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f0:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c5   def: author/project:Grow5.same   key: (v0=type {f1:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f1:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c6   def: author/project:Grow5.same   key: (v0=type {f2:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f2:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c7   def: author/project:Grow5.same   key: (v0=type {f3:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f3:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c8   def: author/project:Grow5.same   key: (v0=type {f4:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f4:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c9   def: author/project:Grow5.same   key: (v0=type {f5:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f5:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c10   def: author/project:Grow5.same   key: (v0=type {f6:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f6:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c11   def: author/project:Grow5.same   key: (v0=type {f7:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f7:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c12   def: author/project:Grow5.same   key: (v0=type {f8:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f8:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c13   def: author/project:Grow5.same   key: (v0=type {f9:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f9:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c14   def: author/project:Grow5.same   key: (v0=type {f10:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f10:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c15   def: author/project:Grow5.same   key: (v0=type {f11:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f11:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c16   def: author/project:Grow5.same   key: (v0=type {f12:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f12:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c17   def: author/project:Grow5.same   key: (v0=type {f13:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f13:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c18   def: author/project:Grow5.same   key: (v0=type {f14:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f14:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c19   def: author/project:Grow5.same   key: (v0=type {f15:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f15:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c20   def: author/project:Grow5.same   key: (v0=type {f16:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f16:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c21   def: author/project:Grow5.same   key: (v0=type {f17:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f17:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c22   def: author/project:Grow5.same   key: (v0=type {f18:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f18:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c23   def: author/project:Grow5.same   key: (v0=type {f19:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f19:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c24   def: author/project:Grow5.same   key: (v0=type {f20:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f20:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c25   def: author/project:Grow5.same   key: (v0=type {f21:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f21:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c26   def: author/project:Grow5.same   key: (v0=type {f22:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f22:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c27   def: author/project:Grow5.same   key: (v0=type {f23:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f23:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c28   def: author/project:Grow5.same   key: (v0=type {f24:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f24:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c29   def: author/project:Grow5.same   key: (v0=type {f25:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f25:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c30   def: author/project:Grow5.same   key: (v0=type {f26:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f26:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c31   def: author/project:Grow5.same   key: (v0=type {f27:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f27:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c32   def: author/project:Grow5.same   key: (v0=type {f28:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f28:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c33   def: author/project:Grow5.same   key: (v0=type {f29:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f29:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c34   def: author/project:Grow5.same   key: (v0=type {f30:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f30:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c35   def: author/project:Grow5.same   key: (v0=type {f31:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f31:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c36   def: author/project:Grow5.same   key: (v0=type {f32:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f32:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c37   def: author/project:Grow5.same   key: (v0=type {f33:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f33:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c38   def: author/project:Grow5.same   key: (v0=type {f34:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f34:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c39   def: author/project:Grow5.same   key: (v0=type {f35:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f35:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c40   def: author/project:Grow5.same   key: (v0=type {f36:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f36:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c41   def: author/project:Grow5.same   key: (v0=type {f37:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f37:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c42   def: author/project:Grow5.same   key: (v0=type {f38:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f38:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c43   def: author/project:Grow5.same   key: (v0=type {f39:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f39:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c44   def: author/project:Grow5.same   key: (v0=type {f40:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f40:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c45   def: author/project:Grow5.same   key: (v0=type {f41:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f41:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c46   def: author/project:Grow5.same   key: (v0=type {f42:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f42:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c47   def: author/project:Grow5.same   key: (v0=type {f43:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f43:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c48   def: author/project:Grow5.same   key: (v0=type {f44:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f44:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c49   def: author/project:Grow5.same   key: (v0=type {f45:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f45:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c50   def: author/project:Grow5.same   key: (v0=type {f46:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f46:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c51   def: author/project:Grow5.same   key: (v0=type {f47:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f47:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c52   def: author/project:Grow5.same   key: (v0=type {f48:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f48:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c53   def: author/project:Grow5.same   key: (v0=type {f49:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f49:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c54   def: author/project:Grow5.same   key: (v0=type {f50:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f50:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c55   def: author/project:Grow5.same   key: (v0=type {f51:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f51:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c56   def: author/project:Grow5.same   key: (v0=type {f52:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f52:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c57   def: author/project:Grow5.same   key: (v0=type {f53:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f53:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c58   def: author/project:Grow5.same   key: (v0=type {f54:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f54:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c59   def: author/project:Grow5.same   key: (v0=type {f55:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f55:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c60   def: author/project:Grow5.same   key: (v0=type {f56:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f56:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c61   def: author/project:Grow5.same   key: (v0=type {f57:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f57:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c62   def: author/project:Grow5.same   key: (v0=type {f58:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f58:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c63   def: author/project:Grow5.same   key: (v0=type {f59:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f59:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c64   def: author/project:Grow5.same   key: (v0=type {f60:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f60:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c65   def: author/project:Grow5.same   key: (v0=type {f61:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f61:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c66   def: author/project:Grow5.same   key: (v0=type {f62:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f62:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c67   def: author/project:Grow5.same   key: (v0=type {f63:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f63:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c68   def: author/project:Grow5.same   key: (v0=type {f64:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f64:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c69   def: author/project:Grow5.same   key: (v0=type {f65:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f65:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c70   def: author/project:Grow5.same   key: (v0=type {f66:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f66:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c71   def: author/project:Grow5.same   key: (v0=type {f67:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f67:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c72   def: author/project:Grow5.same   key: (v0=type {f68:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f68:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c73   def: author/project:Grow5.same   key: (v0=type {f69:elm/core:Basics.Int})   name: same__t   kind: function   params: x:struct(i64) y:struct(i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type {f69:elm/core:Basics.Int}) :: ref
+      Local x :: struct(i64)
+      Local y :: struct(i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c77   def: author/project:Grow5.same   key: (v0=type elm/core:Basics.Int)   name: same__i64   kind: function   params: x:i64 y:i64   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Local y :: i64
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c81   def: author/project:Grow5.same   key: (v0=type (elm/core:Char.Char, elm/core:Basics.Int))   name: same__t   kind: function   params: x:struct(u32,i64) y:struct(u32,i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type (elm/core:Char.Char, elm/core:Basics.Int)) :: ref
+      Local x :: struct(u32,i64)
+      Local y :: struct(u32,i64)
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c80   def: author/project:Grow5.wrap   key: (v0=type (elm/core:Char.Char, elm/core:Basics.Int))   name: wrap__t   kind: function   params: n:i64 x:struct(u32,i64)   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Call :: i64
+      Global c81 :: ref
+      Local x :: struct(u32,i64)
+      Local x :: struct(u32,i64)
+    Call :: i64
+      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Global c81 :: ref
+        Local x :: struct(u32,i64)
+        Local x :: struct(u32,i64)
+      Let _oa82_0 :: i64
+        Call :: i64
+          Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+          Local n :: i64
+          Lit 1 :: i64
+        Let _oa82_1 :: i64
+          Tuple :: struct(u32,i64)
+            Lit '122' :: u32
+            Local n :: i64
+          Call :: i64
+            Global c78 :: ref
+            Local _oa82_0 :: i64
+            Local _oa82_1 :: struct(u32,i64)
+clone c78   def: author/project:Grow5.wrap2   key: (v0=type (elm/core:Char.Char, elm/core:Basics.Int))   name: wrap2__t   kind: value   params:    result: ref
+  Global c80 :: ref
+clone c74   def: author/project:Grow5.wrap   key: (v0=type elm/core:Basics.Int)   name: wrap__i64   kind: function   params: n:i64 x:i64   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Call :: i64
+      Global c77 :: ref
+      Local x :: i64
+      Local x :: i64
+    Call :: i64
+      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Global c77 :: ref
+        Local x :: i64
+        Local x :: i64
+      Let _oa79_0 :: i64
+        Call :: i64
+          Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+          Local n :: i64
+          Lit 1 :: i64
+        Let _oa79_1 :: i64
+          Tuple :: struct(u32,i64)
+            Lit '122' :: u32
+            Local n :: i64
+          Call :: i64
+            Global c78 :: ref
+            Local _oa79_0 :: i64
+            Local _oa79_1 :: struct(u32,i64)
+clone c2   def: author/project:Grow5.total   key: ()   kind: value   params:    result: i64
+  Call :: i64
+    Global c3 :: ref
+    List :: ref
+      Call :: i64
+        Global c4 :: ref
+        Record f0 :: struct(i64)
+          Lit 0 :: i64
+        Record f0 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c5 :: ref
+        Record f1 :: struct(i64)
+          Lit 1 :: i64
+        Record f1 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c6 :: ref
+        Record f2 :: struct(i64)
+          Lit 2 :: i64
+        Record f2 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c7 :: ref
+        Record f3 :: struct(i64)
+          Lit 3 :: i64
+        Record f3 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c8 :: ref
+        Record f4 :: struct(i64)
+          Lit 4 :: i64
+        Record f4 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c9 :: ref
+        Record f5 :: struct(i64)
+          Lit 5 :: i64
+        Record f5 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c10 :: ref
+        Record f6 :: struct(i64)
+          Lit 6 :: i64
+        Record f6 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c11 :: ref
+        Record f7 :: struct(i64)
+          Lit 7 :: i64
+        Record f7 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c12 :: ref
+        Record f8 :: struct(i64)
+          Lit 8 :: i64
+        Record f8 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c13 :: ref
+        Record f9 :: struct(i64)
+          Lit 9 :: i64
+        Record f9 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c14 :: ref
+        Record f10 :: struct(i64)
+          Lit 10 :: i64
+        Record f10 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c15 :: ref
+        Record f11 :: struct(i64)
+          Lit 11 :: i64
+        Record f11 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c16 :: ref
+        Record f12 :: struct(i64)
+          Lit 12 :: i64
+        Record f12 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c17 :: ref
+        Record f13 :: struct(i64)
+          Lit 13 :: i64
+        Record f13 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c18 :: ref
+        Record f14 :: struct(i64)
+          Lit 14 :: i64
+        Record f14 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c19 :: ref
+        Record f15 :: struct(i64)
+          Lit 15 :: i64
+        Record f15 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c20 :: ref
+        Record f16 :: struct(i64)
+          Lit 16 :: i64
+        Record f16 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c21 :: ref
+        Record f17 :: struct(i64)
+          Lit 17 :: i64
+        Record f17 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c22 :: ref
+        Record f18 :: struct(i64)
+          Lit 18 :: i64
+        Record f18 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c23 :: ref
+        Record f19 :: struct(i64)
+          Lit 19 :: i64
+        Record f19 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c24 :: ref
+        Record f20 :: struct(i64)
+          Lit 20 :: i64
+        Record f20 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c25 :: ref
+        Record f21 :: struct(i64)
+          Lit 21 :: i64
+        Record f21 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c26 :: ref
+        Record f22 :: struct(i64)
+          Lit 22 :: i64
+        Record f22 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c27 :: ref
+        Record f23 :: struct(i64)
+          Lit 23 :: i64
+        Record f23 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c28 :: ref
+        Record f24 :: struct(i64)
+          Lit 24 :: i64
+        Record f24 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c29 :: ref
+        Record f25 :: struct(i64)
+          Lit 25 :: i64
+        Record f25 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c30 :: ref
+        Record f26 :: struct(i64)
+          Lit 26 :: i64
+        Record f26 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c31 :: ref
+        Record f27 :: struct(i64)
+          Lit 27 :: i64
+        Record f27 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c32 :: ref
+        Record f28 :: struct(i64)
+          Lit 28 :: i64
+        Record f28 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c33 :: ref
+        Record f29 :: struct(i64)
+          Lit 29 :: i64
+        Record f29 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c34 :: ref
+        Record f30 :: struct(i64)
+          Lit 30 :: i64
+        Record f30 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c35 :: ref
+        Record f31 :: struct(i64)
+          Lit 31 :: i64
+        Record f31 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c36 :: ref
+        Record f32 :: struct(i64)
+          Lit 32 :: i64
+        Record f32 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c37 :: ref
+        Record f33 :: struct(i64)
+          Lit 33 :: i64
+        Record f33 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c38 :: ref
+        Record f34 :: struct(i64)
+          Lit 34 :: i64
+        Record f34 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c39 :: ref
+        Record f35 :: struct(i64)
+          Lit 35 :: i64
+        Record f35 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c40 :: ref
+        Record f36 :: struct(i64)
+          Lit 36 :: i64
+        Record f36 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c41 :: ref
+        Record f37 :: struct(i64)
+          Lit 37 :: i64
+        Record f37 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c42 :: ref
+        Record f38 :: struct(i64)
+          Lit 38 :: i64
+        Record f38 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c43 :: ref
+        Record f39 :: struct(i64)
+          Lit 39 :: i64
+        Record f39 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c44 :: ref
+        Record f40 :: struct(i64)
+          Lit 40 :: i64
+        Record f40 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c45 :: ref
+        Record f41 :: struct(i64)
+          Lit 41 :: i64
+        Record f41 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c46 :: ref
+        Record f42 :: struct(i64)
+          Lit 42 :: i64
+        Record f42 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c47 :: ref
+        Record f43 :: struct(i64)
+          Lit 43 :: i64
+        Record f43 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c48 :: ref
+        Record f44 :: struct(i64)
+          Lit 44 :: i64
+        Record f44 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c49 :: ref
+        Record f45 :: struct(i64)
+          Lit 45 :: i64
+        Record f45 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c50 :: ref
+        Record f46 :: struct(i64)
+          Lit 46 :: i64
+        Record f46 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c51 :: ref
+        Record f47 :: struct(i64)
+          Lit 47 :: i64
+        Record f47 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c52 :: ref
+        Record f48 :: struct(i64)
+          Lit 48 :: i64
+        Record f48 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c53 :: ref
+        Record f49 :: struct(i64)
+          Lit 49 :: i64
+        Record f49 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c54 :: ref
+        Record f50 :: struct(i64)
+          Lit 50 :: i64
+        Record f50 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c55 :: ref
+        Record f51 :: struct(i64)
+          Lit 51 :: i64
+        Record f51 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c56 :: ref
+        Record f52 :: struct(i64)
+          Lit 52 :: i64
+        Record f52 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c57 :: ref
+        Record f53 :: struct(i64)
+          Lit 53 :: i64
+        Record f53 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c58 :: ref
+        Record f54 :: struct(i64)
+          Lit 54 :: i64
+        Record f54 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c59 :: ref
+        Record f55 :: struct(i64)
+          Lit 55 :: i64
+        Record f55 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c60 :: ref
+        Record f56 :: struct(i64)
+          Lit 56 :: i64
+        Record f56 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c61 :: ref
+        Record f57 :: struct(i64)
+          Lit 57 :: i64
+        Record f57 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c62 :: ref
+        Record f58 :: struct(i64)
+          Lit 58 :: i64
+        Record f58 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c63 :: ref
+        Record f59 :: struct(i64)
+          Lit 59 :: i64
+        Record f59 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c64 :: ref
+        Record f60 :: struct(i64)
+          Lit 60 :: i64
+        Record f60 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c65 :: ref
+        Record f61 :: struct(i64)
+          Lit 61 :: i64
+        Record f61 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c66 :: ref
+        Record f62 :: struct(i64)
+          Lit 62 :: i64
+        Record f62 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c67 :: ref
+        Record f63 :: struct(i64)
+          Lit 63 :: i64
+        Record f63 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c68 :: ref
+        Record f64 :: struct(i64)
+          Lit 64 :: i64
+        Record f64 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c69 :: ref
+        Record f65 :: struct(i64)
+          Lit 65 :: i64
+        Record f65 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c70 :: ref
+        Record f66 :: struct(i64)
+          Lit 66 :: i64
+        Record f66 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c71 :: ref
+        Record f67 :: struct(i64)
+          Lit 67 :: i64
+        Record f67 :: struct(i64)
+          Lit 1 :: i64
+      Call :: i64
+        Global c72 :: ref
+        Record f68 :: struct(i64)
+          Lit 68 :: i64
+        Record f68 :: struct(i64)
+          Lit 2 :: i64
+      Call :: i64
+        Global c73 :: ref
+        Record f69 :: struct(i64)
+          Lit 69 :: i64
+        Record f69 :: struct(i64)
+          Lit 0 :: i64
+      Call :: i64
+        Global c74 :: ref
+        Lit 3 :: i64
+        Lit 1 :: i64
+clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
+  If :: struct(unit,ref)
+    Call :: enum
+      Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:String.length () :: ref
+        Call :: ref
+          Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+          Lit "total" :: ref
+          Call :: ref
+            Kernel elm/core:String.fromInt () :: ref
+            Global c2 :: i64
+      Lit 0 :: i64
+    Tuple :: struct(unit,ref)
+      Lit () :: unit
+      Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+    Tuple :: struct(unit,ref)
+      Lit () :: unit
+      Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c83   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+  Tuple :: struct(unit,ref)
+    Local m :: unit
+    Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c84   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+  Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
+clone c0   def: author/project:Grow5.main   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
+    Global c1 :: ref
+    Global c83 :: ref
+    Global c84 :: ref

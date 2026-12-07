@@ -1,0 +1,23 @@
+module Grow4 exposing (main)
+
+-- Growth at two larger types: eg calls eg2 at Maybe a and at List a, eg2 is eg. The instances double at each step, so no
+-- chain of 64 is ever reached: the bound is on the growing instances of one definition (SPEC-64, expected/grow4.mono).
+
+
+eg : a -> Bool
+eg x =
+    x == x || eg2 (Just x) || eg2 [ x ]
+
+
+eg2 : a -> Bool
+eg2 =
+    eg
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> if eg 1 then ( (), Cmd.none ) else ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

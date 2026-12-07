@@ -1,0 +1,114 @@
+module Grow5 exposing (main)
+
+-- More than 64 instances of one function that do not come from each other (SPEC-64): `same` at 70 record types, and a
+-- recursion that goes to a larger type once (`wrap` at Int calls itself, through `wrap2`, at a pair). Output equals Elm's
+-- (expected/grow5.out).
+
+
+same : a -> a -> Int
+same x y =
+    if x == y then
+        1
+
+    else
+        0
+
+
+wrap : Int -> a -> Int
+wrap n x =
+    if n <= 0 then
+        same x x
+
+    else
+        same x x + wrap2 (n - 1) ( 'z', n )
+
+
+wrap2 : Int -> a -> Int
+wrap2 =
+    wrap
+
+
+total : Int
+total =
+    List.sum
+        [ same { f0 = 0 } { f0 = 0 }
+        , same { f1 = 1 } { f1 = 1 }
+        , same { f2 = 2 } { f2 = 2 }
+        , same { f3 = 3 } { f3 = 0 }
+        , same { f4 = 4 } { f4 = 1 }
+        , same { f5 = 5 } { f5 = 2 }
+        , same { f6 = 6 } { f6 = 0 }
+        , same { f7 = 7 } { f7 = 1 }
+        , same { f8 = 8 } { f8 = 2 }
+        , same { f9 = 9 } { f9 = 0 }
+        , same { f10 = 10 } { f10 = 1 }
+        , same { f11 = 11 } { f11 = 2 }
+        , same { f12 = 12 } { f12 = 0 }
+        , same { f13 = 13 } { f13 = 1 }
+        , same { f14 = 14 } { f14 = 2 }
+        , same { f15 = 15 } { f15 = 0 }
+        , same { f16 = 16 } { f16 = 1 }
+        , same { f17 = 17 } { f17 = 2 }
+        , same { f18 = 18 } { f18 = 0 }
+        , same { f19 = 19 } { f19 = 1 }
+        , same { f20 = 20 } { f20 = 2 }
+        , same { f21 = 21 } { f21 = 0 }
+        , same { f22 = 22 } { f22 = 1 }
+        , same { f23 = 23 } { f23 = 2 }
+        , same { f24 = 24 } { f24 = 0 }
+        , same { f25 = 25 } { f25 = 1 }
+        , same { f26 = 26 } { f26 = 2 }
+        , same { f27 = 27 } { f27 = 0 }
+        , same { f28 = 28 } { f28 = 1 }
+        , same { f29 = 29 } { f29 = 2 }
+        , same { f30 = 30 } { f30 = 0 }
+        , same { f31 = 31 } { f31 = 1 }
+        , same { f32 = 32 } { f32 = 2 }
+        , same { f33 = 33 } { f33 = 0 }
+        , same { f34 = 34 } { f34 = 1 }
+        , same { f35 = 35 } { f35 = 2 }
+        , same { f36 = 36 } { f36 = 0 }
+        , same { f37 = 37 } { f37 = 1 }
+        , same { f38 = 38 } { f38 = 2 }
+        , same { f39 = 39 } { f39 = 0 }
+        , same { f40 = 40 } { f40 = 1 }
+        , same { f41 = 41 } { f41 = 2 }
+        , same { f42 = 42 } { f42 = 0 }
+        , same { f43 = 43 } { f43 = 1 }
+        , same { f44 = 44 } { f44 = 2 }
+        , same { f45 = 45 } { f45 = 0 }
+        , same { f46 = 46 } { f46 = 1 }
+        , same { f47 = 47 } { f47 = 2 }
+        , same { f48 = 48 } { f48 = 0 }
+        , same { f49 = 49 } { f49 = 1 }
+        , same { f50 = 50 } { f50 = 2 }
+        , same { f51 = 51 } { f51 = 0 }
+        , same { f52 = 52 } { f52 = 1 }
+        , same { f53 = 53 } { f53 = 2 }
+        , same { f54 = 54 } { f54 = 0 }
+        , same { f55 = 55 } { f55 = 1 }
+        , same { f56 = 56 } { f56 = 2 }
+        , same { f57 = 57 } { f57 = 0 }
+        , same { f58 = 58 } { f58 = 1 }
+        , same { f59 = 59 } { f59 = 2 }
+        , same { f60 = 60 } { f60 = 0 }
+        , same { f61 = 61 } { f61 = 1 }
+        , same { f62 = 62 } { f62 = 2 }
+        , same { f63 = 63 } { f63 = 0 }
+        , same { f64 = 64 } { f64 = 1 }
+        , same { f65 = 65 } { f65 = 2 }
+        , same { f66 = 66 } { f66 = 0 }
+        , same { f67 = 67 } { f67 = 1 }
+        , same { f68 = 68 } { f68 = 2 }
+        , same { f69 = 69 } { f69 = 0 }
+        , wrap 3 1
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> if String.length (Debug.log "total" (String.fromInt total)) > 0 then ( (), Cmd.none ) else ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
