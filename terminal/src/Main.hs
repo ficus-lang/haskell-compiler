@@ -211,7 +211,11 @@ make :: Terminal.Command
 make =
   let
     details =
-      "The `make` command compiles Ficus code into JS or HTML:"
+      "The `make` command compiles Ficus code. Without --output: a command line program (Cli.program)\
+      \ gives a native executable named after its file (NAME.wasm with --target=wasm); any other single .fic\
+      \ file gives index.html, WebAssembly if wasi-sdk 34.x is found, else JavaScript with a notice; a .elm\
+      \ file gives index.html in JavaScript, as Elm does (WebAssembly with --target=wasm). --debug and\
+      \ --target=native give the JavaScript index.html; several page entry files give elm.js."
 
     example =
       stack
@@ -219,21 +223,20 @@ make =
             "For example:"
         , P.indent 4 $ P.green "ficus make src/Main.fic"
         , reflow
-            "This tries to compile a Ficus file named src/Main.fic, generating an index.html\
-            \ file if possible."
+            "This compiles src/Main.fic to index.html (see above for what is inside it)."
         ]
 
     makeFlags =
       flags Make.Flags
         |-- onOff "debug" "Turn on the time-travelling debugger. It allows you to rewind and replay events. The events can be imported/exported into a file, which makes for very precise bug reports!"
         |-- onOff "optimize" "Turn on optimizations to make code smaller and faster. For example, the compiler renames record fields to be as short as possible and unboxes values to reduce allocation."
-        |-- flag "output" Make.output "Specify the name of the resulting JS file. For example --output=assets/elm.js to generate the JS at assets/elm.js or --output=/dev/null to generate no output at all!"
+        |-- flag "output" Make.output "Specify the output file; its name decides the kind. x.js and x.html are JavaScript (x.html with --target=wasm is a WebAssembly page); a name without an extension is a native executable; x.c is C; x.wasm is a WASI command; x.mjs is a WebAssembly module with its JavaScript; /dev/null generates nothing."
         |-- flag "report" Make.reportType "You can say --report=json to get error messages as JSON. This is only really useful if you are an editor plugin. Humans should avoid it!"
         |-- flag "docs" Make.docsFile "Generate a JSON file of documentation for a package. Eventually it will be possible to preview docs with `reactor` because it is quite hard to deal with these JSON files directly."
         |-- onOff "rc" "Ficus: with --output=x.c, count references (dup/drop, stage iv). This is the default."
         |-- onOff "no-rc" "Ficus: with --output=x.c, do not count references: the program never frees (the oracle of the counted build)."
         |-- flag "cc" Native.ccParser "Ficus: the C compiler for --output=NAME (an executable: a name without an extension). The default is $CC, else cc. With --debug the executable is built with -O0 -g instead of -O2."
-        |-- flag "target" Wasm.targetParser "Ficus: --target=wasm with --output=NAME.wasm builds a WASI command with the wasi-sdk found through WASI_SDK_PATH, else <bin>/../share/ficus/wasi-sdk, else /opt/wasi-sdk (version 34.x). The default is native."
+        |-- flag "target" Wasm.targetParser "Ficus: --target=wasm or --target=native. WebAssembly needs wasi-sdk 34.x: in WASI_SDK_PATH when that is set, else in <bin>/../share/ficus/wasi-sdk or /opt/wasi-sdk. Without --target the output name decides (see --output); without --output see the description above."
   in
   Terminal.Command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 

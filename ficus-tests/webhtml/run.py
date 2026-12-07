@@ -108,7 +108,7 @@ def page_case(name, kind, elm, home, work):
                 if extra: bad.append("files beside index.html: " + ", ".join(extra))
             elif module: bad.append("index.html is not Elm's JavaScript page")
             if kind == "debug" and name != "WWorker" and "_Debugger" not in text: bad.append("no Debugger in the page")     # Elm adds none to a worker
-            if kind == "nosdk" and not re.search(r"^Notice: no wasi-sdk found", err, re.M): bad.append("no notice on stderr: " + err[-300:])
+            if kind == "nosdk" and not re.search(r"^Notice: no usable wasi-sdk at WASI_SDK_PATH", err, re.M): bad.append("no notice on stderr: " + err[-300:])
     if rc != 0:
         bad.append("make failed: %s" % (out + err)[-600:])
     else:

@@ -59,6 +59,7 @@ import qualified Ficus.Mono.Spec as Spec
 import qualified File
 import qualified Generate
 import qualified Generate.Html as Html
+import qualified Ficus.Dist as Dist
 import qualified Native
 import qualified NativeFfi
 import qualified Reporting
@@ -411,6 +412,8 @@ runLocked root paths style (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag
                                     Right text | wasm, Just why <- Stdin.wasmRefusal text -> failWith [why]     -- FFI-e2; IO-c: Console reads
                                     Right text | not wasm, Just why <- WebFile.nativeRefusal text, not (WebHttp.httpUsed text) -> failWith [why]     -- WEB-file
                                     Right text | not wasm, Just why <- WebHttp.nativeRefusal text -> failWith [why]     -- WEB-http
+                                    -- DIST-3: only `ficus run` builds an executable that is not shown (Run)
+                                    Right text | Exe _ False <- out, entry : _ <- paths, Just why <- Dist.browserRunRefusal entry text -> failWith [why]
                                     Right text ->
                                       do  case maybeExe of
                                             Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)

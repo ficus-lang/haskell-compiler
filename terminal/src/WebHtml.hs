@@ -5,7 +5,6 @@ module WebHtml
   , defaultWasm
   , reactorFor
   , writePage
-  , noSdkNotice
   , isCliMain
   , cliExe
   , severalCliProblem
@@ -48,6 +47,7 @@ import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.TypeName as TypeName
 import qualified Elm.ModuleName as ModuleName
+import qualified Ficus.Dist as Dist
 import qualified WasmReactor
 
 
@@ -70,15 +70,13 @@ defaultOutput paths debug target sdk =
   case paths of
     [_] | target == Just True -> return DefaultPage
         | debug || elmOnly || target == Just False || not defaultWasm -> return (DefaultJs Nothing)
-        | otherwise -> do { ok <- sdk; return (if ok then DefaultPage else DefaultJs (Just noSdkNotice)) }
+        | otherwise ->
+            do  ok <- sdk
+                explicit <- Dist.explicitWasiSdk
+                return (if ok then DefaultPage else DefaultJs (Just (Dist.noSdkNotice explicit)))
     _ -> return (DefaultJs Nothing)
   where
     elmOnly = all ((== ".elm") . FP.takeExtension) paths
-
-
-noSdkNotice :: String
-noSdkNotice =
-  "Notice: no wasi-sdk found (set WASI_SDK_PATH), so index.html is JavaScript; it would be WebAssembly with one."
 
 
 -- | is this main a Cli.program (overlay/Cli.fic: `type alias Program = Platform.Program () () Msg`, so its message type is Cli.Msg)?
