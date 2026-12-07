@@ -7,6 +7,9 @@ extra-source-files:
     runtime/*.js
     overlay/*.elm
     overlay/*.fic
+    overlay/test/*.elm
+    overlay/test/*.fic
+    overlay/test/LICENSE
     core-packages/*/*/*.fic
 
 name: elm
@@ -95,6 +98,9 @@ executable ficus
         Publish
         Repl
         Run
+        -- TEST-1: `ficus test`
+        FicusTest
+        FicusTest.Find
 
         -- terminal args
         Terminal
