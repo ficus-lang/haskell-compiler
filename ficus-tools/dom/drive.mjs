@@ -7,6 +7,7 @@
 //   node drive.mjs page <index.html> - <script.json>
 //   node drive.mjs ipc  <ipc.mjs> <x.wasm> <script.json>    (GUI-R5: the shim with the IPC transport, the program x.wasm behind
 //                                                         ipc_host.mjs's channel; the output must equal mode wasm's)
+//   node drive.mjs ipcasync|ipcpost ...                    (R5b: the stand-in host asynchronous, with or without ficusChannel.call)
 // WEB-html: "page" loads a whole page (Elm's index.html, or Ficus's WASM page, embedded or with its NAME.mjs and NAME.wasm beside
 // it) and runs its scripts in order: a classic script in the window, a module script as a file beside the page imported by node
 // (with document and window as globals, so the shim reads NAME.wasm with node's fs). The program's node is the page's own; the
@@ -159,9 +160,9 @@ if (mode === "page") {
   install(globalThis);
   const { init } = await import(pathToFileURL(path.resolve(file)).href);
   const opts = { node: w.document.getElementById("root") };
-  if (mode === "ipc") {                                      // GUI-R5: the native page's shim over ipc_host.mjs's stand-in host
-    const { ipcChannel } = await import("./ipc_host.mjs");
-    opts.channel = await ipcChannel(fs.readFileSync(third), { env: script.env });
+  if (mode.startsWith("ipc")) {                             // GUI-R5: the native page's shim over ipc_host.mjs's stand-in host
+    const { ipcChannel } = await import("./ipc_host.mjs");     // R5b: ipcasync, an asynchronous host with call(); ipcpost, without
+    opts.channel = await ipcChannel(fs.readFileSync(third), { env: script.env, async: mode !== "ipc", call: mode === "ipcasync" });
   } else opts.wasm = fs.readFileSync(third);
   if (process.env.FIC_EVENT_TRACE) {                         // DOM-c: the listener calls, for the native replay (FIC_DOM_EVENTS)
     fs.writeFileSync(process.env.FIC_EVENT_TRACE, "");

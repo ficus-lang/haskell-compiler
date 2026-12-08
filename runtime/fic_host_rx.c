@@ -424,16 +424,62 @@ int32_t fic_host_dom_more(int32_t id, const char *miss, size_t n, char **out) {
 }
 #endif
 
+/* ---- R5b: the budget of one call (fic_rx_budget) ---- */
+
+static int fic_rx_bud_on;                       /* fic_wy_max and fic_wy_slice hold the budget's values until the call ends */
+static long fic_rx_bud_max;
+static double fic_rx_bud_slice;
+
+static void fic_rx_budget_end(void) {
+#ifdef FIC_SCHED_H
+  if (!fic_rx_bud_on) return;
+  fic_rx_bud_on = 0;
+  fic_wy_max = fic_rx_bud_max;
+  fic_wy_slice = fic_rx_bud_slice;
+#endif
+}
+
+/* the next call that runs the program gets a slice of ms instead of FIC_WASM_SLICE_MS (FIC_TIME: the step count scaled to it;
+   FIC_WASM_YIELD_STEPS, a test's forced count, stays; with yielding off nothing changes); <= 0: the configured slice */
+void fic_rx_budget(double ms) {
+#ifdef FIC_SCHED_H
+  const char *s = getenv("FIC_WASM_YIELD_STEPS");
+  fic_rx_budget_end();
+  if (!(ms > 0)) return;
+  if (!fic_wy_ready) fic_wy_config();
+  fic_rx_bud_on = 1;
+  fic_rx_bud_max = fic_wy_max;
+  fic_rx_bud_slice = fic_wy_slice;
+  if (s != NULL && *s != 0) return;
+  if (fic_wy_max > 0) {
+    fic_wy_max = (long)((double)fic_wy_max * ms / FIC_WASM_SLICE_MS);
+    if (fic_wy_max < 1) fic_wy_max = 1;
+  } else if (fic_wy_slice > 0) fic_wy_slice = ms;
+#else
+  (void)ms;
+#endif
+}
+
 /* ---- the exports ---- */
 
+/* the result of a call that runs the program. R4d: under FIC_TIME a delay is the virtual one, the earliest deadline - now (the
+   reactor's fic_wasm_next says 0 there: the WASM player's convention, kept for the WASM pages) */
 static double fic_rx_done(double r) {
   fic_rx_sync_watches();
+  fic_rx_budget_end();
   if (r == -2) return -2;
   if (fic_rx_pk.on) return -4;
+#ifdef FIC_SCHED_H
+  if (r >= 0 && fic_clock_virtual == 1 && fic_tm_len != 0) {
+    r = fic_tm[0].deadline - fic_loop_now();
+    if (r < 0) r = 0;
+  }
+#endif
   return r;
 }
 static int fic_rx_held(const char *what) {
   if (!fic_rx_pk.on) return 0;
+  fic_rx_budget_end();
   fic_wasm_fail(FIC_E_INVALID, what);
   return 1;
 }
@@ -460,7 +506,7 @@ double fic_rx_tick(void) {
 }
 
 double fic_rx_continue(void) {
-  if (fic_rx_pk.on) return -4;                           /* an idle source that was already queued: nothing to do */
+  if (fic_rx_pk.on) { fic_rx_budget_end(); return -4; }  /* an idle source that was already queued: nothing to do */
 #ifdef FIC_SCHED_H
   return fic_rx_done(fic_wasm_continue());
 #else
@@ -528,6 +574,7 @@ static void fic_rx_reset(void) {
   free(fic_wy_acts); fic_wy_acts = NULL; fic_wy_a0 = fic_wy_na = fic_wy_capa = 0;
   fic_wy_ready = 0; fic_wy_max = 0; fic_wy_slice = 0; fic_wy_steps = 0; fic_wy_start = 0;
   fic_wy_spent = 0; fic_wy_stopped = 0; fic_wy_unlimited = 0; fic_wy_fx_held = 0; fic_wy_in_fx = 0;
+  fic_rx_bud_on = 0;                                     /* R5b */
 #endif
 #ifdef FIC_WH_PARKED                                     /* runtime/fic_wasm_host.h: the table is freed by fic_wasm_stop */
   fic_wh_n_started = fic_wh_n_completed = fic_wh_n_cancelled = fic_wh_n_ignored = 0;

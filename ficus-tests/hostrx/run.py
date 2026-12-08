@@ -12,6 +12,8 @@ budget off, FIC_WASM_YIELD_STEPS=7 and =1; the native run parks 4 times and serv
 end with live 0 and no sanitizer report. RxApp (R6, native only): the titles (the program's Url.toString of each location) equal
 node's URL resolution of the start href, pushUrl and replaceUrl references, the popstate href and the link. RxPark (native only): a park left unanswered refuses the calls that step and stops with nothing alive. RxVec (item 4, native
 only): ficus-tests/wasmports/w3's W3Vec echoes vectors of every kind sent with attachments; its output equals expected/RxVec.txt.
+R4d: the native results under FIC_TIME are the virtual delays (the driver ticks on them as on the reference's 0; checked in
+RxEvents). RxBudget (R5b, native only): fic_rx_budget for one call (RxEvents' long update) splits that call and no other.
 RxRestart (R4c, native only): fic_rx_start after fic_rx_stop in one process starts a fresh instance: RxEvents' script run twice
 (src/RxRestart.txt) gives the same log twice and the same FIC_STATS line (live 0) at both stops, budget off and FIC_WASM_YIELD_STEPS=1.
 Usage: run.py --elm BIN [--elm-home DIR] [-v]. Prints one line per check and `hostrx: N cases, F failed`."""
@@ -92,6 +94,11 @@ def rx_stats(err):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
+def rx_delays(err):
+    m = re.search(r"rx: delays ?([-0-9.e,]*)", err)
+    return [float(x) for x in m.group(1).split(",") if x] if m else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True)
@@ -103,6 +110,7 @@ def main():
         return 0
     work = tempfile.mkdtemp(prefix="hostrx-")
     cases = failed = 0
+    rx_default = None
     try:
         shutil.copy(os.path.join(HERE, "elm.json"), work)
         shutil.copytree(os.path.join(HERE, "src"), os.path.join(work, "src"))
@@ -122,6 +130,9 @@ def main():
             st = rx_stats(err2)
             if st is None or st[0] != 4 or st[2] != 1 or "not served" in err2:
                 bad.append("native stats %s (want 4 parks, 1 decode served in the call)" % (st,))
+            dl = rx_delays(err2)
+            if not dl or any(d < 0 for d in dl) or dl[:7] != [1, 1, 98, 1, 99, 1, 99]:
+                bad.append("native delays %s (R4d: the virtual delays: 1 ms timers, the 100 ms sleeps from 2 and 1 ms on)" % (dl,))
             if out1.count("\nport ") < 10:
                 bad.append("too few port messages")
             if bad:
@@ -130,7 +141,32 @@ def main():
                 if a.v:
                     print("\n".join(list(difflib.unified_diff(out1.splitlines(), out2.splitlines(), "reference", "native", lineterm=""))[:40]))
             else:
-                print("ok %s (parks %d, slices %d, decode_poll gap max %d us)" % (name, st[0], st[1], st[4]))
+                print("ok %s (parks %d, slices %d, decode_poll gap max %d us, %d delays, max %g)" % (name, st[0], st[1], st[4], len(dl), max(dl)))
+            if steps == "":
+                rx_default = out2
+        # RxBudget (R5b, native only): RxEvents' script with fic_rx_budget(1) before the long update (ev 6, 300 tasks): that call
+        # stops on its budget (FIC_TIME: 512 steps instead of 4096) and no other does; the log equals the run without it
+        cases += 1
+        if exes is None:
+            failed += 1; print("FAIL RxBudget: %s" % why)
+        else:
+            with open(script) as f:
+                text = f.read()
+            bscript = os.path.join(work, "RxBudget.txt")
+            with open(bscript, "w") as f:
+                f.write(text.replace("\nev 6 {}\n", "\nbudget 1\nev 6 {}\n", 1))
+            rc, out, err = run(exes["rx"], bscript, "")
+            st = rx_stats(err)
+            m = re.search(r"rx: budget slices (\d+)", err)
+            bad = clean(rc, err)
+            if out != rx_default:
+                bad.append("log differs from RxEvents' native log")
+            if m is None or int(m.group(1)) < 1 or st is None or st[1] != int(m.group(1)):
+                bad.append("slices: budget %s, all %s (want >= 1, all of them in the budget's call)" % (m and m.group(1), st and st[1]))
+            if bad:
+                failed += 1; print("FAIL RxBudget: %s" % "; ".join(bad))
+            else:
+                print("ok RxBudget (%s slices in the call)" % m.group(1))
         # RxPark: a park left unanswered (native only): decode allowed, stepping calls refused, stop with nothing alive
         cases += 1
         if exes is None:

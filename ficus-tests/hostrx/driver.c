@@ -10,7 +10,9 @@
  *   frame    run N (ticks)    send PORTNAME JSON    glob EVENTNAME ID JSON0 || JSON1 (JSON1: the dom_more answer)
  *   url HREF    req HREF    raf TOKEN TIME    stop    (R4c: a start after a stop starts the program again: RxRestart)
  *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values)
- *   globhold EVENTNAME ID JSON   (native only: a global event whose park (-4) is left unanswered) */
+ *   globhold EVENTNAME ID JSON   (native only: a global event whose park (-4) is left unanswered)
+ *   budget MS   (native only, R5b: fic_rx_budget(MS) before the next command; "rx: budget slices N" on stderr: its -3 count)
+ * Native under FIC_TIME (R4d): a result >= 0 is the virtual delay, ticked at once as the reference's 0; "rx: delays" lists them. */
 #define _POSIX_C_SOURCE 200809L
 #include <stdarg.h>
 #include <stdint.h>
@@ -263,15 +265,35 @@ static double settle(double r) {
 
 /* a call of a command, with the pending decode of pollnext (rx: served inside by decode_poll; reference: after it, as the WASM shim
    holds the event until the queued work has ended) and its send */
+#ifndef RX_REF
+static long budget_at;
+static int budget_on;
+static double delays[64];
+static size_t ndelays;
+static void print_delays(void) {
+  size_t i;
+  fprintf(stderr, "rx: delays");
+  for (i = 0; i < ndelays; i++) fprintf(stderr, "%s%g", i ? "," : " ", delays[i]);
+  fprintf(stderr, "\n");
+}
+#endif
 static double call_done(double r) {
 #ifndef RX_REF
   in_call = 0;
 #endif
   r = settle(r);
   {                                            /* a timer due now (0, as the WASM shim's setTimeout 0; under FIC_TIME any timer:
-                                                  the programs use finite timer chains) */
+                                                  the programs use finite timer chains). R4d: the native result under FIC_TIME is the
+                                                  virtual delay (the reference's 0), recorded for run.py ("rx: delays") */
     int guard = 0;
+#ifdef RX_REF
     while (r == 0 && guard++ < 100000) r = settle(X_TICK());
+#else
+    while (r >= 0 && guard++ < 100000) {
+      if (ndelays < sizeof delays / sizeof delays[0]) delays[ndelays++] = r;
+      r = settle(X_TICK());
+    }
+#endif
   }
   if (poll_json != NULL) {
 #ifdef RX_REF
@@ -373,8 +395,21 @@ int main(int argc, char **argv) {
       if (sscanf(rest, "%d %lf", &tok, &t) != 2) return 2;
       result("raf", CALL(X_RAF(tok, t)));
     } else if (strcmp(cmd, "stop") == 0) lg("stop -> %d\n", x_stop());
+#ifndef RX_REF
+    else if (strcmp(cmd, "budget") == 0) {     /* R5b: fic_rx_budget for the next command; its slices go to stderr */
+      fic_rx_budget(atof(rest));
+      budget_at = slices; budget_on = 1;
+      continue;
+    }
+#endif
     else { fprintf(stderr, "unknown command %s\n", cmd); return 2; }
+#ifndef RX_REF
+    if (budget_on) { fprintf(stderr, "rx: budget slices %ld\n", slices - budget_at); budget_on = 0; }
+#endif
   }
   fprintf(stderr, "rx: parks %ld slices %ld served %ld polls %ld maxgap_us %.0f\n", parks, slices, served, polls, poll_gap * 1000);
+#ifndef RX_REF
+  print_delays();
+#endif
   return 0;
 }
