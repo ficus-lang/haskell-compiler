@@ -481,6 +481,14 @@ void fic_rx_budget(double ms) {
 /* the result of a call that runs the program. R4d: under FIC_TIME a delay is the virtual one, the earliest deadline - now (the
    reactor's fic_wasm_next says 0 there: the WASM player's convention, kept for the WASM pages) */
 static double fic_rx_done(double r) {
+#ifdef FIC_SCHED_H
+  /* GUI-R4f: under FIC_TIME, the timers already due at the clock (left by a tick whose drain stopped on its budget, or due when a
+     slice ended) run here, at the same virtual instant, as Elm's setTimeout callbacks of one instant do; so a result >= 0 is never
+     a due timer (0 is not "answer with setTimeout(0)"). The tick has its own budget: -3 ends the loop (fic_rx_continue goes on) */
+  while (r >= 0 && fic_clock_virtual == 1 && !fic_rx_pk.on && fic_wasm_started && !fic_wasm_stopping && fic_wasm_depth == 0
+         && fic_tm_len != 0 && fic_tm[0].deadline <= fic_clock_vnow)
+    r = fic_wasm_tick();
+#endif
   fic_rx_nest = fic_rx_nest == 2 || (fic_rx_nest == 1 && fic_rx_nesting) ? 1 : 0;   /* GUI-R4g: any other call closes the window */
   fic_rx_nesting = 0;
   fic_rx_sync_watches();

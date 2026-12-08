@@ -83,7 +83,8 @@ static uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; whil
 
 /* ---- the host calls (WASM imports in RX_REF, hooks otherwise) ---- */
 static void c_patch(const uint8_t *p, size_t n) { lg("patch %zu %08x\n", n, fnv(p, n)); }
-static void c_step(int bits) { lg("step %d\n", bits); }
+static int vframe_wanted;             /* GUI-R4f: the player's animator draws (fic_rx_frame) after a call that asked for a frame */
+static void c_step(int bits) { lg("step %d\n", bits); vframe_wanted = 1; }
 static void c_title(const char *p, size_t n) { lg("title %.*s\n", (int)n, p); }
 static void c_listen(int target, const char *name, size_t n, int32_t token) {
   if (nlisten < 32) { snprintf(listens[nlisten].name, 32, "%.*s", (int)n, name); listens[nlisten++].token = token; }
@@ -99,15 +100,17 @@ static void c_end(int32_t id) { lg("end %d\n", (int)id); }
 static int vplay_on;
 static double vnow;
 static int echo_out = -1, echo_in = -1;
-static char echo_pre[64];
+static char echo_pre[64], echo_on[64], echo_to[64];   /* resolved at the first output (fic_rx_ports is fixed at the start) */
 static char *echo_q[256];
 static int echo_n;
 static int x_port_hook_stop(void);
 static void result(const char *what, double r);
 static const char *port_name(int id);
+static int port_id(const char *name);
 static void c_port(int port, const char *j, size_t n, const char *atts) {
   if (!vplay_on) { lg("port %d %.*s%s\n", port, (int)n, j, atts); return; }
   lg("@%g port %s %.*s%s\n", vnow, port_name(port), (int)n, j, atts);
+  if (echo_on[0] != 0 && echo_out < 0) { echo_out = port_id(echo_on); echo_in = port_id(echo_to); }
   if (port == echo_out && n >= 2 && j[0] == '"' && echo_n < 256) {   /* the page's subscriber sends prefix + value back at once */
     char *e = (char *)malloc(n + strlen(echo_pre) + 1);
     if (e == NULL) abort();
@@ -347,6 +350,12 @@ static double vsettle(double r) {
       continue;
     }
     if (r == -3) { slices++; call_t0 = now_ms(); r = fic_rx_continue(); call_time(); continue; }
+    if (vframe_wanted) {                       /* the page's animation frame: a call with the page's budget (R5b) */
+      vframe_wanted = 0;
+      fic_rx_budget(4);
+      call_t0 = now_ms(); r = fic_rx_frame(); call_time();
+      continue;
+    }
     break;
   }
   if (r == 0) vtimer_zero++;
@@ -506,7 +515,7 @@ int main(int argc, char **argv) {
     else if (strcmp(cmd, "vecho") == 0) {      /* GUI-R4g: vecho OUT IN PREFIX [stop] */
       char o[64], i[64], st[16] = "";
       if (sscanf(rest, "%63s %63s %63s %15s", o, i, echo_pre, st) < 3) return 2;
-      echo_out = port_id(o); echo_in = port_id(i); echo_stop = strcmp(st, "stop") == 0;
+      snprintf(echo_on, sizeof echo_on, "%s", o); snprintf(echo_to, sizeof echo_to, "%s", i); echo_stop = strcmp(st, "stop") == 0;
       { char *u; for (u = echo_pre; *u; u++) if (*u == '_') *u = ' '; }   /* '_' in PREFIX is a space */
       continue;
     } else if (strcmp(cmd, "vat") == 0) {      /* GUI-R4f: the page's timers up to T, then the clock at T */

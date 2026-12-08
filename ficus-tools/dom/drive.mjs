@@ -163,7 +163,7 @@ if (mode === "page") {
   const opts = { node: w.document.getElementById("root") };
   if (mode.startsWith("ipc")) {                             // GUI-R5: the native page's shim over ipc_host.mjs's stand-in host
     const { ipcChannel } = await import("./ipc_host.mjs");     // R5b: ipcasync, an asynchronous host with call(); ipcpost, without
-    opts.channel = await ipcChannel(fs.readFileSync(third), { env: script.env, async: mode !== "ipc", call: mode === "ipcasync" });
+    opts.channel = await ipcChannel(fs.readFileSync(third), { env: script.env, async: mode !== "ipc", call: mode === "ipcasync", outYield: process.env.IPC_NO_OUTYIELD !== "1" });
   } else opts.wasm = fs.readFileSync(third);
   if (process.env.FIC_EVENT_TRACE) {                         // DOM-c: the listener calls, for the native replay (FIC_DOM_EVENTS)
     fs.writeFileSync(process.env.FIC_EVENT_TRACE, "");

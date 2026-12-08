@@ -17,6 +17,7 @@ RxEvents). RxBudget (R5b, native only): fic_rx_budget for one call (RxEvents' lo
 RxRestart (R4c, native only): fic_rx_start after fic_rx_stop in one process starts a fresh instance: RxEvents' script run twice
 (src/RxRestart.txt) gives the same log twice and the same FIC_STATS line (live 0) at both stops, budget off and FIC_WASM_YIELD_STEPS=1.
 GUI-R4e: ffi_cases.py (C FFI in a native .gui: async extern tasks, fic_rx_holds, fic_post and fic_ffi_watch, Console refused).
+GUI-R4f/R4g: order_cases.py (RxLong, RxPorts, RxPortsNoStop: the virtual player against Elm's outputs).
 Usage: run.py --elm BIN [--elm-home DIR] [-v]. (ffi_cases.py --elm BIN runs the GUI-R4e cases alone.) Prints one line per check and `hostrx: N cases, F failed`."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -248,6 +249,13 @@ def main():
                 failed += 1; print("FAIL RxVec: %s" % "; ".join(bad))
             else:
                 print("ok RxVec (%d port messages)" % out.count("\nport "))
+        # GUI-R4f, GUI-R4g: order and timing against Elm's (order_cases.py: RxLong, RxPorts, RxPortsNoStop)
+        sys.path.insert(0, HERE)
+        import order_cases
+        for ok, line in order_cases.run_cases(a.elm, a.elm_home, work, build, run, clean):
+            cases += 1
+            failed += 0 if ok else 1
+            print(line)
         # GUI-R4e: C FFI in a native .gui (ffi_cases.py: RxAsync, RxAsyncGreedy, RxPost, RxConsole)
         sys.path.insert(0, HERE)
         import ffi_cases

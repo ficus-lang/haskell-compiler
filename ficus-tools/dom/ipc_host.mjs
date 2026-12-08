@@ -11,6 +11,8 @@
 // counts for its flush) and the program's items reach onbatch as batches on a later macrotask; a decode first runs the items posted
 // before it (the request's "q"); "more" still runs at once (dom_more stays synchronous here). call: true adds ficusChannel.call
 // (runtime/fic_transport_ipc.js, R5b): the posted items, then the item, at once; the reply's b is every item not yet delivered.
+// GUI-R4g: in async mode a port output ("o") reaches the page at once with the items before it, and the page's items during that
+// delivery (its subscriber's sends) run at once, nested, as the GUI host gives them with fic_rx_out_yield; outYield: false: batched.
 // GUI-R5c: ficusChannel.settled() (settled: false leaves it out, as an older host).
 
 export async function ipcChannel(bytes, options = {}) {
@@ -32,10 +34,16 @@ export async function ipcChannel(bytes, options = {}) {
   const unb64 = (t) => new Uint8Array(Buffer.from(t, "base64"));
   const deliver = (items) => { if (sink) sink(items); else early.push(items); };
   const progQ = [], pageQ = [];
-  let delivering = false, pumping = false;
+  let delivering = false, pumping = false, nested = 0;
   const emit = (item) => {
     log.push(["prog", item]);
     if (!options.async || item[0] === "m") { deliver([item]); return; }
+    if (item[0] === "o" && options.outYield !== false) {   // GUI-R4g: as the host with fic_rx_out_yield: the port value goes to the
+      progQ.push(item);                                     // page at once, and what its subscriber sends runs nested (below)
+      nested++;
+      try { deliver(progQ.splice(0)); } finally { nested--; }
+      return;
+    }
     progQ.push(item);
     if (!delivering) { delivering = true; setImmediate(() => { delivering = false; if (progQ.length) deliver(progQ.splice(0)); }); }
   };
@@ -208,7 +216,7 @@ export async function ipcChannel(bytes, options = {}) {
     log,
     post(item) {
       log.push(["page", item]);
-      if (!options.async || item[0] === "more") { apply(item); return; }
+      if (!options.async || nested > 0 || item[0] === "more") { apply(item); return; }
       pageQ.push(item);
       if (!pumping) { pumping = true; setImmediate(() => { pumping = false; pump(); }); }
     },
