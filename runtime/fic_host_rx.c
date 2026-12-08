@@ -225,6 +225,20 @@ static void fic_rx_unpark(void) {
 #endif
 
 /* the drain's check before every step (WasmYield's `fic_wasm_yield_go()`) */
+/* GUI-R4g: fic_rx_out_yield (inside the port_out hook) ends the call at the next yield check, right after that port's delivery
+   (fic_wy_spent: -3 when work is left), and opens the nested window: the host's fic_rx_send calls before any other call that runs
+   the program run as Elm's send from inside a subscriber (fic_rx_nested_send) */
+static int fic_rx_in_out;              /* inside the port_out hook */
+static int fic_rx_nest;                /* the nested window is open */
+void fic_rx_out_yield(void) {
+#ifdef FIC_SCHED_H
+  if (fic_rx_in_out == 0) return;      /* only from inside the port_out hook */
+  fic_wy_spent = 1;
+  fic_rx_nest = 2;                     /* opened by this call: fic_rx_done keeps it */
+#endif
+}
+static int fic_rx_nesting;             /* a nested send runs */
+
 static int fic_rx_yield_go(void) {
 #ifdef FIC_SCHED_H
   if (fic_rx_pk.on) { fic_wy_stopped = 1; return 0; }
@@ -315,7 +329,9 @@ static void fic_wasm_out(void *env, fic_hv v) {
     free(s.f);
   }
   fflush(stdout);                                        /* Debug.log text before the port message */
+  fic_rx_in_out++;
   FIC_RX_HOOK(port_out, (fic_rx_k.h, (int)(intptr_t)env, j, n, a, na));
+  fic_rx_in_out--;
   free(a); free(j); free(t.a);
 }
 #endif
@@ -465,6 +481,8 @@ void fic_rx_budget(double ms) {
 /* the result of a call that runs the program. R4d: under FIC_TIME a delay is the virtual one, the earliest deadline - now (the
    reactor's fic_wasm_next says 0 there: the WASM player's convention, kept for the WASM pages) */
 static double fic_rx_done(double r) {
+  fic_rx_nest = fic_rx_nest == 2 || (fic_rx_nest == 1 && fic_rx_nesting) ? 1 : 0;   /* GUI-R4g: any other call closes the window */
+  fic_rx_nesting = 0;
   fic_rx_sync_watches();
   fic_rx_budget_end();
   if (r == -2) return -2;
@@ -663,6 +681,30 @@ int fic_rx_error_code(void) { return fic_wasm_error_code(); }
 const char *fic_rx_error(void) { return fic_wasm_error(); }
 const char *fic_rx_ports(void) { return fic_wasm_ports(); }
 
+#if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
+/* GUI-R4g: a send in the nested window, as fic_wasm_send from inside an outgoing callback (E3 D12): the update runs at once, ahead of
+   the work the stop left queued (the drain is marked working, so nothing is settled or drained here); that work, and what the
+   update queued, waits for fic_rx_continue (-3), in Elm's order */
+static double fic_rx_nested_send(int port, const char *json, size_t n, void **hs, size_t nh) {
+  int rc, working = fic_sched_working;
+  size_t k;
+  if (!fic_wasm_started || port < 0 || port >= fic_nmgr || fic_mgrs[port].kind != FIC_MGR_PORT_IN) {
+    for (k = 0; k < nh; k++) fic_hv_release((fic_hv)hs[k]);
+    return fic_wasm_fail(FIC_E_NO_PORT, "fic_rx_send: no such incoming port");
+  }
+  fic_rx_nesting = 1;
+  fic_wasm_depth++;
+  fic_sched_working = 1;
+  rc = nh == 0 ? fic_port_send_json(fic_mgrs[port].name, json, n) : fic_wasm_send_vectors(port, json, n, (fic_hv *)hs, nh);
+  fic_sched_working = working;
+  fic_wasm_depth--;
+  fflush(stdout);
+  if (rc != FIC_OK) return fic_wasm_fail(rc, fic_port_error());
+  if (fic_rq_len != 0) fic_wy_stopped = 1;               /* the queued processes wait for fic_rx_continue */
+  return fic_wasm_next();
+}
+#endif
+
 double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, size_t natt) {
 #if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
   void **hs = NULL;
@@ -683,12 +725,12 @@ double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, 
       hs[k] = (void *)h;
     }
   }
-  r = fic_wasm_send(port, json, n, hs, natt);
+  r = fic_rx_nest ? fic_rx_nested_send(port, json, n, hs, natt) : fic_wasm_send(port, json, n, hs, natt);
   free(hs);
   return fic_rx_done(r);
 #else
   (void)att; (void)natt;
-  return fic_rx_done(fic_wasm_send(port, json, n, NULL, 0));
+  return fic_rx_done(fic_wasm_send(port, json, n, NULL, 0));   /* no ports: no nested window */
 #endif
 }
 

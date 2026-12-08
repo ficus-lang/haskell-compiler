@@ -6,8 +6,8 @@
  * Rules
  *   - Every call and every hook runs on one thread, the program thread. Strings are UTF-8 with lengths; pointers passed either way are
  *     borrowed for the call only (copy what is kept).
- *   - Hooks never call fic_rx_* (the host queues the work for after the call), with one exception: inside decode_poll the host may
- *     call fic_rx_event_decode and fic_rx_event_misses (pure: they never step the program).
+ *   - Hooks never call fic_rx_* (the host queues the work for after the call), with two exceptions: inside decode_poll the host may
+ *     call fic_rx_event_decode and fic_rx_event_misses (pure: they never step the program); inside port_out, fic_rx_out_yield (R4g).
  *   - Results of the calls that run the program (double): >= 0 the delay in ms until the next timer (call fic_rx_tick then; under
  *     FIC_TIME the virtual delay, the earliest deadline - the clock of fic_rx_set_now, R4d), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
  *     was spent with work queued (call fic_rx_continue when idle), -4 a Browser.Events decoder waits for a larger snapshot: the
@@ -115,6 +115,11 @@ const char *fic_rx_error(void);
 const char *fic_rx_ports(void);      /* [[id, "name", "in" | "out", desc], ...] after fic_rx_start */
 double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, size_t natt);
 double fic_rx_check(int port, const char *json, size_t n);   /* a held send's value decoded and dropped: 0, or -2 with its error */
+void   fic_rx_out_yield(void);       /* GUI-R4g: only inside the port_out hook (else nothing): the call ends right after this port's
+                                        delivery (-3 when work is left) and opens the nested window: every fic_rx_send before the
+                                        host's next other call runs as Elm's send from inside a port subscriber (the update at once,
+                                        ahead of the queued work, which then waits for fic_rx_continue). The host gives the page the
+                                        port value, takes its subscriber's sends, then calls fic_rx_continue */
 double fic_rx_complete(int32_t token, int ok, const char *p, size_t n);   /* host_start's answer */
 double fic_rx_http_done(int32_t token, const char *p, size_t n);
 double fic_rx_http_progress(int32_t token, const char *p, size_t n);

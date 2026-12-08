@@ -18,6 +18,7 @@
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
 //                "events": [[ms, "type", "selector", { options }], ...] }
 // R2 #3: an event with options {"call": "focus"} calls that method of the element instead (type is only a label); "blurOnRemove".
+// GUI-R4g: "echo": [[out, in, prefix], ...] sends prefix + value on port in from inside a subscriber of port out.
 // R2: "env": { NAME: value, ... } is the environment of a WASM run (the reactor's getenv; Elm ignores it).
 // DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
 // of class options.class (default Event; MouseEvent, KeyboardEvent, InputEvent, FocusEvent, ...) with init {bubbles: true,
@@ -173,6 +174,9 @@ if (mode === "page") {
   app = await init(opts);
 }
 if (app) for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));
+// GUI-R4g: "echo": [[out, in, prefix], ...]: a subscriber of out that sends prefix + value on in at once, inside the subscriber (as
+// gui-host's player; registered after the "outs" subscribers, so a value is recorded before its echo runs)
+if (app) for (const [o, i, pre] of script.echo || []) app.ports[o].subscribe((v) => app.ports[i].send(pre + v));
 snap();
 if (mode === "page") { await flush(); consoleOut(); }
 if (app) for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);
