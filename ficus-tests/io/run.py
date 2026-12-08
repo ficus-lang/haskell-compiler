@@ -38,6 +38,8 @@ import fsrun
 
 ROOT = attach.ROOT
 CC = os.environ.get("CC", "gcc")
+NO_REF = bool(os.environ.get("IO_NO_ELM0193"))     # MAC-1: elm0193 is a Linux binary: leave its legs out
+LEAKS = "detect_leaks=0" if sys.platform == "darwin" else "detect_leaks=1"     # MAC-1: Apple clang has no LeakSanitizer (FIC_STATS still checks live 0)
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
 DEV = "Compiled in DEV mode."
 ELM0193 = os.path.join(ROOT, "bin", "elm0193")
@@ -80,7 +82,11 @@ def stdin_of(spec, work):
 def run(cmd, cwd, env=None, merged=False, stdin=None, limit=20):
     via, data, s = stdin or ("null", b"", {})
     pre, sin, f = None, subprocess.DEVNULL, None
-    if via == "file": f = open(data, "rb"); sin = f
+    # MAC-1: under the virtual clock the input must be there before the first poll (fic_loop.h), so a pipe that is only written
+    # and closed is filled before the program starts (small inputs: they fit in the pipe's buffer)
+    if via == "pipe" and "FIC_TIME" in (env or {}) and not (s.get("pre") or s.get("chunk")) and len(data) <= 4096:
+        r, w0 = os.pipe(); os.write(w0, data); os.close(w0); f = os.fdopen(r, "rb"); sin = f; via = "filled"
+    elif via == "file": f = open(data, "rb"); sin = f
     elif via == "closed": sin = None; pre = lambda: os.close(0)
     elif via in ("pipe", "hold"): sin = subprocess.PIPE
     try:
@@ -184,6 +190,7 @@ def one(cid, elm, verbose):
         if kind == "fs":     # IO-d (fsrun.py)
             return fsrun.one(src, d, work, elm, env, spec, want, verbose, sys.modules[__name__])
         if kind == "elm-same":
+            if NO_REF: return ["skipped (needs elm0193) ok"]
             _, ours = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
             r = os.path.join(work, "r"); setup(src, r)
             _, ref = attach.run([ELM0193, "make", main_file(r), "--output=x.js"], r, ref_env(), limit=300)
@@ -194,6 +201,7 @@ def one(cid, elm, verbose):
         if kind == "elm-worker":
             return elm_worker(src, d, work, elm, env, args, renv0, want, verbose, sin)
         if kind == "wasm-refuse":     # IO-c
+            if os.environ.get("IO_NO_WASM"): return ["skipped (IO_NO_WASM) ok"]
             rc, out = attach.run([elm, "make", main_file(d), "--target=wasm", "--output=x.wasm"], d, env, limit=300)
             return ["wasm-refuse ok"] if rc != 0 and spec.get("refuse", "CONSOLE READS ON WASM") in out else ["WASM NOT REFUSED (rc %d):\n%s" % (rc, out[-1200:])]
         rc, out = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
@@ -216,14 +224,16 @@ def one(cid, elm, verbose):
         for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
             exe, err = build_c(elm, d, env, mode, tag)
             if err: res.append(err); continue
-            renv = dict(renv0, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv0
+            renv = dict(renv0, ASAN_OPTIONS=LEAKS) if mode == "--rc" else renv0
             runs[mode] = (exe, renv)
         if spec.get("node", True): runs["node"] = (None, renv0)
         merged = {}
         for name, (exe, renv) in runs.items():
             cmd = [exe] + args if exe else node
-            r = run(cmd, d, renv, stdin=sin)
-            m = run(cmd, d, renv, merged=True, stdin=sin)
+            # MAC-1: Apple's ASan runtime opens a socket before main, which takes a closed fd 0: that build reads /dev/null
+            leg_in = ("null", b"", {}) if name == "--rc" and sin[0] == "closed" and sys.platform == "darwin" else sin
+            r = run(cmd, d, renv, stdin=leg_in)
+            m = run(cmd, d, renv, merged=True, stdin=leg_in)
             if r is None or m is None: res.append("%s TIMEOUT (more than 20 s)" % name); continue
             o, e, code = r
             if name == "node": e = no_dev(e)
@@ -244,7 +254,7 @@ def one(cid, elm, verbose):
                 res.append("%s %s\n--- stdout\n%s--- stderr\n%s" % (name, ", ".join(bad) or "ran", o[-1500:], e[-800:]))
             else:
                 res.append("%s ok" % name)
-        if spec.get("tcc"):     # IO-c: tcc builds the poll loop
+        if spec.get("tcc") and (sys.platform != "darwin" or shutil.which("tcc")):     # IO-c: tcc builds the poll loop
             rc, out = attach.run([elm, "make", main_file(d), "--output=xt.c", "--no-rc"], d, env, limit=300)
             b = subprocess.run(["tcc", "-w", os.path.join(d, "xt.c"), "-o", os.path.join(d, "xt"), "-lm", "-lpthread"], capture_output=True, text=True) if rc == 0 else None
             got = run([os.path.join(d, "xt")] + args, d, renv0, stdin=sin) if b is not None and b.returncode == 0 else None
@@ -258,7 +268,7 @@ def one(cid, elm, verbose):
         if "--no-rc" in merged and "node" in merged:
             res.append("merged ok" if merged["--no-rc"] == merged["node"]
                        else "MERGED DIFFERS\n--- c\n%s--- node\n%s" % (merged["--no-rc"][-800:], merged["node"][-800:]))
-        if "elm" in spec:
+        if "elm" in spec and not NO_REF:
             r = os.path.join(work, "e"); setup(src, r, spec["elm"])
             rc, out = attach.run([ELM0193, "make", "src/Main.elm", "--output=x.js"], r, ref_env(), limit=300)
             if rc != 0: res.append("elm0193 COMPILE-FAIL:\n%s" % out.strip()[-800:])
@@ -283,14 +293,14 @@ def elm_worker(src, d, work, elm, env, args, renv, want, verbose, sin=None):
     elmrun = os.path.join(HERE, "elmrun.js")
     res = []
     r = os.path.join(work, "r"); setup(src, r)
-    for name, comp, dd in (("elm0193 node", ELM0193, r), ("ours node", elm, d)):
+    for name, comp, dd in (("elm0193 node", ELM0193, r), ("ours node", elm, d))[1 if NO_REF else 0:]:
         rc, out = attach.run([comp, "make", "src/Main.elm", "--output=x.js"], dd, env, limit=300)
         if rc != 0: res.append("%s COMPILE-FAIL:\n%s" % (name, out.strip()[-800:])); continue
         res.append(check(name, run(["node", elmrun, os.path.join(dd, "x.js")] + args, dd, renv, stdin=sin), exp_out, want, verbose))
     for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
         exe, err = build_c(elm, d, env, mode, tag)
         if err: res.append(err); continue
-        e = dict(renv, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else renv
+        e = dict(renv, ASAN_OPTIONS=LEAKS) if mode == "--rc" else renv
         res.append(check("C " + mode, run([exe] + args, d, e, stdin=sin), exp_out, want, verbose, mode == "--rc"))
     return res
 
@@ -307,6 +317,12 @@ def check(name, r, exp_out, want, verbose, counted=False):
     return "%s ok" % name
 
 
+def one_caught(cid, elm, verbose):
+    """a case that raises is a failed case: the others are still run and reported"""
+    try: return one(cid, elm, verbose)
+    except Exception as ex: return ["RAISED %s: %s" % (type(ex).__name__, ex)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", default=os.path.join(ROOT, "bin", "elmficIB1")); ap.add_argument("--only"); ap.add_argument("-v", action="store_true")
@@ -315,7 +331,7 @@ def main():
     ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases")))
     elm = os.path.abspath(a.elm)
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
-        results = list(ex.map(lambda c: (c, one(c, elm, a.v)), ids))
+        results = list(ex.map(lambda c: (c, one_caught(c, elm, a.v)), ids))
     bad = []
     for cid, res in results:
         print("==", cid)

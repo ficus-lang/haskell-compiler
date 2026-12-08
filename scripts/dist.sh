@@ -3,6 +3,8 @@
 # GUI-R1: and, for `make --output=NAME.gui`, share/ficus/gui-host, the link bin/ficus-gui and docs/TESTERS-GUI.md, from the
 # release build of gui-host (`make release` there). GUI_HOST_DIR names that folder (default ../gui-host; when it is named,
 # a missing file is an error, else the tarball is built without the GUI host, with a note).
+# MAC-1: on macOS it builds ficus-<version>-macos-arm64.tar.gz: README-TESTERS-MACOS.md replaces the requirements, the notices
+# get a macOS head and need no relink kit (they point to the public source), and --static does not apply.
 # usage: scripts/dist.sh [--static] [OUT_DIR]      (default: ./dist-out)
 # --static builds the static binary first (scripts/dist-static.sh, into OUT_DIR/static); that is what testers get.
 # A static binary (also one named by FICUS_BIN) is packed with THIRD-PARTY-NOTICES, and the relink kit beside it is copied to
@@ -12,7 +14,11 @@
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); cd "$R"
 STATIC=; if [ "${1:-}" = --static ]; then STATIC=1; shift; fi
-OUT=$(realpath -m "${1:-$R/dist-out}")
+MAC=; [ "$(uname -s)" != Darwin ] || MAC=1
+if [ -n "$MAC" ]; then
+  [ -z "$STATIC" ] || { echo "dist.sh: --static is for Linux" >&2; exit 1; }
+  mkdir -p "${1:-$R/dist-out}"; OUT=$(cd "${1:-$R/dist-out}" && pwd)     # macOS realpath has no -m
+else OUT=$(realpath -m "${1:-$R/dist-out}"); fi
 VERSION=$(sed -n 's/^ficusVersion = "\(.*\)"$/\1/p' compiler/src/Ficus/Dist.hs)
 [ -n "$VERSION" ] || { echo "dist.sh: cannot read the version from compiler/src/Ficus/Dist.hs" >&2; exit 1; }
 if [ -n "$STATIC" ]; then
@@ -27,6 +33,7 @@ if [ -n "${FICUS_BIN:-}" ]; then BIN=$FICUS_BIN; else
 fi
 [ -x "$BIN" ] || { echo "dist.sh: no binary at $BIN" >&2; exit 1; }
 NAME=ficus-$VERSION-linux-x86_64
+[ -z "$MAC" ] || NAME=ficus-$VERSION-macos-arm64
 STAGE=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/dist.XXXXXX"); trap 'rm -rf "$STAGE"; git checkout -q -- compiler/src/Ficus/BuildInfo.hs' EXIT
 mkdir -p "$STAGE/$NAME/bin" "$STAGE/$NAME/docs"
 install -m755 "$BIN" "$STAGE/$NAME/bin/ficus"
@@ -35,19 +42,29 @@ strip "$STAGE/$NAME/bin/ficus" 2>/dev/null || true
 mkdir "$STAGE/$NAME/docs/guide"
 for f in docs/guide/0[1-6]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
 cp LICENSE "$STAGE/$NAME/LICENSE"
+if [ -n "$MAC" ]; then
+  # the "## Requirements" section (up to "## Quickstart") is the macOS one
+  awk -v mac=scripts/README-TESTERS-MACOS.md '/^## Requirements/ { while ((getline l < mac) > 0) print l; skip = 1; next }
+    /^## Quickstart/ { skip = 0 } !skip' scripts/README-TESTERS.md | sed "s/@VERSION@/$VERSION/g" > "$STAGE/$NAME/README-TESTERS.md"
+else
 sed "s/@VERSION@/$VERSION/g" scripts/README-TESTERS.md > "$STAGE/$NAME/README-TESTERS.md"
+fi
 # the notices list what is linked into the static build (scripts/dist-static.sh); regenerate them when its libraries change
 KIT=
-if readelf -l "$BIN" | grep -q INTERP; then
+if [ -n "$MAC" ]; then
+  perl scripts/mac-notices.pl < scripts/THIRD-PARTY-NOTICES > "$STAGE/$NAME/THIRD-PARTY-NOTICES"
+elif readelf -l "$BIN" | grep -q INTERP; then
   echo "dist.sh: note: $BIN is dynamically linked: README-TESTERS.md describes the static build, and no THIRD-PARTY-NOTICES is packed" >&2
 else
   cp scripts/THIRD-PARTY-NOTICES "$STAGE/$NAME/THIRD-PARTY-NOTICES"
   KIT=$(dirname "$BIN")/ficus-relink.tar.gz
   [ -f "$KIT" ] || { echo "dist.sh: no relink kit at $KIT (needed for the GMP offer)" >&2; exit 1; }
 fi
-# the GUI host is x86-64 Linux only, as this tarball is
+# the GUI host is x86-64 Linux only: the macOS tarball never has it
 GUI=${GUI_HOST_DIR:-$R/../gui-host}
-if [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
+if [ -n "$MAC" ]; then
+  :
+elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
   readelf -h "$GUI/dist/gui-host" | grep -q 'X86-64' || { echo "dist.sh: $GUI/dist/gui-host is not an x86-64 binary" >&2; exit 1; }
   mkdir -p "$STAGE/$NAME/share/ficus"
   install -m755 "$GUI/dist/gui-host" "$STAGE/$NAME/share/ficus/gui-host"
@@ -60,5 +77,9 @@ else
 fi
 mkdir -p "$OUT"
 [ -z "$KIT" ] || cp "$KIT" "$OUT/ficus-$VERSION-relink.tar.gz"
+if [ -n "$MAC" ]; then
+  COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --uname root --gname wheel -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"     # bsdtar
+else
 tar --owner=0 --group=0 --numeric-owner --sort=name -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"
+fi
 echo "$OUT/$NAME.tar.gz"

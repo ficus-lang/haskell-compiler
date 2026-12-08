@@ -125,6 +125,18 @@ var _FicFs_createDirectoryAll = function(p)
 {
 	return _FicFs_op(function(fs) { fs.mkdirSync(_FicFs_path(p), { recursive: true }); return _Utils_Tuple0; });
 };
-var _FicFs_removeFile = function(p) { return _FicFs_op(function(fs) { fs.unlinkSync(_FicFs_path(p)); return _Utils_Tuple0; }); };
+var _FicFs_removeFile = function(p)
+{
+	return _FicFs_op(function(fs) {
+		try { fs.unlinkSync(_FicFs_path(p)); }
+		catch (e)
+		{
+			// MAC-1: for a directory macOS says EPERM; answer EISDIR, as Linux does (fic_fs_unlink in C)
+			if (e.code === 'EPERM' && process.platform === 'darwin' && fs.lstatSync(p).isDirectory()) { throw new _FicFs_Fail(6); }
+			throw e;
+		}
+		return _Utils_Tuple0;
+	});
+};
 var _FicFs_removeDirectory = function(p) { return _FicFs_op(function(fs) { fs.rmdirSync(_FicFs_path(p)); return _Utils_Tuple0; }); };
 var _FicFs_rename = F2(function(p, q) { return _FicFs_op(function(fs) { fs.renameSync(_FicFs_path(p), _FicFs_path(q)); return _Utils_Tuple0; }); });

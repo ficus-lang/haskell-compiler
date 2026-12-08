@@ -117,4 +117,4 @@ Send reports to the person who invited you. Please include:
 ## Known limits
 
 See `docs/guide/04-differences-from-elm.md` (chapter 4) for what differs from Elm and what is not done yet.
-In short: no `ficus test`; Http and the browser kernels have no native (C) output; some features are native only.
+In short: `ficus test` is a first version (native C or WebAssembly; see `ficus test --help`); Http and the browser kernels have no native (C) output; some features are native only.

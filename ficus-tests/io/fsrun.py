@@ -19,7 +19,7 @@ case.json keys: "deps" (packages, as ffi/run.py), "fixture": a list of
 leave WASM out. IO_BLESS=1 writes the missing expected.out / .err / .tree from the C --no-rc leg (to be reviewed).
 A case with a chmod needs a user that is not root (root ignores permission bits): as root it is skipped and reported.
 """
-import json, os, resource, shutil, stat, subprocess
+import errno, json, os, resource, shutil, stat, subprocess, sys
 
 WASMTIME = os.environ.get("WASMTIME", "wasmtime")
 WASM = bool(os.environ.get("WASI_SDK_PATH")) and shutil.which(WASMTIME) is not None
@@ -91,7 +91,8 @@ def _umask():
 def _capped():
     """the C --no-rc leg: at most 4 GB of address space (ASan, node and wasmtime reserve more than that, so they are not capped)"""
     os.umask(0o022)
-    resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
+    if sys.platform != "darwin":     # MAC-1: macOS refuses an address space limit
+        resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
 
 
 def _run(cmd, cwd, env, cap=False):
@@ -105,7 +106,8 @@ def _run(cmd, cwd, env, cap=False):
 def _expected(src, name, wasm):
     if wasm and os.path.exists(os.path.join(src, "expected.wasm." + name)):
         return open(os.path.join(src, "expected.wasm." + name), encoding="utf-8").read()
-    f = os.path.join(src, "expected." + name)
+    f = os.path.join(src, "expected.darwin." + name)     # MAC-1: where macOS's system calls answer differently
+    if sys.platform != "darwin" or not os.path.exists(f): f = os.path.join(src, "expected." + name)
     return open(f, encoding="utf-8").read() if os.path.exists(f) else ""
 
 
@@ -120,7 +122,7 @@ def one(src, d, work, elm, env, spec, want, verbose, iorun):
     for mode, tag in (("--no-rc", "xn"), ("--rc", "xr")):
         exe, err = iorun.build_c(elm, d, env, mode, tag)
         if err: res.append(err); continue
-        e = dict(os.environ, ASAN_OPTIONS="detect_leaks=1") if mode == "--rc" else dict(os.environ)
+        e = dict(os.environ, ASAN_OPTIONS=iorun.LEAKS) if mode == "--rc" else dict(os.environ)
         legs.append(("C " + mode, [exe], e, False))
     rc, out = attach.run([elm, "make", main, "--output=x.js"], d, env, limit=300)
     if rc != 0: res.append("js COMPILE-FAIL:\n%s" % out.strip()[-1500:])
@@ -133,7 +135,11 @@ def one(src, d, work, elm, env, spec, want, verbose, iorun):
         res.append("wasm left out (%s) ok" % spec.get("wasm-note", "no reason given"))
     for i, (name, cmd, renv, wasm) in enumerate(legs):
         fx = os.path.join(work, "fx%d" % i)
-        make_fixture(fx, spec.get("fixture", []))
+        try:
+            make_fixture(fx, spec.get("fixture", []))
+        except OSError as ex:
+            if sys.platform != "darwin" or ex.errno != errno.EILSEQ: raise
+            return res + ["skipped (MAC-1: macOS refuses file names that are not UTF-8) ok"]
         r = _run(cmd, fx, renv, cap=name == "C --no-rc")
         got_tree = tree(fx)
         unlock(fx)

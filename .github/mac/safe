@@ -1,0 +1,3 @@
+#!/bin/sh
+# MAC-1: stands in for ficus-tools/safe (systemd-run) on the macOS runner; the test runners keep their own time limits.
+exec "$@"
