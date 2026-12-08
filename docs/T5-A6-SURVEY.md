@@ -135,6 +135,8 @@ held none. Translated to Ficus as it is, the parser would use C stack in proport
 
 1. **The elmdiff gate misses crashes.** One compiler overflowing gives `CRASH_OR_TIMEOUT_DIFF`; `elmdiff.py` exits 0
    and the step greps only `VERDICT_DIFF` and prints the last 4 lines. Confirmed on `vjousse/elm-emoji` alone.
+   Correction: the `summary` step already counted these as DIFF, so a job with `summary` would have failed; the survey
+   job did not include it. Fixed on `fix/elmdiff-crash`.
 2. **C backend internal error** `instance of .. does not match its scheme .. shapes differ: error against error`:
    a function of 800 arguments (200 works), the same with its annotation, and a list nested 1,600 deep (400 works).
 3. **C backend memory and time:** 8,000-branch `case` (Int, String) and `else if`, 3,200 nested `case`, and a

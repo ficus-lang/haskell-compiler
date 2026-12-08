@@ -22,7 +22,7 @@ mkdir -p "$NQ/jobs" "$NQ/done" "$NQ/failed" "$NQ/logs" "$NQ/bin" "$NQ/running"
 say() { echo "nq $(date +%T) $*"; }
 past() { [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$DEADLINE" ]; }
 memgb() { awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo; }
-FAILRE='Traceback|REGRESSION|(^|[^X])FAIL|No such file|cannot open|command not found|(^|[^0-9.])[1-9][0-9]* (differ|failed|failures|missed|DIFF|not PASS)'
+FAILRE='Traceback|REGRESSION|(^|[^X])FAIL|No such file|cannot open|command not found|(^|[^0-9.])[1-9][0-9]* (differ|failed|failures|missed|DIFF|CRASH|not PASS)'
 EXPECTED=${NQ_EXPECTED:-$NQ/expected.txt}   # "step exact-line": a by-design failure line of that step (it does not fail the step)
 
 # the gates.sh text with only the steps in $1 (space separated), without its lock, with W, R and B fixed
