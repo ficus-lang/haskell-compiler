@@ -100,9 +100,6 @@ jobs:
           hdiutil attach -quiet "$RUNNER_TEMP/cs.dmg"
           TMPDIR=/Volumes/ficuscs CC=clang IO_NO_ELM0193=1 IO_NO_WASM=1 FICUS_SAFE="$PWD/.github/mac/safe" \
             python3 ficus-tests/io/run.py --elm "$TESTED" -j 3 2>&1 | tee logs/io.txt
-      - name: Diagnose closed stdin (temporary)
-        if: ${{ !cancelled() && env.TESTED != '' }}
-        run: .github/mac/diag.sh "$TESTED" 2>&1 | tee logs/diag.txt
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

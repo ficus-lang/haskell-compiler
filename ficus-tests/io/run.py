@@ -230,8 +230,10 @@ def one(cid, elm, verbose):
         merged = {}
         for name, (exe, renv) in runs.items():
             cmd = [exe] + args if exe else node
-            r = run(cmd, d, renv, stdin=sin)
-            m = run(cmd, d, renv, merged=True, stdin=sin)
+            # MAC-1: Apple's ASan runtime opens a socket before main, which takes a closed fd 0: that build reads /dev/null
+            leg_in = ("null", b"", {}) if name == "--rc" and sin[0] == "closed" and sys.platform == "darwin" else sin
+            r = run(cmd, d, renv, stdin=leg_in)
+            m = run(cmd, d, renv, merged=True, stdin=leg_in)
             if r is None or m is None: res.append("%s TIMEOUT (more than 20 s)" % name); continue
             o, e, code = r
             if name == "node": e = no_dev(e)
