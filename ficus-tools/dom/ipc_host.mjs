@@ -5,8 +5,12 @@
 // the program inside post), so the IPC page's DOM equals the WASM page's step by step; the real host's asynchronous batches are
 // GUI-d2's. dom_more is answered synchronously: the "m" item goes to the page inside the import and its "more" answer is read back
 // (the native program parks on -4 and reruns instead). nav_href and host_zone are answered here, as natively (R6, tm_gmtoff).
-//   const ch = await ipcChannel(wasmBytes, { env, stdout, stderr })      then the page's init({ channel: ch, ... })
+//   const ch = await ipcChannel(wasmBytes, { env, stdout, stderr, async, call })      then the page's init({ channel: ch, ... })
 // ch.log: the items both ways, ["page", item] and ["prog", item], for tests.
+// R5b: async: true makes it asynchronous as the real host is: posted items run on a later macrotask (setImmediate, which drive.mjs
+// counts for its flush) and the program's items reach onbatch as batches on a later macrotask; a decode first runs the items posted
+// before it (the request's "q"); "more" still runs at once (dom_more stays synchronous here). call: true adds ficusChannel.call
+// (runtime/fic_transport_ipc.js, R5b): the posted items, then the item, at once; the reply's b is every item not yet delivered.
 
 export async function ipcChannel(bytes, options = {}) {
   const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -15,13 +19,25 @@ export async function ipcChannel(bytes, options = {}) {
   const env = Object.entries(options.env || {}).map(([k, v]) => k + "=" + v);
   let ex = null, dead = false, sink = null, early = [], href = "about:blank", timer = null, timerAt = 0, posted = false, more = null;
   const log = [];
+  if (process.env.IPC_HOST_LOG) {                // debugging: every item both ways on stderr
+    const push = log.push.bind(log);
+    log.push = (e) => { process.stderr.write("ipc " + e[0] + " " + JSON.stringify(e[1]).slice(0, 160) + "\n"); return push(e); };
+  }
   const mem = () => new DataView(ex.memory.buffer);
   const view = (p, n) => new Uint8Array(ex.memory.buffer, p, n);
   const text = (p, n) => dec.decode(view(p, n));
   const cstr = (p) => { const b = new Uint8Array(ex.memory.buffer); let e = p; while (b[e]) e++; return dec.decode(b.subarray(p, e)); };
   const b64 = (u8) => Buffer.from(u8).toString("base64");
   const unb64 = (t) => new Uint8Array(Buffer.from(t, "base64"));
-  const emit = (item) => { log.push(["prog", item]); if (sink) sink([item]); else early.push([item]); };
+  const deliver = (items) => { if (sink) sink(items); else early.push(items); };
+  const progQ = [], pageQ = [];
+  let delivering = false, pumping = false;
+  const emit = (item) => {
+    log.push(["prog", item]);
+    if (!options.async || item[0] === "m") { deliver([item]); return; }
+    progQ.push(item);
+    if (!delivering) { delivering = true; setImmediate(() => { delivering = false; if (progQ.length) deliver(progQ.splice(0)); }); }
+  };
   const withBytes = (b, f) => {
     const p = ex.fic_wasm_alloc(b.length);
     if (p === 0) throw new RangeError("no memory");
@@ -185,16 +201,30 @@ export async function ipcChannel(bytes, options = {}) {
       default: throw new Error("ipc_host: unknown page item " + JSON.stringify(k));
     }
   };
-  return {
+  const pump = () => { while (pageQ.length) apply(pageQ.shift()); };
+  const ch = {
     kind: ex.fic_wasm_dom_kind ? ex.fic_wasm_dom_kind() : 0,
     log,
-    post(item) { log.push(["page", item]); apply(item); },
+    post(item) {
+      log.push(["page", item]);
+      if (!options.async || item[0] === "more") { apply(item); return; }
+      pageQ.push(item);
+      if (!pumping) { pumping = true; setImmediate(() => { pumping = false; pump(); }); }
+    },
     decode(d) {
       log.push(["page", ["decode", d[0], d[2]]]);
+      pump();
       const r = withText(d[1], (p, n) => ex.fic_wasm_event_decode(d[0], p, n));
       return r === -1 ? { m: JSON.parse(cstr(ex.fic_wasm_event_misses())) } : { f: r };
     },
     get onbatch() { return sink; },
     set onbatch(f) { sink = f; if (sink && early.length) { const e = early; early = []; for (const b of e) sink(b); } },
   };
+  if (options.call) ch.call = (item) => {
+    log.push(["page", ["call"].concat(item)]);
+    pump();
+    apply(item);
+    return { b: progQ.splice(0) };
+  };
+  return ch;
 }

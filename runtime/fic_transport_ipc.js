@@ -3,8 +3,39 @@
 // fic_transport_wasm.js for the GUI host's native page (B5): the program is native C on the host's program thread (runtime/fic_host.h,
 // R4a), reached through window.ficusChannel, which the host injects at document start:
 //   ficusChannel.post(item)      an asynchronous item to the program (the channel numbers and queues it until acknowledged)
-//   ficusChannel.decode(d)       the one synchronous request: d = [hid, "snapshot", [chains]]; answers { f: r } or { m: misses }
+//   ficusChannel.decode(d)       a synchronous request: d = [hid, "snapshot", [chains]]; answers { f: r } or { m: misses }
+//   ficusChannel.call(item)      R5b, optional: a synchronous request that runs item; answers { b: items } (below)
 //   ficusChannel.onbatch = f     f(items): the program's hook calls, in order
+//
+// ---- R5b: synchronous calls (the SYNC REPLY FORMAT). In Elm (and on the WASM page) an event's update runs inside the listener: its
+// port outputs come before the listener returns, a stopPropagation event draws at once, and the update of an animation frame registers
+// the next frame before the animator does. When the channel has call(), every item that runs the program goes through it instead of
+// post(), and the items of the reply are applied before call() returns (inside the listener, the frame callback or the animator):
+//   "send" (the listener's message after a decode r > 0), "raf" (an animation frame of the program's subscription), "frame" (the
+//   animator's draw), "req" (a diverted link), "url" (popstate), "glob" (Browser.Events), "port" (an incoming port's send), "done",
+//   "cmp", "hd", "hp", "fd" (answers of the page and the host). Posted as before: "start", "stop", "drop", "rel", "more".
+//   reply { b: [items] }: program-to-page items (the batch items below, "T" removed by the channel), applied here in order. Each
+//   item reaches the page once, by a batch or by a reply; the items of earlier batches the page has not applied yet come first.
+// Without call() (an older host) they are posted: the update's items then follow the listener (gui-host's XFAILs before R5b).
+// A call made while a reply's or a batch's items are being applied (an event fired by a patch) appends its reply to them (below).
+// Wire format, proposed for the host (gui-host src/host.c CHANNEL_JS and src/rx.c; the decode request's form, "s" and "q", kept):
+//   request  {"s": SEQ, "q": [the unacknowledged items], "c": ITEM, "o": LAST}
+//            ITEM gets the sequence number SEQ (as the same item posted would); LAST: the number of the last program item the page
+//            has applied (0: none). Program items are numbered 1, 2, ... from each fic_rx_start (a restart begins at 1 again).
+//   reply    {"a": ACK, "n": FIRST, "b": [ITEMS], "w": W}, or {"e": "text"} as for decode (call() throws it)
+//            a: as decode's (every page item up to ACK applied); b: every program item numbered after LAST, the first one FIRST: the
+//            items of a batch already sent but not yet applied by the page, then the call's own; w: a batch's BUSY (1: the program
+//            has work left, slices or a park or held items; their items come in batches).
+//   batches  window.__ficusBatch(DOC, ACK, ITEMS, BUSY, FIRST): FIRST, the number of ITEMS[0]; the page skips the items numbered at
+//            or below the last it applied (a reply carried them).
+//   The host (program thread): applies the request's q items in order (all of them: they come before the call), then ITEM with
+//   fic_rx_budget(4) before its fic_rx_* call (fic_rx_event_send, fic_rx_raf, fic_rx_frame, ...). Within the budget the reply has every
+//   item of the call. Past it (-3) the reply
+//   has the items so far and w 1, and the program goes on with fic_rx_continue as after any -3 (the rest of the update's items, port
+//   outputs included, follow the listener: the asynchronous path). An ITEM that cannot run now (the request came through
+//   decode_poll during a call, or the program is parked on -4) is queued as a posted item would be (held while parked) and the reply
+//   is the undelivered items with w 1. A failure (-2) is its "x" item in b. The UI thread never waits for more than the budget plus
+//   one step: the page is not frozen by a long update.
 // Holding, yield slices, timers and the -4 park are the program thread's (fic_host.h), so later() is always false here.
 //
 // Page to program (items; the channel puts the sequence number first). The fic_rx_* call each stands for, in fic_host.h's terms:
@@ -52,6 +83,8 @@ async function ficProgram(options, page, ctx) {
   let readyDone = null, readyFail = null;
   const ready = new Promise((resolve, reject) => { readyDone = resolve; readyFail = reject; });
   const post = (...item) => { if (!dead) ch.post(item); };
+  // R5b: the items that run the program go synchronously when the channel can (the reply's items are applied before call returns)
+  const call = typeof ch.call === "function" ? (...item) => { if (!dead) run(ch.call(item).b || []); } : post;
   // a typed array in a port value goes as an array of its numbers (W3 attachments over the channel: GUI-d4)
   const replacer = (_k, v) => (ArrayBuffer.isView(v) && !(v instanceof DataView)
     ? Array.from(v, (b) => (typeof b === "bigint" ? (JSON.rawJSON ? JSON.rawJSON(b.toString()) : Number(b)) : b)) : v);
@@ -82,23 +115,29 @@ async function ficProgram(options, page, ctx) {
     }
   };
   // the program's batches: applied in order once the page has its ports (items after "i" wait for program.ports()); an exception
-  // of a port subscriber is thrown after the batch, as the WASM transport throws it when the program's call returns
+  // of a port subscriber is thrown after the batch, as the WASM transport throws it when the program's call returns. R5b: a call()
+  // made while items are being applied (an event fired by a patch: blur on remove) has its reply appended to the running batch, as
+  // the WASM program, inside its call there, runs that event's update after the call's own work
+  let running = null;
   const run = (items) => {
-    for (const it of items) {
-      if (it[0] === "i") {
-        if (info !== null) continue;
-        info = { kind: it[1], ports: it[2] };
-        if (info.kind !== kind) readyFail(new Error("the page was made for a program of kind " + kind + ", the program's is " + info.kind));
-        else readyDone();
-      } else if (it[0] === "x") {
-        const e = new Error(it[2]);
-        dead = true;
-        if (info === null) { info = { kind, ports: "[]" }; readyFail(e); }
-        else ctx.warn(it[2]);
-      } else if (waiting !== null) waiting.push(it);
-      else apply(it);
-    }
+    if (running !== null) { for (const it of items) running.push(it); return; }
+    running = items.slice();
+    try { for (let i = 0; i < running.length; i++) one(running[i]); } finally { running = null; }
     if (failure !== null) { const e = failure; failure = null; throw e; }
+  };
+  const one = (it) => {
+    if (it[0] === "i") {
+      if (info !== null) return;
+      info = { kind: it[1], ports: it[2] };
+      if (info.kind !== kind) readyFail(new Error("the page was made for a program of kind " + kind + ", the program's is " + info.kind));
+      else readyDone();
+    } else if (it[0] === "x") {
+      const e = new Error(it[2]);
+      dead = true;
+      if (info === null) { info = { kind, ports: "[]" }; readyFail(e); }
+      else ctx.warn(it[2]);
+    } else if (waiting !== null) waiting.push(it);
+    else apply(it);
   };
   ch.onbatch = run;
 
@@ -124,26 +163,26 @@ async function ficProgram(options, page, ctx) {
       return (incomingValue) => {
         if (dead) throw new Error("the program has ended");
         const text = JSON.stringify(incomingValue, replacer);
-        post("port", id, text === undefined ? "null" : text);
+        call("port", id, text === undefined ? "null" : text);
       };
     },
     decode(hid, text) {
       const r = ch.decode([hid, text, []]);
       return r.m !== undefined ? r.m : r.f;
     },
-    eventSend(ticket, chains, sync) { post("send", ticket, chains.slice(), sync ? 1 : 0); },
+    eventSend(ticket, chains, sync) { call("send", ticket, chains.slice(), sync ? 1 : 0); },
     drop(ticket) { post("drop", ticket); },
     release(id) { post("rel", id); },
-    globalEvent(token, id, text) { post("glob", token, id, text); },
-    domDone(token, ok, text) { post("done", token, ok, text); },
-    raf(token, t) { post("raf", token, t); },
-    frame() { post("frame"); },
-    urlChange(href) { post("url", href); },
-    urlRequest(href) { post("req", href); },
-    complete(token, ok, text) { post("cmp", token, ok, text); },
-    httpDone(token, raw) { post("hd", token, ficB64(raw)); },
-    httpProgress(token, text) { post("hp", token, text); },
-    fileDone(token, make) { post("fd", token, ficB64(make())); },
+    globalEvent(token, id, text) { call("glob", token, id, text); },
+    domDone(token, ok, text) { call("done", token, ok, text); },
+    raf(token, t) { call("raf", token, t); },
+    frame() { call("frame"); },
+    urlChange(href) { call("url", href); },
+    urlRequest(href) { call("req", href); },
+    complete(token, ok, text) { call("cmp", token, ok, text); },
+    httpDone(token, raw) { call("hd", token, ficB64(raw)); },
+    httpProgress(token, text) { call("hp", token, text); },
+    fileDone(token, make) { call("fd", token, ficB64(make())); },
     stop() {
       if (dead) return 0;
       post("stop");
@@ -152,7 +191,7 @@ async function ficProgram(options, page, ctx) {
       page.teardown();                                            // the program's own teardown items find nothing left
       return 0;
     },
-    debugComplete(token, ok, text) { post("cmp", token, ok, text); return null; },
+    debugComplete(token, ok, text) { call("cmp", token, ok, text); return null; },
     ignored() { return 0; },
   };
   return program;

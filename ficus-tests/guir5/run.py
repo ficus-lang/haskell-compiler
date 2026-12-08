@@ -8,7 +8,11 @@ the same x.wasm behind ficus-tools/dom/ipc_host.mjs, a stand-in for the GUI host
 script: the outputs (body after every frame, ports, events) and the event traces (FIC_EVENT_TRACE, the calls a native replay reads)
 must be equal. The dom step already checks the WASM run against Elm's.
 
-Not covered here: the real host's asynchronous batches, the -4 park (ipc_host answers dom_more synchronously), Vector attachments
+R5b: the IPC page also runs on ipc_host's asynchronous host (posted items and batches on later macrotasks), with ficusChannel.call
+(mode ipcasync: must equal the WASM run too) and without it (mode ipcpost, the host before R5b: reported as "without call()
+differs" where the update's items follow the listener, the gui-host XFAILs BEDecode, BETiming, BGAnim).
+
+Not covered here: the real host's threads, the -4 park (ipc_host answers dom_more synchronously), Vector attachments
 (GUI-d4), WASM-yield's holding (ipc_host has none: the cases with FIC_WASM_YIELD_STEPS are skipped).
 
   python3 ficus-tests/guir5/run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B]
@@ -62,22 +66,24 @@ def run_case(name, elm, home, work):
         f.write(mjs.replace(wasm_t, read(os.path.join(RUNTIME, "fic_transport_ipc.js"))))
     node = CAP + ["node", "--max-old-space-size=2048", DRIVE]
     res = {}
-    for mode, mod in (("wasm", "out/x.mjs"), ("ipc", "out/ipc.mjs")):
+    for mode, mod in (("wasm", "out/x.mjs"), ("ipc", "out/ipc.mjs"), ("ipcasync", "out/ipc.mjs"), ("ipcpost", "out/ipc.mjs")):
         trace = os.path.join(d, "events-%s.txt" % mode)
         rc, out, err = sh(node + [mode, mod, "out/x.wasm", script], d, dict(os.environ, FIC_EVENT_TRACE=trace))
         if rc != 0 or out.strip() == "":
             return False, "FAIL %s: %s run: exit %d\n%s" % (name, mode, rc, err[-800:])
         res[mode] = (out, read(trace) if os.path.exists(trace) else "", err)
     bad = []
-    if res["ipc"][0] != res["wasm"][0]:
-        bad.append("OUTPUT DIFFERS\n--- wasm\n%s--- ipc\n%s" % (res["wasm"][0][:1500], res["ipc"][0][:1500]))
-    if res["ipc"][1] != res["wasm"][1]:
-        bad.append("TRACE DIFFERS\n--- wasm\n%s--- ipc\n%s" % (res["wasm"][1][:1500], res["ipc"][1][:1500]))
-    if res["ipc"][2] != res["wasm"][2]:
-        bad.append("STDERR DIFFERS\n--- wasm\n%s--- ipc\n%s" % (res["wasm"][2][-800:], res["ipc"][2][-800:]))
+    for m in ("ipc", "ipcasync"):
+        if res[m][0] != res["wasm"][0]:
+            bad.append("OUTPUT DIFFERS\n--- wasm\n%s--- %s\n%s" % (res["wasm"][0][:1500], m, res[m][0][:1500]))
+        if res[m][1] != res["wasm"][1]:
+            bad.append("TRACE DIFFERS\n--- wasm\n%s--- %s\n%s" % (res["wasm"][1][:1500], m, res[m][1][:1500]))
+        if res[m][2] != res["wasm"][2]:
+            bad.append("STDERR DIFFERS\n--- wasm\n%s--- %s\n%s" % (res["wasm"][2][-800:], m, res[m][2][-800:]))
     if bad:
         return False, "FAIL %s: %s" % (name, "\n".join(bad))
-    return True, "ok %s (%d trace lines)" % (name, res["ipc"][1].count("\n"))
+    post = "" if res["ipcpost"][:2] == res["wasm"][:2] else ", without call() differs"
+    return True, "ok %s (%d trace lines%s)" % (name, res["ipc"][1].count("\n"), post)
 
 
 def main():

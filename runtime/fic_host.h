@@ -8,13 +8,16 @@
  *     borrowed for the call only (copy what is kept).
  *   - Hooks never call fic_rx_* (the host queues the work for after the call), with one exception: inside decode_poll the host may
  *     call fic_rx_event_decode and fic_rx_event_misses (pure: they never step the program).
- *   - Results of the calls that run the program (double): >= 0 the delay in ms until the next timer (call fic_rx_tick then; 0 under
- *     FIC_TIME, the virtual clock), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
+ *   - Results of the calls that run the program (double): >= 0 the delay in ms until the next timer (call fic_rx_tick then; under
+ *     FIC_TIME the virtual delay, the earliest deadline - the clock of fic_rx_set_now, R4d), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
  *     was spent with work queued (call fic_rx_continue when idle), -4 a Browser.Events decoder waits for a larger snapshot: the
  *     dom_more hook was called; answer with fic_rx_dom_more and HOLD every other call that runs the program until a result other
  *     than -4 (allowed meanwhile: fic_rx_dom_more, the event decode, misses, drop and release, the read-only calls, fic_rx_stop;
  *     anything else fails with -2). After -3 the host may still call in (Elm's order is kept by the runtime, which then finishes the
  *     queued work first); holding such calls until the work ends keeps the page responsive, as the WASM shim does.
+ *   - Budget (R5b): fic_rx_budget(ms) gives the next call that runs the program a slice of ms instead of 8 ms; past it the call
+ *     returns -3 as usual. The GUI host runs an event's update inside the page's synchronous request with fic_rx_budget(4) (the
+ *     reply format: runtime/fic_transport_ipc.js).
  *   - Time: the program's own clocks (monotonic for timers, real time for Time.now); under FIC_TIME the host's player sets the
  *     virtual clock with fic_rx_set_now.
  *   - The location (R6): fic_rx_start's href (FIC_LOCATION overrides it, for replays); pushUrl and replaceUrl change it natively
@@ -94,6 +97,8 @@ double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int give
                                      /* k is copied; flags: JSON (given 0: none); href: the page's location.href (R6), NULL = default */
 double fic_rx_tick(void);            /* the timers that are due */
 double fic_rx_continue(void);        /* the next slice after -3 */
+void   fic_rx_budget(double ms);     /* R5b: the slice of the next call that runs the program (<= 0: the default 8 ms); under
+                                        FIC_TIME the step count is scaled (4096 steps per 8 ms) */
 double fic_rx_ready(int32_t id, int revents);      /* a watched fd is ready (id 0: fic_post's wake fd) */
 void   fic_rx_set_now(double ms);    /* FIC_TIME only: the virtual clock, ms since the start (never moves back) */
 int    fic_rx_stop(void);            /* ends the program (queued work and a parked decode dropped); 0, else an error code;
