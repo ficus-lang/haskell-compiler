@@ -296,15 +296,26 @@ else:
           not os.path.exists(P + "/elm-stuff/ficus-gui/app") and not [f for f in os.listdir(P + "/nat") if ".tmp" in f])
     calls = [json.loads(l) for l in read(CCLOG).decode().splitlines()] if os.path.exists(CCLOG) else []
     compiles = [c for c in calls if "-c" in c and ("-I" + NDIR) in c]
-    links = [c for c in calls if "-c" not in c and "-o" in c]
+    probes = [c for c in calls if any(x.endswith("ficus-harden.c") for x in c)]      # GUI-R4h: NativeHarden asks the compiler
+    links = [c for c in calls if "-c" not in c and "-o" in c and c not in probes]
     check("native: the program is compiled with -I gui-native", len(compiles) == 1 and "-ffp-contract=off" in compiles[0], calls)
+    # GUI-R4h: hardened (gcc takes every flag; FORTIFY 2 unless the compiler defines its own), on the unit, the shim and the link
+    HARD_C = ["-fPIE", "-fstack-protector-strong", "-fstack-clash-protection"]
+    HARD_LD = ["-pie", "-Wl,-z,relro,-z,now"]
+    own_fortify = "_FORTIFY_SOURCE" in subprocess.run(["gcc", "-O2", "-dM", "-E", "-"], input="", capture_output=True, text=True).stdout
+    fort = [] if own_fortify else ["-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=2"]
+    shims = [c for c in calls if "-c" in c and any(x.endswith("shim.c") for x in c)]
+    hard = lambda c: all(f in c for f in HARD_C + fort)
+    check("native: hardened (GUI-R4h): the unit and the shim with %s, the link with %s" % (" ".join(HARD_C + fort), " ".join(HARD_LD)),
+          len(compiles) == 1 and hard(compiles[0]) and len(shims) == 1 and hard(shims[0]) and len(links) == 1
+          and links[0][-len(HARD_LD):] == HARD_LD, calls)
     ok = False
     if len(links) == 1:
-        link = links[0]
+        link = links[0][:-len(HARD_LD)] if links[0][-len(HARD_LD):] == HARD_LD else links[0]
         tail = [NDIR + "/libficgui.a", "-L" + NDIR, "-lstubextra", "-lm", "-Wl,--as-needed"]
         ok = (link[0] == "-o" and link[-len(tail):] == tail and len(link) == len(tail) + 4
               and link[2].endswith(".rx.o") and link[3].endswith("shim.o"))
-    check("native: link = objects, link.txt's words with {dir} replaced, then the FFI's", ok, links)
+    check("native: link = objects, link.txt's words with {dir} replaced, then the FFI's (then GUI-R4h's)", ok, links)
     write(P + "/elm.json", MANIFEST)
     os.remove(P + "/shim.c")
     r = native("--output=nat/My App.gui", "--id=other", "--target=native")
