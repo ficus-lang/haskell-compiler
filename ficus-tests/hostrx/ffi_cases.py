@@ -1,0 +1,134 @@
+"""GUI-R4e (GUI planner rev 560): C FFI in a native .gui. The programs of ffi/ are built with `make --target=native --output=X.gui`
+from a scratch prefix (bin/ficus = the compiler under test; share/ficus/gui-native = runtime/fic_host.h, link.txt and a stub
+libficgui.a, which is driver.c: its `pack` copies the linked program, so X.gui is the driver with the program), with ASan+UBSan and
+FIC_STATS through --cc, and run with FIC_TIME on the driver's scripts (`loop`: the host's main loop over the watches).
+  - RxAsync (item 1, item 4): an asynchronous extern task (no longer refused) whose thread completes after 150 ms of real time, racing
+    a 10 ms timer. loop hold (the host keeps fic_rx_holds(), fic_host.h): "slow 42" before "slept", as fic_loop.h's FIC_TIME rule
+    says. loop greedy (a host that ticks at once): "slept" first. Both: no call lasts as long as the thread (rx: maxcall_ms): the
+    reactor never waits in poll inside a call (the planner's reading of Loop.patchSched: not so, its waits are in fic_sched_run,
+    which the reactor never calls); what the host lacked was fic_rx_holds.
+  - RxPost (items 2, 3): synchronous extern tasks only; the shim calls fic_post from a thread and watches a pipe with fic_ffi_watch
+    (the watch hook, fic_rx_ready, fic_ffi_unwatch at the end): the lines in order after "posted".
+  - RxConsole (item 1): Console reads stay refused ("NOT IN A NATIVE GUI APP").
+Every run: exit 0, no sanitizer report, FIC_STATS live 0, output equal to expected/NAME.txt."""
+import os, re, shutil, subprocess
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+RUNTIME = os.path.join(REPO, "runtime")
+SAN = ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_STATS"]
+SLOW_MS = 150
+
+
+def prefix(elm, work, sh):
+    """the scratch prefix with the stub gui-native; None, or the reason it could not be made"""
+    pre = os.path.join(work, "prefix")
+    nat = os.path.join(pre, "share", "ficus", "gui-native")
+    os.makedirs(os.path.join(pre, "bin"))
+    os.makedirs(nat)
+    try:
+        os.link(os.path.realpath(elm), os.path.join(pre, "bin", "ficus"))   # <bin>/../share is found from the executable's path
+    except OSError:
+        shutil.copy2(elm, os.path.join(pre, "bin", "ficus"))
+    shutil.copy(os.path.join(RUNTIME, "fic_host.h"), nat)
+    with open(os.path.join(nat, "link.txt"), "w") as f:
+        f.write("{dir}/libficgui.a -lm -lpthread\n")
+    obj = os.path.join(work, "driver.o")
+    r = sh(["gcc", "-std=c99", "-O1"] + SAN + ["-I" + RUNTIME, "-c", os.path.join(HERE, "driver.c"), "-o", obj])
+    if r.returncode == 0:
+        r = sh(["ar", "rcs", os.path.join(nat, "libficgui.a"), obj])
+    if r.returncode != 0:
+        return None, "stub library: " + r.stderr[-400:]
+    cc = os.path.join(work, "cc")
+    with open(cc, "w") as f:
+        f.write("#!/bin/sh\nexec gcc %s \"$@\"\n" % " ".join(SAN))
+    os.chmod(cc, 0o755)
+    return pre, None
+
+
+def project(work):
+    d = os.path.join(work, "ffi")
+    shutil.copytree(os.path.join(HERE, "ffi"), d, ignore=shutil.ignore_patterns("elm-stuff"))
+    import json
+    p = os.path.join(d, "elm.json")
+    with open(p) as f:
+        m = json.load(f)
+    m["ficus"] = {"c-ffi": {"sources": ["c/rx_ffi.c"], "include-dirs": [RUNTIME], "cflags": []}}
+    with open(p, "w") as f:
+        json.dump(m, f, indent=4)
+    return d
+
+
+def run_cases(elm, home, work, sh, run, clean, cap):
+    """[(ok, line)]"""
+    res = []
+    pre, why = prefix(elm, work, sh)
+    if pre is None:
+        return [(False, "FAIL R4e: " + why)]
+    d = project(work)
+    env = dict(os.environ)
+    if home:
+        env["ELM_HOME"] = home
+    ficus = os.path.join(pre, "bin", "ficus")
+    cc = os.path.join(work, "cc")
+
+    def build(name):
+        return sh(cap + [ficus, "make", "src/%s.fic" % name, "--target=native", "--output=%s.gui" % name, "--id=" + name.lower(),
+                         "--cc=" + cc], env=env, cwd=d)
+
+    def expected(name):
+        with open(os.path.join(HERE, "expected", name + ".txt")) as f:
+            return f.read()
+
+    def maxcall(err):
+        m = re.search(r"rx: maxcall_ms ([0-9.]+)", err)
+        return float(m.group(1)) if m else None
+
+    r = build("RxAsync")
+    for script, want in (("RxAsync", "RxAsync"), ("RxAsyncGreedy", "RxAsyncGreedy")):
+        if r.returncode != 0:
+            res.append((False, "FAIL %s: build: %s" % (script, (r.stdout + r.stderr)[-600:])))
+            continue
+        rc, out, err = run(os.path.join(d, "RxAsync.gui"), os.path.join(d, "src", script + ".txt"), "")
+        bad = clean(rc, err)
+        if out != expected(want):
+            bad.append("output differs from expected/%s.txt:\n%s" % (want, out))
+        mc = maxcall(err)
+        if mc is None or mc >= SLOW_MS / 2:
+            bad.append("a call lasted %s ms (the thread takes %d: a reactor call must not wait for it)" % (mc, SLOW_MS))
+        res.append((not bad, ("ok %s (longest call %.1f ms)" % (script, mc)) if not bad else "FAIL %s: %s" % (script, "; ".join(bad))))
+    r = build("RxPost")
+    if r.returncode != 0:
+        res.append((False, "FAIL RxPost: build: %s" % (r.stdout + r.stderr)[-600:]))
+    else:
+        rc, out, err = run(os.path.join(d, "RxPost.gui"), os.path.join(d, "src", "RxPost.txt"), "")
+        bad = clean(rc, err)
+        if out != expected("RxPost"):
+            bad.append("output differs from expected/RxPost.txt:\n%s" % out)
+        if "rx: watch fd" not in err or "rx: unwatch" not in err:
+            bad.append("no watch and unwatch of the shim's pipe")
+        res.append((not bad, "ok RxPost (fic_post, fic_ffi_watch)" if not bad else "FAIL RxPost: %s" % "; ".join(bad)))
+    r = build("RxConsole")
+    out = r.stdout + r.stderr
+    ok = r.returncode != 0 and "NOT IN A NATIVE GUI APP" in out and "reads from the console" in out
+    res.append((ok, "ok RxConsole (refused)" if ok else "FAIL RxConsole: not refused as expected: %s" % out[-400:]))
+    return res
+
+
+if __name__ == "__main__":     # the GUI-R4e cases alone: ffi_cases.py --elm BIN [--elm-home DIR]
+    import argparse, sys, tempfile
+    sys.path.insert(0, HERE)
+    import run as R
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True)
+    ap.add_argument("--elm-home")
+    a = ap.parse_args()
+    w = tempfile.mkdtemp(prefix="hostrx-r4e-")
+    try:
+        lines = run_cases(os.path.abspath(a.elm), a.elm_home, w, R.sh, R.run, R.clean, R.CAP)
+    finally:
+        shutil.rmtree(w, ignore_errors=True)
+    for ok, line in lines:
+        print(line)
+    print("hostrx r4e: %d cases, %d failed" % (len(lines), sum(1 for ok, _ in lines if not ok)))
+    sys.exit(1 if any(not ok for ok, _ in lines) else 0)

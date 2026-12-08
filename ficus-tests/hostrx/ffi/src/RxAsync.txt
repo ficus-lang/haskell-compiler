@@ -1,0 +1,4 @@
+# GUI-R4e: RxAsync, the host keeps fic_rx_holds() under FIC_TIME (fic_host.h): the completion comes before the 10 ms timer
+start 0 null http://localhost/
+loop hold 5000
+stop

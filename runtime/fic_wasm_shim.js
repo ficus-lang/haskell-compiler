@@ -51,7 +51,8 @@ const MODULE_NAME = "__FIC_MODULE__";
 // promise gives the program object below; page is this file's object for the program's requests (the WASM imports as JavaScript
 // values); ctx = { sinks, warn }.
 //   program: dead (true once the program has ended), later(fn) (true: fn is held for after the queued work, WASM-yield), events
-//     (the program decodes DOM events), hasFiles (elm/file), kind() (0 element or sandbox, 1 document, 2 application), domRoot(u8)
+//     (the program decodes DOM events), hasFiles (elm/file), settled (GUI-R5c, optional: () => a promise resolved once the program has
+//     answered every item sent so far; elm/file's drop of unheld handles waits for it), kind() (0 element or sandbox, 1 document, 2 application), domRoot(u8)
 //     (null when the program takes none), start(flagsText, given) (a failure { code, text } or null), ready (absent, or a promise
 //     to await before ports()), ports() ([[id, name, "in" | "out", desc], ...]), sender(id, name, desc) (the send function of an
 //     incoming port), decode(hid, json) (a result r >= 0: ticket << 3 | 1 | 2 stopPropagation | 4 preventDefault, or 0; else the
@@ -106,7 +107,8 @@ export async function init(options = {}) {
   const inFlight = new Map();                                     // token -> its AbortController (host bindings not yet answered)
   let http = null;                                                // WEB-http: ficHttp, made at the first request
   let files = null;                                               // WEB-file: ficFile (runtime/fic_wasm_file.js), made at the first use
-  const fileHost = () => files || (files = ficFile({ answer: fileDone, doc: () => doc || (typeof document !== "undefined" ? document : null) }));
+  const fileHost = () => files || (files = ficFile({ answer: fileDone, doc: () => doc || (typeof document !== "undefined" ? document : null),
+                                                     settled: () => (program && program.settled ? program.settled() : null) }));   // GUI-R5c
   const fileStart = (token) => {                                  // a read or a selection: in inFlight as a host binding, host_cancel ends it
     const ctrl = new AbortController();
     inFlight.set(token, ctrl);

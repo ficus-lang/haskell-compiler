@@ -12,6 +12,10 @@
  *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values)
  *   globhold EVENTNAME ID JSON   (native only: a global event whose park (-4) is left unanswered)
  *   budget MS   (native only, R5b: fic_rx_budget(MS) before the next command; "rx: budget slices N" on stderr: its -3 count)
+ *   loop hold|greedy MS   (native only, GUI-R4e: the host's main loop for at most MS ms of real time: poll the watches (fic_post's
+ *               wake fd, a shim's fic_ffi_watch), fic_rx_ready on each, ticks as above; hold: no tick while fic_rx_holds() > 0, as
+ *               fic_host.h asks under FIC_TIME; greedy: ticks at once. "rx: maxcall_ms" on stderr: the longest call)
+ * `APP pack PAGE -o OUT --id ID` (native only): the driver linked as a stub libficgui.a in a native .gui build copies itself to OUT.
  * Native under FIC_TIME (R4d): a result >= 0 is the virtual delay, ticked at once as the reference's 0; "rx: delays" lists them. */
 #define _POSIX_C_SOURCE 200809L
 #include <stdarg.h>
@@ -20,6 +24,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifndef RX_REF
+#include <poll.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #ifdef RX_REF
 double fic_wasm_start(const char *flags, size_t n, int given);
@@ -220,8 +229,23 @@ static double vsend(int port, char *rest) {
 }
 static void h_host_start(void *h, const char *k, size_t kn, const char *r, size_t rn, int32_t t) { (void)h; c_host_start(k, kn, r, rn, t); }
 static void h_host_cancel(void *h, int32_t t) { (void)h; c_host_cancel(t); }
-static void h_watch(void *h, int fd, int ev, int32_t id) { (void)h; fprintf(stderr, "rx: watch fd %d events %d id %d\n", fd, ev, (int)id); }
-static void h_unwatch(void *h, int32_t id) { (void)h; fprintf(stderr, "rx: unwatch %d\n", (int)id); }
+/* GUI-R4e: the watches (fic_post's wake fd is id 0; a shim's fic_ffi_watch), polled by the `loop` command */
+static struct { int fd, events; int32_t id; } watches[16];
+static int nwatch;
+static void h_watch(void *h, int fd, int ev, int32_t id) {
+  (void)h;
+  if (id != 0) fprintf(stderr, "rx: watch fd %d events %d id %d\n", fd, ev, (int)id);
+  if (nwatch < 16) { watches[nwatch].fd = fd; watches[nwatch].events = ev; watches[nwatch++].id = id; }
+}
+static void h_unwatch(void *h, int32_t id) {
+  int i;
+  (void)h;
+  if (id != 0) fprintf(stderr, "rx: unwatch %d\n", (int)id);
+  for (i = 0; i < nwatch; i++) if (watches[i].id == id) { watches[i] = watches[--nwatch]; break; }
+}
+static int hold_mode;                          /* GUI-R4e: `loop hold`: no tick while fic_rx_holds() > 0 (FIC_TIME) */
+static double call_t0, maxcall;                /* GUI-R4e: the longest wall time of one call that runs the program */
+static void call_time(void) { double d = now_ms() - call_t0; if (d > maxcall) maxcall = d; }
 static int in_call;
 static void h_poll(void *h) {                  /* rev 523 item 5: a decode the page waits for, served between two steps */
   double t = now_ms();
@@ -280,6 +304,7 @@ static void print_delays(void) {
 static double call_done(double r) {
 #ifndef RX_REF
   in_call = 0;
+  call_time();
 #endif
   r = settle(r);
   {                                            /* a timer due now (0, as the WASM shim's setTimeout 0; under FIC_TIME any timer:
@@ -289,9 +314,11 @@ static double call_done(double r) {
 #ifdef RX_REF
     while (r == 0 && guard++ < 100000) r = settle(X_TICK());
 #else
-    while (r >= 0 && guard++ < 100000) {
+    while (r >= 0 && guard++ < 100000 && !(hold_mode && fic_rx_holds() > 0)) {
       if (ndelays < sizeof delays / sizeof delays[0]) delays[ndelays++] = r;
+      call_t0 = now_ms();
       r = settle(X_TICK());
+      call_time();
     }
 #endif
   }
@@ -310,7 +337,7 @@ static double call_done(double r) {
 #ifdef RX_REF
 #define CALL(e) call_done(e)
 #else
-#define CALL(e) (in_call = 1, call_done(e))
+#define CALL(e) (in_call = 1, call_t0 = now_ms(), call_done(e))
 #endif
 
 static void result(const char *what, double r) {
@@ -331,6 +358,16 @@ static int port_id(const char *name) {
 int main(int argc, char **argv) {
   FILE *f;
   char line[65536];
+#ifndef RX_REF
+  if (argc == 7 && strcmp(argv[1], "pack") == 0) {   /* GUI-R4e: linked as a stub libficgui.a, `APP pack PAGE -o OUT --id ID` */
+    FILE *in = fopen("/proc/self/exe", "rb"), *out = fopen(argv[4], "wb");
+    size_t k;
+    if (in == NULL || out == NULL) return 74;
+    while ((k = fread(line, 1, sizeof line, in)) > 0) fwrite(line, 1, k, out);
+    fclose(in);
+    return fclose(out) == 0 && chmod(argv[4], 0755) == 0 ? 0 : 74;
+  }
+#endif
   if (argc < 2 || (f = fopen(argv[1], "r")) == NULL) { fprintf(stderr, "usage: driver SCRIPT\n"); return 2; }
   while (fgets(line, sizeof line, f) != NULL) {
     char cmd[32] = "", *rest;
@@ -396,7 +433,27 @@ int main(int argc, char **argv) {
       result("raf", CALL(X_RAF(tok, t)));
     } else if (strcmp(cmd, "stop") == 0) lg("stop -> %d\n", x_stop());
 #ifndef RX_REF
-    else if (strcmp(cmd, "budget") == 0) {     /* R5b: fic_rx_budget for the next command; its slices go to stderr */
+    else if (strcmp(cmd, "loop") == 0) {       /* GUI-R4e: `loop hold|greedy MS`: the host's main loop for at most MS ms real time */
+      char mode[16]; double ms, end, r = 0;
+      if (sscanf(rest, "%15s %lf", mode, &ms) != 2) return 2;
+      hold_mode = strcmp(mode, "hold") == 0;
+      end = now_ms() + ms;
+      lg("holds %d\n", fic_rx_holds());
+      for (;;) {
+        struct pollfd pf[16];
+        int i, n, left = (int)(end - now_ms());
+        if (left <= 0) { lg("loop: out of time\n"); break; }
+        if (r >= 0 && !(hold_mode && fic_rx_holds() > 0)) r = CALL(fic_rx_tick());   /* a timer left by an earlier call */
+        if (fic_rx_holds() == 0 && nwatch <= 1 && r == -1) break;    /* only the wake fd: nothing outside the program is pending */
+        for (i = 0; i < nwatch; i++) { pf[i].fd = watches[i].fd; pf[i].events = (short)watches[i].events; pf[i].revents = 0; }
+        n = nwatch;
+        if (poll(pf, (nfds_t)n, left) <= 0) continue;
+        for (i = 0; i < n; i++)
+          if (pf[i].revents != 0) { r = CALL(fic_rx_ready(watches[i].id, pf[i].revents)); if (r == -2) { result("ready", r); break; } }
+      }
+      hold_mode = 0;
+      lg("loop end, holds %d\n", fic_rx_holds());
+    } else if (strcmp(cmd, "budget") == 0) {     /* R5b: fic_rx_budget for the next command; its slices go to stderr */
       fic_rx_budget(atof(rest));
       budget_at = slices; budget_on = 1;
       continue;
@@ -410,6 +467,7 @@ int main(int argc, char **argv) {
   fprintf(stderr, "rx: parks %ld slices %ld served %ld polls %ld maxgap_us %.0f\n", parks, slices, served, polls, poll_gap * 1000);
 #ifndef RX_REF
   print_delays();
+  fprintf(stderr, "rx: maxcall_ms %.1f\n", maxcall);
 #endif
   return 0;
 }

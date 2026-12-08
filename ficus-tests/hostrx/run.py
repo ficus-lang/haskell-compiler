@@ -16,7 +16,8 @@ R4d: the native results under FIC_TIME are the virtual delays (the driver ticks 
 RxEvents). RxBudget (R5b, native only): fic_rx_budget for one call (RxEvents' long update) splits that call and no other.
 RxRestart (R4c, native only): fic_rx_start after fic_rx_stop in one process starts a fresh instance: RxEvents' script run twice
 (src/RxRestart.txt) gives the same log twice and the same FIC_STATS line (live 0) at both stops, budget off and FIC_WASM_YIELD_STEPS=1.
-Usage: run.py --elm BIN [--elm-home DIR] [-v]. Prints one line per check and `hostrx: N cases, F failed`."""
+GUI-R4e: ffi_cases.py (C FFI in a native .gui: async extern tasks, fic_rx_holds, fic_post and fic_ffi_watch, Console refused).
+Usage: run.py --elm BIN [--elm-home DIR] [-v]. (ffi_cases.py --elm BIN runs the GUI-R4e cases alone.) Prints one line per check and `hostrx: N cases, F failed`."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -247,6 +248,13 @@ def main():
                 failed += 1; print("FAIL RxVec: %s" % "; ".join(bad))
             else:
                 print("ok RxVec (%d port messages)" % out.count("\nport "))
+        # GUI-R4e: C FFI in a native .gui (ffi_cases.py: RxAsync, RxAsyncGreedy, RxPost, RxConsole)
+        sys.path.insert(0, HERE)
+        import ffi_cases
+        for ok, line in ffi_cases.run_cases(os.path.abspath(a.elm), a.elm_home, work, sh, run, clean, CAP):
+            cases += 1
+            failed += 0 if ok else 1
+            print(line)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print("hostrx: %d cases, %d failed" % (cases, failed))

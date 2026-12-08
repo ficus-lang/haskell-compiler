@@ -1,0 +1,44 @@
+port module RxPost exposing (main)
+
+-- GUI-R4e (ficus-tests/hostrx/ffi_cases.py): a native .gui whose C source uses fic_post and fic_ffi_watch with synchronous extern
+-- tasks only (before R4e such a shim did not link: fic_loop.h was only in programs with an asynchronous extern task). rxp_start
+-- watches a pipe (fic_ffi_watch) and starts a thread that posts once (fic_post: "posted"), then writes N lines and closes the
+-- pipe; the watch's callback sends each line to the port `lines` and unwatches at the end of the pipe.
+
+import Browser
+import Html exposing (Html, text)
+import Task
+
+
+extern task "rxp_start" start : Int -> Task Never ()
+
+
+port out : String -> Cmd msg
+
+
+port lines : (String -> msg) -> Sub msg
+
+
+type Msg
+    = Started
+    | Line String
+
+
+main : Program () () Msg
+main =
+    Browser.element
+        { init = \_ -> ( (), Task.perform (\_ -> Started) (start 3) )
+        , update = update
+        , view = \_ -> text ""
+        , subscriptions = \_ -> lines Line
+        }
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update msg m =
+    case msg of
+        Started ->
+            ( m, out "started" )
+
+        Line s ->
+            ( m, out ("line " ++ s) )

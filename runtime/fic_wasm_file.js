@@ -4,6 +4,7 @@
 //   env.answer(token, make): the answer of a read or a selection, make() its bytes (the shim's fileDone: when the program takes it,
 //     which WASM-yield may hold: a selection makes its handles then, so they are held in the same task)
 //   env.doc(): the document (the shim's, else the global one), for the input of File.Select and the link of File.Download
+//   env.settled(): GUI-R5c, optional: a promise resolved once the program has answered what the page sent (null: no wait)
 //
 // Handles. A File object of the host stays here; the program has its handle, a token (generation << 16 | slot, generations 1..32767,
 // as W2b's tokens), and its description [token, name, mime, size, lastModified]. One File object has one handle while it is held
@@ -36,7 +37,9 @@ function ficFile(env) {
     s.file = null; s.live = false; s.held = false;
     s.gen = s.gen % 32767 + 1;
   };
-  // the handles made in this task that the program did not hold go at its end
+  // the handles made in this task that the program did not hold go at its end. GUI-R5c: env.settled() (the IPC page: a promise of
+  // ficusChannel.settled(), resolved once the program has answered every item posted so far) delays the drop until then, so a hold
+  // the native program sends in a later batch (fh) comes first; without it (the WASM pages) the drop is at the task's end, as before
   const sweepLater = () => {
     if (sweepPosted) return;
     sweepPosted = true;
@@ -44,7 +47,9 @@ function ficFile(env) {
       sweepPosted = false;
       const made = fresh;
       fresh = [];
-      for (const t of made) { const s = slotOf(t); if (s !== null && !s.held) drop(t); }
+      const sweep = () => { for (const t of made) { const s = slotOf(t); if (s !== null && !s.held) drop(t); } };
+      const after = env.settled ? env.settled() : null;
+      if (after) after.then(sweep, sweep); else sweep();
     });
   };
   const handle = (file) => {

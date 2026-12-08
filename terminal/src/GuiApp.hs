@@ -7,7 +7,7 @@ module GuiApp
   , nativeDir
   , packNative
   , nativeUnsupportedProblem
-  , isNative
+  , nativeBuild
   , appId
   , idParser
   , idWithoutGuiProblem
@@ -331,8 +331,8 @@ nativeUnsupportedProblem out =
 
 
 -- | GUI-R4e: the build is a native .gui (`--target=native`), whose reactor takes asynchronous extern tasks (Make's refusals)
-isNative :: Maybe (Plan, a) -> Bool
-isNative guiApp =
+nativeBuild :: Maybe (Plan, a) -> Bool
+nativeBuild guiApp =
   case guiApp of
     Just (plan, _) | Just _ <- nativeDir plan -> True
     _ -> False

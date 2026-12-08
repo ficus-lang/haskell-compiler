@@ -12,6 +12,8 @@
 // The real clock. A run that has not printed "done" after 20 s prints "TIMEOUT" and ends with status 2.
 //   node drive.mjs elm  <elm.js> <Module> <flags>
 //   node drive.mjs wasm <x.mjs>  <Module> <flags>
+//   node drive.mjs ipc|ipcasync|ipcpost <ipc.mjs> <Module> <flags>   GUI-R5c: the IPC page, the WASM program (env IPC_WASM) behind
+//                                    ficus-tools/dom/ipc_host.mjs (modes as ficus-tools/dom/drive.mjs; IPC_NO_SETTLED=1: no settled())
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -110,7 +112,13 @@ if (mode === "elm") {
 } else {
   const m = await import(pathToFileURL(path.resolve(file)).href);
   const env = ["FIC_WASM_YIELD_STEPS", "FIC_WASM_YIELD_MS"].filter((k) => process.env[k]).map((k) => k + "=" + process.env[k]);
-  const app = await m.init({ node, flags, env });
+  const opts = { node, flags, env };
+  if (mode.startsWith("ipc")) {                                   // GUI-R5c (ficus-tests/guir5): the IPC page behind ficus-tools/dom/ipc_host.mjs
+    const { ipcChannel } = await import(pathToFileURL(path.join(here, "..", "..", "ficus-tools", "dom", "ipc_host.mjs")).href);
+    opts.channel = await ipcChannel(fs.readFileSync(process.env.IPC_WASM), { async: mode !== "ipc", call: mode === "ipcasync",
+                                                                            settled: process.env.IPC_NO_SETTLED !== "1" });
+  }
+  const app = await m.init(opts);
   stop = () => {
     process.stderr.write("HANDLES " + app.debug.files() + "\n");
     const rc = app.stop();
