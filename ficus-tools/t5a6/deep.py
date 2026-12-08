@@ -45,7 +45,7 @@ def long_string(n): return one('v =\n    "' + "a" * n + '"', "String.length v")
 @case(100000)
 def long_comment(n): return one("{- " + "a\n" * n + "-}\nv = 1")
 @case(200)
-def let_nest(n): return one("v =\n    " + "".join(f"let\n    x{i} = {i}\n    in\n    " for i in R(n)) + "x0")
+def let_nest(n): return one("v =\n    " + "".join(f"let x{i} = {i} in\n    " for i in R(n)) + "x0")
 @case(500)
 def let_flat(n): return one("v =\n    let\n        x0 = 1\n" + "".join(f"        x{i} = x{i - 1} + 1\n" for i in R(1, n)) + f"    in\n    x{n - 1}")
 @case(500)
@@ -53,7 +53,9 @@ def if_chain(n): return one("f x =\n    " + "".join(f"if x == {i} then {i}\n    
 @case(200)
 def if_nest(n): return one("f x =\n    " + "if x > 0 then " * n + "1" + " else 0" * n, "f 3")
 @case(200)
-def case_nest(n): return one("f x =\n    " + "(case x of\n    0 -> 0\n    _ -> " * n + "1" + ")" * n, "f 3")
+def case_nest(n):
+    t = "".join(f"{' ' * (4 + 2 * i)}case x of\n{' ' * (5 + 2 * i)}0 ->\n{' ' * (6 + 2 * i)}0\n{' ' * (5 + 2 * i)}_ ->\n" for i in R(n))
+    return one("f x =\n" + t + " " * (4 + 2 * n) + "1", "f 3")
 @case(200)
 def paren_nest(n): return one("v =\n    " + "(1 + " * n + "1" + ")" * n)
 @case(200)
@@ -61,7 +63,10 @@ def app_nest(n): return one("inc x = x + 1\n\nv =\n    " + "inc (" * n + "0" + "
 @case(100)
 def list_nest(n): return one("v =\n    " + "[" * n + "1" + "]" * n, "List.length v")
 @case(100)
-def lambda_nest(n): return one("v =\n    " + "".join(f"Maybe.andThen (\\x{i} -> " for i in R(n)) + "Just x0" + ")" * (n - 1) + ") (Just 1)")
+def lambda_nest(n):
+    e = "Just x0"
+    for i in R(n - 1, -1, -1): e = f"Maybe.andThen (\\x{i} -> {e}) (Just {i})"
+    return one("v =\n    " + e)
 @case(500)
 def defs_chain(n): return one("".join(f"f{i} x = f{i + 1} (x + 1)\n\n" for i in R(n)) + f"f{n} x = x", "f0 0")
 @case(500)
