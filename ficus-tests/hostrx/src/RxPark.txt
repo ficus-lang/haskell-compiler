@@ -1,0 +1,7 @@
+# R4a: a park left unanswered (native only, RxEvents): a decode is allowed, a call that steps is refused, then stop (nothing alive)
+start 1 5 http://localhost/
+frame
+globhold keydown 1 {"\u0000":[[],null,null]}
+ev 1 {}
+frame
+stop

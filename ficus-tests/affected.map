@@ -37,7 +37,9 @@ compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 # WEB-size2: the embedded page's unpacking of its .wasm
 runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
-runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx     # R4a: the GUI host's native reactor (no program's C reads them)
+runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # GUI-R5: the shim's transports
+runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # the reactor's shim and DOM glue (WASM-yield)
 runtime/fic_lazy.js : lazy1 @jsrt     # LAZY-1b: the JavaScript cells
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
@@ -82,16 +84,19 @@ ficus-tests/jsc/attach_js.py : attach jsc
 ficus-tests/jsc/** : jsc jsc-resolve jsc-identity
 ficus-tests/derive/** : derive
 ficus-tests/p1/** : p1
-ficus-tests/dom/** : dom webhtml
+ficus-tests/dom/** : dom webhtml guir5
+ficus-tests/guir5/** : guir5
 ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
-ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile
+ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5
 ficus-tests/webhtml/** : webhtml
+terminal/src/GuiApp.hs ficus-tests/guiapp/** : guiapp webhtml dx0
 ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile
 ficus-tests/pkgfix/** : pkgfix
 ficus-tests/wasmyield/** : wasmyield
+ficus-tests/hostrx/** : hostrx
 ficus-tests/ffi/** : ffi
 ficus-tests/io/** : io
 ficus-tests/listamb/** : listamb

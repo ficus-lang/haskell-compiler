@@ -5,6 +5,7 @@ module WasmReactor
   , glueText
   , hasLoop
   , shimText
+  , nativeShimText
   , unpackJs
   )
   where
@@ -41,9 +42,20 @@ reactorC =
   ++ "\n" ++ $(embedFiles [ "runtime/fic_wasm_file.h" ])     -- WEB-file: elm/file's handles, reads, selections, downloads
 
 
+-- GUI-R5 (gui-host docs/GUI-D-DESIGN.md section 3): the page side (the shim), then the transport that reaches the program, then the
+-- DOM side of browser programs (DOM-b). NAME.mjs and the WASM pages take the WASM transport (the instance and its memory).
 shimJs :: String
 shimJs =
-  $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])     -- DOM-b: the DOM side of browser programs
+  $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_transport_wasm.js" ])
+  ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])
+
+
+-- | GUI-R5: the shim of the GUI host's native page (B5): the IPC transport (window.ficusChannel to the native program,
+-- runtime/fic_host.h) in place of the WASM one
+ipcShimJs :: String
+ipcShimJs =
+  $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_transport_ipc.js" ])
+  ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])
 
 
 -- | WEB-size2: the parts of the shim that only a program with their kernel carries, appended in this order. A part is named by the
@@ -83,6 +95,14 @@ hasLoop cFile =
 shimText :: BS.ByteString -> FilePath -> String -> String
 shimText program wasmFile moduleName =
   replace "__FIC_MODULE__" moduleName (replace "__FIC_WASM_FILE__" (FP.takeFileName wasmFile) shimJs)
+  ++ concat [ part | (line, part) <- kernelShims, BS.isInfixOf (BS.pack ('\n' : line)) program ]
+
+
+-- | GUI-R5: the native page's module text for the program whose C is `program` (its kernel parts as shimText's) and whose main
+-- module is `moduleName`
+nativeShimText :: BS.ByteString -> String -> String
+nativeShimText program moduleName =
+  replace "__FIC_MODULE__" moduleName ipcShimJs
   ++ concat [ part | (line, part) <- kernelShims, BS.isInfixOf (BS.pack ('\n' : line)) program ]
 
 

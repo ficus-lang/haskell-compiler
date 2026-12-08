@@ -12,6 +12,8 @@
   WebAssembly output has not been tested on macOS.
 - node, only for `ficus repl` and for running JavaScript output yourself. `ficus reactor` needs no node.
 
+There is no desktop app (`--output=x.gui`) on macOS.
+
 The licences of what is inside the binary are in `THIRD-PARTY-NOTICES`. The guide in `docs/guide` was written for Linux.
 The measurements below were made on Linux.
 

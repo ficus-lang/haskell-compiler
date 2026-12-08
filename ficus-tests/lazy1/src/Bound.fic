@@ -1,0 +1,66 @@
+module Bound exposing (main)
+
+{-| packages request 20: a stream of 10^6 cells made inside the loop that consumes it is freed as it is read. The JavaScript leg
+runs under a 16 MB heap (run.py, HEAP_CAP). One top-level loop and one local loop: both are tail-call loops of the JavaScript output.
+-}
+
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+
+
+type Stream
+    = Cons Int (Lazy Stream)
+
+
+from : Int -> Int -> Stream
+from a b =
+    Cons a (makeLazy (\() -> from b (modBy 1000000007 (a + b))))
+
+
+nth : Int -> Maybe Stream -> Int
+nth n state =
+    case state of
+        Nothing ->
+            nth n (Just (from 0 1))
+
+        Just (Cons x rest) ->
+            if n <= 0 then
+                x
+
+            else
+                nth (n - 1) (Just (lazyValue rest))
+
+
+sumTo : Int -> Int
+sumTo n =
+    let
+        go i total state =
+            case state of
+                Nothing ->
+                    go i total (Just (from 0 1))
+
+                Just (Cons x rest) ->
+                    if i >= n then
+                        total
+
+                    else
+                        go (i + 1) (modBy 1000000007 (total + x)) (Just (lazyValue rest))
+    in
+    go 0 0 Nothing
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "element 1000000" (nth 1000000 Nothing)
+
+                    _ =
+                        Debug.log "sum of 1000000" (sumTo 1000000)
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

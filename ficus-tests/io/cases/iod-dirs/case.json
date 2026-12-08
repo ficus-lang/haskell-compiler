@@ -1,6 +1,6 @@
 {"kind": "fs",
  "fixture": [{"dir": "list"}, {"file": "list/b", "text": "b"}, {"file": "list/B", "text": "B"}, {"file": "list/a", "text": "a"},
              {"file": "list/é", "text": ""}, {"file": "list/z", "text": ""}, {"file": "list/~", "text": ""},
-             {"file": "list/Ä", "text": ""}, {"file": "list/𝄞", "text": ""}, {"file": "list/｡", "text": ""},
+             {"file": "list/Ä", "text": ""}, {"file": "list/𝄞", "text": ""}, {"file": "list/｡", "text": ""}, {"file": "list/\ufeffbom", "text": ""},
              {"dir": "list/c"}, {"dir": "empty"}, {"file": "f.txt", "text": "f"}, {"symlink": "lnk", "to": "f.txt"},
              {"symlink": "dead", "to": "nowhere"}]}

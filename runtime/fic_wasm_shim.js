@@ -42,8 +42,27 @@
 // setTimeout of 1000/60 ms where there is none, as looked up when init is called) and the frame draws through one patch buffer.
 // WASI: the subset a Ficus program imports (fd_write to 1 and 2, clocks, environ, proc_exit); anything else answers ENOSYS.
 
-const WASM_FILE = "__FIC_WASM_FILE__";
 const MODULE_NAME = "__FIC_MODULE__";
+
+// GUI-R5 (gui-host docs/GUI-D-DESIGN.md section 3): this file is the page side, and the program is reached through a transport,
+// appended after it (WasmReactor): runtime/fic_transport_wasm.js for NAME.mjs and the WASM pages (the instance, its memory and
+// WASI, and WASM-yield's holding of outside events), runtime/fic_transport_ipc.js for the GUI host's native page (the program is
+// native C on the host's program thread, runtime/fic_host.h). A transport is one function, ficProgram(options, page, ctx), whose
+// promise gives the program object below; page is this file's object for the program's requests (the WASM imports as JavaScript
+// values); ctx = { sinks, warn }.
+//   program: dead (true once the program has ended), later(fn) (true: fn is held for after the queued work, WASM-yield), events
+//     (the program decodes DOM events), hasFiles (elm/file), kind() (0 element or sandbox, 1 document, 2 application), domRoot(u8)
+//     (null when the program takes none), start(flagsText, given) (a failure { code, text } or null), ready (absent, or a promise
+//     to await before ports()), ports() ([[id, name, "in" | "out", desc], ...]), sender(id, name, desc) (the send function of an
+//     incoming port), decode(hid, json) (a result r >= 0: ticket << 3 | 1 | 2 stopPropagation | 4 preventDefault, or 0; else the
+//     misses, an array), eventSend(ticket, chains, sync), drop(ticket), release(id), globalEvent(token, id, json), domDone(token,
+//     ok, text), raf(token, time), frame(), urlChange(href), urlRequest(href), complete(token, ok, text), httpDone(token, raw),
+//     httpProgress(token, text), fileDone(token, make), stop() (0, -1 inside a call: after it, else the program's code),
+//     debugComplete(token, ok, text), ignored()
+//   page: hostStart(kind, req, token), hostCancel(token), httpStart(raw, token), fileHold(file), fileRelease(file), fileRead(op, file,
+//     token), fileSelect(multiple, accept, token), fileDownload(whatJson, raw), step(bits), title(text), href(), nav(op, url),
+//     listen(target, name, token), unlisten(token), end(id), more(id, missesJson) (the grown snapshot, else null), call(text, token),
+//     raf(token), rafCancel(token), patch(u8), portOut(id, text, arrays, fail), stopping(), teardown()
 
 export class FicExit extends Error {
   constructor(code) { super("the program ended with exit code " + code); this.code = code; }
@@ -61,31 +80,12 @@ function defaultSink(fd) {
   };
 }
 
-async function loadModule(src) {
-  if (src instanceof WebAssembly.Module) return src;
-  if (src instanceof ArrayBuffer || ArrayBuffer.isView(src)) return WebAssembly.compile(src);
-  const url = src != null ? new URL(String(src), import.meta.url) : new URL(WASM_FILE, import.meta.url);
-  if (isNode && url.protocol === "file:") {
-    const { readFile } = await import("node:fs/promises");
-    return WebAssembly.compile(await readFile(url));
-  }
-  const resp = await fetch(url);
-  return WebAssembly.compileStreaming ? WebAssembly.compileStreaming(resp) : WebAssembly.compile(await resp.arrayBuffer());
-}
-
 export async function init(options = {}) {
-  const mod = await loadModule(options.wasm);
   const sinks = { 1: options.stdout || defaultSink(1), 2: options.stderr || defaultSink(2) };
-  const decoders = { 1: new TextDecoder(), 2: new TextDecoder() };
-  const env = Object.entries(options.env || {}).map(([k, v]) => k + "=" + v);
-  const enc = new TextEncoder(), dec = new TextDecoder();
-  let ex = null, dead = false, timer = null, timerAt = 0, pending = null;
-  let more = false, posted = false;                               // WASM-yield: work queued at a budget stop; a continuation posted
-  let inCall = 0, flushing = false, stopAfterCall = false;                               // WASM-yield: calls in progress (a nested send is never held);
-  const held = [];                                                // a held event runs; the outside events held while work is queued
-  const later = (fn) => { if (inCall > 0 || flushing || (!more && held.length === 0)) return false; held.push(fn); return true; };
+  const warn = (t) => { if (sinks[2]) sinks[2]("Ficus: " + t + "\n"); };
+  let program = null;
   // DOM-d: the page (document and window), the title Elm keeps, Browser.Events' listeners and frame requests, the live global event
-  let page = null, win = null, title = null, liveSeq = 0;
+  let doc = null, win = null, title = null, liveSeq = 0;
   const lives = new Map();                                        // R2 #2: the live global events by id, until dom_end
   const globals = new Map(), rafs = new Map(), tries = new Map();
   // tests (DOM-c, DOM-d): options.onTrace(line) gets the host calls a native run replays (FIC_DOM_EVENTS, runtime/fic_vdom_event.h)
@@ -95,96 +95,27 @@ export async function init(options = {}) {
   const divertHrefToApp = (domNode) => (event) => {
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button < 1 && !domNode.target && !domNode.hasAttribute("download")) {
       event.preventDefault();
-      const href = domNode.href, go = () => { if (!dead) { trace("R\t" + href); withText(href, (q, m) => call(() => ex.fic_wasm_url_request(q, m))); } };
-      if (!later(go)) go();
+      const href = domNode.href, go = () => { if (!program.dead) { trace("R\t" + href); program.urlRequest(href); } };
+      if (!program.later(go)) go();
     }
   };
   let dom = null;                                                 // DOM-b (DOM-d: made once the program's kind is known)
-  const mem = () => new DataView(ex.memory.buffer);
-  const bytes = (p, n) => new Uint8Array(ex.memory.buffer, p, n);
-  // FIX-r2c (R2 #2): fic_wasm_alloc gives 0 when the memory cannot grow (past 4 GB, or where a browser refuses); never write through
-  // it. alloc throws a RangeError, as the Vector port path does; the callers fail the task, or end the program, where one waits.
-  const tooBig = (n) => new RangeError(n + " bytes do not fit in the program's memory");
-  const alloc = (n) => { const p = ex.fic_wasm_alloc(n); if (p === 0) throw tooBig(n); return p; };
-  const warn = (t) => { if (sinks[2]) sinks[2]("Ficus: " + t + "\n"); };
-  const cstr = (p) => { const b = new Uint8Array(ex.memory.buffer); let e = p; while (b[e]) e++; return dec.decode(b.subarray(p, e)); };
-
-  const wasi = {
-    fd_write(fd, iovs, iovsLen, nwritten) {
-      const dv = mem();
-      let total = 0;
-      for (let i = 0; i < iovsLen; i++) {
-        const p = dv.getUint32(iovs + 8 * i, true), n = dv.getUint32(iovs + 8 * i + 4, true);
-        if (sinks[fd]) sinks[fd](decoders[fd].decode(bytes(p, n), { stream: true }));
-        total += n;
-      }
-      dv.setUint32(nwritten, total, true);
-      return sinks[fd] ? 0 : 8;                                   // EBADF
-    },
-    fd_close() { return 0; },
-    fd_seek() { return 70; },                                     // ESPIPE
-    fd_fdstat_get(fd, p) {
-      if (fd > 2) return 8;
-      const dv = mem();
-      dv.setUint8(p, 2); dv.setUint16(p + 2, 0, true);            // a character device
-      dv.setBigUint64(p + 8, 0xffffffffffffffffn, true); dv.setBigUint64(p + 16, 0xffffffffffffffffn, true);
-      return 0;
-    },
-    clock_time_get(id, _precision, out) {
-      const ms = id === 0 ? Date.now() : performance.now();
-      mem().setBigUint64(out, BigInt(Math.round(ms * 1e6)), true);
-      return 0;
-    },
-    environ_sizes_get(countP, sizeP) {
-      const dv = mem();
-      dv.setUint32(countP, env.length, true);
-      dv.setUint32(sizeP, env.reduce((s, e) => s + enc.encode(e).length + 1, 0), true);
-      return 0;
-    },
-    environ_get(ptrs, buf) {
-      const dv = mem();
-      env.forEach((e, i) => {
-        const b = enc.encode(e);
-        dv.setUint32(ptrs + 4 * i, buf, true);
-        bytes(buf, b.length).set(b); dv.setUint8(buf + b.length, 0);
-        buf += b.length + 1;
-      });
-      return 0;
-    },
-    args_sizes_get(countP, sizeP) { const dv = mem(); dv.setUint32(countP, 0, true); dv.setUint32(sizeP, 0, true); return 0; },
-    args_get() { return 0; },
-    random_get(p, n) { crypto.getRandomValues(bytes(p, n)); return 0; },
-    proc_exit(code) { dead = true; throw new FicExit(code); },
-  };
-  const wasiImports = new Proxy(wasi, { get: (t, k) => t[k] || (() => 52) });      // ENOSYS
 
   const outs = {};                                                // port id -> the subscribers (Elm's array)
   const hosts = options.hosts || {};
   const inFlight = new Map();                                     // token -> its AbortController (host bindings not yet answered)
   let http = null;                                                // WEB-http: ficHttp, made at the first request
   let files = null;                                               // WEB-file: ficFile (runtime/fic_wasm_file.js), made at the first use
-  const fileHost = () => files || (files = ficFile({ answer: fileDone, doc: () => page || (typeof document !== "undefined" ? document : null) }));
+  const fileHost = () => files || (files = ficFile({ answer: fileDone, doc: () => doc || (typeof document !== "undefined" ? document : null) }));
   const fileStart = (token) => {                                  // a read or a selection: in inFlight as a host binding, host_cancel ends it
     const ctrl = new AbortController();
     inFlight.set(token, ctrl);
     ctrl.signal.addEventListener("abort", () => fileHost().cancel(token));
   };
   const errorText = (e) => (e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e));
-  const ficus = {
-    // WEB-misc: Time.here and getZoneName (Ficus.Mono.WebMisc.patchZone) as Elm's kernels read them: the offset now in minutes east
-    // of UTC at offP (int32), the name of Intl's timeZone into buf (at most cap bytes); the result is the name's length in bytes,
-    // -1 when Intl throws or gives no string (Elm's catch: Offset)
-    host_zone(offP, buf, cap) {
-      mem().setInt32(offP, -(new Date()).getTimezoneOffset(), true);
-      let name;
-      try { name = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return -1; }
-      if (typeof name !== "string") return -1;
-      const b = enc.encode(name);
-      if (cap > 0) bytes(buf, Math.min(cap, b.length)).set(b.subarray(0, Math.min(cap, b.length)));
-      return b.length;
-    },
-    host_start(kp, kn, rp, rn, token) {
-      const kind = dec.decode(bytes(kp, kn)), req = dec.decode(bytes(rp, rn));
+  // the program's requests (GUI-R5: the WASM imports of module "ficus", as JavaScript values; host_zone stays in the transport)
+  const page = {
+    hostStart(kind, req, token) {
       const ctrl = new AbortController();
       inFlight.set(token, ctrl);
       const handler = Object.prototype.hasOwnProperty.call(hosts, kind) ? hosts[kind] : null;
@@ -197,20 +128,21 @@ export async function init(options = {}) {
       answer.then((v) => complete(token, 1, typeof v === "string" ? v : JSON.stringify(v)),
                   (e) => complete(token, 0, errorText(e)));
     },
-    // WEB-http (runtime/fic_wasm_http.js): an elm/http request; its token is in inFlight as a host binding's, so host_cancel aborts it
-    http_start(p, n, token) {
+    // WEB-http (runtime/fic_wasm_http.js): an elm/http request (raw: its bytes, a copy); its token is in inFlight as a host
+    // binding's, so host_cancel aborts it
+    httpStart(raw, token) {
       const ctrl = new AbortController();
       inFlight.set(token, ctrl);
       if (http === null) http = ficHttp(httpDone, httpProgress, (t) => sinks[2] && sinks[2](t), (f) => fileHost().fileOf(f));
-      http.start(bytes(p, n).slice(), token, ctrl.signal);
+      http.start(raw, token, ctrl.signal);
     },
     // WEB-file (runtime/fic_wasm_file.h): the handles the program holds, its reads, selections and downloads
-    file_hold(file) { fileHost().hold(file); },
-    file_release(file) { if (files !== null) files.release(file); },
-    file_read(op, file, token) { fileStart(token); fileHost().read(op, file, token); },
-    file_select(multiple, p, n, token) { fileStart(token); fileHost().select(multiple, dec.decode(bytes(p, n)), token); },
-    file_download(wp, wn, p, n) { fileHost().download(JSON.parse(dec.decode(bytes(wp, wn))), bytes(p, n).slice()); },
-    host_cancel(token) {
+    fileHold(file) { fileHost().hold(file); },
+    fileRelease(file) { if (files !== null) files.release(file); },
+    fileRead(op, file, token) { fileStart(token); fileHost().read(op, file, token); },
+    fileSelect(multiple, accept, token) { fileStart(token); fileHost().select(multiple, accept, token); },
+    fileDownload(what, raw) { fileHost().download(JSON.parse(what), raw); },
+    hostCancel(token) {
       const ctrl = inFlight.get(token);
       if (ctrl === undefined) return;
       inFlight.delete(token);
@@ -218,90 +150,76 @@ export async function init(options = {}) {
     },
     // DOM-d: Elm's stepper, as it runs (1 a frame wish, 2 a synchronous draw happened), so the animator's frame request comes before
     // those of the step's commands, as in Elm
-    dom_step(bits) {
+    step(bits) {
       if (bits & 2) { if (animState === 1) animState = 2; }
       else stepped();
     },
     // DOM-d: a document's title after the frame's patches: Elm's (title !== doc.title) && (document.title = title = doc.title)
-    dom_title(p, n) {
-      const t = dec.decode(bytes(p, n));
-      if (t !== title) page.title = title = t;
+    title(t) {
+      if (t !== title) doc.title = title = t;
     },
-    // DOM-d: location.href into buf (at most cap bytes); the result is its length in bytes
-    nav_href(buf, cap) {
-      const b = enc.encode(page.location.href);
-      if (b.length <= cap) bytes(buf, b.length).set(b);
-      return b.length;
-    },
+    // DOM-d: location.href (nav_href)
+    href() { return doc.location.href; },
     // DOM-d: Browser.Navigation as _Browser_pushUrl, replaceUrl, go, load, reload (the program sends onUrlChange itself after 0 to 2)
-    nav(op, p, n) {
-      const url = dec.decode(bytes(p, n)), hist = win.history;
+    nav(op, url) {
+      const hist = win.history;
       if (op === 0) hist.pushState({}, "", url);
       else if (op === 1) hist.replaceState({}, "", url);
       else if (op === 2) { const k = +url; if (k) hist.go(k); }
-      else if (op === 3) { try { win.location = url; } catch (err) { page.location.reload(false); } }
-      else page.location.reload(op === 5);
+      else if (op === 3) { try { win.location = url; } catch (err) { doc.location.reload(false); } }
+      else doc.location.reload(op === 5);
     },
     // DOM-d: Browser.Events' listeners (_Browser_on: passive, on the document (0) or the window (1)); the event's snapshot (DOM-c's
-    // partial objects, the trie of its type) goes to fic_wasm_global_event, and stays live for dom_more until the program has
+    // partial objects, the trie of its type) goes to the program's global event, and stays live for more() until the program has
     // decoded it (R2 #2: dom_end(id), also after a budget stop of WASM-yield); its trace line then has the snapshot as it grew
-    dom_listen(target, p, n, token) {
-      const name = dec.decode(bytes(p, n)), node = target === 1 ? win : page;
+    listen(target, name, token) {
+      const node = target === 1 ? win : doc;
       const handler = (event) => {
-        if (dead || later(() => handler(event))) return;
+        if (program.dead || program.later(() => handler(event))) return;
         const trie = trieOf(event.type), id = liveSeq = liveSeq >= 0x7FFFFFFF ? 1 : liveSeq + 1;
         lives.set(id, { event, trie, at: performance.now(), where: target === 1 ? "w" : "d" });
-        withText(dom.snapshot(event, trie), (q, m) => call(() => ex.fic_wasm_global_event(token, id, q, m)));
+        program.globalEvent(token, id, dom.snapshot(event, trie));
       };
       globals.set(token, { node, name, handler });
       node.addEventListener(name, handler, { passive: true });
     },
-    dom_end(id) {                                                 // R2 #2: the program has done with the event
+    end(id) {                                                     // R2 #2: the program has done with the event
       const live = lives.get(id);
       if (live === undefined) return;
       lives.delete(id);
       trace("G\t" + live.event.type + "\t" + live.where + "\t" + dom.snapshot(live.event, live.trie), live.at);
     },
-    dom_unlisten(token) {
+    unlisten(token) {
       const g = globals.get(token);
       if (g === undefined) return;
       globals.delete(token);
       g.node.removeEventListener(g.name, g.handler);
     },
-    // DOM-d: the live event's snapshot grown by the misses (JSON) of a decoder; its bytes at *outp (fic_wasm_alloc'd), else -1
-    dom_more(id, p, n, outp) {
+    // DOM-d: the live event's snapshot grown by the misses (JSON) of a decoder; null when the event is gone or nothing grew
+    more(id, misses) {
       const live = lives.get(id);
-      if (live === undefined) return -1;
+      if (live === undefined) return null;
       let grew = false;
-      for (const m of JSON.parse(dec.decode(bytes(p, n)))) grew = dom.addPath(live.trie, m) || grew;
-      if (!grew) return -1;
-      const b = enc.encode(dom.snapshot(live.event, live.trie)), q = ex.fic_wasm_alloc(b.length);
-      if (q === 0) {                                              // G2: the decoder sees no more; the program ends after this call
-        warn("an event of " + b.length + " bytes does not fit in the program's memory; the program has ended");
-        if (pending === null) pending = tooBig(b.length);
-        stopSoon();
-        return -1;
-      }
-      bytes(q, b.length).set(b);
-      mem().setUint32(outp, q, true);
-      return b.length;
+      for (const m of JSON.parse(misses)) grew = dom.addPath(live.trie, m) || grew;
+      if (!grew) return null;
+      return dom.snapshot(live.event, live.trie);
     },
     // DOM-d: Browser.Dom, as Elm's _Browser_withNode / _Browser_withWindow: in the next animation frame, the element by id (else
     // the failure with the id: NotFound), then the call; values as JSON. The answer is traced for the native replay (D lines).
-    dom_call(p, n, token) {
-      const text = dec.decode(bytes(p, n)), tab = text.indexOf("\t"), op = text.slice(0, tab), req = text.slice(tab + 1);
+    call(text, token) {
+      const tab = text.indexOf("\t"), op = text.slice(0, tab), req = text.slice(tab + 1);
       raf(() => {
-        if (dead) return;
+        if (program.dead) return;
         const scene = () => {
-          const body = page.body, elem = page.documentElement;
+          const body = doc.body, elem = doc.documentElement;
           return { width: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
                    height: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight) };
         };
-        const winViewport = () => ({ x: win.pageXOffset, y: win.pageYOffset, width: page.documentElement.clientWidth, height: page.documentElement.clientHeight });
+        const winViewport = () => ({ x: win.pageXOffset, y: win.pageYOffset, width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight });
         let ok = 1, out = "";
         const args = op === "setViewport" || op === "setViewportOf" ? JSON.parse(req) : null;
         const id = op === "setViewportOf" ? args[0] : req;
-        const node = op === "viewport" || op === "setViewport" ? null : page.getElementById(id);
+        const node = op === "viewport" || op === "setViewport" ? null : doc.getElementById(id);
         if (op !== "viewport" && op !== "setViewport" && !node) { ok = 0; out = id; }
         else if (op === "focus" || op === "blur") node[op]();
         else if (op === "viewport") out = JSON.stringify({ scene: scene(), viewport: winViewport() });
@@ -315,335 +233,140 @@ export async function init(options = {}) {
           out = JSON.stringify({ scene: scene(), viewport: winViewport(), element: { x: x + rect.left, y: y + rect.top, width: rect.width, height: rect.height } });
         }
         trace("D\t" + ok + "\t" + out);
-        const answer = () => { if (!dead) withText(out, (q, m) => call(() => ex.fic_wasm_dom_done(token, ok, q, m))); };
-        if (!later(answer)) answer();
+        const answer = () => { if (!program.dead) program.domDone(token, ok, out); };
+        if (!program.later(answer)) answer();
       });
     },
     // DOM-d: _Browser_rAF: the next animation frame resumes the request with Date.now()
-    dom_raf(token) {
+    raf(token) {
       rafs.set(token, raf(() => {
         rafs.delete(token);
-        const t = Date.now(), go = () => { if (!dead) { trace("F"); call(() => ex.fic_wasm_raf(token, t)); } };
-        if (!later(go)) go();
+        const t = Date.now(), go = () => { if (!program.dead) { trace("F"); program.raf(token, t); } };
+        if (!program.later(go)) go();
       }));
     },
-    dom_raf_cancel(token) {
+    rafCancel(token) {
       const id = rafs.get(token);
       if (id === undefined) return;
       rafs.delete(token);
       caf(id);
     },
-    // DOM-b: a frame's patches (copied out of the memory first)
-    dom_patch(p, n) {
+    // DOM-b: a frame's patches (a copy)
+    patch(u8) {
       if (dom === null) throw new Error("a browser program needs the option node (the element it takes over)");
-      dom.patch(bytes(p, n).slice());
+      dom.patch(u8);
     },
-    port_out(id, p, n, att, natt) {
-      const text = dec.decode(bytes(p, n));
-      let value;
-      if (natt === 0) value = JSON.parse(text);
-      else {                                                      // copy every attachment out before any subscriber runs
-        const dv = mem(), arrays = [];
-        for (let k = 0; k < natt; k++) arrays.push(vectorOut(dv.getUint32(att + 12 * k, true), dv.getUint32(att + 12 * k + 4, true), dv.getUint32(att + 12 * k + 8, true)));
-        value = JSON.parse(text, (_k, v) => (typeof v === "string" && v.charCodeAt(0) === 0xdfff ? arrays[+v.slice(1)] : v));
-      }
+    // an outgoing port's value: text, its JSON; arrays, the W3 attachments (null: none), "\udfffK" in the text; fail(e), an exception
+    // of a subscriber (the transport throws it when the program's call returns)
+    portOut(id, text, arrays, fail) {
+      const value = arrays === null ? JSON.parse(text)
+        : JSON.parse(text, (_k, v) => (typeof v === "string" && v.charCodeAt(0) === 0xdfff ? arrays[+v.slice(1)] : v));
       const currentSubs = outs[id];
       for (let i = 0; i < currentSubs.length; i++) {
         try { currentSubs[i](value); }
-        catch (e) { if (e instanceof FicExit) throw e; if (pending === null) pending = e; }
+        catch (e) { if (e instanceof FicExit) throw e; fail(e); }
       }
+    },
+    stopping() { lives.clear(); },                                // R2 #2
+    teardown() {                                                  // a stop the program refused: the page side's teardown
+      for (const ctrl of inFlight.values()) ctrl.abort();
+      inFlight.clear();
+      for (const g of globals.values()) g.node.removeEventListener(g.name, g.handler);
+      globals.clear();
     },
   };
 
-  const instance = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: wasiImports, ficus });
-  ex = instance.exports;
-  if (ex._initialize) ex._initialize();
-  // DOM-d: a document or an application (fic_wasm_dom_kind 1, 2) takes over document.body (options.document, else the node's
-  // document, else the global one); an element its node
-  const kind = ex.fic_wasm_dom_kind ? ex.fic_wasm_dom_kind() : 0;
-  page = options.document || (options.node != null ? options.node.ownerDocument : typeof document !== "undefined" ? document : null);
-  win = page ? page.defaultView : null;
+  program = await ficProgram(options, page, { sinks, warn });
+  // DOM-d: a document or an application (kind 1, 2) takes over document.body (options.document, else the node's document, else the
+  // global one); an element its node
+  const kind = program.kind();
+  doc = options.document || (options.node != null ? options.node.ownerDocument : typeof document !== "undefined" ? document : null);
+  win = doc ? doc.defaultView : null;
   if (kind >= 1) {
-    if (page === null) throw new Error("a Browser.document or Browser.application program needs a document (the option document)");
-    title = page.title;
-    dom = ficDom(page.body, kind === 2 ? divertHrefToApp : null);
+    if (doc === null) throw new Error("a Browser.document or Browser.application program needs a document (the option document)");
+    title = doc.title;
+    dom = ficDom(doc.body, kind === 2 ? divertHrefToApp : null);
   } else if (options.node != null) dom = ficDom(options.node);
 
-  // every call into the program: the result is the next deadline (a delay in ms), -1 for none, -2 for a failure
-  const call = (f, cont = false) => {
-    if (dead) throw new Error("the program has ended");
-    if (more && !cont && inCall === 0) { more = false; ex.fic_wasm_yield_finish(); }     // WASM-yield: an entry that is not held
-    let r;
-    inCall++;
-    try { r = f(); } finally { inCall--; if (inCall === 0 && stopAfterCall) stopNow(); }
-    if (dead) { if (pending !== null) { const e = pending; pending = null; throw e; } return null; }   // R2 #3: stopped after the call
-    let failure = null;
-    if (r === -2) { failure = { code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) }; r = ex.fic_wasm_next(); }
-    if (r === -3) { more = true; r = -1; if (!posted) { posted = true; yieldPost(); } }   // WASM-yield: no timer until the work ends
-    // DOM-b: a timer already armed for no later than the new deadline stays (re-arming a due timer would cost node's 1 ms minimum
-    // and run it after timers set since, where Elm's own setTimeout would have run in order)
-    const at = r >= 0 ? performance.now() + r : Infinity;
-    if (timer !== null && !(r >= 0 && timerAt <= at)) { clearTimeout(timer); timer = null; }
-    if (r >= 0 && timer === null) { timer = setTimeout(tick, r); timerAt = at; }
-    if (pending !== null) { const e = pending; pending = null; throw e; }
-    return failure;
-  };
   // DOM-b: Elm's _Browser_makeAnimator (states 0 no request, 1 pending, 2 extra request); the first draw is the program's own
   const raf = typeof requestAnimationFrame !== "undefined" ? requestAnimationFrame : (callback) => setTimeout(callback, 1000 / 60);
   const caf = typeof cancelAnimationFrame !== "undefined" ? cancelAnimationFrame : (id) => clearTimeout(id);
   let animState = 0;
   const updateIfNeeded = () => {
-    if (dead) return;
+    if (program.dead) return;
     if (animState === 2) { animState = 0; return; }
     raf(updateIfNeeded);
-    call(() => ex.fic_wasm_frame(), true);                        // R2 #3: a call (an event fired by the patch runs nested in it);
-    animState = 2;                                                // queued work is not finished first (cont)
+    program.frame();                                              // R2 #3: a call (an event fired by the patch runs nested in it);
+    animState = 2;                                                // queued work is not finished first
   };
   const stepped = () => { if (animState === 0) raf(updateIfNeeded); animState = 1; };
-  // ---- W3: vectors. Element kinds as runtime/fic_ports_api.h enum fic_el, by the letters of the payload's type description
-  const EL = { c: 0, h: 1, n: 2, i: 3, C: 4, H: 5, N: 6, W: 7, g: 8, f: 9 };
-  const SIZE = [1, 2, 4, 8, 1, 2, 4, 8, 4, 8];
-  const NATIVE = [Int8Array, Int16Array, Int32Array, null, Uint8Array, Uint16Array, Uint32Array, BigUint64Array, Float32Array, Float64Array];
-  const RANGE = [[-128, 127], [-32768, 32767], [-2147483648, 2147483647], null, [0, 255], [0, 65535], [0, 4294967295]];
-  const vectorOut = (el, p, n) => {
-    const buf = ex.memory.buffer.slice(p, p + n * SIZE[el]);      // a copy: a later call may grow the memory
-    if (el !== 3) return new NATIVE[el](buf);
-    const w = new Int32Array(buf), out = new Float64Array(n);      // Int: one rounding of the 64 bit value, as Number(BigInt)
-    for (let i = 0; i < n; i++) out[i] = w[2 * i + 1] * 4294967296 + (w[2 * i] >>> 0);
-    return out;
-  };
-  const isTyped = (x) => ArrayBuffer.isView(x) && !(x instanceof DataView);
-  // the bytes of x as a vector of kind el (natural width), or null when an element does not fit (the decoder then explains it)
-  const vectorBytes = (el, x) => {
-    const n = x.length;
-    if (el === 9 && x instanceof Float64Array || el === 8 && x instanceof Float32Array || el === 7 && x instanceof BigUint64Array
-        || el === 3 && x instanceof BigInt64Array || el !== 3 && RANGE[el] && x instanceof NATIVE[el])
-      return new Uint8Array(x.buffer, x.byteOffset, n * SIZE[el]);  // exactly the kind: no checks
-    if (el === 3) {
-      const buf = new ArrayBuffer(8 * n), w = new Int32Array(buf), b = new BigInt64Array(buf);
-      for (let i = 0; i < n; i++) {
-        const e = x[i];
-        if (typeof e === "number" && Number.isInteger(e) && e >= -9223372036854775808 && e < 9223372036854775808) {
-          const hi = Math.floor(e / 4294967296); w[2 * i] = e - hi * 4294967296; w[2 * i + 1] = hi;
-        } else if (typeof e === "bigint" && e >= -9223372036854775808n && e < 9223372036854775808n) b[i] = e;
-        else return null;
-      }
-      return new Uint8Array(buf);
-    }
-    const out = new NATIVE[el](n);
-    for (let i = 0; i < n; i++) {
-      let e = x[i];
-      if (el === 7) {
-        if (typeof e === "bigint" ? e < 0n || e > 18446744073709551615n : !(Number.isSafeInteger(e) && e >= 0)) return null;
-        out[i] = BigInt(e);
-      } else if (el >= 8) {
-        if (typeof e !== "number") return null;
-        out[i] = e;
-      } else {
-        if (typeof e === "bigint") e = e >= RANGE[el][0] && e <= RANGE[el][1] ? Number(e) : 0.5;
-        if (typeof e !== "number" || !Number.isInteger(e) || e < RANGE[el][0] || e > RANGE[el][1]) return null;
-        out[i] = e;
-      }
-    }
-    return new Uint8Array(out.buffer);
-  };
-  // the type description of a port (runtime/fic_ports.h fic_pd_explain) as a tree; w: the subtree has a numeric Vector or a Json.Value
-  const parseDesc = (d) => {
-    let i = 0;
-    const go = () => {
-      const k = d[i++];
-      let t;
-      if (k === "m" || k === "l" || k === "a" || k === "V") { t = { k, e: go() }; t.el = k === "V" && t.e.k in EL ? EL[t.e.k] : -1; t.w = t.el >= 0 || t.e.w; }
-      else if (k === "t") { const n = +d[i++], es = []; for (let j = 0; j < n; j++) es.push(go()); t = { k, es, w: es.some((e) => e.w) }; }
-      else if (k === "r") {
-        const c = d.indexOf(":", i), n = +d.slice(i, c), fs = new Map();
-        i = c + 1;
-        for (let j = 0; j < n; j++) { const q = d.indexOf("=", i), name = d.slice(i, q); i = q + 1; fs.set(name, go()); }
-        t = { k, fs, w: [...fs.values()].some((e) => e.w) };
-      } else t = { k, w: k === "v" };
-      return t;
-    };
-    return go();
-  };
-  const PH = 18446744073709551615n;                                // the K-th vector: the literal PH - 10 K (runtime/fic_wasm_vec.c)
-  const numbers = (x) => "[" + Array.from(x, (e) => (typeof e === "bigint" ? e.toString() : JSON.stringify(e) ?? "null")).join(",") + "]";
-  // inside a Json.Value: a typed array is an array of its numbers (Word64 and BigInt64 exact when JSON.rawJSON exists)
-  const valueReplacer = (_k, v) => (isTyped(v) ? (v instanceof BigInt64Array || v instanceof BigUint64Array
-    ? Array.from(v, (b) => (JSON.rawJSON ? JSON.rawJSON(b.toString()) : Number(b))) : Array.from(v)) : v);
-  // JSON text of x at a position of type t; a numeric Vector there becomes a placeholder and an entry of hs
-  const encode = (t, x, hs) => {
-    if (!t.w) return JSON.stringify(x);
-    if (t.k === "v") return JSON.stringify(x, valueReplacer);
-    if (t.k === "m") return x === null ? "null" : encode(t.e, x, hs);
-    if (t.k === "V" && t.el >= 0) {
-      if (!isTyped(x) && !Array.isArray(x)) return JSON.stringify(typeof x === "bigint" ? Number(x) : x);   // never a placeholder
-      const b = vectorBytes(t.el, x);
-      if (b === null) return numbers(x);
-      const h = ex.fic_wasm_vector_alloc(t.el, x.length);
-      if (h === 0) throw new RangeError("a Vector of " + x.length + " elements does not fit in the program's memory");
-      hs.push(h);
-      if (b.length) bytes(ex.fic_wasm_vector_data(h), b.length).set(b);
-      return (PH - 10n * BigInt(hs.length - 1)).toString();
-    }
-    if (t.k === "V" || t.k === "l" || t.k === "a" || t.k === "t") {
-      if (!Array.isArray(x)) return JSON.stringify(x);
-      const parts = [];
-      for (let i = 0; i < x.length; i++) {
-        const et = t.k === "t" ? t.es[i] : t.e;
-        parts.push((et ? encode(et, x[i], hs) : JSON.stringify(x[i])) ?? "null");
-      }
-      return "[" + parts.join(",") + "]";
-    }
-    if (x === null || typeof x !== "object" || Array.isArray(x) || typeof x.toJSON === "function" || x instanceof Number || x instanceof String || x instanceof Boolean)
-      return JSON.stringify(x);                                   // t.k === "r", and not a record: the decoder refuses it
-    const parts = [];
-    for (const k of Object.keys(x)) {
-      const ft = t.fs.get(k), s = ft ? encode(ft, x[k], hs) : JSON.stringify(x[k]);
-      if (s !== undefined) parts.push(JSON.stringify(k) + ":" + s);
-    }
-    return "{" + parts.join(",") + "}";
-  };
-
-  const tick = () => { timer = null; if (!dead && !later(tick)) call(() => ex.fic_wasm_tick()); };
-  // WASM-yield: the continuation's macrotask, then the held events in order while no work is queued (an event that throws leaves
-  // the rest for the next task)
-  const resume = () => {
-    posted = false;
-    if (dead) return;
-    if (more) { more = false; call(() => ex.fic_wasm_continue(), true); }
-    while (!more && !dead && held.length) {
-      const fn = held.shift();
-      flushing = true;
-      try { fn(); } catch (e) { if (held.length && !posted) { posted = true; yieldPost(); } throw e; } finally { flushing = false; }
-    }
-  };
-  const yieldPost = (() => {
-    if (isNode && typeof setImmediate === "function") return () => setImmediate(resume);
-    if (typeof MessageChannel === "undefined") return () => setTimeout(resume, 0);
-    const ch = new MessageChannel();
-    ch.port1.onmessage = resume;
-    return () => ch.port2.postMessage(0);
-  })();
-  const withText = (text, f, hs = []) => {
-    let p = 0, q = 0, b = null;
-    try {
-      b = enc.encode(text);
-      p = alloc(b.length);
-      bytes(p, b.length).set(b);
-      if (hs.length) { q = alloc(4 * hs.length); new Uint32Array(ex.memory.buffer, q, hs.length).set(hs); }
-    } catch (e) {                                                 // nothing was sent: the vectors are still ours
-      if (!dead) { for (const h of hs) ex.fic_wasm_vector_free(h); if (p) ex.fic_wasm_free(p); }
-      throw e;
-    }
-    try { return f(p, b.length, q, hs.length); } finally { if (!dead) { ex.fic_wasm_free(p); if (q) ex.fic_wasm_free(q); } }
-  };
 
   // a host's answer (always from a microtask: never inside a call of the program); a cancelled binding's answer is dropped here
   function complete(token, ok, text) {
-    if (dead || !inFlight.has(token) || later(() => complete(token, ok, text))) return;
+    if (program.dead || !inFlight.has(token) || program.later(() => complete(token, ok, text))) return;
     inFlight.delete(token);
-    let sent = false;
-    try { withText(text, (p, n) => { sent = true; return call(() => ex.fic_wasm_complete(token, ok, p, n)); }); }
-    catch (e) {                                                   // R2 #2: the answer does not fit; the binding fails
-      if (sent || dead || !(e instanceof RangeError)) throw e;
-      withText("the answer (" + e.message + ")", (p, n) => call(() => ex.fic_wasm_complete(token, 0, p, n)));
-    }
+    program.complete(token, ok, text);
   }
 
   // WEB-http: the end of a request (its raw response) and the progress events of a tracked one; as complete, on a later microtask
   function httpDone(token, raw) {
-    if (dead || !inFlight.has(token) || later(() => httpDone(token, raw))) return;
+    if (program.dead || !inFlight.has(token) || program.later(() => httpDone(token, raw))) return;
     inFlight.delete(token);
-    let p = ex.fic_wasm_alloc(raw.length);
-    if (p === 0) {                                                // R2 #2: the request fails with NetworkError
-      warn("an Http response of " + raw.length + " bytes does not fit in the program's memory; the request fails with NetworkError");
-      raw = new Uint8Array([2]);
-      p = alloc(1);
-    }
-    bytes(p, raw.length).set(raw);
-    try { call(() => ex.fic_wasm_http_done(token, p, raw.length)); } finally { if (!dead) ex.fic_wasm_free(p); }
+    program.httpDone(token, raw);
   }
   function httpProgress(token, text) {
-    if (dead || !inFlight.has(token) || later(() => httpProgress(token, text))) return;
-    withText(text, (p, n) => call(() => ex.fic_wasm_http_progress(token, p, n)));
+    if (program.dead || !inFlight.has(token) || program.later(() => httpProgress(token, text))) return;
+    program.httpProgress(token, text);
   }
 
   // WEB-file: the answer of a read or a selection (make: its bytes, made when the program takes it); as httpDone
   function fileDone(token, make) {
-    if (dead || !inFlight.has(token) || later(() => fileDone(token, make))) return;
+    if (program.dead || !inFlight.has(token) || program.later(() => fileDone(token, make))) return;
     inFlight.delete(token);
-    const raw = make(), p = ex.fic_wasm_alloc(raw.length);
-    if (p === 0) {                                                // R2 #2: a File task cannot fail (Task x); the program ends
-      warn("a File of " + raw.length + " bytes does not fit in the program's memory; the program has ended");
-      stop();
-      throw tooBig(raw.length);
-    }
-    bytes(p, raw.length).set(raw);
-    try { call(() => ex.fic_wasm_file_done(token, p, raw.length)); } finally { if (!dead) ex.fic_wasm_free(p); }
+    program.fileDone(token, make);
   }
 
   // DOM-c: the listeners' host (runtime/fic_wasm_dom.js makeCallback, runtime/fic_vdom_event.h). decode: the snapshot of the event
-  // grows by the decoders' misses (a trie per event type, kept for the next events) until a round has none; the text is copied
-  // into the memory right after the allocation, before any other call
-  if (dom !== null && ex.fic_wasm_event_decode) {
+  // grows by the decoders' misses (a trie per event type, kept for the next events) until a round has none
+  if (dom !== null && program.events) {
     const host = {
       decode(hid, event) {
-        if (dead || !hid) return 0;
+        if (program.dead || !hid) return 0;
         const trie = trieOf(event.type);
         for (let round = 0; round < 64; round++) {
-          const b = enc.encode(dom.snapshot(event, trie)), p = alloc(b.length);     // R2 #2: else the listener throws, the event is lost
-          bytes(p, b.length).set(b);
-          const r = ex.fic_wasm_event_decode(hid, p, b.length);
-          ex.fic_wasm_free(p);
-          if (r !== -1) {
-            trace("E\t" + event.type + "\t" + dom.pathOf(event.currentTarget).join(",") + "\t" + dec.decode(b));   // tests: the native replay
+          const text = dom.snapshot(event, trie), r = program.decode(hid, text);
+          if (!Array.isArray(r)) {
+            trace("E\t" + event.type + "\t" + dom.pathOf(event.currentTarget).join(",") + "\t" + text);   // tests: the native replay
             return r;
           }
           let grew = false;
-          for (const m of JSON.parse(cstr(ex.fic_wasm_event_misses()))) grew = dom.addPath(trie, m) || grew;
+          for (const m of r) grew = dom.addPath(trie, m) || grew;
           if (!grew) return 0;
         }
         return 0;
       },
       send(ticket, chains, sync) {
-        if (dead || later(() => host.send(ticket, chains.slice(), sync))) return;
-        const q = chains.length ? ex.fic_wasm_alloc(4 * chains.length) : 0;
-        if (chains.length && !q) { ex.fic_wasm_event_drop(ticket); throw tooBig(4 * chains.length); }    // R2 #2
-        if (q) new Uint32Array(ex.memory.buffer, q, chains.length).set(chains);
-        try { call(() => ex.fic_wasm_event_send(ticket, q, chains.length, sync ? 1 : 0)); }
-        finally { if (q && !dead) ex.fic_wasm_free(q); }
+        if (program.dead || program.later(() => host.send(ticket, chains.slice(), sync))) return;
+        program.eventSend(ticket, chains, sync);
       },
-      drop(ticket) { if (!dead) ex.fic_wasm_event_drop(ticket); },
-      // F1 (R2-fable): a held send names chain ids; while any send is held, a release waits behind it (inside a call and during the
-      // flush too), so the id is not reused by another Html.map before the send runs. The queued entry releases directly.
-      release(id) {
-        if (dead) return;
-        if (held.length) {
-          held.push(() => { if (!dead) ex.fic_wasm_event_release(id); });
-          if (!posted && !flushing) { posted = true; yieldPost(); }
-        }
-        else ex.fic_wasm_event_release(id);
-      },
+      drop(ticket) { program.drop(ticket); },
+      release(id) { program.release(id); },
       // WEB-file: the description of a File in a snapshot (programs with elm/file only)
-      files: ex.fic_wasm_file_done ? (v) => (fileHost().isFile(v) ? fileHost().describe(v) : null) : null,
+      files: program.hasFiles ? (v) => (fileHost().isFile(v) ? fileHost().describe(v) : null) : null,
     };
     dom.connect(host);
   }
   // DOM-d: an application's popstate listener (Elm's setup: key(), onUrlChange of the location)
-  const popstate = () => { if (!dead && !later(popstate)) { trace("U"); call(() => ex.fic_wasm_url_change()); } };
+  const popstate = () => { if (!program.dead && !program.later(popstate)) { trace("U"); program.urlChange(doc.location.href); } };
   if (kind === 2) win.addEventListener("popstate", popstate);
-  if (dom !== null && ex.fic_wasm_dom_root) {                      // DOM-b: _VirtualDom_virtualize of the node
-    const b = dom.virtualRoot(), p = alloc(b.length);             // R2 #2: else init throws
-    bytes(p, b.length).set(b);
-    ex.fic_wasm_dom_root(p, b.length);
-    ex.fic_wasm_free(p);
-  }
+  if (dom !== null && program.domRoot) program.domRoot(dom.virtualRoot());   // DOM-b: _VirtualDom_virtualize of the node
   const given = Object.prototype.hasOwnProperty.call(options, "flags") && options.flags !== undefined;
-  const failure = withText(given ? JSON.stringify(options.flags) : "", (p, n) => call(() => ex.fic_wasm_start(p, n, given ? 1 : 0)));
+  const failure = program.start(given ? JSON.stringify(options.flags) : "", given);
   if (failure) throw new Error(failure.text);
+  if (program.ready) await program.ready;                         // IPC: the program's kind and ports come back from its start
 
   const ports = {};
-  for (const [id, name, dir, desc] of JSON.parse(cstr(ex.fic_wasm_ports()))) {
+  for (const [id, name, dir, desc] of program.ports()) {
     if (dir === "out") {
       let subs = (outs[id] = []);
       ports[name] = {
@@ -654,68 +377,14 @@ export async function init(options = {}) {
           if (index >= 0) subs.splice(index, 1);
         },
       };
-    } else {
-      const type = parseDesc(desc);
-      ports[name] = {
-        send(incomingValue) {
-          const hs = [];
-          let text;
-          try { text = encode(type, incomingValue, hs); }
-          catch (e) { if (!dead) for (const h of hs) ex.fic_wasm_vector_free(h); throw e; }
-          if (text === undefined) text = "null";
-          const fail = (f) => new Error(f.code === -2 ? "Trying to send an unexpected type of value through port `" + name + "`:\n" + f.text : f.text);
-          // WASM-yield: held while work is queued; the value is read now and, without vectors, decoded now (Elm's error at once)
-          if (!hs.length && later(() => { const f = withText(text, (p, n) => call(() => ex.fic_wasm_send(id, p, n, 0, 0))); if (f) throw fail(f); })) {
-            let checked;
-            try { checked = withText(text, (p, n) => ex.fic_wasm_check(id, p, n)); }
-            catch (e) { held.pop(); throw e; }                     // G1: a value that does not fit is not delivered later
-            if (checked === -2) {
-              held.pop();
-              throw fail({ code: ex.fic_wasm_error_code(), text: cstr(ex.fic_wasm_error()) });
-            }
-            return;
-          }
-          if (hs.length && later(() => ports[name].send(incomingValue))) { for (const h of hs) ex.fic_wasm_vector_free(h); return; }
-          const f = withText(text, (p, n, q, nh) => call(() => ex.fic_wasm_send(id, p, n, q, nh)), hs);
-          if (f) throw fail(f);
-        },
-      };
-    }
+    } else ports[name] = { send: program.sender(id, name, desc) };
   }
-  // R2 #3: inside a call the C side refuses the stop; it runs when the outermost call returns (call), -1 meanwhile
-  const stop = () => {
-    if (dead) return 0;
-    if (inCall > 0) { stopAfterCall = true; return -1; }
-    return stopNow();
-  };
-  function stopNow() {
-    stopAfterCall = false;
-    if (dead) return 0;
-    if (timer !== null) { clearTimeout(timer); timer = null; }
-    if (more) { more = false; ex.fic_wasm_yield_drop(); }         // WASM-yield: the queued work and the held events are dropped
-    held.length = 0;
-    lives.clear();                                                // R2 #2
-    const rc = ex.fic_wasm_stop();
-    dead = true;
-    if (rc === -3) {                                              // refused (a trap left a call open): the host side's teardown
-      for (const ctrl of inFlight.values()) ctrl.abort();
-      inFlight.clear();
-      for (const g of globals.values()) g.node.removeEventListener(g.name, g.handler);
-      globals.clear();
-    }
-    return rc;
-  }
-  // G2: a stop asked for by the host inside a call of the program
-  function stopSoon() { if (inCall > 0) stopAfterCall = true; else queueMicrotask(() => { if (!dead) stop(); }); }
   const debug = {
-    complete(token, ok, text) {
-      const f = withText(text, (p, n) => call(() => ex.fic_wasm_complete(token, ok, p, n)));
-      return f ? { code: f.code, text: f.text } : null;
-    },
-    ignored() { return ex.fic_wasm_host_ignored(); },
+    complete: program.debugComplete,
+    ignored: program.ignored,
     files() { return files === null ? 0 : files.live(); },        // WEB-file: the File handles the shim still keeps
   };
-  return { ports, stop, debug };
+  return { ports, stop: program.stop, debug };
 }
 
 export const Elm = MODULE_NAME.split(".").reduceRight((inner, k) => ({ [k]: inner }), { init });

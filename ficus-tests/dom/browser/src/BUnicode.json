@@ -1,0 +1,2 @@
+{"flags": "\ufeffflags", "until": 1000, "outs": ["toJs"],
+ "sends": [[100, "fromJs", "\ufeffport"], [300, "fromJs", "\ufeff"], [500, "fromJs", "plain"]]}

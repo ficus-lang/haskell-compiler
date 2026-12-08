@@ -84,6 +84,7 @@ executable ficus
         Bump
         Develop
         Diff
+        GuiApp
         Init
         InitFiles
         Install
@@ -92,6 +93,7 @@ executable ficus
         NativeFfi
         Wasm
         WasmReactor
+        HostReactor
         WebHtml
         WasmYield
         WasmYieldO9

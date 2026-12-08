@@ -302,7 +302,21 @@ static int fic_fs_mkdir_all(const char *path0) {
 
 int fic_fs_create_directory(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, fic_fs_mkdir1, err); }
 int fic_fs_create_directory_all(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, fic_fs_mkdir_all, err); }
-int fic_fs_remove_file(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, unlink, err); }
+#ifdef __APPLE__
+/* MAC-1: for a directory macOS's unlink says EPERM; answer EISDIR, as Linux does */
+static int fic_fs_unlink(const char *path) {
+  struct stat st;
+  int r = unlink(path), e = errno;
+  if (r != 0 && e == EPERM) {
+    if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) e = EISDIR;
+    errno = e;
+  }
+  return r;
+}
+#else
+#define fic_fs_unlink unlink
+#endif
+int fic_fs_remove_file(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, fic_fs_unlink, err); }
 int fic_fs_remove_directory(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, rmdir, err); }
 
 int fic_fs_rename(const char *p, size_t n, const char *q, size_t qn, int64_t *err) {

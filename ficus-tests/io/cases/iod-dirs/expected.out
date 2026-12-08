@@ -1,4 +1,4 @@
-list: B|a|b|c|z|~|Ä|é|｡|𝄞
+list: B|a|b|c|z|~|Ä|é|﻿bom|｡|𝄞
 list empty: 0 names
 list .: dead|empty|f.txt|list|lnk
 exists dir: yes
