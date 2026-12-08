@@ -94,3 +94,5 @@ sieve_plain                        --*   DIST-3: comment of runtime/fic_fdlibm.h
 sieve_plain_hoist                  --*   DIST-3: comment of runtime/fic_fdlibm.h
 # MAC-1: the C of programs that use FileSystem differs by the __APPLE__ branches of fic_fs_metadata and fic_fs_unlink (runtime/fic_fs.h), and their JavaScript by _FicFs_removeFile;
 # no identity program uses FileSystem, so no line is listed.
+# HOIST-1: runtime/fic_vector.h gains fic_vector_own; wordfreq embeds it but has no vector loop (text only)
+wordfreq                           *     HOIST-1: the fic_vector_own hunk of runtime/fic_vector.h (no vector loop in this program)
