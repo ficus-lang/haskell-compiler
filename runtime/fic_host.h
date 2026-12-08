@@ -22,6 +22,12 @@
  *     reply format: runtime/fic_transport_ipc.js).
  *   - Time: the program's own clocks (monotonic for timers, real time for Time.now); under FIC_TIME the host's player sets the
  *     virtual clock with fic_rx_set_now, and while fic_rx_holds() > 0 (GUI-R4e) waits for watch 0 before it ticks.
+ *   - Ids (GUI-U1): an id, ticket or token the program never issued, or already released, or out of range (a port of send and
+ *     check, a handler of event_decode, an event id of event_release, a ticket of event_send and event_drop, the token of
+ *     global_event, dom_done, raf, complete, http_done, http_progress, file_done, the watch of ready, the event of dom_more) is
+ *     ignored: the call does nothing else (also while parked, and in a program without that feature), returns what a call with
+ *     nothing to do returns (event_decode 0, check 0) and never fails the program; FIC_STATS counts them ("rx: unknown ids N" at
+ *     fic_rx_stop). runtime/fic_host_ids.c.
  *   - Watches (GUI-R4e): a program with C FFI sources or asynchronous extern tasks asks for watch 0 (fic_post's wake fd) at
  *     fic_rx_start, and its shims may watch fds of their own (fic_ffi_watch of runtime/fic_ffi.h): the watch and unwatch hooks, after
  *     the call that made them; answer each readiness with fic_rx_ready(id, revents) on the program thread. No call ever blocks.

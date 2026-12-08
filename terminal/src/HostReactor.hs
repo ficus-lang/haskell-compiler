@@ -20,6 +20,7 @@ import qualified System.FilePath as FP
 import Ficus.Mono.Embed (embedFiles)
 
 import qualified Native
+import qualified NativeHarden
 import qualified WasmReactor
 import qualified WasmYield
 import qualified WasmYieldO9
@@ -30,14 +31,15 @@ unitText :: FilePath -> Bool -> String
 unitText cFile loop =
   $(embedFiles [ "runtime/fic_host_pre.h" ]) ++ "\n#include \"fic_host.h\"\n"
   ++ WasmReactor.glueText cFile loop
+  ++ "\n" ++ $(embedFiles [ "runtime/fic_host_ids.c" ])      -- GUI-U1: the checks of ids the program never issued
   ++ "\n" ++ $(embedFiles [ "runtime/fic_host_rx.c" ])
 
 
 -- | compile the program of `cFile` as the native reactor and link the executable `app` (a GUI host) with the library of `dir`
 -- (share/ficus/gui-native): the objects, then link.txt's words, then `linkFlags` (the FFI's libraries). `objects` are the FFI's
 -- shims. No library is named here: link.txt holds them. Left = the report
-compile :: Maybe String -> Bool -> FilePath -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
-compile ccFlag debug dir cFile app objects linkFlags =
+compile :: Maybe String -> Bool -> NativeHarden.Harden -> FilePath -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile ccFlag debug harden dir cFile app objects linkFlags =
   do  let unit = FP.replaceExtension cFile "rx.c"
           object = FP.replaceExtension cFile "rx.o"
       loop <- WasmReactor.hasLoop cFile
@@ -51,12 +53,12 @@ compile ccFlag debug dir cFile app objects linkFlags =
               linkLine <- BS.unpack . BS.takeWhile (/= '\n') <$> BS.readFile (dir FP.</> "link.txt")
               Dir.createDirectoryIfMissing True (FP.takeDirectory app)
               compiled <- Native.runCc ccFlag app compileTitle compileWhy
-                            (Native.ccFlags debug ++ ["-I" ++ dir, "-c", unit, "-o", object])
+                            (Native.ccFlags debug ++ NativeHarden._compile harden ++ ["-I" ++ dir, "-c", unit, "-o", object])
               case compiled of
                 Left problem -> return (Left problem)
                 Right () ->
                   Native.runCc ccFlag app linkTitle linkWhy
-                    (["-o", app, object] ++ objects ++ linkWords dir linkLine ++ linkFlags)
+                    (["-o", app, object] ++ objects ++ linkWords dir linkLine ++ linkFlags ++ NativeHarden._link harden)   -- GUI-R4h
   where
     compileTitle = "@@ NATIVE GUI COMPILE FAILED"
     compileWhy =

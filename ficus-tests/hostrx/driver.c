@@ -496,6 +496,33 @@ int main(int argc, char **argv) {
       j = strchr(j, ' ') + 1; j = strchr(j, ' ') + 1;
       for (i = nlisten - 1; i >= 0; i--) if (strcmp(listens[i].name, name) == 0) { tok = listens[i].token; break; }
       result("globhold", fic_rx_global_event(tok, id, j, strlen(j)));
+    } else if (strcmp(cmd, "bogus") == 0) {    /* GUI-U1: `bogus KIND A [B]`: fic_rx_KIND with an id, ticket or token never issued; the
+                                                  pointers are invalid (a read is an ASan report or a crash) and must not be read */
+      char kind[16], a1[64]; long long b = 0; double r = 0; int k = 0;
+      const uint32_t *bad_chains = (const uint32_t *)(uintptr_t)8;
+      const fic_rx_vec *bad_att = (const fic_rx_vec *)(uintptr_t)16;
+      const char *bad_p = (const char *)(uintptr_t)24;
+      long long a;
+      if (sscanf(rest, "%15s %63s %lld", kind, a1, &b) < 2) return 2;
+      a = (a1[0] == '-' || (a1[0] >= '0' && a1[0] <= '9')) ? atoll(a1) : (long long)port_id(a1);
+      if (strcmp(kind, "send") == 0) r = fic_rx_send((int)a, bad_p, 4, bad_att, 3);
+      else if (strcmp(kind, "check") == 0) r = fic_rx_check((int)a, bad_p, 4);
+      else if (strcmp(kind, "decode") == 0) k = fic_rx_event_decode((uint32_t)a, bad_p, 4);
+      else if (strcmp(kind, "evsend") == 0) r = fic_rx_event_send((uint32_t)a, bad_chains, 3, 1);
+      else if (strcmp(kind, "drop") == 0) fic_rx_event_drop((uint32_t)a);
+      else if (strcmp(kind, "rel") == 0) fic_rx_event_release((uint32_t)a);
+      else if (strcmp(kind, "glob") == 0) r = fic_rx_global_event((int32_t)a, (int32_t)b, bad_p, 4);
+      else if (strcmp(kind, "domdone") == 0) r = fic_rx_dom_done((int32_t)a, 1, bad_p, 4);
+      else if (strcmp(kind, "raf") == 0) r = fic_rx_raf((int32_t)a, 1.0);
+      else if (strcmp(kind, "cmp") == 0) r = fic_rx_complete((int32_t)a, 1, bad_p, 4);
+      else if (strcmp(kind, "hd") == 0) r = fic_rx_http_done((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "hp") == 0) r = fic_rx_http_progress((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "fd") == 0) r = fic_rx_file_done((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "more") == 0) r = fic_rx_dom_more((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "ready") == 0) r = fic_rx_ready((int32_t)a, 1);
+      else return 2;
+      fprintf(stderr, "bogus %s %s -> %g %d error %d\n", kind, a1, r, k, fic_rx_error_code());
+      continue;
     } else if (strcmp(cmd, "vsend") == 0) {
       char name[64]; char *j = strchr(rest, ' ');
       if (j == NULL || sscanf(rest, "%63s", name) != 1) return 2;
