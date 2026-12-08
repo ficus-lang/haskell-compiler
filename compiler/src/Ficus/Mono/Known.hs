@@ -41,6 +41,7 @@ import Text.Read (readMaybe)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, patVars)
 import Ficus.Mono.Ir
+import Ficus.Mono.KnownIter
 
 
 {-# NOINLINE knownOn #-}
@@ -138,12 +139,20 @@ data Info = Info
   , iBuilder :: Set.Set CloneId          -- functions whose result is a closure made from their arguments
   , iMain :: Maybe CloneId
   , iSize :: Int                         -- size of the program (nodes)
+  , iIter :: Bool                        -- ITER-b: the program has clones of module `Iter` and FICUS_NO_ITERFUSE is not set
+  , iIterMod :: Set.Set CloneId          -- ITER-b: the clones of module `Iter`
+  , iIterB :: Set.Set CloneId            -- ITER-b K1: Iter builders
+  , iIterPos :: Map.Map CloneId [Int]    -- ITER-b K2: the Iter positions of each function
   }
 
 
 mkInfo :: MProgram -> Info
 mkInfo prog = Info recs (builders byId) (mpMain prog) (sum [ nodeCount b | d <- clones, Just b <- [mdBody d] ])
+                   iterOn iterMod (if iterOn then iterBuilders byId else Set.empty)
+                   (if iterOn then iterPositions (captures clones) byId else Map.empty)
   where
+    iterMod = Set.fromList [ mdClone d | d <- clones, isIterModule (mdName d) ]
+    iterOn = iterFuseOn && expandOn && not (Set.null iterMod)
     clones = mpClones prog
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
     comps = Graph.stronglyConnComp [ (mdClone d, mdClone d, maybe [] exprRefs (mdBody d)) | d <- clones ]
@@ -185,6 +194,7 @@ knownRun prog
     go =
       do  terrs <- if copyTestOn then copyTest byId0 (sCaps start) clones else return []
           rounds info 1
+          when (iIter info && iterK3On) (iterInlineOnce info prog)
           kept <- finalize info prog
           nNew <- gets (\s -> length (sNew s) + length (sFloated s))
           bumpN (length clones + nNew - length kept) "removed"
@@ -266,6 +276,13 @@ noteFacts info d =
 finalize :: Info -> MProgram -> K [MDef]
 finalize _ prog =
   do  st <- get
+      let (allDefs, keep) = finalPlan prog st
+      return (filter keep allDefs)
+
+
+-- the clones in their final order and whether finalize keeps each (ITER-b: K3 counts the references of the kept ones)
+finalPlan :: MProgram -> St -> ([MDef], MDef -> Bool)
+finalPlan prog st =
       let clones = mpClones prog
           defs = sDefs st
           originals = [ Map.findWithDefault d (mdClone d) defs | d <- clones ]
@@ -286,7 +303,7 @@ finalize _ prog =
             | otherwise = case Map.lookup c byId of
                 Just d -> walk (Set.insert c seen) (maybe [] exprRefs (mdBody d) ++ mdNeeds d ++ cs)
                 Nothing -> walk (Set.insert c seen) cs
-      return [ d | d <- allDefs, not (candidate d) || Set.member (mdClone d) reach ]
+      in (allDefs, \d -> not (candidate d) || Set.member (mdClone d) reach)
 
 
 -- THE REWRITE
@@ -304,7 +321,8 @@ rw :: Info -> Env -> MExpr -> K MExpr
 rw info env e =
   case mNode e of
     MCall h args ->
-      do  args' <- mapM (rw info env) args
+      do  args0 <- mapM (rw info env) args
+          args' <- if iIter info then forceIterArgs info env h args0 else return args0
           st <- get
           h' <- case mNode h of
                   MGlobal v | Just l <- Map.lookup v (sAlias st) -> do { bump "direct-calls-alias"; return h { mNode = MGlobal l } }
@@ -327,7 +345,8 @@ rw info env e =
           return e { mNode = MLetVal n v' b' }
     MCase s bs ->
       do  s' <- rw info env s
-          red <- spineCase info s' bs
+          k2 <- if iIter info then iterCase info s' bs else return Nothing
+          red <- maybe (spineCase info s' bs) (return . Just) k2
           case red of
             Just b' -> rw info env b'
             Nothing ->
@@ -440,6 +459,12 @@ substLocals sub0 = go sub0
 -- a call whose head and arguments are rewritten
 rwCall :: Info -> Env -> MExpr -> MExpr -> [MExpr] -> K MExpr
 rwCall info env e h args =
+  do  it <- if iIter info then iterCall info env e h args else return Nothing
+      maybe (rwCallBase info env e h args) return it
+
+
+rwCallBase :: Info -> Env -> MExpr -> MExpr -> [MExpr] -> K MExpr
+rwCallBase info env e h args =
   do  st <- get
       case mNode h of
         MGlobal c | expandOn, Just d <- Map.lookup c (sDefs st), mdKind d == Function, isJust (mdBody d) ->
@@ -468,6 +493,235 @@ rwCall info env e h args =
                         Nothing -> spec ex c d as
               | otherwise -> spec ex c d as
     spec ex c d as = fmap (fromMaybe ex { mNode = MCall h as }) (if specOn then trySpecialize info env ex h c d as else return Nothing)
+
+
+-- ITER-b (docs/ITER-DESIGN.md section 3): Iter fusion. The facts are in Ficus.Mono.KnownIter; the rules need the state of the pass.
+
+-- K1: a call of an Iter builder at an Iter position of the callee is expanded, also without a known argument
+forceIterArgs :: Info -> Env -> MExpr -> [MExpr] -> K [MExpr]
+forceIterArgs info env h args =
+  do  st <- get
+      case mNode h of
+        MGlobal c | ps@(_ : _) <- iterPosOf info st c -> mapM (\(i, a) -> if i `elem` ps then forceIter info env (8 :: Int) a else return a) (zip [0 :: Int ..] args)
+        _ -> return args
+
+
+-- the Iter positions of a function: from the table, or for a copy made by the pass from its current body
+iterPosOf :: Info -> St -> CloneId -> [Int]
+iterPosOf info st c =
+  case Map.lookup c (iIterPos info) of
+    Just ps -> ps
+    Nothing | Map.member c (sOrigin st), Just d <- Map.lookup c (sDefs st) -> iterParams (sCaps st) (iIterPos info) d
+            | otherwise -> []
+
+
+-- the builder call at the end of the expression (after lets) expanded; again at the end of the result (`items` ends in `unfold`)
+forceIter :: Info -> Env -> Int -> MExpr -> K MExpr
+forceIter info env fuel a
+  | fuel <= 0 = return a
+  | otherwise =
+      case mNode a of
+        MLetVal n v b -> do { b' <- forceIter info (Map.delete n env) fuel b; return a { mNode = MLetVal n v b' } }
+        MCall bh bas | MGlobal b <- mNode bh, Set.member b (iIterB info) ->
+          do  st <- get
+              case Map.lookup b (sDefs st) of
+                Just d | mdKind d == Function, isJust (mdBody d), length (mdParams d) == length bas ->
+                  do  r <- tryExpandIter info env a b d bas
+                      maybe (return a) (forceIter info env (fuel - 1)) r
+                _ -> return a
+        _ -> return a
+
+
+-- K2: a call with an `Iter` literal at an Iter position is expanded with the literal in place of the parameter
+iterCall :: Info -> Env -> MExpr -> MExpr -> [MExpr] -> K (Maybe MExpr)
+iterCall info env e h args =
+  do  st <- get
+      case mNode h of
+        MGlobal c | ps@(_ : _) <- iterPosOf info st c, or [ isJust (iterLiteral a) | (i, a) <- zip [0 :: Int ..] args, i `elem` ps ] ->
+          case Map.lookup c (sDefs st) of
+            Just d | mdKind d == Function, isJust (mdBody d), length (mdParams d) == length args -> tryExpandIter info env e c d args
+            _ -> return Nothing
+        _ -> return Nothing
+
+
+-- the expansion of W2 (tryExpand) without the condition of a known argument; an `Iter` literal at an Iter position is put in place of the
+-- parameter (its lets and the fields that are not atoms are bound first), the other arguments as in tryExpand
+tryExpandIter :: Info -> Env -> MExpr -> CloneId -> MDef -> [MExpr] -> K (Maybe MExpr)
+tryExpandIter info env e c d args =
+  do  st0 <- get
+      let origin = Map.findWithDefault c c (sOrigin st0)
+          used = Map.findWithDefault 0 origin (sPerOrig st0)
+          defs = sDefs st0
+          bodies = [ b | x <- d : family defs c, Just b <- [mdBody x] ]
+          size = sum (map nodeCount bodies)
+          ipos = iterPosOf info st0 c
+          -- the call converted its result (CGen's adaptOwn); in place of the call a box is opened by a one-branch case
+          resultOk = mdResult d == mRep e || (mdResult d == CRef && isStructC (mRep e))
+      if Set.member c (iRec info) then refuse "recursive"
+      else if c `elem` sStack st0 then refuse "on-stack"
+      else if not resultOk then refuse "result-class"
+      else if used >= perOriginMax then refuse "per-origin-budget"
+      else if size > budget then refuse "family-size"
+      else if sAdded st0 + size > max programFloor (iSize info) then refuse "program-budget"
+      else do
+        cl <- mapM (classify info env) args
+        suffix <- freshSuffix
+        let demote (a, k) p | k == KFunCap && not (headOnly p bodies) = (a, KDyn)
+                            | otherwise = (a, k)
+            cl' = zipWith demote cl (map fst (mdParams d))
+            part (i, a, (ak, k), (n, _)) =
+              case iterLiteral a of
+                Just (ls, ctor, fs) | i `elem` ipos ->
+                  let nm j = n ++ "@i" ++ show suffix ++ "_" ++ show j
+                      fls = [ (nm j, f) | (j, f) <- zip [0 :: Int ..] fs, not (atomE f) ]
+                      fs' = [ if atomE f then f else f { mNode = MLocal (nm j) } | (j, f) <- zip [0 :: Int ..] fs ]
+                  in return (ls ++ fls, (n, a { mNode = MCall ctor fs' }))
+                _ ->
+                  do  (a', k') <- if k == KFloat then floatData ak else return (ak, k)
+                      if k' == KDyn || not (atomE a')
+                        then let nm = n ++ "@a" ++ show suffix in return ([(nm, a')], (n, a' { mNode = MLocal nm }))
+                        else return ([], (n, a'))
+        parts <- mapM part (List.zip4 [0 :: Int ..] args cl' (mdParams d))
+        let lets' = concatMap fst parts
+        r <- copyFamilyWith (\p -> all (argOnly p) bodies) budget defs (sCaps st0) (Map.fromList (map snd parts)) c (sCur st0)
+        case r of
+          Nothing -> refuse "copy"
+          Just (_, body, copies) ->
+            do  bumpN size "nodes-added"
+                bump "iter-expansions"
+                bump ("iter-expand:" ++ mdName d)
+                registerCopies origin c size copies
+                modify' (\s -> s { sStack = c : sStack s })
+                mapM_ (rewriteClone info . mdClone) copies
+                body' <- rw info env body
+                modify' (\s -> s { sStack = drop 1 (sStack s) })
+                let r0 = "r@i" ++ show suffix
+                    body'' = if mRep body' == mRep e then body'
+                             else MExpr (mRep e) (MCase body' [(MPat (mRep e) (PVar r0), MExpr (mRep e) (MLocal r0))])
+                return (Just (foldr (\(nm, a) b -> MExpr (mRep e) (MLetVal nm a b)) body'' lets'))
+  where
+    refuse why = do { bump ("iter-refused-" ++ why); return Nothing }
+    isStructC x = case x of { CStruct _ -> True; _ -> False }
+
+
+-- K2: `case Iter a b c of Iter s h k -> body` (fields atoms) is the body with s, h, k replaced by a, b, c. A lifted clone that captures
+-- one of the pattern variables (the step closure of `map`) is a copy of this expansion: the replacement is made in it too, and it is
+-- rewritten again (its call of the step is then direct). A variable whose class is not the field's is replaced only where it is an
+-- argument of a call (the generator converts), and not in a lifted clone.
+iterCase :: Info -> MExpr -> [(MPat, MExpr)] -> K (Maybe MExpr)
+iterCase info s bs =
+  case (iterCtorApp s, bs) of
+    (Just fs, (pt, b) : _) | all atomE fs, iterPattern pt, PCtor _ _ qs <- mpNode pt ->
+      case sequence (zipWith bindOf qs fs) of
+        Nothing -> refuse "pattern"
+        Just bnds ->
+          do  st <- get
+              let vars = [ x | Just x <- bnds ]
+                  sub = Map.fromList [ (v, f) | (v, f, _) <- vars ]
+                  capOf r = map fst (Map.findWithDefault [] r (sCaps st))
+                  touches r = any (`elem` capOf r) (Map.keys sub)
+                  kids = closure Set.empty [ r | r <- exprRefs b, touches r ]
+                  closure seen [] = Set.toList seen
+                  closure seen (r : rs)
+                    | Set.member r seen = closure seen rs
+                    | otherwise = closure (Set.insert r seen) (rs ++ [ x | x <- maybe [] exprRefs (Map.lookup r (sDefs st) >>= mdBody), touches x ])
+                  newSet = Set.fromList (sNew st)
+                  mismatched = [ v | (v, f, qc) <- vars, mRep f /= qc ]
+              if not (all (`Set.member` newSet) kids) then refuse "shared-child"
+              else if any (\v -> not (argOnly v b) || any (\k -> v `elem` capOf k) kids) mismatched then refuse "class"
+              else do
+                modify' (\s' -> s' { sDefs = foldr (\k m -> Map.adjust (\kd -> kd { mdBody = fmap (substLocals (Map.filterWithKey (\v _ -> v `elem` capOf k) sub)) (mdBody kd) }) k m) (sDefs s') kids })
+                modify' (\s' -> s' { sCaps = captures (Map.elems (sDefs s')) })
+                mapM_ (rewriteClone info) kids
+                bump "iter-case-reductions"
+                return (Just (substLocals sub b))
+    _ -> return Nothing
+  where
+    bindOf q f = case mpNode q of
+      PWild -> Just Nothing
+      PVar v -> Just (Just (v, f, mpRep q))
+      _ -> Nothing
+    refuse why = do { bump ("iter-case-refused-" ++ why); return Nothing }
+
+
+-- K3: in a copy made from a clone of module `Iter` (the specialized loop, an adapter's step), a call of a Known copy that is referred to
+-- exactly once in the program is replaced by the copy's body, whatever its size (no growth). Repeated: the step of `map` calls the
+-- step of `range` once, which then sits in the loop. Inline's case of a known constructor then removes `Next`.
+iterInlineOnce :: Info -> MProgram -> K ()
+iterInlineOnce info prog = go (16 :: Int)
+  where
+    go 0 = return ()
+    go n =
+      do  st <- get
+          let (allDefs, keep) = finalPlan prog st
+              live = [ d | d <- allDefs, keep d ]
+              liveSet = Set.fromList (map mdClone live)
+              counts = refCounts live
+              newSet = Set.fromList (sNew st)
+              hosts = [ mdClone d | d <- live, Just o <- [Map.lookup (mdClone d) (sOrigin st)], Set.member o (iIterMod info), isJust (mdBody d) ]
+              roots = Set.fromList (maybe [] pure (mpMain prog) ++ Map.elems (mpMembers prog))
+              -- a Known copy, or a function of the input that is not recursive (its one call is then its only use)
+              target t = (Set.member t newSet || not (Set.member t (iRec info) || Set.member t roots)) && Set.member t liveSet && Map.lookup t counts == Just 1
+                         && maybe False (\td -> mdKind td == Function && maybe False (\b -> t `notElem` exprRefs b && not (anyLam b)) (mdBody td)) (Map.lookup t (sDefs st))
+          before <- gets (Map.findWithDefault 0 "iter-inlined-once" . sStats)
+          mapM_ (inlineIn target) hosts
+          after <- gets (Map.findWithDefault 0 "iter-inlined-once" . sStats)
+          when (after > before) (do { modify' (\s -> s { sCaps = captures (Map.elems (sDefs s)) }); go (n - 1) })
+    inlineIn target h =
+      do  st <- get
+          case Map.lookup h (sDefs st) of
+            Just hd | Just b <- mdBody hd ->
+              do  b1 <- walk target h b
+                  let (b', nt) = reduceTuples b1
+                  when (nt > 0) (bumpN nt "iter-tuple-reductions")
+                  modify' (\s -> s { sDefs = Map.insert h hd { mdBody = Just b' } (sDefs s) })
+            _ -> return ()
+    walk target h e =
+      case mNode e of
+        MCall hd as | MGlobal t <- mNode hd, t /= h, target t ->
+          do  as' <- mapM (walk target h) as
+              r <- inlineCall h e t as'
+              maybe (return e { mNode = MCall hd as' }) return r
+        _ -> mapChildrenM (walk target h) e
+    anyLam x = case mNode x of { MLam _ _ -> True; _ -> any anyLam (children x) }
+
+
+-- the body of the copy `t` in place of its call `e` in `host`: an argument of the parameter's class that is an atom is substituted, one
+-- that is not is bound by a let; a boxed argument of a struct parameter is opened by a one-branch `case` (as Inline does)
+inlineCall :: CloneId -> MExpr -> CloneId -> [MExpr] -> K (Maybe MExpr)
+inlineCall host e t as =
+  do  st <- get
+      case Map.lookup t (sDefs st) of
+        Just td | Just _ <- mdBody td, length (mdParams td) == length as, mdResult td == mRep e ->
+          do  k <- freshSuffix
+              let nm p = p ++ "@o" ++ show k
+                  bindArg (p, pc) a
+                    | mRep a == pc && atomE a = Just (p, a, Nothing)
+                    | mRep a == pc = Just (p, MExpr pc (MLocal (nm p)), Just (Left (nm p, a)))
+                    | isStructClass pc && mRep a == CRef = Just (p, MExpr pc (MLocal (nm p)), Just (Right (nm p, pc, a)))
+                    | atomE a && all (argOnly p) bodies = Just (p, a, Nothing)
+                    | otherwise = Nothing
+                  bodies = [ b | x <- td : family (sDefs st) t, Just b <- [mdBody x] ]
+              case sequence (zipWith bindArg (mdParams td) as) of
+                Nothing -> refuse "class"
+                Just binds ->
+                  do  r <- copyFamilyWith (\p -> all (argOnly p) bodies) maxBound (sDefs st) (sCaps st) (Map.fromList [ (p, x) | (p, x, _) <- binds ]) t host
+                      case r of
+                        Nothing -> refuse "copy"
+                        Just (_, body, copies) ->
+                          do  modify' (\s -> s { sDefs = (if Set.member t (Set.fromList (sNew s)) then Map.delete t else id) (List.foldl' (\m x -> Map.insert (mdClone x) x m) (sDefs s) copies)
+                                               , sNew = reverse (map mdClone copies) ++ filter (/= t) (sNew s)
+                                               , sOrigin = List.foldl' (\m x -> Map.insert (mdClone x) (Map.findWithDefault t t (sOrigin s)) m) (sOrigin s) copies
+                                               , sCaps = newCaps (sCaps s) copies })
+                              bump "iter-inlined-once"
+                              let wrap (_, _, Nothing) b = b
+                                  wrap (_, _, Just (Left (n, a))) b = MExpr (mRep b) (MLetVal n a b)
+                                  wrap (_, _, Just (Right (n, pc, a))) b = MExpr (mRep b) (MCase a [(MPat pc (PVar n), b)])
+                              return (Just (foldr wrap body binds))
+        _ -> refuse "shape"
+  where
+    refuse why = do { bump ("iter-inline-refused-" ++ why); return Nothing }
+    isStructClass c = case c of { CStruct _ -> True; _ -> False }
 
 
 -- EXPANSION
@@ -846,7 +1100,13 @@ nodeCount e = 1 + sum (map nodeCount (children e))
 -- `mdCapsOwned`, `mdInit`, `mdNeeds` reset). Free names that are neither binders of the family nor substituted are left alone.
 copyFamily :: Int -> Map.Map CloneId MDef -> Map.Map CloneId [(String, Class)] -> Map.Map String MExpr -> CloneId -> CloneId
            -> K (Maybe ([(String, Class)], MExpr, [MDef]))
-copyFamily limit byId caps sub root newOwner =
+copyFamily = copyFamilyWith (const False)
+
+
+-- ITER-b: `classFree p` lets a parameter be replaced by an atom of another class (it is only an argument of calls in the family)
+copyFamilyWith :: (String -> Bool) -> Int -> Map.Map CloneId MDef -> Map.Map CloneId [(String, Class)] -> Map.Map String MExpr -> CloneId -> CloneId
+               -> K (Maybe ([(String, Class)], MExpr, [MDef]))
+copyFamilyWith classFree limit byId caps sub root newOwner =
   case Map.lookup root byId of
     Just d | Just body <- mdBody d ->
       let fam = family byId root
@@ -859,7 +1119,7 @@ copyFamily limit byId caps sub root newOwner =
           -- a substituted parameter that is bound again somewhere in the family: scope aware renaming handles it in the root body, but a
           -- lifted child that uses the name free would be ambiguous
           subClash = not (null fam) && any (\n -> Map.member n sub && n `elem` concatMap (maybe [] binders . mdBody) defs) (map fst (mdParams d))
-          classOk = and [ maybe True (\a -> mRep a == c) (Map.lookup n sub) | (n, c) <- mdParams d ]
+          classOk = and [ maybe True (\a -> mRep a == c || (atomE a && classFree n)) (Map.lookup n sub) | (n, c) <- mdParams d ]
           size = sum (map nodeCount bodies)
           -- H16 W3 fix: a lifted clone that the copy refers to but that is not part of the family (its owner is another clone) finds its captured
           -- variables by name in the scope of the call. If one of those names is a parameter or binder that the copy renames or replaces (the

@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""ITER-b (docs/ITER-DESIGN.md sections 3 and 7): Iter fusion, K1 to K3 in Ficus.Mono.Known (facts in Ficus.Mono.KnownIter) and the
+state of a fused loop unboxed (Ficus.Mono.IterState).
+
+Programs src/*.fic; expected outputs from Elm 0.19.3 (--golden) against the Elm form of Iter, as in ficus-tests/iter (elm/NAME.elm
+instead of the program when it uses Vector: the same program over Array).
+Legs of every program, all compiled with FICUS_KNOWN_CHECK=1 (the scope checker of Known; RcCheck runs in every --rc compile):
+--rc with gcc and clang -O2 -Wall -Wextra -pedantic, gcc with ASan/UBSan and -DFIC_STATS (0 live objects), gcc -DFIC_DROP_ALL
+(0 bad, 0 live), --rc with FICUS_NO_ITERFUSE=1 and with FICUS_ITERFUSE_NO_K3=1 (the steps not inlined: the shapes of a fusion
+that stops early; gcc with ASan/UBSan): the outputs equal expected/NAME.out.
+Must fuse (Fuse*): the Known counters show expansions, case reductions and inlined steps; no C function of module Iter calls a
+closure (`fic_ap`); built again with `size` doubled, the FIC_STATS allocation count is the same (no allocation per element).
+Must not fuse (NoFuse*: Debug.log in the function, concatMap, a growing chain, an Iter in a list or through an unknown function, an
+Iter consumed twice): the outputs only.
+
+usage: run.py --elm BIN --safe SAFE --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
+"""
+import argparse, os, re, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "iter"))
+from run import CAP, REPO, RT, SAN, WARN, WS, Run, elm_iter, node, output, project      # noqa: E402
+
+PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "NoFuse"]
+SIZE = "\nsize =\n    1000\n"
+
+
+def golden(a, t, env, tmp, name):
+    d = os.path.join(tmp, "golden-" + name)
+    source = os.path.join(HERE, "elm", name + ".elm")
+    if not os.path.exists(source): source = os.path.join(HERE, "src", name + ".fic")
+    project(d, [os.path.join(REPO, "overlay", "Step.elm")])
+    shutil.copy(source, os.path.join(d, "src", name + ".elm"))
+    open(os.path.join(d, "src", "Iter.elm"), "w").write(elm_iter())
+    p = subprocess.run([a.ref, "make", "src/%s.elm" % name, "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
+    if p.returncode: t.fail("golden %s: elm: %s" % (name, (p.stdout + p.stderr)[-1500:])); return
+    r = node(d, "x.js", name, env)
+    if r.returncode: t.fail("golden %s: node: %s" % (name, r.stderr[-600:])); return
+    open(os.path.join(HERE, "expected", name + ".out"), "w").write(output(r))
+    t.good("golden %s written" % name)
+
+
+def compile_c(a, d, name, env, out, extra_env=None):
+    e = dict(env, FICUS_KNOWN_CHECK="1", FICUS_KNOWN_STATS="1", **(extra_env or {}))
+    p = subprocess.run([a.safe, a.elm, "make", "src/%s.fic" % name, "--output=" + out, "--rc"], cwd=d, env=e, capture_output=True, text=True)
+    m = re.search(r"FICUS_KNOWN_STATS: (\[.*\])", p.stdout + p.stderr)
+    return p, dict(eval(m.group(1))) if m else {}
+
+
+def build_run(t, d, c, cc, flags, env, tag):
+    exe = os.path.join(d, tag.replace(" ", "_"))
+    b = subprocess.run([cc, *flags, "-I", RT, os.path.join(d, c), "-o", exe, "-lm"], capture_output=True, text=True, env=env)
+    if b.returncode or b.stderr: t.fail("%s: %s" % (tag, b.stderr[-600:])); return None
+    return subprocess.run(CAP + [exe], capture_output=True, text=True, env=env, cwd=d)
+
+
+def iter_functions(ctext):
+    """the C functions of module Iter: (comment, body)"""
+    out = []
+    for m in re.finditer(r"^/\* c\d+ (\S*:Iter\.\S+)[^\n]*\*/\n(.*?)^\}\n", ctext, flags=re.M | re.S):
+        out.append((m.group(1), m.group(2)))
+    return out
+
+
+def allocs(r):
+    for l in r.stderr.splitlines():
+        m = re.match(r"FIC_STATS: allocs (\d+) ", l)
+        if m: return int(m.group(1))
+    return None
+
+
+def program(a, t, env, tmp, name):
+    want = open(os.path.join(HERE, "expected", name + ".out")).read()
+    d = os.path.join(tmp, name); project(d, [os.path.join(HERE, "src", name + ".fic")])
+    p, stats = compile_c(a, d, name, env, "rc.c")
+    if p.returncode: t.fail("%s: compiler (FICUS_KNOWN_CHECK=1): %s" % (name, (p.stdout + p.stderr)[-1500:])); return
+    p2, _ = compile_c(a, d, name, env, "off.c", {"FICUS_NO_ITERFUSE": "1"})
+    if p2.returncode: t.fail("%s: compiler (FICUS_NO_ITERFUSE=1): %s" % (name, (p2.stdout + p2.stderr)[-1500:]))
+    p3, _ = compile_c(a, d, name, env, "nok3.c", {"FICUS_ITERFUSE_NO_K3": "1"})
+    if p3.returncode: t.fail("%s: compiler (FICUS_ITERFUSE_NO_K3=1): %s" % (name, (p3.stdout + p3.stderr)[-1500:]))
+    legs = [("rc.c", "gcc", WARN, ""), ("rc.c", "clang", WARN, ""), ("rc.c", "gcc", WARN + SAN, "san"),
+            ("rc.c", "gcc", WARN + ["-DFIC_DROP_ALL"], "dropall")] + ([("off.c", "gcc", WARN, "")] if not p2.returncode else []) \
+        + ([("nok3.c", "gcc", WARN + SAN, "san")] if not p3.returncode else [])
+    for c, cc, flags, kind in legs:
+        tag = "%s %s %s%s" % (name, c, cc, " " + kind if kind else "")
+        r = build_run(t, d, c, cc, flags, env, tag)
+        if r is None: continue
+        got = output(r)
+        if r.returncode: t.fail("%s: exit %d: %s" % (tag, r.returncode, r.stderr[-600:]))
+        elif got != want:
+            diff = [(x, y) for x, y in zip(got.splitlines(), want.splitlines()) if x != y]
+            t.fail("%s: output differs (%d/%d lines): %s" % (tag, len(got.splitlines()), len(want.splitlines()), diff[:4]))
+        elif kind == "san" and not any(l.startswith("FIC_STATS:") and " live 0 " in l for l in r.stderr.splitlines()):
+            t.fail("%s: not 0 live objects at the end: %s" % (tag, r.stderr[-300:]))
+        elif kind == "dropall" and not any(l.startswith("FIC_DROP_ALL:") and " 0 bad, 0 live " in l for l in r.stderr.splitlines()):
+            t.fail("%s: the FIC_DROP_ALL check: %s" % (tag, r.stderr[-300:]))
+        else: t.good(tag)
+    if not name.startswith("Fuse"): return
+    counters = {k: stats.get(k, 0) for k in ("iter-expansions", "iter-case-reductions", "iter-inlined-once", "iter-state-params")}
+    if min(counters["iter-expansions"], counters["iter-case-reductions"], counters["iter-inlined-once"]) == 0:
+        t.fail("%s: not fused: %s" % (name, counters))
+    else: t.good("%s fused: %s" % (name, " ".join("%s %d" % kv for kv in counters.items())))
+    calls = [fn for fn, body in iter_functions(open(os.path.join(d, "rc.c")).read()) if "fic_ap" in body]
+    if calls: t.fail("%s: fic_ap in %s" % (name, " ".join(calls)))
+    else: t.good("%s: no fic_ap in the functions of module Iter" % name)
+    # no allocation per element: the count does not grow with `size`
+    src = os.path.join(d, "src", name + ".fic")
+    text = open(src).read()
+    assert SIZE in text, name
+    counts = []
+    for k in (1, 2):
+        open(src, "w").write(text.replace(SIZE, "\nsize =\n    %d\n" % (1000 * k), 1))
+        pk, _ = compile_c(a, d, name, env, "s%d.c" % k)
+        r = None if pk.returncode else build_run(t, d, "s%d.c" % k, "gcc", WARN + ["-DFIC_STATS"], env, "%s stats %d" % (name, k))
+        counts.append(allocs(r) if r is not None and r.returncode == 0 else None)
+    open(src, "w").write(text)
+    if None in counts or counts[0] != counts[1]: t.fail("%s: allocations at size 1000 and 2000: %s" % (name, counts))
+    else: t.good("%s: %d allocations at size 1000 and at 2000" % (name, counts[0]))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True); ap.add_argument("--safe", required=True); ap.add_argument("--elm-home", required=True)
+    ap.add_argument("--ref", default=os.path.join(WS, "bin", "elm0193"))
+    ap.add_argument("--golden", action="store_true"); ap.add_argument("--only")
+    a = ap.parse_args()
+    a.elm, a.safe = os.path.abspath(a.elm), os.path.abspath(a.safe)
+    path = ":".join(p for p in os.environ.get("PATH", "").split(":") if "wasi-sdk" not in p)
+    env = dict(os.environ, PATH=path, ELM_HOME=os.path.abspath(a.elm_home))
+    only = a.only.split(",") if a.only else None
+    t = Run()
+    with tempfile.TemporaryDirectory(prefix="iterfuse-", dir=os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
+        for name in PROGRAMS:
+            if only and name not in only: continue
+            if a.golden: golden(a, t, env, tmp, name)
+            else: program(a, t, env, tmp, name)
+    print("iterfuse: %d ok, %d failures" % (t.ok, t.bad))
+    return 1 if t.bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

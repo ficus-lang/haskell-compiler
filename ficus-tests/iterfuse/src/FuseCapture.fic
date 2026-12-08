@@ -1,0 +1,62 @@
+module FuseCapture exposing (main)
+
+{-| ITER-b must fuse: the bounds and the functions capture locals of the caller (the step and the loop get them as parameters),
+an Iter made by a user function (`evensFrom`), a user consumer (`total`), `unfold` with a record state, `indexedMap` and `zip`.
+-}
+
+import Iter exposing (Iter)
+import Step exposing (Next(..))
+
+
+size : Int
+size =
+    1000
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+evensFrom : Int -> Int -> Iter ( Int, Int, Bool ) Int
+evensFrom lo hi =
+    Iter.range lo hi |> Iter.filter (\x -> modBy 2 x == 0)
+
+
+total : Iter s Int -> Int
+total it =
+    Iter.foldl (+) 0 it
+
+
+scaled : Int -> Int -> Int -> Int
+scaled k lo hi =
+    Iter.range lo hi |> Iter.map (\x -> x * k + lo) |> Iter.filter (\x -> modBy k x /= 1) |> Iter.foldl (\x a -> a + x // k) 0
+
+
+fibs : Iter { a : Int, b : Int } Int
+fibs =
+    Iter.unfold { a = 0, b = 1 } Nothing (\st -> Yield st.a { a = st.b, b = modBy 1000000007 (st.a + st.b) })
+
+
+results : List ()
+results =
+    [ show "scaled" (scaled 7 3 size)
+    , show "evensFrom" (total (evensFrom 5 size))
+    , show "fib" (fibs |> Iter.nth size)
+    , show "fib sum" (fibs |> Iter.take size |> Iter.foldl (\x a -> modBy 1000000007 (a + x)) 0)
+    , show "indexedMap" (Iter.range 1 size |> Iter.indexedMap (\i x -> i * x) |> Iter.sum)
+    , show "zip" (Iter.zip (Iter.range 1 size) (Iter.range size (2 * size)) |> Iter.foldl (\( x, y ) a -> a + x * y) 0)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

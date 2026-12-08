@@ -1,0 +1,70 @@
+module NoFuse exposing (main)
+
+{-| ITER-b must not change: Debug.log in the function (the order of the lines is Elm's), concatMap, a chain that grows in a
+recursion, an Iter kept in a list, an Iter passed through an unknown function, an Iter consumed twice.
+-}
+
+import Iter exposing (Iter)
+
+
+size : Int
+size =
+    30
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+{-| `plus k`, not `\x -> x + k`: Elm 0.19.3 compiles the tail call of `grow` to a loop, and a lambda there sees the last `k` -}
+plus : Int -> Int -> Int
+plus k x =
+    x + k
+
+
+grow : Int -> Iter s Int -> Int
+grow k it =
+    if k == 0 then
+        Iter.sum it
+
+    else
+        grow (k - 1) (Iter.map (plus k) it)
+
+
+apply : (Iter s Int -> Int) -> Iter s Int -> Int
+apply f it =
+    f it
+
+
+consumers : List (Iter ( Int, Int, Bool ) Int -> Int)
+consumers =
+    [ Iter.sum, Iter.length, \it -> Iter.foldl max 0 it ]
+
+
+results : List ()
+results =
+    let
+        twice =
+            Iter.range 1 size |> Iter.map (\x -> x * 2)
+    in
+    [ show "debug" (Iter.range 1 5 |> Iter.map (\x -> Debug.log "map" (x * 10)) |> Iter.filter (\x -> Debug.log "keep" (x > 20)) |> Iter.sum)
+    , show "concatMap" (Iter.range 1 size |> Iter.concatMap (\x -> Iter.range 1 x) |> Iter.sum)
+    , show "grow" (grow 5 (Iter.range 1 size))
+    , show "stored" (List.map (\f -> f (Iter.range 1 size)) consumers)
+    , show "unknown" (List.map (\f -> apply f (Iter.range 1 size |> Iter.filter (\x -> x > 3))) consumers)
+    , show "twice" ( Iter.sum twice, Iter.length twice )
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

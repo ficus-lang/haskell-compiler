@@ -278,6 +278,8 @@ executable ficus
         Ficus.Mono.Rc.Top
         Ficus.Mono.Inline
         Ficus.Mono.Known
+        Ficus.Mono.KnownIter
+        Ficus.Mono.IterState
         Ficus.Mono.Twin
         Ficus.Mono.Unbox
         Ficus.Mono.RcCheck

@@ -174,7 +174,7 @@ leavesOfBody defs = go Map.empty
             MIf bs el -> concat [ go fwd b | (_, b) <- bs ] ++ go fwd el
             MCase _ bs -> concat [ go fwd b | (_, b) <- bs ]
             MCall h args
-              | MCtor n t k <- mNode h -> [LCtor n t (Just k) (map mRep args)]
+              | MCtor n t k <- mNode h -> [LCtor n t (Just k) (ctorFieldClasses k args)]
               | Just g <- callee h args -> [LCall g]
               | otherwise -> [LBad "call of something else"]
             MCtor n t k -> [LCtor n t (Just k) []]
@@ -446,7 +446,7 @@ leafCtor cx lay env _n t _k args =
   case Map.lookup t (lCtors lay) of
     Nothing -> bump "ERROR constructor not in layout" >> return (MExpr (lRes lay) (MTuple []))
     Just ct ->
-      flatten cx args $ \leaves ->
+      flattenAs cx (zip args (ctorFieldClasses _k args)) $ \leaves ->
         do  let assigned = Map.fromList (zip (cSlots ct) leaves)
                 refSlots = [ j | (j, c) <- zip [0 :: Int ..] (lAll lay), c == CRef, not (Map.member j assigned), j /= lTag lay ]
                 pool = if identOn then eFill env else []
@@ -471,10 +471,22 @@ filler c =
     _ -> MExpr c (MLit (LInt 0))
 
 
+-- | ITER-b: the class of each field of a constructor application. A struct argument in a field that the key holds as a reference (an
+-- unconstrained variable: `next` of `Yield a next` with a record state) is one reference leaf, as in the cell (the generator boxes it, as
+-- CGen's allocObj takes the key's classes); the matching side binds the field at the pattern's class, a reference. Before, the leaves of
+-- the struct were taken, and the site bound the variable to the first of them.
+ctorFieldClasses :: Key -> [MExpr] -> [Class]
+ctorFieldClasses (Key parts) args
+  | length cs == length args = zipWith (\kc a -> if kc == CRef then CRef else mRep a) cs args
+  | otherwise = map mRep args
+  where cs = [ c | ByClass c <- parts ]
+
+
 -- | the arguments of a constructor as atoms, one per leaf, in order (the arguments are evaluated in order, as in the cell). A struct inside a
 -- struct is a boxed leaf (a reference), as the class of the container says; the expression keeps its own class and the generator adapts it.
-flatten :: Cx -> [MExpr] -> ([MExpr] -> U MExpr) -> U MExpr
-flatten cx args0 k0 = many [ (a, mRep a) | a <- args0 ] k0
+-- ITER-b: the class of each argument is given (ctorFieldClasses).
+flattenAs :: Cx -> [(MExpr, Class)] -> ([MExpr] -> U MExpr) -> U MExpr
+flattenAs cx args0 k0 = many args0 k0
   where
     many [] k = k []
     many ((a, c) : rest) k = one a c (\ls -> many rest (\more -> k (ls ++ more)))
