@@ -92,6 +92,7 @@ executable ficus
         NativeFfi
         Wasm
         WasmReactor
+        HostReactor
         WebHtml
         WasmYield
         WasmYieldO9

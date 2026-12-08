@@ -1,0 +1,372 @@
+/* driver.c -- R4a (runtime/fic_host.h): one scripted host, built twice against a program's reactor unit (ficus-tests/hostrx/run.py):
+ *   -DRX_REF: the WASM reactor unit compiled natively as it is, the driver defining its imports (dom_more synchronous): the reference;
+ *   default:  the native reactor (fic_host_pre.h + fic_host.h + the unit + fic_host_rx.c), the driver as the hook table (dom_more
+ *             asynchronous: -4, then fic_rx_dom_more).
+ * Both print the same log on stdout (the host calls of the program: patches by size and FNV-1a hash, titles, listeners, ports,
+ * navigation, and each command's final result); run.py compares them. Diagnostics on stderr ("rx: ..."): parks, slices, decodes
+ * served by decode_poll inside a call and the longest gap between two decode_poll calls.
+ * Script (one command per line; '#' comments):
+ *   start GIVEN FLAGS HREF        ev HID JSON        pollnext HID JSON (a decode pending during the next command)
+ *   frame    run N (ticks)    send PORTNAME JSON    glob EVENTNAME ID JSON0 || JSON1 (JSON1: the dom_more answer)
+ *   url HREF    req HREF    raf TOKEN TIME    stop
+ *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values) */
+#define _POSIX_C_SOURCE 200809L
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#ifdef RX_REF
+double fic_wasm_start(const char *flags, size_t n, int given);
+double fic_wasm_tick(void);
+double fic_wasm_continue(void);
+double fic_wasm_send(int port, const char *json, size_t n, void **hs, size_t nh);
+const char *fic_wasm_ports(void);
+int fic_wasm_stop(void);
+int fic_wasm_yield_drop(void);
+const char *fic_wasm_error(void);
+int fic_wasm_event_decode(uint32_t hid, const char *json, size_t n);
+const char *fic_wasm_event_misses(void);
+double fic_wasm_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync);
+double fic_wasm_global_event(int32_t token, int32_t id, const char *json, size_t n);
+double fic_wasm_raf(int32_t token, double time);
+double fic_wasm_frame(void);
+double fic_wasm_url_change(void);
+double fic_wasm_url_request(const char *p, size_t n);
+#else
+#include "fic_host.h"
+#endif
+
+#ifdef RX_REF
+static char href[4096] = "http://localhost/";
+#endif
+static struct { char name[32]; int32_t token; } listens[32];
+static int nlisten;
+static int32_t more_id;             /* the glob event whose dom_more answer is more_json (once) */
+static char *more_json;
+static int32_t asked_id = -1;       /* rx: the event of the last dom_more hook */
+static long parks, slices, served, polls;
+static double poll_last, poll_gap;
+static uint32_t poll_hid;           /* pollnext: a decode pending during the next command */
+static char *poll_json;
+static int poll_r, poll_done;
+
+static void lg(const char *fmt, ...) {
+  va_list a;
+  va_start(a, fmt);
+  vprintf(fmt, a);
+  va_end(a);
+  fflush(stdout);
+}
+static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+static uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; while (n--) { h ^= *p++; h *= 16777619u; } return h; }
+
+/* ---- the host calls (WASM imports in RX_REF, hooks otherwise) ---- */
+static void c_patch(const uint8_t *p, size_t n) { lg("patch %zu %08x\n", n, fnv(p, n)); }
+static void c_step(int bits) { lg("step %d\n", bits); }
+static void c_title(const char *p, size_t n) { lg("title %.*s\n", (int)n, p); }
+static void c_listen(int target, const char *name, size_t n, int32_t token) {
+  if (nlisten < 32) { snprintf(listens[nlisten].name, 32, "%.*s", (int)n, name); listens[nlisten++].token = token; }
+  lg("listen %d %.*s %d\n", target, (int)n, name, (int)token);
+}
+static void c_unlisten(int32_t token) { lg("unlisten %d\n", (int)token); }
+static void c_raf(int32_t token) { lg("raf %d\n", (int)token); }
+static void c_raf_cancel(int32_t token) { lg("rafcancel %d\n", (int)token); }
+static void c_call(const char *p, size_t n, int32_t token) { lg("domcall %.*s %d\n", (int)n, p, (int)token); }
+static void c_nav(int op, const char *u, size_t n) { lg("nav %d %.*s\n", op, (int)n, u); }
+static void c_end(int32_t id) { lg("end %d\n", (int)id); }
+static void c_port(int port, const char *j, size_t n, const char *atts) { lg("port %d %.*s%s\n", port, (int)n, j, atts); }
+static void c_host_start(const char *k, size_t kn, const char *r, size_t rn, int32_t t) { lg("hoststart %.*s %.*s %d\n", (int)kn, k, (int)rn, r, (int)t); }
+static void c_host_cancel(int32_t t) { lg("hostcancel %d\n", (int)t); }
+
+#ifdef RX_REF
+void fic_host_dom_patch(const uint8_t *p, size_t n) { c_patch(p, n); }
+void fic_host_dom_step(int bits) { c_step(bits); }
+void fic_host_dom_title(const char *p, size_t n) { c_title(p, n); }
+void fic_host_dom_listen(int target, const char *name, size_t n, int32_t token) { c_listen(target, name, n, token); }
+void fic_host_dom_unlisten(int32_t token) { c_unlisten(token); }
+void fic_host_dom_raf(int32_t token) { c_raf(token); }
+void fic_host_dom_raf_cancel(int32_t token) { c_raf_cancel(token); }
+void fic_host_dom_call(const char *p, size_t n, int32_t token) { c_call(p, n, token); }
+void fic_host_nav(int op, const char *u, size_t n) { c_nav(op, u, n); }
+void fic_host_dom_end(int32_t id) { c_end(id); }
+int32_t fic_host_nav_href(char *buf, size_t cap) { size_t n = strlen(href); if (n <= cap) memcpy(buf, href, n); return (int32_t)n; }
+int32_t fic_host_dom_more(int32_t id, const char *miss, size_t n, char **out) {
+  size_t k;
+  fprintf(stderr, "rx: more %d %.*s\n", (int)id, (int)n, miss);
+  if (id != more_id || more_json == NULL) return -1;
+  k = strlen(more_json);
+  *out = (char *)malloc(k);
+  memcpy(*out, more_json, k);
+  free(more_json); more_json = NULL;
+  return (int32_t)k;
+}
+void fic_host_port_out(int port, const char *p, size_t n, const uint32_t *att, size_t natt) {
+  char b[4096] = "";
+  size_t i;
+  for (i = 0; i < natt && strlen(b) < 4000; i++) snprintf(b + strlen(b), sizeof b - strlen(b), " [%u:%u]", att[3 * i], att[3 * i + 2]);
+  c_port(port, p, n, b);
+}
+void fic_host_start(const char *k, size_t kn, const char *r, size_t rn, int32_t t) { c_host_start(k, kn, r, rn, t); }
+void fic_host_cancel(int32_t t) { c_host_cancel(t); }
+int fic_host_zone(int32_t *offset, char *buf, int cap) { (void)buf; (void)cap; *offset = 0; return 3; }
+#define X_TICK fic_wasm_tick
+#define X_FRAME fic_wasm_frame
+#define X_DECODE fic_wasm_event_decode
+#define X_MISSES fic_wasm_event_misses
+#define X_SEND_EV fic_wasm_event_send
+#define X_GLOBAL fic_wasm_global_event
+#define X_RAF fic_wasm_raf
+#define X_REQ fic_wasm_url_request
+#define X_PORTS fic_wasm_ports
+#define X_ERROR fic_wasm_error
+static double x_start(const char *f, size_t n, int given, const char *h) { snprintf(href, sizeof href, "%s", h); return fic_wasm_start(f, n, given); }
+static double x_send(int port, const char *j, size_t n) { return fic_wasm_send(port, j, n, NULL, 0); }
+static double x_url(const char *h) { snprintf(href, sizeof href, "%s", h); return fic_wasm_url_change(); }
+static int x_stop(void) { fic_wasm_yield_drop(); return fic_wasm_stop(); }
+static double settle(double r) { while (r == -3) { slices++; r = fic_wasm_continue(); } return r; }
+#else
+static void h_patch(void *h, const uint8_t *p, size_t n) { (void)h; c_patch(p, n); }
+static void h_step(void *h, int bits) { (void)h; c_step(bits); }
+static void h_title(void *h, const char *p, size_t n) { (void)h; c_title(p, n); }
+static void h_listen(void *h, int target, const char *name, size_t n, int32_t token) { (void)h; c_listen(target, name, n, token); }
+static void h_unlisten(void *h, int32_t token) { (void)h; c_unlisten(token); }
+static void h_more(void *h, int32_t id, const char *miss, size_t n) {
+  (void)h;
+  fprintf(stderr, "rx: more %d %.*s\n", (int)id, (int)n, miss);
+  asked_id = id;
+}
+static void h_end(void *h, int32_t id) { (void)h; c_end(id); }
+static void h_raf(void *h, int32_t token) { (void)h; c_raf(token); }
+static void h_raf_cancel(void *h, int32_t token) { (void)h; c_raf_cancel(token); }
+static void h_call(void *h, const char *p, size_t n, int32_t token) { (void)h; c_call(p, n, token); }
+static void h_nav(void *h, int op, const char *u, size_t n) { (void)h; c_nav(op, u, n); }
+static void h_port(void *h, int port, const char *j, size_t n, const fic_rx_vec *att, size_t natt) {
+  static char b[65536];
+  size_t i, k, m = 0;
+  (void)h;
+  b[0] = 0;
+  for (i = 0; i < natt; i++) {                 /* the values at their natural width (fic_host.h, fic_rx_vec) */
+    const unsigned char *d = (const unsigned char *)att[i].data;
+    m += (size_t)snprintf(b + m, sizeof b - m, " [%u:%u:", att[i].elem, att[i].len);
+    for (k = 0; k < att[i].len && m < sizeof b - 64; k++) {
+      const char *sep = k ? "," : "";
+      switch (att[i].elem) {
+      case 0: m += (size_t)snprintf(b + m, sizeof b - m, "%s%d", sep, ((const int8_t *)d)[k]); break;
+      case 1: m += (size_t)snprintf(b + m, sizeof b - m, "%s%d", sep, ((const int16_t *)d)[k]); break;
+      case 2: m += (size_t)snprintf(b + m, sizeof b - m, "%s%ld", sep, (long)((const int32_t *)d)[k]); break;
+      case 3: m += (size_t)snprintf(b + m, sizeof b - m, "%s%lld", sep, (long long)((const int64_t *)d)[k]); break;
+      case 4: m += (size_t)snprintf(b + m, sizeof b - m, "%s%u", sep, ((const uint8_t *)d)[k]); break;
+      case 5: m += (size_t)snprintf(b + m, sizeof b - m, "%s%u", sep, ((const uint16_t *)d)[k]); break;
+      case 6: m += (size_t)snprintf(b + m, sizeof b - m, "%s%lu", sep, (unsigned long)((const uint32_t *)d)[k]); break;
+      case 7: m += (size_t)snprintf(b + m, sizeof b - m, "%s%llu", sep, (unsigned long long)((const uint64_t *)d)[k]); break;
+      case 8: m += (size_t)snprintf(b + m, sizeof b - m, "%s%.9g", sep, (double)((const float *)d)[k]); break;
+      default: m += (size_t)snprintf(b + m, sizeof b - m, "%s%.17g", sep, ((const double *)d)[k]); break;
+      }
+    }
+    m += (size_t)snprintf(b + m, sizeof b - m, "]");
+  }
+  c_port(port, j, n, b);
+}
+/* vsend's attachments: "ELEM:V,V,..." parts after the JSON, separated by " | " */
+static double vsend(int port, char *rest) {
+  fic_rx_vec att[16];
+  void *bufs[16];
+  size_t na = 0, i;
+  double r;
+  char *bar = strstr(rest, " | "), *p;
+  if (bar != NULL) *bar = 0;
+  while (bar != NULL && na < 16) {
+    unsigned elem;
+    size_t cap = 16, len = 0, w;
+    unsigned char *d;
+    p = bar + 3;
+    bar = strstr(p, " | ");
+    if (bar != NULL) *bar = 0;
+    elem = (unsigned)strtoul(p, &p, 10);
+    w = FIC_RX_VEC_SIZE(elem);
+    d = (unsigned char *)malloc(cap * w);
+    if (*p == ':') p++;
+    while (*p != 0) {
+      char *e;
+      if (len == cap) { cap *= 2; d = (unsigned char *)realloc(d, cap * w); }
+      switch (elem) {
+      case 0: { int8_t v = (int8_t)strtoll(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 1: { int16_t v = (int16_t)strtoll(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 2: { int32_t v = (int32_t)strtoll(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 3: { int64_t v = (int64_t)strtoll(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 4: { uint8_t v = (uint8_t)strtoull(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 5: { uint16_t v = (uint16_t)strtoull(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 6: { uint32_t v = (uint32_t)strtoull(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 7: { uint64_t v = (uint64_t)strtoull(p, &e, 10); memcpy(d + len * w, &v, w); break; }
+      case 8: { float v = (float)strtod(p, &e); memcpy(d + len * w, &v, w); break; }
+      default: { double v = strtod(p, &e); memcpy(d + len * w, &v, w); break; }
+      }
+      len++;
+      p = e;
+      if (*p == ',') p++;
+      else break;
+    }
+    att[na].elem = elem; att[na].len = (uint32_t)len; att[na].data = d; bufs[na++] = d;
+  }
+  r = fic_rx_send(port, rest, strlen(rest), att, na);
+  for (i = 0; i < na; i++) free(bufs[i]);
+  return r;
+}
+static void h_host_start(void *h, const char *k, size_t kn, const char *r, size_t rn, int32_t t) { (void)h; c_host_start(k, kn, r, rn, t); }
+static void h_host_cancel(void *h, int32_t t) { (void)h; c_host_cancel(t); }
+static void h_watch(void *h, int fd, int ev, int32_t id) { (void)h; fprintf(stderr, "rx: watch fd %d events %d id %d\n", fd, ev, (int)id); }
+static void h_unwatch(void *h, int32_t id) { (void)h; fprintf(stderr, "rx: unwatch %d\n", (int)id); }
+static int in_call;
+static void h_poll(void *h) {                  /* rev 523 item 5: a decode the page waits for, served between two steps */
+  double t = now_ms();
+  (void)h;
+  if (polls++ > 0 && t - poll_last > poll_gap) poll_gap = t - poll_last;
+  poll_last = t;
+  if (poll_json != NULL && !poll_done && in_call) {
+    poll_r = fic_rx_event_decode(poll_hid, poll_json, strlen(poll_json));
+    poll_done = 1;
+    served++;
+  }
+}
+static fic_rx_hooks hooks = { NULL, h_patch, h_step, h_title, h_listen, h_unlisten, h_more, h_end, h_raf, h_raf_cancel, h_call, h_nav,
+                              h_port, h_host_start, h_host_cancel, NULL, h_watch, h_unwatch, h_poll, NULL, NULL, NULL, NULL, NULL, NULL };
+#define X_TICK fic_rx_tick
+#define X_FRAME fic_rx_frame
+#define X_DECODE fic_rx_event_decode
+#define X_MISSES fic_rx_event_misses
+#define X_SEND_EV fic_rx_event_send
+#define X_GLOBAL fic_rx_global_event
+#define X_RAF fic_rx_raf
+#define X_REQ fic_rx_url_request
+#define X_PORTS fic_rx_ports
+#define X_ERROR fic_rx_error
+static double x_start(const char *f, size_t n, int given, const char *h) { return fic_rx_start(&hooks, f, n, given, h, strlen(h)); }
+static double x_send(int port, const char *j, size_t n) { return fic_rx_send(port, j, n, NULL, 0); }
+static double x_url(const char *h) { return fic_rx_url_change(h, strlen(h)); }
+static int x_stop(void) { return fic_rx_stop(); }
+static double settle(double r) {
+  for (;;) {
+    if (r == -3) { slices++; r = fic_rx_continue(); }
+    else if (r == -4) {                        /* the host's answer to dom_more: the scripted snapshot once, then nothing new */
+      int32_t id = asked_id;
+      parks++;
+      if (id == more_id && more_json != NULL) { char *j = more_json; more_json = NULL; r = fic_rx_dom_more(id, j, strlen(j)); free(j); }
+      else r = fic_rx_dom_more(id, NULL, 0);
+    } else return r;
+  }
+}
+#endif
+
+/* a call of a command, with the pending decode of pollnext (rx: served inside by decode_poll; reference: after it, as the WASM shim
+   holds the event until the queued work has ended) and its send */
+static double call_done(double r) {
+#ifndef RX_REF
+  in_call = 0;
+#endif
+  r = settle(r);
+  {                                            /* a timer due now (0, as the WASM shim's setTimeout 0; under FIC_TIME any timer:
+                                                  the programs use finite timer chains) */
+    int guard = 0;
+    while (r == 0 && guard++ < 100000) r = settle(X_TICK());
+  }
+  if (poll_json != NULL) {
+#ifdef RX_REF
+    poll_r = X_DECODE(poll_hid, poll_json, strlen(poll_json));
+#else
+    if (!poll_done) { poll_r = X_DECODE(poll_hid, poll_json, strlen(poll_json)); fprintf(stderr, "rx: pollnext not served in the call\n"); }
+#endif
+    lg("polled %u -> %d\n", poll_hid, poll_r);
+    free(poll_json); poll_json = NULL; poll_done = 0;
+    if (poll_r > 0) r = call_done(X_SEND_EV((uint32_t)poll_r >> 3, NULL, 0, (poll_r & 2) != 0));
+  }
+  return r;
+}
+#ifdef RX_REF
+#define CALL(e) call_done(e)
+#else
+#define CALL(e) (in_call = 1, call_done(e))
+#endif
+
+static void result(const char *what, double r) {
+  if (r == -2) lg("%s -> -2 %s\n", what, X_ERROR());
+  else lg("%s -> %g\n", what, r);
+}
+
+static int port_id(const char *name) {
+  const char *p = X_PORTS(), *q;
+  char key[80];
+  snprintf(key, sizeof key, ",\"%s\",", name);
+  q = strstr(p, key);
+  if (q == NULL) return -1;
+  while (q > p && q[-1] >= '0' && q[-1] <= '9') q--;
+  return atoi(q);
+}
+
+int main(int argc, char **argv) {
+  FILE *f;
+  char line[65536];
+  if (argc < 2 || (f = fopen(argv[1], "r")) == NULL) { fprintf(stderr, "usage: driver SCRIPT\n"); return 2; }
+  while (fgets(line, sizeof line, f) != NULL) {
+    char cmd[32] = "", *rest;
+    size_t n = strlen(line);
+    while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+    if (n == 0 || line[0] == '#') continue;
+    sscanf(line, "%31s", cmd);
+    rest = line + strlen(cmd);
+    while (*rest == ' ') rest++;
+    if (strcmp(cmd, "start") == 0) {
+      int given; char flags[4096], h[4096];
+      if (sscanf(rest, "%d %4095s %4095s", &given, flags, h) != 3) return 2;
+      result("start", CALL(x_start(flags, strlen(flags), given, h)));
+    } else if (strcmp(cmd, "frame") == 0) result("frame", CALL(X_FRAME()));
+    else if (strcmp(cmd, "run") == 0) {
+      int k, i;
+      double r = 0;
+      k = atoi(rest);
+      for (i = 0; i < k && r >= 0; i++) { r = CALL(X_TICK()); result("tick", r); }
+    } else if (strcmp(cmd, "ev") == 0) {
+      unsigned hid; int r; char *j = strchr(rest, ' ');
+      if (j == NULL) return 2;
+      hid = (unsigned)atoi(rest); j++;
+      r = X_DECODE(hid, j, strlen(j));
+      lg("decode %u -> %d\n", hid, r);
+      if (r == -1) lg("misses %s\n", X_MISSES());
+      if (r > 0) result("send", CALL(X_SEND_EV((uint32_t)r >> 3, NULL, 0, (r & 2) != 0)));
+    } else if (strcmp(cmd, "pollnext") == 0) {
+      char *j = strchr(rest, ' ');
+      if (j == NULL) return 2;
+      poll_hid = (uint32_t)atoi(rest); poll_json = strdup(j + 1); poll_done = 0;
+    } else if (strcmp(cmd, "send") == 0) {
+      char name[64]; char *j = strchr(rest, ' ');
+      if (j == NULL || sscanf(rest, "%63s", name) != 1) return 2;
+      j++;
+      result("portsend", CALL(x_send(port_id(name), j, strlen(j))));
+#ifndef RX_REF
+    } else if (strcmp(cmd, "vsend") == 0) {
+      char name[64]; char *j = strchr(rest, ' ');
+      if (j == NULL || sscanf(rest, "%63s", name) != 1) return 2;
+      result("vsend", CALL(vsend(port_id(name), j + 1)));
+#endif
+    } else if (strcmp(cmd, "glob") == 0) {
+      char name[32]; int id, i; int32_t tok = 0; char *j = rest, *bar;
+      if (sscanf(rest, "%31s %d", name, &id) != 2) return 2;
+      j = strchr(j, ' ') + 1; j = strchr(j, ' ') + 1;
+      bar = strstr(j, " || ");
+      if (bar != NULL) { *bar = 0; free(more_json); more_json = strdup(bar + 4); more_id = id; }
+      for (i = nlisten - 1; i >= 0; i--) if (strcmp(listens[i].name, name) == 0) { tok = listens[i].token; break; }
+      result("glob", CALL(X_GLOBAL(tok, id, j, strlen(j))));
+    } else if (strcmp(cmd, "url") == 0) result("url", CALL(x_url(rest)));
+    else if (strcmp(cmd, "req") == 0) result("req", CALL(X_REQ(rest, strlen(rest))));
+    else if (strcmp(cmd, "raf") == 0) {
+      int tok; double t;
+      if (sscanf(rest, "%d %lf", &tok, &t) != 2) return 2;
+      result("raf", CALL(X_RAF(tok, t)));
+    } else if (strcmp(cmd, "stop") == 0) lg("stop -> %d\n", x_stop());
+    else { fprintf(stderr, "unknown command %s\n", cmd); return 2; }
+  }
+  fprintf(stderr, "rx: parks %ld slices %ld served %ld polls %ld maxgap_us %.0f\n", parks, slices, served, polls, poll_gap * 1000);
+  return 0;
+}

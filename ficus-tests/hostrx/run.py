@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""R4a (runtime/fic_host.h): the native reactor of the GUI host against the WASM reactor's own C.
+
+A case is a module src/NAME.elm of this project with a driver script src/NAME.txt (ficus-tests/hostrx/driver.c documents it).
+`make --output=NAME.mjs` (needs WASI_SDK_PATH) leaves the reactor unit NAME.mjs.reactor.c and the program's C in elm-stuff; both
+are compiled natively with gcc, ASan+UBSan, FIC_STATS:
+  - reference: the unit as it is, the driver defining its WASM imports (dom_more synchronous, as the shim);
+  - native: runtime/fic_host_pre.h + fic_host.h + the unit + runtime/fic_host_rx.c, the driver as the hook table (dom_more
+    asynchronous: -4 and fic_rx_dom_more; decode_poll serves a pending decode inside a long call).
+RxEvents: both logs must be equal (the `end N` lines as a set: the native park adds an outer call, which moves the sweep), with the
+budget off, FIC_WASM_YIELD_STEPS=7 and =1; the native run parks 4 times and serves the pending decode inside the call; both runs
+end with live 0 and no sanitizer report. RxApp (R6, native only): the titles (the program's Url.toString of each location) equal
+node's URL resolution of the start href, pushUrl and replaceUrl references, the popstate href and the link. RxVec (item 4, native
+only): ficus-tests/wasmports/w3's W3Vec echoes vectors of every kind sent with attachments; its output equals expected/RxVec.txt.
+Usage: run.py --elm BIN [--elm-home DIR] [-v]. Prints one line per check and `hostrx: N cases, F failed`."""
+import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+RUNTIME = os.path.join(REPO, "runtime")
+DRIVER = os.path.join(HERE, "driver.c")
+CFLAGS = ["-std=c99", "-ffp-contract=off", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined",
+          "-DFIC_STATS"]
+CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+APP_REFS = ["/a/b?x=1", "c/./d/../e", "../f#frag", "?only=q"]
+APP_START = "http://app.localhost/start/page?q=1#h"
+APP_LATER = ["http://app.localhost/a/c/e", "http://app.localhost/link/x"]
+
+
+def sh(args, env=None, cwd=None):
+    return subprocess.run(args, env=env, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def build(elm, home, work, name, ext=".elm", kinds=("ref", "rx")):
+    env = dict(os.environ)
+    if home:
+        env["ELM_HOME"] = home
+    r = sh(CAP + [elm, "make", "src/%s%s" % (name, ext), "--output=out/%s.mjs" % name], env=env, cwd=work)
+    if r.returncode != 0:
+        return None, "make failed: " + (r.stdout + r.stderr)[-400:]
+    nat = os.path.join(work, "elm-stuff", "ficus-native")
+    unit = os.path.join(nat, name + ".mjs.reactor.c")
+    rx = os.path.join(nat, name + ".rx.c")
+    with open(rx, "w") as f:
+        f.write('#include "fic_host_pre.h"\n#include "fic_host.h"\n#include "%s.mjs.reactor.c"\n#include "fic_host_rx.c"\n' % name)
+    exes = {}
+    for kind, src, extra in (("ref", unit, ["-Wno-attributes", "-DRX_REF"]), ("rx", rx, ["-I" + RUNTIME])):
+        if kind not in kinds:
+            continue
+        obj = os.path.join(nat, "%s.%s.o" % (name, kind))
+        exe = os.path.join(nat, "%s.%s" % (name, kind))
+        r = sh(["gcc"] + CFLAGS + extra + ["-c", src, "-o", obj])
+        if r.returncode == 0:
+            r = sh(["gcc"] + CFLAGS + extra + [DRIVER, obj, "-o", exe, "-lm"])
+        if r.returncode != 0:
+            return None, "%s compile failed: %s" % (kind, r.stderr[-600:])
+        exes[kind] = exe
+    return exes, None
+
+
+def run(exe, script, steps):
+    env = dict(os.environ, FIC_TIME="0")
+    env.pop("FIC_WASM_YIELD_STEPS", None)
+    if steps:
+        env["FIC_WASM_YIELD_STEPS"] = steps
+    r = sh(CAP + [exe, script], env=env)
+    return r.returncode, r.stdout, r.stderr
+
+
+def clean(rc, err):
+    """problems of a run: exit code, sanitizer reports, objects alive"""
+    bad = []
+    if rc != 0:
+        bad.append("exit %d" % rc)
+    if "AddressSanitizer" in err or "runtime error" in err or "LeakSanitizer" in err:
+        bad.append("sanitizer report")
+    m = re.search(r"FIC_STATS: .*?live (\d+)", err)
+    if m is None or m.group(1) != "0":
+        bad.append("live %s" % (m.group(1) if m else "?"))
+    return bad
+
+
+def split_ends(log):
+    lines = log.splitlines()
+    return [l for l in lines if not l.startswith("end ")], sorted(l for l in lines if l.startswith("end "))
+
+
+def rx_stats(err):
+    m = re.search(r"rx: parks (\d+) slices (\d+) served (\d+) polls (\d+) maxgap_us (\d+)", err)
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True)
+    ap.add_argument("--elm-home")
+    ap.add_argument("-v", action="store_true")
+    a = ap.parse_args()
+    if not os.environ.get("WASI_SDK_PATH"):
+        print("hostrx: SKIP (WASI_SDK_PATH is not set)")
+        return 0
+    work = tempfile.mkdtemp(prefix="hostrx-")
+    cases = failed = 0
+    try:
+        shutil.copy(os.path.join(HERE, "elm.json"), work)
+        shutil.copytree(os.path.join(HERE, "src"), os.path.join(work, "src"))
+        # RxEvents: reference against native, three budgets
+        exes, why = build(a.elm, a.elm_home, work, "RxEvents")
+        script = os.path.join(HERE, "src", "RxEvents.txt")
+        for steps in ("", "7", "1"):
+            cases += 1
+            name = "RxEvents steps=%s" % (steps or "default")
+            if exes is None:
+                failed += 1; print("FAIL %s: %s" % (name, why)); continue
+            rc1, out1, err1 = run(exes["ref"], script, steps)
+            rc2, out2, err2 = run(exes["rx"], script, steps)
+            bad = ["reference: " + b for b in clean(rc1, err1)] + ["native: " + b for b in clean(rc2, err2)]
+            if split_ends(out1) != split_ends(out2):
+                bad.append("logs differ")
+            st = rx_stats(err2)
+            if st is None or st[0] != 4 or st[2] != 1 or "not served" in err2:
+                bad.append("native stats %s (want 4 parks, 1 decode served in the call)" % (st,))
+            if out1.count("\nport ") < 10:
+                bad.append("too few port messages")
+            if bad:
+                failed += 1
+                print("FAIL %s: %s" % (name, "; ".join(bad)))
+                if a.v:
+                    print("\n".join(list(difflib.unified_diff(out1.splitlines(), out2.splitlines(), "reference", "native", lineterm=""))[:40]))
+            else:
+                print("ok %s (parks %d, slices %d, decode_poll gap max %d us)" % (name, st[0], st[1], st[4]))
+        # RxApp: R6, native only, against node's URL
+        cases += 1
+        exes, why = build(a.elm, a.elm_home, work, "RxApp", ".elm", ("rx",))
+        if exes is None:
+            failed += 1; print("FAIL RxApp: %s" % why)
+        else:
+            js = "let b=%s;const o=[b];for(const r of %s){b=new URL(r,b).href;o.push(b)}console.log(JSON.stringify(o.concat(%s)))" % (
+                json.dumps(APP_START), json.dumps(APP_REFS), json.dumps(APP_LATER))
+            want = json.loads(sh(["node", "-e", js]).stdout)
+            rc, out, err = run(exes["rx"], os.path.join(HERE, "src", "RxApp.txt"), "")
+            titles = [l[6:] for l in out.splitlines() if l.startswith("title ")]
+            bad = clean(rc, err)
+            if titles != want:
+                bad.append("titles %s, want %s" % (titles, want))
+            if bad:
+                failed += 1; print("FAIL RxApp: %s" % "; ".join(bad))
+            else:
+                print("ok RxApp (%d locations)" % len(titles))
+        # RxVec: W3 attachments natively (item 4), on wasm-ports' W3Vec (an echo of every incoming vector port)
+        cases += 1
+        vwork = os.path.join(work, "w3")
+        shutil.copytree(os.path.join(REPO, "ficus-tests", "wasmports", "w3"), vwork, ignore=shutil.ignore_patterns("elm-stuff", "out"))
+        exes, why = build(a.elm, a.elm_home, vwork, "W3Vec", ".fic", ("rx",))
+        if exes is None:
+            failed += 1; print("FAIL RxVec: %s" % why)
+        else:
+            rc, out, err = run(exes["rx"], os.path.join(HERE, "src", "RxVec.txt"), "")
+            with open(os.path.join(HERE, "expected", "RxVec.txt")) as f:
+                want = f.read()
+            bad = clean(rc, err)
+            if out != want:
+                bad.append("output differs from expected/RxVec.txt")
+                if a.v:
+                    print("\n".join(difflib.unified_diff(want.splitlines(), out.splitlines(), "expected", "native", lineterm="")))
+            if bad:
+                failed += 1; print("FAIL RxVec: %s" % "; ".join(bad))
+            else:
+                print("ok RxVec (%d port messages)" % out.count("\nport "))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    print("hostrx: %d cases, %d failed" % (cases, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
