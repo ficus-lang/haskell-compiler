@@ -16,7 +16,8 @@ give the types.
 reading 10 of 50 two-millisecond Vectors from a lazy list ran 4.5 times faster than computing all 50 (C). Avoid it for cheap elements
 read once: a lazy stream of Ints took 4 times as long as a loop on C, 7 times on WASM and 60 times on JavaScript; there a plain function
 `() -> a`, a loop or a Vector is better. Do not hold a stream's head: a stream defined at top level is kept for the whole run (a million
-elements: 48 MB instead of 2 MB on C); build it inside a function. The figures are in the guide, section 5.6.
+elements: 48 MB instead of 2 MB on C); build it inside a function. On JavaScript, a stream passed into a loop is kept; create it inside the loop.
+The figures are in the guide, section 5.6.
 
 @docs Lazy, makeLazy, lazyValue
 

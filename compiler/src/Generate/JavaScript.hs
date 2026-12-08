@@ -45,8 +45,9 @@ type Mains = Map.Map ModuleName.Canonical Opt.Main
 
 
 generate :: Mode.Mode -> Opt.GlobalGraph -> Mains -> B.Builder
-generate mode (Opt.GlobalGraph graph _) mains =
+generate givenMode (Opt.GlobalGraph graph _) mains =
   let
+    mode = if usesLazy graph then Mode.withTailLocals givenMode else givenMode
     state = Map.foldrWithKey (addMain mode graph) emptyState mains
   in
   "(function(scope){\n'use strict';"
@@ -55,6 +56,17 @@ generate mode (Opt.GlobalGraph graph _) mains =
   <> stateToBuilder state
   <> toMainExports mode mains
   <> "}(this));"
+
+
+-- Ficus LAZY-doc (packages request 20): the program has the `Lazy` overlay (its marker constructor, as in jsKernelOf)
+usesLazy :: Graph -> Bool
+usesLazy graph =
+  or [ True
+     | (Opt.Global (ModuleName.Canonical p h) n) <- Map.keys graph
+     , Just o <- [JsO.overlayOf (Pkg.toChars p) (Module.toChars h)]
+     , JsO.joRuntimeId o == "fic_lazy.js"
+     , JsO.joMarker o == Just (N.toChars n)
+     ]
 
 
 addMain :: Mode.Mode -> Graph -> ModuleName.Canonical -> Opt.Main -> State -> State

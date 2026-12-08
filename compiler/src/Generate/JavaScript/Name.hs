@@ -14,6 +14,7 @@ module Generate.JavaScript.Name
   , makeA
   , makeLabel
   , makeTemp
+  , makeParam
   , dollar
   )
   where
@@ -112,6 +113,12 @@ makeLabel name index =
 makeTemp :: N.Name -> Name
 makeTemp name =
   Name ("$temp$" <> N.toBuilder name)
+
+
+-- Ficus LAZY-doc: the parameter of a tail-call loop that runs on locals (Expression.generateTailDef)
+makeParam :: N.Name -> Name
+makeParam name =
+  Name ("$param$" <> N.toBuilder name)
 
 
 dollar :: Name

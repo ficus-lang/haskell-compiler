@@ -1,5 +1,10 @@
+{-# LANGUAGE PatternSynonyms #-}
 module Generate.Mode
-  ( Mode(..)
+  ( Mode
+  , pattern Dev
+  , pattern Prod
+  , tailLocals
+  , withTailLocals
   , isDebug
   , ShortFieldNames
   , shortenFieldNames
@@ -21,9 +26,38 @@ import qualified Generate.JavaScript.Name as JsName
 -- MODE
 
 
+-- Ficus LAZY-doc (packages request 20): the second field says that tail-call loops run on locals and clear their parameters (a program
+-- that uses `Lazy`, JavaScript.generate). `Dev` and `Prod` are Elm's two modes as before, so their users do not see the field.
 data Mode
-  = Dev (Maybe Extract.Types)
-  | Prod ShortFieldNames
+  = DevMode (Maybe Extract.Types) Bool
+  | ProdMode ShortFieldNames Bool
+
+
+pattern Dev :: Maybe Extract.Types -> Mode
+pattern Dev types <- DevMode types _
+  where Dev types = DevMode types False
+
+
+pattern Prod :: ShortFieldNames -> Mode
+pattern Prod fields <- ProdMode fields _
+  where Prod fields = ProdMode fields False
+
+
+{-# COMPLETE Dev, Prod #-}
+
+
+tailLocals :: Mode -> Bool
+tailLocals mode =
+  case mode of
+    DevMode  _ flag -> flag
+    ProdMode _ flag -> flag
+
+
+withTailLocals :: Mode -> Mode
+withTailLocals mode =
+  case mode of
+    DevMode  types  _ -> DevMode types True
+    ProdMode fields _ -> ProdMode fields True
 
 
 isDebug :: Mode -> Bool

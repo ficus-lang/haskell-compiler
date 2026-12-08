@@ -135,10 +135,11 @@ Use `Lazy` for values that are costly to compute (milliseconds) and may go unuse
 two-millisecond Vectors from a lazy list ran 4.5 times faster than computing all 50 (C). Avoid it for cheap elements read once:
 a lazy stream of Ints took 4 times as long as a loop on C, 7 times on WASM and 60 times on JavaScript; there a plain function
 `() -> a`, a loop or a Vector is better. Do not hold a stream's head: a stream defined at top level is kept for the whole run (a
-million elements: 48 MB instead of 2 MB on C); build it inside a function.
+million elements: 48 MB instead of 2 MB on C); build it inside a function. On JavaScript, a stream passed into a loop is kept; create it inside the loop.
 
 Measured on an AMD Ryzen 7 7840HS, gcc -O2, WASM under wasmtime 29, JavaScript under node 21.5 (dev build, without `--optimize`).
-Each figure is the median of 5 whole-process runs, with process start; memory is peak resident size.
+Each figure is the median of 5 whole-process runs, with process start; memory is peak resident size. The JavaScript figures
+were measured before tail-call loops of programs with `Lazy` were changed to free the cells they have passed.
 
 | sum of 10^6 Fibonacci terms (modulo a prime) | C | WASM | JavaScript |
 |---|---|---|---|
