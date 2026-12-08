@@ -1,0 +1,86 @@
+module Sugar exposing (main)
+
+{-| ITER-a: `a .. b`. elm/Sugar.elm is the same program with `Iter.range a b` written out (expected/Sugar.out comes from it).
+No `import Iter` is needed for the operator itself.
+-}
+
+import Iter
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+type alias Span =
+    { lo : Int, hi : Int }
+
+
+span : Span
+span =
+    { lo = 4, hi = 6 }
+
+
+upTo : Int -> List Int
+upTo n =
+    0 .. n - 1 |> Iter.toList
+
+
+tight : Int -> Int -> List Int
+tight a b =
+    a..b |> Iter.toList
+
+
+results : List ()
+results =
+    [ show "spaces" (Iter.toList (1 .. 5))
+    , show "no spaces" (Iter.toList (1..5))
+    , show "pipe" (1 .. 5 |> Iter.map (\n -> n * 10) |> Iter.toList)
+    , show "binds looser than minus" (upTo 4)
+    , show "variables" (tight 2 4)
+    , show "number then name"
+        (let
+            n =
+                3
+         in
+         Iter.toList (1..n)
+        )
+    , show "fields" (Iter.toList (span.lo..span.hi))
+    , show "record and parens" (Iter.toList ({ span | hi = 8 }.hi..(2 * 5)))
+    , show "negative" ( Iter.toList (-2 .. 1), Iter.toList (-3 .. -1) )
+    , show "empty and reversed" ( Iter.toList (1 .. 0), Iter.toList (5..1) )
+    , show "float" (Iter.toList (1.5 .. 4))
+    , show "float no spaces" (Iter.toList (0.5..2.5))
+    , show "hex and underscore" ( Iter.toList (0xA..0xC), Iter.toList (1_000..1_002), Iter.toList (0b10..4) )
+    , show "zero" (Iter.toList (0..2))
+    , show "argument in parens" (Iter.length (1..1000))
+    , show "list of ranges" (List.map Iter.sum [ (1..3), (4 .. 6) ])
+    , show "list of folded" [ Iter.sum (1..3), Iter.sum (1..4) ]
+    , show "tuple" (Iter.toList (Iter.zip (1..3) (7..9)))
+    , show "next line"
+        (Iter.toList
+            (1
+                .. 3
+            )
+        )
+    , show "two lines"
+        (1 ..
+            List.length [ (), () ]
+            |> Iter.toList
+        )
+    , show "nested" (Iter.toList (Iter.concatMap (\i -> i..3) (1..3)))
+    , show "sum" (Iter.sum (1..100))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

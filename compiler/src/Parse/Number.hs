@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, UnboxedTuples, UnliftedDatatypes #-}
+{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, PatternGuards, UnboxedTuples, UnliftedDatatypes #-}
 module Parse.Number
   ( Number(..)
   , number
@@ -18,6 +18,7 @@ import GHC.Word (Word8(..))
 import qualified AST.Prim.Variable as Var
 import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.NumberUnderscore as NU
+import qualified Parse.RangeSugar as RangeSugar
 import qualified Elm.Float as EF
 import Parse.Primitives (Parser, Cursor, ltAddr, notLtAddr, slide)
 import qualified Parse.Primitives as P
@@ -53,6 +54,14 @@ number toExpectation toError =
 
           underscoreAt p = ltAddr p end && isUnderscore (indexWord8OffAddr# p 0#)
 
+          -- Ficcus (ITER-a): `1..n` in a `.fic` module: the number ends before the two dots (`p` is at the first one)
+          dotsAfter p = ltAddr (plusAddr# p 1#) end && isTrue# (eqWord8# (indexWord8OffAddr# (plusAddr# p 1#) 0#) 0x2E#Word8 {-.-})
+          intBeforeDots n value otherwise_ =
+            do  active <- RangeSugar.isActive
+                if active
+                  then P.cok (Int value) (P.State (plusAddr# pos n) end indent (slide cur (wordToWord64# (int2Word# n))))
+                  else otherwise_
+
           -- Ficus (track E5): the scanner stopped at an underscore: read the literal again with underscores allowed
           underscored =
             case NU.rescan pos (I# (minusAddr# end pos)) of
@@ -67,8 +76,14 @@ number toExpectation toError =
                     P.cok (Float float) (P.State np end indent newCur)
 
               NU.Err (I# n) bad ->
-                do  let !newCur = slide cur (wordToWord64# (int2Word# n))
-                    P.cerr newCur (toError bad)
+                let
+                  problem =
+                    do  let !newCur = slide cur (wordToWord64# (int2Word# n))
+                        P.cerr newCur (toError bad)
+                in
+                case bad of
+                  E.NumberDot value | dotsAfter (plusAddr# pos n) -> intBeforeDots n value problem
+                  _ -> problem
 
           -- Ficus (track E4): a binary literal, `0b1010`; the scanner above does not know it
           binaryStart =
@@ -84,6 +99,7 @@ number toExpectation toError =
             case outcome of
               Err newPos problem
                 | underscoreAt newPos -> ficus (errAt newPos problem)
+                | E.NumberDot value <- problem, dotsAfter newPos -> intBeforeDots (minusAddr# newPos pos) value (errAt newPos problem)
                 | otherwise -> errAt newPos problem
 
               OkInt newPos n ->

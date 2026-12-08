@@ -208,6 +208,7 @@ executable ficus
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector
+        Canonicalize.RangeSugar
         Canonicalize.Environment.Foreign
         Canonicalize.Environment.Local
         Canonicalize.Expression
@@ -223,6 +224,7 @@ executable ficus
         Ficus.Flags
         Ficus.BackendMark
         Ficus.ElmStrict
+        Ficus.IterOverlay
         Ficus.ParserCompat
         Ficus.CorePackages
         Ficus.Manifest
@@ -362,6 +364,8 @@ executable ficus
         Parse.Keyword
         Parse.Members
         Parse.ElmStrict
+        Parse.RangeImport
+        Parse.RangeSugar
         Parse.Keyword_TH
         Parse.Module
         Parse.Number

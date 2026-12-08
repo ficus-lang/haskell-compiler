@@ -288,6 +288,7 @@ data List
   | ListOpen Cursor
   | ListExpr Expr Cursor
   | ListEnd Cursor
+  | ListRange Cursor      -- Ficcus (ITER-a): `[a .. b]`
   --
   | ListIndentOpen Cursor
   | ListIndentEnd Cursor
@@ -4759,6 +4760,27 @@ toListReport source context list startCur =
   case list of
     ListSpace space cur ->
       toSpaceReport source space cur
+
+    ListRange cur ->
+      let
+        surroundings = A.Region startCur cur
+        region = toRegion cur
+      in
+      Report.Report "RANGE IN A LIST" region [] $
+        Code.toSnippet source surroundings (Just region)
+          (
+            D.reflow $
+              "I found a range inside square brackets. `a .. b` is an iterator, not a list:"
+          ,
+            D.stack
+              [ D.reflow "For a list, write one of these:"
+              , D.indent 4 $ D.vcat
+                  [ D.dullyellow "List.range a b"
+                  , D.dullyellow "Iter.toList (a .. b)" <> "     -- with `import Iter`, any numeric type"
+                  ]
+              , D.toSimpleNote "For a list that holds ranges, put each one in parentheses: [ (a .. b) ]"
+              ]
+          )
 
     ListOpen cur ->
       let

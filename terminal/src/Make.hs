@@ -45,6 +45,7 @@ import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Concurrent as Conc
 import qualified Ficus.Mono.Lazy as Lazy
+import qualified Ficus.IterOverlay as IterOverlay
 import qualified Ficus.Mono.FileSystem as FsOverlay
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.JsOverlay as JsO
@@ -578,6 +579,10 @@ writeOverlay root =
       -- H21b: the sorts of the List module are written on the Vector, unless the project has a module `Vector` of its own (which wins
       -- over the overlay's: the overlay must not import it); then the list variant is written
       own <- hasOwnVector root jsonText
+      -- ITER-a: Step and Iter (Ficus.IterOverlay); Iter's Vector conversions only with the overlay's Vector
+      writeFile (dir FP.</> IterOverlay.stepFileName) IterOverlay.stepSource
+      writeFile (dir FP.</> IterOverlay.iterFileName) (if own then IterOverlay.iterNoVectorSource else IterOverlay.iterSource)
+      writeFile (dir FP.</> IterOverlay.iterNoVectorFileName) IterOverlay.iterNoVectorSource
       let sortFile = dir FP.</> Overlay.sortFileName
       writeFile sortFile (if own then Overlay.sortListSource else Overlay.sortSource)
       writeFile (dir FP.</> "FicOverlaySort.list.txt") Overlay.sortListSource      -- read instead by Build.sortOverlaySource when a package exposes a `Vector`
@@ -595,7 +600,13 @@ writeJsOverlays root =
       jsonText <- if hasJson then readFileStrict (R.elm_json root) else return ""
       let fsText = FsOverlay.fileSystemSource ("\"elm/bytes\"" `List.isInfixOf` jsonText) ("\"elm/time\"" `List.isInfixOf` jsonText)
       let conText = Stdin.consoleSource ("\"elm/bytes\"" `List.isInfixOf` jsonText)     -- IO-c
-          srcOf o = case JsO.joModule o of { "FileSystem" -> o { JsO.joSource = fsText }; "Console" -> o { JsO.joSource = conText }; _ -> o }
+      own <- hasOwnVector root jsonText     -- ITER-a
+      writeFile (dir FP.</> IterOverlay.iterNoVectorFileName) IterOverlay.iterNoVectorSource
+      let srcOf o = case JsO.joModule o of
+            "FileSystem" -> o { JsO.joSource = fsText }
+            "Console" -> o { JsO.joSource = conText }
+            "Iter" | own -> o { JsO.joSource = IterOverlay.iterNoVectorSource }
+            _ -> o
       mapM_ (\o -> writeIfChanged dir (srcOf o)) JsO.jsOverlays     -- IO-d
       Flags.setExtraSrcDir (Just dir)
       return []
