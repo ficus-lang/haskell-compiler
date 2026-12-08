@@ -674,11 +674,29 @@ generateDef mode def =
 
 generateTailDef :: Mode.Mode -> N.Name -> [N.Name] -> Opt.Expr -> Code
 generateTailDef mode name argNames body =
-  generateFunction (map JsName.fromLocal argNames) $ JsBlock $
-    [ JS.Labelled (JsName.fromLocal name) $
+  let
+    loop =
+      JS.Labelled (JsName.fromLocal name) $
         JS.While (JS.Bool True) $
           codeToStmt $ generate mode body
-    ]
+
+    -- Ficus LAZY-doc (packages request 20), in programs that use `Lazy` only: under V8's on-stack replacement a parameter's stack slot
+    -- can keep the value it had when the optimized loop was entered, and with it every cell of a lazy stream forced after that one. So
+    -- the loop runs on locals and the parameters are cleared first. Only when one JavaScript function has all the parameters (F2 to F9,
+    -- or one): above that they are curried closures, and clearing an outer one would break a partial application that is used twice.
+    onLocals =
+      Mode.tailLocals mode && (length argNames == 1 || IntMap.member (length argNames) funcHelpers)
+
+    toLocal argName =
+      [ JS.Var (JsName.fromLocal argName) (JS.Ref (JsName.makeParam argName))
+      , JS.ExprStmt $ JS.Assign (JS.LRef (JsName.makeParam argName)) JS.Null
+      ]
+  in
+  if onLocals then
+    generateFunction (map JsName.makeParam argNames) $ JsBlock $
+      concatMap toLocal argNames ++ [ loop ]
+  else
+    generateFunction (map JsName.fromLocal argNames) $ JsBlock [ loop ]
 
 
 
