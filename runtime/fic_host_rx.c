@@ -1,0 +1,684 @@
+/* fic_host_rx.c -- R4a: the end of a native reactor unit (runtime/fic_host.h, runtime/fic_host_pre.h): the WASM imports defined by
+ * the host's hooks, and the exports fic_rx_* over the reactor's fic_wasm_* (gui-host docs/GUI-D-DESIGN.md section 1).
+ *
+ * Async dom_more (park and rerun). A Browser.Events decoder runs in the manager's onSelfMsg (Ficus.Mono.BrowserFx: decodeEvent is
+ * runtime/fic_browser.h fic_bx_decode), which is pure. In WASM a miss asks the page synchronously (dom_more) and decodes again. Here
+ * the miss is recorded and answered "nothing new" at once, so the decoders of that onSelfMsg finish on the snapshot they have and
+ * all their misses are collected (one round trip for every subscription of the event). When the receive returns, its result (a task
+ * not yet run) is dropped, the mail goes back to the front of the manager's mailbox, the manager waits at the head of the run queue,
+ * the drain stops (fic_rx_yield_go), the dom_more hook gets the misses and the call returns -4. fic_rx_dom_more grows the live
+ * event's snapshot (fic_bx_lv[k].cur, as the WASM path does) and resumes the drain: the receive runs again from the start, so the
+ * value equals Elm's single run. While parked nothing else may step (the host holds its calls): Elm's order is the WASM order. A
+ * "nothing new" answer (or 64 rounds) lets that event's decoders fail on their misses, as WASM's -1 does.
+ *
+ * Sync decodes during a slice (rev 523 item 5): the drain's budget check calls the decode_poll hook at every step.
+ * Watches: the fds of runtime/fic_loop.h (fic_loop_watch) are reported to the host after every call; fic_post's wake fd is id 0.
+ * R6: the location is the start href; nav_href answers from it; pushUrl and replaceUrl resolve against it. */
+#undef fic_wasm_yield_go
+#undef FIC_RXG_
+#undef FIC_RXG_void
+#undef fic_sched_receive
+#undef FIC_RXR_fic_proc
+#undef FIC_RXR_p
+#undef fic_wasm_out
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+static fic_rx_hooks fic_rx_k;                   /* the host's hooks (a copy) */
+#define FIC_RX_HOOK(name, args) do { if (fic_rx_k.name != NULL) fic_rx_k.name args; } while (0)
+
+/* ---- R6: the location ---- */
+
+static char *fic_rx_href;
+static size_t fic_rx_href_n;
+
+static void fic_rx_href_set(const char *p, size_t n) {
+  char *q = (char *)malloc(n + 1);
+  if (q == NULL) abort();
+  memcpy(q, p, n); q[n] = 0;
+  free(fic_rx_href); fic_rx_href = q; fic_rx_href_n = n;
+}
+
+typedef struct { const char *s; size_t n; int has; } fic_rx_part;
+typedef struct { fic_rx_part scheme, auth, path, query, frag; } fic_rx_url;
+
+/* RFC 3986 appendix B */
+static void fic_rx_url_parse(const char *u, size_t n, fic_rx_url *r) {
+  size_t i = 0, j;
+  memset(r, 0, sizeof *r);
+  for (j = 0; j < n && u[j] != ':' && u[j] != '/' && u[j] != '?' && u[j] != '#'; j++) {}
+  if (j > 0 && j < n && u[j] == ':' && isalpha((unsigned char)u[0])) {
+    size_t k;
+    for (k = 1; k < j && (isalnum((unsigned char)u[k]) || u[k] == '+' || u[k] == '-' || u[k] == '.'); k++) {}
+    if (k == j) { r->scheme.s = u; r->scheme.n = j; r->scheme.has = 1; i = j + 1; }
+  }
+  if (i + 1 < n && u[i] == '/' && u[i + 1] == '/') {
+    for (j = i + 2; j < n && u[j] != '/' && u[j] != '?' && u[j] != '#'; j++) {}
+    r->auth.s = u + i + 2; r->auth.n = j - i - 2; r->auth.has = 1; i = j;
+  }
+  for (j = i; j < n && u[j] != '?' && u[j] != '#'; j++) {}
+  r->path.s = u + i; r->path.n = j - i; r->path.has = 1; i = j;
+  if (i < n && u[i] == '?') {
+    for (j = i + 1; j < n && u[j] != '#'; j++) {}
+    r->query.s = u + i + 1; r->query.n = j - i - 1; r->query.has = 1; i = j;
+  }
+  if (i < n && u[i] == '#') { r->frag.s = u + i + 1; r->frag.n = n - i - 1; r->frag.has = 1; }
+}
+
+/* RFC 3986 5.2.4: the path p (n bytes) without its "." and ".." segments, appended to out */
+static void fic_rx_dots(fic_sb *out, const char *p, size_t n) {
+  char *in = (char *)malloc(n + 1), *o = (char *)malloc(n + 1);
+  size_t a = 0, on = 0;
+  if (in == NULL || o == NULL) abort();
+  memcpy(in, p, n);
+  while (a < n) {
+    size_t rest = n - a;
+    if (rest >= 3 && memcmp(in + a, "../", 3) == 0) a += 3;
+    else if (rest >= 2 && memcmp(in + a, "./", 2) == 0) a += 2;
+    else if (rest >= 3 && memcmp(in + a, "/./", 3) == 0) a += 2;
+    else if (rest == 2 && memcmp(in + a, "/.", 2) == 0) { a += 1; in[a] = '/'; }
+    else if (rest >= 4 && memcmp(in + a, "/../", 4) == 0) { a += 3; while (on > 0 && o[on - 1] != '/') on--; if (on > 0) on--; }
+    else if (rest == 3 && memcmp(in + a, "/..", 3) == 0) { a += 2; in[a] = '/'; while (on > 0 && o[on - 1] != '/') on--; if (on > 0) on--; }
+    else if ((rest == 1 && in[a] == '.') || (rest == 2 && memcmp(in + a, "..", 2) == 0)) a = n;
+    else {
+      if (in[a] == '/') o[on++] = in[a++];
+      while (a < n && in[a] != '/') o[on++] = in[a++];
+    }
+  }
+  fic_sb_putn(out, o, (int64_t)on);
+  free(in); free(o);
+}
+
+static int fic_rx_special(const fic_rx_part *s) {         /* the URL standard's special schemes: an empty path is "/" */
+  static const char *const names[] = { "http", "https", "ws", "wss", "ftp", "file" };
+  size_t i, k;
+  for (i = 0; i < sizeof names / sizeof names[0]; i++) {
+    if (strlen(names[i]) != s->n) continue;
+    for (k = 0; k < s->n && tolower((unsigned char)s->s[k]) == names[i][k]; k++) {}
+    if (k == s->n) return 1;
+  }
+  return 0;
+}
+
+/* pushUrl, replaceUrl: the location becomes the reference u (n bytes) resolved against it (RFC 3986 5.2.2) */
+static void fic_rx_href_go(const char *u, size_t n) {
+  fic_rx_url b, r;
+  const fic_rx_part *scheme, *auth, *query;
+  fic_sb t, path;
+  fic_rx_url_parse(fic_rx_href, fic_rx_href_n, &b);
+  fic_rx_url_parse(u, n, &r);
+  fic_sb_init(&t); fic_sb_init(&path);
+  if (r.scheme.has) { scheme = &r.scheme; auth = &r.auth; fic_rx_dots(&path, r.path.s, r.path.n); query = &r.query; }
+  else {
+    scheme = &b.scheme;
+    if (r.auth.has) { auth = &r.auth; fic_rx_dots(&path, r.path.s, r.path.n); query = &r.query; }
+    else {
+      auth = &b.auth;
+      if (r.path.n == 0) { fic_sb_putn(&path, b.path.s, (int64_t)b.path.n); query = r.query.has ? &r.query : &b.query; }
+      else {
+        if (r.path.s[0] == '/') fic_rx_dots(&path, r.path.s, r.path.n);
+        else {                                             /* 5.2.3: merge */
+          fic_sb m;
+          size_t keep = b.path.n;
+          fic_sb_init(&m);
+          if (b.auth.has && b.path.n == 0) fic_sb_puts(&m, "/");
+          else { while (keep > 0 && b.path.s[keep - 1] != '/') keep--; fic_sb_putn(&m, b.path.s, (int64_t)keep); }
+          fic_sb_putn(&m, r.path.s, (int64_t)r.path.n);
+          fic_rx_dots(&path, m.p, (size_t)m.n);
+          free(m.p);
+        }
+        query = &r.query;
+      }
+    }
+  }
+  if (scheme->has) { fic_sb_putn(&t, scheme->s, (int64_t)scheme->n); fic_sb_puts(&t, ":"); }
+  if (auth->has) { fic_sb_puts(&t, "//"); fic_sb_putn(&t, auth->s, (int64_t)auth->n); }
+  if (path.n == 0 && auth->has && scheme->has && fic_rx_special(scheme)) fic_sb_puts(&t, "/");
+  else fic_sb_putn(&t, path.p, path.n);
+  if (query->has) { fic_sb_puts(&t, "?"); fic_sb_putn(&t, query->s, (int64_t)query->n); }
+  if (r.frag.has) { fic_sb_puts(&t, "#"); fic_sb_putn(&t, r.frag.s, (int64_t)r.frag.n); }
+  fic_rx_href_set(t.p != NULL ? t.p : "", (size_t)t.n);
+  free(t.p); free(path.p);
+}
+
+/* ---- the parked decode (Browser.Events, async dom_more) ---- */
+
+static struct {
+  int on;                    /* a decode is parked: the drain stops, the calls that step are refused */
+  int armed;                 /* a manager's receive of a self message runs (a miss may park it) */
+  int asked;                 /* that receive recorded misses */
+  int32_t id;                /* the event of the misses */
+  int32_t nomore;            /* the event whose misses fail at once (the host had nothing new, or the rounds are spent) */
+  int rounds;
+  fic_sb miss;               /* the misses, merged: "[...],[...]" */
+  fic_ref proc;              /* the parked manager (a count; it also waits at the head of the run queue) */
+  fic_ref mhead;             /* its mailbox while parked: the mail of the receive first */
+  fic_hdr *mtail;
+} fic_rx_pk;
+static FIC_UNUSED int fic_rx_polling;
+
+#ifdef FIC_SCHED_H
+static void fic_rx_rq_front(fic_ref p) {                 /* p (a count) at the head of the run queue */
+  fic_rq_push(p);                                        /* grows the ring when it is full; p is at its back */
+  fic_rq_len--;
+  fic_rq_head = (fic_rq_head + fic_rq_cap - 1) % fic_rq_cap;
+  fic_rq[fic_rq_head] = p;
+  fic_rq_len++;
+}
+
+static fic_ref fic_rx_receive(fic_proc *p, fic_task_recv *r, fic_mail *m) {
+  fic_ref res;
+  int was = fic_rx_pk.armed;
+  if (m->kind != FIC_MAIL_SELF) return fic_sched_receive_real(p, r, m);
+  fic_rx_pk.armed = 1; fic_rx_pk.asked = 0;
+  if (fic_rx_pk.miss.p == NULL) fic_sb_init(&fic_rx_pk.miss);   /* (a buffer of capacity 0 cannot grow) */
+  fic_rx_pk.miss.n = 0;
+  res = fic_sched_receive_real(p, r, m);
+  fic_rx_pk.armed = was;
+  if (!fic_rx_pk.asked) { fic_rx_pk.rounds = 0; fic_rx_pk.nomore = 0; return res; }
+  FIC_RC_DROP(res);                                      /* the task of onSelfMsg, not run: a pure value */
+  FIC_RC_DUP(&m->h);                                     /* fic_sched_step drops the mail and the receive task once each */
+  FIC_RC_DUP((fic_ref)r);
+  FIC_RC_DROP(m->next);
+  m->next = p->mbox;                                     /* the mails after it (the mailbox's count passes to the mail) */
+  fic_rx_pk.mhead = &m->h;
+  fic_rx_pk.mtail = p->mtail != NULL ? p->mtail : &m->h;
+  p->mbox = fic_none(); p->mtail = NULL;                 /* empty while parked: the step ends at the receive */
+  FIC_RC_DUP(&p->h); FIC_RC_DUP(&p->h);
+  fic_rx_pk.proc = &p->h;
+  fic_rx_rq_front(&p->h);
+  fic_rx_pk.on = 1;
+  fic_rx_pk.rounds++;
+  fic_wy_stopped = 1;                                    /* work waits: the runtime's loops defer behind it */
+  {
+    fic_sb q;
+    fic_sb_init(&q);
+    fic_sb_puts(&q, "[");
+    fic_sb_putn(&q, fic_rx_pk.miss.p, fic_rx_pk.miss.n);
+    fic_sb_puts(&q, "]");
+    FIC_RX_HOOK(dom_more, (fic_rx_k.h, fic_rx_pk.id, q.p, (size_t)q.n));
+    free(q.p);
+  }
+  return (fic_ref)r;                                     /* the process waits in its receive */
+}
+
+/* the mailbox back, the parked count dropped (the process stays at the head of the queue) */
+static void fic_rx_unpark(void) {
+  fic_proc *p = (fic_proc *)fic_rx_pk.proc;
+  if (!fic_rx_pk.on) return;
+  if (p->mbox == FIC_NONE) { FIC_RC_DROP(p->mbox); p->mbox = fic_rx_pk.mhead; p->mtail = fic_rx_pk.mtail; }
+  else {                                                 /* mails sent while parked go after the kept ones */
+    fic_mail *t = (fic_mail *)fic_rx_pk.mtail;
+    FIC_RC_DROP(t->next);
+    t->next = p->mbox;
+    p->mbox = fic_rx_pk.mhead;
+  }
+  fic_rx_pk.on = 0;
+  fic_rx_pk.proc = NULL; fic_rx_pk.mhead = NULL; fic_rx_pk.mtail = NULL;
+  FIC_RC_DROP(&p->h);
+}
+#endif
+
+/* the drain's check before every step (WasmYield's `fic_wasm_yield_go()`) */
+static int fic_rx_yield_go(void) {
+#ifdef FIC_SCHED_H
+  if (fic_rx_pk.on) { fic_wy_stopped = 1; return 0; }
+  if (fic_rx_k.decode_poll != NULL && !fic_rx_polling) {
+    fic_rx_polling = 1;
+    fic_rx_k.decode_poll(fic_rx_k.h);
+    fic_rx_polling = 0;
+  }
+  return fic_wasm_yield_go_wasm();
+#else
+  return 1;
+#endif
+}
+
+/* ---- the watched fds (runtime/fic_loop.h) ---- */
+
+#ifdef FIC_LOOP_H
+static int32_t *fic_rx_wids;
+static size_t fic_rx_nwid, fic_rx_capwid;
+static int fic_rx_wake;
+
+static void fic_rx_sync_watches(void) {
+  size_t i, j;
+  for (i = 0; i < fic_rx_nwid;) {
+    if (fic_loop_find(fic_rx_wids[i]) == NULL) {
+      FIC_RX_HOOK(unwatch, (fic_rx_k.h, fic_rx_wids[i]));
+      fic_rx_wids[i] = fic_rx_wids[--fic_rx_nwid];
+    } else i++;
+  }
+  for (j = 0; j < fic_loop_nw; j++) {
+    int32_t id = (int32_t)fic_loop_ws[j].id;
+    for (i = 0; i < fic_rx_nwid && fic_rx_wids[i] != id; i++) {}
+    if (i < fic_rx_nwid) continue;
+    if (fic_rx_nwid == fic_rx_capwid) {
+      size_t cap = fic_rx_capwid == 0 ? 8 : 2 * fic_rx_capwid;
+      int32_t *t = (int32_t *)realloc(fic_rx_wids, cap * sizeof *t);
+      if (t == NULL) abort();
+      fic_rx_wids = t; fic_rx_capwid = cap;
+    }
+    fic_rx_wids[fic_rx_nwid++] = id;
+    FIC_RX_HOOK(watch, (fic_rx_k.h, fic_loop_ws[j].fd, fic_loop_ws[j].events, id));
+  }
+}
+static void fic_rx_unwatch_all(void) {
+  size_t i;
+  for (i = 0; i < fic_rx_nwid; i++) FIC_RX_HOOK(unwatch, (fic_rx_k.h, fic_rx_wids[i]));
+  fic_rx_nwid = 0;
+  if (fic_rx_wake) { FIC_RX_HOOK(unwatch, (fic_rx_k.h, 0)); fic_rx_wake = 0; }
+}
+#else
+static void fic_rx_sync_watches(void) { }
+static void fic_rx_unwatch_all(void) { }
+#endif
+
+/* ---- the imports ---- */
+
+#ifdef FIC_PORTS_API_H
+/* W3 attachments with native pointers: the raw vectors of v in fic_wasm_json_out's order (pre-order, items in order) */
+static void fic_rx_vec_put(fic_rx_vec **a, size_t *na, size_t *cap, fic_ref v) {
+  enum fic_el elem;
+  size_t n;
+  const void *p = fic_hv_vector(v, &elem, &n);
+  if (*na == *cap) {
+    *cap = *cap != 0 ? 2 * *cap : 8;
+    *a = (fic_rx_vec *)realloc(*a, *cap * sizeof **a);
+    if (*a == NULL) abort();
+  }
+  (*a)[*na].elem = (uint32_t)elem; (*a)[*na].len = (uint32_t)n; (*a)[*na].data = p;
+  (*na)++;
+}
+static void fic_wasm_out(void *env, fic_hv v) {
+  size_t n, na = 0, cap = 0;
+  fic_rx_vec *a = NULL;
+  struct fic_wasm_atts t = { NULL, 0, 0 };
+  char *j = fic_wasm_json_out(v, &n, &t);                /* the text; t's words are WASM's (32 bit pointers): unused */
+  if (t.n != 0) {
+    fic_pv_stack s = { NULL, 0, 0 };
+    if (v->tag == FIC_TAG_HV_VEC) fic_rx_vec_put(&a, &na, &cap, v);
+    else if (fic_pv_is_container(v)) fic_pv_push(&s, v, fic_pv_len(v));
+    while (s.n > 0) {
+      fic_pv_frame *f = &s.f[s.n - 1];
+      fic_ref c;
+      if (f->i >= f->n) { s.n--; continue; }
+      c = fic_pv_item(f->c, f->i++);
+      if (c->tag == FIC_TAG_HV_VEC) fic_rx_vec_put(&a, &na, &cap, c);
+      else if (fic_pv_is_container(c)) fic_pv_push(&s, c, fic_pv_len(c));
+    }
+    free(s.f);
+  }
+  fflush(stdout);                                        /* Debug.log text before the port message */
+  FIC_RX_HOOK(port_out, (fic_rx_k.h, (int)(intptr_t)env, j, n, a, na));
+  free(a); free(j); free(t.a);
+}
+#endif
+/* the WASM subscriber's import (unused natively: fic_wasm_out above replaces its caller) */
+void fic_host_port_out(int port, const char *p, size_t n, const uint32_t *att, size_t natt) {
+  (void)att;
+  if (natt != 0) abort();
+  FIC_RX_HOOK(port_out, (fic_rx_k.h, port, p, n, NULL, 0));
+}
+
+#ifdef FIC_SCHED_H
+void fic_host_start(const char *kind, size_t klen, const char *req, size_t rlen, int32_t token) {
+  FIC_RX_HOOK(host_start, (fic_rx_k.h, kind, klen, req, rlen, token));
+}
+void fic_host_cancel(int32_t token) { FIC_RX_HOOK(host_cancel, (fic_rx_k.h, token)); }
+#endif
+#ifdef FIC_BIND_HTTP
+void fic_http_start(const char *req, size_t n, int32_t token) { FIC_RX_HOOK(http_start, (fic_rx_k.h, req, n, token)); }
+#endif
+#ifdef FIC_FILE_H
+void fic_wf_import_hold(int32_t file) { FIC_RX_HOOK(file_hold, (fic_rx_k.h, file)); }
+void fic_wf_import_release(int32_t file) { FIC_RX_HOOK(file_release, (fic_rx_k.h, file)); }
+void fic_wf_import_read(int32_t op, int32_t file, int32_t token) { FIC_RX_HOOK(file_read, (fic_rx_k.h, op, file, token)); }
+void fic_wf_import_select(int32_t multiple, const char *accept, size_t n, int32_t token) {
+  FIC_RX_HOOK(file_select, (fic_rx_k.h, multiple, accept, n, token));
+}
+void fic_wf_import_download(const char *what, size_t wn, const char *p, size_t n) {
+  FIC_RX_HOOK(file_download, (fic_rx_k.h, what, wn, p, n));
+}
+#endif
+
+/* WEB-misc's host_zone (Ficus.Mono.WebMisc.patchZone): the program's own zone, as the native target reads it (fic_sched.h's
+   fic_zone_offset and fic_zone_name); the name's length, its first cap bytes at buf */
+int fic_host_zone(int32_t *offset, char *buf, int cap) {
+  const char *tz = getenv("TZ");
+  char lk[256];
+  const char *name = "";
+  size_t n;
+#ifdef FIC_SCHED_H
+  time_t t = (time_t)(fic_time_now_ms() / 1000);
+#else
+  time_t t = time(NULL);
+#endif
+  struct tm lt, gt;
+  *offset = 0;
+  if (localtime_r(&t, &lt) != NULL && gmtime_r(&t, &gt) != NULL) {
+    int64_t days = lt.tm_year != gt.tm_year ? (lt.tm_year > gt.tm_year ? 1 : -1) : (int64_t)(lt.tm_yday - gt.tm_yday);
+    *offset = (int32_t)(days * 1440 + (int64_t)(lt.tm_hour - gt.tm_hour) * 60 + (int64_t)(lt.tm_min - gt.tm_min));
+  }
+  if (tz != NULL && *tz == ':') tz++;
+  if (tz != NULL && *tz != 0 && strchr(tz, ',') == NULL) name = tz;
+  else {
+    ssize_t k = readlink("/etc/localtime", lk, sizeof lk - 1);
+    if (k > 0) {
+      const char *z;
+      lk[k] = 0;
+      z = strstr(lk, "zoneinfo/");
+      if (z != NULL) name = z + 9;
+    }
+  }
+  n = strlen(name);
+  if (cap > 0) memcpy(buf, name, n < (size_t)cap ? n : (size_t)cap);
+  return (int)n;
+}
+
+#ifdef FIC_VDEV_FACT
+void fic_host_dom_patch(const uint8_t *p, size_t n) { FIC_RX_HOOK(dom_patch, (fic_rx_k.h, p, n)); }
+void fic_host_dom_step(int bits) { FIC_RX_HOOK(dom_step, (fic_rx_k.h, bits)); }
+void fic_host_dom_title(const char *p, size_t n) { FIC_RX_HOOK(dom_title, (fic_rx_k.h, p, n)); }
+/* R6: location.href, from the start href and the program's own navigation */
+int32_t fic_host_nav_href(char *buf, size_t cap) {
+  if (fic_rx_href == NULL) fic_rx_href_set("http://localhost/", 17);
+  if (fic_rx_href_n <= cap) memcpy(buf, fic_rx_href, fic_rx_href_n);
+  return (int32_t)fic_rx_href_n;
+}
+#endif
+#ifdef FIC_BX_TABLE_H
+void fic_host_dom_listen(int target, const char *name, size_t n, int32_t token) {
+  FIC_RX_HOOK(dom_listen, (fic_rx_k.h, target, name, n, token));
+}
+void fic_host_dom_unlisten(int32_t token) { FIC_RX_HOOK(dom_unlisten, (fic_rx_k.h, token)); }
+void fic_host_dom_raf(int32_t token) { FIC_RX_HOOK(dom_raf, (fic_rx_k.h, token)); }
+void fic_host_dom_raf_cancel(int32_t token) { FIC_RX_HOOK(dom_raf_cancel, (fic_rx_k.h, token)); }
+void fic_host_dom_call(const char *p, size_t n, int32_t token) { FIC_RX_HOOK(dom_call, (fic_rx_k.h, p, n, token)); }
+void fic_host_dom_end(int32_t id) { FIC_RX_HOOK(dom_end, (fic_rx_k.h, id)); }
+/* pushUrl and replaceUrl change the location here, before the program reads it (Elm's key() follows at once) */
+void fic_host_nav(int op, const char *url, size_t n) {
+  if (op == 0 || op == 1) {
+    if (fic_rx_href == NULL) fic_rx_href_set("http://localhost/", 17);
+    fic_rx_href_go(url, n);
+  }
+  FIC_RX_HOOK(nav, (fic_rx_k.h, op, url, n));
+}
+/* a decoder's misses (JSON [[...], ...]): recorded for the park (fic_rx_receive); the decode goes on with what it has */
+int32_t fic_host_dom_more(int32_t id, const char *miss, size_t n, char **out) {
+  *out = NULL;
+  if (!fic_rx_pk.armed || id == 0 || id == fic_rx_pk.nomore) return -1;
+  if (fic_rx_pk.asked && id != fic_rx_pk.id) return -1;  /* another event: the next round asks for it */
+  if (n > 2 && miss[0] == '[' && miss[n - 1] == ']') {
+    if (fic_rx_pk.miss.n != 0) fic_sb_puts(&fic_rx_pk.miss, ",");
+    fic_sb_putn(&fic_rx_pk.miss, miss + 1, (int64_t)(n - 2));
+  }
+  fic_rx_pk.asked = 1;
+  fic_rx_pk.id = id;
+  return -1;
+}
+#endif
+
+/* ---- the exports ---- */
+
+static double fic_rx_done(double r) {
+  fic_rx_sync_watches();
+  if (r == -2) return -2;
+  if (fic_rx_pk.on) return -4;
+  return r;
+}
+static int fic_rx_held(const char *what) {
+  if (!fic_rx_pk.on) return 0;
+  fic_wasm_fail(FIC_E_INVALID, what);
+  return 1;
+}
+#define FIC_RX_HELD(name) fic_rx_held(name ": called while a decode waits for fic_rx_dom_more (-4): hold the call until then")
+
+double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int given, const char *href, size_t hn) {
+  const char *e = getenv("FIC_LOCATION");
+  if (fic_wasm_started) return fic_wasm_fail(FIC_E_INVALID, "fic_rx_start: the program has started already");
+  if (k != NULL) fic_rx_k = *k;
+  if (e != NULL && *e != 0) fic_rx_href_set(e, strlen(e));
+  else if (href != NULL && hn != 0) fic_rx_href_set(href, hn);
+  else fic_rx_href_set("http://localhost/", 17);
+#ifdef FIC_LOOP_H
+  FIC_POST_INIT();
+  FIC_RX_HOOK(watch, (fic_rx_k.h, fic_post_fd[0], POLLIN, 0));
+  fic_rx_wake = 1;
+#endif
+  return fic_rx_done(fic_wasm_start(flags, n, given));
+}
+
+double fic_rx_tick(void) {
+  if (FIC_RX_HELD("fic_rx_tick")) return -2;
+  return fic_rx_done(fic_wasm_tick());
+}
+
+double fic_rx_continue(void) {
+  if (fic_rx_pk.on) return -4;                           /* an idle source that was already queued: nothing to do */
+#ifdef FIC_SCHED_H
+  return fic_rx_done(fic_wasm_continue());
+#else
+  return fic_rx_done(fic_wasm_next());
+#endif
+}
+
+double fic_rx_ready(int32_t id, int revents) {
+  if (FIC_RX_HELD("fic_rx_ready")) return -2;
+#ifdef FIC_LOOP_H
+  if (!fic_wasm_enter("fic_rx_ready: the program is not running")) return -2;
+  if (id == 0) fic_loop_drain();
+  else {
+    fic_loop_w *w = fic_loop_find((int)id);
+    if (w != NULL) w->cb(w->fd, revents, w->env);
+  }
+  fic_wasm_leave();
+  fflush(stdout);
+#else
+  (void)id; (void)revents;
+#endif
+  return fic_rx_done(fic_wasm_next());
+}
+
+void fic_rx_set_now(double ms) {
+#ifdef FIC_SCHED_H
+  fic_clock_init();
+  if (fic_clock_virtual == 1 && ms > fic_clock_vnow) fic_clock_vnow = ms;
+#else
+  (void)ms;
+#endif
+}
+
+int fic_rx_stop(void) {
+  int rc;
+#ifdef FIC_SCHED_H
+  fic_rx_unpark();                                       /* the manager stays queued: dropped with the queue */
+  (void)fic_wasm_yield_drop();
+#endif
+  rc = fic_wasm_stop();
+  fic_rx_unwatch_all();
+  return rc;
+}
+
+int fic_rx_error_code(void) { return fic_wasm_error_code(); }
+const char *fic_rx_error(void) { return fic_wasm_error(); }
+const char *fic_rx_ports(void) { return fic_wasm_ports(); }
+
+double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, size_t natt) {
+#if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
+  void **hs = NULL;
+  size_t k;
+  double r;
+  if (FIC_RX_HELD("fic_rx_send")) return -2;
+  if (natt != 0) {
+    hs = (void **)calloc(natt, sizeof *hs);
+    if (hs == NULL) abort();
+    for (k = 0; k < natt; k++) {
+      fic_hv h = att[k].elem <= 9 ? fic_wasm_vector_alloc((int)att[k].elem, (size_t)att[k].len) : NULL;
+      if (h == NULL) {
+        while (k > 0) fic_wasm_vector_free((fic_hv)hs[--k]);
+        free(hs);
+        return fic_wasm_fail(FIC_E_INVALID, "fic_rx_send: an attachment's element kind is not one of enum fic_el");
+      }
+      if (att[k].len != 0) memcpy(fic_wasm_vector_data(h), att[k].data, (size_t)att[k].len * FIC_RX_VEC_SIZE(att[k].elem));
+      hs[k] = (void *)h;
+    }
+  }
+  r = fic_wasm_send(port, json, n, hs, natt);
+  free(hs);
+  return fic_rx_done(r);
+#else
+  (void)att; (void)natt;
+  return fic_rx_done(fic_wasm_send(port, json, n, NULL, 0));
+#endif
+}
+
+double fic_rx_check(int port, const char *json, size_t n) {
+#if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
+  return fic_wasm_check(port, json, n);
+#else
+  (void)port; (void)json; (void)n;
+  return fic_wasm_fail(FIC_E_NO_PORT, "fic_rx_check: the program has no incoming port");
+#endif
+}
+
+double fic_rx_complete(int32_t token, int ok, const char *p, size_t n) {
+  if (FIC_RX_HELD("fic_rx_complete")) return -2;
+  return fic_rx_done(fic_wasm_complete(token, ok, p, n));
+}
+
+double fic_rx_http_done(int32_t token, const char *p, size_t n) {
+#ifdef FIC_BIND_HTTP
+  if (FIC_RX_HELD("fic_rx_http_done")) return -2;
+  return fic_rx_done(fic_wasm_http_done(token, p, n));
+#else
+  (void)token; (void)p; (void)n;
+  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_http_done: the program has no Http requests");
+#endif
+}
+
+double fic_rx_http_progress(int32_t token, const char *p, size_t n) {
+#ifdef FIC_BIND_HTTP
+  if (FIC_RX_HELD("fic_rx_http_progress")) return -2;
+  return fic_rx_done(fic_wasm_http_progress(token, p, n));
+#else
+  (void)token; (void)p; (void)n;
+  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_http_progress: the program has no Http requests");
+#endif
+}
+
+double fic_rx_file_done(int32_t token, const char *p, size_t n) {
+#ifdef FIC_FILE_H
+  if (FIC_RX_HELD("fic_rx_file_done")) return -2;
+  return fic_rx_done(fic_wasm_file_done(token, p, n));
+#else
+  (void)token; (void)p; (void)n;
+  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_file_done: the program has no File reads");
+#endif
+}
+
+#ifdef FIC_VDEV_FACT
+int fic_rx_dom_kind(void) { return fic_wasm_dom_kind(); }
+void fic_rx_dom_root(const uint8_t *p, size_t n) { fic_wasm_dom_root(p, n); }
+int fic_rx_event_decode(uint32_t hid, const char *json, size_t n) { return fic_wasm_event_decode(hid, json, n); }
+const char *fic_rx_event_misses(void) { return fic_wasm_event_misses(); }
+double fic_rx_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync) {
+  if (FIC_RX_HELD("fic_rx_event_send")) return -2;
+  return fic_rx_done(fic_wasm_event_send(ticket, chains, nc, sync));
+}
+void fic_rx_event_drop(uint32_t ticket) { fic_wasm_event_drop(ticket); }
+void fic_rx_event_release(uint32_t id) { fic_wasm_event_release(id); }
+double fic_rx_frame(void) {
+  if (FIC_RX_HELD("fic_rx_frame")) return -2;
+  return fic_rx_done(fic_wasm_frame());
+}
+double fic_rx_url_change(const char *href, size_t n) {
+  if (FIC_RX_HELD("fic_rx_url_change")) return -2;
+  if (href != NULL) fic_rx_href_set(href, n);
+  return fic_rx_done(fic_wasm_url_change());
+}
+double fic_rx_url_request(const char *href, size_t n) {
+  if (FIC_RX_HELD("fic_rx_url_request")) return -2;
+  return fic_rx_done(fic_wasm_url_request(href, n));
+}
+#else
+int fic_rx_dom_kind(void) { return -1; }
+void fic_rx_dom_root(const uint8_t *p, size_t n) { (void)p; (void)n; }
+int fic_rx_event_decode(uint32_t hid, const char *json, size_t n) { (void)hid; (void)json; (void)n; return 0; }
+const char *fic_rx_event_misses(void) { return "[]"; }
+double fic_rx_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync) {
+  (void)ticket; (void)chains; (void)nc; (void)sync;
+  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_event_send: the program has no view");
+}
+void fic_rx_event_drop(uint32_t ticket) { (void)ticket; }
+void fic_rx_event_release(uint32_t id) { (void)id; }
+double fic_rx_frame(void) { return fic_wasm_fail(FIC_E_INVALID, "fic_rx_frame: the program has no view"); }
+double fic_rx_url_change(const char *href, size_t n) {
+  (void)href; (void)n;
+  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_url_change: the program has no view");
+}
+double fic_rx_url_request(const char *href, size_t n) {
+  (void)href; (void)n;
+  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_url_request: the program has no view");
+}
+#endif
+
+#ifdef FIC_BX_TABLE_H
+double fic_rx_global_event(int32_t token, int32_t id, const char *json, size_t n) {
+  if (FIC_RX_HELD("fic_rx_global_event")) return -2;
+  return fic_rx_done(fic_wasm_global_event(token, id, json, n));
+}
+double fic_rx_dom_done(int32_t token, int ok, const char *p, size_t n) {
+  if (FIC_RX_HELD("fic_rx_dom_done")) return -2;
+  return fic_rx_done(fic_wasm_dom_done(token, ok, p, n));
+}
+double fic_rx_raf(int32_t token, double time) {
+  if (FIC_RX_HELD("fic_rx_raf")) return -2;
+  return fic_rx_done(fic_wasm_raf(token, time));
+}
+/* the grown snapshot of the parked decode's event (NULL or n 0: nothing new): the receive runs again */
+double fic_rx_dom_more(int32_t id, const char *json, size_t n) {
+  int k;
+  if (!fic_rx_pk.on || id != fic_rx_pk.id) return fic_rx_done(fic_wasm_next());   /* late or unknown: ignored */
+  k = fic_bx_live_by_id(id);
+  if (json != NULL && n != 0 && k >= 0 && fic_rx_pk.rounds < 64) {
+    fic_ref text = fic_str_new(json, (int64_t)n), nv = fic_json_parse(text);
+    FIC_RC_DROP(text);
+    if (nv != NULL) {
+      FIC_RC_DROP(fic_bx_lv[k].cur);
+      fic_bx_lv[k].cur = nv;
+      fic_bx_n_more++;
+    } else fic_rx_pk.nomore = id;
+  } else fic_rx_pk.nomore = id;
+  fic_rx_unpark();
+  if (!fic_wasm_enter("fic_rx_dom_more: the program is not running")) return -2;
+  fic_wy_stopped = 0;
+  fic_sched_enqueue(NULL);
+  fic_wasm_leave();
+  fflush(stdout);
+  return fic_rx_done(fic_wasm_next());
+}
+#else
+static double fic_rx_no_globals(const char *what) { return fic_wasm_fail(FIC_E_INVALID, what); }
+double fic_rx_global_event(int32_t token, int32_t id, const char *json, size_t n) {
+  (void)token; (void)id; (void)json; (void)n;
+  return fic_rx_no_globals("fic_rx_global_event: the program has no Browser.Events listener");
+}
+double fic_rx_dom_done(int32_t token, int ok, const char *p, size_t n) {
+  (void)token; (void)ok; (void)p; (void)n;
+  return fic_rx_no_globals("fic_rx_dom_done: the program has no Browser.Dom call");
+}
+double fic_rx_raf(int32_t token, double time) {
+  (void)token; (void)time;
+  return fic_rx_no_globals("fic_rx_raf: the program has no animation frame request");
+}
+double fic_rx_dom_more(int32_t id, const char *json, size_t n) {
+  (void)id; (void)json; (void)n;
+  return fic_rx_done(fic_wasm_next());
+}
+#endif

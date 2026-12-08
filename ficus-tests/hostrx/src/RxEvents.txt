@@ -1,0 +1,28 @@
+# R4a: driver script for RxEvents (ficus-tests/hostrx/driver.c); handler ids 1 inc, 2 stop, 3 prev, 4 cus, 5 in, 6 work
+start 1 5 http://localhost/
+frame
+ev 1 {}
+ev 2 {}
+ev 3 {}
+ev 4 {"detail":7}
+ev 4 {"detail":1}
+ev 4 {}
+ev 5 {"target":{"value":"ab"}}
+ev 5 {"\u0000":[[],null,null]}
+frame
+# two subscriptions on keydown: their misses (key, repeat) park the manager once; the answer grows the snapshot
+glob keydown 1 {"\u0000":[[],null,null]} || {"\u0000":[[],null,null],"key":"a","repeat":false}
+glob keydown 2 {"\u0000":[[],null,null],"key":"b","repeat":true}
+# no answer: nothing new, both decoders fail on their misses
+glob keydown 3 {"\u0000":[[],null,null]}
+# only one field given: one decoder succeeds, the other asks again and gets nothing new
+glob keydown 4 {"\u0000":[[],null,null]} || {"\u0000":[[],null,null],"key":"c"}
+send poke 3
+frame
+# a long batch (300 tasks); a click decoded while it runs (decode_poll), sent after it
+pollnext 1 {}
+ev 6 {}
+frame
+send poke 2
+frame
+stop

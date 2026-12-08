@@ -1,0 +1,19 @@
+patch 671 01e0b829
+listen 0 keydown 65536
+port 1 "init"
+step 1
+port 1 "tick n=5 keys="
+step 1
+port 1 "tick n=5 keys="
+step 1
+port 1 "tick n=5 keys="
+start -> -1
+patch 155 2e21f020
+frame -> -1
+globhold -> -4
+decode 1 -> 9
+send -> -2 fic_rx_event_send: called while a decode waits for fic_rx_dom_more (-4): hold the call until then
+frame -> -2 fic_rx_frame: called while a decode waits for fic_rx_dom_more (-4): hold the call until then
+unlisten 65536
+end 1
+stop -> 0

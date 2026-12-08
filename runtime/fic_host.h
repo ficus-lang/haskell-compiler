@@ -1,0 +1,122 @@
+/* fic_host.h -- R4a: a Ficus browser program as a native C reactor inside a host (the GUI host's B5, gui-host
+ * docs/GUI-D-DESIGN.md section 1). The program is the WASM reactor's unit compiled natively (runtime/fic_host_pre.h before it,
+ * runtime/fic_host_rx.c after it): the same generated C text, its WASM exports as the fic_rx_* functions below and its WASM imports as
+ * the hooks of fic_rx_hooks. No GLib, no threads of its own (C99; POSIX for the fd watches).
+ *
+ * Rules
+ *   - Every call and every hook runs on one thread, the program thread. Strings are UTF-8 with lengths; pointers passed either way are
+ *     borrowed for the call only (copy what is kept).
+ *   - Hooks never call fic_rx_* (the host queues the work for after the call), with one exception: inside decode_poll the host may
+ *     call fic_rx_event_decode and fic_rx_event_misses (pure: they never step the program).
+ *   - Results of the calls that run the program (double): >= 0 the delay in ms until the next timer (call fic_rx_tick then; 0 under
+ *     FIC_TIME, the virtual clock), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
+ *     was spent with work queued (call fic_rx_continue when idle), -4 a Browser.Events decoder waits for a larger snapshot: the
+ *     dom_more hook was called; answer with fic_rx_dom_more and HOLD every other call that runs the program until a result other
+ *     than -4 (allowed meanwhile: fic_rx_dom_more, the event decode, misses, drop and release, the read-only calls, fic_rx_stop;
+ *     anything else fails with -2). After -3 the host may still call in (Elm's order is kept by the runtime, which then finishes the
+ *     queued work first); holding such calls until the work ends keeps the page responsive, as the WASM shim does.
+ *   - Time: the program's own clocks (monotonic for timers, real time for Time.now); under FIC_TIME the host's player sets the
+ *     virtual clock with fic_rx_set_now.
+ *   - The location (R6): fic_rx_start's href (FIC_LOCATION overrides it, for replays); pushUrl and replaceUrl change it natively
+ *     (resolved as RFC 3986 references) before the nav hook; popstate comes back as fic_rx_url_change(href).
+ *   - Output: the program writes stdout and stderr itself (Debug.log); the out hook is reserved and never called.
+ */
+#ifndef FIC_HOST_H
+#define FIC_HOST_H
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* a numeric Vector of a port value (W3). elem: the element kind, enum fic_el of runtime/fic_ports_api.h:
+   0 Int8, 1 Int16, 2 Int32, 3 Int64, 4 Word8, 5 Word16, 6 Word32, 7 Word64, 8 Float32, 9 Float64 (Float);
+   len: the element count; data: len elements at their natural width (1, 2, 4 or 8 bytes, host byte order). In the JSON text, the
+   K-th attachment stands at its value's place: outgoing as the string "\udfffK", incoming as the integer literal
+   18446744073709551615 - 10 K (runtime/fic_wasm_vec.c) */
+typedef struct { uint32_t elem, len; const void *data; } fic_rx_vec;
+#define FIC_RX_VEC_SIZE(elem) ((elem) == 0 || (elem) == 4 ? 1u : (elem) == 1 || (elem) == 5 ? 2u : (elem) == 2 || (elem) == 6 || (elem) == 8 ? 4u : 8u)
+
+/* the WASM imports (module "ficus") as function pointers; h is passed back to each. Members may be NULL only where noted. */
+typedef struct fic_rx_hooks {
+  void *h;
+  void (*dom_patch)(void *h, const uint8_t *p, size_t n);            /* a frame's patch buffer (DOM-b) */
+  void (*dom_step)(void *h, int bits);
+  void (*dom_title)(void *h, const char *p, size_t n);
+  void (*dom_listen)(void *h, int target, const char *name, size_t n, int32_t token);   /* Browser.Events: 0 document, 1 window */
+  void (*dom_unlisten)(void *h, int32_t token);
+  void (*dom_more)(void *h, int32_t id, const char *miss, size_t n);  /* async: the misses of event id (JSON [[path..., key], ...]);
+                                                                         the call returns -4; answer with fic_rx_dom_more */
+  void (*dom_end)(void *h, int32_t id);                               /* the program has done with global event id */
+  void (*dom_raf)(void *h, int32_t token);
+  void (*dom_raf_cancel)(void *h, int32_t token);
+  void (*dom_call)(void *h, const char *p, size_t n, int32_t token);  /* Browser.Dom "op\trequest": fic_rx_dom_done in the next frame */
+  void (*nav)(void *h, int op, const char *url, size_t n);            /* 0 pushUrl, 1 replaceUrl, 2 go (url: the count), 3 load,
+                                                                         4 reload, 5 reload skipping the cache */
+  void (*port_out)(void *h, int port, const char *json, size_t n, const fic_rx_vec *att, size_t natt);
+  void (*host_start)(void *h, const char *kind, size_t kn, const char *req, size_t rn, int32_t token);   /* fic_rx_complete */
+  void (*host_cancel)(void *h, int32_t token);
+  void (*out)(void *h, int fd, const char *p, size_t n);              /* reserved: never called (stdout is written directly) */
+  void (*watch)(void *h, int fd, int events, int32_t id);             /* poll(2) events; answer with fic_rx_ready(id, revents) */
+  void (*unwatch)(void *h, int32_t id);
+  /* ---- R4a additions (rev 523), after the members of gui-host's local copy ---- */
+  void (*decode_poll)(void *h);       /* may be NULL. Called at the reactor's yield checks (between two steps of the program, at least
+                                         once per step) during a call: a sync decode the page waits for may be served here with
+                                         fic_rx_event_decode / fic_rx_event_misses; its fic_rx_event_send is queued for after the call */
+  void (*http_start)(void *h, const char *req, size_t n, int32_t token);       /* elm/http (fic_wasm_http.js): fic_rx_http_done */
+  void (*file_hold)(void *h, int32_t file);                           /* elm/file (fic_wasm_file.js): the page's File handles */
+  void (*file_release)(void *h, int32_t file);
+  void (*file_read)(void *h, int32_t op, int32_t file, int32_t token);                  /* fic_rx_file_done */
+  void (*file_select)(void *h, int32_t multiple, const char *accept, size_t n, int32_t token);   /* fic_rx_file_done */
+  void (*file_download)(void *h, const char *what, size_t wn, const char *p, size_t n);
+} fic_rx_hooks;
+
+/* the bits of fic_rx_event_decode's result r > 0 (DOM-c, FIX-r2c): the message waits under the ticket r >> 3 for
+   fic_rx_event_send(ticket, ...) or fic_rx_event_drop(ticket); call event.stopPropagation() and event.preventDefault() as the bits
+   say, and pass sync = stopPropagation (Elm's isSync) to fic_rx_event_send */
+#define FIC_RX_EV_MSG 1               /* always set when r > 0: a message waits */
+#define FIC_RX_EV_STOP 2              /* stopPropagation */
+#define FIC_RX_EV_PREVENT 4           /* preventDefault */
+#define FIC_RX_EV_TICKET(r) ((uint32_t)(r) >> 3)   /* 1 .. 2^27 - 1, wrapping */
+
+/* ---- start, time, fds ---- */
+double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int given, const char *href, size_t hn);
+                                     /* k is copied; flags: JSON (given 0: none); href: the page's location.href (R6), NULL = default */
+double fic_rx_tick(void);            /* the timers that are due */
+double fic_rx_continue(void);        /* the next slice after -3 */
+double fic_rx_ready(int32_t id, int revents);      /* a watched fd is ready (id 0: fic_post's wake fd) */
+void   fic_rx_set_now(double ms);    /* FIC_TIME only: the virtual clock, ms since the start (never moves back) */
+int    fic_rx_stop(void);            /* ends the program (queued work and a parked decode dropped); 0, else an error code */
+int    fic_rx_error_code(void);
+const char *fic_rx_error(void);
+
+/* ---- ports and host bindings ---- */
+const char *fic_rx_ports(void);      /* [[id, "name", "in" | "out", desc], ...] after fic_rx_start */
+double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, size_t natt);
+double fic_rx_check(int port, const char *json, size_t n);   /* a held send's value decoded and dropped: 0, or -2 with its error */
+double fic_rx_complete(int32_t token, int ok, const char *p, size_t n);   /* host_start's answer */
+double fic_rx_http_done(int32_t token, const char *p, size_t n);
+double fic_rx_http_progress(int32_t token, const char *p, size_t n);
+double fic_rx_file_done(int32_t token, const char *p, size_t n);
+
+/* ---- the DOM ---- */
+int    fic_rx_dom_kind(void);        /* 0 sandbox or element, 1 document, 2 application; -1 not a browser program */
+void   fic_rx_dom_root(const uint8_t *p, size_t n);        /* before fic_rx_start: the virtualized root (fic_wasm_dom_root) */
+int    fic_rx_event_decode(uint32_t hid, const char *json, size_t n);   /* pure, never steps: -1 misses, 0 nothing to do, else bits */
+const char *fic_rx_event_misses(void);                     /* JSON text [[path..., key or null], ...] of the last decode ("[]") */
+double fic_rx_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync);
+void   fic_rx_event_drop(uint32_t ticket);
+void   fic_rx_event_release(uint32_t id);
+double fic_rx_global_event(int32_t token, int32_t id, const char *json, size_t n);
+double fic_rx_dom_more(int32_t id, const char *json, size_t n);   /* the grown snapshot of event id; NULL or n 0: nothing new */
+double fic_rx_dom_done(int32_t token, int ok, const char *p, size_t n);
+double fic_rx_raf(int32_t token, double time);
+double fic_rx_frame(void);
+double fic_rx_url_change(const char *href, size_t n);      /* popstate (R6): the new location.href */
+double fic_rx_url_request(const char *href, size_t n);     /* a link the page diverted */
+
+#ifdef __cplusplus
+}
+#endif
+#endif
