@@ -7,6 +7,9 @@ BIN is copied to a scratch prefix as bin/ficus, with share/ficus/gui-host beside
 so that they need no GUI build. When ../gui-host/dist/gui-host exists, the app is also compared with what that host's own
 `pack` writes. --run (not in the gate) packs the test host of ../gui-host/build with a Browser program, runs the app under
 headless weston with gui-host's player, and compares its result with the same host on the plain page.
+
+R4b: the service names of gui.json against share/ficus/gui-host-services.txt, and --target=native with a stub gui-native
+directory (needs gcc): the compile and link lines, the native page handed to the program's own `pack`, and the errors.
 """
 import argparse, json, os, shutil, struct, subprocess, sys, tempfile, time
 
@@ -170,7 +173,8 @@ write(HOST, FAKE, 0o755)
 # refusals
 refused("an output name without a usable id", P, "NO APP ID", "___.gui", "src/Main.fic", "--output=___.gui")
 refused("--id without a usable character", P, "NO APP ID", "r.gui", "src/Main.fic", "--output=r.gui", "--id=é!")
-refused("--target=native", P, "NATIVE GUI APP", "r.gui", "src/Main.fic", "--output=r.gui", "--target=native")
+refused("--target=native without share/ficus/gui-native", P, "NO NATIVE GUI LIBRARY", "r.gui",
+        "src/Main.fic", "--output=r.gui", "--target=native")
 refused("--debug", P, "DEBUG WITH A GUI APP", "r.gui", "src/Main.fic", "--output=r.gui", "--debug")
 refused("--id with another output", P, "ID WITHOUT A GUI APP", "r.html", "src/Main.fic", "--output=r.html", "--id=x")
 refused("no entry file", P, "GUI APP ENTRY", "r.gui", "--output=r.gui")
@@ -182,6 +186,141 @@ os.remove(HOST)
 refused("no share/ficus/gui-host", P, "NO GUI HOST", "r.gui", "src/Main.fic", "--output=r.gui")
 r = ficus(P, "src/Main.fic", "--output=r.gui")
 check("the missing host's path is shown", HOST in r.stdout + r.stderr, r.stdout + r.stderr)
+
+# gui.json's service names, against the list the host installs (without the list: the shape only, as above)
+SERVICES = os.path.join(S, "prefix", "share", "ficus", "gui-host-services.txt")
+write(HOST, FAKE, 0o755)
+write(P + "/elm.json", with_ficus('{ "gui": ' + GUIJSON + " }"))
+write(SERVICES, "dialog.open\nfile.read\n\n")
+r = ficus(P, "src/Main.fic", "--output=s.gui")
+app("services: every name in the host's list", P + "/s.gui", FAKE, PAGE, GUIJSON.encode(), b"s")
+write(SERVICES, "dialog.open\nfile.readText\n")
+refused("services: a name that is not in the list", P, "UNKNOWN GUI SERVICE", "u.gui", "src/Main.fic", "--output=u.gui")
+r = ficus(P, "src/Main.fic", "--output=u.gui")
+text = r.stdout + r.stderr
+check("services: the port, the name and the list's path are shown",
+      all(w in text for w in ('"readFile"', '"file.read"', SERVICES, "file.readText")), text)
+write(P + "/elm.json", MANIFEST)
+os.remove(SERVICES)
+os.remove(HOST)
+
+
+# R4b: a native app, linked with a stub gui-native directory (its path has a space). The stub library's main takes the
+# program's fic_rx_* functions, and its `pack` writes "id NUL gui.json-or-- NUL page" instead of a payload
+STUB_MAIN = r"""
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include "fic_host.h"
+void *stub_program[] = { (void *)fic_rx_start, (void *)fic_rx_tick, (void *)fic_rx_continue, (void *)fic_rx_ready,
+  (void *)fic_rx_dom_kind, (void *)fic_rx_ports, (void *)fic_rx_send, (void *)fic_rx_event_decode, (void *)fic_rx_event_misses,
+  (void *)fic_rx_event_send, (void *)fic_rx_event_drop, (void *)fic_rx_event_release, (void *)fic_rx_global_event,
+  (void *)fic_rx_dom_more, (void *)fic_rx_dom_done, (void *)fic_rx_raf, (void *)fic_rx_frame, (void *)fic_rx_url_change,
+  (void *)fic_rx_url_request, (void *)fic_rx_complete, (void *)fic_rx_stop, (void *)fic_rx_error_code, (void *)fic_rx_error,
+  (void *)fic_rx_set_now };
+static void copy(const char *path, FILE *o) {
+  FILE *f = fopen(path, "rb"); int c;
+  if (f == NULL) { fputc('-', o); return; }
+  while ((c = getc(f)) != EOF) putc(c, o);
+  fclose(f);
+}
+int main(int argc, char **argv) {
+  char json[4096]; FILE *o; char *slash;
+  if (argc != 7 || strcmp(argv[1], "pack") || strcmp(argv[3], "-o") || strcmp(argv[5], "--id")) return 64;
+  if (!strcmp(argv[6], "fail")) { fputs("stub: told to fail\n", stderr); return 74; }
+  o = fopen(argv[4], "wb");
+  if (o == NULL) return 73;
+  fputs(argv[6], o); fputc(0, o);
+  strcpy(json, argv[2]); slash = strrchr(json, '/'); strcpy(slash + 1, "gui.json");
+  copy(json, o); fputc(0, o); copy(argv[2], o);
+  fclose(o);
+  return chmod(argv[4], 0755) ? 74 : 0;
+}
+"""
+if not shutil.which("gcc"):
+    print("SKIP native app: no gcc")
+else:
+    NPRE = os.path.join(S, "native prefix")
+    NFICUS = os.path.join(NPRE, "bin", "ficus")
+    NDIR = os.path.join(NPRE, "share", "ficus", "gui-native")
+    os.makedirs(os.path.dirname(NFICUS))
+    os.makedirs(NDIR)
+    shutil.copy(FICUS, NFICUS)
+    shutil.copy(os.path.join(REPO, "runtime", "fic_host.h"), NDIR)
+    write(S + "/stub.c", STUB_MAIN)
+    write(S + "/extra.c", "int stub_extra = 1;\n")
+    built = [subprocess.run(c, capture_output=True, text=True) for c in (
+        ["gcc", "-std=c99", "-D_DEFAULT_SOURCE", "-I" + NDIR, "-c", S + "/stub.c", "-o", S + "/stub.o"],
+        ["ar", "rcs", NDIR + "/libficgui.a", S + "/stub.o"],
+        ["gcc", "-c", S + "/extra.c", "-o", S + "/extra.o"],
+        ["ar", "rcs", NDIR + "/libstubextra.a", S + "/extra.o"])]
+    check("the stub library", all(r.returncode == 0 for r in built), [r.stderr for r in built])
+    LINK = "{dir}/libficgui.a -L{dir} -lstubextra -lm\n"
+    write(NDIR + "/link.txt", LINK)
+    CCLOG = S + "/cc.log"
+    write(S + "/ccwrap", '#!/usr/bin/env python3\nimport json, os, sys\nopen(%r, "a").write(json.dumps(sys.argv[1:]) + "\\n")\n'
+          'os.execvp("gcc", ["gcc"] + sys.argv[1:])\n' % CCLOG, 0o755)
+
+    def native(*a, sdk=False):
+        nenv = dict(env) if sdk else dict(env, WASI_SDK_PATH=S + "/no-sdk")
+        return subprocess.run([NFICUS, "make", "src/Main.fic", "--target=native"] + list(a), cwd=P, env=nenv,
+                              capture_output=True, text=True, timeout=600)
+
+    def parts(path):
+        try:
+            return read(path).split(b"\0", 2)
+        except OSError:
+            return [b"", b"", b""]
+
+    write(P + "/shim.c", "int guiapp_shim(void) { return 1; }\n")
+    write(P + "/elm.json", with_ficus('{ "gui": %s, "c-ffi": { "sources": ["shim.c"], "ldflags": ["-Wl,--as-needed"] } }' % GUIJSON))
+    r = native("--output=nat/My App.gui", "--cc=" + S + "/ccwrap")
+    OUT = P + "/nat/My App.gui"
+    check("native: make --output=NAME.gui --target=native, without a wasi-sdk",
+          r.returncode == 0 and os.path.isfile(OUT) and "My App.gui" in r.stdout and "gui-host: packed" not in r.stdout + r.stderr,
+          r.stdout + r.stderr)
+    ident, gui, page = (parts(OUT) + [b"", b""])[:3]
+    check("native: packed by the program's own pack: the id and gui.json", ident == b"my-app" and gui == GUIJSON.encode(), (ident, gui[:200]))
+    check("native: the native page (IPC transport, no .wasm)",
+          page.startswith(b"<!DOCTYPE HTML>") and b"ficusChannel" in page and b"ficWasmText" not in page and b"WebAssembly" not in page,
+          page[:300])
+    check("native: the intermediate program is removed, no temporary files",
+          not os.path.exists(P + "/elm-stuff/ficus-gui/app") and not [f for f in os.listdir(P + "/nat") if ".tmp" in f])
+    calls = [json.loads(l) for l in read(CCLOG).decode().splitlines()] if os.path.exists(CCLOG) else []
+    compiles = [c for c in calls if "-c" in c and ("-I" + NDIR) in c]
+    links = [c for c in calls if "-c" not in c and "-o" in c]
+    check("native: the program is compiled with -I gui-native", len(compiles) == 1 and "-ffp-contract=off" in compiles[0], calls)
+    ok = False
+    if len(links) == 1:
+        link = links[0]
+        tail = [NDIR + "/libficgui.a", "-L" + NDIR, "-lstubextra", "-lm", "-Wl,--as-needed"]
+        ok = (link[0] == "-o" and link[-len(tail):] == tail and len(link) == len(tail) + 4
+              and link[2].endswith(".rx.o") and link[3].endswith("shim.o"))
+    check("native: link = objects, link.txt's words with {dir} replaced, then the FFI's", ok, links)
+    write(P + "/elm.json", MANIFEST)
+    os.remove(P + "/shim.c")
+    r = native("--output=nat/My App.gui", "--id=other")
+    check("native: built again over the app; no gui.json left from the build before",
+          r.returncode == 0 and parts(OUT)[:2] == [b"other", b"-"], r.stdout + r.stderr + str(parts(OUT)[:2]))
+
+    def nrefused(name, title, shown, *a):
+        out = P + "/nr.gui"
+        if os.path.exists(out):
+            os.remove(out)
+        r = native("--output=nr.gui", *a)
+        text = r.stdout + r.stderr
+        check(name, r.returncode != 0 and title in text and shown in text and not os.path.exists(out)
+              and not [f for f in os.listdir(P) if f.startswith("nr.gui")], text)
+
+    nrefused("native: no C compiler", "NO C COMPILER", "no-such-cc", "--cc=no-such-cc")
+    nrefused("native: pack fails", "PACKING THE APP FAILED", "stub: told to fail", "--id=fail")
+    write(NDIR + "/link.txt", "{dir}/libficgui.a -lno-such-library\n")
+    nrefused("native: the link fails", "NATIVE GUI LINK FAILED", "-lno-such-library")
+    write(NDIR + "/link.txt", LINK)
+    for missing in ("libficgui.a", "fic_host.h", "link.txt"):
+        os.rename(NDIR + "/" + missing, NDIR + "/away")
+        nrefused("native: no " + missing, "NO NATIVE GUI LIBRARY", NDIR + "/" + missing)
+        os.rename(NDIR + "/away", NDIR + "/" + missing)
 
 # against the host's own `pack` (the release build, when it is there)
 REAL = os.path.join(GUI, "dist", "gui-host")
