@@ -1,0 +1,47 @@
+module Main exposing (main)
+
+-- ACCEPT: a loop that sets every element of its vector; called with a fresh vector (unique clone, no test at all)
+-- and with a shared one (tested once at entry, copied there: the caller's vector is unchanged)
+-- EXPECT fill hoisted
+-- EXPECT fill unique
+
+import Vector exposing (Vector)
+
+
+fill : Int -> Vector Int -> Vector Int
+fill i v =
+    if i >= Vector.length v then
+        v
+
+    else
+        fill (i + 1) (Vector.set i (i * i) v)
+
+
+report : () -> ()
+report _ =
+    let
+        fresh =
+            fill 0 (Vector.repeat 6 1)
+
+        shared =
+            Vector.fromList [ 9, 9, 9 ]
+
+        filled =
+            fill 0 shared
+
+        _ =
+            Debug.log "fresh" (Vector.toList fresh)
+
+        _ =
+            Debug.log "filled" (Vector.toList filled)
+    in
+    Debug.log "shared" (Vector.toList shared) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

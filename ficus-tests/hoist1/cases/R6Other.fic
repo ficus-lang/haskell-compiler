@@ -1,0 +1,37 @@
+module Main exposing (main)
+
+-- REFUSE: on one path the loop goes on with a vector that is not its own (a global)
+-- EXPECT mixed checked
+
+import Vector exposing (Vector)
+
+
+start : Vector Int
+start =
+    Vector.fromList [ 5, 5, 5 ]
+
+
+mixed : Int -> Vector Int -> Vector Int
+mixed i v =
+    if i >= 3 then
+        v
+
+    else if i == 1 then
+        mixed (i + 1) start
+
+    else
+        mixed (i + 1) (Vector.set i i v)
+
+
+report : () -> ()
+report _ =
+    Debug.log "mixed" ( Vector.toList (mixed 0 (Vector.repeat 3 0)), Vector.toList start ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

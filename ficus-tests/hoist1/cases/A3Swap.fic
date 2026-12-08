@@ -1,0 +1,36 @@
+module Main exposing (main)
+
+-- ACCEPT: reversal in place with Vector.swap (the fannkuch shape), on a vector that is still used after (copied once at entry)
+-- EXPECT reverseTo hoisted
+
+import Vector exposing (Vector)
+
+
+reverseTo : Int -> Int -> Vector Int -> Vector Int
+reverseTo i j p =
+    if i >= j then
+        p
+
+    else
+        reverseTo (i + 1) (j - 1) (Vector.swap i j p)
+
+
+report : () -> ()
+report _ =
+    let
+        p =
+            Vector.fromList (List.range 1 9)
+
+        r =
+            reverseTo 0 5 p
+    in
+    Debug.log "rev" ( Vector.toList r, Vector.toList p ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

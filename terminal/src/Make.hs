@@ -56,6 +56,8 @@ import qualified Ficus.Mono.Known as Known
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
+import qualified Ficus.Mono.Hoist as Hoist
+import qualified Ficus.Mono.HoistCheck as HoistCheck
 import qualified Ficus.Mono.Spec as Spec
 import qualified File
 import qualified Generate
@@ -400,7 +402,13 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                               Task.io (mapM_ (hPutStrLn stderr) (concat [ Print.renderClone Map.empty d | d <- Mono.mpClones (Unbox.urProgram ur), pat `List.isInfixOf` Mono.mdName d ]))
                             _ -> return ()
                           let rcRun = fmap (\ur -> Rc.rcProgramStats (ModelUnpack.unpackModel (Twin.twinProgram (Unbox.urProgram ur)))) unboxed
-                          let rced = if rcMode then rcRun >>= \(r, _) -> r >>= mutated else Right program
+                          -- HOIST-1: the uniqueness test lifted out of loops (Ficus.Mono.Hoist; FICUS_NO_HOIST=1 turns it off), checked by RcCheck;
+                          -- FICUS_RC_MUTATE=hN: the n-th fault of its claims (Ficus.Mono.HoistCheck.hoistMutate), which the checker must reject
+                          let hoistFault prog = case mutation of
+                                                  Just ('h' : digits) | Just k <- readMaybeInt digits ->
+                                                    maybe (Left ["FICUS_RC_MUTATE: there is no hoist fault number " ++ show k]) Right (HoistCheck.hoistMutate k prog)
+                                                  _ -> Right prog
+                          let rced = if rcMode then rcRun >>= \(r, _) -> r >>= mutated >>= hoistFault . Hoist.hoistProgram else Right program
                           -- E1p: FICUS_SPLIT_STATS=1 prints the leaf splits per clone (Ficus.Mono.LeafSplit)
                           case rcRun of
                             Right (_, splits) | rcMode, LeafSplit.splitStatsOn ->

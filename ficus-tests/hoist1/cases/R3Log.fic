@@ -1,0 +1,29 @@
+module Main exposing (main)
+
+-- REFUSE: the vector is given to Debug.log inside the loop (a kernel that is not a Vector kernel)
+-- EXPECT logged checked
+
+import Vector exposing (Vector)
+
+
+logged : Int -> Vector Int -> Vector Int
+logged i v =
+    if i >= 2 then
+        v
+
+    else
+        logged (i + 1) (Vector.set i 4 (Debug.log "step" v))
+
+
+report : () -> ()
+report _ =
+    Debug.log "logged" (Vector.toList (logged 0 (Vector.repeat 2 0))) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

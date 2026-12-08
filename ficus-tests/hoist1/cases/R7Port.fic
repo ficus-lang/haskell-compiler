@@ -1,0 +1,33 @@
+port module Main exposing (main)
+
+-- REFUSE: the vector is sent to a port inside the loop (a borrowed argument of a kernel that is not a Vector kernel)
+-- EXPECT sendAll checked
+
+import Vector exposing (Vector)
+
+
+port out : Vector Int -> Cmd msg
+
+
+sendAll : Int -> Vector Int -> List (Cmd msg) -> ( Vector Int, List (Cmd msg) )
+sendAll i v cmds =
+    if i >= 3 then
+        ( v, cmds )
+
+    else
+        sendAll (i + 1) (Vector.set i (i + 1) v) (out v :: cmds)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    ( v, cmds ) =
+                        sendAll 0 (Vector.repeat 3 0) []
+                in
+                ( Debug.log "port" (Vector.toList v) |> always (), Cmd.batch (List.reverse cmds) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

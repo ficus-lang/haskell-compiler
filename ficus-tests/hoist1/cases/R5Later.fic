@@ -1,0 +1,37 @@
+module Main exposing (main)
+
+-- REFUSE: the old vector is read after the update (the pass dups it), and the loop goes on with the updated one
+-- EXPECT later checked
+
+import Vector exposing (Vector)
+
+
+later : Int -> Vector Int -> List Int -> ( Vector Int, List Int )
+later i v seen =
+    if i >= 3 then
+        ( v, seen )
+
+    else
+        let
+            w =
+                Vector.set i 8 v
+        in
+        later (i + 1) w (Maybe.withDefault -1 (Vector.get i v) :: seen)
+
+
+report : () -> ()
+report _ =
+    let
+        ( v, seen ) =
+            later 0 (Vector.repeat 3 1) []
+    in
+    Debug.log "later" ( Vector.toList v, seen ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

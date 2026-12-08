@@ -1,0 +1,36 @@
+module Main exposing (main)
+
+-- ACCEPT: pushes in a loop (the capacity is kept by the copy at entry)
+-- EXPECT upTo hoisted
+
+import Vector exposing (Vector)
+
+
+upTo : Int -> Int -> Vector Int -> Vector Int
+upTo i n v =
+    if i >= n then
+        v
+
+    else
+        upTo (i + 1) n (Vector.push i v)
+
+
+report : () -> ()
+report _ =
+    let
+        base =
+            upTo 0 3 (Vector.withCapacity 2)
+
+        more =
+            upTo 10 40 base
+    in
+    Debug.log "push" ( Vector.toList base, Vector.length more, Vector.toList (Vector.slice 0 5 more) ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

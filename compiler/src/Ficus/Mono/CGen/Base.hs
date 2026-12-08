@@ -67,6 +67,7 @@ data G =
     , gSiteN :: Int
     , gWhat :: String                  -- the label of the next allocation (set by the caller of allocObj, cleared by allocObjAt)
     , gSwitch :: Bool                  -- CASE-sw: a case was written as switch (tag): the program gets CaseSwitch.gccPragma
+    , gUniq :: Set.Set String          -- HOIST-1: the locals of the clone being generated that are known unique (its claim's ucNames)
     }
 
 
@@ -87,6 +88,7 @@ data Info =
     , iOwn :: Set.Set (String, String)               -- A4b: (member, type id) of the written `eq`/`compare`/`hash` (mpOwnMembers)
     , iView :: Maybe MDef                            -- DOM-b: the view clone of a browser program (Ficus.Mono.BrowserProgram)
     , iUrl :: (Maybe MDef, Maybe MDef)               -- DOM-d: an application's urlChange and urlRequest clones
+    , iUnique :: Map.Map CloneId UniqueClaim        -- HOIST-1: the uniqueness claims (Ficus.Mono.Hoist, checked by Ficus.Mono.HoistCheck)
     }
 
 

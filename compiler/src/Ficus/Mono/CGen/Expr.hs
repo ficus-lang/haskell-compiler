@@ -279,7 +279,7 @@ jsArrayCall info cls op key args =
               a' = avs !! 2
           rcMode <- gets gRc
           if rcMode
-            then checkedUpdate (updateCheck a) c i' (wordMk c x') a'
+            then checkedUpdate CheckCount c i' (wordMk c x') a'      -- an Array update always tests the count (HOIST-1 is Vector only)
             else return ("fic_ja_set(" ++ i' ++ ", " ++ wordMk c x' ++ ", " ++ a' ++ ")")       -- no counts: every update copies
     ("push", Key [ByClass c], [x, a]) ->
       do  avs <- atomsTo info [(x, c), (a, CRef)]
@@ -363,7 +363,8 @@ vectorCall info cls op key args =
               t <- target (vs !! 2)
               if rcMode
                 then
-                  do  let check = updateCheck v
+                  do  uq <- gets gUniq
+                      let check = updateCheck (iUnique info) uq v
                           write =
                             if vecHasRefs c
                               then ty ++ " old_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ val ++ "; "
@@ -383,15 +384,19 @@ vectorCall info cls op key args =
               emit "/* Vector.unsafeSet */"
               if rcMode
                 then
-                  do  let check = updateCheck v
-                          uniq = case check of { CheckCount -> t ++ "->rc == 1"; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ") != NULL" }
+                  do  uq <- gets gUniq
+                      let check = updateCheck (iUnique info) uq v
+                          uniq = case check of { CheckCount -> t ++ "->rc == 1"; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
                           write =
                             if vecHasRefs c
                               then ty ++ " old_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ val ++ "; "
                                    ++ concat [ "fic_drop(" ++ p ++ "); " | p <- refPaths c ("old_" ++ t) ]
                               else at t i' ++ " = " ++ val ++ "; "
-                      emit ("if (" ++ uniq ++ ") { " ++ write ++ "FIC_STAT(fic_n_inplace++); }")
-                      emit ("else " ++ t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
+                      case check of
+                        KnownUnique -> emit ("{ (void)" ++ uniq ++ "; " ++ write ++ "FIC_STAT(fic_n_inplace++); }")     -- HOIST-1: no test
+                        CheckCount ->
+                          do  emit ("if (" ++ uniq ++ ") { " ++ write ++ "FIC_STAT(fic_n_inplace++); }")
+                              emit ("else " ++ t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
                 else emit (t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
               return t
         ("unsafeSwap", [i, j, v]) ->
@@ -402,11 +407,15 @@ vectorCall info cls op key args =
               emit "/* Vector.unsafeSwap */"
               if rcMode
                 then
-                  do  let check = updateCheck v
-                          uniq = case check of { CheckCount -> t ++ "->rc == 1"; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ") != NULL" }
-                      emit ("if (" ++ uniq ++ ") { "
-                            ++ ty ++ " sw_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ at t j' ++ "; " ++ at t j' ++ " = sw_" ++ t ++ "; FIC_STAT(fic_n_inplace++); }")
-                      emit ("else " ++ t ++ " = fic_vector_swap(" ++ i' ++ ", " ++ j' ++ ", " ++ t ++ ", " ++ wh ++ ");")
+                  do  uq <- gets gUniq
+                      let check = updateCheck (iUnique info) uq v
+                          uniq = case check of { CheckCount -> t ++ "->rc == 1"; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
+                          body = ty ++ " sw_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ at t j' ++ "; " ++ at t j' ++ " = sw_" ++ t ++ "; FIC_STAT(fic_n_inplace++); }"
+                      case check of
+                        KnownUnique -> emit ("{ (void)" ++ uniq ++ "; " ++ body)       -- HOIST-1: no test
+                        CheckCount ->
+                          do  emit ("if (" ++ uniq ++ ") { " ++ body)
+                              emit ("else " ++ t ++ " = fic_vector_swap(" ++ i' ++ ", " ++ j' ++ ", " ++ t ++ ", " ++ wh ++ ");")
                 else emit (t ++ " = fic_vector_swap(" ++ i' ++ ", " ++ j' ++ ", " ++ t ++ ", " ++ wh ++ ");")
               return t
         -- FIX3: a fill loop (gcc makes a memset or vector stores of it for RAW elements); the element is moved into the vector, the
@@ -438,7 +447,8 @@ vectorCall info cls op key args =
               t <- target (vs !! 2)
               if rcMode
                 then
-                  do  let check = updateCheck v
+                  do  uq <- gets gUniq
+                      let check = updateCheck (iUnique info) uq v
                       emit ("if (" ++ unique check t ++ "FIC_VECTOR_IN_RANGE(" ++ subject check t ++ ", " ++ i' ++ ") && FIC_VECTOR_IN_RANGE(" ++ t ++ ", " ++ j' ++ ")) { "
                             ++ ty ++ " sw_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ at t j' ++ "; " ++ at t j' ++ " = sw_" ++ t ++ "; FIC_STAT(fic_n_inplace++); }")
                       emit ("else " ++ t ++ " = fic_vector_swap(" ++ i' ++ ", " ++ j' ++ ", " ++ t ++ ", " ++ wh ++ ");")
@@ -450,7 +460,8 @@ vectorCall info cls op key args =
               t <- target (vs !! 1)
               if rcMode
                 then
-                  do  let check = updateCheck v
+                  do  uq <- gets gUniq
+                      let check = updateCheck (iUnique info) uq v
                       emit ("if (" ++ unique check t ++ "FIC_VECTOR_ROOM(" ++ subject check t ++ ")) { "
                             ++ at t ("FIC_VECTOR_LEN(" ++ t ++ ")") ++ " = " ++ val ++ "; FIC_VECTOR_LEN(" ++ t ++ ")++; FIC_STAT(fic_n_inplace++); }")
                       emit ("else " ++ t ++ " = fic_vector_push(&" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")

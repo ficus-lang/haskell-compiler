@@ -1,0 +1,46 @@
+module Main exposing (main)
+
+-- ACCEPT: nested loops: the outer loop passes its vector to the inner one (a unique clone inside the outer loop)
+-- EXPECT rows hoisted
+-- EXPECT cols unique
+
+import Vector exposing (Vector)
+
+
+cols : Int -> Int -> Int -> Vector Int -> Vector Int
+cols r c w v =
+    if c >= w then
+        v
+
+    else
+        cols r (c + 1) w (Vector.set (r * w + c) (r * 10 + c) v)
+
+
+rows : Int -> Int -> Int -> Vector Int -> Vector Int
+rows r h w v =
+    if r >= h then
+        v
+
+    else
+        rows (r + 1) h w (cols r 0 w v)
+
+
+report : () -> ()
+report _ =
+    let
+        v0 =
+            Vector.repeat 12 0
+
+        grid =
+            rows 0 3 4 v0
+    in
+    Debug.log "grid" ( Vector.toList grid, Vector.toList v0 ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

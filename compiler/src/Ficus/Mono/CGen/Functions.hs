@@ -18,7 +18,7 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, fresh)
-import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText)
+import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
 
@@ -31,6 +31,15 @@ genFunction info d =
       emit (signature info d ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
       modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d), gLooped = False })
+      -- HOIST-1: the vectors tested once at entry (a shared one is copied here; the loop's updates then write without a test)
+      let claim = Map.lookup (mdClone d) (iUnique info)
+      rcMode <- gets gRc
+      modify' (\g -> g { gUniq = if rcMode then maybe Set.empty ucNames claim else Set.empty })
+      when rcMode $
+        forM_ (maybe [] ucEntry claim) $ \i ->
+          do  site <- gets gSite
+              let p = localName (fst (mdParams d !! i))
+              emit ("  " ++ p ++ " = fic_vector_own(" ++ p ++ ", \"" ++ fst (cString site) ++ "\");")
       -- the body is generated first to know whether a loop is needed
       saved <- gets gOut
       savedIndent <- gets gIndent
@@ -43,7 +52,7 @@ genFunction info d =
         Nothing -> return ()
       body <- gets gOut
       looped <- gets gLooped
-      modify' (\g -> g { gOut = saved, gIndent = savedIndent, gSelf = Nothing })
+      modify' (\g -> g { gOut = saved, gIndent = savedIndent, gSelf = Nothing, gUniq = Set.empty })
       if looped
         then
           do  emit "  for (;;) {"
