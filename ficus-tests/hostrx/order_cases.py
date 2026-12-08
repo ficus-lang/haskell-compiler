@@ -1,12 +1,13 @@
 """GUI-R4f, GUI-R4g (GUI planner rev 575): the native reactor's order and timing against Elm's, on the GUI host's virtual clock.
 Each case of order/src (NAME.elm with NAME.json, ficus-tools/dom/drive.mjs's script: "until", "outs", "events", "sends", "echo")
-runs as Elm's build (bin/elm0193) under drive.mjs, whose virtual clock gives each port output its time, and natively (the reactor
-unit as run.py's other cases, ASan+UBSan, FIC_STATS) under the driver's player (`vplay`: the GUI host's handling of results, R5b's
+runs as Elm's build (bin/elm0193) under drive.mjs, whose virtual clock gives each port output its time, and natively (built as the
+GUI host's app is, `make --target=native --output=X.gui` with ffi_cases.py's stub gui-native: the driver is the host; ASan+UBSan,
+FIC_STATS; the unit of `make --output=NAME.mjs` that run.py's other cases use did not show R4f) under the driver's player (`vplay`: the GUI host's handling of results, R5b's
 budget of 4 ms for sends, events and frames, a result d as the page's setTimeout(d) of at least 1 ms, echo subscribers whose
 send-backs go to fic_rx_send after the call, with fic_rx_out_yield: `vecho ... stop`). The timed outputs of the script's "outs"
 must be equal.
   - GuiLong (gui-host e822f85, R4f): 20000 Task.perform messages after a click; Elm's "done" at 51 (and 151).
-  - RxDue (R4f): two timers due at 10, the first cut by the budget; the second runs at 10, as in Elm.
+  - RxDue (R4f): two timers due at 10, the first cut by the budget; the second runs at 10, as in Elm (on the pages too: guir5/order.py).
   - GuiPorts (gui-host e822f85, R4g): ports both ways, an echo subscriber that sends back inside the subscriber; with
     fic_rx_out_yield the send-backs run as Elm's nested send. The control without it must differ (the order before R4g).
 Every native run: exit 0, no sanitizer report, live 0."""
@@ -43,9 +44,15 @@ def native_outs(out, outs):
     return res
 
 
-def run_cases(elm, home, work, build, run, clean, cap, sh):
+def run_cases(elm, home, work, run, clean, cap, sh):
     """[(ok, line)]"""
+    import ffi_cases
     res = []
+    pw = os.path.join(work, "order-prefix")
+    os.makedirs(pw)
+    pre, why = ffi_cases.prefix(elm, pw, sh)
+    if pre is None:
+        return [(False, "FAIL order: " + why)]
     d = os.path.join(work, "order")
     shutil.copytree(os.path.join(HERE, "order"), d, ignore=shutil.ignore_patterns("elm-stuff"))
     env = dict(os.environ)
@@ -63,16 +70,18 @@ def run_cases(elm, home, work, build, run, clean, cap, sh):
             res.append((False, "FAIL %s: Elm's run: %s" % (name, r.stderr[:400])))
             continue
         want = [o for o in json.loads(r.stdout)["outs"] if o[1] in js["outs"]]
-        exes, why = build(elm, home, d, name, ".elm", ("rx",))
-        if exes is None:
-            res.append((False, "FAIL %s: %s" % (name, why)))
+        r = sh(cap + [os.path.join(pre, "bin", "ficus"), "make", "src/%s.elm" % name, "--target=native", "--output=%s.gui" % name,
+                      "--id=" + name.lower(), "--cc=" + os.path.join(pw, "cc")], env=env, cwd=d)
+        if r.returncode != 0:
+            res.append((False, "FAIL %s: native build: %s" % (name, (r.stdout + r.stderr)[-600:])))
             continue
+        app = os.path.join(d, name + ".gui")
         for stop in ((True, False) if js.get("echo") else (False,)):
             label = name + ("" if not js.get("echo") else " out_yield" if stop else " control")
             sp = os.path.join(d, label.replace(" ", "_") + ".txt")
             with open(sp, "w") as f:
                 f.write(script(js, stop))
-            rc, out, err = run(exes["rx"], sp, "")
+            rc, out, err = run(app, sp, "")
             got = native_outs(out, js["outs"])
             bad = clean(rc, err)
             control = js.get("echo") and not stop
@@ -99,7 +108,7 @@ if __name__ == "__main__":     # these cases alone: order_cases.py --elm BIN [--
     a = ap.parse_args()
     w = tempfile.mkdtemp(prefix="hostrx-order-")
     try:
-        lines = run_cases(os.path.abspath(a.elm), a.elm_home, w, R.build, R.run, R.clean, R.CAP, R.sh)
+        lines = run_cases(os.path.abspath(a.elm), a.elm_home, w, R.run, R.clean, R.CAP, R.sh)
     finally:
         shutil.rmtree(w, ignore_errors=True)
     for ok, line in lines:
