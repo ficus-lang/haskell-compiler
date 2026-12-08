@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""GUI-R5: the native page's shim (runtime/fic_wasm_shim.js + fic_transport_ipc.js + fic_wasm_dom.js, as WasmReactor.nativeShimText
+composes it) against the WASM page's, on the browser programs of ficus-tests/dom/browser.
+
+Each case is built once as a reactor (make --output=out/x.mjs). out/ipc.mjs is x.mjs with the WASM transport's text replaced by the
+IPC transport's (the order of nativeShimText). ficus-tools/dom/drive.mjs runs x.mjs (mode wasm) and ipc.mjs (mode ipc: the program is
+the same x.wasm behind ficus-tools/dom/ipc_host.mjs, a stand-in for the GUI host speaking the transport's items), with the case's
+script: the outputs (body after every frame, ports, events) and the event traces (FIC_EVENT_TRACE, the calls a native replay reads)
+must be equal. The dom step already checks the WASM run against Elm's.
+
+Not covered here: the real host's asynchronous batches, the -4 park (ipc_host answers dom_more synchronously), Vector attachments
+(GUI-d4), WASM-yield's holding (ipc_host has none: the cases with FIC_WASM_YIELD_STEPS are skipped).
+
+  python3 ficus-tests/guir5/run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B]
+"""
+import argparse, concurrent.futures, json, os, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+WS = os.path.dirname(REPO)
+BROWSER = os.path.join(REPO, "ficus-tests", "dom", "browser")
+DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
+RUNTIME = os.path.join(REPO, "runtime")
+# compiled test programs run with a memory cap (systemd-run --user --scope, when there is one)
+CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+
+
+def sh(cmd, cwd, env=None, timeout=300):
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, timeout=timeout)
+        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
+
+
+def read(p):
+    with open(p, encoding="utf-8") as f: return f.read()
+
+
+def cases():
+    return sorted(f[:-4] for f in os.listdir(os.path.join(BROWSER, "src")) if f.startswith("B") and f.endswith(".elm"))
+
+
+def run_case(name, elm, home, work):
+    d = os.path.join(work, name)
+    shutil.copytree(BROWSER, d, ignore=shutil.ignore_patterns("elm-stuff"))
+    script = os.path.join(BROWSER, "src", name + ".json")
+    if not os.path.exists(script):
+        script = os.path.join(d, "script.json")
+        with open(script, "w") as f: f.write('{"until": 2000}\n')
+    sj = json.loads(read(script))
+    if "FIC_WASM_YIELD_STEPS" in sj.get("env", {}):
+        return True, "skip %s (WASM-yield holding: the program thread's)" % name
+    rc, out, err = sh([elm, "make", "src/%s.elm" % name, "--output=out/x.mjs"], d, dict(os.environ, ELM_HOME=home))
+    if rc != 0:
+        return False, "FAIL %s: make failed\n%s" % (name, (out + err)[-600:])
+    mjs = read(os.path.join(d, "out", "x.mjs"))
+    wasm_t = read(os.path.join(RUNTIME, "fic_transport_wasm.js")).replace("__FIC_WASM_FILE__", "x.wasm")
+    if mjs.count(wasm_t) != 1:
+        return False, "FAIL %s: x.mjs does not hold the WASM transport's text once" % name
+    with open(os.path.join(d, "out", "ipc.mjs"), "w", encoding="utf-8") as f:
+        f.write(mjs.replace(wasm_t, read(os.path.join(RUNTIME, "fic_transport_ipc.js"))))
+    node = CAP + ["node", "--max-old-space-size=2048", DRIVE]
+    res = {}
+    for mode, mod in (("wasm", "out/x.mjs"), ("ipc", "out/ipc.mjs")):
+        trace = os.path.join(d, "events-%s.txt" % mode)
+        rc, out, err = sh(node + [mode, mod, "out/x.wasm", script], d, dict(os.environ, FIC_EVENT_TRACE=trace))
+        if rc != 0 or out.strip() == "":
+            return False, "FAIL %s: %s run: exit %d\n%s" % (name, mode, rc, err[-800:])
+        res[mode] = (out, read(trace) if os.path.exists(trace) else "", err)
+    bad = []
+    if res["ipc"][0] != res["wasm"][0]:
+        bad.append("OUTPUT DIFFERS\n--- wasm\n%s--- ipc\n%s" % (res["wasm"][0][:1500], res["ipc"][0][:1500]))
+    if res["ipc"][1] != res["wasm"][1]:
+        bad.append("TRACE DIFFERS\n--- wasm\n%s--- ipc\n%s" % (res["wasm"][1][:1500], res["ipc"][1][:1500]))
+    if res["ipc"][2] != res["wasm"][2]:
+        bad.append("STDERR DIFFERS\n--- wasm\n%s--- ipc\n%s" % (res["wasm"][2][-800:], res["ipc"][2][-800:]))
+    if bad:
+        return False, "FAIL %s: %s" % (name, "\n".join(bad))
+    return True, "ok %s (%d trace lines)" % (name, res["ipc"][1].count("\n"))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True)
+    ap.add_argument("--elm-home", default=os.path.join(WS, "elm-home-difftest", "0.19.3"))
+    ap.add_argument("-j", type=int, default=2)
+    ap.add_argument("--only")
+    a = ap.parse_args()
+    if not os.environ.get("WASI_SDK_PATH"):
+        print("guir5: SKIP (WASI_SDK_PATH is not set)")
+        return 0
+    elm = os.path.abspath(a.elm)
+    names = cases()
+    if a.only: names = [n for n in names if n in a.only.split(",")]
+    work = tempfile.mkdtemp(prefix="guir5.", dir=os.environ.get("TMPDIR"))
+    try:
+        homes = []
+        for i in range(max(1, a.j)):        # the compiler locks ELM_HOME: one copy per worker
+            h = os.path.join(work, "home%d" % i)
+            os.makedirs(h)
+            subprocess.run(["cp", "-r", "--reflink=auto", a.elm_home, h], check=True)
+            homes.append(os.path.join(h, os.path.basename(a.elm_home.rstrip("/"))))
+        import threading
+        lock, free = threading.Lock(), list(homes)
+
+        def one(n):
+            with lock: h = free.pop()
+            try: return run_case(n, elm, h, work)
+            finally:
+                with lock: free.append(h)
+
+        failed = ran = 0
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.j)) as ex:
+            for ok, line in ex.map(one, names):
+                print(line, flush=True)
+                failed += 0 if ok else 1
+                ran += 0 if line.startswith("skip") else 1
+        print("guir5: %d cases, %d failed" % (ran, failed))
+        return 1 if failed else 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

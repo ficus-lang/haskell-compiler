@@ -5,6 +5,7 @@ module WebHtml
   , defaultWasm
   , reactorFor
   , writePage
+  , writeNativePage
   , isCliMain
   , cliExe
   , severalCliProblem
@@ -176,6 +177,19 @@ writePage html moduleName mjs embedded =
               <> "  globalThis.app = await init({ node: document.getElementById(\"elm\") });\n"
               <> "}\n"
       B.writeFile html (sandwich moduleName body)
+
+
+-- | GUI-R5 (gui-host docs/GUI-D-DESIGN.md section 3): the GUI host's native page (B5) `html` of the main module `moduleName`, whose
+-- program's C is `program`: Elm's page with the shim on the IPC transport (runtime/fic_transport_ipc.js) inside; no .wasm, the
+-- program is native C linked into the host (R4b packs this page). The program's kind comes from the host (ficusChannel.kind).
+writeNativePage :: FilePath -> String -> BS.ByteString -> IO ()
+writeNativePage html moduleName program =
+  do  Dir.createDirectoryIfMissing True (FP.takeDirectory html)
+      B.writeFile html $ sandwich moduleName $
+        B.byteString (compactShim (BS8.pack (WasmReactor.nativeShimText program moduleName)))
+        <> "try {\n"
+        <> "  globalThis.app = await init({ node: document.getElementById(\"elm\") });\n"
+        <> "}\n"
 
 
 -- | WEB-size2: one gzip member without optional header fields (what ficGunzip of runtime/fic_wasm_unpack.js reads)
