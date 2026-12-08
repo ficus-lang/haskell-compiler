@@ -433,8 +433,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                   case CGen.generateWith order rcMode program' of
                                     Left errs -> failWith errs
                                     -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
-                                    Right text | Just (plan, _) <- guiApp, Just _ <- GuiApp.nativeDir plan, Just _ <- Stdin.wasmRefusal text -> failWith [GuiApp.nativeUnsupportedProblem (GuiApp._out plan)]
-                                    Right text | wasm, Just why <- Stdin.wasmRefusal text -> failWith [why]     -- FFI-e2; IO-c: Console reads
+                                    -- GUI-R4e: asynchronous extern tasks are allowed there (the GUI host polls fic_post's wake fd); Console reads are not
+                                    Right text | Just (plan, _) <- guiApp, Just _ <- GuiApp.nativeDir plan, Stdin.bodyUsesStdin text -> failWith [GuiApp.nativeUnsupportedProblem (GuiApp._out plan)]
+                                    Right text | wasm, not (GuiApp.isNative guiApp), Just why <- Stdin.wasmRefusal text -> failWith [why]     -- FFI-e2; IO-c: Console reads
                                     Right text | not wasm, Just why <- WebFile.nativeRefusal text, not (WebHttp.httpUsed text) -> failWith [why]     -- WEB-file
                                     Right text | not wasm, Just why <- WebHttp.nativeRefusal text -> failWith [why]     -- WEB-http
                                     -- DIST-3: only `ficus run` builds an executable that is not shown (Run)

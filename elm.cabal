@@ -287,6 +287,7 @@ executable ficus
         Ficus.Mono.ExternAsync
         Ficus.Mono.FfiBuilderCheck
         Ficus.Mono.Loop
+        Ficus.Mono.FfiLoop
         Ficus.Mono.Stdin
         Ficus.Mono.ExternTask
         Ficus.Mono.FfiMap
