@@ -110,8 +110,7 @@ source) qualify; `filter` keeps the fresh-vector collector.
 * `List/Array/Vector/Set/Dict.toIter` and `fromIter` as module functions in ITER-a; as attached members (`builtinHas`, A5 rule 2,
   result-type selection like `zero`) in ITER-d. `BContainer` needs a per-type split; Set/Dict use A4b's gated comparable containers.
 * `Lazy` bridge: `LList a = Nil | Cons a (Lazy (LList a))`, `LList.toIter`, `LList.fromIter`.
-* JS: plain Elm output, correct and unfused; generic `has fromIter` code waits for JS-FEATURES option A; Vector and sized ranges use the
-  JS-c and JS-b kernels, which have landed since 28 Nov.
+* JS: plain Elm output, correct and unfused; generic `has fromIter` waits for JS-FEATURES option A.
 
 ## 6. Range sugar for `.fic`
 
@@ -153,6 +152,30 @@ chain); must fuse: no allocation per element by the runtime counters and no `fic
 | `Dict.toIter` then `foldl`, 10^6 keys | `Dict.foldl` | <= 1.5 x |
 | (b), (c) | before | unchanged (`Stream`/CIS) |
 
+### 7.1 Measured today: four ways to sum (8 Dec, bin/elmficHead, no compiler change)
+
+Programs in the session scratchpad (`Main.fic` with `Cli.arguments` choosing the mode; `hand.c`). gcc 16.2 `-O2 -ffp-contract=off`,
+median of 5, `Clock.monotonic` around the fold only, under the 4G memory cap; allocations per element = `FIC_STATS` allocs of the mode
+minus those of a mode that only builds the data, at 10^6. Answers equal in every run. `GLIBC_TUNABLES=glibc.malloc.hugetlb=1` for all
+rows: without it the Ficus vector (built by `push` into `withCapacity`) got no transparent huge pages here (THP = madvise) and the
+known fold took 0.94 ns, although its loop is the same five instructions as the hand-written one (checked in the disassembly).
+
+| way | Vector Int, 10^8: ns/elem | allocs/elem | List Int, 10^7: ns/elem | allocs/elem |
+|---|---|---|---|---|
+| (1) hand-written C | 0.23 (not vectorized at `-O2`: GCC's very-cheap cost model; `-O3` vectorizes, 0.20) | 0 | 0.98 | 0 |
+| (2) `foldl (+)`, known function | 0.24 (W3 loop, `+` inlined) | 0 | 3.57 (`fic_o_ip` cells, Int inline; gap is memory layout, not analyzed) | 0 |
+| (3) `foldl f`, `f` chosen at run time | 1.35 (`fic_ap2` per element) | 0 | 4.05 | 0 |
+| (4) `{sum, count}` accumulator, unknown `f` | 4.56 | **1** (the record is boxed to pass through `fic_ap2`) | 7.31 | **1** |
+
+**What ITER fusion recovers in (3), and what not.** K1 to K3 specialize on *known* functions; they remove the iterator's own costs
+(the `Next` value, the step closure, the state) but leave a call of an unknown `f` as `fic_ap2`: (3) stays at about 1.1 ns above (2) per
+element, with no inlining and no vectorization. Not recoverable by any pass: an `f` that really comes from data, a port, or a parameter
+of a function the specializer is refused (budgets, H22a). Recoverable by a rule outside ITER (proposal **K4, known alternatives**): when
+the unknown function is an `if`/`case` over a few known closures, as here, unswitch the loop (`foldl (if c then f else g)` becomes
+`if c then foldl f else foldl g`), each branch then (2), under the per-origin budget. (4) needs neither: its fix is the closure ABI
+(a record accumulator passed unboxed, or the boxed cell reused: `reuse_hit` is 0 today). With a known function (`hamnthstream`'s case)
+the record stays a C struct, 0 allocations.
+
 ## 8. Slice plan
 
 Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/elmficITER<x>`, gates.sh plus its targeted step, an nq
@@ -183,5 +206,6 @@ direct argument (`Iter.foldlWith step g z s`), which W3 already specializes.
 4. **T4 sharing:** the Haskell side gets a `Step` type with the same constructor names, mapped by the translation rule to `Step.Step`,
    rather than reusing elm/parser's `Parser.Step`? *Recommend yes (rev 557: debug once, in Haskell).*
 5. **ITER-b model:** Opus High for fusion, the others Sonnet or Opus Medium as in the table? *Recommend yes.*
-6. **Re-baseline:** re-measure (a), (b), (c) of `hamnthstream` on today's compiler in ITER-a before the gate is applied? *Recommend yes;
+6. **K4 (known alternatives, section 7.1):** a separate small Known slice after ITER-b? *Recommend yes, measured on (3).*
+7. **Re-baseline:** re-measure (a), (b), (c) of `hamnthstream` on today's compiler in ITER-a before the gate is applied? *Recommend yes;
    the 17 Nov numbers predate HOIST, CASE-sw and W7.*
