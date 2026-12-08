@@ -17,6 +17,7 @@ import Terminal.Helpers
 
 import qualified Bump
 import qualified Develop
+import qualified GuiApp
 import qualified Diff
 import qualified FicusTest
 import qualified Init
@@ -232,13 +233,14 @@ make =
       flags Make.Flags
         |-- onOff "debug" "Turn on the time-travelling debugger. It allows you to rewind and replay events. The events can be imported/exported into a file, which makes for very precise bug reports!"
         |-- onOff "optimize" "Turn on optimizations to make code smaller and faster. For example, the compiler renames record fields to be as short as possible and unboxes values to reduce allocation."
-        |-- flag "output" Make.output "Specify the output file; its name decides the kind. x.js and x.html are JavaScript (x.html with --target=wasm is a WebAssembly page); a name without an extension is a native executable; x.c is C; x.wasm is a WASI command; x.mjs is a WebAssembly module with its JavaScript; /dev/null generates nothing."
+        |-- flag "output" Make.output "Specify the output file; its name decides the kind. x.js and x.html are JavaScript (x.html with --target=wasm is a WebAssembly page); a name without an extension is a native executable; x.c is C; x.wasm is a WASI command; x.mjs is a WebAssembly module with its JavaScript; x.gui is a desktop app (Linux x86-64: the Ficus GUI host with the WebAssembly page inside); /dev/null generates nothing."
         |-- flag "report" Make.reportType "You can say --report=json to get error messages as JSON. This is only really useful if you are an editor plugin. Humans should avoid it!"
         |-- flag "docs" Make.docsFile "Generate a JSON file of documentation for a package. Eventually it will be possible to preview docs with `reactor` because it is quite hard to deal with these JSON files directly."
         |-- onOff "rc" "Ficus: with --output=x.c, count references (dup/drop, stage iv). This is the default."
         |-- onOff "no-rc" "Ficus: with --output=x.c, do not count references: the program never frees (the oracle of the counted build)."
         |-- flag "cc" Native.ccParser "Ficus: the C compiler for --output=NAME (an executable: a name without an extension). The default is $CC, else cc. With --debug the executable is built with -O0 -g instead of -O2."
         |-- flag "target" Wasm.targetParser "Ficus: --target=wasm or --target=native. WebAssembly needs wasi-sdk 34.x: in WASI_SDK_PATH when that is set, else in <bin>/../share/ficus/wasi-sdk or /opt/wasi-sdk. Without --target the output name decides (see --output); without --output see the description above."
+        |-- flag "id" GuiApp.idParser "Ficus: with --output=x.gui, the app id, which names the app's stored data. The default comes from the output name."
   in
   Terminal.Command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 
