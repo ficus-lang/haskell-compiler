@@ -1,0 +1,39 @@
+module Main exposing (main)
+
+-- ACCEPT: elements with counts (String): the old element is released by the write without a test; a second vector only read
+-- EXPECT copyInto hoisted
+
+import Vector exposing (Vector)
+
+
+copyInto : Int -> Vector String -> Vector String -> Vector String
+copyInto i src dst =
+    if i >= Vector.length src then
+        dst
+
+    else
+        copyInto (i + 1) src (Vector.set i (Maybe.withDefault "?" (Vector.get i src) ++ "!") dst)
+
+
+report : () -> ()
+report _ =
+    let
+        src =
+            Vector.fromList [ "a", "bb", "ccc" ]
+
+        dst =
+            Vector.repeat 4 "-"
+
+        out =
+            copyInto 0 src dst
+    in
+    Debug.log "strings" ( Vector.toList out, Vector.toList dst, Vector.toList src ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,28 @@
+module Main exposing (main)
+
+-- ACCEPT (elision i): a fresh vector updated in the function that made it, no loop
+-- EXPECT build fresh
+
+import Vector exposing (Vector)
+
+
+build : Int -> Vector Int
+build n =
+    Vector.repeat n 0
+        |> Vector.set 0 7
+        |> Vector.push 5
+        |> Vector.swap 0 (n - 1)
+
+
+report : () -> ()
+report _ =
+    Debug.log "fresh" (Vector.toList (build 4)) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

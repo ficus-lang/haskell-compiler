@@ -25,6 +25,8 @@ module Ficus.Mono.CGen.VectorHelpers
 import Control.Monad.State.Strict (modify')
 import qualified Data.List as List
 import qualified Data.Set as Set
+import qualified Data.Map.Strict as Map
+import qualified Ficus.Mono.HoistCheck as HoistCheck
 import qualified Ficus.Mono.ExternAsync as ExternAsync
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.VecStore as VecStore
@@ -52,18 +54,19 @@ vecTag c = if boxedClass c == CRef then "FIC_TAG_VEC_REF" else "FIC_TAG_VEC_RAW"
 -- are INLINE in the generated code: when the array is unique (count 1) and the index is in range the element is written in place (the
 -- element that was there loses its count); otherwise the slow path `fic_ja_set` is called, which copies a shared array.
 --
--- `UpdateCheck` is the place where the two planned elisions of the test go (not implemented: `updateCheck` answers `CheckCount` for every
--- update). Both would be decided by the Rc pass, marked on the array argument, and verified by RcCheck:
---   (i)  the array is FRESH: created in this function (the result of a call that makes a new array) and never dup'd before the update;
---   (ii) the update is in a self tail loop whose owned accumulator is the array, and the test was done once before the loop.
+-- `UpdateCheck` is the place where the two elisions of the test go (HOIST-1, Ficus.Mono.Hoist; verified by Ficus.Mono.HoistCheck):
+--   (i)  the vector is FRESH: created in this function and never shared before the update;
+--   (ii) the update is in a self tail loop whose owned vector is tested once at entry, or in a unique clone such a loop calls.
+-- Only Vector updates are elided; an Array update always tests the count.
 data UpdateCheck
   = CheckCount        -- test the count at run time
   | KnownUnique       -- the compiler knows that the array is unique: no test of the count (the index is still tested)
 
 
--- | how the update of this array expression is checked (today: always at run time)
-updateCheck :: MExpr -> UpdateCheck
-updateCheck _ = CheckCount
+-- | how the update of this vector expression is checked: no test when the checker's `uniqueExpr` holds for it (`names`: the claimed
+-- locals of the clone being generated)
+updateCheck :: Map.Map CloneId UniqueClaim -> Set.Set String -> MExpr -> UpdateCheck
+updateCheck claims names v = if HoistCheck.uniqueExpr claims names v then KnownUnique else CheckCount
 
 
 -- | the statements of a checked update; the result is the variable that holds the updated array

@@ -1,0 +1,38 @@
+module Main exposing (main)
+
+-- REFUSE: the helper borrows the vector and keeps it (returns it inside a pair), so the loop's vector is shared after the call
+-- EXPECT keepLoop checked
+
+import Vector exposing (Vector)
+
+
+keep : Vector Int -> ( Int, Vector Int )
+keep v =
+    ( Vector.length v, v )
+
+
+keepLoop : Int -> Vector Int -> List ( Int, Vector Int ) -> ( Vector Int, List ( Int, Vector Int ) )
+keepLoop i v acc =
+    if i >= 3 then
+        ( v, acc )
+
+    else
+        keepLoop (i + 1) (Vector.set i 9 v) (keep v :: acc)
+
+
+report : () -> ()
+report _ =
+    let
+        ( v, kept ) =
+            keepLoop 0 (Vector.repeat 3 0) []
+    in
+    Debug.log "keep" ( Vector.toList v, List.map (\( n, w ) -> ( n, Vector.toList w )) kept ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

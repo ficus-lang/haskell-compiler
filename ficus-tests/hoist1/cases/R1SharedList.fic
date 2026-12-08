@@ -1,0 +1,29 @@
+module Main exposing (main)
+
+-- REFUSE: every version of the vector is kept in a list inside the loop (the vector is shared there)
+-- EXPECT history checked
+
+import Vector exposing (Vector)
+
+
+history : Int -> Vector Int -> List (Vector Int) -> List (Vector Int)
+history i v acc =
+    if i >= 3 then
+        v :: acc
+
+    else
+        history (i + 1) (Vector.set i 1 v) (v :: acc)
+
+
+report : () -> ()
+report _ =
+    Debug.log "history" (List.map Vector.toList (history 0 (Vector.repeat 3 0) [])) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

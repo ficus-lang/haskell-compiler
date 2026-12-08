@@ -1,0 +1,69 @@
+module Main exposing (main)
+
+-- REFUSE (HOIST-1b, rev 563): a search loop that usually exits before its first update (its exit test reads the vector), on a shared
+-- vector: a copy at entry would copy it on every call where today's code copies nothing. The run must copy as often as the reference.
+-- EXPECT-COPY clearUntil checked
+-- EXPECT-COPY bump hoisted
+
+import Vector exposing (Vector)
+
+
+get : Int -> Vector Int -> Int
+get i a =
+    Vector.get i a |> Maybe.withDefault -1
+
+
+clearUntil : Int -> Vector Int -> Vector Int
+clearUntil i v =
+    if get i v < 0 then
+        v
+
+    else
+        clearUntil (i + 1) (Vector.set i 0 v)
+
+
+-- a counted loop (the test reads only i and n) still copies at entry
+bump : Int -> Int -> Vector Int -> Vector Int
+bump i n v =
+    if i >= n then
+        v
+
+    else
+        bump (i + 1) n (Vector.set i (get i v + 1) v)
+
+
+run : Int -> Int -> Vector Int -> Int
+run k acc v =
+    if k <= 0 then
+        acc
+
+    else
+        let
+            start =
+                if modBy 100 k == 0 then 1 else 0
+
+            r =
+                clearUntil start v
+        in
+        run (k - 1) (acc + get 1 r + get 2 v) v
+
+
+report : () -> ()
+report _ =
+    let
+        v =
+            Vector.fromList (-1 :: List.repeat 99 1)
+
+        b =
+            bump 1 5 v
+    in
+    Debug.log "early" ( run 2000 0 v, List.take 6 (Vector.toList b), List.take 6 (Vector.toList v) ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

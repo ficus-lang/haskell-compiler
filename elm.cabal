@@ -264,6 +264,8 @@ executable ficus
         Ficus.JsVecElab
         Ficus.Mono.Layout
         Ficus.Mono.Free
+        Ficus.Mono.Hoist
+        Ficus.Mono.HoistCheck
         Ficus.Mono.Reuse
         Ficus.Mono.Borrow
         Ficus.Mono.Rc

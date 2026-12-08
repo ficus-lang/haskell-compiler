@@ -12,6 +12,7 @@ module Ficus.Mono.Ir
   , MDef(..)
   , MProgram(..)
   , UnionShape(..)
+  , UniqueClaim(..)
   , children
   , exprRefs
   )
@@ -160,8 +161,27 @@ data MProgram =
                                                     -- helpers compare and hash them structurally
     , mpOwnMembers :: Set.Set (String, String)      -- (A4b) the (member, type id) of the types with a written `eq`, `compare`
                                                     -- or `hash`: the C generator refuses to reach one without its clone
+    , mpUnique :: Map.Map CloneId UniqueClaim       -- HOIST-1 (Ficus.Mono.Hoist): the vectors a clone knows to be unique;
+                                                    -- verified by Ficus.Mono.HoistCheck, used by the C generator
     }
   deriving (Show)
+
+
+-- | HOIST-1 (S6 elisions i and ii): what a clone knows about the uniqueness of its vectors. The locals in `ucNames` hold a vector whose
+-- count is 1 wherever the clone updates it, so the update needs no test of the count (`KnownUnique`). Their roots: a parameter tested
+-- once at entry (`ucEntry`), a parameter every caller passes unique (`ucAssumed`: a unique clone, called only from where the argument
+-- is known unique), or a fresh vector made in the body. A loop's test at entry either copies a shared vector (the default, as the
+-- rev 556 decision says; the loop's own body is then the unique one) or, with FICUS_HOIST_DISPATCH=1, DISPATCHES (`ucDispatch`: unique
+-- vectors go on in the unique clone of the loop; a shared one in the clone's own body, unchanged).
+data UniqueClaim =
+  UniqueClaim
+    { ucEntry :: [Int]                 -- positions of the parameters tested at entry (a self tail loop of its own)
+    , ucAssumed :: [Int]               -- positions of the parameters every caller passes unique
+    , ucNames :: Set.Set String        -- the locals known unique (the roots and what is derived from them by updates)
+    , ucResult :: Bool                 -- the result is a unique vector (every exit is one of `ucNames`, an update of one, or fresh)
+    , ucDispatch :: Maybe CloneId      -- the unique clone a loop goes over to when its `ucEntry` vectors are unique
+    }
+  deriving (Eq, Show)
 
 
 -- | the direct sub-expressions of a node, in evaluation order

@@ -35,6 +35,7 @@ import qualified Data.Map.Strict as Map
 import Ficus.Mono.Borrow (viewExpr, viewRoot)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
+import qualified Ficus.Mono.HoistCheck as HoistCheck
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
 import Ficus.Mono.Layout (leavesOf, objSizeClass)
@@ -81,6 +82,8 @@ rcCheck program =
         | d <- clones, Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- tailCheck byId d body ]
      ++ [ "rc check: " ++ mdName d ++ ": " ++ err
         | d <- clones, Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- takeCheck caps body ]
+     -- HOIST-1: the uniqueness claims (Ficus.Mono.HoistCheck)
+     ++ HoistCheck.hoistCheck program caps
 
 
 bad :: String -> CK a

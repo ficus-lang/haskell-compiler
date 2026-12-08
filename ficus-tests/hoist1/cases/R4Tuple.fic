@@ -1,0 +1,38 @@
+module Main exposing (main)
+
+-- REFUSE: the vector comes back inside a tuple from a helper in the middle of the loop
+-- EXPECT viaTuple checked
+
+import Vector exposing (Vector)
+
+
+split : Vector Int -> ( Vector Int, Int )
+split v =
+    ( v, Vector.length v )
+
+
+viaTuple : Int -> Vector Int -> Vector Int
+viaTuple i v =
+    if i >= 3 then
+        v
+
+    else
+        let
+            ( w, n ) =
+                split v
+        in
+        viaTuple (i + 1) (Vector.set i n w)
+
+
+report : () -> ()
+report _ =
+    Debug.log "tuple" (Vector.toList (viaTuple 0 (Vector.repeat 3 0))) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

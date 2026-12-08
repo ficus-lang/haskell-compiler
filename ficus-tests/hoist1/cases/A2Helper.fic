@@ -1,0 +1,46 @@
+module Main exposing (main)
+
+-- ACCEPT: the GOURDON shape: the update is two calls deep (markStride -> markBit -> Vector.update)
+-- EXPECT markStride hoisted
+-- EXPECT markBit unique
+
+import Bitwise
+import Vector exposing (Vector)
+
+
+markStride : Int -> Int -> Int -> Vector Int -> Vector Int
+markStride bit to stride page =
+    if bit >= to then
+        page
+
+    else
+        markStride (bit + stride) to stride (markBit bit page)
+
+
+markBit : Int -> Vector Int -> Vector Int
+markBit index page =
+    Vector.update (Bitwise.shiftRightBy 5 index) (\w -> Bitwise.or w (Bitwise.shiftLeftBy (Bitwise.and index 31) 1)) page
+
+
+report : () -> ()
+report _ =
+    let
+        page =
+            Vector.repeat 8 0
+
+        once =
+            markStride 3 256 7 page
+
+        twice =
+            markStride 1 256 11 once
+    in
+    Debug.log "words" ( Vector.toList once, Vector.toList twice ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

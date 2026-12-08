@@ -114,6 +114,18 @@ static void fic_vector_shared(const char *op, fic_ref v, const char *where) {
             op, (long long)FIC_VECTOR(v)->len, (unsigned)v->rc, where != NULL ? where : "?");
   }
 }
+/* HOIST-1 (Ficus.Mono.Hoist): the test of the count lifted out of a self tail loop. The loop owns the vector and never shares it, so the
+   count of 1 is a loop invariant: it is tested once, at the entry of the loop, and a shared vector is copied there (as its first update
+   would have copied it; the capacity is kept for the pushes); the updates inside the loop write without a test. */
+static fic_ref fic_vector_own(fic_ref v, const char *where) {
+  fic_ref r;
+  if (v->rc == 1) return v;
+  fic_vector_shared("update (at the entry of a loop)", v, where);
+  FIC_STAT(fic_n_copied++);
+  r = fic_vector_copy(v, FIC_VECTOR(v)->cap);
+  FIC_RC_DROP(v);
+  return r;
+}
 #endif
 
 /* the capacity a vector of n elements grows to */

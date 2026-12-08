@@ -1,0 +1,33 @@
+module Main exposing (main)
+
+-- REFUSE: the vector is captured by a closure made inside the loop
+-- EXPECT closures checked
+
+import Vector exposing (Vector)
+
+
+closures : Int -> Vector Int -> List (Int -> Int) -> ( Vector Int, List (Int -> Int) )
+closures i v fs =
+    if i >= 3 then
+        ( v, fs )
+
+    else
+        closures (i + 1) (Vector.set i (i + 5) v) ((\k -> Maybe.withDefault -1 (Vector.get k v)) :: fs)
+
+
+report : () -> ()
+report _ =
+    let
+        ( v, fs ) =
+            closures 0 (Vector.repeat 3 0) []
+    in
+    Debug.log "closures" ( Vector.toList v, List.map (\f -> List.map f [ 0, 1, 2 ]) fs ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
