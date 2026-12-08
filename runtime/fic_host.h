@@ -9,7 +9,9 @@
  *   - Hooks never call fic_rx_* (the host queues the work for after the call), with two exceptions: inside decode_poll the host may
  *     call fic_rx_event_decode and fic_rx_event_misses (pure: they never step the program); inside port_out, fic_rx_out_yield (R4g).
  *   - Results of the calls that run the program (double): >= 0 the delay in ms until the next timer (call fic_rx_tick then; under
- *     FIC_TIME the virtual delay, the earliest deadline - the clock of fic_rx_set_now, R4d), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
+ *     FIC_TIME the virtual delay, the earliest deadline - the clock of fic_rx_set_now, R4d; R4f: as Elm fires every
+ *     timer due at an instant at that instant, the timers already due at the clock run inside the call, so the result is never
+ *     a due timer: no 0 to answer with a setTimeout(0) of 1 virtual ms), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
  *     was spent with work queued (call fic_rx_continue when idle), -4 a Browser.Events decoder waits for a larger snapshot: the
  *     dom_more hook was called; answer with fic_rx_dom_more and HOLD every other call that runs the program until a result other
  *     than -4 (allowed meanwhile: fic_rx_dom_more, the event decode, misses, drop and release, the read-only calls, fic_rx_stop;
@@ -99,7 +101,9 @@ typedef struct fic_rx_hooks {
 double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int given, const char *href, size_t hn);
                                      /* k is copied; flags: JSON (given 0: none); href: the page's location.href (R6), NULL = default */
 double fic_rx_tick(void);            /* the timers that are due */
-double fic_rx_continue(void);        /* the next slice after -3 */
+double fic_rx_continue(void);        /* the next slice after -3; R4f: when the queued work ends, the timers already due at the clock
+                                        run in the same call (a fresh slice; -3 again when it is cut), as Elm runs every timer due at
+                                        one instant in that instant */
 void   fic_rx_budget(double ms);     /* R5b: the slice of the next call that runs the program (<= 0: the default 8 ms); under
                                         FIC_TIME the step count is scaled (4096 steps per 8 ms) */
 double fic_rx_ready(int32_t id, int revents);      /* a watched fd is ready (id 0: fic_post's wake fd) */

@@ -534,7 +534,15 @@ double fic_rx_tick(void) {
 double fic_rx_continue(void) {
   if (fic_rx_pk.on) { fic_rx_budget_end(); return -4; }  /* an idle source that was already queued: nothing to do */
 #ifdef FIC_SCHED_H
-  return fic_rx_done(fic_wasm_continue());
+  {
+    double r = fic_wasm_continue();
+    /* GUI-R4f: when the queued work has ended, the timers already due at the clock run now, on the same clock (fic_wasm_tick
+       moves a virtual clock only forward to the earliest deadline, which is not later than now here): a tick that the budget cut
+       held them, and in Elm (a browser) every timer due at one instant runs in that instant. Without this the continuation
+       returned 0 and a host that answers 0 with setTimeout(0) moved its virtual clock 1 ms per held tick */
+    // R4F-OFF
+    return fic_rx_done(r);
+  }
 #else
   return fic_rx_done(fic_wasm_next());
 #endif

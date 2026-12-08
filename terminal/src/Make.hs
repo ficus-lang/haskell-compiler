@@ -166,7 +166,7 @@ run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag)
                      (Nothing, Just (FicC cOut)) | debug -> return (Just (debugCProblem cOut))
                      -- R4b: a native .gui needs the C compiler, not the wasi-sdk
                      (Nothing, Just (Page _ _ _))
-                       | Right (Just plan) <- gui, Just _ <- GuiApp.nativeDir plan -> Native.precheck ccFlag (GuiApp._out plan)
+                       | Right (Just plan) <- gui, Just _ <- GuiApp.nativeDir plan -> fmap (GuiApp.noCompilerProblem (GuiApp._out plan)) <$> Native.precheck ccFlag (GuiApp._out plan)     -- GUI-R4f: names --target=wasm
                        | otherwise -> Wasm.precheck
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
                                                  | otherwise -> Native.precheck ccFlag exe

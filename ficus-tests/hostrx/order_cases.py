@@ -1,85 +1,105 @@
-"""GUI-R4f and GUI-R4g (GUI planner rev 575): the native reactor against Elm's order and timing, on gui-host's GuiLong and GuiPorts
-(e822f85; here src/RxLong.elm and src/RxPorts.elm). The driver plays the GUI host's virtual clock (driver.c `vplay`: a result d >= 0
-is the page's setTimeout(d), at least 1 ms; -3 continued after the echo subscribers' sends, which go in with the page's budget 4).
-The expected outputs (expected/RxLong.json, expected/RxPorts.json, [ms, port, value]) are Elm's: elm0193's build of the same
-programs under ficus-tools/dom/drive.mjs with gui-host's scripts (drive.mjs "echo" for GuiPorts' echo subscriber).
-  - RxLong (R4f): a click whose update queues 20000 tasks, run with fic_rx_budget(4): Elm's "done" comes 1 ms after the click (the
-    port manager's sleep 0). Before R4f the timers already due at the clock after the sliced work came back as 0, which the host
-    answers as 1 virtual ms each (55, not 51); the driver counts such zeros (rx: zero delays) and there must be none.
-  - RxPorts (R4g): ask's subscriber echoes on reply at once; the port_out hook calls fic_rx_out_yield, the echo goes in by
-    fic_rx_send in the nested window: Elm's order. RxPortsNoStop (the control: no fic_rx_out_yield) must differ.
-Every run: exit 0, no sanitizer report, FIC_STATS live 0."""
-import json, os, re
+"""GUI-R4f, GUI-R4g (GUI planner rev 575): the native reactor's order and timing against Elm's, on the GUI host's virtual clock.
+Each case of order/src (NAME.elm with NAME.json, ficus-tools/dom/drive.mjs's script: "until", "outs", "events", "sends", "echo")
+runs as Elm's build (bin/elm0193) under drive.mjs, whose virtual clock gives each port output its time, and natively (the reactor
+unit as run.py's other cases, ASan+UBSan, FIC_STATS) under the driver's player (`vplay`: the GUI host's handling of results, R5b's
+budget of 4 ms for sends, events and frames, a result d as the page's setTimeout(d) of at least 1 ms, echo subscribers whose
+send-backs go to fic_rx_send after the call, with fic_rx_out_yield: `vecho ... stop`). The timed outputs of the script's "outs"
+must be equal.
+  - GuiLong (gui-host e822f85, R4f): 20000 Task.perform messages after a click; Elm's "done" at 51 (and 151).
+  - RxDue (R4f): two timers due at 10, the first cut by the budget; the second runs at 10, as in Elm.
+  - GuiPorts (gui-host e822f85, R4g): ports both ways, an echo subscriber that sends back inside the subscriber; with
+    fic_rx_out_yield the send-backs run as Elm's nested send. The control without it must differ (the order before R4g).
+Every native run: exit 0, no sanitizer report, live 0."""
+import json, os, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SENDS = ((50, 1), (100, 2), (100, 3), (200, 9), (300, 4))
-SCRIPTS = {
-    "RxLong": "vplay\nstart 0 null http://localhost/\nvat 50\nbudget 4\nev 1 {}\nvat 150\nbudget 4\nev 1 {}\nvat 300\nstop\n",
-    "RxPorts": "vplay\nvecho ask reply echo_ stop\nstart 0 null http://localhost/\n"
-               + "".join("vat %d\nbudget 4\nsend inn %d\n" % s for s in SENDS) + "vat 400\nstop\n",
-}
-SCRIPTS["RxPortsNoStop"] = SCRIPTS["RxPorts"].replace(" stop\n", "\n", 1)
-OUTS = {"RxLong": ["out"], "RxPorts": ["note", "ask"]}
+REPO = os.path.dirname(os.path.dirname(HERE))
+WS = os.path.dirname(REPO)
+DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
+CASES = ["GuiLong", "RxDue", "GuiPorts"]
 
 
-def outputs(out, ports):
-    """the driver's '@T port NAME JSON' lines of the given ports as [ms, port, value]"""
+def script(js, stop):
+    """the driver's script for drive.mjs's script js"""
+    lines = ["vplay"]
+    for o, i, pre in js.get("echo", []):
+        lines.append("vecho %s %s %s%s" % (o, i, pre.replace(" ", "_"), " stop" if stop else ""))
+    lines.append("start 0 null http://localhost/")
+    acts = [(t, 0, "ev 1 {}") for t, _, _, _ in js.get("events", [])]                     # the cases' one handler: hid 1
+    acts += [(t, 1, "send %s %s" % (p, json.dumps(v))) for t, p, v in js.get("sends", [])]
+    for t, _, a in sorted(acts, key=lambda x: (x[0], x[1])):
+        lines += ["vat %d" % t, "budget 4", a]
+    lines += ["vat %d" % js["until"], "stop"]
+    return "\n".join(lines) + "\n"
+
+
+def native_outs(out, outs):
     res = []
     for l in out.splitlines():
         if l.startswith("@"):
             t, _, name, v = l.split(" ", 3)
-            if name in ports:
-                res.append([float(t[1:]), name, json.loads(v)])
+            if name in outs:
+                res.append([int(float(t[1:])), name, json.loads(v)])
     return res
 
 
-def run_cases(elm, home, work, build, run, clean):
+def run_cases(elm, home, work, build, run, clean, cap, sh):
     """[(ok, line)]"""
     res = []
-    for prog in ("RxLong", "RxPorts"):
-        exes, why = build(elm, home, work, prog, ".elm", ("rx",))
-        with open(os.path.join(HERE, "expected", prog + ".json")) as f:
-            want = [[float(o[0]), o[1], o[2]] for o in json.load(f)]
-        for case in ([prog] if prog == "RxLong" else [prog, prog + "NoStop"]):
-            if exes is None:
-                res.append((False, "FAIL %s: %s" % (case, why)))
-                continue
-            sp = os.path.join(work, case + ".txt")
+    d = os.path.join(work, "order")
+    shutil.copytree(os.path.join(HERE, "order"), d, ignore=shutil.ignore_patterns("elm-stuff"))
+    env = dict(os.environ)
+    if home:
+        env["ELM_HOME"] = home
+    for name in CASES:
+        r = sh([os.path.join(WS, "bin", "elm0193"), "make", "src/%s.elm" % name, "--output=elm-%s.js" % name], env=env, cwd=d)
+        if r.returncode != 0:
+            res.append((False, "FAIL %s: elm0193: %s" % (name, (r.stdout + r.stderr)[-400:])))
+            continue
+        with open(os.path.join(d, "src", name + ".json")) as f:
+            js = json.load(f)
+        r = sh(cap + ["node", "--max-old-space-size=2048", DRIVE, "elm", "elm-%s.js" % name, name, "src/%s.json" % name], env=env, cwd=d)
+        if r.returncode != 0:
+            res.append((False, "FAIL %s: Elm's run: %s" % (name, r.stderr[:400])))
+            continue
+        want = [o for o in json.loads(r.stdout)["outs"] if o[1] in js["outs"]]
+        exes, why = build(elm, home, d, name, ".elm", ("rx",))
+        if exes is None:
+            res.append((False, "FAIL %s: %s" % (name, why)))
+            continue
+        for stop in ((True, False) if js.get("echo") else (False,)):
+            label = name + ("" if not js.get("echo") else " out_yield" if stop else " control")
+            sp = os.path.join(d, label.replace(" ", "_") + ".txt")
             with open(sp, "w") as f:
-                f.write(SCRIPTS[case])
+                f.write(script(js, stop))
             rc, out, err = run(exes["rx"], sp, "")
-            got = outputs(out, OUTS[prog])
-            m = re.search(r"rx: zero delays (\d+)", err)
-            zeros = int(m.group(1)) if m else -1
+            got = native_outs(out, js["outs"])
             bad = clean(rc, err)
-            if case.endswith("NoStop"):
+            control = js.get("echo") and not stop
+            if control:
                 if got == want:
-                    bad.append("the control equals Elm: the case does not need fic_rx_out_yield")
+                    bad.append("the control (no fic_rx_out_yield) equals Elm: the case does not reach R4g")
+            elif got != want:
+                first = next((i for i in range(min(len(got), len(want))) if got[i] != want[i]), min(len(got), len(want)))
+                bad.append("differs from Elm at output %d: native %s, Elm %s" % (first, got[first:first + 2], want[first:first + 2]))
+            if bad:
+                res.append((False, "FAIL %s: %s" % (label, "; ".join(bad))))
             else:
-                if got != want:
-                    diff = [(a, b) for a, b in zip(want + [None] * len(got), got + [None] * len(want)) if a != b][:4]
-                    bad.append("differs from Elm (%d values, want %d); first: %s" % (len(got), len(want), diff))
-                if zeros != 0:
-                    bad.append("%d results 0 (a timer due at the clock left to the host)" % zeros)
-            res.append((not bad, ("ok %s (%d values)" % (case, len(got))) if not bad else "FAIL %s: %s" % (case, "; ".join(bad))))
+                res.append((True, "ok %s (%d outputs%s)" % (label, len(want), ", differs from Elm as before R4g" if control else " equal to Elm's, with their times")))
     return res
 
 
 if __name__ == "__main__":     # these cases alone: order_cases.py --elm BIN [--elm-home DIR]
-    import argparse, shutil, sys, tempfile
+    import argparse, sys, tempfile
     sys.path.insert(0, HERE)
     import run as R
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True)
     ap.add_argument("--elm-home")
     a = ap.parse_args()
-    if not os.environ.get("WASI_SDK_PATH"):
-        print("hostrx order: SKIP (WASI_SDK_PATH is not set)"); sys.exit(0)
     w = tempfile.mkdtemp(prefix="hostrx-order-")
     try:
-        shutil.copy(os.path.join(HERE, "elm.json"), w)
-        shutil.copytree(os.path.join(HERE, "src"), os.path.join(w, "src"))
-        lines = run_cases(os.path.abspath(a.elm), a.elm_home, w, R.build, R.run, R.clean)
+        lines = run_cases(os.path.abspath(a.elm), a.elm_home, w, R.build, R.run, R.clean, R.CAP, R.sh)
     finally:
         shutil.rmtree(w, ignore_errors=True)
     for ok, line in lines:

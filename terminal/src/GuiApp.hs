@@ -7,6 +7,7 @@ module GuiApp
   , nativeDir
   , packNative
   , nativeUnsupportedProblem
+  , noCompilerProblem
   , nativeBuild
   , appId
   , idParser
@@ -20,7 +21,7 @@ module GuiApp
 -- page (the index.html of `make` without --output), the app's gui.json and its id, then a 64 byte trailer. The contract is
 -- gui-host/docs/PAYLOAD.md (payload version 2); a change there needs a new version number here.
 --
--- R4b: with --target=native the app is the program itself, compiled natively and linked with the host library of
+-- R4b: natively (the default since GUI-R4f; --target=wasm gives the WASM app above) the app is the program itself, compiled natively and linked with the host library of
 -- <bin>/../share/ficus/gui-native (HostReactor.compile); that executable's own `pack` writes the same payload around the native
 -- page (PAYLOAD.md, "Native link").
 --
@@ -98,7 +99,7 @@ prepare out idFlag paths debug target =
       hasHost <- Dir.doesFileExist host
       missing <- filterMissing [ native FP.</> file | file <- [ "libficgui.a", "fic_host.h", "link.txt" ] ]
       isDir <- Dir.doesDirectoryExist out
-      let isNative = target == Just Wasm.TargetNative
+      let isNative = target /= Just Wasm.TargetWasm     -- GUI-R4f (rev 575): native is the default, --target=wasm the WASM app
       return $
         case () of
           _ | length paths /= 1 -> Left (entryProblem out)
@@ -319,8 +320,20 @@ noNativeProblem file =
   ++ "    " ++ file ++ "\n"
   ++ "\n"
   ++ "It is part of the Linux x86-64 distribution, in share/ficus/gui-native beside the directory of the ficus executable.\n"
-  ++ "From the gui-host sources: make install PREFIX=<prefix>, with ficus in <prefix>/bin. Without --target=native the app\n"
-  ++ "runs your program as WebAssembly."
+  ++ "From the gui-host sources: make install PREFIX=<prefix>, with ficus in <prefix>/bin. Or build the app with\n"
+  ++ "--target=wasm: it runs your program as WebAssembly in the generic host."
+
+
+-- | GUI-R4f: a native .gui (the default) without a C compiler
+noCompilerProblem :: FilePath -> String -> String
+noCompilerProblem out problem =
+  "@@ NO C COMPILER FOR A NATIVE GUI APP\n"
+  ++ "A .gui app (" ++ out ++ ") is native by default: your program compiled with a C compiler and linked with the GUI host's\n"
+  ++ "library. " ++ unlines (drop 1 (lines problem))
+  ++ "\n"
+  ++ "Or build the WebAssembly app, which needs no C compiler:\n"
+  ++ "\n"
+  ++ "    ficus make src/Main.fic --output=" ++ out ++ " --target=wasm"
 
 
 nativeUnsupportedProblem :: FilePath -> String
@@ -330,7 +343,7 @@ nativeUnsupportedProblem out =
   ++ "(" ++ out ++ ") has no console to read."
 
 
--- | GUI-R4e: the build is a native .gui (`--target=native`), whose reactor takes asynchronous extern tasks (Make's refusals)
+-- | GUI-R4e: the build is a native .gui (the default since GUI-R4f), whose reactor takes asynchronous extern tasks (Make's refusals)
 nativeBuild :: Maybe (Plan, a) -> Bool
 nativeBuild guiApp =
   case guiApp of

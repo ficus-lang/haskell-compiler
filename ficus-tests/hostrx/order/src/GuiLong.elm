@@ -1,6 +1,4 @@
-port module RxLong exposing (main)
-
--- GUI-R4f (ficus-tests/hostrx/order_cases.py): gui-host GuiLong (e822f85), the native port output time against Elm's
+port module GuiLong exposing (main)
 
 -- GUI-d2c: an update whose work exceeds the native host's budget (R5b: the page's synchronous call runs the event with
 -- fic_rx_budget(4)). A click starts 20000 tasks, each a message of its own (a task chain is one step of the program: it does not

@@ -15,7 +15,7 @@ differs" where the update's items follow the listener, the gui-host XFAILs BEDec
 Not covered here: the real host's threads, the -4 park (ipc_host answers dom_more synchronously), Vector attachments
 (GUI-d4), WASM-yield's holding (ipc_host has none: the cases with FIC_WASM_YIELD_STEPS are skipped).
 
-GUI-R4f/R4g: ficus-tests/guir5/order.py (RxLong, RxPorts against Elm's outputs; --only order).
+GUI-R4f/R4g: ficus-tests/guir5/order.py (hostrx/order: GuiLong, RxDue, GuiPorts against Elm's run; --only order).
 GUI-R5c: ficus-tests/guir5/r5c.py (elm/file's handle drop after ficusChannel.settled(); --only R5c for those alone).
   python3 ficus-tests/guir5/run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B]
 """

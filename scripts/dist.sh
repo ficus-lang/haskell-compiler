@@ -5,7 +5,7 @@
 # a missing file is an error, else the tarball is built without the GUI host, with a note).
 # With the host goes its service list, share/ficus/gui-host-services.txt (the compiler checks gui.json against it), from the
 # host's dist/, else its build/ (`make`); absent, it is left out in the same way, and gui.json is then checked for shape only.
-# For `--target=native` also share/ficus/gui-native/ (fic_host.h, libficgui.a, link.txt) from the host's dist/gui-native/,
+# For a native .gui (the default; --target=wasm gives the WASM app) also share/ficus/gui-native/ (fic_host.h, libficgui.a, link.txt) from the host's dist/gui-native/,
 # left out in the same way when one of the three is missing.
 # MAC-1: on macOS it builds ficus-<version>-macos-arm64.tar.gz: README-TESTERS-MACOS.md replaces the requirements, the notices
 # get a macOS head and need no relink kit (they point to the public source), and --static does not apply.
@@ -89,7 +89,7 @@ elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
   elif [ -n "${GUI_HOST_DIR:-}" ]; then
     echo "dist.sh: no fic_host.h, libficgui.a and link.txt in $GUI_HOST_DIR/dist/gui-native" >&2; exit 1
   else
-    echo "dist.sh: note: no complete $NATIVE: the tarball has no gui-native, and ficus --output=NAME.gui --target=native will not work from it" >&2
+    echo "dist.sh: note: no complete $NATIVE: the tarball has no gui-native, and ficus --output=NAME.gui works from it only with --target=wasm" >&2
   fi
 elif [ -n "${GUI_HOST_DIR:-}" ]; then
   echo "dist.sh: no dist/gui-host or docs/TESTERS-GUI.md in $GUI_HOST_DIR" >&2; exit 1

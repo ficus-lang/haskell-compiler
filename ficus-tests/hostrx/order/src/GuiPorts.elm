@@ -1,6 +1,4 @@
-port module RxPorts exposing (main)
-
--- GUI-R4g (ficus-tests/hostrx/order_cases.py): gui-host GuiPorts (e822f85), the order of echoed port values against Elm's
+port module GuiPorts exposing (main)
 
 -- GUI-d4: ports both ways. The player's "echo" subscriber of `ask` sends back on `reply` at once, inside the subscriber; the
 -- player's "stopOn" subscriber of `halt` calls app.stop() (Elm's page: the player's own stop). Outputs: `note` and `ask` (the

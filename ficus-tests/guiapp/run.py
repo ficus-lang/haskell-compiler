@@ -8,7 +8,7 @@ so that they need no GUI build. When ../gui-host/dist/gui-host exists, the app i
 `pack` writes. --run (not in the gate) packs the test host of ../gui-host/build with a Browser program, runs the app under
 headless weston with gui-host's player, and compares its result with the same host on the plain page.
 
-R4b: the service names of gui.json against share/ficus/gui-host-services.txt, and --target=native with a stub gui-native
+R4b: the service names of gui.json against share/ficus/gui-host-services.txt, and a native .gui (the default since GUI-R4f; --target=wasm for the WASM app) with a stub gui-native
 directory (needs gcc): the compile and link lines, the native page handed to the program's own `pack`, and the errors.
 """
 import argparse, json, os, shutil, struct, subprocess, sys, tempfile, time
@@ -69,8 +69,12 @@ elif os.path.basename(home.rstrip("/")) == "0.19.3":
 env = dict(os.environ, FICUS_HOME=home, ELM_HOME=home, TMPDIR=S)
 
 
-def ficus(cwd, *a, umask=None):
-    return subprocess.run([FICUS, "make"] + list(a), cwd=cwd, env=env, capture_output=True, text=True, timeout=600,
+def ficus(cwd, *a, umask=None, default=False):
+    # GUI-R4f: a .gui is native by default; the checks of the WASM app say --target=wasm unless default=True
+    a = list(a)
+    if not default and any(x.endswith(".gui") for x in a) and not any(x.startswith("--target") for x in a):
+        a.append("--target=wasm")
+    return subprocess.run([FICUS, "make"] + a, cwd=cwd, env=env, capture_output=True, text=True, timeout=600,
                           preexec_fn=(lambda: os.umask(umask)) if umask is not None else None)
 
 
@@ -104,12 +108,12 @@ def app(name, path, host, page, gui, ident):
     check(name, not wrong, "differs: " + ", ".join(wrong) + " (id %r, gui.json %r)" % (i, j[:200]))
 
 
-def refused(name, cwd, title, out, *a):
+def refused(name, cwd, title, out, *a, default=False, shown=()):
     if out and os.path.exists(os.path.join(cwd, out)):
         os.remove(os.path.join(cwd, out))
-    r = ficus(cwd, *a)
+    r = ficus(cwd, *a, default=default)
     text = r.stdout + r.stderr
-    check(name, r.returncode != 0 and title in text and not (out and os.path.isfile(os.path.join(cwd, out))), text)
+    check(name, r.returncode != 0 and title in text and all(w in text for w in shown) and not (out and os.path.isfile(os.path.join(cwd, out))), text)
 
 
 # the project: `ficus init`'s browser program
@@ -175,6 +179,8 @@ refused("an output name without a usable id", P, "NO APP ID", "___.gui", "src/Ma
 refused("--id without a usable character", P, "NO APP ID", "r.gui", "src/Main.fic", "--output=r.gui", "--id=é!")
 refused("--target=native without share/ficus/gui-native", P, "NO NATIVE GUI LIBRARY", "r.gui",
         "src/Main.fic", "--output=r.gui", "--target=native")
+refused("GUI-R4f: the default is native: without share/ficus/gui-native the error names --target=wasm", P,
+        "NO NATIVE GUI LIBRARY", "r.gui", "src/Main.fic", "--output=r.gui", default=True, shown=("--target=wasm",))
 refused("--debug", P, "DEBUG WITH A GUI APP", "r.gui", "src/Main.fic", "--output=r.gui", "--debug")
 refused("--id with another output", P, "ID WITHOUT A GUI APP", "r.html", "src/Main.fic", "--output=r.html", "--id=x")
 refused("no entry file", P, "GUI APP ENTRY", "r.gui", "--output=r.gui")
@@ -263,7 +269,7 @@ else:
 
     def native(*a, sdk=False):
         nenv = dict(env) if sdk else dict(env, WASI_SDK_PATH=S + "/no-sdk")
-        return subprocess.run([NFICUS, "make", "src/Main.fic", "--target=native"] + list(a), cwd=P, env=nenv,
+        return subprocess.run([NFICUS, "make", "src/Main.fic"] + list(a), cwd=P, env=nenv,
                               capture_output=True, text=True, timeout=600)
 
     def parts(path):
@@ -276,7 +282,7 @@ else:
     write(P + "/elm.json", with_ficus('{ "gui": %s, "c-ffi": { "sources": ["shim.c"], "ldflags": ["-Wl,--as-needed"] } }' % GUIJSON))
     r = native("--output=nat/My App.gui", "--cc=" + S + "/ccwrap")
     OUT = P + "/nat/My App.gui"
-    check("native: make --output=NAME.gui --target=native, without a wasi-sdk",
+    check("native: make --output=NAME.gui is native by default (GUI-R4f), without a wasi-sdk",
           r.returncode == 0 and os.path.isfile(OUT) and "My App.gui" in r.stdout and "gui-host: packed" not in r.stdout + r.stderr,
           r.stdout + r.stderr)
     ident, gui, page = (parts(OUT) + [b"", b""])[:3]
@@ -301,20 +307,23 @@ else:
     check("native: link = objects, link.txt's words with {dir} replaced, then the FFI's", ok, links)
     write(P + "/elm.json", MANIFEST)
     os.remove(P + "/shim.c")
-    r = native("--output=nat/My App.gui", "--id=other")
-    check("native: built again over the app; no gui.json left from the build before",
+    r = native("--output=nat/My App.gui", "--id=other", "--target=native")
+    check("native: built again over the app (--target=native); no gui.json left from the build before",
           r.returncode == 0 and parts(OUT)[:2] == [b"other", b"-"], r.stdout + r.stderr + str(parts(OUT)[:2]))
 
-    def nrefused(name, title, shown, *a):
+    def nrefused(name, title, shown, *a, also=()):
         out = P + "/nr.gui"
         if os.path.exists(out):
             os.remove(out)
         r = native("--output=nr.gui", *a)
         text = r.stdout + r.stderr
-        check(name, r.returncode != 0 and title in text and shown in text and not os.path.exists(out)
+        check(name, r.returncode != 0 and title in text and shown in text and all(w in text for w in also) and not os.path.exists(out)
               and not [f for f in os.listdir(P) if f.startswith("nr.gui")], text)
 
-    nrefused("native: no C compiler", "NO C COMPILER", "no-such-cc", "--cc=no-such-cc")
+    nrefused("native: no C compiler; the error names --target=wasm (GUI-R4f)", "NO C COMPILER", "no-such-cc", "--cc=no-such-cc",
+             also=("--target=wasm", "nr.gui"))
+    nrefused("native: --target=wasm builds the WASM app (here: no share/ficus/gui-host in this prefix)", "NO GUI HOST", "gui-host",
+             "--target=wasm")
     nrefused("native: pack fails", "PACKING THE APP FAILED", "stub: told to fail", "--id=fail")
     write(NDIR + "/link.txt", "{dir}/libficgui.a -lno-such-library\n")
     nrefused("native: the link fails", "NATIVE GUI LINK FAILED", "-lno-such-library")

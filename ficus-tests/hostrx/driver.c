@@ -339,7 +339,10 @@ static int echo_stop;
 static long vtimer_zero;               /* results 0 (a timer due at the clock) */
 static int x_port_hook_stop(void) { if (echo_stop) fic_rx_out_yield(); return echo_stop; }
 static double vsettle(double r) {
+  static int tr = -1;
+  if (tr < 0) tr = getenv("VPLAY_TRACE") != NULL;
   for (;;) {
+    if (tr) fprintf(stderr, "v@%g r=%g\n", vnow, r);
     if (r == -2) { result("call", r); return r; }
     if (echo_n > 0) {
       char *e = echo_q[0];
