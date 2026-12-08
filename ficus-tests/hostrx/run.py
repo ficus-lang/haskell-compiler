@@ -10,7 +10,7 @@ are compiled natively with gcc, ASan+UBSan, FIC_STATS:
 RxEvents: both logs must be equal (the `end N` lines as a set: the native park adds an outer call, which moves the sweep), with the
 budget off, FIC_WASM_YIELD_STEPS=7 and =1; the native run parks 4 times and serves the pending decode inside the call; both runs
 end with live 0 and no sanitizer report. RxApp (R6, native only): the titles (the program's Url.toString of each location) equal
-node's URL resolution of the start href, pushUrl and replaceUrl references, the popstate href and the link. RxVec (item 4, native
+node's URL resolution of the start href, pushUrl and replaceUrl references, the popstate href and the link. RxPark (native only): a park left unanswered refuses the calls that step and stops with nothing alive. RxVec (item 4, native
 only): ficus-tests/wasmports/w3's W3Vec echoes vectors of every kind sent with attachments; its output equals expected/RxVec.txt.
 Usage: run.py --elm BIN [--elm-home DIR] [-v]. Prints one line per check and `hostrx: N cases, F failed`."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile
@@ -129,6 +129,19 @@ def main():
                     print("\n".join(list(difflib.unified_diff(out1.splitlines(), out2.splitlines(), "reference", "native", lineterm=""))[:40]))
             else:
                 print("ok %s (parks %d, slices %d, decode_poll gap max %d us)" % (name, st[0], st[1], st[4]))
+        # RxPark: a park left unanswered (native only): decode allowed, stepping calls refused, stop with nothing alive
+        cases += 1
+        if exes is None:
+            failed += 1; print("FAIL RxPark: %s" % why)
+        else:
+            rc, out, err = run(exes["rx"], os.path.join(HERE, "src", "RxPark.txt"), "")
+            with open(os.path.join(HERE, "expected", "RxPark.txt")) as f:
+                want = f.read()
+            bad = clean(rc, err) + ([] if out == want else ["output differs from expected/RxPark.txt"])
+            if bad:
+                failed += 1; print("FAIL RxPark: %s" % "; ".join(bad))
+            else:
+                print("ok RxPark")
         # RxApp: R6, native only, against node's URL
         cases += 1
         exes, why = build(a.elm, a.elm_home, work, "RxApp", ".elm", ("rx",))

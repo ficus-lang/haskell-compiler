@@ -9,7 +9,8 @@
  *   start GIVEN FLAGS HREF        ev HID JSON        pollnext HID JSON (a decode pending during the next command)
  *   frame    run N (ticks)    send PORTNAME JSON    glob EVENTNAME ID JSON0 || JSON1 (JSON1: the dom_more answer)
  *   url HREF    req HREF    raf TOKEN TIME    stop
- *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values) */
+ *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values)
+ *   globhold EVENTNAME ID JSON   (native only: a global event whose park (-4) is left unanswered) */
 #define _POSIX_C_SOURCE 200809L
 #include <stdarg.h>
 #include <stdint.h>
@@ -345,6 +346,12 @@ int main(int argc, char **argv) {
       j++;
       result("portsend", CALL(x_send(port_id(name), j, strlen(j))));
 #ifndef RX_REF
+    } else if (strcmp(cmd, "globhold") == 0) {
+      char name[32]; int id, i; int32_t tok = 0; char *j = rest;
+      if (sscanf(rest, "%31s %d", name, &id) != 2) return 2;
+      j = strchr(j, ' ') + 1; j = strchr(j, ' ') + 1;
+      for (i = nlisten - 1; i >= 0; i--) if (strcmp(listens[i].name, name) == 0) { tok = listens[i].token; break; }
+      result("globhold", fic_rx_global_event(tok, id, j, strlen(j)));
     } else if (strcmp(cmd, "vsend") == 0) {
       char name[64]; char *j = strchr(rest, ' ');
       if (j == NULL || sscanf(rest, "%63s", name) != 1) return 2;
