@@ -134,6 +134,89 @@ static fic_hdr fic_nul1 FIC_UNUSED = { FIC_IMMORTAL, 1u, 0, 0 };
 #  define FIC_UNPOISON(p, n) ((void)0)
 #endif
 
+/* PERF-thp (rev 576): a block of at least 2 MB (a large vector, at creation or growth) is its own mapping, 2 MB aligned and marked
+   MADV_HUGEPAGE, so that it gets transparent huge pages when the system's mode is `madvise` (the usual default): a 10^8 element vector
+   otherwise takes ~195000 page faults and as many page table entries, which make its creation and its munmap slow (rev 573). The
+   mapping is the block's length rounded up to a page, so a block just over 2 MB has one huge page and 4 KB pages after it (no 4 MB
+   of resident memory). Its length sits in a 16 byte prefix before the header; the class 1 (never a pool class: those are >= 2,
+   and a reuse token needs cls == its class, so a huge block is never reused) tells fic_free_obj and fic_vector_regrow to unmap or
+   remap it. Linux on 64 bit x86 and ARM only; macOS, WASM, other systems, ASan (and FIC_NO_POOL) builds and -DFIC_NO_HUGE keep malloc.
+   The declarations are given here because -std=c99 hides madvise and mremap (they agree with glibc's and musl's). */
+#if defined(__linux__) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(FIC_HAVE_ASAN) && !defined(FIC_NO_POOL) \
+    && !defined(FIC_NO_HUGE)
+#  define FIC_HUGE 1
+#  include <sys/mman.h>
+#  include <unistd.h>
+#  ifndef MAP_ANONYMOUS
+#    define MAP_ANONYMOUS 0x20
+#  endif
+#  ifndef MADV_HUGEPAGE
+#    define MADV_HUGEPAGE 14
+#  endif
+#  define FIC_MREMAP_MAYMOVE 1
+#  define FIC_MREMAP_FIXED   2
+extern int madvise(void *, size_t, int);
+extern void *mremap(void *, size_t, size_t, int, ...);
+#  define FIC_HUGE_MIN   ((size_t)2 << 20)       /* the smallest huge block, and the alignment of its mapping */
+#  define FIC_HUGE_PRE   16                      /* the prefix before the header: the mapping's length */
+#  define FIC_HUGE_CLS   1
+static size_t fic_huge_page;
+
+/* the mapping's length for a block of `bytes`, a whole number of pages */
+static size_t fic_huge_len(size_t bytes) {
+  if (fic_huge_page == 0) { long ps = sysconf(_SC_PAGESIZE); fic_huge_page = ps > 0 ? (size_t)ps : 4096; }
+  if (bytes > SIZE_MAX / 2) abort();
+  return (bytes + FIC_HUGE_PRE + fic_huge_page - 1) & ~(fic_huge_page - 1);
+}
+
+/* a fresh mapping of len bytes (whole pages) at a 2 MB boundary: map len + 2 MB, give back the head and the tail */
+static char *fic_huge_reserve(size_t len) {
+  size_t span = len + FIC_HUGE_MIN;
+  char *m = (char *)mmap(NULL, span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0), *a;
+  if (m == (char *)MAP_FAILED) return NULL;
+  a = (char *)(((uintptr_t)m + FIC_HUGE_MIN - 1) & ~(uintptr_t)(FIC_HUGE_MIN - 1));
+  if (a > m) munmap(m, (size_t)(a - m));
+  if (m + span > a + len) munmap(a + len, (size_t)(m + span - (a + len)));
+  return a;
+}
+
+/* the header of a new huge block of `bytes` (cls set), or NULL when the system has no memory */
+static fic_hdr *fic_huge_alloc(size_t bytes) {
+  size_t len = fic_huge_len(bytes);
+  char *a = fic_huge_reserve(len);
+  if (a == NULL) return NULL;
+  madvise(a, len, MADV_HUGEPAGE);              /* advice only: a failure leaves 4 KB pages */
+  *(size_t *)a = len;
+  ((fic_hdr *)(a + FIC_HUGE_PRE))->cls = FIC_HUGE_CLS;
+  return (fic_hdr *)(a + FIC_HUGE_PRE);
+}
+
+static void fic_huge_free(void *o) {
+  char *a = (char *)o - FIC_HUGE_PRE;
+  munmap(a, *(size_t *)a);
+}
+
+/* the block h (a huge one) resized to `bytes`: extended in place when the pages after it are free, else its pages are moved (mremap,
+   no copy) to a new 2 MB aligned place; shrinking gives back the tail */
+static fic_hdr *fic_huge_resize(fic_hdr *h, size_t bytes) {
+  char *a = (char *)h - FIC_HUGE_PRE, *b;
+  size_t old = *(size_t *)a, len = fic_huge_len(bytes);
+  if (len <= old) {
+    if (len < old) { munmap(a + len, old - len); *(size_t *)a = len; }
+    return h;
+  }
+  if (mremap(a, old, len, 0) != MAP_FAILED) b = a;
+  else {
+    b = fic_huge_reserve(len);
+    if (b == NULL) return NULL;
+    if (mremap(a, old, len, FIC_MREMAP_MAYMOVE | FIC_MREMAP_FIXED, b) == MAP_FAILED) { munmap(b, len); return NULL; }
+  }
+  madvise(b, len, MADV_HUGEPAGE);
+  *(size_t *)b = len;
+  return (fic_hdr *)(b + FIC_HUGE_PRE);
+}
+#endif
+
 #define FIC_MAX_CLASS  32                       /* the largest pooled object: 32 units of 8 bytes (also the limit of a reuse token, with or without the pool) */
 #ifndef FIC_NO_POOL
 #define FIC_SLAB_BYTES ((size_t)1 << 20)
@@ -226,7 +309,11 @@ static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
       if (h != NULL) { fic_free_list[c] = *(void **)h; FIC_UNPOISON((char *)h + 8, c * 8 - 8); }
       else { h = (fic_hdr *)fic_bump_alloc(c * 8); FIC_UNPOISON(h, c * 8); }
       h->cls = (uint8_t)c;
-    } else { h = (fic_hdr *)malloc(bytes); if (h == NULL) abort(); h->cls = 0; }
+    }
+#ifdef FIC_HUGE
+    else if (bytes >= FIC_HUGE_MIN) { h = fic_huge_alloc(bytes); if (h == NULL) abort(); }
+#endif
+    else { h = (fic_hdr *)malloc(bytes); if (h == NULL) abort(); h->cls = 0; }
   }
 #else
   {                                   /* no pool (ASan): malloc, but the size class is kept so that a reuse token can be checked (S4) */
@@ -276,6 +363,9 @@ static inline void fic_free_obj(void *o) {
 #ifndef FIC_NO_POOL
   {
     unsigned c = ((fic_hdr *)o)->cls;
+#ifdef FIC_HUGE
+    if (c == FIC_HUGE_CLS) { fic_huge_free(o); return; }
+#endif
     if (c != 0) {
       *(void **)o = fic_free_list[c]; fic_free_list[c] = o;
       FIC_POISON((char *)o + 8, (size_t)c * 8 - 8);
@@ -487,7 +577,11 @@ static int fic_shutdown(void) {
     for (i = 0; i < fic_reg_cap; i++) if (fic_reg_tab[i] > FIC_REG_DEAD) { errors += fic_check_object((const fic_hdr *)fic_reg_tab[i]); checked++; }
     for (i = 0; i < fic_reg_cap; i++) if (fic_reg_tab[i] > FIC_REG_DEAD) { void *o = (void *)fic_reg_tab[i]; fic_reg_tab[i] = FIC_REG_DEAD; fic_reg_count--; fic_live_objects--;
 #ifndef FIC_NO_POOL
-      { unsigned c = ((fic_hdr *)o)->cls; if (c != 0) { *(void **)o = fic_free_list[c]; fic_free_list[c] = o; FIC_POISON((char *)o + 8, (size_t)c * 8 - 8); continue; } }
+      { unsigned c = ((fic_hdr *)o)->cls;
+#ifdef FIC_HUGE
+        if (c == FIC_HUGE_CLS) { fic_huge_free(o); continue; }
+#endif
+        if (c != 0) { *(void **)o = fic_free_list[c]; fic_free_list[c] = o; FIC_POISON((char *)o + 8, (size_t)c * 8 - 8); continue; } }
 #endif
       free(o); }
     fprintf(stderr, "FIC_DROP_ALL: %zu objects checked, %zu bad, %zu live after the free\n", checked, errors, fic_live_objects);
