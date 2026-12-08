@@ -12,6 +12,8 @@ budget off, FIC_WASM_YIELD_STEPS=7 and =1; the native run parks 4 times and serv
 end with live 0 and no sanitizer report. RxApp (R6, native only): the titles (the program's Url.toString of each location) equal
 node's URL resolution of the start href, pushUrl and replaceUrl references, the popstate href and the link. RxPark (native only): a park left unanswered refuses the calls that step and stops with nothing alive. RxVec (item 4, native
 only): ficus-tests/wasmports/w3's W3Vec echoes vectors of every kind sent with attachments; its output equals expected/RxVec.txt.
+RxRestart (R4c, native only): fic_rx_start after fic_rx_stop in one process starts a fresh instance: RxEvents' script run twice
+(src/RxRestart.txt) gives the same log twice and the same FIC_STATS line (live 0) at both stops, budget off and FIC_WASM_YIELD_STEPS=1.
 Usage: run.py --elm BIN [--elm-home DIR] [-v]. Prints one line per check and `hostrx: N cases, F failed`."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -142,6 +144,35 @@ def main():
                 failed += 1; print("FAIL RxPark: %s" % "; ".join(bad))
             else:
                 print("ok RxPark")
+        # RxRestart (R4c, native only): RxEvents' script twice in one process (start, events, stop, start again, events, stop): the
+        # second run's log equals the first, both teardowns report the same FIC_STATS line with live 0, no sanitizer report
+        for steps in ("", "1"):
+            cases += 1
+            name = "RxRestart steps=%s" % (steps or "default")
+            if exes is None:
+                failed += 1; print("FAIL %s: %s" % (name, why)); continue
+            rc, out, err = run(exes["rx"], os.path.join(HERE, "src", "RxRestart.txt"), steps)
+            bad = clean(rc, err)
+            runs, cur = [], []
+            for l in out.splitlines():
+                cur.append(l)
+                if l.startswith("stop -> "):
+                    runs.append(cur); cur = []
+            stats = re.findall(r"FIC_STATS: .*", err)
+            if len(runs) != 2 or cur:
+                bad.append("%d runs, want 2 ending in stop" % len(runs))
+            elif runs[0] != runs[1]:
+                bad.append("the second run's log differs from the first")
+                if a.v:
+                    print("\n".join(list(difflib.unified_diff(runs[0], runs[1], "run 1", "run 2", lineterm=""))[:40]))
+            elif runs[0][-1] != "stop -> 0" or runs[0].count("start -> -1") != 1:
+                bad.append("start or stop result: %s" % [l for l in runs[0] if l.startswith(("start", "stop"))])
+            if len(stats) != 2 or stats[0] != stats[1] or any(not re.search(r" live 0 ", x) for x in stats):
+                bad.append("FIC_STATS lines %s, want 2 equal ones with live 0" % [x[:60] for x in stats])
+            if bad:
+                failed += 1; print("FAIL %s: %s" % (name, "; ".join(bad)))
+            else:
+                print("ok %s (%d lines per run)" % (name, len(runs[0])))
         # RxApp: R6, native only, against node's URL
         cases += 1
         exes, why = build(a.elm, a.elm_home, work, "RxApp", ".elm", ("rx",))

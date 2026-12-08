@@ -1,0 +1,47 @@
+# R4c: RxEvents' script twice: start, events, stop, then the same again in the same process (a fresh instance)
+start 1 5 http://localhost/
+frame
+ev 1 {}
+ev 2 {}
+ev 3 {}
+ev 4 {"detail":7}
+ev 4 {"detail":1}
+ev 4 {}
+ev 5 {"target":{"value":"ab"}}
+ev 5 {"\u0000":[[],null,null]}
+frame
+glob keydown 1 {"\u0000":[[],null,null]} || {"\u0000":[[],null,null],"key":"a","repeat":false}
+glob keydown 2 {"\u0000":[[],null,null],"key":"b","repeat":true}
+glob keydown 3 {"\u0000":[[],null,null]}
+glob keydown 4 {"\u0000":[[],null,null]} || {"\u0000":[[],null,null],"key":"c"}
+send poke 3
+frame
+pollnext 1 {}
+ev 6 {}
+frame
+send poke 2
+frame
+stop
+start 1 5 http://localhost/
+frame
+ev 1 {}
+ev 2 {}
+ev 3 {}
+ev 4 {"detail":7}
+ev 4 {"detail":1}
+ev 4 {}
+ev 5 {"target":{"value":"ab"}}
+ev 5 {"\u0000":[[],null,null]}
+frame
+glob keydown 1 {"\u0000":[[],null,null]} || {"\u0000":[[],null,null],"key":"a","repeat":false}
+glob keydown 2 {"\u0000":[[],null,null],"key":"b","repeat":true}
+glob keydown 3 {"\u0000":[[],null,null]}
+glob keydown 4 {"\u0000":[[],null,null]} || {"\u0000":[[],null,null],"key":"c"}
+send poke 3
+frame
+pollnext 1 {}
+ev 6 {}
+frame
+send poke 2
+frame
+stop

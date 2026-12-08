@@ -494,14 +494,108 @@ void fic_rx_set_now(double ms) {
 #endif
 }
 
+/* R4c: after fic_main's teardown (fic_wasm_stop), the state that teardown leaves behind goes back to its value at load, so the next
+ * fic_rx_start runs a fresh instance of the program (as a reloaded page does). The teardown already empties and frees the effect
+ * tables (managers, run queue, effect queue, timers, host bindings, Files, Browser.Events slots and live events, listener table,
+ * waiting messages, misses, ports' subscribers and error text, the drawn node and titles, the ustring cache in counted programs);
+ * left are the flags that refuse a second start, the id sequences the host sees (process ids, timer order, request order, decode
+ * tickets), the clock, the yield settings and budget state, the counters, and this file's own state. fic_main's next fic_init
+ * evaluates the top-level constants again. The memory allocator (slabs, free lists, the drop stack) is not program state: kept.
+ * Present only in some programs, so each part is guarded by a macro of its header (the unguarded ones by one they define). */
+static void fic_rx_reset(void) {
+  fic_wasm_started = 0;
+  fic_wasm_stopping = 0;
+  fic_wasm_depth = 0;
+#ifdef FIC_PORTS_API_H
+  if (fic_wasm_flags != NULL) { fic_hv_release(fic_wasm_flags); fic_wasm_flags = NULL; }
+  fic_wasm_app_rc = 0;
+#endif
+#ifdef FIC_TAG_JUNDEF                                    /* runtime/fic_ports.h */
+  fic_app_started = 0;
+#  ifdef FIC_SCHED_H
+  fic_ports_stopped = 0;
+#  endif
+#endif
+#ifdef FIC_SCHED_H
+  memset(fic_mgrs, 0, sizeof fic_mgrs);                  /* fic_platform_teardown dropped their references and set fic_nmgr 0 */
+  fic_nmgr = 0;
+  fic_sched_guid = 0;
+  fic_sched_working = 0;
+  fic_fx_active = 0;
+  fic_tm_seq = 0;
+  fic_clock_virtual = -1; fic_clock_vnow = 0; fic_clock_base = 0;   /* read again: FIC_TIME starts at 0 */
+  /* runtime/fic_wasm_yield.h (appended to every reactor unit with the scheduler) */
+  free(fic_wy_acts); fic_wy_acts = NULL; fic_wy_a0 = fic_wy_na = fic_wy_capa = 0;
+  fic_wy_ready = 0; fic_wy_max = 0; fic_wy_slice = 0; fic_wy_steps = 0; fic_wy_start = 0;
+  fic_wy_spent = 0; fic_wy_stopped = 0; fic_wy_unlimited = 0; fic_wy_fx_held = 0; fic_wy_in_fx = 0;
+#endif
+#ifdef FIC_WH_PARKED                                     /* runtime/fic_wasm_host.h: the table is freed by fic_wasm_stop */
+  fic_wh_n_started = fic_wh_n_completed = fic_wh_n_cancelled = fic_wh_n_ignored = 0;
+#endif
+#ifdef FIC_BX_TABLE_H                                    /* runtime/fic_browser.h, fic_bx_live.h: freed by fic_bx_teardown */
+  fic_bx_seq = 0;
+  fic_bx_n_listen = fic_bx_n_raf = fic_bx_n_events = fic_bx_n_more = 0;
+#endif
+#ifdef FIC_VDP_REDRAW                                    /* runtime/fic_vdom_diff.h */
+  memset(fic_vdb_kinds, 0, sizeof fic_vdb_kinds);
+  fic_vdb_lazy_hit = fic_vdb_lazy_miss = fic_vdb_moves = 0;
+  fic_browser_frames = 0; fic_browser_sync = 0; fic_browser_drawing = 0; fic_browser_redraw = 0;
+#endif
+#ifdef FIC_VDEV_TICKETS                                  /* runtime/fic_vdom_event.h: the table is freed by fic_vdev_stop */
+  fic_vdev_live = 0;
+  fic_vdev_next_ticket = 0;
+#endif
+#if defined(FIC_PLATFORM_H) && defined(FIC_STATS)
+  fic_model_steps = fic_model_inplace = fic_model_copied = fic_model_vcopy = fic_model_reuse_miss = 0;
+  memset(fic_model_at, 0, sizeof fic_model_at);
+#endif
+#ifdef FIC_IO_H
+  fic_io_code = -1;
+#endif
+#ifdef FIC_VECTOR_H
+  fic_warn_copy_state = 0;
+#endif
+#ifdef FIC_UPPER_TAB_N                                   /* runtime/fic_ustring.h (with fic_case.h): a counted program released it */
+#  ifndef FIC_RC
+  fic_us_cs = NULL;                                      /* uncounted: the string may be gone, another may take its address */
+#  endif
+  fic_us_ci = fic_us_cb = 0;
+#endif
+#ifdef FIC_STATS
+  fic_total_allocs = 0; fic_peak_live = fic_live_objects;
+  fic_n_dup = fic_n_drop = fic_n_free_slow = fic_n_reuse_hit = fic_n_reuse_miss = 0;
+  fic_n_inplace = fic_n_copied = fic_n_pap_steal = fic_n_clo_steal = fic_n_vcopy = 0;
+#endif
+  /* this file */
+  free(fic_rx_href); fic_rx_href = NULL; fic_rx_href_n = 0;
+  free(fic_rx_pk.miss.p);
+  memset(&fic_rx_pk, 0, sizeof fic_rx_pk);
+  fic_rx_polling = 0;
+#ifdef FIC_LOOP_H                                       /* runtime/fic_loop.h (no reactor program has it yet: refused) */
+  free(fic_rx_wids); fic_rx_wids = NULL; fic_rx_nwid = fic_rx_capwid = 0;
+  fic_rx_wake = 0;
+  if (fic_loop_nw == 0) fic_loop_next_id = 1;            /* the wake pipe (fic_post_fd) stays: fic_rx_start watches it again */
+  fic_loop_holds = 0; fic_loop_waits = 0;
+#endif
+}
+
 int fic_rx_stop(void) {
   int rc;
 #ifdef FIC_SCHED_H
   fic_rx_unpark();                                       /* the manager stays queued: dropped with the queue */
   (void)fic_wasm_yield_drop();
 #endif
+  if (!fic_wasm_started || fic_wasm_stopping || fic_wasm_depth != 0) return fic_wasm_stop();   /* FIC_E_INVALID, nothing reset */
+#ifdef FIC_PORTS_API_H
+  if (fic_wasm_app_rc != FIC_OK) {                       /* the start failed (the flags): fic_main ended before init, so its teardown */
+    fic_rx_unwatch_all();                                /* would drop a model never made; nothing ran: only the reset (the */
+    fic_rx_reset();                                      /* top-level constants of that start stay allocated) */
+    return 0;
+  }
+#endif
   rc = fic_wasm_stop();
   fic_rx_unwatch_all();
+  fic_rx_reset();                                        /* R4c: fic_rx_start may start the program again */
   return rc;
 }
 

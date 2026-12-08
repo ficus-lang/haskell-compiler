@@ -20,6 +20,15 @@
  *   - The location (R6): fic_rx_start's href (FIC_LOCATION overrides it, for replays); pushUrl and replaceUrl change it natively
  *     (resolved as RFC 3986 references) before the nav hook; popstate comes back as fic_rx_url_change(href).
  *   - Output: the program writes stdout and stderr itself (Debug.log); the out hook is reserved and never called.
+ *   - Restart (R4c): after fic_rx_stop has returned 0 (or 3, objects alive in a counted test build) fic_rx_start starts a fresh
+ *     instance in the same process, as a reloaded page: init runs again with the new flags and href, ids, tokens and tickets start
+ *     over. Between the two the host drops everything of the old run (its listeners, animation frames, watches, the program's
+ *     tickets and handler ids) and never answers an old token (fic_rx_complete, fic_rx_http_*, fic_rx_file_done, fic_rx_dom_more):
+ *     the new run reuses the numbers. It gives the new page's root with fic_rx_dom_root before fic_rx_start, as on the first start;
+ *     k may be NULL to keep the hooks. A stop refused (FIC_E_INVALID: from inside a call, or not started) changes nothing.
+ *     Limit: in a build without FIC_STATS or FIC_DROP_ALL the old run's top-level constants are not freed (fic_main's teardown
+ *     drops them only in those builds), one set per restart. After a failed start (-2 from fic_rx_start: the flags) fic_rx_stop
+ *     only resets (0); its constants stay allocated in every build.
  */
 #ifndef FIC_HOST_H
 #define FIC_HOST_H
@@ -87,7 +96,8 @@ double fic_rx_tick(void);            /* the timers that are due */
 double fic_rx_continue(void);        /* the next slice after -3 */
 double fic_rx_ready(int32_t id, int revents);      /* a watched fd is ready (id 0: fic_post's wake fd) */
 void   fic_rx_set_now(double ms);    /* FIC_TIME only: the virtual clock, ms since the start (never moves back) */
-int    fic_rx_stop(void);            /* ends the program (queued work and a parked decode dropped); 0, else an error code */
+int    fic_rx_stop(void);            /* ends the program (queued work and a parked decode dropped); 0, else an error code;
+                                        R4c: then fic_rx_start may start it again (see Restart above) */
 int    fic_rx_error_code(void);
 const char *fic_rx_error(void);
 

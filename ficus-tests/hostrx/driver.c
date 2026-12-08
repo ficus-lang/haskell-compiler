@@ -8,7 +8,7 @@
  * Script (one command per line; '#' comments):
  *   start GIVEN FLAGS HREF        ev HID JSON        pollnext HID JSON (a decode pending during the next command)
  *   frame    run N (ticks)    send PORTNAME JSON    glob EVENTNAME ID JSON0 || JSON1 (JSON1: the dom_more answer)
- *   url HREF    req HREF    raf TOKEN TIME    stop
+ *   url HREF    req HREF    raf TOKEN TIME    stop    (R4c: a start after a stop starts the program again: RxRestart)
  *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values)
  *   globhold EVENTNAME ID JSON   (native only: a global event whose park (-4) is left unanswered) */
 #define _POSIX_C_SOURCE 200809L
@@ -321,6 +321,7 @@ int main(int argc, char **argv) {
     if (strcmp(cmd, "start") == 0) {
       int given; char flags[4096], h[4096];
       if (sscanf(rest, "%d %4095s %4095s", &given, flags, h) != 3) return 2;
+      nlisten = 0;                             /* R4c: a start after a stop is a fresh page: the listeners are the new run's */
       result("start", CALL(x_start(flags, strlen(flags), given, h)));
     } else if (strcmp(cmd, "frame") == 0) result("frame", CALL(X_FRAME()));
     else if (strcmp(cmd, "run") == 0) {
