@@ -169,14 +169,17 @@ data MProgram =
 
 -- | HOIST-1 (S6 elisions i and ii): what a clone knows about the uniqueness of its vectors. The locals in `ucNames` hold a vector whose
 -- count is 1 wherever the clone updates it, so the update needs no test of the count (`KnownUnique`). Their roots: a parameter tested
--- once at entry (`ucEntry`: a shared vector is copied there, as its first update would have), a parameter every caller passes unique
--- (`ucAssumed`: a unique clone, called only from where the argument is known unique), or a fresh vector made in the body.
+-- once at entry (`ucEntry`), a parameter every caller passes unique (`ucAssumed`: a unique clone, called only from where the argument
+-- is known unique), or a fresh vector made in the body. A loop's test at entry either copies a shared vector (the default, as the
+-- rev 556 decision says; the loop's own body is then the unique one) or, with FICUS_HOIST_DISPATCH=1, DISPATCHES (`ucDispatch`: unique
+-- vectors go on in the unique clone of the loop; a shared one in the clone's own body, unchanged).
 data UniqueClaim =
   UniqueClaim
     { ucEntry :: [Int]                 -- positions of the parameters tested at entry (a self tail loop of its own)
     , ucAssumed :: [Int]               -- positions of the parameters every caller passes unique
     , ucNames :: Set.Set String        -- the locals known unique (the roots and what is derived from them by updates)
     , ucResult :: Bool                 -- the result is a unique vector (every exit is one of `ucNames`, an update of one, or fresh)
+    , ucDispatch :: Maybe CloneId      -- the unique clone a loop goes over to when its `ucEntry` vectors are unique
     }
   deriving (Eq, Show)
 

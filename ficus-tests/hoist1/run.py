@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """run.py -- HOIST-1 (Ficus.Mono.Hoist, Ficus.Mono.HoistCheck): the uniqueness test lifted out of vector loops.
 
-For each case in cases/*.fic (a Main module; `-- EXPECT <function> <what>` lines say what the C of Main.<function> must show):
-  hoisted   a clone of the function tests its vector once at entry (`fic_vector_own`)
+For each case in cases/*.fic (a Main module; `-- EXPECT <function> <what>` lines say what the C of Main.<function> must show;
+`-- EXPECT-COPY` and `-- EXPECT-DISPATCH` lines hold only in that mode):
+  hoisted   a clone of the function tests its vector once at entry (`fic_vector_own`, or with --dispatch to its unique clone)
   unique    there is a unique clone of the function: a second C function for it, without a test at entry
   fresh     the function updates a vector it made without a test
   checked   (refused) no clone of the function has a test at entry or an update without a test
@@ -12,7 +13,8 @@ the same program compiled with FICUS_NO_HOIST=1 (or by --ref BIN). Then the faul
 broken on purpose, Ficus.Mono.HoistCheck.hoistMutate) must each be rejected by the checker.
 Programs run under `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0` (memcap rule).
 
-  python3 ficus-tests/hoist1/run.py --elm BIN [--ref BIN] [--elm-home DIR] [--san] [--only A1Fill,R2Closure]
+  python3 ficus-tests/hoist1/run.py --elm BIN [--ref BIN] [--elm-home DIR] [--san] [--dispatch] [--only A1Fill,R2Closure]
+--dispatch: FICUS_HOIST_DISPATCH=1 (the loop dispatches to its unique clone instead of copying a shared vector at entry).
 Exit status 1 when a check fails.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
@@ -36,9 +38,14 @@ def project(work, name, tag):
     return d
 
 
+ENTRY = re.compile(r"= fic_vector_own\(|^  if \(v_\w+->rc == 1( && v_\w+->rc == 1)*\) return f\d+_", re.M)
+COPY = {}
+
+
 def compile_c(elm, home, d, extra_env=None):
     env = dict(os.environ, ELM_HOME=home, SAFE_TIMEOUT="300")
-    env.pop("FICUS_NO_HOIST", None); env.pop("FICUS_RC_MUTATE", None)
+    env.pop("FICUS_NO_HOIST", None); env.pop("FICUS_RC_MUTATE", None); env.pop("FICUS_HOIST_DISPATCH", None)
+    env.update(COPY)
     env.update(extra_env or {})
     p = subprocess.run([SAFE, elm, "make", "src/Main.fic", "--output=main.c"], cwd=d, env=env, capture_output=True, text=True)
     return p.returncode, p.stdout + p.stderr
@@ -56,13 +63,13 @@ def check_c(c, expects):
     bad = []
     for fn, what in expects:
         bodies = functions(c, fn)
-        own = [b for b in bodies if "= fic_vector_own(" in b]
+        own = [b for b in bodies if ENTRY.search(b)]
         known = [b for b in bodies if "FIC_CHECK_UNIQUE(" in b]
         if not bodies:
             bad.append("%s: no C function" % fn)
         elif what == "hoisted" and not own:
             bad.append("%s: no test at entry" % fn)
-        elif what == "unique" and not (len(bodies) >= 2 and [b for b in bodies if "= fic_vector_own(" not in b]):
+        elif what == "unique" and not (len(bodies) >= 2 and [b for b in bodies if not ENTRY.search(b)]):
             bad.append("%s: no unique clone" % fn)
         elif what == "fresh" and not known:
             bad.append("%s: no update without a test" % fn)
@@ -89,7 +96,9 @@ def main():
     ap.add_argument("--san", action="store_true")
     ap.add_argument("--only", default="")
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--dispatch", action="store_true")
     a = ap.parse_args()
+    if a.dispatch: COPY["FICUS_HOIST_DISPATCH"] = "1"
     elm = os.path.abspath(a.elm)
     ref = os.path.abspath(a.ref) if a.ref else None
     work = tempfile.mkdtemp(prefix="hoist1-")
@@ -103,7 +112,9 @@ def main():
     fails = 0; faults_total = 0
     for name in names:
         src = open(os.path.join(HERE, "cases", name + ".fic")).read()
-        expects = re.findall(r"^-- EXPECT (\w+) (hoisted|unique|fresh|checked)$", src, re.M)
+        mode = "DISPATCH" if a.dispatch else "COPY"
+        expects = [(f, w) for m, f, w in re.findall(r"^-- EXPECT(?:-(COPY|DISPATCH))? (\w+) (hoisted|unique|fresh|checked)$", src, re.M)
+                   if m in ("", mode)]
         d = project(work, name, "new")
         rc, msg = compile_c(elm, home, d)
         if rc != 0: print("FAIL %-14s compile: %s" % (name, msg[-600:])); fails += 1; continue
@@ -113,7 +124,7 @@ def main():
         rc, msg = compile_c(ref or elm, home, dr, None if ref else {"FICUS_NO_HOIST": "1"})
         if rc != 0: print("FAIL %-14s reference compile: %s" % (name, msg[-600:])); fails += 1; continue
         cref = open(os.path.join(dr, "main.c")).read()
-        if "= fic_vector_own(" in cref: bad.append("the reference has a test at entry")
+        if ENTRY.search(cref): bad.append("the reference has a test at entry")
         p, err = build_run(d, a.san)
         pr, errr = build_run(dr, a.san)
         if err or errr: print("FAIL %-14s %s" % (name, err or errr)); fails += 1; continue
@@ -139,7 +150,8 @@ def main():
             print("ok   %-14s %s; %d faults rejected; inplace %s vec_copy %s; %s" % (
                 name, ", ".join("%s %s" % e for e in expects), k, stats[0] if stats else "?", stats[2] if stats else "?",
                 p.stdout.strip().replace("\n", " | ")[:160]))
-    print("hoist1: %d cases, %d failed, %d faults rejected%s" % (len(names), fails, faults_total, " (sanitizers)" if a.san else ""))
+    print("hoist1: %d cases, %d failed, %d faults rejected%s%s" % (len(names), fails, faults_total, " (sanitizers)" if a.san else "",
+                                                                 " (dispatch)" if a.dispatch else ""))
     if not a.keep: shutil.rmtree(work, ignore_errors=True)
     else: print("kept " + work)
     sys.exit(1 if fails else 0)

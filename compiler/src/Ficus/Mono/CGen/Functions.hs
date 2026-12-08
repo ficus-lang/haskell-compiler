@@ -14,6 +14,7 @@ import Control.Monad (forM, forM_, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.List as List
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
@@ -31,15 +32,25 @@ genFunction info d =
       emit (signature info d ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
       modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d), gLooped = False })
-      -- HOIST-1: the vectors tested once at entry (a shared one is copied here; the loop's updates then write without a test)
+      -- HOIST-1 (Ficus.Mono.Hoist): the vectors of a loop tested once at entry. The default: a shared vector is copied here and the
+      -- body's updates need no test. FICUS_HOIST_DISPATCH=1 (ucDispatch): when they are unique the loop goes on in its unique clone;
+      -- otherwise in this body, unchanged (no test in its self tail call: that one defeated GCC's constant propagation, gourdon +46%).
       let claim = Map.lookup (mdClone d) (iUnique info)
+          entryPs = [ localName (fst (mdParams d !! i)) | i <- maybe [] ucEntry claim ]
+          test = List.intercalate " && " [ p ++ "->rc == 1" | p <- entryPs ]
+          callOf cu = functionName cu ++ "(" ++ List.intercalate ", " (map (localName . fst) (mdParams d)) ++ ")"
       rcMode <- gets gRc
-      modify' (\g -> g { gUniq = if rcMode then maybe Set.empty ucNames claim else Set.empty })
-      when rcMode $
-        forM_ (maybe [] ucEntry claim) $ \i ->
-          do  site <- gets gSite
-              let p = localName (fst (mdParams d !! i))
-              emit ("  " ++ p ++ " = fic_vector_own(" ++ p ++ ", \"" ++ fst (cString site) ++ "\");")
+      let dispatch = case (rcMode, claim >>= ucDispatch >>= \c -> Map.lookup c (iClones info)) of
+                       (True, Just cu) | not (null entryPs) -> Just (test, callOf cu)
+                       _ -> Nothing
+      modify' (\g -> g { gUniq = if rcMode then maybe Set.empty ucNames claim else Set.empty, gDispatch = dispatch })
+      case dispatch of
+        Just (t, call) -> emit ("  if (" ++ t ++ ") return " ++ call ++ ";")
+        Nothing ->
+          when rcMode $
+            forM_ entryPs $ \p ->
+              do  site <- gets gSite
+                  emit ("  " ++ p ++ " = fic_vector_own(" ++ p ++ ", \"" ++ fst (cString site) ++ "\");")
       -- the body is generated first to know whether a loop is needed
       saved <- gets gOut
       savedIndent <- gets gIndent
@@ -52,7 +63,7 @@ genFunction info d =
         Nothing -> return ()
       body <- gets gOut
       looped <- gets gLooped
-      modify' (\g -> g { gOut = saved, gIndent = savedIndent, gSelf = Nothing, gUniq = Set.empty })
+      modify' (\g -> g { gOut = saved, gIndent = savedIndent, gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing })
       if looped
         then
           do  emit "  for (;;) {"

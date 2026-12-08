@@ -30,7 +30,7 @@ module Ficus.Mono.Hoist
 -- benefit. FICUS_NO_HOIST=1 turns the pass off.
 
 
-import Control.Monad (forM, unless, when, zipWithM)
+import Control.Monad (forM, when, zipWithM)
 import Control.Monad.State.Strict (State, gets, modify', runState)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -41,8 +41,15 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars)
-import Ficus.Mono.HoistCheck (familyUpdate, freshKernel, borrowOk, vectorArg)
+import Ficus.Mono.HoistCheck (familyUpdate, freshKernel, borrowOk, vectorArg, Pos(..), nonRetaining)
 import Ficus.Mono.Ir
+
+
+-- | the default: a loop copies a shared vector at entry (the rev 556 form); FICUS_HOIST_DISPATCH=1: it dispatches to its unique clone
+-- instead (see Ir.UniqueClaim; measured slower: the second copy of each loop defeats GCC's inlining and constant propagation)
+hoistCopy :: Bool
+hoistCopy = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_HOIST_DISPATCH"))
+{-# NOINLINE hoistCopy #-}
 
 
 -- | FICUS_NO_HOIST=1: no claims, no unique clones (every update tests the count, as before HOIST-1)
@@ -94,6 +101,7 @@ data Env =
     { eById :: Map.Map CloneId MDef
     , eCaps :: Map.Map CloneId [(String, Class)]
     , eMain :: Maybe CloneId
+    , eNr :: Set.Set (CloneId, Int)        -- the borrowed parameters that never keep their argument (HoistCheck.nonRetaining)
     }
 
 
@@ -106,21 +114,32 @@ hoistProgram program
   | not hoistEnabled = program
   | otherwise =
       let clones = mpClones program
-          env = Env (Map.fromList [ (mdClone d, d) | d <- clones ]) (captures clones) (mpMain program)
+          caps = captures clones
+          env = Env (Map.fromList [ (mdClone d, d) | d <- clones ]) caps (mpMain program) (nonRetaining clones caps)
           origins = [ d | d <- clones, Just (mdClone d) /= mpMain program, mdKind d == Function, Maybe.isJust (mdBody d), distinctBinders d ]
           (table, dropped) = search env origins
           -- the final walks: the clones themselves, then the unique clones they reach
           firstId = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
-          reach = reachable env origins table dropped
+          -- the loops that test at entry: dispatching (the default) needs the loop's own unique clone
+          entryRoots d = [ i | RParam i <- Set.toList (activeRoots env table dropped d Nothing) ]
+          dispatchKey d =
+            case entryRoots d of
+              [] -> Nothing
+              rs | Just (Valid _) <- Map.lookup (mdClone d, rs) table -> Just (mdClone d, rs)
+              _ -> Nothing
+          dispatching = if hoistCopy then Map.empty else Map.fromList [ (mdClone d, k) | d <- origins, Just k <- [dispatchKey d] ]
+          plainOrigins = [ d | d <- origins, hoistCopy || null (entryRoots d) ]
+          reach = reachable env plainOrigins (Map.elems dispatching) table dropped
           ids = Map.fromList (zip reach (map CloneId [firstId ..]))
           origRes = Map.fromList
-                      [ (mdClone d, (b', claim))
-                      | d <- origins
-                      , let (b', st) = walkClone env table (Just ids) dropped d Nothing (mdClone d)
-                            roots = activeRoots env table dropped d Nothing
-                            claim = UniqueClaim [ i | RParam i <- Set.toList roots ] [] (Map.keysSet (stFam st)) False
-                      , not (Map.null (stFam st)) ]
-          uniqueDefs = [ (c, d { mdClone = cu, mdBody = Just b', mdTwin = Nothing, mdCapsOwned = False }, UniqueClaim [] a (Map.keysSet (stFam st)) ur)
+                      ([ (mdClone d, (b', claim))
+                       | d <- plainOrigins
+                       , let (b', st) = walkClone env table (Just ids) dropped d Nothing (mdClone d)
+                             claim = UniqueClaim (entryRoots d) [] (Map.keysSet (stFam st)) False Nothing
+                       , not (Map.null (stFam st)) ]
+                       ++ [ (c, (b, UniqueClaim rs [] Set.empty False (Map.lookup k ids)))
+                          | (c, k@(_, rs)) <- Map.toList dispatching, Just d <- [Map.lookup c (eById env)], Just b <- [mdBody d] ])
+          uniqueDefs = [ (c, d { mdClone = cu, mdBody = Just b', mdTwin = Nothing, mdCapsOwned = False }, UniqueClaim [] a (Map.keysSet (stFam st)) ur Nothing)
                        | (key@(c, a), cu) <- Map.toList ids, Just d <- [Map.lookup c (eById env)]
                        , let (b', st) = walkClone env table (Just ids) dropped d (Just a) cu
                              ur = Map.lookup key table == Just (Valid True) ]
@@ -198,7 +217,11 @@ search env origins = loop Map.empty Map.empty
                   ++ [ ((c, Just a), settleWalk env table dropped d (Just a))
                      | ((c, a), Valid _) <- Map.toList table, Just d <- [Map.lookup c (eById env)] ]
           dropped1 = Map.unionWith Set.union dropped (Map.fromList [ (k, gone) | (k, (gone, _)) <- walks, not (Set.null gone) ])
-          news = Set.unions [ stNew st | (_, (_, st)) <- walks ]
+          entryKeys = if hoistCopy then Set.empty
+                      else Set.fromList [ (c, rs) | ((c, Nothing), (gone, st)) <- walks
+                                                  , let rs = List.nub (List.sort [ i | RParam i <- Map.elems (stFam st), not (Set.member (RParam i) gone) ])
+                                                  , not (null rs) ]
+          news = Set.union (Set.filter (\k -> not (Map.member k table)) entryKeys) (Set.unions [ stNew st | (_, (_, st)) <- walks ])
           table1 = Map.union (Map.mapWithKey statusOf table)
                              (Map.fromList [ (k, if keyable env (fst k) then Valid True else Invalid) | k <- Set.toList news ])
           statusOf (c, a) st0 =
@@ -210,7 +233,7 @@ search env origins = loop Map.empty Map.empty
           settled = table1 == table && dropped1 == dropped
           -- once the keys have settled: drop the entry roots without benefit or evidence, and the fresh roots without benefit
           finalWalks = [ (k, st) | (k, (_, st)) <- walks ]
-          ben = benefit finalWalks table
+          ben = benefit env finalWalks table
           ev = vecEvidence finalWalks table
           useless = Map.fromList
                       [ (k, bad)
@@ -240,13 +263,18 @@ settleWalk env table dropped d assumed = go (Map.findWithDefault Set.empty (mdCl
 
 
 -- the roots (per walk) that reach an update, directly or through the unique clones they are passed to (least fixpoint)
-benefit :: [((CloneId, Maybe [Int]), St)] -> Map.Map KeyU Status -> Set.Set ((CloneId, Maybe [Int]), Root)
-benefit walks table = grow Set.empty
+-- With the copy at entry, an entry root does not benefit from a call of a loop that tests the same vector at its own entry (the
+-- callee copies it if it must, and only when it is called): a copy at the caller's entry would be made even when the callee is not
+-- called (fannkuch's flips: 9! extra copies).
+benefit :: Env -> [((CloneId, Maybe [Int]), St)] -> Map.Map KeyU Status -> Set.Set ((CloneId, Maybe [Int]), Root)
+benefit env walks table = grow Set.empty
   where
     keyBen s (c, a) = any (\i -> Set.member ((c, Just a), RParam i) s) a && Map.lookup (c, a) table /= Just Invalid
+    ownsEntry (c, a) = hoistCopy && maybe False (\d -> any (`elem` entryCandidates d) a) (Map.lookup c (eById env))
     grow s =
       let s' = Set.fromList [ (k, r) | (k, st) <- walks, r <- Set.toList (Set.fromList (Map.elems (stFam st)))
-                                     , Set.member r (stUpd st) || any (\(r2, key) -> r2 == r && keyBen s key) (stCalls st) ]
+                                     , Set.member r (stUpd st)
+                                       || any (\(r2, key) -> r2 == r && keyBen s key && not (snd k == Nothing && ownsEntry key)) (stCalls st) ]
       in if s' == s then s else grow s'
 
 
@@ -262,9 +290,9 @@ vecEvidence walks table = grow Set.empty
       in if s' == s then s else grow s'
 
 
--- the keys the final bodies call (from the clones themselves, then from the unique clones, transitively)
-reachable :: Env -> [MDef] -> Map.Map KeyU Status -> Map.Map (CloneId, Maybe [Int]) (Set.Set Root) -> [KeyU]
-reachable env origins table dropped = go Set.empty [ k | d <- origins, k <- callsOf d Nothing ]
+-- the keys the final bodies call (from the clones themselves and the loops' own unique clones, then transitively)
+reachable :: Env -> [MDef] -> [KeyU] -> Map.Map KeyU Status -> Map.Map (CloneId, Maybe [Int]) (Set.Set Root) -> [KeyU]
+reachable env origins loops table dropped = go Set.empty (loops ++ [ k | d <- origins, k <- callsOf d Nothing ])
   where
     callsOf d assumed =
       let (_, st) = walkClone env table Nothing dropped d assumed (mdClone d) in [ k | (_, k) <- stCalls st ]
@@ -290,47 +318,48 @@ walkClone env table mids dropped d assumed out =
       cx = Cx (mdClone d) out rootPos (Map.fromList [ (fst (params !! i), i) | i <- rootPos ]) gone table ids final
       st0 = St fam0 Set.empty Set.empty [] Set.empty [] Set.empty True
       body = maybe (MExpr CRef (MLit LUnit)) id (mdBody d)
-      ((b', _), st) = runState (walk env cx d True body) st0
+      ((b', _), st) = runState (walk env cx d PTail body) st0
   in (b', st)
 
 
--- the walk of an expression: the rewritten expression and the root of its value (Nothing: not known unique). `tl`: in tail position
--- (the shape of CGen's genRet: the last part of a container is in tail position when the container is).
-walk :: Env -> Cx -> MDef -> Bool -> MExpr -> W (MExpr, Maybe Root)
-walk env cx d tl e =
+-- the walk of an expression: the rewritten expression and the root of its value (Nothing: not known unique). `pos`: where the value
+-- goes (HoistCheck.Pos: returned, consumed, or elsewhere); the last part of a container is in the position of the container (the
+-- shape of CGen's genRet for the tail position).
+walk :: Env -> Cx -> MDef -> Pos -> MExpr -> W (MExpr, Maybe Root)
+walk env cx d pos e =
   case mNode e of
     MIf bs f ->
-      do  bs' <- forM bs (\(c, x) -> do { (c', _) <- sub False c; x' <- walk env cx d tl x; return (c', x') })
-          (f', rf) <- walk env cx d tl f
+      do  bs' <- forM bs (\(c, x) -> do { (c', _) <- sub False c; x' <- walk env cx d pos x; return (c', x') })
+          (f', rf) <- walk env cx d pos f
           return (e { mNode = MIf [ (c, x) | (c, (x, _)) <- bs' ] f' }, allSame (map (snd . snd) bs' ++ [rf]))
     MCase s bs ->
       do  (s', _) <- sub False s
-          bs' <- forM bs (\(p, x) -> do { x' <- walk env cx d tl x; return (p, x') })
+          bs' <- forM bs (\(p, x) -> do { x' <- walk env cx d pos x; return (p, x') })
           return (e { mNode = MCase s' [ (p, x) | (p, (x, _)) <- bs' ] }, if null bs then Nothing else allSame (map (snd . snd) bs'))
     MLetVal n v b ->
       do  (v', r) <- sub True v
           famLet cx n r
-          (b', rb) <- walk env cx d tl b
+          (b', rb) <- walk env cx d pos b
           return (e { mNode = MLetVal n v' b' }, rb)
     MSeq a b ->
       do  (a', _) <- sub False a
-          (b', rb) <- walk env cx d tl b
+          (b', rb) <- walk env cx d pos b
           return (e { mNode = MSeq a' b' }, rb)
     MDup vs b ->
       do  mapM_ (failName . fst) vs
-          (b', _) <- walk env cx d tl b
+          (b', _) <- walk env cx d pos b
           return (e { mNode = MDup vs b' }, Nothing)
-    MDrop vs b -> do { (b', rb) <- walk env cx d tl b; return (e { mNode = MDrop vs b' }, rb) }
-    MFreeTok t b -> do { failName t; (b', rb) <- walk env cx d tl b; return (e { mNode = MFreeTok t b' }, rb) }
-    MUnpack s c bs b -> do { failName s; (b', _) <- walk env cx d tl b; return (e { mNode = MUnpack s c bs b' }, Nothing) }
-    MSpec s fcs bs mt b -> do { failName s; (b', _) <- walk env cx d tl b; return (e { mNode = MSpec s fcs bs mt b' }, Nothing) }
+    MDrop vs b -> do { (b', rb) <- walk env cx d pos b; return (e { mNode = MDrop vs b' }, rb) }
+    MFreeTok t b -> do { failName t; (b', rb) <- walk env cx d pos b; return (e { mNode = MFreeTok t b' }, rb) }
+    MUnpack s c bs b -> do { failName s; (b', _) <- walk env cx d pos b; return (e { mNode = MUnpack s c bs b' }, Nothing) }
+    MSpec s fcs bs mt b -> do { failName s; (b', _) <- walk env cx d pos b; return (e { mNode = MSpec s fcs bs mt b' }, Nothing) }
     _ ->
-      do  (e', r) <- node env cx d tl e
+      do  (e', r) <- node env cx d pos e
           -- an exit (a tail expression that is not the loop): is the result unique?
-          when (tl && not (selfTailCall cx d e)) (modify' (\s -> s { stExitsU = stExitsU s && Maybe.isJust r }))
+          when (pos == PTail && not (selfTailCall cx d e)) (modify' (\s -> s { stExitsU = stExitsU s && Maybe.isJust r }))
           return (e', r)
   where
-    sub ok x = do { unless ok (failLocal x); walk env cx d False x }
+    sub ok x = walk env cx d (if ok then POk else PNo) x
 
 
 allSame :: [Maybe Root] -> Maybe Root
@@ -345,10 +374,10 @@ selfTailCall cx d x =
 
 
 -- the nodes that are not tail containers: calls, structures, leaves
-node :: Env -> Cx -> MDef -> Bool -> MExpr -> W (MExpr, Maybe Root)
-node env cx d tl e =
+node :: Env -> Cx -> MDef -> Pos -> MExpr -> W (MExpr, Maybe Root)
+node env cx d pos e =
   case mNode e of
-    MLocal n -> do { fam <- gets stFam; return (e, Map.lookup n fam) }
+    MLocal n -> do { fam <- gets stFam; when (pos == PNo) (failName n); return (e, Map.lookup n fam) }
     MLit _ -> return (e, Nothing)
     MKernel _ _ -> return (e, Nothing)
     MCtor _ _ _ -> return (e, Nothing)
@@ -372,10 +401,10 @@ node env cx d tl e =
               owns = paramOwns callee
               full = length args == n
               ownedAt j = j < n && length args <= n && owns !! j == Owned
-          args' <- zipWithM (\j a -> sub (ownedAt j) a) [0 ..] args
+          args' <- zipWithM (\j a -> sub (ownedAt j || (full && Set.member (c, j) (eNr env))) a) [0 ..] args
           let roots = map snd args'
               plainCall = return (e { mNode = MCall (MExpr hr (MGlobal c)) (map fst args') }, Nothing)
-          if tl && selfTailCall cx d e
+          if pos == PTail && selfTailCall cx d e
             then
               do  -- the loop: every root parameter gets a unique value again
                   mapM_ (\i -> when (Maybe.isNothing (roots !! i)) (failRoot (RParam i))) (cxRootPos cx)
@@ -398,6 +427,9 @@ node env cx d tl e =
                             let target = Map.findWithDefault c key (cxIds cx)
                                 unique = status /= Just (Valid False)       -- a key not in the table yet is optimistic
                             return (e { mNode = MCall (MExpr hr (MGlobal target)) (map fst args') }, if unique then Maybe.listToMaybe rs else Nothing)
+    MCall f@(MExpr _ (MCtor _ _ _)) args ->
+      do  args' <- mapM (sub True) args
+          return (e { mNode = MCall f (map fst args') }, Nothing)
     MCall f args ->
       do  (f', _) <- sub False f
           args' <- mapM (sub False) args
@@ -407,18 +439,19 @@ node env cx d tl e =
           mapM_ failName [ x | x <- Map.keys (freeVars (eCaps env) b), Map.member x fam ]
           return (e, Nothing)
     MAccess r f i -> do { (r', _) <- sub False r; return (e { mNode = MAccess r' f i }, Nothing) }
+    -- the fields of a structure are owned: a vector stored there is consumed
     MUpdate r fs ->
       do  (r', _) <- sub False r
-          fs' <- mapM (\(f, x) -> do { (x', _) <- sub False x; return (f, x') }) fs
+          fs' <- mapM (\(f, x) -> do { (x', _) <- sub True x; return (f, x') }) fs
           return (e { mNode = MUpdate r' fs' }, Nothing)
-    MRecord fs -> do { fs' <- mapM (\(f, x) -> do { (x', _) <- sub False x; return (f, x') }) fs; return (e { mNode = MRecord fs' }, Nothing) }
-    MTuple xs -> do { xs' <- mapM (sub False) xs; return (e { mNode = MTuple (map fst xs') }, Nothing) }
-    MList xs -> do { xs' <- mapM (sub False) xs; return (e { mNode = MList (map fst xs') }, Nothing) }
-    MOwn x -> do { failLocal x; (x', _) <- walk env cx d False x; return (e { mNode = MOwn x' }, Nothing) }
-    MReuse t b -> do { failName t; (b', _) <- walk env cx d False b; return (e { mNode = MReuse t b' }, Nothing) }
-    _ -> walk env cx d False e
+    MRecord fs -> do { fs' <- mapM (\(f, x) -> do { (x', _) <- sub True x; return (f, x') }) fs; return (e { mNode = MRecord fs' }, Nothing) }
+    MTuple xs -> do { xs' <- mapM (sub True) xs; return (e { mNode = MTuple (map fst xs') }, Nothing) }
+    MList xs -> do { xs' <- mapM (sub True) xs; return (e { mNode = MList (map fst xs') }, Nothing) }
+    MOwn x -> do { failLocal x; (x', _) <- walk env cx d PNo x; return (e { mNode = MOwn x' }, Nothing) }
+    MReuse t b -> do { failName t; (b', _) <- walk env cx d POk b; return (e { mNode = MReuse t b' }, Nothing) }
+    _ -> walk env cx d PNo e
   where
-    sub ok x = do { unless ok (failLocal x); walk env cx d False x }
+    sub ok x = walk env cx d (if ok then POk else PNo) x
 
 
 -- a `let`: the name joins the family of its value (a fresh value starts a root of its own, unless that root was dropped)

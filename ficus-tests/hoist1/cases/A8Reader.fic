@@ -1,0 +1,41 @@
+module Main exposing (main)
+
+-- ACCEPT: the loop reads its vector through a helper that only borrows it (fannkuch's rotate and get)
+-- EXPECT rotate hoisted
+
+import Vector exposing (Vector)
+
+
+get : Int -> Vector Int -> Int
+get i v =
+    Maybe.withDefault 0 (Vector.get i v)
+
+
+rotate : Int -> Int -> Int -> Vector Int -> Vector Int
+rotate i r p0 p =
+    if i >= r then
+        Vector.set r p0 p
+
+    else
+        rotate (i + 1) r p0 (Vector.set i (get (i + 1) p) p)
+
+
+report : () -> ()
+report _ =
+    let
+        p =
+            Vector.fromList [ 1, 2, 3, 4, 5 ]
+
+        q =
+            rotate 0 3 (get 0 p) p
+    in
+    Debug.log "rotate" ( Vector.toList q, Vector.toList p ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

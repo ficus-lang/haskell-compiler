@@ -1,8 +1,12 @@
 module Main exposing (main)
 
--- ACCEPT: nested loops: the outer loop passes its vector to the inner one (a unique clone inside the outer loop)
--- EXPECT rows hoisted
--- EXPECT cols unique
+-- ACCEPT: nested loops: the outer loop passes its vector to the inner one. Copy at entry (the default): only the inner loop, which
+-- updates, tests at entry (the outer one would copy even when it calls nothing). Dispatch: the outer loop tests at entry and calls
+-- the unique clone of the inner one.
+-- EXPECT-COPY rows checked
+-- EXPECT-COPY cols hoisted
+-- EXPECT-DISPATCH rows hoisted
+-- EXPECT-DISPATCH cols unique
 
 import Vector exposing (Vector)
 

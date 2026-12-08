@@ -8,6 +8,8 @@ module Ficus.Mono.HoistCheck
   , borrowOk
   , vectorArg
   , hoistMutate
+  , Pos(..)
+  , nonRetaining
   )
   where
 
@@ -37,12 +39,18 @@ module Ficus.Mono.HoistCheck
 import Control.Monad (forM_, unless, when, zipWithM_)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 
 import Ficus.Mono.Class
 import Ficus.Mono.Free (patVars, freeVars)
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (kernelSig, vectorKernelId)
+
+
+-- | where the value of an expression goes (see `walk`)
+data Pos = PTail | POk | PNo
+  deriving (Eq, Show)
 
 
 -- | the Vector updates that keep a unique vector unique (in place when the count is 1), with the index of the vector argument
@@ -73,6 +81,45 @@ borrowOk k key j =
   case kernelSig k key of
     Just sg | j < length sg -> (sg !! j == 'o') || (sg !! j == 'b' && "elm/core:Vector." `List.isPrefixOf` k)
     _ -> False
+
+
+-- | the borrowed reference parameters that a function never keeps (greatest fixpoint): the parameter is only a borrowed argument of a
+-- Vector kernel or of a call at such a parameter; it is never returned, stored, dup'd, made owned, captured, or given to anything else.
+-- A unique vector given to one of them is still unique after the call.
+nonRetaining :: [MDef] -> Map.Map CloneId [(String, Class)] -> Set.Set (CloneId, Int)
+nonRetaining clones caps = shrink start
+  where
+    byId = Map.fromList [ (mdClone d, d) | d <- clones ]
+    start = Set.fromList [ (mdClone d, j) | d <- clones, mdKind d == Function, Maybe.isJust (mdBody d)
+                                          , (j, ((_, c), o)) <- zip [0 ..] (zip (mdParams d) (paramOwns d)), c == CRef, o == Borrowed ]
+    shrink cur =
+      let next = Set.filter (keep cur) cur in if next == cur then cur else shrink next
+    keep cur (c, j) =
+      case Map.lookup c byId of
+        Just d | Just b <- mdBody d -> all ok (uses (fst (mdParams d !! j)) b)
+          where ok u = case u of { UVec -> True; UCall c2 j2 -> Set.member (c2, j2) cur; UOther -> False }
+        _ -> False
+    uses p e =
+      let isP x = case mNode x of { MLocal n -> n == p; _ -> False }
+          capt c = [ UOther | (n, _) <- Map.findWithDefault [] c caps, n == p ]
+          argUses f args = [ f j | (j, a) <- zip [0 ..] args, isP a ] ++ concat [ uses p a | a <- args, not (isP a) ]
+      in
+      case mNode e of
+        MLocal n -> [ UOther | n == p ]
+        MGlobal c -> capt c
+        MCall (MExpr _ (MKernel k key)) args ->
+          argUses (\j -> if "elm/core:Vector." `List.isPrefixOf` k && sigAt k key j == Just 'b' then UVec else UOther) args
+        MCall (MExpr _ (MGlobal c)) args ->
+          capt c ++ argUses (\j -> if j < maybe 0 (length . mdParams) (Map.lookup c byId) && length args <= maybe 0 (length . mdParams) (Map.lookup c byId)
+                                     then UCall c j else UOther) args
+        MLam _ b -> [ UOther | Map.member p (freeVars caps b) ]
+        MDup vs b -> [ UOther | (v, _) <- vs, v == p ] ++ uses p b
+        MDrop vs b -> [ UOther | (v, _) <- vs, v == p ] ++ uses p b
+        _ -> concatMap (uses p) (children e)
+    sigAt k key j = case kernelSig k key of { Just sg | j < length sg -> Just (sg !! j); _ -> Nothing }
+
+
+data Use = UVec | UCall CloneId Int | UOther
 
 
 -- | is the value of this expression a unique vector, given the claims and the claimed names of the clone? (the C generator asks this
@@ -107,6 +154,7 @@ hoistCheck program caps =
   where
     claims = mpUnique program
     byId = Map.fromList [ (mdClone d, d) | d <- mpClones program ]
+    nr = if Map.null claims then Set.empty else nonRetaining (mpClones program) caps
     assumedClone c = maybe False (not . null . ucAssumed) (Map.lookup c claims)
     checkClone d =
       case (Map.lookup (mdClone d) claims, mdBody d) of
@@ -139,23 +187,31 @@ hoistCheck program caps =
                     nLet = length (filter (== n) letBound)
                 unless ((isRoot && nParam == 1 && nBound == 0) || (not isRoot && nParam == 0 && nBound == 1 && nLet == 1))
                   (Left ("claimed name " ++ n ++ " is not a root nor bound once by a let"))
+          forM_ (ucDispatch u) $ \cu ->
+            case (Map.lookup cu claims, Map.lookup cu byId) of
+              (Just uu, Just du)
+                | List.sort (ucAssumed uu) == List.sort (ucEntry u), not (null (ucEntry u)), Set.null names
+                , map snd (mdParams du) == map snd params, ucDispatch uu == Nothing -> Right ()
+              _ -> Left ("the loop goes over to c" ++ show (cid cu) ++ ", which is not its unique clone")
           forM_ (ucEntry u) $ \i ->
             unless (Set.member (mdClone d, i) evidence) (Left ("parameter " ++ fst (params !! i) ++ " is tested at entry but not seen to be a vector"))
-          walk d u True b
+          walk d u PTail b
           when (ucResult u) (mapM_ (\x -> unless (uniqueExpr claims names x) (Left "an exit is not unique (ucResult)")) (exits d b))
 
-    -- the use rules (see the header); `tl`: the expression is in tail position (a self call there is the loop)
-    walk :: MDef -> UniqueClaim -> Bool -> MExpr -> Either String ()
-    walk d u tl e =
+    -- the use rules (see the header). `pos`: where the value of the expression goes: returned (PTail; a self call there is the loop),
+    -- consumed (POk: an owned argument, the vector of an update, a borrowed argument of a Vector kernel, a `let`), or elsewhere
+    -- (PNo). The last part of a container (a branch, the body of a `let`) is in the position of the container.
+    walk :: MDef -> UniqueClaim -> Pos -> MExpr -> Either String ()
+    walk d u pos e =
       let names = ucNames u
           isName x = case mNode x of { MLocal n -> Set.member n names; _ -> False }
-          plain x = if isName x then Left ("unique " ++ show (localOf x) ++ " in a position that may share it") else walk d u False x
-          allowed ok x = if isName x then (if ok then Right () else plain x) else walk d u False x
-          tailOf = walk d u tl
+          at ok = walk d u (if ok then POk else PNo)
+          plain = at False
+          fin = walk d u pos
           capsHit c = [ n | (n, _) <- Map.findWithDefault [] c caps, Set.member n names ]
       in
       case mNode e of
-        MLocal _ -> if tl || not (isName e) then Right () else plain e
+        MLocal n -> when (pos == PNo && isName e) (Left ("unique " ++ show n ++ " in a position that may share it"))
         MLit _ -> Right ()
         MKernel _ _ -> Right ()
         MCtor _ _ _ -> Right ()
@@ -163,25 +219,28 @@ hoistCheck program caps =
           do  when (assumedClone c) (Left ("unique clone c" ++ show (cid c) ++ " used as a value"))
               unless (null (capsHit c)) (Left ("unique " ++ show (capsHit c) ++ " captured by c" ++ show (cid c)))
         MCall (MExpr _ (MKernel k key)) args ->
-          zipWithM_ (\j a -> allowed (borrowOk k key j) a) [0 ..] args
+          zipWithM_ (\j a -> at (borrowOk k key j) a) [0 ..] args
         MCall (MExpr _ (MGlobal c)) args ->
           case Map.lookup c byId of
             Nothing -> Left ("call of an unknown clone c" ++ show (cid c))
             Just callee ->
               do  let n = length (mdParams callee)
                       owns = paramOwns callee
-                      selfTail = tl && c == mdClone d && length args == n
+                      selfTail = pos == PTail && c == mdClone d && length args == n
                   unless (null (capsHit c)) (Left ("unique " ++ show (capsHit c) ++ " captured by c" ++ show (cid c)))
                   forM_ (Map.lookup c claims) $ \cu -> when (not (null (ucAssumed cu))) $
                     do  when (length args /= n) (Left ("unique clone c" ++ show (cid c) ++ " not fully applied"))
                         forM_ (ucAssumed cu) $ \i ->
                           unless (uniqueExpr claims names (args !! i))
                             (Left ("argument " ++ show i ++ " of the unique clone c" ++ show (cid c) ++ " is not unique"))
-                  when selfTail $
-                    forM_ (ucEntry u ++ ucAssumed u) $ \i ->
+                  when selfTail $       -- (a dispatching loop's own body is the checked one: its unique clone carries the invariant)
+                    forM_ ((if ucDispatch u == Nothing then ucEntry u else []) ++ ucAssumed u) $ \i ->
                       unless (uniqueExpr claims names (args !! i))
                         (Left ("the loop passes a value that is not unique at root parameter " ++ show i))
-                  zipWithM_ (\j a -> allowed (j < n && length args <= n && owns !! j == Owned) a) [0 ..] args
+                  zipWithM_ (\j a -> at (j < n && length args <= n && (owns !! j == Owned || Set.member (c, j) nr)) a) [0 ..] args
+        MCall f@(MExpr _ (MCtor _ _ _)) args ->
+          do  plain f
+              mapM_ (at True) args            -- the fields of a constructor are owned: the vector is consumed
         MCall f args ->
           do  plain f
               mapM_ plain args
@@ -189,42 +248,41 @@ hoistCheck program caps =
           let hit = [ n | n <- Map.keys (freeVars caps body), Set.member n names ] in
           unless (null hit) (Left ("unique " ++ show hit ++ " captured by a closure"))
         MIf bs f ->
-          do  mapM_ (\(c, x) -> plain c >> tailOf x) bs
-              tailOf f
+          do  mapM_ (\(c, x) -> plain c >> fin x) bs
+              fin f
         MLetVal n v body ->
-          do  if Set.member n names
-                then do { unless (uniqueExpr (mpUnique program) names v) (Left ("claimed " ++ n ++ " is bound to a value that is not unique"))
-                        ; allowed True v }
-                else plain v
-              tailOf body
-        MSeq a b2 -> plain a >> tailOf b2
+          do  when (Set.member n names && not (uniqueExpr claims names v))
+                (Left ("claimed " ++ n ++ " is bound to a value that is not unique"))
+              at True v
+              fin body
+        MSeq a b2 -> plain a >> fin b2
         MCase s bs ->
           do  plain s
-              mapM_ (tailOf . snd) bs
+              mapM_ (fin . snd) bs
         MAccess r _ _ -> plain r
-        MUpdate r fs -> plain r >> mapM_ (plain . snd) fs
-        MRecord fs -> mapM_ (plain . snd) fs
-        MTuple xs -> mapM_ plain xs
-        MList xs -> mapM_ plain xs
+        MUpdate r fs -> plain r >> mapM_ (at True . snd) fs
+        MRecord fs -> mapM_ (at True . snd) fs
+        MTuple xs -> mapM_ (at True) xs
+        MList xs -> mapM_ (at True) xs
         MDup vs body ->
           do  let hit = [ v | (v, _) <- vs, Set.member v names ]
               unless (null hit) (Left ("unique " ++ show hit ++ " is dup'd"))
-              tailOf body
-        MDrop _ body -> tailOf body
+              fin body
+        MDrop _ body -> fin body
         MUnpack s _ _ body ->
           do  when (Set.member s names) (Left ("unique " ++ s ++ " unpacked"))
-              tailOf body
+              fin body
         MSpec s _ _ _ body ->
           do  when (Set.member s names) (Left ("unique " ++ s ++ " specialized"))
-              tailOf body
+              fin body
         MReuse t body ->
           do  when (Set.member t names) (Left ("unique " ++ t ++ " is a reuse token"))
-              walk d u False body
+              at True body
         MFreeTok t body ->
           do  when (Set.member t names) (Left ("unique " ++ t ++ " is a token"))
-              tailOf body
+              fin body
         MOwn x ->
-          if isName x then Left ("unique " ++ show (localOf x) ++ " made owned again") else walk d u False x
+          if isName x then Left ("unique " ++ show (localOf x) ++ " made owned again") else plain x
 
     cid (CloneId n) = n
 
@@ -233,8 +291,11 @@ hoistCheck program caps =
     evidence = grow Set.empty
       where
         grow ev = let ev' = Set.fromList [ (mdClone d, i) | d <- mpClones program, Map.member (mdClone d) claims, Just b <- [mdBody d]
-                                                          , (i, (p, _)) <- zip [0 ..] (mdParams d), seen ev p b ]
+                                                          , (i, (p, _)) <- zip [0 ..] (mdParams d)
+                                                          , seen ev p b || dispatched ev (mdClone d) i ]
                   in if ev' == ev then ev else grow ev'
+        -- a dispatching loop's parameter is the same parameter of its unique clone
+        dispatched ev c i = case Map.lookup c claims >>= ucDispatch of { Just cu -> Set.member (cu, i) ev; Nothing -> False }
         seen ev p e =
           (case mNode e of
              MCall (MExpr _ (MKernel k _)) args -> or [ vectorArg k j | (j, MExpr _ (MLocal x)) <- zip [0 ..] args, x == p ]
@@ -293,7 +354,7 @@ hoistMutate k program =
       concat
         [ [ \p -> p { mpUnique = Map.insert c u { ucEntry = List.delete i (ucEntry u), ucAssumed = List.delete i (ucAssumed u) } (mpUnique p) }
           | i <- ucEntry u ++ ucAssumed u ]
-          ++ [ \p -> p { mpClones = map (dupDrop c (fst (mdParams d !! i))) (mpClones p) } | i <- ucEntry u ++ ucAssumed u ]
+          ++ [ \p -> p { mpClones = map (dupDrop c (fst (mdParams d !! i))) (mpClones p) } | ucDispatch u == Nothing, i <- ucEntry u ++ ucAssumed u ]
           ++ take 1 [ \p -> p { mpUnique = Map.insert c u { ucNames = Set.insert n (ucNames u) } (mpUnique p) }
                     | Just b <- [mdBody d], (n, v) <- refLets b, not (Set.member n (ucNames u))
                     , not (uniqueExpr (mpUnique program) (ucNames u) v) ]
