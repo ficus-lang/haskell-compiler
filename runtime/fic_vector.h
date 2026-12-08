@@ -150,11 +150,23 @@ static fic_ref fic_vector_move(fic_ref v, int64_t cap) {
 static fic_ref fic_vector_regrow(fic_ref v, int64_t cap) {
   fic_vector *p = FIC_VECTOR(v), *q;
   size_t bytes;
-  if (p->h.cls != 0 || cap < p->len) return fic_vector_move(v, cap);
+  if (cap < p->len) return fic_vector_move(v, cap);
+#ifdef FIC_HUGE
+  if (p->h.cls != 0 && p->h.cls != FIC_HUGE_CLS) return fic_vector_move(v, cap);
+#else
+  if (p->h.cls != 0) return fic_vector_move(v, cap);
+#endif
   if (p->esize == 0 || (uint64_t)cap > (uint64_t)(SIZE_MAX / 2 - sizeof(fic_vector)) / p->esize) abort();
   bytes = sizeof(fic_vector) + (size_t)cap * p->esize;
+#ifdef FIC_HUGE
+  if (p->h.cls == 0 && bytes >= FIC_HUGE_MIN) return fic_vector_move(v, cap);   /* PERF-thp: malloc block to a huge one, one copy */
+#endif
 #ifdef FIC_DROP_ALL
   fic_reg_del(p);
+#endif
+#ifdef FIC_HUGE
+  if (p->h.cls == FIC_HUGE_CLS) q = (fic_vector *)fic_huge_resize(&p->h, bytes);
+  else
 #endif
   q = (fic_vector *)realloc(p, bytes);
   if (q == NULL) abort();
