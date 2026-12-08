@@ -284,6 +284,8 @@ else:
     check("native: the native page (IPC transport, no .wasm)",
           page.startswith(b"<!DOCTYPE HTML>") and b"ficusChannel" in page and b"ficWasmText" not in page and b"WebAssembly" not in page,
           page[:300])
+    check("native: init gets onTrace = window.__ficusTrace (GUI-R5d); the WASM page does not",
+          b"onTrace: window.__ficusTrace" in page and b"__ficusTrace" not in PAGE, page[-400:])
     check("native: the intermediate program is removed, no temporary files",
           not os.path.exists(P + "/elm-stuff/ficus-gui/app") and not [f for f in os.listdir(P + "/nat") if ".tmp" in f])
     calls = [json.loads(l) for l in read(CCLOG).decode().splitlines()] if os.path.exists(CCLOG) else []
