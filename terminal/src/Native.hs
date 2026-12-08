@@ -4,6 +4,7 @@ module Native
   , precheck
   , compile
   , compileUnit
+  , runCc
   , ccFlags
   )
   where
@@ -135,3 +136,19 @@ compileUnit flag exe args0 =
                    ++ "\n"
                    ++ "    " ++ List.unwords (prog : args)
                  )
+
+
+-- | R4b: run the C compiler with `args` for the output `exe` (HostReactor.compile). Left = the report: `title`, `why`, the command
+runCc :: Maybe String -> FilePath -> String -> String -> [String] -> IO (Either String ())
+runCc flag exe title why args0 =
+  do  (prog, more, from) <- resolve flag
+      let args = more ++ args0
+      result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
+      return $
+        case result of
+          Left e ->
+            let _ = e :: E.IOException in Left (noCompiler prog from exe)
+          Right Exit.ExitSuccess ->
+            Right ()
+          Right (Exit.ExitFailure n) ->
+            Left (title ++ "\n" ++ why ++ "\n\nExit code " ++ show n ++ " of:\n\n    " ++ List.unwords (prog : args))

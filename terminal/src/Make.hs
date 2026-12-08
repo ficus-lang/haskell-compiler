@@ -11,6 +11,7 @@ module Make
   where
 
 
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
 import System.IO (hPutStrLn, stderr)
 import qualified Data.List as List
@@ -60,6 +61,7 @@ import qualified File
 import qualified Generate
 import qualified Generate.Html as Html
 import qualified GuiApp
+import qualified HostReactor
 import qualified Ficus.Dist as Dist
 import qualified Native
 import qualified NativeFfi
@@ -160,7 +162,10 @@ run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag)
       ccProblem <- case (Wasm.checkOutput target exeOut, maybeOutput) of
                      (Just problem, _) -> return (Just problem)
                      (Nothing, Just (FicC cOut)) | debug -> return (Just (debugCProblem cOut))
-                     (Nothing, Just (Page _ _ _)) -> Wasm.precheck
+                     -- R4b: a native .gui needs the C compiler, not the wasi-sdk
+                     (Nothing, Just (Page _ _ _))
+                       | Right (Just plan) <- gui, Just _ <- GuiApp.nativeDir plan -> Native.precheck ccFlag (GuiApp._out plan)
+                       | otherwise -> Wasm.precheck
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
                                                  | otherwise -> Native.precheck ccFlag exe
                      _ -> return Nothing
@@ -427,6 +432,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                     _ -> return ()
                                   case CGen.generateWith order rcMode program' of
                                     Left errs -> failWith errs
+                                    -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
+                                    Right text | Just (plan, _) <- guiApp, Just _ <- GuiApp.nativeDir plan, Just _ <- Stdin.wasmRefusal text -> failWith [GuiApp.nativeUnsupportedProblem (GuiApp._out plan)]
                                     Right text | wasm, Just why <- Stdin.wasmRefusal text -> failWith [why]     -- FFI-e2; IO-c: Console reads
                                     Right text | not wasm, Just why <- WebFile.nativeRefusal text, not (WebHttp.httpUsed text) -> failWith [why]     -- WEB-file
                                     Right text | not wasm, Just why <- WebHttp.nativeRefusal text -> failWith [why]     -- WEB-http
@@ -442,16 +449,27 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                             Just h -> Task.io (writeFile (PortsHeader.portsHeaderPath target mainName) h)
                                             Nothing -> return ()
                                           -- FFI-a2 (FFI-D8): the "c-ffi" settings: <c>.ffi.json beside the C, the shims compiled (NativeFfi)
-                                          let compileShim exe = if wasm then Wasm.compileUnit debug exe else Native.compileUnit ccFlag exe
+                                          -- R4b: a native .gui (the Page output with a gui-native directory) is compiled by the C compiler
+                                          let nativeGui = guiApp >>= \(plan, json) -> fmap (\dir -> (plan, json, dir)) (GuiApp.nativeDir plan)
+                                          let compileShim exe = if wasm && Maybe.isNothing nativeGui then Wasm.compileUnit debug exe else Native.compileUnit ccFlag exe
                                           linked <- Task.io (NativeFfi.prepare root target (fmap (compileShim . fst) maybeExe) debug)
                                           link <- either (\problem -> failWith [problem]) return linked
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
                                               do  let compileExe = if wasm then Wasm.compile debug mainName else Native.compile ccFlag debug
-                                                  compiled <- Task.io (compileExe target exe (NativeFfi._objects link) (NativeFfi._linkFlags link))
+                                                  let build = case (nativeGui, out) of
+                                                                (Just (_, _, dir), Page html _ _) -> HostReactor.compile ccFlag debug dir target (nativeApp html)
+                                                                _ -> compileExe target exe
+                                                  compiled <- Task.io (build (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of
                                                     Left problem -> failWith [problem]
+                                                    Right () | Page html _ _ <- out, Just (plan, json, _) <- nativeGui ->
+                                                      -- R4b: the native page, packed by the linked program itself
+                                                      do  Task.io (BS.readFile target >>= WebHtml.writeNativePage html mainName)
+                                                          packed <- Task.io (GuiApp.packNative plan (nativeApp html) html json)
+                                                          either (\problem -> failWith [problem]) return packed
+                                                          Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) (GuiApp._out plan))
                                                     Right () | Page html embedded _ <- out ->
                                                       -- WEB-html: the page around the reactor
                                                       do  Task.io (WebHtml.writePage html mainName exe embedded)
@@ -479,6 +497,13 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
 
                 Just _ ->
                   return ()     -- not reached: FicC and Exe are the C outputs of cOutput above
+
+
+
+-- | R4b: the linked program of a native .gui, beside its page (elm-stuff/ficus-gui); removed after it has packed itself
+nativeApp :: FilePath -> FilePath
+nativeApp html =
+  FP.replaceFileName html "app"
 
 
 

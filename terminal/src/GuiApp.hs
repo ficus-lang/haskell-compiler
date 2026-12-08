@@ -1,9 +1,12 @@
-{-# LANGUAGE ForeignFunctionInterface, OverloadedStrings #-}
+{-# LANGUAGE ForeignFunctionInterface, OverloadedStrings, PatternGuards #-}
 module GuiApp
   ( Plan(..)
   , prepare
   , readGuiJson
   , pack
+  , nativeDir
+  , packNative
+  , nativeUnsupportedProblem
   , appId
   , idParser
   , idWithoutGuiProblem
@@ -15,6 +18,10 @@ module GuiApp
 -- GUI-R1: `make --output=NAME.gui`, a packed desktop app: a copy of the generic host (gui-host), then the embedded WASM
 -- page (the index.html of `make` without --output), the app's gui.json and its id, then a 64 byte trailer. The contract is
 -- gui-host/docs/PAYLOAD.md (payload version 2); a change there needs a new version number here.
+--
+-- R4b: with --target=native the app is the program itself, compiled natively and linked with the host library of
+-- <bin>/../share/ficus/gui-native (HostReactor.compile); that executable's own `pack` writes the same payload around the native
+-- page (PAYLOAD.md, "Native link").
 --
 -- The host is <bin>/../share/ficus/gui-host, found as Ficus.Dist finds the wasi-sdk. gui.json is the raw bytes of the "gui"
 -- value of the manifest's "ficus" object (FFI-D8), empty when there is none.
@@ -32,25 +39,48 @@ import qualified GHC.Foreign
 import GHC.IO.Encoding (getFileSystemEncoding)
 import qualified System.Directory as Dir
 import qualified System.Environment as Env
+import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import System.IO (hClose, openBinaryTempFile)
 import System.Posix.Types (CMode(..))
+import qualified System.Process as Proc
 
 import qualified Ficus.Manifest as Manifest
 import qualified File
 import qualified Json.Decode as JD
+import qualified Json.String as Json
 import qualified Root as R
 import Terminal (Parser(..))
 import qualified Wasm
 
 
--- | what the checks before the build settle: where to write, which host to copy, the app id
+-- | what the checks before the build settle: where to write, what the app is made of, the app id
 data Plan =
   Plan
     { _out :: FilePath
-    , _host :: FilePath
+    , _kind :: Kind
     , _id :: String
     }
+
+
+data Kind
+  = WasmApp FilePath      -- the generic host to copy
+  | NativeApp FilePath    -- R4b: share/ficus/gui-native, to link the program with
+
+
+-- | the gui-native directory of a native app, Nothing for a WASM one
+nativeDir :: Plan -> Maybe FilePath
+nativeDir plan =
+  case _kind plan of
+    NativeApp dir -> Just dir
+    WasmApp _ -> Nothing
+
+
+-- | <bin>/../share/ficus
+shareDir :: IO FilePath
+shareDir =
+  do  exe <- Env.getExecutablePath
+      return (FP.takeDirectory (FP.takeDirectory exe) FP.</> "share" FP.</> "ficus")
 
 
 
@@ -60,20 +90,30 @@ data Plan =
 -- | the checks that need no build; `out` ends in .gui, `idFlag` is --id
 prepare :: FilePath -> Maybe String -> [FilePath] -> Bool -> Maybe Wasm.Target -> IO (Either String Plan)
 prepare out idFlag paths debug target =
-  do  exe <- Env.getExecutablePath
-      let host = FP.takeDirectory (FP.takeDirectory exe) FP.</> "share" FP.</> "ficus" FP.</> "gui-host"
+  do  share <- shareDir
+      let host = share FP.</> "gui-host"
+      let native = share FP.</> "gui-native"
       let name = maybe (FP.takeBaseName out) id idFlag
       hasHost <- Dir.doesFileExist host
+      missing <- filterMissing [ native FP.</> file | file <- [ "libficgui.a", "fic_host.h", "link.txt" ] ]
       isDir <- Dir.doesDirectoryExist out
+      let isNative = target == Just Wasm.TargetNative
       return $
         case () of
           _ | length paths /= 1 -> Left (entryProblem out)
             | debug -> Left (debugProblem out)
-            | maybe False (/= Wasm.TargetWasm) target -> Left (nativeProblem out)
             | isDir -> Left (directoryProblem out)
             | null (appId name) -> Left (noIdProblem name (idFlag /= Nothing))
+            | isNative, file : _ <- missing -> Left (noNativeProblem file)
+            | isNative -> Right (Plan out (NativeApp native) (appId name))
             | not hasHost -> Left (noHostProblem host)
-            | otherwise -> Right (Plan out host (appId name))
+            | otherwise -> Right (Plan out (WasmApp host) (appId name))
+  where
+    filterMissing [] = return []
+    filterMissing (file : files) =
+      do  there <- Dir.doesFileExist file
+          rest <- filterMissing files
+          return (if there then rest else file : rest)
 
 
 -- | PAYLOAD.md, "App id": ASCII letters (lower case) and digits; every run of other characters becomes one '-'; no '-' at
@@ -105,7 +145,8 @@ idParser =
 
 
 -- | the bytes of "ficus"."gui" in elm.json or ficus.json, empty when absent; the shape is checked as the host reads it, so
--- that a bad one fails here and not at the app's start (the service names are the host's business)
+-- that a bad one fails here and not at the app's start. The service names are checked against the list the host installs
+-- (share/ficus/gui-host-services.txt, one name per line), when there is one.
 readGuiJson :: R.Root -> IO (Either String BS.ByteString)
 readGuiJson root =
   do  manifest <- File.readUtf8 (R.elm_json root)
@@ -113,24 +154,33 @@ readGuiJson root =
         Nothing -> return (Right BS.empty)
         Just raw ->
           do  result <- JD.fromByteString guiDecoder raw
-              return $
-                case result of
-                  Right () -> Right raw
-                  Left _ -> Left (badGuiJsonProblem (R.manifestName root))
+              case result of
+                Left _ -> return (Left (badGuiJsonProblem (R.manifestName root)))
+                Right used ->
+                  do  list <- (FP.</> "gui-host-services.txt") <$> shareDir
+                      there <- Dir.doesFileExist list
+                      known <- if there then Just . serviceNames <$> BS.readFile list else return Nothing
+                      return $
+                        case [ (port, service) | Just names <- [known], (port, service) <- used, notElem (BS8.pack service) names ] of
+                          [] -> Right raw
+                          (port, service) : _ ->
+                            Left (unknownServiceProblem (R.manifestName root) port service list (maybe [] id known))
+  where
+    serviceNames = filter (not . BS.null) . map (BS8.filter (`notElem` (" \t\r" :: String))) . BS8.lines
 
 
--- | {"ports": {OUT: {"service": STRING, "reply": STRING}, ...}, ...}; "ports" is optional, other keys are left alone
-guiDecoder :: JD.Decoder () ()
+-- | {"ports": {OUT: {"service": STRING, "reply": STRING}, ...}, ...}; "ports" is optional, other keys are left alone. The
+-- result: each port with its service
+guiDecoder :: JD.Decoder () [(String, String)]
 guiDecoder =
   do  _ <- JD.keys
-      _ <- JD.maybeField "ports" ports
-      return ()
+      maybe [] id <$> JD.maybeField "ports" ports
   where
-    ports = JD.keys >>= mapM_ (\name -> JD.field name port)
-    port =
-      do  _ <- JD.field "service" JD.jsonString
+    ports = JD.keys >>= mapM (\name -> JD.field name (port (BS8.unpack name)))
+    port name =
+      do  service <- JD.field "service" JD.jsonString
           _ <- JD.field "reply" JD.jsonString
-          return ()
+          return (name, Json.toChars service)
 
 
 
@@ -147,8 +197,11 @@ payloadVersion = 2
 
 -- | write the app: the generic part of the host, the page, gui.json, the id and the trailer; mode 0755
 pack :: Plan -> FilePath -> BS.ByteString -> IO ()
-pack (Plan out hostPath name) pagePath json =
-  do  host <- genericPart <$> BS.readFile hostPath
+pack (Plan out kind name) pagePath json =
+  do  hostPath <- case kind of
+                    WasmApp host -> return host
+                    NativeApp _ -> ioError (userError "GuiApp.pack: a native app is packed by its own executable")
+      host <- genericPart <$> BS.readFile hostPath
       page <- BS.readFile pagePath
       let ident = BS8.pack name
       let pageOff = BS.length host
@@ -163,6 +216,38 @@ pack (Plan out hostPath name) pagePath json =
         <> u64 idOff <> u64 (BS.length ident)
         <> u32 payloadVersion <> u32 (0 :: Int)
         <> B.byteString magic
+
+
+-- | R4b: `APP pack page -o X.gui --id NAME`, where APP is the linked program and gui.json goes in from beside the page. Packed
+-- into a temporary file beside the output (as writeExecutable), and APP is removed. Left = the report
+packNative :: Plan -> FilePath -> FilePath -> BS.ByteString -> IO (Either String ())
+packNative (Plan out _ name) app page json =
+  do  let beside = FP.replaceFileName page "gui.json"
+      stale <- Dir.doesFileExist beside
+      if stale then Dir.removeFile beside else return ()
+      if BS.null json then return () else BS.writeFile beside json
+      let dir = case FP.takeDirectory out of { "" -> "."; d -> d }
+      Dir.createDirectoryIfMissing True dir
+      (tmp, handle) <- openBinaryTempFile dir (FP.takeFileName out ++ ".tmp")
+      hClose handle
+      let args = [ "pack", page, "-o", tmp, "--id", name ]
+      result <- Exception.try (Proc.readProcessWithExitCode app args "")
+      outcome <-
+        case result of
+          Right (Exit.ExitSuccess, _, _) ->
+            do  Dir.renameFile tmp out
+                return (Right ())
+          Right (Exit.ExitFailure n, _, err) ->
+            failed tmp ("exit code " ++ show n ++ ":\n\n" ++ err)
+          Left e ->
+            failed tmp (show (e :: Exception.IOException))
+      Dir.removeFile app
+      return outcome
+  where
+    failed tmp why =
+      do  there <- Dir.doesFileExist tmp
+          if there then Dir.removeFile tmp else return ()
+          return (Left (packProblem out why))
 
 
 -- | PAYLOAD.md, "Writing" 1: a host that already ends in a payload is copied up to its page_off only
@@ -225,11 +310,38 @@ debugProblem out =
   ++ "    ficus make src/Main.fic --debug --output=debug.html"
 
 
-nativeProblem :: FilePath -> String
-nativeProblem out =
-  "@@ NATIVE GUI APP\n"
-  ++ "A .gui app (" ++ out ++ ") runs your program as WebAssembly in the host's window; a native one is not built yet.\n"
-  ++ "Remove --target=native."
+noNativeProblem :: FilePath -> String
+noNativeProblem file =
+  "@@ NO NATIVE GUI LIBRARY\n"
+  ++ "A native .gui app is your program linked with the Ficus GUI host's library, but this file is missing:\n"
+  ++ "\n"
+  ++ "    " ++ file ++ "\n"
+  ++ "\n"
+  ++ "It is part of the Linux x86-64 distribution, in share/ficus/gui-native beside the directory of the ficus executable.\n"
+  ++ "From the gui-host sources: make install PREFIX=<prefix>, with ficus in <prefix>/bin. Without --target=native the app\n"
+  ++ "runs your program as WebAssembly."
+
+
+nativeUnsupportedProblem :: FilePath -> String
+nativeUnsupportedProblem out =
+  "@@ NOT IN A NATIVE GUI APP\n"
+  ++ "The program reads from the console or has an asynchronous extern task, and a .gui app (" ++ out ++ ") supports\n"
+  ++ "neither."
+
+
+packProblem :: FilePath -> String -> String
+packProblem out why =
+  "@@ PACKING THE APP FAILED\n"
+  ++ "The program was compiled and linked, but its `pack` did not write " ++ out ++ " (" ++ why ++ ")"
+
+
+unknownServiceProblem :: String -> String -> String -> FilePath -> [BS.ByteString] -> String
+unknownServiceProblem manifest port service list names =
+  "@@ UNKNOWN GUI SERVICE\n"
+  ++ "In the \"gui\" settings of " ++ manifest ++ ", the port " ++ show port ++ " asks for the service " ++ show service ++ ",\n"
+  ++ "which the GUI host does not have. Its services, from " ++ list ++ ":\n"
+  ++ "\n"
+  ++ concatMap (\n -> "    " ++ BS8.unpack n ++ "\n") names
 
 
 directoryProblem :: FilePath -> String
