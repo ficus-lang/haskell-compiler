@@ -540,7 +540,7 @@ double fic_rx_continue(void) {
        moves a virtual clock only forward to the earliest deadline, which is not later than now here): a tick that the budget cut
        held them, and in Elm (a browser) every timer due at one instant runs in that instant. Without this the continuation
        returned 0 and a host that answers 0 with setTimeout(0) moved its virtual clock 1 ms per held tick */
-    // R4F-OFF
+    if (r >= 0 && fic_tm_len != 0 && fic_tm[0].deadline <= fic_loop_now()) r = fic_wasm_tick();
     return fic_rx_done(r);
   }
 #else
