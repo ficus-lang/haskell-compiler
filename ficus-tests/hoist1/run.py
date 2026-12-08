@@ -9,7 +9,7 @@ For each case in cases/*.fic (a Main module; `-- EXPECT <function> <what>` lines
   checked   (refused) no clone of the function has a test at entry or an update without a test
 then the program is built with -DFIC_CHECK (an update without a test aborts if its vector is shared), -DFIC_DROP_ALL (every object
 freed at exit: "0 bad, 0 live") and -DFIC_STATS, with --san also -fsanitize=address,undefined, and run; its output must equal that of
-the same program compiled with FICUS_NO_HOIST=1 (or by --ref BIN). Then the faults FICUS_RC_MUTATE=hN of every case (the claims
+the same program compiled with FICUS_NO_HOIST=1 (or by --ref BIN), and so must its count of vector copies (vec_copy, HOIST-1b). Then the faults FICUS_RC_MUTATE=hN of every case (the claims
 broken on purpose, Ficus.Mono.HoistCheck.hoistMutate) must each be rejected by the checker.
 Programs run under `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0` (memcap rule).
 
@@ -144,6 +144,9 @@ def main():
         faults_total += k
         if missed: bad.append("faults not rejected: %s" % missed)
         stats = (re.findall(r"inplace (\d+) copied (\d+) .*vec_copy (\d+)", p.stderr) or [None])[-1]
+        rstats = (re.findall(r"inplace (\d+) copied (\d+) .*vec_copy (\d+)", pr.stderr) or [None])[-1]
+        # HOIST-1b: the copy at entry copies only what the first update would have copied: as many copies as the reference
+        if stats and rstats and stats[2] != rstats[2]: bad.append("vec_copy %s, the reference %s" % (stats[2], rstats[2]))
         if bad:
             print("FAIL %-14s %s" % (name, "; ".join(bad))); fails += 1
         else:

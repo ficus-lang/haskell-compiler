@@ -43,6 +43,7 @@ import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars)
 import Ficus.Mono.HoistCheck (familyUpdate, freshKernel, borrowOk, vectorArg, Pos(..), nonRetaining)
 import Ficus.Mono.Ir
+import Ficus.Mono.Kernel (vectorKernelId)
 
 
 -- | the default: a loop copies a shared vector at entry (the rev 556 form); FICUS_HOIST_DISPATCH=1: it dispatches to its unique clone
@@ -239,7 +240,8 @@ search env origins = loop Map.empty Map.empty
                       [ (k, bad)
                       | (k@(_, Nothing), st) <- finalWalks
                       , let bad = Set.fromList [ r | r <- List.nub (Map.elems (stFam st))
-                                                   , not (Set.member (k, r) ben) || (isParam r && not (Set.member (k, r) ev)) ]
+                                                   , not (Set.member (k, r) ben) || (isParam r && not (Set.member (k, r) ev))
+                                                     || not (firstIterOk env (fst k) r) ]
                       , not (Set.null bad) ]
           dropped2 = Map.unionWith Set.union dropped useless
       in if not settled then loop table1 dropped1
@@ -249,6 +251,59 @@ search env origins = loop Map.empty Map.empty
     hasFresh e = isFresh e || any hasFresh (children e)
     isFresh v = case mNode v of { MCall (MExpr _ (MKernel k _)) _ -> freshKernel k; _ -> False }
     isParam r = case r of { RParam _ -> True; _ -> False }
+
+
+-- HOIST-1b (rev 563): the copy at entry is made only where the first iteration is sure to need it. Every path through the body
+-- (to an exit or to the self tail call) must update the vector, or leave by tests that do not read it: a loop bounded by its
+-- counters (reverseTo i j, markStride byte to) copies at entry, but a search whose exit or skip depends on the vector's contents
+-- (clearUntil: exit when v[i] < 0; write only on a match) keeps today's test in each update, so a loop that exits before its
+-- first update copies nothing. An update: a Vector update kernel at the vector's position, or the vector passed to an owned
+-- reference parameter of a clone. Reading: a test that mentions the vector (except in Vector.length) or a local computed from it.
+-- Only the copy form.
+firstIterOk :: Env -> CloneId -> Root -> Bool
+firstIterOk env c r =
+  case (r, Map.lookup c (eById env)) of
+    (RParam i, Just d) | hoistCopy, Just body <- mdBody d, i < length (mdParams d) ->
+      go (Set.singleton (fst (mdParams d !! i))) False body
+    _ -> True
+  where
+    mentions names e = any (`Set.member` names) (Map.keys (freeVars (eCaps env) e))
+    -- a test reads the contents of the vector; its length is a bound like a counter (fill i v: i >= Vector.length v)
+    readsVec names e =
+      case mNode e of
+        MCall (MExpr _ (MKernel k _)) [MExpr _ (MLocal _)] | k == vectorKernelId "length" -> False
+        MLocal x -> Set.member x names
+        MGlobal g -> any ((`Set.member` names) . fst) (Map.findWithDefault [] g (eCaps env))
+        _ -> any (readsVec names) (children e)
+    updates names e =
+      (case mNode e of
+         MCall (MExpr _ (MKernel k _)) args
+           | Just j <- familyUpdate k, j < length args -> mentions names (args !! j)
+         MCall (MExpr _ (MGlobal g)) args
+           | Just callee <- Map.lookup g (eById env) ->
+               or [ mentions names a | (a, ((_, cl), o)) <- zip args (zip (mdParams callee) (paramOwns callee)), cl == CRef, o == Owned ]
+         _ -> False)
+      || any (updates names) (children e)
+    go names rd e =
+      case mNode e of
+        MIf bs f ->
+          let conds = map fst bs
+              rds = [ rd || any (readsVec names) (take n conds) | n <- [1 .. length conds] ]
+          in and [ go names rdi b | (rdi, (_, b)) <- zip rds bs ] && go names (rd || any (readsVec names) conds) f
+        MCase sc brs ->
+          let m = readsVec names sc
+              names' p = if m then Set.union names (Set.fromList (patVars p)) else names
+          in and [ go (names' p) (rd || m) b | (p, b) <- brs ]
+        MLetVal x rhs body
+          | updates names rhs -> True
+          | otherwise -> go (if mentions names rhs then Set.insert x names else names) rd body
+        MSeq a b -> updates names a || go names rd b
+        MDup _ b -> go names rd b
+        MDrop _ b -> go names rd b
+        MFreeTok _ b -> go names rd b
+        MUnpack _ _ _ b -> go names rd b
+        MSpec _ _ _ _ b -> go names rd b
+        _ -> updates names e || not rd
 
 
 -- one walk, repeated with its failed roots dropped (a key's failed assumed root is reported: the key is invalid)

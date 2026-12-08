@@ -92,3 +92,20 @@ Expected differences against the merge base:
 - Programs with qualifying vector loops also differ in those functions: the entry line, updates without a test, unique clones
   (new clone numbers after the existing ones, placed after their origin).
 - effects3, e2review and dx0 are identical.
+
+## HOIST-1b (rev 563): no copy for a loop that may exit before its first update
+
+The copy at entry is made only where the first iteration is sure to need it. Each path through the body, whether it reaches an
+exit or the self tail call, must either update the vector or be chosen by tests that do not read its contents. Tests on
+counters and on `Vector.length` count as not reading it. Otherwise the loop keeps today's test in each update
+(`Hoist.firstIterOk`).
+
+Example of a refused loop: a search whose exit or skip depends on the vector's elements. In R9Early (clearUntil, shared 10K
+vector, exits at once), elmficHOIST1 took 46 → 2321 ms with vec_copy 2,000 → 2,000,000. With the fix it is back to the
+reference: vec_copy 2,000, 54 vs 55 ms.
+
+The literal rule ("every path updates") would refuse every loop, because each loop has an exit that does not update. A loop
+bounded by its counters still copies at entry when called with an empty range. That is accepted.
+
+The C of gourdon, fannkuch_vec and sieve_vec is byte-identical to elmficHOIST1's. The hoist1 runner now also requires vec_copy to
+equal the reference's in every case. Result: 17 cases ok under sanitizers.
