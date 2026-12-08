@@ -1,0 +1,211 @@
+# H23: `Iter`, collectors, and fusion through specialization (design note, refreshed)
+
+Branch `design/iter2` from `ficus` 29b17722 (refresh of design/iter be3c8329, 28 Nov). Scheduled by rev 556; T4 sharing by rev 557.
+Tags: **[src]** source or merged note checked today, **[run]** measured (H15, 17 Nov, not re-run), **[assumed]**. No compiler change.
+
+## 0. Summary
+
+Decided 28 Nov (Q1 to Q8, kept): `type Iter s a = Iter s (Maybe Int) (s -> Next a s)` with `type Next a s = Yield a s | Skip s | Stop`,
+a plain Elm module (Elm checks it, JS runs it, goldens from Elm); `Stream a` is its boxed form; `Step state a = Loop state | Done a` and
+`Next` live in one core module `Step`; size hint `Maybe Int`; `fromIter` with an undetermined result is an error; rewrite rules refused
+where `Debug.*` is reachable; Float ranges `lo + i * step` with a precomputed count, inclusive; gate `hamnthstream` (d) within 1.2 times the
+direct loop at 10^6, 10^8 and 10^9 (10^9 in the night queue, memory recorded).
+
+New in this refresh: section 1 (what changed in the compiler since 28 Nov), the HOIST rule for vector loops (section 4), the `..` range
+operator for `.fic` (section 6), the ITER-a to ITER-f slice plan (section 8) and new questions (section 9).
+
+## 1. What changed since 28 Nov
+
+| change | effect on this design |
+|---|---|
+| **Known pass** (`Ficus.Mono.Known`, 939 lines **[src]**): W1 direct calls, W2 builder expansion, rule C, rule F, W3 specialization by key, H16 stage 2 rule 1b (spine specialization), budgets 200 nodes per expansion, 300 per specialization, 32 copies per origin, a program floor of 20,000 | Still no K1 to K3: a builder is a function whose body (after lets) is a lifted closure or a builder call (`Known.hs:153`), so `map f (Iter s h step) = Iter s h (...)` is not one. **But rule 1b already resolves `case G of ...` on a static value inside Known** (`Known.hs:377`): K2 has a precedent and can share its substitution code. |
+| **Inline's quiet set** (`Inline.tQuiet`: no `Debug` kernel and no unknown call, transitively, a greatest fixpoint **[src: Inline.hs:85, 142]**) | The transitive Debug check that the rewrite rules need exists; ITER-e uses it, no new analysis. |
+| **SPEC-64** (`Spec.Growth`: only instances on a growing chain count, 64 per definition **[src: notes/SPEC-64.md]**) | Every pipeline has its own state type, so `foldl`, `map` and the collectors get one type instance per pipeline. A recursion that wraps an `Iter` at each level (`go n it = go (n-1) (map f it)`) is a growing chain and stops at 64 with the SPEC message: correct, and listed as "does not fuse". |
+| **CLOSURE-N** (closures of any arity, chunks of 9 **[src: CGen/ClosureChain.hs]**) | The unfused path no longer has an arity limit: a `zip3` step with many captures, or `Stream` built from such a step, compiles. Fused code is unaffected (direct calls of specialized clones). |
+| **LAZY-1** (`overlay/Lazy.elm`, memoized `makeLazy`/`lazyValue` kernels, `runtime/fic_lazy.h` **[src]**) | `Lazy` exists, so the bridge (ITER-f) no longer waits for it. The separation of 28 Nov holds: `Lazy` is computed once and shared, `Iter` is a recipe re-run per traversal. |
+| **HOIST-1, HOIST-1b** (copy at entry for self tail loops owning a vector; fresh vectors unique; `firstIterOk` **[src: notes/HOIST-1.md]**) | Fused vector loops can lose the per-update test. Section 4 says which shapes meet the rule. |
+| **Vector overlay**: `withCapacity`, `push`, `unsafeGet`, `unsafeSet`; `map`/`initialize` push into `withCapacity n` **[src: overlay/Vector.elm:199-236]** | The 28 Nov assumption "Vector has an initialise-then-set path" is true. `Vector.map` allocates a new vector; nothing maps in place yet. |
+| **T5-A6 survey** (T4 rows) and rev 557 | The parser loops (`oneOf`, `chompExprEnd`, `chompListEnd`, `chompLetDefs`, `chompCaseEnd`, `chompIfEnd`, `chompDecls`, `chompVariants`, `Type.expression`) and `Type.Solve:solve` need a `loop` with `Step` **[src: T5-A6-SURVEY rows 43-56]**. Section 2. |
+| Unbox slot cap still 8 words **[src: Unbox.hs:240]**; Inline size limit still 80 **[src: Inline.hs:94]**; no parameter split (rule 3) in Unbox **[src: grep]** | K3 still needed; a state record that holds a `Vector` still costs a dup/drop per step unless the vector moves to the accumulator (section 4). |
+
+## 2. The `Step` module and T4
+
+One module, `Step`, written once in ITER-a (decided Q8), used by three clients:
+
+```elm
+module Step exposing (Step(..), Next(..), loop)
+type Step state a = Loop state | Done a      -- T4, elm/parser's names
+type Next a s = Yield a s | Skip s | Stop     -- Iter
+loop : state -> (state -> Step state a) -> a
+```
+
+* **T4 (translated compiler):** the parser kernel's `loop` combinator for the nine T5-A6 sites returns `Step`; `Solve:solve`'s work list
+  is a `Step.loop`. Rev 557: these loops are rewritten in Haskell first and carried over by the translation rules, so the Haskell side
+  uses a Haskell `Step` with the same constructor names and the rule maps one to the other. One type for T4 and T5 means the translated
+  code and hand-written Ficus read the same.
+* **Iter:** early exit consumers use `Step` for their result: `Iter.foldlWhile : (a -> b -> Step b b) -> b -> Iter s a -> b`, `Iter.find`.
+* **User code:** `Step.loop` is the general tail loop. It is self tail recursive with a known function argument, so W3 already
+  specializes it into a C loop **[src: H16 1.4]**: no new pass.
+
+elm/parser's `Parser.Step` stays a separate type (Elm compatibility).
+
+## 3. Fusion (K1 to K3) against today's Known
+
+Example: `Iter.range 1 n |> Iter.map f |> Iter.foldl g z`, `foldl` calling a recursive worker `go step g acc s`.
+
+* **K1, constructor builders.** Extend `builders` (`Known.hs:153`): a body whose tail, after lets, is a constructor or record literal with
+  at least one lifted closure in a field counts as a builder. W2's expansion then copies `map`, `filter`,
+  `range`, `Vector.toIter` at the call site with known arguments substituted. Rule F must not float such a literal to a global when a
+  field captures locals (invariant S); the scope checker (`FICUS_KNOWN_CHECK=1`) is the test.
+* **K2, case of a known constructor inside Known.** `foldl (Iter s h stepK) = case it of Iter a b c -> go c g z a` binds `c` to the
+  known `stepK` before `go` is keyed, so W3 keys `go` on `(stepK, g)` instead of `Dyn`. Rule 1b's branch selection with
+  substitution (`Known.hs:377-430`) is the model; K2 generalizes "static spine" to "literal produced by K1 in this body".
+* **K3, inline a copy called once.** The specialized step has one call site (the loop); inlining it there lets Inline's case of known
+  constructor remove `Next`. Needed because `Next Item St` of `hamnthstream` is about 10 words, over the 8-word cap, and the step is over
+  80 nodes. Rule: a Known copy with exactly one call site is inlined regardless of size (no growth).
+
+After K1 to K3 the loop carries `s` (a struct by value), `acc` and the captures; per element no allocation besides the user functions'
+**[assumed; the ITER-b counters show it]**.
+
+**Does not fuse** (correct, at closure speed): an `Iter` stored in data, a list of iterators, or passed through an unknown function or
+port (and `Stream`); `concatMap` (the inner iterator sits in the state); self-referential sequences (`Lazy`'s job); pipelines over the
+budgets (H22a's pragma and diagnostic); a growing chain (SPEC-64, section 1); an `Iter` consumed twice re-runs its producer; JS.
+
+**Rewrite table** (later slice ITER-e, decided F2): `List.foldl g z (List.map f xs)`, `List.sum (List.filter p (List.range a b))` and the
+like become `Iter` chains when the intermediate list is a direct argument and `f`, `g`, `p` are in `tQuiet`.
+
+## 4. Vector loops and the HOIST rule
+
+HOIST-1 removes the uniqueness test of each update in a self tail recursive function that owns a vector parameter and passes it to its
+own tail call; HOIST-1b copies at entry only when each path through the first iteration updates the vector or is chosen by tests on
+counters or `Vector.length` (otherwise the per-update test stays). A fused iterator loop meets this as follows.
+
+**Collect into a new vector** (`Vector.fromIter`): written like `Vector.map`, a worker `go s acc` with `acc = withCapacity n` on `Just n`
+(else `empty`) and `push`. `acc` is fresh, so HOIST's elision i makes every push untested, no copy at entry. Condition: after K3 the worker
+must be one self tail recursive clone with `acc` an owned parameter. A `filter` (Skip path) is fine here: the Skip path does not touch
+`acc`, and freshness, not `firstIterOk`, is what makes it unique.
+
+**Update an existing vector** (`Iter.foldl (\i v -> Vector.update i h v) vec (Iter.range 0 k)`): after K1 to K3 the worker owns `v`
+(the accumulator) and passes it to its tail call; `g`'s update is two calls deep, which HOIST's unique clones (`ucAssumed`) cover.
+Accepted when the loop's continue/exit tests read only the range state (counters, `length`): copy at entry once, no tests after.
+Refused (per-update test kept, still correct) when a `filter`/`takeWhile` on the vector's own elements decides the path (HOIST-1b,
+R9Early's shape).
+
+**In place map** (ITER-c): `Vector.fromIter (Iter.map f (Vector.toIter v))` with `f : a -> a` is rewritten to an index loop that
+`unsafeSet`s into `v` itself. Every path through the first iteration updates (the index test is a counter test), so HOIST copies a
+shared `v` once at entry and the unique case runs in place. Only length-preserving chains (`map`, `indexedMap`, `zip` with a second
+source) qualify; `filter` keeps the fresh-vector collector.
+
+**Three rules for the library and K3 so that the HOIST search sees the shape:**
+1. The vector is an accumulator parameter, never a field of the iterator state `s` (a vector in `s` is a structure field in an owned
+   position of a parameter that is not the vector itself, so it is not a family member, and without a parameter split it costs a
+   dup/drop per step).
+2. The step must not capture the vector (HOIST refuses captured vectors, R2); a step that reads it takes it as an argument, borrowed.
+3. No `Debug.*` on the vector inside the loop (R3); this already matches the rewrite-table condition.
+
+## 5. Ranges, collectors, `Lazy`, JS (unchanged decisions, short)
+
+* `Iter.range lo hi` (inclusive) and `Iter.rangeBy lo hi step`, `where a has add, compare, fromInt`; the state is a remaining count plus
+  the current value, so `range 0 255 : Word8` ends instead of wrapping. Float: element `i` is `lo + toFloat i * step`.
+* `List/Array/Vector/Set/Dict.toIter` and `fromIter` as module functions in ITER-a; as attached members (`builtinHas`, A5 rule 2,
+  result-type selection like `zero`) in ITER-d. `BContainer` needs a per-type split; Set/Dict use A4b's gated comparable containers.
+* `Lazy` bridge: `LList a = Nil | Cons a (Lazy (LList a))`, `LList.toIter`, `LList.fromIter`.
+* JS: plain Elm output, correct and unfused; generic `has fromIter` waits for JS-FEATURES option A.
+
+## 6. Range sugar for `.fic`
+
+**Elm grammar check [src: Parse/Symbol.hs:33-66, Parse/Number.hs:142-160; elm/* `infix` lists]:** the operator lexer accepts any run of
+symbol characters, refusing only `.`, `|`, `=`, `:` alone and `->`. So `..` lexes as an operator, which canonicalization reports as
+unknown: no elm/* package declares `infix ..` (the declared set is `&& * + ++ - / // /= :: < </> << <= <?> <| == > >= >> ^ |. |= |> ||`),
+and since 0.19 no other package may. `1..5` fails earlier, in the number lexer (`NumberDot`). `..` appears elsewhere only in
+`exposing (..)` and `T(..)`, parsed separately. **Every expression containing `..` is therefore an error in Elm**, so any meaning given
+to it in `.fic` changes no valid Elm program. `.elm` files keep Elm's error (elm-strict mode).
+
+| option | example | for | against |
+|---|---|---|---|
+| R0. functions only | `Iter.range 1 n` | nothing new to parse; works in `.elm` | longer; Roc/Rust/Haskell users expect a range form |
+| **R1. `..` as a non-associative operator, precedence 4 (with comparisons)** | `1 .. n \|> Iter.map f \|> Iter.sum` | short; binds tighter than `\|>`, looser than `+` (`0 .. n - 1` means `0 .. (n - 1)`); an ordinary `Iter`, fuses | needs a desugar (`..` is not definable by users) |
+| R2. list brackets | `[1 .. n]` | Haskell look | suggests a `List`; either allocates (then it is `List.range`) or is an `Iter` dressed as a list: confusing in both cases |
+| R3. R1 plus step and exclusive forms | `a ..< b`, `[a, a+s .. b]` | complete | more syntax; `rangeBy` covers it |
+
+**Recommendation R1:** `a .. b` in `.fic` desugars in the parser to the canonical `Iter.range a b` (resolved without an import of `Iter`,
+like `::`), inclusive like `List.range`; step and exclusive ranges stay functions (`Iter.rangeBy`, `Iter.until`). Also teach the `.fic`
+number lexer that digits followed by `..` end the number, so `1..n` works without spaces (in `.elm` it stays `NumberDot`). Error texts:
+in `.elm`, the unknown operator report gains the hint "`..` is a Ficus range; use `List.range` in Elm or rename to `.fic`".
+
+## 7. Tests and benchmarks
+
+**Tests** (`ficus-tests/iter/`): goldens from Elm 0.19.3 with the same `Iter`/`Step` modules (`vecshim` for Vector; `..` cases compared
+with their `Iter.range` spelling). Groups: adapters and edges (empty range, `range 0 255 : Word8`, Float digits, `take 0`); Set/Dict order
+against `toList`; `fromIter` by result type, the ambiguity text, a user member; must not fuse (`Debug.log` in `f`, `concatMap`, a growing
+chain); must fuse: no allocation per element by the runtime counters and no `fic_ap` in the loop's C; HOIST shapes of section 4 with
+`vec_copy` counts. `rcfuzz.py` gets an `iter_shape`. The 16 suite programs stay byte identical.
+
+**Benchmarks** (`results/iter/`, `ficus-tools/hamnth_bench.py`, median of 5, idle machine, answers equal):
+
+| program | compared with | gate |
+|---|---|---|
+| **`hamnthstream` (d), `HamNthIter.fic`**: the same `St` and `step` as (b), as `Iter.unfold` + `Iter.nth` | (a) direct loop: 17.5 ms at 10^6, 617 ms at 10^8, 6,960 ms at 10^9 **[run; re-measure (a) first, the compiler changed]** | **(d) <= 1.2 x (a)**, 10^9 in the night queue |
+| range, map, filter, sum at 10^8 | hand written loop | <= 1.2 x |
+| `Vector.toIter`, `map`, `Vector.fromIter` at 10^7 | `Vector.map` | <= 1.2 x; in place after ITER-c: faster than `Vector.map` |
+| vector update over a range (section 4) | the same loop written by hand (HOIST applied) | <= 1.2 x, `vec_copy` equal |
+| `Dict.toIter` then `foldl`, 10^6 keys | `Dict.foldl` | <= 1.5 x |
+| (b), (c) | before | unchanged (`Stream`/CIS) |
+
+### 7.1 Measured today: four ways to sum (8 Dec, bin/elmficHead, no compiler change)
+
+Programs in the session scratchpad (`Main.fic` with `Cli.arguments` choosing the mode; `hand.c`). gcc 16.2 `-O2 -ffp-contract=off`,
+median of 5, `Clock.monotonic` around the fold only, under the 4G memory cap; allocations per element = `FIC_STATS` allocs of the mode
+minus those of a mode that only builds the data, at 10^6. Answers equal in every run. `GLIBC_TUNABLES=glibc.malloc.hugetlb=1` for all
+rows: without it the Ficus vector (built by `push` into `withCapacity`) got no transparent huge pages here (THP = madvise) and the
+known fold took 0.94 ns, although its loop is the same five instructions as the hand-written one (checked in the disassembly).
+
+| way | Vector Int, 10^8: ns/elem | allocs/elem | List Int, 10^7: ns/elem | allocs/elem |
+|---|---|---|---|---|
+| (1) hand-written C | 0.23 (not vectorized at `-O2`: GCC's very-cheap cost model; `-O3` vectorizes, 0.20) | 0 | 0.98 | 0 |
+| (2) `foldl (+)`, known function | 0.24 (W3 loop, `+` inlined) | 0 | 3.57 (`fic_o_ip` cells, Int inline; gap is memory layout, not analyzed) | 0 |
+| (3) `foldl f`, `f` chosen at run time | 1.35 (`fic_ap2` per element) | 0 | 4.05 | 0 |
+| (4) `{sum, count}` accumulator, unknown `f` | 4.56 | **1** (the record is boxed to pass through `fic_ap2`) | 7.31 | **1** |
+
+**What ITER fusion recovers in (3), and what not.** K1 to K3 specialize on *known* functions; they remove the iterator's own costs
+(the `Next` value, the step closure, the state) but leave a call of an unknown `f` as `fic_ap2`: (3) stays at about 1.1 ns above (2) per
+element, with no inlining and no vectorization. Not recoverable by any pass: an `f` that really comes from data, a port, or a parameter
+of a function the specializer is refused (budgets, H22a). Recoverable by a rule outside ITER (proposal **K4, known alternatives**): when
+the unknown function is an `if`/`case` over a few known closures, as here, unswitch the loop (`foldl (if c then f else g)` becomes
+`if c then foldl f else foldl g`), each branch then (2), under the per-origin budget. (4) needs neither: its fix is the closure ABI
+(a record accumulator passed unboxed, or the boxed cell reused: `reuse_hit` is 0 today). With a known function (`hamnthstream`'s case)
+the record stays a C struct, 0 allocations.
+
+## 8. Slice plan
+
+Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/elmficITER<x>`, gates.sh plus its targeted step, an nq
+`iter<x>-affected` job.
+
+| slice | content | size | model | targeted gates |
+|---|---|---|---|---|
+| **ITER-a** core | `Step` module (`Step`, `Next`, `loop`) with T4's names; `Iter` library (`range`, `rangeBy`, `unfold`, `map`, `filter`, `take`, `zip`, `concatMap`, `foldl`, `foldlWhile`, `nth`, `toStream`); `toIter`/`fromIter` module functions for List/Array/Vector/Set/Dict; ranges over sized types and Float; `..` operator and `1..n` lexing in `.fic`; `HamNthIter.fic` unfused baseline | 2 sessions | Sonnet | `ficus-tests/iter` (Elm goldens, C and JS legs); elm-strict `..` refusal; suite byte identical; attach unchanged |
+| **ITER-b** fusion | K1, K2, K3 in Known; counters in `FICUS_KNOWN_STATS`; switch `FICUS_NO_ITERFUSE=1` | 2.5 to 3.5 | Opus High | **hamnthstream (d) <= 1.2 x (a) at 10^6 and 10^8** (10^9 queued for the night); chain benchmark; `FICUS_KNOWN_CHECK=1` and RcCheck on all iter cases; must-fuse and must-not-fuse groups; h16/stage2/known steps; suite and C of non-Iter programs byte identical |
+| **ITER-c** vector collectors in place | `Vector.fromIter` preallocation; in place map rule (section 4); the three HOIST conditions checked by a test that reads the HOIST counters | 1 to 1.5 | Opus Medium | hoist1 step (17 cases, `vec_copy` equal); gourdon and sieve unchanged; Vector benchmarks above; `--san` |
+| **ITER-d** attached members | `fromIter`/`toIter` in `builtinHas` with the `BContainer` split; ambiguity error text; user members via G70 | 1 to 1.5 | Sonnet | a5/a4b/attach steps; iter member cases; typetests unchanged |
+| **ITER-e** List rewrite table | the fixed table, `tQuiet` as the Debug condition, direct-argument check | 1 to 1.5 | Opus Medium | Debug order cases against Elm; corpus (compat) unchanged; List chain benchmark reported |
+| **ITER-f** bridges | `LList` over `Lazy`; `Stream` docs; WASM leg of the iter tests | 0.5 | Sonnet | lazy1 step; iter WASM leg |
+
+Total 8 to 10.5 sessions (28 Nov: 9 to 12; `Lazy`, the Known infrastructure and the transitive Debug check now exist). T4's parser loop
+sites are T5 work that imports `Step` after ITER-a merges; ITER-a must merge before A4d's package conversions fix `toIter`'s shape.
+
+**Biggest risk:** still K2 (capture scope when a known closure sits in a constructor field). Fallback: consumers taking the step as a
+direct argument (`Iter.foldlWith step g z s`), which W3 already specializes.
+
+## 9. Questions for the user
+
+1. **Range sugar:** `a .. b` as an inclusive `.fic` operator desugaring to `Iter.range` (R1), with `1..n` lexed in `.fic`; step and
+   exclusive ranges as functions? *Recommend yes (R1).*
+2. **`[a .. b]`:** leave it an error in `.fic` too (it reads as a List)? *Recommend yes; `List.range` and `1 .. n |> List.fromIter`
+   cover it.*
+3. **In place map (ITER-c):** only for length-preserving chains with `f : a -> a`, `filter` always into a fresh vector? *Recommend yes.*
+4. **T4 sharing:** the Haskell side gets a `Step` type with the same constructor names, mapped by the translation rule to `Step.Step`,
+   rather than reusing elm/parser's `Parser.Step`? *Recommend yes (rev 557: debug once, in Haskell).*
+5. **ITER-b model:** Opus High for fusion, the others Sonnet or Opus Medium as in the table? *Recommend yes.*
+6. **K4 (known alternatives, section 7.1):** a separate small Known slice after ITER-b? *Recommend yes, measured on (3).*
+7. **Re-baseline:** re-measure (a), (b), (c) of `hamnthstream` on today's compiler in ITER-a before the gate is applied? *Recommend yes;
+   the 17 Nov numbers predate HOIST, CASE-sw and W7.*
