@@ -1,0 +1,15 @@
+patch 40 82a5db91
+step 1
+port 1 "started"
+start -> -1
+holds 0
+step 1
+port 1 "line posted"
+step 1
+port 1 "line 1"
+step 1
+port 1 "line 2"
+step 1
+port 1 "line 3"
+loop end, holds 0
+stop -> 0

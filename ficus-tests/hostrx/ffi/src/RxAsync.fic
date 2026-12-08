@@ -7,7 +7,7 @@ port module RxAsync exposing (main)
 import Browser
 import Html exposing (Html, text)
 import Process
-import Task
+import Task exposing (Task)
 
 
 extern task async "rxa_slow" slow : Int -> Task Never Int

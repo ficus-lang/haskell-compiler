@@ -77,8 +77,16 @@ def run_cases(elm, home, work, sh, run, clean, cap):
                          "--cc=" + cc], env=env, cwd=d)
 
     def expected(name):
-        with open(os.path.join(HERE, "expected", name + ".txt")) as f:
+        p = os.path.join(HERE, "expected", name + ".txt")
+        if not os.path.exists(p):
+            return None
+        with open(p) as f:
             return f.read()
+
+    def bless(name, out):      # HOSTRX_BLESS=1: write expected/NAME.txt from this run (review it before committing)
+        if os.environ.get("HOSTRX_BLESS") == "1":
+            with open(os.path.join(HERE, "expected", name + ".txt"), "w") as f:
+                f.write(out)
 
     def maxcall(err):
         m = re.search(r"rx: maxcall_ms ([0-9.]+)", err)
@@ -91,18 +99,20 @@ def run_cases(elm, home, work, sh, run, clean, cap):
             continue
         rc, out, err = run(os.path.join(d, "RxAsync.gui"), os.path.join(d, "src", script + ".txt"), "")
         bad = clean(rc, err)
+        bless(want, out)
         if out != expected(want):
             bad.append("output differs from expected/%s.txt:\n%s" % (want, out))
         mc = maxcall(err)
         if mc is None or mc >= SLOW_MS / 2:
             bad.append("a call lasted %s ms (the thread takes %d: a reactor call must not wait for it)" % (mc, SLOW_MS))
-        res.append((not bad, ("ok %s (longest call %.1f ms)" % (script, mc)) if not bad else "FAIL %s: %s" % (script, "; ".join(bad))))
+        res.append((not bad, ("ok %s (longest call %.1f ms)" % (script, mc)) if not bad else "FAIL %s (longest call %s ms): %s" % (script, mc, "; ".join(bad))))
     r = build("RxPost")
     if r.returncode != 0:
-        res.append((False, "FAIL RxPost: build: %s" % (r.stdout + r.stderr)[-600:]))
+        res.append((False, "FAIL RxPost: build: %s" % "\n".join(l for l in (r.stdout + r.stderr).splitlines() if "undefined" in l or "error" in l)[-1500:]))
     else:
         rc, out, err = run(os.path.join(d, "RxPost.gui"), os.path.join(d, "src", "RxPost.txt"), "")
         bad = clean(rc, err)
+        bless("RxPost", out)
         if out != expected("RxPost"):
             bad.append("output differs from expected/RxPost.txt:\n%s" % out)
         if "rx: watch fd" not in err or "rx: unwatch" not in err:

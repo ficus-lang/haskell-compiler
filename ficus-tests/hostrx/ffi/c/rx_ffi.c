@@ -14,6 +14,11 @@
 #include "fic_ffi.h"
 #include "fic_ports_api.h"
 
+/* one C file for both programs: the completion functions exist only in a program with an asynchronous extern task (RxAsync) */
+#if defined(__GNUC__)
+#pragma weak fic_ffi_succeed_int
+#endif
+
 static void sleep_ms(long ms) { struct timespec t = { ms / 1000, (ms % 1000) * 1000000L }; nanosleep(&t, NULL); }
 
 /* ---- rxa_slow ---- */

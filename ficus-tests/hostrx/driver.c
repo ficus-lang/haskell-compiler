@@ -12,6 +12,7 @@
  *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values)
  *   globhold EVENTNAME ID JSON   (native only: a global event whose park (-4) is left unanswered)
  *   budget MS   (native only, R5b: fic_rx_budget(MS) before the next command; "rx: budget slices N" on stderr: its -3 count)
+ *   hold on|off   (native only, GUI-R4e: every call from now on keeps fic_rx_holds(): no tick while it is > 0)
  *   loop hold|greedy MS   (native only, GUI-R4e: the host's main loop for at most MS ms of real time: poll the watches (fic_post's
  *               wake fd, a shim's fic_ffi_watch), fic_rx_ready on each, ticks as above; hold: no tick while fic_rx_holds() > 0, as
  *               fic_host.h asks under FIC_TIME; greedy: ticks at once. "rx: maxcall_ms" on stderr: the longest call)
@@ -433,10 +434,12 @@ int main(int argc, char **argv) {
       result("raf", CALL(X_RAF(tok, t)));
     } else if (strcmp(cmd, "stop") == 0) lg("stop -> %d\n", x_stop());
 #ifndef RX_REF
+    else if (strcmp(cmd, "hold") == 0) { hold_mode = strcmp(rest, "on") == 0; continue; }   /* GUI-R4e: fic_rx_holds() kept from now on */
     else if (strcmp(cmd, "loop") == 0) {       /* GUI-R4e: `loop hold|greedy MS`: the host's main loop for at most MS ms real time */
       char mode[16]; double ms, end, r = 0;
       if (sscanf(rest, "%15s %lf", mode, &ms) != 2) return 2;
-      hold_mode = strcmp(mode, "hold") == 0;
+      int keep = hold_mode;
+      hold_mode = keep || strcmp(mode, "hold") == 0;
       end = now_ms() + ms;
       lg("holds %d\n", fic_rx_holds());
       for (;;) {
@@ -451,7 +454,7 @@ int main(int argc, char **argv) {
         for (i = 0; i < n; i++)
           if (pf[i].revents != 0) { r = CALL(fic_rx_ready(watches[i].id, pf[i].revents)); if (r == -2) { result("ready", r); break; } }
       }
-      hold_mode = 0;
+      hold_mode = keep;
       lg("loop end, holds %d\n", fic_rx_holds());
     } else if (strcmp(cmd, "budget") == 0) {     /* R5b: fic_rx_budget for the next command; its slices go to stderr */
       fic_rx_budget(atof(rest));

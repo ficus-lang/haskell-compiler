@@ -7,7 +7,7 @@ port module RxPost exposing (main)
 
 import Browser
 import Html exposing (Html, text)
-import Task
+import Task exposing (Task)
 
 
 extern task "rxp_start" start : Int -> Task Never ()
