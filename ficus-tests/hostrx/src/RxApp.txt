@@ -1,0 +1,17 @@
+# R4a + R6: driver script for RxApp (rx only: run.py checks the titles against node's URL); handler ids 1 p1, 2 p2, 3 r1, 4 r2, 5 bk
+start 0 - http://app.localhost/start/page?q=1#h
+frame
+ev 1 {}
+frame
+ev 2 {}
+frame
+ev 3 {}
+frame
+ev 4 {}
+frame
+ev 5 {}
+url http://app.localhost/a/c/e
+frame
+req http://app.localhost/link/x
+frame
+stop
