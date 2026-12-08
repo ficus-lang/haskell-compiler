@@ -1,0 +1,41 @@
+port module RxAsync exposing (main)
+
+-- GUI-R4e (ficus-tests/hostrx/ffi_cases.py): an asynchronous extern task in a native .gui. rxa_slow's thread completes after 150 ms
+-- of real time; the 10 ms Process.sleep races it. Under FIC_TIME (runtime/fic_loop.h's rule) the clock does not move while the
+-- thread is pending: "slow 42" comes before "slept" when the host keeps fic_rx_holds() (loop hold), after it when it ticks at once.
+
+import Browser
+import Html exposing (Html, text)
+import Process
+import Task exposing (Task)
+
+
+extern task async "rxa_slow" slow : Int -> Task Never Int
+
+
+port out : String -> Cmd msg
+
+
+type Msg
+    = Slow Int
+    | Slept
+
+
+main : Program () () Msg
+main =
+    Browser.element
+        { init = \_ -> ( (), Cmd.batch [ Task.perform Slow (slow 150), Task.perform (\_ -> Slept) (Process.sleep 10) ] )
+        , update = update
+        , view = \_ -> text ""
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update msg m =
+    case msg of
+        Slow n ->
+            ( m, out ("slow " ++ String.fromInt n) )
+
+        Slept ->
+            ( m, out "slept" )

@@ -1,0 +1,4 @@
+# GUI-R4e: RxAsync, a host that ticks at once: the clock moves past the pending thread (the timer first); no call waits
+start 0 null http://localhost/
+loop greedy 5000
+stop

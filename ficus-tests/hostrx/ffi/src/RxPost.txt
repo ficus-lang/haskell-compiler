@@ -1,0 +1,4 @@
+# GUI-R4e: RxPost, fic_post and fic_ffi_watch from a shim of a program with synchronous extern tasks only
+start 0 null http://localhost/
+loop hold 5000
+stop

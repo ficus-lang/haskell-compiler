@@ -146,6 +146,8 @@ async function ficProgram(options, page, ctx) {
     later: () => false,
     events: true,
     hasFiles: typeof ficFile === "function",
+    // GUI-R5c: elm/file's drop of the handles the program has not held waits for this (its hold, fh, may come in a later batch)
+    settled: typeof ch.settled === "function" ? () => ch.settled() : null,
     kind: () => kind,
     domRoot(b) { root = b; },
     start(text, given) {

@@ -19,7 +19,10 @@
  *     returns -3 as usual. The GUI host runs an event's update inside the page's synchronous request with fic_rx_budget(4) (the
  *     reply format: runtime/fic_transport_ipc.js).
  *   - Time: the program's own clocks (monotonic for timers, real time for Time.now); under FIC_TIME the host's player sets the
- *     virtual clock with fic_rx_set_now.
+ *     virtual clock with fic_rx_set_now, and while fic_rx_holds() > 0 (GUI-R4e) waits for watch 0 before it ticks.
+ *   - Watches (GUI-R4e): a program with C FFI sources or asynchronous extern tasks asks for watch 0 (fic_post's wake fd) at
+ *     fic_rx_start, and its shims may watch fds of their own (fic_ffi_watch of runtime/fic_ffi.h): the watch and unwatch hooks, after
+ *     the call that made them; answer each readiness with fic_rx_ready(id, revents) on the program thread. No call ever blocks.
  *   - The location (R6): fic_rx_start's href (FIC_LOCATION overrides it, for replays); pushUrl and replaceUrl change it natively
  *     (resolved as RFC 3986 references) before the nav hook; popstate comes back as fic_rx_url_change(href).
  *   - Output: the program writes stdout and stderr itself (Debug.log); the out hook is reserved and never called.
@@ -101,6 +104,8 @@ void   fic_rx_budget(double ms);     /* R5b: the slice of the next call that run
                                         FIC_TIME the step count is scaled (4096 steps per 8 ms) */
 double fic_rx_ready(int32_t id, int revents);      /* a watched fd is ready (id 0: fic_post's wake fd) */
 void   fic_rx_set_now(double ms);    /* FIC_TIME only: the virtual clock, ms since the start (never moves back) */
+int    fic_rx_holds(void);           /* GUI-R4e: pending host thread completions (async extern task tokens); under FIC_TIME, while
+                                        > 0, do not tick or set the clock: wait for watch 0 and call fic_rx_ready(0, ...) first */
 int    fic_rx_stop(void);            /* ends the program (queued work and a parked decode dropped); 0, else an error code;
                                         R4c: then fic_rx_start may start it again (see Restart above) */
 int    fic_rx_error_code(void);

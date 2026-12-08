@@ -531,6 +531,19 @@ double fic_rx_ready(int32_t id, int revents) {
   return fic_rx_done(fic_wasm_next());
 }
 
+/* GUI-R4e: the host thread work the program waits for: its pending asynchronous extern task tokens (fic_loop_holds of
+   runtime/fic_loop.h; tokens marked fic_ffi_no_hold are not counted). A reactor call never waits for them (it never polls); under
+   FIC_TIME the host keeps fic_loop.h's rule instead: while this is > 0 it neither ticks nor moves the clock, it waits for watch 0
+   (fic_post's wake fd) and calls fic_rx_ready(0, ...) first. So a timer racing a host thread fires after the completion, as in the
+   native program's own loop. 0 in a program without asynchronous extern tasks. */
+int fic_rx_holds(void) {
+#ifdef FIC_LOOP_H
+  return fic_loop_holds > (size_t)INT32_MAX ? INT32_MAX : (int)fic_loop_holds;
+#else
+  return 0;
+#endif
+}
+
 void fic_rx_set_now(double ms) {
 #ifdef FIC_SCHED_H
   fic_clock_init();
@@ -618,7 +631,7 @@ static void fic_rx_reset(void) {
   free(fic_rx_pk.miss.p);
   memset(&fic_rx_pk, 0, sizeof fic_rx_pk);
   fic_rx_polling = 0;
-#ifdef FIC_LOOP_H                                       /* runtime/fic_loop.h (no reactor program has it yet: refused) */
+#ifdef FIC_LOOP_H                                       /* runtime/fic_loop.h (GUI-R4e: async extern tasks, C FFI sources) */
   free(fic_rx_wids); fic_rx_wids = NULL; fic_rx_nwid = fic_rx_capwid = 0;
   fic_rx_wake = 0;
   if (fic_loop_nw == 0) fic_loop_next_id = 1;            /* the wake pipe (fic_post_fd) stays: fic_rx_start watches it again */

@@ -1,0 +1,18 @@
+module RxConsole exposing (main)
+
+-- GUI-R4e: Console reads stay refused in a native .gui (no console to read)
+
+import Browser
+import Console
+import Html exposing (text)
+import Task
+
+
+main : Program () () ()
+main =
+    Browser.element
+        { init = \_ -> ( (), Task.attempt (\_ -> ()) Console.readLine )
+        , update = \_ m -> ( m, Cmd.none )
+        , view = \_ -> text ""
+        , subscriptions = \_ -> Sub.none
+        }

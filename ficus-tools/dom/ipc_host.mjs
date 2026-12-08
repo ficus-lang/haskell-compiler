@@ -11,6 +11,7 @@
 // counts for its flush) and the program's items reach onbatch as batches on a later macrotask; a decode first runs the items posted
 // before it (the request's "q"); "more" still runs at once (dom_more stays synchronous here). call: true adds ficusChannel.call
 // (runtime/fic_transport_ipc.js, R5b): the posted items, then the item, at once; the reply's b is every item not yet delivered.
+// GUI-R5c: ficusChannel.settled() (settled: false leaves it out, as an older host).
 
 export async function ipcChannel(bytes, options = {}) {
   const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -220,6 +221,12 @@ export async function ipcChannel(bytes, options = {}) {
     get onbatch() { return sink; },
     set onbatch(f) { sink = f; if (sink && early.length) { const e = early; early = []; for (const b of e) sink(b); } },
   };
+  // GUI-R5c: settled() as the host's (src/host.c): resolved once every posted item has run and every program item reached the page
+  // (here: no posted item queued and no batch pending, checked on later macrotasks); options.settled === false leaves it out
+  if (options.settled !== false) ch.settled = () => new Promise((resolve) => {
+    const look = () => { if (!pumping && !delivering && pageQ.length === 0 && progQ.length === 0) resolve(); else setImmediate(look); };
+    look();
+  });
   if (options.call) ch.call = (item) => {
     log.push(["page", ["call"].concat(item)]);
     pump();

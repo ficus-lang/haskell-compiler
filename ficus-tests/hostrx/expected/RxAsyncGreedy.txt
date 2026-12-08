@@ -1,0 +1,9 @@
+patch 40 82a5db91
+step 1
+port 0 "slept"
+start -> -1
+holds 1
+step 1
+port 0 "slow 42"
+loop end, holds 0
+stop -> 0

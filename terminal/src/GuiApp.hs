@@ -7,6 +7,7 @@ module GuiApp
   , nativeDir
   , packNative
   , nativeUnsupportedProblem
+  , nativeBuild
   , appId
   , idParser
   , idWithoutGuiProblem
@@ -325,8 +326,16 @@ noNativeProblem file =
 nativeUnsupportedProblem :: FilePath -> String
 nativeUnsupportedProblem out =
   "@@ NOT IN A NATIVE GUI APP\n"
-  ++ "The program reads from the console or has an asynchronous extern task, and a .gui app (" ++ out ++ ") supports\n"
-  ++ "neither."
+  ++ "The program reads from the console (Console.readLine, readChunk, readAll or readAllBytes), and a .gui app\n"
+  ++ "(" ++ out ++ ") has no console to read."
+
+
+-- | GUI-R4e: the build is a native .gui (`--target=native`), whose reactor takes asynchronous extern tasks (Make's refusals)
+nativeBuild :: Maybe (Plan, a) -> Bool
+nativeBuild guiApp =
+  case guiApp of
+    Just (plan, _) | Just _ <- nativeDir plan -> True
+    _ -> False
 
 
 packProblem :: FilePath -> String -> String

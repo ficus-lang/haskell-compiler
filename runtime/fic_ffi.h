@@ -35,7 +35,7 @@
    fic_port_send or fic_port_send_json (FFI-D7: debug builds end the program with a message; release builds, -DNDEBUG, do not
    check). It blocks every process while it runs.
 
-   FFI-e2: `extern task async "sym" f : A -> Task E V` binds an asynchronous shim (native C only; refused with --target=wasm):
+   FFI-e2: `extern task async "sym" f : A -> Task E V` binds an asynchronous shim (native C and a native .gui; refused with --target=wasm):
 
      int sym(<arguments>, V *ok, E *err, fic_ffi_pending pt);
 
@@ -48,7 +48,8 @@
    program's thread, if the waiting process is killed or the program ends before the completion is applied (so possibly after the
    shim completed: a cancel must accept a finished operation); a completion after it is ignored. Debug builds end the
    program with a message on a second completion of a token, a completion of the wrong class, and a fic_port_send from the start
-   call, the cancel or another thread. fic_post runs fn(env) on the program's thread at a later turn (any thread). */
+   call, the cancel or another thread. fic_post runs fn(env) on the program's thread at a later turn (any thread); GUI-R4e: in every program with C
+   FFI sources, and in a native .gui (`ficus make --output=X.gui --target=native`) too. */
 #ifndef FIC_FFI_H
 #define FIC_FFI_H
 #include <stddef.h>
@@ -90,5 +91,14 @@ void fic_ffi_no_hold(fic_ffi_pending pt);
 /* fic_post: fn(env) runs on the program's thread at a later turn. At the program's end the queue is drained once during the teardown
    (after Cli.exit: a port send there runs updates that may stop partway); an item posted after that drain never runs (R2 #8) */
 int fic_post(void (*fn)(void *env), void *env);
+/* GUI-R4e: an fd of the shim's own (a socket, a pipe from a thread), watched by the program's loop (natively its poll; in a native
+   .gui the GUI host's main loop): cb(fd, revents, env) runs on the program's thread, outside every step, when poll(2) reports the fd
+   (events: POLLIN, POLLOUT; POLLHUP, POLLERR and POLLNVAL are reported whatever was asked), and may call fic_port_send and complete
+   tokens. The fd is not changed (not set O_NONBLOCK). The id (> 0), or -1 (no memory, fd < 0, cb NULL). The watch stays until
+   fic_ffi_unwatch(id) (from anywhere on the program's thread, also its own callback; an id not watched: nothing) and keeps the
+   program running after its last timer, as a pending token does. The program's thread only. Defined in every program with C FFI
+   sources, as fic_post; on a WASM page nothing polls the fd. */
+int fic_ffi_watch(int fd, int events, void (*cb)(int fd, int revents, void *env), void *env);
+void fic_ffi_unwatch(int id);
 
 #endif

@@ -19,6 +19,7 @@ import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternAsync as ExternAsync
 import qualified Ficus.Mono.FfiBuilderCheck as FfiBuilderCheck
 import qualified Ficus.Mono.Loop as Loop
+import qualified Ficus.Mono.FfiLoop as FfiLoop
 import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FileSystem as FileSystem
@@ -109,7 +110,7 @@ generateWith order rcMode program =
               schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
               -- IO-c: the poll wait of runtime/fic_loop.h (asynchronous extern tasks, the runner's stdin lines)
-              usesLoopRt = Loop.usesLoop body
+              usesLoopRt = FfiLoop.usesLoop body     -- GUI-R4e: also every program with C FFI sources (fic_post, fic_ffi_watch)
               schedText4 = if usesLoopRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Loop.patchSched schedText3) else schedText3
               schedText5 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText4) else schedText4
               -- DOM-d: the bindings of elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx), only in programs that use them
@@ -146,7 +147,7 @@ generateWith order rcMode program =
                     -- runtime/fic_ports.h, so it is skipped; fic_sched.h itself is unchanged, and so is the C of every other program
                     ++ ExternTask.runtimeBefore body usesPorts     -- FFI-e1
                     ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
-                    ++ (if usesSched && usesLoopRt then Loop.loopRuntime ++ "\n" else "")     -- IO-c
+                    ++ (if usesSched && usesLoopRt then Loop.loopRuntime ++ "\n" ++ FfiLoop.ffiLoopRuntime body else "")     -- IO-c; GUI-R4e
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
                                           ++ (if hostUsed body then hostRuntime ++ "\n" else "")     -- W2b: the host binding
