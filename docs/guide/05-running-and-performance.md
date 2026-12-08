@@ -125,3 +125,41 @@ allocation, in-place `BinaryHeap`).
 5. **Indexing into long non-ASCII strings.** ASCII text is O(1); other text uses a scan or an offset cache (FIX2), so repeated random
    access into a very long non-ASCII string is slower than into ASCII.
 6. **A regex with catastrophic backtracking** aborts at the step budget (chapter 4) instead of running for hours.
+
+## 5.6 Lazy
+
+`import Lazy` (`.fic` modules) gives `Lazy a`, a value computed at most once: `makeLazy : (() -> a) -> Lazy a` and
+`lazyValue : Lazy a -> a`.
+
+Use `Lazy` for values that are costly to compute (milliseconds) and may go unused or be read more than once: reading 10 of 50
+two-millisecond Vectors from a lazy list ran 4.5 times faster than computing all 50 (C). Avoid it for cheap elements read once:
+a lazy stream of Ints took 4 times as long as a loop on C, 7 times on WASM and 60 times on JavaScript; there a plain function
+`() -> a`, a loop or a Vector is better. Do not hold a stream's head: a stream defined at top level is kept for the whole run (a
+million elements: 48 MB instead of 2 MB on C); build it inside a function.
+
+Measured on an AMD Ryzen 7 7840HS, gcc -O2, WASM under wasmtime 29, JavaScript under node 21.5 (dev build, without `--optimize`).
+Each figure is the median of 5 whole-process runs, with process start; memory is peak resident size.
+
+| sum of 10^6 Fibonacci terms (modulo a prime) | C | WASM | JavaScript |
+|---|---|---|---|
+| empty program | 2.4 ms, 2.3 MB | 6.3 ms, 17.9 MB | 21.9 ms, 43.2 MB |
+| tail-recursive loop | 5.3 ms, 2.3 MB | 10.1 ms, 18.1 MB | 26.6 ms, 47.5 MB |
+| `Vector` (push, foldl) | 11.4 ms, 9.7 MB | 19.1 ms, 33.4 MB | 87.8 ms, 102 MB |
+| lazy list, head not held | 15.0 ms, 2.3 MB | 33.6 ms, 18.2 MB | 307 ms, 236 MB |
+| `List` (build, reverse, foldl) | 36.4 ms, 48.1 MB | 43.2 ms, 63.6 MB | 184 ms, 158 MB |
+
+The ratios against the loop (4.3, 7 and 60) subtract the empty program.
+
+| 50 Vectors of 20000 `Int`, about 2 ms each | C | WASM | JavaScript |
+|---|---|---|---|
+| lazy list, first 10 read | 24.0 ms, 2.5 MB | 33.9 ms, 18.0 MB | 58.6 ms, 51.1 MB |
+| lazy list, the same 10 read twice | 24.3 ms, 3.6 MB | 34.2 ms, 19.4 MB | 59.2 ms, 50.9 MB |
+| all 50 computed eagerly, 10 read | 107.8 ms, 9.7 MB | 139.4 ms, 25.5 MB | 172.5 ms, 57.5 MB |
+
+| Fibonacci stream consumed to element 10^6 | C | WASM | JavaScript |
+|---|---|---|---|
+| top-level value (head held) | 32.3 ms, 48.2 MB | 51.0 ms, 64.0 MB | 319 ms, 236 MB |
+| built inside a function | 15.5 ms, 2.3 MB | 33.0 ms, 18.2 MB | 309 ms, 236 MB |
+
+In a lazy list built as `Cons a (Lazy (LazyList a))` only the tail is lazy: the head of a cell is computed when the cell is made.
+To skip elements, store `Lazy` elements.

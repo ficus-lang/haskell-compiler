@@ -12,6 +12,12 @@ The type is the cell of the run time (runtime/fic_lazy.h; in JavaScript a closur
 below, which is never built (Ficus.Mono.Lazy), and replaces both functions by the kernels `elm/core:Lazy.<name>`. Their bodies only
 give the types.
 
+**When to use it.** Use `Lazy` for values that are costly to compute (milliseconds) and may go unused or be read more than once:
+reading 10 of 50 two-millisecond Vectors from a lazy list ran 4.5 times faster than computing all 50 (C). Avoid it for cheap elements
+read once: a lazy stream of Ints took 4 times as long as a loop on C, 7 times on WASM and 60 times on JavaScript; there a plain function
+`() -> a`, a loop or a Vector is better. Do not hold a stream's head: a stream defined at top level is kept for the whole run (a million
+elements: 48 MB instead of 2 MB on C); build it inside a function. The figures are in the guide, section 5.6.
+
 @docs Lazy, makeLazy, lazyValue
 
 -}
