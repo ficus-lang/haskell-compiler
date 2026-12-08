@@ -40,6 +40,9 @@ def frames(tso):
                 if s is None: continue
                 if "underflow_frame" in s:
                     nxt = int.from_bytes(raw[i + 8:i + 16], "little"); break
+                if s.startswith("stg_enter"):        # [stg_enter, closure]: name the closure (the thunk of a thunk chain)
+                    try: s = "entering: %s" % sym(word(int.from_bytes(raw[i + 8:i + 16], "little") & ~7))
+                    except gdb.error: pass
                 out.append(s)
         stack = nxt
     return out

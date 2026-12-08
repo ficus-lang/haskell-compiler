@@ -104,6 +104,8 @@ def run(a, d, target, k):
     out = p.stdout + p.stderr
     if "Stack space overflow" in out or "stack overflow" in out: return "ovf", out
     if p.returncode == 0: return "ok", out
+    if "Heap exhausted" in out or "heap overflow" in out: return "heap>4g", out
+    if "does not match its scheme" in out: return "internal-error", out
     if p.returncode in (124, 137): return "time/mem", out
     return "err", out
 
