@@ -114,9 +114,10 @@ source) qualify; `filter` keeps the fresh-vector collector.
 
 ## 6. Range sugar for `.fic`
 
-**Elm grammar check [src: Parse/Symbol.hs:33-66, Parse/Number.hs:142-160; elm/* `infix` lists]:** the operator lexer accepts any run of
-symbol characters, refusing only `.`, `|`, `=`, `:` alone and `->`. So `..` lexes as an operator, which canonicalization reports as
-unknown: no elm/* package declares `infix ..` (the declared set is `&& * + ++ - / // /= :: < </> << <= <?> <| == > >= >> ^ |. |= |> ||`),
+**Elm grammar check [src: Parse/Symbol.hs:33-66, Parse/Number.hs:142-160; elm/* `infix` lists; run: elm0193, ITER-a]:** the operator lexer
+accepts any run of symbol characters, but between two terms `a .. b` never reaches it: the argument parser takes the first `.` as a record
+accessor and fails (EXPECTING RECORD ACCESSOR; `1..n`: WEIRD NUMBER). Only `(..)` lexes as an operator (UNKNOWN OPERATOR). No elm/*
+package declares `infix ..` (the declared set is `&& * + ++ - / // /= :: < </> << <= <?> <| == > >= >> ^ |. |= |> ||`),
 and since 0.19 no other package may. `1..5` fails earlier, in the number lexer (`NumberDot`). `..` appears elsewhere only in
 `exposing (..)` and `T(..)`, parsed separately. **Every expression containing `..` is therefore an error in Elm**, so any meaning given
 to it in `.fic` changes no valid Elm program. `.elm` files keep Elm's error (elm-strict mode).
@@ -131,7 +132,8 @@ to it in `.fic` changes no valid Elm program. `.elm` files keep Elm's error (elm
 **Recommendation R1:** `a .. b` in `.fic` desugars in the parser to the canonical `Iter.range a b` (resolved without an import of `Iter`,
 like `::`), inclusive like `List.range`; step and exclusive ranges stay functions (`Iter.rangeBy`, `Iter.until`). Also teach the `.fic`
 number lexer that digits followed by `..` end the number, so `1..n` works without spaces (in `.elm` it stays `NumberDot`). Error texts:
-in `.elm`, the unknown operator report gains the hint "`..` is a Ficus range; use `List.range` in Elm or rename to `.fic`".
+in `.elm`, Elm's own report with the existing elm-strict hint to rename the file to `.fic` (the source parses as Ficcus); `[a .. b]`
+in `.fic` is RANGE IN A LIST.
 
 ## 7. Tests and benchmarks
 
@@ -141,16 +143,30 @@ against `toList`; `fromIter` by result type, the ambiguity text, a user member; 
 chain); must fuse: no allocation per element by the runtime counters and no `fic_ap` in the loop's C; HOIST shapes of section 4 with
 `vec_copy` counts. `rcfuzz.py` gets an `iter_shape`. The 16 suite programs stay byte identical.
 
-**Benchmarks** (`results/iter/`, `ficus-tools/hamnth_bench.py`, median of 5, idle machine, answers equal):
+**Benchmarks** (`results/iter/`, `ficus-tools/iter_bench.py` for `hamnthstream`, median of 5, idle machine, answers equal):
 
 | program | compared with | gate |
 |---|---|---|
-| **`hamnthstream` (d), `HamNthIter.fic`**: the same `St` and `step` as (b), as `Iter.unfold` + `Iter.nth` | (a) direct loop: 17.5 ms at 10^6, 617 ms at 10^8, 6,960 ms at 10^9 **[run; re-measure (a) first, the compiler changed]** | **(d) <= 1.2 x (a)**, 10^9 in the night queue |
+| **`hamnthstream` (d), `HamNthIter.fic`**: the same `St` and `step` as (b), as `Iter.unfold` + `Iter.nth` | (a) direct loop: 12.3 ms at 10^6, 652 ms at 10^8 **[run, 8 Dec, below]**; 6,960 ms at 10^9 **[run, 17 Nov, not re-run]** | **(d) <= 1.2 x (a)**, 10^9 in the night queue |
 | range, map, filter, sum at 10^8 | hand written loop | <= 1.2 x |
 | `Vector.toIter`, `map`, `Vector.fromIter` at 10^7 | `Vector.map` | <= 1.2 x; in place after ITER-c: faster than `Vector.map` |
 | vector update over a range (section 4) | the same loop written by hand (HOIST applied) | <= 1.2 x, `vec_copy` equal |
 | `Dict.toIter` then `foldl`, 10^6 keys | `Dict.foldl` | <= 1.5 x |
 | (b), (c) | before | unchanged (`Stream`/CIS) |
+
+**`hamnthstream` baselines, 8 Dec (ITER-a, bin/elmficITERA1, no fusion).** `--rc`, gcc 16.2.1 `-O2 -ffp-contract=off`, wall time of the
+whole program, **median of 7**, one run at a time under a 4 GB cap, **not an idle machine**: `nice -n 10` and `taskset -c 2,3` (two
+physical cores), load average 2 to 5 from other work. Answers equal in all four. Command:
+`nice -n 10 taskset -c 2,3 python3 ficus-tools/iter_bench.py --elm bin/elmficITERA1 --elm-home H --out DIR --runs 7`.
+
+| variant | 10^6: ms (min .. max) | x (a) | peak MB | 10^8: ms (min .. max) | x (a) | peak MB |
+|---|---|---|---|---|---|---|
+| (a) direct loop, `HamNth.fic` | 12.3 (11.8 .. 15.0) | 1.00 | 9.3 | 652 (641 .. 666) | 1.00 | 29.4 |
+| (b) CIS stream, `HamNthStream.fic` | 41.3 (40.5 .. 43.9) | 3.36 | 11.6 | 3,413 (3,396 .. 3,491) | 5.24 | 38.7 |
+| (c) CIS, list queues, `HamNthStreamList.fic` | 177 (170 .. 195) | 14.4 | 6.1 | 78,309 (74,772 .. 79,355) | 120 | 83.4 |
+| (d) unfused `Iter`, `HamNthIter.fic` | 33.9 (33.6 .. 35.6) | **2.75** | 11.6 | 2,978 (2,898 .. 3,305) | **4.57** | 38.7 |
+
+ITER-b's gate, (d) <= 1.2 x (a), is therefore about 14.8 ms at 10^6 and 782 ms at 10^8; unfused (d) is already a little faster than (b).
 
 ### 7.1 Measured today: four ways to sum (8 Dec, bin/elmficHead, no compiler change)
 
@@ -175,6 +191,27 @@ the unknown function is an `if`/`case` over a few known closures, as here, unswi
 `if c then foldl f else foldl g`), each branch then (2), under the per-origin budget. (4) needs neither: its fix is the closure ABI
 (a record accumulator passed unboxed, or the boxed cell reused: `reuse_hit` is 0 today). With a known function (`hamnthstream`'s case)
 the record stays a C struct, 0 allocations.
+
+### 7.2 ITER-a as built (feat/iter-a, bin/elmficITERA1)
+
+`overlay/Step.elm`, `overlay/Iter.fic` (C and JavaScript builds, `.fic` importers only); `Parse.RangeSugar`, `Parse.RangeImport`,
+`Canonicalize.RangeSugar`, `Ficus.IterOverlay`; tests `ficus-tests/iter` (gate step `iter`). `..` is read only by `.fic` parses; a module
+that uses it gets `import Iter as FicRange`, so other programs build as before. No fusion.
+
+Departures from the note above:
+* Conversions are `Iter.fromList`/`toList`, `fromArray`/`toArray`, `fromSet`/`toSet`, `fromDict`/`toDict`, `fromVector`/`toVector`, not
+  `List.toIter`/`fromIter` and so on: elm/core's modules cannot gain values from the overlay. Q2's `1 .. n |> List.fromIter` is
+  `Iter.toList (1 .. n)` until ITER-d.
+* `Iter.range`, `rangeBy`, `until` have size hint `Nothing` for every type: `add`, `compare`, `fromInt` give no way from `a` to an `Int`
+  count. ITER-c's preallocation for ranges needs a decision (a member to `Int`, or a rewrite).
+* A range's state is `( Int, a, Bool )` (index, current element, more), not a remaining count; element `i` is `lo + fromInt i * step`,
+  and a step that does not move the element (wrap, large `Float`) ends the range.
+* `Set` and `Dict` iterators walk `toList` (the tree constructors are not visible to the overlay): no lazy tree walk, and the 1.5x
+  `Dict.toIter` gate of section 7 is not expected to hold yet.
+* `Stream`, `toStream` and `fromStream` are in `Iter` (no `Stream` module). Added: `indexedMap`, `find`, `length`, `sum`, `until`.
+* `nth` counts from 0. With a project or package module `Vector`, `Iter` has no `fromVector`/`toVector`; with one named `Iter`, `..` is
+  an unknown operator.
+* JavaScript: `Int64` is a JavaScript number there (before ITER-a too), so `Int64` ranges near the limits are inexact on that target.
 
 ## 8. Slice plan
 
