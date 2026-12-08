@@ -256,9 +256,9 @@ else:
     write(S + "/stub.c", STUB_MAIN)
     write(S + "/extra.c", "int stub_extra = 1;\n")
     built = [subprocess.run(c, capture_output=True, text=True) for c in (
-        ["gcc", "-std=c99", "-D_DEFAULT_SOURCE", "-I" + NDIR, "-c", S + "/stub.c", "-o", S + "/stub.o"],
+        ["gcc", "-std=c99", "-fPIE", "-D_DEFAULT_SOURCE", "-I" + NDIR, "-c", S + "/stub.c", "-o", S + "/stub.o"],   # GUI-R4h: -pie
         ["ar", "rcs", NDIR + "/libficgui.a", S + "/stub.o"],
-        ["gcc", "-c", S + "/extra.c", "-o", S + "/extra.o"],
+        ["gcc", "-fPIE", "-c", S + "/extra.c", "-o", S + "/extra.o"],
         ["ar", "rcs", NDIR + "/libstubextra.a", S + "/extra.o"])]
     check("the stub library", all(r.returncode == 0 for r in built), [r.stderr for r in built])
     LINK = "{dir}/libficgui.a -L{dir} -lstubextra -lm\n"

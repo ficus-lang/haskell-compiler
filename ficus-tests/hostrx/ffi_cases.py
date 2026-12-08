@@ -34,7 +34,7 @@ def prefix(elm, work, sh):
     with open(os.path.join(nat, "link.txt"), "w") as f:
         f.write("{dir}/libficgui.a -lm -lpthread\n")
     obj = os.path.join(work, "driver.o")
-    r = sh(["gcc", "-std=c99", "-O1"] + SAN + ["-I" + RUNTIME, "-c", os.path.join(HERE, "driver.c"), "-o", obj])
+    r = sh(["gcc", "-std=c99", "-O1", "-fPIE"] + SAN + ["-I" + RUNTIME, "-c", os.path.join(HERE, "driver.c"), "-o", obj])   # GUI-R4h: the app links -pie
     if r.returncode == 0:
         r = sh(["ar", "rcs", os.path.join(nat, "libficgui.a"), obj])
     if r.returncode != 0:
