@@ -3,6 +3,8 @@
 # GUI-R1: and, for `make --output=NAME.gui`, share/ficus/gui-host, the link bin/ficus-gui and docs/TESTERS-GUI.md, from the
 # release build of gui-host (`make release` there). GUI_HOST_DIR names that folder (default ../gui-host; when it is named,
 # a missing file is an error, else the tarball is built without the GUI host, with a note).
+# With the host goes its service list, share/ficus/gui-host-services.txt (the compiler checks gui.json against it), from the
+# host's dist/, else its build/ (`make`); absent, it is left out in the same way, and gui.json is then checked for shape only.
 # MAC-1: on macOS it builds ficus-<version>-macos-arm64.tar.gz: README-TESTERS-MACOS.md replaces the requirements, the notices
 # get a macOS head and need no relink kit (they point to the public source), and --static does not apply.
 # usage: scripts/dist.sh [--static] [OUT_DIR]      (default: ./dist-out)
@@ -70,6 +72,14 @@ elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
   install -m755 "$GUI/dist/gui-host" "$STAGE/$NAME/share/ficus/gui-host"
   ln -s ../share/ficus/gui-host "$STAGE/$NAME/bin/ficus-gui"
   cp "$GUI/docs/TESTERS-GUI.md" "$STAGE/$NAME/docs/TESTERS-GUI.md"
+  SERVICES=$GUI/dist/gui-host-services.txt; [ -f "$SERVICES" ] || SERVICES=$GUI/build/gui-host-services.txt
+  if [ -f "$SERVICES" ]; then
+    install -m644 "$SERVICES" "$STAGE/$NAME/share/ficus/gui-host-services.txt"
+  elif [ -n "${GUI_HOST_DIR:-}" ]; then
+    echo "dist.sh: no gui-host-services.txt in $GUI_HOST_DIR/dist or $GUI_HOST_DIR/build" >&2; exit 1
+  else
+    echo "dist.sh: note: no gui-host-services.txt in $GUI/dist or $GUI/build: the tarball has no service list, and ficus does not check gui.json's service names" >&2
+  fi
 elif [ -n "${GUI_HOST_DIR:-}" ]; then
   echo "dist.sh: no dist/gui-host or docs/TESTERS-GUI.md in $GUI_HOST_DIR" >&2; exit 1
 else
