@@ -279,6 +279,65 @@ ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STAT
 * **Departures.** `rangeBy` stays generic. The test runner accepts one gcc warning, `-Wfree-nonheap-object` on a static nullary object
   (`fic_nul<k>`, immortal) in an unfused `take` loop (RangeEdges); it was seen in ITER-b too.
 
+### 7.5 ITER-d as built (feat/iter-d, bin/elmficITERD1)
+
+New modules `AST.IterMembers` (containers, member types), `Canonicalize.IterMembers` (the names), `Reporting.Error.Iter` (texts).
+Tests: `ficus-tests/iter` Members, Selectors and three rejects (66 checks). `Known`, `KnownIter` and `Canonicalize.IterInPlace` are
+unchanged.
+
+* **Where the names exist:** only in a module that has the core `Iter` (an `import Iter`, or `..`). Without it, `List.toIter` is Elm's
+  NAMING ERROR.
+* **Qualified** `List/Array/Vector/Set/Dict.toIter` and `.fromIter` (also through an import alias) are the `Iter` conversion itself
+  (`Vector.fromIter` is `Iter.toVector`), so fusion and the in place map see the same call. C and JavaScript.
+* **Bare** `toIter : a -> Iter s b` and `fromIter : Iter s b -> a` are selectors of that fixed type; `fromIter` is picked by the result.
+  A custom type with the members (G70) is picked the same way. A value of a type that nothing settles is AMBIGUOUS TYPE (no default);
+  a function infers `where a has fromIter`.
+* **`builtinHas`:** `BIterable` (Array, Vector, Dict, Set) is split from `BContainer` (records, `Maybe`, `Result`); it and `BList` have
+  `toIter` and `fromIter`. `Set.fromIter` and `Dict.fromIter` need `comparable`. `toIter` and `fromIter` (unlike the containers' `compare`) need no type with a `where` block in sight.
+* **Fixed (A5a):** a constraint variable that is only in the `where` lines (`s` in `c has toIter : c -> Iter s Int`) got the type of the
+  first call for every call of the same definition in one body ("the member has another shape than the constraint"; also with two
+  custom types and no `Iter`, on elmficITERC1). `Spec.Inference.deadByMembers` now binds only variables of the use's own type.
+* **Not done:** JavaScript refuses the bare names and `where` lines over them (NOT AVAILABLE IN JAVASCRIPT YET; for the `where`
+  functions its text asks for a bug report, which is wrong here; ITER-de: now a normal error, "its `where` lines need `toIter` or `fromIter`, which JavaScript does not attach yet"). The bare `fromIter`/`toIter` do not take part in the in place map
+  rewrite (it matches the written conversions).
+
+### 7.6 ITER-e as built (feat/iter-e, bin/elmficITERE1)
+
+* **Where.** `Ficus.Mono.ListFuse`, on the specializer's output before Known, counted builds only (the `--no-rc` oracle text does not
+  change; JavaScript never sees Mono, so `.elm` JS is unchanged by construction). `FICUS_NO_LISTFUSE=1` off, `FICUS_LISTFUSE_STATS=1`
+  prints the number of chains rewritten. A program where nothing is rewritten is returned as it was.
+* **The table.** Consumer `List.foldl g z`, `List.sum`, `List.product`, `List.length` (the last three recognised as core writes them,
+  `foldl g0 z0` of their parameter); stages `List.map f`, `List.filter p`, any number, nested as direct arguments (Spec has already
+  resolved `|>`/`<|`); source `List.range a b` or any other list. Fires when it removes a list (a stage, or a range source). The chain
+  becomes a call of a new self tail recursive clone `listFuseLoop g z f1 .. fn xs` (or `.. a b`): its arguments are the chain's own,
+  in Elm's order of evaluation, so `Debug.log` in `z` or `xs` keeps its place; a partial application (`let _pa = v in clone`) and any
+  value that is not a variable/literal/function is bound before the call in that order, so Known sees the functions and specializes the
+  loop to direct calls (no `fic_ap`, no allocation per element for a range source).
+* **The Debug condition: not `tQuiet` alone.** Elm runs `map`/`filter` from the right end (`foldr`) before the consumer; the loop runs each
+  element through all stages. Every function the loop calls must be *calm*: in `Inline.quietClones` (= `tQuiet`, now exported) and,
+  narrower, no crash and no escape: kernels only the first order ones of `Basics`, `Bitwise`, `Char`, `String`, `List`, `Tuple`, `Sized`
+  (not `String.map/filter/any/all/foldl/foldr`, `List.map2..5/sortBy/sortWith`, nor `Vector`, `Lazy`, `JsArray`, ...), `==`/`/=` only at
+  types without functions (Elm's crash 5; deep through `mpUnions`), every function clone named in the body calm, no call of a top level
+  value. **Finding (for Inline's owner):** `tQuiet` itself counts as quiet a body that passes a printing function to a higher order
+  kernel (`String.map (\c -> Debug.log ..) s`) or calls a function-typed top level value (`pick = if c then loud else identity`); ITER-e
+  closes both for its own use and does not change Inline. `modBy 0` is 0 in Ficus (decision L1), so arithmetic is calm.
+* **Tests.** `ficus-tests/listfuse` (gate step `listfuse`, 33): FuseList 19 chains (captures, partial applications, kernels and
+  constructors as functions, records, tuples and strings, Float, empty and negative ranges, Debug.log in `z` and `xs`), FuseRange 5
+  (allocations equal at size 1000 and 2000), NoFuse 0 (Debug.log in f, g, p, through a call, through `String.map`, a function-typed
+  value, an unknown function: Elm's line order, map from the right), CrashTodo and CrashEq (the crash Elm reaches first: `f at 5`, not
+  `f at 3`); Elm 0.19.3 goldens; --rc gcc/clang/ASan+UBSan/DROP_ALL and FICUS_NO_LISTFUSE=1. `ficus-tests/itere_identity.py` (step
+  `itereid`): the iterbid programs against elmficITERC1, identical where nothing is rewritten, identical with the switch where something
+  is (clo 5 chains, lists 2, acc 2, dict, letnum, rand, E2Random, E2Seed 1). `iterbid` now runs with FICUS_NO_LISTFUSE=1.
+* **Measured (8 Dec, `ficus-tools/list_chain_bench.py`, `nice -n 10 taskset -c 2,3`, median of 7, load 8, answers equal), 10^7.**
+  `List.range 1 n |> List.map |> List.filter |> List.sum`: fused 0.52 ns/elem, hand C 0.57, table off 64.2 (**0.91x hand**, 123x faster
+  than today). `List.foldl (+) 0 (List.map f data)` over a built list: fused 1.05, hand 1.06, off 34.3 (**0.99x hand**). The plain
+  `List.foldl (+) 0 data` (no rule) measured 1.04 against hand 1.13 here, not section 7.1's 3.6x: this list is built in order by
+  `List.range` into consecutive cells (and the hand list by `malloc` in order); 7.1's layout gap was not analyzed and is not reproduced.
+* **Departures.** The table writes List loops, not `Iter` chains: the `Iter` module is in a build only when the program imports it
+  (never in a `.elm` program), and the loop needs nothing from it. `foldr`, `filterMap`, `indexedMap`, `concatMap`, `any`/`all` and
+  chains ending in a list (`map f (map g xs)`) are not in the table. A function that itself uses a List HOF (`\n -> List.sum (..)`) is
+  not calm (the HOF calls an unknown function), so its chain stays.
+
 ## 8. Slice plan
 
 Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/elmficITER<x>`, gates.sh plus its targeted step, an nq

@@ -3,6 +3,7 @@
 module Ficus.Mono.Inline
   ( inlineProgram
   , inlineStats
+  , quietClones
   )
   where
 
@@ -140,13 +141,20 @@ table clones =
       growFrom ps =
         let ps' = Set.union ps (Set.fromList [ c | (c, d) <- Map.toList defs, Just b <- [mdBody d], all (leafOk ps) (leaves b) ])
         in if ps' == ps then ps else growFrom ps'
-      -- greatest fixed point: a clone is quiet when its body calls only kernels other than `Debug.*`, constructors and quiet clones
-      quiet0 = Set.fromList [ mdClone d | d <- clones, isJust (mdBody d) ]
-      shrink qs =
-        let qs' = Set.fromList [ mdClone d | d <- clones, Set.member (mdClone d) qs, Just b <- [mdBody d], quietIn qs b ]
-        in if qs' == qs then qs else shrink qs'
-  in Tab defs prod lifted (shrink quiet0) (Map.fromList [ (mdClone d, o) | d <- clones, Just o <- [mdLifted d] ]) Nothing
+  in Tab defs prod lifted (quietClones clones) (Map.fromList [ (mdClone d, o) | d <- clones, Just o <- [mdLifted d] ]) Nothing
         sccs (Set.filter (`Map.member` defs) lifted)
+
+
+-- | the quiet clones (`tQuiet`), a greatest fixed point: a clone is quiet when its body calls only kernels other than `Debug.*`,
+-- constructors and quiet clones (ITER-e, Ficus.Mono.ListFuse, starts from this set)
+quietClones :: [MDef] -> Set.Set CloneId
+quietClones clones =
+  shrink quiet0
+  where
+    quiet0 = Set.fromList [ mdClone d | d <- clones, isJust (mdBody d) ]
+    shrink qs =
+      let qs' = Set.fromList [ mdClone d | d <- clones, Set.member (mdClone d) qs, Just b <- [mdBody d], quietIn qs b ]
+      in if qs' == qs then qs else shrink qs'
 
 
 -- | an expression that prints nothing and calls no unknown function (so it may be skipped when its value is not needed)

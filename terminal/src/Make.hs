@@ -54,6 +54,7 @@ import qualified Ficus.Mono.PortsHeader as PortsHeader
 import qualified Ficus.Mono.Rc as Rc
 import qualified Ficus.Mono.Inline as Inline
 import qualified Ficus.Mono.Known as Known
+import qualified Ficus.Mono.ListFuse as ListFuse
 import qualified Ficus.Mono.IterState as IterState
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
@@ -372,9 +373,15 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           -- FICUS_RC_DUMP=text (debugging): print the counted clones whose definition name contains the text, before the check
                           dumpText <- Task.io (System.Environment.lookupEnv "FICUS_RC_DUMP")
                           -- S7: constructor values made by a small known function and matched at once are not built (counted builds only)
-                          let (knownResult, knownCounters) = Known.knownRun program
+                          -- ITER-e: the List rewrite table (Ficus.Mono.ListFuse; FICUS_NO_LISTFUSE=1 off), before Known, counted builds only
+                          let (fused, listFused) = ListFuse.listFuseStats program
+                          listFuseStats <- Task.io (System.Environment.lookupEnv "FICUS_LISTFUSE_STATS")
+                          case listFuseStats of
+                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_LISTFUSE_STATS: " ++ show listFused))
+                            _ -> return ()
+                          let (knownResult, knownCounters) = Known.knownRun fused
                           -- H16 W7a (rule 2): unboxed results of Known clones, between Inline and Twin; `base` = the first clone id Known can hand out
-                          let unboxBase = 1 + maximum (0 : [ n | d <- Mono.mpClones program, let Mono.CloneId n = Mono.mdClone d ])
+                          let unboxBase = 1 + maximum (0 : [ n | d <- Mono.mpClones fused, let Mono.CloneId n = Mono.mdClone d ])
                           -- ITER-b: the state of a fused Iter loop unboxed (Ficus.Mono.IterState), between Inline and Unbox
                           let iterStated = fmap (IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
                           knownStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_STATS")

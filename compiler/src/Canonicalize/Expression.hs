@@ -36,6 +36,7 @@ import qualified Canonicalize.Environment.Dups as Dups
 import qualified Canonicalize.Constraints as Constraints
 import qualified Canonicalize.Members as Members
 import qualified Canonicalize.Pattern as Pattern
+import qualified Canonicalize.IterMembers as IterMembers
 import qualified Canonicalize.RangeSugar as RangeSugar
 import qualified Canonicalize.IterInPlace as IterInPlace
 import qualified Parse.RangeImport as RangeImport
@@ -784,22 +785,26 @@ findVarOrSelector region env@(Env.Env _ vs _ _ _ qvs _ _) name =
 
 findVarQual :: A.Region -> Env.Env -> Module.Prefix -> N.Name -> Result FreeLocals w Can.Expr_
 findVarQual region env@(Env.Env localHome vs _ _ _ _ _ _) prefix name =
-  -- Ficus (ATTACH A1): a module or alias path wins; if it does not name `name`, a member of the type `prefix`
-  case Members.resolve env prefix name of
-    Members.NotMember ->
-      findVarQualModule region env prefix name
+  -- Ficcus (ITER-d): `List.fromIter`, `Vector.toIter`, ... are the conversions of the core `Iter`
+  case IterMembers.alias env prefix name of
+    Just node -> Result.ok node
+    Nothing ->
+      -- Ficus (ATTACH A1): a module or alias path wins; if it does not name `name`, a member of the type `prefix`
+      case Members.resolve env prefix name of
+        Members.NotMember ->
+          findVarQualModule region env prefix name
 
-    Members.LocalMember mangled ->
-      logVar mangled (Constraints.localVar vs localHome mangled)
+        Members.LocalMember mangled ->
+          logVar mangled (Constraints.localVar vs localHome mangled)
 
-    Members.ForeignMember home mangled annotation ->
-      Result.ok (Can.VarForeign home mangled annotation)
+        Members.ForeignMember home mangled annotation ->
+          Result.ok (Can.VarForeign home mangled annotation)
 
-    Members.AmbiguousMember tipe h hs ->
-      Result.throw (Error.AmbiguousMember region tipe name h hs)
+        Members.AmbiguousMember tipe h hs ->
+          Result.throw (Error.AmbiguousMember region tipe name h hs)
 
-    Members.UnknownMember tipe members ->
-      Result.throw (Error.NotFoundMember region tipe name members)
+        Members.UnknownMember tipe members ->
+          Result.throw (Error.NotFoundMember region tipe name members)
 
 
 findVarQualModule :: A.Region -> Env.Env -> Module.Prefix -> N.Name -> Result FreeLocals w Can.Expr_
