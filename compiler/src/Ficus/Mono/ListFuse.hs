@@ -185,7 +185,7 @@ noFunctions unions =
 
 
 -- | a function value whose calls are calm: a calm function clone, a calm kernel, a constructor, or a calm function clone given fewer
--- arguments than it takes (the arguments are values computed at the call, as before)
+-- arguments than it takes (the arguments are values computed at the call, as before, also when bound by `let`)
 calmFn :: Env -> MExpr -> Bool
 calmFn env e =
   case mNode e of
@@ -193,6 +193,8 @@ calmFn env e =
     MKernel k key -> calmKernel (eUnions env) k key
     MCtor _ _ _ -> True
     MCall (MExpr _ (MGlobal c)) args -> fnClone c (length args)
+    -- a partial application as the specializer writes it: the given arguments bound by `let`, then the lifted clone
+    MLetVal _ _ b -> calmFn env b
     _ -> False
   where
     fnClone c n =
@@ -282,7 +284,21 @@ fuse env e0 =
   do  e <- mapChildrenM (fuse env) e0
       case chainOf env e of
         Nothing -> return e
-        Just ch -> do { c <- loopClone ch; return (MExpr (mRep e) (MCall (MExpr CRef (MGlobal c)) (loopArgs ch))) }
+        Just ch -> do { c <- loopClone ch; return (callWithLets (mRep e) c (loopArgs ch)) }
+
+
+-- | the call of the loop, its arguments' `let`s (a partial application: `let _pa = v in clone`) and values that are not variables,
+-- literals or functions bound before it in their order (so Known sees the functions themselves; Elm's order of evaluation is kept)
+callWithLets :: Class -> CloneId -> [MExpr] -> MExpr
+callWithLets rep c@(CloneId site) args =
+  let (binds, args') = unzip (zipWith arg [0 :: Int ..] args)
+  in foldr (\(v, x) b -> MExpr rep (MLetVal v x b)) (MExpr rep (MCall (MExpr CRef (MGlobal c)) args')) (concat binds)
+  where
+    arg i a
+      | trivial a = ([], a)
+      | MLetVal v x b <- mNode a = let (bs, b') = arg i b in ((v, x) : bs, b')
+      | otherwise = let t = "_lf_t" ++ show site ++ "_" ++ show i in ([(t, a)], MExpr (mRep a) (MLocal t))
+    trivial a = case mNode a of { MGlobal _ -> True; MKernel _ _ -> True; MCtor _ _ _ -> True; MLit _ -> True; MLocal _ -> True; _ -> False }
 
 
 -- | the arguments of the loop at the call: the chain's values in Elm's order of evaluation
