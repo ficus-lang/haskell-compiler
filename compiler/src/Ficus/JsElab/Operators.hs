@@ -106,6 +106,10 @@ classify env region home name scheme written inst =
               do  refuse (display ++ " (a `number`, `comparable` or `appendable` type variable of it at a custom type: JavaScript"
                           ++ " computes its operators and literals with Elm's kernels, slice JS-e)")
                   return Keep
+            -- (ITER-de) `where` lines over `toIter`/`fromIter`: JavaScript does not attach those members yet
+            _ | any (\(Constraints.Required m _ _) -> N.toChars m `elem` ["toIter", "fromIter"]) required ->
+              do  refuse (display ++ " (its `where` lines need `toIter` or `fromIter`, which JavaScript does not attach yet)")
+                  return Keep
             _ ->
               do  refuse (display ++ " (the attached functions it needs are not known at the types of this use: if the program"
                           ++ " compiles to C, please report it as a compiler bug)")

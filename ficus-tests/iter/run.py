@@ -143,6 +143,13 @@ def program(a, t, env, tmp, name):
         tag = "%s %s %s%s" % (name, c, cc, " " + kind if kind else "")
         if b.returncode or b.stderr: t.fail("%s: %s" % (tag, b.stderr[-600:])); continue
         runs.append((tag, subprocess.run(CAP + [exe], capture_output=True, text=True, env=env, cwd=d), kind))
+    if a.js and name in C_ONLY:
+        # ITER-de: the JS refusal of `where` lines over toIter/fromIter is a normal error, not a bug-report request
+        p = subprocess.run([a.safe, a.elm, "make", src, "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
+        text = p.stdout + p.stderr
+        if p.returncode and "NOT AVAILABLE IN JAVASCRIPT YET" in text and "compiler bug" not in text and "`toIter` or `fromIter`" in text:
+            t.good("%s x.js: refused with the where-line text" % name)
+        else: t.fail("%s x.js: not the expected refusal: %s" % (name, text[-900:]))
     if "x.js" in built: runs.append(("%s x.js node" % name, node(d, "x.js", name, env), "js"))
     for tag, r, kind in runs:
         got = output(r)
