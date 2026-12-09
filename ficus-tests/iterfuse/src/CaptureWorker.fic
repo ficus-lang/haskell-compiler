@@ -1,0 +1,55 @@
+module CaptureWorker exposing (main)
+
+{-| ITER-fix, without Iter: a case on the call of an unboxed Known worker (Ficus.Mono.Unbox) whose alternative uses a pattern variable
+only inside a closure. The variable was not bound (C that did not compile, --rc). An Int field, a tuple field and a list field.
+-}
+
+
+type R
+    = A Int Int
+    | P ( Int, Int ) Int
+    | B (List Int)
+    | N
+
+
+pick : (Int -> Int) -> Int -> R
+pick g n =
+    if n > 10 then
+        pick g (n - 10)
+
+    else if n > 5 then
+        P ( g n, n ) n
+
+    else if n > 0 then
+        A (g n) n
+
+    else if n == 0 then
+        B [ g 1, g 2 ]
+
+    else
+        N
+
+
+use : Int -> List Int
+use n =
+    case pick (\x -> x * 3) n of
+        A v w ->
+            List.map (\f -> f ()) [ \() -> v + 1, \() -> w ]
+
+        P t _ ->
+            List.map (\f -> f ()) [ \() -> Tuple.first t, \() -> Tuple.second t ]
+
+        B xs ->
+            List.map (\f -> f ()) [ \() -> List.sum xs ]
+
+        N ->
+            []
+
+
+main : Program () (List Int) ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "use" (List.concatMap use [ 4, 0, 25, 7, -1, 33 ]), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,102 @@
+module CaptureStep exposing (main)
+
+{-| ITER-fix (ITER-f's finding): a consumer that takes an Iter apart, calls its step outside a thunk and puts the next state in a
+closure (`\() -> help step next`). The step of a fused range or `take` is an unboxed worker (Ficus.Mono.Unbox), and the pattern
+variable that only the closure uses was not bound: C that did not compile (--rc). Also the element in a closure, the step inside the
+thunk, and the empty range.
+-}
+
+import Iter exposing (Iter(..))
+import Step exposing (Next(..))
+
+
+type L a
+    = Nil
+    | Cons a (() -> L a)
+
+
+from : Iter s a -> L a
+from (Iter state _ step) =
+    help step state
+
+
+help : (s -> Next a s) -> s -> L a
+help step s =
+    case step s of
+        Yield a next ->
+            Cons a (\() -> help step next)
+
+        Skip next ->
+            help step next
+
+        Stop ->
+            Nil
+
+
+{-| the element only in a closure -}
+fromLazyHead : Iter s a -> List (() -> a)
+fromLazyHead (Iter state _ step) =
+    heads step state
+
+
+heads : (s -> Next a s) -> s -> List (() -> a)
+heads step s =
+    case step s of
+        Yield a next ->
+            (\() -> a) :: heads step next
+
+        Skip next ->
+            heads step next
+
+        Stop ->
+            []
+
+
+{-| the step called inside the thunk (worked before) -}
+fromInside : Iter s a -> L a
+fromInside (Iter state _ step) =
+    inside step state ()
+
+
+inside : (s -> Next a s) -> s -> () -> L a
+inside step s () =
+    case step s of
+        Yield a next ->
+            Cons a (inside step next)
+
+        Skip next ->
+            inside step next ()
+
+        Stop ->
+            Nil
+
+
+toList : L a -> List a
+toList l =
+    case l of
+        Nil ->
+            []
+
+        Cons a t ->
+            a :: toList (t ())
+
+
+run : () -> List String
+run () =
+    [ Debug.toString (toList (from (Iter.range 1 3)))
+    , Debug.toString (toList (from (Iter.range 3 1)))
+    , Debug.toString (toList (from (Iter.take 2 (Iter.range 1 10))))
+    , Debug.toString (toList (from (Iter.filter (\n -> n > 1) (Iter.range 1 3))))
+    , Debug.toString (toList (from (Iter.map (\n -> n * n) (Iter.range 1 4))))
+    , Debug.toString (List.map (\f -> f ()) (fromLazyHead (Iter.range 5 7)))
+    , Debug.toString (toList (fromInside (Iter.take 3 (Iter.range 1 10))))
+    ]
+
+
+main : Program () (List String) ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.map (Debug.log "r") (run ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

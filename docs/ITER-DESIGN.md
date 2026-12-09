@@ -338,6 +338,24 @@ unchanged.
   chains ending in a list (`map f (map g xs)`) are not in the table. A function that itself uses a List HOF (`\n -> List.sum (..)`) is
   not calm (the HOF calls an unknown function), so its chain stays.
 
+### 7.7 ITER-fix: a pattern variable that only a closure uses (fix/iter-step, bin/elmficITERFIX1)
+
+* **Finding (ITER-f).** A consumer that takes an `Iter` apart, calls its step outside a thunk and keeps the next state in a closure
+  (`Yield a next -> Cons a (\() -> help step next)`) over a fused `range` or `take` gave C that did not compile (`f1_init` too few
+  arguments) or an RcCheck error, `--rc` only. **Cause: not K1-K3 but Unbox (W7a rule 2).** The fused step is an unboxed worker; at
+  `case step s of ..` Unbox binds a pattern variable from the slots only when it `occurs` in the alternative, and a lifted closure takes
+  its captured values by name (`MGlobal` of the lifted clone), so `next` was never bound and the free name became a parameter of the
+  enclosing functions. ITER-b's state unboxing adds a second fault: the layout holds `next` as a struct while the closure captures a
+  reference. **Not Iter only:** any case on the call of an unboxed Known worker whose alternative uses a pattern variable only in a
+  closure (a recursive `pick g n` returning `A Int Int`, `case pick f n of A v w -> .. \() -> v ..`) failed the same way.
+* **Fix** (`Ficus.Mono.UnboxCapture`, hooks in Unbox): a variable captured by a clone that the alternative refers to is used (bound from
+  its slots); a struct field that some site binds to a reference variable captured by a closure, directly or through an alias
+  (`let _pa = next`, the arguments of a lifted partial application `inside step next`), is a reference in the family's layout (the
+  constructor leaf boxes the struct, one box per element for that consumer only). Programs without such a site: C unchanged (iterbid 228/228 with and without the List table, iter/iterfuse programs
+  26/26, against elmficITERDE1).
+* **Tests.** iterfuse CaptureStep (range, empty range, `take`, `filter`, `map`, the element in a closure, the step inside the thunk) and
+  CaptureWorker (Int, tuple and list fields), also `--no-rc`; both fail on elmficITERDE1.
+
 ## 8. Slice plan
 
 Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/elmficITER<x>`, gates.sh plus its targeted step, an nq
