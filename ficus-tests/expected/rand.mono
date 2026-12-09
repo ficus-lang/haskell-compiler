@@ -378,10 +378,10 @@ clone c26   def: elm/core:List.any   key: (v0=f64)   name: any__f64   kind: func
           Global c26 :: ref
           Local isOkay :: ref
           Local xs :: ref
-clone c28   def: elm/core:List.lambda@282:13   key: ()   outer: c13 (v0=f64)   kind: function   params: _pb28_0:enum   result: enum   lifted-from: c13
+clone c28   def: elm/core:Basics.not@value   key: ()   kind: function   params: _kv28_0:enum   result: enum
   Call :: enum
     Kernel elm/core:Basics.not () :: ref
-    Local _pb28_0 :: enum
+    Local _kv28_0 :: enum
 clone c27   def: elm/core:Basics.composeL   key: (v0=enum; v1=enum; v2=f64)   name: composeL__enum__enum__f64   kind: function   params: g:ref f:ref x:f64   result: enum
   Call :: enum
     Local g :: ref
@@ -470,11 +470,11 @@ clone c44   def: elm/core:List.foldl   key: (v0=f64; v1=f64)   name: foldl__f64_
           Local x :: f64
           Local acc :: f64
         Local xs :: ref
-clone c45   def: elm/core:List.lambda@345:9   key: ()   outer: c37 (v0=type elm/core:Basics.Float)   kind: function   params: _pb45_0:f64 _pb45_1:f64   result: f64   lifted-from: c37
+clone c45   def: elm/core:Basics.add@value   key: ()   kind: function   params: _kv45_0:f64 _kv45_1:f64   result: f64
   Call :: f64
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Float) :: ref
-    Local _pb45_0 :: f64
-    Local _pb45_1 :: f64
+    Local _kv45_0 :: f64
+    Local _kv45_1 :: f64
 clone c37   def: elm/core:List.sum   key: (v0=type elm/core:Basics.Float)   name: sum__f64   kind: function   params: numbers:ref   result: f64
   Call :: f64
     Global c44 :: ref
@@ -495,11 +495,11 @@ clone c49   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c51   def: elm/core:List.lambda@261:9   key: ()   outer: c50 (v0=ref)   kind: function   params: _pb51_0:ref _pb51_1:ref   result: ref   lifted-from: c50
+clone c51   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv51_0:ref _kv51_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb51_0 :: ref
-    Local _pb51_1 :: ref
+    Local _kv51_0 :: ref
+    Local _kv51_1 :: ref
 clone c50   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c49 :: ref

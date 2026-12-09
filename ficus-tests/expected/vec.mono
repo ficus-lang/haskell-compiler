@@ -76,7 +76,7 @@ mark author/project:Vector.sortBy   v0=any+element v1=comparable+element
 mark author/project:Vector.get   v0=any+element
 clone c24   def: author/project:Vector.ficVectorOverlay   key: ()   kind: value   init: 0   needs: 
 clone c25   def: author/project:Vector.sortIdx   key: ()   kind: function   init: 12   needs: 
--- program: 81 clones, reachable from main, dependencies first
+-- program: 80 clones, reachable from main, dependencies first
 clone c2   def: author/project:Vec.grow   key: ()   kind: function   params: i:i64 n:i64 v:ref   result: ref
   If :: ref
     Call :: enum
@@ -112,32 +112,32 @@ clone c7   def: author/project:Vec.vv@335:21   key: (v0=type elm/core:Basics.Int
         List :: ref
           Lit 2 :: i64
           Lit 3 :: i64
-clone c78   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+clone c77   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
     branch [] :: ref
       Local acc :: ref
     branch x :: i64 :: xs :: ref :: ref
       Call :: ref
-        Global c78 :: ref
+        Global c77 :: ref
         Local func :: ref
         Call :: ref
           Local func :: ref
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c81   def: elm/core:List.lambda@261:9   key: ()   outer: c79 (v0=i64)   kind: function   params: _pb81_0:i64 _pb81_1:ref   result: ref   lifted-from: c79
+clone c80   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv80_0:i64 _kv80_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb81_0 :: i64
-    Local _pb81_1 :: ref
-clone c79   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
+    Local _kv80_0 :: i64
+    Local _kv80_1 :: ref
+clone c78   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
-    Global c78 :: ref
-    Global c81 :: ref
+    Global c77 :: ref
+    Global c80 :: ref
     List :: ref
     Local list :: ref
-clone c75   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+clone c74   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
     branch [] :: ref
@@ -183,14 +183,14 @@ clone c75   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldr
                         Local ctr :: i64
                         Lit 500 :: i64
                       Call :: ref
-                        Global c78 :: ref
+                        Global c77 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c79 :: ref
+                          Global c78 :: ref
                           Local r4 :: ref
                       Call :: ref
-                        Global c75 :: ref
+                        Global c74 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: i64
@@ -211,41 +211,41 @@ clone c75   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldr
                             Local fn :: ref
                             Local d :: i64
                             Local res@200:41 :: ref
-clone c70   def: elm/core:List.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+clone c69   def: elm/core:List.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
   Call :: ref
-    Global c75 :: ref
+    Global c74 :: ref
     Local fn :: ref
     Local acc :: ref
     Lit 0 :: i64
     Local ls :: ref
-clone c71   def: elm/core:List.lambda@125:10   key: ()   outer: c43 (v0=i64; v1=ref)   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c43
+clone c70   def: elm/core:List.lambda@125:10   key: ()   outer: c42 (v0=i64; v1=ref)   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c42
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
     Call :: ref
       Local f :: ref
       Local x :: i64
     Local acc :: ref
-clone c43   def: elm/core:List.map   key: (v0=i64; v1=ref)   name: map__i64__ref   kind: function   params: f:ref xs:ref   result: ref
+clone c42   def: elm/core:List.map   key: (v0=i64; v1=ref)   name: map__i64__ref   kind: function   params: f:ref xs:ref   result: ref
   Call :: ref
+    Global c69 :: ref
     Global c70 :: ref
-    Global c71 :: ref
     List :: ref
     Local xs :: ref
-clone c44   def: author/project:Vec.lambda@98:32   key: ()   kind: function   params: i:i64   result: ref   lifted-from: c3
+clone c43   def: author/project:Vec.lambda@98:32   key: ()   kind: function   params: i:i64   result: ref   lifted-from: c3
   Call :: ref
     Kernel elm/core:Basics.append (v0=app string) :: ref
     Lit "s" :: ref
     Call :: ref
       Kernel elm/core:String.fromInt () :: ref
       Local i :: i64
-clone c72   def: elm/core:List.rangeHelp   key: ()   kind: function   params: lo:i64 hi:i64 list:ref   result: ref
+clone c71   def: elm/core:List.rangeHelp   key: ()   kind: function   params: lo:i64 hi:i64 list:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
       Local lo :: i64
       Local hi :: i64
     Call :: ref
-      Global c72 :: ref
+      Global c71 :: ref
       Local lo :: i64
       Call :: i64
         Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
@@ -256,9 +256,9 @@ clone c72   def: elm/core:List.rangeHelp   key: ()   kind: function   params: lo
         Local hi :: i64
         Local list :: ref
     Local list :: ref
-clone c45   def: elm/core:List.range   key: ()   kind: function   params: lo:i64 hi:i64   result: ref
+clone c44   def: elm/core:List.range   key: ()   kind: function   params: lo:i64 hi:i64   result: ref
   Call :: ref
-    Global c72 :: ref
+    Global c71 :: ref
     Local lo :: i64
     Local hi :: i64
     List :: ref
@@ -266,30 +266,30 @@ clone c3   def: author/project:Vec.strs   key: ()   kind: function   params: n:i
   Call :: ref
     Kernel elm/core:Vector.fromList (v0=type elm/core:String.String) :: ref
     Call :: ref
+      Global c42 :: ref
       Global c43 :: ref
-      Global c44 :: ref
       Call :: ref
-        Global c45 :: ref
+        Global c44 :: ref
         Lit 1 :: i64
         Local n :: i64
-clone c68   def: author/project:Vec.r0@320:21   key: (v0=type elm/core:Basics.Int)   name: r0@320:21__i64   kind: function   params:    result: struct(i64,ref)   lifted-from: c1
+clone c67   def: author/project:Vec.r0@320:21   key: (v0=type elm/core:Basics.Int)   name: r0@320:21__i64   kind: function   params:    result: struct(i64,ref)   lifted-from: c1
   Record k v :: struct(i64,ref)
     Lit 1 :: i64
     Call :: ref
       Global c3 :: ref
       Lit 2 :: i64
-clone c69   def: author/project:Vec.r1@323:21   key: (v0=type elm/core:Basics.Int)   name: r1@323:21__i64   kind: function   params:    result: struct(i64,ref)   lifted-from: c1
-  Let _up74 :: struct(i64,ref)
-    Local _pv68 :: struct(i64,ref)
+clone c68   def: author/project:Vec.r1@323:21   key: (v0=type elm/core:Basics.Int)   name: r1@323:21__i64   kind: function   params:    result: struct(i64,ref)   lifted-from: c1
+  Let _up73 :: struct(i64,ref)
+    Local _pv67 :: struct(i64,ref)
     Record k v :: struct(i64,ref)
       Access .k #0 :: i64
-        Local _up74 :: struct(i64,ref)
+        Local _up73 :: struct(i64,ref)
       Call :: ref
         Kernel elm/core:Vector.push (v0=type elm/core:String.String) :: ref
         Lit "more" :: ref
         Access .v #1 :: ref
-          Local _pv68 :: struct(i64,ref)
-clone c46   def: author/project:Vec.lambda@103:32   key: ()   kind: function   params: i:i64   result: struct(i64,ref,ref)   lifted-from: c4
+          Local _pv67 :: struct(i64,ref)
+clone c45   def: author/project:Vec.lambda@103:32   key: ()   kind: function   params: i:i64   result: struct(i64,ref,ref)   lifted-from: c4
   Record n name tags :: struct(i64,ref,ref)
     Local i :: i64
     Call :: ref
@@ -309,38 +309,38 @@ clone c4   def: author/project:Vec.names   key: ()   kind: function   params: n:
   Call :: ref
     Kernel elm/core:Vector.fromList (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
     Call :: ref
-      Global c43 :: ref
-      Global c46 :: ref
+      Global c42 :: ref
+      Global c45 :: ref
       Call :: ref
-        Global c45 :: ref
+        Global c44 :: ref
         Lit 1 :: i64
         Local n :: i64
-clone c76   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+clone c75   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
     branch [] :: ref
       Local acc :: ref
     branch x :: ref :: xs :: ref :: ref
       Call :: ref
-        Global c76 :: ref
+        Global c75 :: ref
         Local func :: ref
         Call :: ref
           Local func :: ref
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c80   def: elm/core:List.lambda@261:9   key: ()   outer: c77 (v0=ref)   kind: function   params: _pb80_0:ref _pb80_1:ref   result: ref   lifted-from: c77
+clone c79   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv79_0:ref _kv79_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb80_0 :: ref
-    Local _pb80_1 :: ref
-clone c77   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
+    Local _kv79_0 :: ref
+    Local _kv79_1 :: ref
+clone c76   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
-    Global c76 :: ref
-    Global c80 :: ref
+    Global c75 :: ref
+    Global c79 :: ref
     List :: ref
     Local list :: ref
-clone c73   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+clone c72   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
     branch [] :: ref
@@ -386,14 +386,14 @@ clone c73   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                         Local ctr :: i64
                         Lit 500 :: i64
                       Call :: ref
-                        Global c76 :: ref
+                        Global c75 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c77 :: ref
+                          Global c76 :: ref
                           Local r4 :: ref
                       Call :: ref
-                        Global c73 :: ref
+                        Global c72 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: i64
@@ -414,14 +414,14 @@ clone c73   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                             Local fn :: ref
                             Local d :: ref
                             Local res@200:41 :: ref
-clone c54   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+clone c53   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
   Call :: ref
-    Global c73 :: ref
+    Global c72 :: ref
     Local fn :: ref
     Local acc :: ref
     Lit 0 :: i64
     Local ls :: ref
-clone c55   def: elm/core:List.lambda@125:10   key: ()   outer: c20 (v0=ref; v1=ref)   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c20
+clone c54   def: elm/core:List.lambda@125:10   key: ()   outer: c20 (v0=ref; v1=ref)   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c20
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
     Call :: ref
@@ -430,22 +430,22 @@ clone c55   def: elm/core:List.lambda@125:10   key: ()   outer: c20 (v0=ref; v1=
     Local acc :: ref
 clone c20   def: elm/core:List.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: f:ref xs:ref   result: ref
   Call :: ref
+    Global c53 :: ref
     Global c54 :: ref
-    Global c55 :: ref
     List :: ref
     Local xs :: ref
-clone c47   def: author/project:Vec.lambda@230:14   key: ()   kind: function   params: _pb47_0:ref   result: ref   lifted-from: c5
+clone c46   def: elm/core:Vector.toList@value   key: ()   kind: function   params: _kv46_0:ref   result: ref
   Call :: ref
     Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
-    Local _pb47_0 :: ref
+    Local _kv46_0 :: ref
 clone c5   def: author/project:Vec.nested   key: ()   kind: function   params: vv:ref   result: ref
   Call :: ref
     Global c20 :: ref
-    Global c47 :: ref
+    Global c46 :: ref
     Call :: ref
       Kernel elm/core:Vector.toList (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
       Local vv :: ref
-clone c48   def: author/project:Vector.update   key: (v0=type (author/project:Vector.Vector elm/core:Basics.Int))   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
+clone c47   def: author/project:Vector.update   key: (v0=type (author/project:Vector.Vector elm/core:Basics.Int))   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.and () :: ref
@@ -472,18 +472,18 @@ clone c48   def: author/project:Vector.update   key: (v0=type (author/project:Ve
           Local x@176:13 :: ref
         Local v :: ref
     Local v :: ref
-clone c49   def: author/project:Vec.lambda@225:22   key: ()   kind: function   params: _pb49_0:ref   result: ref   lifted-from: c6
+clone c48   def: author/project:Vec.lambda@225:22   key: ()   kind: function   params: _pb48_0:ref   result: ref   lifted-from: c6
   Call :: ref
     Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
-    Local _pa49_0 :: i64
-    Local _pb49_0 :: ref
+    Local _pa48_0 :: i64
+    Local _pb48_0 :: ref
 clone c6   def: author/project:Vec.pushIn   key: ()   kind: function   params: i:i64 x:i64 vv:ref   result: ref
   Call :: ref
-    Global c48 :: ref
+    Global c47 :: ref
     Local i :: i64
-    Let _pa49_0 :: ref
+    Let _pa48_0 :: ref
       Local x :: i64
-      Global c49 :: ref
+      Global c48 :: ref
     Local vv :: ref
 clone c8   def: author/project:Vec.twice   key: ()   kind: function   params: f:ref   result: struct(ref,ref)
   Tuple :: struct(ref,ref)
@@ -499,14 +499,14 @@ clone c8   def: author/project:Vec.twice   key: ()   kind: function   params: f:
         Local f :: ref
         Lit 1 :: i64
         Lit 71 :: i64
-clone c50   def: author/project:Vec.lambda@210:5   key: ()   kind: function   params: i:i64 x:i64   result: ref   lifted-from: c9
+clone c49   def: author/project:Vec.lambda@210:5   key: ()   kind: function   params: i:i64 x:i64   result: ref   lifted-from: c9
   Call :: ref
     Kernel elm/core:Vector.set (v0=type elm/core:Basics.Int) :: ref
     Local i :: i64
     Local x :: i64
     Local v :: ref
 clone c9   def: author/project:Vec.putter   key: ()   kind: function   params: v:ref   result: ref
-  Global c50 :: ref
+  Global c49 :: ref
 clone c10   def: author/project:Vec.once   key: ()   kind: function   params: i:i64 f:ref   result: ref
   Call :: ref
     Local f :: ref
@@ -515,7 +515,7 @@ clone c10   def: author/project:Vec.once   key: ()   kind: function   params: i:
       Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
       Local i :: i64
       Lit 11 :: i64
-clone c42   def: author/project:Vec.h3@326:21   key: (v0=type elm/core:Basics.Int)   name: h3@326:21__i64   kind: function   params:    result: struct(ref,ref,i64)   lifted-from: c1
+clone c41   def: author/project:Vec.h3@326:21   key: (v0=type elm/core:Basics.Int)   name: h3@326:21__i64   kind: function   params:    result: struct(ref,ref,i64)   lifted-from: c1
   Call :: struct(ref,ref,i64)
     Kernel elm/core:Debug.log (v0=type ((elm/core:List.List elm/core:String.String), (elm/core:List.List elm/core:String.String), elm/core:Basics.Int)) :: ref
     Lit "in a record" :: ref
@@ -523,13 +523,13 @@ clone c42   def: author/project:Vec.h3@326:21   key: (v0=type elm/core:Basics.In
       Call :: ref
         Kernel elm/core:Vector.toList (v0=type elm/core:String.String) :: ref
         Access .v #1 :: ref
-          Local _pv68 :: struct(i64,ref)
+          Local _pv67 :: struct(i64,ref)
       Call :: ref
         Kernel elm/core:Vector.toList (v0=type elm/core:String.String) :: ref
         Access .v #1 :: ref
-          Local _pv69 :: struct(i64,ref)
+          Local _pv68 :: struct(i64,ref)
       Access .k #0 :: i64
-        Local _pv69 :: struct(i64,ref)
+        Local _pv68 :: struct(i64,ref)
 clone c11   def: author/project:Vec.showWrap   key: ()   kind: function   params: _p0:ref   result: struct(i64,ref)
   Case :: struct(i64,ref)
     Local _p0 :: ref
@@ -576,7 +576,7 @@ clone c12   def: author/project:Vec.wrapN   key: ()   kind: function   params: k
       Call :: ref
         Global c13 :: ref
         Local w :: ref
-clone c38   def: author/project:Vector.get   key: (v0=type elm/core:Basics.Int)   name: get__i64   kind: function   params: i:i64 v:ref   result: ref
+clone c37   def: author/project:Vector.get   key: (v0=type elm/core:Basics.Int)   name: get__i64   kind: function   params: i:i64 v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.and () :: ref
@@ -597,15 +597,15 @@ clone c38   def: author/project:Vector.get   key: (v0=type elm/core:Basics.Int) 
         Local i :: i64
         Local v :: ref
     Ctor Nothing tag 1 () :: ref
-clone c51   def: author/project:Vec.sumFrom   key: ()   kind: function   params: i:i64 acc:i64 v:ref   result: i64
+clone c50   def: author/project:Vec.sumFrom   key: ()   kind: function   params: i:i64 acc:i64 v:ref   result: i64
   Case :: i64
     Call :: ref
-      Global c38 :: ref
+      Global c37 :: ref
       Local i :: i64
       Local v :: ref
     branch Just #0 x :: i64 :: ref
       Call :: i64
-        Global c51 :: ref
+        Global c50 :: ref
         Call :: i64
           Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
           Local i :: i64
@@ -623,7 +623,7 @@ clone c14   def: author/project:Vec.sig   key: ()   kind: function   params: v:r
       Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
       Local v :: ref
     Call :: i64
-      Global c51 :: ref
+      Global c50 :: ref
       Lit 0 :: i64
       Lit 0 :: i64
       Local v :: ref
@@ -676,7 +676,7 @@ clone c16   def: author/project:Vec.table   key: ()   kind: value   params:    r
       Lit 5 :: i64
       Lit 5 :: i64
       Lit 5 :: i64
-clone c52   def: author/project:Vector.get   key: (v0=type elm/core:Basics.Bool)   name: get__t   kind: function   params: i:i64 v:ref   result: ref
+clone c51   def: author/project:Vector.get   key: (v0=type elm/core:Basics.Bool)   name: get__t   kind: function   params: i:i64 v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.and () :: ref
@@ -714,7 +714,7 @@ clone c17   def: author/project:Vec.primes   key: ()   kind: function   params: 
       Local v :: ref
       Case :: ref
         Call :: ref
-          Global c52 :: ref
+          Global c51 :: ref
           Local i :: i64
           Local v :: ref
         branch Just #0 0 :: enum :: ref
@@ -724,7 +724,7 @@ clone c17   def: author/project:Vec.primes   key: ()   kind: function   params: 
             Local acc :: ref
         branch _ :: ref
           Local acc :: ref
-clone c53   def: author/project:Vec.cull   key: ()   kind: function   params: j:i64 step:i64 limit:i64 v:ref   result: ref
+clone c52   def: author/project:Vec.cull   key: ()   kind: function   params: j:i64 step:i64 limit:i64 v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
@@ -732,7 +732,7 @@ clone c53   def: author/project:Vec.cull   key: ()   kind: function   params: j:
       Local limit :: i64
     Local v :: ref
     Call :: ref
-      Global c53 :: ref
+      Global c52 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local j :: i64
@@ -756,7 +756,7 @@ clone c18   def: author/project:Vec.sieve   key: ()   kind: function   params: p
     Local v :: ref
     Case :: ref
       Call :: ref
-        Global c52 :: ref
+        Global c51 :: ref
         Local p :: i64
         Local v :: ref
       branch Just #0 0 :: enum :: ref
@@ -768,7 +768,7 @@ clone c18   def: author/project:Vec.sieve   key: ()   kind: function   params: p
             Lit 1 :: i64
           Local limit :: i64
           Call :: ref
-            Global c53 :: ref
+            Global c52 :: ref
             Call :: i64
               Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
               Local p :: i64
@@ -802,7 +802,7 @@ clone c19   def: author/project:Vec.falses   key: ()   kind: function   params: 
         Kernel elm/core:Vector.push (v0=type elm/core:Basics.Bool) :: ref
         Lit 0 :: enum
         Local v :: ref
-clone c65   def: author/project:Vec.shape   key: ()   kind: function   params: s:ref   result: ref
+clone c64   def: author/project:Vec.shape   key: ()   kind: function   params: s:ref   result: ref
   Case :: ref
     Local s :: ref
     branch Dot #0 :: ref
@@ -829,7 +829,7 @@ clone c65   def: author/project:Vec.shape   key: ()   kind: function   params: s
             Call :: ref
               Kernel elm/core:String.fromInt () :: ref
               Local b :: i64
-clone c66   def: author/project:Vector.update   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
+clone c65   def: author/project:Vector.update   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.and () :: ref
@@ -856,7 +856,7 @@ clone c66   def: author/project:Vector.update   key: (v0=type (elm/core:Basics.I
           Local x@176:13 :: struct(i64,ref)
         Local v :: ref
     Local v :: ref
-clone c67   def: author/project:Vec.lambda@306:190   key: ()   outer: c41 (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   kind: function   params: _p0:struct(i64,ref)   result: struct(i64,ref)   lifted-from: c41
+clone c66   def: author/project:Vec.lambda@306:190   key: ()   outer: c40 (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   kind: function   params: _p0:struct(i64,ref)   result: struct(i64,ref)   lifted-from: c40
   Case :: struct(i64,ref)
     Local _p0 :: struct(i64,ref)
     branch (n :: i64, s :: ref) :: struct(i64,ref)
@@ -869,14 +869,14 @@ clone c67   def: author/project:Vec.lambda@306:190   key: ()   outer: c41 (v0=ty
           Kernel elm/core:Basics.append (v0=app string) :: ref
           Local s :: ref
           Local s :: ref
-clone c41   def: author/project:Vec.f3@305:21   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: f3@305:21__i64__i64   kind: function   params:    result: struct(ref,ref,ref)   lifted-from: c1
+clone c40   def: author/project:Vec.f3@305:21   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: f3@305:21__i64__i64   kind: function   params:    result: struct(ref,ref,ref)   lifted-from: c1
   Call :: struct(ref,ref,ref)
     Kernel elm/core:Debug.log (v0=type ((elm/core:List.List elm/core:String.String), (elm/core:List.List (elm/core:Basics.Int, elm/core:String.String)), (elm/core:List.List (elm/core:Maybe.Maybe elm/core:Basics.Int)))) :: ref
     Lit "custom type and tuples" :: ref
     Tuple :: struct(ref,ref,ref)
       Call :: ref
         Global c20 :: ref
-        Global c65 :: ref
+        Global c64 :: ref
         Call :: ref
           Kernel elm/core:Vector.toList (v0=type author/project:Vec.Shape) :: ref
           Call :: ref
@@ -897,9 +897,9 @@ clone c41   def: author/project:Vec.f3@305:21   key: (v0=type elm/core:Basics.In
       Call :: ref
         Kernel elm/core:Vector.toList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
         Call :: ref
-          Global c66 :: ref
+          Global c65 :: ref
           Lit 0 :: i64
-          Global c67 :: ref
+          Global c66 :: ref
           Call :: ref
             Kernel elm/core:Vector.fromList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
             List :: ref
@@ -983,7 +983,40 @@ clone c23   def: author/project:Vec.lambda@303:105   key: ()   kind: function   
           Local p :: struct(f64,f64,enum)
         Lit 2.0 :: f64
       Lit 1 :: enum
-clone c56   def: author/project:Vec.rev   key: (v0=type elm/core:Char.Char)   name: rev__t   kind: function   params: i:i64 j:i64 v:ref   result: ref
+clone c55   def: author/project:Vec.rev   key: (v0=type elm/core:Char.Char)   name: rev__t   kind: function   params: i:i64 j:i64 v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local j :: i64
+    Local v :: ref
+    Call :: ref
+      Global c55 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Local j :: i64
+        Lit 1 :: i64
+      Call :: ref
+        Kernel elm/core:Vector.swap (v0=type elm/core:Char.Char) :: ref
+        Local i :: i64
+        Local j :: i64
+        Local v :: ref
+clone c25   def: author/project:Vec.reverse   key: (v0=type elm/core:Char.Char)   name: reverse__t   kind: function   params: v:ref   result: ref
+  Call :: ref
+    Global c55 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Char.Char) :: ref
+        Local v :: ref
+      Lit 1 :: i64
+    Local v :: ref
+clone c56   def: author/project:Vec.rev   key: (v0=type elm/core:Basics.Int)   name: rev__i64   kind: function   params: i:i64 j:i64 v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -1001,22 +1034,22 @@ clone c56   def: author/project:Vec.rev   key: (v0=type elm/core:Char.Char)   na
         Local j :: i64
         Lit 1 :: i64
       Call :: ref
-        Kernel elm/core:Vector.swap (v0=type elm/core:Char.Char) :: ref
+        Kernel elm/core:Vector.swap (v0=type elm/core:Basics.Int) :: ref
         Local i :: i64
         Local j :: i64
         Local v :: ref
-clone c25   def: author/project:Vec.reverse   key: (v0=type elm/core:Char.Char)   name: reverse__t   kind: function   params: v:ref   result: ref
+clone c26   def: author/project:Vec.reverse   key: (v0=type elm/core:Basics.Int)   name: reverse__i64   kind: function   params: v:ref   result: ref
   Call :: ref
     Global c56 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
       Call :: i64
-        Kernel elm/core:Vector.length (v0=type elm/core:Char.Char) :: ref
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
         Local v :: ref
       Lit 1 :: i64
     Local v :: ref
-clone c57   def: author/project:Vec.rev   key: (v0=type elm/core:Basics.Int)   name: rev__i64   kind: function   params: i:i64 j:i64 v:ref   result: ref
+clone c57   def: author/project:Vec.rev   key: (v0=type elm/core:String.String)   name: rev__t   kind: function   params: i:i64 j:i64 v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -1034,46 +1067,13 @@ clone c57   def: author/project:Vec.rev   key: (v0=type elm/core:Basics.Int)   n
         Local j :: i64
         Lit 1 :: i64
       Call :: ref
-        Kernel elm/core:Vector.swap (v0=type elm/core:Basics.Int) :: ref
-        Local i :: i64
-        Local j :: i64
-        Local v :: ref
-clone c26   def: author/project:Vec.reverse   key: (v0=type elm/core:Basics.Int)   name: reverse__i64   kind: function   params: v:ref   result: ref
-  Call :: ref
-    Global c57 :: ref
-    Lit 0 :: i64
-    Call :: i64
-      Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
-      Call :: i64
-        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
-        Local v :: ref
-      Lit 1 :: i64
-    Local v :: ref
-clone c58   def: author/project:Vec.rev   key: (v0=type elm/core:String.String)   name: rev__t   kind: function   params: i:i64 j:i64 v:ref   result: ref
-  If :: ref
-    Call :: enum
-      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
-      Local i :: i64
-      Local j :: i64
-    Local v :: ref
-    Call :: ref
-      Global c58 :: ref
-      Call :: i64
-        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
-        Local i :: i64
-        Lit 1 :: i64
-      Call :: i64
-        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
-        Local j :: i64
-        Lit 1 :: i64
-      Call :: ref
         Kernel elm/core:Vector.swap (v0=type elm/core:String.String) :: ref
         Local i :: i64
         Local j :: i64
         Local v :: ref
 clone c27   def: author/project:Vec.reverse   key: (v0=type elm/core:String.String)   name: reverse__t   kind: function   params: v:ref   result: ref
   Call :: ref
-    Global c58 :: ref
+    Global c57 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
@@ -1104,7 +1104,7 @@ clone c28   def: author/project:Vec.showN   key: ()   kind: function   params: r
             Lit "," :: ref
             Access .tags #2 :: ref
               Local r :: struct(i64,ref,ref)
-clone c59   def: author/project:Vec.rev   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: rev__t   kind: function   params: i:i64 j:i64 v:ref   result: ref
+clone c58   def: author/project:Vec.rev   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: rev__t   kind: function   params: i:i64 j:i64 v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -1112,7 +1112,7 @@ clone c59   def: author/project:Vec.rev   key: (v0=type {n:elm/core:Basics.Int, 
       Local j :: i64
     Local v :: ref
     Call :: ref
-      Global c59 :: ref
+      Global c58 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local i :: i64
@@ -1128,7 +1128,7 @@ clone c59   def: author/project:Vec.rev   key: (v0=type {n:elm/core:Basics.Int, 
         Local v :: ref
 clone c29   def: author/project:Vec.reverse   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: reverse__t   kind: function   params: v:ref   result: ref
   Call :: ref
-    Global c59 :: ref
+    Global c58 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
@@ -1137,7 +1137,7 @@ clone c29   def: author/project:Vec.reverse   key: (v0=type {n:elm/core:Basics.I
         Local v :: ref
       Lit 1 :: i64
     Local v :: ref
-clone c60   def: author/project:Vector.update   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
+clone c59   def: author/project:Vector.update   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.and () :: ref
@@ -1164,8 +1164,8 @@ clone c60   def: author/project:Vector.update   key: (v0=type {n:elm/core:Basics
           Local x@176:13 :: struct(i64,ref,ref)
         Local v :: ref
     Local v :: ref
-clone c61   def: author/project:Vec.lambda@130:43   key: ()   kind: function   params: r:struct(i64,ref,ref)   result: struct(i64,ref,ref)   lifted-from: c30
-  Let _up62 :: struct(i64,ref,ref)
+clone c60   def: author/project:Vec.lambda@130:43   key: ()   kind: function   params: r:struct(i64,ref,ref)   result: struct(i64,ref,ref)   lifted-from: c30
+  Let _up61 :: struct(i64,ref,ref)
     Local r :: struct(i64,ref,ref)
     Record n name tags :: struct(i64,ref,ref)
       Call :: i64
@@ -1174,7 +1174,7 @@ clone c61   def: author/project:Vec.lambda@130:43   key: ()   kind: function   p
           Local r :: struct(i64,ref,ref)
         Lit 100 :: i64
       Access .name #1 :: ref
-        Local _up62 :: struct(i64,ref,ref)
+        Local _up61 :: struct(i64,ref,ref)
       Call :: ref
         Kernel elm/core:List.cons (v0=ref) :: ref
         Access .name #1 :: ref
@@ -1197,9 +1197,9 @@ clone c30   def: author/project:Vec.bumpAll   key: ()   kind: function   params:
         Local i :: i64
         Lit 1 :: i64
       Call :: ref
-        Global c60 :: ref
+        Global c59 :: ref
         Local i :: i64
-        Global c61 :: ref
+        Global c60 :: ref
         Local v :: ref
 clone c31   def: author/project:Vector.update   key: (v0=type elm/core:String.String)   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
   If :: ref
@@ -1233,10 +1233,10 @@ clone c32   def: author/project:Vec.lambda@270:85   key: ()   kind: function   p
     Kernel elm/core:Basics.append (v0=app string) :: ref
     Local s :: ref
     Lit "!" :: ref
-clone c33   def: author/project:Vec.lambda@270:143   key: ()   kind: function   params: _pb33_0:ref   result: ref   lifted-from: c1
+clone c33   def: elm/core:String.toUpper@value   key: ()   kind: function   params: _kv33_0:ref   result: ref
   Call :: ref
     Kernel elm/core:String.toUpper () :: ref
-    Local _pb33_0 :: ref
+    Local _kv33_0 :: ref
 clone c34   def: author/project:Vector.update   key: (v0=type elm/core:Basics.Int)   name: update__i64   kind: function   params: i:i64 f:ref v:ref   result: ref
   If :: ref
     Call :: enum
@@ -1269,15 +1269,11 @@ clone c35   def: author/project:Vec.lambda@264:82   key: ()   kind: function   p
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
     Local x :: i64
     Lit 1000 :: i64
-clone c36   def: author/project:Vec.lambda@264:155   key: ()   kind: function   params: _pb36_0:i64   result: i64   lifted-from: c1
+clone c36   def: elm/core:Basics.negate@value   key: ()   kind: function   params: _kv36_0:i64   result: i64
   Call :: i64
     Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
-    Local _pb36_0 :: i64
-clone c37   def: author/project:Vec.lambda@264:200   key: ()   kind: function   params: _pb37_0:i64   result: i64   lifted-from: c1
-  Call :: i64
-    Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
-    Local _pb37_0 :: i64
-clone c40   def: author/project:Vec.b3@257:21   key: (v0=type elm/core:Basics.Int)   name: b3@257:21__i64   kind: function   params:    result: struct(ref,ref,ref)   lifted-from: c1
+    Local _kv36_0 :: i64
+clone c39   def: author/project:Vec.b3@257:21   key: (v0=type elm/core:Basics.Int)   name: b3@257:21__i64   kind: function   params:    result: struct(ref,ref,ref)   lifted-from: c1
   Call :: struct(ref,ref,ref)
     Kernel elm/core:Debug.log (v0=type ((elm/core:List.List elm/core:Basics.Int), (elm/core:List.List elm/core:Basics.Int), (elm/core:List.List elm/core:Basics.Int))) :: ref
     Lit "set out of range" :: ref
@@ -1305,29 +1301,29 @@ clone c40   def: author/project:Vec.b3@257:21   key: (v0=type elm/core:Basics.In
           Lit 0 :: i64
           Lit 1 :: i64
           Kernel elm/core:Vector.empty (v0=type elm/core:Basics.Int) :: ref
-clone c63   def: elm/core:List.foldl   key: (v0=ref; v1=i64)   name: foldl__ref__i64   kind: function   params: func:ref acc:i64 list:ref   result: i64
+clone c62   def: elm/core:List.foldl   key: (v0=ref; v1=i64)   name: foldl__ref__i64   kind: function   params: func:ref acc:i64 list:ref   result: i64
   Case :: i64
     Local list :: ref
     branch [] :: ref
       Local acc :: i64
     branch x :: ref :: xs :: ref :: ref
       Call :: i64
-        Global c63 :: ref
+        Global c62 :: ref
         Local func :: ref
         Call :: i64
           Local func :: ref
           Local x :: ref
           Local acc :: i64
         Local xs :: ref
-clone c64   def: elm/core:List.lambda@252:10   key: ()   outer: c39 (v0=ref)   kind: function   params: _a0:ref i:i64   result: i64   lifted-from: c39
+clone c63   def: elm/core:List.lambda@252:10   key: ()   outer: c38 (v0=ref)   kind: function   params: _a0:ref i:i64   result: i64   lifted-from: c38
   Call :: i64
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
     Local i :: i64
     Lit 1 :: i64
-clone c39   def: elm/core:List.length   key: (v0=ref)   name: length__ref   kind: function   params: xs:ref   result: i64
+clone c38   def: elm/core:List.length   key: (v0=ref)   name: length__ref   kind: function   params: xs:ref   result: i64
   Call :: i64
+    Global c62 :: ref
     Global c63 :: ref
-    Global c64 :: ref
     Lit 0 :: i64
     Local xs :: ref
 clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
@@ -1355,12 +1351,12 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
           Call :: ref
             Global c3 :: ref
             Lit 5 :: i64
-          Let _pv68 :: struct(unit,ref)
+          Let _pv67 :: struct(unit,ref)
             Call :: struct(i64,ref)
-              Global c68 :: ref
-            Let _pv69 :: struct(unit,ref)
+              Global c67 :: ref
+            Let _pv68 :: struct(unit,ref)
               Call :: struct(i64,ref)
-                Global c69 :: ref
+                Global c68 :: ref
               Let n3@272:21 :: struct(unit,ref)
                 Call :: ref
                   Global c4 :: ref
@@ -1502,9 +1498,9 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                     Lit 0 :: i64
                                     Lit 4 :: i64
                                     Kernel elm/core:Vector.empty (v0=type elm/core:Basics.Int) :: ref
-                          Let _pv42 :: struct(unit,ref)
+                          Let _pv41 :: struct(unit,ref)
                             Call :: struct(ref,ref,i64)
-                              Global c42 :: ref
+                              Global c41 :: ref
                             Let h2@317:21 :: struct(unit,ref)
                               Call :: struct(ref,ref,ref)
                                 Kernel elm/core:Debug.log (v0=type ((elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)), (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)), (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))) :: ref
@@ -1566,9 +1562,9 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                           Lit 101 :: i64
                                           Kernel elm/core:Vector.empty (v0=type elm/core:Basics.Bool) :: ref
                                       List :: ref
-                                  Let _pv41 :: struct(unit,ref)
+                                  Let _pv40 :: struct(unit,ref)
                                     Call :: struct(ref,ref,ref)
-                                      Global c41 :: ref
+                                      Global c40 :: ref
                                     Let f2@302:21 :: struct(unit,ref)
                                       Call :: ref
                                         Kernel elm/core:Debug.log (v0=type (elm/core:List.List elm/core:String.String)) :: ref
@@ -1938,7 +1934,7 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                                                   Call :: ref
                                                                     Global c34 :: ref
                                                                     Lit 10 :: i64
-                                                                    Global c37 :: ref
+                                                                    Global c36 :: ref
                                                                     Local v10@239:21 :: ref
                                                             Let b4@260:21 :: struct(unit,ref)
                                                               Call :: struct(ref,ref,ref)
@@ -1947,35 +1943,35 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                                                 Tuple :: struct(ref,ref,ref)
                                                                   Tuple :: struct(ref,ref)
                                                                     Call :: ref
-                                                                      Global c38 :: ref
+                                                                      Global c37 :: ref
                                                                       Lit 0 :: i64
                                                                       Local v10@239:21 :: ref
                                                                     Call :: ref
-                                                                      Global c38 :: ref
+                                                                      Global c37 :: ref
                                                                       Lit 9 :: i64
                                                                       Local v10@239:21 :: ref
                                                                   Tuple :: struct(ref,ref)
                                                                     Call :: ref
-                                                                      Global c38 :: ref
+                                                                      Global c37 :: ref
                                                                       Lit 10 :: i64
                                                                       Local v10@239:21 :: ref
                                                                     Call :: ref
-                                                                      Global c38 :: ref
+                                                                      Global c37 :: ref
                                                                       Call :: i64
                                                                         Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
                                                                         Lit 1 :: i64
                                                                       Local v10@239:21 :: ref
                                                                   Call :: ref
-                                                                    Global c38 :: ref
+                                                                    Global c37 :: ref
                                                                     Lit 0 :: i64
                                                                     Call :: ref
                                                                       Kernel elm/core:Vector.slice (v0=type elm/core:Basics.Int) :: ref
                                                                       Lit 3 :: i64
                                                                       Lit 3 :: i64
                                                                       Local v10@239:21 :: ref
-                                                              Let _pv40 :: struct(unit,ref)
+                                                              Let _pv39 :: struct(unit,ref)
                                                                 Call :: struct(ref,ref,ref)
-                                                                  Global c40 :: ref
+                                                                  Global c39 :: ref
                                                                 Let b2@254:21 :: struct(unit,ref)
                                                                   Call :: struct(ref,ref)
                                                                     Kernel elm/core:Debug.log (v0=type ((elm/core:List.List elm/core:Basics.Int), (elm/core:List.List elm/core:Basics.Int))) :: ref
@@ -2111,119 +2107,119 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                                                                                                                   Call :: i64
                                                                                                                                     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
                                                                                                                                     Call :: i64
-                                                                                                                                      Global c39 :: ref
+                                                                                                                                      Global c38 :: ref
                                                                                                                                       List :: ref
                                                                                                                                         Local a1@242:21 :: struct(i64,i64,ref)
                                                                                                                                     Call :: i64
-                                                                                                                                      Global c39 :: ref
+                                                                                                                                      Global c38 :: ref
                                                                                                                                       List :: ref
                                                                                                                                         Local a2@245:21 :: struct(i64,i64,ref)
                                                                                                                                   Call :: i64
-                                                                                                                                    Global c39 :: ref
+                                                                                                                                    Global c38 :: ref
                                                                                                                                     List :: ref
                                                                                                                                       Local a3@248:21 :: struct(ref,ref,ref)
                                                                                                                                 Call :: i64
-                                                                                                                                  Global c39 :: ref
+                                                                                                                                  Global c38 :: ref
                                                                                                                                   List :: ref
                                                                                                                                     Local b1@251:21 :: struct(i64,i64,ref)
                                                                                                                               Call :: i64
-                                                                                                                                Global c39 :: ref
+                                                                                                                                Global c38 :: ref
                                                                                                                                 List :: ref
                                                                                                                                   Local b2@254:21 :: struct(ref,ref)
                                                                                                                             Call :: i64
-                                                                                                                              Global c39 :: ref
+                                                                                                                              Global c38 :: ref
                                                                                                                               List :: ref
-                                                                                                                                Local _pv40 :: struct(ref,ref,ref)
+                                                                                                                                Local _pv39 :: struct(ref,ref,ref)
                                                                                                                           Call :: i64
-                                                                                                                            Global c39 :: ref
+                                                                                                                            Global c38 :: ref
                                                                                                                             List :: ref
                                                                                                                               Local b4@260:21 :: struct(ref,ref,ref)
                                                                                                                         Call :: i64
-                                                                                                                          Global c39 :: ref
+                                                                                                                          Global c38 :: ref
                                                                                                                           List :: ref
                                                                                                                             Local c1@263:21 :: struct(ref,ref,ref)
                                                                                                                       Call :: i64
-                                                                                                                        Global c39 :: ref
+                                                                                                                        Global c38 :: ref
                                                                                                                         List :: ref
                                                                                                                           Local c2@269:21 :: struct(ref,ref,ref)
                                                                                                                     Call :: i64
-                                                                                                                      Global c39 :: ref
+                                                                                                                      Global c38 :: ref
                                                                                                                       List :: ref
                                                                                                                         Local c3@275:21 :: ref
                                                                                                                   Call :: i64
-                                                                                                                    Global c39 :: ref
+                                                                                                                    Global c38 :: ref
                                                                                                                     List :: ref
                                                                                                                       Local c4@278:21 :: struct(ref,ref)
                                                                                                                 Call :: i64
-                                                                                                                  Global c39 :: ref
+                                                                                                                  Global c38 :: ref
                                                                                                                   List :: ref
                                                                                                                     Local c5@281:21 :: ref
                                                                                                               Call :: i64
-                                                                                                                Global c39 :: ref
+                                                                                                                Global c38 :: ref
                                                                                                                 List :: ref
                                                                                                                   Local d1@284:21 :: struct(ref,ref,ref)
                                                                                                             Call :: i64
-                                                                                                              Global c39 :: ref
+                                                                                                              Global c38 :: ref
                                                                                                               List :: ref
                                                                                                                 Local d2@287:21 :: struct(ref,ref,ref)
                                                                                                           Call :: i64
-                                                                                                            Global c39 :: ref
+                                                                                                            Global c38 :: ref
                                                                                                             List :: ref
                                                                                                               Local d3@290:21 :: struct(ref,ref,ref)
                                                                                                         Call :: i64
-                                                                                                          Global c39 :: ref
+                                                                                                          Global c38 :: ref
                                                                                                           List :: ref
                                                                                                             Local e1@293:21 :: struct(ref,ref,ref)
                                                                                                       Call :: i64
-                                                                                                        Global c39 :: ref
+                                                                                                        Global c38 :: ref
                                                                                                         List :: ref
                                                                                                           Local e2@296:21 :: struct(ref,ref,ref)
                                                                                                     Call :: i64
-                                                                                                      Global c39 :: ref
+                                                                                                      Global c38 :: ref
                                                                                                       List :: ref
                                                                                                         Local f1@299:21 :: struct(ref,ref,ref)
                                                                                                   Call :: i64
-                                                                                                    Global c39 :: ref
+                                                                                                    Global c38 :: ref
                                                                                                     List :: ref
                                                                                                       Local f2@302:21 :: ref
                                                                                                 Call :: i64
-                                                                                                  Global c39 :: ref
+                                                                                                  Global c38 :: ref
                                                                                                   List :: ref
-                                                                                                    Local _pv41 :: struct(ref,ref,ref)
+                                                                                                    Local _pv40 :: struct(ref,ref,ref)
                                                                                               Call :: i64
-                                                                                                Global c39 :: ref
+                                                                                                Global c38 :: ref
                                                                                                 List :: ref
                                                                                                   Local g1@308:21 :: ref
                                                                                             Call :: i64
-                                                                                              Global c39 :: ref
+                                                                                              Global c38 :: ref
                                                                                               List :: ref
                                                                                                 Local h1@311:21 :: struct(ref,ref)
                                                                                           Call :: i64
-                                                                                            Global c39 :: ref
+                                                                                            Global c38 :: ref
                                                                                             List :: ref
                                                                                               Local h2@317:21 :: struct(ref,ref,ref)
                                                                                         Call :: i64
-                                                                                          Global c39 :: ref
+                                                                                          Global c38 :: ref
                                                                                           List :: ref
-                                                                                            Local _pv42 :: struct(ref,ref,i64)
+                                                                                            Local _pv41 :: struct(ref,ref,i64)
                                                                                       Call :: i64
-                                                                                        Global c39 :: ref
+                                                                                        Global c38 :: ref
                                                                                         List :: ref
                                                                                           Local i1@329:21 :: ref
                                                                                     Call :: i64
-                                                                                      Global c39 :: ref
+                                                                                      Global c38 :: ref
                                                                                       List :: ref
                                                                                         Local i2@332:21 :: struct(ref,ref)
                                                                                   Call :: i64
-                                                                                    Global c39 :: ref
+                                                                                    Global c38 :: ref
                                                                                     List :: ref
                                                                                       Local j1@338:21 :: ref
                                                                                 Call :: i64
-                                                                                  Global c39 :: ref
+                                                                                  Global c38 :: ref
                                                                                   List :: ref
                                                                                     Local j2@341:21 :: struct(ref,ref,ref)
                                                                               Call :: i64
-                                                                                Global c39 :: ref
+                                                                                Global c38 :: ref
                                                                                 List :: ref
                                                                                   Local j3@344:21 :: struct(ref,ref,enum)
                                                                             If :: struct(unit,ref)
@@ -2237,15 +2233,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                                                               Tuple :: struct(unit,ref)
                                                                                 Lit () :: unit
                                                                                 Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c82   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+clone c81   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c83   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c82   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:Vec.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
+    Global c81 :: ref
     Global c82 :: ref
-    Global c83 :: ref

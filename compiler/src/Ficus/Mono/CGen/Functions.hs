@@ -22,6 +22,7 @@ import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, fresh)
 import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
+import qualified Ficus.Mono.CGen.IfChain as IfChain
 
 
 
@@ -91,7 +92,7 @@ genRet :: Info -> MExpr -> CG ()
 genRet info e =
   case mNode e of
     MIf bs final -> genIfRet bs final
-    MCase scrut bs -> genCase info (genRet info) scrut bs
+    MCase scrut bs -> genCase info IfChain.Exits (genRet info) scrut bs
     MDup vs b -> do { dupVars vs; genRet info b }
     MDrop vs b -> do { dropVars vs; genRet info b }
     MUnpack s c bs b -> do { unpackDrops s c bs; genRet info b }
@@ -129,14 +130,9 @@ genRet info e =
     plain =
       do  v <- genExpr info e
           emit ("return " ++ v ++ ";")
-    genIfRet [] final = genRet info final
-    genIfRet ((c, b) : rest) final =
-      do  c' <- genExpr info c
-          emit ("if (" ++ condText c' ++ ") {")
-          indented (genRet info b)
-          emit "} else {"
-          indented (genIfRet rest final)
-          emit "}"
+    -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
+    genIfRet branches final =
+      IfChain.chain IfChain.Exits [ do { c' <- genExpr info c; return (condText c', genRet info b) } | (c, b) <- branches ] (genRet info final)
 
 
 -- the names of the local variables an expression reads

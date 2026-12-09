@@ -16,11 +16,11 @@ clone c18   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c26   def: elm/core:List.lambda@261:9   key: ()   outer: c19 (v0=ref)   kind: function   params: _pb26_0:ref _pb26_1:ref   result: ref   lifted-from: c19
+clone c26   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv26_0:ref _kv26_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb26_0 :: ref
-    Local _pb26_1 :: ref
+    Local _kv26_0 :: ref
+    Local _kv26_1 :: ref
 clone c19   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c18 :: ref
@@ -776,11 +776,11 @@ clone c33   def: danfishgold/base64-bytes:Decode.helper@52:13   key: (v0=ref)   
           Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
           Local remaining :: i64
           Lit 3 :: i64
-clone c53   def: author/project:FicOverlayBytes.lambda@143:10   key: ()   kind: function   params: _pb53_0:ref _pb53_1:i64   result: struct(i64,i64)   lifted-from: c34
+clone c53   def: author/project:FicOverlayBytes.readU8@value   key: ()   kind: function   params: _kv53_0:ref _kv53_1:i64   result: struct(i64,i64)
   Call :: struct(i64,i64)
     Kernel author/project:FicOverlayBytes.readU8 () :: ref
-    Local _pb53_0 :: ref
-    Local _pb53_1 :: i64
+    Local _kv53_0 :: ref
+    Local _kv53_1 :: i64
 clone c34   def: author/project:FicOverlayBytes.unsignedInt8   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel author/project:FicOverlayBytes.wrap (v0=i64) :: ref
@@ -929,10 +929,10 @@ clone c15   def: elm/core:Maybe.map   key: (v0=ref; v1=ref)   name: map__ref__re
           Local value :: ref
     branch Nothing #1 :: ref
       Ctor Nothing tag 1 () :: ref
-clone c16   def: danfishgold/base64-bytes:Encode.lambda@10:15   key: ()   kind: function   params: _pb16_0:ref   result: ref   lifted-from: c11
+clone c16   def: elm/bytes:Bytes.Encode.encode@value   key: ()   kind: function   params: _kv16_0:ref   result: ref
   Call :: ref
     Kernel elm/bytes:Bytes.Encode.encode () :: ref
-    Local _pb16_0 :: ref
+    Local _kv16_0 :: ref
 clone c60   def: elm/bytes:Bytes.Encode.getWidth   key: ()   kind: function   params: builder:ref   result: i64
   Case :: i64
     Local builder :: ref
@@ -995,11 +995,11 @@ clone c24   def: danfishgold/base64-bytes:Encode.lambda@16:23   key: ()   kind: 
     Local _pa24_0 :: ref
     Local _pa24_1 :: ref
     Local _pb24_0 :: ref
-clone c61   def: elm/core:String.lambda@510:9   key: ()   kind: function   params: _pb61_0:u32 _pb61_1:ref   result: ref   lifted-from: c42
+clone c61   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv61_0:u32 _kv61_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=u32) :: ref
-    Local _pb61_0 :: u32
-    Local _pb61_1 :: ref
+    Local _kv61_0 :: u32
+    Local _kv61_1 :: ref
 clone c42   def: elm/core:String.toList   key: ()   kind: function   params: string:ref   result: ref
   Call :: ref
     Kernel elm/core:String.foldr (v0=ref) :: ref

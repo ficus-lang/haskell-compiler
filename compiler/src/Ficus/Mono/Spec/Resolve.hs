@@ -182,6 +182,7 @@ resolve se region e =
         (_, Just (scheme, inst)) ->
           case matchT scheme inst of
             Right s -> return (Just (scheme, s))
+            Left why | why == tooDeep -> report ("cannot compile the use of " ++ cid ++ " at " ++ regionText region ++ ": " ++ why) >> return Nothing     -- COMPAT-1
             Left why -> report ("internal: instance of " ++ cid ++ " does not match its scheme at " ++ regionText region ++ ": " ++ why) >> return Nothing
 
     schemeInst = raw >>= schemeOf ctx e

@@ -505,7 +505,7 @@ specRef se region e =
       cls <- exprClass se region e
       case ref of
         RKernel name key 0 -> return (MExpr cls (MKernel name key))
-        RKernel name key arity -> partialApp se region e arity (\as -> MCall (MExpr CRef (MKernel name key)) as) []
+        RKernel name key arity -> kernelValue se region e name key arity
         RClone c 0 True -> return (MExpr cls (MGlobal c))
         RClone c 0 False -> return (MExpr cls (MCall (MExpr CRef (MGlobal c)) []))
         RClone c _ _ -> return (MExpr CRef (MGlobal c))           -- a function used as a value: a closure (CGen)
@@ -518,6 +518,29 @@ specRef se region e =
         RRec [] -> return (MExpr cls (MRecord []))
         RRec names -> partialApp se region e (length names) (\as -> MRecord (List.sortOn (\(n, _) -> (length n, n)) (zip names as))) []
         RNone -> return unitLit
+
+
+-- | COMPAT-1: a kernel function used as a value (`negate`, `(+)`) is one top-level clone per kernel, key and classes, so
+-- that every use is the same function object and `==` on it is True by the identity test, as in Elm (one JavaScript
+-- function). It captures nothing, so it is a top-level clone, not a lambda lifted out of the clone of its first use.
+kernelValue :: SEnv -> A.Region -> Can.Expr_ -> String -> Key -> Int -> SM MExpr
+kernelValue se region e name key arity =
+  case nodeType se (Recorder.exprKey region e) >>= peelFun arity of
+    Nothing -> partialApp se region e arity (\as -> MCall (MExpr CRef (MKernel name key)) as) []
+    Just (ptys, rty) ->
+      do  pcls <- mapM (classOfTy se) ptys
+          rcls <- classOfTy se rty
+          known <- gets sKernelValues
+          case Map.lookup (name, key, pcls, rcls) known of
+            Just c -> return (MExpr CRef (MGlobal c))
+            Nothing ->
+              do  wid <- freshId
+                  let CloneId k = wid
+                  let ps = [ ("_kv" ++ show k ++ "_" ++ show i, c) | (i, c) <- zip [0 :: Int ..] pcls ]
+                  let body = MExpr rcls (MCall (MExpr CRef (MKernel name key)) [ MExpr c (MLocal p) | (p, c) <- ps ])
+                  modify' (\st -> st { sDone = Map.insert wid (MDef wid (name ++ "@value") (Key []) Function ps rcls (Just body) Nothing [] Nothing [] [] Nothing False) (sDone st)
+                                     , sKernelValues = Map.insert (name, key, pcls, rcls) wid (sKernelValues st) })
+                  return (MExpr CRef (MGlobal wid))
 
 
 -- | a lambda expression: a lifted clone of its own (its free variables are found by the code generator, as for

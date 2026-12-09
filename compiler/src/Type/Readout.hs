@@ -13,6 +13,7 @@ module Type.Readout
   , matchT
   , applyDefault
   , defaultKind
+  , tooDeep
   )
   where
 
@@ -101,9 +102,17 @@ readout recorder =
 -- NAME EVERY UNRESOLVED VARIABLE
 
 
+-- the nesting at which a type is read out as TError (a guard against a type that never ends). COMPAT-1: the result side
+-- of a function type does not count, so a function of any number of arguments reads out (Elm takes 800 and more)
 maxDepth :: Int
 maxDepth =
   400
+
+
+-- COMPAT-1: the reason given when a type nested deeper than maxDepth meets its scheme
+tooDeep :: String
+tooDeep =
+  "a type nested more than " ++ show maxDepth ++ " levels deep (not counting function results) is not supported yet"
 
 
 nameVars :: IORef Int -> Int -> Variable -> IO ()
@@ -133,7 +142,7 @@ nameVars counter depth var =
         Structure flat ->
           case flat of
             App1 _ _ args -> mapM_ go args
-            Fun1 a b -> go a >> go b
+            Fun1 a b -> go a >> nameVars counter depth b     -- COMPAT-1: the arrow chain at one depth
             EmptyRecord1 -> return ()
             Record1 fields ext -> mapM_ go fields >> go ext
             Unit1 -> return ()
@@ -216,7 +225,7 @@ toType depth var =
         Structure flat ->
           case flat of
             App1 home name args -> TCon home name <$> traverse go args
-            Fun1 a b -> TFun <$> go a <*> go b
+            Fun1 a b -> TFun <$> go a <*> toType depth b     -- COMPAT-1: the arrow chain at one depth
             EmptyRecord1 -> return (TRecord Map.empty Nothing)
             Record1 fields ext ->
               do  fs <- traverse go fields
@@ -463,6 +472,8 @@ matchT scheme inst =
                       go s1 ext (normRecord residual e2)
 
         (TRef k1, TRef k2) | k1 == k2 -> Right s
+        (TError, _) -> Left tooDeep
+        (_, TError) -> Left tooDeep
         (x, y) -> Left ("shapes differ: " ++ shape x ++ " against " ++ shape y ++ ": " ++ describe x ++ " against " ++ describe y)
 
     -- an alias with this head somewhere in the chain of aliases of a type

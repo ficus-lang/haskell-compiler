@@ -42,6 +42,7 @@ import Ficus.Mono.CGen.Pattern (compilePat)
 import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
+import qualified Ficus.Mono.CGen.IfChain as IfChain
 import Ficus.Mono.CGen.Helpers (showStmt)
 
 
@@ -121,7 +122,7 @@ genExpr info e =
     MCase scrut bs ->
       do  t <- fresh "t"
           emit (classType (mRep e) ++ " " ++ t ++ ";")
-          genCase info (\b -> genExpr info b >>= \v -> emit (t ++ " = " ++ v ++ ";")) scrut bs
+          genCase info IfChain.Joins (\b -> genExpr info b >>= \v -> emit (t ++ " = " ++ v ++ ";")) scrut bs
           return t
     MAccess r _ i ->
       case mRep r of
@@ -151,16 +152,10 @@ genExpr info e =
           return ("(" ++ classType (mRep e) ++ "){ " ++ (if null vals then "0" else List.intercalate ", " vals) ++ " }")
     _ -> failWith "this expression form is not supported by the C generator yet"
   where
-    ifChain t [] final =
-      do  v <- genExpr info final
-          emit (t ++ " = " ++ v ++ ";")
-    ifChain t ((c, b) : rest) final =
-      do  c' <- genExpr info c
-          emit ("if (" ++ condText c' ++ ") {")
-          indented (genExpr info b >>= \v -> emit (t ++ " = " ++ v ++ ";"))
-          emit "} else {"
-          indented (ifChain t rest final)
-          emit "}"
+    -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
+    ifChain t branches final =
+      IfChain.chain IfChain.Joins [ do { c' <- genExpr info c; return (condText c', assign t b) } | (c, b) <- branches ] (assign t final)
+    assign t x = genExpr info x >>= \v -> emit (t ++ " = " ++ v ++ ";")
 
 
 -- a call of a value that is not a known clone: the function is evaluated first, then the arguments in order
@@ -206,8 +201,8 @@ atoms info args = atomsTo info [ (a, mRep a) | a <- args ]
 
 -- a case: the scrutinee goes to a temporary, the branches are tried in order, each pattern gives
 -- a condition and the variables it binds
-genCase :: Info -> (MExpr -> CG ()) -> MExpr -> [(MPat, MExpr)] -> CG ()
-genCase info finish scrut branches =
+genCase :: Info -> IfChain.Ends -> (MExpr -> CG ()) -> MExpr -> [(MPat, MExpr)] -> CG ()
+genCase info ends finish scrut branches =
   do  v <- genExpr info scrut
       s <- fresh "s"
       emit (classType (mRep scrut) ++ " " ++ s ++ " = " ++ v ++ ";")
@@ -225,18 +220,16 @@ genCase info finish scrut branches =
                          do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
                              emit ("(void)" ++ localName n ++ ";")
                        finish body )
+    -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
     go _ [] = emit "FIC_UNREACHABLE();"
-    go s ((pat, body) : rest) =
+    go s branches' = IfChain.chain ends (map (branch s) branches') (emit "FIC_UNREACHABLE();")
+    branch s (pat, body) =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
-          emit ("if (" ++ (if null conds then "1" else List.intercalate " && " conds) ++ ") {")
-          indented $
-            do  forM_ binds $ \(n, c, path) ->
-                  do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
-                      emit ("(void)" ++ localName n ++ ";")
-                finish body
-          emit "} else {"
-          indented (go s rest)
-          emit "}"
+          return ( if null conds then "1" else List.intercalate " && " conds
+                 , do  forM_ binds $ \(n, c, path) ->
+                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ localName n ++ ";")
+                       finish body )
 
 
 -- the primitives of Elm.Kernel.JsArray (runtime/fic_jsarray.h): the elements are words of the key's class (a struct is boxed

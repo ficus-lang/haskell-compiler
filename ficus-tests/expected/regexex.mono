@@ -118,11 +118,11 @@ clone c79   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c80   def: elm/core:List.lambda@261:9   key: ()   outer: c73 (v0=ref)   kind: function   params: _pb80_0:ref _pb80_1:ref   result: ref   lifted-from: c73
+clone c80   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv80_0:ref _kv80_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb80_0 :: ref
-    Local _pb80_1 :: ref
+    Local _kv80_0 :: ref
+    Local _kv80_1 :: ref
 clone c73   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c79 :: ref

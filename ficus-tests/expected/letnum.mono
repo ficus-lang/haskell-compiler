@@ -62,11 +62,11 @@ clone c21   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64_
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c23   def: elm/core:List.lambda@261:9   key: ()   outer: c22 (v0=i64)   kind: function   params: _pb23_0:i64 _pb23_1:ref   result: ref   lifted-from: c22
+clone c23   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv23_0:i64 _kv23_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb23_0 :: i64
-    Local _pb23_1 :: ref
+    Local _kv23_0 :: i64
+    Local _kv23_1 :: ref
 clone c22   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c21 :: ref

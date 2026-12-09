@@ -256,11 +256,11 @@ clone c5   def: author/project:Reuse.dictRound   key: ()   kind: function   para
         Local d :: ref
 clone c6   def: elm/core:Dict.empty   key: (v0=i64; v1=i64)   name: empty__i64__i64   kind: value   params:    result: ref
   Ctor RBEmpty_elm_builtin tag 1 () :: ref
-clone c56   def: elm/core:List.lambda@261:9   key: ()   outer: c53 (v0=i64)   kind: function   params: _pb56_0:i64 _pb56_1:ref   result: ref   lifted-from: c53
+clone c56   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv56_0:i64 _kv56_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb56_0 :: i64
-    Local _pb56_1 :: ref
+    Local _kv56_0 :: i64
+    Local _kv56_1 :: ref
 clone c53   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c3 :: ref
@@ -519,11 +519,11 @@ clone c54   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c57   def: elm/core:List.lambda@261:9   key: ()   outer: c55 (v0=ref)   kind: function   params: _pb57_0:ref _pb57_1:ref   result: ref   lifted-from: c55
+clone c57   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv57_0:ref _kv57_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb57_0 :: ref
-    Local _pb57_1 :: ref
+    Local _kv57_0 :: ref
+    Local _kv57_1 :: ref
 clone c55   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c54 :: ref

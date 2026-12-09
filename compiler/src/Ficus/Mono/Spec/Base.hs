@@ -130,6 +130,7 @@ data S =
     , sDerived :: Set.Set (String, MType)         -- (A4b) the exact types whose derived `compare`/`hash` the C helpers generate
     , sWalked :: Set.Set (String, MType)          -- (A4b, A3b review A3) the (member, type) whose parts were walked once
     , sDerivedPath :: [MType]                     -- (A4bf, review M1) the nested `derivedAt` calls, innermost first (the bound)
+    , sKernelValues :: Map.Map (String, Key, [Class], Class) CloneId   -- (COMPAT-1) the one wrapper of a kernel function used as a value
     }
 
 

@@ -38,11 +38,11 @@ clone c33   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c38   def: elm/core:List.lambda@261:9   key: ()   outer: c34 (v0=ref)   kind: function   params: _pb38_0:ref _pb38_1:ref   result: ref   lifted-from: c34
+clone c38   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv38_0:ref _kv38_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb38_0 :: ref
-    Local _pb38_1 :: ref
+    Local _kv38_0 :: ref
+    Local _kv38_1 :: ref
 clone c34   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c33 :: ref
@@ -292,11 +292,11 @@ clone c39   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64_
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c42   def: elm/core:List.lambda@261:9   key: ()   outer: c40 (v0=i64)   kind: function   params: _pb42_0:i64 _pb42_1:ref   result: ref   lifted-from: c40
+clone c42   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv42_0:i64 _kv42_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb42_0 :: i64
-    Local _pb42_1 :: ref
+    Local _kv42_0 :: i64
+    Local _kv42_1 :: ref
 clone c40   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c39 :: ref
@@ -397,10 +397,10 @@ clone c23   def: elm/core:List.map   key: (v0=i64; v1=ref)   name: map__i64__ref
     Global c31 :: ref
     List :: ref
     Local xs :: ref
-clone c24   def: author/project:Str2.lambda@15:38   key: ()   kind: function   params: _pb24_0:i64   result: ref   lifted-from: c16
+clone c24   def: elm/core:String.fromInt@value   key: ()   kind: function   params: _kv24_0:i64   result: ref
   Call :: ref
     Kernel elm/core:String.fromInt () :: ref
-    Local _pb24_0 :: i64
+    Local _kv24_0 :: i64
 clone c16   def: author/project:Str2.showI   key: ()   kind: function   params: xs:ref   result: ref
   Call :: ref
     Kernel elm/core:Basics.append (v0=app string) :: ref
@@ -429,11 +429,11 @@ clone c36   def: elm/core:List.foldl   key: (v0=enum; v1=ref)   name: foldl__enu
           Local x :: enum
           Local acc :: ref
         Local xs :: ref
-clone c41   def: elm/core:List.lambda@261:9   key: ()   outer: c37 (v0=enum)   kind: function   params: _pb41_0:enum _pb41_1:ref   result: ref   lifted-from: c37
+clone c41   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv41_0:enum _kv41_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=enum) :: ref
-    Local _pb41_0 :: enum
-    Local _pb41_1 :: ref
+    Local _kv41_0 :: enum
+    Local _kv41_1 :: ref
 clone c37   def: elm/core:List.reverse   key: (v0=enum)   name: reverse__enum   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c36 :: ref
