@@ -239,6 +239,13 @@ ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STAT
   but allocate per element (a struct in a struct is boxed). The "146 compiles" set was not found; `iterb_identity.py` compares 228
   (114 programs, --rc and --no-rc): identical to elmficITERA1.
 
+* **Measured (8 Dec, elmficITERB1, `nice -n 10 taskset -c 2,3`, median of 7, answers equal).** hamnthstream (d) / (a): 10^6
+  14.8 / 12.5 ms = **1.18** (load 2.6); 10^8 742 / 809 ms = **0.92** (load 9 falling to 3); (d) allocates nothing per element.
+  Chain `range 1 n |> map (*3) |> filter |> sum` at 10^8: 108 ms against the hand loop's 49 ms = **2.21, gate missed** (unfused
+  1,121 ms, so fusion is 10x). The fused loop has no closure or allocation; the gap is the generic range step per element
+  (`fromInt` of the index, the "element moved" compare, the `more` flag), not vectorization (both loops the same without it). The
+  fix is in the range itself: with ITER-c's range decision (section 7.2) an `Int` range can step the element directly.
+
 ## 8. Slice plan
 
 Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/elmficITER<x>`, gates.sh plus its targeted step, an nq
