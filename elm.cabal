@@ -1,6 +1,7 @@
 cabal-version: 3.6
 build-type: Simple
 extra-source-files:
+    compiler/src/Ficus/build-stamp.txt
     runtime/*.h
     runtime/*.c
     runtime/*.py

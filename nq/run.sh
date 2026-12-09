@@ -94,7 +94,7 @@ run_one() {   # step: build or run:FILE
   case $1 in
     # DX0: the executable is `ficus` from DX0 on, `elm` before (worktrees of either age are queued)
     build) ( cd "$WORKTREE" && $LK sh -c 'EXE=elm; grep -q "^executable ficus" elm.cabal && EXE=ficus
-             cabal -j1 build exe:$EXE --ghc-options="+RTS -M6g -RTS" && cp "$(cabal list-bin exe:$EXE)" "$1"' sh "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
+             sh ficus-tests/stamp.sh 2>/dev/null; cabal -j1 build exe:$EXE --ghc-options="+RTS -M6g -RTS" && cp "$(cabal list-bin exe:$EXE)" "$1"' sh "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
            [ $rc -eq 0 ] && BINPATH=$NQ/bin/$NAME-elm;;
     run:*) f=${1#run:}; ( cd "$WORKTREE" && $LK sh "$f" ) >> "$LOG" 2>&1; rc=$?;;
   esac
