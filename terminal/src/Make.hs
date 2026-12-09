@@ -67,6 +67,7 @@ import qualified HostReactor
 import qualified Ficus.Dist as Dist
 import qualified Native
 import qualified NativeFfi
+import qualified NativeHarden
 import qualified Reporting
 import qualified Wasm
 import qualified WebHtml
@@ -166,7 +167,7 @@ run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag)
                      (Nothing, Just (FicC cOut)) | debug -> return (Just (debugCProblem cOut))
                      -- R4b: a native .gui needs the C compiler, not the wasi-sdk
                      (Nothing, Just (Page _ _ _))
-                       | Right (Just plan) <- gui, Just _ <- GuiApp.nativeDir plan -> Native.precheck ccFlag (GuiApp._out plan)
+                       | Right (Just plan) <- gui, Just _ <- GuiApp.nativeDir plan -> fmap (GuiApp.noCompilerProblem (GuiApp._out plan)) <$> Native.precheck ccFlag (GuiApp._out plan)     -- GUI-R4f: names --target=wasm
                        | otherwise -> Wasm.precheck
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
                                                  | otherwise -> Native.precheck ccFlag exe
@@ -460,7 +461,13 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           -- FFI-a2 (FFI-D8): the "c-ffi" settings: <c>.ffi.json beside the C, the shims compiled (NativeFfi)
                                           -- R4b: a native .gui (the Page output with a gui-native directory) is compiled by the C compiler
                                           let nativeGui = guiApp >>= \(plan, json) -> fmap (\dir -> (plan, json, dir)) (GuiApp.nativeDir plan)
-                                          let compileShim exe = if wasm && Maybe.isNothing nativeGui then Wasm.compileUnit debug exe else Native.compileUnit ccFlag exe
+                                          -- GUI-R4h: a native .gui is hardened (NativeHarden: the flags the C compiler takes, on the shims too)
+                                          harden <- Task.io (maybe (return NativeHarden.none) (\_ -> NativeHarden.flags ccFlag debug (FP.takeDirectory target)) nativeGui)
+                                          Task.io (NativeHarden.note harden)
+                                          let compileShim exe
+                                                | Maybe.isJust nativeGui = \args -> Native.compileUnit ccFlag exe (NativeHarden._compile harden ++ args)
+                                                | wasm = Wasm.compileUnit debug exe
+                                                | otherwise = Native.compileUnit ccFlag exe
                                           linked <- Task.io (NativeFfi.prepare root target (fmap (compileShim . fst) maybeExe) debug)
                                           link <- either (\problem -> failWith [problem]) return linked
                                           case maybeExe of
@@ -468,7 +475,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                             Just (exe, shown) ->
                                               do  let compileExe = if wasm then Wasm.compile debug mainName else Native.compile ccFlag debug
                                                   let build = case (nativeGui, out) of
-                                                                (Just (_, _, dir), Page html _ _) -> HostReactor.compile ccFlag debug dir target (nativeApp html)
+                                                                (Just (_, _, dir), Page html _ _) -> HostReactor.compile ccFlag debug harden dir target (nativeApp html)
                                                                 _ -> compileExe target exe
                                                   compiled <- Task.io (build (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of

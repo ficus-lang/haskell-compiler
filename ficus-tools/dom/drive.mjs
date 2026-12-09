@@ -18,6 +18,7 @@
 // script.json: { "flags": any (optional), "until": ms, "sends": [[ms, "port", value], ...], "outs": ["port", ...],
 //                "events": [[ms, "type", "selector", { options }], ...] }
 // R2 #3: an event with options {"call": "focus"} calls that method of the element instead (type is only a label); "blurOnRemove".
+// GUI-R4g: "echo": [[out, in, prefix], ...] sends prefix + value on port in from inside a subscriber of port out.
 // R2: "env": { NAME: value, ... } is the environment of a WASM run (the reactor's getenv; Elm ignores it).
 // DOM-c events: at ms the first element matching selector gets the options' "set" properties (value, checked, ...), then the event
 // of class options.class (default Event; MouseEvent, KeyboardEvent, InputEvent, FocusEvent, ...) with init {bubbles: true,
@@ -162,7 +163,7 @@ if (mode === "page") {
   const opts = { node: w.document.getElementById("root") };
   if (mode.startsWith("ipc")) {                             // GUI-R5: the native page's shim over ipc_host.mjs's stand-in host
     const { ipcChannel } = await import("./ipc_host.mjs");     // R5b: ipcasync, an asynchronous host with call(); ipcpost, without
-    opts.channel = await ipcChannel(fs.readFileSync(third), { env: script.env, async: mode !== "ipc", call: mode === "ipcasync" });
+    opts.channel = await ipcChannel(fs.readFileSync(third), { env: script.env, async: mode !== "ipc", call: mode === "ipcasync", outYield: process.env.IPC_NO_OUTYIELD !== "1" });
   } else opts.wasm = fs.readFileSync(third);
   if (process.env.FIC_EVENT_TRACE) {                         // DOM-c: the listener calls, for the native replay (FIC_DOM_EVENTS)
     fs.writeFileSync(process.env.FIC_EVENT_TRACE, "");
@@ -173,6 +174,9 @@ if (mode === "page") {
   app = await init(opts);
 }
 if (app) for (const name of script.outs || []) app.ports[name].subscribe((v) => outs.push([now, name, v]));
+// GUI-R4g: "echo": [[out, in, prefix], ...]: a subscriber of out that sends prefix + value on in at once, inside the subscriber (as
+// gui-host's player; registered after the "outs" subscribers, so a value is recorded before its echo runs)
+if (app) for (const [o, i, pre] of script.echo || []) app.ports[o].subscribe((v) => app.ports[i].send(pre + v));
 snap();
 if (mode === "page") { await flush(); consoleOut(); }
 if (app) for (const [at, port, value] of script.sends || []) clock.setTimeout(() => app.ports[port].send(value), at);

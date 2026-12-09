@@ -94,6 +94,7 @@ executable ficus
         Wasm
         WasmReactor
         HostReactor
+        NativeHarden
         WebHtml
         WasmYield
         WasmYieldO9

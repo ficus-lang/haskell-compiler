@@ -14,8 +14,10 @@ node's URL resolution of the start href, pushUrl and replaceUrl references, the 
 only): ficus-tests/wasmports/w3's W3Vec echoes vectors of every kind sent with attachments; its output equals expected/RxVec.txt.
 R4d: the native results under FIC_TIME are the virtual delays (the driver ticks on them as on the reference's 0; checked in
 RxEvents). RxBudget (R5b, native only): fic_rx_budget for one call (RxEvents' long update) splits that call and no other.
+RxIds (GUI-U1, native only): RxEvents' script with fic_rx_* calls on ids never issued: ignored, counted, the same log.
 RxRestart (R4c, native only): fic_rx_start after fic_rx_stop in one process starts a fresh instance: RxEvents' script run twice
 (src/RxRestart.txt) gives the same log twice and the same FIC_STATS line (live 0) at both stops, budget off and FIC_WASM_YIELD_STEPS=1.
+GUI-R4f/R4g: order_cases.py (GuiLong, RxDue, GuiPorts against Elm's timed outputs under the driver's player, vplay).
 GUI-R4e: ffi_cases.py (C FFI in a native .gui: async extern tasks, fic_rx_holds, fic_post and fic_ffi_watch, Console refused).
 Usage: run.py --elm BIN [--elm-home DIR] [-v]. (ffi_cases.py --elm BIN runs the GUI-R4e cases alone.) Prints one line per check and `hostrx: N cases, F failed`."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile
@@ -47,7 +49,7 @@ def build(elm, home, work, name, ext=".elm", kinds=("ref", "rx")):
     unit = os.path.join(nat, name + ".mjs.reactor.c")
     rx = os.path.join(nat, name + ".rx.c")
     with open(rx, "w") as f:
-        f.write('#include "fic_host_pre.h"\n#include "fic_host.h"\n#include "%s.mjs.reactor.c"\n#include "fic_host_rx.c"\n' % name)
+        f.write('#include "fic_host_pre.h"\n#include "fic_host.h"\n#include "%s.mjs.reactor.c"\n#include "fic_host_ids.c"\n#include "fic_host_rx.c"\n' % name)
     exes = {}
     for kind, src, extra in (("ref", unit, ["-Wno-attributes", "-DRX_REF"]), ("rx", rx, ["-I" + RUNTIME])):
         if kind not in kinds:
@@ -181,6 +183,47 @@ def main():
                 failed += 1; print("FAIL RxPark: %s" % "; ".join(bad))
             else:
                 print("ok RxPark")
+        # RxIds (GUI-U1, native only): RxEvents' script with two blocks of fic_rx_* calls whose ids, tickets and tokens were never
+        # issued (or already used: tickets 1 and 2), on ports and features the program has and has not (Http, File, raf, Browser.Dom,
+        # watches): the log equals the plain run's, every bogus call reports error 0, FIC_STATS counts each ("rx: unknown ids"), no
+        # sanitizer report (the calls get invalid pointers that must not be read), live 0
+        bogus = ["send 99", "send -1", "send 2147483647", "send report", "check 99", "check report", "decode 999", "decode 0",
+                 "evsend 4294967295", "evsend 987654", "evsend 1", "drop 987654", "drop 2", "rel 2147483647", "rel 0",
+                 "glob 1234 999", "domdone 99999", "raf 77777", "cmp -5", "cmp 0", "cmp 196609", "hd 4242", "hp 31337", "fd -1",
+                 "more 5555", "ready 7777", "ready -3", "ready 0"]
+        with open(os.path.join(HERE, "src", "RxEvents.txt")) as f:
+            plain = f.read().splitlines()
+        ids_script, firsts = [], {"frame": 0, "send poke 3": 0}
+        for l in plain:
+            ids_script.append(l)
+            if l in firsts and firsts[l] == 0:
+                firsts[l] = 1
+                ids_script += ["bogus " + b for b in bogus]
+        ids_path = os.path.join(work, "RxIds.txt")
+        with open(ids_path, "w") as f:
+            f.write("\n".join(ids_script) + "\n")
+        for steps in ("", "1"):
+            cases += 1
+            name = "RxIds steps=%s" % (steps or "default")
+            if exes is None:
+                failed += 1; print("FAIL %s: %s" % (name, why)); continue
+            rc1, out1, err1 = run(exes["rx"], os.path.join(HERE, "src", "RxEvents.txt"), steps)
+            rc2, out2, err2 = run(exes["rx"], ids_path, steps)
+            bad = clean(rc2, err2)
+            ends = [l for l in out2.splitlines() if l == "end 999"]       # the bogus glob's event id, ended for the host (dom_end)
+            if len(ends) != 2 or out1.splitlines() != [l for l in out2.splitlines() if l != "end 999"]:
+                bad.append("the log differs from the plain run's (besides the 2 lines end 999: %d)" % len(ends))
+            lines = [l for l in err2.splitlines() if l.startswith("bogus ")]
+            if len(lines) != 2 * len(bogus) or any(not l.endswith(" error 0") for l in lines):
+                bad.append("bogus calls: %d of %d, with errors %s" % (len(lines), 2 * len(bogus), [l for l in lines if not l.endswith(" error 0")][:3]))
+            n1 = re.findall(r"FIC_STATS rx: unknown ids (\d+)", err1)
+            n2 = re.findall(r"FIC_STATS rx: unknown ids (\d+)", err2)
+            if len(n1) != 1 or len(n2) != 1 or int(n2[0]) != int(n1[0]) + 2 * len(bogus):
+                bad.append("unknown ids %s, plain %s, want plain + %d" % (n2, n1, 2 * len(bogus)))
+            if bad:
+                failed += 1; print("FAIL %s: %s" % (name, "; ".join(bad)))
+            else:
+                print("ok %s (%d bogus calls ignored and counted, the log as the plain run's)" % (name, 2 * len(bogus)))
         # RxRestart (R4c, native only): RxEvents' script twice in one process (start, events, stop, start again, events, stop): the
         # second run's log equals the first, both teardowns report the same FIC_STATS line with live 0, no sanitizer report
         for steps in ("", "1"):
@@ -252,6 +295,12 @@ def main():
         sys.path.insert(0, HERE)
         import ffi_cases
         for ok, line in ffi_cases.run_cases(os.path.abspath(a.elm), a.elm_home, work, sh, run, clean, CAP):
+            cases += 1
+            failed += 0 if ok else 1
+            print(line)
+        # GUI-R4f, GUI-R4g: order and timing against Elm's on the GUI host's virtual clock (order_cases.py)
+        import order_cases
+        for ok, line in order_cases.run_cases(os.path.abspath(a.elm), a.elm_home, work, run, clean, CAP, sh):
             cases += 1
             failed += 0 if ok else 1
             print(line)

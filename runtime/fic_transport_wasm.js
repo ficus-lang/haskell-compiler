@@ -61,7 +61,8 @@ async function ficProgram(options, page, ctx) {
     },
     clock_time_get(id, _precision, out) {
       const ms = id === 0 ? Date.now() : performance.now();
-      mem().setBigUint64(out, BigInt(Math.round(ms * 1e6)), true);
+      const w = Math.floor(ms);     // GUI-R4f: exact; ms * 1e6 as a double drops ns at today's epoch (1.7e18 > 2^53), and libc's truncation then read 1 ms early
+      mem().setBigUint64(out, BigInt(w) * 1000000n + BigInt(Math.round((ms - w) * 1e6)), true);
       return 0;
     },
     environ_sizes_get(countP, sizeP) {

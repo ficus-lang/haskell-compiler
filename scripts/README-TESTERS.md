@@ -47,9 +47,11 @@ With `--output`, the name decides: `x.js` and `x.html` are JavaScript (`x.html -
 a name without an extension is a native executable; `x.c` is C; `x.wasm` is a WASI command; `x.mjs` is a WebAssembly module
 with its JavaScript.
 
-`x.gui` is a desktop app: one executable that shows the WebAssembly page of a browser program in its own window
-(`ficus make src/Main.fic --output=x.gui`, `--id=NAME` to name its stored data). It needs wasi-sdk to build and
-WebKitGTK 6.0 with GTK 4.10 or later to run; see `docs/TESTERS-GUI.md`.
+`x.gui` is a desktop app: one executable that shows the page of a browser program in its own window
+(`ficus make src/Main.fic --output=x.gui`, `--id=NAME` to name its stored data). By default the program is compiled to
+native code with a C compiler and linked with the host (share/ficus/gui-native); with `--target=wasm` it is the
+WebAssembly page inside the generic host, which needs wasi-sdk to build. Either needs WebKitGTK 6.0 with GTK 4.10 or
+later to run; see `docs/TESTERS-GUI.md`.
 
 ## What Ficus adds to Elm
 

@@ -1,0 +1,2 @@
+{"until": 300, "outs": ["out"],
+ "events": [[50, "click", "#b", {"class": "MouseEvent"}], [150, "click", "#b", {"class": "MouseEvent"}]]}

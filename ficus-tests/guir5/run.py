@@ -15,7 +15,10 @@ differs" where the update's items follow the listener, the gui-host XFAILs BEDec
 Not covered here: the real host's threads, the -4 park (ipc_host answers dom_more synchronously), Vector attachments
 (GUI-d4), WASM-yield's holding (ipc_host has none: the cases with FIC_WASM_YIELD_STEPS are skipped).
 
+GUI-R4f/R4g: ficus-tests/guir5/order.py (hostrx/order: GuiLong, RxDue, GuiPorts, RxTiming against Elm's run; --only order).
 GUI-R5c: ficus-tests/guir5/r5c.py (elm/file's handle drop after ficusChannel.settled(); --only R5c for those alone).
+GUI-R4f2: ficus-tests/guir5/ipc_yield.py (the IPC page answers the host's "y" with call(["cont"]); --only ipcyield); order.py
+  also runs RxTiming (the listener's return, drive.mjs's "event" record, against the port outputs).
   python3 ficus-tests/guir5/run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B]
 """
 import argparse, concurrent.futures, json, os, shutil, subprocess, sys, tempfile
@@ -123,11 +126,27 @@ def main():
                 print(line, flush=True)
                 failed += 0 if ok else 1
                 ran += 0 if line.startswith("skip") else 1
+        # GUI-R4f, GUI-R4g: order and timing against Elm's (ficus-tests/guir5/order.py; --only order for those alone)
+        if not a.only or "order" in a.only.split(","):
+            sys.path.insert(0, HERE)
+            import order
+            for ok, line in order.run_cases(elm, homes[0], work, REPO, sh, CAP):
+                print(line, flush=True)
+                failed += 0 if ok else 1
+                ran += 1
         # GUI-R5c: elm/file's handle drop after ficusChannel.settled() (ficus-tests/guir5/r5c.py)
         if not a.only or "R5c" in a.only.split(","):
             sys.path.insert(0, HERE)
             import r5c
             for ok, line in r5c.run_cases(elm, homes[0], work, REPO, sh, CAP):
+                print(line, flush=True)
+                failed += 0 if ok else 1
+                ran += 1
+        # GUI-R4f2: the IPC page answers the host's "y" with call(["cont"]) (ficus-tests/guir5/ipc_yield.py; --only ipcyield)
+        if not a.only or "ipcyield" in a.only.split(","):
+            sys.path.insert(0, HERE)
+            import ipc_yield
+            for ok, line in ipc_yield.run_cases(REPO, sh):
                 print(line, flush=True)
                 failed += 0 if ok else 1
                 ran += 1

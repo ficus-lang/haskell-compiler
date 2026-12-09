@@ -47,7 +47,7 @@
 //   ["port", id, "json"]               fic_rx_send (no attachments: a Vector goes as an array of its numbers)
 //   ["cmp", token, ok, "text"]         fic_rx_complete            ["hd", token, "base64"]  fic_rx_http_done
 //   ["hp", token, "text"]              fic_rx_http_progress       ["fd", token, "base64"]  fic_rx_file_done
-//   ["stop"]                           fic_rx_stop
+//   ["stop"]                           fic_rx_stop                ["cont"]  fic_rx_continue after "y" (GUI-R4f2)
 // The synchronous decode is fic_rx_event_decode (then fic_rx_event_misses when it gives -1); its chains are always [], since the
 // listener walks its eventNode chain only after the decode: a result r > 0 (ticket << 3 | 1, | 2 stopPropagation, | 4
 // preventDefault: FIC_RX_EV_*) leaves the message waiting under the ticket r >> 3 until the page's "send" (sync = r & 2) or "drop".
@@ -60,6 +60,7 @@
 //   ["o", port, "json"] port_out   ["hs", "kind", "req", token] host_start   ["hc", token] host_cancel
 //   ["h", "base64", token] http_start   ["fh", file] file_hold   ["fx", file] file_release   ["fr", op, file, token] file_read
 //   ["fs", multiple, "accept", token] file_select   ["fw", "what", "base64"] file_download
+//   ["y"]  the host's: the call ended at fic_rx_out_yield after the "o" before it (R4g); the page answers with call(["cont"])
 // nav_href and host_zone are answered natively (R6; the program's tm_gmtoff); stdout and stderr are the program's own.
 // The program's kind is needed before start (the root it takes over): options.kind, else ficusChannel.kind; the "i" item must agree.
 
@@ -111,6 +112,7 @@ async function ficProgram(options, page, ctx) {
       case "fr": page.fileRead(it[1], it[2], it[3]); break;
       case "fs": page.fileSelect(it[1], it[2], it[3]); break;
       case "fw": page.fileDownload(it[1], ficUnB64(it[2])); break;
+      case "y": call("cont"); break;      // GUI-R4f2: the host's fic_rx_out_yield: the port's subscriber has run (its sends went)
       default: ctx.warn("an unknown item from the program: " + JSON.stringify(it[0]));
     }
   };

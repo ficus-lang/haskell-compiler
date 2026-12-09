@@ -225,6 +225,21 @@ static void fic_rx_unpark(void) {
 #endif
 
 /* the drain's check before every step (WasmYield's `fic_wasm_yield_go()`) */
+/* GUI-R4g: fic_rx_out_yield (inside the port_out hook) ends the call at the next yield check, right after that port's delivery
+   (fic_wy_spent: -3 when work is left), and opens the nested window: the host's fic_rx_send calls before any other call that runs
+   the program run as Elm's send from inside a subscriber (fic_rx_nested_send) */
+static int fic_rx_in_out;              /* inside the port_out hook */
+static int fic_rx_nest;                /* the nested window is open */
+void fic_rx_out_yield(void) {
+#ifdef FIC_SCHED_H
+  if (fic_rx_in_out == 0) return;      /* only from inside the port_out hook */
+  fic_wy_spent = 1;
+  fic_wy_hold_timers = 1;              /* GUI-R4f2: no other timer before the subscriber's sends (GuiPorts outs[42]) */
+  fic_rx_nest = 2;                     /* opened by this call: fic_rx_done keeps it */
+#endif
+}
+static int fic_rx_nesting;             /* a nested send runs */
+
 static int fic_rx_yield_go(void) {
 #ifdef FIC_SCHED_H
   if (fic_rx_pk.on) { fic_wy_stopped = 1; return 0; }
@@ -315,7 +330,9 @@ static void fic_wasm_out(void *env, fic_hv v) {
     free(s.f);
   }
   fflush(stdout);                                        /* Debug.log text before the port message */
+  fic_rx_in_out++;
   FIC_RX_HOOK(port_out, (fic_rx_k.h, (int)(intptr_t)env, j, n, a, na));
+  fic_rx_in_out--;
   free(a); free(j); free(t.a);
 }
 #endif
@@ -463,8 +480,27 @@ void fic_rx_budget(double ms) {
 /* ---- the exports ---- */
 
 /* the result of a call that runs the program. R4d: under FIC_TIME a delay is the virtual one, the earliest deadline - now (the
-   reactor's fic_wasm_next says 0 there: the WASM player's convention, kept for the WASM pages) */
-static double fic_rx_done(double r) {
+   reactor's fic_wasm_next says 0 there: the WASM player's convention, kept for the WASM pages). due: fic_rx_tick and fic_rx_continue */
+static double fic_rx_done_at(double r, int due) {
+#ifdef FIC_SCHED_H
+  /* GUI-R4f: under FIC_TIME, the timers already due at the clock (left by a tick whose drain stopped on its budget, or due when a
+     slice ended) run here, at the same virtual instant, as Elm's setTimeout callbacks of one instant do; so a tick's or a
+     continuation's result >= 0 is never a due timer (0 is not "answer with setTimeout(0)"). The tick has its own budget: -3 ends
+     the loop (fic_rx_continue goes on). GUI-R4f2: only in a tick or a continuation: inside an event, a send or any other call, a
+     timer due at the clock runs after the call, as Elm's runs after the listener (the result 0: tick at this instant); and not
+     after fic_rx_out_yield: the due timers wait for the subscriber's sends (-3, then fic_rx_continue runs them) */
+  if (due) {
+    while (fic_rx_nest != 2 && r >= 0 && fic_clock_virtual == 1 && !fic_rx_pk.on && fic_wasm_started && !fic_wasm_stopping
+           && fic_wasm_depth == 0 && fic_tm_len != 0 && fic_tm[0].deadline <= fic_clock_vnow)
+      r = fic_wasm_tick();
+    if (fic_rx_nest == 2 && r >= 0 && fic_clock_virtual == 1 && !fic_rx_pk.on && fic_tm_len != 0
+        && fic_tm[0].deadline <= fic_clock_vnow)
+      r = -3;
+  }
+  fic_wy_hold_timers = 0;
+#endif
+  fic_rx_nest = fic_rx_nest == 2 || (fic_rx_nest == 1 && fic_rx_nesting) ? 1 : 0;   /* GUI-R4g: any other call closes the window */
+  fic_rx_nesting = 0;
   fic_rx_sync_watches();
   fic_rx_budget_end();
   if (r == -2) return -2;
@@ -477,12 +513,29 @@ static double fic_rx_done(double r) {
 #endif
   return r;
 }
+static double fic_rx_done(double r) { return fic_rx_done_at(r, 0); }
 static int fic_rx_held(const char *what) {
   if (!fic_rx_pk.on) return 0;
   fic_rx_budget_end();
   fic_wasm_fail(FIC_E_INVALID, what);
   return 1;
 }
+/* GUI-U1: an id, ticket or token the program did not issue (runtime/fic_host_ids.c): counted, nothing else; the result of a call
+   with nothing to do */
+static double fic_rx_ignored(void) {
+  double r;
+  fic_rx_n_unknown++;
+  if (fic_rx_pk.on) return -4;                           /* no state changes: not the R4g window, the budget or the watches */
+  r = fic_wasm_next();
+#ifdef FIC_SCHED_H
+  if (r >= 0 && fic_clock_virtual == 1 && fic_tm_len != 0) {   /* R4d, as fic_rx_done */
+    r = fic_tm[0].deadline - fic_loop_now();
+    if (r < 0) r = 0;
+  }
+#endif
+  return r;
+}
+
 #define FIC_RX_HELD(name) fic_rx_held(name ": called while a decode waits for fic_rx_dom_more (-4): hold the call until then")
 
 double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int given, const char *href, size_t hn) {
@@ -502,19 +555,20 @@ double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int give
 
 double fic_rx_tick(void) {
   if (FIC_RX_HELD("fic_rx_tick")) return -2;
-  return fic_rx_done(fic_wasm_tick());
+  return fic_rx_done_at(fic_wasm_tick(), 1);
 }
 
 double fic_rx_continue(void) {
   if (fic_rx_pk.on) { fic_rx_budget_end(); return -4; }  /* an idle source that was already queued: nothing to do */
 #ifdef FIC_SCHED_H
-  return fic_rx_done(fic_wasm_continue());
+  return fic_rx_done_at(fic_wasm_continue(), 1);     /* GUI-R4f: the timers due at the clock run here (FIC_TIME) */
 #else
   return fic_rx_done(fic_wasm_next());
 #endif
 }
 
 double fic_rx_ready(int32_t id, int revents) {
+  if (!fic_rx_ids_watch(id)) return fic_rx_ignored();     /* GUI-U1 */
   if (FIC_RX_HELD("fic_rx_ready")) return -2;
 #ifdef FIC_LOOP_H
   if (!fic_wasm_enter("fic_rx_ready: the program is not running")) return -2;
@@ -586,7 +640,7 @@ static void fic_rx_reset(void) {
   /* runtime/fic_wasm_yield.h (appended to every reactor unit with the scheduler) */
   free(fic_wy_acts); fic_wy_acts = NULL; fic_wy_a0 = fic_wy_na = fic_wy_capa = 0;
   fic_wy_ready = 0; fic_wy_max = 0; fic_wy_slice = 0; fic_wy_steps = 0; fic_wy_start = 0;
-  fic_wy_spent = 0; fic_wy_stopped = 0; fic_wy_unlimited = 0; fic_wy_fx_held = 0; fic_wy_in_fx = 0;
+  fic_wy_spent = 0; fic_wy_hold_timers = 0; fic_wy_stopped = 0; fic_wy_unlimited = 0; fic_wy_fx_held = 0; fic_wy_in_fx = 0;
   fic_rx_bud_on = 0;                                     /* R5b */
 #endif
 #ifdef FIC_WH_PARKED                                     /* runtime/fic_wasm_host.h: the table is freed by fic_wasm_stop */
@@ -626,7 +680,8 @@ static void fic_rx_reset(void) {
   fic_n_dup = fic_n_drop = fic_n_free_slow = fic_n_reuse_hit = fic_n_reuse_miss = 0;
   fic_n_inplace = fic_n_copied = fic_n_pap_steal = fic_n_clo_steal = fic_n_vcopy = 0;
 #endif
-  /* this file */
+  /* this file and fic_host_ids.c */
+  fic_rx_n_unknown = 0;
   free(fic_rx_href); fic_rx_href = NULL; fic_rx_href_n = 0;
   free(fic_rx_pk.miss.p);
   memset(&fic_rx_pk, 0, sizeof fic_rx_pk);
@@ -653,6 +708,7 @@ int fic_rx_stop(void) {
     return 0;
   }
 #endif
+  fic_rx_ids_report();                                   /* GUI-U1: FIC_STATS */
   rc = fic_wasm_stop();
   fic_rx_unwatch_all();
   fic_rx_reset();                                        /* R4c: fic_rx_start may start the program again */
@@ -663,11 +719,36 @@ int fic_rx_error_code(void) { return fic_wasm_error_code(); }
 const char *fic_rx_error(void) { return fic_wasm_error(); }
 const char *fic_rx_ports(void) { return fic_wasm_ports(); }
 
+#if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
+/* GUI-R4g: a send in the nested window, as fic_wasm_send from inside an outgoing callback (E3 D12): the update runs at once, ahead of
+   the work the stop left queued (the drain is marked working, so nothing is settled or drained here); that work, and what the
+   update queued, waits for fic_rx_continue (-3), in Elm's order */
+static double fic_rx_nested_send(int port, const char *json, size_t n, void **hs, size_t nh) {
+  int rc, working = fic_sched_working;
+  size_t k;
+  if (!fic_wasm_started || port < 0 || port >= fic_nmgr || fic_mgrs[port].kind != FIC_MGR_PORT_IN) {
+    for (k = 0; k < nh; k++) fic_hv_release((fic_hv)hs[k]);
+    return fic_wasm_fail(FIC_E_NO_PORT, "fic_rx_send: no such incoming port");
+  }
+  fic_rx_nesting = 1;
+  fic_wasm_depth++;
+  fic_sched_working = 1;
+  rc = nh == 0 ? fic_port_send_json(fic_mgrs[port].name, json, n) : fic_wasm_send_vectors(port, json, n, (fic_hv *)hs, nh);
+  fic_sched_working = working;
+  fic_wasm_depth--;
+  fflush(stdout);
+  if (rc != FIC_OK) return fic_wasm_fail(rc, fic_port_error());
+  if (fic_rq_len != 0) fic_wy_stopped = 1;               /* the queued processes wait for fic_rx_continue */
+  return fic_wasm_next();
+}
+#endif
+
 double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, size_t natt) {
 #if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
   void **hs = NULL;
   size_t k;
   double r;
+  if (!fic_rx_ids_port_in(port)) return fic_rx_ignored();   /* GUI-U1: before the attachments are read */
   if (FIC_RX_HELD("fic_rx_send")) return -2;
   if (natt != 0) {
     hs = (void **)calloc(natt, sizeof *hs);
@@ -683,70 +764,85 @@ double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, 
       hs[k] = (void *)h;
     }
   }
-  r = fic_wasm_send(port, json, n, hs, natt);
+  r = fic_rx_nest ? fic_rx_nested_send(port, json, n, hs, natt) : fic_wasm_send(port, json, n, hs, natt);
   free(hs);
   return fic_rx_done(r);
 #else
-  (void)att; (void)natt;
-  return fic_rx_done(fic_wasm_send(port, json, n, NULL, 0));
+  (void)port; (void)json; (void)n; (void)att; (void)natt;
+  return fic_rx_ignored();                                    /* GUI-U1: no incoming port was issued */
 #endif
 }
 
 double fic_rx_check(int port, const char *json, size_t n) {
+  if (!fic_rx_ids_port_in(port)) { fic_rx_n_unknown++; return 0; }   /* GUI-U1: its send is ignored too */
 #if defined(FIC_PORTS_API_H) && defined(FIC_SCHED_H)
   return fic_wasm_check(port, json, n);
 #else
-  (void)port; (void)json; (void)n;
-  return fic_wasm_fail(FIC_E_NO_PORT, "fic_rx_check: the program has no incoming port");
+  (void)json; (void)n;
+  return 0;
 #endif
 }
 
 double fic_rx_complete(int32_t token, int ok, const char *p, size_t n) {
+  if (!fic_rx_ids_host(token, 0)) return fic_rx_ignored();  /* GUI-U1 */
   if (FIC_RX_HELD("fic_rx_complete")) return -2;
   return fic_rx_done(fic_wasm_complete(token, ok, p, n));
 }
 
 double fic_rx_http_done(int32_t token, const char *p, size_t n) {
+  if (!fic_rx_ids_host(token, 1)) return fic_rx_ignored();  /* GUI-U1 (also without the feature: nothing was issued) */
 #ifdef FIC_BIND_HTTP
   if (FIC_RX_HELD("fic_rx_http_done")) return -2;
   return fic_rx_done(fic_wasm_http_done(token, p, n));
 #else
-  (void)token; (void)p; (void)n;
-  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_http_done: the program has no Http requests");
+  (void)p; (void)n;
+  return fic_rx_ignored();
 #endif
 }
 
 double fic_rx_http_progress(int32_t token, const char *p, size_t n) {
+  if (!fic_rx_ids_host(token, 1)) return fic_rx_ignored();  /* GUI-U1 (also without the feature: nothing was issued) */
 #ifdef FIC_BIND_HTTP
   if (FIC_RX_HELD("fic_rx_http_progress")) return -2;
   return fic_rx_done(fic_wasm_http_progress(token, p, n));
 #else
-  (void)token; (void)p; (void)n;
-  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_http_progress: the program has no Http requests");
+  (void)p; (void)n;
+  return fic_rx_ignored();
 #endif
 }
 
 double fic_rx_file_done(int32_t token, const char *p, size_t n) {
+  if (!fic_rx_ids_host(token, 2)) return fic_rx_ignored();  /* GUI-U1 (also without the feature: nothing was issued) */
 #ifdef FIC_FILE_H
   if (FIC_RX_HELD("fic_rx_file_done")) return -2;
   return fic_rx_done(fic_wasm_file_done(token, p, n));
 #else
-  (void)token; (void)p; (void)n;
-  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_file_done: the program has no File reads");
+  (void)p; (void)n;
+  return fic_rx_ignored();
 #endif
 }
 
 #ifdef FIC_VDEV_FACT
 int fic_rx_dom_kind(void) { return fic_wasm_dom_kind(); }
 void fic_rx_dom_root(const uint8_t *p, size_t n) { fic_wasm_dom_root(p, n); }
-int fic_rx_event_decode(uint32_t hid, const char *json, size_t n) { return fic_wasm_event_decode(hid, json, n); }
+int fic_rx_event_decode(uint32_t hid, const char *json, size_t n) {
+  if (!fic_rx_ids_handler(hid)) { fic_rx_n_unknown++; return 0; }   /* GUI-U1: as an unknown handler always did, now counted */
+  return fic_wasm_event_decode(hid, json, n);
+}
 const char *fic_rx_event_misses(void) { return fic_wasm_event_misses(); }
 double fic_rx_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync) {
+  if (!fic_rx_ids_ticket(ticket)) return fic_rx_ignored();  /* GUI-U1: the chains are not read */
   if (FIC_RX_HELD("fic_rx_event_send")) return -2;
   return fic_rx_done(fic_wasm_event_send(ticket, chains, nc, sync));
 }
-void fic_rx_event_drop(uint32_t ticket) { fic_wasm_event_drop(ticket); }
-void fic_rx_event_release(uint32_t id) { fic_wasm_event_release(id); }
+void fic_rx_event_drop(uint32_t ticket) {
+  if (!fic_rx_ids_ticket(ticket)) { fic_rx_n_unknown++; return; }   /* GUI-U1 */
+  fic_wasm_event_drop(ticket);
+}
+void fic_rx_event_release(uint32_t id) {
+  if (!fic_rx_ids_event(id)) { fic_rx_n_unknown++; return; }        /* GUI-U1 */
+  fic_wasm_event_release(id);
+}
 double fic_rx_frame(void) {
   if (FIC_RX_HELD("fic_rx_frame")) return -2;
   return fic_rx_done(fic_wasm_frame());
@@ -763,14 +859,14 @@ double fic_rx_url_request(const char *href, size_t n) {
 #else
 int fic_rx_dom_kind(void) { return -1; }
 void fic_rx_dom_root(const uint8_t *p, size_t n) { (void)p; (void)n; }
-int fic_rx_event_decode(uint32_t hid, const char *json, size_t n) { (void)hid; (void)json; (void)n; return 0; }
+int fic_rx_event_decode(uint32_t hid, const char *json, size_t n) { (void)hid; (void)json; (void)n; fic_rx_n_unknown++; return 0; }
 const char *fic_rx_event_misses(void) { return "[]"; }
 double fic_rx_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, int sync) {
   (void)ticket; (void)chains; (void)nc; (void)sync;
-  return fic_wasm_fail(FIC_E_INVALID, "fic_rx_event_send: the program has no view");
+  return fic_rx_ignored();                                  /* GUI-U1: no ticket was issued */
 }
-void fic_rx_event_drop(uint32_t ticket) { (void)ticket; }
-void fic_rx_event_release(uint32_t id) { (void)id; }
+void fic_rx_event_drop(uint32_t ticket) { (void)ticket; fic_rx_n_unknown++; }
+void fic_rx_event_release(uint32_t id) { (void)id; fic_rx_n_unknown++; }
 double fic_rx_frame(void) { return fic_wasm_fail(FIC_E_INVALID, "fic_rx_frame: the program has no view"); }
 double fic_rx_url_change(const char *href, size_t n) {
   (void)href; (void)n;
@@ -784,21 +880,24 @@ double fic_rx_url_request(const char *href, size_t n) {
 
 #ifdef FIC_BX_TABLE_H
 double fic_rx_global_event(int32_t token, int32_t id, const char *json, size_t n) {
+  if (!fic_rx_ids_bx(token, FIC_BIND_BX_ON)) { fic_host_dom_end(id); return fic_rx_ignored(); }   /* GUI-U1: the host's id ends */
   if (FIC_RX_HELD("fic_rx_global_event")) return -2;
   return fic_rx_done(fic_wasm_global_event(token, id, json, n));
 }
 double fic_rx_dom_done(int32_t token, int ok, const char *p, size_t n) {
+  if (!fic_rx_ids_bx(token, FIC_BIND_BX_DOM)) return fic_rx_ignored();   /* GUI-U1 */
   if (FIC_RX_HELD("fic_rx_dom_done")) return -2;
   return fic_rx_done(fic_wasm_dom_done(token, ok, p, n));
 }
 double fic_rx_raf(int32_t token, double time) {
+  if (!fic_rx_ids_bx(token, FIC_BIND_BX_RAF)) return fic_rx_ignored();   /* GUI-U1 */
   if (FIC_RX_HELD("fic_rx_raf")) return -2;
   return fic_rx_done(fic_wasm_raf(token, time));
 }
 /* the grown snapshot of the parked decode's event (NULL or n 0: nothing new): the receive runs again */
 double fic_rx_dom_more(int32_t id, const char *json, size_t n) {
   int k;
-  if (!fic_rx_pk.on || id != fic_rx_pk.id) return fic_rx_done(fic_wasm_next());   /* late or unknown: ignored */
+  if (!fic_rx_pk.on || id != fic_rx_pk.id) return fic_rx_ignored();   /* late or unknown: ignored (GUI-U1: counted) */
   k = fic_bx_live_by_id(id);
   if (json != NULL && n != 0 && k >= 0 && fic_rx_pk.rounds < 64) {
     fic_ref text = fic_str_new(json, (int64_t)n), nv = fic_json_parse(text);
@@ -818,7 +917,7 @@ double fic_rx_dom_more(int32_t id, const char *json, size_t n) {
   return fic_rx_done(fic_wasm_next());
 }
 #else
-static double fic_rx_no_globals(const char *what) { return fic_wasm_fail(FIC_E_INVALID, what); }
+static double fic_rx_no_globals(const char *what) { (void)what; return fic_rx_ignored(); }   /* GUI-U1: no token was issued */
 double fic_rx_global_event(int32_t token, int32_t id, const char *json, size_t n) {
   (void)token; (void)id; (void)json; (void)n;
   return fic_rx_no_globals("fic_rx_global_event: the program has no Browser.Events listener");
@@ -833,6 +932,6 @@ double fic_rx_raf(int32_t token, double time) {
 }
 double fic_rx_dom_more(int32_t id, const char *json, size_t n) {
   (void)id; (void)json; (void)n;
-  return fic_rx_done(fic_wasm_next());
+  return fic_rx_ignored();
 }
 #endif

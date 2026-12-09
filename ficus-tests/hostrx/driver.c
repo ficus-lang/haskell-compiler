@@ -12,6 +12,12 @@
  *   vsend PORTNAME JSON | ELEM:V,V,... | ...   (native only: W3 attachments; the outgoing ones are printed with their values)
  *   globhold EVENTNAME ID JSON   (native only: a global event whose park (-4) is left unanswered)
  *   budget MS   (native only, R5b: fic_rx_budget(MS) before the next command; "rx: budget slices N" on stderr: its -3 count)
+ *   vplay   (native only, GUI-R4f: the GUI host's virtual player from now on: no tick inside a call; a result d >= 0 is the page's
+ *           setTimeout(d), at least 1 ms; -3 continued at once after the echoes; port lines get "@T" the page's clock)
+ *   vat T   (the player's timers up to T, each a fic_rx_set_now and fic_rx_tick, then the clock at T)
+ *   vto T   (GUI-R4f2: the same for the timers before T: the page's events and sends at T come before the program's timers at T)
+ *   vecho OUT IN PREFIX [stop|stopall]   ('_' in PREFIX is a space; GUI-R4g: a subscriber of OUT that sends PREFIX + the string back on IN, given to fic_rx_send after
+ *           the call (budget 4); stop: the hook calls fic_rx_out_yield; stopall (R4f2): after every port output, answered or not)
  *   hold on|off   (native only, GUI-R4e: every call from now on keeps fic_rx_holds(): no tick while it is > 0)
  *   loop hold|greedy MS   (native only, GUI-R4e: the host's main loop for at most MS ms of real time: poll the watches (fic_post's
  *               wake fd, a shim's fic_ffi_watch), fic_rx_ready on each, ticks as above; hold: no tick while fic_rx_holds() > 0, as
@@ -78,7 +84,8 @@ static uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; whil
 
 /* ---- the host calls (WASM imports in RX_REF, hooks otherwise) ---- */
 static void c_patch(const uint8_t *p, size_t n) { lg("patch %zu %08x\n", n, fnv(p, n)); }
-static void c_step(int bits) { lg("step %d\n", bits); }
+static int vframe_wanted;             /* GUI-R4f: the player's animator draws (fic_rx_frame) after a call that asked for a frame */
+static void c_step(int bits) { lg("step %d\n", bits); vframe_wanted = 1; }
 static void c_title(const char *p, size_t n) { lg("title %.*s\n", (int)n, p); }
 static void c_listen(int target, const char *name, size_t n, int32_t token) {
   if (nlisten < 32) { snprintf(listens[nlisten].name, 32, "%.*s", (int)n, name); listens[nlisten++].token = token; }
@@ -90,7 +97,31 @@ static void c_raf_cancel(int32_t token) { lg("rafcancel %d\n", (int)token); }
 static void c_call(const char *p, size_t n, int32_t token) { lg("domcall %.*s %d\n", (int)n, p, (int)token); }
 static void c_nav(int op, const char *u, size_t n) { lg("nav %d %.*s\n", op, (int)n, u); }
 static void c_end(int32_t id) { lg("end %d\n", (int)id); }
-static void c_port(int port, const char *j, size_t n, const char *atts) { lg("port %d %.*s%s\n", port, (int)n, j, atts); }
+/* GUI-R4f/R4g: the virtual player (vat, vecho): outputs carry the page's clock, echo subscribers queue a send-back */
+static int vplay_on;
+static int vev_mark;                  /* GUI-R4f2: the event's call: "@T event" after its result (the listener returns) */
+static double vnow;
+static int echo_out = -1, echo_in = -1;
+static char echo_pre[64], echo_on[64], echo_to[64];   /* resolved at the first output (fic_rx_ports is fixed at the start) */
+static char *echo_q[256];
+static int echo_n;
+static int x_port_hook_stop(void);
+static void x_port_after_out(void);
+static void result(const char *what, double r);
+static const char *port_name(int id);
+static int port_id(const char *name);
+static void c_port(int port, const char *j, size_t n, const char *atts) {
+  if (!vplay_on) { lg("port %d %.*s%s\n", port, (int)n, j, atts); return; }
+  lg("@%g port %s %.*s%s\n", vnow, port_name(port), (int)n, j, atts);
+  if (echo_on[0] != 0 && echo_out < 0) { echo_out = port_id(echo_on); echo_in = port_id(echo_to); }
+  if (port == echo_out && n >= 2 && j[0] == '"' && echo_n < 256) {   /* the page's subscriber sends prefix + value back at once */
+    char *e = (char *)malloc(n + strlen(echo_pre) + 1);
+    if (e == NULL) abort();
+    sprintf(e, "\"%s%.*s", echo_pre, (int)(n - 1), j + 1);
+    echo_q[echo_n++] = e;
+    (void)x_port_hook_stop();
+  } else x_port_after_out();      /* GUI-R4f2: the host yields after every output */
+}
 static void c_host_start(const char *k, size_t kn, const char *r, size_t rn, int32_t t) { lg("hoststart %.*s %.*s %d\n", (int)kn, k, (int)rn, r, (int)t); }
 static void c_host_cancel(int32_t t) { lg("hostcancel %d\n", (int)t); }
 
@@ -302,10 +333,57 @@ static void print_delays(void) {
   fprintf(stderr, "\n");
 }
 #endif
+#ifndef RX_REF
+/* GUI-R4f/R4g: the GUI host's handling of a result (gui-host src/rx.c settle) on the page's virtual clock: -3 the idle continuation,
+   after the queued send-backs of echo subscribers (fic_rx_send with the page's budget 4, as a ficusChannel.call item); a delay d
+   is the page's setTimeout(d) (node's rule: below 1 ms is 1 ms), whose callback ticks at vnow + d */
+static double vtarget = -1;
+static int echo_stop;
+static long vtimer_zero;               /* results 0 (a timer due at the clock) */
+#if defined(__GNUC__)
+#pragma weak fic_rx_out_yield                  /* a runtime before R4g (old binaries, for comparisons) */
+#endif
+static int x_port_hook_stop(void) { if (echo_stop && fic_rx_out_yield != NULL) fic_rx_out_yield(); return echo_stop; }
+static void x_port_after_out(void) { if (echo_stop == 2) (void)x_port_hook_stop(); }
+static double vsettle(double r) {
+  static int tr = -1;
+  if (tr < 0) tr = getenv("VPLAY_TRACE") != NULL;
+  if (vev_mark) { vev_mark = 0; lg("@%g event\n", vnow); }   /* before the continuation (-3) and the echoes: the page's sync call */
+  for (;;) {
+    if (tr) lg("v@%g r=%g nest %d\n", vnow, r, (int)echo_n);
+    if (r == -2) { result("call", r); return r; }
+    if (echo_n > 0) {
+      char *e = echo_q[0];
+      memmove(echo_q, echo_q + 1, (size_t)--echo_n * sizeof *echo_q);
+      fic_rx_budget(4);
+      call_t0 = now_ms(); r = fic_rx_send(echo_in, e, strlen(e), NULL, 0); call_time();
+      free(e);
+      continue;
+    }
+    if (r == -3) { slices++; call_t0 = now_ms(); r = fic_rx_continue(); call_time(); continue; }
+    if (vframe_wanted) {                       /* the page's animation frame: a call with the page's budget (R5b) */
+      vframe_wanted = 0;
+      fic_rx_budget(4);
+      call_t0 = now_ms(); r = fic_rx_frame(); call_time();
+      continue;
+    }
+    break;
+  }
+  if (r == 0) vtimer_zero++;
+  /* the GUI host: a new target is the page's setTimeout(r) (at least 1 ms); the same target keeps the page's timer (R4f2: 0 after
+     an event at T whose timer is due at T: the tick at T, after the event) */
+  vtarget = r < 0 ? -1 : vnow + r == vtarget ? vtarget : vnow + (r < 1 ? 1 : (double)(long)r);
+  return r;
+}
+#else
+static int x_port_hook_stop(void) { return 0; }
+static void x_port_after_out(void) { }
+#endif
 static double call_done(double r) {
 #ifndef RX_REF
   in_call = 0;
   call_time();
+  if (vplay_on) return vsettle(r);
 #endif
   r = settle(r);
   {                                            /* a timer due now (0, as the WASM shim's setTimeout 0; under FIC_TIME any timer:
@@ -346,6 +424,19 @@ static void result(const char *what, double r) {
   else lg("%s -> %g\n", what, r);
 }
 
+static const char *port_name(int id) {   /* GUI-R4f: the name of port id in fic_rx_ports' JSON */
+  static char name[64];
+  char key[32];
+  const char *p = X_PORTS(), *q;
+  size_t k = 0;
+  snprintf(key, sizeof key, "[%d,\"", id);
+  q = strstr(p, key);
+  if (q == NULL) { snprintf(name, sizeof name, "%d", id); return name; }
+  q += strlen(key);
+  while (*q && *q != '"' && k < sizeof name - 1) name[k++] = *q++;
+  name[k] = 0;
+  return name;
+}
 static int port_id(const char *name) {
   const char *p = X_PORTS(), *q;
   char key[80];
@@ -396,6 +487,10 @@ int main(int argc, char **argv) {
       r = X_DECODE(hid, j, strlen(j));
       lg("decode %u -> %d\n", hid, r);
       if (r == -1) lg("misses %s\n", X_MISSES());
+#ifndef RX_REF
+      if (vplay_on && r <= 0) lg("@%g event\n", vnow);   /* GUI-R4f2: the listener returns (drive.mjs's "event" record) */
+      vev_mark = vplay_on && r > 0;
+#endif
       if (r > 0) result("send", CALL(X_SEND_EV((uint32_t)r >> 3, NULL, 0, (r & 2) != 0)));
     } else if (strcmp(cmd, "pollnext") == 0) {
       char *j = strchr(rest, ' ');
@@ -413,6 +508,33 @@ int main(int argc, char **argv) {
       j = strchr(j, ' ') + 1; j = strchr(j, ' ') + 1;
       for (i = nlisten - 1; i >= 0; i--) if (strcmp(listens[i].name, name) == 0) { tok = listens[i].token; break; }
       result("globhold", fic_rx_global_event(tok, id, j, strlen(j)));
+    } else if (strcmp(cmd, "bogus") == 0) {    /* GUI-U1: `bogus KIND A [B]`: fic_rx_KIND with an id, ticket or token never issued; the
+                                                  pointers are invalid (a read is an ASan report or a crash) and must not be read */
+      char kind[16], a1[64]; long long b = 0; double r = 0; int k = 0;
+      const uint32_t *bad_chains = (const uint32_t *)(uintptr_t)8;
+      const fic_rx_vec *bad_att = (const fic_rx_vec *)(uintptr_t)16;
+      const char *bad_p = (const char *)(uintptr_t)24;
+      long long a;
+      if (sscanf(rest, "%15s %63s %lld", kind, a1, &b) < 2) return 2;
+      a = (a1[0] == '-' || (a1[0] >= '0' && a1[0] <= '9')) ? atoll(a1) : (long long)port_id(a1);
+      if (strcmp(kind, "send") == 0) r = fic_rx_send((int)a, bad_p, 4, bad_att, 3);
+      else if (strcmp(kind, "check") == 0) r = fic_rx_check((int)a, bad_p, 4);
+      else if (strcmp(kind, "decode") == 0) k = fic_rx_event_decode((uint32_t)a, bad_p, 4);
+      else if (strcmp(kind, "evsend") == 0) r = fic_rx_event_send((uint32_t)a, bad_chains, 3, 1);
+      else if (strcmp(kind, "drop") == 0) fic_rx_event_drop((uint32_t)a);
+      else if (strcmp(kind, "rel") == 0) fic_rx_event_release((uint32_t)a);
+      else if (strcmp(kind, "glob") == 0) r = fic_rx_global_event((int32_t)a, (int32_t)b, bad_p, 4);
+      else if (strcmp(kind, "domdone") == 0) r = fic_rx_dom_done((int32_t)a, 1, bad_p, 4);
+      else if (strcmp(kind, "raf") == 0) r = fic_rx_raf((int32_t)a, 1.0);
+      else if (strcmp(kind, "cmp") == 0) r = fic_rx_complete((int32_t)a, 1, bad_p, 4);
+      else if (strcmp(kind, "hd") == 0) r = fic_rx_http_done((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "hp") == 0) r = fic_rx_http_progress((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "fd") == 0) r = fic_rx_file_done((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "more") == 0) r = fic_rx_dom_more((int32_t)a, bad_p, 4);
+      else if (strcmp(kind, "ready") == 0) r = fic_rx_ready((int32_t)a, 1);
+      else return 2;
+      fprintf(stderr, "bogus %s %s -> %g %d error %d\n", kind, a1, r, k, fic_rx_error_code());
+      continue;
     } else if (strcmp(cmd, "vsend") == 0) {
       char name[64]; char *j = strchr(rest, ' ');
       if (j == NULL || sscanf(rest, "%63s", name) != 1) return 2;
@@ -434,7 +556,27 @@ int main(int argc, char **argv) {
       result("raf", CALL(X_RAF(tok, t)));
     } else if (strcmp(cmd, "stop") == 0) lg("stop -> %d\n", x_stop());
 #ifndef RX_REF
-    else if (strcmp(cmd, "hold") == 0) { hold_mode = strcmp(rest, "on") == 0; continue; }   /* GUI-R4e: fic_rx_holds() kept from now on */
+    else if (strcmp(cmd, "vplay") == 0) { vplay_on = 1; continue; }   /* GUI-R4f: the virtual player from now on */
+    else if (strcmp(cmd, "vecho") == 0) {      /* GUI-R4g: vecho OUT IN PREFIX [stop|stopall] (stopall: after every output, as the GUI host) */
+      char o[64], i[64], st[16] = "";
+      if (sscanf(rest, "%63s %63s %63s %15s", o, i, echo_pre, st) < 3) return 2;
+      snprintf(echo_on, sizeof echo_on, "%s", o); snprintf(echo_to, sizeof echo_to, "%s", i); echo_stop = strcmp(st, "stop") == 0 ? 1 : strcmp(st, "stopall") == 0 ? 2 : 0;
+      { char *u; for (u = echo_pre; *u; u++) if (*u == '_') *u = ' '; }   /* '_' in PREFIX is a space */
+      continue;
+    } else if (strcmp(cmd, "vat") == 0 || strcmp(cmd, "vto") == 0) {   /* GUI-R4f: the page's timers up to T, then the clock at T;
+                                                   GUI-R4f2 vto: those before T (the page's events and sends at T come first, as
+                                                   their setTimeout was set before the program's) */
+      double t = atof(rest), r; int to = cmd[1] == 't';
+      while (vtarget >= 0 && (to ? vtarget < t : vtarget <= t)) {
+        vnow = vtarget; vtarget = -1;
+        fic_rx_set_now(vnow);
+        r = CALL(fic_rx_tick());
+        if (r == -2) break;
+      }
+      vnow = t;
+      fic_rx_set_now(vnow);
+      continue;
+    } else if (strcmp(cmd, "hold") == 0) { hold_mode = strcmp(rest, "on") == 0; continue; }   /* GUI-R4e: fic_rx_holds() kept from now on */
     else if (strcmp(cmd, "loop") == 0) {       /* GUI-R4e: `loop hold|greedy MS`: the host's main loop for at most MS ms real time */
       char mode[16]; double ms, end, r = 0;
       if (sscanf(rest, "%15s %lf", mode, &ms) != 2) return 2;
@@ -471,6 +613,7 @@ int main(int argc, char **argv) {
 #ifndef RX_REF
   print_delays();
   fprintf(stderr, "rx: maxcall_ms %.1f\n", maxcall);
+  if (vplay_on) fprintf(stderr, "rx: zero delays %ld\n", vtimer_zero);
 #endif
   return 0;
 }

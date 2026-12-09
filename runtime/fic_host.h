@@ -6,10 +6,13 @@
  * Rules
  *   - Every call and every hook runs on one thread, the program thread. Strings are UTF-8 with lengths; pointers passed either way are
  *     borrowed for the call only (copy what is kept).
- *   - Hooks never call fic_rx_* (the host queues the work for after the call), with one exception: inside decode_poll the host may
- *     call fic_rx_event_decode and fic_rx_event_misses (pure: they never step the program).
+ *   - Hooks never call fic_rx_* (the host queues the work for after the call), with two exceptions: inside decode_poll the host may
+ *     call fic_rx_event_decode and fic_rx_event_misses (pure: they never step the program); inside port_out, fic_rx_out_yield (R4g).
  *   - Results of the calls that run the program (double): >= 0 the delay in ms until the next timer (call fic_rx_tick then; under
- *     FIC_TIME the virtual delay, the earliest deadline - the clock of fic_rx_set_now, R4d), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
+ *     FIC_TIME the virtual delay, the earliest deadline - the clock of fic_rx_set_now, R4d; R4f: as Elm fires every
+ *     timer due at an instant at that instant, the timers already due at the clock run inside fic_rx_tick and fic_rx_continue, so
+ *     their result is never a due timer: no 0 to answer with a setTimeout(0) of 1 virtual ms; R4f2: any other call (an event, a
+ *     send) leaves them for after it, as Elm runs them after the listener: its 0 is a tick at the same instant), -1 no timer, -2 failure (fic_rx_error_code, fic_rx_error; the program is dead), -3 the 8 ms slice
  *     was spent with work queued (call fic_rx_continue when idle), -4 a Browser.Events decoder waits for a larger snapshot: the
  *     dom_more hook was called; answer with fic_rx_dom_more and HOLD every other call that runs the program until a result other
  *     than -4 (allowed meanwhile: fic_rx_dom_more, the event decode, misses, drop and release, the read-only calls, fic_rx_stop;
@@ -20,6 +23,12 @@
  *     reply format: runtime/fic_transport_ipc.js).
  *   - Time: the program's own clocks (monotonic for timers, real time for Time.now); under FIC_TIME the host's player sets the
  *     virtual clock with fic_rx_set_now, and while fic_rx_holds() > 0 (GUI-R4e) waits for watch 0 before it ticks.
+ *   - Ids (GUI-U1): an id, ticket or token the program never issued, or already released, or out of range (a port of send and
+ *     check, a handler of event_decode, an event id of event_release, a ticket of event_send and event_drop, the token of
+ *     global_event, dom_done, raf, complete, http_done, http_progress, file_done, the watch of ready, the event of dom_more) is
+ *     ignored: the call does nothing else (also while parked, and in a program without that feature), returns what a call with
+ *     nothing to do returns (event_decode 0, check 0) and never fails the program; FIC_STATS counts them ("rx: unknown ids N" at
+ *     fic_rx_stop). runtime/fic_host_ids.c.
  *   - Watches (GUI-R4e): a program with C FFI sources or asynchronous extern tasks asks for watch 0 (fic_post's wake fd) at
  *     fic_rx_start, and its shims may watch fds of their own (fic_ffi_watch of runtime/fic_ffi.h): the watch and unwatch hooks, after
  *     the call that made them; answer each readiness with fic_rx_ready(id, revents) on the program thread. No call ever blocks.
@@ -99,7 +108,9 @@ typedef struct fic_rx_hooks {
 double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int given, const char *href, size_t hn);
                                      /* k is copied; flags: JSON (given 0: none); href: the page's location.href (R6), NULL = default */
 double fic_rx_tick(void);            /* the timers that are due */
-double fic_rx_continue(void);        /* the next slice after -3 */
+double fic_rx_continue(void);        /* the next slice after -3; R4f: when the queued work ends, the timers already due at the clock
+                                        run in the same call (a fresh slice; -3 again when it is cut), as Elm runs every timer due at
+                                        one instant in that instant (fic_rx_tick too) */
 void   fic_rx_budget(double ms);     /* R5b: the slice of the next call that runs the program (<= 0: the default 8 ms); under
                                         FIC_TIME the step count is scaled (4096 steps per 8 ms) */
 double fic_rx_ready(int32_t id, int revents);      /* a watched fd is ready (id 0: fic_post's wake fd) */
@@ -115,6 +126,13 @@ const char *fic_rx_error(void);
 const char *fic_rx_ports(void);      /* [[id, "name", "in" | "out", desc], ...] after fic_rx_start */
 double fic_rx_send(int port, const char *json, size_t n, const fic_rx_vec *att, size_t natt);
 double fic_rx_check(int port, const char *json, size_t n);   /* a held send's value decoded and dropped: 0, or -2 with its error */
+void   fic_rx_out_yield(void);       /* GUI-R4g: only inside the port_out hook (else nothing): the call ends right after this port's
+                                        delivery (-3 when work is left) and opens the nested window: every fic_rx_send before the
+                                        host's next other call runs as Elm's send from inside a port subscriber (the update at once,
+                                        ahead of the queued work, which then waits for fic_rx_continue). The host gives the page the
+                                        port value, takes its subscriber's sends, then calls fic_rx_continue. R4f2: no other timer runs
+                                        in that call (a tick yields -3 when timers are still due: the continuation runs them), so
+                                        yielding after an output nobody answers keeps Elm's order */
 double fic_rx_complete(int32_t token, int ok, const char *p, size_t n);   /* host_start's answer */
 double fic_rx_http_done(int32_t token, const char *p, size_t n);
 double fic_rx_http_progress(int32_t token, const char *p, size_t n);

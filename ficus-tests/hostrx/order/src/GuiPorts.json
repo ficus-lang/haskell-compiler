@@ -1,0 +1,1 @@
+{"until": 400, "outs": ["note", "ask"], "echo": [["ask", "reply", "echo "]], "sends": [[50, "inn", 1], [100, "inn", 2], [100, "inn", 3], [200, "inn", 9], [300, "inn", 4]]}

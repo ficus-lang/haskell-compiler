@@ -6,6 +6,7 @@ module Native
   , compileUnit
   , runCc
   , ccFlags
+  , resolve
   )
   where
 

@@ -49,7 +49,7 @@
    shim completed: a cancel must accept a finished operation); a completion after it is ignored. Debug builds end the
    program with a message on a second completion of a token, a completion of the wrong class, and a fic_port_send from the start
    call, the cancel or another thread. fic_post runs fn(env) on the program's thread at a later turn (any thread); GUI-R4e: in every program with C
-   FFI sources, and in a native .gui (`ficus make --output=X.gui --target=native`) too. */
+   FFI sources, and in a native .gui (`ficus make --output=X.gui`, native by default) too. */
 #ifndef FIC_FFI_H
 #define FIC_FFI_H
 #include <stddef.h>
