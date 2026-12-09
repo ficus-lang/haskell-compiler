@@ -1,0 +1,27 @@
+module Main exposing (main)
+
+-- ACCEPT (section 4, collect into a new vector): `Iter.toVector` of a counted range fills a vector made with the exact
+-- capacity; the fused loop (a copy of Iter.foldlHelp) pushes without a test.
+-- EXPECT Iter.foldlHelp fresh
+
+import Iter
+import Vector exposing (Vector)
+
+
+build : Int -> Vector Int
+build n =
+    Iter.toVector (Iter.map (\x -> x * x) (1 .. n))
+
+
+report : () -> ()
+report _ =
+    Debug.log "collect" ( Vector.length (build 100), Vector.get 9 (build 100) ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

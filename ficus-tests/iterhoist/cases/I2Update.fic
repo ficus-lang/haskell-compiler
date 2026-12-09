@@ -1,0 +1,34 @@
+module Main exposing (main)
+
+-- ACCEPT (section 4, update an existing vector over a range): the fused loop owns the vector (the accumulator) and ends on the
+-- range's count, so it tests the vector once at entry: a shared one is copied there, the updates are in place.
+-- EXPECT Iter.foldlHelp hoisted
+
+import Iter
+import Vector exposing (Vector)
+
+
+fill : Vector Int -> Vector Int
+fill v =
+    Iter.foldl (\i w -> Vector.set i (i * 2) w) v (Iter.until 0 (Vector.length v))
+
+
+report : () -> ()
+report _ =
+    let
+        v =
+            Vector.initialize 20 (\i -> i + 100)
+
+        w =
+            fill v
+    in
+    Debug.log "update" ( List.take 4 (Vector.toList w), List.take 4 (Vector.toList v) ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

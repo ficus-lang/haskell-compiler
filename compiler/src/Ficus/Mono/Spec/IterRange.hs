@@ -35,6 +35,8 @@ iterRangeRedirect overlayOn sizedOf cid mtype
             _ | n == "range" || n == "until"
               , TyCon iter [_, a] <- result t, iter == iterModule ++ "Iter", Just _ <- integral a ->
                   Just (iterModule ++ n ++ "Counted")
+            -- the in place map (Canonicalize.IterInPlace): `ficMapVector f v` with `f : a -> a`
+            "ficMapVector" | TyFun (TyFun a b) _ <- t, a == b -> Just (iterModule ++ "ficMapVectorInPlace")
             "ficToBits" | TyFun a _ <- t ->
               do  kind <- integral a
                   case kind of

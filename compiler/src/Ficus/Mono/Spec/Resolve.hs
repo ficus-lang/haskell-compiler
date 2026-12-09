@@ -39,7 +39,7 @@ import Ficus.Mono.Concurrent (concRedirect)
 import Ficus.Mono.Lazy (lazyRedirect)
 import Ficus.Mono.Spec.IterRange (iterRangeRedirect)
 import qualified Reporting.Annotation as A
-import Type.Dump (Ctx(..), calleeId, defIdOf, moduleChars, regionText, schemeOf)
+import Type.Dump (Ctx(..), calleeId, defIdOf, defKeyOf, moduleChars, regionText, schemeOf)
 import Type.Readout
 import qualified Type.Recorder as Recorder
 
@@ -244,7 +244,10 @@ resolve se region e =
               -- ITER-c: Iter.range/until at Int and the sized integers are counted loops (Ficus.Mono.Spec.IterRange)
               | Just k <- iterRangeRedirect (Map.member "author/project:Iter.ficIterOverlay" tops0) (Sized.sizedEnabled unionsNow) cid0
                                             (schemeInst >>= \(_, inst) -> either (const Nothing) Just
-                                                                (mtypeOf (seEnv se) (applyDefault (\n -> not (Map.member n (seEnv se))) inst))) -> foreignOrTop' k
+                                                                (mtypeOf (seEnv se) (applyDefault (\n -> not (Map.member n (seEnv se))) inst))) ->
+                  case Map.lookup k tops0 of
+                    Just src | k == "author/project:Iter.ficMapVectorInPlace" -> viaCloneOwn src k
+                    _ -> foreignOrTop' k
               | otherwise -> foreignOrTop' cid0
 
     foreignOrTop' cid =
@@ -296,6 +299,16 @@ resolve se region e =
               cb <- classOfTy se b
               modify' (\st -> st { sMapPairs = Set.insert (isCmd, boxed ca, boxed cb) (sMapPairs st) })
         _ -> return ()
+
+    -- ITER-c: a redirect whose target has a scheme of its own (`ficMapVectorInPlace : (a -> a) -> ...` for `ficMapVector : (a -> b) -> ...`
+    -- at b = a): the instance at this use is matched with the target's scheme, not with that of the name written
+    viaCloneOwn src did =
+      case (schemeInst, Map.lookup (defKeyOf (srcDef src)) (_defs (_typed (srcCtx src)))) of
+        (Just (_, inst), Just scheme) | Right s <- matchT scheme inst ->
+          do  key <- keyFor se did scheme s (\n -> Map.member n (srcOuter src))
+              c <- requestClone (CKey did (srcOwner src) key) src
+              return (RClone c (length (defArgs (srcDef src))) (null (defArgs (srcDef src)) && srcOwner src == Nothing))
+        _ -> report ("internal: no instance of " ++ did ++ " at " ++ regionText region) >> return RNone
 
     viaClone src did =
       do  ms <- subst did

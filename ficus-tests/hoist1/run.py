@@ -13,7 +13,7 @@ the same program compiled with FICUS_NO_HOIST=1 (or by --ref BIN), and so must i
 broken on purpose, Ficus.Mono.HoistCheck.hoistMutate) must each be rejected by the checker.
 Programs run under `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0` (memcap rule).
 
-  python3 ficus-tests/hoist1/run.py --elm BIN [--ref BIN] [--elm-home DIR] [--san] [--dispatch] [--only A1Fill,R2Closure]
+  python3 ficus-tests/hoist1/run.py --elm BIN [--ref BIN] [--elm-home DIR] [--san] [--dispatch] [--only A1Fill,R2Closure] [--cases DIR]
 --dispatch: FICUS_HOIST_DISPATCH=1 (the loop dispatches to its unique clone instead of copying a shared vector at entry).
 Exit status 1 when a check fails.
 """
@@ -33,13 +33,14 @@ def project(work, name, tag):
     d = os.path.join(work, name + "-" + tag)
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, "src"))
-    shutil.copy(os.path.join(HERE, "cases", name + ".fic"), os.path.join(d, "src", "Main.fic"))
+    shutil.copy(os.path.join(CASES[0], name + ".fic"), os.path.join(d, "src", "Main.fic"))
     with open(os.path.join(d, "elm.json"), "w") as fh: json.dump(ELM_JSON, fh)
     return d
 
 
 ENTRY = re.compile(r"= fic_vector_own\(|^  if \(v_\w+->rc == 1( && v_\w+->rc == 1)*\) return f\d+_", re.M)
 COPY = {}
+CASES = [os.path.join(HERE, "cases")]      # ITER-c: --cases DIR (ficus-tests/iterhoist/cases)
 
 
 def compile_c(elm, home, d, extra_env=None):
@@ -52,9 +53,10 @@ def compile_c(elm, home, d, extra_env=None):
 
 
 def functions(c, name):
-    """the bodies of the C functions of the clones of Main.<name>"""
+    """the bodies of the C functions of the clones of Main.<name> (ITER-c: or of Module.name, a function of another module)"""
     out = []
-    for m in re.finditer(r"^/\* c\d+ author/project:Main\.%s  [^\n]*\*/\n(static [^\n]*\{\n.*?^\}\n)" % re.escape(name), c, re.M | re.S):
+    qualified = name if "." in name else "Main." + name
+    for m in re.finditer(r"^/\* c\d+ author/project:%s  [^\n]*\*/\n(static [^\n]*\{\n.*?^\}\n)" % re.escape(qualified), c, re.M | re.S):
         out.append(m.group(1))
     return out
 
@@ -97,8 +99,10 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--dispatch", action="store_true")
+    ap.add_argument("--cases", default=CASES[0])
     a = ap.parse_args()
     if a.dispatch: COPY["FICUS_HOIST_DISPATCH"] = "1"
+    CASES[0] = os.path.abspath(a.cases)
     elm = os.path.abspath(a.elm)
     ref = os.path.abspath(a.ref) if a.ref else None
     work = tempfile.mkdtemp(prefix="hoist1-")
@@ -107,13 +111,13 @@ def main():
         root = HERE
         while not os.path.isdir(os.path.join(root, "elm-home-difftest")) and root != "/": root = os.path.dirname(root)
         shutil.copytree(os.path.join(root, "elm-home-difftest", "0.19.3"), os.path.join(home, "0.19.3"))
-    names = sorted(f[:-4] for f in os.listdir(os.path.join(HERE, "cases")) if f.endswith(".fic"))
+    names = sorted(f[:-4] for f in os.listdir(CASES[0]) if f.endswith(".fic"))
     if a.only: names = [n for n in names if n in a.only.split(",")]
     fails = 0; faults_total = 0
     for name in names:
-        src = open(os.path.join(HERE, "cases", name + ".fic")).read()
+        src = open(os.path.join(CASES[0], name + ".fic")).read()
         mode = "DISPATCH" if a.dispatch else "COPY"
-        expects = [(f, w) for m, f, w in re.findall(r"^-- EXPECT(?:-(COPY|DISPATCH))? (\w+) (hoisted|unique|fresh|checked)$", src, re.M)
+        expects = [(f, w) for m, f, w in re.findall(r"^-- EXPECT(?:-(COPY|DISPATCH))? ([\w.]+) (hoisted|unique|fresh|checked)$", src, re.M)
                    if m in ("", mode)]
         d = project(work, name, "new")
         rc, msg = compile_c(elm, home, d)

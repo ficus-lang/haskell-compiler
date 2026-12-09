@@ -6,7 +6,7 @@ module Iter exposing
     , toStream, fromStream
     , fromList, toList, fromArray, toArray, fromSet, toSet, fromDict, toDict
     --{VECTOR
-    , fromVector, toVector
+    , fromVector, toVector, ficMapVector, ficMapVectorInPlace
     --}VECTOR
     )
 
@@ -699,4 +699,31 @@ toVector (Iter state size step) =
                 Vector.empty
         )
         state
+
+
+{-| ITER-c: `toVector (map f (fromVector v))`. A chain of that form in a `.fic` module is written as this call
+(Canonicalize.IterInPlace); at `f : a -> a` the C build calls `ficMapVectorInPlace` instead (Ficus.Mono.Spec.IterRange).
+-}
+ficMapVector : (a -> b) -> Vector a -> Vector b
+ficMapVector f vector =
+    toVector (map f (fromVector vector))
+
+
+{-| ITER-c: `ficMapVector` when the element type does not change (the C build calls it for `ficMapVector` at `b` = `a`): each
+element is replaced in the vector, in index order. Every step updates and the loop ends on a counter, so HOIST tests the vector
+once at entry (a shared one is copied there) and the updates are in place.
+-}
+ficMapVectorInPlace : (a -> a) -> Vector a -> Vector a
+ficMapVectorInPlace f vector =
+    ficMapInPlaceHelp f 0 (Vector.length vector) vector
+
+
+ficMapInPlaceHelp : (a -> a) -> Int -> Int -> Vector a -> Vector a
+ficMapInPlaceHelp f i n vector =
+    if i >= n then
+        vector
+
+    else
+        ficMapInPlaceHelp f (i + 1) n (Vector.update i f vector)
+
 --}VECTOR

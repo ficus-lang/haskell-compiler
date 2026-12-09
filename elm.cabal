@@ -205,6 +205,7 @@ executable ficus
         Canonicalize.FicConstraintArgs
         Canonicalize.Mode
         Canonicalize.Environment
+        Canonicalize.IterInPlace
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector

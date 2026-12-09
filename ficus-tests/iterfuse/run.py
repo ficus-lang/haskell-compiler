@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import CAP, REPO, RT, SAN, WARN, WS, Run, elm_iter, node, output, project      # noqa: E402
 
-PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "FuseCollect", "NoFuse", "RangeEdges"]
+PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "FuseCollect", "NoFuse", "RangeEdges", "InPlaceMap"]
 ALLOCATING = ["FuseNested"]      # fused, but a nested state struct is a box per element (the value model)
 SIZE = "\nsize =\n    1000\n"
 
@@ -105,6 +105,10 @@ def program(a, t, env, tmp, name):
         elif kind == "dropall" and not any(l.startswith("FIC_DROP_ALL:") and " 0 bad, 0 live " in l for l in r.stderr.splitlines()):
             t.fail("%s: the FIC_DROP_ALL check: %s" % (tag, r.stderr[-300:]))
         else: t.good(tag)
+    if name == "InPlaceMap":      # ITER-c: the chains at f : a -> a are the in place loop (2 of them: doubled, fresh; logged is a -> a too)
+        n = len(re.findall(r"^/\* c\d+ \S*:Iter\.ficMapInPlaceHelp ", open(os.path.join(d, "rc.c")).read(), re.M))
+        if n == 0: t.fail("%s: no in place loop (Iter.ficMapInPlaceHelp) in the C" % name)
+        else: t.good("%s: %d clones of the in place loop" % (name, n))
     if not name.startswith("Fuse"): return
     counters = {k: stats.get(k, 0) for k in ("iter-expansions", "iter-case-reductions", "iter-inlined-once", "iter-state-params")}
     if min(counters["iter-expansions"], counters["iter-case-reductions"], counters["iter-inlined-once"]) == 0:

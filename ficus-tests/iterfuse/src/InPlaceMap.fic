@@ -1,0 +1,68 @@
+module InPlaceMap exposing (main)
+
+{-| ITER-c: the in place map (Canonicalize.IterInPlace, Iter.ficMapVectorInPlace). `toVector (map f (fromVector v))` with
+`f : a -> a`: a shared vector keeps its elements (HOIST copies it once at entry), a unique one is updated in place; `f : a -> b`
+fills a new vector; the spellings with `|>`, `<|` and calls; `Debug.log` in `f` in index order; inside a polymorphic function
+(the type is not exact there: no redirect). elm/InPlaceMap.elm is the same program over Array.
+-}
+
+import Iter exposing (Iter)
+import Vector exposing (Vector)
+
+
+size : Int
+size =
+    1000
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+total : Vector Int -> Int
+total v =
+    Vector.foldl (+) 0 v
+
+
+polyMap : (a -> a) -> Vector a -> Vector a
+polyMap f v =
+    Iter.fromVector v |> Iter.map f |> Iter.toVector
+
+
+results : Vector Int -> List ()
+results v =
+    let
+        doubled =
+            Iter.fromVector v |> Iter.map (\x -> x * 2) |> Iter.toVector
+
+        strings =
+            Iter.toVector (Iter.map String.fromInt (Iter.fromVector v))
+
+        fresh =
+            Iter.toVector <| Iter.map (\x -> x + 1) <| Iter.fromVector (Vector.initialize size (\i -> i * 3))
+
+        logged =
+            Iter.toVector (Iter.map (\x -> Debug.log "element" (x * 10)) (Iter.fromVector (Vector.initialize 3 identity)))
+    in
+    [ show "doubled" (total doubled)
+    , show "original after doubling" (total v)
+    , show "strings" ( Vector.length strings, Vector.get 7 strings )
+    , show "fresh" (total fresh)
+    , show "logged" (total logged)
+    , show "poly" (total (polyMap (\x -> x - 1) v))
+    , show "original at the end" (total v)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ u -> u) () (results (Vector.initialize size (\i -> i * 7 + 1))), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

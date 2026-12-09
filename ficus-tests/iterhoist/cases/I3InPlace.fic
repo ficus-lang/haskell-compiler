@@ -1,0 +1,29 @@
+module Main exposing (main)
+
+-- ACCEPT (section 4, in place map; ITER-c): `toVector (map f (fromVector v))` at `f : a -> a` is Iter.ficMapVectorInPlace: every
+-- step updates and the loop ends on a counter, so its loop tests the vector once at entry (here shared: copied once).
+-- EXPECT Iter.ficMapInPlaceHelp hoisted
+
+import Iter
+import Vector exposing (Vector)
+
+
+report : () -> ()
+report _ =
+    let
+        v =
+            Vector.initialize 20 (\i -> i + 100)
+
+        w =
+            Iter.fromVector v |> Iter.map (\x -> x * 3) |> Iter.toVector
+    in
+    Debug.log "in place" ( List.take 4 (Vector.toList w), List.take 4 (Vector.toList v) ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
