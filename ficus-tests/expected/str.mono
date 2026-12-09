@@ -29,11 +29,11 @@ clone c38   def: elm/core:List.foldl   key: (v0=enum; v1=ref)   name: foldl__enu
           Local x :: enum
           Local acc :: ref
         Local xs :: ref
-clone c42   def: elm/core:List.lambda@261:9   key: ()   outer: c39 (v0=enum)   kind: function   params: _pb42_0:enum _pb42_1:ref   result: ref   lifted-from: c39
+clone c42   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv42_0:enum _kv42_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=enum) :: ref
-    Local _pb42_0 :: enum
-    Local _pb42_1 :: ref
+    Local _kv42_0 :: enum
+    Local _kv42_1 :: ref
 clone c39   def: elm/core:List.reverse   key: (v0=enum)   name: reverse__enum   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c38 :: ref
@@ -164,11 +164,11 @@ clone c5   def: elm/core:List.length   key: (v0=u32)   name: length__u32   kind:
     Global c29 :: ref
     Lit 0 :: i64
     Local xs :: ref
-clone c30   def: elm/core:String.lambda@510:9   key: ()   kind: function   params: _pb30_0:u32 _pb30_1:ref   result: ref   lifted-from: c6
+clone c30   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv30_0:u32 _kv30_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=u32) :: ref
-    Local _pb30_0 :: u32
-    Local _pb30_1 :: ref
+    Local _kv30_0 :: u32
+    Local _kv30_1 :: ref
 clone c6   def: elm/core:String.toList   key: ()   kind: function   params: string:ref   result: ref
   Call :: ref
     Kernel elm/core:String.foldr (v0=ref) :: ref
@@ -313,10 +313,10 @@ clone c15   def: author/project:Str.lambda@57:62   key: ()   kind: function   pa
       Lit '97' :: u32
     Lit '65' :: u32
     Local c :: u32
-clone c16   def: author/project:Str.lambda@57:118   key: ()   kind: function   params: _pb16_0:u32   result: u32   lifted-from: c1
+clone c16   def: elm/core:Char.toUpper@value   key: ()   kind: function   params: _kv16_0:u32   result: u32
   Call :: u32
     Kernel elm/core:Char.toUpper () :: ref
-    Local _pb16_0 :: u32
+    Local _kv16_0 :: u32
 clone c17   def: elm/core:Basics.identity   key: (v0=u32)   name: identity__u32   kind: function   params: x:u32   result: u32
   Local x :: u32
 clone c40   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
@@ -333,11 +333,11 @@ clone c40   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c43   def: elm/core:List.lambda@261:9   key: ()   outer: c41 (v0=ref)   kind: function   params: _pb43_0:ref _pb43_1:ref   result: ref   lifted-from: c41
+clone c43   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv43_0:ref _kv43_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb43_0 :: ref
-    Local _pb43_1 :: ref
+    Local _kv43_0 :: ref
+    Local _kv43_1 :: ref
 clone c41   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c40 :: ref

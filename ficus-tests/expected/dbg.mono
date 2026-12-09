@@ -439,11 +439,11 @@ clone c87   def: elm/core:Array.empty   key: (v0=ref)   name: empty__ref   kind:
     Global c65 :: i64
     Kernel elm/core:Elm.JsArray.empty (v0=ref) :: ref
     Kernel elm/core:Elm.JsArray.empty (v0=ref) :: ref
-clone c115   def: elm/core:List.lambda@261:9   key: ()   outer: c90 (v0=ref)   kind: function   params: _pb115_0:ref _pb115_1:ref   result: ref   lifted-from: c90
+clone c115   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv115_0:ref _kv115_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb115_0 :: ref
-    Local _pb115_1 :: ref
+    Local _kv115_0 :: ref
+    Local _kv115_1 :: ref
 clone c90   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c68 :: ref

@@ -8,10 +8,10 @@ clone c15   def: miniBill/elm-codec:Codec.build   key: (v0=i64)   name: build__i
     Record decoder encoder :: struct(ref,ref)
       Local decoder_ :: ref
       Local encoder_ :: ref
-clone c16   def: miniBill/elm-codec:Codec.lambda@210:11   key: ()   kind: function   params: _pb16_0:i64   result: ref   lifted-from: c4
+clone c16   def: elm/json:Json.Encode.int@value   key: ()   kind: function   params: _kv16_0:i64   result: ref
   Call :: ref
     Kernel elm/json:Json.Encode.int () :: ref
-    Local _pb16_0 :: i64
+    Local _kv16_0 :: i64
 clone c4   def: miniBill/elm-codec:Codec.int   key: ()   kind: value   params:    result: ref
   Call :: ref
     Global c15 :: ref
@@ -31,11 +31,11 @@ clone c23   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64_
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c25   def: elm/core:List.lambda@261:9   key: ()   outer: c24 (v0=i64)   kind: function   params: _pb25_0:i64 _pb25_1:ref   result: ref   lifted-from: c24
+clone c25   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv25_0:i64 _kv25_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb25_0 :: i64
-    Local _pb25_1 :: ref
+    Local _kv25_0 :: i64
+    Local _kv25_1 :: ref
 clone c24   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c23 :: ref
@@ -143,10 +143,10 @@ clone c12   def: author/project:FicOverlayJson.encodeList   key: (v0=i64)   name
       Global c19 :: ref
       Local func :: ref
       Local entries :: ref
-clone c13   def: miniBill/elm-codec:Codec.lambda@413:23   key: ()   outer: c3 (v0=i64)   kind: function   params: _pb13_0:ref   result: ref   lifted-from: c3
+clone c13   def: elm/json:Json.Decode.list@value   key: ()   kind: function   params: _kv13_0:ref   result: ref
   Call :: ref
     Kernel elm/json:Json.Decode.list (v0=i64) :: ref
-    Local _pb13_0 :: ref
+    Local _kv13_0 :: ref
 clone c11   def: miniBill/elm-codec:Codec.composite   key: (v0=i64; v1=ref)   name: composite__i64__ref   kind: function   params: enc:ref dec:ref _p2:ref   result: ref
   Case :: ref
     Local _p2 :: ref

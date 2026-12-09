@@ -20,11 +20,11 @@ clone c75   def: elm/core:List.foldl   key: (v0=i64; v1=i64)   name: foldl__i64_
           Local x :: i64
           Local acc :: i64
         Local xs :: ref
-clone c76   def: elm/core:List.lambda@345:9   key: ()   outer: c3 (v0=type elm/core:Basics.Int)   kind: function   params: _pb76_0:i64 _pb76_1:i64   result: i64   lifted-from: c3
+clone c76   def: elm/core:Basics.add@value   key: ()   kind: function   params: _kv76_0:i64 _kv76_1:i64   result: i64
   Call :: i64
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
-    Local _pb76_0 :: i64
-    Local _pb76_1 :: i64
+    Local _kv76_0 :: i64
+    Local _kv76_1 :: i64
 clone c3   def: elm/core:List.sum   key: (v0=type elm/core:Basics.Int)   name: sum__i64   kind: function   params: numbers:ref   result: i64
   Call :: i64
     Global c75 :: ref

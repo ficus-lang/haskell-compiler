@@ -54,6 +54,11 @@ From the playability audit (28 Nov):
 - Derived `encode` and `decoder` are not generated yet.
 - `derive` and sized integers do not compile to JavaScript yet; `Vector` does.
 - There is no `ficus` command yet.
+- Polymorphic recursion through `comparable` or `==` is refused (C and WASM): a function that calls itself at an ever
+  larger type, such as `grow x = if x < x then 0 else grow2 ( x, x )` with `grow2 = grow`, stops with "cannot specialize
+  `...`: the exact type of its `comparable` or `==` argument grows without end" or "more than 64 instances of it are
+  needed that each come from an instance at a smaller type". Elm accepts these programs. Give the function a fixed
+  type or hide the growth in a custom type (tests `grow1`, `grow2`, `grow4`).
 
 ## 0.4 What Ficus adds
 

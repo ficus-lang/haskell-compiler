@@ -30,7 +30,7 @@ clone c24   def: author/project:Fbip.rep   key: ()   kind: function   init: 25  
 clone c25   def: author/project:Fbip.put   key: ()   kind: function   init: 26   needs: 
 clone c26   def: author/project:Fbip.loopPap   key: ()   kind: function   init: 27   needs: 
 clone c27   def: author/project:Fbip.main   key: ()   kind: value   init: 28   needs: c3
--- program: 137 clones, reachable from main, dependencies first
+-- program: 134 clones, reachable from main, dependencies first
 clone c58   def: elm/core:Array.branchFactor   key: ()   kind: value   params:    result: i64
   Lit 32 :: i64
 clone c62   def: elm/core:Array.shiftStep   key: ()   kind: value   params:    result: i64
@@ -49,29 +49,29 @@ clone c44   def: elm/core:Array.empty   key: (v0=ref)   name: empty__ref   kind:
     Global c62 :: i64
     Kernel elm/core:Elm.JsArray.empty (v0=ref) :: ref
     Kernel elm/core:Elm.JsArray.empty (v0=ref) :: ref
-clone c125   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+clone c124   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
     branch [] :: ref
       Local acc :: ref
     branch x :: ref :: xs :: ref :: ref
       Call :: ref
-        Global c125 :: ref
+        Global c124 :: ref
         Local func :: ref
         Call :: ref
           Local func :: ref
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c126   def: elm/core:List.lambda@261:9   key: ()   outer: c115 (v0=ref)   kind: function   params: _pb126_0:ref _pb126_1:ref   result: ref   lifted-from: c115
+clone c84   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv84_0:ref _kv84_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb126_0 :: ref
-    Local _pb126_1 :: ref
-clone c115   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
+    Local _kv84_0 :: ref
+    Local _kv84_1 :: ref
+clone c114   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
-    Global c125 :: ref
-    Global c126 :: ref
+    Global c124 :: ref
+    Global c84 :: ref
     List :: ref
     Local list :: ref
 clone c28   def: elm/core:Tuple.first   key: (v0=ref; v1=ref)   name: first__ref__ref   kind: function   params: _p0:struct(ref,ref)   result: ref
@@ -79,7 +79,7 @@ clone c28   def: elm/core:Tuple.first   key: (v0=ref; v1=ref)   name: first__ref
     Local _p0 :: struct(ref,ref)
     branch (x :: ref, _ :: ref) :: struct(ref,ref)
       Local x :: ref
-clone c127   def: elm/core:Array.compressNodes   key: (v0=ref)   name: compressNodes__ref   kind: function   params: nodes:ref acc:ref   result: ref
+clone c125   def: elm/core:Array.compressNodes   key: (v0=ref)   name: compressNodes__ref   kind: function   params: nodes:ref acc:ref   result: ref
   Case :: ref
     Call :: struct(ref,ref)
       Kernel elm/core:Elm.JsArray.initializeFromList (v0=ref) :: ref
@@ -97,14 +97,14 @@ clone c127   def: elm/core:Array.compressNodes   key: (v0=ref)   name: compressN
           Local remainingNodes :: ref
           branch [] :: ref
             Call :: ref
-              Global c115 :: ref
+              Global c114 :: ref
               Local newAcc@996:9 :: ref
           branch _ :: ref
             Call :: ref
-              Global c127 :: ref
+              Global c125 :: ref
               Local remainingNodes :: ref
               Local newAcc@996:9 :: ref
-clone c116   def: elm/core:Array.treeFromBuilder   key: (v0=ref)   name: treeFromBuilder__ref   kind: function   params: nodeList:ref nodeListSize:i64   result: ref
+clone c115   def: elm/core:Array.treeFromBuilder   key: (v0=ref)   name: treeFromBuilder__ref   kind: function   params: nodeList:ref nodeListSize:i64   result: ref
   Let newNodeSize@974:9 :: ref
     Call :: i64
       Kernel elm/core:Basics.ceiling () :: ref
@@ -128,13 +128,13 @@ clone c116   def: elm/core:Array.treeFromBuilder   key: (v0=ref)   name: treeFro
           Global c58 :: i64
           Local nodeList :: ref
       Call :: ref
-        Global c116 :: ref
+        Global c115 :: ref
         Call :: ref
-          Global c127 :: ref
+          Global c125 :: ref
           Local nodeList :: ref
           List :: ref
         Local newNodeSize@974:9 :: i64
-clone c117   def: elm/core:Basics.max   key: (v0=type elm/core:Basics.Int)   name: max__i64   kind: function   params: x:i64 y:i64   result: i64
+clone c116   def: elm/core:Basics.max   key: (v0=type elm/core:Basics.Int)   name: max__i64   kind: function   params: x:i64 y:i64   result: i64
   If :: i64
     Call :: enum
       Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
@@ -142,7 +142,7 @@ clone c117   def: elm/core:Basics.max   key: (v0=type elm/core:Basics.Int)   nam
       Local y :: i64
     Local x :: i64
     Local y :: i64
-clone c100   def: elm/core:Array.builderToArray   key: (v0=ref)   name: builderToArray__ref   kind: function   params: reverseNodeList:enum builder:struct(ref,ref,i64)   result: ref
+clone c99   def: elm/core:Array.builderToArray   key: (v0=ref)   name: builderToArray__ref   kind: function   params: reverseNodeList:enum builder:struct(ref,ref,i64)   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
@@ -163,7 +163,7 @@ clone c100   def: elm/core:Array.builderToArray   key: (v0=ref)   name: builderT
       If :: ref
         Local reverseNodeList :: enum
         Call :: ref
-          Global c115 :: ref
+          Global c114 :: ref
           Access .nodeList #1 :: ref
             Local builder :: struct(ref,ref,i64)
         Access .nodeList #1 :: ref
@@ -190,7 +190,7 @@ clone c100   def: elm/core:Array.builderToArray   key: (v0=ref)   name: builderT
                   Lit 1 :: i64
           Let tree@958:13 :: ref
             Call :: ref
-              Global c116 :: ref
+              Global c115 :: ref
               Local correctNodeList@952:13 :: ref
               Access .nodeListSize #2 :: i64
                 Local builder :: struct(ref,ref,i64)
@@ -204,7 +204,7 @@ clone c100   def: elm/core:Array.builderToArray   key: (v0=ref)   name: builderT
                     Local builder :: struct(ref,ref,i64)
                 Local treeLen@943:13 :: i64
               Call :: i64
-                Global c117 :: ref
+                Global c116 :: ref
                 Lit 5 :: i64
                 Call :: i64
                   Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
@@ -228,7 +228,7 @@ clone c57   def: elm/core:Array.fromListHelp   key: (v0=ref)   name: fromListHel
             Local jsArray :: ref
           Global c58 :: i64
         Call :: ref
-          Global c100 :: ref
+          Global c99 :: ref
           Lit 1 :: enum
           Record tail nodeList nodeListSize :: struct(ref,ref,i64)
             Local jsArray :: ref
@@ -265,7 +265,7 @@ clone c14   def: elm/core:Array.empty   key: (v0=i64)   name: empty__i64   kind:
     Global c62 :: i64
     Kernel elm/core:Elm.JsArray.empty (v0=ref) :: ref
     Kernel elm/core:Elm.JsArray.empty (v0=i64) :: ref
-clone c128   def: elm/core:Array.compressNodes   key: (v0=i64)   name: compressNodes__i64   kind: function   params: nodes:ref acc:ref   result: ref
+clone c126   def: elm/core:Array.compressNodes   key: (v0=i64)   name: compressNodes__i64   kind: function   params: nodes:ref acc:ref   result: ref
   Case :: ref
     Call :: struct(ref,ref)
       Kernel elm/core:Elm.JsArray.initializeFromList (v0=ref) :: ref
@@ -283,14 +283,14 @@ clone c128   def: elm/core:Array.compressNodes   key: (v0=i64)   name: compressN
           Local remainingNodes :: ref
           branch [] :: ref
             Call :: ref
-              Global c115 :: ref
+              Global c114 :: ref
               Local newAcc@996:9 :: ref
           branch _ :: ref
             Call :: ref
-              Global c128 :: ref
+              Global c126 :: ref
               Local remainingNodes :: ref
               Local newAcc@996:9 :: ref
-clone c118   def: elm/core:Array.treeFromBuilder   key: (v0=i64)   name: treeFromBuilder__i64   kind: function   params: nodeList:ref nodeListSize:i64   result: ref
+clone c117   def: elm/core:Array.treeFromBuilder   key: (v0=i64)   name: treeFromBuilder__i64   kind: function   params: nodeList:ref nodeListSize:i64   result: ref
   Let newNodeSize@974:9 :: ref
     Call :: i64
       Kernel elm/core:Basics.ceiling () :: ref
@@ -314,13 +314,13 @@ clone c118   def: elm/core:Array.treeFromBuilder   key: (v0=i64)   name: treeFro
           Global c58 :: i64
           Local nodeList :: ref
       Call :: ref
-        Global c118 :: ref
+        Global c117 :: ref
         Call :: ref
-          Global c128 :: ref
+          Global c126 :: ref
           Local nodeList :: ref
           List :: ref
         Local newNodeSize@974:9 :: i64
-clone c101   def: elm/core:Array.builderToArray   key: (v0=i64)   name: builderToArray__i64   kind: function   params: reverseNodeList:enum builder:struct(ref,ref,i64)   result: ref
+clone c100   def: elm/core:Array.builderToArray   key: (v0=i64)   name: builderToArray__i64   kind: function   params: reverseNodeList:enum builder:struct(ref,ref,i64)   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
@@ -341,7 +341,7 @@ clone c101   def: elm/core:Array.builderToArray   key: (v0=i64)   name: builderT
       If :: ref
         Local reverseNodeList :: enum
         Call :: ref
-          Global c115 :: ref
+          Global c114 :: ref
           Access .nodeList #1 :: ref
             Local builder :: struct(ref,ref,i64)
         Access .nodeList #1 :: ref
@@ -368,7 +368,7 @@ clone c101   def: elm/core:Array.builderToArray   key: (v0=i64)   name: builderT
                   Lit 1 :: i64
           Let tree@958:13 :: ref
             Call :: ref
-              Global c118 :: ref
+              Global c117 :: ref
               Local correctNodeList@952:13 :: ref
               Access .nodeListSize #2 :: i64
                 Local builder :: struct(ref,ref,i64)
@@ -382,7 +382,7 @@ clone c101   def: elm/core:Array.builderToArray   key: (v0=i64)   name: builderT
                     Local builder :: struct(ref,ref,i64)
                 Local treeLen@943:13 :: i64
               Call :: i64
-                Global c117 :: ref
+                Global c116 :: ref
                 Lit 5 :: i64
                 Call :: i64
                   Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
@@ -398,7 +398,7 @@ clone c61   def: elm/core:Array.initializeHelp   key: (v0=i64)   name: initializ
       Local fromIndex :: i64
       Lit 0 :: i64
     Call :: ref
-      Global c101 :: ref
+      Global c100 :: ref
       Lit 0 :: enum
       Record tail nodeList nodeListSize :: struct(ref,ref,i64)
         Local tail :: ref
@@ -483,7 +483,7 @@ clone c59   def: elm/core:Array.initializeHelp   key: (v0=ref)   name: initializ
       Local fromIndex :: i64
       Lit 0 :: i64
     Call :: ref
-      Global c100 :: ref
+      Global c99 :: ref
       Lit 0 :: enum
       Record tail nodeList nodeListSize :: struct(ref,ref,i64)
         Local tail :: ref
@@ -579,7 +579,7 @@ clone c8   def: author/project:Fbip.bind   key: ()   kind: function   params: g:
   Call :: ref
     Local g :: ref
     Local a :: ref
-clone c93   def: elm/core:Array.tailIndex   key: ()   kind: function   params: len:i64   result: i64
+clone c92   def: elm/core:Array.tailIndex   key: ()   kind: function   params: len:i64   result: i64
   Call :: i64
     Kernel elm/core:Bitwise.shiftLeftBy () :: ref
     Lit 5 :: i64
@@ -587,7 +587,7 @@ clone c93   def: elm/core:Array.tailIndex   key: ()   kind: function   params: l
       Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
       Lit 5 :: i64
       Local len :: i64
-clone c94   def: elm/core:Array.bitMask   key: ()   kind: value   params:    result: i64
+clone c93   def: elm/core:Array.bitMask   key: ()   kind: value   params:    result: i64
   Call :: i64
     Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
     Call :: i64
@@ -595,11 +595,11 @@ clone c94   def: elm/core:Array.bitMask   key: ()   kind: value   params:    res
       Lit 32 :: i64
       Global c62 :: i64
     Lit 4294967295 :: i64
-clone c99   def: elm/core:Array.setHelp   key: (v0=i64)   name: setHelp__i64   kind: function   params: shift:i64 index:i64 value:i64 tree:ref   result: ref
+clone c98   def: elm/core:Array.setHelp   key: (v0=i64)   name: setHelp__i64   kind: function   params: shift:i64 index:i64 value:i64 tree:ref   result: ref
   Let pos@321:9 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.and () :: ref
-      Global c94 :: i64
+      Global c93 :: i64
       Call :: i64
         Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
         Local shift :: i64
@@ -612,7 +612,7 @@ clone c99   def: elm/core:Array.setHelp   key: (v0=i64)   name: setHelp__i64   k
       branch SubTree #0 subTree :: ref :: ref
         Let newSub@327:21 :: ref
           Call :: ref
-            Global c99 :: ref
+            Global c98 :: ref
             Call :: i64
               Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
               Local shift :: i64
@@ -633,7 +633,7 @@ clone c99   def: elm/core:Array.setHelp   key: (v0=i64)   name: setHelp__i64   k
             Kernel elm/core:Elm.JsArray.unsafeSet (v0=i64) :: ref
             Call :: i64
               Kernel elm/core:Bitwise.and () :: ref
-              Global c94 :: i64
+              Global c93 :: i64
               Local index :: i64
             Local value :: i64
             Local values :: ref
@@ -664,7 +664,7 @@ clone c55   def: elm/core:Array.set   key: (v0=i64)   name: set__i64   kind: fun
           Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
           Local index :: i64
           Call :: i64
-            Global c93 :: ref
+            Global c92 :: ref
             Local len :: i64
         Call :: ref
           Ctor Array_elm_builtin tag 0 (v0=i64; v1=i64; v2=ref; v3=ref) :: ref
@@ -675,7 +675,7 @@ clone c55   def: elm/core:Array.set   key: (v0=i64)   name: set__i64   kind: fun
             Kernel elm/core:Elm.JsArray.unsafeSet (v0=i64) :: ref
             Call :: i64
               Kernel elm/core:Bitwise.and () :: ref
-              Global c94 :: i64
+              Global c93 :: i64
               Local index :: i64
             Local value :: i64
             Local tail :: ref
@@ -684,7 +684,7 @@ clone c55   def: elm/core:Array.set   key: (v0=i64)   name: set__i64   kind: fun
           Local len :: i64
           Local startShift :: i64
           Call :: ref
-            Global c99 :: ref
+            Global c98 :: ref
             Local startShift :: i64
             Local index :: i64
             Local value :: i64
@@ -708,11 +708,11 @@ clone c12   def: author/project:Fbip.lambda@258:49   key: ()   kind: function   
     Kernel elm/core:Basics.modBy () :: ref
     Lit 100 :: i64
     Local i :: i64
-clone c111   def: elm/core:Array.insertTailInTree   key: (v0=i64)   name: insertTailInTree__i64   kind: function   params: shift:i64 index:i64 tail:ref tree:ref   result: ref
+clone c110   def: elm/core:Array.insertTailInTree   key: (v0=i64)   name: insertTailInTree__i64   kind: function   params: shift:i64 index:i64 tail:ref tree:ref   result: ref
   Let pos@404:9 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.and () :: ref
-      Global c94 :: i64
+      Global c93 :: i64
       Call :: i64
         Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
         Local shift :: i64
@@ -739,7 +739,7 @@ clone c111   def: elm/core:Array.insertTailInTree   key: (v0=i64)   name: insert
           Call :: ref
             Ctor SubTree tag 0 (v0=ref) :: ref
             Call :: ref
-              Global c111 :: ref
+              Global c110 :: ref
               Call :: i64
                 Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
                 Local shift :: i64
@@ -763,7 +763,7 @@ clone c111   def: elm/core:Array.insertTailInTree   key: (v0=i64)   name: insert
               Call :: ref
                 Ctor SubTree tag 0 (v0=ref) :: ref
                 Call :: ref
-                  Global c111 :: ref
+                  Global c110 :: ref
                   Call :: i64
                     Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
                     Local shift :: i64
@@ -781,7 +781,7 @@ clone c111   def: elm/core:Array.insertTailInTree   key: (v0=i64)   name: insert
               Call :: ref
                 Ctor SubTree tag 0 (v0=ref) :: ref
                 Call :: ref
-                  Global c111 :: ref
+                  Global c110 :: ref
                   Call :: i64
                     Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
                     Local shift :: i64
@@ -796,7 +796,7 @@ clone c111   def: elm/core:Array.insertTailInTree   key: (v0=i64)   name: insert
                 Local pos@404:9 :: i64
                 Local newSub@435:29 :: ref
                 Local tree :: ref
-clone c87   def: elm/core:Array.unsafeReplaceTail   key: (v0=i64)   name: unsafeReplaceTail__i64   kind: function   params: newTail:ref _p1:ref   result: ref
+clone c86   def: elm/core:Array.unsafeReplaceTail   key: (v0=i64)   name: unsafeReplaceTail__i64   kind: function   params: newTail:ref _p1:ref   result: ref
   Case :: ref
     Local _p1 :: ref
     branch Array_elm_builtin #0 len :: i64 startShift :: i64 tree :: ref tail :: ref :: ref
@@ -841,7 +841,7 @@ clone c87   def: elm/core:Array.unsafeReplaceTail   key: (v0=i64)   name: unsafe
                       Global c62 :: i64
                     Let newTree@378:25 :: ref
                       Call :: ref
-                        Global c111 :: ref
+                        Global c110 :: ref
                         Local newShift@375:25 :: i64
                         Local len :: i64
                         Local newTail :: ref
@@ -861,7 +861,7 @@ clone c87   def: elm/core:Array.unsafeReplaceTail   key: (v0=i64)   name: unsafe
                     Local newArrayLen@365:9 :: i64
                     Local startShift :: i64
                     Call :: ref
-                      Global c111 :: ref
+                      Global c110 :: ref
                       Local startShift :: i64
                       Local len :: i64
                       Local newTail :: ref
@@ -878,7 +878,7 @@ clone c41   def: elm/core:Array.push   key: (v0=i64)   name: push__i64   kind: f
     Local _p1 :: ref
     branch Array_elm_builtin #0 _ :: i64 _ :: i64 _ :: ref tail :: ref :: ref as array :: ref
       Call :: ref
-        Global c87 :: ref
+        Global c86 :: ref
         Call :: ref
           Kernel elm/core:Elm.JsArray.push (v0=i64) :: ref
           Local a :: i64
@@ -905,11 +905,11 @@ clone c13   def: author/project:Fbip.grow   key: ()   kind: function   params: i
           Local i :: i64
           Lit 3 :: i64
         Local a :: ref
-clone c75   def: author/project:Fbip.lambda@335:25   key: ()   outer: c22 (v0=type elm/core:Basics.Int)   kind: function   params: _pb75_0:i64 _pb75_1:i64   result: i64   lifted-from: c22
+clone c75   def: elm/core:Basics.add@value   key: ()   kind: function   params: _kv75_0:i64 _kv75_1:i64   result: i64
   Call :: i64
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
-    Local _pb75_0 :: i64
-    Local _pb75_1 :: i64
+    Local _kv75_0 :: i64
+    Local _kv75_1 :: i64
 clone c22   def: author/project:Fbip.add@334:21   key: (v0=type elm/core:Basics.Int)   name: add@334:21__i64   kind: function   params:    result: ref   lifted-from: c1
   Global c75 :: ref
 clone c36   def: author/project:Fbip.r0@313:21   key: (v0=type elm/core:Basics.Int)   name: r0@313:21__i64   kind: function   params:    result: struct(i64,ref)   lifted-from: c1
@@ -919,7 +919,7 @@ clone c36   def: author/project:Fbip.r0@313:21   key: (v0=type elm/core:Basics.I
       Global c10 :: ref
       Lit 5 :: i64
       Lit "-" :: ref
-clone c119   def: elm/core:Dict.balance   key: (v0=i64; v1=i64)   name: balance__i64__i64   kind: function   params: color:enum key:i64 value:i64 left:ref right:ref   result: ref
+clone c118   def: elm/core:Dict.balance   key: (v0=i64; v1=i64)   name: balance__i64__i64   kind: function   params: color:enum key:i64 value:i64 left:ref right:ref   result: ref
   Case :: ref
     Local right :: ref
     branch RBNode_elm_builtin #0 Red #0 :: enum rK :: i64 rV :: i64 rLeft :: ref rRight :: ref :: ref
@@ -990,7 +990,7 @@ clone c119   def: elm/core:Dict.balance   key: (v0=i64; v1=i64)   name: balance_
             Local value :: i64
             Local left :: ref
             Local right :: ref
-clone c102   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:Basics.Int; v1=i64)   name: insertHelp__i64__i64   kind: function   params: key:i64 value:i64 dict:ref   result: ref
+clone c101   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:Basics.Int; v1=i64)   name: insertHelp__i64__i64   kind: function   params: key:i64 value:i64 dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBEmpty_elm_builtin #1 :: ref
@@ -1009,12 +1009,12 @@ clone c102   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:Basics.Int; 
           Local nKey :: i64
         branch LT #0 :: enum
           Call :: ref
-            Global c119 :: ref
+            Global c118 :: ref
             Local nColor :: enum
             Local nKey :: i64
             Local nValue :: i64
             Call :: ref
-              Global c102 :: ref
+              Global c101 :: ref
               Local key :: i64
               Local value :: i64
               Local nLeft :: ref
@@ -1029,20 +1029,20 @@ clone c102   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:Basics.Int; 
             Local nRight :: ref
         branch GT #2 :: enum
           Call :: ref
-            Global c119 :: ref
+            Global c118 :: ref
             Local nColor :: enum
             Local nKey :: i64
             Local nValue :: i64
             Local nLeft :: ref
             Call :: ref
-              Global c102 :: ref
+              Global c101 :: ref
               Local key :: i64
               Local value :: i64
               Local nRight :: ref
 clone c64   def: elm/core:Dict.insert   key: (v0=type elm/core:Basics.Int; v1=i64)   name: insert__i64__i64   kind: function   params: key:i64 value:i64 dict:ref   result: ref
   Case :: ref
     Call :: ref
-      Global c102 :: ref
+      Global c101 :: ref
       Local key :: i64
       Local value :: i64
       Local dict :: ref
@@ -1083,16 +1083,16 @@ clone c16   def: author/project:Fbip.fillD   key: ()   kind: function   params: 
         Local d :: ref
 clone c17   def: elm/core:Dict.empty   key: (v0=i64; v1=i64)   name: empty__i64__i64   kind: value   params:    result: ref
   Ctor RBEmpty_elm_builtin tag 1 () :: ref
-clone c103   def: elm/core:Dict.sizeHelp   key: (v0=i64; v1=i64)   name: sizeHelp__i64__i64   kind: function   params: n:i64 dict:ref   result: i64
+clone c102   def: elm/core:Dict.sizeHelp   key: (v0=i64; v1=i64)   name: sizeHelp__i64__i64   kind: function   params: n:i64 dict:ref   result: i64
   Case :: i64
     Local dict :: ref
     branch RBEmpty_elm_builtin #1 :: ref
       Local n :: i64
     branch RBNode_elm_builtin #0 _ :: enum _ :: i64 _ :: i64 left :: ref right :: ref :: ref
       Call :: i64
-        Global c103 :: ref
+        Global c102 :: ref
         Call :: i64
-          Global c103 :: ref
+          Global c102 :: ref
           Call :: i64
             Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
             Local n :: i64
@@ -1101,7 +1101,7 @@ clone c103   def: elm/core:Dict.sizeHelp   key: (v0=i64; v1=i64)   name: sizeHel
         Local left :: ref
 clone c65   def: elm/core:Dict.size   key: (v0=i64; v1=i64)   name: size__i64__i64   kind: function   params: dict:ref   result: i64
   Call :: i64
-    Global c103 :: ref
+    Global c102 :: ref
     Lit 0 :: i64
     Local dict :: ref
 clone c66   def: elm/core:Dict.foldl   key: (v0=i64; v1=i64; v2=i64)   name: foldl__i64__i64__i64   kind: function   params: func:ref acc:i64 dict:ref   result: i64
@@ -1179,7 +1179,7 @@ clone c18   def: author/project:Fbip.sigD   key: ()   kind: function   params: d
       Global c69 :: ref
       Lit 1 :: i64
       Local d :: ref
-clone c120   def: elm/core:Dict.moveRedLeft   key: (v0=i64; v1=i64)   name: moveRedLeft__i64__i64   kind: function   params: dict:ref   result: ref
+clone c119   def: elm/core:Dict.moveRedLeft   key: (v0=i64; v1=i64)   name: moveRedLeft__i64__i64   kind: function   params: dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBNode_elm_builtin #0 clr :: enum k :: i64 v :: i64 RBNode_elm_builtin #0 lClr :: enum lK :: i64 lV :: i64 lLeft :: ref lRight :: ref :: ref RBNode_elm_builtin #0 rClr :: enum rK :: i64 rV :: i64 RBNode_elm_builtin #0 Red #0 :: enum rlK :: i64 rlV :: i64 rlL :: ref rlR :: ref :: ref as rLeft :: ref rRight :: ref :: ref :: ref
@@ -1253,16 +1253,16 @@ clone c120   def: elm/core:Dict.moveRedLeft   key: (v0=i64; v1=i64)   name: move
               Local rRight :: ref
     branch _ :: ref
       Local dict :: ref
-clone c129   def: elm/core:Dict.getMin   key: (v0=i64; v1=i64)   name: getMin__i64__i64   kind: function   params: dict:ref   result: ref
+clone c127   def: elm/core:Dict.getMin   key: (v0=i64; v1=i64)   name: getMin__i64__i64   kind: function   params: dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBNode_elm_builtin #0 _ :: enum _ :: i64 _ :: i64 RBNode_elm_builtin #0 _ :: enum _ :: i64 _ :: i64 _ :: ref _ :: ref :: ref as left :: ref _ :: ref :: ref
       Call :: ref
-        Global c129 :: ref
+        Global c127 :: ref
         Local left :: ref
     branch _ :: ref
       Local dict :: ref
-clone c130   def: elm/core:Dict.removeMin   key: (v0=i64; v1=i64)   name: removeMin__i64__i64   kind: function   params: dict:ref   result: ref
+clone c128   def: elm/core:Dict.removeMin   key: (v0=i64; v1=i64)   name: removeMin__i64__i64   kind: function   params: dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBNode_elm_builtin #0 color :: enum key :: i64 value :: i64 RBNode_elm_builtin #0 lColor :: enum _ :: i64 _ :: i64 lLeft :: ref _ :: ref :: ref as left :: ref right :: ref :: ref
@@ -1278,22 +1278,22 @@ clone c130   def: elm/core:Dict.removeMin   key: (v0=i64; v1=i64)   name: remove
                 Local key :: i64
                 Local value :: i64
                 Call :: ref
-                  Global c130 :: ref
+                  Global c128 :: ref
                   Local left :: ref
                 Local right :: ref
             branch _ :: ref
               Case :: ref
                 Call :: ref
-                  Global c120 :: ref
+                  Global c119 :: ref
                   Local dict :: ref
                 branch RBNode_elm_builtin #0 nColor :: enum nKey :: i64 nValue :: i64 nLeft :: ref nRight :: ref :: ref
                   Call :: ref
-                    Global c119 :: ref
+                    Global c118 :: ref
                     Local nColor :: enum
                     Local nKey :: i64
                     Local nValue :: i64
                     Call :: ref
-                      Global c130 :: ref
+                      Global c128 :: ref
                       Local nLeft :: ref
                     Local nRight :: ref
                 branch RBEmpty_elm_builtin #1 :: ref
@@ -1305,12 +1305,12 @@ clone c130   def: elm/core:Dict.removeMin   key: (v0=i64; v1=i64)   name: remove
             Local key :: i64
             Local value :: i64
             Call :: ref
-              Global c130 :: ref
+              Global c128 :: ref
               Local left :: ref
             Local right :: ref
     branch _ :: ref
       Ctor RBEmpty_elm_builtin tag 1 () :: ref
-clone c121   def: elm/core:Dict.removeHelpEQGT   key: (v0=type elm/core:Basics.Int; v1=i64)   name: removeHelpEQGT__i64__i64   kind: function   params: targetKey:i64 dict:ref   result: ref
+clone c120   def: elm/core:Dict.removeHelpEQGT   key: (v0=type elm/core:Basics.Int; v1=i64)   name: removeHelpEQGT__i64__i64   kind: function   params: targetKey:i64 dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBNode_elm_builtin #0 color :: enum key :: i64 value :: i64 left :: ref right :: ref :: ref
@@ -1321,33 +1321,33 @@ clone c121   def: elm/core:Dict.removeHelpEQGT   key: (v0=type elm/core:Basics.I
           Local key :: i64
         Case :: ref
           Call :: ref
-            Global c129 :: ref
+            Global c127 :: ref
             Local right :: ref
           branch RBNode_elm_builtin #0 _ :: enum minKey :: i64 minValue :: i64 _ :: ref _ :: ref :: ref
             Call :: ref
-              Global c119 :: ref
+              Global c118 :: ref
               Local color :: enum
               Local minKey :: i64
               Local minValue :: i64
               Local left :: ref
               Call :: ref
-                Global c130 :: ref
+                Global c128 :: ref
                 Local right :: ref
           branch RBEmpty_elm_builtin #1 :: ref
             Ctor RBEmpty_elm_builtin tag 1 () :: ref
         Call :: ref
-          Global c119 :: ref
+          Global c118 :: ref
           Local color :: enum
           Local key :: i64
           Local value :: i64
           Local left :: ref
           Call :: ref
-            Global c104 :: ref
+            Global c103 :: ref
             Local targetKey :: i64
             Local right :: ref
     branch RBEmpty_elm_builtin #1 :: ref
       Ctor RBEmpty_elm_builtin tag 1 () :: ref
-clone c131   def: elm/core:Dict.moveRedRight   key: (v0=i64; v1=i64)   name: moveRedRight__i64__i64   kind: function   params: dict:ref   result: ref
+clone c129   def: elm/core:Dict.moveRedRight   key: (v0=i64; v1=i64)   name: moveRedRight__i64__i64   kind: function   params: dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBNode_elm_builtin #0 clr :: enum k :: i64 v :: i64 RBNode_elm_builtin #0 lClr :: enum lK :: i64 lV :: i64 RBNode_elm_builtin #0 Red #0 :: enum llK :: i64 llV :: i64 llLeft :: ref llRight :: ref :: ref lRight :: ref :: ref RBNode_elm_builtin #0 rClr :: enum rK :: i64 rV :: i64 rLeft :: ref rRight :: ref :: ref :: ref
@@ -1421,7 +1421,7 @@ clone c131   def: elm/core:Dict.moveRedRight   key: (v0=i64; v1=i64)   name: mov
               Local rRight :: ref
     branch _ :: ref
       Local dict :: ref
-clone c122   def: elm/core:Dict.removeHelpPrepEQGT   key: (v0=type elm/core:Basics.Int; v1=i64)   name: removeHelpPrepEQGT__i64__i64   kind: function   params: targetKey:i64 dict:ref color:enum key:i64 value:i64 left:ref right:ref   result: ref
+clone c121   def: elm/core:Dict.removeHelpPrepEQGT   key: (v0=type elm/core:Basics.Int; v1=i64)   name: removeHelpPrepEQGT__i64__i64   kind: function   params: targetKey:i64 dict:ref color:enum key:i64 value:i64 left:ref right:ref   result: ref
   Case :: ref
     Local left :: ref
     branch RBNode_elm_builtin #0 Red #0 :: enum lK :: i64 lV :: i64 lLeft :: ref lRight :: ref :: ref
@@ -1443,15 +1443,15 @@ clone c122   def: elm/core:Dict.removeHelpPrepEQGT   key: (v0=type elm/core:Basi
         Local right :: ref
         branch RBNode_elm_builtin #0 Black #1 :: enum _ :: i64 _ :: i64 RBNode_elm_builtin #0 Black #1 :: enum _ :: i64 _ :: i64 _ :: ref _ :: ref :: ref _ :: ref :: ref
           Call :: ref
-            Global c131 :: ref
+            Global c129 :: ref
             Local dict :: ref
         branch RBNode_elm_builtin #0 Black #1 :: enum _ :: i64 _ :: i64 RBEmpty_elm_builtin #1 :: ref _ :: ref :: ref
           Call :: ref
-            Global c131 :: ref
+            Global c129 :: ref
             Local dict :: ref
         branch _ :: ref
           Local dict :: ref
-clone c104   def: elm/core:Dict.removeHelp   key: (v0=type elm/core:Basics.Int; v1=i64)   name: removeHelp__i64__i64   kind: function   params: targetKey:i64 dict:ref   result: ref
+clone c103   def: elm/core:Dict.removeHelp   key: (v0=type elm/core:Basics.Int; v1=i64)   name: removeHelp__i64__i64   kind: function   params: targetKey:i64 dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBEmpty_elm_builtin #1 :: ref
@@ -1474,23 +1474,23 @@ clone c104   def: elm/core:Dict.removeHelp   key: (v0=type elm/core:Basics.Int; 
                   Local key :: i64
                   Local value :: i64
                   Call :: ref
-                    Global c104 :: ref
+                    Global c103 :: ref
                     Local targetKey :: i64
                     Local left :: ref
                   Local right :: ref
               branch _ :: ref
                 Case :: ref
                   Call :: ref
-                    Global c120 :: ref
+                    Global c119 :: ref
                     Local dict :: ref
                   branch RBNode_elm_builtin #0 nColor :: enum nKey :: i64 nValue :: i64 nLeft :: ref nRight :: ref :: ref
                     Call :: ref
-                      Global c119 :: ref
+                      Global c118 :: ref
                       Local nColor :: enum
                       Local nKey :: i64
                       Local nValue :: i64
                       Call :: ref
-                        Global c104 :: ref
+                        Global c103 :: ref
                         Local targetKey :: i64
                         Local nLeft :: ref
                       Local nRight :: ref
@@ -1503,15 +1503,15 @@ clone c104   def: elm/core:Dict.removeHelp   key: (v0=type elm/core:Basics.Int; 
               Local key :: i64
               Local value :: i64
               Call :: ref
-                Global c104 :: ref
+                Global c103 :: ref
                 Local targetKey :: i64
                 Local left :: ref
               Local right :: ref
         Call :: ref
-          Global c121 :: ref
+          Global c120 :: ref
           Local targetKey :: i64
           Call :: ref
-            Global c122 :: ref
+            Global c121 :: ref
             Local targetKey :: i64
             Local dict :: ref
             Local color :: enum
@@ -1522,7 +1522,7 @@ clone c104   def: elm/core:Dict.removeHelp   key: (v0=type elm/core:Basics.Int; 
 clone c70   def: elm/core:Dict.remove   key: (v0=type elm/core:Basics.Int; v1=i64)   name: remove__i64__i64   kind: function   params: key:i64 dict:ref   result: ref
   Case :: ref
     Call :: ref
-      Global c104 :: ref
+      Global c103 :: ref
       Local key :: i64
       Local dict :: ref
     branch RBNode_elm_builtin #0 Red #0 :: enum k :: i64 v :: i64 l :: ref r :: ref :: ref
@@ -1553,7 +1553,7 @@ clone c19   def: author/project:Fbip.dropD   key: ()   kind: function   params: 
         Global c70 :: ref
         Local i :: i64
         Local d :: ref
-clone c105   def: elm/core:Dict.get   key: (v0=type elm/core:Basics.Int; v1=i64)   name: get__i64__i64   kind: function   params: targetKey:i64 dict:ref   result: ref
+clone c104   def: elm/core:Dict.get   key: (v0=type elm/core:Basics.Int; v1=i64)   name: get__i64__i64   kind: function   params: targetKey:i64 dict:ref   result: ref
   Case :: ref
     Local dict :: ref
     branch RBEmpty_elm_builtin #1 :: ref
@@ -1566,7 +1566,7 @@ clone c105   def: elm/core:Dict.get   key: (v0=type elm/core:Basics.Int; v1=i64)
           Local key :: i64
         branch LT #0 :: enum
           Call :: ref
-            Global c105 :: ref
+            Global c104 :: ref
             Local targetKey :: i64
             Local left :: ref
         branch EQ #1 :: enum
@@ -1575,7 +1575,7 @@ clone c105   def: elm/core:Dict.get   key: (v0=type elm/core:Basics.Int; v1=i64)
             Local value :: i64
         branch GT #2 :: enum
           Call :: ref
-            Global c105 :: ref
+            Global c104 :: ref
             Local targetKey :: i64
             Local right :: ref
 clone c71   def: elm/core:Dict.update   key: (v0=type elm/core:Basics.Int; v1=i64)   name: update__i64__i64   kind: function   params: targetKey:i64 alter:ref dictionary:ref   result: ref
@@ -1583,7 +1583,7 @@ clone c71   def: elm/core:Dict.update   key: (v0=type elm/core:Basics.Int; v1=i6
     Call :: ref
       Local alter :: ref
       Call :: ref
-        Global c105 :: ref
+        Global c104 :: ref
         Local targetKey :: i64
         Local dictionary :: ref
     branch Just #0 value :: i64 :: ref
@@ -1639,32 +1639,32 @@ clone c20   def: author/project:Fbip.bumpD   key: ()   kind: function   params: 
             Lit 7 :: i64
         Global c72 :: ref
         Local d :: ref
-clone c132   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+clone c130   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
     branch [] :: ref
       Local acc :: ref
     branch x :: i64 :: xs :: ref :: ref
       Call :: ref
-        Global c132 :: ref
+        Global c130 :: ref
         Local func :: ref
         Call :: ref
           Local func :: ref
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c134   def: elm/core:List.lambda@261:9   key: ()   outer: c133 (v0=i64)   kind: function   params: _pb134_0:i64 _pb134_1:ref   result: ref   lifted-from: c133
+clone c80   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv80_0:i64 _kv80_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb134_0 :: i64
-    Local _pb134_1 :: ref
-clone c133   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
+    Local _kv80_0 :: i64
+    Local _kv80_1 :: ref
+clone c131   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
-    Global c132 :: ref
-    Global c134 :: ref
+    Global c130 :: ref
+    Global c80 :: ref
     List :: ref
     Local list :: ref
-clone c123   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+clone c122   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
     branch [] :: ref
@@ -1710,14 +1710,14 @@ clone c123   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: fold
                         Local ctr :: i64
                         Lit 500 :: i64
                       Call :: ref
-                        Global c132 :: ref
+                        Global c130 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c133 :: ref
+                          Global c131 :: ref
                           Local r4 :: ref
                       Call :: ref
-                        Global c123 :: ref
+                        Global c122 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: i64
@@ -1738,14 +1738,14 @@ clone c123   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: fold
                             Local fn :: ref
                             Local d :: i64
                             Local res@200:41 :: ref
-clone c106   def: elm/core:List.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+clone c105   def: elm/core:List.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
   Call :: ref
-    Global c123 :: ref
+    Global c122 :: ref
     Local fn :: ref
     Local acc :: ref
     Lit 0 :: i64
     Local ls :: ref
-clone c107   def: elm/core:List.lambda@125:10   key: ()   outer: c74 (v0=i64; v1=i64)   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c74
+clone c106   def: elm/core:List.lambda@125:10   key: ()   outer: c74 (v0=i64; v1=i64)   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c74
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
     Call :: i64
@@ -1754,8 +1754,8 @@ clone c107   def: elm/core:List.lambda@125:10   key: ()   outer: c74 (v0=i64; v1
     Local acc :: ref
 clone c74   def: elm/core:List.map   key: (v0=i64; v1=i64)   name: map__i64__i64   kind: function   params: f:ref xs:ref   result: ref
   Call :: ref
+    Global c105 :: ref
     Global c106 :: ref
-    Global c107 :: ref
     List :: ref
     Local xs :: ref
 clone c21   def: author/project:Fbip.addAll   key: ()   kind: function   params: xs:ref f:ref   result: ref
@@ -1763,13 +1763,13 @@ clone c21   def: author/project:Fbip.addAll   key: ()   kind: function   params:
     Global c74 :: ref
     Local f :: ref
     Local xs :: ref
-clone c108   def: elm/core:Array.helper@491:9   key: ()   outer: c76 (v0=i64; v1=i64)   kind: function   params: node:ref acc:i64   result: i64   lifted-from: c76
+clone c107   def: elm/core:Array.helper@491:9   key: ()   outer: c76 (v0=i64; v1=i64)   kind: function   params: node:ref acc:i64   result: i64   lifted-from: c76
   Case :: i64
     Local node :: ref
     branch SubTree #0 subTree :: ref :: ref
       Call :: i64
         Kernel elm/core:Elm.JsArray.foldl (v0=ref; v1=i64) :: ref
-        Global c108 :: ref
+        Global c107 :: ref
         Local acc :: i64
         Local subTree :: ref
     branch Leaf #1 values :: ref :: ref
@@ -1787,19 +1787,14 @@ clone c76   def: elm/core:Array.foldl   key: (v0=i64; v1=i64)   name: foldl__i64
         Local func :: ref
         Call :: i64
           Kernel elm/core:Elm.JsArray.foldl (v0=ref; v1=i64) :: ref
-          Global c108 :: ref
+          Global c107 :: ref
           Local baseCase :: i64
           Local tree :: ref
         Local tail :: ref
-clone c77   def: author/project:Fbip.lambda@53:17   key: ()   kind: function   params: _pb77_0:i64 _pb77_1:i64   result: i64   lifted-from: c23
-  Call :: i64
-    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
-    Local _pb77_0 :: i64
-    Local _pb77_1 :: i64
 clone c23   def: author/project:Fbip.sumA   key: ()   kind: function   params: a:ref   result: i64
   Call :: i64
     Global c76 :: ref
-    Global c77 :: ref
+    Global c75 :: ref
     Lit 0 :: i64
     Local a :: ref
 clone c24   def: author/project:Fbip.callOnce   key: ()   kind: function   params: i:i64 f:ref   result: ref
@@ -1810,12 +1805,12 @@ clone c24   def: author/project:Fbip.callOnce   key: ()   kind: function   param
       Lit 20 :: i64
       Local i :: i64
     Local i :: i64
-clone c78   def: elm/core:Array.length   key: (v0=i64)   name: length__i64   kind: function   params: _p0:ref   result: i64
+clone c77   def: elm/core:Array.length   key: (v0=i64)   name: length__i64   kind: function   params: _p0:ref   result: i64
   Case :: i64
     Local _p0 :: ref
     branch Array_elm_builtin #0 len :: i64 _ :: i64 _ :: ref _ :: ref :: ref
       Local len :: i64
-clone c79   def: author/project:Fbip.lambda@59:44   key: ()   kind: function   params: x:i64 acc:i64   result: i64   lifted-from: c25
+clone c78   def: author/project:Fbip.lambda@59:44   key: ()   kind: function   params: x:i64 acc:i64   result: i64   lifted-from: c25
   Call :: i64
     Kernel elm/core:Basics.modBy () :: ref
     Lit 1000003 :: i64
@@ -1829,14 +1824,14 @@ clone c79   def: author/project:Fbip.lambda@59:44   key: ()   kind: function   p
 clone c25   def: author/project:Fbip.sig   key: ()   kind: function   params: a:ref   result: struct(i64,i64,i64)
   Tuple :: struct(i64,i64,i64)
     Call :: i64
-      Global c78 :: ref
+      Global c77 :: ref
       Local a :: ref
     Call :: i64
       Global c23 :: ref
       Local a :: ref
     Call :: i64
       Global c76 :: ref
-      Global c79 :: ref
+      Global c78 :: ref
       Lit 7 :: i64
       Local a :: ref
 clone c26   def: author/project:Fbip.loopPap   key: ()   kind: function   params: i:i64 n:i64 a:ref   result: ref
@@ -1860,13 +1855,13 @@ clone c26   def: author/project:Fbip.loopPap   key: ()   kind: function   params
           Global c8 :: ref
           Global c9 :: ref
           Local a :: ref
-clone c109   def: elm/core:Array.helper@473:9   key: ()   outer: c80 (v0=i64; v1=ref)   kind: function   params: node:ref acc:ref   result: ref   lifted-from: c80
+clone c108   def: elm/core:Array.helper@473:9   key: ()   outer: c79 (v0=i64; v1=ref)   kind: function   params: node:ref acc:ref   result: ref   lifted-from: c79
   Case :: ref
     Local node :: ref
     branch SubTree #0 subTree :: ref :: ref
       Call :: ref
         Kernel elm/core:Elm.JsArray.foldr (v0=ref; v1=ref) :: ref
-        Global c109 :: ref
+        Global c108 :: ref
         Local acc :: ref
         Local subTree :: ref
     branch Leaf #1 values :: ref :: ref
@@ -1875,28 +1870,23 @@ clone c109   def: elm/core:Array.helper@473:9   key: ()   outer: c80 (v0=i64; v1
         Local func :: ref
         Local acc :: ref
         Local values :: ref
-clone c80   def: elm/core:Array.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: func:ref baseCase:ref _p2:ref   result: ref
+clone c79   def: elm/core:Array.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: func:ref baseCase:ref _p2:ref   result: ref
   Case :: ref
     Local _p2 :: ref
     branch Array_elm_builtin #0 _ :: i64 _ :: i64 tree :: ref tail :: ref :: ref
       Call :: ref
         Kernel elm/core:Elm.JsArray.foldr (v0=ref; v1=ref) :: ref
-        Global c109 :: ref
+        Global c108 :: ref
         Call :: ref
           Kernel elm/core:Elm.JsArray.foldr (v0=i64; v1=ref) :: ref
           Local func :: ref
           Local baseCase :: ref
           Local tail :: ref
         Local tree :: ref
-clone c81   def: elm/core:Array.lambda@449:11   key: ()   outer: c27 (v0=i64)   kind: function   params: _pb81_0:i64 _pb81_1:ref   result: ref   lifted-from: c27
-  Call :: ref
-    Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb81_0 :: i64
-    Local _pb81_1 :: ref
 clone c27   def: elm/core:Array.toList   key: (v0=i64)   name: toList__i64   kind: function   params: array:ref   result: ref
   Call :: ref
+    Global c79 :: ref
     Global c80 :: ref
-    Global c81 :: ref
     List :: ref
     Local array :: ref
 clone c29   def: elm/core:Tuple.second   key: (v0=ref; v1=ref)   name: second__ref__ref   kind: function   params: _p0:struct(ref,ref)   result: ref
@@ -1904,7 +1894,7 @@ clone c29   def: elm/core:Tuple.second   key: (v0=ref; v1=ref)   name: second__r
     Local _p0 :: struct(ref,ref)
     branch (_ :: ref, y :: ref) :: struct(ref,ref)
       Local y :: ref
-clone c82   def: elm/core:Array.helper@518:9   key: ()   outer: c30 (v0=ref; v1=i64)   kind: function   params: node:ref   result: ref   lifted-from: c30
+clone c81   def: elm/core:Array.helper@518:9   key: ()   outer: c30 (v0=ref; v1=i64)   kind: function   params: node:ref   result: ref   lifted-from: c30
   Case :: ref
     Local node :: ref
     branch SubTree #0 subTree :: ref :: ref
@@ -1912,7 +1902,7 @@ clone c82   def: elm/core:Array.helper@518:9   key: ()   outer: c30 (v0=ref; v1=
         Ctor SubTree tag 0 (v0=ref) :: ref
         Call :: ref
           Kernel elm/core:Elm.JsArray.map (v0=ref; v1=ref) :: ref
-          Global c82 :: ref
+          Global c81 :: ref
           Local subTree :: ref
     branch Leaf #1 values :: ref :: ref
       Call :: ref
@@ -1931,17 +1921,17 @@ clone c30   def: elm/core:Array.map   key: (v0=ref; v1=i64)   name: map__ref__i6
         Local startShift :: i64
         Call :: ref
           Kernel elm/core:Elm.JsArray.map (v0=ref; v1=ref) :: ref
-          Global c82 :: ref
+          Global c81 :: ref
           Local tree :: ref
         Call :: ref
           Kernel elm/core:Elm.JsArray.map (v0=ref; v1=i64) :: ref
           Local func :: ref
           Local tail :: ref
-clone c95   def: elm/core:Array.getHelp   key: (v0=ref)   name: getHelp__ref   kind: function   params: shift:i64 index:i64 tree:ref   result: ref
+clone c94   def: elm/core:Array.getHelp   key: (v0=ref)   name: getHelp__ref   kind: function   params: shift:i64 index:i64 tree:ref   result: ref
   Let pos@277:9 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.and () :: ref
-      Global c94 :: i64
+      Global c93 :: i64
       Call :: i64
         Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
         Local shift :: i64
@@ -1953,7 +1943,7 @@ clone c95   def: elm/core:Array.getHelp   key: (v0=ref)   name: getHelp__ref   k
         Local tree :: ref
       branch SubTree #0 subTree :: ref :: ref
         Call :: ref
-          Global c95 :: ref
+          Global c94 :: ref
           Call :: i64
             Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
             Local shift :: i64
@@ -1965,7 +1955,7 @@ clone c95   def: elm/core:Array.getHelp   key: (v0=ref)   name: getHelp__ref   k
           Kernel elm/core:Elm.JsArray.unsafeGet (v0=ref) :: ref
           Call :: i64
             Kernel elm/core:Bitwise.and () :: ref
-            Global c94 :: i64
+            Global c93 :: i64
             Local index :: i64
           Local values :: ref
 clone c45   def: elm/core:Array.get   key: (v0=ref)   name: get__ref   kind: function   params: index:i64 _p1:ref   result: ref
@@ -1988,7 +1978,7 @@ clone c45   def: elm/core:Array.get   key: (v0=ref)   name: get__ref   kind: fun
           Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
           Local index :: i64
           Call :: i64
-            Global c93 :: ref
+            Global c92 :: ref
             Local len :: i64
         Call :: ref
           Ctor Just tag 0 (v0=ref) :: ref
@@ -1996,21 +1986,21 @@ clone c45   def: elm/core:Array.get   key: (v0=ref)   name: get__ref   kind: fun
             Kernel elm/core:Elm.JsArray.unsafeGet (v0=ref) :: ref
             Call :: i64
               Kernel elm/core:Bitwise.and () :: ref
-              Global c94 :: i64
+              Global c93 :: i64
               Local index :: i64
             Local tail :: ref
         Call :: ref
           Ctor Just tag 0 (v0=ref) :: ref
           Call :: ref
-            Global c95 :: ref
+            Global c94 :: ref
             Local startShift :: i64
             Local index :: i64
             Local tree :: ref
-clone c96   def: elm/core:Array.setHelp   key: (v0=ref)   name: setHelp__ref   kind: function   params: shift:i64 index:i64 value:ref tree:ref   result: ref
+clone c95   def: elm/core:Array.setHelp   key: (v0=ref)   name: setHelp__ref   kind: function   params: shift:i64 index:i64 value:ref tree:ref   result: ref
   Let pos@321:9 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.and () :: ref
-      Global c94 :: i64
+      Global c93 :: i64
       Call :: i64
         Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
         Local shift :: i64
@@ -2023,7 +2013,7 @@ clone c96   def: elm/core:Array.setHelp   key: (v0=ref)   name: setHelp__ref   k
       branch SubTree #0 subTree :: ref :: ref
         Let newSub@327:21 :: ref
           Call :: ref
-            Global c96 :: ref
+            Global c95 :: ref
             Call :: i64
               Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
               Local shift :: i64
@@ -2044,7 +2034,7 @@ clone c96   def: elm/core:Array.setHelp   key: (v0=ref)   name: setHelp__ref   k
             Kernel elm/core:Elm.JsArray.unsafeSet (v0=ref) :: ref
             Call :: i64
               Kernel elm/core:Bitwise.and () :: ref
-              Global c94 :: i64
+              Global c93 :: i64
               Local index :: i64
             Local value :: ref
             Local values :: ref
@@ -2075,7 +2065,7 @@ clone c46   def: elm/core:Array.set   key: (v0=ref)   name: set__ref   kind: fun
           Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
           Local index :: i64
           Call :: i64
-            Global c93 :: ref
+            Global c92 :: ref
             Local len :: i64
         Call :: ref
           Ctor Array_elm_builtin tag 0 (v0=i64; v1=i64; v2=ref; v3=ref) :: ref
@@ -2086,7 +2076,7 @@ clone c46   def: elm/core:Array.set   key: (v0=ref)   name: set__ref   kind: fun
             Kernel elm/core:Elm.JsArray.unsafeSet (v0=ref) :: ref
             Call :: i64
               Kernel elm/core:Bitwise.and () :: ref
-              Global c94 :: i64
+              Global c93 :: i64
               Local index :: i64
             Local value :: ref
             Local tail :: ref
@@ -2095,13 +2085,13 @@ clone c46   def: elm/core:Array.set   key: (v0=ref)   name: set__ref   kind: fun
           Local len :: i64
           Local startShift :: i64
           Call :: ref
-            Global c96 :: ref
+            Global c95 :: ref
             Local startShift :: i64
             Local index :: i64
             Local value :: ref
             Local tree :: ref
           Local tail :: ref
-clone c83   def: author/project:Fbip.setCell   key: ()   kind: function   params: row:i64 col:i64 v:i64 grid:ref   result: ref
+clone c82   def: author/project:Fbip.setCell   key: ()   kind: function   params: row:i64 col:i64 v:i64 grid:ref   result: ref
   Case :: ref
     Call :: ref
       Global c45 :: ref
@@ -2134,7 +2124,7 @@ clone c31   def: author/project:Fbip.loopGrid   key: ()   kind: function   param
         Lit 1 :: i64
       Local n :: i64
       Call :: ref
-        Global c83 :: ref
+        Global c82 :: ref
         Call :: i64
           Kernel elm/core:Basics.modBy () :: ref
           Lit 6 :: i64
@@ -2153,13 +2143,13 @@ clone c32   def: author/project:Fbip.lambda@323:111   key: ()   kind: function  
     Global c15 :: ref
     Lit 9 :: i64
     Lit 0 :: i64
-clone c110   def: elm/core:Array.helper@473:9   key: ()   outer: c84 (v0=ref; v1=ref)   kind: function   params: node:ref acc:ref   result: ref   lifted-from: c84
+clone c109   def: elm/core:Array.helper@473:9   key: ()   outer: c83 (v0=ref; v1=ref)   kind: function   params: node:ref acc:ref   result: ref   lifted-from: c83
   Case :: ref
     Local node :: ref
     branch SubTree #0 subTree :: ref :: ref
       Call :: ref
         Kernel elm/core:Elm.JsArray.foldr (v0=ref; v1=ref) :: ref
-        Global c110 :: ref
+        Global c109 :: ref
         Local acc :: ref
         Local subTree :: ref
     branch Leaf #1 values :: ref :: ref
@@ -2168,28 +2158,23 @@ clone c110   def: elm/core:Array.helper@473:9   key: ()   outer: c84 (v0=ref; v1
         Local func :: ref
         Local acc :: ref
         Local values :: ref
-clone c84   def: elm/core:Array.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: func:ref baseCase:ref _p2:ref   result: ref
+clone c83   def: elm/core:Array.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: func:ref baseCase:ref _p2:ref   result: ref
   Case :: ref
     Local _p2 :: ref
     branch Array_elm_builtin #0 _ :: i64 _ :: i64 tree :: ref tail :: ref :: ref
       Call :: ref
         Kernel elm/core:Elm.JsArray.foldr (v0=ref; v1=ref) :: ref
-        Global c110 :: ref
+        Global c109 :: ref
         Call :: ref
           Kernel elm/core:Elm.JsArray.foldr (v0=ref; v1=ref) :: ref
           Local func :: ref
           Local baseCase :: ref
           Local tail :: ref
         Local tree :: ref
-clone c85   def: elm/core:Array.lambda@449:11   key: ()   outer: c33 (v0=ref)   kind: function   params: _pb85_0:ref _pb85_1:ref   result: ref   lifted-from: c33
-  Call :: ref
-    Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb85_0 :: ref
-    Local _pb85_1 :: ref
 clone c33   def: elm/core:Array.toList   key: (v0=ref)   name: toList__ref   kind: function   params: array:ref   result: ref
   Call :: ref
+    Global c83 :: ref
     Global c84 :: ref
-    Global c85 :: ref
     List :: ref
     Local array :: ref
 clone c35   def: author/project:Fbip.stepRec   key: ()   kind: function   params: i:i64 r:struct(i64,ref)   result: struct(i64,ref)
@@ -2284,7 +2269,7 @@ clone c39   def: author/project:Fbip.fill   key: ()   kind: function   params: i
         Call :: i64
           Kernel elm/core:Basics.modBy () :: ref
           Call :: i64
-            Global c78 :: ref
+            Global c77 :: ref
             Local a :: ref
           Call :: i64
             Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
@@ -2292,7 +2277,7 @@ clone c39   def: author/project:Fbip.fill   key: ()   kind: function   params: i
             Local step :: i64
         Local i :: i64
         Local a :: ref
-clone c86   def: author/project:Fbip.lambda@119:26   key: ()   kind: function   params: i:i64   result: i64   lifted-from: c40
+clone c85   def: author/project:Fbip.lambda@119:26   key: ()   kind: function   params: i:i64   result: i64   lifted-from: c40
   Call :: i64
     Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
     Local i :: i64
@@ -2301,19 +2286,19 @@ clone c40   def: author/project:Fbip.constant   key: ()   kind: value   params: 
   Call :: ref
     Global c11 :: ref
     Lit 40 :: i64
-    Global c86 :: ref
-clone c88   def: elm/core:Array.length   key: (v0=ref)   name: length__ref   kind: function   params: _p0:ref   result: i64
+    Global c85 :: ref
+clone c87   def: elm/core:Array.length   key: (v0=ref)   name: length__ref   kind: function   params: _p0:ref   result: i64
   Case :: i64
     Local _p0 :: ref
     branch Array_elm_builtin #0 len :: i64 _ :: i64 _ :: ref _ :: ref :: ref
       Local len :: i64
-clone c112   def: elm/core:Array.helper@491:9   key: ()   outer: c89 (v0=ref; v1=ref)   kind: function   params: node:ref acc:ref   result: ref   lifted-from: c89
+clone c111   def: elm/core:Array.helper@491:9   key: ()   outer: c88 (v0=ref; v1=ref)   kind: function   params: node:ref acc:ref   result: ref   lifted-from: c88
   Case :: ref
     Local node :: ref
     branch SubTree #0 subTree :: ref :: ref
       Call :: ref
         Kernel elm/core:Elm.JsArray.foldl (v0=ref; v1=ref) :: ref
-        Global c112 :: ref
+        Global c111 :: ref
         Local acc :: ref
         Local subTree :: ref
     branch Leaf #1 values :: ref :: ref
@@ -2322,7 +2307,7 @@ clone c112   def: elm/core:Array.helper@491:9   key: ()   outer: c89 (v0=ref; v1
         Local func :: ref
         Local acc :: ref
         Local values :: ref
-clone c89   def: elm/core:Array.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref baseCase:ref _p2:ref   result: ref
+clone c88   def: elm/core:Array.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref baseCase:ref _p2:ref   result: ref
   Case :: ref
     Local _p2 :: ref
     branch Array_elm_builtin #0 _ :: i64 _ :: i64 tree :: ref tail :: ref :: ref
@@ -2331,11 +2316,11 @@ clone c89   def: elm/core:Array.foldl   key: (v0=ref; v1=ref)   name: foldl__ref
         Local func :: ref
         Call :: ref
           Kernel elm/core:Elm.JsArray.foldl (v0=ref; v1=ref) :: ref
-          Global c112 :: ref
+          Global c111 :: ref
           Local baseCase :: ref
           Local tree :: ref
         Local tail :: ref
-clone c91   def: elm/core:String.right   key: ()   kind: function   params: n:i64 string:ref   result: ref
+clone c90   def: elm/core:String.right   key: ()   kind: function   params: n:i64 string:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
@@ -2351,9 +2336,9 @@ clone c91   def: elm/core:String.right   key: ()   kind: function   params: n:i6
         Kernel elm/core:String.length () :: ref
         Local string :: ref
       Local string :: ref
-clone c90   def: author/project:Fbip.lambda@64:36   key: ()   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c42
+clone c89   def: author/project:Fbip.lambda@64:36   key: ()   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c42
   Call :: ref
-    Global c91 :: ref
+    Global c90 :: ref
     Lit 12 :: i64
     Call :: ref
       Kernel elm/core:Basics.append (v0=app string) :: ref
@@ -2362,18 +2347,18 @@ clone c90   def: author/project:Fbip.lambda@64:36   key: ()   kind: function   p
 clone c42   def: author/project:Fbip.sigS   key: ()   kind: function   params: a:ref   result: struct(i64,ref)
   Tuple :: struct(i64,ref)
     Call :: i64
-      Global c88 :: ref
+      Global c87 :: ref
       Local a :: ref
     Call :: ref
+      Global c88 :: ref
       Global c89 :: ref
-      Global c90 :: ref
       Lit "" :: ref
       Local a :: ref
-clone c124   def: elm/core:Array.insertTailInTree   key: (v0=ref)   name: insertTailInTree__ref   kind: function   params: shift:i64 index:i64 tail:ref tree:ref   result: ref
+clone c123   def: elm/core:Array.insertTailInTree   key: (v0=ref)   name: insertTailInTree__ref   kind: function   params: shift:i64 index:i64 tail:ref tree:ref   result: ref
   Let pos@404:9 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.and () :: ref
-      Global c94 :: i64
+      Global c93 :: i64
       Call :: i64
         Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
         Local shift :: i64
@@ -2400,7 +2385,7 @@ clone c124   def: elm/core:Array.insertTailInTree   key: (v0=ref)   name: insert
           Call :: ref
             Ctor SubTree tag 0 (v0=ref) :: ref
             Call :: ref
-              Global c124 :: ref
+              Global c123 :: ref
               Call :: i64
                 Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
                 Local shift :: i64
@@ -2424,7 +2409,7 @@ clone c124   def: elm/core:Array.insertTailInTree   key: (v0=ref)   name: insert
               Call :: ref
                 Ctor SubTree tag 0 (v0=ref) :: ref
                 Call :: ref
-                  Global c124 :: ref
+                  Global c123 :: ref
                   Call :: i64
                     Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
                     Local shift :: i64
@@ -2442,7 +2427,7 @@ clone c124   def: elm/core:Array.insertTailInTree   key: (v0=ref)   name: insert
               Call :: ref
                 Ctor SubTree tag 0 (v0=ref) :: ref
                 Call :: ref
-                  Global c124 :: ref
+                  Global c123 :: ref
                   Call :: i64
                     Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
                     Local shift :: i64
@@ -2457,7 +2442,7 @@ clone c124   def: elm/core:Array.insertTailInTree   key: (v0=ref)   name: insert
                 Local pos@404:9 :: i64
                 Local newSub@435:29 :: ref
                 Local tree :: ref
-clone c113   def: elm/core:Array.unsafeReplaceTail   key: (v0=ref)   name: unsafeReplaceTail__ref   kind: function   params: newTail:ref _p1:ref   result: ref
+clone c112   def: elm/core:Array.unsafeReplaceTail   key: (v0=ref)   name: unsafeReplaceTail__ref   kind: function   params: newTail:ref _p1:ref   result: ref
   Case :: ref
     Local _p1 :: ref
     branch Array_elm_builtin #0 len :: i64 startShift :: i64 tree :: ref tail :: ref :: ref
@@ -2502,7 +2487,7 @@ clone c113   def: elm/core:Array.unsafeReplaceTail   key: (v0=ref)   name: unsaf
                       Global c62 :: i64
                     Let newTree@378:25 :: ref
                       Call :: ref
-                        Global c124 :: ref
+                        Global c123 :: ref
                         Local newShift@375:25 :: i64
                         Local len :: i64
                         Local newTail :: ref
@@ -2522,7 +2507,7 @@ clone c113   def: elm/core:Array.unsafeReplaceTail   key: (v0=ref)   name: unsaf
                     Local newArrayLen@365:9 :: i64
                     Local startShift :: i64
                     Call :: ref
-                      Global c124 :: ref
+                      Global c123 :: ref
                       Local startShift :: i64
                       Local len :: i64
                       Local newTail :: ref
@@ -2534,12 +2519,12 @@ clone c113   def: elm/core:Array.unsafeReplaceTail   key: (v0=ref)   name: unsaf
                 Local startShift :: i64
                 Local tree :: ref
                 Local newTail :: ref
-clone c92   def: elm/core:Array.push   key: (v0=ref)   name: push__ref   kind: function   params: a:ref _p1:ref   result: ref
+clone c91   def: elm/core:Array.push   key: (v0=ref)   name: push__ref   kind: function   params: a:ref _p1:ref   result: ref
   Case :: ref
     Local _p1 :: ref
     branch Array_elm_builtin #0 _ :: i64 _ :: i64 _ :: ref tail :: ref :: ref as array :: ref
       Call :: ref
-        Global c113 :: ref
+        Global c112 :: ref
         Call :: ref
           Kernel elm/core:Elm.JsArray.push (v0=ref) :: ref
           Local a :: ref
@@ -2560,7 +2545,7 @@ clone c43   def: author/project:Fbip.growS   key: ()   kind: function   params: 
         Lit 1 :: i64
       Local n :: i64
       Call :: ref
-        Global c92 :: ref
+        Global c91 :: ref
         Call :: ref
           Kernel elm/core:String.fromInt () :: ref
           Local i :: i64
@@ -2569,7 +2554,7 @@ clone c47   def: author/project:Fbip.lambda@286:169   key: ()   kind: function  
   Tuple :: struct(i64,ref)
     Local i :: i64
     Lit "p" :: ref
-clone c114   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+clone c113   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
     branch [] :: ref
@@ -2615,14 +2600,14 @@ clone c114   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: fold
                         Local ctr :: i64
                         Lit 500 :: i64
                       Call :: ref
-                        Global c125 :: ref
+                        Global c124 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c115 :: ref
+                          Global c114 :: ref
                           Local r4 :: ref
                       Call :: ref
-                        Global c114 :: ref
+                        Global c113 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: i64
@@ -2643,14 +2628,14 @@ clone c114   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: fold
                             Local fn :: ref
                             Local d :: ref
                             Local res@200:41 :: ref
-clone c97   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+clone c96   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
   Call :: ref
-    Global c114 :: ref
+    Global c113 :: ref
     Local fn :: ref
     Local acc :: ref
     Lit 0 :: i64
     Local ls :: ref
-clone c98   def: elm/core:List.lambda@125:10   key: ()   outer: c48 (v0=ref; v1=ref)   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c48
+clone c97   def: elm/core:List.lambda@125:10   key: ()   outer: c48 (v0=ref; v1=ref)   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c48
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
     Call :: ref
@@ -2659,8 +2644,8 @@ clone c98   def: elm/core:List.lambda@125:10   key: ()   outer: c48 (v0=ref; v1=
     Local acc :: ref
 clone c48   def: elm/core:List.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: f:ref xs:ref   result: ref
   Call :: ref
+    Global c96 :: ref
     Global c97 :: ref
-    Global c98 :: ref
     List :: ref
     Local xs :: ref
 clone c49   def: author/project:Fbip.shape   key: ()   kind: function   params: s:ref   result: ref
@@ -2709,7 +2694,7 @@ clone c50   def: author/project:Fbip.fillS   key: ()   kind: function   params: 
         Call :: i64
           Kernel elm/core:Basics.modBy () :: ref
           Call :: i64
-            Global c88 :: ref
+            Global c87 :: ref
             Local a :: ref
           Call :: i64
             Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
@@ -2747,7 +2732,7 @@ clone c52   def: author/project:Fbip.keepAll   key: ()   kind: function   params
         Call :: i64
           Kernel elm/core:Basics.modBy () :: ref
           Call :: i64
-            Global c78 :: ref
+            Global c77 :: ref
             Local a :: ref
           Local i :: i64
         Call :: i64
@@ -3490,15 +3475,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                                                       Tuple :: struct(unit,ref)
                                                                         Lit () :: unit
                                                                         Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c135   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+clone c132   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c136   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c133   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:Fbip.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c135 :: ref
-    Global c136 :: ref
+    Global c132 :: ref
+    Global c133 :: ref

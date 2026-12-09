@@ -141,6 +141,8 @@ genHelper info k name =
         TyCon "elm/bytes:Bytes.Bytes" [] -> emit "return fic_bytes_eq(a, b);"
         TyCon "elm/regex:Regex.Regex" [] -> emit "return fic_re_eq(a, b);"
         TyCon "elm/file:File.File" [] -> emit "return fic_file_eq(a, b);"     -- WEB-file: as Elm's _Utils_eqHelp on two File objects
+        -- COMPAT-1: a Task is the marker type `Task` of Platform, not an enum: compared as Elm's _Utils_eqHelp compares the objects
+        TyCon "elm/core:Platform.Task" [xt, vt] -> taskEq xt vt
         TyCon n args | Just ctors <- ctorsOf info n args, Map.member n (iUnions info) -> customEq n ctors
         _ -> failUnit ("equality at " ++ mtypeText t ++ " is not supported by the C generator yet") >> emit "return 0;"
 
@@ -305,6 +307,25 @@ genHelper info k name =
                 ev <- eqExpr info vt va vb
                 emit ("if (!" ++ ev ++ ") return 0;")
                 emit ("a = " ++ fl fcs 4 ("(" ++ cell ++ "a)") ++ "; b = " ++ fl fcs 4 ("(" ++ cell ++ "b)") ++ ";")
+          emit "}"
+
+    -- COMPAT-1: succeed and fail compare their values (Task.succeed 1 == Task.succeed 1 is True in Elm); the other task objects
+    -- hold a callback, which Elm compares as a function: the crash of `==` on functions (the same object was equal above)
+    taskEq xt vt =
+      do  emit "if (a == b) return 1;"
+          emit ("if (" ++ tagOf "a" ++ " != " ++ tagOf "b" ++ ") return 0;")
+          emit ("switch (" ++ tagOf "a" ++ ") {")
+          forM_ [("FIC_TAG_TASK_SUCCEED", vt), ("FIC_TAG_TASK_FAIL", xt)] $ \(tag, ty) ->
+            do  let c = clsOf info ty
+                needClass info c
+                emit ("case " ++ tag ++ ": {")
+                indented $
+                  do  x <- adapt (abiClass c) c ("((fic_task_val *)a)->v" ++ wordSel c)
+                      y <- adapt (abiClass c) c ("((fic_task_val *)b)->v" ++ wordSel c)
+                      en <- eqExpr info ty x y
+                      emit ("return " ++ en ++ ";")
+                emit "}"
+          emit "default: fic_panic_eq_fun(); return 0;"
           emit "}"
 
     customEq n ctors

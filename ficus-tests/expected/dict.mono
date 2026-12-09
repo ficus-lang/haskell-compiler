@@ -1663,11 +1663,11 @@ clone c35   def: elm/core:Dict.diff   key: (v0=type elm/core:String.String; v1=i
     Global c90 :: ref
     Local t1 :: ref
     Local t2 :: ref
-clone c100   def: elm/core:List.lambda@261:9   key: ()   outer: c43 (v0=ref)   kind: function   params: _pb100_0:ref _pb100_1:ref   result: ref   lifted-from: c43
+clone c100   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv100_0:ref _kv100_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb100_0 :: ref
-    Local _pb100_1 :: ref
+    Local _kv100_0 :: ref
+    Local _kv100_1 :: ref
 clone c43   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c64 :: ref

@@ -73,11 +73,11 @@ clone c122   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c195   def: elm/core:List.lambda@261:9   key: ()   outer: c153 (v0=ref)   kind: function   params: _pb195_0:ref _pb195_1:ref   result: ref   lifted-from: c153
+clone c195   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv195_0:ref _kv195_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb195_0 :: ref
-    Local _pb195_1 :: ref
+    Local _kv195_0 :: ref
+    Local _kv195_1 :: ref
 clone c153   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c122 :: ref
@@ -531,11 +531,11 @@ clone c241   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c242   def: elm/core:List.lambda@261:9   key: ()   outer: c226 (v0=i64)   kind: function   params: _pb242_0:i64 _pb242_1:ref   result: ref   lifted-from: c226
+clone c242   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv242_0:i64 _kv242_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb242_0 :: i64
-    Local _pb242_1 :: ref
+    Local _kv242_0 :: i64
+    Local _kv242_1 :: ref
 clone c226   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c241 :: ref
@@ -2304,10 +2304,10 @@ clone c118   def: elm/parser:Parser.Advanced.number   key: (v0=ref; v1=f64; v2=r
   Call :: ref
     Ctor Parser tag 0 (v0=ref) :: ref
     Global c154 :: ref
-clone c119   def: elm/parser:Parser.Advanced.lambda@611:16   key: ()   outer: c80 (v0=ref; v1=ref)   kind: function   params: _pb119_0:i64   result: f64   lifted-from: c80
+clone c119   def: elm/core:Basics.toFloat@value   key: ()   kind: function   params: _kv119_0:i64   result: f64
   Call :: f64
     Kernel elm/core:Basics.toFloat () :: ref
-    Local _pb119_0 :: i64
+    Local _kv119_0 :: i64
 clone c120   def: elm/core:Basics.identity   key: (v0=f64)   name: identity__f64   kind: function   params: x:f64   result: f64
   Local x :: f64
 clone c80   def: elm/parser:Parser.Advanced.float   key: (v0=ref; v1=ref)   name: float__ref__ref   kind: function   params: expecting:ref invalid:ref   result: ref

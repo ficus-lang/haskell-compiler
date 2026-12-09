@@ -395,11 +395,11 @@ clone c17   def: author/project:VecOrder.lambda@39:40   key: ()   kind: function
       Lit "filter" :: ref
       Local x :: i64
     Lit 1 :: i64
-clone c26   def: author/project:VecOrder.lambda@17:18   key: ()   kind: function   params: _pb26_0:i64 _pb26_1:i64   result: i64   lifted-from: c18
+clone c26   def: elm/core:Basics.add@value   key: ()   kind: function   params: _kv26_0:i64 _kv26_1:i64   result: i64
   Call :: i64
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
-    Local _pb26_0 :: i64
-    Local _pb26_1 :: i64
+    Local _kv26_0 :: i64
+    Local _kv26_1 :: i64
 clone c18   def: author/project:VecOrder.total   key: ()   kind: function   params: v:ref   result: i64
   Call :: i64
     Global c11 :: ref

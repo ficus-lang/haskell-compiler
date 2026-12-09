@@ -1,0 +1,12 @@
+succeed Int equal: True
+succeed Int differ: False
+fail vs mapped: False
+fail String equal: True
+fail String differ: False
+succeed vs fail: False
+same object: True
+tuple value: True
+record value: True
+float value: True
+list value differ: False
+nested: True

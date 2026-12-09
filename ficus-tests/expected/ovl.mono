@@ -122,10 +122,10 @@ clone c4   def: author/project:Ovl.key   key: ()   kind: function   params: x:i6
     Kernel elm/core:Basics.modBy () :: ref
     Lit 3 :: i64
     Local x :: i64
-clone c52   def: author/project:Ovl.lambda@69:11   key: ()   kind: function   params: _pb52_0:i64   result: ref   lifted-from: c2
+clone c52   def: elm/core:String.fromInt@value   key: ()   kind: function   params: _kv52_0:i64   result: ref
   Call :: ref
     Kernel elm/core:String.fromInt () :: ref
-    Local _pb52_0 :: i64
+    Local _kv52_0 :: i64
 clone c75   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
@@ -171,11 +171,11 @@ clone c2   def: author/project:Ovl.showI   key: ()   kind: value   params:    re
   Let _pa53_0 :: ref
     Global c52 :: ref
     Global c53 :: ref
-clone c102   def: elm/core:List.lambda@261:9   key: ()   outer: c89 (v0=i64)   kind: function   params: _pb102_0:i64 _pb102_1:ref   result: ref   lifted-from: c89
+clone c102   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv102_0:i64 _kv102_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _pb102_0 :: i64
-    Local _pb102_1 :: ref
+    Local _kv102_0 :: i64
+    Local _kv102_1 :: ref
 clone c89   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c75 :: ref
@@ -362,10 +362,10 @@ clone c11   def: author/project:Ovl.showL   key: (v0=f64)   name: showL__f64   k
         Lit "" :: ref
         Local xs :: ref
       Lit "]" :: ref
-clone c12   def: author/project:Ovl.lambda@115:61   key: ()   kind: function   params: _pb12_0:f64   result: ref   lifted-from: c1
+clone c12   def: elm/core:String.fromFloat@value   key: ()   kind: function   params: _kv12_0:f64   result: ref
   Call :: ref
     Kernel elm/core:String.fromFloat () :: ref
-    Local _pb12_0 :: f64
+    Local _kv12_0 :: f64
 clone c94   def: author/project:Vector.permuteHelp   key: (v0=type elm/core:Basics.Float)   name: permuteHelp__f64   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
   If :: ref
     Call :: enum
@@ -573,11 +573,11 @@ clone c96   def: elm/core:List.foldl   key: (v0=enum; v1=ref)   name: foldl__enu
           Local x :: enum
           Local acc :: ref
         Local xs :: ref
-clone c104   def: elm/core:List.lambda@261:9   key: ()   outer: c97 (v0=enum)   kind: function   params: _pb104_0:enum _pb104_1:ref   result: ref   lifted-from: c97
+clone c104   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv104_0:enum _kv104_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=enum) :: ref
-    Local _pb104_0 :: enum
-    Local _pb104_1 :: ref
+    Local _kv104_0 :: enum
+    Local _kv104_1 :: ref
 clone c97   def: elm/core:List.reverse   key: (v0=enum)   name: reverse__enum   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c96 :: ref
@@ -1140,11 +1140,11 @@ clone c40   def: author/project:Ovl.f4   key: ()   kind: function   params: a:i6
         Lit 4 :: i64
 clone c42   def: elm/core:Basics.identity   key: (v0=ref)   name: identity__ref   kind: function   params: x:ref   result: ref
   Local x :: ref
-clone c103   def: elm/core:List.lambda@261:9   key: ()   outer: c90 (v0=ref)   kind: function   params: _pb103_0:ref _pb103_1:ref   result: ref   lifted-from: c90
+clone c103   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv103_0:ref _kv103_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _pb103_0 :: ref
-    Local _pb103_1 :: ref
+    Local _kv103_0 :: ref
+    Local _kv103_1 :: ref
 clone c90   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c60 :: ref
