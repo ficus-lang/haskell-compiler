@@ -203,9 +203,24 @@ Departures from the note above:
   `List.toIter`/`fromIter` and so on: elm/core's modules cannot gain values from the overlay. Q2's `1 .. n |> List.fromIter` is
   `Iter.toList (1 .. n)` until ITER-d.
 * `Iter.range`, `rangeBy`, `until` have size hint `Nothing` for every type: `add`, `compare`, `fromInt` give no way from `a` to an `Int`
-  count. ITER-c's preallocation for ranges needs a decision (a member to `Int`, or a rewrite).
+  count. ITER-c's preallocation for ranges needs a decision (a member to `Int`, or a rewrite). **Decided and built in ITER-c (8 Dec):
+  a rewrite**, below.
 * A range's state is `( Int, a, Bool )` (index, current element, more), not a remaining count; element `i` is `lo + fromInt i * step`,
-  and a step that does not move the element (wrap, large `Float`) ends the range.
+  and a step that does not move the element (wrap, large `Float`) ends the range. **ITER-c:** this stays the generic form (`Float`,
+  `Float32`, `rangeBy` at every type, the JavaScript build).
+
+**ITER-c range decision (feat/iter-c, bin/elmficITERC1).** In the C build, `Iter.range` and `Iter.until` at `Int` (`Int64`) and at the
+sized integer types are `Iter.rangeCounted` and `Iter.untilCounted` of the overlay (same types; `Ficus.Mono.Spec.IterRange`, called from
+`Spec.Resolve` when the element type at the use is exact). Their state is ( remaining, element, whole ): the length is exact,
+`ficToBits hi - ficToBits lo + 1` in wrapping `Int` arithmetic (`ficToBits` is `identity` at `Int` and the type's `toInt` kernel at a sized
+type, the bit pattern for `Word64`), the element steps by `add x (fromInt 1)` and is not compared, and `whole` is read only when the
+count reaches 0. Fused, this is a counted loop: no `fromInt` of an index, no moved check, no `more` flag per element. The size hint is
+`Just n`, so `Iter.toVector` allocates once (`withCapacity`); other sources keep `Nothing` and grow as before. Edges: a range of more
+than `maxInt` elements (only `Int` and `Word64`) counts down through the negative numbers and has hint `Nothing`; the whole 64 bit domain
+(2^64 elements, `minInt .. maxInt`, `0 .. Word64.maxValue`) starts at count 0 with `whole`, so all 2^64 elements come. `rangeBy` stays
+generic (an `Int` step count needs a division that `Word64` cannot do in signed `Int`). Tests: `ficus-tests/iterfuse` RangeEdges
+(the 8 bit domains, the tops of `Int` and `Word64`, the whole domains taken from, above `maxInt`, empty, single, `until`; literal
+goldens) and FuseCollect (allocations of `toVector` the same at two sizes).
 * `Set` and `Dict` iterators walk `toList` (the tree constructors are not visible to the overlay): no lazy tree walk, and the 1.5x
   `Dict.toIter` gate of section 7 is not expected to hold yet.
 * `Stream`, `toStream` and `fromStream` are in `Iter` (no `Stream` module). Added: `indexedMap`, `find`, `length`, `sum`, `until`.
@@ -245,6 +260,24 @@ ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STAT
   1,121 ms, so fusion is 10x). The fused loop has no closure or allocation; the gap is the generic range step per element
   (`fromInt` of the index, the "element moved" compare, the `more` flag), not vectorization (both loops the same without it). The
   fix is in the range itself: with ITER-c's range decision (section 7.2) an `Int` range can step the element directly.
+
+### 7.4 ITER-c as built (feat/iter-c, bin/elmficITERC1)
+
+* **Counted ranges and preallocation:** section 7.2, "ITER-c range decision".
+* **In place map (section 4).** `Canonicalize.IterInPlace` writes `Iter.toVector (Iter.map f (Iter.fromVector v))` (calls, `|>`, `<|`)
+  as `Iter.ficMapVector f v` (that chain, in the overlay). At `f : a -> a` with exact types the resolver sends it to
+  `ficMapVectorInPlace`, a loop of `Vector.update i f` ending on a counter: HOIST tests the vector once at entry (copies a shared one
+  there), the updates are in place. The redirect matches the use with the target's own scheme (`Spec.Resolve.viaCloneOwn`). Inside a
+  function polymorphic in the element type (class keyed) the chain stays the fresh-vector collector. JavaScript: the generic chain.
+* **HOIST conditions:** `ficus-tests/iterhoist` (gate step `iterhoist`, hoist1's runner with `--cases`, EXPECT names may be
+  `Module.function`): collect into a new vector `fresh`, update over a range and the in place map `hoisted` with `vec_copy` equal to
+  `FICUS_NO_HOIST=1`, a loop decided by the vector's elements refused. Gate step `hoist1` (17 cases) added to gates.sh.
+* **Measured (8 Dec, elmficITERC1, `nice -n 10 taskset -c 2,3`, median of 7, answers equal).** Chain at 10^8: 50.3 against 50.5 ms
+  = **1.00** (10^6: 1.10; load 5). hamnthstream (d)/(a) at 10^6: 16.5 / 14.4 ms = **1.15** (load 5). Vector at 10^7, 10 rounds:
+  toIter/map/fromIter 151 ms against `Vector.map` 466 ms = **0.32** (in place); update over a range 128 against 134 ms = **0.96**,
+  `vec_copy` 0 = 0 (load 4.5). gourdon (CountPrimes, M, T) C identical to elmficITERB1; programs without Iter 228/228 identical.
+* **Departures.** `rangeBy` stays generic. The test runner accepts one gcc warning, `-Wfree-nonheap-object` on a static nullary object
+  (`fic_nul<k>`, immortal) in an unfused `take` loop (RangeEdges); it was seen in ITER-b too.
 
 ## 8. Slice plan
 
