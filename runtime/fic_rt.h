@@ -473,6 +473,23 @@ static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
   FIC_STAT(fic_n_free_slow++);
   for (;;) {
     fic_ref next = NULL;                           /* continue with the last child that dies */
+    /* PERF-free: a plain cell (a tag below the runtime's 0xFFC0 block: the default case below, reference stride one word) with one
+       or two reference fields (a cons cell of scalars or of boxed elements, a tree node) skips the dispatch and the field loop. The
+       same releases and frees in the same order as the default case: a leaf child before its parent, the parent before a dying
+       non-leaf child that is continued with, two dying non-leaf children as next and stack. */
+    if (o->tag < 0xFFC0u && o->nptr == 1) {
+      fic_ref k = *(fic_ref *)(void *)(o + 1);
+      if (--k->rc == 0) {
+        if (!fic_is_leaf(k)) { fic_free_obj(o); o = k; continue; }
+        fic_free_obj(k);
+      }
+      fic_free_obj(o);
+      goto pop;
+    }
+    if (o->tag < 0xFFC0u && o->nptr == 2) {
+      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[0]);
+      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[1]);
+    } else
     switch (o->tag) {
     case FIC_TAG_VEC_REF: {
       fic_vec *v = FIC_VEC(o);
@@ -507,8 +524,9 @@ static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
       break; }
     }
     fic_free_obj(o);
-    if (next != NULL) o = next;
-    else if (fic_dtop > base) o = fic_dstack[--fic_dtop];
+    if (next != NULL) { o = next; continue; }
+  pop:
+    if (fic_dtop > base) o = fic_dstack[--fic_dtop];
     else break;
   }
 }
