@@ -1,0 +1,45 @@
+module FuseChain exposing (main)
+
+{-| ITER-b must fuse: range, map, filter and the consumers (sum, foldl with a tuple and a record accumulator, nth, length, find,
+foldlWhile). run.py doubles `size`: the allocations must not grow, and the Iter loops must not call closures (fic_ap).
+-}
+
+import Iter exposing (Iter)
+import Step exposing (Step(..))
+
+
+size : Int
+size =
+    1000
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+results : List ()
+results =
+    [ show "sum of squares of evens" (Iter.range 1 size |> Iter.map (\x -> x * x) |> Iter.filter (\x -> modBy 2 x == 0) |> Iter.sum)
+    , show "tuple fold" (Iter.range 1 size |> Iter.foldl (\x ( s, c ) -> ( s + x, c + 1 )) ( 0, 0 ))
+    , show "record fold" (Iter.range 1 size |> Iter.map (\x -> x * 3) |> Iter.foldl (\x r -> { r | total = r.total + x, top = max r.top x }) { total = 0, top = 0 })
+    , show "nth" (Iter.range 10 size |> Iter.filter (\x -> modBy 7 x == 3) |> Iter.nth 20)
+    , show "length" (Iter.range 1 size |> Iter.filter (\x -> modBy 3 x /= 0) |> Iter.length)
+    , show "find" (Iter.range 1 size |> Iter.map (\x -> x * x) |> Iter.find (\x -> x > size))
+    , show "foldlWhile" (Iter.range 1 size |> Iter.foldlWhile (\x acc -> if acc + x > size * 10 then Done acc else Loop (acc + x)) 0)
+    , show "float" (Iter.range 1 size |> Iter.map (\x -> toFloat x / 4) |> Iter.foldl (+) 0)
+    , show "empty" (Iter.range size 1 |> Iter.map (\x -> x * 2) |> Iter.sum)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

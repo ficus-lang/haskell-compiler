@@ -1,0 +1,37 @@
+module FuseVector exposing (main)
+
+{-| ITER-b must fuse: an Iter over a Vector (elm/FuseVector.elm is the same program over Array for the golden).
+-}
+
+import Iter exposing (Iter)
+import Vector exposing (Vector)
+
+
+size : Int
+size =
+    1000
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+results : Vector Int -> List ()
+results v =
+    [ show "vector map sum" (Iter.fromVector v |> Iter.map (\x -> x * 3) |> Iter.sum)
+    , show "vector filter fold" (Iter.fromVector v |> Iter.filter (\x -> modBy 5 x == 1) |> Iter.foldl (\x a -> a * 3 + x |> modBy 1000003) 7)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () (results (Vector.initialize size (\i -> i * 7 + 1))), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

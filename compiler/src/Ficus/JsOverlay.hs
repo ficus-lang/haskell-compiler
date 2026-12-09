@@ -20,6 +20,7 @@ import qualified Data.Map as Map
 
 import qualified Ficus.Mono.Concurrent as Conc
 import qualified Ficus.Mono.Lazy as Lazy
+import qualified Ficus.IterOverlay as IterOverlay
 import qualified Ficus.JsPorts as JsPorts
 import qualified Ficus.JsVector as JsVector
 import qualified Ficus.Mono.Overlay as Overlay
@@ -52,6 +53,10 @@ data JsOverlay =
 jsOverlays :: [JsOverlay]
 jsOverlays =
   concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem ]
+  ++ [ plain "Step" IterOverlay.stepFileName IterOverlay.stepSource, plain "Iter" IterOverlay.iterFileName IterOverlay.iterSource ]
+  where
+    -- ITER-a: a module of the overlay that is Elm or Ficus code only: no kernels, no runtime file
+    plain m file src = JsOverlay m file src Nothing "" "" [] []
 
 
 byModule :: Map.Map String JsOverlay

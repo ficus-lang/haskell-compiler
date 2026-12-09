@@ -1,0 +1,46 @@
+module FuseNested exposing (main)
+
+{-| ITER-b must fuse, allocating: take, indexedMap and zip keep the source's state in a tuple, and a struct inside a struct is a box
+(the value model), so over a range or a record state each element allocates that box. run.py checks the fusion and that no C function
+of module Iter calls a closure, not the allocations.
+-}
+
+import Iter exposing (Iter)
+import Step exposing (Next(..))
+
+
+size : Int
+size =
+    1000
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+fibs : Iter { a : Int, b : Int } Int
+fibs =
+    Iter.unfold { a = 0, b = 1 } Nothing (\st -> Yield st.a { a = st.b, b = modBy 1000000007 (st.a + st.b) })
+
+
+results : List ()
+results =
+    [ show "take" (Iter.range 1 size |> Iter.take 50 |> Iter.map (\x -> x + 1) |> Iter.sum)
+    , show "fib sum" (fibs |> Iter.take size |> Iter.foldl (\x a -> modBy 1000000007 (a + x)) 0)
+    , show "indexedMap" (Iter.range 1 size |> Iter.indexedMap (\i x -> i * x) |> Iter.sum)
+    , show "zip" (Iter.zip (Iter.range 1 size) (Iter.range size (2 * size)) |> Iter.foldl (\( x, y ) a -> a + x * y) 0)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

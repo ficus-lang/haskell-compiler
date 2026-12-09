@@ -16,6 +16,7 @@ import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Keyword as Keyword
 import qualified Parse.Number as Number
 import qualified Parse.Pattern as Pattern
+import qualified Parse.RangeSugar as RangeSugar
 import qualified Parse.Shader as Shader
 import qualified Parse.Space as Space
 import qualified Parse.Symbol as Symbol
@@ -71,7 +72,7 @@ number start =
 
 accessor :: A.Position -> Parser E.Expr Src.Expr
 accessor start =
-  do  word1 0x2E#Word8 {-.-} E.Dot
+  do  RangeSugar.unlessDots E.Dot (word1 0x2E#Word8 {-.-} E.Dot)      -- Ficcus (ITER-a): `..` of a .fic module
       field <- Var.lower N.fromAddr E.Access
       addEnd start (Src.Accessor field)
 
@@ -85,7 +86,7 @@ variable start =
 accessible :: A.Position -> Src.Expr -> Parser E.Expr Src.Expr
 accessible start expr =
   oneOfWithFallback
-    [ do  word1 0x2E#Word8 {-.-} E.Dot
+    [ do  RangeSugar.unlessDots E.Dot (word1 0x2E#Word8 {-.-} E.Dot)      -- Ficcus (ITER-a)
           pos <- getPosition
           field <- Var.lower N.fromAddr E.Access
           end <- getPosition
@@ -103,8 +104,10 @@ list :: A.Position -> Parser E.Expr Src.Expr
 list start =
   inContext E.List (word1 0x5B#Word8 {-[-} E.Start) $
     do  Space.chompAndCheckIndent E.ListSpace E.ListIndentOpen
+        entryStart <- getPosition
         oneOf E.ListOpen
           [ do  (entry, end) <- specialize E.ListExpr expression
+                RangeSugar.checkListEntry E.ListRange entryStart entry      -- Ficcus (ITER-a): `[a .. b]`
                 Space.checkIndent end E.ListIndentEnd
                 chompListEnd start [entry]
           , do  word1 0x5D#Word8 {-]-} E.ListOpen
@@ -117,7 +120,9 @@ chompListEnd start entries =
   oneOf E.ListEnd
     [ do  word1 0x2C#Word8 {-,-} E.ListEnd
           Space.chompAndCheckIndent E.ListSpace E.ListIndentExpr
+          entryStart <- getPosition
           (entry, end) <- specialize E.ListExpr expression
+          RangeSugar.checkListEntry E.ListRange entryStart entry
           Space.checkIndent end E.ListIndentEnd
           chompListEnd start (entry:entries)
     , do  word1 0x5D#Word8 {-]-} E.ListEnd
@@ -290,6 +295,7 @@ chompExprEnd start (State ops expr args end) =
     , -- operator
       do  Space.checkIndent end E.Start
           op@(A.At (A.Region opStart opEnd) opName) <- addLocation (Symbol.operator E.Start E.OperatorReserved)
+          RangeSugar.noteOperator opName      -- Ficcus (ITER-a)
           Space.chompAndCheckIndent E.Space (E.IndentOperatorRight opName)
           newStart <- getPosition
           if Op.sub == opName && end /= A.Position opStart && A.Position opEnd == newStart

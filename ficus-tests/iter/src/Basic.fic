@@ -1,0 +1,131 @@
+module Basic exposing (main)
+
+{-| ITER-a: Step, the adapters, the consumers and the containers, empty and reversed ranges. No Ficcus syntax: run.py compiles the
+same text with Elm 0.19.3 (against the Elm form of Iter) to make expected/Basic.out.
+-}
+
+import Array
+import Dict
+import Iter exposing (Iter)
+import Set
+import Step exposing (Next(..), Step(..))
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+ints : Iter s Int -> List Int
+ints =
+    Iter.toList
+
+
+collatz : Int -> Next Int Int
+collatz n =
+    if n == 1 then
+        Stop
+
+    else if modBy 2 n == 0 then
+        Yield n (n // 2)
+
+    else
+        Yield n (3 * n + 1)
+
+
+results : List ()
+results =
+    [ show "range" (ints (Iter.range 1 5))
+    , show "single" (ints (Iter.range 7 7))
+    , show "empty" (ints (Iter.range 5 1))
+    , show "negative" (ints (Iter.range -3 3))
+    , show "rangeBy up" (ints (Iter.rangeBy 1 10 3))
+    , show "rangeBy exact end" (ints (Iter.rangeBy 1 10 9))
+    , show "rangeBy down" (ints (Iter.rangeBy 10 1 -3))
+    , show "rangeBy zero step" (ints (Iter.rangeBy 1 10 0))
+    , show "rangeBy wrong way" ( ints (Iter.rangeBy 1 10 -1), ints (Iter.rangeBy 10 1 1) )
+    , show "rangeBy NaN" ( Iter.length (Iter.rangeBy 0 1 (0 / 0)), Iter.length (Iter.rangeBy (0 / 0) 1 -0.5), Iter.length (Iter.rangeBy 1 (0 / 0) -0.5) )
+    , show "until" ( ints (Iter.until 0 4), ints (Iter.until 4 4), ints (Iter.until 4 0) )
+    , show "float" (Iter.toList (Iter.range 0.5 3))
+    , show "float by" (Iter.toList (Iter.rangeBy 0 1 0.1))
+    , show "float down" (Iter.toList (Iter.rangeBy 1.0 0.0 -0.3))
+    , show "float empty" (Iter.toList (Iter.range 2.5 2.0))
+    , show "map" (ints (Iter.map (\n -> n * n) (Iter.range 1 6)))
+    , show "indexedMap" (Iter.toList (Iter.indexedMap (\i x -> ( i, x )) (Iter.range 10 12)))
+    , show "filter" (ints (Iter.filter (\n -> modBy 3 n == 0) (Iter.range 1 20)))
+    , show "take" ( ints (Iter.take 3 (Iter.range 1 10)), ints (Iter.take 0 (Iter.range 1 10)), ints (Iter.take 20 (Iter.range 1 3)) )
+    , show "take negative" (ints (Iter.take -1 (Iter.range 1 3)))
+    , show "take of endless" (ints (Iter.take 4 (Iter.unfold 1 Nothing (\n -> Yield n (n * 2)))))
+    , show "zip" (Iter.toList (Iter.zip (Iter.range 1 5) (Iter.fromList [ "a", "b", "c" ])))
+    , show "zip filtered" (Iter.toList (Iter.zip (Iter.filter (\n -> n > 7) (Iter.range 1 10)) (Iter.filter (\n -> n > 2) (Iter.range 1 10))))
+    , show "zip empty" (Iter.toList (Iter.zip (Iter.range 1 0) (Iter.range 1 3)))
+    , show "concatMap" (ints (Iter.concatMap (\n -> Iter.range 1 n) (Iter.range 0 4)))
+    , show "unfold" (ints (Iter.unfold 6 Nothing collatz))
+    , show "foldl" (Iter.foldl (::) [] (Iter.range 1 4))
+    , show "foldlWhile"
+        (Iter.foldlWhile
+            (\n total ->
+                if total > 20 then
+                    Done total
+
+                else
+                    Loop (total + n)
+            )
+            0
+            (Iter.unfold 1 Nothing (\n -> Yield n (n + 1)))
+        )
+    , show "foldlWhile to the end" (Iter.foldlWhile (\n total -> Loop (total + n)) 0 (Iter.range 1 4))
+    , show "find" ( Iter.find (\n -> n * n > 30) (Iter.range 1 100), Iter.find (\n -> n > 100) (Iter.range 1 10) )
+    , show "nth" [ Iter.nth 0 (Iter.range 5 9), Iter.nth 4 (Iter.range 5 9), Iter.nth 5 (Iter.range 5 9), Iter.nth -1 (Iter.range 5 9) ]
+    , show "length" ( Iter.length (Iter.range 1 1000), Iter.length (Iter.range 1 0) )
+    , show "sum" ( Iter.sum (Iter.range 1 100000), Iter.sum (Iter.range 1 0), Iter.sum (Iter.rangeBy 0.25 2 0.25) )
+    , show "stream" (ints (Iter.fromStream (Iter.toStream (Iter.filter (\n -> n > 2) (Iter.range 1 6)))))
+    , show "streams in a list"
+        (List.map (\s -> ints (Iter.fromStream s)) [ Iter.toStream (Iter.range 1 3), Iter.toStream (Iter.fromList [ 9, 8 ]) ])
+    , show "twice"
+        (let
+            it =
+                Iter.map String.fromInt (Iter.range 1 3)
+         in
+         Iter.toList it ++ Iter.toList it
+        )
+    , show "list" (ints (Iter.fromList [ 3, 1, 2 ]))
+    , show "array" (Iter.toArray (Iter.map (\n -> n + 1) (Iter.fromArray (Array.fromList [ 3, 1, 2 ]))))
+    , show "set" (Iter.toSet (Iter.map (\n -> modBy 5 n) (Iter.fromSet (Set.fromList [ 13, 1, 7, 2 ]))))
+    , show "dict" (Iter.toDict (Iter.map (\( k, v ) -> ( k ++ "!", v * 10 )) (Iter.fromDict (Dict.fromList [ ( "b", 2 ), ( "a", 1 ) ]))))
+    , show "dict pairs" (Iter.toList (Iter.fromDict (Dict.fromList [ ( 2, "two" ), ( 1, "one" ) ])))
+    , show "loop"
+        (Step.loop ( 10, 1 )
+            (\( n, p ) ->
+                if n <= 0 then
+                    Done p
+
+                else
+                    Loop ( n - 1, p * 2 )
+            )
+        )
+    , show "long loop"
+        (Step.loop 0
+            (\n ->
+                if n >= 3000000 then
+                    Done n
+
+                else
+                    Loop (n + 1)
+            )
+        )
+    , show "long fold" (Iter.foldl (+) 0 (Iter.filter (\n -> modBy 7 n == 0) (Iter.range 1 3000000)))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

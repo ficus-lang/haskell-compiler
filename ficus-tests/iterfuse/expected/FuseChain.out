@@ -1,0 +1,9 @@
+sum of squares of evens: 167167000
+tuple fold: (500500,1000)
+record fold: { top = 3000, total = 1501500 }
+nth: Just 150
+length: 667
+find: Just 1024
+foldlWhile: 9870
+float: 125125
+empty: 0

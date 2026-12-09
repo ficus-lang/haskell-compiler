@@ -1,0 +1,22 @@
+spaces: [1,2,3,4,5]
+no spaces: [1,2,3,4,5]
+pipe: [10,20,30,40,50]
+binds looser than minus: [0,1,2,3]
+variables: [2,3,4]
+number then name: [1,2,3]
+fields: [4,5,6]
+record and parens: [8,9,10]
+negative: ([-2,-1,0,1],[-3,-2,-1])
+empty and reversed: ([],[])
+float: [1.5,2.5,3.5]
+float no spaces: [0.5,1.5,2.5]
+hex and underscore: ([10,11,12],[1000,1001,1002],[2,3,4])
+zero: [0,1,2]
+argument in parens: 1000
+list of ranges: [6,15]
+list of folded: [6,10]
+tuple: [(1,7),(2,8),(3,9)]
+next line: [1,2,3]
+two lines: [1,2]
+nested: [1,2,3,2,3,3]
+sum: 5050

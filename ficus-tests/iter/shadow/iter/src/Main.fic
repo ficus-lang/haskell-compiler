@@ -1,0 +1,7 @@
+module Main exposing (x)
+
+import Iter
+
+
+x =
+    1 .. 5

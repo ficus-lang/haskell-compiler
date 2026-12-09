@@ -206,9 +206,11 @@ executable ficus
         Canonicalize.FicConstraintArgs
         Canonicalize.Mode
         Canonicalize.Environment
+        Canonicalize.IterInPlace
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector
+        Canonicalize.RangeSugar
         Canonicalize.Environment.Foreign
         Canonicalize.Environment.Local
         Canonicalize.Expression
@@ -224,6 +226,7 @@ executable ficus
         Ficus.Flags
         Ficus.BackendMark
         Ficus.ElmStrict
+        Ficus.IterOverlay
         Ficus.ParserCompat
         Ficus.CorePackages
         Ficus.Manifest
@@ -277,6 +280,8 @@ executable ficus
         Ficus.Mono.Rc.Top
         Ficus.Mono.Inline
         Ficus.Mono.Known
+        Ficus.Mono.KnownIter
+        Ficus.Mono.IterState
         Ficus.Mono.Twin
         Ficus.Mono.Unbox
         Ficus.Mono.RcCheck
@@ -307,6 +312,7 @@ executable ficus
         Ficus.Mono.Spec
         Ficus.Mono.Spec.Base
         Ficus.Mono.Spec.Growth
+        Ficus.Mono.Spec.IterRange
         Ficus.Mono.Spec.Types
         Ficus.Mono.Spec.Keys
         Ficus.Mono.Spec.Inference
@@ -363,6 +369,8 @@ executable ficus
         Parse.Keyword
         Parse.Members
         Parse.ElmStrict
+        Parse.RangeImport
+        Parse.RangeSugar
         Parse.Keyword_TH
         Parse.Module
         Parse.Number

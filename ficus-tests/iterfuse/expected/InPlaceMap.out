@@ -1,0 +1,10 @@
+element: 0
+element: 10
+element: 20
+doubled: 6995000
+original after doubling: 3497500
+strings: (1000,Just "50")
+fresh: 1499500
+logged: 30
+poly: 3496500
+original at the end: 3497500

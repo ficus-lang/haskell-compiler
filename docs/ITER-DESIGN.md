@@ -114,9 +114,10 @@ source) qualify; `filter` keeps the fresh-vector collector.
 
 ## 6. Range sugar for `.fic`
 
-**Elm grammar check [src: Parse/Symbol.hs:33-66, Parse/Number.hs:142-160; elm/* `infix` lists]:** the operator lexer accepts any run of
-symbol characters, refusing only `.`, `|`, `=`, `:` alone and `->`. So `..` lexes as an operator, which canonicalization reports as
-unknown: no elm/* package declares `infix ..` (the declared set is `&& * + ++ - / // /= :: < </> << <= <?> <| == > >= >> ^ |. |= |> ||`),
+**Elm grammar check [src: Parse/Symbol.hs:33-66, Parse/Number.hs:142-160; elm/* `infix` lists; run: elm0193, ITER-a]:** the operator lexer
+accepts any run of symbol characters, but between two terms `a .. b` never reaches it: the argument parser takes the first `.` as a record
+accessor and fails (EXPECTING RECORD ACCESSOR; `1..n`: WEIRD NUMBER). Only `(..)` lexes as an operator (UNKNOWN OPERATOR). No elm/*
+package declares `infix ..` (the declared set is `&& * + ++ - / // /= :: < </> << <= <?> <| == > >= >> ^ |. |= |> ||`),
 and since 0.19 no other package may. `1..5` fails earlier, in the number lexer (`NumberDot`). `..` appears elsewhere only in
 `exposing (..)` and `T(..)`, parsed separately. **Every expression containing `..` is therefore an error in Elm**, so any meaning given
 to it in `.fic` changes no valid Elm program. `.elm` files keep Elm's error (elm-strict mode).
@@ -131,7 +132,8 @@ to it in `.fic` changes no valid Elm program. `.elm` files keep Elm's error (elm
 **Recommendation R1:** `a .. b` in `.fic` desugars in the parser to the canonical `Iter.range a b` (resolved without an import of `Iter`,
 like `::`), inclusive like `List.range`; step and exclusive ranges stay functions (`Iter.rangeBy`, `Iter.until`). Also teach the `.fic`
 number lexer that digits followed by `..` end the number, so `1..n` works without spaces (in `.elm` it stays `NumberDot`). Error texts:
-in `.elm`, the unknown operator report gains the hint "`..` is a Ficus range; use `List.range` in Elm or rename to `.fic`".
+in `.elm`, Elm's own report with the existing elm-strict hint to rename the file to `.fic` (the source parses as Ficcus); `[a .. b]`
+in `.fic` is RANGE IN A LIST.
 
 ## 7. Tests and benchmarks
 
@@ -141,16 +143,30 @@ against `toList`; `fromIter` by result type, the ambiguity text, a user member; 
 chain); must fuse: no allocation per element by the runtime counters and no `fic_ap` in the loop's C; HOIST shapes of section 4 with
 `vec_copy` counts. `rcfuzz.py` gets an `iter_shape`. The 16 suite programs stay byte identical.
 
-**Benchmarks** (`results/iter/`, `ficus-tools/hamnth_bench.py`, median of 5, idle machine, answers equal):
+**Benchmarks** (`results/iter/`, `ficus-tools/iter_bench.py` for `hamnthstream`, median of 5, idle machine, answers equal):
 
 | program | compared with | gate |
 |---|---|---|
-| **`hamnthstream` (d), `HamNthIter.fic`**: the same `St` and `step` as (b), as `Iter.unfold` + `Iter.nth` | (a) direct loop: 17.5 ms at 10^6, 617 ms at 10^8, 6,960 ms at 10^9 **[run; re-measure (a) first, the compiler changed]** | **(d) <= 1.2 x (a)**, 10^9 in the night queue |
+| **`hamnthstream` (d), `HamNthIter.fic`**: the same `St` and `step` as (b), as `Iter.unfold` + `Iter.nth` | (a) direct loop: 12.3 ms at 10^6, 652 ms at 10^8 **[run, 8 Dec, below]**; 6,960 ms at 10^9 **[run, 17 Nov, not re-run]** | **(d) <= 1.2 x (a)**, 10^9 in the night queue |
 | range, map, filter, sum at 10^8 | hand written loop | <= 1.2 x |
 | `Vector.toIter`, `map`, `Vector.fromIter` at 10^7 | `Vector.map` | <= 1.2 x; in place after ITER-c: faster than `Vector.map` |
 | vector update over a range (section 4) | the same loop written by hand (HOIST applied) | <= 1.2 x, `vec_copy` equal |
 | `Dict.toIter` then `foldl`, 10^6 keys | `Dict.foldl` | <= 1.5 x |
 | (b), (c) | before | unchanged (`Stream`/CIS) |
+
+**`hamnthstream` baselines, 8 Dec (ITER-a, bin/elmficITERA1, no fusion).** `--rc`, gcc 16.2.1 `-O2 -ffp-contract=off`, wall time of the
+whole program, **median of 7**, one run at a time under a 4 GB cap, **not an idle machine**: `nice -n 10` and `taskset -c 2,3` (two
+physical cores), load average 2 to 5 from other work. Answers equal in all four. Command:
+`nice -n 10 taskset -c 2,3 python3 ficus-tools/iter_bench.py --elm bin/elmficITERA1 --elm-home H --out DIR --runs 7`.
+
+| variant | 10^6: ms (min .. max) | x (a) | peak MB | 10^8: ms (min .. max) | x (a) | peak MB |
+|---|---|---|---|---|---|---|
+| (a) direct loop, `HamNth.fic` | 12.3 (11.8 .. 15.0) | 1.00 | 9.3 | 652 (641 .. 666) | 1.00 | 29.4 |
+| (b) CIS stream, `HamNthStream.fic` | 41.3 (40.5 .. 43.9) | 3.36 | 11.6 | 3,413 (3,396 .. 3,491) | 5.24 | 38.7 |
+| (c) CIS, list queues, `HamNthStreamList.fic` | 177 (170 .. 195) | 14.4 | 6.1 | 78,309 (74,772 .. 79,355) | 120 | 83.4 |
+| (d) unfused `Iter`, `HamNthIter.fic` | 33.9 (33.6 .. 35.6) | **2.75** | 11.6 | 2,978 (2,898 .. 3,305) | **4.57** | 38.7 |
+
+ITER-b's gate, (d) <= 1.2 x (a), is therefore about 14.8 ms at 10^6 and 782 ms at 10^8; unfused (d) is already a little faster than (b).
 
 ### 7.1 Measured today: four ways to sum (8 Dec, bin/elmficHead, no compiler change)
 
@@ -175,6 +191,93 @@ the unknown function is an `if`/`case` over a few known closures, as here, unswi
 `if c then foldl f else foldl g`), each branch then (2), under the per-origin budget. (4) needs neither: its fix is the closure ABI
 (a record accumulator passed unboxed, or the boxed cell reused: `reuse_hit` is 0 today). With a known function (`hamnthstream`'s case)
 the record stays a C struct, 0 allocations.
+
+### 7.2 ITER-a as built (feat/iter-a, bin/elmficITERA1)
+
+`overlay/Step.elm`, `overlay/Iter.fic` (C and JavaScript builds, `.fic` importers only); `Parse.RangeSugar`, `Parse.RangeImport`,
+`Canonicalize.RangeSugar`, `Ficus.IterOverlay`; tests `ficus-tests/iter` (gate step `iter`). `..` is read only by `.fic` parses; a module
+that uses it gets `import Iter as FicRange`, so other programs build as before. No fusion.
+
+Departures from the note above:
+* Conversions are `Iter.fromList`/`toList`, `fromArray`/`toArray`, `fromSet`/`toSet`, `fromDict`/`toDict`, `fromVector`/`toVector`, not
+  `List.toIter`/`fromIter` and so on: elm/core's modules cannot gain values from the overlay. Q2's `1 .. n |> List.fromIter` is
+  `Iter.toList (1 .. n)` until ITER-d.
+* `Iter.range`, `rangeBy`, `until` have size hint `Nothing` for every type: `add`, `compare`, `fromInt` give no way from `a` to an `Int`
+  count. ITER-c's preallocation for ranges needs a decision (a member to `Int`, or a rewrite). **Decided and built in ITER-c (8 Dec):
+  a rewrite**, below.
+* A range's state is `( Int, a, Bool )` (index, current element, more), not a remaining count; element `i` is `lo + fromInt i * step`,
+  and a step that does not move the element (wrap, large `Float`) ends the range. **ITER-c:** this stays the generic form (`Float`,
+  `Float32`, `rangeBy` at every type, the JavaScript build).
+
+**ITER-c range decision (feat/iter-c, bin/elmficITERC1).** In the C build, `Iter.range` and `Iter.until` at `Int` (`Int64`) and at the
+sized integer types are `Iter.rangeCounted` and `Iter.untilCounted` of the overlay (same types; `Ficus.Mono.Spec.IterRange`, called from
+`Spec.Resolve` when the element type at the use is exact). Their state is ( remaining, element, whole ): the length is exact,
+`ficToBits hi - ficToBits lo + 1` in wrapping `Int` arithmetic (`ficToBits` is `identity` at `Int` and the type's `toInt` kernel at a sized
+type, the bit pattern for `Word64`), the element steps by `add x (fromInt 1)` and is not compared, and `whole` is read only when the
+count reaches 0. Fused, this is a counted loop: no `fromInt` of an index, no moved check, no `more` flag per element. The size hint is
+`Just n`, so `Iter.toVector` allocates once (`withCapacity`); other sources keep `Nothing` and grow as before. Edges: a range of more
+than `maxInt` elements (only `Int` and `Word64`) counts down through the negative numbers and has hint `Nothing`; the whole 64 bit domain
+(2^64 elements, `minInt .. maxInt`, `0 .. Word64.maxValue`) starts at count 0 with `whole`, so all 2^64 elements come. `rangeBy` stays
+generic (an `Int` step count needs a division that `Word64` cannot do in signed `Int`). Tests: `ficus-tests/iterfuse` RangeEdges
+(the 8 bit domains, the tops of `Int` and `Word64`, the whole domains taken from, above `maxInt`, empty, single, `until`; literal
+goldens) and FuseCollect (allocations of `toVector` the same at two sizes).
+* `Set` and `Dict` iterators walk `toList` (the tree constructors are not visible to the overlay): no lazy tree walk, and the 1.5x
+  `Dict.toIter` gate of section 7 is not expected to hold yet.
+* `Stream`, `toStream` and `fromStream` are in `Iter` (no `Stream` module). Added: `indexedMap`, `find`, `length`, `sum`, `until`.
+* `nth` counts from 0. With a project or package module `Vector`, `Iter` has no `fromVector`/`toVector`; with one named `Iter`, `..` is
+  an unknown operator.
+* JavaScript: `Int64` is a JavaScript number there (before ITER-a too), so `Int64` ranges near the limits are inexact on that target.
+
+### 7.3 ITER-b as built (feat/iter-b, bin/elmficITERB1)
+
+New modules `Ficus.Mono.KnownIter` (pure helpers), `Ficus.Mono.IterState` (a pass between Inline and Unbox); hooks in `Known`
+(`iterOn`: `FICUS_NO_ITERFUSE` unset, expansion on, the program has `Iter` clones) and `Unbox`. Switches: `FICUS_NO_ITERFUSE=1` (all of
+ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STATS`: `iter-expansions`, `iter-expand:<name>`,
+`iter-value-copies`, `iter-case-reductions`, `iter-inlined-once`, `iter-tuple-reductions`, `iter-state-args/params/results`, refusals
+`iter-refused-*`, `iter-case-refused-*`, `iter-inline-refused-*`. Tests `ficus-tests/iterfuse` (step `iterfuse`) and
+`ficus-tests/iterb_identity.py` (step `iterbid`); `ficus-tools/iter_chain_bench.py`.
+
+* **K1.** Builders are the `Iter` module's functions whose tail is the `Iter` constructor (grown by saturated tail calls of builders).
+  At an `Iter` parameter position (a parameter only scrutinized by an `Iter` pattern or passed on at such a position) a builder call is
+  expanded without W2's known-argument condition, also through lets and at the tail of the result. A top-level value whose body is an
+  `Iter` (`fibs = Iter.unfold ...`) is copied at the use.
+* **K2.** `case Iter a b c of Iter s h k -> body` is reduced in Known; lifted copies that capture the pattern variables are rewritten
+  with the substitution.
+* **K3.** After the rounds, a copy (or a non-recursive input function, not main, without lambdas) with one live reference, called from
+  an `Iter` copy, is inlined there regardless of size; then `case (.., (e1, .., en)) of (x1, .., xn)` is let-bound.
+* **Added (not in section 3).** `IterState` makes a reference state, accumulator or result parameter of an `Iter` copy a struct when all
+  calls pass that struct: without it `St` and tuple/record accumulators were boxed per element. `Unbox`: a reference pattern variable
+  bound to a struct field becomes that struct (its uses are arguments; the generator boxes them) and constructor arguments are flattened
+  at the layout's field classes; before, the variable was bound to the struct's first leaf (latent, RcCheck "read when not alive").
+  `overlay/Iter.fic`: `range`/`rangeBy` steps have one `Yield` leaf (Inline's rule A does not copy a non-tiny branch twice).
+* **Departures.** `Debug.log` in `f` fuses (the pull order is Elm's; NoFuse checks the output only). `take`, `indexedMap`, `zip` fuse
+  but allocate per element (a struct in a struct is boxed). The "146 compiles" set was not found; `iterb_identity.py` compares 228
+  (114 programs, --rc and --no-rc): identical to elmficITERA1.
+
+* **Measured (8 Dec, elmficITERB1, `nice -n 10 taskset -c 2,3`, median of 7, answers equal).** hamnthstream (d) / (a): 10^6
+  14.8 / 12.5 ms = **1.18** (load 2.6); 10^8 742 / 809 ms = **0.92** (load 9 falling to 3); (d) allocates nothing per element.
+  Chain `range 1 n |> map (*3) |> filter |> sum` at 10^8: 108 ms against the hand loop's 49 ms = **2.21, gate missed** (unfused
+  1,121 ms, so fusion is 10x). The fused loop has no closure or allocation; the gap is the generic range step per element
+  (`fromInt` of the index, the "element moved" compare, the `more` flag), not vectorization (both loops the same without it). The
+  fix is in the range itself: with ITER-c's range decision (section 7.2) an `Int` range can step the element directly.
+
+### 7.4 ITER-c as built (feat/iter-c, bin/elmficITERC1)
+
+* **Counted ranges and preallocation:** section 7.2, "ITER-c range decision".
+* **In place map (section 4).** `Canonicalize.IterInPlace` writes `Iter.toVector (Iter.map f (Iter.fromVector v))` (calls, `|>`, `<|`)
+  as `Iter.ficMapVector f v` (that chain, in the overlay). At `f : a -> a` with exact types the resolver sends it to
+  `ficMapVectorInPlace`, a loop of `Vector.update i f` ending on a counter: HOIST tests the vector once at entry (copies a shared one
+  there), the updates are in place. The redirect matches the use with the target's own scheme (`Spec.Resolve.viaCloneOwn`). Inside a
+  function polymorphic in the element type (class keyed) the chain stays the fresh-vector collector. JavaScript: the generic chain.
+* **HOIST conditions:** `ficus-tests/iterhoist` (gate step `iterhoist`, hoist1's runner with `--cases`, EXPECT names may be
+  `Module.function`): collect into a new vector `fresh`, update over a range and the in place map `hoisted` with `vec_copy` equal to
+  `FICUS_NO_HOIST=1`, a loop decided by the vector's elements refused. Gate step `hoist1` (17 cases) added to gates.sh.
+* **Measured (8 Dec, elmficITERC1, `nice -n 10 taskset -c 2,3`, median of 7, answers equal).** Chain at 10^8: 50.3 against 50.5 ms
+  = **1.00** (10^6: 1.10; load 5). hamnthstream (d)/(a) at 10^6: 16.5 / 14.4 ms = **1.15** (load 5). Vector at 10^7, 10 rounds:
+  toIter/map/fromIter 151 ms against `Vector.map` 466 ms = **0.32** (in place); update over a range 128 against 134 ms = **0.96**,
+  `vec_copy` 0 = 0 (load 4.5). gourdon (CountPrimes, M, T) C identical to elmficITERB1; programs without Iter 228/228 identical.
+* **Departures.** `rangeBy` stays generic. The test runner accepts one gcc warning, `-Wfree-nonheap-object` on a static nullary object
+  (`fic_nul<k>`, immortal) in an unfused `take` loop (RangeEdges); it was seen in ITER-b too.
 
 ## 8. Slice plan
 

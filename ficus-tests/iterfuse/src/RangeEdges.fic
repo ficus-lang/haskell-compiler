@@ -1,0 +1,64 @@
+module RangeEdges exposing (main)
+
+{-| ITER-c: the counted ranges (Iter.rangeCounted, untilCounted) at their edges: whole domains of the 8 bit types, the top of
+Int and Word64, the whole 64 bit domain (2^64 elements, taken from), more than maxInt elements, empty and single ranges, `until`.
+Float stays generic. elm/RangeEdges.elm writes the expected values as strings.
+-}
+
+import Int64
+import Int8
+import Iter exposing (Iter)
+import Vector
+import Word64
+import Word8
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+strings : (a -> String) -> Iter s a -> List String
+strings f it =
+    Iter.toList (Iter.map f it)
+
+
+results : List ()
+results =
+    [ show "Word8 whole length" (Iter.length (Word8.fromInt 0 .. Word8.maxValue))
+    , show "Word8 whole sum" (Iter.foldl (\x s -> s + Word8.toInt x) 0 (Word8.minValue .. Word8.maxValue))
+    , show "Word8 top" (strings Word8.toString (Word8.fromInt 253 .. Word8.maxValue))
+    , show "Int8 whole length" (Iter.length (Int8.minValue .. Int8.maxValue))
+    , show "Int8 ends" (strings Int8.toString (Iter.filter (\x -> x < Int8.fromInt (-126) || x > Int8.fromInt 125) (Int8.minValue .. Int8.maxValue)))
+    , show "Int top" (strings String.fromInt ((Int64.maxValue - 2) .. Int64.maxValue))
+    , show "Int bottom" (strings String.fromInt (Int64.minValue .. (Int64.minValue + 2)))
+    , show "Int whole take 3" (strings String.fromInt (Iter.take 3 (Int64.minValue .. Int64.maxValue)))
+    , show "Int above maxInt take 2" (strings String.fromInt (Iter.take 2 (Int64.minValue .. 0)))
+    , show "Word64 top" (strings Word64.toString (Iter.rangeBy (Word64.maxValue - Word64.fromInt 2) Word64.maxValue (Word64.fromInt 1)))
+    , show "Word64 top counted" (strings Word64.toString ((Word64.maxValue - Word64.fromInt 2) .. Word64.maxValue))
+    , show "Word64 whole take 2" (strings Word64.toString (Iter.take 2 (Word64.minValue .. Word64.maxValue)))
+    , show "Word64 above maxInt take 2" (strings Word64.toString (Iter.take 2 (Word64.fromInt 1 .. Word64.maxValue)))
+    , show "Int empty" (strings String.fromInt (5 .. 4))
+    , show "Int single" (strings String.fromInt (4 .. 4))
+    , show "Int negative" (strings String.fromInt ((-3) .. 1))
+    , show "until" (strings String.fromInt (Iter.until 3 7))
+    , show "until empty" (strings String.fromInt (Iter.until 7 7))
+    , show "until Word8 top" (strings Word8.toString (Iter.until (Word8.fromInt 250) Word8.maxValue))
+    , show "until Int8 bottom" (strings Int8.toString (Iter.until Int8.minValue (Int8.fromInt (-125))))
+    , show "Float" (strings String.fromFloat (0.5 .. 3.5))
+    , show "vector of range" (Vector.length (Iter.toVector (1 .. 1000)))
+    , show "vector of filtered range" (Vector.length (Iter.toVector (Iter.filter (\x -> modBy 3 x == 0) (1 .. 1000))))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ u -> u) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

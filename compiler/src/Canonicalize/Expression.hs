@@ -36,6 +36,9 @@ import qualified Canonicalize.Environment.Dups as Dups
 import qualified Canonicalize.Constraints as Constraints
 import qualified Canonicalize.Members as Members
 import qualified Canonicalize.Pattern as Pattern
+import qualified Canonicalize.RangeSugar as RangeSugar
+import qualified Canonicalize.IterInPlace as IterInPlace
+import qualified Parse.RangeImport as RangeImport
 import qualified Canonicalize.Selectors as CSelectors
 import qualified Canonicalize.Type as Type
 import qualified Data.Index as Index
@@ -110,7 +113,7 @@ canonicalize env (A.At region expression) =
       Can.Negate <$> canonicalize env expr
 
     Src.Binops ops final ->
-      A.toValue <$> canonicalizeBinops region env ops final
+      A.toValue . IterInPlace.rewrite env <$> canonicalizeBinops region env ops final      -- Ficcus (ITER-c): in place map
 
     Src.Lambda srcArgs body ->
       delayedUsage $
@@ -127,7 +130,7 @@ canonicalize env (A.At region expression) =
           return (Can.Lambda args cbody, freeLocals)
 
     Src.Call func args ->
-      Can.Call
+      (\f as -> A.toValue (IterInPlace.rewrite env (A.At region (Can.Call f as))))      -- Ficcus (ITER-c): in place map
         <$> canonicalize env func
         <*> traverse (canonicalize env) args
 
@@ -217,13 +220,18 @@ canonicalizeBinops overallRegion env ops final =
     canonicalizeHelp (expr, A.At region op) =
       (,)
         <$> canonicalize env expr
-        <*> Env.findBinop region env op
+        <*> RangeSugar.findBinop region env op      -- Ficcus (ITER-a): `..`
   in
-  runBinopStepper overallRegion =<< (
-    More
-      <$> traverse canonicalizeHelp ops
-      <*> canonicalize env final
-  )
+  do  expr0 <-
+        runBinopStepper overallRegion =<< (
+          More
+            <$> traverse canonicalizeHelp ops
+            <*> canonicalize env final
+        )
+      if any (RangeSugar.isRange . A.toValue . snd) ops
+        then do  range <- findVarQual overallRegion env RangeImport.prefix (N.fromString (S.fromChars "range"))
+                 return (RangeSugar.rewrite range expr0)
+        else return expr0
 
 
 data Step

@@ -45,6 +45,7 @@ import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Concurrent as Conc
 import qualified Ficus.Mono.Lazy as Lazy
+import qualified Ficus.IterOverlay as IterOverlay
 import qualified Ficus.Mono.FileSystem as FsOverlay
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.JsOverlay as JsO
@@ -53,6 +54,7 @@ import qualified Ficus.Mono.PortsHeader as PortsHeader
 import qualified Ficus.Mono.Rc as Rc
 import qualified Ficus.Mono.Inline as Inline
 import qualified Ficus.Mono.Known as Known
+import qualified Ficus.Mono.IterState as IterState
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
@@ -371,9 +373,13 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           dumpText <- Task.io (System.Environment.lookupEnv "FICUS_RC_DUMP")
                           -- S7: constructor values made by a small known function and matched at once are not built (counted builds only)
                           let (knownResult, knownCounters) = Known.knownRun program
+                          -- H16 W7a (rule 2): unboxed results of Known clones, between Inline and Twin; `base` = the first clone id Known can hand out
+                          let unboxBase = 1 + maximum (0 : [ n | d <- Mono.mpClones program, let Mono.CloneId n = Mono.mdClone d ])
+                          -- ITER-b: the state of a fused Iter loop unboxed (Ficus.Mono.IterState), between Inline and Unbox
+                          let iterStated = fmap (IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
                           knownStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_STATS")
                           case knownStatsOn of
-                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show knownCounters))
+                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (knownCounters ++ either (const []) snd iterStated)))
                             _ -> return ()
                           -- FICUS_KNOWN_DUMP=text (debugging): print the clones of Known's output whose definition name contains the text
                           knownDump <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_DUMP")
@@ -381,10 +387,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             (Just pat, Right kp) | rcMode ->
                               Task.io (mapM_ (hPutStrLn stderr) (concat [ Print.renderClone Map.empty d | d <- Mono.mpClones kp, pat `List.isInfixOf` Mono.mdName d ]))
                             _ -> return ()
-                          -- H16 W7a (rule 2): unboxed results of Known clones, between Inline and Twin; `base` = the first clone id Known can hand out
-                          let unboxBase = 1 + maximum (0 : [ n | d <- Mono.mpClones program, let Mono.CloneId n = Mono.mdClone d ])
-                          let unboxed = case knownResult of
-                                          Right known -> let ur = Unbox.unboxProgram unboxBase (Inline.inlineProgram known)
+                          let unboxed = case iterStated of
+                                          Right (inlined, _) -> let ur = Unbox.unboxProgram unboxBase inlined
                                                          in if null (Unbox.urErrors ur) then Right ur else Left (Unbox.urErrors ur)
                                           Left errs0 -> Left errs0
                           unboxStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_UNBOX_STATS")
@@ -585,6 +589,10 @@ writeOverlay root =
       -- H21b: the sorts of the List module are written on the Vector, unless the project has a module `Vector` of its own (which wins
       -- over the overlay's: the overlay must not import it); then the list variant is written
       own <- hasOwnVector root jsonText
+      -- ITER-a: Step and Iter (Ficus.IterOverlay); Iter's Vector conversions only with the overlay's Vector
+      writeFile (dir FP.</> IterOverlay.stepFileName) IterOverlay.stepSource
+      writeFile (dir FP.</> IterOverlay.iterFileName) (if own then IterOverlay.iterNoVectorSource else IterOverlay.iterSource)
+      writeFile (dir FP.</> IterOverlay.iterNoVectorFileName) IterOverlay.iterNoVectorSource
       let sortFile = dir FP.</> Overlay.sortFileName
       writeFile sortFile (if own then Overlay.sortListSource else Overlay.sortSource)
       writeFile (dir FP.</> "FicOverlaySort.list.txt") Overlay.sortListSource      -- read instead by Build.sortOverlaySource when a package exposes a `Vector`
@@ -602,7 +610,13 @@ writeJsOverlays root =
       jsonText <- if hasJson then readFileStrict (R.elm_json root) else return ""
       let fsText = FsOverlay.fileSystemSource ("\"elm/bytes\"" `List.isInfixOf` jsonText) ("\"elm/time\"" `List.isInfixOf` jsonText)
       let conText = Stdin.consoleSource ("\"elm/bytes\"" `List.isInfixOf` jsonText)     -- IO-c
-          srcOf o = case JsO.joModule o of { "FileSystem" -> o { JsO.joSource = fsText }; "Console" -> o { JsO.joSource = conText }; _ -> o }
+      own <- hasOwnVector root jsonText     -- ITER-a
+      writeFile (dir FP.</> IterOverlay.iterNoVectorFileName) IterOverlay.iterNoVectorSource
+      let srcOf o = case JsO.joModule o of
+            "FileSystem" -> o { JsO.joSource = fsText }
+            "Console" -> o { JsO.joSource = conText }
+            "Iter" | own -> o { JsO.joSource = IterOverlay.iterNoVectorSource }
+            _ -> o
       mapM_ (\o -> writeIfChanged dir (srcOf o)) JsO.jsOverlays     -- IO-d
       Flags.setExtraSrcDir (Just dir)
       return []

@@ -1,0 +1,8 @@
+module Ranges exposing (..)
+
+{-| no import of Iter: the operator needs none (the type stays unnamed)
+-}
+
+
+small =
+    1 .. 3

@@ -52,6 +52,7 @@ import qualified Ficus.ParserCompat as ParserCompat
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Ficus.BackendMark as BackendMark
 import qualified Ficus.Flags as Flags
+import qualified Ficus.IterOverlay as IterOverlay
 import qualified File
 import qualified Ficus.TypesFile as TypesFile
 import qualified Type.Readout as Typed
@@ -329,9 +330,16 @@ sortOverlaySource :: Map.Map Module.Name Details.Foreign -> FilePath -> Module.N
 sortOverlaySource foreigns path name source =
   do  extra <- Flags.getExtraSrcDir
       let inOverlay = maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra
-      if inOverlay && Module.toChars name == "FicOverlaySort" && any ((== "Vector") . Module.toChars) (Map.keys foreigns)
-        then File.readUtf8 (FP.replaceFileName path "FicOverlaySort.list.txt")
-        else return source
+      let variant =
+            case Module.toChars name of
+              "FicOverlaySort" -> Just "FicOverlaySort.list.txt"
+              "Iter" -> Just IterOverlay.iterNoVectorFileName     -- ITER-a: without the Vector conversions
+              _ -> Nothing
+      case variant of
+        Just file | inOverlay && any ((== "Vector") . Module.toChars) (Map.keys foreigns) ->
+          File.readUtf8 (FP.replaceFileName path file)
+        _ ->
+          return source
 
 
 -- Ficus T1a-2: the overlay's Concurrent module (Ficus.Mono.Concurrent)

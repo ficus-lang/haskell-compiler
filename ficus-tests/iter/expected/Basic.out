@@ -1,0 +1,44 @@
+range: [1,2,3,4,5]
+single: [7]
+empty: []
+negative: [-3,-2,-1,0,1,2,3]
+rangeBy up: [1,4,7,10]
+rangeBy exact end: [1,10]
+rangeBy down: [10,7,4,1]
+rangeBy zero step: []
+rangeBy wrong way: ([],[])
+rangeBy NaN: (0,0,0)
+until: ([0,1,2,3],[],[])
+float: [0.5,1.5,2.5]
+float by: [0,0.1,0.2,0.30000000000000004,0.4,0.5,0.6000000000000001,0.7000000000000001,0.8,0.9,1]
+float down: [1,0.7,0.4,0.10000000000000009]
+float empty: []
+map: [1,4,9,16,25,36]
+indexedMap: [(0,10),(1,11),(2,12)]
+filter: [3,6,9,12,15,18]
+take: ([1,2,3],[],[1,2,3])
+take negative: []
+take of endless: [1,2,4,8]
+zip: [(1,"a"),(2,"b"),(3,"c")]
+zip filtered: [(8,3),(9,4),(10,5)]
+zip empty: []
+concatMap: [1,1,2,1,2,3,1,2,3,4]
+unfold: [6,3,10,5,16,8,4,2]
+foldl: [4,3,2,1]
+foldlWhile: 21
+foldlWhile to the end: 10
+find: (Just 6,Nothing)
+nth: [Just 5,Just 9,Nothing,Nothing]
+length: (1000,0)
+sum: (5000050000,0,9)
+stream: [3,4,5,6]
+streams in a list: [[1,2,3],[9,8]]
+twice: ["1","2","3","1","2","3"]
+list: [3,1,2]
+array: Array.fromList [4,2,3]
+set: Set.fromList [1,2,3]
+dict: Dict.fromList [("a!",10),("b!",20)]
+dict pairs: [(1,"one"),(2,"two")]
+loop: 1024
+long loop: 3000000
+long fold: 642857357142

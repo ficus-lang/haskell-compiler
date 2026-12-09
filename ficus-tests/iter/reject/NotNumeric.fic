@@ -1,0 +1,5 @@
+module NotNumeric exposing (x)
+
+
+x =
+    "a" .. "z"

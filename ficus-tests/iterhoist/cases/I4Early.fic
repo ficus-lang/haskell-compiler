@@ -1,0 +1,44 @@
+module Main exposing (main)
+
+-- REFUSE (section 4, HOIST-1b): the path of the fused loop is decided by the vector's own elements (a zero ends it), so the
+-- per-update test stays; the run copies as often as the reference.
+-- EXPECT Iter.foldlWhileHelp checked
+
+import Iter
+import Step exposing (Step(..))
+import Vector exposing (Vector)
+
+
+clearToZero : Vector Int -> Vector Int
+clearToZero v =
+    Iter.foldlWhile
+        (\i w ->
+            if Vector.get i w == Just 0 then
+                Done w
+
+            else
+                Loop (Vector.set i -1 w)
+        )
+        v
+        (Iter.until 0 (Vector.length v))
+
+
+report : () -> ()
+report _ =
+    let
+        v =
+            Vector.fromList [ 5, 6, 0, 7 ]
+
+        w =
+            clearToZero v
+    in
+    Debug.log "early" ( Vector.toList w, Vector.toList v ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

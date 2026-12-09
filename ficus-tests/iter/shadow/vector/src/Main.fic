@@ -1,0 +1,19 @@
+module Main exposing (main)
+
+import Iter
+import Vector
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log Vector.name (Iter.toList (1..3))
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

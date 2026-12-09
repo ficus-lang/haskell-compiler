@@ -1,0 +1,164 @@
+module Numeric exposing (main)
+
+{-| ITER-a: ranges over the sized types and Float, and the Vector conversions. Written by the test's author with elm/Numeric.elm
+(the same names and values over Int and Float, for Elm 0.19.3).
+-}
+
+import Float32
+import Int16
+import Int32
+import Int64
+import Int8
+import Iter
+import Vector
+import Word16
+import Word32
+import Word64
+import Word8
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+results : List ()
+results =
+    [ show "Int8 low"
+        (Iter.toList (Iter.map Int8.toString ((Int8.fromInt 3)..(Int8.fromInt 6))))
+    , show "Int8 empty"
+        (Iter.toList (Iter.map Int8.toString ((Int8.fromInt 6)..(Int8.fromInt 3))))
+    , show "Int8 at maxValue"
+        (Iter.toList (Iter.map Int8.toString ((Int8.fromInt (125))..Int8.maxValue)))
+    , show "Int8 by 2 to maxValue"
+        (Iter.toList (Iter.map Int8.toString (Iter.rangeBy (Int8.fromInt (125)) Int8.maxValue (Int8.fromInt 2))))
+    , show "Int8 down"
+        (Iter.toList (Iter.map Int8.toString (Iter.rangeBy (Int8.fromInt 2) (Int8.fromInt (-5)) (Int8.fromInt (-3)))))
+    , show "Int8 down to minValue"
+        (Iter.toList (Iter.map Int8.toString (Iter.rangeBy (Int8.minValue + Int8.fromInt 2) Int8.minValue (Int8.fromInt (-1)))))
+    , show "Int16 low"
+        (Iter.toList (Iter.map Int16.toString ((Int16.fromInt 3)..(Int16.fromInt 6))))
+    , show "Int16 empty"
+        (Iter.toList (Iter.map Int16.toString ((Int16.fromInt 6)..(Int16.fromInt 3))))
+    , show "Int16 at maxValue"
+        (Iter.toList (Iter.map Int16.toString ((Int16.fromInt (32765))..Int16.maxValue)))
+    , show "Int16 by 2 to maxValue"
+        (Iter.toList (Iter.map Int16.toString (Iter.rangeBy (Int16.fromInt (32765)) Int16.maxValue (Int16.fromInt 2))))
+    , show "Int16 down"
+        (Iter.toList (Iter.map Int16.toString (Iter.rangeBy (Int16.fromInt 2) (Int16.fromInt (-5)) (Int16.fromInt (-3)))))
+    , show "Int16 down to minValue"
+        (Iter.toList (Iter.map Int16.toString (Iter.rangeBy (Int16.minValue + Int16.fromInt 2) Int16.minValue (Int16.fromInt (-1)))))
+    , show "Int32 low"
+        (Iter.toList (Iter.map Int32.toString ((Int32.fromInt 3)..(Int32.fromInt 6))))
+    , show "Int32 empty"
+        (Iter.toList (Iter.map Int32.toString ((Int32.fromInt 6)..(Int32.fromInt 3))))
+    , show "Int32 at maxValue"
+        (Iter.toList (Iter.map Int32.toString ((Int32.fromInt (2147483645))..Int32.maxValue)))
+    , show "Int32 by 2 to maxValue"
+        (Iter.toList (Iter.map Int32.toString (Iter.rangeBy (Int32.fromInt (2147483645)) Int32.maxValue (Int32.fromInt 2))))
+    , show "Int32 down"
+        (Iter.toList (Iter.map Int32.toString (Iter.rangeBy (Int32.fromInt 2) (Int32.fromInt (-5)) (Int32.fromInt (-3)))))
+    , show "Int32 down to minValue"
+        (Iter.toList (Iter.map Int32.toString (Iter.rangeBy (Int32.minValue + Int32.fromInt 2) Int32.minValue (Int32.fromInt (-1)))))
+    , show "Int64 low"
+        (Iter.toList (Iter.map Int64.toString ((Int64.fromInt 3)..(Int64.fromInt 6))))
+    , show "Int64 empty"
+        (Iter.toList (Iter.map Int64.toString ((Int64.fromInt 6)..(Int64.fromInt 3))))
+    , show "Int64 at maxValue"
+        (Iter.toList (Iter.map Int64.toString ((Int64.maxValue - Int64.fromInt 2)..(Int64.maxValue))))
+    , show "Int64 by 2 to maxValue"
+        (Iter.toList (Iter.map Int64.toString (Iter.rangeBy (Int64.maxValue - Int64.fromInt 2) (Int64.maxValue) (Int64.fromInt 2))))
+    , show "Int64 down"
+        (Iter.toList (Iter.map Int64.toString (Iter.rangeBy (Int64.fromInt 2) (Int64.fromInt (-5)) (Int64.fromInt (-3)))))
+    , show "Int64 down to minValue"
+        (Iter.toList (Iter.map Int64.toString (Iter.rangeBy (Int64.minValue + Int64.fromInt 2) Int64.minValue (Int64.fromInt (-1)))))
+    , show "Word8 low"
+        (Iter.toList (Iter.map Word8.toString ((Word8.fromInt 3)..(Word8.fromInt 6))))
+    , show "Word8 empty"
+        (Iter.toList (Iter.map Word8.toString ((Word8.fromInt 6)..(Word8.fromInt 3))))
+    , show "Word8 at maxValue"
+        (Iter.toList (Iter.map Word8.toString ((Word8.fromInt (253))..Word8.maxValue)))
+    , show "Word8 by 2 to maxValue"
+        (Iter.toList (Iter.map Word8.toString (Iter.rangeBy (Word8.fromInt (253)) Word8.maxValue (Word8.fromInt 2))))
+    , show "Word8 from minValue"
+        (Iter.toList (Iter.map Word8.toString (Word8.minValue..(Word8.fromInt 2))))
+    , show "Word16 low"
+        (Iter.toList (Iter.map Word16.toString ((Word16.fromInt 3)..(Word16.fromInt 6))))
+    , show "Word16 empty"
+        (Iter.toList (Iter.map Word16.toString ((Word16.fromInt 6)..(Word16.fromInt 3))))
+    , show "Word16 at maxValue"
+        (Iter.toList (Iter.map Word16.toString ((Word16.fromInt (65533))..Word16.maxValue)))
+    , show "Word16 by 2 to maxValue"
+        (Iter.toList (Iter.map Word16.toString (Iter.rangeBy (Word16.fromInt (65533)) Word16.maxValue (Word16.fromInt 2))))
+    , show "Word16 from minValue"
+        (Iter.toList (Iter.map Word16.toString (Word16.minValue..(Word16.fromInt 2))))
+    , show "Word32 low"
+        (Iter.toList (Iter.map Word32.toString ((Word32.fromInt 3)..(Word32.fromInt 6))))
+    , show "Word32 empty"
+        (Iter.toList (Iter.map Word32.toString ((Word32.fromInt 6)..(Word32.fromInt 3))))
+    , show "Word32 at maxValue"
+        (Iter.toList (Iter.map Word32.toString ((Word32.fromInt (4294967293))..Word32.maxValue)))
+    , show "Word32 by 2 to maxValue"
+        (Iter.toList (Iter.map Word32.toString (Iter.rangeBy (Word32.fromInt (4294967293)) Word32.maxValue (Word32.fromInt 2))))
+    , show "Word32 from minValue"
+        (Iter.toList (Iter.map Word32.toString (Word32.minValue..(Word32.fromInt 2))))
+    , show "Word64 low"
+        (Iter.toList (Iter.map Word64.toString ((Word64.fromInt 3)..(Word64.fromInt 6))))
+    , show "Word64 empty"
+        (Iter.toList (Iter.map Word64.toString ((Word64.fromInt 6)..(Word64.fromInt 3))))
+    , show "Word64 at maxValue"
+        (Iter.toList (Iter.map Word64.toString ((Word64.maxValue - Word64.fromInt 2)..Word64.maxValue)))
+    , show "Word64 by 2 to maxValue"
+        (Iter.toList (Iter.map Word64.toString (Iter.rangeBy (Word64.maxValue - Word64.fromInt 2) Word64.maxValue (Word64.fromInt 2))))
+    , show "Word64 from minValue"
+        (Iter.toList (Iter.map Word64.toString (Word64.minValue..(Word64.fromInt 2))))
+    , show "Int8 whole"
+        (Iter.length (Int8.minValue..Int8.maxValue))
+    , show "Word8 whole"
+        (Iter.toList (Iter.map Word8.toInt (Word8.minValue..Word8.maxValue)) == List.range 0 255)
+    , show "Int8 by 100"
+        (Iter.toList (Iter.map Int8.toInt (Iter.rangeBy Int8.minValue Int8.maxValue (Int8.fromInt 100))))
+    , show "Word8 sum wraps"
+        (Word8.toInt (Iter.sum (Word8.fromInt 1..Word8.fromInt 100)))
+    , show "Word8 until"
+        (Iter.toList (Iter.map Word8.toInt (Iter.until (Word8.fromInt 253) Word8.maxValue)))
+    , show "Float32"
+        (Iter.toList (Iter.map Float32.toString (Float32.fromFloat 0.5..Float32.fromFloat 3)))
+    , show "Float32 by"
+        (Iter.toList (Iter.map Float32.toString (Iter.rangeBy (Float32.fromFloat 1) (Float32.fromFloat 0) (Float32.fromFloat -0.25))))
+    , show "Float digits"
+        (Iter.toList (Iter.rangeBy 0.1 0.5 0.1))
+    , show "Float fraction"
+        (Iter.toList (0.1..3))
+    , show "Float stalls"
+        (Iter.length (1.0e17..1.00000000000001e17))
+    , show "Float NaN"
+        (( Iter.toList (0 .. 0 / 0), Iter.toList (0 / 0 .. 1) == [], Iter.length (Iter.rangeBy 0 1 (0 / 0)) ))
+    , show "vector"
+        (Vector.toList (Iter.toVector (Iter.map (\n -> n * n) (1..5))))
+    , show "vector filtered"
+        (Vector.toList (Iter.toVector (Iter.filter (\n -> n > 7) (1..10))))
+    , show "vector sized hint"
+        (let
+                v =
+                    Iter.toVector (Iter.fromVector (Vector.fromList [ 1, 2, 3 ]))
+         in
+         ( Vector.length v, Vector.toList v ))
+    , show "vector of strings"
+        (Vector.toList (Iter.toVector (Iter.map String.fromInt (Iter.fromVector (Vector.fromList [ 4, 5 ])))))
+    , show "vector empty"
+        (( Vector.length (Iter.toVector (1..0)), Iter.length (Iter.fromVector Vector.empty) ))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
