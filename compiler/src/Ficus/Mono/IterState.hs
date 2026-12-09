@@ -2,6 +2,7 @@
 {-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.IterState
   ( iterStateProgram
+  , stateProgramWith
   , reclassLocals
   , mapNode
   )
@@ -37,14 +38,21 @@ import Ficus.Mono.KnownIter (isIterModule, iterFuseOn)
 -- | the program with the state parameters unboxed, and the counters (for FICUS_KNOWN_STATS; empty when nothing changed)
 iterStateProgram :: Int -> MProgram -> (MProgram, [(String, Int)])
 iterStateProgram base prog
-  | not iterFuseOn || not (any (isIterModule . mdName) clones0) = (prog, [])
+  | not iterFuseOn || not (any (isIterModule . mdName) (mpClones prog)) = (prog, [])
+  | otherwise = stateProgramWith (isIterModule . mdName) "iter-state" base prog
+
+
+-- | the rule above for the Known clones that satisfy `inHost` (PERF-recabi: Ficus.Mono.RecAbi uses it for the loops outside module
+-- `Iter`); the counters are named with the prefix
+stateProgramWith :: (MDef -> Bool) -> String -> Int -> MProgram -> (MProgram, [(String, Int)])
+stateProgramWith inHost prefix base prog
   | Map.null changes && nArgs == 0 = (prog, [])
   | otherwise = (prog { mpClones = map (openResults . apply) clones }, stats)
   where
     clones0 = mpClones prog
     results0 = Map.fromList [ (mdClone d, mdResult d) | d <- clones0, mdKind d == Function ]
     hosts = Set.fromList [ mdClone d | d <- clones0, isHost d ]
-    isHost d = let CloneId n = mdClone d in n >= base && mdKind d == Function && isIterModule (mdName d) && isJust (mdBody d)
+    isHost d = let CloneId n = mdClone d in n >= base && mdKind d == Function && inHost d && isJust (mdBody d)
     -- step 1: call arguments at their callee's struct result class
     (clones, nArgs) = let xs = [ if Set.member (mdClone d) hosts then argClasses results0 d else (d, 0) | d <- clones0 ] in (map fst xs, sum (map snd xs))
     calls = Map.fromListWith (++) [ (c, [(mdClone d, as)]) | d <- clones, Just b <- [mdBody d], (c, as) <- callsIn b ]
@@ -52,8 +60,8 @@ iterStateProgram base prog
     roots = Set.fromList (maybe [] pure (mpMain prog) ++ Map.elems (mpMembers prog))
     changes = Map.fromList [ (mdClone d, ch) | d <- clones, Just ch <- [candidates d] ]
     newResult = Map.fromList [ (c, r) | (c, (_, Just r)) <- Map.toList changes ]
-    stats = [ ("iter-state-args", nArgs) | nArgs > 0 ] ++ [ ("iter-state-params", n) | let n = sum [ length ps | (ps, _) <- Map.elems changes ], n > 0 ]
-            ++ [ ("iter-state-results", Map.size newResult) | not (Map.null newResult) ]
+    stats = [ (prefix ++ "-args", nArgs) | nArgs > 0 ] ++ [ (prefix ++ "-params", n) | let n = sum [ length ps | (ps, _) <- Map.elems changes ], n > 0 ]
+            ++ [ (prefix ++ "-results", Map.size newResult) | not (Map.null newResult) ]
     candidates d
       | not (Set.member (mdClone d) hosts) || Set.member (mdClone d) roots = Nothing
       | Just b <- mdBody d, mdClone d `elem` exprRefs b =

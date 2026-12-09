@@ -96,3 +96,23 @@ sieve_plain_hoist                  --*   DIST-3: comment of runtime/fic_fdlibm.h
 # no identity program uses FileSystem, so no line is listed.
 # HOIST-1: runtime/fic_vector.h gains fic_vector_own; wordfreq embeds it but has no vector loop (text only)
 wordfreq                           *     HOIST-1: the fic_vector_own hunk of runtime/fic_vector.h (no vector loop in this program)
+# PERF-recabi (Ficus.Mono.RecAbi): a struct accumulator of a self-recursive Known clone outside Iter (List.foldl, Array.foldl, Vector.foldlHelp,
+# a user loop) is carried as a C struct, not a box per step: --rc text of programs with such a loop (mostly elm/core Array's builder
+# record in Array.fromList / initialize: foldl at fic_s_ppi; wordfreq a record fold). --no-rc is unchanged.
+hamming                            --rc  PERF-recabi: struct accumulator of a foldl clone
+hamming_heap_records               --rc  PERF-recabi: struct accumulator of a foldl clone
+wordfreq                           --rc  PERF-recabi: struct accumulator of a foldl clone
+H1Helper                           --rc  PERF-recabi: struct accumulator of a foldl clone
+H2HelperFull                       --rc  PERF-recabi: struct accumulator of a foldl clone
+H3CallerLive                       --rc  PERF-recabi: struct accumulator of a foldl clone
+H4TwoLevel                         --rc  PERF-recabi: struct accumulator of a foldl clone
+H5Nested                           --rc  PERF-recabi: struct accumulator of a foldl clone
+H6DictFull                         --rc  PERF-recabi: struct accumulator of a foldl clone
+H6DictUpd                          --rc  PERF-recabi: struct accumulator of a foldl clone
+H7Closure                          --rc  PERF-recabi: struct accumulator of a foldl clone
+X1Helper                           --rc  PERF-recabi: struct accumulator of a foldl clone
+X3CallerLive                       --rc  PERF-recabi: struct accumulator of a foldl clone
+X5Nested                           --rc  PERF-recabi: struct accumulator of a foldl clone
+X7Closure                          --rc  PERF-recabi: struct accumulator of a foldl clone
+R1Partial                          --rc  PERF-recabi: struct accumulator of a foldl clone
+effects3/E3Array.fic               --rc  PERF-recabi: struct accumulator of a foldl clone
