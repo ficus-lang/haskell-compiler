@@ -121,6 +121,7 @@ ficus-tests/iter/** : iter
 ficus-tests/iterfuse/** : iterfuse     # ITER-b
 ficus-tests/iterb_identity.py : iterbid
 ficus-tests/iterhoist/** : iterhoist     # ITER-c
+ficus-tests/inlineq/** : inlineq     # INLINE-q
 ficus-tests/hoist1/** : hoist1 iterhoist
 ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py : -
 ficus-tests/cache/** : cache

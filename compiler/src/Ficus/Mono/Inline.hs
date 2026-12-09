@@ -47,6 +47,7 @@ import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, patVars)
 import Ficus.Mono.Known (knownOn)
 import Ficus.Mono.Ir
+import Ficus.Mono.Quiet (quietExpr)
 
 
 {-# NOINLINE inlineOn #-}
@@ -151,20 +152,8 @@ table clones =
 -- | an expression that prints nothing and calls no unknown function (so it may be skipped when its value is not needed)
 quietIn :: Set.Set CloneId -> MExpr -> Bool
 quietIn qs e =
-  (case mNode e of
-     MCall f _ ->
-       case mNode f of
-         MKernel k _ -> not (isDebug k)
-         MCtor _ _ _ -> True
-         MGlobal c -> Set.member c qs
-         _ -> False
-     MKernel k _ -> not (isDebug k)
-     MLam _ _ -> False
-     _ -> True)
-  && all (quietIn qs) (case mNode e of { MCall f args | isHead f -> args; _ -> children e })
-  where
-    isHead f = case mNode f of { MKernel _ _ -> True; MCtor _ _ _ -> True; MGlobal _ -> True; _ -> False }
-    isDebug k = "Debug." `List.isInfixOf` k
+  -- INLINE-q: a function passed as a value is not quiet unless it is a quiet clone or kernel (Ficus.Mono.Quiet)
+  quietExpr qs e
 
 
 size :: MExpr -> Int
@@ -360,7 +349,8 @@ consumerOf d =
 
 
 -- RULE (T): `case (e1, .., en) of (q1, .., qn) -> x; _ -> d` becomes nested cases, so that rule (A) applies to each component.
--- A component after the first is evaluated only when the earlier ones match (it is quiet: nothing is printed either way)
+-- A component after the first is evaluated only when the earlier ones match (it is quiet, Ficus.Mono.Quiet: nothing is printed and
+-- nothing crashes either way)
 
 
 ruleT :: Tab -> Class -> [(MExpr, MPat)] -> MExpr -> MExpr -> M (Maybe MExpr)

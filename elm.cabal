@@ -279,6 +279,7 @@ executable ficus
         Ficus.Mono.Rc.Walk
         Ficus.Mono.Rc.Top
         Ficus.Mono.Inline
+        Ficus.Mono.Quiet
         Ficus.Mono.Known
         Ficus.Mono.KnownIter
         Ficus.Mono.IterState
