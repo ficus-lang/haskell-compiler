@@ -23,7 +23,7 @@ def main():
     a = ap.parse_args()
     elm, ref, home = os.path.abspath(a.elm), os.path.abspath(a.ref), os.path.abspath(a.elm_home)
     progs = programs()
-    jobs = [(n, src, flags) for n, src in progs for flags in (["--rc"], [])]
+    jobs = [(n, src, flags) for n, src in progs for flags in (["--rc"], ["--no-rc"])]
     bad = same = fused = 0
     with tempfile.TemporaryDirectory(prefix="itere-id-", dir=os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         def one(job):
@@ -36,7 +36,7 @@ def main():
             return job, new, old, off, k, err
         with ThreadPoolExecutor(a.jobs) as ex:
             for (n, src, flags), new, old, off, k, err in ex.map(one, jobs):
-                tag = "%s %s" % (n, flags[0] if flags else "--no-rc")
+                tag = "%s %s" % (n, flags[0])
                 if k:
                     fused += 1
                     if off == old: print("fused %s: %d chains; FICUS_NO_LISTFUSE=1 identical" % (tag, k))
