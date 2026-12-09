@@ -1,0 +1,79 @@
+module LList exposing (LList(..), fromIter, toIter)
+
+{-| Ficcus ITER-f (docs/ITER-DESIGN.md section 5): the bridge between `Iter` (a recipe, run again by each traversal) and `Lazy`
+(a value computed once and shared). An `LList a` is a lazy list: the head of a cell is a value, the rest is a `Lazy` cell, so the
+elements are computed on demand and kept, and any number of readers (or traversals) share them.
+
+    LList.fromIter (Iter.unfold 0 Nothing (\n -> Yield (n * n) (n + 1)))   -- the squares, without end
+        |> LList.toIter
+        |> Iter.take 5
+        |> Iter.toList
+    --> [ 0, 1, 4, 9, 16 ]
+
+Importable from `.fic` modules only; not in the prelude; a module `LList` of the project or of a package wins over this one. It
+imports `Lazy`, `Iter` and `Step`.
+
+**Choose between the three.** An `Iter` recomputes its elements for each traversal and keeps nothing (cheap steps, one pass, fuses
+into a loop). An `LList` computes each element once and keeps it for as long as the cell is held (costly or shared elements, several
+passes, an infinite source read piecemeal). `Lazy` alone is one value. The cost of the lazy list is that of `Lazy` (see section 5.6
+of the guide): a cell, a thunk and a memo per element, so an `LList` of cheap Ints is several times slower than the loop or the
+`Iter`. Do not hold the head of a long list that you traverse once: a top-level `LList` is kept for the whole run; build it inside
+a function and let the traversal drop the cells it has passed.
+
+An `LList` behaves like any custom type holding a `Lazy` for the rest of the language: `==` of two lists that reach a `Lazy` cell is
+the crash of `==` on functions (as for `Lazy`), `Debug.toString` shows `<function>` for the tail, and a derived member is refused.
+
+@docs LList, fromIter, toIter
+
+-}
+
+import Iter exposing (Iter(..))
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+import Step exposing (Next(..))
+
+
+{-| A list whose tail is computed on demand, once. The first element of a cell is already computed; the rest is not until read.
+(To skip computing elements, store `Lazy` elements.)
+-}
+type LList a
+    = Nil
+    | Cons a (Lazy (LList a))
+
+
+{-| The lazy list of the elements of the iterator, in order. The steps run when a cell is read, and only as far as it is read:
+the first element is looked for at once (the list is `Nil` or a `Cons`), each further one when the tail of the cell before it is
+first forced, and never twice. `Skip` steps are run through. The iterator itself is not held beyond what its state holds.
+-}
+fromIter : Iter s a -> LList a
+fromIter (Iter state _ step) =
+    fromIterHelp step state
+
+
+fromIterHelp : (s -> Next a s) -> s -> LList a
+fromIterHelp step s =
+    case step s of
+        Yield a next ->
+            Cons a (makeLazy (\() -> fromIterHelp step next))
+
+        Skip next ->
+            fromIterHelp step next
+
+        Stop ->
+            Nil
+
+
+{-| The iterator of the elements of the list. The state is the not yet forced rest of the list, so the traversal forces exactly the
+cells it reads (`take n` forces `n` tails at most), and it shares them with every other reader of the list. Its size is not known.
+-}
+toIter : LList a -> Iter (Lazy (LList a)) a
+toIter list =
+    Iter (makeLazy (\() -> list))
+        Nothing
+        (\rest ->
+            case lazyValue rest of
+                Cons a tail ->
+                    Yield a tail
+
+                Nil ->
+                    Stop
+        )
