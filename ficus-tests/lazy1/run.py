@@ -11,6 +11,8 @@ Programs (src/*.fic; the numbers are those of the design note's test list):
   Holders (6)       temporary cells; cells in List, Dict, Vector
   Nested (7)        cells forced inside other cells' thunks: each thunk runs once (rev 454)
   EqShow (8)        Debug.toString is <function>; == of a cell with itself is True, of two cells the crash of == on functions
+  Bridge (ITER-f)   LList over Lazy (overlay/LList.fic): fromIter runs the steps only as far as the list is read, each once (the step logs);
+                    two traversals share the cells; Skip, an empty iterator, a hand built list, zip, a round trip through Iter
   Bound             (packages request 20) 10^6 cells of a stream made inside its loop: with --js, node runs it under a 16 MB heap
 Legs: --rc to C: gcc and clang -O2 -Wall -Wextra -pedantic (no diagnostics), gcc with ASan/UBSan and -DFIC_STATS (0 live objects),
 gcc -DFIC_DROP_ALL (0 bad, 0 live); without --rc: gcc; --target=wasm with and without --rc under wasmtime (--no-wasm: none). Each
@@ -32,7 +34,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
 RT = os.path.join(WS, "targets", "c")
 CASES = [("Shared", 0), ("NeverForced", 0), ("Values", 0), ("SelfDirect", 1), ("SelfTwo", 1), ("GlobalCycle", 0), ("Holders", 0),
-         ("Nested", 0), ("EqShow", 1), ("Bound", 0)]
+         ("Nested", 0), ("EqShow", 1), ("Bound", 0), ("Bridge", 0)]
 HEAP_CAP = {"Bound": 16}     # MB of node's old space
 REJECTS = [("DeriveLazy.fic", "CANNOT DERIVE"), ("PortLazy.fic", "PORT ERROR"), ("CompareLazy.fic", "TYPE MISMATCH"),
            ("ElmImport.elm", "MODULE NOT FOUND")]

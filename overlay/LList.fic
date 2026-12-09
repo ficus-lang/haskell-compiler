@@ -20,8 +20,9 @@ of the guide): a cell, a thunk and a memo per element, so an `LList` of cheap In
 `Iter`. Do not hold the head of a long list that you traverse once: a top-level `LList` is kept for the whole run; build it inside
 a function and let the traversal drop the cells it has passed.
 
-An `LList` behaves like any custom type holding a `Lazy` for the rest of the language: `==` of two lists that reach a `Lazy` cell is
-the crash of `==` on functions (as for `Lazy`), `Debug.toString` shows `<function>` for the tail, and a derived member is refused.
+An `LList` behaves like any custom type that holds a `Lazy`: `==` of a list with itself is `True`, of two different lists that reach
+a `Lazy` cell it is the crash of `==` on functions (as for `Lazy`); `Debug.toString` shows the tail as `<function>`
+(`Cons 1 <function>`); a derived member is refused.
 
 @docs LList, fromIter, toIter
 
@@ -46,20 +47,27 @@ first forced, and never twice. `Skip` steps are run through. The iterator itself
 -}
 fromIter : Iter s a -> LList a
 fromIter (Iter state _ step) =
-    fromIterHelp step state
+    lazyValue (fromIterHelp step state)
 
 
-fromIterHelp : (s -> Next a s) -> s -> LList a
+{-| The step runs inside the thunk of the cell and nowhere else. (The shape matters: with the step called outside the thunk and
+the thunk calling this function again, a counted range or `take` as the argument of `fromIter` made the fusion of ITER-b emit C
+that does not compile, in elmficITERDE1; the bug is not in this module.)
+-}
+fromIterHelp : (s -> Next a s) -> s -> Lazy (LList a)
 fromIterHelp step s =
-    case step s of
-        Yield a next ->
-            Cons a (makeLazy (\() -> fromIterHelp step next))
+    makeLazy
+        (\() ->
+            case step s of
+                Yield a next ->
+                    Cons a (fromIterHelp step next)
 
-        Skip next ->
-            fromIterHelp step next
+                Skip next ->
+                    lazyValue (fromIterHelp step next)
 
-        Stop ->
-            Nil
+                Stop ->
+                    Nil
+        )
 
 
 {-| The iterator of the elements of the list. The state is the not yet forced rest of the list, so the traversal forces exactly the
