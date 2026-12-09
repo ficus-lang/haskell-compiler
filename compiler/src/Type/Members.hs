@@ -50,6 +50,7 @@ import qualified Data.Map.Strict as Map
 
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
+import qualified AST.IterMembers as IterMembers
 import qualified AST.Derive as Derive
 import qualified AST.Members as Members
 import qualified AST.Prim.Module as Module
@@ -511,6 +512,12 @@ resolve tools table env obligation@(Obligation region function member subject ti
                       return (Done [] [Error.MemberNeedsSignature region function member (T.nameToChars name)])
 
                 maybeMembers
+                  -- (ITER-d) `toIter` and `fromIter` of List, Array, Vector, Set, Dict: the type of the conversion of `Iter`
+                  -- (A5 rule 2: `fromIter` is picked by the result, which is the subject)
+                  | Just annotation <- IterMembers.annotation (Members.typeId home name) (N.toChars member)
+                  , WK.builtinHas (if home == ModuleName.list then WK.BList else WK.BIterable) (N.toChars member) ->
+                      do  instance_ <- _instantiate tools annotation
+                          unify (Error.MemberOfType (T.nameToChars name)) instance_ []
                   | Just kind <- WK.builtinOfApp home name (length args) ->
                       builtin kind (T.nameToChars name) args
                   -- (A4b) the sized integers and Float32 of the overlay have `hash` (their other members are written);
@@ -518,7 +525,7 @@ resolve tools table env obligation@(Obligation region function member subject ti
                   | Just shape <- sizedBuiltin (N.toChars member) (Members.typeId home name), Just _ <- maybeMembers ->
                       shaped shape (T.nameToChars name) []
                   | open, Members.typeId home name `elem` containerIds ->
-                      builtin WK.BContainer (T.nameToChars name) args
+                      builtin (if IterMembers.isContainerId (Members.typeId home name) then WK.BIterable else WK.BContainer) (T.nameToChars name) args
                   | open, Members.typeId home name `elem` enumIds, null args ->
                       builtin WK.BBounded (T.nameToChars name) []
                   | isBuiltin home ->

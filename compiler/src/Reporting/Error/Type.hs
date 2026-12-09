@@ -34,6 +34,7 @@ import qualified AST.Prim.TypeVar as T (Var, varToChars)
 import qualified Data.Index as Index
 import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
+import qualified Reporting.Error.Iter as IterError
 import qualified Reporting.Render.Code as Code
 import qualified Reporting.Render.Type as RT
 import qualified Reporting.Render.Type.Localizer as L
@@ -429,7 +430,11 @@ toReport source localizer err =
                   D.reflow "Nothing around it settles the type. Add a type annotation that names it." : ownersSentence
       in
       Report.Report "AMBIGUOUS TYPE" region [] $
-        Code.toSnippet source region Nothing (D.reflow first, D.stack settle)
+        Code.toSnippet source region Nothing $
+          -- (ITER-d) `toIter` / `fromIter` of `Iter`: the containers have them, so say which and how to name one
+          case IterError.ambiguous needed owners valueName of
+            Just (headline, advice) -> (D.reflow headline, D.stack advice)
+            Nothing -> (D.reflow first, D.stack settle)
 
     HiddenCycle region name ->
       Report.Report "INFINITE TYPE" region [] $

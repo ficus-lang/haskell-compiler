@@ -36,6 +36,7 @@ import qualified Canonicalize.Environment.Dups as Dups
 import qualified Canonicalize.Constraints as Constraints
 import qualified Canonicalize.Members as Members
 import qualified Canonicalize.Pattern as Pattern
+import qualified Canonicalize.IterMembers as IterMembers
 import qualified Canonicalize.RangeSugar as RangeSugar
 import qualified Canonicalize.IterInPlace as IterInPlace
 import qualified Parse.RangeImport as RangeImport
@@ -783,7 +784,10 @@ findVarOrSelector region env@(Env.Env _ vs _ _ _ qvs _ _) name =
 
 
 findVarQual :: A.Region -> Env.Env -> Module.Prefix -> N.Name -> Result FreeLocals w Can.Expr_
-findVarQual region env@(Env.Env localHome vs _ _ _ _ _ _) prefix name =
+findVarQual region env@(Env.Env localHome vs _ _ _ _ _ _) prefix name
+  -- Ficcus (ITER-d): `List.fromIter`, `Vector.toIter`, ... are the conversions of the core `Iter`
+  | Just node <- IterMembers.alias env prefix name = Result.ok node
+  | otherwise =
   -- Ficus (ATTACH A1): a module or alias path wins; if it does not name `name`, a member of the type `prefix`
   case Members.resolve env prefix name of
     Members.NotMember ->
