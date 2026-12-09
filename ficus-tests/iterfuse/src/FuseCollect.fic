@@ -1,0 +1,44 @@
+module FuseCollect exposing (main)
+
+{-| ITER-c must fuse: a counted range collected into a vector (`Iter.toVector`, allocated once from the exact length: the
+allocations do not grow with `size`), and through `map`. elm/FuseCollect.elm is the same program over Array for the golden.
+-}
+
+import Iter exposing (Iter)
+import Vector exposing (Vector)
+
+
+size : Int
+size =
+    1000
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+total : Vector Int -> Int
+total v =
+    Vector.foldl (+) 0 v
+
+
+results : List ()
+results =
+    [ show "range to vector" (total (Iter.toVector (1 .. size)))
+    , show "mapped range to vector" (total (Iter.toVector (Iter.map (\x -> x * x) (1 .. size))))
+    , show "until to vector" (Vector.length (Iter.toVector (Iter.until 0 size)))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ u -> u) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

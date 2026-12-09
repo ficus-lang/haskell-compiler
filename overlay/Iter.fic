@@ -177,6 +177,90 @@ until lo hi =
         )
 
 
+{-| ITER-c: `range` at `Int` and at the sized integer types. The C build's calls of `range` at those types come here
+(Ficus.Mono.Spec.Resolve); the JavaScript build and `Float` keep `range`. The state is ( remaining, element, whole ): the
+number of elements is exact (`Int` arithmetic wraps, so a range of more than `maxInt` elements counts down through the
+negative numbers, and the whole domain of a 64 bit type, 2^64 elements, starts at 0 with `whole`), the element steps by one
+and is not compared with `hi`; `whole` is read only when the count reaches 0.
+-}
+rangeCounted : a -> a -> Iter ( Int, a, Bool ) a
+    where
+        a has add : a -> a -> a
+        a has compare : a -> a -> Order
+        a has fromInt : Int -> a
+rangeCounted lo hi =
+    let
+        some =
+            compare lo hi /= GT
+
+        n =
+            if some then
+                ficToBits hi - ficToBits lo + 1
+
+            else
+                0
+
+        whole =
+            some && n == 0
+    in
+    Iter ( n, lo, whole )
+        (if whole || n < 0 then
+            Nothing
+
+         else
+            Just n
+        )
+        (\( k, x, w ) ->
+            if k == 0 && not w then
+                Stop
+
+            else
+                Yield x ( k - 1, add x (fromInt 1), False )
+        )
+
+
+{-| ITER-c: `until` at `Int` and at the sized integer types (as `rangeCounted`; `hi` is not included, so the count is exact
+and never the whole domain).
+-}
+untilCounted : a -> a -> Iter ( Int, a, Bool ) a
+    where
+        a has add : a -> a -> a
+        a has compare : a -> a -> Order
+        a has fromInt : Int -> a
+untilCounted lo hi =
+    let
+        n =
+            if compare lo hi == LT then
+                ficToBits hi - ficToBits lo
+
+            else
+                0
+    in
+    Iter ( n, lo, False )
+        (if n < 0 then
+            Nothing
+
+         else
+            Just n
+        )
+        (\( k, x, w ) ->
+            if k == 0 && not w then
+                Stop
+
+            else
+                Yield x ( k - 1, add x (fromInt 1), False )
+        )
+
+
+{-| ITER-c: the value as an `Int` with the same bits (an unsigned 64 bit value above `maxInt` is negative). The compiler
+replaces the body at `Int` (identity) and at the sized integer types (their `toInt`); only `rangeCounted` and
+`untilCounted` call it, and only at those types.
+-}
+ficToBits : a -> Int
+ficToBits _ =
+    0
+
+
 {-| The first state, the number of elements if it is known, the step.
 -}
 unfold : s -> Maybe Int -> (s -> Next a s) -> Iter s a

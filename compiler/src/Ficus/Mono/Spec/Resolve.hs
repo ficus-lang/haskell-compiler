@@ -37,6 +37,7 @@ import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Overlay (overlayId, randomOverlayPrefix, vectorModuleId)
 import Ficus.Mono.Concurrent (concRedirect)
 import Ficus.Mono.Lazy (lazyRedirect)
+import Ficus.Mono.Spec.IterRange (iterRangeRedirect)
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), calleeId, defIdOf, moduleChars, regionText, schemeOf)
 import Type.Readout
@@ -240,6 +241,10 @@ resolve se region e =
               | Just k <- concRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- LAZY-1a: makeLazy and lazyValue of the Lazy overlay
               | Just k <- lazyRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
+              -- ITER-c: Iter.range/until at Int and the sized integers are counted loops (Ficus.Mono.Spec.IterRange)
+              | Just k <- iterRangeRedirect (Map.member "author/project:Iter.ficIterOverlay" tops0) (Sized.sizedEnabled unionsNow) cid0
+                                            (schemeInst >>= \(_, inst) -> either (const Nothing) Just
+                                                                (mtypeOf (seEnv se) (applyDefault (\n -> not (Map.member n (seEnv se))) inst))) -> foreignOrTop' k
               | otherwise -> foreignOrTop' cid0
 
     foreignOrTop' cid =

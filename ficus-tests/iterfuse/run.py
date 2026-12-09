@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import CAP, REPO, RT, SAN, WARN, WS, Run, elm_iter, node, output, project      # noqa: E402
 
-PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "NoFuse"]
+PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "FuseCollect", "NoFuse", "RangeEdges"]
 ALLOCATING = ["FuseNested"]      # fused, but a nested state struct is a box per element (the value model)
 SIZE = "\nsize =\n    1000\n"
 
@@ -49,10 +49,18 @@ def compile_c(a, d, name, env, out, extra_env=None):
     return p, dict(eval(m.group(1))) if m else {}
 
 
+def only_nul_free(err):
+    """ITER-c: gcc's -Wfree-nonheap-object on a static nullary object (`fic_nul<k>`, immortal: its count never reaches 0, so the free
+    is never run) after constant propagation into an unfused loop that drops a `Next` (RangeEdges' Word64 `take`); the only warning
+    the build may give"""
+    warns = [l for l in err.splitlines() if "warning:" in l]
+    return bool(warns) and all("[-Wfree-nonheap-object]" in l and "fic_nul" in l for l in warns)
+
+
 def build_run(t, d, c, cc, flags, env, tag):
     exe = os.path.join(d, tag.replace(" ", "_"))
     b = subprocess.run([cc, *flags, "-I", RT, os.path.join(d, c), "-o", exe, "-lm"], capture_output=True, text=True, env=env)
-    if b.returncode or b.stderr: t.fail("%s: %s" % (tag, b.stderr[-600:])); return None
+    if b.returncode or (b.stderr and not only_nul_free(b.stderr)): t.fail("%s: %s" % (tag, b.stderr[-600:])); return None
     return subprocess.run(CAP + [exe], capture_output=True, text=True, env=env, cwd=d)
 
 
