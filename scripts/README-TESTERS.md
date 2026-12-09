@@ -5,7 +5,9 @@ This is a private test build. Please do not pass it on.
 
 ## Requirements
 
-- Linux x86-64. Tested: Ubuntu 22.04, Debian 12, Fedora 45. `bin/ficus` is statically linked: it needs no shared libraries.
+- Linux x86-64. `bin/ficus` is statically linked: it needs no shared libraries.
+  Tested for command line programs, WebAssembly and JavaScript: Ubuntu 22.04, Debian 12, Fedora 45.
+  Tested for desktop (`.gui`) apps: Fedora 45, Debian 13, Ubuntu 24.04 (Debian 12 and Ubuntu 22.04 are too old for them).
 - A C compiler and the C library headers: gcc (Debian/Ubuntu: `gcc` and `libc6-dev`; Fedora: `gcc`), or clang or tcc
   (or name one with `--cc=PROG` or `CC=PROG`).
 - `ca-certificates`: without it the package download fails.
@@ -14,6 +16,9 @@ This is a private test build. Please do not pass it on.
 - For WebAssembly only: wasi-sdk 34 (tested with 34.0). Download `wasi-sdk-34.0-x86_64-linux.tar.gz` from
   https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34, unpack it, and either set `WASI_SDK_PATH` to the unpacked
   directory or put it at `/opt/wasi-sdk` (or `<bin>/../share/ficus/wasi-sdk`). When `WASI_SDK_PATH` is set, only it is used.
+- For a native `.gui` desktop app (and to run it): glibc 2.38 or later, GTK 4.10 or later and WebKitGTK 6.0 (Debian/Ubuntu:
+  `libwebkitgtk-6.0-4`; Fedora: `webkitgtk6.0`). Building one needs gcc or clang: `tcc` cannot link the GUI library.
+  Details: `docs/TESTERS-GUI.md`.
 - node, only for `ficus repl` and for running JavaScript output yourself. `ficus reactor` needs no node.
 
 The licences of what is inside the binary are in `THIRD-PARTY-NOTICES`.
@@ -27,6 +32,7 @@ ficus make src/Main.fic                 # writes index.html: open it in a browse
 ```
 
 `src/Main.fic` is a browser program, so it runs in a page; `ficus run` is for command line and worker programs.
+`ficus test` runs the tests in `tests/` (`ficus test --help`).
 The full text is `docs/guide/01-quickstart.md`.
 
 `ficus reactor` compiles `.elm` files only: it shows a `.fic` file as source text. For `.fic` use `ficus make`.
@@ -48,10 +54,14 @@ a name without an extension is a native executable; `x.c` is C; `x.wasm` is a WA
 with its JavaScript.
 
 `x.gui` is a desktop app: one executable that shows the page of a browser program in its own window
-(`ficus make src/Main.fic --output=x.gui`, `--id=NAME` to name its stored data). By default the program is compiled to
-native code with a C compiler and linked with the host (share/ficus/gui-native); with `--target=wasm` it is the
-WebAssembly page inside the generic host, which needs wasi-sdk to build. Either needs WebKitGTK 6.0 with GTK 4.10 or
-later to run; see `docs/TESTERS-GUI.md`.
+(`ficus make src/Main.fic --output=x.gui`, `--id=NAME` to name its stored data). `--output=x.gui` builds **native** code by
+default, with gcc or clang (not `tcc`), linked with the host; `--target=wasm --output=x.gui` gives the WebAssembly page
+inside the generic host instead, which needs wasi-sdk to build. Either needs glibc 2.38 or later, GTK 4.10 or later and
+WebKitGTK 6.0 to run; see `docs/TESTERS-GUI.md`.
+
+The compiler finds the GUI files in `share/ficus/` beside its own `bin/` directory (`gui-host`, `gui-native/`,
+`gui-host-services.txt`; `bin/ficus-gui` is a link to the host): keep the unpacked layout.
+`docs/TESTERS-GUI.md` has the details.
 
 ## What Ficus adds to Elm
 
@@ -59,6 +69,7 @@ later to run; see `docs/TESTERS-GUI.md`.
 - Functions attached to a type (`where` blocks, constraints) and derived members (chapter 2).
 - `Vector`, a flat array updated in place when unique (chapter 3), and sized integers (chapter 4).
 - Native C output with reference counting (no tracing GC), plus WebAssembly (WASI) and JavaScript.
+- Tests: `ficus test` runs the tests of a project as a native executable, or on WebAssembly with `--target=wasm`.
 - Command line programs: `Cli.interact`, `Cli.program`, tasks, `FileSystem`, stdin and stdout (chapter 6).
 - Concurrency: lightweight processes with typed mailboxes (`import Concurrent`), on one thread.
 - A C foreign function interface (`extern`) exists; it is not documented in this preview.
