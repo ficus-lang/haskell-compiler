@@ -34,6 +34,7 @@ import qualified AST.Prim.TypeVar as T (Var, varToChars)
 import qualified Data.Index as Index
 import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
+import qualified Reporting.Error.Iter as IterError
 import qualified Reporting.Render.Code as Code
 import qualified Reporting.Render.Type as RT
 import qualified Reporting.Render.Type.Localizer as L
@@ -243,7 +244,7 @@ toReport source localizer err =
           | builtin, t == "Float", names `elem` [["idiv"], ["mod"], ["rem"]] = [ D.reflow "Use (/) for Float, or `round` first." ]
           -- (A4bf, review F1) an extensible record (Type.OpenRecord): the built-in note would say that records have `compare`
           | builtin, T.Record _ ext <- tipe, isOpenExt ext = [ D.reflow (openRecordNote needed) ]
-          | builtin = [ D.reflow builtinNote ]
+          | builtin = [ D.reflow builtinNote ] ++ map D.reflow (IterError.builtinNote needed)
           | otherwise =
               [ D.reflow $ "Add " <> itOrThem needed <> " to the `where` block of `" <> t <> "`"
                   <> (if null members then " (a module that defines `" <> t <> "` must expose the type for its attached functions to be seen):" else ":")
@@ -429,7 +430,11 @@ toReport source localizer err =
                   D.reflow "Nothing around it settles the type. Add a type annotation that names it." : ownersSentence
       in
       Report.Report "AMBIGUOUS TYPE" region [] $
-        Code.toSnippet source region Nothing (D.reflow first, D.stack settle)
+        Code.toSnippet source region Nothing $
+          -- (ITER-d) `toIter` / `fromIter` of `Iter`: the containers have them, so say which and how to name one
+          case IterError.ambiguous needed owners valueName of
+            Just (headline, advice) -> (D.reflow headline, D.stack advice)
+            Nothing -> (D.reflow first, D.stack settle)
 
     HiddenCycle region name ->
       Report.Report "INFINITE TYPE" region [] $

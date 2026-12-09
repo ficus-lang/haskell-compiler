@@ -279,6 +279,28 @@ ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STAT
 * **Departures.** `rangeBy` stays generic. The test runner accepts one gcc warning, `-Wfree-nonheap-object` on a static nullary object
   (`fic_nul<k>`, immortal) in an unfused `take` loop (RangeEdges); it was seen in ITER-b too.
 
+### 7.5 ITER-d as built (feat/iter-d, bin/elmficITERD1)
+
+New modules `AST.IterMembers` (containers, member types), `Canonicalize.IterMembers` (the names), `Reporting.Error.Iter` (texts).
+Tests: `ficus-tests/iter` Members, Selectors and three rejects (66 checks). `Known`, `KnownIter` and `Canonicalize.IterInPlace` are
+unchanged.
+
+* **Where the names exist:** only in a module that has the core `Iter` (an `import Iter`, or `..`). Without it, `List.toIter` is Elm's
+  NAMING ERROR.
+* **Qualified** `List/Array/Vector/Set/Dict.toIter` and `.fromIter` (also through an import alias) are the `Iter` conversion itself
+  (`Vector.fromIter` is `Iter.toVector`), so fusion and the in place map see the same call. C and JavaScript.
+* **Bare** `toIter : a -> Iter s b` and `fromIter : Iter s b -> a` are selectors of that fixed type; `fromIter` is picked by the result.
+  A custom type with the members (G70) is picked the same way. A value of a type that nothing settles is AMBIGUOUS TYPE (no default);
+  a function infers `where a has fromIter`.
+* **`builtinHas`:** `BIterable` (Array, Vector, Dict, Set) is split from `BContainer` (records, `Maybe`, `Result`); it and `BList` have
+  `toIter` and `fromIter`. `Set.fromIter` and `Dict.fromIter` need `comparable`. `toIter` and `fromIter` (unlike the containers' `compare`) need no type with a `where` block in sight.
+* **Fixed (A5a):** a constraint variable that is only in the `where` lines (`s` in `c has toIter : c -> Iter s Int`) got the type of the
+  first call for every call of the same definition in one body ("the member has another shape than the constraint"; also with two
+  custom types and no `Iter`, on elmficITERC1). `Spec.Inference.deadByMembers` now binds only variables of the use's own type.
+* **Not done:** JavaScript refuses the bare names and `where` lines over them (NOT AVAILABLE IN JAVASCRIPT YET; for the `where`
+  functions its text asks for a bug report, which is wrong here). The bare `fromIter`/`toIter` do not take part in the in place map
+  rewrite (it matches the written conversions).
+
 ## 8. Slice plan
 
 Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/elmficITER<x>`, gates.sh plus its targeted step, an nq

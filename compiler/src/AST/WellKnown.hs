@@ -254,7 +254,8 @@ data Builtin
   | BTuple
   | BEnum       -- (A4b) (): `compare` and `hash` (A4c: and `toString`)
   | BBounded    -- (A4c) Bool and Order: BEnum's members and the enumeration members (A4b's BEnum, False < True)
-  | BContainer  -- (A4b) records, Maybe, Result, Array, Vector, Dict, Set: `compare` and `hash` when their parts have it
+  | BContainer  -- (A4b) records, Maybe, Result: `compare` and `hash` when their parts have it
+  | BIterable   -- (ITER-d, split from BContainer) Array, Vector, Dict, Set: its members, and `toIter`, `fromIter`
   | BOther      -- the other types that can be compared with `==` (Json.Value, Bytes, ...)
   | BFunction   -- no members
 
@@ -280,11 +281,12 @@ builtinHas kind member =
     BFloat -> member `elem` (numberBundle ++ ["eq", "div", "fromFloat", "zero", "hash", "toString"])
     BString -> member `elem` ["append", "compare", "eq", "hash", "toString"]
     BChar -> member `elem` ["compare", "eq", "hash", "toString"]
-    BList -> member `elem` ["append", "compare", "eq", "hash", "toString"]
+    BList -> member `elem` ["append", "compare", "eq", "hash", "toString", "toIter", "fromIter"]
     BTuple -> member `elem` ["compare", "eq", "hash", "toString"]
     BEnum -> member `elem` ["compare", "eq", "hash", "toString"]
     BBounded -> member `elem` ["compare", "eq", "hash", "toString", "minValue", "maxValue", "succ", "pred", "enumerate"]
     BContainer -> member `elem` ["compare", "eq", "hash", "toString"]
+    BIterable -> member `elem` ["compare", "eq", "hash", "toString", "toIter", "fromIter"]
     BOther -> member == "eq"
     BFunction -> False
 
@@ -296,6 +298,7 @@ builtinChildren kind member =
     BList -> member `elem` ["compare", "hash", "toString"]
     BTuple -> member `elem` ["compare", "hash", "toString"]
     BContainer -> member `elem` ["compare", "hash", "toString"]
+    BIterable -> member `elem` ["compare", "hash", "toString"]
     _ -> False
 
 

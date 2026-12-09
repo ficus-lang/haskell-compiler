@@ -1,0 +1,7 @@
+module AmbiguousFrom exposing (x)
+
+import Iter
+
+
+x =
+    Iter.length (Iter.fromList [ 1 ]) + Iter.length (toIter (fromIter (Iter.range 1 3)))

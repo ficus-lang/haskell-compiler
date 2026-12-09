@@ -11,6 +11,9 @@ Rejects (reject/): `[a .. b]`, a chain of `..`, `(..)`, a range of Strings; the 
 (--ref elm0193: equal but for the added Ficcus hint). Shadowing: a project module Iter wins and `..` is then unknown; with a
 project module Vector, Iter works without its Vector conversions; a module that uses `..` needs no `import Iter`.
 
+ITER-d: Members (qualified `List.fromIter`, ...; C and JavaScript) and Selectors (bare `toIter`/`fromIter`, `where` lines, a
+custom type with the members; C only), goldens from elm/NAME.elm; the ambiguity text and two more rejects.
+
 usage: run.py --elm BIN --safe SAFE --elm-home DIR [--js] [--ref ELM0193] [--golden] [--only a,b]
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
@@ -19,14 +22,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
 RT = os.path.join(WS, "targets", "c")
-PROGRAMS = ["Basic", "Sugar", "Numeric"]
+PROGRAMS = ["Basic", "Sugar", "Numeric", "Members", "Selectors"]
+# ITER-d: JavaScript refuses selectors and `where` lines
+C_ONLY = ["Selectors"]
 # JavaScript: an Int64 is a JavaScript number there (`Int64.maxValue` itself prints rounded, ITER-a or not): these lines of
 # Numeric are not compared on that leg
 JS_ROUNDED = ("Int64 at maxValue:", "Int64 by 2 to maxValue:", "Int64 down to minValue:")
 REJECTS = [("ListRange.fic", "RANGE IN A LIST"), ("ListRangeTight.fic", "RANGE IN A LIST"), ("ListRangeLater.fic", "RANGE IN A LIST"),
            ("Chain.fic", "INFIX PROBLEM"), ("Section.fic", "UNKNOWN OPERATOR"), ("NotNumeric.fic", "NO ATTACHED FUNCTION"),
            ("ElmSpaces.elm", "EXPECTING RECORD ACCESSOR"), ("ElmTight.elm", "WEIRD NUMBER"), ("ElmList.elm", "EXPECTING RECORD ACCESSOR"),
-           ("ElmSection.elm", "UNKNOWN OPERATOR"), ("ElmImport.elm", "MODULE NOT FOUND")]
+           ("ElmSection.elm", "UNKNOWN OPERATOR"), ("ElmImport.elm", "MODULE NOT FOUND"),
+           # ITER-d: attached members
+           ("AmbiguousFrom.fic", "I cannot tell which container `fromIter` should build"), ("NoContainer.fic", "NO ATTACHED FUNCTION"),
+           ("NoImport.fic", "NAMING ERROR")]
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
             "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
             "test-dependencies": {"direct": {}, "indirect": {}}}
@@ -119,7 +127,7 @@ def golden(a, t, env, tmp, name):
 def program(a, t, env, tmp, name):
     want = open(os.path.join(HERE, "expected", name + ".out")).read()
     d = os.path.join(tmp, name); project(d, [os.path.join(HERE, "src", name + ".fic")]); src = "src/%s.fic" % name
-    outs = [("rc.c", ["--rc"]), ("norc.c", [])] + ([("x.js", [])] if a.js else [])
+    outs = [("rc.c", ["--rc"]), ("norc.c", [])] + ([("x.js", [])] if a.js and name not in C_ONLY else [])
     built = set()
     for out, flags in outs:
         p = subprocess.run([a.safe, a.elm, "make", src, "--output=" + out, *flags], cwd=d, env=env, capture_output=True, text=True)
