@@ -11,3 +11,4 @@ travis.log
 __pycache__/
 targets/roc/SortBench
 dist-out/
+compiler/src/Ficus/build-stamp.txt

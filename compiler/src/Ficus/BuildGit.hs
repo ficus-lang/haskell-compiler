@@ -1,8 +1,13 @@
 -- | DIST-1: the Template Haskell helper of Ficus.BuildInfo (a splice must use an imported function).
+-- INTEG-1: the splice depends on git's HEAD file, the ref it names (or packed-refs) and the stamp file written by
+-- ficus-tests/stamp.sh, so that a ghc run after a commit recompiles Ficus.BuildInfo (cabal starts ghc when the stamp changes).
 module Ficus.BuildGit (fixed) where
 
 import Control.Exception (SomeException, try)
+import Control.Monad (filterM, forM_)
 import Language.Haskell.TH (Exp, Q, litE, runIO, stringL)
+import Language.Haskell.TH.Syntax (addDependentFile)
+import System.Directory (doesFileExist)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode)
 import System.Process (readProcessWithExitCode)
@@ -15,13 +20,27 @@ fixed var args dirtyMark =
       text <- case env of
         Just v | not (null v) -> return v
         _ ->
-          runIO $
-            do  base <- git args
-                dirty <- if dirtyMark then git ["status", "--porcelain", "--untracked-files=no", "--", ".", ":!compiler/src/Ficus/BuildInfo.hs"] else return ""
-                return $ case base of
-                  "" -> "unknown"
-                  b -> b ++ (if null dirty then "" else "+dirty")
+          do  deps <- runIO gitFiles
+              forM_ deps addDependentFile
+              runIO $
+                do  base <- git args
+                    dirty <- if dirtyMark then git ["status", "--porcelain", "--untracked-files=no", "--", ".", ":!compiler/src/Ficus/BuildInfo.hs"] else return ""
+                    return $ case base of
+                      "" -> "unknown"
+                      b -> b ++ (if null dirty then "" else "+dirty")
       litE (stringL text)
+
+
+-- HEAD, the ref it names, packed-refs and the stamp file, as far as they exist
+gitFiles :: IO [FilePath]
+gitFiles =
+  do  headP <- git ["rev-parse", "--git-path", "HEAD"]
+      headT <- if null headP then return "" else either (const "") id <$> (try (readFile headP) :: IO (Either SomeException String))
+      refP <- case words headT of
+        ["ref:", r] -> git ["rev-parse", "--git-path", r]
+        _ -> return ""
+      packed <- git ["rev-parse", "--git-path", "packed-refs"]
+      filterM doesFileExist (filter (not . null) [headP, refP, packed, "compiler/src/Ficus/build-stamp.txt"])
 
 
 git :: [String] -> IO String

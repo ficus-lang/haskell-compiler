@@ -383,7 +383,7 @@ Ficus: a regular expression exceeded its step budget
 - `derive` is refused on JavaScript output. `Vector` works on JavaScript.
 - `elm-explorations/markdown` is JavaScript only.
 - Known rejects: one package, `mdgriffith/elm-markup 3.0.1` (4.8).
-- `ficus test` is planned, not yet available.
+- `ficus test` is a first version: it runs the tests of a project as a native executable, or on WebAssembly with `--target=wasm` (see `ficus test --help`).
 - The C foreign function interface (`extern`) is not documented in this preview.
 
 ## 4.10 Sized integers, and what is planned

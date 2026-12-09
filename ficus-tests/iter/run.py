@@ -14,7 +14,10 @@ project module Vector, Iter works without its Vector conversions; a module that 
 ITER-d: Members (qualified `List.fromIter`, ...; C and JavaScript) and Selectors (bare `toIter`/`fromIter`, `where` lines, a
 custom type with the members; C only), goldens from elm/NAME.elm; the ambiguity text and two more rejects.
 
-usage: run.py --elm BIN --safe SAFE --elm-home DIR [--js] [--ref ELM0193] [--golden] [--only a,b]
+ITER-f: WASM leg: every program is also built with --target=wasm, with and without --rc, and run under wasmtime (--no-wasm: skip);
+the output equals the C legs'. (Selectors is C only on JavaScript, not on WASM.)
+
+usage: run.py --elm BIN --safe SAFE --elm-home DIR [--js] [--ref ELM0193] [--golden] [--only a,b] [--no-wasm]
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -128,6 +131,7 @@ def program(a, t, env, tmp, name):
     want = open(os.path.join(HERE, "expected", name + ".out")).read()
     d = os.path.join(tmp, name); project(d, [os.path.join(HERE, "src", name + ".fic")]); src = "src/%s.fic" % name
     outs = [("rc.c", ["--rc"]), ("norc.c", [])] + ([("x.js", [])] if a.js and name not in C_ONLY else [])
+    outs += [] if a.no_wasm else [("rc.wasm", ["--rc", "--target=wasm"]), ("norc.wasm", ["--target=wasm"])]     # ITER-f: the WASM leg
     built = set()
     for out, flags in outs:
         p = subprocess.run([a.safe, a.elm, "make", src, "--output=" + out, *flags], cwd=d, env=env, capture_output=True, text=True)
@@ -150,6 +154,10 @@ def program(a, t, env, tmp, name):
         if p.returncode and "NOT AVAILABLE IN JAVASCRIPT YET" in text and "compiler bug" not in text and "`toIter` or `fromIter`" in text:
             t.good("%s x.js: refused with the where-line text" % name)
         else: t.fail("%s x.js: not the expected refusal: %s" % (name, text[-900:]))
+    for w in ("rc.wasm", "norc.wasm"):     # ITER-f: wasmtime (WASMTIME names the binary); the output equals the C legs'
+        if w in built:
+            runs.append(("%s %s wasmtime" % (name, w), subprocess.run(CAP + [os.environ.get("WASMTIME", "wasmtime"), "run", os.path.join(d, w)],
+                                                                      capture_output=True, text=True, env=env, cwd=d), "wasm"))
     if "x.js" in built: runs.append(("%s x.js node" % name, node(d, "x.js", name, env), "js"))
     for tag, r, kind in runs:
         got = output(r)
@@ -228,6 +236,7 @@ def main():
     ap.add_argument("--elm", required=True); ap.add_argument("--safe", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--js", action="store_true"); ap.add_argument("--ref", default=os.path.join(WS, "bin", "elm0193"))
     ap.add_argument("--golden", action="store_true"); ap.add_argument("--only")
+    ap.add_argument("--no-wasm", action="store_true")     # ITER-f: skip the WASM leg (no wasi-sdk or wasmtime)
     a = ap.parse_args()
     a.elm, a.safe = os.path.abspath(a.elm), os.path.abspath(a.safe)
     path = ":".join(p for p in os.environ.get("PATH", "").split(":") if "wasi-sdk" not in p)

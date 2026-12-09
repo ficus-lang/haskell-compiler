@@ -53,7 +53,8 @@ data JsOverlay =
 jsOverlays :: [JsOverlay]
 jsOverlays =
   concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem ]
-  ++ [ plain "Step" IterOverlay.stepFileName IterOverlay.stepSource, plain "Iter" IterOverlay.iterFileName IterOverlay.iterSource ]
+  ++ [ plain "Step" IterOverlay.stepFileName IterOverlay.stepSource, plain "Iter" IterOverlay.iterFileName IterOverlay.iterSource
+     , plain "LList" IterOverlay.llistFileName IterOverlay.llistSource ]
   where
     -- ITER-a: a module of the overlay that is Elm or Ficus code only: no kernels, no runtime file
     plain m file src = JsOverlay m file src Nothing "" "" [] []

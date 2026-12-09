@@ -1,0 +1,13 @@
+step: 0
+step: 1
+step: 2
+step: 3
+step: 4
+first three: "[0,1,4]"
+first five: "[0,1,4,9,16]"
+sum of five: "30"
+skipped: "[0,2,4,6,8]"
+empty: "[]"
+zip: "[(100,10),(101,20)]"
+round trip: "18"
+vector: "Vector.fromList [1,2]"
