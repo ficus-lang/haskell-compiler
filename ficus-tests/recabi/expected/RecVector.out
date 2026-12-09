@@ -1,0 +1,4 @@
+vector foldl step3: { mx = 6994, sum = 3497500, count = 1000 }
+vector foldr step3: { mx = 6994, sum = 3497501, count = 1001 }
+vector foldl lambda: { mx = 0, sum = 6995000, count = 7 }
+vector foldl pair: (3497500,"eight")

@@ -56,6 +56,7 @@ import qualified Ficus.Mono.Inline as Inline
 import qualified Ficus.Mono.Known as Known
 import qualified Ficus.Mono.ListFuse as ListFuse
 import qualified Ficus.Mono.IterState as IterState
+import qualified Ficus.Mono.RecAbi as RecAbi
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
@@ -383,7 +384,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           -- H16 W7a (rule 2): unboxed results of Known clones, between Inline and Twin; `base` = the first clone id Known can hand out
                           let unboxBase = 1 + maximum (0 : [ n | d <- Mono.mpClones fused, let Mono.CloneId n = Mono.mdClone d ])
                           -- ITER-b: the state of a fused Iter loop unboxed (Ficus.Mono.IterState), between Inline and Unbox
-                          let iterStated = fmap (IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
+                          -- PERF-recabi: the same rule for the loops outside module Iter (Ficus.Mono.RecAbi; FICUS_NO_RECABI=1 off)
+                          let recAbi (p0, st0) = let (p1, st1) = RecAbi.recAbiProgram unboxBase p0 in (p1, st0 ++ st1)
+                          let iterStated = fmap (recAbi . IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
                           knownStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_STATS")
                           case knownStatsOn of
                             Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (knownCounters ++ either (const []) snd iterStated)))

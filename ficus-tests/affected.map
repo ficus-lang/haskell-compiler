@@ -119,6 +119,7 @@ ficus-tests/lazy1/** : lazy1
 ficus-tests/lazyrc/** : rcfaults
 ficus-tests/iter/** : iter
 ficus-tests/iterfuse/** : iterfuse     # ITER-b
+ficus-tests/recabi/** : recabi     # PERF-recabi
 ficus-tests/iterb_identity.py : iterbid itereid
 ficus-tests/listfuse/** : listfuse     # ITER-e
 ficus-tests/itere_identity.py : itereid

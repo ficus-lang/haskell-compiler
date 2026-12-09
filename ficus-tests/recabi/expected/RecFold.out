@@ -1,0 +1,21 @@
+list foldl step: { sum = 3497500, count = 1000 }
+list foldr step: { sum = 3497500, count = 1000 }
+list foldl lambda: { sum = -3497500, count = 2000 }
+list foldl step3: { mx = 6994, sum = 3497500, count = 1000 }
+list foldl named: { name = "197,876,1555,2234,2913,3592,4271,4950,5629,6308,6987,", seen = [6987,6308,5629,4950,4271,3592,2913,2234,1555,876,197], total = 3497500 }
+list foldl nested: { last = 1748.5, inner = { sum = 3497500, count = 1000 } }
+list foldl pair: (1,6994)
+list foldl triple: (3497500,81,"")
+array foldl step: { sum = 3497500, count = 1000 }
+array foldr step3: { mx = 6994, sum = 3497500, count = 1000 }
+dict foldl: { sum = 359659, count = 1000 }
+dict foldr named: { name = "d:6987,6308,5629,4950,4271,3592,2913,2234,1555,876,197,", seen = [197,876,1555,2234,2913,3592,4271,4950,5629,6308,6987], total = 3497500 }
+set foldl: { sum = 666, count = 37 }
+string foldl: { sum = 1970, count = 19 }
+myFold step: { sum = 3497500, count = 1000 }
+myFold pair: (0,6994)
+history: [{ sum = 75, count = 5 },{ sum = 46, count = 4 },{ sum = 24, count = 3 },{ sum = 9, count = 2 },{ sum = 1, count = 1 },{ sum = 0, count = 0 }]
+untilOver hit: Just { sum = 5226, count = 39 }
+untilOver miss: Nothing
+twice: ({ sum = 3497500, count = 1000 },{ sum = 6995000, count = 2000 })
+count only: 1000
