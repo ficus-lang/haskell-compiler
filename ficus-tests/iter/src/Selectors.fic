@@ -1,0 +1,108 @@
+module Selectors exposing (main)
+
+{-| ITER-d: the bare names `toIter` and `fromIter` pick the container (`fromIter` by the result type), also in a `where`
+block and for a custom type with the members. elm/Selectors.elm writes the conversions out.
+-}
+
+import Array exposing (Array)
+import Dict exposing (Dict)
+import Iter exposing (Iter)
+import Set exposing (Set)
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+type Bag
+    = Bag (List Int)
+    where
+        toIter : Bag -> Iter (List Int) Int
+        toIter (Bag items) =
+            List.toIter items
+
+        fromIter : Iter s Int -> Bag
+        fromIter it =
+            Bag (List.fromIter it)
+
+
+unbag : Bag -> List Int
+unbag (Bag items) =
+    items
+
+
+total : c -> Int
+    where
+        c has toIter : c -> Iter s Int
+total c =
+    Iter.foldl (+) 0 (toIter c)
+
+
+double : c -> c
+    where
+        c has toIter : c -> Iter s Int
+        c has fromIter : Iter s Int -> c
+double c =
+    fromIter (Iter.map ((*) 2) (toIter c))
+
+
+asList : Iter s a -> List a
+asList it =
+    fromIter it
+
+
+asSet : Iter s comparable -> Set comparable
+asSet it =
+    fromIter it
+
+
+asDict : Iter s ( comparable, v ) -> Dict comparable v
+asDict it =
+    fromIter it
+
+
+asArray : Iter s a -> Array a
+asArray it =
+    fromIter it
+
+
+inferred it =
+    fromIter (Iter.take 2 it)
+
+
+two : List Int
+two =
+    inferred (Iter.range 1 9)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () results, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+results : List ()
+results =
+    [ show "list" (asList (Iter.range 1 4))
+    , show "set" (asSet (toIter [ 2, 2, 1 ]))
+    , show "dict" (asDict (toIter [ ( 1, 2 ) ]))
+    , show "array" (asArray (toIter (Set.fromList [ 5, 4 ])))
+    , show "inferred" (two)
+    , show "total list" (total [ 1, 2, 3 ])
+    , show "total array" (total (Array.fromList [ 4, 5 ]))
+    , show "total set" (total (Set.fromList [ 6, 6, 1 ]))
+    , show "total bag" (total (Bag [ 10, 20 ]))
+    , show "double list" (double [ 1, 2 ])
+    , show "double array" (double (Array.fromList [ 3 ]))
+    , show "double set" (double (Set.fromList [ 3, 1 ]))
+    , show "double bag" (unbag (double (Bag [ 7 ])))
+    , show "bag member" (unbag (Bag.fromIter (Bag.toIter (Bag [ 8 ]))))
+    ]

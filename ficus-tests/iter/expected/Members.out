@@ -1,0 +1,8 @@
+list: [2,4,6]
+array: Array.fromList [4,5]
+set: Set.fromList [1,2,3]
+set read: [8,9]
+dict: Dict.fromList [(1,"a"),(2,"b")]
+dict read: [(5,'x')]
+range: [1,2,3,4,5]
+alias: [7]

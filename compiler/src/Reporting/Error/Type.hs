@@ -244,7 +244,7 @@ toReport source localizer err =
           | builtin, t == "Float", names `elem` [["idiv"], ["mod"], ["rem"]] = [ D.reflow "Use (/) for Float, or `round` first." ]
           -- (A4bf, review F1) an extensible record (Type.OpenRecord): the built-in note would say that records have `compare`
           | builtin, T.Record _ ext <- tipe, isOpenExt ext = [ D.reflow (openRecordNote needed) ]
-          | builtin = [ D.reflow builtinNote ]
+          | builtin = [ D.reflow builtinNote ] ++ map D.reflow (IterError.builtinNote needed)
           | otherwise =
               [ D.reflow $ "Add " <> itOrThem needed <> " to the `where` block of `" <> t <> "`"
                   <> (if null members then " (a module that defines `" <> t <> "` must expose the type for its attached functions to be seen):" else ":")

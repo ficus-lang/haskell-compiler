@@ -4,6 +4,7 @@
 -- container (`fromIter` with an undetermined result is an error, never a default).
 module Reporting.Error.Iter
   ( ambiguous
+  , builtinNote
   )
   where
 
@@ -55,3 +56,12 @@ ambiguous needed owners valueName =
         ET.Type home name args -> IterMembers.isIterTypeId (Members.typeId home name) || any mentionsIter args
         ET.Alias _ _ _ real -> mentionsIter real
         _ -> False
+
+
+-- | the sentence added to the note about the built-in types when `toIter` or `fromIter` is what a type lacks
+builtinNote :: [(N.Name, ET.Type)] -> [String]
+builtinNote needed =
+  [ "`toIter` and `fromIter` are attached functions of `List`, `Array`, `Vector`, `Set` and `Dict`, and of a custom type\
+    \ that defines them."
+  | any (IterMembers.isMember . N.toChars . fst) needed
+  ]

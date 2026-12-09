@@ -14,6 +14,7 @@ import Control.Monad (foldM)
 import Control.Monad.State.Strict (gets)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified AST.IterMembers as IterMembers
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Prim.Name as N
@@ -57,23 +58,28 @@ deadByMembers se0 body =
     collect se acc (A.At region e) =
       do  tops <- gets sTops
           let ctx = seCtx se
-          let instance_ = Map.lookup (Recorder.exprKey region e) (_nodes (_typed ctx)) >>= schemeOf ctx e >>= \(scheme, inst) -> either (const Nothing) (\s0 -> Just (scheme, s0)) (matchT scheme inst)
+          let raw = Map.lookup (Recorder.exprKey region e) (_nodes (_typed ctx))
+          -- (ITER-d) only a variable of the node's own type can be a variable of this body: one that only the `where` lines
+          -- of the callee have keeps the callee's name at every use (`schemeOf`), and each use decides it for itself
+          let here = maybe [] Determined.typeVarNames raw
+          let instance_ = raw >>= schemeOf ctx e >>= \(scheme, inst) -> either (const Nothing) (\s0 -> Just (scheme, s0)) (matchT scheme inst)
           case (calleeId ctx e >>= \cid -> Map.lookup cid tops, e) of
             (Just src, _) | Constraints.hiddenCount (srcDef src) > 0, Just (scheme, s0) <- instance_ ->
               do  s <- determinedByMembers se (srcDef src) scheme s0
-                  return (bindDead se acc s0 s)
+                  return (bindDead here se acc s0 s)
             -- (A5b) a selector: its member type is decided by the member of its subject's exact type
             (_, Can.VarForeign h _ ann) | Selectors.isAttachedHome h, Just p <- Selectors.parts ann, Just (scheme, s0) <- instance_ ->
               do  s <- selectorDetermined se p scheme s0
-                  return (bindDead se acc s0 s)
+                  return (bindDead here se acc s0 s)
             _ -> return acc
 
-    bindDead se acc s0 s =
+    bindDead here se acc s0 s =
       let dead n = not (Map.member n (seEnv se)) && not (Map.member n acc) in
       Map.union acc $ Map.fromList
         [ (n, ByType m)
         | (v, TVar n _ _) <- Map.toList s0
         , dead n
+        , n `elem` here
         , Just t <- [Map.lookup v s]
         , not (isVar t)
         , Right m <- [mtypeOf (seEnv se) t]
@@ -153,7 +159,8 @@ determinedByMembers se def scheme s0 =
       , Just subjectType <- Map.lookup subject s
       , Right (TyCon tid _) <- mtypeOf (seEnv se) subjectType =
           do  tops <- gets sTops
-              case Map.lookup (tid ++ "$$" ++ N.toChars member) tops of
+              -- (ITER-d) `toIter`/`fromIter` of a built-in container: the scheme of the conversion of `Iter`
+              case Map.lookup (maybe (tid ++ "$$" ++ N.toChars member) ("author/project:Iter." ++) (IterMembers.conversion tid (N.toChars member))) tops of
                 Just msrc | Just mscheme <- Map.lookup (defKeyOf (srcDef msrc)) (_defs (_typed (srcCtx msrc))) ->
                   let
                     known = Map.filterWithKey (\n _ -> not (isHole s n)) s

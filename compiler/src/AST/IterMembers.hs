@@ -93,10 +93,10 @@ annotation tid member
     -- `C -> Iter state element` or `Iter s element -> C` (any state: `Iter.toList` takes every iterator)
     shape free tipe state element =
       if member == "toIter"
-        then forall free (Can.TLambda tipe (iter state element))
-        else forall ("s" : free) (Can.TLambda (iter (var "s") element) tipe)
+        then scheme free (Can.TLambda tipe (iter state element))
+        else scheme ("s" : free) (Can.TLambda (iter (var "s") element) tipe)
 
-    forall free t =
+    scheme free t =
       Can.Forall (Map.fromList [ (typeVar v, ()) | v <- free ]) t
 
     list x = core "List" "List" [x]
