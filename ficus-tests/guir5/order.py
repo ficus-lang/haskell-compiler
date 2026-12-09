@@ -1,5 +1,6 @@
 """GUI-R4f and GUI-R4g (GUI planner rev 575): the page side of ficus-tests/hostrx/order_cases.py. The programs of
-ficus-tests/hostrx/order (GuiLong and GuiPorts from gui-host e822f85, RxDue; NAME.json is ficus-tools/dom/drive.mjs's script) as the
+ficus-tests/hostrx/order (GuiLong and GuiPorts from gui-host e822f85, RxDue, RxTiming (GUI-R4f2: with the times the listeners
+return); NAME.json is ficus-tools/dom/drive.mjs's script) as the
 WASM page (mode wasm) and the IPC page behind ficus-tools/dom/ipc_host.mjs (modes ipc and ipcasync: ipc_host asynchronous with
 ficusChannel.call and, as the GUI host with R4g's fic_rx_out_yield, a port value given to the page at once with its subscriber's
 sends run nested) must give Elm's timed port outputs (bin/elm0193's build under the same drive.mjs). RxDue's "light at 10" also
@@ -7,7 +8,7 @@ needs the WASM clock's exact nanoseconds (fic_transport_wasm.js and ipc_host.mjs
 The control of a case with an echo subscriber, ipcasync with IPC_NO_OUTYIELD=1 (port values batched as before R4g), must differ."""
 import json, os, shutil
 
-CASES = ["GuiLong", "RxDue", "GuiPorts"]
+CASES = ["GuiLong", "RxDue", "GuiPorts", "RxTiming"]
 
 
 def run_cases(elm, home, work, repo, sh, cap):
@@ -26,12 +27,14 @@ def run_cases(elm, home, work, repo, sh, cap):
     for name in CASES:
         d = os.path.join(work, "order-" + name)
         shutil.copytree(src, d, ignore=shutil.ignore_patterns("elm-stuff"))
-        script = "src/%s.json" % name
-        with open(os.path.join(d, script)) as f:
+        with open(os.path.join(d, "src/%s.json" % name)) as f:
             js = json.load(f)
+        script = "drive-%s.json" % name                 # GUI-R4f2: "event" in outs is drive.mjs's own record, not a port
+        with open(os.path.join(d, script), "w") as f:
+            json.dump(dict(js, outs=[o for o in js["outs"] if o != "event"]), f)
 
         def outs(out):
-            return [[float(o[0]), o[1], o[2]] for o in json.loads(out)["outs"] if o[1] in js["outs"]]
+            return [[float(o[0]), o[1]] + ([] if o[1] == "event" else [o[2]]) for o in json.loads(out)["outs"] if o[1] in js["outs"]]
         rc, out, err = sh([elm0193, "make", "src/%s.elm" % name, "--output=elm.js"], d, env)
         if rc == 0:
             rc, out, err = sh(node + ["elm", "elm.js", name, script], d, env)

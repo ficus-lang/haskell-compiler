@@ -159,7 +159,10 @@ static void fic_wasm_yield_settle(void) {
 }
 
 /* fic_wasm_tick's loop: a budget stop left work queued (the timers still due wait for the next tick, after it) */
-static int fic_wasm_yield_held(void) { return fic_wy_waiting() && !fic_sched_working; }
+/* GUI-R4f2: fic_wy_hold_timers (set by the native reactor's fic_rx_out_yield, cleared when its call ends): no further timer runs in
+   this call, so the host's sends from the port's subscriber come first, as Elm's subscriber runs inside the port's step */
+static int fic_wy_hold_timers;
+static int fic_wasm_yield_held(void) { return (fic_wy_hold_timers || fic_wy_waiting()) && !fic_sched_working; }
 
 /* fic_wasm_next at depth 0: the call ends; -3 when the budget left work queued (the next call gets a new budget) */
 static int fic_wasm_yield_more(void) {

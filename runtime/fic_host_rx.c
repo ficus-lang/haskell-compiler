@@ -234,6 +234,7 @@ void fic_rx_out_yield(void) {
 #ifdef FIC_SCHED_H
   if (fic_rx_in_out == 0) return;      /* only from inside the port_out hook */
   fic_wy_spent = 1;
+  fic_wy_hold_timers = 1;              /* GUI-R4f2: no other timer before the subscriber's sends (GuiPorts outs[42]) */
   fic_rx_nest = 2;                     /* opened by this call: fic_rx_done keeps it */
 #endif
 }
@@ -479,15 +480,24 @@ void fic_rx_budget(double ms) {
 /* ---- the exports ---- */
 
 /* the result of a call that runs the program. R4d: under FIC_TIME a delay is the virtual one, the earliest deadline - now (the
-   reactor's fic_wasm_next says 0 there: the WASM player's convention, kept for the WASM pages) */
-static double fic_rx_done(double r) {
+   reactor's fic_wasm_next says 0 there: the WASM player's convention, kept for the WASM pages). due: fic_rx_tick and fic_rx_continue */
+static double fic_rx_done_at(double r, int due) {
 #ifdef FIC_SCHED_H
   /* GUI-R4f: under FIC_TIME, the timers already due at the clock (left by a tick whose drain stopped on its budget, or due when a
-     slice ended) run here, at the same virtual instant, as Elm's setTimeout callbacks of one instant do; so a result >= 0 is never
-     a due timer (0 is not "answer with setTimeout(0)"). The tick has its own budget: -3 ends the loop (fic_rx_continue goes on) */
-  while (r >= 0 && fic_clock_virtual == 1 && !fic_rx_pk.on && fic_wasm_started && !fic_wasm_stopping && fic_wasm_depth == 0
-         && fic_tm_len != 0 && fic_tm[0].deadline <= fic_clock_vnow)
-    r = fic_wasm_tick();
+     slice ended) run here, at the same virtual instant, as Elm's setTimeout callbacks of one instant do; so a tick's or a
+     continuation's result >= 0 is never a due timer (0 is not "answer with setTimeout(0)"). The tick has its own budget: -3 ends
+     the loop (fic_rx_continue goes on). GUI-R4f2: only in a tick or a continuation: inside an event, a send or any other call, a
+     timer due at the clock runs after the call, as Elm's runs after the listener (the result 0: tick at this instant); and not
+     after fic_rx_out_yield: the due timers wait for the subscriber's sends (-3, then fic_rx_continue runs them) */
+  if (due) {
+    while (fic_rx_nest != 2 && r >= 0 && fic_clock_virtual == 1 && !fic_rx_pk.on && fic_wasm_started && !fic_wasm_stopping
+           && fic_wasm_depth == 0 && fic_tm_len != 0 && fic_tm[0].deadline <= fic_clock_vnow)
+      r = fic_wasm_tick();
+    if (fic_rx_nest == 2 && r >= 0 && fic_clock_virtual == 1 && !fic_rx_pk.on && fic_tm_len != 0
+        && fic_tm[0].deadline <= fic_clock_vnow)
+      r = -3;
+  }
+  fic_wy_hold_timers = 0;
 #endif
   fic_rx_nest = fic_rx_nest == 2 || (fic_rx_nest == 1 && fic_rx_nesting) ? 1 : 0;   /* GUI-R4g: any other call closes the window */
   fic_rx_nesting = 0;
@@ -503,6 +513,7 @@ static double fic_rx_done(double r) {
 #endif
   return r;
 }
+static double fic_rx_done(double r) { return fic_rx_done_at(r, 0); }
 static int fic_rx_held(const char *what) {
   if (!fic_rx_pk.on) return 0;
   fic_rx_budget_end();
@@ -544,13 +555,13 @@ double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int give
 
 double fic_rx_tick(void) {
   if (FIC_RX_HELD("fic_rx_tick")) return -2;
-  return fic_rx_done(fic_wasm_tick());
+  return fic_rx_done_at(fic_wasm_tick(), 1);
 }
 
 double fic_rx_continue(void) {
   if (fic_rx_pk.on) { fic_rx_budget_end(); return -4; }  /* an idle source that was already queued: nothing to do */
 #ifdef FIC_SCHED_H
-  return fic_rx_done(fic_wasm_continue());     /* GUI-R4f: fic_rx_done runs the timers due at the clock (FIC_TIME) */
+  return fic_rx_done_at(fic_wasm_continue(), 1);     /* GUI-R4f: the timers due at the clock run here (FIC_TIME) */
 #else
   return fic_rx_done(fic_wasm_next());
 #endif
@@ -629,7 +640,7 @@ static void fic_rx_reset(void) {
   /* runtime/fic_wasm_yield.h (appended to every reactor unit with the scheduler) */
   free(fic_wy_acts); fic_wy_acts = NULL; fic_wy_a0 = fic_wy_na = fic_wy_capa = 0;
   fic_wy_ready = 0; fic_wy_max = 0; fic_wy_slice = 0; fic_wy_steps = 0; fic_wy_start = 0;
-  fic_wy_spent = 0; fic_wy_stopped = 0; fic_wy_unlimited = 0; fic_wy_fx_held = 0; fic_wy_in_fx = 0;
+  fic_wy_spent = 0; fic_wy_hold_timers = 0; fic_wy_stopped = 0; fic_wy_unlimited = 0; fic_wy_fx_held = 0; fic_wy_in_fx = 0;
   fic_rx_bud_on = 0;                                     /* R5b */
 #endif
 #ifdef FIC_WH_PARKED                                     /* runtime/fic_wasm_host.h: the table is freed by fic_wasm_stop */

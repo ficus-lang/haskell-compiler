@@ -1,5 +1,6 @@
 """GUI-R4f, GUI-R4g (GUI planner rev 575): the native reactor's order and timing against Elm's, on the GUI host's virtual clock.
-Each case of order/src (NAME.elm with NAME.json, ficus-tools/dom/drive.mjs's script: "until", "outs", "events", "sends", "echo")
+Each case of order/src (NAME.elm with NAME.json, ficus-tools/dom/drive.mjs's script: "until", "outs" (with "event": the time
+each listener returns), "events", "sends", "echo")
 runs as Elm's build (bin/elm0193) under drive.mjs, whose virtual clock gives each port output its time, and natively (built as the
 GUI host's app is, `make --target=native --output=X.gui` with ffi_cases.py's stub gui-native: the driver is the host; ASan+UBSan,
 FIC_STATS; the unit of `make --output=NAME.mjs` that run.py's other cases use did not show R4f) under the driver's player (`vplay`: the GUI host's handling of results, R5b's
@@ -10,6 +11,11 @@ must be equal.
   - RxDue (R4f): two timers due at 10, the first cut by the budget; the second runs at 10, as in Elm (on the pages too: guir5/order.py).
   - GuiPorts (gui-host e822f85, R4g): ports both ways, an echo subscriber that sends back inside the subscriber; with
     fic_rx_out_yield the send-backs run as Elm's nested send. The control without it must differ (the order before R4g).
+    out_yield_all (GUI-R4f2, the GUI host's first R4g run, outs[42]): fic_rx_out_yield after every output, also those no
+    subscriber answers (note): no other timer may run before the subscriber's sends.
+  - RxTiming (GUI-R4f2, gui-host BETiming): a click's update sets a Task and a port output (the port's sleep(0)); a timer due
+    at the click's instant runs after the click's call, not inside it (Elm: after the listener). The events and sends at T come
+    before the program's timers at T (`vto`), as on the GUI host's page.
 Every native run: exit 0, no sanitizer report, live 0."""
 import json, os, shutil, subprocess
 
@@ -17,19 +23,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
 DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
-CASES = ["GuiLong", "RxDue", "GuiPorts"]
+CASES = ["GuiLong", "RxDue", "GuiPorts", "RxTiming"]
 
 
 def script(js, stop):
     """the driver's script for drive.mjs's script js"""
     lines = ["vplay"]
     for o, i, pre in js.get("echo", []):
-        lines.append("vecho %s %s %s%s" % (o, i, pre.replace(" ", "_"), " stop" if stop else ""))
+        lines.append("vecho %s %s %s%s" % (o, i, pre.replace(" ", "_"), " " + stop if stop else ""))
     lines.append("start 0 null http://localhost/")
     acts = [(t, 0, "ev 1 {}") for t, _, _, _ in js.get("events", [])]                     # the cases' one handler: hid 1
     acts += [(t, 1, "send %s %s" % (p, json.dumps(v))) for t, p, v in js.get("sends", [])]
     for t, _, a in sorted(acts, key=lambda x: (x[0], x[1])):
-        lines += ["vat %d" % t, "budget 4", a]
+        lines += ["vto %d" % t, "budget 4", a]
     lines += ["vat %d" % js["until"], "stop"]
     return "\n".join(lines) + "\n"
 
@@ -37,7 +43,10 @@ def script(js, stop):
 def native_outs(out, outs):
     res = []
     for l in out.splitlines():
-        if l.startswith("@"):
+        if l.startswith("@") and l.split(" ")[1:] == ["event"]:     # GUI-R4f2: the listener returns
+            if "event" in outs:
+                res.append([int(float(l.split(" ")[0][1:])), "event"])
+        elif l.startswith("@"):
             t, _, name, v = l.split(" ", 3)
             if name in outs:
                 res.append([int(float(t[1:])), name, json.loads(v)])
@@ -65,19 +74,21 @@ def run_cases(elm, home, work, run, clean, cap, sh):
             continue
         with open(os.path.join(d, "src", name + ".json")) as f:
             js = json.load(f)
-        r = sh(cap + ["node", "--max-old-space-size=2048", DRIVE, "elm", "elm-%s.js" % name, name, "src/%s.json" % name], env=env, cwd=d)
+        with open(os.path.join(d, "drive-%s.json" % name), "w") as f:      # drive.mjs's ports: "event" is its own record
+            json.dump(dict(js, outs=[o for o in js["outs"] if o != "event"]), f)
+        r = sh(cap + ["node", "--max-old-space-size=2048", DRIVE, "elm", "elm-%s.js" % name, name, "drive-%s.json" % name], env=env, cwd=d)
         if r.returncode != 0:
             res.append((False, "FAIL %s: Elm's run: %s" % (name, r.stderr[:400])))
             continue
-        want = [o for o in json.loads(r.stdout)["outs"] if o[1] in js["outs"]]
+        want = [o[:2] if o[1] == "event" else o for o in json.loads(r.stdout)["outs"] if o[1] in js["outs"]]   # "event": its time
         r = sh(cap + [os.path.join(pre, "bin", "ficus"), "make", "src/%s.elm" % name, "--target=native", "--output=%s.gui" % name,
                       "--id=" + name.lower(), "--cc=" + os.path.join(pw, "cc")], env=env, cwd=d)
         if r.returncode != 0:
             res.append((False, "FAIL %s: native build: %s" % (name, (r.stdout + r.stderr)[-600:])))
             continue
         app = os.path.join(d, name + ".gui")
-        for stop in ((True, False) if js.get("echo") else (False,)):
-            label = name + ("" if not js.get("echo") else " out_yield" if stop else " control")
+        for stop in (("stop", "stopall", "") if js.get("echo") else ("",)):
+            label = name + ("" if not js.get("echo") else {"stop": " out_yield", "stopall": " out_yield_all", "": " control"}[stop])
             sp = os.path.join(d, label.replace(" ", "_") + ".txt")
             with open(sp, "w") as f:
                 f.write(script(js, stop))
