@@ -8,6 +8,7 @@
 --
 -- For each member name of the candidates the selector's type is
 --   * for a well known name (AST.WellKnown, `add`, `fromInt`, ...) its shape: `add : a -> a -> a`;
+--   * (ITER-d) for `toIter` and `fromIter` with the core `Iter` in scope, a fixed type (Canonicalize.IterMembers);
 --   * for any other name the anti-unification of the candidates' member types, each with its own type (with its
 --     arguments) replaced by the subject `a`: `Money.zero : Money` and `Vec.zero : Vec` give `zero : a`;
 --     `T.f : T -> Int` and `W.f : W -> T` give `f : a -> b`.  When a position that holds the subject in one candidate
@@ -31,6 +32,7 @@ import Control.Monad.State.Strict (State, evalState, gets, modify')
 
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
+import qualified AST.IterMembers as IterMembers
 import qualified AST.Members as Members
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
@@ -40,6 +42,7 @@ import qualified AST.Selectors as Selectors
 import qualified AST.Source as Src
 import qualified AST.WellKnown as WK
 import qualified Canonicalize.Environment as Env
+import qualified Canonicalize.IterMembers as CIterMembers
 import qualified Canonicalize.Type as Type
 import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Annotation as A
@@ -65,14 +68,18 @@ data Candidate =
 -- | the environment with the selectors of the module whose top level values are `values`
 register :: Env.Env -> [A.Located Src.Value] -> Env.Env
 register env@(Env.Env home vs ts cs bs qvs qts qcs) values =
-  case local env values ++ imported qvs of
-    [] ->
+  case (local env values ++ imported qvs, CIterMembers.hasIter env) of
+    ([], False) ->
       env
 
-    candidates ->
+    (candidates, iter) ->
       let
-        byMember = Map.fromListWith (++) [ (N.toChars (_member c), [c]) | c <- candidates ]
-        selectors = Map.mapMaybeWithKey selectorOf byMember
+        -- (ITER-d) with the core `Iter` in scope, `toIter` and `fromIter` are selectors of one fixed type, whether or not a
+        -- custom type of the module has them: the built-in containers do
+        iterNames = if iter then ["toIter", "fromIter"] else []
+        byMember = foldr Map.delete (Map.fromListWith (++) [ (N.toChars (_member c), [c]) | c <- candidates ]) iterNames
+        iterSelectors = Map.fromList [ (m, Selectors.scheme (name m) subjectVar (IterMembers.selectorType m)) | m <- iterNames ]
+        selectors = Map.union iterSelectors (Map.mapMaybeWithKey selectorOf byMember)
         vs2 = Map.foldrWithKey (\m annotation acc -> Map.insert (Selectors.selectorKey (name m)) (Env.Foreign Selectors.attachedHome annotation) acc) vs selectors
         -- (A5c) the names whose shapes do not line up, with the types that have them, for the NAMING ERROR
         failed = Map.difference byMember selectors

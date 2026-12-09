@@ -119,10 +119,12 @@ ficus-tests/lazy1/** : lazy1
 ficus-tests/lazyrc/** : rcfaults
 ficus-tests/iter/** : iter
 ficus-tests/iterfuse/** : iterfuse     # ITER-b
-ficus-tests/iterb_identity.py : iterbid
+ficus-tests/iterb_identity.py : iterbid itereid
+ficus-tests/listfuse/** : listfuse     # ITER-e
+ficus-tests/itere_identity.py : itereid
 ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/hoist1/** : hoist1 iterhoist
-ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py : -
+ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py ficus-tools/list_chain_bench.py : -
 ficus-tests/cache/** : cache
 ficus-tests/effects_e2.py : effects-e2
 ficus-tests/effects2/** : effects-e2 t1a e1p-identity a3b-identity e2review jsc

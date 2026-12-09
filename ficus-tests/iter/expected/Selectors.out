@@ -1,0 +1,14 @@
+list: [1,2,3,4]
+set: Set.fromList [1,2]
+dict: Dict.fromList [(1,2)]
+array: Array.fromList [4,5]
+inferred: [1,2]
+total list: 6
+total array: 9
+total set: 7
+total bag: 30
+double list: [2,4]
+double array: Array.fromList [6]
+double set: Set.fromList [2,6]
+double bag: [14]
+bag member: [8]

@@ -1,0 +1,8 @@
+module NoContainer exposing (x)
+
+import Iter
+
+
+x : Int
+x =
+    fromIter (Iter.range 1 3)

@@ -181,6 +181,8 @@ executable ficus
         Parse.Constraints
         Canonicalize.Constraints
         Canonicalize.Selectors
+        Canonicalize.IterMembers
+        AST.IterMembers
         Type.Members
         Type.OpenRecord
         Type.Requirements
@@ -279,6 +281,7 @@ executable ficus
         Ficus.Mono.Rc.Walk
         Ficus.Mono.Rc.Top
         Ficus.Mono.Inline
+        Ficus.Mono.ListFuse
         Ficus.Mono.Known
         Ficus.Mono.KnownIter
         Ficus.Mono.IterState
@@ -398,6 +401,7 @@ executable ficus
         Reporting.Error.Pattern
         Reporting.Error.Syntax
         Reporting.Error.Type
+        Reporting.Error.Iter
         Reporting.Render.Code
         Reporting.Render.Type
         Reporting.Render.Type.Localizer
