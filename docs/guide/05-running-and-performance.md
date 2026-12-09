@@ -164,3 +164,23 @@ The ratios against the loop (4.3, 7 and 60) subtract the empty program.
 
 In a lazy list built as `Cons a (Lazy (LazyList a))` only the tail is lazy: the head of a cell is computed when the cell is made.
 To skip elements, store `Lazy` elements.
+
+## 5.7 Iter, Stream and LList
+
+Three ways to write a sequence that is not a `List`, all importable in `.fic` modules (`import Iter`, `import LList`; `1 .. n` is
+`Iter.range 1 n` and needs no import):
+
+| | recomputes per traversal | keeps the elements | fuses into a loop | one type for any origin |
+|---|---|---|---|---|
+| `Iter s a` | yes | no | yes | no (`s` is in the type) |
+| `Stream a` (`Iter.toStream`) | yes | no | not expected | yes |
+| `LList a` (`LList.fromIter`) | no: computed once | while a cell is held | no | yes |
+
+An `Iter` is a recipe: a first state and a step. Pipelines of `map`, `filter`, `take`, ... over it compile to one loop, and
+`Iter.toVector` of a counted range allocates once. Keep pipelines as `Iter`; convert to a `Stream` only where the state type must
+not show (iterators in a `List` or a record, the branches of an `if`). `Iter.fromStream` converts back.
+
+An `LList` is a `Lazy` list, `Cons a (Lazy (LList a))`: `LList.fromIter it` runs the steps only as far as the list is read, each
+step once, and any number of readers share the cells; `LList.toIter` is its iterator (`take n` forces at most `n` tails). Use it
+for an infinite or costly source read piecemeal or more than once; the cost per element is that of `Lazy` (section 5.6), so
+for cheap elements read once an `Iter` is better. As with `Lazy`, build a long list inside a function and do not hold its head.

@@ -8,6 +8,7 @@ module Ficus.IterOverlay
   ( stepSource, stepFileName
   , iterSource, iterFileName
   , iterNoVectorSource, iterNoVectorFileName
+  , llistSource, llistFileName
   )
   where
 
@@ -33,6 +34,16 @@ iterSource =
 
 iterFileName :: FilePath
 iterFileName = "Iter.fic"
+
+
+-- | ITER-f: the bridge between `Iter` and `Lazy` (overlay/LList.fic); it imports both, so it is written where they are
+llistSource :: String
+llistSource =
+  $(embedFiles [ "overlay/LList.fic" ])
+
+
+llistFileName :: FilePath
+llistFileName = "LList.fic"
 
 
 -- | kept beside `Iter.fic`; Build reads it instead when a package exposes a module `Vector`

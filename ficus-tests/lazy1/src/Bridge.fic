@@ -1,0 +1,91 @@
+module Bridge exposing (main)
+
+{-| ITER-f: LList, the bridge between Iter and Lazy. Each step of the source logs, so the log shows how far the list was forced.
+-}
+
+import Iter exposing (Iter)
+import Lazy
+import LList exposing (LList(..))
+import Step exposing (Next(..))
+
+
+{-| 0, 1, 4, 9, ... without end; each step logs the index it runs on
+-}
+squares : Iter Int Int
+squares =
+    Iter.unfold 0 Nothing (\n -> Yield (n * n) (Debug.log "step" n + 1))
+
+
+{-| the even numbers below 10 through steps that skip the odd ones
+-}
+evens : Iter Int Int
+evens =
+    Iter.unfold 0
+        Nothing
+        (\n ->
+            if n >= 10 then
+                Stop
+
+            else if modBy 2 n == 1 then
+                Skip (n + 1)
+
+            else
+                Yield n (n + 1)
+        )
+
+
+run : () -> List String
+run () =
+    let
+        list =
+            LList.fromIter squares
+
+        firstThree =
+            LList.toIter list |> Iter.take 3 |> Iter.toList
+
+        firstFiveAgain =
+            LList.toIter list |> Iter.take 5 |> Iter.toList
+
+        twice =
+            -- two traversals of the same cells: no step runs for the first 5 again
+            LList.toIter list |> Iter.take 5 |> Iter.foldl (+) 0
+
+        skipped =
+            LList.fromIter evens |> LList.toIter |> Iter.toList
+
+        empty =
+            LList.fromIter (Iter.range 3 1) |> LList.toIter |> Iter.toList
+
+        handBuilt =
+            Cons 1 (Lazy.makeLazy (\() -> Cons 2 (Lazy.makeLazy (\() -> Nil))))
+
+        mapped =
+            LList.toIter handBuilt
+                |> Iter.map (\n -> n * 10)
+                |> Iter.zip (Iter.range 100 200)
+                |> Iter.toList
+
+        roundTrip =
+            Iter.fromList [ 5, 6, 7 ] |> LList.fromIter |> LList.toIter |> Iter.sum
+
+        hint =
+            Iter.toVector (LList.toIter handBuilt)
+    in
+    [ Debug.log "first three" (Debug.toString firstThree)
+    , Debug.log "first five" (Debug.toString firstFiveAgain)
+    , Debug.log "sum of five" (String.fromInt twice)
+    , Debug.log "skipped" (Debug.toString skipped)
+    , Debug.log "empty" (Debug.toString empty)
+    , Debug.log "zip" (Debug.toString mapped)
+    , Debug.log "round trip" (String.fromInt roundTrip)
+    , Debug.log "vector" (Debug.toString hint)
+    ]
+
+
+main : Program () (List String) ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

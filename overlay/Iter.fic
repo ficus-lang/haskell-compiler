@@ -22,6 +22,15 @@ elements when it is known, and the step from a state to the next element. Nothin
 Importable from `.fic` modules only (the operator `..` needs no import); not in the prelude; a module `Iter` of the project
 or of a package wins over this one, and `..` is then not there.
 
+**`Iter` or `Stream`.** An `Iter s a` carries the type `s` of its state, so a pipeline of `map`, `filter`, `take`, ... is known to the
+compiler and runs as one loop with no closure calls (it fuses). The price is that `s` shows in the type: two iterators of different
+origin (a range and a list) have different types. `toStream` hides the state in a closure and gives a `Stream a`, one type for all
+of them: use it to keep iterators in a `List`, a record or a custom type, to return different iterators from the branches of an
+`if`, or to write a function that takes any iterator without a type variable for the state. A stream is not expected to fuse (each
+step is a closure call and allocates the next stream), so keep pipelines as `Iter` and convert at the edge. `fromStream` gets an
+iterator back (its state is the stream). Both are recipes: each traversal runs the steps again and nothing is kept. To compute the
+elements once and share them, use the `LList` module (a lazy list over `Lazy`: `LList.fromIter`, `LList.toIter`).
+
 -}
 
 import Array exposing (Array)
@@ -40,7 +49,9 @@ type Iter s a
 
 
 {-| The boxed form of an iterator: the state is hidden in a function, so streams of different origin have one type. It is
-not expected to fuse.
+not expected to fuse. The size is the number of elements still to come, if it is known; a step gives an element and the stream
+behind it, skips to the next stream, or stops. A stream is a recipe like an `Iter`: reading it twice runs its steps twice (see
+`LList` to keep the elements).
 -}
 type Stream a
     = Stream (Maybe Int) (() -> Next a (Stream a))

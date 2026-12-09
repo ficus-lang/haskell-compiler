@@ -600,6 +600,7 @@ writeOverlay root =
       writeFile (dir FP.</> IterOverlay.stepFileName) IterOverlay.stepSource
       writeFile (dir FP.</> IterOverlay.iterFileName) (if own then IterOverlay.iterNoVectorSource else IterOverlay.iterSource)
       writeFile (dir FP.</> IterOverlay.iterNoVectorFileName) IterOverlay.iterNoVectorSource
+      writeFile (dir FP.</> IterOverlay.llistFileName) IterOverlay.llistSource     -- ITER-f: LList, the bridge to Lazy
       let sortFile = dir FP.</> Overlay.sortFileName
       writeFile sortFile (if own then Overlay.sortListSource else Overlay.sortSource)
       writeFile (dir FP.</> "FicOverlaySort.list.txt") Overlay.sortListSource      -- read instead by Build.sortOverlaySource when a package exposes a `Vector`
