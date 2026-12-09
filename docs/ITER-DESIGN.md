@@ -213,6 +213,32 @@ Departures from the note above:
   an unknown operator.
 * JavaScript: `Int64` is a JavaScript number there (before ITER-a too), so `Int64` ranges near the limits are inexact on that target.
 
+### 7.3 ITER-b as built (feat/iter-b, bin/elmficITERB1)
+
+New modules `Ficus.Mono.KnownIter` (pure helpers), `Ficus.Mono.IterState` (a pass between Inline and Unbox); hooks in `Known`
+(`iterOn`: `FICUS_NO_ITERFUSE` unset, expansion on, the program has `Iter` clones) and `Unbox`. Switches: `FICUS_NO_ITERFUSE=1` (all of
+ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STATS`: `iter-expansions`, `iter-expand:<name>`,
+`iter-value-copies`, `iter-case-reductions`, `iter-inlined-once`, `iter-tuple-reductions`, `iter-state-args/params/results`, refusals
+`iter-refused-*`, `iter-case-refused-*`, `iter-inline-refused-*`. Tests `ficus-tests/iterfuse` (step `iterfuse`) and
+`ficus-tests/iterb_identity.py` (step `iterbid`); `ficus-tools/iter_chain_bench.py`.
+
+* **K1.** Builders are the `Iter` module's functions whose tail is the `Iter` constructor (grown by saturated tail calls of builders).
+  At an `Iter` parameter position (a parameter only scrutinized by an `Iter` pattern or passed on at such a position) a builder call is
+  expanded without W2's known-argument condition, also through lets and at the tail of the result. A top-level value whose body is an
+  `Iter` (`fibs = Iter.unfold ...`) is copied at the use.
+* **K2.** `case Iter a b c of Iter s h k -> body` is reduced in Known; lifted copies that capture the pattern variables are rewritten
+  with the substitution.
+* **K3.** After the rounds, a copy (or a non-recursive input function, not main, without lambdas) with one live reference, called from
+  an `Iter` copy, is inlined there regardless of size; then `case (.., (e1, .., en)) of (x1, .., xn)` is let-bound.
+* **Added (not in section 3).** `IterState` makes a reference state, accumulator or result parameter of an `Iter` copy a struct when all
+  calls pass that struct: without it `St` and tuple/record accumulators were boxed per element. `Unbox`: a reference pattern variable
+  bound to a struct field becomes that struct (its uses are arguments; the generator boxes them) and constructor arguments are flattened
+  at the layout's field classes; before, the variable was bound to the struct's first leaf (latent, RcCheck "read when not alive").
+  `overlay/Iter.fic`: `range`/`rangeBy` steps have one `Yield` leaf (Inline's rule A does not copy a non-tiny branch twice).
+* **Departures.** `Debug.log` in `f` fuses (the pull order is Elm's; NoFuse checks the output only). `take`, `indexedMap`, `zip` fuse
+  but allocate per element (a struct in a struct is boxed). The "146 compiles" set was not found; `iterb_identity.py` compares 228
+  (114 programs, --rc and --no-rc): identical to elmficITERA1.
+
 ## 8. Slice plan
 
 Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/elmficITER<x>`, gates.sh plus its targeted step, an nq
