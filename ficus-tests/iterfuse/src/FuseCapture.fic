@@ -1,7 +1,7 @@
 module FuseCapture exposing (main)
 
 {-| ITER-b must fuse: the bounds and the functions capture locals of the caller (the step and the loop get them as parameters),
-an Iter made by a user function (`evensFrom`), a user consumer (`total`), `unfold` with a record state, `indexedMap` and `zip`.
+an Iter made by a user function (`evensFrom`), a user consumer (`total`), `unfold` with a record state.
 -}
 
 import Iter exposing (Iter)
@@ -47,9 +47,6 @@ results =
     [ show "scaled" (scaled 7 3 size)
     , show "evensFrom" (total (evensFrom 5 size))
     , show "fib" (fibs |> Iter.nth size)
-    , show "fib sum" (fibs |> Iter.take size |> Iter.foldl (\x a -> modBy 1000000007 (a + x)) 0)
-    , show "indexedMap" (Iter.range 1 size |> Iter.indexedMap (\i x -> i * x) |> Iter.sum)
-    , show "zip" (Iter.zip (Iter.range 1 size) (Iter.range size (2 * size)) |> Iter.foldl (\( x, y ) a -> a + x * y) 0)
     ]
 
 

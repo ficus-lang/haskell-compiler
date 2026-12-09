@@ -137,13 +137,16 @@ iterPattern :: MPat -> Bool
 iterPattern q = case mpNode q of { PCtor "Iter" 0 ps -> length ps == 3; _ -> False }
 
 
--- | every use of the variable is an argument of a call (the generator converts an argument to the class the callee takes)
+-- | every use of the variable is an argument of a call or an element of a tuple or record (the generator converts each to the class the
+-- callee or the struct holds it in)
 argOnly :: String -> MExpr -> Bool
 argOnly v = go
   where
     go e =
       case mNode e of
         MCall h as -> go h && all arg as
+        MTuple xs -> all arg xs
+        MRecord fs -> all (arg . snd) fs
         MLocal x -> x /= v
         MLetVal n x b -> go x && (n == v || go b)
         MLam ps b -> go b || v `elem` map fst ps

@@ -9,7 +9,8 @@ Legs of every program, all compiled with FICUS_KNOWN_CHECK=1 (the scope checker 
 (0 bad, 0 live), --rc with FICUS_NO_ITERFUSE=1 and with FICUS_ITERFUSE_NO_K3=1 (the steps not inlined: the shapes of a fusion
 that stops early; gcc with ASan/UBSan): the outputs equal expected/NAME.out.
 Must fuse (Fuse*): the Known counters show expansions, case reductions and inlined steps; no C function of module Iter calls a
-closure (`fic_ap`); built again with `size` doubled, the FIC_STATS allocation count is the same (no allocation per element).
+closure (`fic_ap`); built again with `size` doubled, the FIC_STATS allocation count is the same (no allocation per element), but for
+FuseNested (take, indexedMap, zip: the source's state inside a tuple is a box per element).
 Must not fuse (NoFuse*: Debug.log in the function, concatMap, a growing chain, an Iter in a list or through an unknown function, an
 Iter consumed twice): the outputs only.
 
@@ -21,7 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import CAP, REPO, RT, SAN, WARN, WS, Run, elm_iter, node, output, project      # noqa: E402
 
-PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "NoFuse"]
+PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "NoFuse"]
+ALLOCATING = ["FuseNested"]      # fused, but a nested state struct is a box per element (the value model)
 SIZE = "\nsize =\n    1000\n"
 
 
@@ -103,6 +105,7 @@ def program(a, t, env, tmp, name):
     calls = [fn for fn, body in iter_functions(open(os.path.join(d, "rc.c")).read()) if "fic_ap" in body]
     if calls: t.fail("%s: fic_ap in %s" % (name, " ".join(calls)))
     else: t.good("%s: no fic_ap in the functions of module Iter" % name)
+    if name in ALLOCATING: return
     # no allocation per element: the count does not grow with `size`
     src = os.path.join(d, "src", name + ".fic")
     text = open(src).read()

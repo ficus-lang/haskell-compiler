@@ -529,7 +529,28 @@ forceIter info env fuel a
                   do  r <- tryExpandIter info env a b d bas
                       maybe (return a) (forceIter info env (fuel - 1)) r
                 _ -> return a
+        -- a top level value that is an Iter (`fibs = Iter.unfold ..`): its body, copied with its family (an Iter is a recipe: making it at
+        -- the use is cheap and lets it fuse)
+        MGlobal g ->
+          do  st <- get
+              case Map.lookup g (sDefs st) of
+                Just d | mdKind d == Value, Just b <- mdBody d, iterSource st b, not (Set.member g (iRec info)) ->
+                  do  r <- copyFamily budget (sDefs st) (sCaps st) Map.empty g (sCur st)
+                      case r of
+                        Just (_, body, copies) ->
+                          do  registerCopies (Map.findWithDefault g g (sOrigin st)) g (nodeCount b) copies
+                              mapM_ (rewriteClone info . mdClone) copies
+                              bump "iter-value-copies"
+                              forceIter info env (fuel - 1) body { mRep = mRep a }
+                        Nothing -> return a
+                _ -> return a
         _ -> return a
+  where
+    iterSource st b = isJust (iterLiteral b) || builderTail st b
+    builderTail st b = case mNode b of
+      MLetVal _ _ x -> builderTail st x
+      MCall bh bas | MGlobal c <- mNode bh, Set.member c (iIterB info), Just d <- Map.lookup c (sDefs st) -> length (mdParams d) == length bas
+      _ -> False
 
 
 -- K2: a call with an `Iter` literal at an Iter position is expanded with the literal in place of the parameter
@@ -564,12 +585,11 @@ tryExpandIter info env e c d args =
       else if size > budget then refuse "family-size"
       else if sAdded st0 + size > max programFloor (iSize info) then refuse "program-budget"
       else do
-        cl <- mapM (classify info env) args
+        -- unlike tryExpand, a known function with captures is substituted also where it is passed on (to the loop, which W3 then
+        -- specializes on it); without W3 the closure is built once per call of the consumer, not per element
+        cl' <- mapM (classify info env) args
         suffix <- freshSuffix
-        let demote (a, k) p | k == KFunCap && not (headOnly p bodies) = (a, KDyn)
-                            | otherwise = (a, k)
-            cl' = zipWith demote cl (map fst (mdParams d))
-            part (i, a, (ak, k), (n, _)) =
+        let part (i, a, (ak, k), (n, _)) =
               case iterLiteral a of
                 Just (ls, ctor, fs) | i `elem` ipos ->
                   let nm j = n ++ "@i" ++ show suffix ++ "_" ++ show j

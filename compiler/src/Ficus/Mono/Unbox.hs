@@ -44,6 +44,8 @@ import Ficus.Mono.Class
 import Ficus.Mono.Effects (kernelTypeIds)
 import Ficus.Mono.Free (refClass)
 import Ficus.Mono.Ir
+import Ficus.Mono.IterState (mapNode, reclassLocals)
+import Ficus.Mono.KnownIter (argOnly)
 import Ficus.Mono.Layout (leavesOf)
 
 
@@ -174,7 +176,7 @@ leavesOfBody defs = go Map.empty
             MIf bs el -> concat [ go fwd b | (_, b) <- bs ] ++ go fwd el
             MCase _ bs -> concat [ go fwd b | (_, b) <- bs ]
             MCall h args
-              | MCtor n t k <- mNode h -> [LCtor n t (Just k) (ctorFieldClasses k args)]
+              | MCtor n t k <- mNode h -> [LCtor n t (Just k) (map mRep args)]
               | Just g <- callee h args -> [LCall g]
               | otherwise -> [LBad "call of something else"]
             MCtor n t k -> [LCtor n t (Just k) []]
@@ -446,7 +448,7 @@ leafCtor cx lay env _n t _k args =
   case Map.lookup t (lCtors lay) of
     Nothing -> bump "ERROR constructor not in layout" >> return (MExpr (lRes lay) (MTuple []))
     Just ct ->
-      flattenAs cx (zip args (ctorFieldClasses _k args)) $ \leaves ->
+      flatten cx (zip args (fieldClasses (cFields ct) args)) $ \leaves ->
         do  let assigned = Map.fromList (zip (cSlots ct) leaves)
                 refSlots = [ j | (j, c) <- zip [0 :: Int ..] (lAll lay), c == CRef, not (Map.member j assigned), j /= lTag lay ]
                 pool = if identOn then eFill env else []
@@ -471,22 +473,20 @@ filler c =
     _ -> MExpr c (MLit (LInt 0))
 
 
--- | ITER-b: the class of each field of a constructor application. A struct argument in a field that the key holds as a reference (an
--- unconstrained variable: `next` of `Yield a next` with a record state) is one reference leaf, as in the cell (the generator boxes it, as
--- CGen's allocObj takes the key's classes); the matching side binds the field at the pattern's class, a reference. Before, the leaves of
--- the struct were taken, and the site bound the variable to the first of them.
-ctorFieldClasses :: Key -> [MExpr] -> [Class]
-ctorFieldClasses (Key parts) args
-  | length cs == length args = zipWith (\kc a -> if kc == CRef then CRef else mRep a) cs args
+-- | ITER-b: the class each argument of a constructor is flattened at: the field's class in the layout, which the leaves of the sites gave.
+-- It differs from the argument's class only where bindField made a reference pattern variable the struct of its field after the layout
+-- was made (the field is one reference leaf there, and the generator boxes the struct); elsewhere the two are equal.
+fieldClasses :: [Class] -> [MExpr] -> [Class]
+fieldClasses fs args
+  | length fs == length args = zipWith (\f a -> case (f, mRep a) of { (CRef, CStruct _) -> CRef; (_, c) -> c }) fs args
   | otherwise = map mRep args
-  where cs = [ c | ByClass c <- parts ]
 
 
 -- | the arguments of a constructor as atoms, one per leaf, in order (the arguments are evaluated in order, as in the cell). A struct inside a
 -- struct is a boxed leaf (a reference), as the class of the container says; the expression keeps its own class and the generator adapts it.
--- ITER-b: the class of each argument is given (ctorFieldClasses).
-flattenAs :: Cx -> [(MExpr, Class)] -> ([MExpr] -> U MExpr) -> U MExpr
-flattenAs cx args0 k0 = many args0 k0
+-- ITER-b: each argument is flattened at the class of its field in the layout (fieldClasses).
+flatten :: Cx -> [(MExpr, Class)] -> ([MExpr] -> U MExpr) -> U MExpr
+flatten cx args0 k0 = many args0 k0
   where
     many [] k = k []
     many ((a, c) : rest) k = one a c (\ls -> many rest (\more -> k (ls ++ more)))
@@ -546,8 +546,10 @@ site cx rec env cls fwdVar w h args alts =
                     fwdK = maybe (eFwd env) (\v -> Map.insert v (FwdCtor (cName ct) t argsOf) (eFwd env)) fwdVar
                 b <- rec env { eFill = fills, eFwd = fwdK } (akBody ak)
                 -- the fields: the pattern variables take the slots of the constructor
-                let binds = [ (x, c, leaves) | ((Just x, c), leaves) <- zip (akVars ak) fieldLeaves, occurs x b ]
-                    b' = foldr (\(x, c, leaves) acc -> MExpr (mRep acc) (MLetVal x (rebuild c leaves) acc)) b binds
+                let binds = [ (x, c, fc, leaves) | (((Just x, c), leaves), fc) <- zip (zip (akVars ak) fieldLeaves) (cFields ct), occurs x b ]
+                    b' = foldr bindField b binds
+                when (any (\(x, c, fc, _) -> boxedStruct c fc && not (argOnly x (dropAliasesOf x b))) binds)
+                     (bump "ERROR reference pattern variable of a struct field")
                 return [(Just t, b')]
           Just _ -> return []
       let alts' = concat parts
@@ -559,6 +561,31 @@ site cx rec env cls fwdVar w h args alts =
                                 | (i, (mt, b)) <- zip [0 :: Int ..] alts' ])
           callE = MExpr (lRes lay) (MCall (MExpr (mRep h) (MGlobal (wId w))) args')
       return (MExpr cls (MCase callE [(slotPattern lay names dispatch, dispatch)]))
+
+
+-- | a pattern variable bound to the leaves of its field. ITER-b: the constructor sites gave a struct to a field that the pattern binds as a
+-- reference (an unconstrained variable: `next` of `Yield a next` once Ficus.Mono.IterState has made the state a struct). The variable is
+-- the struct, rebuilt at the field's class, and its uses take that class; each is an argument (checked: an ERROR otherwise), which the
+-- generator converts to the class the callee or the container holds. Before, the variable was bound to the first leaf of the struct.
+bindField :: (String, Class, Class, [MExpr]) -> MExpr -> MExpr
+bindField (x, c, fc, leaves) acc
+  | boxedStruct c fc = MExpr (mRep acc) (MLetVal x (rebuild fc leaves) (reclassLocals (Map.singleton x fc) (dropAliasesOf x acc)))
+  | otherwise = MExpr (mRep acc) (MLetVal x (rebuild c leaves) acc)
+
+
+-- | `let y = x in b` (an alias that Inline left) becomes b with x for y, transitively
+dropAliasesOf :: String -> MExpr -> MExpr
+dropAliasesOf x = go Set.empty
+  where
+    go as e =
+      case mNode e of
+        MLetVal y v b | MLocal z <- mNode v, z == x || Set.member z as -> go (Set.insert y as) b
+        MLocal y | Set.member y as -> e { mNode = MLocal x }
+        _ -> e { mNode = mapNode (go as) (mNode e) }
+
+
+boxedStruct :: Class -> Class -> Bool
+boxedStruct c fc = case (c, fc) of { (CRef, CStruct _) -> True; _ -> False }
 
 
 slotPattern :: Layout -> [String] -> MExpr -> MPat

@@ -71,18 +71,22 @@ range lo hi =
     Iter ( 0, lo, compare lo hi /= GT )
         Nothing
         (\( i, x, more ) ->
+            -- one `Yield` (ITER-b: a fused consumer's branch is not copied)
             if not more then
                 Stop
 
-            else if compare x hi == LT then
-                let
-                    y =
-                        add lo (fromInt (i + 1))
-                in
-                Yield x ( i + 1, y, compare y hi /= GT && compare y x == GT )
-
             else
-                Yield x ( i, x, False )
+                Yield x
+                    (if compare x hi == LT then
+                        let
+                            y =
+                                add lo (fromInt (i + 1))
+                        in
+                        ( i + 1, y, compare y hi /= GT && compare y x == GT )
+
+                     else
+                        ( i, x, False )
+                    )
         )
 
 
@@ -131,18 +135,22 @@ rangeBy lo hi step =
     Iter ( 0, lo, some )
         Nothing
         (\( i, x, more ) ->
+            -- one `Yield` (ITER-b: a fused consumer's branch is not copied)
             if not more then
                 Stop
 
-            else if compare x hi == EQ then
-                Yield x ( i, x, False )
-
             else
-                let
-                    y =
-                        add lo (mul (fromInt (i + 1)) step)
-                in
-                Yield x ( i + 1, y, compare y hi /= beyond && compare y x == direction )
+                Yield x
+                    (if compare x hi == EQ then
+                        ( i, x, False )
+
+                     else
+                        let
+                            y =
+                                add lo (mul (fromInt (i + 1)) step)
+                        in
+                        ( i + 1, y, compare y hi /= beyond && compare y x == direction )
+                    )
         )
 
 

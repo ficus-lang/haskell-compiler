@@ -5,6 +5,5 @@ nth: Just 150
 length: 667
 find: Just 1024
 foldlWhile: 9870
-take: 1325
 float: 125125
 empty: 0

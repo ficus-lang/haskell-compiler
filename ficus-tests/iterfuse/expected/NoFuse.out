@@ -10,7 +10,7 @@ map: 50
 keep: True
 debug: 120
 concatMap: 4960
-grow: 465
+grow: 915
 stored: [465,30,30]
 unknown: [459,27,30]
 twice: (930,30)

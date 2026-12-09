@@ -1,7 +1,7 @@
 module FuseChain exposing (main)
 
 {-| ITER-b must fuse: range, map, filter and the consumers (sum, foldl with a tuple and a record accumulator, nth, length, find,
-foldlWhile, take). run.py doubles `size`: the allocations must not grow, and the Iter loops must not call closures (fic_ap).
+foldlWhile). run.py doubles `size`: the allocations must not grow, and the Iter loops must not call closures (fic_ap).
 -}
 
 import Iter exposing (Iter)
@@ -31,7 +31,6 @@ results =
     , show "length" (Iter.range 1 size |> Iter.filter (\x -> modBy 3 x /= 0) |> Iter.length)
     , show "find" (Iter.range 1 size |> Iter.map (\x -> x * x) |> Iter.find (\x -> x > size))
     , show "foldlWhile" (Iter.range 1 size |> Iter.foldlWhile (\x acc -> if acc + x > size * 10 then Done acc else Loop (acc + x)) 0)
-    , show "take" (Iter.range 1 size |> Iter.take 50 |> Iter.map (\x -> x + 1) |> Iter.sum)
     , show "float" (Iter.range 1 size |> Iter.map (\x -> toFloat x / 4) |> Iter.foldl (+) 0)
     , show "empty" (Iter.range size 1 |> Iter.map (\x -> x * 2) |> Iter.sum)
     ]
