@@ -8,6 +8,7 @@ Legs of every program, all compiled with FICUS_KNOWN_CHECK=1 (the scope checker 
 --rc with gcc and clang -O2 -Wall -Wextra -pedantic, gcc with ASan/UBSan and -DFIC_STATS (0 live objects), gcc -DFIC_DROP_ALL
 (0 bad, 0 live), --rc with FICUS_NO_ITERFUSE=1 and with FICUS_ITERFUSE_NO_K3=1 (the steps not inlined: the shapes of a fusion
 that stops early; gcc with ASan/UBSan): the outputs equal expected/NAME.out.
+ITER-fix: Capture* (a pattern variable that only a closure uses, at a site of an unboxed worker) also with --no-rc.
 Must fuse (Fuse*): the Known counters show expansions, case reductions and inlined steps; no C function of module Iter calls a
 closure (`fic_ap`); built again with `size` doubled, the FIC_STATS allocation count is the same (no allocation per element), but for
 FuseNested (take, indexedMap, zip: the source's state inside a tuple is a box per element).
@@ -22,7 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import CAP, REPO, RT, SAN, WARN, WS, Run, elm_iter, node, output, project      # noqa: E402
 
-PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "FuseCollect", "NoFuse", "RangeEdges", "InPlaceMap"]
+PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "FuseCollect", "NoFuse", "RangeEdges", "InPlaceMap", "CaptureStep",
+            "CaptureWorker"]
+NORC = ["CaptureStep", "CaptureWorker"]      # ITER-fix: also --no-rc (a pattern variable that only a closure uses, Ficus.Mono.Unbox)
 ALLOCATING = ["FuseNested"]      # fused, but a nested state struct is a box per element (the value model)
 SIZE = "\nsize =\n    1000\n"
 
@@ -42,9 +45,9 @@ def golden(a, t, env, tmp, name):
     t.good("golden %s written" % name)
 
 
-def compile_c(a, d, name, env, out, extra_env=None):
+def compile_c(a, d, name, env, out, extra_env=None, mode="--rc"):
     e = dict(env, FICUS_KNOWN_CHECK="1", FICUS_KNOWN_STATS="1", **(extra_env or {}))
-    p = subprocess.run([a.safe, a.elm, "make", "src/%s.fic" % name, "--output=" + out, "--rc"], cwd=d, env=e, capture_output=True, text=True)
+    p = subprocess.run([a.safe, a.elm, "make", "src/%s.fic" % name, "--output=" + out, mode], cwd=d, env=e, capture_output=True, text=True)
     m = re.search(r"FICUS_KNOWN_STATS: (\[.*\])", p.stdout + p.stderr)
     return p, dict(eval(m.group(1))) if m else {}
 
@@ -91,6 +94,10 @@ def program(a, t, env, tmp, name):
     legs = [("rc.c", "gcc", WARN, ""), ("rc.c", "clang", WARN, ""), ("rc.c", "gcc", WARN + SAN, "san"),
             ("rc.c", "gcc", WARN + ["-DFIC_DROP_ALL"], "dropall")] + ([("off.c", "gcc", WARN, "")] if not p2.returncode else []) \
         + ([("nok3.c", "gcc", WARN + SAN, "san")] if not p3.returncode else [])
+    if name in NORC:
+        p4, _ = compile_c(a, d, name, env, "norc.c", mode="--no-rc")
+        if p4.returncode: t.fail("%s: compiler (--no-rc): %s" % (name, (p4.stdout + p4.stderr)[-1500:]))
+        else: legs.append(("norc.c", "gcc", WARN, ""))
     for c, cc, flags, kind in legs:
         tag = "%s %s %s%s" % (name, c, cc, " " + kind if kind else "")
         r = build_run(t, d, c, cc, flags, env, tag)

@@ -42,11 +42,12 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
 import Ficus.Mono.Effects (kernelTypeIds)
-import Ficus.Mono.Free (refClass)
+import Ficus.Mono.Free (captures, refClass)
 import Ficus.Mono.Ir
 import Ficus.Mono.IterState (mapNode, reclassLocals)
 import Ficus.Mono.KnownIter (argOnly)
 import Ficus.Mono.Layout (leavesOf)
+import Ficus.Mono.UnboxCapture (Caps, capturedRefFields, demoteFields, usedIn)
 
 
 envIs :: String -> Bool
@@ -263,8 +264,8 @@ data Worker = Worker
 
 
 -- | the analysis: the workers (original id -> worker), the refusal reasons of every other candidate, and the family of each worker
-analyse :: Int -> MProgram -> (Map.Map CloneId Worker, [(CloneId, String)])
-analyse base prog = (workers, refusals)
+analyse :: Int -> Caps -> MProgram -> (Map.Map CloneId Worker, [(CloneId, String)])
+analyse base caps prog = (workers, refusals)
   where
     clones = mpClones prog
     defs = Map.fromList [ (mdClone d, d) | d <- clones ]
@@ -292,12 +293,14 @@ analyse base prog = (workers, refusals)
           callRefusals = [ (c, "tail callee " ++ show' g ++ " is not a worker")
                          | c <- alive, Just ls <- [Map.lookup c leafInfo], g <- [ x | LCall x <- ls ] ++ [ x | LNeed x <- ls ], not (Set.member g aliveSet) ]
           fams = families alive
-          famRefusals = [ (c, why) | (cs, ls) <- fams, Left why <- [mkLayout (famCtors ls)], c <- cs ]
-          famCtors ls = [ (n, t, k, fs) | LCtor n t k fs <- ls ]
-          vecRefusals = if noVecOn then [ (c, "a Vector or Array field") | (cs, ls) <- fams, hasVec (famCtors ls), c <- cs ] else []
+          famRefusals = [ (c, why) | (cs, ls) <- fams, Left why <- [mkLayout (famCtors cs ls)], c <- cs ]
+          vecRefusals = if noVecOn then [ (c, "a Vector or Array field") | (cs, ls) <- fams, hasVec (famCtors cs ls), c <- cs ] else []
           new = Map.fromListWith (\_ x -> x) [ (c, Just w) | (c, w) <- callRefusals ++ famRefusals ++ vecRefusals ]
           refused' = Map.union new refused
       in if Map.null new then (refused, fams) else loop refused'
+    -- ITER-fix (Ficus.Mono.UnboxCapture): a struct field that a site binds to a reference variable captured by a closure is a reference
+    captured = capturedRefFields caps clones
+    famCtors cs ls = [ (n, t, k, demoteFields captured cs t fs) | LCtor n t k fs <- ls ]
     hasVec cs = or [ any (\f -> f == CRef && isVecCtor n t) fs | (n, t, _, fs) <- cs ]
     isVecCtor n t = any (\u -> any (\(n', t', ts) -> n' == n && t' == t && any mentionsVec ts) (usCtors u)) (Map.elems (mpUnions prog))
     mentionsVec ty = case ty of
@@ -317,7 +320,7 @@ analyse base prog = (workers, refusals)
       in [ (cs, concat [ fromMaybe [] (Map.lookup c leafInfo) | c <- cs ]) | cs <- groups ]
     (refusedFinal, famsFinal) = loop (Map.map id base0)
     nextId = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
-    famList = [ (cs, l) | (cs, ls) <- famsFinal, Right l <- [mkLayout [ (n, t, k, fs) | LCtor n t k fs <- ls ]] ]
+    famList = [ (cs, l) | (cs, ls) <- famsFinal, Right l <- [mkLayout (famCtors cs ls)] ]
     assigned = zip [0 :: Int ..] famList
     workerIds = zip (concat [ cs | (_, (cs, _)) <- assigned ]) [nextId ..]
     workers = Map.fromList
@@ -337,7 +340,7 @@ bump :: String -> U ()
 bump key = modify' (\(k, m) -> (k, Map.insertWith (+) key 1 m))
 
 
-newtype Cx = Cx { cxWork :: Map.Map CloneId Worker }
+data Cx = Cx { cxWork :: Map.Map CloneId Worker, cxCaps :: Caps }
 
 -- | in the tail positions of a worker: the reference filler slots the branch may take for its own fillers, and the forwardable variables
 data Env = Env
@@ -546,7 +549,7 @@ site cx rec env cls fwdVar w h args alts =
                     fwdK = maybe (eFwd env) (\v -> Map.insert v (FwdCtor (cName ct) t argsOf) (eFwd env)) fwdVar
                 b <- rec env { eFill = fills, eFwd = fwdK } (akBody ak)
                 -- the fields: the pattern variables take the slots of the constructor
-                let binds = [ (x, c, fc, leaves) | (((Just x, c), leaves), fc) <- zip (zip (akVars ak) fieldLeaves) (cFields ct), occurs x b ]
+                let binds = [ (x, c, fc, leaves) | (((Just x, c), leaves), fc) <- zip (zip (akVars ak) fieldLeaves) (cFields ct), usedIn (cxCaps cx) x b ]
                     b' = foldr bindField b binds
                 when (any (\(x, c, fc, _) -> boxedStruct c fc && not (argOnly x (dropAliasesOf x b))) binds)
                      (bump "ERROR reference pattern variable of a struct field")
@@ -625,10 +628,11 @@ unboxProgram base prog
   | not unboxOn && not statsOn = UnboxResult prog [] []
   | otherwise = UnboxResult prog' stats errs
   where
-    (workers, refusals) = analyse base prog
+    caps = captures clones
+    (workers, refusals) = analyse base caps prog
     clones = mpClones prog
     defs = Map.fromList [ (mdClone d, d) | d <- clones ]
-    cx = Cx workers
+    cx = Cx workers caps
     (converted, (_, counters)) = runState (mapM convert clones) (0, Map.empty)
     newClones = concat converted
     prog' = if unboxOn && not (Map.null workers) then prog { mpClones = newClones } else prog

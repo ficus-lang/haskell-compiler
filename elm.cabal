@@ -288,6 +288,7 @@ executable ficus
         Ficus.Mono.IterState
         Ficus.Mono.Twin
         Ficus.Mono.Unbox
+        Ficus.Mono.UnboxCapture
         Ficus.Mono.RcCheck
         Ficus.Mono.Ir
         Ficus.Mono.Print
