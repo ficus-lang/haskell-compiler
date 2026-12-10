@@ -51,6 +51,7 @@ import qualified Elm.Package as Pkg
 import qualified Ficus.ParserCompat as ParserCompat
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Ficus.BackendMark as BackendMark
+import qualified Ficus.IfaceMark as IfaceMark
 import qualified Ficus.Flags as Flags
 import qualified Ficus.IterOverlay as IterOverlay
 import qualified File
@@ -886,6 +887,7 @@ compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed
 
                     _ ->
                       do  -- iface may be lazy still
+                          IfaceMark.record writer stuff (Details.buildNumber buildID)     -- Ficus (#2368)
                           File.writeBytes writer elmi I.eInterface iface
                           Reporting.report key Reporting.BDone
                           let local = Details.Local path time deps main buildID buildID
