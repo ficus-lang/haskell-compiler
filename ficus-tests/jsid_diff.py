@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""jsid_diff.py -- the intended differences of Ficus's JavaScript from Elm 0.19.3's (COMPAT-2), for the identity gates.
+
+ficus-tests/jsid-expect.txt lists the programs that differ for good (unlike identity-expect.txt, which is per branch). A listed
+program passes only when, definition by definition, its two files differ in nothing but
+  - a function whose tail call loop makes a closure, rewritten with `$loop$step` (Ficus.JsTailClosure), and
+  - the test of `target="_self"` in the Browser kernel (Ficus.JsLinkPatch),
+with the same definitions in the same order. So a listed program still catches any other change.
+
+  jsid_diff.py has PROGRAM MODE ELM.js FICUS.js    exit 0 and the reason when listed and explained, else exit 1
+  jsid_diff.py elmdiff OUTDIR                      the number of elmdiff's app OUTPUT_DIFFs that are listed and explained
+"""
+import json, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import identity_expect      # noqa: E402
+
+EXPECT = os.path.join(HERE, "jsid-expect.txt")
+SELF_NEW = "(!domNode.target || /^_self$/i.test(domNode.target))"
+SELF_OLD = "!domNode.target"
+
+
+def definitions(path):
+    """the top level `var` and `function` definitions of a generated file, in order: [(name, text)]"""
+    out, name, buf = [], "", []
+    for line in open(path, encoding="utf-8", errors="replace"):
+        m = re.match(r"(?:var|function) ([$\w]+)", line)
+        if m:
+            out.append((name, "".join(buf)))
+            name, buf = m.group(1), []
+        buf.append(line)
+    out.append((name, "".join(buf)))
+    return out
+
+
+def unexplained(elm, ficus):
+    """None when every difference is one of the two above, else a description of the first other one"""
+    a, b = definitions(elm), definitions(ficus)
+    if [n for n, _ in a] != [n for n, _ in b]: return "the files do not have the same definitions"
+    for (name, x), (_, y) in zip(a, b):
+        if x == y: continue
+        if "$loop$step" in y and "$loop$step" not in x: continue
+        if y.replace(SELF_NEW, SELF_OLD) == x: continue
+        return "unexplained difference in %s" % (name or "the head of the file")
+    return None
+
+
+def reason(program, mode, elm, ficus):
+    why = identity_expect.listed(program, mode, identity_expect.load(EXPECT))
+    if why is None: return None
+    other = unexplained(elm, ficus)
+    if other:
+        print("jsid_diff: %s %s is listed, but: %s" % (program, mode, other), file=sys.stderr)
+        return None
+    return why
+
+
+def elmdiff(outdir):
+    n = 0
+    for line in open(os.path.join(outdir, "results.jsonl"), encoding="utf-8"):
+        r = json.loads(line)
+        if r["kind"] != "app" or r["category"] != "OUTPUT_DIFF": continue
+        label = "%s__%s__%s__%s" % (r["kind"], r["name"], r["mode"], r["entry"])
+        d = os.path.join(outdir, "diffs", re.sub(r"[^A-Za-z0-9._-]+", "_", label))
+        if reason("apps/%s/%s" % (r["name"], r["entry"]), r["mode"], os.path.join(d, "a.txt"), os.path.join(d, "b.txt")): n += 1
+    return n
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 6 and sys.argv[1] == "has":
+        why = reason(*sys.argv[2:])
+        if why: print(why); sys.exit(0)
+        sys.exit(1)
+    if len(sys.argv) == 3 and sys.argv[1] == "elmdiff":
+        print(elmdiff(sys.argv[2])); sys.exit(0)
+    print("usage: jsid_diff.py has PROGRAM MODE ELM.js FICUS.js | jsid_diff.py elmdiff OUTDIR", file=sys.stderr); sys.exit(2)

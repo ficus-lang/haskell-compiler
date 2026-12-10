@@ -5,6 +5,8 @@ module Generate
   , prod
   , c
   , managerOrder
+  , optimizeCheck
+  , duplicatePortProblem
   , rootMains
   , typeDumps
   , repl
@@ -37,6 +39,7 @@ import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.JsElab as JsElab
 import qualified Ficus.JsEqCheck as JsEqCheck
 import qualified Ficus.JsOverlay as JsO
+import qualified Ficus.Ports as Ports
 import qualified Ficus.Mono.ManagerOrder as ManagerOrder
 import qualified Build
 import qualified Elm.Compiler.Type.Extract as Extract
@@ -195,6 +198,19 @@ managerOrder stuff details (Build.Artifacts pkg _ roots modules) =
       return $ ManagerOrder.managerOrder graph (Map.keys mains)
 
 
+-- Ficus COMPAT-2 (#2163, #2324): `--optimize` refuses `Debug` whatever the output is (Elm checks only when it writes JavaScript)
+optimizeCheck :: R.Stuff -> Details.Details -> Build.Artifacts -> Task ()
+optimizeCheck stuff details (Build.Artifacts _ _ _ modules) =
+  checkForDebugUses =<< finalizeObjects =<< loadObjects stuff details modules
+
+
+-- Ficus COMPAT-2 (#1450): the report for ports of one name (Ficus.Ports.duplicateNames of `managerOrder`)
+duplicatePortProblem :: R.Stuff -> Details.Details -> Build.Artifacts -> [String] -> Task String
+duplicatePortProblem stuff details (Build.Artifacts pkg _ roots modules) names =
+  do  objects <- finalizeObjects =<< loadObjects stuff details modules
+      return $ Ports.duplicateProblem (objectsToGlobalGraph objects) (Map.keys (gatherMains pkg objects roots)) names
+
+
 repl :: R.Stuff -> Details.Details -> Bool -> Build.ReplArtifacts -> N.Name -> Task B.Builder
 repl stuff details ansi (Build.ReplArtifacts home modules localizer annotations) name =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
@@ -209,7 +225,8 @@ repl stuff details ansi (Build.ReplArtifacts home modules localizer annotations)
 
 checkForDebugUses :: Objects -> Task ()
 checkForDebugUses (Objects _ locals) =
-  case Map.keys (Map.filter Nitpick.hasDebugUses locals) of
+  -- (COMPAT-2) the modules that Ficus adds to a C build are not the project's (the Browser one has a Debug.todo)
+  case filter (\m -> Module.toChars m `notElem` Overlay.supportModuleNames) (Map.keys (Map.filter Nitpick.hasDebugUses locals)) of
     []   -> return ()
     m:ms -> Task.throw (Exit.GenerateCannotOptimizeDebugValues m ms)
 

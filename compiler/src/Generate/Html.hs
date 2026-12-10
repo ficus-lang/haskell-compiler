@@ -11,6 +11,7 @@ import qualified Data.ByteString.Builder as B
 import Literals (b)
 
 import qualified AST.Prim.Module as Module
+import qualified Ficus.ScriptEscape as ScriptEscape
 
 
 
@@ -34,7 +35,7 @@ sandwich moduleName javascript =
 
 <script>
 try {
-|] <> javascript <> [b|
+|] <> ScriptEscape.escapeScript javascript <> [b|
 
   var app = Elm.|] <> name <> [b|.init({ node: document.getElementById("elm") });
 }

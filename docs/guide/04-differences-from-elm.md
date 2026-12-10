@@ -9,9 +9,9 @@ Ficus gives the right answer, unless published packages depend on the wrong beha
 and said so). Library functions are total: where Elm would crash, loop or give a NaN typed as `Int`, Ficus gives a
 defined result.
 
-What does **not** differ: JavaScript output. `--output=x.js` and `--output=x.html` are Elm 0.19.3's generator, untouched,
-with Elm's semantics (doubles, 32 bit `Bitwise`, Elm's division by zero). None of the changes below applies there
-(checked by a JS identity suite and a differential run over the package corpus).
+JavaScript output keeps Elm's semantics: `--output=x.js` and `--output=x.html` are Elm 0.19.3's generator (doubles,
+32 bit `Bitwise`, Elm's division by zero), and none of the changes of 4.2 to 4.8 applies there. It differs from Elm's only
+where Elm's output has a bug, listed in 4.11 (checked by a JS identity suite and a differential run over the package corpus).
 
 ## 4.1 What compiles to C and WebAssembly
 
@@ -395,3 +395,17 @@ sized type stores each element at its own width.
 
 Planned, not implemented: operators for your own types; `Vector` literal syntax; a hashing `Dict`; arbitrary-precision
 integers.
+
+## 4.11 Elm bugs fixed in JavaScript output and in the build
+
+Each of these is an open Elm issue; everything else in a JavaScript file stays byte for byte Elm's.
+
+| Elm issue | Elm 0.19.3 | Ficus |
+|---|---|---|
+| #1813, #2268, #2017, #2221 | a function made inside a self tail call loop sees the variables of the last iteration: `loop (n - 1) ((\() -> n) :: list)` gives `[0,0,0]`; a continuation passed on calls itself until the stack overflows | it captures its own iteration's values, as C and WebAssembly do. Only a loop that makes such a function is written differently |
+| #1450 | two ports of one name compile, and the program throws at start | JavaScript as Elm; C and WebAssembly builds refuse it (DUPLICATE PORT NAME) |
+| #2163, #2324 | `--optimize --output=/dev/null` accepts `Debug` | `--optimize` refuses `Debug` whatever the output is, on every target |
+| #2256 | building a `main` of a package ends in an internal error | a report (MAIN IN A PACKAGE); `--output=/dev/null` still checks the module |
+| #2039 | `"</script>"` in a string ends the script of the HTML page | `</script` and `<!--` are written `<\/script`, `<\!--` in the page; the strings are the same |
+| #2357 | several programs in one file each have the ports of all of them | each has the ports its own `main` reaches |
+| #2149 | a link with `target="_self"` reloads a `Browser.application` instead of calling `onUrlRequest` | it calls `onUrlRequest`, as a link without a target (also in WebAssembly pages) |

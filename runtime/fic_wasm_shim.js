@@ -94,7 +94,8 @@ export async function init(options = {}) {
   const trieOf = (type) => { let t = tries.get(type); if (t === undefined) tries.set(type, (t = dom.newTrie())); return t; };
   // DOM-d: Elm's divertHrefToApp listener of an application's links: Internal or External is decided by the program (onUrlRequest)
   const divertHrefToApp = (domNode) => (event) => {
-    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button < 1 && !domNode.target && !domNode.hasAttribute("download")) {
+    // COMPAT-2 (#2149): target="_self" is no target (Elm's kernel reloads the page there; Ficus.JsLinkPatch changes it the same way)
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button < 1 && (!domNode.target || /^_self$/i.test(domNode.target)) && !domNode.hasAttribute("download")) {
       event.preventDefault();
       const href = domNode.href, go = () => { if (!program.dead) { trace("R\t" + href); program.urlRequest(href); } };
       if (!program.later(go)) go();

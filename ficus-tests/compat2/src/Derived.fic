@@ -1,0 +1,17 @@
+module Derived exposing (main)
+
+
+type Shape
+    = Dot
+    | Circle Float
+    where
+        derive toString, compare
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> if Shape.toString (Circle 1.5) == "" then Sub.none else Sub.none
+        }

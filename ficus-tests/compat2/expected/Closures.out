@@ -1,0 +1,14 @@
+captured argument: 1,2,3
+pattern variable: 3,2,1
+continuation: yes
+cps factorial: 720
+pattern and let: 3303,2202,1101
+recursive local: 100,200,300
+mutual local: 3,5,7
+local loop: 7,4,3
+nested loops: 11,12,21,22
+eleven arguments, partial application used twice: 101,102,103,101,102,103
+beside a mutual recursion: 1,2,3
+used at once: 18
+unchanged argument: 7,7,7
+long: 100000

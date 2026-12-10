@@ -66,6 +66,8 @@ import qualified Ficus.Mono.Spec as Spec
 import qualified File
 import qualified Generate
 import qualified Generate.Html as Html
+import qualified Ficus.Ports as Ports
+import qualified MakeRefusals as Refusals
 import qualified GuiApp
 import qualified HostReactor
 import qualified Ficus.Dist as Dist
@@ -299,7 +301,14 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
 
         p:ps ->
           do  -- Ficus: the elm/core overlay is an extra root module of the `.c` and `.mono` builds (written above)
-              artifacts <- buildPaths writer style root stuff details (NE.List p (ps ++ overlayPaths))
+              -- COMPAT-2 (#2256): in a package the C overlay does not build (it imports `Vector`), and no program comes of a package
+              let extraRoots = if Refusals.isPackage details && generatesProgram maybeOutput0 then [] else overlayPaths
+              artifacts <- buildPaths writer style root stuff details (NE.List p (ps ++ extraRoots))
+              -- COMPAT-2: no program from a package (#2256), and no Debug with --optimize on any output (#2163, #2324)
+              mapM_ (\problem -> failWith [problem]) (Refusals.packageProgram details (generatesProgram maybeOutput0) (getMains artifacts))
+              case desiredMode of
+                Prod -> Task.mapError Exit.MakeBadGenerate (Generate.optimizeCheck stuff details artifacts)
+                _ -> return ()
               -- WEB-html: main's type decides the output of `make` without --output (a Cli.program: its executable)
               (maybeOutput, wasm) <- resolveOutput stuff artifacts paths gui maybeOutput0 wasm0
               case maybeOutput of
@@ -449,6 +458,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             Right program' ->
                               do  -- E2: the order of the effect managers of Elm's JS output (only programs with managers load the objects)
                                   order <- if ManagerTable.hasManagers program' then Task.mapError Exit.MakeBadGenerate (Generate.managerOrder stuff details artifacts) else return []
+                                  -- COMPAT-2 (#1450): two ports of one name, which Elm's JavaScript refuses at start
+                                  case Ports.duplicateNames order of
+                                    [] -> return ()
+                                    names -> do problem <- Task.mapError Exit.MakeBadGenerate (Generate.duplicatePortProblem stuff details artifacts names)
+                                                failWith [problem]
                                   orderDump <- Task.io (System.Environment.lookupEnv "FICUS_MANAGER_ORDER")
                                   case orderDump of
                                     Just "1" -> Task.io (hPutStrLn stderr ("FICUS_MANAGER_ORDER: " ++ show order))
@@ -528,6 +542,16 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                 Just _ ->
                   return ()     -- not reached: FicC and Exe are the C outputs of cOutput above
 
+
+
+-- | COMPAT-2: does this output ask for a program (not /dev/null, not a type or clone dump)?
+generatesProgram :: Maybe Output -> Bool
+generatesProgram maybeOutput =
+  case maybeOutput of
+    Just DevNull -> False
+    Just (Types _) -> False
+    Just (Mono _) -> False
+    _ -> True
 
 
 -- | R4b: the linked program of a native .gui, beside its page (elm-stuff/ficus-gui); removed after it has packed itself
