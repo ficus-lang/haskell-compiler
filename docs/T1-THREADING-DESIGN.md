@@ -1,5 +1,7 @@
 # T1 threading and process API (design note)
 
+**Refreshed 9 Dec 2026:** the T1c parts (real threads) are updated in `docs/T1C-REFRESH.md`; where they differ, that note wins.
+
 27 Nov 2026, worktree `ficcus-haskell-compiler-t1`, branch `design/t1` from `ficcus` 75e3ed9a. Read only: nothing built (two
 ten-line C probes of tcc in the scratchpad), no shared file edited; proposed entries are in section 8.
 
