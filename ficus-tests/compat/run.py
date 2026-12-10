@@ -4,7 +4,8 @@
 
 Each case (ficus-tests/compat/cases/NAME: elm.json, Main.elm in src/ or in ".", script.json) is built by bin/elm0193 (Elm's
 index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
-  - js: the .elm project built by Ficus gives Elm's index.html byte for byte;
+  - js: the .elm project built by Ficus gives Elm's index.html byte for byte, or differs only as listed in
+    ficus-tests/jsid-expect.txt (compat/NAME);
   - page: the project with .fic files, `make` (the embedded WASM page): the same trace as Elm's page;
   - native: the .fic project, `make --output=out/prog`: it builds; a worker prints Elm's console lines, a static view prints Elm's
     DOM; a browser program is built only (no page natively).
@@ -23,6 +24,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
 DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(HERE, ".."))
+import jsid_diff      # noqa: E402
 
 # compiled test programs run with a memory cap (systemd-run --user --scope, when there is one)
 CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
@@ -82,8 +86,11 @@ def case(name, kind, tree, sub, entry, script, elm, home, work):
     if rc != 0: return ["jsdom (Elm) failed: " + err[-600:]]
     bad = []
     rc, out, err = sh([elm, "make", entry + ".elm", "--output=index.html"], dj, env)
-    if rc != 0 or open(os.path.join(dj, "index.html"), "rb").read() != open(os.path.join(de, "index.html"), "rb").read():
-        bad.append("js: not Elm's index.html: " + (out + err)[-600:])
+    if rc != 0: bad.append("js: make failed: " + (out + err)[-600:])
+    else:
+        theirs, ours = os.path.join(de, "index.html"), os.path.join(dj, "index.html")
+        if open(theirs, "rb").read() != open(ours, "rb").read() and not jsid_diff.reason("compat/" + name, "dev", theirs, ours):
+            bad.append("js: not Elm's index.html, and not a difference listed in jsid-expect.txt")
     rc, out, err = sh([elm, "make", entry + ".fic"], df, env)
     if rc != 0: bad.append("page: make failed: " + (out + err)[-1500:])
     else:

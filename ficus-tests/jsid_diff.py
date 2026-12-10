@@ -4,7 +4,8 @@
 ficus-tests/jsid-expect.txt lists the programs that differ for good (unlike identity-expect.txt, which is per branch). A listed
 program passes only when, definition by definition, its two files differ in nothing but
   - a function whose tail call loop makes a closure, rewritten with `$loop$step` (Ficus.JsTailClosure), and
-  - the test of `target="_self"` in the Browser kernel (Ficus.JsLinkPatch),
+  - the test of `target="_self"` in the Browser kernel (Ficus.JsLinkPatch), and
+  - in a page (FICUS.html), the backslash in `<\\!--` and `<\\/script` (Ficus.ScriptEscape),
 with the same definitions in the same order. So a listed program still catches any other change.
 
   jsid_diff.py has PROGRAM MODE ELM.js FICUS.js    exit 0 and the reason when listed and explained, else exit 1
@@ -19,6 +20,7 @@ import identity_expect      # noqa: E402
 EXPECT = os.path.join(HERE, "jsid-expect.txt")
 SELF_NEW = "(!domNode.target || /^_self$/i.test(domNode.target))"
 SELF_OLD = "!domNode.target"
+SCRIPT_ESCAPE = re.compile(r"<\\(?=!--|/script)", re.I)
 
 
 def definitions(path):
@@ -35,13 +37,16 @@ def definitions(path):
 
 
 def unexplained(elm, ficus):
-    """None when every difference is one of the two above, else a description of the first other one"""
+    """None when every difference is one of those above, else a description of the first other one"""
+    page = ficus.endswith(".html")
     a, b = definitions(elm), definitions(ficus)
     if [n for n, _ in a] != [n for n, _ in b]: return "the files do not have the same definitions"
     for (name, x), (_, y) in zip(a, b):
         if x == y: continue
         if "$loop$step" in y and "$loop$step" not in x: continue
-        if y.replace(SELF_NEW, SELF_OLD) == x: continue
+        y = y.replace(SELF_NEW, SELF_OLD)
+        if page: y = SCRIPT_ESCAPE.sub("<", y)
+        if y == x: continue
         return "unexplained difference in %s" % (name or "the head of the file")
     return None
 

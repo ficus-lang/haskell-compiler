@@ -12,7 +12,8 @@ with jsdom's XMLHttpRequest (drive.mjs); the traces must be equal. Plus:
   - command: a WASM command (--output=X.wasm) of an Http program, run by wasmtime and node:wasi, exits 1 with "Http needs the browser
     host; run the generated index.html", no trap;
   - native: a native executable and C output of an Http program are refused at compile time ("HTTP WITHOUT A BROWSER");
-  - jsid: the compiler's JavaScript for an Http program (`make src/HGet.elm --output=x.js`) is byte identical to elm0193's.
+  - jsid: the compiler's JavaScript for an Http program (`make src/HGet.elm --output=x.js`) is byte identical to elm0193's, or
+    differs only as listed in ficus-tests/jsid-expect.txt (webhttp/HGet).
 Prints `webhttp: N cases, F failed`. Needs WASI_SDK_PATH and ficus-tools/dom/node_modules (jsdom)."""
 import argparse, concurrent.futures, os, shutil, subprocess, sys, tempfile
 
@@ -20,6 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
 PROJECT = os.path.join(HERE, "project")
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(HERE, ".."))
+import jsid_diff      # noqa: E402
 CASES = ["HGet", "HStatus", "HErrors", "HPost", "HBytes", "HTask", "HTrack", "HCancel"]
 FALLBACK = ["HGet", "HErrors", "HStatus"]
 YIELD = ["HGet", "HTrack", "HCancel"]
@@ -120,7 +124,9 @@ def main():
             dj = project(os.path.join(work, "jsid"), False)
             rc1, o1, e1 = sh([os.path.join(WS, "bin", "elm0193"), "make", "src/HGet.elm", "--output=a.js"], dj, env)
             rc2, o2, e2 = sh([elm, "make", "src/HGet.elm", "--output=b.js"], dj, env)
-            same = rc1 == 0 and rc2 == 0 and open(os.path.join(dj, "a.js"), "rb").read() == open(os.path.join(dj, "b.js"), "rb").read()
+            theirs, ours = os.path.join(dj, "a.js"), os.path.join(dj, "b.js")
+            same = rc1 == 0 and rc2 == 0 and (open(theirs, "rb").read() == open(ours, "rb").read()
+                                              or bool(jsid_diff.reason("webhttp/HGet", "dev", theirs, ours)))
             n += 1
             print(("ok   " if same else "FAIL ") + "jsid HGet" + ("" if same else ": %d %d\n%s" % (rc1, rc2, (o1 + e1 + o2 + e2)[-800:])))
             if not same: failed.append("jsid")
