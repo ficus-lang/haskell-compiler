@@ -26,4 +26,17 @@ for cc in gcc clang; do
     else echo "FAIL build $t ($cc)"; cat "$tmp/fic_$t.$cc.err"; bad=1; fi
   done
 done
+# T1c-m: the MT variant (fic_mt.h applied by mt_patch.py), with a second thread for remote free; under SAN the pool stays on
+# (remote free needs the slabs) and ASan poisons its free cells
+mkdir "$tmp/mt" && python3 "$here/mt_patch.py" "$here/fic_rt.h" > "$tmp/mt/fic_rt.h" && python3 "$here/mt_patch.py" "$here/fic_vector.h" > "$tmp/mt/fic_vector.h" \
+  && cp "$here/fic_mt_cross.h" "$here/test_mt.c" "$tmp/mt/" || { echo "FAIL mt_patch"; bad=1; }
+for cc in gcc clang; do
+  command -v $cc >/dev/null || continue
+  san=; [ -n "$SAN" ] && { san="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g"; [ $cc = clang ] && san="$san -fuse-ld=bfd" || san="$san -Wno-maybe-uninitialized"; }
+  if $cc -std=c99 -pedantic -Wall -Wextra -Wno-unused-function -ffp-contract=off -O2 $san -DFIC_MT -DFIC_RC -I "$tmp/mt" "$tmp/mt/test_mt.c" \
+       -o "$tmp/fic_mt.$cc" -pthread -lm 2>"$tmp/fic_mt.$cc.err" && [ ! -s "$tmp/fic_mt.$cc.err" ]; then
+    (ulimit -s 256; "$tmp/fic_mt.$cc") > "$tmp/fic_mt.$cc.out" 2>&1
+    if cmp -s "$tmp/fic_mt.$cc.out" "$here/test_mt.expected"; then echo "ok   test_mt ($cc)"; else echo "FAIL run test_mt ($cc)"; cat "$tmp/fic_mt.$cc.out"; bad=1; fi
+  else echo "FAIL build test_mt ($cc)"; cat "$tmp/fic_mt.$cc.err"; bad=1; fi
+done
 exit $bad
