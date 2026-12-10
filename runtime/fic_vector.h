@@ -32,10 +32,18 @@
 #define FIC_VECTOR_AT(v, T, i)       (((T *)(void *)FIC_VECTOR(v)->data)[i])
 #define FIC_VECTOR_IN_RANGE(v, i)    ((uint64_t)(i) < (uint64_t)FIC_VECTOR(v)->len)
 /* the fast path of the checked update: the vector is unique and the index is in range */
+#ifndef FIC_MT
 #define FIC_VECTOR_UNIQUE_AT(v, i)   ((v)->rc == 1 && FIC_VECTOR_IN_RANGE(v, i))
+#else
+#define FIC_VECTOR_UNIQUE_AT(v, i)   (FIC_RC_EXCL(v) && FIC_VECTOR_IN_RANGE(v, i))       /* MT: the exclusive rule */
+#endif
 /* the fast path of push: unique and room for one more */
 #define FIC_VECTOR_ROOM(v)           (FIC_VECTOR(v)->len < FIC_VECTOR(v)->cap)
+#ifndef FIC_MT
 #define FIC_VECTOR_UNIQUE_ROOM(v)    ((v)->rc == 1 && FIC_VECTOR_ROOM(v))
+#else
+#define FIC_VECTOR_UNIQUE_ROOM(v)    (FIC_RC_EXCL(v) && FIC_VECTOR_ROOM(v))
+#endif
 
 /* a read at an index that the Elm code has tested (`Vector.get`); with -DFIC_CHECK the runtime tests it again */
 #ifdef FIC_CHECK
@@ -119,7 +127,11 @@ static void fic_vector_shared(const char *op, fic_ref v, const char *where) {
    would have copied it; the capacity is kept for the pushes); the updates inside the loop write without a test. */
 static fic_ref fic_vector_own(fic_ref v, const char *where) {
   fic_ref r;
+#ifndef FIC_MT
   if (v->rc == 1) return v;
+#else
+  if (FIC_RC_EXCL(v)) return v;          /* MT: the exclusive rule at HOIST's entry, one atomic load per loop entry */
+#endif
   fic_vector_shared("update (at the entry of a loop)", v, where);
   FIC_STAT(fic_n_copied++);
   r = fic_vector_copy(v, FIC_VECTOR(v)->cap);

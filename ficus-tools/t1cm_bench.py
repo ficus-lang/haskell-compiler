@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Superseded by ficus-tools/t1c1_bench.py (T1c-1): the MT C no longer holds the ST text, and FIC_MT_ADOPT is gone. Kept for T1c-m's record.
 """T1c-m (docs/T1C-REFRESH.md section 8): the cost of the MT runtime variant (runtime/fic_mt.h) on single-threaded programs.
 
   [nice -n 10 taskset -c 2,3] python3 ficus-tools/t1cm_bench.py --elm bin/elmficMT0 --ref bin/elmficHead --elm-home H --out DIR [--runs 7]

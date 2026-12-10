@@ -1,0 +1,16 @@
+ok   pipeline: 200 lists of 2000 cells freed by the consumer
+ok   pipeline: the consumer made no slab (no adoption)
+ok   pipeline: the producer reused its cells (slabs at most 4)
+ok   broadcast: a shared Dict read by four threads, freed by the last drop
+ok   hammer: dup and drop from four threads
+ok   hammer: the shared count is back to one holder
+ok   hammer: the inner node's count is back
+ok   hammer: the exclusive rule takes it back
+ok   vector ring: 400 hops over 4 threads, every write kept
+ok   vector ring: each hop reclaimed or copied
+ok   shared Array: push, set, unique and repeat from four threads
+ok   shared Array: its count and an element's are back
+ok   sticky global: every node sticky
+ok   sticky global: read, dup'd, dropped and sent by four threads
+ok   sticky global: local again at the end
+ok   nothing live in the sum of the threads' counters

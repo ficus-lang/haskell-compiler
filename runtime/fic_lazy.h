@@ -91,7 +91,11 @@ static int fic_lz_visit(void *p) {                /* 1 when p is new */
 }
 
 static void fic_lz_kid(void *k) {
+#ifndef FIC_MT
   if (k == NULL || ((fic_hdr *)k)->rc >= FIC_IMMORTAL / 2) return;      /* a static object holds no cell */
+#else
+  if (k == NULL || FIC_IS_STATIC((fic_hdr *)k)) return;      /* a static object holds no cell */
+#endif
   if (fic_lz_visit(k)) fic_lz_push(&fic_lz_stack, &fic_lz_stack_n, &fic_lz_stack_cap, k);
 }
 

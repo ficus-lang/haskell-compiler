@@ -58,6 +58,9 @@ for old in ("FIC_RC", "FIC_SAN", "FIC_CFLAGS"):
         sys.exit("examples.py: the environment variable %s was renamed to FICTEST_%s" % (old, old[4:]))
 RC = bool(os.environ.get("FICTEST_RC"))
 SAN = bool(os.environ.get("FICTEST_SAN"))
+MT = os.environ.get("FICUS_MT") == "1"          # T1c-1: the compiler makes every program an MT program
+sys.path.insert(0, os.path.join(HERE, "..", "runtime"))
+import mt_select  # noqa: E402
 EXTRA = (["-DFIC_DROP_ALL"] if DROP_ALL else []) + (["-DFIC_STATS"] if RC else []) + os.environ.get("FICTEST_CFLAGS", "").split()
 SAN_FLAGS = {"gcc": ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL", "-Wno-maybe-uninitialized"],
              "clang": ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL", "-fuse-ld=bfd"]}
@@ -69,9 +72,10 @@ def run_c(a, dst, name, mod):
     p = subprocess.run([a.safe, a.elm, "make", "src/" + mod, "--output=x.c"] + (["--rc"] if RC else ["--no-rc"]), cwd=dst, env=env, capture_output=True)
     if p.returncode != 0:
         print("FAIL %s.c: compiler exit %d\n%s" % (name, p.returncode, (p.stdout + p.stderr).decode()[-400:])); return 1
-    pre = "".join(open(os.path.join(HERE, "..", "runtime", f), encoding="utf-8").read()
+    # T1c-1: the runtime text of the program's mode (runtime/mt_select.py: the ST or MT branches of the FIC_MT groups)
+    pre = "".join(mt_select.select(open(os.path.join(HERE, "..", "runtime", f), encoding="utf-8").read(), MT)
                   for f in ("fic_rt.h", "fic_base.h", "fic_string.h", "fic_num.h", "fic_format.h", "fic_debug.h"))
-    if not open(os.path.join(dst, "x.c"), encoding="utf-8").read().removeprefix("#define FIC_RC 1\n").startswith(pre):
+    if not open(os.path.join(dst, "x.c"), encoding="utf-8").read().removeprefix("#define FIC_RC 1\n").removeprefix("#define FIC_MT 1\n" if MT else "").startswith(pre):
         print("FAIL %s.c: the file does not start with the runtime/ files" % name); return 1
     want = open(os.path.join(HERE, "expected", name + ".out"), encoding="utf-8").read()
     rt = os.path.join(HERE, "..", "..", "targets", "c")

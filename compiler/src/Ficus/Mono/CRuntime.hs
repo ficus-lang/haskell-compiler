@@ -2,6 +2,7 @@
 {-# LANGUAGE TemplateHaskell #-}
 module Ficus.Mono.CRuntime
   ( prelude
+  , preludeMt
   , closureRuntime
   , jsArrayRuntime
   , stringRuntime
@@ -11,7 +12,9 @@ module Ficus.Mono.CRuntime
   , regexRuntime
   , vdomRuntime
   , vdomDiffRuntime
+  , vdomDiffRuntimeMt
   , vectorRuntime
+  , vectorRuntimeMt
   , sizedRuntime
   , sortRuntime
   , platformRuntime
@@ -35,12 +38,26 @@ module Ficus.Mono.CRuntime
 -- Floats print like JavaScript's Number toString.
 
 
-import Ficus.Mono.Embed (embedFiles)
+import Ficus.Mono.Embed (embedFiles, embedFilesMt)
 
 
 prelude :: String
 prelude =
   $(embedFiles
+      [ "runtime/fic_rt.h"
+      , "runtime/fic_base.h"
+      , "runtime/fic_string.h"
+      , "runtime/fic_num.h"
+      , "runtime/fic_format.h"
+      , "runtime/fic_debug.h"
+      ])
+
+
+-- T1c-1: the prelude of an MT program (Ficus.Mono.MtMode): the MT branches of fic_rt.h's FIC_MT groups, with the runtime/fic_mt_*.h
+-- files they name
+preludeMt :: String
+preludeMt =
+  $(embedFilesMt
       [ "runtime/fic_rt.h"
       , "runtime/fic_base.h"
       , "runtime/fic_string.h"
@@ -106,10 +123,20 @@ vdomDiffRuntime =
   $(embedFiles [ "runtime/fic_vdom_diff.h", "runtime/fic_vdom_event.h" ])
 
 
+vdomDiffRuntimeMt :: String
+vdomDiffRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_vdom_diff.h", "runtime/fic_vdom_event.h" ])
+
+
 -- the flat Vector (V1; needs only the prelude): emitted only by programs that use it
 vectorRuntime :: String
 vectorRuntime =
   $(embedFiles [ "runtime/fic_vector.h" ])
+
+
+vectorRuntimeMt :: String
+vectorRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_vector.h" ])
 
 
 -- the sized integers and Float32 (docs/SIZED-PLAN.md; needs only the prelude): emitted only by programs that use them

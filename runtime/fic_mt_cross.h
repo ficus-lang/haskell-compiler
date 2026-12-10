@@ -1,5 +1,6 @@
-/* fic_mt_cross.h -- T1c-m (docs/T1C-REFRESH.md section 3, T1-D8): the crossing walk, and the deep copy it is measured against. Needs
- * fic_rt.h built with FIC_MT (runtime/fic_mt.h). Not emitted into programs yet: T1c-2 calls the walk at every T1a crossing.
+/* fic_mt_cross.h -- T1c-m (docs/T1C-REFRESH.md section 3, T1-D8): the crossing walk, and the deep copy it is measured against; T1c-1:
+ * the crossed mark of a cell, sticky globals. Needs fic_rt.h built with FIC_MT (fic_mt_base.h). Not emitted into programs yet: T1c-2
+ * calls the walk at every T1a crossing and the generator makes the globals sticky.
  *
  * fic_cross(root): the sender gives up its reference to root (send consumes the message). The walk goes down from the root with
  * the layout of the generic drop (nptr words, PAP mask, vector descriptor; strings and raw vectors are leaves):
@@ -7,14 +8,15 @@
  *     goes on into its children, which may be held elsewhere;
  *   - a node with a count above 1 is also held by the sender: it and everything below it are MARKED SHARED (bit 31), stopping at
  *     nodes already flagged (shared or sticky).
- * No allocation but the walk's own stack; a resend of shared data is O(1).
+ * No allocation but the walk's own stack; a resend of shared data is O(1). A moved or marked cell of a pool class gets
+ * FIC_CLS_CROSSED: it may now die on another thread, so its free tests the owner of its slab (fic_mt_free.h).
  * fic_deep_copy(root): Erlang's rule, a fresh local tree (a DAG is copied as a tree), the root borrowed. Pooled objects (up to 256
  * bytes), strings and vectors; anything else aborts (measurement only).
  * Lazy cells (fic_lazy.h) are not walked yet: T1c-2 (their force becomes a CAS). */
 #ifndef FIC_MT_CROSS_H
 #define FIC_MT_CROSS_H
 
-#ifndef FIC_MT
+#if !defined(FIC_MT)
 #  error "fic_mt_cross.h needs FIC_MT"
 #endif
 
@@ -49,24 +51,53 @@ static void fic_xpush(fic_ref o) {
 /* counters of the last walk (for the measurement) */
 static FIC_TLS size_t fic_x_moved, fic_x_marked;
 
+/* the cell may die on another thread from now on (pool classes only: huge and malloc'd blocks are freed the same way by any thread) */
+#define FIC_MT_CROSSED(o) do { if ((unsigned)(o)->cls - 2u <= FIC_MAX_CLASS - 2u) (o)->cls |= FIC_CLS_CROSSED; } while (0)
+
 static void fic_cross(fic_ref root) {
   size_t base = fic_xtop;
   fic_x_moved = fic_x_marked = 0;
   fic_xpush(root);
   while (fic_xtop > base) {
     fic_ref o = fic_xstack[--fic_xtop];
-    uint32_t r = o->rc;
+    uint32_t r = FIC_RC_READ(o);
     if ((int32_t)r < 0) continue;                         /* shared already, or sticky */
-    if (r == 1) { fic_x_moved++; FIC_FOR_KIDS(o, fic_xpush(*s_)); continue; }
+    if (r == 1) { fic_x_moved++; FIC_MT_CROSSED(o); FIC_FOR_KIDS(o, fic_xpush(*s_)); continue; }
     /* held by the sender too: mark it and everything below it (the receiver's count is the one the sender gave up) */
     { size_t mb = fic_xtop;
       fic_xpush(o);
       while (fic_xtop > mb) {
         fic_ref m = fic_xstack[--fic_xtop];
         if ((int32_t)m->rc < 0) continue;
-        m->rc |= FIC_SHARED; fic_x_marked++;
-        FIC_FOR_KIDS(m, if ((int32_t)(*s_)->rc >= 0) fic_xpush(*s_));
+        m->rc |= FIC_SHARED; fic_x_marked++; FIC_MT_CROSSED(m);
+        FIC_FOR_KIDS(m, if ((int32_t)FIC_RC_READ(*s_) >= 0) fic_xpush(*s_));
       } }
+  }
+}
+
+/* Sticky globals (T1-D9): after its initialization, on the one thread that runs before any other, a global's value is made sticky so
+   that eight workers reading it move no cache line: every local node below root gets FIC_SHARED | FIC_STICKY over its count, which
+   then never changes (the walk stops at flagged nodes: statics, sticky or shared already). The count stays in the low bits, so
+   fic_mt_unstick, at the end on the last thread (every other thread has ended), gives the nodes their local counts back and the drop
+   of the globals frees them as in ST mode (`live 0`, no leak). A static object (FIC_IMMORTAL with no count below) is left alone. */
+static void fic_mt_stick(fic_ref root) {
+  size_t base = fic_xtop;
+  fic_xpush(root);
+  while (fic_xtop > base) {
+    fic_ref o = fic_xstack[--fic_xtop];
+    if ((int32_t)o->rc < 0) continue;
+    o->rc |= FIC_IMMORTAL;
+    FIC_FOR_KIDS(o, if ((int32_t)(*s_)->rc >= 0) fic_xpush(*s_));
+  }
+}
+static void fic_mt_unstick(fic_ref root) {
+  size_t base = fic_xtop;
+  fic_xpush(root);
+  while (fic_xtop > base) {
+    fic_ref o = fic_xstack[--fic_xtop];
+    if ((o->rc & FIC_IMMORTAL) != FIC_IMMORTAL || (o->rc & ~FIC_IMMORTAL) == 0) continue;     /* local again already, or a static */
+    o->rc &= ~FIC_IMMORTAL;
+    FIC_FOR_KIDS(o, fic_xpush(*s_));
   }
 }
 
@@ -75,7 +106,7 @@ static size_t fic_obj_bytes(fic_ref o) {
   if (o->tag == FIC_TAG_STRING) return sizeof(fic_hdr) + 16 + (size_t)((const int64_t *)(o + 1))[0] + 1;
   if (o->tag == FIC_TAG_VECTOR) return sizeof(fic_vector) + (size_t)FIC_VECTOR(o)->len * FIC_VECTOR(o)->esize;
   if (o->tag == FIC_TAG_VEC_REF || o->tag == FIC_TAG_VEC_RAW) return sizeof(fic_vec) + (size_t)FIC_VEC(o)->len * FIC_VEC(o)->esize;
-  if (o->cls >= 2) return (size_t)o->cls * 8;
+  if ((o->cls & ~FIC_CLS_CROSSED) >= 2) return (size_t)(o->cls & ~FIC_CLS_CROSSED) * 8;
   fprintf(stderr, "fic_deep_copy: object of tag %u has no known size\n", (unsigned)o->tag); abort();
 }
 
@@ -87,7 +118,7 @@ static FIC_TLS fic_ref **fic_cslot; static FIC_TLS size_t fic_ctop, fic_ccap;
 static fic_ref fic_copy_one(fic_ref o) {
   size_t n;
   fic_ref c;
-  if ((o->rc & FIC_STICKY) != 0 && (int32_t)o->rc < 0) return o;      /* a static: shared by everyone */
+  if (FIC_IS_STICKY(o)) return o;                                    /* a static or a sticky global: shared by everyone */
   n = fic_obj_bytes(o);
   c = (fic_ref)fic_alloc(n, o->tag, o->nptr);
   { uint8_t cls = c->cls; memcpy(c, o, n); c->cls = cls; c->rc = 1; }

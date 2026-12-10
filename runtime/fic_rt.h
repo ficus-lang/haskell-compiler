@@ -45,7 +45,11 @@ FIC_STATIC_ASSERT(sizeof(void *) == 8 || sizeof(void *) == 4, ptr_size);
 FIC_STATIC_ASSERT(sizeof(size_t) == sizeof(void *) && sizeof(uintptr_t) == sizeof(void *), size_t_is_ptr);
 FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a free object keeps the free list link in its header */
 
+#ifndef FIC_MT
 #define FIC_IMMORTAL        0x40000000u
+#else
+#include "fic_mt_base.h"
+#endif
 #define FIC_TAG_VEC_REF     0xFFFFu   /* a vector (fic_vec) whose elements are references */
 #define FIC_TAG_VEC_RAW     0xFFFEu   /* a vector without references */
 #define FIC_TAG_CLOSURE     0xFFFDu   /* header, code pointer, nptr captured references, captured scalars */
@@ -64,6 +68,7 @@ FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a
 #  define FIC_UNUSED
 #endif
 
+#ifndef FIC_MT
 static size_t fic_live_objects, fic_total_allocs;
 #ifdef FIC_STATS
 static size_t fic_n_dup, fic_n_drop, fic_n_free_slow, fic_n_reuse_hit, fic_n_reuse_miss, fic_peak_live;
@@ -72,6 +77,9 @@ static size_t fic_n_vcopy;          /* V1 (decision D3): updates of a Vector tha
 #  define FIC_STAT(x) (x)
 #else
 #  define FIC_STAT(x) ((void)0)
+#endif
+#else
+#include "fic_mt_stats.h"
 #endif
 
 /* W2: the distance between the reference words of an object for the generic walks (release, the FIC_DROP_ALL check). Three objects of the
@@ -219,6 +227,7 @@ static fic_hdr *fic_huge_resize(fic_hdr *h, size_t bytes) {
 
 #define FIC_MAX_CLASS  32                       /* the largest pooled object: 32 units of 8 bytes (also the limit of a reuse token, with or without the pool) */
 #ifndef FIC_NO_POOL
+#ifndef FIC_MT
 #define FIC_SLAB_BYTES ((size_t)1 << 20)
 static void *fic_free_list[FIC_MAX_CLASS + 1];
 static unsigned char *fic_bump, *fic_bump_end;
@@ -242,6 +251,9 @@ static void fic_pool_release(void) {            /* give every slab back (all obj
   memset(fic_free_list, 0, sizeof fic_free_list);
   fic_bump = fic_bump_end = NULL; fic_slab_count = 0;
 }
+#else
+#include "fic_mt_pool.h"
+#endif
 #endif
 
 /* ---- FIC_DROP_ALL: a set of the live objects (open addressing, tombstones) ---- */
@@ -297,6 +309,7 @@ static inline size_t fic_size(int64_t n, size_t esize, size_t extra) {
   return (size_t)n * esize + extra;
 }
 
+#ifndef FIC_MT
 static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
   fic_hdr *h;
   if (nptr > 255) abort();
@@ -334,6 +347,9 @@ static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
 #endif
   return h;
 }
+#else
+#include "fic_mt_alloc.h"
+#endif
 
 /* S4 reuse: an object built in the cell of a token (the cell of a unique object that was taken apart, of the same size class), or a fresh
    one when the token is NULL (the cell was shared). The class check makes a wrong pairing a miss, never a heap overflow. */
@@ -355,6 +371,7 @@ static inline void *fic_reuse(void *tok, size_t bytes, uint16_t tag, uint16_t np
 }
 
 /* free an object whose count is zero or that was moved out (a reuse token not reused) */
+#ifndef FIC_MT
 static inline void fic_free_obj(void *o) {
   fic_live_objects--;
 #ifdef FIC_DROP_ALL
@@ -375,6 +392,9 @@ static inline void fic_free_obj(void *o) {
 #endif
   free(o);
 }
+#else
+#include "fic_mt_free.h"
+#endif
 
 /* ---- counts, the generic drop ---- */
 typedef struct fic_vec { fic_hdr h; int64_t len; int64_t cap; size_t esize; FIC_PAD32(pad) unsigned char data[]; } fic_vec;
@@ -393,6 +413,7 @@ FIC_STATIC_ASSERT(offsetof(fic_vec, data) == 32 && offsetof(fic_vector, data) ==
 static void fic_free_slow(fic_ref o);
 
 /* a new reference to o: o is not consumed */
+#ifndef FIC_MT
 static inline fic_ref fic_dup(fic_ref p) {
   FIC_STAT(fic_n_dup++);
 #ifdef FIC_CHECK
@@ -408,6 +429,9 @@ static inline void fic_drop(fic_ref p) {
 }
 /* a shared object (count above 1) loses one count: it cannot die (drop specialization, S4) */
 static inline void fic_drop_shared(fic_ref p) { FIC_STAT(fic_n_drop++); p->rc--; }
+#else
+#include "fic_mt_count.h"
+#endif
 /* uniqueness: the one owner may update in place */
 static inline int fic_is_unique(fic_ref p) { return p->rc == 1; }
 /* free the memory of an object whose fields were moved out (nothing below it is released) */
@@ -443,7 +467,11 @@ static inline fic_ref fic_check_unique(fic_ref p, const char *where) {
 /* A child whose count reaches zero is freed next; the explicit stack holds the earlier dying siblings, so a list of
    lists or a degenerate tree needs no C recursion (STAGE4-PLAN 7.2). The stack grows by realloc and is never shrunk;
    `base` marks the part that belongs to one running drop, so a drop started while another runs is safe. */
+#ifndef FIC_MT
 static fic_ref *fic_dstack; static size_t fic_dtop, fic_dcap;
+#else
+static FIC_TLS fic_ref *fic_dstack; static FIC_TLS size_t fic_dtop, fic_dcap;
+#endif
 
 static void fic_dpush(fic_ref o) {
   if (fic_dtop == fic_dcap) {
@@ -460,6 +488,7 @@ static inline int fic_is_leaf(const fic_hdr *k) {
   return k->tag == FIC_TAG_STRING || k->tag == FIC_TAG_VEC_RAW || (k->nptr == 0 && k->tag != FIC_TAG_VEC_REF && k->tag != FIC_TAG_PAP);
 }
 
+#ifndef FIC_MT
 #define FIC_RELEASE_CHILD(kexpr) do { \
     fic_ref k_ = (kexpr); \
     if (--k_->rc == 0) { \
@@ -530,6 +559,9 @@ static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
     else break;
   }
 }
+#else
+#include "fic_mt_drop.h"
+#endif
 
 /* ---- the end of a program: FIC_DROP_ALL check, FIC_STATS report ---- */
 #ifdef FIC_DROP_ALL
@@ -537,7 +569,11 @@ static size_t fic_check_child(const fic_hdr *o, const void *k, size_t idx) {
   uintptr_t u = (uintptr_t)k;
   if (k != NULL && fic_reg_has(k)) return 0;
   /* a static object is not registered: recognised by its count, but only a 4-byte aligned address of a plausible size is read */
+#ifndef FIC_MT
   if (u >= 65536u && (u & 3u) == 0 && (uint64_t)u < ((uint64_t)1 << 47) && ((const fic_hdr *)k)->rc >= FIC_IMMORTAL / 2) return 0;
+#else
+  if (u >= 65536u && (u & 3u) == 0 && (uint64_t)u < ((uint64_t)1 << 47) && FIC_IS_STATIC((const fic_hdr *)k)) return 0;
+#endif
   fprintf(stderr, "FIC_DROP_ALL: object %p tag %u: reference word %zu is %p, not an object\n", (const void *)o, (unsigned)o->tag, idx, k);
   return 1;
 }
@@ -587,8 +623,15 @@ static size_t fic_check_object(const fic_hdr *o) {
 /* Call at the end of main (generated code does it under FIC_DROP_ALL and FIC_STATS). Returns 0 when everything is fine.
    FIC_DROP_ALL: checks the layout of every live object and frees them all (a leak test of the layout before, or in
    addition to, the counting); a nonzero result means a bad reference word or objects that could not be freed. */
+#ifndef FIC_MT
 static int fic_shutdown(void) {
   int bad = 0;
+#else
+#include "fic_mt_end.h"
+static int fic_shutdown(void) {
+  int bad = 0;
+  fic_mt_stats_collect();       /* the counters of the threads that ended */
+#endif
 #ifdef FIC_DROP_ALL
   {
     size_t i, checked = 0, errors = 0;
@@ -599,7 +642,11 @@ static int fic_shutdown(void) {
 #ifdef FIC_HUGE
         if (c == FIC_HUGE_CLS) { fic_huge_free(o); continue; }
 #endif
+#ifndef FIC_MT
         if (c != 0) { *(void **)o = fic_free_list[c]; fic_free_list[c] = o; FIC_POISON((char *)o + 8, (size_t)c * 8 - 8); continue; } }
+#else
+        if (c != 0) { fic_pool_put(o, c); continue; } }
+#endif
 #endif
       free(o); }
     fprintf(stderr, "FIC_DROP_ALL: %zu objects checked, %zu bad, %zu live after the free\n", checked, errors, fic_live_objects);
@@ -676,7 +723,11 @@ static fic_ref fic_vec_repeat(int64_t n, const void *x, size_t esize, uint16_t t
   if (n <= 0) { if (tag == FIC_TAG_VEC_REF) fic_drop(*(const fic_ref *)x); return fic_vec_new(0, esize, tag); }
   v = fic_vec_new(n, esize, tag);
   for (i = 0; i < n; i++) memcpy(fic_vec_at(v, i), x, esize);
+#ifndef FIC_MT
   if (tag == FIC_TAG_VEC_REF) (*(const fic_ref *)x)->rc += (uint32_t)(n - 1);
+#else
+  if (tag == FIC_TAG_VEC_REF) fic_rc_add(*(const fic_ref *)x, (uint32_t)(n - 1));
+#endif
   FIC_VEC(v)->len = n;
   return v;
 }
@@ -697,6 +748,7 @@ static fic_ref fic_vec_copy(fic_ref v) {                        /* v borrowed */
 static fic_ref fic_vec_push(fic_ref v, const void *x) {         /* append one element; in place when unique with room */
   fic_vec *p = FIC_VEC(v);
   int64_t n = p->len + 1;
+#ifndef FIC_MT
   if (v->rc != 1 || p->cap < n) {                               /* grow (amortized doubling) or copy */
     int64_t cap = p->len < 4 ? 4 : 2 * p->len;
     fic_ref r = fic_vec_new(cap, p->esize, v->tag);
@@ -704,6 +756,15 @@ static fic_ref fic_vec_push(fic_ref v, const void *x) {         /* append one el
     FIC_VEC(r)->len = p->len;
     if (v->rc == 1) fic_free_obj(v);                            /* moved: free the shell only */
     else { fic_vec_dup_elems(r, 0, p->len); v->rc--; }
+#else
+  if (FIC_RC_READ(v) != 1 || p->cap < n) {                               /* grow (amortized doubling) or copy */
+    int64_t cap = p->len < 4 ? 4 : 2 * p->len;
+    fic_ref r = fic_vec_new(cap, p->esize, v->tag);
+    memcpy(FIC_VEC(r)->data, p->data, (size_t)p->len * p->esize);
+    FIC_VEC(r)->len = p->len;
+    if (FIC_RC_READ(v) == 1) fic_free_obj(v);                            /* moved: free the shell only */
+    else { fic_vec_dup_elems(r, 0, p->len); fic_rc_lose(v); }
+#endif
     v = r; p = FIC_VEC(v);
   }
   memcpy(fic_vec_at(v, p->len), x, p->esize);
@@ -712,13 +773,22 @@ static fic_ref fic_vec_push(fic_ref v, const void *x) {         /* append one el
 }
 
 static fic_ref fic_vec_unique(fic_ref v) {                      /* make v safe to update in place */
+#ifndef FIC_MT
   if (v->rc == 1) return v;
   { fic_ref c = fic_vec_copy(v); v->rc--; return c; }
+#else
+  if (FIC_RC_READ(v) == 1) return v;
+  { fic_ref c = fic_vec_copy(v); fic_rc_lose(v); return c; }
+#endif
 }
 
 static fic_ref fic_vec_set(fic_ref v, int64_t i, const void *x) { /* in place when v is unique */
   if (i < 0 || i >= FIC_VEC(v)->len) { if (v->tag == FIC_TAG_VEC_REF) fic_drop(*(const fic_ref *)x); return v; }
+#ifndef FIC_MT
   if (v->rc != 1) { fic_ref c = fic_vec_copy(v); v->rc--; v = c; }
+#else
+  if (FIC_RC_READ(v) != 1) { fic_ref c = fic_vec_copy(v); fic_rc_lose(v); v = c; }
+#endif
   if (v->tag == FIC_TAG_VEC_REF) fic_drop(*(fic_ref *)fic_vec_at(v, i));
   memcpy(fic_vec_at(v, i), x, FIC_VEC(v)->esize);
   return v;
@@ -745,6 +815,7 @@ static fic_ref fic_vec_append(fic_ref a, fic_ref b) {           /* consumes both
   fic_vec *pa = FIC_VEC(a), *pb = FIC_VEC(b);
   int64_t la = pa->len, n = pa->len + pb->len;
   fic_ref r;
+#ifndef FIC_MT
   if (a->rc == 1 && pa->cap >= n) {
     r = a;                                                      /* room to grow in place */
   } else {
@@ -752,6 +823,15 @@ static fic_ref fic_vec_append(fic_ref a, fic_ref b) {           /* consumes both
     memcpy(FIC_VEC(r)->data, pa->data, (size_t)la * pa->esize);
     if (a->rc == 1) fic_free_obj(a);                            /* moved: free the shell only */
     else { fic_vec_dup_elems(r, 0, la); a->rc--; }
+#else
+  if (FIC_RC_READ(a) == 1 && pa->cap >= n) {
+    r = a;                                                      /* room to grow in place */
+  } else {
+    r = fic_vec_new(n, pa->esize, a->tag);
+    memcpy(FIC_VEC(r)->data, pa->data, (size_t)la * pa->esize);
+    if (FIC_RC_READ(a) == 1) fic_free_obj(a);                            /* moved: free the shell only */
+    else { fic_vec_dup_elems(r, 0, la); fic_rc_lose(a); }
+#endif
     FIC_VEC(r)->len = la;
   }
   memcpy(fic_vec_at(r, la), pb->data, (size_t)pb->len * pb->esize);
