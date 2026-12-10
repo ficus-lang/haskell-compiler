@@ -1,2 +1,3 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
+# INTEG-3 (integ/dec10 from ficus dca6ff03: fix/compat2, perf/k4, fix/tcc): no intended C differences.

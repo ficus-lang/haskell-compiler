@@ -54,6 +54,7 @@ import qualified Ficus.Mono.PortsHeader as PortsHeader
 import qualified Ficus.Mono.Rc as Rc
 import qualified Ficus.Mono.Inline as Inline
 import qualified Ficus.Mono.Known as Known
+import qualified Ficus.Mono.KnownAlt as KnownAlt
 import qualified Ficus.Mono.ListFuse as ListFuse
 import qualified Ficus.Mono.IterState as IterState
 import qualified Ficus.Mono.RecAbi as RecAbi
@@ -383,8 +384,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           -- FICUS_RC_DUMP=text (debugging): print the counted clones whose definition name contains the text, before the check
                           dumpText <- Task.io (System.Environment.lookupEnv "FICUS_RC_DUMP")
                           -- S7: constructor values made by a small known function and matched at once are not built (counted builds only)
+                          -- K4: a loop over an `if`/`case` of known functions is unswitched (Ficus.Mono.KnownAlt; FICUS_NO_K4=1 off), counted builds only
+                          let (alted, altCounters) = if rcMode then KnownAlt.knownAltProgram program else (program, [])
                           -- ITER-e: the List rewrite table (Ficus.Mono.ListFuse; FICUS_NO_LISTFUSE=1 off), before Known, counted builds only
-                          let (fused, listFused) = ListFuse.listFuseStats program
+                          let (fused, listFused) = ListFuse.listFuseStats alted
                           listFuseStats <- Task.io (System.Environment.lookupEnv "FICUS_LISTFUSE_STATS")
                           case listFuseStats of
                             Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_LISTFUSE_STATS: " ++ show listFused))
@@ -398,7 +401,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           let iterStated = fmap (recAbi . IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
                           knownStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_STATS")
                           case knownStatsOn of
-                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (knownCounters ++ either (const []) snd iterStated)))
+                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated)))
                             _ -> return ()
                           -- FICUS_KNOWN_DUMP=text (debugging): print the clones of Known's output whose definition name contains the text
                           knownDump <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_DUMP")
