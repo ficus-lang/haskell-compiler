@@ -91,7 +91,8 @@ ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
 ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5
 ficus-tests/webhtml/** : webhtml
-terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp webhtml dx0     # R4b: HostReactor.compile, the native .gui
+terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
+terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
 ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile

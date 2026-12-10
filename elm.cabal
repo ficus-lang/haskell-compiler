@@ -86,6 +86,7 @@ executable ficus
         Develop
         Diff
         GuiApp
+        GuiCmd
         Init
         InitFiles
         Install
