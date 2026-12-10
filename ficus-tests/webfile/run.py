@@ -25,6 +25,9 @@ PROJECT = os.path.join(HERE, "project")
 SERVER = os.path.join(REPO, "ficus-tests", "webhttp", "server.mjs")
 CASES = ["FMeta", "FDecode", "FDownload", "FHttp"]
 YIELD = ["FMeta", "FDecode"]
+sys.path.insert(0, os.path.join(HERE, ".."))
+import jsid_diff      # noqa: E402     COMPAT-3
+
 CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
 
 
@@ -120,7 +123,8 @@ def main():
             dj = project(os.path.join(work, "jsid"), False)
             rc1, o1, e1 = sh([os.path.join(WS, "bin", "elm0193"), "make", "src/FMeta.elm", "--output=a.js"], dj, env)
             rc2, o2, e2 = sh([elm, "make", "src/FMeta.elm", "--output=b.js"], dj, env)
-            same = rc1 == 0 and rc2 == 0 and open(os.path.join(dj, "a.js"), "rb").read() == open(os.path.join(dj, "b.js"), "rb").read()
+            ja, jb = os.path.join(dj, "a.js"), os.path.join(dj, "b.js")     # COMPAT-3: or a difference of jsid-expect.txt
+            same = rc1 == 0 and rc2 == 0 and (open(ja, "rb").read() == open(jb, "rb").read() or bool(jsid_diff.reason("webfile/FMeta", "dev", ja, jb)))
             n += 1
             print(("ok   " if same else "FAIL ") + "jsid FMeta" + ("" if same else ": %d %d\n%s" % (rc1, rc2, (o1 + e1 + o2 + e2)[-800:])))
             if not same: failed.append("jsid")

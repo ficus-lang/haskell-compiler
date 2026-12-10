@@ -6,6 +6,8 @@ program passes only when, definition by definition, its two files differ in noth
   - a function whose tail call loop makes a closure, rewritten with `$loop$step` (Ficus.JsTailClosure), and
   - the test of `target="_self"` in the Browser kernel (Ficus.JsLinkPatch), and
   - in a page (FICUS.html), the backslash in `<\\!--` and `<\\/script` (Ficus.ScriptEscape),
+  - elm/virtual-dom's kernel as Ficus.JsDomPatch changes it (COMPAT-3): its call sites of the _VirtualDom_fic functions, and
+    those functions (definitions of their own, after the kernel's, with their comment),
 with the same definitions in the same order. So a listed program still catches any other change.
 
   jsid_diff.py has PROGRAM MODE ELM.js FICUS.js    exit 0 and the reason when listed and explained, else exit 1
@@ -21,12 +23,23 @@ EXPECT = os.path.join(HERE, "jsid-expect.txt")
 SELF_NEW = "(!domNode.target || /^_self$/i.test(domNode.target))"
 SELF_OLD = "!domNode.target"
 SCRIPT_ESCAPE = re.compile(r"<\\(?=!--|/script)", re.I)
+# COMPAT-3 (Ficus.JsDomPatch): the kernel's text as Ficus changes it -> Elm's
+DOM_PATCH = [("&& _VirtualDom_ficProp(domNode, key, value);", "&& (domNode[key] = value);"),
+             ("? _VirtualDom_ficAttr(domNode, key, value)", "? domNode.setAttribute(key, value)"),
+             ("? _VirtualDom_ficAttrNS(domNode, namespace, key, value)", "? domNode.setAttributeNS(namespace, key, value)")]
+DOM_DEFS = re.compile(r"^// Ficus \(COMPAT-3\)[^\n]*\n|^function _VirtualDom_fic\w*\([^\n]*\n\{\n(?:.*\n)*?\}\n|^var _VirtualDom_fic[^\n]*\n", re.M)
+BLANKS = re.compile(r"\n{2,}")
 
 
-def definitions(path):
+def dom_defs_removed(path):
+    """the file without the definitions of Ficus.JsDomPatch (and their comment), blank lines as one"""
+    return DOM_DEFS.sub("", open(path, encoding="utf-8", errors="replace").read())
+
+
+def definitions(path, text=None):
     """the top level `var` and `function` definitions of a generated file, in order: [(name, text)]"""
     out, name, buf = [], "", []
-    for line in open(path, encoding="utf-8", errors="replace"):
+    for line in (open(path, encoding="utf-8", errors="replace") if text is None else text.splitlines(True)):
         m = re.match(r"(?:var|function) ([$\w]+)", line)
         if m:
             out.append((name, "".join(buf)))
@@ -39,14 +52,15 @@ def definitions(path):
 def unexplained(elm, ficus):
     """None when every difference is one of those above, else a description of the first other one"""
     page = ficus.endswith(".html")
-    a, b = definitions(elm), definitions(ficus)
+    a, b = definitions(elm), definitions(ficus, dom_defs_removed(ficus))
     if [n for n, _ in a] != [n for n, _ in b]: return "the files do not have the same definitions"
     for (name, x), (_, y) in zip(a, b):
         if x == y: continue
         if "$loop$step" in y and "$loop$step" not in x: continue
         y = y.replace(SELF_NEW, SELF_OLD)
         if page: y = SCRIPT_ESCAPE.sub("<", y)
-        if y == x: continue
+        for new, old in DOM_PATCH: y = y.replace(new, old)
+        if y == x or BLANKS.sub("\n", y) == BLANKS.sub("\n", x): continue
         return "unexplained difference in %s" % (name or "the head of the file")
     return None
 

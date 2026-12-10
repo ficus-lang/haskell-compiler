@@ -115,10 +115,19 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
       switch (f.kind) {
         case 0: applyEvent(domNode, eventNode, f.key, f.h, f.id); break;
         case 1: domNode.style[f.key] = f.v; break;
-        case 2: ((f.key !== "value" && f.key !== "checked") || domNode[f.key] !== f.v) && (domNode[f.key] = f.v); break;
-        case 3: f.v !== undefined ? domNode.setAttribute(f.key, f.v) : domNode.removeAttribute(f.key); break;
-        default: f.v !== undefined ? domNode.setAttributeNS(f.ns, f.key, f.v) : domNode.removeAttributeNS(f.ns, f.key); break;
+        case 2: ((f.key !== "value" && f.key !== "checked") || domNode[f.key] !== f.v) && setProp(domNode, f.key, f.v); break;
+        case 3: if (f.v === undefined) domNode.removeAttribute(f.key); else try { domNode.setAttribute(f.key, f.v); } catch (e) {} break;
+        default: if (f.v === undefined) domNode.removeAttributeNS(f.ns, f.key); else try { domNode.setAttributeNS(f.ns, f.key, f.v); } catch (e) {} break;
       }
+    }
+  };
+  // COMPAT-3 (#2032 #2060 #2144 #2245, as Ficus.JsDomPatch for JavaScript): a property the DOM refuses (className of an SVG element,
+  // type of a textarea) is set as its attribute; an attribute name it refuses ("", "a b") is skipped (above). Elm throws.
+  const setProp = (domNode, key, v) => {
+    try { domNode[key] = v; }
+    catch (e) {
+      const name = key === "className" ? "class" : key === "htmlFor" ? "for" : key;
+      try { v === null || v === undefined ? domNode.removeAttribute(name) : domNode.setAttribute(name, v); } catch (e2) {}
     }
   };
   // _VirtualDom_applyEvents for one key; h: the Handler's constructor, 255 removed; id: the handler's id
