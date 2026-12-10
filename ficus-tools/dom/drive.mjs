@@ -25,6 +25,7 @@
 // cancelable: true, ...options.init} is dispatched on it; the output gets [ms, "event", type, selector, defaultPrevented, reached],
 // reached: whether it bubbled to the document. A missing element is [ms, "event", type, selector, "missing"]. Every snapshot also
 // lists the value (checked for a checkbox or a radio button) of each input, textarea and select, which innerHTML does not show.
+// COMPAT-3: "mutate" changes the DOM outside the program (see mutate below).
 // WEB-size2: "noDecompressionStream": true (mode page) runs the page's module without the global DecompressionStream.
 // DOM-d: "url" (the page's URL, default about:blank) for Browser.application; every snapshot starts with document.title and
 // location.href; a selector "window" or "document" is that object (Browser.Events); options.define gives own properties (a getter
@@ -184,6 +185,38 @@ for (const [at, type, selector, opts] of script.events || []) clock.setTimeout((
 // R2-fable F1: "burst": [[at, [[type, selector, opts], ...]]] fires several events in one task (no flush in between)
 for (const [at, list] of script.burst || []) clock.setTimeout(() => { for (const [type, selector, opts] of list) fire(type, selector, opts || {}); }, at);
 for (const [at, n] of script.history || []) clock.setTimeout(() => { w.history.go(n); outs.push([now, "history", n]); }, at);
+// COMPAT-3: "mutate": [[ms, op, selector, ...args], ...] changes the DOM as a browser extension would, outside the program:
+//   translate: every text node under the element becomes <font><font>[text]</font></font> (Google Translate's shape)
+//   remove: the element goes; insert html position: insertAdjacentHTML(position, html) on the element
+//   wrap html: the element is put inside the first element of html, which takes its place; move target: appended to target
+// The output gets [ms, "mutate", op, selector] (or "missing" when no element matches).
+const mutate = (op, selector, args) => {
+  const el = w.document.querySelector(selector);
+  if (el === null) { outs.push([now, "mutate", op, selector, "missing"]); return; }
+  const doc = w.document;
+  if (op === "translate") {
+    const walker = doc.createTreeWalker(el, w.NodeFilter.SHOW_TEXT), texts = [];
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) texts.push(t);
+    for (const t of texts) {
+      const f = doc.createElement("font"), g = doc.createElement("font");
+      g.appendChild(doc.createTextNode("[" + t.data + "]"));
+      f.appendChild(g);
+      t.parentNode.replaceChild(f, t);
+    }
+  } else if (op === "remove") el.remove();
+  else if (op === "insert") el.insertAdjacentHTML(args[1] || "beforeend", args[0]);
+  else if (op === "wrap") {
+    const holder = doc.createElement("div");
+    holder.innerHTML = args[0];
+    const wrapper = holder.firstElementChild;
+    el.parentNode.replaceChild(wrapper, el);
+    wrapper.appendChild(el);
+  } else if (op === "move") doc.querySelector(args[0]).appendChild(el);
+  else throw new Error("drive: unknown mutation " + op);
+  outs.push([now, "mutate", op, selector]);
+  snap();
+};
+for (const [at, op, selector, ...args] of script.mutate || []) clock.setTimeout(() => mutate(op, selector, args), at);
 
 const until = script.until ?? 2000;
 for (;;) {

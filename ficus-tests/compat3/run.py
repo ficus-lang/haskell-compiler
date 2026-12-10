@@ -6,6 +6,13 @@ guards   #2032 #2060 #2144 #2245: a property the DOM refuses (className of an SV
          attribute, an attribute name it refuses ("", "a b") is skipped. Elm throws (checked, as the documented difference);
          Ficus equals Elm's run of a twin program (ref/) that uses the attribute Elm accepts, at every snapshot.
 control  setters Elm accepts: Ficus equals Elm at every snapshot.
+outside  DOM changes made outside the program, as browser extensions make them (drive.mjs "mutate": a translator's <font>
+         elements, a password manager's elements in a form, an element removed, moved to another list of the program, wrapped,
+         one put between two items, text of a keyed item), then patches there (outside/NAME.json: "breaking" changes, which
+         Elm does not survive, and "safe" ones, which it does: a foreign element after the root's own children). The oracle is
+         Elm with the safe changes only; Elm with all of them throws or differs (checked, the documented difference); Ficus
+         with all of them equals the oracle at every snapshot from the first event on (and the events' outputs), and Ficus
+         without any change equals Elm at every snapshot.
 
 Legs: Ficus JavaScript dev and --optimize, Ficus WASM (needs WASI_SDK_PATH; else SKIP).
 
@@ -29,6 +36,8 @@ CASES = {
     "G2245": ("guard", "guard.json"),
     "GControl": ("control", "guard.json"),
 }
+for _n in ["OTranslate", "ORemove", "OInsert", "OMiddle", "OWrap", "OMove", "OKeyed", "ORoot", "ODocument"]:
+    CASES[_n] = ("outside", os.path.join("outside", _n + ".json"))
 
 
 class Ctx:
@@ -49,6 +58,7 @@ class Ctx:
     def drive(self, d, out, name, script):
         cmd = ["wasm", out, "x.wasm"] if out.endswith(".mjs") else ["elm", out, name]
         r = subprocess.run(CAP + ["node", DRIVE, *cmd, os.path.join(HERE, script)], cwd=d, env=self.env, capture_output=True, text=True)
+        self.last = r.stdout
         err = "\n".join(l for l in r.stderr.splitlines() if not l.startswith("Compiled in "))
         try: snaps = json.loads(r.stdout)["snaps"]
         except (ValueError, KeyError): return None, (err or r.stdout) or "exit %d" % r.returncode
@@ -64,8 +74,54 @@ def ficus_legs():
            ([("Ficus WASM", "x.mjs", ("--target=wasm",))] if WASM else [])
 
 
+# the snapshots and event outputs from time t on
+def after(snaps, outs, t):
+    return [s for s in snaps if s[0] > t], [o for o in outs if o[0] >= t and o[1] == "event"]
+
+
+def outside(x, name, script):
+    spec = json.load(open(os.path.join(HERE, script)))
+    t0 = min(e[0] for e in spec["events"])
+    variants = {}
+    for v, muts in [("none", []), ("safe", spec.get("safe", [])), ("all", spec.get("safe", []) + spec.get("breaking", []))]:
+        path = os.path.join(x.tmp, "%s-%s.json" % (name, v))
+        json.dump(dict({k: spec[k] for k in ("until", "events")}, mutate=muts), open(path, "w"))
+        variants[v] = path
+    src = os.path.join(HERE, "src")
+
+    def run(compiler, out, v, *flags):
+        d = x.build("%s %s" % (name, out), compiler, name, src, out, *flags)
+        if not d: return None, None, "build failed"
+        snaps, err = x.drive(d, out, name, variants[v])
+        try: outs = json.loads(x.last)["outs"]
+        except (ValueError, KeyError): outs = None
+        return snaps, outs, err
+
+    plain, _, err = run(x.a.ref, "e.js", "none")
+    if plain is None or err: return x.t.fail("%s: Elm 0.19.3 without changes: %s" % (name, err[:900]))
+    want_s, want_o, err = run(x.a.ref, "e.js", "safe")
+    if want_s is None or err: return x.t.fail("%s: Elm 0.19.3 with the safe changes: %s" % (name, err[:900]))
+    want = after(want_s, want_o, t0)
+    if spec.get("breaking"):
+        got_s, got_o, err = run(x.a.ref, "e.js", "all")
+        broken = bool(err) or got_s is None or after(got_s, got_o or [], t0) != want
+        tag = "%s: Elm 0.19.3 does not survive the outside changes (documented difference)" % name
+        (x.t.good if broken else x.t.fail)(tag + ("" if broken else ": it did"))
+    for who, out, flags in ficus_legs():
+        tag = "%s: %s with the outside changes equals Elm's oracle" % (name, who)
+        got_s, got_o, err = run(x.a.elm, out, "all", *flags)
+        got = after(got_s, got_o, t0) if got_s is not None and got_o is not None else None
+        if got == want and not err: x.t.good(tag)
+        else: x.t.fail("%s:\n  got  %s\n  want %s\n  err  %s" % (tag, got, want, err[:900]))
+        tag = "%s: %s without changes equals Elm" % (name, who)
+        got_s, _, err = run(x.a.elm, out, "none", *flags)
+        if got_s == plain and not err: x.t.good(tag)
+        else: x.t.fail("%s:\n  got  %s\n  want %s\n  err  %s" % (tag, got_s, plain, err[:900]))
+
+
 def check(x, name):
     kind, script = CASES[name]
+    if kind == "outside": return outside(x, name, script)
     src, ref = os.path.join(HERE, "src"), os.path.join(HERE, "ref")
     if kind == "guard":
         snaps, err = x.run(name, x.a.ref, name, src, "e.js", script)

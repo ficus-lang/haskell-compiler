@@ -1,0 +1,1 @@
+{"until": 300, "events": [[50, "click", "#b", {}], [100, "click", "#b", {}], [150, "click", "#b", {}]], "breaking": [[30, "insert", "#f", "<div class=\"pm-icon\"></div>", "afterbegin"], [30, "insert", "#f", "<div class=\"pm-menu\">menu</div>", "beforeend"]]}

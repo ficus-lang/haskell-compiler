@@ -47,7 +47,7 @@ reactorC =
 shimJs :: String
 shimJs =
   $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_transport_wasm.js" ])
-  ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])
+  ++ $(embedFiles [ "runtime/fic_wasm_dom_mend.js" ]) ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])     -- COMPAT-3: mend before ficDom
 
 
 -- | GUI-R5: the shim of the GUI host's native page (B5): the IPC transport (window.ficusChannel to the native program,
@@ -55,7 +55,7 @@ shimJs =
 ipcShimJs :: String
 ipcShimJs =
   $(embedFiles [ "runtime/fic_wasm_shim.js" ]) ++ $(embedFiles [ "runtime/fic_transport_ipc.js" ])
-  ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])
+  ++ $(embedFiles [ "runtime/fic_wasm_dom_mend.js" ]) ++ $(embedFiles [ "runtime/fic_wasm_dom.js" ])     -- COMPAT-3: mend before ficDom
 
 
 -- | WEB-size2: the parts of the shim that only a program with their kernel carries, appended in this order. A part is named by the

@@ -6,8 +6,9 @@ program passes only when, definition by definition, its two files differ in noth
   - a function whose tail call loop makes a closure, rewritten with `$loop$step` (Ficus.JsTailClosure), and
   - the test of `target="_self"` in the Browser kernel (Ficus.JsLinkPatch), and
   - in a page (FICUS.html), the backslash in `<\\!--` and `<\\/script` (Ficus.ScriptEscape),
-  - elm/virtual-dom's kernel as Ficus.JsDomPatch changes it (COMPAT-3): its call sites of the _VirtualDom_fic functions, and
-    those functions (definitions of their own, after the kernel's, with their comment),
+  - elm/virtual-dom's kernel as Ficus.JsDomPatch changes it (COMPAT-3): its call sites of the _VirtualDom_fic functions, the
+    wrappers of _VirtualDom_render and _VirtualDom_virtualize, and those functions and variables (definitions of their own,
+    after the kernel's, with their comment),
 with the same definitions in the same order. So a listed program still catches any other change.
 
   jsid_diff.py has PROGRAM MODE ELM.js FICUS.js    exit 0 and the reason when listed and explained, else exit 1
@@ -26,14 +27,24 @@ SCRIPT_ESCAPE = re.compile(r"<\\(?=!--|/script)", re.I)
 # COMPAT-3 (Ficus.JsDomPatch): the kernel's text as Ficus changes it -> Elm's
 DOM_PATCH = [("&& _VirtualDom_ficProp(domNode, key, value);", "&& (domNode[key] = value);"),
              ("? _VirtualDom_ficAttr(domNode, key, value)", "? domNode.setAttribute(key, value)"),
-             ("? _VirtualDom_ficAttrNS(domNode, namespace, key, value)", "? domNode.setAttributeNS(namespace, key, value)")]
+             ("? _VirtualDom_ficAttrNS(domNode, namespace, key, value)", "? domNode.setAttributeNS(namespace, key, value)"),
+             ("_VirtualDom_ficKids(domNode, vNode, eventNode);\n\tvar childNodes", "var childNodes"),
+             ("_VirtualDom_ficTop = rootDomNode;\n\t_VirtualDom_addDomNodes(", "_VirtualDom_addDomNodes(")]
+# the wrappers of _VirtualDom_render and _VirtualDom_virtualize (Elm's own function follows, renamed)
+DOM_WRAPS = [("function _VirtualDom_render(vNode, eventNode)\n{\n\tvar domNode = _VirtualDom_ficRender(vNode, eventNode);\n"
+              "\t_VirtualDom_ficOwn.add(domNode);\n\treturn domNode;\n}\n\nfunction _VirtualDom_ficRender(vNode, eventNode)",
+              "function _VirtualDom_render(vNode, eventNode)"),
+             ("function _VirtualDom_virtualize(node)\n{\n\t_VirtualDom_ficOwn.add(node);\n\treturn _VirtualDom_ficVirtualize(node);\n}\n\n"
+              "function _VirtualDom_ficVirtualize(node)", "function _VirtualDom_virtualize(node)")]
 DOM_DEFS = re.compile(r"^// Ficus \(COMPAT-3\)[^\n]*\n|^function _VirtualDom_fic\w*\([^\n]*\n\{\n(?:.*\n)*?\}\n|^var _VirtualDom_fic[^\n]*\n", re.M)
 BLANKS = re.compile(r"\n{2,}")
 
 
 def dom_defs_removed(path):
     """the file without the definitions of Ficus.JsDomPatch (and their comment), blank lines as one"""
-    return DOM_DEFS.sub("", open(path, encoding="utf-8", errors="replace").read())
+    text = open(path, encoding="utf-8", errors="replace").read()
+    for new, old in DOM_WRAPS: text = text.replace(new, old)
+    return DOM_DEFS.sub("", text)
 
 
 def definitions(path, text=None):

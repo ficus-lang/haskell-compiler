@@ -1,0 +1,1 @@
+{"until": 300, "events": [[50, "click", "#b", {}], [100, "click", "#b", {}], [150, "click", "#b", {}]], "safe": [[30, "insert", "body", "<div id=\"ext\">ext</div>", "beforeend"]], "breaking": [[40, "translate", "#t"]]}
