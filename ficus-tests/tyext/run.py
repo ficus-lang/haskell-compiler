@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """FIX-tyext tests.  python3 ficus-tests/tyext/run.py --elm FICUS --ref ELM0193 --elm-home DIR
 
-(1) An unannotated recursive group is generalized as a whole only in a .fic module; a .elm module gets Elm 0.19.3's
-    verdict (and error title).
+(1) An unannotated recursive group is generalized as a whole (the Haskell 98 group rule, TY-1766), in .elm and .fic
+    modules alike; Elm 0.19.3 rejects some of these programs.
 (2) elm/compiler#2368: an interface newer than d.dat (a build stopped between the two writes) must not be trusted.
 Standard library only."""
 import argparse, glob, json, os, re, shutil, subprocess, tempfile, time
@@ -48,7 +48,7 @@ SELF = MODULE + """keep list =
             x :: keep rest
 """ + use("ints", "keep", "Int", "1") + use("strings", "keep", "String", '"a"')
 
-# name -> (source, Elm 0.19.3 accepts, a .fic module accepts)
+# name -> (source, Elm 0.19.3 accepts, Ficus accepts as .elm and .fic)
 TYPES = {
     "two-types": (MODULE + GROUP + use("ints", "evens", "Int", "1") + use("strings", "odds", "String", '"a"'), False, True),
     "two-types-one-name": (MODULE + GROUP + use("ints", "evens", "Int", "1") + use("strings", "evens", "String", '"a"'), False, True),
@@ -94,17 +94,17 @@ def make(elm, d, target, home, output="/dev/null"):
 
 
 def types(a):
-    for name, (source, elm_ok, fic_ok) in TYPES.items():
+    for name, (source, elm_ok, ficus_ok) in TYPES.items():
         d = project(a.ref, {"Main.elm": source})
-        ref_ok, ref_titles, err = make(a.ref, d, "Main.elm", a.elm_home)
+        ref_ok, _, err = make(a.ref, d, "Main.elm", a.elm_home)
         shutil.rmtree(d)
         check(name + " 0.19.3", ref_ok == elm_ok, err[:600])
-        for ext, want, titles in (("elm", ref_ok, ref_titles), ("fic", fic_ok, [])):
+        for ext in ("elm", "fic"):
             for out in ("/dev/null", "x.types"):      # the plain and the typed type check
                 d = project(a.elm, {"Main." + ext: source})
                 ok, got, err = make(a.elm, d, "Main." + ext, a.elm_home, out)
                 shutil.rmtree(d)
-                check("%s .%s %s" % (name, ext, out), ok == want and (ok or got == titles), "%s %s" % (got, err[:600]))
+                check("%s .%s %s" % (name, ext, out), ok == ficus_ok, "%s %s" % (got, err[:600]))
 
 
 MAIN = """module Main exposing (main)

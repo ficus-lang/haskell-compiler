@@ -432,7 +432,6 @@ executable ficus
         Type.Dump
         Type.Readout
         Type.Recorder
-        Type.RecGroups
         Type.Solve
         Type.Type
         Type.Unify
