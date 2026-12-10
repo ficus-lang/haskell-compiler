@@ -1,6 +1,6 @@
 #!/bin/bash
 # DIST-1: builds ficus-<version>-linux-x86_64.tar.gz (bin/ficus, docs/guide, LICENSE, README-TESTERS.md).
-# GUI-R1: and, for `make --output=NAME.gui`, share/ficus/gui-host, the link bin/ficus-gui and docs/TESTERS-GUI.md, from the
+# GUI-R1: and, for `make --output=NAME.gui` and `ficus gui` (G1), share/ficus/gui-host and docs/TESTERS-GUI.md, from the
 # release build of gui-host (`make release` there). GUI_HOST_DIR names that folder (default ../gui-host; when it is named,
 # a missing file is an error, else the tarball is built without the GUI host, with a note).
 # With the host goes its service list, share/ficus/gui-host-services.txt (the compiler checks gui.json against it), from the
@@ -72,7 +72,6 @@ elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
   readelf -h "$GUI/dist/gui-host" | grep -q 'X86-64' || { echo "dist.sh: $GUI/dist/gui-host is not an x86-64 binary" >&2; exit 1; }
   mkdir -p "$STAGE/$NAME/share/ficus"
   install -m755 "$GUI/dist/gui-host" "$STAGE/$NAME/share/ficus/gui-host"
-  ln -s ../share/ficus/gui-host "$STAGE/$NAME/bin/ficus-gui"
   cp "$GUI/docs/TESTERS-GUI.md" "$STAGE/$NAME/docs/TESTERS-GUI.md"
   SERVICES=$GUI/dist/gui-host-services.txt; [ -f "$SERVICES" ] || SERVICES=$GUI/build/gui-host-services.txt
   if [ -f "$SERVICES" ]; then

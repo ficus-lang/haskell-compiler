@@ -18,6 +18,7 @@ import Terminal.Helpers
 import qualified Bump
 import qualified Develop
 import qualified GuiApp
+import qualified GuiCmd
 import qualified Diff
 import qualified FicusTest
 import qualified Init
@@ -39,10 +40,13 @@ main :: IO ()
 main =
   -- DX0: the arguments of `run` after `--` are the program's, not ours
   do  argStrings <- Env.getArgs
-      let (ours, progArgs) = case argStrings of
-                               "run" : rest -> let (before, after) = Run.splitArgs rest in ("run" : before, after)
-                               _ -> (argStrings, [])
-      Env.withArgs ours (commands progArgs)
+      case argStrings of
+        "gui" : rest -> GuiCmd.run (GuiCmd.parse rest)     -- G1: before Terminal, the host's own flags pass through
+        _ ->
+          do  let (ours, progArgs) = case argStrings of
+                                       "run" : rest -> let (before, after) = Run.splitArgs rest in ("run" : before, after)
+                                       _ -> (argStrings, [])
+              Env.withArgs ours (commands progArgs)
 
 
 commands :: [String] -> IO ()
@@ -55,6 +59,7 @@ commands progArgs =
     , make
     , run progArgs
     , test
+    , gui
     , install
     , bump
     , diff
@@ -320,6 +325,21 @@ testFile =
     , _suggest = \_ -> return []
     , _examples = \_ -> return ["tests", "tests/Example.elm"]
     }
+
+
+
+-- GUI (G1)
+
+
+-- | for the overview of `ficus --help` only: main hands `gui` to GuiCmd before this parser
+gui :: Terminal.Command
+gui =
+  let
+    summary =
+      "Ficus: desktop apps. `ficus gui run PAGE.html` opens a window on a page;\
+      \ `ficus gui pack PAGE.html -o OUT` packs it into one executable."
+  in
+  Terminal.Command "gui" (Common summary) "" P.empty noArgs noFlags (\() () -> GuiCmd.run (GuiCmd.parse []))
 
 
 

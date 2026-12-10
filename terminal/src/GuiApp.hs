@@ -13,6 +13,9 @@ module GuiApp
   , idParser
   , idWithoutGuiProblem
   , cliProblem
+  , shareDir
+  , outputId
+  , noHostProblem
   )
   where
 
@@ -95,7 +98,7 @@ prepare out idFlag paths debug target =
   do  share <- shareDir
       let host = share FP.</> "gui-host"
       let native = share FP.</> "gui-native"
-      let name = maybe (FP.takeBaseName out) id idFlag
+      let name = maybe (FP.takeBaseName out) id idFlag     -- for the report; the id itself is outputId's
       hasHost <- Dir.doesFileExist host
       missing <- filterMissing [ native FP.</> file | file <- [ "libficgui.a", "fic_host.h", "link.txt" ] ]
       isDir <- Dir.doesDirectoryExist out
@@ -105,17 +108,22 @@ prepare out idFlag paths debug target =
           _ | length paths /= 1 -> Left (entryProblem out)
             | debug -> Left (debugProblem out)
             | isDir -> Left (directoryProblem out)
-            | null (appId name) -> Left (noIdProblem name (idFlag /= Nothing))
+            | null (outputId out idFlag) -> Left (noIdProblem name (idFlag /= Nothing))
             | isNative, file : _ <- missing -> Left (noNativeProblem file)
-            | isNative -> Right (Plan out (NativeApp native) (appId name))
+            | isNative -> Right (Plan out (NativeApp native) (outputId out idFlag))
             | not hasHost -> Left (noHostProblem host)
-            | otherwise -> Right (Plan out (WasmApp host) (appId name))
+            | otherwise -> Right (Plan out (WasmApp host) (outputId out idFlag))
   where
     filterMissing [] = return []
     filterMissing (file : files) =
       do  there <- Dir.doesFileExist file
           rest <- filterMissing files
           return (if there then rest else file : rest)
+
+
+-- | the id of the app written to `out`: from --id, else from the file name without its extension (also `gui pack`)
+outputId :: FilePath -> Maybe String -> String
+outputId out idFlag = appId (maybe (FP.takeBaseName out) id idFlag)
 
 
 -- | PAYLOAD.md, "App id": ASCII letters (lower case) and digits; every run of other characters becomes one '-'; no '-' at

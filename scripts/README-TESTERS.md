@@ -59,8 +59,14 @@ default, with gcc or clang (not `tcc`), linked with the host; `--target=wasm --o
 inside the generic host instead, which needs wasi-sdk to build. Either needs glibc 2.38 or later, GTK 4.10 or later and
 WebKitGTK 6.0 to run; see `docs/TESTERS-GUI.md`.
 
+A page can also be shown or packed without building a `.gui`:
+
+    ficus make src/Main.fic --target=wasm                # writes index.html
+    ficus gui run index.html                             # a window on it (also --size WxH, --id NAME)
+    ficus gui pack index.html -o MyApp                   # one executable; --id NAME names its stored data (default: from MyApp)
+
 The compiler finds the GUI files in `share/ficus/` beside its own `bin/` directory (`gui-host`, `gui-native/`,
-`gui-host-services.txt`; `bin/ficus-gui` is a link to the host): keep the unpacked layout.
+`gui-host-services.txt`): keep the unpacked layout.
 `docs/TESTERS-GUI.md` has the details.
 
 ## What Ficus adds to Elm
