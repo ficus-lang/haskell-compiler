@@ -14,7 +14,9 @@ outside  DOM changes made outside the program, as browser extensions make them (
          with all of them equals the oracle at every snapshot from the first event on (and the events' outputs), and Ficus
          without any change equals Elm at every snapshot.
 
-Legs: Ficus JavaScript dev and --optimize, Ficus WASM (needs WASI_SDK_PATH; else SKIP).
+Legs: Ficus JavaScript dev and --optimize (outside: with --dom-recover=on, which JavaScript needs), Ficus WASM (recovery on by
+default; needs WASI_SDK_PATH; else SKIP).
+switch   --dom-recover: JavaScript off by default, WASM on by default (bench/bench.py measured the cost).
 
 usage: run.py --elm BIN --elm-home DIR [--ref ELM0193] [--only NAME,...]
 """
@@ -69,9 +71,24 @@ class Ctx:
         return self.drive(d, out, name, script) if d else (None, "build failed")
 
 
-def ficus_legs():
-    return [("Ficus JavaScript", "f.js", ()), ("Ficus JavaScript --optimize", "o.js", ("--optimize",))] + \
+def ficus_legs(recover=()):
+    return [("Ficus JavaScript", "f.js", recover), ("Ficus JavaScript --optimize", "o.js", ("--optimize",) + recover)] + \
            ([("Ficus WASM", "x.mjs", ("--target=wasm",))] if WASM else [])
+
+
+# the switch: JavaScript without --dom-recover keeps Elm's patching (no recovery code), --dom-recover=on has it; WASM has it unless
+# --dom-recover=off
+def switch(x):
+    src = os.path.join(HERE, "src")
+    for tag, out, flags, needle, want in [
+            ("JavaScript without --dom-recover has no recovery", "f.js", (), "_VirtualDom_ficKids", False),
+            ("JavaScript --dom-recover=on has the recovery", "f.js", ("--dom-recover=on",), "_VirtualDom_ficKids", True)] + ([
+            ("WASM has the recovery", "x.mjs", ("--target=wasm",), "const FIC_DOM_RECOVER = true;", True),
+            ("WASM --dom-recover=off has not", "x.mjs", ("--target=wasm", "--dom-recover=off"), "const FIC_DOM_RECOVER = false;", True)] if WASM else []):
+        d = x.build("switch: " + tag, x.a.elm, "OTranslate", src, out, *flags)
+        if d is None: continue
+        has = needle in open(os.path.join(d, out), encoding="utf-8").read()
+        (x.t.good if has == want else x.t.fail)("switch: " + tag)
 
 
 # the snapshots and event outputs from time t on
@@ -107,7 +124,7 @@ def outside(x, name, script):
         broken = bool(err) or got_s is None or after(got_s, got_o or [], t0) != want
         tag = "%s: Elm 0.19.3 does not survive the outside changes (documented difference)" % name
         (x.t.good if broken else x.t.fail)(tag + ("" if broken else ": it did"))
-    for who, out, flags in ficus_legs():
+    for who, out, flags in ficus_legs(("--dom-recover=on",)):
         tag = "%s: %s with the outside changes equals Elm's oracle" % (name, who)
         got_s, got_o, err = run(x.a.elm, out, "all", *flags)
         got = after(got_s, got_o, t0) if got_s is not None and got_o is not None else None
@@ -156,6 +173,7 @@ def main():
         x = Ctx(a, t, env, tmp)
         for name in CASES:
             if not a.only or name in a.only.split(","): check(x, name)
+        if not a.only or "switch" in a.only.split(","): switch(x)
     print("compat3: %d ok, %d failures" % (t.ok, t.bad))
     return 1 if t.bad else 0
 

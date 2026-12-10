@@ -5,7 +5,14 @@
 // children back in order when its childNodes differ: foreign nodes go, own nodes that were moved or removed come back (the program's
 // root keeps foreign nodes, after its own). JavaScript has the same rule (Ficus.JsDomPatch), but renders the children again from the
 // old virtual node, as the WebAssembly side has no virtual tree: the DOM is the program's again in both.
+// COMPAT-3 bench (ficus-tests/compat3/bench): the record and the check cost about 9% of a DOM-heavy frame, so `ficus make
+// --dom-recover=off` builds this constant false (WasmReactor) and ficDom runs as before COMPAT-3. On by default for WebAssembly.
+const FIC_DOM_RECOVER = true;
 function ficDomMend() {
+  if (!FIC_DOM_RECOVER) {
+    const none = () => false;
+    return { own: none, ownTree: none, child: (el, j) => el.childNodes[j], detach: none, insertAt: none, replace: none, mend: none, setRoot: none };
+  }
   const kidsOf = new WeakMap(), parentOf = new WeakMap();
   // an element rendered (its children all new) or found
   const own = (el) => {

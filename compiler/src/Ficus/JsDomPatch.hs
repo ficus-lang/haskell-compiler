@@ -2,6 +2,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Ficus.JsDomPatch
   ( patchDom
+  , recoverJs
+  , recoverWasm
   )
   where
 
@@ -26,11 +28,18 @@ module Ficus.JsDomPatch
 -- virtual node (foreign ones go) and the patches are placed there. Elm's patching is unchanged: only a node that fails the test
 -- is touched. The WebAssembly DOM layer has the same rule (runtime/fic_wasm_dom_mend.js), with its own record of the children.
 -- The kernel's field and enum numbers that the new code needs are learned from its text (anchors).
+--
+-- The recovery has a switch, `ficus make --dom-recover=on|off` (FICUS_DOM_RECOVER=1 or 0): off by default for JavaScript, on
+-- for WebAssembly. Measured in Chrome (ficus-tests/compat3/bench, a 1,000-row table updated 1,000 times and a keyed list of
+-- 1,000 reordered 1,000 times, against ficus 47a468e6): +27% and +34% on JavaScript, +9% on WebAssembly. The setter guards
+-- have no switch (no measurable cost).
 
 
 import qualified Data.ByteString as BS
 import qualified Data.Map as Map
 import qualified Data.Set as Set
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
 
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
@@ -52,7 +61,7 @@ patchDom graph mains
   where
     reach = Set.toList (Reach.reachable graph [ Opt.Global home N.main | home <- mains ])
     guards = any setsFacts reach
-    recover = any isBrowserProgram reach
+    recover = recoverJs && any isBrowserProgram reach
 
     patchNode global node =
       case node of
@@ -62,6 +71,20 @@ patchDom graph mains
           in
           Opt.Kernel (step recover recoverChunks (step guards guardChunks chunks)) deps
         _ -> node
+
+
+-- the switch (Make sets FICUS_DOM_RECOVER from --dom-recover before anything is generated)
+{-# NOINLINE domRecover #-}
+domRecover :: Maybe String
+domRecover = unsafePerformIO (lookupEnv "FICUS_DOM_RECOVER")
+
+
+recoverJs :: Bool
+recoverJs = domRecover == Just "1"
+
+
+recoverWasm :: Bool
+recoverWasm = domRecover /= Just "0"
 
 
 -- the programs that patch the DOM (elm/browser's Browser.sandbox, element, document, application)

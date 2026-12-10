@@ -9,7 +9,7 @@ apps/compiler-master/src/API/Main.elm             *  tail loops with closures (c
 apps/compiler-master/src/Terminal/Main.elm        *  tail loops with closures (the same modules, and Terminal.Chomp)
 apps/elm-compiler-in-elm-main/src/Test/Main.elm   *  tail loops with closures (canonicalize, nitpick, optimize, elm/http, elm-pretty-printer)
 # COMPAT-2 (#2149): a Browser.application hands a clicked target="_self" link to onUrlRequest.
-apps/elm-spa-example-master/src/Main.elm          *  Browser.application: the _self test in _Browser_application; COMPAT-3 setter guards, outside changes
+apps/elm-spa-example-master/src/Main.elm          *  Browser.application: the _self test in _Browser_application; COMPAT-3 setter guards
 # The programs of the webhttp and compat steps (post-18).
 webhttp/HGet                *  tail loop with a closure: Http.updateReqs (elm/http)
 compat/wrapapp              *  Browser.application: the _self test in _Browser_application
@@ -21,9 +21,8 @@ compat/markdown-elmui       *  tail loops with closures: Markdown.Block.foldl, g
 compat/markdown-simplehtml  *  tail loop with a closure: Markdown.Block.foldl; '<!--' escaped in the page (issue 2039)
 # COMPAT-3 (#2032 #2060 #2144 #2245): a program that sets properties or attributes (Html.Attributes, Svg.Attributes, VirtualDom)
 # gets elm/virtual-dom's kernel with setter guards (Ficus.JsDomPatch): a property the DOM refuses is set as its attribute, an
-# attribute name it refuses is skipped. COMPAT-3 outside changes: a browser program (Browser.sandbox, element, document,
-# application) gets the kernel's recovery from DOM changes made outside it (marks its own nodes, checks the children on the
-# patches' way). Programs listed above for other reasons may have these differences too.
+# attribute name it refuses is skipped. Programs listed above for other reasons may have these differences too. The recovery
+# from DOM changes made outside the program is off for JavaScript unless `ficus make --dom-recover=on` (none of these use it).
 compat/static               *  COMPAT-3 setter guards
 compat/wrapsandbox          *  COMPAT-3 setter guards
 compat/wrapelement          *  COMPAT-3 setter guards

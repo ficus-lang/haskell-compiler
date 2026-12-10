@@ -19,6 +19,7 @@ import qualified Data.List as List
 import qualified System.FilePath as FP
 
 import Ficus.Mono.Embed (embedFiles)
+import qualified Ficus.JsDomPatch as JsDomPatch
 
 
 -- | an output NAME.mjs is a reactor (and implies --target=wasm)
@@ -94,7 +95,7 @@ hasLoop cFile =
 -- `moduleName`
 shimText :: BS.ByteString -> FilePath -> String -> String
 shimText program wasmFile moduleName =
-  replace "__FIC_MODULE__" moduleName (replace "__FIC_WASM_FILE__" (FP.takeFileName wasmFile) shimJs)
+  replace "__FIC_MODULE__" moduleName (replace "__FIC_WASM_FILE__" (FP.takeFileName wasmFile) (domSwitch shimJs))
   ++ concat [ part | (line, part) <- kernelShims, BS.isInfixOf (BS.pack ('\n' : line)) program ]
 
 
@@ -102,8 +103,14 @@ shimText program wasmFile moduleName =
 -- module is `moduleName`
 nativeShimText :: BS.ByteString -> String -> String
 nativeShimText program moduleName =
-  replace "__FIC_MODULE__" moduleName ipcShimJs
+  replace "__FIC_MODULE__" moduleName (domSwitch ipcShimJs)
   ++ concat [ part | (line, part) <- kernelShims, BS.isInfixOf (BS.pack ('\n' : line)) program ]
+
+
+-- COMPAT-3: --dom-recover=off (runtime/fic_wasm_dom_mend.js)
+domSwitch :: String -> String
+domSwitch text =
+  if JsDomPatch.recoverWasm then text else replace "const FIC_DOM_RECOVER = true;" "const FIC_DOM_RECOVER = false;" text
 
 
 replace :: String -> String -> String -> String
