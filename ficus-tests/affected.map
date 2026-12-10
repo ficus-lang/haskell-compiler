@@ -128,6 +128,7 @@ ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/inlineq/** : inlineq     # INLINE-q
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
+ficus-tests/tyext/** : tyext     # FIX-tyext
 ficus-tests/k4/** : k4     # PERF-K4
 ficus-tests/tcc/** : tcc     # ANN-tcc
 ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary
