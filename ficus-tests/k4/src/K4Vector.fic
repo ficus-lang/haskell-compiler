@@ -1,0 +1,146 @@
+module K4Vector exposing (main)
+
+{-| K4 over Vector and Iter loops (elm/K4Vector.elm is the same program over Array and List for the golden).
+-}
+
+import Iter exposing (Iter)
+import Vector exposing (Vector)
+
+
+size : Int
+size =
+    1000
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+add : Int -> Int -> Int
+add x acc =
+    x + acc
+
+
+sub : Int -> Int -> Int
+sub x acc =
+    acc - x
+
+
+folds : Bool -> Vector Int -> ( Int, Int )
+folds c v =
+    let
+        f =
+            if c then
+                add
+
+            else
+                sub
+    in
+    ( Vector.foldl f 0 v, Vector.foldr f 7 v )
+
+
+inner : Bool -> Vector Int -> Int
+inner c v =
+    let
+        f =
+            if c then
+                \x acc -> acc - x
+
+            else
+                \x acc -> x + acc
+
+        work =
+            \k -> Vector.foldl f k v
+    in
+    work 1 + work 2
+
+
+maps : Int -> Vector Int -> Int
+maps k v =
+    let
+        g =
+            if k > 3 then
+                \x -> x + k
+
+            else
+                \x -> x * k
+    in
+    Vector.foldl add 0 (Vector.map g v)
+
+
+records : Bool -> Vector Int -> { sum : Int, count : Int }
+records c v =
+    let
+        step =
+            if c then
+                \x r -> { sum = r.sum - x, count = r.count + 1 }
+
+            else
+                \x r -> { sum = r.sum + x, count = r.count + 1 }
+    in
+    Vector.foldl step { sum = 0, count = 0 } v
+
+
+iterLet : Bool -> Int -> Int
+iterLet c n =
+    let
+        g =
+            if c then
+                \x -> x * 3
+
+            else
+                \x -> x + 11
+    in
+    Iter.range 1 n |> Iter.map g |> Iter.foldl add 0
+
+
+iterFold : Bool -> Int -> Int
+iterFold c n =
+    let
+        f =
+            if c then
+                add
+
+            else
+                sub
+    in
+    Iter.range 1 n |> Iter.filter (\x -> modBy 3 x == 0) |> Iter.foldl f 5
+
+
+iterDirect : Bool -> Int -> Int
+iterDirect c n =
+    Iter.range 1 n
+        |> Iter.map
+            (if c then
+                \x -> x * x
+
+             else
+                \x -> 0 - x
+            )
+        |> Iter.foldl add 0
+
+
+results : Vector Int -> List ()
+results v =
+    [ show "folds" ( folds True v, folds False v )
+    , show "inner" ( inner True v, inner False v )
+    , show "maps" ( maps 2 v, maps 9 v )
+    , show "records" ( records True v, records False v )
+    , show "iterLet" ( iterLet True size, iterLet False size )
+    , show "iterFold" ( iterFold True size, iterFold False size )
+    , show "iterDirect" ( iterDirect True size, iterDirect False size )
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () (results (Vector.initialize size (\i -> i * 7 + 1))), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

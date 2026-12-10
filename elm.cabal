@@ -285,6 +285,7 @@ executable ficus
         Ficus.Mono.Quiet
         Ficus.Mono.ListFuse
         Ficus.Mono.Known
+        Ficus.Mono.KnownAlt
         Ficus.Mono.KnownIter
         Ficus.Mono.IterState
         Ficus.Mono.RecAbi

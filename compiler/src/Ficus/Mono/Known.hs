@@ -5,6 +5,14 @@ module Ficus.Mono.Known
   , knownRun
   , checkScope
   , knownOn
+    -- K4 (Ficus.Mono.KnownAlt) uses the same facts about the specializer
+  , family
+  , headOrSelf
+  , mapChildrenM
+  , nodeCount
+  , perOriginMax
+  , specBudget
+  , usefulParam
   )
   where
 
