@@ -129,7 +129,7 @@ ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
 ficus-tests/k4/** : k4     # PERF-K4
 ficus-tests/tcc/** : tcc     # ANN-tcc
-ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff summary
+ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary
 ficus-tests/hoist1/** : hoist1 iterhoist
 ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py ficus-tools/list_chain_bench.py : -
 ficus-tests/cache/** : cache
