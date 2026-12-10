@@ -117,7 +117,7 @@ ficus-tests/dbg1/** : dbg1
 ficus-tests/test1/** : test1
 ficus-tests/lazy1/** : lazy1
 ficus-tests/lazyrc/** : rcfaults
-ficus-tests/iter/** : iter
+ficus-tests/iter/** : iter k4     # k4/run.py imports iter/run.py
 ficus-tests/iterfuse/** : iterfuse     # ITER-b
 ficus-tests/recabi/** : recabi     # PERF-recabi
 ficus-tests/iterb_identity.py : iterbid itereid
@@ -127,6 +127,8 @@ ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/inlineq/** : inlineq     # INLINE-q
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
+ficus-tests/k4/** : k4     # PERF-K4
+ficus-tests/tcc/** : tcc     # ANN-tcc
 ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff summary
 ficus-tests/hoist1/** : hoist1 iterhoist
 ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py ficus-tools/list_chain_bench.py : -
@@ -147,7 +149,7 @@ ficus-tests/a3b_identity.py : a3b-identity
 ficus-tests/e2_review.py ficus-tests/e2review/** : e2review t1a
 ficus-tests/rccheck_faults.py : rcfaults rcfaults-big
 ficus-tests/rc_gate.py ficus-tests/fannkuch/** ficus-tests/fic/** : rcgate-san
-ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san
+ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc
 ficus-tests/typed_check.py : typed
 ficus-tests/libsuite.sh ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
 
