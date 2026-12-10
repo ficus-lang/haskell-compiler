@@ -37,6 +37,7 @@ import qualified Elm.Compiler.Type.Extract as Extract
 import qualified Elm.Version as V
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
+import qualified Ficus.JsTailClosure as JsTailClosure
 import qualified Generate.JavaScript.Builder as JS
 import qualified Generate.JavaScript.Name as JsName
 import qualified Generate.Mode as Mode
@@ -644,7 +645,10 @@ strictNEq left right =
 -- TODO check if JS minifiers collapse unnecessary temporary variables
 --
 generateTailCall :: Mode.Mode -> N.Name -> [(N.Name, Opt.Expr)] -> [JS.Stmt]
-generateTailCall mode name args =
+generateTailCall mode name args
+  | Mode.scopedLoop mode =
+      JsTailClosure.scopedTailCall [ (argName, generateJsExpr mode arg) | (argName, arg) <- args ]
+  | otherwise =
   let
     toTempVars (argName, arg) =
       ( JsName.makeTemp argName, generateJsExpr mode arg )
@@ -675,10 +679,17 @@ generateDef mode def =
 generateTailDef :: Mode.Mode -> N.Name -> [N.Name] -> Opt.Expr -> Code
 generateTailDef mode name argNames body =
   let
+    -- Ficus COMPAT-2: a loop that makes closures over its variables gives every iteration its own (Ficus.JsTailClosure)
+    scoped =
+      JsTailClosure.closureInLoop argNames body
+
+    loopMode =
+      Mode.setScopedLoop scoped mode
+
     loop =
       JS.Labelled (JsName.fromLocal name) $
         JS.While (JS.Bool True) $
-          codeToStmt $ generate mode body
+          codeToStmt $ generate loopMode body
 
     -- Ficus LAZY-doc (packages request 20), in programs that use `Lazy` only: under V8's on-stack replacement a parameter's stack slot
     -- can keep the value it had when the optimized loop was entered, and with it every cell of a lazy stream forced after that one. So
@@ -692,7 +703,10 @@ generateTailDef mode name argNames body =
       , JS.ExprStmt $ JS.Assign (JS.LRef (JsName.makeParam argName)) JS.Null
       ]
   in
-  if onLocals then
+  if scoped then
+    generateFunction (map JsName.makeParam argNames) $ JsBlock $
+      JsTailClosure.scopedLoop onLocals argNames (codeToStmtList (generate loopMode body))
+  else if onLocals then
     generateFunction (map JsName.makeParam argNames) $ JsBlock $
       concatMap toLocal argNames ++ [ loop ]
   else

@@ -97,6 +97,7 @@ executable ficus
         HostReactor
         NativeHarden
         WebHtml
+        MakeRefusals
         WasmYield
         WasmYieldO9
         Publish
@@ -267,6 +268,11 @@ executable ficus
         Ficus.ResolveTrace
         Ficus.JsOverlay
         Ficus.JsPorts
+        Ficus.JsLinkPatch
+        Ficus.JsTailClosure
+        Ficus.Ports
+        Ficus.Reach
+        Ficus.ScriptEscape
         Ficus.JsVector
         Ficus.JsVecElab
         Ficus.Mono.Layout

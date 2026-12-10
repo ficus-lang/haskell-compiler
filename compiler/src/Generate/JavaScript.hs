@@ -30,7 +30,9 @@ import qualified Generate.JavaScript.Expression as Expr
 import qualified Generate.JavaScript.Functions as Functions
 import qualified Generate.JavaScript.Name as JsName
 import qualified Generate.Mode as Mode
+import qualified Ficus.JsLinkPatch as JsLinkPatch
 import qualified Ficus.JsOverlay as JsO
+import qualified Ficus.Ports as Ports
 import qualified Reporting.Doc as D
 import qualified Reporting.Render.Type as RT
 import qualified Reporting.Render.Type.Localizer as L
@@ -45,16 +47,21 @@ type Mains = Map.Map ModuleName.Canonical Opt.Main
 
 
 generate :: Mode.Mode -> Opt.GlobalGraph -> Mains -> B.Builder
-generate givenMode (Opt.GlobalGraph graph _) mains =
+generate givenMode (Opt.GlobalGraph givenGraph _) mains =
   let
+    -- Ficus COMPAT-2 (#2149): `target="_self"` links of a Browser.application go to onUrlRequest
+    graph = JsLinkPatch.selfLinks givenGraph (Map.keys mains)
     mode = if usesLazy graph then Mode.withTailLocals givenMode else givenMode
     state = Map.foldrWithKey (addMain mode graph) emptyState mains
+    -- Ficus COMPAT-2 (#2357): several programs in one file: each has the ports its own main reaches
+    portScopes = Ports.scopes graph (Map.keys mains)
   in
   "(function(scope){\n'use strict';"
   <> Functions.functions
   <> perfNote mode
   <> stateToBuilder state
-  <> toMainExports mode mains
+  <> (if Map.null portScopes then mempty else Ports.scopeHelper)
+  <> toMainExports mode portScopes mains
   <> "}(this));"
 
 
@@ -586,17 +593,20 @@ generateManagerHelp home effectsType =
 -- MAIN EXPORTS
 
 
-toMainExports :: Mode.Mode -> Mains -> B.Builder
-toMainExports mode mains =
+toMainExports :: Mode.Mode -> PortScopes -> Mains -> B.Builder
+toMainExports mode portScopes mains =
   let
     export = JsName.fromKernel Module.kernel_platform [N.ascii|export|]
-    exports = generateExports mode (Map.foldrWithKey addToTrie emptyTrie mains)
+    exports = generateExports mode portScopes (Map.foldrWithKey addToTrie emptyTrie mains)
   in
   JsName.toBuilder export <> "(" <> exports <> ");"
 
 
-generateExports :: Mode.Mode -> Trie -> B.Builder
-generateExports mode (Trie maybeMain subs) =
+type PortScopes = Map.Map ModuleName.Canonical [N.Name]
+
+
+generateExports :: Mode.Mode -> PortScopes -> Trie -> B.Builder
+generateExports mode portScopes (Trie maybeMain subs) =
   let
     starter end =
       case maybeMain of
@@ -604,8 +614,9 @@ generateExports mode (Trie maybeMain subs) =
           "{"
 
         Just (home, main) ->
+          let initial = JS.exprToBuilder (Expr.generateMain mode home main) in
           "{'init':"
-          <> JS.exprToBuilder (Expr.generateMain mode home main)
+          <> maybe initial (\names -> Ports.scopeInit names initial) (Map.lookup home portScopes)
           <> end
     in
     case Map.toList subs of
@@ -615,13 +626,13 @@ generateExports mode (Trie maybeMain subs) =
       (name, subTrie) : otherSubTries ->
         starter "," <>
         "'" <> S.toBuilder name <> "':"
-        <> generateExports mode subTrie
-        <> List.foldl' (addSubTrie mode) "}" otherSubTries
+        <> generateExports mode portScopes subTrie
+        <> List.foldl' (addSubTrie mode portScopes) "}" otherSubTries
 
 
-addSubTrie :: Mode.Mode -> B.Builder -> (S.String, Trie) -> B.Builder
-addSubTrie mode end (name, trie) =
-  ",'" <> S.toBuilder name <> "':" <> generateExports mode trie <> end
+addSubTrie :: Mode.Mode -> PortScopes -> B.Builder -> (S.String, Trie) -> B.Builder
+addSubTrie mode portScopes end (name, trie) =
+  ",'" <> S.toBuilder name <> "':" <> generateExports mode portScopes trie <> end
 
 
 

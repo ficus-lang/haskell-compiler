@@ -5,6 +5,8 @@ module Generate.Mode
   , pattern Prod
   , tailLocals
   , withTailLocals
+  , scopedLoop
+  , setScopedLoop
   , isDebug
   , ShortFieldNames
   , shortenFieldNames
@@ -28,19 +30,21 @@ import qualified Generate.JavaScript.Name as JsName
 
 -- Ficus LAZY-doc (packages request 20): the second field says that tail-call loops run on locals and clear their parameters (a program
 -- that uses `Lazy`, JavaScript.generate). `Dev` and `Prod` are Elm's two modes as before, so their users do not see the field.
+-- Ficus COMPAT-2: the third field says that the innermost tail-call loop around the expression runs its body as a function
+-- (Ficus.JsTailClosure), so a tail call is written differently.
 data Mode
-  = DevMode (Maybe Extract.Types) Bool
-  | ProdMode ShortFieldNames Bool
+  = DevMode (Maybe Extract.Types) Bool Bool
+  | ProdMode ShortFieldNames Bool Bool
 
 
 pattern Dev :: Maybe Extract.Types -> Mode
-pattern Dev types <- DevMode types _
-  where Dev types = DevMode types False
+pattern Dev types <- DevMode types _ _
+  where Dev types = DevMode types False False
 
 
 pattern Prod :: ShortFieldNames -> Mode
-pattern Prod fields <- ProdMode fields _
-  where Prod fields = ProdMode fields False
+pattern Prod fields <- ProdMode fields _ _
+  where Prod fields = ProdMode fields False False
 
 
 {-# COMPLETE Dev, Prod #-}
@@ -49,15 +53,29 @@ pattern Prod fields <- ProdMode fields _
 tailLocals :: Mode -> Bool
 tailLocals mode =
   case mode of
-    DevMode  _ flag -> flag
-    ProdMode _ flag -> flag
+    DevMode  _ flag _ -> flag
+    ProdMode _ flag _ -> flag
 
 
 withTailLocals :: Mode -> Mode
 withTailLocals mode =
   case mode of
-    DevMode  types  _ -> DevMode types True
-    ProdMode fields _ -> ProdMode fields True
+    DevMode  types  _ scoped -> DevMode types True scoped
+    ProdMode fields _ scoped -> ProdMode fields True scoped
+
+
+scopedLoop :: Mode -> Bool
+scopedLoop mode =
+  case mode of
+    DevMode  _ _ scoped -> scoped
+    ProdMode _ _ scoped -> scoped
+
+
+setScopedLoop :: Bool -> Mode -> Mode
+setScopedLoop scoped mode =
+  case mode of
+    DevMode  types  flag _ -> DevMode types flag scoped
+    ProdMode fields flag _ -> ProdMode fields flag scoped
 
 
 isDebug :: Mode -> Bool

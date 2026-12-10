@@ -1,0 +1,6 @@
+{"url": "http://localhost/", "until": 600,
+ "events": [[50, "click", "#a", {"class": "MouseEvent", "init": {"button": 0}}],
+            [100, "click", "#b", {"class": "MouseEvent", "init": {"button": 0}}],
+            [150, "click", "#c", {"class": "MouseEvent", "init": {"button": 0}}],
+            [200, "click", "#d", {"class": "MouseEvent", "init": {"button": 0}}],
+            [250, "click", "#e", {"class": "MouseEvent", "init": {"button": 0}}]]}

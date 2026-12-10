@@ -15,6 +15,8 @@ module Generate.JavaScript.Name
   , makeLabel
   , makeTemp
   , makeParam
+  , makeNext
+  , makeLoop
   , dollar
   )
   where
@@ -119,6 +121,17 @@ makeTemp name =
 makeParam :: N.Name -> Name
 makeParam name =
   Name ("$param$" <> N.toBuilder name)
+
+
+-- Ficus COMPAT-2: the next argument, and the other variables, of a tail-call loop that makes closures (Ficus.JsTailClosure)
+makeNext :: N.Name -> Name
+makeNext name =
+  Name ("$next$" <> N.toBuilder name)
+
+
+makeLoop :: B.Builder -> Name
+makeLoop name =
+  Name ("$loop$" <> name)
 
 
 dollar :: Name

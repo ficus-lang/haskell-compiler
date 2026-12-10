@@ -23,7 +23,8 @@ the audit; `browser`, `html`, `virtual-dom` and `http` have no C kernels.
 ## 0.2 Decided deviations (C backend only)
 
 None applies to the JavaScript output, which keeps Elm's semantics; building for JavaScript is always a work around.
-Numbers are those of the decisions file; examples are in chapter 4.
+Numbers are those of the decisions file; examples are in chapter 4. A few Elm bugs are fixed in the JavaScript output and
+in the build too (chapter 4, 4.11).
 
 | What | Why | Work around |
 |---|---|---|
