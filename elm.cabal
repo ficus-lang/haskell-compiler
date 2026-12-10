@@ -228,6 +228,7 @@ executable ficus
         Compile
         Ficus.Flags
         Ficus.BackendMark
+        Ficus.IfaceMark
         Ficus.ElmStrict
         Ficus.IterOverlay
         Ficus.ParserCompat
@@ -423,6 +424,7 @@ executable ficus
         Type.Dump
         Type.Readout
         Type.Recorder
+        Type.RecGroups
         Type.Solve
         Type.Type
         Type.Unify

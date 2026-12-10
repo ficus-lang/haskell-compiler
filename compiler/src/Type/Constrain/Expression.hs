@@ -28,6 +28,7 @@ import Reporting.Error.Type (Expected(..), Context(..), SubContext(..), MaybeNam
 import qualified Type.Constrain.Pattern as Pattern
 import qualified Type.Instantiate as Instantiate
 import qualified Type.Recorder as Recorder
+import qualified Type.RecGroups as RecGroups
 import Type.Type as Type hiding (Descriptor(..))
 
 
@@ -53,6 +54,7 @@ data Env =
   Env
     { _rtv :: RTV
     , _recorder :: Maybe Recorder.Recorder
+    , _recGroups :: RecGroups.RecGroups     -- ^ Ficus (FIX-tyext)
     }
 
 
@@ -700,6 +702,7 @@ recDefsHelp env defs bodyCon rigidInfo flexInfo =
     [] ->
       do  let (Info rigidVars rigidSchemeVars rigidSchemeCons rigidCons rigidHeaders) = rigidInfo
           let (Info flexVars  flexSchemeVars  _               flexCons  flexHeaders ) = flexInfo
+          if Map.size flexHeaders > 1 then RecGroups.sawGroup (_recGroups env) else return ()
           return $
             CLet rigidVars rigidSchemeVars rigidHeaders (CAnd rigidSchemeCons) $
               CLet [] (flexSchemeVars ++ flexVars) flexHeaders (CLet [] [] flexHeaders CTrue (CAnd flexCons)) $
@@ -714,8 +717,12 @@ recDefsHelp env defs bodyCon rigidInfo flexInfo =
               -- definitions of the group are generalized together by the outer let (as in 0.19.4).
               -- Passing the previous definition's variables in made the let of this definition
               -- generalize them before any body was solved (elm/compiler#2274).
+              -- Ficus (FIX-tyext): the second check of a `.elm` module keeps 0.19.3's way (Type.RecGroups).
+              let elm019 = RecGroups._elm019 (_recGroups env)
+
               (Args newFlexVars tipe resultType (Pattern.State headers pvars revCons)) <-
-                argsHelp (_recorder env) args Pattern.emptyState
+                argsHelp (_recorder env) args $
+                  if elm019 then Pattern.State Map.empty flexVars [] else Pattern.emptyState
 
               exprCon <-
                 constrain env expr (NoExpectation resultType)
@@ -734,7 +741,7 @@ recDefsHelp env defs bodyCon rigidInfo flexInfo =
 
               recDefsHelp env otherDefs bodyCon rigidInfo $
                 Info
-                  { _vars = newFlexVars ++ flexVars
+                  { _vars = if elm019 then newFlexVars else newFlexVars ++ flexVars
                   , _schemeVars = schemeVars ++ flexSchemeVars
                   , _schemeCons = []
                   , _cons = schemeCons ++ (defCon : flexCons)

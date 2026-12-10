@@ -3,7 +3,7 @@ TemplateHaskell
 #-}
 module Elm.Details
   ( Details(..)
-  , BuildID, zero
+  , BuildID, zero, buildNumber
   , ValidOutline(..)
   , Local(..)
   , Foreign(..)
@@ -61,6 +61,7 @@ import qualified Elm.Interface as I
 import qualified Elm.Kernel as Kernel
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Outline as Outline
+import qualified Ficus.IfaceMark as IfaceMark
 import qualified Ficus.Manifest as Manifest
 import qualified Ficus.ParserCompat as ParserCompat
 import qualified Elm.Package as Pkg
@@ -106,6 +107,11 @@ newtype BuildID = BuildID Word64
 zero :: BuildID
 zero =
   BuildID 0
+
+
+buildNumber :: BuildID -> Word64
+buildNumber (BuildID n) =
+  n
 
 
 data ValidOutline
@@ -205,7 +211,12 @@ load writer style root stuff =
 
         Just details@(Details oldTime _ (BuildID n) _ _ _) ->
           if oldTime == newTime && not (R.manifestConflict root)   -- FFI-a2: the conflict is reported by Outline.read
-          then return (Right details { _buildID = BuildID (n + 1) })
+          then
+            do  newer <- IfaceMark.newerThan stuff n          -- Ficus (FIX-tyext, #2368)
+                return $ Right $
+                  case newer of
+                    Nothing -> details { _buildID = BuildID (n + 1) }
+                    Just m -> details { _buildID = BuildID (m + 1), _locals = Map.empty }
           else generate writer style root stuff newTime
 
 
@@ -216,7 +227,8 @@ load writer style root stuff =
 generate :: File.Writer R.PROJECT -> Reporting.Style -> R.Root -> R.Stuff -> File.Time -> IO (Either Exit.Details Details)
 generate writer style root stuff time =
   Reporting.trackDetails style $ \key ->
-    do  result <- initEnv key root stuff
+    do  IfaceMark.clear stuff                                    -- Ficus (FIX-tyext)
+        result <- initEnv key root stuff
         case result of
           Left exit ->
             return (Left exit)
