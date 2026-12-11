@@ -47,7 +47,8 @@ import Ficus.Mono.Embed (embedFiles, embedFilesMt)
 prelude :: String
 prelude =
   $(embedFiles
-      [ "runtime/fic_rt.h"
+      [ "runtime/fic_win.h"        -- WIN-1: Windows only, first (it defines fic_run_main there); empty elsewhere
+      , "runtime/fic_rt.h"
       , "runtime/fic_base.h"
       , "runtime/fic_string.h"
       , "runtime/fic_num.h"

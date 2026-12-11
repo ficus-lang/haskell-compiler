@@ -1,0 +1,30 @@
+module Main exposing (main)
+
+-- WIN-1 (kit.py): a recursion 3,000,000 deep (the big stack of runtime/fic_win.h), non-ASCII output and Float printing
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+deep : List Int -> Int
+deep xs =
+    case xs of
+        [] ->
+            0
+
+        x :: rest ->
+            modBy 1000003 (x + 3 * deep rest)
+
+
+run : Task String Int
+run =
+    Console.printLine ("deep: " ++ String.fromInt (deep (List.range 1 3000000)))
+        |> Task.andThen (\_ -> Console.printLine "unicode: héllo — € 日本語 🎉")
+        |> Task.andThen (\_ -> Console.printLine (String.join " " (List.map String.fromFloat [ 0.1 + 0.2, 1 / 3, 1.0e21, 1.0e-7, 123456789012345678, -0.0, 5.0e-324 ])))
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

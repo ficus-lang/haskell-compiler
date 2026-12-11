@@ -15,7 +15,7 @@
 #ifndef FIC_IO_H
 #define FIC_IO_H
 
-#ifndef __wasi__
+#if !defined(__wasi__) && !defined(_WIN32)
 #include <signal.h>                              /* WASI has no signals (IO-b sync: W2 reactor, W0 command builds) */
 #endif
 #include <unistd.h>
@@ -23,12 +23,12 @@
 
 static int fic_io_code = -1;                     /* the code of Cli.exit; -1 while the program runs */
 
-#ifndef __wasi__
+#if !defined(__wasi__) && !defined(_WIN32)
 static void fic_io_sigpipe(int sig) { (void)sig; _exit(141); }
 
 static FIC_UNUSED void fic_io_setup(void) { signal(SIGPIPE, fic_io_sigpipe); }
 #else
-static FIC_UNUSED void fic_io_setup(void) { }      /* WASI: a write to a closed stdout is the host's affair */
+static FIC_UNUSED void fic_io_setup(void) { }      /* WASI, Windows: no SIGPIPE */
 #endif
 
 static FIC_UNUSED int fic_io_status(void) { return fic_io_code < 0 ? 0 : fic_io_code; }
@@ -66,9 +66,16 @@ int fic_io_exit(int64_t code) {
 
 static int fic_io_argc;
 static char **fic_io_argv;
+#ifndef _WIN32                                   /* Windows: <stdlib.h> declares it (a macro there) */
 extern char **environ;
+#endif
 
-static FIC_UNUSED void fic_io_args(int argc, char **argv) { fic_io_argc = argc; fic_io_argv = argv; }
+static FIC_UNUSED void fic_io_args(int argc, char **argv) {
+#ifdef _WIN32
+  fic_win_utf8_args(&argc, &argv);               /* WIN-1 (fic_win.h) */
+#endif
+  fic_io_argc = argc; fic_io_argv = argv;
+}
 
 /* the items of a NULL terminated array of C strings, from index `from`, each followed by NUL, as one Ficus String */
 static fic_ref fic_io_join(char **items, int from) {
