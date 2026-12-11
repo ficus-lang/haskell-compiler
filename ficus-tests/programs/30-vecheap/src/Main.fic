@@ -124,8 +124,8 @@ type Ring = Ring Int Int (Vector Int)
         make : Int -> Ring
         make cap = Ring cap 0 (Vector.repeat cap 0)
 
-        add : Int -> Ring -> Ring
-        add x (Ring cap n v) = Ring cap (n + 1) (Vector.set (modBy cap n) x v)
+        push : Int -> Ring -> Ring
+        push x (Ring cap n v) = Ring cap (n + 1) (Vector.set (modBy cap n) x v)
 
         toList : Ring -> List Int
         toList (Ring cap n v) =
@@ -153,7 +153,7 @@ results =
             List.foldl (\i v -> Vector.update i (\x -> x + 1) v) big (List.range 0 999999)
 
         ring =
-            List.foldl Ring.add (Ring.make 5) (List.range 1 23)
+            List.foldl Ring.push (Ring.make 5) (List.range 1 23)
     in
     [ ( "heap sorted ok", if sorted == List.sort rands then "yes" else "no" )
     , ( "heap first/last", String.fromInt (List.head sorted |> Maybe.withDefault -1) ++ "/" ++ String.fromInt (List.reverse sorted |> List.head |> Maybe.withDefault -1) )
