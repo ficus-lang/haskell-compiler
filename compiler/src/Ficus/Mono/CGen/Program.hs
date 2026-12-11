@@ -25,6 +25,7 @@ import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FileSystem as FileSystem
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
+import qualified Ficus.Mono.MtPatch as MtPatch
 import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
@@ -120,13 +121,13 @@ generateWith order rcMode program =
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
               builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
-                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ prelude ++ "\n"
+                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtPatch.patchPrelude prelude ++ "\n"     -- T1c-m: FICUS_MT=1
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then builderCheck ffiVecRuntime ++ "\n" else "")     -- FFI-b
                     ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then builderCheck FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
                     ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then vectorRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtPatch.patchVector vectorRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then closureRuntime ++ "\n" else "")
                     ++ (if lazyUsed body then lazyRuntime ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
                     ++ (if "fic_vsort" `List.isInfixOf` body then sortRuntime ++ "\n" else "")

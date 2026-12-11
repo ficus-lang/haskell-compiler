@@ -346,6 +346,7 @@ executable ficus
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
         Ficus.Mono.CaseSwitch
+        Ficus.Mono.MtPatch
         Ficus.Mono.CGen
         Ficus.Mono.CGen.Base
         Ficus.Mono.CGen.CText

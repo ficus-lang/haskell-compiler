@@ -1,0 +1,38 @@
+ok   local dup
+ok   shared dup is atomic, flag kept
+ok   shared drops
+ok   exclusive rule reclaims one holder
+ok   statics are sticky
+ok   nothing live after counts
+ok   record: unique message moves 2, marks 0
+ok   record: copy equal (2 nodes)
+ok   record: kept message marks 2
+ok   resend marks nothing
+ok   record: shared message freed
+ok   dict 1e5: unique message moves 100000, marks 0
+ok   dict 1e5: copy equal (200001 nodes)
+ok   dict 1e5: kept message marks 100000
+ok   resend marks nothing
+ok   dict 1e5: shared message freed
+ok   list of strings: unique message moves 200000, marks 0
+ok   list of strings: copy equal (200001 nodes)
+ok   list of strings: kept message marks 200000
+ok   resend marks nothing
+ok   list of strings: shared message freed
+ok   vector 64 MB: unique message moves 1, marks 0
+ok   vector 64 MB: copy equal (1 nodes)
+ok   vector 64 MB: kept message marks 1
+ok   resend marks nothing
+ok   vector 64 MB: shared message freed
+ok   dag of 2 dicts: unique message moves 29, marks 99986
+ok   dag of 2 dicts: copy equal (400003 nodes)
+ok   dag of 2 dicts: kept message marks 29
+ok   resend marks nothing
+ok   dag of 2 dicts: shared message freed
+ok   vector shared with one holder
+ok   fic_vector_own reclaims it in place
+ok   two holders: copied
+ok   FIC_VECTOR_UNIQUE_AT reclaims
+ok   nothing live after the exclusive rule
+ok   remote frees reach the owner's list
+ok   the owner takes them back (no new slab)
