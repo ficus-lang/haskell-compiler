@@ -1,0 +1,1 @@
+{"until": 300, "events": [[50, "click", "#b", {}], [100, "click", "#b", {}], [150, "click", "#b", {}]], "breaking": [[30, "insert", "#i1", "<span class=\"ext\">x</span>", "afterend"]]}

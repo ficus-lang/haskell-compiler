@@ -7,6 +7,7 @@ module Make
   , reportType
   , output
   , docsFile
+  , domRecoverParser
   )
   where
 
@@ -111,6 +112,7 @@ data Flags =
     , _cc :: Maybe String        -- DX0: the C compiler of `--output=NAME` (Native: else $CC, else cc)
     , _target :: Maybe Wasm.Target  -- W0: `--target=wasm` with `--output=NAME.wasm` (Wasm), else native
     , _appId :: Maybe String     -- GUI-R1: `--id`, with `--output=NAME.gui`
+    , _domRecover :: Maybe Bool  -- COMPAT-3: `--dom-recover=on|off` (Ficus.JsDomPatch: default off for JavaScript, on for WASM)
     }
 
 
@@ -147,8 +149,9 @@ type Task a = Task.Task Exit.Make a
 
 
 run :: [FilePath] -> Flags -> IO ()
-run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag) =
-  do  style <- getStyle report
+run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag domRecover) =
+  do  mapM_ (\on -> System.Environment.setEnv "FICUS_DOM_RECOVER" (if on then "1" else "0")) domRecover     -- COMPAT-3, read by Ficus.JsDomPatch
+      style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
       maybeRoot <- R.findRoot
       -- GUI-R1: --output=NAME.gui is checked first (GuiApp.prepare), then built as the embedded page, which is packed after
@@ -250,7 +253,7 @@ debugCProblem cOut =
 
 
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make ())
-runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _) =
+runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
   do  let elmJsonPath = R.elm_json root   -- FFI-a2: elm.json or ficus.json
       setting <- CorePackages.readSetting elmJsonPath
@@ -266,7 +269,7 @@ runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _) =
 
 
 runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make ())
-runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _) =
+runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ _) =
   let wasm0 = targetFlag == Just Wasm.TargetWasm in
   let rcMode = not noRcFlag && (rcFlag || rcDefault) in
   R.withRootLock root $ \writer stuff ->
@@ -870,6 +873,18 @@ parseOutput name
   | hasExt ".mjs" name  = Just (Exe name True)     -- W2: a WASM reactor and its JavaScript module (WasmReactor)
   | null (FP.takeExtension name) && not (null (FP.takeFileName name)) = Just (Exe name True)     -- DX0: no extension
   | otherwise           = Nothing
+
+
+-- COMPAT-3: --dom-recover=on|off
+domRecoverParser :: Parser Bool
+domRecoverParser =
+  Parser
+    { _singular = "on or off"
+    , _plural = "on or off"
+    , _parser = \s -> case s of { "on" -> Just True; "off" -> Just False; _ -> Nothing }
+    , _suggest = \_ -> return ["on", "off"]
+    , _examples = \_ -> return ["on", "off"]
+    }
 
 
 docsFile :: Parser FilePath

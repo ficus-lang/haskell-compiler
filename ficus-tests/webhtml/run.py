@@ -20,6 +20,9 @@ JavaScript build), two Cli entries are an error asking for --output, and a direc
 Needs WASI_SDK_PATH."""
 import argparse, concurrent.futures, gzip, json, os, re, shutil, subprocess, sys, tempfile, threading
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import jsid_diff      # noqa: E402     COMPAT-3
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
@@ -127,8 +130,9 @@ def other_cases(elm, home, work):
     de, df = project(os.path.join(work, "elmid"), "elm", False), project(os.path.join(work, "elmid"), "fic", False)
     r1 = sh([os.path.join(WS, "bin", "elm0193"), "make", "src/BEBasic.elm"], de, env)
     r2 = sh([elm, "make", "src/BEBasic.elm"], df, env)
-    same = r1[0] == 0 and r2[0] == 0 and open(os.path.join(de, "index.html"), "rb").read() == open(os.path.join(df, "index.html"), "rb").read()
-    res.append((same, "%s elm-entry: .elm without --output gives Elm's index.html byte for byte%s" % ("ok  " if same else "FAIL", "" if same else (r2[1] + r2[2])[-400:])))
+    ja, jb = os.path.join(de, "index.html"), os.path.join(df, "index.html")     # COMPAT-3: or a difference of jsid-expect.txt
+    same = r1[0] == 0 and r2[0] == 0 and (open(ja, "rb").read() == open(jb, "rb").read() or bool(jsid_diff.reason("webhtml/BEBasic", "dev", ja, jb)))
+    res.append((same, "%s elm-entry: .elm without --output gives Elm's index.html byte for byte (or as jsid-expect.txt lists)%s" % ("ok  " if same else "FAIL", "" if same else (r2[1] + r2[2])[-400:])))
     # --output=X.wasm alone implies --target=wasm (a page program: a WASI command is built)
     d = project(os.path.join(work, "wasmout"), "fic", True)
     rc, out, err = sh([elm, "make", "src/BEBasic.fic", "--output=b.wasm"], d, env)

@@ -14,6 +14,9 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
   const doc = rootNode.ownerDocument;
   const dec = new TextDecoder("utf-8", { ignoreBOM: true }), enc = new TextEncoder();
   let root = rootNode;
+  const own = ficDomMend();                                      // COMPAT-3: the program's own children (fic_wasm_dom_mend.js)
+  own.ownTree(root);
+  own.setRoot(root);
   let host = null;                                               // { decode(id, event), send(ticket, chains, sync), drop(ticket), release(id), files(v) }
   const rootEventNode = {};                                      // Elm's sendToApp: no tagger
   const release = (cell) => { const id = cell.id; cell.id = 0; if (id && host) host.release(id); };
@@ -108,6 +111,7 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
     if (divert && v.tag == "a") domNode.addEventListener("click", divert(domNode));      // DOM-d: as _VirtualDom_render
     applyFacts(domNode, eventNode, v.facts);
     for (const kid of v.kids) domNode.appendChild(render(kid, eventNode));
+    own.own(domNode);
     return domNode;
   };
   const applyFacts = (domNode, eventNode, facts) => {
@@ -115,10 +119,19 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
       switch (f.kind) {
         case 0: applyEvent(domNode, eventNode, f.key, f.h, f.id); break;
         case 1: domNode.style[f.key] = f.v; break;
-        case 2: ((f.key !== "value" && f.key !== "checked") || domNode[f.key] !== f.v) && (domNode[f.key] = f.v); break;
-        case 3: f.v !== undefined ? domNode.setAttribute(f.key, f.v) : domNode.removeAttribute(f.key); break;
-        default: f.v !== undefined ? domNode.setAttributeNS(f.ns, f.key, f.v) : domNode.removeAttributeNS(f.ns, f.key); break;
+        case 2: ((f.key !== "value" && f.key !== "checked") || domNode[f.key] !== f.v) && setProp(domNode, f.key, f.v); break;
+        case 3: if (f.v === undefined) domNode.removeAttribute(f.key); else try { domNode.setAttribute(f.key, f.v); } catch (e) {} break;
+        default: if (f.v === undefined) domNode.removeAttributeNS(f.ns, f.key); else try { domNode.setAttributeNS(f.ns, f.key, f.v); } catch (e) {} break;
       }
+    }
+  };
+  // COMPAT-3 (#2032 #2060 #2144 #2245, as Ficus.JsDomPatch for JavaScript): a property the DOM refuses (className of an SVG element,
+  // type of a textarea) is set as its attribute; an attribute name it refuses ("", "a b") is skipped (above). Elm throws.
+  const setProp = (domNode, key, v) => {
+    try { domNode[key] = v; }
+    catch (e) {
+      const name = key === "className" ? "class" : key === "htmlFor" ? "for" : key;
+      try { v === null || v === undefined ? domNode.removeAttribute(name) : domNode.setAttribute(name, v); } catch (e2) {}
     }
   };
   // _VirtualDom_applyEvents for one key; h: the Handler's constructor, 255 removed; id: the handler's id
@@ -245,13 +258,30 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
   };
 
   // ---- patches (_VirtualDom_addDomNodes by paths, _VirtualDom_applyPatchesHelp, applyPatch, applyPatchReorder)
-  const nodeAt = (path) => { let d = root; for (const j of path) d = d.childNodes[j]; return d; };
+  const nodeAt = (path) => { let d = root; for (const j of path) d = own.child(d, j); return d; };     // COMPAT-3: own children
   // the patch's eventNode, as _VirtualDom_addDomNodesHelp threads it: the program's, or the innermost tagger's DOM reference
   const eventNodeOf = (p) => {
     if (p.edepth === 0) return rootEventNode;
     let d = root;
-    for (let j = 0; j < p.edepth - 1; j++) d = d.childNodes[p.path[j]];
+    for (let j = 0; j < p.edepth - 1; j++) d = own.child(d, p.path[j]);
     return d.elm_event_node_ref;
+  };
+  // COMPAT-3: each node on a patch's way (and the node itself for a patch of its children) gets its own children back, once a frame
+  const mendWay = (p, done) => {
+    const last = p.$ === 5 || p.$ === 6 || p.$ === 8 ? p.path.length : p.path.length - 1;
+    let d = root;
+    for (let q = 0; d && q <= last; q++) {
+      if (!done.has(d)) { done.add(d); own.mend(d); }
+      if (q < p.path.length) d = own.child(d, p.path[q]);
+    }
+  };
+  const mendAll = (patches, done) => {
+    for (const p of patches) {
+      if (p.$ === 3) { mendAll(p.data, done); continue; }
+      mendWay(p, done);
+      if (p.$ === 8) mendAll(p.data.patches, done);
+      else if (p.$ === 7 && p.data) mendAll(p.data.patches, done);
+    }
   };
   const locate = (patches) => {
     for (const p of patches) {
@@ -285,19 +315,20 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
         return domNode;
       case 5: {
         const data = patch.data;
-        for (let i = 0; i < data.diff; i++) domNode.removeChild(domNode.childNodes[data.length]);
+        for (let i = 0; i < data.diff; i++) { const n = own.child(domNode, data.length); domNode.removeChild(n); own.detach(n); }
         return domNode;
       }
       case 6: {
         const data = patch.data, theEnd = domNode.childNodes[data.length];
-        for (const kid of data.kids) domNode.insertBefore(render(kid, patch.eventNode), theEnd);
+        let at = data.length;
+        for (const kid of data.kids) { const n = render(kid, patch.eventNode); domNode.insertBefore(n, theEnd); own.insertAt(domNode, n, at++); }
         return domNode;
       }
       case 7: {
         const data = patch.data;
-        if (!data) { domNode.parentNode.removeChild(domNode); return domNode; }
+        if (!data) { domNode.parentNode.removeChild(domNode); own.detach(domNode); return domNode; }
         const entry = data.entry;
-        if (typeof entry.index !== "undefined") domNode.parentNode.removeChild(domNode);
+        if (typeof entry.index !== "undefined") { domNode.parentNode.removeChild(domNode); own.detach(domNode); }
         entry.data = applyPatchesHelp(domNode, data.patches);
         return domNode;
       }
@@ -308,7 +339,7 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
   const applyPatchRedraw = (domNode, vNode, eventNode) => {
     const parentNode = domNode.parentNode, newNode = render(vNode, eventNode);
     if (!newNode.elm_event_node_ref) newNode.elm_event_node_ref = domNode.elm_event_node_ref;
-    if (parentNode && newNode !== domNode) parentNode.replaceChild(newNode, domNode);
+    if (parentNode && newNode !== domNode) { parentNode.replaceChild(newNode, domNode); own.replace(domNode, newNode); }
     return newNode;
   };
   const applyPatchReorder = (domNode, patch) => {
@@ -318,7 +349,9 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
       frag = doc.createDocumentFragment();
       for (const insert of data.endInserts) {
         const entry = insert.entry;
-        frag.appendChild(entry.tag === 1 ? entry.data : render(entry.vnode, patch.eventNode));
+        const n = entry.tag === 1 ? entry.data : render(entry.vnode, patch.eventNode);
+        own.detach(n);
+        frag.appendChild(n);
       }
     }
     domNode = applyPatchesHelp(domNode, data.patches);
@@ -326,8 +359,9 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
       const entry = insert.entry;
       const node = entry.tag === 1 ? entry.data : render(entry.vnode, patch.eventNode);
       domNode.insertBefore(node, domNode.childNodes[insert.index]);
+      own.insertAt(domNode, node, insert.index);
     }
-    if (frag) domNode.appendChild(frag);
+    if (frag) { const ns = Array.from(frag.childNodes); domNode.appendChild(frag); for (const n of ns) own.insertAt(domNode, n, Infinity); }
     return domNode;
   };
 
@@ -343,6 +377,7 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
       }
       const patches = readPatches(r, entries);
       if (patches.length === 0) return;
+      mendAll(patches, new Set());                               // COMPAT-3: before any node is located, as Elm finds them all first
       locate(patches);
       root = applyPatchesHelp(root, patches);
     },

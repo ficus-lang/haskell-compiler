@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>bench</title></head>
+<body><div id="root"></div>
+<script>
+// COMPAT-3 bench: requestAnimationFrame without the 60 Hz wait (callbacks asked for during a frame run in the next one, as in a
+// browser), so the time measured is the program's work. The result goes to the bench server (bench.py).
+(function () {
+  let queue = [], armed = false, id = 0;
+  const ch = new MessageChannel();
+  ch.port1.onmessage = () => { armed = false; const run = queue; queue = []; const t = performance.now(); for (const f of run) f.fn(t); };
+  window.requestAnimationFrame = (fn) => { queue.push({ id: ++id, fn }); if (!armed) { armed = true; ch.port2.postMessage(0); } return id; };
+  window.cancelAnimationFrame = (k) => { queue = queue.filter((f) => f.id !== k); };
+})();
+const PARAMS = new URLSearchParams(location.search);
+function report(text) { fetch("/result", { method: "POST", body: text }); }
+window.onerror = (m) => report("error " + m);
+</script>
+<script src="PROGRAM.js"></script>
+<script type="module">
+const node = document.getElementById("root");
+let app, t0;
+if (PARAMS.get("kind") === "wasm") {
+  const { init } = await import("./PROGRAM.mjs");
+  const wasm = new Uint8Array(await (await fetch("./PROGRAM.wasm")).arrayBuffer());
+  t0 = performance.now();
+  app = await init({ node, wasm });
+} else {
+  t0 = performance.now();
+  app = window.Elm[PARAMS.get("module")].init({ node });
+}
+app.ports.done.subscribe((n) => report(String(performance.now() - t0) + " " + n + " " + document.querySelectorAll("li, tr").length));
+</script>
+</body></html>

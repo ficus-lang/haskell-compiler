@@ -49,7 +49,7 @@ run progArgs path (Flags debug cc) =
                   Just root -> removeQuietly (R.toAbsolutePath root (R.Relative (Native.cPathFor exe)))
                   Nothing -> return ()
       code <- flip E.finally cleanup $
-        do  toStderr (Make.run [path] (Make.Flags debug False (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing))
+        do  toStderr (Make.run [path] (Make.Flags debug False (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing))
             Proc.withCreateProcess ((Proc.proc exe progArgs) { Proc.delegate_ctlc = True })
               (\_ _ _ p -> Proc.waitForProcess p)
       case code of

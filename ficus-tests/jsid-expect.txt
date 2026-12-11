@@ -1,5 +1,5 @@
 # The programs whose JavaScript differs from Elm 0.19.3's on purpose (jsid.sh, jsc/identity.sh, the elmdiff summary, the
-# webhttp and compat steps; see jsid_diff.py, which also checks that nothing else differs). PROGRAM MODE REASON; PROGRAM and MODE are shell patterns.
+# webhttp, webfile, webhtml and compat steps; see jsid_diff.py, which also checks that nothing else differs). PROGRAM MODE REASON; PROGRAM and MODE are shell patterns.
 #
 # COMPAT-2 (#1813 #2268 #2017 #2221): Elm's tail call loop lets a closure see the variables of a later iteration. A loop that
 # makes such a closure runs each iteration in a function of its own.
@@ -9,7 +9,7 @@ apps/compiler-master/src/API/Main.elm             *  tail loops with closures (c
 apps/compiler-master/src/Terminal/Main.elm        *  tail loops with closures (the same modules, and Terminal.Chomp)
 apps/elm-compiler-in-elm-main/src/Test/Main.elm   *  tail loops with closures (canonicalize, nitpick, optimize, elm/http, elm-pretty-printer)
 # COMPAT-2 (#2149): a Browser.application hands a clicked target="_self" link to onUrlRequest.
-apps/elm-spa-example-master/src/Main.elm          *  Browser.application: the _self test in _Browser_application
+apps/elm-spa-example-master/src/Main.elm          *  Browser.application: the _self test in _Browser_application; COMPAT-3 setter guards
 # The programs of the webhttp and compat steps (post-18).
 webhttp/HGet                *  tail loop with a closure: Http.updateReqs (elm/http)
 compat/wrapapp              *  Browser.application: the _self test in _Browser_application
@@ -19,3 +19,14 @@ compat/elmui-table          *  tail loop with a closure: Internal.Model.gatherAt
 compat/elm-ui-form          *  tail loop with a closure: Internal.Model.gatherAttrRecursive (elm-ui)
 compat/markdown-elmui       *  tail loops with closures: Markdown.Block.foldl, gatherAttrRecursive; '<!--' escaped in the page (issue 2039)
 compat/markdown-simplehtml  *  tail loop with a closure: Markdown.Block.foldl; '<!--' escaped in the page (issue 2039)
+# COMPAT-3 (#2032 #2060 #2144 #2245): a program that sets properties or attributes (Html.Attributes, Svg.Attributes, VirtualDom)
+# gets elm/virtual-dom's kernel with setter guards (Ficus.JsDomPatch): a property the DOM refuses is set as its attribute, an
+# attribute name it refuses is skipped. Programs listed above for other reasons may have these differences too. The recovery
+# from DOM changes made outside the program is off for JavaScript unless `ficus make --dom-recover=on` (none of these use it).
+compat/static               *  COMPAT-3 setter guards
+compat/wrapsandbox          *  COMPAT-3 setter guards
+compat/wrapelement          *  COMPAT-3 setter guards
+compat/visualization-pie    *  COMPAT-3 setter guards
+compat/visualization-bar    *  COMPAT-3 setter guards
+webfile/FMeta               *  COMPAT-3 setter guards
+webhtml/BEBasic             *  COMPAT-3 setter guards (Elm's index.html)

@@ -270,6 +270,7 @@ executable ficus
         Ficus.ResolveTrace
         Ficus.JsOverlay
         Ficus.JsPorts
+        Ficus.JsDomPatch
         Ficus.JsLinkPatch
         Ficus.JsTailClosure
         Ficus.Ports

@@ -39,6 +39,7 @@ runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
 runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx     # R4a: the GUI host's native reactor (no program's C reads them)
 runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # GUI-R5: the shim's transports
+runtime/fic_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3     # COMPAT-3: the DOM layer (guards, outside changes)
 runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # the reactor's shim and DOM glue (WASM-yield)
 runtime/fic_lazy.js : lazy1 @jsrt     # LAZY-1b: the JavaScript cells
 runtime/*.js : @jsrt
@@ -52,6 +53,8 @@ core-packages/elm-explorations/linear-algebra/** : corepkg-la
 terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0
 
 # the compiler: JavaScript code generation only, else everything
+# COMPAT-3: elm/virtual-dom's kernel as linked (browser programs' JavaScript)
+compiler/src/Ficus/JsDomPatch.hs : @js compat3 webhtml webhttp webfile compat guiapp
 compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Ficus/Js*.hs : @js
 # GATES-speed3: the C back end (Ficus/Mono) only generates or checks C; elmdiff, types and suite (the front end against Elm) are taken
 # only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem
@@ -89,7 +92,7 @@ ficus-tests/dom/** : dom webhtml guir5
 ficus-tests/guir5/** : guir5
 ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
-ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5
+ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5 compat2 compat3
 ficus-tests/webhtml/** : webhtml
 terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
 terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
@@ -128,6 +131,7 @@ ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/inlineq/** : inlineq     # INLINE-q
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
+ficus-tests/compat3/** : compat3     # COMPAT-3
 ficus-tests/tyext/** : tyext     # FIX-tyext
 ficus-tests/k4/** : k4     # PERF-K4
 ficus-tests/tcc/** : tcc     # ANN-tcc

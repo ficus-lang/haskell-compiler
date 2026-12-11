@@ -1,0 +1,318 @@
+{-# OPTIONS_GHC -Wall #-}
+{-# LANGUAGE OverloadedStrings #-}
+module Ficus.JsDomPatch
+  ( patchDom
+  , recoverJs
+  , recoverWasm
+  )
+  where
+
+
+-- Ficus (COMPAT-3): changes to elm/virtual-dom's kernel (Elm/Kernel/VirtualDom.js, versions 1.0.0 to 1.0.6), made when the
+-- program is linked and only for a program that needs them: every other program's JavaScript stays Elm's byte for byte. A kernel
+-- whose text is not the expected one stays Elm's too (all the edits of a change, or none).
+--
+-- Setter guards (#2032 #2060 #2144 #2245), for a program that reaches a property or attribute (VirtualDom.property, attribute,
+-- attributeNS, Html.Attributes, Svg.Attributes): a property that the DOM refuses (className of an SVG element, type of a
+-- textarea: getters only) is set as its attribute instead (class, for, else its own name), and an attribute name that the DOM
+-- refuses ("", "a b") is skipped. Elm throws there, and the program stops; where Elm does not throw nothing changes.
+-- The same guards are in the WebAssembly DOM layer (runtime/fic_wasm_dom.js, applyFacts).
+--
+-- Outside changes, for a browser program (Browser.sandbox, element, document, application): browser extensions change the DOM
+-- that Elm patches (a translator puts <font> elements in the place of text nodes, a password manager adds its own elements to a
+-- form, others remove, move or wrap elements), and Elm, which finds a patch's node by child positions, throws or patches the
+-- wrong node. Here every node that the kernel renders or virtualizes is marked as the program's own (a WeakSet), and before the
+-- patches are placed (_VirtualDom_addDomNodesHelp) each node on their way must have the children its old virtual node rendered:
+-- own nodes, each of its virtual node's kind (text, or an element of its tag), as many as there are (the program's root may have
+-- foreign ones after them: extensions add theirs to document.body). Else that node's children are rendered again from the old
+-- virtual node (foreign ones go) and the patches are placed there. Elm's patching is unchanged: only a node that fails the test
+-- is touched. The WebAssembly DOM layer has the same rule (runtime/fic_wasm_dom_mend.js), with its own record of the children.
+-- The kernel's field and enum numbers that the new code needs are learned from its text (anchors).
+--
+-- The recovery has a switch, `ficus make --dom-recover=on|off` (FICUS_DOM_RECOVER=1 or 0): off by default for JavaScript, on
+-- for WebAssembly. Measured in Chrome (ficus-tests/compat3/bench, a 1,000-row table updated 1,000 times and a keyed list of
+-- 1,000 reordered 1,000 times, against ficus 47a468e6): +27% and +34% on JavaScript, +9% on WebAssembly. The setter guards
+-- have no switch (no measurable cost).
+
+
+import qualified Data.ByteString as BS
+import qualified Data.Map as Map
+import qualified Data.Set as Set
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
+
+import qualified AST.Optimized as Opt
+import qualified AST.Prim.Module as Module
+import qualified AST.Prim.Name as N
+import qualified Elm.Kernel as K
+import qualified Elm.ModuleName as ModuleName
+import qualified Elm.Package as Pkg
+import qualified Ficus.Reach as Reach
+
+
+
+-- PATCH
+
+
+patchDom :: Map.Map Opt.Global Opt.Node -> [ModuleName.Canonical] -> Map.Map Opt.Global Opt.Node
+patchDom graph mains
+  | not (guards || recover) = graph
+  | otherwise = Map.mapWithKey patchNode graph
+  where
+    reach = Set.toList (Reach.reachable graph [ Opt.Global home N.main | home <- mains ])
+    guards = any setsFacts reach
+    recover = recoverJs && any isBrowserProgram reach
+
+    patchNode global node =
+      case node of
+        Opt.Kernel chunks deps | isVirtualDom global ->
+          let
+            step ok change cs = if ok then maybe cs id (change cs) else cs
+          in
+          Opt.Kernel (step recover recoverChunks (step guards guardChunks chunks)) deps
+        _ -> node
+
+
+-- the switch (Make sets FICUS_DOM_RECOVER from --dom-recover before anything is generated)
+{-# NOINLINE domRecover #-}
+domRecover :: Maybe String
+domRecover = unsafePerformIO (lookupEnv "FICUS_DOM_RECOVER")
+
+
+recoverJs :: Bool
+recoverJs = domRecover == Just "1"
+
+
+recoverWasm :: Bool
+recoverWasm = domRecover /= Just "0"
+
+
+-- the programs that patch the DOM (elm/browser's Browser.sandbox, element, document, application)
+isBrowserProgram :: Opt.Global -> Bool
+isBrowserProgram (Opt.Global (ModuleName.Canonical p h) n) =
+  Pkg.toChars p == "elm/browser" && Module.toChars h == "Browser"
+    && N.toChars n `elem` ["sandbox", "element", "document", "application"]
+
+
+-- a global that hands a property or an attribute to the kernel
+setsFacts :: Opt.Global -> Bool
+setsFacts (Opt.Global (ModuleName.Canonical p h) n) =
+  case (Pkg.toChars p, Module.toChars h) of
+    ("elm/virtual-dom", "VirtualDom") -> N.toChars n `elem` ["property", "attribute", "attributeNS"]
+    ("elm/html", "Html.Attributes") -> True
+    ("elm/svg", "Svg.Attributes") -> True
+    _ -> False
+
+
+isVirtualDom :: Opt.Global -> Bool
+isVirtualDom (Opt.Global (ModuleName.Canonical p h) _) =
+  p == Pkg.kernel && Module.toChars h `elem` ["VirtualDom", "Elm.Kernel.VirtualDom"]
+
+
+
+-- CHUNKS
+
+
+edits :: [(BS.ByteString, BS.ByteString)] -> [K.Chunk] -> Maybe [K.Chunk]
+edits pairs chunks =
+  foldl (\acc (old, new) -> acc >>= replaceOnce old new) (Just chunks) pairs
+
+
+-- the one JS chunk that holds `old` (once in the whole kernel) gets `new` in its place
+replaceOnce :: BS.ByteString -> BS.ByteString -> [K.Chunk] -> Maybe [K.Chunk]
+replaceOnce old new chunks =
+  if sum (map count chunks) /= 1 then Nothing else Just (map edit chunks)
+  where
+    count chunk =
+      case chunk of
+        K.JS js -> occurrences js
+        _ -> 0
+
+    occurrences :: BS.ByteString -> Int
+    occurrences js =
+      case BS.breakSubstring old js of
+        (_, back) | BS.null back -> 0
+                  | otherwise -> 1 + occurrences (BS.drop (BS.length old) back)
+
+    edit chunk =
+      case chunk of
+        K.JS js | occurrences js == 1 ->
+          let (front, back) = BS.breakSubstring old js in K.JS (front <> new <> BS.drop (BS.length old) back)
+        _ -> chunk
+
+
+
+-- SETTER GUARDS
+
+
+guardChunks :: [K.Chunk] -> Maybe [K.Chunk]
+guardChunks chunks =
+  do  edited <- edits guardEdits chunks
+      Just (edited ++ [K.JS guardFunctions])
+
+
+guardEdits :: [(BS.ByteString, BS.ByteString)]
+guardEdits =
+  [ -- _VirtualDom_applyFacts: a property
+    ( "&& (domNode[key] = value);"
+    , "&& _VirtualDom_ficProp(domNode, key, value);"
+    )
+  , -- _VirtualDom_applyAttrs
+    ( "? domNode.setAttribute(key, value)"
+    , "? _VirtualDom_ficAttr(domNode, key, value)"
+    )
+  , -- _VirtualDom_applyAttrsNS
+    ( "? domNode.setAttributeNS(namespace, key, value)"
+    , "? _VirtualDom_ficAttrNS(domNode, namespace, key, value)"
+    )
+  ]
+
+
+guardFunctions :: BS.ByteString
+guardFunctions =
+  "\n\n\n// Ficus (COMPAT-3): a property the DOM refuses is set as its attribute, an attribute name it refuses is skipped\n\
+  \\n\
+  \function _VirtualDom_ficProp(domNode, key, value)\n\
+  \{\n\
+  \\ttry { domNode[key] = value; }\n\
+  \\tcatch (e)\n\
+  \\t{\n\
+  \\t\tvar name = key === 'className' ? 'class' : key === 'htmlFor' ? 'for' : key;\n\
+  \\t\ttry { value === null || value === undefined ? domNode.removeAttribute(name) : domNode.setAttribute(name, value); } catch (e2) {}\n\
+  \\t}\n\
+  \}\n\
+  \\n\
+  \function _VirtualDom_ficAttr(domNode, key, value)\n\
+  \{\n\
+  \\ttry { domNode.setAttribute(key, value); } catch (e) {}\n\
+  \}\n\
+  \\n\
+  \function _VirtualDom_ficAttrNS(domNode, namespace, key, value)\n\
+  \{\n\
+  \\ttry { domNode.setAttributeNS(namespace, key, value); } catch (e) {}\n\
+  \}\n"
+-- RECOVERY (outside DOM changes)
+
+
+-- the kernel's fields and enums that the recovery code names, learned from the text around them in _VirtualDom_render and
+-- _VirtualDom_addDomNodesHelp (a kernel numbers them by first use): (name, text before, text after); every match must agree
+anchors :: [(BS.ByteString, BS.ByteString, BS.ByteString)]
+anchors =
+  [ ("2_THUNK", "\tif (tag === ", ")\n\t{\n\t\treturn _VirtualDom_render(vNode.")
+  , ("2_TEXT", "\tif (tag === ", ")\n\t{\n\t\treturn _VirtualDom_doc.createTextNode(vNode.")
+  , ("2_CUSTOM", "\tif (tag === ", ")\n\t{\n\t\tvar domNode = vNode.")
+  , ("2_TAGGER", "while (subNode.$ === ", ")")
+  , ("2_NODE", "_VirtualDom_render(tag === ", " ? kids[i]")
+  , ("node", "var subNode = vNode.", ";")
+  , ("tag", "_VirtualDom_doc.createElement(vNode.", ")")
+  , ("kids", "for (var kids = vNode.", ", i = 0;")
+  ]
+
+
+learn :: [K.Chunk] -> Maybe (Map.Map BS.ByteString K.Chunk)
+learn chunks =
+  Map.fromList <$> mapM one anchors
+  where
+    windows = zip3 chunks (drop 1 chunks) (drop 2 chunks)
+    one (name, before, after) =
+      case [ hole | (K.JS a, hole, K.JS b) <- windows, BS.isSuffixOf before a, BS.isPrefixOf after b, isHole hole ] of
+        hole : rest | all (same hole) rest -> Just (name, hole)
+        _ -> Nothing
+    isHole c = case c of { K.JsField _ -> True; K.JsEnum _ -> True; _ -> False }
+    same x y = case (x, y) of { (K.JsField a, K.JsField b) -> a == b; (K.JsEnum a, K.JsEnum b) -> a == b; _ -> False }
+
+
+-- kernel text with __name placeholders -> chunks (Nothing: a name the table lacks)
+instantiate :: Map.Map BS.ByteString K.Chunk -> BS.ByteString -> Maybe [K.Chunk]
+instantiate table = go
+  where
+    go text =
+      case BS.breakSubstring "__" text of
+        (front, back) | BS.null back -> Just [K.JS front]
+                      | otherwise ->
+                          let (name, rest) = BS.span isNameByte (BS.drop 2 back) in
+                          do  hole <- Map.lookup name table
+                              more <- go rest
+                              Just (K.JS front : hole : more)
+    isNameByte w = (w >= 0x30 && w <= 0x39) || (w >= 0x41 && w <= 0x5A) || (w >= 0x61 && w <= 0x7A) || w == 0x5F
+
+
+recoverChunks :: [K.Chunk] -> Maybe [K.Chunk]
+recoverChunks chunks =
+  do  table <- learn chunks
+      edited <- edits recoverEdits chunks
+      functions <- instantiate table recoverFunctions
+      Just (edited ++ functions)
+
+
+recoverEdits :: [(BS.ByteString, BS.ByteString)]
+recoverEdits =
+  [ -- every rendered node is the program's own
+    ( "function _VirtualDom_render(vNode, eventNode)"
+    , "function _VirtualDom_render(vNode, eventNode)\n{\n\tvar domNode = _VirtualDom_ficRender(vNode, eventNode);\n\t_VirtualDom_ficOwn.add(domNode);\n\treturn domNode;\n}\n\nfunction _VirtualDom_ficRender(vNode, eventNode)"
+    )
+  , -- so is every virtualized one (the program's node at the start, document.body)
+    ( "function _VirtualDom_virtualize(node)"
+    , "function _VirtualDom_virtualize(node)\n{\n\t_VirtualDom_ficOwn.add(node);\n\treturn _VirtualDom_ficVirtualize(node);\n}\n\nfunction _VirtualDom_ficVirtualize(node)"
+    )
+  , -- _VirtualDom_addDomNodesHelp: the children of a node on the patches' way, before their positions are used
+    ( "var childNodes = domNode.childNodes;"
+    , "_VirtualDom_ficKids(domNode, vNode, eventNode);\n\tvar childNodes = domNode.childNodes;"
+    )
+  , -- _VirtualDom_applyPatches: the root
+    ( "_VirtualDom_addDomNodes(rootDomNode, oldVirtualNode, patches, eventNode);"
+    , "_VirtualDom_ficTop = rootDomNode;\n\t_VirtualDom_addDomNodes(rootDomNode, oldVirtualNode, patches, eventNode);"
+    )
+  ]
+
+
+recoverFunctions :: BS.ByteString
+recoverFunctions =
+  "\n\n\n// Ficus (COMPAT-3): DOM changes made outside the program (browser extensions) are undone where the patches go\n\
+  \\n\
+  \var _VirtualDom_ficOwn = new WeakSet();\n\
+  \var _VirtualDom_ficTop;\n\
+  \\n\
+  \function _VirtualDom_ficSame(domNode, vNode)\n\
+  \{\n\
+  \\tif (!domNode || !_VirtualDom_ficOwn.has(domNode))\n\
+  \\t{\n\
+  \\t\treturn false;\n\
+  \\t}\n\
+  \\twhile (vNode && (vNode.$ === __2_TAGGER || vNode.$ === __2_THUNK))\n\
+  \\t{\n\
+  \\t\tvNode = vNode.__node;\n\
+  \\t}\n\
+  \\treturn !vNode || (vNode.$ === __2_TEXT\n\
+  \\t\t? domNode.nodeType !== 1\n\
+  \\t\t: domNode.nodeType === 1 && (vNode.$ === __2_CUSTOM || domNode.nodeName.toLowerCase() === vNode.__tag.toLowerCase()));\n\
+  \}\n\
+  \\n\
+  \function _VirtualDom_ficKids(domNode, vNode, eventNode)\n\
+  \{\n\
+  \\tvar vKids = vNode.__kids;\n\
+  \\tvar keyed = vNode.$ !== __2_NODE;\n\
+  \\tvar childNodes = domNode.childNodes;\n\
+  \\tvar top = domNode === _VirtualDom_ficTop;\n\
+  \\tvar same = top ? childNodes.length >= vKids.length : childNodes.length === vKids.length;\n\
+  \\tfor (var j = 0; same && j < vKids.length; j++)\n\
+  \\t{\n\
+  \\t\tsame = _VirtualDom_ficSame(childNodes[j], keyed ? vKids[j].b : vKids[j]);\n\
+  \\t}\n\
+  \\tif (same)\n\
+  \\t{\n\
+  \\t\treturn;\n\
+  \\t}\n\
+  \\tfor (var j = childNodes.length; j--; )\n\
+  \\t{\n\
+  \\t\tif (!top || j < vKids.length || _VirtualDom_ficOwn.has(childNodes[j]))\n\
+  \\t\t{\n\
+  \\t\t\tdomNode.removeChild(childNodes[j]);\n\
+  \\t\t}\n\
+  \\t}\n\
+  \\tvar end = domNode.firstChild;\n\
+  \\tfor (var j = 0; j < vKids.length; j++)\n\
+  \\t{\n\
+  \\t\tdomNode.insertBefore(_VirtualDom_render(keyed ? vKids[j].b : vKids[j], eventNode), end);\n\
+  \\t}\n\
+  \}\n"

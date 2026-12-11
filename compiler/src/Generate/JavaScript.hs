@@ -30,6 +30,7 @@ import qualified Generate.JavaScript.Expression as Expr
 import qualified Generate.JavaScript.Functions as Functions
 import qualified Generate.JavaScript.Name as JsName
 import qualified Generate.Mode as Mode
+import qualified Ficus.JsDomPatch as JsDomPatch
 import qualified Ficus.JsLinkPatch as JsLinkPatch
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Ports as Ports
@@ -50,7 +51,8 @@ generate :: Mode.Mode -> Opt.GlobalGraph -> Mains -> B.Builder
 generate givenMode (Opt.GlobalGraph givenGraph _) mains =
   let
     -- Ficus COMPAT-2 (#2149): `target="_self"` links of a Browser.application go to onUrlRequest
-    graph = JsLinkPatch.selfLinks givenGraph (Map.keys mains)
+    -- Ficus COMPAT-3: elm/virtual-dom's kernel survives setters the DOM refuses (#2032 #2060 #2144 #2245)
+    graph = JsDomPatch.patchDom (JsLinkPatch.selfLinks givenGraph (Map.keys mains)) (Map.keys mains)
     mode = if usesLazy graph then Mode.withTailLocals givenMode else givenMode
     state = Map.foldrWithKey (addMain mode graph) emptyState mains
     -- Ficus COMPAT-2 (#2357): several programs in one file: each has the ports its own main reaches
