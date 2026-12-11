@@ -66,7 +66,9 @@ int fic_io_exit(int64_t code) {
 
 static int fic_io_argc;
 static char **fic_io_argv;
+#ifndef _WIN32                                   /* Windows: <stdlib.h> declares it (a macro there) */
 extern char **environ;
+#endif
 
 static FIC_UNUSED void fic_io_args(int argc, char **argv) {
 #ifdef _WIN32
