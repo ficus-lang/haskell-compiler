@@ -5,9 +5,15 @@
  * THUNK to FORCING by a CAS, so one forcer calls the thunk; the value it stores is marked shared (the cell holds it for every domain;
  * a shared object never points to a local one), and the state becomes VALUE by a release store, which a reader's acquire load of the
  * state pairs with before it reads the slot. A forcer that finds FORCING: if it is the thread that forces (the thunk needs its own
- * value) the reentrancy crash, as in ST mode; otherwise it waits for VALUE (with FIC_WORKERS=0 there is no other forcing thread;
- * T1c-3 parks the waiting domain instead of yielding). `spare` holds the forcing thread's number while the state is FORCING. */
-#include <sched.h>
+ * value) the reentrancy crash, as in ST mode; otherwise it waits for VALUE (T1c-3: parked on a condition variable, below). `spare` holds the forcing thread's number while the state is FORCING. */
+#include <pthread.h>
+/* T1c-3: a thread that finds FORCING sets PARKED (FORCING with a waiter) and sleeps on one condition variable (forces of a shared cell by
+   two threads at once are rare); the forcer's exchange to VALUE sees PARKED and wakes them all. The waiter holds the mutex from its look
+   at the state to its wait, so the broadcast cannot come between. A wait parks the worker thread, so every domain of that worker waits:
+   pure code is never suspended in the middle (no continuations). */
+#define FIC_MT_LAZY_PARKED 7u
+static pthread_mutex_t fic_mt_lazy_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t fic_mt_lazy_cv = PTHREAD_COND_INITIALIZER;
 static uint32_t fic_mt_lazy_threads;
 static FIC_TLS uint32_t fic_mt_lazy_me;
 static uint32_t fic_mt_lazy_thread(void) {
@@ -47,15 +53,28 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
       if (isref) fic_mt_share(v.p);              /* the cell's value is every domain's */
 #endif
       z->slot = v; z->h.nptr = isref ? 1 : 0;
-      __atomic_store_n(&z->state, (uint32_t)FIC_LAZY_VALUE, __ATOMIC_RELEASE);
+      if (__atomic_exchange_n(&z->state, (uint32_t)FIC_LAZY_VALUE, __ATOMIC_ACQ_REL) == FIC_MT_LAZY_PARKED) {
+        pthread_mutex_lock(&fic_mt_lazy_mu); pthread_cond_broadcast(&fic_mt_lazy_cv); pthread_mutex_unlock(&fic_mt_lazy_mu);   /* T1c-3 */
+      }
       if (isref) FIC_RC_DUP(v.p);
       return v;
     }
     st = want;
   }
-  if (st == FIC_LAZY_FORCING) {
+  if (st == FIC_LAZY_FORCING || st == FIC_MT_LAZY_PARKED) {
     if (__atomic_load_n(&z->spare, __ATOMIC_RELAXED) == fic_mt_lazy_thread()) fic_lazy_crash();
-    while ((st = __atomic_load_n(&z->state, __ATOMIC_ACQUIRE)) == FIC_LAZY_FORCING) sched_yield();
+    pthread_mutex_lock(&fic_mt_lazy_mu);                             /* T1c-3: park until the forcer's broadcast */
+    for (;;) {
+      st = __atomic_load_n(&z->state, __ATOMIC_ACQUIRE);
+      if (st == FIC_LAZY_FORCING) {
+        uint32_t want = FIC_LAZY_FORCING;
+        __atomic_compare_exchange_n(&z->state, &want, (uint32_t)FIC_MT_LAZY_PARKED, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+        continue;
+      }
+      if (st != FIC_MT_LAZY_PARKED) break;
+      pthread_cond_wait(&fic_mt_lazy_cv, &fic_mt_lazy_mu);
+    }
+    pthread_mutex_unlock(&fic_mt_lazy_mu);
   }
   if (st != FIC_LAZY_VALUE) fic_lazy_crash();
   v = z->slot;

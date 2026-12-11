@@ -1,0 +1,56 @@
+module T1c3Elm exposing (main)
+
+-- T1c-3: Elm processes and bindings inside worker domains. Domain A starts an Elm process (Process.spawn) that would log after 400 ms,
+-- sends its id to domain B, which kills it (E2's kill of a process of another thread: posted to A's thread); A kills a second child of
+-- its own at once (local), reads Time.now and sleeps (local bindings on a worker). Only the app logs, unless a killed child wakes.
+
+import Concurrent exposing (Exit(..), Mailbox, Pid)
+import Process
+import Task exposing (Task)
+import Time
+
+
+child : String -> Task Never ()
+child name =
+    Process.sleep 400 |> Task.map (\_ -> Debug.log (name ++ " woke (never)") ())
+
+
+killerB : Mailbox Process.Id -> Task Never Int
+killerB box =
+    Concurrent.receive box |> Task.andThen (\pid -> Process.kill pid) |> Task.map (\_ -> 2)
+
+
+domainA : Pid (Exit Never Int) Process.Id -> Task Never Bool
+domainA b =
+    Process.spawn (child "remote")
+        |> Task.andThen (\r -> Concurrent.send (Concurrent.address b) r)
+        |> Task.andThen (\_ -> Process.spawn (child "local"))
+        |> Task.andThen Process.kill
+        |> Task.andThen (\_ -> Time.now)
+        |> Task.andThen (\t -> Process.sleep 700 |> Task.map (\_ -> Time.posixToMillis t > 0))
+
+
+parent : Task Never ( Exit Never Int, Exit Never Bool )
+parent =
+    Concurrent.spawnWith killerB
+        |> Task.andThen (\b -> Concurrent.spawn (domainA b) |> Task.andThen (\a -> Concurrent.await b |> Task.andThen (\eb -> Concurrent.await a |> Task.map (\ea -> ( eb, ea )))))
+
+
+type Msg
+    = Got ( Exit Never Int, Exit Never Bool )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

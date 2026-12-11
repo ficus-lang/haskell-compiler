@@ -13,11 +13,14 @@
  * The records of fic_conc.h (process and channel) are shared from their birth: every domain that names a Pid or a Channel counts it.
  * Deliveries (the mail appended to the receiver's mailbox, its wake, the waiters' wakes at an end, the stop of a killed process) are the
  * receiver's work: they run "as" the receiver (FIC_MT_DOM_PUSH; the owner check of FIC_CHECK, fic_mt_owner.h). With FIC_WORKERS=0
- * (T1c-2) every domain runs on the loop thread; T1c-3 posts these to the receiver's worker. */
+ * (T1c-2) every domain runs on the loop thread; T1c-3 posts these to the receiver's thread (fic_mt_work.h, fic_mt_deliver.h). */
 
 /* the crossings of the program (FIC_STATS: printed at fic_conc_teardown): walks, nodes moved, nodes marked shared */
-static size_t fic_mt_conc_walks, fic_mt_conc_moved, fic_mt_conc_marked;
-static void fic_mt_conc_count(void) { fic_mt_conc_walks++; fic_mt_conc_moved += fic_x_moved; fic_mt_conc_marked += fic_x_marked; }
+static size_t fic_mt_conc_walks, fic_mt_conc_moved, fic_mt_conc_marked;   /* T1c-3: atomic (any thread walks) */
+static void fic_mt_conc_count(void) {
+  __atomic_add_fetch(&fic_mt_conc_walks, 1, __ATOMIC_RELAXED);
+  __atomic_add_fetch(&fic_mt_conc_moved, fic_x_moved, __ATOMIC_RELAXED); __atomic_add_fetch(&fic_mt_conc_marked, fic_x_marked, __ATOMIC_RELAXED);
+}
 static FIC_UNUSED void fic_mt_conc_stats(void) {
 #if defined(FIC_STATS)
   fprintf(stderr, "FIC_STATS crossings: walks %zu moved %zu marked %zu\n", fic_mt_conc_walks, fic_mt_conc_moved, fic_mt_conc_marked);
@@ -58,22 +61,33 @@ static void fic_mt_conc_born(fic_ref r) {
   r->rc |= FIC_SHARED;
   FIC_MT_CROSSED(r);
 }
-/* the end of c: its waiters woken in order, each in its own domain (the list's cells and the waiters are theirs) */
+/* T1c-3: a process that awaits c (p: its count, from: its thread), last in the list (c's thread) */
+static void fic_mt_waiter_add(fic_cproc *c, fic_ref p, uint32_t from) {
+  fic_mt_waiter *n = (fic_mt_waiter *)malloc(sizeof *n), **at = &c->waiters;
+  if (n == NULL) abort();
+  n->next = NULL; n->p = p; n->from = from;
+  while (*at != NULL) at = &(*at)->next;
+  *at = n;
+}
+/* the end of c (c's thread): its waiters woken in order, each by its own thread (T1c-3: posted when that is another one; T1c-2: in its
+   own domain). At the teardown (fic_conc_ending, one thread left) they are only let go */
 static void fic_mt_conc_wake_awaiters(fic_cproc *c) {
-  fic_ref l = c->awaiters;
-  c->awaiters = fic_none();
-  while (l != FIC_NONE) {
-    fic_sched_cell *cell = (fic_sched_cell *)l;
-    fic_ref next = cell->tail, w = cell->head;
-    FIC_MT_DOM_PUSH_OF(l);
-#ifdef FIC_RC
-    if (FIC_RC_READ(l) == 1) { cell->tail = fic_none(); cell->head = fic_none(); }   /* the cell's counts pass to next and w */
-    else { FIC_RC_DUP(next); FIC_RC_DUP(w); }
-    FIC_RC_DROP(l);
-#endif
-    if (!fic_conc_ending) { FIC_RC_DUP(c->exitv); fic_conc_wake(w, fic_w_p(c->exitv), 1); }
-    FIC_RC_DROP(w);
-    FIC_MT_DOM_POP();
-    l = next;
+  fic_mt_waiter *n = c->waiters;
+  c->waiters = NULL;
+  while (n != NULL) {
+    fic_mt_waiter *next = n->next;
+    if (fic_conc_ending) FIC_RC_DROP(n->p);
+    else if (n->from == fic_mt_self) {
+      FIC_MT_DOM_PUSH_OF(n->p);
+      FIC_RC_DUP(c->exitv); fic_conc_wake(n->p, fic_w_p(c->exitv), 1);
+      FIC_RC_DROP(n->p);
+      FIC_MT_DOM_POP();
+    } else {
+      fic_mt_item *it = fic_mt_item_new(FIC_MI_WAKE);
+      FIC_RC_DUP(c->exitv); it->w = fic_w_p(c->exitv); it->isref = 1; it->p = n->p;
+      fic_mt_post_to(n->from, it);
+    }
+    free(n);
+    n = next;
   }
 }

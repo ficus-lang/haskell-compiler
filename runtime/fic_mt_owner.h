@@ -12,7 +12,7 @@
  * that runs is a thread local stack: the scheduler pushes the domain of a process around its step and of a timer's process around its
  * work (Ficus.Mono.MtSched), and fic_conc.h pushes the receiving domain around a delivery (the work that T1c-3 posts to the receiver's
  * worker). Teardown runs as "any domain" (unchecked: on the loop thread, after every domain has stopped). fic_shutdown prints
- * `FIC_CHECK owner: checks N faults F`; F must be 0. The registry is one table under a short lock (FIC_WORKERS=0 runs one thread).
+ * `FIC_CHECK owner: checks N faults F`; F must be 0. The registry is one table under a short lock; the counters are atomic (T1c-3: workers).
  * -DFIC_MT_OWN_SELFTEST (with FIC_CHECK) leaves the deliveries in the sender's domain: the check must then find faults (t1c2/run.py). */
 #ifdef FIC_CHECK
 #define FIC_MT_DOM_ANY      0xFFFFFFFFu   /* unchecked: teardown, and objects made while it runs */
@@ -57,9 +57,9 @@ static uint32_t fic_mt_own_get(const void *o) {
 }
 static void fic_mt_own_check1(const fic_hdr *o, const char *what) {
   uint32_t d = fic_mt_own_get(o);
-  fic_mt_own_checks++;
+  __atomic_add_fetch(&fic_mt_own_checks, 1, __ATOMIC_RELAXED);      /* T1c-3: from every thread */
   if (d == FIC_MT_DOM_ANY || d == fic_mt_dom) return;
-  if (++fic_mt_own_faults <= 8)
+  if (__atomic_add_fetch(&fic_mt_own_faults, 1, __ATOMIC_RELAXED) <= 8)
     fprintf(stderr, "FIC_CHECK owner fault: %s of a local object (tag 0x%x, count %u) of domain %u in domain %u\n",
             what, (unsigned)o->tag, (unsigned)o->rc, (unsigned)d, (unsigned)fic_mt_dom);
 }

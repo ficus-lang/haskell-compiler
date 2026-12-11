@@ -121,7 +121,7 @@ generateFor native order rcMode program =
               schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
               -- IO-c: the poll wait of runtime/fic_loop.h (asynchronous extern tasks, the runner's stdin lines)
-              usesLoopRt = FfiLoop.usesLoop body     -- GUI-R4e: also every program with C FFI sources (fic_post, fic_ffi_watch)
+              usesLoopRt = FfiLoop.usesLoop body || (mt && usesConc)     -- GUI-R4e: also every program with C FFI sources (fic_post, fic_ffi_watch); T1c-3: every MT program (the workers post to the loop thread)
               schedText4 = if usesLoopRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Loop.patchSched schedText3) else schedText3
               schedText5 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText4) else schedText4
               -- DOM-d: the bindings of elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx), only in programs that use them
