@@ -1,3 +1,9 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
 # INTEG-4 (integ/dec10b from ficus 0d0c4686: feat/g1, fix/tyext): no intended C differences.
+# INTEG-7 (integ/dec11b from ficus e3629543: feat/win1 ca94ec89, test/jsfeat, bench/annjs): WIN-1 makes CRuntime.prelude emit runtime/fic_win.h
+# first. It is empty off Windows (all of it is under _WIN32), so Linux output is unchanged; but every generated C text now begins with
+# that header, so every C text differs from the merge base's. Run output stays byte identical (the programs' outputs are compared too).
+* --rc      WIN-1: the C text starts with fic_win.h (empty off Windows)
+* --no-rc   WIN-1: the C text starts with fic_win.h (empty off Windows)
+hello c     WIN-1: the C text starts with fic_win.h (empty off Windows)
