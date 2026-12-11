@@ -9,7 +9,7 @@ the smallest of 3 runs; outputs must agree). A ratio of 1.000 means T1c-1's meas
 load about 1, docs/notes/T1C-1.md) holds unchanged.
 Part B, programs that reach spawn (MT by reachability): the t1a cases T1aMany and T1aMailbox and ficus-tests/t1c2/src, MT (the default)
 against ST (FICUS_MT=0) of --elm: instructions and the median wall time of --runs alternating runs. Writes DIR/t1c2_bench.json."""
-import argparse, json, os, re, shutil, statistics, subprocess, sys, time
+import argparse, difflib, json, os, re, shutil, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -63,7 +63,7 @@ def main():
                 rc, msg = t1c1_bench.compile_c(elm, src, c, {"FICUS_MT": "1"}, a.elm_home)
                 if rc != 0 or not gcc(c, base + "_mt_" + tag, ccx): print("FAIL build %s %s: %s" % (name, tag, msg[-300:]), flush=True); return 1
                 cs[tag] = t1c1_bench.strip_stamp(open(c).read()).splitlines()
-            nd = sum(1 for x, y in zip(cs["ref"], cs["new"]) if x != y) + abs(len(cs["ref"]) - len(cs["new"]))
+            nd = sum(1 for l in difflib.unified_diff(cs["ref"], cs["new"], n=0, lineterm="") if l[:1] in "+-" and l[:3] not in ("+++", "---"))
             done[src] = nd
         ir, oref = instructions(base + "_mt_ref", argv, env)
         inew, onew = instructions(base + "_mt_new", argv, env)
