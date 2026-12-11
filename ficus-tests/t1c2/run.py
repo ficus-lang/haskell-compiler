@@ -8,6 +8,7 @@ text. Every case (the ten of ficus-tests/t1a and the cases of src/ here) is comp
     (gcc): the stdout and exit code of MT equal ST's (and t1a's expected file), FIC_STATS live 0 and the same `concurrent:` line and
     vec_copy/inplace counts as ST; the MT FIC_CHECK build prints `FIC_CHECK owner: checks N faults 0`; TSan reports nothing;
   - --no-rc: O2, MT = ST;
+  - when tcc is there, the MT C built by tcc (one thread, fic_mt_base.h's stand-ins for the atomics) = ST, live 0 under --rc;
   - seeds 1..10 (FIC_SCHED_SEED) on the O2 builds: MT = ST for every seed (the same scheduler, so the same order);
   - the owner check's own test (-DFIC_MT_OWN_SELFTEST: deliveries left in the sender's domain) must find faults in T1aMailbox;
   - the cases of src/ here: the JavaScript reference (node, effects2/ref/run.js) = the C output;
@@ -30,6 +31,7 @@ CRASH = {"T1aOwner": (1, "Concurrent.receive: the mailbox belongs to another pro
 RUNJS = os.path.join(TESTS_DIR, "effects2", "ref", "run.js")
 IDENTITY_DIRS = ["effects3", "e2review", "lazy1"]
 SEEDS = range(1, 11)
+TCC = shutil.which("tcc")      # T1c-2: tcc builds an MT program on one thread (fic_mt_base.h)
 
 
 def run(cmd, **kw):
@@ -127,6 +129,16 @@ def main():
                         mo_ = execute(res["MT"][0], {"FIC_SCHED_SEED": str(s)})
                         if so_[:2] != mo_[:2] or mo_[0] != 0: diffs.append(s)
                     report(not diffs, "%s %s: seeds %d..%d, MT = ST" % (n, flag, SEEDS[0], SEEDS[-1]), "seeds %s differ" % diffs)
+            if TCC and n not in CRASH:
+                exe = os.path.join(tmp, n + flag + ".tcc")
+                b = run([TCC, "-std=c99", "-DFIC_STATS", "-I", RT, cs["MT"], "-o", exe, "-lm", "-lpthread"])
+                st_exe = os.path.join(tmp, "%s%sO2.ST" % (n, flag))
+                if b.returncode != 0: report(False, "%s %s tcc builds the MT C" % (n, flag), b.stderr.decode()[-400:])
+                elif os.path.exists(st_exe):
+                    tc, to, te = execute(exe); sc, so, se = execute(st_exe)
+                    ok = tc == sc == 0 and to == so and (flag == "--no-rc" or stat(te, r"FIC_STATS: allocs \d+ live (\d+)") == "0")
+                    report(ok, "%s %s: the MT C built by tcc (one thread) = ST%s" % (n, flag, ", live 0" if flag == "--rc" else ""),
+                           "exit %d\n%s\n%s" % (tc, to[-400:], te[-400:]))
             if flag == "--rc" and not a.no_tsan and n not in CRASH:
                 exe = os.path.join(tmp, n + ".tsan")
                 ok, err = build(cs["MT"], exe, ["-O1", "-g", "-fsanitize=thread"])

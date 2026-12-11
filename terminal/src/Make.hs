@@ -473,12 +473,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                   case orderDump of
                                     Just "1" -> Task.io (hPutStrLn stderr ("FICUS_MANAGER_ORDER: " ++ show order))
                                     _ -> return ()
-                                  -- T1c-2: a program that reaches Concurrent.spawn is an MT program when it is native and its C compiler
-                                  -- has the atomics (gcc, clang); an executable made by tcc stays ST (MT for tcc is T1c-4)
-                                  tccExe <- case maybeExe of
-                                              Just _ | not wasm -> Task.io (fmap (\(prog, _, _) -> FP.takeFileName prog == "tcc") (Native.resolve ccFlag))
-                                              _ -> return False
-                                  case CGen.generateFor (not wasm && not (GuiApp.nativeBuild guiApp) && not tccExe) order rcMode program' of
+                                  -- T1c-2: a program that reaches Concurrent.spawn is an MT program when it is native (tcc builds it on one
+                                  -- thread: fic_mt_base.h); WASM and the GUI reactor stay ST (T1c-4)
+                                  case CGen.generateFor (not wasm && not (GuiApp.nativeBuild guiApp)) order rcMode program' of
                                     Left errs -> failWith errs
                                     -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
                                     -- GUI-R4e: asynchronous extern tasks are allowed there (the GUI host polls fic_post's wake fd); Console reads are not
