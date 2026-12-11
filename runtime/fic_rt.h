@@ -624,7 +624,7 @@ static int fic_shutdown(void) {
    `main` runs the program (`fic_main`) on a thread with a stack of FIC_STACK_MB megabytes (default 1024; address space only, the
    pages are used on demand), where POSIX threads are available; if the thread cannot be made, and on other systems, or with
    -DFIC_NO_BIG_STACK, the program runs on the stack of `main`. Counts stay non-atomic: there is still one thread that runs Ficus
-   code. (Windows: not done yet, `CreateThread` with a stack size is the same idea.) */
+   code. (Windows: the same idea, runtime/fic_win.h.) */
 #ifndef FIC_STACK_MB
 #  define FIC_STACK_MB 1024
 #endif
@@ -646,7 +646,7 @@ static int fic_run_main(int (*f)(void)) {
   if (pthread_join(thread, NULL) != 0) return 70;
   return fic_main_status;
 }
-#else
+#elif !defined(FIC_WIN_MAIN)                           /* WIN-1: on Windows fic_run_main is fic_win.h's */
 static int fic_run_main(int (*f)(void)) { return f(); }
 #endif
 

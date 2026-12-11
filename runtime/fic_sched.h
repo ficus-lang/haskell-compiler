@@ -665,7 +665,7 @@ static FIC_UNUSED void fic_sched_run(void) {
     else {
       double now = fic_loop_now();
       if (t.deadline > now) {
-#if defined(__unix__) || defined(__APPLE__)
+#if defined(__unix__) || defined(__APPLE__) || defined(_WIN32)
         struct timespec d;
         double w = t.deadline - now;               /* in (0, 2^31-1]: deadlines are finite (fic_timer_delay), so the casts are defined */
         long ns;
