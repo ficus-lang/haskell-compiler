@@ -70,7 +70,7 @@ def run_c(a, dst, name, mod):
     if p.returncode != 0:
         print("FAIL %s.c: compiler exit %d\n%s" % (name, p.returncode, (p.stdout + p.stderr).decode()[-400:])); return 1
     pre = "".join(open(os.path.join(HERE, "..", "runtime", f), encoding="utf-8").read()
-                  for f in ("fic_rt.h", "fic_base.h", "fic_string.h", "fic_num.h", "fic_format.h", "fic_debug.h"))
+                  for f in ("fic_win.h", "fic_rt.h", "fic_base.h", "fic_string.h", "fic_num.h", "fic_format.h", "fic_debug.h"))
     if not open(os.path.join(dst, "x.c"), encoding="utf-8").read().removeprefix("#define FIC_RC 1\n").startswith(pre):
         print("FAIL %s.c: the file does not start with the runtime/ files" % name); return 1
     want = open(os.path.join(HERE, "expected", name + ".out"), encoding="utf-8").read()
