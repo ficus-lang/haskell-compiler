@@ -17,7 +17,7 @@ ok   M1: the last holder takes a shared list apart (drop specialization), same t
 ok   M1: the receiving thread is the last holder (sender let go after the send): nothing live
 ok   M1: push, set, unique and append of an Array with one flagged holder: nothing live
 ok   M1: two holders take a shared cell apart at once, 2000 rounds: nothing live
-ok   S1: the Lazy cell is shared, not sticky, and its thunk stays local
+ok   S1: the Lazy cell is shared, not sticky, and so is its thunk
 ok   S1: the sweep after a force and a late global: nothing live
 ok   S2: uniqueness reads of a shared Vector from two threads: never unique
 ok   S3: the record is marked shared, the walk does not go below it

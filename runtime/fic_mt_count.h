@@ -11,7 +11,7 @@ static inline fic_ref fic_dup(fic_ref p) {
 #ifdef FIC_CHECK
   if ((int32_t)r >= 0 && r >= 0x7F000000u) { fprintf(stderr, "FIC_CHECK: reference count overflow\n"); abort(); }
 #endif
-  if ((int32_t)r >= 0) p->rc = r + 1;
+  if ((int32_t)r >= 0) { FIC_MT_OWN_CHECK(p, "dup"); p->rc = r + 1; }      /* T1c-2: FIC_CHECK's owner check (fic_mt_owner.h) */
   else fic_dup_flagged(p);
   return p;
 }
@@ -19,6 +19,7 @@ static inline fic_ref fic_dup(fic_ref p) {
 static inline void fic_drop(fic_ref p) {
   uint32_t r = FIC_RC_READ(p);
   FIC_STAT(fic_n_drop++);
+  if ((int32_t)r >= 0) FIC_MT_OWN_CHECK(p, "drop");
   if ((int32_t)r > 1) p->rc = r - 1;
   else if (r == 1) fic_free_slow(p);
   else fic_drop_flagged(p);
@@ -26,7 +27,7 @@ static inline void fic_drop(fic_ref p) {
 /* n more references to p at once (Array.repeat of a reference) */
 static inline void fic_rc_add(fic_ref p, uint32_t n) {
   uint32_t r = FIC_RC_READ(p);
-  if ((int32_t)r >= 0) p->rc = r + n;
+  if ((int32_t)r >= 0) { FIC_MT_OWN_CHECK(p, "dup"); p->rc = r + n; }
   else if ((r & FIC_STICKY) == 0) __atomic_fetch_add(&p->rc, n, __ATOMIC_RELAXED);
 }
 /* one reference less to an object whose count the caller saw as not 1 (it took the children's counts it needs first). A local count
@@ -35,7 +36,7 @@ static inline void fic_rc_add(fic_ref p, uint32_t n) {
    it reaches FIC_SHARED; T1c-1 review M1: a fetch_sub alone leaked the object) */
 static inline void fic_rc_lose(fic_ref p) {
   uint32_t r = FIC_RC_READ(p);
-  if ((int32_t)r >= 0) p->rc = r - 1;
+  if ((int32_t)r >= 0) { FIC_MT_OWN_CHECK(p, "drop"); p->rc = r - 1; }
   else fic_drop_flagged(p);
 }
 /* the drop of an object whose count the caller saw as not 1 (drop specialization, S4): a local one cannot die; a flagged one may */
@@ -45,6 +46,7 @@ static FIC_COLD int fic_excl_reclaim(fic_ref p) {
   if ((int32_t)FIC_RC_READ(p) >= 0) return 0;
   if (__atomic_load_n(&p->rc, __ATOMIC_ACQUIRE) != (FIC_SHARED | 1u)) return 0;
   p->rc = 1;
+  FIC_MT_OWN_TAKE(p);                 /* T1c-2 (FIC_CHECK): local to the domain that reclaims it */
   return 1;
 }
 /* the uniqueness test of an in place update with the exclusive rule (the reclaim runs only when the count is not 1) */

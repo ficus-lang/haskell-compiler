@@ -3,6 +3,7 @@
 module Ficus.Mono.CGen
   ( generate
   , generateWith
+  , generateFor
   )
   where
 
@@ -39,4 +40,4 @@ module Ficus.Mono.CGen
 --   * Program        program assembly: the C file of a Mono program.
 
 
-import Ficus.Mono.CGen.Program (generate, generateWith)
+import Ficus.Mono.CGen.Program (generate, generateWith, generateFor)

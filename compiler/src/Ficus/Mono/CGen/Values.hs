@@ -211,7 +211,8 @@ specCode s fcs bs mt =
       let cell = "((" ++ objType fcs ++ " *)(" ++ x ++ "))"
       let moved = [ i | (_, _, i) <- bs ]
       forM_ mt (\t -> emit ("fic_ref " ++ localName t ++ " = NULL; (void)" ++ localName t ++ ";"))
-      emit ("if (" ++ MtMode.rcIsOne x ++ ") {")
+      mt <- gets gMt
+      emit ("if (" ++ MtMode.rcIsOne mt x ++ ") {")
       indented $
         do  forM_ [ i | (i, CRef) <- zip [0 :: Int ..] fcs, i `notElem` moved ] (\i -> emit ("fic_drop(" ++ fieldRead classType fcs i cell ++ ");"))
             case mt of

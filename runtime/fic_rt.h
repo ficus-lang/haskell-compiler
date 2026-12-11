@@ -49,6 +49,7 @@ FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a
 #define FIC_IMMORTAL        0x40000000u
 #else
 #include "fic_mt_base.h"
+#include "fic_mt_owner.h"
 #endif
 #define FIC_TAG_VEC_REF     0xFFFFu   /* a vector (fic_vec) whose elements are references */
 #define FIC_TAG_VEC_RAW     0xFFFEu   /* a vector without references */
@@ -649,6 +650,7 @@ static int fic_shutdown(void) {
   fic_mt_stats_collect();       /* the counters of the threads that ended */
   fic_mt_stacks_release();      /* this thread's walk and copy stacks (LeakSanitizer) */
   fic_mt_stacks_free();         /* this thread's stacks (fic_main runs on a thread of its own, S6; nothing is dropped below) */
+  FIC_MT_OWNER_REPORT();        /* T1c-2: FIC_CHECK's owner faults (fic_mt_owner.h) */
 #endif
 #ifdef FIC_DROP_ALL
   {

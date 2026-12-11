@@ -473,7 +473,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                   case orderDump of
                                     Just "1" -> Task.io (hPutStrLn stderr ("FICUS_MANAGER_ORDER: " ++ show order))
                                     _ -> return ()
-                                  case CGen.generateWith order rcMode program' of
+                                  case CGen.generateFor (not wasm && not (GuiApp.nativeBuild guiApp)) order rcMode program' of     -- T1c-2: MT programs are native
                                     Left errs -> failWith errs
                                     -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
                                     -- GUI-R4e: asynchronous extern tasks are allowed there (the GUI host polls fic_post's wake fd); Console reads are not

@@ -1,0 +1,64 @@
+/* fic_mt_lazy.h -- T1c-2 (docs/T1C-REFRESH.md section 1, LAZY-1; docs/LAZY-DESIGN.md): lazyValue in an MT program (fic_lazy.h includes
+ * it in place of the ST fic_lazy_value when FIC_MT is defined).
+ * A LOCAL cell (count without FIC_SHARED) is reachable from one domain, so from one thread: the ST force, unchanged. A SHARED cell (the
+ * crossing walk reached it, or it is below a global made sticky: fic_mt_cross.h) may be forced by several domains: the state goes from
+ * THUNK to FORCING by a CAS, so one forcer calls the thunk; the value it stores is marked shared (the cell holds it for every domain;
+ * a shared object never points to a local one), and the state becomes VALUE by a release store, which a reader's acquire load of the
+ * state pairs with before it reads the slot. A forcer that finds FORCING: if it is the thread that forces (the thunk needs its own
+ * value) the reentrancy crash, as in ST mode; otherwise it waits for VALUE (with FIC_WORKERS=0 there is no other forcing thread;
+ * T1c-3 parks the waiting domain instead of yielding). `spare` holds the forcing thread's number while the state is FORCING. */
+#include <sched.h>
+static uint32_t fic_mt_lazy_threads;
+static FIC_TLS uint32_t fic_mt_lazy_me;
+static uint32_t fic_mt_lazy_thread(void) {
+  if (fic_mt_lazy_me == 0) fic_mt_lazy_me = __atomic_add_fetch(&fic_mt_lazy_threads, 1u, __ATOMIC_RELAXED);
+  return fic_mt_lazy_me;
+}
+
+static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
+  fic_lazy *z = (fic_lazy *)c;
+  fic_word v;
+  uint32_t st;
+  if ((int32_t)FIC_RC_READ(c) >= 0) {                                /* a local cell: the ST force */
+    if (z->state == FIC_LAZY_VALUE) {
+      v = z->slot;
+      if (isref) FIC_RC_DUP(v.p);
+      return v;
+    }
+    if (z->state != FIC_LAZY_THUNK) fic_lazy_crash();
+    {
+      fic_ref f = z->slot.p;
+      z->state = FIC_LAZY_FORCING; z->h.nptr = 0; z->slot = fic_w_p(NULL);
+      v = fic_ap1_own(f, 0u, fic_w_b(0));        /* the thunk's call consumes it: the cell held its only count */
+      z->slot = v; z->h.nptr = isref ? 1 : 0; z->state = FIC_LAZY_VALUE;
+      if (isref) FIC_RC_DUP(v.p);
+      return v;
+    }
+  }
+  st = __atomic_load_n(&z->state, __ATOMIC_ACQUIRE);
+  if (st == FIC_LAZY_THUNK) {
+    uint32_t want = FIC_LAZY_THUNK;
+    if (__atomic_compare_exchange_n(&z->state, &want, (uint32_t)FIC_LAZY_FORCING, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+      fic_ref f = z->slot.p;
+      __atomic_store_n(&z->spare, fic_mt_lazy_thread(), __ATOMIC_RELAXED);
+      z->h.nptr = 0; z->slot = fic_w_p(NULL);
+      v = fic_ap1_own(f, 0u, fic_w_b(0));        /* the thunk (shared) is consumed: the cell held one count */
+#ifdef FIC_RC
+      if (isref) fic_mt_share(v.p);              /* the cell's value is every domain's */
+#endif
+      z->slot = v; z->h.nptr = isref ? 1 : 0;
+      __atomic_store_n(&z->state, (uint32_t)FIC_LAZY_VALUE, __ATOMIC_RELEASE);
+      if (isref) FIC_RC_DUP(v.p);
+      return v;
+    }
+    st = want;
+  }
+  if (st == FIC_LAZY_FORCING) {
+    if (__atomic_load_n(&z->spare, __ATOMIC_RELAXED) == fic_mt_lazy_thread()) fic_lazy_crash();
+    while ((st = __atomic_load_n(&z->state, __ATOMIC_ACQUIRE)) == FIC_LAZY_FORCING) sched_yield();
+  }
+  if (st != FIC_LAZY_VALUE) fic_lazy_crash();
+  v = z->slot;
+  if (isref) FIC_RC_DUP(v.p);
+  return v;
+}

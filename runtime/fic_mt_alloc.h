@@ -35,5 +35,6 @@ static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
 #ifdef FIC_DROP_ALL
   fic_reg_add(h);
 #endif
+  FIC_MT_OWN_BORN(h);                 /* T1c-2: FIC_CHECK records the domain that made it (fic_mt_owner.h) */
   return h;
 }

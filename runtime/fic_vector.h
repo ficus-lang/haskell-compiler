@@ -189,6 +189,10 @@ static fic_ref fic_vector_regrow(fic_ref v, int64_t cap) {
 #ifdef FIC_DROP_ALL
   fic_reg_add(q);
 #endif
+#ifndef FIC_MT
+#else
+  FIC_MT_OWN_REALLOC(&p->h, &q->h);   /* T1c-2 (FIC_CHECK): the domain goes with the block (fic_mt_owner.h) */
+#endif
   q->cap = cap;
   return &q->h;
 }

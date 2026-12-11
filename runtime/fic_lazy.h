@@ -39,6 +39,7 @@ static FIC_UNUSED fic_ref fic_lazy_make(fic_ref thunk) {
   return &z->h;
 }
 
+#ifndef FIC_MT
 /* lazyValue: borrows the cell; the result is owned (a reference gets a count of its own). `isref`: the value is a reference at this
    key (a struct is boxed by the caller's class, as a closure word) */
 static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
@@ -59,6 +60,9 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
     return v;
   }
 }
+#else
+#include "fic_mt_lazy.h"
+#endif
 
 #if defined(FIC_DROP_ALL) || defined(FIC_STATS)
 /* Test builds drop the globals at the end. A global may reach its own cell through the value of that cell (`x = makeLazy (\() -> T x)`:
