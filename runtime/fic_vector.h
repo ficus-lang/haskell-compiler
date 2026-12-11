@@ -32,10 +32,18 @@
 #define FIC_VECTOR_AT(v, T, i)       (((T *)(void *)FIC_VECTOR(v)->data)[i])
 #define FIC_VECTOR_IN_RANGE(v, i)    ((uint64_t)(i) < (uint64_t)FIC_VECTOR(v)->len)
 /* the fast path of the checked update: the vector is unique and the index is in range */
+#ifndef FIC_MT
 #define FIC_VECTOR_UNIQUE_AT(v, i)   ((v)->rc == 1 && FIC_VECTOR_IN_RANGE(v, i))
+#else
+#define FIC_VECTOR_UNIQUE_AT(v, i)   (FIC_RC_EXCL(v) && FIC_VECTOR_IN_RANGE(v, i))       /* MT: the exclusive rule */
+#endif
 /* the fast path of push: unique and room for one more */
 #define FIC_VECTOR_ROOM(v)           (FIC_VECTOR(v)->len < FIC_VECTOR(v)->cap)
+#ifndef FIC_MT
 #define FIC_VECTOR_UNIQUE_ROOM(v)    ((v)->rc == 1 && FIC_VECTOR_ROOM(v))
+#else
+#define FIC_VECTOR_UNIQUE_ROOM(v)    (FIC_RC_EXCL(v) && FIC_VECTOR_ROOM(v))
+#endif
 
 /* a read at an index that the Elm code has tested (`Vector.get`); with -DFIC_CHECK the runtime tests it again */
 #ifdef FIC_CHECK
@@ -111,7 +119,11 @@ static void fic_vector_shared(const char *op, fic_ref v, const char *where) {
   if (fic_warn_copy_state == 1) {
     fic_warn_copy_state = 2;
     fprintf(stderr, "FIC_WARN_COPY: Vector.%s copies a shared vector of %lld elements (%u references to it) in %s; later copies are not reported\n",
+#ifndef FIC_MT
             op, (long long)FIC_VECTOR(v)->len, (unsigned)v->rc, where != NULL ? where : "?");
+#else
+            op, (long long)FIC_VECTOR(v)->len, (unsigned)FIC_RC_READ(v), where != NULL ? where : "?");
+#endif
   }
 }
 /* HOIST-1 (Ficus.Mono.Hoist): the test of the count lifted out of a self tail loop. The loop owns the vector and never shares it, so the
@@ -119,7 +131,11 @@ static void fic_vector_shared(const char *op, fic_ref v, const char *where) {
    would have copied it; the capacity is kept for the pushes); the updates inside the loop write without a test. */
 static fic_ref fic_vector_own(fic_ref v, const char *where) {
   fic_ref r;
+#ifndef FIC_MT
   if (v->rc == 1) return v;
+#else
+  if (FIC_RC_EXCL(v)) return v;          /* MT: the exclusive rule at HOIST's entry, one atomic load per loop entry */
+#endif
   fic_vector_shared("update (at the entry of a loop)", v, where);
   FIC_STAT(fic_n_copied++);
   r = fic_vector_copy(v, FIC_VECTOR(v)->cap);
@@ -184,7 +200,11 @@ static fic_ref fic_vector_set(int64_t i, const void *x, fic_ref v, const char *w
   (void)where;
   if (!FIC_VECTOR_IN_RANGE(v, i)) { fic_vector_drop_elem(FIC_VECTOR(v)->desc, (const unsigned char *)x); return v; }
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (v->rc == 1) {
+#else
+  if (FIC_RC_READ(v) == 1) {
+#endif
     fic_vector_drop_elem(FIC_VECTOR(v)->desc, fic_vector_elem(v, i));
     memcpy(fic_vector_elem(v, i), x, FIC_VECTOR(v)->esize);
     FIC_STAT(fic_n_inplace++);
@@ -210,7 +230,11 @@ static fic_ref fic_vector_swap(int64_t i, int64_t j, fic_ref v, const char *wher
   (void)where;
   if (!FIC_VECTOR_IN_RANGE(v, i) || !FIC_VECTOR_IN_RANGE(v, j) || i == j) return v;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (v->rc != 1) {
+#else
+  if (FIC_RC_READ(v) != 1) {
+#endif
     fic_ref r;
     fic_vector_shared("swap", v, where);
     FIC_STAT(fic_n_copied++);
@@ -233,7 +257,11 @@ static fic_ref fic_vector_push(const void *x, fic_ref v, const char *where) {
   fic_ref r;
   (void)where;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (v->rc == 1) {
+#else
+  if (FIC_RC_READ(v) == 1) {
+#endif
     if (n < FIC_VECTOR(v)->cap) { r = v; FIC_STAT(fic_n_inplace++); }
     else { r = fic_vector_regrow(v, fic_vector_grown(n)); FIC_STAT(fic_n_copied++); }      /* growth: not a copy of a shared vector */
   } else {
@@ -266,7 +294,11 @@ static fic_ref fic_vector_slice(int64_t from, int64_t to, fic_ref v) {
   fic_ref r;
   if (b < a) b = a;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (v->rc == 1) {
+#else
+  if (FIC_RC_READ(v) == 1) {
+#endif
     fic_vector *p = FIC_VECTOR(v);
     int64_t len = b - a, i;
     if (p->desc != NULL) {
@@ -295,8 +327,16 @@ static fic_ref fic_vector_append(fic_ref a, fic_ref b, const char *where) {
   (void)where;
   if (lb == 0) return a;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (a == b && a->rc == 1) { FIC_RC_DUP(a); r = fic_vector_append(a, b, where); FIC_RC_DROP(b); return r; }      /* the same unique vector twice (the Rc pass never does this): do not free b under the copy */
+#else
+  if (a == b && FIC_RC_READ(a) == 1) { FIC_RC_DUP(a); r = fic_vector_append(a, b, where); FIC_RC_DROP(b); return r; }      /* the same unique vector twice (the Rc pass never does this): do not free b under the copy */
+#endif
+#ifndef FIC_MT
   if (a->rc == 1) {
+#else
+  if (FIC_RC_READ(a) == 1) {
+#endif
     if (FIC_VECTOR(a)->cap >= n) { r = a; FIC_STAT(fic_n_inplace++); }
     else { int64_t g = fic_vector_grown(la); r = fic_vector_regrow(a, g < n ? n : g); FIC_STAT(fic_n_copied++); }
   } else {
@@ -329,7 +369,11 @@ static void fic_vector_take(int64_t i, fic_ref v, void *out) {
   if (d != NULL) {
     uint32_t k;
     for (k = 0; k < d->nref; k++) {
+#ifndef FIC_MT
       if (v->rc == 1) *(fic_ref *)(void *)(e + d->off[k]) = fic_nil();
+#else
+      if (FIC_RC_READ(v) == 1) *(fic_ref *)(void *)(e + d->off[k]) = fic_nil();
+#endif
       else fic_dup(*(fic_ref *)(void *)(e + d->off[k]));
     }
   }

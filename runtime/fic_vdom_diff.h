@@ -148,7 +148,11 @@ static int fic_vdb_same(fic_ref a, fic_ref b) {          /* functions, thunk arg
   if (a->tag != b->tag) return 0;
   if (a->tag == FIC_TAG_STRING) return fic_vdb_streq(a, b);
   /* DOM-c: a closure without captures is a static (immortal) object; nptr counts only the reference captures */
+#ifndef FIC_MT
   if (a->tag == FIC_TAG_CLOSURE) return a->rc >= FIC_IMMORTAL / 2 && b->rc >= FIC_IMMORTAL / 2 && ((fic_clo *)a)->code == ((fic_clo *)b)->code;
+#else
+  if (a->tag == FIC_TAG_CLOSURE) return FIC_IS_STATIC(a) && FIC_IS_STATIC(b) && ((fic_clo *)a)->code == ((fic_clo *)b)->code;
+#endif
   return 0;
 }
 static int fic_vdb_json_same(fic_ref a, fic_ref b) {     /* a property's Json value: JavaScript === */

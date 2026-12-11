@@ -5,7 +5,7 @@ module Ficus.Mono.Lazy
   , lazyTypeName, lazyOn
   , lazyRedirect
   , lazyKernels, lazyKernelId
-  , lazyRuntime, lazyUsed
+  , lazyRuntime, lazyRuntimeMt, lazyUsed
   , lazyJsKernel
   )
   where
@@ -27,7 +27,7 @@ module Ficus.Mono.Lazy
 import qualified Data.List as List
 import qualified Data.Map as Map
 
-import Ficus.Mono.Embed (embedFiles)
+import Ficus.Mono.Embed (embedFiles, embedFilesMt)
 
 
 lazySource :: String
@@ -78,6 +78,12 @@ lazyKernels =
 lazyRuntime :: String
 lazyRuntime =
   $(embedFiles [ "runtime/fic_lazy.h" ])
+
+
+-- T1c-1: the MT text (Ficus.Mono.MtMode; the static test of a flagged count)
+lazyRuntimeMt :: String
+lazyRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_lazy.h" ])
 
 
 -- | does the generated body call a kernel of Lazy?

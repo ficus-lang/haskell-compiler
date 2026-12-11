@@ -33,6 +33,10 @@
 
 #define FIC_TAG_CPROC       0xFFB0u   /* { proc, qhead, awaiters, exitv, killedv, wjust, wnothing } scalars */
 #define FIC_TAG_CONC_ROUTER 0xFFB1u   /* { cproc } mgr kind: the router of a blocked receive or await (prefix = fic_router) */
+#ifndef FIC_MT
+#else
+FIC_STATIC_ASSERT(FIC_TAG_CPROC == FIC_MT_TAG_CPROC && FIC_TAG_CONC_ROUTER == FIC_MT_TAG_ROUTER, conc_tags_mt);   /* the crossing walk knows them (fic_mt_cross.h) */
+#endif
 #define FIC_CONC_MGR (FIC_MAX_MGR - 1)
 
 enum { FIC_CONC_RUNNING, FIC_CONC_DONE, FIC_CONC_KILLED };
@@ -217,7 +221,13 @@ static void fic_conc_sweep(void) {
   size_t i = 0;
   while (i < fic_conc_nreg) {
     fic_cproc *c = (fic_cproc *)fic_conc_reg[i];
+#ifndef FIC_MT
     if ((c->state != FIC_CONC_RUNNING || c->kind == FIC_CONC_CHANNEL) && c->h.rc == 1) { fic_conc_reg_remove(i); FIC_RC_DROP(&c->h); }
+#else
+    /* T1c-1 review S3: a record named in a message is marked shared by the crossing walk (fic_mt_cross.h, never walked below);
+       the registry is its last holder when the count is FIC_SHARED | 1: the exclusive rule makes it local again, then it is dropped */
+    if ((c->state != FIC_CONC_RUNNING || c->kind == FIC_CONC_CHANNEL) && FIC_RC_EXCL(&c->h)) { fic_conc_reg_remove(i); FIC_RC_DROP(&c->h); }
+#endif
     else i++;
   }
 #endif

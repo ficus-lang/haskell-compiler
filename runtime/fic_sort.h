@@ -295,7 +295,11 @@ static void fic_vsort_data(fic_ref v, int mode, fic_vcmp_fn cmp) {
 static fic_ref fic_vsort_own(fic_ref v, const char *where) {
   (void)where;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (v->rc == 1) { FIC_STAT(fic_n_inplace++); return v; }
+#else
+  if (FIC_RC_READ(v) == 1) { FIC_STAT(fic_n_inplace++); return v; }
+#endif
   fic_vector_shared("sort", v, where);
   { fic_ref r = fic_vector_copy(v, 0); fic_drop(v); return r; }
 #else

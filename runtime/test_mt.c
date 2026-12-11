@@ -1,12 +1,12 @@
-/* test_mt.c -- T1c-m: the MT variant of the runtime (runtime/fic_mt.h, applied by mt_patch.py), single program, one extra thread.
+/* test_mt.c -- T1c-m: the MT variant of the runtime (fic_rt.h with -DFIC_MT: the fic_mt_*.h files), single program, one extra thread.
  *
  * Checks (output in test_mt.expected): shared and sticky counts, the drop of a shared tree, the exclusive rule, the crossing walk
  * (moved and marked counts) and the deep copy on the T1 shapes, remote free from a second thread and the owner's drain.
  * With -DMT_BENCH it prints timings instead (median of 7, microseconds): the crossing walk against the deep copy on the T1 shapes,
  * the ring of the exclusive rule, remote free and the producer/consumer slab growth with and without it.
  *
- *   python3 mt_patch.py fic_rt.h > D/fic_rt.h; python3 mt_patch.py fic_vector.h > D/fic_vector.h
- *   cc -std=c99 -O2 -DFIC_MT -DFIC_RC -I D -I . test_mt.c -pthread [-DMT_BENCH] */
+ *   cc -std=c99 -O2 -DFIC_MT -DFIC_RC -I . test_mt.c -pthread [-DMT_BENCH]
+ * (T1c-1: test_conc.c is the stress test with several threads.) */
 #define _POSIX_C_SOURCE 200809L
 #include "fic_rt.h"
 #include "fic_vector.h"
@@ -91,8 +91,8 @@ static int64_t tree_sum(fic_ref o, size_t *nodes) {
   (*nodes)++;
   if (o->tag == FIC_TAG_STRING) return ((int64_t *)(o + 1))[0];
   if (o->tag == FIC_TAG_VECTOR) { int64_t i; for (i = 0; i < FIC_VECTOR(o)->len; i++) s += FIC_VECTOR_AT(o, int64_t, i); return s; }
-  if (o->tag == 1 && o->nptr == 2 && o->cls == 6) s = ((int64_t *)(o + 1))[3];
-  if (o->nptr == 2 && o->tag == 1 && o->cls == 3) {                  /* a list: iterate the tail */
+  if (o->tag == 1 && o->nptr == 2 && (o->cls & ~FIC_CLS_CROSSED) == 6) s = ((int64_t *)(o + 1))[3];
+  if (o->nptr == 2 && o->tag == 1 && (o->cls & ~FIC_CLS_CROSSED) == 3) {                  /* a list: iterate the tail */
     fic_ref c = o;
     (*nodes)--;
     while (c->nptr == 2) { (*nodes)++; s += tree_sum(((fic_ref *)(c + 1))[0], nodes); c = ((fic_ref *)(c + 1))[1]; }
@@ -110,10 +110,11 @@ static void *consumer(void *arg) {
   double t0 = now_us();
   (void)arg;
   for (i = 0; i < ncells; i++) {
-    if (adopt) { unsigned c = cells[i]->cls; *(void **)cells[i] = fic_free_list[c]; fic_free_list[c] = cells[i]; }   /* no remote free: kept here */
+    if (adopt) { unsigned c = cells[i]->cls & ~FIC_CLS_CROSSED; *(void **)cells[i] = fic_free_list[c]; fic_free_list[c] = cells[i]; }   /* no remote free: kept here */
     else fic_free_obj(cells[i]);
   }
   *(double *)arg = now_us() - t0;
+  if (!adopt) fic_mt_thread_end();
   return NULL;
 }
 static double run_consumer(void) {
@@ -178,7 +179,7 @@ static void bench_remote(int rounds, size_t per) {
     cells = (fic_ref *)malloc(per * sizeof *cells); ncells = per;
     for (r = 0; r < (size_t)rounds; r++) {
       double t0 = now_us();
-      for (i = 0; i < per; i++) cells[i] = (fic_ref)fic_alloc(48, 0, 0);
+      for (i = 0; i < per; i++) { cells[i] = (fic_ref)fic_alloc(48, 0, 0); cells[i]->cls |= FIC_CLS_CROSSED; }      /* as a send moves them */
       td += now_us() - t0;
       tf += run_consumer();
     }
@@ -245,12 +246,12 @@ int main(void) {
   {
     size_t i, s0;
     ncells = 10000; cells = (fic_ref *)malloc(ncells * sizeof *cells);
-    for (i = 0; i < ncells; i++) cells[i] = (fic_ref)fic_alloc(200, 0, 0);      /* a class no other check uses */
+    for (i = 0; i < ncells; i++) { cells[i] = (fic_ref)fic_alloc(200, 0, 0); fic_cross(cells[i]); }   /* a class no other check uses */
     s0 = fic_slab_count;
     run_consumer();
-    CHECK("remote frees reach the owner's list", fic_heap_self.remote != NULL);
+    CHECK("remote frees reach the owner's list", fic_heap_self->remote != NULL);
     for (i = 0; i < ncells; i++) cells[i] = (fic_ref)fic_alloc(200, 0, 0);
-    CHECK("the owner takes them back (no new slab)", fic_slab_count == s0 && fic_heap_self.remote == NULL);
+    CHECK("the owner takes them back (no new slab)", fic_slab_count == s0 && fic_heap_self->remote == NULL);
     for (i = 0; i < ncells; i++) fic_free_obj(cells[i]);
     free(cells);
   }
@@ -268,7 +269,6 @@ int main(void) {
   }
   bench_remote(100, 100000);
 #endif
-  free(fic_xstack); free(fic_cslot);
   fic_pool_release();
   fic_shutdown();
   return bad;

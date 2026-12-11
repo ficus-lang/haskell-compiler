@@ -559,13 +559,21 @@ static fic_word fic_ap9_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, 
 static fic_word fic_ap1_own(fic_ref f, uint32_t mask, fic_word a0) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 1u && c->own != 0) return ((fic_fn1)c->own)(f, a0);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 1u) {
@@ -597,13 +605,21 @@ static fic_word fic_ap1_own(fic_ref f, uint32_t mask, fic_word a0) {
 static fic_word fic_ap2_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 2u && c->own != 0) return ((fic_fn2)c->own)(f, a0, a1);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 2u) {
@@ -634,13 +650,21 @@ static fic_word fic_ap2_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1) 
 static fic_word fic_ap3_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_word a2) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 3u && c->own != 0) return ((fic_fn3)c->own)(f, a0, a1, a2);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 3u) {
@@ -670,13 +694,21 @@ static fic_word fic_ap3_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, 
 static fic_word fic_ap4_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_word a2, fic_word a3) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 4u && c->own != 0) return ((fic_fn4)c->own)(f, a0, a1, a2, a3);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 4u) {
@@ -705,13 +737,21 @@ static fic_word fic_ap4_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, 
 static fic_word fic_ap5_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_word a2, fic_word a3, fic_word a4) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 5u && c->own != 0) return ((fic_fn5)c->own)(f, a0, a1, a2, a3, a4);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 5u) {
@@ -739,13 +779,21 @@ static fic_word fic_ap5_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, 
 static fic_word fic_ap6_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_word a2, fic_word a3, fic_word a4, fic_word a5) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 6u && c->own != 0) return ((fic_fn6)c->own)(f, a0, a1, a2, a3, a4, a5);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 6u) {
@@ -772,13 +820,21 @@ static fic_word fic_ap6_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, 
 static fic_word fic_ap7_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_word a2, fic_word a3, fic_word a4, fic_word a5, fic_word a6) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 7u && c->own != 0) return ((fic_fn7)c->own)(f, a0, a1, a2, a3, a4, a5, a6);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 7u) {
@@ -804,13 +860,21 @@ static fic_word fic_ap7_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, 
 static fic_word fic_ap8_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_word a2, fic_word a3, fic_word a4, fic_word a5, fic_word a6, fic_word a7) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 8u && c->own != 0) return ((fic_fn8)c->own)(f, a0, a1, a2, a3, a4, a5, a6, a7);
   }
 #endif
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_PAP && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_PAP && FIC_RC_READ(f) == 1) {
+#endif
     fic_pap *p = (fic_pap *)f;
     fic_ref g = p->fun;
     if (FIC_CLO(g)->code->arity == p->nargs + 8u) {
@@ -835,7 +899,11 @@ static fic_word fic_ap8_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, 
 static fic_word fic_ap9_own(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_word a2, fic_word a3, fic_word a4, fic_word a5, fic_word a6, fic_word a7, fic_word a8) {
   fic_word r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (f->tag == FIC_TAG_CLOSURE && f->rc == 1) {
+#else
+  if (f->tag == FIC_TAG_CLOSURE && FIC_RC_READ(f) == 1) {
+#endif
     const fic_code *c = FIC_CLO(f)->code;
     if (c->arity == 9u && c->own != 0) return ((fic_fn9)c->own)(f, a0, a1, a2, a3, a4, a5, a6, a7, a8);
   }

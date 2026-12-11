@@ -14,6 +14,10 @@
 #define FIC_LAZY_H
 
 #define FIC_TAG_LAZY 0xFFF2u
+#ifndef FIC_MT
+#else
+FIC_STATIC_ASSERT(FIC_TAG_LAZY == FIC_MT_TAG_LAZY, lazy_tag_mt);   /* the sticky walk knows the tag (fic_mt_cross.h) */
+#endif
 
 enum { FIC_LAZY_THUNK, FIC_LAZY_FORCING, FIC_LAZY_VALUE, FIC_LAZY_CLEARED };
 
@@ -91,7 +95,11 @@ static int fic_lz_visit(void *p) {                /* 1 when p is new */
 }
 
 static void fic_lz_kid(void *k) {
+#ifndef FIC_MT
   if (k == NULL || ((fic_hdr *)k)->rc >= FIC_IMMORTAL / 2) return;      /* a static object holds no cell */
+#else
+  if (k == NULL || FIC_IS_STATIC((fic_hdr *)k)) return;      /* a static object holds no cell */
+#endif
   if (fic_lz_visit(k)) fic_lz_push(&fic_lz_stack, &fic_lz_stack_n, &fic_lz_stack_cap, k);
 }
 

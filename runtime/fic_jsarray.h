@@ -61,7 +61,11 @@ static fic_word fic_ja_take(int64_t i, fic_ref a) {
   if (i < 0 || i >= FIC_VEC(a)->len) { w.p = fic_nil(); return w; }      /* unreachable from Array.elm */
   w = fic_ja_data(a)[i];
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (a->rc == 1) fic_ja_data(a)[i].p = fic_nil();
+#else
+  if (FIC_RC_READ(a) == 1) fic_ja_data(a)[i].p = fic_nil();
+#endif
   else fic_dup(w.p);
 #endif
   return w;
@@ -73,7 +77,11 @@ static fic_word fic_ja_take(int64_t i, fic_ref a) {
    range; the function repeats the test, so it is correct for every caller. Without -DFIC_RC nothing is counted and every update copies. */
 #define FIC_JA_DATA(a) ((fic_word *)FIC_VEC(a)->data)
 /* the fast path of the checked update: the array is unique and the index is in range */
+#ifndef FIC_MT
 #define FIC_JA_UNIQUE_AT(a, i) ((a)->rc == 1 && (uint64_t)(i) < (uint64_t)FIC_VEC(a)->len)
+#else
+#define FIC_JA_UNIQUE_AT(a, i) (FIC_RC_READ((a)) == 1 && (uint64_t)(i) < (uint64_t)FIC_VEC(a)->len)
+#endif
 /* the same when the compiler knows that the array is unique (the elisions of docs/STAGE4-S6.md; not generated yet) */
 #define FIC_JA_IN_RANGE(a, i) ((uint64_t)(i) < (uint64_t)FIC_VEC(a)->len)
 
@@ -82,7 +90,11 @@ static fic_ref fic_ja_set(int64_t i, fic_word x, fic_ref a) {
   fic_ref r;
   if (i < 0 || i >= n) { if (a->tag == FIC_TAG_VEC_REF) FIC_RC_DROP(x.p); return a; }   /* unreachable from Array.elm */
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (a->rc == 1) {                                 /* unique: in place; the element that was there loses its count */
+#else
+  if (FIC_RC_READ(a) == 1) {                                 /* unique: in place; the element that was there loses its count */
+#endif
     fic_word old = fic_ja_data(a)[i];
     fic_ja_data(a)[i] = x;
     if (a->tag == FIC_TAG_VEC_REF) fic_drop(old.p);
@@ -106,7 +118,11 @@ static fic_ref fic_ja_push(fic_word x, fic_ref a) {
   int64_t n = FIC_VEC(a)->len;
   fic_ref r;
 #ifdef FIC_RC
+#ifndef FIC_MT
   if (a->rc == 1) {
+#else
+  if (FIC_RC_READ(a) == 1) {
+#endif
     if (n < FIC_VEC(a)->cap) { fic_ja_data(a)[n] = x; FIC_VEC(a)->len = n + 1; FIC_STAT(fic_n_inplace++); return a; }
     r = fic_vec_new(n < 4 ? 4 : 2 * n, sizeof(fic_word), a->tag);
     memcpy(fic_ja_data(r), fic_ja_data(a), (size_t)n * sizeof(fic_word));

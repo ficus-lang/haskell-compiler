@@ -44,6 +44,7 @@ import Ficus.Mono.CGen.ClosureChain (chainedApply)
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
 import Ficus.Mono.CGen.Helpers (showStmt)
+import qualified Ficus.Mono.MtMode as MtMode
 
 
 
@@ -325,7 +326,7 @@ vectorCall info cls op key args =
           stored x = do { t <- fresh "vx"; emit (ty ++ " " ++ t ++ " = " ++ VecStore.toStore st x ++ ";"); return t }
           -- a read element in a variable of its class (widened when it is stored narrow)
           readTo g x = emit (classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";")
-          unique check t = case check of { CheckCount -> t ++ "->rc == 1 && "; KnownUnique -> "" }
+          unique check t = case check of { CheckCount -> MtMode.rcIsOne t ++ " && "; KnownUnique -> "" }
           subject check t = case check of { CheckCount -> t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
       case (op, args) of
         ("withCapacity", [n]) ->
@@ -346,7 +347,7 @@ vectorCall info cls op key args =
               g <- fresh "vg"
               readTo g ("FIC_VECTOR_GET(" ++ v' ++ ", " ++ ty ++ ", " ++ i' ++ ")")
               when (rcMode && vecHasRefs c) $
-                do  emit ("if (" ++ v' ++ "->rc == 1) { " ++ concat [ p ++ " = fic_nil(); " | p <- refPaths c (at v' i') ] ++ "}")
+                do  emit ("if (" ++ MtMode.rcIsOne v' ++ ") { " ++ concat [ p ++ " = fic_nil(); " | p <- refPaths c (at v' i') ] ++ "}")
                     emit ("else { " ++ concat [ "fic_dup(" ++ p ++ "); " | p <- refPaths c g ] ++ "}")
               adapt c cls g
         ("set", [i, x, v]) ->
@@ -379,7 +380,7 @@ vectorCall info cls op key args =
                 then
                   do  uq <- gets gUniq
                       let check = updateCheck (iUnique info) uq v
-                          uniq = case check of { CheckCount -> t ++ "->rc == 1"; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
+                          uniq = case check of { CheckCount -> MtMode.rcIsOne t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
                           write =
                             if vecHasRefs c
                               then ty ++ " old_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ val ++ "; "
@@ -402,7 +403,7 @@ vectorCall info cls op key args =
                 then
                   do  uq <- gets gUniq
                       let check = updateCheck (iUnique info) uq v
-                          uniq = case check of { CheckCount -> t ++ "->rc == 1"; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
+                          uniq = case check of { CheckCount -> MtMode.rcIsOne t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
                           body = ty ++ " sw_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ at t j' ++ "; " ++ at t j' ++ " = sw_" ++ t ++ "; FIC_STAT(fic_n_inplace++); }"
                       case check of
                         KnownUnique -> emit ("{ (void)" ++ uniq ++ "; " ++ body)       -- HOIST-1: no test

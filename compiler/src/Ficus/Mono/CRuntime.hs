@@ -2,8 +2,11 @@
 {-# LANGUAGE TemplateHaskell #-}
 module Ficus.Mono.CRuntime
   ( prelude
+  , preludeMt
   , closureRuntime
+  , closureRuntimeMt
   , jsArrayRuntime
+  , jsArrayRuntimeMt
   , stringRuntime
   , fdlibmRuntime
   , jsonRuntime
@@ -11,9 +14,12 @@ module Ficus.Mono.CRuntime
   , regexRuntime
   , vdomRuntime
   , vdomDiffRuntime
+  , vdomDiffRuntimeMt
   , vectorRuntime
+  , vectorRuntimeMt
   , sizedRuntime
   , sortRuntime
+  , sortRuntimeMt
   , platformRuntime
   , schedRuntime
   , portsRuntime
@@ -35,12 +41,26 @@ module Ficus.Mono.CRuntime
 -- Floats print like JavaScript's Number toString.
 
 
-import Ficus.Mono.Embed (embedFiles)
+import Ficus.Mono.Embed (embedFiles, embedFilesMt)
 
 
 prelude :: String
 prelude =
   $(embedFiles
+      [ "runtime/fic_rt.h"
+      , "runtime/fic_base.h"
+      , "runtime/fic_string.h"
+      , "runtime/fic_num.h"
+      , "runtime/fic_format.h"
+      , "runtime/fic_debug.h"
+      ])
+
+
+-- T1c-1: the prelude of an MT program (Ficus.Mono.MtMode): the MT branches of fic_rt.h's FIC_MT groups, with the runtime/fic_mt_*.h
+-- files they name
+preludeMt :: String
+preludeMt =
+  $(embedFilesMt
       [ "runtime/fic_rt.h"
       , "runtime/fic_base.h"
       , "runtime/fic_string.h"
@@ -56,10 +76,22 @@ closureRuntime =
   $(embedFiles [ "runtime/fic_closure.h" ])
 
 
+-- T1c-1 review 1 (S2): the MT text (Ficus.Mono.MtMode): count reads of objects that may be shared go through FIC_RC_READ
+closureRuntimeMt :: String
+closureRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_closure.h" ])
+
+
 -- the primitives of Elm.JsArray (needs the closure runtime): emitted only by programs that use arrays
 jsArrayRuntime :: String
 jsArrayRuntime =
   $(embedFiles [ "runtime/fic_jsarray.h" ])
+
+
+-- T1c-1 review 1 (S2): the MT text (Ficus.Mono.MtMode): count reads of objects that may be shared go through FIC_RC_READ
+jsArrayRuntimeMt :: String
+jsArrayRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_jsarray.h" ])
 
 
 -- the String functions with code point semantics and the Unicode case tables (needs the closure runtime): emitted only by
@@ -106,10 +138,20 @@ vdomDiffRuntime =
   $(embedFiles [ "runtime/fic_vdom_diff.h", "runtime/fic_vdom_event.h" ])
 
 
+vdomDiffRuntimeMt :: String
+vdomDiffRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_vdom_diff.h", "runtime/fic_vdom_event.h" ])
+
+
 -- the flat Vector (V1; needs only the prelude): emitted only by programs that use it
 vectorRuntime :: String
 vectorRuntime =
   $(embedFiles [ "runtime/fic_vector.h" ])
+
+
+vectorRuntimeMt :: String
+vectorRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_vector.h" ])
 
 
 -- the sized integers and Float32 (docs/SIZED-PLAN.md; needs only the prelude): emitted only by programs that use them
@@ -122,6 +164,12 @@ sizedRuntime =
 sortRuntime :: String
 sortRuntime =
   $(embedFiles [ "runtime/fic_sort.h" ])
+
+
+-- T1c-1 review 1 (S2): the MT text (Ficus.Mono.MtMode): count reads of objects that may be shared go through FIC_RC_READ
+sortRuntimeMt :: String
+sortRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_sort.h" ])
 
 
 -- E1 (docs/EFFECTS-CHECK.md): the platform objects (the static empty bag of `Cmd.none`/`Sub.none`); emitted only by programs that use them

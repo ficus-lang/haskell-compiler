@@ -46,6 +46,7 @@ import Ficus.Mono.Layout
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, fresh, clsOf)
 import Ficus.Mono.CGen.CText (localName, unusedOkS, boxedClass)
+import qualified Ficus.Mono.MtMode as MtMode
 
 
 
@@ -210,7 +211,7 @@ specCode s fcs bs mt =
       let cell = "((" ++ objType fcs ++ " *)(" ++ x ++ "))"
       let moved = [ i | (_, _, i) <- bs ]
       forM_ mt (\t -> emit ("fic_ref " ++ localName t ++ " = NULL; (void)" ++ localName t ++ ";"))
-      emit ("if (" ++ x ++ "->rc == 1) {")
+      emit ("if (" ++ MtMode.rcIsOne x ++ ") {")
       indented $
         do  forM_ [ i | (i, CRef) <- zip [0 :: Int ..] fcs, i `notElem` moved ] (\i -> emit ("fic_drop(" ++ fieldRead classType fcs i cell ++ ");"))
             case mt of

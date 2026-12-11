@@ -26,17 +26,34 @@ for cc in gcc clang; do
     else echo "FAIL build $t ($cc)"; cat "$tmp/fic_$t.$cc.err"; bad=1; fi
   done
 done
-# T1c-m: the MT variant (fic_mt.h applied by mt_patch.py), with a second thread for remote free; under SAN the pool stays on
-# (remote free needs the slabs) and ASan poisons its free cells
-mkdir "$tmp/mt" && python3 "$here/mt_patch.py" "$here/fic_rt.h" > "$tmp/mt/fic_rt.h" && python3 "$here/mt_patch.py" "$here/fic_vector.h" > "$tmp/mt/fic_vector.h" \
-  && cp "$here/fic_mt_cross.h" "$here/test_mt.c" "$tmp/mt/" || { echo "FAIL mt_patch"; bad=1; }
+# T1c-1: the MT runtime (fic_rt.h with -DFIC_MT: the fic_mt_*.h files of its FIC_MT groups). test_mt: one extra thread; test_conc: a
+# stress with several threads, also under ThreadSanitizer (no report allowed; skipped with a note when the compiler has no TSan
+# runtime). Under SAN the pool stays on (remote free needs the slabs) and ASan poisons its free cells; test_conc also runs without it.
+# The FIC_MT groups must be where the compiler expands them (Ficus.Mono.Embed: fic_rt.h, fic_vector.h, fic_lazy.h, fic_vdom_diff.h;
+# since T1c-1 review 1 also fic_closure.h, fic_jsarray.h, fic_sort.h, fic_conc.h),
+# and runtime/mt_select.py must accept them in both modes.
+groups=$(cd "$here" && grep -l '^#ifndef FIC_MT$' *.h | tr '\n' ' ')
+if [ "$groups" = "fic_closure.h fic_conc.h fic_jsarray.h fic_lazy.h fic_rt.h fic_sort.h fic_vdom_diff.h fic_vector.h " ]; then echo "ok   FIC_MT groups only in the files the compiler expands"
+else echo "FAIL FIC_MT groups in: $groups"; bad=1; fi
+for f in fic_rt.h fic_vector.h fic_lazy.h fic_vdom_diff.h fic_closure.h fic_jsarray.h fic_sort.h fic_conc.h; do
+  for m in st mt; do python3 "$here/mt_select.py" $m "$here/$f" > /dev/null || { echo "FAIL mt_select $m $f"; bad=1; }; done
+done
+mt_test() {   # name source compiler flags...
+  t=$1; src=$2; cc=$3; shift 3
+  if $cc -std=c99 -pedantic -Wall -Wextra -Wno-unused-function -ffp-contract=off -O2 "$@" -DFIC_MT -DFIC_RC -I "$here" "$here/$src.c" \
+       -o "$tmp/fic_$t.$cc" -pthread -lm 2>"$tmp/fic_$t.$cc.err" && [ ! -s "$tmp/fic_$t.$cc.err" ]; then
+    (ulimit -s 256; "$tmp/fic_$t.$cc") > "$tmp/fic_$t.$cc.out" 2>&1
+    if cmp -s "$tmp/fic_$t.$cc.out" "$here/$src.expected"; then echo "ok   $t ($cc)"; else echo "FAIL run $t ($cc)"; cat "$tmp/fic_$t.$cc.out"; bad=1; fi
+  else echo "FAIL build $t ($cc)"; cat "$tmp/fic_$t.$cc.err"; bad=1; fi
+}
 for cc in gcc clang; do
   command -v $cc >/dev/null || continue
   san=; [ -n "$SAN" ] && { san="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g"; [ $cc = clang ] && san="$san -fuse-ld=bfd" || san="$san -Wno-maybe-uninitialized"; }
-  if $cc -std=c99 -pedantic -Wall -Wextra -Wno-unused-function -ffp-contract=off -O2 $san -DFIC_MT -DFIC_RC -I "$tmp/mt" "$tmp/mt/test_mt.c" \
-       -o "$tmp/fic_mt.$cc" -pthread -lm 2>"$tmp/fic_mt.$cc.err" && [ ! -s "$tmp/fic_mt.$cc.err" ]; then
-    (ulimit -s 256; "$tmp/fic_mt.$cc") > "$tmp/fic_mt.$cc.out" 2>&1
-    if cmp -s "$tmp/fic_mt.$cc.out" "$here/test_mt.expected"; then echo "ok   test_mt ($cc)"; else echo "FAIL run test_mt ($cc)"; cat "$tmp/fic_mt.$cc.out"; bad=1; fi
-  else echo "FAIL build test_mt ($cc)"; cat "$tmp/fic_mt.$cc.err"; bad=1; fi
+  mt_test test_mt test_mt $cc $san
+  mt_test test_conc test_conc $cc $san
+  [ -n "$SAN" ] && mt_test test_conc_nopool test_conc $cc $san -DFIC_NO_POOL
+  if echo 'int main(void){return 0;}' | $cc -x c -fsanitize=thread - -o "$tmp/tsan_probe.$cc" 2>/dev/null; then
+    mt_test test_conc_tsan test_conc $cc -O1 -g -fsanitize=thread
+  else echo "skip test_conc_tsan ($cc: no ThreadSanitizer runtime)"; fi
 done
 exit $bad
