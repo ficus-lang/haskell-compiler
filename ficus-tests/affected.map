@@ -11,7 +11,7 @@
 
 @jsonly  = jsid jsc-identity elmdiff
 @c       = * -jsid -jsc-identity -elmdiff -types -wasm-bench -suite
-@jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench
+@jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
 @js      = @jsrt @jsonly elmmode listamb
 @shared  = @c @jsrt jsid jsc-identity elmmode listamb
 @runner  = runtime effects-e2 effects-e3
@@ -86,6 +86,7 @@ ficus-tools/wasmprof/** : -
 ficus-tests/attach/** : attach attach-wasm
 ficus-tests/jsc/attach_js.py : attach jsc
 ficus-tests/jsc/** : jsc jsc-resolve jsc-identity
+ficus-tests/jsfeat.py : jsfeat
 ficus-tests/derive/** : derive
 ficus-tests/p1/** : p1
 ficus-tests/dom/** : dom webhtml guir5
