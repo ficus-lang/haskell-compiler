@@ -3,7 +3,8 @@
 
 For every program of ficus-tests/iterb_identity.py (the 16 suite programs, the example projects, e1p/effects/effects2): --no-rc C equal
 to the reference's (the pass runs in counted builds only); --rc with FICUS_LISTFUSE_STATS=1: when no chain is rewritten the C equals
-the reference's, else ("fused") the C with FICUS_NO_LISTFUSE=1 must equal it.
+the reference's, else ("fused") the C with FICUS_NO_LISTFUSE=1 must equal
+the reference's with FICUS_NO_LISTFUSE=1.
 
   python3 ficus-tests/itere_identity.py --elm BIN --elm-home H [--ref bin/elmficITERC1] [--jobs 2]
 Exit 1 on a difference."""
@@ -33,6 +34,7 @@ def main():
             m = re.search(r"FICUS_LISTFUSE_STATS: (\d+)", err)
             k = int(m.group(1)) if m else 0
             off = compile_c(elm, home, src, flags, {"FICUS_NO_LISTFUSE": "1"}, tmp)[0] if k else None
+            if k: old = compile_c(ref, home, src, flags, {"FICUS_NO_LISTFUSE": "1"}, tmp)[0]   # a reference since ITER-e fuses too
             return job, new, old, off, k, err
         with ThreadPoolExecutor(a.jobs) as ex:
             for (n, src, flags), new, old, off, k, err in ex.map(one, jobs):
