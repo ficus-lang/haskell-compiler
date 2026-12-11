@@ -1,0 +1,31 @@
+diff --git a/cases/1766-iterative-search/case.json b/cases/1766-iterative-search/case.json
+index 686ab27..70c017c 100644
+--- a/cases/1766-iterative-search/case.json
++++ b/cases/1766-iterative-search/case.json
+@@ -2,8 +2,7 @@
+   "issue": 1766,
+   "group": "A",
+   "symptom": "WRONG-REJECT",
+-  "expected": "reject",
+-  "disposition": "decided",
+-  "notes": "`.elm` follows 0.19.3 (FIX-tyext, 10 Dec 2026): accepting this needs the same generalization of recursive groups as N-inferred-group-two-types. Accepted in the -fic twin.",
+-  "expected_error_title": "TYPE MISMATCH"
++  "expected": "accept",
++  "disposition": "bug",
++  "notes": "Annotated top level values, unannotated mutually recursive local functions: 0.19 reported two identical types as different. Fixed for `.elm` and `.fic` (the Haskell 98 group rule, TY-1766, FIX-1766)."
+ }
+diff --git a/cases/N-inferred-group-two-types/case.json b/cases/N-inferred-group-two-types/case.json
+index 5ed29bb..d47efad 100644
+--- a/cases/N-inferred-group-two-types/case.json
++++ b/cases/N-inferred-group-two-types/case.json
+@@ -2,8 +2,7 @@
+   "issue": null,
+   "group": "N",
+   "symptom": "EXTENSION",
+-  "expected": "reject",
++  "expected": "accept",
+   "disposition": "decided",
+-  "notes": "`.elm` follows 0.19.3 (FIX-tyext, 10 Dec 2026): an unannotated recursive group used at two element types is rejected. The extension is in the -fic twin.",
+-  "expected_error_title": "TYPE MISMATCH"
++  "notes": "Standard Hindley-Milner generalization of an inferred recursive group (the Haskell 98 group rule, TY-1766, FIX-1766), in `.elm` and `.fic`. Two unannotated mutually recursive functions evens and odds, used from outside the group at two element types (evens [1,2,3] and odds [\"a\"]). Official 0.19.3 rejects it."
+ }

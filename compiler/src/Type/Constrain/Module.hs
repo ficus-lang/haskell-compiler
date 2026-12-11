@@ -16,7 +16,6 @@ import qualified Reporting.Error.Type as E
 import qualified Type.Constrain.Expression as Expr
 import qualified Type.Instantiate as Instantiate
 import qualified Type.Recorder as Recorder
-import qualified Type.RecGroups as RecGroups
 import Type.Type (Type(..), Constraint(..), (==>), mkFlexVar, nameToRigid, never)
 
 
@@ -24,9 +23,9 @@ import Type.Type (Type(..), Constraint(..), (==>), mkFlexVar, nameToRigid, never
 -- CONSTRAIN
 
 
-constrain :: RecGroups.RecGroups -> Maybe Recorder.Recorder -> Can.Module -> IO Constraint
-constrain recGroups maybeRec (Can.Module home _ _ decls _ _ _ effects) =
-  let env = Expr.Env Map.empty maybeRec recGroups in
+constrain :: Maybe Recorder.Recorder -> Can.Module -> IO Constraint
+constrain maybeRec (Can.Module home _ _ decls _ _ _ effects) =
+  let env = Expr.Env Map.empty maybeRec in
   case effects of
     Can.NoEffects ->
       constrainDecls env decls CSaveTheEnvironment

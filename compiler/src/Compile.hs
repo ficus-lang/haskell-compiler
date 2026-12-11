@@ -41,7 +41,6 @@ import qualified Type.Requirements as Requirements
 import qualified Nitpick.Constraints as NitpickConstraints
 import qualified Type.Readout as Readout
 import qualified Type.Recorder as Recorder
-import qualified Type.RecGroups as RecGroups
 import qualified Type.Solve as Type
 
 import System.IO.Unsafe (unsafePerformIO)
@@ -69,7 +68,7 @@ compile =
 compileWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
 compileWith mode pkg ifaces modul =
   do  canonical   <- canonicalize mode pkg ifaces modul
-      annotations0 <- typeCheck mode ifaces modul canonical
+      annotations0 <- typeCheck ifaces modul canonical
       ()          <- nitpick canonical
       objects0    <- optimize modul annotations0 canonical
       let (annotations, objects) = markCustomOperators (Localizer.fromModule modul) canonical annotations0 objects0
@@ -87,7 +86,7 @@ compileTyped =
 compileTypedWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error (Artifacts, Readout.Typed)
 compileTypedWith mode pkg ifaces modul =
   do  canonical   <- canonicalize mode pkg ifaces modul
-      (annotations0, typed) <- typeCheckTyped mode ifaces modul canonical
+      (annotations0, typed) <- typeCheckTyped ifaces modul canonical
       ()          <- nitpick canonical
       objects0    <- optimize modul annotations0 canonical
       let (annotations, objects) = markCustomOperators (Localizer.fromModule modul) canonical annotations0 objects0
@@ -102,7 +101,7 @@ compileTypedWith mode pkg ifaces modul =
 compileJs :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
 compileJs mode pkg ifaces modul =
   do  canonical   <- canonicalize mode pkg ifaces modul
-      annotations0 <- typeCheck mode ifaces modul canonical
+      annotations0 <- typeCheck ifaces modul canonical
       ()          <- nitpick canonical
       objects0    <- optimizeWith True modul annotations0 canonical
       let localizer = Localizer.fromModule modul
@@ -113,12 +112,12 @@ compileJs mode pkg ifaces modul =
       if not (JsElab.needed (NitpickConstraints.constrainedNodes nodes) table canonical)
         then
           if not vec then return (Artifacts canonical annotations objects) else
-            do  (_, typed) <- typeCheckTyped mode ifaces modul canonical
+            do  (_, typed) <- typeCheckTyped ifaces modul canonical
                 objectsV <- optimizeWith True modul annotations0 (JsVecElab.rewrite ifaces typed canonical)
                 let (_, objectsV1) = markCustomOperators localizer canonical annotations0 objectsV
                 return (Artifacts canonical annotations objectsV1)
         else
-          do  (_, typed) <- typeCheckTyped mode ifaces modul canonical
+          do  (_, typed) <- typeCheckTyped ifaces modul canonical
               let result = JsElab.elaborate table (JsElab.unionsOf ifaces canonical) annotations0 typed canonical
               let elaborated = if vec then JsVecElab.rewrite ifaces typed (JsElab._module result) else JsElab._module result
               objects1 <- optimizeWith True modul annotations0 elaborated
@@ -153,13 +152,9 @@ canonicalize mode pkg ifaces modul =
 
 -- Ficus (ATTACH A2): the solver gets the table of the members the module can see, and the annotation of a
 -- constrained definition becomes its constrained scheme (Type.Members, AST.Constraints)
-typeCheck :: Mode.Mode -> Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error (Map.Map N.Name Can.Annotation)
-typeCheck mode ifaces modul canonical =
-  let
-    check groups =
-      checkShapes canonical (Type.runWith (Members.toTable ifaces canonical) (Requirements.kindsOf canonical) =<< Type.constrain groups Nothing canonical)
-  in
-  case unsafePerformIO (RecGroups.checkElm (Mode._fic mode) check) of
+typeCheck :: Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error (Map.Map N.Name Can.Annotation)
+typeCheck ifaces modul canonical =
+  case unsafePerformIO (checkShapes canonical (Type.runWith (Members.toTable ifaces canonical) (Requirements.kindsOf canonical) =<< Type.constrain Nothing canonical)) of
     Right annotations ->
       Right (Map.union (Members.wrapAnnotations canonical annotations) (Members.embedded ifaces))
 
@@ -167,9 +162,9 @@ typeCheck mode ifaces modul canonical =
       Left (E.BadTypes (Localizer.fromModule modul) errors)
 
 
-typeCheckTyped :: Mode.Mode -> Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error (Map.Map N.Name Can.Annotation, Readout.Typed)
-typeCheckTyped mode ifaces modul canonical =
-  case unsafePerformIO (RecGroups.checkElm (Mode._fic mode) (typeCheckTypedIO ifaces canonical)) of
+typeCheckTyped :: Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error (Map.Map N.Name Can.Annotation, Readout.Typed)
+typeCheckTyped ifaces modul canonical =
+  case unsafePerformIO (typeCheckTypedIO ifaces canonical) of
     Right result ->
       Right result
 
@@ -177,10 +172,10 @@ typeCheckTyped mode ifaces modul canonical =
       Left (E.BadTypes (Localizer.fromModule modul) errors)
 
 
-typeCheckTypedIO :: Map.Map Module.Name I.Interface -> Can.Module -> RecGroups.RecGroups -> IO (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation, Readout.Typed))
-typeCheckTypedIO ifaces canonical groups =
+typeCheckTypedIO :: Map.Map Module.Name I.Interface -> Can.Module -> IO (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation, Readout.Typed))
+typeCheckTypedIO ifaces canonical =
   do  recorder <- Recorder.new
-      constraint <- Type.constrain groups (Just recorder) canonical
+      constraint <- Type.constrain (Just recorder) canonical
       result <- checkShapes canonical (Type.runWith (Members.toTable ifaces canonical) (Requirements.kindsOf canonical) constraint)
       case result of
         Left errors ->
