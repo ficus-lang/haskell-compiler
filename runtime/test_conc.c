@@ -13,7 +13,15 @@
  *      reclaims it by the exclusive rule or copies it, depending on the race; every write must be in the end result); a shared Array
  *      (fic_vec of references) updated by four threads at once (push, set, unique: copies, counts given up atomically) and
  *      Array.repeat of a shared element;
- *   5. sticky global: a Dict made sticky, read, dup'd, dropped and sent by four threads; made local again at the end and dropped.
+ *   5. sticky global: a Dict made sticky, read, dup'd, dropped and sent by four threads; swept at the end (fic_mt_unstick);
+ * T1c-1 review 1 (docs/notes/T1C-1.md):
+ *   6. M1: the last holder of a shared object gives it up through fic_drop_shared / fic_rc_lose (the drop specialization of CGen and
+ *      the fic_vec_* copies): on the same thread, on another thread, and two holders at once; nothing may stay live;
+ *   7. S1: sticky globals whose counts change while sticky: a second global made from the first and stuck later, a Lazy cell whose
+ *      force gives up a thunk that holds a sticky node and stores a value that holds another, a reference held and let go meanwhile;
+ *      the sweep frees everything once (ASan) and nothing stays live;
+ *   8. S2: the uniqueness reads (fic_is_unique, FIC_VECTOR_UNIQUE_AT) of a shared Vector against its atomic counts (TSan);
+ *   9. S3: a process record named in a message is marked shared and not walked below; the registry reclaims it by the exclusive rule.
  * At the end every thread has called fic_mt_thread_end; the counters summed must show nothing live, and every slab is given back.
  *
  *   cc -std=c99 -O2 -DFIC_MT -DFIC_RC -I . test_conc.c -pthread [-fsanitize=thread | -fsanitize=address,undefined] */
@@ -66,10 +74,7 @@ static fic_ref chan_recv(chan *ch) {
 static void send_msg(chan *ch, fic_ref x) { fic_cross(x); chan_send(ch, x); }
 
 /* the end of a worker thread */
-static void worker_end(void) {
-  fic_mt_thread_end();
-  free(fic_xstack); fic_xstack = NULL; fic_xtop = fic_xcap = 0;
-}
+static void worker_end(void) { fic_mt_thread_end(); }       /* counters folded; the drop, walk and copy stacks freed */
 
 /* ---- shapes ---- */
 static fic_ref mkstr(const char *s) {
@@ -261,6 +266,78 @@ static void *gl_sink(void *arg) {
   return NULL;
 }
 
+/* ---- T1c-1 review 1 ---- */
+/* the live count of the program: this thread's plus the folded counters of the threads that ended */
+static size_t live_now(void) { fic_mt_stats_collect(); return fic_live_objects; }
+static fic_ref mkbox(int64_t i) { fic_ref b = (fic_ref)fic_alloc(16, 0, 0); ((int64_t *)(b + 1))[0] = i; return b; }
+static fic_ref mkarray(int64_t n) {                         /* an Array (fic_vec) of n boxed Ints */
+  fic_ref a = fic_vec_new(n, sizeof(fic_word), FIC_TAG_VEC_REF);
+  int64_t i;
+  for (i = 0; i < n; i++) { fic_ref b = mkbox(i); memcpy(fic_vec_at(a, i), &b, sizeof b); }
+  FIC_VEC(a)->len = n;
+  return a;
+}
+/* `case x of h :: t`, as CGen's drop specialization writes it (Ficus.Mono.CGen.Values.specCode, no reuse token; MT: FIC_RC_READ) */
+static void spec_take(fic_ref x, fic_ref *h, fic_ref *t) {
+  fic_ref *f = (fic_ref *)(x + 1);
+  if (FIC_RC_READ(x) == 1) { *h = f[0]; *t = f[1]; fic_free_obj(x); }
+  else { *h = fic_dup(f[0]); *t = fic_dup(f[1]); fic_drop_shared(x); }
+}
+/* the list of mklist taken apart cell by cell; the sum of its boxed Ints (the odd cells hold strings) */
+static int64_t list_take_sum(fic_ref xs) {
+  int64_t s = 0;
+  while (xs->nptr == 2) {
+    fic_ref h, t;
+    spec_take(xs, &h, &t);
+    if (h->tag == 0) s += ((int64_t *)(h + 1))[0];
+    fic_drop(h); xs = t;
+  }
+  fic_drop(xs);
+  return s;
+}
+static int64_t list_take_sum_expect(int64_t n) { int64_t s = 0, i; for (i = 0; i < n; i += 2) s += i; return s; }
+#define M1_LEN 1000
+#define M1_MSGS (100 * SCALE)
+#define M1_RACES (2000 * SCALE)
+static chan m1_ch;
+static void *m1_sender(void *arg) {
+  int i;
+  (void)arg;
+  for (i = 0; i < M1_MSGS; i++) { fic_ref xs = mklist(M1_LEN, i); fic_dup(xs); send_msg(&m1_ch, xs); fic_drop(xs); }   /* let go after the send */
+  chan_send(&m1_ch, NULL);
+  worker_end();
+  return NULL;
+}
+static void *m1_receiver(void *arg) {
+  fic_ref m;
+  (void)arg;
+  while ((m = chan_recv(&m1_ch)) != NULL) WCHECK(list_take_sum(m) == list_take_sum_expect(M1_LEN));
+  worker_end();
+  return NULL;
+}
+static pthread_barrier_t m1_bar; static fic_ref m1_cell;
+static void *m1_racer(void *arg) {
+  fic_ref h, t;
+  (void)arg;
+  pthread_barrier_wait(&m1_bar);
+  spec_take(m1_cell, &h, &t);
+  fic_drop(h); fic_drop(t);
+  worker_end();
+  return NULL;
+}
+static fic_ref s2_vec;
+static void *s2_reader(void *arg) {
+  int i;
+  (void)arg;
+  for (i = 0; i < 100000 * SCALE; i++) {
+    fic_dup(s2_vec);
+    WCHECK(!fic_is_unique(s2_vec) && !FIC_VECTOR_UNIQUE_AT(s2_vec, 0));
+    fic_drop(s2_vec);
+  }
+  worker_end();
+  return NULL;
+}
+
 static void run(int n, void *(*fs[])(void *), void *args[]) {
   pthread_t t[8];
   int i;
@@ -356,20 +433,104 @@ int main(void) {
     void *(*fs[5])(void *) = { gl_reader, gl_reader, gl_reader, gl_reader, gl_sink };
     void *args[5] = { NULL, NULL, &gl_ch, &gl_ch, NULL };
     global_dict = mkdict(0, 511);
-    fic_mt_stick(global_dict);
+    fic_mt_stick(&global_dict, 1);
     CHECK("sticky global: every node sticky", FIC_IS_STICKY(global_dict) && FIC_IS_STICKY(((fic_ref *)(global_dict + 1))[1]) && !FIC_IS_STATIC(global_dict)
           && FIC_IS_STATIC(&fic_nul0));
     chan_init(&gl_ch);
     run(5, fs, args);
     chan_free(&gl_ch);
     CHECK("sticky global: read, dup'd, dropped and sent by four threads", !worker_bad && global_dict->rc == (FIC_IMMORTAL | 1u));
-    fic_mt_unstick(global_dict);
-    CHECK("sticky global: local again at the end", global_dict->rc == 1 && ((fic_ref *)(global_dict + 1))[0]->rc == 1);
-    fic_drop(global_dict);
+    { size_t before = live_now();
+      fic_mt_unstick(&global_dict, 1);
+      CHECK("sticky global: the sweep frees the 511 nodes", before - live_now() == 511); }
+  }
+  /* 6 */
+  {
+    size_t before = live_now();
+    fic_ref xs = mklist(M1_LEN, 1);
+    fic_dup(xs); fic_cross(xs); fic_drop(xs);                       /* every cell FIC_SHARED | 1: one holder */
+    WCHECK(list_take_sum(xs) == list_take_sum_expect(M1_LEN));
+    CHECK("M1: the last holder takes a shared list apart (drop specialization), same thread: nothing live", !worker_bad && live_now() == before);
+  }
+  {
+    size_t before = live_now();
+    void *(*fs[2])(void *) = { m1_sender, m1_receiver };
+    void *args[2] = { NULL, NULL };
+    chan_init(&m1_ch); m1_ch.limit = 4;
+    run(2, fs, args);
+    chan_free(&m1_ch);
+    CHECK("M1: the receiving thread is the last holder (sender let go after the send): nothing live", !worker_bad && live_now() == before);
+  }
+  {
+    size_t before = live_now();
+    fic_ref a = mkarray(16), x = mkbox(-1), r;
+    fic_dup(a); fic_cross(a); fic_drop(a); r = fic_vec_push(a, &x); fic_drop(r);
+    a = mkarray(16); x = mkbox(-2); fic_dup(a); fic_cross(a); fic_drop(a); r = fic_vec_set(a, 3, &x); fic_drop(r);
+    a = mkarray(16); fic_dup(a); fic_cross(a); fic_drop(a); r = fic_vec_unique(a); fic_drop(r);
+    a = mkarray(16); fic_dup(a); fic_cross(a); fic_drop(a); r = fic_vec_append(a, mkarray(4)); fic_drop(r);
+    CHECK("M1: push, set, unique and append of an Array with one flagged holder: nothing live", live_now() == before);
+  }
+  {
+    size_t before = live_now();
+    void *(*fs[2])(void *) = { m1_racer, m1_racer };
+    void *args[2] = { NULL, NULL };
+    int k;
+    for (k = 0; k < M1_RACES; k++) {
+      m1_cell = mknode(mkbox(k), fic_dup(&fic_nul0), k); fic_dup(m1_cell); fic_dup(m1_cell);
+      fic_cross(m1_cell); fic_drop(m1_cell);                       /* FIC_SHARED | 2: two holders */
+      pthread_barrier_init(&m1_bar, NULL, 2);
+      run(2, fs, args);
+      pthread_barrier_destroy(&m1_bar);
+    }
+    sprintf(what, "M1: two holders take a shared cell apart at once, %d rounds: nothing live", M1_RACES);
+    CHECK(what, !worker_bad && live_now() == before);
+  }
+  /* 7 */
+  {
+    size_t before = live_now();
+    fic_ref g[3], lz, thunk, keep;
+    g[0] = mkdict(0, 63);
+    lz = (fic_ref)fic_alloc(sizeof(fic_hdr) + 16, FIC_MT_TAG_LAZY, 1);     /* a Lazy cell { slot, state } in THUNK state */
+    thunk = mknode(fic_dup(((fic_ref *)(g[0] + 1))[0]), fic_dup(&fic_nul0), 1);    /* the thunk holds part of g0 (counted) */
+    ((fic_ref *)(lz + 1))[0] = thunk; ((int64_t *)(lz + 1))[1] = 0;
+    g[1] = mknode(fic_dup(g[0]), lz, 2);                            /* a global holding g0 and the cell */
+    fic_mt_stick(g, 2);
+    CHECK("S1: the Lazy cell is shared, not sticky, and its thunk stays local", lz->rc == (FIC_SHARED | 1u) && thunk->rc == 1);
+    g[2] = mknode(fic_dup(((fic_ref *)(g[0] + 1))[1]), fic_dup(&fic_nul0), 3);    /* a later global: an uncounted reference into g0 */
+    fic_mt_stick(&g[2], 1);
+    keep = fic_dup(((fic_ref *)(g[0] + 1))[1]);                      /* held and let go while sticky */
+    ((fic_ref *)(lz + 1))[0] = mknode(fic_dup(((fic_ref *)(g[0] + 1))[1]), fic_dup(&fic_nul0), 4);   /* the force: the value */
+    lz->nptr = 1; fic_drop(thunk);                                   /* ... and the thunk dies, giving up a sticky node */
+    fic_drop(keep);
+    fic_mt_unstick(g, 3);
+    CHECK("S1: the sweep after a force and a late global: nothing live", live_now() == before);
+  }
+  /* 8 */
+  {
+    void *(*fs[2])(void *) = { s2_reader, s2_reader };
+    void *args[2] = { NULL, NULL };
+    s2_vec = fic_vector_new(8, 8, NULL); FIC_VECTOR(s2_vec)->len = 8;
+    fic_dup(s2_vec); fic_cross(s2_vec); fic_drop(s2_vec);
+    run(2, fs, args);
+    CHECK("S2: uniqueness reads of a shared Vector from two threads: never unique", !worker_bad && s2_vec->rc == (FIC_SHARED | 1u));
+    fic_drop(s2_vec);
+  }
+  /* 9 */
+  {
+    size_t before = live_now();
+    fic_ref box = mkbox(9), rec = (fic_ref)fic_alloc(sizeof(fic_hdr) + 8, FIC_MT_TAG_CPROC, 1), msg;
+    ((fic_ref *)(rec + 1))[0] = box;                                 /* the record's mailbox, say: local to its owner */
+    msg = mknode(fic_dup(rec), fic_dup(&fic_nul0), 9);               /* a Pid in a message; the registry keeps `rec` */
+    fic_cross(msg);
+    CHECK("S3: the record is marked shared, the walk does not go below it", rec->rc == (FIC_SHARED | 2u) && box->rc == 1
+          && (box->cls & FIC_CLS_CROSSED) == 0 && (rec->cls & FIC_CLS_CROSSED) != 0);
+    fic_drop(msg);                                                   /* the receiver lets go: the registry is the last holder */
+    CHECK("S3: the registry reclaims it by the exclusive rule", FIC_RC_EXCL(rec) && rec->rc == 1);
+    fic_drop(rec);
+    CHECK("S3: nothing live", live_now() == before);
   }
   fic_mt_stats_collect();
   CHECK("nothing live in the sum of the threads' counters", fic_live_objects == 0);
-  free(fic_xstack);
 #ifndef FIC_NO_POOL
   fic_mt_pool_release_all();
 #endif

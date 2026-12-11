@@ -26,11 +26,11 @@ import qualified Ficus.Mono.FileSystem as FileSystem
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
 import qualified Ficus.Mono.MtMode as MtMode
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, stringRuntime, vectorRuntime, vectorRuntimeMt)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, vectorRuntime, vectorRuntimeMt)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
-import Ficus.Mono.Concurrent (concRuntime, concUsed, patchSched)
+import Ficus.Mono.Concurrent (concRuntime, concRuntimeMt, concUsed, patchSched)
 import Ficus.Mono.Lazy (lazyRuntime, lazyRuntimeMt, lazyUsed)
 import Ficus.Mono.WasmHost (hostRuntime, hostUsed)
 import Ficus.Mono.WebHttp (httpRuntime, httpUsed)
@@ -102,7 +102,7 @@ generateWith order rcMode program =
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
               -- T1a: a program that calls a kernel of Concurrent gets the patched scheduler and runtime/fic_conc.h after it
               usesConc = usesSched && concUsed body
-              schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ concRuntime else schedRuntime
+              schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ MtMode.pick concRuntime concRuntimeMt else schedRuntime
               -- IO-a: a program that reaches a shim of runtime/fic_io.h gets it before the scheduler, whose loops stop at Cli.exit
               usesIoRt = Io.bodyUsesIo body
               schedText1 = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
@@ -128,12 +128,12 @@ generateWith order rcMode program =
                     ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtMode.pick vectorRuntime vectorRuntimeMt ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then closureRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then MtMode.pick closureRuntime closureRuntimeMt ++ "\n" else "")
                     ++ (if lazyUsed body then MtMode.pick lazyRuntime lazyRuntimeMt ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
-                    ++ (if "fic_vsort" `List.isInfixOf` body then sortRuntime ++ "\n" else "")
+                    ++ (if "fic_vsort" `List.isInfixOf` body then MtMode.pick sortRuntime sortRuntimeMt ++ "\n" else "")
                     ++ (if "fic_fd_" `List.isInfixOf` body then fdlibmRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_sz_", "FIC_SZ_"] then sizedRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then jsArrayRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then MtMode.pick jsArrayRuntime jsArrayRuntimeMt ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_", "fic_vdom_", "fic_file_"] then stringRuntime ++ "\n" else "")
                     -- the kernels of elm/json and elm/bytes, after the runtimes they are written with
                     ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then jsonRuntime ++ "\n" else "")     -- WEB-file: descriptions are JSON
@@ -192,8 +192,18 @@ program' info root clones =
       -- E3b: and the decoder of the flags, which fic_app_start names
       forM_ (workerFlags info root) (\t -> helper (HPortDecW t))
       genHelpers info
+      -- T1c-1 review 1, S1: an MT program records the reference paths of all the globals after the last one is made
+      -- (runtime/fic_mt_cross.h fic_mt_globals); they are made sticky at the first spawn (fic_mt_stick_globals, T1c-2), and swept at
+      -- the end (fic_mt_unstick, below)
+      rcInit <- gets gRc
+      let globalPaths = concatMap (\d -> refPaths (mdResult d) (globalName d)) values
+          stickRoots = if MtMode.mtOn && rcInit && not (null globalPaths) then Just (length globalPaths) else Nothing
+      forM_ stickRoots (\n -> emit ("static fic_ref fic_mt_roots[" ++ show n ++ "];        /* T1c-1: the globals' reference paths (fic_mt_cross.h) */"))
       emit "static void fic_init(void) {"
       indented (forM_ values (\d -> emit (globalName d ++ " = " ++ valueName d ++ "();")))
+      forM_ stickRoots (\n -> indented $
+        do  forM_ (zip [0 :: Int ..] globalPaths) (\(i, p) -> emit ("fic_mt_roots[" ++ show i ++ "] = " ++ p ++ ";"))
+            emit ("fic_mt_globals(fic_mt_roots, " ++ show n ++ ");"))
       emit "}"
       emit ""
       modify' (\g -> g { gWhere = "" })        -- the program shape is not inside a clone
@@ -236,9 +246,15 @@ program' info root clones =
                   unless (null values) $
                     do  forM_ values (\d -> mapM_ (\p -> emit (lazyMark ++ "fic_lazy_sever_root(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d)))
                         emit (lazyMark ++ "fic_lazy_sever_run();")
-                  forM_ values (\d -> mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d)))
+                  unless (MtMode.mtOn) (forM_ values (\d -> mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d))))
                   emit "#endif"
             when rcMode (emit "/* PK_RELEASE */")
+            -- T1c-1 review 1, S1: in an MT program the globals are swept (fic_mt_unstick) after everything else that may hold a part
+            -- of them has let go (the string cache of PK_RELEASE included): a sticky node freed earlier would be dropped again
+            forM_ stickRoots (\n ->
+              do  emit "#if defined(FIC_DROP_ALL) || defined(FIC_STATS)"
+                  emit ("fic_mt_unstick(fic_mt_roots, " ++ show n ++ ");")
+                  emit "#endif")
             emit "#if defined(FIC_DROP_ALL) || defined(FIC_STATS)"
             emit "if (fic_shutdown() != 0) return 3;"
             emit "#endif"

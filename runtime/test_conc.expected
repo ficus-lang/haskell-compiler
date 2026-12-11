@@ -12,5 +12,15 @@ ok   shared Array: push, set, unique and repeat from four threads
 ok   shared Array: its count and an element's are back
 ok   sticky global: every node sticky
 ok   sticky global: read, dup'd, dropped and sent by four threads
-ok   sticky global: local again at the end
+ok   sticky global: the sweep frees the 511 nodes
+ok   M1: the last holder takes a shared list apart (drop specialization), same thread: nothing live
+ok   M1: the receiving thread is the last holder (sender let go after the send): nothing live
+ok   M1: push, set, unique and append of an Array with one flagged holder: nothing live
+ok   M1: two holders take a shared cell apart at once, 2000 rounds: nothing live
+ok   S1: the Lazy cell is shared, not sticky, and its thunk stays local
+ok   S1: the sweep after a force and a late global: nothing live
+ok   S2: uniqueness reads of a shared Vector from two threads: never unique
+ok   S3: the record is marked shared, the walk does not go below it
+ok   S3: the registry reclaims it by the exclusive rule
+ok   S3: nothing live
 ok   nothing live in the sum of the threads' counters

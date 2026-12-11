@@ -172,9 +172,16 @@ static size_t fic_huge_page;
 
 /* the mapping's length for a block of `bytes`, a whole number of pages */
 static size_t fic_huge_len(size_t bytes) {
+#ifndef FIC_MT
   if (fic_huge_page == 0) { long ps = sysconf(_SC_PAGESIZE); fic_huge_page = ps > 0 ? (size_t)ps : 4096; }
   if (bytes > SIZE_MAX / 2) abort();
   return (bytes + FIC_HUGE_PRE + fic_huge_page - 1) & ~(fic_huge_page - 1);
+#else
+  size_t pg = __atomic_load_n(&fic_huge_page, __ATOMIC_RELAXED);     /* MT: any thread may set it first, always to the same value */
+  if (pg == 0) { long ps = sysconf(_SC_PAGESIZE); pg = ps > 0 ? (size_t)ps : 4096; __atomic_store_n(&fic_huge_page, pg, __ATOMIC_RELAXED); }
+  if (bytes > SIZE_MAX / 2) abort();
+  return (bytes + FIC_HUGE_PRE + pg - 1) & ~(pg - 1);
+#endif
 }
 
 /* a fresh mapping of len bytes (whole pages) at a 2 MB boundary: map len + 2 MB, give back the head and the tail */
@@ -433,7 +440,11 @@ static inline void fic_drop_shared(fic_ref p) { FIC_STAT(fic_n_drop++); p->rc--;
 #include "fic_mt_count.h"
 #endif
 /* uniqueness: the one owner may update in place */
+#ifndef FIC_MT
 static inline int fic_is_unique(fic_ref p) { return p->rc == 1; }
+#else
+static inline int fic_is_unique(fic_ref p) { return FIC_RC_READ(p) == 1; }
+#endif
 /* free the memory of an object whose fields were moved out (nothing below it is released) */
 static inline void fic_free_shell(fic_ref p) { fic_free_obj(p); }
 
@@ -456,7 +467,11 @@ static inline fic_ref fic_nil(void) { FIC_RC_DUP((fic_ref)&fic_nul0); return (fi
 #define FIC_MOVE(x) (x)
 #ifdef FIC_CHECK
 static inline fic_ref fic_check_unique(fic_ref p, const char *where) {
+#ifndef FIC_MT
   if (p->rc != 1) { fprintf(stderr, "FIC_CHECK: %s: object with count %u is not unique\n", where, (unsigned)p->rc); abort(); }
+#else
+  if (FIC_RC_READ(p) != 1) { fprintf(stderr, "FIC_CHECK: %s: object with count %u is not unique\n", where, (unsigned)FIC_RC_READ(p)); abort(); }
+#endif
   return p;
 }
 #  define FIC_CHECK_UNIQUE(x) fic_check_unique((x), __FILE__)
@@ -627,10 +642,13 @@ static size_t fic_check_object(const fic_hdr *o) {
 static int fic_shutdown(void) {
   int bad = 0;
 #else
+#include "fic_mt_cross.h"
 #include "fic_mt_end.h"
 static int fic_shutdown(void) {
   int bad = 0;
   fic_mt_stats_collect();       /* the counters of the threads that ended */
+  fic_mt_stacks_release();      /* this thread's walk and copy stacks (LeakSanitizer) */
+  fic_mt_stacks_free();         /* this thread's stacks (fic_main runs on a thread of its own, S6; nothing is dropped below) */
 #endif
 #ifdef FIC_DROP_ALL
   {

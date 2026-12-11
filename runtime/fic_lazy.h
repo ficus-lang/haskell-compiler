@@ -14,6 +14,10 @@
 #define FIC_LAZY_H
 
 #define FIC_TAG_LAZY 0xFFF2u
+#ifndef FIC_MT
+#else
+FIC_STATIC_ASSERT(FIC_TAG_LAZY == FIC_MT_TAG_LAZY, lazy_tag_mt);   /* the sticky walk knows the tag (fic_mt_cross.h) */
+#endif
 
 enum { FIC_LAZY_THUNK, FIC_LAZY_FORCING, FIC_LAZY_VALUE, FIC_LAZY_CLEARED };
 

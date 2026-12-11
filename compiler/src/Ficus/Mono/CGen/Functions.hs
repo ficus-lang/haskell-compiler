@@ -23,6 +23,7 @@ import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, clo
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
+import qualified Ficus.Mono.MtMode as MtMode
 
 
 
@@ -38,7 +39,7 @@ genFunction info d =
       -- otherwise in this body, unchanged (no test in its self tail call: that one defeated GCC's constant propagation, gourdon +46%).
       let claim = Map.lookup (mdClone d) (iUnique info)
           entryPs = [ localName (fst (mdParams d !! i)) | i <- maybe [] ucEntry claim ]
-          test = List.intercalate " && " [ p ++ "->rc == 1" | p <- entryPs ]
+          test = List.intercalate " && " [ MtMode.rcIsOne p | p <- entryPs ]
           callOf cu = functionName cu ++ "(" ++ List.intercalate ", " (map (localName . fst) (mdParams d)) ++ ")"
       rcMode <- gets gRc
       let dispatch = case (rcMode, claim >>= ucDispatch >>= \c -> Map.lookup c (iClones info)) of

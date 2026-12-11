@@ -3,6 +3,7 @@ module Ficus.Mono.MtMode
   ( mtOn
   , mtDefine
   , pick
+  , rcIsOne
   )
   where
 
@@ -30,3 +31,11 @@ mtDefine = if mtOn then "#define FIC_MT 1\n" else ""
 -- | the ST or the MT text of a runtime piece
 pick :: String -> String -> String
 pick st mt = if mtOn then mt else st
+
+
+-- | the C test "the object at expr has count 1": `expr->rc == 1` in an ST program (the text of before); in an MT program the read goes
+-- through FIC_RC_READ (a relaxed atomic load under ThreadSanitizer, a plain load otherwise), so that a uniqueness test of an object
+-- another thread counts atomically is not a data race (T1c-1 review 1, S2)
+rcIsOne :: String -> String
+rcIsOne e = if mtOn then "FIC_RC_READ(" ++ e ++ ") == 1" else e ++ "->rc == 1"
+

@@ -29,12 +29,13 @@ done
 # T1c-1: the MT runtime (fic_rt.h with -DFIC_MT: the fic_mt_*.h files of its FIC_MT groups). test_mt: one extra thread; test_conc: a
 # stress with several threads, also under ThreadSanitizer (no report allowed; skipped with a note when the compiler has no TSan
 # runtime). Under SAN the pool stays on (remote free needs the slabs) and ASan poisons its free cells; test_conc also runs without it.
-# The FIC_MT groups must be where the compiler expands them (Ficus.Mono.Embed: fic_rt.h, fic_vector.h, fic_lazy.h, fic_vdom_diff.h),
+# The FIC_MT groups must be where the compiler expands them (Ficus.Mono.Embed: fic_rt.h, fic_vector.h, fic_lazy.h, fic_vdom_diff.h;
+# since T1c-1 review 1 also fic_closure.h, fic_jsarray.h, fic_sort.h, fic_conc.h),
 # and runtime/mt_select.py must accept them in both modes.
 groups=$(cd "$here" && grep -l '^#ifndef FIC_MT$' *.h | tr '\n' ' ')
-if [ "$groups" = "fic_lazy.h fic_rt.h fic_vdom_diff.h fic_vector.h " ]; then echo "ok   FIC_MT groups only in the files the compiler expands"
+if [ "$groups" = "fic_closure.h fic_conc.h fic_jsarray.h fic_lazy.h fic_rt.h fic_sort.h fic_vdom_diff.h fic_vector.h " ]; then echo "ok   FIC_MT groups only in the files the compiler expands"
 else echo "FAIL FIC_MT groups in: $groups"; bad=1; fi
-for f in fic_rt.h fic_vector.h fic_lazy.h fic_vdom_diff.h; do
+for f in fic_rt.h fic_vector.h fic_lazy.h fic_vdom_diff.h fic_closure.h fic_jsarray.h fic_sort.h fic_conc.h; do
   for m in st mt; do python3 "$here/mt_select.py" $m "$here/$f" > /dev/null || { echo "FAIL mt_select $m $f"; bad=1; }; done
 done
 mt_test() {   # name source compiler flags...

@@ -5,7 +5,7 @@ module Ficus.Mono.Concurrent
   , concTypeNames, concOn
   , concRedirect
   , concKernels, concKernelId
-  , concRuntime, concUsed, patchSched
+  , concRuntime, concRuntimeMt, concUsed, patchSched
   , concJsKernel, concJsKernelNames
   )
   where
@@ -24,7 +24,7 @@ module Ficus.Mono.Concurrent
 import qualified Data.List as List
 import qualified Data.Map as Map
 
-import Ficus.Mono.Embed (embedFiles)
+import Ficus.Mono.Embed (embedFiles, embedFilesMt)
 
 
 concSource :: String
@@ -87,6 +87,12 @@ concKernels =
 concRuntime :: String
 concRuntime =
   $(embedFiles [ "runtime/fic_conc.h" ])
+
+
+-- T1c-1 review 1 (S3): the MT text (Ficus.Mono.MtMode): the registry reclaims a record shared by a message (exclusive rule)
+concRuntimeMt :: String
+concRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_conc.h" ])
 
 
 -- | T1a-2: the JavaScript kernels (runtime/fic_conc.js), emitted once by Generate.JavaScript after elm/core's Scheduler and Platform; a

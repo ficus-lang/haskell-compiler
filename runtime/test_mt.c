@@ -269,7 +269,6 @@ int main(void) {
   }
   bench_remote(100, 100000);
 #endif
-  free(fic_xstack); free(fic_cslot);
   fic_pool_release();
   fic_shutdown();
   return bad;

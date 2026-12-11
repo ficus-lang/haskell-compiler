@@ -29,13 +29,16 @@ static inline void fic_rc_add(fic_ref p, uint32_t n) {
   if ((int32_t)r >= 0) p->rc = r + n;
   else if ((r & FIC_STICKY) == 0) __atomic_fetch_add(&p->rc, n, __ATOMIC_RELAXED);
 }
-/* one reference less to an object that keeps others (its count is above 1, so it cannot die here) */
+/* one reference less to an object whose count the caller saw as not 1 (it took the children's counts it needs first). A local count
+   above 1 cannot die here, as in ST mode. A flagged count is never 1, so `not 1` includes FIC_SHARED | 1: this caller may be the last
+   holder, or become it in a race with another holder doing the same, so the flagged branch is a full release (acq_rel, freed when
+   it reaches FIC_SHARED; T1c-1 review M1: a fetch_sub alone leaked the object) */
 static inline void fic_rc_lose(fic_ref p) {
   uint32_t r = FIC_RC_READ(p);
   if ((int32_t)r >= 0) p->rc = r - 1;
-  else if ((r & FIC_STICKY) == 0) __atomic_fetch_sub(&p->rc, 1u, __ATOMIC_RELEASE);
+  else fic_drop_flagged(p);
 }
-/* a shared object (count above 1) loses one count: it cannot die (drop specialization, S4) */
+/* the drop of an object whose count the caller saw as not 1 (drop specialization, S4): a local one cannot die; a flagged one may */
 static inline void fic_drop_shared(fic_ref p) { FIC_STAT(fic_n_drop++); fic_rc_lose(p); }
 /* the exclusive rule (T1-D10): a flagged object with one holder (this one) becomes local again; 1 when it did. Out of line (cold). */
 static FIC_COLD int fic_excl_reclaim(fic_ref p) {

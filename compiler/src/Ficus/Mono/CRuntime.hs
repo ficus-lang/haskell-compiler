@@ -4,7 +4,9 @@ module Ficus.Mono.CRuntime
   ( prelude
   , preludeMt
   , closureRuntime
+  , closureRuntimeMt
   , jsArrayRuntime
+  , jsArrayRuntimeMt
   , stringRuntime
   , fdlibmRuntime
   , jsonRuntime
@@ -17,6 +19,7 @@ module Ficus.Mono.CRuntime
   , vectorRuntimeMt
   , sizedRuntime
   , sortRuntime
+  , sortRuntimeMt
   , platformRuntime
   , schedRuntime
   , portsRuntime
@@ -73,10 +76,22 @@ closureRuntime =
   $(embedFiles [ "runtime/fic_closure.h" ])
 
 
+-- T1c-1 review 1 (S2): the MT text (Ficus.Mono.MtMode): count reads of objects that may be shared go through FIC_RC_READ
+closureRuntimeMt :: String
+closureRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_closure.h" ])
+
+
 -- the primitives of Elm.JsArray (needs the closure runtime): emitted only by programs that use arrays
 jsArrayRuntime :: String
 jsArrayRuntime =
   $(embedFiles [ "runtime/fic_jsarray.h" ])
+
+
+-- T1c-1 review 1 (S2): the MT text (Ficus.Mono.MtMode): count reads of objects that may be shared go through FIC_RC_READ
+jsArrayRuntimeMt :: String
+jsArrayRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_jsarray.h" ])
 
 
 -- the String functions with code point semantics and the Unicode case tables (needs the closure runtime): emitted only by
@@ -149,6 +164,12 @@ sizedRuntime =
 sortRuntime :: String
 sortRuntime =
   $(embedFiles [ "runtime/fic_sort.h" ])
+
+
+-- T1c-1 review 1 (S2): the MT text (Ficus.Mono.MtMode): count reads of objects that may be shared go through FIC_RC_READ
+sortRuntimeMt :: String
+sortRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_sort.h" ])
 
 
 -- E1 (docs/EFFECTS-CHECK.md): the platform objects (the static empty bag of `Cmd.none`/`Sub.none`); emitted only by programs that use them
