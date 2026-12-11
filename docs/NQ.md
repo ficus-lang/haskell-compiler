@@ -21,6 +21,8 @@ submit says so (GATES-speed2; it would go stale or test an older commit). A STEP
   with only those steps, its lock lines removed and W, R, B fixed;
 - `run:FILE`: `sh FILE` in the worktree; passes on exit 0.
 
+**Post jobs.** `nq/post-steps.txt` is the step list of the full post job (build, every gate step in gates.sh order, summary; INTEG-7: ficus-post-21 plus dx0 t1a e1p-identity a3b-identity jsfeat). Submit with `nq/submit.sh ficus-post-NN WT COMMIT $(cat nq/post-steps.txt)`; add a new gate step to the file when it is added to gates.sh.
+
 **Run.** `[NQ_JOBS=3] nq/run.sh [--until HH:MM] [--once]` runs pending jobs in name order, up to NQ_JOBS at once
 (GATES-speed; a started job moves to `running/`). Per job: wait until MemAvailable >= MINFREE_GB; when the worktree's
 gates.sh uses `ficus-tests/gatelock.sh`, every step takes its own lock (heavy steps exclusive, others shared, at most 4,
