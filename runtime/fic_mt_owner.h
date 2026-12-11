@@ -12,7 +12,8 @@
  * that runs is a thread local stack: the scheduler pushes the domain of a process around its step and of a timer's process around its
  * work (Ficus.Mono.MtSched), and fic_conc.h pushes the receiving domain around a delivery (the work that T1c-3 posts to the receiver's
  * worker). Teardown runs as "any domain" (unchecked: on the loop thread, after every domain has stopped). fic_shutdown prints
- * `FIC_CHECK owner: checks N faults F`; F must be 0. The registry is one table under a short lock (FIC_WORKERS=0 runs one thread). */
+ * `FIC_CHECK owner: checks N faults F`; F must be 0. The registry is one table under a short lock (FIC_WORKERS=0 runs one thread).
+ * -DFIC_MT_OWN_SELFTEST (with FIC_CHECK) leaves the deliveries in the sender's domain: the check must then find faults (t1c2/run.py). */
 #ifdef FIC_CHECK
 #define FIC_MT_DOM_ANY      0xFFFFFFFFu   /* unchecked: teardown, and objects made while it runs */
 static FIC_TLS uint32_t fic_mt_dom;                                 /* the domain that runs (0: the app's) */
@@ -83,7 +84,11 @@ static void fic_mt_owner_report(void) {
 #define FIC_MT_OWN_CHECK(o, what) do { if (fic_mt_dom != FIC_MT_DOM_ANY) fic_mt_own_check1((o), (what)); } while (0)
 #define FIC_MT_XDOM(d)            (fic_mt_xdom = (d))
 #define FIC_MT_DOM_OF(o)          fic_mt_own_get(o)
+#ifndef FIC_MT_OWN_SELFTEST
 #define FIC_MT_DOM_PUSH(d)        fic_mt_dom_push(d)
+#else
+#define FIC_MT_DOM_PUSH(d)        fic_mt_dom_push(fic_mt_dom)   /* the check's own test: deliveries stay in the sender's domain (faults) */
+#endif
 #define FIC_MT_DOM_PUSH_OF(o)     fic_mt_dom_push(fic_mt_own_get(o))
 #define FIC_MT_DOM_POP()          fic_mt_dom_pop()
 #define FIC_MT_DOM_ALL()          (fic_mt_dom = FIC_MT_DOM_ANY)

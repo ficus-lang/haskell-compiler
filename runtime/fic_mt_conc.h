@@ -15,6 +15,15 @@
  * receiver's work: they run "as" the receiver (FIC_MT_DOM_PUSH; the owner check of FIC_CHECK, fic_mt_owner.h). With FIC_WORKERS=0
  * (T1c-2) every domain runs on the loop thread; T1c-3 posts these to the receiver's worker. */
 
+/* the crossings of the program (FIC_STATS: printed at fic_conc_teardown): walks, nodes moved, nodes marked shared */
+static size_t fic_mt_conc_walks, fic_mt_conc_moved, fic_mt_conc_marked;
+static void fic_mt_conc_count(void) { fic_mt_conc_walks++; fic_mt_conc_moved += fic_x_moved; fic_mt_conc_marked += fic_x_marked; }
+static FIC_UNUSED void fic_mt_conc_stats(void) {
+#if defined(FIC_STATS)
+  fprintf(stderr, "FIC_STATS crossings: walks %zu moved %zu marked %zu\n", fic_mt_conc_walks, fic_mt_conc_moved, fic_mt_conc_marked);
+#endif
+}
+
 /* the reference in *slot of the operation closure op, for the receiver: taken out (the closure's count passes on) when op has one holder,
    else a count of its own */
 static fic_ref fic_mt_conc_take(fic_ref op, fic_ref *slot) {
@@ -32,7 +41,7 @@ static fic_ref fic_mt_conc_take(fic_ref op, fic_ref *slot) {
 static void fic_mt_conc_msg(fic_conc_op *o, uint32_t to) {
   fic_ref m = fic_mt_conc_take(&o->h, &o->r);
 #ifdef FIC_RC
-  fic_cross_to(m, to);
+  fic_cross_to(m, to); fic_mt_conc_count();
 #else
   (void)m; (void)to;
 #endif
@@ -40,7 +49,7 @@ static void fic_mt_conc_msg(fic_conc_op *o, uint32_t to) {
 /* a value that the record keeps for every domain (an exit value, Killed): shared */
 static fic_ref fic_mt_conc_shared(fic_ref v) {
 #ifdef FIC_RC
-  fic_mt_share(v);
+  fic_mt_share(v); fic_mt_conc_count();
 #endif
   return v;
 }

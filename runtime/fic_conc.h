@@ -630,6 +630,10 @@ static void fic_conc_teardown(void) {
 #if defined(FIC_STATS) || defined(FIC_WARN_BLOCKED)
   fprintf(stderr, "FIC_STATS concurrent: spawned %zu sent %zu dropped %zu blocked_at_end %zu\n",
           fic_conc_n_spawned, fic_conc_n_sent, fic_conc_n_dropped, blocked);
+#ifndef FIC_MT
+#else
+  fic_mt_conc_stats();                                              /* T1c-2: the crossings (fic_mt_conc.h) */
+#endif
 #else
   (void)blocked;
 #endif

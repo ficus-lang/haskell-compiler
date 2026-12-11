@@ -15,7 +15,7 @@ static fic_word fic_conc_spawn_entry(fic_ref self, fic_word u) {
   fic_conc_set(&c->killedv, fic_mt_conc_shared(fic_mt_conc_take(self, &o->a)));
   body = fic_mt_conc_take(self, &o->b);
 #ifdef FIC_RC
-  fic_cross_to(body, dom);
+  fic_cross_to(body, dom); fic_mt_conc_count();
 #endif
   FIC_MT_DOM_PUSH(dom);
   fin = (fic_conc_op *)fic_alloc(sizeof(fic_conc_op), FIC_TAG_CLOSURE, 2);
