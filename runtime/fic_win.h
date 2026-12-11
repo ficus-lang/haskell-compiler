@@ -4,8 +4,9 @@
  *     is restored at exit);
  *   - main runs on a thread with a FIC_STACK_MB stack (fic_rt.h's rule for POSIX);
  *   - clock_gettime and nanosleep for the scheduler (QueryPerformanceCounter, Sleep), so winpthreads is not linked;
- *   - the arguments of the program as UTF-8 (fic_io.h);
- *   - getline (the ports runner of fic_ports.h).
+ *   - the arguments and the environment of the program as UTF-8 (fic_io.h);
+ *   - isatty that is true for a console only (the CRT's is also true for NUL);
+ *   - localtime_r and gmtime_r (the zone offset of Time.here), getline (the ports runner of fic_ports.h).
  * <windows.h> is not included (its macros would clash with generated names): the Win32 functions used are declared here. */
 #ifndef FIC_WIN_H
 #define FIC_WIN_H
@@ -19,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <unistd.h>
 
 union _LARGE_INTEGER;
 struct _FILETIME;
@@ -30,6 +32,7 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *, unsign
 __declspec(dllimport) int __stdcall CloseHandle(void *);
 __declspec(dllimport) unsigned int __stdcall GetConsoleOutputCP(void);
 __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
+__declspec(dllimport) int __stdcall GetConsoleMode(void *, unsigned long *);
 __declspec(dllimport) int __stdcall WideCharToMultiByte(unsigned int, unsigned long, const wchar_t *, int, char *, int, const char *, int *);
 
 static unsigned int fic_win_cp;
@@ -84,22 +87,44 @@ static __attribute__((unused)) void fic_win_nanosleep(const struct timespec *d) 
 #define clock_gettime(c, t) fic_win_clock_gettime((c), (t))
 #define nanosleep(d, rem) fic_win_nanosleep(d)
 
-/* argv of main is in the ANSI code page: take the wide one and convert it (left as it is when that fails) */
-static __attribute__((unused)) void fic_win_utf8_args(int *argc, char ***argv) {
-  int i, n, len;
-  char **a;
-  if (_configure_wide_argv(_crt_argv_unexpanded_arguments) != 0 || __wargv == NULL) return;
-  n = __argc;
-  a = (char **)calloc((size_t)n + 1, sizeof *a);
-  if (a == NULL) return;
+/* argv of main and the narrow environment are in the ANSI code page: take the wide ones and convert them */
+static __attribute__((unused)) char **fic_win_utf8(wchar_t **w, int n) {      /* NULL when it fails */
+  int i, len;
+  char **a = (char **)calloc((size_t)n + 1, sizeof *a);
+  if (a == NULL) return NULL;
   for (i = 0; i < n; i++) {
-    len = WideCharToMultiByte(65001u, 0, __wargv[i], -1, NULL, 0, NULL, NULL);
+    len = WideCharToMultiByte(65001u, 0, w[i], -1, NULL, 0, NULL, NULL);
     a[i] = len > 0 ? (char *)malloc((size_t)len) : NULL;
-    if (a[i] == NULL) return;
-    WideCharToMultiByte(65001u, 0, __wargv[i], -1, a[i], len, NULL, NULL);
+    if (a[i] == NULL) return NULL;
+    WideCharToMultiByte(65001u, 0, w[i], -1, a[i], len, NULL, NULL);
   }
-  *argc = n; *argv = a;
+  return a;
 }
+/* argc and argv, and environ and getenv, become UTF-8 (each left as it is when that fails) */
+static __attribute__((unused)) void fic_win_utf8_args(int *argc, char ***argv) {
+  char **a;
+  int n = 0;
+  if (_configure_wide_argv(_crt_argv_unexpanded_arguments) == 0 && __wargv != NULL && (a = fic_win_utf8(__wargv, __argc)) != NULL) {
+    *argc = __argc; *argv = a;
+  }
+  if (_initialize_wide_environment() == 0 && _wenviron != NULL) {
+    while (_wenviron[n] != NULL) n++;
+    if ((a = fic_win_utf8(_wenviron, n)) != NULL) _environ = a;
+  }
+}
+
+static __attribute__((unused)) int fic_win_isatty(int fd) {
+  unsigned long mode;
+  return GetConsoleMode((void *)_get_osfhandle(fd), &mode) != 0;
+}
+#define isatty(fd) fic_win_isatty(fd)
+
+static __attribute__((unused)) struct tm *fic_win_localtime(const time_t *t, struct tm *r) { return localtime_s(r, t) == 0 ? r : NULL; }
+static __attribute__((unused)) struct tm *fic_win_gmtime(const time_t *t, struct tm *r) { return gmtime_s(r, t) == 0 ? r : NULL; }
+#undef localtime_r
+#undef gmtime_r
+#define localtime_r(t, r) fic_win_localtime((t), (r))
+#define gmtime_r(t, r) fic_win_gmtime((t), (r))
 
 static __attribute__((unused)) long long fic_win_getline(char **line, size_t *cap, FILE *f) {
   size_t n = 0;
