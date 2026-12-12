@@ -3,7 +3,11 @@
 1. the full translation of a module with UNMAPPED or PENDING parts must not compile, one without must;
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
-4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output."""
+4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output.
+With --all also, over every module of the compiler:
+5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels' types);
+6. all fully mapped declarations have the types their Haskell had: what they use and t5 cannot map yet is assumed,
+   a name with its type and no body (check/assumed)."""
 import argparse, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,7 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach"))
 import mkhome
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
-FIXTURE = ["Rules", "Strings", "Kinds", "Monads"]
+FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse"]
 
 # types only: the kernels and Bytes.Decode / Bytes.Encode, which are not translated yet
 STUBS = os.path.join(HERE, "stubs")
@@ -44,6 +48,7 @@ def logged(out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("compiler"); ap.add_argument("--t5")
+    ap.add_argument("--all", action="store_true")
     ap.add_argument("--hie", default=os.path.join(ROOT, "dist-newstyle", "t5-hie"))
     ap.add_argument("--work", default=os.path.join(ROOT, "dist-newstyle", "t5-check"))
     a = ap.parse_args()
@@ -125,6 +130,34 @@ def main():
         for x, y in zip(expected.split("\n"), got.split("\n")):
             if x != y: print("  haskell %s\n  ficus   %s" % (x, y))
         if not got: print("  no output (a value that Haskell does not evaluate was evaluated?)")
+    # 5. and 6. every module of the compiler
+    if a.all:
+        stubs, assumed = os.path.join(STUBS, "Kernel"), os.path.join(HERE, "assumed")
+        for name, kernels, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
+            w = os.path.join(a.work, "all-" + name); wlib = os.path.join(w, "lib"); wout = os.path.join(w, "out")
+            shutil.copytree(os.path.join(lib, "T5"), os.path.join(wlib, "T5"))
+            if kernels: shutil.copytree(stubs, os.path.join(wlib, "Kernel"))
+            names = os.path.join(TOOL, "t5-names.tsv"); more = []
+            if assume:
+                shutil.copy(os.path.join(assumed, "T5Assumed.fic"), wlib)
+                text = open(names).read() + open(os.path.join(assumed, "names.tsv")).read()
+                names = os.path.join(w, "names.tsv"); open(names, "w").write(text); more = ["--assume"]
+            rc, out = run([t5, "translate", "--hie", a.hie, "--out", wout, "--lib", wlib, "--names", names, "--subset"] + more + ["all", "+RTS", "-M6g"], ROOT)
+            counts = [l for l in out.splitlines() if "names kept" in l or "fully mapped" in l]
+            d = project(a.work, "all-" + name + "-project", [wout, wlib]); src = os.path.join(d, "src")
+            if assume:
+                # Terminal.Main is the program, not a module; `Name` is String for its users (decision 7)
+                os.remove(os.path.join(src, "Terminal", "Main.fic"))
+                run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic"], src)
+            files = []
+            for p, _, fs in os.walk(src):
+                for f in fs:
+                    q = os.path.join(p, f)
+                    if f.endswith(".fic") and sum(1 for l in open(q) if l.strip()) > 1: files.append(os.path.relpath(q, d))
+                    else: os.remove(q)
+            rc, out = run([compiler, "make"] + sorted(files) + ["--output=/dev/null"], d, env)
+            say(rc == 0, "all modules, %s: %s; %d files compile" % (name, ", ".join(counts), len(files)))
+            if rc: print(out[-6000:])
     print("%d failed" % bad)
     return bad != 0
 

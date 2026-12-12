@@ -6,7 +6,6 @@ for path in sys.argv[1:]:
     text = open(path).read()
     head = text[:text.index("\n\n\n")]
     out = [re.sub(r"\bName\(\.\.\)", "Name", head), "import T5Assumed", "", "", "type alias Name =", "    String", ""]
-    out += [l for l in re.findall(r"^import .*$", text, re.M) if "T5Assumed" not in l][:0]
     for block in re.split(r"\n\n\n+", text)[1:]:
         if re.match(r"type (?!Name\b)", block): out += ["", block.rstrip(), ""]
         for sig in re.findall(r"^([a-z]\w*) :(.*(?:\n .*)*)\n\1\b", block, re.M):
