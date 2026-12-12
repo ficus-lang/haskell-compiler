@@ -1,0 +1,79 @@
+module X1Storm exposing (main)
+
+-- T1c-4 review, item 1 (docs/notes/T1C-4-REVIEW.md): kills at every point of a posted call. Six domains each run 30 rounds: two Elm
+-- processes (Process.spawn) call the user's C for ever with Strings (one String is new for each call and moves with the closure, the
+-- other is held by the caller too and is marked shared), with a sleep of 0 between two calls; the domain kills them (Process.kill) 0
+-- to 2 ms later, while they sleep, while their call waits in the post queue, or while it runs; between the two kills it makes a call
+-- of its own. Two more domains call for ever and are killed by the app (Concurrent.kill). Every call ran on the loop thread and none
+-- overlapped (t4_t_wrong 0); the sums are fixed; nothing is alive at the end.
+
+import Concurrent exposing (Exit(..), Pid)
+import Process
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_add" add : Int -> Int -> Task Never Int
+extern task "t4_t_name" name : String -> Int -> Task String String
+extern task "t4_t_here" here : Task Never ()
+extern task "t4_t_wrong" wrong : Task Never Int
+
+
+caller : String -> Int -> Task Never Int
+caller s k =
+    name (s ++ String.fromInt k) (k + 1)
+        |> Task.onError (\e -> Task.succeed e)
+        |> Task.andThen (\t -> name s (k + 2) |> Task.onError (\e -> Task.succeed (e ++ t)))
+        |> Task.andThen (\t -> add (String.length t) k)
+        |> Task.andThen (\_ -> Process.sleep 0)
+        |> Task.andThen (\_ -> caller s (k + 1))
+
+
+rounds : Int -> Int -> Int -> Task Never Int
+rounds who n acc =
+    if n == 0 then
+        Task.succeed acc
+
+    else
+        Process.spawn (caller (String.repeat 2 ("d" ++ String.fromInt who)) 0)
+            |> Task.andThen
+                (\a ->
+                    Process.spawn (caller (String.fromInt (who * 1000 + n)) 0)
+                        |> Task.andThen
+                            (\b ->
+                                Process.sleep (toFloat (modBy 3 n))
+                                    |> Task.andThen (\_ -> Process.kill a)
+                                    |> Task.andThen (\_ -> add who n)
+                                    |> Task.andThen (\x -> Process.kill b |> Task.map (\_ -> x))
+                            )
+                )
+            |> Task.andThen (\x -> rounds who (n - 1) (modBy 1000003 (acc * 7 + x)))
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (here
+            |> Task.andThen (\_ -> Util.spawnN 2 (\w -> caller (String.fromInt w) 0))
+            |> Task.andThen
+                (\victims ->
+                    Util.spawnN 6 (\w -> rounds w 30 0)
+                        |> Task.andThen
+                            (\ps ->
+                                Process.sleep 15
+                                    |> Task.andThen (\_ -> killAll victims)
+                                    |> Task.andThen (\_ -> Util.awaitAll (ps ++ victims))
+                            )
+                )
+            |> Task.andThen (\rs -> wrong |> Task.map (\w -> w :: rs))
+        )
+
+
+killAll : List (Pid (Exit Never Int) Never) -> Task Never ()
+killAll ps =
+    case ps of
+        [] ->
+            Task.succeed ()
+
+        p :: rest ->
+            Concurrent.kill p |> Task.andThen (\_ -> killAll rest)
