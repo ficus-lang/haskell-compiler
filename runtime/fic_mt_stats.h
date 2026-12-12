@@ -2,7 +2,9 @@
  * fic_mt_base.h). Each thread counts in its own FIC_TLS copy; the live count of one thread can go below zero (it frees cells another
  * thread made), only the sum means something. A thread that ends adds its counters to global sums (fic_mt_stats_fold, called by
  * fic_mt_thread_end); fic_shutdown adds those sums to the counters of the thread that shuts down (fic_mt_stats_collect), so its report
- * and its `live 0` check cover the whole program. The peak is the largest peak of one thread. */
+ * and its `live 0` check cover the whole program. The peak is the largest peak of one thread. T1c-3: a peak taken while the thread's
+ * count was below zero (wrapped: a worker frees what others made) is no peak and is dropped (FIC_MT_PEAK_OK). */
+#define FIC_MT_PEAK_OK(x) ((x) < ((size_t)-1) / 2)
 static FIC_TLS size_t fic_live_objects, fic_total_allocs;
 #ifdef FIC_STATS
 static FIC_TLS size_t fic_n_dup, fic_n_drop, fic_n_free_slow, fic_n_reuse_hit, fic_n_reuse_miss, fic_peak_live;
@@ -26,7 +28,7 @@ static void fic_mt_stats_fold(void) {
   FIC_MT_LOCK(fic_mt_sums_lock);
   FIC_MT_COUNTERS(FIC_MT_FOLD)
 #ifdef FIC_STATS
-  if (fic_peak_live > fic_mt_sums.peak) fic_mt_sums.peak = fic_peak_live;
+  if (FIC_MT_PEAK_OK(fic_peak_live) && fic_peak_live > fic_mt_sums.peak) fic_mt_sums.peak = fic_peak_live;
   fic_peak_live = 0;
 #endif
   FIC_MT_UNLOCK(fic_mt_sums_lock);
@@ -38,6 +40,7 @@ static void fic_mt_stats_collect(void) {
   FIC_MT_LOCK(fic_mt_sums_lock);
   FIC_MT_COUNTERS(FIC_MT_TAKE)
 #ifdef FIC_STATS
+  if (!FIC_MT_PEAK_OK(fic_peak_live)) fic_peak_live = 0;
   if (fic_mt_sums.peak > fic_peak_live) fic_peak_live = fic_mt_sums.peak;
   fic_mt_sums.peak = 0;
 #endif
