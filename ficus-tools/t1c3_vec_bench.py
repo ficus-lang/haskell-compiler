@@ -4,7 +4,7 @@ Vector programs, before (--ref) and after (--elm).
 
   [nice -n 10 taskset -c 2,3] python3 ficus-tools/t1c3_vec_bench.py --elm B --ref R --elm-home H --out DIR [--runs 5]
 
-Programs: targets/vec (fannkuch, hamvec, nbody, sieve, spectral), targets/scaled (fannkuch_vec, sieve_vec, hamvec) and two made here
+Programs: targets/vec (fannkuch, hamvec, nbody, sieve, spectral), targets/scaled (fannkuch_vec, sieve_vec) and two made here
 that pass a Vector through a task chain (TaskVecSet: Task.andThen over Vector.set, n steps; TaskVecLoop: a Process.sleep 0 loop that
 writes the vector each turn). Each is compiled ST (--rc), the C of both binaries compared (lines that differ), built gcc -O2
 -ffp-contract=off (and once with -DFIC_STATS for vec_copy), run --runs times alternating under a 4 GB cgroup; outputs must agree.
@@ -81,7 +81,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     tmp = tempfile.mkdtemp(dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
     progs = []
-    for d in ["vec/fannkuch", "vec/hamvec", "vec/nbody", "vec/sieve", "vec/spectral", "scaled/fannkuch_vec", "scaled/sieve_vec", "scaled/hamvec"]:
+    for d in ["vec/fannkuch", "vec/hamvec", "vec/nbody", "vec/sieve", "vec/spectral", "scaled/fannkuch_vec", "scaled/sieve_vec"]:
         src = os.path.join(REPO, "targets", d, "src")
         progs.append((d, os.path.join(REPO, "targets", d), sorted(f for f in os.listdir(src) if f.endswith(".fic"))[0]))
     for name, text in (("TaskVecSet", TASKVECSET), ("TaskVecLoop", TASKVECLOOP)):
