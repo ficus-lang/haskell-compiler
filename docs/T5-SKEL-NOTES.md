@@ -503,3 +503,33 @@ The sequential build does less work and takes longer, because nothing runs side 
 
 The error cases give the same output, byte for byte, with the T5-A2 and the threaded build, so the corrupt `.elmi` crash
 above is older than this change.
+
+# T5-A7: the changes of "Slice T5-A7"
+
+Branch `feat/t5-a7` from `feat/t5-a5`. The slice's list is in the notes of `feat/t5-rules3`.
+
+## Changed
+
+- Parser modes: `_modes` in the state of `Parse.Primitives` (`Modes`, one word: the Elm mode, `.fic` syntax, `..` seen);
+  `ElmStrict.withMode` and `RangeSugar.withFicus` set it, no `IORef`, no `ThreadId`. The hand-written kernels
+  `Primitives.fic`, `AST/Prim/Module.fic` and `Kernel/Keyword.fic` carry the field.
+- Cells: a surrogate literal in a package is a `Status` of `Elm.Details`; the second run of `WebHtml` is a result of
+  `Make`; `--dom-recover` is an argument down to `JsDomPatch` (no `setEnv`; the variable is still the default);
+  `Flags.ficusChecks` takes `()`. No other pure top level value read a cell.
+- `Direction = Sub | Cmd` in place of `Bool` keys; `Int` keys in the three `sortOn` of a `Bool`.
+- Endless lists and values that need themselves: `Derive`, `Type.Dump`, `KnownAlt`, `Print`, `LeafSplit.analyse`,
+  `Spec.Base.Src` (`srcGroup`, `srcAllLocals`).
+- Guards: `RowShape` `inner`, `Hoist` `ben` and `ev`.
+- `Build.DocsGoal` is a record; `collectLambdas` returns `(a, b, cs)`.
+- `Terminal.*` has no GADT or existential type (`Terminal.command`); `Terminal.app` takes the arguments.
+
+`ficus-tools/t5a7/cli.py` compares the help texts and argument errors of two binaries.
+
+## Not done
+
+- `Reporting`: `catch` at `IOException` and `ExitCode` only would change what an internal error prints (a corrupt
+  `.elmi` ends in one).
+- `Ficus/ResolveTrace.hs`: the lines would have to travel through the results of compile and `Build` to `Make`, for a
+  trace that only tests read.
+- `Terminal/Helpers.hs` (`unsafePerformIO` in the parsers of package arguments): the whole argument reader would be in
+  `IO`; only `install`, `diff` and `bump` use them.
