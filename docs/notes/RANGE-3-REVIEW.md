@@ -7,6 +7,11 @@ file was changed.
 read or write outside a vector, or differ from the original loop in output, exit, counts or objects left alive, with one exception that is about the
 stack and not about vectors (S1). S1 and S2 should be fixed soon, S3 is only speed.
 
+**Afterwards** (branch fix/range3): S1, S2, S3 and N1 are done, see docs/RANGE-CHECKS-DESIGN.md, "as built". S1 needed more than the remedy below:
+with both loops in one function the levels on WASM stayed at 1,806, because clang had inlined F before too and the larger frame was the cost, not
+a second one. A loop that a call can come back to now gets no fast loop. So `C03Captured` and `C17CallBack` have none any more, and the numbers of
+fast loops below are those of elmficRANGE3.
+
 ## Must fix
 
 None.
@@ -123,4 +128,4 @@ section 5 ran as WASM commands too (see there). The stack: S1.
 ## Running the tests
 
 `python3 ficus-tests/range3r/run.py --elm BIN --elm-home DIR [--wasm] [--gen 100..128] [--env K=V] [--weaken]`, `cond.py`, `mt/run.py`, `depth.py`
-with the same `--elm` and `--elm-home`; `model.c` by hand. 30 to 60 seconds per program. They are not a gate step.
+with the same `--elm` and `--elm-home`; `model.c` by hand. 30 to 60 seconds per program. A short part of them is the gate step `range3r`.

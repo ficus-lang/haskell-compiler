@@ -50,8 +50,10 @@ def result(shape, what, on, off, must):
 for shape in GUARDS:
     def wasm(n): put(shape, n); comp(g, "m.wasm", "--target=wasm"); return subprocess.run(R.cap(60) + ["wasmtime", "m.wasm"], capture_output=True).returncode == 0
     r = []
-    for g in "01": r.append(bis(wasm, 100, 12000))
-    result(shape, "wasm", *r, True)
+    if os.environ.get("WASI_SDK_PATH"):
+        for g in "01": r.append(bis(wasm, 100, 12000))
+        result(shape, "wasm", *r, True)
+    else: print("skip %s wasm (WASI_SDK_PATH is not set)" % shape)
     c = {}
     for g in "01":
         put(shape, 7777777); comp(g, "n.c"); c[g] = open("n.c").read(); assert "INT64_C(7777777)" in c[g]

@@ -52,6 +52,12 @@ claim, so what cannot be proved is refused, never an error for the user. F is a 
 was. (Until the review F was a second function entered by `return f12_name_rg(..)`, which cost a second frame of the C stack in a recursion
 through a function argument: 22 to 30 % fewer levels on WASM, gcc -O0 and TinyC; review S1.)
 
+**Loops that a call can come back to** (`Ficus.Mono.Reenter`, counter `comes-back`). One function was not enough for S1: a function with two loops has
+a larger frame than one with a single loop, also where the C compiler had already inlined F (WASM: 1,806 levels in both forms, 2,323 without the guard).
+So a loop whose body calls an unknown function, or a function from which an unknown one or the loop itself can be reached, gets no fast loop. It gains
+little there: with a function value called in each turn the guard saved 0 to 3 % in three of four loops, 19 % in one (Clang, `set i (f (get i w)) w`).
+In a recursive function with a loop of its own the levels are equal with and without the guard.
+
 **Tail positions** (review S2). `Ficus.Mono.Tail` has the one list of the positions from which a self tail call is a jump. `RangeGuardCheck`,
 `HoistCheck` and `Hoist` read it, and the C generator (`genRet`) asks it before it writes a jump: a jump that is not in the list is an internal
 error, not C for which nothing was proved. `RcCheck.tailCheck` keeps its own walk and reports a position that it does not know.
@@ -81,12 +87,12 @@ other repeated names are never looked through.
 
 **Refused** (counters `range-guard-refused-..` of `FICUS_KNOWN_STATS`, the loop then runs as before): `step` (not a literal, callers with
 different literals, 0, no negation), `offset` (above 2^31), `vector` (no tested vector keeps its length: `push`, `slice`, `append`, an unknown
-call), `index` (a `swap` with an index that is not the element plus a literal), `inner-loop` (has a loop inside), `size` (F above 80 nodes), `copied` (K4 has copied the loop), `names`, `dispatch` and `hoist` (the claims of
+call), `comes-back` (above), `index` (a `swap` with an index that is not the element plus a literal), `inner-loop` (has a loop inside), `size` (F above 80 nodes), `copied` (K4 has copied the loop), `names`, `dispatch` and `hoist` (the claims of
 Hoist do not fit), `check` (the checker says no; not seen). When one vector is refused and another is not, only the tests of the second go.
 **Not counted, no test in the loop:** a `get` or `update` that the compiler left as a call (`Vector.get i v == Nothing`,
 `update` of strings with a function that captures): its test is in the other function.
 
-**Switches.** `FICUS_NO_RANGEGUARD=1`: the C is that of elmficRANGE2, byte for byte. `-DFIC_CHECK`: F's reads and writes test their index and abort.
+**Switches.** `FICUS_NO_RANGEGUARD=1`: the C is that of the compiler without the pass, byte for byte (RANGE-3: elmficRANGE2; after the review: elmficINTEG9). `-DFIC_CHECK`: F's reads and writes test their index and abort.
 `FICUS_RC_MUTATE=gN`: the N-th wrong claim or changed body, which the checker must reject.
 
 **Tests.** `ficus-tests/rangeguard` (gate step `rangeguard`); the tests of the soundness review (docs/notes/RANGE-3-REVIEW.md),
