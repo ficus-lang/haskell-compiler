@@ -11,8 +11,8 @@
 -- The operations:
 --
 --   Point d     the variables: fresh, get, set, modify, union, equivalent, redundant
---   Pools d     the variables by rank: newPools, poolCount, readPool, writePool, modifyPool, growPools (a copy with more
---               ranks; the old pools stay as they are), freezePools (the pools must not be used afterwards)
+--   Pools d     the variables by rank: newPools, poolCount, readPool, writePool, modifyPool, growPools (more ranks,
+--               empty, in place: every holder of the pools sees them), freezePools (the pools must not be used afterwards)
 --   Flag        newFlag, raise, isRaised
 --   Counter     newCounter, nextCount (0, 1, ...)
 --   Recording d the maps of Type.Recorder: newRecording, recordNode, recordDef (False: the key was there already, and
