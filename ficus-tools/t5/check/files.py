@@ -4,8 +4,11 @@ with its C, and File) run one after the other in the same fresh directory, with 
 exit code and the files that are left must be equal. Then large files, and two programs at one lock."""
 import hashlib, os, re, shutil, stat, subprocess, sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-STANDIN = os.path.join(HERE, "standin")      # for the text and byte kernels of T5-K1
+import kernels
+
+# the modules of the compiler that File.hs needs
+FILES = ["builder/src/File.hs", "builder/src/Ficus/JsonMode.hs"] + ["src/utils/%s.hs" % m for m in ("Array", "Buffer", "Bytes", "Bytes/Decode", "Bytes/Encode", "Crash", "Literals", "String")]
+PACKAGES = ["filelock", "containers", "bytestring", "directory", "process", "time", "template-haskell"]
 LARGE = 64 << 20
 RUNS = [["read"], ["write"], ["full"], ["directories"], ["paths"], ["program"], ["processes"], ["module"], ["gone"], ["streams"],
         ["uncaught", "missing"], ["uncaught", "bad.txt"], ["uncaught", "hi.txt"], ["line"], ["other", "naïve λ", ""]]
@@ -94,6 +97,14 @@ def compare(say, want, main, work):
     say(not bad, "File program: output, exit code and files as in Haskell (%d runs, %d lines)" % (sum(len(INPUT.get(r[0], [""])) for r in RUNS), lines))
     large(say, want, main, t); lock(say, want, main, t)
     opened(t); shutil.rmtree(t, ignore_errors=True)
+
+
+def check(say, run, t5, compiler, env, work):
+    """`env`: with kernels.home"""
+    kernels.table(say, run, t5, compiler, env, work)
+    files = dict({f: f for f in FILES}, **{os.path.join(kernels.HERE, "file", "Main.hs"): "compiler/src/Main.hs"})
+    both = kernels.program(say, run, t5, compiler, env, work, "file", files, PACKAGES, ["Main"])
+    if both: compare(say, both[0], both[1], os.path.join(work, "file"))
 
 
 def large(say, want, main, t):
