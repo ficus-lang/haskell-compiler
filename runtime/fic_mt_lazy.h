@@ -44,6 +44,7 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
   fic_lazy *z = (fic_lazy *)c;
   fic_word v;
   uint32_t st;
+#ifdef FIC_RC                                                        /* --no-rc: no crossing walk marks a cell, so every cell takes the shared force */
   if ((int32_t)FIC_RC_READ(c) >= 0) {                                /* a local cell: the ST force */
     if (z->state == FIC_LAZY_VALUE) {
       v = z->slot;
@@ -60,6 +61,7 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
       return v;
     }
   }
+#endif
   st = __atomic_load_n(&z->state, __ATOMIC_ACQUIRE);
   if (st == FIC_LAZY_THUNK) {
     uint32_t want = FIC_LAZY_THUNK;
