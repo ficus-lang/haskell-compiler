@@ -124,7 +124,7 @@ kindOfHeader kinds header =
 
 
 -- | `a has m : t1` and `a has m : t2` on one flexible variable: unify t1 ~ t2 and keep one of them
-improve :: Members.Tools -> [Obligation] -> IO ([Obligation], [Error.Error])
+improve :: Members.Tools -> [Obligation] -> Check ([Obligation], [Error.Error])
 improve tools pending =
   case pending of
     [] -> return ([], [])
@@ -165,7 +165,7 @@ improve tools pending =
 
 
 
-findM :: (a -> IO Bool) -> [a] -> IO (Maybe a)
+findM :: (a -> Check Bool) -> [a] -> Check (Maybe a)
 findM p xs =
   case xs of
     [] -> return Nothing
@@ -186,7 +186,7 @@ data Outcome =
 
 -- | called with the true ranks (Solve adjusted them before): `outer` is the rank of the context, `young` the rank of
 -- the variables the definition would generalize
-settle :: Members.Tools -> Members.Table -> Map.Map N.Name Variable -> Kind -> Int -> Int -> Map.Map N.Name (A.Located Variable) -> [Obligation] -> IO Outcome
+settle :: Members.Tools -> Members.Table -> Map.Map N.Name Variable -> Kind -> Int -> Int -> Map.Map N.Name (A.Located Variable) -> [Obligation] -> Check Outcome
 settle tools table env kind outer young header pending =
   do  youngFlags <- traverse (isYoung young . _subject) pending
       let youngOnes = [ o | (o, True) <- zip pending youngFlags ]
@@ -237,7 +237,7 @@ settle tools table env kind outer young header pending =
 
 
 -- | the scheme obligations whose subject is still young; the others are held (raised to `outer`), to a fixpoint
-demote :: Int -> Int -> [Obligation] -> [Obligation] -> IO ([Obligation], [Obligation])
+demote :: Int -> Int -> [Obligation] -> [Obligation] -> Check ([Obligation], [Obligation])
 demote outer young candidates demoted =
   do  flags <- forM candidates $ \o -> (\r -> (o, r >= young)) <$> rankOf (_subject o)
       case [ o | (o, False) <- flags ] of
@@ -250,7 +250,7 @@ demote outer young candidates demoted =
 data Class = Hold | Scheme | Settle
 
 
-isYoung :: Int -> Variable -> IO Bool
+isYoung :: Int -> Variable -> Check Bool
 isYoung young var =
   do  (Descriptor content rank _ _) <- UF.get var
       return $
@@ -261,7 +261,7 @@ isYoung young var =
             _ -> False
 
 
-isFlex :: Variable -> IO Bool
+isFlex :: Variable -> Check Bool
 isFlex var =
   do  (Descriptor content _ _ _) <- UF.get var
       return $
@@ -271,13 +271,13 @@ isFlex var =
           _ -> False
 
 
-rankOf :: Variable -> IO Int
+rankOf :: Variable -> Check Int
 rankOf var =
   do  (Descriptor _ rank _ _) <- UF.get var
       return rank
 
 
-memberOf :: Variable -> [Variable] -> IO Bool
+memberOf :: Variable -> [Variable] -> Check Bool
 memberOf var vars =
   case vars of
     [] -> return False
@@ -286,7 +286,7 @@ memberOf var vars =
 
 -- | the variables that the roots determine (rule 3): the roots, and the member types of the obligations whose subject
 -- is determined, to a fixpoint
-closure :: [Variable] -> [Obligation] -> IO [Variable]
+closure :: [Variable] -> [Obligation] -> Check [Variable]
 closure roots obligations =
   loop roots obligations
   where
@@ -301,7 +301,7 @@ closure roots obligations =
 
 -- | every variable of a type that is younger than `outer` gets the rank `outer` (a structure too, so that a
 -- generalization cannot quantify a part of a held obligation)
-raise :: Int -> Variable -> IO ()
+raise :: Int -> Variable -> Check ()
 raise outer var =
   do  (Descriptor content rank mark copy) <- UF.get var
       if rank <= outer || rank == noRank then return () else
@@ -330,7 +330,7 @@ raise outer var =
 -- of a Float literal, becomes Int or Float (Float first when `div` or `fromFloat` is required), if that type has
 -- every member required of it.  What is left is reported as Members.hold reports it (MISSING CONSTRAINT when the
 -- variables are those of the definition's type, UNKNOWN MEMBER TYPE otherwise).
-defaultAndReport :: Members.Tools -> Members.Table -> Map.Map N.Name Variable -> Bool -> Int -> Map.Map N.Name (A.Located Variable) -> [Obligation] -> IO ([Obligation], [Error.Error])
+defaultAndReport :: Members.Tools -> Members.Table -> Map.Map N.Name Variable -> Bool -> Int -> Map.Map N.Name (A.Located Variable) -> [Obligation] -> Check ([Obligation], [Error.Error])
 defaultAndReport tools table env isValue young header candidates =
   do  groups <- groupBySubject candidates
       forM_ groups $ \(first, rest) ->
@@ -375,7 +375,7 @@ defaultAndReport tools table env isValue young header candidates =
     intT = Can.TType ModuleName.basics T.int []
 
 
-groupBySubject :: [Obligation] -> IO [(Obligation, [Obligation])]
+groupBySubject :: [Obligation] -> Check [(Obligation, [Obligation])]
 groupBySubject obligations =
   reverse <$> foldM add [] obligations
   where
@@ -400,7 +400,7 @@ groupBySubject obligations =
 -- | the scheme of one name of the definition: its type and the requirements its type determines, as one variable
 -- (`$where type $inferred ($has$m s t) ...`) made at the young rank, so that it is generalized with the definition
 -- and a use copies the type and the requirements together (Solve, CLocal; Members.use).  Nothing: no requirement.
-carrier :: (Content -> IO Variable) -> Variable -> [Obligation] -> IO (Maybe Variable)
+carrier :: (Content -> Check Variable) -> Variable -> [Obligation] -> Check (Maybe Variable)
 carrier register tipe scheme =
   do  roots <- Members.flexVariables tipe
       determined <- closure roots scheme

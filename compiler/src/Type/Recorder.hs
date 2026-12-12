@@ -33,7 +33,6 @@ module Type.Recorder
 -- region would collide; the recorder treats that as an internal error.
 
 
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import qualified Data.Map.Strict as Map
 import GHC.Word (Word64(..))
 
@@ -42,47 +41,36 @@ import qualified Crash
 import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import qualified Reporting.Annotation as A
-import Type.Type (Variable)
+import Type.Recorder.Key (Key(..), DefKey(..))
+import qualified Type.Store as Store
+import Type.Type (Check, Descriptor, Variable)
 
 
 
 -- RECORDER
 
 
-data Recorder =
-  Recorder
-    { _nodes :: IORef (Map.Map Key Variable)
-    , _defs :: IORef (Map.Map DefKey Variable)
-    }
+type Recorder =
+  Store.Recording Descriptor
 
 
-new :: IO Recorder
+new :: Check Recorder
 new =
-  Recorder <$> newIORef Map.empty <*> newIORef Map.empty
+  Store.newRecording
 
 
-readNodes :: Recorder -> IO (Map.Map Key Variable)
-readNodes (Recorder ref _) =
-  readIORef ref
+readNodes :: Recorder -> Check (Map.Map Key Variable)
+readNodes =
+  Store.recordedNodes
 
 
-readDefs :: Recorder -> IO (Map.Map DefKey Variable)
-readDefs (Recorder _ ref) =
-  readIORef ref
+readDefs :: Recorder -> Check (Map.Map DefKey Variable)
+readDefs =
+  Store.recordedDefs
 
 
 
 -- KEYS
-
-
--- start position, end position (packed row/column), "E:" or "P:" plus constructor name
-data Key = Key !Word64 !Word64 String
-  deriving (Eq, Ord, Show)
-
-
--- region of the defined name, and the name
-data DefKey = DefKey !Word64 !Word64 N.Name
-  deriving (Eq, Ord)
 
 
 exprKey :: A.Region -> Can.Expr_ -> Key
@@ -120,31 +108,30 @@ mkKey (A.Region s e) kind =
 -- RECORD
 
 
-recordExpr :: Recorder -> A.Region -> Can.Expr_ -> Variable -> IO ()
-recordExpr (Recorder ref _) region expr var =
-  insertNode ref (exprKey region expr) var
+recordExpr :: Recorder -> A.Region -> Can.Expr_ -> Variable -> Check ()
+recordExpr recorder region expr var =
+  insertNode recorder (exprKey region expr) var
 
 
-recordPat :: Recorder -> A.Region -> Can.Pattern_ -> Variable -> IO ()
-recordPat (Recorder ref _) region pattern var =
-  insertNode ref (patKey region pattern) var
+recordPat :: Recorder -> A.Region -> Can.Pattern_ -> Variable -> Check ()
+recordPat recorder region pattern var =
+  insertNode recorder (patKey region pattern) var
 
 
-insertNode :: IORef (Map.Map Key Variable) -> Key -> Variable -> IO ()
-insertNode ref key var =
-  do  nodes <- readIORef ref
-      if Map.member key nodes
-        then $(Crash.crashIO 'insertNode) ("type recorder: two nodes have the same key " ++ show key ++ "; node ids are needed in Can.Expr")
-        else writeIORef ref (Map.insert key var nodes)
+insertNode :: Recorder -> Key -> Variable -> Check ()
+insertNode recorder key var =
+  do  new_ <- Store.recordNode recorder key var
+      if new_
+        then return ()
+        else $(Crash.crash 'insertNode) ("type recorder: two nodes have the same key " ++ show key ++ "; node ids are needed in Can.Expr")
 
 
-recordDef :: Recorder -> A.Region -> N.Name -> Variable -> IO ()
-recordDef (Recorder _ ref) region name var =
-  do  defs <- readIORef ref
-      let key = defKey region name
-      if Map.member key defs
-        then $(Crash.crashIO 'recordDef) "type recorder: a definition was recorded twice"
-        else writeIORef ref (Map.insert key var defs)
+recordDef :: Recorder -> A.Region -> N.Name -> Variable -> Check ()
+recordDef recorder region name var =
+  do  new_ <- Store.recordDef recorder (defKey region name) var
+      if new_
+        then return ()
+        else $(Crash.crash 'recordDef) "type recorder: a definition was recorded twice"
 
 
 

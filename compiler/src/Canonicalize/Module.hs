@@ -247,8 +247,8 @@ canonicalizeExports values unions aliases binops effects (A.At region exposing) 
               <*> Dups.detect (\_ r () ->  r   ) Error.ExportDuplicate_Var  vs
               <*> Dups.detect (\_ r () ->  r   ) Error.ExportDuplicate_Op   bs
           of
-            Dups.Detector k ->
-              k Result.ok Result.throws
+            Dups.Detector (Right export) -> Result.ok export
+            Dups.Detector (Left errors)  -> Result.throws errors
 
         e:es ->
           case e of

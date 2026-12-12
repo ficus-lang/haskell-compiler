@@ -16,14 +16,14 @@ import qualified Reporting.Error.Type as E
 import qualified Type.Constrain.Expression as Expr
 import qualified Type.Instantiate as Instantiate
 import qualified Type.Recorder as Recorder
-import Type.Type (Type(..), Constraint(..), (==>), mkFlexVar, nameToRigid, never)
+import Type.Type (Check, Type(..), Constraint(..), (==>), mkFlexVar, nameToRigid, never)
 
 
 
 -- CONSTRAIN
 
 
-constrain :: Maybe Recorder.Recorder -> Can.Module -> IO Constraint
+constrain :: Maybe Recorder.Recorder -> Can.Module -> Check Constraint
 constrain maybeRec (Can.Module home _ _ decls _ _ _ effects) =
   let env = Expr.Env Map.empty maybeRec in
   case effects of
@@ -53,7 +53,7 @@ constrain maybeRec (Can.Module home _ _ decls _ _ _ effects) =
 -- CONSTRAIN DECLARATIONS
 
 
-constrainDecls :: Expr.Env -> Can.Decls -> Constraint -> IO Constraint
+constrainDecls :: Expr.Env -> Can.Decls -> Constraint -> Check Constraint
 constrainDecls env decls finalConstraint =
   case decls of
     Can.Declare def otherDecls ->
@@ -70,7 +70,7 @@ constrainDecls env decls finalConstraint =
 -- PORT HELPERS
 
 
-letPort :: N.Name -> Can.Port -> IO Constraint -> IO Constraint
+letPort :: N.Name -> Can.Port -> Check Constraint -> Check Constraint
 letPort name port_ makeConstraint =
   case port_ of
     Can.Incoming freeVars _ srcType ->
@@ -90,7 +90,7 @@ letPort name port_ makeConstraint =
 -- EFFECT MANAGER HELPERS
 
 
-letCmd :: ModuleName.Canonical -> T.Name -> Constraint -> IO Constraint
+letCmd :: ModuleName.Canonical -> T.Name -> Constraint -> Check Constraint
 letCmd home tipe constraint =
   do  msgVar <- mkFlexVar
       let msg = VarN msgVar
@@ -99,7 +99,7 @@ letCmd home tipe constraint =
       return $ CLet [msgVar] [] header CTrue constraint
 
 
-letSub :: ModuleName.Canonical -> T.Name -> Constraint -> IO Constraint
+letSub :: ModuleName.Canonical -> T.Name -> Constraint -> Check Constraint
 letSub home tipe constraint =
   do  msgVar <- mkFlexVar
       let msg = VarN msgVar
@@ -108,7 +108,7 @@ letSub home tipe constraint =
       return $ CLet [msgVar] [] header CTrue constraint
 
 
-constrainEffects :: ModuleName.Canonical -> A.Region -> A.Region -> A.Region -> Can.Manager -> IO Constraint
+constrainEffects :: ModuleName.Canonical -> A.Region -> A.Region -> A.Region -> Can.Manager -> Check Constraint
 constrainEffects home r0 r1 r2 manager =
   do  s0 <- mkFlexVar
       s1 <- mkFlexVar
@@ -171,7 +171,7 @@ router msg self =
   AppN ModuleName.platform T.router [ msg, self ]
 
 
-checkMap :: N.Name -> ModuleName.Canonical -> T.Name -> Constraint -> IO Constraint
+checkMap :: N.Name -> ModuleName.Canonical -> T.Name -> Constraint -> Check Constraint
 checkMap name home tipe constraint =
   do  a <- mkFlexVar
       b <- mkFlexVar

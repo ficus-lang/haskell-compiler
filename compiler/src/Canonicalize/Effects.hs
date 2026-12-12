@@ -96,6 +96,9 @@ canonicalizePort check env (Src.Port (A.At region portName) tipe) =
                   [] ->
                     Result.throw (Error.PortTypeInvalid region portName Error.CmdNoArg)
 
+                  [Can.TLambda _ (Can.TVar msg1)] | msg == Can.TVar msg1 ->
+                    Result.throw (Error.PortTypeInvalid region portName Error.CmdLooksLikeSub)
+
                   [outgoingType] ->
                     case msg of
                       Can.TVar _ ->

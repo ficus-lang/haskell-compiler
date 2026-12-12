@@ -122,6 +122,7 @@ data PortProblem
   = CmdNoArg
   | CmdExtraArgs Int
   | CmdBadMsg
+  | CmdLooksLikeSub     -- ERR-7 (elm/compiler#2136): `(a -> msg) -> Cmd msg`
   | SubBad
   | NotCmdOrSub
 
@@ -590,6 +591,22 @@ toReport source err =
                 "It must produce a (Cmd msg) type. Notice the lower case `msg` type\
                 \ variable. The command will trigger some JS code, but it will not send\
                 \ anything particular back to Elm."
+            )
+
+          CmdLooksLikeSub ->
+            (
+              "The `" <> Members.displayName name <> "` port receives messages from JavaScript, but it says `Cmd`."
+            ,
+              D.stack
+                [ D.reflow $
+                    "A type like (a -> msg) means that JavaScript sends values in. Such a port is a\
+                    \ subscription, so it needs `Sub` where you have `Cmd`. For example:"
+                , D.indent 4 $ D.dullyellow $ D.fromChars $
+                    "port " <> Members.displayName name <> " : (Int -> msg) -> Sub msg"
+                , D.reflow $
+                    "If you want to send a value out to JavaScript instead, the port takes that value\
+                    \ and no function, like (Int -> Cmd msg)."
+                ]
             )
 
           SubBad ->

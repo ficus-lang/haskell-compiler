@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall -fno-warn-unused-do-bind -fno-warn-name-shadowing #-}
 {-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, OverloadedStrings,
-QuasiQuotes, Rank2Types, TemplateHaskell, UnboxedTuples
+QuasiQuotes, TemplateHaskell, UnboxedTuples
 #-}
 module Json.Decode
   ( fromByteString
@@ -58,16 +58,25 @@ fromByteString :: Decoder x a -> BS.ByteString -> IO (Either (Error x) a)
 fromByteString (Decoder decode) src =
   do  result <- P.fromByteString pFile BadEnd src
       case result of
-        Right ast    -> decode ast (pure . Right) (pure . Left . DecodeProblem src)
-        Left problem -> pure $ Left $ ParseProblem src problem
+        Right ast ->
+          do  decoded <- decode ast
+              case decoded of
+                Right a   -> pure (Right a)
+                Left prob -> pure (Left (DecodeProblem src prob))
+
+        Left problem ->
+          pure $ Left $ ParseProblem src problem
 
 
 
 -- DECODERS
 
 
+-- T5-A1r: first order (rank 1, so it can be translated to Ficus).
+
+
 newtype Decoder x a =
-  Decoder (forall r. AST -> (a -> IO r) -> (Problem x -> IO r) -> IO r)
+  Decoder (AST -> IO (Either (Problem x) a))
 
 
 
@@ -108,42 +117,42 @@ data DecodeExpectation
 instance Functor (Decoder x) where
   {-# INLINE fmap #-}
   fmap func (Decoder kA) =
-    Decoder $ \ast ok err ->
-      let
-        ok' a = ok (func a)
-      in
-      kA ast ok' err
+    Decoder $ \ast ->
+      do  result <- kA ast
+          case result of
+            Right a   -> return (Right (func a))
+            Left prob -> return (Left prob)
 
 
 instance Applicative (Decoder x) where
   {-# INLINE pure #-}
   pure a =
-    Decoder $ \_ ok _ ->
-      ok a
+    Decoder $ \_ ->
+      return (Right a)
 
   {-# INLINE (<*>) #-}
   (<*>) (Decoder kFunc) (Decoder kArg) =
-    Decoder $ \ast ok err ->
-      let
-        okF func =
-          let
-            okA arg = ok (func arg)
-          in
-          kArg ast okA err
-      in
-      kFunc ast okF err
+    Decoder $ \ast ->
+      do  resultFunc <- kFunc ast
+          case resultFunc of
+            Left prob -> return (Left prob)
+            Right func ->
+              do  resultArg <- kArg ast
+                  case resultArg of
+                    Left prob -> return (Left prob)
+                    Right arg -> return (Right (func arg))
 
 
 instance Monad (Decoder x) where
   {-# INLINE (>>=) #-}
   (>>=) (Decoder kA) callback =
-    Decoder $ \ast ok err ->
-      let
-        ok' a =
-          case callback a of
-            Decoder kB -> kB ast ok err
-      in
-      kA ast ok' err
+    Decoder $ \ast ->
+      do  result <- kA ast
+          case result of
+            Left prob -> return (Left prob)
+            Right a ->
+              case callback a of
+                Decoder kB -> kB ast
 
 
 
@@ -152,27 +161,27 @@ instance Monad (Decoder x) where
 
 jsonString :: Decoder x Json.String
 jsonString =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       String snippet ->
-        ok =<< Json.fromSnippet snippet
+        Right <$> Json.fromSnippet snippet
 
       _ ->
-        err (Expecting region TString)
+        return (Left (Expecting region TString))
 
 
 customString :: P.Parser x a -> (Cursor -> x) -> Decoder x a
 customString parser toBadEnd =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       String snippet ->
         do  result <- P.fromSnippet parser toBadEnd snippet
             case result of
-              Right a -> ok a
-              Left  x -> err (Failure region x)
+              Right a -> return (Right a)
+              Left  x -> return (Left (Failure region x))
 
       _ ->
-        err (Expecting region TString)
+        return (Left (Expecting region TString))
 
 
 
@@ -181,16 +190,16 @@ customString parser toBadEnd =
 
 bool :: Decoder x Bool
 bool =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       TRUE ->
-        ok True
+        return (Right True)
 
       FALSE ->
-        ok False
+        return (Right False)
 
       _ ->
-        err (Expecting region TBool)
+        return (Left (Expecting region TBool))
 
 
 
@@ -199,13 +208,13 @@ bool =
 
 int :: Decoder x Int
 int =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       Int n ->
-        ok n
+        return (Right n)
 
       _ ->
-        err (Expecting region TInt)
+        return (Left (Expecting region TInt))
 
 
 
@@ -214,27 +223,26 @@ int =
 
 list :: Decoder x a -> Decoder x [a]
 list decoder =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       Array asts ->
-        listHelp decoder ok err 0 asts []
+        listHelp decoder 0 asts []
 
       _ ->
-        err (Expecting region TArray)
+        return (Left (Expecting region TArray))
 
 
-listHelp :: Decoder x a -> ([a] -> IO r) -> (Problem x -> IO r) -> Int -> [AST] -> [a] -> IO r
-listHelp decoder@(Decoder kA) ok err !i asts revs =
+listHelp :: Decoder x a -> Int -> [AST] -> [a] -> IO (Either (Problem x) [a])
+listHelp decoder@(Decoder kA) !i asts revs =
   case asts of
     [] ->
-      ok (reverse revs)
+      return (Right (reverse revs))
 
     ast:asts ->
-      let
-        ok' value = listHelp decoder ok err (i+1) asts (value:revs)
-        err' prob = err (Index i prob)
-      in
-      kA ast ok' err'
+      do  result <- kA ast
+          case result of
+            Right value -> listHelp decoder (i+1) asts (value:revs)
+            Left prob   -> return (Left (Index i prob))
 
 
 
@@ -255,27 +263,25 @@ nonEmptyList decoder x =
 
 pair :: Decoder x a -> Decoder x b -> Decoder x (a,b)
 pair (Decoder kA) (Decoder decodeB) =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       Array vs ->
         case vs of
           [astA,astB] ->
-            let
-              err0 e = err (Index 0 e)
-              ok0 a =
-                let
-                  err1 e = err (Index 1 e)
-                  ok1 b = ok (a,b)
-                in
-                decodeB astB ok1 err1
-            in
-            kA astA ok0 err0
+            do  resultA <- kA astA
+                case resultA of
+                  Left e -> return (Left (Index 0 e))
+                  Right a ->
+                    do  resultB <- decodeB astB
+                        case resultB of
+                          Left e  -> return (Left (Index 1 e))
+                          Right b -> return (Right (a,b))
 
           _ ->
-            err (Expecting region (TArrayPair (length vs)))
+            return (Left (Expecting region (TArrayPair (length vs))))
 
       _ ->
-        err (Expecting region TArray)
+        return (Left (Expecting region TArray))
 
 
 
@@ -293,35 +299,36 @@ dict keyDecoder valueDecoder =
 
 pairs :: KeyDecoder x k -> Decoder x a -> Decoder x [(k, a)]
 pairs keyDecoder valueDecoder =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       Object kvs ->
-        pairsHelp keyDecoder valueDecoder ok err kvs []
+        pairsHelp keyDecoder valueDecoder kvs []
 
       _ ->
-        err (Expecting region TObject)
+        return (Left (Expecting region TObject))
 
 
-pairsHelp :: KeyDecoder x k -> Decoder x a -> ([(k, a)] -> IO r) -> (Problem x -> IO r) -> [(P.Snippet, AST)] -> [(k, a)] -> IO r
-pairsHelp keyDecoder@(KeyDecoder keyParser toBadEnd) valueDecoder@(Decoder kA) ok err kvs revs =
+pairsHelp :: KeyDecoder x k -> Decoder x a -> [(P.Snippet, AST)] -> [(k, a)] -> IO (Either (Problem x) [(k, a)])
+pairsHelp keyDecoder@(KeyDecoder keyParser toBadEnd) valueDecoder@(Decoder kA) kvs revs =
   case kvs of
     [] ->
-      ok (reverse revs)
+      return (Right (reverse revs))
 
     (snippet, ast) : kvs ->
       do  result <- P.fromSnippet keyParser toBadEnd snippet
           case result of
             Left x ->
-              err (Failure (snippetToRegion snippet) x)
+              return (Left (Failure (snippetToRegion snippet) x))
 
             Right key ->
-              let
-                ok' value = pairsHelp keyDecoder valueDecoder ok err kvs ((key,value):revs)
-                err' prob =
-                  let !(P.Snippet fpc pos end _) = snippet in
-                  err (Field (BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos))) prob)
-              in
-              kA ast ok' err'
+              do  resultValue <- kA ast
+                  case resultValue of
+                    Right value ->
+                      pairsHelp keyDecoder valueDecoder kvs ((key,value):revs)
+
+                    Left prob ->
+                      let !(P.Snippet fpc pos end _) = snippet in
+                      return (Left (Field (BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos))) prob))
 
 
 snippetToRegion :: P.Snippet -> A.Region
@@ -335,51 +342,53 @@ snippetToRegion (P.Snippet _ pos end cur) =
 
 field :: BS.ByteString -> Decoder x a -> Decoder x a
 field key (Decoder kA) =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       Object kvs ->
         case findField key kvs of
           Just value ->
-            let
-              err' prob =
-                err (Field key prob)
-            in
-            kA value ok err'
+            do  result <- kA value
+                case result of
+                  Right a   -> return (Right a)
+                  Left prob -> return (Left (Field key prob))
 
           Nothing ->
-            err (Expecting region (TObjectWith key))
+            return (Left (Expecting region (TObjectWith key)))
 
       _ ->
-        err (Expecting region TObject)
+        return (Left (Expecting region TObject))
 
 
 -- FFI-a2: an optional field (Nothing when the object lacks it; a present field must decode)
 maybeField :: BS.ByteString -> Decoder x a -> Decoder x (Maybe a)
 maybeField key (Decoder kA) =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       Object kvs ->
         case findField key kvs of
           Just value ->
-            kA value (ok . Just) (err . Field key)
+            do  result <- kA value
+                case result of
+                  Right a   -> return (Right (Just a))
+                  Left prob -> return (Left (Field key prob))
 
           Nothing ->
-            ok Nothing
+            return (Right Nothing)
 
       _ ->
-        err (Expecting region TObject)
+        return (Left (Expecting region TObject))
 
 
 -- FFI-a2: the keys of an object, in source order
 keys :: Decoder x [BS.ByteString]
 keys =
-  Decoder $ \(A.At region ast) ok err ->
+  Decoder $ \(A.At region ast) ->
     case ast of
       Object kvs ->
-        ok [ BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos)) | (P.Snippet fpc pos end _, _) <- kvs ]
+        return (Right [ BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos)) | (P.Snippet fpc pos end _, _) <- kvs ])
 
       _ ->
-        err (Expecting region TObject)
+        return (Left (Expecting region TObject))
 
 
 findField :: BS.ByteString -> [(P.Snippet, AST)] -> Maybe AST
@@ -400,31 +409,29 @@ findField key pairs =
 
 oneOf :: [Decoder x a] -> Decoder x a
 oneOf decoders =
-  Decoder $ \ast ok err ->
+  Decoder $ \ast ->
     case decoders of
       Decoder kA : decoders ->
-        let
-          err' e =
-            oneOfHelp ast ok err decoders e []
-        in
-        kA ast ok err'
+        do  result <- kA ast
+            case result of
+              Right a -> return (Right a)
+              Left e  -> oneOfHelp ast decoders e []
 
       [] ->
         $(Crash.crashIO 'oneOf) "Ran into (Json.Decode.oneOf [])"
 
 
-oneOfHelp :: AST -> (a -> IO r) -> (Problem x -> IO r) -> [Decoder x a] -> Problem x -> [Problem x] -> IO r
-oneOfHelp ast ok err decoders p ps =
+oneOfHelp :: AST -> [Decoder x a] -> Problem x -> [Problem x] -> IO (Either (Problem x) a)
+oneOfHelp ast decoders p ps =
   case decoders of
     Decoder kA : decoders ->
-      let
-        err' p' =
-          oneOfHelp ast ok err decoders p' (p:ps)
-      in
-      kA ast ok err'
+      do  result <- kA ast
+          case result of
+            Right a -> return (Right a)
+            Left p' -> oneOfHelp ast decoders p' (p:ps)
 
     [] ->
-      err (oneOfError [] p ps)
+      return (Left (oneOfError [] p ps))
 
 
 oneOfError :: [Problem x] -> Problem x -> [Problem x] -> Problem x
@@ -443,8 +450,8 @@ oneOfError problems prob ps =
 
 failure :: x -> Decoder x a
 failure x =
-  Decoder $ \(A.At region _) _ err ->
-    err (Failure region x)
+  Decoder $ \(A.At region _) ->
+    return (Left (Failure region x))
 
 
 
@@ -453,11 +460,11 @@ failure x =
 
 mapError :: (x -> y) -> Decoder x a -> Decoder y a
 mapError func (Decoder kA) =
-  Decoder $ \ast ok err ->
-    let
-      err' prob = err (mapErrorHelp func prob)
-    in
-    kA ast ok err'
+  Decoder $ \ast ->
+    do  result <- kA ast
+        case result of
+          Right a   -> return (Right a)
+          Left prob -> return (Left (mapErrorHelp func prob))
 
 
 mapErrorHelp :: (x -> y) -> Problem x -> Problem y

@@ -1,4 +1,4 @@
-{-# LANGUAGE OverloadedStrings, PatternGuards, Rank2Types #-}
+{-# LANGUAGE OverloadedStrings, PatternGuards #-}
 module Type.Unify
   ( Answer(..)
   , unify
@@ -10,7 +10,6 @@ module Type.Unify
   where
 
 
-import Control.Exception (Exception, throwIO, try)
 import qualified Data.Map.Strict as Map
 
 import qualified AST.Members as Members
@@ -44,12 +43,6 @@ stepBudget =
   2000000
 
 
-data RunawayException = RunawayException Bool
-  deriving Show
-
-instance Exception RunawayException
-
-
 -- Ficus (ATTACH A3): a custom type may take the place of one of Elm's `number`, `comparable` and `appendable`
 -- variables when it has the members that the variable stands for (Type.Members builds the policy from the member
 -- table).  `noPolicy` is Elm's rule: no custom type does.
@@ -60,8 +53,8 @@ instance Exception RunawayException
 -- their parts can): docs/attach/A4B-NOTES.md.
 data Policy =
   Policy
-    { _customOk :: SuperType -> ModuleName.Canonical -> T.Name -> IO (Maybe [Int])
-    , _containerOk :: SuperType -> IO Bool
+    { _customOk :: SuperType -> ModuleName.Canonical -> T.Name -> Check (Maybe [Int])
+    , _containerOk :: SuperType -> Check Bool
     }
 
 
@@ -70,14 +63,14 @@ noPolicy =
   Policy (\_ _ _ -> return Nothing) (\_ -> return False)
 
 
-unify :: Variable -> Variable -> IO Answer
+unify :: Variable -> Variable -> Check Answer
 unify =
   unifyWith noPolicy
 
 
-unifyWith :: Policy -> Variable -> Variable -> IO Answer
+unifyWith :: Policy -> Variable -> Variable -> Check Answer
 unifyWith policy v1 v2 =
-  do  result <- try $
+  do  answer <-
         case guardedUnify v1 v2 of
           Unify k ->
             k (Vars 0 [] policy) onSuccess $ \(Vars _ vars _) () ->
@@ -85,14 +78,14 @@ unifyWith policy v1 v2 =
                   t2 <- Type.toErrorType v2
                   UF.union v1 v2 errorDescriptor
                   return (Err vars t1 t2)
-      case result of
-        Right answer ->
-          return answer
-
-        Left (RunawayException isCycle) ->
+      case answer of
+        Runaway _ ->
           do  -- what was built so far is abandoned: both sides become Error, as for a mismatch
               UF.union v1 v2 errorDescriptor
-              return (Runaway isCycle)
+              return answer
+
+        _ ->
+          return answer
 
 
 -- the variables created so far (they have to be introduced into the pools afterwards)
@@ -101,7 +94,7 @@ data Vars =
   Vars !Int [Variable] Policy
 
 
-onSuccess :: Vars -> () -> IO Answer
+onSuccess :: Vars -> () -> Check Answer
 onSuccess (Vars _ vars _) () =
   return (Ok vars)
 
@@ -116,12 +109,14 @@ errorDescriptor =
 -- CPS UNIFIER
 
 
+-- Ficus (T5-A4): the result is always an Answer (it was `forall r. ... IO r`, and a runaway an exception): a continuation
+-- is only ever called last, so `abortRunaway` ends the whole call by not calling any
 newtype Unify a =
-  Unify (forall r.
+  Unify (
     Vars
-    -> (Vars -> a -> IO r)
-    -> (Vars -> () -> IO r)
-    -> IO r
+    -> (Vars -> a -> Check Answer)
+    -> (Vars -> () -> Check Answer)
+    -> Check Answer
   )
 
 
@@ -171,7 +166,7 @@ instance Monad Unify where
       ka vars ok1 err
 
 
-register :: IO Variable -> Unify Variable
+register :: Check Variable -> Unify Variable
 register mkVar =
   Unify $ \vars ok _ ->
     do  var <- mkVar
@@ -242,8 +237,8 @@ guardedUnify left right =
         if equivalent
           then ok (Vars steps vs policy) ()
           else
-            do  if steps >= stepBudget then throwIO (RunawayException False) else return ()
-                let vars = Vars (steps + 1) vs policy
+            if steps >= stepBudget then return (Runaway False) else
+            do  let vars = Vars (steps + 1) vs policy
                 leftDesc <- UF.get left
                 rightDesc <- UF.get right
                 case actuallyUnify (Context left leftDesc right rightDesc) of
@@ -628,7 +623,7 @@ unifyAlias context home name args realVar otherContent =
       merge context Error
 
 
-unifyAliasArgs :: Vars -> Context -> [(T.Var,Variable)] -> [(T.Var,Variable)] -> (Vars -> () -> IO r) -> (Vars -> () -> IO r) -> IO r
+unifyAliasArgs :: Vars -> Context -> [(T.Var,Variable)] -> [(T.Var,Variable)] -> (Vars -> () -> Check Answer) -> (Vars -> () -> Check Answer) -> Check Answer
 unifyAliasArgs vars context args1 args2 ok err =
   case args1 of
     (_,arg1):others1 ->
@@ -733,7 +728,7 @@ unifyStructure context flatType content otherContent =
 -- UNIFY ARGS
 
 
-unifyArgs :: Vars -> Context -> [Variable] -> [Variable] -> (Vars -> () -> IO r) -> (Vars -> () -> IO r) -> IO r
+unifyArgs :: Vars -> Context -> [Variable] -> [Variable] -> (Vars -> () -> Check Answer) -> (Vars -> () -> Check Answer) -> Check Answer
 unifyArgs vars context args1 args2 ok err =
   case args1 of
     arg1:others1 ->
@@ -818,7 +813,7 @@ sameVariable v1 v2 =
 abortRunaway :: Bool -> Unify ()
 abortRunaway isCycle =
   Unify $ \_ _ _ ->
-    throwIO (RunawayException isCycle)
+    return (Runaway isCycle)
 
 
 unifySharedFields :: Context -> Map.Map N.Name (Variable, Variable) -> Map.Map N.Name Variable -> Variable -> Unify ()
@@ -854,12 +849,12 @@ data RecordStructure =
 -- a record that contains it, as in `Tricky x x` with `Tricky { r | a : Int } { r | b : Int }`).
 -- The chain stops at the first variable that was already visited, so that gathering
 -- terminates; the occurs check reports the cycle afterwards (elm/compiler#2106 and others).
-gatherFields :: Map.Map N.Name Variable -> Variable -> IO RecordStructure
+gatherFields :: Map.Map N.Name Variable -> Variable -> Check RecordStructure
 gatherFields =
   gatherFieldsHelp []
 
 
-gatherFieldsHelp :: [Variable] -> Map.Map N.Name Variable -> Variable -> IO RecordStructure
+gatherFieldsHelp :: [Variable] -> Map.Map N.Name Variable -> Variable -> Check RecordStructure
 gatherFieldsHelp seen fields variable =
   if elem variable seen then
     return (RecordStructure fields variable)

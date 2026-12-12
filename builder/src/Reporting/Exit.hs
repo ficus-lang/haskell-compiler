@@ -1235,7 +1235,12 @@ toOutlineProblemReport path source _ region problem =
       toSnippet "PROBLEM WITH DEPENDENCY NAME" (toHighlight cur)
         ( D.reflow $
             "I got stuck while reading your elm.json file. There is something wrong with this dependency name:"
-        , D.stack
+        , D.stack $
+            [ D.reflow
+                "You wrote \\/ there. JSON allows that escape, but I read package names as they are written,\
+                \ so write a plain / instead."
+            | Code.lineContains source cur "\\/"
+            ] ++
             [ D.fillSep
                 ["Package","names","always","include","the","name","of","the","author,"
                 ,"so","I","am","expecting","to","see","dependencies","like"

@@ -1,4 +1,3 @@
-{-# LANGUAGE Rank2Types #-}
 module Reporting.Task
   ( Task
   , run
@@ -16,27 +15,30 @@ module Reporting.Task
 -- TASKS
 
 
+-- T5-A1r: first order (rank 1, so it can be translated to Ficus).
+
+
 newtype Task x a =
-  Task
-  (
-    forall result. (a -> IO result) -> (x -> IO result) -> IO result
-  )
+  Task (IO (Either x a))
 
 
 run :: Task x a -> IO (Either x a)
 run (Task task) =
-  task (return . Right) (return . Left)
+  task
 
 
 throw :: x -> Task x a
 throw x =
-  Task $ \_ err -> err x
+  Task (return (Left x))
 
 
 mapError :: (x -> y) -> Task x a -> Task y a
 mapError func (Task task) =
-  Task $ \ok err ->
-    task ok (err . func)
+  Task $
+    do  result <- task
+        case result of
+          Right a -> return (Right a)
+          Left x -> return (Left (func x))
 
 
 
@@ -46,25 +48,25 @@ mapError func (Task task) =
 {-# INLINE io #-}
 io :: IO a -> Task x a
 io work =
-  Task $ \ok _ -> work >>= ok
+  Task (Right <$> work)
 
 
 mio :: x -> IO (Maybe a) -> Task x a
 mio x work =
-  Task $ \ok err ->
+  Task $
     do  result <- work
         case result of
-          Just a -> ok a
-          Nothing -> err x
+          Just a -> return (Right a)
+          Nothing -> return (Left x)
 
 
 eio :: (x -> y) -> IO (Either x a) -> Task y a
 eio func work =
-  Task $ \ok err ->
+  Task $
     do  result <- work
         case result of
-          Right a -> ok a
-          Left x -> err (func x)
+          Right a -> return (Right a)
+          Left x -> return (Left (func x))
 
 
 
@@ -74,29 +76,29 @@ eio func work =
 instance Functor (Task x) where
   {-# INLINE fmap #-}
   fmap func (Task taskA) =
-    Task $ \ok err ->
-      let
-        okA arg = ok (func arg)
-      in
-      taskA okA err
+    Task $
+      do  result <- taskA
+          case result of
+            Right a -> return (Right (func a))
+            Left x -> return (Left x)
 
 
 instance Applicative (Task x) where
   {-# INLINE pure #-}
   pure a =
-    Task $ \ok _ -> ok a
+    Task (return (Right a))
 
   {-# INLINE (<*>) #-}
   (<*>) (Task taskFunc) (Task taskArg) =
-    Task $ \ok err ->
-      let
-        okFunc func =
-          let
-            okArg arg = ok (func arg)
-          in
-          taskArg okArg err
-      in
-      taskFunc okFunc err
+    Task $
+      do  resultFunc <- taskFunc
+          case resultFunc of
+            Left x -> return (Left x)
+            Right func ->
+              do  resultArg <- taskArg
+                  case resultArg of
+                    Left x -> return (Left x)
+                    Right arg -> return (Right (func arg))
 
 
 instance Monad (Task x) where
@@ -105,10 +107,10 @@ instance Monad (Task x) where
 
   {-# INLINE (>>=) #-}
   (>>=) (Task taskA) callback =
-    Task $ \ok err ->
-      let
-        okA a =
-          case callback a of
-            Task taskB -> taskB ok err
-      in
-      taskA okA err
+    Task $
+      do  result <- taskA
+          case result of
+            Left x -> return (Left x)
+            Right a ->
+              case callback a of
+                Task taskB -> taskB

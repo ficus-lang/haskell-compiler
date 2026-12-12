@@ -23,6 +23,8 @@ docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
+# T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
+ficus-tools/t5/** ficus-tests/t5/** : t5
 # packing the testers' build: no harness reads these
 scripts/dist*.sh scripts/Containerfile.static : -
 
@@ -81,6 +83,7 @@ ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.
 ficus-tests/safepath.* ficus-tools/safe/** : @safe
 ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
 ficus-tools/wasmprof/** : -
+ficus-tools/t5a4/** : -     # T5-A4: compare.py is run by hand
 
 # one harness, its step(s)
 ficus-tests/attach/** : attach attach-wasm
@@ -133,6 +136,7 @@ ficus-tests/inlineq/** : inlineq     # INLINE-q
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
 ficus-tests/compat3/** : compat3     # COMPAT-3
+ficus-tests/err7/** : err7     # ERR-7
 ficus-tests/tyext/** : tyext     # FIX-tyext
 ficus-tests/k4/** : k4     # PERF-K4
 ficus-tests/tcc/** : tcc     # ANN-tcc

@@ -16,12 +16,12 @@ import qualified Type.UnionFind as UF
 -- OCCURS
 
 
-occurs :: Type.Variable -> IO Bool
+occurs :: Type.Variable -> Check Bool
 occurs var =
   occursHelp [] var False
 
 
-occursHelp :: [Type.Variable] -> Type.Variable -> Bool -> IO Bool
+occursHelp :: [Type.Variable] -> Type.Variable -> Bool -> Check Bool
 occursHelp seen var foundCycle =
   if elem var seen then
     return True

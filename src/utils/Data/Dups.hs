@@ -1,4 +1,3 @@
-{-# LANGUAGE Rank2Types #-}
 module Data.Dups
   ( Dict(..)
   , none
@@ -110,37 +109,46 @@ insert1 k r a (Dict1 dict) =
 -- DETECTOR
 
 
+-- T5-A1r: first order (rank 1, so it can be translated to Ficus).
+
+
 newtype Detector x a =
-  Detector (forall r. (a -> r) -> (OOM.OneOrMore x -> r) -> r)
+  Detector (Either (OOM.OneOrMore x) a)
 
 
 throw :: x -> Detector x a
 throw x =
-  Detector $ \_ err ->
-    err (OOM.one x)
+  Detector (Left (OOM.one x))
 
 
 instance Functor (Detector x) where
   {-# INLINE fmap #-}
-  fmap func (Detector k) =
-    Detector $ \ok err ->
-      k (ok . func) err
+  fmap func (Detector result) =
+    Detector $
+      case result of
+        Right a -> Right (func a)
+        Left xs -> Left xs
 
 
 instance Applicative (Detector x) where
   {-# INLINE pure #-}
   pure a =
-    Detector $ \ok _ ->
-      ok a
+    Detector (Right a)
 
   {-# INLINE (<*>) #-}
-  (<*>) (Detector kFunc) (Detector kArg) =
-    Detector $ \ok err ->
-      let
-        ok1 func = kArg (ok . func) err
-        err1 xs  = kArg (\_ -> err xs) (\ys -> err (OOM.more xs ys))
-      in
-      kFunc ok1 err1
+  -- both sides are always looked at: the errors accumulate
+  (<*>) (Detector resultFunc) (Detector resultArg) =
+    Detector $
+      case resultFunc of
+        Right func ->
+          case resultArg of
+            Right arg -> Right (func arg)
+            Left ys   -> Left ys
+
+        Left xs ->
+          case resultArg of
+            Right _ -> Left xs
+            Left ys -> Left (OOM.more xs ys)
 
 
 

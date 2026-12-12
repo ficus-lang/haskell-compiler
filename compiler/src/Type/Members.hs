@@ -45,7 +45,6 @@ module Type.Members
 
 import Control.Monad (filterM, foldM, forM_)
 import qualified Data.List as List
-import Data.IORef (IORef, writeIORef)
 import qualified Data.Map.Strict as Map
 
 import qualified AST.Canonical as Can
@@ -65,6 +64,7 @@ import qualified Elm.Package as Pkg
 import qualified Reporting.Annotation as A
 import qualified Reporting.Error.Type as Error
 import qualified Type.Error as ET
+import qualified Type.Store as Store
 import Type.Type as Type
 import qualified Type.Unify as Unify
 import qualified Type.UnionFind as UF
@@ -169,11 +169,11 @@ memberName =
 -- it has every member of the bundle, each with the type the language needs.  (A4b) A derived `compare` has the
 -- constraints `a has compare` of its type's parameters: the answer is then the positions of those parameters, whose
 -- arguments must be comparable too.  The built-in containers are comparable when `comparableContainers` allows it.
-policyOf :: Maybe (IORef Bool) -> Table -> Unify.Policy
+policyOf :: Maybe Store.Flag -> Table -> Unify.Policy
 policyOf flag table =
   Unify.Policy customOk containerOk
   where
-    note = maybe (return ()) (\ref -> writeIORef ref True) flag
+    note = maybe (return ()) Store.raise flag
 
     customOk super home name =
       let
@@ -422,15 +422,15 @@ data Obligation =
 -- unification made
 data Tools =
   Tools
-    { _instantiate :: Can.Annotation -> IO Variable
-    , _introduce :: [Variable] -> IO ()
+    { _instantiate :: Can.Annotation -> Check Variable
+    , _introduce :: [Variable] -> Check ()
     , _policy :: Unify.Policy
-    , _note :: IO ()             -- (A3) a custom type met an operator that is not typed by `number` (the JavaScript output refuses the program)
+    , _note :: Check ()             -- (A3) a custom type met an operator that is not typed by `number` (the JavaScript output refuses the program)
     }
 
 
 -- | the instance of a constrained scheme: its real type and the obligations of this use
-use :: A.Region -> N.Name -> Variable -> IO (Variable, [Obligation])
+use :: A.Region -> N.Name -> Variable -> Check (Variable, [Obligation])
 use region function instance_ =
   do  (Descriptor content _ _ _) <- UF.get instance_
       case content of
@@ -457,7 +457,7 @@ data Step
 
 
 -- | discharge what can be discharged now, to a fixpoint: the obligations still pending, and the errors
-discharge :: Tools -> Table -> Map.Map N.Name Variable -> [Obligation] -> IO ([Obligation], [Error.Error])
+discharge :: Tools -> Table -> Map.Map N.Name Variable -> [Obligation] -> Check ([Obligation], [Error.Error])
 discharge tools table env pending =
   loop pending []
   where
@@ -475,7 +475,7 @@ discharge tools table env pending =
             Done more errs -> return (kept, more ++ new, errs ++ errors, True)
 
 
-resolve :: Tools -> Table -> Map.Map N.Name Variable -> Obligation -> IO Step
+resolve :: Tools -> Table -> Map.Map N.Name Variable -> Obligation -> Check Step
 resolve tools table env obligation@(Obligation region function member subject tipe relaxed) =
   go subject
   where
@@ -677,7 +677,7 @@ resolve tools table env obligation@(Obligation region function member subject ti
 --   * a top level definition: a pending obligation about a variable that would be generalized is an error.
 --     When the variable occurs in the type of the definition it is MISSING CONSTRAINT, with the type
 --     annotation to write; otherwise UNKNOWN MEMBER TYPE.
-hold :: Table -> Bool -> Int -> Int -> Map.Map N.Name (A.Located Variable) -> [Obligation] -> IO ([Obligation], [Error.Error])
+hold :: Table -> Bool -> Int -> Int -> Map.Map N.Name (A.Located Variable) -> [Obligation] -> Check ([Obligation], [Error.Error])
 hold table isValue outer young header pending
   | null pending = return ([], [])
   | outer > outermostRank =
@@ -812,7 +812,7 @@ hold table isValue outer young header pending
 
 -- give the variables of several types their names (a, b, ...) in one go, so that the names of the types that are
 -- then shown in one message do not clash (each conversion alone only avoids the names inside its own type)
-nameTogether :: [Variable] -> IO ()
+nameTogether :: [Variable] -> Check ()
 nameTogether vars =
   do  unit <- UF.fresh (Descriptor (Structure Unit1) noRank noMark Nothing)
       together <- foldM (\acc var -> UF.fresh (Descriptor (Structure (Pair1 var acc)) noRank noMark Nothing)) unit vars
@@ -821,7 +821,7 @@ nameTogether vars =
 
 
 -- the flexible variables in a type (a budget guards against cyclic types)
-flexVariables :: Variable -> IO [Variable]
+flexVariables :: Variable -> Check [Variable]
 flexVariables start =
   (reverse . snd) <$> go (2000 :: Int, []) start
   where
@@ -851,7 +851,7 @@ flexVariables start =
 -- rigid subject is left here (the signature does not give the constraint): `hold` reported the flexible ones.
 -- (A5c) `typed`: the annotated definitions of the generalization (name, type, `where` lines, at the top level?), so that
 -- INCOMPLETE TYPE ANNOTATION can show the annotation with the line to add
-sweep :: Table -> [(N.Name, Variable, [(String, N.Name)], Bool)] -> [Obligation] -> IO ([Obligation], [Error.Error])
+sweep :: Table -> [(N.Name, Variable, [(String, N.Name)], Bool)] -> [Obligation] -> Check ([Obligation], [Error.Error])
 sweep table typed pending =
   foldM check ([], []) (reverse pending)
   where
@@ -924,7 +924,7 @@ ownersOf table members =
 
 
 -- | at the end of the module
-leftovers :: Table -> [Obligation] -> IO [Error.Error]
+leftovers :: Table -> [Obligation] -> Check [Error.Error]
 leftovers table pending =
   traverse leftover pending
   where

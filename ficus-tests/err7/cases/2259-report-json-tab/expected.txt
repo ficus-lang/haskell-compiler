@@ -1,0 +1,3 @@
+exit 1
+valid JSON
+{"type":"compile-errors","errors":[{"path":"<tmp>/src/Main.elm","name":"Main","problems":[{"title":"NO TABS","region":{"start":{"line":1,"column":1},"end":{"line":1,"column":1}},"message":["I ran into a tab, but tabs are not allowed in Elm files.\n\n1| \t\n   ",{"bold":false,"underline":false,"color":"RED","string":"^"},"\nReplace the tab with spaces."]}]}]}

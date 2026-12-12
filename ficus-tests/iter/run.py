@@ -97,7 +97,7 @@ def project(d, files, elm_json=ELM_JSON):
 
 class Run:
     def __init__(self): self.ok = self.bad = 0
-    def fail(self, msg): print("FAIL " + msg); self.bad += 1
+    def fail(self, msg): print("FAIL " + msg.replace("\n", " | ")); self.bad += 1     # one line: gates.sh keeps only FAIL lines
     def good(self, msg): print("ok   " + msg); self.ok += 1
 
 
@@ -178,6 +178,8 @@ def program(a, t, env, tmp, name):
 def report(binary, d, fname, env, flags):
     p = subprocess.run([binary, "make", "src/" + fname, *flags], cwd=d, env=env, capture_output=True, text=True)
     text = p.stdout + p.stderr
+    if not text.strip():     # a crash prints nothing; a negative code is the signal that killed the compiler
+        return p.returncode, "(no output, return code %d)" % p.returncode
     at = text.find("-- ")
     return p.returncode, text[at:] if at >= 0 else text
 
@@ -194,12 +196,12 @@ def reject(a, t, env, tmp, fname, title):
     if fname.endswith(".elm") and a.ref and title != "MODULE NOT FOUND":
         d2 = os.path.join(tmp, "ref-" + name); project(d2, [os.path.join(HERE, "reject", fname)])
         _, want = report(a.ref, d2, fname, env, ["--output=x.js"])
-        _, got = report(a.elm, d, fname, env, ["--output=x.js"])
+        code, got = report(a.elm, d, fname, env, ["--output=x.js"])
         plain = lambda s: [l.rstrip() for l in s.splitlines() if l.strip()]
         w, g = plain(want), plain(got)
         extra = [l for l in g if l not in w]
         if [l for l in w if l not in g] or any(".fic" not in l and "Ficc" not in l and "Ficus" not in l for l in extra):
-            t.fail("reject %s: not Elm's report:\n%s" % (fname, got[-900:]))
+            t.fail("reject %s: not Elm's report (return code %d):\n%s" % (fname, code, got[-900:]))
         else: t.good("reject %s: Elm's report%s" % (fname, " and the Ficus hint" if extra else ""))
 
 
