@@ -65,12 +65,15 @@ data Union = Union T.Name [T.Var] [(N.Name, [Type])]
 toDoc :: L.Localizer -> RT.Context -> Type -> D.Doc
 toDoc localizer context tipe =
   case tipe of
-    Lambda _ _ ->
+    Lambda arg body ->
       let
-        a:b:cs =
-          map (toDoc localizer RT.Func) (collectLambdas tipe)
+        (a, b, cs) =
+          collectLambdas arg body
+
+        part =
+          toDoc localizer RT.Func
       in
-      RT.lambda context a b cs
+      RT.lambda context (part a) (part b) (map part cs)
 
     Var name ->
       D.fromVar name
@@ -101,14 +104,16 @@ entryToDoc localizer (field, fieldType) =
   ( D.fromName field, toDoc localizer RT.None fieldType )
 
 
-collectLambdas :: Type -> [Type]
-collectLambdas tipe =
-  case tipe of
-    Lambda arg body ->
-      arg : collectLambdas body
+-- | the types of a function type `arg -> body`: the first two, and the rest
+collectLambdas :: Type -> Type -> (Type, Type, [Type])
+collectLambdas arg body =
+  case body of
+    Lambda next rest ->
+      let (b, c, cs) = collectLambdas next rest
+      in (arg, b, c : cs)
 
     _ ->
-      [tipe]
+      (arg, body, [])
 
 
 

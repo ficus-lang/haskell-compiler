@@ -20,7 +20,7 @@ import qualified Ficus.Mono.ExternAsync as ExternAsync
 import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.VecStore as VecStore
-import Ficus.Mono.Effects (leafHome, portOf)
+import Ficus.Mono.Effects (Direction(..), leafHome, portOf)
 import Ficus.Mono.ManagerTable (pairIndex, mgrIndex)
 import Ficus.Mono.WasmHost (hostTaskKernelId)
 import Ficus.Mono.WebHttp (httpSendKernelId)
@@ -560,8 +560,8 @@ effectCall info name key args =
     ("elm/core:Concurrent.held", [_]) -> Just (do { _ <- atoms info args; return "fic_conc_held_task()" })
     ("elm/core:Platform.Cmd.batch", [_]) -> call "fic_bag_batch"
     ("elm/core:Platform.Sub.batch", [_]) -> call "fic_bag_batch"
-    ("elm/core:Platform.Cmd.map", [_, _]) -> Just (mapped True)
-    ("elm/core:Platform.Sub.map", [_, _]) -> Just (mapped False)
+    ("elm/core:Platform.Cmd.map", [_, _]) -> Just (mapped Cmd)
+    ("elm/core:Platform.Sub.map", [_, _]) -> Just (mapped Sub)
     -- E2 step 7: a port's leaf: an outgoing port's value encoded to JSON now (borrowed), an incoming port's tagger (stored)
     _ | Just (isOut, pname) <- portOf name, [v] <- args, Key [ByType t] <- key ->
           Just $
@@ -594,9 +594,9 @@ effectCall info name key args =
       do  ab <- atomsTo info [(r, CRef), (v, abiClass (mRep v))]
           let (a, b) = case ab of { [x, y] -> (x, y); _ -> ("", "") }
           return (fn ++ "(" ++ a ++ ", " ++ wordMk (mRep v) b ++ ", " ++ isRef v ++ ")")
-    mapped isCmd =
+    mapped dir =
       do  vs <- atoms info args
-          return ("fic_bag_map(" ++ List.intercalate ", " vs ++ ", " ++ show (pairIndex (iPairs info) isCmd key) ++ "u)")
+          return ("fic_bag_map(" ++ List.intercalate ", " vs ++ ", " ++ show (pairIndex (iPairs info) dir key) ++ "u)")
 
 
 -- FFI-b (docs/FFI-DESIGN.md FFI-D2, FFI-D3): the call of a pure extern with a Vector argument or a Vector, tuple or Maybe result;

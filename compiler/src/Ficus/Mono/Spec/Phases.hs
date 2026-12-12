@@ -18,7 +18,7 @@ import qualified Ficus.Mono.BrowserProgram as Browser
 import qualified AST.Canonical as Can
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
-import Ficus.Mono.Effects (Manager(..), managerKernelId)
+import Ficus.Mono.Effects (Direction(..), Manager(..), managerKernelId)
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), canonVars, defKeyOf, kindList)
 import Type.Readout
@@ -110,13 +110,13 @@ appendWorkerArgs extra d =
 
 
 -- | the clones of one manager and its table entry `managerKernelId home (init, onEffects, onSelfMsg, cmdMaps.., subMaps..)`
-requestManager :: Class -> Set.Set (Bool, Class, Class) -> String -> SM MExpr
+requestManager :: Class -> Set.Set (Direction, Class, Class) -> String -> SM MExpr
 requestManager msgC pairs home =
   do  mgrs <- gets sManagers
       let mg = Map.lookup home mgrs
       core <- mapM (\n -> managerClone (home ++ "." ++ n) (const (Just msgC))) ["init", "onEffects", "onSelfMsg"]
-      cmdMaps <- if maybe True (\m -> mgCmd m == Nothing) mg then return [] else mapM (mapClone "cmdMap") [ (a, b) | (True, a, b) <- Set.toList pairs ]
-      subMaps <- if maybe True (\m -> mgSub m == Nothing) mg then return [] else mapM (mapClone "subMap") [ (a, b) | (False, a, b) <- Set.toList pairs ]
+      cmdMaps <- if maybe True (\m -> mgCmd m == Nothing) mg then return [] else mapM (mapClone "cmdMap") [ (a, b) | (Cmd, a, b) <- Set.toList pairs ]
+      subMaps <- if maybe True (\m -> mgSub m == Nothing) mg then return [] else mapM (mapClone "subMap") [ (a, b) | (Sub, a, b) <- Set.toList pairs ]
       -- E2: the entry starts with two flags, whether the manager has commands and subscriptions (the arity of its onEffects)
       let flag b = MExpr CI64 (MLit (LInt (if b then 1 else 0)))
       return (MExpr CRef (MCall (MExpr CRef (MKernel (managerKernelId home) (Key [])))

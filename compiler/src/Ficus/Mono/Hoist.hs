@@ -232,21 +232,23 @@ search env origins = loop Map.empty Map.empty
                 | st0 == Valid True -> Valid (stExitsU st)
               _ -> st0
           settled = table1 == table && dropped1 == dropped
-          -- once the keys have settled: drop the entry roots without benefit or evidence, and the fresh roots without benefit
-          finalWalks = [ (k, st) | (k, (_, st)) <- walks ]
-          ben = benefit env finalWalks table
-          ev = vecEvidence finalWalks table
-          useless = Map.fromList
-                      [ (k, bad)
-                      | (k@(_, Nothing), st) <- finalWalks
-                      , let bad = Set.fromList [ r | r <- List.nub (Map.elems (stFam st))
-                                                   , not (Set.member (k, r) ben) || (isParam r && not (Set.member (k, r) ev))
-                                                     || not (firstIterOk env (fst k) r) ]
-                      , not (Set.null bad) ]
-          dropped2 = Map.unionWith Set.union dropped useless
       in if not settled then loop table1 dropped1
-         else if dropped2 == dropped then (table, dropped)
-         else loop table dropped2
+         else
+           -- once the keys have settled: drop the entry roots without benefit or evidence, and the fresh roots without benefit
+           -- (T5-A7: two analyses of the whole program, computed only here)
+           let finalWalks = [ (k, st) | (k, (_, st)) <- walks ]
+               ben = benefit env finalWalks table
+               ev = vecEvidence finalWalks table
+               useless = Map.fromList
+                           [ (k, bad)
+                           | (k@(_, Nothing), st) <- finalWalks
+                           , let bad = Set.fromList [ r | r <- List.nub (Map.elems (stFam st))
+                                                        , not (Set.member (k, r) ben) || (isParam r && not (Set.member (k, r) ev))
+                                                          || not (firstIterOk env (fst k) r) ]
+                           , not (Set.null bad) ]
+               dropped2 = Map.unionWith Set.union dropped useless
+           in if dropped2 == dropped then (table, dropped)
+              else loop table dropped2
     hasWork d = not (null (entryCandidates d)) || maybe False hasFresh (mdBody d)
     hasFresh e = isFresh e || any hasFresh (children e)
     isFresh v = case mNode v of { MCall (MExpr _ (MKernel k _)) _ -> freshKernel k; _ -> False }

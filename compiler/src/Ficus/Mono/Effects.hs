@@ -12,6 +12,7 @@ module Ficus.Mono.Effects
   , leafHome
   , managerKernelId
   , managerHome
+  , Direction(..)
   , mapKernelKind
   -- E2 step 7: ports
   , portKernelId
@@ -155,11 +156,16 @@ managerHome :: String -> Maybe String
 managerHome = List.stripPrefix managerPrefix
 
 
--- | `Cmd.map` (Just True) and `Sub.map` (Just False)
-mapKernelKind :: String -> Maybe Bool
+-- | the two kinds of bags (in this order: the class pairs of `Sub.map` sort before those of `Cmd.map`)
+data Direction = Sub | Cmd
+  deriving (Eq, Ord)
+
+
+-- | `Cmd.map` (Just Cmd) and `Sub.map` (Just Sub)
+mapKernelKind :: String -> Maybe Direction
 mapKernelKind n
-  | n == "elm/core:Platform.Cmd.map" = Just True
-  | n == "elm/core:Platform.Sub.map" = Just False
+  | n == "elm/core:Platform.Cmd.map" = Just Cmd
+  | n == "elm/core:Platform.Sub.map" = Just Sub
   | otherwise = Nothing
 
 

@@ -7,6 +7,7 @@ module Ficus.Mono.Spec.Base
   , Env
   , CKey(..)
   , Src(..)
+  , srcAllLocals
   , S(..)
   , SM
   , SEnv(..)
@@ -40,7 +41,7 @@ import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
-import Ficus.Mono.Effects (Manager(..))
+import Ficus.Mono.Effects (Direction, Manager(..))
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Marks (Marks)
 import Ficus.Mono.Spec.Growth (Growth)
@@ -101,7 +102,15 @@ data Src =
     , srcLocals :: Map.Map String Src
     , srcOwner :: Maybe CloneId
     , srcMembers :: Map.Map String Ref     -- (ATTACH A2) the members that the names of the constraints stand for, inherited by local definitions
+    , srcGroup :: [(String, Can.Def)]      -- the local functions of the `let` that `srcDef` is in (id, definition): `srcAllLocals`
     }
+
+
+-- | the local definitions that the body of `src` sees: those around its `let`, and the local functions of the `let` itself. Built
+-- when asked for (T5-A7), so that no map holds itself.
+srcAllLocals :: Src -> Map.Map String Src
+srcAllLocals src =
+  Map.union (Map.fromList [ (did, src { srcDef = d }) | (did, d) <- srcGroup src ]) (srcLocals src)
 
 
 data S =
@@ -122,7 +131,7 @@ data S =
     , sUnions :: Map.Map String UnionShape        -- (ATTACH A3) every custom type, for `holdsMember`
     , sManagers :: Map.Map String Manager         -- (E1 step 2) the effect modules of the program, by home
     , sLeafHomes :: Set.Set String                -- the managers whose `command` or `subscription` the program uses
-    , sMapPairs :: Set.Set (Bool, Class, Class)   -- the (Cmd?, a, b) class pairs of the program's `Cmd.map`/`Sub.map`
+    , sMapPairs :: Set.Set (Direction, Class, Class)   -- the (direction, a, b) class pairs of the program's `Cmd.map`/`Sub.map`
     , sAppMsg :: Maybe Class                      -- the class of the program's `msg` (set by `specWorker`)
     , sWorkerFields :: Maybe (SEnv, Can.Expr, Can.Expr, [(String, Can.Expr)])   -- (E1 step 3) `update` and `subscriptions` of the worker, cloned by `workerPhase`; (DOM-b) a browser program's `view`
     , sPorts :: Map.Map String Bool               -- (E2 step 7) the ports of the program (`Module.name`, outgoing?)

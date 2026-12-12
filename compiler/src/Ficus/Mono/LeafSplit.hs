@@ -83,7 +83,7 @@ planSplit facts m fs e0 =
           names = Map.fromList [ (i, f) | (i, f, _) <- fieldReads ]
           fields = if whole then [ (i, Map.findWithDefault ("f" ++ show i) i names, c) | (i, c) <- zip [0 ..] fs ] else fieldReads
           unread = not whole && or [ refClass c && not (Map.member i names) | (i, c) <- zip [0 :: Int ..] fs ]
-      if not (null uses) && rProf (analyse facts m unread True False False e)
+      if not (null uses) && rProf (analyse facts m unread e) True False False
         then Just (Plan e fields whole)
         else Nothing
 
@@ -147,49 +147,55 @@ argOwns facts h args =
 
 -- THE PROFITABILITY (condition 3)
 
-data R = R { rProf :: Bool, rUses :: Bool, rCalls :: Bool }
+-- what an expression does with `m`: `rUses` and `rCalls` do not depend on the flags of its place; `rProf own later before`: is the
+-- split profitable there? (T5-A7: the flags are an argument of a function, so that nothing needs its own value)
+data R = R { rProf :: Bool -> Bool -> Bool -> Bool, rUses :: Bool, rCalls :: Bool }
 
 
--- | `analyse own later before e`: `own` = e is in an owned position, `later` = `m` is used after `e` on this path, `before` = a call
--- with a reference argument ran before `e` on this path. Lazy: a child's flags come from its siblings' `rUses`/`rCalls`, which do
--- not depend on the flags.
-analyse :: SplitFacts -> String -> Bool -> Bool -> Bool -> Bool -> MExpr -> R
+-- | `analyse e`: `own` = e is in an owned position, `later` = `m` is used after `e` on this path, `before` = a call
+-- with a reference argument ran before `e` on this path
+analyse :: SplitFacts -> String -> Bool -> MExpr -> R
 analyse facts m unread = go
   where
-    go own later before x =
+    go x =
       case mNode x of
         MAccess (MExpr _ (MLocal n)) _ _
-          | n == m -> R ((refClass (mRep x) && own && later) || (unread && before)) True False
+          | n == m -> R (\own later before -> (refClass (mRep x) && own && later) || (unread && before)) True False
         MLocal n
-          | n == m -> R (later || (unread && before)) True False
-          | otherwise -> R False False False
-        MIf bs f -> chain own later before bs f
+          | n == m -> R (\_ later before -> later || (unread && before)) True False
+          | otherwise -> R (\_ _ _ -> False) False False
+        MIf bs f -> chain bs f
         MCase s bs ->
-          let rs = go True (later || any (mentions . snd) bs) before s
-              before' = before || rCalls rs
-              rb = [ go True later before' b | (_, b) <- bs ]
-          in R (rProf rs || any rProf rb) (rUses rs || any rUses rb) (rCalls rs || any rCalls rb)
+          let rs = go s
+              rb = [ go b | (_, b) <- bs ]
+              prof _ later before =
+                rProf rs True (later || any (mentions . snd) bs) before || any (\r -> rProf r True later (before || rCalls rs)) rb
+          in R prof (rUses rs || any rUses rb) (rCalls rs || any rCalls rb)
         MCall h args ->
-          let r = sequential later before ((False, h) : zip (argOwns facts h args) args)
+          let r = sequential ((False, h) : zip (argOwns facts h args) args)
           in r { rCalls = rCalls r || any (refClass . mRep) args }
-        MAccess r _ _ -> sequential later before [(False, r)]
-        _ -> sequential later before [ (True, c) | c <- children x ]
+        MAccess r _ _ -> sequential [(False, r)]
+        _ -> sequential [ (True, c) | c <- children x ]
     -- the children in evaluation order
-    sequential later before kids =
-      let rs = [ go o (later || any rUses after) (before || any rCalls prior) c
-               | (k, (o, c)) <- zip [0 :: Int ..] kids, let prior = take k rs, let after = drop (k + 1) rs ]
-      in R (any rProf rs) (any rUses rs) (any rCalls rs)
+    sequential kids =
+      let rs = [ (o, go c) | (o, c) <- kids ]
+      in R (\_ later before -> inOrder later before rs) (any (rUses . snd) rs) (any (rCalls . snd) rs)
+    inOrder _ _ [] = False
+    inOrder later before ((o, r) : rest) =
+      rProf r o (later || any (rUses . snd) rest) before || inOrder later (before || rCalls r) rest
     -- `if c1 then b1 else if ...`: each condition runs before its branch and the rest of the chain
-    chain own later before bs f =
+    chain bs f =
       case bs of
-        [] -> go own later before f
+        [] -> go f
         (c, b) : rest ->
           let restUses = any (\(c', b') -> mentions c' || mentions b') rest || mentions f
-              rc = go True (later || mentions b || restUses) before c
-              before' = before || rCalls rc
-              rb = go own later before' b
-              rr = chain own later before' rest f
-          in R (rProf rc || rProf rb || rProf rr) (rUses rc || rUses rb || rUses rr) (rCalls rc || rCalls rb || rCalls rr)
+              rc = go c
+              rb = go b
+              rr = chain rest f
+              prof own later before =
+                let before' = before || rCalls rc
+                in rProf rc True (later || mentions b || restUses) before || rProf rb own later before' || rProf rr own later before'
+          in R prof (rUses rc || rUses rb || rUses rr) (rCalls rc || rCalls rb || rCalls rr)
     mentions x =
       case mNode x of
         MLocal n -> n == m
