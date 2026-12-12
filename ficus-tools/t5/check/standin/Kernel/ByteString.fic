@@ -1,0 +1,70 @@
+module Kernel.ByteString exposing (..)
+
+-- A stand-in for check/io and check/file until the byte kernel of T5-K1 is merged: only what these programs use, and slow.
+
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+type ByteString
+    = ByteString (Vector Word8)
+
+
+fromVector : Vector Word8 -> ByteString
+fromVector vector =
+    ByteString vector
+
+
+toVector : ByteString -> Vector Word8
+toVector (ByteString vector) =
+    vector
+
+
+fromBytes : List Word8 -> ByteString
+fromBytes list =
+    ByteString (Vector.fromList list)
+
+
+length : ByteString -> Int
+length (ByteString vector) =
+    Vector.length vector
+
+
+replicate : Int -> Word8 -> ByteString
+replicate n byte =
+    ByteString (Vector.repeat n byte)
+
+
+foldr : (Word8 -> a -> a) -> a -> ByteString -> a
+foldr func start (ByteString vector) =
+    List.foldr func start (Vector.toList vector)
+
+
+append : ByteString -> ByteString -> ByteString
+append (ByteString a) (ByteString b) =
+    ByteString (Vector.append a b)
+
+
+fromString : String -> ByteString
+fromString string =
+    fromBytes (List.concatMap (\char -> List.map Word8.fromInt (utf8 (Char.toCode char))) (String.toList string))
+
+
+utf8 : Int -> List Int
+utf8 code =
+    if code < 0x80 then
+        [ code ]
+
+    else if code < 0x0800 then
+        [ 0xC0 + code // 64, 0x80 + modBy 64 code ]
+
+    else if code < 0x00010000 then
+        [ 0xE0 + code // 4096, 0x80 + modBy 64 (code // 64), 0x80 + modBy 64 code ]
+
+    else
+        [ 0xF0 + code // 262144, 0x80 + modBy 64 (code // 4096), 0x80 + modBy 64 (code // 64), 0x80 + modBy 64 code ]
+
+
+take : Int -> ByteString -> ByteString
+take n (ByteString vector) =
+    ByteString (Vector.slice 0 n vector)

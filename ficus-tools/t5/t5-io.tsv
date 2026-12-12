@@ -1,15 +1,30 @@
 # The IO kernel (R23): every action that the compiler asks the system for, and what it needs from there that is no action.
 # An action that is not here (and has no row in t5-names.tsv) is UNMAPPED. `t5 kernel-io` writes the module Kernel.IO with
-# these types and no bodies; the real kernel comes with the IO pilot and must have the same types.
-# kind	module (where GHC defines it)	name	condition	ficus	Ficus type (kind type: the constructors, `-`: opaque)
+# these types and no bodies, for the checks that need no kernel.
+# kind	module (where GHC defines it)	name	condition	ficus	Ficus type (kind type: the constructors, `{...}`: an alias
+#	of this record, `-`: opaque; kind field: a field of such a record, for updates)
 #
-# Left out on purpose: HTTP, zip, SHA (install, bump, diff, publish), snap (reactor), haskeline (repl), temporary files and
-# duplicated handles (run), times as dates, forkIO and MVar (stage A5), timeouts.
+# The module is ficus-tools/t5/kernel/Kernel/IO.fic; check.py compares its types with this table.
+# Left out on purpose: HTTP, zip, SHA (install, bump, diff, publish), snap (reactor), haskeline (repl), duplicated handles (run),
+# times as dates, forkIO and MVar (stage A5), timeouts.
 #
 # --- types and constructors
 type	GHC.Internal.IO.Handle.Types	Handle	-	Kernel.IO.Handle	-
-type	System.Directory.Internal.Common	Permissions	-	Kernel.IO.Permissions	-
-type	System.Process.Common	CreateProcess	-	Kernel.IO.CreateProcess	-
+type	System.Directory.Internal.Common	Permissions	-	Kernel.IO.Permissions	{ readable : Bool, writable : Bool, executable : Bool, searchable : Bool }
+type	GHC.Internal.IO.IOMode	IOMode	-	Kernel.IO.IOMode	ReadMode | WriteMode | AppendMode
+con	GHC.Internal.IO.IOMode	ReadMode	-	Kernel.IO.ReadMode	IOMode
+con	GHC.Internal.IO.IOMode	WriteMode	-	Kernel.IO.WriteMode	IOMode
+con	GHC.Internal.IO.IOMode	AppendMode	-	Kernel.IO.AppendMode	IOMode
+type	System.Process.Common	StdStream	-	Kernel.IO.StdStream	Inherit | NoStream | UseHandle Handle
+con	System.Process.Common	Inherit	-	Kernel.IO.Inherit	StdStream
+con	System.Process.Common	NoStream	-	Kernel.IO.NoStream	StdStream
+con	System.Process.Common	UseHandle	-	Kernel.IO.UseHandle	Handle -> StdStream
+type	System.Process.Common	CreateProcess	-	Kernel.IO.CreateProcess	{ program : String, arguments : List String, cwd : Maybe String, std_in : StdStream, std_out : StdStream, std_err : StdStream, delegate_ctlc : Bool }
+field	System.Process.Common	cwd	-	Kernel.IO.cwd	Maybe String
+field	System.Process.Common	std_in	-	Kernel.IO.std_in	StdStream
+field	System.Process.Common	std_out	-	Kernel.IO.std_out	StdStream
+field	System.Process.Common	std_err	-	Kernel.IO.std_err	StdStream
+field	System.Process.Common	delegate_ctlc	-	Kernel.IO.delegate_ctlc	Bool
 type	System.Process.Common	ProcessHandle	-	Kernel.IO.ProcessHandle	-
 type	System.FileLock	FileLock	-	Kernel.IO.FileLock	-
 type	System.FileLock	SharedExclusive	-	Kernel.IO.SharedExclusive	Shared | Exclusive
@@ -34,6 +49,13 @@ value	GHC.Internal.IO.Handle.Text	hPutStrLn	-	Kernel.IO.hPutStrLn	Handle -> Stri
 value	Data.ByteString.Builder	hPutBuilder	-	Kernel.IO.hPutBuilder	Handle -> Builder -> IO ()
 value	GHC.Internal.IO.Handle	hFlush	-	Kernel.IO.hFlush	Handle -> IO ()
 value	GHC.Internal.IO.Handle	hIsTerminalDevice	-	Kernel.IO.hIsTerminalDevice	Handle -> IO Bool
+#
+# --- open files
+value	GHC.Internal.IO.StdHandles	openFile	-	Kernel.IO.openFile	String -> IOMode -> IO Handle
+value	GHC.Internal.System.IO	openTempFile	-	Kernel.IO.openTempFile	String -> String -> IO ( String, Handle )
+value	GHC.Internal.System.IO	openBinaryTempFile	-	Kernel.IO.openBinaryTempFile	String -> String -> IO ( String, Handle )
+value	GHC.Internal.IO.Handle	hClose	-	Kernel.IO.hClose	Handle -> IO ()
+value	System.Directory	getTemporaryDirectory	-	Kernel.IO.getTemporaryDirectory	IO String
 #
 # --- whole files: text is UTF-8
 value	GHC.Internal.System.IO	readFile	-	Kernel.IO.readText	String -> IO String

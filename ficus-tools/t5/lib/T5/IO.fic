@@ -33,6 +33,8 @@ type alias IOException =
     { kind : IOErrorType, location : String, description : String, path : Maybe String }
 
 
+{-| The order is also that of `enum kind` in kernel/t5_io.c.
+-}
 type IOErrorType
     = AlreadyExists
     | NoSuchThing
@@ -47,6 +49,10 @@ type IOErrorType
     | UnsatisfiedConstraints
     | Interrupted
     | OtherError
+    | HardwareFault
+    | ResourceVanished
+    | TimeExpired
+    | UnsupportedOperation
 
 
 type ExitCode
@@ -331,6 +337,18 @@ kindText kind =
 
         OtherError ->
             "failed"
+
+        HardwareFault ->
+            "hardware fault"
+
+        ResourceVanished ->
+            "resource vanished"
+
+        TimeExpired ->
+            "timeout"
+
+        UnsupportedOperation ->
+            "unsupported operation"
 
 
 

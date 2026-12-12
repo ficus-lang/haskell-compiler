@@ -1,0 +1,32 @@
+module Compiler.Bytes.Encode exposing (..)
+
+-- A stand-in, as Kernel.ByteString: what File uses.
+
+import Compiler.String
+import Kernel.Builder exposing (Builder)
+import Kernel.ByteString
+import Word32 exposing (Word32)
+
+
+little : Int -> Int -> Builder
+little count n =
+    Kernel.Builder.bytes (List.map (\i -> modBy 256 (n // (256 ^ i))) (List.range 0 (count - 1)))
+
+
+i64 : Int -> Builder
+i64 n =
+    little 8 n
+
+
+u32 : Word32 -> Builder
+u32 n =
+    little 4 (Word32.toInt n)
+
+
+string16 : Compiler.String.String -> Builder
+string16 string =
+    let
+        content =
+            Kernel.ByteString.fromString string.chars
+    in
+    Kernel.Builder.append (little 2 (Kernel.ByteString.length content)) (Kernel.Builder.byteString content)

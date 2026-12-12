@@ -1,0 +1,123 @@
+module Compiler.Bytes.Decode exposing (..)
+
+-- A stand-in, as Kernel.ByteString: what File uses. `fromFile` has the messages of Haskell's.
+
+import Compiler.String
+import Kernel.ByteString
+import Kernel.IO
+import T5.IO
+import Vector exposing (Vector)
+import Word32 exposing (Word32)
+import Word8 exposing (Word8)
+
+
+type Decoder a
+    = Decoder (Vector Word8 -> Int -> Result String ( a, Int ))
+
+
+map : (a -> b) -> Decoder a -> Decoder b
+map func (Decoder run) =
+    Decoder (\bytes at -> Result.map (\( a, end ) -> ( func a, end )) (run bytes at))
+
+
+map2 : (a -> b -> c) -> Decoder a -> Decoder b -> Decoder c
+map2 func (Decoder runA) (Decoder runB) =
+    Decoder
+        (\bytes at ->
+            Result.andThen (\( a, middle ) -> Result.map (\( b, end ) -> ( func a b, end )) (runB bytes middle)) (runA bytes at)
+        )
+
+
+little : Int -> Decoder Int
+little count =
+    Decoder
+        (\bytes at ->
+            if at + count > Vector.length bytes then
+                Err "more bytes"
+
+            else
+                Ok ( List.foldr (\i sum -> sum * 256 + byte bytes (at + i)) 0 (List.range 0 (count - 1)), at + count )
+        )
+
+
+byte : Vector Word8 -> Int -> Int
+byte bytes at =
+    Maybe.withDefault 0 (Maybe.map Word8.toInt (Vector.get at bytes))
+
+
+i64 : Decoder Int
+i64 =
+    little 8
+
+
+u32 : Decoder Word32
+u32 =
+    map Word32.fromInt (little 4)
+
+
+string16 : Decoder Compiler.String.String
+string16 =
+    let
+        (Decoder size) =
+            little 2
+    in
+    Decoder
+        (\bytes at ->
+            Result.andThen
+                (\( n, start ) ->
+                    if start + n > Vector.length bytes then
+                        Err "more bytes"
+
+                    else
+                        Ok ( Compiler.String.fromChars (text bytes start (start + n) []), start + n )
+                )
+                (size bytes at)
+        )
+
+
+text : Vector Word8 -> Int -> Int -> List Char -> String
+text bytes at end chars =
+    if at >= end then
+        String.fromList (List.reverse chars)
+
+    else
+        let
+            first =
+                byte bytes at
+
+            next i =
+                modBy 64 (byte bytes (at + i))
+        in
+        if first < 0x80 then
+            text bytes (at + 1) end (Char.fromCode first :: chars)
+
+        else if first < 0xE0 then
+            text bytes (at + 2) end (Char.fromCode (modBy 32 first * 64 + next 1) :: chars)
+
+        else if first < 0xF0 then
+            text bytes (at + 3) end (Char.fromCode ((modBy 16 first * 64 + next 1) * 64 + next 2) :: chars)
+
+        else
+            text bytes (at + 4) end (Char.fromCode (((modBy 8 first * 64 + next 1) * 64 + next 2) * 64 + next 3) :: chars)
+
+
+fromFile : Decoder a -> String -> T5.IO.IO (Result String a)
+fromFile (Decoder run) path =
+    T5.IO.map
+        (\content ->
+            let
+                bytes =
+                    Kernel.ByteString.toVector content
+            in
+            case run bytes 0 of
+                Err message ->
+                    Err message
+
+                Ok ( value, end ) ->
+                    if end == Vector.length bytes then
+                        Ok value
+
+                    else
+                        Err "fewer bytes"
+        )
+        (Kernel.IO.readBytes path)

@@ -1,0 +1,17 @@
+module Compiler.String exposing (..)
+
+-- A stand-in, as Kernel.ByteString: what File uses.
+
+
+type alias String =
+    { chars : String.String }
+
+
+fromChars : String.String -> String
+fromChars chars =
+    { chars = chars }
+
+
+toChars : String -> String.String
+toChars string =
+    string.chars

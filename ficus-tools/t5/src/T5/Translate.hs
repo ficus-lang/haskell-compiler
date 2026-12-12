@@ -449,6 +449,8 @@ expr cx env top@(L l e) = case e of
             let con = conRefOf (fst t, ciName c)
             pure (Case r [(PCon con [PVar x], App (Var con) [Upd (Local x) vs])])
           _ -> un "R3" "update of a record with several constructors"
+      -- a record of a library that a kernel module has as a record (CreateProcess): its fields are in the table
+      _ | Just vs <- forM fs (\(f, v) -> case resolve cx f of { RLib l -> (\row -> (snd (rowFicus row), v)) <$> tableRow cx "field" l Nothing; _ -> Nothing }) -> updateOf r vs
       _ -> un "R3" "update of an unknown record"
     updateOf r vs = case r of
       Local _ -> pure (Upd r vs)
@@ -1601,6 +1603,8 @@ overLiteral cx e v = case v of
     Just t | numType (cxProj cx) t == Just NInteger -> pure (bigLiteral (il_value i))
            | isJust (numType (cxProj cx) t) -> pure (number (sizedModule (cxProj cx) t) (il_value i))
            | TyVar _ <- t -> pure (Num (show (il_value i)))       -- `Num i`: Ficus has `number` (R18)
+           -- a whole number that the 32 bits hold exactly is the same Float of 64 bits (the ribbon width of renderPretty)
+           | shortTy (cxProj cx) t == "Float", abs (il_value i) <= 16777216 -> pure (Num (show (il_value i)))
            | otherwise -> hole Unmapped "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
     Nothing -> hole Unmapped "R14" "literal of unknown type" (exprAt e)
   HsFractional f | Just t <- ty, shortTy (cxProj cx) t /= "Double" -> hole Unmapped "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)

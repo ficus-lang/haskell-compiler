@@ -1,0 +1,61 @@
+module Kernel.Builder exposing (..)
+
+-- A stand-in, as Kernel.ByteString.
+
+import Kernel.ByteString exposing (ByteString)
+import Vector
+import Word8 exposing (Word8)
+
+
+type Builder
+    = Builder (List ByteString)
+
+
+empty : Builder
+empty =
+    Builder []
+
+
+append : Builder -> Builder -> Builder
+append (Builder a) (Builder b) =
+    Builder (a ++ b)
+
+
+concat : List Builder -> Builder
+concat list =
+    List.foldr append empty list
+
+
+byteString : ByteString -> Builder
+byteString content =
+    Builder [ content ]
+
+
+string7 : String -> Builder
+string7 string =
+    stringUtf8 string
+
+
+stringUtf8 : String -> Builder
+stringUtf8 string =
+    byteString (Kernel.ByteString.fromString string)
+
+
+bytes : List Int -> Builder
+bytes list =
+    byteString (Kernel.ByteString.fromBytes (List.map Word8.fromInt list))
+
+
+toByteString : Builder -> ByteString
+toByteString (Builder list) =
+    Kernel.ByteString.fromVector (List.foldl (\part all -> Vector.append all (Kernel.ByteString.toVector part)) Vector.empty list)
+
+
+word8 : Word8 -> Builder
+word8 byte =
+    byteString (Kernel.ByteString.fromBytes [ byte ])
+
+
+char7 : Char -> Builder
+char7 char =
+    bytes [ Char.toCode char ]
