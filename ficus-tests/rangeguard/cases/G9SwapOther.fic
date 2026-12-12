@@ -1,0 +1,66 @@
+module Main exposing (main)
+
+-- RANGE-3 review, S3: a `swap` with an index that is not the element plus a literal keeps its own vector out of the claim, and no other.
+-- other: taken for a v of 5 with the ranges 0 .. 4 (2 calls; 0 .. 5 and a v of 4 are not). both: taken when hi + 2 is inside (2 and 5).
+-- EXPECT range-guard 2
+-- EXPECT range-guard-refused-index 1
+-- TAKEN 4
+
+import Iter
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+list : Vector Int -> List Int
+list =
+    Vector.toList
+
+
+-- w keeps its tests (n - i is not i plus a literal), v loses its test
+other : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+other n hi v w0 =
+    0 .. hi |> Iter.foldl (\i w -> if Maybe.withDefault 0 (Vector.get i v) == 8 then w else Vector.swap i (n - i) w) w0
+
+
+-- both indices of the swap and the index of the read: one pair of ends for v
+both : Int -> Vector Int -> Vector Int
+both hi v =
+    1 .. hi |> Iter.foldl (\i w -> if Maybe.withDefault 0 (Vector.get i w) == 8 then w else Vector.swap (i - 1) (i + 2) w) v
+
+
+-- no vector left: refused
+alone : Int -> Int -> Vector Int -> Vector Int
+alone n hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.swap i (n - i) w) v
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "other" (List.map list [ other 4 4 (vec 5) (vec 5), other 4 5 (vec 5) (vec 5), other 9 4 (vec 5) (vec 3), other 4 4 (vec 4) (vec 9) ])
+        , show "both" (List.map list [ both 2 (vec 5), both 3 (vec 5), both 5 (vec 8), both 6 (vec 8), both 0 (vec 8) ])
+        , show "alone" (List.map list [ alone 4 4 (vec 5), alone 2 1 (vec 3), alone 9 9 (vec 4) ])
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

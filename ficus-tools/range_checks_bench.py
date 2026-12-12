@@ -112,7 +112,7 @@ for op in ("sum", "hash", "update"):
                 p = subprocess.run(CAP + [ELM, "make", "src/B.fic", "--output=" + base + ".c", "--rc"], capture_output=True, text=True, env=dict(ENV, FICUS_NO_RANGEGUARD=off))
                 if p.returncode: sys.exit(tag + (p.stdout + p.stderr)[-1500:])
                 made[off] = open(base + ".c").read()
-            c = made["1"]; assert "_rg(" in made[""] and "_rg(" not in c
+            c = made["1"]; assert "rg_fast" in made[""] and "rg_fast" not in c
             variants = {"checked": c, "unsafeGet": unchecked(c, False)}
             if op == "update": variants["both"] = unchecked(c, True)
             variants["guarded"] = made[""]

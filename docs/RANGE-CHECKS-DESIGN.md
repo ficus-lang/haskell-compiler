@@ -47,8 +47,18 @@ possible later, as an offset fixed in the inner loop). **Estimate:** 1.5 to 2 se
 `Ficus.Mono.RangeGuardCheck` proves each claim from the loop's body alone and defines F (`fastBody`: a proved test is replaced by its true
 branch, `set`/`swap` by `unsafeSet`/`unsafeSwap`). `Ficus.Mono.CGen.RangeGuard` writes the condition. `RcCheck.rcCheck` runs the
 checker and then checks the counts and Hoist's claims again with each F in the place of its loop. The pass asks the checker before it keeps a
-claim, so what cannot be proved is refused, never an error for the user. F is a second static C function, `f12_name_rg`; the loop
-starts with `if (condition) return f12_name_rg(same arguments);`.
+claim, so what cannot be proved is refused, never an error for the user. F is a first `for (;;)` in the loop's own C function:
+`int rg_fast = condition;`, then Hoist's `fic_vector_own` (once, for both loops), then `if (rg_fast) { for (;;) { F } }`, then the loop as it
+was. (Until the review F was a second function entered by `return f12_name_rg(..)`, which cost a second frame of the C stack in a recursion
+through a function argument: 22 to 30 % fewer levels on WASM, gcc -O0 and TinyC; review S1.)
+
+**Tail positions** (review S2). `Ficus.Mono.Tail` has the one list of the positions from which a self tail call is a jump. `RangeGuardCheck`,
+`HoistCheck` and `Hoist` read it, and the C generator (`genRet`) asks it before it writes a jump: a jump that is not in the list is an internal
+error, not C for which nothing was proved. `RcCheck.tailCheck` keeps its own walk and reports a position that it does not know.
+`FICUS_TAIL_MUTATE=MDrop` (or another node) takes an entry out of the list, for the test.
+
+**Which vectors** (review S3). A vector is claimed for the tests whose every index is the element plus a literal. `swap i (n - i) w` gives no claim
+for w and leaves the claim for another vector alone.
 
 **The five points**
 
@@ -71,7 +81,7 @@ other repeated names are never looked through.
 
 **Refused** (counters `range-guard-refused-..` of `FICUS_KNOWN_STATS`, the loop then runs as before): `step` (not a literal, callers with
 different literals, 0, no negation), `offset` (above 2^31), `vector` (no tested vector keeps its length: `push`, `slice`, `append`, an unknown
-call), `inner-loop` (has a loop inside), `size` (F above 80 nodes), `copied` (K4 has copied the loop), `names`, `dispatch` and `hoist` (the claims of
+call), `index` (a `swap` with an index that is not the element plus a literal), `inner-loop` (has a loop inside), `size` (F above 80 nodes), `copied` (K4 has copied the loop), `names`, `dispatch` and `hoist` (the claims of
 Hoist do not fit), `check` (the checker says no; not seen). When one vector is refused and another is not, only the tests of the second go.
 **Not counted, no test in the loop:** a `get` or `update` that the compiler left as a call (`Vector.get i v == Nothing`,
 `update` of strings with a function that captures): its test is in the other function.
@@ -79,7 +89,8 @@ Hoist do not fit), `check` (the checker says no; not seen). When one vector is r
 **Switches.** `FICUS_NO_RANGEGUARD=1`: the C is that of elmficRANGE2, byte for byte. `-DFIC_CHECK`: F's reads and writes test their index and abort.
 `FICUS_RC_MUTATE=gN`: the N-th wrong claim or changed body, which the checker must reject.
 
-**Tests.** `ficus-tests/rangeguard` (gate step `rangeguard`).
+**Tests.** `ficus-tests/rangeguard` (gate step `rangeguard`); the tests of the soundness review (docs/notes/RANGE-3-REVIEW.md),
+`ficus-tests/range3r` (a part of them is the gate step `range3r`).
 
 **Speed** (12 Dec, `ficus-tools/range_checks_bench.py`, as the first table; GCC / Clang, load 3 to 4; checked = `FICUS_NO_RANGEGUARD=1`, guarded =
 the compiler's own C):

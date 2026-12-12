@@ -9,7 +9,7 @@ hand or by a model; `-- FAULTS no`: many loops of the same form, no faults):
   * the counts of the two checked runs (allocations, dups, drops, updates in place, copies: the FIC_STATS lines) must be equal;
   * the C differs from that without the pass only by the fast loops and their conditions;
   * every fault FICUS_RC_MUTATE=gN (a wrong claim, or a body changed under a right one) must be rejected by "range guard check:".
-TAKEN is counted in the first binary by a patch of `return f.._rg(`. Programs run under systemd-run (memcap rule).
+TAKEN is counted in the first binary by a patch of `if (rg_fast) {`. Programs run under systemd-run (memcap rule).
 
   python3 ficus-tests/rangeguard/run.py --elm BIN [--elm-home DIR] [--only G1Edges,R1Push] [--keep]
 Exit status 1 when a check fails.
@@ -44,7 +44,7 @@ def compile_c(elm, home, work, name, tag, env_extra=None, flags=()):
 
 def build_run(d, cc, flags, taken=False):
     src = open(os.path.join(d, "main.c")).read()
-    if taken: src = MARK + re.sub(r"^      return (f\d+_\w+_rg)\(", r"      return rg_taken++, \1(", src, flags=re.M)
+    if taken: src = MARK + re.sub(r"^  if \(rg_fast\) \{", "  if (rg_fast && ++rg_taken) {", src, flags=re.M)
     f = "run_" + cc
     open(os.path.join(d, f + ".c"), "w").write(src)
     p = subprocess.run([cc, "-std=c99", "-O2", "-ffp-contract=off"] + flags + [f + ".c", "-o", f, "-lm", "-lpthread"], cwd=d, capture_output=True, text=True)
@@ -54,8 +54,8 @@ def build_run(d, cc, flags, taken=False):
 
 def without_guards(c):
     """the C without the fast loops and their conditions, the numbers of the temporaries taken out"""
-    c = re.sub(r"^/\* range guard: [^\n]*\n.*?^\}\n\n", "", c, flags=re.M | re.S)
-    c = re.sub(r"^  \{\n    int64_t rg_x = [^\n]*\n    if [^\n]*\n      return [^\n]*\n  \}\n", "", c, flags=re.M)
+    c = re.sub(r"^  if \(rg_fast\) \{  /\* range guard: [^\n]*\n.*?^  \}\n", "", c, flags=re.M | re.S)
+    c = re.sub(r"^  int64_t rg_x = [^\n]*\n  int rg_fast = [^\n]*\n", "", c, flags=re.M)
     return re.sub(r"(?<=[a-z_])\d+\b", "", c)
 
 
@@ -92,7 +92,7 @@ def main():
         got = {k: int(n) for k, n in re.findall(r'\("(range-guard[^"]*)",(\d+)\)', m1)}
         if got != want: bad.append("counters %s, expected %s" % (got, want))
         con, coff = (open(os.path.join(d, "main.c")).read() for d in (don, doff))
-        if len(re.findall(r"^/\* range guard: ", con, re.M)) != got.get("range-guard", 0): bad.append("the number of fast loops in the C")
+        if len(re.findall(r"^  if \(rg_fast\) \{  /\* range guard: ", con, re.M)) != got.get("range-guard", 0): bad.append("the number of fast loops in the C")
         if "rg_x" in coff or "rg_x" in open(os.path.join(dno, "main.c")).read(): bad.append("a guard where the pass is off")
         if without_guards(con) != without_guards(coff): bad.append("the C differs outside the fast loops")
         runs = [build_run(don, "gcc", SAN, True), build_run(doff, "gcc", SAN), build_run(don, "clang", []), build_run(dno, "gcc", [])]

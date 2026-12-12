@@ -1,7 +1,8 @@
 module Main exposing (main)
 
--- One vector's test cannot be proved (swap with n - i), the other's can: the first loop keeps its guard for v, the second loses it (note N1:
--- RangeGuard counts the index i of the swap as a test of w, the checker does not: "refused-check").
+-- GUARDS 2
+-- One vector's test cannot be proved (swap with n - i), the other's can: both loops keep their guard for v (RANGE-3 review, S3: the second
+-- had lost it, because the index i of the swap alone was taken for a test of w).
 
 import Iter
 import Vector exposing (Vector)

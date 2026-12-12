@@ -30,7 +30,7 @@ module Ficus.Mono.RangeGuardCheck
 --
 -- A claim (`RangeClaim`, `mpGuards`) is about a self tail loop over a counted range (the state ( k left, x, whole ) of `rangeCounted` and
 -- `rangeByCounted` in overlay/Iter.fic). The C generator writes the loop twice: as it is, and as F, the same body without the tests that
--- the claim proves (`fastBody`); the loop goes over to F when one condition holds at its entry (Ficus.Mono.CGen.RangeGuard):
+-- the claim proves (`fastBody`), both in one function; a call runs in F when one condition holds at its entry (Ficus.Mono.CGen.RangeGuard):
 --
 --     k > 0, not whole, the step is the claimed literal, and for each claimed vector the first and the last index are in range.
 --

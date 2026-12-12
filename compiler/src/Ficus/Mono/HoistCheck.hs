@@ -45,6 +45,7 @@ import qualified Data.Set as Set
 import Ficus.Mono.Class
 import Ficus.Mono.Free (patVars, freeVars)
 import Ficus.Mono.Ir
+import Ficus.Mono.Tail (hasTails, exits)
 import Ficus.Mono.Kernel (kernelSig, vectorKernelId)
 
 

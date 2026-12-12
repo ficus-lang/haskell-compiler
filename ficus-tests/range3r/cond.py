@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cond.py -- RANGE-3 review: the conditions that the compiler really writes, against exact arithmetic.
 
-Makes one program with a loop per (type of the elements, step, offsets, one or two vectors), takes each `if (..)` in front of a fast loop out
+Makes one program with a loop per (type of the elements, step, offsets, one or two vectors), takes the condition of each fast loop (`int rg_fast = ..`) out
 of the generated C into a function of its own, and calls it with states and lengths at their extremes (vectors are headers with a length and
 no elements). The truth is computed in 128 bits: k >= 1, not whole, every index of every turn in range, no element outside its type (nor, for
 Word64, above the greatest Int). The condition must be equal to it, under UBSan. --target wasm: the same C through wasmtime (32 bit sizes).
@@ -60,8 +60,8 @@ static int truth(int bits, int sg, xl k, int w, xl raw, xl step, xl la, xl alo, 
 
 def harness(c, specs):
     funcs, calls, found = [], [], set()
-    for m in re.finditer(r"^/\* c\d+ [^\n]*\nstatic \w+ (f\d+_\w+)\(([^)]*)\) \{\n  \{\n    int64_t rg_x = ([^\n]*);\n    if \((.*)\)\n      return \1_rg\(", c, re.M):
-        fast = c[c.index("/* range guard: %s without" % m[1]):m.start()]
+    for m in re.finditer(r"^/\* c\d+ [^\n]*\nstatic \w+ (f\d+_\w+)\(([^)]*)\) \{\n  int64_t rg_x = ([^\n]*);\n  int rg_fast = ([^\n]*);\n", c, re.M):
+        at = c.index("\n  if (rg_fast) {  /* range guard: %s without" % m[1], m.start()); fast = c[at:c.index("\n  }\n", at)]
         nums = {int(x) - 7000000 for x in re.findall(r"INT64_C\((70\d{5})\)", fast)}
         assert len(nums) == 1, (m[1], nums)
         n = nums.pop(); found.add(n)
