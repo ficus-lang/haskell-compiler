@@ -81,4 +81,19 @@ Hoist do not fit), `check` (the checker says no; not seen). When one vector is r
 
 **Tests.** `ficus-tests/rangeguard` (gate step `rangeguard`).
 
-@@BENCH@@
+**Speed** (12 Dec, `ficus-tools/range_checks_bench.py`, as the first table; GCC / Clang, load 3 to 4; checked = `FICUS_NO_RANGEGUARD=1`, guarded =
+the compiler's own C):
+
+| loop | element | `0 .. length v - 1` | `0 .. 3 .. length v - 1` | `lo .. hi` |
+|---|---|---|---|---|
+| sum: checked | Int | 1.51 / 2.02 | 2.03 / 1.54 | 3.04 / 1.52 |
+| guarded | Int | 1.01 / 0.52 | 1.24 / 0.77 | 1.04 / 0.38 |
+| sum: checked | Word8 | 1.52 / 1.53 | 1.49 / 2.03 | 3.03 / 2.01 |
+| guarded | Word8 | 0.44 / 0.76 | 1.24 / 0.76 | 0.43 / 0.76 |
+| `set`: checked | Int | 4.11 / 3.10 | 2.42 / 3.81 | 3.14 / 3.08 |
+| guarded | Int | 2.05 / 0.63 | 1.56 / 1.33 | 2.06 / 0.64 |
+| `set`: checked | Word8 | 4.11 / 2.55 | 2.06 / 2.56 | 3.07 / 2.55 |
+| guarded | Word8 | 0.13 / 0.08 | 2.05 / 1.88 | 0.09 / 0.08 |
+| `acc * 31 + get`: both | both | 3.0 / 3.0 | 3.0 / 3.0 | 3.0 / 3.0 |
+
+**Code size** per loop: +50 to 387 bytes of text (GCC), +160 to 960 (Clang).
