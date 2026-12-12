@@ -1,0 +1,269 @@
+module T5.Show exposing (int, float, integer, char, string, bool, order, unit, maybe, either, list, pair, triple)
+
+-- Haskell's `show` (R16) for the types of the library. Every function but those of brackets takes `nested`: is the value an argument of a
+-- constructor? Then a negative number and a constructor with arguments get parentheses.
+
+import T5.Integer exposing (Integer)
+
+
+int : Bool -> Int -> String
+int nested n =
+    negative nested (n < 0) (String.fromInt n)
+
+
+integer : Bool -> Integer -> String
+integer nested n =
+    let
+        digits =
+            T5.Integer.toString n
+    in
+    negative nested (String.startsWith "-" digits) digits
+
+
+negative : Bool -> Bool -> String -> String
+negative nested below text =
+    if nested && below then
+        "(" ++ text ++ ")"
+
+    else
+        text
+
+
+{-| `1.0`, `0.1`, `1.0e-2`, `1.2345678e7`
+-}
+float : Bool -> Float -> String
+float nested x =
+    if isNaN x then
+        "NaN"
+
+    else if isInfinite x then
+        if x > 0 then
+            "Infinity"
+
+        else
+            negative nested True "-Infinity"
+
+    else if x < 0 || (x == 0 && 1 / x < 0) then
+        negative nested True ("-" ++ positive (Basics.negate x))
+
+    else
+        positive x
+
+
+positive : Float -> String
+positive x =
+    if x == 0 then
+        "0.0"
+
+    else
+        let
+            -- the value is 0.d1d2d3.. * 10^exponent
+            ( digits, exponent ) =
+                decimal (String.fromFloat x)
+        in
+        if x >= 0.1 && x < 10000000 then
+            if exponent <= 0 then
+                "0." ++ String.repeat (Basics.negate exponent) "0" ++ digits
+
+            else
+                orZero (String.left exponent (String.padRight exponent '0' digits)) ++ "." ++ orZero (String.dropLeft exponent digits)
+
+        else
+            String.left 1 digits ++ "." ++ orZero (String.dropLeft 1 digits) ++ "e" ++ String.fromInt (exponent - 1)
+
+
+orZero : String -> String
+orZero digits =
+    if digits == "" then
+        "0"
+
+    else
+        digits
+
+
+{-| The digits without zeros at either end, and the exponent.
+-}
+decimal : String -> ( String, Int )
+decimal text =
+    let
+        ( mantissa, exponent ) =
+            case String.split "e" text of
+                [ m, e ] ->
+                    ( m, Maybe.withDefault 0 (String.toInt (String.replace "+" "" e)) )
+
+                _ ->
+                    ( text, 0 )
+
+        ( whole, fraction ) =
+            case String.split "." mantissa of
+                [ w, f ] ->
+                    ( w, f )
+
+                _ ->
+                    ( mantissa, "" )
+
+        all =
+            whole ++ fraction
+
+        significant =
+            dropZeros all
+    in
+    ( String.reverse (dropZeros (String.reverse significant))
+    , exponent + String.length whole - (String.length all - String.length significant)
+    )
+
+
+dropZeros : String -> String
+dropZeros digits =
+    if String.startsWith "0" digits then
+        dropZeros (String.dropLeft 1 digits)
+
+    else
+        digits
+
+
+bool : Bool -> String
+bool value =
+    if value then
+        "True"
+
+    else
+        "False"
+
+
+order : Order -> String
+order value =
+    case value of
+        LT ->
+            "LT"
+
+        EQ ->
+            "EQ"
+
+        GT ->
+            "GT"
+
+
+unit : () -> String
+unit _ =
+    "()"
+
+
+char : Char -> String
+char value =
+    if value == '\'' then
+        "'\\''"
+
+    else if value == '"' then
+        "'\"'"
+
+    else
+        "'" ++ escaped value ++ "'"
+
+
+string : String -> String
+string text =
+    "\"" ++ String.concat (pieces (String.toList text)) ++ "\""
+
+
+{-| An escape that a following character would lengthen is closed by `\&`.
+-}
+pieces : List Char -> List String
+pieces chars =
+    case chars of
+        a :: b :: rest ->
+            let
+                first =
+                    escaped a
+            in
+            (if (Char.toCode a > 126 && Char.isDigit b) || (Char.toCode a == 14 && b == 'H') then
+                first ++ "\\&"
+
+             else
+                first
+            )
+                :: pieces (b :: rest)
+
+        [ a ] ->
+            [ escaped a ]
+
+        [] ->
+            []
+
+
+escaped : Char -> String
+escaped value =
+    let
+        code =
+            Char.toCode value
+    in
+    if code > 127 then
+        "\\" ++ String.fromInt code
+
+    else if code == 127 then
+        "\\DEL"
+
+    else if value == '\\' then
+        "\\\\"
+
+    else if value == '"' then
+        "\\\""
+
+    else if code >= 32 then
+        String.fromChar value
+
+    else
+        "\\" ++ Maybe.withDefault "" (List.head (List.drop code controls))
+
+
+controls : List String
+controls =
+    [ "NUL", "SOH", "STX", "ETX", "EOT", "ENQ", "ACK", "a", "b", "t", "n", "v", "f", "r", "SO", "SI"
+    , "DLE", "DC1", "DC2", "DC3", "DC4", "NAK", "SYN", "ETB", "CAN", "EM", "SUB", "ESC", "FS", "GS", "RS", "US"
+    ]
+
+
+constructor : Bool -> String -> String -> String
+constructor nested name argument =
+    if nested then
+        "(" ++ name ++ " " ++ argument ++ ")"
+
+    else
+        name ++ " " ++ argument
+
+
+{-| The functions for parts get `nested` already: `maybe (int True) nested value`.
+-}
+maybe : (a -> String) -> Bool -> Maybe a -> String
+maybe show nested value =
+    case value of
+        Just a ->
+            constructor nested "Just" (show a)
+
+        Nothing ->
+            "Nothing"
+
+
+either : (e -> String) -> (a -> String) -> Bool -> Result e a -> String
+either showError show nested value =
+    case value of
+        Err e ->
+            constructor nested "Left" (showError e)
+
+        Ok a ->
+            constructor nested "Right" (show a)
+
+
+list : (a -> String) -> List a -> String
+list show values =
+    "[" ++ String.join "," (List.map show values) ++ "]"
+
+
+pair : (a -> String) -> (b -> String) -> ( a, b ) -> String
+pair showA showB ( a, b ) =
+    "(" ++ showA a ++ "," ++ showB b ++ ")"
+
+
+triple : (a -> String) -> (b -> String) -> (c -> String) -> ( a, b, c ) -> String
+triple showA showB showC ( a, b, c ) =
+    "(" ++ showA a ++ "," ++ showB b ++ "," ++ showC c ++ ")"

@@ -1,0 +1,196 @@
+module T5.Integer exposing
+    ( Integer, pow, div, mod, quot, rem, divMod, quotRem, and, negate, abs, even, odd
+    , fromWord64, toInt, toFloat, toString, fromString
+    )
+
+-- Haskell's Integer (R14): the core package `cmditch/elm-bigint` with the members of a number, so that literals, `+`, `-`, `*`,
+-- `<` and `compare` are written as in Haskell. `div` and `mod` round down; BigInt's own round towards 0.
+
+import BigInt exposing (BigInt)
+import Bitwise64
+import T5.Crash
+import Word64 exposing (Word64)
+
+
+type Integer
+    = Integer BigInt
+    where
+        add : Integer -> Integer -> Integer
+        add (Integer a) (Integer b) =
+            Integer (BigInt.add a b)
+
+        sub : Integer -> Integer -> Integer
+        sub (Integer a) (Integer b) =
+            Integer (BigInt.sub a b)
+
+        mul : Integer -> Integer -> Integer
+        mul (Integer a) (Integer b) =
+            Integer (BigInt.mul a b)
+
+        pow : Integer -> Integer -> Integer
+        pow (Integer a) (Integer n) =
+            Integer (BigInt.pow a n)
+
+        neg : Integer -> Integer
+        neg (Integer a) =
+            Integer (BigInt.negate a)
+
+        abs : Integer -> Integer
+        abs (Integer a) =
+            Integer (BigInt.abs a)
+
+        fromInt : Int -> Integer
+        fromInt n =
+            Integer (BigInt.fromInt n)
+
+        compare : Integer -> Integer -> Order
+        compare (Integer a) (Integer b) =
+            BigInt.compare a b
+
+
+
+{-| `base ^ n`
+-}
+pow : Integer -> Int -> Integer
+pow (Integer base) n =
+    if n < 0 then
+        T5.Crash.crash "GHC.Real" 0 "Negative exponent"
+
+    else
+        Integer (BigInt.pow base (BigInt.fromInt n))
+
+
+negate : Integer -> Integer
+negate (Integer a) =
+    Integer (BigInt.negate a)
+
+
+abs : Integer -> Integer
+abs (Integer a) =
+    Integer (BigInt.abs a)
+
+
+quotRem : Integer -> Integer -> ( Integer, Integer )
+quotRem (Integer a) (Integer b) =
+    case BigInt.divmod a b of
+        Just ( q, r ) ->
+            ( Integer q, Integer r )
+
+        Nothing ->
+            T5.Crash.crash "GHC.Real" 0 "divide by zero"
+
+
+divMod : Integer -> Integer -> ( Integer, Integer )
+divMod a b =
+    let
+        ( q, r ) =
+            quotRem a b
+    in
+    if r /= zero && (r < zero) /= (b < zero) then
+        ( q - one, r + b )
+
+    else
+        ( q, r )
+
+
+zero : Integer
+zero =
+    Integer (BigInt.fromInt 0)
+
+
+one : Integer
+one =
+    Integer (BigInt.fromInt 1)
+
+
+div : Integer -> Integer -> Integer
+div a b =
+    Tuple.first (divMod a b)
+
+
+mod : Integer -> Integer -> Integer
+mod a b =
+    Tuple.second (divMod a b)
+
+
+quot : Integer -> Integer -> Integer
+quot a b =
+    Tuple.first (quotRem a b)
+
+
+rem : Integer -> Integer -> Integer
+rem a b =
+    Tuple.second (quotRem a b)
+
+
+even : Integer -> Bool
+even a =
+    not (odd a)
+
+
+odd : Integer -> Bool
+odd (Integer a) =
+    BigInt.isOdd a
+
+
+{-| `a .&. b`, when one of the two is in the range of a 64 bit mask that is not negative.
+-}
+and : Integer -> Integer -> Integer
+and a b =
+    if isMask a || isMask b then
+        Integer (BigInt.fromInt (Bitwise64.and (toInt a) (toInt b)))
+
+    else
+        T5.Crash.crash "T5.Integer.and" 0 "T5.Integer.and: both numbers are negative or above 64 bits"
+
+
+isMask : Integer -> Bool
+isMask a =
+    a >= zero && a == Integer (BigInt.fromInt (toInt a))
+
+
+fromWord64 : Word64 -> Integer
+fromWord64 word =
+    Integer
+        (BigInt.add
+            (BigInt.mul (BigInt.fromInt 4294967296) (BigInt.fromInt (Word64.toInt (Word64.shiftRightBy 32 word))))
+            (BigInt.fromInt (Word64.toInt (Word64.and 0xFFFFFFFF word)))
+        )
+
+
+{-| `fromInteger`: modulo 2^64, as at Haskell's Int.
+-}
+toInt : Integer -> Int
+toInt a =
+    case String.toInt (toString a) of
+        Just n ->
+            n
+
+        Nothing ->
+            let
+                ( high, low ) =
+                    divMod a (Integer (BigInt.fromInt 4294967296))
+            in
+            Bitwise64.or (Bitwise64.shiftLeftBy 32 (small (mod high (Integer (BigInt.fromInt 4294967296))))) (small low)
+
+
+small : Integer -> Int
+small a =
+    Maybe.withDefault 0 (String.toInt (toString a))
+
+
+toFloat : Integer -> Float
+toFloat a =
+    Maybe.withDefault 0 (String.toFloat (toString a))
+
+
+toString : Integer -> String
+toString (Integer a) =
+    BigInt.toString a
+
+
+{-| Digits, with a `-` in front of a negative number.
+-}
+fromString : String -> Maybe Integer
+fromString digits =
+    Maybe.map Integer (BigInt.fromIntString digits)

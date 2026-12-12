@@ -1,0 +1,37 @@
+module T5.Tuple exposing (uncurry, curry, on, both, fork, swap)
+
+-- `Data.Function.on`, and `***` and `&&&` at functions.
+
+
+uncurry : (a -> b -> c) -> ( a, b ) -> c
+uncurry func ( a, b ) =
+    func a b
+
+
+curry : (( a, b ) -> c) -> a -> b -> c
+curry func a b =
+    func ( a, b )
+
+
+on : (b -> b -> c) -> (a -> b) -> a -> a -> c
+on func get x y =
+    func (get x) (get y)
+
+
+{-| `f *** g`
+-}
+both : (a -> c) -> (b -> d) -> ( a, b ) -> ( c, d )
+both f g ( a, b ) =
+    ( f a, g b )
+
+
+{-| `f &&& g`
+-}
+fork : (a -> b) -> (a -> c) -> a -> ( b, c )
+fork f g a =
+    ( f a, g a )
+
+
+swap : ( a, b ) -> ( b, a )
+swap ( a, b ) =
+    ( b, a )
