@@ -1,0 +1,53 @@
+module T5.Monad exposing (foldl, forEach, forEachA, traverse, traverseM)
+
+-- The loops behind `traverse`, `forEach` and `foldl` of every monad, written once (R27). A monad passes its own `ok`,
+-- `map2` and `chain`; in the types `mB` stands for the monad at `b`.
+
+
+{-| Left to right over `map2`, for a type whose `andMap` collects failures. All of the actions are built.
+-}
+traverse : (List b -> mListB) -> ((b -> List b -> List b) -> mB -> mListB -> mListB) -> (a -> mB) -> List a -> mListB
+traverse ok map2 func list =
+    List.foldr (\x rest -> map2 (::) (func x) rest) (ok []) list
+
+
+{-| Left to right over `chain`: nothing is built after the first failure.
+-}
+traverseM : (List b -> mListB) -> (mB -> (b -> mListB) -> mListB) -> (a -> mB) -> List a -> mListB
+traverseM ok chain func list =
+    traverseHelp ok chain func list []
+
+
+traverseHelp : (List b -> mListB) -> (mB -> (b -> mListB) -> mListB) -> (a -> mB) -> List a -> List b -> mListB
+traverseHelp ok chain func list done =
+    case list of
+        [] ->
+            ok (List.reverse done)
+
+        x :: rest ->
+            chain (func x) (\y -> traverseHelp ok chain func rest (y :: done))
+
+
+forEach : (() -> mUnit) -> (mB -> (b -> mUnit) -> mUnit) -> (a -> mB) -> List a -> mUnit
+forEach ok chain func list =
+    case list of
+        [] ->
+            ok ()
+
+        x :: rest ->
+            chain (func x) (\_ -> forEach ok chain func rest)
+
+
+forEachA : (() -> mUnit) -> ((b -> () -> ()) -> mB -> mUnit -> mUnit) -> (a -> mB) -> List a -> mUnit
+forEachA ok map2 func list =
+    List.foldr (\x rest -> map2 (\_ _ -> ()) (func x) rest) (ok ()) list
+
+
+foldl : (b -> mB) -> (mB -> (b -> mB) -> mB) -> (b -> a -> mB) -> b -> List a -> mB
+foldl ok chain func state list =
+    case list of
+        [] ->
+            ok state
+
+        x :: rest ->
+            chain (func state x) (\next -> foldl ok chain func next rest)

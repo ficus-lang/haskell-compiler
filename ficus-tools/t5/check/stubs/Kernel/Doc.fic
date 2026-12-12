@@ -1,0 +1,137 @@
+module Kernel.Doc exposing (..)
+
+-- Types only, for check.py: the kernel is not written yet (T5-A2, T5-A4). Nothing here is ever run.
+
+
+type Doc
+    = DocStub
+
+
+align : Doc -> Doc
+align x1 =
+    align x1
+
+
+black : Doc -> Doc
+black x1 =
+    black x1
+
+
+blue : Doc -> Doc
+blue x1 =
+    blue x1
+
+
+cyan : Doc -> Doc
+cyan x1 =
+    cyan x1
+
+
+dullcyan : Doc -> Doc
+dullcyan x1 =
+    dullcyan x1
+
+
+dullred : Doc -> Doc
+dullred x1 =
+    dullred x1
+
+
+dullyellow : Doc -> Doc
+dullyellow x1 =
+    dullyellow x1
+
+
+green : Doc -> Doc
+green x1 =
+    green x1
+
+
+plain : Doc -> Doc
+plain x1 =
+    plain x1
+
+
+red : Doc -> Doc
+red x1 =
+    red x1
+
+
+underline : Doc -> Doc
+underline x1 =
+    underline x1
+
+
+yellow : Doc -> Doc
+yellow x1 =
+    yellow x1
+
+
+cat : List Doc -> Doc
+cat x1 =
+    cat x1
+
+
+fillSep : List Doc -> Doc
+fillSep x1 =
+    fillSep x1
+
+
+hcat : List Doc -> Doc
+hcat x1 =
+    hcat x1
+
+
+hsep : List Doc -> Doc
+hsep x1 =
+    hsep x1
+
+
+sep : List Doc -> Doc
+sep x1 =
+    sep x1
+
+
+vcat : List Doc -> Doc
+vcat x1 =
+    vcat x1
+
+
+concat : List Doc -> Doc
+concat x1 =
+    concat x1
+
+
+append : Doc -> Doc -> Doc
+append x1 x2 =
+    append x1 x2
+
+
+appendSpace : Doc -> Doc -> Doc
+appendSpace x1 x2 =
+    appendSpace x1 x2
+
+
+empty : Doc
+empty =
+    DocStub
+
+
+fill : Int -> Doc -> Doc
+fill x1 x2 =
+    fill x1 x2
+
+
+hang : Int -> Doc -> Doc
+hang x1 x2 =
+    hang x1 x2
+
+
+indent : Int -> Doc -> Doc
+indent x1 x2 =
+    indent x1 x2
+
+
+text : String -> Doc
+text x1 =
+    text x1

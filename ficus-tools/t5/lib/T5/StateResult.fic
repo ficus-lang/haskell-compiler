@@ -1,0 +1,111 @@
+module T5.StateResult exposing
+    ( StateResult(..), run, eval, exec, lift
+    , get, put, gets, modify, state
+    , map, ok, andMap, chain, map2, traverse, forEach, sequence, foldl
+    )
+
+-- StateT over Either (R22): a failure loses the state.
+
+import T5.Monad
+
+
+type StateResult s e a
+    = StateResult (s -> Result e ( a, s ))
+
+
+run : StateResult s e a -> s -> Result e ( a, s )
+run (StateResult step) s =
+    step s
+
+
+eval : StateResult s e a -> s -> Result e a
+eval (StateResult step) s =
+    Result.map Tuple.first (step s)
+
+
+exec : StateResult s e a -> s -> Result e s
+exec (StateResult step) s =
+    Result.map Tuple.second (step s)
+
+
+lift : Result e a -> StateResult s e a
+lift result =
+    StateResult (\s -> Result.map (\a -> ( a, s )) result)
+
+
+get : StateResult s e s
+get =
+    StateResult (\s -> Ok ( s, s ))
+
+
+put : s -> StateResult s e ()
+put s =
+    StateResult (\_ -> Ok ( (), s ))
+
+
+gets : (s -> a) -> StateResult s e a
+gets func =
+    StateResult (\s -> Ok ( func s, s ))
+
+
+modify : (s -> s) -> StateResult s e ()
+modify func =
+    StateResult (\s -> Ok ( (), func s ))
+
+
+state : (s -> ( a, s )) -> StateResult s e a
+state step =
+    StateResult (\s -> Ok (step s))
+
+
+map : (a -> b) -> StateResult s e a -> StateResult s e b
+map func (StateResult step) =
+    StateResult (\s -> Result.map (Tuple.mapFirst func) (step s))
+
+
+ok : a -> StateResult s e a
+ok a =
+    StateResult (\s -> Ok ( a, s ))
+
+
+andMap : StateResult s e a -> StateResult s e (a -> b) -> StateResult s e b
+andMap value func =
+    chain func (\f -> map f value)
+
+
+chain : StateResult s e a -> (a -> StateResult s e b) -> StateResult s e b
+chain (StateResult step) next =
+    StateResult
+        (\s ->
+            case step s of
+                Ok ( a, s1 ) ->
+                    run (next a) s1
+
+                Err e ->
+                    Err e
+        )
+
+
+map2 : (a -> b -> c) -> StateResult s e a -> StateResult s e b -> StateResult s e c
+map2 func first second =
+    chain first (\a -> chain second (\b -> ok (func a b)))
+
+
+traverse : (a -> StateResult s e b) -> List a -> StateResult s e (List b)
+traverse func list =
+    T5.Monad.traverseM ok chain func list
+
+
+forEach : (a -> StateResult s e b) -> List a -> StateResult s e ()
+forEach func list =
+    T5.Monad.forEach ok chain func list
+
+
+sequence : List (StateResult s e a) -> StateResult s e (List a)
+sequence list =
+    T5.Monad.traverseM ok chain identity list
+
+
+foldl : (b -> a -> StateResult s e b) -> b -> List a -> StateResult s e b
+foldl func start list =
+    T5.Monad.foldl ok chain func start list

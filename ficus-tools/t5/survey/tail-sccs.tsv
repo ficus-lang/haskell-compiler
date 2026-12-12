@@ -1,0 +1,21 @@
+10	Reporting.Error.Syntax	toCaseReport toExprReport toLetReport toLetDefReport toLetDestructReport toIfReport toListReport toRecordReport toTupleReport toFuncReport
+4	Ficus.Mono.Rc.Walk	rcCall rcKernel rcNode rcCase
+4	Ficus.Mono.RcCheck	view viewRecord owned ifChain
+4	Reporting.Error.Syntax	toTypeReport toTRecordReport toTTupleReport toTListReport
+3	Generate.JavaScript	addGlobalHelp0 addGlobal addGlobalHelp
+3	Parse.Space	eatLineComment eatSpaces eatMultiComment
+3	Parse.String	chompChar/loop chompChar/loop1 chompChar/loopN
+3	Reporting.Error.Syntax	toPatternReport toPTupleReport toPListReport
+3	Reporting.Error.Syntax	toDeclarationsReport toDeclTypeReport toCustomTypeReport
+3	Literals	table/spaces table/digits table/blanks
+2	AST.Prim.Module	chomper/first chomper/inner
+2	Canonicalize.Derive	render renderArg
+2	Canonicalize.DeriveChecks	nonRegularGroup/walk nonRegularGroup/step
+2	Canonicalize.Expression	checkCycle/add checkCycle/loop
+2	Ficus.Mono.Borrow	ownedVars/owned ownedVars/borrowed
+2	Ficus.Mono.LeafSplit	analyse/go analyse/chain
+2	Ficus.Mono.ManagerOrder	managerOrder/visit managerOrder/help
+2	Ficus.Mono.Unbox	flatten/many flatten/one
+2	Ficus.Mono.WrapperMain	follow follow/continue
+2	Json.String	chompChunks chompEscape
+2	Type.Readout	eqT eqT/eqMaybe

@@ -1,0 +1,32 @@
+module Compiler.Bytes.Decode exposing (..)
+
+-- Types only, for check.py: what the pilots use of Bytes.Decode. Nothing here is ever run.
+
+
+type Decoder a
+    = Decoder a
+
+
+int : Decoder Int
+int =
+    Decoder 0
+
+
+map : (a -> b) -> Decoder a -> Decoder b
+map func (Decoder a) =
+    Decoder (func a)
+
+
+ok : a -> Decoder a
+ok a =
+    Decoder a
+
+
+chain : Decoder a -> (a -> Decoder b) -> Decoder b
+chain (Decoder a) next =
+    next a
+
+
+list32 : Decoder a -> Decoder (List a)
+list32 (Decoder a) =
+    Decoder [ a ]

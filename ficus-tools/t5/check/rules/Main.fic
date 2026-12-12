@@ -1,0 +1,31 @@
+module Main exposing (main)
+
+import Compiler.Monads as Monads
+import Compiler.NameUse as NameUse
+import Compiler.Names as Names
+import Compiler.Rules as Rules
+import Compiler.Strings as Strings
+
+
+main : Program () () ()
+main =
+    let
+        lines =
+            lined Rules.numbers Rules.texts ++ lined Strings.numbers Strings.texts ++ lined Monads.numbers Monads.texts ++ lined Names.numbers Names.texts ++ lined NameUse.numbers NameUse.texts
+    in
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "T5" (String.join "\n" lines)
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+lined : List (List Int) -> List String -> List String
+lined numbers texts =
+    List.map (\ns -> String.join "," (List.map String.fromInt ns)) numbers ++ texts

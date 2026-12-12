@@ -1,0 +1,81 @@
+module Main exposing (main)
+
+-- The same calls as Main.hs, on the translated modules.
+
+import Compiler.Data.Bag as Bag
+import Compiler.Data.Index as Index
+import Compiler.Data.NonEmptyList as NE
+import Compiler.Data.OneOrMore as OneOrMore
+
+
+lines : List String
+lines =
+    [ ints (Index.indexedMap (\i x -> Index.toMachine i * 100 + x) [ 7, 8, 9 ])
+    , ints (Index.indexedMap (\i x -> Index.toHuman i + x) [])
+    , verified (Index.indexedZipWith (\i a b -> Index.toMachine i + a * b) [ 1, 2, 3 ] [ 4, 5, 6 ])
+    , verified (Index.indexedZipWith (\_ a b -> a + b) [ 1, 2, 3 ] [ 4 ])
+    , verified (Index.indexedZipWith (\_ a b -> a + b) [] [ 4, 5 ])
+    , ints (List.map Index.toMachine (List.sort [ Index.third, Index.first, Index.next Index.third, Index.second ]))
+    , order (compare Index.first Index.second) ++ order (compare Index.third Index.third)
+    , ints (NE.toList (NE.sortBy (modBy 10) (NE.CList 23 [ 13, 5, 31, 3, 41 ])))
+    , ints (NE.toList (NE.sortBy (modBy 10) (NE.CList 1 [ 13, 5, 31, 3, 41 ])))
+    , ints (NE.toList (NE.sortBy negate (NE.singleton 4)))
+    , ints (Bag.toList (Bag.fromList (\n -> n * 2) [ 1, 2, 3, 4 ]))
+    , ints (Bag.toList (Bag.map (\n -> n + 1) (Bag.append (Bag.append (Bag.one 1) Bag.empty) (Bag.append Bag.empty (Bag.one 2)))))
+    , ints (Bag.toList (Bag.fromList (\n -> n * 2) []))
+    , ints (OneOrMore.destruct (::) three)
+    , ints (OneOrMore.destruct (::) (OneOrMore.map (\n -> n * 3) three))
+    , let
+        ( a, b ) =
+            OneOrMore.getFirstTwo three (OneOrMore.one 9)
+      in
+      ints [ a, b ]
+    ]
+
+
+three : OneOrMore.OneOrMore Int
+three =
+    OneOrMore.more (OneOrMore.more (OneOrMore.one 1) (OneOrMore.one 2)) (OneOrMore.one 3)
+
+
+ints : List Int -> String
+ints ns =
+    String.join "," (List.map String.fromInt ns)
+
+
+verified : Index.VerifiedList Int -> String
+verified v =
+    case v of
+        Index.LengthMatch xs ->
+            "match " ++ ints xs
+
+        Index.LengthMismatch a b ->
+            "mismatch " ++ ints [ a, b ]
+
+
+order : Order -> String
+order o =
+    case o of
+        LT ->
+            "LT"
+
+        EQ ->
+            "EQ"
+
+        GT ->
+            "GT"
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "T5" (String.join "\n" lines)
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

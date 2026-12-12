@@ -1,0 +1,164 @@
+module Kernel.ByteString exposing (..)
+
+-- Types only, for check.py: the kernel is not written yet (T5-A2, T5-A4). Nothing here is ever run.
+
+import Word8 exposing (Word8)
+
+
+type ByteString
+    = ByteStringStub
+
+
+empty : ByteString
+empty =
+    ByteStringStub
+
+
+append : ByteString -> ByteString -> ByteString
+append x1 x2 =
+    append x1 x2
+
+
+concat : List ByteString -> ByteString
+concat x1 =
+    concat x1
+
+
+fromLatin1 : String -> ByteString
+fromLatin1 x1 =
+    fromLatin1 x1
+
+
+toLatin1 : ByteString -> String
+toLatin1 x1 =
+    toLatin1 x1
+
+
+fromString : String -> ByteString
+fromString x1 =
+    fromString x1
+
+
+toString : ByteString -> String
+toString x1 =
+    toString x1
+
+
+fromBytes : List Word8 -> ByteString
+fromBytes x1 =
+    fromBytes x1
+
+
+breakSubstring : ByteString -> ByteString -> ( ByteString, ByteString )
+breakSubstring x1 x2 =
+    breakSubstring x1 x2
+
+
+drop : Int -> ByteString -> ByteString
+drop x1 x2 =
+    drop x1 x2
+
+
+take : Int -> ByteString -> ByteString
+take x1 x2 =
+    take x1 x2
+
+
+splitAt : Int -> ByteString -> ( ByteString, ByteString )
+splitAt x1 x2 =
+    splitAt x1 x2
+
+
+span : (Word8 -> Bool) -> ByteString -> ( ByteString, ByteString )
+span x1 x2 =
+    span x1 x2
+
+
+foldr : (Word8 -> a -> a) -> a -> ByteString -> a
+foldr x1 x2 x3 =
+    foldr x1 x2 x3
+
+
+index : ByteString -> Int -> Word8
+index x1 x2 =
+    index x1 x2
+
+
+isInfixOf : ByteString -> ByteString -> Bool
+isInfixOf x1 x2 =
+    isInfixOf x1 x2
+
+
+isPrefixOf : ByteString -> ByteString -> Bool
+isPrefixOf x1 x2 =
+    isPrefixOf x1 x2
+
+
+isSuffixOf : ByteString -> ByteString -> Bool
+isSuffixOf x1 x2 =
+    isSuffixOf x1 x2
+
+
+length : ByteString -> Int
+length x1 =
+    length x1
+
+
+null : ByteString -> Bool
+null x1 =
+    null x1
+
+
+replicate : Int -> Word8 -> ByteString
+replicate x1 x2 =
+    replicate x1 x2
+
+
+lines : ByteString -> List ByteString
+lines x1 =
+    lines x1
+
+
+unlines : List ByteString -> ByteString
+unlines x1 =
+    unlines x1
+
+
+breakChar : (Char -> Bool) -> ByteString -> ( ByteString, ByteString )
+breakChar x1 x2 =
+    breakChar x1 x2
+
+
+countChar : Char -> ByteString -> Int
+countChar x1 x2 =
+    countChar x1 x2
+
+
+dropWhileChar : (Char -> Bool) -> ByteString -> ByteString
+dropWhileChar x1 x2 =
+    dropWhileChar x1 x2
+
+
+takeWhileChar : (Char -> Bool) -> ByteString -> ByteString
+takeWhileChar x1 x2 =
+    takeWhileChar x1 x2
+
+
+filterChar : (Char -> Bool) -> ByteString -> ByteString
+filterChar x1 x2 =
+    filterChar x1 x2
+
+
+indexChar : ByteString -> Int -> Char
+indexChar x1 x2 =
+    indexChar x1 x2
+
+
+mapChar : (Char -> Char) -> ByteString -> ByteString
+mapChar x1 x2 =
+    mapChar x1 x2
+
+
+unconsChar : ByteString -> Maybe ( Char, ByteString )
+unconsChar x1 =
+    unconsChar x1

@@ -1,0 +1,15 @@
+module Compiler.Bytes.Encode exposing (..)
+
+-- Types only, for check.py: what the pilots use of Bytes.Encode. Nothing here is ever run.
+
+import Kernel.Builder exposing (Builder)
+
+
+int : Int -> Builder
+int n =
+    Kernel.Builder.intDec n
+
+
+list32 : (a -> Builder) -> List a -> Builder
+list32 func list =
+    Kernel.Builder.concat (List.map func list)

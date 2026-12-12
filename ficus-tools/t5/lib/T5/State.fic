@@ -1,0 +1,112 @@
+module T5.State exposing
+    ( State(..), run, eval, exec
+    , get, put, gets, modify, state
+    , map, ok, andMap, chain, map2, traverse, forEach, sequence, foldl
+    )
+
+-- Control.Monad.State over nothing (R22).
+
+import T5.Monad
+
+
+type State s a
+    = State (s -> ( a, s ))
+
+
+run : State s a -> s -> ( a, s )
+run (State step) s =
+    step s
+
+
+eval : State s a -> s -> a
+eval (State step) s =
+    Tuple.first (step s)
+
+
+exec : State s a -> s -> s
+exec (State step) s =
+    Tuple.second (step s)
+
+
+get : State s s
+get =
+    State (\s -> ( s, s ))
+
+
+put : s -> State s ()
+put s =
+    State (\_ -> ( (), s ))
+
+
+gets : (s -> a) -> State s a
+gets func =
+    State (\s -> ( func s, s ))
+
+
+modify : (s -> s) -> State s ()
+modify func =
+    State (\s -> ( (), func s ))
+
+
+state : (s -> ( a, s )) -> State s a
+state step =
+    State step
+
+
+map : (a -> b) -> State s a -> State s b
+map func (State step) =
+    State
+        (\s ->
+            let
+                ( a, s1 ) =
+                    step s
+            in
+            ( func a, s1 )
+        )
+
+
+ok : a -> State s a
+ok a =
+    State (\s -> ( a, s ))
+
+
+andMap : State s a -> State s (a -> b) -> State s b
+andMap value func =
+    chain func (\f -> map f value)
+
+
+chain : State s a -> (a -> State s b) -> State s b
+chain (State step) next =
+    State
+        (\s ->
+            let
+                ( a, s1 ) =
+                    step s
+            in
+            run (next a) s1
+        )
+
+
+map2 : (a -> b -> c) -> State s a -> State s b -> State s c
+map2 func first second =
+    chain first (\a -> chain second (\b -> ok (func a b)))
+
+
+traverse : (a -> State s b) -> List a -> State s (List b)
+traverse func list =
+    T5.Monad.traverseM ok chain func list
+
+
+forEach : (a -> State s b) -> List a -> State s ()
+forEach func list =
+    T5.Monad.forEach ok chain func list
+
+
+sequence : List (State s a) -> State s (List a)
+sequence list =
+    T5.Monad.traverseM ok chain identity list
+
+
+foldl : (b -> a -> State s b) -> b -> List a -> State s b
+foldl func start list =
+    T5.Monad.foldl ok chain func start list

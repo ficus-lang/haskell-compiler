@@ -1,0 +1,289 @@
+{-# LANGUAGE LambdaCase #-}
+module Main (main) where
+
+import Control.Monad
+import Data.Graph (SCC(..), stronglyConnComp)
+import Data.List (intercalate, isPrefixOf, partition, sortOn)
+import Data.Maybe (fromMaybe, mapMaybe)
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
+import System.Environment
+import System.Exit
+import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
+import System.Process (readProcess)
+
+import T5.Fic (Issue(..), Kind(..), Ref(..))
+import T5.Front
+import T5.Module
+import T5.Names
+import T5.Project
+import T5.Survey
+import T5.Translate (Cx(..), Emitted(..), derivedDecls, genericParams, translateDecls, traverseKey)
+import T5.Generic
+import T5.Types
+
+import GHC.Hs
+import GHC.Types.Name.Occurrence (occNameString)
+import GHC.Types.Name.Reader (rdrNameOcc)
+import GHC.Types.SrcLoc
+
+
+sourceDirs :: [FilePath]
+sourceDirs = ["compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"]
+
+
+usage :: String
+usage = unlines
+  [ "t5 survey  --hie DIR --out DIR                 section 1 counts, call graph SCCs, do node types, names used"
+  , "t5 translate --hie DIR --out DIR [--names FILE] [--subset] [--lib DIR] MODULE..."
+  , "                                              --assume: with --subset, for checking: what is not mapped exists without a body"
+  , "                                              write the Ficus modules and t5-report.txt; exit code 2 when UNMAPPED"
+  , "                                              MODULE `all`: every module that is not a kernel module"
+  , "t5 preview --hie DIR --out DIR [--names FILE]  run the rules over every module and count what is not mapped"
+  , "run from the root of the compiler; build the HIE files first (see ficus-tools/t5/README.md)"
+  ]
+
+
+main :: IO ()
+main = do
+  args <- getArgs
+  let opt k = lookup k (zip args (drop 1 args))
+  case (args, opt "--hie", opt "--out") of
+    ("survey" : _, Just hiedir, Just out) -> withProject hiedir (runSurvey out)
+    ("translate" : rest, Just hiedir, Just out) -> do
+      table <- loadTable (fromMaybe defaultTable (opt "--names"))
+      lib <- maybe (pure Set.empty) libModules (opt "--lib")
+      withProject hiedir (runTranslate table out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
+    ("preview" : _, Just hiedir, Just out) -> do
+      table <- loadTable (fromMaybe defaultTable (opt "--names"))
+      withProject hiedir (runPreview table out)
+    _ -> putStr usage >> exitFailure
+
+
+defaultTable :: FilePath
+defaultTable = "ficus-tools/t5/t5-names.tsv"
+
+
+positional :: [String] -> [String]
+positional = \case
+  "--subset" : r -> positional r
+  "--assume" : r -> positional r
+  ('-' : '-' : _) : _ : r -> positional r
+  x : r -> x : positional r
+  [] -> []
+
+
+-- | The hand written Ficus modules that a subset may import.
+libModules :: FilePath -> IO (Set.Set String)
+libModules dir = Set.fromList <$> go dir
+  where
+    go d = do
+      ns <- listDirectory d
+      fmap concat $ forM ns $ \n -> do
+        isDir <- doesDirectoryExist (d </> n)
+        if isDir then go (d </> n) else pure [ map slash (dropExtension (makeRelative dir (d </> n))) | takeExtension n == ".fic" ]
+    slash c = if c == '/' then '.' else c
+
+
+-- | Modules written by hand in Ficus (decision 5): the preview does not count them.
+isKernel :: String -> Bool
+isKernel m = m `elem`
+  [ "AST.Prim.Name", "Data.Utf8", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
+  , "File", "ThreadSafe.Fork", "Array" ] || "Bytes." `isPrefixOf` m
+
+
+-- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the
+-- generic function it calls wants.
+contexts :: Table -> Project -> [HMod] -> HMod -> Cx
+contexts table proj mods = \m -> all' Map.! hmName m
+  where
+    all' = Map.fromList [ (hmName m, cx m) | m <- mods ]
+    modules = Map.fromList [ (hmName x, moduleFor x) | x <- mods ]
+    cx m = Cx proj m table modules (hmName m) (aliases m) (recursive m) generics Nothing
+    aliases m = Map.fromList [ (moduleNameString (unLoc (ideclName i)), moduleNameString (unLoc a)) | L _ i <- hsmodImports (hmAst m), Just a <- [ideclAs i] ]
+    recursive m = let c = callGraph m in Set.fromList (map (reverse . takeWhile (/= '/') . reverse) (cgSelfNames c ++ concat (cgGroups c)))
+
+    generics = Map.fromList [ (q, if q `Set.member` knotted then Left "mutually recursive generic functions" else genericParams (all' Map.! fst q) q) | q <- keys ]
+    keys = Map.keys (prGenerics proj) ++ [ traverseKey q | (q, cs) <- Map.toList (prInstances proj), Map.member "Traversable" cs ]
+    knotted = Set.fromList (concat [ qs | CyclicSCC qs <- stronglyConnComp [ (q, q, calls q) | q <- keys ], length qs > 1 ])
+    calls (m, f) = [ q | L _ (ValD _ FunBind { fun_id = n, fun_matches = mg }) <- hsmodDecls (hmAst (cxMod (all' Map.! m))), occNameString (rdrNameOcc (unLoc n)) == f
+                       , q <- mentioned (cxMod (all' Map.! m)) mg, Map.member q (prGenerics proj) ]
+
+
+mentioned :: HMod -> MatchGroup GhcPs (LHsExpr GhcPs) -> [QName]
+mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
+  L _ (HsVar _ n) | Just i <- identAt (hmHie m) (posOf (locA n)) (occNameString (rdrNameOcc (unLoc n))), Just q <- qname (idName i) -> [q]
+  _ -> []))
+
+
+-- | All modules, with the list functions of the project's monads (R11) that something uses.
+translated :: (HMod -> Cx) -> [HMod] -> [(HMod, (Cx, [Emitted]))]
+translated cxOf mods = [ (m, (cx, derivedDecls cx used es)) | (m, cx, es) <- plain ]
+  where
+    plain = [ (m, cx, translateDecls cx) | m <- mods, let cx = cxOf m ]
+    used = Set.fromList [ (home, refName r) | (m, cx, es) <- plain, let back = Map.fromList [ (f, h) | (h, f) <- Map.toList (cxModules cx) ], e <- es, r <- Set.toList (refsOf (emTop e))
+                        , home <- if refHome r == "" then [hmName m] else maybe [] pure (Map.lookup (refHome r) back) ]
+
+
+showIssue :: HMod -> Issue -> String
+showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m ++ ":" ++ show l ++ ":" ++ show c
+  where
+    (l, c, _, _) = isPos i
+    kind = case isKind i of { Unmapped -> "UNMAPPED"; Pending -> "PENDING"; Note -> "NOTE" }
+
+
+runTranslate :: Table -> FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
+runTranslate table out sub assumed lib wanted proj mods = do
+  let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
+      unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
+      everything = Map.fromList [ (hmName m, x) | (m, x) <- translated (contexts table proj mods) mods ]
+      prepared = [ everything Map.! hmName m | m <- chosen ]
+      outputs | sub = jointSubset (Map.fromSet (const Nothing) lib) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
+              | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
+  unless (null unknown) $ putStrLn ("no such module: " ++ unwords unknown) >> exitFailure
+  report <- forM (zip chosen outputs) $ \(m, o) -> do
+    let file = out </> map (\c -> if c == '.' then '/' else c) (ouName o) ++ ".fic"
+        n k = length [ () | i <- ouIssues o, isKind i == k ]
+    createDirectoryIfMissing True (takeDirectory file)
+    writeFile file (ouText o)
+    let summary = hmName m ++ ": " ++ show (ouDecls o) ++ " declarations, " ++ show (n Unmapped) ++ " UNMAPPED, " ++ show (n Pending) ++ " PENDING, "
+          ++ show (n Note) ++ " notes" ++ (if sub then ", left out " ++ show (length (ouDropped o)) else "") ++ " -> " ++ file
+    putStrLn summary
+    pure (n Unmapped + n Pending, [summary] ++ map (("  " ++) . showIssue m) (ouIssues o) ++ [ "  LEFT OUT " ++ a ++ ": " ++ b | (a, b) <- ouDropped o ])
+  writeFile (out </> "t5-report.txt") (unlines (concatMap snd report))
+  let keptNames p = [ hmName m ++ "\t" ++ show d | (m, (_, es), o) <- zip3 chosen prepared outputs, e <- es, p m e, d : _ <- [Set.toList (allDefined [e])], d `Set.member` ouDefined o ]
+      kept = length . keptNames
+      mapped m e = not (isKernel (hmName m)) && fullyMapped (emTop e)
+  when sub $ writeFile (out </> "t5-kept.tsv") (unlines (keptNames (\_ _ -> True)))
+  when sub $ putStrLn (show (kept (\_ _ -> True)) ++ " declarations (" ++ show (sum (map (Set.size . ouDefined) outputs)) ++ " names) kept in " ++ show (length outputs) ++ " modules")
+  -- of the declarations that are there, how many are translated and not only assumed
+  when assumed $ putStrLn (show (kept mapped) ++ " of " ++ show (length [ () | (m, (_, es)) <- zip chosen prepared, e <- es, mapped m e ]) ++ " fully mapped declarations outside the kernel modules among them")
+  when (any ((> 0) . fst) report) (exitWith (ExitFailure 2))
+
+
+runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
+runPreview table out proj mods = do
+  createDirectoryIfMissing True out
+  let results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- translated (contexts table proj mods) mods ]
+      mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
+      (kernel, rest) = partition (isKernel . hmName . fst) results
+      issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
+      tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ (general (isRule i, isWhat i), 1 :: Int) | (i, _) <- xs ]))
+      perModule k = sortOn (negate . snd) [ (hmName m, length [ () | i <- ouIssues o, isKind i == k ]) | (m, o) <- rest ]
+      clean = [ m | (m, o) <- rest, all ((== Note) . isKind) (ouIssues o) ]
+  writeFile (out </> "t5-mapped.tsv") (unlines mapped)
+  writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
+  writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
+    [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))
+  writeFile (out </> "t5-preview-modules.tsv") (unlines ("module\tUNMAPPED\tPENDING" :
+    [ intercalate "\t" [m, show n, show (fromMaybe 0 (lookup m (perModule Pending)))] | (m, n) <- perModule Unmapped ]))
+  putStrLn (show (length rest) ++ " modules (" ++ show (length kernel) ++ " kernel modules left aside), " ++ show (sum (map (ouDecls . snd) rest)) ++ " declarations; "
+    ++ show (length mapped) ++ " declarations fully mapped; " ++ show (length clean) ++ " modules without UNMAPPED or PENDING: " ++ unwords (map hmName clean))
+  forM_ [Unmapped, Pending] $ \k -> do
+    putStrLn (show k ++ ": " ++ show (length (issues k rest)))
+    forM_ (take 25 (tally (issues k rest))) $ \((r, w), n) -> putStrLn ("  " ++ pad 7 (show n) ++ pad 5 r ++ w)
+  where
+    -- names are grouped by library, and MagicHash is one entry: what matters is how many rules are missing
+    general (r, w) = case words w of
+      "library" : _ : n : _ -> (r, "library " ++ library n)
+      "address" : _ -> (r, "MagicHash: addresses, arrays and State#")
+      "unboxed" : "tuple" : _ -> (r, "MagicHash: addresses, arrays and State#")
+      "coerce" : _ -> (r, "coerce")
+      _ | r == "A2" -> (r, "MagicHash: arithmetic")
+      "constructor" : "without" : _ -> (r, "pattern synonym")
+      "arithmetic" : _ -> (r, "arithmetic at other types than Int")
+      _ | r == "R15", "String used as a list" `isPrefixOf` w -> (r, "String used as a list")
+      _ | r == "R12" -> (r, unwords (take 1 (words w)) ++ " (Data.Map, Set or List)")
+      _ -> (r, w)
+    library n = case [ name | (prefix, name) <- libraries, prefix `isPrefixOf` n ] of
+      name : _ -> name
+      [] -> reverse (drop 1 (dropWhile (/= '.') (reverse n)))
+    libraries =
+      [ ("Text.PrettyPrint.ANSI", "ansi-wl-pprint (Doc)"), ("Data.ByteString", "bytestring"), ("Data.Binary", "binary")
+      , ("Language.Haskell.TH", "template-haskell"), ("GHC.Internal.TH", "template-haskell"), ("GHC.Internal.Ptr", "Ptr, ForeignPtr, Addr#")
+      , ("GHC.Internal.ForeignPtr", "Ptr, ForeignPtr, Addr#"), ("GHC.Internal.IORef", "IORef, MVar, ST, unsafePerformIO")
+      , ("GHC.Internal.MVar", "IORef, MVar, ST, unsafePerformIO"), ("GHC.Internal.ST", "IORef, MVar, ST, unsafePerformIO")
+      , ("GHC.Internal.IO.Unsafe", "IORef, MVar, ST, unsafePerformIO"), ("GHC.Internal.Data.IORef", "IORef, MVar, ST, unsafePerformIO")
+      , ("System.Console", "terminal libraries"), ("System.Process", "process"), ("Snap", "snap (reactor)"), ("Network", "HTTP"), ("Codec", "zip") ]
+
+
+withProject :: FilePath -> (Project -> [HMod] -> IO ()) -> IO ()
+withProject hiedir act = do
+  libdir <- takeWhile (/= '\n') <$> readProcess "ghc" ["--print-libdir"] ""
+  withFront libdir [] $ \env -> do
+    ms <- listModules "." hiedir sourceDirs
+    mods <- forM ms (loadModule hiedir env)
+    act (buildProject mods) mods
+
+
+-- | The design's groups: the first component of a compiler module's name, and one group per other source directory.
+groupOf :: HMod -> String
+groupOf m
+  | "compiler/" `isPrefixOf` hmPath m = takeWhile (/= '.') (hmName m)
+  | "builder/" `isPrefixOf` hmPath m = "(builder)"
+  | "src/utils" `isPrefixOf` hmPath m = "(src/utils)"
+  | otherwise = "(terminal)"
+
+
+runSurvey :: FilePath -> Project -> [HMod] -> IO ()
+runSurvey out proj mods = do
+  createDirectoryIfMissing True out
+  let counts = [ (m, survey m) | m <- mods ]
+      extra = Map.keys (Map.filterWithKey (\k _ -> any (`isPrefixOf` k) ["instance ", "quasiQuote "]) (total (map snd counts)))
+      cols = columns ++ extra
+      total = Map.unionsWith (+)
+      row name path c = intercalate "\t" (name : path : [ show (Map.findWithDefault 0 k c) | k <- cols ])
+      groups = Map.fromListWith (++) [ (groupOf m, [c]) | (m, c) <- counts ]
+  writeFile (out </> "modules.tsv") $ unlines $
+    intercalate "\t" ("module" : "path" : cols) : [ row (hmName m) (hmPath m) c | (m, c) <- counts ] ++ [row "TOTAL" (show (length mods)) (total (map snd counts))]
+  let grand = total (map snd counts)
+      files k = length (filter ((> 0) . Map.findWithDefault 0 k . snd) counts)
+  writeFile (out </> "totals.tsv") $ unlines $
+    "construct\tfiles\thits" : [ intercalate "\t" [k, show (files k), show (Map.findWithDefault 0 k grand)] | k <- cols ]
+  writeFile (out </> "groups.tsv") $ unlines $ ("group\tmodules\tlines") :
+    [ intercalate "\t" [g, show (length cs), show (Map.findWithDefault 0 "lines" (total cs))] | (g, cs) <- sortOn (negate . Map.findWithDefault 0 "lines" . total . snd) (Map.toList groups) ]
+
+  -- names
+  let names = Map.unionsWith (+) (map (libraryNames proj) mods)
+  writeFile (out </> "library-names.tsv") $ unlines [ intercalate "\t" [m, n, show c] | ((m, n), c) <- Map.toList names ]
+
+  -- do nodes
+  let ds = [ (m, d) | m <- mods, d <- doNodes proj m ]
+      monadName t = maybe "(variable)" nrOcc (tyHead t)
+      describe d = case dnType d of
+        Just (t, how) -> show how ++ "\t" ++ monadName t ++ "\t" ++ showTy t
+        Nothing -> "NONE\t\t"
+  writeFile (out </> "do-nodes.tsv") $ unlines $ "module\tline\tcolumn\tdirect\tsource\tmonad\ttype" :
+    [ intercalate "\t" [hmName m, show l, show c, show (length (dnDirect d)), describe d] | (m, d) <- ds, let (l, c, _, _) = dnPos d ]
+  let coverage xs = (length xs, length (filter (not . null . dnDirect) xs), length (mapMaybe dnType xs))
+      line who xs = let (n, direct, computed) = coverage xs in who ++ ": " ++ show n ++ " do nodes, type in HIE " ++ show direct ++ ", monad computed " ++ show computed
+  putStrLn (line "all modules" (map snd ds))
+  forM_ ["Parse.Number", "Canonicalize.Pattern"] $ \w -> putStrLn (line w [ d | (m, d) <- ds, hmName m == w ])
+  -- two checks of the computed types: against HIE where it has both, and of every statement against its block
+  let known = [ (m, d, t) | (m, d) <- ds, Just (t, _) <- [dnType d] ]
+      sameMonad a b = canon (expand proj a) == canon (expand proj b)
+      canon t = case fmap nrOcc (tyHead t) of { Just "State" -> Just "StateT"; h -> h }
+      both = [ (m, d, t, u) | (m, d, t) <- known, u : _ <- [dnDirect d] ]
+      stmts = [ (m, d, t, u) | (m, d, t) <- known, u <- dnStmts d ]
+      bad xs = [ hmName m ++ show (dnPos d) ++ " " ++ showTy t ++ " / " ++ showTy u | (m, d, t, u) <- xs, not (sameMonad t u) ]
+  putStrLn ("computed against HIE's own type: " ++ show (length both) ++ " compared, " ++ show (length (bad both)) ++ " differ")
+  putStrLn ("statements against their block: " ++ show (length stmts) ++ " compared, " ++ show (length (bad stmts)) ++ " differ")
+  mapM_ (putStrLn . ("  differs: " ++)) (take 20 (bad both ++ bad stmts))
+  forM_ (sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ (maybe "NONE" (monadName . fst) (dnType d), 1 :: Int) | (_, d) <- ds ]))) $ \(k, n) ->
+    putStrLn ("  " ++ pad 14 k ++ show n)
+
+  -- call graph
+  let graphs = [ (m, callGraph m) | m <- mods ]
+      s f = sum (map (f . snd) graphs)
+      describeGroups f = [ show (length g) ++ "\t" ++ hmName m ++ "\t" ++ unwords g | (m, c) <- graphs, g <- f c ]
+      biggest = sortOn (negate . (read :: String -> Int) . takeWhile (/= '\t'))
+  writeFile (out </> "call-sccs.tsv") (unlines (biggest (describeGroups cgGroups)))
+  writeFile (out </> "tail-sccs.tsv") (unlines (biggest (describeGroups tcGroups)))
+  putStrLn (show (s cgFunctions) ++ " functions; call graph: " ++ show (s cgSelf) ++ " self recursive, " ++ show (s (length . cgGroups)) ++ " mutual groups ("
+    ++ show (s (sum . map length . cgGroups)) ++ " functions); tail calls: " ++ show (s tcSelf) ++ " self, " ++ show (s (length . tcGroups)) ++ " mutual groups (" ++ show (s (sum . map length . tcGroups)) ++ " functions)")
+  putStrLn (show (length mods) ++ " modules, " ++ show (Map.findWithDefault 0 "lines" grand) ++ " lines; " ++ out)
+
+
+pad :: Int -> String -> String
+pad n s = s ++ replicate (n - length s) ' '
