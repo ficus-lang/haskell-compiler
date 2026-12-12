@@ -333,9 +333,20 @@ static int threads(void) {
   if (base < 0) base = n;
   return n - base;
 }
+static int slicepoll;                          /* T1c-4: `slicepoll on`: as the GUI host's main loop, the watched fds go before the next slice */
 static double settle(double r) {
   for (;;) {
-    if (r == -3) { slices++; r = fic_rx_continue(); }
+    if (r == -3) {
+      slices++;
+#ifndef RX_REF
+      if (slicepoll && nwatch > 0) {           /* watch 0, the wake fd: the workers' items are let in while work is queued */
+        struct pollfd w;
+        w.fd = watches[0].fd; w.events = POLLIN; w.revents = 0;
+        if (poll(&w, 1, 0) > 0) { r = fic_rx_ready(watches[0].id, w.revents); if (r != -3) continue; }
+      }
+#endif
+      r = fic_rx_continue();
+    }
     else if (r == -4) {                        /* the host's answer to dom_more: the scripted snapshot once, then nothing new */
       int32_t id = asked_id;
       parks++;
@@ -607,6 +618,7 @@ int main(int argc, char **argv) {
     else if (strcmp(cmd, "nap") == 0) { struct timespec t; t.tv_sec = 0; t.tv_nsec = atol(rest) * 1000000L; nanosleep(&t, NULL); continue; }
     else if (strcmp(cmd, "threads") == 0) { lg("threads %d\n", threads()); continue; }
     else if (strcmp(cmd, "dom") == 0) { dom_on = 1; continue; }
+    else if (strcmp(cmd, "slicepoll") == 0) { slicepoll = 1; continue; }
     else if (strcmp(cmd, "hold") == 0) { hold_mode = strcmp(rest, "on") == 0; continue; }   /* GUI-R4e: fic_rx_holds() kept from now on */
     else if (strcmp(cmd, "loop") == 0) {       /* GUI-R4e: `loop hold|greedy MS`: the host's main loop for at most MS ms real time */
       char mode[16]; double ms, end, r = 0;

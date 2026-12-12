@@ -112,7 +112,6 @@ static void fic_mt_deliver(fic_mt_item *it) {
   case FIC_MI_BIND: fic_mt_proxy_start(it); break;
   case FIC_MI_RESUME: fic_mt_do_resume(it); break;
   case FIC_MI_CANCEL: fic_mt_proxy_cancel(it); break;
-  case FIC_MI_CALL: FIC_MT_DOM_PUSH(0u); fic_sched_enqueue(it->p); it->p = NULL; FIC_MT_DOM_POP(); break;   /* fic_mt_call.h */
   case FIC_MI_EKILL: fic_mt_do_ekill(it->p); it->p = NULL; break;
   default: fprintf(stderr, "internal: an item of kind %u\n", (unsigned)it->kind); abort();
   }

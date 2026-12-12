@@ -45,7 +45,7 @@ static int64_t fic_mt_rx_busy(void) { return __atomic_load_n(&fic_mt_busy_n, __A
 /* after the teardown (one thread, every object of the run is dead or lost): the state back to its value at load (fic_rx_reset). The
    memory of the workers' pools goes back too: their threads are gone, nothing would allocate from it again */
 static void fic_mt_rx_reset(void) {
-  fic_mt_started = 0; fic_mt_rr = 0; fic_mt_busy_n = 0; fic_mt_left_n = 0; fic_mt_stop_flag = 0; fic_mt_gstuck = 0; fic_mt_cancels = 0;
+  fic_mt_started = 0; fic_mt_rr = 0; fic_mt_busy_n = 0; fic_mt_left_n = 0; fic_mt_stop_flag = 0; fic_mt_gstuck = 0;
 #ifndef FIC_NO_POOL
   fic_mt_pool_release_others();
 #endif

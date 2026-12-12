@@ -18,6 +18,8 @@ module Ficus.Mono.MtSched
 --   - fic_sched_enqueue(NULL) runs the queue without adding to it (a worker's turn), for at most fic_mt_left steps (the budget);
 --   - fic_sched_bind_async starts with fic_mt_bind_hook (a binding a worker cannot run is posted to the loop thread; the kill of a
 --     process waiting on one cancels it), E2's kill with fic_mt_ekill_hook (a process of another thread is killed by that thread);
+--   - a process has a field `posted` (atomic): the claim on its posted binding, taken by the loop thread's start or by the kill
+--     (T1c-4, fic_mt_call.h);
 --   - the end of a step with an empty stack is the end of the process (fic_mt_proc_done: a proxy's result, root and mailbox given up);
 --   - the loop's run (IO-c's patch; an MT program always has runtime/fic_loop.h) ends only when the workers are idle too, after a last
 --     drain of the posts; the teardown starts by stopping and joining the workers.
@@ -89,7 +91,12 @@ patchSched text =
               "static FIC_UNUSED void fic_platform_teardown(void) {\n  int i;\n"
               "static FIC_UNUSED void fic_platform_teardown(void) {\n  int i;\n  fic_mt_workers_stop();                                            /* T1c-3: stopped and joined first (fic_mt_work.h) */\n"
               t14
-      return (header ++ t15)
+      -- T1c-4
+      t16 <- replaceOnce
+              "uint32_t seq; int32_t timer; } fic_proc;\n"
+              "uint32_t seq; int32_t timer; int32_t posted; } fic_proc;   /* T1c-4: posted, atomic (fic_mt_call.h) */\n"
+              t15
+      return (header ++ t16)
   where
     header =
       unlines

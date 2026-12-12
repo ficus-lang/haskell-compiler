@@ -173,7 +173,8 @@ void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pendin
   late, in order). Accepted in Phase 1 and documented.
 - **Workers (T1c-4, decided).** In a program with worker threads the user's synchronous `extern task` runs on the main loop thread: a
   worker hands the call over, its process waits, the result comes back as a message, and the other processes of that worker go on. So the
-  C need not be thread safe. A call that has not started when its process is killed is not made. The runtime's own tasks (files, console)
+  C need not be thread safe. A call that has not started when its process is killed is not made (one atomic claim per call; the start
+  of an asynchronous task too). The runtime's own tasks (files, console)
   and pure externs run on the worker: **the C behind a pure `extern` must be thread safe.** There is no mark for a thread safe
   `extern task` yet. Programs with one thread do not change. Details: docs/notes/T1C-4.md section 1.
 - **Long work:** the shim starts its own thread, copies the borrowed arguments before returning `PENDING`, and completes through E3's thread safe post [A: the D14 function set, not read here], whose callback runs on the loop

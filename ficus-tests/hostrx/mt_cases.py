@@ -7,6 +7,10 @@ clock (FIC_TIME would put every process on one thread) with FIC_WORKERS=0, 1 and
   GwStop   the host stops the program while every worker is in a long step, then starts it again: the second run works as the first;
            and while processes call the C, ask the DOM and sleep for ever
   GwPark   the host answers a decode (-4) late: the workers go on meanwhile, nothing is lost; and a stop during the park
+  GwKill   two calls of the C (one of an asynchronous extern task) wait in one batch behind a slow call (`slicepoll on`: the host lets the
+           workers' items in while a slice has left work queued); their processes are killed from a worker during the slow call: neither
+           call starts once the killer has seen Killed. Also with FIC_WASM_YIELD_STEPS=1.
+           GwKillOne: the same with a host that lets the items in after the slices (they run one by one)
 Every run: exit 0, no sanitizer report, FIC_STATS live 0 at every stop."""
 import os, re, shutil
 
@@ -25,6 +29,8 @@ CASES = [
      + START + "send go 4\nloop greedy 300\nstop\nthreads\n" + START + WORK + "stop\nthreads\n", ["0", "N", "0", "0", "0", "0"]),
     ("GwPark", [""], START + "send go 2\nglobhold keydown 1 " + MISS + "\nnap 200\nanswer " + KEY + "\nloop greedy 60000\nsend go 1\nloop greedy 60000\n"
      + "send go 2\nglobhold keydown 1 " + MISS + "\nnap 100\nstop\n", []),
+    ("GwKillOne", [""], START + "send go 5\nloop greedy 60000\nstop\n", []),
+    ("GwKill", ["", "1"], START + "slicepoll on\nsend go 5\nloop greedy 60000\nstop\n", []),
 ]
 
 
@@ -33,6 +39,7 @@ def outs(text, case):
     ls = [l for l in text.splitlines() if re.match(r'port \d+ ', l) or l.startswith(("stop", "answer"))]
     if case == "GwPark":       # the key and the messages of the workers race
         ls = sorted(set(ls[:-1])) + ls[-1:]      # (a set: the scene during which the program stops says some of its lines)
+    if case.startswith("GwKill"): ls = [re.sub(r" seen \d+", "", l) for l in ls]
     return [l for l in ls if not re.search(r'started [34]"', l)] if case == "GwStop" else ls
 
 
@@ -73,7 +80,10 @@ def run_cases(elm, home, work, sh, cap):
                     if "out of time" in r.stdout and name != "GwStop": bad.append("the loop ran out of time")
                     got = outs(r.stdout, name)
                     if ref is None: ref = got
-                    if got != ref or (name != "GwStop" and sum("sum" in l for l in got) < 2): bad.append("outputs %s, FIC_WORKERS=0: %s" % (got, ref))
+                    if got != ref or (name not in ("GwStop", "GwKill", "GwKillOne") and sum("sum" in l for l in got) < 2): bad.append("outputs %s, FIC_WORKERS=0: %s" % (got, ref))
+                    if name.startswith("GwKill"):
+                        kl = re.findall(r"kill late (\d+) seen (\d+)", r.stdout)
+                        if kl != [("0", "1" if n else "0")]: bad.append("kill (late, seen) %s" % kl)
                     th = re.findall(r"^threads (-?\d+)", r.stdout, re.M)
                     if flav == "tsan" and n: th = [str(int(x) - 1) if i >= want_threads.index("N") else x for i, x in enumerate(th)] if "N" in want_threads else want_threads   # TSan's own thread, from the first pthread_create on
                     if th != [x.replace("N", str(n)) for x in want_threads]: bad.append("threads %s, want %s" % (th, want_threads))

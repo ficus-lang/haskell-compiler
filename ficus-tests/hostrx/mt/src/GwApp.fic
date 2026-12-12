@@ -6,6 +6,10 @@ port module GwApp exposing (main)
 --   2  four processes send 50 messages each to a channel that the app listens to: every message reaches update; "got 200 sum"
 --   3  four processes compute for long and nobody awaits them (the host stops the program meanwhile)
 --   4  four processes call the C, ask the DOM and sleep for ever (the same)
+--   5  T1c-4 review: p calls gw_slow, q a second C, r starts an asynchronous one; the three calls reach the program thread while it has
+--      work queued (naps), so they wait and then run as one batch. A fourth process kills q and r during gw_slow, sees both Killed and
+--      marks it; gw_slow waits for the mark. "kill late L seen S": L = the calls that started after the mark (must be 0), S = 1 when
+--      gw_slow saw the mark (with workers). On one thread the calls run inside the steps: nothing is late, nothing is seen
 -- The messages of scene 1 and 2 arrive in some order; what the app says does not depend on it.
 
 import Browser
@@ -21,6 +25,14 @@ import Task exposing (Task)
 
 extern task "gw_here" here : Task Never Int
 extern task "gw_add" add : Int -> Task Never Int
+extern task "gw_reset" reset : Task Never Int
+extern task "gw_slow" slow : Int -> Task Never Int
+extern task "gw_second" second : Int -> Task Never Int
+extern task async "gw_start" start : Int -> Task Never Int
+extern task "gw_late" late : Task Never Int
+extern "gw_p_in" inSlow : Int -> Int
+extern "gw_p_mark" mark : Int -> Int
+extern "gw_p_nap" nap : Int -> Int
 
 
 port out : String -> Cmd msg
@@ -39,6 +51,9 @@ type Msg
     | Sum Int
     | Item Int
     | Started Int
+    | Napped Int
+    | Killing (Pid (Exit Never Int) Never) (Pid (Exit Never Int) Never)
+    | Late Int Int
     | Key String
 
 
@@ -129,6 +144,45 @@ forever k =
         |> Task.andThen (\_ -> forever k)
 
 
+later : (Int -> Task Never Int) -> Task Never Int
+later call =
+    Process.sleep 30 |> Task.andThen (\_ -> call 1)
+
+
+killer : List (Pid (Exit Never Int) Never) -> Task Never Int
+killer ps =
+    Process.sleep 150
+        |> Task.map (\_ -> inSlow 1)
+        |> Task.andThen (\_ -> killAll ps)
+        |> Task.andThen (\_ -> awaitAll 0 ps)
+        |> Task.map mark
+
+
+killAll : List (Pid (Exit Never Int) Never) -> Task Never ()
+killAll ps =
+    case ps of
+        [] ->
+            Task.succeed ()
+
+        p :: rest ->
+            Concurrent.kill p |> Task.andThen (\_ -> killAll rest)
+
+
+scene5 : Task Never Msg
+scene5 =
+    reset
+        |> Task.andThen (\_ -> Concurrent.spawn (slow 500))
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawn (later second)
+                    |> Task.andThen
+                        (\q ->
+                            Concurrent.spawn (later start)
+                                |> Task.andThen (\r -> Concurrent.spawn (killer [ q, r ]) |> Task.map (\k -> Killing p k))
+                        )
+            )
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg m =
     case msg of
@@ -149,6 +203,9 @@ update msg m =
                 ( 4, _ ) ->
                     ( m, Task.perform Started (here |> Task.andThen (\_ -> spawnAll 4 forever) |> Task.map (\_ -> 4)) )
 
+                ( 5, _ ) ->
+                    ( m, Task.perform identity scene5 )
+
                 _ ->
                     ( m, out "?" )
 
@@ -161,6 +218,24 @@ update msg m =
 
             else
                 ( { m | count = m.count + 1, sum = m.sum + x }, Cmd.none )
+
+        Killing p k ->
+            ( m
+            , Cmd.batch
+                (Task.perform identity
+                    (awaitAll 0 [ k ]
+                        |> Task.andThen (\_ -> awaitAll 0 [ p ])
+                        |> Task.andThen (\seen -> late |> Task.map (\l -> Late l seen))
+                    )
+                    :: List.map (\i -> Task.perform Napped (Task.succeed i |> Task.map nap)) (List.repeat 150 2)
+                )
+            )
+
+        Napped _ ->
+            ( m, Cmd.none )
+
+        Late l seen ->
+            ( m, out ("kill late " ++ String.fromInt l ++ " seen " ++ String.fromInt seen) )
 
         Started n ->
             ( m, out ("started " ++ String.fromInt n) )
