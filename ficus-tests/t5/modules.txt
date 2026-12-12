@@ -1,0 +1,5 @@
+# The modules that ficus-tests/t5/run.py tests, one per line.
+Data.Bag
+Data.OneOrMore
+Data.Index
+Data.NonEmptyList
