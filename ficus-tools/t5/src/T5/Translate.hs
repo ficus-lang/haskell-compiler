@@ -2257,7 +2257,7 @@ localBinds cx env bs body = case bs of
       PatBind { pat_lhs = p } -> Just <$> pattern cx p
       _ -> pure Nothing
     let env' = Map.unions (env : [ s | Just (_, s, _) <- pats ])
-    decs <- fmap concat $ forM (zip bindings pats) $ \(L l b, mp) -> case (b, mp) of
+    decs0 <- fmap concat $ forM (zip bindings pats) $ \(L l b, mp) -> case (b, mp) of
       (FunBind { fun_id = n, fun_matches = mg }, _) -> do
         (ps, e) <- equations cx env' mg (nameAt n)
         unconsNote cx (occS (unLoc n)) (nameAt n) e
@@ -2274,7 +2274,7 @@ localBinds cx env bs body = case bs of
                 i <- issue Unmapped "R7" "refutable pattern binding" (posOf (locA l))
                 pure (Destr (PHole i) e : ds)
       _ -> (\i -> [Destr (PHole i) (Tup [])]) <$> issue Unmapped "-" "local binding form" (posOf (locA l))
-    e <- body env'
+    (decs, e) <- untied decs0 <$> body env'
     tied <- forM (knots decs) $ \l -> issue Unmapped "R20" ("recursive value " ++ locBase l) (bindPos bindings)
     let (e', spread) = sinkAll decs e
     forM_ spread $ \l -> note "R7" ("delayed: " ++ locBase l ++ " is needed in some branches only") (bindPos bindings)

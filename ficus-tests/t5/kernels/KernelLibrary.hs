@@ -4,6 +4,7 @@ module KernelLibrary where
 -- The libraries of T5-rules3: graphs, arrays, the queue, Text.Read, the bits of an Integer, categories of characters, edit
 -- distance, SHA-256, embedded files, the environment as a value.
 
+import qualified Control.Monad.State.Strict as State
 import Data.Array (Array, (!))
 import qualified Data.Array as Array
 import Data.Bits ((.&.), (.|.), complement, shiftL, shiftR, xor)
@@ -34,7 +35,7 @@ libraryLines :: [String]
 libraryLines = concat
   [ map ("scc " ++) graphLines, map ("toSCC " ++) componentLines, map ("array " ++) arrayLines, map ("queue " ++) queueLines, map ("read " ++) readLines
   , map ("bits " ++) bitLines, map ("char " ++) charLines, map ("distance " ++) distanceLines, map ("sha " ++) shaLines, map ("embedded " ++) embeddedLines
-  , map ("environment " ++) environmentLines, map ("single " ++) singleLines ]
+  , map ("environment " ++) environmentLines, map ("single " ++) singleLines, map ("recursive " ++) recursiveLines ]
 
 
 -- a small generator, so that both programs have the same cases
@@ -201,3 +202,17 @@ singleLines =
   where
     letter c = case c of { Red -> "r"; Green -> "g"; Blue -> "b" }
     describe s = case s of { Dot -> "."; _ -> _name s }
+
+
+-- a value that needs itself after its first step, as AST.Optimized.dDecider
+recursiveLines :: [String]
+recursiveLines =
+  [ show (State.runState tree [2, 2, 0, 1, 2, 1, 0, 9]) ]
+  where
+    tree :: State.State [Int] String
+    tree =
+      do  tag <- State.state (\s -> case s of { [] -> (0, []); x : xs -> (x, xs) })
+          case tag of
+            2 -> (\a b -> "(" ++ a ++ b ++ ")") <$> tree <*> tree
+            1 -> fmap ('-' :) tree
+            _ -> return "."
