@@ -33,6 +33,7 @@ import qualified Data.ByteString.Builder as B
 import qualified Data.NonEmptyList as NE
 import qualified System.Exit as Exit
 import qualified System.Info as Info
+import System.Timeout (timeout)
 import System.IO (hFlush, hPutStr, hPutStrLn, stderr, stdout)
 
 import qualified AST.Prim.Module as Module
@@ -95,7 +96,8 @@ attemptWithStyle style toReport work =
         _ -> return ()
       let settle =     -- ERR-7: the progress output ends before a report is printed
             case style of
-              Terminal mvar -> readMVar mvar >> hFlush stdout
+              -- bounded: after an exception inside a tracked phase nothing releases the progress lock
+              Terminal mvar -> timeout 200000 (readMVar mvar) >> hFlush stdout
               _ -> return ()
       result <- work `catch` reportExceptionsNicely settle
       case result of
