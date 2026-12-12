@@ -8,7 +8,7 @@
   compare.py time --ref BIN --elm BIN [--elm BIN] --elm-home DIR --work DIR [--rounds 3] [--maxload 2] PATH...
       wall and CPU time of the two compiles of ficus-tests/typed_check.py (recorder off, recorder on), one process at a
       time, the binaries alternating per project with a rotating order; a round starts when the load is below --maxload;
-      medians over the rounds
+      medians over the rounds; with `perf`, user instructions too (they repeat to 0.1 % whatever else runs)
 
 Each binary has an ELM_HOME of its own (a copy of --elm-home), warm before anything is timed.
 """
@@ -51,10 +51,10 @@ def prepare(proj, dst):
         json.dump(TEMPLATE, open(os.path.join(dst, "elm.json"), "w"))
 
 
-def compile_(elm, files, out, cwd, home, limit=180):
+def compile_(elm, files, out, cwd, home, limit=180, prefix=()):
     env = dict(os.environ, ELM_HOME=home, NO_COLOR="1", GHCRTS="-M5g")
     try:
-        p = subprocess.run([elm, "make"] + files + out, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=limit)
+        p = subprocess.run(list(prefix) + [elm, "make"] + files + out, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=limit)
         return p.returncode, p.stdout + b"\n--stderr--\n" + p.stderr
     except subprocess.TimeoutExpired:
         return 124, b"timeout"
@@ -74,12 +74,16 @@ def objects(d):
     return r
 
 
-PROGRESS = re.compile(r"^(\s*|Verifying dependencies.*|Dependencies ready!|Starting downloads.*|Compiling \.\.\.|Compiling \(\d+\))$")
+PROGRESS = re.compile(r"^(Verifying dependencies( \(\d+/\d+\)| \.\.\.)?|Compiling( \.\.\.| \(\d+\))|\s+)+")
+DONE = re.compile(r"^(|Dependencies ready!|Starting downloads.*|Success!.*)$")
 
 
 def report(text):
-    """the compiler's text without its progress lines (they depend on what the package cache holds, and on the scheduling)"""
-    return "\n".join(l for l in text.decode("utf-8", "replace").replace("\r", "\n").split("\n") if not PROGRESS.match(l))
+    """the compiler's text without its progress (it depends on what the package cache holds and on the scheduling of the
+    reporting thread, which may also print before the text of a line)"""
+    lines = [PROGRESS.sub("", l).rstrip() if l.startswith(("Verifying", "Compiling", " " * 20)) else l.rstrip()
+             for l in text.decode("utf-8", "replace").replace("\r", "\n").split("\n")]
+    return "\n".join(l for l in lines if not DONE.match(l))
 
 
 def observe(elm, job, work, home):
@@ -146,9 +150,12 @@ def identity(args, jobs):
     return 1 if any(differ.values()) else 0
 
 
+PERF = ["perf", "stat", "-x,", "-e", "instructions:u", "-o"]
+
+
 def timing(args, jobs):
     hs = homes(args, 1)
-    d = os.path.join(args.work, "t")
+    d, perf = os.path.join(args.work, "t"), os.path.join(args.work, "perf.txt")
     outs = (["--output=/dev/null"], ["--output=x.types"])
     if not args.warm:
         for e in args.bins:
@@ -161,7 +168,7 @@ def timing(args, jobs):
         while os.getloadavg()[0] >= args.maxload and time.time() - t0 < args.maxwait:
             time.sleep(10)
         print("round %d: load %.2f after %d s" % (r + 1, os.getloadavg()[0], time.time() - t0), flush=True)
-        wall, cpu = {e: 0.0 for e in args.bins}, {e: 0.0 for e in args.bins}
+        wall, cpu, ins = ({e: 0.0 for e in args.bins} for _ in range(3))
         peak = 0.0
         for n, (_, proj, files, _) in enumerate(jobs):
             k = (n + r) % len(args.bins)
@@ -169,17 +176,19 @@ def timing(args, jobs):
                 for out in outs:
                     prepare(proj, d)
                     c0, w0 = resource.getrusage(resource.RUSAGE_CHILDREN), time.perf_counter()
-                    compile_(e, files, out, d, hs[e, 0])
+                    compile_(e, files, out, d, hs[e, 0], prefix=PERF + [perf] if args.perf else ())
                     w1, c1 = time.perf_counter(), resource.getrusage(resource.RUSAGE_CHILDREN)
                     wall[e] += w1 - w0
                     cpu[e] += c1.ru_utime + c1.ru_stime - c0.ru_utime - c0.ru_stime
+                    if args.perf:
+                        ins[e] += sum(float(l.split(",")[0]) / 1e9 for l in open(perf) if ",instructions" in l)
             peak = max(peak, os.getloadavg()[0])
-        rounds.append((wall, cpu))
-        print("  " + "  ".join("%s wall %.1f cpu %.1f" % (os.path.basename(e), wall[e], cpu[e]) for e in args.bins) + "  (highest load %.2f)" % peak, flush=True)
-    for what, i in (("wall", 0), ("cpu", 1)):
+        rounds.append((wall, cpu, ins))
+        print("  " + "  ".join("%s wall %.1f cpu %.1f ins %.0f" % (os.path.basename(e), wall[e], cpu[e], ins[e]) for e in args.bins) + "  (highest load %.2f)" % peak, flush=True)
+    for what, i in (("wall s", 0), ("cpu s", 1)) + ((("10^9 user instructions", 2),) if args.perf else ()):
         med = {e: statistics.median(x[i][e] for x in rounds) for e in args.bins}
         ref = med[args.bins[0]]
-        print("median %s: " % what + "  ".join("%s %.1f s (%+.1f%%)" % (os.path.basename(e), med[e], 100 * (med[e] / ref - 1)) for e in args.bins), flush=True)
+        print("median %s: " % what + "  ".join("%s %.1f (%+.2f%%)" % (os.path.basename(e), med[e], 100 * (med[e] / ref - 1)) for e in args.bins), flush=True)
     return 0
 
 
@@ -194,6 +203,7 @@ def main():
     ap.add_argument("--maxwait", type=int, default=7200); ap.add_argument("--warm", action="store_true", help="the homes in --work are warm")
     ap.add_argument("paths", nargs="+")
     args = ap.parse_args()
+    args.perf = shutil.which("perf") is not None
     args.bins = [os.path.abspath(b) for b in [args.ref] + args.elm]
     args.work = os.path.abspath(args.work)
     os.makedirs(args.work, exist_ok=True)

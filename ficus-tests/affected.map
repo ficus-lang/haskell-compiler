@@ -81,6 +81,7 @@ ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.
 ficus-tests/safepath.* ficus-tools/safe/** : @safe
 ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
 ficus-tools/wasmprof/** : -
+ficus-tools/t5a4/** : -     # T5-A4: compare.py is run by hand
 
 # one harness, its step(s)
 ficus-tests/attach/** : attach attach-wasm
