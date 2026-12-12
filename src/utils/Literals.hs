@@ -13,11 +13,15 @@ module Literals
   , Table(..)
   , table
   , read
+  , at
   --
   , FSM(..)
   , fsm
   , step
+  , next
   , steps
+  --
+  , bytesExp
   )
   where
 
@@ -194,12 +198,15 @@ toBuilderHelp start size k =
 file :: FilePath -> Q Exp
 file path =
   do  qAddDependentFile path
-      (BS.BS fptr len) <- runIO $ BS.readFile path
-      let bytes = Bytes fptr 0 (fromIntegral len)
-      return $
-        ConE 'BS.BS
-          `AppE` (ConE 'ForeignPtr `AppE` LitE (BytesPrimL bytes) `AppE` ConE 'FinalPtr)
-          `AppE` LitE (IntegerL (fromIntegral len))
+      bytesExp <$> runIO (BS.readFile path)
+
+
+-- | an expression that is this ByteString, its bytes in the object file
+bytesExp :: BS.ByteString -> Exp
+bytesExp (BS.BS fptr len) =
+  ConE 'BS.BS
+    `AppE` (ConE 'ForeignPtr `AppE` LitE (BytesPrimL (Bytes fptr 0 (fromIntegral len))) `AppE` ConE 'FinalPtr)
+    `AppE` LitE (IntegerL (fromIntegral len))
 
 
 
@@ -298,6 +305,13 @@ read tbl word =
 
 
 
+{-# INLINE at #-}
+at :: Table -> Word8 -> Word8
+at (Table tbl) (W8# word) =
+  W8# (read tbl word)
+
+
+
 -- FINITE STATE MACHINE
 
 
@@ -393,6 +407,13 @@ step tbl state word =
     !tran = indexInt8OffAddr# tbl (word2Int# (word8ToWord# word))
   in
   indexWord8OffAddr# tbl (256# +# word2Int# (word8ToWord# state) +# int8ToInt# tran)
+
+
+-- | the state after a byte
+{-# INLINE next #-}
+next :: FSM -> Word8 -> Word8 -> Word8
+next (FSM tbl) (W8# word) (W8# state) =
+  W8# (step tbl state word)
 
 
 {-# INLINE steps #-}

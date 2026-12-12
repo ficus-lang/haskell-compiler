@@ -1,16 +1,14 @@
-{-# LANGUAGE BangPatterns, MagicHash #-}
+{-# LANGUAGE BangPatterns #-}
 module Data.List.Utils
   ( foldl
   , mmap
   , mtraverse
   , mindexes
-  , traverse#
   , traverseMaybe
   --
   , indexedMap
   , mindexedMap
   , indexedTraverse
-  , indexedTraverse#
   , mindexedTraverse
   --
   , indexedMap1
@@ -26,6 +24,7 @@ module Data.List.Utils
   , consMaybe
   --
   , split
+  , breakOn
   --
   , check
   , check1
@@ -35,7 +34,6 @@ module Data.List.Utils
 
 import Prelude hiding (foldl)
 import qualified Data.List as List
-import GHC.Prim
 
 
 
@@ -70,16 +68,6 @@ mindexes func =
         _:xs -> func i <> loop (i + 1) xs
 
 
-traverse# :: (a -> State# s -> State# s) -> [a] -> State# s -> State# s
-traverse# func =
-    loop
-  where
-    loop list s0 =
-      case list of
-        []   -> s0
-        x:xs -> case func x s0 of { s1 -> loop xs s1 }
-
-
 traverseMaybe :: Applicative f => (a -> f (Maybe b)) -> [a] -> f [b]
 traverseMaybe f =
     List.foldr (liftA2 cons . f) (pure [])
@@ -112,16 +100,6 @@ mindexedMap func =
 indexedTraverse :: (Applicative f, Num i) => (i -> a -> f b) -> [a] -> f [b]
 indexedTraverse func xs =
   sequenceA (indexedMap func xs)
-
-
-indexedTraverse# :: (Int# -> a -> State# s -> State# s) -> [a] -> State# s -> State# s
-indexedTraverse# func =
-    loop 0#
-  where
-    loop i list s0 =
-      case list of
-        []   -> s0
-        x:xs -> case func i x s0 of { s1 -> loop (i +# 1#) xs s1 }
 
 
 mindexedTraverse :: (Applicative f, Num i, Monoid m) => (i -> a -> f m) -> [a] -> f m
@@ -263,6 +241,19 @@ split sep list =
 
 
 
+-- BREAK ON
+
+
+-- | the text before and after the first occurrence of `pat`; Nothing when there is none
+breakOn :: String -> String -> Maybe (String, String)
+breakOn pat = go ""
+  where
+    go acc r
+      | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
+      | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }
+
+
+
 -- CHECK
 
 
@@ -308,4 +299,3 @@ check1 =
           case r of
             Right  _ -> goLeft x xs rs
             Left y -> goLeft y (x:xs) rs
-

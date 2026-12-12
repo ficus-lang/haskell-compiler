@@ -1,4 +1,3 @@
-{-# LANGUAGE MagicHash #-}
 -- Layout after a multi-line string (Ficus track E4, cases K-1947 and K-2155).
 --
 -- The column of the parser is the column of the next character, so after
@@ -20,21 +19,19 @@ module Parse.StringLayout
 
 
 import Data.Bits ((.&.), (.|.), shiftR)
-import GHC.Word (Word64(W64#))
 
-import Parse.Primitives (Cursor)
+import Parse.Primitives (Cursor, toWord64, fromWord64)
 
 
 -- | the cursor at the start of the string, the cursor after its closing quotes: the cursor to continue with
 afterMultiline :: Cursor -> Cursor -> Cursor
 afterMultiline start end =
   let
-    s = W64# start
-    e = W64# end
+    s = toWord64 start
+    e = toWord64 end
     column w = w .&. 0xFFFFFFFF
   in
   if shiftR s 32 == shiftR e 32
   then end
   else
-    case (e .&. 0xFFFFFFFF00000000) .|. max (column e) (column s + 3) of
-      W64# result -> result
+    fromWord64 ((e .&. 0xFFFFFFFF00000000) .|. max (column e) (column s + 3))

@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall -fno-warn-unused-do-bind #-}
-{-# LANGUAGE ExtendedLiterals, OverloadedStrings, UnliftedDatatypes #-}
+{-# LANGUAGE OverloadedStrings, UnliftedDatatypes #-}
 module Parse.Expression
   ( expression
   )
@@ -72,7 +72,7 @@ number start =
 
 accessor :: A.Position -> Parser E.Expr Src.Expr
 accessor start =
-  do  RangeSugar.unlessDots E.Dot (word1 0x2E#Word8 {-.-} E.Dot)      -- Ficcus (ITER-a): `..` of a .fic module
+  do  RangeSugar.unlessDots E.Dot (word1 0x2E {-.-} E.Dot)      -- Ficcus (ITER-a): `..` of a .fic module
       field <- Var.lower N.fromAddr E.Access
       addEnd start (Src.Accessor field)
 
@@ -86,7 +86,7 @@ variable start =
 accessible :: A.Position -> Src.Expr -> Parser E.Expr Src.Expr
 accessible start expr =
   oneOfWithFallback
-    [ do  RangeSugar.unlessDots E.Dot (word1 0x2E#Word8 {-.-} E.Dot)      -- Ficcus (ITER-a)
+    [ do  RangeSugar.unlessDots E.Dot (word1 0x2E {-.-} E.Dot)      -- Ficcus (ITER-a)
           pos <- getPosition
           field <- Var.lower N.fromAddr E.Access
           end <- getPosition
@@ -102,7 +102,7 @@ accessible start expr =
 
 list :: A.Position -> Parser E.Expr Src.Expr
 list start =
-  inContext E.List (word1 0x5B#Word8 {-[-} E.Start) $
+  inContext E.List (word1 0x5B {-[-} E.Start) $
     do  Space.chompAndCheckIndent E.ListSpace E.ListIndentOpen
         entryStart <- getPosition
         oneOf E.ListOpen
@@ -110,7 +110,7 @@ list start =
                 RangeSugar.checkListEntry E.ListRange entryStart entry      -- Ficcus (ITER-a): `[a .. b]`
                 Space.checkIndent end E.ListIndentEnd
                 chompListEnd start [entry]
-          , do  word1 0x5D#Word8 {-]-} E.ListOpen
+          , do  word1 0x5D {-]-} E.ListOpen
                 addEnd start (Src.List [])
           ]
 
@@ -118,14 +118,14 @@ list start =
 chompListEnd :: A.Position -> [Src.Expr] -> Parser E.List Src.Expr
 chompListEnd start entries =
   oneOf E.ListEnd
-    [ do  word1 0x2C#Word8 {-,-} E.ListEnd
+    [ do  word1 0x2C {-,-} E.ListEnd
           Space.chompAndCheckIndent E.ListSpace E.ListIndentExpr
           entryStart <- getPosition
           (entry, end) <- specialize E.ListExpr expression
           RangeSugar.checkListEntry E.ListRange entryStart entry
           Space.checkIndent end E.ListIndentEnd
           chompListEnd start (entry:entries)
-    , do  word1 0x5D#Word8 {-]-} E.ListEnd
+    , do  word1 0x5D {-]-} E.ListEnd
           addEnd start (Src.List (reverse entries))
     ]
 
@@ -136,7 +136,7 @@ chompListEnd start entries =
 
 tuple :: A.Position -> Parser E.Expr Src.Expr
 tuple start@(A.Position startCur) =
-  inContext E.Tuple (word1 0x28#Word8 {-(-} E.Start) $
+  inContext E.Tuple (word1 0x28 {-(-} E.Start) $
     do  before <- getPosition
         Space.chompAndCheckIndent E.TupleSpace E.TupleIndentExpr1
         after <- getPosition
@@ -153,7 +153,7 @@ tuple start@(A.Position startCur) =
                       then
                         oneOf E.TupleOperatorClose
                           [
-                            do  word1 0x29#Word8 {-)-} E.TupleOperatorClose
+                            do  word1 0x29 {-)-} E.TupleOperatorClose
                                 addEnd start (Src.Op op)
                           ,
                             do  (entry, end) <-
@@ -161,17 +161,17 @@ tuple start@(A.Position startCur) =
                                     do  negatedExpr@(A.At (A.Region _ e) _) <- term
                                         let end = A.Position e
                                         Space.chomp E.Space
-                                        let exprStart = A.Position (P.slide startCur 2#Word64)
+                                        let exprStart = A.Position (P.slide startCur 2)
                                         let expr = A.at exprStart end (Src.Negate negatedExpr)
                                         chompExprEnd exprStart (State [] expr [] end)
                                 Space.checkIndent end E.TupleIndentEnd
                                 chompTupleEnd start entry []
                           ]
                       else
-                        do  word1 0x29#Word8 {-)-} E.TupleOperatorClose
+                        do  word1 0x29 {-)-} E.TupleOperatorClose
                             addEnd start (Src.Op op)
               ,
-                do  word1 0x29#Word8 {-)-} E.TupleIndentExpr1
+                do  word1 0x29 {-)-} E.TupleIndentExpr1
                     addEnd start Src.Unit
               ,
                 do  (entry, end) <- specialize E.TupleExpr expression
@@ -183,12 +183,12 @@ tuple start@(A.Position startCur) =
 chompTupleEnd :: A.Position -> Src.Expr -> [Src.Expr] -> Parser E.Tuple Src.Expr
 chompTupleEnd start firstExpr revExprs =
   oneOf E.TupleEnd
-    [ do  word1 0x2C#Word8 {-,-} E.TupleEnd
+    [ do  word1 0x2C {-,-} E.TupleEnd
           Space.chompAndCheckIndent E.TupleSpace E.TupleIndentExprN
           (entry, end) <- specialize E.TupleExpr expression
           Space.checkIndent end E.TupleIndentEnd
           chompTupleEnd start firstExpr (entry : revExprs)
-    , do  word1 0x29#Word8 {-)-} E.TupleEnd
+    , do  word1 0x29 {-)-} E.TupleEnd
           case reverse revExprs of
             [] ->
               return firstExpr
@@ -204,20 +204,20 @@ chompTupleEnd start firstExpr revExprs =
 
 record :: A.Position -> Parser E.Expr Src.Expr
 record start =
-  inContext E.Record (word1 0x7B#Word8 {- { -} E.Start) $
+  inContext E.Record (word1 0x7B {- { -} E.Start) $
     do  Space.chompAndCheckIndent E.RecordSpace E.RecordIndentOpen
         oneOf E.RecordOpen
-          [ do  word1 0x7D#Word8 {-}-} E.RecordOpen
+          [ do  word1 0x7D {-}-} E.RecordOpen
                 addEnd start (Src.Record [])
           , do  starter <- addLocation (Var.lower N.fromAddr E.RecordField)
                 Space.chompAndCheckIndent E.RecordSpace E.RecordIndentEquals
                 oneOf E.RecordEquals
-                  [ do  word1 0x7C#Word8 {-|-} E.RecordEquals
+                  [ do  word1 0x7C {-|-} E.RecordEquals
                         Space.chompAndCheckIndent E.RecordSpace E.RecordIndentField
                         firstField <- chompField
                         fields <- chompFields [firstField]
                         addEnd start (Src.Update starter fields)
-                  , do  word1 0x3D#Word8 {-=-} E.RecordEquals
+                  , do  word1 0x3D {-=-} E.RecordEquals
                         Space.chompAndCheckIndent E.RecordSpace E.RecordIndentExpr
                         (value, end) <- specialize E.RecordExpr expression
                         Space.checkIndent end E.RecordIndentEnd
@@ -233,11 +233,11 @@ type Field = ( A.Located N.Name, Src.Expr )
 chompFields :: [Field] -> Parser E.Record [Field]
 chompFields fields =
   oneOf E.RecordEnd
-    [ do  word1 0x2C#Word8 {-,-} E.RecordEnd
+    [ do  word1 0x2C {-,-} E.RecordEnd
           Space.chompAndCheckIndent E.RecordSpace E.RecordIndentField
           f <- chompField
           chompFields (f : fields)
-    , do  word1 0x7D#Word8 {-}-} E.RecordEnd
+    , do  word1 0x7D {-}-} E.RecordEnd
           return (reverse fields)
     ]
 
@@ -246,7 +246,7 @@ chompField :: Parser E.Record Field
 chompField =
   do  key <- addLocation (Var.lower N.fromAddr E.RecordField)
       Space.chompAndCheckIndent E.RecordSpace E.RecordIndentEquals
-      word1 0x3D#Word8 {-=-} E.RecordEquals
+      word1 0x3D {-=-} E.RecordEquals
       Space.chompAndCheckIndent E.RecordSpace E.RecordIndentExpr
       (value, end) <- specialize E.RecordExpr expression
       Space.checkIndent end E.RecordIndentEnd
@@ -348,7 +348,7 @@ chompExprEnd start (State ops expr args end) =
 possiblyNegativeTerm :: A.Position -> Parser E.Expr Src.Expr
 possiblyNegativeTerm start =
   oneOf E.Start
-    [ do  word1 0x2D#Word8 {---} E.Start
+    [ do  word1 0x2D {---} E.Start
           expr <- term
           addEnd start (Src.Negate expr)
     , term
@@ -404,7 +404,7 @@ chompIfEnd start branches =
 
 function :: A.Position -> Space.Parser E.Expr Src.Expr
 function start =
-  inContext E.Func (word1 0x5C#Word8 {-\-} E.Start) $
+  inContext E.Func (word1 0x5C {-\-} E.Start) $
     do  Space.chompAndCheckIndent E.FuncSpace E.FuncIndentArg
         arg <- specialize E.FuncArg Pattern.term
         Space.chompAndCheckIndent E.FuncSpace E.FuncIndentArrow
@@ -421,7 +421,7 @@ chompArgs revArgs =
     [ do  arg <- specialize E.FuncArg Pattern.term
           Space.chompAndCheckIndent E.FuncSpace E.FuncIndentArrow
           chompArgs (arg:revArgs)
-    , do  word2 0x2D#Word8 0x3E#Word8 {-->-} E.FuncArrow
+    , do  word2 0x2D 0x3E {-->-} E.FuncArrow
           return revArgs
     ]
 
@@ -451,7 +451,7 @@ chompBranch :: Space.Parser E.Case (Src.Pattern, Src.Expr)
 chompBranch =
   do  (pattern, patternEnd) <- specialize E.CasePattern Pattern.expression
       Space.checkIndent patternEnd E.CaseIndentArrow
-      word2 0x2D#Word8 0x3E#Word8 {-->-} E.CaseArrow
+      word2 0x2D 0x3E {-->-} E.CaseArrow
       Space.chompAndCheckIndent E.CaseSpace E.CaseIndentBranch
       (branchExpr, end) <- specialize E.CaseBranch expression
       return ( (pattern, branchExpr), end )
@@ -525,7 +525,7 @@ definition =
         do  Space.chompAndCheckIndent E.DefSpace E.DefIndentEquals
             oneOf E.DefEquals
               [
-                do  word1 0x3A#Word8 {-:-} E.DefEquals
+                do  word1 0x3A {-:-} E.DefEquals
                     Space.chompAndCheckIndent E.DefSpace E.DefIndentType
                     (tipe, typeEnd) <- specialize E.DefType Type.expression
                     elm <- ElmStrict.strict               -- Ficus (fix/elm-strict): Elm's path in the Elm mode
@@ -545,7 +545,7 @@ chompDefArgsAndBody start name tipe revArgs =
     [ do  arg <- specialize E.DefArg Pattern.term
           Space.chompAndCheckIndent E.DefSpace E.DefIndentEquals
           chompDefArgsAndBody start name tipe (arg : revArgs)
-    , do  word1 0x3D#Word8 {-=-} E.DefEquals
+    , do  word1 0x3D {-=-} E.DefEquals
           Space.chompAndCheckIndent E.DefSpace E.DefIndentBody
           (body, end) <- specialize E.DefBody expression
           return
@@ -591,7 +591,7 @@ destructure =
   do  start <- getPosition
       pattern <- specialize E.DestructPattern Pattern.term
       Space.chompAndCheckIndent E.DestructSpace E.DestructIndentEquals
-      word1 0x3D#Word8 {-=-} E.DestructEquals
+      word1 0x3D {-=-} E.DestructEquals
       Space.chompAndCheckIndent E.DestructSpace E.DestructIndentBody
       (expr, end) <- specialize E.DestructBody expression
       return ( A.at start end (Src.Destruct pattern expr), end )

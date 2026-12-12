@@ -1,4 +1,3 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash #-}
 module Reporting.Annotation
   ( Located(..)
   , Position(..)
@@ -23,10 +22,9 @@ module Reporting.Annotation
 
 
 import Prelude hiding (traverse)
-import GHC.Exts (isTrue#)
-import GHC.Prim
-import GHC.Word (Word(..), Word64(..))
+import GHC.Word (Word64)
 
+import qualified Bytes.Cursor as C
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 
@@ -71,7 +69,7 @@ merge (At r1 _) (At r2 _) value =
 -- "editor coordinates" which start at (1,1)
 
 
-data Position = Position Word64#
+data Position = Position C.Cursor
 
 
 at :: Position -> Position -> a -> Located a
@@ -80,7 +78,7 @@ at (Position start) (Position end) a =
 
 
 {-# INLINE toRowCol #-}
-toRowCol :: Word64# -> (Int, Int)
+toRowCol :: C.Cursor -> (Int, Int)
 toRowCol pos =
   ( fromIntegral (toRow pos)
   , fromIntegral (toCol pos)
@@ -91,7 +89,7 @@ toRowCol pos =
 -- Anything that leaves the compiler for a human or a tool must go through this,
 -- not through toRowCol.
 {-# INLINE toEditorRowCol #-}
-toEditorRowCol :: Word64# -> (Int, Int)
+toEditorRowCol :: C.Cursor -> (Int, Int)
 toEditorRowCol pos =
   ( fromIntegral (toRow pos) + 1
   , fromIntegral (toCol pos) + 1
@@ -105,25 +103,22 @@ startLine (Region start _) =
 
 
 {-# INLINE toRow #-}
-toRow :: Word64# -> Word64
-toRow pos =
-  W64# (uncheckedShiftRL64# pos 32#)
+toRow :: C.Cursor -> Word64
+toRow =
+  C.toRow
 
 
 {-# INLINE toCol #-}
-toCol :: Word64# -> Word
-toCol pos =
-  W# (narrow32Word# (word64ToWord# pos))
+toCol :: C.Cursor -> Word
+toCol =
+  C.toCol
 
 
 instance Eq Position where
-  (==) (Position x) (Position y) = isTrue# (eqWord64# x y)
+  (==) (Position x) (Position y) = C.eqCursor x y
 
 instance Ord Position where
-  compare (Position x) (Position y)
-    | isTrue# (ltWord64# x y) = LT
-    | isTrue# (gtWord64# x y) = GT
-    | otherwise               = EQ
+  compare (Position x) (Position y) = C.compareCursor x y
 
 
 
@@ -132,7 +127,7 @@ instance Ord Position where
 
 
 data Region =
-  Region Word64# Word64#
+  Region C.Cursor C.Cursor
 
 
 {-# INLINE region #-}
@@ -153,32 +148,29 @@ mergeRegions (Region start _) (Region _ end) =
 
 zero :: Region
 zero =
-  Region 0#Word64 0#Word64
+  Region (C.fromWord64 0) (C.fromWord64 0)
 
 
 instance Eq Region where
   (==) (Region s e) (Region s' e') =
-    isTrue# (eqWord64# s s') &&
-    isTrue# (eqWord64# e e')
+    C.eqCursor s s' &&
+    C.eqCursor e e'
 
 
 instance Ord Region where
-  compare (Region s e) (Region s' e')
-    | isTrue# (ltWord64# s s') = LT
-    | isTrue# (gtWord64# s s') = GT
-    | isTrue# (ltWord64# e e') = LT
-    | isTrue# (gtWord64# e e') = GT
-    | otherwise                = EQ
+  compare (Region s e) (Region s' e') =
+    case C.compareCursor s s' of
+      EQ -> C.compareCursor e e'
+      order -> order
 
 
 dRegion :: D.Decoder Region
 dRegion =
-  do  (W64# s) <- D.u64
-      (W64# e) <- D.u64
-      pure $ Region s e
+  do  s <- D.u64
+      e <- D.u64
+      pure $ Region (C.fromWord64 s) (C.fromWord64 e)
 
 
 eRegion :: Region -> E.Builder
 eRegion (Region s e) =
-  E.u64# s <> E.u64# e
-
+  E.u64 (C.toWord64 s) <> E.u64 (C.toWord64 e)

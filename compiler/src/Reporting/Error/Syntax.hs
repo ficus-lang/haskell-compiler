@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, OverloadedStrings, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, OverloadedStrings, UnboxedTuples #-}
 module Reporting.Error.Syntax
   ( Error(..)
   , toReport
@@ -48,14 +48,13 @@ module Reporting.Error.Syntax
 
 import Prelude hiding (Char, String)
 import qualified Data.Char as Char
-import GHC.Prim
-import GHC.Word (Word32(..), Word64(..))
+import GHC.Word (Word64)
 import Numeric (showHex)
 
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
-import Parse.Primitives (Cursor, Indent, slide, isLineStart, distanceToIndent)
+import Parse.Primitives (Cursor, Indent, indentWord, slide, isLineStart, distanceToIndent)
 import Parse.Symbol (BadOperator(..))
 import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
@@ -389,9 +388,9 @@ data Pattern
   | PChar Char Cursor
   | PString String Cursor
   | PNumber Number Cursor
-  | PFloat Word64# Cursor
+  | PFloat {-# UNPACK #-} !Word64 Cursor
   | PAlias Cursor
-  | PWildcardNotVar N.Name Word64# Cursor
+  | PWildcardNotVar N.Name {-# UNPACK #-} !Word64 Cursor
   | PSpace Space Cursor
   --
   | PIndentStart Cursor
@@ -491,7 +490,7 @@ data Char
   = CharNotUtf8
   | CharEndless
   | CharEscape Escape
-  | CharNotString Word64#
+  | CharNotString {-# UNPACK #-} !Word64
 
 
 data String
@@ -503,10 +502,10 @@ data String
 
 data Escape
   = EscapeUnknown
-  | BadUnicodeFormat Word64#
-  | BadUnicodeCode Word64#
-  | BadUnicodeSurrogate Word64#
-  | BadUnicodeLength Word64# Int Integer
+  | BadUnicodeFormat {-# UNPACK #-} !Word64
+  | BadUnicodeCode {-# UNPACK #-} !Word64
+  | BadUnicodeSurrogate {-# UNPACK #-} !Word64
+  | BadUnicodeLength {-# UNPACK #-} !Word64 Int Integer
 
 
 data Number
@@ -1456,7 +1455,7 @@ toSpaceReport source space cur =
 
     EndlessMultiComment ->
       let
-        region = toWiderRegion cur 2#Word64
+        region = toWiderRegion cur 2
       in
       Report.Report "ENDLESS COMMENT" region [] $
         Code.toSnippet source region Nothing
@@ -1483,7 +1482,7 @@ toRegion cur =
   A.Region cur cur
 
 
-toWiderRegion :: Cursor -> Word64# -> A.Region
+toWiderRegion :: Cursor -> Word64 -> A.Region
 toWiderRegion cur extra =
   A.Region cur (slide cur extra)
 
@@ -1492,7 +1491,7 @@ toKeywordRegion :: Cursor -> [Char.Char] -> A.Region
 toKeywordRegion cur keyword =
     A.Region cur (slide cur len)
   where
-    !(W64# len) = fromIntegral (length keyword)
+    !len = fromIntegral (length keyword)
 
 
 toDeclarationsReport :: Code.Source -> Decl -> Report.Report
@@ -2438,7 +2437,7 @@ toDeclDefReport source name declDef startCur =
         Code.Operator "->" ->
           let
             surroundings = A.Region startCur cur
-            region = toWiderRegion cur 2#Word64
+            region = toWiderRegion cur 2
           in
           Report.Report "MISSING COLON?" region [] $
             Code.toSnippet source surroundings (Just region)
@@ -3019,7 +3018,7 @@ toStringReport source string cur =
 
     StringEndless_Multi ->
       let
-        region = toWiderRegion cur 3#Word64
+        region = toWiderRegion cur 3
       in
       Report.Report "ENDLESS STRING" region [] $
         Code.toSnippet source region Nothing
@@ -3057,7 +3056,7 @@ toEscapeReport source escape cur =
   case escape of
     EscapeUnknown ->
       let
-        region = toWiderRegion cur 2#Word64
+        region = toWiderRegion cur 2
       in
       Report.Report "UNKNOWN ESCAPE" region [] $
         Code.toSnippet source region Nothing
@@ -3315,7 +3314,7 @@ toOperatorReport source context operator cur =
 
     BadArrow ->
       let
-        region = toWiderRegion cur 2#Word64
+        region = toWiderRegion cur 2
       in
       Report.Report "UNEXPECTED ARROW" region [] $
         Code.toSnippet source region Nothing $
@@ -3655,7 +3654,7 @@ toLetDefReport source name def startCur =
         Code.Operator "->" ->
           let
             surroundings = A.Region startCur cur
-            region = toWiderRegion cur 2#Word64
+            region = toWiderRegion cur 2
           in
           Report.Report "MISSING COLON?" region [] $
             Code.toSnippet source surroundings (Just region)
@@ -3815,7 +3814,7 @@ toLetDefReport source name def startCur =
               "I got stuck while parsing the `" ++ N.toChars name ++ "` definition:"
           ,
             D.reflow $
-              "I just saw a type annotation indented " ++ show (W32# indent) ++ " spaces, so I was\
+              "I just saw a type annotation indented " ++ show (indentWord indent) ++ " spaces, so I was\
               \ expecting to see the corresponding definition next with the exact same amount\
               \ of indentation. It looks like this line needs "
               ++ show offset ++ " more " ++ (if offset == 1 then "space" else "spaces") ++ "?"
@@ -4034,7 +4033,7 @@ toCaseReport source context case_ startCur =
     CasePatternAlignment indent cur ->
       toUnfinishCaseReport source cur startCur $
         D.reflow $
-          "I suspect this is a pattern that is not indented far enough? (" ++ show (W32# indent) ++ " spaces)"
+          "I suspect this is a pattern that is not indented far enough? (" ++ show (indentWord indent) ++ " spaces)"
 
 
 toUnfinishCaseReport :: Code.Source -> Cursor -> Cursor -> D.Doc -> Report.Report
@@ -4248,7 +4247,7 @@ toIfReport source context if_ startCur =
         Code.Yes elseCur ->
           let
             surroundings = A.Region startCur elseCur
-            region = toWiderRegion elseCur 4#Word64
+            region = toWiderRegion elseCur 4
           in
           Report.Report "WEIRD ELSE BRANCH" region [] $
             Code.toSnippet source surroundings (Just region)

@@ -1,4 +1,3 @@
-{-# LANGUAGE MagicHash #-}
 -- Ficus (fix/elm-strict): the Elm mode of the parser. A `.elm` module of a project (not an overlay module) is read as Elm
 -- 0.19.3 reads it: every Ficus syntax extension (members and `derive` in a `where` block, constraint `where` blocks, `[a]`
 -- list types, negative literal patterns, underscores in and binary number literals, names with a leading underscore, dotted

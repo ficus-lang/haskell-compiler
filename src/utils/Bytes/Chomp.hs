@@ -1,5 +1,6 @@
 {-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash #-}
-module AST.Prim.Variable
+-- | Kernel (T5-A2; was AST.Prim.Variable): the characters of names, read from a buffer.
+module Bytes.Chomp
   ( chompUpper
   , chompLower
   , chompInner
@@ -11,8 +12,10 @@ import qualified Data.Char as Char
 import GHC.Base (Char(C#))
 import GHC.Exts (isTrue#)
 import GHC.Prim
+import GHC.Word (Word8(W8#))
 
 import qualified Bytes
+import Bytes.Cursor (Pos(..))
 import qualified Literals
 
 
@@ -20,17 +23,18 @@ import qualified Literals
 -- CHOMPERS
 
 
+-- the position after the character at the position, if the character is of the kind; else the position
 {-# INLINE chompUpper #-}
 {-# INLINE chompLower #-}
 {-# INLINE chompInner #-}
 
-chompUpper :: Addr# -> Addr# -> Word8# -> Addr#
-chompLower :: Addr# -> Addr# -> Word8# -> Addr#
-chompInner :: Addr# -> Addr# -> Word8# -> Addr#
+chompUpper :: Pos -> Pos -> Word8 -> Pos
+chompLower :: Pos -> Pos -> Word8 -> Pos
+chompInner :: Pos -> Pos -> Word8 -> Pos
 
-chompUpper = chomp isUpper Char.isUpper
-chompLower = chomp isLower Char.isLower
-chompInner = chomp isInner Char.isAlpha
+chompUpper (Pos pos) (Pos end) (W8# w) = Pos (chomp isUpper Char.isUpper pos end w)
+chompLower (Pos pos) (Pos end) (W8# w) = Pos (chomp isLower Char.isLower pos end w)
+chompInner (Pos pos) (Pos end) (W8# w) = Pos (chomp isInner Char.isAlpha pos end w)
 
 
 

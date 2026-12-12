@@ -1,5 +1,5 @@
 {-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, UnboxedTuples,
-UnliftedDatatypes
+UnliftedDatatypes, UnliftedNewtypes
 #-}
 module Parse.Primitives
   ( fromByteString
@@ -8,10 +8,23 @@ module Parse.Primitives
   , cok, eok, cerr, eerr
   , State(..)
   , Indent
+  , indentWord
+  , Anchor
+  , touch
+  , sliceBytes
+  --
+  , Pos
+  , plus
+  , minus
+  , byteAt
   --
   , Cursor
   , slide
+  , back
   , newline
+  , toWord64
+  , fromWord64
+  , toCol
   , isLineStart
   , isAligned
   , isIndented
@@ -29,6 +42,8 @@ module Parse.Primitives
   , eqIndex, neIndex
   --
   , skipUtf8
+  --
+  , k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12
   )
   where
 
@@ -40,9 +55,11 @@ import GHC.Exts (isTrue#)
 import GHC.ForeignPtr (ForeignPtr(..), ForeignPtrContents)
 import GHC.Int (Int(..))
 import GHC.Prim
-import GHC.Word (Word32(..))
+import GHC.Word (Word8(W8#), Word32(..))
 
 import qualified Bytes
+import Bytes.Chomp (chompInner)
+import Bytes.Cursor
 import qualified Literals
 
 import qualified Reporting.Annotation as A
@@ -94,57 +111,65 @@ eerr cur toError =
 type State :: UnliftedType
 data State =
   State
-    { _pos :: Addr#
-    , _end :: Addr#
+    { _pos :: Pos
+    , _end :: Pos
     , _indent :: Indent
     , _cursor :: Cursor
     }
 
 
-type Indent = Word32#
+newtype Indent = Indent Word32#
+
+
+{-# INLINE indentWord #-}
+indentWord :: Indent -> Word32
+indentWord (Indent indent) =
+  W32# indent
+
+
+-- what keeps the buffer of the positions alive
+type Anchor = ForeignPtrContents
+
+
+-- | the value, the buffer of the anchor being alive until here
+{-# INLINE touch #-}
+touch :: Anchor -> a -> IO a
+touch =
+  Bytes.touch
+
+
+{-# INLINE sliceBytes #-}
+sliceBytes :: Anchor -> Pos -> Pos -> B.ByteString
+sliceBytes fpc pos@(Pos addr) end =
+  B.BS (ForeignPtr addr fpc) (minus end pos)
 
 
 
 -- CURSOR
-
-
-type Cursor = Word64#
-
-
-{-# INLINE slide #-}
-slide :: Cursor -> Word64# -> Cursor
-slide cur off =
-  plusWord64# cur off
-
-
-{-# INLINE newline #-}
-newline :: Cursor -> Cursor
-newline cur =
-  and64#
-    (plusWord64# cur 0x100000000#Word64)
-    0xFFFFFFFF00000000#Word64
+--
+-- Bytes.Cursor has the type; what needs an indent is here.
 
 
 {-# INLINE isLineStart #-}
 isLineStart :: Cursor -> Bool
-isLineStart cur =
+isLineStart (Cursor cur) =
   isTrue# (eqWord# 0## (narrow32Word# (word64ToWord# cur)))
 
 
 {-# INLINE isAligned #-}
 isAligned :: Indent -> Cursor -> Bool
-isAligned indent cur =
+isAligned (Indent indent) (Cursor cur) =
   isTrue# (eqWord32# (wordToWord32# (word64ToWord# cur)) indent)
 
 
 {-# INLINE isIndented #-}
 isIndented :: Indent -> Cursor -> Bool
-isIndented indent cur =
+isIndented (Indent indent) (Cursor cur) =
   isTrue# (gtWord32# (wordToWord32# (word64ToWord# cur)) indent)
 
 
 distanceToIndent :: Indent -> Cursor -> Word32
-distanceToIndent indent cur =
+distanceToIndent (Indent indent) (Cursor cur) =
   W32# (subWord32# indent (wordToWord32# (word64ToWord# cur)))
 
 
@@ -286,7 +311,7 @@ fromByteString (Parser parser) toBadEnd (B.BS (ForeignPtr pos fpc) (I# len)) =
   do  !result <- finish toBadEnd =<< parser fpc state
       Bytes.touch fpc result
   where
-    state = State pos (plusAddr# pos len) 0#Word32 0#Word64
+    state = State (Pos pos) (Pos (plusAddr# pos len)) (Indent 0#Word32) (Cursor 0#Word64)
 
 
 {-# INLINE finish #-}
@@ -318,8 +343,8 @@ toErr cur toError =
 data Snippet =
   Snippet
     { _s_fpc :: ForeignPtrContents
-    , _s_pos :: Addr#
-    , _s_end :: Addr#
+    , _s_pos :: Pos
+    , _s_end :: Pos
     , _s_cur :: Cursor
     }
 
@@ -329,7 +354,7 @@ fromSnippet (Parser parser) toBadEnd (Snippet fpc pos end cur) =
   do  !result <- finish toBadEnd =<< parser fpc state
       Bytes.touch fpc result
   where
-    state = State pos end 0#Word32 cur
+    state = State pos end (Indent 0#Word32) cur
 
 
 
@@ -383,9 +408,9 @@ withIndent (Parser parser) =
 
 
 withBacksetIndent :: Word32 -> Parser x a -> Parser x a
-withBacksetIndent (W32# backset) (Parser parser) =
+withBacksetIndent backset (Parser parser) =
   Parser $ \fpc (State pos end oldIndent cur) ->
-    do  result <- parser fpc (State pos end (subWord32# (toIndent cur) backset) cur)
+    do  result <- parser fpc (State pos end (backsetIndent (toIndent cur) backset) cur)
         restoreIndent oldIndent result
 
 
@@ -399,8 +424,14 @@ restoreIndent indent result =
 
 
 toIndent :: Cursor -> Indent
-toIndent cur =
-  wordToWord32# (word64ToWord# cur)
+toIndent (Cursor cur) =
+  Indent (wordToWord32# (word64ToWord# cur))
+
+
+{-# INLINE backsetIndent #-}
+backsetIndent :: Indent -> Word32 -> Indent
+backsetIndent (Indent indent) (W32# backset) =
+  Indent (subWord32# indent backset)
 
 
 
@@ -447,73 +478,55 @@ specialize addContext (Parser parser) =
 -- SYMBOLS
 
 
-word1 :: Word8# -> (Cursor -> x) -> Parser x ()
-word1 word toError =
+{-# INLINE word1 #-}
+word1 :: Word8 -> (Cursor -> x) -> Parser x ()
+word1 (W8# word) toError =
+  word1# word toError
+
+
+word1# :: Word8# -> (Cursor -> x) -> Parser x ()
+word1# word toError =
   Parser $ \_ (State pos end indent cur) ->
-    if ltAddr pos end && eqIndex pos 0# word then
-      let !newState = State (plusAddr# pos 1#) end indent (slide cur 1#Word64) in
+    if ltAddr pos end && eqIndex pos 0 (W8# word) then
+      let !newState = State (plus pos 1) end indent (slide cur 1) in
       cok () newState
     else
       eerr cur toError
 
 
-word2 :: Word8# -> Word8# -> (Cursor -> x) -> Parser x ()
-word2 w1 w2 toError =
+{-# INLINE word2 #-}
+word2 :: Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+word2 (W8# w1) (W8# w2) toError =
+  word2# w1 w2 toError
+
+
+word2# :: Word8# -> Word8# -> (Cursor -> x) -> Parser x ()
+word2# w1 w2 toError =
   Parser $ \_ (State pos end indent cur) ->
-    if ltAddrOff pos 1# end && eqIndex pos 0# w1 && eqIndex pos 1# w2 then
-      let !newState = State (plusAddr# pos 2#) end indent (slide cur 2#Word64) in
+    if ltAddrOff pos 1 end && eqIndex pos 0 (W8# w1) && eqIndex pos 1 (W8# w2) then
+      let !newState = State (plus pos 2) end indent (slide cur 2) in
       cok () newState
     else
       eerr cur toError
-
-
-
--- LOW-LEVEL CHECKS
-
-
-{-# INLINE eqAddr #-}
-{-# INLINE ltAddr #-}
-{-# INLINE leAddr #-}
-{-# INLINE notLtAddr #-}
-
-eqAddr :: Addr# -> Addr# -> Bool
-ltAddr :: Addr# -> Addr# -> Bool
-leAddr :: Addr# -> Addr# -> Bool
-notLtAddr :: Addr# -> Addr# -> Bool
-
-eqAddr pos end = isTrue# (eqAddr# pos end)
-ltAddr pos end = isTrue# (ltAddr# pos end)
-leAddr pos end = isTrue# (leAddr# pos end)
-notLtAddr pos end = isTrue# (geAddr# pos end)
-
-
-{-# INLINE ltAddrOff #-}
-ltAddrOff :: Addr# -> Int# -> Addr# -> Bool
-ltAddrOff pos off end =
-  isTrue# (ltAddr# (plusAddr# pos off) end)
-
-
-{-# INLINE eqIndex #-}
-{-# INLINE neIndex #-}
-
-eqIndex :: Addr# -> Int# -> Word8# -> Bool
-neIndex :: Addr# -> Int# -> Word8# -> Bool
-
-eqIndex p o w = isTrue# (eqWord8# (indexWord8OffAddr# p o) w)
-neIndex p o w = isTrue# (neWord8# (indexWord8OffAddr# p o) w)
 
 
 
 -- SKIP UTF8
 
 
-skipUtf8 :: Addr# -> Addr# -> Word8# -> Addr#
-skipUtf8 pos end w
+{-# INLINE skipUtf8 #-}
+skipUtf8 :: Pos -> Pos -> Word8 -> Pos
+skipUtf8 (Pos pos) (Pos end) (W8# w) =
+  Pos (skipUtf8# pos end w)
+
+
+skipUtf8# :: Addr# -> Addr# -> Word8# -> Addr#
+skipUtf8# pos end w
   | isTrue# (eqWord8# w 0x00#Word8) = pos
   | isTrue# (ltWord8# w 0x80#Word8) = plusAddr# pos 1#
-  | isTrue# (ltWord8# w 0xE0#Word8) = let !pos2 = plusAddr# pos 2# in if leAddr pos2 end && isTrue# (eqWord8# 0#Word8                                       (stepOff t# pos 1# (step t# w 0#Word8)))   then pos2 else pos
-  | isTrue# (ltWord8# w 0xF0#Word8) = let !pos3 = plusAddr# pos 3# in if leAddr pos3 end && isTrue# (eqWord8# 0#Word8                    (stepOff t# pos 2# (stepOff t# pos 1# (step t# w 0#Word8))))  then pos3 else pos
-  | otherwise                       = let !pos4 = plusAddr# pos 4# in if leAddr pos4 end && isTrue# (eqWord8# 0#Word8 (stepOff t# pos 3# (stepOff t# pos 2# (stepOff t# pos 1# (step t# w 0#Word8))))) then pos4 else pos
+  | isTrue# (ltWord8# w 0xE0#Word8) = let !pos2 = plusAddr# pos 2# in if leAddr (Pos pos2) (Pos end) && isTrue# (eqWord8# 0#Word8                                       (stepOff t# pos 1# (step t# w 0#Word8)))   then pos2 else pos
+  | isTrue# (ltWord8# w 0xF0#Word8) = let !pos3 = plusAddr# pos 3# in if leAddr (Pos pos3) (Pos end) && isTrue# (eqWord8# 0#Word8                    (stepOff t# pos 2# (stepOff t# pos 1# (step t# w 0#Word8))))  then pos3 else pos
+  | otherwise                       = let !pos4 = plusAddr# pos 4# in if leAddr (Pos pos4) (Pos end) && isTrue# (eqWord8# 0#Word8 (stepOff t# pos 3# (stepOff t# pos 2# (stepOff t# pos 1# (step t# w 0#Word8))))) then pos4 else pos
   where
     !(Literals.FSM t#) = Bytes.utf8_fsm
 
@@ -527,3 +540,238 @@ stepOff :: Addr# -> Addr# -> Int# -> Word8# -> Word8#
 stepOff table pos off state =
   step table (indexWord8OffAddr# pos off) state
 
+
+
+-- KEYWORDS
+--
+-- The parsers of Parse.Keyword_TH.
+--
+-- PERF consider reading Word16/Word32/Word64 to go a bit faster.
+
+
+{-# INLINE k2 #-}
+k2 :: Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k2 w1 w2 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos2 = plus pos 2 in
+    if leAddr pos2 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && isNotDirtyEnd pos2 end
+    then
+      let !s = State pos2 end indent (slide cur 2) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k3 #-}
+k3 :: Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k3 w1 w2 w3 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos3 = plus pos 3 in
+    if leAddr pos3 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && isNotDirtyEnd pos3 end
+    then
+      let !s = State pos3 end indent (slide cur 3) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k4 #-}
+k4 :: Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k4 w1 w2 w3 w4 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos4 = plus pos 4 in
+    if leAddr pos4 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && eqIndex pos 3 w4
+      && isNotDirtyEnd pos4 end
+    then
+      let !s = State pos4 end indent (slide cur 4) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k5 #-}
+k5 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k5 w1 w2 w3 w4 w5 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos5 = plus pos 5 in
+    if leAddr pos5 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && eqIndex pos 3 w4
+      && eqIndex pos 4 w5
+      && isNotDirtyEnd pos5 end
+    then
+      let !s = State pos5 end indent (slide cur 5) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k6 #-}
+k6 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k6 w1 w2 w3 w4 w5 w6 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos6 = plus pos 6 in
+    if leAddr pos6 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && eqIndex pos 3 w4
+      && eqIndex pos 4 w5
+      && eqIndex pos 5 w6
+      && isNotDirtyEnd pos6 end
+    then
+      let !s = State pos6 end indent (slide cur 6) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k7 #-}
+k7 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k7 w1 w2 w3 w4 w5 w6 w7 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos7 = plus pos 7 in
+    if leAddr pos7 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && eqIndex pos 3 w4
+      && eqIndex pos 4 w5
+      && eqIndex pos 5 w6
+      && eqIndex pos 6 w7
+      && isNotDirtyEnd pos7 end
+    then
+      let !s = State pos7 end indent (slide cur 7) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k8 #-}
+k8 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k8 w1 w2 w3 w4 w5 w6 w7 w8 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos8 = plus pos 8 in
+    if leAddr pos8 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && eqIndex pos 3 w4
+      && eqIndex pos 4 w5
+      && eqIndex pos 5 w6
+      && eqIndex pos 6 w7
+      && eqIndex pos 7 w8
+      && isNotDirtyEnd pos8 end
+    then
+      let !s = State pos8 end indent (slide cur 8) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k9 #-}
+k9 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k9 w1 w2 w3 w4 w5 w6 w7 w8 w9 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos9 = plus pos 9 in
+    if leAddr pos9 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && eqIndex pos 3 w4
+      && eqIndex pos 4 w5
+      && eqIndex pos 5 w6
+      && eqIndex pos 6 w7
+      && eqIndex pos 7 w8
+      && eqIndex pos 8 w9
+      && isNotDirtyEnd pos9 end
+    then
+      let !s = State pos9 end indent (slide cur 9) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k10 #-}
+k10 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k10 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos10 = plus pos 10 in
+    if leAddr pos10 end
+      && eqIndex pos 0 w1
+      && eqIndex pos 1 w2
+      && eqIndex pos 2 w3
+      && eqIndex pos 3 w4
+      && eqIndex pos 4 w5
+      && eqIndex pos 5 w6
+      && eqIndex pos 6 w7
+      && eqIndex pos 7 w8
+      && eqIndex pos 8 w9
+      && eqIndex pos 9 w10
+      && isNotDirtyEnd pos10 end
+    then
+      let !s = State pos10 end indent (slide cur 10) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k11 #-}
+k11 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k11 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos11 = plus pos 11 in
+    if leAddr pos11 end
+      && eqIndex pos  0 w1
+      && eqIndex pos  1 w2
+      && eqIndex pos  2 w3
+      && eqIndex pos  3 w4
+      && eqIndex pos  4 w5
+      && eqIndex pos  5 w6
+      && eqIndex pos  6 w7
+      && eqIndex pos  7 w8
+      && eqIndex pos  8 w9
+      && eqIndex pos  9 w10
+      && eqIndex pos 10 w11
+      && isNotDirtyEnd pos11 end
+    then
+      let !s = State pos11 end indent (slide cur 11) in cok () s
+    else
+      eerr cur toError
+
+
+{-# INLINE k12 #-}
+k12 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
+k12 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 toError =
+  Parser $ \_ (State pos end indent cur) ->
+    let !pos12 = plus pos 12 in
+    if leAddr pos12 end
+      && eqIndex pos  0 w1
+      && eqIndex pos  1 w2
+      && eqIndex pos  2 w3
+      && eqIndex pos  3 w4
+      && eqIndex pos  4 w5
+      && eqIndex pos  5 w6
+      && eqIndex pos  6 w7
+      && eqIndex pos  7 w8
+      && eqIndex pos  8 w9
+      && eqIndex pos  9 w10
+      && eqIndex pos 10 w11
+      && eqIndex pos 11 w12
+      && isNotDirtyEnd pos12 end
+    then
+      let !s = State pos12 end indent (slide cur 12) in cok () s
+    else
+      eerr cur toError
+
+
+
+isNotDirtyEnd :: Pos -> Pos -> Bool
+isNotDirtyEnd pos end =
+  eqAddr pos end
+  ||
+  eqAddr pos (chompInner pos end (byteAt pos 0))

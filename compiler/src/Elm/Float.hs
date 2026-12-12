@@ -1,4 +1,4 @@
-{-# LANGUAGE EmptyDataDecls, FlexibleInstances, MagicHash #-}
+{-# LANGUAGE EmptyDataDecls, FlexibleInstances #-}
 module Elm.Float
   ( Float
   , fromAddr
@@ -13,8 +13,8 @@ module Elm.Float
 import Prelude hiding (Float)
 import qualified Data.ByteString.Builder as B
 import qualified Data.Utf8 as Utf8
-import GHC.Prim
 
+import Bytes.Cursor (Pos)
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 
@@ -34,7 +34,7 @@ data ELM_FLOAT
 -- HELPERS
 
 
-fromAddr :: Addr# -> Addr# -> IO Float
+fromAddr :: Pos -> Pos -> IO Float
 fromAddr =
   Utf8.fromAddr
 

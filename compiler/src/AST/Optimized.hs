@@ -1,4 +1,3 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash #-}
 module AST.Optimized
   ( Def(..)
   , Expr(..)
@@ -264,34 +263,34 @@ dGlobal =
 eExpr :: Expr -> E.Builder
 eExpr expr =
   case expr of
-    Bool b           -> E.u8#  0#Word8 <> E.bool b
-    Chr c            -> E.u8#  1#Word8 <> E.char c
-    Str s            -> E.u8#  2#Word8 <> ES.encode s
-    Int i            -> E.u8#  3#Word8 <> E.int i
-    Float f          -> E.u8#  4#Word8 <> EF.encode f
-    VarLocal x       -> E.u8#  5#Word8 <> N.encode x
-    VarGlobal g      -> E.u8#  6#Word8 <> eGlobal g
-    VarEnum g i      -> E.u8#  7#Word8 <> eGlobal g <> Index.eZeroBased i
-    VarBox g         -> E.u8#  8#Word8 <> eGlobal g
-    VarCycle h n     -> E.u8#  9#Word8 <> ModuleName.eCanonical h <> N.encode n
-    VarDebug n h r m -> E.u8# 10#Word8 <> N.encode n <> ModuleName.eCanonical h <> A.eRegion r <> E.maybe N.encode m
-    VarKernel h n    -> E.u8# 11#Word8 <> Module.eKernel h <> N.encode n
-    List es          -> E.u8# 12#Word8 <> E.list32 eExpr es
-    Function xs b    -> E.u8# 13#Word8 <> E.list32 N.encode xs <> eExpr b
-    Call f xs        -> E.u8# 14#Word8 <> eExpr f <> E.list32 eExpr xs
-    TailCall f xs    -> E.u8# 15#Word8 <> N.encode f <> E.list32 (\(x,e) -> N.encode x <> eExpr e) xs
-    If bs f          -> E.u8# 16#Word8 <> E.list32 (\(c,b) -> eExpr c <> eExpr b) bs <> eExpr f
-    Let d e          -> E.u8# 17#Word8 <> eDef d <> eExpr e
-    Destruct d e     -> E.u8# 18#Word8 <> eDestructor d <> eExpr e
-    Case a b c d     -> E.u8# 19#Word8 <> N.encode a <> N.encode b <> eDecider eChoice c <> E.list32 (\(i,e) -> E.int i <> eExpr e) d
-    Accessor f       -> E.u8# 20#Word8 <> N.encode f
-    Access e f       -> E.u8# 21#Word8 <> eExpr e <> N.encode f
-    Update e fs      -> E.u8# 22#Word8 <> eExpr e <> E.dict32 N.encode eExpr fs
-    Record fs        -> E.u8# 23#Word8 <> E.dict32 N.encode eExpr fs
-    Unit             -> E.u8# 24#Word8
-    Pair   a b       -> E.u8# 25#Word8 <> eExpr a <> eExpr b
-    Triple a b c     -> E.u8# 26#Word8 <> eExpr a <> eExpr b <> eExpr c
-    Shader s a u     -> E.u8# 27#Word8 <> Shader.eSource s <> E.set32 N.encode a <> E.set32 N.encode u
+    Bool b           -> E.u8   0 <> E.bool b
+    Chr c            -> E.u8   1 <> E.char c
+    Str s            -> E.u8   2 <> ES.encode s
+    Int i            -> E.u8   3 <> E.int i
+    Float f          -> E.u8   4 <> EF.encode f
+    VarLocal x       -> E.u8   5 <> N.encode x
+    VarGlobal g      -> E.u8   6 <> eGlobal g
+    VarEnum g i      -> E.u8   7 <> eGlobal g <> Index.eZeroBased i
+    VarBox g         -> E.u8   8 <> eGlobal g
+    VarCycle h n     -> E.u8   9 <> ModuleName.eCanonical h <> N.encode n
+    VarDebug n h r m -> E.u8  10 <> N.encode n <> ModuleName.eCanonical h <> A.eRegion r <> E.maybe N.encode m
+    VarKernel h n    -> E.u8  11 <> Module.eKernel h <> N.encode n
+    List es          -> E.u8  12 <> E.list32 eExpr es
+    Function xs b    -> E.u8  13 <> E.list32 N.encode xs <> eExpr b
+    Call f xs        -> E.u8  14 <> eExpr f <> E.list32 eExpr xs
+    TailCall f xs    -> E.u8  15 <> N.encode f <> E.list32 (\(x,e) -> N.encode x <> eExpr e) xs
+    If bs f          -> E.u8  16 <> E.list32 (\(c,b) -> eExpr c <> eExpr b) bs <> eExpr f
+    Let d e          -> E.u8  17 <> eDef d <> eExpr e
+    Destruct d e     -> E.u8  18 <> eDestructor d <> eExpr e
+    Case a b c d     -> E.u8  19 <> N.encode a <> N.encode b <> eDecider eChoice c <> E.list32 (\(i,e) -> E.int i <> eExpr e) d
+    Accessor f       -> E.u8  20 <> N.encode f
+    Access e f       -> E.u8  21 <> eExpr e <> N.encode f
+    Update e fs      -> E.u8  22 <> eExpr e <> E.dict32 N.encode eExpr fs
+    Record fs        -> E.u8  23 <> E.dict32 N.encode eExpr fs
+    Unit             -> E.u8  24
+    Pair   a b       -> E.u8  25 <> eExpr a <> eExpr b
+    Triple a b c     -> E.u8  26 <> eExpr a <> eExpr b <> eExpr c
+    Shader s a u     -> E.u8  27 <> Shader.eSource s <> E.set32 N.encode a <> E.set32 N.encode u
 
 
 dExpr :: D.Decoder Expr
@@ -332,8 +331,8 @@ dExpr =
 eDef :: Def -> E.Builder
 eDef def =
   case def of
-    Def     n    e -> E.u8# 0#Word8 <> N.encode n <> eExpr e
-    TailDef n xs e -> E.u8# 1#Word8 <> N.encode n <> E.list32 N.encode xs <> eExpr e
+    Def     n    e -> E.u8  0 <> N.encode n <> eExpr e
+    TailDef n xs e -> E.u8  1 <> N.encode n <> E.list32 N.encode xs <> eExpr e
 
 
 dDef :: D.Decoder Def
@@ -359,10 +358,10 @@ dDestructor =
 ePath :: Path -> E.Builder
 ePath path =
   case path of
-    Index i p -> E.u8# 0#Word8 <> Index.eZeroBased i <> ePath p
-    Field f p -> E.u8# 1#Word8 <> N.encode f <> ePath p
-    Unbox p   -> E.u8# 2#Word8 <> ePath p
-    Root n    -> E.u8# 3#Word8 <> N.encode n
+    Index i p -> E.u8  0 <> Index.eZeroBased i <> ePath p
+    Field f p -> E.u8  1 <> N.encode f <> ePath p
+    Unbox p   -> E.u8  2 <> ePath p
+    Root n    -> E.u8  3 <> N.encode n
 
 
 dPath :: D.Decoder Path
@@ -382,9 +381,9 @@ eDecider enc =
   where
     go decider =
       case decider of
-        Leaf   a     -> E.u8# 0#Word8 <> enc a
-        Chain  c s f -> E.u8# 1#Word8 <> E.list32 (\(p,t) -> DT.ePath p <> DT.eTest t) c <> go s <> go f
-        FanOut p b f -> E.u8# 2#Word8 <> DT.ePath p <> E.list32 (\(t,d) -> DT.eTest t <> go d) b <> go f
+        Leaf   a     -> E.u8  0 <> enc a
+        Chain  c s f -> E.u8  1 <> E.list32 (\(p,t) -> DT.ePath p <> DT.eTest t) c <> go s <> go f
+        FanOut p b f -> E.u8  2 <> DT.ePath p <> E.list32 (\(t,d) -> DT.eTest t <> go d) b <> go f
 
 
 dDecider :: D.Decoder a -> D.Decoder (Decider a)
@@ -403,8 +402,8 @@ dDecider dec =
 eChoice :: Choice -> E.Builder
 eChoice choice =
   case choice of
-    Inline e -> E.u8# 0#Word8 <> eExpr e
-    Jump   i -> E.u8# 1#Word8 <> E.int i
+    Inline e -> E.u8  0 <> eExpr e
+    Jump   i -> E.u8  1 <> E.int i
 
 
 dChoice :: D.Decoder Choice
@@ -443,8 +442,8 @@ dLocalGraph =
 eMain :: Main -> E.Builder
 eMain main =
   case main of
-    Static      -> E.u8# 0#Word8
-    Dynamic t e -> E.u8# 1#Word8 <> I.eType t <> eExpr e
+    Static      -> E.u8  0
+    Dynamic t e -> E.u8  1 <> I.eType t <> eExpr e
 
 
 dMain :: D.Decoder Main
@@ -459,17 +458,17 @@ dMain =
 eNode :: Node -> E.Builder
 eNode node =
     case node of
-      Define e d            -> E.u8#  0#Word8 <> eExpr e <> E.set32 eGlobal d
-      DefineTailFunc xs e d -> E.u8#  1#Word8 <> E.list32 N.encode xs <> eExpr e <> E.set32 eGlobal d
-      Ctor i a              -> E.u8#  2#Word8 <> Index.eZeroBased i <> E.int a
-      Enum i                -> E.u8#  3#Word8 <> Index.eZeroBased i
-      Box                   -> E.u8#  4#Word8
-      Link g                -> E.u8#  5#Word8 <> eGlobal g
-      Cycle n v f d         -> E.u8#  6#Word8 <> E.list32 N.encode n <> E.list32 (\(x,e) -> N.encode x <> eExpr e) v <> E.list32 eDef f <> E.set32 eGlobal d
-      Manager t             -> E.u8#  7#Word8 <> eEffectsType t
-      Kernel cs d           -> E.u8#  8#Word8 <> E.list32 K.eChunk cs <> E.set32 eGlobal d
-      PortIncoming e d      -> E.u8#  9#Word8 <> eExpr e <> E.set32 eGlobal d
-      PortOutgoing e d      -> E.u8# 10#Word8 <> eExpr e <> E.set32 eGlobal d
+      Define e d            -> E.u8   0 <> eExpr e <> E.set32 eGlobal d
+      DefineTailFunc xs e d -> E.u8   1 <> E.list32 N.encode xs <> eExpr e <> E.set32 eGlobal d
+      Ctor i a              -> E.u8   2 <> Index.eZeroBased i <> E.int a
+      Enum i                -> E.u8   3 <> Index.eZeroBased i
+      Box                   -> E.u8   4
+      Link g                -> E.u8   5 <> eGlobal g
+      Cycle n v f d         -> E.u8   6 <> E.list32 N.encode n <> E.list32 (\(x,e) -> N.encode x <> eExpr e) v <> E.list32 eDef f <> E.set32 eGlobal d
+      Manager t             -> E.u8   7 <> eEffectsType t
+      Kernel cs d           -> E.u8   8 <> E.list32 K.eChunk cs <> E.set32 eGlobal d
+      PortIncoming e d      -> E.u8   9 <> eExpr e <> E.set32 eGlobal d
+      PortOutgoing e d      -> E.u8  10 <> eExpr e <> E.set32 eGlobal d
 
 
 dNode :: D.Decoder Node
@@ -493,9 +492,9 @@ dNode =
 eEffectsType :: EffectsType -> E.Builder
 eEffectsType effectsType =
   case effectsType of
-    Cmd -> E.u8# 0#Word8
-    Sub -> E.u8# 1#Word8
-    Fx  -> E.u8# 2#Word8
+    Cmd -> E.u8  0
+    Sub -> E.u8  1
+    Fx  -> E.u8  2
 
 
 dEffectsType :: D.Decoder EffectsType

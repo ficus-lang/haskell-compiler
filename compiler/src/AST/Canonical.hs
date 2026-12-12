@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash, OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings #-}
 module AST.Canonical
   ( Expr, Expr_(..)
   , CaseBranch(..)
@@ -327,9 +327,9 @@ data Manager
 eCtorOpts :: CtorOpts -> E.Builder
 eCtorOpts opts =
   case opts of
-    Normal -> E.u8# 0#Word8
-    Enum   -> E.u8# 1#Word8
-    Unbox  -> E.u8# 2#Word8
+    Normal -> E.u8  0
+    Enum   -> E.u8  1
+    Unbox  -> E.u8  2
 
 
 dCtorOpts :: D.Decoder CtorOpts

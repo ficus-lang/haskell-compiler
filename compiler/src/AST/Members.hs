@@ -21,7 +21,6 @@ module AST.Members
   where
 
 
-import qualified Data.List as List
 
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
@@ -29,6 +28,7 @@ import qualified AST.Prim.TypeName as T
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified String as S
+import Data.List.Utils (breakOn)
 
 
 
@@ -53,19 +53,9 @@ split name =
 
 splitChars :: String -> Maybe (String, N.Name)
 splitChars chars =
-  case breakOn chars of
+  case breakOn separator chars of
     Just (tipe, member) -> Just (tipe, fromChars member)
     Nothing             -> Nothing
-
-
-breakOn :: String -> Maybe (String, String)
-breakOn chars =
-  go [] chars
-  where
-    go _ [] = Nothing
-    go acc rest@(c:cs)
-      | separator `List.isPrefixOf` rest = Just (reverse acc, drop (length separator) rest)
-      | otherwise                        = go (c:acc) cs
 
 
 isMember :: N.Name -> Bool

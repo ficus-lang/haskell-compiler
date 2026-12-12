@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash, MultiWayIf, OverloadedStrings, QuasiQuotes #-}
+{-# LANGUAGE MultiWayIf, OverloadedStrings, QuasiQuotes #-}
 module Elm.Outline
   ( Outline(..)
   , AppOutline(..)
@@ -21,8 +21,6 @@ import Control.Monad (filterM)
 import qualified Data.Map as Map
 import qualified Data.NonEmptyList as NE
 import qualified Data.OneOrMore as OneOrMore
-import GHC.Exts (isTrue#)
-import GHC.Prim
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 
@@ -310,7 +308,7 @@ nameDecoder =
 summaryDecoder :: Decoder Json.String
 summaryDecoder =
   JD.customString
-    (boundParser 80# Exit.OP_BadSummaryTooLong)
+    (boundParser 80 Exit.OP_BadSummaryTooLong)
     (\_ -> Exit.OP_BadSummaryTooLong)
 
 
@@ -361,7 +359,7 @@ moduleDecoder =
 headerKeyDecoder :: JD.KeyDecoder Exit.OutlineProblem Json.String
 headerKeyDecoder =
   JD.KeyDecoder
-    (boundParser 20# Exit.OP_BadModuleHeaderTooLong)
+    (boundParser 20 Exit.OP_BadModuleHeaderTooLong)
     (\_ -> Exit.OP_BadModuleHeaderTooLong)
 
 
@@ -369,14 +367,14 @@ headerKeyDecoder =
 -- BOUND PARSER
 
 
-boundParser :: Int# -> x -> P.Parser x Json.String
+boundParser :: Int -> x -> P.Parser x Json.String
 boundParser bound tooLong =
   P.Parser $ \_ (P.State pos end indent cur) ->
     let
-      len = minusAddr# end pos
-      newCur = P.slide cur (wordToWord64# (int2Word# len))
+      len = P.minus end pos
+      newCur = P.slide cur (fromIntegral len)
     in
-    if isTrue# (len <# bound)
+    if len < bound
     then
       do  str <- Json.fromAddr pos end
           P.cok str (P.State end end indent newCur)
@@ -391,8 +389,8 @@ boundParser bound tooLong =
 ePath :: R.Path -> E.Builder
 ePath srcDir =
   case srcDir of
-    R.Absolute d -> E.u8# 0#Word8 <> E.chars64 d
-    R.Relative d -> E.u8# 1#Word8 <> E.chars64 d
+    R.Absolute d -> E.u8  0 <> E.chars64 d
+    R.Relative d -> E.u8  1 <> E.chars64 d
 
 
 dPath :: D.Decoder R.Path

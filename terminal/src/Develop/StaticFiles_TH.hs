@@ -5,19 +5,17 @@ module Develop.StaticFiles_TH
   where
 
 
-import qualified Data.ByteString as BS
-import qualified Data.ByteString.Internal as BS
 import qualified Data.ByteString.Builder as B
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.NonEmptyList as NE
-import GHC.ForeignPtr (ForeignPtr(..), ForeignPtrContents(..))
-import Language.Haskell.TH.Syntax (Q, Exp(..), Lit(..), Bytes(Bytes), runIO)
+import Language.Haskell.TH.Syntax (Q, Exp, runIO)
 import qualified System.Directory as Dir
 import System.FilePath ((</>))
 
 import qualified Build
 import qualified Elm.Details as Details
 import qualified Generate
+import qualified Literals
 import qualified Reporting
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
@@ -30,7 +28,7 @@ import qualified Root as R
 
 buildReactorFrontEnd :: Q Exp -- BS.ByteString
 buildReactorFrontEnd =
-  fmap bsToExp $ runIO $
+  fmap Literals.bytesExp $ runIO $
   Dir.withCurrentDirectory "reactor" $
   do  root <- R.pwd
       R.withRootLock root $ \writer stuff ->
@@ -65,14 +63,5 @@ runTaskUnsafe task =
                 \\nCompile with `elm make` directly to figure it out faster\
                 \\n--------------------------------------------------------\
                 \\n"
-
-
-bsToExp :: BS.ByteString -> Exp
-bsToExp (BS.BS fptr len) =
-  ConE 'BS.BS
-    `AppE` (ConE 'ForeignPtr `AppE` LitE (BytesPrimL bytes) `AppE` ConE 'FinalPtr)
-    `AppE` LitE (IntegerL (fromIntegral len))
-  where
-    bytes = Bytes fptr 0 (fromIntegral len)
 
 

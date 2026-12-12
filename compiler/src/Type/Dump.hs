@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
-{-# LANGUAGE BangPatterns, MagicHash, PatternGuards #-}
+{-# LANGUAGE BangPatterns, PatternGuards #-}
 module Type.Dump
   ( render
   , moduleLabel
@@ -37,6 +37,7 @@ module Type.Dump
 
 
 import Control.Monad (forM_, when)
+import qualified Parse.Primitives as P
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
@@ -46,7 +47,6 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Word (Word64)
-import GHC.Word (Word64(..))
 
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
@@ -232,8 +232,8 @@ problem ctx msg =
 regionText :: A.Region -> String
 regionText (A.Region s e) =
   let
-    (sr, sc) = rowCol (W64# s)
-    (er, ec) = rowCol (W64# e)
+    (sr, sc) = rowCol (P.toWord64 s)
+    (er, ec) = rowCol (P.toWord64 e)
   in
   show sr ++ ":" ++ show sc ++ "-" ++ show er ++ ":" ++ show ec
 

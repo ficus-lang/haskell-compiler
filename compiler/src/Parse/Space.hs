@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, UnboxedTuples, UnliftedDatatypes #-}
+{-# LANGUAGE BangPatterns, UnboxedTuples, UnliftedDatatypes #-}
 module Parse.Space
   ( Parser
   --
@@ -15,7 +15,6 @@ module Parse.Space
 
 
 import GHC.Base (UnliftedType)
-import GHC.Prim
 
 import qualified AST.Source as Src
 import Parse.Primitives (Cursor, Indent, slide, newline, ltAddr, leAddr, notLtAddr, eqIndex)
@@ -121,24 +120,24 @@ data Status
   | EndlessMultiComment
 
 
-eatSpaces :: Addr# -> Addr# -> Cursor -> (# Status, Addr#, Cursor #)
+eatSpaces :: P.Pos -> P.Pos -> Cursor -> (# Status, P.Pos, Cursor #)
 eatSpaces pos end cur =
   if notLtAddr pos end then
     (# Good, pos, cur #)
 
   else
-    case indexWord8OffAddr# pos 0# of
-      0x20#Word8 {-   -}  -> eatSpaces (plusAddr# pos 1#) end (slide cur 1#Word64)
-      0x0A#Word8 {- \n -} -> eatSpaces (plusAddr# pos 1#) end (newline cur)
-      0x7B#Word8 {- { -}  -> eatMultiComment pos end cur
-      0x2D#Word8 {- - -}  ->
-        let !pos1 = plusAddr# pos 1# in
-        if ltAddr pos1 end && eqIndex pos1 0# 0x2D#Word8 {- - -}
-        then eatLineComment (plusAddr# pos 2#) end (slide cur 2#Word64)
+    case P.byteAt pos 0 of
+      0x20 {-   -}  -> eatSpaces (P.plus pos 1) end (slide cur 1)
+      0x0A {- \n -} -> eatSpaces (P.plus pos 1) end (newline cur)
+      0x7B {- { -}  -> eatMultiComment pos end cur
+      0x2D {- - -}  ->
+        let !pos1 = P.plus pos 1 in
+        if ltAddr pos1 end && eqIndex pos1 0 0x2D {- - -}
+        then eatLineComment (P.plus pos 2) end (slide cur 2)
         else (# Good, pos, cur #)
 
-      0x0D#Word8 {- \r -} -> eatSpaces (plusAddr# pos 1#) end cur
-      0x09#Word8 {- \t -} -> (# HasTab, pos, cur #)
+      0x0D {- \r -} -> eatSpaces (P.plus pos 1) end cur
+      0x09 {- \t -} -> (# HasTab, pos, cur #)
       _                   -> (# Good, pos, cur #)
 
 
@@ -146,20 +145,20 @@ eatSpaces pos end cur =
 -- LINE COMMENTS
 
 
-eatLineComment :: Addr# -> Addr# -> Cursor -> (# Status, Addr#, Cursor #)
+eatLineComment :: P.Pos -> P.Pos -> Cursor -> (# Status, P.Pos, Cursor #)
 eatLineComment pos end cur =
   if notLtAddr pos end then
     (# Good, pos, cur #)
 
   else
-    case indexWord8OffAddr# pos 0# of
-      0x0A#Word8 {-\n-} ->
-        eatSpaces (plusAddr# pos 1#) end (newline cur)
+    case P.byteAt pos 0 of
+      0x0A {-\n-} ->
+        eatSpaces (P.plus pos 1) end (newline cur)
 
       word ->
         let !newPos = P.skipUtf8 pos end word in
         if ltAddr pos newPos
-        then eatLineComment newPos end (slide cur 1#Word64)
+        then eatLineComment newPos end (slide cur 1)
         else (# HasNonUtf8, pos, cur #)
 
 
@@ -167,21 +166,21 @@ eatLineComment pos end cur =
 -- MULTI COMMENTS
 
 
-eatMultiComment :: Addr# -> Addr# -> Cursor -> (# Status, Addr#, Cursor #)
+eatMultiComment :: P.Pos -> P.Pos -> Cursor -> (# Status, P.Pos, Cursor #)
 eatMultiComment pos end cur =
   let
-    !pos2 = plusAddr# pos 2#
+    !pos2 = P.plus pos 2
   in
   if notLtAddr pos2 end then
     (# Good, pos, cur #)
 
-  else if eqIndex pos 1# 0x2D#Word8 {- - -} then
+  else if eqIndex pos 1 0x2D {- - -} then
 
-    if eqIndex pos2 0# 0x7C#Word8 {- | -} then
+    if eqIndex pos2 0 0x7C {- | -} then
       (# Good, pos, cur #)
     else
       let
-        !(# status, newPos, newCur #) =  eatMultiCommentHelp pos2 end (slide cur 2#Word64) 1
+        !(# status, newPos, newCur #) =  eatMultiCommentHelp pos2 end (slide cur 2) 1
       in
       case status of
         MultiGood    -> eatSpaces newPos end newCur
@@ -201,37 +200,37 @@ data MultiStatus
   | MultiEndless
 
 
-eatMultiCommentHelp :: Addr# -> Addr# -> Cursor -> Word -> (# MultiStatus, Addr#, Cursor #)
+eatMultiCommentHelp :: P.Pos -> P.Pos -> Cursor -> Word -> (# MultiStatus, P.Pos, Cursor #)
 eatMultiCommentHelp pos end cur openComments =
   if notLtAddr pos end
   then (# MultiEndless, pos, cur #)
   else
-    case indexWord8OffAddr# pos 0# of
-      0x0A#Word8 {-\n-} ->
-        eatMultiCommentHelp (plusAddr# pos 1#) end (newline cur) openComments
+    case P.byteAt pos 0 of
+      0x0A {-\n-} ->
+        eatMultiCommentHelp (P.plus pos 1) end (newline cur) openComments
 
-      0x09#Word8 {-\t-} ->
+      0x09 {-\t-} ->
         (# MultiTab, pos, cur #)
 
-      0x2D#Word8 {---} | isPos1 0x7D#Word8 {- } -} ->
+      0x2D {---} | isPos1 0x7D {- } -} ->
         if openComments == 1
-        then (# MultiGood, plusAddr# pos 2#, slide cur 2#Word64 #)
-        else eatMultiCommentHelp (plusAddr# pos 2#) end (slide cur 2#Word64) (openComments - 1)
+        then (# MultiGood, P.plus pos 2, slide cur 2 #)
+        else eatMultiCommentHelp (P.plus pos 2) end (slide cur 2) (openComments - 1)
 
-      0x7B#Word8 {- { -} | isPos1 0x2D#Word8 {---} ->
-        eatMultiCommentHelp (plusAddr# pos 2#) end (slide cur 2#Word64) (openComments + 1)
+      0x7B {- { -} | isPos1 0x2D {---} ->
+        eatMultiCommentHelp (P.plus pos 2) end (slide cur 2) (openComments + 1)
 
       word ->
         let !newPos = P.skipUtf8 pos end word in
         if ltAddr pos newPos
-        then eatMultiCommentHelp newPos end (slide cur 1#Word64) openComments
+        then eatMultiCommentHelp newPos end (slide cur 1) openComments
         else (# MultiNonUtf8, pos, cur #)
   where
     isPos1 w =
       let
-        !pos1 = plusAddr# pos 1#
+        !pos1 = P.plus pos 1
       in
-      ltAddr pos1 end && eqIndex pos1 0# w
+      ltAddr pos1 end && eqIndex pos1 0 w
 
 
 
@@ -243,21 +242,21 @@ docComment :: (Cursor -> x) -> (E.Space -> Cursor -> x) -> P.Parser x Src.Commen
 docComment toExpectation toSpaceError =
   P.Parser $ \fpc (P.State pos end indent cur) ->
     let
-      !pos3 = plusAddr# pos 3#
+      !pos3 = P.plus pos 3
     in
     if leAddr pos3 end
-      && eqIndex pos 0# 0x7B#Word8 {- { -}
-      && eqIndex pos 1# 0x2D#Word8 {- - -}
-      && eqIndex pos 2# 0x7C#Word8 {- | -}
+      && eqIndex pos 0 0x7B {- { -}
+      && eqIndex pos 1 0x2D {- - -}
+      && eqIndex pos 2 0x7C {- | -}
     then
       let
-        !cur3 = slide cur 3#Word64
+        !cur3 = slide cur 3
         !(# status, newPos, newCur #) =  eatMultiCommentHelp pos3 end cur3 1
       in
       case status of
         MultiGood ->
           let
-            !snippet = P.Snippet fpc pos3 (plusAddr# newPos (-2#)) cur3
+            !snippet = P.Snippet fpc pos3 (P.plus newPos (-2)) cur3
             !comment = Src.Comment snippet
             !newState = P.State newPos end indent newCur
           in

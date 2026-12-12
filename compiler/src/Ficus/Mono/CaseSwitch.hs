@@ -1,4 +1,3 @@
-{-# LANGUAGE RankNTypes #-}
 -- | CASE-sw: a `case` whose branches test the top-level constructor of the scrutinee becomes `switch` on the tag, read
 -- once, instead of the if/else chain that re-reads it in every branch (docs/CASE-SWITCH.md has the measurements: GCC
 -- keeps the chain a linear sequence of compares at every size, Clang and wasm32 already make a table of it).
@@ -105,18 +104,19 @@ tagExpr cls s = if cls == CEnum then s else "((fic_hdr *)(" ++ s ++ "))->tag"
 
 
 -- | write the switch of `plan` for the scrutinee temporary `s`. `arm top i` gives the conditions of branch i (without the
--- top-level tag test when `top`) and the action that writes its bindings and body.
+-- top-level tag test when `top`) and the action that writes its bindings and body. `indented` and `indentedFalls` are one
+-- function at its two types (no rank 2 argument).
 emitSwitch :: Monad m
-           => (String -> m ()) -> (forall a. m a -> m a) -> Class -> String -> Plan
+           => (String -> m ()) -> (m () -> m ()) -> (m Bool -> m Bool) -> Class -> String -> Plan
            -> (Bool -> Int -> m ([String], m ())) -> m ()
-emitSwitch emit indented cls s (Plan groups catchAll) arm =
+emitSwitch emit indented indentedFalls cls s (Plan groups catchAll) arm =
   do  let label = "d_" ++ s
           suffix = if cls == CEnum then "" else "u"
       emit ("switch (" ++ tagExpr cls s ++ ") {")
       indented $
         do  js <- mapM (\(tag, is) ->
                     do  emit ("case " ++ show tag ++ suffix ++ ": {")
-                        j <- indented (do { j <- chain label is; emit "break;"; return j })
+                        j <- indentedFalls (do { j <- chain label is; emit "break;"; return j })
                         emit "}"
                         return j) groups
             emit "default:"
@@ -145,7 +145,7 @@ emitSwitch emit indented cls s (Plan groups catchAll) arm =
                   do  emit ("if (" ++ List.intercalate " && " conds ++ ") {")
                       indented body
                       emit "} else {"
-                      j <- indented (chain label more)
+                      j <- indentedFalls (chain label more)
                       emit "}"
                       return j
 

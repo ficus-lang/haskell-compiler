@@ -35,6 +35,7 @@ import qualified String
 import qualified Reporting.Annotation as A
 
 import Ficus.Mono.Embed (embedFiles)
+import Data.List.Utils (breakOn)
 
 
 -- | (callee id, arity, ownership signature) of the kernels
@@ -129,9 +130,3 @@ replaceOnce old new text =
     Just (before, after) | Nothing <- breakOn old after -> Right (before ++ new ++ after)
     Just _ -> Left ("DOM-d: the scheduler text has the anchor twice: " ++ take 60 old)
     Nothing -> Left ("DOM-d: the scheduler text lacks the anchor: " ++ take 60 old)
-  where
-    breakOn pat s = go [] s
-      where
-        go acc rest
-          | pat `List.isPrefixOf` rest = Just (reverse acc, drop (length pat) rest)
-          | otherwise = case rest of { c : cs -> go (c : acc) cs; [] -> Nothing }
