@@ -45,7 +45,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
-import Ficus.Mono.Free (captures, patVars)
+import Ficus.Mono.Free (captures, freeVars, patVars)
 import Ficus.Mono.Known (knownOn)
 import Ficus.Mono.Ir
 import Ficus.Mono.Quiet (quietExpr)
@@ -89,6 +89,7 @@ data Tab =
     , tCur :: Maybe CloneId                -- the clone whose body is being rewritten
     , tScc :: Map.Map CloneId Int          -- H16 W5: the call cycle (strongly connected component with a cycle) of each clone in one
     , tAdm :: Set.Set CloneId              -- H16 W5: the lifted clones admitted to the table
+    , tCaps :: Map.Map CloneId [(String, Class)]   -- FIX-samename: the variables each lifted clone uses from its owner, by name
     }
 
 
@@ -142,7 +143,7 @@ table clones =
         let ps' = Set.union ps (Set.fromList [ c | (c, d) <- Map.toList defs, Just b <- [mdBody d], all (leafOk ps) (leaves b) ])
         in if ps' == ps then ps else growFrom ps'
   in Tab defs prod lifted (quietClones clones) (Map.fromList [ (mdClone d, o) | d <- clones, Just o <- [mdLifted d] ]) Nothing
-        sccs (Set.filter (`Map.member` defs) lifted)
+        sccs (Set.filter (`Map.member` defs) lifted) (captures clones)
 
 
 -- | the quiet clones (`tQuiet`), a greatest fixed point: a clone is quiet when its body calls only kernels other than `Debug.*`,
@@ -362,10 +363,17 @@ consumerOf d =
 
 
 ruleT :: Tab -> Class -> [(MExpr, MPat)] -> MExpr -> MExpr -> M (Maybe MExpr)
-ruleT tab cls parts x dflt =
-  do  (e, n) <- foldM step (x, 0 :: Int) (reverse parts)
+ruleT tab cls parts0 x dflt =
+  do  parts <- snd <$> foldM apart (Set.empty, []) parts0
+      (e, n) <- foldM step (x, 0 :: Int) parts
       return (if n > 0 then Just e else Nothing)
   where
+    -- (the parts in reverse) a component is evaluated where the variables of the patterns before it are bound: a variable that it binds
+    -- itself must not hide one of them (FIX-samename). One that a lifted clone uses stays; it is only read inside the component
+    apart (before, acc) (e, q) =
+      do  let hiding = Set.difference (Set.intersection before (Set.fromList (binders e))) (Set.fromList [ n | c <- exprRefs e, (n, _) <- Map.findWithDefault [] c (tCaps tab) ])
+          e' <- if Set.null hiding then return e else freshenOnly hiding Map.empty e
+          return (Set.union before (Set.fromList (patVars q)), (e', q) : acc)
     step (acc, n) (e, q@(MPat qc pat)) =
       case pat of
         PWild -> return (if atom e then acc else MExpr cls (MSeq e acc), n)
@@ -498,9 +506,50 @@ ruleA tab cls re scrut bs
                  else
                    let counts = Map.fromListWith (+) [ (i, 1 :: Int) | Just i <- picks ]
                        copyOk i = Map.findWithDefault 0 i counts <= 1 || tiny (snd (bs !! i))
-                   in if all copyOk (Map.keys counts) then push tab cls re counts bs e else return Nothing
+                   in if not (all copyOk (Map.keys counts)) then return Nothing
+                      else do { apart <- keepApart tab (Map.keys counts) e bs; maybe (return Nothing) (\(e', bs') -> push tab cls re counts bs' e') apart }
   where
     tiny = tinyCopy tab
+
+
+-- | FIX-samename: `push` puts the branches inside the binders of the scrutinee `e` and binds the pattern variables one after the other,
+-- so a variable bound in `e` must not be named in a branch (it would capture the branch's variable), and a pattern variable must not
+-- be named in `e` (a later argument would read it). The source allows both, as in
+--
+--   case (case m of Just r -> Pair (r + 1) r; ..) of Pair r s -> ..
+--
+-- The binders of `e` in question get fresh names; a variable of `e` that comes from outside makes the pattern variable give way.
+-- Lifted clones use the variables of their owner by name, so a variable that one of them uses cannot be renamed here: when nothing
+-- else can give way the rule is not applied (Nothing). Without such a name nothing changes.
+keepApart :: Tab -> [Int] -> MExpr -> [(MPat, MExpr)] -> M (Maybe (MExpr, [(MPat, MExpr)]))
+keepApart tab picked e bs
+  | Set.null inner && Set.null outer = return (Just (e, bs))
+  | Set.null (Set.intersection inner (captured e)) =
+      do  e' <- freshenOnly inner Map.empty e
+          if Set.null outer then return (Just (e', bs)) else branchesGiveWay outer e'
+  -- the scrutinee's variables stay: possible when the branches only bind the names themselves
+  | Set.null (Set.intersection inner free) = branchesGiveWay (Set.union inner outer) e
+  | otherwise = return Nothing
+  where
+    used = [ b | (i, b) <- zip [0 ..] bs, i `elem` picked ]
+    bound = Set.fromList (binders e)
+    patNames = Set.fromList (concatMap (patVars . fst) used)
+    inner = Set.intersection bound (Set.unions (patNames : map (names . snd) used))
+    outer = Set.difference (Set.intersection patNames (names e)) bound
+    -- the variables of the branches that are bound outside them
+    free = Set.unions [ Set.difference (Set.fromList (Map.keys (freeVars (tCaps tab) b))) (Set.fromList (patVars p)) | (p, b) <- used ]
+    -- every name an expression binds or uses (also through the lifted clones it refers to)
+    names x = Set.unions [ Set.fromList (binders x), Set.fromList (locals x), captured x ]
+    captured x = Set.fromList [ n | c <- exprRefs x, (n, _) <- Map.findWithDefault [] c (tCaps tab) ]
+    locals x = (case mNode x of { MLocal n -> [n]; _ -> [] }) ++ concatMap locals (children x)
+    branchesGiveWay ns e'
+      | any (\(p, b) -> not (Set.null (Set.intersection (Set.intersection ns (Set.fromList (patVars p ++ binders b))) (captured b)))) used = return Nothing
+      | otherwise =
+          do  bs' <- forM bs $ \(p, b) ->
+                do  (p', env) <- freshPatOnly ns Map.empty p
+                    b' <- freshenOnly ns env b
+                    return (p', b')
+              return (Just (e', bs'))
 
 
 simplePat :: MPat -> Bool
@@ -709,7 +758,16 @@ substitute env = go
 
 -- a copy of an expression in which every variable it binds has a fresh name; `env` replaces its free variables
 freshen :: Map.Map String MNode -> MExpr -> M MExpr
-freshen env (MExpr c n) =
+freshen = freshenWhere (const True)
+
+
+-- | the same, but only the binders with one of these names get a fresh one
+freshenOnly :: Set.Set String -> Map.Map String MNode -> MExpr -> M MExpr
+freshenOnly ns = freshenWhere (`Set.member` ns)
+
+
+freshenWhere :: (String -> Bool) -> Map.Map String MNode -> MExpr -> M MExpr
+freshenWhere sel env (MExpr c n) =
   MExpr c <$> case n of
     MLocal x -> return (Map.findWithDefault n x env)
     MCall f args -> MCall <$> go f <*> mapM go args
@@ -717,14 +775,14 @@ freshen env (MExpr c n) =
     MIf arms el -> MIf <$> mapM (\(a, b) -> (,) <$> go a <*> go b) arms <*> go el
     MLetVal x v b ->
       do  v' <- go v
-          x' <- fresh x
-          MLetVal x' v' <$> freshen (Map.insert x (MLocal x') env) b
+          (x', env') <- freshName sel env x
+          MLetVal x' v' <$> freshenWhere sel env' b
     MSeq a b -> MSeq <$> go a <*> go b
     MCase s bs ->
       do  s' <- go s
           bs' <- forM bs $ \(p, b) ->
-            do  (p', env') <- freshPat env p
-                b' <- freshen env' b
+            do  (p', env') <- freshPatWhere sel env p
+                b' <- freshenWhere sel env' b
                 return (p', b')
           return (MCase s' bs')
     MAccess x f i -> (\x' -> MAccess x' f i) <$> go x
@@ -734,22 +792,37 @@ freshen env (MExpr c n) =
     MList xs -> MList <$> mapM go xs
     _ -> return n
   where
-    go = freshen env
+    go = freshenWhere sel env
+
+
+-- a binder: its name from here on (a kept name hides what `env` says about it)
+freshName :: (String -> Bool) -> Map.Map String MNode -> String -> M (String, Map.Map String MNode)
+freshName sel env x
+  | sel x = do { x' <- fresh x; return (x', Map.insert x (MLocal x') env) }
+  | otherwise = return (x, Map.delete x env)
 
 
 freshPat :: Map.Map String MNode -> MPat -> M (MPat, Map.Map String MNode)
-freshPat env (MPat c p) =
+freshPat = freshPatWhere (const True)
+
+
+freshPatOnly :: Set.Set String -> Map.Map String MNode -> MPat -> M (MPat, Map.Map String MNode)
+freshPatOnly ns = freshPatWhere (`Set.member` ns)
+
+
+freshPatWhere :: (String -> Bool) -> Map.Map String MNode -> MPat -> M (MPat, Map.Map String MNode)
+freshPatWhere sel env (MPat c p) =
   case p of
-    PVar v -> do { v' <- fresh v; return (MPat c (PVar v'), Map.insert v (MLocal v') env) }
+    PVar v -> do { (v', env') <- freshName sel env v; return (MPat c (PVar v'), env') }
     PCtor n t ps -> do { (ps', env') <- pats env ps; return (MPat c (PCtor n t ps'), env') }
     PTuple ps -> do { (ps', env') <- pats env ps; return (MPat c (PTuple ps'), env') }
-    PCons a b -> do { (a', e1) <- freshPat env a; (b', e2) <- freshPat e1 b; return (MPat c (PCons a' b'), e2) }
-    PAlias q v -> do { (q', e1) <- freshPat env q; v' <- fresh v; return (MPat c (PAlias q' v'), Map.insert v (MLocal v') e1) }
+    PCons a b -> do { (a', e1) <- freshPatWhere sel env a; (b', e2) <- freshPatWhere sel e1 b; return (MPat c (PCons a' b'), e2) }
+    PAlias q v -> do { (q', e1) <- freshPatWhere sel env q; (v', e2) <- freshName sel e1 v; return (MPat c (PAlias q' v'), e2) }
     PRecord fs ->
-      do  fs' <- forM fs (\(i, v, fc) -> do { v' <- fresh v; return ((i, v', fc), (v, v')) })
-          return (MPat c (PRecord (map fst fs')), foldr (\(v, v') -> Map.insert v (MLocal v')) env (map snd fs'))
+      do  (rev, env') <- foldM (\(acc, en) (i, v, fc) -> do { (v', en') <- freshName sel en v; return ((i, v', fc) : acc, en') }) ([], env) fs
+          return (MPat c (PRecord (reverse rev)), env')
     _ -> return (MPat c p, env)
   where
     pats e0 ps =
-      do  (rev, e') <- foldM (\(acc, e) q -> do { (q', e2) <- freshPat e q; return (q' : acc, e2) }) ([], e0) ps
+      do  (rev, e') <- foldM (\(acc, e) q -> do { (q', e2) <- freshPatWhere sel e q; return (q' : acc, e2) }) ([], e0) ps
           return (reverse rev, e')

@@ -39,7 +39,7 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 import Ficus.Mono.Print (keyTextIx)
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), isFunction)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), isFunction, localName)
 
 
 
@@ -125,10 +125,6 @@ globalName d = let CloneId n = mdClone d in "g" ++ show n ++ "_" ++ sanitize (md
 
 valueName :: MDef -> String
 valueName d = let CloneId n = mdClone d in "val" ++ show n ++ "_" ++ sanitize (mdName d)
-
-
-localName :: String -> String
-localName n = "v_" ++ map (\c -> if isAlphaNum c || c == '_' then c else '_') n
 
 
 -- | a value of a class that carries no data (the unit, an empty record): a variable of it may never be read, and C would warn

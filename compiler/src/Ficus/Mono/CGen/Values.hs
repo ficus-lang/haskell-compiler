@@ -44,8 +44,8 @@ import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, fresh, clsOf)
-import Ficus.Mono.CGen.CText (localName, unusedOkS, boxedClass)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, declare, local, failWith, fresh, clsOf)
+import Ficus.Mono.CGen.CText (unusedOkS, boxedClass)
 import qualified Ficus.Mono.MtMode as MtMode
 
 
@@ -199,7 +199,7 @@ adaptOwn from to v =
 unpackDrops :: String -> Class -> [(String, Class, [Int])] -> CG ()
 unpackDrops s c bs =
   let taken = concat [ ix | (_, _, ix) <- bs ]
-  in forM_ (zip [0 :: Int ..] (refPaths c (localName s))) (\(k, p) -> when (k `notElem` taken) (emit ("fic_drop(" ++ p ++ ");")))
+  in local s >>= \x -> forM_ (zip [0 :: Int ..] (refPaths c x)) (\(k, p) -> when (k `notElem` taken) (emit ("fic_drop(" ++ p ++ ");")))
 
 
 -- | drop specialization (S4, Ficus.Mono.Rc `specBranch`): a unique cell gives its fields to the pattern variables (the other reference
@@ -207,33 +207,34 @@ unpackDrops s c bs =
 -- loses one count
 specCode :: String -> [Class] -> [(String, Class, Int)] -> Maybe String -> CG ()
 specCode s fcs bs mt =
-  do  let x = localName s
+  do  x <- local s
       let cell = "((" ++ objType fcs ++ " *)(" ++ x ++ "))"
       let moved = [ i | (_, _, i) <- bs ]
-      forM_ mt (\t -> emit ("fic_ref " ++ localName t ++ " = NULL; (void)" ++ localName t ++ ";"))
+      token <- mapM declare mt
+      forM_ token (\t -> emit ("fic_ref " ++ t ++ " = NULL; (void)" ++ t ++ ";"))
       emit ("if (" ++ MtMode.rcIsOne x ++ ") {")
       indented $
         do  forM_ [ i | (i, CRef) <- zip [0 :: Int ..] fcs, i `notElem` moved ] (\i -> emit ("fic_drop(" ++ fieldRead classType fcs i cell ++ ");"))
-            case mt of
-              Just t -> emit (localName t ++ " = " ++ x ++ ";")
+            case token of
+              Just t -> emit (t ++ " = " ++ x ++ ";")
               Nothing -> emit ("fic_free_obj(" ++ x ++ ");")
       emit "} else {"
       indented $
-        do  forM_ bs (\(v, c, _) -> dupVars' c (localName v))
+        do  forM_ bs (\(v, c, _) -> local v >>= dupVars' c)
             emit ("fic_drop_shared(" ++ x ++ ");")
       emit "}"
 
 
 freeToken :: String -> CG ()
-freeToken t = emit ("if (" ++ localName t ++ " != NULL) fic_free_obj(" ++ localName t ++ ");")
+freeToken t = local t >>= \x -> emit ("if (" ++ x ++ " != NULL) fic_free_obj(" ++ x ++ ");")
 
 
 dupVars :: [(String, Class)] -> CG ()
-dupVars vs = mapM_ (\(n, c) -> dupVars' c (localName n)) vs
+dupVars vs = mapM_ (\(n, c) -> local n >>= dupVars' c) vs
 
 
 dropVars :: [(String, Class)] -> CG ()
-dropVars vs = mapM_ (\(n, c) -> mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths c (localName n))) vs
+dropVars vs = mapM_ (\(n, c) -> local n >>= \x -> mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths c x)) vs
 
 
 dupVars' :: Class -> String -> CG ()

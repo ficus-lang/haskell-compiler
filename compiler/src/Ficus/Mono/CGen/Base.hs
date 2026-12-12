@@ -6,6 +6,11 @@ module Ficus.Mono.CGen.Base
   , Info(..)
   , emit
   , indented
+  , openFunction
+  , scoped
+  , declare
+  , localName
+  , local
   , failWith
   , fresh
   , isFunction
@@ -28,6 +33,7 @@ module Ficus.Mono.CGen.Base
 
 
 import Control.Monad.State.Strict (State, gets, modify')
+import Data.Char (isAlphaNum)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Ficus.Mono.VecStore (Store(..))
@@ -69,6 +75,9 @@ data G =
     , gSwitch :: Bool                  -- CASE-sw: a case was written as switch (tag): the program gets CaseSwitch.gccPragma
     , gUniq :: Set.Set String          -- HOIST-1: the locals of the clone being generated that are known unique (its claim's ucNames)
     , gDispatch :: Maybe (String, String)   -- HOIST-1: a loop's test of its vectors and the call of its unique clone (ucDispatch)
+    , gNames :: Map.Map String String  -- FIX-samename: the C name of every local variable in scope
+    , gLive :: Set.Set String          -- these C names
+    , gBlock :: Set.Set String         -- the C names declared so far in the C block being written
     }
 
 
@@ -98,12 +107,62 @@ emit l =
   modify' (\g -> g { gOut = (replicate (2 * gIndent g) ' ' ++ l) : gOut g })
 
 
+-- every use writes the inside of a C block: its declarations end with it
 indented :: CG a -> CG a
 indented act =
-  do  modify' (\g -> g { gIndent = gIndent g + 1 })
+  do  (names, live, block) <- gets (\g -> (gNames g, gLive g, gBlock g))
+      modify' (\g -> g { gIndent = gIndent g + 1, gBlock = Set.empty })
       r <- act
-      modify' (\g -> g { gIndent = gIndent g - 1 })
+      modify' (\g -> g { gIndent = gIndent g - 1, gNames = names, gLive = live, gBlock = block })
       return r
+
+
+-- C NAMES OF LOCAL VARIABLES (FIX-samename)
+--
+-- A `let` in an expression is a declaration in the C block being written, so in C its variable lives on after the `let`: two `let`s of
+-- one name next to each other would declare one variable twice, and `T v_x = f(v_x)` would read itself where the program means an outer
+-- `x`. The names of the program are not all different: a pattern variable keeps its source name, and Ficus.Mono.Inline makes a `let` of
+-- it. So the C name of a variable is chosen where it is declared: `v_<name>`, or, when that name is declared in the same block already or
+-- is the name of a variable still in scope, `v_<name>__2`, `__3`, ... A C name that only hides one nobody can read any more is kept.
+
+
+-- | the C name of a variable when nothing is in its way (parameters have it always)
+localName :: String -> String
+localName n = "v_" ++ map (\c -> if isAlphaNum c || c == '_' then c else '_') n
+
+
+-- | the start of a C function with these parameters
+openFunction :: [String] -> CG ()
+openFunction ps =
+  let names = [ (p, localName p) | p <- ps ]
+      cs = Set.fromList (map snd names)
+  in modify' (\g -> g { gNames = Map.fromList names, gLive = cs, gBlock = cs })
+
+
+-- | an expression whose variables are out of scope after it (their declarations stay in the C block)
+scoped :: CG a -> CG a
+scoped act =
+  do  (names, live) <- gets (\g -> (gNames g, gLive g))
+      r <- act
+      modify' (\g -> g { gNames = names, gLive = live })
+      return r
+
+
+-- | a variable is declared here: its C name
+declare :: String -> CG String
+declare n =
+  do  live <- gets gLive
+      block <- gets gBlock
+      let taken c = Set.member c block || Set.member c live
+          base = localName n
+          c' = case filter (not . taken) (base : [ base ++ "__" ++ show k | k <- [2 :: Int ..] ]) of { c : _ -> c; [] -> base }
+      modify' (\g -> g { gNames = Map.insert n c' (gNames g), gLive = Set.insert c' live, gBlock = Set.insert c' block })
+      return c'
+
+
+-- | the C name of a variable in scope
+local :: String -> CG String
+local n = gets (Map.findWithDefault (localName n) n . gNames)
 
 
 failWith :: String -> CG String

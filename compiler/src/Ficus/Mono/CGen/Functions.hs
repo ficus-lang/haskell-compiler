@@ -18,7 +18,7 @@ import qualified Data.List as List
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, fresh)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh)
 import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
@@ -58,6 +58,7 @@ genFunction info d =
       savedIndent <- gets gIndent
       modify' (\g -> g { gOut = [], gIndent = savedIndent + 1 })
       let usedNames = maybe Set.empty usedLocals (mdBody d)
+      openFunction (map fst (Map.findWithDefault [] (mdClone d) (iCaptured info) ++ mdParams d))
       forM_ (mdParams d) $ \(n, _) ->
         when (not (Set.member n usedNames)) (emit ("(void)" ++ localName n ++ ";"))
       case mdBody d of
@@ -83,6 +84,7 @@ genValue info d =
       emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void) {")
       when allocSitesOn (emit "  FIC_ENTER();")
       modify' (\g -> g { gSelf = Nothing, gSelfParams = [], gLooped = False })
+      openFunction []
       indented (maybe (return ()) (genRet info) (mdBody d))
       emit "}"
       emit ""
@@ -101,8 +103,9 @@ genRet info e =
     MFreeTok t b -> do { freeToken t; genRet info b }
     MLetVal n v b ->
       do  v' <- genExpr info v
-          emit (classType (mRep v) ++ " " ++ localName n ++ " = " ++ v' ++ ";")
-          when (take 3 n == "_pv") (emit ("(void)" ++ localName n ++ ";"))
+          x <- declare n
+          emit (classType (mRep v) ++ " " ++ x ++ " = " ++ v' ++ ";")
+          when (take 3 n == "_pv") (emit ("(void)" ++ x ++ ";"))
           genRet info b
     MSeq a b ->
       do  a' <- genExpr info a
