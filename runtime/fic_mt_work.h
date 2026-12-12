@@ -305,7 +305,8 @@ static int fic_mt_ekill_hook(void *pp, void *qq) {
   fic_proc *p = (fic_proc *)pp, *q = (fic_proc *)qq;
   uint32_t home = FIC_MT_HOME_OF_ID(q->id);
   fic_mt_item *it;
-  if (home == fic_mt_self || home > fic_mt_nw) return 0;
+  if (home > fic_mt_nw) { fprintf(stderr, "internal: a process of thread %u, but there are %u workers\n", (unsigned)home, (unsigned)fic_mt_nw); abort(); }   /* N5: ids are made by running threads */
+  if (home == fic_mt_self) return 0;
   it = fic_mt_item_new(FIC_MI_EKILL);
   FIC_RC_DUP(&q->h); it->p = &q->h;
   fic_mt_post_to(home, it);
