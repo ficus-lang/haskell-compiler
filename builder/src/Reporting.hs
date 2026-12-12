@@ -38,6 +38,7 @@ import System.IO (hFlush, hPutStr, hPutStrLn, stderr, stdout)
 import qualified AST.Prim.Module as Module
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
+import qualified Ficus.FsProblem as FsProblem
 import qualified Json.Encode as Encode
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
@@ -76,7 +77,7 @@ terminal =
 
 attempt :: (x -> Help.Report) -> IO (Either x a) -> IO a
 attempt toReport work =
-  do  result <- work `catch` reportExceptionsNicely
+  do  result <- work `catch` reportExceptionsNicely (return ())
       case result of
         Right a ->
           return a
@@ -88,7 +89,11 @@ attempt toReport work =
 
 attemptWithStyle :: Style -> (x -> Help.Report) -> IO (Either x a) -> IO a
 attemptWithStyle style toReport work =
-  do  result <- work `catch` reportExceptionsNicely
+  do  let settle =     -- ERR-7: the progress output ends before a report is printed
+            case style of
+              Terminal mvar -> readMVar mvar >> hFlush stdout
+              _ -> return ()
+      result <- work `catch` reportExceptionsNicely settle
       case result of
         Right a ->
           return a
@@ -439,15 +444,18 @@ putStrFlush str =
 -- REPORT EXCEPTIONS NICELY
 
 
-reportExceptionsNicely :: SomeException -> IO a
-reportExceptionsNicely e =
+reportExceptionsNicely :: IO () -> SomeException -> IO a
+reportExceptionsNicely settle e =
   case fromException e of
     Just UserInterrupt -> throw e
     _                  ->
       -- DIST-3: an exit that was asked for (Root.checkHome has said why) is not an internal error
       case fromException e :: Maybe Exit.ExitCode of
         Just _  -> throw e
-        Nothing -> putException e >> throw e
+        Nothing ->
+          case FsProblem.permissionReport e of     -- ERR-7 (elm/compiler#2042): not an internal error
+            Just say -> settle >> say >> Exit.exitFailure
+            Nothing -> putException e >> throw e
 
 
 putException :: SomeException -> IO ()
