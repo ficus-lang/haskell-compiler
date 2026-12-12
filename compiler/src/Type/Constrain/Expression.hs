@@ -59,7 +59,7 @@ data Env =
 -- In typed mode every recorded node gets a flex variable that is made equal to
 -- the type the parent expects of the node. The equation cannot fail, so the
 -- verdict of the type checker is unchanged. See docs/TYPED-IR-DESIGN.md.
-constrain :: Env -> Can.Expr -> Expected Type -> IO Constraint
+constrain :: Env -> Can.Expr -> Expected Type -> Check Constraint
 constrain env (A.At region expression) expected =
   do  con <- constrainHelp env region expression expected
       case _recorder env of
@@ -84,7 +84,7 @@ expectedType expected =
     FromAnnotation _ _ _ tipe -> tipe
 
 
-constrainHelp :: Env -> A.Region -> Can.Expr_ -> Expected Type -> IO Constraint
+constrainHelp :: Env -> A.Region -> Can.Expr_ -> Expected Type -> Check Constraint
 constrainHelp env region expression expected =
   case expression of
     Can.VarLocal name ->
@@ -210,7 +210,7 @@ constrainHelp env region expression expected =
 -- CONSTRAIN LAMBDA
 
 
-constrainLambda :: Env -> A.Region -> [Can.Pattern] -> Can.Expr -> Expected Type -> IO Constraint
+constrainLambda :: Env -> A.Region -> [Can.Pattern] -> Can.Expr -> Expected Type -> Check Constraint
 constrainLambda env region args body expected =
   do  (Args vars tipe resultType (Pattern.State headers pvars revCons)) <-
         constrainArgs (_recorder env) args
@@ -235,7 +235,7 @@ constrainLambda env region args body expected =
 -- CONSTRAIN CALL
 
 
-constrainCall :: Env -> A.Region -> Can.Expr -> [Can.Expr] -> Expected Type -> IO Constraint
+constrainCall :: Env -> A.Region -> Can.Expr -> [Can.Expr] -> Expected Type -> Check Constraint
 constrainCall env region func@(A.At funcRegion _) args expected =
   do  let maybeName = getName func
 
@@ -261,7 +261,7 @@ constrainCall env region func@(A.At funcRegion _) args expected =
           ]
 
 
-constrainArg :: Env -> A.Region -> MaybeName -> Index.ZeroBased -> Can.Expr -> IO (Variable, Type, Constraint)
+constrainArg :: Env -> A.Region -> MaybeName -> Index.ZeroBased -> Can.Expr -> Check (Variable, Type, Constraint)
 constrainArg env region maybeName index arg =
   do  argVar <- mkFlexVar
       let argType = VarN argVar
@@ -294,7 +294,7 @@ getAccessName (A.At _ expr) =
 -- CONSTRAIN BINOP
 
 
-constrainBinop :: Env -> A.Region -> Op.Name -> ModuleName.Canonical -> Can.Annotation -> Can.Expr -> Can.Expr -> Expected Type -> IO Constraint
+constrainBinop :: Env -> A.Region -> Op.Name -> ModuleName.Canonical -> Can.Annotation -> Can.Expr -> Can.Expr -> Expected Type -> Check Constraint
 constrainBinop env region op home annotation leftExpr rightExpr expected =
   do  leftVar <- mkFlexVar
       rightVar <- mkFlexVar
@@ -322,7 +322,7 @@ constrainBinop env region op home annotation leftExpr rightExpr expected =
 -- CONSTRAIN LISTS
 
 
-constrainList :: Env -> A.Region -> [Can.Expr] -> Expected Type -> IO Constraint
+constrainList :: Env -> A.Region -> [Can.Expr] -> Expected Type -> Check Constraint
 constrainList env region entries expected =
   do  entryVar <- mkFlexVar
       let entryType = VarN entryVar
@@ -338,7 +338,7 @@ constrainList env region entries expected =
           ]
 
 
-constrainListEntry :: Env -> A.Region -> Type -> Index.ZeroBased -> Can.Expr -> IO Constraint
+constrainListEntry :: Env -> A.Region -> Type -> Index.ZeroBased -> Can.Expr -> Check Constraint
 constrainListEntry env region tipe index expr =
   constrain env expr (FromContext region (ListEntry index) tipe)
 
@@ -347,7 +347,7 @@ constrainListEntry env region tipe index expr =
 -- CONSTRAIN IF EXPRESSIONS
 
 
-constrainIf :: Env -> A.Region -> [(Can.Expr, Can.Expr)] -> Can.Expr -> Expected Type -> IO Constraint
+constrainIf :: Env -> A.Region -> [(Can.Expr, Can.Expr)] -> Can.Expr -> Expected Type -> Check Constraint
 constrainIf env region branches final expected =
   do  let boolExpect = FromContext region IfCondition Type.bool
       let (conditions, exprs) = foldr (\(c,e) (cs,es) -> (c:cs,e:es)) ([],[final]) branches
@@ -384,7 +384,7 @@ constrainIf env region branches final expected =
 -- CONSTRAIN CASE EXPRESSIONS
 
 
-constrainCase :: Env -> A.Region -> Can.Expr -> [Can.CaseBranch] -> Expected Type -> IO Constraint
+constrainCase :: Env -> A.Region -> Can.Expr -> [Can.CaseBranch] -> Expected Type -> Check Constraint
 constrainCase env region expr branches expected =
   do  ptrnVar <- mkFlexVar
       let ptrnType = VarN ptrnVar
@@ -416,7 +416,7 @@ constrainCase env region expr branches expected =
                   ]
 
 
-constrainCaseBranch :: Env -> Can.CaseBranch -> PExpected Type -> Expected Type -> IO Constraint
+constrainCaseBranch :: Env -> Can.CaseBranch -> PExpected Type -> Expected Type -> Check Constraint
 constrainCaseBranch env (Can.CaseBranch pattern expr) pExpect bExpect =
   do  (Pattern.State headers pvars revCons) <-
         Pattern.add (_recorder env) pattern pExpect Pattern.emptyState
@@ -429,7 +429,7 @@ constrainCaseBranch env (Can.CaseBranch pattern expr) pExpect bExpect =
 -- CONSTRAIN RECORD
 
 
-constrainRecord :: Env -> A.Region -> Map.Map N.Name Can.Expr -> Expected Type -> IO Constraint
+constrainRecord :: Env -> A.Region -> Map.Map N.Name Can.Expr -> Expected Type -> Check Constraint
 constrainRecord env region fields expected =
   do  dict <- traverse (constrainField env) fields
 
@@ -443,7 +443,7 @@ constrainRecord env region fields expected =
       return $ exists vars (CAnd cons)
 
 
-constrainField :: Env -> Can.Expr -> IO (Variable, Type, Constraint)
+constrainField :: Env -> Can.Expr -> Check (Variable, Type, Constraint)
 constrainField env expr =
   do  var <- mkFlexVar
       let tipe = VarN var
@@ -455,7 +455,7 @@ constrainField env expr =
 -- CONSTRAIN RECORD UPDATE
 
 
-constrainUpdate :: Env -> A.Region -> N.Name -> Can.Expr -> Map.Map N.Name Can.FieldUpdate -> Expected Type -> IO Constraint
+constrainUpdate :: Env -> A.Region -> N.Name -> Can.Expr -> Map.Map N.Name Can.FieldUpdate -> Expected Type -> Check Constraint
 constrainUpdate env region name expr fields expected =
   do  extVar <- mkFlexVar
       fieldDict <- Map.traverseWithKey (constrainUpdateField env region) fields
@@ -476,7 +476,7 @@ constrainUpdate env region name expr fields expected =
       return $ exists vars $ CAnd (fieldsCon:con:cons)
 
 
-constrainUpdateField :: Env -> A.Region -> N.Name -> Can.FieldUpdate -> IO (Variable, Type, Constraint)
+constrainUpdateField :: Env -> A.Region -> N.Name -> Can.FieldUpdate -> Check (Variable, Type, Constraint)
 constrainUpdateField env region field (Can.FieldUpdate _ expr) =
   do  var <- mkFlexVar
       let tipe = VarN var
@@ -488,7 +488,7 @@ constrainUpdateField env region field (Can.FieldUpdate _ expr) =
 -- CONSTRAIN TUPLE
 
 
-constrainPair :: Env -> A.Region -> Can.Expr -> Can.Expr -> Expected Type -> IO Constraint
+constrainPair :: Env -> A.Region -> Can.Expr -> Can.Expr -> Expected Type -> Check Constraint
 constrainPair env region a b expected =
   do  aVar <- mkFlexVar
       bVar <- mkFlexVar
@@ -504,7 +504,7 @@ constrainPair env region a b expected =
       return $ exists [ aVar, bVar ] $ CAnd [ aCon, bCon, tupleCon ]
 
 
-constrainTriple :: Env -> A.Region -> Can.Expr -> Can.Expr -> Can.Expr -> Expected Type -> IO Constraint
+constrainTriple :: Env -> A.Region -> Can.Expr -> Can.Expr -> Can.Expr -> Expected Type -> Check Constraint
 constrainTriple env region a b c expected =
   do  aVar <- mkFlexVar
       bVar <- mkFlexVar
@@ -527,7 +527,7 @@ constrainTriple env region a b c expected =
 -- CONSTRAIN SHADER
 
 
-constrainShader :: A.Region -> Shader.Types -> Expected Type -> IO Constraint
+constrainShader :: A.Region -> Shader.Types -> Expected Type -> Check Constraint
 constrainShader region (Shader.Types attributes uniforms varyings) expected =
   do  attrVar <- mkFlexVar
       unifVar <- mkFlexVar
@@ -569,7 +569,7 @@ glToType glType =
 -- CONSTRAIN DESTRUCTURES
 
 
-constrainDestruct :: Env -> A.Region -> Can.Pattern -> Can.Expr -> Constraint -> IO Constraint
+constrainDestruct :: Env -> A.Region -> Can.Pattern -> Can.Expr -> Constraint -> Check Constraint
 constrainDestruct env region pattern expr bodyCon =
   do  patternVar <- mkFlexVar
       let patternType = VarN patternVar
@@ -591,7 +591,7 @@ constrainDestruct env region pattern expr bodyCon =
 -- the definition then is that variable, made equal to the real header type.
 -- The variable is generalized together with the rest of the definition, so
 -- after solving it is the scheme that every use copies.
-defHeader :: Env -> A.Region -> N.Name -> Type -> IO ([Variable], Type, [Constraint])
+defHeader :: Env -> A.Region -> N.Name -> Type -> Check ([Variable], Type, [Constraint])
 defHeader env region name tipe =
   case _recorder env of
     Nothing ->
@@ -603,7 +603,7 @@ defHeader env region name tipe =
           return ([var], VarN var, [CEqual region Unit (VarN var) (NoExpectation tipe)])
 
 
-constrainDef :: Env -> Can.Def -> Constraint -> IO Constraint
+constrainDef :: Env -> Can.Def -> Constraint -> Check Constraint
 constrainDef env def bodyCon =
   case def of
     Can.Def (A.At region name) args expr ->
@@ -689,12 +689,12 @@ emptyInfo =
   Info [] [] [] [] Map.empty
 
 
-constrainRecursiveDefs :: Env -> [Can.Def] -> Constraint -> IO Constraint
+constrainRecursiveDefs :: Env -> [Can.Def] -> Constraint -> Check Constraint
 constrainRecursiveDefs env defs bodyCon =
   recDefsHelp env defs bodyCon emptyInfo emptyInfo
 
 
-recDefsHelp :: Env -> [Can.Def] -> Constraint -> Info -> Info -> IO Constraint
+recDefsHelp :: Env -> [Can.Def] -> Constraint -> Info -> Info -> Check Constraint
 recDefsHelp env defs bodyCon rigidInfo flexInfo =
   case defs of
     [] ->
@@ -803,12 +803,12 @@ data Args =
     }
 
 
-constrainArgs :: Maybe Recorder.Recorder -> [Can.Pattern] -> IO Args
+constrainArgs :: Maybe Recorder.Recorder -> [Can.Pattern] -> Check Args
 constrainArgs maybeRec args =
   argsHelp maybeRec args Pattern.emptyState
 
 
-argsHelp :: Maybe Recorder.Recorder -> [Can.Pattern] -> Pattern.State -> IO Args
+argsHelp :: Maybe Recorder.Recorder -> [Can.Pattern] -> Pattern.State -> Check Args
 argsHelp maybeRec args state =
   case args of
     [] ->
@@ -847,12 +847,12 @@ data TypedArgs =
     }
 
 
-constrainTypedArgs :: Maybe Recorder.Recorder -> Map.Map T.Var Type -> N.Name -> [(Can.Pattern, Can.Type)] -> Can.Type -> IO TypedArgs
+constrainTypedArgs :: Maybe Recorder.Recorder -> Map.Map T.Var Type -> N.Name -> [(Can.Pattern, Can.Type)] -> Can.Type -> Check TypedArgs
 constrainTypedArgs maybeRec rtv name args srcResultType =
   typedArgsHelp maybeRec rtv name Index.first args srcResultType Pattern.emptyState
 
 
-typedArgsHelp :: Maybe Recorder.Recorder -> Map.Map T.Var Type -> N.Name -> Index.ZeroBased -> [(Can.Pattern, Can.Type)] -> Can.Type -> Pattern.State -> IO TypedArgs
+typedArgsHelp :: Maybe Recorder.Recorder -> Map.Map T.Var Type -> N.Name -> Index.ZeroBased -> [(Can.Pattern, Can.Type)] -> Can.Type -> Pattern.State -> Check TypedArgs
 typedArgsHelp maybeRec rtv name index args srcResultType state =
   case args of
     [] ->

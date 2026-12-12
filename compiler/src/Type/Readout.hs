@@ -32,7 +32,6 @@ module Type.Readout
 -- defaulting table for the second kind.
 
 
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import qualified Data.Map.Strict as Map
 
 import qualified String as S
@@ -45,7 +44,8 @@ import qualified AST.Prim.TypeVar as T
 import qualified Elm.ModuleName as ModuleName
 import Type.Recorder (Key, DefKey)
 import qualified Type.Recorder as Recorder
-import Type.Type (Variable, Descriptor(..), Content(..), FlatType(..), SuperType(..))
+import qualified Type.Store as Store
+import Type.Type (Check, Variable, Descriptor(..), Content(..), FlatType(..), SuperType(..))
 import qualified Type.UnionFind as UF
 
 
@@ -86,11 +86,11 @@ data Typed =
 -- READ OUT
 
 
-readout :: Recorder.Recorder -> IO Typed
+readout :: Recorder.Recorder -> Check Typed
 readout recorder =
   do  nodeVars <- Recorder.readNodes recorder
       defVars <- Recorder.readDefs recorder
-      counter <- newIORef (0 :: Int)
+      counter <- Store.newCounter
       mapM_ (nameVars counter 0) (Map.elems nodeVars)
       mapM_ (nameVars counter 0) (Map.elems defVars)
       nodes <- traverse (toType 0) nodeVars
@@ -115,7 +115,7 @@ tooDeep =
   "a type nested more than " ++ show maxDepth ++ " levels deep (not counting function results) is not supported yet"
 
 
-nameVars :: IORef Int -> Int -> Variable -> IO ()
+nameVars :: Store.Counter -> Int -> Variable -> Check ()
 nameVars counter depth var =
   if depth > maxDepth then return () else
   do  (Descriptor content rank mark copy) <- UF.get var
@@ -160,8 +160,7 @@ nameVars counter depth var =
       case maybeName of
         Just name | isUnique name -> return Nothing
         _ ->
-          do  n <- readIORef counter
-              writeIORef counter (n + 1)
+          do  n <- Store.nextCount counter
               let base = maybe (kindBase kind) T.varToChars maybeName
               return $ Just $ T.Var (S.fromChars (base ++ "#" ++ show n)) (kindConstraint kind)
 
@@ -204,7 +203,7 @@ superToKind super =
 -- CONVERT
 
 
-toType :: Int -> Variable -> IO TType
+toType :: Int -> Variable -> Check TType
 toType depth var =
   if depth > maxDepth then return TError else
   do  (Descriptor content _ _ _) <- UF.get var

@@ -43,7 +43,7 @@ type Header = Map.Map N.Name (A.Located Type)
 
 -- In typed mode (Just recorder) every pattern node also gets a type variable of
 -- its own: a flex variable equal to the type the pattern is expected to have.
-add :: Maybe Recorder.Recorder -> Can.Pattern -> E.PExpected Type -> State -> IO State
+add :: Maybe Recorder.Recorder -> Can.Pattern -> E.PExpected Type -> State -> Check State
 add maybeRec pat@(A.At region pattern) expectation state =
   do  newState <- addHelp maybeRec pat expectation state
       case maybeRec of
@@ -58,7 +58,7 @@ add maybeRec pat@(A.At region pattern) expectation state =
               return $ State headers (var:vars) (eqCon:revCons)
 
 
-addHelp :: Maybe Recorder.Recorder -> Can.Pattern -> E.PExpected Type -> State -> IO State
+addHelp :: Maybe Recorder.Recorder -> Can.Pattern -> E.PExpected Type -> State -> Check State
 addHelp maybeRec (A.At region pattern) expectation state =
   case pattern of
     Can.PAnything ->
@@ -179,7 +179,7 @@ getType expectation =
 -- CONSTRAIN LIST
 
 
-addEntry :: Maybe Recorder.Recorder -> A.Region -> Type -> State -> (Index.ZeroBased, Can.Pattern) -> IO State
+addEntry :: Maybe Recorder.Recorder -> A.Region -> Type -> State -> (Index.ZeroBased, Can.Pattern) -> Check State
 addEntry maybeRec listRegion tipe state (index, pattern) =
   let
     expectation =
@@ -192,7 +192,7 @@ addEntry maybeRec listRegion tipe state (index, pattern) =
 -- CONSTRAIN TUPLE
 
 
-addPair :: Maybe Recorder.Recorder -> A.Region -> Can.Pattern -> Can.Pattern -> E.PExpected Type -> State -> IO State
+addPair :: Maybe Recorder.Recorder -> A.Region -> Can.Pattern -> Can.Pattern -> E.PExpected Type -> State -> Check State
 addPair maybeRec region a b expectation state =
   do  aVar <- mkFlexVar
       bVar <- mkFlexVar
@@ -208,7 +208,7 @@ addPair maybeRec region a b expectation state =
       return $ State headers (aVar:bVar:vars) (tupleCon:revCons)
 
 
-addTriple :: Maybe Recorder.Recorder -> A.Region -> Can.Pattern -> Can.Pattern -> Can.Pattern -> E.PExpected Type -> State -> IO State
+addTriple :: Maybe Recorder.Recorder -> A.Region -> Can.Pattern -> Can.Pattern -> Can.Pattern -> E.PExpected Type -> State -> Check State
 addTriple maybeRec region a b c expectation state =
   do  aVar <- mkFlexVar
       bVar <- mkFlexVar
@@ -227,7 +227,7 @@ addTriple maybeRec region a b c expectation state =
       return $ State headers (aVar:bVar:cVar:vars) (tupleCon:revCons)
 
 
-simpleAdd :: Maybe Recorder.Recorder -> Can.Pattern -> Type -> State -> IO State
+simpleAdd :: Maybe Recorder.Recorder -> Can.Pattern -> Type -> State -> Check State
 simpleAdd maybeRec pattern patternType state =
   add maybeRec pattern (E.PNoExpectation patternType) state
 
@@ -236,7 +236,7 @@ simpleAdd maybeRec pattern patternType state =
 -- CONSTRAIN CONSTRUCTORS
 
 
-addCtor :: Maybe Recorder.Recorder -> A.Region -> ModuleName.Canonical -> T.Name -> [T.Var] -> N.Name -> [Can.PatternCtorArg] -> E.PExpected Type -> State -> IO State
+addCtor :: Maybe Recorder.Recorder -> A.Region -> ModuleName.Canonical -> T.Name -> [T.Var] -> N.Name -> [Can.PatternCtorArg] -> E.PExpected Type -> State -> Check State
 addCtor maybeRec region home typeName typeVarNames ctorName args expectation state =
   do  varPairs <- traverse (\var -> (,) var <$> nameToFlex var) typeVarNames
       let typePairs = map (second VarN) varPairs
@@ -256,7 +256,7 @@ addCtor maybeRec region home typeName typeVarNames ctorName args expectation sta
           }
 
 
-addCtorArg :: Maybe Recorder.Recorder -> A.Region -> N.Name -> Map.Map T.Var Type -> State -> Can.PatternCtorArg -> IO State
+addCtorArg :: Maybe Recorder.Recorder -> A.Region -> N.Name -> Map.Map T.Var Type -> State -> Can.PatternCtorArg -> Check State
 addCtorArg maybeRec region ctorName freeVarDict state (Can.PatternCtorArg index srcType pattern) =
   do  tipe <- Instantiate.fromSrcType freeVarDict srcType
       let expectation = E.PFromContext region (E.PCtorArg ctorName index) tipe

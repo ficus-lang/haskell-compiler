@@ -3,6 +3,7 @@ module Type.Type
   ( Constraint(..)
   , exists
   , Variable
+  , Check
   , FlatType(..)
   , Type(..)
   , Descriptor(Descriptor)
@@ -28,7 +29,7 @@ module Type.Type
   where
 
 
-import Control.Monad.State.Strict (StateT, liftIO)
+import Control.Monad.State.Strict (StateT, lift)
 import qualified Control.Monad.State.Strict as State
 import Data.Foldable (foldrM)
 import qualified Data.Map.Strict as Map
@@ -46,6 +47,7 @@ import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Annotation as A
 import qualified Reporting.Error.Type as E
 import qualified Type.Error as ET
+import qualified Type.Store as Store
 import qualified Type.UnionFind as UF
 
 
@@ -84,6 +86,11 @@ exists flexVars constraint =
 
 type Variable =
     UF.Point Descriptor
+
+
+-- Ficus (T5-A4): the monad of the type checker (Type.Store)
+type Check =
+    Store.M Descriptor
 
 
 data FlatType
@@ -228,7 +235,7 @@ infixr 9 ==>
 -- MAKE FLEX VARIABLES
 
 
-mkFlexVar :: IO Variable
+mkFlexVar :: Check Variable
 mkFlexVar =
   UF.fresh flexVarDescriptor
 
@@ -249,7 +256,7 @@ unnamedFlexVar =
 -- MAKE FLEX NUMBERS
 
 
-mkFlexNumber :: IO Variable
+mkFlexNumber :: Check Variable
 mkFlexNumber =
   UF.fresh flexNumberDescriptor
 
@@ -269,13 +276,13 @@ unnamedFlexSuper super =
 -- MAKE NAMED VARIABLES
 
 
-nameToFlex :: T.Var -> IO Variable
+nameToFlex :: T.Var -> Check Variable
 nameToFlex name =
   UF.fresh $ makeDescriptor $
     maybe FlexVar FlexSuper (toSuper name) (Just name)
 
 
-nameToRigid :: T.Var -> IO Variable
+nameToRigid :: T.Var -> Check Variable
 nameToRigid name =
   UF.fresh $ makeDescriptor $
     maybe RigidVar RigidSuper (toSuper name) name
@@ -295,7 +302,7 @@ toSuper (T.Var _ c) =
 -- TO TYPE ANNOTATION
 
 
-toAnnotation :: Variable -> IO Can.Annotation
+toAnnotation :: Variable -> Check Can.Annotation
 toAnnotation variable =
   do  userNames <- getVarNames variable Map.empty
       clearVarNamesMarks variable
@@ -304,9 +311,9 @@ toAnnotation variable =
       return $ Can.Forall freeVars tipe
 
 
-variableToCanType :: Variable -> StateT NameState IO Can.Type
+variableToCanType :: Variable -> StateT NameState Check Can.Type
 variableToCanType variable =
-  do  (Descriptor content _ _ _) <- liftIO $ UF.get variable
+  do  (Descriptor content _ _ _) <- lift $ UF.get variable
       case content of
         Structure term ->
             termToCanType term
@@ -318,7 +325,7 @@ variableToCanType variable =
 
             Nothing ->
               do  name <- getFreshVarName
-                  liftIO $ UF.modify variable (\desc -> desc { _content = FlexVar (Just name) })
+                  lift $ UF.modify variable (\desc -> desc { _content = FlexVar (Just name) })
                   return (Can.TVar name)
 
         FlexSuper super maybeName ->
@@ -328,7 +335,7 @@ variableToCanType variable =
 
             Nothing ->
               do  name <- getFreshSuperName super
-                  liftIO $ UF.modify variable (\desc -> desc { _content = FlexSuper super (Just name) })
+                  lift $ UF.modify variable (\desc -> desc { _content = FlexSuper super (Just name) })
                   return (Can.TVar name)
 
         RigidVar name ->
@@ -346,7 +353,7 @@ variableToCanType variable =
             $(Crash.crash 'variableToCanType) "cannot handle Error types in variableToCanType"
 
 
-termToCanType :: FlatType -> StateT NameState IO Can.Type
+termToCanType :: FlatType -> StateT NameState Check Can.Type
 termToCanType term =
   case term of
     App1 home name args ->
@@ -389,7 +396,7 @@ termToCanType term =
         <*> variableToCanType c
 
 
-fieldToCanType :: Variable -> StateT NameState IO Can.FieldType
+fieldToCanType :: Variable -> StateT NameState Check Can.FieldType
 fieldToCanType variable =
   do  tipe <- variableToCanType variable
       return (Can.FieldType 0 tipe)
@@ -399,28 +406,28 @@ fieldToCanType variable =
 -- TO ERROR TYPE
 
 
-toErrorType :: Variable -> IO ET.Type
+toErrorType :: Variable -> Check ET.Type
 toErrorType variable =
   do  userNames <- getVarNames variable Map.empty
       State.evalStateT (variableToErrorType variable) (makeNameState userNames)
 
 
-variableToErrorType :: Variable -> StateT NameState IO ET.Type
+variableToErrorType :: Variable -> StateT NameState Check ET.Type
 variableToErrorType variable =
-  do  descriptor <- liftIO $ UF.get variable
+  do  descriptor <- lift $ UF.get variable
       let mark = _mark descriptor
       if mark == occursMark
         then
           return ET.Infinite
 
         else
-          do  liftIO $ UF.modify variable (\desc -> desc { _mark = occursMark })
+          do  lift $ UF.modify variable (\desc -> desc { _mark = occursMark })
               errType <- contentToErrorType variable (_content descriptor)
-              liftIO $ UF.modify variable (\desc -> desc { _mark = mark })
+              lift $ UF.modify variable (\desc -> desc { _mark = mark })
               return errType
 
 
-contentToErrorType :: Variable -> Content -> StateT NameState IO ET.Type
+contentToErrorType :: Variable -> Content -> StateT NameState Check ET.Type
 contentToErrorType variable content =
   case content of
     Structure term ->
@@ -433,7 +440,7 @@ contentToErrorType variable content =
 
         Nothing ->
           do  name <- getFreshVarName
-              liftIO $ UF.modify variable (\desc -> desc { _content = FlexVar (Just name) })
+              lift $ UF.modify variable (\desc -> desc { _content = FlexVar (Just name) })
               return (ET.FlexVar name)
 
     FlexSuper super maybeName ->
@@ -443,7 +450,7 @@ contentToErrorType variable content =
 
         Nothing ->
           do  name <- getFreshSuperName super
-              liftIO $ UF.modify variable (\desc -> desc { _content = FlexSuper super (Just name) })
+              lift $ UF.modify variable (\desc -> desc { _content = FlexSuper super (Just name) })
               return (ET.FlexSuper (superToSuper super) name)
 
     RigidVar name ->
@@ -470,7 +477,7 @@ superToSuper super =
     CompAppend -> ET.CompAppend
 
 
-termToErrorType :: FlatType -> StateT NameState IO ET.Type
+termToErrorType :: FlatType -> StateT NameState Check ET.Type
 termToErrorType term =
   case term of
     App1 home name args ->
@@ -598,7 +605,7 @@ getFreshSuperHelp gen index taken =
 -- GET ALL VARIABLE NAMES
 
 
-getVarNames :: Variable -> Map.Map T.Var Variable -> IO (Map.Map T.Var Variable)
+getVarNames :: Variable -> Map.Map T.Var Variable -> Check (Map.Map T.Var Variable)
 getVarNames var takenNames =
   do  (Descriptor content rank mark copy) <- UF.get var
       if mark == getVarNamesMark
@@ -644,7 +651,7 @@ getVarNames var takenNames =
 -- definition in turn, and the definitions of a recursive group share type variables. With the marks left on, the
 -- second getVarNames saw nothing (the names the first call gave were missing from its Forall, so an importing module
 -- crashed in srcTypeToVar) and its fresh names could repeat them. Only called after solving, so noMark is safe.
-clearVarNamesMarks :: Variable -> IO ()
+clearVarNamesMarks :: Variable -> Check ()
 clearVarNamesMarks var =
   do  (Descriptor content rank mark copy) <- UF.get var
       if mark /= getVarNamesMark then return () else
@@ -667,7 +674,7 @@ clearVarNamesMarks var =
 -- REGISTER NAME / RENAME DUPLICATES
 
 
-addName :: Int -> T.Var -> Variable -> (T.Var -> Content) -> Map.Map T.Var Variable -> IO (Map.Map T.Var Variable)
+addName :: Int -> T.Var -> Variable -> (T.Var -> Content) -> Map.Map T.Var Variable -> Check (Map.Map T.Var Variable)
 addName index givenName@(T.Var v c) var makeContent takenNames =
   let
     indexedName =
