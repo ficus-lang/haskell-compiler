@@ -97,6 +97,10 @@ samePattern m =
     Nothing -> 4
 
 
+isBox :: Shape -> Int
+isBox shape = case shape of { Box {} -> 1; Circle {} -> 2; Empty -> 0 }
+
+
 -- R7: what Haskell does not evaluate must not run. `forever' diverges.
 
 forever' :: Int -> Int
@@ -205,6 +209,7 @@ numbers =
   , [total (bump (Tree 1 [Tree 2 [], bump (Tree 3 [Tree 4 []])]))]
   , [ classify n ys | n <- [0, -5, 1, 2, 3, 4], ys <- [[], [1], [2, 8], [3, 9, 9]], n /= 3 || not (null ys) ]
   , [ five a b c d xs | a <- [Just 1, Nothing], b <- [Just 2, Nothing], c <- [Just 3, Nothing], d <- [Just 4, Nothing], xs <- [[], [1], [5, 6]] ]
+  , map isBox [Box 1 2, Circle 3, Empty]
   , map samePattern [Nothing, Just 11, Just 7, Just 2]
   , map lazyWhere [0, 1, 3, 4]
   , [lazyDefault 1 (Just 5), lazyCase 8, lazyLarge 5]

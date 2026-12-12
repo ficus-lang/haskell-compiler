@@ -701,6 +701,8 @@ pattern cx top@(L l pat0) = case pat0 of
           Plain -> case args of
             PrefixCon _ ps -> many (PCon con) ps
             InfixCon a b -> many (PCon con) [a, b]
+            -- `Con {}` matches the constructor whatever its arguments
+            RecCon (HsRecFields [] Nothing) -> ok (PCon con (replicate (ciArity ci) PWild))
             RecCon _ -> un "R3" "record pattern on a constructor without fields"
           Alias fs -> fields fs args (\x -> PVar x)
           WithRecord fs -> fields fs args (\x -> PCon con [PVar x])

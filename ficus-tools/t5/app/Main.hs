@@ -188,7 +188,7 @@ runSurvey out proj mods = do
   writeFile (out </> "modules.tsv") $ unlines $
     intercalate "\t" ("module" : "path" : cols) : [ row (hmName m) (hmPath m) c | (m, c) <- counts ] ++ [row "TOTAL" (show (length mods)) (total (map snd counts))]
   let grand = total (map snd counts)
-      files k = length (filter (Map.member k . snd) counts)
+      files k = length (filter ((> 0) . Map.findWithDefault 0 k . snd) counts)
   writeFile (out </> "totals.tsv") $ unlines $
     "construct\tfiles\thits" : [ intercalate "\t" [k, show (files k), show (Map.findWithDefault 0 k grand)] | k <- cols ]
   writeFile (out </> "groups.tsv") $ unlines $ ("group\tmodules\tlines") :

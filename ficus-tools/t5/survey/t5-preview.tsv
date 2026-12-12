@@ -1,0 +1,510 @@
+kind	rule	construct	count
+Unmapped	A2	MagicHash outside the kernel modules	2139
+Unmapped	-	library ansi-wl-pprint (Doc)	1861
+Unmapped	-	library bytestring	600
+Unmapped	R15	String used as a list	525
+Unmapped	-	library IORef, MVar, ST, unsafePerformIO	243
+Unmapped	R3	refutable pattern inside a record pattern	153
+Unmapped	R13	splice of embedFiles	113
+Unmapped	R18	synonym with more arguments than parameters (eta reduced)	107
+Unmapped	R3	tuple of 4	92
+Unmapped	-	pattern synonym	90
+Unmapped	R18	type variable applied to a type	78
+Unmapped	-	library HTTP	74
+Unmapped	-	library GHC.Internal.Base	68
+Unmapped	-	library template-haskell	58
+Unmapped	R13	splice of Crash.crash	55
+Unmapped	-	library snap (reactor)	41
+Unmapped	R13	splice of Map.require	29
+Unmapped	R18	constraint Applicative	29
+Unmapped	R20	infinite range	29
+Unmapped	-	library GHC.Internal.Control.Exception.Base	28
+Unmapped	-	library GHC.Num.Integer	27
+Unmapped	A2	library GHC.Types	22
+Unmapped	-	library GHC.Internal.Enum	19
+Unmapped	R18	GADT constructor	19
+Unmapped	-	Template Haskell quote	18
+Unmapped	-	library Language.GLSL.Syntax	18
+Unmapped	-	library Data.Graph	17
+Unmapped	-	library Data.Vector.Mutable	16
+Unmapped	-	library GHC.Internal.Real	16
+Unmapped	R18	constraint Monoid	16
+Unmapped	R3	tuple of 5	16
+Unmapped	-	library Control.Monad.IO.Class	15
+Unmapped	-	library GHC.Internal.Arr	15
+Unmapped	-	library GHC.Internal.Text.Read	15
+Unmapped	R17	hand written Eq instance	14
+Unmapped	-	library zip	13
+Unmapped	R6	fall through to an alternative with other patterns	13
+Unmapped	-	library Ptr, ForeignPtr, Addr#	12
+Unmapped	R18	constraint Monad	11
+Unmapped	R3	update of an unknown record	11
+Unmapped	-	library Control.Concurrent.Chan	10
+Unmapped	-	library GHC.Internal.Conc.Sync	9
+Unmapped	R18	rank 2 type	9
+Unmapped	R20	repeat	9
+Unmapped	-	library GHC.Internal.Control.Monad	8
+Unmapped	R13	splice of embedFilesMt	8
+Unmapped	-	library Data.Digest.Pure.SHA	7
+Unmapped	-	library GHC.Internal.Data.Tuple	7
+Unmapped	-	library binary	7
+Unmapped	-	library Data.Sequence.Internal	6
+Unmapped	-	library Data.Vector	6
+Unmapped	-	library GHC.Internal.Control.Monad.Fail	6
+Unmapped	-	library GHC.Internal.Exception.Type	6
+Unmapped	R12	any (Data.Map, Set or List)	6
+Unmapped	R12	null (Data.Map, Set or List)	6
+Unmapped	R18	constraint Num	6
+Unmapped	R12	all (Data.Map, Set or List)	5
+Unmapped	R12	length (Data.Map, Set or List)	5
+Unmapped	-	library Data.HashMap.Internal	4
+Unmapped	-	library Data.Scientific	4
+Unmapped	-	library GHC.Internal.Control.Arrow	4
+Unmapped	-	library GHC.Internal.Data.Functor.Identity	4
+Unmapped	-	library GHC.Internal.Data.Traversable	4
+Unmapped	-	library GHC.Types	4
+Unmapped	R12	concatMap (Data.Map, Set or List)	4
+Unmapped	R12	reverse (Data.Map, Set or List)	4
+Unmapped	R13	splice of Crash.crashIO	4
+Unmapped	R13	splice of Literals.file	4
+Unmapped	R20	range of another type than Int	4
+Unmapped	-	library GHC.Internal.Data.Function	3
+Unmapped	-	library GHC.Internal.Data.String	3
+Unmapped	-	library GHC.Internal.Exception	3
+Unmapped	-	library GHC.Internal.Float	3
+Unmapped	-	library GHC.Internal.Show	3
+Unmapped	-	library Text.Parsec.Error	3
+Unmapped	R12	drop (Data.Map, Set or List)	3
+Unmapped	R12	foldl (Data.Map, Set or List)	3
+Unmapped	R12	isPrefixOf (Data.Map, Set or List)	3
+Unmapped	R25	instance Context	3
+Unmapped	R3	selector of a record with several constructors	3
+Unmapped	R3	tuple of 8	3
+Unmapped	-	library Data.HashMap.Internal.Strict	2
+Unmapped	-	library Data.Text.Lazy.Builder.RealFloat	2
+Unmapped	-	library Data.Tree	2
+Unmapped	-	library GHC.Internal.Foreign.C.Error	2
+Unmapped	-	library GHC.Internal.Foreign.C.String.Encoding	2
+Unmapped	-	library GHC.Internal.Numeric	2
+Unmapped	-	library Text.Parsec.Pos	2
+Unmapped	R12	foldr (Data.Map, Set or List)	2
+Unmapped	R13	splice of fixed	2
+Unmapped	R17	Ord on record data (a record alias has no members)	2
+Unmapped	R3	record construction of a library type	2
+Unmapped	-	library Control.Monad.Trans.Class	1
+Unmapped	-	library Data.Functor.Classes	1
+Unmapped	-	library Data.Time.Clock.POSIX	1
+Unmapped	-	library GHC.Internal.Data.Version	1
+Unmapped	-	library GHC.Internal.Foreign.Marshal.Array	1
+Unmapped	-	library GHC.Internal.Foreign.Marshal.Utils	1
+Unmapped	-	library GHC.Internal.Foreign.Storable	1
+Unmapped	-	library Language.GLSL.Parser	1
+Unmapped	-	library Paths_elm	1
+Unmapped	-	library Text.EditDistance	1
+Unmapped	-	library Text.EditDistance.EditCosts	1
+Unmapped	R12	concat (Data.Map, Set or List)	1
+Unmapped	R12	foldl' (Data.Map, Set or List)	1
+Unmapped	R13	splice of TH.buildReactorFrontEnd	1
+Unmapped	R17	Ord instance away from its type	1
+Unmapped	R17	deriving Bounded	1
+Unmapped	R17	deriving Enum	1
+Unmapped	R18	constraint Functor	1
+Unmapped	R18	constraint MonadSnap	1
+Unmapped	R18	partially applied type	1
+Unmapped	R20	iterate	1
+Unmapped	R20	range with a step	1
+Unmapped	R20	recursive value rs	1
+Unmapped	R25	instance Eq1	1
+Unmapped	R25	instance Exception	1
+Unmapped	R25	instance Foldable	1
+Unmapped	R25	instance IsString	1
+Unmapped	R25	instance Traversable	1
+Unmapped	R5	refutable pattern in a lambda	1
+Unmapped	R7	refutable pattern binding	1
+Pending	R13	string literal at Doc	4505
+Pending	R10	return	2294
+Pending	R12	type (Data.Map, Set or List)	913
+Pending	R12	<> (Data.Map, Set or List)	816
+Pending	R9	do block in State	785
+Pending	R9	do block in IO	727
+Pending	R12	lookup (Data.Map, Set or List)	544
+Pending	R23	type IO	538
+Pending	R10	<$>	526
+Pending	R16	show	407
+Pending	R13	quasiquote [ascii|	374
+Pending	R12	empty (Data.Map, Set or List)	362
+Pending	R12	member (Data.Map, Set or List)	316
+Pending	R12	fromList (Data.Map, Set or List)	305
+Pending	R12	insert (Data.Map, Set or List)	265
+Pending	R9	do block in StateT	216
+Pending	R9	>>	210
+Pending	R9	do block in Parser	210
+Pending	R10	<*>	204
+Pending	R10	fmap	202
+Pending	R13	string literal at Builder	194
+Pending	R11	mapM	178
+Pending	R12	toList (Data.Map, Set or List)	178
+Pending	R22	gets	176
+Pending	R13	string literal at ByteString	175
+Pending	R11	traverse	167
+Pending	R22	modify'	156
+Pending	R12	union (Data.Map, Set or List)	142
+Pending	R11	mapM_	136
+Pending	R23	</>	135
+Pending	R12	zip (Data.Map, Set or List)	133
+Pending	R11	when	124
+Pending	R12	!! (Data.Map, Set or List)	122
+Pending	R14	literal at _	122
+Pending	R12	elems (Data.Map, Set or List)	114
+Pending	R12	findWithDefault (Data.Map, Set or List)	108
+Pending	R9	>>=	106
+Pending	R12	pattern (Data.Map, Set or List)	103
+Pending	R14	literal pattern at Word8	103
+Pending	R11	forM_	100
+Pending	R14	arithmetic at other types than Int	97
+Pending	R9	=<<	97
+Pending	R10	pure	93
+Pending	R14	fromIntegral	91
+Pending	R14	type Word8	84
+Pending	R14	pattern W8#	79
+Pending	R12	map (Data.Map, Set or List)	78
+Pending	R14	literal at Integer	70
+Pending	R12	keys (Data.Map, Set or List)	67
+Pending	R14	literal at Word8	65
+Pending	R23	lookupEnv	65
+Pending	R12	size (Data.Map, Set or List)	61
+Pending	R12	unions (Data.Map, Set or List)	57
+Pending	R9	do block in Task	57
+Pending	R12	null (Data.Map, Set or List)	53
+Pending	R22	get	51
+Pending	R9	do block in Tracker	51
+Pending	R12	singleton (Data.Map, Set or List)	50
+Pending	R9	do block in Result	50
+Pending	R11	forM	49
+Pending	R12	delete (Data.Map, Set or List)	47
+Pending	R9	do block in Maybe	47
+Pending	R12	isJust (Data.Map, Set or List)	42
+Pending	R12	stripPrefix (Data.Map, Set or List)	41
+Pending	R12	difference (Data.Map, Set or List)	40
+Pending	R9	do block in Decoder	39
+Pending	R12	unwords (Data.Map, Set or List)	38
+Pending	R14	literal at Word32	38
+Pending	R11	foldM	37
+Pending	R12	notElem (Data.Map, Set or List)	36
+Pending	R12	takeWhile (Data.Map, Set or List)	35
+Pending	R23	doesFileExist	35
+Pending	R12	dropWhile (Data.Map, Set or List)	33
+Pending	R9	do block in Either	31
+Pending	R12	foldrWithKey (Data.Map, Set or List)	30
+Pending	R12	nub (Data.Map, Set or List)	30
+Pending	R12	insertWith (Data.Map, Set or List)	29
+Pending	R12	unlines (Data.Map, Set or List)	29
+Pending	R23	createDirectoryIfMissing	29
+Pending	R23	stderr	28
+Pending	R11	sequence	27
+Pending	R14	shiftR	27
+Pending	R22	put	27
+Pending	R12	break (Data.Map, Set or List)	26
+Pending	R13	quasiquote [keyword|	26
+Pending	R12	last (Data.Map, Set or List)	25
+Pending	R23	writeFile	25
+Pending	R22	type State	24
+Pending	R10	liftM2	23
+Pending	R12	words (Data.Map, Set or List)	23
+Pending	R23	hPutStrLn	23
+Pending	R23	takeDirectory	23
+Pending	R23	putStrLn	22
+Pending	R12	foldr (Data.Map, Set or List)	21
+Pending	R12	keysSet (Data.Map, Set or List)	21
+Pending	R12	unionWith (Data.Map, Set or List)	21
+Pending	R12	zip3 (Data.Map, Set or List)	21
+Pending	R14	type Word32	21
+Pending	R12	and (Data.Map, Set or List)	20
+Pending	R12	filterWithKey (Data.Map, Set or List)	20
+Pending	R12	maximum (Data.Map, Set or List)	20
+Pending	R9	do block in Unify	19
+Pending	R12	intersection (Data.Map, Set or List)	18
+Pending	R23	stdout	18
+Pending	R11	unless	17
+Pending	R12	filter (Data.Map, Set or List)	17
+Pending	R14	.&.	16
+Pending	R14	type Word64	16
+Pending	R23	doesDirectoryExist	16
+Pending	R12	fromListWith (Data.Map, Set or List)	15
+Pending	R12	lines (Data.Map, Set or List)	15
+Pending	R12	or (Data.Map, Set or List)	15
+Pending	R23	takeExtension	14
+Pending	R25	instance Functor	14
+Pending	R9	do block in a variable monad	14
+Pending	R11	sequenceA	13
+Pending	R12	adjust (Data.Map, Set or List)	13
+Pending	R12	init (Data.Map, Set or List)	13
+Pending	R12	traverseWithKey (Data.Map, Set or List)	13
+Pending	R22	runState	13
+Pending	R12	mapWithKey (Data.Map, Set or List)	12
+Pending	R14	W64#	12
+Pending	R14	div	12
+Pending	R15	ord	12
+Pending	R23	<.>	12
+Pending	R12	head (Data.Map, Set or List)	11
+Pending	R12	mapMaybe (Data.Map, Set or List)	11
+Pending	R14	W8#	11
+Pending	R22	type StateT	11
+Pending	R23	pattern ExitFailure	11
+Pending	R23	pattern ExitSuccess	11
+Pending	R23	proc	11
+Pending	R13	quasiquote [b|	10
+Pending	R14	.|.	10
+Pending	R14	mod	10
+Pending	R23	withCreateProcess	10
+Pending	R25	instance Applicative	10
+Pending	R11	filterM	9
+Pending	R14	literal at Vertex	9
+Pending	R14	pattern W64#	9
+Pending	R15	toUpper	9
+Pending	R23	hFlush	9
+Pending	R23	waitForProcess	9
+Pending	R10	<$	8
+Pending	R10	liftM	8
+Pending	R12	Tip (Data.Map, Set or List)	8
+Pending	R12	intersectionWith (Data.Map, Set or List)	8
+Pending	R12	mapMissing (Data.Map, Set or List)	8
+Pending	R12	notMember (Data.Map, Set or List)	8
+Pending	R15	isAlphaNum	8
+Pending	R23	exitWith	8
+Pending	R23	removeFile	8
+Pending	R23	replaceExtension	8
+Pending	R25	instance Monad	8
+Pending	R10	*>	7
+Pending	R10	<*	7
+Pending	R12	find (Data.Map, Set or List)	7
+Pending	R12	listToMaybe (Data.Map, Set or List)	7
+Pending	R12	nubBy (Data.Map, Set or List)	7
+Pending	R12	splitAt (Data.Map, Set or List)	7
+Pending	R12	withoutKeys (Data.Map, Set or List)	7
+Pending	R14	literal at Float	7
+Pending	R14	literal at Word	7
+Pending	R14	literal at Word64	7
+Pending	R14	shiftL	7
+Pending	R23	exitFailure	7
+Pending	R23	readFile	7
+Pending	R23	splitDirectories	7
+Pending	R23	takeBaseName	7
+Pending	R23	takeFileName	7
+Pending	R9	do block in ST	7
+Pending	R12	catMaybes (Data.Map, Set or List)	6
+Pending	R12	foldrM (Data.Map, Set or List)	6
+Pending	R12	merge (Data.Map, Set or List)	6
+Pending	R13	string literal at _	6
+Pending	R14	toInteger	6
+Pending	R15	toLower	6
+Pending	R23	ExitFailure	6
+Pending	R23	addTrailingPathSeparator	6
+Pending	R23	type ExitCode	6
+Pending	R9	do block in InputT	6
+Pending	R9	do block in Snap	6
+Pending	R11	zipWithM	5
+Pending	R12	elemIndex (Data.Map, Set or List)	5
+Pending	R12	groupBy (Data.Map, Set or List)	5
+Pending	R12	lookupMin (Data.Map, Set or List)	5
+Pending	R14	W32#	5
+Pending	R14	fromInteger	5
+Pending	R15	isDigit	5
+Pending	R15	isUpper	5
+Pending	R22	execState	5
+Pending	R23	canonicalizePath	5
+Pending	R23	error	5
+Pending	R23	findExecutable	5
+Pending	R23	hClose	5
+Pending	R23	hPutStr	5
+Pending	R23	type Completion	5
+Pending	R12	findIndex (Data.Map, Set or List)	4
+Pending	R12	foldr1 (Data.Map, Set or List)	4
+Pending	R12	intersectionWithKey (Data.Map, Set or List)	4
+Pending	R12	isNothing (Data.Map, Set or List)	4
+Pending	R12	mapMaybeWithKey (Data.Map, Set or List)	4
+Pending	R12	zipWithMatched (Data.Map, Set or List)	4
+Pending	R14	literal at Size	4
+Pending	R14	pattern W32#	4
+Pending	R14	quotRem	4
+Pending	R22	evalState	4
+Pending	R23	CreatePipe	4
+Pending	R23	exitSuccess	4
+Pending	R23	os	4
+Pending	R23	utf8	4
+Pending	R23	withFile	4
+Pending	R11	traverse_	3
+Pending	R12	! (Data.Map, Set or List)	3
+Pending	R12	dropMissing (Data.Map, Set or List)	3
+Pending	R12	group (Data.Map, Set or List)	3
+Pending	R12	mergeA (Data.Map, Set or List)	3
+Pending	R12	preserveMissing (Data.Map, Set or List)	3
+Pending	R12	span (Data.Map, Set or List)	3
+Pending	R12	toAscList (Data.Map, Set or List)	3
+Pending	R12	unionsWith (Data.Map, Set or List)	3
+Pending	R14	literal at CInt	3
+Pending	R22	evalStateT	3
+Pending	R23	ExitSuccess	3
+Pending	R23	UseHandle	3
+Pending	R23	WriteMode	3
+Pending	R23	catch	3
+Pending	R23	getArgs	3
+Pending	R23	getCurrentDirectory	3
+Pending	R23	getExecutablePath	3
+Pending	R23	hIsTerminalDevice	3
+Pending	R23	makeRelative	3
+Pending	R23	pathSeparator	3
+Pending	R23	readProcessWithExitCode	3
+Pending	R23	replaceFileName	3
+Pending	R23	type InputT	3
+Pending	R23	withCurrentDirectory	3
+Pending	R9	do block in Chomper	3
+Pending	R9	do block in Q	3
+Pending	R9	do block in Solver	3
+Pending	R11	zipWithM_	2
+Pending	R12	alter (Data.Map, Set or List)	2
+Pending	R12	findMin (Data.Map, Set or List)	2
+Pending	R12	foldl (Data.Map, Set or List)	2
+Pending	R12	foldl' (Data.Map, Set or List)	2
+Pending	R12	intersect (Data.Map, Set or List)	2
+Pending	R12	isSubmapOfBy (Data.Map, Set or List)	2
+Pending	R12	mapMaybeMissing (Data.Map, Set or List)	2
+Pending	R12	minimum (Data.Map, Set or List)	2
+Pending	R12	partitionWithKey (Data.Map, Set or List)	2
+Pending	R12	transpose (Data.Map, Set or List)	2
+Pending	R12	traverseMissing (Data.Map, Set or List)	2
+Pending	R12	zipWithAMatched (Data.Map, Set or List)	2
+Pending	R12	zipWithMaybeMatched (Data.Map, Set or List)	2
+Pending	R13	quasiquote [table|	2
+Pending	R14	literal at Word16	2
+Pending	R15	chr	2
+Pending	R15	isAlpha	2
+Pending	R15	isAsciiLower	2
+Pending	R15	isLower	2
+Pending	R15	isSpace	2
+Pending	R22	modify	2
+Pending	R23	Exclusive	2
+Pending	R23	ReadMode	2
+Pending	R23	dropExtension	2
+Pending	R23	evaluate	2
+Pending	R23	getDirectoryContents	2
+Pending	R23	getFileSystemEncoding	2
+Pending	R23	getPermissions	2
+Pending	R23	hDuplicateTo	2
+Pending	R23	hSetEncoding	2
+Pending	R23	handleInterrupt	2
+Pending	R23	ioError	2
+Pending	R23	isExtensionOf	2
+Pending	R23	joinPath	2
+Pending	R23	listDirectory	2
+Pending	R23	makeAbsolute	2
+Pending	R23	openBinaryTempFile	2
+Pending	R23	putStr	2
+Pending	R23	removeDirectoryRecursive	2
+Pending	R23	renameFile	2
+Pending	R23	setLocaleEncoding	2
+Pending	R23	splitFileName	2
+Pending	R23	takeExtensions	2
+Pending	R23	throwIO	2
+Pending	R23	type Handle	2
+Pending	R23	userError	2
+Pending	R23	withFileLock	2
+Pending	R9	do block in Extractor	2
+Pending	R10	$>	1
+Pending	R10	liftA2	1
+Pending	R11	sequenceA_	1
+Pending	R11	sequence_	1
+Pending	R11	void	1
+Pending	R12	Bin (Data.Map, Set or List)	1
+Pending	R12	\\ (Data.Map, Set or List)	1
+Pending	R12	disjoint (Data.Map, Set or List)	1
+Pending	R12	dropWhileEnd (Data.Map, Set or List)	1
+Pending	R12	foldMap (Data.Map, Set or List)	1
+Pending	R12	foldMapWithKey (Data.Map, Set or List)	1
+Pending	R12	foldl1' (Data.Map, Set or List)	1
+Pending	R12	foldlWithKey (Data.Map, Set or List)	1
+Pending	R12	foldr' (Data.Map, Set or List)	1
+Pending	R12	fromDistinctAscList (Data.Map, Set or List)	1
+Pending	R12	genericIndex (Data.Map, Set or List)	1
+Pending	R12	lefts (Data.Map, Set or List)	1
+Pending	R12	mapAccum (Data.Map, Set or List)	1
+Pending	R12	mapEither (Data.Map, Set or List)	1
+Pending	R12	mapKeysMonotonic (Data.Map, Set or List)	1
+Pending	R12	maybeToList (Data.Map, Set or List)	1
+Pending	R12	minViewWithKey (Data.Map, Set or List)	1
+Pending	R12	scanr (Data.Map, Set or List)	1
+Pending	R12	tails (Data.Map, Set or List)	1
+Pending	R12	traverseMaybeWithKey (Data.Map, Set or List)	1
+Pending	R12	unionWithKey (Data.Map, Set or List)	1
+Pending	R12	unzip3 (Data.Map, Set or List)	1
+Pending	R12	zip4 (Data.Map, Set or List)	1
+Pending	R12	zipWithMaybeAMatched (Data.Map, Set or List)	1
+Pending	R13	quasiquote [builder|	1
+Pending	R13	quasiquote [fsm|	1
+Pending	R14	complement	1
+Pending	R14	divMod	1
+Pending	R14	literal at CMode	1
+Pending	R14	literal at POSIXTime	1
+Pending	R14	literal pattern at _	1
+Pending	R14	type Word16	1
+Pending	R14	xor	1
+Pending	R15	isAsciiUpper	1
+Pending	R22	StateT	1
+Pending	R22	runStateT	1
+Pending	R23	Completion	1
+Pending	R23	IO	1
+Pending	R23	NoStream	1
+Pending	R23	appendFile	1
+Pending	R23	completeWord	1
+Pending	R23	executable	1
+Pending	R23	getAppUserDataDirectory	1
+Pending	R23	getInputLine	1
+Pending	R23	getInputLineWithInitial	1
+Pending	R23	getLine	1
+Pending	R23	getTemporaryDirectory	1
+Pending	R23	hDuplicate	1
+Pending	R23	hFileSize	1
+Pending	R23	hGetContents	1
+Pending	R23	isRelative	1
+Pending	R23	normalise	1
+Pending	R23	openFile	1
+Pending	R23	openTempFile	1
+Pending	R23	pattern Background	1
+Pending	R23	pattern BoldIntensity	1
+Pending	R23	pattern DoubleUnderline	1
+Pending	R23	pattern FaintIntensity	1
+Pending	R23	pattern Foreground	1
+Pending	R23	pattern NoUnderline	1
+Pending	R23	pattern NormalIntensity	1
+Pending	R23	pattern Reset	1
+Pending	R23	pattern SetBlinkSpeed	1
+Pending	R23	pattern SetColor	1
+Pending	R23	pattern SetConsoleIntensity	1
+Pending	R23	pattern SetDefaultColor	1
+Pending	R23	pattern SetItalicized	1
+Pending	R23	pattern SetPaletteColor	1
+Pending	R23	pattern SetRGBColor	1
+Pending	R23	pattern SetSwapForegroundBackground	1
+Pending	R23	pattern SetUnderlining	1
+Pending	R23	pattern SetVisible	1
+Pending	R23	pattern SingleUnderline	1
+Pending	R23	pattern UserInterrupt	1
+Pending	R23	runInputT	1
+Pending	R23	setEnv	1
+Pending	R23	splitExtension	1
+Pending	R23	stToIO	1
+Pending	R23	type CMode	1
+Pending	R23	type Color	1
+Pending	R23	type ColorIntensity	1
+Pending	R23	type ConsoleIntensity	1
+Pending	R23	type ConsoleLayer	1
+Pending	R23	type CreateProcess	1
+Pending	R23	type SGR	1
+Pending	R23	type Settings	1
+Pending	R23	type Underlining	1
+Pending	R23	withArgs	1
+Pending	R23	withInterrupt	1
+Pending	R23	writable	1
+Pending	R9	do block in unknown	1
+Note	R26	expression signature dropped	163
+Note	R16	deriving Show dropped	42

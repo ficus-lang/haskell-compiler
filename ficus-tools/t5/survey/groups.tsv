@@ -1,0 +1,17 @@
+group	modules	lines
+Ficus	135	27110
+Reporting	22	13216
+(builder)	23	8933
+(terminal)	34	8589
+Type	16	8049
+(src/utils)	14	5540
+Parse	22	5461
+Canonicalize	24	5126
+AST	22	4084
+Elm	14	3471
+Generate	8	3174
+Optimize	6	2133
+Json	3	1340
+Data	5	1047
+Nitpick	4	830
+Compile	1	250

@@ -1,0 +1,126 @@
+26	Ficus.Mono.CGen.Expr	closureCall genExpr atomsTo kernelCall kernelCall/shortCircuit jsArrayCall vectorCall atoms externCallB vdomCall jsonBytesCall jsonBytesCall/call jsonBytesCall/callWith jsonBytesCall/constant jsonBytesCall/run jsonBytesCall/readInt jsonBytesCall/reader effectCall effectCall/value effectCall/call effectCall/routed effectCall/mapped unknownCall genCase genExpr/ifChain genExpr/assign
+23	Parse.Expression	term list expression let_ chompLetDef definition chompDefArgsAndBody destructure chompLetDefs if_ chompIfEnd case_ chompBranch chompCaseEnd function possiblyNegativeTerm chompExprEnd chompListEnd record chompField chompFields tuple chompTupleEnd
+21	Type.Constrain.Expression	recDefsHelp constrain constrainHelp constrainList constrainListEntry constrainBinop constrainLambda constrainCall constrainArg constrainIf constrainCase constrainCaseBranch constrainDef constrainRecursiveDefs constrainDestruct constrainUpdate constrainUpdateField constrainRecord constrainField constrainPair constrainTriple
+20	Generate.JavaScript.Expression	generateBasicsCall generateJsExpr generate generateCall generateCoreCall generateCallHelp generateTailCall generateTailCall/toTempVars generateIf generateIf/convertBranch generateDef generateTailDef generateCase goto generateDecider generateCaseBranch generateRecord generateRecord/toPair genAppend toSeqs
+16	Ficus.Mono.Rc.Walk	callArgs callArgs/step rc lateSpec rcNode rcCall rcKernel withCall ownedArgs rcApply rcIf rcIf/go rcCase rcCase/branches rcCase/specBranch rcCase/viewBranch
+16	Type.Unify	unifyRecord subUnify guardedUnify actuallyUnify unifyFlexSuper unifyFlexSuperStructure unifyFlexSuperStructure/custom unifyComparableRecursive unifyFlexSuperStructure/container unifyRigid unifyAlias unifyAliasArgs unifyStructure unifyArgs unifySharedFields unifyField
+14	Ficus.Mono.Known	tryExpand rewriteClone rw forceIterArgs forceIter tryExpandIter rwCall iterCall rwCallBase rwCallBase/exact rwCallBase/exact' rwCallBase/spec trySpecialize iterCase
+11	Optimize.Expression	optimizePotentialTailCall optimizeTail optimize optimize/optimizeBranch optimizeDef optimizeDefHelp optimizePotentialTailCallDef optimize/optimizeBranch optimizeUpdate optimizeTail/optimizeBranch optimizeTail/optimizeBranch
+10	Ficus.JsElab.Members	memberAt compareFn compareFn/go compareFn/tuple customMember customMember1 requiredAt eqFn eqFn/go eqFn/container
+10	Ficus.Mono.RcCheck	owned call kernelCallArgs' view viewRecord kernelCallArgs ifChain caseOf branchBody specOf
+10	Ficus.Mono.Spec.Expr	appliedFn specExpr specNegate specLet drain genClone specCall specWorker specCall' specLambda
+10	Parse.Pattern	termHelp tuple expression exprPart exprPartArgs term exprHelp tupleHelp list listHelp
+10	Reporting.Error.Syntax	toLetDefReport toExprReport toLetReport toLetDestructReport toCaseReport toIfReport toListReport toRecordReport toTupleReport toFuncReport
+9	Generate.JavaScript.Builder	fromStmt fromStmtBlock fromExpr fromField makeDot makeBracketed fromLValue fromClause varToBuilder
+9	Optimize.Port	encodeTriple encodeTriple/encodeArg toEncoder encodePair encodePair/encodeArg encodeMaybe encodeList encodeArray toEncoder/encodeField
+9	Optimize.Port	toDecoder decodePair indexAndThen decodeTriple decodeMaybe decodeList decodeArray decodeRecord fieldAndThen
+8	Generate.JavaScript	generateManager addGlobal addGlobalHelp addJsKernel addJsKernel/withKernel addJsKernel/addOne addGlobalHelp0 addGlobalHelp0/addDeps
+8	Type.Constrain.Pattern	add addHelp addPair simpleAdd addTriple addCtor addCtorArg addEntry
+7	Canonicalize.Expression	canonicalizeLet addDefNodes canonicalize canonicalizeBinops canonicalizeBinops/canonicalizeHelp canonicalizeIfBranch canonicalizeCaseBranch
+7	Parse.Type	app chompArgs term expression chompTupleEnd chompField chompRecordEnd
+6	AST.Utils.Type	dealias dealiasHelp dealiasHelp/go dealiasRecord iteratedDealias dealiasField
+6	Json.Decode	pValue pObject pField pObjectHelp pArray pArrayHelp
+6	Nitpick.PatternMatches	checkExpr checkIfBranch checkDef checkCases checkCaseBranch checkField
+5	Ficus.JsElab.Expr	elabDef elabExpr headOf elabLocalDef letCopies
+5	Ficus.Mono.Spec.Members	containerMember memberClone memberCloneAt derivedAt containerMembers
+5	Elm.Details	crawlFile crawlImports crawlModule crawlKernel crawlOverlay
+4	Canonicalize.Kind	paramKinds walkType walkField walkRow
+4	Canonicalize.Pattern	canonicalize canonicalizeCtor canonicalizeCtor/toCanonicalArg canonicalizeList
+4	Canonicalize.Type	canonicalize canonicalizeType canonicalizeFields canonicalizeFields/canonicalizeField
+4	Ficus.Mono.Borrow	ownedVars/borrowed ownedVars/owned ownedVars/call ownedVars/headUse
+4	Ficus.Mono.Hoist	walk walk/sub node node/sub
+4	Ficus.Mono.KnownAlt	unswitch walk visit unswitch/refuse
+4	Ficus.Mono.Rc.Mutate	rcMutate/mutNode rcMutate/mut rcMutate/site rcMutate/pair
+4	Ficus.Mono.Reuse	placeToken/go placeToken/firstOf placeToken/ifChain placeToken/arm
+4	Generate.C	choiceKernel exprKernel defKernel deciderKernel
+4	Generate.C	ppExpr ppDef ppDecider ppField
+4	Json.Encode	encodeArray encodeHelp encodeObject encodeField
+4	Reporting.Error.Syntax	toTRecordReport toTypeReport toTTupleReport toTListReport
+4	Type.Error	addField toDoc fieldsToDocs aliasToDoc
+4	Type.Error	diffRecord diffRecord/toOverlapDocs toDiff diffAliasedRecord
+4	Build	crawlDeps crawlDeps/crawlNew crawlModule crawlFile
+3	AST.Optimized	eChoice eExpr eDef
+3	AST.Optimized	dChoice dExpr dDef
+3	Elm.Interface	eAliasType eType eFieldType
+3	Elm.Interface	dAliasType dType dFieldType
+3	Ficus.Mono.Derived	mtypeSource mtypeSource/arg mtypeSource/argFun
+3	Ficus.Mono.IterState	argClasses/go argClasses/sub argClasses/argOf
+3	Ficus.Mono.LeafSplit	analyse/go analyse/chain analyse/sequential
+3	Ficus.Mono.ManagerOrder	managerOrder/visit managerOrder/help managerOrder/deps
+3	Ficus.Mono.Spec.Types	rowFieldsT/own classOfT rowFieldsT
+3	Json.Encode	encodeUgly encodeUgly/encodeEntry encodeUgly/encodeEntry
+3	Nitpick.Debug	deciderHasDebug hasDebug defHasDebug
+3	Optimize.Expression	destructCtorArg destructHelp destructTwo
+3	Parse.Space	eatLineComment eatSpaces eatMultiComment
+3	Parse.String	chompChar/loop chompChar/loop1 chompChar/loopN
+3	Reporting.Error.Kind	ppType/go ppType/app ppType/fieldDoc
+3	Reporting.Error.Syntax	toPatternReport toPTupleReport toPListReport
+3	Reporting.Error.Syntax	toDeclarationsReport toDeclTypeReport toCustomTypeReport
+3	Type.Readout	matchT/goStripped matchT/goList matchT/go
+3	Type.Type	fieldToCanType variableToCanType termToCanType
+3	Type.Type	contentToErrorType termToErrorType variableToErrorType
+3	Literals	table/digits table/spaces table/blanks
+3	Literals	builderHelp/goHex2 builderHelp/go builderHelp/goHex
+2	AST.Prim.Module	chomper/first chomper/inner
+2	AST.Utils.Type	deepDealias deepDealiasField
+2	Canonicalize.Derive	render renderArg
+2	Canonicalize.DeriveChecks	nonRegularGroup/walk nonRegularGroup/step
+2	Canonicalize.Effects	checkFieldPayload checkPayload
+2	Canonicalize.Expression	checkCycle/add checkCycle/loop
+2	Canonicalize.FicConstraintArgs	checkDef checkExpr
+2	Canonicalize.Type	addFieldFreeVars addFreeVars
+2	Elm.Compiler.Type	fromRawType fromRawType/fromField
+2	Elm.Compiler.Type	toDoc entryToDoc
+2	Elm.Kernel	chompTag chompChunks
+2	Ficus.JsElab.Let	renameUses/go renameUses/goDef
+2	Ficus.JsElab.Types	typeText typeText/paren
+2	Ficus.Mono.CGen.Functions	genRet genRet/genIfRet
+2	Ficus.Mono.CGen.Pattern	compilePat compilePat/subs
+2	Ficus.Mono.Determined	fill/go fill/goAll
+2	Ficus.Mono.Determined	subExprs subExprs/defBody
+2	Ficus.Mono.Extern	display display/atom
+2	Ficus.Mono.HoistCheck	nonRetaining/uses nonRetaining/argUses
+2	Ficus.Mono.HoistCheck	hoistCheck/walk hoistCheck/at
+2	Ficus.Mono.Inline	freshPat freshPat/pats
+2	Ficus.Mono.Inline	reclass/inner reclass/arg
+2	Ficus.Mono.KnownAlt	choiceOf/branch choiceOf/go
+2	Ficus.Mono.KnownAlt	siteOf/at siteOf/go
+2	Ficus.Mono.KnownIter	argOnly/go argOnly/arg
+2	Ficus.Mono.KnownIter	reduceTuples reduceTuples/descendT
+2	Ficus.Mono.Layout	fieldRead/inner fieldRead/parts'
+2	Ficus.Mono.Members	matchM/go matchM/goAll
+2	Ficus.Mono.Rc.Mutate	rcMutateSplit/mut rcMutateSplit/kids
+2	Ficus.Mono.Rc.Mutate	rcMutateS6/mut rcMutateS6/kids
+2	Ficus.Mono.Rc.Reuse	renameLocal/go renameLocal/node
+2	Ficus.Mono.RowShape	rowParams/inField rowParams/go
+2	Ficus.Mono.Spec.Members	holdsMember/go holdsMember/goAll
+2	Ficus.Mono.Spec.Types	unresolvedNumber unresolvedNumber/firstJust
+2	Ficus.Mono.Unbox	checkCounted/walk checkCounted/es0
+2	Ficus.Mono.Unbox	rwNT site
+2	Ficus.Mono.Unbox	flatten/one flatten/many
+2	Ficus.Mono.WrapperMain	bind bind/one
+2	Ficus.Mono.WrapperMain	follow follow/continue
+2	Generate.JavaScript	addSubTrie generateExports
+2	Json.Decode	pairsHelp pairsHelp/ok'
+2	Json.Decode	oneOfHelp oneOfHelp/err'
+2	Json.Decode	listHelp listHelp/ok'
+2	Json.String	chompEscape chompChunks
+2	Nitpick.PatternMatches	cons simplify
+2	Nitpick.PatternMatches	isUseful isUseful/isUsefulAlt
+2	Nitpick.PatternMatches	isExhaustive isExhaustive/isAltExhaustive
+2	Optimize.Case	toChain treeToDecider
+2	Optimize.Expression	decidecHasTailCall hasTailCall
+2	Reporting.Render.Type	canToDoc canFieldToDoc
+2	Reporting.Render.Type	srcToDoc srcFieldToDocs
+2	Type.Dump	rowVarNames rowVarNames/extVars
+2	Type.Dump	walkExpr walkDef
+2	Type.Instantiate	fromSrcFieldType fromSrcType
+2	Type.Readout	eqT eqT/eqMaybe
+2	Type.Requirements	defKinds exprKinds
+2	Type.Solve	restore restoreContent
+2	Type.Solve	srcTypeToVar srcFieldTypeToVar
+2	Type.Solve	adjustRank adjustRankContent
+2	Deps.Diff	diffFields diffType
+2	Deps.Solver	oneOf oneOf/tryTail
+2	Generate	listDumps listEntry
+2	FicusTest.Find	modulesUnder modulesUnder/visit
