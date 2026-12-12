@@ -153,9 +153,10 @@ def main():
             counts = [l for l in out.splitlines() if "names) kept" in l or "fully mapped" in l]
             d = project(a.work, "all-" + name + "-project", [wout, wlib]); src = os.path.join(d, "src")
             if assume:
-                # Terminal.Main is the program, not a module; `Name` is String for its users (decision 7)
+                # Terminal.Main is the program, not a module; the string types are String for their users (decision 7)
                 os.remove(os.path.join(src, "Terminal", "Main.fic"))
-                run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic"], src)
+                run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic", "Compiler/String.fic:String", "Compiler/AST/Prim/TypeName.fic"], src)
+                print(run([sys.executable, os.path.join(assumed, "held.py"), "."], src)[1], end="")
             files = []
             for p, _, fs in os.walk(src):
                 for f in fs:

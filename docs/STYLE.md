@@ -278,16 +278,21 @@ a function without a test is a function nobody has compared.
 
 The T5 port turns the Haskell compiler into Ficus. These rules keep the port reviewable against its source.
 
-**Type classes become attached functions or explicit records.** A class with instances on types the port owns (`Ord`, `Eq`, `Show` of
-compiler types) becomes members and constraints. A class used for types the port does not own, or a higher-kinded class (`Functor`,
-`Monad`; not planned in Ficus), becomes a record of functions passed as an argument. *Why:* the two are the only mechanisms Ficus has;
-the record is explicit where a constraint cannot reach.
+**Type classes become attached functions or functions of the type's module.** `Ord` on a type the port owns becomes its member `compare`;
+`Eq` is `==`. A class over type constructors (`Functor`, `Applicative`, `Monad`, `Foldable`, `Traversable`; not planned in Ficus) becomes
+plain functions of the module that defines the type: `M.map`, `M.ok`, `M.andMap`, `M.chain`, `M.traverse`, where `M` is the module of the
+monad's own type (`Parser`, `Annotation`, ...), or its `T5` library module for a type that Haskell's libraries define (`T5.Either`, `T5.State`). Code that is generic in the monad takes the functions it needs as leading
+arguments. *Why:* the call says which monad it is in, the names are the same in every module, and a reviewer finds the instance where
+Haskell has it.
 
 ```elm
--- good
-type alias Traversal f = { map : ..., andThen : ... }
+-- good: `chain` of the module that defines the type
+Parser.chain (\name -> Parser.map (Tuple.pair name) body) lower
 
--- bad: inventing a module per instance (`ResultMonad.bind`, `StateMonad.bind`) and copying call sites
+-- good: generic in the monad, the functions are arguments
+traversePair : ((b -> ( k, b )) -> fB -> fPair) -> (a -> fB) -> ( k, a ) -> fPair
+
+-- bad: a module made for one instance (`ResultMonad.bind`), away from the type
 ```
 
 **Monad stacks become `Result` and state-passing pipelines.** `ExceptT e (State s) a` becomes `s -> ( Result e a, s )`, chained with

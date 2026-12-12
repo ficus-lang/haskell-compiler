@@ -2,7 +2,7 @@
 -- | The rules (docs/T5-TRANSLATOR-DESIGN.md section 3, in the forms of section 9.3). Implemented: R1-R22, R25 and the
 -- primitive arithmetic (R13: names, keywords, crashes; not yet R23, all that is in IO); docs/T5-SKEL-NOTES.md has the decided forms.
 -- Whatever no implemented rule covers becomes a 'Hole' with the rule that would cover it; nothing is guessed.
-module T5.Translate (Cx(..), Gen(..), translateDecls, genericParams, derivedDecls, traverseKey, Emitted(..), issuesOf, siblings) where
+module T5.Translate (Cx(..), Gen(..), translateDecls, genericParams, derivedDecls, traverseKey, typeName, Emitted(..), issuesOf, siblings) where
 
 import Control.Monad (forM, forM_)
 import Control.Monad.State.Strict (State, get, modify', put, runState)

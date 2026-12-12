@@ -103,7 +103,7 @@ Everything above describes the skeleton (`5d2a51c8`); this section replaces its 
 | String used as a list | By type. A list function at `[Char]` is its `String` counterpart (`t5-names.tsv`, helpers in `lib/T5/String.fic`), otherwise `String.toList` / `fromList` at the boundary; patterns go through `String.uncons`. `length` is `T5.String.length`: code points, not UTF-16 units. |
 | Refutable pattern in a record pattern | The match compiler (R6) tests the field. A guarded row that falls through to rows binding variables is split over them. |
 | Synonyms | Eta reduced: expanded with a fresh parameter. Pattern synonyms: expanded at the use, in patterns and expressions. |
-| Tuples of 4 or more | `( a, ( b, ( c, d ) ) )` in types, patterns and expressions. |
+| Tuples of 4 or more | `( ( a, b, c ), d )`: the first three and the rest, in types, patterns and expressions. |
 | Unboxed literals, arithmetic | Plain or sized type, wraparound of the Haskell width; comparisons become `Bool` where `isTrue#` asks for it, else 1 or 0. |
 | `Doc`, `ByteString`, `Builder` | Calls to `Kernel.Doc` (27 rows), `Kernel.ByteString` (37), `Kernel.Builder` (18). Not written: `check/stubs` has their types only. |
 | R9, R10 | `do`, `>>=`, `<$>`, `<*>` by the block's monad: `chain`, `map`, `andMap` of the type's module. |
@@ -187,3 +187,79 @@ The seven copies of `breakOn` could become one helper over `String.indexes`. A `
 2. **R25:** plain functions in the type's module, not attached members.
 3. **`*>` in a monad variable** (`Data/Map/Utils.hs:248`, 258; 4 hits): it may stop or collect, so it is UNMAPPED. Proposed: the instance's `*>` as one more member argument.
 4. The kernels' function names (`Kernel.Doc.hang` ...) are a proposal; they are in `t5-names.tsv` only.
+
+# T5-rules2: containers, numbers, characters, `show`, 12 Dec 2026
+
+Branch `feat/t5-rules2` from `afe6bd95`. Decided before: `M.chain` stays (STYLE.md section 8 says so now), instances stay plain functions, the
+`Kernel.*` names stand. This section replaces the counts and the UNMAPPED and PENDING tables above.
+
+## Rules
+
+| Rule | What was done |
+|---|---|
+| R12 | `Data.Map`, `IntMap`, `Data.Set`, `IntSet` and `Data.Map.Utils` are `T5.Map` and `T5.Set` (over `Dict` and `Set`, started from the port); merge tactics, traversals with a key, `Foldable` at both. The remaining functions of lists, `Maybe`, `Either`, pairs. A type variable used as a key is `comparable` in signatures, also where Haskell has no `Ord`. |
+| R14 | By type: `Int`, sized, `Integer` (`T5.Integer`, over the core package's `BigInt`), `Double`. `fromIntegral` wraps as in Haskell; `div`, `mod`, `quot`, `rem`, shifts by any count, bits, bounds, ranges at `Int`, sized types and `Char`. |
+| R15 | `T5.Char`: Haskell's character tables (Elm's functions know ASCII only). |
+| R16 | `show` at built in types, lists, strings, tuples, `Maybe`, `Either`, maps and sets (`T5.Show`). Not at project types with a derived `Show`: 13 left. |
+| R13 | `[ascii\|`, `[keyword\|`, the name literals, `$(Crash.crash 'f)` and `$(Map.require 'f)` with their module and line. |
+| R17 | A written `==` that compares all fields is dropped: Ficus's `==` does that. |
+| R18 | `*>` in a monad variable is one more argument. |
+| R20 | `[n ..]` and `repeat x` get their length from the lists they go with. |
+| none | A module without declarations gets `noDeclarations : ()`, because Ficus wants at least one. |
+
+**A record type with an `Ord` instance is now a constructor around a record** (R3 made it an alias): `ModuleName.Canonical`, `Pkg.Canonical`,
+`Facts.UseFact`. Ficus compares records by field name, Haskell by field order, so the order of maps, and with it the output, would have differed without an error.
+
+Derived order is the same as Haskell's for `Bool`, `Ordering`, `Maybe`, `()` and constructors; not for `Result` (`Err` is the greater) and records. t5 reports
+those (R17). `Bool`, `Order` and `()` cannot be keys in Ficus: 8 hits.
+
+**Costs that differ:** `T5.Map.size`, `findMin`, `lookupMin` and `minViewWithKey` are linear. A loop that takes the least key each time becomes quadratic.
+
+**HIE files share types** that differ only in variable names, so a function's type can carry another function's variables. Generic calls and
+`T5.Settle` (local functions without a signature, used at one type) now match variables by position.
+
+## Checks
+
+- **Fixture:** eleven modules, 372 lines equal to Haskell's in C (before: 125). New: `Maps`, `Lists`, `Numbers`, `Chars` (all characters but the surrogates),
+  `Empty`. It found about 15 defects in the new rules and the library.
+- **Complete, and compile in the assumed check:** `Canonicalize.Pattern`, `Canonicalize.Type`, `Optimize.DecisionTree`. Not run yet: they need the modules they import.
+- `Type.Occurs` (19 places) and `Type.Instantiate` (22) have nothing UNMAPPED. Each needs R23 only: they work in `IO` on `UF.Point`.
+- Two previews are identical.
+
+## Counts
+
+5,422 declarations in 338 modules (15 kernel modules left aside).
+
+| | T5-rules | Now |
+|---|---|---|
+| fully mapped declarations | 2,860 | **4,318** |
+| modules without UNMAPPED or PENDING | 37 | **157** |
+| compile with nothing else | 766 | **1,368** |
+| compile with everything unmapped assumed | 2,629 | **@ASSUMED@** |
+| UNMAPPED | 2,034 | 1,733 |
+| PENDING | 9,495 | 3,583 |
+
+| UNMAPPED | Hits | |
+|---|---|---|
+| other libraries | 498 | HTTP 75, template-haskell 72, snap 41, bytestring 38, exceptions 28 |
+| MagicHash, address; `coerce` | 641 | T5-A2 |
+| `IORef`, `MVar`, `ST`, `unsafePerformIO` | 251 | R24 |
+| R13 splices | 143 | `embedFiles` 121 |
+| R18 | 50 | GADT 19, rank 2 types 9 |
+| R10 | 30 | `InputT`, `Snap`, `Identity` |
+| R17 | 23 | written `Eq` 10 (the string types), `Bool` as a key or compared 11 |
+| R12 | 23 | code on the nodes of `Data.Map` (`NonEmptyMap`) |
+| R14 | 21 | 32 bit `Float` 7, bits of `Integer` |
+| R3 16, R16 13, R20 9, others 15 | 53 | |
+
+| PENDING | Hits | |
+|---|---|---|
+| R23 | 3,564 | `IO` |
+| R13 | 14 | `[b\|` 10, `[table\|` 2, `[builder\|`, `[fsm\|` |
+| R14 | 5 | C types in `IO` code |
+
+## Found: the compiler's type checking time doubles per local definition
+
+`ficus-tools/t5/check/issues/let-time/LetTime.fic`, without any t5 output: a local definition that uses a custom type with `derive compare` as a `comparable`
+makes the compiler (`elmficHead`) about 1.6 times slower for **every** local definition checked after it in the same `let`. 14 of them: 0.25 s;
+17: 1.1 s; 19: 2.7 s. With `Int`: 0.04 s always. @SLOWTEXT@

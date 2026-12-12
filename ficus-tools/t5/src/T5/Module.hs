@@ -129,7 +129,7 @@ translateModule cx emitted rq = Output
     (typeRefs, valueRefs) = (Set.fromList (concatMap (fst . collect . emTop) kept), Set.fromList (concatMap (snd . collect . emTop) kept))
     -- a constructor is exposed through its type
     constructorText r
-      | isConName (refName r) = case [ snd t | (t, ti) <- Map.toList (prTypes (cxProj cx)), Map.lookup (fst t) (cxModules cx) == Just (refHome r), c <- tiCons ti, ciName c == refName r, not (tiAlias ti) ] of
+      | isConName (refName r) = case [ typeName cx t | (t, ti) <- Map.toList (prTypes (cxProj cx)), Map.lookup (fst t) (cxModules cx) == Just (refHome r), c <- tiCons ti, ciName c == refName r, not (tiAlias ti) ] of
           t : _ -> t ++ "(..)"
           [] -> refName r
       | otherwise = refName r
