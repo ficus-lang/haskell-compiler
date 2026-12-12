@@ -1,6 +1,6 @@
 module Kernel.ByteString exposing
     ( ByteString
-    , empty, fromVector, toVector, fromBytes, fromLatin1, toLatin1, fromString, toString, slice, textSlice
+    , empty, fromVector, toVector, fromBytes, fromLatin1, toLatin1, fromString, toString, toText, slice, textSlice
     , equal, length, null, index, indexChar
     , append, concat, replicate
     , drop, take, splitAt, span, breakSubstring, unconsChar, breakChar, takeWhileChar, dropWhileChar
@@ -125,7 +125,14 @@ toString (ByteString b) =
     bytesUtf8 b.bytes b.start (b.start + b.size)
 
 
-{-| Bytes that are known to be UTF-8.
+{-| Bytes that are known to be UTF-8, as they are. `toString` is not the same on valid text: it replaces U+FFFE and U+FFFF.
+-}
+toText : ByteString -> String
+toText (ByteString b) =
+    bytesText b.bytes b.start (b.start + b.size)
+
+
+{-| The same for a piece of a buffer.
 -}
 textSlice : Int -> Int -> Vector Word8 -> String
 textSlice start end bytes =

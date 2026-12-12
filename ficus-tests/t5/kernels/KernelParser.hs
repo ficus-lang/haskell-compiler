@@ -71,9 +71,11 @@ walker :: (P.Pos -> P.Pos -> Word8 -> P.Pos) -> P.Parser () [Word8]
 walker chomp =
   P.Parser $ \_ (P.State pos end indent cursor) ->
     let size = P.minus end pos
+        steps = map stepAt [0 .. size - 1]
         stepAt i = let here = P.plus pos i in fromIntegral (P.minus (chomp here end (P.byteAt here 0)) here)
     in
-    P.cok (map stepAt [0 .. size - 1]) (P.State end end indent cursor)
+    -- read while the buffer is there
+    sum (map fromIntegral steps :: [Int]) `seq` P.cok steps (P.State end end indent cursor)
 
 
 -- CURSOR
@@ -350,7 +352,7 @@ look =
 stringLines :: IO [String]
 stringLines =
   do  comments <- mapM (\source -> P.fromByteString whole End (Utf8String.fromString ('-' : source)) >>= \r -> return (either problem (Show.builder . Json.toBuilder . Json.fromComment) r)) (Show.texts ++ ["a\r\nb\\\"\r", "\n", "\r\r", "\233\n\8364\\\128512\"", concat (replicate 5000 "x\ny")])
-      snippets <- mapM (\source -> P.fromByteString whole End (Utf8String.fromString source) >>= \r -> either (\p -> return (problem p)) (\snip -> fmap (Show.builder . Json.toBuilder) (Json.fromSnippet snip)) r) sources
+      snippets <- mapM (\source -> P.fromByteString whole End (Utf8String.fromString ('-' : source)) >>= \r -> either (\p -> return (problem p)) (\snip -> fmap (Show.builder . Json.toBuilder) (Json.fromSnippet snip)) r) sources
       chunked <- P.fromByteString chunks End (Utf8String.fromString "abc\233\8364def")
       return
         [ "comment " ++ Show.list id comments

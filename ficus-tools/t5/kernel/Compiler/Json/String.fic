@@ -88,7 +88,7 @@ toBuilder =
 fromComment : P.Snippet -> String
 fromComment r =
     Utf8.Utf8
-        (Kernel.ByteString.toString
+        (Kernel.ByteString.toText
             (Kernel.Builder.toByteString
                 (Kernel.Builder.concat (List.map chunkToBuilder (chompChunks r.s_pos_ r.s_end_ r.s_pos_ [])))
             )

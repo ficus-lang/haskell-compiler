@@ -113,7 +113,7 @@ fromChars s =
 
 fromBytes : List Word8 -> String
 fromBytes words =
-    String (Kernel.ByteString.toString (Kernel.ByteString.fromBytes words))
+    String (Kernel.ByteString.toText (Kernel.ByteString.fromBytes words))
 
 
 
@@ -145,7 +145,7 @@ dropBytes n (String s) =
 -}
 prepend3 : Word8 -> Word8 -> Word8 -> String -> String
 prepend3 a b c (String s) =
-    String (Kernel.ByteString.toString (Kernel.ByteString.fromBytes [ a, b, c ]) ++ s)
+    String (Kernel.ByteString.toText (Kernel.ByteString.fromBytes [ a, b, c ]) ++ s)
 
 
 {-| `_v0`, `_v1`, ... (the local names of Optimize.Names)

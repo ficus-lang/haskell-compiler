@@ -68,7 +68,7 @@ type Chunk
 
 fromChunks : List Chunk -> String
 fromChunks chunks =
-    Utf8.Utf8 (Kernel.ByteString.toString (Kernel.Builder.toByteString (Kernel.Builder.concat (List.map chunkToBuilder chunks))))
+    Utf8.Utf8 (Kernel.ByteString.toText (Kernel.Builder.toByteString (Kernel.Builder.concat (List.map chunkToBuilder chunks))))
 
 
 chunkToBuilder : Chunk -> Kernel.Builder.Builder

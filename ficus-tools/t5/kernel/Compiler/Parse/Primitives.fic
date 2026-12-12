@@ -570,6 +570,9 @@ skipUtf8 pos end byte =
     if byte == 0 then
         pos
 
+    else if byte < 0x80 then
+        plus pos 1
+
     else
         plus pos (Bytes.utf8Width pos end byte)
 
