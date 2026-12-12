@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, CPP, MagicHash, Rank2Types, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, CPP, MagicHash, UnboxedTuples #-}
 module Bytes.Decode
   ( Decoder
   , expecting
@@ -132,24 +132,24 @@ i64# f = fixed 8# (Bytes.getInt64_LE f)
 {-# INLINE fixed #-}
 fixed :: Int# -> (Addr# -> IO a) -> Decoder a
 fixed size func =
-  Decoder $ \pos end ok ->
+  Decoder $ \pos end ->
     let
       !newPos = plusAddr# pos size
     in
     if isTrue# (leAddr# newPos end)
-    then ok newPos end =<< func pos
-    else return $ Stall pos end (fixedHelp size func ok)
+    then Done newPos end <$> func pos
+    else return $ Stall pos end (fixedHelp size func)
 
 
-fixedHelp :: Int# -> (Addr# -> IO a) -> Stepper a r -> Continue r
-fixedHelp size func ok =
+fixedHelp :: Int# -> (Addr# -> IO a) -> Continue a
+fixedHelp size func =
   \pos end ->
     let
       !newPos = plusAddr# pos size
     in
     if isTrue# (leAddr# newPos end)
-    then ok newPos end =<< func pos
-    else return $ Stall pos end (fixedHelp size func ok)
+    then Done newPos end <$> func pos
+    else return $ Stall pos end (fixedHelp size func)
 
 
 
@@ -378,8 +378,8 @@ data SMA a =
 {-# INLINE io #-}
 io :: IO a -> Decoder a
 io work =
-  Decoder $ \p e ok ->
-    ok p e =<< work
+  Decoder $ \p e ->
+    Done p e <$> work
 
 
 {-# INLINE newArray #-}
@@ -453,13 +453,13 @@ bytes func (I# len) =
 {-# INLINE bytes# #-}
 bytes# :: (ByteArray# -> a) -> Int# -> Decoder a
 bytes# func len =
-  Decoder $ \pos end ok ->
+  Decoder $ \pos end ->
     let
       !newPos = plusAddr# pos len
     in
     if isTrue# (leAddr# newPos end)
     then
-      ok newPos end =<< IO (\s0 ->
+      Done newPos end <$> IO (\s0 ->
         case newByteArray# len                   s0 of { (# s1, mba #) ->
         case copyAddrToByteArray# pos mba 0# len s1 of {    s2         ->
         case unsafeFreezeByteArray# mba          s2 of { (# s3, ba  #) -> (# s3, func ba #) }}}
@@ -469,22 +469,22 @@ bytes# func len =
           let !want = len -# got
           (MBA mba) <- newBytes len
           copyBytes pos mba 0# got
-          return $ Stall end end (bytesHelp func mba got want ok)
+          return $ Stall end end (bytesHelp func mba got want)
 
 
-bytesHelp :: (ByteArray# -> a) -> MutableByteArray# RealWorld -> Int# -> Int# -> Stepper a r -> Addr# -> Addr# -> IO (Result r)
-bytesHelp func mba offset want ok pos end =
+bytesHelp :: (ByteArray# -> a) -> MutableByteArray# RealWorld -> Int# -> Int# -> Continue a
+bytesHelp func mba offset want pos end =
   let
     !newPos = plusAddr# pos want
   in
   if isTrue# (leAddr# newPos end)
   then
     do  copyBytes pos mba offset want
-        ok newPos end =<< freezeBytes func mba
+        Done newPos end <$> freezeBytes func mba
   else
     do  let !got = minusAddr# end pos
         copyBytes pos mba offset got
-        return $ Stall end end (bytesHelp func mba (offset +# got) (want -# got) ok)
+        return $ Stall end end (bytesHelp func mba (offset +# got) (want -# got))
 
 
 data MBA =
@@ -527,18 +527,18 @@ byteString64 =
 
 byteString :: Int -> Decoder BS.ByteString
 byteString (I# len) =
-  Decoder $ \pos end ok ->
+  Decoder $ \pos end ->
     let
       !newPos = plusAddr# pos len
     in
     if isTrue# (leAddr# newPos end)
     then
-      ok newPos end =<< newPinnedCopy pos len (\mba -> mkBS mba len)
+      Done newPos end <$> newPinnedCopy pos len (\mba -> mkBS mba len)
     else
       do  let !got  = minusAddr# end pos
           let !want = len -# got
           (MBA mba) <- newPinnedCopy pos got MBA
-          return $ Stall end end (byteStringHelp mba len got want ok)
+          return $ Stall end end (byteStringHelp mba len got want)
   where
     newPinnedCopy pos size func =
       IO $ \s0 ->
@@ -548,19 +548,19 @@ byteString (I# len) =
 
 
 
-byteStringHelp :: MutableByteArray# RealWorld -> Int# -> Int# -> Int# -> Stepper BS.ByteString r -> Addr# -> Addr# -> IO (Result r)
-byteStringHelp mba len offset want ok pos end =
+byteStringHelp :: MutableByteArray# RealWorld -> Int# -> Int# -> Int# -> Continue BS.ByteString
+byteStringHelp mba len offset want pos end =
   let
     !newPos = plusAddr# pos want
   in
   if isTrue# (leAddr# newPos end)
   then
     do  copyBytes pos mba offset want
-        ok newPos end $ mkBS mba len
+        return $ Done newPos end (mkBS mba len)
   else
     do  let !got = minusAddr# end pos
         copyBytes pos mba offset got
-        return $ Stall end end (byteStringHelp mba len (offset +# got) (want -# got) ok)
+        return $ Stall end end (byteStringHelp mba len (offset +# got) (want -# got))
 
 
 mkBS :: MutableByteArray# RealWorld -> Int# -> BS.ByteString
@@ -585,27 +585,27 @@ mkBS mba len =
 --
 
 
+-- T5-A1r: a first order step type (rank 1, so it can be translated to Ficus). A Stall carries the rest of the whole decoder:
+-- each (>>=), fmap and <*> around the stalled decoder adds itself to that continuation on the way out.
+
+
 newtype Decoder a =
-  Decoder ( forall r. Addr# -> Addr# -> Stepper a r -> IO (Result r) )
-
-
-type Stepper a r =
-  Addr# -> Addr# -> a -> IO (Result r)
+  Decoder (Addr# -> Addr# -> IO (Step a))
 
 
 type Continue a =
-  Addr# -> Addr# -> IO (Result a)
+  Addr# -> Addr# -> IO (Step a)
 
 
-data Result a
-  = Ok a
+data Step a
+  = Done Addr# Addr# a
   | Stall Addr# Addr# (Continue a)
   | Expecting String
 
 
 expecting :: String -> Decoder a
 expecting msg =
-  Decoder $ \_ _ _ ->
+  Decoder $ \_ _ ->
     return (Expecting msg)
 
 
@@ -616,53 +616,59 @@ expecting msg =
 instance Functor Decoder where
   {-# INLINE fmap #-}
   fmap func (Decoder k) =
-    Decoder $ \pos end ok ->
-      let
-        ok' p e value = ok p e (func value)
-      in
-      k pos end ok'
+    Decoder $ \pos end ->
+      do  step <- k pos end
+          case step of
+            Done p e value -> return (Done p e (func value))
+            Stall p e cont -> return (Stall p e (fmapCont func cont))
+            Expecting msg  -> return (Expecting msg)
+
+
+fmapCont :: (a -> b) -> Continue a -> Continue b
+fmapCont func cont pos end =
+  case fmap func (Decoder cont) of
+    Decoder k -> k pos end
 
 
 instance Applicative Decoder where
   {-# INLINE pure #-}
   pure a =
-    Decoder $ \pos end ok ->
-      ok pos end a
+    Decoder $ \pos end ->
+      return (Done pos end a)
 
   {-# INLINE (<*>) #-}
-  (<*>) (Decoder kF) (Decoder kV) =
-    Decoder $ \pos end ok ->
-      let
-        okF p e func =
-          let
-            okV pV eV value = ok pV eV (func value)
-          in
-          kV p e okV
-      in
-      kF pos end okF
+  (<*>) decoderF decoderV =
+    do  func <- decoderF
+        value <- decoderV
+        return (func value)
 
 
 instance Monad Decoder where
   {-# INLINE (>>=) #-}
   (>>=) (Decoder kA) callback =
-    Decoder $ \pos end ok ->
-      let
-        okA p e a =
-          case callback a of
-            Decoder kB -> kB p e ok
-      in
-      kA pos end okA
+    Decoder $ \pos end ->
+      do  step <- kA pos end
+          case step of
+            Done p e a ->
+              case callback a of
+                Decoder kB -> kB p e
+
+            Stall p e cont -> return (Stall p e (bindCont cont callback))
+            Expecting msg  -> return (Expecting msg)
+
+
+bindCont :: Continue a -> (a -> Decoder b) -> Continue b
+bindCont cont callback pos end =
+  case Decoder cont >>= callback of
+    Decoder k -> k pos end
 
 
 
 {-# INLINE map1 #-}
 map1 :: (a -> b) -> Decoder a -> Decoder b
-map1 func (Decoder k) =
-  Decoder $ \pos end ok ->
-    let
-      ok' p e value = ok p e (func value)
-    in
-    k pos end ok'
+map1 =
+  fmap
+
 
 
 {-# INLINE map2 #-}
@@ -734,19 +740,24 @@ map7 func dA dB dC dD dE dF dG =
 
 fromByteString :: Decoder a -> BS.ByteString -> IO (Either String a)
 fromByteString (Decoder cont) (BS.BS (ForeignPtr addr fpc) (I# len)) =
-  do  result <- cont addr (plusAddr# addr len) finalize
+  do  step <- cont addr (plusAddr# addr len)
       Bytes.touch fpc ()
-      case result of
-        Ok !a         -> return $ Right a
+      case step of
+        Done pos end a ->
+          case finalize pos end a of
+            Right !b  -> return $ Right b
+            Left msg  -> return $ Left msg
+
         Stall _ _ _   -> return $ Left "fewer bytes"
         Expecting msg -> return $ Left msg
 
 
-finalize :: Addr# -> Addr# -> a -> IO (Result a)
+-- the whole buffer must have been consumed
+finalize :: Addr# -> Addr# -> a -> Either String a
 finalize pos end value =
   if isTrue# (eqAddr# pos end)
-  then return $ Ok value
-  else return $ Expecting "fewer bytes"
+  then Right value
+  else Left "fewer bytes"
 
 
 
@@ -766,18 +777,23 @@ fromFile decoder path =
 readLoop :: IO.Handle -> Addr# -> Int# -> Decoder a -> IO (Either String a)
 readLoop handle start len (Decoder cont) =
   do  (I# got) <- IO.hGetBuf handle (Ptr start) (I# len)
-      loop got =<< cont start (plusAddr# start got) finalize
+      loop got =<< cont start (plusAddr# start got)
   where
-    loop have result =
-      case result of
-        Ok !a ->
-          if isTrue# (have <# len)
-          then return $ Right a
-          else
-            do  (I# leftover) <- IO.hGetBuf handle (Ptr start) 1
-                case leftover of
-                  0# -> return $ Right a
-                  _  -> return $ Left "fewer bytes"
+    loop have step =
+      case step of
+        Done pos end value ->
+          case finalize pos end value of
+            Left msg ->
+              return $ Left msg
+
+            Right !a ->
+              if isTrue# (have <# len)
+              then return $ Right a
+              else
+                do  (I# leftover) <- IO.hGetBuf handle (Ptr start) 1
+                    case leftover of
+                      0# -> return $ Right a
+                      _  -> return $ Left "fewer bytes"
 
         Stall pos end k ->
           if isTrue# (ltAddr# pos end)
