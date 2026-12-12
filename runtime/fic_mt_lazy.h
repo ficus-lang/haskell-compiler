@@ -5,7 +5,7 @@
  * THUNK to FORCING by a CAS, so one forcer calls the thunk; the value it stores is marked shared (the cell holds it for every domain;
  * a shared object never points to a local one), and the state becomes VALUE by a release store, which a reader's acquire load of the
  * state pairs with before it reads the slot. A forcer that finds FORCING: if it is the thread that forces (the thunk needs its own
- * value) the reentrancy crash, as in ST mode; otherwise it waits for VALUE (T1c-3: parked on a condition variable, below). `spare` holds the forcing thread's number while the state is FORCING. */
+ * value) the reentrancy crash, as in ST mode, also when the cycle goes over several threads (below); otherwise it waits for VALUE (T1c-3: parked on a condition variable, below). `spare` holds the forcing thread's number while the state is FORCING. */
 #include <pthread.h>
 /* T1c-3: a thread that finds FORCING sets PARKED (FORCING with a waiter) and sleeps on one condition variable (forces of a shared cell by
    two threads at once are rare); the forcer's exchange to VALUE sees PARKED and wakes them all. The waiter holds the mutex from its look
@@ -19,6 +19,25 @@ static FIC_TLS uint32_t fic_mt_lazy_me;
 static uint32_t fic_mt_lazy_thread(void) {
   if (fic_mt_lazy_me == 0) fic_mt_lazy_me = __atomic_add_fetch(&fic_mt_lazy_threads, 1u, __ATOMIC_RELAXED);
   return fic_mt_lazy_me;
+}
+
+/* T1c-3 review S2: a cycle of forces over several threads (two thunks that need each other's cell) parks them all, where one thread
+   has the reentrancy crash. So a thread that parks is written down with its cell (under the mutex, until it has woken), and before it
+   parks it follows the chain: the forcer of its cell, the cell that thread is parked on, the forcer of that one, and so on. A link
+   counts only while its cell has no value yet. If the chain comes back to this thread, every thread of it waits for this one, which is
+   about to wait: the crash of ST mode. Exact in both directions: the last thread of a cycle to take the mutex finds all the others
+   written down, and a link whose thread can go on ends the chain. Only a force that parks pays for it. */
+#define FIC_MT_LAZY_MAXT 264u                                        /* more than the threads that run Ficus code (FIC_MT_HOMES) */
+static fic_lazy *fic_mt_lazy_on[FIC_MT_LAZY_MAXT];                   /* by thread number: the cell it is parked on */
+static int fic_mt_lazy_cycle(fic_lazy *z, uint32_t me) {             /* under the mutex */
+  for (;;) {
+    uint32_t t, st = __atomic_load_n(&z->state, __ATOMIC_ACQUIRE);
+    if (st != FIC_LAZY_FORCING && st != FIC_MT_LAZY_PARKED) return 0;
+    while ((t = __atomic_load_n(&z->spare, __ATOMIC_RELAXED)) == 0) { }     /* the forcer stores its number right after its CAS */
+    if (t == me) return 1;
+    if (t >= FIC_MT_LAZY_MAXT || fic_mt_lazy_on[t] == NULL) return 0;       /* its forcer runs */
+    z = fic_mt_lazy_on[t];
+  }
 }
 
 static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
@@ -62,8 +81,11 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
     st = want;
   }
   if (st == FIC_LAZY_FORCING || st == FIC_MT_LAZY_PARKED) {
-    if (__atomic_load_n(&z->spare, __ATOMIC_RELAXED) == fic_mt_lazy_thread()) fic_lazy_crash();
+    uint32_t me = fic_mt_lazy_thread();
+    if (__atomic_load_n(&z->spare, __ATOMIC_RELAXED) == me) fic_lazy_crash();
     pthread_mutex_lock(&fic_mt_lazy_mu);                             /* T1c-3: park until the forcer's broadcast */
+    if (fic_mt_lazy_cycle(z, me)) { pthread_mutex_unlock(&fic_mt_lazy_mu); fic_lazy_crash(); }
+    if (me < FIC_MT_LAZY_MAXT) fic_mt_lazy_on[me] = z;
     for (;;) {
       st = __atomic_load_n(&z->state, __ATOMIC_ACQUIRE);
       if (st == FIC_LAZY_FORCING) {
@@ -74,6 +96,7 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
       if (st != FIC_MT_LAZY_PARKED) break;
       pthread_cond_wait(&fic_mt_lazy_cv, &fic_mt_lazy_mu);
     }
+    if (me < FIC_MT_LAZY_MAXT) fic_mt_lazy_on[me] = NULL;
     pthread_mutex_unlock(&fic_mt_lazy_mu);
   }
   if (st != FIC_LAZY_VALUE) fic_lazy_crash();
