@@ -232,43 +232,57 @@ redundant point =
 -- POOLS
 
 
+-- Ficus (POOLS): the vector is behind a reference, so that growing it is seen by every holder of the pools
 newtype Pools d =
-  Pools (MVector.IOVector [Point d])
+  Pools (IORef (MVector.IOVector [Point d]))
 
 
 newPools :: Int -> M d (Pools d)
 newPools size =
-  M (Pools <$> MVector.replicate size [])
+  M $
+  do  vector <- MVector.replicate size []
+      Pools <$> newIORef vector
 
 
 poolCount :: Pools d -> M d Int
-poolCount (Pools vector) =
-  return (MVector.length vector)
+poolCount (Pools ref) =
+  M (MVector.length <$> readIORef ref)
 
 
 readPool :: Pools d -> Int -> M d [Point d]
-readPool (Pools vector) rank =
-  M (MVector.read vector rank)
+readPool (Pools ref) rank =
+  M $
+  do  vector <- readIORef ref
+      MVector.read vector rank
 
 
 writePool :: Pools d -> Int -> [Point d] -> M d ()
-writePool (Pools vector) rank points =
-  M (MVector.write vector rank points)
+writePool (Pools ref) rank points =
+  M $
+  do  vector <- readIORef ref
+      MVector.write vector rank points
 
 
 modifyPool :: Pools d -> Int -> ([Point d] -> [Point d]) -> M d ()
-modifyPool (Pools vector) rank func =
-  M (MVector.modify vector func rank)
+modifyPool (Pools ref) rank func =
+  M $
+  do  vector <- readIORef ref
+      MVector.modify vector func rank
 
 
-growPools :: Pools d -> Int -> M d (Pools d)
-growPools (Pools vector) more =
-  M (Pools <$> MVector.grow vector more)
+growPools :: Pools d -> Int -> M d ()
+growPools (Pools ref) more =
+  M $
+  do  vector <- readIORef ref
+      let size = MVector.length vector
+      longer <- MVector.grow vector more
+      MVector.set (MVector.slice size more longer) []
+      writeIORef ref longer
 
 
 freezePools :: Pools d -> M d (Vector.Vector [Point d])
-freezePools (Pools vector) =
-  M (Vector.unsafeFreeze vector)
+freezePools (Pools ref) =
+  M (Vector.unsafeFreeze =<< readIORef ref)
 
 
 

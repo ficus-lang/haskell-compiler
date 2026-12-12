@@ -3,9 +3,8 @@
 -- which chooses it): every reference is an Int, the cells are in one IntMap per type of cell.  No IO, no exceptions, no
 -- coercions.
 --
--- Two things must stay as in Type.Store.Mutable, because the solver can observe them: which of two points a union makes
--- the link (`redundant` asks; the weights decide), and that growPools makes a copy: what is registered in it later is not
--- seen through the old pools.
+-- One thing must stay as in Type.Store.Mutable, because the solver can observe it: which of two points a union makes the
+-- link (`redundant` asks; the weights decide).
 --
 -- Nothing is freed before the run ends, except frozen pools.
 module Type.Store.Persistent
@@ -257,12 +256,7 @@ newtype Pools d =
 
 newPools :: Int -> M d (Pools d)
 newPools size =
-  addPools (Ranks size IntMap.empty)
-
-
-addPools :: Ranks d -> M d (Pools d)
-addPools ranks =
-  Pools <$> allocate (\ref s -> s { _pools = IntMap.insert ref ranks (_pools s) })
+  Pools <$> allocate (\ref s -> s { _pools = IntMap.insert ref (Ranks size IntMap.empty) (_pools s) })
 
 
 ranksOf :: Pools d -> Store d -> Ranks d
@@ -306,10 +300,12 @@ inside rank size value =
   if 0 <= rank && rank < size then value else missing ("rank " ++ show rank ++ " of " ++ show size)
 
 
-growPools :: Pools d -> Int -> M d (Pools d)
-growPools pools more =
-  do  Ranks size table <- query (ranksOf pools)
-      addPools (Ranks (size + more) table)
+growPools :: Pools d -> Int -> M d ()
+growPools pools@(Pools ref) more =
+  update $ \s ->
+    case ranksOf pools s of
+      Ranks size table ->
+        s { _pools = IntMap.insert ref (Ranks (size + more) table) (_pools s) }
 
 
 freezePools :: Pools d -> M d (Vector.Vector [Point d])

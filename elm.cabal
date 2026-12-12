@@ -268,12 +268,14 @@ executable ficus
         Ficus.Mono.WebFile
         Ficus.Mono.Markdown
         Ficus.JsElab
+        Ficus.JsElab.Needs
         Ficus.JsElab.Base
         Ficus.JsElab.Types
         Ficus.JsElab.Stamp
         Ficus.JsElab.When
         Ficus.JsElab.Facts
         Ficus.JsElab.Let
+        Ficus.JsElab.LetChoice
         Ficus.JsElab.Members
         Ficus.JsElab.Literals
         Ficus.JsElab.Operators

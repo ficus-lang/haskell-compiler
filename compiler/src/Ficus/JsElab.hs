@@ -66,6 +66,7 @@ module Ficus.JsElab
 
 --
 -- The code is in Ficus.JsElab.* (no cycles; a module imports only modules above it in this list):
+--   * Needs      what a part needs to be elaborated without trouble, the choices of let definitions (LET-TIME);
 --   * Base       the state of the elaboration, refusals, fresh names, requests and small expression builders;
 --   * Types      types of nodes, predicates on types, superclass bindings and pattern names;
 --   * Stamp      the stamp node of an elaborated module and which calls the JavaScript output allows;
@@ -75,6 +76,7 @@ module Ficus.JsElab
 --   * Members    the choice of a member at a type, hidden arguments, equality and comparison;
 --   * Literals   literals at custom and sized types;
 --   * Operators  operators and Basics functions at types with members;
+--   * LetChoice  a let definition as it is or as one copy per instance (LET-TIME);
 --   * Expr       the walk over expressions and definitions (one mutually recursive group);
 --   * Decls      the declarations of a module.
 
