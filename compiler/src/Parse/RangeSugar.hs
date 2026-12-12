@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
-{-# LANGUAGE ExtendedLiterals, MagicHash, PatternGuards #-}
+{-# LANGUAGE PatternGuards #-}
 -- Ficcus (ITER-a, docs/ITER-DESIGN.md section 6): the range operator `a .. b` of `.fic` modules, parser side.
 --
 -- Only a `.fic` module (the `fic` flag of Parse.Module) reads `..` as an operator: elsewhere `.` before `.` is what Elm 0.19.3
@@ -25,8 +25,6 @@ import Control.Concurrent (ThreadId, myThreadId)
 import Control.Exception (finally)
 import Data.IORef (IORef, newIORef, atomicModifyIORef', readIORef)
 import qualified Data.Map.Strict as Map
-import GHC.Prim (indexWord8OffAddr#, plusAddr#)
-import GHC.Exts (isTrue#, eqWord8#, Addr#)
 import System.IO.Unsafe (unsafePerformIO)
 
 import qualified AST.Prim.Operator as Op
@@ -85,7 +83,7 @@ isActiveParser =
 unlessDots :: (Cursor -> x) -> Parser x a -> Parser x a
 unlessDots toError (P.Parser parser) =
   P.Parser $ \fpc state@(P.State pos end _ cur) ->
-    if ltAddr (plusAddr# pos 1#) end && isDot pos && isDot (plusAddr# pos 1#)
+    if ltAddr (P.plus pos 1) end && isDot pos && isDot (P.plus pos 1)
     then
       do  active <- isActive
           if active then P.eerr cur toError else parser fpc state
@@ -93,9 +91,9 @@ unlessDots toError (P.Parser parser) =
       parser fpc state
 
 
-isDot :: Addr# -> Bool
+isDot :: P.Pos -> Bool
 isDot p =
-  isTrue# (eqWord8# (indexWord8OffAddr# p 0#) 0x2E#Word8)
+  P.byteAt p 0 == 0x2E
 
 
 -- | an operator of an expression was read

@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, PatternGuards, UnboxedTuples, UnliftedDatatypes #-}
+{-# LANGUAGE BangPatterns, PatternGuards, UnboxedTuples, UnliftedDatatypes #-}
 module Parse.Number
   ( Number(..)
   , number
@@ -10,12 +10,9 @@ module Parse.Number
 
 
 import GHC.Base (UnliftedType)
-import GHC.Exts (Int(I#))
-import GHC.Exts (isTrue#)
-import GHC.Prim
-import GHC.Word (Word8(..))
 
-import qualified AST.Prim.Variable as Var
+import GHC.Word (Word8)
+import qualified Bytes.Chomp as Var
 import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.NumberUnderscore as NU
 import qualified Parse.RangeSugar as RangeSugar
@@ -41,7 +38,7 @@ number toExpectation toError =
       P.eerr cur toExpectation
 
     else
-      let !w = indexWord8OffAddr# pos 0# in
+      let !w = P.byteAt pos 0 in
       if not (isDecDigit w) then
         P.eerr cur toExpectation
 
@@ -49,47 +46,47 @@ number toExpectation toError =
         let
           outcome =
             case w of
-              0x30#Word8 {-0-} -> chompZero (plusAddr# pos 1#) end
-              _                -> chompInt  (plusAddr# pos 1#) end (fromDecDigit w)
+              0x30 {-0-} -> chompZero (P.plus pos 1) end
+              _                -> chompInt  (P.plus pos 1) end (fromDecDigit w)
 
-          underscoreAt p = ltAddr p end && isUnderscore (indexWord8OffAddr# p 0#)
+          underscoreAt p = ltAddr p end && isUnderscore (P.byteAt p 0)
 
           -- Ficcus (ITER-a): `1..n` in a `.fic` module: the number ends before the two dots (`p` is at the first one)
-          dotsAfter p = ltAddr (plusAddr# p 1#) end && isTrue# (eqWord8# (indexWord8OffAddr# (plusAddr# p 1#) 0#) 0x2E#Word8 {-.-})
+          dotsAfter p = ltAddr (P.plus p 1) end && P.byteAt (P.plus p 1) 0 == 0x2E {-.-}
           intBeforeDots n value otherwise_ =
             do  active <- RangeSugar.isActive
                 if active
-                  then P.cok (Int value) (P.State (plusAddr# pos n) end indent (slide cur (wordToWord64# (int2Word# n))))
+                  then P.cok (Int value) (P.State (P.plus pos n) end indent (slide cur (fromIntegral n)))
                   else otherwise_
 
           -- Ficus (track E5): the scanner stopped at an underscore: read the literal again with underscores allowed
           underscored =
-            case NU.rescan pos (I# (minusAddr# end pos)) of
-              NU.OkInt (I# n) value ->
-                do  let !np = plusAddr# pos n
-                    let !newCur = slide cur (wordToWord64# (int2Word# n))
+            case NU.rescan pos (P.minus end pos) of
+              NU.OkInt n value ->
+                do  let !np = P.plus pos n
+                    let !newCur = slide cur (fromIntegral n)
                     P.cok (Int value) (P.State np end indent newCur)
 
-              NU.OkFloat (I# n) float ->
-                do  let !np = plusAddr# pos n
-                    let !newCur = slide cur (wordToWord64# (int2Word# n))
+              NU.OkFloat n float ->
+                do  let !np = P.plus pos n
+                    let !newCur = slide cur (fromIntegral n)
                     P.cok (Float float) (P.State np end indent newCur)
 
-              NU.Err (I# n) bad ->
+              NU.Err n bad ->
                 let
                   problem =
-                    do  let !newCur = slide cur (wordToWord64# (int2Word# n))
+                    do  let !newCur = slide cur (fromIntegral n)
                         P.cerr newCur (toError bad)
                 in
                 case bad of
-                  E.NumberDot value | dotsAfter (plusAddr# pos n) -> intBeforeDots n value problem
+                  E.NumberDot value | dotsAfter (P.plus pos n) -> intBeforeDots n value problem
                   _ -> problem
 
           -- Ficus (track E4): a binary literal, `0b1010`; the scanner above does not know it
           binaryStart =
-            isTrue# (eqWord8# w 0x30#Word8)
-            && ltAddr (plusAddr# pos 1#) end
-            && isTrue# (eqWord8# (indexWord8OffAddr# (plusAddr# pos 1#) 0#) 0x62#Word8 {-b-})
+            w == 0x30
+            && ltAddr (P.plus pos 1) end
+            && P.byteAt (P.plus pos 1) 0 == 0x62 {-b-}
           -- (fix/elm-strict) in the Elm mode the literal is read as Elm reads it: no binary literal, no underscores
           ficus orElm =
             do  elm <- ElmStrict.isStrict
@@ -99,11 +96,11 @@ number toExpectation toError =
             case outcome of
               Err newPos problem
                 | underscoreAt newPos -> ficus (errAt newPos problem)
-                | E.NumberDot value <- problem, dotsAfter newPos -> intBeforeDots (minusAddr# newPos pos) value (errAt newPos problem)
+                | E.NumberDot value <- problem, dotsAfter newPos -> intBeforeDots (P.minus newPos pos) value (errAt newPos problem)
                 | otherwise -> errAt newPos problem
 
               OkInt newPos n ->
-                do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
+                do  let !newCur = slide cur (fromIntegral (P.minus newPos pos))
                     let !integer = Int n
                     let !newState = P.State newPos end indent newCur
                     P.cok integer newState
@@ -113,11 +110,11 @@ number toExpectation toError =
                 | otherwise -> floatAt newPos
 
           errAt newPos problem =
-            do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
+            do  let !newCur = slide cur (fromIntegral (P.minus newPos pos))
                 P.cerr newCur (toError problem)
 
           floatAt newPos =
-            do  let !newCur = slide cur (wordToWord64# (int2Word# (minusAddr# newPos pos)))
+            do  let !newCur = slide cur (fromIntegral (P.minus newPos pos))
                 let !newState = P.State newPos end indent newCur
                 float <- EF.fromAddr pos newPos
                 P.cok (Float float) newState
@@ -126,9 +123,9 @@ number toExpectation toError =
 
 
 
-isUnderscore :: Word8# -> Bool
+isUnderscore :: Word8 -> Bool
 isUnderscore w =
-  isTrue# (eqWord8# w 0x5F#Word8)
+  w == 0x5F
 
 
 
@@ -139,25 +136,25 @@ isUnderscore w =
 --
 type Outcome :: UnliftedType
 data Outcome
-  = Err Addr# E.Number
-  | OkInt Addr# Integer
-  | OkFloat Addr#
+  = Err P.Pos E.Number
+  | OkInt P.Pos Integer
+  | OkFloat P.Pos
 
 
 
 -- CHOMP INT
 
 
-chompInt :: Addr# -> Addr# -> Integer -> Outcome
+chompInt :: P.Pos -> P.Pos -> Integer -> Outcome
 chompInt pos end !n =
   if notLtAddr pos end
   then OkInt pos n
   else
-    case indexWord8OffAddr# pos 0# of
-      w | isDecDigit w     -> chompInt (plusAddr# pos 1#) end (10 * n + fromDecDigit w)
-      0x2E#Word8 {-.-}     -> chompFraction pos end n
-      0x65#Word8 {-e-}     -> chompExponent (plusAddr# pos 1#) end
-      0x45#Word8 {-E-}     -> chompExponent (plusAddr# pos 1#) end
+    case P.byteAt pos 0 of
+      w | isDecDigit w     -> chompInt (P.plus pos 1) end (10 * n + fromDecDigit w)
+      0x2E {-.-}     -> chompFraction pos end n
+      0x65 {-e-}     -> chompExponent (P.plus pos 1) end
+      0x45 {-E-}     -> chompExponent (P.plus pos 1) end
       w | badEnd pos end w -> Err pos E.NumberEnd
       _                    -> OkInt pos n
 
@@ -166,25 +163,25 @@ chompInt pos end !n =
 -- CHOMP FRACTION
 
 
-chompFraction :: Addr# -> Addr# -> Integer -> Outcome
+chompFraction :: P.Pos -> P.Pos -> Integer -> Outcome
 chompFraction pos end n =
   let
-    !pos1 = plusAddr# pos 1#
+    !pos1 = P.plus pos 1
   in
-  if ltAddr pos1 end && isDecDigit (indexWord8OffAddr# pos1 0#)
-  then chompFractionHelp (plusAddr# pos1 1#) end
+  if ltAddr pos1 end && isDecDigit (P.byteAt pos1 0)
+  then chompFractionHelp (P.plus pos1 1) end
   else Err pos (E.NumberDot n)
 
 
-chompFractionHelp :: Addr# -> Addr# -> Outcome
+chompFractionHelp :: P.Pos -> P.Pos -> Outcome
 chompFractionHelp pos end =
   if notLtAddr pos end
   then OkFloat pos
   else
-    case indexWord8OffAddr# pos 0# of
-      w | isDecDigit w     -> chompFractionHelp (plusAddr# pos 1#) end
-      0x65#Word8 {-e-}     -> chompExponent (plusAddr# pos 1#) end
-      0x45#Word8 {-E-}     -> chompExponent (plusAddr# pos 1#) end
+    case P.byteAt pos 0 of
+      w | isDecDigit w     -> chompFractionHelp (P.plus pos 1) end
+      0x65 {-e-}     -> chompExponent (P.plus pos 1) end
+      0x45 {-E-}     -> chompExponent (P.plus pos 1) end
       w | badEnd pos end w -> Err pos E.NumberEnd
       _                    -> OkFloat pos
 
@@ -193,30 +190,30 @@ chompFractionHelp pos end =
 -- CHOMP EXPONENT
 
 
-chompExponent :: Addr# -> Addr# -> Outcome
+chompExponent :: P.Pos -> P.Pos -> Outcome
 chompExponent pos end =
   if notLtAddr pos end
   then Err pos E.NumberEnd
   else
-    case indexWord8OffAddr# pos 0# of
-      w | isDecDigit w -> chompExponentHelp (plusAddr# pos 1#) end
-      0x2B#Word8 {-+-} -> chompExponentSigned pos end
-      0x2D#Word8 {---} -> chompExponentSigned pos end
+    case P.byteAt pos 0 of
+      w | isDecDigit w -> chompExponentHelp (P.plus pos 1) end
+      0x2B {-+-} -> chompExponentSigned pos end
+      0x2D {---} -> chompExponentSigned pos end
       _                -> Err pos E.NumberEnd
 
 
-chompExponentSigned :: Addr# -> Addr# -> Outcome
+chompExponentSigned :: P.Pos -> P.Pos -> Outcome
 chompExponentSigned pos end =
-  let !pos1 = plusAddr# pos 1# in
-  if ltAddr pos1 end && isDecDigit (indexWord8OffAddr# pos1 0#)
-  then chompExponentHelp (plusAddr# pos 2#) end
+  let !pos1 = P.plus pos 1 in
+  if ltAddr pos1 end && isDecDigit (P.byteAt pos1 0)
+  then chompExponentHelp (P.plus pos 2) end
   else Err pos E.NumberEnd
 
 
-chompExponentHelp :: Addr# -> Addr# -> Outcome
+chompExponentHelp :: P.Pos -> P.Pos -> Outcome
 chompExponentHelp pos end =
-  if ltAddr pos end && isDecDigit (indexWord8OffAddr# pos 0#)
-  then chompExponentHelp (plusAddr# pos 1#) end
+  if ltAddr pos end && isDecDigit (P.byteAt pos 0)
+  then chompExponentHelp (P.plus pos 1) end
   else OkFloat pos
 
 
@@ -224,20 +221,20 @@ chompExponentHelp pos end =
 -- CHOMP ZERO
 
 
-chompZero :: Addr# -> Addr# -> Outcome
+chompZero :: P.Pos -> P.Pos -> Outcome
 chompZero pos end =
   if notLtAddr pos end
   then OkInt pos 0
   else
-    case indexWord8OffAddr# pos 0# of
-      0x78#Word8 {-x-}     -> chompHexInt (plusAddr# pos 1#) end
-      0x2E#Word8 {-.-}     -> chompFraction pos end 0
+    case P.byteAt pos 0 of
+      0x78 {-x-}     -> chompHexInt (P.plus pos 1) end
+      0x2E {-.-}     -> chompFraction pos end 0
       w | isDecDigit w     -> Err pos E.NumberNoLeadingZero
         | badEnd pos end w -> Err pos E.NumberEnd
         | otherwise        -> OkInt pos 0
 
 
-chompHexInt :: Addr# -> Addr# -> Outcome
+chompHexInt :: P.Pos -> P.Pos -> Outcome
 chompHexInt pos end =
   let !(# newPos, answer #) = chompHex pos end in
   if answer < 0
@@ -253,32 +250,32 @@ chompHexInt pos end =
 -- Return -2 if it has BAD digits
 
 {-# INLINE chompHex #-}
-chompHex :: Addr# -> Addr# -> (# Addr#, Integer #)
+chompHex :: P.Pos -> P.Pos -> (# P.Pos, Integer #)
 chompHex pos end =
   chompHexHelp pos end (-1) 0
 
 
-chompHexHelp :: Addr# -> Addr# -> Integer -> Integer -> (# Addr#, Integer #)
+chompHexHelp :: P.Pos -> P.Pos -> Integer -> Integer -> (# P.Pos, Integer #)
 chompHexHelp pos end answer accumulator =
   if notLtAddr pos end then
     (# pos, answer #)
   else
     let
       !newAnswer =
-        stepHex pos end (indexWord8OffAddr# pos 0#) accumulator
+        stepHex pos end (P.byteAt pos 0) accumulator
     in
     if newAnswer < 0 then
       (# pos, if newAnswer == -1 then answer else -2 #)
     else
-      chompHexHelp (plusAddr# pos 1#) end newAnswer newAnswer
+      chompHexHelp (P.plus pos 1) end newAnswer newAnswer
 
 
 {-# INLINE stepHex #-}
-stepHex :: Addr# -> Addr# -> Word8# -> Integer -> Integer
+stepHex :: P.Pos -> P.Pos -> Word8 -> Integer -> Integer
 stepHex pos end w acc
-  | between 0x30#Word8 w 0x39#Word8 {-0-9-} = 16 * acc + fromDecDigit w
-  | between 0x61#Word8 w 0x66#Word8 {-a-f-} = 16 * acc + fromLowerHex w
-  | between 0x41#Word8 w 0x46#Word8 {-A-F-} = 16 * acc + fromUpperHex w
+  | between 0x30 w 0x39 {-0-9-} = 16 * acc + fromDecDigit w
+  | between 0x61 w 0x66 {-a-f-} = 16 * acc + fromLowerHex w
+  | between 0x41 w 0x46 {-A-F-} = 16 * acc + fromUpperHex w
   | badEnd pos end w                        = -2
   | True                                    = -1
 
@@ -287,33 +284,33 @@ stepHex pos end w acc
 -- HELPERS
 
 
-badEnd :: Addr# -> Addr# -> Word8# -> Bool
+badEnd :: P.Pos -> P.Pos -> Word8 -> Bool
 badEnd pos end w =
   ltAddr pos (Var.chompInner pos end w)
 
 
 {-# INLINE isDecDigit #-}
-isDecDigit :: Word8# -> Bool
+isDecDigit :: Word8 -> Bool
 isDecDigit word =
-  between 0x30#Word8 word 0x39#Word8 {-0-} {-9-}
+  between 0x30 word 0x39 {-0-} {-9-}
 
 
 {-# INLINE between #-}
-between :: Word8# -> Word8# -> Word8# -> Bool
+between :: Word8 -> Word8 -> Word8 -> Bool
 between lo word hi =
-  isTrue# (leWord8# word hi)
+  word <= hi
   &&
-  isTrue# (geWord8# word lo)
+  word >= lo
 
 
 {-# INLINE fromDecDigit #-}
 {-# INLINE fromUpperHex #-}
 {-# INLINE fromLowerHex #-}
 
-fromDecDigit :: Word8# -> Integer
-fromUpperHex :: Word8# -> Integer
-fromLowerHex :: Word8# -> Integer
+fromDecDigit :: Word8 -> Integer
+fromUpperHex :: Word8 -> Integer
+fromLowerHex :: Word8 -> Integer
 
-fromDecDigit w = fromIntegral (     W8# w - 0x30 {-0-})
-fromUpperHex w = fromIntegral (10 + W8# w - 0x41 {-A-})
-fromLowerHex w = fromIntegral (10 + W8# w - 0x61 {-a-})
+fromDecDigit w = fromIntegral (     w - 0x30 {-0-})
+fromUpperHex w = fromIntegral (10 + w - 0x41 {-A-})
+fromLowerHex w = fromIntegral (10 + w - 0x61 {-a-})

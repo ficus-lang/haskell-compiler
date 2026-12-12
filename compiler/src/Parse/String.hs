@@ -1,6 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, QuasiQuotes, UnboxedTuples,
-UnliftedDatatypes
-#-}
+{-# LANGUAGE BangPatterns, QuasiQuotes, UnboxedTuples, UnliftedDatatypes #-}
 module Parse.String
   ( string
   , character
@@ -10,15 +8,14 @@ module Parse.String
 
 import qualified Data.List as List
 import qualified Data.Utf8 as Utf8
-import GHC.Base (Char(C#), Word(W#), UnliftedType)
-import GHC.Exts (isTrue#)
-import GHC.Int (Int(..))
-import GHC.Prim
+import Data.Bits ((.&.), (.|.), unsafeShiftL)
+import GHC.Base (UnliftedType, unsafeChr)
+import GHC.Word (Word8)
 
 import qualified Literals
 
 import qualified Elm.String as ES
-import Parse.Primitives (Parser, Cursor, slide, newline, ltAddr, leAddr, notLtAddr, eqIndex, neIndex)
+import Parse.Primitives (Parser, Cursor, slide, newline, ltAddr, leAddr, notLtAddr, eqAddr, eqIndex, neIndex)
 import qualified Ficus.Flags as Flags
 import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Number as Number
@@ -34,19 +31,19 @@ import qualified Reporting.Error.Syntax as E
 character :: (Cursor -> x) -> (E.Char -> Cursor -> x) -> Parser x Char
 character toExpectation toError =
   P.Parser $ \_ (P.State pos end indent cur) ->
-    if notLtAddr pos end || neIndex pos 0# 0x27#Word8 {-'-} then
+    if notLtAddr pos end || neIndex pos 0 0x27 {-'-} then
       P.eerr cur toExpectation
 
     else
-      case chompChar (plusAddr# pos 1#) end (slide cur 1#Word64) of
+      case chompChar (P.plus pos 1) end (slide cur 1) of
         Good newPos newCur numChars latestChar ->
           case numChars of
-            1# ->
+            1 ->
               do  let !newState = P.State newPos end indent newCur
                   P.cok latestChar newState
 
             _ ->
-              P.cerr cur (toError (E.CharNotString (subWord64# newCur cur)))
+              P.cerr cur (toError (E.CharNotString (P.toWord64 newCur - P.toWord64 cur)))
 
         CharEscape  c e -> P.cerr c (toError (E.CharEscape e))
         CharEndless c   -> P.cerr c (toError E.CharEndless)
@@ -59,38 +56,38 @@ character toExpectation toError =
 
 type CharResult :: UnliftedType
 data CharResult
-  = Good Addr# Cursor Int# Char
+  = Good P.Pos Cursor {-# UNPACK #-} !Int Char
   | CharEscape  Cursor E.Escape
   | CharEndless Cursor
   | CharNotUtf8 Cursor
 
 
-chompChar :: Addr# -> Addr# -> Cursor -> CharResult
+chompChar :: P.Pos -> P.Pos -> Cursor -> CharResult
 chompChar start end cursor0 =
-    loop start cursor0 0# placeholder
+    loop start cursor0 0 placeholder
   where
     loop pos cur numChars latestChar =
       if ltAddr pos end
       then
-        case indexWord8OffAddr# pos 0# of
+        case P.byteAt pos 0 of
           w
-            | isTrue# (ltWord8# w 0x80#Word8) -> loop1 w
-            | isTrue# (ltWord8# w 0xC0#Word8) -> CharNotUtf8 cur
-            | isTrue# (ltWord8# w 0xE0#Word8) -> loopN (char2 pos end w)
-            | isTrue# (ltWord8# w 0xF0#Word8) -> loopN (char3 pos end w)
-            | isTrue# (ltWord8# w 0xF8#Word8) -> loopN (char4 pos end w)
+            | w < 0x80 -> loop1 w
+            | w < 0xC0 -> CharNotUtf8 cur
+            | w < 0xE0 -> loopN (char2 pos end w)
+            | w < 0xF0 -> loopN (char3 pos end w)
+            | w < 0xF8 -> loopN (char4 pos end w)
             | otherwise                       -> CharNotUtf8 cur
       else
         CharEndless cur
       where
         loop1 w =
           case w of
-            0x27#Word8 {-'-}  -> Good (plusAddr# pos 1#) (slide cur 1#Word64) numChars latestChar
-            0x0A#Word8 {-\n-} -> CharEndless cur
-            0x5C#Word8 {-\-}  ->
-              case eatEscape (plusAddr# pos 1#) end cur of
+            0x27 {-'-}  -> Good (P.plus pos 1) (slide cur 1) numChars latestChar
+            0x0A {-\n-} -> CharEndless cur
+            0x5C {-\-}  ->
+              case eatEscape (P.plus pos 1) end cur of
                 EscapeUnicode delta code ->
-                  loop (plusAddr# pos delta) (slide cur (wordToWord64# (int2Word# delta))) (numChars +# 1#) (C# (chr# (word2Int# code)))
+                  loop (P.plus pos delta) (slide cur (fromIntegral delta)) (numChars + 1) (unsafeChr code)
 
                 EscapeProblem c badEscape ->
                   CharEscape c badEscape
@@ -99,17 +96,17 @@ chompChar start end cursor0 =
                   CharEndless cur
 
             _ ->
-              loop (plusAddr# pos 1#) (slide cur 1#Word64) (numChars +# 1#) (C# (chr# (word2Int# (word8ToWord# w))))
+              loop (P.plus pos 1) (slide cur 1) (numChars + 1) (unsafeChr (fromIntegral w))
 
         loopN (# newPos, char #) =
           if ltAddr pos newPos
-          then loop newPos (slide cur 1#Word64) (numChars +# 1#) char
+          then loop newPos (slide cur 1) (numChars + 1) char
           else CharNotUtf8 cur
 
 
 placeholder :: Char
 placeholder =
-  C# (chr# 0xFFFD#) {- replacement character -}
+  '\xFFFD' {- replacement character -}
 
 
 
@@ -121,17 +118,17 @@ string toExpectation toError =
   P.Parser $ \_ (P.State pos end indent cur) ->
     if isDoubleQuote pos end then
       let
-        !pos1 = plusAddr# pos 1#
-        !pos2 = plusAddr# pos 2#
+        !pos1 = P.plus pos 1
+        !pos2 = P.plus pos 2
         multi = isDoubleQuote pos1 end && isDoubleQuote pos2 end
       in
       case
         if isDoubleQuote pos1 end then
           if isDoubleQuote pos2 end
           then multiString pos end cur
-          else Ok pos2 (slide cur 2#Word64) Utf8.empty
+          else Ok pos2 (slide cur 2) Utf8.empty
         else
-          singleString pos1 end (slide cur 1#Word64)
+          singleString pos1 end (slide cur 1)
       of
         Ok newPos newCur0 utf8 ->
           do  -- Ficus track E4: the layout after a multi-line string; (fix/elm-strict) Elm's column in the Elm mode
@@ -148,9 +145,9 @@ string toExpectation toError =
 
 
 {-# INLINE isDoubleQuote #-}
-isDoubleQuote :: Addr# -> Addr# -> Bool
+isDoubleQuote :: P.Pos -> P.Pos -> Bool
 isDoubleQuote pos end =
-  ltAddr pos end && eqIndex pos 0# 0x22#Word8 {-"-}
+  ltAddr pos end && eqIndex pos 0 0x22 {-"-}
 
 
 
@@ -159,80 +156,78 @@ isDoubleQuote pos end =
 
 type StringResult :: UnliftedType
 data StringResult
-  = Ok Addr# Cursor !ES.String
+  = Ok P.Pos Cursor !ES.String
   | Err Cursor E.String
 
 
-finalize :: Addr# -> Addr# -> [ES.Chunk] -> ES.String
+finalize :: P.Pos -> P.Pos -> [ES.Chunk] -> ES.String
 finalize start end revChunks =
   ES.fromChunks $ List.reverse $
-    if isTrue# (eqAddr# start end)
+    if eqAddr start end
     then revChunks
-    else ES.Slice start (minusAddr# end start) : revChunks
+    else ES.Slice start (P.minus end start) : revChunks
 
 
-addEscape :: ES.Chunk -> Addr# -> Addr# -> [ES.Chunk] -> [ES.Chunk]
+addEscape :: ES.Chunk -> P.Pos -> P.Pos -> [ES.Chunk] -> [ES.Chunk]
 addEscape chunk start end revChunks =
-  if isTrue# (eqAddr# start end)
+  if eqAddr start end
   then chunk : revChunks
-  else chunk : ES.Slice start (minusAddr# end start) : revChunks
+  else chunk : ES.Slice start (P.minus end start) : revChunks
 
 
 
 -- SINGLE STRINGS
 
 
-singleString :: Addr# -> Addr# -> Cursor -> StringResult
+singleString :: P.Pos -> P.Pos -> Cursor -> StringResult
 singleString start end cursor0 =
-    loop start cursor0 0#Word8 start []
+    loop start cursor0 0 start []
   where
-    !(Literals.FSM table) = string_fsm
-
     loop pos cur state chunk0 revChunks =
       if ltAddr pos end
       then
         let
-          !w = indexWord8OffAddr# pos 0#
+          !w = P.byteAt pos 0
         in
-        case step table (word8ToWord# w) state of
-          0#Word8 ->
-            loop (plusAddr# pos 1#) (slide cur 1#Word64) 0#Word8 chunk0 revChunks
+        case Literals.next string_fsm w state of
+          0 ->
+            loop (P.plus pos 1) (slide cur 1) 0 chunk0 revChunks
 
-          117#Word8 ->
+          117 ->
             case w of
-              0x22#Word8 {-"-} ->
-                Ok (plusAddr# pos 1#) (slide cur 1#Word64) $
+              0x22 {-"-} ->
+                Ok (P.plus pos 1) (slide cur 1) $
                   finalize chunk0 pos revChunks
 
-              0x27#Word8 {-'-} ->
-                let !newPos = plusAddr# pos 1# in
-                loop newPos (slide cur 1#Word64) 0#Word8 newPos $
-                  addEscape (ES.CodePoint 0x27## {-'-}) chunk0 pos revChunks
+              0x27 {-'-} ->
+                let !newPos = P.plus pos 1 in
+                loop newPos (slide cur 1) 0 newPos $
+                  addEscape (ES.CodePoint 0x27 {-'-}) chunk0 pos revChunks
 
-              0x5C#Word8 {-\-} ->
-                case eatEscape (plusAddr# pos 1#) end cur of
+              0x5C {-\-} ->
+                case eatEscape (P.plus pos 1) end cur of
                   EscapeUnicode delta code ->
-                    let !newPos = plusAddr# pos delta in
-                    loop newPos (slide cur (wordToWord64# (int2Word# delta))) 0#Word8 newPos $
+                    let !newPos = P.plus pos delta in
+                    loop newPos (slide cur (fromIntegral delta)) 0 newPos $
                       addEscape (ES.CodePoint code) chunk0 pos revChunks
 
                   EscapeProblem c x ->
                     Err c (E.StringEscape x)
 
                   EscapeEndOfFile ->
-                    Err (slide cur 1#Word64) E.StringEndless_Single
+                    Err (slide cur 1) E.StringEndless_Single
 
-              0x0A#Word8 {-\n-} ->
+              0x0A {-\n-} ->
                 Err cur E.StringEndless_Single
 
               _ ->
-                loop (plusAddr# pos 1#) (slide cur 1#Word64) 0#Word8 chunk0 revChunks
+                loop (P.plus pos 1) (slide cur 1) 0 chunk0 revChunks
 
-          13#Word8 ->
+          13 ->
             Err cur E.StringNotUtf8
 
-          s# ->
-            loop (plusAddr# pos 1#) cur s# chunk0 revChunks
+          state' ->
+            loop (P.plus pos 1) cur state' chunk0 revChunks
       else
         Err cur E.StringEndless_Single
 
@@ -241,56 +236,55 @@ singleString start end cursor0 =
 -- MULTI STRINGS
 
 
-multiString :: Addr# -> Addr# -> Cursor -> StringResult
+multiString :: P.Pos -> P.Pos -> Cursor -> StringResult
 multiString start end cursor0 =
-    loop start3# (slide cursor0 3#Word64) 0#Word8 start3# []
+    loop start3 (slide cursor0 3) 0 start3 []
   where
-    !start3# = plusAddr# start 3#
-    !(Literals.FSM table) = string_fsm
+    !start3 = P.plus start 3
 
     loop pos cur state chunk0 revChunks =
       if ltAddr pos end
       then
         let
-          !w = indexWord8OffAddr# pos 0#
+          !w = P.byteAt pos 0
         in
-        case step table (word8ToWord# w) state of
-          0#Word8 ->
-            loop (plusAddr# pos 1#) (slide cur 1#Word64) 0#Word8 chunk0 revChunks
+        case Literals.next string_fsm w state of
+          0 ->
+            loop (P.plus pos 1) (slide cur 1) 0 chunk0 revChunks
 
-          117#Word8 ->
+          117 ->
             case w of
-              0x22#Word8 {-"-} ->
-                let !pos2 = plusAddr# pos 2# in
-                if ltAddr pos2 end && isDoubleQuote (plusAddr# pos 1#) end && isDoubleQuote pos2 end
+              0x22 {-"-} ->
+                let !pos2 = P.plus pos 2 in
+                if ltAddr pos2 end && isDoubleQuote (P.plus pos 1) end && isDoubleQuote pos2 end
                 then
-                  Ok (plusAddr# pos 3#) (slide cur 3#Word64) $
+                  Ok (P.plus pos 3) (slide cur 3) $
                     finalize chunk0 pos revChunks
                 else
-                  let !pos1 = plusAddr# pos 1# in
-                  loop pos1 (slide cur 1#Word64) 0#Word8 pos1 $
-                    addEscape (ES.CodePoint 0x22## {-"-}) chunk0 pos revChunks
+                  let !pos1 = P.plus pos 1 in
+                  loop pos1 (slide cur 1) 0 pos1 $
+                    addEscape (ES.CodePoint 0x22 {-"-}) chunk0 pos revChunks
 
-              0x27#Word8 {-'-} ->
-                let !pos1 = plusAddr# pos 1# in
-                loop pos1 (slide cur 1#Word64) 0#Word8 pos1 $
-                  addEscape (ES.CodePoint 0x27## {-'-}) chunk0 pos revChunks
+              0x27 {-'-} ->
+                let !pos1 = P.plus pos 1 in
+                loop pos1 (slide cur 1) 0 pos1 $
+                  addEscape (ES.CodePoint 0x27 {-'-}) chunk0 pos revChunks
 
-              0x0A#Word8 {-\n-} ->
-                let !pos1 = plusAddr# pos 1# in
-                loop pos1 (newline cur) 0#Word8 pos1 $
-                  addEscape (ES.CodePoint 0x0A## {-\n-}) chunk0 pos revChunks
+              0x0A {-\n-} ->
+                let !pos1 = P.plus pos 1 in
+                loop pos1 (newline cur) 0 pos1 $
+                  addEscape (ES.CodePoint 0x0A {-\n-}) chunk0 pos revChunks
 
-              0x0D#Word8 {-\r-} ->
-                let !pos1 = plusAddr# pos 1# in
-                loop pos1 cur 0#Word8 pos1 $
-                  addEscape (ES.CodePoint 0x0D## {-\r-}) chunk0 pos revChunks
+              0x0D {-\r-} ->
+                let !pos1 = P.plus pos 1 in
+                loop pos1 cur 0 pos1 $
+                  addEscape (ES.CodePoint 0x0D {-\r-}) chunk0 pos revChunks
 
-              0x5C#Word8 {-\-} ->
-                case eatEscape (plusAddr# pos 1#) end cur of
+              0x5C {-\-} ->
+                case eatEscape (P.plus pos 1) end cur of
                   EscapeUnicode delta code ->
-                    let !newPos = plusAddr# pos delta in
-                    loop newPos (slide cur (wordToWord64# (int2Word# delta))) 0#Word8 newPos $
+                    let !newPos = P.plus pos delta in
+                    loop newPos (slide cur (fromIntegral delta)) 0 newPos $
                       addEscape (ES.CodePoint code) chunk0 pos revChunks
 
                   EscapeProblem c x ->
@@ -300,13 +294,13 @@ multiString start end cursor0 =
                     Err cursor0 E.StringEndless_Multi
 
               _ ->
-                loop (plusAddr# pos 1#) (slide cur 1#Word64) 0#Word8 chunk0 revChunks
+                loop (P.plus pos 1) (slide cur 1) 0 chunk0 revChunks
 
-          13#Word8 ->
+          13 ->
             Err cur E.StringNotUtf8
 
-          s# ->
-            loop (plusAddr# pos 1#) cur s# chunk0 revChunks
+          state' ->
+            loop (P.plus pos 1) cur state' chunk0 revChunks
       else
         Err cursor0 E.StringEndless_Multi
 
@@ -317,53 +311,53 @@ multiString start end cursor0 =
 
 type Escape :: UnliftedType
 data Escape
-  = EscapeUnicode Int# Word#
+  = EscapeUnicode {-# UNPACK #-} !Int {-# UNPACK #-} !Int
   | EscapeEndOfFile
   | EscapeProblem Cursor E.Escape
 
 
-eatEscape :: Addr# -> Addr# -> Cursor -> Escape
+eatEscape :: P.Pos -> P.Pos -> Cursor -> Escape
 eatEscape pos end cur =
   if notLtAddr pos end
   then EscapeEndOfFile
   else
-    case indexWord8OffAddr# pos 0# of
-      0x6E#Word8 {-n-} -> EscapeUnicode 2# 0x0A## {-n-}
-      0x72#Word8 {-r-} -> EscapeUnicode 2# 0x0D## {-r-}
-      0x74#Word8 {-t-} -> EscapeUnicode 2# 0x09## {-t-}
-      0x22#Word8 {-"-} -> EscapeUnicode 2# 0x22## {-"-}
-      0x27#Word8 {-'-} -> EscapeUnicode 2# 0x27## {-'-}
-      0x5C#Word8 {-\-} -> EscapeUnicode 2# 0x5C## {-\-}
-      0x75#Word8 {-u-} -> eatUnicode (plusAddr# pos 1#) end cur
+    case P.byteAt pos 0 of
+      0x6E {-n-} -> EscapeUnicode 2 0x0A {-n-}
+      0x72 {-r-} -> EscapeUnicode 2 0x0D {-r-}
+      0x74 {-t-} -> EscapeUnicode 2 0x09 {-t-}
+      0x22 {-"-} -> EscapeUnicode 2 0x22 {-"-}
+      0x27 {-'-} -> EscapeUnicode 2 0x27 {-'-}
+      0x5C {-\-} -> EscapeUnicode 2 0x5C {-\-}
+      0x75 {-u-} -> eatUnicode (P.plus pos 1) end cur
       _                -> EscapeProblem cur E.EscapeUnknown
 
 
-eatUnicode :: Addr# -> Addr# -> Cursor -> Escape
+eatUnicode :: P.Pos -> P.Pos -> Cursor -> Escape
 eatUnicode pos end cur =
-  if notLtAddr pos end || neIndex pos 0# 0x7B#Word8 {- { -}
-  then EscapeProblem cur (E.BadUnicodeFormat 2#Word64)
+  if notLtAddr pos end || neIndex pos 0 0x7B {- { -}
+  then EscapeProblem cur (E.BadUnicodeFormat 2)
   else
     let
-      !digitPos = plusAddr# pos 1#
+      !digitPos = P.plus pos 1
       !(# newPos, code #) = Number.chompHex digitPos end
-      !numDigits = minusAddr# newPos digitPos
+      !numDigits = P.minus newPos digitPos
     in
-    if notLtAddr newPos end || neIndex newPos 0# 0x7D#Word8 {- } -} then
-      EscapeProblem cur $ E.BadUnicodeFormat (wordToWord64# (int2Word# (2# +# minusAddr# newPos pos)))
+    if notLtAddr newPos end || neIndex newPos 0 0x7D {- } -} then
+      EscapeProblem cur $ E.BadUnicodeFormat (fromIntegral (2 + P.minus newPos pos))
 
     else if code < 0 || 0x10FFFF < code then
-      EscapeProblem cur $ E.BadUnicodeCode (wordToWord64# (int2Word# (3# +# minusAddr# newPos pos)))
+      EscapeProblem cur $ E.BadUnicodeCode (fromIntegral (3 + P.minus newPos pos))
 
     else if Flags.ficusChecks && 0xD800 <= code && code <= 0xDFFF then
-      EscapeProblem cur $ E.BadUnicodeSurrogate (wordToWord64# (int2Word# (3# +# minusAddr# newPos pos)))
+      EscapeProblem cur $ E.BadUnicodeSurrogate (fromIntegral (3 + P.minus newPos pos))
 
-    else if isTrue# (numDigits <# 4#) || isTrue# (6# <# numDigits) then
+    else if numDigits < 4 || 6 < numDigits then
       EscapeProblem cur $
-        E.BadUnicodeLength (wordToWord64# (int2Word# (3# +# minusAddr# newPos pos))) (I# numDigits) code
+        E.BadUnicodeLength (fromIntegral (3 + P.minus newPos pos)) numDigits code
 
     else
-      let !(W# code#) = fromIntegral code in
-      EscapeUnicode (numDigits +# 4#) code#
+      let !codePoint = fromIntegral code in
+      EscapeUnicode (numDigits + 4) codePoint
 
 
 
@@ -412,94 +406,71 @@ string_fsm =
 
 -- CHARACTER HELPERS
 --
--- The return Addr# will be the same as the starting Addr# if the char is not
+-- The position returned will be the same as the starting P.Pos if the char is not
 -- properly encoded.
 
 
-char2 :: Addr# -> Addr# -> Word8# -> (# Addr#, Char #)
+char2 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Char #)
 char2 pos end word =
   if leAddr pos2 end
   then
     let
-      !w1 = word8ToWord# word
-      !w2 = getWord8 pos 1#
+      !w1 = word
+      !w2 = P.byteAt pos 1
 
-      !c1 = uncheckedShiftL# (and# 0x3F## w1) 6#
-      !c2 = and# 0x3F## w2
+      !c1 = unsafeShiftL (fromIntegral (w1 .&. 0x3F)) 6 :: Int
+      !c2 = fromIntegral (w2 .&. 0x3F)
     in
-    if isTrue# (eqWord8# 0#Word8 (step table w2 (step table w1 0#Word8)))
-    then (# pos2, C# (chr# (word2Int# (or# c1 c2))) #)
+    if 0 == Literals.next string_fsm w2 (Literals.next string_fsm w1 0)
+    then (# pos2, unsafeChr (c1 .|. c2) #)
     else (# pos, placeholder #)
   else
     (# pos, placeholder #)
   where
-    !pos2 = plusAddr# pos 2#
-    !(Literals.FSM table) = string_fsm
+    !pos2 = P.plus pos 2
 
 
-char3 :: Addr# -> Addr# -> Word8# -> (# Addr#, Char #)
+char3 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Char #)
 char3 pos end word =
   if leAddr pos3 end
   then
     let
-      !w1 = word8ToWord# word
-      !w2 = getWord8 pos 1#
-      !w3 = getWord8 pos 2#
+      !w1 = word
+      !w2 = P.byteAt pos 1
+      !w3 = P.byteAt pos 2
 
-      !c1 = uncheckedShiftL# (and# 0x0F## w1) 12#
-      !c2 = uncheckedShiftL# (and# 0x3F## w2) 6#
-      !c3 = and# 0x3F## w3
+      !c1 = unsafeShiftL (fromIntegral (w1 .&. 0x0F)) 12 :: Int
+      !c2 = unsafeShiftL (fromIntegral (w2 .&. 0x3F)) 6 :: Int
+      !c3 = fromIntegral (w3 .&. 0x3F)
     in
-    if isTrue# (eqWord8# 0#Word8 (step table w3 (step table w2 (step table w1 0#Word8))))
-    then (# pos3, C# (chr# (word2Int# (or# c1 (or# c2 c3)))) #)
+    if 0 == Literals.next string_fsm w3 (Literals.next string_fsm w2 (Literals.next string_fsm w1 0))
+    then (# pos3, unsafeChr (c1 .|. (c2 .|. c3)) #)
     else (# pos, placeholder #)
   else
     (# pos, placeholder #)
   where
-    !pos3 = plusAddr# pos 3#
-    !(Literals.FSM table) = string_fsm
+    !pos3 = P.plus pos 3
 
 
-char4 :: Addr# -> Addr# -> Word8# -> (# Addr#, Char #)
+char4 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Char #)
 char4 pos end word =
   if leAddr pos4 end
   then
     let
-      !w1 = word8ToWord# word
-      !w2 = getWord8 pos 1#
-      !w3 = getWord8 pos 2#
-      !w4 = getWord8 pos 3#
+      !w1 = word
+      !w2 = P.byteAt pos 1
+      !w3 = P.byteAt pos 2
+      !w4 = P.byteAt pos 3
 
-      !c1 = uncheckedShiftL# (and# 0x07## w1) 18#
-      !c2 = uncheckedShiftL# (and# 0x3F## w2) 12#
-      !c3 = uncheckedShiftL# (and# 0x3F## w3) 6#
-      !c4 = and# 0x3F## w4
+      !c1 = unsafeShiftL (fromIntegral (w1 .&. 0x07)) 18 :: Int
+      !c2 = unsafeShiftL (fromIntegral (w2 .&. 0x3F)) 12 :: Int
+      !c3 = unsafeShiftL (fromIntegral (w3 .&. 0x3F)) 6 :: Int
+      !c4 = fromIntegral (w4 .&. 0x3F)
     in
-    if isTrue# (eqWord8# 0#Word8 (step table w4 (step table w3 (step table w2 (step table w1 0#Word8)))))
-    then (# pos4, C# (chr# (word2Int# (or# (or# c1 c2) (or# c3 c4)))) #)
+    if 0 == Literals.next string_fsm w4 (Literals.next string_fsm w3 (Literals.next string_fsm w2 (Literals.next string_fsm w1 0)))
+    then (# pos4, unsafeChr ((c1 .|. c2) .|. (c3 .|. c4)) #)
     else (# pos, placeholder #)
   else
     (# pos, placeholder #)
   where
-    !pos4 = plusAddr# pos 4#
-    !(Literals.FSM table) = string_fsm
-
-
-
--- HELPERS
-
-
-{-# INLINE getWord8 #-}
-getWord8 :: Addr# -> Int# -> Word#
-getWord8 addr off =
-  word8ToWord# (indexWord8OffAddr# addr off)
-
-
-{-# INLINE step #-}
-step :: Addr# -> Word# -> Word8# -> Word8#
-step table word state =
-  let
-    !tran = indexInt8OffAddr# table (word2Int# word)
-  in
-  indexWord8OffAddr# table (256# +# word2Int# (word8ToWord# state) +# int8ToInt# tran)
-
+    !pos4 = P.plus pos 4

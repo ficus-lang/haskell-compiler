@@ -1,0 +1,135 @@
+module R6KillAwait exposing (main)
+
+-- T1c-3 review, item 3 (kill and await across threads). 60 rounds, each: a victim (works a little, sleeps 0..2 ms, ends with its
+-- number), a killer that kills it at once or after 1 ms and kills it again, two awaiters on other threads (one of them is itself
+-- killed while it may be waiting), then the app awaits everything, awaits the victim a second time (an await of a process that has
+-- ended) and kills it once more. Whether a victim ends Done or Killed depends on the race; the app logs only what must hold: every
+-- await of one victim gave the same exit, a Done victim gave its own number, the awaiter's answer agrees, and the round count.
+
+import Concurrent exposing (Exit(..), Pid)
+import Process
+import Task exposing (Task)
+
+
+victim : Int -> Task Never Int
+victim i =
+    Task.succeed (List.sum (List.range 1 (200 + i)))
+        |> Task.andThen (\_ -> pause (modBy 3 i))
+        |> Task.map (\_ -> i)
+
+
+pause : Int -> Task x ()
+pause k =
+    if k == 0 then
+        Task.succeed ()
+
+    else
+        Process.sleep (toFloat (k - 1))
+
+
+killer : Int -> Pid (Exit Never Int) Never -> Task Never Int
+killer i v =
+    pause (modBy 2 i)
+        |> Task.andThen (\_ -> Concurrent.kill v)
+        |> Task.andThen (\_ -> Concurrent.kill v)
+        |> Task.map (\_ -> 0)
+
+
+code : Exit Never Int -> Int
+code e =
+    case e of
+        Done k ->
+            k
+
+        Killed ->
+            -1
+
+        Failed _ ->
+            -2
+
+
+awaiter : Pid (Exit Never Int) Never -> Task Never Int
+awaiter v =
+    Concurrent.await v |> Task.map code
+
+
+round : Int -> Task Never Bool
+round i =
+    Concurrent.spawn (victim i)
+        |> Task.andThen
+            (\v ->
+                Concurrent.spawn (awaiter v)
+                    |> Task.andThen
+                        (\w1 ->
+                            Concurrent.spawn (awaiter v)
+                                |> Task.andThen
+                                    (\w2 ->
+                                        Concurrent.spawn (killer i v)
+                                            |> Task.andThen (\k -> pause (modBy 3 (i + 1)) |> Task.andThen (\_ -> Concurrent.kill w2) |> Task.andThen (\_ -> Concurrent.await k))
+                                            |> Task.andThen (\_ -> Concurrent.await v)
+                                            |> Task.andThen
+                                                (\e1 ->
+                                                    Concurrent.await w1
+                                                        |> Task.andThen
+                                                            (\ew1 ->
+                                                                Concurrent.await w2
+                                                                    |> Task.andThen
+                                                                        (\ew2 ->
+                                                                            Concurrent.kill v
+                                                                                |> Task.andThen (\_ -> Concurrent.await v)
+                                                                                |> Task.map (\e2 -> check i e1 e2 ew1 ew2)
+                                                                        )
+                                                            )
+                                                )
+                                    )
+                        )
+            )
+
+
+check : Int -> Exit Never Int -> Exit Never Int -> Exit Never Int -> Exit Never Int -> Bool
+check i e1 e2 ew1 ew2 =
+    let
+        c =
+            code e1
+    in
+    (c == i || c == -1)
+        && (code e2 == c)
+        && (ew1 == Done c)
+        && (ew2 == Done c || ew2 == Killed)
+
+
+rounds : Int -> Int -> Int -> Task Never ( Int, Int )
+rounds i good bad =
+    if i > 60 then
+        Task.succeed ( good, bad )
+
+    else
+        round i
+            |> Task.andThen
+                (\ok ->
+                    if ok then
+                        rounds (i + 1) (good + 1) bad
+
+                    else
+                        rounds (i + 1) good (bad + 1)
+                )
+
+
+type Msg
+    = Got ( Int, Int )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (rounds 1 0 0) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

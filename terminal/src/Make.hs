@@ -78,6 +78,7 @@ import qualified Ficus.Dist as Dist
 import qualified Native
 import qualified NativeFfi
 import qualified NativeHarden
+import qualified Threads
 import qualified Reporting
 import qualified Wasm
 import qualified WebHtml
@@ -326,10 +327,12 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                     [name] ->
                       do  builder <- toBuilder stuff details desiredMode artifacts
                           generate writer style "index.html" (Html.sandwich name builder) (NE.List name [])
+                          Task.io (Threads.noteJs style "index.html")     -- T1c-4
 
                     name:names ->
                       do  builder <- toBuilder stuff details desiredMode artifacts
                           generate writer style "elm.js" builder (NE.List name names)
+                          Task.io (Threads.noteJs style "elm.js")
 
                 Just DevNull ->
                   return ()
@@ -339,6 +342,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                     [] ->
                       do  builder <- toBuilder stuff details desiredMode artifacts
                           generate writer style target builder (Build.getRootNames artifacts)
+                          Task.io (Threads.noteJs style target)
 
                     name:names ->
                       Task.throw (Exit.MakeNonMainFilesIntoJavaScript name names)
@@ -484,7 +488,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                   case orderDump of
                                     Just "1" -> Task.io (hPutStrLn stderr ("FICUS_MANAGER_ORDER: " ++ show order))
                                     _ -> return ()
-                                  case CGen.generateWith order rcMode program' of
+                                  -- T1c-2: a program that reaches Concurrent.spawn is an MT program when it is native (tcc builds it on one
+                                  -- thread: fic_mt_base.h), also as a native .gui (T1c-4: runtime/fic_mt_rx.h); WASM and the pages stay ST
+                                  case CGen.generateFor (not wasm || GuiApp.nativeBuild guiApp) order rcMode program' of
                                     Left errs -> failWith errs
                                     -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
                                     -- GUI-R4e: asynchronous extern tasks are allowed there (the GUI host polls fic_post's wake fd); Console reads are not
@@ -495,7 +501,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                     -- DIST-3: only `ficus run` builds an executable that is not shown (Run)
                                     Right text | Exe _ False <- out, entry : _ <- paths, Just why <- Dist.browserRunRefusal entry text -> failWith [why]
                                     Right text ->
-                                      do  case maybeExe of
+                                      do  Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag (Maybe.isJust maybeExe) program')     -- T1c-4
+                                          case maybeExe of
                                             Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)
                                             Just _ -> Task.io (Dir.createDirectoryIfMissing True (FP.takeDirectory target) >> File.writeBuilder writer target (B.stringUtf8 text))
                                           -- E3a (D2): the host's header `<Module>_ports.h` beside the C, for a program with ports or flags
@@ -555,6 +562,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                   do  name <- hasOneMain artifacts
                       builder <- toBuilder stuff details desiredMode artifacts
                       generate writer style target (Html.sandwich name builder) (NE.List name [])
+                      Task.io (Threads.noteJs style target)
 
                 Just _ ->
                   return ()     -- not reached: FicC and Exe are the C outputs of cOutput above

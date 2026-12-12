@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, MagicHash, TemplateHaskell, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, TemplateHaskell, UnboxedTuples #-}
 module String
   ( String(..)
   , empty
@@ -22,6 +22,15 @@ module String
   --
   , join
   , split
+  , contains
+  , startsWith
+  , dropBytes
+  --
+  , prepend3
+  , fromBytes
+  , varIndexed
+  , letterName
+  , indexed
   --
   , writeChars
   , getWidths
@@ -46,12 +55,13 @@ import GHC.IO (IO(IO))
 import GHC.Prim
 import GHC.Ptr (Ptr(Ptr))
 import GHC.ST (ST(ST), runST)
-import GHC.Word (Word8)
+import GHC.Word (Word8(W8#))
 import Language.Haskell.TH (Q, Exp(AppE, LitE, VarE), Lit(BytesPrimL, IntPrimL))
 import Language.Haskell.TH.Quote (QuasiQuoter(..))
 import Language.Haskell.TH.Syntax (Bytes(..))
 
 import qualified Bytes
+import Bytes.Cursor (Pos(..))
 
 
 
@@ -141,9 +151,14 @@ copyToAddr ba i addr len =
 -- TO ESCAPED BUILDER
 
 
-{-# INLINE toEscapedBuilder #-}
-toEscapedBuilder :: Word8# -> Word8# -> String -> B.Builder
-toEscapedBuilder before after =
+toEscapedBuilder :: Word8 -> Word8 -> String -> B.Builder
+toEscapedBuilder (W8# before) (W8# after) str =
+  toEscapedBuilder# before after str
+
+
+{-# INLINE toEscapedBuilder# #-}
+toEscapedBuilder# :: Word8# -> Word8# -> String -> B.Builder
+toEscapedBuilder# before after =
   \name -> B.builder (toEscapedBuilderHelp before after name)
 
 
@@ -185,8 +200,8 @@ toEscapedBuilderHelp before after (String ba) k =
 
 
 {-# INLINE fromAddr #-}
-fromAddr :: Addr# -> Addr# -> IO String
-fromAddr pos end =
+fromAddr :: Pos -> Pos -> IO String
+fromAddr (Pos pos) (Pos end) =
   IO $ \s0 ->
     let
       !len = minusAddr# end pos
@@ -296,12 +311,236 @@ fromChars chars0 =
 
 
 
+-- LOOKING INSIDE
+
+
+contains :: Word8 -> String -> Bool
+contains (W8# w) (String ba) =
+    loop 0#
+  where
+    !len = sizeofByteArray# ba
+
+    loop i =
+      if isTrue# (i <# len) then
+        if isTrue# (eqWord8# w (indexWord8Array# ba i))
+        then True
+        else loop (i +# 1#)
+      else
+        False
+
+
+-- | @startsWith prefix string@. The length first: a string shorter than the prefix may end its heap block, and reading
+-- past it can segfault.
+{-# INLINE startsWith #-}
+startsWith :: String -> String -> Bool
+startsWith (String prefix) (String ba) =
+  let
+    !len = sizeofByteArray# prefix
+  in
+  isTrue# (len <=# sizeofByteArray# ba)
+  &&
+  isTrue# (0# ==# compareByteArrays# prefix 0# ba 0# len)
+
+
+-- | the string without its first bytes (which it must have)
+dropBytes :: Int -> String -> String
+dropBytes (I# n) (String ba) =
+  runST $ ST $ \s0 ->
+    case newByteArray# len              s0 of { (# s1, mba #) ->
+    case copyByteArray# ba n mba 0# len s1 of {    s2         ->
+    case unsafeFreezeByteArray# mba     s2 of { (# s3, ba' #) ->
+      (# s3, String ba' #)
+    }}}
+  where
+    len = sizeofByteArray# ba -# n
+
+
+
+-- BUILDING NAMES
+
+
+-- | three bytes before the string
+{-# INLINE prepend3 #-}
+prepend3 :: Word8 -> Word8 -> Word8 -> String -> String
+prepend3 (W8# a) (W8# b) (W8# c) (String ba) =
+  let
+    len = sizeofByteArray# ba
+  in
+  runST $ ST $ \s0 ->
+    case newByteArray# (3# +# len)       s0 of { (# s1, mba #) ->
+    case writeWord8Array# mba 0# a       s1 of {    s2         ->
+    case writeWord8Array# mba 1# b       s2 of {    s3         ->
+    case writeWord8Array# mba 2# c       s3 of {    s4         ->
+    case copyByteArray# ba 0# mba 3# len s4 of {    s5         ->
+    case unsafeFreezeByteArray# mba      s5 of { (# s6, ba' #) ->
+      (# s6, String ba' #)
+    }}}}}}
+
+
+fromBytes :: [Word8] -> String
+fromBytes words0 =
+  runST $ ST $ \s0 ->
+    case newByteArray# len          s0 of { (# s1, mba #) ->
+    case loop mba 0# words0         s1 of {    s2         ->
+    case unsafeFreezeByteArray# mba s2 of { (# s3, ba  #) ->
+      (# s3, String ba #)
+    }}}
+  where
+    !(I# len) = List.length words0
+
+    loop mba i list s0 =
+      case list of
+        []         -> s0
+        W8# w : ws ->
+          case writeWord8Array# mba i w s0 of
+            s1 -> loop mba (i +# 1#) ws s1
+
+
+-- | `_v0`, `_v1`, ... (the local names of Optimize.Names)
+varIndexed :: Int -> String
+varIndexed index =
+  runST $ ST $ \s0 ->
+    case newByteArray# len                        s0 of { (# s1, mba #) ->
+    case writeWord8Array# mba 0# 0x5F#Word8 {-_-} s1 of {    s2         ->
+    case writeWord8Array# mba 1# 0x76#Word8 {-v-} s2 of {    s3         ->
+    case loop mba len index                       s3 of {    s4         ->
+    case unsafeFreezeByteArray# mba               s4 of { (# s5, ba #) ->
+      (# s5, String ba #)
+    }}}}}
+  where
+    !(I# len) = 2 + varIndexSize index
+
+    loop mba oldOffset n s0 =
+      case writeWord8Array# mba newOffset w s0 of
+        s1 ->
+          if q <= 0
+          then s1
+          else loop mba newOffset q s1
+      where
+        (q,r) = quotRem n 10
+        !newOffset = oldOffset -# 1#
+        !(W8# w) = 0x30 + fromIntegral r
+
+
+varIndexSize :: Int -> Int
+varIndexSize n
+  | n < 10  = 1
+  | n < 100 = 2
+  | True    = ceiling (logBase 10 (fromIntegral n + 1) :: Float)
+
+
+-- | `a`, ..., `z`, then `a1`, `b1`, ... (the type variables of AST.Prim.TypeVar)
+letterName :: Int -> String
+letterName index@(I# i) =
+  if index < 26
+  then
+    runST (ST (\s0 ->
+      case newByteArray# 1#                                  s0 of { (# s1, mba #) ->
+      case putWord8# mba 0# (plusWord# 0x61## (int2Word# i)) s1 of {    s2         ->
+      case unsafeFreezeByteArray# mba                        s2 of { (# s3, ba  #) ->
+        (# s3, String ba #)
+      }}}
+    ))
+  else
+    runST (ST (\s0 ->
+      let
+        !(extra, I# ltr) = quotRem index 26
+        !(I# len)        = 1 + getIndexSize extra
+      in
+      case newByteArray# len                                   s0 of { (# s1, mba #) ->
+      case putWord8# mba 0# (plusWord# 0x61## (int2Word# ltr)) s1 of {    s2         ->
+      case writeDigitsAtEnd mba len extra                      s2 of {    s3         ->
+      case unsafeFreezeByteArray# mba                          s3 of { (# s4, ba  #) ->
+        (# s4, String ba #)
+      }}}}
+    ))
+
+
+-- | the name followed by the number, with `_` between them if the name ends in a digit; the name itself at 0
+indexed :: String -> Int -> String
+indexed string@(String name) index =
+  if index <= 0
+  then string
+  else
+    let
+      len = sizeofByteArray# name
+      end = indexWord8Array# name (len -# 1#)
+    in
+    if isTrue# (leWord8# 0x30#Word8 end) && isTrue# (leWord8# end 0x39#Word8)
+    then
+      runST $ ST $ \s0 ->
+        let
+          !(I# size_) = I# len + 1 + getIndexSize index
+        in
+        case newByteArray# size_               s0 of { (# s1, mba #) ->
+        case copyByteArray# name 0# mba 0# len s1 of {    s2         ->
+        case putWord8# mba len 0x5F## {-_-}    s2 of {    s3         ->
+        case writeDigitsAtEnd mba size_ index  s3 of {    s4         ->
+        case unsafeFreezeByteArray# mba        s4 of { (# s5, ba  #) ->
+          (# s5, String ba #)
+        }}}}}
+    else
+      runST $ ST $ \s0 ->
+        let
+          !(I# size_) = I# len + getIndexSize index
+        in
+        case newByteArray# size_               s0 of { (# s1, mba #) ->
+        case copyByteArray# name 0# mba 0# len s1 of {    s2         ->
+        case writeDigitsAtEnd mba size_ index  s2 of {    s3         ->
+        case unsafeFreezeByteArray# mba        s3 of { (# s4, ba  #) ->
+          (# s4, String ba #)
+        }}}}
+
+
+{-# INLINE putWord8# #-}
+putWord8# :: MutableByteArray# s -> Int# -> Word# -> State# s -> State# s
+putWord8# mba off w s =
+  writeWord8Array# mba off (wordToWord8# w) s
+
+
+getIndexSize :: Int -> Int
+getIndexSize n
+  | n < 10    = 1
+  | n < 100   = 2
+  | n < 1000  = 3
+  | n < 10000 = 4
+  | otherwise = loop (div n 10000) 4
+  where
+    loop x size_
+      | x < 10    = size_ + 1
+      | x < 100   = size_ + 2
+      | x < 1000  = size_ + 3
+      | x < 10000 = size_ + 4
+      | otherwise = loop (div x 10000) (size_ + 4)
+
+
+writeDigitsAtEnd :: MutableByteArray# s -> Int# -> Int -> State# s -> State# s
+writeDigitsAtEnd mba oldOffset n s0 =
+  let
+    (q,r)      = quotRem n 10
+    !newOffset = oldOffset -# 1#
+    !(I# i)    = 0x30 + r
+  in
+  case putWord8# mba newOffset (int2Word# i) s0 of
+    s1 ->
+      if q <= 0
+      then s1
+      else writeDigitsAtEnd mba newOffset q s1
+
+
+
 -- JOIN
 
 
 {-# INLINE join #-}
-join :: String -> Word8# -> String -> String
-join (String ba1) w (String ba2) =
+join :: String -> Word8 -> String -> String
+join ba1 (W8# w) ba2 =
+  join# ba1 w ba2
+
+
+{-# INLINE join# #-}
+join# :: String -> Word8# -> String -> String
+join# (String ba1) w (String ba2) =
   runST $ ST $ \s0 ->
     case newByteArray# (len1 +# 1# +# len2)          s0 of { (# s1, mba #) ->
     case copyByteArray# ba1 0# mba 0# len1           s1 of {    s2         ->
@@ -319,8 +558,14 @@ join (String ba1) w (String ba2) =
 -- SPLIT
 
 
-split :: Word8# -> String -> [String]
-split sep (String ba) =
+{-# INLINE split #-}
+split :: Word8 -> String -> [String]
+split (W8# sep) str =
+  split# sep str
+
+
+split# :: Word8# -> String -> [String]
+split# sep (String ba) =
     go 0# (findDividers sep ba 0# len [])
   where
     !len = sizeofByteArray# ba

@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns #-}
 module Optimize.Names
   ( Tracker
   , run
@@ -18,10 +18,6 @@ module Optimize.Names
 
 import qualified Data.Map as Map
 import qualified Data.Set as Set
-import GHC.Int (Int(..))
-import GHC.Prim
-import GHC.ST (ST(ST), runST)
-import GHC.Word (Word8(..))
 
 import qualified String as S
 
@@ -147,34 +143,7 @@ addOne name fields =
 
 fromVarIndex :: Int -> N.Name
 fromVarIndex index =
-  runST $ ST $ \s0 ->
-    case newByteArray# len                        s0 of { (# s1, mba #) ->
-    case writeWord8Array# mba 0# 0x5F#Word8 {-_-} s1 of {    s2         ->
-    case writeWord8Array# mba 1# 0x76#Word8 {-v-} s2 of {    s3         ->
-    case loop mba len index                       s3 of {    s4         ->
-    case unsafeFreezeByteArray# mba               s4 of { (# s5, ba #) ->
-      (# s5, N.fromString (S.String ba) #)
-    }}}}}
-  where
-    !(I# len) = 2 + getIndexSize index
-
-    loop mba oldOffset n s0 =
-      case writeWord8Array# mba newOffset w s0 of
-        s1 ->
-          if q <= 0
-          then s1
-          else loop mba newOffset q s1
-      where
-        (q,r) = quotRem n 10
-        !newOffset = oldOffset -# 1#
-        !(W8# w) = 0x30 + fromIntegral r
-
-
-getIndexSize :: Int -> Int
-getIndexSize n
-  | n < 10  = 1
-  | n < 100 = 2
-  | True    = ceiling (logBase 10 (fromIntegral n + 1) :: Float)
+  N.fromString (S.varIndexed index)
 
 
 

@@ -45,6 +45,7 @@ static int64_t fic_us_length(fic_ref s) { return FIC_STR(s)->cps; }   /* L11: ca
    decision L11 (code point indices); strings are valid UTF-8, so an index never falls inside a character.
    In a counted program the cache holds a count on its string (a string freed and another allocated at the same address must not be
    mistaken for the cached one); fic_us_release gives it back at the end of the program (test builds). */
+#ifndef FIC_MT
 static fic_ref fic_us_cs;                 /* the string of the cache */
 static int64_t fic_us_ci, fic_us_cb;      /* a code point index of it and its byte offset */
 
@@ -62,6 +63,9 @@ static void fic_us_release(void) {
   if (fic_us_cs != NULL) { fic_drop(fic_us_cs); fic_us_cs = NULL; }
 #endif
 }
+#else
+#include "fic_mt_ustring.h"
+#endif
 
 /* the byte offset of the code point index cp of s, 0 <= cp <= its length (the byte length for cp == length); clamped outside */
 static int64_t fic_us_off(fic_ref s, int64_t cp) {

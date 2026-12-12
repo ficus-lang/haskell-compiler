@@ -1,6 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, MultiWayIf,
-OverloadedStrings, TemplateHaskell, UnboxedTuples
-#-}
+{-# LANGUAGE BangPatterns, MultiWayIf, OverloadedStrings, TemplateHaskell, UnboxedTuples #-}
 module Elm.Docs
   ( Documentation
   , Module(..)
@@ -25,9 +23,8 @@ import qualified Data.Map.Merge.Strict as Map
 import qualified Data.Map.Utils as Map
 import qualified Data.NonEmptyList as NE
 import qualified Data.OneOrMore as OOM
+import GHC.Word (Word8)
 import qualified Data.Utf8 as Utf8
-import GHC.Exts (isTrue#)
-import GHC.Prim
 
 import qualified Crash
 import qualified String as S
@@ -39,7 +36,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as T
-import qualified AST.Prim.Variable as Var
+import qualified Bytes.Chomp as Var
 import qualified Elm.Compiler.Type as Type
 import qualified Elm.Compiler.Type.Extract as Extract
 import qualified Elm.ModuleName as ModuleName
@@ -332,8 +329,8 @@ eString toStr a =
 
 dString :: (S.String -> a) -> D.Decoder x a
 dString fromStr =
-  do  (Utf8.Utf8 ba) <- D.jsonString
-      pure $ fromStr $ S.String ba
+  do  json <- D.jsonString
+      pure $ fromStr $ Utf8.toString json
 
 
 
@@ -390,7 +387,7 @@ chompDocs names =
       P.oneOfWithFallback
         [ do  pos <- P.getPosition
               Space.checkIndent pos E.Comma
-              word1 0x2C#Word8 {-,-} E.Comma
+              word1 0x2C {-,-} E.Comma
               Space.chomp E.Space
               chompDocs (name:names)
         ]
@@ -399,9 +396,9 @@ chompDocs names =
 
 chompOperator :: Parser Op.Name
 chompOperator =
-  do  word1 0x28#Word8 {-(-} E.Op
+  do  word1 0x28 {-(-} E.Op
       op <- Symbol.operator E.Op E.OpBad
-      word1 0x29#Word8 {-)-} E.Op
+      word1 0x29 {-)-} E.Op
       return op
 
 
@@ -417,44 +414,43 @@ chompUntilDocs =
     P.cok isDocs newState
 
 
-untilDocs :: Addr# -> Addr# -> Cursor -> (# Bool, Addr#, Cursor #)
+untilDocs :: P.Pos -> P.Pos -> Cursor -> (# Bool, P.Pos, Cursor #)
 untilDocs pos end cur =
   if P.notLtAddr pos end then
     (# False, pos, cur #)
   else
-    case indexWord8OffAddr# pos 0# of
-      0x0A#Word8 {-\n-} ->
-        untilDocs (plusAddr# pos 1#) end (P.newline cur)
+    case P.byteAt pos 0 of
+      0x0A {-\n-} ->
+        untilDocs (P.plus pos 1) end (P.newline cur)
 
       word ->
-        let !pos5 = plusAddr# pos 5# in
+        let !pos5 = P.plus pos 5 in
         if P.ltAddr pos5 end
-          && P.eqIndex pos 0# 0x40#Word8 {-@-}
-          && P.eqIndex pos 1# 0x64#Word8 {-d-}
-          && P.eqIndex pos 2# 0x6F#Word8 {-o-}
-          && P.eqIndex pos 3# 0x63#Word8 {-c-}
-          && P.eqIndex pos 4# 0x73#Word8 {-s-}
-          && P.eqAddr pos5 (Var.chompInner pos5 end (indexWord8OffAddr# pos5 0#))
+          && P.eqIndex pos 0 0x40 {-@-}
+          && P.eqIndex pos 1 0x64 {-d-}
+          && P.eqIndex pos 2 0x6F {-o-}
+          && P.eqIndex pos 3 0x63 {-c-}
+          && P.eqIndex pos 4 0x73 {-s-}
+          && P.eqAddr pos5 (Var.chompInner pos5 end (P.byteAt pos5 0))
         then
-          (# True, pos5, P.slide cur 5#Word64 #)
+          (# True, pos5, P.slide cur 5 #)
         else
-          let !newPos = plusAddr# pos (getCharWidth word) in
-          untilDocs newPos end (P.slide cur 1#Word64)
+          let !newPos = P.plus pos (getCharWidth word) in
+          untilDocs newPos end (P.slide cur 1)
 
 
-getCharWidth :: Word8# -> Int#
+getCharWidth :: Word8 -> Int
 getCharWidth word
-  | isTrue# (ltWord8# word 0x80#Word8) = 1#
-  | isTrue# (ltWord8# word 0xc0#Word8) = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
-  | isTrue# (ltWord8# word 0xe0#Word8) = 2#
-  | isTrue# (ltWord8# word 0xf0#Word8) = 3#
-  | isTrue# (ltWord8# word 0xf8#Word8) = 4#
-  | True                               = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
+  | word < 0x80 = 1
+  | word < 0xc0 = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
+  | word < 0xe0 = 2
+  | word < 0xf0 = 3
+  | word < 0xf8 = 4
+  | True        = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
 
 
 
-
---------------------------------------------------------------------------------
+----
 -- VALIDATE --------------------------------------------------------------------
 --------------------------------------------------------------------------------
 

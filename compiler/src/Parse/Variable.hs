@@ -1,6 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, ForeignFunctionInterface, MagicHash,
-OverloadedStrings, QuasiQuotes, UnboxedTuples, UnliftedDatatypes, UnliftedFFITypes
-#-}
+{-# LANGUAGE BangPatterns, OverloadedStrings, QuasiQuotes, UnboxedTuples, UnliftedDatatypes #-}
 module Parse.Variable
   ( lower
   , upper
@@ -21,16 +19,13 @@ module Parse.Variable
 
 
 import qualified Data.Set as Set
-import Foreign.C.Types (CInt(..))
 import GHC.Base (UnliftedType)
-import GHC.Exts (isTrue#)
-import GHC.Prim
-import GHC.ST (ST(ST), runST)
 
+import Bytes.Keywords (isKeyword)
 import qualified AST.Source as Src
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
-import qualified AST.Prim.Variable as Var
+import qualified Bytes.Chomp as Var
 import Parse.Primitives (Parser, Cursor, eqIndex, eqAddr, ltAddr, slide)
 import qualified Parse.Primitives as P
 import qualified Parse.ElmStrict as ElmStrict
@@ -40,7 +35,7 @@ import qualified Parse.ElmStrict as ElmStrict
 -- LOCAL UPPER
 
 
-upper :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x name
+upper :: (P.Pos -> P.Pos -> IO name) -> (Cursor -> x) -> Parser x name
 upper fromAddr toError =
   P.Parser $ \_ (P.State pos end indent cur) ->
     let !(# newPos, newCur #) = chompUpperVar pos end cur in
@@ -56,7 +51,7 @@ upper fromAddr toError =
 -- LOCAL LOWER
 
 
-lower :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x name
+lower :: (P.Pos -> P.Pos -> IO name) -> (Cursor -> x) -> Parser x name
 lower fromAddr toError =
   P.Parser $ \_ (P.State pos end indent cur) ->
     let !(# newPos, newCur #) = chompLowerVar pos end cur in
@@ -105,12 +100,12 @@ data ModuleNameStatus
   | Bad
 
 
-moduleNameHelp :: Addr# -> Addr# -> Cursor -> (# ModuleNameStatus, Addr#, Cursor #)
+moduleNameHelp :: P.Pos -> P.Pos -> Cursor -> (# ModuleNameStatus, P.Pos, Cursor #)
 moduleNameHelp pos end cur =
   if isDot pos end then
     let
-      !pos1 = plusAddr# pos 1#
-      !(# newPos, newCur #) = chompUpperVar pos1 end (slide cur 1#Word64)
+      !pos1 = P.plus pos 1
+      !(# newPos, newCur #) = chompUpperVar pos1 end (slide cur 1)
     in
     if eqAddr pos1 newPos then
       (# Bad, newPos, newCur #)
@@ -130,7 +125,7 @@ data Upper name
   | Qualified Module.Prefix name
 
 
-foreignUpper :: (Addr# -> Addr# -> IO name) -> (Cursor -> x) -> Parser x (Upper name)
+foreignUpper :: (P.Pos -> P.Pos -> IO name) -> (Cursor -> x) -> Parser x (Upper name)
 foreignUpper fromAddr toError =
   P.Parser $ \_ (P.State pos end indent cur) ->
     let !(# upperStart, upperEnd, newCur #) = foreignUpperHelp pos end cur in
@@ -142,16 +137,16 @@ foreignUpper fromAddr toError =
             if eqAddr upperStart pos
             then Unqualified <$> fromAddr upperStart upperEnd
             else
-              do  !home <- Module.prefixFromAddr pos (plusAddr# upperStart (-1#))
+              do  !home <- Module.prefixFromAddr pos (P.plus upperStart (-1))
                   !name <- fromAddr upperStart upperEnd
                   return (Qualified home name)
           P.cok upperName newState
 
 
-foreignUpperHelp :: Addr# -> Addr# -> Cursor -> (# Addr#, Addr#, Cursor #)
+foreignUpperHelp :: P.Pos -> P.Pos -> Cursor -> (# P.Pos, P.Pos, Cursor #)
 foreignUpperHelp pos end cur
   | eqAddr pos newPos = (# pos, pos, cur #)
-  | isDot newPos end  = foreignUpperHelp (plusAddr# newPos 1#) end (slide newCur 1#Word64)
+  | isDot newPos end  = foreignUpperHelp (P.plus newPos 1) end (slide newCur 1)
   | otherwise         = (# pos, newPos, newCur #)
   where
     !(# newPos, newCur #) =  chompUpperVar pos end cur
@@ -187,10 +182,10 @@ foreignAlpha toError =
       if isDot prevEnd end
       then
         do
-        let !pos = plusAddr# prevEnd 1#
+        let !pos = P.plus prevEnd 1
         refused <- refusedUnderscore pos end      -- (fix/elm-strict)
         let
-          !(# lowerPos, lowerCur #) = if refused then (# pos, slide cur 1#Word64 #) else chompLowerVar pos end (slide cur 1#Word64)
+          !(# lowerPos, lowerCur #) = if refused then (# pos, slide cur 1 #) else chompLowerVar pos end (slide cur 1)
         if ltAddr pos lowerPos
          then
           do  !home <- Module.prefixFromAddr moduleStart prevEnd
@@ -198,7 +193,7 @@ foreignAlpha toError =
               P.cok (Src.VarQual Src.LowVar home name) (P.State lowerPos end indent lowerCur)
          else
           let
-            !(# upperPos, upperCur #) = chompUpperVar pos end (slide cur 1#Word64)
+            !(# upperPos, upperCur #) = chompUpperVar pos end (slide cur 1)
           in
           if ltAddr pos upperPos
           then loop moduleStart pos upperPos end indent upperCur
@@ -212,7 +207,7 @@ foreignAlpha toError =
         do  !name <- N.fromAddr upperStart upperEnd
             P.cok (Src.Var Src.CapVar name) (P.State upperEnd end indent cur)
       else
-        do  !home <- Module.prefixFromAddr moduleStart (plusAddr# upperStart (-1#))
+        do  !home <- Module.prefixFromAddr moduleStart (P.plus upperStart (-1))
             !name <- N.fromAddr upperStart upperEnd
             P.cok (Src.VarQual Src.CapVar home name) (P.State upperEnd end indent cur)
 
@@ -228,25 +223,25 @@ foreignAlpha toError =
 
 
 {-# INLINE isDot #-}
-isDot :: Addr# -> Addr# -> Bool
+isDot :: P.Pos -> P.Pos -> Bool
 isDot pos end =
-  ltAddr pos end && eqIndex pos 0# 0x2e#Word8 {-.-}
+  ltAddr pos end && eqIndex pos 0 0x2e {-.-}
 
 
 
 -- UPPER VAR
 
 
-chompUpperVar :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
+chompUpperVar :: P.Pos -> P.Pos -> Cursor -> (# P.Pos, Cursor #)
 chompUpperVar pos end cur =
   if ltAddr pos end
   then
     let
-      !next = Var.chompUpper pos end (indexWord8OffAddr# pos 0#)
+      !next = Var.chompUpper pos end (P.byteAt pos 0)
     in
     if eqAddr pos next
     then (# pos, cur #)
-    else chompInners next end (slide cur 1#Word64)
+    else chompInners next end (slide cur 1)
   else
     (# pos, cur #)
 
@@ -255,51 +250,51 @@ chompUpperVar pos end cur =
 -- LOWER VAR
 
 
-chompLowerVar :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
+chompLowerVar :: P.Pos -> P.Pos -> Cursor -> (# P.Pos, Cursor #)
 chompLowerVar pos end cur =
   if ltAddr pos end
   then
     let
-      !next = Var.chompLower pos end (indexWord8OffAddr# pos 0#)
+      !next = Var.chompLower pos end (P.byteAt pos 0)
     in
     if ltAddr pos next
-    then chompInners next end (slide cur 1#Word64)
+    then chompInners next end (slide cur 1)
     else if underscoreName pos end
-    then chompInners (plusAddr# pos 1#) end (slide cur 1#Word64)
+    then chompInners (P.plus pos 1) end (slide cur 1)
     else (# pos, cur #)
   else
     (# pos, cur #)
 
 
 -- Ficus (fix/elm-strict): in the Elm mode a name does not start with an underscore (Elm reads no name there)
-refusedUnderscore :: Addr# -> Addr# -> IO Bool
+refusedUnderscore :: P.Pos -> P.Pos -> IO Bool
 refusedUnderscore pos end =
-  if ltAddr pos end && eqIndex pos 0# 0x5F#Word8 {-_-} then ElmStrict.isStrict else return False
+  if ltAddr pos end && eqIndex pos 0 0x5F {-_-} then ElmStrict.isStrict else return False
 
 
 -- Ficus (track E4): a name may start with an underscore when a letter, digit or underscore follows,
 -- `_b_`; a lone `_` stays the wildcard
-underscoreName :: Addr# -> Addr# -> Bool
+underscoreName :: P.Pos -> P.Pos -> Bool
 underscoreName pos end =
-  let !pos1 = plusAddr# pos 1# in
+  let !pos1 = P.plus pos 1 in
   ltAddr pos1 end
-  && eqIndex pos 0# 0x5F#Word8 {-_-}
-  && ltAddr pos1 (Var.chompInner pos1 end (indexWord8OffAddr# pos1 0#))
+  && eqIndex pos 0 0x5F {-_-}
+  && ltAddr pos1 (Var.chompInner pos1 end (P.byteAt pos1 0))
 
 
 
 -- INNERS
 
 
-chompInners :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
+chompInners :: P.Pos -> P.Pos -> Cursor -> (# P.Pos, Cursor #)
 chompInners pos end !cur =
   if ltAddr pos end
   then
     let
-      !next = Var.chompInner pos end (indexWord8OffAddr# pos 0#)
+      !next = Var.chompInner pos end (P.byteAt pos 0)
     in
     if ltAddr pos next
-    then chompInners next end (slide cur 1#Word64)
+    then chompInners next end (slide cur 1)
     else (# pos, cur #)
   else
     (# pos, cur #)
@@ -315,42 +310,7 @@ chompInners pos end !cur =
 
 -- KEYWORDS
 --
--- Keywords are stored in "fast" order (first by length, then by memcmp) to get
--- fastest possible lookups available without a trie.
---
--- PERF try using a trie instead?
-
-
-data Keywords =
-  Keywords (SmallArray# Keyword)
-
-
-type Keyword :: UnliftedType
-data Keyword =
-  Keyword Addr# Int#
-
-
-{-# NOINLINE keywords #-}
-keywords :: Keywords
-keywords =
-  runST $ ST $ \s ->
-    case newSmallArray#       14# (Keyword "as"#       2#)  s  of { (# s1, sma #) ->
-    case writeSmallArray# sma  1# (Keyword "if"#       2#)  s1 of {    s2         ->
-    case writeSmallArray# sma  2# (Keyword "in"#       2#)  s2 of {    s3         ->
-    case writeSmallArray# sma  3# (Keyword "of"#       2#)  s3 of {    s4         ->
-    case writeSmallArray# sma  4# (Keyword "let"#      3#)  s4 of {    s5         ->
-    case writeSmallArray# sma  5# (Keyword "case"#     4#)  s5 of {    s6         ->
-    case writeSmallArray# sma  6# (Keyword "else"#     4#)  s6 of {    s7         ->
-    case writeSmallArray# sma  7# (Keyword "port"#     4#)  s7 of {    s8         ->
-    case writeSmallArray# sma  8# (Keyword "then"#     4#)  s8 of {    s9         ->
-    case writeSmallArray# sma  9# (Keyword "type"#     4#)  s9 of {    s10        ->
-    case writeSmallArray# sma 10# (Keyword "where"#    5#) s10 of {    s11        ->
-    case writeSmallArray# sma 11# (Keyword "import"#   6#) s11 of {    s12        ->
-    case writeSmallArray# sma 12# (Keyword "module"#   6#) s12 of {    s13        ->
-    case writeSmallArray# sma 13# (Keyword "exposing"# 8#) s13 of {    s14        ->
-    case unsafeFreezeSmallArray# sma s14                       of { (# s15, sa #) ->
-      (# s15, Keywords sa #)
-    }}}}}}}}}}}}}}}
+-- Bytes.Keywords.isKeyword has the same list.
 
 
 keywordSet :: Set.Set [Char]
@@ -360,33 +320,3 @@ keywordSet =
     ,"let","case","else","port","then","type"
     ,"where","import","module","exposing"
     ]
-
-
-isKeyword :: Addr# -> Addr# -> Bool
-isKeyword pos end =
-    search 0# (sizeofSmallArray# keywords# -# 1#)
-  where
-    !(Keywords keywords#) = keywords
-    !vlen = minusAddr# end pos
-
-    search lo hi =
-      if isTrue# (hi <# lo)
-      then False
-      else
-        let
-          !mid = quotInt# (lo +# hi) 2#
-        in
-        case indexSmallArray# keywords# mid of
-          (# Keyword addr len #)
-            | isTrue# (vlen <# len) -> search lo (mid -# 1#)
-            | isTrue# (vlen ># len) -> search (mid +# 1#) hi
-            | otherwise ->
-                case memcmp pos addr len of
-                  v
-                    | v < 0     -> search lo (mid -# 1#)
-                    | v > 0     -> search (mid +# 1#) hi
-                    | otherwise -> True
-
-
-foreign import ccall unsafe "string.h memcmp"
-  memcmp :: Addr# -> Addr# -> Int# -> CInt

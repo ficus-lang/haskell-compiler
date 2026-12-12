@@ -1,0 +1,385 @@
+module T5.IO exposing
+    ( IO, Error(..), IOException, IOErrorType(..), ExitCode(..), Program, TextEncoding
+    , map, ok, andMap, chain, map2, traverse, forEach, sequence, foldl, forever, fail
+    , crash, throw, throwIO, exitWith, exitSuccess, exitFailure, tryIO, tryAny, catchIO, catchAny
+    , finally, onException, bracket, bracket_, bracketOnError
+    , userError, isDoesNotExistError, isPermissionError, ioeGetFileName, toIOException, showIOException, showError
+    , utf8, setLocaleEncoding, hSetEncoding
+    , program
+    )
+
+-- IO is a Task that runs on the main thread, one step after the other (R23). What an action does is in Kernel.IO; here is
+-- what needs no kernel: the monad, failures, exit and the program.
+
+import Cli
+import Console
+import T5.Crash
+import T5.Monad
+import Task exposing (Task)
+
+
+type alias IO a =
+    Task Error a
+
+
+{-| SomeException: what ends an action early and can be caught. A fault of the compiler (`T5.Crash`) cannot: it ends the program.
+-}
+type Error
+    = Failed IOException
+    | Exit ExitCode
+
+
+type alias IOException =
+    { kind : IOErrorType, location : String, description : String, path : Maybe String }
+
+
+type IOErrorType
+    = AlreadyExists
+    | NoSuchThing
+    | ResourceBusy
+    | ResourceExhausted
+    | EOF
+    | IllegalOperation
+    | PermissionDenied
+    | UserError
+    | InvalidArgument
+    | InappropriateType
+    | UnsatisfiedConstraints
+    | Interrupted
+    | OtherError
+
+
+type ExitCode
+    = ExitSuccess
+    | ExitFailure Int
+
+
+
+-- THE MONAD
+
+
+map : (a -> b) -> IO a -> IO b
+map =
+    Task.map
+
+
+ok : a -> IO a
+ok =
+    Task.succeed
+
+
+andMap : IO a -> IO (a -> b) -> IO b
+andMap value func =
+    chain func (\f -> map f value)
+
+
+chain : IO a -> (a -> IO b) -> IO b
+chain action next =
+    Task.andThen next action
+
+
+map2 : (a -> b -> c) -> IO a -> IO b -> IO c
+map2 =
+    Task.map2
+
+
+traverse : (a -> IO b) -> List a -> IO (List b)
+traverse func list =
+    T5.Monad.traverseM ok chain func list
+
+
+forEach : (a -> IO b) -> List a -> IO ()
+forEach func list =
+    T5.Monad.forEach ok chain func list
+
+
+sequence : List (IO a) -> IO (List a)
+sequence list =
+    T5.Monad.traverseM ok chain identity list
+
+
+foldl : (b -> a -> IO b) -> b -> List a -> IO b
+foldl func start list =
+    T5.Monad.foldl ok chain func start list
+
+
+forever : IO a -> IO b
+forever action =
+    chain action (\_ -> forever action)
+
+
+
+-- FAILURES
+
+
+{-| `$(Crash.crashIO 'name) message`: it crashes when the action runs, not when it is made.
+-}
+crash : String -> Int -> String -> IO a
+crash name line message =
+    chain (ok ()) (\_ -> T5.Crash.crash name line message)
+
+
+throw : Error -> IO a
+throw =
+    Task.fail
+
+
+throwIO : IOException -> IO a
+throwIO exception =
+    Task.fail (Failed exception)
+
+
+{-| `fail` in IO
+-}
+fail : String -> IO a
+fail message =
+    throwIO (userError message)
+
+
+exitWith : ExitCode -> IO a
+exitWith code =
+    Task.fail (Exit code)
+
+
+exitSuccess : IO a
+exitSuccess =
+    exitWith ExitSuccess
+
+
+exitFailure : IO a
+exitFailure =
+    exitWith (ExitFailure 1)
+
+
+{-| `catch` and `try` at IOException: an exit goes on.
+-}
+catchIO : IO a -> (IOException -> IO a) -> IO a
+catchIO action handler =
+    Task.onError
+        (\error ->
+            case error of
+                Failed exception ->
+                    handler exception
+
+                Exit _ ->
+                    Task.fail error
+        )
+        action
+
+
+catchAny : IO a -> (Error -> IO a) -> IO a
+catchAny action handler =
+    Task.onError handler action
+
+
+tryIO : IO a -> IO (Result IOException a)
+tryIO action =
+    catchIO (map Ok action) (\exception -> ok (Err exception))
+
+
+tryAny : IO a -> IO (Result Error a)
+tryAny action =
+    catchAny (map Ok action) (\error -> ok (Err error))
+
+
+{-| The second action runs after the first has ended or failed. When both fail, the second failure is the one that goes on.
+-}
+finally : IO a -> IO b -> IO a
+finally action cleanup =
+    chain (onException action cleanup) (\value -> map (\_ -> value) cleanup)
+
+
+onException : IO a -> IO b -> IO a
+onException action cleanup =
+    Task.onError (\error -> chain cleanup (\_ -> Task.fail error)) action
+
+
+bracket : IO a -> (a -> IO b) -> (a -> IO c) -> IO c
+bracket acquire release use =
+    chain acquire (\resource -> finally (use resource) (release resource))
+
+
+bracket_ : IO a -> IO b -> IO c -> IO c
+bracket_ before after action =
+    chain before (\_ -> finally action after)
+
+
+bracketOnError : IO a -> (a -> IO b) -> (a -> IO c) -> IO c
+bracketOnError acquire release use =
+    chain acquire (\resource -> onException (use resource) (release resource))
+
+
+
+-- IOException
+
+
+userError : String -> IOException
+userError message =
+    { kind = UserError, location = "", description = message, path = Nothing }
+
+
+isDoesNotExistError : IOException -> Bool
+isDoesNotExistError exception =
+    exception.kind == NoSuchThing
+
+
+isPermissionError : IOException -> Bool
+isPermissionError exception =
+    exception.kind == PermissionDenied
+
+
+ioeGetFileName : IOException -> Maybe String
+ioeGetFileName exception =
+    exception.path
+
+
+{-| `fromException` at IOException
+-}
+toIOException : Error -> Maybe IOException
+toIOException error =
+    case error of
+        Failed exception ->
+            Just exception
+
+        Exit _ ->
+            Nothing
+
+
+{-| The text of GHC's `show`.
+-}
+showIOException : IOException -> String
+showIOException exception =
+    (case exception.path of
+        Just path ->
+            path ++ ": "
+
+        Nothing ->
+            ""
+    )
+        ++ (if exception.location == "" then
+                ""
+
+            else
+                exception.location ++ ": "
+           )
+        ++ kindText exception.kind
+        ++ (if exception.description == "" then
+                ""
+
+            else
+                " (" ++ exception.description ++ ")"
+           )
+
+
+showError : Error -> String
+showError error =
+    case error of
+        Failed exception ->
+            showIOException exception
+
+        Exit ExitSuccess ->
+            "ExitSuccess"
+
+        Exit (ExitFailure code) ->
+            "ExitFailure "
+                ++ (if code < 0 then
+                        "(" ++ String.fromInt code ++ ")"
+
+                    else
+                        String.fromInt code
+                   )
+
+
+kindText : IOErrorType -> String
+kindText kind =
+    case kind of
+        AlreadyExists ->
+            "already exists"
+
+        NoSuchThing ->
+            "does not exist"
+
+        ResourceBusy ->
+            "resource busy"
+
+        ResourceExhausted ->
+            "resource exhausted"
+
+        EOF ->
+            "end of file"
+
+        IllegalOperation ->
+            "illegal operation"
+
+        PermissionDenied ->
+            "permission denied"
+
+        UserError ->
+            "user error"
+
+        InvalidArgument ->
+            "invalid argument"
+
+        InappropriateType ->
+            "inappropriate type"
+
+        UnsatisfiedConstraints ->
+            "unsatisfied constraints"
+
+        Interrupted ->
+            "interrupted"
+
+        OtherError ->
+            "failed"
+
+
+
+-- ENCODINGS: text is UTF-8 everywhere, so that asking for it does nothing
+
+
+type TextEncoding
+    = Utf8
+
+
+utf8 : TextEncoding
+utf8 =
+    Utf8
+
+
+setLocaleEncoding : TextEncoding -> IO ()
+setLocaleEncoding _ =
+    ok ()
+
+
+hSetEncoding : handle -> TextEncoding -> IO ()
+hSetEncoding _ _ =
+    ok ()
+
+
+
+-- THE PROGRAM
+
+
+type alias Program =
+    Cli.Program
+
+
+{-| `main`: the exit code is the one of `exitWith`; another failure is printed as GHC prints it, with exit code 1.
+-}
+program : IO a -> Program
+program action =
+    Cli.program (\_ -> "") (Task.onError report (Task.map (\_ -> 0) action))
+
+
+report : Error -> Task Error Int
+report error =
+    case error of
+        Exit ExitSuccess ->
+            Task.succeed 0
+
+        Exit (ExitFailure code) ->
+            Task.succeed code
+
+        Failed exception ->
+            chain Cli.programName
+                (\name -> map (\_ -> 1) (Console.eprintLine (name ++ ": " ++ showIOException exception)))

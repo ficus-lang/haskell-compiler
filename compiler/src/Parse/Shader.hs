@@ -1,19 +1,14 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, TemplateHaskell,
-UnboxedTuples
-#-}
+{-# LANGUAGE BangPatterns, TemplateHaskell, UnboxedTuples #-}
 module Parse.Shader
   ( shader
   )
   where
 
 
-import qualified Data.ByteString.Internal as BS
 import qualified Data.ByteString.UTF8 as BS_UTF8
 import qualified Data.Map as Map
-import GHC.ForeignPtr (ForeignPtr(..))
-import GHC.Int (Int(..))
-import GHC.Prim
-import GHC.Word (Word64(..))
+import Data.Bits ((.&.), unsafeShiftL)
+import GHC.Word (Word64)
 import qualified Language.GLSL.Parser as GLP
 import qualified Language.GLSL.Syntax as GLS
 import qualified Text.Parsec as Parsec
@@ -51,25 +46,25 @@ parseBlock :: Parser E.Expr [Char]
 parseBlock =
   P.Parser $ \fpc (P.State pos end indent cur) ->
     let
-      !pos6 = plusAddr# pos 6#
+      !pos6 = P.plus pos 6
     in
     if P.leAddr pos6 end
-      && P.eqIndex pos 0# 0x5B#Word8 {- [ -}
-      && P.eqIndex pos 1# 0x67#Word8 {- g -}
-      && P.eqIndex pos 2# 0x6C#Word8 {- l -}
-      && P.eqIndex pos 3# 0x73#Word8 {- s -}
-      && P.eqIndex pos 4# 0x6C#Word8 {- l -}
-      && P.eqIndex pos 5# 0x7C#Word8 {- | -}
+      && P.eqIndex pos 0 0x5B {- [ -}
+      && P.eqIndex pos 1 0x67 {- g -}
+      && P.eqIndex pos 2 0x6C {- l -}
+      && P.eqIndex pos 3 0x73 {- s -}
+      && P.eqIndex pos 4 0x6C {- l -}
+      && P.eqIndex pos 5 0x7C {- | -}
     then
       let
         !(# status, newPos, newCur #) =
-          eatShader pos6 end (P.slide cur 6#Word64)
+          eatShader pos6 end (P.slide cur 6)
       in
       case status of
         Good ->
           let
-            !block = BS_UTF8.toString (BS.BS (ForeignPtr pos6 fpc) (I# (minusAddr# newPos pos6)))
-            !newState = P.State (plusAddr# newPos 2#) end indent (P.slide newCur 2#Word64)
+            !block = BS_UTF8.toString (P.sliceBytes fpc pos6 newPos)
+            !newState = P.State (P.plus newPos 2) end indent (P.slide newCur 2)
           in
           P.cok block newState
 
@@ -86,24 +81,24 @@ data Status
   | NotUtf8
 
 
-eatShader :: Addr# -> Addr# -> Cursor -> (# Status, Addr#, Cursor #)
+eatShader :: P.Pos -> P.Pos -> Cursor -> (# Status, P.Pos, Cursor #)
 eatShader pos end cur =
   if P.notLtAddr pos end then
     (# Unending, pos, cur #)
 
   else
-    case indexWord8OffAddr# pos 0# of
-      0x7C#Word8 {-|-} | P.ltAddr (plusAddr# pos 1#) end && P.eqIndex pos 1# 0x5D#Word8 {-]-} ->
+    case P.byteAt pos 0 of
+      0x7C {-|-} | P.ltAddr (P.plus pos 1) end && P.eqIndex pos 1 0x5D {-]-} ->
         (# Good, pos, cur #)
 
-      0x0A#Word8 {- \n -} ->
-        eatShader (plusAddr# pos 1#) end (P.newline cur)
+      0x0A {- \n -} ->
+        eatShader (P.plus pos 1) end (P.newline cur)
 
       word ->
         let !newPos = P.skipUtf8 pos end word in
         if P.eqAddr pos newPos
           then (# NotUtf8, pos, cur #)
-          else eatShader newPos end (P.slide cur 1#Word64)
+          else eatShader newPos end (P.slide cur 1)
 
 
 
@@ -131,14 +126,14 @@ parseGlsl cur src =
               "end of input"
               (Parsec.errorMessages err)
         in
-        P.cerr (jump (P.slide cur 6#Word64) row col) (E.ShaderProblem msg)
+        P.cerr (jump (P.slide cur 6) row col) (E.ShaderProblem msg)
 
 
 jump :: Cursor -> Word64 -> Word64 -> Cursor
-jump cur (W64# row) (W64# col) =
+jump cur row col =
   case row of
-    0#Word64 -> P.slide cur col
-    _        -> P.slide (and64# (plusWord64# cur (uncheckedShiftL64# row 32#)) 0xFFFFFFFF00000000#Word64) col
+    0 -> P.slide cur col
+    _ -> P.slide (P.fromWord64 ((P.toWord64 cur + unsafeShiftL row 32) .&. 0xFFFFFFFF00000000)) col
 
 
 

@@ -1,0 +1,160 @@
+module T5.Int exposing
+    ( div, mod, quot, rem, divMod, quotRem, pow, even, odd
+    , shiftL, shiftR, popCount, testBit, minBound, maxBound, showHex
+    )
+
+-- Haskell's arithmetic at Int (R14): `div` and `mod` round down, a division by 0 stops, a shift by 64 or more leaves nothing.
+
+import Bitwise64
+import T5.Crash
+
+
+div : Int -> Int -> Int
+div a b =
+    let
+        q =
+            quot a b
+    in
+    if q * b /= a && (a < 0) /= (b < 0) then
+        q - 1
+
+    else
+        q
+
+
+mod : Int -> Int -> Int
+mod a b =
+    a - b * div a b
+
+
+quot : Int -> Int -> Int
+quot a b =
+    if b == 0 then
+        T5.Crash.crash "GHC.Real" 0 "divide by zero"
+
+    else
+        a // b
+
+
+rem : Int -> Int -> Int
+rem a b =
+    a - b * quot a b
+
+
+divMod : Int -> Int -> ( Int, Int )
+divMod a b =
+    ( div a b, mod a b )
+
+
+quotRem : Int -> Int -> ( Int, Int )
+quotRem a b =
+    ( quot a b, rem a b )
+
+
+{-| By squaring, modulo 2^64.
+-}
+pow : Int -> Int -> Int
+pow base n =
+    if n < 0 then
+        T5.Crash.crash "GHC.Real" 0 "Negative exponent"
+
+    else
+        powHelp base n 1
+
+
+powHelp : Int -> Int -> Int -> Int
+powHelp base n done =
+    if n == 0 then
+        done
+
+    else if odd n then
+        powHelp (base * base) (n // 2) (done * base)
+
+    else
+        powHelp (base * base) (n // 2) done
+
+
+even : Int -> Bool
+even n =
+    Bitwise64.and 1 n == 0
+
+
+odd : Int -> Bool
+odd n =
+    Bitwise64.and 1 n == 1
+
+
+shiftL : Int -> Int -> Int
+shiftL a n =
+    if n >= 64 then
+        0
+
+    else
+        Bitwise64.shiftLeftBy n a
+
+
+shiftR : Int -> Int -> Int
+shiftR a n =
+    if n >= 64 then
+        if a < 0 then
+            -1
+
+        else
+            0
+
+    else
+        Bitwise64.shiftRightBy n a
+
+
+popCount : Int -> Int
+popCount n =
+    popCountHelp n 0
+
+
+popCountHelp : Int -> Int -> Int
+popCountHelp n done =
+    if n == 0 then
+        done
+
+    else
+        popCountHelp (Bitwise64.and n (n - 1)) (done + 1)
+
+
+testBit : Int -> Int -> Bool
+testBit a n =
+    n < 64 && Bitwise64.and 1 (Bitwise64.shiftRightBy n a) == 1
+
+
+minBound : Int
+minBound =
+    -9223372036854775807 - 1
+
+
+maxBound : Int
+maxBound =
+    9223372036854775807
+
+
+{-| `showHex n rest`
+-}
+showHex : Int -> String -> String
+showHex n rest =
+    if n < 0 then
+        T5.Crash.crash "Numeric.showHex" 0 "Numeric.showHex: can't show negative numbers"
+
+    else if n < 16 then
+        String.cons (digit n) rest
+
+    else
+        showHex (n // 16) (String.cons (digit (remainderBy 16 n)) rest)
+
+
+digit : Int -> Char
+digit n =
+    Char.fromCode
+        (if n < 10 then
+            48 + n
+
+         else
+            87 + n
+        )

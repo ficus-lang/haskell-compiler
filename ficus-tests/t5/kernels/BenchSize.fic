@@ -1,0 +1,7 @@
+module Compiler.BenchSize exposing (setting)
+
+{-| The `T5_BENCH` setting (see BenchSize.hs), read by BenchSize.c.
+-}
+
+
+extern "t5_bench_setting" setting : Int -> Int

@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, MagicHash #-}
+{-# LANGUAGE BangPatterns #-}
 module Parse.NumberUnderscore
   ( Result(..)
   , rescan
@@ -18,12 +18,9 @@ module Parse.NumberUnderscore
 
 import Data.Char (chr)
 import qualified Data.Utf8 as Utf8
-import Data.Word (Word8)
 
-import Foreign.Storable (peekByteOff)
-import GHC.Exts (Addr#, Ptr(..))
-import System.IO.Unsafe (unsafeDupablePerformIO)
 
+import qualified Parse.Primitives as P
 import qualified Reporting.Error.Syntax as E
 import qualified Elm.Float as EF
 
@@ -36,10 +33,10 @@ data Result
 
 
 -- | the literal that starts at the address, in `len` readable bytes
-rescan :: Addr# -> Int -> Result
+rescan :: P.Pos -> Int -> Result
 rescan addr len =
   let
-    byte i = if i < len then unsafeDupablePerformIO (peekByteOff (Ptr addr) i :: IO Word8) else 0
+    byte i = if i < len then P.byteAt addr i else 0
     isDec w = w >= 0x30 && w <= 0x39
     isBin w = w == 0x30 || w == 0x31
     isHex w = isDec w || (w >= 0x61 && w <= 0x66) || (w >= 0x41 && w <= 0x46)

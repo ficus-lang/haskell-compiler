@@ -1,0 +1,69 @@
+module T1c3Work exposing (main)
+
+-- T1c-3: CPU-bound work in 8 domains (a pure loop each), awaited by the app: the speed-up of FIC_WORKERS=8 over FIC_WORKERS=1 (reported,
+-- not gated). Only the app logs.
+
+import Concurrent exposing (Exit(..), Pid)
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int -> Int
+loop i n acc =
+    if i > n then
+        acc
+
+    else
+        loop (i + 1) n (acc + modBy 7 (i * i + i // 3))
+
+
+part : Int -> Task Never Int
+part k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 1000) (k * 1000 + 60000000) 0)
+
+
+spawnAll : Int -> List (Pid (Exit Never Int) Never) -> Task Never (List (Pid (Exit Never Int) Never))
+spawnAll k acc =
+    if k == 0 then
+        Task.succeed (List.reverse acc)
+
+    else
+        Concurrent.spawn (part k) |> Task.andThen (\p -> spawnAll (k - 1) (p :: acc))
+
+
+awaitAll : List (Pid (Exit Never Int) Never) -> Int -> Task Never Int
+awaitAll ps acc =
+    case ps of
+        [] ->
+            Task.succeed acc
+
+        p :: rest ->
+            Concurrent.await p
+                |> Task.andThen
+                    (\e ->
+                        case e of
+                            Done x ->
+                                awaitAll rest (acc + x)
+
+                            _ ->
+                                awaitAll rest -1
+                    )
+
+
+type Msg
+    = Got Int
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (spawnAll 8 [] |> Task.andThen (\ps -> awaitAll ps 0)) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash, OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings #-}
 module Elm.Constraint
   ( Constraint
   , exactly
@@ -227,8 +227,8 @@ dOp =
 eOp :: Op -> E.Builder
 eOp op =
   case op of
-    Less        -> E.u8# 0#Word8
-    LessOrEqual -> E.u8# 1#Word8
+    Less        -> E.u8  0
+    LessOrEqual -> E.u8  1
 
 
 
@@ -243,13 +243,13 @@ data Error
 parser :: P.Parser Error Constraint
 parser =
   do  lower <- parseVersion
-      P.word1 0x20#Word8 {- -} BadFormat
+      P.word1 0x20 {- -} BadFormat
       loOp <- parseOp
-      P.word1 0x20#Word8 {- -} BadFormat
-      P.word1 0x76#Word8 {-v-} BadFormat
-      P.word1 0x20#Word8 {- -} BadFormat
+      P.word1 0x20 {- -} BadFormat
+      P.word1 0x76 {-v-} BadFormat
+      P.word1 0x20 {- -} BadFormat
       hiOp <- parseOp
-      P.word1 0x20#Word8 {- -} BadFormat
+      P.word1 0x20 {- -} BadFormat
       higher <- parseVersion
       P.Parser $ \_ state@(P.State _ _ _ cur) ->
         if lower < higher
@@ -264,9 +264,9 @@ parseVersion =
 
 parseOp :: P.Parser Error Op
 parseOp =
-  do  P.word1 0x3C#Word8 {-<-} BadFormat
+  do  P.word1 0x3C {-<-} BadFormat
       P.oneOfWithFallback
-        [ do  P.word1 0x3D#Word8 {-=-} BadFormat
+        [ do  P.word1 0x3D {-=-} BadFormat
               return LessOrEqual
         ]
         Less

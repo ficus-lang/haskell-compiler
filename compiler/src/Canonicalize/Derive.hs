@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
-{-# LANGUAGE MagicHash, PatternGuards #-}
+{-# LANGUAGE PatternGuards #-}
 -- Ficus (A4a): the `derive` lines of a module (docs/A4-DERIVE-DESIGN.md; AST.Derive has the names).
 --
 -- Two steps around Canonicalize.Module.canonicalize:
@@ -25,7 +25,7 @@ module Canonicalize.Derive
 
 
 import qualified Data.List as List
-import GHC.Exts (Int(I#), int2Word#, plusWord64#, wordToWord64#)
+import qualified Parse.Primitives as P
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isNothing, mapMaybe, listToMaybe)
 
@@ -238,8 +238,8 @@ stub unionMap (Entry tipe member r _) =
 
 
 widen :: Int -> A.Region -> A.Region
-widen (I# k) (A.Region s e) =
-  A.Region s (plusWord64# e (wordToWord64# (int2Word# k)))
+widen k (A.Region s e) =
+  A.Region s (P.slide e (fromIntegral k))
 
 
 srcVars :: Src.Type -> [TV.Var]

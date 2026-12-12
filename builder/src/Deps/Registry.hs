@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, OverloadedStrings #-}
+{-# LANGUAGE BangPatterns, OverloadedStrings #-}
 module Deps.Registry
   ( Registry(..)
   , KnownVersions(..)
@@ -145,7 +145,7 @@ newPkgDecoder =
 newPkgParser :: P.Parser () (Pkg.Name, V.Version)
 newPkgParser =
   do  pkg <- P.specialize (\_ _ -> ()) Pkg.parser
-      P.word1 0x40#Word8 {-@-} bail
+      P.word1 0x40 {-@-} bail
       vsn <- P.specialize (\_ _ -> ()) V.parser
       return (pkg, vsn)
 

@@ -174,7 +174,10 @@ recover arr = out
         (TyCon c xs, ys) -> TyCon c (xs ++ ys)
         (TyApp g xs, ys) -> TyApp g (xs ++ ys)
         (g, ys) -> TyApp g ys
-      HTyConApp tc as -> TyCon (nameRef (ifaceTyConName tc)) (visible as)
+      HTyConApp tc as -> case TyCon (nameRef (ifaceTyConName tc)) (visible as) of
+        -- GHC's own name for `String -> String`, also where the source has nothing to do with `show`
+        TyCon c [] | nrOcc c == "ShowS" -> let s = TyCon (NameRef (Just "GHC.Types") "List" 0) [TyCon (NameRef (Just "GHC.Types") "Char" 0) []] in TyFun s s
+        t -> t
       HForAllTy ((n, _), _) t -> TyForall (nameRef n) (out ! t)
       HFunTy _ a b -> TyFun (out ! a) (out ! b)
       HQualTy c t -> TyQual (out ! c) (out ! t)

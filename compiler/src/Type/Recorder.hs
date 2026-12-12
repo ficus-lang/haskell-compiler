@@ -1,4 +1,4 @@
-{-# LANGUAGE MagicHash, TemplateHaskell #-}
+{-# LANGUAGE TemplateHaskell #-}
 module Type.Recorder
   ( Recorder
   , new
@@ -33,8 +33,8 @@ module Type.Recorder
 -- region would collide; the recorder treats that as an internal error.
 
 
+import qualified Parse.Primitives as P
 import qualified Data.Map.Strict as Map
-import GHC.Word (Word64(..))
 
 import qualified Crash
 
@@ -96,12 +96,12 @@ patKey region pattern =
 
 defKey :: A.Region -> N.Name -> DefKey
 defKey (A.Region s e) name =
-  DefKey (W64# s) (W64# e) name
+  DefKey (P.toWord64 s) (P.toWord64 e) name
 
 
 mkKey :: A.Region -> String -> Key
 mkKey (A.Region s e) kind =
-  Key (W64# s) (W64# e) kind
+  Key (P.toWord64 s) (P.toWord64 e) kind
 
 
 

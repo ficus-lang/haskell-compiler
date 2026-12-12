@@ -1,4 +1,4 @@
-{-# LANGUAGE MagicHash, QuasiQuotes #-}
+{-# LANGUAGE QuasiQuotes #-}
 module AST.Prim.Operator
   ( Name
   , toString
@@ -22,9 +22,9 @@ module AST.Prim.Operator
 
 import Prelude hiding (and, or, div)
 import qualified Data.String
-import GHC.Prim
 import GHC.Word (Word8)
 
+import Bytes.Cursor (Pos)
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 import String (ascii)
@@ -71,7 +71,7 @@ toChars (Name s) =
 
 
 {-# INLINE fromAddr #-}
-fromAddr :: Addr# -> Addr# -> IO Name
+fromAddr :: Pos -> Pos -> IO Name
 fromAddr pos end =
   Name <$> S.fromAddr pos end
 

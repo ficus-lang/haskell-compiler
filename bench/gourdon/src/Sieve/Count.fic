@@ -1,5 +1,5 @@
 module Sieve.Count exposing
-    (Config, countPrimesBetween, defaultConfig, primesToSieveBelow)
+    (Config, countPrimesBetween, countSegments, defaultConfig, primesToSieveBelow)
 
 {-| Counting primes by sieving segment after segment, and finding the base primes that this needs.
 

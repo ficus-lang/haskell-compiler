@@ -41,6 +41,21 @@
 #define FIC_CLS_CROSSED     0x80u         /* in the size class byte: the cell left its domain, its slab may be another thread's */
 #if defined(__TINYC__)
 #  define FIC_TLS                         /* tcc has no TLS: an MT program runs on one thread there (T1-D11) */
+/* T1c-2: nor the __atomic builtins. A program that reaches Concurrent.spawn is an MT program, also when tcc builds it: on one thread
+   the builtins are the plain operations */
+#  define __ATOMIC_RELAXED 0
+#  define __ATOMIC_ACQUIRE 2
+#  define __ATOMIC_RELEASE 3
+#  define __ATOMIC_ACQ_REL 4
+#  define __atomic_load_n(p, o)                         (*(p))
+#  define __atomic_store_n(p, v, o)                     ((void)(*(p) = (v)))
+#  define __atomic_fetch_add(p, v, o)                   ({ __typeof__(*(p)) fic_o_ = *(p); *(p) = fic_o_ + (v); fic_o_; })
+#  define __atomic_add_fetch(p, v, o)                   (*(p) += (v))
+#  define __atomic_sub_fetch(p, v, o)                   (*(p) -= (v))
+#  define __atomic_exchange_n(p, v, o)                  ({ __typeof__(*(p)) fic_o_ = *(p); *(p) = (v); fic_o_; })
+#  define __atomic_compare_exchange_n(p, e, d, w, s, f) ({ int fic_ok_ = *(p) == *(e); if (fic_ok_) *(p) = (d); else *(e) = *(p); fic_ok_; })
+#  define __atomic_test_and_set(p, o)                   ({ int fic_o_ = *(p) != 0; *(p) = 1; fic_o_; })
+#  define __atomic_clear(p, o)                          ((void)(*(p) = 0))
 #else
 #  define FIC_TLS __thread
 #endif

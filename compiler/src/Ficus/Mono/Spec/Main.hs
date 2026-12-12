@@ -40,6 +40,7 @@ import Ficus.Mono.Spec.Externs (externDeclErrors)
 import Ficus.Mono.Spec.Expr (drain)
 import Ficus.Mono.Spec.Growth (noGrowth)
 import Ficus.Mono.Spec.Phases (workerPhase, managerPhase)
+import Data.List.Utils (breakOn)
 
 
 
@@ -175,8 +176,3 @@ ownMembers unions tops =
       case breakOn "$$" cid of
         Just (tid, member) | not (null tid), not (null member), '$' `notElem` member -> Just (tid, member)
         _ -> Nothing
-    breakOn pat str =
-      case str of
-        [] -> Nothing
-        _ | pat `List.isPrefixOf` str -> Just ("", drop (length pat) str)
-        c : rest -> fmap (\(a, b) -> (c : a, b)) (breakOn pat rest)

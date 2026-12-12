@@ -1,6 +1,7 @@
 module Main exposing (main)
 
-{-| IO-c: two processes wait for stdin at once: the requests are answered in the order they were made -}
+{-| IO-c: two processes wait for stdin at once: the requests are answered in the order they were made. The order the three domains make
+them in is fixed on one thread only, so case.json sets FIC_WORKERS=0 (T1c-3). -}
 
 import Cli
 import Clock

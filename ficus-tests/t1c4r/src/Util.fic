@@ -1,0 +1,57 @@
+module Util exposing (Msg, awaitAll, code, log, program, spawnN)
+
+-- T1c-4 cases: what they share.
+
+import Concurrent exposing (Exit(..), Pid)
+import Platform
+import Task exposing (Task)
+
+
+spawnN : Int -> (Int -> Task Never Int) -> Task x (List (Pid (Exit Never Int) Never))
+spawnN n f =
+    if n == 0 then
+        Task.succeed []
+
+    else
+        Concurrent.spawn (f n) |> Task.andThen (\p -> spawnN (n - 1) f |> Task.map (\ps -> p :: ps))
+
+
+code : Exit Never Int -> Int
+code e =
+    case e of
+        Done k ->
+            k
+
+        Killed ->
+            -1
+
+        Failed _ ->
+            -2
+
+
+awaitAll : List (Pid (Exit Never Int) Never) -> Task x (List Int)
+awaitAll ps =
+    case ps of
+        [] ->
+            Task.succeed []
+
+        p :: rest ->
+            Concurrent.await p |> Task.andThen (\e -> awaitAll rest |> Task.map (\r -> code e :: r))
+
+
+log : String -> a -> Task x a
+log name x =
+    Task.succeed () |> Task.map (\_ -> Debug.log name x)
+
+
+type Msg
+    = Got (List Int)
+
+
+program : Task Never (List Int) -> Program () Int Msg
+program t =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got t )
+        , update = \msg n -> ( always (n + 1) (Debug.log "msg" msg), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

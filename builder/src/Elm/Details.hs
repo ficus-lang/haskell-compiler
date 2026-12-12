@@ -1,6 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, OverloadedStrings,
-TemplateHaskell
-#-}
+{-# LANGUAGE BangPatterns, OverloadedStrings, TemplateHaskell #-}
 module Elm.Details
   ( Details(..)
   , BuildID, zero, buildNumber
@@ -980,8 +978,8 @@ dDetails =
 eValidOutline :: ValidOutline -> E.Builder
 eValidOutline outline =
   case outline of
-    ValidApp s     -> E.u8# 0#Word8 <> NE.eList32 Outline.ePath s
-    ValidPkg p m d -> E.u8# 1#Word8 <> Pkg.eName p <> E.list32 Module.eName m <> E.dict32 Pkg.eName V.eVersion d
+    ValidApp s     -> E.u8  0 <> NE.eList32 Outline.ePath s
+    ValidPkg p m d -> E.u8  1 <> Pkg.eName p <> E.list32 Module.eName m <> E.dict32 Pkg.eName V.eVersion d
 
 
 dValidOutline :: D.Decoder ValidOutline

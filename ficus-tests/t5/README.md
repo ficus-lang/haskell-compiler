@@ -31,3 +31,7 @@ the next case. Only the category is compared. No module of the list crashes in H
 
 Differences from the design: the generator is Python beside the translator, not a `t5 harness` mode, and `state.json` stands
 for the hash. The tested modules are copied with their export lists removed, so that cases can use every constructor.
+
+**Kernels and pilots** (`kernels.py`, run by `run.py` when no module is named): the cases in `kernels/*.hs` are written once, in Haskell, in the
+part of the language t5 translates. Both programs print the same lines; `want.txt` and `got.txt` are in `<work>/kernels`. A new case is one
+more line in one of these modules. `kernels.py --compiler FICUS --bench` also times larger cases (`KernelBench.hs`) at two sizes.

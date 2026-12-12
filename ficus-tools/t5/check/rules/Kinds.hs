@@ -3,6 +3,7 @@ module Kinds
   ( Check(..), Task(..), runTask, tick, failTask, Tree(..), Many(..)
   , Level, pattern Low, pattern Mid, pattern High, pattern Range, levelOf
   , traverseTree, walk, collect, twice, every, indexed
+  , never, widest
   ) where
 
 -- Types with instances (R25), functions over any monad (R18) and pattern synonyms, used from another module.
@@ -158,3 +159,11 @@ pattern Range a b = Just (a, b)
 
 levelOf :: Int -> Level
 levelOf n = if n < 3 then Level n else High
+
+-- the same name as in Names: NameUse imports `widest` under the alias of Names
+
+never :: Int
+never = 40
+
+widest :: Int
+widest = never + 2

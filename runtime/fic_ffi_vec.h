@@ -28,7 +28,11 @@ fic_ref fic_ffi_vector_alloc(int elem, size_t n, void **data) {
 static FIC_UNUSED fic_ref fic_ffi_vector_finish(fic_ref r, int elem, const char *sym) {
   fic_vector *v = (fic_vector *)r;
   if (r == NULL || r->tag != FIC_TAG_VECTOR || v->spare != (uint32_t)elem + 1u) {
+#ifndef FIC_MT
     fflush(stdout);
+#else
+    fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
     fprintf(stderr, "%s: the Vector result was not made by fic_ffi_vector_alloc with the element kind of the extern's type, "
                     "or was returned twice\n", sym);
     exit(1);

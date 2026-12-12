@@ -14,6 +14,9 @@ module WasmYield
 -- (fic_wasm_yield_settle). Native and WASI command builds keep the text as it is.
 
 import qualified Data.List as List
+import Data.List.Utils (breakOn)
+
+import qualified WasmYieldMt
 
 
 -- | the program's C for a reactor: Right unchanged when it has no scheduler, Left when an anchor is not found exactly once
@@ -21,7 +24,7 @@ patchProgram :: String -> Either String String
 patchProgram text
   | not (header `List.isInfixOf` text) = Right text
   | otherwise =
-      do  t1 <- replaceOnce "the drain of fic_sched_enqueue" (header ++ drain) (protos ++ header ++ drain') text
+      do  t1 <- replaceOnce "the drain of fic_sched_enqueue" (header ++ old) (protos ++ header ++ new) text
           t2 <- replaceOnce "the spawn of fic_platform_setup" setup setup' t1
           t3 <- replaceOnce "the mail of fic_platform_dispatch" dispatch dispatch' t2
           t4 <- replaceOnce "the batch loop of fic_platform_enqueue" fxLoop fxLoop' t3
@@ -29,6 +32,7 @@ patchProgram text
           patchStep t5
   where
     header = "static void fic_sched_enqueue(fic_ref p) {\n"
+    (old, new) = if (header ++ WasmYieldMt.drain) `List.isInfixOf` text then (WasmYieldMt.drain, WasmYieldMt.drain') else (drain, drain')     -- T1c-4
     protos =
       "static int fic_wasm_yield_go(void);     /* WASM-yield: the drain stops on the call's budget (runtime/fic_wasm_yield.h) */\n"
       ++ "static int fic_wasm_yield_next(void);\nstatic void fic_wasm_yield_settle(void);\n"
@@ -71,11 +75,3 @@ patchStep text =
         _ -> Left "internal: WASM-yield: fic_app_step has an unexpected shape"
   where
     stepHead = "static FIC_UNUSED void fic_app_step("
-
-
-breakOn :: String -> String -> Maybe (String, String)
-breakOn pat = go ""
-  where
-    go acc r
-      | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
-      | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }

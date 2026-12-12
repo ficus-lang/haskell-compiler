@@ -23,7 +23,10 @@ expand p t = case t of
     | Just (vs, rhs) <- lookupSyn p c, length as >= length vs ->
         let (now, later) = splitAt (length vs) as
         in expand p (applyTy (subst (Map.fromList (zip vs now)) rhs) later)
+    -- synonyms of the libraries
+    | nrOcc c `elem` ["Size", "Vertex", "Key"], Just m <- nrMod c, any (\q -> take (length q) m == q) ["Data.Map", "Data.Set", "Data.IntMap", "Data.IntSet", "Data.Graph"] -> TyCon (NameRef (Just "GHC.Types") "Int" 0) []
     | nrOcc c `elem` ["String", "FilePath"], fmap (take 4) (nrMod c) == Just "GHC." -> TyCon (NameRef (Just "GHC.Types") "List" 0) [charTy]
+    | nrOcc c == "IOError", fmap (take 4) (nrMod c) == Just "GHC." -> TyCon c { nrOcc = "IOException" } []
   _ -> t
   where
     charTy = TyCon (NameRef (Just "GHC.Types") "Char" 0) []
@@ -73,6 +76,9 @@ exprType p hie = go
       [] -> Nothing
 
     go (L l e) = case at l of
+      -- several types are recorded at an overloaded literal, in any order: the one of `fromString` or `fromInteger` says
+      -- which is the literal's
+      Just _ | literal e, t : _ <- [ t | TyFun a t <- typesAt hie (posOf (locA l)), isStringTy p a || fmap nrOcc (tyHead a) `elem` [Just "Integer", Just "Rational", Just "Ratio"] ] -> Just t
       Just t -> Just t
       Nothing -> case e of
         HsVar _ n -> case identAt hie (posOf (locA n)) (occNameString (rdrNameOcc (unLoc n))) of
@@ -90,6 +96,9 @@ exprType p hie = go
         HsDo _ _ ss -> fst <$> doMonad p hie (unLoc ss)
         ExprWithTySig _ x _ -> go x
         _ -> Nothing
+
+    -- the parser does not know yet that a string literal is overloaded
+    literal = \case { HsOverLit {} -> True; HsLit {} -> True; _ -> False }
 
     tree = \case
       Leaf x -> go x

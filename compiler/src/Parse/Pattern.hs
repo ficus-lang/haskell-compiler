@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, UnboxedTuples #-}
 module Parse.Pattern
   ( term
   , expression
@@ -8,12 +8,11 @@ module Parse.Pattern
 
 import qualified Data.List as List
 import qualified Data.Utf8 as Utf8
-import GHC.Exts (isTrue#)
-import GHC.Prim
+import GHC.Word (Word64)
 
 import qualified AST.Source as Src
 import qualified AST.Prim.Name as N
-import qualified AST.Prim.Variable as Var
+import qualified Bytes.Chomp as Var
 import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Keyword as Keyword
 import qualified Parse.Number as Number
@@ -71,9 +70,9 @@ termHelp start =
             Number.Float float ->
               P.Parser $ \_ (P.State _ _ _ cur) ->
                 let
-                  !width = wordToWord64# (int2Word# (Utf8.size# float))
+                  !width = fromIntegral (Utf8.size float)
                 in
-                P.cerr (subWord64# cur width) (E.PFloat width)
+                P.cerr (P.back cur width) (E.PFloat width)
     ,
       do  number <- Number.number E.PStart E.PNumber
           end <- getPosition
@@ -84,9 +83,9 @@ termHelp start =
             Number.Float float ->
               P.Parser $ \_ (P.State _ _ _ cur) ->
                 let
-                  !width = wordToWord64# (int2Word# (Utf8.size# float))
+                  !width = fromIntegral (Utf8.size float)
                 in
-                P.cerr (subWord64# cur width) (E.PFloat width)
+                P.cerr (P.back cur width) (E.PFloat width)
     ,
       do  str <- String.string E.PStart E.PString
           addEnd start (Src.PStr str)
@@ -106,13 +105,13 @@ negativeStart :: Parser E.Pattern ()
 negativeStart =
   P.Parser $ \_ (P.State pos end indent cur) ->
     let
-      !pos1 = plusAddr# pos 1#
+      !pos1 = P.plus pos 1
     in
     if ltAddr pos1 end
-       && not (neIndex pos 0# 0x2D#Word8 {---})
-       && isTrue# (geWord8# (indexWord8OffAddr# pos 1#) 0x30#Word8)
-       && isTrue# (leWord8# (indexWord8OffAddr# pos 1#) 0x39#Word8)
-    then P.cok () (P.State pos1 end indent (slide cur 1#Word64))
+       && not (neIndex pos 0 0x2D {---})
+       && P.byteAt pos 1 >= 0x30
+       && P.byteAt pos 1 <= 0x39
+    then P.cok () (P.State pos1 end indent (slide cur 1))
     else P.eerr cur E.PStart
 
 
@@ -123,16 +122,16 @@ negativeStart =
 wildcard :: Parser E.Pattern ()
 wildcard =
   P.Parser $ \_ (P.State pos end indent cur) ->
-    if eqAddr pos end || neIndex pos 0# 0x5F#Word8 {- _ -}
+    if eqAddr pos end || neIndex pos 0 0x5F {- _ -}
     then P.eerr cur E.PStart
     else
       let
-        !newPos = plusAddr# pos 1#
+        !newPos = P.plus pos 1
         !(# badPos, badOffset #) = chompInners newPos end
       in
       case badOffset of
-        0#Word64 ->
-          do  let !newState = P.State newPos end indent (slide cur 1#Word64)
+        0 ->
+          do  let !newState = P.State newPos end indent (slide cur 1)
               P.cok () newState
 
         _ ->
@@ -145,18 +144,18 @@ wildcard =
                 else P.eerr cur E.PStart
 
 
-chompInners :: Addr# -> Addr# -> (# Addr#, Word64# #)
+chompInners :: P.Pos -> P.Pos -> (# P.Pos, Word64 #)
 chompInners start end =
-    loop start 0#Word64
+    loop start 0
   where
     loop pos off =
       if ltAddr pos end
       then
         let
-          !newPos = Var.chompInner pos end (indexWord8OffAddr# pos 0#)
+          !newPos = Var.chompInner pos end (P.byteAt pos 0)
         in
         if ltAddr pos newPos
-        then loop newPos (plusWord64# off 1#Word64)
+        then loop newPos (off + 1)
         else (# pos, off #)
       else
         (# pos, off #)
@@ -168,13 +167,13 @@ chompInners start end =
 
 record :: A.Position -> Parser E.Pattern Src.Pattern
 record start =
-  inContext E.PRecord (word1 0x7B#Word8 {- { -} E.PStart) $
+  inContext E.PRecord (word1 0x7B {- { -} E.PStart) $
     do  Space.chompAndCheckIndent E.PRecordSpace E.PRecordIndentOpen
         oneOf E.PRecordOpen
           [ do  name <- addLocation (Var.lower N.fromAddr E.PRecordField)
                 Space.chompAndCheckIndent E.PRecordSpace E.PRecordIndentEnd
                 recordHelp start [name]
-          , do  word1 0x7D#Word8 {-}-} E.PRecordEnd
+          , do  word1 0x7D {-}-} E.PRecordEnd
                 addEnd start (Src.PRecord [])
           ]
 
@@ -182,12 +181,12 @@ record start =
 recordHelp :: A.Position -> [A.Located N.Name] -> Parser E.PRecord Src.Pattern
 recordHelp start names =
   oneOf E.PRecordEnd
-    [ do  word1 0x2C#Word8 {-,-} E.PRecordEnd
+    [ do  word1 0x2C {-,-} E.PRecordEnd
           Space.chompAndCheckIndent E.PRecordSpace E.PRecordIndentField
           name <- addLocation (Var.lower N.fromAddr E.PRecordField)
           Space.chompAndCheckIndent E.PRecordSpace E.PRecordIndentEnd
           recordHelp start (name:names)
-    , do  word1 0x7D#Word8 {-}-} E.PRecordEnd
+    , do  word1 0x7D {-}-} E.PRecordEnd
           addEnd start (Src.PRecord (List.reverse names))
     ]
 
@@ -198,13 +197,13 @@ recordHelp start names =
 
 tuple :: A.Position -> Parser E.Pattern Src.Pattern
 tuple start =
-  inContext E.PTuple (word1 0x28#Word8 {-(-} E.PStart) $
+  inContext E.PTuple (word1 0x28 {-(-} E.PStart) $
     do  Space.chompAndCheckIndent E.PTupleSpace E.PTupleIndentExpr1
         oneOf E.PTupleOpen
           [ do  (pattern, end) <- P.specialize E.PTupleExpr expression
                 Space.checkIndent end E.PTupleIndentEnd
                 tupleHelp start pattern []
-          , do  word1 0x29#Word8 {-)-} E.PTupleEnd
+          , do  word1 0x29 {-)-} E.PTupleEnd
                 addEnd start Src.PUnit
           ]
 
@@ -212,12 +211,12 @@ tuple start =
 tupleHelp :: A.Position -> Src.Pattern -> [Src.Pattern] -> Parser E.PTuple Src.Pattern
 tupleHelp start firstPattern revPatterns =
   oneOf E.PTupleEnd
-    [ do  word1 0x2C#Word8 {-,-} E.PTupleEnd
+    [ do  word1 0x2C {-,-} E.PTupleEnd
           Space.chompAndCheckIndent E.PTupleSpace E.PTupleIndentExprN
           (pattern, end) <- P.specialize E.PTupleExpr expression
           Space.checkIndent end E.PTupleIndentEnd
           tupleHelp start firstPattern (pattern : revPatterns)
-    , do  word1 0x29#Word8 {-)-} E.PTupleEnd
+    , do  word1 0x29 {-)-} E.PTupleEnd
           case List.reverse revPatterns of
             [] ->
               return firstPattern
@@ -233,13 +232,13 @@ tupleHelp start firstPattern revPatterns =
 
 list :: A.Position -> Parser E.Pattern Src.Pattern
 list start =
-  inContext E.PList (word1 0x5B#Word8 {-[-} E.PStart) $
+  inContext E.PList (word1 0x5B {-[-} E.PStart) $
     do  Space.chompAndCheckIndent E.PListSpace E.PListIndentOpen
         oneOf E.PListOpen
           [ do  (pattern, end) <- P.specialize E.PListExpr expression
                 Space.checkIndent end E.PListIndentEnd
                 listHelp start [pattern]
-          , do  word1 0x5D#Word8 {-]-} E.PListEnd
+          , do  word1 0x5D {-]-} E.PListEnd
                 addEnd start (Src.PList [])
           ]
 
@@ -247,12 +246,12 @@ list start =
 listHelp :: A.Position -> [Src.Pattern] -> Parser E.PList Src.Pattern
 listHelp start patterns =
   oneOf E.PListEnd
-    [ do  word1 0x2C#Word8 {-,-} E.PListEnd
+    [ do  word1 0x2C {-,-} E.PListEnd
           Space.chompAndCheckIndent E.PListSpace E.PListIndentExpr
           (pattern, end) <- P.specialize E.PListExpr expression
           Space.checkIndent end E.PListIndentEnd
           listHelp start (pattern:patterns)
-    , do  word1 0x5D#Word8 {-]-} E.PListEnd
+    , do  word1 0x5D {-]-} E.PListEnd
           addEnd start (Src.PList (List.reverse patterns))
     ]
 
@@ -272,7 +271,7 @@ exprHelp :: A.Position -> [Src.Pattern] -> (Src.Pattern, A.Position) -> Space.Pa
 exprHelp start revPatterns (pattern, end) =
   oneOfWithFallback
     [ do  Space.checkIndent end E.PIndentStart
-          word2 0x3A#Word8 0x3A#Word8 {-::-} E.PStart
+          word2 0x3A 0x3A {-::-} E.PStart
           Space.chompAndCheckIndent E.PSpace E.PIndentStart
           ePart <- exprPart
           exprHelp start (pattern:revPatterns) ePart

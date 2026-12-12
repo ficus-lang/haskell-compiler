@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fno-warn-x-partial #-}
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, QuasiQuotes, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, QuasiQuotes #-}
 module Canonicalize.Expression
   ( canonicalize
   , FreeLocals
@@ -16,8 +16,6 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Maybe as Maybe
-import GHC.Prim
-import GHC.ST (ST(ST), runST)
 
 import qualified Graph
 import qualified String as S
@@ -511,19 +509,7 @@ fromManyNames names =
       -- but maybe unused patterns should be stripped out instead
 
     name : _ ->
-      let
-        !(S.String ba) = N.toString name
-        len = sizeofByteArray# ba
-      in
-      runST $ ST $ \s0 ->
-        case newByteArray# (3# +# len)                s0 of { (# s1, mba #) ->
-        case writeWord8Array# mba 0# 0x5F#Word8 {-_-} s1 of {    s2         ->
-        case writeWord8Array# mba 1# 0x4D#Word8 {-M-} s2 of {    s3         ->
-        case writeWord8Array# mba 2# 0x24#Word8 {-$-} s3 of {    s4         ->
-        case copyByteArray# ba 0# mba 3# len          s4 of {    s5         ->
-        case unsafeFreezeByteArray# mba               s5 of { (# s6, ba' #) ->
-          (# s6, N.fromString (S.String ba') #)
-        }}}}}}
+      N.fromString (S.prepend3 0x5F {-_-} 0x4D {-M-} 0x24 {-$-} (N.toString name))
 
 
 {-# NOINLINE blank #-}

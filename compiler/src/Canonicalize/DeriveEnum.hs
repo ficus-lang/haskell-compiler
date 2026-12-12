@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
-{-# LANGUAGE MagicHash, PatternGuards #-}
+{-# LANGUAGE PatternGuards #-}
 -- Ficus (A4c, docs/A4-DERIVE-DESIGN.md section 2): the bodies of the derived enumeration members (group E), written as
 -- source so that canonicalization, the type checker and the specializer treat them like the program's own code.  Only an
 -- enumeration (every constructor without fields; Canonicalize.Derive refuses the others) gets them:
@@ -17,7 +17,7 @@ module Canonicalize.DeriveEnum
   where
 
 
-import GHC.Exts (Int(I#), int2Word#, plusWord64#, wordToWord64#)
+import qualified Parse.Primitives as P
 
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
@@ -58,5 +58,5 @@ body r member ctors =
 
 
 widen :: Int -> A.Region -> A.Region
-widen (I# k) (A.Region s e) =
-  A.Region s (plusWord64# e (wordToWord64# (int2Word# k)))
+widen k (A.Region s e) =
+  A.Region s (P.slide e (fromIntegral k))

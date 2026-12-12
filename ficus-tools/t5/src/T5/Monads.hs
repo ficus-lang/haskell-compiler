@@ -3,7 +3,7 @@
 -- where they are passed as arguments.
 module T5.Monads
   ( Monad'(..), monadOf, elemTy, withElem, methodTy, libMethod, deepExpand, matchTy, tyWord, tyKey, Container(..), containerOf
-  , sizedModule, libUnitMonads
+  , keyTy, keyVars, keysIn, unordered, sizedModule, libUnitMonads
   ) where
 
 import Data.Char (isAlphaNum, toUpper)
@@ -35,22 +35,27 @@ monadOf p t = case expand p t of
         "[]" -> MLib "List"
         "State" -> MLib "State"
         "StateT" | _ : inner : _ <- as -> case expand p inner of
-          TyCon i is | nrOcc i == "Identity" -> MLib "State"
+          TyCon i _ | nrOcc i == "Identity" -> MLib "State"
                      | nrOcc i == "Either" -> MLib "StateResult"
-                     | otherwise -> MNone (if nrOcc i == "IO" then Pending else Unmapped) (if nrOcc i == "IO" then "R23" else "R22") ("StateT over " ++ nrOcc i ++ concatMap ((' ' :) . showTy) (take 0 is))
-          _ -> MNone Unmapped "R18" "StateT over a monad variable"
-        "IO" -> MNone Pending "R23" "IO"
+                     -- the monad of the type checker, the only one of the project under a StateT
+                     | qname i == Just ("Type.Store.Persistent", "M") -> MLib "StateM"
+                     | otherwise -> MNone Unmapped "R22" ("StateT over " ++ nrOcc i)
+          -- `Monad m => StateT s m a`: only Type.Type has such functions, and uses them at that monad
+          _ -> MLib "StateM"
+        "IO" -> MLib "IO"
         "ST" -> MNone Unmapped "R24" "ST"
         "Q" -> MNone Unmapped "R13" "Q (Template Haskell)"
-        n | n `elem` ["Map", "Set", "IntMap"] -> MNone Pending "R12" n
+        -- a functor only
+        n | n `elem` ["Map", "IntMap"], containers c -> MLib "Map"
           | otherwise -> MNone Unmapped "R10" ("functor or monad " ++ n)
   TyFun _ _ -> MNone Unmapped "R10" "functions as a functor"
   _ -> MNone Unmapped "R10" "unknown monad"
 
 
--- | The library monads in which a failed step has a value: an argument must not be evaluated before the steps in front of it.
+-- | The library monads in which a failed step has a value, and IO, where a step may fail or exit: an argument must not be
+-- evaluated before the steps in front of it.
 libUnitMonads :: [String]
-libUnitMonads = ["Maybe", "Either", "List"]
+libUnitMonads = ["Maybe", "Either", "List", "IO"]
 
 
 -- | `m a` -> `a`
@@ -75,6 +80,8 @@ methodTy p mt k ts = case (k, ts) of
   ("map", [a, b]) -> Just ((a --> b) --> (m a --> m b))
   ("andMap", [a, b]) -> Just (m a --> (m (a --> b) --> m b))
   ("chain", [a, b]) -> Just (m a --> ((a --> m b) --> m b))
+  -- `*>`
+  ("andDo", [a, b]) -> Just (m a --> (m b --> m b))
   ("map2", [a, b, c]) -> Just ((a --> (b --> c)) --> (m a --> (m b --> m c)))
   ("traverse", [a, b]) -> Just ((a --> m b) --> (list a --> m (list b)))
   ("forEachA", _) -> methodTy p mt "forEach" ts
@@ -178,8 +185,74 @@ tyKey = \case
   t -> showTy t
 
 
-data Container = CList | CString | CMaybe | CProj QName | CPending String | COther String
+data Container = CList | CString | CMaybe | CMap | CSet | CVector | CPair | CProj QName | COther String
   deriving (Eq)
+
+
+-- | Is it a name of the package containers? The project has types called Map and List too.
+containers :: NameRef -> Bool
+containers c = maybe False (\m -> any (`isPrefixOf` m) ["Data.Map", "Data.Set", "Data.IntMap", "Data.IntSet"]) (nrMod c) && nrOcc c `elem` ["Map", "Set", "IntMap", "IntSet"]
+
+
+-- | The variables that are (part of) a key of a Map or an element of a Set somewhere in a type, also inside the project's
+-- types: Ficus wants them `comparable` where Haskell has no `Ord` (`Map.singleton`, `Map.filter`).
+keyVars :: Project -> Ty -> [String]
+keyVars p = go []
+  where
+    go seen t = case expand p t of
+      u@(TyCon c as)
+        | containerOf p u == CSet -> concatMap vars as
+        | containerOf p u == CMap -> vars (keyTy p u) ++ concatMap (go seen) as
+        | Just q <- qname c, q `notElem` seen, Just (vs, ts) <- Map.lookup q (prFieldTys p)
+        , inside <- concatMap (go (q : seen)) ts -> concat [ if v `elem` inside then vars a else go seen a | (v, a) <- zip vs as ]
+        | otherwise -> concatMap (go seen) as
+      TyApp f as -> concatMap (go seen) (f : as)
+      TyFun a b -> go seen a ++ go seen b
+      TyForall _ u -> go seen u
+      TyQual _ u -> go seen u
+      _ -> []
+    vars = \case
+      TyVar v -> [nrOcc v]
+      TyCon _ as -> concatMap vars as
+      TyApp f as -> concatMap vars (f : as)
+      _ -> []
+
+
+-- | A type inside a type that is compared whose order Ficus does not have, or has otherwise: Bool, Order and () are not
+-- comparable by themselves, Ok comes before Err, and records are compared by the names of their fields. (Maybe has
+-- Haskell's order; a module without any type with members refuses it.)
+unordered :: Project -> Ty -> Maybe String
+unordered p = go
+  where
+    go t = case expand p t of
+      TyCon c as
+        | Just ti <- (`Map.lookup` prTypes p) =<< qname c -> if tiAlias ti then Just (nrOcc c) else Nothing
+        | nrOcc c `elem` ["Bool", "Either", "Unit", "()", "Ordering"] -> Just (nrOcc c)
+        | otherwise -> foldr (\a b -> maybe b Just (go a)) Nothing as
+      _ -> Nothing
+
+
+-- | The keys of the Maps and the elements of the Sets that a type mentions.
+keysIn :: Project -> Ty -> [Ty]
+keysIn p = go
+  where
+    go t = case expand p t of
+      u@(TyCon _ as)
+        | containerOf p u == CSet -> as ++ concatMap go as
+        | containerOf p u == CMap -> keyTy p u : concatMap go as
+        | otherwise -> concatMap go as
+      TyApp f as -> concatMap go (f : as)
+      TyFun a b -> go a ++ go b
+      TyForall _ u -> go u
+      TyQual _ u -> go u
+      _ -> []
+
+
+-- | Type of the keys of a Map.
+keyTy :: Project -> Ty -> Ty
+keyTy p t = case expand p t of
+  TyCon _ [k, _] -> k
+  _ -> TyCon (NameRef (Just "GHC.Types") "Int" 0) []
 
 -- | What a Foldable or Traversable function goes over.
 containerOf :: Project -> Ty -> Container
@@ -188,7 +261,9 @@ containerOf p t
   | isListTy p t = CList
   | otherwise = case expand p t of
       TyCon c _ | nrOcc c == "Maybe" -> CMaybe
-                | nrOcc c `elem` ["Map", "Set", "IntMap", "IntSet"] -> CPending (nrOcc c)
+                | containers c, Nothing <- (`Map.lookup` prTypes p) =<< qname c -> if nrOcc c `elem` ["Map", "IntMap"] then CMap else CSet
+                | nrOcc c == "Vector", nrMod c == Just "Data.Vector" -> CVector
+                | nrOcc c `elem` ["Tuple2", "(,)"] -> CPair
                 | Just q <- qname c, Just cs <- Map.lookup q (prInstances p), Map.member "Foldable" cs || Map.member "Traversable" cs -> CProj q
                 | otherwise -> COther (nrOcc c)
       _ -> COther "a variable container"

@@ -1,0 +1,34 @@
+module Kernel.Keyword exposing (keyword)
+
+-- `[keyword|type|]` (compiler/src/Parse/Keyword_TH.hs; kernel, by hand): the parser of one keyword. The bytes must be there and
+-- no character of a name may follow.
+
+import Compiler.Bytes.Cursor as Cursor exposing (Cursor, Pos(..))
+import Compiler.Parse.Primitives as P exposing (Parser)
+import Vector exposing (Vector)
+import Word64
+import Word8 exposing (Word8)
+
+
+extern "t5_text_at" isAt : String -> Vector Word8 -> Int -> Int
+
+
+keyword : String -> (Cursor -> x) -> Parser x ()
+keyword word toError =
+    let
+        size =
+            String.length word
+    in
+    P.Parser <| \_ r ->
+        let
+            (Pos pos) =
+                r.pos_
+
+            after =
+                Cursor.plus r.pos_ size
+        in
+        if Cursor.leAddr after r.end_ && isAt word pos.bytes pos.at == 1 && P.isNotDirtyEnd after r.end_ then
+            P.cok () { pos_ = after, end_ = r.end_, indent_ = r.indent_, cursor_ = Cursor.slide r.cursor_ (Word64.fromInt size) }
+
+        else
+            P.eerr r.cursor_ toError

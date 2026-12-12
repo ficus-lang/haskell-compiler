@@ -1,0 +1,79 @@
+module R1PidDrop exposing (main)
+
+-- T1c-3 review, finding M1 (a): an Elm process id (Process.Id) that crosses to another thread. The crossing walk treats the fic_proc as
+-- plain data; when the other domain is its last holder, the generic drop runs there and releases the process's final task and value,
+-- which are local to the home thread. Here the value `v` is also held by a grandchild that keeps counting it on the home thread
+-- (plain counts): the foreign drop writes the same count. Expected: ThreadSanitizer reports the two plain writes; without a sanitizer
+-- the count may be lost (use after free or live objects at the end).
+
+import Concurrent exposing (Exit(..), Mailbox, Pid)
+import Process
+import Task exposing (Task)
+
+
+grind : List Int -> Int -> Int -> Task Never Int
+grind v n acc =
+    if n == 0 then
+        Task.succeed acc
+
+    else
+        Task.succeed (acc + List.length (List.take 1 v)) |> Task.andThen (\a -> grind v (n - 1) a)
+
+
+child : Task Never (List Int)
+child =
+    Process.sleep 5
+        |> Task.andThen
+            (\_ ->
+                let
+                    v =
+                        List.range 1 50
+                in
+                Process.spawn (Process.sleep 20 |> Task.andThen (\_ -> grind v 1500000 0))
+                    |> Task.andThen (\_ -> Task.succeed v)
+            )
+
+
+domainA : Pid (Exit Never Int) Process.Id -> Task Never Int
+domainA b =
+    Process.spawn child
+        |> Task.andThen (\id -> Concurrent.send (Concurrent.address b) id)
+        |> Task.andThen (\_ -> Process.sleep 900)
+        |> Task.map (\_ -> 1)
+
+
+keep : Process.Id -> Int
+keep _ =
+    2
+
+
+holderB : Mailbox Process.Id -> Task Never Int
+holderB box =
+    Concurrent.receive box
+        |> Task.andThen (\id -> Process.sleep 60 |> Task.map (\_ -> keep id))
+
+
+parent : Task Never ( Exit Never Int, Exit Never Int )
+parent =
+    Concurrent.spawnWith holderB
+        |> Task.andThen (\b -> Concurrent.spawn (domainA b) |> Task.andThen (\a -> Concurrent.await b |> Task.andThen (\eb -> Concurrent.await a |> Task.map (\ea -> ( eb, ea )))))
+
+
+type Msg
+    = Got ( Exit Never Int, Exit Never Int )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

@@ -12,7 +12,7 @@
 @jsonly  = jsid jsc-identity elmdiff
 @c       = * -jsid -jsc-identity -elmdiff -types -wasm-bench -suite
 @jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
-@js      = @jsrt @jsonly elmmode listamb
+@js      = @jsrt @jsonly elmmode listamb lettime
 @shared  = @c @jsrt jsid jsc-identity elmmode listamb
 @runner  = runtime effects-e2 effects-e3
 @prog    = examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
@@ -21,6 +21,7 @@
 # no step: documentation and files no harness reads
 docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
+bench/gourdon/src/** : t1c4     # T1c-4: CountSplit.fic is its acceptance program
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
 # T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
@@ -39,7 +40,7 @@ compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 # WEB-size2: the embedded page's unpacking of its .wasm
 runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
-runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx     # R4a: the GUI host's native reactor (no program's C reads them)
+runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx t1c4r     # R4a: the GUI host's native reactor (no program's C reads them)
 runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # GUI-R5: the shim's transports
 runtime/fic_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3     # COMPAT-3: the DOM layer (guards, outside changes)
 runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # the reactor's shim and DOM glue (WASM-yield)
@@ -79,10 +80,11 @@ targets/** : suite
 nq/** ficus-tests/gates.sh ficus-tests/gatelock.sh ficus-tests/gateverdict.py ficus-tests/gateverdict_test.sh ficus-tests/affected.py ficus-tests/affected.map : @runner
 ficus-tests/gatecache.py ficus-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
 ficus-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
-ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0
+ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid
 ficus-tests/safepath.* ficus-tools/safe/** : @safe
 ficus-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
 ficus-tools/wasmprof/** : -
+ficus-tools/t5a4/pools/** : pools     # POOLS: its first case
 ficus-tools/t5a4/** : -     # T5-A4: compare.py is run by hand
 
 # one harness, its step(s)
@@ -105,11 +107,14 @@ ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile
 ficus-tests/pkgfix/** : pkgfix
 ficus-tests/wasmyield/** : wasmyield
+ficus-tests/hostrx/driver.c ficus-tests/hostrx/ffi_cases.py ficus-tests/hostrx/run.py : hostrx t1c4r     # t1c4r/gui.py builds with them
 ficus-tests/hostrx/** : hostrx
 ficus-tests/ffi/** : ffi
 ficus-tests/io/** : io
 ficus-tests/listamb/** : listamb
 ficus-tests/fix2207/** : fix2207
+ficus-tests/pools/** : pools     # POOLS
+ficus-tests/lettime/** : lettime     # LET-TIME (fuzz.py is run by hand)
 ficus-tests/corepkg-la/** : corepkg-la
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
@@ -123,7 +128,7 @@ ficus-tests/casesw/** : casesw
 ficus-tests/closuren/** : closure-n
 ficus-tests/dbg1/** : dbg1
 ficus-tests/test1/** : test1
-ficus-tests/lazy1/** : lazy1
+ficus-tests/lazy1/** : lazy1 t1c2
 ficus-tests/lazyrc/** : rcfaults
 ficus-tests/iter/** : iter k4     # k4/run.py imports iter/run.py
 ficus-tests/iterfuse/** : iterfuse     # ITER-b
@@ -146,10 +151,17 @@ ficus-tests/hoist1/** : hoist1 iterhoist
 ficus-tools/range_checks_bench.py ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py ficus-tools/list_chain_bench.py : -
 ficus-tests/cache/** : cache
 ficus-tests/effects_e2.py : effects-e2
-ficus-tests/effects2/** : effects-e2 t1a e1p-identity a3b-identity e2review jsc
+ficus-tests/effects2/** : effects-e2 t1a t1c2 e1p-identity a3b-identity e2review jsc
 ficus-tests/effects_e3.py : effects-e3
-ficus-tests/effects3/** : effects-e3 t1a e2review
-ficus-tests/t1a/** : t1a
+ficus-tests/effects3/** : effects-e3 t1a e2review t1c2
+ficus-tests/t1a/** : t1a t1c2 t1c3
+ficus-tests/t1c2/** : t1c2 t1c3
+ficus-tests/t1c3/** : t1c3
+ficus-tests/t1c3r/run.py : t1c4 t1c4r     # t1c4/run.py and t1c4r/run.py run their cases in this loop
+ficus-tests/t1c4/shim.c : t1c4 t1c4r
+ficus-tests/t1c4/** : t1c4
+ficus-tests/t1c4r/** : t1c4r     # T1c-4 review
+ficus-tests/t1c3r/** : -     # no gate step: the stress loop of nq (t1c3r/nq.sh)
 ficus-tests/e1_review.py : e1review
 ficus-tests/effects_e1.py : effects-e1
 ficus-tests/effects/** : effects-e1 e1review a3b-identity e1p-identity rcfaults rcfaults-big
@@ -158,7 +170,7 @@ ficus-tests/e1p/** : e1p e1p-identity a3b-identity rcfaults rcfaults-big
 ficus-tests/e1p_review.py ficus-tests/e1pr/** : e1pr
 ficus-tests/e1p_identity.py : e1p-identity
 ficus-tests/a3b_identity.py : a3b-identity
-ficus-tests/e2_review.py ficus-tests/e2review/** : e2review t1a
+ficus-tests/e2_review.py ficus-tests/e2review/** : e2review t1a t1c2
 ficus-tests/rccheck_faults.py : rcfaults rcfaults-big
 ficus-tests/rc_gate.py ficus-tests/fannkuch/** ficus-tests/fic/** : rcgate-san
 ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc

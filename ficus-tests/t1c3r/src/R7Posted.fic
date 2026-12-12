@@ -1,0 +1,64 @@
+module R7Posted exposing (main)
+
+-- T1c-3 review, items 2 and 3 (posted bindings: CANCEL and RESUME that cross). Readers on the workers wait in Console.readLine (a
+-- binding a worker cannot run: posted to the loop thread, a proxy runs it); the driver feeds stdin slowly. Each reader is killed by
+-- another domain after 0..6 ms, so the kill's CANCEL meets the proxy at every stage: queued, waiting for input, done with its RESUME
+-- on the way. 40 rounds, then the program ends with code 0 whatever stdin still holds. Checked: it ends, live 0, no sanitizer report.
+
+import Cli
+import Concurrent exposing (Exit(..), Pid)
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+reader : Task Never Int
+reader =
+    Console.readLine
+        |> Task.map
+            (\r ->
+                case r of
+                    Just s ->
+                        String.length s
+
+                    Nothing ->
+                        -1
+            )
+        |> Task.onError (\_ -> Task.succeed -2)
+        |> Task.andThen (\n -> Console.readLine |> Task.map (\_ -> n) |> Task.onError (\_ -> Task.succeed n))
+
+
+round : Int -> Task x Int
+round i =
+    Concurrent.spawn reader
+        |> Task.andThen
+            (\r ->
+                Concurrent.spawn (Process.sleep (toFloat (modBy 7 i)) |> Task.andThen (\_ -> Concurrent.kill r))
+                    |> Task.andThen (\k -> Concurrent.await k)
+                    |> Task.andThen (\_ -> Concurrent.await r)
+                    |> Task.map
+                        (\e ->
+                            case e of
+                                Killed ->
+                                    1
+
+                                _ ->
+                                    0
+                        )
+            )
+
+
+rounds : Int -> Int -> Task x Int
+rounds i acc =
+    if i > 40 then
+        Task.succeed acc
+
+    else
+        round i |> Task.andThen (\k -> rounds (i + 1) (acc + k))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (rounds 1 0 |> Task.andThen (\k -> Console.printLine ("rounds done, killed " ++ String.fromInt (min k 0))) |> Task.map (\_ -> 0))

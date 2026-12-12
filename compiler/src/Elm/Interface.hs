@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash, TemplateHaskell #-}
+{-# LANGUAGE TemplateHaskell #-}
 module Elm.Interface
   ( Interface(..)
   , Union(..)
@@ -303,9 +303,9 @@ dInterface =
 eUnion :: Union -> E.Builder
 eUnion union =
   case union of
-    OpenUnion    u -> E.u8# 0#Word8 <> eUnion_ u
-    ClosedUnion  u -> E.u8# 1#Word8 <> eUnion_ u
-    PrivateUnion u -> E.u8# 2#Word8 <> eUnion_ u
+    OpenUnion    u -> E.u8  0 <> eUnion_ u
+    ClosedUnion  u -> E.u8  1 <> eUnion_ u
+    PrivateUnion u -> E.u8  2 <> eUnion_ u
 
 
 dUnion :: D.Decoder Union
@@ -321,8 +321,8 @@ dUnion =
 eAlias :: Alias -> E.Builder
 eAlias alias =
   case alias of
-    PublicAlias  a -> E.u8# 0#Word8 <> eAlias_ a
-    PrivateAlias a -> E.u8# 1#Word8 <> eAlias_ a
+    PublicAlias  a -> E.u8  0 <> eAlias_ a
+    PrivateAlias a -> E.u8  1 <> eAlias_ a
 
 
 dAlias :: D.Decoder Alias
@@ -367,16 +367,16 @@ dAssociativity =
 eAssociativity :: Op.Associativity -> E.Builder
 eAssociativity assoc =
   case assoc of
-    Op.Left  -> E.u8# 0#Word8
-    Op.Non   -> E.u8# 1#Word8
-    Op.Right -> E.u8# 2#Word8
+    Op.Left  -> E.u8  0
+    Op.Non   -> E.u8  1
+    Op.Right -> E.u8  2
 
 
 eDependencyInterface :: DependencyInterface -> E.Builder
 eDependencyInterface iface =
   case iface of
-    Public  i     -> E.u8# 0#Word8 <> eInterface i
-    Private n u a -> E.u8# 1#Word8 <> Pkg.eName n <> E.dict32 T.encode eUnion_ u <> E.dict32 T.encode eAlias_ a
+    Public  i     -> E.u8  0 <> eInterface i
+    Private n u a -> E.u8  1 <> Pkg.eName n <> E.dict32 T.encode eUnion_ u <> E.dict32 T.encode eAlias_ a
 
 
 dDependencyInterface :: D.Decoder DependencyInterface
@@ -435,14 +435,14 @@ dAnnotation =
 eType :: Can.Type -> E.Builder
 eType tipe =
   case tipe of
-    Can.TLambda a b     -> E.u8# 0#Word8 <> eType a <> eType b
-    Can.TVar x          -> E.u8# 1#Word8 <> T.eVar x
-    Can.TRecord fs e    -> E.u8# 2#Word8 <> E.dict32 N.encode eFieldType fs <> E.maybe T.eVar e
-    Can.TUnit           -> E.u8# 3#Word8
-    Can.TPair   a b     -> E.u8# 4#Word8 <> eType a <> eType b
-    Can.TTriple a b c   -> E.u8# 5#Word8 <> eType a <> eType b <> eType c
-    Can.TAlias h n xs a -> E.u8# 6#Word8 <> ModuleName.eCanonical h <> T.encode n <> E.list8 (\(x,t) -> T.eVar x <> eType t) xs <> eAliasType a
-    Can.TType  h n xs   -> E.u8# 7#Word8 <> ModuleName.eCanonical h <> T.encode n <> E.list8 eType xs
+    Can.TLambda a b     -> E.u8  0 <> eType a <> eType b
+    Can.TVar x          -> E.u8  1 <> T.eVar x
+    Can.TRecord fs e    -> E.u8  2 <> E.dict32 N.encode eFieldType fs <> E.maybe T.eVar e
+    Can.TUnit           -> E.u8  3
+    Can.TPair   a b     -> E.u8  4 <> eType a <> eType b
+    Can.TTriple a b c   -> E.u8  5 <> eType a <> eType b <> eType c
+    Can.TAlias h n xs a -> E.u8  6 <> ModuleName.eCanonical h <> T.encode n <> E.list8 (\(x,t) -> T.eVar x <> eType t) xs <> eAliasType a
+    Can.TType  h n xs   -> E.u8  7 <> ModuleName.eCanonical h <> T.encode n <> E.list8 eType xs
 
 
 dType :: D.Decoder Can.Type

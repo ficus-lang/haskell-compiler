@@ -1,10 +1,12 @@
 module T5.String exposing
     ( length, take, drop, replicate, member, notMember, concatMap, concatMapChars
-    , words, lines, unlines, unwords, stripPrefix
+    , words, lines, unlines, unwords, stripPrefix, breakOn
     )
 
 -- Haskell's list functions at String. Positions and lengths count code points, as Haskell does; elm/core's
 -- `String.length`, `left` and `dropLeft` count UTF-16 units.
+
+import T5.Crash
 
 
 length : String -> Int
@@ -99,3 +101,21 @@ stripPrefix prefix string =
 
     else
         Nothing
+
+
+
+{-| `Data.Text.breakOn`: the text before the first `needle`, and the rest from there on; all of it and `""` when there is none.
+Haskell stops with an error when `needle` is empty.
+-}
+breakOn : String -> String -> ( String, String )
+breakOn needle string =
+    if needle == "" then
+        T5.Crash.crash "Data.Text.breakOn" 0 "Data.Text.breakOn: empty input"
+
+    else
+        case String.indexes needle string of
+            i :: _ ->
+                ( String.left i string, String.dropLeft i string )
+
+            [] ->
+                ( string, "" )

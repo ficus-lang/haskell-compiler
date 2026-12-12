@@ -1,0 +1,72 @@
+# The IO kernel (R23): every action that the compiler asks the system for, and what it needs from there that is no action.
+# An action that is not here (and has no row in t5-names.tsv) is UNMAPPED. `t5 kernel-io` writes the module Kernel.IO with
+# these types and no bodies; the real kernel comes with the IO pilot and must have the same types.
+# kind	module (where GHC defines it)	name	condition	ficus	Ficus type (kind type: the constructors, `-`: opaque)
+#
+# Left out on purpose: HTTP, zip, SHA (install, bump, diff, publish), snap (reactor), haskeline (repl), temporary files and
+# duplicated handles (run), times as dates, forkIO and MVar (stage A5), timeouts.
+#
+# --- types and constructors
+type	GHC.Internal.IO.Handle.Types	Handle	-	Kernel.IO.Handle	-
+type	System.Directory.Internal.Common	Permissions	-	Kernel.IO.Permissions	-
+type	System.Process.Common	CreateProcess	-	Kernel.IO.CreateProcess	-
+type	System.Process.Common	ProcessHandle	-	Kernel.IO.ProcessHandle	-
+type	System.FileLock	FileLock	-	Kernel.IO.FileLock	-
+type	System.FileLock	SharedExclusive	-	Kernel.IO.SharedExclusive	Shared | Exclusive
+con	System.FileLock	Shared	-	Kernel.IO.Shared	SharedExclusive
+con	System.FileLock	Exclusive	-	Kernel.IO.Exclusive	SharedExclusive
+#
+# --- the program: arguments, environment, system
+value	GHC.Internal.System.Environment	getArgs	-	Kernel.IO.getArgs	IO (List String)
+value	GHC.Internal.System.Environment	lookupEnv	-	Kernel.IO.lookupEnv	String -> IO (Maybe String)
+value	GHC.Internal.System.Environment	setEnv	-	Kernel.IO.setEnv	String -> String -> IO ()
+value	GHC.Internal.System.Environment.ExecutablePath	getExecutablePath	-	Kernel.IO.getExecutablePath	IO String
+value	System.Info	os	-	Kernel.IO.os	String
+#
+# --- stdin, stdout, stderr
+value	GHC.Internal.IO.StdHandles	stdout	-	Kernel.IO.stdout	Handle
+value	GHC.Internal.IO.StdHandles	stderr	-	Kernel.IO.stderr	Handle
+value	GHC.Internal.System.IO	putStr	-	Kernel.IO.putStr	String -> IO ()
+value	GHC.Internal.System.IO	putStrLn	-	Kernel.IO.putStrLn	String -> IO ()
+value	GHC.Internal.System.IO	getLine	-	Kernel.IO.getLine	IO String
+value	GHC.Internal.IO.Handle.Text	hPutStr	-	Kernel.IO.hPutStr	Handle -> String -> IO ()
+value	GHC.Internal.IO.Handle.Text	hPutStrLn	-	Kernel.IO.hPutStrLn	Handle -> String -> IO ()
+value	Data.ByteString.Builder	hPutBuilder	-	Kernel.IO.hPutBuilder	Handle -> Builder -> IO ()
+value	GHC.Internal.IO.Handle	hFlush	-	Kernel.IO.hFlush	Handle -> IO ()
+value	GHC.Internal.IO.Handle	hIsTerminalDevice	-	Kernel.IO.hIsTerminalDevice	Handle -> IO Bool
+#
+# --- whole files: text is UTF-8
+value	GHC.Internal.System.IO	readFile	-	Kernel.IO.readText	String -> IO String
+value	GHC.Internal.System.IO	writeFile	-	Kernel.IO.writeText	String -> String -> IO ()
+value	GHC.Internal.System.IO	appendFile	-	Kernel.IO.appendText	String -> String -> IO ()
+value	Data.ByteString	readFile	-	Kernel.IO.readBytes	String -> IO ByteString
+value	Data.ByteString.Lazy	readFile	-	Kernel.IO.readBytes	String -> IO ByteString
+value	Data.ByteString	writeFile	-	Kernel.IO.writeBytes	String -> ByteString -> IO ()
+value	Data.ByteString.Lazy	writeFile	-	Kernel.IO.writeBytes	String -> ByteString -> IO ()
+value	Data.ByteString.Builder	writeFile	-	Kernel.IO.writeBuilder	String -> Builder -> IO ()
+value	System.FileLock	withFileLock	-	Kernel.IO.withFileLock	String -> SharedExclusive -> (FileLock -> IO a) -> IO a
+#
+# --- the file system
+value	System.Directory	doesFileExist	-	Kernel.IO.doesFileExist	String -> IO Bool
+value	System.Directory	doesDirectoryExist	-	Kernel.IO.doesDirectoryExist	String -> IO Bool
+value	System.Directory	createDirectoryIfMissing	-	Kernel.IO.createDirectoryIfMissing	Bool -> String -> IO ()
+value	System.Directory	listDirectory	-	Kernel.IO.listDirectory	String -> IO (List String)
+value	System.Directory	getDirectoryContents	-	Kernel.IO.getDirectoryContents	String -> IO (List String)
+value	System.Directory	removeFile	-	Kernel.IO.removeFile	String -> IO ()
+value	System.Directory	removeDirectoryRecursive	-	Kernel.IO.removeDirectoryRecursive	String -> IO ()
+value	System.Directory	renameFile	-	Kernel.IO.renameFile	String -> String -> IO ()
+value	System.Directory	canonicalizePath	-	Kernel.IO.canonicalizePath	String -> IO String
+value	System.Directory	makeAbsolute	-	Kernel.IO.makeAbsolute	String -> IO String
+value	System.Directory	getCurrentDirectory	-	Kernel.IO.getCurrentDirectory	IO String
+value	System.Directory	withCurrentDirectory	-	Kernel.IO.withCurrentDirectory	String -> IO a -> IO a
+value	System.Directory	getAppUserDataDirectory	-	Kernel.IO.getAppUserDataDirectory	String -> IO String
+value	System.Directory	findExecutable	-	Kernel.IO.findExecutable	String -> IO (Maybe String)
+value	System.Directory	getPermissions	-	Kernel.IO.getPermissions	String -> IO Permissions
+value	System.Directory.Internal.Common	writable	-	Kernel.IO.writable	Permissions -> Bool
+value	System.Directory.Internal.Common	executable	-	Kernel.IO.executable	Permissions -> Bool
+#
+# --- processes: the C compiler
+value	System.Process	proc	-	Kernel.IO.proc	String -> List String -> CreateProcess
+value	System.Process	withCreateProcess	-	Kernel.IO.withCreateProcess	CreateProcess -> (Maybe Handle -> Maybe Handle -> Maybe Handle -> ProcessHandle -> IO a) -> IO a
+value	System.Process	waitForProcess	-	Kernel.IO.waitForProcess	ProcessHandle -> IO ExitCode
+value	System.Process	readProcessWithExitCode	-	Kernel.IO.readProcessWithExitCode	String -> List String -> String -> IO ( ExitCode, String, String )

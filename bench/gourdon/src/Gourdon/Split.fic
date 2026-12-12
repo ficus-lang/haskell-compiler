@@ -1,0 +1,48 @@
+module Gourdon.Split exposing (primeCount)
+
+{-| `Gourdon.Count.primeCount` with every page of the sieve a process (`Farm`): the pages run beside
+each other on the worker threads and are merged in page order. The tables and the remaining terms
+are computed by the calling task.
+
+T1c-4 (docs/notes/T1C-4.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Farm
+import Gourdon.Bounds as Bounds
+import Gourdon.Count as Count
+import Gourdon.Page as Page
+import Task exposing (Task)
+import Word64 exposing (Word64)
+
+
+{-| The number of primes up to the limit, with at most `window` pages of at most
+`pageBytes` bytes (a multiple of 64) under way. Most of the work is in the lowest pages: small pages
+spread it.
+-}
+primeCount : Int -> Int -> Word64 -> Task String Int
+primeCount window pageBytes limit =
+    if limit < 49 then
+        Task.succeed (Count.primeCount limit)
+
+    else
+        let
+            ( plan, merged ) =
+                Count.prepareFrom (Bounds.makeWithPages pageBytes (Bounds.defaultAlpha limit) limit)
+
+            pages =
+                (plan.bounds.sieveBytes + plan.bounds.pageBytes - 1) // plan.bounds.pageBytes
+        in
+        Farm.inOrder window pages (page plan) (Count.merge plan.carriers) merged
+            |> Task.map (Count.sumOfTerms plan)
+
+
+page : Count.Plan -> Int -> Page.Totals
+page plan i =
+    Tuple.first
+        (Page.runPage plan.bounds
+            plan.tables
+            plan.carriers
+            (i * plan.bounds.pageBytes)
+            (Page.newBuffers plan.bounds)
+        )

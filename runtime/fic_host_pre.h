@@ -12,6 +12,9 @@
  *     the type `fic_proc` declares, the variable `p` calls; another name fails to compile);
  *   - fic_wasm_out (a port's subscriber) is declared here and defined by runtime/fic_host_rx.c with native attachment pointers (the
  *     WASM body, whose attachments are 32 bit words, is kept as the unused fic_wasm_out_wasm).
+ *   - fic_wasm_bind_async (the bindings that wait: fic_wasm_reactor.c's fic_sched_bind_async) goes through fic_rx_bind_async: in a program
+ *     with workers (T1c-4, runtime/fic_mt_rx.h) a worker posts the binding to the program thread; told apart as above by the first
+ *     token of the first argument: the type `void` declares and defines, the variables `p` and `q` call.
  * The WASM attributes (export_name, import_module, import_name) are ignored natively: their warnings are off in this unit. */
 #define FIC_HOST_RX 1
 #ifndef _POSIX_C_SOURCE
@@ -34,5 +37,11 @@ static int fic_rx_yield_go(void);
 #define fic_sched_receive(x, y, z) FIC_RXR_##x, y, z)
 #define FIC_RXR_fic_proc fic_rx_receive(fic_proc *p, fic_task_recv *r, fic_mail *m); static fic_ref fic_sched_receive_real(fic_proc
 #define FIC_RXR_p fic_rx_receive(p
+
+static void fic_rx_bind_async(void *p, void *b);
+#define fic_wasm_bind_async(x, y) FIC_RXB_##x, y)
+#define FIC_RXB_void fic_wasm_bind_async_wasm(void
+#define FIC_RXB_p fic_rx_bind_async(p
+#define FIC_RXB_q fic_rx_bind_async(q
 
 #define fic_wasm_out(a, b) fic_wasm_out(a, b); static void fic_wasm_out_wasm(a, b)

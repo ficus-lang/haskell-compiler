@@ -407,6 +407,9 @@ int fx_a_wrong(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; 
 int fx_a_reenter(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)pt; if (fic_port_send) fic_port_send("inn", NULL); *ok = x; return 0; }
 static void *fx_send_run(void *a) { (void)a; if (fic_port_send) fic_port_send("inn", NULL); return NULL; }
 int fx_a_thread_send(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; (void)pt; fx_spawn(fx_send_run, NULL); return FIC_FFI_PENDING; }
+/* T1c-3 (RN1): pure externs that call a host entry; run by a Concurrent process on a worker the debug check ends the program */
+int64_t fx_p_send(int64_t x) { if (fic_port_send) fic_port_send("inn", NULL); return x; }
+int64_t fx_p_cancel(int64_t x) { if (fic_ffi_on_cancel) fic_ffi_on_cancel((fic_ffi_pending)x, NULL, NULL); return x; }
 /* R2 #4: a host thread calls a value builder (the non-atomic allocator): debug builds end the program */
 static void *fx_build_run(void *a) { (void)a; (void)fic_ffi_string("x", 1); return NULL; }
 int fx_a_thread_build(int64_t x, int64_t *ok, fic_ffi_pending pt) { (void)x; (void)ok; (void)pt; fx_spawn(fx_build_run, NULL); return FIC_FFI_PENDING; }

@@ -1,0 +1,82 @@
+module R16ExitPids exposing (main)
+
+-- T1c-3 review, re-check of M1 (docs/notes/T1C-3-REVIEW.md, section Re-check, finding RM1): Cli.exit while Elm processes whose ids
+-- crossed are still alive. The fix of M1 lets a process give up what it holds when it ENDS or is KILLED, on its own thread. A process
+-- that is only abandoned at the stop (it sleeps: its timer is dropped by its worker's last lines) keeps its root and stack, which are
+-- local to its thread. Here domain `owner` spawns many sleepers whose callbacks all hold one list `v` (plain counts, the owner's thread),
+-- and sends their ids to domain `holder` on another worker, where one sleeping process per id holds it. At Cli.exit both workers drop
+-- their timers at the same time: whichever thread drops the last count of a sleeper frees its stack, so the holder's thread and the
+-- owner's thread both write the plain count of `v`.
+-- One thread (FIC_WORKERS=0): exit code 7, nothing alive. Workers: ThreadSanitizer reports the two plain writes; without it the count
+-- of `v` may be lost (live objects, exit 3) or go below zero (use after free).
+
+import Cli
+import Concurrent exposing (Exit(..), Mailbox, Pid)
+import Io
+import Process
+import Task exposing (Task)
+
+
+sleeper : List Int -> Int -> Task Never Int
+sleeper v i =
+    Process.sleep 100000 |> Task.andThen (\_ -> Task.succeed (List.length v + i))
+
+
+spawnAll : List Int -> Int -> List Process.Id -> Task Never (List Process.Id)
+spawnAll v n acc =
+    if n == 0 then
+        Task.succeed acc
+
+    else
+        Process.spawn (sleeper v n) |> Task.andThen (\id -> spawnAll v (n - 1) (id :: acc))
+
+
+owner : Pid (Exit Never Int) (List Process.Id) -> Task Never Int
+owner b =
+    Process.sleep 1
+        -- the list is made here, in a step of this domain: local to its thread (made by the spawner it would cross and be shared)
+        |> Task.andThen (\_ -> spawnAll (List.range 1 100) 3000 [])
+        |> Task.andThen (\ids -> Concurrent.send (Concurrent.address b) ids)
+        |> Task.andThen (\_ -> Process.sleep 100000)
+        |> Task.map (\_ -> 1)
+
+
+hold : Process.Id -> Task Never ()
+hold id =
+    Process.sleep 100000 |> Task.andThen (\_ -> Process.kill id)
+
+
+holdAll : List Process.Id -> Task Never Int
+holdAll ids =
+    case ids of
+        [] ->
+            Task.succeed 0
+
+        id :: rest ->
+            Process.spawn (hold id) |> Task.andThen (\_ -> holdAll rest)
+
+
+holder : Mailbox (List Process.Id) -> Task Never Int
+holder box =
+    Concurrent.receive box
+        |> Task.andThen holdAll
+        |> Task.andThen (\_ -> Process.sleep 100000)
+        |> Task.map (\_ -> 2)
+
+
+pair : Task x ()
+pair =
+    Concurrent.spawnWith holder
+        |> Task.andThen (\b -> Concurrent.spawn (owner b))
+        |> Task.map (\_ -> ())
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (pair
+            |> Task.andThen (\_ -> pair)
+            |> Task.andThen (\_ -> pair)
+            |> Task.andThen (\_ -> Process.sleep 300)
+            |> Task.andThen (\_ -> Cli.exit 7)
+        )

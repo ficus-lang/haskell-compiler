@@ -1,0 +1,63 @@
+module Farm exposing (inOrder)
+
+{-| Numbered pieces of work, each a process of its own, merged in the order of their numbers.
+
+With worker threads (FIC_WORKERS, the default is one less than the processors) the pieces run beside
+each other; the merge runs in the task that called. The result does not depend on the number of
+threads.
+
+T1c-4 (docs/notes/T1C-4.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Concurrent exposing (Exit(..), Pid)
+import Task exposing (Task)
+
+
+{-| `inOrder window items work merge acc`: `work i` for `i` from 0 to `items - 1`, at most `window`
+of them under way, and `merge` of each result into `acc`, in order.
+-}
+inOrder : Int -> Int -> (Int -> result) -> (result -> acc -> acc) -> acc -> Task String acc
+inOrder window items work merge acc =
+    fill (min window items) 0 work []
+        |> Task.andThen (\pids -> step (min window items) items work merge pids acc)
+
+
+fill : Int -> Int -> (Int -> result) -> List (Pid (Exit Never result) Never) -> Task x (List (Pid (Exit Never result) Never))
+fill count i work started =
+    if i >= count then
+        Task.succeed (List.reverse started)
+
+    else
+        piece work i |> Task.andThen (\pid -> fill count (i + 1) work (pid :: started))
+
+
+piece : (Int -> result) -> Int -> Task x (Pid (Exit Never result) Never)
+piece work i =
+    Concurrent.spawn (Task.succeed i |> Task.map work)
+
+
+{-| Await the oldest piece, merge it, and start the next one in its place.
+-}
+step : Int -> Int -> (Int -> result) -> (result -> acc -> acc) -> List (Pid (Exit Never result) Never) -> acc -> Task String acc
+step next items work merge pids acc =
+    case pids of
+        [] ->
+            Task.succeed acc
+
+        oldest :: others ->
+            Concurrent.await oldest
+                |> Task.andThen
+                    (\exit ->
+                        case exit of
+                            Done result ->
+                                if next < items then
+                                    piece work next
+                                        |> Task.andThen (\pid -> step (next + 1) items work merge (others ++ [ pid ]) (merge result acc))
+
+                                else
+                                    step next items work merge others (merge result acc)
+
+                            _ ->
+                                Task.fail "a piece of the work ended without a result"
+                    )

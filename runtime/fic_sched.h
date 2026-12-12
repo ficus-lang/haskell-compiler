@@ -263,7 +263,7 @@ static void fic_sched_step(fic_proc *p) {
       while (p->stack != FIC_NONE && ((fic_frame *)p->stack)->kind != want) fic_proc_pop(p);
       if (p->stack == FIC_NONE) return;                            /* done: a failure of a spawned task is silent */
       v = ((fic_task_val *)r)->v;
-      if (isref) FIC_RC_DUP(v.p);
+      if (isref) { if (fic_is_unique(r)) r->nptr = 0; else FIC_RC_DUP(v.p); }   /* T1c-3: a task with one holder gives its value up (no second count) */
       nr = fic_ap1(((fic_frame *)p->stack)->cb, isref ? 1u : 0u, v);
       fic_proc_pop(p);
       p->root = nr.p;

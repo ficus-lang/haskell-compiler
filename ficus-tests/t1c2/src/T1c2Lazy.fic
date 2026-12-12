@@ -1,0 +1,145 @@
+module T1c2Lazy exposing (main)
+
+-- T1c-2: Lazy cells across domains. A global cell (sticky globals from the first spawn: the cell is shared) forced by two processes and
+-- the parent: the thunk runs once. A cell made by the parent and sent unforced (moved: forced by the receiver alone), and one the
+-- parent keeps and forces after the receiver did (shared: one force).
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+import Task exposing (Task)
+
+
+table : Lazy (List Int)
+table =
+    makeLazy
+        (\() ->
+            let
+                _ =
+                    Debug.log "table forced" ()
+            in
+            List.range 1 1000
+        )
+
+
+cell : String -> Int -> Lazy (List Int)
+cell name n =
+    makeLazy
+        (\() ->
+            let
+                _ =
+                    Debug.log (name ++ " forced") ()
+            in
+            List.range 1 n
+        )
+
+
+sumOf : Lazy (List Int) -> Int
+sumOf z =
+    List.sum (lazyValue z)
+
+
+useGlobal : String -> Task Never Int
+useGlobal name =
+    Task.succeed () |> Task.map (\_ -> Debug.log name (sumOf table))
+
+
+receiver : Mailbox (Lazy (List Int)) -> Task Never Int
+receiver box =
+    Concurrent.receive box |> Task.map (\z -> Debug.log "receiver" (sumOf z))
+
+
+showExit : Exit Never Int -> String
+showExit e =
+    case e of
+        Done n ->
+            String.fromInt n
+
+        Failed _ ->
+            "failed"
+
+        Killed ->
+            "killed"
+
+
+globals : Task Never String
+globals =
+    Concurrent.spawn (useGlobal "p1")
+        |> Task.andThen
+            (\p1 ->
+                Concurrent.spawn (useGlobal "p2")
+                    |> Task.andThen
+                        (\p2 ->
+                            Concurrent.await p1
+                                |> Task.andThen (\a -> Concurrent.await p2 |> Task.map (\b -> "global " ++ showExit a ++ " " ++ showExit b ++ " " ++ String.fromInt (sumOf table)))
+                        )
+            )
+
+
+-- an Int known at run time only (a cell of closed expressions would be a global, shared from the first spawn)
+later : Int -> Task Never Int
+later n =
+    Concurrent.spawn (Task.succeed n)
+        |> Task.andThen Concurrent.await
+        |> Task.map
+            (\e ->
+                case e of
+                    Done k ->
+                        k
+
+                    _ ->
+                        0
+            )
+
+
+sentMoved : Task Never String
+sentMoved =
+    later 10
+        |> Task.andThen
+            (\n ->
+                Concurrent.spawnWith receiver
+                    |> Task.andThen
+                        (\r ->
+                            Concurrent.send (Concurrent.address r) (cell "moved" n)
+                                |> Task.andThen (\_ -> Concurrent.await r)
+                        )
+            )
+        |> Task.map (\e -> "moved " ++ showExit e)
+
+
+sentKept : Task Never String
+sentKept =
+    later 20
+        |> Task.andThen
+            (\n ->
+                let
+                    z =
+                        cell "kept" n
+                in
+                Concurrent.spawnWith receiver
+                    |> Task.andThen
+                        (\r ->
+                            Concurrent.send (Concurrent.address r) z
+                                |> Task.andThen (\_ -> Concurrent.await r)
+                        )
+                    |> Task.map (\e -> "kept " ++ showExit e ++ ", the sender's " ++ String.fromInt (sumOf z))
+            )
+
+
+type Msg
+    = Got String
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Cmd.batch [ Task.perform Got globals, Task.perform Got sentMoved, Task.perform Got sentKept ] )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,208 @@
+module T5.Set exposing
+    ( Set, empty, singleton, insert, delete, member, notMember, null, size
+    , toList, toDescList, fromList, fromDistinctDescList, map, filter, partition, foldr, foldl
+    , union, unions, difference, intersection, disjoint, isSubsetOf, split, splitMember, merge
+    , lookupMin, findMin, lookupMax, findMax, minView
+    )
+
+-- Haskell's Data.Set (R12) over Elm's Set, from the user's port (`Extra.Type.Set`): Haskell's names and argument orders.
+
+import Set
+import T5.Crash
+
+
+type alias Set a =
+    Set.Set a
+
+
+empty : Set a
+empty =
+    Set.empty
+
+
+singleton : comparable -> Set comparable
+singleton value =
+    Set.singleton value
+
+
+insert : comparable -> Set comparable -> Set comparable
+insert value set =
+    Set.insert value set
+
+
+delete : comparable -> Set comparable -> Set comparable
+delete value set =
+    Set.remove value set
+
+
+member : comparable -> Set comparable -> Bool
+member value set =
+    Set.member value set
+
+
+notMember : comparable -> Set comparable -> Bool
+notMember value set =
+    not (Set.member value set)
+
+
+null : Set a -> Bool
+null set =
+    Set.isEmpty set
+
+
+size : Set a -> Int
+size set =
+    Set.size set
+
+
+toList : Set a -> List a
+toList set =
+    Set.toList set
+
+
+toDescList : Set a -> List a
+toDescList set =
+    Set.foldl (::) [] set
+
+
+fromList : List comparable -> Set comparable
+fromList list =
+    Set.fromList list
+
+
+fromDistinctDescList : List comparable -> Set comparable
+fromDistinctDescList list =
+    Set.fromList list
+
+
+map : (a -> comparable) -> Set a -> Set comparable
+map func set =
+    Set.foldl (\value new -> Set.insert (func value) new) Set.empty set
+
+
+filter : (comparable -> Bool) -> Set comparable -> Set comparable
+filter test set =
+    Set.filter test set
+
+
+partition : (comparable -> Bool) -> Set comparable -> ( Set comparable, Set comparable )
+partition test set =
+    Set.partition test set
+
+
+foldr : (a -> b -> b) -> b -> Set a -> b
+foldr step base set =
+    Set.foldr step base set
+
+
+{-| `step state value`
+-}
+foldl : (b -> a -> b) -> b -> Set a -> b
+foldl step base set =
+    Set.foldl (\value state -> step state value) base set
+
+
+{-| The smaller set is inserted into the larger one.
+-}
+union : Set comparable -> Set comparable -> Set comparable
+union first second =
+    if Set.size first <= Set.size second then
+        Set.foldl Set.insert second first
+
+    else
+        Set.foldl Set.insert first second
+
+
+unions : List (Set comparable) -> Set comparable
+unions sets =
+    case sets of
+        [] ->
+            Set.empty
+
+        first :: rest ->
+            List.foldl (\set all -> Set.foldl Set.insert all set) first rest
+
+
+difference : Set comparable -> Set comparable -> Set comparable
+difference first second =
+    if Set.size second <= Set.size first then
+        Set.foldl Set.remove first second
+
+    else
+        Set.filter (\value -> not (Set.member value second)) first
+
+
+intersection : Set comparable -> Set comparable -> Set comparable
+intersection first second =
+    if Set.size first <= Set.size second then
+        Set.filter (\value -> Set.member value second) first
+
+    else
+        Set.filter (\value -> Set.member value first) second
+
+
+disjoint : Set comparable -> Set comparable -> Bool
+disjoint first second =
+    not (List.any (\value -> Set.member value second) (Set.toList first))
+
+
+isSubsetOf : Set comparable -> Set comparable -> Bool
+isSubsetOf first second =
+    List.all (\value -> Set.member value second) (Set.toList first)
+
+
+split : comparable -> Set comparable -> ( Set comparable, Set comparable )
+split value set =
+    ( Set.filter (\x -> x < value) set, Set.filter (\x -> x > value) set )
+
+
+splitMember : comparable -> Set comparable -> ( Set comparable, Bool, Set comparable )
+splitMember value set =
+    ( Set.filter (\x -> x < value) set, Set.member value set, Set.filter (\x -> x > value) set )
+
+
+{-| Every element of the first set is less than those of the second.
+-}
+merge : Set comparable -> Set comparable -> Set comparable
+merge first second =
+    union first second
+
+
+lookupMin : Set a -> Maybe a
+lookupMin set =
+    Set.foldr (\value _ -> Just value) Nothing set
+
+
+findMin : Set a -> a
+findMin set =
+    case lookupMin set of
+        Just value ->
+            value
+
+        Nothing ->
+            T5.Crash.crash "Set.findMin" 0 "Set.findMin: empty set has no minimal element"
+
+
+lookupMax : Set a -> Maybe a
+lookupMax set =
+    Set.foldl (\value _ -> Just value) Nothing set
+
+
+findMax : Set a -> a
+findMax set =
+    case lookupMax set of
+        Just value ->
+            value
+
+        Nothing ->
+            T5.Crash.crash "Set.findMax" 0 "Set.findMax: empty set has no maximal element"
+
+
+minView : Set comparable -> Maybe ( comparable, Set comparable )
+minView set =
+    case lookupMin set of
+        Just value ->
+            Just ( value, Set.remove value set )
+
+        Nothing ->
+            Nothing

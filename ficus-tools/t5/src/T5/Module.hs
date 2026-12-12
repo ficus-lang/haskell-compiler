@@ -59,7 +59,7 @@ jointSubset lib ms = go (Map.fromList [ (nameOf cx, allDefined es) | (cx, es) <-
 translateModule :: Cx -> [Emitted] -> Request -> Output
 translateModule cx emitted rq = Output
   { ouName = ficusName
-  , ouText = unlines (concat [header, importLines, concat (zipWith declaration [0 :: Int ..] kept)])
+  , ouText = unlines (concat [header, importLines, concat (zipWith declaration [0 :: Int ..] kept), nothing])
   , ouIssues = Set.toAscList (Set.fromList (issuesOf emitted))
   , ouDecls = length emitted
   , ouDefined = Set.fromList (concatMap (definedNames . emTop) kept)
@@ -69,8 +69,24 @@ translateModule cx emitted rq = Output
     m = cxMod cx
     ficusName = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
 
-    (kept, dropped) | rqSubset rq = subset (rqAvailable rq) emitted
-                    | otherwise = (emitted, [])
+    (selected, dropped) | rqSubset rq = subset (rqAvailable rq) emitted
+                        | otherwise = (emitted, [])
+    kept = [ e { emTop = mapRefs unambiguous (emTop e) } | e <- selected ]
+
+    -- Haskell may import one function of a module under the alias of another module; Ficus imports whole modules, so that a
+    -- name that both have needs its module's full name
+    unambiguous r
+      | Just q <- refQual r, any (\h -> h /= refHome r && refName r `Set.member` namesOf h) (Map.findWithDefault [] q aliased) = r { refQual = Just (refHome r) }
+      -- a name that the source does not write takes the alias that the module is imported under for other names
+      | refQual r == Just (refHome r), q : _ <- [ q | (q, [h]) <- Map.toList aliased, h == refHome r, q /= h ] = r { refQual = Just q }
+      | otherwise = r
+    aliased = Map.map nub (Map.fromListWith (++) [ (q, [refHome r]) | e <- selected, r <- Set.toList (refsOf (emTop e)), Just q <- [refQual r] ])
+    namesOf h = Map.findWithDefault Set.empty h owned
+    owned = Map.fromList [ (h, Set.union (Set.map (topName (cxProj cx) h') names') (Set.fromList [ n | (m', n) <- Map.keys (prTypes (cxProj cx)) ++ Map.keys (prCons (cxProj cx)), m' == h' ]))
+                         | (h', h) <- Map.toList (cxModules cx), length (filter (h `elem`) (Map.elems aliased)) > 0, Just names' <- [Map.lookup h' (prTops (cxProj cx))] ]
+
+    -- Ficus does not accept a module without declarations (one that only exports other modules, for example)
+    nothing = if null kept then ["", "", "noDeclarations : ()", "noDeclarations =", "    ()"] else []
 
     names = Names
       { nmTops = Set.fromList [ n | e <- kept, TopFun n _ _ _ <- [emTop e] ]
@@ -126,7 +142,7 @@ translateModule cx emitted rq = Output
     (typeRefs, valueRefs) = (Set.fromList (concatMap (fst . collect . emTop) kept), Set.fromList (concatMap (snd . collect . emTop) kept))
     -- a constructor is exposed through its type
     constructorText r
-      | isConName (refName r) = case [ snd t | (t, ti) <- Map.toList (prTypes (cxProj cx)), Map.lookup (fst t) (cxModules cx) == Just (refHome r), c <- tiCons ti, ciName c == refName r, not (tiAlias ti) ] of
+      | isConName (refName r) = case [ typeName cx t | (t, ti) <- Map.toList (prTypes (cxProj cx)), Map.lookup (fst t) (cxModules cx) == Just (refHome r), c <- tiCons ti, ciName c == refName r, not (tiAlias ti) ] of
           t : _ -> t ++ "(..)"
           [] -> refName r
       | otherwise = refName r

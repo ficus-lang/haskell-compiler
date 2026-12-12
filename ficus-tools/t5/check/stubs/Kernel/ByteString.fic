@@ -7,6 +7,8 @@ import Word8 exposing (Word8)
 
 type ByteString
     = ByteStringStub
+    where
+        derive compare
 
 
 empty : ByteString

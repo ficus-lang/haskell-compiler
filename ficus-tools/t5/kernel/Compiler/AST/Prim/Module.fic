@@ -1,0 +1,559 @@
+module Compiler.AST.Prim.Module exposing
+    ( Name(..)
+    , size
+    , toChars
+    , toString
+    , toBuilder
+    , toFilePath
+    , toDashPath
+    , toPrefix
+    , fromAddr
+    , fromString
+    , ascii
+    , isKernel
+    , getKernel
+    , Name_LEXICAL
+    , toLexical
+    , fromLexical
+    , Prefix
+    , prefixToChars
+    , prefixToString
+    , prefixFromAddr
+    , Kernel
+    , kernelToString
+    , kernelToBuilder
+    , main_
+    , repl
+    , basics
+    , bitwise
+    , debug
+    , list
+    , array
+    , dict
+    , maybe
+    , result
+    , string
+    , char
+    , tuple
+    , platform
+    , platform_cmd
+    , platform_sub
+    , prefix_cmd
+    , prefix_sub
+    , kernel_debug
+    , kernel_debugger
+    , kernel_list
+    , kernel_utils
+    , kernel_platform
+    , kernel_vdom
+    , jsArray
+    , virtualDom
+    , json_decode
+    , json_encode
+    , webgl
+    , webgl_texture
+    , math_vector2
+    , math_vector3
+    , math_vector4
+    , math_matrix4
+    , eName
+    , dName
+    , ePrefix
+    , dPrefix
+    , eKernel
+    , dKernel
+    , jsonEncodeName
+    , jsonDecodeName
+    , Problem(..)
+    , chomper
+    )
+
+-- compiler/src/AST/Prim/Module.hs (kernel, by hand, from the translation of t5)
+
+import Compiler.Bytes.Chomp as Var
+import Compiler.Bytes.Cursor as P exposing (Pos)
+import Compiler.Bytes.Decode as D
+import Compiler.Bytes.Encode as E
+import Compiler.Json.Decode as JD
+import Compiler.Json.Encode as JE
+import Compiler.Parse.Primitives as P
+import Compiler.Reporting.Annotation as A
+import Compiler.String as S
+import Kernel.Builder
+import T5.FilePath
+import T5.IO
+import Word64
+
+
+-- NAME
+
+
+type Name
+    = Name S.String
+    where
+        compare : Name -> Name -> Order
+        compare (Name s1) (Name s2) =
+            S.compareFast s1 s2
+
+
+size : Name -> Int
+size (Name s) =
+    S.size s
+
+
+toChars : Name -> String
+toChars (Name s) =
+    S.toChars s
+
+
+toString : Name -> S.String
+toString (Name s) =
+    s
+
+
+toBuilder : Name -> Kernel.Builder.Builder
+toBuilder (Name s) =
+    S.toBuilder s
+
+
+toFilePath : Name -> String
+toFilePath name =
+    String.map
+        (\c ->
+             if c == '.' then
+                 T5.FilePath.pathSeparator
+
+             else
+                 c
+        )
+        (toChars name)
+
+
+toDashPath : Name -> String
+toDashPath name =
+    String.map
+        (\c ->
+             if c == '.' then
+                 '-'
+
+             else
+                 c
+        )
+        (toChars name)
+
+
+toPrefix : Name -> Prefix
+toPrefix (Name s) =
+    Prefix s
+
+
+fromAddr : Pos -> Pos -> T5.IO.IO Name
+fromAddr pos end =
+    T5.IO.map Name (S.fromAddr pos end)
+
+
+fromString : S.String -> Name
+fromString s =
+    Name s
+
+
+{-| `[ascii|...|]`: the translator writes it for the literals at this type.
+-}
+ascii : String -> Name
+ascii s =
+    Name (S.String s)
+
+
+-- KERNEL
+
+
+isKernel : Name -> Bool
+isKernel (Name s) =
+    S.startsWith kernel_prefix s
+
+
+kernel_prefix : S.String
+kernel_prefix =
+    S.String "Elm.Kernel."
+
+
+getKernel : Name -> Kernel
+getKernel (Name s) =
+    Kernel (S.dropBytes (S.size kernel_prefix) s)
+
+
+-- LEXICAL
+
+
+type Name_LEXICAL
+    = Name_LEXICAL S.String
+    where
+        compare : Name_LEXICAL -> Name_LEXICAL -> Order
+        compare (Name_LEXICAL s1) (Name_LEXICAL s2) =
+            S.compareLexical s1 s2
+
+
+toLexical : Name -> Name_LEXICAL
+toLexical (Name s) =
+    Name_LEXICAL s
+
+
+fromLexical : Name_LEXICAL -> Name
+fromLexical (Name_LEXICAL s) =
+    Name s
+
+
+-- PREFIX
+
+
+type Prefix
+    = Prefix S.String
+    where
+        compare : Prefix -> Prefix -> Order
+        compare (Prefix s1) (Prefix s2) =
+            S.compareFast s1 s2
+
+
+prefixToChars : Prefix -> String
+prefixToChars (Prefix s) =
+    S.toChars s
+
+
+prefixToString : Prefix -> S.String
+prefixToString (Prefix s) =
+    s
+
+
+prefixFromAddr : Pos -> Pos -> T5.IO.IO Prefix
+prefixFromAddr pos end =
+    T5.IO.map Prefix (S.fromAddr pos end)
+
+
+-- KERNEL
+
+
+type Kernel
+    = Kernel S.String
+
+
+kernelToString : Kernel -> S.String
+kernelToString (Kernel s) =
+    s
+
+
+kernelToBuilder : Kernel -> Kernel.Builder.Builder
+kernelToBuilder (Kernel s) =
+    S.toBuilder s
+
+
+-- DEFAULT MODULE NAMES
+
+
+main_ : Name
+main_ =
+    Name (S.String "Main")
+
+
+repl : Name
+repl =
+    Name (S.String "Elm_Repl")
+
+
+-- CORE MODULE NAMES
+
+
+basics : Name
+basics =
+    Name (S.String "Basics")
+
+
+bitwise : Name
+bitwise =
+    Name (S.String "Bitwise")
+
+
+debug : Name
+debug =
+    Name (S.String "Debug")
+
+
+list : Name
+list =
+    Name (S.String "List")
+
+
+array : Name
+array =
+    Name (S.String "Array")
+
+
+dict : Name
+dict =
+    Name (S.String "Dict")
+
+
+maybe : Name
+maybe =
+    Name (S.String "Maybe")
+
+
+result : Name
+result =
+    Name (S.String "Result")
+
+
+string : Name
+string =
+    Name (S.String "String")
+
+
+char : Name
+char =
+    Name (S.String "Char")
+
+
+tuple : Name
+tuple =
+    Name (S.String "Tuple")
+
+
+platform : Name
+platform =
+    Name (S.String "Platform")
+
+
+platform_cmd : Name
+platform_cmd =
+    Name (S.String "Platform.Cmd")
+
+
+platform_sub : Name
+platform_sub =
+    Name (S.String "Platform.Sub")
+
+
+prefix_cmd : Prefix
+prefix_cmd =
+    Prefix (S.String "Cmd")
+
+
+prefix_sub : Prefix
+prefix_sub =
+    Prefix (S.String "Sub")
+
+
+kernel_debug : Kernel
+kernel_debug =
+    Kernel (S.String "Debug")
+
+
+kernel_debugger : Kernel
+kernel_debugger =
+    Kernel (S.String "Debugger")
+
+
+kernel_list : Kernel
+kernel_list =
+    Kernel (S.String "List")
+
+
+kernel_utils : Kernel
+kernel_utils =
+    Kernel (S.String "Utils")
+
+
+kernel_platform : Kernel
+kernel_platform =
+    Kernel (S.String "Platform")
+
+
+kernel_vdom : Kernel
+kernel_vdom =
+    Kernel (S.String "VirtualDom")
+
+
+jsArray : Name
+jsArray =
+    Name (S.String "JsArray")
+
+
+virtualDom : Name
+virtualDom =
+    Name (S.String "VirtualDom")
+
+
+json_decode : Name
+json_decode =
+    Name (S.String "Json.Decode")
+
+
+json_encode : Name
+json_encode =
+    Name (S.String "Json.Encode")
+
+
+webgl : Name
+webgl =
+    Name (S.String "WebGL")
+
+
+webgl_texture : Name
+webgl_texture =
+    Name (S.String "WebGL.Texture")
+
+
+math_vector2 : Name
+math_vector2 =
+    Name (S.String "Math.Vector2")
+
+
+math_vector3 : Name
+math_vector3 =
+    Name (S.String "Math.Vector3")
+
+
+math_vector4 : Name
+math_vector4 =
+    Name (S.String "Math.Vector4")
+
+
+math_matrix4 : Name
+math_matrix4 =
+    Name (S.String "Math.Matrix4")
+
+
+-- BYTES ENCODE AND DECODE
+
+
+eName : Name -> Kernel.Builder.Builder
+eName (Name s) =
+    E.string8 s
+
+
+ePrefix : Prefix -> Kernel.Builder.Builder
+ePrefix (Prefix s) =
+    E.string8 s
+
+
+eKernel : Kernel -> Kernel.Builder.Builder
+eKernel (Kernel s) =
+    E.string8 s
+
+
+dName : D.Decoder Name
+dName =
+    D.map Name D.string8
+
+
+dPrefix : D.Decoder Prefix
+dPrefix =
+    D.map Prefix D.string8
+
+
+dKernel : D.Decoder Kernel
+dKernel =
+    D.map Kernel D.string8
+
+
+-- JSON
+
+
+jsonEncodeName : Name -> JE.Value
+jsonEncodeName (Name str) =
+    JE.string str
+
+
+jsonDecodeName : (A.Position -> x) -> JD.Decoder x Name
+jsonDecodeName toErr =
+    let
+        slide cur start end =
+            P.slide cur (Word64.fromInt (P.minus end start))
+
+        err cur =
+            toErr (A.Position cur)
+
+        parser =
+            P.Parser <| \_ r ->
+                chomper
+                    r.pos_
+                    r.end_
+                    (\p _ ->
+                         (if P.eqAddr r.pos_ p then
+                              P.eerr
+
+                          else
+                              P.cerr
+                         )
+                             (slide r.cursor_ r.pos_ p)
+                             err
+                    )
+                    (\p n ->
+                         P.cok
+                             n
+                             { pos_ = p
+                             , end_ = r.end_
+                             , indent_ = r.indent_
+                             , cursor_ = slide r.cursor_ r.pos_ p
+                             }
+                    )
+    in
+    JD.customString parser err
+
+
+-- CHOMPER
+
+
+type Problem
+    = NeedUpperAtStart
+    | NeedUpperAfterDot
+    | Over256
+    | Stuck
+
+
+chomper : Pos -> Pos -> (Pos -> Problem -> T5.IO.IO r) -> (Pos -> Name -> T5.IO.IO r) -> T5.IO.IO r
+chomper start end err ok =
+    let
+        done pos =
+            if P.minus end pos < 256 then
+                T5.IO.chain (S.fromAddr start pos) (ok pos << Name)
+
+            else
+                err pos Over256
+
+        first pos problem =
+            if P.ltAddr pos end then
+                let
+                    next =
+                        Var.chompUpper pos end (P.byteAt pos 0)
+                in
+                if P.eqAddr pos next then
+                    err pos problem
+
+                else
+                    inner next
+
+            else
+                err pos problem
+
+        inner pos =
+            if P.ltAddr pos end then
+                let
+                    w =
+                        P.byteAt pos 0
+
+                    subject =
+                        Var.chompInner pos end w
+                in
+                if P.ltAddr pos subject then
+                    inner subject
+
+                else if w == 46 then
+                    first (P.plus pos 1) NeedUpperAfterDot
+
+                else
+                    done pos
+
+            else
+                done pos
+    in
+    first start NeedUpperAtStart

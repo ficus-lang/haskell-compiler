@@ -1,6 +1,6 @@
-module T5.Maybe exposing (andMap, chain, foldl, forEach, map2, sequence, traverse)
+module T5.Maybe exposing (andMap, chain, foldl, forEach, map2, sequence, traverse, isJust, isNothing, toList, fromList, catMaybes, orElse)
 
--- Haskell's Applicative and Monad functions at Maybe (R9 to R11).
+-- Haskell's Applicative and Monad functions at Maybe (R9 to R11), and those of Data.Maybe.
 
 import T5.Monad
 
@@ -43,3 +43,58 @@ sequence list =
 foldl : (b -> a -> Maybe b) -> b -> List a -> Maybe b
 foldl func start list =
     T5.Monad.foldl Just chain func start list
+
+
+
+isJust : Maybe a -> Bool
+isJust value =
+    case value of
+        Just _ ->
+            True
+
+        Nothing ->
+            False
+
+
+isNothing : Maybe a -> Bool
+isNothing value =
+    case value of
+        Just _ ->
+            False
+
+        Nothing ->
+            True
+
+
+toList : Maybe a -> List a
+toList value =
+    case value of
+        Just a ->
+            [ a ]
+
+        Nothing ->
+            []
+
+
+{-| `listToMaybe`
+-}
+fromList : List a -> Maybe a
+fromList list =
+    List.head list
+
+
+catMaybes : List (Maybe a) -> List a
+catMaybes list =
+    List.filterMap identity list
+
+
+{-| `first <|> second`
+-}
+orElse : Maybe a -> Maybe a -> Maybe a
+orElse first second =
+    case first of
+        Just _ ->
+            first
+
+        Nothing ->
+            second

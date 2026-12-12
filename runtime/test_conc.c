@@ -495,11 +495,13 @@ int main(void) {
     ((fic_ref *)(lz + 1))[0] = thunk; ((int64_t *)(lz + 1))[1] = 0;
     g[1] = mknode(fic_dup(g[0]), lz, 2);                            /* a global holding g0 and the cell */
     fic_mt_stick(g, 2);
-    CHECK("S1: the Lazy cell is shared, not sticky, and its thunk stays local", lz->rc == (FIC_SHARED | 1u) && thunk->rc == 1);
+    /* T1c-2: what is below the cell is marked shared too (any domain may force it), not sticky */
+    CHECK("S1: the Lazy cell is shared, not sticky, and so is its thunk", lz->rc == (FIC_SHARED | 1u) && thunk->rc == (FIC_SHARED | 1u));
     g[2] = mknode(fic_dup(((fic_ref *)(g[0] + 1))[1]), fic_dup(&fic_nul0), 3);    /* a later global: an uncounted reference into g0 */
     fic_mt_stick(&g[2], 1);
     keep = fic_dup(((fic_ref *)(g[0] + 1))[1]);                      /* held and let go while sticky */
-    ((fic_ref *)(lz + 1))[0] = mknode(fic_dup(((fic_ref *)(g[0] + 1))[1]), fic_dup(&fic_nul0), 4);   /* the force: the value */
+    ((fic_ref *)(lz + 1))[0] = mknode(fic_dup(((fic_ref *)(g[0] + 1))[1]), fic_dup(&fic_nul0), 4);   /* the force: the value, */
+    fic_mt_share(((fic_ref *)(lz + 1))[0]);                          /* marked shared as the CAS force does (fic_mt_lazy.h) */
     lz->nptr = 1; fic_drop(thunk);                                   /* ... and the thunk dies, giving up a sticky node */
     fic_drop(keep);
     fic_mt_unstick(g, 3);

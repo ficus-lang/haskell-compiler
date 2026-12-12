@@ -209,7 +209,7 @@ genCase info ends finish scrut branches =
       emit (classType (mRep scrut) ++ " " ++ s ++ " = " ++ v ++ ";")
       emit ("(void)" ++ s ++ ";")
       case CaseSwitch.plan (mRep scrut) (map fst branches) of
-        Just p -> modify' (\g -> g { gSwitch = True }) >> CaseSwitch.emitSwitch emit indented (mRep scrut) s p (arm s)
+        Just p -> modify' (\g -> g { gSwitch = True }) >> CaseSwitch.emitSwitch emit indented indented (mRep scrut) s p (arm s)
         Nothing -> go s branches
   where
     -- CASE-sw: the conditions and the bindings and body of branch i; `dropTop` leaves out its top-level tag test
@@ -318,6 +318,7 @@ vectorCall info cls op key args =
           at v i = "FIC_VECTOR_AT(" ++ v ++ ", " ++ ty ++ ", " ++ i ++ ")"
       desc <- vecDesc info c
       rcMode <- gets gRc
+      mtOn <- gets gMt
       w <- gets gSite
       let wh = "\"" ++ fst (cString w) ++ "\""
           -- the vector of an update in a variable of its own (the result of the update)
@@ -328,7 +329,7 @@ vectorCall info cls op key args =
           readTo g x = emit (classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";")
           -- RANGE-3: in a fast loop -DFIC_CHECK tests the index of a write too (a read's is tested by FIC_VECTOR_GET)
           checkedIndex t i = do { fast <- gets gFast; when fast (emit ("(void)FIC_VECTOR_GET(" ++ t ++ ", " ++ ty ++ ", " ++ i ++ ");")) }
-          unique check t = case check of { CheckCount -> MtMode.rcIsOne t ++ " && "; KnownUnique -> "" }
+          unique check t = case check of { CheckCount -> MtMode.rcIsOne mtOn t ++ " && "; KnownUnique -> "" }
           subject check t = case check of { CheckCount -> t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
       case (op, args) of
         ("withCapacity", [n]) ->
@@ -349,7 +350,7 @@ vectorCall info cls op key args =
               g <- fresh "vg"
               readTo g ("FIC_VECTOR_GET(" ++ v' ++ ", " ++ ty ++ ", " ++ i' ++ ")")
               when (rcMode && vecHasRefs c) $
-                do  emit ("if (" ++ MtMode.rcIsOne v' ++ ") { " ++ concat [ p ++ " = fic_nil(); " | p <- refPaths c (at v' i') ] ++ "}")
+                do  emit ("if (" ++ MtMode.rcIsOne mtOn v' ++ ") { " ++ concat [ p ++ " = fic_nil(); " | p <- refPaths c (at v' i') ] ++ "}")
                     emit ("else { " ++ concat [ "fic_dup(" ++ p ++ "); " | p <- refPaths c g ] ++ "}")
               adapt c cls g
         ("set", [i, x, v]) ->
@@ -383,7 +384,7 @@ vectorCall info cls op key args =
                 then
                   do  uq <- gets gUniq
                       let check = updateCheck (iUnique info) uq v
-                          uniq = case check of { CheckCount -> MtMode.rcIsOne t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
+                          uniq = case check of { CheckCount -> MtMode.rcIsOne mtOn t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
                           write =
                             if vecHasRefs c
                               then ty ++ " old_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ val ++ "; "
@@ -408,7 +409,7 @@ vectorCall info cls op key args =
                 then
                   do  uq <- gets gUniq
                       let check = updateCheck (iUnique info) uq v
-                          uniq = case check of { CheckCount -> MtMode.rcIsOne t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
+                          uniq = case check of { CheckCount -> MtMode.rcIsOne mtOn t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
                           body = ty ++ " sw_" ++ t ++ " = " ++ at t i' ++ "; " ++ at t i' ++ " = " ++ at t j' ++ "; " ++ at t j' ++ " = sw_" ++ t ++ "; FIC_STAT(fic_n_inplace++); }"
                       case check of
                         KnownUnique -> emit ("{ (void)" ++ uniq ++ "; " ++ body)       -- HOIST-1: no test
@@ -879,7 +880,8 @@ kernelCall info cls name key args =
         Left why -> failWith why
         Right sg ->
           do  vals <- atoms info args
-              let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText) sym sg     -- FFI-e2
+              mtOn <- gets gMt
+              let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText mtOn) sym sg     -- FFI-e2
               modify' (\g -> g { gProtos = if taskHelper `elem` gProtos g then gProtos g else taskHelper : gProtos g })
               return ((if ExternAsync.isAsyncSym sym then ExternAsync.callText else ExternTask.callText) sym sg vals)
     -- FFI-a1: a pure extern: the C symbol with the mapped arguments (Ficus.Mono.Extern); its prototype goes with the helpers

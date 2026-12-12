@@ -1,0 +1,688 @@
+module T5.Map exposing
+    ( Map, empty, singleton, insert, insertWith, insertWithKey, delete, adjust, alter
+    , lookup, index, require, findWithDefault, member, notMember, null, size, lookupMin, findMin, lookupMax, findMax, minViewWithKey
+    , keys, keysSet, elems, toList, toDescList, fromList, fromListWith, fromListWithKey, fromDistinctDescList, fromSet
+    , map, mapWithKey, mapKeys, mapMaybe, mapMaybeWithKey, mapEither, mapAccum, filter, filterWithKey, partition, partitionWithKey
+    , foldr, foldrWithKey, foldl, foldlWithKey
+    , union, unionWith, unionWithKey, unions, unionsWith, difference, withoutKeys, restrictKeys
+    , intersection, intersectionWith, intersectionWithKey, isSubmapOfBy, splitLookup
+    , merge, mapMissing, mapMaybeMissing, dropMissing, preserveMissing, zipWithMatched, zipWithMaybeMatched
+    , mergeSteps, okMissing, okMatched, traverseMissing, zipWithAMatched, fromMaybes
+    , all, any, and, or, exists, lookup_, inserts, toListWith, toListWithMaybe, fromKeys, fromValues, mapKeysMonotonicWith
+    , intersectionSize, uniqueKeys, invert, invertWith
+    )
+
+-- Haskell's Data.Map (R12) over Dict, from the user's port (`Extra.Type.Map`): Haskell's names and argument orders. A key is
+-- any type with a `compare`. The last group is Data.Map.Utils, which works on Haskell's tree nodes and so is not translated.
+--
+-- The results and their order are Haskell's. Not the same is the cost of `size`, `lookupMin` and `minViewWithKey` (linear), and
+-- that a key which is equal to the one in the map does not replace it (the derived `compare` makes them the same value).
+
+import Dict exposing (Dict)
+import Set
+import T5.Crash
+
+
+type alias Map k a =
+    Dict k a
+
+
+empty : Map k a
+empty =
+    Dict.empty
+
+
+singleton : comparable -> a -> Map comparable a
+singleton key value =
+    Dict.singleton key value
+
+
+insert : comparable -> a -> Map comparable a -> Map comparable a
+insert key value dict =
+    Dict.insert key value dict
+
+
+{-| `func new old`
+-}
+insertWith : (a -> a -> a) -> comparable -> a -> Map comparable a -> Map comparable a
+insertWith func key new dict =
+    case Dict.get key dict of
+        Just old ->
+            Dict.insert key (func new old) dict
+
+        Nothing ->
+            Dict.insert key new dict
+
+
+insertWithKey : (comparable -> a -> a -> a) -> comparable -> a -> Map comparable a -> Map comparable a
+insertWithKey func key new dict =
+    insertWith (func key) key new dict
+
+
+delete : comparable -> Map comparable a -> Map comparable a
+delete key dict =
+    Dict.remove key dict
+
+
+adjust : (a -> a) -> comparable -> Map comparable a -> Map comparable a
+adjust func key dict =
+    case Dict.get key dict of
+        Just value ->
+            Dict.insert key (func value) dict
+
+        Nothing ->
+            dict
+
+
+alter : (Maybe a -> Maybe a) -> comparable -> Map comparable a -> Map comparable a
+alter func key dict =
+    Dict.update key func dict
+
+
+
+-- QUERY
+
+
+lookup : comparable -> Map comparable a -> Maybe a
+lookup key dict =
+    Dict.get key dict
+
+
+{-| `dict ! key`
+-}
+index : Map comparable a -> comparable -> a
+index dict key =
+    case Dict.get key dict of
+        Just value ->
+            value
+
+        Nothing ->
+            T5.Crash.crash "Map.!" 0 "Map.!: given key is not an element in the map"
+
+
+require : String -> Int -> comparable -> Map comparable a -> (comparable -> String) -> a
+require name line key dict keyToChars =
+    case Dict.get key dict of
+        Just value ->
+            value
+
+        Nothing ->
+            T5.Crash.crash name line ("unable to find \"" ++ keyToChars key ++ "\"")
+
+
+findWithDefault : a -> comparable -> Map comparable a -> a
+findWithDefault default key dict =
+    case Dict.get key dict of
+        Just value ->
+            value
+
+        Nothing ->
+            default
+
+
+member : comparable -> Map comparable a -> Bool
+member key dict =
+    Dict.member key dict
+
+
+notMember : comparable -> Map comparable a -> Bool
+notMember key dict =
+    not (Dict.member key dict)
+
+
+null : Map k a -> Bool
+null dict =
+    Dict.isEmpty dict
+
+
+size : Map k a -> Int
+size dict =
+    Dict.size dict
+
+
+lookupMin : Map k a -> Maybe ( k, a )
+lookupMin dict =
+    Dict.foldr (\key value _ -> Just ( key, value )) Nothing dict
+
+
+findMin : Map k a -> ( k, a )
+findMin dict =
+    case lookupMin dict of
+        Just first ->
+            first
+
+        Nothing ->
+            T5.Crash.crash "Map.findMin" 0 "Map.findMin: empty map has no minimal element"
+
+
+lookupMax : Map k a -> Maybe ( k, a )
+lookupMax dict =
+    Dict.foldl (\key value _ -> Just ( key, value )) Nothing dict
+
+
+findMax : Map k a -> ( k, a )
+findMax dict =
+    case lookupMax dict of
+        Just last ->
+            last
+
+        Nothing ->
+            T5.Crash.crash "Map.findMax" 0 "Map.findMax: empty map has no maximal element"
+
+
+minViewWithKey : Map comparable a -> Maybe ( ( comparable, a ), Map comparable a )
+minViewWithKey dict =
+    case lookupMin dict of
+        Just ( key, value ) ->
+            Just ( ( key, value ), Dict.remove key dict )
+
+        Nothing ->
+            Nothing
+
+
+
+-- LISTS
+
+
+keys : Map k a -> List k
+keys dict =
+    Dict.keys dict
+
+
+keysSet : Map comparable a -> Set.Set comparable
+keysSet dict =
+    Dict.foldl (\key _ set -> Set.insert key set) Set.empty dict
+
+
+elems : Map k a -> List a
+elems dict =
+    Dict.values dict
+
+
+toList : Map k a -> List ( k, a )
+toList dict =
+    Dict.toList dict
+
+
+toDescList : Map k a -> List ( k, a )
+toDescList dict =
+    Dict.foldl (\key value list -> ( key, value ) :: list) [] dict
+
+
+{-| The last of equal keys wins.
+-}
+fromList : List ( comparable, a ) -> Map comparable a
+fromList list =
+    Dict.fromList list
+
+
+{-| `func new old`: the later element of the list is `new`.
+-}
+fromListWith : (a -> a -> a) -> List ( comparable, a ) -> Map comparable a
+fromListWith func list =
+    List.foldl (\( key, value ) dict -> insertWith func key value dict) Dict.empty list
+
+
+fromListWithKey : (comparable -> a -> a -> a) -> List ( comparable, a ) -> Map comparable a
+fromListWithKey func list =
+    List.foldl (\( key, value ) dict -> insertWith (func key) key value dict) Dict.empty list
+
+
+fromDistinctDescList : List ( comparable, a ) -> Map comparable a
+fromDistinctDescList list =
+    Dict.fromList list
+
+
+fromSet : (comparable -> a) -> Set.Set comparable -> Map comparable a
+fromSet func set =
+    Set.foldl (\key dict -> Dict.insert key (func key) dict) Dict.empty set
+
+
+
+-- TRANSFORM
+
+
+map : (a -> b) -> Map k a -> Map k b
+map func dict =
+    Dict.map (\_ value -> func value) dict
+
+
+mapWithKey : (k -> a -> b) -> Map k a -> Map k b
+mapWithKey func dict =
+    Dict.map func dict
+
+
+{-| The value of the greatest original key wins.
+-}
+mapKeys : (k -> comparable) -> Map k a -> Map comparable a
+mapKeys func dict =
+    Dict.foldl (\key value new -> Dict.insert (func key) value new) Dict.empty dict
+
+
+mapMaybe : (a -> Maybe b) -> Map comparable a -> Map comparable b
+mapMaybe func dict =
+    mapMaybeWithKey (\_ value -> func value) dict
+
+
+mapMaybeWithKey : (comparable -> a -> Maybe b) -> Map comparable a -> Map comparable b
+mapMaybeWithKey func dict =
+    Dict.foldl
+        (\key value new ->
+            case func key value of
+                Just b ->
+                    Dict.insert key b new
+
+                Nothing ->
+                    new
+        )
+        Dict.empty
+        dict
+
+
+{-| `Left` is `Err`.
+-}
+mapEither : (a -> Result b c) -> Map comparable a -> ( Map comparable b, Map comparable c )
+mapEither func dict =
+    Dict.foldl
+        (\key value ( lefts, rights ) ->
+            case func value of
+                Err b ->
+                    ( Dict.insert key b lefts, rights )
+
+                Ok c ->
+                    ( lefts, Dict.insert key c rights )
+        )
+        ( Dict.empty, Dict.empty )
+        dict
+
+
+mapAccum : (s -> a -> ( s, b )) -> s -> Map comparable a -> ( s, Map comparable b )
+mapAccum func start dict =
+    Dict.foldl
+        (\key value ( state, new ) ->
+            let
+                ( next, b ) =
+                    func state value
+            in
+            ( next, Dict.insert key b new )
+        )
+        ( start, Dict.empty )
+        dict
+
+
+filter : (a -> Bool) -> Map comparable a -> Map comparable a
+filter test dict =
+    Dict.filter (\_ value -> test value) dict
+
+
+filterWithKey : (comparable -> a -> Bool) -> Map comparable a -> Map comparable a
+filterWithKey test dict =
+    Dict.filter test dict
+
+
+partition : (a -> Bool) -> Map comparable a -> ( Map comparable a, Map comparable a )
+partition test dict =
+    Dict.partition (\_ value -> test value) dict
+
+
+partitionWithKey : (comparable -> a -> Bool) -> Map comparable a -> ( Map comparable a, Map comparable a )
+partitionWithKey test dict =
+    Dict.partition test dict
+
+
+
+-- FOLDS
+
+
+{-| From the greatest key down: `step v1 (step v2 (.. base))`.
+-}
+foldr : (a -> b -> b) -> b -> Map k a -> b
+foldr step base dict =
+    Dict.foldr (\_ value state -> step value state) base dict
+
+
+foldrWithKey : (k -> a -> b -> b) -> b -> Map k a -> b
+foldrWithKey step base dict =
+    Dict.foldr step base dict
+
+
+{-| `step state value`
+-}
+foldl : (b -> a -> b) -> b -> Map k a -> b
+foldl step base dict =
+    Dict.foldl (\_ value state -> step state value) base dict
+
+
+foldlWithKey : (b -> k -> a -> b) -> b -> Map k a -> b
+foldlWithKey step base dict =
+    Dict.foldl (\key value state -> step state key value) base dict
+
+
+
+-- COMBINE
+
+
+{-| The first map wins. The smaller map is inserted into the larger one.
+-}
+union : Map comparable a -> Map comparable a -> Map comparable a
+union first second =
+    if Dict.size first <= Dict.size second then
+        Dict.union first second
+
+    else
+        Dict.foldl insertNew first second
+
+
+insertNew : comparable -> a -> Map comparable a -> Map comparable a
+insertNew key value dict =
+    if Dict.member key dict then
+        dict
+
+    else
+        Dict.insert key value dict
+
+
+unionWith : (a -> a -> a) -> Map comparable a -> Map comparable a -> Map comparable a
+unionWith func first second =
+    if Dict.size first <= Dict.size second then
+        Dict.foldl (\key value dict -> insertWith func key value dict) second first
+
+    else
+        Dict.foldl (\key value dict -> insertWith (\new old -> func old new) key value dict) first second
+
+
+unionWithKey : (comparable -> a -> a -> a) -> Map comparable a -> Map comparable a -> Map comparable a
+unionWithKey func first second =
+    Dict.foldl (\key value dict -> insertWith (func key) key value dict) second first
+
+
+{-| The first map that has a key wins.
+-}
+unions : List (Map comparable a) -> Map comparable a
+unions dicts =
+    case dicts of
+        [] ->
+            Dict.empty
+
+        first :: rest ->
+            List.foldl (\dict all_ -> Dict.foldl insertNew all_ dict) first rest
+
+
+unionsWith : (a -> a -> a) -> List (Map comparable a) -> Map comparable a
+unionsWith func dicts =
+    List.foldl (\dict all_ -> unionWith func all_ dict) Dict.empty dicts
+
+
+difference : Map comparable a -> Map comparable b -> Map comparable a
+difference first second =
+    if Dict.size second <= Dict.size first then
+        Dict.diff first second
+
+    else
+        Dict.filter (\key _ -> not (Dict.member key second)) first
+
+
+withoutKeys : Map comparable a -> Set.Set comparable -> Map comparable a
+withoutKeys dict set =
+    if Set.size set <= Dict.size dict then
+        Set.foldl Dict.remove dict set
+
+    else
+        Dict.filter (\key _ -> not (Set.member key set)) dict
+
+
+restrictKeys : Map comparable a -> Set.Set comparable -> Map comparable a
+restrictKeys dict set =
+    Dict.filter (\key _ -> Set.member key set) dict
+
+
+{-| The values of the first map.
+-}
+intersection : Map comparable a -> Map comparable b -> Map comparable a
+intersection first second =
+    intersectionWithKey (\_ a _ -> a) first second
+
+
+intersectionWith : (a -> b -> c) -> Map comparable a -> Map comparable b -> Map comparable c
+intersectionWith func first second =
+    intersectionWithKey (\_ a b -> func a b) first second
+
+
+intersectionWithKey : (comparable -> a -> b -> c) -> Map comparable a -> Map comparable b -> Map comparable c
+intersectionWithKey func first second =
+    if Dict.size first <= Dict.size second then
+        mapMaybeWithKey (\key a -> Maybe.map (func key a) (Dict.get key second)) first
+
+    else
+        mapMaybeWithKey (\key b -> Maybe.map (\a -> func key a b) (Dict.get key first)) second
+
+
+{-| Every key of the first map is in the second one, and `test` holds for the two values.
+-}
+isSubmapOfBy : (a -> b -> Bool) -> Map comparable a -> Map comparable b -> Bool
+isSubmapOfBy test first second =
+    List.all
+        (\( key, a ) ->
+            case Dict.get key second of
+                Just b ->
+                    test a b
+
+                Nothing ->
+                    False
+        )
+        (Dict.toList first)
+
+
+splitLookup : comparable -> Map comparable a -> ( Map comparable a, Maybe a, Map comparable a )
+splitLookup key dict =
+    ( Dict.filter (\k _ -> k < key) dict, Dict.get key dict, Dict.filter (\k _ -> k > key) dict )
+
+
+
+-- MERGE
+-- A tactic is a function: `mapMissing`, `zipWithMatched` and so on say what becomes of a key, as a Maybe.
+
+
+merge : (comparable -> a -> Maybe c) -> (comparable -> b -> Maybe c) -> (comparable -> a -> b -> Maybe c) -> Map comparable a -> Map comparable b -> Map comparable c
+merge onLeft onRight onBoth first second =
+    fromMaybes (mergeSteps onLeft onRight onBoth first second)
+
+
+mapMissing : (k -> a -> c) -> k -> a -> Maybe c
+mapMissing func key value =
+    Just (func key value)
+
+
+mapMaybeMissing : (k -> a -> Maybe c) -> k -> a -> Maybe c
+mapMaybeMissing func key value =
+    func key value
+
+
+dropMissing : k -> a -> Maybe c
+dropMissing _ _ =
+    Nothing
+
+
+preserveMissing : k -> a -> Maybe a
+preserveMissing _ value =
+    Just value
+
+
+zipWithMatched : (k -> a -> b -> c) -> k -> a -> b -> Maybe c
+zipWithMatched func key a b =
+    Just (func key a b)
+
+
+zipWithMaybeMatched : (k -> a -> b -> Maybe c) -> k -> a -> b -> Maybe c
+zipWithMaybeMatched func key a b =
+    func key a b
+
+
+{-| The steps of `merge` and `mergeA`, by key.
+-}
+mergeSteps : (comparable -> a -> step) -> (comparable -> b -> step) -> (comparable -> a -> b -> step) -> Map comparable a -> Map comparable b -> List ( comparable, step )
+mergeSteps onLeft onRight onBoth first second =
+    List.reverse
+        (Dict.merge
+            (\key a steps -> ( key, onLeft key a ) :: steps)
+            (\key a b steps -> ( key, onBoth key a b ) :: steps)
+            (\key b steps -> ( key, onRight key b ) :: steps)
+            first
+            second
+            []
+        )
+
+
+{-| A tactic without effects among the tactics of `mergeA`.
+-}
+okMissing : (Maybe c -> m) -> (k -> a -> Maybe c) -> k -> a -> m
+okMissing ok tactic key value =
+    ok (tactic key value)
+
+
+okMatched : (Maybe c -> m) -> (k -> a -> b -> Maybe c) -> k -> a -> b -> m
+okMatched ok tactic key a b =
+    ok (tactic key a b)
+
+
+traverseMissing : ((c -> Maybe c) -> mC -> mMaybe) -> (k -> a -> mC) -> k -> a -> mMaybe
+traverseMissing map_ func key value =
+    map_ Just (func key value)
+
+
+zipWithAMatched : ((c -> Maybe c) -> mC -> mMaybe) -> (k -> a -> b -> mC) -> k -> a -> b -> mMaybe
+zipWithAMatched map_ func key a b =
+    map_ Just (func key a b)
+
+
+fromMaybes : List ( comparable, Maybe a ) -> Map comparable a
+fromMaybes list =
+    List.foldl
+        (\( key, value ) dict ->
+            case value of
+                Just a ->
+                    Dict.insert key a dict
+
+                Nothing ->
+                    dict
+        )
+        Dict.empty
+        list
+
+
+
+-- DATA.MAP.UTILS
+
+
+all : (a -> Bool) -> Map k a -> Bool
+all test dict =
+    List.all test (Dict.values dict)
+
+
+any : (a -> Bool) -> Map k a -> Bool
+any test dict =
+    List.any test (Dict.values dict)
+
+
+and : Map k Bool -> Bool
+and dict =
+    all identity dict
+
+
+or : Map k Bool -> Bool
+or dict =
+    any identity dict
+
+
+exists : comparable -> a -> Map comparable a -> Bool
+exists key value dict =
+    case Dict.get key dict of
+        Just v ->
+            value == v
+
+        Nothing ->
+            False
+
+
+lookup_ : comparable -> Map comparable a -> r -> (a -> r) -> r
+lookup_ key dict err ok =
+    case Dict.get key dict of
+        Just value ->
+            ok value
+
+        Nothing ->
+            err
+
+
+inserts : (a -> v) -> (a -> v -> v) -> comparable -> a -> Map comparable v -> Map comparable v
+inserts one cons key value dict =
+    case Dict.get key dict of
+        Just v ->
+            Dict.insert key (cons value v) dict
+
+        Nothing ->
+            Dict.insert key (one value) dict
+
+
+toListWith : (k -> v -> a) -> Map k v -> List a
+toListWith func dict =
+    Dict.foldr (\key value list -> func key value :: list) [] dict
+
+
+toListWithMaybe : (k -> v -> Maybe a) -> Map k v -> List a
+toListWithMaybe func dict =
+    Dict.foldr
+        (\key value list ->
+            case func key value of
+                Just a ->
+                    a :: list
+
+                Nothing ->
+                    list
+        )
+        []
+        dict
+
+
+fromKeys : (comparable -> v) -> List comparable -> Map comparable v
+fromKeys toValue list =
+    List.foldl (\key dict -> Dict.insert key (toValue key) dict) Dict.empty list
+
+
+fromValues : (v -> comparable) -> List v -> Map comparable v
+fromValues toKey list =
+    List.foldl (\value dict -> Dict.insert (toKey value) value dict) Dict.empty list
+
+
+mapKeysMonotonicWith : (k -> a -> comparable) -> Map k a -> Map comparable a
+mapKeysMonotonicWith func dict =
+    Dict.foldl (\key value new -> Dict.insert (func key value) value new) Dict.empty dict
+
+
+intersectionSize : Map comparable a -> Map comparable b -> Int
+intersectionSize first second =
+    Dict.foldl
+        (\key _ n ->
+            if Dict.member key second then
+                n + 1
+
+            else
+                n
+        )
+        0
+        first
+
+
+uniqueKeys : Set.Set comparable -> Map comparable v -> Set.Set comparable
+uniqueKeys set dict =
+    Set.filter (\key -> not (Dict.member key dict)) set
+
+
+invert : Map a comparable -> Map comparable a
+invert dict =
+    invertWith identity identity dict
+
+
+invertWith : (a -> a_) -> (b -> comparable) -> Map a b -> Map comparable a_
+invertWith goA goB dict =
+    Dict.foldl (\a b new -> Dict.insert (goB b) (goA a) new) Dict.empty dict
