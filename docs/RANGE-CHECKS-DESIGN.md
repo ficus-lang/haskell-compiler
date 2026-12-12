@@ -1,4 +1,4 @@
-# RANGE-2: bounds checked once in a loop over a range (design; not built, waits for the planner)
+# RANGE-2: bounds checked once in a loop over a range (the design; built by RANGE-3, see "As built" at the end)
 
 **Measured** (12 Dec, `ficus-tools/range_checks_bench.py`, 10,000 elements in cache, `-O2`, GCC 16 / Clang 17, user cycles per element, best of
 5, load 3 to 7). "checked": today's C. "guarded": the form below, made by patching the C. In `set` the write has a second test.
@@ -40,3 +40,45 @@ nodes (longer bodies gain little), never a loop that K4 has already copied; swit
 
 **Not covered:** `x // 2`, an index from another vector, hand-written tail loops, nested loops with a product as index (`y * w + x`:
 possible later, as an offset fixed in the inner loop). **Estimate:** 1.5 to 2 sessions. **Question:** build it, with literal steps only?
+
+# RANGE-3: as built
+
+**Modules.** `Ficus.Mono.RangeGuard` (after Hoist, counted builds only) changes no clone: it writes a claim per loop (`RangeClaim`, `mpGuards`).
+`Ficus.Mono.RangeGuardCheck` proves each claim from the loop's body alone and defines F (`fastBody`: a proved test is replaced by its true
+branch, `set`/`swap` by `unsafeSet`/`unsafeSwap`). `Ficus.Mono.CGen.RangeGuard` writes the condition. `RcCheck.rcCheck` runs the
+checker and then checks the counts and Hoist's claims again with each F in the place of its loop. The pass asks the checker before it keeps a
+claim, so what cannot be proved is refused, never an error for the user. F is a second static C function, `f12_name_rg`; the loop
+starts with `if (condition) return f12_name_rg(same arguments);`.
+
+**The five points**
+
+1. *Offsets.* A claimed offset c is at most 2^31 either way; a greater one is refused. The condition compares x with `-c` (a literal) and
+   `len - c`. A length is the size of memory in use, far below 2^62, so neither wraps. The loop's own `x + c` cannot wrap for an x that has
+   passed. `top - 1 - x` is computed only after `low <= x && x < top`, `k - 1` only after `k > 0`.
+2. *Counting down.* The step must be in `-(2^63 - 1) .. 2^63 - 1` and not 0, so its negation exists. The count test is `k - 1 <= (x - low) / -step`.
+3. *Sized index types.* The condition's x is the type's `toInt` of the state's element, as in the body. A loop index of an unsigned type
+   must also be `>= 0` (this keeps a Word64 of 2^63 and above out). For types below 64 bits the last element must also be inside the type
+   (`k - 1 <= (max - x) / step`), so the type's own addition does not wrap.
+4. *Yielding.* The generated C has no reduction counter and no yield or kill point inside a loop, with or without this pass: the
+   scheduler counts its own steps (runtime/), and a fused loop runs inside one. So F has nothing to count. If such points are added to the C
+   generator's loops, F gets them too, as it is made by the same function from the same body. A stop between two turns is harmless: F's
+   state is the original's (k, x, whole), and the proof holds at the head of each turn.
+5. *Counts.* F keeps every dup, drop, `fic_vector_own` and unique test. `unsafeSet` is `set` without the range test: same unique test, same
+   slow path. The tests compare the totals (allocations, dups, drops, updates in place, copies) of the program with and without the pass.
+
+**Names.** Claims are by name. A name may be bound more than once only by `let`s of the same expression (what `Iter.filter` makes);
+other repeated names are never looked through.
+
+**Refused** (counters `range-guard-refused-..` of `FICUS_KNOWN_STATS`, the loop then runs as before): `step` (not a literal, callers with
+different literals, 0, no negation), `offset` (above 2^31), `vector` (no tested vector keeps its length: `push`, `slice`, `append`, an unknown
+call), `inner-loop` (has a loop inside), `size` (F above 80 nodes), `copied` (K4 has copied the loop), `names`, `dispatch` and `hoist` (the claims of
+Hoist do not fit), `check` (the checker says no; not seen). When one vector is refused and another is not, only the tests of the second go.
+**Not counted, no test in the loop:** a `get` or `update` that the compiler left as a call (`Vector.get i v == Nothing`,
+`update` of strings with a function that captures): its test is in the other function.
+
+**Switches.** `FICUS_NO_RANGEGUARD=1`: the C is that of elmficRANGE2, byte for byte. `-DFIC_CHECK`: F's reads and writes test their index and abort.
+`FICUS_RC_MUTATE=gN`: the N-th wrong claim or changed body, which the checker must reject.
+
+**Tests.** `ficus-tests/rangeguard` (gate step `rangeguard`).
+
+@@BENCH@@

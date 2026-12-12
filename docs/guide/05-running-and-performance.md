@@ -212,7 +212,9 @@ zero step: []
 `..` binds looser than `+` and `-` and tighter than `|>`, so neither form needs parentheses there. Write a space before a negative step
 (`10 .. -3 .. 1`: `..-` would be read as one operator). Four parts are an error, and so is a range directly in a list, `[a .. b]`.
 At `Int` and the sized integers both forms are counted loops: the number of elements is computed once, the end is never passed (no
-wrap at `Word8.maxValue`), and the step is only added. A `Float` range computes element `i` as `a + i * step`, so rounding errors do
+wrap at `Word8.maxValue`), and the step is only added. A loop over such a range that reads or sets a vector at the element, or at the
+element plus a literal, tests the bounds once before it starts, when the step is a literal and the vector keeps its length (`get`,
+`set`, `update`, `swap`; not `push`); if an index would be outside, it runs with a test per access. A `Float` range computes element `i` as `a + i * step`, so rounding errors do
 not add up.
 
 An `LList` is a `Lazy` list, `Cons a (Lazy (LList a))`: `LList.fromIter it` runs the steps only as far as the list is read, each

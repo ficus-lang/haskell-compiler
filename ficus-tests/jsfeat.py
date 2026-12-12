@@ -32,7 +32,7 @@ DERIVE = "JavaScript refuses `derive` lines (derived attached functions not impl
 KNOWN_LINES = {"iter/Numeric": (b"Int64 at maxValue:", b"Int64 by 2 to maxValue:", b"Int64 down to minValue:"),
                "iterfuse/RangeEdges": (b"Int top:", b"Int bottom:", b"Int whole take 3:", b"Int above maxInt take 2:"),
                "iterfuse/StepEdges": (b"Int end ",),
-               "rangeguard/G1Edges": (b"most:", b"least:"), "rangeguard/G3BigSteps": (b"up:", b"down:", b"least:", b"far:", b"near:", b"tooFar:", b"minus:"),
+               "rangeguard/G1Edges": (b"most:", b"least:", b"find:"), "rangeguard/G3BigSteps": (b"up:", b"down:", b"least:", b"far:", b"near:", b"tooFar:", b"minus:"),
                "rangeguard/G7Sized": (b"Int64:",)}
 KNOWN = {
     "iter/Numeric": ("DIFF", INT53),
