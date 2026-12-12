@@ -1,1 +1,1 @@
-{"stdin": {"text": "one\ntwo\n", "via": "pipe", "pre": 0.2}}
+{"stdin": {"text": "one\ntwo\n", "via": "pipe", "pre": 0.2}, "env": {"FIC_WORKERS": "0"}}
