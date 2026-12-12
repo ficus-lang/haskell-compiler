@@ -3,24 +3,31 @@
 1. the full translation of a module with UNMAPPED or PENDING parts must not compile, one without must;
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
-4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output.
+4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
+   check/io, a whole program in IO (inio.py); check/store, the store of the type checker (store.py).
 With --all also, over every module of the compiler:
-5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels' types);
+5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels);
 6. all fully mapped declarations have the types their Haskell had: what they use and t5 cannot map yet is assumed,
    a name with its type and no body (check/assumed)."""
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(TOOL))
-sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach"))
+sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach")); sys.path.insert(0, HERE)
 import mkhome
+import inio
+import store
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
-FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse"]
+FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty", "Paths", "ShowTypes", "Shows"]
 
-# types only: the kernels and Bytes.Decode / Bytes.Encode, which are not translated yet
+# types only: the kernels that are not written yet (Kernel.Doc, Kernel.IO, Builder.File); where kernel/ has the module, that one counts
 STUBS = os.path.join(HERE, "stubs")
+KERNEL = os.path.join(TOOL, "kernel")
+
+# the package module that T5.Integer uses, as a source file
+BIGINT = os.path.join(ROOT, "core-packages", "cmditch", "elm-bigint", "BigInt.fic")
 
 
 def run(cmd, cwd, env=None):
@@ -32,6 +39,7 @@ def project(work, name, sources):
     d = os.path.join(work, name)
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     for s in sources: shutil.copytree(s, os.path.join(d, "src"), dirs_exist_ok=True)
+    shutil.copy(BIGINT, os.path.join(d, "src"))
     json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
                "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
                "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
@@ -74,7 +82,7 @@ def main():
     # each module alone, next to the subset's other modules
     for m in PILOT:
         f = "Compiler/" + m.replace(".", "/") + ".fic"
-        d = project(a.work, "one-" + m, [STUBS, sub, lib])
+        d = project(a.work, "one-" + m, [STUBS, KERNEL, sub, lib])
         shutil.copy(os.path.join(full, f), os.path.join(d, "src", f))
         rc, out = run([compiler, "make", "src/" + f, "--output=/dev/null"], d, env)
         marker = "T5_UNMAPPED" in out.upper()
@@ -111,7 +119,10 @@ def main():
     r = os.path.join(a.work, "rules"); src = os.path.join(r, "compiler", "src")
     for x in ("compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"): os.makedirs(os.path.join(r, x))
     for f in FIXTURE + ["Main"]: shutil.copy(os.path.join(HERE, "rules", f + ".hs"), src)
-    rc, out = run(["ghc", "-v0", "-w", "-O0", "-package", "mtl", "-icompiler/src", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
+    # the compiler's own, as the rules know them by their names
+    for f in ("Crash.hs", "Data/Map/Utils.hs"):
+        to = os.path.join(r, "src", "utils", f); os.makedirs(os.path.dirname(to), exist_ok=True); shutil.copy(os.path.join(ROOT, "src", "utils", f), to)
+    rc, out = run(["ghc", "-v0", "-w", "-O0", "-package", "mtl", "-package", "text", "-package", "containers", "-package", "filepath", "-package", "template-haskell", "-icompiler/src:src/utils", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
     if rc: print(out)
     expected = run(["./want"], r)[1].rstrip("\n")
     rc, out = run([t5, "translate", "--hie", "hie", "--out", "fic", "--names", os.path.join(TOOL, "t5-names.tsv")] + FIXTURE, r)
@@ -130,34 +141,41 @@ def main():
         for x, y in zip(expected.split("\n"), got.split("\n")):
             if x != y: print("  haskell %s\n  ficus   %s" % (x, y))
         if not got: print("  no output (a value that Haskell does not evaluate was evaluated?)")
+    # R23: a whole program
+    program = (say, run, project, t5, compiler, env, HERE, ROOT, a.work, STUBS, lib, os.path.join(TOOL, "t5-names.tsv"))
+    inio.check(*program)
+    # T5-A4: the store of the type checker
+    store.check(*program)
     # 5. and 6. every module of the compiler
     if a.all:
-        stubs, assumed = os.path.join(STUBS, "Kernel"), os.path.join(HERE, "assumed")
+        assumed = os.path.join(HERE, "assumed")
         for name, kernels, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
             w = os.path.join(a.work, "all-" + name); wlib = os.path.join(w, "lib"); wout = os.path.join(w, "out")
             shutil.copytree(os.path.join(lib, "T5"), os.path.join(wlib, "T5"))
-            if kernels: shutil.copytree(stubs, os.path.join(wlib, "Kernel"))
             names = os.path.join(TOOL, "t5-names.tsv"); more = []
+            if kernels:
+                for x in (STUBS, KERNEL): shutil.copytree(x, wlib, dirs_exist_ok=True)
+                inio.kernel(t5, names, os.path.join(wlib, "Kernel", "IO.fic"))
             if assume:
                 shutil.copy(os.path.join(assumed, "T5Assumed.fic"), wlib)
-                text = open(names).read() + open(os.path.join(assumed, "names.tsv")).read()
-                names = os.path.join(w, "names.tsv"); open(names, "w").write(text); more = ["--assume"]
+                more = ["--assume"]
             rc, out = run([t5, "translate", "--hie", a.hie, "--out", wout, "--lib", wlib, "--names", names, "--subset"] + more + ["all", "+RTS", "-M6g"], ROOT)
             counts = [l for l in out.splitlines() if "names) kept" in l or "fully mapped" in l]
             d = project(a.work, "all-" + name + "-project", [wout, wlib]); src = os.path.join(d, "src")
             if assume:
-                # Terminal.Main is the program, not a module; `Name` is String for its users (decision 7)
-                os.remove(os.path.join(src, "Terminal", "Main.fic"))
-                run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic"], src)
+                print(run([sys.executable, os.path.join(assumed, "held.py"), "."], src)[1], end="")
             files = []
             for p, _, fs in os.walk(src):
                 for f in fs:
                     q = os.path.join(p, f)
-                    if f.endswith(".fic") and sum(1 for l in open(q) if l.strip()) > 1: files.append(os.path.relpath(q, d))
+                    if f.endswith(".fic"): files.append(os.path.relpath(q, d))
                     else: os.remove(q)
-            rc, out = run([compiler, "make"] + sorted(files) + ["--output=/dev/null"], d, env)
+            # C: for JavaScript some functions take minutes (check/issues/let-time)
+            mods = sorted(f[4:-4].replace("/", ".") for f in files)
+            open(os.path.join(src, "Main.fic"), "w").write("module Main exposing (main)\n\n%s\n\n\nmain : Program () () ()\nmain =\n    Platform.worker { init = \\_ -> ( (), Cmd.none ), update = \\_ m -> ( m, Cmd.none ), subscriptions = \\_ -> Sub.none }\n" % "\n".join("import " + m for m in mods))
+            rc, out = run([compiler, "make", "src/Main.fic", "--output=main.c"], d, env)
             say(rc == 0, "all modules, %s: %s; %d files compile" % (name, ", ".join(counts), len(files)))
-            if rc: print(out[-6000:])
+            if rc: print("\n".join(l for l in re.split("[\r\n]+", out) if l.strip() and not re.match(r"(Compiling|Verifying) ", l))[-9000:])
     print("%d failed" % bad)
     return bad != 0
 

@@ -1,0 +1,25 @@
+module C5End exposing (main)
+
+-- T1c-4 item 1, the end of the program with calls in flight: the app has finished and does not await its processes; each has several calls
+-- to make. A waiting call keeps the program running: every process logs its sum before the end (in some order), and nothing is left.
+
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_slow" slow : Int -> Task Never Int
+extern task "t4_t_add" add : Int -> Int -> Task Never Int
+
+
+calls : Int -> Int -> Int -> Task Never Int
+calls who k acc =
+    if k == 0 then
+        Util.log "sum" (who * 100000 + acc)
+
+    else
+        slow 5 |> Task.andThen (add acc) |> Task.andThen (calls who (k - 1))
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program (Util.spawnN 5 (\who -> calls who (2 + who) who) |> Task.map (\_ -> [ 0 ]))

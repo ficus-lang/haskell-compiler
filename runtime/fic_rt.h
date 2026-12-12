@@ -49,6 +49,7 @@ FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a
 #define FIC_IMMORTAL        0x40000000u
 #else
 #include "fic_mt_base.h"
+#include "fic_mt_owner.h"
 #endif
 #define FIC_TAG_VEC_REF     0xFFFFu   /* a vector (fic_vec) whose elements are references */
 #define FIC_TAG_VEC_RAW     0xFFFEu   /* a vector without references */
@@ -312,7 +313,18 @@ static void fic_reg_del(void *o) {
 /* W1: the byte size n * esize + extra of a buffer or object whose counts are 64 bit. On a 4 byte size_t (wasm32) a size that does
    not fit would wrap to a small allocation that is then overrun; it stops the program as a failed allocation does. */
 static inline size_t fic_size(int64_t n, size_t esize, size_t extra) {
+#ifndef FIC_MT
   if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - extra) / (esize != 0 ? esize : 1)) { fflush(stdout); fputs("Ficus: out of memory\n", stderr); abort(); }
+#else
+  if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - extra) / (esize != 0 ? esize : 1)) {
+#ifdef FIC_MT_EXIT_H                                                 /* T1c-4: a worker may come here: the wait for stdout has a limit */
+    fic_mt_crash_flush();
+#else
+    fflush(stdout);
+#endif
+    fputs("Ficus: out of memory\n", stderr); abort();
+  }
+#endif
   return (size_t)n * esize + extra;
 }
 
@@ -649,6 +661,7 @@ static int fic_shutdown(void) {
   fic_mt_stats_collect();       /* the counters of the threads that ended */
   fic_mt_stacks_release();      /* this thread's walk and copy stacks (LeakSanitizer) */
   fic_mt_stacks_free();         /* this thread's stacks (fic_main runs on a thread of its own, S6; nothing is dropped below) */
+  FIC_MT_OWNER_REPORT();        /* T1c-2: FIC_CHECK's owner faults (fic_mt_owner.h) */
 #endif
 #ifdef FIC_DROP_ALL
   {
@@ -692,6 +705,10 @@ static int fic_shutdown(void) {
    code. (Windows: the same idea, runtime/fic_win.h.) */
 #ifndef FIC_STACK_MB
 #  define FIC_STACK_MB 1024
+#ifndef FIC_MT
+#else
+#  define FIC_STACK_DEFAULTED 1                            /* not the user's choice (fic_mt_work.h, the workers' stacks) */
+#endif
 #endif
 #if !defined(FIC_NO_BIG_STACK) && (defined(__unix__) || defined(__APPLE__))
 #include <pthread.h>

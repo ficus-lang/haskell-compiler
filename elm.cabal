@@ -125,6 +125,8 @@ executable ficus
         WebHtml
         MakeRefusals
         WasmYield
+        Threads
+        WasmYieldMt
         WasmYieldO9
         Publish
         Repl
@@ -279,12 +281,14 @@ executable ficus
         Ficus.Mono.WebFile
         Ficus.Mono.Markdown
         Ficus.JsElab
+        Ficus.JsElab.Needs
         Ficus.JsElab.Base
         Ficus.JsElab.Types
         Ficus.JsElab.Stamp
         Ficus.JsElab.When
         Ficus.JsElab.Facts
         Ficus.JsElab.Let
+        Ficus.JsElab.LetChoice
         Ficus.JsElab.Members
         Ficus.JsElab.Literals
         Ficus.JsElab.Operators
@@ -372,7 +376,12 @@ executable ficus
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
         Ficus.Mono.CaseSwitch
+        Ficus.Mono.MtCall
+        Ficus.Mono.MtExit
         Ficus.Mono.MtMode
+        Ficus.Mono.MtSelect
+        Ficus.Mono.MtSched
+        Ficus.Mono.MtSites
         Ficus.Mono.CGen
         Ficus.Mono.CGen.Base
         Ficus.Mono.CGen.CText
@@ -445,6 +454,7 @@ executable ficus
         Reporting.Error.Syntax
         Reporting.Error.Type
         Reporting.Error.Iter
+        Reporting.Error.Range
         Reporting.Render.Code
         Reporting.Render.Type
         Reporting.Render.Type.Localizer

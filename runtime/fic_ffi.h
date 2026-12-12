@@ -89,7 +89,11 @@ void fic_ffi_on_cancel(fic_ffi_pending pt, void (*cancel)(fic_ffi_pending pt, vo
 /* FFI-hold: this token's host thread waits on the program: under FIC_TIME it does not hold the virtual clock (any thread; harmless twice) */
 void fic_ffi_no_hold(fic_ffi_pending pt);
 /* fic_post: fn(env) runs on the program's thread at a later turn. At the program's end the queue is drained once during the teardown
-   (after Cli.exit: a port send there runs updates that may stop partway); an item posted after that drain never runs (R2 #8) */
+   (after Cli.exit: a port send there runs updates that may stop partway); an item posted after that drain never runs (R2 #8).
+   A native .gui can start its program again in the same process (a reload): the queue does not belong to a run, so an item that your
+   thread posted before the stop can run in the next run, or in the teardown (T1c-4 review N5). When that matters, give env a mark of the
+   run (a counter that an extern task of your init moves on) and let fn do nothing for an old one. A token of an asynchronous extern
+   task needs no such care: one of an earlier run is ignored */
 int fic_post(void (*fn)(void *env), void *env);
 /* GUI-R4e: an fd of the shim's own (a socket, a pipe from a thread), watched by the program's loop (natively its poll; in a native
    .gui the GUI host's main loop): cb(fd, revents, env) runs on the program's thread, outside every step, when poll(2) reports the fd

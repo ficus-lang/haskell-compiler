@@ -1,0 +1,17 @@
+module Kernel.Scientific exposing (Format(..), Scientific, formatScientific)
+
+-- Data.Scientific (kernel, by hand), as far as the compiler has it: the type of Json.Encode's `Number`. Nothing in the compiler
+-- makes such a value (`Json.Encode.number` has no caller), so the type has no value here either.
+
+
+type Scientific
+    = Scientific Never
+
+
+type Format
+    = Generic
+
+
+formatScientific : Format -> Maybe Int -> Scientific -> String
+formatScientific _ _ (Scientific n) =
+    never n

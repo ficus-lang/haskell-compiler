@@ -1,0 +1,149 @@
+module R14Kernels exposing (main)
+
+-- T1c-3 review fixes: the kernels of elm/regex, elm/json, elm/bytes and elm/random in pure loops of six domains at once (the review had
+-- not looked at their statics). Each domain works on its own values and on shared globals: one compiled Regex, one Decoder, one
+-- Generator. The sums must be those of FIC_WORKERS=0.
+
+import Bytes
+import Bytes.Decode as BD
+import Bytes.Encode as BE
+import Concurrent exposing (Exit(..), Pid)
+import Json.Decode as D
+import Json.Encode as E
+import Random
+import Regex exposing (Regex)
+import Task exposing (Task)
+
+
+wordRe : Regex
+wordRe =
+    Regex.fromString "([a-zé]+)(\\d*)" |> Maybe.withDefault Regex.never
+
+
+type alias Rec =
+    { name : String, xs : List Int, f : Float }
+
+
+recDecoder : D.Decoder Rec
+recDecoder =
+    D.map3 Rec (D.field "name" D.string) (D.field "xs" (D.list D.int)) (D.oneOf [ D.field "g" D.float, D.field "f" D.float ])
+
+
+gen : Random.Generator (List Int)
+gen =
+    Random.list 10 (Random.int 0 1000)
+
+
+mix : Int -> Int -> Int
+mix a b =
+    modBy 1000000007 (a * 31 + b)
+
+
+regexSum : Int -> Int
+regexSum i =
+    let
+        s =
+            "abc" ++ String.fromInt i ++ " éé12 x" ++ String.fromInt (i * 7) ++ " -- été"
+    in
+    List.foldl (\m a -> mix a (m.index + String.length m.match + List.length (List.filterMap identity m.submatches))) 0 (Regex.find wordRe s)
+        + String.length (Regex.replace wordRe (\m -> String.reverse m.match ++ "!") s)
+        + List.length (Regex.split wordRe s)
+
+
+jsonSum : Int -> Int
+jsonSum i =
+    let
+        text =
+            E.encode 1 (E.object [ ( "name", E.string ("né\"" ++ String.fromInt i) ), ( "xs", E.list E.int (List.range i (i + 5)) ), ( "f", E.float (toFloat i / 4) ) ])
+    in
+    case D.decodeString recDecoder text of
+        Ok r ->
+            mix (String.length r.name + List.sum r.xs) (round (r.f * 4))
+
+        Err e ->
+            -(String.length (D.errorToString e))
+
+
+errSum : Int -> Int
+errSum i =
+    case D.decodeString recDecoder ("{\"name\": " ++ String.fromInt i ++ "}") of
+        Ok _ ->
+            0
+
+        Err e ->
+            String.length (D.errorToString e)
+
+
+bytesSum : Int -> Int
+bytesSum i =
+    let
+        s =
+            "éa" ++ String.fromInt i
+
+        b =
+            BE.encode (BE.sequence [ BE.unsignedInt32 Bytes.BE i, BE.float64 Bytes.LE (toFloat i / 2), BE.unsignedInt16 Bytes.BE (BE.getStringWidth s), BE.string s ])
+
+        dec =
+            BD.map3 (\n f t -> mix (n + round (f * 2)) (String.length t))
+                (BD.unsignedInt32 Bytes.BE)
+                (BD.float64 Bytes.LE)
+                (BD.unsignedInt16 Bytes.BE |> BD.andThen BD.string)
+    in
+    BD.decode dec b |> Maybe.withDefault -1
+
+
+loop : Int -> Random.Seed -> Int -> Int
+loop k seed acc =
+    if k == 0 then
+        acc
+
+    else
+        let
+            ( xs, next ) =
+                Random.step gen seed
+        in
+        loop (k - 1) next (mix (mix (mix (mix (mix acc (List.sum xs)) (regexSum k)) (jsonSum k)) (errSum k)) (bytesSum k))
+
+
+work : Int -> Task Never Int
+work d =
+    Task.succeed d |> Task.map (\x -> loop 400 (Random.initialSeed x) x)
+
+
+spawnAll : Int -> List (Pid (Exit Never Int) Never) -> Task Never (List (Pid (Exit Never Int) Never))
+spawnAll k acc =
+    if k == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawn (work k) |> Task.andThen (\p -> spawnAll (k - 1) (p :: acc))
+
+
+awaitAll : List (Pid (Exit Never Int) Never) -> List (Exit Never Int) -> Task Never (List (Exit Never Int))
+awaitAll ps acc =
+    case ps of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        p :: rest ->
+            Concurrent.await p |> Task.andThen (\e -> awaitAll rest (e :: acc))
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (spawnAll 6 [] |> Task.andThen (\ps -> awaitAll ps [])) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

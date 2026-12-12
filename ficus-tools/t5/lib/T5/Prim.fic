@@ -1,4 +1,4 @@
-module T5.Prim exposing (quotRem, narrow8, narrow16, narrow32, byteSwap16, byteSwap32, byteSwap64)
+module T5.Prim exposing (quotRem, shiftL, word64ToFloat, narrow8, narrow16, narrow32, byteSwap16, byteSwap32, byteSwap64)
 
 -- Arithmetic primitives of GHC without a counterpart, on `Word#`, which is Word64.
 
@@ -38,3 +38,20 @@ byteSwap32 word =
 byteSwap64 : Word64 -> Word64
 byteSwap64 word =
     Word64.or (Word64.shiftLeftBy 32 (byteSwap32 word)) (byteSwap32 (Word64.shiftRightBy 32 word))
+
+
+
+{-| `shiftL` and `shiftR` of an unsigned type: a shift by its width or more gives 0.
+-}
+shiftL : (Int -> number -> number) -> Int -> number -> Int -> number
+shiftL shift bits word n =
+    if n >= bits then
+        0
+
+    else
+        shift n word
+
+
+word64ToFloat : Word64 -> Float
+word64ToFloat word =
+    toFloat (Word64.toInt (Word64.shiftRightBy 32 word)) * 4294967296 + toFloat (Word64.toInt (narrow32 word))

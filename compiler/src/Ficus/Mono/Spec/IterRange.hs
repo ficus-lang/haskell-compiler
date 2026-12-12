@@ -6,8 +6,9 @@ module Ficus.Mono.Spec.IterRange
   where
 
 -- Ficus ITER-c (docs/ITER-DESIGN.md section 7.2, the range decision): `Iter.range` and `Iter.until` at `Int` and at the sized integer
--- types are counted loops with an exact length. The overlay (overlay/Iter.fic) has `rangeCounted` and `untilCounted` with the same
--- types; the resolver sends a reference of `range`/`until` there when the element type is one of those types, and a reference of
+-- types are counted loops with an exact length; RANGE-2: `Iter.rangeBy` (`a .. step .. b`) too. The overlay (overlay/Iter.fic) has
+-- `rangeCounted`, `untilCounted` and `rangeByCounted` with the same types and the same `where` lines in the same order; the resolver
+-- sends a reference of `range`/`until`/`rangeBy` there when the element type is one of those types, and a reference of
 -- `ficToBits` (which only they call) to `identity` at `Int` and to the type's `toInt` kernel at a sized type. `Float`, `Float32`, any
 -- other type and the JavaScript build keep the generic `range`. Only the overlay's module counts (its marker `ficIterOverlay` is a
 -- top-level definition): a project module `Iter` is ordinary code.
@@ -32,7 +33,7 @@ iterRangeRedirect overlayOn sizedOf cid mtype
           t <- mtype
           case n of
             -- the type has the members first (add, compare, fromInt): the element type is the one of the result `Iter s a`
-            _ | n == "range" || n == "until"
+            _ | n == "range" || n == "until" || n == "rangeBy"
               , TyCon iter [_, a] <- result t, iter == iterModule ++ "Iter", Just _ <- integral a ->
                   Just (iterModule ++ n ++ "Counted")
             -- the in place map (Canonicalize.IterInPlace): `ficMapVector f v` with `f : a -> a`

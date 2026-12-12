@@ -1,0 +1,8 @@
+module Kernel.Keyword exposing (keyword)
+
+-- Types only: `[keyword|type|]`, the parser of one keyword (R13). Its result is a parser of Parse.Primitives, a kernel without a stub.
+
+
+keyword : String -> a
+keyword _ =
+    Debug.todo "Kernel.Keyword.keyword"

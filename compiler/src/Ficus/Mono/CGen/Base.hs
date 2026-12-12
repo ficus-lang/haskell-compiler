@@ -69,6 +69,7 @@ data G =
     , gSwitch :: Bool                  -- CASE-sw: a case was written as switch (tag): the program gets CaseSwitch.gccPragma
     , gUniq :: Set.Set String          -- HOIST-1: the locals of the clone being generated that are known unique (its claim's ucNames)
     , gDispatch :: Maybe (String, String)   -- HOIST-1: a loop's test of its vectors and the call of its unique clone (ucDispatch)
+    , gMt :: Bool                      -- T1c-2: an MT program (Ficus.Mono.MtSelect): the MT text of the runtime and of the count tests
     }
 
 

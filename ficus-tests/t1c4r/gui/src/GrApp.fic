@@ -1,0 +1,183 @@
+port module GrApp exposing (main)
+
+-- T1c-4 review (ficus-tests/t1c4r/gui.py; docs/notes/T1C-4-REVIEW.md): a native .gui with workers, for the stop and the restart. `go` N:
+--   1  four domains talk for ever: each forces the global Lazy `words` (a worker forces it first: its value is in that worker's
+--      memory, below a global), reads the global `table`, sends Strings to a channel of the app, which slices them (the string cache of
+--      the program thread then holds a String a worker made), and calls the user's C with a String. A thread of the user's own posts
+--      meanwhile. The host stops the program at some moment and starts it again
+--   2  an asynchronous extern task whose thread completes with 11 after 150 ms; 3: the same with 22 after 700 ms
+--   4  "off N": the calls of the user's C that ran on another thread than the program's
+--   5  six domains talk and the app kills them one after the other, 1 ms apart: "killed 6"
+--   6  the asynchronous extern task again, with 33 after 20 ms; the app says so 400 ms later
+-- The flags are an Int: a start with other flags fails (-2).
+
+import Browser
+import Concurrent exposing (Channel, Exit(..), Pid)
+import Html exposing (Html, div, text)
+import Html.Attributes exposing (id)
+import Lazy exposing (Lazy)
+import Process
+import Task exposing (Task)
+
+
+extern task "gr_here" here : Task Never Int
+extern task "gr_add" add : Int -> Task Never Int
+extern task "gr_name" name : String -> Task String String
+extern task "gr_off" off : Task Never Int
+extern task "gr_thread" thread : Int -> Task Never Int
+extern task async "gr_slow" slow : Int -> Int -> Task Never Int
+
+
+port out : String -> Cmd msg
+
+
+port go : (Int -> msg) -> Sub msg
+
+
+type alias Model =
+    { ch : Maybe (Channel String), count : Int, sum : Int }
+
+
+type Msg
+    = Ready (Channel String)
+    | Go Int
+    | Item String
+    | Started Int
+    | Slow Int
+    | Off Int
+    | Killed Int
+
+
+loop : Int -> Int -> Int
+loop n acc =
+    if n == 0 then
+        acc
+
+    else
+        loop (n - 1) (modBy 1000003 (acc * 31 + n))
+
+
+words : Lazy (List String)
+words =
+    Lazy.makeLazy (\_ -> List.map (\i -> String.repeat 3 (String.fromInt (loop 3000 i))) (List.range 1 200))
+
+
+table : List Int
+table =
+    List.map (\i -> loop 50 i) (List.range 1 500)
+
+
+talker : Channel String -> Int -> Int -> Task Never Int
+talker ch who k =
+    Task.succeed ()
+        |> Task.map
+            (\_ ->
+                String.fromInt who
+                    ++ ":"
+                    ++ String.join "" (List.take (1 + modBy 3 k) (List.drop (modBy 190 (k * 7)) (Lazy.lazyValue words)))
+                    ++ String.fromInt (List.sum (List.take 20 table))
+            )
+        |> Task.andThen
+            (\s ->
+                Concurrent.send (Concurrent.toAddress ch) s
+                    |> Task.andThen (\_ -> name s)
+                    |> Task.onError (\e -> Task.succeed e)
+            )
+        |> Task.andThen (\t -> add (String.length t))
+        |> Task.andThen (\_ -> Process.sleep (toFloat (modBy 2 k)))
+        |> Task.andThen (\_ -> talker ch who (k + 1))
+
+
+spawnAll : Int -> (Int -> Task Never Int) -> Task Never (List (Pid (Exit Never Int) Never))
+spawnAll k f =
+    if k == 0 then
+        Task.succeed []
+
+    else
+        Concurrent.spawn (f k) |> Task.andThen (\p -> spawnAll (k - 1) f |> Task.map (\ps -> p :: ps))
+
+
+killAll : Int -> List (Pid (Exit Never Int) Never) -> Task Never Int
+killAll n ps =
+    case ps of
+        [] ->
+            Task.succeed n
+
+        p :: rest ->
+            Process.sleep 1
+                |> Task.andThen (\_ -> Concurrent.kill p)
+                |> Task.andThen (\_ -> Concurrent.await p)
+                |> Task.andThen
+                    (\e ->
+                        case e of
+                            Concurrent.Killed ->
+                                killAll (n + 1) rest
+
+                            _ ->
+                                killAll (n - 100) rest
+                    )
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg m =
+    case msg of
+        Ready ch ->
+            ( { m | ch = Just ch }, out "ready" )
+
+        Go n ->
+            case ( n, m.ch ) of
+                ( 1, Just ch ) ->
+                    ( m, Task.perform Started (here |> Task.andThen (\_ -> thread 400) |> Task.andThen (\_ -> spawnAll 4 (\w -> talker ch w 0)) |> Task.map (\_ -> 1)) )
+
+                ( 2, _ ) ->
+                    ( m, Task.perform Slow (slow 150 11) )
+
+                ( 3, _ ) ->
+                    ( m, Task.perform Slow (slow 700 22) )
+
+                ( 4, _ ) ->
+                    ( m, Task.perform Off off )
+
+                ( 6, _ ) ->
+                    ( m, Task.perform Slow (slow 20 33 |> Task.andThen (\v -> Process.sleep 400 |> Task.map (\_ -> v))) )
+
+                ( 5, Just ch ) ->
+                    ( m, Task.perform Killed (here |> Task.andThen (\_ -> spawnAll 6 (\w -> talker ch w 0)) |> Task.andThen (\ps -> Process.sleep 10 |> Task.andThen (\_ -> killAll 0 ps))) )
+
+                _ ->
+                    ( m, out "?" )
+
+        Item s ->
+            ( { m | count = m.count + 1, sum = m.sum + String.length (String.slice 1 5 s) }, Cmd.none )
+
+        Started n ->
+            ( m, out ("started " ++ String.fromInt n) )
+
+        Slow v ->
+            ( m, out ("slow " ++ String.fromInt v) )
+
+        Off n ->
+            ( m, out ("off " ++ String.fromInt n) )
+
+        Killed n ->
+            ( m, out ("killed " ++ String.fromInt n) )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions m =
+    case m.ch of
+        Just ch ->
+            Sub.batch [ go Go, Concurrent.listen ch Item ]
+
+        Nothing ->
+            go Go
+
+
+main : Program Int Model Msg
+main =
+    Browser.element
+        { init = \_ -> ( { ch = Nothing, count = 0, sum = 0 }, Task.perform Ready Concurrent.channel )
+        , update = update
+        , view = \m -> div [ id "a" ] [ text (String.fromInt (m.count // 100000)) ]
+        , subscriptions = subscriptions
+        }

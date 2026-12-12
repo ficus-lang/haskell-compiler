@@ -1,0 +1,212 @@
+module Compiler.Literals exposing (Table(..), table, at, FSM(..), fsm, next, steps, b, builder)
+
+-- src/utils/Literals.hs (kernel, by hand). Haskell reads these literals when it compiles; here each is a function of the same
+-- text, called once, when the top level value that holds it is made. `s`, `string` and `file` need no function.
+
+import Compiler.Bytes.Cursor exposing (Pos(..))
+import Kernel.Builder exposing (Builder)
+import T5.Crash
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+
+-- TABLE
+
+
+{-| A byte for every byte.
+-}
+type Table
+    = Table (Vector Word8)
+
+
+{-| 256 hexadecimal numbers; `_` is one more than the highest of them.
+-}
+table : String -> Table
+table text =
+    let
+        entries =
+            List.map number (String.words text)
+
+        other =
+            1 + List.foldl max 0 entries
+    in
+    if List.length entries /= 256 then
+        T5.Crash.error "[table| ... |] expecting exactly 256 entries"
+
+    else
+        Table
+            (Vector.fromList
+                (List.map
+                    (\n ->
+                        if n < 0 then
+                            Word8.fromInt other
+
+                        else
+                            Word8.fromInt n
+                    )
+                    entries
+                )
+            )
+
+
+{-| -1 for `_`
+-}
+number : String -> Int
+number word =
+    if String.startsWith "_" word then
+        -1
+
+    else
+        String.foldl (\c n -> 16 * n + digit c) 0 word
+
+
+digit : Char -> Int
+digit c =
+    let
+        code =
+            Char.toCode c
+    in
+    if 0x30 <= code && code <= 0x39 then
+        code - 0x30
+
+    else if 0x61 <= code && code <= 0x66 then
+        code - 87
+
+    else if 0x41 <= code && code <= 0x46 then
+        code - 55
+
+    else
+        T5.Crash.error ("ran into unexpected character (" ++ String.fromChar c ++ ")")
+
+
+at : Table -> Word8 -> Word8
+at (Table bytes) byte =
+    read bytes (Word8.toInt byte)
+
+
+read : Vector Word8 -> Int -> Word8
+read bytes i =
+    Maybe.withDefault 0 (Vector.get i bytes)
+
+
+
+-- FINITE STATE MACHINE
+
+
+{-| The class of each byte, then for each state a row with the next state for every class. A state is the index of its row.
+-}
+type FSM
+    = FSM (Vector Word8)
+
+
+fsm : String -> FSM
+fsm text =
+    case String.indexes "-" text of
+        [] ->
+            T5.Crash.error "[fsm| ... |] expecting a -------- and then the state table"
+
+        dash :: _ ->
+            let
+                classes =
+                    digits (String.left dash text)
+
+                rows =
+                    List.filter (\row -> row /= []) (List.map digits (String.lines (String.replace "-" "" (String.dropLeft dash text))))
+
+                width =
+                    List.length (Maybe.withDefault [] (List.head rows))
+            in
+            if List.length classes /= 256 then
+                T5.Crash.error "[fsm| ... |] expecting exactly 256 entries before the --------"
+
+            else if List.any (\row -> List.length row /= width) rows then
+                T5.Crash.error "[fsm| ... |] expecting all rows in the state table to have the same number of columns"
+
+            else
+                FSM (Vector.fromList (List.map Word8.fromInt (classes ++ List.concatMap (List.map (\n -> n * width)) rows)))
+
+
+digits : String -> List Int
+digits text =
+    List.map digit (String.toList (String.concat (String.words text)))
+
+
+{-| The state after a byte.
+-}
+next : FSM -> Word8 -> Word8 -> Word8
+next (FSM bytes) byte state =
+    read bytes (256 + Word8.toInt state + Word8.toInt (read bytes (Word8.toInt byte)))
+
+
+steps : FSM -> Pos -> Pos -> Word8 -> Word8
+steps (FSM bytes) (Pos pos) (Pos end) state =
+    stepsHelp (FSM bytes) pos.bytes pos.at end.at state
+
+
+stepsHelp : FSM -> Vector Word8 -> Int -> Int -> Word8 -> Word8
+stepsHelp machine bytes i end state =
+    if i < end then
+        stepsHelp machine bytes (i + 1) end (next machine (read bytes i) state)
+
+    else
+        state
+
+
+
+-- BUILDER
+
+
+{-| `[b| ... |]`: UTF-8 with the escapes `\n`, `\r`, `\t`, `\\` and `\xFF` (a byte).
+-}
+b : String -> Builder
+b text =
+    if String.contains "\\" text then
+        Kernel.Builder.concat (pieces (String.toList text) [] [])
+
+    else
+        Kernel.Builder.stringUtf8 text
+
+
+builder : String -> Builder
+builder =
+    b
+
+
+{-| `chars`: the characters since the last escape, reversed; `done`: the pieces before them, reversed.
+-}
+pieces : List Char -> List Char -> List Builder -> List Builder
+pieces text chars done =
+    case text of
+        [] ->
+            List.reverse (flush chars done)
+
+        '\\' :: 'n' :: rest ->
+            pieces rest ('\n' :: chars) done
+
+        '\\' :: 'r' :: rest ->
+            pieces rest ('\u{000D}' :: chars) done
+
+        '\\' :: 't' :: rest ->
+            pieces rest ('\t' :: chars) done
+
+        '\\' :: '\\' :: rest ->
+            pieces rest ('\\' :: chars) done
+
+        '\\' :: 'x' :: high :: low :: rest ->
+            pieces rest [] (Kernel.Builder.word8 (Word8.fromInt (16 * digit high + digit low)) :: flush chars done)
+
+        '\\' :: _ ->
+            T5.Crash.error "[b| ... |] uses unknown escape, check your backslashes"
+
+        char :: rest ->
+            pieces rest (char :: chars) done
+
+
+flush : List Char -> List Builder -> List Builder
+flush chars done =
+    if chars == [] then
+        done
+
+    else
+        Kernel.Builder.stringUtf8 (String.fromList (List.reverse chars)) :: done

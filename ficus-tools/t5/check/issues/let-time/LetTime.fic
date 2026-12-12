@@ -1,0 +1,85 @@
+module LetTime exposing (result)
+
+-- The compiler needs about 1.6 times as long for each further local definition after `first` (elmficHead: 14 of them 0.25 s,
+-- 17: 1.1 s, 19: 2.7 s). Nothing uses them. With `Id 1` replaced by `1` it takes 0.05 s for any number, and so it does when
+-- the names sort before `first` (shorter ones first), because then they are checked outside its scope.
+
+
+type Id
+    = Id Int
+    where
+        derive compare
+
+
+key : comparable -> Int
+key k =
+    1
+
+
+result : Int
+result =
+    let
+        first =
+            key (Id 1)
+
+        later10 =
+            []
+
+        later11 =
+            []
+
+        later12 =
+            []
+
+        later13 =
+            []
+
+        later14 =
+            []
+
+        later15 =
+            []
+
+        later16 =
+            []
+
+        later17 =
+            []
+
+        later18 =
+            []
+
+        later19 =
+            []
+
+        later20 =
+            []
+
+        later21 =
+            []
+
+        later22 =
+            []
+
+        later23 =
+            []
+
+        later24 =
+            []
+
+        later25 =
+            []
+
+        later26 =
+            []
+
+        later27 =
+            []
+
+        later28 =
+            []
+
+        later29 =
+            []
+    in
+    first

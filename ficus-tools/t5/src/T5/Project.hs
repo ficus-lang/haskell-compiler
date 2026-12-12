@@ -9,7 +9,8 @@ module T5.Project
 
 import Data.Data (Data)
 import Data.Foldable (toList)
-import Data.Char (isAlphaNum, isDigit)
+import Data.Char (isAlphaNum, isDigit, isLower)
+import Data.List (nub)
 import Data.Graph (SCC(..), stronglyConnComp)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -46,6 +47,8 @@ data TypeInfo = TypeInfo
 data Project = Project
   { prModules :: Set.Set String
   , prTypes :: Map.Map QName TypeInfo
+  , prFieldTys :: Map.Map QName ([String], [Ty])      -- ^ the variables of a data type, and the types of all its fields
+  , prShows :: Map.Map QName [(ConInfo, [Ty])]        -- ^ R16: the types without variables that derive Show: constructors, types of their parts
   , prCons :: Map.Map QName ConInfo
   , prFields :: Map.Map QName [QName]      -- ^ field -> the types that declare it
   , prFixity :: Map.Map QName Fixity
@@ -56,6 +59,7 @@ data Project = Project
   , prMembers :: Map.Map QName (Map.Map String String)      -- ^ type -> method (R10, R11, R25) -> its name in the Ficus module
   , prPatSyns :: Map.Map QName PatSyn
   , prGenerics :: Map.Map QName [(String, String)]          -- ^ R18: functions over a Functor, Monad or Monoid: class, variable
+  , prSigVars :: Map.Map QName [String]                      -- ^ the type variables of their signatures, in the order of the `forall`
   }
 
 
@@ -93,6 +97,11 @@ buildProject :: [HMod] -> Project
 buildProject mods = Project
   { prModules = Set.fromList (map hmName mods)
   , prTypes = types
+  , prFieldTys = Map.fromList
+      [ (q, ([ tv v | L _ v <- hsQTvExplicit vs ], [ hsTy m (unLoc t) | L _ ConDeclH98 { con_args = as } <- toList (dd_cons d), t <- conArgs as ])) | (q, (m, vs, d)) <- raw ]
+  , prShows = Map.fromList
+      [ (q, zip (concatMap (conInfo q . unLoc) cons) [ map (hsTy m . unLoc) (conArgs as) | L _ ConDeclH98 { con_args = as } <- cons ])
+      | (q, (m, vs, d)) <- raw, null (hsQTvExplicit vs), "Show" `elem` [ occ n | HsTyVar _ _ n <- map unLoc (derivedClasses d) ], let cons = toList (dd_cons d) ]
   , prCons = Map.fromList [ ((m, ciName c), c) | ((m, _), t) <- Map.toList types, c <- tiCons t ]
   , prFields = Map.fromListWith (++)
       [ ((m, f), [(m, t)]) | ((m, t), ti) <- Map.toList types, c <- take 1 (tiCons ti) ++ drop 1 (tiCons ti), f <- maybe [] id (ciFields c) ]
@@ -114,9 +123,23 @@ buildProject mods = Project
   , prGenerics = Map.fromList
       [ ((hmName m, occ n), cs)
       | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m)
-      , let cs = [ c | c@(k, _) <- contexts (sig_body (unLoc (hswc_body t))), k `elem` higherKinded ], not (null cs), n <- ns ]
+      , let cs = [ c | c@(k, v) <- contexts (sig_body (unLoc (hswc_body t))), k `elem` higherKinded, v `notElem` stateInner (hsTy m (unLoc (sig_body (unLoc (hswc_body t))))) ], not (null cs), n <- ns ]
+  , prSigVars = Map.fromList
+      [ ((hmName m, occ n), case sig_bndrs (unLoc (hswc_body t)) of
+          HsOuterExplicit { hso_bndrs = vs } -> [ tv v | L _ v <- vs ]
+          _ -> nub (foldTree (on (\case { HsTyVar _ _ v | isTyVarName (occ v) -> [occ v]; _ -> [] } :: HsType GhcPs -> [String])) (sig_body (unLoc (hswc_body t)))))
+      | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m), n <- ns ]
   }
   where
+    -- the variables that are the monad under a StateT: there is one such monad (T5.Monads), so they are no parameters
+    stateInner = \case
+      TyCon c as -> [ nrOcc v | nrOcc c == "StateT", TyVar v <- take 1 (drop 1 as) ] ++ concatMap stateInner as
+      TyFun a b -> stateInner a ++ stateInner b
+      TyForall _ a -> stateInner a
+      TyQual _ a -> stateInner a
+      TyApp _ as -> concatMap stateInner as
+      _ -> []
+    isTyVarName v = case v of { c : _ -> isLower c || c == '_'; [] -> False }
     vars = \case { PrefixCon _ ns -> ns; InfixCon a b -> [a, b]; RecCon _ -> [] }
     completes m = [ map occ ns | L _ (SigD _ (CompleteMatchSig _ ns _)) <- hsmodDecls (hmAst m) ]
 
@@ -153,7 +176,11 @@ buildProject mods = Project
       | (q, (m, _, d)) <- raw, [con] <- [toList (dd_cons d)], ConDeclH98 { con_args = RecCon _ } <- [unLoc con] ]
     cyclic = Set.fromList $ concat
       [ ks | CyclicSCC ks <- stronglyConnComp [ (q, q, rs) | (q, rs) <- candidates ++ synonyms ] ]
-    candidateSet = Set.fromList (map fst candidates)
+    candidateSet = Set.fromList (map fst candidates) `Set.difference` ordered
+    -- R17: a record that is compared is a constructor around the record. Ficus compares records by the names of their
+    -- fields, Haskell by their places or by the instance
+    ordered = Set.fromList ([ q | (q, (_, _, d)) <- raw, c <- derivedClasses d, HsTyVar _ _ n <- [unLoc c], occ n == "Ord" ]
+      ++ [ (hmName m, t) | m <- mods, L _ (InstD _ (ClsInstD _ i)) <- hsmodDecls (hmAst m), Just ("Ord", t, _) <- [instanceHead i] ])
 
     types = Map.fromList [ (q, info q vars d) | (q, (_, vars, d)) <- raw ]
     info q vars d = TypeInfo

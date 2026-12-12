@@ -1,0 +1,211 @@
+module Compiler.AST.Prim.Name exposing
+    ( Name(..)
+    , size
+    , toString
+    , toBuilder
+    , toChars
+    , fromString
+    , fromAddr
+    , ascii
+    , true
+    , false
+    , a
+    , b
+    , c
+    , first
+    , second
+    , unit
+    , pair
+    , triple
+    , update
+    , cons
+    , nil
+    , fromArray
+    , identity
+    , negate
+    , todo
+    , main_
+    , replValueToPrint
+    , encode
+    , decode
+    )
+
+-- compiler/src/AST/Prim/Name.hs (kernel, by hand, from the translation of t5)
+
+import Compiler.Bytes.Cursor exposing (Pos)
+import Compiler.Bytes.Decode as D
+import Compiler.Bytes.Encode as E
+import Compiler.String as S
+import Kernel.Builder
+import T5.IO
+
+
+-- NAME
+--
+-- The unicode representation of a name, following the normal rules for names.
+--
+
+
+type Name
+    = Name S.String
+    where
+        compare : Name -> Name -> Order
+        compare (Name ba1) (Name ba2) =
+            S.compareFast ba1 ba2
+
+
+size : Name -> Int
+size (Name s) =
+    S.size s
+
+
+toString : Name -> S.String
+toString (Name s) =
+    s
+
+
+toBuilder : Name -> Kernel.Builder.Builder
+toBuilder (Name s) =
+    S.toBuilder s
+
+
+toChars : Name -> String
+toChars (Name s) =
+    S.toChars s
+
+
+-- FROM STRING
+
+
+fromString : S.String -> Name
+fromString s =
+    Name s
+
+
+-- FROM PTR
+
+
+fromAddr : Pos -> Pos -> T5.IO.IO Name
+fromAddr pos end =
+    T5.IO.map Name (S.fromAddr pos end)
+
+
+-- ASCII LITERALS
+
+
+{-| `[ascii|...|]`: the translator writes it for the literals at this type.
+-}
+ascii : String -> Name
+ascii s =
+    Name (S.String s)
+
+
+-- NAMES
+
+
+true : Name
+true =
+    Name (S.String "True")
+
+
+false : Name
+false =
+    Name (S.String "False")
+
+
+a : Name
+a =
+    Name (S.String "a")
+
+
+b : Name
+b =
+    Name (S.String "b")
+
+
+c : Name
+c =
+    Name (S.String "c")
+
+
+first : Name
+first =
+    Name (S.String "first")
+
+
+second : Name
+second =
+    Name (S.String "second")
+
+
+unit : Name
+unit =
+    Name (S.String "#0")
+
+
+pair : Name
+pair =
+    Name (S.String "#2")
+
+
+triple : Name
+triple =
+    Name (S.String "#3")
+
+
+update : Name
+update =
+    Name (S.String "update")
+
+
+cons : Name
+cons =
+    Name (S.String "::")
+
+
+nil : Name
+nil =
+    Name (S.String "[]")
+
+
+fromArray : Name
+fromArray =
+    Name (S.String "fromArray")
+
+
+identity : Name
+identity =
+    Name (S.String "identity")
+
+
+negate : Name
+negate =
+    Name (S.String "negate")
+
+
+todo : Name
+todo =
+    Name (S.String "todo")
+
+
+main_ : Name
+main_ =
+    Name (S.String "main")
+
+
+replValueToPrint : Name
+replValueToPrint =
+    Name (S.String "repl_input_value_")
+
+
+-- ENCODE/DECODE
+
+
+encode : Name -> Kernel.Builder.Builder
+encode (Name s) =
+    E.string8 s
+
+
+decode : D.Decoder Name
+decode =
+    D.map Name D.string8

@@ -1,0 +1,37 @@
+module Main exposing (main)
+
+import Iter
+
+
+show : String -> a -> ()
+show name value =
+    let
+        _ =
+            Debug.log name value
+    in
+    ()
+
+
+evens : Int -> Int
+evens n =
+    0 .. 2 .. n - 1 |> Iter.sum
+
+
+report : () -> ()
+report () =
+    List.foldl (\_ u -> u)
+        ()
+        [ show "up" (0 .. 5 .. 20 |> Iter.toList)
+        , show "down" (10 .. -3 .. 1 |> Iter.toList)
+        , show "evens" (evens 10)
+        , show "zero step" (1 .. 0 .. 5 |> Iter.toList)
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

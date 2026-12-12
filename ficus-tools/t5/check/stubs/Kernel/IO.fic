@@ -1,0 +1,11 @@
+module Kernel.IO exposing (readBytes)
+
+-- Types only, until the kernel of T5-K2 is there: what Compiler.Bytes.Decode needs of it.
+
+import Kernel.ByteString exposing (ByteString)
+import T5.IO
+
+
+readBytes : String -> T5.IO.IO ByteString
+readBytes _ =
+    Debug.todo "Kernel.IO.readBytes"

@@ -1,0 +1,27 @@
+module C4Exit exposing (main)
+
+-- T1c-4 item 1, Cli.exit on a worker while a call is in flight: the loop thread is in the C (300 ms), another process's call is posted
+-- behind it; a third process exits with 3. The program ends with 3 when the C has returned, and the posted call (t4_t_fatal: _exit 99)
+-- is not made.
+
+import Cli
+import Concurrent
+import Process
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_slow" slow : Int -> Task Never Int
+extern task "t4_t_fatal" fatal : Int -> Task Never Int
+extern "t4_p_in" inSlow : Int -> Int
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (Concurrent.spawn (slow 300)
+            |> Task.andThen (\_ -> Concurrent.spawn (Task.succeed 1 |> Task.map inSlow |> Task.andThen fatal))
+            |> Task.andThen (\_ -> Concurrent.spawn (Task.succeed 1 |> Task.map inSlow |> Task.andThen (\_ -> Process.sleep 50) |> Task.andThen (\_ -> Cli.exit 3)))
+            |> Task.andThen (\_ -> Process.sleep 20000)
+            |> Task.map (\_ -> [ 0 ])
+        )

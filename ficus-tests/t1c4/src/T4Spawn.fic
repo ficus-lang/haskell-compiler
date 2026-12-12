@@ -1,0 +1,16 @@
+module T4Spawn exposing (main)
+
+-- T1c-4 item 3: a program that spawns, for every target: 4 processes compute, the app adds up.
+
+import Task exposing (Task)
+import Util
+
+
+work : Int -> Task Never Int
+work k =
+    Task.succeed k |> Task.map (\j -> List.sum (List.map (\x -> modBy 7 (x * j)) (List.range 1 20000)))
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program (Util.spawnN 4 work |> Task.andThen Util.awaitAll)

@@ -1,0 +1,64 @@
+module T1c3Lazy exposing (main)
+
+-- T1c-3: one global Lazy cell forced by 16 domains at once (the globals are sticky from the first spawn, so the cell is shared): one
+-- forcer runs the thunk (logged once), the others park until its value is stored (fic_mt_lazy.h), and every domain gets the same sum.
+
+import Concurrent exposing (Exit(..), Pid)
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+import Task exposing (Task)
+
+
+table : Lazy (List Int)
+table =
+    makeLazy
+        (\() ->
+            let
+                _ =
+                    Debug.log "table forced" ()
+            in
+            List.range 1 3000000
+        )
+
+
+use : Int -> Task Never Int
+use k =
+    Task.succeed () |> Task.map (\_ -> List.sum (lazyValue table) + k)
+
+
+spawnAll : Int -> List (Pid (Exit Never Int) Never) -> Task Never (List (Pid (Exit Never Int) Never))
+spawnAll k acc =
+    if k == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawn (use k) |> Task.andThen (\p -> spawnAll (k - 1) (p :: acc))
+
+
+awaitAll : List (Pid (Exit Never Int) Never) -> List (Exit Never Int) -> Task Never (List (Exit Never Int))
+awaitAll ps acc =
+    case ps of
+        [] ->
+            Task.succeed acc
+
+        p :: rest ->
+            Concurrent.await p |> Task.andThen (\e -> awaitAll rest (e :: acc))
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (spawnAll 16 [] |> Task.andThen (\ps -> awaitAll ps [])) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

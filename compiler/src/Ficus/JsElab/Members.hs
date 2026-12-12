@@ -119,7 +119,7 @@ eqFn env region t0 =
                 Nothing
                   | k /= R.KAny -> return Structural
                   | Just v <- Map.lookup n (_topVars env) -> fact (EqCheck.At (_encl env) (_encl env) v) >> return Structural
-                  | Just lid <- Map.lookup n (_letVars env) -> fact (EqCheck.At (_encl env) lid n) >> softTrouble >> return Structural
+                  | Just lid <- Map.lookup n (_letVars env) -> fact (EqCheck.At (_encl env) lid n) >> softTrouble env n >> return Structural
                   | otherwise -> return Structural
 
         t'@(R.TCon h n args)

@@ -1,0 +1,342 @@
+module T5.FilePath exposing
+    ( combine, addExtension, splitExtension, takeExtension, dropExtension, replaceExtension, takeExtensions, isExtensionOf
+    , splitFileName, takeFileName, dropFileName, replaceFileName, takeBaseName, takeDirectory
+    , splitPath, splitDirectories, joinPath, hasTrailingPathSeparator, addTrailingPathSeparator, dropTrailingPathSeparator
+    , isRelative, isAbsolute, makeRelative, normalise, equalFilePath, pathSeparator
+    )
+
+-- System.FilePath.Posix (R23): the functions are pure, with the edge cases of the package filepath.
+
+
+pathSeparator : Char
+pathSeparator =
+    '/'
+
+
+{-| Two parts: up to the last of the one character string `sep`, with it, and what is after it.
+-}
+breakEnd : String -> String -> ( String, String )
+breakEnd sep path =
+    case List.reverse (String.indexes sep path) of
+        last :: _ ->
+            ( String.left (last + 1) path, String.dropLeft (last + 1) path )
+
+        [] ->
+            ( "", path )
+
+
+{-| The slashes in front and the rest.
+-}
+splitDrive : String -> ( String, String )
+splitDrive path =
+    let
+        rest =
+            dropSlashes path
+    in
+    ( String.dropRight (String.length rest) path, rest )
+
+
+dropSlashes : String -> String
+dropSlashes path =
+    if String.startsWith "/" path then
+        dropSlashes (String.dropLeft 1 path)
+
+    else
+        path
+
+
+dropSlashesEnd : String -> String
+dropSlashesEnd path =
+    if String.endsWith "/" path then
+        dropSlashesEnd (String.dropRight 1 path)
+
+    else
+        path
+
+
+{-| `a </> b`
+-}
+combine : String -> String -> String
+combine a b =
+    if String.startsWith "/" b || a == "" then
+        b
+
+    else if b == "" || String.endsWith "/" a then
+        a ++ b
+
+    else
+        a ++ "/" ++ b
+
+
+
+-- EXTENSIONS
+
+
+{-| `path <.> ext`
+-}
+addExtension : String -> String -> String
+addExtension path ext =
+    if ext == "" || String.startsWith "." ext then
+        path ++ ext
+
+    else
+        path ++ "." ++ ext
+
+
+splitExtension : String -> ( String, String )
+splitExtension path =
+    let
+        ( dir, file ) =
+            breakEnd "/" path
+
+        ( name, ext ) =
+            breakEnd "." file
+    in
+    if name == "" then
+        ( path, "" )
+
+    else
+        ( dir ++ String.dropRight 1 name, "." ++ ext )
+
+
+takeExtension : String -> String
+takeExtension path =
+    Tuple.second (splitExtension path)
+
+
+dropExtension : String -> String
+dropExtension path =
+    Tuple.first (splitExtension path)
+
+
+replaceExtension : String -> String -> String
+replaceExtension path ext =
+    addExtension (dropExtension path) ext
+
+
+takeExtensions : String -> String
+takeExtensions path =
+    let
+        file =
+            takeFileName path
+    in
+    case String.indexes "." file of
+        first :: _ ->
+            String.dropLeft first file
+
+        [] ->
+            ""
+
+
+isExtensionOf : String -> String -> Bool
+isExtensionOf ext path =
+    String.endsWith
+        (if String.startsWith "." ext then
+            ext
+
+         else
+            "." ++ ext
+        )
+        (takeExtensions path)
+
+
+
+-- FILE NAMES
+
+
+splitFileName : String -> ( String, String )
+splitFileName path =
+    case breakEnd "/" path of
+        ( "", file ) ->
+            ( "./", file )
+
+        parts ->
+            parts
+
+
+takeFileName : String -> String
+takeFileName path =
+    Tuple.second (breakEnd "/" path)
+
+
+dropFileName : String -> String
+dropFileName path =
+    Tuple.first (splitFileName path)
+
+
+replaceFileName : String -> String -> String
+replaceFileName path name =
+    combine (Tuple.first (breakEnd "/" path)) name
+
+
+takeBaseName : String -> String
+takeBaseName path =
+    dropExtension (takeFileName path)
+
+
+takeDirectory : String -> String
+takeDirectory path =
+    dropTrailingPathSeparator (dropFileName path)
+
+
+
+-- DIRECTORIES
+
+
+{-| `/a//b/c` is `/`, `a//`, `b/`, `c`.
+-}
+splitPath : String -> List String
+splitPath path =
+    case splitDrive path of
+        ( "", rest ) ->
+            splitPathHelp rest []
+
+        ( drive, rest ) ->
+            drive :: splitPathHelp rest []
+
+
+splitPathHelp : String -> List String -> List String
+splitPathHelp path done =
+    if path == "" then
+        List.reverse done
+
+    else
+        case String.indexes "/" path of
+            first :: _ ->
+                let
+                    rest =
+                        dropSlashes (String.dropLeft first path)
+                in
+                splitPathHelp rest (String.dropRight (String.length rest) path :: done)
+
+            [] ->
+                List.reverse (path :: done)
+
+
+splitDirectories : String -> List String
+splitDirectories path =
+    List.map dropTrailingPathSeparator (splitPath path)
+
+
+joinPath : List String -> String
+joinPath parts =
+    List.foldr combine "" parts
+
+
+hasTrailingPathSeparator : String -> Bool
+hasTrailingPathSeparator path =
+    String.endsWith "/" path
+
+
+addTrailingPathSeparator : String -> String
+addTrailingPathSeparator path =
+    if String.endsWith "/" path then
+        path
+
+    else
+        path ++ "/"
+
+
+dropTrailingPathSeparator : String -> String
+dropTrailingPathSeparator path =
+    case dropSlashesEnd path of
+        -- only slashes: they are the root
+        "" ->
+            path
+
+        rest ->
+            rest
+
+
+isRelative : String -> Bool
+isRelative path =
+    not (String.startsWith "/" path)
+
+
+isAbsolute : String -> Bool
+isAbsolute path =
+    String.startsWith "/" path
+
+
+normalise : String -> String
+normalise path =
+    let
+        ( drive, rest ) =
+            splitDrive path
+
+        parts =
+            joinPath (List.filter (\part -> part /= ".") (splitDirectories rest))
+
+        result =
+            if drive /= "" then
+                "/" ++ parts
+
+            else if parts == "" then
+                "."
+
+            else
+                parts
+    in
+    if (String.endsWith "/" rest || String.endsWith "/." rest) && not (String.endsWith "/" result) then
+        result ++ "/"
+
+    else
+        result
+
+
+equalFilePath : String -> String -> Bool
+equalFilePath a b =
+    dropTrailingPathSeparator (normalise a) == dropTrailingPathSeparator (normalise b)
+
+
+makeRelative : String -> String -> String
+makeRelative root path =
+    let
+        ( rootDrive, rootRest ) =
+            splitDrive root
+
+        ( pathDrive, pathRest ) =
+            splitDrive path
+    in
+    if equalFilePath root path then
+        "."
+
+    else if rootDrive /= pathDrive then
+        path
+
+    else
+        makeRelativeHelp path rootRest pathRest
+
+
+makeRelativeHelp : String -> String -> String -> String
+makeRelativeHelp path root rest =
+    if root == "" then
+        dropSlashes rest
+
+    else
+        let
+            ( root1, root2 ) =
+                firstPart root
+
+            ( rest1, rest2 ) =
+                firstPart rest
+        in
+        if equalFilePath root1 rest1 then
+            makeRelativeHelp path root2 rest2
+
+        else
+            path
+
+
+firstPart : String -> ( String, String )
+firstPart path =
+    let
+        start =
+            dropSlashes path
+    in
+    case String.indexes "/" start of
+        first :: _ ->
+            ( String.left first start, dropSlashes (String.dropLeft first start) )
+
+        [] ->
+            ( start, "" )

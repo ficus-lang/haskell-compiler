@@ -3,6 +3,7 @@
 module Ficus.Mono.CGen.Program
   ( generate
   , generateWith
+  , generateFor
   )
   where
 
@@ -25,8 +26,12 @@ import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FileSystem as FileSystem
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
+import qualified Ficus.Mono.MtExit as MtExit
 import qualified Ficus.Mono.MtMode as MtMode
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, vectorRuntime, vectorRuntimeMt)
+import qualified Ficus.Mono.MtSelect as MtSelect
+import qualified Ficus.Mono.MtSched as MtSched
+import qualified Ficus.Mono.MtSites as MtSites
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
@@ -68,7 +73,14 @@ generate = generateWith []
 
 -- | E2: with the order of the effect managers of Elm's JS output (Ficus.Mono.ManagerOrder; Make computes it when the program has managers)
 generateWith :: [Entry] -> Bool -> MProgram -> Either [String] String
-generateWith order rcMode program =
+generateWith = generateFor True
+
+
+-- | T1c-2: `native` says the build may run threads (a native executable, C file or .gui; not WASM): such a program is an MT
+-- program when it reaches Concurrent.spawn (Ficus.Mono.MtSelect)
+generateFor :: Bool -> [Entry] -> Bool -> MProgram -> Either [String] String
+generateFor native order rcMode program =
+  let mt = MtSelect.select native program in
   case mpMain program of
     Nothing -> Left [ "internal: no main" ]
     Just root ->
@@ -80,7 +92,7 @@ generateWith order rcMode program =
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program)
-        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 "" False Set.empty Nothing
+        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 "" False Set.empty Nothing mt
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
@@ -94,7 +106,7 @@ generateWith order rcMode program =
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
               lazyOut = lazyUsed (unlines (filter (not . isLazyLine) (gOut final)))
-              body = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              body = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then (if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
               isLazyLine l = lazyMark `List.isPrefixOf` dropWhile (== ' ') l
               unLazy l = let (ind, rest) = span (== ' ') l in ind ++ drop (length lazyMark) rest
               pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_off)
@@ -102,7 +114,9 @@ generateWith order rcMode program =
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
               -- T1a: a program that calls a kernel of Concurrent gets the patched scheduler and runtime/fic_conc.h after it
               usesConc = usesSched && concUsed body
-              schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ MtMode.pick concRuntime concRuntimeMt else schedRuntime
+              -- T1c-3 review: an MT program with workers (runtime/fic_mt_work.h)
+              mtConc = mt && usesConc
+              schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ MtMode.pick mt concRuntime concRuntimeMt else schedRuntime
               -- IO-a: a program that reaches a shim of runtime/fic_io.h gets it before the scheduler, whose loops stop at Cli.exit
               usesIoRt = Io.bodyUsesIo body
               schedText1 = if usesIoRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Io.patchSched schedText0) else schedText0
@@ -111,43 +125,45 @@ generateWith order rcMode program =
               schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
               -- IO-c: the poll wait of runtime/fic_loop.h (asynchronous extern tasks, the runner's stdin lines)
-              usesLoopRt = FfiLoop.usesLoop body     -- GUI-R4e: also every program with C FFI sources (fic_post, fic_ffi_watch)
+              usesLoopRt = FfiLoop.usesLoop body || mtConc     -- GUI-R4e: also every program with C FFI sources (fic_post, fic_ffi_watch); T1c-3: every MT program (the workers post to the loop thread)
               schedText4 = if usesLoopRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Loop.patchSched schedText3) else schedText3
               schedText5 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText4) else schedText4
               -- DOM-d: the bindings of elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx), only in programs that use them
               schedText6 = if BrowserFx.bodyUsesBrowserFx body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchSched schedText5) else schedText5
               -- DOM-d: a browser program's event loop runs a replayed trace natively (FIC_DOM_EVENTS)
-              schedText = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText6) else schedText6
+              schedText7 = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText6) else schedText6
+              -- T1c-2: an MT program with Concurrent's scheduler: the domain hooks of the owner check (Ficus.Mono.MtSched), last
+              schedText = if mtConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (MtSched.patchSched schedText7) else schedText7
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
               builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
-                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine ++ MtMode.pick prelude preludeMt ++ "\n"     -- T1c-1: FICUS_MT=1
-                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
-                    ++ (if MonoExtern.userExterns body then builderCheck ffiVecRuntime ++ "\n" else "")     -- FFI-b
+                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine mt ++ MtExit.exitRuntime mtConc ++ MtMode.pick mt prelude preludeMt ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn
+                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck (MtMode.pick mtConc ffiRuntime ffiRuntimeMt) ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
+                    ++ (if MonoExtern.userExterns body then builderCheck (MtMode.pick mtConc ffiVecRuntime ffiVecRuntimeMt) ++ "\n" else "")     -- FFI-b
                     ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then builderCheck FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
-                    ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
+                    ++ (if FileSystem.bodyUsesFs body then MtMode.pick mtConc FileSystem.fsRuntime FileSystem.fsRuntimeMt ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtMode.pick vectorRuntime vectorRuntimeMt ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then MtMode.pick closureRuntime closureRuntimeMt ++ "\n" else "")
-                    ++ (if lazyUsed body then MtMode.pick lazyRuntime lazyRuntimeMt ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
-                    ++ (if "fic_vsort" `List.isInfixOf` body then MtMode.pick sortRuntime sortRuntimeMt ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtMode.pick mt vectorRuntime vectorRuntimeMt ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then MtMode.pick mt closureRuntime closureRuntimeMt ++ "\n" else "")
+                    ++ (if lazyUsed body then MtMode.pick mt lazyRuntime lazyRuntimeMt ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
+                    ++ (if "fic_vsort" `List.isInfixOf` body then MtMode.pick mt sortRuntime sortRuntimeMt ++ "\n" else "")
                     ++ (if "fic_fd_" `List.isInfixOf` body then fdlibmRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_sz_", "FIC_SZ_"] then sizedRuntime ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then MtMode.pick jsArrayRuntime jsArrayRuntimeMt ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_", "fic_vdom_", "fic_file_"] then stringRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then MtMode.pick mt jsArrayRuntime jsArrayRuntimeMt ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_", "fic_vdom_", "fic_file_"] then MtMode.pick mt stringRuntime stringRuntimeMt ++ "\n" else "")
                     -- the kernels of elm/json and elm/bytes, after the runtimes they are written with
                     ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then jsonRuntime ++ "\n" else "")     -- WEB-file: descriptions are JSON
                     ++ (if "fic_bytes_" `List.isInfixOf` body then bytesRuntime ++ "\n" else "")
                     ++ (if "fic_re_" `List.isInfixOf` body then regexRuntime ++ "\n" else "")
                     ++ (if "fic_vdom_" `List.isInfixOf` body then vdomRuntime ++ "\n" else "")     -- DOM-a
-                    ++ (if "fic_browser_" `List.isInfixOf` body then MtMode.pick vdomDiffRuntime vdomDiffRuntimeMt ++ "\n" else "")     -- DOM-b
+                    ++ (if "fic_browser_" `List.isInfixOf` body then MtMode.pick mt vdomDiffRuntime vdomDiffRuntimeMt ++ "\n" else "")     -- DOM-b
                     ++ (if WebMisc.bodyUsesUrl body then WebMisc.urlRuntime ++ "\n" else "")     -- WEB-misc
                     ++ (if any (`List.isInfixOf` body) ["fic_bag_", "fic_app_model"] then platformRuntime ++ "\n" else "")
                     -- E2: the scheduler and the dispatch, only for programs that use a task, a bag or a manager
                     -- E3a: in a program with ports or flags, fic_sched.h's E2 section of the ports (under FIC_TAG_JNULL) is replaced by
                     -- runtime/fic_ports.h, so it is skipped; fic_sched.h itself is unchanged, and so is the C of every other program
                     ++ ExternTask.runtimeBefore body usesPorts     -- FFI-e1
-                    ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
+                    ++ (if usesIoRt then MtMode.pick mtConc Io.ioRuntime Io.ioRuntimeMt ++ "\n" else "")     -- IO-a
                     ++ (if usesSched && usesLoopRt then Loop.loopRuntime ++ "\n" ++ FfiLoop.ffiLoopRuntime body else "")     -- IO-c; GUI-R4e
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
@@ -161,8 +177,8 @@ generateWith order rcMode program =
                     ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()", "fic_runner_input()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
                     ++ Stdin.runnerInputRuntime body     -- IO-c: `port input`
                     ++ ExternAsync.runtimePre body                 -- FFI-e2
-                    ++ ExternTask.runtimeAfterWith (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
-                    ++ ExternAsync.runtimeAfter body               -- FFI-e2
+                    ++ ExternTask.runtimeAfterWith mtConc (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
+                    ++ ExternAsync.runtimeAfter mtConc body               -- FFI-e2
                     ++ (if Stdin.bodyUsesStdin body then Stdin.stdinRuntime ++ "\n" else "")     -- IO-c: Console's reads
                     ++ "\n" ++ body)
         errs -> Left errs
@@ -196,8 +212,9 @@ program' info root clones =
       -- (runtime/fic_mt_cross.h fic_mt_globals); they are made sticky at the first spawn (fic_mt_stick_globals, T1c-2), and swept at
       -- the end (fic_mt_unstick, below)
       rcInit <- gets gRc
+      mtOn <- gets gMt
       let globalPaths = concatMap (\d -> refPaths (mdResult d) (globalName d)) values
-          stickRoots = if MtMode.mtOn && rcInit && not (null globalPaths) then Just (length globalPaths) else Nothing
+          stickRoots = if mtOn && rcInit && not (null globalPaths) then Just (length globalPaths) else Nothing
       forM_ stickRoots (\n -> emit ("static fic_ref fic_mt_roots[" ++ show n ++ "];        /* T1c-1: the globals' reference paths (fic_mt_cross.h) */"))
       emit "static void fic_init(void) {"
       indented (forM_ values (\d -> emit (globalName d ++ " = " ++ valueName d ++ "();")))
@@ -246,7 +263,7 @@ program' info root clones =
                   unless (null values) $
                     do  forM_ values (\d -> mapM_ (\p -> emit (lazyMark ++ "fic_lazy_sever_root(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d)))
                         emit (lazyMark ++ "fic_lazy_sever_run();")
-                  unless (MtMode.mtOn) (forM_ values (\d -> mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d))))
+                  unless mtOn (forM_ values (\d -> mapM_ (\p -> emit ("fic_drop(" ++ p ++ ");")) (refPaths (mdResult d) (globalName d))))
                   emit "#endif"
             when rcMode (emit "/* PK_RELEASE */")
             -- T1c-1 review 1, S1: in an MT program the globals are swept (fic_mt_unstick) after everything else that may hold a part

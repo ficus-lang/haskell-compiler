@@ -1,0 +1,55 @@
+module X3LazyCall exposing (main)
+
+-- T1c-4 review, item 4: can a worker and the loop thread wait for each other? The loop thread is inside the user's C (t4_t_until: it
+-- waits there for a worker's pure extern t4_p_mark; 10 s at most, then 0); meanwhile the workers force global Lazy values (two of them
+-- need each other's result in turn, never in a cycle), log through stdout and post calls of their own behind the one that runs. The
+-- call returns 1: no worker needed the loop thread to reach its mark.
+
+import Lazy exposing (Lazy)
+import Process
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_until" until : Task Never Int
+extern task "t4_t_add" add : Int -> Int -> Task Never Int
+extern task "t4_t_here" here : Task Never ()
+extern "t4_p_mark" mark : Int -> Int
+extern "t4_p_nap" nap : Int -> Int
+
+
+loop : Int -> Int -> Int
+loop n acc =
+    if n == 0 then
+        acc
+
+    else
+        loop (n - 1) (modBy 1000003 (acc * 31 + n))
+
+
+big : Lazy (List Int)
+big =
+    Lazy.makeLazy (\_ -> List.map (\i -> loop 20000 i) (List.range 1 300))
+
+
+total : Lazy Int
+total =
+    Lazy.makeLazy (\_ -> List.foldl (\x a -> modBy 1000003 (a + x)) (nap 20) (Lazy.lazyValue big))
+
+
+worker : Int -> Task Never Int
+worker who =
+    Process.sleep (toFloat (modBy 2 who))
+        |> Task.andThen (\_ -> Util.log "forced" (Lazy.lazyValue total - nap 0 + mark 0))
+        |> Task.andThen (\t -> add t 1)
+        |> Task.map (\t -> t - Lazy.lazyValue total)
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (here
+            |> Task.andThen (\_ -> Util.spawnN 6 worker)
+            |> Task.andThen (\ps -> until |> Task.andThen (\u -> Util.awaitAll ps |> Task.map (\rs -> u :: rs)))
+            |> Task.map (\rs -> List.length (Lazy.lazyValue big) :: rs)
+        )

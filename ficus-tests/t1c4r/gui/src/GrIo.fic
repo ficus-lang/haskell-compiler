@@ -1,0 +1,64 @@
+port module GrIo exposing (main)
+
+-- T1c-4 review, finding M1 (ficus-tests/t1c4r/gui.py): a native .gui that reaches Concurrent.spawn and uses a module of runtime/fic_io.h
+-- (Console here; the compiler refuses Cli.exit in a page). `go` 1: two domains print a line each, "printed 2"; `go` 2: one domain
+-- prints three lines from its worker, "printed 0".
+
+import Browser
+import Concurrent exposing (Exit(..), Pid)
+import Console
+import Html exposing (Html, text)
+import Process
+import Task exposing (Task)
+
+
+port out : String -> Cmd msg
+
+
+port go : (Int -> msg) -> Sub msg
+
+
+type Msg
+    = Go Int
+    | Printed Int
+
+
+say : Int -> Task Never Int
+say k =
+    Process.sleep 1 |> Task.andThen (\_ -> Console.print ("domain " ++ String.fromInt k ++ "\n")) |> Task.map (\_ -> 1)
+
+
+both : Task Never Int
+both =
+    Concurrent.spawn (say 1)
+        |> Task.andThen (\a -> Concurrent.spawn (say 1) |> Task.andThen (\b -> Concurrent.await a |> Task.andThen (\_ -> Concurrent.await b)))
+        |> Task.map (\_ -> 2)
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update msg m =
+    case msg of
+        Go 1 ->
+            ( m, Task.perform Printed both )
+
+        Go _ ->
+            ( m
+            , Task.perform Printed
+                (Concurrent.spawn (say 2 |> Task.andThen (\_ -> say 3) |> Task.andThen (\_ -> say 4))
+                    |> Task.andThen Concurrent.await
+                    |> Task.map (\_ -> 0)
+                )
+            )
+
+        Printed n ->
+            ( m, out ("printed " ++ String.fromInt n) )
+
+
+main : Program () () Msg
+main =
+    Browser.element
+        { init = \_ -> ( (), Cmd.none )
+        , update = update
+        , view = \_ -> text ""
+        , subscriptions = \_ -> go Go
+        }

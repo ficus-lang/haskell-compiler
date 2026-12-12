@@ -5,6 +5,7 @@ module Ficus.JsElab.Types
   , bindPatterns
   , letId
   , defNameOf
+  , defBody
   , isCoreType
   , hasMember
   , typeText
@@ -85,7 +86,10 @@ defBody def =
 -- the names a pattern binds are monomorphic (they hide a let definition of the same name)
 bindPatterns :: [Can.Pattern] -> Env -> Env
 bindPatterns patterns env =
-  env { _locals = foldr (\n -> Map.insert n Nothing) (_locals env) (concatMap patternNames patterns) }
+  env { _locals = bind (_locals env), _allLocals = bind (_allLocals env) }
+  where
+    bind locals = foldr (\n -> Map.insert n Nothing) locals names
+    names = concatMap patternNames patterns
 
 
 patternNames :: Can.Pattern -> [N.Name]

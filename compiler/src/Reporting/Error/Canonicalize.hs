@@ -33,6 +33,7 @@ import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
 import qualified Reporting.Error.Derive as Derive
 import qualified Reporting.Error.Kind as Kind
+import qualified Reporting.Error.Range as Range
 import Reporting.Doc (Doc, (<+>))
 import qualified Reporting.Render.Code as Code
 import qualified Reporting.Render.Type as RT
@@ -53,6 +54,7 @@ data Error
   | BadArity_Type A.Region T.Name Int Int
   | BadArity_Pattern A.Region N.Name Int Int
   | Binop A.Region Op.Name Op.Name
+  | RangeParts A.Region Int                                    -- Ficcus (RANGE-2): `a .. b .. c .. d`
   | DuplicateDecl N.Name A.Region A.Region
   | DuplicateType T.Name A.Region A.Region
   | DuplicateCtor N.Name A.Region A.Region
@@ -180,6 +182,9 @@ toReport source err =
             D.reflow
               "I do not know how to group these expressions. Add parentheses for me!"
           )
+
+    RangeParts region count ->
+      Range.tooManyParts source region count
 
     DuplicateDecl name r1 r2 ->
       nameClash source r1 r2 $

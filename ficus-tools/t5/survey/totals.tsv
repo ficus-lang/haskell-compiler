@@ -1,79 +1,79 @@
 construct	files	hits
-lines	353	98353
-sigs	348	5089
-data	180	575
-newtype	43	59
-synonym	70	123
-recordFields	106	854
-recordUpdate	72	466
+lines	362	99206
+sigs	354	5183
+data	183	582
+newtype	45	72
+synonym	72	124
+recordFields	106	859
+recordUpdate	73	480
 recordCon	25	55
-where	211	690
-guardedRhs	205	1927
-patternGuard	93	576
-case	308	3645
+where	204	662
+guardedRhs	208	1909
+patternGuard	94	577
+case	312	3663
 lambdaCase	0	0
-if	231	1414
+if	231	1421
 multiWayIf	2	2
-let	208	1197
-lambda	224	1652
-listComp	143	1121
+let	207	1163
+lambda	222	1650
+listComp	144	1122
 class	1	1
-instance	30	89
-derivEq	46	78
+instance	31	91
+derivEq	47	79
 derivOrd	27	32
-derivShow	19	42
-derivOther	1	2
-context	25	121
-forall	11	11
-do	198	2424
-doLet	124	994
-fmapOps	145	760
-apOps	187	2786
-bindOps	104	455
+derivShow	18	41
+derivOther	2	5
+context	26	121
+forall	0	0
+do	201	2469
+doLet	125	994
+fmapOps	148	782
+apOps	190	2882
+bindOps	104	456
 traverseFamily	118	919
-bang	48	174
-seqOps	7	13
+bang	45	178
+seqOps	8	14
 section	112	281
-compose	142	456
-dollar	203	3784
-primedNames	132	434
-divModOps	14	30
+compose	139	447
+dollar	206	3792
+primedNames	126	425
+divModOps	15	33
 tuple4	21	111
-unsafePerformIO	35	68
-IORef	14	97
-ST	11	61
-MVar	6	62
+unsafePerformIO	35	67
+IORef	11	92
+ST	5	59
+MVar	6	63
 forkIO	3	5
 STM	0	0
 exceptions	44	191
-DataMap	178	2423
+DataMap	179	2419
 DataSet	81	804
-DataList	231	1619
-DataIntMap	3	7
+DataList	232	1593
+DataIntMap	5	39
 DataArray	1	12
-ByteString	51	386
+ByteString	50	382
 State	43	449
-MagicHash	64	3455
-inlinePragmas	81	490
+MagicHash	13	1709
+inlinePragmas	86	548
 quasiQuote	31	435
 splice	55	226
 infiniteList	60	164
 lazyPat	0	0
 viewPat	0	0
-asPat	125	345
+asPat	125	348
 recordDotDot	0	0
 fixityDecl	2	2
 patternSynonym	2	3
-localFunction	224	1416
-instance Applicative	12	12
+localFunction	215	1343
+instance Applicative	13	13
 instance Context	4	4
 instance Eq	12	18
 instance Eq1	2	2
-instance Exception	3	3
+instance Exception	2	2
 instance Foldable	1	1
-instance Functor	15	16
+instance Functor	16	17
 instance IsString	1	1
-instance Monad	10	10
+instance Monad	11	11
 instance Monoid	1	1
 instance Ord	12	17
 instance Semigroup	1	1
