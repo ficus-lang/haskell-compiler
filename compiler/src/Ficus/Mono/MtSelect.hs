@@ -10,8 +10,8 @@ module Ficus.Mono.MtSelect
 -- T1c-2 (docs/T1C-REFRESH.md section 5, T1-D12): the runtime mode of a program. MT mode (the MT text of the runtime files,
 -- Ficus.Mono.MtMode) for a native program that reaches Concurrent.spawn or Concurrent.spawnWith, ST mode (the C of before, byte for
 -- byte) for every other one. Both spawns are `spawnRaw` of overlay/Concurrent.elm, a kernel (Ficus.Mono.Concurrent.concKernels): the
--- program reaches it when one of its clones calls it. The WASM builds (the reactor, the pages, .wasm and .mjs) stay ST: T1c is
--- refused there (WASM-DESIGN Q5; the fallback is T1c-4), as is a native GUI (the reactor case is T1c-4).
+-- program reaches it when one of its clones calls it. T1c-4: a native GUI too (runtime/fic_mt_rx.h). The WASM builds (the reactor, the
+-- pages, .wasm and .mjs) stay ST, as JavaScript: the processes run on one thread there, and the compiler says so (Threads, terminal).
 -- FICUS_MT=1 or FICUS_MT=0 forces the mode for every program (tests: every example as an MT program; a spawning program as ST).
 
 
@@ -34,7 +34,7 @@ forced =
         return (case v of { Just "1" -> Just True; Just "0" -> Just False; _ -> Nothing })
 
 
--- | MT mode for this program: `native` says the build may be MT (a native executable or C file, not WASM, not a GUI reactor)
+-- | MT mode for this program: `native` says the build may be MT (a native executable, C file or .gui, not WASM)
 select :: Bool -> MProgram -> Bool
 select native program =
   case forced of

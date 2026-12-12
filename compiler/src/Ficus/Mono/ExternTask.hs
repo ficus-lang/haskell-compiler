@@ -47,6 +47,7 @@ import qualified Reporting.Annotation as A
 import Ficus.Mono.Class (MType(..))
 import Ficus.Mono.CRuntime (ffiTaskPortsRuntime, ffiTaskRuntime, ffiTaskRuntimeMt)
 import Ficus.Mono.Extern (FfiType(..), argC, classify, display, protoMarker, scalarC)
+import qualified Ficus.Mono.MtCall as MtCall
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -185,9 +186,10 @@ outWord t v =
     FSized _ -> ("fic_w_i((int64_t)(" ++ v ++ "))", False)
 
 
--- | the prototype of the shim and the helper of the symbol (one text, written once at HELPER_MARK)
-helperText :: String -> TaskSig -> String
-helperText sym (TaskSig args er va) =
+-- | the prototype of the shim and the helper of the symbol (one text, written once at HELPER_MARK); `mt`: an MT program, where the
+-- user's C is called on the loop thread (T1c-4, Ficus.Mono.MtCall)
+helperText :: Bool -> String -> TaskSig -> String
+helperText mt sym (TaskSig args er va) =
   unlines $
     [ "extern int " ++ sym ++ "(" ++ (if null protoArgs then "void" else List.intercalate ", " protoArgs) ++ "); " ++ protoMarker
     -- W2: the generic walks read the references packed after the code pointer; the words w are 8 bytes (not where packed references
@@ -202,7 +204,9 @@ helperText sym (TaskSig args er va) =
     ++
     [ "  int r;"
     , "  (void)u; (void)c;"
-    , "  FIC_FFI_ENTER(\"" ++ sym ++ "\");"
+    ]
+    ++ MtCall.onLoop mt sym ++
+    [ "  FIC_FFI_ENTER(\"" ++ sym ++ "\");"
     , "  r = " ++ sym ++ "(" ++ List.intercalate ", " callArgs ++ ");"
     , "  FIC_FFI_LEAVE();"
     , "  if (r == 0) {"
@@ -281,5 +285,5 @@ runtimeAfter = runtimeAfterWith False ""
 -- `workers`: an MT program with Concurrent's scheduler (T1c-3)
 runtimeAfterWith :: Bool -> String -> String -> Bool -> String
 runtimeAfterWith workers mid body usesPorts
-  | marker `List.isInfixOf` body = (if workers then ffiTaskRuntimeMt else ffiTaskRuntime) ++ "\n" ++ mid ++ (if usesPorts then ffiTaskPortsRuntime ++ "\n" else "")
+  | marker `List.isInfixOf` body = (if workers then ffiTaskRuntimeMt else ffiTaskRuntime ++ MtCall.withoutWorkers body) ++ "\n" ++ mid ++ (if usesPorts then ffiTaskPortsRuntime ++ "\n" else "")
   | otherwise = ""

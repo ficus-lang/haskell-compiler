@@ -313,7 +313,18 @@ static void fic_reg_del(void *o) {
 /* W1: the byte size n * esize + extra of a buffer or object whose counts are 64 bit. On a 4 byte size_t (wasm32) a size that does
    not fit would wrap to a small allocation that is then overrun; it stops the program as a failed allocation does. */
 static inline size_t fic_size(int64_t n, size_t esize, size_t extra) {
+#ifndef FIC_MT
   if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - extra) / (esize != 0 ? esize : 1)) { fflush(stdout); fputs("Ficus: out of memory\n", stderr); abort(); }
+#else
+  if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - extra) / (esize != 0 ? esize : 1)) {
+#ifdef FIC_MT_EXIT_H                                                 /* T1c-4: a worker may come here: the wait for stdout has a limit */
+    fic_mt_crash_flush();
+#else
+    fflush(stdout);
+#endif
+    fputs("Ficus: out of memory\n", stderr); abort();
+  }
+#endif
   return (size_t)n * esize + extra;
 }
 

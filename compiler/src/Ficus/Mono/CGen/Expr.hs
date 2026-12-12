@@ -875,7 +875,8 @@ kernelCall info cls name key args =
         Left why -> failWith why
         Right sg ->
           do  vals <- atoms info args
-              let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText) sym sg     -- FFI-e2
+              mtOn <- gets gMt
+              let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText mtOn) sym sg     -- FFI-e2
               modify' (\g -> g { gProtos = if taskHelper `elem` gProtos g then gProtos g else taskHelper : gProtos g })
               return ((if ExternAsync.isAsyncSym sym then ExternAsync.callText else ExternTask.callText) sym sg vals)
     -- FFI-a1: a pure extern: the C symbol with the mapped arguments (Ficus.Mono.Extern); its prototype goes with the helpers

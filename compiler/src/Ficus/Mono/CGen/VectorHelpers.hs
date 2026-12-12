@@ -22,7 +22,7 @@ module Ficus.Mono.CGen.VectorHelpers
 -- Ficus.Mono.CGen: the support of the JsArray and Vector kernels: element layout and storage, the checked update, sort modes, kernel values.
 
 
-import Control.Monad.State.Strict (modify')
+import Control.Monad.State.Strict (gets, modify')
 import qualified Data.List as List
 import qualified Data.Set as Set
 import qualified Data.Map.Strict as Map
@@ -204,7 +204,8 @@ kernelValue info name key =
       case ExternTask.signature ("the extern task of C symbol `" ++ ExternAsync.cSymbol sym ++ "`") ft of
         Left why -> failWith why
         Right sg ->
-          do  let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText) sym sg     -- FFI-e2
+          do  mtOn <- gets gMt
+              let taskHelper = (if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText mtOn) sym sg     -- FFI-e2
               modify' (\g -> g { gProtos = if taskHelper `elem` gProtos g then gProtos g else taskHelper : gProtos g })
               variable CRef ((if ExternAsync.isAsyncSym sym then ExternAsync.callText else ExternTask.callText) sym sg [])
     _ -> failWith ("kernel value `" ++ name ++ "` is not supported by the C generator yet")

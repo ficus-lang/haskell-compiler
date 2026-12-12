@@ -33,7 +33,7 @@
  * stand-in Elm process (a "proxy"); when the proxy ends (a succeed or fail with an empty stack: fic_mt_proxy_done) its value crosses
  * back and resumes the process (FIC_MI_RESUME, ignored if the process was killed meanwhile: its seq moved on). A kill of the waiting
  * process posts FIC_MI_CANCEL, which kills the proxy (an extern's cancel runs). An E2 Process.kill of a process of another thread is
- * posted to that thread (FIC_MI_EKILL). */
+ * posted to that thread (FIC_MI_EKILL). T1c-4: a synchronous extern task of the user's C is posted the same way (fic_mt_call.h). */
 #include <pthread.h>
 #include <unistd.h>
 
@@ -43,6 +43,7 @@
 #endif
 #define FIC_MT_TIMER_POSTED 8            /* fic_proc.timer of a process whose binding was posted (>= 0: kills cancel; < FIC_FFIA_BASE) */
 #define FIC_MT_BIND_WAIT 96u             /* the placeholder binding it waits in (never runs) */
+#define FIC_MT_BIND_CALL 97u             /* a synchronous extern task of the user's C, stepped by a worker (fic_mt_call.h) */
 FIC_STATIC_ASSERT(FIC_TAG_PROC == FIC_MT_TAG_PROC, proc_tag_mt);      /* the crossing walk knows the tag (fic_mt_cross.h, M1) */
 #define FIC_MT_HOME_OF_ID(id) ((uint32_t)(((id) >= 0 ? (id) : -(id) - 1) % FIC_MT_HOMES))
 
@@ -88,6 +89,10 @@ static void fic_mt_do_spawn(fic_cproc *c, fic_ref body);
 static void fic_mt_do_kill(fic_cproc *c);
 static void fic_mt_proxies_free(void);
 static void fic_mt_worker_left(void);
+#ifdef FIC_HOST_RX
+static int fic_mt_rx_hold(fic_mt_item *it);
+#endif
+static fic_ref fic_mt_call_root(fic_ref bind);
 
 static fic_mt_item *fic_mt_item_new(uint32_t kind) {
   fic_mt_item *it = (fic_mt_item *)calloc(1, sizeof *it);
@@ -122,6 +127,9 @@ static void fic_mt_run_items(fic_mt_item *it, int counted) {
 static void fic_mt_loop_item(void *env) {
   fic_mt_item *it = (fic_mt_item *)env;
   it->next = NULL;
+#ifdef FIC_HOST_RX
+  if (fic_mt_rx_hold(it)) return;                                  /* T1c-4: a slice left work queued (fic_mt_rx.h) */
+#endif
   fic_mt_run_items(it, 0);
   if (!fic_sched_working) fic_sched_enqueue(NULL);
 }
@@ -175,13 +183,7 @@ static void fic_mt_timers(void) {
 }
 
 /* wait on the worker's condition variable until the loop time `deadline` (ms; the monotonic clock: real time only) */
-static void fic_mt_wait_until(fic_mt_worker *w, double deadline) {
-  struct timespec ts;
-  double ms = fic_clock_base + deadline, s = (double)(int64_t)(ms / 1000);
-  long ns = (long)((ms - s * 1000) * 1e6);
-  ts.tv_sec = (time_t)s; ts.tv_nsec = ns < 0 ? 0 : ns > 999999999L ? 999999999L : ns;
-  pthread_cond_timedwait(&w->cv, &w->mu, &ts);
-}
+static void fic_mt_wait_until(fic_mt_worker *w, double deadline) { fic_mt_cond_until(&w->cv, &w->mu, fic_clock_base + deadline); }
 
 /* the loop thread, after the join, under FIC_MT_DOM_ALL: the run queue and the timers a worker left. The records of fic_conc.h hold their
    processes until fic_conc_teardown, which finds no timer of them any more and gives up their roots */
@@ -236,12 +238,25 @@ static void *fic_mt_worker_main(void *arg) {
   return NULL;
 }
 
+/* T1c-4: a worker gets the stack of main (FIC_STACK_MB, fic_rt.h: address space only), so a deep recursion that runs on the loop thread
+   runs on a worker too; the system's default size if it cannot be had */
+static int fic_mt_thread_start(fic_mt_worker *w, uintptr_t me) {
+#ifndef FIC_NO_BIG_STACK
+  pthread_attr_t at;
+  if (pthread_attr_init(&at) == 0) {
+    int ok = pthread_attr_setstacksize(&at, (size_t)FIC_STACK_MB << 20) == 0 && pthread_create(&w->th, &at, fic_mt_worker_main, (void *)me) == 0;
+    pthread_attr_destroy(&at);
+    if (ok) return 0;
+  }
+#endif
+  return pthread_create(&w->th, NULL, fic_mt_worker_main, (void *)me);
+}
+
 /* the first spawn (loop thread): how many workers, and start them */
 static void fic_mt_workers_start(void) {
   const char *s;
   long n;
   uint32_t i;
-  pthread_condattr_t ca;
   if (fic_mt_started) return;
   fic_mt_started = 1;
   fic_clock_init();
@@ -257,22 +272,19 @@ static void fic_mt_workers_start(void) {
 #endif
   }
   if (fic_clock_virtual) n = 0;                                    /* FIC_TIME: deterministic virtual time on one thread */
-#if defined(__TINYC__)
-  n = 0;                                                           /* tcc: no TLS */
+#if defined(__TINYC__) || defined(__wasi__)
+  n = 0;                                                           /* tcc: no TLS; WASI: no threads */
 #endif
   if (n < 0) n = 0;
   if (n > (long)FIC_MT_MAXW) n = (long)FIC_MT_MAXW;
   if (n == 0) return;
   fic_mt_ws = (fic_mt_worker *)calloc((size_t)n, sizeof *fic_mt_ws);
   if (fic_mt_ws == NULL) abort();
-  pthread_condattr_init(&ca);
-  pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
-  pthread_cond_init(&fic_mt_left_cv, &ca);
-  for (i = 0; i < (uint32_t)n; i++) { pthread_cond_init(&fic_mt_ws[i].cv, &ca); pthread_mutex_init(&fic_mt_ws[i].mu, NULL); }
-  pthread_condattr_destroy(&ca);
+  fic_mt_cond_init(&fic_mt_left_cv);
+  for (i = 0; i < (uint32_t)n; i++) { fic_mt_cond_init(&fic_mt_ws[i].cv); pthread_mutex_init(&fic_mt_ws[i].mu, NULL); }
   fic_mt_nw = (uint32_t)n;
   for (i = 0; i < (uint32_t)n; i++)
-    if (pthread_create(&fic_mt_ws[i].th, NULL, fic_mt_worker_main, (void *)(uintptr_t)(i + 1)) != 0) { perror("FIC_WORKERS: pthread_create"); abort(); }
+    if (fic_mt_thread_start(&fic_mt_ws[i], (uintptr_t)(i + 1)) != 0) { perror("FIC_WORKERS: pthread_create"); abort(); }
 }
 
 /* ---- posted bindings (T1-D7) ---- */
@@ -297,6 +309,7 @@ static int fic_mt_bind_hook(void *pp, void *bb) {
   if (b->kind == FIC_MT_BIND_WAIT) return 1;                       /* the placeholder: a re-run waits on */
   if (fic_mt_self == 0 || b->kind == FIC_BIND_SLEEP || b->kind == FIC_BIND_INTERVAL) return 0;
   task = p->root;                                                  /* its count passes to the item */
+  if (b->kind == FIC_MT_BIND_CALL) task = fic_mt_call_root(task);  /* T1c-4: the user's C is called on the loop thread */
   p->root = fic_task_bind_new(FIC_MT_BIND_WAIT, FIC_W_UNIT, FIC_W_UNIT, 0, 0);
   p->timer = FIC_MT_TIMER_POSTED;
 #ifdef FIC_RC

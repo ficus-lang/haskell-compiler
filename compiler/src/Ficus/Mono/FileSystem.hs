@@ -6,6 +6,7 @@ module Ficus.Mono.FileSystem
   , fileSystemFull
   , taggedSource
   , fsRuntime
+  , fsRuntimeMt
   , fsJsRuntime
   , ffiBytesRuntime
   , bodyUsesFs
@@ -27,7 +28,7 @@ module Ficus.Mono.FileSystem
 
 import qualified Data.List as List
 
-import Ficus.Mono.Embed (embedFiles)
+import Ficus.Mono.Embed (embedFiles, embedFilesMt)
 
 
 ioErrorSource :: String
@@ -64,6 +65,11 @@ taggedSource bytes time full =
 
 fsRuntime :: String
 fsRuntime = $(embedFiles [ "runtime/fic_fs.h" ])
+
+
+-- | T1c-4: the same for an MT program with Concurrent's scheduler: an out of memory end waits at most 100 ms for stdout
+fsRuntimeMt :: String
+fsRuntimeMt = $(embedFilesMt [ "runtime/fic_fs.h" ])
 
 
 fsJsRuntime :: String

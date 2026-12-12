@@ -21,6 +21,10 @@
 #undef FIC_RXR_fic_proc
 #undef FIC_RXR_p
 #undef fic_wasm_out
+#undef fic_wasm_bind_async
+#undef FIC_RXB_void
+#undef FIC_RXB_p
+#undef FIC_RXB_q
 
 #include <ctype.h>
 #include <stdio.h>
@@ -31,6 +35,17 @@
 
 static fic_rx_hooks fic_rx_k;                   /* the host's hooks (a copy) */
 #define FIC_RX_HOOK(name, args) do { if (fic_rx_k.name != NULL) fic_rx_k.name args; } while (0)
+
+#ifdef FIC_SCHED_H
+/* T1c-4: the bindings that wait. On a worker the host's table and hooks are out of reach: every binding but a sleep is posted to the
+   program thread, where it comes here again (runtime/fic_mt_work.h); the cancel of a posted one too */
+static void fic_rx_bind_async(void *p, void *b) {
+#ifdef FIC_MT_WORKERS
+  if (fic_mt_bind_hook(p, b)) return;
+#endif
+  fic_wasm_bind_async_wasm(p, b);
+}
+#endif
 
 /* ---- R6: the location ---- */
 
@@ -174,6 +189,9 @@ static void fic_rx_rq_front(fic_ref p) {                 /* p (a count) at the h
 static fic_ref fic_rx_receive(fic_proc *p, fic_task_recv *r, fic_mail *m) {
   fic_ref res;
   int was = fic_rx_pk.armed;
+#ifdef FIC_MT_WORKERS
+  if (fic_mt_self != 0) return fic_sched_receive_real(p, r, m);     /* T1c-4: a worker has no event to decode: a process's mail */
+#endif
   if (m->kind != FIC_MAIL_SELF) return fic_sched_receive_real(p, r, m);
   fic_rx_pk.armed = 1; fic_rx_pk.asked = 0;
   if (fic_rx_pk.miss.p == NULL) fic_sb_init(&fic_rx_pk.miss);   /* (a buffer of capacity 0 cannot grow) */
@@ -505,6 +523,9 @@ static double fic_rx_done_at(double r, int due) {
   fic_rx_budget_end();
   if (r == -2) return -2;
   if (fic_rx_pk.on) return -4;
+#ifdef FIC_MT_WORKERS
+  if (fic_mt_rx_head != NULL) return -3;                 /* T1c-4: items of the workers wait for fic_rx_continue */
+#endif
 #ifdef FIC_SCHED_H
   if (r >= 0 && fic_clock_virtual == 1 && fic_tm_len != 0) {
     r = fic_tm[0].deadline - fic_loop_now();
@@ -560,6 +581,15 @@ double fic_rx_tick(void) {
 
 double fic_rx_continue(void) {
   if (fic_rx_pk.on) { fic_rx_budget_end(); return -4; }  /* an idle source that was already queued: nothing to do */
+#ifdef FIC_MT_WORKERS
+  if (fic_mt_rx_head != NULL && !fic_wy_waiting()) {     /* T1c-4: the queued work has ended: the workers' items that waited for it */
+    if (!fic_wasm_enter("fic_rx_continue: the program is not running")) return -2;
+    fic_mt_rx_run();
+    fic_wasm_leave();
+    fflush(stdout);
+    return fic_rx_done_at(fic_wasm_next(), 1);
+  }
+#endif
 #ifdef FIC_SCHED_H
   return fic_rx_done_at(fic_wasm_continue(), 1);     /* GUI-R4f: the timers due at the clock run here (FIC_TIME) */
 #else
@@ -591,7 +621,10 @@ double fic_rx_ready(int32_t id, int revents) {
    (fic_post's wake fd) and calls fic_rx_ready(0, ...) first. So a timer racing a host thread fires after the completion, as in the
    native program's own loop. 0 in a program without asynchronous extern tasks. */
 int fic_rx_holds(void) {
-#ifdef FIC_LOOP_H
+#ifdef FIC_MT_WORKERS
+  int64_t n = (int64_t)fic_loop_holds + fic_mt_rx_busy();     /* T1c-4: and the busy workers (none under FIC_TIME) */
+  return n > INT32_MAX ? INT32_MAX : (int)n;
+#elif defined(FIC_LOOP_H)
   return fic_loop_holds > (size_t)INT32_MAX ? INT32_MAX : (int)fic_loop_holds;
 #else
   return 0;
@@ -692,10 +725,21 @@ static void fic_rx_reset(void) {
   if (fic_loop_nw == 0) fic_loop_next_id = 1;            /* the wake pipe (fic_post_fd) stays: fic_rx_start watches it again */
   fic_loop_holds = 0; fic_loop_waits = 0;
 #endif
+#ifdef FIC_CONC_H                                       /* runtime/fic_conc.h: its tables are freed by fic_conc_teardown */
+  fic_conc_ids = 0; fic_conc_sweep_at = 64;
+  fic_conc_n_spawned = fic_conc_n_sent = fic_conc_n_dropped = 0;
+#endif
+#ifdef FIC_MT_WORKERS                                   /* T1c-4: runtime/fic_mt_rx.h */
+  fic_mt_conc_walks = fic_mt_conc_moved = fic_mt_conc_marked = 0;
+  fic_mt_rx_reset();
+#endif
 }
 
 int fic_rx_stop(void) {
   int rc;
+#ifdef FIC_MT_WORKERS
+  if (fic_wasm_started && !fic_wasm_stopping && fic_wasm_depth == 0) fic_mt_workers_stop();   /* T1c-4: joined before anything is dropped */
+#endif
 #ifdef FIC_SCHED_H
   fic_rx_unpark();                                       /* the manager stays queued: dropped with the queue */
   (void)fic_wasm_yield_drop();

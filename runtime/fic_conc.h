@@ -214,7 +214,10 @@ static fic_mail *fic_conc_pop(fic_cproc *c) {
 
 #ifndef FIC_MT
 #else
+#include "fic_mt_clock.h"
 #include "fic_mt_work.h"
+#include "fic_mt_call.h"
+#include "fic_mt_rx.h"
 #include "fic_mt_stop.h"
 #include "fic_mt_conc.h"
 #endif

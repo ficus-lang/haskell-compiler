@@ -30,6 +30,7 @@ import qualified Ficus.Mono.MtExit as MtExit
 import qualified Ficus.Mono.MtMode as MtMode
 import qualified Ficus.Mono.MtSelect as MtSelect
 import qualified Ficus.Mono.MtSched as MtSched
+import qualified Ficus.Mono.MtSites as MtSites
 import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
@@ -75,7 +76,7 @@ generateWith :: [Entry] -> Bool -> MProgram -> Either [String] String
 generateWith = generateFor True
 
 
--- | T1c-2: `native` says the build may run threads (a native executable or C file; not WASM, not a GUI reactor): such a program is an MT
+-- | T1c-2: `native` says the build may run threads (a native executable, C file or .gui; not WASM): such a program is an MT
 -- program when it reaches Concurrent.spawn (Ficus.Mono.MtSelect)
 generateFor :: Bool -> [Entry] -> Bool -> MProgram -> Either [String] String
 generateFor native order rcMode program =
@@ -105,7 +106,7 @@ generateFor native order rcMode program =
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
               lazyOut = lazyUsed (unlines (filter (not . isLazyLine) (gOut final)))
-              body = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then siteBlock (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              body = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then (if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
               isLazyLine l = lazyMark `List.isPrefixOf` dropWhile (== ' ') l
               unLazy l = let (ind, rest) = span (== ' ') l in ind ++ drop (length lazyMark) rest
               pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_off)
@@ -140,7 +141,7 @@ generateFor native order rcMode program =
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck (MtMode.pick mtConc ffiRuntime ffiRuntimeMt) ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then builderCheck (MtMode.pick mtConc ffiVecRuntime ffiVecRuntimeMt) ++ "\n" else "")     -- FFI-b
                     ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then builderCheck FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
-                    ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
+                    ++ (if FileSystem.bodyUsesFs body then MtMode.pick mtConc FileSystem.fsRuntime FileSystem.fsRuntimeMt ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtMode.pick mt vectorRuntime vectorRuntimeMt ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then MtMode.pick mt closureRuntime closureRuntimeMt ++ "\n" else "")

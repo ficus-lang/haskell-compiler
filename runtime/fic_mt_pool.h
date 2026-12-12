@@ -65,6 +65,20 @@ static void fic_mt_pool_release_all(void) {
   memset(fic_free_list, 0, sizeof fic_free_list);
   fic_bump = fic_bump_end = NULL; fic_slab_count = 0;
 }
+#ifdef FIC_HOST_RX
+/* T1c-4 (fic_mt_rx.h): the slabs and records of every other heap: the native GUI program has stopped, the workers have ended */
+static void fic_mt_pool_release_others(void) {
+  fic_heap *h, *n;
+  FIC_MT_LOCK(fic_heaps_lock);
+  h = fic_heaps; fic_heaps = NULL;
+  while (h != NULL) {
+    n = h->next;
+    if (h == fic_heap_self) { h->next = NULL; fic_heaps = h; } else { fic_heap_free_slabs(h); free(h); }
+    h = n;
+  }
+  FIC_MT_UNLOCK(fic_heaps_lock);
+}
+#endif
 /* the cells other threads freed (the link is the cell's second word; the class is in its header) onto the class lists; the head of
    class c after that */
 static void *fic_pool_take_remote(size_t c) {

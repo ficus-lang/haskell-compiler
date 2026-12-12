@@ -6,6 +6,10 @@
  * inside a line, flushes it and calls _exit. The macro comes after every system header the runtime names (they declare exit): the list
  * below must hold them all (ficus-tests/t1c3r/run.py checks the generated C). C of the user's shims is compiled on its own: its exit is
  * the library's. */
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)               /* T1c-4: fic_mt_clock.h, the count of the cores */
+#  define _DARWIN_C_SOURCE 1
+#endif
+#define FIC_MT_EXIT_H 1
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>

@@ -57,7 +57,11 @@ static int64_t fic_fs_errno(int e) {
 
 static void *fic_fs_alloc(size_t n) {
   void *p = malloc(n == 0 ? 1 : n);
+#ifndef FIC_MT
   if (p == NULL) { fflush(stdout); fputs("out of memory\n", stderr); exit(1); }
+#else
+  if (p == NULL) { fic_mt_crash_flush(); fputs("out of memory\n", stderr); exit(1); }
+#endif
   return p;
 }
 
@@ -89,7 +93,11 @@ static int fic_fs_slurp(const char *path, char **buf, size_t *len) {
   for (;;) {
     if (n == cap) {
       char *nb = (char *)realloc(b, cap * 2);
+#ifndef FIC_MT
       if (nb == NULL) { free(b); close(fd); fflush(stdout); fputs("out of memory\n", stderr); exit(1); }
+#else
+      if (nb == NULL) { free(b); close(fd); fic_mt_crash_flush(); fputs("out of memory\n", stderr); exit(1); }
+#endif
       b = nb; cap *= 2;
     }
     k = read(fd, b + n, cap - n);
@@ -235,7 +243,11 @@ int fic_fs_list_directory(const char *p, size_t n, fic_ref *ok, int64_t *err) {
     if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) continue;
     if (count == cap) {
       char **nn = (char **)realloc(names, cap * 2 * sizeof(char *));
+#ifndef FIC_MT
       if (nn == NULL) { fflush(stdout); fputs("out of memory\n", stderr); exit(1); }
+#else
+      if (nn == NULL) { fic_mt_crash_flush(); fputs("out of memory\n", stderr); exit(1); }
+#endif
       names = nn; cap *= 2;
     }
     k = strlen(ent->d_name);

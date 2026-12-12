@@ -22,6 +22,7 @@ module Reporting
   , trackBuild
   --
   , reportGenerate
+  , note
   )
   where
 
@@ -377,6 +378,15 @@ toFinalMessage done result =
 
 
 -- GENERATE
+
+
+-- | Ficus T1c-4: one line for the programmer beside a successful build (stderr; nothing with --report=json)
+note :: Style -> String -> IO ()
+note style line =
+  case style of
+    Silent -> return ()
+    Json -> return ()
+    Terminal mvar -> readMVar mvar >> hPutStrLn stderr line
 
 
 reportGenerate :: Style -> NE.List Module.Name -> FilePath -> IO ()

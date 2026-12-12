@@ -21,8 +21,6 @@
 #  endif
 #endif
 
-static double fic_mt_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1000 + (double)t.tv_nsec / 1e6; }
-
 /* stdout for this thread, waiting at most FIC_MT_STOP_MS: a thread that holds it may be blocked for ever on a full pipe */
 static int fic_mt_stdout_lock(void) {
   double end = fic_mt_mono_ms() + FIC_MT_STOP_MS;
@@ -68,13 +66,10 @@ static void fic_mt_worker_left(void) {
 #ifndef FIC_MT_JOIN_ALL
 /* 1 when every worker has left within FIC_MT_STOP_MS (the condition variable counts on the monotonic clock) */
 static int fic_mt_all_left(void) {
-  struct timespec ts;
+  double end = fic_mt_mono_ms() + FIC_MT_STOP_MS;
   int r = 0, all;
-  clock_gettime(CLOCK_MONOTONIC, &ts);
-  ts.tv_nsec += FIC_MT_STOP_MS % 1000 * 1000000L; ts.tv_sec += FIC_MT_STOP_MS / 1000;
-  if (ts.tv_nsec >= 1000000000L) { ts.tv_nsec -= 1000000000L; ts.tv_sec++; }
   pthread_mutex_lock(&fic_mt_left_mu);
-  while (fic_mt_left_n != fic_mt_nw && r != ETIMEDOUT) r = pthread_cond_timedwait(&fic_mt_left_cv, &fic_mt_left_mu, &ts);
+  while (fic_mt_left_n != fic_mt_nw && r != ETIMEDOUT) r = fic_mt_cond_until(&fic_mt_left_cv, &fic_mt_left_mu, end);
   all = fic_mt_left_n == fic_mt_nw;
   pthread_mutex_unlock(&fic_mt_left_mu);
   return all;
@@ -131,7 +126,11 @@ static void fic_mt_workers_stop(void) {
     while (it != NULL) { fic_mt_item *next = it->next; fic_mt_item_drop(it); it = next; }
     pthread_mutex_destroy(&fic_mt_ws[i].mu); pthread_cond_destroy(&fic_mt_ws[i].cv);
   }
+#ifdef FIC_HOST_RX
+  fic_mt_rx_drop();                                                /* T1c-4 */
+#endif
   fic_mt_posts_drop();
   fic_mt_proxies_free();
+  pthread_cond_destroy(&fic_mt_left_cv);
   free(fic_mt_ws); fic_mt_ws = NULL; fic_mt_nw = 0;
 }
