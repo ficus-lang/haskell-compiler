@@ -168,12 +168,17 @@ def main():
         report(fa is not None and int(fa) > 0, "owner check self-test: deliveries in the sender's domain give %s faults" % fa, err)
 
     if not a.no_identity and a.ref:
-        same = diff = 0
+        same = diff = nlisted = 0
+        sys.path.insert(0, TESTS_DIR)
+        import identity_expect      # T1c-3: the intended differences of the branch (ficus-tests/identity-expect.txt)
+        expect = identity_expect.load()
         for n in names:
             for flag in ("--rc", "--no-rc"):
                 t_new = compile_c(n, flag, "ST", os.path.join(tmp, "idn.c"))[0]
                 t_ref = compile_c(n, flag, "ST", os.path.join(tmp, "idr.c"), os.path.abspath(a.ref))[0]
                 if t_new is not None and t_new == t_ref: same += 1
+                elif t_new is not None and t_ref is not None and identity_expect.listed(n, flag, expect):
+                    nlisted += 1; print("listed %s %s (ST text) (%s)" % (n, flag, identity_expect.listed(n, flag, expect)))
                 else: diff += 1; print("DIFF %s %s (ST text)" % (n, flag))
         for d in IDENTITY_DIRS:
             pd = os.path.join(tmp, "id-" + d); shutil.copytree(os.path.join(TESTS_DIR, d), pd, ignore=shutil.ignore_patterns("elm-stuff"))
@@ -188,9 +193,11 @@ def main():
                         p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=env)
                         texts.append(open(o).read() if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
                     if texts[0] == texts[1]: same += 1
+                    elif not texts[0].startswith("COMPILE FAILED") and identity_expect.listed("%s/%s" % (d, m), flag, expect):
+                        nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))
-        report(diff == 0, "identity vs %s: %d C texts identical, %d differ (the ST text of the cases; %s)" % (
-            os.path.basename(a.ref), same, diff, ", ".join(IDENTITY_DIRS)))
+        report(diff == 0, "identity vs %s: %d C texts identical, %d differ, %d listed (the ST text of the cases; %s)" % (
+            os.path.basename(a.ref), same, diff, nlisted, ", ".join(IDENTITY_DIRS)))
     print("t1c2 totals: owner checks %d faults %d, TSan reports %d, %d builds" % (totals["checks"], totals["faults"], totals["tsan"], totals["builds"]))
     shutil.rmtree(tmp, ignore_errors=True)
     print("t1c2: %s" % ("%d failures" % bad if bad else "all ok"))

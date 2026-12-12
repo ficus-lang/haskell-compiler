@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from e1p_identity import compile_c          # noqa: E402
+import identity_expect                  # noqa: E402
 from iterb_identity import programs        # noqa: E402
 
 
@@ -25,6 +26,8 @@ def main():
     elm, ref, home = os.path.abspath(a.elm), os.path.abspath(a.ref), os.path.abspath(a.elm_home)
     progs = programs()
     jobs = [(n, src, flags) for n, src in progs for flags in (["--rc"], ["--no-rc"])]
+    expect = identity_expect.load()      # T1c-3: the intended differences of the branch (ficus-tests/identity-expect.txt)
+    nlisted = 0
     bad = same = fused = 0
     with tempfile.TemporaryDirectory(prefix="itere-id-", dir=os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         def one(job):
@@ -45,9 +48,11 @@ def main():
                     else: bad += 1; print("DIFF %s: %d chains, FICUS_NO_LISTFUSE=1 not identical" % (tag, k))
                 elif new is None and old is None: same += 1; print("same %s (neither compiles)" % tag)
                 elif new == old: same += 1
+                elif new is not None and identity_expect.listed(n, flags[0], expect):
+                    nlisted += 1; print("listed %s (%s)" % (tag, identity_expect.listed(n, flags[0], expect)))
                 else: bad += 1; print("DIFF %s%s" % (tag, (": " + err[-300:]) if new is None else ""))
-    print("itere-identity: %d compiles of %d programs: %d identical, %d fused (identical with FICUS_NO_LISTFUSE=1), %d differ"
-          % (len(jobs), len(progs), same, fused, bad))
+    print("itere-identity: %d compiles of %d programs: %d identical, %d fused (identical with FICUS_NO_LISTFUSE=1), %d differ%s"
+          % (len(jobs), len(progs), same, fused, bad, ", %d listed" % nlisted if nlisted else ""))
     return 1 if bad else 0
 
 
