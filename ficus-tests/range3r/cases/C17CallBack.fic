@@ -1,7 +1,8 @@
 module Main exposing (main)
 
--- A guarded loop whose body calls a function that comes back to the same loop: frames of the fast and of the slow loop of one clone are
--- active at the same time (ranges that fit and ranges that do not), with the vector held by every level; then 1,000 levels
+-- GUARDS 0
+-- A loop whose body calls a function that comes back to the same loop: it gets no fast loop any more (Ficus.Mono.Reenter, S1). Frames of the
+-- fast and of the slow loop of one clone were active at the same time (ranges that fit and ranges that do not), with the vector held by every level; then 1,000 levels
 -- (what WASM's stack holds; depth.py finds the limits).
 
 import Iter

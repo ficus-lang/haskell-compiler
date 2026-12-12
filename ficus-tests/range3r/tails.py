@@ -65,17 +65,18 @@ report _ =
 
 
 """ + R.MAIN % "(report ())"
+UNPACK = open(os.path.join(HERE, "..", "hoist1", "cases", "R4Tuple.fic")).read()     # a tuple taken apart on the way to the jump
 NODES = {"MIf": "--no-rc", "MCase": "--no-rc", "MLetVal": "--no-rc", "MDup": "--rc", "MDrop": "--rc", "MUnpack": "--rc", "MSpec": "--rc", "MFreeTok": "--rc"}
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True); a = ap.parse_args()
     work = tempfile.mkdtemp(prefix="range3r-tails-"); bad = 0
-    for flag in ("--no-rc", "--rc"):
-        _, rc, msg = R.compile_c(a.elm, a.elm_home, work, "T", "whole" + flag, SRC, None, [flag])
+    for flag, src in (("--no-rc", SRC), ("--rc", SRC), ("--rc", UNPACK)):
+        _, rc, msg = R.compile_c(a.elm, a.elm_home, work, "T%d" % len(src), "whole" + flag, src, None, [flag])
         if rc: bad += 1; print("FAIL the whole list, %s: %s" % (flag, msg[-800:]))
     for node, flag in NODES.items():
-        _, rc, msg = R.compile_c(a.elm, a.elm_home, work, "T", node, SRC, {"FICUS_TAIL_MUTATE": node}, [flag])
+        _, rc, msg = R.compile_c(a.elm, a.elm_home, work, "T", node, UNPACK if node == "MUnpack" else SRC, {"FICUS_TAIL_MUTATE": node}, [flag])
         where = "C generator" if SAYS in msg else "RcCheck" if KNOWS in msg else None
         if rc == 0 or not where: bad += 1; print("FAIL without %s: exit %d %s" % (node, rc, msg[-600:]))
         else: print("ok   without %-8s reported by the %s" % (node, where))
