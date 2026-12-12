@@ -112,12 +112,23 @@ static fic_ref fic_vector_copy(fic_ref v, int64_t cap) {
 static int fic_warn_copy_state;                         /* 0 not asked yet, 1 report the next one, 2 nothing (more) to report */
 static void fic_vector_shared(const char *op, fic_ref v, const char *where) {
   FIC_STAT(fic_n_vcopy++);
+#ifndef FIC_MT
   if (fic_warn_copy_state == 0) {
     const char *e = getenv("FIC_WARN_COPY");
     fic_warn_copy_state = (e != NULL && e[0] == '1' && e[1] == 0) ? 1 : 2;
   }
   if (fic_warn_copy_state == 1) {
     fic_warn_copy_state = 2;
+#else
+  int st = __atomic_load_n(&fic_warn_copy_state, __ATOMIC_RELAXED), one = 1;       /* T1c-3 M3: any worker may copy first */
+  if (st == 0) {
+    const char *e = getenv("FIC_WARN_COPY");
+    int zero = 0;
+    st = (e != NULL && e[0] == '1' && e[1] == 0) ? 1 : 2;
+    if (!__atomic_compare_exchange_n(&fic_warn_copy_state, &zero, st, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) st = zero;
+  }
+  if (st == 1 && __atomic_compare_exchange_n(&fic_warn_copy_state, &one, 2, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+#endif
     fprintf(stderr, "FIC_WARN_COPY: Vector.%s copies a shared vector of %lld elements (%u references to it) in %s; later copies are not reported\n",
 #ifndef FIC_MT
             op, (long long)FIC_VECTOR(v)->len, (unsigned)v->rc, where != NULL ? where : "?");

@@ -8,6 +8,7 @@ module Ficus.Mono.CRuntime
   , jsArrayRuntime
   , jsArrayRuntimeMt
   , stringRuntime
+  , stringRuntimeMt
   , fdlibmRuntime
   , jsonRuntime
   , bytesRuntime
@@ -99,6 +100,12 @@ jsArrayRuntimeMt =
 stringRuntime :: String
 stringRuntime =
   $(embedFiles [ "runtime/fic_case.h", "runtime/fic_ustring.h", "runtime/fic_parser.h" ])
+
+
+-- T1c-3 (M3): the same for an MT program: the offset cache is per thread (runtime/fic_mt_ustring.h)
+stringRuntimeMt :: String
+stringRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_case.h", "runtime/fic_ustring.h", "runtime/fic_parser.h" ])
 
 
 -- the Float functions of V8 (fdlibm), decision L18: emitted only by programs that call one of them

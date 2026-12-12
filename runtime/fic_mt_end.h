@@ -14,7 +14,10 @@ static void fic_mt_stacks_release(void) {
   free(fic_xstack); fic_xstack = NULL; fic_xtop = fic_xcap = 0;
   free(fic_cslot); fic_cslot = NULL; fic_ctop = fic_ccap = 0;
 }
+/* what this thread still holds for itself, given back when it ends, before its counters are folded (the string cache: fic_mt_ustring.h) */
+static FIC_TLS void (*fic_mt_at_thread_end)(void);
 static FIC_UNUSED void fic_mt_thread_end(void) {
+  if (fic_mt_at_thread_end != NULL) fic_mt_at_thread_end();
   fic_mt_stats_fold();
   fic_mt_stacks_free();
 }

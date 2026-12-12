@@ -29,7 +29,7 @@ import qualified Ficus.Mono.WebMisc as WebMisc
 import qualified Ficus.Mono.MtMode as MtMode
 import qualified Ficus.Mono.MtSelect as MtSelect
 import qualified Ficus.Mono.MtSched as MtSched
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, vectorRuntime, vectorRuntimeMt)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
@@ -148,7 +148,7 @@ generateFor native order rcMode program =
                     ++ (if "fic_fd_" `List.isInfixOf` body then fdlibmRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_sz_", "FIC_SZ_"] then sizedRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_ja_", "fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then MtMode.pick mt jsArrayRuntime jsArrayRuntimeMt ++ "\n" else "")
-                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_", "fic_vdom_", "fic_file_"] then stringRuntime ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_port_", "fic_bytes_", "fic_re_", "fic_vdom_", "fic_file_"] then MtMode.pick mt stringRuntime stringRuntimeMt ++ "\n" else "")
                     -- the kernels of elm/json and elm/bytes, after the runtimes they are written with
                     ++ (if any (`List.isInfixOf` body) ["fic_json_", "fic_jd_", "fic_port_", "fic_vdom_", "fic_file_"] then jsonRuntime ++ "\n" else "")     -- WEB-file: descriptions are JSON
                     ++ (if "fic_bytes_" `List.isInfixOf` body then bytesRuntime ++ "\n" else "")
