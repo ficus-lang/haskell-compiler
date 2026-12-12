@@ -61,7 +61,7 @@ static int truth(int bits, int sg, xl k, int w, xl raw, xl step, xl la, xl alo, 
 def harness(c, specs):
     funcs, calls, found = [], [], set()
     for m in re.finditer(r"^/\* c\d+ [^\n]*\nstatic \w+ (f\d+_\w+)\(([^)]*)\) \{\n  int64_t rg_x = ([^\n]*);\n  int rg_fast = ([^\n]*);\n", c, re.M):
-        at = c.index("\n  if (rg_fast) {  /* range guard: %s without" % m[1], m.start()); fast = c[at:c.index("\n  }\n", at)]
+        at = c.index("\n  if (__builtin_expect(rg_fast, 1)) {  /* range guard: %s without" % m[1], m.start()); fast = c[at:c.index("\n  }\n", at)]
         nums = {int(x) - 7000000 for x in re.findall(r"INT64_C\((70\d{5})\)", fast)}
         assert len(nums) == 1, (m[1], nums)
         n = nums.pop(); found.add(n)

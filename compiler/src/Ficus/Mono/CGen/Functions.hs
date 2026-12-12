@@ -62,7 +62,7 @@ genFunction info d =
       -- RANGE-3: the fast loop F, the loop without the bounds tests that the claim proves. It stands in the same function (one frame of
       -- the C stack for both loops, RANGE-3 review S1) and never goes on to the loop after it: each of its paths returns or jumps to its head
       forM_ guard $ \u ->
-        do  emit ("  if (" ++ RangeGuard.fastFlag ++ ") {  " ++ RangeGuard.fastComment d)
+        do  emit ("  if (" ++ RangeGuard.fastBranch ++ ") {  " ++ RangeGuard.fastComment d)
             modify' (\g -> g { gFast = True })
             indented (genBody info (fastDef (iClones info) d u))
             modify' (\g -> g { gFast = False })

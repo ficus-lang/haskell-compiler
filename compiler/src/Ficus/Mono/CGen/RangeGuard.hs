@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall #-}
 module Ficus.Mono.CGen.RangeGuard
-  ( fastFlag
+  ( fastBranch
   , fastComment
   , entryTest
   )
@@ -32,6 +32,12 @@ import qualified Ficus.Mono.Sized as Sized
 -- | the C variable that says whether the call runs in the fast loop
 fastFlag :: String
 fastFlag = "rg_fast"
+
+
+-- | the condition of the branch to the fast loop. Told to be likely: else GCC takes the fast loop for the rare path and puts it out of line, not
+-- aligned, with a jump more in each turn (up to 2 times slower, depending on where it lands). TinyC knows the builtin too
+fastBranch :: String
+fastBranch = "__builtin_expect(" ++ fastFlag ++ ", 1)"
 
 
 fastComment :: MDef -> String

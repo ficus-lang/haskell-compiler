@@ -58,7 +58,7 @@ for shape in GUARDS:
     for g in "01":
         put(shape, 7777777); comp(g, "n.c"); c[g] = open("n.c").read(); assert "INT64_C(7777777)" in c[g]
         c[g] = "#include <stdlib.h>\n" + c[g].replace("INT64_C(7777777)", '((int64_t)atoll(getenv("DEPTH")))')
-    n = c["0"].count("  if (rg_fast) {")
+    n = c["0"].count("  if (__builtin_expect(rg_fast, 1)) {")
     if n != GUARDS[shape]: bad += 1; print("FAIL %s: %d fast loops, expected %d" % (shape, n, GUARDS[shape]))
     for cc, o in ((("gcc", "-O2"), ("clang", "-O2")) if not a.quick else ()) + (("gcc", "-O0"), ("tcc", "")):
         r = []

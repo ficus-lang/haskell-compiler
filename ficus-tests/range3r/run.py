@@ -86,7 +86,7 @@ def check(elm, home, work, name, src, with_wasm=False):
     doff, r2, m2 = compile_c(elm, home, work, name, "off", src, {"FICUS_NO_RANGEGUARD": "1"})
     dno, r3, m3 = compile_c(elm, home, work, name, "norc", src, None, ["--no-rc"])
     if r1 or r2 or r3: return ["compile: " + (m1 if r1 else m2 if r2 else m3)[-1500:]], 0
-    guards = len(re.findall(r"^  if \(rg_fast\) \{  /\* range guard: ", open(os.path.join(don, "main.c")).read(), re.M))
+    guards = len(re.findall(r"^  if \(__builtin_expect\(rg_fast, 1\)\) \{  /\* range guard: ", open(os.path.join(don, "main.c")).read(), re.M))
     want_exit = int((re.search(r"^-- EXIT (\d+)$", src, re.M) or [0, 0])[1])
     bad = []
     m = re.search(r"^-- GUARDS (\d+)$", src, re.M)
@@ -96,7 +96,7 @@ def check(elm, home, work, name, src, with_wasm=False):
     if WEAKEN: c = re.sub(r" - 1 - rg_x\)", r" - rg_x)", re.sub(r"rg_x < (FIC_VECTOR_LEN\(\w+\)|\([^()]*\([^()]*\)[^()]*\([^()]*\)\))", r"rg_x <= \1", c))
     open(os.path.join(don, "main.c"), "w").write(c)
     open(os.path.join(don, "taken.c"), "w").write('#include <stdio.h>\nstatic long rg_taken;\n__attribute__((destructor)) static void rg_report(void) { fprintf(stderr, "TAKEN %ld\\n", rg_taken); }\n'
-                                                  + re.sub(r"^  if \(rg_fast\) \{", "  if (rg_fast && ++rg_taken) {", c, flags=re.M))
+                                                  + re.sub(r"^  if \(__builtin_expect\(rg_fast, 1\)\) \{", "  if (rg_fast && ++rg_taken) {", c, flags=re.M))
     legs = [("off-san", doff, "gcc", SAN + CHECK), ("on-san", don, "gcc", SAN + CHECK), ("on-clang-san", don, "clang", SAN), ("on-O2", don, "gcc", ["-O2", "-w"]),
             ("on-O3", don, "gcc", ["-O3", "-march=native", "-w"]), ("on-clang", don, "clang", ["-O2", "-w"]), ("norc", dno, "gcc", ["-O2", "-w"])]
     base = None

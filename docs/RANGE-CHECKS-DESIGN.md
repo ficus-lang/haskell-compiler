@@ -48,8 +48,8 @@ possible later, as an offset fixed in the inner loop). **Estimate:** 1.5 to 2 se
 branch, `set`/`swap` by `unsafeSet`/`unsafeSwap`). `Ficus.Mono.CGen.RangeGuard` writes the condition. `RcCheck.rcCheck` runs the
 checker and then checks the counts and Hoist's claims again with each F in the place of its loop. The pass asks the checker before it keeps a
 claim, so what cannot be proved is refused, never an error for the user. F is a first `for (;;)` in the loop's own C function:
-`int rg_fast = condition;`, then Hoist's `fic_vector_own` (once, for both loops), then `if (rg_fast) { for (;;) { F } }`, then the loop as it
-was. (Until the review F was a second function entered by `return f12_name_rg(..)`, which cost a second frame of the C stack in a recursion
+`int rg_fast = condition;`, then Hoist's `fic_vector_own` (once, for both loops), then `if (__builtin_expect(rg_fast, 1)) { for (;;) { F } }`,
+then the loop as it was. (Without the hint GCC puts F out of line and unaligned: 1.0 to 2.0 cycles for the same instructions.) (Until the review F was a second function entered by `return f12_name_rg(..)`, which cost a second frame of the C stack in a recursion
 through a function argument: 22 to 30 % fewer levels on WASM, gcc -O0 and TinyC; review S1.)
 
 **Loops that a call can come back to** (`Ficus.Mono.Reenter`, counter `comes-back`). One function was not enough for S1: a function with two loops has
