@@ -4,7 +4,7 @@ WASM under wasmtime's default stack, and native. Two programs:
   far   the loop calls a function that comes back to the same loop (C17CallBack): it must get no fast loop (Ficus.Mono.Reenter)
   near  a recursive function with a guarded loop of its own at each level (the C compiler may inline it, frame and all)
 The levels must be equal (within 2%: the search stops at 1%) on WASM, gcc -O0 and TinyC; gcc -O2 and clang -O2 are a report.
-  python3 depth.py --elm BIN --elm-home DIR [--quick]     (--quick: without gcc -O2 and clang -O2)"""
+  python3 depth.py --elm BIN --elm-home DIR [--quick]     (--quick: without gcc -O2 and clang -O2, and no search where the C is the same)"""
 import argparse, json, os, re, subprocess, tempfile
 import run as R
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,17 +49,18 @@ def result(shape, what, on, off, must):
 
 for shape in GUARDS:
     def wasm(n): put(shape, n); comp(g, "m.wasm", "--target=wasm"); return subprocess.run(R.cap(60) + ["wasmtime", "m.wasm"], capture_output=True).returncode == 0
-    r = []
-    if os.environ.get("WASI_SDK_PATH"):
-        for g in "01": r.append(bis(wasm, 100, 12000))
-        result(shape, "wasm", *r, True)
-    else: print("skip %s wasm (WASI_SDK_PATH is not set)" % shape)
     c = {}
     for g in "01":
         put(shape, 7777777); comp(g, "n.c"); c[g] = open("n.c").read(); assert "INT64_C(7777777)" in c[g]
         c[g] = "#include <stdlib.h>\n" + c[g].replace("INT64_C(7777777)", '((int64_t)atoll(getenv("DEPTH")))')
     n = c["0"].count("  if (__builtin_expect(rg_fast, 1)) {")
     if n != GUARDS[shape]: bad += 1; print("FAIL %s: %d fast loops, expected %d" % (shape, n, GUARDS[shape]))
+    if a.quick and c["0"] == c["1"]: print("ok   %-4s the same C with the guard on and off" % shape); continue
+    r = []
+    if os.environ.get("WASI_SDK_PATH"):
+        for g in "01": r.append(bis(wasm, 100, 12000))
+        result(shape, "wasm", *r, True)
+    else: print("skip %s wasm (WASI_SDK_PATH is not set)" % shape)
     for cc, o in ((("gcc", "-O2"), ("clang", "-O2")) if not a.quick else ()) + (("gcc", "-O0"), ("tcc", "")):
         r = []
         for g in "01":
