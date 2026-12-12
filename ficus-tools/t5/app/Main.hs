@@ -104,7 +104,7 @@ libModules dir = Set.fromList <$> go dir
 isKernel :: String -> Bool
 isKernel m = m `elem`
   [ "AST.Prim.Name", "Data.Utf8", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
-  , "File", "Ficus.JsonMode", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
+  , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
 
 
 -- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the
