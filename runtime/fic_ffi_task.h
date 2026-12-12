@@ -7,7 +7,11 @@
    the running extern in fic_ffi_in_extern, and those entries (runtime/fic_ffi_task_ports.h) end the program with a message when it is
    set. Release builds (-DNDEBUG) do not check. A runtime entry added later (IO's loop, E3's thread safe post) calls fic_ffi_reentry. */
 
+#ifndef FIC_MT
 static const char *fic_ffi_in_extern;   /* the C symbol of the synchronous extern that runs now (debug builds), else NULL */
+#else
+static FIC_TLS const char *fic_ffi_in_extern;   /* the same, per thread: a worker runs the synchronous externs of its domains (T1c-3) */
+#endif
 
 #ifndef NDEBUG
 #define FIC_FFI_ENTER(sym) (fic_ffi_in_extern = (sym))

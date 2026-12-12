@@ -109,6 +109,8 @@ CASES = [
     dict(name="R9Crash", finding="S4", want="torn", flavours=["o2", "tsan", "asan"], workers=[2, 8], limit=60, ref_code=1, crash=True,
          note="a crash on a worker calls exit(1) beside live threads: stdout is flushed while another thread is inside a line"),
     dict(name="R10Churn", finding=None, flavours=["o2", "tsan", "asan"], workers=[2, 8], limit=180, delays=True),
+    dict(name="R13Externs", finding=None, flavours=["o2", "tsan", "asan"], workers=[2, 6], limit=120),
+    dict(name="R14Kernels", finding=None, flavours=["o2", "tsan", "asan"], workers=[6], limit=180),
     dict(name="T1c3Lazy", finding=None, flavours=["o2", "tsan"], workers=[8], limit=120, delays=True, src="../t1c3/src"),
 ]
 

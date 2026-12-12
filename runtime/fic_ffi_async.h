@@ -125,7 +125,13 @@ static long fic_ffia_find(fic_ffi_pending pt) {
 
 static void fic_ffia_thread_check(const char *entry) {
 #ifndef NDEBUG
+#ifndef FIC_MT
   if (fic_ffia_have_loop && !pthread_equal(pthread_self(), fic_ffia_loop_thread)) {
+#else
+  /* T1c-3: a worker runs the program too (a synchronous extern builds its String there, in the worker's own pool); a host entry called
+     from one is refused by the check that follows this one, as on the loop thread (fic_ffi_reentry_sync) */
+  if (fic_mt_self == 0 && fic_ffia_have_loop && !pthread_equal(pthread_self(), fic_ffia_loop_thread)) {
+#endif
     fflush(stdout);
     fprintf(stderr, "%s was called from a thread that does not run the program: another thread completes an extern task"
             " (fic_ffi_succeed, fic_ffi_fail_*) or posts work with fic_post (FFI-D7)\n", entry);
