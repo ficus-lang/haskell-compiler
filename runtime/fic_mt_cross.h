@@ -19,6 +19,9 @@
  * T1c-1 review S3: the records of fic_conc.h (a process or channel, FIC_TAG_CPROC, and a router, FIC_TAG_CONC_ROUTER) are mutable and
  * belong to their owner's domain: a message that names one marks the record itself shared (so its count is atomic, and the registry,
  * its last holder, reclaims it by the exclusive rule: fic_conc_sweep) and never walks below it (mailbox, process, awaiters stay local).
+ * T1c-3 review M1: so does an Elm process (fic_sched.h's fic_proc, the value of a Process.Id): its thread writes its root, stack and
+ * mailbox, so the walk marks the process itself shared, whatever its count, and never walks below it; a process that ends gives up
+ * what it holds on its own thread (fic_mt_proc_done), so its last holder, on any thread, finds nothing below it.
  * Since T1c-1 review 1 this file is part of every MT program (fic_rt.h includes it before fic_mt_end.h): its functions are FIC_UNUSED. */
 #ifndef FIC_MT_CROSS_H
 #define FIC_MT_CROSS_H
@@ -30,7 +33,8 @@
 #define FIC_MT_TAG_LAZY     0xFFF2u      /* fic_lazy.h's FIC_TAG_LAZY (asserted there in MT mode) */
 #define FIC_MT_TAG_CPROC    0xFFB0u      /* fic_conc.h's FIC_TAG_CPROC and FIC_TAG_CONC_ROUTER (asserted there in MT mode) */
 #define FIC_MT_TAG_ROUTER   0xFFB1u
-#define FIC_MT_RECORD(o)    ((o)->tag == FIC_MT_TAG_CPROC || (o)->tag == FIC_MT_TAG_ROUTER)
+#define FIC_MT_TAG_PROC     0xFFC6u      /* fic_sched.h's FIC_TAG_PROC (asserted in fic_mt_work.h) */
+#define FIC_MT_RECORD(o)    ((o)->tag == FIC_MT_TAG_CPROC || (o)->tag == FIC_MT_TAG_ROUTER || (o)->tag == FIC_MT_TAG_PROC)
 
 static FIC_TLS fic_ref *fic_xstack; static FIC_TLS size_t fic_xtop, fic_xcap;
 static FIC_UNUSED void fic_xpush(fic_ref o) {
@@ -70,7 +74,7 @@ static FIC_TLS size_t fic_x_moved, fic_x_marked;
 /* the cell may die on another thread from now on (pool classes only: huge and malloc'd blocks are freed the same way by any thread) */
 #define FIC_MT_CROSSED(o) do { if ((unsigned)(o)->cls - 2u <= FIC_MAX_CLASS - 2u) (o)->cls |= FIC_CLS_CROSSED; } while (0)
 
-/* o and everything below it that is local becomes shared (stopping at flagged nodes and at the records of fic_conc.h) */
+/* o and everything below it that is local becomes shared (stopping at flagged nodes, at the records of fic_conc.h and at Elm processes) */
 static FIC_UNUSED void fic_mt_mark(fic_ref o) {
   size_t mb = fic_xtop;
   fic_xpush(o);
@@ -78,7 +82,7 @@ static FIC_UNUSED void fic_mt_mark(fic_ref o) {
     fic_ref m = fic_xstack[--fic_xtop];
     if ((int32_t)m->rc < 0) continue;
     m->rc |= FIC_SHARED; fic_x_marked++; FIC_MT_CROSSED(m);
-    if (FIC_MT_RECORD(m)) continue;                         /* S3: not below a record of fic_conc.h */
+    if (FIC_MT_RECORD(m)) continue;                         /* S3, M1: not below a record or a process */
     FIC_FOR_KIDS(m, if ((int32_t)FIC_RC_READ(*s_) >= 0) fic_xpush(*s_));
   }
 }

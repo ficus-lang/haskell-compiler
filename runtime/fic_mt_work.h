@@ -43,6 +43,7 @@
 #endif
 #define FIC_MT_TIMER_POSTED 8            /* fic_proc.timer of a process whose binding was posted (>= 0: kills cancel; < FIC_FFIA_BASE) */
 #define FIC_MT_BIND_WAIT 96u             /* the placeholder binding it waits in (never runs) */
+FIC_STATIC_ASSERT(FIC_TAG_PROC == FIC_MT_TAG_PROC, proc_tag_mt);      /* the crossing walk knows the tag (fic_mt_cross.h, M1) */
 #define FIC_MT_HOME_OF_ID(id) ((uint32_t)(((id) >= 0 ? (id) : -(id) - 1) % FIC_MT_HOMES))
 
 enum { FIC_MI_SEND, FIC_MI_SPAWN, FIC_MI_KILL, FIC_MI_AWAIT, FIC_MI_WAKE, FIC_MI_BIND, FIC_MI_RESUME, FIC_MI_CANCEL, FIC_MI_EKILL };
@@ -326,7 +327,7 @@ static int fic_mt_ekill_hook(void *pp, void *qq) {
   return 1;
 }
 
-/* the end of a step whose stack is empty (MtSched; loop thread with proxies only): a proxy's result goes back to its process */
+/* a proxy's result goes back to its process (fic_mt_proc_done; loop thread with proxies only) */
 static void fic_mt_proxy_done(void *qq, void *rr) {
   fic_ref q = (fic_ref)qq, r = (fic_ref)rr;
   size_t i;
@@ -346,6 +347,17 @@ static void fic_mt_proxy_done(void *qq, void *rr) {
   it->p = e.p; it->seq = e.seq;
   FIC_RC_DROP(e.proxy);                                            /* the table's count (the queue holds one while it steps) */
   fic_mt_post_to(e.from, it);
+}
+
+/* the end of an Elm process: a step whose stack is empty (MtSched), on the process's own thread. It gives up its root (the final task
+   and its value) and its mailbox here (T1c-3 review M1): its id may be held by another thread, whose drop of the last count must find
+   only statics below it, never this thread's local objects */
+static void fic_mt_proc_done(void *pp, void *rr) {
+  fic_proc *p = (fic_proc *)pp;
+  fic_ref r = (fic_ref)rr, mbox = p->mbox;
+  if (fic_mt_self == 0 && fic_mt_nproxy != 0) fic_mt_proxy_done(p, r);
+  p->root = fic_none(); p->mbox = fic_none(); p->mtail = NULL;
+  FIC_RC_DROP(r); FIC_RC_DROP(mbox);
 }
 
 /* FIC_MI_BIND (loop thread): the proxy, a new Elm process of the app's domain whose root is the binding */

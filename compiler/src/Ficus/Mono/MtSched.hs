@@ -18,7 +18,7 @@ module Ficus.Mono.MtSched
 --   - fic_sched_enqueue(NULL) runs the queue without adding to it (a worker's turn), for at most fic_mt_left steps (the budget);
 --   - fic_sched_bind_async starts with fic_mt_bind_hook (a binding a worker cannot run is posted to the loop thread; the kill of a
 --     process waiting on one cancels it), E2's kill with fic_mt_ekill_hook (a process of another thread is killed by that thread);
---   - the end of a step with an empty stack tells a proxy's result (fic_mt_proxy_done, loop thread);
+--   - the end of a step with an empty stack is the end of the process (fic_mt_proc_done: a proxy's result, root and mailbox given up);
 --   - the loop's run (IO-c's patch; an MT program always has runtime/fic_loop.h) ends only when the workers are idle too, after a last
 --     drain of the posts; the teardown starts by stopping and joining the workers.
 
@@ -79,7 +79,7 @@ patchSched text =
               t11
       t13 <- replaceOnce
               "      if (p->stack == FIC_NONE) return;                            /* done: a failure of a spawned task is silent */\n"
-              "      if (p->stack == FIC_NONE) { if (fic_mt_self == 0 && fic_mt_nproxy != 0) fic_mt_proxy_done(p, r); return; }   /* done (T1c-3: a proxy's result) */\n"
+              "      if (p->stack == FIC_NONE) { fic_mt_proc_done(p, r); return; }   /* done (T1c-3: a proxy's result; M1: root and mailbox given up here) */\n"
               t12
       t14 <- replaceOnce
               "    if (!fic_loop_busy()) break;\n"
@@ -101,7 +101,7 @@ patchSched text =
         , "static size_t fic_mt_nproxy;                                       /* the posted bindings running (loop thread) */"
         , "static int fic_mt_bind_hook(void *p, void *b);"
         , "static int fic_mt_ekill_hook(void *p, void *q);"
-        , "static void fic_mt_proxy_done(void *q, void *r);"
+        , "static void fic_mt_proc_done(void *p, void *r);"
         , "static int fic_mt_busy(void);"
         , "static void fic_mt_workers_stop(void);"
         ]
