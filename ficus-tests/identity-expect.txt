@@ -1,10 +1,6 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
 # INTEG-4 (integ/dec10b from ficus 0d0c4686: feat/g1, fix/tyext): no intended C differences.
-# INTEG-7 (integ/dec11b from ficus e3629543: feat/win1 ca94ec89, test/jsfeat, bench/annjs): WIN-1 makes CRuntime.prelude emit runtime/fic_win.h
-# first. It is empty off Windows (all of it is under _WIN32), so Linux output is unchanged; but every generated C text now begins with
-# that header and win1 touched fic_rt.h/fic_io.h/fic_sched.h text, so every C text differs from the merge base's (gcc -E -P, whitespace-normalized: identical).
-hello c  win1 changed runtime header text (fic_win.h include, _WIN32 guards, line splits in fic_rt.h, fic_io.h, fic_sched.h); preprocessed Linux C token-identical on 222 programs
 
 # T1c-3 (feat/t1c3): the ST C of every program whose runtime holds fic_sched_step changes by one line (fic_sched.h, the SUCCEED/FAIL
 # branch: a task with one holder gives its value up, no second count). 58 programs, both modes; checked with both binaries: no other

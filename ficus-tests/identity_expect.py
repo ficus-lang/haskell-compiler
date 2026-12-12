@@ -9,8 +9,11 @@ Lines "PROGRAM MODE REASON..." ('#' starts a comment). PROGRAM and MODE are shel
   t1c2          PROGRAM = the case name (ST text) or dir/File.fic             MODE = --rc | --no-rc
 A difference that is listed is printed as "listed ..." and does not fail the step; one that is not listed does. On ficus (after
 a merge) the file is emptied: the next branch starts from no intended difference.
+A PROGRAM without any letter or digit (`*`, `*/*`) is refused: it would list every difference, also the ones nobody looked at
+(INTEG-9: the two `*` lines of WIN-1 hid a wrong string literal). load() then ends the program with an error, so the step fails.
 
   identity_expect.py has PROGRAM MODE      exit 0 and the reason when listed, else exit 1 (for dx0/run.sh)
+  identity_expect.py check                 exit 1 and the error when the file holds a refused line (for dx0/run.sh)
 """
 import fnmatch, os, sys
 
@@ -19,11 +22,14 @@ PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "identity-expect
 
 def load(path=None):
     out = []
+    path = path or os.environ.get("IDENTITY_EXPECT") or PATH
     try:
-        for line in open(path or os.environ.get("IDENTITY_EXPECT") or PATH, encoding="utf-8"):
+        for number, line in enumerate(open(path, encoding="utf-8"), 1):
             line = line.split("#", 1)[0].strip()
             if not line: continue
             parts = line.split(None, 2)
+            if not any(c.isalnum() for c in parts[0]):
+                sys.exit("FAIL %s:%d: the PROGRAM pattern %r has no letter or digit: it would list every difference; name the programs" % (os.path.basename(path), number, parts[0]))
             if len(parts) < 2: continue
             out.append((parts[0], parts[1], parts[2] if len(parts) > 2 else "(no reason given)"))
     except OSError:
@@ -43,4 +49,5 @@ if __name__ == "__main__":
         why = listed(sys.argv[2], sys.argv[3])
         if why: print(why); sys.exit(0)
         sys.exit(1)
-    print("usage: identity_expect.py has PROGRAM MODE", file=sys.stderr); sys.exit(2)
+    if sys.argv[1:] == ["check"]: load(); sys.exit(0)
+    print("usage: identity_expect.py has PROGRAM MODE | check", file=sys.stderr); sys.exit(2)

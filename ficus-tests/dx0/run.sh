@@ -16,6 +16,7 @@ cp -r --reflink=auto "$W/elm-home-difftest/0.19.3" "$S/home/"
 export FICUS_HOME=$S/home PATH=$S/pbin:$PATH CC=gcc TMPDIR=$S/tmp; mkdir -p "$TMPDIR"
 unset FIC_FLAGS FIC_FLAGS_FILE ELM_HOME
 n=0; bad=0
+python3 "$TD/identity_expect.py" check 2>&1 || exit 2     # a refused line of identity-expect.txt fails the step, also when nothing differs
 case "$(clang -dumpmachine 2>/dev/null)" in *wasm32*) echo "FAIL clang targets wasm32: put the native clang first in PATH"; exit 2;; esac     # W1: a wasi-sdk early in PATH
 check() { n=$((n+1)); if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=$((bad+1)); fi; }
 # GATES-identity: a check against REF; a difference listed in ficus-tests/identity-expect.txt (PROGRAM MODE) passes, saying so
