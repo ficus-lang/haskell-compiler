@@ -741,6 +741,8 @@ static void fic_rx_reset(void) {
 #endif
 }
 
+/* For the author of a host (T1c-4 review N4): in a program with worker threads this call waits until every worker has ended the step it is
+   in, however long. A process in a long pure computation, or in a blocking read, keeps the host's thread here as long */
 int fic_rx_stop(void) {
   int rc;
 #ifdef FIC_MT_WORKERS

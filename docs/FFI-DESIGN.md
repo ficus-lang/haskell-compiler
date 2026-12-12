@@ -177,6 +177,8 @@ void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pendin
   of an asynchronous task too). The runtime's own tasks (files, console)
   and pure externs run on the worker: **the C behind a pure `extern` must be thread safe.** There is no mark for a thread safe
   `extern task` yet. Programs with one thread do not change. Details: docs/notes/T1C-4.md section 1.
+  `Cli.exit` on a worker waits for a call that runs on the loop thread, however long: the limit of 100 ms covers workers only. So C
+  that blocks for seconds delays the end by as much, and C that waits for something only a worker gives may never return.
 - **Long work:** the shim starts its own thread, copies the borrowed arguments before returning `PENDING`, and completes through E3's thread safe post [A: the D14 function set, not read here], whose callback runs on the loop
   thread and calls `fic_ffi_succeed`. No Ficcus value is touched off the loop thread, so non atomic counts stay sound (T1-D8/D9 not
   needed). This is the user's "host's own threads through the E3 API".
@@ -217,6 +219,12 @@ Alternatives: (a) pure callbacks (a `qsort` comparator as a borrowed closure): s
 `fic_post` therefore runs during teardown, after `Cli.exit`: if it sends to a port (E3 D14 allows that in a post) it runs Ficus
 updates then, and IO's `fic_io_code` stops their steps partway, so that batch is processed only in part. A host thread that posts
 after this drain leaks its item, which never runs. Accepted; `runtime/fic_ffi.h` states it for shim authors.
+
+**Restart in one process (T1c-4 review, 12 Dec 2026).** A native .gui can stop and start its program again (a reload) while threads of the
+user's C live on.
+- *Tokens*: the generations go on over the teardown, so a token of an earlier run never matches; its completion is ignored and counted.
+- *Posts* (known limit): the queue of `fic_post` does not belong to a run. An item posted before the stop can run in the next run, or in
+  the teardown's drain when the program has asynchronous extern tasks. The shim must be ready for that; `runtime/fic_ffi.h` says how.
 
 **R2 review #4 (2 Dec 2026): the builders are the program's thread's.** `fic_ffi_string`, `fic_ffi_vector_alloc`, `fic_ffi_bytes`
 and `fic_ffi_on_cancel` use the non-atomic allocator; a host thread passes values through the completion functions, which copy. In a
