@@ -66,9 +66,15 @@ static void fic_mt_pool_release_all(void) {
   fic_bump = fic_bump_end = NULL; fic_slab_count = 0;
 }
 #ifdef FIC_HOST_RX
-/* T1c-4 (fic_mt_rx.h): the slabs and records of every other heap: the native GUI program has stopped, the workers have ended */
+/* T1c-4 (fic_mt_rx.h): the slabs and records of every other heap: the native GUI program has stopped, the workers have ended. This
+   thread dropped what they left, objects that never crossed, so cells of their slabs are in its own class lists: taken out first */
 static void fic_mt_pool_release_others(void) {
   fic_heap *h, *n;
+  size_t c;
+  for (c = 0; c <= FIC_MAX_CLASS; c++) {
+    void **at = &fic_free_list[c];
+    while (*at != NULL) { if (FIC_SLAB_OF(*at)->owner != fic_heap_self) *at = *(void **)*at; else at = (void **)*at; }
+  }
   FIC_MT_LOCK(fic_heaps_lock);
   h = fic_heaps; fic_heaps = NULL;
   while (h != NULL) {

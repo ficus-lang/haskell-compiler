@@ -20,7 +20,7 @@ SAN = ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", 
 SLOW_MS = 150
 
 
-def prefix(elm, work, sh):
+def prefix(elm, work, sh, san=SAN):
     """the scratch prefix with the stub gui-native; None, or the reason it could not be made"""
     pre = os.path.join(work, "prefix")
     nat = os.path.join(pre, "share", "ficus", "gui-native")
@@ -34,14 +34,14 @@ def prefix(elm, work, sh):
     with open(os.path.join(nat, "link.txt"), "w") as f:
         f.write("{dir}/libficgui.a -lm -lpthread\n")
     obj = os.path.join(work, "driver.o")
-    r = sh(["gcc", "-std=c99", "-O1", "-fPIE"] + SAN + ["-I" + RUNTIME, "-c", os.path.join(HERE, "driver.c"), "-o", obj])   # GUI-R4h: the app links -pie
+    r = sh(["gcc", "-std=c99", "-O1", "-fPIE"] + san + ["-I" + RUNTIME, "-c", os.path.join(HERE, "driver.c"), "-o", obj])   # GUI-R4h: the app links -pie
     if r.returncode == 0:
         r = sh(["ar", "rcs", os.path.join(nat, "libficgui.a"), obj])
     if r.returncode != 0:
         return None, "stub library: " + r.stderr[-400:]
     cc = os.path.join(work, "cc")
     with open(cc, "w") as f:
-        f.write("#!/bin/sh\nexec gcc %s \"$@\"\n" % " ".join(SAN))
+        f.write("#!/bin/sh\nexec gcc %s \"$@\"\n" % " ".join(san))
     os.chmod(cc, 0o755)
     return pre, None
 

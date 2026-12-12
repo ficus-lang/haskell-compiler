@@ -30,7 +30,7 @@ siteBlockMt tab =
   , "  s = (fic_sites *)calloc(1, sizeof *s);"
   , "  if (s == NULL) abort();"
   , "  FIC_MT_LOCK(fic_site_lock);"
-  , "  s->ctr = fic_site_threads++ << 48; s->next = fic_site_all; fic_site_all = s;"
+  , "  s->ctr = fic_site_threads++ << 48; s->next = fic_site_all; __atomic_store_n(&fic_site_all, s, __ATOMIC_RELEASE);"
   , "  FIC_MT_UNLOCK(fic_site_lock);"
   , "  fic_site_my = s;"
   , "  return s;"

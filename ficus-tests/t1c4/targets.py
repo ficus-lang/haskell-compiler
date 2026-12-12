@@ -46,6 +46,7 @@ def check(a, elm, proj, tmp, cap):
     reps = []
     for w in ("0", "4"):
         rc, o, e = sh(cap, [exe], out, FIC_WORKERS=w)
-        lines = [l for l in e.splitlines() if "site" in l]
-        yield rc == 0 and "ThreadSanitizer" not in e and lines != [] and o == want, "sites FIC_WORKERS=" + w, "exit %d\n%s" % (rc, e[-1500:])
-        reps.append(e)
+        sites = [l for l in e.splitlines() if l.startswith("FIC_SITE ")]
+        yield rc == 0 and "ThreadSanitizer" not in e and sites != [] and o == want, "sites FIC_WORKERS=" + w, "exit %d\n%s" % (rc, e[:2500])
+        reps.append(["\t".join(l.split("\t")[:2]) for l in sites])          # the site and its allocations
+    yield reps[0] == reps[1], "sites: the same allocations on one thread and on 4", "%s\n%s" % (reps[0][:40], reps[1][:40])
