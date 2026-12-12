@@ -259,3 +259,34 @@ Besides these: about 40 `unsafePerformIO (lookupEnv "FICUS_...")` switches, and 
 server and a websocket kernel on an event loop, or `reactor` stays out of the self-hosted compiler. `worker/` (not built
 by any step) got `../src/threaded` as a source directory.
 
+## Threaded against sequential
+
+- Typed corpus and type cases (`ficus-tools/t5a4/compare.py identity`): 871 projects (193 rejected), 17,519 output files, texts
+  and exit statuses: 0 differ.
+- `ficus-tools/t5a5/identity.py` (give both binaries the same file name): the examples (64, 5,762 files), 8 of them with their
+  packages built from source (806 files), and the error cases (missing module, import cycle, type errors in two modules,
+  corrupt `i.dat`, `o.dat`, `.elmi`, `.elmo`, `d.dat`, plain and JSON): 0 differ.
+- The one visible difference is the progress counter: threads report both "cached" messages before the first "built", so
+  they print `Verifying dependencies (0/2)`; without threads each package is finished before the next, and the first count
+  shown is `(1/2)`. The same holds for any count. With downloads, packages are also fetched one at a time.
+- A corrupt `.elmi` ends both builds with `Error from `A` should have been reported already` (`Build.addInside`), after the
+  "Corrupt File" message.
+- Gates `cache`, `pkgfix`, `elmmode`, `jsid`, `e1p-identity` pass with both binaries (`e1p-identity` against the build of the
+  merge base e96a6a93).
+
+
+## Compile time
+
+`ficus-tools/t5a4/compare.py time` on `corpus/pkgs-sample` and `corpus/apps`, one round (highest load 7.47), 12 December.
+T5-A2 is the build before this change.
+
+| build | wall s | CPU s | 10^9 user instructions |
+|---|---|---|---|
+| T5-A2 | 1042.8 | 913.1 | 3092.4 |
+| threaded | 1041.8 (-0.1 %) | 911.5 (-0.2 %) | 3088.6 (-0.1 %) |
+| sequential | 1234.9 (+18.4 %) | 827.0 (-9.4 %) | 3013.5 (-2.5 %) |
+
+The sequential build does less work and takes longer, because nothing runs side by side.
+
+The error cases give the same output, byte for byte, with the T5-A2 and the threaded build, so the corrupt `.elmi` crash
+above is older than this change.
