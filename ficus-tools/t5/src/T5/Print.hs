@@ -352,9 +352,11 @@ printTop nm = \case
            "    where" : indent 8 (intercalate [""] ([ ["derive " ++ intercalate ", " derives] | not (null derives) ] ++ map member members))
   TopHole i -> ["-- " ++ holeText i, hiddenName i ++ " =", "    t5_UNMAPPED (Debug.todo " ++ string (holeText i) ++ ")"]
   where
-    function n ps b =
-      let sc = bind (emptyScope nm) (concatMap patVars ps)
-      in (unwords (n : map (pat nm sc 11) ps) ++ " =") : indent 4 (expr nm sc 4 b)
-    member (Member n t ps b) = signatureLines nm 8 n t ++ function n ps b
+    function = functionIn nm
+    functionIn nm' n ps b =
+      let sc = bind (emptyScope nm') (concatMap patVars ps)
+      in (unwords (n : map (pat nm' sc 11) ps) ++ " =") : indent 4 (expr nm' sc 4 b)
+    -- inside a type's members their names mean the members: `compare` of another type is `Basics.compare`
+    member (Member n t ps b) = signatureLines nm 8 n t ++ functionIn nm { nmTops = Set.insert n (nmTops nm) } n ps b
     long n vs fs = length fs > 3 || not (fits 4 (printType nm 0 (TRec fs))) || any (`isInfixOf` n) ["\n"] || length vs > 8
     hiddenName i = let (l, c, _, _) = isPos i in "t5_unmapped_" ++ show l ++ "_" ++ show c

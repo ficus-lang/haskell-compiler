@@ -244,7 +244,7 @@ expr cx env top@(L l e) = case e of
   ExplicitTuple _ as Boxed -> tuple as
   ExplicitTuple {} -> un "A2" "unboxed tuple"
   ExplicitList _ xs
-    | Just t <- typeOf top, isStringTy (cxProj cx) t, not (null xs) -> probes xs >> un "R15" "list of Char literal"
+    | Just t <- typeOf top, isStringTy (cxProj cx) t, not (null xs) -> probes xs >> un "R15" "String used as a list: literal"
     | otherwise -> Lst <$> mapM (expr cx env) xs
   ArithSeq _ _ info -> arith info
   HsDo _ ListComp ss -> listComp cx env (unLoc ss) pos
@@ -268,7 +268,7 @@ expr cx env top@(L l e) = case e of
   ExprWithTySig _ x _ -> note "R26" "expression signature dropped" pos >> expr cx env x
   HsPragE _ _ x -> expr cx env x
   HsUntypedSplice _ (HsQuasiQuote _ n _) -> hole Pending "R13" ("quasiquote [" ++ occS n ++ "|") pos
-  HsUntypedSplice {} -> un "R13" "Template Haskell splice"
+  HsUntypedSplice _ (HsUntypedSpliceExpr _ x) -> un "R13" ("splice of " ++ headName x)
   HsAppType _ x _ -> probes [x] >> un "R18" "type application"
   _ -> un "-" (constructorName e)
   where
@@ -307,7 +307,7 @@ expr cx env top@(L l e) = case e of
     -- operator chains, with their fixities resolved
     tree = \case
       Leaf x -> expr cx env x
-      NegTree (Leaf (L _ (HsOverLit _ (OverLit _ v)))) -> Neg <$> overLiteral cx top v
+      NegTree (Leaf x@(L _ (HsOverLit _ (OverLit _ v)))) -> negative <$> overLiteral cx x v
       NegTree x -> Neg <$> tree x
       Node a o b
         | Just s <- opName o, s `elem` ["$", "$!"] -> do
@@ -317,6 +317,8 @@ expr cx env top@(L l e) = case e of
             a' <- tree a
             b' <- tree b
             operator o [a', b']
+
+    negative = \case { Num n -> Num ('-' : n); x -> Neg x }
 
     -- `f a $ b`: b is one more argument of f, so that rules that look at all arguments see it; the `<|` is kept
     dollar a b' = case a of
@@ -365,6 +367,17 @@ rdrNameAmbiguousFieldOcc :: AmbiguousFieldOcc GhcPs -> LocatedN RdrName
 rdrNameAmbiguousFieldOcc = \case
   Unambiguous _ n -> n
   Ambiguous _ n -> n
+
+
+-- | The function at the head of an application, as written.
+headName :: LHsExpr GhcPs -> String
+headName (L _ e) = case e of
+  HsApp _ f _ -> headName f
+  HsPar _ x -> headName x
+  HsVar _ n -> case unLoc n of
+    Qual m o -> moduleNameString m ++ "." ++ occNameString o
+    r -> occS r
+  _ -> "an expression"
 
 
 constructorName :: HsExpr GhcPs -> String
@@ -424,7 +437,7 @@ spine cx env (L l e) args = case e of
           i <- fresh "i"
           x <- fresh "x"
           pure (Lam [PVar i, PVar x] (app f [Bin "+" (Local i) a, Local x]))
-      if stringy then hole Unmapped "R15" "String used as a list" (posOf (locA l)) else
+      if stringy then hole Unmapped "R15" "String used as a list: zip" (posOf (locA l)) else
         pure (app (App (builtin "List" "indexedMap") [f', xs']) args)
 
 
@@ -436,7 +449,7 @@ applyName cx env n args = case resolve cx n of
   RProj q r
     | Just ts <- Map.lookup q (prFields proj) -> selector q ts
     | Just c <- Map.lookup q (prCons proj) -> construct c (conRef cx q r)
-    | Just (inst, poly) <- nameTypes cx n, stringAsList proj poly inst -> un "R15" "String passed to a function on lists"
+    | Just (inst, poly) <- nameTypes cx n, stringAsList proj poly inst -> un "R15" "String used as a list: argument"
     | otherwise -> pure (app (Var r) args)
   RLib r -> library r
   where
@@ -474,7 +487,7 @@ applyName cx env n args = case resolve cx n of
       _ -> app (Op o) args
 
     library r = case (nrOcc r, args) of
-      (":", _) | stringResult -> un "R15" "String built as a list"
+      (":", _) | stringResult -> un "R15" "String used as a list: (:)"
                | otherwise -> pure (binary "::")
       ("[]", []) | stringResult -> pure (Str "")
                  | otherwise -> pure (Lst [])
@@ -502,6 +515,10 @@ applyName cx env n args = case resolve cx n of
         a <- fresh "err"
         b <- fresh "value"
         pure (app (Case x [ (PCon (builtinRef "Result" "Err") [PVar a], app f [Local a]), (PCon (builtinRef "Result" "Ok") [PVar b], app g [Local b]) ]) as)
+      -- too few arguments for the rules above: name the missing ones
+      (s, _) | Just n' <- lookup s [("maybe", 3), ("fromMaybe", 2), ("either", 3), ("seq", 2)], length args < n' -> do
+        missing <- mapM (const (fresh "v")) [length args + 1 .. n']
+        Lam (map PVar missing) <$> applyName cx env n (args ++ map Local missing)
       ("iterate", _) -> un "R20" "iterate"
       ("repeat", _) -> un "R20" "repeat"
       ("cycle", _) -> un "R20" "cycle"
@@ -520,10 +537,13 @@ applyName cx env n args = case resolve cx n of
         (s, _) -> un "-" ("unknown shape " ++ s)
       Nothing
         | not (null (rowsFor (cxTable cx) (if isConName (nrOcc r) then "con" else "value") r)) ->
-            un "R12" (nrOcc r ++ " at " ++ maybe "?" conditionText ty)
+            if maybe False mentionsString ty then un "R15" ("String used as a list: " ++ nrOcc r) else
+              un "R12" (nrOcc r ++ " at " ++ maybe "?" conditionText ty)
         | otherwise -> case pendingRule r of
             Just rule -> hole Pending rule (nrOcc r) pos
-            Nothing -> un "-" ("library name " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
+            Nothing | primitive r -> un "A2" ("primitive " ++ nrOcc r)
+                    | otherwise -> un "-" ("library name " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
+    mentionsString t = let (as, res) = splitFun t in any (isStringTy proj) (res : as)
     conditionText t = let (as, res) = splitFun t in unwords (map (shortTy proj) (as ++ [res]))
 
     flipped = \case
@@ -546,6 +566,11 @@ applyName cx env n args = case resolve cx n of
       | otherwise = do
           v <- fresh "value"
           pure (Case m [(PCon (builtinRef "Maybe" "Just") [PVar v], Local v), (PCon (builtinRef "Maybe" "Nothing") [], d)])
+
+
+-- | MagicHash names: Stage A2 confines them to the kernel modules.
+primitive :: NameRef -> Bool
+primitive r = take 1 (reverse (nrOcc r)) == "#" || maybe False (\m -> take 8 m == "GHC.Prim") (nrMod r)
 
 
 shortTy :: Project -> Ty -> String
@@ -632,14 +657,14 @@ pattern cx top@(L l pat0) = case pat0 of
       PVar v -> (PVar x, Map.map (substE (Map.singleton (locId v) (Local x))) s, map (substDec v x) ds)
       PWild -> (PVar x, s, ds)
       _ -> (PAs p' x, s, ds)
-  ListPat _ ps | isString, not (null ps) -> un "R15" "String matched as a list"
+  ListPat _ ps | isString, not (null ps) -> un "R15" "String used as a list: pattern"
                | isString -> ok (PStr "")
                | otherwise -> many PLst ps
   TuplePat _ ps Boxed | length ps <= 3 -> many PTup ps
                       | otherwise -> mapM_ (pattern cx) ps >> un "R3" ("tuple of " ++ show (length ps))
   ConPat { pat_con = c, pat_args = args } -> case args of
     InfixCon _ _ | occS (unLoc c) == ":" ->
-      if isString then un "R15" "String matched as a list" else do
+      if isString then un "R15" "String used as a list: pattern" else do
         (ps, s, ds) <- patterns cx (consChain top)
         pure (foldr1 PCons ps, s, ds)
     _ -> constructor c args
@@ -684,8 +709,8 @@ pattern cx top@(L l pat0) = case pat0 of
         ("()", _) -> ok (PTup [])
         _ | Just row <- tableRow cx "con" r Nothing, PrefixCon _ ps <- args -> many (PCon (libRef row)) ps
           | Just rule <- pendingRule r -> pending rule ("pattern " ++ nrOcc r)
-          | otherwise -> un "-" ("library constructor " ++ nrOcc r)
-      _ -> un "-" ("constructor without a HIE entry: " ++ occS (unLoc c))
+          | otherwise -> un (if primitive r then "A2" else "-") ("library constructor " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
+      _ -> un "-" ("constructor without a HIE entry (pattern synonym): " ++ occS (unLoc c))
 
     -- R3: a positional or field pattern on record data names the record; its variables are field selections
     fields fs args wrap = do
@@ -749,7 +774,7 @@ caseOf cx env s mg pos = do
       pure $ case b of
         Case (Local y) as | y == x, not (any (Set.member x . locals . snd) as) -> Case s as
         _ | not (x `Set.member` locals b), harmless s -> b
-          | otherwise -> Let [Fun x Nothing [] s] b
+          | otherwise -> letIn [Fun x Nothing [] s] b
 
 
 -- | Equations of a function. One equation with irrefutable patterns keeps them; otherwise the parameters that some
@@ -823,7 +848,11 @@ alternatives cx env subjects alts h = do
             if usesHop k b then (\fb -> resolveHop k fb b) =<< fallback cur rest else pure b
           Nothing -> do
             u <- freshId
-            e <- alternatives cx env subjects (a : rest) u
+            -- only alternatives that can still match
+            possible <- fmap concat $ forM rest $ \r -> do
+              (rs, _, _) <- patterns cx (alPats r)
+              pure [ r | and (zipWith overlap ps rs) ]
+            e <- alternatives cx env subjects (a : possible) u
             if usesHop u e then closeUnreachable u e else pure e
 
     closeUnreachable u = \case
@@ -936,8 +965,8 @@ guardChain cx env gs h = case gs of
         (p', sub, decs) <- pattern cx p
         inner <- letIn decs <$> guards (Map.union sub en) ss body k
         pure $ case p' of
-          PVar v -> Let [Fun v Nothing [] e'] inner
-          _ | irrefutable (siblings cx) p' -> Let [Destr p' e'] inner
+          PVar v -> letIn [Fun v Nothing [] e'] inner
+          _ | irrefutable (siblings cx) p' -> letIn [Destr p' e'] inner
             | otherwise -> Case e' [(p', inner), (PWild, Hop k)]
       _ -> hole Unmapped "R6" "guard statement" (exprAt body)
 
@@ -1001,7 +1030,7 @@ localBinds cx env bs body = case bs of
     e <- body env'
     forM_ (knots decs) $ \l -> issue Unmapped "R20" ("recursive value " ++ locBase l) (bindPos bindings)
     let (e', spread) = sinkAll decs e
-    forM_ spread $ \l -> note "R7" ("strict: " ++ locBase l ++ " is evaluated in branches that do not use it") (bindPos bindings)
+    forM_ spread $ \l -> note "R7" ("delayed: " ++ locBase l ++ " is needed in some branches only") (bindPos bindings)
     pure e'
   _ -> hole Unmapped "-" "implicit parameters" (0, 0, 0, 0)
   where
@@ -1037,7 +1066,7 @@ letIn ds e = fst (sinkAll ds e)
 
 
 -- | R7: every value moves into the narrowest branch that uses it, so that it is evaluated when Haskell would. Also
--- returned: values that stay above a branch that does not use them.
+-- returned: values that became a function of () because several branches, but not all, need them.
 sinkAll :: [Dec] -> Exp -> (Exp, [Loc])
 sinkAll ds body = foldr step (body, []) (stronglyConnComp (graph ds))
   where
@@ -1064,17 +1093,34 @@ sink d e = case e of
     | otherwise -> branches (map snd as) (\bs -> Case s (zip (map fst as) bs))
   Let ds b
     | any (uses d . wrap) ds -> here
-    | otherwise -> let (b', s) = sink d b in (Let ds b', s)
+    | otherwise -> let (b', s) = sink d b in (mkLet ds b', s)
   _ -> here
   where
     here = (mkLet [d] e, False)
     wrap x = Let [x] (Tup [])
-    branches bs rebuild = case length (filter (uses d) bs) of
-      1 -> let rs = [ if uses d b then sink d b else (b, False) | b <- bs ] in (rebuild (map fst rs), any snd rs)
-      n | n == length bs -> here
-        -- small enough to repeat: then it is evaluated exactly where it is used
-        | size (decBody d) <= 12 -> let rs = [ if uses d b then sink d b else (b, False) | b <- bs ] in (rebuild (map fst rs), any snd rs)
-        | otherwise -> (mkLet [d] e, True)
+    branches bs rebuild
+      | all (certain d) bs = here
+      -- one branch, or small enough to repeat: then it is evaluated exactly where it is used
+      | length (filter (uses d) bs) == 1 || size (decBody d) <= 12 =
+          let rs = [ if uses d b then sink d b else (b, False) | b <- bs ] in (rebuild (map fst rs), any snd rs)
+      -- too large to repeat: the computation is named once, and evaluated in each branch that needs it
+      | otherwise = case decVars d of
+          v : _ ->
+            let delayed = Loc (negate (locId v) - 5000000000000) (locBase v ++ "Delayed")
+                now = App (Local delayed) [Tup []]
+                d' = case d of { Fun l t ps _ -> Fun l t ps now; Destr p _ -> Destr p now }
+            in (mkLet [Fun delayed Nothing [PTup []] (decBody d)] (fst (sink d' e)), True)
+          [] -> here
+
+
+-- | Is the value needed whatever branch is taken?
+certain :: Dec -> Exp -> Bool
+certain d = \case
+  If c a b -> uses d c || (certain d a && certain d b)
+  Case s as -> uses d s || all (certain d . snd) as
+  Let ds b -> or [ uses d (decBody x) | x <- ds, isValue x ] || certain d b
+  e -> uses d e
+  where isValue = \case { Fun _ _ (_ : _) _ -> False; Fun _ _ _ (Lam _ _) -> False; _ -> True }
 
 
 mkLet :: [Dec] -> Exp -> Exp
@@ -1089,7 +1135,7 @@ mkLet ds = \case
 
 listComp :: Cx -> Env -> [ExprLStmt GhcPs] -> Pos -> Tr Exp
 listComp cx env stmts pos
-  | stringy = probeStmts cx env stmts >> hole Unmapped "R15" "list comprehension over or to a String" pos
+  | stringy = probeStmts cx env stmts >> hole Unmapped "R15" "String used as a list: comprehension" pos
   | otherwise = go env (map unLoc stmts)
   where
     ty = exprType (cxProj cx) (hmHie (cxMod cx))
@@ -1181,7 +1227,8 @@ typ cx vars top@(L l t0) = case t0 of
             mapM_ (typ cx vars) args >> un "R18" "type variable applied to a type"
         | otherwise -> case resolve cx n of
             RProj q r
-              | Just need <- arityOf q, length args /= need -> mapM_ (typ cx vars) args >> un "R18" "partially applied type"
+              | Just need <- arityOf q, length args < need -> mapM_ (typ cx vars) args >> un "R18" "partially applied type"
+              | Just need <- arityOf q, length args > need -> mapM_ (typ cx vars) args >> un "R18" "synonym with more arguments than parameters (eta reduced)"
               | otherwise -> TCon r { refName = typeName cx q } <$> mapM (typ cx vars) args
             RLib r -> library r args
             _ -> un "-" ("type without a HIE entry: " ++ s)
@@ -1198,6 +1245,7 @@ typ cx vars top@(L l t0) = case t0 of
         row : _ -> pure (TCon (libRef row) as)
         [] | nrOcc r `elem` ["Unit", "()"] -> pure (TTup [])
            | Just rule <- pendingRule r -> THole <$> issue Pending rule ("type " ++ nrOcc r) pos
+           | primitive r -> un "A2" ("primitive type " ++ nrOcc r)
            | otherwise -> un "-" ("library type " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
 
 
@@ -1299,7 +1347,9 @@ translateDecls cx = concatMap one decls
                 _ -> (\i -> ("T5_UNMAPPED", [THole i])) <$> issue Unmapped "R18" "GADT constructor" (posOf (locA lc))
               members <- fmap concat $ sequence
                 [ ordMember name vs b | L _ (InstD _ (ClsInstD _ i)) <- decls, Just (c, t) <- [instHead i], c == "Ord", t == n, L _ b <- toList (cid_binds i) ]
-              pure [TopType name vs cs [ "compare" | "Ord" `elem` classes ] members]
+              -- a data type without constructors (a phantom tag) has no Elm form: one constructor that cannot be applied
+              let cs' = if null cs then [(name, [TCon (builtinRef "Basics" "Never") []])] else cs
+              pure [TopType name vs cs' [ "compare" | "Ord" `elem` classes ] members]
 
         recordFields fs = fmap concat $ forM fs $ \(L _ f) -> do
           t <- typ cx Map.empty (cd_fld_type f)

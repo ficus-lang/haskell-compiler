@@ -2,7 +2,8 @@
 """check.py COMPILER [--t5 EXE] [--hie DIR] [--work DIR] -- the pilot modules of t5, from the root of the compiler:
 1. the full translation of a module with UNMAPPED or PENDING parts must not compile, one without must;
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
-3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both."""
+3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
+4. check/rules/Rules.hs, one use of every implemented rule and the laziness traps, translated completely: same output."""
 import argparse, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -103,6 +104,30 @@ def main():
         got = logged(run(["./main"], d)[1]) if rc == 0 else ""
         say(got == expected, "C prints what Haskell prints")
         if rc == 0 and got != expected: print("--- haskell\n%s\n--- ficus\n%s" % (expected, got))
+
+    # 4. the rules fixture: a small source tree of its own, with its own HIE file
+    r = os.path.join(a.work, "rules"); src = os.path.join(r, "compiler", "src")
+    for x in ("compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"): os.makedirs(os.path.join(r, x))
+    for f in ("Rules.hs", "Main.hs"): shutil.copy(os.path.join(HERE, "rules", f), src)
+    rc, out = run(["ghc", "-v0", "-O0", "-icompiler/src", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
+    if rc: print(out)
+    expected = run(["./want"], r)[1].rstrip("\n")
+    rc, out = run([t5, "translate", "--hie", "hie", "--out", "fic", "--names", os.path.join(TOOL, "t5-names.tsv"), "Rules"], r)
+    say(rc == 0, "rules fixture: everything is mapped")
+    if rc: print(out + open(os.path.join(r, "fic", "t5-report.txt")).read())
+    d = project(a.work, "rules-project", [os.path.join(r, "fic"), lib])
+    os.remove(os.path.join(d, "src", "t5-report.txt"))
+    shutil.copy(os.path.join(HERE, "rules", "Main.fic"), os.path.join(d, "src"))
+    rc, out = run([compiler, "make", "src/Main.fic", "--output=main.c"], d, env)
+    if rc: print(out)
+    if rc == 0: rc, out = run(["gcc", "-O1", "-w", "-ffp-contract=off", "main.c", "-o", "main", "-lm", "-lpthread"], d)
+    try: got = logged(run(["timeout", "20", "./main"], d)[1]) if rc == 0 else ""
+    except Exception as e: got = str(e)
+    say(got == expected, "rules fixture: C prints what Haskell prints (%d lines)" % len(expected.splitlines()))
+    if rc == 0 and got != expected:
+        for x, y in zip(expected.split("\n"), got.split("\n")):
+            if x != y: print("  haskell %s\n  ficus   %s" % (x, y))
+        if not got: print("  no output (a value that Haskell does not evaluate was evaluated?)")
     print("%d failed" % bad)
     return bad != 0
 

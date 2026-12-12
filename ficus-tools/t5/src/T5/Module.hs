@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 -- | A whole module: header (R1), imports computed from the names used, declarations in source order with the comments
 -- between them, and the subset that can be compiled while parts are unmapped.
-module T5.Module (Output(..), translateModule, Request(..)) where
+module T5.Module (Output(..), translateModule, Request(..), allDefined, jointSubset) where
 
 import Data.List (intercalate, isPrefixOf, nub, sort)
 import qualified Data.Map.Strict as Map
@@ -23,7 +23,8 @@ import T5.Translate
 
 data Request = Request
   { rqSubset :: Bool              -- ^ leave out what is unmapped, and what needs it
-  , rqAvailable :: Set.Set String -- ^ project modules (Ficus names) a subset may import
+  , rqAvailable :: Map.Map String (Maybe (Set.Set Entity))
+      -- ^ modules (Ficus names) a subset may import, with the names they define; Nothing: every name (hand written)
   }
 
 
@@ -32,22 +33,39 @@ data Output = Output
   , ouText :: String
   , ouIssues :: [Issue]
   , ouDecls :: Int                          -- ^ declarations translated
+  , ouDefined :: Set.Set Entity             -- ^ what the declarations in the text define
   , ouDropped :: [(String, String)]         -- ^ subset only: what was left out, and why
   }
 
 
-translateModule :: Cx -> Request -> Output
-translateModule cx rq = Output
+-- | The names a module defines when nothing is left out.
+allDefined :: [Emitted] -> Set.Set Entity
+allDefined = Set.fromList . concatMap (definedNames . emTop)
+
+
+-- | Subsets of several modules that only use what the others still define: repeated until nothing more is lost.
+jointSubset :: Map.Map String (Maybe (Set.Set Entity)) -> [(Cx, [Emitted])] -> [Output]
+jointSubset lib ms = go (Map.fromList [ (nameOf cx, allDefined es) | (cx, es) <- ms ])
+  where
+    nameOf cx = Map.findWithDefault "" (hmName (cxMod cx)) (cxModules cx)
+    go known =
+      let outs = [ translateModule cx es (Request True (Map.union lib (Map.map Just known))) | (cx, es) <- ms ]
+          known' = Map.fromList [ (ouName o, ouDefined o) | o <- outs ]
+      in if known' == known then outs else go known'
+
+
+translateModule :: Cx -> [Emitted] -> Request -> Output
+translateModule cx emitted rq = Output
   { ouName = ficusName
   , ouText = unlines (concat [header, importLines, concat (zipWith declaration [0 :: Int ..] kept)])
   , ouIssues = Set.toAscList (Set.fromList (issuesOf emitted))
   , ouDecls = length emitted
+  , ouDefined = Set.fromList (concatMap (definedNames . emTop) kept)
   , ouDropped = dropped
   }
   where
     m = cxMod cx
     ficusName = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
-    emitted = translateDecls cx
 
     (kept, dropped) | rqSubset rq = subset (rqAvailable rq) emitted
                     | otherwise = (emitted, [])
@@ -125,7 +143,10 @@ comments :: [String] -> ([String], Bool)
 comments ls = (trim (collapse [ l | l <- ls, keep l ]), touching)
   where
     keep l = null l || "--" `isPrefixOf` l
-    touching = case reverse (dropWhile (== "where") ls) of { l : _ -> "--" `isPrefixOf` l; [] -> False }
+    -- the line after the last comment line: a signature, or the declaration itself
+    touching = case break ("--" `isPrefixOf`) (reverse ls) of
+      (after, _ : _) -> null after || not (null (last after))
+      _ -> False
     trim = dropWhile null . reverse . dropWhile null . reverse
     collapse = \case
       "" : "" : "" : xs -> collapse ("" : "" : xs)
@@ -145,10 +166,24 @@ definedTypes = \case
   _ -> []
 
 
-definedNames :: Top -> [String]
+-- | Types and values (with constructors) are separate namespaces.
+data Space = TypeSpace | ValueSpace
+  deriving (Eq, Ord)
+
+type Entity = (Space, String)
+
+
+definedNames :: Top -> [Entity]
 definedNames = \case
-  TopFun n _ _ _ -> [n]
-  t -> definedTypes t
+  TopFun n _ _ _ -> [(ValueSpace, n)]
+  TopType n _ cs _ _ -> (TypeSpace, n) : [ (ValueSpace, c) | (c, _) <- cs ]
+  TopAlias n _ t -> (TypeSpace, n) : [ (ValueSpace, n) | TRec _ <- [t] ]
+  TopHole _ -> []
+
+
+-- | What a declaration refers to, by home module.
+needsOf :: Top -> Set.Set (String, Entity)
+needsOf t = Set.fromList ([ (refHome r, (TypeSpace, refName r)) | r <- fst (collect t) ] ++ [ (refHome r, (ValueSpace, refName r)) | r <- snd (collect t) ])
 
 
 
@@ -157,16 +192,22 @@ definedNames = \case
 
 -- | Leave out declarations with holes, declarations that need a module that is not there, and, until nothing changes,
 -- declarations that need one that was left out.
-subset :: Set.Set String -> [Emitted] -> ([Emitted], [(String, String)])
+subset :: Map.Map String (Maybe (Set.Set Entity)) -> [Emitted] -> ([Emitted], [(String, String)])
 subset available es = go firstKeep firstDrop
   where
     firstDrop = [ (label e, why) | e <- es, Just why <- [reason e] ]
     firstKeep = [ e | e <- es, Nothing <- [reason e] ]
-    reason e = case ([ i | i <- topHoles (emTop e) ], [ h | r <- Set.toList (refsOf (emTop e)), let h = refHome r, missing h ]) of
+    reason e = case ([ i | i <- topHoles (emTop e) ], [ if known h then h ++ "." ++ snd n else h | (h, n) <- Set.toList (needsOf (emTop e)), missing h n ]) of
       (i : _, _) -> Just (isRule i ++ " " ++ isWhat i)
       (_, h : _) -> Just ("needs " ++ h)
       _ -> Nothing
-    missing h = not (h == "" || h `Set.member` defaultModules || h `Set.member` available)
+    known h = Map.member h available
+    missing h n
+      | h == "" || h `Set.member` defaultModules = False
+      | otherwise = case Map.lookup h available of
+          Nothing -> True
+          Just Nothing -> False
+          Just (Just ns) -> not (n `Set.member` ns)
     label e = case emTop e of
       TopFun n _ _ _ -> n
       TopType n _ _ _ _ -> n
@@ -175,7 +216,7 @@ subset available es = go firstKeep firstDrop
     go keep dropped =
       let here = Set.fromList (concatMap (definedNames . emTop) keep)
           all' = Set.fromList (concatMap (definedNames . emTop) es)
-          lost e = [ refName r | r <- Set.toList (refsOf (emTop e)), refHome r == "", refName r `Set.member` all', not (refName r `Set.member` here) ]
+          lost e = [ snd n | ("", n) <- Set.toList (needsOf (emTop e)), n `Set.member` all', not (n `Set.member` here) ]
           (bad, good) = (filter (not . null . lost) keep, filter (null . lost) keep)
       in if null bad then (keep, dropped) else go good (dropped ++ [ (label e, "needs " ++ unwords (take 1 (lost e))) | e <- bad ])
 
@@ -225,15 +266,18 @@ expHoles e = concat [ here x | x <- universe e ]
 
 
 refsOf :: Top -> Set.Set Ref
-refsOf t = Set.fromList (collect t)
+refsOf t = let (ts, vs) = collect t in Set.fromList (ts ++ vs)
 
 
-collect :: Top -> [Ref]
+-- | References to types, and to values and constructors.
+collect :: Top -> ([Ref], [Ref])
 collect = \case
-  TopHole _ -> []
-  TopFun _ t ps b -> maybe [] typeRefs t ++ concatMap patRefs ps ++ expRefs b
-  TopAlias _ _ t -> typeRefs t
-  TopType _ _ cs _ ms -> concatMap typeRefs (concatMap snd cs) ++ concat [ typeRefs t ++ concatMap patRefs ps ++ expRefs b | Member _ t ps b <- ms ]
+  TopHole _ -> ([], [])
+  TopFun _ t ps b -> function t ps b
+  TopAlias _ _ t -> (typeRefs t, [])
+  TopType _ _ cs _ ms -> mconcat ((concatMap typeRefs (concatMap snd cs), []) : [ function (Just t) ps b | Member _ t ps b <- ms ])
+  where
+    function t ps b = (maybe [] typeRefs t, concatMap patRefs ps) <> expRefs b
 
 
 typeRefs :: Typ -> [Ref]
@@ -255,15 +299,15 @@ patRefs = \case
   _ -> []
 
 
-expRefs :: Exp -> [Ref]
-expRefs e = concat [ here x | x <- universe e ]
+expRefs :: Exp -> ([Ref], [Ref])
+expRefs e = mconcat [ here x | x <- universe e ]
   where
     here = \case
-      Var r -> [r]
-      Lam ps _ -> concatMap patRefs ps
-      Case _ as -> concatMap (patRefs . fst) as
-      Let ds _ -> concat [ case d of { Fun _ t ps _ -> maybe [] typeRefs t ++ concatMap patRefs ps; Destr p _ -> patRefs p } | d <- ds ]
-      _ -> []
+      Var r -> ([], [r])
+      Lam ps _ -> ([], concatMap patRefs ps)
+      Case _ as -> ([], concatMap (patRefs . fst) as)
+      Let ds _ -> mconcat [ case d of { Fun _ t ps _ -> (maybe [] typeRefs t, concatMap patRefs ps); Destr p _ -> ([], patRefs p) } | d <- ds ]
+      _ -> ([], [])
 
 
 mapRefs :: (Ref -> Ref) -> Top -> Top

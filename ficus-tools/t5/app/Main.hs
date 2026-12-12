@@ -6,7 +6,6 @@ import Data.List (intercalate, isPrefixOf, partition, sortOn)
 import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import System.CPUTime (getCPUTime)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.Environment
 import System.Exit
@@ -19,7 +18,7 @@ import T5.Module
 import T5.Names
 import T5.Project
 import T5.Survey
-import T5.Translate (Cx(..))
+import T5.Translate (Cx(..), translateDecls)
 import T5.Types
 
 
@@ -32,6 +31,7 @@ usage = unlines
   [ "t5 survey  --hie DIR --out DIR                 section 1 counts, call graph SCCs, do node types, names used"
   , "t5 translate --hie DIR --out DIR [--names FILE] [--subset] [--lib DIR] MODULE..."
   , "                                              write the Ficus modules and t5-report.txt; exit code 2 when UNMAPPED"
+  , "                                              MODULE `all`: every module that is not a kernel module"
   , "t5 preview --hie DIR --out DIR [--names FILE]  run the rules over every module and count what is not mapped"
   , "run from the root of the compiler; build the HIE files first (see ficus-tools/t5/README.md)"
   ]
@@ -45,8 +45,8 @@ main = do
     ("survey" : _, Just hiedir, Just out) -> withProject hiedir (runSurvey out)
     ("translate" : rest, Just hiedir, Just out) -> do
       table <- loadTable (fromMaybe defaultTable (opt "--names"))
-      available <- maybe (pure Set.empty) libModules (opt "--lib")
-      withProject hiedir (runTranslate table out ("--subset" `elem` rest) available (positional rest))
+      lib <- maybe (pure Set.empty) libModules (opt "--lib")
+      withProject hiedir (runTranslate table out ("--subset" `elem` rest) lib (positional rest))
     ("preview" : _, Just hiedir, Just out) -> do
       table <- loadTable (fromMaybe defaultTable (opt "--names"))
       withProject hiedir (runPreview table out)
@@ -97,45 +97,65 @@ showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m
 
 runTranslate :: Table -> FilePath -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
 runTranslate table out sub lib wanted proj mods = do
-  let chosen = [ m | w <- wanted, m <- mods, hmName m == w ]
-      unknown = [ w | w <- wanted, w `notElem` map hmName mods ]
-      available = Set.union lib (Set.fromList (map moduleFor chosen))
+  let chosen = if wanted == ["all"] then [ m | m <- mods, not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
+      unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
+      prepared = [ (cx, translateDecls cx) | m <- chosen, let cx = context table proj mods m ]
+      outputs | sub = jointSubset (Map.fromSet (const Nothing) lib) prepared
+              | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
   unless (null unknown) $ putStrLn ("no such module: " ++ unwords unknown) >> exitFailure
-  report <- forM chosen $ \m -> do
-    t0 <- getCPUTime
-    let o = translateModule (context table proj mods m) (Request sub available)
-        file = out </> map (\c -> if c == '.' then '/' else c) (ouName o) ++ ".fic"
+  report <- forM (zip chosen outputs) $ \(m, o) -> do
+    let file = out </> map (\c -> if c == '.' then '/' else c) (ouName o) ++ ".fic"
         n k = length [ () | i <- ouIssues o, isKind i == k ]
     createDirectoryIfMissing True (takeDirectory file)
     writeFile file (ouText o)
-    t1 <- getCPUTime
     let summary = hmName m ++ ": " ++ show (ouDecls o) ++ " declarations, " ++ show (n Unmapped) ++ " UNMAPPED, " ++ show (n Pending) ++ " PENDING, "
           ++ show (n Note) ++ " notes" ++ (if sub then ", left out " ++ show (length (ouDropped o)) else "") ++ " -> " ++ file
-    putStrLn (summary ++ " (" ++ show ((t1 - t0) `div` 1000000) ++ " us)")
+    putStrLn summary
     pure (n Unmapped + n Pending, [summary] ++ map (("  " ++) . showIssue m) (ouIssues o) ++ [ "  LEFT OUT " ++ a ++ ": " ++ b | (a, b) <- ouDropped o ])
   writeFile (out </> "t5-report.txt") (unlines (concatMap snd report))
+  when sub $ putStrLn (show (sum (map (Set.size . ouDefined) outputs)) ++ " names kept in " ++ show (length outputs) ++ " modules")
   when (any ((> 0) . fst) report) (exitWith (ExitFailure 2))
 
 
 runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
 runPreview table out proj mods = do
   createDirectoryIfMissing True out
-  let results = [ (m, translateModule (context table proj mods m) (Request False Set.empty)) | m <- mods ]
+  let results = [ (m, let cx = context table proj mods m in translateModule cx (translateDecls cx) (Request False Map.empty)) | m <- mods ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
       issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
-      tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ ((isRule i, general (isWhat i)), 1 :: Int) | (i, _) <- xs ]))
+      tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ (general (isRule i, isWhat i), 1 :: Int) | (i, _) <- xs ]))
+      perModule k = sortOn (negate . snd) [ (hmName m, length [ () | i <- ouIssues o, isKind i == k ]) | (m, o) <- rest ]
       clean = [ m | (m, o) <- rest, all ((== Note) . isKind) (ouIssues o) ]
   writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
   writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
     [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))
+  writeFile (out </> "t5-preview-modules.tsv") (unlines ("module\tUNMAPPED\tPENDING" :
+    [ intercalate "\t" [m, show n, show (fromMaybe 0 (lookup m (perModule Pending)))] | (m, n) <- perModule Unmapped ]))
   putStrLn (show (length rest) ++ " modules (" ++ show (length kernel) ++ " kernel modules left aside), " ++ show (sum (map (ouDecls . snd) rest)) ++ " declarations; "
-    ++ show (length clean) ++ " modules without UNMAPPED or PENDING")
+    ++ show (length clean) ++ " modules without UNMAPPED or PENDING: " ++ unwords (map hmName clean))
   forM_ [Unmapped, Pending] $ \k -> do
     putStrLn (show k ++ ": " ++ show (length (issues k rest)))
     forM_ (take 25 (tally (issues k rest))) $ \((r, w), n) -> putStrLn ("  " ++ pad 7 (show n) ++ pad 5 r ++ w)
   where
-    -- `showTy` arguments make every place different; the head is enough for a tally
-    general = unwords . takeWhile (`notElem` ["without", "over"]) . words
+    -- names are grouped by library, and MagicHash is one entry: what matters is how many rules are missing
+    general (r, w) = case words w of
+      "library" : _ : n : _ -> (r, "library " ++ library n)
+      _ | r == "A2" -> (r, "MagicHash outside the kernel modules")
+      "constructor" : "without" : _ -> (r, "pattern synonym")
+      "arithmetic" : _ -> (r, "arithmetic at other types than Int")
+      _ | r == "R15", "String used as a list" `isPrefixOf` w -> (r, "String used as a list")
+      _ | r == "R12" -> (r, unwords (take 1 (words w)) ++ " (Data.Map, Set or List)")
+      _ -> (r, w)
+    library n = case [ name | (prefix, name) <- libraries, prefix `isPrefixOf` n ] of
+      name : _ -> name
+      [] -> reverse (drop 1 (dropWhile (/= '.') (reverse n)))
+    libraries =
+      [ ("Text.PrettyPrint.ANSI", "ansi-wl-pprint (Doc)"), ("Data.ByteString", "bytestring"), ("Data.Binary", "binary")
+      , ("Language.Haskell.TH", "template-haskell"), ("GHC.Internal.TH", "template-haskell"), ("GHC.Internal.Ptr", "Ptr, ForeignPtr, Addr#")
+      , ("GHC.Internal.ForeignPtr", "Ptr, ForeignPtr, Addr#"), ("GHC.Internal.IORef", "IORef, MVar, ST, unsafePerformIO")
+      , ("GHC.Internal.MVar", "IORef, MVar, ST, unsafePerformIO"), ("GHC.Internal.ST", "IORef, MVar, ST, unsafePerformIO")
+      , ("GHC.Internal.IO.Unsafe", "IORef, MVar, ST, unsafePerformIO"), ("GHC.Internal.Data.IORef", "IORef, MVar, ST, unsafePerformIO")
+      , ("System.Console", "terminal libraries"), ("System.Process", "process"), ("Snap", "snap (reactor)"), ("Network", "HTTP"), ("Codec", "zip") ]
 
 
 withProject :: FilePath -> (Project -> [HMod] -> IO ()) -> IO ()

@@ -1,0 +1,22 @@
+module Main exposing (main)
+
+import Compiler.Rules as Rules
+
+
+main : Program () () ()
+main =
+    let
+        lines =
+            List.map (\ns -> String.join "," (List.map String.fromInt ns)) Rules.numbers ++ Rules.texts
+    in
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "T5" (String.join "\n" lines)
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
