@@ -9,14 +9,14 @@ ELEMS = {   # type: (first vector's element at i, default, printable)
     "( Int, String )": ("( i, \"p\" ++ String.fromInt i )", "( -1, \"?\" )", "x"),
     "(Vector Int)": ("Vector.initialize (i + 1) (\\q -> q + i)", "Vector.empty", "Vector.toList x"),
     "Word8": ("Word8.fromInt (i * 50)", "(Word8.fromInt 9)", "x"),
-    "(Int -> Int)": ("(\\q -> q * 2 + i)", "(\\q -> q)", "x 5"),
+    "(Int -> Int)": ("(\\q -> q * 2 + i)", "identity", "x 5"),
     "{ a : Int, s : List Int }": ("{ a = i, s = [ i, i + 1 ] }", "{ a = -1, s = [] }", "x"),
     "(Maybe String)": ("(if modBy 2 i == 0 then Nothing else Just (String.fromInt i))", "Nothing", "x"),
 }
 
 
 class G:
-    def __init__(self, seed): self.r = random.Random(seed); self.helpers = []
+    def __init__(self, seed): self.r = random.Random(seed); self.small = seed % 2 == 1      # odd seeds: bodies below the pass's limit of 80 nodes
 
     def ch(self, *xs): return self.r.choice(xs)
 
@@ -40,7 +40,7 @@ class G:
         same = [v for v, u in vs if u == t]
         a = self.get(t, ix, self.r.choice(same)) if same and self.r.random() < 0.85 else ELEMS[t][0].replace("i", "extra") if t in ("Int",) else ELEMS[t][1]
         v, u = self.r.choice(vs)
-        n = self.ch(ix, "extra", "(%s)" % self.num(u, self.get(u, ix, v)), "Vector.length " + v)
+        n = self.ch(ix, "extra") if self.small else self.ch(ix, "extra", "(%s)" % self.num(u, self.get(u, ix, v)), "Vector.length " + v)
         return {"Int": "modBy 10007 (%s * 3 + %s)" % ("(%s)" % a, n), "String": "String.left 9 (%s ++ String.fromInt (%s))" % ("(%s)" % a, n),
                 "( Int, String )": "Tuple.mapFirst (\\q -> modBy 999 (q + %s)) (%s)" % (n, a), "(Vector Int)": "Vector.set 0 (%s) (%s)" % (n, a),
                 "Word8": "Word8.fromInt (%s + Word8.toInt (%s))" % (n, a), "(Int -> Int)": "compose%s (%s) (%s)" % (self.ch("A", "B"), a, n),
@@ -48,7 +48,7 @@ class G:
 
     def upd(self, t, ix, w, vs, depth=0):
         i = self.idx(ix) if self.r.random() < 0.9 else self.wild(ix)
-        inner = w if depth > 1 or self.r.random() < 0.65 else "(%s)" % self.upd(t, ix, w, vs, depth + 1)
+        inner = w if depth > 1 or self.small or self.r.random() < 0.65 else "(%s)" % self.upd(t, ix, w, vs, depth + 1)
         k = self.r.random()
         if k < 0.5: return "Vector.set %s (%s) %s" % (i, self.val(t, ix, vs), inner)
         if k < 0.7: return "Vector.swap %s %s %s" % (i, self.idx(ix), inner)
@@ -114,7 +114,7 @@ def program(seed, loops=7):
                 if not ty.startswith("Int"): a, b = max(a, 0), max(b, 0)
                 if g.r.random() < 0.12 and ty in ("Int8", "Word8"): b = 127 if ty == "Int8" else 255
                 a, b = "(%s.fromInt %d)" % (ty, a), "(%s.fromInt %d)" % (ty, b)
-            elif g.r.random() < 0.05 and st > 4: b = 9223372036854775807
+            elif g.r.random() < 0.3 and st > 5: b = 9223372036854775807
             v0, v1 = "(mk%s %d)" % (TAG[t], la), "(mk%s %d)" % (TAG[u], lb)
             ex = g.r.choice([0, 1, 2, 5, 100, 100])
             call = "f%d %d %s %s" % (n, ex, a, b)
