@@ -111,6 +111,8 @@ CASES = [
     dict(name="R10Churn", finding=None, flavours=["o2", "tsan", "asan"], workers=[2, 8], limit=180, delays=True),
     dict(name="R13Externs", finding=None, flavours=["o2", "tsan", "asan"], workers=[2, 6], limit=120),
     dict(name="R14Kernels", finding=None, flavours=["o2", "tsan", "asan"], workers=[6], limit=180),
+    dict(name="R15CrashPipe", finding="S4", want="hang", flavours=["o2"], workers=[2, 8], limit=10, ref_code=1, feed="stuck", no_ref=True, slow=2.0,
+         err_has="crash on a worker", note="a crash while another thread holds stdout, blocked on a full pipe: no bound on the wait"),
     dict(name="T1c3Lazy", finding=None, flavours=["o2", "tsan"], workers=[8], limit=120, delays=True, src="../t1c3/src"),
 ]
 
@@ -145,11 +147,16 @@ def no_core():
 
 def execute(exe, env, limit, feed=False):
     """one run under the cap: (code or None for a hang, stdout, stderr, seconds). feed: True a slow producer on stdin, "hold" an open
-    stdin that stays silent"""
+    stdin that stays silent, "stuck" no stdin and a stdout that nobody reads"""
     t0 = time.time()
-    p = subprocess.Popen(CAP + [exe], stdin=subprocess.PIPE if feed else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    p = subprocess.Popen(CAP + [exe], stdin=subprocess.PIPE if feed and feed != "stuck" else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          bufsize=0,          # stdin unbuffered: nothing is left to flush into a closed pipe
                          env=dict(os.environ, **ENV, **env), start_new_session=True, preexec_fn=no_core)
+    if feed == "stuck":
+        try: p.wait(timeout=limit)
+        except subprocess.TimeoutExpired: return _kill(p, exe, t0)
+        secs = time.time() - t0
+        return p.returncode, p.stdout.read().decode(errors="replace"), p.stderr.read().decode(errors="replace"), secs
     if feed == "hold":
         try: return (lambda oe: (p.returncode, oe[0].decode(errors="replace"), oe[1].decode(errors="replace"), time.time() - t0))(_collect(p, limit))
         except subprocess.TimeoutExpired: return _kill(p, exe, t0)
@@ -218,7 +225,7 @@ def problems(case, flav, code, out, err, secs, ref, ref_code):
     if case.get("err_has") and case["err_has"] not in err: why.append("stderr lacks %r" % case["err_has"])
     live = re.search(r"live (\d+)", err)
     if code == 0 and live and live.group(1) != "0": why.append("live " + live.group(1))
-    if case.get("slow") and secs > case["slow"]: why.append("took %.1f s (the program's task ended after 0.05 s)" % secs)
+    if case.get("slow") and secs > case["slow"]: why.append("took %.1f s (it should end within %.1f s)" % (secs, case["slow"]))
     return why
 
 

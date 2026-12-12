@@ -42,14 +42,16 @@ def main():
         with ThreadPoolExecutor(a.jobs) as ex:
             for (n, src, flags), new, old, off, k, err in ex.map(one, jobs):
                 tag = "%s %s" % (n, flags[0])
-                if k:
+                why = identity_expect.listed(n, flags[0], expect)
+                if k and off != old and off is not None and why: nlisted += 1; print("listed %s: %d chains (%s)" % (tag, k, why))
+                elif k:
                     fused += 1
                     if off == old: print("fused %s: %d chains; FICUS_NO_LISTFUSE=1 identical" % (tag, k))
                     else: bad += 1; print("DIFF %s: %d chains, FICUS_NO_LISTFUSE=1 not identical" % (tag, k))
                 elif new is None and old is None: same += 1; print("same %s (neither compiles)" % tag)
                 elif new == old: same += 1
-                elif new is not None and identity_expect.listed(n, flags[0], expect):
-                    nlisted += 1; print("listed %s (%s)" % (tag, identity_expect.listed(n, flags[0], expect)))
+                elif new is not None and why:
+                    nlisted += 1; print("listed %s (%s)" % (tag, why))
                 else: bad += 1; print("DIFF %s%s" % (tag, (": " + err[-300:]) if new is None else ""))
     print("itere-identity: %d compiles of %d programs: %d identical, %d fused (identical with FICUS_NO_LISTFUSE=1), %d differ%s"
           % (len(jobs), len(progs), same, fused, bad, ", %d listed" % nlisted if nlisted else ""))
