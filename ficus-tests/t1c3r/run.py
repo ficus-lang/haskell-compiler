@@ -8,7 +8,7 @@ Two kinds of case (CASES below):
   - a STRESS case must be clean: it ends in time, exit code and stdout equal the FIC_WORKERS=0 run of the same build, FIC_STATS live 0,
     no sanitizer report. A line says `ok` or `FAIL`.
 
-Every program is compiled once (--rc), then built as o2 (gcc -O2), tsan (-fsanitize=thread) and asan (ASan+UBSan, FIC_NO_POOL), each
+Every program is compiled once (--rc), then built as o2 (gcc -O2), plain (the same without FIC_STATS: R3ExitBusy), tsan (-fsanitize=thread) and asan (ASan+UBSan, FIC_NO_POOL), each
 also with random delays at the suspect points of the runtime (DELAY_POINTS: text edits of the generated C, each anchor must be found
 exactly once; FIC_R3_DELAY=<max microseconds> turns them on, about one visit in four sleeps). Runs go one at a time under
 systemd-run (MemoryMax=10G, no swap) with a time limit; a run that passes the limit is a hang (its process group is killed).
@@ -19,9 +19,10 @@ import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--"]
 FLAVOURS = {
-    "o2": ["-O2"],
-    "tsan": ["-O1", "-g", "-fsanitize=thread"],
-    "asan": ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_NO_POOL"],
+    "o2": ["-O2", "-DFIC_STATS"],
+    "plain": ["-O2"],                    # as the compiler builds a program: the end does not wait for a busy worker (S1), no live figure
+    "tsan": ["-O1", "-g", "-fsanitize=thread", "-DFIC_STATS"],
+    "asan": ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_NO_POOL", "-DFIC_STATS"],
 }
 ENV = {"TZ": "UTC", "TSAN_OPTIONS": "halt_on_error=0 report_signal_unsafe=0", "ASAN_OPTIONS": "detect_leaks=1"}
 
@@ -93,7 +94,7 @@ CASES = [
          note="Process.Id of an ended process moved (count 1), then killed from the other thread: plain counts on two threads"),
     dict(name="R3ExitWorker", finding="M2", want="hang", flavours=["o2"], workers=[2], limit=10, ref_code=7,
          note="Cli.exit on a worker: the loop thread is not woken, the workers spin"),
-    dict(name="R3ExitBusy", finding="S1", want="slow", flavours=["o2"], workers=[2], limit=60, ref_code=5, slow=1.0, no_ref=True,
+    dict(name="R3ExitBusy", finding="S1", want="slow", flavours=["plain"], workers=[2], limit=60, ref_code=5, slow=1.0, no_ref=True,
          note="the end of the program waits for a worker inside a long step (the join)"),
     dict(name="R4LazyCycle", finding="S2", want="hang", flavours=["o2"], workers=[2], limit=20, ref_code=1,
          note="a cycle of Lazy forces over two threads: both park, no message (one thread: the reentrancy crash)"),
@@ -253,7 +254,7 @@ def main():
             if flav in skip: continue
             for vtag, src in variants:
                 exe = os.path.join(d, flav + ("d" if vtag else ""))
-                b = subprocess.run(CAP + ["gcc", "-std=c99", "-ffp-contract=off", "-w", *FLAVOURS[flav], "-DFIC_STATS", src, "-o", exe, "-lm", "-pthread"], capture_output=True)
+                b = subprocess.run(CAP + ["gcc", "-std=c99", "-ffp-contract=off", "-w", *FLAVOURS[flav], src, "-o", exe, "-lm", "-pthread"], capture_output=True)
                 if b.returncode != 0: line("FAIL", "%s build %s%s" % (n, flav, vtag), b.stderr.decode()[-600:]); tot["fail"] += 1; clean_all = False; continue
                 ref = ref_code = None
                 if not case.get("no_ref"):
@@ -261,7 +262,7 @@ def main():
                     w0 = problems(case, flav, ref_code, ref, ref_err, 0, None, ref_code)
                     if w0: line("FAIL", "%s %s%s FIC_WORKERS=0 (the reference run)" % (n, flav, vtag), "; ".join(w0) + "\n" + ref_err[-800:]); tot["fail"] += 1; clean_all = False; continue
                 for w in case["workers"]:
-                    runs = a.runs if flav == "o2" else max(2, a.runs // 3)
+                    runs = a.runs if flav in ("o2", "plain") else max(2, a.runs // 3)
                     if finding and case["want"] in ("hang", "slow"): runs = min(runs, 3)
                     bad_runs, first, kinds = 0, "", {}
                     for i in range(runs):

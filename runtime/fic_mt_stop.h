@@ -1,10 +1,72 @@
-/* fic_mt_stop.h -- T1c-3 (docs/notes/T1C-3-REVIEW.md M2): the stop of the workers of an MT program. Not a header of its own: fic_conc.h
- * includes it after fic_mt_work.h when FIC_MT is defined.
+/* fic_mt_stop.h -- T1c-3 (docs/notes/T1C-3-REVIEW.md M2, S1): the stop of the workers of an MT program and its end beside them. Not a
+ * header of its own: fic_conc.h includes it after fic_mt_work.h when FIC_MT is defined.
  *
  * The stop request (any thread; more than once is the same): the stop flag is set, every waiting worker is woken, and a worker that asks
  * wakes the loop thread with a post. A worker stops at its next step boundary (fic_mt_more); the loop thread stops on the exit code
  * (fic_loop_stopped) and tears the program down. Cli.exit (fic_io.h) makes the request from the thread that calls it; the start of the
- * teardown makes it at every end. */
+ * teardown makes it at every end.
+ *
+ * The end with a worker inside a long step. A step is never interrupted, so the teardown waits FIC_MT_STOP_MS for the workers to leave;
+ * if one has not, the program ends at once (fic_mt_finish) without the teardown, which only gives memory back. What does not happen then:
+ * the cancel functions of pending extern tasks and the library's atexit functions. Test builds (FIC_STATS, FIC_DROP_ALL, FIC_CHECK,
+ * AddressSanitizer, ThreadSanitizer) wait for every worker, so `live 0` stays checked. */
+#ifndef FIC_MT_STOP_MS
+#  define FIC_MT_STOP_MS 100
+#endif
+#if defined(FIC_STATS) || defined(FIC_DROP_ALL) || defined(FIC_CHECK) || defined(FIC_MT_TSAN) || defined(__SANITIZE_ADDRESS__)
+#  define FIC_MT_JOIN_ALL 1
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+#    define FIC_MT_JOIN_ALL 1
+#  endif
+#endif
+
+static double fic_mt_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1000 + (double)t.tv_nsec / 1e6; }
+
+/* stdout for this thread, waiting at most FIC_MT_STOP_MS: a thread that holds it may be blocked for ever on a full pipe */
+static int fic_mt_stdout_lock(void) {
+  double end = fic_mt_mono_ms() + FIC_MT_STOP_MS;
+  while (ftrylockfile(stdout) != 0) {
+    struct timespec d;
+    if (fic_mt_mono_ms() >= end) return 0;
+    d.tv_sec = 0; d.tv_nsec = 500000L; nanosleep(&d, NULL);
+  }
+  return 1;
+}
+
+/* the end of the program from a thread beside others (T1c-3 S1): the first one wins, the others wait for it to end the process. No
+   thread is inside a line of stdout when it is flushed; when stdout cannot be had in time, what it buffers is lost */
+static int fic_mt_ending;                                          /* atomic */
+static void fic_mt_finish(int code) __attribute__((noreturn));
+static void fic_mt_finish(int code) {
+  if (__atomic_exchange_n(&fic_mt_ending, 1, __ATOMIC_ACQ_REL)) for (;;) pause();
+  if (fic_mt_stdout_lock()) fflush(stdout);                        /* never unlocked: nobody writes after it */
+  _exit(code);
+}
+
+/* the last act of a worker */
+static void fic_mt_worker_left(void) {
+  pthread_mutex_lock(&fic_mt_left_mu);
+  fic_mt_left_n++;
+  pthread_cond_signal(&fic_mt_left_cv);
+  pthread_mutex_unlock(&fic_mt_left_mu);
+}
+#ifndef FIC_MT_JOIN_ALL
+/* 1 when every worker has left within FIC_MT_STOP_MS (the condition variable counts on the monotonic clock) */
+static int fic_mt_all_left(void) {
+  struct timespec ts;
+  int r = 0, all;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  ts.tv_nsec += FIC_MT_STOP_MS % 1000 * 1000000L; ts.tv_sec += FIC_MT_STOP_MS / 1000;
+  if (ts.tv_nsec >= 1000000000L) { ts.tv_nsec -= 1000000000L; ts.tv_sec++; }
+  pthread_mutex_lock(&fic_mt_left_mu);
+  while (fic_mt_left_n != fic_mt_nw && r != ETIMEDOUT) r = pthread_cond_timedwait(&fic_mt_left_cv, &fic_mt_left_mu, &ts);
+  all = fic_mt_left_n == fic_mt_nw;
+  pthread_mutex_unlock(&fic_mt_left_mu);
+  return all;
+}
+#endif
+
 static void fic_mt_stop_request(void) {
   uint32_t i;
   if (fic_mt_nw == 0) return;                                      /* one thread: the loop thread sees the code itself */
@@ -13,11 +75,19 @@ static void fic_mt_stop_request(void) {
   if (fic_mt_self != 0) fic_post(fic_mt_nop, NULL);
 }
 
-/* the start of fic_platform_teardown (loop thread): stop and join the workers, free what is left in their inboxes */
+/* the start of fic_platform_teardown (loop thread): stop and join the workers (or end at once, above), free what is left in their inboxes */
 static void fic_mt_workers_stop(void) {
   uint32_t i;
   if (fic_mt_nw == 0) return;
   fic_mt_stop_request();
+#ifndef FIC_MT_JOIN_ALL
+  if (!fic_mt_all_left())                                          /* S1: a worker is inside a long step: the program ends without it */
+#ifdef FIC_IO_H
+    fic_mt_finish(fic_io_status());
+#else
+    fic_mt_finish(0);
+#endif
+#endif
   for (i = 0; i < fic_mt_nw; i++) pthread_join(fic_mt_ws[i].th, NULL);
   FIC_MT_DOM_ALL();
   for (i = 0; i < fic_mt_nw; i++) {

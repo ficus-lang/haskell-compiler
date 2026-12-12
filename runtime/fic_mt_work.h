@@ -76,12 +76,16 @@ static int fic_mt_started;                       /* decided at the first spawn (
 static uint32_t fic_mt_rr;                       /* round robin of the placement (atomic) */
 static int64_t fic_mt_busy_n;                    /* atomic: active workers + items in flight to workers */
 static size_t fic_mt_n_spawned, fic_mt_n_sent, fic_mt_n_dropped;   /* atomic; folded into fic_conc_n_* at the end */
+static pthread_mutex_t fic_mt_left_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t fic_mt_left_cv;
+static uint32_t fic_mt_left_n;                   /* under fic_mt_left_mu: the workers that have left (fic_mt_stop.h) */
 
 static void fic_mt_deliver(fic_mt_item *it);
 static void fic_mt_do_send(fic_cproc *c, fic_word m, int isref);
 static void fic_mt_do_spawn(fic_cproc *c, fic_ref body);
 static void fic_mt_do_kill(fic_cproc *c);
 static void fic_mt_proxies_free(void);
+static void fic_mt_worker_left(void);
 
 static fic_mt_item *fic_mt_item_new(uint32_t kind) {
   fic_mt_item *it = (fic_mt_item *)calloc(1, sizeof *it);
@@ -220,6 +224,7 @@ static void *fic_mt_worker_main(void *arg) {
   fic_tm = NULL; fic_tm_cap = 0;
   if (active) __atomic_sub_fetch(&fic_mt_busy_n, 1, __ATOMIC_ACQ_REL);
   fic_mt_thread_end();
+  fic_mt_worker_left();
   return NULL;
 }
 
@@ -228,6 +233,7 @@ static void fic_mt_workers_start(void) {
   const char *s;
   long n;
   uint32_t i;
+  pthread_condattr_t ca;
   if (fic_mt_started) return;
   fic_mt_started = 1;
   fic_clock_init();
@@ -251,14 +257,11 @@ static void fic_mt_workers_start(void) {
   if (n == 0) return;
   fic_mt_ws = (fic_mt_worker *)calloc((size_t)n, sizeof *fic_mt_ws);
   if (fic_mt_ws == NULL) abort();
-  for (i = 0; i < (uint32_t)n; i++) {
-    pthread_condattr_t ca;
-    pthread_condattr_init(&ca);
-    pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
-    pthread_cond_init(&fic_mt_ws[i].cv, &ca);
-    pthread_condattr_destroy(&ca);
-    pthread_mutex_init(&fic_mt_ws[i].mu, NULL);
-  }
+  pthread_condattr_init(&ca);
+  pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
+  pthread_cond_init(&fic_mt_left_cv, &ca);
+  for (i = 0; i < (uint32_t)n; i++) { pthread_cond_init(&fic_mt_ws[i].cv, &ca); pthread_mutex_init(&fic_mt_ws[i].mu, NULL); }
+  pthread_condattr_destroy(&ca);
   fic_mt_nw = (uint32_t)n;
   for (i = 0; i < (uint32_t)n; i++)
     if (pthread_create(&fic_mt_ws[i].th, NULL, fic_mt_worker_main, (void *)(uintptr_t)(i + 1)) != 0) { perror("FIC_WORKERS: pthread_create"); abort(); }
