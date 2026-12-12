@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 -- | Pattern rows for R6: what an earlier pattern says about a later one, and the tests that Elm patterns cannot say
 -- ('PView') taken out of them.
-module T5.Match (overlap, align, splitViews, alignStrings, nameParts, consView, nilView, isUncons) where
+module T5.Match (overlap, meet, align, splitViews, alignStrings, nameParts, consView, nilView, isUncons) where
 
 import Control.Monad (foldM, forM)
 import Data.List (transpose)
@@ -110,6 +110,23 @@ overlap a b = case (a, b) of
   (PHole _, _) -> True
   (_, PHole _) -> True
   _ -> a == b
+
+
+-- | The first pattern with its variables, as deep as the second one looks.
+meet :: Pat -> Pat -> Pat
+meet a b = case (a, b) of
+  (PWild, q) -> plain q
+  (PVar v, q) -> case plain q of { PWild -> PVar v; PVar _ -> PVar v; PAs q' _ -> PAs q' v; q' -> PAs q' v }
+  (PAs p v, q) -> PAs (meet p q) v
+  (p, PAs q _) -> meet p q
+  (PCon r ps, PCon _ qs) | length ps == length qs -> PCon r (zipWith meet ps qs)
+  (PTup ps, PTup qs) | length ps == length qs -> PTup (zipWith meet ps qs)
+  (PLst ps, PLst qs) | length ps == length qs -> PLst (zipWith meet ps qs)
+  (PCons p ps, PCons q qs) -> PCons (meet p q) (meet ps qs)
+  (p, _) -> p
+  where
+    -- the second one's names are kept: its row uses them after the first one's guard has failed
+    plain = mapP (\case { PView v _ -> PVar v; p -> p })
 
 
 -- | When `later` matches whatever `now` matches: its variables, in terms of the variables of `now`.

@@ -1533,7 +1533,7 @@ alternatives :: Cx -> Env -> [Exp] -> [Alt] -> Int -> Tr Exp
 alternatives cx env subjects alts h = do
   rows <- forM alts $ \a -> do
     (ps, sub, decs) <- patterns cx (alPats a)
-    pure (MRow ps sub decs (\s k -> rhs cx (Map.union s env) (alRhs a) k) (altPos [a]))
+    pure (MRow ps sub decs (\s k -> rhs cx (Map.union s env) (alRhs a) k) (altPos [a]) True)
   complete <- pure (completed cx alts)
   -- an alternative without variables may be needed in several places: it is translated once and named
   shared <- forM (zip [0 :: Int ..] rows) $ \(i, r) ->
@@ -1547,7 +1547,7 @@ alternatives cx env subjects alts h = do
       else pure (r, Nothing)
   cols <- mapM (alignStrings (fresh "text")) (columns (map (rwPats . fst) shared))
   let rows' = [ (fst r) { rwPats = ps } | (r, ps) <- zip shared (columns' (length rows) cols) ]
-  e <- matchRows cx subjects (if complete then closeLast rows' else rows') [] h
+  e <- matchRows cx subjects (if complete then closeLast rows' else rows') [] [] h
   pure (foldr named e [ x | (_, Just x) <- shared ])
   where
     columns rows = [ map (!! i) rows | i <- [0 .. length subjects - 1] ]
@@ -1584,19 +1584,26 @@ data MRow = MRow
   , rwDecs :: [Dec]
   , rwBody :: Env -> Int -> Tr Exp
   , rwPos :: Pos
+  , rwSplit :: Bool              -- ^ not yet split over the rows after it
   }
 
 
--- | The value is known to match `context` (empty: nothing is known).
-matchRows :: Cx -> [Exp] -> [MRow] -> [Pat] -> Int -> Tr Exp
-matchRows cx subjects rows0 context h = do
+-- | The place of an alternative that cannot be reached, when the one before it has variables and so cannot be `_`.
+unreachable :: Int
+unreachable = minBound
+
+
+-- | The value is known to match `context` (empty: nothing is known) and none of `before`.
+matchRows :: Cx -> [Exp] -> [MRow] -> [Pat] -> [[Pat]] -> Int -> Tr Exp
+matchRows cx subjects rows0 context before h = do
   arms <- go [] rows0
   let pats = map fst arms
       complete = not (null arms) && exhaustive sib pats
       -- what is left cannot occur: the value is known to look otherwise
-      impossible = not (null context) && not (useful sib pats context)
+      impossible = not (null context) && not (useful sib (before ++ pats) context)
       arms' | complete = arms
-            | impossible, (ps, b) : before <- reverse arms, null (concatMap patVars ps) = reverse ((map (const PWild) ps, b) : before)
+            | impossible, (ps, b) : others <- reverse arms, null (concatMap patVars ps) = reverse ((map (const PWild) ps, b) : others)
+            | impossible = arms ++ [(map (const PWild) subjects, Hop unreachable)]
             | otherwise = arms ++ [(map (const PWild) subjects, Hop h)]
   pure $ case arms' of
     [(ps, b)] | Just s <- bindAll ps -> substE s b
@@ -1612,13 +1619,18 @@ matchRows cx subjects rows0 context h = do
           supply <- mapM (const (fresh "part")) [1 .. 2 * size' outer]
           let (outer', _) = foldl (\(done, ns) (p, i) -> let (p', ns') = nameParts ns p [ qs !! i | qs <- later, and (zipWith overlap outer qs) ] in (done ++ [p'], ns'))
                                   ([], supply) (zip outer [0 ..])
-          b <- arm outer' (r { rwPats = outer' }) tests rest
-          let used = locals b
+          b0 <- arm (before ++ seen) outer' (r { rwPats = outer' }) tests rest
+          let b = if rwSplit r then b0 else substHop unreachable (Hop h) b0
+              used = locals b
               prune = mapP (\case
                 PVar l | l `elem` supply, not (l `Set.member` used) -> PWild
                 PAs p l | l `elem` supply, not (l `Set.member` used) -> p
                 p -> p)
-          ((map prune outer', b) :) <$> go (seen ++ [outer]) rest
+          if usesHop unreachable b
+            -- a guard that fails hands over to rows that look closer and have variables: the guard goes into each of
+            -- them, then nothing is left over
+            then go seen (concat [ if and (zipWith overlap outer (map (fst . splitViews) (rwPats o))) then [r { rwPats = zipWith meet (rwPats r) (rwPats o), rwSplit = False }, o] else [o] | o <- rest ])
+            else ((map prune outer', b) :) <$> go (seen ++ [outer]) rest
       where (outer, tests) = let xs = map splitViews (rwPats r) in (map fst xs, concatMap snd xs)
 
     size' :: [Pat] -> Int
@@ -1627,9 +1639,9 @@ matchRows cx subjects rows0 context h = do
 
     -- what happens when the outer patterns match: the row itself, then the later rows that can still match. Those whose
     -- outer patterns match whatever this one's do are looked at together, on the parts they test
-    arm outer r tests rest = do
+    arm known outer r tests rest = do
       let (aligned, others) = takeAligned outer [ x | x <- rest, and (zipWith overlap outer (map (fst . splitViews) (rwPats x))) ]
-          final k = if null others then pure (Hop h) else matchRows cx subjects others outer h >>= \e -> pure (substHop k (Hop h) e)
+          final k = if null others then pure (Hop h) else matchRows cx subjects others outer known h >>= \e -> pure (substHop k (Hop h) e)
           -- tests on the subject itself are written as those of the later rows, so that equal ones are seen to be equal
           own = fromMaybe Map.empty (foldl (\m (q, subject) -> m >>= align subject q q) (Just Map.empty) (zip outer subjects))
           self = Inner [ (substE own t, substP own q) | (t, q) <- tests ] (rwSub r) (rwDecs r) (rwBody r)
@@ -1656,13 +1668,16 @@ matchRows cx subjects rows0 context h = do
           if usesHop j b then (\fb -> resolveHop j fb b) =<< inner more (drop 1 ps) k else pure b
       | otherwise = do
           -- up to the first row without tests every row says something about the parts; that one is the default
-          let (tested, others) = span (not . null . inTests) rows
-              taken = tested ++ take 1 others
-              parts = nub [ t | x <- tested, (t, _) <- inTests x ]
-              asRow x p = MRow [ fromMaybe PWild (lookup t (inTests x)) | t <- parts ] (inSub x) (inDecs x) (inBody x) p
+          let (tested, others0) = span (not . null . inTests) rows
+              -- unless a later row looks at the same parts: then all rows are needed to see that they are complete
+              again = or [ t `elem` [ u | x <- tested, (u, _) <- inTests x ] | x <- drop 1 others0, (t, _) <- inTests x ]
+              others = if again then [] else others0
+              taken = if again then rows else tested ++ take 1 others
+              parts = nub [ t | x <- taken, (t, _) <- inTests x ]
+              asRow x p = MRow [ fromMaybe PWild (lookup t (inTests x)) | t <- parts ] (inSub x) (inDecs x) (inBody x) p True
           cols <- mapM (alignStrings (fresh "text")) [ [ rwPats (asRow x (0, 0, 0, 0)) !! i | x <- taken ] | i <- [0 .. length parts - 1] ]
           j <- freshId
-          e <- matchRows cx parts [ (asRow x p) { rwPats = map (!! i) cols } | (i, (x, p)) <- zip [0 ..] (zip taken (ps ++ repeat (0, 0, 0, 0))) ] [] j
+          e <- matchRows cx parts [ (asRow x p) { rwPats = map (!! i) cols } | (i, (x, p)) <- zip [0 ..] (zip taken (ps ++ repeat (0, 0, 0, 0))) ] [] [] j
           if usesHop j e then (\fb -> resolveHop j fb e) =<< inner (drop 1 others) (drop (length taken) ps) k else pure e
 
     bindAll ps = Map.unions <$> sequence [ bind s p | (s, p) <- zip subjects ps ]
@@ -1981,7 +1996,8 @@ typOfTy cx vars pos = go . deepExpandLib
         | row : _ <- rowsFor (cxTable cx) "type" c -> TCon (libRef row) <$> mapM go as
       _ -> no
       where
-        no = THole <$> issue Unmapped "R18" ("type of a class function: " ++ showTy t) pos
+        no | TyCon c _ <- t, Just rule <- pendingRule c = THole <$> issue Pending rule ("type of a class function: " ++ showTy t) pos
+           | otherwise = THole <$> issue Unmapped "R18" ("type of a class function: " ++ showTy t) pos
         lib l = TCon (Ref ("T5." ++ l) (Just ("T5." ++ l)) l)
     proj = cxProj cx
     deepExpandLib t = t
@@ -2075,7 +2091,7 @@ genericFun cx0 q vs mg pos sig = do
 -- shares it: reported, so that it can be looked at.
 unconsNote :: Cx -> String -> Pos -> Exp -> Tr ()
 unconsNote cx n pos e
-  | n `Set.member` cxRecursive cx, any isUncons (universe e) = note "R15" ("recursion over String.uncons (quadratic if uncons copies): " ++ n) pos
+  | n `Set.member` cxRecursive cx, any isUncons (universe e) = note "R15" ("recursion over String.uncons, which copies the rest (quadratic): " ++ n) pos
   | otherwise = pure ()
 
 
@@ -2127,7 +2143,7 @@ translateDecls cx = concatMap one decls
           InstD _ (ClsInstD _ i) -> instanceDecl i
           InstD _ _ -> un "R18" "family instance"
           DerivD {} -> un "R17" "standalone deriving"
-          ForD {} -> un "A2" "foreign declaration"
+          ForD {} -> un "FFI" "foreign declaration"
           SpliceD {} -> un "R13" "top level splice"
           SigD {} -> pure []
           KindSigD {} -> pure []
@@ -2215,6 +2231,7 @@ translateDecls cx = concatMap one decls
                 -- the value comes first, for `|>`
                 (ps', e') <- case ps of
                   f : x : more -> pure (x : f : more, e)
+                  [] | Lam [PVar f, PVar x] b <- e -> pure ([PVar x, PVar f], b)
                   _ -> do
                     x <- fresh "value"
                     f <- fresh "func"

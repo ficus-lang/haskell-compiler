@@ -100,7 +100,7 @@ contexts table proj mods = \m -> all' Map.! hmName m
     modules = Map.fromList [ (hmName x, moduleFor x) | x <- mods ]
     cx m = Cx proj m table modules (hmName m) (aliases m) (recursive m) generics Nothing
     aliases m = Map.fromList [ (moduleNameString (unLoc (ideclName i)), moduleNameString (unLoc a)) | L _ i <- hsmodImports (hmAst m), Just a <- [ideclAs i] ]
-    recursive m = let c = callGraph m in Set.fromList (cgSelfNames c ++ concat (cgGroups c))
+    recursive m = let c = callGraph m in Set.fromList (map (reverse . takeWhile (/= '/') . reverse) (cgSelfNames c ++ concat (cgGroups c)))
 
     generics = Map.fromList [ (q, if q `Set.member` knotted then Left "mutually recursive generic functions" else genericParams (all' Map.! fst q) q) | q <- keys ]
     keys = Map.keys (prGenerics proj) ++ [ traverseKey q | (q, cs) <- Map.toList (prInstances proj), Map.member "Traversable" cs ]

@@ -40,6 +40,32 @@ both "" _ = 3
 both _ (Just 1) = 4
 both _ _ = 5
 
+-- a guard in the middle that hands over to alternatives with variables
+breakOn :: String -> String -> Maybe (String, String)
+breakOn pat str =
+  case str of
+    [] -> Nothing
+    _ | pat `List.isPrefixOf` str -> Just ("", drop (length pat) str)
+    c : rest -> fmap (\(a, b) -> (c : a, b)) (breakOn pat rest)
+
+outline :: Bool -> Either String (Either Int (Int, Int)) -> Int
+outline carries e =
+  case e of
+    Right _ | carries -> 1
+    Left message -> length message
+    Right (Left n) -> n
+    Right (Right (a, b)) -> a * b
+
+outer :: Either Int (Maybe Int) -> Bool -> Int
+outer e b =
+  case e of
+    Right m | b, Just n <- m, n > 3 -> n
+    Right (Just n) -> n + 100
+    Right Nothing -> 7
+    Left n | b -> n
+    Left n -> n + 200
+
+
 shout :: String -> String
 shout [] = []
 shout (c : cs) = (if c == 'x' then 'X' else c) : shout cs
@@ -249,6 +275,8 @@ numbers =
   , map command ["", "run", "rug", "q", "-x", "-y", "-long", "-ab", "other"]
   , [ both s m | s <- ["", "a", "b", "bz", "bzz"], m <- [Nothing, Just 1, Just 2] ]
   , stringNumbers
+  , [ outline b e | b <- [True, False], e <- [Left "abc", Right (Left 5), Right (Right (6, 7))] ]
+  , [ outer e b | b <- [True, False], e <- [Left 1, Right Nothing, Right (Just 3), Right (Just 4)] ]
   , map kind
       [ Line (Point 0 0) Nothing "", Line (Point 0 4) Nothing "", Line (Point 1 4) (Just (Point 2 5)) "five", Line (Point 1 4) (Just (Point 51 6)) "ab"
       , Line (Point 1 4) (Just (Point 51 6)) "a", Line (Point 3 4) (Just (Point 7 5)) "x", Line (Point 3 4) Nothing "name", Line (Point 3 4) (Just (Point 2 5)) "fives" ]
@@ -263,4 +291,4 @@ numbers =
 
 
 texts :: [String]
-texts = stringTexts ++ [map letter [0, 3, 25]]
+texts = stringTexts ++ [map letter [0, 3, 25], maybe "none" (\(a, b) -> a ++ "<>" ++ b) (breakOn "$$" "ab$$cd$$"), maybe "none" fst (breakOn "$$" "a$b")]
