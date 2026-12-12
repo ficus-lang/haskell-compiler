@@ -119,7 +119,7 @@ writeChunks mba offset chunks =
                 let !newOffset = offset + 6
                 writeChunks mba newOffset chunks
           else
-            do  let !(hi, lo) = quotRem (code - 0x10000) 0x400
+            do  let !(hi, lo) = divMod (code - 0x10000) 0x400 -- not quotRem: the pair of U+FFFF is D7FF DFFF, as in Elm 0.19.3 (Ficus.Mono.Spec.Base reads it back)
                 writeCode mba (offset    ) (hi + 0xD800)
                 writeCode mba (offset + 6) (lo + 0xDC00)
                 let !newOffset = offset + 12

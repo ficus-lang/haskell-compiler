@@ -86,7 +86,7 @@ chunkToBuilder chunk =
 
             else
                 Kernel.Builder.stringUtf8
-                    (escaped ((code - 0x00010000) // 0x0400 + 0xD800) ++ escaped (remainderBy 0x0400 (code - 0x00010000) + 0xDC00))
+                    (escaped (Bitwise64.shiftRightBy 10 (code - 0x00010000) + 0xD800) ++ escaped (Bitwise64.and (code - 0x00010000) 0x03FF + 0xDC00))
 
 
 {-| `\\uXXXX`
