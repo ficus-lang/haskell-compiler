@@ -1,4 +1,4 @@
-{-# LANGUAGE OverloadedStrings, Rank2Types, TemplateHaskell #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 module Deps.Solver
   ( Solver
   , Result(..)
@@ -42,16 +42,27 @@ import qualified Root as R
 -- SOLVER
 
 
+-- T5-A1r: a first order step type (rank 1, so it can be translated to Ficus). A solution (Found) carries the way to resume
+-- the search for the next one.
+
+
 newtype Solver a =
-  Solver
-  (
-    forall b.
-      State
-      -> (State -> a -> (State -> IO b) -> IO b)
-      -> (State -> IO b)
-      -> (Exit.Solver -> IO b)
-      -> IO b
-  )
+  Solver (State -> IO (Step a))
+
+
+data Step a
+  = Found State a (Backtrack a)
+  | Back State
+  | Stop Exit.Solver
+
+
+type Backtrack a =
+  State -> IO (Step a)
+
+
+run :: Solver a -> State -> IO (Step a)
+run (Solver solver) state =
+  solver state
 
 
 data State =
@@ -97,12 +108,12 @@ data Details =
 verify :: R.PackageCache -> Connection -> Registry.Registry -> Map.Map Pkg.Name C.Constraint -> IO (Result (Map.Map Pkg.Name Details))
 verify cache connection registry constraints =
   R.withRegistryLock cache $ \writer ->
-    case try writer constraints of
-      Solver solver ->
-        solver (State cache connection registry Map.empty)
-          (\s a _ -> return $ Ok (Map.mapWithKey (addDeps s) a))
-          (\_     -> return $ noSolution connection)
-          (\e     -> return $ Err e)
+    do  step <- run (try writer constraints) (State cache connection registry Map.empty)
+        return $
+          case step of
+            Found s a _ -> Ok (Map.mapWithKey (addDeps s) a)
+            Back _      -> noSolution connection
+            Stop e      -> Err e
 
 
 addDeps :: State -> Pkg.Name -> V.Version -> Details
@@ -141,21 +152,21 @@ addToApp cache connection registry pkg outline@(Outline.AppOutline _ _ direct in
 
     attempt toConstraint deps =
       try writer (Map.insert pkg C.anything (Map.map toConstraint deps))
+    solver =
+      oneOf
+        ( attempt C.exactly allDeps )
+        [ attempt C.exactly allDirects
+        , attempt C.untilNextMinor allDirects
+        , attempt C.untilNextMajor allDirects
+        , attempt (\_ -> C.anything) allDirects
+        ]
   in
-  case
-    oneOf
-      ( attempt C.exactly allDeps )
-      [ attempt C.exactly allDirects
-      , attempt C.untilNextMinor allDirects
-      , attempt C.untilNextMajor allDirects
-      , attempt (\_ -> C.anything) allDirects
-      ]
-  of
-    Solver solver ->
-      solver (State cache connection registry Map.empty)
-        (\s a _ -> return $ Ok (toApp s pkg outline allDeps a))
-        (\_     -> return $ noSolution connection)
-        (\e     -> return $ Err e)
+  do  step <- run solver (State cache connection registry Map.empty)
+      return $
+        case step of
+          Found s a _ -> Ok (toApp s pkg outline allDeps a)
+          Back _      -> noSolution connection
+          Stop e      -> Err e
 
 
 toApp :: State -> Pkg.Name -> Outline.AppOutline -> Map.Map Pkg.Name V.Version -> Map.Map Pkg.Name V.Version -> AppSolution
@@ -266,15 +277,16 @@ addConstraint solved unsolved (name, newConstraint) =
 
 getRelevantVersions :: Pkg.Name -> C.Constraint -> Solver (V.Version, [V.Version])
 getRelevantVersions name constraint =
-  Solver $ \state@(State _ _ registry _) ok back _ ->
-    case Registry.getVersions name registry of
-      Just (Registry.KnownVersions newest previous) ->
-        case filter (C.satisfies constraint) (newest:previous) of
-          []   -> back state
-          v:vs -> ok state (v,vs) back
+  Solver $ \state@(State _ _ registry _) ->
+    return $
+      case Registry.getVersions name registry of
+        Just (Registry.KnownVersions newest previous) ->
+          case filter (C.satisfies constraint) (newest:previous) of
+            []   -> Back state
+            v:vs -> Found state (v,vs) noMore
 
-      Nothing ->
-        back state
+        Nothing ->
+          Back state
 
 
 
@@ -283,11 +295,11 @@ getRelevantVersions name constraint =
 
 getConstraints :: File.Writer R.PACKAGES -> Pkg.Name -> V.Version -> Solver Constraints
 getConstraints writer pkg vsn =
-  Solver $ \state@(State cache connection registry cDict) ok back err ->
+  Solver $ \state@(State cache connection registry cDict) ->
     do  let key = (pkg, vsn)
         case Map.lookup key cDict of
           Just cs ->
-            ok state cs back
+            return (Found state cs noMore)
 
           Nothing ->
             do  let toNewState cs = State cache connection registry (Map.insert key cs cDict)
@@ -302,28 +314,28 @@ getConstraints writer pkg vsn =
                           Right cs ->
                             case connection of
                               Online _ ->
-                                ok (toNewState cs) cs back
+                                return (Found (toNewState cs) cs noMore)
 
                               Offline ->
                                 do  srcExists <- Dir.doesDirectoryExist (R.package cache pkg vsn </> "src")
                                     if srcExists
-                                      then ok (toNewState cs) cs back
-                                      else back state
+                                      then return (Found (toNewState cs) cs noMore)
+                                      else return (Back state)
 
                           Left _ ->
                             do  File.remove path
-                                err (Exit.SolverBadCacheData pkg vsn)
+                                return (Stop (Exit.SolverBadCacheData pkg vsn))
                   else
                     case connection of
                       Offline ->
-                        back state
+                        return (Back state)
 
                       Online manager ->
                         do  let url = Website.metadata pkg vsn "elm.json"
                             result <- Http.get manager url [] id (return . Right)
                             case result of
                               Left httpProblem ->
-                                err (Exit.SolverBadHttp pkg vsn httpProblem)
+                                return (Stop (Exit.SolverBadHttp pkg vsn httpProblem))
 
                               Right body ->
                                 do  conResult <- D.fromByteString constraintsDecoder body
@@ -331,10 +343,10 @@ getConstraints writer pkg vsn =
                                       Right cs ->
                                         do  Dir.createDirectoryIfMissing True home
                                             File.writeUtf8 writer path body
-                                            ok (toNewState cs) cs back
+                                            return (Found (toNewState cs) cs noMore)
 
                                       Left _ ->
-                                        err (Exit.SolverBadHttpData pkg vsn url)
+                                        return (Stop (Exit.SolverBadHttpData pkg vsn url))
 
 
 constraintsDecoder :: D.Decoder () Constraints
@@ -389,59 +401,79 @@ initEnv =
 
 
 instance Functor Solver where
-  fmap func (Solver solver) =
-    Solver $ \state ok back err ->
-      let
-        okA stateA arg backA = ok stateA (func arg) backA
-      in
-      solver state okA back err
+  fmap func solver =
+    Solver $ \state ->
+      fmapStep func <$> run solver state
+
+
+fmapStep :: (a -> b) -> Step a -> Step b
+fmapStep func step =
+  case step of
+    Found state a back -> Found state (func a) (\s -> fmapStep func <$> back s)
+    Back state         -> Back state
+    Stop problem       -> Stop problem
 
 
 instance Applicative Solver where
   pure a =
-    Solver $ \state ok back _ -> ok state a back
+    Solver $ \state -> return (Found state a noMore)
 
-  (<*>) (Solver solverFunc) (Solver solverArg) =
-    Solver $ \state ok back err ->
-      let
-        okF stateF func backF =
-          let
-            okA stateA arg backA = ok stateA (func arg) backA
-          in
-          solverArg stateF okA backF err
-      in
-      solverFunc state okF back err
+  (<*>) solverFunc solverArg =
+    do  func <- solverFunc
+        arg <- solverArg
+        return (func arg)
 
 
 instance Monad Solver where
-  (>>=) (Solver solverA) callback =
-    Solver $ \state ok back err ->
-      let
-        okA stateA a backA =
-          case callback a of
-            Solver solverB -> solverB stateA ok backA err
-      in
-      solverA state okA back err
+  (>>=) solverA callback =
+    Solver $ \state ->
+      run solverA state >>= bindStep callback
+
+
+-- run the callback on a solution; if it fails, resume the first search for its next solution
+bindStep :: (a -> Solver b) -> Step a -> IO (Step b)
+bindStep callback step =
+  case step of
+    Found state a back ->
+      run (callback a) state >>= orElse (\s -> back s >>= bindStep callback)
+
+    Back state ->
+      return (Back state)
+
+    Stop problem ->
+      return (Stop problem)
+
+
+-- when a search has no more solutions, try the other one from the state it left
+orElse :: Backtrack a -> Step a -> IO (Step a)
+orElse other step =
+  case step of
+    Found state a back ->
+      return (Found state a (\s -> back s >>= orElse other))
+
+    Back state ->
+      other state
+
+    Stop problem ->
+      return (Stop problem)
+
+
+noMore :: Backtrack a
+noMore state =
+  return (Back state)
 
 
 oneOf :: Solver a -> [Solver a] -> Solver a
-oneOf solver@(Solver solverHead) solvers =
+oneOf solver solvers =
   case solvers of
     [] ->
       solver
 
     s:ss ->
-      Solver $ \state0 ok back err ->
-        let
-          tryTail state1 =
-            let
-              (Solver solverTail) = oneOf s ss
-            in
-            solverTail state1 ok back err
-        in
-        solverHead state0 ok tryTail err
+      Solver $ \state0 ->
+        run solver state0 >>= orElse (run (oneOf s ss))
 
 
 backtrack :: Solver a
 backtrack =
-  Solver $ \state _ back _ -> back state
+  Solver noMore
