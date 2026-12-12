@@ -113,6 +113,8 @@ CASES = [
     dict(name="R14Kernels", finding=None, flavours=["o2", "tsan", "asan"], workers=[6], limit=180),
     dict(name="R15CrashPipe", finding="S4", want="hang", flavours=["o2"], workers=[2, 8], limit=10, ref_code=1, feed="stuck", no_ref=True, slow=2.0,
          err_has="crash on a worker", note="a crash while another thread holds stdout, blocked on a full pipe: no bound on the wait"),
+    dict(name="R16ExitPids", finding="RM1", want="tsan", flavours=["tsan", "o2", "asan"], workers=[2, 6], limit=120, ref_code=7,
+         note="re-check of M1: Cli.exit while sleeping processes hold crossed ids: two workers drop them at the stop, plain counts on two threads"),
     dict(name="T1c3Lazy", finding=None, flavours=["o2", "tsan"], workers=[8], limit=120, delays=True, src="../t1c3/src"),
 ]
 

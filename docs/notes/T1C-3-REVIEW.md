@@ -288,3 +288,84 @@ in this note. After the fixes, `run.py --fixed` judges every case as a stress ca
   running threads), an assert would say so.
 - N6. Not covered here: asynchronous extern tasks with user C (FFI-e2) as posted bindings, the reactor (`fic_rx_*`), seeded
   shuffle with the delay points, `--no-rc` builds, clang, the static musl build.
+
+## 7. Re-check (12 Dec 2026)
+
+Read: the diff `acd001ad..92d568e0 -- runtime compiler` (binary `bin/elmficMT5`), each fix against its finding. Branch `review/t1c3`
+was fast-forwarded to 92d568e0; this section and one case (`R16ExitPids`) are added, no runtime or compiler file is changed.
+
+| | Fix | Verdict |
+|---|---|---|
+| M1 | the walk marks an Elm process shared and never goes below it; a process that ends gives up root and mailbox on its own thread | closed for ended and killed processes; **one path left: RM1 below (should fix)** |
+| M2 | one stop request: the first code wins (compare-exchange), stop flag, workers woken, a post wakes the loop thread; `fic_mt_more` tests the flag | closed |
+| M3 | the string cache per thread, given back at the worker's end; `FIC_WARN_COPY` state atomic | closed |
+| S1 | the end waits 100 ms for the workers, then flushes stdout and calls `_exit(code)`; test builds join | closed (note RN2) |
+| S2 | the chain of parked threads is followed under the Lazy mutex before a park | closed: exact in both directions |
+| S3 | after the join the runtime's entries of the post queue are dropped; the teardown posts no cancel; the exit code is atomic | closed |
+| S4 | `exit` is `fic_mt_exit`: one thread wins, takes stdout for at most 100 ms, flushes, `_exit` | closed (note RN3) |
+| N5 | a home above the number of workers is an internal error | closed (the hook is only called by a running process's kill, never at the teardown) |
+| | `--no-rc`: every Lazy cell takes the shared force | sound |
+| | the mark of the running extern is per thread | sound |
+| | the thread check accepts workers | sound for the builders; note RN1 for the host entries |
+
+`run.py --fixed --runs 10` on `bin/elmficMT5` (every earlier case, judged as a stress case):
+`t1c3r: 620 runs; stress lines ok 111, FAILED 0`.
+
+### RM1 (should fix). At the stop, workers drop each other's live processes (reproduced)
+
+The fix of M1 holds when a process ENDS (`fic_mt_proc_done`, `runtime/fic_mt_work.h:342`) or is KILLED (`runtime/fic_sched.h:229`,
+on its own thread by `fic_mt_ekill_hook`): its root and stack are given up at home. A process that is only abandoned keeps them. That
+happens in a worker's last lines after the stop flag (`runtime/fic_mt_work.h:216-220`): each worker drops its run queue and its timers
+itself, all workers at the same time. A sleeping or queued process whose id is also held by a process of another worker then gets its
+last drop from either thread; the one that frees it walks its root and stack, which are local objects of the home thread with plain
+counts, while the home thread drops its other processes that share those objects. Since the walk no longer marks below a process
+(the fix), nothing down there is atomic. Before the fix the walk marked everything below a process that was not unique, so elmficMT4
+does not have this race: it comes with the fix.
+
+When: `Cli.exit` (or `port exit`) while processes made by `Process.spawn` are alive on two workers and an id has crossed. A natural end
+is not affected (the workers are idle: nothing queued, no timer), nor are the domains' own processes (their records hold them until the
+teardown, one thread).
+
+**Reproduced**, `R16ExitPids` (three pairs of domains; 3000 sleepers per owner whose callbacks hold one local list; one sleeping holder
+per id on the other worker; `Cli.exit 7` after 300 ms), `bin/elmficMT5`:
+
+| Build | N=2 | N=6 | What |
+|---|---|---|---|
+| tsan | 3 of 3 | 3 of 3 | data race: two plain writes of a count in `fic_free_slow`, both from `fic_mt_worker_main`'s last lines |
+| o2 | 9 of 9 | 9 of 9 | exit 3 instead of 7, `live 300` (the three lists: decrements lost) |
+| asan | 2 of 3 | 3 of 3 | LeakSanitizer: the 100 cells of a list |
+
+`bin/elmficMT4`, same case: `o2` 12 of 12 clean, no report on a count (only the `fic_io_code` race of S3).
+
+Effect: both sides only decrement, so a count is lost, never taken twice: a leak at the end (argued; no use after free seen). A release
+build does not notice; a `FIC_STATS` or `FIC_DROP_ALL` build ends with exit 3 in place of the program's code, and ThreadSanitizer and
+`FIC_CHECK` builds report it. So: should fix, not must fix.
+
+**Proposed fix.** A worker that stops drops nothing. It leaves its run queue and timer heap in its `fic_mt_worker`, and the loop thread
+drops them after the join, where it already drops the inboxes (`fic_mt_workers_stop`, under `FIC_MT_DOM_ALL`). While any worker runs,
+every abandoned process then still has its home's count, so no other thread can be its last holder. (The other way, giving up root,
+stack and mailbox of each process before its count as a kill does, is also sound, since the give-up precedes the home's own atomic
+decrement, but it is more code in the worker's last lines.) `R16ExitPids` must then be clean with `--fixed`; until then the night loop
+(`nq.sh` runs `--fixed`) fails on it.
+
+### Notes of the re-check (argued only)
+
+- RN1. `fic_ffia_thread_check` now passes on every worker (`runtime/fic_ffi_async.h:133`). That is right for the builders
+  (`fic_ffi_string`, `fic_ffi_vector_alloc`: the worker's own pool). The same check guards the host entries (`fic_ffi_reentry` of
+  `fic_port_send`, and `fic_ffi_on_cancel`, line 331), which use loop thread state. From a synchronous extern task they are still
+  refused (the per-thread mark), but a pure extern on a worker that calls one is no longer refused in a debug build and races with the
+  loop thread. Misuse only; the host entries could keep the loop thread rule (`fic_mt_self != 0` refused there).
+- RN2. S1's short end skips the cancel functions of pending extern tasks, so after `Cli.exit` a user's cancel function runs or not by
+  a 100 ms race with a busy worker. The file's comment says so; if a cancel must be reliable, cancel the pending extern tasks (loop
+  thread state only) before `fic_mt_finish` in the timeout path.
+- RN3. The 100 ms bound on stdout gives up the whole buffer when the holder of the lock cannot go on: a thread parked on a Lazy cell
+  that the crashing thread forces while it prints with `Debug.log`, or a second crashing thread that lost and waits in `pause()`
+  inside `Debug.log`. Rare, and the alternative is a hang: accepted. Lines are whole because `Debug.log` writes under `flockfile`;
+  `Console.print` is one `fwrite` per call, so a line made of several prints may still end in the middle, as its author wrote it.
+- RN4. Crash paths that still flush without the bound and that a worker can reach: `fic_ffi_impl.h:28` (string too long) beside the
+  FileSystem out of memory paths that T1C-3.md lists.
+- RN5. Checked and found sound: the proxy's last count while it steps (`fic_mt_proc_done` after `fic_mt_proxy_done`: the queue holds
+  one); `spare` is never reset, so the spin in `fic_mt_lazy_cycle` ends; a local cell cannot become shared during its one-thread force
+  (pure code does not cross); the first marking of a process is by its home thread (an id reaches another thread only through the
+  walk); `fic_conc_ending` is written after the join only; `fic_mt_posts_drop` keeps the foreign posts in order; a second `exit`
+  (crash beside `Cli.exit`, crash beside the loop thread's end) always leaves one winner and the process ends.
