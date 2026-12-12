@@ -18,6 +18,7 @@ elements when it is known, and the step from a state to the next element. Nothin
 
     Iter.range 1 10 |> Iter.map (\n -> n * n) |> Iter.sum
     1 .. 10 |> Iter.filter (\n -> modBy 2 n == 0) |> Iter.toList      -- `..` is `Iter.range`, in `.fic` modules
+    0 .. 5 .. 20 |> Iter.toList                                       -- first .. step .. last is `Iter.rangeBy 0 20 5`
 
 Importable from `.fic` modules only (the operator `..` needs no import); not in the prelude; a module `Iter` of the project
 or of a package wins over this one, and `..` is then not there.
@@ -102,7 +103,7 @@ range lo hi =
 
 
 {-| `rangeBy lo hi step`: lo, lo + step, lo + 2 step, ... not beyond hi. A negative step counts down (`rangeBy 10 1 -3` is
-10, 7, 4, 1); a zero step gives the empty iterator. Element `i` is `lo + fromInt i * step`, so a `Float` range does not
+10, 7, 4, 1); a zero step gives the empty iterator. `lo .. step .. hi` is the same. Element `i` is `lo + fromInt i * step`, so a `Float` range does not
 add up rounding errors. Unsigned types cannot count down.
 -}
 rangeBy : a -> a -> a -> Iter ( Int, a, Bool ) a
@@ -263,9 +264,102 @@ untilCounted lo hi =
         )
 
 
+{-| RANGE-2: `rangeBy` at `Int` and at the sized integer types (the C build's calls come here, as for `rangeCounted`). The number
+of elements is computed once, `distance // size of the step + 1` in unsigned 64 bit arithmetic, so it is right for a distance or a
+step above `maxInt`; then the step is only added. The state is that of `rangeCounted`; only a step of 1 or -1 over the whole domain of
+a 64 bit type has 2^64 elements (`whole`). The addition behind the last element may wrap, and that value is never read.
+-}
+rangeByCounted : a -> a -> a -> Iter ( Int, a, Bool ) a
+    where
+        a has add : a -> a -> a
+        a has mul : a -> a -> a
+        a has compare : a -> a -> Order
+        a has fromInt : Int -> a
+rangeByCounted lo hi step =
+    let
+        some =
+            case compare step (fromInt 0) of
+                GT ->
+                    compare lo hi /= GT
+
+                LT ->
+                    compare hi lo /= GT
+
+                EQ ->
+                    False
+
+        n =
+            if some then
+                if compare step (fromInt 0) == GT then
+                    ficUnsignedDiv (ficToBits hi - ficToBits lo) (ficToBits step) + 1
+
+                else
+                    ficUnsignedDiv (ficToBits lo - ficToBits hi) (0 - ficToBits step) + 1
+
+            else
+                0
+
+        whole =
+            some && n == 0
+    in
+    Iter ( n, lo, whole )
+        (if whole || n < 0 then
+            Nothing
+
+         else
+            Just n
+        )
+        (\( k, x, w ) ->
+            if k == 0 && not w then
+                Stop
+
+            else
+                Yield x ( k - 1, add x step, False )
+        )
+
+
+{-| RANGE-2: `a // b` of two `Int`s read as unsigned 64 bit numbers, `b` not 0. With `a` = 2^63 + h the quotient is put together
+from those of h and of 2^63 - 1 (`maxInt`); the remainders and the 1 that is left give at most one more (their sum is below 2 b, and
+negative when it passes `maxInt`).
+-}
+ficUnsignedDiv : Int -> Int -> Int
+ficUnsignedDiv a b =
+    if b < 0 then
+        -- b is 2^63 or more: it fits once or not at all
+        if a < 0 && a >= b then
+            1
+
+        else
+            0
+
+    else if a >= 0 then
+        a // b
+
+    else
+        let
+            maxInt =
+                9223372036854775807
+
+            h =
+                a + maxInt + 1
+
+            rest =
+                remainderBy b h + remainderBy b maxInt + 1
+        in
+        h // b
+            + maxInt
+            // b
+            + (if rest < 0 || rest >= b then
+                1
+
+               else
+                0
+              )
+
+
 {-| ITER-c: the value as an `Int` with the same bits (an unsigned 64 bit value above `maxInt` is negative). The compiler
-replaces the body at `Int` (identity) and at the sized integer types (their `toInt`); only `rangeCounted` and
-`untilCounted` call it, and only at those types.
+replaces the body at `Int` (identity) and at the sized integer types (their `toInt`); only `rangeCounted`, `untilCounted`
+and `rangeByCounted` call it, and only at those types.
 -}
 ficToBits : a -> Int
 ficToBits _ =

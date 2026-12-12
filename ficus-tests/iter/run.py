@@ -85,7 +85,7 @@ def elm_iter():
     def number(m):      # a signature with a `where` block: the variable `a` is `number`
         return re.sub(r"\ba\b", "number", m.group(2)).join([m.group(1), ""]) + "\n"
     text, n = re.subn(r"^(\w+ : )(.*)\n    where\n(?:        a has .*\n)+", number, text, flags=re.M)
-    assert n == 6, n      # range, rangeBy, until, sum; ITER-c: rangeCounted, untilCounted
+    assert n == 7, n      # range, rangeBy, until, sum; ITER-c: rangeCounted, untilCounted; RANGE-2: rangeByCounted
     return text + HELPERS
 
 

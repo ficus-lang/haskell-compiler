@@ -432,6 +432,7 @@ executable ficus
         Reporting.Error.Syntax
         Reporting.Error.Type
         Reporting.Error.Iter
+        Reporting.Error.Range
         Reporting.Render.Code
         Reporting.Render.Type
         Reporting.Render.Type.Localizer
