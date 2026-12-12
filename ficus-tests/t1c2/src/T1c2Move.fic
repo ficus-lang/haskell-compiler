@@ -1,0 +1,136 @@
+module T1c2Move exposing (main)
+
+-- T1c-2: the crossing of a Vector. A unique Vector sent to a process is moved (count 1): the receiver writes it in place. A Vector the
+-- sender keeps is shared: the receiver's writes copy it, and the sender's view is unchanged. An exit value (a List) is read by two
+-- awaits of the same process.
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+fill : Int -> Vector Int -> Vector Int
+fill i v =
+    if i >= Vector.length v then
+        v
+
+    else
+        fill (i + 1) (Vector.set i (i * i) v)
+
+
+total : Vector Int -> Int
+total v =
+    Vector.foldl (+) 0 v
+
+
+worker : Mailbox (Vector Int) -> Task Never Int
+worker box =
+    Concurrent.receive box
+        |> Task.map (\v -> total (fill 0 v))
+
+
+lister : Int -> Task Never (List Int)
+lister n =
+    Task.succeed () |> Task.map (\_ -> List.range 1 n)
+
+
+showExit : Exit Never Int -> String
+showExit e =
+    case e of
+        Done n ->
+            String.fromInt n
+
+        Failed _ ->
+            "failed"
+
+        Killed ->
+            "killed"
+
+
+showList : Exit Never (List Int) -> String
+showList e =
+    case e of
+        Done l ->
+            String.fromInt (List.length l) ++ "/" ++ String.fromInt (List.sum l)
+
+        Failed _ ->
+            "failed"
+
+        Killed ->
+            "killed"
+
+
+-- a Vector made at run time (a closed expression would be a global, sticky from the first spawn): from a process's exit value
+made : Int -> Task Never (Vector Int)
+made n =
+    Concurrent.spawn (lister n)
+        |> Task.andThen Concurrent.await
+        |> Task.map
+            (\e ->
+                case e of
+                    Done l ->
+                        Vector.fromList l
+
+                    _ ->
+                        Vector.empty
+            )
+
+
+moved : Task Never String
+moved =
+    made 1000
+        |> Task.andThen
+            (\v ->
+                Concurrent.spawnWith worker
+                    |> Task.andThen
+                        (\w ->
+                            Concurrent.send (Concurrent.address w) v
+                                |> Task.andThen (\_ -> Concurrent.await w)
+                        )
+            )
+        |> Task.map (\r -> "moved " ++ showExit r)
+
+
+kept : Task Never String
+kept =
+    made 1000
+        |> Task.andThen
+            (\v ->
+                Concurrent.spawnWith worker
+                    |> Task.andThen
+                        (\w ->
+                            Concurrent.send (Concurrent.address w) v
+                                |> Task.andThen (\_ -> Concurrent.await w)
+                        )
+                    |> Task.map (\r -> "kept " ++ showExit r ++ ", the sender's " ++ String.fromInt (total v))
+            )
+
+
+twice : Task Never String
+twice =
+    Concurrent.spawn (lister 5000)
+        |> Task.andThen
+            (\p ->
+                Concurrent.await p
+                    |> Task.andThen (\a -> Concurrent.await p |> Task.map (\b -> "exit " ++ showList a ++ " " ++ showList b))
+            )
+
+
+type Msg
+    = Got String
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Cmd.batch [ Task.perform Got moved, Task.perform Got kept, Task.perform Got twice ] )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

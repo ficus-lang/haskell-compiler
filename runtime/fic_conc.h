@@ -58,6 +58,11 @@ typedef struct {
   uint32_t state, kind, index;
   uint32_t waiting;    /* the owner waits: 0, FIC_CONC_WAIT_RECV or FIC_CONC_WAIT_WITHIN */
   uint32_t timed_out, epoch;
+#ifndef FIC_MT
+#else
+  uint32_t home;                 /* T1c-3: the thread of its domain (0: the loop thread; fic_mt_work.h) */
+  struct fic_mt_waiter *waiters; /* T1c-3: the processes blocked in await of it, oldest first (fic_mt_conc.h; awaiters stays none) */
+#endif
 } fic_cproc;
 
 typedef struct { fic_hdr h; fic_ref cproc; uint32_t mgr; uint32_t kind; } fic_conc_router;
@@ -79,7 +84,11 @@ static int fic_conc_slot_ready;
 static int fic_conc_ending;          /* in fic_conc_teardown: nothing is woken (a wake outside a drain would run the process now) */
 static fic_ref fic_conc_router_ref;  /* the router of the Concurrent manager (attach), or NULL */
 static fic_ref *fic_conc_held; static size_t fic_conc_nheld, fic_conc_capheld;   /* O9: channels whose oldest message waits (owned) */
+#ifndef FIC_MT
 static uint64_t fic_conc_rng; static int fic_conc_shuffle = -1;
+#else
+static FIC_TLS uint64_t fic_conc_rng; static FIC_TLS int fic_conc_shuffle = -1;   /* T1c-3: each thread shuffles its own queue */
+#endif
 
 /* ---- the run queue's pick (patched into fic_sched_enqueue) ---- */
 
@@ -96,7 +105,11 @@ static fic_ref fic_conc_pick(void) {
   if (fic_conc_shuffle < 0) {
     const char *s = getenv("FIC_SCHED_SEED");
     fic_conc_shuffle = s != NULL && *s != 0;
+#ifndef FIC_MT
     if (fic_conc_shuffle) { fic_conc_rng = (uint64_t)strtoull(s, NULL, 10) * 0x9E3779B97F4A7C15ull + 1; if (fic_conc_rng == 0) fic_conc_rng = 1; }
+#else
+    if (fic_conc_shuffle) { fic_conc_rng = (uint64_t)strtoull(s, NULL, 10) * 0x9E3779B97F4A7C15ull + 1 + (uint64_t)fic_mt_self * 0xD1B54A32D192ED03ull; if (fic_conc_rng == 0) fic_conc_rng = 1; }   /* T1c-3: a seed per thread */
+#endif
   }
   if (!fic_conc_shuffle || fic_rq_len < 2) return fic_rq[fic_rq_head];
   for (i = 0; i < fic_rq_len; i++) {                                 /* the candidates: Concurrent entries and the first other one */
@@ -138,7 +151,11 @@ static fic_ref fic_conc_cur(void) {
 /* O8: a mailbox is private: a receive by any other process is the program's end with this message (as a crash: exit 1) */
 static void fic_conc_owner_check(fic_cproc *c, const char *what) {
   if (c->kind != FIC_CONC_PROCESS || ((fic_proc *)fic_conc_cur())->id != c->owner) {
+#ifndef FIC_MT
     fflush(stdout);
+#else
+    fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
     fprintf(stderr, "Concurrent.%s: the mailbox belongs to another process (only the body given to spawnWith may receive from it)\n", what);
     exit(1);
   }
@@ -195,21 +212,43 @@ static fic_mail *fic_conc_pop(fic_cproc *c) {
   return m;
 }
 
+#ifndef FIC_MT
+#else
+#include "fic_mt_clock.h"
+#include "fic_mt_work.h"
+#include "fic_mt_call.h"
+#include "fic_mt_rx.h"
+#include "fic_mt_stop.h"
+#include "fic_mt_conc.h"
+#endif
 /* the end of a process (done or killed): the exit value (consumed), the waiters woken in order, the mailbox and the process dropped */
 static void fic_conc_end(fic_cproc *c, uint32_t state, fic_ref exitv) {
   fic_ref w, proc = c->proc;
+#ifndef FIC_MT
   c->state = state; c->waiting = 0;
+#else
+  __atomic_store_n(&c->state, state, __ATOMIC_RELEASE); c->waiting = 0;   /* T1c-3: the registry's sweep reads it from any thread */
+#endif
+#ifndef FIC_MT
   fic_conc_set(&c->exitv, exitv);
+#else
+  fic_conc_set(&c->exitv, fic_mt_conc_shared(exitv));          /* T1c-2: every await reads it (fic_mt_conc.h) */
+#endif
   fic_conc_drop_mail(c);
   fic_conc_set(&c->wjust, fic_none()); fic_conc_set(&c->wnothing, fic_none());
+#ifndef FIC_MT
   while ((w = fic_conc_list_pop(&c->awaiters)) != NULL) {
     if (!fic_conc_ending) { FIC_RC_DUP(c->exitv); fic_conc_wake(w, fic_w_p(c->exitv), 1); }
     FIC_RC_DROP(w);
   }
+#else
+  (void)w; fic_mt_conc_wake_awaiters(c);                      /* T1c-2: each in its own domain */
+#endif
   c->proc = fic_none();
   FIC_RC_DROP(proc);
 }
 
+#ifndef FIC_MT
 static void fic_conc_reg_remove(size_t i) {
   fic_ref last = fic_conc_reg[--fic_conc_nreg];
   if (i < fic_conc_nreg) { fic_conc_reg[i] = last; ((fic_cproc *)last)->index = (uint32_t)i; }
@@ -221,13 +260,7 @@ static void fic_conc_sweep(void) {
   size_t i = 0;
   while (i < fic_conc_nreg) {
     fic_cproc *c = (fic_cproc *)fic_conc_reg[i];
-#ifndef FIC_MT
     if ((c->state != FIC_CONC_RUNNING || c->kind == FIC_CONC_CHANNEL) && c->h.rc == 1) { fic_conc_reg_remove(i); FIC_RC_DROP(&c->h); }
-#else
-    /* T1c-1 review S3: a record named in a message is marked shared by the crossing walk (fic_mt_cross.h, never walked below);
-       the registry is its last holder when the count is FIC_SHARED | 1: the exclusive rule makes it local again, then it is dropped */
-    if ((c->state != FIC_CONC_RUNNING || c->kind == FIC_CONC_CHANNEL) && FIC_RC_EXCL(&c->h)) { fic_conc_reg_remove(i); FIC_RC_DROP(&c->h); }
-#endif
     else i++;
   }
 #endif
@@ -255,6 +288,9 @@ static fic_cproc *fic_conc_record(uint32_t kind) {                  /* a new rec
   FIC_RC_DUP(&c->h); fic_conc_reg_add(&c->h);
   return c;
 }
+#else
+#include "fic_mt_reg.h"
+#endif
 
 /* ---- the operations ---- */
 
@@ -274,6 +310,7 @@ static fic_word fic_conc_finish_entry(fic_ref self, fic_word v) {
 }
 static const fic_code fic_conc_finish_code = { (void (*)(void))fic_conc_finish_entry, 1u FIC_CODE_OWN0 };
 
+#ifndef FIC_MT
 /* spawnRaw killed body: a = killed, b = body (Mailbox msg -> Task Never exit) */
 static fic_word fic_conc_spawn_entry(fic_ref self, fic_word u) {
   fic_conc_op *o = FIC_CONC_OP(self);
@@ -294,6 +331,9 @@ static fic_word fic_conc_spawn_entry(fic_ref self, fic_word u) {
   fic_sched_enqueue(p);                                              /* queued: the parent goes on (R2) */
   return fic_w_p(fic_task_succeed(fic_w_p(&c->h), 1));
 }
+#else
+#include "fic_mt_spawn.h"
+#endif
 static const fic_code fic_conc_spawn_code = { (void (*)(void))fic_conc_spawn_entry, 1u FIC_CODE_OWN0 };
 static FIC_UNUSED fic_ref fic_conc_spawn(fic_ref killed, fic_ref body) {
   return fic_conc_op_task(&fic_conc_spawn_code, killed, body, FIC_W_UNIT, 0);
@@ -304,6 +344,7 @@ static FIC_UNUSED fic_ref fic_conc_same(fic_ref x) { return x; }
 /* channelId, chanRefId (borrowed) */
 static FIC_UNUSED int64_t fic_conc_id(fic_ref x) { return ((fic_cproc *)x)->id; }
 
+#ifndef FIC_MT
 /* send addr msg: a = the record, w = the message */
 static fic_word fic_conc_send_entry(fic_ref self, fic_word u) {
   fic_conc_op *o = FIC_CONC_OP(self);
@@ -332,6 +373,9 @@ static fic_word fic_conc_send_entry(fic_ref self, fic_word u) {
   }
   return FIC_CONC_UNIT_TASK;
 }
+#else
+#include "fic_mt_ops.h"
+#endif
 static const fic_code fic_conc_send_code = { (void (*)(void))fic_conc_send_entry, 1u FIC_CODE_OWN0 };
 static FIC_UNUSED fic_ref fic_conc_send(fic_ref addr, fic_word msg, int isref) {
   return fic_conc_op_task(&fic_conc_send_code, addr, fic_none(), msg, isref);
@@ -415,6 +459,7 @@ static FIC_UNUSED fic_ref fic_conc_receive_within(double ms, fic_ref box, fic_re
   return fic_task_and_then(&o->h, fic_task_succeed(FIC_W_UNIT, 0));
 }
 
+#ifndef FIC_MT
 /* await pid (R5) */
 static fic_word fic_conc_await_entry(fic_ref self, fic_word u) {
   fic_cproc *c = (fic_cproc *)FIC_CONC_OP(self)->a;
@@ -426,6 +471,8 @@ static fic_word fic_conc_await_entry(fic_ref self, fic_word u) {
   fic_conc_list_append(&c->awaiters, p);
   return fic_w_p(fic_conc_block(&c->h, FIC_CONC_WAIT_AWAIT));
 }
+#else
+#endif
 static const fic_code fic_conc_await_code = { (void (*)(void))fic_conc_await_entry, 1u FIC_CODE_OWN0 };
 static FIC_UNUSED fic_ref fic_conc_await(fic_ref pid) { return fic_conc_op_task(&fic_conc_await_code, pid, fic_none(), FIC_W_UNIT, 0); }
 
@@ -441,6 +488,7 @@ static void fic_conc_stop(fic_cproc *c) {
   FIC_RC_DROP(root); FIC_RC_DROP(stack);
 }
 
+#ifndef FIC_MT
 /* kill pid (R6): a self kill stops the process after this operation (its stack is being popped by the step: the result is a block
    that nothing wakes, and the process is released when the step ends) */
 static fic_word fic_conc_kill_entry(fic_ref self, fic_word u) {
@@ -455,9 +503,15 @@ static fic_word fic_conc_kill_entry(fic_ref self, fic_word u) {
   if (own) return fic_w_p(fic_conc_block(&c->h, FIC_CONC_WAIT_NEVER));
   return FIC_CONC_UNIT_TASK;
 }
+#else
+#endif
 static const fic_code fic_conc_kill_code = { (void (*)(void))fic_conc_kill_entry, 1u FIC_CODE_OWN0 };
 static FIC_UNUSED fic_ref fic_conc_kill(fic_ref pid) { return fic_conc_op_task(&fic_conc_kill_code, pid, fic_none(), FIC_W_UNIT, 0); }
 
+#ifndef FIC_MT
+#else
+#include "fic_mt_deliver.h"
+#endif
 /* ---- channels and the effect manager (T1-D6) ---- */
 
 static fic_word fic_conc_new_channel_entry(fic_ref self, fic_word u) {
@@ -569,6 +623,11 @@ static fic_clo fic_conc_on_self_clo = { { FIC_IMMORTAL, FIC_TAG_CLOSURE, 0, 0 },
 
 static void fic_conc_teardown(void) {
   size_t i, blocked = 0;
+#ifndef FIC_MT
+#else
+  FIC_MT_DOM_ALL();                                                 /* T1c-2: the end, after every domain: unchecked (fic_mt_owner.h) */
+  fic_mt_conc_fold();                                               /* T1c-3: the workers' counters (fic_mt_deliver.h) */
+#endif
   fic_conc_ending = 1;
   for (i = 0; i < fic_conc_nreg; i++) {
     fic_cproc *c = (fic_cproc *)fic_conc_reg[i];
@@ -582,6 +641,10 @@ static void fic_conc_teardown(void) {
 #if defined(FIC_STATS) || defined(FIC_WARN_BLOCKED)
   fprintf(stderr, "FIC_STATS concurrent: spawned %zu sent %zu dropped %zu blocked_at_end %zu\n",
           fic_conc_n_spawned, fic_conc_n_sent, fic_conc_n_dropped, blocked);
+#ifndef FIC_MT
+#else
+  fic_mt_conc_stats();                                              /* T1c-2: the crossings (fic_mt_conc.h) */
+#endif
 #else
   (void)blocked;
 #endif

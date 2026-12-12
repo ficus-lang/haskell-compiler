@@ -1,0 +1,168 @@
+module R5Term exposing (main)
+
+-- T1c-3 review, item 1 (termination): 24 domains in a ring pass 40 tokens round and round; a hop sleeps 0, 1 or 2 ms or not at all,
+-- so the workers go idle and wake all the time while items are in flight. A token that has done its hops goes to the collector, which
+-- ends with the sum; every ring domain is then stopped and awaited. Only the app logs: one line, the same on every run. A loop
+-- that ends while work is in flight loses the line (and exits 0); a lost wake-up hangs.
+
+import Concurrent exposing (Address, Exit(..), Mailbox, Pid)
+import Process
+import Task exposing (Task)
+
+
+type Hop
+    = Token Int Int
+    | Next (Address Hop)
+    | Stop
+
+
+node : Address Int -> Maybe (Address Hop) -> Int -> Mailbox Hop -> Task Never Int
+node sink next seen box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\m ->
+                case m of
+                    Next a ->
+                        node sink (Just a) seen box
+
+                    Stop ->
+                        Task.succeed seen
+
+                    Token id left ->
+                        if left == 0 then
+                            Concurrent.send sink id |> Task.andThen (\_ -> node sink next (seen + 1) box)
+
+                        else
+                            case next of
+                                Nothing ->
+                                    node sink next seen box
+
+                                Just a ->
+                                    pause (modBy 5 (id + left))
+                                        |> Task.andThen (\_ -> Concurrent.send a (Token id (left - 1)))
+                                        |> Task.andThen (\_ -> node sink next (seen + 1) box)
+            )
+
+
+pause : Int -> Task x ()
+pause k =
+    if k >= 3 then
+        Task.succeed ()
+
+    else
+        Process.sleep (toFloat k)
+
+
+collect : Int -> Int -> Mailbox Int -> Task Never Int
+collect n acc box =
+    if n == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.receive box |> Task.andThen (\x -> collect (n - 1) (acc + x) box)
+
+
+type alias Node =
+    Pid (Exit Never Int) Hop
+
+
+spawnNodes : Address Int -> Int -> List Node -> Task Never (List Node)
+spawnNodes sink k acc =
+    if k == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawnWith (node sink Nothing 0) |> Task.andThen (\p -> spawnNodes sink (k - 1) (p :: acc))
+
+
+link : Node -> List Node -> Task Never ()
+link first ns =
+    case ns of
+        a :: b :: rest ->
+            Concurrent.send (Concurrent.address a) (Next (Concurrent.address b)) |> Task.andThen (\_ -> link first (b :: rest))
+
+        [ last ] ->
+            Concurrent.send (Concurrent.address last) (Next (Concurrent.address first))
+
+        [] ->
+            Task.succeed ()
+
+
+inject : Int -> Int -> List Node -> List Node -> Task Never ()
+inject i n all ns =
+    if i > n then
+        Task.succeed ()
+
+    else
+        case ns of
+            [] ->
+                inject i n all all
+
+            a :: rest ->
+                Concurrent.send (Concurrent.address a) (Token i (30 + modBy 17 i)) |> Task.andThen (\_ -> inject (i + 1) n all rest)
+
+
+stopAll : List Node -> Int -> Task Never Int
+stopAll ns acc =
+    case ns of
+        [] ->
+            Task.succeed acc
+
+        a :: rest ->
+            Concurrent.send (Concurrent.address a) Stop
+                |> Task.andThen (\_ -> Concurrent.await a)
+                |> Task.andThen
+                    (\e ->
+                        case e of
+                            Done k ->
+                                stopAll rest (acc + k)
+
+                            _ ->
+                                stopAll rest (acc - 1000000)
+                    )
+
+
+tokens : Int
+tokens =
+    40
+
+
+parent : Task Never ( Exit Never Int, Int )
+parent =
+    Concurrent.spawnWith (collect tokens 0)
+        |> Task.andThen
+            (\c ->
+                spawnNodes (Concurrent.address c) 24 []
+                    |> Task.andThen
+                        (\ns ->
+                            case ns of
+                                [] ->
+                                    Task.succeed ( Killed, 0 )
+
+                                first :: _ ->
+                                    link first ns
+                                        |> Task.andThen (\_ -> inject 1 tokens ns ns)
+                                        |> Task.andThen (\_ -> Concurrent.await c)
+                                        |> Task.andThen (\ec -> stopAll ns 0 |> Task.map (\hops -> ( ec, hops )))
+                        )
+            )
+
+
+type Msg
+    = Got ( Exit Never Int, Int )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

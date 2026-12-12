@@ -111,6 +111,8 @@ executable ficus
         WebHtml
         MakeRefusals
         WasmYield
+        Threads
+        WasmYieldMt
         WasmYieldO9
         Publish
         Repl
@@ -359,7 +361,12 @@ executable ficus
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
         Ficus.Mono.CaseSwitch
+        Ficus.Mono.MtCall
+        Ficus.Mono.MtExit
         Ficus.Mono.MtMode
+        Ficus.Mono.MtSelect
+        Ficus.Mono.MtSched
+        Ficus.Mono.MtSites
         Ficus.Mono.CGen
         Ficus.Mono.CGen.Base
         Ficus.Mono.CGen.CText

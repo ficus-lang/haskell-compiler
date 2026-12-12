@@ -1,0 +1,123 @@
+module T1c3Spread exposing (main)
+
+-- T1c-3: work spread over the workers. 16 domains get 200 jobs (lists) round robin and send their sums to a collector (messages that
+-- cross threads); each is stopped by a message and awaited (awaits that cross threads). Then a kill that crosses threads: a sleeper
+-- is killed by another domain, and the app's await (posted after the killer ended) sees Killed. Only the app logs: the output does not
+-- depend on the interleaving.
+
+import Concurrent exposing (Address, Exit(..), Mailbox, Pid)
+import Process
+import Task exposing (Task)
+
+
+type Job
+    = Sum (List Int) (Address Int)
+    | Stop
+
+
+worker : Int -> Mailbox Job -> Task Never Int
+worker done box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\j ->
+                case j of
+                    Sum xs to ->
+                        Concurrent.send to (List.sum xs) |> Task.andThen (\_ -> worker (done + 1) box)
+
+                    Stop ->
+                        Task.succeed done
+            )
+
+
+collect : Int -> Int -> Mailbox Int -> Task Never Int
+collect n acc box =
+    if n == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.receive box |> Task.andThen (\x -> collect (n - 1) (acc + x) box)
+
+
+spawnWorkers : Int -> List (Pid (Exit Never Int) Job) -> Task Never (List (Pid (Exit Never Int) Job))
+spawnWorkers k acc =
+    if k == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawnWith (worker 0) |> Task.andThen (\p -> spawnWorkers (k - 1) (p :: acc))
+
+
+sendJobs : Int -> Int -> List (Pid (Exit Never Int) Job) -> Address Int -> Task Never ()
+sendJobs i n ws to =
+    if i > n then
+        Task.succeed ()
+
+    else
+        case List.drop (modBy (List.length ws) i) ws of
+            w :: _ ->
+                Concurrent.send (Concurrent.address w) (Sum (List.range 1 i) to) |> Task.andThen (\_ -> sendJobs (i + 1) n ws to)
+
+            [] ->
+                Task.succeed ()
+
+
+awaitAll : List (Pid (Exit Never Int) Job) -> List (Exit Never Int) -> Task Never (List (Exit Never Int))
+awaitAll ws acc =
+    case ws of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        w :: rest ->
+            Concurrent.send (Concurrent.address w) Stop |> Task.andThen (\_ -> Concurrent.await w) |> Task.andThen (\e -> awaitAll rest (e :: acc))
+
+
+sleeper : Task Never Int
+sleeper =
+    Process.sleep 20000 |> Task.map (\_ -> 0)
+
+
+killer : Pid (Exit Never Int) Never -> Task Never Int
+killer s =
+    Concurrent.kill s |> Task.map (\_ -> 1)
+
+
+jobs : Int
+jobs =
+    200
+
+
+parent : Task Never ( Exit Never Int, List (Exit Never Int), ( Exit Never Int, Exit Never Int ) )
+parent =
+    Concurrent.spawnWith (collect jobs 0)
+        |> Task.andThen
+            (\c ->
+                spawnWorkers 16 []
+                    |> Task.andThen (\ws -> sendJobs 1 jobs ws (Concurrent.address c) |> Task.andThen (\_ -> awaitAll ws []))
+                    |> Task.andThen (\es -> Concurrent.await c |> Task.map (\ec -> ( ec, es )))
+            )
+        |> Task.andThen
+            (\( ec, es ) ->
+                Concurrent.spawn sleeper
+                    |> Task.andThen (\s -> Concurrent.spawn (killer s) |> Task.andThen (\k -> Concurrent.await k |> Task.andThen (\ek -> Concurrent.await s |> Task.map (\es2 -> ( ek, es2 )))))
+                    |> Task.map (\ks -> ( ec, es, ks ))
+            )
+
+
+type Msg
+    = Got ( Exit Never Int, List (Exit Never Int), ( Exit Never Int, Exit Never Int ) )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

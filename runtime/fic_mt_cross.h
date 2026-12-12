@@ -1,6 +1,7 @@
 /* fic_mt_cross.h -- T1c-m (docs/T1C-REFRESH.md section 3, T1-D8): the crossing walk, and the deep copy it is measured against; T1c-1:
- * the crossed mark of a cell, sticky globals. Needs fic_rt.h built with FIC_MT (fic_mt_base.h). Not emitted into programs yet: T1c-2
- * calls the walk at every T1a crossing and the generator makes the globals sticky.
+ * the crossed mark of a cell, sticky globals. Needs fic_rt.h built with FIC_MT (fic_mt_base.h). T1c-2: fic_conc.h calls the walk at
+ * every T1a crossing (fic_cross_to: send, the arguments of a spawn; fic_mt_share: an exit value, a Lazy value) and the first spawn
+ * makes the globals sticky (fic_mt_stick_globals).
  *
  * fic_cross(root): the sender gives up its reference to root (send consumes the message). The walk goes down from the root with
  * the layout of the generic drop (nptr words, PAP mask, vector descriptor; strings and raw vectors are leaves):
@@ -12,10 +13,15 @@
  * FIC_CLS_CROSSED: it may now die on another thread, so its free tests the owner of its slab (fic_mt_free.h).
  * fic_deep_copy(root): Erlang's rule, a fresh local tree (a DAG is copied as a tree), the root borrowed. Pooled objects (up to 256
  * bytes), strings and vectors; anything else aborts (measurement only).
- * Lazy cells (fic_lazy.h) are walked as plain nodes for now: T1c-2 (their force becomes a CAS).
+ * Lazy cells (fic_lazy.h) are walked as plain nodes: moved with their thunk or value, or marked shared with them; the force of a shared
+ * cell is a CAS (fic_mt_lazy.h, T1c-2) that marks the value it stores shared.
+ * T1c-2: with FIC_CHECK a moved node is recorded as the receiver's (fic_cross_to; fic_mt_owner.h).
  * T1c-1 review S3: the records of fic_conc.h (a process or channel, FIC_TAG_CPROC, and a router, FIC_TAG_CONC_ROUTER) are mutable and
  * belong to their owner's domain: a message that names one marks the record itself shared (so its count is atomic, and the registry,
  * its last holder, reclaims it by the exclusive rule: fic_conc_sweep) and never walks below it (mailbox, process, awaiters stay local).
+ * T1c-3 review M1: so does an Elm process (fic_sched.h's fic_proc, the value of a Process.Id): its thread writes its root, stack and
+ * mailbox, so the walk marks the process itself shared, whatever its count, and never walks below it; a process that ends gives up
+ * what it holds on its own thread (fic_mt_proc_done), so its last holder, on any thread, finds nothing below it.
  * Since T1c-1 review 1 this file is part of every MT program (fic_rt.h includes it before fic_mt_end.h): its functions are FIC_UNUSED. */
 #ifndef FIC_MT_CROSS_H
 #define FIC_MT_CROSS_H
@@ -27,7 +33,8 @@
 #define FIC_MT_TAG_LAZY     0xFFF2u      /* fic_lazy.h's FIC_TAG_LAZY (asserted there in MT mode) */
 #define FIC_MT_TAG_CPROC    0xFFB0u      /* fic_conc.h's FIC_TAG_CPROC and FIC_TAG_CONC_ROUTER (asserted there in MT mode) */
 #define FIC_MT_TAG_ROUTER   0xFFB1u
-#define FIC_MT_RECORD(o)    ((o)->tag == FIC_MT_TAG_CPROC || (o)->tag == FIC_MT_TAG_ROUTER)
+#define FIC_MT_TAG_PROC     0xFFC6u      /* fic_sched.h's FIC_TAG_PROC (asserted in fic_mt_work.h) */
+#define FIC_MT_RECORD(o)    ((o)->tag == FIC_MT_TAG_CPROC || (o)->tag == FIC_MT_TAG_ROUTER || (o)->tag == FIC_MT_TAG_PROC)
 
 static FIC_TLS fic_ref *fic_xstack; static FIC_TLS size_t fic_xtop, fic_xcap;
 static FIC_UNUSED void fic_xpush(fic_ref o) {
@@ -67,6 +74,19 @@ static FIC_TLS size_t fic_x_moved, fic_x_marked;
 /* the cell may die on another thread from now on (pool classes only: huge and malloc'd blocks are freed the same way by any thread) */
 #define FIC_MT_CROSSED(o) do { if ((unsigned)(o)->cls - 2u <= FIC_MAX_CLASS - 2u) (o)->cls |= FIC_CLS_CROSSED; } while (0)
 
+/* o and everything below it that is local becomes shared (stopping at flagged nodes, at the records of fic_conc.h and at Elm processes) */
+static FIC_UNUSED void fic_mt_mark(fic_ref o) {
+  size_t mb = fic_xtop;
+  fic_xpush(o);
+  while (fic_xtop > mb) {
+    fic_ref m = fic_xstack[--fic_xtop];
+    if ((int32_t)m->rc < 0) continue;
+    m->rc |= FIC_SHARED; fic_x_marked++; FIC_MT_CROSSED(m);
+    if (FIC_MT_RECORD(m)) continue;                         /* S3, M1: not below a record or a process */
+    FIC_FOR_KIDS(m, if ((int32_t)FIC_RC_READ(*s_) >= 0) fic_xpush(*s_));
+  }
+}
+
 static FIC_UNUSED void fic_cross(fic_ref root) {
   size_t base = fic_xtop;
   fic_x_moved = fic_x_marked = 0;
@@ -76,18 +96,22 @@ static FIC_UNUSED void fic_cross(fic_ref root) {
     uint32_t r = FIC_RC_READ(o);
     if ((int32_t)r < 0) continue;                         /* shared already, or sticky */
     if (FIC_MT_RECORD(o)) { o->rc = r | FIC_SHARED; fic_x_marked++; FIC_MT_CROSSED(o); continue; }   /* S3: shared, not below */
-    if (r == 1) { fic_x_moved++; FIC_MT_CROSSED(o); FIC_FOR_KIDS(o, fic_xpush(*s_)); continue; }
+    if (r == 1) { fic_x_moved++; FIC_MT_CROSSED(o); FIC_MT_OWN_MOVED(o); FIC_FOR_KIDS(o, fic_xpush(*s_)); continue; }
     /* held by the sender too: mark it and everything below it (the receiver's count is the one the sender gave up) */
-    { size_t mb = fic_xtop;
-      fic_xpush(o);
-      while (fic_xtop > mb) {
-        fic_ref m = fic_xstack[--fic_xtop];
-        if ((int32_t)m->rc < 0) continue;
-        m->rc |= FIC_SHARED; fic_x_marked++; FIC_MT_CROSSED(m);
-        if (FIC_MT_RECORD(m)) continue;                     /* S3: not below a record of fic_conc.h */
-        FIC_FOR_KIDS(m, if ((int32_t)FIC_RC_READ(*s_) >= 0) fic_xpush(*s_));
-      } }
+    fic_mt_mark(o);
   }
+}
+/* T1c-2: the walk of a crossing to the domain `to` (FIC_CHECK records the moved nodes as its own; otherwise the same as fic_cross) */
+static FIC_UNUSED void fic_cross_to(fic_ref root, uint32_t to) {
+  (void)to;
+  FIC_MT_XDOM(to);
+  fic_cross(root);
+}
+/* T1c-2: a value that more than one domain may hold from now on (an exit value in its process's record, a Lazy value in a shared cell):
+   it and everything below it are marked shared, whatever their counts (the holder's count is kept, now atomic) */
+static FIC_UNUSED void fic_mt_share(fic_ref root) {
+  fic_x_moved = fic_x_marked = 0;
+  fic_mt_mark(root);
 }
 
 /* Sticky globals (T1-D9; T1c-1 review S1). After the LAST global is initialized and before the first spawn, on the one thread that
@@ -95,8 +119,8 @@ static FIC_UNUSED void fic_cross(fic_ref root) {
    root gets FIC_SHARED | FIC_STICKY over its count, which then never changes, so eight workers reading a global move no cache line.
    The walk stops at flagged nodes (statics, sticky or shared already).
    A Lazy cell is not made sticky: its force writes it and gives up its thunk, and a sticky count cannot follow that. It is marked
-   shared (its count stays exact and atomic) and the walk does not go below it; the thunk and the value stay local (one thread, as long
-   as FIC_WORKERS=0; the CAS force of T1c-2 must cross the value it stores).
+   shared (its count stays exact and atomic), and so is everything below it that is local (T1c-2: its thunk may be called, or its value
+   read, by any domain; a shared object never points to a local one); the force of a shared cell is the CAS of fic_mt_lazy.h.
    Counts taken and given up while a node is sticky are not counted, so the count of the moment of fic_mt_stick says nothing at the end
    (a thunk that dies gives up its count on a sticky node without effect; a global made after another holds part of it uncounted).
    The end is therefore not a "count back" but a sweep, fic_mt_unstick(roots, n), called with every root at once, after ALL teardown
@@ -109,7 +133,7 @@ static FIC_UNUSED void fic_mt_stick(fic_ref const *roots, size_t n) {
   while (fic_xtop > base) {
     fic_ref o = fic_xstack[--fic_xtop];
     if ((int32_t)o->rc < 0) continue;
-    if (o->tag == FIC_MT_TAG_LAZY) { o->rc |= FIC_SHARED; FIC_MT_CROSSED(o); continue; }       /* shared, not below */
+    if (o->tag == FIC_MT_TAG_LAZY) { fic_mt_mark(o); continue; }       /* shared with what is below it, not sticky (T1c-2) */
     o->rc |= FIC_IMMORTAL;
     FIC_FOR_KIDS(o, if ((int32_t)(*s_)->rc >= 0) fic_xpush(*s_));
   }

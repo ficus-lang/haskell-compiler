@@ -21,7 +21,14 @@
 #include <unistd.h>
 #include <string.h>
 
+#ifndef FIC_MT
 static int fic_io_code = -1;                     /* the code of Cli.exit; -1 while the program runs */
+#else
+static int fic_io_code_at = -1;                  /* T1c-3 M2: set once, by the first thread that exits; every thread reads it */
+#define fic_io_code __atomic_load_n(&fic_io_code_at, __ATOMIC_ACQUIRE)
+#define fic_io_reset() __atomic_store_n(&fic_io_code_at, -1, __ATOMIC_RELEASE)   /* fic_rx_reset (fic_host_rx.c), one thread left */
+static void fic_mt_stop_request(void);           /* fic_mt_stop.h */
+#endif
 
 #if !defined(__wasi__) && !defined(_WIN32)
 static void fic_io_sigpipe(int sig) { (void)sig; _exit(141); }
@@ -55,7 +62,14 @@ int fic_io_flush(void) {
 /* Cli.exit: the rest of the turn and the loop do not run (the patched scheduler); main returns the code after the teardown */
 int fic_io_exit(int64_t code) {
   fflush(stdout);
+#ifndef FIC_MT
   if (fic_io_code < 0) fic_io_code = (int)(code & 255);
+#else
+  {
+    int none = -1;
+    if (__atomic_compare_exchange_n(&fic_io_code_at, &none, (int)(code & 255), 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) fic_mt_stop_request();
+  }
+#endif
   return 0;
 }
 

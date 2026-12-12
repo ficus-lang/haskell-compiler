@@ -1,0 +1,71 @@
+module R9Crash exposing (main)
+
+-- T1c-3 review, item 6 (a crash on a worker). Six domains log lines in a loop; a seventh breaks rule O8 after 20 ms (a receive from
+-- another process's mailbox: the runtime's message on stderr and exit(1), called by the worker while the other threads run).
+-- Expected: exit code 1, the message, every stdout line whole. Looked for: a hang, a sanitizer report, a torn line, the code 0.
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Process
+import Task exposing (Task)
+
+
+chatter : Int -> Int -> Task Never Int
+chatter k n =
+    if n == 0 then
+        Task.succeed k
+
+    else
+        let
+            _ =
+                Debug.log ("domain " ++ String.fromInt k ++ " line") n
+        in
+        (if modBy 50 n == 0 then
+            Process.sleep 1
+
+         else
+            Task.succeed ()
+        )
+            |> Task.andThen (\_ -> chatter k (n - 1))
+
+
+owner : Mailbox Int -> Task Never Int
+owner box =
+    Concurrent.spawn (Process.sleep 20 |> Task.andThen (\_ -> Concurrent.receive box))
+        |> Task.andThen (\t -> Concurrent.await t)
+        |> Task.map (\_ -> 0)
+
+
+spawnChat : Int -> Task Never ()
+spawnChat k =
+    if k == 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.spawn (chatter k 100000) |> Task.andThen (\_ -> spawnChat (k - 1))
+
+
+parent : Task Never (Exit Never Int)
+parent =
+    spawnChat 6
+        |> Task.andThen (\_ -> Concurrent.spawnWith owner)
+        |> Task.andThen (\o -> Concurrent.await o)
+
+
+type Msg
+    = Got (Exit Never Int)
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

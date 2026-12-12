@@ -22,15 +22,31 @@ static fic_ref fic_show_string(fic_ref s) {
 
 /* Debug.log: `tag: value` on its own line */
 static void fic_log(fic_ref tag, fic_ref shown) {
+#ifndef FIC_MT
+#else
+  flockfile(stdout);                                                /* T1c-3: one line at a time from the workers */
+#endif
   fwrite(FIC_STR(tag)->data, 1, (size_t)FIC_STR(tag)->len, stdout);
   fputs(": ", stdout);
   fwrite(FIC_STR(shown)->data, 1, (size_t)FIC_STR(shown)->len, stdout);
   fputc('\n', stdout);
+#ifndef FIC_MT
+#else
+  funlockfile(stdout);
+#endif
 }
 /* a log of () prints `tag: ()` as Elm does (run_all.py strips the trailing `: ()` on both sides) */
 static void fic_log_unit(fic_ref tag) {
+#ifndef FIC_MT
+#else
+  flockfile(stdout);                                                /* T1c-3 */
+#endif
   fwrite(FIC_STR(tag)->data, 1, (size_t)FIC_STR(tag)->len, stdout);
   fputs(": ()\n", stdout);
+#ifndef FIC_MT
+#else
+  funlockfile(stdout);
+#endif
 }
 
 /* ---- Debug.toString for every type: a growing buffer, filled by generated per type functions (CGen HShow) ---- */

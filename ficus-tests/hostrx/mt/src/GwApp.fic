@@ -1,0 +1,272 @@
+port module GwApp exposing (main)
+
+-- T1c-4 (ficus-tests/hostrx/mt_cases.py): a native .gui whose processes run on worker threads (FIC_WORKERS). `go` N starts scene N:
+--   1  six processes, awaited in order by a task of the app: each computes, then calls the user's C (gw_add: on the program thread),
+--      or Browser.Dom.focus (the host's answer), or sleeps; "sum" once
+--   2  four processes send 50 messages each to a channel that the app listens to: every message reaches update; "got 200 sum"
+--   3  four processes compute for long and nobody awaits them (the host stops the program meanwhile)
+--   4  four processes call the C, ask the DOM and sleep for ever (the same)
+--   5  T1c-4 review: p calls gw_slow, q a second C, r starts an asynchronous one; the three calls reach the program thread while it has
+--      work queued (naps), so they wait and then run as one batch. A fourth process kills q and r during gw_slow, sees both Killed and
+--      marks it; gw_slow waits for the mark. "kill late L seen S": L = the calls that started after the mark (must be 0), S = 1 when
+--      gw_slow saw the mark (with workers). On one thread the calls run inside the steps: nothing is late, nothing is seen
+-- The program takes a flags record, and each process of scene 1 prints a line with Console from its worker (both include runtime/fic_io.h,
+-- T1c-4 review M1).
+-- The messages of scene 1 and 2 arrive in some order; what the app says does not depend on it.
+
+import Browser
+import Browser.Dom as Dom
+import Browser.Events
+import Concurrent exposing (Channel, Exit(..), Pid)
+import Console
+import Html exposing (Html, div, text)
+import Html.Attributes exposing (id)
+import Json.Decode as D
+import Process
+import Task exposing (Task)
+
+
+extern task "gw_here" here : Task Never Int
+extern task "gw_add" add : Int -> Task Never Int
+extern task "gw_reset" reset : Task Never Int
+extern task "gw_slow" slow : Int -> Task Never Int
+extern task "gw_second" second : Int -> Task Never Int
+extern task async "gw_start" start : Int -> Task Never Int
+extern task "gw_late" late : Task Never Int
+extern "gw_p_in" inSlow : Int -> Int
+extern "gw_p_mark" mark : Int -> Int
+extern "gw_p_nap" nap : Int -> Int
+
+
+port out : String -> Cmd msg
+
+
+port go : (Int -> msg) -> Sub msg
+
+
+type alias Flags =
+    { name : String, scale : Int }
+
+
+type alias Model =
+    { ch : Maybe (Channel Int), count : Int, sum : Int }
+
+
+type Msg
+    = Ready (Channel Int)
+    | Go Int
+    | Sum Int
+    | Item Int
+    | Started Int
+    | Napped Int
+    | Killing (Pid (Exit Never Int) Never) (Pid (Exit Never Int) Never)
+    | Late Int Int
+    | Key String
+
+
+loop : Int -> Int -> Int
+loop n acc =
+    if n == 0 then
+        acc
+
+    else
+        loop (n - 1) (modBy 1000003 (acc * 31 + n))
+
+
+work : Int -> Task Never Int
+work k =
+    Task.succeed ()
+        |> Task.map (\_ -> loop (200000 + k) k)
+        |> Task.andThen
+            (\x ->
+                case modBy 3 k of
+                    0 ->
+                        add k |> Task.andThen (\a -> add (a + 1)) |> Task.map (\a -> a + x)
+
+                    1 ->
+                        ask k |> Task.map (\a -> a + x)
+
+                    _ ->
+                        Process.sleep 5 |> Task.map (\_ -> x)
+            )
+        |> Task.andThen (\x -> Console.print ("process " ++ String.fromInt k ++ "\n") |> Task.map (\_ -> x))
+
+
+ask : Int -> Task Never Int
+ask k =
+    Dom.focus ("no-" ++ String.fromInt k)
+        |> Task.map (\_ -> -1)
+        |> Task.onError (\(Dom.NotFound s) -> Task.succeed (String.length s))
+
+
+spawnAll : Int -> (Int -> Task Never Int) -> Task Never (List (Pid (Exit Never Int) Never))
+spawnAll k f =
+    if k == 0 then
+        Task.succeed []
+
+    else
+        Concurrent.spawn (f k) |> Task.andThen (\p -> spawnAll (k - 1) f |> Task.map (\ps -> p :: ps))
+
+
+awaitAll : Int -> List (Pid (Exit Never Int) Never) -> Task Never Int
+awaitAll acc ps =
+    case ps of
+        [] ->
+            Task.succeed acc
+
+        p :: rest ->
+            Concurrent.await p
+                |> Task.andThen
+                    (\e ->
+                        case e of
+                            Done x ->
+                                awaitAll (modBy 1000003 (acc * 7 + x)) rest
+
+                            _ ->
+                                awaitAll -1 rest
+                    )
+
+
+producer : Channel Int -> Int -> Int -> Task Never Int
+producer ch who k =
+    if k == 0 then
+        Task.succeed 0
+
+    else
+        Task.succeed ()
+            |> Task.map (\_ -> loop 500 k)
+            |> Task.andThen (\_ -> Concurrent.send (Concurrent.toAddress ch) (who * 100 + k))
+            |> Task.andThen (\_ -> producer ch who (k - 1))
+
+
+long : Int -> Task Never Int
+long k =
+    Task.succeed () |> Task.map (\_ -> loop 60000000 k)
+
+
+forever : Int -> Task Never Int
+forever k =
+    add 1
+        |> Task.andThen (\_ -> ask k)
+        |> Task.andThen (\_ -> Process.sleep (toFloat (modBy 3 k)))
+        |> Task.andThen (\_ -> forever k)
+
+
+later : (Int -> Task Never Int) -> Task Never Int
+later call =
+    Process.sleep 30 |> Task.andThen (\_ -> call 1)
+
+
+killer : List (Pid (Exit Never Int) Never) -> Task Never Int
+killer ps =
+    Process.sleep 150
+        |> Task.map (\_ -> inSlow 1)
+        |> Task.andThen (\_ -> killAll ps)
+        |> Task.andThen (\_ -> awaitAll 0 ps)
+        |> Task.map mark
+
+
+killAll : List (Pid (Exit Never Int) Never) -> Task Never ()
+killAll ps =
+    case ps of
+        [] ->
+            Task.succeed ()
+
+        p :: rest ->
+            Concurrent.kill p |> Task.andThen (\_ -> killAll rest)
+
+
+scene5 : Task Never Msg
+scene5 =
+    reset
+        |> Task.andThen (\_ -> Concurrent.spawn (slow 500))
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawn (later second)
+                    |> Task.andThen
+                        (\q ->
+                            Concurrent.spawn (later start)
+                                |> Task.andThen (\r -> Concurrent.spawn (killer [ q, r ]) |> Task.map (\k -> Killing p k))
+                        )
+            )
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg m =
+    case msg of
+        Ready ch ->
+            ( { m | ch = Just ch }, out ("ready " ++ String.fromInt m.sum) )
+
+        Go n ->
+            case ( n, m.ch ) of
+                ( 1, _ ) ->
+                    ( m, Task.perform Sum (here |> Task.andThen (\_ -> spawnAll 6 work) |> Task.andThen (awaitAll 0)) )
+
+                ( 2, Just ch ) ->
+                    ( { m | count = 0, sum = 0 }, Task.perform Started (spawnAll 4 (\w -> producer ch w 50) |> Task.map (\_ -> 2)) )
+
+                ( 3, _ ) ->
+                    ( m, Task.perform Started (spawnAll 4 long |> Task.map (\_ -> 3)) )
+
+                ( 4, _ ) ->
+                    ( m, Task.perform Started (here |> Task.andThen (\_ -> spawnAll 4 forever) |> Task.map (\_ -> 4)) )
+
+                ( 5, _ ) ->
+                    ( m, Task.perform identity scene5 )
+
+                _ ->
+                    ( m, out "?" )
+
+        Sum x ->
+            ( { m | sum = x }, out ("sum " ++ String.fromInt x) )
+
+        Item x ->
+            if m.count == 199 then
+                ( { m | count = 200, sum = m.sum + x }, out ("got 200 sum " ++ String.fromInt (m.sum + x)) )
+
+            else
+                ( { m | count = m.count + 1, sum = m.sum + x }, Cmd.none )
+
+        Killing p k ->
+            ( m
+            , Cmd.batch
+                (Task.perform identity
+                    (awaitAll 0 [ k ]
+                        |> Task.andThen (\_ -> awaitAll 0 [ p ])
+                        |> Task.andThen (\seen -> late |> Task.map (\l -> Late l seen))
+                    )
+                    :: List.map (\i -> Task.perform Napped (Task.succeed i |> Task.map nap)) (List.repeat 150 2)
+                )
+            )
+
+        Napped _ ->
+            ( m, Cmd.none )
+
+        Late l seen ->
+            ( m, out ("kill late " ++ String.fromInt l ++ " seen " ++ String.fromInt seen) )
+
+        Started n ->
+            ( m, out ("started " ++ String.fromInt n) )
+
+        Key s ->
+            ( m, out ("key " ++ s) )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions m =
+    case m.ch of
+        Just ch ->
+            Sub.batch [ go Go, Concurrent.listen ch Item, Browser.Events.onKeyDown (D.map Key (D.field "key" D.string)) ]
+
+        Nothing ->
+            go Go
+
+
+main : Program Flags Model Msg
+main =
+    Browser.element
+        { init = \f -> ( { ch = Nothing, count = 0, sum = f.scale - String.length f.name }, Task.perform Ready Concurrent.channel )
+        , update = update
+        , view = \m -> div [ id "a" ] [ text (String.fromInt m.count ++ " " ++ String.fromInt m.sum) ]
+        , subscriptions = subscriptions
+        }

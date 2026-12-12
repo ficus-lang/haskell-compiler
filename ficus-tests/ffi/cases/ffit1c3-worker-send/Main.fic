@@ -1,0 +1,39 @@
+port module Main exposing (main)
+
+-- T1c-3 (review 2, RN1): a Concurrent process on a worker calls a pure extern whose shim calls fic_port_send, which belongs to the thread
+-- that runs the update: the debug check ends the program. FIC_WORKERS=2: on one thread the call is not refused (a pure extern sets no mark).
+
+import Concurrent
+import Platform
+import Process
+import Task exposing (Task)
+
+
+port inn : (Int -> msg) -> Sub msg
+
+
+extern "fx_p_send" f : Int -> Int
+
+
+extern task async "fx_a_gate" gate : Int -> Task Never Int
+
+
+type Msg
+    = Got Int
+    | In Int
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( 0
+                , Task.perform Got
+                    (Concurrent.spawn (Task.succeed 1 |> Task.map (\x -> f x))
+                        |> Task.andThen (\_ -> gate 1)
+                    )
+                )
+        , update = \msg n -> ( Debug.log "msg" (n + 1), Cmd.none )
+        , subscriptions = \_ -> inn In
+        }

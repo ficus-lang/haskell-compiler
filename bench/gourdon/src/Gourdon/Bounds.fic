@@ -1,4 +1,4 @@
-module Gourdon.Bounds exposing (Bounds, defaultAlpha, limitDiv, make)
+module Gourdon.Bounds exposing (Bounds, defaultAlpha, limitDiv, make, makeWithPages)
 
 {-| The numbers that follow from the counting limit `x` and the tuning factor alpha: the split
 points of Gourdon's formula and the sizes of the sieve.
@@ -41,7 +41,14 @@ alpha (below 40) times that, so `y * y < 2^54`. `x // y` is below `x^(2/3)`, und
 
 -}
 make : Float -> Word64 -> Bounds
-make alpha limit =
+make =
+    makeWithPages Wheel.pageBytes
+
+
+{-| `make` with the largest size of a page in bytes given: a multiple of 64.
+-}
+makeWithPages : Int -> Float -> Word64 -> Bounds
+makeWithPages largestPage alpha limit =
     let
         sqrtLimit =
             Word64.toInt (Wheel.integerSquareRoot limit)
@@ -63,7 +70,7 @@ make alpha limit =
             (maxSieveBits - remainderBy 512 maxSieveBits) // 8
 
         pageBytes =
-            min Wheel.pageBytes sieveBytes
+            min largestPage sieveBytes
 
         preCulled =
             preCullFor limit pageBytes 1 [ 7, 11, 13, 17, 19 ]

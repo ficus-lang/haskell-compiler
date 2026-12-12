@@ -1,0 +1,36 @@
+module X5Class exposing (main)
+
+-- T1c-4 review, item 6 (checks.py reads the C): which extern tasks get FIC_MT_ON_LOOP. The runtime's own (Cli, Clock, Console,
+-- FileSystem) stay on the worker; the user's synchronous ones are posted; an asynchronous one starts on the loop thread as any binding.
+
+import Cli
+import Clock
+import Console
+import FileSystem
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_add" add : Int -> Int -> Task Never Int
+extern task "t4_t_here" here : Task Never ()
+extern task "t4_t_wrong" off : Task Never Int
+
+
+w : Int -> Task Never Int
+w k =
+    Console.print ("domain " ++ String.fromInt k ++ "\n")
+        |> Task.andThen (\_ -> Console.flush)
+        |> Task.andThen (\_ -> Clock.monotonic)
+        |> Task.andThen (\_ -> FileSystem.exists "/")
+        |> Task.andThen (\_ -> Cli.getEnv "HOME")
+        |> Task.andThen (\_ -> add k 1)
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (here
+            |> Task.andThen (\_ -> Util.spawnN 3 w)
+            |> Task.andThen Util.awaitAll
+            |> Task.andThen (\l -> off |> Task.map (\o -> o :: List.sort l))
+        )

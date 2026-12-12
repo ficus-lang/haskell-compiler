@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from e1p_identity import compile_c          # noqa: E402  (a fresh copy of the project per compile)
+import identity_expect                  # noqa: E402
 
 
 def programs():
@@ -45,6 +46,8 @@ def main():
     elm, ref, home = os.path.abspath(a.elm), os.path.abspath(a.ref), os.path.abspath(a.elm_home)
     progs = programs()
     jobs = [(n, src, flags) for n, src in progs for flags in (["--rc"], [])]
+    expect = identity_expect.load()      # T1c-3: the intended differences of the branch (ficus-tests/identity-expect.txt)
+    nlisted = 0
     bad = same = it = 0
     with tempfile.TemporaryDirectory(prefix="iterb-id-", dir=os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         def one(job):
@@ -58,8 +61,10 @@ def main():
                 if uses_iter(src): it += 1; print("iter %s: %s" % (tag, "same" if new == old else "changed"))
                 elif new is None and old is None: same += 1; print("same %s (neither compiles)" % tag)
                 elif new == old: same += 1
+                elif new is not None and identity_expect.listed(n, flags[0] if flags else "--no-rc", expect):
+                    nlisted += 1; print("listed %s (%s)" % (tag, identity_expect.listed(n, flags[0] if flags else "--no-rc", expect)))
                 else: bad += 1; print("DIFF %s%s" % (tag, (": " + err[-300:]) if new is None else ""))
-    print("iterb-identity: %d compiles of %d programs: %d identical, %d differ, %d with Iter (not compared)" % (len(jobs), len(progs), same, bad, it))
+    print("iterb-identity: %d compiles of %d programs: %d identical, %d differ, %d with Iter (not compared)%s" % (len(jobs), len(progs), same, bad, it, ", %d listed" % nlisted if nlisted else ""))
     return 1 if bad else 0
 
 

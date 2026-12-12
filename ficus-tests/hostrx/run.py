@@ -18,6 +18,7 @@ RxIds (GUI-U1, native only): RxEvents' script with fic_rx_* calls on ids never i
 RxRestart (R4c, native only): fic_rx_start after fic_rx_stop in one process starts a fresh instance: RxEvents' script run twice
 (src/RxRestart.txt) gives the same log twice and the same FIC_STATS line (live 0) at both stops, budget off and FIC_WASM_YIELD_STEPS=1.
 GUI-R4f/R4g: order_cases.py (GuiLong, RxDue, GuiPorts against Elm's timed outputs under the driver's player, vplay).
+T1c-4: mt_cases.py (Concurrent on worker threads in a native .gui).
 GUI-R4e: ffi_cases.py (C FFI in a native .gui: async extern tasks, fic_rx_holds, fic_post and fic_ffi_watch, Console refused).
 Usage: run.py --elm BIN [--elm-home DIR] [-v]. (ffi_cases.py --elm BIN runs the GUI-R4e cases alone.) Prints one line per check and `hostrx: N cases, F failed`."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile
@@ -295,6 +296,12 @@ def main():
         sys.path.insert(0, HERE)
         import ffi_cases
         for ok, line in ffi_cases.run_cases(os.path.abspath(a.elm), a.elm_home, work, sh, run, clean, CAP):
+            cases += 1
+            failed += 0 if ok else 1
+            print(line)
+        # T1c-4: worker threads in a native .gui (mt_cases.py)
+        import mt_cases
+        for ok, line in mt_cases.run_cases(os.path.abspath(a.elm), a.elm_home, work, sh, CAP):
             cases += 1
             failed += 0 if ok else 1
             print(line)

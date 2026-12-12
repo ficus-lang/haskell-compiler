@@ -22,6 +22,10 @@
  *   loop hold|greedy MS   (native only, GUI-R4e: the host's main loop for at most MS ms of real time: poll the watches (fic_post's
  *               wake fd, a shim's fic_ffi_watch), fic_rx_ready on each, ticks as above; hold: no tick while fic_rx_holds() > 0, as
  *               fic_host.h asks under FIC_TIME; greedy: ticks at once. "rx: maxcall_ms" on stderr: the longest call)
+ *   dom on   (native only, T1c-4: `loop` answers every Browser.Dom call with NotFound of its request, from outside the program)
+ *   threads   (native only, T1c-4: the threads of the process beside those of the first `threads`; -1 when /proc is not there)
+ *   answer JSON   (native only, T1c-4: the host's late answer to the park that `globhold` left)
+ *   nap MS        (native only, T1c-4: real time passes outside every call)
  * `APP pack PAGE -o OUT --id ID` (native only): the driver linked as a stub libficgui.a in a native .gui build copies itself to OUT.
  * Native under FIC_TIME (R4d): a result >= 0 is the virtual delay, ticked at once as the reference's 0; "rx: delays" lists them. */
 #define _POSIX_C_SOURCE 200809L
@@ -32,6 +36,7 @@
 #include <string.h>
 #include <time.h>
 #ifndef RX_REF
+#include <dirent.h>
 #include <poll.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -94,7 +99,18 @@ static void c_listen(int target, const char *name, size_t n, int32_t token) {
 static void c_unlisten(int32_t token) { lg("unlisten %d\n", (int)token); }
 static void c_raf(int32_t token) { lg("raf %d\n", (int)token); }
 static void c_raf_cancel(int32_t token) { lg("rafcancel %d\n", (int)token); }
-static void c_call(const char *p, size_t n, int32_t token) { lg("domcall %.*s %d\n", (int)n, p, (int)token); }
+static int dom_on, dom_n;                /* T1c-4: `dom on`: the calls that `loop` answers */
+static struct { int32_t token; char req[64]; } dom_q[256];
+static void c_call(const char *p, size_t n, int32_t token) {
+  if (dom_on && dom_n < 256) {
+    size_t i = 0;
+    while (i < n && p[i] != '\t') i++;
+    dom_q[dom_n].token = token;
+    snprintf(dom_q[dom_n++].req, 64, "%.*s", i < n ? (int)(n - i - 1) : 0, p + (i < n ? i + 1 : n));
+    return;
+  }
+  lg("domcall %.*s %d\n", (int)n, p, (int)token);
+}
 static void c_nav(int op, const char *u, size_t n) { lg("nav %d %.*s\n", op, (int)n, u); }
 static void c_end(int32_t id) { lg("end %d\n", (int)id); }
 /* GUI-R4f/R4g: the virtual player (vat, vecho): outputs carry the page's clock, echo subscribers queue a send-back */
@@ -306,9 +322,32 @@ static double x_start(const char *f, size_t n, int given, const char *h) { retur
 static double x_send(int port, const char *j, size_t n) { return fic_rx_send(port, j, n, NULL, 0); }
 static double x_url(const char *h) { return fic_rx_url_change(h, strlen(h)); }
 static int x_stop(void) { return fic_rx_stop(); }
+static int threads(void) {
+  static int base = -1;
+  int n = 0;
+  struct dirent *e;
+  DIR *d = opendir("/proc/self/task");
+  if (d == NULL) return -1;
+  while ((e = readdir(d)) != NULL) n += e->d_name[0] != '.';
+  closedir(d);
+  if (base < 0) base = n;
+  return n - base;
+}
+static int slicepoll;                          /* T1c-4: `slicepoll on`: as the GUI host's main loop, the watched fds go before the next slice */
 static double settle(double r) {
   for (;;) {
-    if (r == -3) { slices++; r = fic_rx_continue(); }
+    if (r == -3) {
+      slices++;
+#ifndef RX_REF
+      if (slicepoll && fic_rx_ready(99999, 1) != -3) lg("ignored id: the answer is not -3\n");   /* T1c-4 review N2: no such watch */
+      if (slicepoll && nwatch > 0) {           /* watch 0, the wake fd: the workers' items are let in while work is queued */
+        struct pollfd w;
+        w.fd = watches[0].fd; w.events = POLLIN; w.revents = 0;
+        if (poll(&w, 1, 0) > 0) { r = fic_rx_ready(watches[0].id, w.revents); if (r != -3) continue; }
+      }
+#endif
+      r = fic_rx_continue();
+    }
     else if (r == -4) {                        /* the host's answer to dom_more: the scripted snapshot once, then nothing new */
       int32_t id = asked_id;
       parks++;
@@ -576,7 +615,12 @@ int main(int argc, char **argv) {
       vnow = t;
       fic_rx_set_now(vnow);
       continue;
-    } else if (strcmp(cmd, "hold") == 0) { hold_mode = strcmp(rest, "on") == 0; continue; }   /* GUI-R4e: fic_rx_holds() kept from now on */
+    } else if (strcmp(cmd, "answer") == 0) result("answer", CALL(fic_rx_dom_more(asked_id, rest, strlen(rest))));
+    else if (strcmp(cmd, "nap") == 0) { struct timespec t; t.tv_sec = 0; t.tv_nsec = atol(rest) * 1000000L; nanosleep(&t, NULL); continue; }
+    else if (strcmp(cmd, "threads") == 0) { lg("threads %d\n", threads()); continue; }
+    else if (strcmp(cmd, "dom") == 0) { dom_on = 1; continue; }
+    else if (strcmp(cmd, "slicepoll") == 0) { slicepoll = 1; continue; }
+    else if (strcmp(cmd, "hold") == 0) { hold_mode = strcmp(rest, "on") == 0; continue; }   /* GUI-R4e: fic_rx_holds() kept from now on */
     else if (strcmp(cmd, "loop") == 0) {       /* GUI-R4e: `loop hold|greedy MS`: the host's main loop for at most MS ms real time */
       char mode[16]; double ms, end, r = 0;
       if (sscanf(rest, "%15s %lf", mode, &ms) != 2) return 2;
@@ -586,13 +630,28 @@ int main(int argc, char **argv) {
       lg("holds %d\n", fic_rx_holds());
       for (;;) {
         struct pollfd pf[16];
-        int i, n, left = (int)(end - now_ms());
+        int i, n, wait, left = (int)(end - now_ms());
         if (left <= 0) { lg("loop: out of time\n"); break; }
         if (r >= 0 && !(hold_mode && fic_rx_holds() > 0)) r = CALL(fic_rx_tick());   /* a timer left by an earlier call */
-        if (fic_rx_holds() == 0 && nwatch <= 1 && r == -1) break;    /* only the wake fd: nothing outside the program is pending */
+        if (dom_n > 0) {                       /* T1c-4: `dom on` */
+          int32_t tok = dom_q[0].token; char req[64];
+          memcpy(req, dom_q[0].req, sizeof req);
+          memmove(dom_q, dom_q + 1, (size_t)--dom_n * sizeof dom_q[0]);
+          r = CALL(fic_rx_dom_done(tok, 0, req, strlen(req)));
+          if (r == -2) { result("dom", r); break; }
+          continue;
+        }
+        if (fic_rx_holds() == 0 && nwatch <= 1 && r == -1) {         /* only the wake fd: nothing outside the program is pending */
+          struct pollfd w;                     /* T1c-4: but a worker may have posted before it went idle */
+          if (nwatch == 0) break;
+          w.fd = watches[0].fd; w.events = POLLIN; w.revents = 0;
+          if (fic_rx_holds() == 0 && poll(&w, 1, 0) <= 0) break;
+        }
         for (i = 0; i < nwatch; i++) { pf[i].fd = watches[i].fd; pf[i].events = (short)watches[i].events; pf[i].revents = 0; }
         n = nwatch;
-        if (poll(pf, (nfds_t)n, left) <= 0) continue;
+        wait = left;                           /* as a host does: until the program's next timer, whose tick is at the top of the loop */
+        if (r >= 0 && r < left && !(hold_mode && fic_rx_holds() > 0)) wait = (int)r + 1;
+        if (poll(pf, (nfds_t)n, wait) <= 0) continue;
         for (i = 0; i < n; i++)
           if (pf[i].revents != 0) { r = CALL(fic_rx_ready(watches[i].id, pf[i].revents)); if (r == -2) { result("ready", r); break; } }
       }

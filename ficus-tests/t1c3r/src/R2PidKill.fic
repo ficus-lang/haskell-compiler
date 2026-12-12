@@ -1,0 +1,58 @@
+module R2PidKill exposing (main)
+
+-- T1c-3 review, finding M1 (b): the id of an Elm process that has ended, held once, is sent to a domain on another thread: the walk
+-- MOVES the fic_proc (count 1, plain). Each Process.kill there takes plain counts of it on the killer's thread (the bind task, the
+-- EKILL item) while the home thread gives the item's count up with a plain drop (fic_mt_do_ekill). Expected: ThreadSanitizer reports
+-- the count; without a sanitizer the count drifts (live objects at the end, or a double free).
+
+import Concurrent exposing (Exit(..), Mailbox, Pid)
+import Process
+import Task exposing (Task)
+
+
+killMany : Process.Id -> Int -> Task Never Int
+killMany id n =
+    if n == 0 then
+        Task.succeed 2
+
+    else
+        Process.kill id |> Task.andThen (\_ -> killMany id (n - 1))
+
+
+killerB : Mailbox Process.Id -> Task Never Int
+killerB box =
+    Concurrent.receive box |> Task.andThen (\id -> killMany id 200000)
+
+
+domainA : Pid (Exit Never Int) Process.Id -> Task Never Int
+domainA b =
+    Process.spawn (Task.succeed ())
+        |> Task.andThen (\id -> Process.sleep 5 |> Task.andThen (\_ -> Concurrent.send (Concurrent.address b) id))
+        |> Task.andThen (\_ -> Process.sleep 300)
+        |> Task.map (\_ -> 1)
+
+
+parent : Task Never ( Exit Never Int, Exit Never Int )
+parent =
+    Concurrent.spawnWith killerB
+        |> Task.andThen (\b -> Concurrent.spawn (domainA b) |> Task.andThen (\a -> Concurrent.await b |> Task.andThen (\eb -> Concurrent.await a |> Task.map (\ea -> ( eb, ea )))))
+
+
+type Msg
+    = Got ( Exit Never Int, Exit Never Int )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

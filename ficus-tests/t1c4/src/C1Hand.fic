@@ -1,0 +1,55 @@
+module C1Hand exposing (main)
+
+-- T1c-4 item 1: 6 processes and the app call synchronous extern tasks of C that is not thread safe, each 200 rounds (an Int call, a String
+-- call that fails with a String every fifth time, a () call). Every call ran on the loop thread (the app's) and none overlapped; each process's
+-- results are its own; the count of the calls is exact. Pure externs ran on the process's own thread.
+
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_add" add : Int -> Int -> Task Never Int
+extern task "t4_t_name" name : String -> Int -> Task String String
+extern task "t4_t_here" here : Task Never ()
+extern task "t4_t_unit" unit : Task Never ()
+extern task "t4_t_calls" calls : Task Never Int
+extern task "t4_t_wrong" wrong : Task Never Int
+extern "t4_p_home" home : Int -> Int
+
+
+round : Int -> Int -> Int -> Task Never Int
+round who k acc =
+    if k == 0 then
+        Task.succeed acc
+
+    else
+        add who k
+            |> Task.andThen
+                (\s ->
+                    name ("é" ++ String.fromInt (who * 1000 + k)) k
+                        |> Task.onError (\e -> Task.succeed ("error " ++ e))
+                        |> Task.andThen (\t -> unit |> Task.map (\_ -> modBy 1000003 (acc * 31 + s + hash t)))
+                )
+            |> Task.andThen (round who (k - 1))
+
+
+hash : String -> Int
+hash s =
+    String.foldl (\c h -> modBy 1000003 (h * 33 + Char.toCode c)) 7 s
+
+
+worker : Int -> Task Never Int
+worker who =
+    Task.succeed who
+        |> Task.map home
+        |> Task.andThen (\h -> round who 200 (h - 1))
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (here
+            |> Task.andThen (\_ -> Util.spawnN 6 worker)
+            |> Task.andThen (\ps -> round 9 200 0 |> Task.andThen (\own -> Util.awaitAll ps |> Task.map (\rs -> own :: rs)))
+            |> Task.andThen (\rs -> calls |> Task.andThen (\c -> wrong |> Task.map (\w -> c :: w :: rs)))
+        )

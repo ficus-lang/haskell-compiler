@@ -1,0 +1,34 @@
+module R3ExitBusy exposing (main)
+
+-- T1c-3 review, items 2 and 6: the program's task ends (exit code 5) after 50 ms while a domain on a worker is inside one long step
+-- (a pure loop of some seconds). The teardown joins the workers, and a worker looks at the stop flag only between turns: the exit
+-- waits for the step (for ever when the step does not end). Expected by the user: exit 5 at about 50 ms.
+
+import Cli
+import Concurrent
+import Io
+import Process
+import Task exposing (Task)
+
+
+spin : Int -> Int -> Int
+spin n acc =
+    if n == 0 then
+        acc
+
+    else
+        spin (n - 1) (modBy 1000003 (acc * 31 + n))
+
+
+busy : Task Never Int
+busy =
+    Task.succeed () |> Task.map (\_ -> spin 3000000000 1)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn busy
+            |> Task.andThen (\_ -> Process.sleep 50)
+            |> Task.map (\_ -> 5)
+        )

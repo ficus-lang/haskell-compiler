@@ -5,6 +5,8 @@ Lines "PROGRAM MODE REASON..." ('#' starts a comment). PROGRAM and MODE are shel
   a3b-identity  PROGRAM = the suite name or the .fic file name without .fic   MODE = --rc | --no-rc
   t1a           PROGRAM = dir/File.fic (effects3/..., e2review/...)          MODE = --rc | --no-rc
   dx0           PROGRAM = counter (HTML), hello (.c and its output)          MODE = html | c | run
+  iterbid, itereid  PROGRAM = dir/Name (effects2/E2Order) or a suite name        MODE = --rc | --no-rc
+  t1c2          PROGRAM = the case name (ST text) or dir/File.fic             MODE = --rc | --no-rc
 A difference that is listed is printed as "listed ..." and does not fail the step; one that is not listed does. On ficus (after
 a merge) the file is emptied: the next branch starts from no intended difference.
 
