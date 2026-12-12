@@ -1,9 +1,9 @@
 module Kernel.ByteString exposing
-    ( ByteString
+    ( ByteString, Digest, SHA1State, SHA256State, sha256, showDigest
     , empty, fromVector, toVector, fromBytes, fromLatin1, toLatin1, fromString, toString, toText, slice, textSlice
     , equal, length, null, index, indexChar
     , append, concat, replicate
-    , drop, take, splitAt, span, breakSubstring, unconsChar, sha256, breakChar, takeWhileChar, dropWhileChar
+    , drop, take, splitAt, span, breakSubstring, unconsChar, breakChar, takeWhileChar, dropWhileChar
     , foldr, countChar, filterChar, mapChar
     , isInfixOf, isPrefixOf, isSuffixOf
     , lines, unlines
@@ -405,8 +405,25 @@ newline =
     fromLatin1 "\n"
 
 
-{-| The digest in hexadecimal digits: `showDigest (sha256 bytes)`.
+{-| The package SHA: the digest is kept as its hexadecimal digits. The parameter is the kind, as in Haskell.
 -}
-sha256 : ByteString -> String
+type Digest kind
+    = Digest String
+
+
+type SHA1State
+    = SHA1State
+
+
+type SHA256State
+    = SHA256State
+
+
+sha256 : ByteString -> Digest SHA256State
 sha256 (ByteString a) =
-    bytesSha256 a.bytes a.start a.size
+    Digest (bytesSha256 a.bytes a.start a.size)
+
+
+showDigest : Digest kind -> String
+showDigest (Digest digits) =
+    digits

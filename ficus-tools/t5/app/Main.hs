@@ -3,7 +3,7 @@ module Main (main) where
 
 import Control.Monad
 import Data.Graph (SCC(..), stronglyConnComp)
-import Data.List (intercalate, isInfixOf, isPrefixOf, partition, sortOn)
+import Data.List (intercalate, isInfixOf, isPrefixOf, nub, partition, sortOn)
 import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -17,6 +17,7 @@ import T5.Embedded (embeddedModule, embeddings)
 import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
 import T5.InIO
+import T5.Lazy
 import T5.Module
 import T5.Names
 import T5.Project
@@ -218,6 +219,14 @@ runPreview table out proj mods = do
   writeFile (out </> "t5-unmapped.tsv") (unlines ("need\tmodule\tline\tdeclaration\trule\twhat" :
     [ intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", hmName m, show l, d, isRule i, isWhat i ]
     | (i, m) <- issues Unmapped rest ++ issues Pending rest, let (l, _, _, _) = isPos i, let (d, needed) = place m l ]))
+  -- T5.Lazy: what Haskell computes only when it is used
+  let compiled = [ (cx, m, es) | (m, (cx, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)) ]
+      fns = [ Fn (cxModules cx Map.! hmName m) n t ps b l | (cx, m, es) <- compiled, e <- es, TopFun n t ps b <- [emTop e], let (l, _, _, _) = emPos e ]
+      types = Map.fromList [ ((cxModules cx Map.! hmName m, n), t) | (cx, m, es) <- compiled, e <- es, TopAlias n _ t <- [emTop e] ]
+      back = Map.fromList [ (cxModules cx Map.! hmName m, m) | (cx, m, _) <- compiled ]
+      lazyRow f = let m = back Map.! fiModule f; (_, needed) = place m (fiLine f) in
+        intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", fiKind f, fiClass f, show (fiScore f), hmName m, show (fiLine f), fiFunction f, fiWhere f, fiText f ]
+  writeFile (out </> "t5-lazy.tsv") (unlines ("need\tkind\tclass\tscore\tmodule\tline\tfunction\twhat\ttext" : nub (map lazyRow (findings types fns))))
   writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
   writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
     [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))

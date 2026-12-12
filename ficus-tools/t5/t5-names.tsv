@@ -923,7 +923,10 @@ value	Text.EditDistance.EditCosts	defaultEditCosts	-	T5.EditDistance.unitCosts	-
 value	Paths_elm	version	-	Embedded.version	-
 value	GHC.Internal.Data.Version	versionBranch	-	Basics.identity	same
 value	Data.Digest.Pure.SHA	sha256	-	Kernel.ByteString.sha256	-
-value	Data.Digest.Pure.SHA	showDigest	-	Basics.identity	same
+value	Data.Digest.Pure.SHA	showDigest	-	Kernel.ByteString.showDigest	-
+type	Data.Digest.Pure.SHA	Digest	-	Kernel.ByteString.Digest	-
+type	Data.Digest.Pure.SHA	SHA1State	-	Kernel.ByteString.SHA1State	-
+type	Data.Digest.Pure.SHA	SHA256State	-	Kernel.ByteString.SHA256State	-
 #
 # --- http-client: the types that modules other than Http use; the requests have no kernel yet
 type	Network.HTTP.Client.Types	Manager	-	Kernel.Http.Manager	-

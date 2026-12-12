@@ -35,7 +35,7 @@ libraryLines :: [String]
 libraryLines = concat
   [ map ("scc " ++) graphLines, map ("toSCC " ++) componentLines, map ("array " ++) arrayLines, map ("queue " ++) queueLines, map ("read " ++) readLines
   , map ("bits " ++) bitLines, map ("char " ++) charLines, map ("distance " ++) distanceLines, map ("sha " ++) shaLines, map ("embedded " ++) embeddedLines
-  , map ("environment " ++) environmentLines, map ("single " ++) singleLines, map ("recursive " ++) recursiveLines ]
+  , map ("environment " ++) environmentLines, map ("single " ++) singleLines, map ("recursive " ++) recursiveLines, map ("delayed " ++) delayedLines ]
 
 
 -- a small generator, so that both programs have the same cases
@@ -216,3 +216,19 @@ recursiveLines =
             2 -> (\a b -> "(" ++ a ++ b ++ ")") <$> tree <*> tree
             1 -> fmap ('-' :) tree
             _ -> return "."
+
+
+-- R7: the value is needed only where the guards fall through; computed earlier it stops the program
+delayedLines :: [String]
+delayedLines =
+  [ show (orFirst (Just 20) []), show (orFirst (Just 2) [5]), show (orFirst Nothing [7]) ]
+
+
+orFirst :: Maybe Int -> [Int] -> Int
+orFirst limit xs =
+  let first = head xs * 2 + length (filter even xs)
+      rest = sum (tail xs) + maximum xs
+  in
+  case limit of
+    Just n | n > 10 -> n
+    _ -> first + rest

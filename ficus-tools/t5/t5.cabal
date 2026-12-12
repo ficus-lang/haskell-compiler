@@ -28,6 +28,7 @@ library
                       T5.Embedded
                       T5.Match
                       T5.InIO
+                      T5.Lazy
                       T5.Monads
                       T5.Numbers
                       T5.Settle

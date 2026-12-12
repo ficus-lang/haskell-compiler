@@ -77,6 +77,9 @@ sink d e = case e of
     | uses d s -> here
     | otherwise -> branches (map snd as) (\bs -> Case s (zip (map fst as) bs))
   Let ds b
+    -- only a join function needs it (the fall through of guards, R6, or a value delayed before): no path calls that twice
+    | not (uses d b), [Fun l t [PTup []] x] <- filter (uses d . wrap) ds ->
+        let (x', s) = sink d x in (Let [ case y of { Fun k _ _ _ | k == l -> Fun l t [PTup []] x'; _ -> y } | y <- ds ] b, s)
     | any (uses d . wrap) ds -> here
     | otherwise -> let (b', s) = sink d b in (mkLet ds b', s)
   -- the rest of a do block runs only when the action before it succeeds
