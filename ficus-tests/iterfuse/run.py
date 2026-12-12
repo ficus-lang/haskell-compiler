@@ -15,6 +15,9 @@ FuseNested (take, indexedMap, zip: the source's state inside a tuple is a box pe
 Must not fuse (NoFuse*: Debug.log in the function, concatMap, a growing chain, an Iter in a list or through an unknown function, an
 Iter consumed twice): the outputs only.
 
+RANGE-2: FuseStep and StepEdges (`a .. step .. b`), and StepCounts (stepcounts.py: 800 generated ranges of Int and Word64, their
+lengths against Python; gcc and clang with UBSan).
+
 usage: run.py --elm BIN --safe SAFE --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
@@ -24,7 +27,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import CAP, REPO, RT, SAN, WARN, WS, Run, elm_iter, node, output, project      # noqa: E402
 
 PROGRAMS = ["FuseChain", "FuseCapture", "FuseVector", "FuseNested", "FuseCollect", "NoFuse", "RangeEdges", "InPlaceMap", "CaptureStep",
-            "CaptureWorker"]
+            "CaptureWorker", "FuseStep", "StepEdges"]
 NORC = ["CaptureStep", "CaptureWorker"]      # ITER-fix: also --no-rc (a pattern variable that only a closure uses, Ficus.Mono.Unbox)
 ALLOCATING = ["FuseNested"]      # fused, but a nested state struct is a box per element (the value model)
 SIZE = "\nsize =\n    1000\n"
@@ -140,6 +143,23 @@ def program(a, t, env, tmp, name):
     else: t.good("%s: %d allocations at size 1000 and at 2000" % (name, counts[0]))
 
 
+def step_counts(a, t, env, tmp):
+    import stepcounts
+    source, want = stepcounts.program()
+    d = os.path.join(tmp, "StepCounts"); project(d, [])
+    open(os.path.join(d, "src", "StepCounts.fic"), "w").write(source)
+    p, _ = compile_c(a, d, "StepCounts", env, "rc.c")
+    if p.returncode: t.fail("StepCounts: compiler: %s" % (p.stdout + p.stderr)[-1500:]); return
+    for cc, flags in (("gcc", WARN), ("clang", WARN), ("gcc", WARN + SAN + ["-fno-var-tracking"])):
+        tag = "StepCounts %s%s" % (cc, " san" if flags != WARN else "")
+        r = build_run(t, d, "rc.c", cc, flags, env, tag)
+        if r is None: continue
+        bad = [(x, y) for x, y in zip(output(r).splitlines(), want.splitlines()) if x != y]
+        if r.returncode: t.fail("%s: exit %d: %s" % (tag, r.returncode, r.stderr[-600:]))
+        elif output(r) != want: t.fail("%s: %d lines differ: %s" % (tag, len(bad), bad[:4]))
+        else: t.good("%s: %d lengths" % (tag, len(want.splitlines())))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--safe", required=True); ap.add_argument("--elm-home", required=True)
@@ -156,6 +176,7 @@ def main():
             if only and name not in only: continue
             if a.golden: golden(a, t, env, tmp, name)
             else: program(a, t, env, tmp, name)
+        if not a.golden and (not only or "StepCounts" in only): step_counts(a, t, env, tmp)
     print("iterfuse: %d ok, %d failures" % (t.ok, t.bad))
     return 1 if t.bad else 0
 

@@ -28,12 +28,14 @@ RTS = ["+RTS", "-M6g", "-RTS"]
 # id -> (expected status, cause)
 INT53 = "Int / Int64 is a JavaScript number: ranges at the 64 bit limits are rounded above 2^53 and stop early"
 DERIVE = "JavaScript refuses `derive` lines (derived attached functions not implemented there)"
-# the only lines that may differ in the two INT53 programs (by their start); any other difference is DIFF-OTHER, a failure
+# the only lines that may differ in the INT53 programs (by their start); any other difference is DIFF-OTHER, a failure
 KNOWN_LINES = {"iter/Numeric": (b"Int64 at maxValue:", b"Int64 by 2 to maxValue:", b"Int64 down to minValue:"),
-               "iterfuse/RangeEdges": (b"Int top:", b"Int bottom:", b"Int whole take 3:", b"Int above maxInt take 2:")}
+               "iterfuse/RangeEdges": (b"Int top:", b"Int bottom:", b"Int whole take 3:", b"Int above maxInt take 2:"),
+               "iterfuse/StepEdges": (b"Int end ",)}
 KNOWN = {
     "iter/Numeric": ("DIFF", INT53),
     "iterfuse/RangeEdges": ("DIFF", INT53),
+    "iterfuse/StepEdges": ("DIFF", INT53),
     "iter/Selectors": ("JS-REFUSED", "`where` lines over `toIter`/`fromIter`: JavaScript does not attach these members yet"),
     "a4br/cases/own-stress": ("JS-REFUSED", DERIVE),
     "a4br/cases/ops-paths": ("JS-REFUSED", DERIVE),

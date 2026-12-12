@@ -1,0 +1,5 @@
+module ListStep exposing (x)
+
+
+x =
+    [ 1 .. 2 .. 9 ]
