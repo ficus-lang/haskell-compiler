@@ -1,10 +1,10 @@
 module T5.IO exposing
-    ( IO, Error(..), IOException, IOErrorType(..), ExitCode(..), Program, TextEncoding
+    ( IO, Error(..), IOException, IOErrorType(..), ExitCode(..), Program, TextEncoding, ThreadId
     , map, ok, andMap, chain, map2, traverse, forEach, sequence, foldl, forever, fail
     , crash, throw, throwIO, exitWith, exitSuccess, exitFailure, tryIO, tryAny, catchIO, catchAny
     , finally, onException, bracket, bracket_, bracketOnError
     , userError, isDoesNotExistError, isPermissionError, ioeGetFileName, toIOException, showIOException, showError
-    , utf8, setLocaleEncoding, hSetEncoding
+    , utf8, setLocaleEncoding, hSetEncoding, myThreadId
     , program
     )
 
@@ -372,6 +372,20 @@ setLocaleEncoding _ =
 hSetEncoding : handle -> TextEncoding -> IO ()
 hSetEncoding _ _ =
     ok ()
+
+
+
+
+-- THREADS: there is one
+
+
+type alias ThreadId =
+    Int
+
+
+myThreadId : IO ThreadId
+myThreadId =
+    ok 0
 
 
 

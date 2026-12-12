@@ -1,0 +1,85 @@
+module Kernel.IORef exposing (IORef, atomicModifyIORef, global, modifyIORef, newIORef, peek, readIORef, writeIORef)
+
+-- `IORef` (kernel, by hand; T5-rules4): a cell whose value an action replaces. C output only.
+--
+-- The cell is one of the module Lazy. What Ficus cannot say, to replace its value, is the compiler's kernel `overwrite`, which it
+-- recognises by this module's name and the constructor FicCell (compiler/src/Ficus/Mono/Cell.hs, runtime/fic_cell.h).
+--
+-- Every read and every write is a step of a Task, inside the function that runs when the step does. A cell must not be read by a value
+-- that is no action: Ficus computes top level values at the start (t5 reports those).
+
+import Lazy exposing (Lazy)
+import T5.Crash
+import T5.IO exposing (IO)
+
+
+type IORef a
+    = FicCell (Lazy a)
+
+
+{-| Only the type is used: the call becomes the kernel.
+-}
+overwrite : Lazy a -> a -> Bool
+overwrite _ _ =
+    T5.Crash.crash "Kernel.IORef.overwrite" 0 "a cell needs C output"
+
+
+{-| `unsafePerformIO (newIORef a)` at top level: one cell for the whole run, made at the start.
+-}
+global : a -> IORef a
+global value =
+    FicCell (Lazy.makeLazy (\_ -> value))
+
+
+newIORef : a -> IO (IORef a)
+newIORef value =
+    T5.IO.chain (T5.IO.ok ()) (\_ -> T5.IO.ok (global value))
+
+
+readIORef : IORef a -> IO a
+readIORef (FicCell cell) =
+    T5.IO.chain (T5.IO.ok ()) (\_ -> T5.IO.ok (Lazy.lazyValue cell))
+
+
+{-| `unsafePerformIO (readIORef c)`: what is in the cell now. Only for a cell that is written once, before this is called.
+-}
+peek : IORef a -> a
+peek (FicCell cell) =
+    Lazy.lazyValue cell
+
+
+writeIORef : IORef a -> a -> IO ()
+writeIORef (FicCell cell) value =
+    T5.IO.chain (T5.IO.ok ()) (\_ -> written (overwrite cell value) ())
+
+
+{-| `modifyIORef'`; also for `modifyIORef`, whose function runs later in Haskell, at the next read.
+-}
+modifyIORef : IORef a -> (a -> a) -> IO ()
+modifyIORef (FicCell cell) func =
+    T5.IO.chain (T5.IO.ok ()) (\_ -> written (overwrite cell (func (Lazy.lazyValue cell))) ())
+
+
+{-| Nothing else runs between the read and the write.
+-}
+atomicModifyIORef : IORef a -> (a -> ( a, b )) -> IO b
+atomicModifyIORef (FicCell cell) func =
+    T5.IO.chain (T5.IO.ok ())
+        (\_ ->
+            let
+                ( value, result ) =
+                    func (Lazy.lazyValue cell)
+            in
+            written (overwrite cell value) result
+        )
+
+
+{-| The result depends on the write, so that the compiler cannot leave it out.
+-}
+written : Bool -> a -> IO a
+written done result =
+    if done then
+        T5.IO.ok result
+
+    else
+        T5.Crash.crash "Kernel.IORef.written" 0 "not written"

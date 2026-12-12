@@ -32,6 +32,7 @@ CAUSES = [
 
 
 def cause(row):
+    if row["need"] == "later": return ("later", "kernel that refuses for now (GLSL)")
     if row["need"] != "c": return ("not for C", "other outputs (JS, HTML, WASM, GUI)" if row["need"] == "make" else "other commands (repl, reactor, publish, test ..)")
     return next((k, c) for k, c, f in CAUSES if f(row["module"], row["rule"], row["what"]))
 
@@ -44,12 +45,12 @@ def main():
     before, after = read(sys.argv[1]), read(sys.argv[2]) if len(sys.argv) > 2 else []
     n, left, mods = collections.Counter(map(cause, before)), collections.Counter(map(cause, after)), collections.defaultdict(collections.Counter)
     for r in before: mods[cause(r)][r["module"]] += 1
-    order = ["rule", "kernel", "T5-A5", "Haskell", "not for C"]
+    order = ["rule", "kernel", "T5-A5", "Haskell", "later", "not for C"]
     print("| class | cause | before | now | modules |\n|---|---|---:|---:|---|")
     for k in sorted(set(n) | set(left), key=lambda k: (order.index(k[0]), -n[k])):
         ms = [m for m, _ in mods[k].most_common()]
         print("| %s | %s | %d | %d | %s |" % (k[0], k[1], n[k], left[k], ", ".join(ms[:4]) + (" + %d" % (len(ms) - 4) if len(ms) > 4 else "")))
-    print("| | **all** | **%d** | **%d** | |" % (len(before), len(after)))
+    print("| | **all** | **%d** | **%d** | |" % (sum(r["need"] != "later" for r in before), sum(r["need"] != "later" for r in after)))
     print("| | **needed for C** | **%d** | **%d** | |" % (sum(r["need"] == "c" for r in before), sum(r["need"] == "c" for r in after)))
     left = collections.Counter(r["module"] for r in after if r["need"] == "c")
     print("\nNot complete, needed for C (%d): %s" % (len(left), ", ".join("%s %d" % x for x in left.most_common())))

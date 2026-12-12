@@ -599,6 +599,9 @@ withoutIO = \case
   App (Var (Ref "T5.IO" _ "map")) [f, a] -> (\x -> applyLam f [x]) <$> withoutIO a
   App (Var (Ref "T5.IO" _ "ok")) [x] -> Just x
   act@(App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n]) | not (setHere act) -> Just (App (Var (Ref "Kernel.Environment" (Just "Kernel.Environment") "lookup")) [n])
+  -- R24: a cell of the whole run, and a read of one by a value (T5.Cells)
+  App (Var (Ref "Kernel.IORef" _ "newIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "global")) [x])
+  App (Var (Ref "Kernel.IORef" _ "readIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "peek")) [x])
   Bind (Var (Ref "T5.IO" _ "chain")) a (PVar v) b -> (\x y -> Let [Fun v Nothing [] x] y) <$> withoutIO a <*> withoutIO b
   _ -> Nothing
 
@@ -646,6 +649,7 @@ applyName cx env n args = case resolve cx n of
         Nothing -> tabled lib
     | Just c <- Map.lookup q (prCons proj) -> convertCall cx pos types args (construct c (conRef cx q r))
     | Map.member q (cxGenerics cx) -> convertCall cx pos types args (genericCall cx pos q r types)
+    | Set.member q (prLate proj) -> pure (app (Var r) (Tup [] : args))
     | otherwise -> convertCall cx pos types args (pure . app (Var r))
   RLib r | Just w <- disordered r -> un "R17" w
          | otherwise -> library r
@@ -2639,7 +2643,7 @@ translateDecls cx = concatMap one decls
               Nothing -> do
                 (ps, e) <- equations cx Map.empty mg (nameAt n)
                 t <- fmap fst <$> sig cx
-                pure (t, ps, e)
+                pure (if Set.member q (prLate proj) then (TFun (TTup []) <$> t, PTup [] : ps, e) else (t, ps, e))
             unconsNote cx (occS (unLoc n)) (nameAt n) e
             pure [TopFun name t ps e]
           ValD _ PatBind {} -> un "R7" "top level pattern binding"

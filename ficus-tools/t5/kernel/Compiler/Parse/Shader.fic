@@ -1,0 +1,39 @@
+module Compiler.Parse.Shader exposing (shader)
+
+-- compiler/src/Parse/Shader.hs (kernel, by hand). Not the GLSL parser yet: `[glsl| ... |]` is refused with a message. The parser of
+-- language-glsl is to come after the fixed point (T5-rules4).
+
+import Compiler.AST.Source as Src
+import Compiler.Bytes.Cursor exposing (eqIndex, leAddr, plus)
+import Compiler.Parse.Primitives as P exposing (Parser)
+import Compiler.Reporting.Annotation as A
+import Compiler.Reporting.Error.Syntax as E
+
+
+shader : A.Position -> Parser E.Expr Src.Expr
+shader _ =
+    P.Parser <|
+        \_ r ->
+            if isBlock r then
+                P.cerr r.cursor_ (E.ShaderProblem notYet)
+
+            else
+                P.eerr r.cursor_ E.Start
+
+
+{-| `[glsl|`
+-}
+isBlock : P.State -> Bool
+isBlock r =
+    leAddr (plus r.pos_ 6) r.end_
+        && eqIndex r.pos_ 0 0x5B
+        && eqIndex r.pos_ 1 0x67
+        && eqIndex r.pos_ 2 0x6C
+        && eqIndex r.pos_ 3 0x73
+        && eqIndex r.pos_ 4 0x6C
+        && eqIndex r.pos_ 5 0x7C
+
+
+notYet : String
+notYet =
+    "GLSL blocks are not supported yet by this build of the compiler, which is written in Ficus. Use the Haskell build for this program."

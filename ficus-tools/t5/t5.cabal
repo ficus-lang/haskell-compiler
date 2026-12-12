@@ -22,12 +22,14 @@ library
                       T5.Types
                       T5.Survey
                       T5.Fic
+                      T5.Cells
                       T5.Print
                       T5.Names
                       T5.Exhaust
                       T5.Embedded
                       T5.Match
                       T5.InIO
+                      T5.Delay
                       T5.Lazy
                       T5.Monads
                       T5.Numbers

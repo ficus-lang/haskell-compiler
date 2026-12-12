@@ -13,10 +13,12 @@ import System.Exit
 import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
 import System.Process (readProcess)
 
+import T5.Cells (cellReaders)
 import T5.Embedded (embeddedModule, embeddings)
 import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
 import T5.InIO
+import T5.Delay
 import T5.Lazy
 import T5.Module
 import T5.Names
@@ -106,10 +108,20 @@ libModules dir = Set.fromList <$> go dir
 -- (T5-A4: Type.Store.Persistent): the preview does not count them.
 isKernel :: String -> Bool
 isKernel m = m `elem`
-  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags", "Ficus.JsonMode"
+  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode"
   , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
+
+
+-- | Kernel modules that only say that something is not supported yet. Their names are counted, apart from UNMAPPED.
+refusedForNow :: [String]
+refusedForNow = ["Parse.Shader"]
+
+
+-- | What `make` to C needs: the command itself, and the command line's own parser with the description of the command.
+roots :: [(String, String)]
+roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make")]
 
 
 -- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
@@ -203,14 +215,15 @@ runPreview table out proj mods = do
   let results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- translated (contexts table proj mods) mods ]
       mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
+      later = filter ((`elem` refusedForNow) . hmName . fst) kernel
       issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
       tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ (general (isRule i, isWhat i), 1 :: Int) | (i, _) <- xs ]))
       perModule k = sortOn (negate . snd) [ (hmName m, length [ () | i <- ouIssues o, isKind i == k ]) | (m, o) <- rest ]
       clean = [ m | (m, o) <- rest, all ((== Note) . isKind) (ouIssues o) ]
   writeFile (out </> "t5-mapped.tsv") (unlines mapped)
   let decls = [ (m, declsOf m) | m <- mods ]
-      whole = reachable isKernel decls [("Make", "run")]
-      native = reachable (\m -> isKernel m || notForC m) decls [("Make", "run")]
+      whole = Set.insert ("Main", "main") (reachable isKernel decls roots)
+      native = Set.insert ("Main", "main") (reachable (\m -> isKernel m || notForC m) decls roots)
       place m l = case declAt (declsOf m) l of
         Just d | null [ () | (a, b, _) <- instancesOf (declsOf m), l >= a, l <= b ] -> (d, ((hmName m, d) `Set.member`))
                | otherwise -> (d, \s -> any (`Set.member` s) (concat [ hs | (a, b, hs) <- instancesOf (declsOf m), l >= a, l <= b ]))
@@ -218,7 +231,8 @@ runPreview table out proj mods = do
   -- for causes.py: `c`: what Make.run needs for C output, `make`: for the other outputs, `other`: other commands
   writeFile (out </> "t5-unmapped.tsv") (unlines ("need\tmodule\tline\tdeclaration\trule\twhat" :
     [ intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", hmName m, show l, d, isRule i, isWhat i ]
-    | (i, m) <- issues Unmapped rest ++ issues Pending rest, let (l, _, _, _) = isPos i, let (d, needed) = place m l ]))
+    | (i, m) <- issues Unmapped rest ++ issues Pending rest, let (l, _, _, _) = isPos i, let (d, needed) = place m l ]
+    ++ [ intercalate "\t" [ "later", hmName m, show l, fst (place m l), isRule i, isWhat i ] | (i, m) <- issues Unmapped later, let (l, _, _, _) = isPos i ]))
   -- T5.Lazy: what Haskell computes only when it is used
   let compiled = [ (cx, m, es) | (m, (cx, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)) ]
       fns = [ Fn (cxModules cx Map.! hmName m) n t ps b l | (cx, m, es) <- compiled, e <- es, TopFun n t ps b <- [emTop e], let (l, _, _, _) = emPos e ]
@@ -227,6 +241,11 @@ runPreview table out proj mods = do
       lazyRow f = let m = back Map.! fiModule f; (_, needed) = place m (fiLine f) in
         intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", fiKind f, fiClass f, show (fiScore f), hmName m, show (fiLine f), fiFunction f, fiWhere f, fiText f ]
   writeFile (out </> "t5-lazy.tsv") (unlines ("need\tkind\tclass\tscore\tmodule\tline\tfunction\twhat\ttext" : nub (map lazyRow (findings types fns))))
+  -- T5.Cells: values that Ficus computes at the start and that may read a cell then
+  let readers = cellReaders [ (cxModules cx Map.! hmName m, n, not (null ps), b) | (cx, m, es) <- compiled, e <- es, TopFun n _ ps b <- [emTop e] ]
+  writeFile (out </> "t5-cells.tsv") (unlines ("module\tvalue\tthrough" : [ intercalate "\t" [m, n, unwords way] | (m, n, way) <- readers ]))
+  putStrLn ("top level values that read a cell: " ++ show (Set.size (prLate proj)) ++ " made functions of () (" ++ unwords [ m ++ "." ++ n | (m, n) <- Set.toList (prLate proj) ] ++ "); " ++ show (length readers) ++ " others may")
+  putStrLn ("refused for now, not UNMAPPED: " ++ intercalate ", " [ hmName m ++ " " ++ show (length (issues Unmapped [(m, o)])) | (m, o) <- later ])
   writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
   writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
     [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))

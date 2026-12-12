@@ -940,3 +940,16 @@ value	Network.HTTP.Client.Types	responseStatus	-	Kernel.Http.responseStatus	-
 value	Network.HTTP.Client.Types	responseHeaders	-	Kernel.Http.responseHeaders	-
 value	Network.HTTP.Types.Header	hLocation	-	Kernel.Http.hLocation	-
 value	Network.HTTP.Types.Status	statusCode	-	Kernel.Http.statusCode	-
+#
+# --- R24: cells (Kernel.IORef); one thread, so there is one thread id
+type	GHC.Internal.IORef	IORef	-	Kernel.IORef.IORef	-
+value	GHC.Internal.IORef	newIORef	-	Kernel.IORef.newIORef	-
+value	GHC.Internal.IORef	readIORef	-	Kernel.IORef.readIORef	-
+value	GHC.Internal.IORef	writeIORef	-	Kernel.IORef.writeIORef	-
+value	GHC.Internal.Data.IORef	modifyIORef	-	Kernel.IORef.modifyIORef	-
+value	GHC.Internal.Data.IORef	modifyIORef'	-	Kernel.IORef.modifyIORef	-
+value	GHC.Internal.IORef	atomicModifyIORef'	-	Kernel.IORef.atomicModifyIORef	-
+value	GHC.Internal.Data.IORef	atomicModifyIORef	-	Kernel.IORef.atomicModifyIORef	-
+value	GHC.Internal.Data.IORef	atomicWriteIORef	-	Kernel.IORef.writeIORef	-
+type	GHC.Internal.Conc.Sync	ThreadId	-	T5.IO.ThreadId	-
+value	GHC.Internal.Conc.Sync	myThreadId	-	T5.IO.myThreadId	-
