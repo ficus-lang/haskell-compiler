@@ -219,13 +219,14 @@ isBuiltin n = \case { Var (Ref m _ s) -> m `elem` ["Basics", "Maybe", "Result"] 
 
 siblings :: Cx -> Siblings
 siblings cx r
-  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO", "Kernel.Doc", "Kernel.Ansi", "T5.Graph", "T5.Seq"] = Map.lookup (refName r) builtins
+  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO", "Kernel.Doc", "Kernel.Ansi", "T5.Graph", "T5.Seq", "Kernel.Http"] = Map.lookup (refName r) builtins
   | otherwise = Map.lookup (refHome r, refName r) project
   where
     b m ns = [ (n, [ (Ref m Nothing k, a) | (k, a) <- ns ]) | (n, _) <- ns ]
     builtins = Map.fromList (b "Basics" [("True", 0), ("False", 0)] ++ b "Basics" [("LT", 0), ("EQ", 0), ("GT", 0)]
       ++ b "Maybe" [("Just", 1), ("Nothing", 0)] ++ b "Result" [("Ok", 1), ("Err", 1)] ++ b "T5.IO" [("ExitSuccess", 0), ("ExitFailure", 1)]
       ++ b "T5.Graph" [("AcyclicSCC", 1), ("CyclicSCC", 1)] ++ b "T5.Graph" [("Node", 2)] ++ b "T5.Seq" [("EmptyL", 0), ("First", 2)]
+      ++ b "Kernel.Http" [("Status", 2)] ++ b "Kernel.Http" [("StatusCodeException", 2), ("TooManyRedirects", 1), ("OtherException", 1)]
       ++ b "Kernel.Doc" [("SFail", 0), ("SEmpty", 0), ("SChar", 2), ("SText", 3), ("SLine", 2), ("SSGR", 2)]
       ++ concatMap (b "Kernel.Ansi")
           [ [ ("Reset", 0), ("SetConsoleIntensity", 1), ("SetItalicized", 1), ("SetUnderlining", 1), ("SetBlinkSpeed", 1), ("SetVisible", 1)
@@ -842,6 +843,7 @@ applyName cx env n args = case resolve cx n of
             -- a literal has the type of its place
             v : more -> app (applied fs v) more
           _ -> noNumber (s ++ ": " ++ shortTy proj a ++ " to " ++ shortTy proj res) (if isJust (numType proj a) then res else a)
+      | s == "show", [a] <- as, shortTy proj a == "HttpExceptionContent" = Just (pure (app (Var (Ref "Kernel.Http" (Just "Kernel.Http") "showException")) args))
       | s `elem` ["show"], [a] <- as = Just $ case maybe (showAt proj (showProject proj (refIn cx)) False a) Just (showException proj a) of
           Just f -> pure (app f args)
           Nothing -> un "R16" ("show at " ++ shortTy proj a)

@@ -924,3 +924,16 @@ value	Paths_elm	version	-	Embedded.version	-
 value	GHC.Internal.Data.Version	versionBranch	-	Basics.identity	same
 value	Data.Digest.Pure.SHA	sha256	-	Kernel.ByteString.sha256	-
 value	Data.Digest.Pure.SHA	showDigest	-	Basics.identity	same
+#
+# --- http-client: the types that modules other than Http use; the requests have no kernel yet
+type	Network.HTTP.Client.Types	Manager	-	Kernel.Http.Manager	-
+type	Network.HTTP.Client.Types	Response	-	Kernel.Http.Response	-
+type	Network.HTTP.Client.Types	HttpExceptionContent	-	Kernel.Http.HttpExceptionContent	-
+con	Network.HTTP.Client.Types	StatusCodeException	-	Kernel.Http.StatusCodeException	-
+con	Network.HTTP.Client.Types	TooManyRedirects	-	Kernel.Http.TooManyRedirects	-
+type	Network.HTTP.Types.Status	Status	-	Kernel.Http.Status	-
+con	Network.HTTP.Types.Status	Status	-	Kernel.Http.Status	-
+value	Network.HTTP.Client.Types	responseStatus	-	Kernel.Http.responseStatus	-
+value	Network.HTTP.Client.Types	responseHeaders	-	Kernel.Http.responseHeaders	-
+value	Network.HTTP.Types.Header	hLocation	-	Kernel.Http.hLocation	-
+value	Network.HTTP.Types.Status	statusCode	-	Kernel.Http.statusCode	-

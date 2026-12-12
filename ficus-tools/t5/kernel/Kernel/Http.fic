@@ -1,0 +1,59 @@
+module Kernel.Http exposing (HttpExceptionContent(..), Manager, Response, Status(..), hLocation, responseHeaders, responseStatus, showException, statusCode)
+
+-- The types of http-client that modules other than Http use (kernel, by hand), so that those modules are complete. There are no
+-- requests yet: they belong to a kernel for the module Http, which `make` needs only when a package is not in the cache.
+
+import Kernel.ByteString exposing (ByteString)
+
+
+type Manager
+    = Manager
+
+
+type Status
+    = Status Int ByteString
+
+
+type Response body
+    = Response Status (List ( String, ByteString )) body
+
+
+type HttpExceptionContent
+    = StatusCodeException (Response ()) ByteString
+    | TooManyRedirects (List (Response ByteString))
+    | OtherException String
+
+
+responseStatus : Response body -> Status
+responseStatus (Response status _ _) =
+    status
+
+
+statusCode : Status -> Int
+statusCode (Status code _) =
+    code
+
+
+{-| The names in small letters.
+-}
+responseHeaders : Response body -> List ( String, ByteString )
+responseHeaders (Response _ headers _) =
+    headers
+
+
+hLocation : String
+hLocation =
+    "location"
+
+
+showException : HttpExceptionContent -> String
+showException content =
+    case content of
+        StatusCodeException (Response (Status code _) _ _) _ ->
+            "StatusCodeException " ++ String.fromInt code
+
+        TooManyRedirects _ ->
+            "TooManyRedirects"
+
+        OtherException text ->
+            text
