@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall -fno-warn-unused-do-bind #-}
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, OverloadedStrings #-}
+{-# LANGUAGE BangPatterns, OverloadedStrings #-}
 -- Ficus (ATTACH, stage A2): the `where` block after a signature.
 --
 --     sum : List a -> a
@@ -110,7 +110,7 @@ constraint =
                 return (A.at localStart localEnd name)
           ]
           (A.at memberStart memberEnd member)
-      word1 0x3A#Word8 {-:-} E.DeclDefConstraint
+      word1 0x3A {-:-} E.DeclDefConstraint
       Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefConstraint
       (tipe, end) <- specialize E.DeclDefType Type.expression
       return (Constraint (regionOf start local) var member local tipe, end)

@@ -24,7 +24,11 @@ library
                       T5.Names
                       T5.Exhaust
                       T5.Match
+                      T5.InIO
                       T5.Monads
+                      T5.Numbers
+                      T5.Settle
+                      T5.Shows
                       T5.Sink
                       T5.Translate
                       T5.Module

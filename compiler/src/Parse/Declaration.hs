@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall -fno-warn-unused-do-bind #-}
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, OverloadedStrings #-}
+{-# LANGUAGE BangPatterns, OverloadedStrings #-}
 module Parse.Declaration
   ( Decl(..)
   , declaration
@@ -9,10 +9,8 @@ module Parse.Declaration
   where
 
 
-import GHC.Exts (isTrue#)
-import GHC.Prim
-import GHC.Word (Word8(..))
 
+import GHC.Word (Word8)
 import qualified AST.Source as Src
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
@@ -100,7 +98,7 @@ valueDeclWith checkLine maybeDocs start =
         do  Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefIndentEquals
             oneOf E.DeclDefEquals
               [
-                do  word1 0x3A#Word8 {-:-} E.DeclDefEquals
+                do  word1 0x3A {-:-} E.DeclDefEquals
                     Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefIndentType
                     (tipe0, typeEnd) <- specialize E.DeclDefType Type.expression
                     -- Ficus (ATTACH A2): a `where` block of constraints makes hidden leading parameters
@@ -146,7 +144,7 @@ chompDefArgsAndBody maybeDocs start name tipe revArgs =
     [ do  arg <- specialize E.DeclDefArg Pattern.term
           Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefIndentEquals
           chompDefArgsAndBody maybeDocs start name tipe (arg : revArgs)
-    , do  word1 0x3D#Word8 {-=-} E.DeclDefEquals
+    , do  word1 0x3D {-=-} E.DeclDefEquals
           Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefIndentBody
           (body, end) <- specialize E.DeclDefBody Expr.expression
           let value = Src.Value name (reverse revArgs) body tipe
@@ -232,7 +230,7 @@ chompAliasNameToEqualsHelp name args =
     [ do  arg <- addLocation (Var.lower T.varFromAddr E.AliasEquals)
           Space.chompAndCheckIndent E.AliasSpace E.AliasIndentEquals
           chompAliasNameToEqualsHelp name (arg:args)
-    , do  word1 0x3D#Word8 {-=-} E.AliasEquals
+    , do  word1 0x3D {-=-} E.AliasEquals
           Space.chompAndCheckIndent E.AliasSpace E.AliasIndentBody
           return ( name, reverse args )
     ]
@@ -255,7 +253,7 @@ chompCustomNameToEqualsHelp name args =
     [ do  arg <- addLocation (Var.lower T.varFromAddr E.CT_Equals)
           Space.chompAndCheckIndent E.CT_Space E.CT_IndentEquals
           chompCustomNameToEqualsHelp name (arg:args)
-    , do  word1 0x3D#Word8 {-=-} E.CT_Equals
+    , do  word1 0x3D {-=-} E.CT_Equals
           Space.chompAndCheckIndent E.CT_Space E.CT_IndentAfterEquals
           return ( name, reverse args )
     ]
@@ -265,7 +263,7 @@ chompVariants :: [(A.Located N.Name, [Src.Type])] -> A.Position -> Space.Parser 
 chompVariants variants end =
   oneOfWithFallback
     [ do  Space.checkIndent end E.CT_IndentBar
-          word1 0x7C#Word8 {-|-} E.CT_Bar
+          word1 0x7C {-|-} E.CT_Bar
           Space.chompAndCheckIndent E.CT_Space E.CT_IndentAfterBar
           (variant, newEnd) <- Type.variant
           chompVariants (variant:variants) newEnd
@@ -284,7 +282,7 @@ portDecl maybeDocs =
     do  Space.chompAndCheckIndent E.PortSpace E.PortIndentName
         name <- addLocation (Var.lower N.fromAddr E.PortName)
         Space.chompAndCheckIndent E.PortSpace E.PortIndentColon
-        word1 0x3A#Word8 {-:-} E.PortColon
+        word1 0x3A {-:-} E.PortColon
         Space.chompAndCheckIndent E.PortSpace E.PortIndentType
         (tipe, end) <- specialize E.PortType Type.expression
         return
@@ -317,11 +315,11 @@ infix_ =
       Space.chompAndCheckIndent _err err
       prec <- precedence err
       Space.chompAndCheckIndent _err err
-      word1 0x28#Word8 {-(-} err
+      word1 0x28 {-(-} err
       op <- Symbol.operator err _err
-      word1 0x29#Word8 {-)-} err
+      word1 0x29 {-)-} err
       Space.chompAndCheckIndent _err err
-      word1 0x3D#Word8 {-=-} err
+      word1 0x3D {-=-} err
       Space.chompAndCheckIndent _err err
       name <- Var.lower N.fromAddr err
       end <- getPosition
@@ -337,17 +335,17 @@ precedence toExpectation =
       P.eerr cur toExpectation
 
     else
-      let !word = indexWord8OffAddr# pos 0# in
+      let !word = P.byteAt pos 0 in
       if isDecDigit word then
         P.cok
-          (Op.Precedence (fromIntegral (W8# word - 0x30 {-0-})))
-          (P.State (plusAddr# pos 1#) end indent (P.slide cur 1#Word64))
+          (Op.Precedence (fromIntegral (word - 0x30 {-0-})))
+          (P.State (P.plus pos 1) end indent (P.slide cur 1))
 
       else
         P.eerr cur toExpectation
 
 
 {-# INLINE isDecDigit #-}
-isDecDigit :: Word8# -> Bool
+isDecDigit :: Word8 -> Bool
 isDecDigit word =
-  isTrue# (leWord8# 0x30#Word8 word) && isTrue# (leWord8# word 0x39#Word8)
+  0x30 <= word && word <= 0x39

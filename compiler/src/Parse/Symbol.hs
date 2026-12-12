@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, BinaryLiterals, ExtendedLiterals, MagicHash #-}
+{-# LANGUAGE BangPatterns, BinaryLiterals #-}
 module Parse.Symbol
   ( BadOperator(..)
   , operator
@@ -10,8 +10,8 @@ module Parse.Symbol
 
 import qualified Data.Char as Char
 import qualified Data.IntSet as IntSet
-import GHC.Exts (isTrue#)
-import GHC.Prim
+import Data.Bits ((.&.), unsafeShiftL)
+import GHC.Word (Word8, Word64)
 
 import qualified AST.Prim.Operator as Op
 import Parse.Primitives (Parser, Cursor, ltAddr, eqIndex, slide)
@@ -36,30 +36,30 @@ operator toExpectation toError =
     if ltAddr pos end
     then
       let
-        !w = indexWord8OffAddr# pos 0#
+        !w = P.byteAt pos 0
       in
       if isSymbol w
       then
         let
-          !newPos = chompOps (plusAddr# pos 1#) end
+          !newPos = chompOps (P.plus pos 1) end
         in
-        case minusAddr# newPos pos of
-          1# ->
+        case P.minus newPos pos of
+          1 ->
             case w of
-              0x2E#Word8 {-.-} -> P.eerr cur (toError BadDot)
-              0x7C#Word8 {-|-} -> P.cerr cur (toError BadPipe)
-              0x3D#Word8 {-=-} -> P.cerr cur (toError BadEquals)
-              0x3A#Word8 {-:-} -> P.cerr cur (toError BadHasType)
+              0x2E {-.-} -> P.eerr cur (toError BadDot)
+              0x7C {-|-} -> P.cerr cur (toError BadPipe)
+              0x3D {-=-} -> P.cerr cur (toError BadEquals)
+              0x3A {-:-} -> P.cerr cur (toError BadHasType)
               _ ->
-                do  let !newState = P.State newPos end indent (slide cur 1#Word64)
+                do  let !newState = P.State newPos end indent (slide cur 1)
                     op <- Op.fromAddr pos newPos
                     P.cok op newState
 
-          2#
-            | isTrue# (eqWord8# w 0x2D#Word8) {---} && eqIndex pos 1# 0x3E#Word8 {->-} -> P.cerr cur (toError BadArrow)
+          2
+            | w == 0x2D {---} && eqIndex pos 1 0x3E {->-} -> P.cerr cur (toError BadArrow)
 
           width ->
-            do  let !newState = P.State newPos end indent (slide cur (wordToWord64# (int2Word# width)))
+            do  let !newState = P.State newPos end indent (slide cur (fromIntegral width))
                 op <- Op.fromAddr pos newPos
                 P.cok op newState
       else
@@ -68,27 +68,27 @@ operator toExpectation toError =
       P.eerr cur toExpectation
 
 
-chompOps :: Addr# -> Addr# -> Addr#
+chompOps :: P.Pos -> P.Pos -> P.Pos
 chompOps pos end =
-  if ltAddr pos end && isSymbol (indexWord8OffAddr# pos 0#)
-  then chompOps (plusAddr# pos 1#) end
+  if ltAddr pos end && isSymbol (P.byteAt pos 0)
+  then chompOps (P.plus pos 1) end
   else pos
 
 
 
 -- IS SYMBOL
 --
--- PERF is it faster to encode as an Addr# and skip the branching?
+-- PERF is it faster to encode as an address and skip the branching?
 
 
 {-# INLINE isSymbol #-}
-isSymbol :: Word8# -> Bool
+isSymbol :: Word8 -> Bool
 isSymbol w
-  | isTrue# (i <#  64#) = isTrue# (neWord64# 0#Word64 (and64# (uncheckedShiftL64# 1#Word64 (i       )) 0b1111010000000000111011000110001000000000000000000000000000000000#Word64))
-  | isTrue# (i <# 128#) = isTrue# (neWord64# 0#Word64 (and64# (uncheckedShiftL64# 1#Word64 (i -# 64#)) 0b0001000000000000000000000000000001000000000000000000000000000000#Word64))
-  | otherwise           = False
+  | i <  64   = 0 /= (unsafeShiftL (1 :: Word64) i         .&. 0b1111010000000000111011000110001000000000000000000000000000000000)
+  | i < 128   = 0 /= (unsafeShiftL (1 :: Word64) (i - 64)  .&. 0b0001000000000000000000000000000001000000000000000000000000000000)
+  | otherwise = False
   where
-    !i = word2Int# (word8ToWord# w)
+    !i = fromIntegral w :: Int
 
 
 {-# NOINLINE binopCharSet #-}

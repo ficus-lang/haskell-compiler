@@ -27,6 +27,7 @@ module Ficus.Mono.WebMisc
 import qualified Data.List as List
 
 import Ficus.Mono.Embed (embedFiles)
+import Data.List.Utils (breakOn)
 
 
 -- | (callee id, arity, ownership signature) of the kernels
@@ -79,15 +80,9 @@ replaceOnce :: String -> String -> String -> Either String String
 replaceOnce old new text =
   case breakOn old text of
     Just (before, after)
-      | breakOn old (drop (length old) after) == Nothing -> Right (before ++ new ++ drop (length old) after)
+      | breakOn old after == Nothing -> Right (before ++ new ++ after)
       | otherwise -> Left ("WebMisc.patchSched: the runtime text has the anchor more than once (" ++ takeWhile (/= '\n') old ++ ")")
     Nothing -> Left ("WebMisc.patchSched: the runtime text has changed (" ++ takeWhile (/= '\n') old ++ ")")
-  where
-    breakOn pat s = go [] s
-      where
-        go acc rest
-          | pat `List.isPrefixOf` rest = Just (reverse acc, rest)
-          | otherwise = case rest of { c : cs -> go (c : acc) cs; [] -> Nothing }
 
 
 bodyUsesZone :: String -> Bool

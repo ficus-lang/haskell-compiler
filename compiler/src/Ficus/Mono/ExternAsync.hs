@@ -43,6 +43,7 @@ import Ficus.Mono.CRuntime (ffiAsyncRuntime, ffiAsyncRuntimeMt)
 import Ficus.Mono.Extern (FfiType(..), argC, protoMarker, scalarC)
 import Ficus.Mono.ExternTask (TaskSig(..), argFrom, isRef, outC, outInit, outWord, slotC, slotMk)
 import qualified Ficus.Mono.Sized as Sized
+import Data.List.Utils (breakOn)
 
 
 -- | the symbol of the kernel id is an asynchronous one (`?sym`, AST.ExternTask.asyncMark)
@@ -205,15 +206,9 @@ patchSched text =
 
 replaceOnce :: String -> String -> String -> Either String String
 replaceOnce old new text =
-  case breakOn text of
-    Just (a, b) | Nothing <- breakOn b -> Right (a ++ new ++ b)
+  case breakOn old text of
+    Just (a, b) | Nothing <- breakOn old b -> Right (a ++ new ++ b)
     _ -> Left ("internal: ExternAsync.patchSched: the scheduler text has not exactly one `" ++ takeWhile (/= '\n') (dropWhile (== ' ') old) ++ "`")
-  where
-    breakOn s = go "" s
-      where
-        go acc r
-          | old `List.isPrefixOf` r = Just (reverse acc, drop (length old) r)
-          | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }
 
 
 -- | before runtime/fic_ffi_task.h: its re-entrancy check is renamed, so that the one the checked host entries call (runtime/

@@ -1,0 +1,166 @@
+module Compiler.Data.Utf8 exposing
+    ( Utf8(..)
+    , isEmpty, empty, size, contains, startsWith, startsWithChar, endsWithWord8, split, join
+    , toChars, toBuilder, toEscapedBuilder
+    , ascii, fromAddr, fromSnippet, fromChars, fromString, toString
+    , encode8, decode8, encode16, decode16, encode32, decode32
+    )
+
+-- compiler/src/Data/Utf8.hs (kernel, by hand): text with a mark that says what it is. The same bytes as Compiler.String, with
+-- the other order: the bytes first, then the length. The primitives on MutableByteArray# at the end of the Haskell module
+-- (`MBA`, ...) are left out; Compiler.Elm.String and Compiler.Json.String, which use them, build their text from pieces.
+
+import Compiler.Bytes.Cursor exposing (Pos)
+import Compiler.Bytes.Decode as D
+import Compiler.Bytes.Encode as E
+import Compiler.Parse.Primitives exposing (Snippet)
+import Compiler.String as S
+import Kernel.Builder exposing (Builder)
+import T5.IO
+import Word8 exposing (Word8)
+
+
+type Utf8 tipe
+    = Utf8 String
+    where
+        compare : Utf8 tipe -> Utf8 tipe -> Order
+        compare (Utf8 a) (Utf8 b) =
+            S.compareLexical (S.String a) (S.String b)
+
+
+empty : Utf8 t
+empty =
+    Utf8 ""
+
+
+isEmpty : Utf8 t -> Bool
+isEmpty (Utf8 s) =
+    s == ""
+
+
+size : Utf8 t -> Int
+size utf8 =
+    S.size (toString utf8)
+
+
+
+-- LOOKING INSIDE
+
+
+contains : Word8 -> Utf8 t -> Bool
+contains byte utf8 =
+    S.contains byte (toString utf8)
+
+
+startsWith : Utf8 t -> Utf8 t -> Bool
+startsWith (Utf8 prefix) (Utf8 s) =
+    String.startsWith prefix s
+
+
+startsWithChar : (Char -> Bool) -> Utf8 t -> Bool
+startsWithChar isGood (Utf8 s) =
+    String.any isGood (String.left 1 s)
+
+
+{-| The byte is ASCII: it is compared with the last character.
+-}
+endsWithWord8 : Word8 -> Utf8 t -> Bool
+endsWithWord8 byte (Utf8 s) =
+    String.endsWith (String.fromChar (Char.fromCode (Word8.toInt byte))) s
+
+
+split : Word8 -> Utf8 t -> List (Utf8 t)
+split divider utf8 =
+    List.map fromString (S.split divider (toString utf8))
+
+
+join : Word8 -> List (Utf8 t) -> Utf8 t
+join sep strings =
+    Utf8 (String.join (String.fromChar (Char.fromCode (Word8.toInt sep))) (List.map toChars strings))
+
+
+
+-- TO
+
+
+toChars : Utf8 t -> String
+toChars (Utf8 s) =
+    s
+
+
+toBuilder : Utf8 t -> Builder
+toBuilder (Utf8 s) =
+    Kernel.Builder.stringUtf8 s
+
+
+toEscapedBuilder : Word8 -> Word8 -> Utf8 t -> Builder
+toEscapedBuilder before after utf8 =
+    S.toEscapedBuilder before after (toString utf8)
+
+
+toString : Utf8 t -> S.String
+toString (Utf8 s) =
+    S.fromChars s
+
+
+
+-- FROM
+
+
+ascii : String -> Utf8 t
+ascii s =
+    Utf8 s
+
+
+fromAddr : Pos -> Pos -> T5.IO.IO (Utf8 t)
+fromAddr pos end =
+    T5.IO.map fromString (S.fromAddr pos end)
+
+
+fromSnippet : Snippet -> T5.IO.IO (Utf8 t)
+fromSnippet snippet =
+    fromAddr snippet.s_pos_ snippet.s_end_
+
+
+fromChars : String -> Utf8 t
+fromChars chars =
+    Utf8 chars
+
+
+fromString : S.String -> Utf8 t
+fromString string =
+    Utf8 (S.toChars string)
+
+
+
+-- BINARY ENCODING
+
+
+encode8 : Utf8 t -> Builder
+encode8 utf8 =
+    E.string8 (toString utf8)
+
+
+encode16 : Utf8 t -> Builder
+encode16 utf8 =
+    E.string16 (toString utf8)
+
+
+encode32 : Utf8 t -> Builder
+encode32 utf8 =
+    E.string32 (toString utf8)
+
+
+decode8 : D.Decoder (Utf8 t)
+decode8 =
+    D.map fromString D.string8
+
+
+decode16 : D.Decoder (Utf8 t)
+decode16 =
+    D.map fromString D.string16
+
+
+decode32 : D.Decoder (Utf8 t)
+decode32 =
+    D.map fromString D.string32

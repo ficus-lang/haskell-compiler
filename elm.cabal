@@ -215,7 +215,6 @@ executable ficus
         AST.Prim.TypeName
         AST.ListSugar
         AST.Prim.TypeVar
-        AST.Prim.Variable
         AST.Utils.Row
         AST.Utils.Shader
         AST.Utils.Type
@@ -472,7 +471,10 @@ executable ficus
         Array
         Buffer
         Bytes
+        Bytes.Chomp
+        Bytes.Cursor
         Bytes.Decode
+        Bytes.Keywords
         Bytes.Encode
         Crash
         Graph

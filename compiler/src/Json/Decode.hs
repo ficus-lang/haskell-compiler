@@ -1,7 +1,5 @@
 {-# OPTIONS_GHC -Wall -fno-warn-unused-do-bind -fno-warn-name-shadowing #-}
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, OverloadedStrings,
-QuasiQuotes, TemplateHaskell, UnboxedTuples
-#-}
+{-# LANGUAGE BangPatterns, OverloadedStrings, QuasiQuotes, TemplateHaskell, UnboxedTuples #-}
 module Json.Decode
   ( fromByteString
   , Decoder
@@ -36,10 +34,7 @@ module Json.Decode
 import qualified Data.ByteString.Internal as BS
 import qualified Data.Map as Map
 import qualified Data.NonEmptyList as NE
-import GHC.Exts (Int(..), isTrue#)
-import GHC.ForeignPtr (ForeignPtr(..))
-import GHC.Prim
-import GHC.Word (Word8(..))
+import GHC.Word (Word8)
 
 import qualified Crash
 
@@ -328,12 +323,12 @@ pairsHelp keyDecoder@(KeyDecoder keyParser toBadEnd) valueDecoder@(Decoder kA) k
 
                     Left prob ->
                       let !(P.Snippet fpc pos end _) = snippet in
-                      return (Left (Field (BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos))) prob))
+                      return (Left (Field (P.sliceBytes fpc pos end) prob))
 
 
 snippetToRegion :: P.Snippet -> A.Region
 snippetToRegion (P.Snippet _ pos end cur) =
-  A.Region cur (slide cur (wordToWord64# (int2Word# (minusAddr# end pos))))
+  A.Region cur (slide cur (fromIntegral (P.minus end pos)))
 
 
 
@@ -385,7 +380,7 @@ keys =
   Decoder $ \(A.At region ast) ->
     case ast of
       Object kvs ->
-        return (Right [ BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos)) | (P.Snippet fpc pos end _, _) <- kvs ])
+        return (Right [ P.sliceBytes fpc pos end | (P.Snippet fpc pos end _, _) <- kvs ])
 
       _ ->
         return (Left (Expecting region TObject))
@@ -398,7 +393,7 @@ findField key pairs =
       Nothing
 
     (P.Snippet fpc pos end _, value) : remainingPairs ->
-      if key == BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos))
+      if key == P.sliceBytes fpc pos end
       then Just value
       else findField key remainingPairs
 
@@ -567,13 +562,13 @@ pNull  = [TH.keyword|null|]
 
 pObject :: Parser AST_
 pObject =
-  do  P.word1 0x7B#Word8 {- { -} Start
+  do  P.word1 0x7B {- { -} Start
       spaces
       P.oneOf ObjectField
         [ do  entry <- pField
               spaces
               pObjectHelp [entry]
-        , do  P.word1 0x7D#Word8 {-}-} ObjectEnd
+        , do  P.word1 0x7D {-}-} ObjectEnd
               return (Object [])
         ]
 
@@ -582,13 +577,13 @@ pObjectHelp :: [(P.Snippet, AST)] -> Parser AST_
 pObjectHelp revEntries =
   P.oneOf ObjectEnd
     [
-      do  P.word1 0x2C#Word8 {-,-} ObjectEnd
+      do  P.word1 0x2C {-,-} ObjectEnd
           spaces
           entry <- pField
           spaces
           pObjectHelp (entry:revEntries)
     ,
-      do  P.word1 0x7D#Word8 {-}-} ObjectEnd
+      do  P.word1 0x7D {-}-} ObjectEnd
           return (Object (reverse revEntries))
     ]
 
@@ -597,7 +592,7 @@ pField :: Parser (P.Snippet, AST)
 pField =
   do  key <- pString ObjectField
       spaces
-      P.word1 0x3A#Word8 {-:-} ObjectColon
+      P.word1 0x3A {-:-} ObjectColon
       spaces
       value <- pValue
       return (key, value)
@@ -609,13 +604,13 @@ pField =
 
 pArray :: Parser AST_
 pArray =
-  do  P.word1 0x5B#Word8 {-[-} Start
+  do  P.word1 0x5B {-[-} Start
       spaces
       P.oneOf Start
         [ do  entry <- pValue
               spaces
               pArrayHelp 1 [entry]
-        , do  P.word1 0x5D#Word8 {-]-} ArrayEnd
+        , do  P.word1 0x5D {-]-} ArrayEnd
               return (Array [])
         ]
 
@@ -624,13 +619,13 @@ pArrayHelp :: Int -> [AST] -> Parser AST_
 pArrayHelp !len revEntries =
   P.oneOf ArrayEnd
     [
-      do  P.word1 0x2C#Word8 {-,-} ArrayEnd
+      do  P.word1 0x2C {-,-} ArrayEnd
           spaces
           entry <- pValue
           spaces
           pArrayHelp (len + 1) (entry:revEntries)
     ,
-      do  P.word1 0x5D#Word8 {-]-} ArrayEnd
+      do  P.word1 0x5D {-]-} ArrayEnd
           return (Array (reverse revEntries))
     ]
 
@@ -642,11 +637,11 @@ pArrayHelp !len revEntries =
 pString :: (Cursor -> ParseError) -> Parser P.Snippet
 pString start =
   P.Parser $ \fpc (P.State pos end indent cur) ->
-    if P.ltAddr pos end && P.eqIndex pos 0# 0x22#Word8 {-"-} then
+    if P.ltAddr pos end && P.eqIndex pos 0 0x22 {-"-} then
 
       let
-        !pos1 = plusAddr# pos 1#
-        !cur1 = slide cur 1#Word64
+        !pos1 = P.plus pos 1
+        !cur1 = slide cur 1
 
         !(# status, newPos, newCur #) =
           pStringHelp pos1 end cur1
@@ -654,7 +649,7 @@ pString start =
       case status of
         GoodString ->
           let
-            !snp = P.Snippet fpc pos1 (plusAddr# newPos (-1#)) cur1
+            !snp = P.Snippet fpc pos1 (P.plus newPos (-1)) cur1
             !newState = P.State newPos end indent newCur
           in
           P.cok snp newState
@@ -671,42 +666,42 @@ data StringStatus
   | BadString StringProblem
 
 
-pStringHelp :: Addr# -> Addr# -> Cursor -> (# StringStatus, Addr#, Cursor #)
+pStringHelp :: P.Pos -> P.Pos -> Cursor -> (# StringStatus, P.Pos, Cursor #)
 pStringHelp pos end cur =
   if P.notLtAddr pos end then
     (# BadString BadStringEnd, pos, cur #)
 
   else
-    case indexWord8OffAddr# pos 0# of
-      0x22#Word8 {-"-} ->
-        (# GoodString, plusAddr# pos 1#, slide cur 1#Word64 #)
+    case P.byteAt pos 0 of
+      0x22 {-"-} ->
+        (# GoodString, P.plus pos 1, slide cur 1 #)
 
-      0x0A#Word8 {-\n-} ->
+      0x0A {-\n-} ->
         (# BadString BadStringEnd, pos, cur #)
 
-      0x5C#Word8 {-\-} ->
-        let !pos1 = plusAddr# pos 1# in
+      0x5C {-\-} ->
+        let !pos1 = P.plus pos 1 in
         if P.notLtAddr pos1 end then
-          (# BadString BadStringEnd, pos1, slide cur 1#Word64 #)
+          (# BadString BadStringEnd, pos1, slide cur 1 #)
         else
-          case indexWord8OffAddr# pos1 0# of
-            0x22#Word8 {-"-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x5C#Word8 {-\-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x2F#Word8 {-/-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x62#Word8 {-b-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x66#Word8 {-f-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x6E#Word8 {-n-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x72#Word8 {-r-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x74#Word8 {-t-} -> pStringHelp (plusAddr# pos 2#) end (slide cur 2#Word64)
-            0x75#Word8 {-u-} ->
-              let !pos6 = plusAddr# pos 6# in
+          case P.byteAt pos1 0 of
+            0x22 {-"-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x5C {-\-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x2F {-/-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x62 {-b-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x66 {-f-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x6E {-n-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x72 {-r-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x74 {-t-} -> pStringHelp (P.plus pos 2) end (slide cur 2)
+            0x75 {-u-} ->
+              let !pos6 = P.plus pos 6 in
               if P.leAddr pos6 end
-                && isHex (indexWord8OffAddr# pos 2#)
-                && isHex (indexWord8OffAddr# pos 3#)
-                && isHex (indexWord8OffAddr# pos 4#)
-                && isHex (indexWord8OffAddr# pos 5#)
+                && isHex (P.byteAt pos 2)
+                && isHex (P.byteAt pos 3)
+                && isHex (P.byteAt pos 4)
+                && isHex (P.byteAt pos 5)
               then
-                pStringHelp pos6 end (slide cur 6#Word64)
+                pStringHelp pos6 end (slide cur 6)
               else
                 (# BadString BadStringEscapeHex, pos, cur #)
 
@@ -714,20 +709,20 @@ pStringHelp pos end cur =
               (# BadString BadStringEscapeChar, pos, cur #)
 
       word ->
-        if isTrue# (ltWord8# word 0x20#Word8) then
+        if word < 0x20 then
           (# BadString BadStringControlChar, pos, cur #)
         else
           let !newPos = P.skipUtf8 pos end word in
           if P.eqAddr pos newPos
           then (# BadString BadStringNotUtf8, pos, cur #)
-          else pStringHelp newPos end (slide cur 1#Word64)
+          else pStringHelp newPos end (slide cur 1)
 
 
-isHex :: Word8# -> Bool
+isHex :: Word8 -> Bool
 isHex w =
-     isTrue# (0x30#Word8 {-0-} `leWord8#` w) && isTrue# (w `leWord8#` 0x39#Word8 {-9-})
-  || isTrue# (0x61#Word8 {-a-} `leWord8#` w) && isTrue# (w `leWord8#` 0x66#Word8 {-f-})
-  || isTrue# (0x41#Word8 {-A-} `leWord8#` w) && isTrue# (w `leWord8#` 0x46#Word8 {-F-})
+     0x30 {-0-} <= w && w <= 0x39 {-9-}
+  || 0x61 {-a-} <= w && w <= 0x66 {-f-}
+  || 0x41 {-A-} <= w && w <= 0x46 {-F-}
 
 
 
@@ -751,17 +746,17 @@ spaces =
       P.cok () newState
 
 
-eatSpaces :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
+eatSpaces :: P.Pos -> P.Pos -> Cursor -> (# P.Pos, Cursor #)
 eatSpaces pos end cur =
   if P.notLtAddr pos end then
     (# pos, cur #)
 
   else
-    case indexWord8OffAddr# pos 0# of
-      0x20#Word8 {-  -} -> eatSpaces (plusAddr# pos 1#) end (slide cur 1#Word64)
-      0x09#Word8 {-\t-} -> eatSpaces (plusAddr# pos 1#) end (slide cur 1#Word64)
-      0x0A#Word8 {-\n-} -> eatSpaces (plusAddr# pos 1#) end (newline cur)
-      0x0D#Word8 {-\r-} -> eatSpaces (plusAddr# pos 1#) end cur
+    case P.byteAt pos 0 of
+      0x20 {-  -} -> eatSpaces (P.plus pos 1) end (slide cur 1)
+      0x09 {-\t-} -> eatSpaces (P.plus pos 1) end (slide cur 1)
+      0x0A {-\n-} -> eatSpaces (P.plus pos 1) end (newline cur)
+      0x0D {-\r-} -> eatSpaces (P.plus pos 1) end cur
       _ ->
         (# pos, cur #)
 
@@ -777,22 +772,22 @@ pInt =
       P.eerr cur Start
 
     else
-      let !word = indexWord8OffAddr# pos 0# in
+      let !word = P.byteAt pos 0 in
       if not (isDecimalDigit word) then
         P.eerr cur Start
 
-      else if isTrue# (eqWord8# word 0x30#Word8 {-0-}) then
+      else if word == 0x30 {-0-} then
 
         let
-          !pos1 = plusAddr# pos 1#
-          !newState = P.State pos1 end indent (slide cur 1#Word64)
+          !pos1 = P.plus pos 1
+          !newState = P.State pos1 end indent (slide cur 1)
         in
         if P.ltAddr pos1 end then
-          let !word1 = indexWord8OffAddr# pos1 0# in
+          let !word1 = P.byteAt pos1 0 in
           if isDecimalDigit word1 then
-            P.cerr (slide cur 1#Word64) NoLeadingZeros
-          else if isTrue# (eqWord8# word1 0x2E#Word8 {-.-}) then
-            P.cerr (slide cur 1#Word64) NoFloats
+            P.cerr (slide cur 1) NoLeadingZeros
+          else if word1 == 0x2E {-.-} then
+            P.cerr (slide cur 1) NoFloats
           else
             P.cok (Int 0) newState
         else
@@ -801,9 +796,9 @@ pInt =
       else
         let
           !(# status, n, newPos #) =
-            chompInt (plusAddr# pos 1#) end (fromIntegral (W8# word) - 0x30 {-0-})
+            chompInt (P.plus pos 1) end (fromIntegral word - 0x30 {-0-})
 
-          !len = wordToWord64# (int2Word# (minusAddr# newPos pos))
+          !len = fromIntegral (P.minus newPos pos)
         in
         case status of
           GoodInt ->
@@ -820,14 +815,14 @@ pInt =
 data IntStatus = GoodInt | BadIntEnd
 
 
-chompInt :: Addr# -> Addr# -> Int -> (# IntStatus, Int, Addr# #)
+chompInt :: P.Pos -> P.Pos -> Int -> (# IntStatus, Int, P.Pos #)
 chompInt pos end n =
   if P.ltAddr pos end then
-    let !word = indexWord8OffAddr# pos 0# in
+    let !word = P.byteAt pos 0 in
     if isDecimalDigit word then
-      let !m = 10 * n + fromIntegral (W8# word - 0x30 {-0-}) in
-      chompInt (plusAddr# pos 1#) end m
-    else if isTrue# (eqWord8# word 0x2E#Word8 {-.-}) || isTrue# (eqWord8# word 0x65#Word8 {-e-}) || isTrue# (eqWord8# word 0x45#Word8 {-E-}) then
+      let !m = 10 * n + fromIntegral (word - 0x30 {-0-}) in
+      chompInt (P.plus pos 1) end m
+    else if word == 0x2E {-.-} || word == 0x65 {-e-} || word == 0x45 {-E-} then
       (# BadIntEnd, n, pos #)
     else
       (# GoodInt, n, pos #)
@@ -837,6 +832,6 @@ chompInt pos end n =
 
 
 {-# INLINE isDecimalDigit #-}
-isDecimalDigit :: Word8# -> Bool
+isDecimalDigit :: Word8 -> Bool
 isDecimalDigit w =
-  isTrue# (w `leWord8#` 0x39#Word8 {-9-}) && isTrue# (w `geWord8#` 0x30#Word8 {-0-})
+  w <= 0x39 {-9-} && w >= 0x30 {-0-}

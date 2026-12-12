@@ -1,0 +1,15 @@
+module T5.Crash exposing (crash, error)
+
+
+{-| `$(Crash.crash 'name) message`: a fault of the compiler itself. The text is the one Haskell shows for a `Crash`.
+-}
+crash : String -> Int -> String -> a
+crash name line message =
+    Debug.todo (message ++ "\n\n" ++ name ++ " (line " ++ String.fromInt line ++ ")")
+
+
+{-| `error`: GHC also prints the call stack.
+-}
+error : String -> a
+error message =
+    Debug.todo message

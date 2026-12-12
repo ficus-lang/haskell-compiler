@@ -20,6 +20,8 @@ module Data.Utf8
   , fromAddr
   , fromSnippet
   , fromChars
+  , fromString
+  , toString
   --
   , encode8, decode8
   , encode16, decode16
@@ -28,7 +30,7 @@ module Data.Utf8
   , MBA
   , newByteArray
   , copyFromPtr
-  , copyFromAddr
+  , copyFromPos
   , writeWord8
   , freeze
   )
@@ -47,8 +49,10 @@ import GHC.ST (ST(ST), runST)
 import GHC.Prim
 import GHC.Word (Word8(W8#))
 
+import Bytes.Cursor (Pos(..))
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
+import qualified String as S
 import qualified ThreadSafe.Fork as Fork
 
 import qualified Parse.Primitives as P
@@ -487,8 +491,8 @@ escape before@(W8# before#) after ptr name@(Utf8 ba) offset@(I# offset#) len@(I#
 -- FROM PTR
 
 
-fromAddr :: Addr# -> Addr# -> IO (Utf8 t)
-fromAddr pos end =
+fromAddr :: Pos -> Pos -> IO (Utf8 t)
+fromAddr (Pos pos) (Pos end) =
   IO $ \s0 ->
     let
       !len = minusAddr# end pos
@@ -503,7 +507,7 @@ fromAddr pos end =
 
 
 fromSnippet :: P.Snippet -> IO (Utf8 t)
-fromSnippet (P.Snippet fpc pos end _) =
+fromSnippet (P.Snippet fpc (Pos pos) (Pos end) _) =
   IO $ \s0 ->
     let
       !len = minusAddr# end pos
@@ -512,6 +516,22 @@ fromSnippet (P.Snippet fpc pos end _) =
     case copyAddrToByteArray# pos mba 0# len s1 of {    s2         ->
     case touch# fpc                          s2 of {    s3         ->
     case unsafeFreezeByteArray# mba          s3 of { (# s4, ba  #) -> (# s4, Utf8 ba #) }}}}
+
+
+
+-- FROM AND TO STRING (the same bytes)
+
+
+{-# INLINE fromString #-}
+fromString :: S.String -> Utf8 t
+fromString (S.String ba) =
+  Utf8 ba
+
+
+{-# INLINE toString #-}
+toString :: Utf8 t -> S.String
+toString (Utf8 ba) =
+  S.String ba
 
 
 
@@ -580,8 +600,8 @@ copyFromPtr (Ptr src) (MBA# mba) (I# offset#) (I# len#) =
       s -> (# s, () #)
 
 
-copyFromAddr :: Addr# -> MBA RealWorld -> Int -> Int# -> ST RealWorld ()
-copyFromAddr src (MBA# mba) (I# offset#) len# =
+copyFromPos :: Pos -> MBA RealWorld -> Int -> Int -> ST RealWorld ()
+copyFromPos (Pos src) (MBA# mba) (I# offset#) (I# len#) =
   ST $ \s ->
     case copyAddrToByteArray# src mba offset# len# s of
       s -> (# s, () #)

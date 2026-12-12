@@ -1,0 +1,332 @@
+module Compiler.AST.Prim.TypeVar exposing
+    ( Var(..)
+    , Constraint(..)
+    , varFromAddr
+    , varFromString
+    , varToChars
+    , varToString
+    , unifyFlexWithFlex
+    , unifyRigidWithFlex
+    , a
+    , b
+    , c
+    , genAny
+    , genComparable
+    , genAppendable
+    , genCompAppend
+    , genNumber
+    , genIndexed
+    , eVar
+    , dVar
+    )
+
+-- compiler/src/AST/Prim/TypeVar.hs (kernel, by hand, from the translation of t5)
+
+import Compiler.Bytes.Cursor exposing (Pos)
+import Compiler.Bytes.Decode as D
+import Compiler.Bytes.Encode as E
+import Compiler.Literals as Literals
+import Compiler.String as S
+import Kernel.Builder
+import T5.IO
+import Word8
+
+
+-- TYPE VARIABLE
+--
+-- Type variables have constraints that only unify with a limited set of types.
+-- They are useful for some common infix operators:
+--
+--   (<)  : comparable -> comparable -> Bool
+--   (+)  : number -> number -> number
+--   (*)  : number -> number -> number
+--
+
+
+type Var
+    = Var S.String Constraint
+    where
+        compare : Var -> Var -> Order
+        compare (Var x (Constraint x_1)) (Var y (Constraint y_1)) =
+            if x_1 == y_1 then
+                Basics.compare x y
+
+            else if x_1 < y_1 then
+                LT
+
+            else
+                GT
+
+
+-- TYPE VARIABLE CONSTRAINT
+--
+-- Connstraints are represented as numbers so that they can be unified quickly
+-- using a lookup table.
+
+
+type Constraint
+    = Constraint Word8.Word8
+
+
+{-| The pattern synonyms of Haskell. The translator writes them as values, and as the numbers in a pattern.
+-}
+any : Constraint
+any =
+    Constraint 0
+
+
+comparable_ : Constraint
+comparable_ =
+    Constraint 1
+
+
+appendable_ : Constraint
+appendable_ =
+    Constraint 2
+
+
+compAppend : Constraint
+compAppend =
+    Constraint 3
+
+
+number_ : Constraint
+number_ =
+    Constraint 4
+
+
+-- UNIFY FLEX WITH FLEX
+
+
+unifyFlexWithFlex : Constraint -> Constraint -> a -> a -> a -> a -> a -> a
+unifyFlexWithFlex (Constraint x) (Constraint y) unifyEqual unifyLeft unifyRight unifyCompAppend unifyError =
+    case Word8.toInt (Literals.at flexWithFlex (Word8.or (Word8.shiftLeftBy 4 x) y)) of
+        0 ->
+            unifyEqual
+
+        1 ->
+            unifyLeft
+
+        2 ->
+            unifyRight
+
+        3 ->
+            unifyCompAppend
+
+        _ ->
+            unifyError
+
+
+flexWithFlex : Literals.Table
+flexWithFlex =
+    Literals.table """
+        0 2 2 2 2 _ _ _ _ _ _ _ _ _ _ _
+        1 0 3 2 2 _ _ _ _ _ _ _ _ _ _ _
+        1 3 0 2 _ _ _ _ _ _ _ _ _ _ _ _
+        1 1 1 0 _ _ _ _ _ _ _ _ _ _ _ _
+        1 1 _ _ 0 _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    """
+
+
+-- UNIFY RIGID WITH FLEX
+
+
+unifyRigidWithFlex : Constraint -> Constraint -> a -> a -> a
+unifyRigidWithFlex (Constraint x) (Constraint y) ok err =
+    case Word8.toInt (Literals.at rigidWithFlex (Word8.or (Word8.shiftLeftBy 4 x) y)) of
+        0 ->
+            ok
+
+        _ ->
+            err
+
+
+rigidWithFlex : Literals.Table
+rigidWithFlex =
+    Literals.table """
+        0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        0 0 _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        0 _ 0 _ _ _ _ _ _ _ _ _ _ _ _ _
+        0 0 0 0 _ _ _ _ _ _ _ _ _ _ _ _
+        0 0 _ _ 0 _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    """
+
+
+-- TO CHARS
+
+
+varToChars : Var -> String
+varToChars (Var name _) =
+    S.toChars name
+
+
+varToString : Var -> S.String
+varToString (Var name _) =
+    name
+
+
+-- FROM SOURCE
+--
+-- When reading a variable from a source file, it may be either a Var or a Con
+-- depending on the particular name. It will get turned into an Ext in a later
+-- phase depending on the usage.
+
+
+varFromAddr : Pos -> Pos -> T5.IO.IO Var
+varFromAddr pos end =
+    T5.IO.map varFromString (S.fromAddr pos end)
+
+
+varFromString : S.String -> Var
+varFromString s =
+    if S.size s < 6 then
+        Var s any
+
+    else if S.startsWith comparable s then
+        Var
+            s
+            comparable_
+
+    else if S.startsWith appendable s then
+        Var
+            s
+            appendable_
+
+    else if S.startsWith compappend s then
+        Var
+            s
+            compAppend
+
+    else if S.startsWith number s then
+        Var
+            s
+            number_
+
+    else
+        Var s any
+
+
+-- CONSTRAINT PREFIXES
+
+
+comparable : S.String
+comparable =
+    S.String "comparable"
+
+
+appendable : S.String
+appendable =
+    S.String "appendable"
+
+
+compappend : S.String
+compappend =
+    S.String "compappend"
+
+
+number : S.String
+number =
+    S.String "number"
+
+
+-- VARIABLES
+
+
+a : Var
+a =
+    Var (S.String "a") any
+
+
+b : Var
+b =
+    Var (S.String "b") any
+
+
+c : Var
+c =
+    Var (S.String "c") any
+
+
+-- GENERATE VARIABLES
+
+
+genAny : Int -> Var
+genAny index =
+    Var
+        (S.letterName index)
+        any
+
+
+-- GENERATE CONSTRAINTS
+
+
+genComparable : Int -> Var
+genComparable i =
+    Var
+        (genIndexed comparable i)
+        comparable_
+
+
+genAppendable : Int -> Var
+genAppendable i =
+    Var
+        (genIndexed appendable i)
+        appendable_
+
+
+genCompAppend : Int -> Var
+genCompAppend i =
+    Var
+        (genIndexed compappend i)
+        compAppend
+
+
+genNumber : Int -> Var
+genNumber i =
+    Var
+        (genIndexed number i)
+        number_
+
+
+-- GEN INDEXED NAME
+
+
+genIndexed : S.String -> Int -> S.String
+genIndexed =
+    S.indexed
+
+
+-- BINARY FORMAT
+
+
+eVar : Var -> Kernel.Builder.Builder
+eVar (Var name (Constraint con)) =
+    Kernel.Builder.append (E.string8 name) (E.u8 con)
+
+
+dVar : D.Decoder Var
+dVar =
+    D.chain D.string8 <| \name ->
+    D.map (\n -> Var name (Constraint n)) D.u8

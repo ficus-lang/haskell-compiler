@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fno-warn-name-shadowing -fno-warn-incomplete-uni-patterns #-}
-{-# LANGUAGE BangPatterns, ExtendedLiterals, OverloadedStrings, QuasiQuotes #-}
+{-# LANGUAGE BangPatterns, OverloadedStrings, QuasiQuotes #-}
 module Repl
   ( Flags(..)
   , run
@@ -412,7 +412,7 @@ annotation :: P.Parser () N.Name
 annotation =
   do  name <- PV.lower N.fromAddr err
       PS.chompAndCheckIndent err_ err
-      P.word1 0x3A#Word8 {-:-} err
+      P.word1 0x3A {-:-} err
       PS.chompAndCheckIndent err_ err
       (_, _) <- P.specialize err_ PT.expression
       PS.checkFreshLine err

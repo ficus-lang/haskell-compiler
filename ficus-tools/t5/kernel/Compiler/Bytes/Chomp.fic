@@ -1,0 +1,89 @@
+module Compiler.Bytes.Chomp exposing (chompUpper, chompLower, chompInner)
+
+-- src/utils/Bytes/Chomp.hs (kernel, by hand): the characters of names, read from a buffer. Each gives the position after the
+-- character at the position, if the character is of the kind; else the position.
+
+import Compiler.Bytes
+import Compiler.Bytes.Cursor exposing (Pos, byteAt, plus)
+import T5.Char
+import Word8 exposing (Word8)
+
+
+chompUpper : Pos -> Pos -> Word8 -> Pos
+chompUpper pos end byte =
+    if isUpper byte then
+        plus pos 1
+
+    else
+        chompWide T5.Char.isUpper pos end byte
+
+
+chompLower : Pos -> Pos -> Word8 -> Pos
+chompLower pos end byte =
+    if isLower byte then
+        plus pos 1
+
+    else
+        chompWide T5.Char.isLower pos end byte
+
+
+chompInner : Pos -> Pos -> Word8 -> Pos
+chompInner pos end byte =
+    if isLower byte || isUpper byte || isDigit byte || byte == 0x5F then
+        plus pos 1
+
+    else
+        chompWide T5.Char.isAlpha pos end byte
+
+
+isUpper : Word8 -> Bool
+isUpper byte =
+    0x41 <= byte && byte <= 0x5A
+
+
+isLower : Word8 -> Bool
+isLower byte =
+    0x61 <= byte && byte <= 0x7A
+
+
+isDigit : Word8 -> Bool
+isDigit byte =
+    0x30 <= byte && byte <= 0x39
+
+
+{-| A character of two bytes or more.
+-}
+chompWide : (Char -> Bool) -> Pos -> Pos -> Word8 -> Pos
+chompWide isGood pos end byte =
+    if byte < 0xC0 || byte >= 0xF8 then
+        pos
+
+    else
+        let
+            width =
+                Compiler.Bytes.utf8Width pos end byte
+
+            first =
+                Word8.toInt byte
+
+            code =
+                case width of
+                    2 ->
+                        follow pos 1 (remainderBy 0x20 first)
+
+                    3 ->
+                        follow pos 2 (follow pos 1 (remainderBy 0x10 first))
+
+                    _ ->
+                        follow pos 3 (follow pos 2 (follow pos 1 (remainderBy 8 first)))
+        in
+        if width > 0 && isGood (Char.fromCode code) then
+            plus pos width
+
+        else
+            pos
+
+
+follow : Pos -> Int -> Int -> Int
+follow pos i code =
+    64 * code + remainderBy 64 (Word8.toInt (byteAt pos i))

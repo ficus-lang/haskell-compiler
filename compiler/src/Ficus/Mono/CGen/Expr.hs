@@ -209,7 +209,7 @@ genCase info ends finish scrut branches =
       emit (classType (mRep scrut) ++ " " ++ s ++ " = " ++ v ++ ";")
       emit ("(void)" ++ s ++ ";")
       case CaseSwitch.plan (mRep scrut) (map fst branches) of
-        Just p -> modify' (\g -> g { gSwitch = True }) >> CaseSwitch.emitSwitch emit indented (mRep scrut) s p (arm s)
+        Just p -> modify' (\g -> g { gSwitch = True }) >> CaseSwitch.emitSwitch emit indented indented (mRep scrut) s p (arm s)
         Nothing -> go s branches
   where
     -- CASE-sw: the conditions and the bindings and body of branch i; `dropTop` leaves out its top-level tag test

@@ -1,0 +1,200 @@
+module Kernel.Builder exposing
+    ( Builder
+    , empty, append, concat, byteString, toByteString
+    , char7, charUtf8, string7, stringUtf8
+    , int8, int16LE, int32LE, int64LE, word8, word16LE, word32LE, word64LE, intDec, word64Dec
+    )
+
+-- Data.ByteString.Builder (kernel, by hand; C side: t5_text.c): a tree of pieces that `toByteString` writes one after the other
+-- into one vector. `append` takes constant time on both sides, and the depth of the tree costs heap, never stack.
+
+import Bitwise64
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Kernel.ByteString exposing (ByteString)
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+extern "t5_text_bytes" textBytes : String -> Vector Word8
+
+
+extern "t5_text_low_bytes" textLowBytes : String -> Int -> Vector Word8
+
+
+type Builder
+    = Empty
+    | Append Builder Builder
+    | Text String
+    | Bytes ByteString
+    | Number Int Int
+
+
+empty : Builder
+empty =
+    Empty
+
+
+append : Builder -> Builder -> Builder
+append first second =
+    case first of
+        Empty ->
+            second
+
+        _ ->
+            case second of
+                Empty ->
+                    first
+
+                _ ->
+                    Append first second
+
+
+concat : List Builder -> Builder
+concat list =
+    List.foldr append Empty list
+
+
+byteString : ByteString -> Builder
+byteString =
+    Bytes
+
+
+
+-- TEXT
+
+
+char7 : Char -> Builder
+char7 char =
+    word8 (Word8.and 127 (Word8.fromInt (Char.toCode char)))
+
+
+charUtf8 : Char -> Builder
+charUtf8 char =
+    Text (String.fromChar char)
+
+
+{-| The low 7 bits of each character.
+-}
+string7 : String -> Builder
+string7 string =
+    Bytes (Kernel.ByteString.fromVector (textLowBytes string 127))
+
+
+stringUtf8 : String -> Builder
+stringUtf8 =
+    Text
+
+
+intDec : Int -> Builder
+intDec n =
+    Text (String.fromInt n)
+
+
+word64Dec : Word64 -> Builder
+word64Dec n =
+    Text (Word64.toString n)
+
+
+
+-- NUMBERS, the lowest byte first
+
+
+int8 : Int8 -> Builder
+int8 n =
+    Number 1 (Int8.toInt n)
+
+
+int16LE : Int16 -> Builder
+int16LE n =
+    Number 2 (Int16.toInt n)
+
+
+int32LE : Int32 -> Builder
+int32LE n =
+    Number 4 (Int32.toInt n)
+
+
+int64LE : Int -> Builder
+int64LE n =
+    Number 8 n
+
+
+word8 : Word8 -> Builder
+word8 n =
+    Number 1 (Word8.toInt n)
+
+
+word16LE : Word16 -> Builder
+word16LE n =
+    Number 2 (Word16.toInt n)
+
+
+word32LE : Word32 -> Builder
+word32LE n =
+    Number 4 (Word32.toInt n)
+
+
+{-| `Word64.toInt` keeps the bits.
+-}
+word64LE : Word64 -> Builder
+word64LE n =
+    Number 8 (Word64.toInt n)
+
+
+
+-- WRITING
+
+
+toByteString : Builder -> ByteString
+toByteString builder =
+    case builder of
+        Bytes bytes ->
+            bytes
+
+        _ ->
+            Kernel.ByteString.fromVector (write builder [] (Vector.withCapacity 4096))
+
+
+{-| `later`: what comes after the builder.
+-}
+write : Builder -> List Builder -> Vector Word8 -> Vector Word8
+write builder later bytes =
+    case builder of
+        Append first second ->
+            write first (second :: later) bytes
+
+        Empty ->
+            writeLater later bytes
+
+        Text string ->
+            writeLater later (Vector.append bytes (textBytes string))
+
+        Bytes more ->
+            writeLater later (Vector.append bytes (Kernel.ByteString.toVector more))
+
+        Number width n ->
+            writeLater later (writeNumber width n bytes)
+
+
+writeLater : List Builder -> Vector Word8 -> Vector Word8
+writeLater later bytes =
+    case later of
+        [] ->
+            bytes
+
+        next :: rest ->
+            write next rest bytes
+
+
+writeNumber : Int -> Int -> Vector Word8 -> Vector Word8
+writeNumber width n bytes =
+    if width == 0 then
+        bytes
+
+    else
+        writeNumber (width - 1) (Bitwise64.shiftRightBy 8 n) (Vector.push (Word8.fromInt n) bytes)

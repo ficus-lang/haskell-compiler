@@ -1,4 +1,4 @@
-{-# LANGUAGE MagicHash, TemplateHaskell #-}
+{-# LANGUAGE TemplateHaskell #-}
 module Data.NonEmptyMap
   ( Map
   , singleton
@@ -20,8 +20,6 @@ module Data.NonEmptyMap
   , mtraverseWithKey
   , mindexedTraverse
   , mindexedTraverseWithKey
-  , indexedTraverse#
-  , indexedTraverseWithKey#
   --
   , foldr
   , foldrWithKey
@@ -78,7 +76,6 @@ import qualified Data.Map as Map
 import qualified Data.Map.Utils as Map
 import qualified Data.Map.Internal as Map
 import qualified Data.Traversable as T
-import GHC.Prim (State#, Int#)
 import Language.Haskell.TH.Syntax (Q, Exp)
 import qualified Language.Haskell.TH.Syntax as TH
 
@@ -192,17 +189,6 @@ mindexedTraverse func (Map dict) =
 mindexedTraverseWithKey :: (Applicative f, Monoid m) => (Int -> k -> a -> f m) -> Map k a -> f m
 mindexedTraverseWithKey func (Map dict) =
   Map.mindexedTraverseWithKey func dict
-
-
-indexedTraverse# :: (Int# -> a -> State# s -> State# s) -> Map k a -> State# s -> State# s
-indexedTraverse# func (Map dict) s =
-  Map.indexedTraverse# func dict s
-
-
-indexedTraverseWithKey# :: (Int# -> k -> a -> State# s -> State# s) -> Map k a -> State# s -> State# s
-indexedTraverseWithKey# func (Map dict) s =
-  Map.indexedTraverseWithKey# func dict s
-
 
 
 -- FOLDR
@@ -503,5 +489,3 @@ decode32 :: D.Decoder k -> D.Decoder a -> D.Decoder (Map k a)
 decode8  dK dV = Map <$> D.dict8  dK dV
 decode16 dK dV = Map <$> D.dict16 dK dV
 decode32 dK dV = Map <$> D.dict32 dK dV
-
-

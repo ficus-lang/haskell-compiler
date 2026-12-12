@@ -1,0 +1,130 @@
+module Compiler.Elm.String exposing
+    ( String
+    , toChars
+    , toBuilder
+    , fromName
+    , Chunk(..)
+    , fromChunks
+    , encode
+    , decode
+    )
+
+-- compiler/src/Elm/String.hs (kernel, by hand from the translation of t5: `fromChunks` writes to a mutable array in Haskell)
+
+import Bitwise64
+import Compiler.AST.Prim.Name as N
+import Compiler.Bytes.Cursor exposing (Pos(..))
+import Compiler.Bytes.Decode as D
+import Compiler.Data.Utf8 as Utf8
+import Kernel.Builder
+import Kernel.ByteString
+import Word8
+
+
+
+-- STRINGS
+
+
+type alias String =
+    Utf8.Utf8 ELM_STRING
+
+
+type ELM_STRING
+    = ELM_STRING Never
+
+
+
+-- HELPERS
+
+
+toChars : String -> String.String
+toChars =
+    Utf8.toChars
+
+
+toBuilder : String -> Kernel.Builder.Builder
+toBuilder =
+    Utf8.toBuilder
+
+
+
+-- FROM NAME
+
+
+fromName : N.Name -> String
+fromName name =
+    Utf8.fromString (N.toString name)
+
+
+
+-- FROM CHUNKS
+
+
+type Chunk
+    = Slice Pos Int
+    | Escape Word8.Word8
+    | CodePoint Int
+
+
+fromChunks : List Chunk -> String
+fromChunks chunks =
+    Utf8.Utf8 (Kernel.ByteString.toText (Kernel.Builder.toByteString (Kernel.Builder.concat (List.map chunkToBuilder chunks))))
+
+
+chunkToBuilder : Chunk -> Kernel.Builder.Builder
+chunkToBuilder chunk =
+    case chunk of
+        Slice (Pos pos) len ->
+            Kernel.Builder.byteString (Kernel.ByteString.slice pos.at (pos.at + len) pos.bytes)
+
+        Escape word ->
+            Kernel.Builder.append (Kernel.Builder.word8 0x5C) (Kernel.Builder.word8 word)
+
+        CodePoint code ->
+            if code < 0xFFFF then
+                Kernel.Builder.stringUtf8 (escaped code)
+
+            else
+                Kernel.Builder.stringUtf8
+                    (escaped ((code - 0x00010000) // 0x0400 + 0xD800) ++ escaped (remainderBy 0x0400 (code - 0x00010000) + 0xDC00))
+
+
+{-| `\\uXXXX`
+-}
+escaped : Int -> String.String
+escaped code =
+    "\\u"
+        ++ String.fromList
+            [ hexDigit (Bitwise64.shiftRightBy 12 code)
+            , hexDigit (Bitwise64.shiftRightBy 8 code)
+            , hexDigit (Bitwise64.shiftRightBy 4 code)
+            , hexDigit code
+            ]
+
+
+hexDigit : Int -> Char
+hexDigit bits =
+    let
+        n =
+            Bitwise64.and bits 0x0F
+    in
+    Char.fromCode
+        (if n < 10 then
+            0x30 + n
+
+         else
+            0x37 + n
+        )
+
+
+-- BINARY
+
+
+encode : String -> Kernel.Builder.Builder
+encode =
+    Utf8.encode32
+
+
+decode : D.Decoder String
+decode =
+    Utf8.decode32

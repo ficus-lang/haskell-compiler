@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, OverloadedStrings, QuasiQuotes, TemplateHaskell #-}
+{-# LANGUAGE OverloadedStrings, QuasiQuotes, TemplateHaskell #-}
 module Generate.JavaScript
   ( generate
   , generateForRepl
@@ -655,7 +655,7 @@ emptyTrie =
 
 addToTrie :: ModuleName.Canonical -> Opt.Main -> Trie -> Trie
 addToTrie home@(ModuleName.Canonical _ h) main trie =
-  merge trie $ segmentsToTrie home (S.split 0x2E#Word8 {-.-} (Module.toString h)) main
+  merge trie $ segmentsToTrie home (S.split 0x2E {-.-} (Module.toString h)) main
 
 
 segmentsToTrie :: ModuleName.Canonical -> [S.String] -> Opt.Main -> Trie

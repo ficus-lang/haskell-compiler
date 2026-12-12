@@ -1,11 +1,15 @@
 module T5.List exposing
     ( insertBy, notMember, splitAt, takeWhile, dropWhile, dropWhileEnd, span, break
+    , head, last, init, tail, index, lookup, find, findIndex, elemIndex, and, or, maximum, minimum, maximumBy, minimumBy, foldr1, foldl1
+    , nub, nubBy, delete, difference, intersect, group, groupBy, tails, transpose, scanr, mapAccumL, steps
+    , zip, zip3, zip4, unzip3, zipWith4, isPrefixOf, stripPrefix, uncons
     , andMap, chain, map2, traverse, forEach, sequence, foldl
     )
 
 -- Haskell list functions that elm/core does not have, written by hand. Translated modules reach them through
 -- t5-names.tsv. The second group is the list monad: `foldl` is `foldM`, `map2` is `liftA2`.
 
+import T5.Crash
 import T5.Monad
 
 
@@ -89,6 +93,440 @@ break test list =
     span (\x -> not (test x)) list
 
 
+-- PARTS. The partial ones stop with Haskell's message.
+
+
+empty : String -> a
+empty name =
+    T5.Crash.crash ("Prelude." ++ name) 0 ("Prelude." ++ name ++ ": empty list")
+
+
+head : List a -> a
+head list =
+    case list of
+        x :: _ ->
+            x
+
+        [] ->
+            empty "head"
+
+
+tail : List a -> List a
+tail list =
+    case list of
+        _ :: rest ->
+            rest
+
+        [] ->
+            empty "tail"
+
+
+last : List a -> a
+last list =
+    case list of
+        [ x ] ->
+            x
+
+        _ :: rest ->
+            last rest
+
+        [] ->
+            empty "last"
+
+
+init : List a -> List a
+init list =
+    case List.reverse list of
+        _ :: before ->
+            List.reverse before
+
+        [] ->
+            empty "init"
+
+
+{-| `list !! n`
+-}
+index : List a -> Int -> a
+index list n =
+    if n < 0 then
+        T5.Crash.crash "Prelude.!!" 0 "Prelude.!!: negative index"
+
+    else
+        case List.drop n list of
+            x :: _ ->
+                x
+
+            [] ->
+                T5.Crash.crash "Prelude.!!" 0 "Prelude.!!: index too large"
+
+
+lookup : a -> List ( a, b ) -> Maybe b
+lookup key list =
+    case list of
+        ( k, value ) :: rest ->
+            if k == key then
+                Just value
+
+            else
+                lookup key rest
+
+        [] ->
+            Nothing
+
+
+find : (a -> Bool) -> List a -> Maybe a
+find test list =
+    case list of
+        x :: rest ->
+            if test x then
+                Just x
+
+            else
+                find test rest
+
+        [] ->
+            Nothing
+
+
+findIndex : (a -> Bool) -> List a -> Maybe Int
+findIndex test list =
+    findIndexHelp test list 0
+
+
+findIndexHelp : (a -> Bool) -> List a -> Int -> Maybe Int
+findIndexHelp test list n =
+    case list of
+        x :: rest ->
+            if test x then
+                Just n
+
+            else
+                findIndexHelp test rest (n + 1)
+
+        [] ->
+            Nothing
+
+
+elemIndex : a -> List a -> Maybe Int
+elemIndex value list =
+    findIndexHelp (\x -> x == value) list 0
+
+
+tails : List a -> List (List a)
+tails list =
+    case list of
+        _ :: rest ->
+            list :: tails rest
+
+        [] ->
+            [ [] ]
+
+
+
+-- FOLDS
+
+
+and : List Bool -> Bool
+and list =
+    List.all identity list
+
+
+or : List Bool -> Bool
+or list =
+    List.any identity list
+
+
+foldl1 : (a -> a -> a) -> List a -> a
+foldl1 func list =
+    case list of
+        x :: rest ->
+            List.foldl (\y state -> func state y) x rest
+
+        [] ->
+            empty "foldl1"
+
+
+foldr1 : (a -> a -> a) -> List a -> a
+foldr1 func list =
+    case List.reverse list of
+        x :: rest ->
+            List.foldl func x rest
+
+        [] ->
+            empty "foldr1"
+
+
+{-| Among equal ones the last, as in Haskell.
+-}
+maximum : List comparable -> comparable
+maximum list =
+    case list of
+        x :: rest ->
+            List.foldl
+                (\y best ->
+                    if best <= y then
+                        y
+
+                    else
+                        best
+                )
+                x
+                rest
+
+        [] ->
+            empty "maximum"
+
+
+{-| Among equal ones the first.
+-}
+minimum : List comparable -> comparable
+minimum list =
+    case list of
+        x :: rest ->
+            List.foldl
+                (\y best ->
+                    if best <= y then
+                        best
+
+                    else
+                        y
+                )
+                x
+                rest
+
+        [] ->
+            empty "minimum"
+
+
+maximumBy : (a -> a -> Order) -> List a -> a
+maximumBy order list =
+    case list of
+        x :: rest ->
+            List.foldl
+                (\y best ->
+                    if order best y == GT then
+                        best
+
+                    else
+                        y
+                )
+                x
+                rest
+
+        [] ->
+            T5.Crash.crash "foldl1" 0 "maximumBy: empty structure"
+
+
+minimumBy : (a -> a -> Order) -> List a -> a
+minimumBy order list =
+    case list of
+        x :: rest ->
+            List.foldl
+                (\y best ->
+                    if order best y == GT then
+                        y
+
+                    else
+                        best
+                )
+                x
+                rest
+
+        [] ->
+            T5.Crash.crash "foldl1" 0 "minimumBy: empty structure"
+
+
+scanr : (a -> b -> b) -> b -> List a -> List b
+scanr func base list =
+    Tuple.second
+        (List.foldr
+            (\x ( state, states ) ->
+                let
+                    next =
+                        func x state
+                in
+                ( next, next :: states )
+            )
+            ( base, [ base ] )
+            list
+        )
+
+
+mapAccumL : (s -> a -> ( s, b )) -> s -> List a -> ( s, List b )
+mapAccumL func start list =
+    mapAccumHelp func start list []
+
+
+mapAccumHelp : (s -> a -> ( s, b )) -> s -> List a -> List b -> ( s, List b )
+mapAccumHelp func state list done =
+    case list of
+        x :: rest ->
+            let
+                ( next, y ) =
+                    func state x
+            in
+            mapAccumHelp func next rest (y :: done)
+
+        [] ->
+            ( state, List.reverse done )
+
+
+
+-- SETS AND GROUPS
+
+
+nub : List a -> List a
+nub list =
+    nubHelp (\x y -> x == y) list []
+
+
+{-| `same` gets the element that was kept first, then the new one.
+-}
+nubBy : (a -> a -> Bool) -> List a -> List a
+nubBy same list =
+    nubHelp same list []
+
+
+nubHelp : (a -> a -> Bool) -> List a -> List a -> List a
+nubHelp same list seen =
+    case list of
+        x :: rest ->
+            if List.any (\y -> same y x) seen then
+                nubHelp same rest seen
+
+            else
+                nubHelp same rest (x :: seen)
+
+        [] ->
+            List.reverse seen
+
+
+{-| Without the first occurrence.
+-}
+delete : a -> List a -> List a
+delete value list =
+    deleteHelp value list []
+
+
+deleteHelp : a -> List a -> List a -> List a
+deleteHelp value list before =
+    case list of
+        x :: rest ->
+            if x == value then
+                List.foldl (::) rest before
+
+            else
+                deleteHelp value rest (x :: before)
+
+        [] ->
+            List.reverse before
+
+
+{-| `first \\ second`
+-}
+difference : List a -> List a -> List a
+difference first second =
+    List.foldl delete first second
+
+
+intersect : List a -> List a -> List a
+intersect first second =
+    List.filter (\x -> List.member x second) first
+
+
+group : List a -> List (List a)
+group list =
+    groupBy (\x y -> x == y) list
+
+
+groupBy : (a -> a -> Bool) -> List a -> List (List a)
+groupBy same list =
+    groupHelp same list []
+
+
+groupHelp : (a -> a -> Bool) -> List a -> List (List a) -> List (List a)
+groupHelp same list done =
+    case list of
+        x :: rest ->
+            let
+                ( equal, others ) =
+                    span (same x) rest
+            in
+            groupHelp same others ((x :: equal) :: done)
+
+        [] ->
+            List.reverse done
+
+
+transpose : List (List a) -> List (List a)
+transpose rows =
+    case List.filterMap uncons rows of
+        [] ->
+            []
+
+        columns ->
+            List.map Tuple.first columns :: transpose (List.map Tuple.second columns)
+
+
+uncons : List a -> Maybe ( a, List a )
+uncons list =
+    case list of
+        x :: rest ->
+            Just ( x, rest )
+
+        [] ->
+            Nothing
+
+
+{-| `[first, second .. end]`
+-}
+steps : Int -> Int -> Int -> List Int
+steps first second end =
+    if second == first then
+        T5.Crash.crash "enumFromThenTo" 0 "enumFromThenTo: a step of 0 is infinite"
+
+    else if (second > first && first > end) || (second < first && first < end) then
+        []
+
+    else
+        List.map (\i -> first + i * (second - first)) (List.range 0 ((end - first) // (second - first)))
+
+
+
+-- ZIPS
+
+
+zip : List a -> List b -> List ( a, b )
+zip first second =
+    List.map2 Tuple.pair first second
+
+
+zip3 : List a -> List b -> List c -> List ( a, b, c )
+zip3 first second third =
+    List.map3 (\a b c -> ( a, b, c )) first second third
+
+
+{-| A tuple of four is nested pairs.
+-}
+zip4 : List a -> List b -> List c -> List d -> List ( ( a, b, c ), d )
+zip4 first second third fourth =
+    List.map4 (\a b c d -> ( ( a, b, c ), d )) first second third fourth
+
+
+zipWith4 : (a -> b -> c -> d -> e) -> List a -> List b -> List c -> List d -> List e
+zipWith4 func first second third fourth =
+    List.map4 func first second third fourth
+
+
+unzip3 : List ( a, b, c ) -> ( List a, List b, List c )
+unzip3 list =
+    List.foldr (\( a, b, c ) ( first, second, third ) -> ( a :: first, b :: second, c :: third )) ( [], [], [] ) list
+
+
+
+-- THE LIST MONAD
+
+
 andMap : List a -> List (a -> b) -> List b
 andMap values funcs =
     List.concatMap (\f -> List.map f values) funcs
@@ -122,3 +560,27 @@ sequence list =
 foldl : (b -> a -> List b) -> b -> List a -> List b
 foldl func start list =
     T5.Monad.foldl List.singleton chain func start list
+
+
+isPrefixOf : List a -> List a -> Bool
+isPrefixOf prefix list =
+    stripPrefix prefix list /= Nothing
+
+
+stripPrefix : List a -> List a -> Maybe (List a)
+stripPrefix prefix list =
+    case prefix of
+        [] ->
+            Just list
+
+        x :: more ->
+            case list of
+                y :: rest ->
+                    if x == y then
+                        stripPrefix more rest
+
+                    else
+                        Nothing
+
+                [] ->
+                    Nothing

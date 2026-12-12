@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, CPP, ExtendedLiterals, MagicHash, QuasiQuotes, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, CPP, QuasiQuotes #-}
 module AST.Prim.Module
   ( Name
   , size
@@ -58,11 +58,10 @@ module AST.Prim.Module
 import Prelude hiding (maybe, sequence)
 import qualified Data.ByteString.Builder as B
 import qualified Data.List as List
-import GHC.Exts (isTrue#)
-import GHC.Prim
-import GHC.ST (ST(ST), runST)
+import Data.Coerce (coerce)
 import qualified System.FilePath as FP
 
+import Bytes.Cursor (Pos)
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 import qualified Json.Decode as JD
@@ -71,7 +70,7 @@ import qualified String as S
 import String (ascii)
 import qualified ThreadSafe.Fork as Fork
 
-import qualified AST.Prim.Variable as Var
+import qualified Bytes.Chomp as Var
 import qualified Parse.Primitives as P
 import qualified Reporting.Annotation as A
 
@@ -119,7 +118,7 @@ toPrefix (Name s) =
   Prefix s
 
 
-fromAddr :: Addr# -> Addr# -> IO Name
+fromAddr :: Pos -> Pos -> IO Name
 fromAddr pos end =
   Name <$> S.fromAddr pos end
 
@@ -141,14 +140,8 @@ instance Fork.Context Name where
 
 
 isKernel :: Name -> Bool
-isKernel (Name (S.String ba)) =
-    -- the length first: a name shorter than the prefix may end its heap block, and reading past it can segfault
-    isTrue# (len <=# sizeofByteArray# ba)
-    &&
-    isTrue# (compareByteArrays# ba 0# prefix 0# len ==# 0#)
-  where
-    !(S.String prefix) = kernel_prefix
-    !len = sizeofByteArray# prefix
+isKernel (Name s) =
+  S.startsWith kernel_prefix s
 
 
 {-# NOINLINE kernel_prefix #-}
@@ -158,17 +151,8 @@ kernel_prefix =
 
 
 getKernel :: Name -> Kernel
-getKernel (Name (S.String ba)) =
-  runST $ ST $ \s0 ->
-    case newByteArray# len                 s0 of { (# s1, mba #) ->
-    case copyByteArray# ba plen mba 0# len s1 of {    s2         ->
-    case unsafeFreezeByteArray# mba        s2 of { (# s3, ba' #) ->
-      (# s3, Kernel (S.String ba') #)
-    }}}
-  where
-    !(S.String prefix) = kernel_prefix
-    plen = sizeofByteArray# prefix
-    len = sizeofByteArray# ba -# plen
+getKernel (Name s) =
+  Kernel (S.dropBytes (S.size kernel_prefix) s)
 
 
 
@@ -210,7 +194,7 @@ prefixToString (Prefix s) =
   s
 
 
-prefixFromAddr :: Addr# -> Addr# -> IO Prefix
+prefixFromAddr :: Pos -> Pos -> IO Prefix
 prefixFromAddr pos end =
   Prefix <$> S.fromAddr pos end
 
@@ -327,7 +311,7 @@ jsonDecodeName toErr =
           (\p n -> P.cok n (P.State p end indent (slide cur pos p)))
 
     slide cur start end =
-      P.slide cur (wordToWord64# (int2Word# (minusAddr# end start)))
+      P.slide cur (fromIntegral (P.minus end start))
 
 
 
@@ -341,38 +325,37 @@ data Problem
   | Stuck
 
 
-chomper :: Addr# -> Addr# -> (Addr# -> Problem -> IO r) -> (Addr# -> Name -> IO r) -> IO r
+chomper :: Pos -> Pos -> (Pos -> Problem -> IO r) -> (Pos -> Name -> IO r) -> IO r
 chomper start end err ok =
     first start NeedUpperAtStart
   where
     first pos problem =
-      if isTrue# (ltAddr# pos end)
+      if P.ltAddr pos end
       then
         let
-          !next = Var.chompUpper pos end (indexWord8OffAddr# pos 0#)
+          !next = Var.chompUpper pos end (P.byteAt pos 0)
         in
-        if isTrue# (eqAddr# pos next)
+        if P.eqAddr pos next
           then err pos problem
           else inner next
       else
         err pos problem
 
     inner pos =
-      if isTrue# (ltAddr# pos end)
+      if P.ltAddr pos end
       then
         let
-          !w = indexWord8OffAddr# pos 0#
+          !w = P.byteAt pos 0
         in
         case Var.chompInner pos end w of
-          !next
-            | isTrue# (ltAddr# pos next)            -> inner next
-            | isTrue# (eqWord8# w 0x2E#Word8 {-.-}) -> first (plusAddr# pos 1#) NeedUpperAfterDot
-            | otherwise                             -> done pos
+          next
+            | P.ltAddr pos next -> inner next
+            | w == 0x2E {-.-}   -> first (P.plus pos 1) NeedUpperAfterDot
+            | otherwise         -> done pos
       else
         done pos
 
     done pos =
-      if isTrue# (minusAddr# end pos <# 256#)
+      if P.minus end pos < 256
       then ok pos . Name =<< S.fromAddr start pos
       else err pos Over256
-

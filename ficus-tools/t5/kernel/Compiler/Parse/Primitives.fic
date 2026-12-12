@@ -1,0 +1,596 @@
+module Compiler.Parse.Primitives exposing
+    ( fromByteString
+    , Parser(..)
+    , PStep(..)
+    , cok
+    , eok
+    , cerr
+    , eerr
+    , State
+    , Indent(..)
+    , indentWord
+    , Anchor
+    , touch
+    , sliceBytes
+    , isLineStart
+    , isAligned
+    , isIndented
+    , distanceToIndent
+    , oneOf
+    , oneOfWithFallback
+    , oneOfElse
+    , inContext
+    , specialize
+    , getPosition
+    , getRegion
+    , addLocation
+    , addEnd
+    , withIndent
+    , withBacksetIndent
+    , word1
+    , word2
+    , Snippet
+    , fromSnippet
+    , skipUtf8
+    , isNotDirtyEnd
+    , map
+    , ok
+    , andMap
+    , chain
+    )
+
+-- compiler/src/Parse/Primitives.hs (kernel, by hand, from the translation of t5). What it only passes on
+-- from Bytes.Cursor is imported from there (R15)
+
+import Compiler.Bytes as Bytes
+import Compiler.Bytes.Chomp exposing (chompInner)
+import Compiler.Bytes.Cursor as Cursor exposing (Cursor(..), Pos(..), byteAt, eqAddr, eqIndex, leAddr, ltAddr, ltAddrOff, plus, slide)
+import Compiler.Reporting.Annotation as A
+import Kernel.ByteString
+import T5.IO
+import T5.Prim
+import Word32
+import Word64
+import Word8
+
+
+-- PARSER
+
+
+-- T5-A1: a first order step type (rank 1, so it can be translated to Ficus).
+-- The parser stays in IO: names and strings are copied out of the buffer.
+
+
+type Parser x a
+    = Parser (Anchor -> State -> T5.IO.IO (PStep x a))
+
+
+type PStep x a
+    = Cok a State
+    | Eok a State
+    | Cerr Cursor (Cursor -> x)
+    | Eerr Cursor (Cursor -> x)
+
+
+cok : a -> State -> T5.IO.IO (PStep x a)
+cok a s =
+    T5.IO.ok (Cok a s)
+
+
+eok : a -> State -> T5.IO.IO (PStep x a)
+eok a s =
+    T5.IO.ok (Eok a s)
+
+
+cerr : Cursor -> (Cursor -> x) -> T5.IO.IO (PStep x a)
+cerr cur toError =
+    T5.IO.ok (Cerr cur toError)
+
+
+eerr : Cursor -> (Cursor -> x) -> T5.IO.IO (PStep x a)
+eerr cur toError =
+    T5.IO.ok (Eerr cur toError)
+
+
+type alias State =
+    { pos_ : Pos
+    , end_ : Pos
+    , indent_ : Indent
+    , cursor_ : Cursor
+    }
+
+
+type Indent
+    = Indent Word32.Word32
+
+
+indentWord : Indent -> Word32.Word32
+indentWord (Indent indent) =
+    indent
+
+
+{-| What keeps the buffer of the positions alive in Haskell. Nothing here: a position has its buffer with it.
+-}
+type alias Anchor =
+    ()
+
+
+touch : Anchor -> a -> T5.IO.IO a
+touch _ value =
+    T5.IO.ok value
+
+
+sliceBytes : Anchor -> Pos -> Pos -> Kernel.ByteString.ByteString
+sliceBytes _ (Pos pos) (Pos end) =
+    Kernel.ByteString.slice pos.at end.at pos.bytes
+
+
+-- CURSOR
+--
+-- Bytes.Cursor has the type; what needs an indent is here.
+
+
+isLineStart : Cursor -> Bool
+isLineStart (Cursor cur) =
+    0 == T5.Prim.narrow32 cur
+
+
+isAligned : Indent -> Cursor -> Bool
+isAligned (Indent indent) (Cursor cur) =
+    Word32.fromInt (Word64.toInt cur) == indent
+
+
+isIndented : Indent -> Cursor -> Bool
+isIndented (Indent indent) (Cursor cur) =
+    Word32.fromInt (Word64.toInt cur) > indent
+
+
+distanceToIndent : Indent -> Cursor -> Word32.Word32
+distanceToIndent (Indent indent) (Cursor cur) =
+    indent - Word32.fromInt (Word64.toInt cur)
+
+
+-- FUNCTOR
+
+
+map : (a -> b) -> Parser x a -> Parser x b
+map f (Parser parser) =
+    Parser <| \fpc state ->
+        T5.IO.chain (parser fpc state) <| \result ->
+        case result of
+            Cok a s ->
+                cok (f a) s
+
+            Eok a s ->
+                eok (f a) s
+
+            Cerr c t ->
+                cerr c t
+
+            Eerr c t ->
+                eerr c t
+
+
+-- APPLICATIVE
+
+
+ok : a -> Parser x a
+ok value =
+    Parser <| \_ state -> eok value state
+
+
+andMap : Parser x a -> Parser x (a -> b) -> Parser x b
+andMap (Parser parserArg) (Parser parserFunc) =
+    Parser <| \fpc state ->
+        T5.IO.chain (parserFunc fpc state) <| \result ->
+        case result of
+            Cok func s1 ->
+                T5.IO.chain (parserArg fpc s1) <| \result2 ->
+                case result2 of
+                    Cok arg s2 ->
+                        cok (func arg) s2
+
+                    Eok arg s2 ->
+                        cok (func arg) s2
+
+                    Cerr c t ->
+                        cerr c t
+
+                    Eerr c t ->
+                        cerr c t
+
+            Eok func s1 ->
+                T5.IO.chain (parserArg fpc s1) <| \result2 ->
+                case result2 of
+                    Cok arg s2 ->
+                        cok (func arg) s2
+
+                    Eok arg s2 ->
+                        eok (func arg) s2
+
+                    Cerr c t ->
+                        cerr c t
+
+                    Eerr c t ->
+                        eerr c t
+
+            Cerr c t ->
+                cerr c t
+
+            Eerr c t ->
+                eerr c t
+
+
+-- ONE OF
+
+
+oneOf : (Cursor -> x) -> List (Parser x a) -> Parser x a
+oneOf toError parsers =
+    Parser <| \fpc state -> oneOfHelp fpc state toError parsers
+
+
+oneOfHelp : Anchor -> State -> (Cursor -> x) -> List (Parser x a) -> T5.IO.IO (PStep x a)
+oneOfHelp fpc state toError parsers =
+    case parsers of
+        Parser parser :: parsers_1 ->
+            T5.IO.chain (parser fpc state) <| \result ->
+            case result of
+                Eerr _ _ ->
+                    oneOfHelp fpc state toError parsers_1
+
+                _ ->
+                    T5.IO.ok result
+
+        [] ->
+            let
+                r =
+                    state
+            in
+            eerr r.cursor_ toError
+
+
+-- ONE OF WITH FALLBACK
+
+
+oneOfWithFallback : List (Parser x a) -> a -> Parser x a
+oneOfWithFallback parsers fallback =
+    oneOfElse parsers (\_ -> fallback)
+
+
+{-| `oneOfWithFallback` with a fallback that is computed only if no parser starts. t5 uses it for every fallback that has
+work to do: in a loop, the reverse of the items so far would otherwise be made at each item.
+-}
+oneOfElse : List (Parser x a) -> (() -> a) -> Parser x a
+oneOfElse parsers fallback =
+    Parser <| \fpc state -> oowfHelp fpc state parsers fallback
+
+
+oowfHelp : Anchor -> State -> List (Parser x a) -> (() -> a) -> T5.IO.IO (PStep x a)
+oowfHelp fpc state parsers fallback =
+    case parsers of
+        [] ->
+            eok (fallback ()) state
+
+        Parser parser :: parsers_1 ->
+            T5.IO.chain (parser fpc state) <| \result ->
+            case result of
+                Eerr _ _ ->
+                    oowfHelp fpc state parsers_1 fallback
+
+                _ ->
+                    T5.IO.ok result
+
+
+-- MONAD
+
+
+chain : Parser x a -> (a -> Parser x b) -> Parser x b
+chain (Parser parserA) callback =
+    Parser <| \fpc state ->
+        T5.IO.chain (parserA fpc state) <| \result ->
+        case result of
+            Cok a s ->
+                case callback a of
+                    Parser parserB ->
+                        T5.IO.chain (parserB fpc s) <| \result2 ->
+                        case result2 of
+                            Eok b s2 ->
+                                cok b s2
+
+                            Eerr c t ->
+                                cerr c t
+
+                            _ ->
+                                T5.IO.ok result2
+
+            Eok a s ->
+                case callback a of
+                    Parser parserB ->
+                        parserB fpc s
+
+            Cerr c t ->
+                cerr c t
+
+            Eerr c t ->
+                eerr c t
+
+
+-- FROM BYTESTRING
+
+
+fromByteString : Parser x a -> (Cursor -> x) -> Kernel.ByteString.ByteString -> T5.IO.IO (Result x a)
+fromByteString (Parser parser) toBadEnd bytes =
+    let
+        pos =
+            Cursor.start bytes
+    in
+    T5.IO.chain
+        (parser () { pos_ = pos, end_ = Cursor.end pos, indent_ = Indent 0, cursor_ = Cursor 0 })
+        (finish toBadEnd)
+
+
+finish : (Cursor -> x) -> PStep x a -> T5.IO.IO (Result x a)
+finish toBadEnd result =
+    case result of
+        Cok a s ->
+            toOk toBadEnd a s
+
+        Eok a s ->
+            toOk toBadEnd a s
+
+        Cerr c t ->
+            toErr c t
+
+        Eerr c t ->
+            toErr c t
+
+
+toOk : (Cursor -> x) -> a -> State -> T5.IO.IO (Result x a)
+toOk toBadEnd a r =
+    if eqAddr r.pos_ r.end_ then
+        T5.IO.ok (Ok a)
+
+    else
+        T5.IO.ok (Err (toBadEnd r.cursor_))
+
+
+toErr : Cursor -> (Cursor -> x) -> T5.IO.IO (Result x a)
+toErr cur toError =
+    T5.IO.ok (Err (toError cur))
+
+
+-- FROM SNIPPET
+
+
+type alias Snippet =
+    { s_fpc_ : Anchor
+    , s_pos_ : Pos
+    , s_end_ : Pos
+    , s_cur_ : Cursor
+    }
+
+
+fromSnippet : Parser x a -> (Cursor -> x) -> Snippet -> T5.IO.IO (Result x a)
+fromSnippet (Parser parser) toBadEnd r =
+    let
+        state =
+            { pos_ = r.s_pos_, end_ = r.s_end_, indent_ = Indent 0, cursor_ = r.s_cur_ }
+    in
+    T5.IO.chain (parser r.s_fpc_ state) (finish toBadEnd)
+
+
+-- POSITION
+
+
+getPosition : Parser x A.Position
+getPosition =
+    Parser <| \_ state -> eok (A.Position state.cursor_) state
+
+
+getRegion : Parser x () -> Parser x A.Region
+getRegion (Parser parser) =
+    Parser <| \fpc state ->
+        T5.IO.chain (parser fpc state) <| \result ->
+        case result of
+            Cok () s ->
+                cok (A.Region state.cursor_ s.cursor_) s
+
+            Eok () s ->
+                eok (A.Region state.cursor_ s.cursor_) s
+
+            Cerr c t ->
+                cerr c t
+
+            Eerr c t ->
+                eerr c t
+
+
+addLocation : Parser x a -> Parser x (A.Located a)
+addLocation (Parser parser) =
+    Parser <| \fpc state ->
+        T5.IO.chain (parser fpc state) <| \result ->
+        case result of
+            Cok a s ->
+                cok (A.At (A.Region state.cursor_ s.cursor_) a) s
+
+            Eok a s ->
+                eok (A.At (A.Region state.cursor_ s.cursor_) a) s
+
+            Cerr c t ->
+                cerr c t
+
+            Eerr c t ->
+                eerr c t
+
+
+addEnd : A.Position -> a -> Parser x (A.Located a)
+addEnd start value =
+    Parser <| \_ state -> eok (A.at start (A.Position state.cursor_) value) state
+
+
+-- INDENT
+
+
+withIndent : Parser x a -> Parser x a
+withIndent (Parser parser) =
+    Parser <| \fpc r ->
+        T5.IO.chain
+            (parser fpc { pos_ = r.pos_, end_ = r.end_, indent_ = toIndent r.cursor_, cursor_ = r.cursor_ }) <| \result ->
+        restoreIndent r.indent_ result
+
+
+withBacksetIndent : Word32.Word32 -> Parser x a -> Parser x a
+withBacksetIndent backset (Parser parser) =
+    Parser <| \fpc r ->
+        T5.IO.chain
+            (parser
+                 fpc
+                 { pos_ = r.pos_
+                 , end_ = r.end_
+                 , indent_ = backsetIndent (toIndent r.cursor_) backset
+                 , cursor_ = r.cursor_
+                 }
+            ) <| \result ->
+        restoreIndent r.indent_ result
+
+
+restoreIndent : Indent -> PStep x a -> T5.IO.IO (PStep x a)
+restoreIndent indent result =
+    case result of
+        Cok a r ->
+            cok a { pos_ = r.pos_, end_ = r.end_, indent_ = indent, cursor_ = r.cursor_ }
+
+        Eok a r ->
+            eok a { pos_ = r.pos_, end_ = r.end_, indent_ = indent, cursor_ = r.cursor_ }
+
+        _ ->
+            T5.IO.ok result
+
+
+toIndent : Cursor -> Indent
+toIndent (Cursor cur) =
+    Indent (Word32.fromInt (Word64.toInt cur))
+
+
+backsetIndent : Indent -> Word32.Word32 -> Indent
+backsetIndent (Indent indent) backset =
+    Indent (indent - backset)
+
+
+-- CONTEXT
+
+
+inContext : (x -> Cursor -> y) -> Parser y start -> Parser x a -> Parser y a
+inContext addContext (Parser parserStart) (Parser parserA) =
+    Parser <| \fpc state ->
+        T5.IO.chain (parserStart fpc state) <| \resultS ->
+        case resultS of
+            Cok _ s ->
+                T5.IO.chain (parserA fpc s) <| \result ->
+                case result of
+                    Cok a s2 ->
+                        cok a s2
+
+                    Eok a s2 ->
+                        cok a s2
+
+                    Cerr c tx ->
+                        cerr state.cursor_ (addContext (tx c))
+
+                    Eerr c tx ->
+                        cerr state.cursor_ (addContext (tx c))
+
+            Eok _ s ->
+                T5.IO.chain (parserA fpc s) <| \result ->
+                case result of
+                    Cok a s2 ->
+                        cok a s2
+
+                    Eok a s2 ->
+                        eok a s2
+
+                    Cerr c tx ->
+                        cerr state.cursor_ (addContext (tx c))
+
+                    Eerr c tx ->
+                        eerr state.cursor_ (addContext (tx c))
+
+            Cerr c t ->
+                cerr c t
+
+            Eerr c t ->
+                eerr c t
+
+
+specialize : (x -> Cursor -> y) -> Parser x a -> Parser y a
+specialize addContext (Parser parser) =
+    Parser <| \fpc state ->
+        T5.IO.chain (parser fpc state) <| \result ->
+        case result of
+            Cok a s ->
+                cok a s
+
+            Eok a s ->
+                eok a s
+
+            Cerr c tx ->
+                cerr state.cursor_ (addContext (tx c))
+
+            Eerr c tx ->
+                eerr state.cursor_ (addContext (tx c))
+
+
+-- SYMBOLS
+
+
+word1 : Word8.Word8 -> (Cursor -> x) -> Parser x ()
+word1 word toError =
+    Parser <| \_ r ->
+        if ltAddr r.pos_ r.end_ && eqIndex r.pos_ 0 word then
+            let
+                newState =
+                    { pos_ = plus r.pos_ 1, end_ = r.end_, indent_ = r.indent_, cursor_ = slide r.cursor_ 1 }
+            in
+            cok () newState
+
+        else
+            eerr r.cursor_ toError
+
+
+word2 : Word8.Word8 -> Word8.Word8 -> (Cursor -> x) -> Parser x ()
+word2 w1 w2 toError =
+    Parser <| \_ r ->
+        if ltAddrOff r.pos_ 1 r.end_ && eqIndex r.pos_ 0 w1 && eqIndex r.pos_ 1 w2 then
+            let
+                newState =
+                    { pos_ = plus r.pos_ 2, end_ = r.end_, indent_ = r.indent_, cursor_ = slide r.cursor_ 2 }
+            in
+            cok () newState
+
+        else
+            eerr r.cursor_ toError
+
+
+-- SKIP UTF8
+
+
+skipUtf8 : Pos -> Pos -> Word8.Word8 -> Pos
+skipUtf8 pos end byte =
+    if byte == 0 then
+        pos
+
+    else if byte < 0x80 then
+        plus pos 1
+
+    else
+        plus pos (Bytes.utf8Width pos end byte)
+
+
+-- KEYWORDS
+
+
+{-| Kernel.Keyword has the parser; Haskell has one for each length here (k2 to k12).
+-}
+isNotDirtyEnd : Pos -> Pos -> Bool
+isNotDirtyEnd pos end =
+    eqAddr pos end || eqAddr pos (chompInner pos end (byteAt pos 0))

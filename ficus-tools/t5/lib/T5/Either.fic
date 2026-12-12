@@ -1,4 +1,4 @@
-module T5.Either exposing (andMap, chain, foldl, forEach, map2, sequence, traverse)
+module T5.Either exposing (andMap, chain, foldl, forEach, map2, sequence, traverse, lefts, rights, partition)
 
 -- Haskell's Applicative and Monad functions at Either, which is Result: the first failure wins (R9 to R11).
 
@@ -43,3 +43,31 @@ sequence list =
 foldl : (b -> a -> Result e b) -> b -> List a -> Result e b
 foldl func start list =
     T5.Monad.foldl Ok chain func start list
+
+
+
+lefts : List (Result e a) -> List e
+lefts list =
+    Tuple.first (partition list)
+
+
+rights : List (Result e a) -> List a
+rights list =
+    Tuple.second (partition list)
+
+
+{-| `partitionEithers`
+-}
+partition : List (Result e a) -> ( List e, List a )
+partition list =
+    List.foldr
+        (\value ( errors, values ) ->
+            case value of
+                Err e ->
+                    ( e :: errors, values )
+
+                Ok a ->
+                    ( errors, a :: values )
+        )
+        ( [], [] )
+        list

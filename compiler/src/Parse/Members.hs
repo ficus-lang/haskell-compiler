@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash, OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings #-}
 -- Ficus (ATTACH, stage A1): the `where` block after a custom type declaration, and the check that
 -- a type alias has none.
 --
@@ -118,7 +118,7 @@ deriveNames revNames =
       Space.chomp E.CT_DeriveSpace
       oneOfWithFallback
         [ do  Space.checkIndent end E.CT_Derive                -- an empty error: only selects the fallback
-              word1 0x2C#Word8 {-,-} E.CT_Derive               -- same
+              word1 0x2C {-,-} E.CT_Derive               -- same
               Space.chompAndCheckIndent E.CT_DeriveSpace E.CT_Derive
               deriveNames (name : revNames)
         ]

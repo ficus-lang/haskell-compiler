@@ -1,6 +1,4 @@
-{-# LANGUAGE BangPatterns, EmptyDataDecls, ExtendedLiterals, MagicHash,
-OverloadedStrings, QuasiQuotes, TemplateHaskell, UnboxedTuples
-#-}
+{-# LANGUAGE BangPatterns, EmptyDataDecls, OverloadedStrings, QuasiQuotes, TemplateHaskell, UnboxedTuples #-}
 module Elm.Kernel
   ( Content(..)
   , Chunk(..)
@@ -13,14 +11,11 @@ module Elm.Kernel
 
 
 import Control.Monad (liftM, liftM2)
+import Data.Coerce (coerce)
 import qualified Data.ByteString.Internal as BS
 import qualified Data.List as List
 import qualified Data.Map as Map
-import GHC.Exts (isTrue#)
-import GHC.ForeignPtr (ForeignPtr(..), ForeignPtrContents)
-import GHC.Int (Int(..))
-import GHC.Prim
-import GHC.Word (Word8(..))
+import GHC.Word (Word8)
 
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
@@ -31,7 +26,7 @@ import qualified AST.Source as Src
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
-import qualified AST.Prim.Variable as Var
+import qualified Bytes.Chomp as Var
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified Parse.Module as Module (chompImports)
@@ -100,11 +95,11 @@ fromByteString pkg foreigns bytes =
 
 parser :: Pkg.Name -> Foreigns -> Parser () Content
 parser pkg foreigns =
-  do  word2 0x2F#Word8 0x2A#Word8 {-/*-} toError
+  do  word2 0x2F 0x2A {-/*-} toError
       Space.chomp ignoreError
       Space.checkFreshLine toError
       imports <- specialize ignoreError (Module.chompImports [])
-      word2 0x2A#Word8 0x2F#Word8 {-*/-} toError
+      word2 0x2A 0x2F {-*/-} toError
       chunks <- parseChunks (toVarTable pkg foreigns imports) Map.empty Map.empty
       return (Content imports chunks)
 
@@ -132,51 +127,51 @@ parseChunks vtable enums fields =
           else P.cerr cur toError
 
 
-data Answer = Answer [Chunk] Addr# Cursor
+data Answer = Answer [Chunk] P.Pos Cursor
 
 
-chompChunks :: VarTable -> Enums -> Fields -> ForeignPtrContents -> Addr# -> Addr# -> Cursor -> Addr# -> [Chunk] -> IO Answer
+chompChunks :: VarTable -> Enums -> Fields -> P.Anchor -> P.Pos -> P.Pos -> Cursor -> P.Pos -> [Chunk] -> IO Answer
 chompChunks vs es fs fpc pos end cur lastPos revChunks =
   if notLtAddr pos end then
     let !js = toBS fpc lastPos end in
     pure $ Answer (reverse (JS js : revChunks)) pos cur
 
   else
-    case indexWord8OffAddr# pos 0# of
-      0x5F#Word8 {-_-} ->
+    case P.byteAt pos 0 of
+      0x5F {-_-} ->
         let
-          !pos1 = plusAddr# pos 1#
-          !pos3 = plusAddr# pos 3#
+          !pos1 = P.plus pos 1
+          !pos3 = P.plus pos 3
         in
-        if leAddr pos3 end && eqIndex pos1 0# 0x5F#Word8 {-_-} then
+        if leAddr pos3 end && eqIndex pos1 0 0x5F {-_-} then
           let !js = toBS fpc lastPos pos in
-          chompTag vs es fs fpc pos3 end (slide cur 3#Word64) (JS js : revChunks)
+          chompTag vs es fs fpc pos3 end (slide cur 3) (JS js : revChunks)
         else
-          chompChunks vs es fs fpc pos1 end (slide cur 1#Word64) lastPos revChunks
+          chompChunks vs es fs fpc pos1 end (slide cur 1) lastPos revChunks
 
-      0x0A#Word8 {-\n-} ->
-        chompChunks vs es fs fpc (plusAddr# pos 1#) end (newline cur) lastPos revChunks
+      0x0A {-\n-} ->
+        chompChunks vs es fs fpc (P.plus pos 1) end (newline cur) lastPos revChunks
 
       word ->
         do  let !newPos = skipUtf8 pos end word
             if eqAddr pos newPos
               then $(Crash.crashIO 'chompChunks) "kernel must be UTF8"
-              else chompChunks vs es fs fpc newPos end (slide cur 1#Word64) lastPos revChunks
+              else chompChunks vs es fs fpc newPos end (slide cur 1) lastPos revChunks
 
 
-toBS :: ForeignPtrContents -> Addr# -> Addr# -> BS.ByteString
-toBS fpc pos end =
-  BS.BS (ForeignPtr pos fpc) (I# (minusAddr# end pos))
+toBS :: P.Anchor -> P.Pos -> P.Pos -> BS.ByteString
+toBS =
+  P.sliceBytes
 
 
 
 -- relies on external checks in chompChunks
-chompTag :: VarTable -> Enums -> Fields -> ForeignPtrContents -> Addr# -> Addr# -> Cursor -> [Chunk] -> IO Answer
+chompTag :: VarTable -> Enums -> Fields -> P.Anchor -> P.Pos -> P.Pos -> Cursor -> [Chunk] -> IO Answer
 chompTag vs es fs fpc pos end cur revChunks =
   let
     !(# newPos, newCur #) = chompTagName pos end cur
-    !tagPos = plusAddr# pos (-1#)
-    !word = W8# (indexWord8OffAddr# tagPos 0#)
+    !tagPos = P.plus pos (-1)
+    !word = P.byteAt tagPos 0
   in
   if word == 0x24 {-$-} then
     do  name <- N.fromAddr pos newPos
@@ -205,15 +200,15 @@ chompTag vs es fs fpc pos end cur revChunks =
 
 -- Ficus (CACHE-1): the name of a tag never takes a quote, which ends a string such as '__1_STYLE' there. A guard of its own,
 -- whatever Parse.Variable takes as the characters of a source name (the primed names of E4 once lost that quote here).
-chompTagName :: Addr# -> Addr# -> Cursor -> (# Addr#, Cursor #)
+chompTagName :: P.Pos -> P.Pos -> Cursor -> (# P.Pos, Cursor #)
 chompTagName pos end !cur =
-  if ltAddr pos end && neIndex pos 0# 0x27#Word8 {-'-}
+  if ltAddr pos end && neIndex pos 0 0x27 {-'-}
   then
     let
-      !next = Var.chompInner pos end (indexWord8OffAddr# pos 0#)
+      !next = Var.chompInner pos end (P.byteAt pos 0)
     in
     if ltAddr pos next
-    then chompTagName next end (slide cur 1#Word64)
+    then chompTagName next end (slide cur 1)
     else (# pos, cur #)
   else
     (# pos, cur #)
@@ -322,29 +317,19 @@ toPrefix home maybeAlias =
 toKernelKey :: Module.Kernel -> N.Name -> Key
 toKernelKey prefix name =
   Key $ N.fromString $
-    S.join (Module.kernelToString prefix) 0x5F#Word8 {-_-} (N.toString name)
+    S.join (Module.kernelToString prefix) 0x5F {-_-} (N.toString name)
 
 
 toPrefixKey :: Module.Prefix -> N.Name -> Key
 toPrefixKey prefix name =
   Key $ N.fromString $
-    S.join (Module.prefixToString prefix) 0x5F#Word8 {-_-} (N.toString name)
+    S.join (Module.prefixToString prefix) 0x5F {-_-} (N.toString name)
 
 
 hasDot :: Module.Name -> Bool
 hasDot home =
-    loop 0#
-  where
-    !(S.String ba) = Module.toString home
-    !len = sizeofByteArray# ba
+  S.contains 0x2E {-.-} (Module.toString home)
 
-    loop i =
-      if isTrue# (i <# len) then
-        if isTrue# (eqWord8# 0x2E#Word8 (indexWord8Array# ba i))
-        then True
-        else loop (i +# 1#)
-      else
-        False
 
 
 toNames :: Src.Exposing -> [N.Name]
@@ -373,14 +358,14 @@ toName exposed =
 eChunk :: Chunk -> E.Builder
 eChunk chunk =
   case chunk of
-    JS     c   -> E.u8# 0#Word8 <> E.byteString64 c
-    ElmVar h n -> E.u8# 1#Word8 <> ModuleName.eCanonical h <> N.encode n
-    JsVar  h n -> E.u8# 2#Word8 <> Module.eKernel h <> N.encode n
-    ElmField f -> E.u8# 3#Word8 <> N.encode f
-    JsField  f -> E.u8# 4#Word8 <> E.int f
-    JsEnum   i -> E.u8# 5#Word8 <> E.int i
-    Debug      -> E.u8# 6#Word8
-    Prod       -> E.u8# 7#Word8
+    JS     c   -> E.u8  0 <> E.byteString64 c
+    ElmVar h n -> E.u8  1 <> ModuleName.eCanonical h <> N.encode n
+    JsVar  h n -> E.u8  2 <> Module.eKernel h <> N.encode n
+    ElmField f -> E.u8  3 <> N.encode f
+    JsField  f -> E.u8  4 <> E.int f
+    JsEnum   i -> E.u8  5 <> E.int i
+    Debug      -> E.u8  6
+    Prod       -> E.u8  7
 
 
 dChunk :: D.Decoder Chunk

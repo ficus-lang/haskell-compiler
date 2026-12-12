@@ -1,0 +1,236 @@
+module Compiler.String exposing
+    ( String(..)
+    , empty, isEmpty, size
+    , toBuilder, toEscapedBuilder, toByteString, toChars
+    , ascii, fromAddr, fromChars
+    , join, split, contains, startsWith, dropBytes
+    , prepend3, fromBytes, varIndexed, letterName, indexed
+    , equal, compareLexical, compareFast
+    )
+
+-- The compiler's String (src/utils/String.hs; kernel, by hand; C side: t5_text.c): UTF-8 bytes in Haskell, a Ficus String
+-- here. It is a type of its own for its order: the length in bytes first, then the bytes. Maps of names are sorted by it, and
+-- that order is seen in the compiler's output. Sizes and places count bytes.
+
+import Compiler.Bytes.Cursor exposing (Pos(..))
+import Kernel.Builder exposing (Builder)
+import Kernel.ByteString exposing (ByteString)
+import String as Text
+import T5.IO
+import Word8 exposing (Word8)
+
+
+extern "t5_text_size" textSize : Text.String -> Int
+
+
+extern "t5_text_compare_fast" textCompareFast : Text.String -> Text.String -> Int
+
+
+extern "t5_text_compare_lexical" textCompareLexical : Text.String -> Text.String -> Int
+
+
+extern "t5_text_byte" textByte : Text.String -> Int -> Int
+
+
+extern "t5_text_find" textFind : Text.String -> Int -> Int -> Int
+
+
+extern "t5_text_slice" textSlice : Text.String -> Int -> Int -> Text.String
+
+
+extern "t5_text_replace" textReplace : Text.String -> Int -> Int -> Text.String
+
+
+type String
+    = String Text.String
+    where
+        compare : String -> String -> Order
+        compare a b =
+            compareFast a b
+
+
+empty : String
+empty =
+    String ""
+
+
+isEmpty : String -> Bool
+isEmpty (String s) =
+    s == ""
+
+
+size : String -> Int
+size (String s) =
+    textSize s
+
+
+
+-- TO
+
+
+toBuilder : String -> Builder
+toBuilder (String s) =
+    Kernel.Builder.stringUtf8 s
+
+
+{-| Every `before` written as `after`; both are ASCII.
+-}
+toEscapedBuilder : Word8 -> Word8 -> String -> Builder
+toEscapedBuilder before after (String s) =
+    Kernel.Builder.stringUtf8 (textReplace s (Word8.toInt before) (Word8.toInt after))
+
+
+toByteString : String -> T5.IO.IO ByteString
+toByteString (String s) =
+    T5.IO.ok (Kernel.ByteString.fromString s)
+
+
+toChars : String -> Text.String
+toChars (String s) =
+    s
+
+
+
+-- FROM
+
+
+{-| `[ascii|...|]`: the translator writes it for the literals at this type.
+-}
+ascii : Text.String -> String
+ascii s =
+    String s
+
+
+fromAddr : Pos -> Pos -> T5.IO.IO String
+fromAddr (Pos pos) (Pos end) =
+    T5.IO.ok (String (Kernel.ByteString.textSlice pos.at end.at pos.bytes))
+
+
+fromChars : Text.String -> String
+fromChars s =
+    String s
+
+
+fromBytes : List Word8 -> String
+fromBytes words =
+    String (Kernel.ByteString.toText (Kernel.ByteString.fromBytes words))
+
+
+
+-- LOOKING INSIDE
+
+
+contains : Word8 -> String -> Bool
+contains byte (String s) =
+    textFind s 0 (Word8.toInt byte) >= 0
+
+
+startsWith : String -> String -> Bool
+startsWith (String prefix) (String s) =
+    Text.startsWith prefix s
+
+
+{-| The string without its first bytes (which it must have).
+-}
+dropBytes : Int -> String -> String
+dropBytes n (String s) =
+    String (textSlice s n (textSize s))
+
+
+
+-- BUILDING NAMES
+
+
+{-| Three bytes before the string.
+-}
+prepend3 : Word8 -> Word8 -> Word8 -> String -> String
+prepend3 a b c (String s) =
+    String (Kernel.ByteString.toText (Kernel.ByteString.fromBytes [ a, b, c ]) ++ s)
+
+
+{-| `_v0`, `_v1`, ... (the local names of Optimize.Names)
+-}
+varIndexed : Int -> String
+varIndexed index =
+    String ("_v" ++ Text.fromInt index)
+
+
+{-| `a`, ..., `z`, then `a1`, `b1`, ... (the type variables of AST.Prim.TypeVar)
+-}
+letterName : Int -> String
+letterName index =
+    if index < 26 then
+        String (letter index)
+
+    else
+        String (letter (remainderBy 26 index) ++ Text.fromInt (index // 26))
+
+
+letter : Int -> Text.String
+letter i =
+    Text.fromChar (Char.fromCode (0x61 + i))
+
+
+{-| The name followed by the number, with `_` between them if the name ends in a digit; the name itself at 0.
+-}
+indexed : String -> Int -> String
+indexed ((String name) as string) index =
+    if index <= 0 then
+        string
+
+    else
+        let
+            end =
+                textByte name (textSize name - 1)
+        in
+        if 0x30 <= end && end <= 0x39 then
+            String (name ++ "_" ++ Text.fromInt index)
+
+        else
+            String (name ++ Text.fromInt index)
+
+
+
+-- JOIN AND SPLIT
+
+
+join : String -> Word8 -> String -> String
+join (String a) byte (String b) =
+    String (a ++ Text.fromChar (Char.fromCode (Word8.toInt byte)) ++ b)
+
+
+split : Word8 -> String -> List String
+split byte (String s) =
+    splitHelp s (Word8.toInt byte) 0 []
+
+
+splitHelp : Text.String -> Int -> Int -> List String -> List String
+splitHelp s byte start done =
+    let
+        i =
+            textFind s start byte
+    in
+    if i < 0 then
+        List.reverse (String (textSlice s start (textSize s)) :: done)
+
+    else
+        splitHelp s byte (i + 1) (String (textSlice s start i) :: done)
+
+
+
+-- ORDER
+
+
+equal : String -> String -> Bool
+equal (String a) (String b) =
+    a == b
+
+
+compareFast : String -> String -> Order
+compareFast (String a) (String b) =
+    Basics.compare (textCompareFast a b) 0
+
+
+compareLexical : String -> String -> Order
+compareLexical (String a) (String b) =
+    Basics.compare (textCompareLexical a b) 0

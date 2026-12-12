@@ -22,6 +22,7 @@ import qualified Data.List as List
 
 import Ficus.Mono.Embed (embedFiles)
 import qualified Ficus.Mono.ExternAsync as ExternAsync
+import Data.List.Utils (breakOn)
 
 
 loopRuntime :: String
@@ -103,12 +104,6 @@ patchSched text =
 
 replaceOnce :: String -> String -> String -> Either String String
 replaceOnce old new text =
-  case breakOn text of
-    Just (a, b) | Nothing <- breakOn b -> Right (a ++ new ++ b)
+  case breakOn old text of
+    Just (a, b) | Nothing <- breakOn old b -> Right (a ++ new ++ b)
     _ -> Left ("internal: Loop.patchSched: the scheduler text has not exactly one `" ++ takeWhile (/= '\n') (dropWhile (== ' ') old) ++ "`")
-  where
-    breakOn s = go "" s
-      where
-        go acc r
-          | old `List.isPrefixOf` r = Just (reverse acc, drop (length old) r)
-          | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }

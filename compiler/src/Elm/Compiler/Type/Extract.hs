@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, Rank2Types, TemplateHaskell #-}
+{-# LANGUAGE BangPatterns, TemplateHaskell #-}
 module Elm.Compiler.Type.Extract
   ( fromAnnotation
   , fromType
@@ -81,7 +81,7 @@ extract astType =
 toPublicName :: ModuleName.Canonical -> T.Name -> T.Name
 toPublicName (ModuleName.Canonical _ home) name =
   T.nameFromString $
-    S.join (Module.toString home) 0x2E#Word8 {-.-} (T.nameToString name)
+    S.join (Module.toString home) 0x2E {-.-} (T.nameToString name)
 
 
 
@@ -226,69 +226,61 @@ noDeps =
 
 
 newtype Extractor a =
-  Extractor (
-    forall result.
-      Set.Set Seen
-      -> Set.Set Seen
-      -> (Set.Set Seen -> Set.Set Seen -> a -> result)
-      -> result
-  )
+  Extractor (Set.Set Seen -> Set.Set Seen -> Step a)
+
+
+-- the aliases, the unions and the value
+data Step a =
+  Step (Set.Set Seen) (Set.Set Seen) a
 
 
 run :: Extractor a -> (Deps, a)
 run (Extractor k) =
-  k Set.empty Set.empty $ \aliases unions value ->
-    ( Deps aliases unions, value )
+  case k Set.empty Set.empty of
+    Step aliases unions value ->
+      ( Deps aliases unions, value )
 
 
 addAlias :: Seen -> a -> Extractor a
 addAlias alias value =
-  Extractor $ \aliases unions ok ->
-    ok (Set.insert alias aliases) unions value
+  Extractor $ \aliases unions ->
+    Step (Set.insert alias aliases) unions value
 
 
 addUnion :: Seen -> a -> Extractor a
 addUnion union value =
-  Extractor $ \aliases unions ok ->
-    ok aliases (Set.insert union unions) value
+  Extractor $ \aliases unions ->
+    Step aliases (Set.insert union unions) value
 
 
 instance Functor Extractor where
   fmap func (Extractor k) =
-    Extractor $ \aliases unions ok ->
-      let
-        ok1 a1 u1 value =
-          ok a1 u1 (func value)
-      in
-      k aliases unions ok1
+    Extractor $ \aliases unions ->
+      case k aliases unions of
+        Step a1 u1 value ->
+          Step a1 u1 (func value)
 
 
 instance Applicative Extractor where
   pure value =
-    Extractor $ \aliases unions ok ->
-      ok aliases unions value
+    Extractor $ \aliases unions ->
+      Step aliases unions value
 
   (<*>) (Extractor kf) (Extractor kv) =
-    Extractor $ \aliases unions ok ->
-      let
-        ok1 a1 u1 func =
-          let
-            ok2 a2 u2 value =
-              ok a2 u2 (func value)
-          in
-          kv a1 u1 ok2
-      in
-      kf aliases unions ok1
+    Extractor $ \aliases unions ->
+      case kf aliases unions of
+        Step a1 u1 func ->
+          case kv a1 u1 of
+            Step a2 u2 value ->
+              Step a2 u2 (func value)
 
 
 instance Monad Extractor where
   return = pure
 
   (>>=) (Extractor ka) callback =
-    Extractor $ \aliases unions ok ->
-      let
-        ok1 a1 u1 value =
+    Extractor $ \aliases unions ->
+      case ka aliases unions of
+        Step a1 u1 value ->
           case callback value of
-            Extractor kb -> kb a1 u1 ok
-      in
-      ka aliases unions ok1
+            Extractor kb -> kb a1 u1

@@ -14,6 +14,7 @@ module WasmYield
 -- (fic_wasm_yield_settle). Native and WASI command builds keep the text as it is.
 
 import qualified Data.List as List
+import Data.List.Utils (breakOn)
 
 import qualified WasmYieldMt
 
@@ -74,11 +75,3 @@ patchStep text =
         _ -> Left "internal: WASM-yield: fic_app_step has an unexpected shape"
   where
     stepHead = "static FIC_UNUSED void fic_app_step("
-
-
-breakOn :: String -> String -> Maybe (String, String)
-breakOn pat = go ""
-  where
-    go acc r
-      | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
-      | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }

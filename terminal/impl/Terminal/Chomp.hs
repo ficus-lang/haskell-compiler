@@ -1,4 +1,4 @@
-{-# LANGUAGE GADTs, Rank2Types #-}
+{-# LANGUAGE GADTs #-}
 module Terminal.Chomp
   ( chomp
   )
@@ -21,13 +21,13 @@ chomp maybeIndex strings args flags =
     (Chomper flagChomper) =
       chompFlags flags
 
-    ok suggest chunks flagValue =
+  in
+  case flagChomper (toSuggest maybeIndex) (toChunks strings) of
+    Ok suggest chunks flagValue ->
       fmap (flip (,) flagValue) <$> chompArgs suggest chunks args
 
-    err suggest flagError =
+    Err suggest flagError ->
       ( addSuggest (return []) suggest, Left (BadFlag flagError) )
-  in
-  flagChomper (toSuggest maybeIndex) (toChunks strings) ok err
 
 
 toChunks :: [String] -> [Chunk]
@@ -50,14 +50,12 @@ toSuggest maybeIndex =
 
 
 newtype Chomper x a =
-  Chomper (
-    forall result.
-      Suggest
-      -> [Chunk]
-      -> (Suggest -> [Chunk] -> a -> result)
-      -> (Suggest -> x -> result)
-      -> result
-  )
+  Chomper (Suggest -> [Chunk] -> Step x a)
+
+
+data Step x a
+  = Ok Suggest [Chunk] a
+  | Err Suggest x
 
 
 data Chunk =
@@ -149,22 +147,20 @@ chompCompleteArgs suggest chunks completeArgs =
 
 chompExactly :: Suggest -> [Chunk] -> Chomper ArgError a -> (Suggest, Either ArgError a)
 chompExactly suggest chunks (Chomper chomper) =
-  let
-    ok s cs value =
+  case chomper suggest chunks of
+    Ok s cs value ->
       case map _chunk cs of
         [] -> (s, Right value)
         es -> (s, Left (ArgExtras es))
 
-    err s argError =
+    Err s argError ->
       (s, Left argError)
-  in
-  chomper suggest chunks ok err
 
 
 chompOptional :: Suggest -> [Chunk] -> Chomper ArgError (Maybe a -> b) -> Parser a -> (Suggest, Either ArgError b)
 chompOptional suggest chunks (Chomper chomper) parser =
-  let
-    ok s1 cs func =
+  case chomper suggest chunks of
+    Ok s1 cs func ->
       case cs of
         [] ->
           (s1, Right (func Nothing))
@@ -179,19 +175,18 @@ chompOptional suggest chunks (Chomper chomper) parser =
                 [] -> (s2, Right (func (Just value)))
                 es -> (s2, Left (ArgExtras es))
 
-    err s1 argError =
+    Err s1 argError ->
       (s1, Left argError)
-  in
-  chomper suggest chunks ok err
 
 
 chompMultiple :: Suggest -> [Chunk] -> Chomper ArgError ([a] -> b) -> Parser a -> (Suggest, Either ArgError b)
 chompMultiple suggest chunks (Chomper chomper) parser =
-  let
-    err s1 argError =
+  case chomper suggest chunks of
+    Ok s1 cs func ->
+      chompMultipleHelp parser [] s1 cs func
+
+    Err s1 argError ->
       (s1, Left argError)
-  in
-  chomper suggest chunks (chompMultipleHelp parser []) err
 
 
 chompMultipleHelp :: Parser a -> [a] -> Suggest -> [Chunk] -> ([a] -> b) -> (Suggest, Either ArgError b)
@@ -227,22 +222,22 @@ chompRequiredArgs numChunks args =
 
 chompArg :: Int -> Parser a -> Chomper ArgError a
 chompArg numChunks parser@(Parser singular _ _ _ toExamples) =
-  Chomper $ \suggest chunks ok err ->
+  Chomper $ \suggest chunks ->
     case chunks of
       [] ->
         let
           newSuggest = makeSuggestion suggest (suggestArg parser numChunks)
           theError = ArgMissing (Expectation singular (toExamples ""))
         in
-        err newSuggest theError
+        Err newSuggest theError
 
       Chunk index string : otherChunks ->
         case tryToParse suggest parser index string of
           (newSuggest, Left expectation) ->
-            err newSuggest (ArgBad string expectation)
+            Err newSuggest (ArgBad string expectation)
 
           (newSuggest, Right arg) ->
-            ok newSuggest otherChunks arg
+            Ok newSuggest otherChunks arg
 
 
 suggestArg :: Parser a -> Int -> Int -> Maybe (IO [String])
@@ -314,39 +309,39 @@ chompFlag flag =
 
 chompOnOffFlag :: String -> Chomper FlagError Bool
 chompOnOffFlag flagName =
-  Chomper $ \suggest chunks ok err ->
+  Chomper $ \suggest chunks ->
     case findFlag flagName chunks of
       Nothing ->
-        ok suggest chunks False
+        Ok suggest chunks False
 
       Just (FoundFlag before value after) ->
         case value of
           DefNope ->
-            ok suggest (before ++ after) True
+            Ok suggest (before ++ after) True
 
           Possibly chunk ->
-            ok suggest (before ++ chunk : after) True
+            Ok suggest (before ++ chunk : after) True
 
           Definitely _ string ->
-            err suggest (FlagWithValue flagName string)
+            Err suggest (FlagWithValue flagName string)
 
 
 chompNormalFlag :: String -> Parser a -> Chomper FlagError (Maybe a)
 chompNormalFlag flagName parser@(Parser singular _ _ _ toExamples) =
-  Chomper $ \suggest chunks ok err ->
+  Chomper $ \suggest chunks ->
     case findFlag flagName chunks of
       Nothing ->
-        ok suggest chunks Nothing
+        Ok suggest chunks Nothing
 
       Just (FoundFlag before value after) ->
         let
           attempt index string =
             case tryToParse suggest parser index string of
               (newSuggest, Left expectation) ->
-                err newSuggest (FlagWithBadValue flagName string expectation)
+                Err newSuggest (FlagWithBadValue flagName string expectation)
 
               (newSuggest, Right flagValue) ->
-                ok newSuggest (before ++ after) (Just flagValue)
+                Ok newSuggest (before ++ after) (Just flagValue)
         in
         case value of
           Definitely index string ->
@@ -356,7 +351,7 @@ chompNormalFlag flagName parser@(Parser singular _ _ _ toExamples) =
             attempt index string
 
           DefNope ->
-            err suggest (FlagWithNoValue flagName (Expectation singular (toExamples "")))
+            Err suggest (FlagWithNoValue flagName (Expectation singular (toExamples "")))
 
 
 
@@ -420,13 +415,13 @@ findFlagHelp revPrev loneFlag flagPrefix chunks =
 
 checkForUnknownFlags :: Flags a -> Chomper FlagError ()
 checkForUnknownFlags flags =
-  Chomper $ \suggest chunks ok err ->
+  Chomper $ \suggest chunks ->
     case filter startsWithDash chunks of
       [] ->
-        ok suggest chunks ()
+        Ok suggest chunks ()
 
       unknownFlags@(Chunk _ unknownFlag : _) ->
-        err
+        Err
           (makeSuggestion suggest (suggestFlag unknownFlags flags))
           (FlagUnknown unknownFlag flags)
 
@@ -475,40 +470,44 @@ getFlagName flag =
 
 instance Functor (Chomper x) where
   fmap func (Chomper chomper) =
-    Chomper $ \i w ok err ->
-      let
-        ok1 s1 cs1 value =
-          ok s1 cs1 (func value)
-      in
-      chomper i w ok1 err
+    Chomper $ \i w ->
+      case chomper i w of
+        Ok s1 cs1 value ->
+          Ok s1 cs1 (func value)
+
+        Err s1 x ->
+          Err s1 x
 
 
 instance Applicative (Chomper x) where
   pure value =
-    Chomper $ \ss cs ok _ ->
-      ok ss cs value
+    Chomper $ \ss cs ->
+      Ok ss cs value
 
   (<*>) (Chomper funcChomper) (Chomper argChomper) =
-    Chomper $ \s cs ok err ->
-      let
-        ok1 s1 cs1 func =
-          let
-            ok2 s2 cs2 value =
-              ok s2 cs2 (func value)
-          in
-          argChomper s1 cs1 ok2 err
-      in
-      funcChomper s cs ok1 err
+    Chomper $ \s cs ->
+      case funcChomper s cs of
+        Err s1 x ->
+          Err s1 x
+
+        Ok s1 cs1 func ->
+          case argChomper s1 cs1 of
+            Err s2 x ->
+              Err s2 x
+
+            Ok s2 cs2 value ->
+              Ok s2 cs2 (func value)
 
 
 instance Monad (Chomper x) where
   return = pure
 
   (>>=) (Chomper aChomper) callback =
-    Chomper $ \s cs ok err ->
-      let
-        ok1 s1 cs1 a =
+    Chomper $ \s cs ->
+      case aChomper s cs of
+        Err s1 x ->
+          Err s1 x
+
+        Ok s1 cs1 a ->
           case callback a of
-            Chomper bChomper -> bChomper s1 cs1 ok err
-      in
-      aChomper s cs ok1 err
+            Chomper bChomper -> bChomper s1 cs1

@@ -1,6 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, OverloadedStrings,
-QuasiQuotes, TemplateHaskell, UnboxedTuples
-#-}
+{-# LANGUAGE BangPatterns, OverloadedStrings, QuasiQuotes, TemplateHaskell #-}
 module Generate.JavaScript.Name
   ( Name
   , toBuilder
@@ -23,13 +21,9 @@ module Generate.JavaScript.Name
 
 
 import qualified Data.ByteString.Builder as B
-import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Set as Set
-import GHC.Int (Int(..))
-import GHC.Prim
-import GHC.ST (ST(ST), runST)
-import GHC.Word (Word8(..))
+import GHC.Word (Word8)
 
 import qualified Crash
 import qualified String as S
@@ -90,7 +84,7 @@ fromKernel home name =
 homeToBuilder :: ModuleName.Canonical -> B.Builder
 homeToBuilder (ModuleName.Canonical pkg home) =
   usd <> Pkg.toJavaScriptBuilder pkg <>
-  usd <> S.toEscapedBuilder 0x2E#Word8 {-.-} 0x24#Word8 {-$-} (Module.toString home)
+  usd <> S.toEscapedBuilder 0x2E {-.-} 0x24 {-$-} (Module.toString home)
 
 
 
@@ -210,22 +204,8 @@ intToAsciiHelp width blockSize badFields n =
 
 
 packName :: [Word8] -> N.Name
-packName words0 =
-  runST $ ST $ \s0 ->
-    case newByteArray# len          s0 of { (# s1, mba #) ->
-    case loop mba 0# words0         s1 of {    s2         ->
-    case unsafeFreezeByteArray# mba s2 of { (# s3, ba  #) ->
-      (# s3, N.fromString (S.String ba) #)
-    }}}
-  where
-    !(I# len) = List.length words0
-
-    loop mba i list s0 =
-      case list of
-        []         -> s0
-        W8# w : ws ->
-          case writeWord8Array# mba i w s0 of
-            s1 -> loop mba (i +# 1#) ws s1
+packName =
+  N.fromString . S.fromBytes
 
 
 

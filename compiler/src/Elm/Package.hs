@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, QuasiQuotes, MagicHash, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, QuasiQuotes, UnboxedTuples #-}
 module Elm.Package
   ( Name(..)
   , Canonical(..)
@@ -34,8 +34,8 @@ import qualified Data.ByteString.Builder as B
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Utf8 as Utf8
-import GHC.Exts (isTrue#)
-import GHC.Prim
+import Data.Coerce (coerce)
+import GHC.Word (Word8)
 import System.FilePath ((</>))
 
 import qualified Bytes.Decode as D
@@ -99,16 +99,14 @@ toFilePath (Name author project) =
 
 toJsonString :: Name -> Json.String
 toJsonString (Name author project) =
-    Utf8.Utf8 ba
-  where
-    !(S.String ba) = S.join (coerce author) 0x2F#Word8 {-/-} (coerce project)
+  Utf8.fromString (S.join (coerce author) 0x2F {-/-} (coerce project))
 
 
 toJavaScriptBuilder :: Name -> B.Builder
 toJavaScriptBuilder (Name author project) =
-  S.toEscapedBuilder 0x2D#Word8 {---} 0x5F#Word8 {-_-} (coerce author)
+  S.toEscapedBuilder 0x2D {---} 0x5F {-_-} (coerce author)
   <> B.word8 0x24 {-$-} <>
-  S.toEscapedBuilder 0x2D#Word8 {---} 0x5F#Word8 {-_-} (coerce project)
+  S.toEscapedBuilder 0x2D {---} 0x5F {-_-} (coerce project)
 
 
 
@@ -279,27 +277,27 @@ keyDecoder toError =
 parser :: P.Parser A.Position Name
 parser =
   do  author <- parseName isAlphaOrDigit isAlphaOrDigit
-      P.word1 0x2F#Word8 {-/-} A.Position
+      P.word1 0x2F {-/-} A.Position
       project <- parseName isLower isLowerOrDigit
       return $ Name (Author author) (Project project)
 
 
-parseName :: (Word8# -> Bool) -> (Word8# -> Bool) -> P.Parser A.Position S.String
+parseName :: (Word8 -> Bool) -> (Word8 -> Bool) -> P.Parser A.Position S.String
 parseName isGoodStart isGoodInner =
   P.Parser $ \_ (P.State pos end indent cur) ->
     if P.notLtAddr pos end then
       P.eerr cur A.Position
     else
-      let !word = indexWord8OffAddr# pos 0# in
+      let !word = P.byteAt pos 0 in
       if not (isGoodStart word) then
         P.eerr cur A.Position
       else
         let
-          !(# isGood, newPos #) = chompName isGoodInner (plusAddr# pos 1#) end False
-          !len = minusAddr# newPos pos
-          !newCur = P.slide cur (wordToWord64# (int2Word# len))
+          !(# isGood, newPos #) = chompName isGoodInner (P.plus pos 1) end False
+          !len = P.minus newPos pos
+          !newCur = P.slide cur (fromIntegral len)
         in
-        if isGood && isTrue# (len <# 256#) then
+        if isGood && len < 256 then
           do  let !newState = P.State newPos end indent newCur
               name <- S.fromAddr pos newPos
               P.cok name newState
@@ -307,42 +305,42 @@ parseName isGoodStart isGoodInner =
           P.cerr newCur A.Position
 
 
-isLower :: Word8# -> Bool
+isLower :: Word8 -> Bool
 isLower w =
-  isBetween 0x61#Word8 w 0x7A#Word8 {-a-} {-z-}
+  isBetween 0x61 w 0x7A {-a-} {-z-}
 
 
-isLowerOrDigit :: Word8# -> Bool
+isLowerOrDigit :: Word8 -> Bool
 isLowerOrDigit w =
-     isBetween 0x61#Word8 w 0x7A#Word8 {-a-} {-z-}
-  || isBetween 0x30#Word8 w 0x39#Word8 {-0-} {-9-}
+     isBetween 0x61 w 0x7A {-a-} {-z-}
+  || isBetween 0x30 w 0x39 {-0-} {-9-}
 
 
-isAlphaOrDigit :: Word8# -> Bool
+isAlphaOrDigit :: Word8 -> Bool
 isAlphaOrDigit w =
-     isBetween 0x61#Word8 w 0x7A#Word8 {-a-} {-z-}
-  || isBetween 0x41#Word8 w 0x5A#Word8 {-A-} {-Z-}
-  || isBetween 0x30#Word8 w 0x39#Word8 {-0-} {-9-}
+     isBetween 0x61 w 0x7A {-a-} {-z-}
+  || isBetween 0x41 w 0x5A {-A-} {-Z-}
+  || isBetween 0x30 w 0x39 {-0-} {-9-}
 
 
 {-# INLINE isBetween #-}
-isBetween :: Word8# -> Word8# -> Word8# -> Bool
+isBetween :: Word8 -> Word8 -> Word8 -> Bool
 isBetween lo w hi =
-  isTrue# (leWord8# lo w) && isTrue# (leWord8# w hi)
+  lo <= w && w <= hi
 
 
-chompName :: (Word8# -> Bool) -> Addr# -> Addr# -> Bool -> (# Bool, Addr# #)
+chompName :: (Word8 -> Bool) -> P.Pos -> P.Pos -> Bool -> (# Bool, P.Pos #)
 chompName isGoodChar pos end prevWasDash =
   if P.notLtAddr pos end then
     (# not prevWasDash, pos #)
   else
-    let !word = indexWord8OffAddr# pos 0# in
+    let !word = P.byteAt pos 0 in
     if isGoodChar word then
-      chompName isGoodChar (plusAddr# pos 1#) end False
-    else if isTrue# (eqWord8# word 0x2D#Word8 {---}) then
+      chompName isGoodChar (P.plus pos 1) end False
+    else if word == 0x2D {---} then
       if prevWasDash then
         (# False, pos #)
       else
-        chompName isGoodChar (plusAddr# pos 1#) end True
+        chompName isGoodChar (P.plus pos 1) end True
     else
       (# True, pos #)
