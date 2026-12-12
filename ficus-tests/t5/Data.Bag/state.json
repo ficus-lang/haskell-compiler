@@ -1,0 +1,11 @@
+{
+ "hash": "92d35061b524c957da65da00bec3ef5b61b7783376bbd685fd0ebcdd6e1caf47",
+ "functions": [
+  "empty",
+  "one",
+  "append",
+  "map",
+  "toList",
+  "fromList"
+ ]
+}

@@ -149,8 +149,12 @@ class Plan:
                 low = min(1 + max([self.height(f) for f in fs] + [0]) for _, _, fs in alts)
                 alts = [a for a in alts if 1 + max([self.height(f) for f in a[2]] + [0]) == low]
             home, con, fields = rng.choice(alts)
-            return ("con", home, con, [self.random(f, rng, depth - 1) for f in fields])
+            return self.value_of(home, con, [self.random(f, rng, depth - 1) for f in fields])
         raise Unsupported("values of " + k)
+
+    def value_of(self, home, con, args):
+        names = None if home is None else self.sources.fields(home, con)
+        return ("con", home, con, args) + ((tuple(names),) if names else ())
 
     def alternatives(self, t):
         if t[0] == "maybe": return [(None, "Nothing", []), (None, "Just", [t[1]])]
@@ -181,10 +185,10 @@ class Plan:
                 if depth <= 0 and any(self.height(f) > 0 for f in fields): continue
                 es = [self.edges(f, depth - 1) if depth > 0 else [("", small(f))] for f in fields]
                 for i in range(max([len(e) for e in es] + [1]) if len(fields) == 1 else 1):
-                    out.append(("constructor " + con, ("con", home, con, [e[i % len(e)][1] for e in es])))
+                    out.append(("constructor " + con, self.value_of(home, con, [e[i % len(e)][1] for e in es])))
                 if depth > 0 and len(fields) > 1:
                     for i in range(3):
-                        out.append(("constructor " + con, ("con", home, con, [e[(i + j + 1) % len(e)][1] for j, e in enumerate(es)])))
+                        out.append(("constructor " + con, self.value_of(home, con, [e[(i + j + 1) % len(e)][1] for j, e in enumerate(es)])))
             return out or [("smallest", small(t))]
         return [(k, small(t))]
 
@@ -246,7 +250,10 @@ def show(v):
     if k == "order": return v[1]
     if k == "list": return "[" + ",".join(map(show, v[1])) + "]"
     if k == "tup": return "(" + ",".join(map(show, v[1])) + ")"
-    if k == "con": return "(" + " ".join([v[2]] + [show(a) for a in v[3]]) + ")" if v[3] else v[2]
+    if k == "con":
+        names = v[4] if len(v) > 4 else None
+        if names: return "{" + ",".join("%s=%s" % (n, show(a)) for n, a in sorted(zip(names, v[3]))) + "}"
+        return "(" + " ".join([v[2]] + [show(a) for a in v[3]]) + ")" if v[3] else v[2]
     return "<%s>" % v[1]
 
 
@@ -264,8 +271,9 @@ def fic_string(s):
 class Emit:
     """one language side of a module: type and value syntax, the printers and the function arguments"""
 
-    def __init__(self, plan, alias, names):
+    def __init__(self, plan, alias, names, records=None):
         self.plan, self.alias, self.names = plan, alias, names   # alias: module -> qualifier; names: (kind, module, name) -> name
+        self.records = records or {}   # Ficus side: (module, constructor) translated to a record alias -> {Haskell field: Ficus field}
         self.shows, self.tables, self.fns = {}, {}, {}
 
     # ---- types and values
@@ -307,6 +315,9 @@ class Emit:
         if k == "order": return v[1]
         if k == "list": return "[" + ", ".join(self.value(a, fns) for a in v[1]) + "]"
         if k == "tup": return "(" + ", ".join(self.value(a, fns) for a in v[1]) + ")"
+        if k == "con" and (v[1], v[2]) in self.records:
+            fields = self.records[(v[1], v[2])]
+            return "{ " + ", ".join("%s = %s" % (fields[n], self.value(a, fns)) for n, a in zip(v[4], v[3])) + " }"
         if k == "con":
             head = self.con("con", v[1], v[2])
             return "(" + " ".join([head] + [self.value(a, fns) for a in v[3]]) + ")" if v[3] else head
@@ -347,8 +358,17 @@ class Emit:
             alts = []
             for home, con, fields in self.plan.alternatives(t):
                 vs = ["a%d" % i for i in range(len(fields))]
-                body = '"%s"' % con if not fields else '"(%s " ++ ' % con + ' ++ " " ++ '.join(
-                    "%s %s" % (self.shower(a), v) for a, v in zip(fields, vs)) + ' ++ ")"'
+                names = None if home is None else self.plan.sources.fields(home, con)
+                if names:                          # a record: its fields sorted by their Haskell names
+                    record = self.records.get((home, con))
+                    order = sorted(range(len(names)), key=lambda i: names[i])
+                    body = '"{%s" ++ "}"' % "".join(
+                        '%s%s=" ++ %s %s ++ "' % ("," if j else "", names[i], self.shower(fields[i]),
+                                                  "x.%s" % record[names[i]] if record else vs[i]) for j, i in enumerate(order))
+                    if record: return "%s\n%s x =\n    %s\n" % (sig, name, body)
+                else:
+                    body = '"%s"' % con if not fields else '"(%s " ++ ' % con + ' ++ " " ++ '.join(
+                        "%s %s" % (self.shower(a), v) for a, v in zip(fields, vs)) + ' ++ ")"'
                 alts.append((self.con("con", home, con), vs, body))
             return self.cases_of(sig, name, alts)
         return "%s\n%s x =\n    %s\n" % (sig, name, body)
@@ -496,9 +516,9 @@ pick i xs =
 """
 
 
-def emit(plan, functions, hs_alias, fic_alias, fic_imports, names, fic_names):
+def emit(plan, functions, hs_alias, fic_alias, fic_imports, names, fic_names, records):
     """(Driver.hs, Cases.fic, Main.fic, [(function, label, input text)]) for `functions`; fic_names: Haskell -> Ficus value name"""
-    hs, fc = Emit(plan, hs_alias, {}), Emit(plan, fic_alias, names)
+    hs, fc = Emit(plan, hs_alias, {}), Emit(plan, fic_alias, names, records)
     hs.fic, fc.fic = False, True
     index, hs_top, cases_top, main_top, hs_all, fic_all = [], [], [], [], [], []
     for n, f in enumerate(functions):
@@ -553,7 +573,7 @@ def emit(plan, functions, hs_alias, fic_alias, fic_imports, names, fic_names):
         hs_top + [s for _, s in hs.shows.values()] + [s for _, s in hs.fns.values()] + hs_tables
         + ["allCases :: [String]\nallCases = concat\n  [ " + "\n  , ".join(hs_all) + "\n  ]\n"])
     cases_fic = ("module Cases exposing (..)\n\n-- Generated by ficus-tests/t5: the inputs of every function.\n\n"
-                 + fic_imports + "\n\n" + "\n\n".join(cases_top))
+                 + fic_imports + "\n\nnone : ()\nnone =\n    ()\n\n\n" + "\n\n".join(cases_top))
     main_fic = FIC_MAIN % fic_imports + "\n\n" + "\n\n".join(
         main_top + [s for _, s in fc.shows.values()] + [s for _, s in fc.fns.values()] + fic_tables
         + ["allCases : List (() -> String)\nallCases =\n    List.concat\n        [ " + "\n        , ".join(fic_all) + "\n        ]\n"])

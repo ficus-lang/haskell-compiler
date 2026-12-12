@@ -3,7 +3,7 @@
 The per module differential harness of docs/T5-TRANSLATOR-DESIGN.md section 5: every exposed function of the modules in
 modules.txt is called on the same cases in Haskell (the original) and in Ficus (translated now by ficus-tools/t5, C output);
 the printed results must be equal byte for byte. See README.md."""
-import argparse, hashlib, json, os, re, shutil, subprocess, sys
+import argparse, glob, hashlib, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach"))
 import gen, hsread
 
 SHOWN = 3                  # failure messages per function
-RESTARTS = 40              # crashes and time outs of one module before giving up
+TIMEOUTS = 3               # time outs of one module before giving up (crashes are not limited: each takes one case)
 
 
 def run(cmd, cwd, env=None, timeout=900):
@@ -48,7 +48,26 @@ def table_names():
     return out
 
 
-def stage(work, sources, modules):
+def dependencies(work):
+    """ghc flags for exactly the packages the compiler itself is built with (utf8-string, scientific and so on): the install
+    plan of a dry run, so the versions cabal.project.freeze names, and nothing is built or downloaded"""
+    d = os.path.join(work, "plan")
+    must("cabal plan of the compiler", ["cabal", "build", "--dry-run", "--offline", "--builddir=" + d, "all"], ROOT)
+    plan = json.load(open(os.path.join(d, "cache", "plan.json")))["install-plan"]
+    ids = set()
+    for unit in plan:
+        if unit.get("pkg-name") != "elm": continue
+        ids.update(unit.get("depends", []))
+        for c in unit.get("components", {}).values(): ids.update(c.get("depends", []))
+    ids -= {u["id"] for u in plan if u.get("pkg-name") == "elm"}
+    store = must("finding the cabal store", ["cabal", "path", "--store-dir"], ROOT).strip().splitlines()[-1]
+    version = plan and json.load(open(os.path.join(d, "cache", "plan.json")))["compiler-id"]
+    dbs = sorted(glob.glob(os.path.join(store, version + "*", "package.db")))
+    flags = ["-hide-all-packages"] + (["-package-db", dbs[-1]] if dbs else [])
+    return flags + [x for i in sorted(ids) for x in ("-package-id", i)]
+
+
+def stage(work, sources, modules, packages):
     """a source tree of the modules and what they import, export lists of the tested ones removed; its HIE files"""
     d = os.path.join(work, "stage")
     shutil.rmtree(d, ignore_errors=True)
@@ -58,7 +77,7 @@ def stage(work, sources, modules):
         write(os.path.join(d, m.path), hsread.without_exports(m.source) if name in modules else m.source)
     must("type checking the Haskell modules",
          ["ghc", "-v0", "-j1", "-fno-code", "-fwrite-interface", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie",
-          "-i" + ":".join(hsread.DIRS)] + [closure[m].path for m in modules] + ["+RTS", "-M6g", "-RTS"], d)
+          "-i" + ":".join(hsread.DIRS)] + packages + [closure[m].path for m in modules] + ["+RTS", "-M6g", "-RTS"], d)
     return d, closure
 
 
@@ -87,6 +106,19 @@ def defined(path):
     return set(re.findall(r"^([a-z]\w*)(?: :| [^:=\n]*=| =)", open(path, encoding="utf8").read(), re.M))
 
 
+def record_aliases(path):
+    """type alias name -> [field] of a translated module"""
+    out = {}
+    for m in re.finditer(r"^type alias (\w+)[\w ]*=\s*\{(.*?)\}[ \t]*$", open(path, encoding="utf8").read(), re.M | re.S):
+        depth, part, parts = 0, "", []
+        for c in m.group(2):
+            depth += (c in "([{") - (c in ")]}")
+            if c == "," and depth == 0: parts.append(part); part = ""
+            else: part += c
+        out[m.group(1)] = [p.split(":")[0].strip() for p in parts + [part]]
+    return out
+
+
 def mangled(name, have):
     """the Ficus name of a Haskell value among the definitions of the translated module, or None"""
     base = name.rstrip("'")
@@ -101,7 +133,8 @@ def ficus_lines(binary, total, cwd):
     """the printed lines; a crash or time out takes one line and the program is restarted after it"""
     lines, errors = [], []
     scope = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") else []
-    for _ in range(RESTARTS):
+    timeouts = 0
+    while len(lines) < total and timeouts < TIMEOUTS:
         rc, out, err = run(scope + ["stdbuf", "-oL", binary, str(len(lines))], cwd, timeout=60)
         for l in out.split("\n"):
             if l.startswith("T5: "):
@@ -109,8 +142,8 @@ def ficus_lines(binary, total, cwd):
                 except ValueError: lines.append(l[4:])
         if len(lines) >= total: break
         lines.append("TIMEOUT" if rc == 124 else "CRASH")
+        timeouts += rc == 124
         errors.append((len(lines) - 1, rc, " ".join(err.split())[:200]))
-        if len(lines) >= total: break
     return lines, errors
 
 
@@ -122,7 +155,7 @@ class Module:
         self.committed = os.path.join(committed, name)
         self.plan = gen.Plan(sources, name)
 
-    def build(self, sources, closure, stagedir, translation, outdir, names, compiler, env):
+    def build(self, sources, closure, stagedir, packages, translation, outdir, names, compiler, env):
         fic, left_out, holes = translation[self.name]
         have = defined(os.path.join(outdir, *fic.split(".")) + ".fic")
         functions, fic_names, unmapped = [], {}, []
@@ -145,7 +178,18 @@ class Module:
         fic_of = lambda m: translation[m][0] if m in translation else "Compiler." + m
         fic_alias = {m: a.replace("H", "M") for m, a in hs_alias.items()}
         fic_imports = "".join("import %s as %s\n" % (fic_of(m), fic_alias[m]) for m in sorted(hs_alias))
-        driver, cases, main, self.index = gen.emit(self.plan, functions, hs_alias, fic_alias, fic_imports, names, fic_names)
+        records = {}
+        for home in hs_alias:
+            if home not in translation: continue
+            aliases = record_aliases(os.path.join(outdir, *translation[home][0].split(".")) + ".fic")
+            for data, (_, cons, _) in sources.module(home).datas.items():
+                for con, _, fields in cons or []:
+                    have_fields = aliases.get(names.get(("type", home, data), data))
+                    if not fields or have_fields is None: continue
+                    pairs = {f: mangled(f, set(have_fields)) for f in fields}
+                    if None in pairs.values(): raise Failed("record %s.%s: a field is missing in the translation" % (home, data))
+                    records[(home, con)] = pairs
+        driver, cases, main, self.index = gen.emit(self.plan, functions, hs_alias, fic_alias, fic_imports, names, fic_names, records)
 
         h = hashlib.sha256()
         for part in [str(gen.GENERATOR), driver, cases] + [closure[m].source for m in used if m in self.needed(sources)]:
@@ -160,8 +204,8 @@ class Module:
         else:
             must("compiling the Haskell driver",
                  ["ghc", "-v0", "-j1", "-O0", "-i" + ":".join(os.path.join(stagedir, d) for d in hsread.DIRS), "-outputdir",
-                  os.path.join(self.work, "hs"), os.path.join(self.work, "Driver.hs"), "-o", os.path.join(self.work, "want"),
-                  "+RTS", "-M6g", "-RTS"], self.work)
+                  os.path.join(self.work, "hs"), os.path.join(self.work, "Driver.hs"), "-o", os.path.join(self.work, "want")]
+                 + packages + ["+RTS", "-M6g", "-RTS"], self.work)
             self.expected = must("running the Haskell driver", [os.path.join(self.work, "want")], self.work).split("\n")[:-1]
         if len(self.expected) != len(self.index):
             raise Failed("Haskell printed %d lines for %d cases" % (len(self.expected), len(self.index)))
@@ -211,7 +255,7 @@ class Module:
         for i, (f, k, total, label, inputs) in enumerate(self.index):
             want = self.expected[i]
             got = self.got[i] if i < len(self.got) else "NOT RUN"
-            crashed += want == "CRASH"
+            crashed += "CRASH" in (want, got) or got == "TIMEOUT"
             if want == got: continue
             differing += 1
             shown[f.name] = shown.get(f.name, 0) + 1
@@ -269,7 +313,8 @@ def main():
         missing = [n for n in names if sources.module(n) is None]
         if missing: raise Failed("no such module: " + " ".join(missing))
         modules = [Module(n, a, sources, work, HERE) for n in names]
-        stagedir, closure = stage(work, sources, names)
+        packages = dependencies(work)
+        stagedir, closure = stage(work, sources, names, packages)
         translation, outdir, _ = translate(t5, stagedir, work, names)
     except (Failed, hsread.Unsupported) as e:
         print("FAIL setup: %s" % e)
@@ -278,7 +323,7 @@ def main():
     table = table_names()
     for m in modules:
         try:
-            m.build(sources, closure, stagedir, translation, outdir, table, compiler, env)
+            m.build(sources, closure, stagedir, packages, translation, outdir, table, compiler, env)
             f, c, d, gone = m.report()
             functions += f; cases += c; differing += d; lost += gone
         except (Failed, hsread.Unsupported) as e:

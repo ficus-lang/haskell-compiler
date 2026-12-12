@@ -74,14 +74,14 @@ class Module:
         self.source = open(os.path.join(root, path), encoding="utf8").read()
         self.imports = []          # (module, qualifier or None, qualified only)
         self.exports = None        # names, or None: everything
-        self.datas = {}            # name -> (vars, [(constructor, [type tokens])] or None, derived)
+        self.datas = {}            # name -> (vars, [(constructor, [type tokens], [field] or None)] or None, derived)
         self.synonyms = {}         # name -> (vars, type tokens)
         self.signatures = {}       # name -> type tokens
         for c in chunks(self.source):
             if c[0] == "module": self._header(c)
             elif c[0] == "import": self._import(c)
             elif c[0] in ("data", "newtype"): self._data(c)
-            elif c[0] == "type" and c[1] not in ("family", "instance"):
+            elif c[0] == "type" and c[1] not in ("family", "instance") and "=" in c:     # not a kind signature
                 lhs, rhs = split(c[1:], "=")[0], c[c.index("=") + 1:]
                 self.synonyms[lhs[0]] = (lhs[1:], rhs)
             elif "::" in c:
@@ -117,8 +117,17 @@ class Module:
         if "=>" in lhs: return
         cons = []
         for alt in split(rhs, "|"):
-            if not alt or not alt[0][0].isupper() or "{" in alt or "forall" in alt or "=>" in alt:
-                cons = None; break           # records, existentials, operators: not supported
+            if not alt or not alt[0][0].isupper() or "forall" in alt or "=>" in alt:
+                cons = None; break           # existentials and operators: not supported
+            if alt[1:2] == ["{"]:
+                names, fields, pending = [], [], []
+                for part in split(alt[2:-1], ","):
+                    if "::" not in part: pending += part; continue
+                    for name in pending + part[:part.index("::")]:
+                        names.append(name); fields.append(part[part.index("::") + 1:])
+                    pending = []
+                cons.append((alt[0], fields, names))
+                continue
             fields, i = [], 1
             while i < len(alt):
                 if alt[i] == "!": i += 1
@@ -130,7 +139,7 @@ class Module:
                         depth -= alt[j] in (")", "]")
                         j += 1
                 fields.append(alt[i:j]); i = j
-            cons.append((alt[0], fields))
+            cons.append((alt[0], fields, None))
         self.datas[lhs[0]] = (lhs[1:], cons, derived)
 
 
@@ -232,9 +241,16 @@ class Sources:
         _, home, name, args = t
         m = self.module(home)
         vs, cons, _ = m.datas[name]
-        if cons is None: raise Unsupported("data %s is a record or existential type" % name)
+        if cons is None: raise Unsupported("data %s is an existential type" % name)
         env = dict(zip(vs, args))
-        return [(c, [self.parse(m, f, env) for f in fields]) for c, fields in cons]
+        return [(c, [self.parse(m, f, env) for f in fields]) for c, fields, _ in cons]
+
+    def fields(self, home, con):
+        """the field names of a record constructor, or None"""
+        for _, cons, _ in self.module(home).datas.values():
+            for c, _, names in cons or []:
+                if c == con: return names
+        return None
 
     def signature(self, m, name):
         """(constraints {variable: [classes]}, type tokens) of a top level value"""

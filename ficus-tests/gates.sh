@@ -26,7 +26,7 @@ B=$W/bin/${BIN:-elmficN1}; G=$S/gates; mkdir -p $G; cd $W
 case ${BIN:-} in /*) B=$BIN;; esac     # GATES-speed2: BIN may be an absolute path
 cleanup() {
   if [ -n "$KEEP" ]; then echo "KEEP=1: $S kept ($(du -sh $S | cut -f1))"; return; fi
-  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em "$S"/f2207 "$S"/cla
+  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em "$S"/f2207 "$S"/cla "$S"/t5
   [ -n "$OWN" ] && rmdir "$S" 2>/dev/null
   echo "cleaned: $S"
 }
@@ -132,6 +132,7 @@ step lib-rcsan; $R/ficus-tests/libsuite.sh rcsan $B $(fresh lib) $S/libw --compa
 step elmdiff;  python3 elmdiff/elmdiff.py --a ./bin/elm0193 --b $B --pkgs corpus/pkgs-sample --apps corpus/apps --out $S/elmdiff80 --elm-home $(fresh ed) --timeout 120 > $G/elmdiff.txt 2>&1; grep -E "VERDICT_DIFF|CRASH_OR_TIMEOUT_DIFF" $G/elmdiff.txt; tail -4 $G/elmdiff.txt     # expected: 1158 SAME + 15 apps; 2 known rejects (salix-aws-spec check and docs, KNOWN-REJECTS elm-markup)
 # G53: the summary (the totals the steps above only show as the tail of their files)
 step cache;    python3 $R/ficus-tests/cache/run.py --elm $B --elm-home $(fresh ca) > $G/cache.txt 2>&1; grep -E "^(FAIL|    |cache:|Traceback|[A-Za-z]+Error)" $G/cache.txt     # CACHE-1: the package cache shared with Elm (JavaScript of a virtual-dom program parses in either order; Ficus's own artifacts-ficus.dat; short cache files do not hang; primed names rejected as by Elm) (expected: 0 fail)
+step t5;       TMPDIR=$S python3 $R/ficus-tests/t5/run.py --compiler $B --work $S/t5 --elm-home $(fresh t5h) > $G/t5.txt 2>&1; grep -E "^(FAIL|t5[: ]|Traceback|[A-Za-z]+Error)" $G/t5.txt     # T5-harness (docs/T5-TRANSLATOR-DESIGN.md section 5): each exposed function of the modules in ficus-tests/t5/modules.txt, the Haskell original against the translation by ficus-tools/t5 (built here), C output, byte for byte (expected: t5: all equal)
 step summary
 # GATES-speed: a step that did not run in this run (a subset) has no result file: skipped, not a failure
 # COMPAT-2: an app output that differs on purpose (jsid-expect.txt, checked by jsid_diff.py) counts with the SAME ones

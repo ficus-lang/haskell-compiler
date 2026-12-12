@@ -23,6 +23,8 @@ docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
+# T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
+ficus-tools/t5/** ficus-tests/t5/** : t5
 # packing the testers' build: no harness reads these
 scripts/dist*.sh scripts/Containerfile.static : -
 
