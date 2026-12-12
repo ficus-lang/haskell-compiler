@@ -284,7 +284,7 @@ parser =
 
 parseName :: (Word8 -> Bool) -> (Word8 -> Bool) -> P.Parser A.Position S.String
 parseName isGoodStart isGoodInner =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if P.notLtAddr pos end then
       P.eerr cur A.Position
     else
@@ -298,7 +298,7 @@ parseName isGoodStart isGoodInner =
           !newCur = P.slide cur (fromIntegral len)
         in
         if isGood && len < 256 then
-          do  let !newState = P.State newPos end indent newCur
+          do  let !newState = P.State newPos end indent newCur modes
               name <- S.fromAddr pos newPos
               P.cok name newState
         else

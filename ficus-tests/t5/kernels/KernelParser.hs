@@ -69,13 +69,13 @@ walked chomp raw =
 
 walker :: (P.Pos -> P.Pos -> Word8 -> P.Pos) -> P.Parser () [Word8]
 walker chomp =
-  P.Parser $ \_ (P.State pos end indent cursor) ->
+  P.Parser $ \_ (P.State pos end indent cursor modes) ->
     let size = P.minus end pos
         steps = map stepAt [0 .. size - 1]
         stepAt i = let here = P.plus pos i in fromIntegral (P.minus (chomp here end (P.byteAt here 0)) here)
     in
     -- read while the buffer is there
-    sum (map fromIntegral steps :: [Int]) `seq` P.cok steps (P.State end end indent cursor)
+    sum (map fromIntegral steps :: [Int]) `seq` P.cok steps (P.State end end indent cursor modes)
 
 
 -- CURSOR
@@ -257,7 +257,7 @@ definitions done =
 
 aligned :: (C.Cursor -> x) -> P.Parser x ()
 aligned toError =
-  P.Parser $ \_ state@(P.State pos end indent cur) ->
+  P.Parser $ \_ state@(P.State pos end indent cur _) ->
     if P.isAligned indent cur && P.ltAddr pos end then P.eok () state else P.eerr cur toError
 
 
@@ -270,9 +270,9 @@ token parser =
 
 spaces :: P.Parser x ()
 spaces =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let newPos = eatPos pos end in
-    if P.eqAddr pos newPos then P.eok () (P.State newPos end indent cur) else P.cok () (P.State newPos end indent (eatCur pos end cur))
+    if P.eqAddr pos newPos then P.eok () (P.State newPos end indent cur modes) else P.cok () (P.State newPos end indent (eatCur pos end cur) modes)
 
 
 eatPos :: P.Pos -> P.Pos -> P.Pos
@@ -292,7 +292,7 @@ eatCur pos end cur
 
 lower :: (C.Cursor -> x) -> P.Parser x S.String
 lower toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let first = if P.ltAddr pos end then Chomp.chompLower pos end (P.byteAt pos 0) else pos in
     if P.eqAddr first pos then P.eerr cur toError
     else
@@ -301,7 +301,7 @@ lower toError =
       in
       do  name <- S.fromAddr pos stop
           if name == [S.ascii|in|] then P.eerr cur toError
-            else P.cok name (P.State stop end indent (P.slide cur (fromIntegral size)))
+            else P.cok name (P.State stop end indent (P.slide cur (fromIntegral size)) modes)
 
 
 inner :: P.Pos -> P.Pos -> P.Pos
@@ -324,9 +324,9 @@ snippet source =
 
 whole :: P.Parser Problem P.Snippet
 whole =
-  P.Parser $ \anchor (P.State pos end indent cur) ->
+  P.Parser $ \anchor (P.State pos end indent cur modes) ->
     let start = if P.ltAddr pos end then P.plus pos 1 else pos in
-    P.cok (P.Snippet anchor start end (P.slide cur 1)) (P.State end end indent cur)
+    P.cok (P.Snippet anchor start end (P.slide cur 1)) (P.State end end indent cur modes)
 
 
 indented :: P.Parser Problem [String]
@@ -342,7 +342,7 @@ indented =
 
 look :: P.Parser x String
 look =
-  P.Parser $ \_ state@(P.State _ _ indent cur) ->
+  P.Parser $ \_ state@(P.State _ _ indent cur _) ->
     P.eok (show (P.indentWord indent) ++ Show.bool (P.isAligned indent cur) ++ Show.bool (P.isIndented indent cur) ++ show (P.distanceToIndent indent cur :: Word32)) state
 
 
@@ -365,5 +365,5 @@ stringLines =
 
 chunks :: P.Parser Problem ES.String
 chunks =
-  P.Parser $ \_ (P.State pos end indent cur) ->
-    P.cok (ES.fromChunks [ES.Slice pos 3, ES.Escape 0x6E, ES.Slice (P.plus pos 3) 5, ES.CodePoint 233, ES.Slice (P.plus pos 8) 3, ES.Escape 0x22]) (P.State end end indent cur)
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
+    P.cok (ES.fromChunks [ES.Slice pos 3, ES.Escape 0x6E, ES.Slice (P.plus pos 3) 5, ES.CodePoint 233, ES.Slice (P.plus pos 8) 3, ES.Escape 0x22]) (P.State end end indent cur modes)

@@ -251,7 +251,7 @@ parser =
       hiOp <- parseOp
       P.word1 0x20 {- -} BadFormat
       higher <- parseVersion
-      P.Parser $ \_ state@(P.State _ _ _ cur) ->
+      P.Parser $ \_ state@(P.State _ _ _ cur _) ->
         if lower < higher
         then P.eok (Range lower loOp hiOp higher) state
         else P.eerr cur (\_ -> InvalidRange lower higher)

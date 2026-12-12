@@ -4,9 +4,7 @@
 -- import aliases, the layout after a multi-line string) is switched off at its own place, so that the parser takes Elm's
 -- path there and reports Elm's own error. `extern` is gated apart (Parse.Module, its `fic` flag).
 --
--- The mode belongs to one parse. A module is parsed by one Haskell thread from start to end (the parser runs in IO), so the
--- mode is kept per thread: `withMode` marks the calling thread for the duration of the parse. This keeps the mode out of the
--- parser's State, which every primitive builds.
+-- The mode belongs to one parse: a bit of the parser's state (Parse.Primitives.Modes).
 module Parse.ElmStrict
   ( withMode
   , isStrict
@@ -16,42 +14,32 @@ module Parse.ElmStrict
   where
 
 
-import Control.Concurrent (ThreadId, myThreadId)
-import Control.Exception (bracket_)
-import Data.IORef (IORef, newIORef, readIORef, atomicModifyIORef')
-import qualified Data.Set as Set
-import System.IO.Unsafe (unsafePerformIO)
-
 import Parse.Primitives (Parser, Cursor)
 import qualified Parse.Primitives as P
 
 
 
--- THE THREADS THAT PARSE IN THE ELM MODE
+-- THE MODE
 
 
-{-# NOINLINE strictThreads #-}
-strictThreads :: IORef (Set.Set ThreadId)
-strictThreads =
-  unsafePerformIO (newIORef Set.empty)
+elmBit :: Word
+elmBit =
+  1
 
 
 -- | run a parse in the Elm mode (True) or the Ficus mode (False, the default)
-withMode :: Bool -> IO a -> IO a
-withMode elm action =
-  if not elm then action else
-  do  t <- myThreadId
-      bracket_
-        (atomicModifyIORef' strictThreads (\s -> (Set.insert t s, ())))
-        (atomicModifyIORef' strictThreads (\s -> (Set.delete t s, ())))
-        action
+withMode :: Bool -> Parser x a -> Parser x a
+withMode elm parser =
+  if not elm then parser else
+  do  P.setModes elmBit
+      parser
 
 
--- | is the current parse in the Elm mode?
-isStrict :: IO Bool
+-- | is this parse in the Elm mode?
+{-# INLINE isStrict #-}
+isStrict :: P.Modes -> Bool
 isStrict =
-  do  s <- readIORef strictThreads
-      if Set.null s then return False else Set.member <$> myThreadId <*> pure s
+  P.hasMode elmBit
 
 
 
@@ -61,15 +49,12 @@ isStrict =
 -- | the mode, consuming nothing
 strict :: Parser x Bool
 strict =
-  P.Parser $ \_ state ->
-    do  s <- isStrict
-        P.eok s state
+  P.isMode elmBit
 
 
 -- | a Ficus-only alternative: in the Elm mode it fails without consuming anything, so a surrounding `oneOf` goes on as
 -- Elm's would (and reports Elm's error when nothing else matches)
 ficusOnly :: (Cursor -> x) -> Parser x a -> Parser x a
 ficusOnly toError (P.Parser parser) =
-  P.Parser $ \fpc state@(P.State _ _ _ cur) ->
-    do  s <- isStrict
-        if s then P.eerr cur toError else parser fpc state
+  P.Parser $ \fpc state@(P.State _ _ _ cur modes) ->
+    if isStrict modes then P.eerr cur toError else parser fpc state

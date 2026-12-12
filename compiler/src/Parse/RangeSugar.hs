@@ -8,7 +8,7 @@
 -- that used the operator gets the import `import Iter as FicRange`, which no source can see otherwise
 -- (Canonicalize.RangeSugar turns the operator into `Iter.range`).
 --
--- The state belongs to one parse, which one Haskell thread runs from start to end (as Parse.ElmStrict).
+-- The state belongs to one parse: bits of the parser's state (Parse.Primitives.Modes, as Parse.ElmStrict).
 module Parse.RangeSugar
   ( withFicus
   , isActive
@@ -20,12 +20,6 @@ module Parse.RangeSugar
   )
   where
 
-
-import Control.Concurrent (ThreadId, myThreadId)
-import Control.Exception (finally)
-import Data.IORef (IORef, newIORef, atomicModifyIORef', readIORef)
-import qualified Data.Map.Strict as Map
-import System.IO.Unsafe (unsafePerformIO)
 
 import qualified AST.Prim.Operator as Op
 import qualified AST.Source as Src
@@ -41,38 +35,33 @@ operatorName =
 
 
 
--- STATE: the threads that parse a `.fic` module, with "the module used `..`"
+-- STATE: "this is a `.fic` module" and "the module used `..`"
 
 
-{-# NOINLINE ficusThreads #-}
-ficusThreads :: IORef (Map.Map ThreadId Bool)
-ficusThreads =
-  unsafePerformIO (newIORef Map.empty)
+ficBit, usedBit :: Word
+ficBit = 2
+usedBit = 4
 
 
 -- | run the parse of a `.fic` module (True); the second result says whether it used the operator
-withFicus :: Bool -> IO a -> IO (a, Bool)
-withFicus fic action =
-  if not fic then (\a -> (a, False)) <$> action else
-  do  t <- myThreadId
-      atomicModifyIORef' ficusThreads (\m -> (Map.insert t False m, ()))
-      (do  result <- action
-           used <- Map.findWithDefault False t <$> readIORef ficusThreads
-           return (result, used))
-        `finally` atomicModifyIORef' ficusThreads (\m -> (Map.delete t m, ()))
+withFicus :: Bool -> Parser x a -> Parser x (a, Bool)
+withFicus fic parser =
+  if not fic then (\a -> (a, False)) <$> parser else
+  do  P.setModes ficBit
+      result <- parser
+      used <- P.isMode usedBit
+      return (result, used)
 
 
-isActive :: IO Bool
+{-# INLINE isActive #-}
+isActive :: P.Modes -> Bool
 isActive =
-  do  m <- readIORef ficusThreads
-      if Map.null m then return False else (`Map.member` m) <$> myThreadId
+  P.hasMode ficBit
 
 
 isActiveParser :: Parser x Bool
 isActiveParser =
-  P.Parser $ \_ state ->
-    do  active <- isActive
-        P.eok active state
+  P.isMode ficBit
 
 
 
@@ -82,13 +71,10 @@ isActiveParser =
 -- | in a `.fic` module, fail without consuming anything when the next two bytes are `..`
 unlessDots :: (Cursor -> x) -> Parser x a -> Parser x a
 unlessDots toError (P.Parser parser) =
-  P.Parser $ \fpc state@(P.State pos end _ cur) ->
-    if ltAddr (P.plus pos 1) end && isDot pos && isDot (P.plus pos 1)
-    then
-      do  active <- isActive
-          if active then P.eerr cur toError else parser fpc state
-    else
-      parser fpc state
+  P.Parser $ \fpc state@(P.State pos end _ cur modes) ->
+    if ltAddr (P.plus pos 1) end && isDot pos && isDot (P.plus pos 1) && isActive modes
+    then P.eerr cur toError
+    else parser fpc state
 
 
 isDot :: P.Pos -> Bool
@@ -99,12 +85,7 @@ isDot p =
 -- | an operator of an expression was read
 noteOperator :: Op.Name -> Parser x ()
 noteOperator op =
-  P.Parser $ \_ state ->
-    do  if op == operatorName
-          then do  t <- myThreadId
-                   atomicModifyIORef' ficusThreads (\m -> (Map.adjust (const True) t m, ()))
-          else return ()
-        P.eok () state
+  if op == operatorName then P.setModes usedBit else return ()
 
 
 -- | `[a .. b]` is an error: an entry that starts at `start` (no parentheses around it) and whose operator chain has `..`

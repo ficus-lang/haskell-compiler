@@ -68,7 +68,7 @@ termHelp start =
               return (A.at start end (Src.PInt (negate int)))
 
             Number.Float float ->
-              P.Parser $ \_ (P.State _ _ _ cur) ->
+              P.Parser $ \_ (P.State _ _ _ cur _) ->
                 let
                   !width = fromIntegral (Utf8.size float)
                 in
@@ -81,7 +81,7 @@ termHelp start =
               return (A.at start end (Src.PInt int))
 
             Number.Float float ->
-              P.Parser $ \_ (P.State _ _ _ cur) ->
+              P.Parser $ \_ (P.State _ _ _ cur _) ->
                 let
                   !width = fromIntegral (Utf8.size float)
                 in
@@ -103,7 +103,7 @@ termHelp start =
 -- a pattern list, as in `\\_ -> e`)
 negativeStart :: Parser E.Pattern ()
 negativeStart =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let
       !pos1 = P.plus pos 1
     in
@@ -111,7 +111,7 @@ negativeStart =
        && not (neIndex pos 0 0x2D {---})
        && P.byteAt pos 1 >= 0x30
        && P.byteAt pos 1 <= 0x39
-    then P.cok () (P.State pos1 end indent (slide cur 1))
+    then P.cok () (P.State pos1 end indent (slide cur 1) modes)
     else P.eerr cur E.PStart
 
 
@@ -121,7 +121,7 @@ negativeStart =
 
 wildcard :: Parser E.Pattern ()
 wildcard =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if eqAddr pos end || neIndex pos 0 0x5F {- _ -}
     then P.eerr cur E.PStart
     else
@@ -131,17 +131,16 @@ wildcard =
       in
       case badOffset of
         0 ->
-          do  let !newState = P.State newPos end indent (slide cur 1)
+          do  let !newState = P.State newPos end indent (slide cur 1) modes
               P.cok () newState
 
         _ ->
           -- Ficus (track E4): `_b_` is a variable with a leading underscore (read by Var.lower), not a
           -- wildcard followed by letters; (fix/elm-strict) Elm's error in the Elm mode
-          do  elm <- ElmStrict.isStrict
-              if elm
-                then do  name <- N.fromAddr pos badPos
-                         P.cerr cur (E.PWildcardNotVar name badOffset)
-                else P.eerr cur E.PStart
+          if ElmStrict.isStrict modes
+            then do  name <- N.fromAddr pos badPos
+                     P.cerr cur (E.PWildcardNotVar name badOffset)
+            else P.eerr cur E.PStart
 
 
 chompInners :: P.Pos -> P.Pos -> (# P.Pos, Word64 #)
