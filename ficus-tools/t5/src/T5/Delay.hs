@@ -60,7 +60,10 @@ delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <
 
     targets = Map.fromListWith (++) [ (plTarget p, [p]) | p <- found ]
     qualifies p = maybe False (\c -> coClass c /= "work" || coGrows c) (plCost p)
-    unsafe t = or [ coClass c /= "work" | p <- Map.findWithDefault [] t targets, Just c <- [plCost p] ]
+    -- with what a value that may crash goes into
+    unsafe t = Set.member t unsafes
+    unsafes = carry (Set.fromList [ t | (t, ps) <- Map.toList targets, any (maybe False ((/= "work") . coClass) . plCost) ps ])
+    carry ts = let ts' = Set.union ts (takers ts) in if Set.size ts' == Set.size ts then ts else carry ts'
     impossible = Set.fromList [ t | t <- Map.keys targets, isJust (fixedReason t) ]
     fixedReason = \case
       Fold -> Just "foldr"
@@ -87,9 +90,12 @@ delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <
 
     -- what would compute a delayed value is delayed too
     spread no d =
-      let held = variables d
-          d' = Set.union d (Set.fromList [ t | (t, ps) <- Map.toList targets, Set.notMember t no, p <- ps, not (Set.null (Set.map ((,) (plModule p)) (eagerLocals (plExp p)) `Set.intersection` held)) ])
+      let d' = Set.union d (Set.difference (takers d) no)
       in if Set.size d' == Set.size d then d else spread no d'
+    -- the places that compute one of these values
+    takers d =
+      let held = variables d
+      in Set.fromList [ t | (t, ps) <- Map.toList targets, p <- ps, not (Set.null (Set.map ((,) (plModule p)) (eagerLocals (plExp p)) `Set.intersection` held)) ]
     variables d = Set.fromList (concat [ case t of { Param k i -> [ (moduleOf k, v) | Just v <- [variableOf k i] ]; Value m _ vs -> [ (m, v) | v <- Set.toList vs ]; Fold -> [] } | t <- Set.toList d ])
     moduleOf = \case { G m _ -> m; L m _ -> m }
     variableOf k i = Map.lookup k parameters >>= \ps -> case drop i ps of { PVar v : _ -> Just (locId v); _ -> Nothing }

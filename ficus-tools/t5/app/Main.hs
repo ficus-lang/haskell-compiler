@@ -155,13 +155,13 @@ mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
 
 
 -- | All modules, with the list functions of the project's monads (R11) that something uses, and with what Haskell computes only
--- where it is used delayed (R28). The places that R28 looked at.
-translated :: (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)])
-translated cxOf mods = ([ (m, (cx, put es tops)) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts)
+-- where it is used delayed (R28). The places that R28 looked at. `lib`: modules that a Ficus text by hand takes the place of.
+translated :: Set.Set String -> (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)])
+translated lib cxOf mods = ([ (m, (cx, put es tops)) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts)
   where
     strict = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
     put es tops = [ e { emTop = t } | (e, t) <- zip es tops ]
-    (units', verdicts) = delayed synonyms [ Unit (ficusName cx m) (isKernel (hmName m)) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
+    (units', verdicts) = delayed synonyms [ Unit (ficusName cx m) (isKernel (hmName m) || Set.member (ficusName cx m) lib) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
     synonyms = Map.fromList [ ((ficusName cx m, n), t) | (m, (cx, es)) <- strict, e <- es, TopAlias n _ t <- [emTop e] ]
     ficusName cx m = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
     -- R16: after the type that they show
@@ -190,7 +190,7 @@ runTranslate :: Table -> FilePath -> Bool -> Bool -> Set.Set String -> [String] 
 runTranslate table out sub assumed lib wanted proj mods = do
   let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
-      everything = Map.fromList [ (hmName m, x) | (m, x) <- fst (translated (contexts table proj mods) mods) ]
+      everything = Map.fromList [ (hmName m, x) | (m, x) <- fst (translated lib (contexts table proj mods) mods) ]
       prepared = [ everything Map.! hmName m | m <- chosen ]
       outputs | sub = jointSubset (Map.insert "Embedded" Nothing (Map.fromSet (const Nothing) lib)) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
@@ -219,7 +219,7 @@ runTranslate table out sub assumed lib wanted proj mods = do
 runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
 runPreview table out proj mods = do
   createDirectoryIfMissing True out
-  let (everything, verdicts) = translated (contexts table proj mods) mods
+  let (everything, verdicts) = translated Set.empty (contexts table proj mods) mods
       results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- everything ]
       mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- everything, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results

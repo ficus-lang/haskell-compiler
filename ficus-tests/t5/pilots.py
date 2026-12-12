@@ -15,6 +15,7 @@ import kernels
 
 CASES = os.path.join(HERE, "kernels")
 DIRS = ["compiler/src", "src/utils", "builder/src"]
+BY_HAND = ["BenchSize", "Counter"]          # modules of the cases with a Ficus text and C of their own
 
 MAIN = r'''module Main exposing (main)
 
@@ -84,7 +85,7 @@ def ficus(H, work, stage, t5, compiler, env):
     """the C program; the modules with holes that are in it"""
     lib = os.path.join(work, "lib"); shutil.rmtree(lib, ignore_errors=True)
     for s in (os.path.join(TOOL, "lib"), kernels.KERNEL): merge(s, lib)
-    shutil.copy(os.path.join(CASES, "BenchSize.fic"), os.path.join(lib, "Compiler"))
+    for x in BY_HAND: shutil.copy(os.path.join(CASES, x + ".fic"), os.path.join(lib, "Compiler"))
     out = os.path.join(work, "translated"); shutil.rmtree(out, ignore_errors=True)
     H.must("t5 translate", [t5, "translate", "--hie", "hie", "--out", out, "--lib", lib, "--names", os.path.join(TOOL, "t5-names.tsv"), "--subset", "all"], stage, ok=(0, 2))
     p = kernels.project(os.path.join(work, "project"), [out, lib])
@@ -96,7 +97,7 @@ def ficus(H, work, stage, t5, compiler, env):
 
 def gcc(level, name):
     return (["gcc", level, "-w", "-ffp-contract=off", "-ffunction-sections", "-Wl,--gc-sections", "main.c"] + sorted(glob.glob(os.path.join(kernels.KERNEL, "*.c")))
-            + [os.path.join(CASES, "BenchSize.c"), "-I" + os.path.join(ROOT, "runtime"), "-o", name, "-lm", "-lpthread"])
+            + [os.path.join(CASES, x + ".c") for x in BY_HAND] + ["-I" + os.path.join(ROOT, "runtime"), "-o", name, "-lm", "-lpthread"])
 
 
 def environment(work):
