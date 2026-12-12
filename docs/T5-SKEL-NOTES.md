@@ -261,7 +261,7 @@ those (R17). `Bool`, `Order` and `()` cannot be keys in Ficus: 8 hits.
 | R13 | 14 | `[b\|` 10, `[table\|` 2, `[builder\|`, `[fsm\|` |
 | R14 | 5 | C types in `IO` code |
 
-## Found: the compiler's type checking time doubles per local definition
+## Found: the compiler's type checking time is exponential in the local definitions
 
 `ficus-tools/t5/check/issues/let-time/LetTime.fic`, without any t5 output: a local definition that uses a custom type with `derive compare` as a `comparable`
 makes the compiler (`elmficHead`) about 1.6 times slower for **every** local definition checked after it in the same `let`. 14 of them: 0.25 s;
@@ -269,5 +269,5 @@ makes the compiler (`elmficHead`) about 1.6 times slower for **every** local def
 Names decide which definitions are checked after it (shorter names first), so the count alone does not show it.
 
 In the port this would stop the build: 26 functions, all in `Ficus/Mono` and `Ficus/JsElab` (`Known` 7, `Spec.*` 10, `Hoist*` 4, ...), each take more than 8 s
-to check, several of them minutes. `IterState.stateProgramWith` was reduced to this cause; the others have the same pattern but were not reduced one by one.
+to check; some of their modules took minutes. `IterState.stateProgramWith` was reduced to this cause; that the others have the same one is assumed, not checked.
 `check/assumed/held.py` lists them; in the assumed check they, and two functions that take the compiler's own String apart, count with their signature only.
