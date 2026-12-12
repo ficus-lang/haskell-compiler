@@ -227,7 +227,7 @@ def main():
     if a.time: timings(built, a.runs, work)
     if a.keep: print("kept: " + work)
     else: shutil.rmtree(work, ignore_errors=True)
-    print("jsfeat: %d programs: %d same, %d differ, %d js-refused, %d c-refused" % (
+    print("jsfeat: %d programs: %d same, %d known-diff, %d known-refused, %d broken-C" % (
         len(progs), counts.get("SAME", 0), counts.get("DIFF", 0), counts.get("JS-REFUSED", 0), counts.get("C-REFUSED", 0)))
     print("jsfeat: %d ok, %d failures" % (ok, bad))
     sys.exit(1 if bad else 0)
