@@ -10,9 +10,8 @@ module Ficus.JsElab.Expr
 -- Ficus.JsElab: the walk over expressions and definitions (one mutually recursive group).
 
 
-import Control.Monad.State.Strict (gets, modify')
+import Control.Monad.State.Strict (modify')
 import qualified Data.Map as Map
-import qualified Data.Set as Set
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Prim.Name as N
@@ -24,7 +23,7 @@ import Ficus.JsElab.Base (Env(..), St(..), M, isVar)
 import Ficus.JsElab.Types (bindPatterns, defNameOf, nodeType, valueType, sizedOf, validFor, isBasics)
 import Ficus.JsElab.Facts (recordGlobal, recordUse)
 import Ficus.JsElab.Let (bindDef, letInstance)
-import Ficus.JsElab.LetChoice (Walkers(..), elabLet)
+import Ficus.JsElab.LetChoice (Walkers(..), elabLet, atSite)
 import qualified Ficus.JsElab.Needs as Needs
 import Ficus.JsElab.Literals (intLiteral, floatLiteral)
 import Ficus.JsElab.Operators (Head(..), applyHead, classify, opHead)
@@ -58,20 +57,20 @@ elabExpr env located@(A.At region expr) =
           r' <- elabExpr env r
           let inst = R.TFun <$> valueType env l <*> (R.TFun <$> valueType env r <*> nodeType env located)
           recordGlobal env home name scheme inst
-          h <- classify env region home name (R.canToTType scheme) Nothing inst
+          h <- atSite env [l, r, located] [] (classify env region home name (R.canToTType scheme) Nothing inst)
           case h of
             Keep -> return (at (Can.Binop op home name (Can.Forall fv scheme) l' r'))
             _ -> applyHead region (at (Can.VarForeign home name (Can.Forall fv scheme))) h [l', r']
 
     -- a literal at a sized type (`-128` at Int8): the value, as C makes it (`128` alone does not fit)
     Can.Negate (A.At _ (Can.Int n)) | Just t <- nodeType env located, Just _ <- sizedOf t ->
-      intLiteral env region True n t located
+      atSite env [located] [] (intLiteral env region True n t located)
 
     Can.Negate e ->
       do  e' <- elabExpr env e
           case nodeType env located of
             Just t | not (validFor "neg" t) ->
-              do  h <- opHead env region (ModuleName.basics, N.negate) "neg" t
+              do  h <- atSite env [located] [] (opHead env region (ModuleName.basics, N.negate) "neg" t)
                   case h of
                     Keep -> return (at (Can.Negate e'))
                     _ -> applyHead region (at (Can.Negate e')) h [e']
@@ -79,12 +78,12 @@ elabExpr env located@(A.At region expr) =
 
     Can.Int n ->
       case nodeType env located of
-        Just t | not (validFor "add" t) -> intLiteral env region False n t located
+        Just t | not (validFor "add" t) -> atSite env [located] [] (intLiteral env region False n t located)
         _ -> return located
 
     Can.Float _ ->
       case fmap R.strip (nodeType env located) of
-        Just t | not (isBasics "Float" t) -> floatLiteral env region t located
+        Just t | not (isBasics "Float" t) -> atSite env [located] [] (floatLiteral env region t located)
         _ -> return located
 
     _ | isVar expr ->
@@ -137,11 +136,7 @@ headOf env located@(A.At region expr) =
       case Map.lookup name (_locals env) of
         Just (Just scheme) ->
           do  mapM_ (\lid -> recordUse env lid scheme (nodeType env located)) (Map.lookup name (_letIds env))
-              before <- gets _needs
-              modify' (\st -> st { _needs = Needs.nothing })
-              h <- classify env region (_home env) name scheme Nothing (nodeType env located)
-              -- (LET-TIME) no trouble either when the definition is copied: the name is monomorphic then
-              modify' (\st -> st { _needs = Needs.both before (Needs.orElse (_needs st) (Needs.names (Set.singleton name))) })
+              h <- atSite env [located] [name] (classify env region (_home env) name scheme Nothing (nodeType env located))
               return (located, h)
         _ -> return (located, Keep)
 
@@ -149,18 +144,18 @@ headOf env located@(A.At region expr) =
       case Map.lookup name (_annotations env) of
         Just (Can.Forall _ t) ->
           do  recordGlobal env home name t (nodeType env located)
-              h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
+              h <- atSite env [located] [] (classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located))
               return (located, h)
         Nothing -> return (located, Keep)
 
     Can.VarForeign home name (Can.Forall _ t) ->
       do  recordGlobal env home name t (nodeType env located)
-          h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
+          h <- atSite env [located] [] (classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located))
           return (located, h)
 
     Can.VarOperator _ home name (Can.Forall _ t) ->
       do  recordGlobal env home name t (nodeType env located)
-          h <- classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located)
+          h <- atSite env [located] [] (classify env region home name (R.canToTType (Constraints.fullType t)) (Just t) (nodeType env located))
           return (located, h)
 
     _ ->

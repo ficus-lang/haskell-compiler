@@ -2,6 +2,7 @@
 module Ficus.JsElab.LetChoice
   ( Walkers(..)
   , elabLet
+  , atSite
   , relevantVars
   )
   where
@@ -11,7 +12,7 @@ module Ficus.JsElab.LetChoice
 --
 -- The definition is elaborated as it is when that gives no trouble, else as copies when those give none, else as it is (and
 -- the program is refused).  The first walk elaborates everything as it is and notes for each let definition what both ways
--- need (Ficus.JsElab.Needs).  Only when there was trouble a second walk follows, which knows every choice in advance: each
+-- need (Ficus.JsElab.Needs); it elaborates a definition at the instances of its uses only where that can help.  Only when there was trouble a second walk follows, which knows every choice in advance: each
 -- definition is elaborated once per copy that is in the result, not once per enclosing let.
 
 
@@ -92,15 +93,21 @@ survey walkers env key inst region def body =
       let here = Needs.both defNeeds bodyNeeds
           rest = Needs.given name bodyNeeds
       copied <-
-        if here == Needs.nothing || rest == Needs.never then return Needs.never else
+        -- without trouble the copies are never asked for; with a trouble that no copy takes away they are useless
+        if here == Needs.nothing || Needs.hopeless rest then return rest else
           case instances env def body of
             Nothing -> return Needs.never
-            Just (_, groups) -> foldr Needs.both rest <$> mapM (dry . fst) groups
+            Just (_, groups) ->
+              do  let left = foldr Needs.both rest [ Needs.untouched (changed s) defNeeds | (s, _, _) <- groups ]
+                  if Needs.hopeless left then return left else
+                    foldr Needs.both rest <$> mapM (\(s, _, uses) -> Needs.renamed (changed s) (siteVars env uses) <$> dry s) groups
       let choice = Choice (Needs.outside [name] here) copied
       modify' (\st -> st { _surveyed = Needs.insert key inst choice (_surveyed st) })
       return (A.At region (Can.Let def' body'), choice)
   where
     A.At _ name = defNameOf def
+
+    changed s = Map.keysSet (Map.filterWithKey (\v t -> not (isItself v t)) s)
 
     dry s =
       do  st0 <- get
@@ -140,7 +147,7 @@ copyEnv env s =
 
 -- the instances of a let definition: the variables of its scheme, and its uses grouped by what they give them.  Nothing when a
 -- use has no recorded type.
-instances :: Env -> Can.Def -> Can.Expr -> Maybe ([String], [(R.Subst, [A.Region])])
+instances :: Env -> Can.Def -> Can.Expr -> Maybe ([String], [(R.Subst, [A.Region], [Can.Expr])])
 instances env def body =
   do  let A.At region name = defNameOf def
       scheme <- substT (_subst env) <$> Map.lookup (Recorder.defKey region name) (R._defs (_typed env))
@@ -148,7 +155,9 @@ instances env def body =
           uses = usesOf name body
           instOf u = nodeType env u >>= \i -> either (const Nothing) Just (R.matchT scheme i)
       substs <- mapM instOf uses
-      return (vars, groupBySubst vars (zip [ r | A.At r _ <- uses ] (map (Map.filterWithKey (\v _ -> v `elem` vars)) substs)))
+      let groups = groupBySubst vars (zip [ r | A.At r _ <- uses ] (map (Map.filterWithKey (\v _ -> v `elem` vars)) substs))
+          byRegion = Map.fromList [ (r, u) | u@(A.At r _) <- uses ]
+      return (vars, [ (s, rs, Maybe.mapMaybe (`Map.lookup` byRegion) rs) | (s, rs) <- groups ])
 
 
 -- | (JS-d3) a let definition elaborated once per instance of its uses: `let f = .. in .. f (Money 1) .. f (Vec 1 2)` is
@@ -162,8 +171,8 @@ letCopies walkers env region def body =
       do  let A.At _ name = defNameOf def
               named = zip [ (1 :: Int) .. ] groups
               newName k = if length groups == 1 then name else fromChars (N.toChars name ++ "$jsd" ++ show k)
-              renames = Map.fromList [ (r, newName k) | (k, (_, rs)) <- named, r <- rs ]
-          copies <- mapM (\(k, (s, _)) -> _def walkers (copyEnv env s) (renameDef (newName k) def)) named
+              renames = Map.fromList [ (r, newName k) | (k, (_, rs, _)) <- named, r <- rs ]
+          copies <- mapM (\(k, (s, _, _)) -> _def walkers (copyEnv env s) (renameDef (newName k) def)) named
           let locals = foldr (\(k, _) -> Map.insert (newName k) Nothing) (Map.insert name Nothing (_locals env)) named
               generic = bindDef env def
           body' <- _expr walkers generic { _locals = locals, _letIds = _letIds env, _letVars = _letVars env, _inCopies = True } body
@@ -182,7 +191,34 @@ instanceOf env key =
   where
     relevant = Map.findWithDefault Set.empty key (_relevant env)
     types = [ (v, t) | (v, t) <- Map.toList (Map.restrictKeys (_subst env) relevant), not (isItself v t) ]
-    isItself v t = case R.strip t of { R.TVar n _ _ -> n == v; _ -> False }
+
+
+isItself :: String -> R.TType -> Bool
+isItself v t =
+  case R.strip t of
+    R.TVar n _ _ -> n == v
+    _ -> False
+
+
+-- | the type variables in the recorded types of some expressions
+siteVars :: Env -> [Can.Expr] -> Set.Set String
+siteVars env exprs =
+  Set.fromList (concatMap (concatMap (map fst . R.tvars) . recordedTypes (_typed env)) exprs)
+
+
+recordedTypes :: R.Typed -> Can.Expr -> [R.TType]
+recordedTypes typed (A.At region expr) =
+  [ t | Just t <- [ Map.lookup (Recorder.exprKey region expr) (R._nodes typed), Map.lookup (Recorder.valueKey region expr) (R._nodes typed) ] ]
+
+
+-- | the choice of the head of a use or of a literal: its troubles are those of this place (`exprs` have the types that decide,
+-- `used` is the let definition that it names)
+atSite :: Env -> [Can.Expr] -> [N.Name] -> M a -> M a
+atSite env exprs used walk =
+  do  before <- gets _needs
+      (result, needs) <- withNeeds walk
+      modify' (\st -> st { _needs = if needs == Needs.nothing then before else Needs.both before (Needs.atSite (siteVars env exprs) used needs) })
+      return result
 
 
 -- | for each let definition in an expression, the type variables that occur in the recorded types of the definition and of its
@@ -194,7 +230,7 @@ relevantVars typed =
     go (A.At region expr) =
       let
         below = map go (children expr)
-        own = [ t | Just t <- [ Map.lookup (Recorder.exprKey region expr) (R._nodes typed), Map.lookup (Recorder.valueKey region expr) (R._nodes typed) ] ]
+        own = recordedTypes typed (A.At region expr)
         defKeys =
           case expr of
             Can.Let d _ -> [keyOf d]

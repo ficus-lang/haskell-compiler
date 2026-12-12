@@ -48,7 +48,7 @@ softTrouble :: Env -> String -> M ()
 softTrouble env n =
   modify' (\st -> st { _troubles = _troubles st + 1, _needs = Needs.both (_needs st) generalized })
   where
-    generalized = Needs.names (Map.findWithDefault Set.empty n (_generalizedBy env))
+    generalized = Needs.copying (Map.findWithDefault Set.empty n (_generalizedBy env))
 
 
 -- | the facts of a use of a top level function (not `==` itself, whose facts are eqHead's)
