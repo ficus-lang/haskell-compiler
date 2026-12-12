@@ -154,7 +154,9 @@ resolve cx n =
     s = occS (unLoc n)
     qual = case unLoc n of
       Qual m _ -> Just (moduleNameString m)
-      _ -> Nothing
+      -- the default imports expose a name like this: Elm calls the use ambiguous
+      _ | Just (NameRef (Just m) _ _) <- idName <$> identAt (hmHie (cxMod cx)) (nameAt n) s, homeOf cx m /= "", s `Set.member` exposedByDefault -> Just (homeOf cx m)
+        | otherwise -> Nothing
 
 
 -- | The instantiated type of a name occurrence, and its declared type.
@@ -874,7 +876,7 @@ applyName cx env n args = case resolve cx n of
         , Just m <- memberName proj q "foldr", Just row <- tableRow cx "value" r (Just (replaceArg i (listOf e) t)) ->
             needs (i + 1) (\xs -> shaped row [ if j == i then App (Var (refIn cx (fst q) m)) [Op "::", Lst [], x] else x | (j, x) <- zip [0 ..] xs ])
         | not (null (rowsFor (cxTable cx) (if isConName (nrOcc r) then "con" else "value") r)) ->
-            un "R12" (nrOcc r ++ " at " ++ maybe "?" conditionText ty)
+            (\w -> if nrMod r == Just "GHC.Internal.Num" then hole Pending "R14" w pos else un "R12" w) (nrOcc r ++ " at " ++ maybe "?" conditionText ty)
         | otherwise -> case pendingRule r of
             Just rule -> hole Pending rule (nrOcc r) pos
             Nothing | primitive r -> un "A2" (primitiveKind r)
@@ -1797,10 +1799,12 @@ localBinds cx env bs body = case bs of
                 pure (Destr (PHole i) e : ds)
       _ -> (\i -> [Destr (PHole i) (Tup [])]) <$> issue Unmapped "-" "local binding form" (posOf (locA l))
     e <- body env'
-    forM_ (knots decs) $ \l -> issue Unmapped "R20" ("recursive value " ++ locBase l) (bindPos bindings)
+    tied <- forM (knots decs) $ \l -> issue Unmapped "R20" ("recursive value " ++ locBase l) (bindPos bindings)
     let (e', spread) = sinkAll decs e
     forM_ spread $ \l -> note "R7" ("delayed: " ++ locBase l ++ " is needed in some branches only") (bindPos bindings)
-    pure e'
+    -- what is not mapped must stay visible also when nothing here uses the binding
+    let lost = [ i | Destr (PHole i) _ <- decs ] ++ tied
+    pure (case lost of { i : _ -> App (Hole i) [e']; [] -> e' })
   _ -> hole Unmapped "-" "implicit parameters" (0, 0, 0, 0)
   where
     bindPos = \case { L l _ : _ -> posOf (locA l); [] -> (0, 0, 0, 0) }

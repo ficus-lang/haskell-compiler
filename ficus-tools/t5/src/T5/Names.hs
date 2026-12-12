@@ -2,11 +2,12 @@
 -- | R1: the spelling of names, and the name table (t5-names.tsv).
 module T5.Names
   ( Table, Row(..), Cond(..), loadTable, rowsFor, moduleFor, mangle, fieldName, topName, pendingRule, splitQual
-  , defaultModules, defaultExposed, importAlias
+  , defaultModules, overlayModules, exposedByDefault, defaultExposed, importAlias
   ) where
 
-import Data.Char (isAlphaNum)
+import Data.Char (isAlphaNum, isDigit, isUpper, toLower)
 import Data.List (isPrefixOf)
+import Data.Maybe (fromMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
@@ -73,13 +74,23 @@ moduleFor m
 -- | `go'` -> `go_1`, `go''` -> `go_2`, `_x` -> `x_`, keywords get a `_`.
 mangle :: String -> String
 mangle s
+  | not (null s), not (any (\c -> isAlphaNum c || c `elem` "_'") s) = "op" ++ concatMap symbol s
   | clean `Set.member` keywords = clean ++ "_"
   | otherwise = clean
   where
     primes = length (filter (== '\'') s)
     body = dropWhile (== '_') (filter (\c -> isAlphaNum c || c == '_') s)
     under = if "_" `isPrefixOf` s then "_" else ""
-    clean = (if null body then "unused" else body) ++ under ++ (if primes > 0 then "_" ++ show primes else "")
+    -- `_DEBUG` is a value: `debug_`
+    lower t = if null under then t else let (a, b) = span isUpper t in map toLower a ++ b
+    clean = (if null body then "unused" else if any isDigit (take 1 body) then "n" ++ body else lower body) ++ under ++ (if primes > 0 then "_" ++ show primes else "")
+
+
+-- | An operator of the project is a function with the symbols' names: `==>` -> `opEqEqGt`.
+symbol :: Char -> String
+symbol c = fromMaybe "Sym" (lookup c
+  [ ('=', "Eq"), ('>', "Gt"), ('<', "Lt"), ('|', "Bar"), ('-', "Minus"), ('+', "Plus"), ('*', "Star"), ('/', "Slash"), ('!', "Bang"), ('?', "Ask")
+  , ('#', "Hash"), ('$', "Dollar"), ('%', "Percent"), ('&', "And"), ('.', "Dot"), (':', "Colon"), ('^', "Hat"), ('~', "Tilde"), ('@', "At"), ('\\', "Back") ])
 
 
 -- | R3 in the addendum's form: `_name` -> `name_`.
@@ -95,7 +106,10 @@ keywords = Set.fromList
 
 -- | The Ficus name of a top level value. Two Haskell names that end up equal are told apart by a further suffix.
 topName :: Project -> String -> String -> String
-topName p m n = Map.findWithDefault (mangle n) n (Map.fromList (go Set.empty plainFirst))
+topName p m n
+  -- `main` is the program in Ficus
+  | n == "main", m /= "Main" = "main_"
+  | otherwise = Map.findWithDefault (mangle n) n (Map.fromList (go Set.empty plainFirst))
   where
     tops = Set.toList (Map.findWithDefault Set.empty m (prTops p))
     -- names that need no change keep their spelling
@@ -130,6 +144,19 @@ pendingRule n = case nrMod n of
 
 defaultModules :: Set.Set String
 defaultModules = Set.fromList ["Basics", "List", "Maybe", "Result", "String", "Char", "Tuple", "Debug", "Platform", "Cmd", "Sub"]
+
+
+-- | Modules that come with the compiler and are found without a file.
+overlayModules :: Set.Set String
+overlayModules = Set.fromList ("Bitwise64" : [ t ++ w | t <- ["Word", "Int"], w <- ["8", "16", "32", "64"] ])
+
+
+-- | What the default imports expose without a qualifier.
+exposedByDefault :: Set.Set String
+exposedByDefault = Set.fromList (words
+  "Int Float Bool Order Never List Maybe Result String Char Program Cmd Sub True False LT EQ GT Just Nothing Ok Err \
+  \max min compare not xor modBy remainderBy negate abs clamp sqrt logBase e degrees radians turns pi cos sin tan acos \
+  \asin atan atan2 toPolar fromPolar isNaN isInfinite identity always never toFloat round floor ceiling truncate")
 
 
 -- | Names of the default imports that can be written unqualified, by home module.

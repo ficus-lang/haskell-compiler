@@ -44,8 +44,10 @@ value	GHC.Classes	not	-	Basics.not	-
 value	GHC.Classes	compare	-	Basics.compare	-
 value	GHC.Classes	max	-	Basics.max	-
 value	GHC.Classes	min	-	Basics.min	-
-value	GHC.Internal.Num	negate	-	Basics.negate	-
-value	GHC.Internal.Num	abs	-	Basics.abs	-
+value	GHC.Internal.Num	negate	arg1:Int	Basics.negate	-
+value	GHC.Internal.Num	negate	arg1:Double	Basics.negate	-
+value	GHC.Internal.Num	abs	arg1:Int	Basics.abs	-
+value	GHC.Internal.Num	abs	arg1:Double	Basics.abs	-
 value	GHC.Internal.Data.Tuple	fst	-	Tuple.first	-
 value	GHC.Internal.Data.Tuple	snd	-	Tuple.second	-
 #

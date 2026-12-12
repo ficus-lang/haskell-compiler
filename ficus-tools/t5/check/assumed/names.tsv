@@ -1,0 +1,4 @@
+type	Data.Map.Internal	Map	-	T5Assumed.Map	-
+type	Data.Set.Internal	Set	-	T5Assumed.Set	-
+type	GHC.Types	IO	-	T5Assumed.IO	-
+type	GHC.Num.Integer	Integer	-	T5Assumed.Integer	-

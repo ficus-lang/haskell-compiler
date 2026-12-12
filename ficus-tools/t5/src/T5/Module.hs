@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 -- | A whole module: header (R1), imports computed from the names used, declarations in source order with the comments
 -- between them, and the subset that can be compiled while parts are unmapped.
-module T5.Module (Output(..), translateModule, Request(..), allDefined, jointSubset, refsOf, fullyMapped) where
+module T5.Module (Output(..), translateModule, Request(..), allDefined, jointSubset, refsOf, fullyMapped, assume) where
 
 import Data.List (intercalate, isPrefixOf, nub, sort)
 import qualified Data.Map.Strict as Map
@@ -115,14 +115,17 @@ translateModule cx emitted rq = Output
     importLine h =
       let mine = [ r | r <- Set.toList refs, refHome r == h ]
           quals = nub (mapMaybe refQual mine)
-          exposed = sort (nub [ exposeText r | r <- mine, refQual r == Nothing ])
+          -- a type and a constructor of another type may have the same name
+          open = nub ([ refName r | r <- mine, refQual r == Nothing, r `Set.member` typeRefs ] ++ [ constructorText r | r <- mine, refQual r == Nothing, r `Set.member` valueRefs ])
+          exposed = sort [ x | x <- open, (x ++ "(..)") `notElem` open ]
           exposing = if null exposed then "" else " exposing (" ++ intercalate ", " exposed ++ ")"
       in if h `Set.member` defaultModules then [] else case quals of
         [] -> ["import " ++ h ++ exposing]
         q : qs -> ("import " ++ h ++ (if importAlias q == h then "" else " as " ++ importAlias q) ++ exposing)
                     : [ "import " ++ h ++ " as " ++ importAlias q' | q' <- qs ]
+    (typeRefs, valueRefs) = (Set.fromList (concatMap (fst . collect . emTop) kept), Set.fromList (concatMap (snd . collect . emTop) kept))
     -- a constructor is exposed through its type
-    exposeText r
+    constructorText r
       | isConName (refName r) = case [ snd t | (t, ti) <- Map.toList (prTypes (cxProj cx)), Map.lookup (fst t) (cxModules cx) == Just (refHome r), c <- tiCons ti, ciName c == refName r, not (tiAlias ti) ] of
           t : _ -> t ++ "(..)"
           [] -> refName r
@@ -212,7 +215,7 @@ subset available es = go firstKeep firstDrop
       _ -> Nothing
     known h = Map.member h available
     missing h n
-      | h == "" || h `Set.member` defaultModules = False
+      | h == "" || h `Set.member` defaultModules || h `Set.member` overlayModules = False
       | otherwise = case Map.lookup h available of
           Nothing -> True
           Just Nothing -> False
@@ -224,14 +227,50 @@ subset available es = go firstKeep firstDrop
       TopHole i -> isWhat i
     go keep dropped =
       let here = Set.fromList (concatMap (definedNames . emTop) keep)
-          all' = Set.fromList (concatMap (definedNames . emTop) es)
-          lost e = [ snd n | ("", n) <- Set.toList (needsOf (emTop e)), n `Set.member` all', not (n `Set.member` here) ]
+          lost e = [ snd n | ("", n) <- Set.toList (needsOf (emTop e)), not (n `Set.member` here) ]
           (bad, good) = (filter (not . null . lost) keep, filter (null . lost) keep)
       in if null bad then (keep, dropped) else go good (dropped ++ [ (label e, "needs " ++ unwords (take 1 (lost e))) | e <- bad ])
 
 
 fullyMapped :: Top -> Bool
 fullyMapped = null . topHoles
+
+
+-- | For checking only: what is not mapped exists, without a body, and a library type without a rule is one opaque type.
+-- Declarations that use them can then be compiled.
+assume :: Emitted -> Emitted
+assume e = case filled (emTop e) of
+  TopAlias n vs t | any (`notElem` typeVars t) vs -> e { emTop = TopType n vs [(n ++ "Assumed", [])] ["compare"] [] }
+  TopFun n (Just t) _ b | null (typeHoles t), not (null (topHoles (emTop e))), not (null (expHoles b)) || not (null (topHoles (filled (emTop e)))) ->
+    e { emTop = TopFun n (Just t) [] (App (Var (Ref "T5Assumed" (Just "T5Assumed") "value")) [Tup []]) }
+  -- a written `compare` is not looked at here: it may need a kernel
+  TopType n vs cs derived ms
+    | null (concatMap typeHoles (concatMap snd cs)) -> e { emTop = TopType n vs cs derived [ Member k t [PWild, PWild] (App (Var (Ref "T5Assumed" (Just "T5Assumed") "value")) [Tup []]) | Member k t _ _ <- ms ] }
+    | otherwise -> e { emTop = TopType n vs [(n ++ "Assumed", [])] ["compare"] [] }
+  t -> e { emTop = t }
+  where
+    filled = \case
+      TopFun n t ps b -> TopFun n (fmap fill t) ps b
+      TopType n vs cs derived ms -> TopType n vs [ (c, map fill ts) | (c, ts) <- cs ] derived ms
+      TopAlias n vs t -> TopAlias n vs (fill t)
+      t -> t
+    fill = \case
+      THole i | isRule i /= "R18" -> TCon (Ref "T5Assumed" (Just "T5Assumed") "Opaque") []
+      TCon c ts -> TCon c (map fill ts)
+      TFun a b -> TFun (fill a) (fill b)
+      TTup ts -> TTup (map fill ts)
+      TRec fs -> TRec [ (f, fill t) | (f, t) <- fs ]
+      t -> t
+
+
+typeVars :: Typ -> [String]
+typeVars = \case
+  TVar v -> [v]
+  TCon _ ts -> concatMap typeVars ts
+  TFun a b -> typeVars a ++ typeVars b
+  TTup ts -> concatMap typeVars ts
+  TRec fs -> concatMap (typeVars . snd) fs
+  THole _ -> []
 
 
 topHoles :: Top -> [Issue]

@@ -1,0 +1,36 @@
+module T5Assumed exposing (IO, Integer, Map, Opaque, Set, value)
+
+-- For check.py --all only: types whose rules are not implemented yet, and the body of what is not mapped.
+
+
+type Map k v
+    = Map (List ( k, v ))
+    where
+        derive compare
+
+
+type Set k
+    = Set (List k)
+    where
+        derive compare
+
+
+type IO a
+    = IO a
+
+
+type Integer
+    = Integer Int
+    where
+        derive compare
+
+
+type Opaque
+    = Opaque
+    where
+        derive compare
+
+
+value : () -> a
+value unit =
+    value unit

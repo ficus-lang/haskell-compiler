@@ -37,6 +37,7 @@ usage :: String
 usage = unlines
   [ "t5 survey  --hie DIR --out DIR                 section 1 counts, call graph SCCs, do node types, names used"
   , "t5 translate --hie DIR --out DIR [--names FILE] [--subset] [--lib DIR] MODULE..."
+  , "                                              --assume: with --subset, for checking: what is not mapped exists without a body"
   , "                                              write the Ficus modules and t5-report.txt; exit code 2 when UNMAPPED"
   , "                                              MODULE `all`: every module that is not a kernel module"
   , "t5 preview --hie DIR --out DIR [--names FILE]  run the rules over every module and count what is not mapped"
@@ -53,7 +54,7 @@ main = do
     ("translate" : rest, Just hiedir, Just out) -> do
       table <- loadTable (fromMaybe defaultTable (opt "--names"))
       lib <- maybe (pure Set.empty) libModules (opt "--lib")
-      withProject hiedir (runTranslate table out ("--subset" `elem` rest) lib (positional rest))
+      withProject hiedir (runTranslate table out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
     ("preview" : _, Just hiedir, Just out) -> do
       table <- loadTable (fromMaybe defaultTable (opt "--names"))
       withProject hiedir (runPreview table out)
@@ -67,6 +68,7 @@ defaultTable = "ficus-tools/t5/t5-names.tsv"
 positional :: [String] -> [String]
 positional = \case
   "--subset" : r -> positional r
+  "--assume" : r -> positional r
   ('-' : '-' : _) : _ : r -> positional r
   x : r -> x : positional r
   [] -> []
@@ -131,13 +133,13 @@ showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m
     kind = case isKind i of { Unmapped -> "UNMAPPED"; Pending -> "PENDING"; Note -> "NOTE" }
 
 
-runTranslate :: Table -> FilePath -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
-runTranslate table out sub lib wanted proj mods = do
-  let chosen = if wanted == ["all"] then [ m | m <- mods, not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
+runTranslate :: Table -> FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
+runTranslate table out sub assumed lib wanted proj mods = do
+  let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
       everything = Map.fromList [ (hmName m, x) | (m, x) <- translated (contexts table proj mods) mods ]
       prepared = [ everything Map.! hmName m | m <- chosen ]
-      outputs | sub = jointSubset (Map.fromSet (const Nothing) lib) prepared
+      outputs | sub = jointSubset (Map.fromSet (const Nothing) lib) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
   unless (null unknown) $ putStrLn ("no such module: " ++ unwords unknown) >> exitFailure
   report <- forM (zip chosen outputs) $ \(m, o) -> do
@@ -151,6 +153,10 @@ runTranslate table out sub lib wanted proj mods = do
     pure (n Unmapped + n Pending, [summary] ++ map (("  " ++) . showIssue m) (ouIssues o) ++ [ "  LEFT OUT " ++ a ++ ": " ++ b | (a, b) <- ouDropped o ])
   writeFile (out </> "t5-report.txt") (unlines (concatMap snd report))
   when sub $ putStrLn (show (sum (map (Set.size . ouDefined) outputs)) ++ " names kept in " ++ show (length outputs) ++ " modules")
+  -- of the declarations that are there, how many are translated and not only assumed
+  when assumed $ do
+    let real = [ d | ((_, es), o) <- zip prepared outputs, e <- es, fullyMapped (emTop e), d : _ <- [Set.toList (allDefined [e])], d `Set.member` ouDefined o ]
+    putStrLn (show (length real) ++ " fully mapped declarations among them")
   when (any ((> 0) . fst) report) (exitWith (ExitFailure 2))
 
 

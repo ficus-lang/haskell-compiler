@@ -260,7 +260,7 @@ dec nm sc col = \case
     let inner = bind sc (concatMap patVars ps)
         n = nameOf sc l
     in maybe [] (signatureLines nm col n) t ++ [unwords (n : map (pat nm inner 11) ps) ++ " ="] ++ indent 4 (expr nm inner (col + 4) b)
-  Destr p b -> (pat nm sc 0 p ++ " =") : indent 4 (expr nm sc (col + 4) b)
+  Destr p b -> (pat nm sc (case p of { PCon _ (_ : _) -> 11; PCons _ _ -> 11; PAs _ _ -> 11; _ -> 0 }) p ++ " =") : indent 4 (expr nm sc (col + 4) b)
 
 
 holeText :: Issue -> String
