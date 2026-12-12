@@ -220,11 +220,13 @@ those (R17). `Bool`, `Order` and `()` cannot be keys in Ficus: 8 hits.
 
 ## Checks
 
-- **Fixture:** eleven modules, 372 lines equal to Haskell's in C (before: 125). New: `Maps`, `Lists`, `Numbers`, `Chars` (all characters but the surrogates),
+- **Fixture:** eleven modules, 373 lines equal to Haskell's in C (before: 125). New: `Maps`, `Lists`, `Numbers`, `Chars` (all characters but the surrogates),
   `Empty`. It found about 15 defects in the new rules and the library.
 - **Complete, and compile in the assumed check:** `Canonicalize.Pattern`, `Canonicalize.Type`, `Optimize.DecisionTree`. Not run yet: they need the modules they import.
 - `Type.Occurs` (19 places) and `Type.Instantiate` (22) have nothing UNMAPPED. Each needs R23 only: they work in `IO` on `UF.Point`.
-- Two previews are identical.
+- `check.py ../bin/elmficHead --all`: 0 failed, 16 minutes on a busy machine. Two previews are identical.
+- **Port** (`port_diff.py`): the pilots as before. `Canonicalize.Pattern`, `Canonicalize.Type`, `Optimize.DecisionTree`: the differences looked at are names and changes
+  between 0.19.1 and 0.19.3.
 
 ## Counts
 
@@ -235,7 +237,8 @@ those (R17). `Bool`, `Order` and `()` cannot be keys in Ficus: 8 hits.
 | fully mapped declarations | 2,860 | **4,318** |
 | modules without UNMAPPED or PENDING | 37 | **157** |
 | compile with nothing else | 766 | **1,368** |
-| compile with everything unmapped assumed | 2,629 | **@ASSUMED@** |
+| compile with the kernels' types as well | 870 | **1,499** |
+| compile with everything unmapped assumed | 2,629 | **4,025** |
 | UNMAPPED | 2,034 | 1,733 |
 | PENDING | 9,495 | 3,583 |
 
@@ -262,4 +265,9 @@ those (R17). `Bool`, `Order` and `()` cannot be keys in Ficus: 8 hits.
 
 `ficus-tools/t5/check/issues/let-time/LetTime.fic`, without any t5 output: a local definition that uses a custom type with `derive compare` as a `comparable`
 makes the compiler (`elmficHead`) about 1.6 times slower for **every** local definition checked after it in the same `let`. 14 of them: 0.25 s;
-17: 1.1 s; 19: 2.7 s. With `Int`: 0.04 s always. @SLOWTEXT@
+17: 1.1 s; 19: 2.7 s. With `Int`: 0.04 s always.
+Names decide which definitions are checked after it (shorter names first), so the count alone does not show it.
+
+In the port this would stop the build: 26 functions, all in `Ficus/Mono` and `Ficus/JsElab` (`Known` 7, `Spec.*` 10, `Hoist*` 4, ...), each take more than 8 s
+to check, several of them minutes. `IterState.stateProgramWith` was reduced to this cause; the others have the same pattern but were not reduced one by one.
+`check/assumed/held.py` lists them; in the assumed check they, and two functions that take the compiler's own String apart, count with their signature only.

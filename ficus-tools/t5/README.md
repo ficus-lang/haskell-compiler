@@ -19,8 +19,8 @@ database are used. Run everything from the root of the compiler.
    `--assume` (with `--subset`) gives what is not mapped a type and no body instead, which type checks every fully mapped declaration.
 5. `t5 preview --hie DIR --out DIR`: what is not mapped, over all modules except the hand written kernel modules; `t5-mapped.tsv` lists
    the fully mapped declarations.
-6. `python3 ficus-tools/t5/check/check.py <compiler>`: the pilot modules and the rules fixture against Haskell. With `--all` (2.5
-   minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/stubs` has the types of
+6. `python3 ficus-tools/t5/check/check.py <compiler>`: the pilot modules and the rules fixture against Haskell. With `--all` (6 to
+   16 minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/stubs` has the types of
    the kernels that are not written yet, `check/assumed` what else the assumed check stands on: `held.py` lists the functions that are
    checked by their signature only. `check/issues` has small programs for defects found in the compiler.
    `python3 ficus-tools/t5/check/port_diff.py <port>/src <out> MODULE...`: against the user's Elm in Elm port.
