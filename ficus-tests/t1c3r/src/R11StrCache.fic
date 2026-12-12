@@ -1,0 +1,87 @@
+module R11StrCache exposing (main)
+
+-- T1c-3 review, item 4 (state touched from the wrong thread): the one entry cache of runtime/fic_ustring.h (fic_us_cs, fic_us_ci,
+-- fic_us_cb: the last string indexed by code point, a code point index of it and its byte offset) is one global, not per thread, and
+-- it holds a count of its string. Six domains each slice their own long string that is not ASCII (longer than 48 bytes: the cached
+-- path) in a pure loop. On one thread every domain gets its checksum. On workers: the byte offset of one string is used for another
+-- (a wrong slice, a read past the end), and one thread gives up the count of a string that is local to another thread.
+
+import Concurrent exposing (Exit(..), Pid)
+import Task exposing (Task)
+
+
+text : Int -> String
+text d =
+    String.repeat (20 + 3 * d)
+        (case modBy 3 d of
+            0 ->
+                "aé€😀x"
+
+            1 ->
+                "😀😀ab€"
+
+            _ ->
+                "éé€xyz😀"
+        )
+
+
+sliceSum : String -> Int -> Int -> Int -> Int
+sliceSum s n i acc =
+    if i >= n then
+        acc
+
+    else
+        sliceSum s n (i + 1) (modBy 1000000007 (acc * 31 + String.foldl (\c a -> a + Char.toCode c) 0 (String.slice i (i + 3) s)))
+
+
+rounds : String -> Int -> Int -> Int
+rounds s k acc =
+    if k == 0 then
+        acc
+
+    else
+        rounds s (k - 1) (sliceSum s (String.length s) 0 acc)
+
+
+work : Int -> Task Never Int
+work d =
+    Task.succeed d |> Task.map (\x -> rounds (text x) 3000 x)
+
+
+spawnAll : Int -> List (Pid (Exit Never Int) Never) -> Task Never (List (Pid (Exit Never Int) Never))
+spawnAll k acc =
+    if k == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawn (work k) |> Task.andThen (\p -> spawnAll (k - 1) (p :: acc))
+
+
+awaitAll : List (Pid (Exit Never Int) Never) -> List (Exit Never Int) -> Task Never (List (Exit Never Int))
+awaitAll ps acc =
+    case ps of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        p :: rest ->
+            Concurrent.await p |> Task.andThen (\e -> awaitAll rest (e :: acc))
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (spawnAll 6 [] |> Task.andThen (\ps -> awaitAll ps [])) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

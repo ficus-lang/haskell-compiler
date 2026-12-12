@@ -1,0 +1,27 @@
+module R3ExitWorker exposing (main)
+
+-- T1c-3 review, item 6: Cli.exit from a process on a worker while another domain still has work (a ticker that sleeps and goes on).
+-- One thread (FIC_WORKERS=0): exit code 7 after about 50 ms. Workers: the exit code is set by the worker, nothing wakes the loop
+-- thread, every scheduler loop stops running processes (the IO-a patch), so a worker with a queued process or a timer spins and the
+-- program never ends.
+
+import Cli
+import Concurrent
+import Io
+import Process
+import Task exposing (Task)
+
+
+ticker : Int -> Task Never Int
+ticker n =
+    Process.sleep 10 |> Task.andThen (\_ -> ticker (n + 1))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn (ticker 0)
+            |> Task.andThen (\_ -> Concurrent.spawn (Process.sleep 50 |> Task.andThen (\_ -> Cli.exit 7)))
+            |> Task.andThen (\p -> Concurrent.await p)
+            |> Task.map (\_ -> 0)
+        )
