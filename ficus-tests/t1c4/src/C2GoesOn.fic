@@ -25,6 +25,7 @@ other =
             (\tz ->
                 FileSystem.writeText "t1c4-c2.txt" ("zone " ++ Maybe.withDefault "?" tz)
                     |> Task.andThen (\_ -> FileSystem.readText "t1c4-c2.txt")
+                    |> Task.andThen (\t -> FileSystem.removeFile "t1c4-c2.txt" |> Task.map (\_ -> t))
                     |> Task.map String.length
                     |> Task.onError (\_ -> Task.succeed -9)
             )

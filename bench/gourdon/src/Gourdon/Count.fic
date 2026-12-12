@@ -1,12 +1,17 @@
 module Gourdon.Count exposing
     ( Job
+    , Merged
+    , Plan
     , Progress(..)
     , advance
     , donePercent
+    , merge
+    , prepareFrom
     , primeCount
     , primeCountWith
     , stageNumber
     , start
+    , sumOfTerms
     )
 
 {-| The number of primes up to `x`, by Gourdon's formula:
@@ -58,10 +63,12 @@ primeCountWith alpha limit =
 -}
 prepare : Float -> Word64 -> ( Plan, Merged )
 prepare alpha limit =
-    let
-        bounds =
-            Bounds.make alpha limit
+    prepareFrom (Bounds.make alpha limit)
 
+
+prepareFrom : Bounds -> ( Plan, Merged )
+prepareFrom bounds =
+    let
         tables =
             Tables.build bounds
 
