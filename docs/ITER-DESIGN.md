@@ -135,6 +135,9 @@ number lexer that digits followed by `..` end the number, so `1..n` works withou
 in `.elm`, Elm's own report with the existing elm-strict hint to rename the file to `.fic` (the source parses as Ficcus); `[a .. b]`
 in `.fic` is RANGE IN A LIST.
 
+**RANGE-2 (12 Dec, decided): the step form.** `a .. step .. b` is `Iter.rangeBy a b step`; the step is the difference (as in F#), not the
+second element (as in Haskell). Section 7.8.
+
 ## 7. Tests and benchmarks
 
 **Tests** (`ficus-tests/iter/`): goldens from Elm 0.19.3 with the same `Iter`/`Step` modules (`vecshim` for Vector; `..` cases compared
@@ -218,7 +221,8 @@ count reaches 0. Fused, this is a counted loop: no `fromInt` of an index, no mov
 `Just n`, so `Iter.toVector` allocates once (`withCapacity`); other sources keep `Nothing` and grow as before. Edges: a range of more
 than `maxInt` elements (only `Int` and `Word64`) counts down through the negative numbers and has hint `Nothing`; the whole 64 bit domain
 (2^64 elements, `minInt .. maxInt`, `0 .. Word64.maxValue`) starts at count 0 with `whole`, so all 2^64 elements come. `rangeBy` stays
-generic (an `Int` step count needs a division that `Word64` cannot do in signed `Int`). Tests: `ficus-tests/iterfuse` RangeEdges
+generic (an `Int` step count needs a division that `Word64` cannot do in signed `Int`; RANGE-2, section 7.8: counted too, with that
+division written out). Tests: `ficus-tests/iterfuse` RangeEdges
 (the 8 bit domains, the tops of `Int` and `Word64`, the whole domains taken from, above `maxInt`, empty, single, `until`; literal
 goldens) and FuseCollect (allocations of `toVector` the same at two sizes).
 * `Set` and `Dict` iterators walk `toList` (the tree constructors are not visible to the overlay): no lazy tree walk, and the 1.5x
@@ -355,6 +359,24 @@ unchanged.
   26/26, against elmficITERDE1).
 * **Tests.** iterfuse CaptureStep (range, empty range, `take`, `filter`, `map`, the element in a closure, the step inside the thunk) and
   CaptureWorker (Int, tuple and list fields), also `--no-rc`; both fail on elmficITERDE1.
+
+### 7.8 RANGE-2 as built: `a .. step .. b`, counted `rangeBy` (feat/range2, bin/elmficRANGE2)
+
+* **Syntax.** Inside one operator chain `..` next to `..` groups to the left (`Canonicalize.RangeSugar.joins`); the rewrite turns two parts
+  into `range`, three into `rangeBy`, more into TOO MANY PARTS IN A RANGE (`Reporting.Error.Range`). Same precedence as `a .. b`; next to a
+  comparison it stays INFIX PROBLEM; `[a .. s .. b]` is RANGE IN A LIST; `.elm` files are unchanged. A negative step needs a space before
+  it: `..-` is one operator to the lexer (as with a negative end before). The arguments are evaluated in the order of the call
+  (first, last, step), which only `Debug.log` can show.
+* **Count.** In the C and WASM builds `rangeBy` at `Int` and the sized integers is `rangeByCounted` of the overlay (`Spec.IterRange`): the
+  state of `rangeCounted`, the number of elements `distance / |step| + 1` in unsigned 64 bit arithmetic (`ficUnsignedDiv`, written in
+  signed `Int`), then only `add x step`. The new functions stand at the end of the overlay, so the C of other programs keeps its positions. Only a step of 1 or -1 over a whole 64 bit domain has 2^64 elements (`whole`). Size hint `Just n`
+  up to `maxInt`, so `Iter.toVector` allocates once. `Float`, `Float32` and JavaScript keep the generic form.
+* **Speed.** 1 to 6 * 10^8 by 3 through map and filter, user cycles, GCC / Clang: generic 1.23 / 1.22 G, counted 0.41 / 0.75 G, the loop
+  written by hand 0.59 / 0.85 G (12 Dec, load 5, best of 5).
+* **Tests.** iter `Steps` and rejects; iterfuse `FuseStep` (must fuse), `StepEdges` (every step and start of the 8 bit types against a loop
+  over `Int`; the ends of `Int` and `Word64`), `StepCounts` (`stepcounts.py`: 800 ranges of `Int` and `Word64` against Python). On
+  JavaScript an `Int` is a double: the `Int end` lines of `StepEdges` are a known difference in `jsfeat.py`.
+* **Bounds tests of `Vector.get` in such loops:** measured, design in docs/RANGE-CHECKS-DESIGN.md, not built.
 
 ## 8. Slice plan
 

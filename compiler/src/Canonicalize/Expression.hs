@@ -229,10 +229,7 @@ canonicalizeBinops overallRegion env ops final =
             <$> traverse canonicalizeHelp ops
             <*> canonicalize env final
         )
-      if any (RangeSugar.isRange . A.toValue . snd) ops
-        then do  range <- findVarQual overallRegion env RangeImport.prefix (N.fromString (S.fromChars "range"))
-                 return (RangeSugar.rewrite range expr0)
-        else return expr0
+      RangeSugar.rewriteChain (findVarQual overallRegion env RangeImport.prefix) (map (A.toValue . snd) ops) expr0
 
 
 data Step
@@ -289,6 +286,9 @@ toBinopStep makeBinop rootOp@(Env.Binop _ _ _ _ rootAssociativity rootPrecedence
 
           (Op.Right, Op.Right) ->
             toBinopStep (\right -> makeBinop (toBinop op expr right)) op rest final
+
+          (_, _) | RangeSugar.joins rootOp op ->      -- Ficcus (RANGE-2): `a .. step .. b`
+            toBinopStep (\right -> toBinop op (makeBinop expr) right) op rest final
 
           (_, _) ->
             Error rootOp op
