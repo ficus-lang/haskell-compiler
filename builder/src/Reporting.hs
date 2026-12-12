@@ -39,6 +39,7 @@ import qualified AST.Prim.Module as Module
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified Ficus.FsProblem as FsProblem
+import qualified Ficus.JsonMode as JsonMode
 import qualified Json.Encode as Encode
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
@@ -89,7 +90,10 @@ attempt toReport work =
 
 attemptWithStyle :: Style -> (x -> Help.Report) -> IO (Either x a) -> IO a
 attemptWithStyle style toReport work =
-  do  let settle =     -- ERR-7: the progress output ends before a report is printed
+  do  case style of
+        Json -> JsonMode.enable
+        _ -> return ()
+      let settle =     -- ERR-7: the progress output ends before a report is printed
             case style of
               Terminal mvar -> readMVar mvar >> hFlush stdout
               _ -> return ()

@@ -47,6 +47,7 @@ import GHC.Word (Word32)
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 import qualified System.IO as IO
+import qualified Ficus.JsonMode as JsonMode
 import System.IO.Error (ioeGetErrorType, annotateIOError, modifyIOError)
 
 import qualified Bytes.Decode as D
@@ -232,7 +233,8 @@ readBytes decoder path =
               case result of
                 Right a -> return $ Just a
                 Left  t ->
-                  do  IO.hPutStrLn IO.stderr $ unlines $
+                  do  quiet <- JsonMode.enabled     -- ERR-7: the report that follows says it, in JSON
+                      if quiet then return () else IO.hPutStrLn IO.stderr $ unlines $
                         [ "+-------------------------------------------------------------------------------"
                         , "| Corrupt File: " ++ path
                         , "| Error when expecting: " ++ t

@@ -344,6 +344,7 @@ executable ficus
         Ficus.BuildInfo
         Ficus.Dist
         Ficus.FsProblem
+        Ficus.JsonMode
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
         Ficus.Mono.CaseSwitch
