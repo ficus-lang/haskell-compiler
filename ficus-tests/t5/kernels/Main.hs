@@ -1,8 +1,11 @@
 module Main where
 
+import qualified System.IO as IO
+
 import qualified KernelCases
 
 
 main :: IO ()
 main =
-  KernelCases.allLines >>= mapM_ putStrLn
+  do  IO.hSetBuffering IO.stdout IO.LineBuffering
+      KernelCases.allLines >>= mapM_ putStrLn

@@ -34,6 +34,28 @@ def must(what, cmd, cwd, env=None, ok=(0,)):
     return out
 
 
+def limited(cmd):
+    """with a memory limit, if systemd-run is there"""
+    return (["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") else []) + cmd
+
+
+def environment(elm_home, work):
+    if elm_home:
+        home = os.path.abspath(elm_home)
+    else:
+        import mkhome
+        home = os.path.join(work, "home"); shutil.rmtree(home, ignore_errors=True); mkhome.make(home)
+    env = dict(os.environ, ELM_HOME=home)
+    env.pop("FICUS_HOME", None)
+    return env
+
+
+def translator(t5):
+    if t5: return os.path.abspath(t5)
+    must("building t5", ["cabal", "build", "-j1", "--offline", "exe:t5", "--ghc-options=+RTS -M6g -RTS"], TOOL)
+    return must("finding t5", ["cabal", "list-bin", "--offline", "exe:t5"], TOOL).strip()
+
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf8") as f: f.write(text)
@@ -132,10 +154,9 @@ def mangled(name, have):
 def ficus_lines(binary, total, cwd):
     """the printed lines; a crash or time out takes one line and the program is restarted after it"""
     lines, errors = [], []
-    scope = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") else []
     timeouts = 0
     while len(lines) < total and timeouts < TIMEOUTS:
-        rc, out, err = run(scope + ["stdbuf", "-oL", binary, str(len(lines))], cwd, timeout=60)
+        rc, out, err = run(limited(["stdbuf", "-oL", binary, str(len(lines))]), cwd, timeout=60)
         for l in out.split("\n"):
             if l.startswith("T5: "):
                 try: lines.append(json.loads(l[4:]))
@@ -295,20 +316,11 @@ def main():
     work = os.path.abspath(a.work)
     compiler = os.path.abspath(a.compiler)
     os.makedirs(work, exist_ok=True)
-    if a.elm_home:
-        home = os.path.abspath(a.elm_home)
-    else:
-        import mkhome
-        home = os.path.join(work, "home"); shutil.rmtree(home, ignore_errors=True); mkhome.make(home)
-    env = dict(os.environ, ELM_HOME=home)
-    env.pop("FICUS_HOME", None)
+    env = environment(a.elm_home, work)
 
     errors, functions, cases, differing, lost = 0, 0, 0, 0, 0
     try:
-        t5 = a.t5 and os.path.abspath(a.t5)
-        if not t5:
-            must("building t5", ["cabal", "build", "-j1", "--offline", "exe:t5", "--ghc-options=+RTS -M6g -RTS"], TOOL)
-            t5 = must("finding t5", ["cabal", "list-bin", "--offline", "exe:t5"], TOOL).strip()
+        t5 = translator(a.t5)
         sources = hsread.Sources(ROOT)
         missing = [n for n in names if sources.module(n) is None]
         if missing: raise Failed("no such module: " + " ".join(missing))
@@ -330,6 +342,10 @@ def main():
             errors += 1
             print("FAIL %s: %s" % (m.name, e))
         sys.stdout.flush()
+    if not a.modules:
+        import kernels
+        try: differing += kernels.check(sys.modules[__name__], t5, compiler, work, env, packages)
+        except Failed as e: errors += 1; print("FAIL kernels: %s" % e)
     if errors or differing or lost:
         print("t5: FAIL: %d of %d cases differ, %d modules not run, %d functions lost" % (differing, cases, errors, lost))
         return 1

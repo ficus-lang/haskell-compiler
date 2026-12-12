@@ -32,32 +32,39 @@ unifyLines =
   ]
 
 
--- | Some pairs of types over the same variables.
+-- | Some pairs of types over the same variables, up to the first failure or cycle: the solver does not go on with such types either.
 session :: Int -> Int -> Int -> Check String
 session depth count seed =
-  do  flexes <- mapM (\name -> fmap ((,) name) (if child seed 9 `mod` 4 == 0 && name == Var.a then Type.nameToRigid name else if child seed 8 `mod` 3 == 0 && name == Var.b then Type.mkFlexVar else Type.nameToFlex name)) variables
+  do  flexes <- mapM (\name -> fmap ((,) name) (if child seed 9 `mod` 4 == 0 && name == Var.a then Type.nameToRigid name else if child seed 8 `mod` 3 == 0 && name == Var.b then Type.mkFlexVar else Type.nameToFlex name)) (variables ++ rows)
       let free = Map.fromList (map (\(name, var) -> (name, Type.VarN var)) flexes)
-      results <- mapM (\i -> pair free (tipe depth (child seed (2 * i))) (tipe depth (child seed (2 * i + 1)))) [1 .. count]
-      ends <- mapM (\(_, var) -> readout var) flexes
-      return (List.intercalate ";" results ++ "/" ++ List.intercalate "," ends)
+      pairs free (map snd flexes) (map (\i -> (tipe depth (child seed (2 * i)), tipe depth (child seed (2 * i + 1)))) [1 .. count])
 
 
-pair :: Map.Map Var.Var Type.Type -> Can.Type -> Can.Type -> Check String
-pair free t1 t2 =
-  do  v1 <- variable Map.empty =<< Instantiate.fromSrcType free t1
-      v2 <- variable Map.empty =<< Instantiate.fromSrcType free t2
-      answer <- Unify.unify v1 v2
-      case answer of
-        Unify.Ok vars ->
-          do  end <- readout v1
-              same <- UF.equivalent v1 v2
-              return ("ok" ++ show (length vars) ++ Show.bool same ++ end)
+pairs :: Map.Map Var.Var Type.Type -> [Variable] -> [(Can.Type, Can.Type)] -> Check String
+pairs free flexes todo =
+  case todo of
+    [] ->
+      do  ends <- mapM readout flexes
+          return ("/" ++ List.intercalate "," ends)
 
-        Unify.Err vars e1 e2 ->
-          return ("err" ++ show (length vars) ++ failure e1 ++ "~" ++ failure e2)
+    (t1, t2) : rest ->
+      do  v1 <- variable Map.empty =<< Instantiate.fromSrcType free t1
+          v2 <- variable Map.empty =<< Instantiate.fromSrcType free t2
+          answer <- Unify.unify v1 v2
+          case answer of
+            Unify.Ok vars ->
+              do  cycles <- mapM Occurs.occurs (v1 : flexes)
+                  if or cycles then return ("cycle" ++ concatMap Show.bool cycles) else do
+                    end <- readout v1
+                    same <- UF.equivalent v1 v2
+                    more <- pairs free flexes rest
+                    return ("ok" ++ show (length vars) ++ Show.bool same ++ end ++ ";" ++ more)
 
-        Unify.Runaway infinite ->
-          return ("runaway" ++ Show.bool infinite)
+            Unify.Err vars e1 e2 ->
+              return ("err" ++ show (length vars) ++ failure e1 ++ "~" ++ failure e2)
+
+            Unify.Runaway infinite ->
+              return ("runaway" ++ Show.bool infinite)
 
 
 -- | The annotation can only be read if there is no cycle and no error in it.
@@ -143,9 +150,14 @@ anyVar seed =
 rowVar :: Int -> Var.Var
 rowVar seed =
   case seed `mod` 3 of
-    0 -> Var.a
-    1 -> Var.b
-    _ -> Var.c
+    0 -> Var.genAny 4
+    1 -> Var.genAny 5
+    _ -> Var.genAny 6
+
+
+rows :: [Var.Var]
+rows =
+  map rowVar [0, 1, 2]
 
 
 tipe :: Int -> Int -> Can.Type
@@ -163,9 +175,23 @@ tipe depth seed =
     10 -> Can.TPair (sub 1) (sub 2)
     11 -> Can.TTriple (sub 1) (sub 2) (sub 3)
     12 -> Can.TAlias ModuleName.basics T.maybe [(Var.a, sub 1), (Var.b, sub 2)] (Can.Holey (Can.TPair (Can.TVar Var.b) (Can.TType ModuleName.list T.list [Can.TVar Var.a])))
-    13 -> let real = sub 1 in Can.TAlias ModuleName.basics T.value [] (Can.Filled real)
+    13 -> Can.TAlias ModuleName.basics T.value [] (Can.Filled (closed (sub 1)))
     n | n < 17 -> Can.TLambda (sub 1) (sub 2)
       | otherwise -> Can.TRecord (Map.fromList (map (\i -> (field i, Can.FieldType (fromIntegral i) (sub i))) (filter (\i -> child seed (20 + i) `mod` 2 == 0) [1 .. 5]))) (if child seed 30 `mod` 3 == 0 then Nothing else Just (rowVar (child seed 31)))
+
+
+-- | An alias without arguments has no variables in its type: neither the occurs check nor toAnnotation looks for them there.
+closed :: Can.Type -> Can.Type
+closed t =
+  case t of
+    Can.TLambda a b -> Can.TLambda (closed a) (closed b)
+    Can.TVar _ -> Can.TUnit
+    Can.TType home x args -> Can.TType home x (map closed args)
+    Can.TRecord fields _ -> Can.TRecord (Map.map (\(Can.FieldType i sub) -> Can.FieldType i (closed sub)) fields) Nothing
+    Can.TUnit -> Can.TUnit
+    Can.TPair a b -> Can.TPair (closed a) (closed b)
+    Can.TTriple a b c -> Can.TTriple (closed a) (closed b) (closed c)
+    Can.TAlias home x args real -> Can.TAlias home x (map (fmap closed) args) (case real of { Can.Holey sub -> Can.Holey sub; Can.Filled sub -> Can.Filled (closed sub) })
 
 
 field :: Int -> N.Name
@@ -198,7 +224,7 @@ large size =
   do  a <- Type.nameToFlex Var.a
       b <- Type.nameToFlex Var.b
       let chain end = List.foldl' (\t i -> Can.TLambda (Can.TType ModuleName.list T.list [Can.TRecord (Map.fromList [(field (i `mod` 5 + 1), Can.FieldType 0 (tipe 3 i))]) Nothing]) t) end [1 .. size]
-      flexes <- mapM (\name' -> fmap ((,) name' . Type.VarN) (Type.nameToFlex name')) variables
+      flexes <- mapM (\name' -> fmap ((,) name' . Type.VarN) (Type.nameToFlex name')) (variables ++ rows)
       let free v = Map.insert Var.c (Type.VarN v) (Map.fromList flexes)
       v1 <- variable Map.empty =<< Instantiate.fromSrcType (free a) (chain (Can.TVar Var.c))
       v2 <- variable Map.empty =<< Instantiate.fromSrcType (free b) (chain (Can.TVar Var.c))
