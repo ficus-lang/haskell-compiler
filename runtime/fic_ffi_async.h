@@ -129,7 +129,7 @@ static void fic_ffia_thread_check(const char *entry) {
   if (fic_ffia_have_loop && !pthread_equal(pthread_self(), fic_ffia_loop_thread)) {
 #else
   /* T1c-3: a worker runs the program too (a synchronous extern builds its String there, in the worker's own pool); a host entry called
-     from one is refused by the check that follows this one, as on the loop thread (fic_ffi_reentry_sync) */
+     from one is refused by the check that follows this one (fic_ffi_reentry_sync, fic_ffi_worker_check) */
   if (fic_mt_self == 0 && fic_ffia_have_loop && !pthread_equal(pthread_self(), fic_ffia_loop_thread)) {
 #endif
     fflush(stdout);
@@ -329,6 +329,10 @@ void fic_ffi_no_hold(fic_ffi_pending pt) {
 void fic_ffi_on_cancel(fic_ffi_pending pt, void (*cancel)(fic_ffi_pending pt, void *env), void *env) {
   long k;
   fic_ffia_thread_check("fic_ffi_on_cancel");
+#ifndef FIC_MT
+#else
+  fic_ffi_worker_check("fic_ffi_on_cancel");
+#endif
   k = fic_ffia_find(pt);
   if (k < 0) return;                                /* completed or cancelled already */
   fic_ffia_tab[k].cancel = cancel; fic_ffia_tab[k].cancel_env = env;
