@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, MagicHash, TemplateHaskellQuotes, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, TemplateHaskellQuotes #-}
 module Data.Map.Utils
   ( all
   , any
@@ -25,10 +25,6 @@ module Data.Map.Utils
   , mtraverseWithKey
   , mindexedTraverse
   , mindexedTraverseWithKey
-  , traverse#
-  , traverseWithKey#
-  , indexedTraverse#
-  , indexedTraverseWithKey#
   --
   , mmap
   , mmapWithKey
@@ -37,8 +33,6 @@ module Data.Map.Utils
   , foldrM
   , foldrWithKeyM
   , foldlWithKeyM
-  , foldlWithKey#
-  , ifoldlWithKey#
   --
   , intersectionSize
   , intersectSetWithKeyA
@@ -55,8 +49,6 @@ import Control.Applicative (liftA3)
 import Data.Map.Internal (Map(..), balance, link, link2, splitLookup)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set.Internal as Set
-import GHC.Exts (Int(..))
-import GHC.Prim
 import Language.Haskell.TH.Syntax (Q, Exp)
 import qualified Language.Haskell.TH.Syntax as TH
 
@@ -299,65 +291,6 @@ mindexedTraverseWithKey func =
           liftA2 mappend (go i l) (liftA2 mappend (func j k v) (go (j + 1) r))
 
 
-traverse# :: (a -> State# s -> State# s) -> Map k a -> State# s -> State# s
-traverse# func dict s0 =
-  case dict of
-    Tip           -> s0
-    Bin 1 _ v _ _ -> func v s0
-    Bin _ _ v l r ->
-      case traverse# func l s0 of { s1 ->
-      case func v           s1 of { s2 ->
-      case traverse# func r s2 of { s3 -> s3 }}}
-
-
-traverseWithKey# :: (k -> a -> State# s -> State# s) -> Map k a -> State# s -> State# s
-traverseWithKey# func dict s0 =
-  case dict of
-    Tip           -> s0
-    Bin 1 k v _ _ -> func k v s0
-    Bin _ k v l r ->
-      case traverseWithKey# func l s0 of { s1 ->
-      case func k v                s1 of { s2 ->
-      case traverseWithKey# func r s2 of { s3 -> s3 }}}
-
-
-indexedTraverse# :: (Int# -> a -> State# s -> State# s) -> Map k a -> State# s -> State# s
-indexedTraverse# func =
-    go 0#
-  where
-    go i dict s0 =
-      case dict of
-        Tip           -> s0
-        Bin 1 _ v _ _ -> func i v s0
-        Bin _ _ v l r ->
-          let
-            !(I# s) = Map.size l
-            !j      = i +# s
-          in
-          case go   i        l s0 of { s1 ->
-          case func j        v s1 of { s2 ->
-          case go  (j +# 1#) r s2 of { s3 -> s3 }}}
-
-
-indexedTraverseWithKey# :: (Int# -> k -> a -> State# s -> State# s) -> Map k a -> State# s -> State# s
-indexedTraverseWithKey# func =
-    go 0#
-  where
-    go i dict s0 =
-      case dict of
-        Tip           -> s0
-        Bin 1 k v _ _ -> func i k v s0
-        Bin _ k v l r ->
-          let
-            !(I# s) = Map.size l
-            !j      = i +# s
-          in
-          case go   i        l s0 of { s1 ->
-          case func j      k v s1 of { s2 ->
-          case go  (j +# 1#) r s2 of { s3 -> s3 }}}
-
-
-
 -- MMAP
 
 
@@ -427,33 +360,6 @@ foldlWithKeyM step base =
       case dict of
         Tip           -> return state
         Bin _ k v l r -> go state l >>= step k v >>= (\s -> go s r)
-
-
-foldlWithKey# :: (k -> a -> state -> State# s -> (# State# s, state #)) -> state -> Map k a -> State# s -> (# State# s, state #)
-foldlWithKey# func =
-    go
-  where
-    go state0 dict s0 =
-      case dict of
-        Tip           -> (# s0, state0 #)
-        Bin 1 k v _ _ -> func k v state0 s0
-        Bin _ k v l r ->
-          case go       state0 l s0 of { (# s1, state1 #) ->
-          case func k v state1   s1 of { (# s2, state2 #) -> go state2 r s2 }}
-
-
-ifoldlWithKey# :: (k -> a -> Int# -> State# s -> (# State# s, Int# #)) -> Int# -> Map k a -> State# s -> (# State# s, Int# #)
-ifoldlWithKey# func =
-    go
-  where
-    go state0 dict s0 =
-      case dict of
-        Tip           -> (# s0, state0 #)
-        Bin 1 k v _ _ -> func k v state0 s0
-        Bin _ k v l r ->
-          case go       state0 l s0 of { (# s1, state1 #) ->
-          case func k v state1   s1 of { (# s2, state2 #) -> go state2 r s2 }}
-
 
 
 -- INTERSECTION SIZE
@@ -555,5 +461,3 @@ invert dict =
 invertWith :: (Ord b') => (a -> a') -> (b -> b') -> Map.Map a b -> Map.Map b' a'
 invertWith goA goB dict =
   Map.fromList $ toListWith (\a b -> (goB b, goA a)) dict
-
-

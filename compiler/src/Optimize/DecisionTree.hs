@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fno-warn-x-partial #-}
-{-# LANGUAGE ExtendedLiterals, MagicHash, OverloadedStrings, TemplateHaskell #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 module Optimize.DecisionTree
   ( DecisionTree(..)
   , compile
@@ -441,14 +441,14 @@ smallBranchingFactor branches path =
 eTest :: Test -> E.Builder
 eTest test =
   case test of
-    IsCtor h n i a o -> E.u8# 0#Word8 <> ModuleName.eCanonical h <> N.encode n <> Index.eZeroBased i <> E.int a <> Can.eCtorOpts o
-    IsCons           -> E.u8# 1#Word8
-    IsNil            -> E.u8# 2#Word8
-    IsTuple          -> E.u8# 3#Word8
-    IsChr c          -> E.u8# 4#Word8 <> E.char c
-    IsStr s          -> E.u8# 5#Word8 <> ES.encode s
-    IsInt i          -> E.u8# 6#Word8 <> E.int i
-    IsBool b         -> E.u8# 7#Word8 <> E.bool b
+    IsCtor h n i a o -> E.u8  0 <> ModuleName.eCanonical h <> N.encode n <> Index.eZeroBased i <> E.int a <> Can.eCtorOpts o
+    IsCons           -> E.u8  1
+    IsNil            -> E.u8  2
+    IsTuple          -> E.u8  3
+    IsChr c          -> E.u8  4 <> E.char c
+    IsStr s          -> E.u8  5 <> ES.encode s
+    IsInt i          -> E.u8  6 <> E.int i
+    IsBool b         -> E.u8  7 <> E.bool b
 
 
 dTest :: D.Decoder Test
@@ -469,9 +469,9 @@ dTest =
 ePath :: Path -> E.Builder
 ePath path =
   case path of
-    Index i p -> E.u8# 0#Word8 <> Index.eZeroBased i <> ePath p
-    Unbox   p -> E.u8# 1#Word8 <> ePath p
-    Empty     -> E.u8# 2#Word8
+    Index i p -> E.u8  0 <> Index.eZeroBased i <> ePath p
+    Unbox   p -> E.u8  1 <> ePath p
+    Empty     -> E.u8  2
 
 
 dPath :: D.Decoder Path

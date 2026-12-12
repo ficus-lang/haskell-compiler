@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall -fno-warn-unused-do-bind #-}
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash #-}
+{-# LANGUAGE BangPatterns #-}
 module Parse.Extern
   ( externDecl
   )
@@ -15,9 +15,6 @@ module Parse.Extern
 -- never reaches this parser (Parse.Module), so it gets Elm's own error for the line.
 
 
-import GHC.Exts (Int(I#))
-import GHC.Prim
-import GHC.Word (Word8(..))
 
 import qualified AST.Extern as Extern
 import qualified AST.ExternTask as ExternTask
@@ -40,7 +37,7 @@ externDecl maybeDocs start =
         Space.chompAndCheckIndent E.ExternSpace E.ExternIndent
         name <- addLocation (Var.lower N.fromAddr E.ExternName)
         Space.chompAndCheckIndent E.ExternSpace E.ExternIndent
-        word1 0x3A#Word8 {-:-} E.ExternColon
+        word1 0x3A {-:-} E.ExternColon
         Space.chompAndCheckIndent E.ExternSpace E.ExternIndent
         (tipe, end) <- specialize (E.ExternType (A.toValue name)) Type.expression
         let body = case form of { 2 -> ExternTask.asyncBody symRegion sym; 1 -> ExternTask.sourceBody symRegion sym; _ -> Extern.sourceBody symRegion sym }
@@ -55,8 +52,8 @@ symbolPart :: Parser E.Extern (Int, String, A.Region)
 symbolPart =
   P.Parser $ \_ (P.State pos end indent cur) ->
     let
-      avail = I# (minusAddr# end pos)
-      byteAt (I# i) = W8# (indexWord8OffAddr# pos i)
+      avail = P.minus end pos
+      byteAt i = P.byteAt pos i
       isKeyword = avail >= 7 && map byteAt [0 .. 5] == map (fromIntegral . fromEnum) "extern"
       spacesEnd i = if i < avail && byteAt i == 0x20 then spacesEnd (i + 1) else i
       afterKw = spacesEnd 6
@@ -69,8 +66,7 @@ symbolPart =
       isIdStart w = (w >= 0x61 && w <= 0x7A) || (w >= 0x41 && w <= 0x5A) || w == 0x5F
       isIdChar w = isIdStart w || (w >= 0x30 && w <= 0x39)
       idEnd i = if i < avail && isIdChar (byteAt i) then idEnd (i + 1) else i
-      colAt i = P.slide cur (wordToWord64# (int2Word# (unI i)))
-      unI (I# i) = i
+      colAt i = P.slide cur (fromIntegral i)
     in
     if not isKeyword || afterKw == 6 || quoteAt >= avail || byteAt quoteAt /= 0x22 then
       P.eerr cur E.ExternSymbol
@@ -84,8 +80,8 @@ symbolPart =
         P.cerr (colAt (if symEnd == symStart then symStart else symEnd)) E.ExternSymbol
       else
         let
-          !(I# off) = symEnd + 1
-          !newState = P.State (plusAddr# pos off) end indent (colAt (symEnd + 1))
+          !off = symEnd + 1
+          !newState = P.State (P.plus pos off) end indent (colAt (symEnd + 1))
           region = A.Region (colAt quoteAt) (colAt (symEnd + 1))
         in
         P.cok (if isAsync then 2 else if isTask then 1 else 0 :: Int, sym, region) newState

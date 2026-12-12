@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, MagicHash, OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings #-}
 module Reporting.Error.Json
   ( toReport
   , FailureToReport(..)
@@ -8,13 +8,14 @@ module Reporting.Error.Json
   where
 
 
+import Data.Bits ((.&.))
+
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.UTF8 as BS_UTF8
 import qualified Data.NonEmptyList as NE
-import GHC.Exts (isTrue#)
-import GHC.Prim
 
 import Json.Decode (Error(..), Problem(..), DecodeExpectation(..), ParseError(..), StringProblem(..))
+import qualified Parse.Primitives as P
 import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
 import qualified Reporting.Exit.Help as Help
@@ -54,9 +55,11 @@ parseErrorToReport path source parseError reason =
     toSnippet title cur (problem, details) =
       let
         rewindCur =
-          if isTrue# (ltWord64# cur 0x200000000#Word64)
-          then 0#Word64
-          else and64# 0xFFFFFFFF00000000#Word64 cur `subWord64#` 0x200000000#Word64
+          let c = P.toWord64 cur in
+          P.fromWord64 $
+            if c < 0x200000000
+            then 0
+            else (0xFFFFFFFF00000000 .&. c) - 0x200000000
         surroundings = A.Region rewindCur cur
         region = A.Region cur cur
       in

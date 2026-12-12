@@ -1,4 +1,4 @@
-{-# LANGUAGE MagicHash, QuasiQuotes #-}
+{-# LANGUAGE QuasiQuotes #-}
 module AST.Prim.TypeName
   ( Name
   , nameSize
@@ -6,11 +6,9 @@ module AST.Prim.TypeName
   , nameToBuilder
   , nameToName
   , nameToString
-  , nameToByteArray
   --
   , nameFromAddr
   , nameFromString
-  , nameFromByteArray
   --
   , bool, char, int, float, string
   , maybe, result, list, array, never
@@ -26,8 +24,9 @@ module AST.Prim.TypeName
 
 import Prelude hiding (maybe, sequence)
 import qualified Data.ByteString.Builder as B
-import GHC.Prim (Addr#, ByteArray#, coerce)
+import Data.Coerce (coerce)
 
+import Bytes.Cursor (Pos)
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 import String (ascii)
@@ -72,12 +71,7 @@ nameToString (Name s) =
   s
 
 
-nameToByteArray :: Name -> ByteArray#
-nameToByteArray (Name (S.String ba)) =
-  ba
-
-
-nameFromAddr :: Addr# -> Addr# -> IO Name
+nameFromAddr :: Pos -> Pos -> IO Name
 nameFromAddr pos end =
   Name <$> S.fromAddr pos end
 
@@ -85,12 +79,6 @@ nameFromAddr pos end =
 nameFromString :: S.String -> Name
 nameFromString =
   coerce
-
-
-nameFromByteArray :: ByteArray# -> Name
-nameFromByteArray ba =
-  Name (S.String ba)
-
 
 
 -- INSTANCES

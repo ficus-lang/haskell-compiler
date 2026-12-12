@@ -1,7 +1,5 @@
 {-# OPTIONS_GHC -Wall -fno-warn-name-shadowing #-}
-{-# LANGUAGE BangPatterns, EmptyDataDecls, ExtendedLiterals, MagicHash,
-TemplateHaskell, UnboxedTuples
-#-}
+{-# LANGUAGE BangPatterns, EmptyDataDecls, TemplateHaskell #-}
 module Json.String
   ( String
   , isEmpty
@@ -21,11 +19,10 @@ module Json.String
 import Prelude hiding (String)
 import qualified Data.ByteString.Builder as B
 import qualified Data.Utf8 as Utf8
-import GHC.Exts (isTrue#)
-import GHC.ForeignPtr (ForeignPtrContents)
-import GHC.Prim
-import GHC.Int (Int(..))
-import GHC.IO (IO(IO))
+import Data.Utf8 (MBA, newByteArray, copyFromPos, freeze, writeWord8)
+import GHC.IO (stToIO)
+import Control.Monad.ST (RealWorld, ST)
+import GHC.Word (Word8)
 import System.IO.Unsafe (unsafePerformIO)
 
 import qualified Crash
@@ -57,7 +54,7 @@ isEmpty =
 -- FROM
 
 
-fromAddr :: Addr# -> Addr# -> IO String
+fromAddr :: P.Pos -> P.Pos -> IO String
 fromAddr =
   Utf8.fromAddr
 
@@ -73,8 +70,8 @@ fromSnippet =
 
 
 fromStringUnsafe :: S.String -> String
-fromStringUnsafe (S.String ba) =
-  Utf8.Utf8 ba
+fromStringUnsafe =
+  Utf8.fromString
 
 
 
@@ -102,52 +99,52 @@ fromComment (P.Snippet fpc pos end _) =
     fromChunks fpc (chompChunks pos end pos [])
 
 
-chompChunks :: Addr# -> Addr# -> Addr# -> [Chunk] -> [Chunk]
+chompChunks :: P.Pos -> P.Pos -> P.Pos -> [Chunk] -> [Chunk]
 chompChunks pos end start revChunks =
   if P.notLtAddr pos end then
     reverse (addSlice start end revChunks)
   else
-    case indexWord8OffAddr# pos 0# of
-      0x0A#Word8 {-\n-} -> chompEscape 0x6E#Word8 {-n-} pos end start revChunks
-      0x22#Word8 {-"-}  -> chompEscape 0x22#Word8 {-"-} pos end start revChunks
-      0x5C#Word8 {-\-}  -> chompEscape 0x5C#Word8 {-\-} pos end start revChunks
-      0x0D#Word8 {-\r-} ->
+    case P.byteAt pos 0 of
+      0x0A {-\n-} -> chompEscape 0x6E {-n-} pos end start revChunks
+      0x22 {-"-}  -> chompEscape 0x22 {-"-} pos end start revChunks
+      0x5C {-\-}  -> chompEscape 0x5C {-\-} pos end start revChunks
+      0x0D {-\r-} ->
         let
-          !newPos = plusAddr# pos 1#
+          !newPos = P.plus pos 1
         in
         chompChunks newPos end newPos (addSlice start pos revChunks)
 
       word ->
         let
           !width = getCharWidth word
-          !newPos = plusAddr# pos width
+          !newPos = P.plus pos width
         in
         chompChunks newPos end start revChunks
 
 
-chompEscape :: Word8# -> Addr# -> Addr# -> Addr# -> [Chunk] -> [Chunk]
+chompEscape :: Word8 -> P.Pos -> P.Pos -> P.Pos -> [Chunk] -> [Chunk]
 chompEscape escape pos end start revChunks =
   let
-    !pos1 = plusAddr# pos 1#
+    !pos1 = P.plus pos 1
   in
   chompChunks pos1 end pos1 (Escape escape : addSlice start pos revChunks)
 
 
-addSlice :: Addr# -> Addr# -> [Chunk] -> [Chunk]
+addSlice :: P.Pos -> P.Pos -> [Chunk] -> [Chunk]
 addSlice start end revChunks =
   if P.eqAddr start end
     then revChunks
-    else Slice start (minusAddr# end start) : revChunks
+    else Slice start (P.minus end start) : revChunks
 
 
-getCharWidth :: Word8# -> Int#
+getCharWidth :: Word8 -> Int
 getCharWidth word
-  | isTrue# (ltWord8# word 0x80#Word8) = 1#
-  | isTrue# (ltWord8# word 0xc0#Word8) = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
-  | isTrue# (ltWord8# word 0xe0#Word8) = 2#
-  | isTrue# (ltWord8# word 0xf0#Word8) = 3#
-  | isTrue# (ltWord8# word 0xf8#Word8) = 4#
-  | True                               = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
+  | word < 0x80 = 1
+  | word < 0xc0 = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
+  | word < 0xe0 = 2
+  | word < 0xf0 = 3
+  | word < 0xf8 = 4
+  | True        = $(Crash.crash 'getCharWidth) "Need UTF-8 encoded input. Ran into unrecognized bits."
 
 
 
@@ -155,43 +152,39 @@ getCharWidth word
 
 
 data Chunk
-  = Slice Addr# Int#
-  | Escape Word8#
+  = Slice P.Pos {-# UNPACK #-} !Int
+  | Escape Word8
 
 
-fromChunks :: ForeignPtrContents -> [Chunk] -> IO String
+fromChunks :: P.Anchor -> [Chunk] -> IO String
 fromChunks fpc chunks =
-  IO $ \s0 ->
-    case newByteArray# len          s0 of { (# s1, mba #) ->
-    case writeChunks mba 0# chunks  s1 of {    s2         ->
-    case touch# fpc                 s2 of {    s3         ->
-    case unsafeFreezeByteArray# mba s3 of { (# s4, ba  #) -> (# s4, Utf8.Utf8 ba #) }}}}
-  where
-    !(I# len) = sum (map chunkToWidth chunks)
+  do  let !len = sum (map chunkToWidth chunks)
+      utf8 <- stToIO (do  mba <- newByteArray len
+                          writeChunks mba 0 chunks
+                          freeze mba)
+      P.touch fpc utf8
 
 
 chunkToWidth :: Chunk -> Int
 chunkToWidth chunk =
   case chunk of
-    Slice _ len -> I# len
+    Slice _ len -> len
     Escape _    -> 2
 
 
-writeChunks :: MutableByteArray# s -> Int# -> [Chunk] -> State# s -> State# s
-writeChunks mba off chunks s0 =
+writeChunks :: MBA RealWorld -> Int -> [Chunk] -> ST RealWorld ()
+writeChunks mba off chunks =
   case chunks of
     [] ->
-      s0
+      return ()
 
     chunk : chunks ->
       case chunk of
         Slice pos len ->
-          case copyAddrToByteArray# pos mba off len s0 of { s1 ->
-            writeChunks mba (off +# len) chunks s1
-          }
+          do  copyFromPos pos mba off len
+              writeChunks mba (off + len) chunks
 
         Escape word ->
-          case writeWord8Array# mba (off      ) 0x5C#Word8 {-\-} s0 of { s1 ->
-          case writeWord8Array# mba (off +# 1#) word             s1 of { s2 ->
-            writeChunks mba (off +# 2#) chunks s2
-          }}
+          do  writeWord8 mba (off    ) 0x5C {-\-}
+              writeWord8 mba (off + 1) word
+              writeChunks mba (off + 2) chunks

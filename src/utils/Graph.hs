@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, TemplateHaskell, UnboxedTuples #-}
+{-# LANGUAGE BangPatterns, TemplateHaskell #-}
 module Graph
   ( Sorted(..)
   --
@@ -22,13 +22,9 @@ module Graph
 import Data.Array (Array, (!))
 import qualified Data.Array as Array
 import qualified Data.Graph as G
+import qualified Data.IntMap.Strict as IntMap
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
-import GHC.Base (isTrue#)
-import GHC.Exts (Int(..))
-import GHC.Prim
-import GHC.ST (ST(ST), runST)
-import GHC.Word (Word32(..))
 
 import qualified Crash
 
@@ -178,70 +174,56 @@ newtype RootSelector k v root =
 
 withMinimalCycle :: (Ord k) => RootSelector k v root -> Component k v -> (Node k v -> a) -> (root -> MinimalCycle a -> r) -> r
 withMinimalCycle (RootSelector selector) (Component node nodes) extract cont =
-  runST $ ST $ \s0 ->
-    case newByteArray# size                    s0 of { (# s1, backEdges #) ->
-    case setByteArray# backEdges 0# size 0xFF# s1 of {    s2               ->
-    case bfs backEdges (Queue [root] [])       s2 of { (# s3, I# final  #) ->
-    case toPath backEdges final []             s3 of { (# s4, (i,is)    #) ->
-      (# s4, cont rootInfo (MinimalCycle (finalize i) (List.map finalize is)) #)
-    }}}}
+  let
+    (i,is) = toPath (bfs IntMap.empty (Queue [root] [])) []
+  in
+  cont rootInfo (MinimalCycle (finalize i) (List.map finalize is))
   where
-    !size = 4# *# len
-    !(I# len) = 1 + List.length nodes
-
     (graph, vertices) = toGraph (node:nodes)
 
     (rootKey, rootInfo) = selector node nodes
-    !root@(I# root#) = find rootKey vertices
+    !root = find rootKey vertices
 
     finalize i =
       extract (vertices ! i)
 
-    bfs backEdges queue s0 =
+    -- breadth first from the root; `backEdges` says from which vertex each one was first reached
+    bfs backEdges queue =
       let
         (i, queue1) = dequeue queue
         edges = graph ! i
       in
       if List.elem root edges
-      then (# s0, i #)
+      then (backEdges, i)
       else
-        case enqueue backEdges i edges queue1 s0 of
-          (# s1, queue2 #) -> bfs backEdges queue2 s1
+        case enqueue backEdges i edges queue1 of
+          (backEdges2, queue2) -> bfs backEdges2 queue2
 
-    toPath backEdges i path s0 =
-      case readWord32Array# backEdges i s0 of
-        (# s1, w #) ->
-          case word2Int# (word32ToWord# w) of
-            j | isTrue# (eqWord32# w 0xFFFFFFFF#Word32) -> (# s1, (root, path) #)
-              | isTrue# (j ==# root#)                   -> (# s1, (root, I# i : path) #)
-              | otherwise                               -> toPath backEdges j (I# i : path) s1
+    toPath (backEdges, i) path =
+      case IntMap.lookup i backEdges of
+        Nothing -> (root, path)
+        Just j
+          | j == root -> (root, i : path)
+          | otherwise -> toPath (backEdges, j) (i : path)
 
 
 data Queue =
   Queue [Int] [Int]
 
 
-enqueue :: MutableByteArray# s -> Int -> [Int] -> Queue -> State# s -> (# State# s, Queue #)
-enqueue backEdges i edges0 (Queue front back0) s =
-    loop edges0 back0 s
+enqueue :: IntMap.IntMap Int -> Int -> [Int] -> Queue -> (IntMap.IntMap Int, Queue)
+enqueue backEdges0 i edges0 (Queue front back0) =
+    loop edges0 backEdges0 back0
   where
-    !(W32# i#) = fromIntegral i
-
-    loop edges back s0 =
+    loop edges backEdges back =
       case edges of
         [] ->
-          (# s0, Queue front back #)
+          (backEdges, Queue front back)
 
-        j@(I# j#) : js ->
-          case readWord32Array# backEdges j# s0 of
-            (# s1, prev #) ->
-              case prev of
-                0xFFFFFFFF#Word32 ->
-                  case writeWord32Array# backEdges j# i# s1 of
-                    s2 -> loop js (j:back) s2
-
-                _ ->
-                  loop js back s1
+        j : js ->
+          if IntMap.member j backEdges
+          then loop js backEdges back
+          else loop js (IntMap.insert j i backEdges) (j:back)
 
 
 dequeue :: Queue -> (Int, Queue)

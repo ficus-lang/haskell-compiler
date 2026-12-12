@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fno-warn-incomplete-uni-patterns #-}
-{-# LANGUAGE MagicHash, OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings #-}
 module Reporting.Render.Code
   ( Source
   , toSource
@@ -22,11 +22,9 @@ import qualified Data.Char as Char
 import qualified Data.IntSet as IntSet
 import qualified Data.List as List
 import qualified Data.Set as Set
-import GHC.Exts (Int(..))
-import GHC.Prim
-import GHC.Word (Word32)
+import GHC.Word (Word32, Word64)
 
-import Parse.Primitives (Cursor, newline)
+import Parse.Primitives (Cursor, newline, slide)
 import Parse.Symbol (binopCharSet)
 import Parse.Variable (keywordSet)
 import qualified Reporting.Annotation as A
@@ -322,7 +320,7 @@ nextLineStartsWithKeyword keyword (Source sourceLines) cur =
 
     Just line ->
       if startsWithKeyword (List.dropWhile (==' ') line) keyword
-      then Yes (newline cur `plusWord64#` countSpaces line)
+      then Yes (slide (newline cur) (countSpaces line))
       else No
   where
     next = fromIntegral (A.toRow cur) + 1
@@ -336,14 +334,12 @@ nextLineStartsWithCloseCurly (Source sourceLines) cur =
 
     Just line ->
       case List.dropWhile (==' ') line of
-        '}':_ -> Yes (newline cur `plusWord64#` countSpaces line)
+        '}':_ -> Yes (slide (newline cur) (countSpaces line))
         _     -> No
   where
     next = fromIntegral (A.toRow cur) + 1
 
 
-countSpaces :: String -> Word64#
+countSpaces :: String -> Word64
 countSpaces line =
-  case List.length (List.takeWhile (==' ') line) of
-    I# len ->
-      wordToWord64# (int2Word# len)
+  fromIntegral (List.length (List.takeWhile (==' ') line))

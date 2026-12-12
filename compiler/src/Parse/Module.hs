@@ -1,4 +1,4 @@
-{-# LANGUAGE ExtendedLiterals, OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings #-}
 module Parse.Module
   ( fromByteString
   , fromByteStringFic
@@ -328,34 +328,34 @@ chompHeader =
 
 chompManager :: Parser E.Module Src.Manager
 chompManager =
-  do  word1 0x7B#Word8 {- { -} E.Effect
+  do  word1 0x7B {- { -} E.Effect
       spaces_em
       oneOf E.Effect
         [ do  cmd <- chompCommand
               spaces_em
               oneOf E.Effect
-                [ do  word1 0x7D#Word8 {-}-} E.Effect
+                [ do  word1 0x7D {-}-} E.Effect
                       spaces_em
                       return (Src.Cmd cmd)
-                , do  word1 0x2C#Word8 {-,-} E.Effect
+                , do  word1 0x2C {-,-} E.Effect
                       spaces_em
                       sub <- chompSubscription
                       spaces_em
-                      word1 0x7D#Word8 {-}-} E.Effect
+                      word1 0x7D {-}-} E.Effect
                       spaces_em
                       return (Src.Fx cmd sub)
                 ]
         , do  sub <- chompSubscription
               spaces_em
               oneOf E.Effect
-                [ do  word1 0x7D#Word8 {-}-} E.Effect
+                [ do  word1 0x7D {-}-} E.Effect
                       spaces_em
                       return (Src.Sub sub)
-                , do  word1 0x2C#Word8 {-,-} E.Effect
+                , do  word1 0x2C {-,-} E.Effect
                       spaces_em
                       cmd <- chompCommand
                       spaces_em
-                      word1 0x7D#Word8 {-}-} E.Effect
+                      word1 0x7D {-}-} E.Effect
                       spaces_em
                       return (Src.Fx cmd sub)
                 ]
@@ -366,7 +366,7 @@ chompCommand :: Parser E.Module (A.Located T.Name)
 chompCommand =
   do  Keyword.command_ E.Effect
       spaces_em
-      word1 0x3D#Word8 {-=-} E.Effect
+      word1 0x3D {-=-} E.Effect
       spaces_em
       addLocation (Var.upper T.nameFromAddr E.Effect)
 
@@ -375,7 +375,7 @@ chompSubscription :: Parser E.Module (A.Located T.Name)
 chompSubscription =
   do  Keyword.subscription_ E.Effect
       spaces_em
-      word1 0x3D#Word8 {-=-} E.Effect
+      word1 0x3D {-=-} E.Effect
       spaces_em
       addLocation (Var.upper T.nameFromAddr E.Effect)
 
@@ -448,12 +448,12 @@ chompExposing name maybeAlias =
 
 exposing :: Parser E.Exposing Src.Exposing
 exposing =
-  do  word1 0x28#Word8 {-(-} E.ExposingStart
+  do  word1 0x28 {-(-} E.ExposingStart
       Space.chompAndCheckIndent E.ExposingSpace E.ExposingIndentValue
       oneOf E.ExposingValue
-        [ do  word2 0x2E#Word8 0x2E#Word8 {-..-} E.ExposingValue
+        [ do  word2 0x2E 0x2E {-..-} E.ExposingValue
               Space.chompAndCheckIndent E.ExposingSpace E.ExposingIndentEnd
-              word1 0x29#Word8 {-)-} E.ExposingEnd
+              word1 0x29 {-)-} E.ExposingEnd
               return Src.Open
         , do  exposed <- chompExposed
               Space.chompAndCheckIndent E.ExposingSpace E.ExposingIndentEnd
@@ -464,12 +464,12 @@ exposing =
 exposingHelp :: [Src.Exposed] -> Parser E.Exposing Src.Exposing
 exposingHelp revExposed =
   oneOf E.ExposingEnd
-    [ do  word1 0x2C#Word8 {-,-} E.ExposingEnd
+    [ do  word1 0x2C {-,-} E.ExposingEnd
           Space.chompAndCheckIndent E.ExposingSpace E.ExposingIndentValue
           exposed <- chompExposed
           Space.chompAndCheckIndent E.ExposingSpace E.ExposingIndentEnd
           exposingHelp (exposed:revExposed)
-    , do  word1 0x29#Word8 {-)-} E.ExposingEnd
+    , do  word1 0x29 {-)-} E.ExposingEnd
           return (Src.Explicit (reverse revExposed))
     ]
 
@@ -481,9 +481,9 @@ chompExposed =
         [ do  name <- Var.lower N.fromAddr E.ExposingValue
               end <- getPosition
               return $ Src.Lower $ A.at start end name
-        , do  word1 0x28#Word8 {-(-} E.ExposingValue
+        , do  word1 0x28 {-(-} E.ExposingValue
               op <- Symbol.operator E.ExposingOperator E.ExposingOperatorReserved
-              word1 0x29#Word8 {-)-} E.ExposingOperatorRightParen
+              word1 0x29 {-)-} E.ExposingOperatorRightParen
               end <- getPosition
               return $ Src.Operator (A.region start end) op
         , do  name <- Var.upper T.nameFromAddr E.ExposingValue
@@ -496,13 +496,13 @@ chompExposed =
 privacy :: Parser E.Exposing Src.Privacy
 privacy =
   oneOfWithFallback
-    [ do  word1 0x28#Word8 {-(-} E.ExposingTypePrivacy
+    [ do  word1 0x28 {-(-} E.ExposingTypePrivacy
           Space.chompAndCheckIndent E.ExposingSpace E.ExposingTypePrivacy
           start <- getPosition
-          word2 0x2E#Word8 0x2E#Word8 {-..-} E.ExposingTypePrivacy
+          word2 0x2E 0x2E {-..-} E.ExposingTypePrivacy
           end <- getPosition
           Space.chompAndCheckIndent E.ExposingSpace E.ExposingTypePrivacy
-          word1 0x29#Word8 {-)-} E.ExposingTypePrivacy
+          word1 0x29 {-)-} E.ExposingTypePrivacy
           return $ Src.Public (A.region start end)
     ]
     Src.Private

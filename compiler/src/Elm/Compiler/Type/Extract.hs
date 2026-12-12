@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns, ExtendedLiterals, MagicHash, Rank2Types, TemplateHaskell #-}
+{-# LANGUAGE BangPatterns, Rank2Types, TemplateHaskell #-}
 module Elm.Compiler.Type.Extract
   ( fromAnnotation
   , fromType
@@ -81,7 +81,7 @@ extract astType =
 toPublicName :: ModuleName.Canonical -> T.Name -> T.Name
 toPublicName (ModuleName.Canonical _ home) name =
   T.nameFromString $
-    S.join (Module.toString home) 0x2E#Word8 {-.-} (T.nameToString name)
+    S.join (Module.toString home) 0x2E {-.-} (T.nameToString name)
 
 
 

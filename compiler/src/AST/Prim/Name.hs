@@ -27,10 +27,11 @@ module AST.Prim.Name
 
 import Prelude hiding (negate)
 import qualified Data.ByteString.Builder as B
-import GHC.Prim
+import GHC.Prim (coerce)
 import Language.Haskell.TH (Exp(AppE, ConE))
 import Language.Haskell.TH.Quote (QuasiQuoter(..))
 
+import Bytes.Cursor (Pos)
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 import qualified String as S
@@ -84,7 +85,7 @@ fromString =
 
 
 {-# INLINE fromAddr #-}
-fromAddr :: Addr# -> Addr# -> IO Name
+fromAddr :: Pos -> Pos -> IO Name
 fromAddr pos end =
   Name <$> S.fromAddr pos end
 

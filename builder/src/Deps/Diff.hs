@@ -1,4 +1,3 @@
-{-# LANGUAGE ExtendedLiterals #-}
 module Deps.Diff
   ( diff
   , PackageChanges(..)
@@ -208,7 +207,7 @@ diffType oldType newType =
 isSameName :: T.Name -> T.Name -> Bool
 isSameName oldFullName newFullName =
   let
-    dedot n = reverse $ S.split 0x2E#Word8 {-.-} $ T.nameToString n
+    dedot n = reverse $ S.split 0x2E {-.-} $ T.nameToString n
   in
     case ( dedot oldFullName, dedot newFullName ) of
       (oldName:[], newName:_) ->
