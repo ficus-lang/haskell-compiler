@@ -57,7 +57,7 @@ rangeGuardProgram unswitched program
     copies = if unswitched then Set.unions [ copiedLoops byId loops b | d <- clones, Just b <- [mdBody d] ] else Set.empty
     -- the calls of every loop from elsewhere, each with the `let`s of the caller
     calls = Map.fromListWith (++)
-              [ (c, [(Map.fromList (lets b), args)]) | d <- clones, Just b <- [mdBody d], (c, args) <- callsIn b, c /= mdClone d, Set.member c loops ]
+              [ (c, [(knownLets d, args)]) | d <- clones, Just b <- [mdBody d], (c, args) <- callsIn b, c /= mdClone d, Set.member c loops ]
     results =
       [ (mdClone d, r)
       | d <- clones, Set.member (mdClone d) loops, Just (mdClone d) /= mpMain program
@@ -78,7 +78,7 @@ rangeGuardProgram unswitched program
           if null onIndex then Nothing else Just (decide sites d body cx named stepE onIndex)
 
     decide sites d body cx named stepE onIndex
-      | not (distinctNames d) = Left "names"
+      | not (namesApart (map fst (Map.findWithDefault [] (mdClone d) caps)) d [rgCount named, rgElem named, rgWhole named]) = Left "names"
       | Set.member (mdClone d) copies = Left "copied"
       | Maybe.isJust (Map.lookup (mdClone d) (mpUnique program) >>= ucDispatch) = Left "dispatch"
       | any (`Set.member` loops) [ c | (c, _) <- callsIn body, c /= mdClone d ] = Left "inner-loop"
@@ -137,7 +137,7 @@ names byId d u0 = go start
                , rgIndex = if rgType u0 == "Int" then Map.singleton (rgElem u0) 0 else Map.empty
                , rgVecs = Map.fromList [ (n, i) | (i, (n, CRef)) <- zip [0 ..] (mdParams d) ] }
     cx0 = context byId d u0
-    bound = maybe [] lets (mdBody d)
+    bound = Map.toList (knownLets d)
     go u =
       let cx = cx0 { cxClaim = u }
           u' = u { rgElems = Set.union (rgElems u) (Set.fromList [ n | (n, v) <- bound, mRep v == CI64, isElem cx v ])

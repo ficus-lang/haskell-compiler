@@ -1,0 +1,52 @@
+module Main exposing (main)
+
+-- REFUSED: a loop that PERF-K4 has already copied (one loop per alternative of the choice between two known functions).
+-- EXPECT range-guard-refused-copied 2
+-- TAKEN 0
+
+import Iter
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+choose : Bool -> Int -> Vector Int -> List Int
+choose up hi v =
+    let
+        f =
+            if up then
+                \i w -> Vector.set i (Maybe.withDefault 1000 (Vector.get i w) + 1) w
+
+            else
+                \i w -> Vector.set i (Maybe.withDefault 1000 (Vector.get i w) - 1) w
+    in
+    Vector.toList (Iter.range 0 hi |> Iter.foldl f v)
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "choose" ([ choose True 4 (vec 5), choose False 4 (vec 5), choose True 5 (vec 5) ])
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -17,7 +17,8 @@ module Ficus.Mono.RangeGuardCheck
   , updateTests
   , selfTailCalls
   , lets
-  , distinctNames
+  , knownLets
+  , namesApart
   , fastBody
   , fastDef
   , fastProgram
@@ -42,9 +43,11 @@ module Ficus.Mono.RangeGuardCheck
 --   * STEP: a literal, or a parameter that each self tail call passes on (the condition compares it with the literal). Not 0, and not
 --     a number whose negation is no Int. A sized element: its additions do not wrap either, as the condition keeps the last element
 --     inside the type.
---   * INDEX: a claimed index name is bound once, to x (after the type's `toInt` for a sized type) plus a claimed literal offset.
+--   * NAMES: a claim is by name, so a claimed name has one meaning in the clone (`knownLets`, `namesApart`).
+--   * INDEX: a claimed index name is bound to x (after the type's `toInt` for a sized type) plus a claimed literal offset.
 --   * LENGTH: a claimed vector is an owned or borrowed reference parameter; every self tail call passes it, or what `set`, `swap`
 --     (and the updates made from them) make of it, at its own position. `push`, `slice`, `append` and calls give no such vector.
+--     Each is the vector of a claimed test, as the condition reads its length (so it must be a vector).
 --   * Offsets stay within `maxOffset`, so the condition can be computed without overflow.
 --
 -- The counts: F is checked by Ficus.Mono.RcCheck and Ficus.Mono.HoistCheck like any body (`fastProgram`). Taking a test out leaves one
@@ -74,7 +77,7 @@ data Cx =
 
 context :: Map.Map CloneId MDef -> MDef -> RangeClaim -> Cx
 context byId d claim =
-  Cx claim (maybe Map.empty (Map.fromList . lets) (mdBody d)) identityClone
+  Cx claim (knownLets d) identityClone
   where
     identityClone c =
       case Map.lookup c byId of
@@ -316,10 +319,23 @@ lets :: MExpr -> [(String, MExpr)]
 lets e = (case mNode e of { MLetVal n v _ -> [(n, v)]; _ -> [] }) ++ concatMap lets (children e)
 
 
--- | are all names bound in the clone (parameters, lets, patterns, ..) different?
-distinctNames :: MDef -> Bool
-distinctNames d =
-  let ns = map fst (mdParams d) ++ maybe [] binders (mdBody d) in length ns == Set.size (Set.fromList ns)
+-- | the `let`s whose name has one meaning in the whole clone: bound by `let` only, and always to the same expression (the paths that
+-- `Iter.filter` makes of one loop body each begin with the same `let next = ..`). The names in that expression are looked up in the
+-- same way, so they have one meaning too; a name bound otherwise has no entry and is never looked through. Scopes nest, so looking
+-- through names ends.
+knownLets :: MDef -> Map.Map String MExpr
+knownLets d =
+  Map.mapMaybeWithKey one (Map.fromListWith (++) [ (n, [v]) | (n, v) <- maybe [] lets (mdBody d) ])
+  where
+    bound = Map.fromListWith (+) [ (n, 1 :: Int) | n <- map fst (mdParams d) ++ maybe [] binders (mdBody d) ]
+    one n vs = case vs of { v : rest | all ((== show v) . show) rest, Map.lookup n bound == Just (length vs) -> Just v; _ -> Nothing }
+
+
+-- | are the parameters and these names each bound once, and no captured variable bound again?
+namesApart :: [String] -> MDef -> [String] -> Bool
+namesApart captured d others =
+  all ((== Just 1) . (`Map.lookup` bound)) (map fst (mdParams d) ++ others) && not (any (`Map.member` bound) captured)
+  where bound = Map.fromListWith (+) [ (n, 1 :: Int) | n <- map fst (mdParams d) ++ maybe [] binders (mdBody d) ]
 
 
 binders :: MExpr -> [String]
@@ -394,7 +410,7 @@ claimErrors byId caps d u =
 
     shape body =
       [ ("a claim on a value", mdKind d /= Function)
-      , ("a name is bound twice", not (distinctNames d) || any (`elem` (map fst params ++ binders body)) captured)
+      , ("a parameter or a name of the state is bound twice", not (namesApart captured d [rgCount u, rgElem u, rgWhole u]))
       , ("the type of the elements", not isInt && maybe True Sized.isFloat typ)
       , ("the state is not a counted range", case param (rgState u) of { Just (_, CStruct [CI64, CI64, CEnum]) -> False; _ -> True })
       , ("the state is not taken apart once into the claimed names", length (filter id (stateCases body)) /= 1)
@@ -405,7 +421,14 @@ claimErrors byId caps d u =
       , ("no vector", Map.null (rgRoots u))
       , ("an offset is too large", or [ lo > hi || lo < negate maxOffset || hi > maxOffset | (lo, hi) <- Map.elems (rgRoots u) ])
       , ("a claimed vector is not a reference parameter", or [ fmap snd (param i) /= Just CRef | i <- Map.keys (rgRoots u) ])
+      , ("a claimed vector is in no claimed test", not (Set.isSubsetOf (Map.keysSet (rgRoots u)) (Set.fromList (tested body))))
       ]
+
+    -- the parameters that a claimed test knows as vectors (the condition reads the length of these, and of no other)
+    tested e =
+      [ r | (is, v) <- maybe [] (\(i, v) -> [([i], v)]) (indexTest e) ++ Maybe.maybeToList (updateTests e)
+          , all (\i -> inBounds cx i v) is, Just r <- [vectorOf cx v] ]
+      ++ concatMap tested (children e)
 
     stateCases e =
       (case mNode e of
@@ -483,6 +506,7 @@ rangeMutate n program =
       ++ [ u { rgIndex = Map.insert i (c + 1) (rgIndex u) } | (i, c) <- take 2 (Map.toList (rgIndex u)) ]
       ++ [ u { rgIndex = Map.insert i 0 (rgIndex u) } | i <- take 1 refLets ]
       ++ [ u { rgVecs = Map.insert (fst (mdParams d !! i)) r (rgVecs u) } | i <- take 1 others, r <- take 1 (Map.keys (rgRoots u)) ]
+      ++ [ u { rgRoots = Map.insert i (0, 0) (rgRoots u) } | i <- take 1 others ]
       ++ [ u { rgStepParam = Nothing } | Maybe.isJust (rgStepParam u) ]
 
     wrongBodies d u =
