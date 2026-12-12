@@ -30,6 +30,7 @@ library
                       T5.Match
                       T5.InIO
                       T5.Delay
+                      T5.Late
                       T5.Lazy
                       T5.Monads
                       T5.Numbers

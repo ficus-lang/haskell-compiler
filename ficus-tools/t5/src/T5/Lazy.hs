@@ -5,7 +5,7 @@
 --
 -- `must`: the locals that every path of an expression uses. A crash uses everything. A parameter counts as used where it is
 -- passed on, except to a parameter of a project function that is not used on every path itself.
-module T5.Lazy (Fn(..), Place(..), Target(..), Cost(..), Key(..), places, unApp, function, arrows, keyOf, eagerLocals) where
+module T5.Lazy (Fn(..), Place(..), Target(..), Cost(..), Key(..), places, unApp, function, arrows, keyOf, eagerCalls, eagerLocals) where
 
 import Data.Graph (SCC(..), stronglyConnComp)
 import qualified Data.IntSet as IS
@@ -38,7 +38,8 @@ data Place = Place
 data Target = Param Key Int | Value String Int (Set.Set Int) | Fold
   deriving (Eq, Ord)
 
--- | `coGrows`: the work can grow with the input: a recursive or an unknown function, a fold, a map, a walk
+-- | `coGrows`: the work can grow with the input: a recursive or an unknown function, a fold, a map, a walk, of something that is
+-- not the same in every run (it has a variable)
 data Cost = Cost { coClass :: String, coScore :: Int, coGrows :: Bool }
 
 
@@ -191,7 +192,7 @@ places aliases fns = sortOn (maybe 0 (negate . coScore) . plCost) (concatMap ofF
           | loops = Just (Cost "recursion" (1000 + size') True)
           | any (partial . snd) direct = Just (Cost "may crash" (500 + size') True)
           | any crashesInside callees = Just (Cost "may crash inside" (200 + size') True)
-          | otherwise = Just (Cost "work" size' (any (grows m . snd) direct))
+          | otherwise = Just (Cost "work" size' (or [ grows m h && not (Set.null (locals call)) | (call, h) <- direct ]))
           where
             direct = eagerCalls e
             callees = mapMaybe (key m . snd) direct

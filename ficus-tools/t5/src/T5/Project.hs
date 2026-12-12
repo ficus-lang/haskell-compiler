@@ -20,7 +20,7 @@ import GHC.Types.Name.Occurrence (occNameString)
 import GHC.Types.Name.Reader (RdrName, rdrNameOcc)
 import GHC.Types.SrcLoc
 
-import T5.Cells
+import T5.Late
 import T5.Front
 import T5.Generic
 

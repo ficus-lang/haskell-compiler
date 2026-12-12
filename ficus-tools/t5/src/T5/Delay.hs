@@ -10,14 +10,15 @@
 -- The same for a `let`. A function that is passed as a value, or with too few arguments, is wrapped in one with its old type.
 --
 -- What stays strict though it would qualify: the accumulator of a loop, `go (n - 1) (f acc)` in tail position: each round would add a
--- function around the last one, and the first use would need a stack as deep as the loop was long. GHC has such a stack.
+-- function around the last one, and the first use would need a stack as deep as the loop was long. GHC has such a stack. Only a value
+-- that may crash is delayed there too.
 module T5.Delay (Unit(..), Verdict(..), delayed) where
 
 import Control.Monad.State.Strict (State, evalState, get, put)
 import Data.Graph (SCC(..), stronglyConnComp)
-import Data.List (sortOn)
+import Data.List (isSuffixOf)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust, mapMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Set as Set
 
 import T5.Fic
@@ -40,7 +41,7 @@ data Form = Function | Cell
   deriving (Eq, Ord, Show)
 
 
--- | A delayed value: a parameter by the variable that it binds (or its place, when it binds none), or a local value.
+-- | The Ficus name of a module.
 type Mod = String
 
 
@@ -59,6 +60,7 @@ delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <
 
     targets = Map.fromListWith (++) [ (plTarget p, [p]) | p <- found ]
     qualifies p = maybe False (\c -> coClass c /= "work" || coGrows c) (plCost p)
+    unsafe t = or [ coClass c /= "work" | p <- Map.findWithDefault [] t targets, Just c <- [plCost p] ]
     impossible = Set.fromList [ t | t <- Map.keys targets, isJust (fixedReason t) ]
     fixedReason = \case
       Fold -> Just "foldr"
@@ -97,7 +99,7 @@ delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <
     -- LOOPS: a parameter that a tail call gives a value made from itself, over any number of functions
     accumulators d = Set.fromList
       [ t | CyclicSCC ts <- stronglyConnComp [ (t, t, map fst (Map.findWithDefault [] t edges)) | t <- Set.toList d ]
-          , or [ to `elem` ts && changed | from <- ts, (to, changed) <- Map.findWithDefault [] from edges ], t <- ts ]
+          , or [ to `elem` ts && changed | from <- ts, (to, changed) <- Map.findWithDefault [] from edges ], not (any unsafe ts), t <- ts ]
       where
         owner = Map.fromList [ ((moduleOf k, v), Param k i) | Param k i <- Set.toList d, Just v <- [variableOf k i] ]
         edges = Map.fromListWith (++)
@@ -128,7 +130,7 @@ delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <
 
     verdict p = case plTarget p of
       t | Just f <- Map.lookup t forms -> case f of { Function -> AsFunction; Cell -> AsLazy }
-        | Set.member t chosen -> Strict "left where it is"
+        | Set.member t chosen -> Strict "something strict needs it"
         | Just why <- fixedReason t -> Strict why
         | Set.member t accumulating -> Strict "accumulator of a loop"
         | otherwise -> Strict "constant work"
@@ -152,9 +154,9 @@ type R = State (Int, Map.Map Target Form)
 rewriteTop :: Info -> Mod -> Top -> (Top, Map.Map Target Form)
 rewriteTop info m top = case top of
   TopFun n t ps b ->
-    let (fs, (ps', b')) = run (functionOf info m (G m n) ps b) in (TopFun n (retype fs (G m n) t) ps' b', fs)
+    let (fs, (ps', b')) = run (functionOf info m (G m n) ps b) in (TopFun n (retype fs (G m n) t) ps' (resolved info b'), fs)
   TopType n vs cs ds ms ->
-    let rs = [ (Member k t ps b', fs) | Member k t ps b <- ms, let (fs, b') = run (resolved info <$> expression info m b) ] in (TopType n vs cs ds (map fst rs), Map.unions (map snd rs))
+    let rs = [ (Member k t ps (resolved info b'), fs) | Member k t ps b <- ms, let (fs, b') = run (expression info m b) ] in (TopType n vs cs ds (map fst rs), Map.unions (map snd rs))
   _ -> (top, Map.empty)
   where
     run act = evalState (do { x <- act; (_, fs) <- get; pure (fs, x) }) (0, Map.empty)
@@ -199,8 +201,8 @@ functionOf info m k ps b = do
         | otherwise = pure (qs ++ [p], e)
   (flat', body) <- foldlM' step ([], inner') (zip [0 ..] flat)
   let (ps', more) = splitAt (length ps) flat'
-      regroup qs = \case { [] -> const id; g : gs -> \() e -> let (a, r) = splitAt (length g) qs in Lam a (regroup r gs () e) }
-  pure (ps', regroup more groups () (if null ps && null groups then resolved info body else resolved info body))
+      regroup qs = \case { [] -> body; g : gs -> let (a, r) = splitAt (length g) qs in Lam a (regroup r gs) }
+  pure (ps', regroup more groups)
   where
     lambdas = \case { Lam qs e -> let (gs, e') = lambdas e in (qs : gs, e'); e -> ([], e) }
     foldlM' f z = \case { [] -> pure z; x : xs -> f z x >>= \z' -> foldlM' f z' xs }
@@ -214,7 +216,7 @@ expression info m = go
       Let ds b -> do
         ds' <- mapM dec ds
         b' <- go b
-        locals' ds' b'
+        locals' Set.empty ds' b'
       _ | (h, as) <- unApp e, Just k <- keyOf m h, Just is <- Map.lookup k (inParams info) -> do
             as' <- mapM go as
             call k h (Set.toAscList is) as'
@@ -241,26 +243,26 @@ expression info m = go
       Destr p b -> Destr p <$> go b
     isLam = \case { Lam _ _ -> True; _ -> False }
 
-    -- one delayed value after the other; each is then one of the group
-    locals' ds b = case [ d | d <- ds, v : _ <- [decVars d], Set.member (m, locId v) (inValues info), isValue d ] of
-      d : _ | v : _ <- decVars d -> do
-        let others = [ x | x <- ds, take 1 (decVars x) /= [v] ]
-            ids = Set.fromList (map locId (decVars d))
-            redo force = case d of { Fun l t _ _ -> Fun l t [] force; Destr p _ -> Destr p force }
-        (form, v', e) <- place v redo ids (if null others then b else Let others b)
-        record (Value m (locId v) ids) form
-        let made = case form of
-              Function -> Fun v' Nothing [PTup []] (decBody d)
-              Cell -> Fun v' Nothing [] (App (lazy "makeLazy") [Lam [PWild] (decBody d)])
-        case e of
-          Let rest b' | not (null others) -> do
-            -- the group again, for its other delayed values
-            r <- again rest b'
-            pure (joined made r)
-          _ -> pure (Let [made] e)
-      _ -> pure (Let ds b)
-    again ds b = locals' ds b
-    joined d = \case { Let ds b -> Let (d : ds) b; e -> Let [d] e }
+    -- one delayed value after the other. `done`: those that are seen to
+    locals' done ds b = case [ (d, v) | d <- ds, v : _ <- [decVars d], Set.member (m, locId v) (inValues info), Set.notMember v done, isValue d ] of
+      (d, v) : _
+        -- the rewriting has left every path with a use
+        | certain ids scope -> locals' (Set.insert v done) ds b
+        | otherwise -> do
+            (form, v', e) <- place v redo ids scope
+            record (Value m (locId v) ids) form
+            let made = case form of
+                  Function -> Fun v' Nothing [PTup []] (decBody d)
+                  Cell -> Fun v' Nothing [] (App (lazy "makeLazy") [Lam [PWild] (decBody d)])
+            case e of
+              Let rest b' | not (null others) -> locals' (Set.insert v done) (made : rest) b'
+              _ -> pure (Let [made] e)
+        where
+          others = [ x | x <- ds, take 1 (decVars x) /= [v] ]
+          scope = if null others then b else Let others b
+          ids = Set.fromList (map locId (decVars d))
+          redo force = case d of { Fun l t _ _ -> Fun l t [] force; Destr p _ -> Destr p force }
+      [] -> pure (Let ds b)
     isValue = \case { Fun _ _ (_ : _) _ -> False; Fun _ _ [] (Lam _ _) -> False; _ -> True }
 
     call k h is as
@@ -311,6 +313,27 @@ resolved info = go
       Nothing -> mapE go e
 
 
+-- | Does every path compute one of these variables? Not inside a lambda, and not for an argument that is delayed itself.
+certain :: Set.Set Int -> Exp -> Bool
+certain ids = go
+  where
+    go x = case x of
+      Local l -> Set.member (locId l) ids
+      _ | isJust (isLater x) -> False
+      Lam _ _ -> False
+      If c a b -> go c || (go a && go b)
+      Case s as -> go s || (not (null as) && all (go . snd) as)
+      Let ds b -> go b || or [ go (decBody d) | d <- ds, case d of { Fun _ _ (_ : _) _ -> False; Fun _ _ [] (Lam _ _) -> False; _ -> True } ]
+      Bin o a _ | o `elem` ["&&", "||"] -> go a
+      Bind c a _ _ -> go c || go a
+      _ -> any go (children x)
+
+
+-- | A function of `()` that this pass has made: called once at most.
+delayedHere :: Loc -> Bool
+delayedHere l = "Later" `isSuffixOf` locBase l
+
+
 -- | Where a delayed value is computed: its form, its new name, and the expression with it. `bind force`: the declaration of its
 -- variables by the forced value.
 place :: Loc -> (Exp -> Dec) -> Set.Set Int -> Exp -> R (Form, Loc, Exp)
@@ -327,11 +350,11 @@ place v bind ids e = pure $ case go e of
       x@(Local l) | Set.member (locId l) ids -> case bind force of { Fun {} -> force; d -> Let [d] x }
       x -> mapE (at force) x
 
-    uses x = any (`Set.member` ids) (map locId (Set.toList (locals x)))
+    uses x = not (Set.null (Set.map locId (locals x) `Set.intersection` ids))
 
     go x
       | not (uses x) = Just x
-      | certain x = Just (case x of { Let ds b -> Let (bind now : ds) b; _ -> Let [bind now] x })
+      | certain ids x = Just (case x of { Let ds b -> Let (bind now : ds) b; _ -> Let [bind now] x })
       | Just x' <- below x = Just x'
       | count x <= (1 :: Int) = Just (at now x)
       | otherwise = Nothing
@@ -345,30 +368,15 @@ place v bind ids e = pure $ case go e of
       Bind c a p b | not (uses a), not (uses c) -> Bind c a p <$> go b
       _ -> Nothing
 
-    -- does every path compute it? Not inside a lambda, and not for a delayed argument
-    certain x = case x of
-      Local l -> Set.member (locId l) ids
-      _ | isJust (isLater x) -> False
-      Lam _ _ -> False
-      If c a b -> certain c || (certain a && certain b)
-      Case s as -> certain s || (not (null as) && all (certain . snd) as)
-      Let ds b -> certain b || or [ certain (decBody d) | d <- ds, case d of { Fun _ _ (_ : _) _ -> False; Fun _ _ [] (Lam _ _) -> False; _ -> True } ]
-      Bin o a _ | o `elem` ["&&", "||"] -> certain a
-      Bind c a _ _ -> certain c || certain a
-      _ -> any certain (children x)
-
     -- how often can one path compute it? 2: more than once
     count x = min 2 $ case x of
       Local l | Set.member (locId l) ids -> 1
       If c a b -> count c + max (count a) (count b)
       Case s as -> count s + maximum (0 : map (count . snd) as)
       Lam _ b -> many b
-      Let ds b -> count b + sum [ case d of { Fun _ _ [PTup []] y -> count y; Fun _ _ (_ : _) y -> many y; _ -> count (decBody d) } | d <- ds ]
+      Let ds b -> count b + sum [ case d of { Fun l _ [PTup []] y | delayedHere l -> count y; Fun _ _ (_ : _) y -> many y; _ -> count (decBody d) } | d <- ds ]
       Bind (Var r) a _ b | refHome r `elem` ["Maybe", "Result", "T5.Maybe", "T5.Either", "T5.Identity"] -> count a + count b
       Bind c a _ b -> count c + count a + many b
       _ -> sum (map count (children x))
     many x = if uses x then 2 else 0
 
-
-_unused :: ()
-_unused = const () (sortOn id [()], mapMaybe Just [()])

@@ -19,7 +19,8 @@ import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
 import T5.InIO
 import T5.Delay
-import T5.Lazy
+import qualified T5.Lazy as Lazy
+import T5.Lazy (Cost(..), Target(..), plCost, plFunction, plInside, plLine, plModule, plTarget, plText, plWhere)
 import T5.Module
 import T5.Names
 import T5.Project
@@ -153,10 +154,16 @@ mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
   _ -> []))
 
 
--- | All modules, with the list functions of the project's monads (R11) that something uses.
-translated :: (HMod -> Cx) -> [HMod] -> [(HMod, (Cx, [Emitted]))]
-translated cxOf mods = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
+-- | All modules, with the list functions of the project's monads (R11) that something uses, and with what Haskell computes only
+-- where it is used delayed (R28). The places that R28 looked at.
+translated :: (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)])
+translated cxOf mods = ([ (m, (cx, put es tops)) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts)
   where
+    strict = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
+    put es tops = [ e { emTop = t } | (e, t) <- zip es tops ]
+    (units', verdicts) = delayed synonyms [ Unit (ficusName cx m) (isKernel (hmName m)) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
+    synonyms = Map.fromList [ ((ficusName cx m, n), t) | (m, (cx, es)) <- strict, e <- es, TopAlias n _ t <- [emTop e] ]
+    ficusName cx m = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
     -- R16: after the type that they show
     withShow cx m e = e : [ Emitted top [] (emPos e) True | t <- Map.findWithDefault [] (hmName m) showing, isType (typeName cx (hmName m, t)) (emTop e), Just top <- [Map.lookup (hmName m, t) shows'] ]
     isType t = \case { TopType n _ _ _ _ -> n == t; TopAlias n _ _ -> n == t; _ -> False }
@@ -183,7 +190,7 @@ runTranslate :: Table -> FilePath -> Bool -> Bool -> Set.Set String -> [String] 
 runTranslate table out sub assumed lib wanted proj mods = do
   let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
-      everything = Map.fromList [ (hmName m, x) | (m, x) <- translated (contexts table proj mods) mods ]
+      everything = Map.fromList [ (hmName m, x) | (m, x) <- fst (translated (contexts table proj mods) mods) ]
       prepared = [ everything Map.! hmName m | m <- chosen ]
       outputs | sub = jointSubset (Map.insert "Embedded" Nothing (Map.fromSet (const Nothing) lib)) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
@@ -212,8 +219,9 @@ runTranslate table out sub assumed lib wanted proj mods = do
 runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
 runPreview table out proj mods = do
   createDirectoryIfMissing True out
-  let results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- translated (contexts table proj mods) mods ]
-      mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
+  let (everything, verdicts) = translated (contexts table proj mods) mods
+      results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- everything ]
+      mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- everything, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
       later = filter ((`elem` refusedForNow) . hmName . fst) kernel
       issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
@@ -233,16 +241,20 @@ runPreview table out proj mods = do
     [ intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", hmName m, show l, d, isRule i, isWhat i ]
     | (i, m) <- issues Unmapped rest ++ issues Pending rest, let (l, _, _, _) = isPos i, let (d, needed) = place m l ]
     ++ [ intercalate "\t" [ "later", hmName m, show l, fst (place m l), isRule i, isWhat i ] | (i, m) <- issues Unmapped later, let (l, _, _, _) = isPos i ]))
-  -- T5.Lazy: what Haskell computes only when it is used
-  let compiled = [ (cx, m, es) | (m, (cx, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)) ]
-      fns = [ Fn (cxModules cx Map.! hmName m) n t ps b l | (cx, m, es) <- compiled, e <- es, TopFun n t ps b <- [emTop e], let (l, _, _, _) = emPos e ]
-      types = Map.fromList [ ((cxModules cx Map.! hmName m, n), t) | (cx, m, es) <- compiled, e <- es, TopAlias n _ t <- [emTop e] ]
+  -- T5.Lazy and T5.Delay: what Haskell computes only when it is used, and what becomes of it
+  let compiled = [ (cx, m, es) | (m, (cx, es)) <- everything, not (isKernel (hmName m)) ]
       back = Map.fromList [ (cxModules cx Map.! hmName m, m) | (cx, m, _) <- compiled ]
-      lazyRow f = let m = back Map.! fiModule f; (_, needed) = place m (fiLine f) in
-        intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", fiKind f, fiClass f, show (fiScore f), hmName m, show (fiLine f), fiFunction f, fiWhere f, fiText f ]
-  writeFile (out </> "t5-lazy.tsv") (unlines ("need\tkind\tclass\tscore\tmodule\tline\tfunction\twhat\ttext" : nub (map lazyRow (findings types fns))))
+      rows = nub [ (need, if plInside p then "inside" else kind (plTarget p), maybe "" coClass (plCost p), how v, lazyRow p v m) | (p, v) <- verdicts
+                 , let m = back Map.! plModule p, let (_, needed) = place m (plLine p)
+                 , let need = if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other" ]
+      kind = \case { Param _ _ -> "argument"; Value _ _ _ -> "let"; Fold -> "foldr" }
+      how = \case { Strict _ -> "strict"; v -> show v }
+      lazyRow p v m = [ maybe "" (show . coScore) (plCost p), show v, hmName m, show (plLine p), plFunction p, plWhere p, plText p ]
+      count n xs = Map.toList (Map.fromListWith (+) [ ((k, c, h), 1 :: Int) | (need, k, c, h, _) <- xs, need `elem` n ])
+  writeFile (out </> "t5-lazy.tsv") (unlines ("need\tkind\tclass\tscore\tverdict\tmodule\tline\tfunction\twhat\ttext" : [ intercalate "\t" (n : k : c : r) | (n, k, c, _, r) <- rows ]))
+  forM_ [("C", ["c"]), ("all", ["c", "make", "other"])] $ \(title, n) -> putStrLn ("R28, " ++ title ++ ": " ++ intercalate "; " [ k ++ ", " ++ c ++ ", " ++ h ++ " " ++ show x | ((k, c, h), x) <- count n rows ])
   -- T5.Cells: values that Ficus computes at the start and that may read a cell then
-  let readers = cellReaders [ (cxModules cx Map.! hmName m, n, not (null ps), b) | (cx, m, es) <- compiled, e <- es, TopFun n _ ps b <- [emTop e] ]
+  let readers = cellReaders [ Lazy.Fn (cxModules cx Map.! hmName m) n t ps b 0 | (cx, m, es) <- compiled, e <- es, TopFun n t ps b <- [emTop e] ]
   writeFile (out </> "t5-cells.tsv") (unlines ("module\tvalue\tthrough" : [ intercalate "\t" [m, n, unwords way] | (m, n, way) <- readers ]))
   putStrLn ("top level values that read a cell: " ++ show (Set.size (prLate proj)) ++ " made functions of () (" ++ unwords [ m ++ "." ++ n | (m, n) <- Set.toList (prLate proj) ] ++ "); " ++ show (length readers) ++ " others may")
   putStrLn ("refused for now, not UNMAPPED: " ++ intercalate ", " [ hmName m ++ " " ++ show (length (issues Unmapped [(m, o)])) | (m, o) <- later ])
