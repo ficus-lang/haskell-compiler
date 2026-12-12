@@ -315,7 +315,7 @@ def main():
     if AFTER:
         for ok, what, detail in AFTER(a, elm, proj, tmp, CAP):
             line("ok" if ok else "FAIL", what, "" if ok else detail); tot["ok" if ok else "fail"] += 1
-    print("%s: %d runs; stress lines ok %d, FAILED %d; findings reproduced %d, not reproduced %d" % (NAME, tot["runs"], tot["ok"], tot["fail"], tot["repro"], tot["notrepro"]))
+    print("%s: %d runs; stress lines %d ok, %d failed; findings reproduced %d, not reproduced %d" % (NAME, tot["runs"], tot["ok"], tot["fail"], tot["repro"], tot["notrepro"]))
     if not a.keep: shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(1 if tot["fail"] else 0)
 

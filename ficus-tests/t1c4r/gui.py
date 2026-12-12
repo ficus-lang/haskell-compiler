@@ -147,7 +147,7 @@ def main():
         if finding:
             if seen: line("REPRODUCED", "%s [%s] %s" % (case["name"], finding, case["note"]), "\n".join(seen)); tot["repro"] += 1
             else: line("not reproduced", "%s [%s] %s" % (case["name"], finding, case["note"])); tot["notrepro"] += 1
-    print("t1c4r gui: %d runs; stress lines ok %d, FAILED %d; findings reproduced %d, not reproduced %d" % (tot["runs"], tot["ok"], tot["fail"], tot["repro"], tot["notrepro"]))
+    print("t1c4r gui: %d runs; stress lines %d ok, %d failed; findings reproduced %d, not reproduced %d" % (tot["runs"], tot["ok"], tot["fail"], tot["repro"], tot["notrepro"]))
     if not a.keep: shutil.rmtree(work, ignore_errors=True)
     sys.exit(1 if tot["fail"] else 0)
 

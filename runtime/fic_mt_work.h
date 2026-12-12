@@ -290,7 +290,7 @@ static int fic_mt_threads_start(size_t mb) {
   }
   pthread_attr_destroy(&at);
   if (e == 0 && mb != 0) {
-    void *spare = malloc(FIC_MT_STACK_SPARE);
+    void *volatile spare = malloc(FIC_MT_STACK_SPARE);               /* volatile: gcc -O2 takes a malloc that is only freed as done, and drops it */
     if (spare == NULL) e = ENOMEM;
     free(spare);
   }

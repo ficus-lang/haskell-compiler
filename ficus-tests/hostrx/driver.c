@@ -630,7 +630,7 @@ int main(int argc, char **argv) {
       lg("holds %d\n", fic_rx_holds());
       for (;;) {
         struct pollfd pf[16];
-        int i, n, left = (int)(end - now_ms());
+        int i, n, wait, left = (int)(end - now_ms());
         if (left <= 0) { lg("loop: out of time\n"); break; }
         if (r >= 0 && !(hold_mode && fic_rx_holds() > 0)) r = CALL(fic_rx_tick());   /* a timer left by an earlier call */
         if (dom_n > 0) {                       /* T1c-4: `dom on` */
@@ -649,7 +649,9 @@ int main(int argc, char **argv) {
         }
         for (i = 0; i < nwatch; i++) { pf[i].fd = watches[i].fd; pf[i].events = (short)watches[i].events; pf[i].revents = 0; }
         n = nwatch;
-        if (poll(pf, (nfds_t)n, left) <= 0) continue;
+        wait = left;                           /* as a host does: until the program's next timer, whose tick is at the top of the loop */
+        if (r >= 0 && r < left && !(hold_mode && fic_rx_holds() > 0)) wait = (int)r + 1;
+        if (poll(pf, (nfds_t)n, wait) <= 0) continue;
         for (i = 0; i < n; i++)
           if (pf[i].revents != 0) { r = CALL(fic_rx_ready(watches[i].id, pf[i].revents)); if (r == -2) { result("ready", r); break; } }
       }
