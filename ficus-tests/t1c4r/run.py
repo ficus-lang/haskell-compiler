@@ -14,17 +14,26 @@ import checks
 
 ALL = ["o2", "tsan", "asan"]
 SHIM = dict(finding=None, mods=["Util"], cc=["-I", os.path.join(HERE, "..", "..", "runtime"), os.path.join(HERE, "..", "t1c4", "shim.c")])
-# three more delay points, of T1c-4's own text (the anchors must be found once, as t1c3r's)
+# more delay points, of T1c-4's own text (the anchors must be found once, as t1c3r's): the runtime from elmficMT8 on
 R.DELAY_POINTS += [
     ("call: the entry on a worker, before the binding is made",
      "static FIC_UNUSED fic_ref fic_mt_call_task(fic_ref self) {\n",
      "static FIC_UNUSED fic_ref fic_mt_call_task(fic_ref self) {\n  fic_r3_delay(16);\n"),
-    ("call: a proxy of a call, between the table and the queue",
-     "  FIC_RC_DUP(q);\n  if (!(it->ok && fic_mt_call_later(q))) fic_sched_enqueue(q);",
-     "  FIC_RC_DUP(q);\n  fic_r3_delay(17);\n  if (!(it->ok && fic_mt_call_later(q))) fic_sched_enqueue(q);"),
+    ("call: a proxy, between the table and the queue",
+     "  FIC_RC_DUP(q);\n  fic_sched_enqueue(q);                                            /* queued",
+     "  FIC_RC_DUP(q);\n  fic_r3_delay(17);\n  fic_sched_enqueue(q);                                            /* queued"),
     ("cancel: on the loop thread, before the proxy is looked up",
-     "  __atomic_sub_fetch(&fic_mt_cancels, 1, __ATOMIC_ACQ_REL);\n",
-     "  fic_r3_delay(18);\n  __atomic_sub_fetch(&fic_mt_cancels, 1, __ATOMIC_ACQ_REL);\n"),
+     "  for (i = 0; i < fic_mt_nproxy; i++) if (fic_mt_px[i].p == (fic_ref)it->key",
+     "  fic_r3_delay(18);\n  for (i = 0; i < fic_mt_nproxy; i++) if (fic_mt_px[i].p == (fic_ref)it->key"),
+    ("claim: a proxy's first step, before the claim",
+     "  int32_t want = FIC_MT_WAITING;\n",
+     "  int32_t want = FIC_MT_WAITING;\n  fic_r3_delay(19);\n"),
+    ("claim: between the claim and the call",
+     "  if (s->iscall) return fic_ap1(s->what, 0u, u);\n",
+     "  fic_r3_delay(20);\n  if (s->iscall) return fic_ap1(s->what, 0u, u);\n"),
+    ("claim: the kill, before its mark",
+     "  __atomic_store_n(&p->posted, FIC_MT_CANCELLED, __ATOMIC_RELEASE);",
+     "  fic_r3_delay(21);\n    __atomic_store_n(&p->posted, FIC_MT_CANCELLED, __ATOMIC_RELEASE);"),
 ]
 R.HERE = HERE; R.NAME = "t1c4r"; R.AFTER = checks.check
 R.CASES = [dict(SHIM, **c) for c in [

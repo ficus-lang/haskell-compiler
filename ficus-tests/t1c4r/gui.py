@@ -114,6 +114,7 @@ def main():
     for case in CASES:
         if a.only and case["name"] not in a.only.split(","): continue
         finding = None if a.fixed else case.get("finding")
+        if a.fixed: case = dict(case, patch=False)     # M1 is in: every app is built as it is
         seen = []
         for flav in case["flavours"]:
             exe, why = build(os.path.abspath(a.elm), a.elm_home, work, flav, case["app"], case.get("patch"))

@@ -705,6 +705,10 @@ static int fic_shutdown(void) {
    code. (Windows: not done yet, `CreateThread` with a stack size is the same idea.) */
 #ifndef FIC_STACK_MB
 #  define FIC_STACK_MB 1024
+#ifndef FIC_MT
+#else
+#  define FIC_STACK_DEFAULTED 1                            /* not the user's choice (fic_mt_work.h, the workers' stacks) */
+#endif
 #endif
 #if !defined(FIC_NO_BIG_STACK) && (defined(__unix__) || defined(__APPLE__))
 #include <pthread.h>

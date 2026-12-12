@@ -11,6 +11,7 @@ clock (FIC_TIME would put every process on one thread) with FIC_WORKERS=0, 1 and
            workers' items in while a slice has left work queued); their processes are killed from a worker during the slow call: neither
            call starts once the killer has seen Killed. Also with FIC_WASM_YIELD_STEPS=1.
            GwKillOne: the same with a host that lets the items in after the slices (they run one by one)
+The program takes a flags record and prints from its processes (Console), T1c-4 review M1.
 Every run: exit 0, no sanitizer report, FIC_STATS live 0 at every stop."""
 import os, re, shutil
 
@@ -18,7 +19,7 @@ import ffi_cases
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLAV = {"asan": ffi_cases.SAN, "tsan": ["-g", "-fsanitize=thread", "-DFIC_STATS"]}
-START = "start 0 null http://localhost/\nframe\ndom on\n"
+START = 'start 1 {"name":"gw","scale":7} http://localhost/\nframe\ndom on\n'          # "ready 5"
 WORK = "send go 1\nloop greedy 60000\nsend go 2\nloop greedy 60000\nframe\n"
 MISS = '{"\\u0000":[[],null,null]}'
 KEY = '{"\\u0000":[[],null,null],"key":"a"}'
@@ -81,6 +82,9 @@ def run_cases(elm, home, work, sh, cap):
                     got = outs(r.stdout, name)
                     if ref is None: ref = got
                     if got != ref or (name not in ("GwStop", "GwKill", "GwKillOne") and sum("sum" in l for l in got) < 2): bad.append("outputs %s, FIC_WORKERS=0: %s" % (got, ref))
+                    printed = re.findall(r"^process (\d)$", r.stdout, re.M)            # Console.print on the workers, once each
+                    if sorted(printed) != sorted("123456" * text.count("send go 1\n")): bad.append("printed %s" % printed)
+                    if "ignored id" in r.stdout: bad.append("a call with an unknown id lost the -3")
                     if name.startswith("GwKill"):
                         kl = re.findall(r"kill late (\d+) seen (\d+)", r.stdout)
                         if kl != [("0", "1" if n else "0")]: bad.append("kill (late, seen) %s" % kl)

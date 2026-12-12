@@ -35,7 +35,9 @@
  * claims the binding (fic_mt_call.h): one whose process was killed before that is never started. A kill of the waiting
  * process posts FIC_MI_CANCEL, which kills the proxy (an extern's cancel runs). An E2 Process.kill of a process of another thread is
  * posted to that thread (FIC_MI_EKILL). T1c-4: a synchronous extern task of the user's C is posted the same way (fic_mt_call.h). */
+#include <errno.h>
 #include <pthread.h>
+#include <stdint.h>
 #include <unistd.h>
 
 #define FIC_MT_MAXW 255u                 /* threads are numbered in an id: below FIC_MT_HOMES */
@@ -203,6 +205,9 @@ static void *fic_mt_worker_main(void *arg) {
   fic_mt_worker *w = &fic_mt_ws[me - 1];
   int active = 0;
   fic_mt_self = me;
+#ifdef FIC_MT_LAZY_ME_SET
+  FIC_MT_LAZY_ME_SET(me);                                          /* fic_mt_lazy.h */
+#endif
   for (;;) {
     fic_mt_item *it;
     pthread_mutex_lock(&w->mu);
@@ -241,18 +246,77 @@ static void *fic_mt_worker_main(void *arg) {
   return NULL;
 }
 
-/* T1c-4: a worker gets the stack of main (FIC_STACK_MB, fic_rt.h: address space only), so a deep recursion that runs on the loop thread
-   runs on a worker too; the system's default size if it cannot be had */
-static int fic_mt_thread_start(fic_mt_worker *w, uintptr_t me) {
-#ifndef FIC_NO_BIG_STACK
-  pthread_attr_t at;
-  if (pthread_attr_init(&at) == 0) {
-    int ok = pthread_attr_setstacksize(&at, (size_t)FIC_STACK_MB << 20) == 0 && pthread_create(&w->th, &at, fic_mt_worker_main, (void *)me) == 0;
-    pthread_attr_destroy(&at);
-    if (ok) return 0;
-  }
+/* T1c-4: the stacks of the workers. A domain can land on any of them, so all have one size. Asked for first: the stack of main
+   (FIC_STACK_MB, fic_rt.h: address space only), so a recursion that the program thread can do a worker can do too; 64 MB where a pointer has
+   32 bits and the user set no FIC_STACK_MB. When the workers cannot all have it (an address space limit, strict overcommit), or nothing
+   would be left for the heap (FIC_MT_STACK_SPARE), all of them are ended and the half is tried, down to 64 MB, then the system's default.
+   A new worker waits at the gate, before it touches any state of the runtime, until all are there */
+#ifndef FIC_MT_STACK_MB
+#  if defined(FIC_STACK_DEFAULTED) && UINTPTR_MAX <= 0xFFFFFFFFu
+#    define FIC_MT_STACK_MB 64
+#  else
+#    define FIC_MT_STACK_MB FIC_STACK_MB
+#  endif
 #endif
-  return pthread_create(&w->th, NULL, fic_mt_worker_main, (void *)me);
+#define FIC_MT_STACK_FLOOR 64                                        /* MB */
+#define FIC_MT_STACK_SPARE ((size_t)256 << 20)                       /* address space that must be left (tried with one malloc, not touched) */
+static pthread_mutex_t fic_mt_gate_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t fic_mt_gate_cv = PTHREAD_COND_INITIALIZER;
+static int fic_mt_gate;                                              /* under the mutex: 0 wait, 1 run, 2 end */
+static void *fic_mt_worker_entry(void *arg) {
+  int g;
+  pthread_mutex_lock(&fic_mt_gate_mu);
+  while ((g = fic_mt_gate) == 0) pthread_cond_wait(&fic_mt_gate_cv, &fic_mt_gate_mu);
+  pthread_mutex_unlock(&fic_mt_gate_mu);
+  return g == 1 ? fic_mt_worker_main(arg) : NULL;
+}
+static void fic_mt_gate_set(int g) {
+  pthread_mutex_lock(&fic_mt_gate_mu);
+  fic_mt_gate = g;
+  pthread_cond_broadcast(&fic_mt_gate_cv);
+  pthread_mutex_unlock(&fic_mt_gate_mu);
+}
+/* all workers with stacks of `mb` MB (0: the system's default), or none: 0, or the error */
+static int fic_mt_threads_start(size_t mb) {
+  pthread_attr_t at;
+  uint32_t i, k;
+  int e = pthread_attr_init(&at);
+  if (e != 0) return e;
+  if (mb != 0) e = mb > (size_t)-1 >> 20 ? EINVAL : pthread_attr_setstacksize(&at, mb << 20);
+  fic_mt_gate_set(0);
+  for (i = 0; e == 0 && i < fic_mt_nw; i++) {
+    e = pthread_create(&fic_mt_ws[i].th, &at, fic_mt_worker_entry, (void *)(uintptr_t)(i + 1));
+    if (e != 0) break;
+  }
+  pthread_attr_destroy(&at);
+  if (e == 0 && mb != 0) {
+    void *spare = malloc(FIC_MT_STACK_SPARE);
+    if (spare == NULL) e = ENOMEM;
+    free(spare);
+  }
+  fic_mt_gate_set(e == 0 ? 1 : 2);
+  if (e != 0) for (k = 0; k < i; k++) pthread_join(fic_mt_ws[k].th, NULL);
+  return e;
+}
+static void fic_mt_threads_start_all(void) {
+  int e = ENOMEM;
+#ifndef FIC_NO_BIG_STACK
+  size_t mb = FIC_MT_STACK_MB;
+  while ((e = fic_mt_threads_start(mb)) != 0 && mb / 2 >= FIC_MT_STACK_FLOOR) mb /= 2;
+  if (e != 0) mb = 0;
+#else
+  size_t mb = 0;
+#endif
+  if (e != 0 && (e = fic_mt_threads_start(0)) != 0) { errno = e; perror("FIC_WORKERS: pthread_create"); abort(); }
+#if !defined(FIC_NO_BIG_STACK) && !defined(FIC_STACK_DEFAULTED)
+  if (mb != FIC_MT_STACK_MB) {
+    fflush(stdout);
+    if (mb != 0) fprintf(stderr, "FIC_STACK_MB: no room for %u workers with stacks of %lu MB; each has %lu MB\n", (unsigned)fic_mt_nw, (unsigned long)FIC_MT_STACK_MB, (unsigned long)mb);
+    else fprintf(stderr, "FIC_STACK_MB: no room for %u workers with stacks of %lu MB; each has the system's default\n", (unsigned)fic_mt_nw, (unsigned long)FIC_MT_STACK_MB);
+  }
+#else
+  (void)mb;
+#endif
 }
 
 /* the first spawn (loop thread): how many workers, and start them */
@@ -286,8 +350,7 @@ static void fic_mt_workers_start(void) {
   fic_mt_cond_init(&fic_mt_left_cv);
   for (i = 0; i < (uint32_t)n; i++) { fic_mt_cond_init(&fic_mt_ws[i].cv); pthread_mutex_init(&fic_mt_ws[i].mu, NULL); }
   fic_mt_nw = (uint32_t)n;
-  for (i = 0; i < (uint32_t)n; i++)
-    if (fic_mt_thread_start(&fic_mt_ws[i], (uintptr_t)(i + 1)) != 0) { perror("FIC_WORKERS: pthread_create"); abort(); }
+  fic_mt_threads_start_all();
 }
 
 /* ---- posted bindings (T1-D7) ---- */

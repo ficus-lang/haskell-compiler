@@ -9,7 +9,7 @@
    Tokens. A start takes a slot of the table, keeps a count of the waiting process there and marks the process (timer = 16 + slot, so
    kill, T1-D5, and Concurrent's cancels come here). The token is (generation << 32) | (slot + 1), never 0; the generation of a slot
    moves on every time the slot is freed, so a completion of a token that was cancelled, completed already, or belongs to an older use
-   of the slot is ignored and counted. Debug builds (no NDEBUG) refuse a second completion of a token whose slot has not been reused
+   of the slot or to the run before a restart is ignored and counted. Debug builds (no NDEBUG) refuse a second completion of a token whose slot has not been reused
    since (a crash with a message); a first completion after a cancel is legal and ignored. Freed slots are reused oldest first, so
    the check sees most double completions; one that comes after the slot was reused is only counted.
 
@@ -63,6 +63,7 @@ static size_t fic_ffia_live;                       /* the pending tokens: the lo
 static unsigned long fic_ffia_n_started, fic_ffia_n_at_once, fic_ffia_n_completed, fic_ffia_n_cancelled, fic_ffia_n_ignored;
 static pthread_t fic_ffia_loop_thread;
 static int fic_ffia_have_loop;
+static uint32_t fic_ffia_gen0 = 1;                 /* the first generation of a new slot; goes on over a teardown (fic_ffia_teardown) */
 
 static fic_ffi_pending fic_ffia_token(size_t i) { return ((uint64_t)fic_ffia_tab[i].gen << 32) | (uint64_t)(i + 1); }
 
@@ -92,7 +93,7 @@ static size_t fic_ffia_alloc(void) {
   }
   i = fic_ffia_len++;
   memset(&fic_ffia_tab[i], 0, sizeof fic_ffia_tab[i]);
-  fic_ffia_tab[i].gen = 1;
+  fic_ffia_tab[i].gen = fic_ffia_gen0;
   return i;
 }
 
@@ -202,6 +203,10 @@ static void fic_ffia_teardown(void) {
     fprintf(stderr, "FIC_STATS ffi async: started %lu at once %lu completed %lu cancelled %lu ignored %lu\n", fic_ffia_n_started,
             fic_ffia_n_at_once, fic_ffia_n_completed, fic_ffia_n_cancelled, fic_ffia_n_ignored);
 #endif
+  /* A native .gui can start again in this process (fic_host.h, Restart) while a thread of the user's C still holds a token of this run:
+     the next run's generations start above every one given out so far (each slot's is past its last use now), so that token never
+     matches. fic_rx_reset leaves fic_ffia_gen0 alone */
+  for (i = 0; i < fic_ffia_len; i++) if (fic_ffia_tab[i].gen > fic_ffia_gen0) fic_ffia_gen0 = fic_ffia_tab[i].gen;
   free(fic_ffia_tab); fic_ffia_tab = NULL; fic_ffia_len = fic_ffia_cap = 0; fic_ffia_free_head = fic_ffia_free_tail = -1;
   fic_loop_drain();                                 /* posted messages: freed (every token is stale now) */
 }

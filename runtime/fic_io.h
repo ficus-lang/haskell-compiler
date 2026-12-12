@@ -26,6 +26,7 @@ static int fic_io_code = -1;                     /* the code of Cli.exit; -1 whi
 #else
 static int fic_io_code_at = -1;                  /* T1c-3 M2: set once, by the first thread that exits; every thread reads it */
 #define fic_io_code __atomic_load_n(&fic_io_code_at, __ATOMIC_ACQUIRE)
+#define fic_io_reset() __atomic_store_n(&fic_io_code_at, -1, __ATOMIC_RELEASE)   /* fic_rx_reset (fic_host_rx.c), one thread left */
 static void fic_mt_stop_request(void);           /* fic_mt_stop.h */
 #endif
 

@@ -14,12 +14,10 @@
 #define FIC_MT_LAZY_PARKED 7u
 static pthread_mutex_t fic_mt_lazy_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t fic_mt_lazy_cv = PTHREAD_COND_INITIALIZER;
-static uint32_t fic_mt_lazy_threads;
-static FIC_TLS uint32_t fic_mt_lazy_me;
-static uint32_t fic_mt_lazy_thread(void) {
-  if (fic_mt_lazy_me == 0) fic_mt_lazy_me = __atomic_add_fetch(&fic_mt_lazy_threads, 1u, __ATOMIC_RELAXED);
-  return fic_mt_lazy_me;
-}
+/* this thread's number: 1 the program's thread, a worker's index + 1 (fic_mt_worker_main sets it). Not a running count: a native .gui can
+   start its workers again and again in one process (T1c-4 review N1), and the table below has one entry per number */
+static FIC_TLS uint32_t fic_mt_lazy_me = 1;
+#define FIC_MT_LAZY_ME_SET(index) (fic_mt_lazy_me = (index) + 1u)
 
 /* T1c-3 review S2: a cycle of forces over several threads (two thunks that need each other's cell) parks them all, where one thread
    has the reentrancy crash. So a thread that parks is written down with its cell (under the mutex, until it has woken), and before it
@@ -67,7 +65,7 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
     uint32_t want = FIC_LAZY_THUNK;
     if (__atomic_compare_exchange_n(&z->state, &want, (uint32_t)FIC_LAZY_FORCING, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
       fic_ref f = z->slot.p;
-      __atomic_store_n(&z->spare, fic_mt_lazy_thread(), __ATOMIC_RELAXED);
+      __atomic_store_n(&z->spare, fic_mt_lazy_me, __ATOMIC_RELAXED);
       z->h.nptr = 0; z->slot = fic_w_p(NULL);
       v = fic_ap1_own(f, 0u, fic_w_b(0));        /* the thunk (shared) is consumed: the cell held one count */
 #ifdef FIC_RC
@@ -83,7 +81,7 @@ static FIC_UNUSED fic_word fic_lazy_value(fic_ref c, int isref) {
     st = want;
   }
   if (st == FIC_LAZY_FORCING || st == FIC_MT_LAZY_PARKED) {
-    uint32_t me = fic_mt_lazy_thread();
+    uint32_t me = fic_mt_lazy_me;
     if (__atomic_load_n(&z->spare, __ATOMIC_RELAXED) == me) fic_lazy_crash();
     pthread_mutex_lock(&fic_mt_lazy_mu);                             /* T1c-3: park until the forcer's broadcast */
     if (fic_mt_lazy_cycle(z, me)) { pthread_mutex_unlock(&fic_mt_lazy_mu); fic_lazy_crash(); }

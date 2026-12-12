@@ -547,6 +547,9 @@ static double fic_rx_ignored(void) {
   double r;
   fic_rx_n_unknown++;
   if (fic_rx_pk.on) return -4;                           /* no state changes: not the R4g window, the budget or the watches */
+#ifdef FIC_MT_WORKERS
+  if (fic_mt_rx_head != NULL) return -3;                 /* as fic_rx_done_at: items of the workers wait for fic_rx_continue */
+#endif
   r = fic_wasm_next();
 #ifdef FIC_SCHED_H
   if (r >= 0 && fic_clock_virtual == 1 && fic_tm_len != 0) {   /* R4d, as fic_rx_done */
@@ -697,7 +700,10 @@ static void fic_rx_reset(void) {
   memset(fic_model_at, 0, sizeof fic_model_at);
 #endif
 #ifdef FIC_IO_H
-  fic_io_code = -1;
+#  ifndef fic_io_reset                                   /* runtime/fic_io.h defines it in an MT program, where fic_io_code is no variable */
+#    define fic_io_reset() (fic_io_code = -1)
+#  endif
+  fic_io_reset();
 #endif
 #ifdef FIC_VECTOR_H
   fic_warn_copy_state = 0;

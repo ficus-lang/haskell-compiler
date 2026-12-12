@@ -43,6 +43,14 @@ def check(a, elm, proj, tmp, cap):
             codes = [run(4, True) for _ in range(3)]
             died = [x for x in codes if x[0] in (-11, 139)]
             good = [x for x in codes if (x[0] == 0 and x[1] == ref[1]) or (x[0] not in (0, -11, 139) and x[2].strip())]
+            if a.fixed:          # S2: one size for all workers; a size that the user asked for and did not get is said once
+                exe2 = exe + "-set"
+                b = subprocess.run(cap + ["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFIC_STATS", "-DFIC_STACK_MB=1000", c, "-o", exe2, "-lm", "-pthread"], capture_output=True, text=True)
+                for lim in (True, False):
+                    p = subprocess.run(cap + (["prlimit", "--as=%d" % AS_LIMIT] if lim else []) + ["timeout", "-s", "KILL", "120", exe2], env=dict(os.environ, FIC_WORKERS="4"), capture_output=True, text=True)
+                    words = [l for l in p.stderr.splitlines() if l.startswith("FIC_STACK_MB:")]
+                    want = ["FIC_STACK_MB: no room for 4 workers with stacks of 1000 MB; each has 250 MB"] if lim else []
+                    yield b.returncode == 0 and p.returncode == 0 and p.stdout == ref[1] and words == want, "stack: X4Stack -DFIC_STACK_MB=1000 FIC_WORKERS=4%s: the result, %s" % (" under a 3 GB address space" if lim else "", "one line that says the size" if lim else "no word"), "exit %s\n%s" % (p.returncode, p.stderr[-400:])
             if a.fixed: yield len(good) == 3, "stack: X4Stack FIC_WORKERS=4 under a 3 GB address space: the result, or an exit with a reason", "exits %s\n%s" % ([x[0] for x in codes], codes[0][2][-300:])
             elif died: yield True, "REPRODUCED [S2] stack: X4Stack FIC_WORKERS=4 under a 3 GB address space: %d of 3 runs die of SIGSEGV without a word (exits %s)" % (len(died), [x[0] for x in codes]), ""
             else: yield True, "not reproduced [S2] stack: X4Stack FIC_WORKERS=4 under a 3 GB address space (exits %s)" % [x[0] for x in codes], ""

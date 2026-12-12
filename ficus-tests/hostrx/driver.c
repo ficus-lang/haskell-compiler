@@ -339,6 +339,7 @@ static double settle(double r) {
     if (r == -3) {
       slices++;
 #ifndef RX_REF
+      if (slicepoll && fic_rx_ready(99999, 1) != -3) lg("ignored id: the answer is not -3\n");   /* T1c-4 review N2: no such watch */
       if (slicepoll && nwatch > 0) {           /* watch 0, the wake fd: the workers' items are let in while work is queued */
         struct pollfd w;
         w.fd = watches[0].fd; w.events = POLLIN; w.revents = 0;
