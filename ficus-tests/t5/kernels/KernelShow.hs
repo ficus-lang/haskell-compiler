@@ -39,6 +39,12 @@ checksum ws =
   List.foldl' (\sum w -> (sum * 31 + fromIntegral w) `mod` 1000000007) 7 ws
 
 
+-- | a text as its UTF-8, for a checksum
+hexBytes :: String -> [Word8]
+hexBytes s =
+  BS.foldr (:) [] (raw s)
+
+
 builder :: B.Builder -> String
 builder b =
   bytes (LBS.toStrict (B.toLazyByteString b))

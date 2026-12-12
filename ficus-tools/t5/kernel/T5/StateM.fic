@@ -1,0 +1,105 @@
+module T5.StateM exposing
+    ( StateM(..), run, eval, exec, lift
+    , get, put, gets, modify, state
+    , map, ok, andMap, chain, map2, traverse, forEach, sequence, foldl
+    )
+
+-- StateT over the monad of the type checker (R22): a state beside its store. `d` is what a point of the store holds. Here and not
+-- in lib/, because the monad is a translated module.
+
+import Compiler.Type.Store.Persistent as Store
+import T5.Monad
+
+
+type StateM s d a
+    = StateM (s -> Store.M d ( a, s ))
+
+
+run : StateM s d a -> s -> Store.M d ( a, s )
+run (StateM step) s =
+    step s
+
+
+eval : StateM s d a -> s -> Store.M d a
+eval (StateM step) s =
+    Store.map Tuple.first (step s)
+
+
+exec : StateM s d a -> s -> Store.M d s
+exec (StateM step) s =
+    Store.map Tuple.second (step s)
+
+
+lift : Store.M d a -> StateM s d a
+lift step =
+    StateM (\s -> Store.map (\a -> ( a, s )) step)
+
+
+get : StateM s d s
+get =
+    StateM (\s -> Store.ok ( s, s ))
+
+
+put : s -> StateM s d ()
+put s =
+    StateM (\_ -> Store.ok ( (), s ))
+
+
+gets : (s -> a) -> StateM s d a
+gets func =
+    StateM (\s -> Store.ok ( func s, s ))
+
+
+modify : (s -> s) -> StateM s d ()
+modify func =
+    StateM (\s -> Store.ok ( (), func s ))
+
+
+state : (s -> ( a, s )) -> StateM s d a
+state step =
+    StateM (\s -> Store.ok (step s))
+
+
+map : (a -> b) -> StateM s d a -> StateM s d b
+map func (StateM step) =
+    StateM (\s -> Store.map (Tuple.mapFirst func) (step s))
+
+
+ok : a -> StateM s d a
+ok a =
+    StateM (\s -> Store.ok ( a, s ))
+
+
+andMap : StateM s d a -> StateM s d (a -> b) -> StateM s d b
+andMap value func =
+    chain func (\f -> map f value)
+
+
+chain : StateM s d a -> (a -> StateM s d b) -> StateM s d b
+chain (StateM step) next =
+    StateM (\s -> Store.chain (step s) (\( a, s1 ) -> run (next a) s1))
+
+
+map2 : (a -> b -> c) -> StateM s d a -> StateM s d b -> StateM s d c
+map2 func first second =
+    chain first (\a -> chain second (\b -> ok (func a b)))
+
+
+traverse : (a -> StateM s d b) -> List a -> StateM s d (List b)
+traverse func list =
+    T5.Monad.traverseM ok chain func list
+
+
+forEach : (a -> StateM s d b) -> List a -> StateM s d ()
+forEach func list =
+    T5.Monad.forEach ok chain func list
+
+
+sequence : List (StateM s d a) -> StateM s d (List a)
+sequence list =
+    T5.Monad.traverseM ok chain identity list
+
+
+foldl : (b -> a -> StateM s d b) -> b -> List a -> StateM s d b
+foldl func start list =
+    T5.Monad.foldl ok chain func start list

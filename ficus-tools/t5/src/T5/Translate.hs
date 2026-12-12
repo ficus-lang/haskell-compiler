@@ -697,6 +697,7 @@ applyName cx env n args = case resolve cx n of
       -- too few arguments for the rules above: name the missing ones
       (s, _) | Just n' <- lookup s [("maybe", 3), ("fromMaybe", 2), ("either", 3), ("seq", 2), ("flip", 3)], length args < n' -> etaTo n'
       (s, _) | isInstance r, Just act <- numeric s =<< ty -> act
+      ("coerce", _) | Just (TyFun a b) <- expand proj <$> ty, Just f <- coercion a b -> needs 1 (\case { [x] -> f x; _ -> un "R3" "coerce" })
       ("iterate", _) -> un "R20" "iterate"
       -- an infinite list gets its length from the lists that it goes with
       ("repeat", [x]) -> pure (infinite pos "repeat" "repeat" x)
@@ -737,6 +738,33 @@ applyName cx env n args = case resolve cx n of
         e <- applyName cx env n [ if j == i then list else if isInfinite' y then cut count y else y | (j, y) <- zip [0 ..] args ]
         pure (if atomic x then e else Let [Fun l Nothing [] x] e)
       where first = if take 7 s == "zipWith" then 1 else 0 :: Int
+
+    -- `coerce` through newtypes: the constructor, its argument, or that for each element
+    coercion :: Ty -> Ty -> Maybe (Exp -> Tr Exp)
+    coercion a0 b0
+      | same a b = Just pure
+      | TyCon c xs@(_ : _) <- a, TyCon d ys@(_ : _) <- b, nrOcc c == nrOcc d, nrMod c == nrMod d, and (zipWith same (init xs) (init ys)), Just f <- coercion (last xs) (last ys) = Just $ \x -> do
+          v <- fresh "x"
+          m <- method cx pos a "map" [last xs, last ys]
+          e <- f (Local v)
+          pure (App m [case e of { App g [Local v'] | v' == v -> g; _ -> Lam [PVar v] e }, x])
+      | Just (c, con, u) <- wrapper b, Just f <- coercion a u = Just (\x -> f x >>= \e -> construct c con [e])
+      | Just (c, con, u) <- wrapper a, Just f <- coercion u b = Just $ \x -> do
+          v <- fresh "x"
+          f =<< case conKind cx c of
+            Plain -> pure (Case x [(PCon con [PVar v], Local v)])
+            Alias [k] -> pure (Get x k)
+            WithRecord [k] -> pure (Case x [(PCon con [PVar v], Get (Local v) k)])
+            _ -> un "R3" "coerce"
+      | otherwise = Nothing
+      where
+        a = expand proj a0
+        b = expand proj b0
+        same x y = tyKey (deepExpand proj x) == tyKey (deepExpand proj y)
+        wrapper u = case u of
+          TyCon h as | Just q <- qname h, Just ti <- Map.lookup q (prTypes proj), tiNewtype ti, [c] <- tiCons ti, Just (vs, [field]) <- Map.lookup q (prFieldTys proj) ->
+            Just (c, refIn cx (fst q) (conName cx (fst q, ciName c)), if null vs then field else subst (Map.fromList (zip vs as)) field)
+          _ -> Nothing
 
     -- R14, R16: by the types
     numeric :: String -> Ty -> Maybe (Tr Exp)
@@ -1004,7 +1032,7 @@ applyName cx env n args = case resolve cx n of
             Just l -> pure (app (stateFn l f) args)
             Nothing -> noMonad "R22" m s
         | s == "StateT", Just l <- stateLib res -> Just (pure (app (stateFn l l) args))
-        | s == "lift", Just "StateResult" <- stateLib res -> Just (pure (app (stateFn "StateResult" "lift") args))
+        | s == "lift", Just l <- stateLib res, l /= "State" -> Just (pure (app (stateFn l "lift") args))
         | s `elem` ["get", "put", "gets", "modify", "modify'", "state", "StateT", "lift"] -> Just (noMonad "R22" res s)
       _ -> Nothing
       where
@@ -1162,7 +1190,7 @@ applyName cx env n args = case resolve cx n of
               _ -> un "R12" s
           | otherwise = (`app` args) <$> monoidFn cx pos tm "append"
 
-        stateLib m = case monadOf proj m of { MLib l | l `elem` ["State", "StateResult"] -> Just l; _ -> Nothing }
+        stateLib m = case monadOf proj m of { MLib l | l `elem` ["State", "StateResult", "StateM"] -> Just l; _ -> Nothing }
         stateFn l f = Var (Ref ("T5." ++ l) (Just ("T5." ++ l)) f)
         noMonad r m w = case monadOf proj m of
           MNone k r' w' -> hole k r' (w ++ " in " ++ w') pos
@@ -2320,6 +2348,13 @@ typWith cx vars extra top@(L l t0) = case t0 of
               e : _ -> typOfTy cx vars pos e
               [] -> un "R22" "StateT over Either without an error type"
             pure (TCon (library' "StateResult") (take 1 as ++ [e] ++ drop 1 as))
+          -- what the store holds; for a variable monad, which can only be the type checker's, the variable stands for that
+          MLib "StateM" -> do
+            d <- case expand (cxProj cx) (hsTy (cxMod cx) (unLoc inner)) of
+              TyCon _ [d] -> typOfTy cx vars pos d
+              TyVar v -> pure (TVar (nrOcc v))
+              _ -> un "R22" "StateT over the type checker's monad"
+            pure (TCon (library' "StateM") (take 1 as ++ [d] ++ drop 1 as))
           MNone k r' w -> THole <$> issue k r' ("type " ++ w) pos
           _ -> un "R22" "type StateT"
       "State" | Just m <- nrMod r, take 13 m == "Control.Monad" -> TCon (library' "State") . (++ extra) <$> mapM (typ cx vars) args
@@ -2619,6 +2654,9 @@ translateDecls cx = concatMap one decls
             | occS (unLoc n) == "==", [L _ (Match { m_pats = [p1, p2], m_grhss = GRHSs { grhssGRHSs = [L _ (GRHS _ [] e)], grhssLocalBinds = EmptyLocalBinds _ } })] <- unLoc (mg_alts mg)
             , Just (c1, vs1) <- flat (unLoc p1), Just (c2, vs2) <- flat (unLoc p2), c1 == c2, Just [_] <- fmap tiCons (Map.lookup (m, c1) (prCons proj) >>= \c -> Map.lookup (ciType c) (prTypes proj))
             , Just es <- equal e -> sort es == sort (zip vs1 vs2)
+            -- on a newtype: `x == y = S.equal (coerce x) (coerce y)`
+            | occS (unLoc n) == "==", [L _ (Match { m_pats = [L _ (VarPat _ x), L _ (VarPat _ y)], m_grhss = GRHSs { grhssGRHSs = [L _ (GRHS _ [] e)], grhssLocalBinds = EmptyLocalBinds _ } })] <- unLoc (mg_alts mg)
+            , Just es <- equal e -> es == [(occS (unLoc x), occS (unLoc y))]
           _ -> False
         flat = \case
           ParPat _ p -> flat (unLoc p)
@@ -2628,7 +2666,12 @@ translateDecls cx = concatMap one decls
         equal e = mapM (\case
           [L _ (HsVar _ x), L _ (HsVar _ o), L _ (HsVar _ y)] | occS (unLoc o) == "==" -> Just (occS (unLoc x), occS (unLoc y))
           [L _ (HsApp _ (L _ (HsApp _ (L _ (HsVar _ f)) (L _ (HsVar _ x)))) (L _ (HsVar _ y)))] | occS (unLoc f) `elem` ["equal", "eqCursor"] -> Just (occS (unLoc x), occS (unLoc y))
+          [L _ (HsApp _ (L _ (HsApp _ (L _ (HsVar _ f)) x)) y)] | occS (unLoc f) == "equal", Just x' <- coerced x, Just y' <- coerced y -> Just (x', y')
           _ -> Nothing) (conjuncts (chainOf e))
+        coerced (L _ e) = case e of
+          HsPar _ x -> coerced x
+          HsApp _ (L _ (HsVar _ f)) (L _ (HsVar _ x)) | occS (unLoc f) == "coerce" -> Just (occS (unLoc x))
+          _ -> Nothing
         chainOf x@(L _ e) = case e of
           HsPar _ y -> chainOf y
           OpApp _ a o b -> chainOf a ++ [o] ++ chainOf b

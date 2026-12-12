@@ -37,8 +37,11 @@ monadOf p t = case expand p t of
         "StateT" | _ : inner : _ <- as -> case expand p inner of
           TyCon i _ | nrOcc i == "Identity" -> MLib "State"
                      | nrOcc i == "Either" -> MLib "StateResult"
+                     -- the monad of the type checker, the only one of the project under a StateT
+                     | qname i == Just ("Type.Store.Persistent", "M") -> MLib "StateM"
                      | otherwise -> MNone Unmapped "R22" ("StateT over " ++ nrOcc i)
-          _ -> MNone Unmapped "R18" "StateT over a monad variable"
+          -- `Monad m => StateT s m a`: only Type.Type has such functions, and uses them at that monad
+          _ -> MLib "StateM"
         "IO" -> MLib "IO"
         "ST" -> MNone Unmapped "R24" "ST"
         "Q" -> MNone Unmapped "R13" "Q (Template Haskell)"

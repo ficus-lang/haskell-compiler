@@ -123,7 +123,7 @@ buildProject mods = Project
   , prGenerics = Map.fromList
       [ ((hmName m, occ n), cs)
       | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m)
-      , let cs = [ c | c@(k, _) <- contexts (sig_body (unLoc (hswc_body t))), k `elem` higherKinded ], not (null cs), n <- ns ]
+      , let cs = [ c | c@(k, v) <- contexts (sig_body (unLoc (hswc_body t))), k `elem` higherKinded, v `notElem` stateInner (hsTy m (unLoc (sig_body (unLoc (hswc_body t))))) ], not (null cs), n <- ns ]
   , prSigVars = Map.fromList
       [ ((hmName m, occ n), case sig_bndrs (unLoc (hswc_body t)) of
           HsOuterExplicit { hso_bndrs = vs } -> [ tv v | L _ v <- vs ]
@@ -131,6 +131,14 @@ buildProject mods = Project
       | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m), n <- ns ]
   }
   where
+    -- the variables that are the monad under a StateT: there is one such monad (T5.Monads), so they are no parameters
+    stateInner = \case
+      TyCon c as -> [ nrOcc v | nrOcc c == "StateT", TyVar v <- take 1 (drop 1 as) ] ++ concatMap stateInner as
+      TyFun a b -> stateInner a ++ stateInner b
+      TyForall _ a -> stateInner a
+      TyQual _ a -> stateInner a
+      TyApp _ as -> concatMap stateInner as
+      _ -> []
     isTyVarName v = case v of { c : _ -> isLower c || c == '_'; [] -> False }
     vars = \case { PrefixCon _ ns -> ns; InfixCon a b -> [a, b]; RecCon _ -> [] }
     completes m = [ map occ ns | L _ (SigD _ (CompleteMatchSig _ ns _)) <- hsmodDecls (hmAst m) ]
