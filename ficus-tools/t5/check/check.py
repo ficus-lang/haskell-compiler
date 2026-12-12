@@ -155,7 +155,7 @@ def main():
             if assume:
                 # Terminal.Main is the program, not a module; the string types are String for their users (decision 7)
                 os.remove(os.path.join(src, "Terminal", "Main.fic"))
-                run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic", "Compiler/String.fic:String", "Compiler/AST/Prim/TypeName.fic"], src)
+                run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic", "Compiler/String.fic:String", "Compiler/AST/Prim/TypeName.fic", "Compiler/AST/Prim/Name.fic", "Compiler/AST/Prim/Module.fic"], src)
                 print(run([sys.executable, os.path.join(assumed, "held.py"), "."], src)[1], end="")
             files = []
             for p, _, fs in os.walk(src):

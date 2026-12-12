@@ -69,8 +69,19 @@ translateModule cx emitted rq = Output
     m = cxMod cx
     ficusName = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
 
-    (kept, dropped) | rqSubset rq = subset (rqAvailable rq) emitted
-                    | otherwise = (emitted, [])
+    (selected, dropped) | rqSubset rq = subset (rqAvailable rq) emitted
+                        | otherwise = (emitted, [])
+    kept = [ e { emTop = mapRefs unambiguous (emTop e) } | e <- selected ]
+
+    -- Haskell may import one function of a module under the alias of another module; Ficus imports whole modules, so that a
+    -- name that both have needs its module's full name
+    unambiguous r
+      | Just q <- refQual r, any (\h -> h /= refHome r && refName r `Set.member` namesOf h) (Map.findWithDefault [] q aliased) = r { refQual = Just (refHome r) }
+      | otherwise = r
+    aliased = Map.map nub (Map.fromListWith (++) [ (q, [refHome r]) | e <- selected, r <- Set.toList (refsOf (emTop e)), Just q <- [refQual r] ])
+    namesOf h = Map.findWithDefault Set.empty h owned
+    owned = Map.fromList [ (h, Set.union (Set.map (topName (cxProj cx) h') names') (Set.fromList [ n | (m', n) <- Map.keys (prTypes (cxProj cx)) ++ Map.keys (prCons (cxProj cx)), m' == h' ]))
+                         | (h', h) <- Map.toList (cxModules cx), length (filter (h `elem`) (Map.elems aliased)) > 0, Just names' <- [Map.lookup h' (prTops (cxProj cx))] ]
 
     -- Ficus does not accept a module without declarations (one that only exports other modules, for example)
     nothing = if null kept then ["", "", "noDeclarations : ()", "noDeclarations =", "    ()"] else []

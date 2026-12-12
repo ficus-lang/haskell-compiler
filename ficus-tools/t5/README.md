@@ -21,8 +21,9 @@ database are used. Run everything from the root of the compiler.
    the fully mapped declarations.
 6. `python3 ficus-tools/t5/check/check.py <compiler>`: the pilot modules and the rules fixture against Haskell. With `--all` (2.5
    minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/stubs` has the types of
-   the kernels that are not written yet.
+   the kernels that are not written yet, `check/assumed` what else the assumed check stands on: `held.py` lists the functions that are
+   checked by their signature only. `check/issues` has small programs for defects found in the compiler.
    `python3 ficus-tools/t5/check/port_diff.py <port>/src <out> MODULE...`: against the user's Elm in Elm port.
 
 `survey/` has the tables of steps 3 and 5 for `62395076`. `t5-names.tsv` is the name table; a library name that is not in it is never guessed. `lib/` has the hand written Ficus helpers it
-refers to.
+refers to (`T5.Map`, `T5.Set`, `T5.Char`, `T5.Integer`, `T5.Show`, ...). `T5.Integer` needs `core-packages/cmditch/elm-bigint/BigInt.fic` next to it.

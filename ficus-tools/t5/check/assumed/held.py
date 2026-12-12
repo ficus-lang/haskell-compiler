@@ -3,8 +3,20 @@ compiler does not work out in reasonable time (check/issues/let-time), and those
 is an opaque String here (string_names.py). Prints what it changed."""
 import os, re, sys
 
-SLOW = [("Compiler.Ficus.Mono.IterState", "stateProgramWith")] + [("Compiler.Ficus.Mono.Known", f) for f in (
-    "finalPlan", "tryExpandIter", "iterCase", "iterInlineOnce", "tryExpand", "trySpecialize", "copyFamilyWith")]
+SLOW = [("Compiler.Ficus." + m, f) for m, fs in [
+    ("JsElab.Expr", "letCopies"),
+    ("Mono.CGen.Helpers", "genHelper"),
+    ("Mono.Hoist", "hoistProgram search node"),
+    ("Mono.HoistCheck", "hoistCheck"),
+    ("Mono.IterState", "stateProgramWith"),
+    ("Mono.Known", "finalPlan tryExpandIter iterCase iterInlineOnce tryExpand trySpecialize copyFamilyWith"),
+    ("Mono.ListFuse", "mkEnv"),
+    ("Mono.Spec.Expr", "genClone specExpr specPat appliedFn specWorker"),
+    ("Mono.Spec.Inference", "deadByMembers determinedByMembers"),
+    ("Mono.Spec.Members", "derivedAt etaMember"),
+    ("Mono.Spec.Phases", "workerFn"),
+    ("Mono.Unbox", "unboxProgram"),
+] for f in fs.split()]
 APART = [("Compiler.Json.String", "fromStringUnsafe"), ("Compiler.Elm.String", "fromName")]
 
 for module, name in SLOW + APART:

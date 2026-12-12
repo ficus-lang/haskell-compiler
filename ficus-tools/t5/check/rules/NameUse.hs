@@ -3,6 +3,7 @@ module NameUse (numbers, texts) where
 -- The names of Names from outside.
 
 import qualified Names as N
+import qualified Kinds as N (widest)
 import Names (Literal(..), Token(Literal, End), never, (==>), (#))
 
 
@@ -22,6 +23,7 @@ numbers =
   , 1 |> 2 |> []
   , [5 N.|> never]
   , concat (take 1 N.numbers)
+  , [N.widest, N.never 5]
   ]
 
 
