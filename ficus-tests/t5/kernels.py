@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(ROOT, "ficus-tools", "t5")
 CASES = os.path.join(HERE, "kernels")
-DIRS = ["compiler/src", "src/utils", "builder/src"]
+DIRS = ["compiler/src", "src/utils", "builder/src", "src/threaded"]     # T5-A5: ThreadSafe.* lives in src/threaded
 
 MAIN = r'''module Main exposing (main)
 
