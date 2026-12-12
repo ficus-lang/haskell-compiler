@@ -1,0 +1,74 @@
+module Main exposing (main)
+
+-- Elements without data (the unit, an empty record), Bool, Char, Float, narrow types.
+
+import Int16
+import Iter
+import Vector exposing (Vector)
+import Word8
+
+
+units : Int -> Vector () -> Int
+units hi v =
+    0 .. hi |> Iter.foldl (\i s -> if Vector.get i v == Just () then s + 1 else s * 100) 0
+
+
+empties : Int -> Vector {} -> Vector {}
+empties hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (Maybe.withDefault {} (Vector.get i v)) w) v
+
+
+bools : Int -> Vector Bool -> Vector Bool
+bools hi v =
+    1 .. hi |> Iter.foldl (\i w -> Vector.set i (Vector.get i w /= Vector.get (i - 1) w) w) v
+
+
+chars : Int -> Vector Char -> Vector Char
+chars hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (Char.toUpper (Maybe.withDefault '?' (Vector.get i w))) w) v
+
+
+floats : Int -> Vector Float -> Vector Float
+floats hi v =
+    hi .. -1 .. 0 |> Iter.foldl (\i w -> Vector.swap i (hi - i) (Vector.set i (Maybe.withDefault 0.5 (Vector.get i w) / 3) w)) v
+
+
+bytes : Int -> Vector Word8.Word8 -> Vector Word8.Word8
+bytes hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (Word8.fromInt (3 * Word8.toInt (Maybe.withDefault (Word8.fromInt 1) (Vector.get i w)) + i)) w) v
+
+
+shorts : Int -> Vector Int16.Int16 -> Vector Int16.Int16
+shorts hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.update i (\x -> Int16.fromInt (Int16.toInt x * 1000 - i)) w) v
+
+
+report : () -> List ()
+report _ =
+    [ show "units" ([ units 4 (Vector.repeat 5 ()), units 5 (Vector.repeat 5 ()) ])
+    , show "empties" (List.map Vector.length [ empties 4 (Vector.repeat 5 {}), empties 5 (Vector.repeat 5 {}) ])
+    , show "bools" (List.map Vector.toList [ bools 6 (Vector.repeat 7 True), bools 7 (Vector.repeat 7 True) ])
+    , show "chars" (Vector.toList (chars 2 (Vector.fromList [ 'a', 'é', 'z' ])))
+    , show "floats" (List.map Vector.toList [ floats 3 (Vector.fromList [ 1, 2, 3, 4 ]), floats 4 (Vector.fromList [ 1, 2, 3, 4 ]) ])
+    , show "bytes" (Vector.toList (bytes 8 (Vector.initialize 9 (\i -> Word8.fromInt (i * 31)))))
+    , show "shorts" (Vector.toList (shorts 8 (Vector.initialize 9 (\i -> Int16.fromInt (i * 31)))))
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

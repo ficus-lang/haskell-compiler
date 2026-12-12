@@ -1,0 +1,95 @@
+module Main exposing (main)
+
+-- Elements whose drop frees more: vectors in vectors, trees that hold the very vector that is being written.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+type Tree
+    = Leaf Int
+    | Node (Vector Tree)
+
+
+size : Int -> Tree -> Int
+size depth t =
+    case t of
+        Leaf _ ->
+            1
+
+        Node v ->
+            if depth == 0 then
+                1000
+
+            else
+                Vector.foldl (\x s -> modBy 100003 (s * 3 + size (depth - 1) x)) 2 v
+
+
+grid : Int -> Vector (Vector Int)
+grid n =
+    Vector.initialize n (\i -> vec (i + 1))
+
+
+inner : Int -> Int -> Vector (Vector Int) -> Vector (Vector Int)
+inner lo hi g =
+    lo .. hi |> Iter.foldl (\i w -> Vector.update i (\r -> Vector.set 0 i (Vector.push 5 r)) w) g
+
+
+rows : Int -> Int -> Vector (Vector Int) -> Vector (Vector Int)
+rows lo hi g =
+    lo .. hi |> Iter.foldl (\i w -> Vector.set i (Maybe.withDefault Vector.empty (Vector.get (i - 1) w)) w) g
+
+
+tree : Int -> Int -> Vector Tree -> Vector Tree
+tree lo hi v =
+    lo .. hi |> Iter.foldl (\i w -> Vector.set i (Node w) w) v
+
+
+leaves : Int -> Int -> Vector Tree -> Vector Tree
+leaves lo hi v =
+    lo .. hi |> Iter.foldl (\i w -> Vector.set i (Leaf i) (Vector.set i (Node (Vector.slice 0 i w)) w)) v
+
+
+lists : Vector (Vector Int) -> List (List Int)
+lists g =
+    Vector.toList (Vector.map Vector.toList g)
+
+
+report : () -> List ()
+report _ =
+    [ show "inner" ((\g -> ( [ lists (inner 0 3 g), lists (inner 0 4 g) ], lists g )) (grid 4))
+    , show "inner unique" (lists (inner 0 3 (grid 4)))
+    , show "rows" ((\g -> ( [ lists (rows 1 3 g), lists (rows 0 4 g) ], lists g )) (grid 4))
+    , show "rows unique" (lists (rows 1 3 (grid 4)))
+    , show "tree" (List.map (\r -> size 9 (Node r)) [ tree 0 5 (Vector.repeat 6 (Leaf 1)), tree 0 6 (Vector.repeat 6 (Leaf 1)), leaves 0 5 (tree 0 5 (Vector.repeat 6 (Leaf 2))) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

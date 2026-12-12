@@ -1,0 +1,98 @@
+module Main exposing (main)
+
+-- Int ranges near the greatest and the least Int, steps up to 2^63 - 1, offsets at the limit of 2^31 and sums of literals that pass it.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+get : Int -> Vector Int -> Int
+get i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+mix : Int -> Int -> Int
+mix s x =
+    modBy 1000003 (s * 31 + x)
+
+
+plain : Int -> Int -> Vector Int -> Int
+plain lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> mix s (get i v)) 0
+
+
+big : Int -> Int -> Vector Int -> Int
+big lo hi v =
+    lo .. 9223372036854775807 .. hi |> Iter.foldl (\i s -> mix s (get (i + 2) v)) 0
+
+
+bigDown : Int -> Int -> Vector Int -> Int
+bigDown lo hi v =
+    lo .. -9223372036854775807 .. hi |> Iter.foldl (\i s -> mix s (get i v)) 0
+
+
+far : Int -> Int -> Vector Int -> Int
+far lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> mix s (get (i - 2147483648) v)) 0
+
+
+under : Int -> Int -> Vector Int -> Int
+under lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> mix s (get (i + 2147483648) v)) 0
+
+
+round : Int -> Int -> Vector Int -> Int
+round lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> mix s (get ((i + 4611686018427387904) + 4611686018427387904 - 9223372036854775807 - 1) v)) 0
+
+
+wrapped : Int -> Int -> Vector Int -> Int
+wrapped lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> mix s (get ((i + 9223372036854775807) + 2) v)) 0
+
+
+most : Int
+most =
+    9223372036854775807
+
+
+report : () -> List ()
+report _ =
+    [ show "plain" ([ plain (most - 3) most (vec 5), plain (-most - 1) (-most + 2) (vec 5), plain 0 4 (vec 5), plain 0 5 (vec 5) ])
+    , show "big" ([ big 0 most (vec 5), big -1 most (vec 5), big -2 most (vec 5), big 2 most (vec 5), big (-most - 1) most (vec 5) ])
+    , show "bigDown" ([ bigDown 0 -most (vec 5), bigDown 4 -most (vec 5), bigDown 4 0 (vec 5), bigDown most 0 (vec 5) ])
+    , show "far" ([ far 2147483648 2147483652 (vec 5), far 2147483648 2147483653 (vec 5), far 2147483647 2147483652 (vec 5) ])
+    , show "under" ([ under -2147483648 -2147483644 (vec 5), under -2147483649 -2147483644 (vec 5), under -2147483648 -2147483643 (vec 5) ])
+    , show "round" ([ round 0 4 (vec 5), round 0 5 (vec 5), round -1 4 (vec 5) ])
+    , show "wrapped" ([ wrapped (-most - 1) (-most + 2) (vec 5), wrapped 0 2 (vec 5) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

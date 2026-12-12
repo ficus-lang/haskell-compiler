@@ -1,0 +1,70 @@
+module Main exposing (main)
+
+-- Where the step comes from: a literal of every caller, different literals (refused), a name, a negation, 0.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+by : Int -> Int -> Int -> Vector Int -> Int
+by lo step hi v =
+    lo .. step .. hi |> Iter.foldl (\i s -> modBy 1000003 (s * 31 + Maybe.withDefault 1000 (Vector.get i v))) 0
+
+
+three : Int
+three =
+    3
+
+
+named : Int -> Int -> Vector Int -> Int
+named lo hi v =
+    lo .. three .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get i v)) 0
+
+
+negated : Int -> Int -> Vector Int -> Int
+negated lo hi v =
+    lo .. negate three .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get i v)) 0
+
+
+never : Int -> Int -> Vector Int -> Int
+never lo hi v =
+    lo .. 0 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get i v)) 7
+
+
+report : () -> List ()
+report _ =
+    [ show "by" ([ by 0 2 8 (vec 9), by 0 2 9 (vec 9), by 8 -2 0 (vec 9), by 0 -2 8 (vec 9), by 0 0 8 (vec 9), by 1 5 8 (vec 9) ])
+    , show "named" ([ named 0 8 (vec 9), named 0 9 (vec 9), named 2 8 (vec 9) ])
+    , show "negated" ([ negated 8 0 (vec 9), negated 9 0 (vec 9), negated 8 -1 (vec 9), negated 2 -1 (vec 9) ])
+    , show "never" ([ never 0 8 (vec 9), never 0 0 (vec 9) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

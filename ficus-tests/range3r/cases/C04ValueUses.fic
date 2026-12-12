@@ -1,0 +1,70 @@
+module Main exposing (main)
+
+-- set i (an expression over the whole of the same vector) w: the value is computed first, then the update copies or not as before.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+whole : Int -> Vector Int -> Vector Int
+whole hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (modBy 1009 (Vector.foldl (+) 0 w + Vector.length w)) w) v
+
+
+sliced : Int -> Vector Int -> Vector Int
+sliced hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (Vector.length (Vector.slice 0 i w) + Vector.length (Vector.push 1 w)) w) v
+
+
+joined : Int -> Vector String -> Vector String
+joined hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (String.left 12 (String.concat (Vector.toList w))) w) v
+
+
+chain : Int -> Vector Int -> Vector Int
+chain hi v =
+    1 .. hi |> Iter.foldl (\i w -> Vector.swap i (i - 1) (Vector.set (i - 1) (Maybe.withDefault 0 (Vector.get i w) * 2) (Vector.set i (Maybe.withDefault 0 (Vector.get (i - 1) w)) w))) v
+
+
+both : (Vector a -> Vector a) -> Vector a -> ( List a, List a )
+both f v =
+    ( Vector.toList (f v), Vector.toList v )
+
+
+report : () -> List ()
+report _ =
+    [ show "whole" ([ both (whole 4) (vec 5), both (whole 5) (vec 5), both (whole -1) (vec 0) ])
+    , show "sliced" ([ both (sliced 4) (vec 5), both (sliced 5) (vec 5), both (sliced -1) (vec 0) ])
+    , show "joined" ([ both (joined 4) (strs 5), both (joined 5) (strs 5), both (joined -1) (strs 0) ])
+    , show "chain" ([ both (chain 4) (vec 5), both (chain 5) (vec 5), both (chain -1) (vec 0) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

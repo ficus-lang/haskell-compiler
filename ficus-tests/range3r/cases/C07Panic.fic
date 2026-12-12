@@ -1,0 +1,50 @@
+module Main exposing (main)
+
+-- The value of a write panics in the third turn of the fast loop: the same output and the same exit as without the guard.
+-- EXIT 1
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+bad : Int -> Int -> Vector String -> Vector String
+bad at hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (if i == at then Debug.todo ("panic at " ++ Maybe.withDefault "" (Vector.get i w)) else "ok" ++ Maybe.withDefault "" (Vector.get i v)) w) v
+
+
+report : () -> List ()
+report _ =
+    [ show "no panic" (Vector.toList (bad 9 4 (strs 5)))
+    , show "panic" (Vector.toList (bad 2 4 (strs 5)))
+    , show "never" (Vector.toList (bad 9 4 (strs 5)))
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,85 @@
+module Main exposing (main)
+
+-- A vector held by closures while a loop updates it; closures that read it, made in the loop and kept after it.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+captured : Int -> Vector Int -> ( List Int, Int )
+captured hi v =
+    let
+        look =
+            \k -> Maybe.withDefault -1 (Vector.get k v)
+
+        w =
+            0 .. hi |> Iter.foldl (\i u -> Vector.set i (look (i + 1) + look i) u) v
+    in
+    ( Vector.toList w, look 0 + look hi )
+
+
+keep : Int -> Vector Int -> List Int
+keep hi v =
+    0 .. hi
+        |> Iter.foldl
+            (\i fs ->
+                (\q -> q + Maybe.withDefault 1000 (Vector.get i v) + Maybe.withDefault 500 (Vector.get (i + q) v)) :: fs
+            )
+            []
+        |> List.map (\f -> f 1)
+
+
+old : Int -> Vector Int -> ( List Int, List Int )
+old hi v =
+    0 .. hi
+        |> Iter.foldl (\i w -> Vector.set i (\q -> q + Vector.length w + applyAt (i - 1) q w) w) (Vector.map (\x -> \q -> x + q) v)
+        |> Vector.map (\f -> f 2)
+        |> (\r -> ( Vector.toList r, Vector.toList v ))
+
+
+applyAt : Int -> Int -> Vector (Int -> Int) -> Int
+applyAt i q w =
+    case Vector.get i w of
+        Just f ->
+            f q
+
+        Nothing ->
+            -3
+
+
+report : () -> List ()
+report _ =
+    [ show "captured" ([ captured 4 (vec 5), captured 5 (vec 5), captured 2 (vec 9) ])
+    , show "keep" ([ keep 4 (vec 5), keep 6 (vec 5) ])
+    , show "old" ([ old 4 (vec 5), old 5 (vec 5) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

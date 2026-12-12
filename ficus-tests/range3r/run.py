@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""run.py -- RANGE-3 soundness review: programs with the range guard on against the same programs with it off.
+
+cases/*.fic are written by hand; --gen A..B adds the random programs of gen.py with those seeds. For each program:
+  * C with the pass (--rc), with FICUS_NO_RANGEGUARD=1 (--rc), and with --no-rc;
+  * on and off: gcc, ASan + UBSan, -DFIC_CHECK (every index, count and unique claim tested), -DFIC_DROP_ALL, -DFIC_STATS: equal output, equal
+    exit, equal counts (allocations, dups, drops, updates in place, copies), nothing left alive;
+  * on: clang with ASan + UBSan without FIC_CHECK (the accesses of the fast loop as they are), gcc -O2 and -O3, clang -O2: equal output.
+A case may say `-- EXIT n` (it ends with that status: a panic), `-- GUARDS n` (the number of fast loops), `-- SOURCES` (needs gen).
+  python3 ficus-tests/range3r/run.py --elm BIN --elm-home DIR [--only A,B] [--gen 0..40] [--keep]
+"""
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SAN = ["-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL", "-w"]
+CHECK = ["-DFIC_CHECK", "-DFIC_DROP_ALL", "-DFIC_STATS"]
+ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
+            "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}}, "test-dependencies": {"direct": {}, "indirect": {}}}
+MAIN = """show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \\_ -> ( all %s, Cmd.none )
+        , update = \\_ m -> ( m, Cmd.none )
+        , subscriptions = \\_ -> Sub.none
+        }
+"""
+
+
+def cap(sec): return ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", str(sec)]
+
+
+def compile_c(elm, home, work, name, tag, src, env_extra=None, flags=("--rc",)):
+    d = os.path.join(work, name + "-" + tag)
+    os.makedirs(os.path.join(d, "src"))
+    open(os.path.join(d, "src", "Main.fic"), "w").write(src)
+    json.dump(ELM_JSON, open(os.path.join(d, "elm.json"), "w"))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("FICUS_")}
+    env.update(ELM_HOME=os.path.abspath(home), **(env_extra or {}))
+    p = subprocess.run(cap(300) + [os.path.abspath(elm), "make", "src/Main.fic", "--output=main.c"] + list(flags), cwd=d, env=env, capture_output=True, text=True)
+    return d, p.returncode, p.stdout + p.stderr
+
+
+def build_run(d, tag, cc, flags):
+    p = subprocess.run(cap(600) + [cc, "-std=c99", "-ffp-contract=off"] + flags + ["main.c", "-o", tag, "-lm", "-lpthread"], cwd=d, capture_output=True, text=True)
+    if p.returncode: return None, "%s failed: %s" % (tag, p.stderr[-1200:])
+    return subprocess.run(cap(300) + ["./" + tag], cwd=d, capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0")), None
+
+
+STATS = {}      # the sum of the range-guard counters of all programs
+
+
+def counts(err): return [l for l in err.splitlines() if l.startswith("FIC_STATS") or "live" in l]
+
+
+def check(elm, home, work, name, src):
+    """-> (problems, number of fast loops)"""
+    don, r1, m1 = compile_c(elm, home, work, name, "on", src, {"FICUS_KNOWN_STATS": "1"})
+    doff, r2, m2 = compile_c(elm, home, work, name, "off", src, {"FICUS_NO_RANGEGUARD": "1"})
+    dno, r3, m3 = compile_c(elm, home, work, name, "norc", src, None, ["--no-rc"])
+    if r1 or r2 or r3: return ["compile: " + (m1 if r1 else m2 if r2 else m3)[-1500:]], 0
+    guards = len(re.findall(r"^/\* range guard: ", open(os.path.join(don, "main.c")).read(), re.M))
+    want_exit = int((re.search(r"^-- EXIT (\d+)$", src, re.M) or [0, 0])[1])
+    bad = []
+    m = re.search(r"^-- GUARDS (\d+)$", src, re.M)
+    if m and int(m[1]) != guards: bad.append("%d fast loops, expected %s (%s)" % (guards, m[1], re.findall(r'range-guard[^)]*', m1)))
+    legs = [("off-san", doff, "gcc", SAN + CHECK), ("on-san", don, "gcc", SAN + CHECK), ("on-clang-san", don, "clang", SAN), ("on-O2", don, "gcc", ["-O2", "-w"]),
+            ("on-O3", don, "gcc", ["-O3", "-march=native", "-w"]), ("on-clang", don, "clang", ["-O2", "-w"]), ("norc", dno, "gcc", ["-O2", "-w"])]
+    base = None
+    for tag, d, cc, flags in legs:
+        p, err = build_run(d, tag, cc, flags)
+        if err: bad.append(err); continue
+        if base is None: base = p
+        if p.returncode != want_exit: bad.append("%s: exit %d: %s" % (tag, p.returncode, p.stderr[-900:]))
+        if p.stdout != base.stdout or not p.stdout.strip():
+            a, b = p.stdout.splitlines(), base.stdout.splitlines()
+            bad.append("%s: output differs: %s" % (tag, next(((x[:300], y[:300]) for x, y in zip(a, b) if x != y), (len(a), len(b)))))
+        if tag == "on-san":
+            if counts(p.stderr) != counts(base.stderr) or (not want_exit and not counts(p.stderr)): bad.append("counts differ:\n   on  %s\n   off %s" % (counts(p.stderr), counts(base.stderr)))
+            if not want_exit and " 0 bad, 0 live" not in p.stderr: bad.append("left alive: " + p.stderr[-300:])
+    STATS.update({k: STATS.get(k, 0) + int(n) for k, n in re.findall(r'\("(range-guard[^"]*)",(\d+)\)', m1)})
+    return bad, guards
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
+    ap.add_argument("--only", default=""); ap.add_argument("--gen", default=""); ap.add_argument("--keep", action="store_true")
+    a = ap.parse_args()
+    sys.path.insert(0, HERE)
+    work = tempfile.mkdtemp(prefix="range3r-")
+    progs = [(f[:-4], open(os.path.join(HERE, "cases", f)).read()) for f in sorted(os.listdir(os.path.join(HERE, "cases"))) if f.endswith(".fic")]
+    if a.only == "none": progs = []
+    elif a.only: progs = [p for p in progs if p[0] in a.only.split(",")]
+    if a.gen:
+        import gen
+        lo, hi = map(int, a.gen.split(".."))
+        progs += [("Gen%d" % s, gen.program(s)) for s in range(lo, hi)]
+    fails = total = 0
+    for name, src in progs:
+        bad, guards = check(a.elm, a.elm_home, work, name, src)
+        total += guards
+        print(("FAIL %-14s %d fast loops; " % (name, guards) + "; ".join(bad)) if bad else "ok   %-14s %d fast loops" % (name, guards)); sys.stdout.flush()
+        fails += bool(bad)
+        if not bad or not a.keep:
+            for t in ("on", "off", "norc"): shutil.rmtree(os.path.join(work, name + "-" + t), ignore_errors=True)
+    print("range3r: %d programs, %d fast loops, %d failed" % (len(progs), total, fails))
+    print("range3r: counters %s" % STATS)
+    if a.keep: print("kept " + work)
+    else: shutil.rmtree(work, ignore_errors=True)
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__": main()
