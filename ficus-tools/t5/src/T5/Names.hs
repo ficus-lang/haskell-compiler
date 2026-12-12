@@ -111,6 +111,7 @@ pendingRule :: NameRef -> Maybe String
 pendingRule n = case nrMod n of
   Nothing -> Nothing
   Just m
+    | "Data.ByteString" `isPrefixOf` m && nrOcc n `elem` ["readFile", "writeFile", "hPut", "hPutBuilder"] -> Just "R23"
     | nrOcc n `elem` ["show", "shows", "showString"] -> Just "R16"
     | has ["Data.Map", "Data.Set", "Data.IntMap", "Data.IntSet"] m -> Just "R12"
     | nrOcc n `elem` ["fmap", "<$>", "<$", "$>", "<&>", "<*>", "pure", "return", "*>", "<*", "liftA2", "liftM2", "liftM", "liftA"] -> Just "R10"

@@ -1,0 +1,45 @@
+module T5.Either exposing (andMap, chain, foldl, forEach, map2, sequence, traverse)
+
+-- Haskell's Applicative and Monad functions at Either, which is Result: the first failure wins (R9 to R11).
+
+import T5.Monad
+
+
+andMap : Result e a -> Result e (a -> b) -> Result e b
+andMap value func =
+    chain func (\f -> Result.map f value)
+
+
+chain : Result e a -> (a -> Result e b) -> Result e b
+chain value next =
+    case value of
+        Ok a ->
+            next a
+
+        Err e ->
+            Err e
+
+
+map2 : (a -> b -> c) -> Result e a -> Result e b -> Result e c
+map2 func first second =
+    chain first (\a -> chain second (\b -> Ok (func a b)))
+
+
+traverse : (a -> Result e b) -> List a -> Result e (List b)
+traverse func list =
+    T5.Monad.traverseM Ok chain func list
+
+
+forEach : (a -> Result e b) -> List a -> Result e ()
+forEach func list =
+    T5.Monad.forEach Ok chain func list
+
+
+sequence : List (Result e a) -> Result e (List a)
+sequence list =
+    T5.Monad.traverseM Ok chain identity list
+
+
+foldl : (b -> a -> Result e b) -> b -> List a -> Result e b
+foldl func start list =
+    T5.Monad.foldl Ok chain func start list

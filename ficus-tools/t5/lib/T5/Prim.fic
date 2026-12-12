@@ -1,0 +1,40 @@
+module T5.Prim exposing (quotRem, narrow8, narrow16, narrow32, byteSwap16, byteSwap32, byteSwap64)
+
+-- Arithmetic primitives of GHC without a counterpart, on `Word#`, which is Word64.
+
+import Word64 exposing (Word64)
+
+
+quotRem : Word64 -> Word64 -> ( Word64, Word64 )
+quotRem a b =
+    ( a // b, remainderBy b a )
+
+
+narrow8 : Word64 -> Word64
+narrow8 word =
+    Word64.and 0xFF word
+
+
+narrow16 : Word64 -> Word64
+narrow16 word =
+    Word64.and 0xFFFF word
+
+
+narrow32 : Word64 -> Word64
+narrow32 word =
+    Word64.and 0xFFFFFFFF word
+
+
+byteSwap16 : Word64 -> Word64
+byteSwap16 word =
+    Word64.or (Word64.shiftLeftBy 8 (narrow8 word)) (narrow8 (Word64.shiftRightBy 8 word))
+
+
+byteSwap32 : Word64 -> Word64
+byteSwap32 word =
+    Word64.or (Word64.shiftLeftBy 16 (byteSwap16 word)) (byteSwap16 (Word64.shiftRightBy 16 word))
+
+
+byteSwap64 : Word64 -> Word64
+byteSwap64 word =
+    Word64.or (Word64.shiftLeftBy 32 (byteSwap32 word)) (byteSwap32 (Word64.shiftRightBy 32 word))

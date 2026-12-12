@@ -1,0 +1,101 @@
+module T5.String exposing
+    ( length, take, drop, replicate, member, notMember, concatMap, concatMapChars
+    , words, lines, unlines, unwords, stripPrefix
+    )
+
+-- Haskell's list functions at String. Positions and lengths count code points, as Haskell does; elm/core's
+-- `String.length`, `left` and `dropLeft` count UTF-16 units.
+
+
+length : String -> Int
+length string =
+    String.foldl (\_ n -> n + 1) 0 string
+
+
+take : Int -> String -> String
+take n string =
+    String.fromList (List.take n (String.toList string))
+
+
+drop : Int -> String -> String
+drop n string =
+    String.fromList (List.drop n (String.toList string))
+
+
+replicate : Int -> Char -> String
+replicate n char =
+    String.repeat n (String.fromChar char)
+
+
+member : Char -> String -> Bool
+member char string =
+    String.any (\c -> c == char) string
+
+
+notMember : Char -> String -> Bool
+notMember char string =
+    not (member char string)
+
+
+concatMap : (a -> String) -> List a -> String
+concatMap func list =
+    String.concat (List.map func list)
+
+
+concatMapChars : (Char -> String) -> String -> String
+concatMapChars func string =
+    String.concat (List.map func (String.toList string))
+
+
+{-| Only `\n` ends a line, and a text that ends with one has no empty last line.
+-}
+lines : String -> List String
+lines string =
+    case List.reverse (String.split "\n" string) of
+        "" :: before ->
+            List.reverse before
+
+        _ ->
+            String.split "\n" string
+
+
+unlines : List String -> String
+unlines list =
+    String.concat (List.map (\line -> line ++ "\n") list)
+
+
+words : String -> List String
+words string =
+    List.filter (\word -> word /= "") (String.split " " (String.map blank string))
+
+
+blank : Char -> Char
+blank char =
+    if isSpace (Char.toCode char) then
+        ' '
+
+    else
+        char
+
+
+isSpace : Int -> Bool
+isSpace code =
+    if code < 0x0378 then
+        code == 32 || (code >= 9 && code <= 13) || code == 0xA0
+
+    else
+        code == 0x1680 || (code >= 0x2000 && code <= 0x200A) || code == 0x202F || code == 0x205F || code == 0x3000
+
+
+unwords : List String -> String
+unwords list =
+    String.join " " list
+
+
+stripPrefix : String -> String -> Maybe String
+stripPrefix prefix string =
+    if String.startsWith prefix string then
+        Just (String.dropLeft (String.length prefix) string)
+
+    else
+        Nothing

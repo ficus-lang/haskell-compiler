@@ -1031,6 +1031,8 @@ doBlock cx env0 stmts pos = case doMonad proj (hmHie (cxMod cx)) stmts of
     proj = cxProj cx
     go m t b env = \case
       [LastStmt _ e _ _] -> expr cx env e
+      -- the parser does not tell the last statement from the others
+      [BodyStmt _ e _ _] -> expr cx env e
       BodyStmt _ e _ _ : ss -> do
         c <- chain t b e
         e' <- expr cx env e

@@ -1,0 +1,45 @@
+module T5.Maybe exposing (andMap, chain, foldl, forEach, map2, sequence, traverse)
+
+-- Haskell's Applicative and Monad functions at Maybe (R9 to R11).
+
+import T5.Monad
+
+
+andMap : Maybe a -> Maybe (a -> b) -> Maybe b
+andMap value func =
+    chain func (\f -> Maybe.map f value)
+
+
+chain : Maybe a -> (a -> Maybe b) -> Maybe b
+chain value next =
+    case value of
+        Just a ->
+            next a
+
+        Nothing ->
+            Nothing
+
+
+map2 : (a -> b -> c) -> Maybe a -> Maybe b -> Maybe c
+map2 func first second =
+    chain first (\a -> chain second (\b -> Just (func a b)))
+
+
+traverse : (a -> Maybe b) -> List a -> Maybe (List b)
+traverse func list =
+    T5.Monad.traverseM Just chain func list
+
+
+forEach : (a -> Maybe b) -> List a -> Maybe ()
+forEach func list =
+    T5.Monad.forEach Just chain func list
+
+
+sequence : List (Maybe a) -> Maybe (List a)
+sequence list =
+    T5.Monad.traverseM Just chain identity list
+
+
+foldl : (b -> a -> Maybe b) -> b -> List a -> Maybe b
+foldl func start list =
+    T5.Monad.foldl Just chain func start list

@@ -1,7 +1,12 @@
-module T5.List exposing (insertBy)
+module T5.List exposing
+    ( insertBy, notMember, splitAt, takeWhile, dropWhile, dropWhileEnd, span, break
+    , andMap, chain, map2, traverse, forEach, sequence, foldl
+    )
 
 -- Haskell list functions that elm/core does not have, written by hand. Translated modules reach them through
--- t5-names.tsv.
+-- t5-names.tsv. The second group is the list monad: `foldl` is `foldM`, `map2` is `liftA2`.
+
+import T5.Monad
 
 
 {-| `Data.List.insertBy`: before the first element that is greater, after the ones that are equal.
@@ -24,3 +29,96 @@ insertHelp order x list before =
 
         [] ->
             List.foldl (::) [ x ] before
+
+
+notMember : a -> List a -> Bool
+notMember x list =
+    not (List.member x list)
+
+
+splitAt : Int -> List a -> ( List a, List a )
+splitAt n list =
+    ( List.take n list, List.drop n list )
+
+
+takeWhile : (a -> Bool) -> List a -> List a
+takeWhile test list =
+    Tuple.first (span test list)
+
+
+dropWhile : (a -> Bool) -> List a -> List a
+dropWhile test list =
+    case list of
+        x :: rest ->
+            if test x then
+                dropWhile test rest
+
+            else
+                list
+
+        [] ->
+            []
+
+
+dropWhileEnd : (a -> Bool) -> List a -> List a
+dropWhileEnd test list =
+    List.reverse (dropWhile test (List.reverse list))
+
+
+span : (a -> Bool) -> List a -> ( List a, List a )
+span test list =
+    spanHelp test list []
+
+
+spanHelp : (a -> Bool) -> List a -> List a -> ( List a, List a )
+spanHelp test list before =
+    case list of
+        x :: rest ->
+            if test x then
+                spanHelp test rest (x :: before)
+
+            else
+                ( List.reverse before, list )
+
+        [] ->
+            ( List.reverse before, [] )
+
+
+break : (a -> Bool) -> List a -> ( List a, List a )
+break test list =
+    span (\x -> not (test x)) list
+
+
+andMap : List a -> List (a -> b) -> List b
+andMap values funcs =
+    List.concatMap (\f -> List.map f values) funcs
+
+
+chain : List a -> (a -> List b) -> List b
+chain list next =
+    List.concatMap next list
+
+
+map2 : (a -> b -> c) -> List a -> List b -> List c
+map2 func first second =
+    chain first (\a -> chain second (\b -> List.singleton (func a b)))
+
+
+traverse : (a -> List b) -> List a -> List (List b)
+traverse func list =
+    T5.Monad.traverseM List.singleton chain func list
+
+
+forEach : (a -> List b) -> List a -> List ()
+forEach func list =
+    T5.Monad.forEach List.singleton chain func list
+
+
+sequence : List (List a) -> List (List a)
+sequence list =
+    T5.Monad.traverseM List.singleton chain identity list
+
+
+foldl : (b -> a -> List b) -> b -> List a -> List b
+foldl func start list =
+    T5.Monad.foldl List.singleton chain func start list
