@@ -35,7 +35,7 @@ buildReactorFrontEnd =
         runTaskUnsafe $
         do  details    <- Task.eio Exit.ReactorBadDetails $ Details.load writer Reporting.silent root stuff
             artifacts  <- Task.eio Exit.ReactorBadBuild $ Build.fromPaths writer Reporting.silent root stuff details paths
-            javascript <- Task.mapError Exit.ReactorBadGenerate $ Generate.prod stuff details artifacts
+            javascript <- Task.mapError Exit.ReactorBadGenerate $ Generate.prod Nothing stuff details artifacts
             return (LBS.toStrict (B.toLazyByteString javascript))
 
 

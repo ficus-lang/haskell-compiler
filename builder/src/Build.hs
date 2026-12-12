@@ -8,7 +8,10 @@ module Build
   , Module(..)
   , CachedInterface(..)
   , ReplArtifacts(..)
-  , DocsGoal(..)
+  , DocsGoal
+  , keepDocs
+  , writeDocs
+  , ignoreDocs
   , getRootNames
   )
   where
@@ -137,7 +140,7 @@ fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
 
       -- crawl
       mvar <- Cell.newEmpty
-      let docsNeed = toDocsNeed docsGoal
+      let docsNeed = _goalNeed docsGoal
       roots <- Map.fromKeysA (\n -> Fork.fork n (crawlModule env mvar docsNeed n)) (e:es)
       Cell.put mvar roots
       mapM_ Fork.await roots
@@ -964,7 +967,7 @@ finalizeExposed writer root docsGoal exposed results =
 
     [] ->
       case Map.foldr addErrors [] results of
-        []   -> Right <$> finalizeDocs writer docsGoal results
+        []   -> Right <$> _goalFinish docsGoal writer results
         e:es -> return $ Left $ Exit.BuildBadModules root e es
 
 
@@ -998,22 +1001,31 @@ addImportProblems results name problems =
 -- DOCS
 
 
-data DocsGoal a where
-  KeepDocs :: DocsGoal Docs.Documentation
-  WriteDocs :: FilePath -> DocsGoal ()
-  IgnoreDocs :: DocsGoal ()
+-- | what `fromExposed` does with the docs (T5-A7: a record in place of a GADT, which Ficus does not have)
+data DocsGoal docs =
+  DocsGoal
+    { _goalNeed :: DocsNeed
+    , _goalFinish :: File.Writer R.PROJECT -> Map.Map Module.Name Result -> IO docs
+    }
+
+
+keepDocs :: DocsGoal Docs.Documentation
+keepDocs =
+  DocsGoal (DocsNeed True) (\_ results -> return (Map.mapMaybe toDocs results))
+
+
+writeDocs :: FilePath -> DocsGoal ()
+writeDocs path =
+  DocsGoal (DocsNeed True) (\writer results -> E.writeUgly writer path (Docs.encode (Map.mapMaybe toDocs results)))
+
+
+ignoreDocs :: DocsGoal ()
+ignoreDocs =
+  DocsGoal (DocsNeed False) (\_ _ -> return ())
 
 
 newtype DocsNeed =
   DocsNeed { needsDocs :: Bool }
-
-
-toDocsNeed :: DocsGoal a -> DocsNeed
-toDocsNeed goal =
-  case goal of
-    IgnoreDocs  -> DocsNeed False
-    WriteDocs _ -> DocsNeed True
-    KeepDocs    -> DocsNeed True
 
 
 makeDocs :: DocsNeed -> Can.Module -> IO (Either EDocs.Error (Maybe Docs.Module))
@@ -1025,19 +1037,6 @@ makeDocs (DocsNeed isNeeded) modul =
           Left err   -> return $ Left err
   else
     return $ Right Nothing
-
-
-finalizeDocs :: File.Writer R.PROJECT -> DocsGoal docs -> Map.Map Module.Name Result -> IO docs
-finalizeDocs writer goal results =
-  case goal of
-    KeepDocs ->
-      return $ Map.mapMaybe toDocs results
-
-    WriteDocs path ->
-      E.writeUgly writer path $ Docs.encode $ Map.mapMaybe toDocs results
-
-    IgnoreDocs ->
-      return ()
 
 
 toDocs :: Result -> Maybe Docs.Module

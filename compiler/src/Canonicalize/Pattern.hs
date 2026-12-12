@@ -110,7 +110,7 @@ canonicalize env (A.At region pattern) =
       Result.ok (Can.PStr str)
 
     Src.PInt int ->
-      if Flags.ficusChecks && int > 9223372036854775807
+      if Flags.ficusChecks () && int > 9223372036854775807
         then Result.throw (Error.IntegerTooLarge region)
         else Result.ok (Can.PInt (fromIntegral int))
 

@@ -37,6 +37,7 @@ module Ficus.JsDomPatch
 
 import qualified Data.ByteString as BS
 import qualified Data.Map as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
@@ -54,14 +55,14 @@ import qualified Ficus.Reach as Reach
 -- PATCH
 
 
-patchDom :: Map.Map Opt.Global Opt.Node -> [ModuleName.Canonical] -> Map.Map Opt.Global Opt.Node
-patchDom graph mains
+patchDom :: Maybe Bool -> Map.Map Opt.Global Opt.Node -> [ModuleName.Canonical] -> Map.Map Opt.Global Opt.Node
+patchDom switch graph mains
   | not (guards || recover) = graph
   | otherwise = Map.mapWithKey patchNode graph
   where
     reach = Set.toList (Reach.reachable graph [ Opt.Global home N.main | home <- mains ])
     guards = any setsFacts reach
-    recover = recoverJs && any isBrowserProgram reach
+    recover = recoverJs switch && any isBrowserProgram reach
 
     patchNode global node =
       case node of
@@ -73,18 +74,19 @@ patchDom graph mains
         _ -> node
 
 
--- the switch (Make sets FICUS_DOM_RECOVER from --dom-recover before anything is generated)
+-- FICUS_DOM_RECOVER, for a build whose switch is Nothing (no --dom-recover, the dev server)
 {-# NOINLINE domRecover #-}
 domRecover :: Maybe String
 domRecover = unsafePerformIO (lookupEnv "FICUS_DOM_RECOVER")
 
 
-recoverJs :: Bool
-recoverJs = domRecover == Just "1"
+-- | the switch: --dom-recover as given to make, else FICUS_DOM_RECOVER, else the default of the target
+recoverJs :: Maybe Bool -> Bool
+recoverJs switch = Maybe.fromMaybe (domRecover == Just "1") switch
 
 
-recoverWasm :: Bool
-recoverWasm = domRecover /= Just "0"
+recoverWasm :: Maybe Bool -> Bool
+recoverWasm switch = Maybe.fromMaybe (domRecover /= Just "0") switch
 
 
 -- the programs that patch the DOM (elm/browser's Browser.sandbox, element, document, application)

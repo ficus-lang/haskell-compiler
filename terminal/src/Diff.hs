@@ -191,7 +191,7 @@ generateDocs (Env maybeRoot _ _ _ _) =
 
                 e:es ->
                   Task.eio Exit.DiffBadBuild $
-                    Build.fromExposed writer Reporting.silent root stuff details Build.KeepDocs (NE.List e es)
+                    Build.fromExposed writer Reporting.silent root stuff details Build.keepDocs (NE.List e es)
 
 
 

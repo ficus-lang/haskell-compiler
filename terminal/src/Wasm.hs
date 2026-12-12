@@ -210,8 +210,8 @@ stripFlags debug reactor
 -- | compile and link `cFile` into the WASI command `out`; `objects` and `extra` as in Native.compile. Left = the report
 -- W2: an `out` NAME.mjs is a reactor: the unit of WasmReactor.glueText beside the C, linked to NAME.wasm with -mexec-model=reactor,
 -- and the shim written to NAME.mjs (`moduleName`: the main module, for `Elm.<Module>.init`)
-compile :: Bool -> String -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
-compile debug moduleName cFile out objects extra =
+compile :: Maybe Bool -> Bool -> String -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile domRecover debug moduleName cFile out objects extra =
   do  found <- findSdk
       case found of
         Left problem -> return (Left problem)
@@ -229,7 +229,7 @@ compile debug moduleName cFile out objects extra =
                   built <- either (return . Left) (const (runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ "."))) patched
                   case built of
                     Left problem -> return (Left problem)
-                    Right () -> Right <$> writeFile out (WasmReactor.shimText program wasmOut moduleName)
+                    Right () -> Right <$> writeFile out (WasmReactor.shimText domRecover program wasmOut moduleName)
           | otherwise ->
               do  let args = wasmFlags sysroot debug ++ linkFlags ++ stripFlags debug False ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)

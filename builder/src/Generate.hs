@@ -75,8 +75,8 @@ type Task a =
   Task.Task Exit.Generate a
 
 
-debug :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
-debug stuff details (Build.Artifacts pkg ifaces roots modules) =
+debug :: Maybe Bool -> R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
+debug domRecover stuff details (Build.Artifacts pkg ifaces roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules     -- T5-A5: every fork of loadObjects is awaited
       types   <- loadTypes stuff ifaces modules
       checkForExterns pkg objects roots
@@ -85,11 +85,11 @@ debug stuff details (Build.Artifacts pkg ifaces roots modules) =
       let mode = Mode.Dev (Just types)
       let graph = objectsToGlobalGraph objects
       let mains = gatherMains pkg objects roots
-      return $ JS.generate mode graph mains
+      return $ JS.generate domRecover mode graph mains
 
 
-dev :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
-dev stuff details (Build.Artifacts pkg _ roots modules) =
+dev :: Maybe Bool -> R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
+dev domRecover stuff details (Build.Artifacts pkg _ roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
       checkForExterns pkg objects roots
       checkForConstraints objects
@@ -97,11 +97,11 @@ dev stuff details (Build.Artifacts pkg _ roots modules) =
       let mode = Mode.Dev Nothing
       let graph = objectsToGlobalGraph objects
       let mains = gatherMains pkg objects roots
-      return $ JS.generate mode graph mains
+      return $ JS.generate domRecover mode graph mains
 
 
-prod :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
-prod stuff details (Build.Artifacts pkg _ roots modules) =
+prod :: Maybe Bool -> R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
+prod domRecover stuff details (Build.Artifacts pkg _ roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
       checkForDebugUses objects
       checkForExterns pkg objects roots
@@ -110,7 +110,7 @@ prod stuff details (Build.Artifacts pkg _ roots modules) =
       let graph = objectsToGlobalGraph objects
       let mode = Mode.Prod (Mode.shortenFieldNames graph)
       let mains = gatherMains pkg objects roots
-      return $ JS.generate mode graph mains
+      return $ JS.generate domRecover mode graph mains
 
 
 -- Ficus: `--output=x.types`: the type dumps that Build wrote for the project modules
