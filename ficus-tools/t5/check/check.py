@@ -4,7 +4,7 @@
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
 4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
-   check/io, a whole program in IO (inio.py); check/file, the system and the module File (files.py); check/store, the store of
+   check/io, a whole program in IO (inio.py); check/file, the system and the module File (files.py); check/doc, Kernel.Doc (docs.py); check/store, the store of
    the type checker (store.py): these with the hand-written kernels (kernels.py).
 With --all also, over every module of the compiler:
 5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels' types);
@@ -17,6 +17,7 @@ TOOL = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(TOOL))
 sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach")); sys.path.insert(0, HERE)
 import mkhome
+import docs
 import files as system
 import inio
 import kernels
@@ -148,18 +149,20 @@ def main():
     inio.check(*program)
     # T5-K2: the system, and File
     system.check(*program)
+    docs.check(*program)
     # T5-A4: the store of the type checker
     store.check(*program)
     # 5. and 6. every module of the compiler
     if a.all:
         stubs, assumed = os.path.join(STUBS, "Kernel"), os.path.join(HERE, "assumed")
-        for name, kernels, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
+        for name, typed, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
             w = os.path.join(a.work, "all-" + name); wlib = os.path.join(w, "lib"); wout = os.path.join(w, "out")
             shutil.copytree(os.path.join(lib, "T5"), os.path.join(wlib, "T5"))
             names = os.path.join(TOOL, "t5-names.tsv"); more = []
-            if kernels:
+            if typed:
                 shutil.copytree(stubs, os.path.join(wlib, "Kernel"))
                 inio.kernel(t5, names, os.path.join(wlib, "Kernel", "IO.fic"))
+                for f in ("Doc.fic", "Ansi.fic"): shutil.copy(os.path.join(kernels.KERNEL, "Kernel", f), os.path.join(wlib, "Kernel"))
             if assume:
                 shutil.copy(os.path.join(assumed, "T5Assumed.fic"), wlib)
                 more = ["--assume"]
