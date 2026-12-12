@@ -104,6 +104,18 @@ apply f on x =
   f on x
 
 
+-- a record update of a delayed record, on two paths and in a function
+data Sizes = Sizes { _width :: Int, _height :: Int } deriving (Show)
+
+resized :: Int -> Sizes -> [Sizes]
+resized n s =
+  if n > 2 then [s { _width = _width s + n }, s] else if n > 1 then map (\k -> s { _height = k }) [1, 2] else []
+
+sizesOf :: Int -> Sizes
+sizesOf n =
+  if n <= 0 then Sizes (tick n) 2 else (sizesOf (n - 1)) { _height = n }
+
+
 data Choice = Choice { _pick :: Bool -> Int -> Int, _label :: String }
 
 
@@ -136,6 +148,7 @@ delayCases =
   , \i -> show (foldr (\n r -> guarded (n > 1) (costly n) + r) 0 [0 .. i `mod` 4])
   , \i -> show (total 100000 i)
   , letBranch, letLambda, letPair, letGroup, letRecursion, letPartial, letLocal
+  , \i -> show (map _width (resized i (sizesOf i)), map _height (resized 2 (sizesOf i)), map _width (resized 0 (sizesOf i)))
   ]
 
 

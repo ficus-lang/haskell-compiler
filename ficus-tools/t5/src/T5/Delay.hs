@@ -358,6 +358,8 @@ place v bind ids e = pure $ case go e of
     -- at the uses themselves
     at force = \case
       x@(Local l) | Set.member (locId l) ids -> case bind force of { Fun {} -> force; d -> Let [d] x }
+      -- a record update starts with a name
+      x@(Upd (Local l) _) | Set.member (locId l) ids -> Let [bind force] x
       x -> mapE (at force) x
 
     uses x = not (Set.null (Set.map locId (locals x) `Set.intersection` ids))

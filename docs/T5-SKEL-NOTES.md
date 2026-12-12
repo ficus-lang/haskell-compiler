@@ -533,3 +533,101 @@ there the index is checked or valid by construction: no reachable crash found. T
 **Proposed rule R28.** (1) A parameter in the table gets the type `() -> a`, its callers pass `\_ -> argument`, and the function begins with `let x = xLater ()`, which R7 moves into the branches: computed at most once, where it is used.
 (2) Where the use is inside a local function or a lambda that can run several times, `Lazy a` of the overlay module `Lazy` in place of `() -> a`, for parameters and for `let`: it is Haskell's meaning exactly, for one cell.
 (3) Only where the analysis says so and the argument has work; a function that is passed as a value keeps a wrapper with its old type. For `RowShape` and `Hoist` a guard in the Haskell source is simpler.
+
+# T5-rules4: laziness, cells, the command line, 12 December 2026
+
+Branch `feat/t5-rules3`. **UNMAPPED 496 -> 421. Needed for `make` to C: 173 -> 121, in 23 modules**, although the command line now counts (+17); 24 more are in a kernel that refuses for now.
+
+| class | cause | before | now | modules |
+|---|---|---:|---:|---|
+| kernel | language-glsl, parsec | 24 | 0 | Parse.Shader |
+| T5-A5 | MVar, Chan, forkIO, timeout | 77 | 77 | Build, Reporting, Elm.Details, Elm.ModuleName + 2 |
+| Haskell | global cells (IORef, ThreadId) | 45 | 0 | Parse.RangeSugar, Parse.ElmStrict, Ficus.Mono.Facts, Ficus.Mono.Modules + 3 |
+| Haskell | Bool in keys, compared Bools | 10 | 10 | Ficus.Mono.ManagerTable, Ficus.Mono.Spec.Phases, Ficus.Mono.Facts, Ficus.Mono.Modules + 2 |
+| Haskell | infinite lists, values that need themselves | 6 | 6 | Canonicalize.Derive, Ficus.Mono.KnownAlt, Ficus.Mono.LeafSplit, Ficus.Mono.Print + 2 |
+| Haskell | exceptions at SomeException | 6 | 6 | Reporting |
+| Haskell | GADT | 3 | 19 | Build |
+| Haskell | refutable `a : b : cs =` | 1 | 1 | Elm.Compiler.Type |
+| Haskell | trace file written by pure code | 1 | 1 | Ficus.ResolveTrace |
+| Haskell | the command line replaced (withArgs) | 0 | 1 |  |
+| later | kernel that refuses for now (GLSL) | 0 | 24 |  |
+| not for C | other commands (repl, reactor, publish, test ..) | 222 | 205 | Develop, Repl, Data.NonEmptyMap, Http + 11 |
+| not for C | other outputs (JS, HTML, WASM, GUI) | 101 | 95 | Http, Generate.JavaScript.Expression, WebHtml, GuiApp + 2 |
+| | **all** | **496** | **421** | |
+| | **needed for C** | **173** | **121** | |
+
+Of the 121, 77 wait for T5-A5 (no threads), and the other 44 for T5-A7.
+
+## Rules
+
+| Rule | What |
+|---|---|
+| R28 | What Haskell computes only where it is used (`T5.Delay`, from the places that `T5.Lazy` finds). See below. |
+| R24 | `IORef` is the kernel `Kernel.IORef`: new, read, write, modify, atomicModify. A cell of the whole run (`unsafePerformIO (newIORef x)`) is a top level value. A top level value that only reads a cell (`unsafePerformIO (readIORef c)`) becomes a function of `()`. |
+| R24 | `ThreadId` is an `Int` and `myThreadId` is 0: there is one thread. |
+| kernel | `Parse.Shader` refuses `[glsl\| \|]` with "GLSL blocks are not supported yet by this build of the compiler, which is written in Ficus. Use the Haskell build for this program." The preview counts its 24 places as `later`, not as UNMAPPED. A full parser comes after the fixed point. |
+
+## Cells
+
+Ficus has no operation that replaces a value for good, and an `extern` function cannot take a value of any type. So the compiler has one new kernel, `overwrite : Lazy a -> a -> Bool`: the cell is the overlay's `Lazy`, whose value it replaces
+(`compiler/src/Ficus/Mono/Cell.hs`, `runtime/fic_cell.h`). It is known only inside a project module with the name `Kernel.IORef`, there is no overlay module for it, and it is for C only. The C of every other program is as before.
+
+**Top level values that read a cell**: Ficus computes them at the start, before the command line is read. `t5 preview` follows what runs then (calls with all their arguments, and functions given by name) and writes `survey/t5-cells.tsv`.
+
+| Value | Cell | Now |
+|---|---|---|
+| `Ficus.Flags.ficusChecks` (`Ficus/Flags.hs`) | written by `Make` from the flags; read in `Canonicalize/Expression.hs:87`, `Canonicalize/Pattern.hs:113`, `Parse/String.hs:351`, `Elm/Details.hs:731` | a function of `()` |
+
+There is no other one. T5-A7 could make it an argument in Haskell too.
+
+## R28: what is computed only where it is used
+
+A parameter that some paths do not use, or such a `let`, is delayed when
+
+- (a) what it holds may crash (a partial function such as `!!` or `head`, also one call deeper) or calls the function that it is in, always; or
+- (b) its work can grow with the input: a recursive or unknown function, a fold, map or walk, of something with a variable in it.
+
+Constructors, fields, arithmetic and lookups in a map stay strict, and so does an expression without a variable. What would compute a delayed value is delayed too.
+The type is `() -> a` when no path uses it twice, and else `Lazy a`, which computes at most once. A function that is passed as a value, or that gets too few arguments, is wrapped in one with its old type.
+
+| needed for C | places | `() -> a` | `Lazy a` | strict | of the strict: little or constant work | accumulator | needed by something strict | only inside a function |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| arguments | 245 | 90 | 77 | 78 | 38 | 38 | 0 | 2 |
+| `let` | 339 | 73 | 175 | 91 | 35 | 0 | 56 | 0 |
+| **all** | **584** | **163** | **252** | **169** | 73 | 38 | 56 | 2 |
+
+Of the 24 places that may crash or call themselves again, 22 are delayed. `survey/t5-lazy.tsv` has the verdict for each place.
+
+Strict for other reasons than little work:
+
+- **The accumulator of a loop** (38): `go (n - 1) (f acc)`. Each round would put a function around the last one, and the first use would need a stack as deep as the loop was long. Where what goes in may crash, it is delayed all the same.
+- **Needed by something strict** (56): an accumulator, or a value that is put in a constructor, a tuple or a list, or a tuple that a `case` takes apart (`case (a, b) of`). Two of them can crash, only inside a function that they call: `rced` (`Make.hs:441`) and `workers` (`Unbox.hs`). Both are the ordinary result of their pass.
+- A function that Ficus written by hand calls keeps its type (`T5.Hand`); only `Store.ok` is concerned.
+
+**What is still computed and Haskell does not compute:**
+
+- What a constructor field, a tuple or a list element holds, when that is built. `T5.Lazy` does not look at those.
+- What only a function uses that may never run (a step of an action, the function given to `List.map`): 530 places for C with work that can grow. Nearly every step of an action is such a function, so this counts as used.
+  Where the value may crash or calls itself again it is delayed here too: 35 of 47; of the other 12, 6 go to `Store.ok`, which hand written Ficus calls, and 6 are needed by something strict.
+- The argument of a function that was passed as a value: its wrapper has the old type.
+
+`RowShape.hs:59` and `Hoist.hs:213` are covered by the same rule, without a case of their own. The Haskell source is not changed; their guard is in T5-A7.
+
+`ficus-tests/t5/kernels/KernelLazy.hs` (gate step `t5`) has the cases, in Haskell and Ficus, each with the number of times that a counted function ran: an argument that would crash, one that would not end, one used twice (computed once),
+functions with such parameters as values, in records and with too few arguments, the same for `let`, a loop of 100,000 rounds with an accumulator, and cells.
+
+## More for slice T5-A7
+
+| Hits | Place | Proposal |
+|---:|---|---|
+| 16 | `Terminal/Internal.hs:24-93`, `Terminal/Error.hs:33-47` | GADT of the command line (already in the table above): plain types, now needed for C |
+| 1 | `terminal/src/Main.hs:49` | `withArgs ours (commands ..)`: give the arguments to `Terminal.app` |
+| (2) | `Terminal/Helpers.hs:45,117` | `unsafePerformIO` around a parser, for `bump` and `install` only: run it in `IO` |
+| | `RowShape.hs:59`, `Hoist.hs:213` | the guard, as decided |
+
+The 45 places of the global cells need no change any more.
+
+**Found**: `"\u{FFFF}"` gave the pair D800 DBFF in place of Elm's D7FF DFFF since T5-A2 (a signed `quotRem`), in C and JS. `integ/dec12b` has the correction (`d15d7494`), and it is taken over here. The checks of T5-rules3 did not see it because they ran with `bin/elmficHead`,
+which does not have T5-A2. From now on they need a compiler of this branch, for the cells.
+
+**Not done**: the merge of `integ/dec12b` and `src/sequential` in place of `src/threaded`, because `feat/t5-a5` (`cff2fdfd`) does not contain `integ/dec12b` yet.

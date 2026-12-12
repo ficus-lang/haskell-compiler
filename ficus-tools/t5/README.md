@@ -19,9 +19,10 @@ database are used. Run everything from the root of the compiler.
    `--subset` leaves such declarations out, and everything that needs them, so that the rest can be compiled.
    `--assume` (with `--subset`) gives what is not mapped a type and no body instead, which type checks every fully mapped declaration.
 5. `t5 preview --hie DIR --out DIR`: what is not mapped, over all modules except the hand written kernel modules; `t5-mapped.tsv` lists
-   the fully mapped declarations, `t5-unmapped.tsv` says for each gap whether `make` to C needs it (`causes.py BEFORE AFTER`: by cause), and `t5-lazy.tsv` what Ficus computes
-   and Haskell only on some paths.
-6. `python3 ficus-tools/t5/check/check.py <compiler>`: the pilot modules and the rules fixture against Haskell. It also runs `check/io` (a whole program
+   the fully mapped declarations, `t5-unmapped.tsv` says for each gap whether `make` to C needs it (`causes.py BEFORE AFTER`: by cause), and `t5-lazy.tsv` what Haskell computes
+   only on some paths, with what R28 (`T5.Delay`) makes of it. `t5-cells.tsv`: top level values that would read a cell at the start of the program (none is right). `later` in `t5-unmapped.tsv`: a kernel
+   that refuses for now (GLSL).
+6. `python3 ficus-tools/t5/check/check.py <compiler>` (a compiler that knows the cells of `Kernel.IORef`, so T5-rules4 or later): the pilot modules and the rules fixture against Haskell. It also runs `check/io` (a whole program
    in `IO`, with loops of 1,000,000 rounds), `check/file` (the system and the module `File`), `check/doc` (documents) and `check/store` (the type
    checker's store), all with the kernels in `kernel/`. With `--all` (4 minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/assumed` has
    what else the assumed check stands on: `held.py` lists the functions that are
@@ -31,8 +32,8 @@ database are used. Run everything from the root of the compiler.
 7. `t5 kernel-io --out FILE`: the module `Kernel.IO` with the types of `t5-io.tsv` and no bodies.
 
 `kernel/` has the modules that are written by hand instead of translated, `.fic` and their C. `kernel/Kernel/IO.fic` with `t5_io.c` is the system (the head of
-the C file lists what is POSIX only), `Kernel/Doc.fic` and `Kernel/Ansi.fic` are ansi-wl-pprint, `Builder/File.fic` is `File`. A program that uses them needs the
+the C file lists what is POSIX only), `Kernel/Doc.fic` and `Kernel/Ansi.fic` are ansi-wl-pprint, `Builder/File.fic` is `File`, and `Kernel/IORef.fic` is `Data.IORef` (one operation in the compiler, `Ficus.Mono.Cell`; C only). A program that uses them needs the
 package `elm/bytes` and every `kernel/*.c` on the line of the C compiler, with `-I runtime` (`check/kernels.py` does this).
 
-`survey/` has the tables of steps 3 and 5 for `feat/t5-rules3`. `t5-names.tsv` is the name table; a library name that is not in it is never guessed. `t5-io.tsv`, next to it, is the table of the `IO` actions (R23). `lib/` has the hand written Ficus helpers it
+`survey/` has the tables of steps 3 and 5 for `feat/t5-rules3` (T5-rules4). `t5-names.tsv` is the name table; a library name that is not in it is never guessed. `t5-io.tsv`, next to it, is the table of the `IO` actions (R23). `lib/` has the hand written Ficus helpers it
 refers to (`T5.Map`, `T5.Set`, `T5.Char`, `T5.Integer`, `T5.Show`, ...). `T5.Integer` needs `core-packages/cmditch/elm-bigint/BigInt.fic` next to it.
