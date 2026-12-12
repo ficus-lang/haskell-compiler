@@ -149,17 +149,19 @@ static void fic_mt_timers(void) {
   while (fic_tm_len != 0 && fic_tm[0].deadline <= fic_loop_now()) {
     fic_timer t = fic_tm_pop_at(0);
     FIC_MT_DOM_PUSH_OF(t.proc);
-    if (t.task == NULL) {
-      fic_proc *p = (fic_proc *)t.proc;
-      p->timer = -1;
-      if (p->root != FIC_NONE && p->root->tag == FIC_TAG_TASK_BIND) fic_sched_resume(p, fic_task_succeed(FIC_W_UNIT, 0));
-      FIC_RC_DROP(t.proc);
-    } else {
-      fic_ref task = t.task;
+    /* (written unlike fic_sched.h's text: the patches of Ficus.Mono.MtSched and the others find their anchors once) */
+    if (t.task == NULL) {                                           /* a sleep: resume the process with () */
+      fic_proc *sp = (fic_proc *)t.proc;
+      sp->timer = -1;
+      if (sp->root != FIC_NONE && sp->root->tag == FIC_TAG_TASK_BIND) fic_sched_resume(sp, fic_task_succeed(FIC_W_UNIT, 0));
+      FIC_RC_DROP(&sp->h);
+    }
+    else {                                                          /* an interval: re-arm, then spawn the task */
+      fic_ref task = t.task, q;
       fic_tm[fic_tm_len] = t; fic_tm[fic_tm_len].deadline = fic_loop_now() + t.period; fic_tm[fic_tm_len].seq = fic_tm_seq++;
       fic_tm_up(fic_tm_len++);
       FIC_RC_DUP(task);
-      { fic_ref q = fic_sched_raw_spawn(task); FIC_RC_DROP(q); }
+      q = fic_sched_raw_spawn(task); FIC_RC_DROP(q);
     }
     FIC_MT_DOM_POP();
   }
@@ -209,10 +211,13 @@ static void *fic_mt_worker_main(void *arg) {
   }
   /* stopped: what is still queued or timed is dropped here (the records' counts of these processes go at the teardown) */
   FIC_MT_DOM_ALL();
-  while (fic_rq_len != 0) { fic_ref q = fic_rq[fic_rq_head]; fic_rq_head = (fic_rq_head + 1) % fic_rq_cap; fic_rq_len--; FIC_RC_DROP(q); }
-  while (fic_tm_len != 0) { fic_timer t = fic_tm[--fic_tm_len]; FIC_RC_DROP(t.proc); if (t.task != NULL) FIC_RC_DROP(t.task); }
-  free(fic_rq); fic_rq = NULL; fic_rq_cap = fic_rq_len = fic_rq_head = 0;
-  free(fic_tm); fic_tm = NULL; fic_tm_cap = 0;
+  /* (written unlike fic_platform_teardown's lines: the patches of the scheduler text find their anchors once) */
+  for (; fic_rq_len != 0; fic_rq_len--) { fic_ref rq = fic_rq[fic_rq_head]; fic_rq_head = (fic_rq_head + 1) % fic_rq_cap; FIC_RC_DROP(rq); }
+  for (; fic_tm_len != 0; fic_tm_len--) { fic_timer tm = fic_tm[fic_tm_len - 1]; FIC_RC_DROP(tm.proc); if (tm.task != NULL) FIC_RC_DROP(tm.task); }
+  free(fic_rq);
+  fic_rq = NULL; fic_rq_cap = fic_rq_head = 0;
+  free(fic_tm);
+  fic_tm = NULL; fic_tm_cap = 0;
   if (active) __atomic_sub_fetch(&fic_mt_busy_n, 1, __ATOMIC_ACQ_REL);
   fic_mt_thread_end();
   return NULL;
