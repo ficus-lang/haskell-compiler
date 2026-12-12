@@ -281,6 +281,7 @@ static int fic_mt_bind_hook(void *pp, void *bb) {
   if (b == NULL) {                                                 /* a kill: a posted binding is cancelled on the loop thread */
     if (p->timer != FIC_MT_TIMER_POSTED) return 0;
     p->timer = -1;
+    if (fic_conc_ending) return 1;                                 /* S3: the teardown: the proxies are freed, no loop runs the cancel */
     it = fic_mt_item_new(FIC_MI_CANCEL); it->key = p;
     fic_mt_post_to(0, it);
     return 1;

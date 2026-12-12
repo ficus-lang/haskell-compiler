@@ -75,7 +75,27 @@ static void fic_mt_stop_request(void) {
   if (fic_mt_self != 0) fic_post(fic_mt_nop, NULL);
 }
 
-/* the start of fic_platform_teardown (loop thread): stop and join the workers (or end at once, above), free what is left in their inboxes */
+/* the items posted to the loop thread after its last turn (S3; after the join): dropped, not run. Other posts (completions of
+   asynchronous extern tasks, fic_post of the user's C) stay in the queue, in order: fic_ffi_async.h's teardown drains them */
+static void fic_mt_posts_drop(void) {
+  fic_post_item *it, *keep = NULL, **at = &keep;
+  FIC_POST_INIT();
+  FIC_POST_LOCK();
+  it = fic_post_head; fic_post_head = fic_post_tail = NULL;
+  while (it != NULL) {
+    fic_post_item *next = it->next;
+    if (it->fn == fic_mt_loop_item || it->fn == fic_mt_nop) {
+      if (it->fn == fic_mt_loop_item) fic_mt_item_drop((fic_mt_item *)it->env);
+      free(it);
+    } else { it->next = NULL; *at = it; at = &it->next; fic_post_tail = it; }
+    it = next;
+  }
+  fic_post_head = keep;                                            /* the wake byte of a queue that is not empty is still in the pipe */
+  FIC_POST_UNLOCK();
+}
+
+/* the start of fic_platform_teardown (loop thread): stop and join the workers (or end at once, above), free what is left in their inboxes and
+   in the post queue */
 static void fic_mt_workers_stop(void) {
   uint32_t i;
   if (fic_mt_nw == 0) return;
@@ -95,6 +115,7 @@ static void fic_mt_workers_stop(void) {
     while (it != NULL) { fic_mt_item *next = it->next; fic_mt_item_drop(it); it = next; }
     pthread_mutex_destroy(&fic_mt_ws[i].mu); pthread_cond_destroy(&fic_mt_ws[i].cv);
   }
+  fic_mt_posts_drop();
   fic_mt_proxies_free();
   free(fic_mt_ws); fic_mt_ws = NULL; fic_mt_nw = 0;
 }
