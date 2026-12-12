@@ -1,0 +1,187 @@
+module Compiler.AST.Prim.Operator exposing
+    ( Name
+    , toString
+    , fromString
+    , ascii
+    , toChars
+    , fromAddr
+    , Precedence(..)
+    , Associativity(..)
+    , add
+    , sub
+    , mul
+    , div
+    , eq
+    , ne
+    , lt
+    , gt
+    , le
+    , ge
+    , and
+    , or
+    , app
+    , apL
+    , apR
+    , cons
+    , encode
+    , decode
+    )
+
+-- compiler/src/AST/Prim/Operator.hs (kernel, by hand, from the translation of t5)
+
+import Compiler.Bytes.Cursor exposing (Pos)
+import Compiler.Bytes.Decode as D
+import Compiler.Bytes.Encode as E
+import Compiler.String as S
+import Kernel.Builder
+import T5.IO
+import Word8
+
+
+-- BINOP STUFF
+
+
+type Name
+    = Name S.String
+    where
+        compare : Name -> Name -> Order
+        compare (Name ba1) (Name ba2) =
+            S.compareFast ba1 ba2
+
+
+type Precedence
+    = Precedence Word8.Word8
+    where
+        derive compare
+
+
+type Associativity
+    = Left
+    | Non
+    | Right
+
+
+-- CONVERSIONS
+
+
+toString : Name -> S.String
+toString (Name s) =
+    s
+
+
+fromString : S.String -> Name
+fromString s =
+    Name s
+
+
+{-| `[ascii|...|]`: the translator writes it for the literals at this type.
+-}
+ascii : String -> Name
+ascii s =
+    Name (S.String s)
+
+
+toChars : Name -> String
+toChars (Name s) =
+    S.toChars s
+
+
+fromAddr : Pos -> Pos -> T5.IO.IO Name
+fromAddr pos end =
+    T5.IO.map Name (S.fromAddr pos end)
+
+
+-- OPERATORS
+
+
+add : Name
+add =
+    Name (S.String "+")
+
+
+sub : Name
+sub =
+    Name (S.String "-")
+
+
+mul : Name
+mul =
+    Name (S.String "*")
+
+
+div : Name
+div =
+    Name (S.String "/")
+
+
+eq : Name
+eq =
+    Name (S.String "==")
+
+
+ne : Name
+ne =
+    Name (S.String "/=")
+
+
+lt : Name
+lt =
+    Name (S.String "<")
+
+
+gt : Name
+gt =
+    Name (S.String ">")
+
+
+le : Name
+le =
+    Name (S.String "<=")
+
+
+ge : Name
+ge =
+    Name (S.String ">=")
+
+
+and : Name
+and =
+    Name (S.String "&&")
+
+
+or : Name
+or =
+    Name (S.String "||")
+
+
+app : Name
+app =
+    Name (S.String "++")
+
+
+apL : Name
+apL =
+    Name (S.String "<|")
+
+
+apR : Name
+apR =
+    Name (S.String "|>")
+
+
+cons : Name
+cons =
+    Name (S.String "::")
+
+
+-- ENCODE/DECODE
+
+
+encode : Name -> Kernel.Builder.Builder
+encode (Name s) =
+    E.string8 s
+
+
+decode : D.Decoder Name
+decode =
+    D.map Name D.string8

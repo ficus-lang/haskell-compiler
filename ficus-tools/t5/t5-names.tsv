@@ -699,7 +699,7 @@ value	Text.PrettyPrint.ANSI.Leijen.Internal	underline	-	Kernel.Doc.underline	-
 value	Text.PrettyPrint.ANSI.Leijen.Internal	vcat	-	Kernel.Doc.vcat	-
 value	Text.PrettyPrint.ANSI.Leijen.Internal	yellow	-	Kernel.Doc.yellow	-
 #
-# --- ByteString and Builder: Kernel.ByteString (strict and lazy are one type) and Kernel.Builder, not written yet
+# --- ByteString and Builder: Kernel.ByteString (strict and lazy are one type) and Kernel.Builder
 type	Data.ByteString.Internal.Type	ByteString	-	Kernel.ByteString.ByteString	-
 type	Data.ByteString.Lazy.Internal	ByteString	-	Kernel.ByteString.ByteString	-
 literal	Data.ByteString.Internal.Type	ByteString	-	Kernel.ByteString.fromLatin1	-
@@ -752,6 +752,7 @@ value	Data.ByteString.Builder	int64LE	-	Kernel.Builder.int64LE	-
 value	Data.ByteString.Builder	int8	-	Kernel.Builder.int8	-
 value	Data.ByteString.Builder	string7	-	Kernel.Builder.string7	-
 value	Data.ByteString.Builder	stringUtf8	-	Kernel.Builder.stringUtf8	-
+value	Data.ByteString.Builder	word16LE	-	Kernel.Builder.word16LE	-
 value	Data.ByteString.Builder	word32LE	-	Kernel.Builder.word32LE	-
 value	Data.ByteString.Builder	word64LE	-	Kernel.Builder.word64LE	-
 value	Data.ByteString.Builder	word8	-	Kernel.Builder.word8	-
@@ -828,3 +829,8 @@ type	Data.Vector	Vector	-	Vector.Vector	-
 value	Data.Vector	generate	-	Vector.initialize	-
 value	Data.Vector	unsafeInit	-	T5.Vector.init	-
 value	Data.Vector	unsafeLast	-	T5.Vector.last	-
+#
+# --- Data.Scientific: Kernel.Scientific
+type	Data.Scientific	Scientific	-	Kernel.Scientific.Scientific	-
+con	Data.Text.Lazy.Builder.RealFloat	Generic	-	Kernel.Scientific.Generic	-
+value	Data.Scientific	formatScientific	-	Kernel.Scientific.formatScientific	-

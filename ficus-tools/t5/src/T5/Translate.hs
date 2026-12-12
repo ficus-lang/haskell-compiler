@@ -314,9 +314,11 @@ expr cx env top@(L l e) = case e of
   ExprWithTySig _ x _ -> note "R26" "expression signature dropped" pos >> expr cx env x
   HsPragE _ _ x -> expr cx env x
   HsUntypedSplice _ (HsQuasiQuote _ n (L _ text)) -> case occS n of
-    "ascii" -> stringLiteral cx top (unpackFS text)
+    "ascii" | m : _ <- quoterHomes (cxMod cx) n -> pure (App (Var (refIn cx m "ascii")) [Str (unpackFS text)])
+            | otherwise -> un "R13" "ascii of an unknown module"
     "keyword" -> pure (App (Var (Ref "Kernel.Keyword" (Just "Kernel.Keyword") "keyword")) [Str (unpackFS text)])
-    q -> hole Pending "R13" ("quasiquote [" ++ q ++ "|") pos
+    q | q `elem` ["b", "builder", "fsm", "table"] -> pure (App (Var (refIn cx "Literals" q)) [Str (unpackFS text)])
+      | otherwise -> hole Pending "R13" ("quasiquote [" ++ q ++ "|") pos
   -- `$(Crash.crash 'name)`, `$(Map.require 'name)`: a function that knows its place
   HsUntypedSplice _ (HsUntypedSpliceExpr _ x)
     | HsApp _ f (L _ (HsUntypedBracket _ (VarBr _ _ n))) <- unLoc (bare x), (line, _, _, _) <- pos ->
@@ -397,7 +399,9 @@ expr cx env top@(L l e) = case e of
 
     operators = \case
       Leaf x -> expr cx env x
-      NegTree (Leaf x@(L _ (HsOverLit _ (OverLit _ v)))) -> negative <$> overLiteral cx x v
+      NegTree (Leaf x@(L _ (HsOverLit _ (OverLit _ v)))) -> case v of
+        HsIntegral i -> overLiteral cx x (HsIntegral i { il_value = negate (il_value i) })       -- the least Int has no positive
+        _ -> negative <$> overLiteral cx x v
       -- Ficus negates Int and Float only
       NegTree x -> (case listToMaybe (mapMaybe (\l -> typeOf l >>= numType (cxProj cx)) (leaves x)) of
         Just NInteger -> \e -> App (Var (Ref "T5.Integer" (Just "T5.Integer") "negate")) [e]
@@ -412,7 +416,7 @@ expr cx env top@(L l e) = case e of
             b' <- tree b
             operator o [a', b']
 
-    negative = \case { Num n -> Num ('-' : n); App f [Str n] | f == bigLiteralFn -> App f [Str ('-' : n)]; x -> Neg x }
+    negative = \case { Num n -> Num ('-' : n); x -> Neg x }
     leaves = \case { Leaf x -> [x]; NegTree x -> leaves x; Node a _ b -> leaves a ++ leaves b }
 
     -- `f a $ b`: b is one more argument of f, so that rules that look at all arguments see it; the `<|` is kept
@@ -659,7 +663,10 @@ applyName cx env n args = case resolve cx n of
       ("(,)", [a, b]) -> pure (Tup [a, b])
       ("(,)", _) -> pure (app (builtin "Tuple" "pair") args)
       (s, _) | take 2 s == "(,", all (`elem` "(,)") s -> needs (length s - 1) (pure . tupE)
-      (s, _) | isInstance r, s `elem` ["==", "/=", "<", ">", "<=", ">=", "&&", "||"] -> pure (binary s)
+      -- two slices of different buffers can hold the same bytes
+      (s, _) | isInstance r, s `elem` ["==", "/="], Just (a : _, _) <- splitFun <$> ty, shortTy proj a == "ByteString" ->
+                 needs 2 (\as -> let same = App (Var (Ref "Kernel.ByteString" (Just "Kernel.ByteString") "equal")) as in pure (if s == "==" then same else App (builtin "Basics" "not") [same]))
+             | isInstance r, s `elem` ["==", "/=", "<", ">", "<=", ">=", "&&", "||"] -> pure (binary s)
              | isInstance r, s `elem` ["+", "-", "*"] -> case splitFun <$> ty of
                  Just (a : _, _) | isJust (numType proj a) -> pure (binary s)
                                  | TyVar _ <- a -> pure (binary s)
@@ -1614,15 +1621,30 @@ showRational :: FractionalLit -> String
 showRational f = show (fromRational (rationalFromFractionalLit f) :: Double)
 
 
--- | Overloaded: a literal at type Name is a String too (decision 7).
+-- | Overloaded. The compiler's own texts (names, String, Utf8) are types of their own over String (decision 7): their modules have
+-- `ascii` for the literals.
 stringLiteral :: Cx -> LHsExpr GhcPs -> String -> Tr Exp
 stringLiteral cx e s = case exprType (cxProj cx) (hmHie (cxMod cx)) e of
   Nothing -> pure (Str s)
   Just t | isStringTy (cxProj cx) t -> pure (Str s)
          | otherwise -> case shortTy (cxProj cx) t of
-             n | n `elem` ["Name", "Utf8"] -> pure (Str s)
+             n | Just c <- tyHead (expand (cxProj cx) t), Just m <- nrMod c, (m, nrOcc c) `elem` textTypes -> pure (App (Var (refIn cx m "ascii")) [Str s])
                | Just c <- tyHead (expand (cxProj cx) t), r : _ <- rowsFor (cxTable cx) "literal" c -> pure (App (Var (libRef r)) [Str s])
                | otherwise -> hole Unmapped "R13" ("string literal at " ++ n) (exprAt e)
+
+
+
+-- | The modules that a quoter can come from. The type of a quasiquote is not always in the HIE file; its module says it as well.
+quoterHomes :: HMod -> RdrName -> [String]
+quoterHomes m n = [ home | L _ i <- hsmodImports (hmAst m), let home = moduleNameString (unLoc (ideclName i)), home `elem` map fst textTypes, named i home ]
+  where
+    named i home = case n of
+      Qual q _ -> moduleNameString q == maybe home (moduleNameString . unLoc) (ideclAs i)
+      _ -> ideclQualified i == NotQualified
+
+
+textTypes :: [QName]
+textTypes = [ (m, "Name") | m <- ["AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName"] ] ++ [("String", "String"), ("Data.Utf8", "Utf8")]
 
 
 
@@ -2603,7 +2625,10 @@ translateDecls cx = concatMap one decls
           ConPat { pat_con = c, pat_args = PrefixCon _ ps } -> (,) (occS (unLoc c)) <$> mapM (\case { L _ (VarPat _ v) -> Just (occS (unLoc v)); _ -> Nothing }) ps
           _ -> Nothing
         -- the parser does not know the precedence: the chain is taken apart
-        equal e = mapM (\case { [L _ (HsVar _ x), L _ (HsVar _ o), L _ (HsVar _ y)] | occS (unLoc o) == "==" -> Just (occS (unLoc x), occS (unLoc y)); _ -> Nothing }) (conjuncts (chainOf e))
+        equal e = mapM (\case
+          [L _ (HsVar _ x), L _ (HsVar _ o), L _ (HsVar _ y)] | occS (unLoc o) == "==" -> Just (occS (unLoc x), occS (unLoc y))
+          [L _ (HsApp _ (L _ (HsApp _ (L _ (HsVar _ f)) (L _ (HsVar _ x)))) (L _ (HsVar _ y)))] | occS (unLoc f) `elem` ["equal", "eqCursor"] -> Just (occS (unLoc x), occS (unLoc y))
+          _ -> Nothing) (conjuncts (chainOf e))
         chainOf x@(L _ e) = case e of
           HsPar _ y -> chainOf y
           OpApp _ a o b -> chainOf a ++ [o] ++ chainOf b
@@ -2750,4 +2775,5 @@ buildPatSyn cx q _ ps args pos = do
       PStr t -> Just (Str t)
       PChr c -> Just (Chr c)
       PView _ [(_, PNum n)] -> Just (Num n)
+      PView _ [(Bin "==" (Local _) n, _)] -> Just n
       _ -> Nothing

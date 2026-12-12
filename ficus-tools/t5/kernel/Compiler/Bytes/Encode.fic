@@ -1,0 +1,191 @@
+module Compiler.Bytes.Encode exposing
+    ( u8, u16, u32, u64, i8, i16, i32, i64, int, bool, char, chars64, maybe
+    , list8, list16, list32, dict8, dict16, dict32, set8, set16, set32
+    , string8, string16, string32, byteString64
+    )
+
+-- src/utils/Bytes/Encode.hs (kernel, by hand): the binary format of the interfaces and caches, the lowest byte first. Left out,
+-- because no module uses them: `iX`, the arrays, the words of a ByteArray# and the pinned encoders.
+
+import Compiler.String
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Kernel.Builder as B exposing (Builder)
+import Kernel.ByteString exposing (ByteString)
+import T5.Map exposing (Map)
+import T5.Set exposing (Set)
+import T5.String
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+u8 : Word8 -> Builder
+u8 =
+    B.word8
+
+
+u16 : Word16 -> Builder
+u16 =
+    B.word16LE
+
+
+u32 : Word32 -> Builder
+u32 =
+    B.word32LE
+
+
+u64 : Word64 -> Builder
+u64 =
+    B.word64LE
+
+
+i8 : Int8 -> Builder
+i8 =
+    B.int8
+
+
+i16 : Int16 -> Builder
+i16 =
+    B.int16LE
+
+
+i32 : Int32 -> Builder
+i32 =
+    B.int32LE
+
+
+i64 : Int -> Builder
+i64 =
+    B.int64LE
+
+
+int : Int -> Builder
+int =
+    B.int64LE
+
+
+bool : Bool -> Builder
+bool value =
+    u8
+        (if value then
+            1
+
+         else
+            0
+        )
+
+
+char : Char -> Builder
+char =
+    B.charUtf8
+
+
+{-| The length counts code points.
+-}
+chars64 : String -> Builder
+chars64 string =
+    B.append (int (T5.String.length string)) (B.stringUtf8 string)
+
+
+maybe : (a -> Builder) -> Maybe a -> Builder
+maybe encode value =
+    case value of
+        Nothing ->
+            u8 0
+
+        Just a ->
+            B.append (u8 1) (encode a)
+
+
+
+-- LIST
+
+
+list8 : (a -> Builder) -> List a -> Builder
+list8 encode list =
+    B.append (u8 (Word8.fromInt (List.length list))) (B.concat (List.map encode list))
+
+
+list16 : (a -> Builder) -> List a -> Builder
+list16 encode list =
+    B.append (u16 (Word16.fromInt (List.length list))) (B.concat (List.map encode list))
+
+
+list32 : (a -> Builder) -> List a -> Builder
+list32 encode list =
+    B.append (u32 (Word32.fromInt (List.length list))) (B.concat (List.map encode list))
+
+
+
+-- DICT
+
+
+dict8 : (k -> Builder) -> (v -> Builder) -> Map k v -> Builder
+dict8 encodeK encodeV dict =
+    B.append (u8 (Word8.fromInt (T5.Map.size dict))) (pairs encodeK encodeV dict)
+
+
+dict16 : (k -> Builder) -> (v -> Builder) -> Map k v -> Builder
+dict16 encodeK encodeV dict =
+    B.append (u16 (Word16.fromInt (T5.Map.size dict))) (pairs encodeK encodeV dict)
+
+
+dict32 : (k -> Builder) -> (v -> Builder) -> Map k v -> Builder
+dict32 encodeK encodeV dict =
+    B.append (u32 (Word32.fromInt (T5.Map.size dict))) (pairs encodeK encodeV dict)
+
+
+pairs : (k -> Builder) -> (v -> Builder) -> Map k v -> Builder
+pairs encodeK encodeV dict =
+    T5.Map.foldrWithKey (\k v rest -> B.append (encodeK k) (B.append (encodeV v) rest)) B.empty dict
+
+
+
+-- SET
+
+
+set8 : (a -> Builder) -> Set a -> Builder
+set8 encode set =
+    B.append (u8 (Word8.fromInt (T5.Set.size set))) (values encode set)
+
+
+set16 : (a -> Builder) -> Set a -> Builder
+set16 encode set =
+    B.append (u16 (Word16.fromInt (T5.Set.size set))) (values encode set)
+
+
+set32 : (a -> Builder) -> Set a -> Builder
+set32 encode set =
+    B.append (u32 (Word32.fromInt (T5.Set.size set))) (values encode set)
+
+
+values : (a -> Builder) -> Set a -> Builder
+values encode set =
+    T5.Set.foldr (\a rest -> B.append (encode a) rest) B.empty set
+
+
+
+-- STRING
+
+
+string8 : Compiler.String.String -> Builder
+string8 string =
+    B.append (u8 (Word8.fromInt (Compiler.String.size string))) (Compiler.String.toBuilder string)
+
+
+string16 : Compiler.String.String -> Builder
+string16 string =
+    B.append (u16 (Word16.fromInt (Compiler.String.size string))) (Compiler.String.toBuilder string)
+
+
+string32 : Compiler.String.String -> Builder
+string32 string =
+    B.append (u32 (Word32.fromInt (Compiler.String.size string))) (Compiler.String.toBuilder string)
+
+
+byteString64 : ByteString -> Builder
+byteString64 bytes =
+    B.append (int (Kernel.ByteString.length bytes)) (B.byteString bytes)

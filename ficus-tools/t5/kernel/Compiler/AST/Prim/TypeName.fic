@@ -1,0 +1,232 @@
+module Compiler.AST.Prim.TypeName exposing
+    ( Name
+    , nameSize
+    , nameToChars
+    , nameToBuilder
+    , nameToName
+    , nameToString
+    , nameFromAddr
+    , nameFromString
+    , ascii
+    , bool
+    , char
+    , int
+    , float
+    , string
+    , maybe
+    , result
+    , list
+    , array
+    , never
+    , program
+    , cmd
+    , sub
+    , task
+    , router
+    , vec2
+    , vec3
+    , vec4
+    , mat4
+    , texture
+    , shader
+    , value
+    , node
+    , encode
+    , decode
+    )
+
+-- compiler/src/AST/Prim/TypeName.hs (kernel, by hand, from the translation of t5)
+
+import Compiler.AST.Prim.Name as N
+import Compiler.Bytes.Cursor exposing (Pos)
+import Compiler.Bytes.Decode as D
+import Compiler.Bytes.Encode as E
+import Compiler.String as S
+import Kernel.Builder
+import T5.IO
+
+
+-- LOCAL TYPE NAMES
+--
+-- Name type names like Bool, Maybe, Result, etc.
+--
+
+
+type Name
+    = Name S.String
+    where
+        compare : Name -> Name -> Order
+        compare (Name s1) (Name s2) =
+            S.compareFast s1 s2
+
+
+nameSize : Name -> Int
+nameSize (Name s) =
+    S.size s
+
+
+nameToChars : Name -> String
+nameToChars (Name s) =
+    S.toChars s
+
+
+nameToBuilder : Name -> Kernel.Builder.Builder
+nameToBuilder (Name s) =
+    S.toBuilder s
+
+
+nameToName : Name -> N.Name
+nameToName (Name s) =
+    N.fromString s
+
+
+nameToString : Name -> S.String
+nameToString (Name s) =
+    s
+
+
+nameFromAddr : Pos -> Pos -> T5.IO.IO Name
+nameFromAddr pos end =
+    T5.IO.map Name (S.fromAddr pos end)
+
+
+nameFromString : S.String -> Name
+nameFromString s =
+    Name s
+
+{-| `[ascii|...|]`: the translator writes it for the literals at this type.
+-}
+ascii : String -> Name
+ascii s =
+    Name (S.String s)
+
+
+-- NAMES
+
+
+bool : Name
+bool =
+    Name (S.String "Bool")
+
+
+char : Name
+char =
+    Name (S.String "Char")
+
+
+int : Name
+int =
+    Name (S.String "Int")
+
+
+float : Name
+float =
+    Name (S.String "Float")
+
+
+string : Name
+string =
+    Name (S.String "String")
+
+
+maybe : Name
+maybe =
+    Name (S.String "Maybe")
+
+
+result : Name
+result =
+    Name (S.String "Result")
+
+
+list : Name
+list =
+    Name (S.String "List")
+
+
+array : Name
+array =
+    Name (S.String "Array")
+
+
+never : Name
+never =
+    Name (S.String "Never")
+
+
+program : Name
+program =
+    Name (S.String "Program")
+
+
+cmd : Name
+cmd =
+    Name (S.String "Cmd")
+
+
+sub : Name
+sub =
+    Name (S.String "Sub")
+
+
+task : Name
+task =
+    Name (S.String "Task")
+
+
+router : Name
+router =
+    Name (S.String "Router")
+
+
+vec2 : Name
+vec2 =
+    Name (S.String "Vec2")
+
+
+vec3 : Name
+vec3 =
+    Name (S.String "Vec3")
+
+
+vec4 : Name
+vec4 =
+    Name (S.String "Vec4")
+
+
+mat4 : Name
+mat4 =
+    Name (S.String "Mat4")
+
+
+texture : Name
+texture =
+    Name (S.String "Texture")
+
+
+shader : Name
+shader =
+    Name (S.String "Shader")
+
+
+value : Name
+value =
+    Name (S.String "Value")
+
+
+node : Name
+node =
+    Name (S.String "Node")
+
+
+-- ENCODE/DECODE
+
+
+encode : Name -> Kernel.Builder.Builder
+encode (Name s) =
+    E.string8 s
+
+
+decode : D.Decoder Name
+decode =
+    D.map Name D.string8

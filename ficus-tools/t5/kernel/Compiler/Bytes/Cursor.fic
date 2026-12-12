@@ -1,0 +1,149 @@
+module Compiler.Bytes.Cursor exposing
+    ( Pos(..), at, start, end, plus, minus, byteAt, eqIndex, neIndex, eqAddr, ltAddr, leAddr, notLtAddr, ltAddrOff
+    , Cursor(..), toWord64, fromWord64, slide, back, newline, toRow, toCol, eqCursor, compareCursor
+    )
+
+-- src/utils/Bytes/Cursor.hs (kernel, by hand): a position in a byte buffer and the packed row and column.
+--
+-- A position is an address in Haskell. Here it has its buffer with it, because `byteAt` is given nothing else; only positions
+-- in the same buffer are ever compared, so the comparisons look at the index alone.
+
+import Kernel.ByteString exposing (ByteString)
+import T5.Prim
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+
+-- POSITION IN A BUFFER
+
+
+type Pos
+    = Pos { bytes : Vector Word8, at : Int }
+
+
+at : Vector Word8 -> Int -> Pos
+at bytes i =
+    Pos { bytes = bytes, at = i }
+
+
+start : ByteString -> Pos
+start bytes =
+    at (Kernel.ByteString.toVector bytes) 0
+
+
+{-| The end of the buffer that the position is in.
+-}
+end : Pos -> Pos
+end (Pos p) =
+    at p.bytes (Vector.length p.bytes)
+
+
+plus : Pos -> Int -> Pos
+plus (Pos p) n =
+    Pos { bytes = p.bytes, at = p.at + n }
+
+
+minus : Pos -> Pos -> Int
+minus (Pos p) (Pos q) =
+    p.at - q.at
+
+
+{-| 0 outside of the buffer; Haskell reads whatever is there.
+-}
+byteAt : Pos -> Int -> Word8
+byteAt (Pos p) i =
+    Maybe.withDefault 0 (Vector.get (p.at + i) p.bytes)
+
+
+eqIndex : Pos -> Int -> Word8 -> Bool
+eqIndex pos i byte =
+    byteAt pos i == byte
+
+
+neIndex : Pos -> Int -> Word8 -> Bool
+neIndex pos i byte =
+    byteAt pos i /= byte
+
+
+eqAddr : Pos -> Pos -> Bool
+eqAddr (Pos p) (Pos q) =
+    p.at == q.at
+
+
+ltAddr : Pos -> Pos -> Bool
+ltAddr (Pos p) (Pos q) =
+    p.at < q.at
+
+
+leAddr : Pos -> Pos -> Bool
+leAddr (Pos p) (Pos q) =
+    p.at <= q.at
+
+
+notLtAddr : Pos -> Pos -> Bool
+notLtAddr (Pos p) (Pos q) =
+    p.at >= q.at
+
+
+ltAddrOff : Pos -> Int -> Pos -> Bool
+ltAddrOff (Pos p) off (Pos q) =
+    p.at + off < q.at
+
+
+
+-- CURSOR
+--
+-- A row and a column, packed: see Reporting.Annotation. A column offset is a plain Word64.
+
+
+type Cursor
+    = Cursor Word64
+
+
+toWord64 : Cursor -> Word64
+toWord64 (Cursor c) =
+    c
+
+
+fromWord64 : Word64 -> Cursor
+fromWord64 c =
+    Cursor c
+
+
+slide : Cursor -> Word64 -> Cursor
+slide (Cursor c) off =
+    Cursor (c + off)
+
+
+{-| The cursor a number of columns before, or (as a number) the columns between two cursors of a line.
+-}
+back : Cursor -> Word64 -> Cursor
+back (Cursor c) off =
+    Cursor (c - off)
+
+
+newline : Cursor -> Cursor
+newline (Cursor c) =
+    Cursor (Word64.and (c + 0x0000000100000000) (Word64.fromInt -0x0000000100000000))
+
+
+toRow : Cursor -> Word64
+toRow (Cursor c) =
+    Word64.shiftRightBy 32 c
+
+
+toCol : Cursor -> Word64
+toCol (Cursor c) =
+    T5.Prim.narrow32 c
+
+
+eqCursor : Cursor -> Cursor -> Bool
+eqCursor (Cursor x) (Cursor y) =
+    x == y
+
+
+compareCursor : Cursor -> Cursor -> Order
+compareCursor (Cursor x) (Cursor y) =
+    Basics.compare x y

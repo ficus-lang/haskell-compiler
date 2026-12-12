@@ -1,0 +1,395 @@
+module Kernel.ByteString exposing
+    ( ByteString
+    , empty, fromVector, toVector, fromBytes, fromLatin1, toLatin1, fromString, toString, slice, textSlice
+    , equal, length, null, index, indexChar
+    , append, concat, replicate
+    , drop, take, splitAt, span, breakSubstring, unconsChar, breakChar, takeWhileChar, dropWhileChar
+    , foldr, countChar, filterChar, mapChar
+    , isInfixOf, isPrefixOf, isSuffixOf
+    , lines, unlines
+    )
+
+-- Data.ByteString, its Char8 and UTF8 functions, strict and lazy in one type (kernel, by hand; C side: t5_text.c).
+--
+-- A ByteString is a piece of a byte vector, so `drop`, `take`, `span`, `lines` copy nothing, as in Haskell: the loops over
+-- `drop` are linear. For the same reason `==` must not be used on it, because it compares the vectors too: the translator
+-- writes `equal` (t5-names.tsv). `compare`, and with it maps and sets, is the order of the bytes.
+
+import T5.Crash
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+extern "t5_text_bytes" textBytes : String -> Vector Word8
+
+
+extern "t5_text_low_bytes" textLowBytes : String -> Int -> Vector Word8
+
+
+extern "t5_bytes_text" bytesText : Vector Word8 -> Int -> Int -> String
+
+
+extern "t5_bytes_latin1" bytesLatin1 : Vector Word8 -> Int -> Int -> String
+
+
+extern "t5_bytes_utf8" bytesUtf8 : Vector Word8 -> Int -> Int -> String
+
+
+extern "t5_bytes_compare" bytesCompare : Vector Word8 -> Int -> Int -> Vector Word8 -> Int -> Int -> Int
+
+
+extern "t5_bytes_find" bytesFind : Vector Word8 -> Int -> Int -> Vector Word8 -> Int -> Int -> Int
+
+
+extern "t5_bytes_index" bytesIndex : Vector Word8 -> Int -> Int -> Int -> Int
+
+
+type ByteString
+    = ByteString { bytes : Vector Word8, start : Int, size : Int }
+    where
+        compare : ByteString -> ByteString -> Order
+        compare a b =
+            Basics.compare (difference a b) 0
+
+
+difference : ByteString -> ByteString -> Int
+difference (ByteString a) (ByteString b) =
+    bytesCompare a.bytes a.start a.size b.bytes b.start b.size
+
+
+equal : ByteString -> ByteString -> Bool
+equal a b =
+    length a == length b && difference a b == 0
+
+
+
+-- FROM AND TO
+
+
+empty : ByteString
+empty =
+    fromVector Vector.empty
+
+
+fromVector : Vector Word8 -> ByteString
+fromVector bytes =
+    ByteString { bytes = bytes, start = 0, size = Vector.length bytes }
+
+
+{-| Copies, unless it is the whole vector.
+-}
+toVector : ByteString -> Vector Word8
+toVector (ByteString b) =
+    if b.start == 0 && b.size == Vector.length b.bytes then
+        b.bytes
+
+    else
+        Vector.slice b.start (b.start + b.size) b.bytes
+
+
+{-| The bytes of a vector from one index up to another; both must be in it.
+-}
+slice : Int -> Int -> Vector Word8 -> ByteString
+slice start end bytes =
+    ByteString { bytes = bytes, start = start, size = end - start }
+
+
+fromBytes : List Word8 -> ByteString
+fromBytes list =
+    fromVector (Vector.fromList list)
+
+
+{-| One byte per character: the low 8 bits of its code.
+-}
+fromLatin1 : String -> ByteString
+fromLatin1 string =
+    fromVector (textLowBytes string 255)
+
+
+toLatin1 : ByteString -> String
+toLatin1 (ByteString b) =
+    bytesLatin1 b.bytes b.start (b.start + b.size)
+
+
+{-| UTF-8
+-}
+fromString : String -> ByteString
+fromString string =
+    fromVector (textBytes string)
+
+
+{-| UTF-8; what is not is U+FFFD, in the way of the package utf8-string.
+-}
+toString : ByteString -> String
+toString (ByteString b) =
+    bytesUtf8 b.bytes b.start (b.start + b.size)
+
+
+{-| Bytes that are known to be UTF-8.
+-}
+textSlice : Int -> Int -> Vector Word8 -> String
+textSlice start end bytes =
+    bytesText bytes start end
+
+
+
+-- SIZE AND PLACES
+
+
+length : ByteString -> Int
+length (ByteString b) =
+    b.size
+
+
+null : ByteString -> Bool
+null (ByteString b) =
+    b.size == 0
+
+
+index : ByteString -> Int -> Word8
+index (ByteString b) i =
+    if i < 0 || i >= b.size then
+        T5.Crash.error "Data.ByteString.index: index out of range"
+
+    else
+        byteAt (b.start + i) b.bytes
+
+
+{-| The index is in the vector.
+-}
+byteAt : Int -> Vector Word8 -> Word8
+byteAt i bytes =
+    Maybe.withDefault 0 (Vector.get i bytes)
+
+
+indexChar : ByteString -> Int -> Char
+indexChar bytes i =
+    char (index bytes i)
+
+
+char : Word8 -> Char
+char byte =
+    Char.fromCode (Word8.toInt byte)
+
+
+
+-- BUILDING
+
+
+append : ByteString -> ByteString -> ByteString
+append a b =
+    if null a then
+        b
+
+    else if null b then
+        a
+
+    else
+        fromVector (Vector.append (toVector a) (toVector b))
+
+
+concat : List ByteString -> ByteString
+concat list =
+    case list of
+        [] ->
+            empty
+
+        [ one ] ->
+            one
+
+        _ ->
+            let
+                total =
+                    List.foldl (\b n -> n + length b) 0 list
+            in
+            fromVector (List.foldl (\b bytes -> Vector.append bytes (toVector b)) (Vector.withCapacity total) list)
+
+
+replicate : Int -> Word8 -> ByteString
+replicate n byte =
+    fromVector (Vector.repeat (max 0 n) byte)
+
+
+
+-- PIECES
+
+
+drop : Int -> ByteString -> ByteString
+drop n (ByteString b) =
+    let
+        k =
+            clamp 0 b.size n
+    in
+    ByteString { bytes = b.bytes, start = b.start + k, size = b.size - k }
+
+
+take : Int -> ByteString -> ByteString
+take n (ByteString b) =
+    ByteString { bytes = b.bytes, start = b.start, size = clamp 0 b.size n }
+
+
+splitAt : Int -> ByteString -> ( ByteString, ByteString )
+splitAt n bytes =
+    ( take n bytes, drop n bytes )
+
+
+span : (Word8 -> Bool) -> ByteString -> ( ByteString, ByteString )
+span isGood bytes =
+    splitAt (firstNot isGood bytes) bytes
+
+
+{-| The number of bytes in front that are good.
+-}
+firstNot : (Word8 -> Bool) -> ByteString -> Int
+firstNot isGood (ByteString b) =
+    firstNotHelp isGood b.bytes b.start (b.start + b.size) - b.start
+
+
+firstNotHelp : (Word8 -> Bool) -> Vector Word8 -> Int -> Int -> Int
+firstNotHelp isGood bytes i end =
+    if i < end && isGood (byteAt i bytes) then
+        firstNotHelp isGood bytes (i + 1) end
+
+    else
+        i
+
+
+breakSubstring : ByteString -> ByteString -> ( ByteString, ByteString )
+breakSubstring needle bytes =
+    let
+        i =
+            find needle bytes
+    in
+    if i < 0 then
+        ( bytes, drop (length bytes) bytes )
+
+    else
+        splitAt i bytes
+
+
+find : ByteString -> ByteString -> Int
+find (ByteString needle) (ByteString b) =
+    bytesFind b.bytes b.start b.size needle.bytes needle.start needle.size
+
+
+unconsChar : ByteString -> Maybe ( Char, ByteString )
+unconsChar bytes =
+    if null bytes then
+        Nothing
+
+    else
+        Just ( indexChar bytes 0, drop 1 bytes )
+
+
+breakChar : (Char -> Bool) -> ByteString -> ( ByteString, ByteString )
+breakChar isEnd bytes =
+    span (\byte -> not (isEnd (char byte))) bytes
+
+
+takeWhileChar : (Char -> Bool) -> ByteString -> ByteString
+takeWhileChar isGood bytes =
+    take (firstNot (\byte -> isGood (char byte)) bytes) bytes
+
+
+dropWhileChar : (Char -> Bool) -> ByteString -> ByteString
+dropWhileChar isGood bytes =
+    drop (firstNot (\byte -> isGood (char byte)) bytes) bytes
+
+
+
+-- LOOPS
+
+
+foldr : (Word8 -> a -> a) -> a -> ByteString -> a
+foldr func start (ByteString b) =
+    foldrHelp func start b.bytes b.start (b.start + b.size - 1)
+
+
+foldrHelp : (Word8 -> a -> a) -> a -> Vector Word8 -> Int -> Int -> a
+foldrHelp func acc bytes first i =
+    if i < first then
+        acc
+
+    else
+        foldrHelp func (func (byteAt i bytes) acc) bytes first (i - 1)
+
+
+countChar : Char -> ByteString -> Int
+countChar wanted bytes =
+    foldr
+        (\byte n ->
+            if char byte == wanted then
+                n + 1
+
+            else
+                n
+        )
+        0
+        bytes
+
+
+filterChar : (Char -> Bool) -> ByteString -> ByteString
+filterChar isGood bytes =
+    fromVector (Vector.filter (\byte -> isGood (char byte)) (toVector bytes))
+
+
+mapChar : (Char -> Char) -> ByteString -> ByteString
+mapChar func bytes =
+    fromVector (Vector.map (\byte -> Word8.fromInt (Char.toCode (func (char byte)))) (toVector bytes))
+
+
+
+-- SEARCH
+
+
+isInfixOf : ByteString -> ByteString -> Bool
+isInfixOf needle bytes =
+    find needle bytes >= 0
+
+
+isPrefixOf : ByteString -> ByteString -> Bool
+isPrefixOf prefix bytes =
+    length prefix <= length bytes && equal prefix (take (length prefix) bytes)
+
+
+isSuffixOf : ByteString -> ByteString -> Bool
+isSuffixOf suffix bytes =
+    length suffix <= length bytes && equal suffix (drop (length bytes - length suffix) bytes)
+
+
+
+-- LINES
+
+
+{-| Only `\n` ends a line, and a text that ends with one has no empty last line.
+-}
+lines : ByteString -> List ByteString
+lines bytes =
+    linesHelp bytes []
+
+
+linesHelp : ByteString -> List ByteString -> List ByteString
+linesHelp ((ByteString b) as bytes) done =
+    if b.size == 0 then
+        List.reverse done
+
+    else
+        let
+            i =
+                bytesIndex b.bytes b.start b.size 10
+        in
+        if i < 0 then
+            List.reverse (bytes :: done)
+
+        else
+            linesHelp (drop (i + 1) bytes) (take i bytes :: done)
+
+
+unlines : List ByteString -> ByteString
+unlines list =
+    concat (List.concatMap (\line -> [ line, newline ]) list)
+
+
+newline : ByteString
+newline =
+    fromLatin1 "\n"

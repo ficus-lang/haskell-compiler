@@ -1,0 +1,15 @@
+module Builder.File exposing (Writer, writeBuilder)
+
+-- Types only, until the kernel of T5-K2 is there: what Compiler.Json.Encode needs of it.
+
+import Kernel.Builder
+import T5.IO
+
+
+type Writer t
+    = Writer
+
+
+writeBuilder : Writer t -> String -> Kernel.Builder.Builder -> T5.IO.IO ()
+writeBuilder _ _ _ =
+    Debug.todo "Builder.File.writeBuilder"

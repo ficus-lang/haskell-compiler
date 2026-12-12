@@ -1,0 +1,22 @@
+module Compiler.Bytes.Keywords exposing (isKeyword)
+
+-- src/utils/Bytes/Keywords.hs (kernel, by hand): whether a name in a buffer is a keyword. The list is also
+-- Parse.Variable.keywordSet.
+
+import Compiler.Bytes.Cursor exposing (Pos(..))
+import Kernel.ByteString
+import Set exposing (Set)
+
+
+isKeyword : Pos -> Pos -> Bool
+isKeyword (Pos pos) (Pos end) =
+    let
+        size =
+            end.at - pos.at
+    in
+    2 <= size && size <= 8 && Set.member (Kernel.ByteString.textSlice pos.at end.at pos.bytes) keywords
+
+
+keywords : Set String
+keywords =
+    Set.fromList [ "as", "if", "in", "of", "let", "case", "else", "port", "then", "type", "where", "import", "module", "exposing" ]

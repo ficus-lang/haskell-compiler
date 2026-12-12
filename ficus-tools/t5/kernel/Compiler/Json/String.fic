@@ -1,0 +1,191 @@
+module Compiler.Json.String exposing
+    ( String
+    , isEmpty
+    , fromAddr
+    , fromStringUnsafe
+    , fromChars
+    , fromSnippet
+    , fromComment
+    , toChars
+    , toBuilder
+    )
+
+-- compiler/src/Json/String.hs (kernel, by hand from the translation of t5: the text is written to a mutable array in Haskell)
+
+import Compiler.Bytes.Cursor as P
+import Compiler.Data.Utf8 as Utf8
+import Compiler.Parse.Primitives as P
+import Compiler.String as S
+import Kernel.Builder
+import Kernel.ByteString
+import T5.Crash
+import T5.IO
+import Word8
+
+
+
+-- JSON STRINGS
+
+
+-- INVARIANT: any Json.String is appropriately escaped already
+-- PERF: is this the right representation for Json.String? Maybe ByteString instead?
+--
+type alias String =
+    Utf8.Utf8 JSON_STRING
+
+
+type JSON_STRING
+    = JSON_STRING Never
+
+
+isEmpty : String -> Bool
+isEmpty =
+    Utf8.isEmpty
+
+
+
+-- FROM
+
+
+fromAddr : P.Pos -> P.Pos -> T5.IO.IO String
+fromAddr =
+    Utf8.fromAddr
+
+
+fromChars : String.String -> String
+fromChars =
+    Utf8.fromChars
+
+
+fromSnippet : P.Snippet -> T5.IO.IO String
+fromSnippet =
+    Utf8.fromSnippet
+
+
+fromStringUnsafe : S.String -> String
+fromStringUnsafe =
+    Utf8.fromString
+
+
+
+-- TO
+
+
+toChars : String -> String.String
+toChars =
+    Utf8.toChars
+
+
+toBuilder : String -> Kernel.Builder.Builder
+toBuilder =
+    Utf8.toBuilder
+
+
+
+-- FROM COMMENT
+
+
+fromComment : P.Snippet -> String
+fromComment r =
+    Utf8.Utf8
+        (Kernel.ByteString.toString
+            (Kernel.Builder.toByteString
+                (Kernel.Builder.concat (List.map chunkToBuilder (chompChunks r.s_pos_ r.s_end_ r.s_pos_ [])))
+            )
+        )
+
+
+chompChunks : P.Pos -> P.Pos -> P.Pos -> List Chunk -> List Chunk
+chompChunks pos end start revChunks =
+    if P.notLtAddr pos end then
+        List.reverse (addSlice start end revChunks)
+
+    else
+        let
+            subject =
+                P.byteAt pos 0
+        in
+        case Word8.toInt subject of
+            10 ->
+                chompEscape 110 pos end start revChunks
+
+            34 ->
+                chompEscape 34 pos end start revChunks
+
+            92 ->
+                chompEscape 92 pos end start revChunks
+
+            13 ->
+                let
+                    newPos =
+                        P.plus pos 1
+                in
+                chompChunks newPos end newPos (addSlice start pos revChunks)
+
+            _ ->
+                let
+                    width =
+                        getCharWidth subject
+
+                    newPos =
+                        P.plus pos width
+                in
+                chompChunks newPos end start revChunks
+
+
+chompEscape : Word8.Word8 -> P.Pos -> P.Pos -> P.Pos -> List Chunk -> List Chunk
+chompEscape escape pos end start revChunks =
+    let
+        pos1 =
+            P.plus pos 1
+    in
+    chompChunks pos1 end pos1 (Escape escape :: addSlice start pos revChunks)
+
+
+addSlice : P.Pos -> P.Pos -> List Chunk -> List Chunk
+addSlice start end revChunks =
+    if P.eqAddr start end then
+        revChunks
+
+    else
+        Slice start (P.minus end start) :: revChunks
+
+
+getCharWidth : Word8.Word8 -> Int
+getCharWidth word =
+    if word < 128 then
+        1
+
+    else if word < 192 then
+        T5.Crash.crash "Json.String.getCharWidth" 143 "Need UTF-8 encoded input. Ran into unrecognized bits."
+
+    else if word < 224 then
+        2
+
+    else if word < 240 then
+        3
+
+    else if word < 248 then
+        4
+
+    else
+        T5.Crash.crash "Json.String.getCharWidth" 147 "Need UTF-8 encoded input. Ran into unrecognized bits."
+
+
+
+-- FROM CHUNKS
+
+
+type Chunk
+    = Slice P.Pos Int
+    | Escape Word8.Word8
+
+
+chunkToBuilder : Chunk -> Kernel.Builder.Builder
+chunkToBuilder chunk =
+    case chunk of
+        Slice (P.Pos pos) len ->
+            Kernel.Builder.byteString (Kernel.ByteString.slice pos.at (pos.at + len) pos.bytes)
+
+        Escape word ->
+            Kernel.Builder.append (Kernel.Builder.word8 0x5C) (Kernel.Builder.word8 word)

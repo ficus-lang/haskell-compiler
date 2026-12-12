@@ -1,0 +1,468 @@
+module Compiler.Bytes.Decode exposing
+    ( Decoder, expecting
+    , u8, u16, u32, u64, i8, i16, i32, i64, int, bool, char, chars64, maybe
+    , list8, list16, list32, dict8, dict16, dict32, set8, set16, set32
+    , string8, string16, string32, byteString64
+    , map, ok, andMap, chain, map1, map2, map3, map4, map5, map6, map7
+    , fromByteString, fromFile, fromFileBytes
+    )
+
+-- src/utils/Bytes/Decode.hs (kernel, by hand). Haskell reads a file in pieces of 32 KB, and a decoder that runs out of bytes
+-- waits for more; here the whole file is in memory, so a decoder is a function of the buffer and an index, and needs no IO.
+-- Left out as in Compiler.Bytes.Encode.
+
+import Bitwise64
+import Compiler.String
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Kernel.ByteString exposing (ByteString)
+import Kernel.IO
+import T5.IO
+import T5.Map exposing (Map)
+import T5.Set exposing (Set)
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+type Decoder a
+    = Decoder (Vector Word8 -> Int -> Step a)
+
+
+type Step a
+    = Done Int a
+    | Short
+    | Expecting String
+
+
+expecting : String -> Decoder a
+expecting message =
+    Decoder (\_ _ -> Expecting message)
+
+
+
+-- NUMBERS
+
+
+{-| A number of `width` bytes from the index on; only called when they are there.
+-}
+number : Vector Word8 -> Int -> Int -> Int
+number bytes i width =
+    if width == 0 then
+        0
+
+    else
+        Maybe.withDefault 0 (Vector.get i bytes |> Maybe.map Word8.toInt) + 256 * number bytes (i + 1) (width - 1)
+
+
+fixed : Int -> (Int -> a) -> Decoder a
+fixed width func =
+    Decoder
+        (\bytes i ->
+            if i + width <= Vector.length bytes then
+                Done (i + width) (func (number bytes i width))
+
+            else
+                Short
+        )
+
+
+u8 : Decoder Word8
+u8 =
+    fixed 1 Word8.fromInt
+
+
+u16 : Decoder Word16
+u16 =
+    fixed 2 Word16.fromInt
+
+
+u32 : Decoder Word32
+u32 =
+    fixed 4 Word32.fromInt
+
+
+u64 : Decoder Word64
+u64 =
+    fixed 8 Word64.fromInt
+
+
+i8 : Decoder Int8
+i8 =
+    fixed 1 Int8.fromInt
+
+
+i16 : Decoder Int16
+i16 =
+    fixed 2 Int16.fromInt
+
+
+i32 : Decoder Int32
+i32 =
+    fixed 4 Int32.fromInt
+
+
+i64 : Decoder Int
+i64 =
+    int
+
+
+{-| The top byte wraps around, so a negative number comes back.
+-}
+int : Decoder Int
+int =
+    fixed 8 identity
+
+
+bool : Decoder Bool
+bool =
+    chain u8 <| \tag ->
+    if tag == 0 then
+        ok False
+
+    else if tag == 1 then
+        ok True
+
+    else
+        expecting "Bool"
+
+
+
+-- CHARS
+
+
+char : Decoder Char
+char =
+    Decoder charStep
+
+
+{-| The width comes from the first byte. Nothing is checked but the size of the result: the bits are those of Haskell's `xor`.
+-}
+charStep : Vector Word8 -> Int -> Step Char
+charStep bytes i =
+    case Vector.get i bytes of
+        Nothing ->
+            Short
+
+        Just first ->
+            let
+                n =
+                    Word8.toInt first
+            in
+            if n < 0x80 then
+                Done (i + 1) (Char.fromCode n)
+
+            else if n < 0xE0 then
+                charHelp bytes (i + 1) (i + 2) (Bitwise64.xor 0xC0 n)
+
+            else if n < 0xF0 then
+                charHelp bytes (i + 1) (i + 3) (Bitwise64.xor 0xE0 n)
+
+            else
+                charHelp bytes (i + 1) (i + 4) (Bitwise64.xor 0xF0 n)
+
+
+charHelp : Vector Word8 -> Int -> Int -> Int -> Step Char
+charHelp bytes i end code =
+    if i == end then
+        if code > 0x0010FFFF then
+            Expecting "Char"
+
+        else
+            Done i (Char.fromCode code)
+
+    else
+        case Vector.get i bytes of
+            Nothing ->
+                Short
+
+            Just byte ->
+                charHelp bytes (i + 1) end (Bitwise64.or (64 * code) (Bitwise64.xor 0x80 (Word8.toInt byte)))
+
+
+chars64 : Decoder String
+chars64 =
+    chain int <| \length ->
+    map String.fromList (list length char)
+
+
+maybe : Decoder a -> Decoder (Maybe a)
+maybe decoder =
+    chain u8 <| \tag ->
+    if tag == 0 then
+        ok Nothing
+
+    else
+        map Just decoder
+
+
+
+-- LIST
+
+
+list8 : Decoder a -> Decoder (List a)
+list8 decoder =
+    chain u8 (\n -> list (Word8.toInt n) decoder)
+
+
+list16 : Decoder a -> Decoder (List a)
+list16 decoder =
+    chain u16 (\n -> list (Word16.toInt n) decoder)
+
+
+list32 : Decoder a -> Decoder (List a)
+list32 decoder =
+    chain u32 (\n -> list (Word32.toInt n) decoder)
+
+
+list : Int -> Decoder a -> Decoder (List a)
+list n decoder =
+    map List.reverse (reversed n decoder)
+
+
+{-| The values, the last one first: a loop, so the length costs no stack.
+-}
+reversed : Int -> Decoder a -> Decoder (List a)
+reversed n (Decoder step) =
+    Decoder (\bytes i -> reversedHelp n step bytes i [])
+
+
+reversedHelp : Int -> (Vector Word8 -> Int -> Step a) -> Vector Word8 -> Int -> List a -> Step (List a)
+reversedHelp n step bytes i done =
+    if n <= 0 then
+        Done i done
+
+    else
+        case step bytes i of
+            Done next a ->
+                reversedHelp (n - 1) step bytes next (a :: done)
+
+            Short ->
+                Short
+
+            Expecting message ->
+                Expecting message
+
+
+
+-- DICT AND SET
+
+
+dict8 : Decoder comparable -> Decoder v -> Decoder (Map comparable v)
+dict8 key value =
+    chain u8 (\n -> dict (Word8.toInt n) key value)
+
+
+dict16 : Decoder comparable -> Decoder v -> Decoder (Map comparable v)
+dict16 key value =
+    chain u16 (\n -> dict (Word16.toInt n) key value)
+
+
+dict32 : Decoder comparable -> Decoder v -> Decoder (Map comparable v)
+dict32 key value =
+    chain u32 (\n -> dict (Word32.toInt n) key value)
+
+
+dict : Int -> Decoder comparable -> Decoder v -> Decoder (Map comparable v)
+dict n key value =
+    map T5.Map.fromDistinctDescList (reversed n (map2 Tuple.pair key value))
+
+
+set8 : Decoder comparable -> Decoder (Set comparable)
+set8 decoder =
+    chain u8 (\n -> set (Word8.toInt n) decoder)
+
+
+set16 : Decoder comparable -> Decoder (Set comparable)
+set16 decoder =
+    chain u16 (\n -> set (Word16.toInt n) decoder)
+
+
+set32 : Decoder comparable -> Decoder (Set comparable)
+set32 decoder =
+    chain u32 (\n -> set (Word32.toInt n) decoder)
+
+
+set : Int -> Decoder comparable -> Decoder (Set comparable)
+set n decoder =
+    map T5.Set.fromDistinctDescList (reversed n decoder)
+
+
+
+-- STRING
+
+
+string8 : Decoder Compiler.String.String
+string8 =
+    chain u8 (\n -> string (Word8.toInt n))
+
+
+string16 : Decoder Compiler.String.String
+string16 =
+    chain u16 (\n -> string (Word16.toInt n))
+
+
+string32 : Decoder Compiler.String.String
+string32 =
+    chain u32 (\n -> string (Word32.toInt n))
+
+
+string : Int -> Decoder Compiler.String.String
+string length =
+    piece length (\start end bytes -> Compiler.String.fromChars (Kernel.ByteString.textSlice start end bytes))
+
+
+{-| Copied, so that the value does not keep the whole file.
+-}
+byteString64 : Decoder ByteString
+byteString64 =
+    chain int <| \length ->
+    piece length (\start end bytes -> Kernel.ByteString.fromVector (Vector.slice start end bytes))
+
+
+piece : Int -> (Int -> Int -> Vector Word8 -> a) -> Decoder a
+piece length func =
+    Decoder
+        (\bytes i ->
+            if 0 <= length && length <= Vector.length bytes - i then
+                Done (i + length) (func i (i + length) bytes)
+
+            else
+                Short
+        )
+
+
+
+-- MONAD
+
+
+map : (a -> b) -> Decoder a -> Decoder b
+map func (Decoder step) =
+    Decoder
+        (\bytes i ->
+            case step bytes i of
+                Done next a ->
+                    Done next (func a)
+
+                Short ->
+                    Short
+
+                Expecting message ->
+                    Expecting message
+        )
+
+
+ok : a -> Decoder a
+ok a =
+    Decoder (\_ i -> Done i a)
+
+
+andMap : Decoder a -> Decoder (a -> b) -> Decoder b
+andMap value func =
+    chain func (\f -> map f value)
+
+
+chain : Decoder a -> (a -> Decoder b) -> Decoder b
+chain (Decoder step) next =
+    Decoder
+        (\bytes i ->
+            case step bytes i of
+                Done j a ->
+                    case next a of
+                        Decoder stepB ->
+                            stepB bytes j
+
+                Short ->
+                    Short
+
+                Expecting message ->
+                    Expecting message
+        )
+
+
+map1 : (a -> v) -> Decoder a -> Decoder v
+map1 =
+    map
+
+
+map2 : (a -> b -> v) -> Decoder a -> Decoder b -> Decoder v
+map2 func a b =
+    chain a <| \x ->
+    map (func x) b
+
+
+map3 : (a -> b -> c -> v) -> Decoder a -> Decoder b -> Decoder c -> Decoder v
+map3 func a b c =
+    chain a <| \x ->
+    map2 (func x) b c
+
+
+map4 : (a -> b -> c -> d -> v) -> Decoder a -> Decoder b -> Decoder c -> Decoder d -> Decoder v
+map4 func a b c d =
+    chain a <| \x ->
+    map3 (func x) b c d
+
+
+map5 : (a -> b -> c -> d -> e -> v) -> Decoder a -> Decoder b -> Decoder c -> Decoder d -> Decoder e -> Decoder v
+map5 func a b c d e =
+    chain a <| \x ->
+    map4 (func x) b c d e
+
+
+map6 : (a -> b -> c -> d -> e -> f -> v) -> Decoder a -> Decoder b -> Decoder c -> Decoder d -> Decoder e -> Decoder f -> Decoder v
+map6 func a b c d e f =
+    chain a <| \x ->
+    map5 (func x) b c d e f
+
+
+map7 : (a -> b -> c -> d -> e -> f -> g -> v) -> Decoder a -> Decoder b -> Decoder c -> Decoder d -> Decoder e -> Decoder f -> Decoder g -> Decoder v
+map7 func a b c d e f g =
+    chain a <| \x ->
+    map6 (func x) b c d e f g
+
+
+
+-- RUNNING
+
+
+fromByteString : Decoder a -> ByteString -> T5.IO.IO (Result String a)
+fromByteString decoder bytes =
+    T5.IO.ok (run "fewer bytes" decoder bytes)
+
+
+{-| A file that ends too early needs "more bytes"; bytes left over are "fewer bytes", as in `fromByteString`.
+-}
+fromFile : Decoder a -> String -> T5.IO.IO (Result String a)
+fromFile decoder path =
+    T5.IO.map (fromFileBytes decoder) (Kernel.IO.readBytes path)
+
+
+{-| What `fromFile` does with the bytes of the file.
+-}
+fromFileBytes : Decoder a -> ByteString -> Result String a
+fromFileBytes decoder bytes =
+    run "more bytes" decoder bytes
+
+
+run : String -> Decoder a -> ByteString -> Result String a
+run short (Decoder step) input =
+    let
+        bytes =
+            Kernel.ByteString.toVector input
+    in
+    case step bytes 0 of
+        Done end a ->
+            if end == Vector.length bytes then
+                Ok a
+
+            else
+                Err "fewer bytes"
+
+        Short ->
+            Err short
+
+        Expecting message ->
+            Err message
