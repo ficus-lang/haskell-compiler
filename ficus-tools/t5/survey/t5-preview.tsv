@@ -1,80 +1,62 @@
 kind	rule	construct	count
-Unmapped	A2	MagicHash: addresses, arrays and State#	595
-Unmapped	-	library IORef, MVar, ST, unsafePerformIO	186
+Unmapped	-	library IORef, MVar, ST, unsafePerformIO	160
 Unmapped	R13	splice of embedFiles	113
 Unmapped	-	library HTTP	75
-Unmapped	-	library template-haskell	55
-Unmapped	A2	coerce	47
+Unmapped	-	library template-haskell	42
 Unmapped	-	library snap (reactor)	41
-Unmapped	-	library bytestring	38
-Unmapped	R22	ok in StateT over M	30
+Unmapped	-	library bytestring	32
 Unmapped	R18	GADT constructor	19
 Unmapped	-	library Language.GLSL.Syntax	18
-Unmapped	-	Template Haskell quote	17
 Unmapped	-	library Data.Graph	17
 Unmapped	-	library ansi-wl-pprint (Doc)	16
 Unmapped	-	library GHC.Internal.Arr	15
 Unmapped	-	library GHC.Internal.Text.Read	15
 Unmapped	R12	pattern (Data.Map, Set or List)	15
+Unmapped	-	Template Haskell quote	14
 Unmapped	-	library zip	13
-Unmapped	R22	do block in StateT over M	13
-Unmapped	-	library Ptr, ForeignPtr, Addr#	12
 Unmapped	R3	update of an unknown record	11
 Unmapped	-	library Control.Concurrent.Chan	10
-Unmapped	R17	hand written Eq instance	10
+Unmapped	-	library GHC.Internal.Base	9
 Unmapped	-	library GHC.Internal.Conc.Sync	9
 Unmapped	-	library Data.Digest.Pure.SHA	8
 Unmapped	-	library binary	8
 Unmapped	R13	splice of embedFilesMt	8
 Unmapped	R17	Bool in the key of a Map or Set	8
-Unmapped	R22	lift in StateT over M	8
-Unmapped	R22	map in StateT over M	8
 Unmapped	-	library Control.Monad.IO.Class	7
-Unmapped	R14	literal at Float	7
-Unmapped	R24	do block in ST	7
 Unmapped	-	library Data.Sequence.Internal	6
 Unmapped	R10	do block in functor or monad InputT	6
 Unmapped	R10	do block in functor or monad Snap	6
 Unmapped	R10	ok in functor or monad InputT	6
 Unmapped	R12	fail (Data.Map, Set or List)	6
-Unmapped	R22	traverse in StateT over M	6
-Unmapped	R22	type StateT over M	6
 Unmapped	R13	do block in Q (Template Haskell)	5
 Unmapped	R13	ok in Q (Template Haskell)	5
-Unmapped	R22	andMap in StateT over M	5
+Unmapped	R14	literal at Float	5
 Unmapped	R23	hClose	5
 Unmapped	R23	type Completion	5
 Unmapped	-	library Data.HashMap.Internal	4
-Unmapped	-	library Data.Scientific	4
-Unmapped	-	library GHC.Internal.Base	4
 Unmapped	-	library GHC.Internal.Data.Functor.Identity	4
-Unmapped	FFI	foreign declaration	4
 Unmapped	R13	splice of Literals.file	4
-Unmapped	R18	gets in StateT over a monad variable	4
 Unmapped	R18	partially applied type	4
 Unmapped	R20	infinite range	4
 Unmapped	R23	CreatePipe	4
 Unmapped	R23	withFile	4
 Unmapped	-	library GHC.Internal.Data.String	3
 Unmapped	-	library Text.Parsec.Error	3
+Unmapped	FFI	foreign declaration	3
 Unmapped	R13	forEach in Q (Template Haskell)	3
-Unmapped	R14	literal at CInt	3
 Unmapped	R17	comparison of Bool	3
-Unmapped	R18	rank 2 type	3
-Unmapped	R18	type StateT over a monad variable	3
 Unmapped	R23	UseHandle	3
 Unmapped	R23	WriteMode	3
 Unmapped	R23	handle at _ IO IO	3
 Unmapped	R23	throw	3
 Unmapped	R23	type InputT	3
-Unmapped	R25	instance Context	3
 Unmapped	R3	selector of a record with several constructors	3
 Unmapped	-	library Data.HashMap.Internal.Strict	2
-Unmapped	-	library Data.Text.Lazy.Builder.RealFloat	2
 Unmapped	-	library Data.Tree	2
 Unmapped	-	library GHC.Internal.Control.Monad	2
 Unmapped	-	library GHC.Internal.Foreign.C.Error	2
 Unmapped	-	library GHC.Internal.Foreign.C.String.Encoding	2
+Unmapped	-	library Ptr, ForeignPtr, Addr#	2
 Unmapped	-	library Text.Parsec.Pos	2
 Unmapped	R10	andMap in functor or monad Identity	2
 Unmapped	R10	chain in functor or monad Identity	2
@@ -85,22 +67,18 @@ Unmapped	R12	Bin (Data.Map, Set or List)	2
 Unmapped	R13	splice of fixed	2
 Unmapped	R14	shiftR at Integer	2
 Unmapped	R15	generalCategory	2
-Unmapped	R18	do block in StateT over a monad variable	2
-Unmapped	R18	modify in StateT over a monad variable	2
-Unmapped	R18	monad variable m	2
-Unmapped	R18	ok in StateT over a monad variable	2
 Unmapped	R23	ReadMode	2
 Unmapped	R23	fromException at SomeException Maybe	2
 Unmapped	R23	getFileSystemEncoding	2
 Unmapped	R23	hDuplicateTo	2
 Unmapped	R23	handleInterrupt	2
 Unmapped	R23	openBinaryTempFile	2
+Unmapped	R25	instance Context	2
 Unmapped	R3	record construction of a library type	2
 Unmapped	-	library Data.Functor.Classes	1
 Unmapped	-	library GHC.Internal.Data.Version	1
 Unmapped	-	library GHC.Internal.Foreign.Marshal.Array	1
 Unmapped	-	library GHC.Internal.Foreign.Marshal.Utils	1
-Unmapped	-	library GHC.Internal.Foreign.Storable	1
 Unmapped	-	library Language.GLSL.Parser	1
 Unmapped	-	library Paths_elm	1
 Unmapped	-	library Text.EditDistance	1
@@ -112,20 +90,15 @@ Unmapped	R12	append (Data.Map, Set or List)	1
 Unmapped	R12	balanceL (Data.Map, Set or List)	1
 Unmapped	R12	concat (Data.Map, Set or List)	1
 Unmapped	R12	genericIndex (Data.Map, Set or List)	1
-Unmapped	R12	indexedTraverse# (Data.Map, Set or List)	1
-Unmapped	R12	indexedTraverseWithKey# (Data.Map, Set or List)	1
 Unmapped	R13	foldM in Q (Template Haskell)	1
 Unmapped	R13	map in Q (Template Haskell)	1
 Unmapped	R13	splice of TH.buildReactorFrontEnd	1
 Unmapped	R14	.|. at Integer	1
-Unmapped	R14	arithmetic at other types than Int	1
-Unmapped	R14	ceiling	1
 Unmapped	R14	complement at Integer	1
 Unmapped	R14	floor	1
-Unmapped	R14	fromIntegral: Int to Float	1
+Unmapped	R14	literal at CInt	1
 Unmapped	R14	literal at CMode	1
 Unmapped	R14	literal at POSIXTime	1
-Unmapped	R14	logBase at Float Float Float	1
 Unmapped	R14	maxBound at Sized	1
 Unmapped	R14	minBound at Sized	1
 Unmapped	R14	shiftL at Integer	1
@@ -139,6 +112,7 @@ Unmapped	R17	deriving Enum	1
 Unmapped	R18	constraint MonadSnap	1
 Unmapped	R18	do block in the monad variable m	1
 Unmapped	R18	monad variable f	1
+Unmapped	R18	monad variable m	1
 Unmapped	R20	iterate	1
 Unmapped	R20	range at Sized	1
 Unmapped	R20	recursive value go	1
@@ -146,14 +120,11 @@ Unmapped	R20	recursive value locals'	1
 Unmapped	R20	recursive value rs	1
 Unmapped	R22	do block in StateT over IO	1
 Unmapped	R22	evalStateT in StateT over IO	1
-Unmapped	R22	evalStateT in StateT over M	1
 Unmapped	R22	get in StateT over IO	1
 Unmapped	R22	ok in StateT over IO	1
 Unmapped	R22	put in StateT over IO	1
-Unmapped	R22	runStateT in StateT over M	1
 Unmapped	R22	type StateT over IO	1
 Unmapped	R23	Completion	1
-Unmapped	R23	IO	1
 Unmapped	R23	NoStream	1
 Unmapped	R23	arithmetic at other types than Int	1
 Unmapped	R23	completeWord	1
@@ -197,7 +168,6 @@ Unmapped	R23	pattern Vivid	1
 Unmapped	R23	pattern White	1
 Unmapped	R23	pattern Yellow	1
 Unmapped	R23	runInputT	1
-Unmapped	R23	stToIO	1
 Unmapped	R23	timeout	1
 Unmapped	R23	type CMode	1
 Unmapped	R23	type Color	1
@@ -209,20 +179,13 @@ Unmapped	R23	type Settings	1
 Unmapped	R23	type Underlining	1
 Unmapped	R23	withArgs	1
 Unmapped	R23	withInterrupt	1
-Unmapped	R24	ok in ST	1
 Unmapped	R25	instance Eq1	1
-Unmapped	R25	instance IsString	1
 Unmapped	R5	refutable pattern in a lambda	1
 Unmapped	R7	refutable pattern binding	1
 Unmapped	R9	do block of an unknown monad	1
-Pending	R13	quasiquote [b|	10
-Pending	R13	quasiquote [table|	2
-Pending	R13	quasiquote [builder|	1
-Pending	R13	quasiquote [fsm|	1
-Note	R26	expression signature dropped	162
+Note	R26	expression signature dropped	169
 Note	R16	deriving Show dropped	41
-Note	R15	recursion over String.uncons, which copies the rest (quadratic): go	14
-Note	R15	recursion over String.uncons, which copies the rest (quadratic): breakOn	2
+Note	R15	recursion over String.uncons, which copies the rest (quadratic): go	5
 Note	R15	recursion over String.uncons, which copies the rest (quadratic): escape	2
 Note	R25	*> of the instance dropped: its uses are written with chain or andMap	2
 Note	R15	recursion over String.uncons, which copies the rest (quadratic): balanced	1

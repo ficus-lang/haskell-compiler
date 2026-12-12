@@ -344,3 +344,59 @@ imports every module with `--output=main.c`, so the 26 functions are checked wit
 - **`Bool` as a key (8) or compared (3)** was left out: it is not small, the key types of the maps would change in every signature. Simplest in Haskell: a type with two
   constructors and a derived `Ord` (`ManagerTable`, `Spec/Main`, `Spec/Phases`, `Spec/Resolve`; compared in `Facts`, `Modules`, `FicusTest/Find`).
 - **`Type.Type`** has 91 places left, most from `StateT` over the store's monad. In Haskell a plain state of the store's monad would remove them.
+
+# T5-K1: the text and byte kernels, and the first pilots that run, 12 Dec 2026
+
+Branch `feat/t5-k1` from `073142bd` with T5-A2 (`f3ac32bb`) merged. No change of the language and none of the Haskell sources was needed.
+
+`ficus-tools/t5/kernel/`: 22 modules by hand and `t5_text.c` (FFI: compare, slices, search, formatting), 3,400 lines without the empty ones.
+`AST.Prim.*`, `Data.Utf8`, `String`, `Bytes`, `Bytes.Cursor`, `Chomp`, `Keywords`, `Encode`, `Decode`, `Literals`, `Parse.Primitives`,
+`Elm.String`, `Json.String`, `Kernel.ByteString`, `Builder`, `Keyword`, `Scientific`, and `T5.StateM` (`StateT` over the store's monad).
+
+## Checks
+
+`ficus-tests/t5/kernels.py`, part of the gate step `t5`. The cases (`ficus-tests/t5/kernels/*.hs`) are written once, in Haskell; t5 translates them
+and all modules they use, and both programs must print the same lines. So the translation of each kernel call is tested as well.
+
+- 247 lines, all equal. Kernels: empty, ASCII, 2 to 4 byte characters, invalid UTF-8, texts of 42 KB; `Chomp` over every character.
+- **P-pure:** `Optimize.DecisionTree` on 5,000 random sets of patterns, its encoder and decoder, `Data.Bag`, `Index`, `NonEmptyList`, `OneOrMore`.
+- **P-uf:** 6,000 random sessions and one large type through `Type.Instantiate`, `Unify`, `Occurs`, `UnionFind` and the readout of `Type.Type`.
+- Nothing of the translated text was corrected by hand: each difference became a rule or a fix in a kernel.
+
+`kernels.py --bench` (not a gate), at the larger size; Haskell `-O1`, Ficus through `gcc -O2`; the start of the program is taken off. Machine not idle.
+
+| Case | Size | Haskell s | Ficus s | Ficus / Haskell |
+|---|---|---|---|---|
+| names in a `Map` | 400,000 | 1.34 | 0.88 | 0.65 |
+| `String` | 800,000 | 0.92 | 0.40 | 0.44 |
+| `Builder` | 1,600,000 | 0.38 | 1.17 | 3.1 |
+| `Bytes.Encode`, `Decode` | 400,000 | 0.62 | 0.54 | 0.88 |
+| `Parse.Primitives` | 160,000 | 4.64 | 2.54 | 0.55 |
+| `DecisionTree` | 20,000 | 0.83 | 1.41 | 1.7 |
+| unify, one large type | 4,000 | 5.39 | 0.58 | 0.11 |
+| unify, many small sessions | 40,000 | 0.71 | 3.52 | 4.9 |
+| `ByteString` | 1,600,000 | 0.31 | 0.28 | 0.90 |
+| `Elm.String` | 800,000 | 2.09 | 0.72 | 0.35 |
+
+Four times the size takes four to eight times as long in Ficus: no quadratic loop. In the small unify sessions 42% of the time is `fic_free_slow` of the runtime.
+
+## Rules
+
+- Quasi quotes of `Literals`, `Keyword` and the name types; string literals at the name types, as values (`ascii`) and as patterns (through the constructors).
+- `coerce` through newtypes; `==` of `ByteString` by `Kernel.ByteString.equal`; `StateT` over the store's monad by `T5.StateM`.
+- **A fallback of `oneOfWithFallback` that has work to do** becomes a function (`oneOfElse`). In the loop `[... items (x : done)] (reverse done)` Haskell computes the
+  reverse once; Ficus made it at every item and the continuations kept it: 1.5 GB for 8,000 definitions. `chompCaseEnd` and `chompLetDefs` have this form.
+  The same can be in any project function with an argument that it uses in one branch only; only a larger size shows it.
+
+PENDING 14 -> 0, UNMAPPED 955 in all; 4,876 of 5,261 declarations are fully mapped and 3,865 compile with the real kernels.
+
+## Differences that stay
+
+- A `String` of the compiler holds valid UTF-8 only: invalid bytes are repaired where Haskell keeps them. The parser checks a file before it makes a name, so this should not be reachable (not proved).
+- `toString` of `utf8-string` gives U+FFFD for U+FFFE and U+FFFF; `Kernel.ByteString.toString` does the same, `toText` does not.
+- Top level values are computed at the start of a Ficus program (0.8 s for the texts of the cases). A large table in the compiler costs its time in each run.
+
+## At the merge with T5-K2
+
+Its `Kernel.IO`, `Kernel.Doc` and `Builder.File` take the place of those in `check/stubs` (types only). The stubs of `Kernel.Builder`, `ByteString`, `Keyword` and
+`Compiler.Bytes.*`, and `check/assumed/string_names.py`, have no use in `--all` any more.
