@@ -143,7 +143,7 @@ def main():
                 text = open(names).read() + open(os.path.join(assumed, "names.tsv")).read()
                 names = os.path.join(w, "names.tsv"); open(names, "w").write(text); more = ["--assume"]
             rc, out = run([t5, "translate", "--hie", a.hie, "--out", wout, "--lib", wlib, "--names", names, "--subset"] + more + ["all", "+RTS", "-M6g"], ROOT)
-            counts = [l for l in out.splitlines() if "names kept" in l or "fully mapped" in l]
+            counts = [l for l in out.splitlines() if "names) kept" in l or "fully mapped" in l]
             d = project(a.work, "all-" + name + "-project", [wout, wlib]); src = os.path.join(d, "src")
             if assume:
                 # Terminal.Main is the program, not a module; `Name` is String for its users (decision 7)

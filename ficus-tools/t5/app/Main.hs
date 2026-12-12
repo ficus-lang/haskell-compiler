@@ -152,11 +152,13 @@ runTranslate table out sub assumed lib wanted proj mods = do
     putStrLn summary
     pure (n Unmapped + n Pending, [summary] ++ map (("  " ++) . showIssue m) (ouIssues o) ++ [ "  LEFT OUT " ++ a ++ ": " ++ b | (a, b) <- ouDropped o ])
   writeFile (out </> "t5-report.txt") (unlines (concatMap snd report))
-  when sub $ putStrLn (show (sum (map (Set.size . ouDefined) outputs)) ++ " names kept in " ++ show (length outputs) ++ " modules")
+  let keptNames p = [ hmName m ++ "\t" ++ show d | (m, (_, es), o) <- zip3 chosen prepared outputs, e <- es, p m e, d : _ <- [Set.toList (allDefined [e])], d `Set.member` ouDefined o ]
+      kept = length . keptNames
+      mapped m e = not (isKernel (hmName m)) && fullyMapped (emTop e)
+  when sub $ writeFile (out </> "t5-kept.tsv") (unlines (keptNames (\_ _ -> True)))
+  when sub $ putStrLn (show (kept (\_ _ -> True)) ++ " declarations (" ++ show (sum (map (Set.size . ouDefined) outputs)) ++ " names) kept in " ++ show (length outputs) ++ " modules")
   -- of the declarations that are there, how many are translated and not only assumed
-  when assumed $ do
-    let real = [ d | ((_, es), o) <- zip prepared outputs, e <- es, fullyMapped (emTop e), d : _ <- [Set.toList (allDefined [e])], d `Set.member` ouDefined o ]
-    putStrLn (show (length real) ++ " fully mapped declarations among them")
+  when assumed $ putStrLn (show (kept mapped) ++ " of " ++ show (length [ () | (m, (_, es)) <- zip chosen prepared, e <- es, mapped m e ]) ++ " fully mapped declarations outside the kernel modules among them")
   when (any ((> 0) . fst) report) (exitWith (ExitFailure 2))
 
 
@@ -164,19 +166,20 @@ runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
 runPreview table out proj mods = do
   createDirectoryIfMissing True out
   let results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- translated (contexts table proj mods) mods ]
-      mapped = length [ () | (m, (_, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
+      mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
       issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
       tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ (general (isRule i, isWhat i), 1 :: Int) | (i, _) <- xs ]))
       perModule k = sortOn (negate . snd) [ (hmName m, length [ () | i <- ouIssues o, isKind i == k ]) | (m, o) <- rest ]
       clean = [ m | (m, o) <- rest, all ((== Note) . isKind) (ouIssues o) ]
+  writeFile (out </> "t5-mapped.tsv") (unlines mapped)
   writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
   writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
     [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))
   writeFile (out </> "t5-preview-modules.tsv") (unlines ("module\tUNMAPPED\tPENDING" :
     [ intercalate "\t" [m, show n, show (fromMaybe 0 (lookup m (perModule Pending)))] | (m, n) <- perModule Unmapped ]))
   putStrLn (show (length rest) ++ " modules (" ++ show (length kernel) ++ " kernel modules left aside), " ++ show (sum (map (ouDecls . snd) rest)) ++ " declarations; "
-    ++ show mapped ++ " declarations fully mapped; " ++ show (length clean) ++ " modules without UNMAPPED or PENDING: " ++ unwords (map hmName clean))
+    ++ show (length mapped) ++ " declarations fully mapped; " ++ show (length clean) ++ " modules without UNMAPPED or PENDING: " ++ unwords (map hmName clean))
   forM_ [Unmapped, Pending] $ \k -> do
     putStrLn (show k ++ ": " ++ show (length (issues k rest)))
     forM_ (take 25 (tally (issues k rest))) $ \((r, w), n) -> putStrLn ("  " ++ pad 7 (show n) ++ pad 5 r ++ w)

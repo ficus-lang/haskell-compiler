@@ -180,7 +180,7 @@ definedTypes = \case
 
 -- | Types and values (with constructors) are separate namespaces.
 data Space = TypeSpace | ValueSpace
-  deriving (Eq, Ord)
+  deriving (Eq, Ord, Show)
 
 type Entity = (Space, String)
 
