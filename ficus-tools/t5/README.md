@@ -22,7 +22,7 @@ database are used. Run everything from the root of the compiler.
    the fully mapped declarations, `t5-unmapped.tsv` says for each gap whether `make` to C needs it (`causes.py BEFORE AFTER`: by cause), and `t5-lazy.tsv` what Haskell computes
    only on some paths, with what R28 (`T5.Delay`) makes of it. `t5-cells.tsv`: top level values that would read a cell at the start of the program (none is right). `later` in `t5-unmapped.tsv`: a kernel
    that refuses for now (GLSL).
-6. `python3 ficus-tools/t5/check/check.py <compiler>` (a compiler that knows the cells of `Kernel.IORef`, so T5-rules4 or later): the pilot modules and the rules fixture against Haskell. It also runs `check/io` (a whole program
+6. `python3 ficus-tools/t5/check/check.py <compiler>` (a compiler that knows the cells of `Kernel.IORef`, so T5-rules5 or later; it knows them only with `FICUS_SELFHOST=1`, which `check/kernels.py` sets. A translated program that you compile yourself needs the variable too): the pilot modules and the rules fixture against Haskell. It also runs `check/io` (a whole program
    in `IO`, with loops of 1,000,000 rounds), `check/file` (the system and the module `File`), `check/doc` (documents) and `check/store` (the type
    checker's store), all with the kernels in `kernel/`. With `--all` (4 minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/assumed` has
    what else the assumed check stands on: `held.py` lists the functions that are

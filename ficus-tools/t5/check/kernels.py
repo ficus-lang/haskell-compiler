@@ -31,6 +31,11 @@ def home(work):
     return h
 
 
+def sources():
+    """the C of the kernels"""
+    return sorted(glob.glob(os.path.join(KERNEL, "*.c")))
+
+
 def project(d, sources):
     """a project in `d` from the directories `sources`, the library and the kernels"""
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
@@ -48,7 +53,7 @@ def make(run, compiler, env, d, main):
     if rc: return rc, out
     # the sections: a small program does not have the runtime functions (fic_ffi_bytes ...) of the C functions that it does not use
     return run(["gcc", "-O1", "-w", "-ffp-contract=off", "-ffunction-sections", "-Wl,--gc-sections", "-I", os.path.join(ROOT, "runtime"), "main.c"]
-               + sorted(glob.glob(os.path.join(KERNEL, "*.c"))) + ["-o", "main", "-lm", "-lpthread"], d)
+               + sources() + ["-o", "main", "-lm", "-lpthread"], d)
 
 
 def packages(run, cwd):

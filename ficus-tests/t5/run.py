@@ -321,6 +321,9 @@ def programs(t5, compiler, work):
     for part in (inio, files, docs):
         try: part.check(say, check.run, t5, compiler, env, w)
         except Exception as e: say(False, "%s: %s: %s" % (part.__name__, type(e).__name__, e))
+    import selfhost
+    try: selfhost.check(say, sys.modules[__name__], kernels, compiler, env, w)
+    except Failed as e: say(False, "selfhost: %s" % e)
     return len(results), results.count(False)
 
 

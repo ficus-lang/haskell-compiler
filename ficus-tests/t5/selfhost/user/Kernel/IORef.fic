@@ -1,0 +1,24 @@
+module Kernel.IORef exposing (IORef(..), make, current, overwrite)
+
+-- A user's module with the names of the self-hosted compiler's cell: without FICUS_SELFHOST=1 it is code like any other.
+
+import Lazy exposing (Lazy)
+
+
+type IORef a
+    = FicCell (Lazy a)
+
+
+make : a -> IORef a
+make value =
+    FicCell (Lazy.makeLazy (\_ -> value))
+
+
+current : Lazy a -> a
+current cell =
+    Lazy.lazyValue cell
+
+
+overwrite : Lazy a -> a -> Bool
+overwrite _ _ =
+    False

@@ -636,3 +636,30 @@ The 45 places of the global cells need no change any more.
 which does not have T5-A2. From now on they need a compiler of this branch, for the cells.
 
 **Not done**: the merge of `integ/dec12b` and `src/sequential` in place of `src/threaded`, because `feat/t5-a5` (`cff2fdfd`) does not contain `integ/dec12b` yet.
+
+
+# T5-rules5
+
+Branch `feat/t5-rules3`, on T5-rules4 (`ff6f7104`).
+
+## 1. The cell is closed
+
+`Ficus.Mono.Cell` knows `Kernel.IORef` only when `FICUS_SELFHOST=1` is in the environment (any other value is off). `ficus-tools/t5/check/kernels.py` sets it, and every check that compiles the kernels
+uses that module. Without it a module `Kernel.IORef` with a constructor `FicCell` is ordinary code: its own function bodies are used, in C as in JavaScript. The variable is read when the program is
+specialized, after the cached objects, so switching it needs no clean build.
+
+**What keeps a read of a cell on its side of a write:**
+
+1. `Kernel.IORef` reads and writes only inside the function of a `Task` step, each at most once, and what is written or returned comes from what was read. The scheduler starts a step after the one before it
+   has returned. No pass moves an expression out of a function.
+2. Inside one function the passes put only variables and literals in another place. Every other argument is bound by a `let` where it stood, in its order (`Inline.instantiate`), and stays when it is not used (`MSeq`).
+   No pass looks for equal expressions, so two reads are not merged. `Hoist` moves only tests of a vector's count.
+3. One rule does postpone or drop an expression: (T) of `Inline`, and `ListFuse`, for what is quiet (`Ficus.Mono.Quiet`). **This was a gap**: `lazyValue` of a *global* cell counted as quiet. No wrong program was seen,
+   because of 1, but nothing in the compiler forbade it. The read is now a kernel of its own (`current`), and neither kernel is ever quiet, nor is a function that calls one.
+4. For the C compiler it is an ordinary load and store of the same memory.
+
+The order of two `let`s is not such a guarantee (the front end sorts them by dependency), and `Kernel.IORef` does not rely on it.
+
+`ficus-tests/t5/selfhost.py` (gate step `t5`): a user's `Kernel.IORef` without the variable, with `0`, with `1`, and as JavaScript; and 11 sequences of reads and writes against the same steps in Haskell, with a 12th for `peek` in a tuple that is matched
+(read, write, read; a read that is not used; one action run again after a write; two cells swapped; a loop; pairs, lists and functions in a cell; a cell in a cell; a read that one branch uses), with `--rc` at `-O0`, `-O2`, `-O3`,
+with `--no-rc`, and with the Inline and Known passes off.
