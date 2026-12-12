@@ -281,6 +281,28 @@ def cut(s, n=300):
     return s if len(s) <= n else s[:n] + "...(%d characters)" % len(s)
 
 
+def programs(t5, compiler, work):
+    """the whole programs of ficus-tools/t5/check, with the hand-written kernels: check/io, check/file (the system, and File) and
+    check/doc: (checks, failed)"""
+    sys.path.insert(0, os.path.join(TOOL, "check"))
+    import check, docs, files, inio, kernels
+    results = []
+
+    def say(ok, text):
+        results.append(ok)
+        print(("ok    " if ok else "FAIL  ") + text)
+        sys.stdout.flush()
+
+    w = os.path.join(work, "programs")
+    shutil.rmtree(w, ignore_errors=True); os.makedirs(w)
+    env = dict(os.environ, ELM_HOME=kernels.home(w))
+    env.pop("FICUS_HOME", None)
+    for part in (inio, files, docs):
+        try: part.check(say, check.run, t5, compiler, env, w)
+        except Exception as e: say(False, "%s: %s: %s" % (part.__name__, type(e).__name__, e))
+    return len(results), results.count(False)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("modules", nargs="*")
@@ -330,10 +352,11 @@ def main():
             errors += 1
             print("FAIL %s: %s" % (m.name, e))
         sys.stdout.flush()
-    if errors or differing or lost:
-        print("t5: FAIL: %d of %d cases differ, %d modules not run, %d functions lost" % (differing, cases, errors, lost))
+    ran, failed = (0, 0) if a.modules else programs(t5, compiler, work)
+    if errors or differing or lost or failed:
+        print("t5: FAIL: %d of %d cases differ, %d modules not run, %d functions lost, %d checks of programs failed" % (differing, cases, errors, lost, failed))
         return 1
-    print("t5: all equal (%d modules, %d functions, %d cases)" % (len(modules), functions, cases))
+    print("t5: all equal (%d modules, %d functions, %d cases, %d checks of programs)" % (len(modules), functions, cases, ran))
     return 0
 
 

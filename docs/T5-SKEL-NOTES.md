@@ -344,3 +344,39 @@ imports every module with `--output=main.c`, so the 26 functions are checked wit
 - **`Bool` as a key (8) or compared (3)** was left out: it is not small, the key types of the maps would change in every signature. Simplest in Haskell: a type with two
   constructors and a derived `Ord` (`ManagerTable`, `Spec/Main`, `Spec/Phases`, `Spec/Resolve`; compared in `Facts`, `Modules`, `FicusTest/Find`).
 - **`Type.Type`** has 91 places left, most from `StateT` over the store's monad. In Haskell a plain state of the store's monad would remove them.
+
+# T5-K2: the kernels for the system and for documents (12 December)
+
+| | |
+|---|---|
+| `Kernel.IO` | Every action of `t5-io.tsv` (48), checked against the table's types. Streams and arguments are `Console` and `Cli`; the rest is `extern task` in `kernel/t5_io.c`. `FileSystem` is not used: its errors do not have the system's text. |
+| `Builder.File`, `Builder.Ficus.JsonMode` | `File` by hand: a background write is done at once and its failure waits for the end of `withWriter`, as in Haskell. |
+| `Kernel.Doc`, `Kernel.Ansi` | ansi-wl-pprint 0.6.9, the part that the compiler uses. A group and `plain` are marks, not rewritten documents; a Doc is plain data. |
+| Translator | Temporary files, handles and `withCreateProcess` with record updates (new kind `field` in `t5-io.tsv`); a total `case` over the constructors of `SimpleDoc` and the ANSI types. `NativeHarden` has nothing UNMAPPED. |
+
+**Failures carry GHC's text**, measured for each operation: kind, the action's name, the system's text, path. `check/file` compares about 850 lines of output,
+the exit codes and the files that are left: missing, unreadable, read-only, not UTF-8, names that are not ASCII, links and loops, a removed
+current directory, `/dev/full` for writes of 0 to 100,000 bytes, processes (exit codes, signals, output on both streams at once), 64 MB files, and two Ficus and two Haskell programs
+at one lock. `check/doc`: 245,000 lines at 9 widths, with colors and plain. ASan and UBSan find nothing in `check/file`.
+
+**Found:** `File.getTime` in Haskell makes the picoseconds a `Word32` before it divides, so the stored "nanoseconds" are not the file's. The cache files hold them, so
+`Builder.File` does the same.
+
+**No `Vector` in an `extern task`** (FFI rule): bytes cross as `Bytes`, with two pure externs that copy. So the port needs `elm/bytes`.
+
+## Differences from Haskell that stay
+
+- A name on disk that is not UTF-8 is read with U+FFFD (Haskell keeps the bytes). `getLine` drops a `\r` at the end.
+- stderr writes flush stdout first. A closed pipe ends the program with 141, without a message.
+- A builder that fails on a full disk names the action that opened the file, also when GHC would name a later write.
+- Ctrl-C while a program that was started runs (`delegate_ctlc`) does not raise `UserInterrupt`.
+- `renderPretty` with a ribbon other than 1 calculates with 64 bits; the compiler has 1 only.
+
+## POSIX only, and not run elsewhere
+
+`t5_io.c` compiles for Windows (llvm-mingw) and is written for macOS, but ran on Linux only. The file lock, starting a program, `canonicalizePath` and links, and the home
+directory fail on Windows with "not written for Windows yet".
+
+## Left for `make`
+
+`MVar`, `Chan`, `forkIO`, `IORef` and `timeout` (stage A5); `GuiApp`'s and `GuiCmd`'s own foreign imports (`chmod`, `exec`); `hDuplicate` in `Run`.
