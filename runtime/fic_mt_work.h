@@ -75,7 +75,6 @@ static uint32_t fic_mt_nw;                       /* the workers (0: every domain
 static int fic_mt_started;                       /* decided at the first spawn (loop thread) */
 static uint32_t fic_mt_rr;                       /* round robin of the placement (atomic) */
 static int64_t fic_mt_busy_n;                    /* atomic: active workers + items in flight to workers */
-static int fic_mt_stop_flag;                     /* atomic */
 static size_t fic_mt_n_spawned, fic_mt_n_sent, fic_mt_n_dropped;   /* atomic; folded into fic_conc_n_* at the end */
 
 static void fic_mt_deliver(fic_mt_item *it);
@@ -263,23 +262,6 @@ static void fic_mt_workers_start(void) {
   fic_mt_nw = (uint32_t)n;
   for (i = 0; i < (uint32_t)n; i++)
     if (pthread_create(&fic_mt_ws[i].th, NULL, fic_mt_worker_main, (void *)(uintptr_t)(i + 1)) != 0) { perror("FIC_WORKERS: pthread_create"); abort(); }
-}
-
-/* the start of fic_platform_teardown (loop thread): stop and join the workers, free what is left in their inboxes */
-static void fic_mt_workers_stop(void) {
-  uint32_t i;
-  if (fic_mt_nw == 0) return;
-  __atomic_store_n(&fic_mt_stop_flag, 1, __ATOMIC_RELEASE);
-  for (i = 0; i < fic_mt_nw; i++) { pthread_mutex_lock(&fic_mt_ws[i].mu); pthread_cond_signal(&fic_mt_ws[i].cv); pthread_mutex_unlock(&fic_mt_ws[i].mu); }
-  for (i = 0; i < fic_mt_nw; i++) pthread_join(fic_mt_ws[i].th, NULL);
-  FIC_MT_DOM_ALL();
-  for (i = 0; i < fic_mt_nw; i++) {
-    fic_mt_item *it = fic_mt_ws[i].head;
-    while (it != NULL) { fic_mt_item *next = it->next; fic_mt_item_drop(it); it = next; }
-    pthread_mutex_destroy(&fic_mt_ws[i].mu); pthread_cond_destroy(&fic_mt_ws[i].cv);
-  }
-  fic_mt_proxies_free();
-  free(fic_mt_ws); fic_mt_ws = NULL; fic_mt_nw = 0;
 }
 
 /* ---- posted bindings (T1-D7) ---- */

@@ -211,6 +211,7 @@ static fic_mail *fic_conc_pop(fic_cproc *c) {
 #ifndef FIC_MT
 #else
 #include "fic_mt_work.h"
+#include "fic_mt_stop.h"
 #include "fic_mt_conc.h"
 #endif
 /* the end of a process (done or killed): the exit value (consumed), the waiters woken in order, the mailbox and the process dropped */

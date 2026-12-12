@@ -112,6 +112,8 @@ generateFor native order rcMode program =
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
               -- T1a: a program that calls a kernel of Concurrent gets the patched scheduler and runtime/fic_conc.h after it
               usesConc = usesSched && concUsed body
+              -- T1c-3 review: an MT program with workers (runtime/fic_mt_work.h)
+              mtConc = mt && usesConc
               schedText0 = if usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (patchSched schedRuntime) ++ "\n" ++ MtMode.pick mt concRuntime concRuntimeMt else schedRuntime
               -- IO-a: a program that reaches a shim of runtime/fic_io.h gets it before the scheduler, whose loops stop at Cli.exit
               usesIoRt = Io.bodyUsesIo body
@@ -121,7 +123,7 @@ generateFor native order rcMode program =
               schedText3 = if WebMisc.bodyUsesZone body then either (\e -> "#error \"" ++ e ++ "\"\n") id (WebMisc.patchZone schedText2) else schedText2
               -- FFI-e2: the hooks of an asynchronous extern task, last (the loop text of IO's patch is kept)
               -- IO-c: the poll wait of runtime/fic_loop.h (asynchronous extern tasks, the runner's stdin lines)
-              usesLoopRt = FfiLoop.usesLoop body || (mt && usesConc)     -- GUI-R4e: also every program with C FFI sources (fic_post, fic_ffi_watch); T1c-3: every MT program (the workers post to the loop thread)
+              usesLoopRt = FfiLoop.usesLoop body || mtConc     -- GUI-R4e: also every program with C FFI sources (fic_post, fic_ffi_watch); T1c-3: every MT program (the workers post to the loop thread)
               schedText4 = if usesLoopRt then either (\e -> "#error \"" ++ e ++ "\"\n") id (Loop.patchSched schedText3) else schedText3
               schedText5 = if ExternAsync.usesAsync body then either (\e -> "#error \"" ++ e ++ "\"\n") id (ExternAsync.patchSched schedText4) else schedText4
               -- DOM-d: the bindings of elm/browser's effect modules and navigation (Ficus.Mono.BrowserFx), only in programs that use them
@@ -129,7 +131,7 @@ generateFor native order rcMode program =
               -- DOM-d: a browser program's event loop runs a replayed trace natively (FIC_DOM_EVENTS)
               schedText7 = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText6) else schedText6
               -- T1c-2: an MT program with Concurrent's scheduler: the domain hooks of the owner check (Ficus.Mono.MtSched), last
-              schedText = if mt && usesConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (MtSched.patchSched schedText7) else schedText7
+              schedText = if mtConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (MtSched.patchSched schedText7) else schedText7
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
               builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
@@ -159,7 +161,7 @@ generateFor native order rcMode program =
                     -- E3a: in a program with ports or flags, fic_sched.h's E2 section of the ports (under FIC_TAG_JNULL) is replaced by
                     -- runtime/fic_ports.h, so it is skipped; fic_sched.h itself is unchanged, and so is the C of every other program
                     ++ ExternTask.runtimeBefore body usesPorts     -- FFI-e1
-                    ++ (if usesIoRt then Io.ioRuntime ++ "\n" else "")     -- IO-a
+                    ++ (if usesIoRt then MtMode.pick mtConc Io.ioRuntime Io.ioRuntimeMt ++ "\n" else "")     -- IO-a
                     ++ (if usesSched && usesLoopRt then Loop.loopRuntime ++ "\n" ++ FfiLoop.ffiLoopRuntime body else "")     -- IO-c; GUI-R4e
                     ++ (if usesSched then (if usesPorts then "#undef FIC_TAG_JNULL          /* E3a: the ports are in fic_ports.h */\n" else "")
                                           ++ schedText ++ "\n"
