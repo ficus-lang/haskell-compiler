@@ -146,6 +146,7 @@ ficus-tests/effects3/** : effects-e3 t1a e2review t1c2
 ficus-tests/t1a/** : t1a t1c2 t1c3
 ficus-tests/t1c2/** : t1c2 t1c3
 ficus-tests/t1c3/** : t1c3
+ficus-tests/t1c3r/** : -     # no gate step: the stress loop of nq (t1c3r/nq.sh)
 ficus-tests/e1_review.py : e1review
 ficus-tests/effects_e1.py : effects-e1
 ficus-tests/effects/** : effects-e1 e1review a3b-identity e1p-identity rcfaults rcfaults-big
