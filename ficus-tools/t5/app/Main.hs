@@ -2,6 +2,7 @@
 module Main (main) where
 
 import Control.Monad
+import Data.Graph (SCC(..), stronglyConnComp)
 import Data.List (intercalate, isPrefixOf, partition, sortOn)
 import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Map.Strict as Map
@@ -12,14 +13,20 @@ import System.Exit
 import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
 import System.Process (readProcess)
 
-import T5.Fic (Issue(..), Kind(..))
+import T5.Fic (Issue(..), Kind(..), Ref(..))
 import T5.Front
 import T5.Module
 import T5.Names
 import T5.Project
 import T5.Survey
-import T5.Translate (Cx(..), translateDecls)
+import T5.Translate (Cx(..), Emitted(..), derivedDecls, genericParams, translateDecls, traverseKey)
+import T5.Generic
 import T5.Types
+
+import GHC.Hs
+import GHC.Types.Name.Occurrence (occNameString)
+import GHC.Types.Name.Reader (rdrNameOcc)
+import GHC.Types.SrcLoc
 
 
 sourceDirs :: [FilePath]
@@ -84,8 +91,37 @@ isKernel m = m `elem`
   , "File", "ThreadSafe.Fork", "Array" ] || "Bytes." `isPrefixOf` m
 
 
-context :: Table -> Project -> [HMod] -> HMod -> Cx
-context table proj mods m = Cx proj m table (Map.fromList [ (hmName x, moduleFor x) | x <- mods ])
+-- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the
+-- generic function it calls wants.
+contexts :: Table -> Project -> [HMod] -> HMod -> Cx
+contexts table proj mods = \m -> all' Map.! hmName m
+  where
+    all' = Map.fromList [ (hmName m, cx m) | m <- mods ]
+    modules = Map.fromList [ (hmName x, moduleFor x) | x <- mods ]
+    cx m = Cx proj m table modules (hmName m) (aliases m) (recursive m) generics Nothing
+    aliases m = Map.fromList [ (moduleNameString (unLoc (ideclName i)), moduleNameString (unLoc a)) | L _ i <- hsmodImports (hmAst m), Just a <- [ideclAs i] ]
+    recursive m = let c = callGraph m in Set.fromList (cgSelfNames c ++ concat (cgGroups c))
+
+    generics = Map.fromList [ (q, if q `Set.member` knotted then Left "mutually recursive generic functions" else genericParams (all' Map.! fst q) q) | q <- keys ]
+    keys = Map.keys (prGenerics proj) ++ [ traverseKey q | (q, cs) <- Map.toList (prInstances proj), Map.member "Traversable" cs ]
+    knotted = Set.fromList (concat [ qs | CyclicSCC qs <- stronglyConnComp [ (q, q, calls q) | q <- keys ], length qs > 1 ])
+    calls (m, f) = [ q | L _ (ValD _ FunBind { fun_id = n, fun_matches = mg }) <- hsmodDecls (hmAst (cxMod (all' Map.! m))), occNameString (rdrNameOcc (unLoc n)) == f
+                       , q <- mentioned (cxMod (all' Map.! m)) mg, Map.member q (prGenerics proj) ]
+
+
+mentioned :: HMod -> MatchGroup GhcPs (LHsExpr GhcPs) -> [QName]
+mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
+  L _ (HsVar _ n) | Just i <- identAt (hmHie m) (posOf (locA n)) (occNameString (rdrNameOcc (unLoc n))), Just q <- qname (idName i) -> [q]
+  _ -> []))
+
+
+-- | All modules, with the list functions of the project's monads (R11) that something uses.
+translated :: (HMod -> Cx) -> [HMod] -> [(HMod, (Cx, [Emitted]))]
+translated cxOf mods = [ (m, (cx, derivedDecls cx used es)) | (m, cx, es) <- plain ]
+  where
+    plain = [ (m, cx, translateDecls cx) | m <- mods, let cx = cxOf m ]
+    used = Set.fromList [ (home, refName r) | (m, cx, es) <- plain, let back = Map.fromList [ (f, h) | (h, f) <- Map.toList (cxModules cx) ], e <- es, r <- Set.toList (refsOf (emTop e))
+                        , home <- if refHome r == "" then [hmName m] else maybe [] pure (Map.lookup (refHome r) back) ]
 
 
 showIssue :: HMod -> Issue -> String
@@ -99,7 +135,8 @@ runTranslate :: Table -> FilePath -> Bool -> Set.Set String -> [String] -> Proje
 runTranslate table out sub lib wanted proj mods = do
   let chosen = if wanted == ["all"] then [ m | m <- mods, not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
-      prepared = [ (cx, translateDecls cx) | m <- chosen, let cx = context table proj mods m ]
+      everything = Map.fromList [ (hmName m, x) | (m, x) <- translated (contexts table proj mods) mods ]
+      prepared = [ everything Map.! hmName m | m <- chosen ]
       outputs | sub = jointSubset (Map.fromSet (const Nothing) lib) prepared
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
   unless (null unknown) $ putStrLn ("no such module: " ++ unwords unknown) >> exitFailure
@@ -120,7 +157,8 @@ runTranslate table out sub lib wanted proj mods = do
 runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
 runPreview table out proj mods = do
   createDirectoryIfMissing True out
-  let results = [ (m, let cx = context table proj mods m in translateModule cx (translateDecls cx) (Request False Map.empty)) | m <- mods ]
+  let results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- translated (contexts table proj mods) mods ]
+      mapped = length [ () | (m, (_, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
       issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
       tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ (general (isRule i, isWhat i), 1 :: Int) | (i, _) <- xs ]))
@@ -132,7 +170,7 @@ runPreview table out proj mods = do
   writeFile (out </> "t5-preview-modules.tsv") (unlines ("module\tUNMAPPED\tPENDING" :
     [ intercalate "\t" [m, show n, show (fromMaybe 0 (lookup m (perModule Pending)))] | (m, n) <- perModule Unmapped ]))
   putStrLn (show (length rest) ++ " modules (" ++ show (length kernel) ++ " kernel modules left aside), " ++ show (sum (map (ouDecls . snd) rest)) ++ " declarations; "
-    ++ show (length clean) ++ " modules without UNMAPPED or PENDING: " ++ unwords (map hmName clean))
+    ++ show mapped ++ " declarations fully mapped; " ++ show (length clean) ++ " modules without UNMAPPED or PENDING: " ++ unwords (map hmName clean))
   forM_ [Unmapped, Pending] $ \k -> do
     putStrLn (show k ++ ": " ++ show (length (issues k rest)))
     forM_ (take 25 (tally (issues k rest))) $ \((r, w), n) -> putStrLn ("  " ++ pad 7 (show n) ++ pad 5 r ++ w)
@@ -140,7 +178,10 @@ runPreview table out proj mods = do
     -- names are grouped by library, and MagicHash is one entry: what matters is how many rules are missing
     general (r, w) = case words w of
       "library" : _ : n : _ -> (r, "library " ++ library n)
-      _ | r == "A2" -> (r, "MagicHash outside the kernel modules")
+      "address" : _ -> (r, "MagicHash: addresses, arrays and State#")
+      "unboxed" : "tuple" : _ -> (r, "MagicHash: addresses, arrays and State#")
+      "coerce" : _ -> (r, "coerce")
+      _ | r == "A2" -> (r, "MagicHash: arithmetic")
       "constructor" : "without" : _ -> (r, "pattern synonym")
       "arithmetic" : _ -> (r, "arithmetic at other types than Int")
       _ | r == "R15", "String used as a list" `isPrefixOf` w -> (r, "String used as a list")

@@ -247,6 +247,7 @@ doNodes proj m = foldTree (on f) (hsmodDecls (hmAst m))
 data CallInfo = CallInfo
   { cgFunctions :: Int
   , cgSelf :: Int                -- ^ self recursive
+  , cgSelfNames :: [String]      -- ^ their names; a local function's is `top/local`
   , cgGroups :: [[String]]       -- ^ mutual recursion, two or more functions
   , tcSelf :: Int                -- ^ self tail recursive
   , tcGroups :: [[String]]
@@ -259,6 +260,7 @@ callGraph :: HMod -> CallInfo
 callGraph m = CallInfo
   { cgFunctions = length nodes
   , cgSelf = selfs callE
+  , cgSelfNames = [ names Map.! k | (k, _, rs) <- callE, k `elem` rs ]
   , cgGroups = groups callE
   , tcSelf = selfs tailE
   , tcGroups = groups tailE

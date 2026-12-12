@@ -53,6 +53,7 @@ data Exp
   | Upd Exp [(String, Exp)]
   | Get Exp String
   | Acc String
+  | Bind Exp Exp Pat Exp     -- ^ `M.chain m <| \\p -> rest` (R9): the chain function, the action, what it binds, the rest
   | Hop Int                  -- ^ only during translation: fall through to the next alternative (R6)
   | Hole Issue
   deriving (Eq, Show)
@@ -69,6 +70,8 @@ data Pat
   | PStr String
   | PChr Char
   | PAs Pat Loc
+  | PView Loc [(Exp, Pat)]   -- ^ only during translation: binds the value, and matches when every test on it matches. For
+                             --   what Elm patterns cannot say: a field of a record, the first character of a String (R6)
   | PHole Issue
   deriving (Eq, Show)
 
@@ -120,6 +123,7 @@ mapE f = \case
   Rec fs -> Rec [ (n, f e) | (n, e) <- fs ]
   Upd r fs -> Upd (f r) [ (n, f e) | (n, e) <- fs ]
   Get r n -> Get (f r) n
+  Bind c m p b -> Bind (f c) (f m) p (f b)
   e -> e
   where
     dec = \case
@@ -141,6 +145,7 @@ children = \case
   Rec fs -> map snd fs
   Upd r fs -> r : map snd fs
   Get r _ -> [r]
+  Bind c m _ b -> [c, m, b]
   _ -> []
 
 
@@ -164,6 +169,7 @@ patVars = \case
   PLst ps -> concatMap patVars ps
   PCons a b -> patVars a ++ patVars b
   PAs p l -> patVars p ++ [l]
+  PView l ts -> l : concatMap (patVars . snd) ts
   _ -> []
 
 
@@ -185,6 +191,50 @@ substE s
     go = \case
       Local l -> Map.findWithDefault (Local l) (locId l) s
       e -> mapE go e
+
+
+-- | The same inside patterns, where only the tests have expressions.
+substP :: Map.Map Int Exp -> Pat -> Pat
+substP s = mapP (\case { PView l ts -> PView l [ (substE s e, p) | (e, p) <- ts ]; p -> p })
+
+
+-- | Bottom up.
+mapP :: (Pat -> Pat) -> Pat -> Pat
+mapP f = go
+  where
+    go = f . \case
+      PCon r ps -> PCon r (map go ps)
+      PTup ps -> PTup (map go ps)
+      PLst ps -> PLst (map go ps)
+      PCons a b -> PCons (go a) (go b)
+      PAs p l -> PAs (go p) l
+      PView l ts -> PView l [ (e, go p) | (e, p) <- ts ]
+      p -> p
+
+
+-- | A variable of a pattern gets another name.
+renameP :: Loc -> Loc -> Pat -> Pat
+renameP v x p = substP (Map.singleton (locId v) (Local x)) (mapP (\case { PVar l | l == v -> PVar x; PAs q l | l == v -> PAs q x; PView l ts | l == v -> PView x ts; q -> q }) p)
+
+
+-- | Elm has no tuple of more than three parts: the first three and the rest, at types, patterns and expressions alike.
+nested :: ([a] -> a) -> [a] -> a
+nested tuple = go
+  where
+    go = \case
+      [x] -> x
+      xs | length xs <= 3 -> tuple xs
+         | otherwise -> tuple [go (take 3 xs), go (drop 3 xs)]
+
+
+tupE :: [Exp] -> Exp
+tupE = \case { [] -> Tup []; xs -> nested Tup xs }
+
+tupP :: [Pat] -> Pat
+tupP = \case { [] -> PTup []; xs -> nested PTup xs }
+
+tupT :: [Typ] -> Typ
+tupT = \case { [] -> TTup []; xs -> nested TTup xs }
 
 
 -- | Total and cheap: may be evaluated although Haskell would not have done so.

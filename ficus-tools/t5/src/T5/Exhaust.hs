@@ -31,6 +31,7 @@ view = \case
   PNum s -> Just (HLit s, [])
   PStr s -> Just (HLit (show s), [])
   PChr c -> Just (HLit (show c), [])
+  PView l _ -> Just (HLit ("view " ++ show (locId l)), [])
   PHole _ -> Nothing
 
 

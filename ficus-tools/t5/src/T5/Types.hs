@@ -2,7 +2,7 @@
 -- | Types of expressions. GHC 9.10 expands `do` blocks while type checking, so HIE files have no type for a `do` node
 -- (nor for applications, which HIE never records). The leaves do have their instantiated types, so the type of the
 -- node is computed from them: no inference, only application of known function types.
-module T5.Types (exprType, stmtType, expand, resultAfter, MonadSource(..), doMonad, isListTy, isStringTy, isCharTy) where
+module T5.Types (exprType, stmtType, expand, subst, resultAfter, MonadSource(..), doMonad, isListTy, isStringTy, isCharTy) where
 
 import qualified Data.Map.Strict as Map
 

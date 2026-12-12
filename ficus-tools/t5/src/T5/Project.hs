@@ -2,19 +2,21 @@
 -- | Facts about all modules together: which constructors belong to which type, which data types become record
 -- aliases (R3), fields, fixities and top level names.
 module T5.Project
-  ( Project(..), TypeInfo(..), ConInfo(..), QName
+  ( Project(..), TypeInfo(..), ConInfo(..), PatSyn(..), Methods, QName
+  , higherKinded, synArity, memberName, instanceHead, aliasOf
   , buildProject, conArgs, conFieldNames, lookupCon, lookupSyn, hsTy, qname, derivedClasses
   ) where
 
 import Data.Data (Data)
 import Data.Foldable (toList)
+import Data.Char (isAlphaNum)
 import Data.Graph (SCC(..), stronglyConnComp)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
-import GHC.Hs
+import GHC.Hs hiding (PatSyn)
 import GHC.Types.Name.Occurrence (occNameString)
-import GHC.Types.Name.Reader (rdrNameOcc)
+import GHC.Types.Name.Reader (RdrName, rdrNameOcc)
 import GHC.Types.SrcLoc
 
 import T5.Front
@@ -49,7 +51,30 @@ data Project = Project
   , prFixity :: Map.Map QName Fixity
   , prSyns :: Map.Map QName ([String], Ty)
   , prTops :: Map.Map String (Set.Set String)
+  , prInstances :: Map.Map QName (Map.Map String Methods)
+      -- ^ type -> class -> methods: the classes of R25, for instances in the module of their type
+  , prMembers :: Map.Map QName (Map.Map String String)      -- ^ type -> method (R10, R11, R25) -> its name in the Ficus module
+  , prPatSyns :: Map.Map QName PatSyn
+  , prGenerics :: Map.Map QName [(String, String)]          -- ^ R18: functions over a Functor, Monad or Monoid: class, variable
   }
+
+
+type Methods = [(String, (LocatedN RdrName, MatchGroup GhcPs (LHsExpr GhcPs)))]
+
+
+-- | A pattern synonym: its variables, its pattern, and how it builds a value (Nothing: as the pattern says).
+data PatSyn = PatSyn
+  { psMod :: HMod
+  , psVars :: [LocatedN RdrName]
+  , psPat :: LPat GhcPs
+  , psBuild :: Maybe (MatchGroup GhcPs (LHsExpr GhcPs))
+  , psComplete :: [String]          -- ^ the COMPLETE pragma it is in
+  }
+
+
+-- | Classes whose functions are passed as arguments (R18).
+higherKinded :: [String]
+higherKinded = ["Functor", "Applicative", "Monad", "Monoid", "Semigroup"]
 
 
 qname :: NameRef -> Maybe QName
@@ -80,8 +105,46 @@ buildProject mods = Project
       [ ((hmName m, occ n), ([ tv v | L _ v <- hsQTvExplicit vs ], hsTy m (unLoc rhs)))
       | m <- mods, L _ (TyClD _ (SynDecl _ n vs _ rhs)) <- hsmodDecls (hmAst m) ]
   , prTops = Map.fromList [ (hmName m, Set.fromList (concatMap (topNames . unLoc) (hsmodDecls (hmAst m)))) | m <- mods ]
+  , prInstances = instances
+  , prMembers = Map.mapWithKey members instances
+  , prPatSyns = Map.fromList
+      [ ((hmName m, occ n), PatSyn m (vars args) rhs build (concat [ ns | ns <- completes m, occ n `elem` ns ]))
+      | m <- mods, L _ (ValD _ (PatSynBind _ (PSB { psb_id = n, psb_args = args, psb_def = rhs, psb_dir = dir }))) <- hsmodDecls (hmAst m)
+      , let build = case dir of { ExplicitBidirectional mg -> Just mg; _ -> Nothing } ]
+  , prGenerics = Map.fromList
+      [ ((hmName m, occ n), cs)
+      | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m)
+      , let cs = [ c | c@(k, _) <- contexts (sig_body (unLoc (hswc_body t))), k `elem` higherKinded ], not (null cs), n <- ns ]
   }
   where
+    vars = \case { PrefixCon _ ns -> ns; InfixCon a b -> [a, b]; RecCon _ -> [] }
+    completes m = [ map occ ns | L _ (SigD _ (CompleteMatchSig _ ns _)) <- hsmodDecls (hmAst m) ]
+
+    instances = Map.fromListWith Map.union
+      [ ((hmName m, t), Map.singleton c (methods i))
+      | m <- mods, L _ (InstD _ (ClsInstD _ i)) <- hsmodDecls (hmAst m), Just (c, t, _) <- [instanceHead i]
+      , c `elem` ["Functor", "Applicative", "Monad", "Foldable", "Traversable", "Monoid", "Semigroup"], Map.member (hmName m, t) types ]
+    methods i = [ (occ n, (n, mg)) | L _ FunBind { fun_id = n, fun_matches = mg } <- toList (cid_binds i) ]
+
+    -- R25: the methods get the same names in every module; a name that the module uses already, or that two types of
+    -- the module need, is followed by the type's name
+    members (m, t) classes = Map.fromList [ (k, name k) | k <- ks classes ]
+      where
+        tops = Set.toList (Map.findWithDefault Set.empty m (Map.fromList [ (hmName x, Set.fromList (concatMap (topNames . unLoc) (hsmodDecls (hmAst x)))) | x <- mods, hmName x == m ]))
+        others = concat [ ks cs | ((m', t'), cs) <- Map.toList instances, m' == m, t' /= t ]
+        name k = case aliasOf classes k of
+          Just a | a `elem` tops -> a
+          _ | k' `elem` map (filter isAlphaNum) tops || k `elem` others -> k' ++ t
+            | otherwise -> k'
+            where k' = if k == "foldM" then "foldl" else k
+    ks classes = concat [ maybe [] (const (provides c classes)) (Map.lookup c classes) | c <- ["Functor", "Applicative", "Monad", "Foldable", "Traversable"] ]
+    provides c classes = case c of
+      "Functor" -> ["map"]
+      "Applicative" -> ["ok", "andMap", "map2", "traverse", "sequence", "forEach"]
+      "Monad" -> ["chain", "foldM"]
+      "Foldable" -> [ n | Just ms <- [Map.lookup c classes], (n, _) <- ms ]
+      _ -> ["traverse"]
+
     raw = [ ((hmName m, occ n), (m, vars, defn)) | m <- mods, L _ (TyClD _ (DataDecl _ n vars _ defn)) <- hsmodDecls (hmAst m) ]
     synonyms = [ ((hmName m, occ n), typeRefs m rhs) | m <- mods, L _ (TyClD _ (SynDecl _ n _ _ rhs)) <- hsmodDecls (hmAst m) ]
 
@@ -110,6 +173,68 @@ buildProject mods = Project
 
 lookupSyn :: Project -> NameRef -> Maybe ([String], Ty)
 lookupSyn p n = qname n >>= \q -> Map.lookup q (prSyns p)
+
+
+-- | `pure = ok`: the method is a function the module has already.
+aliasOf :: Map.Map String Methods -> String -> Maybe String
+aliasOf classes k = case k of
+  "ok" -> Map.lookup "Applicative" classes >>= lookup "pure" >>= renaming . snd
+  _ -> Nothing
+  where
+    renaming mg = case unLoc (mg_alts mg) of
+      [L _ (Match { m_pats = [], m_grhss = GRHSs { grhssGRHSs = [L _ (GRHS _ [] (L _ (HsVar _ n)))] } })] -> Just (occ n)
+      _ -> Nothing
+
+
+memberName :: Project -> QName -> String -> Maybe String
+memberName p q k = Map.lookup q (prMembers p) >>= Map.lookup k
+
+
+-- | The class, the type and the type's arguments of an instance.
+instanceHead :: ClsInstDecl GhcPs -> Maybe (String, String, [LHsType GhcPs])
+instanceHead i = go (sig_body (unLoc (cid_poly_ty i)))
+  where
+    go (L _ t) = case t of
+      HsQualTy _ _ b -> go b
+      HsParTy _ b -> go b
+      HsForAllTy _ _ b -> go b
+      HsAppTy _ (L _ (HsTyVar _ _ c)) a -> (\(n, as) -> (occ c, n, as)) <$> headOf a []
+      _ -> Nothing
+    headOf (L _ t) as = case t of
+      HsTyVar _ _ n -> Just (occ n, as)
+      HsAppTy _ f a -> headOf f (a : as)
+      HsParTy _ b -> headOf b as
+      _ -> Just ("?", as)
+
+
+-- | The single variable constraints of a signature: class and variable.
+contexts :: LHsType GhcPs -> [(String, String)]
+contexts (L _ t) = case t of
+  HsForAllTy _ _ b -> contexts b
+  HsQualTy _ c b -> concatMap one (unLoc c) ++ contexts b
+  _ -> []
+  where
+    one (L _ c) = case c of
+      HsAppTy _ (L _ (HsTyVar _ _ k)) (L _ (HsTyVar _ _ v)) -> [(occ k, occ v)]
+      HsParTy _ x -> one x
+      _ -> []
+
+
+-- | How many arguments a type takes that its synonym does not name (`type M = State S` takes one). Nothing: not known.
+synArity :: Project -> QName -> Maybe Int
+synArity p q = case Map.lookup q (prSyns p) of
+  Nothing -> Nothing
+  Just (_, rhs) -> missing rhs
+  where
+    missing = \case
+      TyCon c as -> (\n -> max 0 (n - length as)) <$> arity c
+      _ -> Just 0
+    arity c = case qname c of
+      Just k | Just t <- Map.lookup k (prTypes p) -> Just (length (tiVars t))
+             | Just (vs, _) <- Map.lookup k (prSyns p) -> (+ length vs) <$> synArity p k
+      _ -> lookup (nrOcc c) [ ("Either", 2), ("Map", 2), ("State", 2), ("StateT", 3), ("ST", 2), ("IO", 1), ("Maybe", 1), ("List", 1), ("[]", 1), ("Set", 1), ("IntMap", 1) ]
+             `orJust` 0
+    orJust a d = Just (maybe d id a)
 
 
 -- | A written type as a 'Ty', names resolved through the HIE file.

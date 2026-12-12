@@ -194,6 +194,12 @@ expr nm sc col e = case e of
   Let ds b ->
     let inner = bind sc (concatMap decVars ds)
     in ["let"] ++ indent 4 (intercalate [""] (map (dec nm inner (col + 4)) ds)) ++ ["in"] ++ expr nm inner col b
+  -- R9 in the addendum's layout: the rest of the block below, at the same indent
+  Bind c m p b ->
+    let inner = bind sc (patVars p)
+        l = expr nm sc col (App c [m])
+        lam = " <| \\" ++ pat nm inner 11 p ++ " ->"
+    in init l ++ [last l ++ lam] ++ expr nm inner col b
   Hop _ -> ["t5_HOP"]
   Hole i -> ["t5_UNMAPPED (Debug.todo " ++ string (holeText i) ++ ")"]
   where
@@ -303,6 +309,7 @@ pat nm sc p0 = go p0
       PStr s -> string s
       PChr c -> char c
       PAs q l -> par (p > 0) (go 11 q ++ " as " ++ nameOf sc l)
+      PView _ _ -> "T5_VIEW"
       PHole _ -> "T5_UNMAPPED"
     par b s = if b then "(" ++ s ++ ")" else s
 

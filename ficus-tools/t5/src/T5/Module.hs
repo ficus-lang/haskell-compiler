@@ -1,20 +1,22 @@
 {-# LANGUAGE LambdaCase #-}
 -- | A whole module: header (R1), imports computed from the names used, declarations in source order with the comments
 -- between them, and the subset that can be compiled while parts are unmapped.
-module T5.Module (Output(..), translateModule, Request(..), allDefined, jointSubset) where
+module T5.Module (Output(..), translateModule, Request(..), allDefined, jointSubset, refsOf, fullyMapped) where
 
 import Data.List (intercalate, isPrefixOf, nub, sort)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (mapMaybe)
 import qualified Data.Set as Set
 
-import GHC.Hs hiding (Pat, comments)
+import GHC.Hs hiding (Pat, PatSyn, comments)
+import qualified GHC.Hs as Hs
 import GHC.Types.Name.Occurrence (occNameString)
 import GHC.Types.Name.Reader (rdrNameOcc)
 import GHC.Types.SrcLoc
 
 import T5.Fic
 import T5.Front
+import T5.Generic
 import T5.Names
 import T5.Print
 import T5.Project
@@ -81,8 +83,11 @@ translateModule cx emitted rq = Output
       Nothing -> ["module " ++ ficusName ++ " exposing (..)"]
       Just (L _ ies) -> case [ x | Just (x, n) <- map (exported . unLoc) ies, not (rqSubset rq) || n `Set.member` defined ] of
         [] -> ["module " ++ ficusName ++ " exposing (..)"]
-        xs -> ("module " ++ ficusName ++ " exposing") : [ "    " ++ s ++ " " ++ x | (s, x) <- zip ("(" : repeat ",") (nub xs) ] ++ ["    )"]
+        ys | xs <- ys ++ implicit -> ("module " ++ ficusName ++ " exposing") : [ "    " ++ s ++ " " ++ x | (s, x) <- zip ("(" : repeat ",") (nub xs) ] ++ ["    )"]
+    -- R25: what instances became; Haskell exports instances without a word
+    implicit = [ n | e <- kept, emImplicit e, TopFun n _ _ _ <- [emTop e] ]
     exported = \case
+      IEVar _ n _ | Map.member (hmName m, occW n) (prPatSyns (cxProj cx)) -> Nothing
       IEVar _ n _ | isField (occW n) -> Nothing
                   | otherwise -> let t = topName (cxProj cx) (hmName m) (occW n) in Just (t, t)
       IEThingAbs _ n _ -> Just (typeExport False n)
@@ -95,7 +100,11 @@ translateModule cx emitted rq = Output
       let q = (hmName m, occW n)
           t = case rowsFor (cxTable cx) "type" (NameRef (Just (fst q)) (snd q) 0) of { r : _ -> snd (rowFicus r); [] -> mangle (snd q) }
           alias = maybe True tiAlias (Map.lookup q (prTypes (cxProj cx)))
-      in (if open && not alias then t ++ "(..)" else t, t)
+          -- the users of a pattern synonym see the constructors behind it
+          behind = or [ ciName c `elem` conNames p | p <- Map.elems (prPatSyns (cxProj cx)), hmName (psMod p) == hmName m, Just ti <- [Map.lookup q (prTypes (cxProj cx))], c <- tiCons ti ]
+      in (if (open || behind) && not alias then t ++ "(..)" else t, t)
+
+    conNames p = [ occNameString (rdrNameOcc (unLoc c)) | ConPat { pat_con = c } <- foldTree (on (\(x :: Hs.Pat GhcPs) -> [x])) (psPat p) ]
 
     -- imports
     refs = Set.unions (map (refsOf . emTop) kept)
@@ -221,6 +230,10 @@ subset available es = go firstKeep firstDrop
       in if null bad then (keep, dropped) else go good (dropped ++ [ (label e, "needs " ++ unwords (take 1 (lost e))) | e <- bad ])
 
 
+fullyMapped :: Top -> Bool
+fullyMapped = null . topHoles
+
+
 topHoles :: Top -> [Issue]
 topHoles = \case
   TopHole i -> [i]
@@ -256,6 +269,7 @@ expHoles e = concat [ here x | x <- universe e ]
     here = \case
       Hole i -> [i]
       Lam ps _ -> concatMap patHoles ps
+      Bind _ _ p _ -> patHoles p
       Case _ as -> concatMap (patHoles . fst) as
       Let ds _ -> concat [ case d of { Fun _ t ps _ -> maybe [] typeHoles t ++ concatMap patHoles ps; Destr p _ -> patHoles p } | d <- ds ]
       _ -> []
@@ -305,6 +319,7 @@ expRefs e = mconcat [ here x | x <- universe e ]
     here = \case
       Var r -> ([], [r])
       Lam ps _ -> ([], concatMap patRefs ps)
+      Bind _ _ p _ -> ([], patRefs p)
       Case _ as -> ([], concatMap (patRefs . fst) as)
       Let ds _ -> mconcat [ case d of { Fun _ t ps _ -> (maybe [] typeRefs t, concatMap patRefs ps); Destr p _ -> ([], patRefs p) } | d <- ds ]
       _ -> ([], [])
@@ -333,6 +348,7 @@ mapRefs f = \case
     ex = \case
       Var r -> Var (f r)
       Lam ps b -> Lam (map pa ps) (ex b)
+      Bind c m p b -> Bind (ex c) (ex m) (pa p) (ex b)
       Case s as -> Case (ex s) [ (pa p, ex b) | (p, b) <- as ]
       Let ds b -> Let [ case d of { Fun l t ps e -> Fun l (fmap ty t) (map pa ps) (ex e); Destr p e -> Destr (pa p) (ex e) } | d <- ds ] (ex b)
       e -> mapE ex e
