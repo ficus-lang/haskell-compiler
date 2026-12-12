@@ -1,0 +1,702 @@
+need	kind	class	score	module	line	function	what	text
+c	let	recursion	1061	Ficus.Mono.LeafSplit	157	analyse	rr	chain own later before_1 rest f
+c	let	recursion	1061	Ficus.Mono.LeafSplit	157	analyse	rb	go own later before_1 b
+c	let	recursion	1061	Ficus.Mono.Reuse	73	placeToken	e', usedE	arm elseE
+c	let	recursion	1061	Ficus.Mono.RowShape	59	rowParams	inner	go seen c
+c	argument	may crash	566	Ficus.Mono.CGen.Expr	839	kernelCall	Compiler.Ficus.Mono.CGen.Values.adaptOwn v	fn ++ "(" ++ T5.List.index avs 0 ++ ", " ++ (if boxedClass cb == CRef then "2u" else "0u" ) ++ ", " ++ wordMk cb (T5.List.index avs 1) ++ ", " ++ T5.L
+c	let	may crash	562	Ficus.Mono.KnownAlt	347	loops	p	Tuple.first (T5.List.index d.mdParams i)
+c	let	may crash	561	Ficus.Mono.CGen.Expr	239	jsArrayCall	f'	T5.List.index avs 0
+c	let	may crash	561	Ficus.Mono.CGen.Expr	239	jsArrayCall	acc'	T5.List.index avs 1
+c	let	may crash	561	Ficus.Mono.CGen.Expr	239	jsArrayCall	a'	T5.List.index avs 2
+c	let	may crash	561	Ficus.Mono.Rc.Walk	343	rcCase	fc	T5.List.index fs i
+c	let	may crash	561	Ficus.Mono.Unbox	532	site	tagV	T5.List.index names lay.lTag
+c	argument	may crash	543	Ficus.Mono.Hoist	264	firstIterOk	local go names	T5.Set.singleton (Tuple.first (T5.List.index d.mdParams i))
+c	argument	may crash	542	Ficus.Mono.HoistCheck	90	nonRetaining	local uses p	Tuple.first (T5.List.index d.mdParams j)
+c	argument	may crash	542	Ficus.Mono.HoistCheck	347	hoistMutate	local dupDrop v	Tuple.first (T5.List.index d.mdParams i)
+c	let	may crash	542	Make	272	runLocked	unboxBase	1 + T5.List.maximum (0 :: List.map (\d -> let (Mono.CloneId n) = d.mdClone in n ) fused.mpClones )
+c	argument	may crash	541	Ficus.Mono.Inline	390	ruleB	Compiler.Ficus.Mono.Inline.ruleA scrut	T5.List.index args k
+c	let	may crash	541	Ficus.Mono.KnownAlt	302	siteOf	p	T5.List.index d.mdParams i
+c	let	may crash	541	Ficus.Mono.Unbox	627	unboxProgram	tagV	T5.List.index names lay.lTag
+make	argument	may crash	504	Ficus.JsVector	108	chunk	local instantiate tname	case T5.List.lookup kd kinds of Just value -> identity value Nothing -> T5.Crash.error ("Ficus.JsVector: no kind " ++ kd)
+c	let	may crash inside	265	Reporting.Error.Type	206	toReport	hasPart	if builtin then "`" ++ t ++ "` does not have " ++ oneOrThem needed ++ "." else if List.isEmpty members then "`" ++ t ++ "` has no attached functions t
+c	let	may crash inside	264	Type.Dump	289	walkExpr	binders	T5.Map.fromList (List.map (Tuple.mapSecond Ok) (patBinders pat))
+c	let	may crash inside	223	Reporting.Error.Type	206	toReport	ownersSentence	case owners of [] -> [] _ -> [ D.reflow <| codeList owners ++ " " ++ (case owners of [ _ ] -> "has " _ -> "have " ) ++ (case needed of [ _ ] -> functi
+c	argument	may crash inside	221	Ficus.Mono.HoistCheck	150	hoistCheck	local at ok	borrowOk k key j
+c	let	may crash inside	203	Make	272	runLocked	rced	if rcMode then T5.Either.chain rcRun <| \( r, _ ) -> T5.Either.chain (T5.Either.chain r mutated) (hoistFault << Hoist.hoistProgram) else Ok program
+c	let	may crash inside	201	Ficus.Mono.Unbox	627	unboxProgram	workers, refusals	analyse base caps prog
+c	let	work	72	Type.Solve	108	solve	mrValues	if rank > outermostRank && Requirements.kindOfHeader r.kinds_ r.header_ == Requirements.Value && not (List.isEmpty r.pending_) then T5.Map.union (T5.M
+c	let	work	68	Ficus.Mono.Free	33	captures	own	T5.Set.union (Maybe.withDefault T5.Set.empty (Maybe.map (Tuple.second << locals) d.mdBody)) (T5.Set.fromList (List.map Tuple.first d.mdParams))
+c	let	work	65	Ficus.Mono.Known	679	iterInlineOnce	roots	T5.Set.fromList (Maybe.withDefault [] (Maybe.map List.singleton prog.mpMain) ++ T5.Map.elems prog.mpMembers )
+make	let	work	64	Ficus.JsElab.Expr	33	elabDef	env	{ env0 | dicts_ = T5.Map.union (T5.Map.fromList (List.map (\r -> ( ( r.var_, N.toChars r.member_ ), r.local_ )) (Constraints.hiddenOfDef def) ) ) env0
+c	let	work	64	Ficus.Mono.Hoist	213	search	dropped1	T5.Map.unionWith T5.Set.union dropped (T5.Map.fromList (List.filterMap (\( k, ( gone, _ ) ) -> if not (T5.Set.null gone) then Just ( k, gone ) else No
+c	let	work	64	Type.Solve	108	solve	newEnv	T5.Map.union env (T5.Map.union carriers (T5.Map.map A.toValue locals))
+make	argument	work	63	Ficus.JsElab.Expr	33	elabDef	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns (List.map Tuple.first args) env
+c	let	work	63	Ficus.Mono.CGen.Expr	169	closureCall	call	chainedApply own hr (List.map (\( a, v ) -> ( abiClass a.mRep == CRef, wordMk a.mRep v )) (T5.List.zip args vals) )
+c	argument	work	63	Ficus.Mono.Known	329	rw	Compiler.Ficus.Mono.Known.rw env	List.foldr T5.Map.delete env (patVars p)
+c	argument	work	63	Ficus.Mono.Known	329	rw	Compiler.Ficus.Mono.Known.rw env	List.foldr (T5.Map.delete << Tuple.first) env ps
+c	argument	work	63	Ficus.Mono.Known	579	tryExpandIter	Compiler.Ficus.Mono.Known.copyFamilyWith sub	T5.Map.fromList (List.map Tuple.second parts)
+c	let	work	63	Ficus.Mono.Known	812	tryExpand	memoKey	( origin, List.map (shapeKey << Tuple.first) cl_1 )
+c	argument	work	63	Ficus.Mono.Known	1045	checkScope	local walk bound	List.foldr T5.Set.insert bound (patVars p)
+c	argument	work	63	Ficus.Mono.Known	1045	checkScope	local walk bound	List.foldr (T5.Set.insert << Tuple.first) bound ps
+c	let	work	63	Ficus.Mono.Known	1137	copyFamilyWith	idm	T5.Map.fromList (T5.List.zip (List.map .mdClone fam) ids)
+c	argument	work	63	Ficus.Mono.Known	1189	copyExpr	local go env	bind (List.map Tuple.first ps) env
+c	argument	work	63	Ficus.Mono.KnownAlt	123	visit	Compiler.Ficus.Mono.KnownAlt.walk env	shadow (List.map Tuple.first d.mdParams) env
+c	argument	work	63	Ficus.Mono.KnownAlt	143	walk	Compiler.Ficus.Mono.KnownAlt.walk env	shadow (List.map Tuple.first ps) env
+c	argument	work	63	Ficus.Mono.Modules	95	canToM	Compiler.Ficus.Mono.Modules.canToM env	T5.Map.union (T5.Map.fromList (List.map (\( v, x ) -> ( TV.varToChars v, go x )) args)) env
+c	let	work	63	Ficus.Mono.Rc.Walk	35	rc	env'	List.foldr (T5.Map.delete << Tuple.first) env dead
+c	let	work	63	Ficus.Mono.Rc.Walk	343	rcCase	liveS	T5.Set.union live (T5.Set.unions (List.map (\( p, b ) -> T5.Set.difference (fvNames ctx b) (T5.Set.fromList (List.map Tuple.first (patBinders p))) ) b
+c	let	work	63	Ficus.Mono.Spec.Expr	383	specLet	locals'	T5.Map.union (T5.Map.fromList (List.map (\d -> ( defIdOf ctx_1 (defKeyOf d), srcFor locals_1 d )) funs ) ) se.seLocals
+c	let	work	63	Ficus.Mono.Spec.Expr	383	specLet	se'	{ se | seCtx = ctx_1 , seLocals = T5.Map.union (T5.Map.fromList (List.filterMap (\d -> if not (isFun d) then Just ( defIdOf ctx_1 (defKeyOf d) , srcFo
+c	let	work	63	Ficus.Mono.WrapperMain	80	follow	inherited	T5.Map.withoutKeys (inheritedEnv st.stDone st.stEnvs d) (paramNames d)
+make	let	work	63	Generate.JavaScript	231	addJsKernel	markers	List.concat (List.concatMap (\o_1 -> if o_1.joRuntimeId == o.joRuntimeId then List.filterMap (\x -> case x of Just mk -> Just (named "author/project" 
+c	let	work	63	Reporting.Error.Type	206	toReport	names	List.map (N.toChars << Tuple.first) needed
+c	let	work	63	Type.Solve	108	solve	newEnv	T5.Map.union env (T5.Map.map A.toValue locals)
+c	let	work	62	Canonicalize.DeriveChecks	46	nonRegularGroup	sub	T5.Map.fromList (T5.List.zip r.u_vars_ args)
+c	let	work	62	Canonicalize.Kind	116	walkType	aliasEnv	T5.Map.fromList (List.map (\( p, a ) -> ( p, Arg env a )) args)
+c	argument	work	62	Canonicalize.Kind	116	walkType	Compiler.Canonicalize.Kind.walkRow above	T5.Map.map (resolve aliasEnv) fields
+c	argument	work	62	Canonicalize.Kind	161	walkRow	Compiler.Canonicalize.Kind.walkRow env	T5.Map.fromList (List.map (\( p, a ) -> ( p, Arg env a )) args)
+c	argument	work	62	Canonicalize.Selectors	242	dealias	Compiler.Canonicalize.Selectors.substitute s	T5.Map.fromList (List.map (\( v, x ) -> ( TV.varToChars v, x )) args)
+c	argument	work	62	Canonicalize.Selectors	298	au	local record names	List.map Tuple.first fields
+make	let	work	62	Ficus.JsElab.Expr	137	letCopies	locals	List.foldr (\( k, _ ) -> T5.Map.insert (newName k) Nothing) (T5.Map.insert name Nothing env.locals_) named
+make	let	work	62	Ficus.JsElab.Expr	137	letCopies	renames	T5.Map.fromList (List.concatMap (\( k, ( _, rs ) ) -> List.map (\r -> ( r, newName k )) rs) named )
+c	argument	work	62	Ficus.Mono.Borrow	222	tailBad	local go env	List.foldr (\( v, _ ) m -> T5.Map.insert v viaScrutinee m) env (patBinders p)
+c	argument	work	62	Ficus.Mono.Borrow	320	hybridOwned	local roots env	List.foldr (\( v, _ ) m -> T5.Map.insert v q m) env (patBinders p)
+c	argument	work	62	Ficus.Mono.Borrow	385	updateParamsFrom	local found env	List.foldr (\( v, _ ) m -> T5.Map.insert v q m) env (patBinders p)
+c	argument	work	62	Ficus.Mono.Borrow	385	updateParamsFrom	local found env	T5.Map.fromList (List.filterMap (\( n, c ) -> if refClass c then Just ( n, n ) else Nothing ) d.mdParams )
+c	let	work	62	Ficus.Mono.CGen.Expr	65	genExpr	caps	List.map (\( n, _ ) -> localName n) (T5.Map.findWithDefault [] c info.iCaptured)
+c	argument	work	62	Ficus.Mono.CGen.Expr	65	genExpr	Compiler.Ficus.Mono.CGen.Values.adaptOwn v	functionName d ++ "(" ++ String.join ", " (caps ++ vals) ++ ")"
+c	argument	work	62	Ficus.Mono.CGen.Expr	65	genExpr	Compiler.Ficus.Mono.CGen.Values.structFields xs	List.map Tuple.second fs
+c	argument	work	62	Ficus.Mono.CGen.Expr	206	genCase	Compiler.Ficus.Mono.CaseSwitch.plan pats	List.map Tuple.first branches
+c	argument	work	62	Ficus.Mono.CGen.Expr	239	jsArrayCall	Compiler.Ficus.Mono.CGen.Values.adapt v	"fic_ja_get(" ++ String.join ", " vs ++ ")" ++ wordSel c
+c	argument	work	62	Ficus.Mono.CGen.Expr	239	jsArrayCall	Compiler.Ficus.Mono.CGen.Values.adaptOwn v	"fic_ja_take(" ++ String.join ", " vs ++ ")" ++ wordSel c
+c	argument	work	62	Ficus.Mono.CGen.Expr	605	externCallB	Compiler.Ficus.Mono.CGen.Values.adaptOwn v	"(" ++ classType tc ++ "){ " ++ String.join ", " xs ++ " }"
+c	argument	work	62	Ficus.Mono.CGen.Expr	839	kernelCall	Compiler.Ficus.Mono.CGen.Values.adaptOwn v	"fic_lazy_value(" ++ String.concat vs ++ ", " ++ (if ac == CRef then "1" else "0" ) ++ ")" ++ wordSel cls
+c	let	work	62	Ficus.Mono.Hoist	433	node	e'	{ e | mNode = MCall { mRep = r.mRep, mNode = MKernel k key } (List.map Tuple.first args_1) }
+c	let	work	62	Ficus.Mono.Inline	236	rw	env	T5.Map.fromList (List.map (\( q, b ) -> ( q , case b of Err err -> .mNode err Ok value -> (\( q_1, _ ) -> MLocal q_1) value ) ) binds ++ [ ( pf, MGlob
+c	let	work	62	Ficus.Mono.Inline	622	push	lifted	List.any (\v -> T5.Set.member v tab.tLifted) (exprRefs body0)
+c	let	work	62	Ficus.Mono.Known	329	rw	env'	case known of Just value -> (\l -> T5.Map.insert n l env) value Nothing -> T5.Map.delete n env
+c	let	work	62	Ficus.Mono.Known	679	iterInlineOnce	liveSet	T5.Set.fromList (List.map .mdClone live)
+c	let	work	62	Ficus.Mono.Known	720	inlineCall	bodies	List.concatMap (\x -> List.filterMap (\x_1 -> case x_1 of Just b -> Just b _ -> Nothing ) [ x.mdBody ] ) (td :: family st.sDefs t)
+c	argument	work	62	Ficus.Mono.Known	720	inlineCall	Compiler.Ficus.Mono.Known.copyFamilyWith sub	T5.Map.fromList (List.map (\( p, x, _ ) -> ( p, x )) binds)
+c	let	work	62	Ficus.Mono.Known	910	trySpecialize	dyn	List.filterMap (\x -> case x of ( a, Nothing ) -> Just a _ -> Nothing ) (T5.List.zip args picks)
+c	let	work	62	Ficus.Mono.Known	1137	copyFamilyWith	names	List.concat (List.map (\x -> List.map Tuple.first x.mdParams ++ Maybe.withDefault [] (Maybe.map binders x.mdBody)) defs )
+c	argument	work	62	Ficus.Mono.Known	1189	copyExpr	local go env	bind (patVars p) env
+c	argument	work	62	Ficus.Mono.KnownAlt	123	visit	Compiler.Ficus.Mono.KnownAlt.shadow ns	List.map Tuple.first d.mdParams
+c	argument	work	62	Ficus.Mono.KnownAlt	143	walk	Compiler.Ficus.Mono.KnownAlt.walk env	shadow (patVars p) env
+c	argument	work	62	Ficus.Mono.KnownAlt	143	walk	Compiler.Ficus.Mono.KnownAlt.shadow ns	List.map Tuple.first ps
+c	argument	work	62	Ficus.Mono.KnownIter	168	reduceTuples	Compiler.Ficus.Mono.KnownIter.replaceChildren cs	List.map Tuple.first parts
+c	let	work	62	Ficus.Mono.Rc.Walk	91	lateSpec	usedNames	T5.Map.keysSet (fvOf ctx e)
+c	let	work	62	Ficus.Mono.Rc.Walk	195	callArgs	needTemps	T5.List.or (List.filterMap (\x -> case x of ( UBorrow, a ) -> if not (isView ctx a) then Just True else Nothing _ -> Nothing ) uses )
+c	let	work	62	Ficus.Mono.Rc.Walk	343	rcCase	used	T5.Map.keysSet (fvOf ctx b)
+c	let	work	62	Ficus.Mono.Rc.Walk	343	rcCase	usedNames	T5.Map.keysSet (fvOf ctx b)
+c	argument	work	62	Ficus.Mono.Rc.Walk	343	rcCase	Compiler.Ficus.Mono.Rc.Walk.rcCase bs	List.map (unalias n) bs
+c	argument	work	62	Ficus.Mono.Rc.Walk	343	rcCase	Compiler.Ficus.Mono.Rc.Reuse.takeCall rest	List.map Tuple.second bs
+c	let	work	62	Ficus.Mono.RcCheck	174	owned	nleaves	List.length (refLeaves c)
+c	argument	work	62	Ficus.Mono.RcCheck	444	tailCheck	local go env	List.foldr (\( v, _ ) m -> T5.Map.insert v (viaScrutinee s env && not (counted v b) ) m ) env (patBinders p)
+c	let	work	62	Ficus.Mono.Spec.Base	247	unescape	hi	hexValue (String.fromList [ a, b, c, d ])
+c	let	work	62	Ficus.Mono.Spec.Expr	383	specLet	own	List.filterMap (\( n, i ) -> if not (isOuter n) then Just ( n, i ) else Nothing ) (canonVars sch)
+c	let	work	62	Ficus.Mono.Spec.Expr	383	specLet	sub	T5.Map.fromList (List.filterMap (\( n, i ) -> if i < List.length kinds then if T5.List.index kinds i == "number" then Just ( n, defaultKind KNumber ) 
+c	let	work	62	Ficus.Mono.Spec.Expr	580	specWorker	view	if browser then List.concatMap (\( kid, name ) -> List.filterMap (\( k, x ) -> if N.toChars k == name then Just ( kid, x ) else Nothing ) (T5.Map.toLi
+c	let	work	62	Ficus.Mono.Unbox	532	site	slotsE	List.map (\( c, n ) -> local c n) (T5.List.zip lay.lAll names)
+c	argument	work	62	Ficus.Mono.WrapperMain	80	follow	Compiler.Ficus.Mono.WrapperMain.follow args	List.map (inEnv env) part ++ args
+c	argument	work	62	Ficus.Mono.WrapperMain	80	follow	Compiler.Ficus.Mono.WrapperMain.follow args	List.map (inEnv env) as_ ++ args
+c	let	work	62	Ficus.Mono.WrapperMain	80	follow	v', st'	bind owner x (inEnv env v) st
+c	let	work	62	Ficus.Mono.WrapperMain	80	follow	s', st1	bind owner "case" (inEnv env s) st
+c	let	work	62	Ficus.Mono.WrapperMain	80	follow	env', st3	List.foldl (\x acc -> one acc x) ( env, st1 ) (patBinders p)
+c	let	work	62	Ficus.Mono.WrapperMain	80	follow	env', st'	List.foldl (\x acc -> param acc x) ( inherited, st ) (T5.List.zip d.mdParams mine)
+c	argument	work	62	Type.Instantiate	30	fromSrcType	Compiler.Type.Instantiate.fromSrcType freeVars	T5.Map.fromList (List.map (\( n, _ ) -> ( n, PlaceHolder n )) targs)
+c	argument	work	62	Type.Readout	419	matchT	local goList bs	T5.Map.elems (T5.Map.intersection f2 f1)
+c	let	work	62	Type.Solve	108	solve	typed	List.concatMap (\( name, A.At region var ) -> List.filterMap (\x -> case x of Just (Requirements.Typed wheres) -> Just ( ( name, var, wheres ), rank =
+c	argument	work	62	Elm.Details	758	crawlKernel	Compiler.Elm.Kernel.fromByteString foreigns	T5.Map.mapMaybe getDepHome foreignDeps
+c	argument	work	61	AST.Utils.Type	39	dealias	Compiler.AST.Utils.Type.dealiasHelp typeTable	T5.Map.fromList args
+c	argument	work	61	Canonicalize.Derive	99	checkLines	local go acc	List.reverse es ++ acc
+c	argument	work	61	Canonicalize.Kind	161	walkRow	Compiler.Canonicalize.Kind.walkRow above	T5.Map.unionWith (\a b -> Maybe.withDefault a (Row.mergeField Type.iteratedDealias a b)) above own
+c	argument	work	61	Canonicalize.Selectors	298	au	local con k	List.length args
+c	argument	work	61	Canonicalize.Type	112	canonicalizeType	Compiler.Canonicalize.Type.checkArity answer	Can.TAlias home name (T5.List.zip argNames cargs) (Can.Holey aliasedType)
+make	argument	work	61	Ficus.JsElab.Expr	46	elabExpr	Compiler.Ficus.JsElab.Expr.elabLocalDef env	{ env | subst_ = T5.Map.union s env.subst_ }
+make	let	work	61	Ficus.JsElab.Expr	46	elabExpr	env'	List.foldl (\x acc -> bindDef acc x) env ds
+make	argument	work	61	Ficus.JsElab.Expr	137	letCopies	Compiler.Ficus.JsElab.Expr.elabLocalDef env	{ env | subst_ = T5.Map.union s env.subst_ }
+make	let	work	61	Ficus.JsElab.Members	90	eqFn	structural	List.all (\r -> case r of Structural -> True _ -> False )
+make	let	work	61	Ficus.JsElab.Members	198	compareFn	subject	R.strip t
+make	argument	work	61	Ficus.JsElab.Members	399	memberAt	Compiler.Ficus.JsElab.Members.traceChoice t	R.strip t
+c	argument	work	61	Ficus.Mono.Borrow	385	updateParamsFrom	local found env	T5.Map.delete n env
+c	let	work	61	Ficus.Mono.CGen.Expr	662	vdomCall	sizes	List.map (\x -> if isRec x then "sizeof(" ++ objType [ x.mRep ] ++ ")" else "0" ) xs
+c	let	work	61	Ficus.Mono.Hoist	264	firstIterOk	m	readsVec names sc
+c	let	work	61	Ficus.Mono.Hoist	311	settleWalk	assumedFail	List.concatMap (\x -> case x of Just a -> List.filterMap (\i -> if T5.Set.member (RParam i) failed then Just i else Nothing ) a _ -> [] ) [ assumed ]
+c	let	work	61	Ficus.Mono.Hoist	433	node	full	List.length args == n
+c	let	work	61	Ficus.Mono.HoistCheck	150	hoistCheck	n	List.length callee.mdParams
+c	let	work	61	Ficus.Mono.Known	475	rwCallBase	first, rest	T5.List.splitAt n args
+c	argument	work	61	Ficus.Mono.Known	528	forceIter	Compiler.Ficus.Mono.Known.forceIter env	T5.Map.delete n env
+c	let	work	61	Ficus.Mono.Known	679	iterInlineOnce	newSet	T5.Set.fromList st.sNew
+c	let	work	61	Ficus.Mono.Known	812	tryExpand	bodies	List.concatMap (\x -> List.filterMap (\x_1 -> case x_1 of Just b -> Just b _ -> Nothing ) [ x.mdBody ] ) (d :: fam)
+c	let	work	61	Ficus.Mono.Known	812	tryExpand	allStatic	List.all (\v -> List.member v [ KStatic, KFun, KFloat ]) ks
+c	let	work	61	Ficus.Mono.Known	910	trySpecialize	bodies	List.concatMap (\x -> List.filterMap (\x_1 -> case x_1 of Just b -> Just b _ -> Nothing ) [ x.mdBody ] ) (d :: fam)
+c	let	work	61	Ficus.Mono.Known	910	trySpecialize	origin	T5.Map.findWithDefault c c st0.sOrigin
+c	let	work	61	Ficus.Mono.Known	910	trySpecialize	spineUsed	T5.Map.findWithDefault 0 origin st0.sSpineN
+c	let	work	61	Ficus.Mono.Known	910	trySpecialize	used	T5.Map.findWithDefault 0 origin st0.sPerOrig
+c	argument	work	61	Ficus.Mono.KnownAlt	143	walk	Compiler.Ficus.Mono.KnownAlt.shadow ns	patVars p
+c	let	work	61	Ficus.Mono.LeafSplit	157	analyse	rb	List.map (\( _, b ) -> go True later before_1 b) bs
+c	let	work	61	Ficus.Mono.LeafSplit	157	analyse	restUses	List.any (\( c_1, b_1 ) -> mentions c_1 || mentions b_1) rest || mentions f
+c	let	work	61	Ficus.Mono.LeafSplit	157	analyse	prior	List.take k rs
+c	argument	work	61	Ficus.Mono.ListFuse	190	calmFn	local fnClone n	List.length args
+c	let	work	61	Ficus.Mono.Rc.Walk	263	rcApply	argUses	List.map (\a -> ( if refClass a.mRep then UOwn else UScalar , a ) ) args
+c	let	work	61	Ficus.Mono.Rc.Walk	343	rcCase	binders	List.filterMap (\( _, v, c ) -> if refClass c then Just v else Nothing ) cell.cellVars
+c	argument	work	61	Ficus.Mono.Rc.Walk	343	rcCase	Compiler.Ficus.Mono.Rc.Reuse.lateOk bset	T5.Set.fromList binders
+c	let	work	61	Ficus.Mono.Rc.Walk	343	rcCase	allConsumed	List.all (\( _, v, _ ) -> T5.Set.member v consumed) usedRef
+c	let	work	61	Ficus.Mono.Spec.Base	247	unescape	hexValue	String.foldl (\c acc -> acc * 16 + digit c) 0
+c	let	work	61	Ficus.Mono.Spec.Expr	383	specLet	funs	List.filterMap (\d -> if isFun d then Just d else Nothing ) defs
+c	argument	work	61	Ficus.Mono.Spec.Inference	39	deadByMembers	local loop se	{ se | seEnv = T5.Map.union new se.seEnv }
+c	argument	work	61	Ficus.Mono.Spec.Keys	65	ordered	local initOrder inside	T5.Set.fromList ms
+c	argument	work	61	Ficus.Mono.Spec.Types	122	classOfT	Compiler.Ficus.Mono.Spec.Types.classOfName _	List.length args
+c	argument	work	61	Ficus.Mono.Spec.Types	189	classOfM	Compiler.Ficus.Mono.Spec.Types.classOfName _	List.length args
+c	let	work	61	Ficus.Mono.Unbox	268	analyse	aliveSet	T5.Set.fromList alive
+c	let	work	61	Ficus.Mono.Unbox	532	site	mine	T5.Set.fromList ct.cSlots
+c	argument	work	61	Ficus.Mono.Unbox	532	site	Compiler.Ficus.Mono.Unbox.splitLeaves xs	List.map (\j -> T5.List.index slotsE j) ct.cSlots
+make	let	work	61	Generate.JavaScript	231	addJsKernel	own	List.concatMap (\x -> case x of Just mk -> named "author/project" o.joModule mk _ -> [] ) [ o.joMarker ]
+c	let	work	61	Nitpick.PatternMatches	368	toSimplifiedUsefulRows	nextRow	[ simplify pattern ]
+c	argument	work	61	Nitpick.PatternMatches	383	isUseful	Compiler.Nitpick.PatternMatches.specializeRowByCtor arity	List.length args
+c	argument	work	61	Nitpick.PatternMatches	383	isUseful	Compiler.Nitpick.PatternMatches.isUseful vector	List.repeat arity Anything ++ patterns
+c	argument	work	61	Reporting.Doc	309	toJsonHelp	Compiler.Reporting.Doc.toJsonHelp revChunks	T5.String.replicate indent ' ' :: "\n" :: revChunks
+c	let	work	61	Reporting.Error.Type	206	toReport	newLines	List.map (\( member, tipe ) -> Kernel.Doc.green (Kernel.Doc.append (D.fromChars var) (Kernel.Doc.append (Kernel.Doc.text " has ") (Kernel.Doc.append (
+c	let	work	61	Type.Constrain.Expression	607	constrainDef	expected	FromAnnotation name (List.length typedArgs) TypedBody r.t_result_
+c	argument	work	61	Type.Constrain.Expression	698	recDefsHelp	Compiler.Type.Constrain.Expression.constrain expected	FromAnnotation name (List.length typedArgs) TypedBody r.t_result_
+c	let	work	61	Type.Constrain.Pattern	240	addCtor	freeVarDict	T5.Map.fromList typePairs
+c	argument	work	61	Type.Dump	289	walkExpr	Compiler.Type.Dump.walkExpr ctx	{ ctx | vals_ = T5.Map.union binders ctx.vals_ }
+c	argument	work	61	Type.Members	479	resolve	Compiler.AST.WellKnown.builtinOfApp arity	List.length args
+c	argument	work	61	Type.Members	479	resolve	local builtin parts	T5.Map.elems fields ++ others
+c	argument	work	61	Type.Readout	277	canToT	Compiler.Type.Readout.canToT params	T5.Map.fromList argTypes
+c	argument	work	61	Type.Readout	419	matchT	local aliasNamed arity	List.length as_
+c	argument	work	61	Type.Readout	419	matchT	local aliasNamed arity	List.length bs
+c	let	work	61	Type.Solve	108	solve	cycles	case T5.Map.toList r.header_ of ( name, A.At region _ ) :: _ -> if hiddenCycle && List.isEmpty r.errors_ && List.isEmpty escapes then [ Error.HiddenCy
+c	argument	work	61	Type.Solve	718	typeToVar	Compiler.Type.Solve.typeToVar aliasDict	T5.Map.fromList argVars
+c	argument	work	61	Type.Solve	807	srcTypeToVar	Compiler.Type.Solve.srcTypeToVar flexVars	T5.Map.fromList argVars
+c	argument	work	61	Type.Unify	445	unifyFlexSuperStructure	local container parts	T5.Map.elems fields ++ others
+c	let	work	61	Type.Unify	760	unifyRecord	otherFields	T5.Map.union uniqueFields1 uniqueFields2
+c	argument	work	61	Type.Unify	820	unifySharedFields	Compiler.Type.Unify.merge content	Structure (Record1 (T5.Map.union matchingFields otherFields) ext)
+make	let	work	55	Ficus.JsElab.Decls	65	elabTop	topVars	Maybe.withDefault T5.Map.empty <| T5.Maybe.chain (T5.Map.lookup name env0.annotations_) <| \(Can.Forall _ t) -> T5.Maybe.chain (T5.Map.lookup (Recorde
+c	let	work	55	Ficus.Mono.Borrow	60	inferBorrow	consumed	T5.Set.unions [ ownedVars ctx body , tailBad ctx d , if projRule then projOwned ctx d else T5.Set.empty , if reuseRule then reuseOwned ctx d else T5.S
+c	let	work	54	Ficus.Mono.CGen.Program	71	generateWith	extra	List.concatMap structDef (T5.Set.toList final.gExtraStructs) ++ List.map objectDef (T5.Set.toList final.gExtraObjs) ++ List.concatMap vecDescDef (T5.S
+c	let	work	48	Ficus.Mono.Inline	108	inlineStats	referenced	T5.Set.fromList (List.concat (List.concatMap (\d -> List.filterMap (\x -> case x of Just bd -> Just (exprRefs bd) _ -> Nothing ) [ d.mdBody ] ) clones
+c	let	work	47	Type.Dump	719	instanceText	sigCtx	if not isRecUse then ctx else let members = case calleeGroupId of Nothing -> T5.Set.empty Just gid -> T5.Set.fromList (List.filterMap (\( k, ( g, _ ) 
+c	argument	work	46	Ficus.Mono.Known	1045	checkScope	local walk bound	T5.Set.fromList (List.map Tuple.first d.mdParams ++ List.map Tuple.first (T5.Map.findWithDefault [] d.mdClone caps) )
+c	let	work	46	Parse.Number	35	number	outcome	case Word8.toInt w of 48 -> chompZero (P.plus r.pos_ 1) r.end_ _ -> chompInt (P.plus r.pos_ 1) r.end_ (fromDecDigit w)
+c	let	work	45	Canonicalize.DeriveChecks	128	writtenShape	real	deepDealias (Maybe.withDefault wrapped (Maybe.map Tuple.first (Constraints.unwrap wrapped)))
+other	let	work	45	Elm.Compiler.Type	124	decoder	parser	P.specialize (\_ _ -> ()) (P.map (fromRawType << Tuple.first) Type.expression)
+make	let	work	45	Ficus.JsEqCheck	121	check	eqAt	close (T5.Set.union known (T5.Set.fromList (List.filterMap (\x -> case x of At _ f v -> Just ( f, v ) _ -> Nothing ) facts ) ) )
+c	let	work	45	Ficus.Mono.IterState	48	stateProgramWith	roots	T5.Set.fromList (Maybe.withDefault [] (Maybe.map List.singleton prog.mpMain) ++ T5.Map.elems prog.mpMembers )
+c	let	work	45	Ficus.Mono.Known	293	finalPlan	roots	Maybe.withDefault [] (Maybe.map List.singleton prog.mpMain) ++ T5.Map.elems prog.mpMembers ++ List.filterMap (\d -> if not (candidate d) then Just d.m
+c	let	work	45	Elm.Details	293	verifyApp	directDeps	if promote then T5.Map.union (T5.Map.map (always ()) outline.app_deps_direct_) overlayPkgs else T5.Map.map (always ()) outline.app_deps_direct_
+c	let	work	44	Ficus.Mono.Borrow	60	inferBorrow	updates	T5.Set.union seeds (if updateRule then updateParamsFrom seeds clones0 else T5.Set.empty )
+c	let	work	44	Ficus.Mono.Borrow	222	tailBad	env0	T5.Map.fromList (List.map (\( ( n, _ ), o ) -> ( n, o == Borrowed )) (T5.List.zip params (paramOwns d)) )
+c	let	work	44	Ficus.Mono.CGen.Program	71	generateWith	lazyOut	lazyUsed (T5.String.unlines (List.filter (not << isLazyLine) final.gOut))
+c	let	work	44	Ficus.Mono.IterState	48	stateProgramWith	res	case results of [ c ] -> if d.mdResult == CRef then if List.all (leafOk d.mdClone (List.filterMap (\( i, c_1, _ ) -> if c_1 == c then Just (Tuple.firs
+c	let	work	44	Ficus.Mono.Known	293	finalPlan	inputRefs	T5.Set.fromList (List.concat (List.concatMap (\d -> List.filterMap (\x -> case x of Just b -> Just (exprRefs b) _ -> Nothing ) [ d.mdBody ] ) clones )
+c	let	work	44	Ficus.Mono.Modules	84	shapeOf	env	T5.Map.fromList (List.map (\( i, v ) -> ( TV.varToChars v, TyCon ("#" ++ String.fromInt i) [] )) (List.indexedMap Tuple.pair r.u_vars_) )
+c	argument	work	44	Ficus.Mono.RcCheck	444	tailCheck	local go env	T5.Map.fromList (List.map (\( ( n, _ ), o ) -> ( n, o == Borrowed )) (T5.List.zip params (paramOwns d)) )
+c	let	work	44	Ficus.Mono.Spec.Keys	65	ordered	cycles	T5.Map.fromList (List.concatMap (\x -> case x of T5.Graph.CyclicSCC ms -> if List.length (List.concatMap (\m -> List.filterMap (\x_1 -> case x_1 of Ju
+c	let	work	44	Ficus.Mono.Unbox	627	unboxProgram	wrapperUses	let useKinds b = let subject = b.mNode otherwise () = List.concatMap useKinds (children b) in case subject of MCall h args -> case h.mNode of MGlobal 
+other	let	work	44	Deps.Diff	114	isEquivalentUnion	allEquivalent	List.map2 isEquivalentAlias (List.map (Docs.Alias oldComment oldVars) oldTypes) (List.map (Docs.Alias newComment newVars) newTypes)
+other	let	work	44	Terminal.Error	365	flagErrorToDocs	unknownName	String.fromList (T5.List.takeWhile (\v -> '=' /= v) (T5.List.dropWhile (\v -> '-' == v) (String.toList unknown)) )
+c	let	work	43	Canonicalize.Module	231	canonicalizeExports	names	T5.Map.fromList (List.map valueToName values)
+make	let	work	43	Ficus.JsElab.Decls	82	elabTop1	dicts	T5.Map.fromList (List.map (\( ( _, m, n ), l ) -> ( ( n, N.toChars m ), l )) (T5.List.zip keys locals) )
+make	let	work	43	Ficus.JsEqCheck	121	check	overlays	T5.Set.fromList (List.filterMap (\(Opt.Global h n) -> if N.toChars n == "FicVectorBuiltin" then Just (Members.homeChars h) else Nothing ) (T5.Map.keys
+make	let	work	43	Ficus.JsEqCheck	121	check	stamped	T5.Set.fromList (List.filterMap (\(Opt.Global h n) -> if n == stampName then Just (Members.homeChars h) else Nothing ) (T5.Map.keys nodes) )
+c	argument	work	43	Ficus.Mono.Borrow	320	hybridOwned	local roots env	T5.Map.fromList (List.map (\n -> ( n, n )) (T5.Set.toList params))
+c	argument	work	43	Ficus.Mono.CGen.Base	212	clsOf	Compiler.Ficus.Mono.Spec.Types.classOfM enums	T5.Map.union (Sized.sizedEnums info.iUnions) (T5.Map.map .usEnum info.iUnions)
+c	let	work	43	Ficus.Mono.CGen.Functions	31	genFunction	entryPs	List.map (\i -> localName (Tuple.first (T5.List.index d.mdParams i))) (Maybe.withDefault [] (Maybe.map .ucEntry claim))
+c	let	work	43	Ficus.Mono.CGen.Program	71	generateWith	schedText	if String.contains "fic_browser_" body then case BrowserFx.patchReplay schedText6 of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> ide
+c	let	work	43	Ficus.Mono.HoistCheck	150	hoistCheck	binders	List.concatMap Tuple.first (allBinders b)
+c	let	work	43	Ficus.Mono.HoistCheck	150	hoistCheck	nParam	List.length (List.filter ((\v -> v == n) << Tuple.first) params)
+c	let	work	43	Ficus.Mono.IterState	48	stateProgramWith	newResult	T5.Map.fromList (List.filterMap (\x -> case x of ( c, ( _, Just r ) ) -> Just ( c, r ) _ -> Nothing ) (T5.Map.toList changes) )
+c	let	work	43	Ficus.Mono.LeafSplit	78	planSplit	whole	not (List.isEmpty (List.filterMap (\x -> case x of Ok () -> Just () _ -> Nothing ) uses ) )
+c	let	work	43	Ficus.Mono.LeafSplit	78	planSplit	fieldReads	T5.List.nubBy (\( i, _, _ ) ( j, _, _ ) -> i == j) (List.sortBy (\( i, _, _ ) -> i) (List.filterMap (\x -> case x of Err r -> Just r _ -> Nothing ) us
+c	let	work	43	Ficus.Mono.LeafSplit	93	rewriteSplit	whole	{ mRep = CStruct fs , mNode = MRecord (List.map (\( i, c ) -> ( case T5.Map.lookup i names of Just value -> value Nothing -> "f" ++ String.fromInt i ,
+c	let	work	43	Ficus.Mono.ListFuse	90	mkEnv	enums	T5.Map.fromList (List.map (\( n, u ) -> ( n, u.usEnum )) (T5.Map.toList unions))
+c	let	work	43	Ficus.Mono.Spec.Inference	39	deadByMembers	here	Maybe.withDefault [] (Maybe.map Determined.typeVarNames raw)
+c	let	work	43	Ficus.Mono.Spec.Keys	65	ordered	reachable	let go seen p2 = case p2 of [] -> seen c :: cs -> if T5.Set.member c seen then go seen cs else go (T5.Set.insert c seen) (refsOf c ++ cs) in T5.Set.to
+c	let	work	43	Ficus.Mono.Spec.Keys	173	keyFor	t	case T5.Map.lookup n subst of Just value -> applyDefault dead value Nothing -> defaultKind KAny
+c	argument	work	43	Ficus.Mono.Spec.Members	433	vectorSortMember	Compiler.Ficus.Mono.Spec.Members.holdsMember tops	T5.Map.filter (not << (Derived.isDerivedStub << (\v -> case v of Compiler.Ficus.Mono.Spec.Base.Src r -> r.srcDef ) ) ) tops
+c	argument	work	43	Ficus.Mono.Spec.Resolve	82	resolve	Compiler.Ficus.Mono.Spec.IterRange.iterRangeRedirect mtype	T5.Maybe.chain schemeInst <| \( _, inst ) -> case mtypeOf se.seEnv (applyDefault (\n -> not (T5.Map.member n se.seEnv)) inst) of Err err -> always Not
+c	let	work	43	Ficus.Mono.Spec.Resolve	82	resolve	instD	Maybe.map (applyDefault (\n -> not (T5.Map.member n se.seEnv)) << Tuple.second) schemeInst
+c	let	work	43	Ficus.Mono.Stdin	72	wasmRefusal	onlyStdin	List.all (\l -> List.any (\v -> String.contains v l) [ "fic_io_read_" ]) (List.filterMap (\l -> if String.startsWith "static const fic_ffia_desc " l t
+c	let	work	43	Ficus.Mono.Unbox	695	checkWorkers	byWorker	T5.Map.fromList (List.map (\w -> ( w.wId, w )) (T5.Map.elems workers))
+c	let	work	43	Ficus.Mono.Unbox	760	kernelResults	ctorType	T5.Map.fromList (List.concatMap (\( t, u ) -> List.map (\( n, _, _ ) -> ( n, t )) u.usCtors) (T5.Map.toList prog.mpUnions) )
+c	let	work	43	Optimize.Module	317	addRecDefs	cycle	List.foldr addValueName T5.Set.empty defs
+c	let	work	43	Type.Members	237	shapeErrors	written	List.foldr (\( _, t ) acc -> Can.TLambda t acc) result (List.drop (Constraints.hiddenCount def) args)
+c	let	work	43	Elm.Details	293	verifyApp	overlayPkgs	T5.Map.map (always ()) (T5.Map.filterWithKey (\k _ -> List.member (Pkg.toChars k) [ "elm/json" , "elm/bytes" , "elm/parser" , "elm/random" , "elm/rege
+c	let	work	43	Generate	285	checkForEq	mains	List.map (\home -> Opt.Global home (N.fromString (S.fromChars "main"))) (T5.Map.keys (gatherMains pkg objects roots))
+other	let	work	43	FicusTest	113	run	command	T5.String.unwords <| [ "ficus test --fuzz=" ++ String.fromInt fuzz , "--seed=" ++ String.fromInt seed ] ++ (if wasm then [ "--target=wasm" ] else [] )
+other	argument	work	43	FicusTest	113	run	Terminal.FicusTest.ficusMake args	[ T5.FilePath.combine "src" mainFile, "--output=" ++ program ] ++ (if wasm then [ "--target=wasm" ] else [] ) ++ List.filterMap (\x -> case x of Just 
+c	let	work	43	Make	647	writeJsOverlays	fsText	FsOverlay.fileSystemSource (String.contains "\"elm/bytes\"" jsonText) (String.contains "\"elm/time\"" jsonText)
+c	let	work	42	Canonicalize.Derive	262	finish	stubs	T5.Map.fromList (List.filterMap (\r -> if not (Derive.isEnumMember r.member_) then Just ( Members.mangle (tname r.type_) (fromChars r.member_) , Deriv
+c	let	work	42	Canonicalize.Derive	305	checkParts	missing	if needs then List.head (List.filterMap (\( path, t ) -> lacks table r.member_ path t) parts ) else Nothing
+c	let	work	42	Canonicalize.DeriveChecks	46	nonRegularGroup	group	T5.Set.filter (\n -> T5.Set.member tipe (reach n)) (reach tipe)
+c	argument	work	42	Canonicalize.DeriveChecks	46	nonRegularGroup	local walk seen	T5.Map.singleton tipe (List.map Can.TVar r.u_vars_)
+c	let	work	42	Canonicalize.Selectors	198	toU	self	firstOwner (dealias r.type_)
+c	let	work	42	Compile	203	markCustomOperators1	definesEq	List.any (\def -> Maybe.map Tuple.second (AMembers.split (Members.nameOf def)) == Just eqName) (Members.defsOf r.decls_)
+c	let	work	42	Elm.Interface	151	restrictValues	exportedTypes	List.filterMap (\( name, ( _, export ) ) -> if isUnion export then Just (T.nameToChars name) else Nothing ) (T5.Map.toList r.e_types_)
+make	let	work	42	Ficus.JsEqCheck	121	check	reachable	walk T5.Set.empty roots
+make	let	work	42	Ficus.JsEqCheck	121	check	reachableIds	T5.Set.map idOf reachable
+c	let	work	42	Ficus.Mono.Borrow	60	inferBorrow	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones0)
+c	let	work	42	Ficus.Mono.Borrow	60	inferBorrow	mismatched	T5.Set.fromList (List.concatMap (\d -> List.concatMap (\x -> case x of Just body -> List.map (\( c, i ) -> ( c, i )) (mismatches body) _ -> [] ) [ d.m
+c	let	work	42	Ficus.Mono.Borrow	385	updateParamsFrom	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones)
+c	let	work	42	Ficus.Mono.CGen.Functions	31	genFunction	test	String.join " && " (List.map (\p -> MtMode.rcIsOne p) entryPs)
+c	let	work	42	Ficus.Mono.Hoist	365	walkClone	gone	T5.Map.findWithDefault T5.Set.empty ( d.mdClone, assumed ) dropped
+c	let	work	42	Ficus.Mono.Hoist	365	walkClone	cx	{ cxSelf = d.mdClone , cxOut = out , cxRootPos = rootPos , cxParamNames = T5.Map.fromList (List.map (\i -> ( Tuple.first (T5.List.index params i), i )
+c	let	work	42	Ficus.Mono.HoistCheck	150	hoistCheck	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) program.mpClones)
+c	let	work	42	Ficus.Mono.HoistCheck	150	hoistCheck	evidence	let seen ev p e = (case e.mNode of MCall r args -> case r.mNode of MKernel k _ -> T5.List.or (List.filterMap (\x -> let ( j, r_1 ) = x in case r_1.mNo
+c	let	work	42	Ficus.Mono.HoistCheck	150	hoistCheck	letBound	List.concatMap (\x -> case x of ( ns, True ) -> ns _ -> [] ) (allBinders b)
+c	let	work	42	Ficus.Mono.HoistCheck	150	hoistCheck	nBound	List.length (List.filter (\v -> v == n) binders)
+c	let	work	42	Ficus.Mono.HoistCheck	150	hoistCheck	nLet	List.length (List.filter (\v -> v == n) letBound)
+c	let	work	42	Ficus.Mono.Inline	121	table	liftedCap	T5.Set.fromList (List.filterMap (\d -> if d.mdLifted /= Nothing then if not (knownOn && List.isEmpty (T5.Map.findWithDefault [ ( "", CRef ) ] d.mdClon
+c	let	work	42	Ficus.Mono.Inline	121	table	owners	T5.Set.fromList (List.concatMap (\d -> List.filterMap (\x -> case x of Just o -> Just o _ -> Nothing ) [ d.mdLifted ] ) clones )
+c	argument	work	42	Ficus.Mono.Inline	223	inlineDef	Compiler.Ficus.Mono.Inline.rw tab	{ tab | tCur = Just me , tDefs = T5.Map.filterWithKey (\c _ -> keep c) tab.tDefs , tProd = T5.Set.filter keep tab.tProd }
+c	let	work	42	Ficus.Mono.Inline	390	ruleB	re	{ reVars = T5.Map.fromList (List.filterMap (\x -> case x of ( _, Ok ( p_1, a, c ) ) -> if a.mRep /= c then Just ( p_1, a.mRep ) else Nothing _ -> Noth
+c	let	work	42	Ficus.Mono.Inline	577	instantiate	env	T5.Map.fromList (List.map (\( p, b ) -> ( p , case b of Err err -> .mNode err Ok value -> (\( p_1, _ ) -> MLocal p_1) value ) ) binds )
+c	let	work	42	Ficus.Mono.IterState	48	stateProgramWith	results0	T5.Map.fromList (List.filterMap (\d -> if d.mdKind == Function then Just ( d.mdClone, d.mdResult ) else Nothing ) clones0 )
+c	let	work	42	Ficus.Mono.IterState	48	stateProgramWith	calls	T5.Map.fromListWith (++) (List.concatMap (\d -> List.concatMap (\x -> case x of Just b -> List.map (\( c, as_ ) -> ( c, [ ( d.mdClone, as_ ) ] )) (cal
+c	let	work	42	Ficus.Mono.IterState	48	stateProgramWith	refs	T5.Map.fromListWith (+) (List.concatMap (\d -> List.map (\r -> ( r, 1 )) (Maybe.withDefault [] (Maybe.map exprRefs d.mdBody) ++ d.mdNeeds) ) clones )
+c	let	work	42	Ficus.Mono.Known	293	finalPlan	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) allDefs)
+c	let	work	42	Ficus.Mono.Known	293	finalPlan	reach	walk T5.Set.empty roots
+c	let	work	42	Ficus.Mono.Known	1071	checkClosed	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) after)
+c	let	work	42	Ficus.Mono.KnownAlt	108	knownAltProgram	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones)
+c	argument	work	42	Ficus.Mono.KnownAlt	302	siteOf	Compiler.Ficus.Mono.Known.headOrSelf ps	List.map Tuple.first d.mdParams
+c	let	work	42	Ficus.Mono.LeafSplit	78	planSplit	names	T5.Map.fromList (List.map (\( i, f, _ ) -> ( i, f )) fieldReads)
+c	let	work	42	Ficus.Mono.LeafSplit	93	rewriteSplit	names	T5.Map.fromList (List.map (\( i, f, _ ) -> ( i, f )) plan.plFields)
+c	let	work	42	Ficus.Mono.ListFuse	232	chainOf	fits	classesFit sourceClass (List.reverse stages) el
+c	let	work	42	Ficus.Mono.Marks	56	computeWith	byCallee	T5.Map.fromListWith (++) (List.concatMap (\u -> List.map (\c -> ( c, [ u ] )) ((case u of Compiler.Ficus.Mono.Facts.UseFact r -> r.ufCallee ) :: Maybe
+c	argument	work	42	Ficus.Mono.Print	34	renderProgram	Compiler.Ficus.Mono.Print.renderClone byId	T5.Map.fromList (List.map (\c -> let (CloneId k) = c.mdClone in ( k, c ) ) p.mpClones )
+c	let	work	42	Ficus.Mono.Rc.Top	35	rcProgramStats	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones)
+c	let	work	42	Ficus.Mono.Rc.Walk	53	trySplit	roots	T5.Set.fromList (T5.Map.elems ctx.cViews)
+c	let	work	42	Ficus.Mono.RcCheck	73	rcCheck	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones)
+c	argument	work	42	Ficus.Mono.Spec.Members	155	builtinMember	local kernel key	Key [ ByApp (AList (boxed (classOfM enums e))) ]
+c	let	work	42	Ficus.Mono.Twin	45	twinProgram	asValue	T5.Set.fromList (List.concatMap ((\v -> Maybe.withDefault [] (Maybe.map valueRefs v)) << .mdBody) clones)
+c	let	work	42	Ficus.Mono.Unbox	268	analyse	defs	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones)
+c	let	work	42	Ficus.Mono.Unbox	450	leafCtor	assigned	T5.Map.fromList (T5.List.zip ct.cSlots leaves)
+c	let	work	42	Ficus.Mono.Unbox	627	unboxProgram	defs	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones)
+c	let	work	42	Ficus.Mono.Unbox	627	unboxProgram	slotsE	List.map (\( c, n ) -> local c n) (T5.List.zip lay.lAll names)
+c	let	work	42	Ficus.Mono.Unbox	736	checkCounted	workerIds	T5.Set.fromList (List.filterMap (\d -> if String.endsWith workerSuffix d.mdName then Just d.mdClone else Nothing ) prog.mpClones )
+c	let	work	42	Ficus.Mono.Unbox	760	kernelResults	workerIds	T5.Set.fromList (List.filterMap (\d -> if String.endsWith workerSuffix d.mdName then Just d.mdClone else Nothing ) prog.mpClones )
+c	let	work	42	Ficus.Mono.UnboxCapture	53	capturedRefFields	arity	T5.Map.fromList (List.map (\d -> ( d.mdClone, List.length d.mdParams )) defs)
+c	argument	work	42	Optimize.Module	246	addDef	Compiler.Optimize.Module.addDefHelp args	List.map Tuple.first typedArgs
+c	let	work	42	Reporting.Doc	395	encodeChunks	chars	String.concat (List.reverse revChunks)
+c	let	work	42	Type.Dump	719	instanceText	ownedNames	List.map (\( u, tok ) -> ( u, tok )) (T5.Map.toList ctx.owned_)
+c	let	work	42	Type.Dump	719	instanceText	factBinds	List.concatMap (\( u, i ) -> List.filterMap (\x -> case x of Just value -> if not (isIdentity u value && not isRecUse) then let owners = T5.List.nub (
+c	let	work	42	Type.Requirements	334	defaultAndReport	members	List.map (N.toChars << .member_) group
+c	let	work	42	Type.Requirements	334	defaultAndReport	relaxed	List.filterMap (\x -> case x of Just t -> Just t _ -> Nothing ) (List.map .default_ group)
+c	let	work	42	Type.Store.Persistent	293	modifyPool	points	func (T5.Map.findWithDefault [] rank table)
+c	let	work	42	Elm.Details	727	noteSurrogate	report	Syntax.toReport (Code.toSource bytes) err
+other	let	work	42	Diff	202	writeDiff	localizer	L.fromNames (T5.Map.union oldDocs newDocs)
+c	let	work	42	Make	647	writeJsOverlays	conText	Stdin.consoleSource (String.contains "\"elm/bytes\"" jsonText)
+make	let	work	42	WebHtml	70	defaultOutput	elmOnly	List.all ((\v -> v == ".elm") << T5.FilePath.takeExtension) paths
+c	argument	work	41	Canonicalize.Constraints	109	checkVars	Compiler.Canonicalize.Constraints.peel n	List.length hidden
+c	argument	work	41	Canonicalize.Constraints	136	checkShapes	Compiler.Canonicalize.Constraints.peel n	List.length hidden
+c	argument	work	41	Canonicalize.Constraints	136	checkShapes	Compiler.AST.WellKnown.fitsVar written	Selectors.dealias memberType
+c	let	work	41	Canonicalize.Derive	184	stub	used	List.concatMap (\( _, args ) -> List.concatMap srcVars args) variants
+c	argument	work	41	Canonicalize.Derive	184	stub	Compiler.Canonicalize.DeriveEnum.body ctors	List.map (\( A.At _ n, _ ) -> n) variants
+c	let	work	41	Canonicalize.DeriveEnum	31	body	n	List.length ctors
+c	argument	work	41	Canonicalize.Selectors	117	local	Compiler.Canonicalize.Selectors.peel n	hiddenCount args
+make	let	work	41	Ficus.JsElab.Decls	82	elabTop1	env'	{ env | dicts_ = T5.Map.union dicts env.dicts_ }
+make	let	work	41	Ficus.JsElab.Operators	189	opHead	subject	R.strip t
+make	let	work	41	Ficus.JsElab.Stamp	65	allowed	node	case node0 of Opt.Link g -> T5.Map.findWithDefault node0 g nodes _ -> node0
+c	argument	work	41	Ficus.Mono.BrowserFx	111	patchReplay	Compiler.Ficus.Mono.BrowserFx.replaceOnce new	T5.String.unlines (" fic_timer t;" :: step ++ [ " t = fic_tm[0];" ])
+c	argument	work	41	Ficus.Mono.BrowserFx	111	patchReplay	Compiler.Ficus.Mono.BrowserFx.replaceOnce new	T5.String.unlines (" fic_timer t;" :: step)
+c	let	work	41	Ficus.Mono.CGen.Program	71	generateWith	pkUsed	List.any (\l -> List.any (\v -> String.contains v l) [ "fic_pk_", "fic_us_slice(" ]) final.gOut
+c	let	work	41	Ficus.Mono.CGen.Program	172	program_1	globalPaths	List.concatMap (\d -> refPaths d.mdResult (globalName d)) values
+c	let	work	41	Ficus.Mono.CGen.Values	209	specCode	moved	List.map (\( _, _, i ) -> i) bs
+c	let	work	41	Ficus.Mono.Hoist	182	entryCandidates	n	List.length d.mdParams
+c	let	work	41	Ficus.Mono.HoistCheck	150	hoistCheck	n	List.length d.mdParams
+c	let	work	41	Ficus.Mono.Inline	295	caseIdentity	ids	List.map identity bs
+c	let	work	41	Ficus.Mono.IterState	48	stateProgramWith	arity	List.length d.mdParams
+c	let	work	41	Ficus.Mono.IterState	48	stateProgramWith	results	List.filterMap (\x -> case x of ( _, c, True ) -> Just c _ -> Nothing ) ps
+c	argument	work	41	Ficus.Mono.IterState	48	stateProgramWith	local leafOk vs	List.filterMap (\( i, c_1, _ ) -> if c_1 == c then Just (Tuple.first (T5.List.index d.mdParams i)) else Nothing ) ps
+c	let	work	41	Ficus.Mono.Known	383	spineParam	idx	T5.List.elemIndex p ps
+c	let	work	41	Ficus.Mono.Known	898	headOrSelf	idx	T5.List.elemIndex p ps
+c	argument	work	41	Ficus.Mono.Loop	41	patchSched	Compiler.Ficus.Mono.Loop.replaceOnce new	T5.String.unlines [ " fic_timer t;" , " if (fic_loop_drain()) continue; /* IO-c (FFI-e2): the posted work first (fic_loop.h) */" , " if (fic_clock_vir
+c	argument	work	41	Ficus.Mono.Loop	41	patchSched	Compiler.Ficus.Mono.Loop.replaceOnce new	T5.String.unlines [ " if (!fic_clock_virtual && fic_loop_nw != 0 && !fic_loop_polled) { fic_loop_polled = 1; fic_loop_wait(0.0); continue; } /* IO-c: 
+c	argument	work	41	Ficus.Mono.Loop	41	patchSched	Compiler.Ficus.Mono.Loop.replaceOnce new	T5.String.unlines [ "/* IO-c: the timers; then, while a source outside the program is pending (a token, a watched fd), wait for it */" , "static FIC_U
+c	let	work	41	Ficus.Mono.PortsHeader	37	portsHeader	guardName	"FIC_PORTS_" ++ String.map (\c -> if T5.Char.isAlphaNum c then T5.Char.toUpper c else '_' ) moduleName ++ "_H"
+c	argument	work	41	Ficus.Mono.Spec.Externs	34	externDeclErrors	Compiler.Ficus.Mono.Io.runtimeOwned names	List.map (\d_1 -> defNameChars d_1) m.mmDefs
+c	let	work	41	Ficus.Mono.Spec.Growth	112	admit	count	T5.Map.findWithDefault 0 did g.gGrown
+c	let	work	41	Ficus.Mono.Spec.Inference	131	determinedByMembers	known	T5.Map.filterWithKey (\n _ -> not (isHole s n)) s
+c	let	work	41	Ficus.Mono.Spec.Keys	173	keyFor	viaUnion	unionRowVars unions scheme
+c	let	work	41	Ficus.Mono.Spec.Resolve	82	resolve	rounds53	List.any (\v -> String.startsWith v se.seDid) [ "elm/random:Random.peel", "elm-explorations/test:Test.Runner.fnvHash" ]
+c	let	work	41	Ficus.Mono.Unbox	268	analyse	aliveSet	T5.Set.fromList alive
+c	argument	work	41	Ficus.Mono.Unbox	627	unboxProgram	Compiler.Ficus.Mono.Unbox.splitLeaves xs	List.map (\j -> T5.List.index slotsE j) ct.cSlots
+c	let	work	41	Ficus.Mono.Unbox	627	unboxProgram	newClones	List.concat converted
+c	argument	work	41	Ficus.Mono.WebMisc	56	patchSched	Compiler.Ficus.Mono.WebMisc.replaceOnce new	String.concat [ " case FIC_BIND_ENDIAN: { /* WEB-misc: Bytes.getHostEndianness, 0 = LE, 1 = BE */\n" , " uint32_t one = 1;\n" , " fic_sched_resume(p, 
+c	let	work	41	Ficus.Mono.WebMisc	101	patchZone	zoneText	T5.String.unlines [ "/* WEB-misc (Ficus.Mono.WebMisc.patchZone): the zone of Time.here and Time.getZoneName. Native: the offset as before and the" , "
+c	let	work	41	Parse.Extern	52	symbolPart	afterKw	spacesEnd 6
+c	let	work	41	Parse.Extern	52	symbolPart	afterTask	spacesEnd (afterKw + 4)
+c	let	work	41	Parse.Extern	52	symbolPart	quoteAt	if isAsync then spacesEnd (afterTask + 5) else if isTask then afterTask else afterKw
+c	let	work	41	Parse.Members	174	deriveImports	present	List.filterMap (\x -> case x.alias_ of Nothing -> let (A.At _ name) = x.import_ in Just (Module.toChars name) _ -> Nothing ) imports
+c	argument	work	41	Type.Constrain.Module	74	letPort	Compiler.Type.Instantiate.fromSrcType freeVars	T5.Map.map VarN vars
+c	let	work	41	Type.Members	479	resolve	sizedIds	List.map (\t -> "author/project:" ++ t ++ "." ++ t) [ "Int8", "Int16", "Int32", "Word8", "Word16", "Word32", "Word64", "Float32" ]
+c	argument	work	41	Type.Members	479	resolve	local unify' more	List.concat children
+c	let	work	41	Type.Members	681	hold	no	List.filterMap (\x -> case x of ( n, False ) -> Just n _ -> Nothing ) byName
+c	argument	work	41	Type.Members	855	sweep	Compiler.Type.Members.splitArgs n	List.length wheres
+c	let	work	41	Type.Requirements	334	defaultAndReport	floatFirst	List.any (\v -> List.member v [ "div", "fromFloat" ]) members || List.any (\v -> v == floatT) relaxed
+c	argument	work	41	Type.Store.Persistent	281	readPool	Compiler.Type.Store.Persistent.inside value	T5.Map.findWithDefault [] rank table
+c	let	work	41	Build	1206	getRootInfoHelp	srcDirs	if overlay then List.filterMap (\((AbsoluteSrcDir p) as d) -> if Just p == extra then Just d else Nothing ) r.srcDirs_ else r.srcDirs_
+c	let	work	41	Elm.Details	281	verifyPkg	exactDeps	T5.Map.map (\(Solver.Details v _) -> v) solution
+c	let	work	41	Elm.Details	427	verifyDep	fingerprint	T5.Map.intersectionWith (\(Solver.Details v _) _ -> v) solution directDeps
+c	let	work	41	Generate	119	typeDumps	others	List.filterMap (\( n, bs ) -> if Module.toChars n /= "Vector" then Just bs else Nothing ) dumps
+other	let	work	41	Terminal.Chomp	133	chompCompleteArgs	numChunks	List.length chunks
+other	let	work	41	Init	67	init	indirects	T5.Map.difference solution defaults
+c	argument	work	41	Make	647	writeJsOverlays	Compiler.Ficus.Mono.FileSystem.fileSystemSource bytes	String.contains "\"elm/bytes\"" jsonText
+c	argument	work	41	Make	647	writeJsOverlays	Compiler.Ficus.Mono.FileSystem.fileSystemSource time	String.contains "\"elm/time\"" jsonText
+c	argument	work	41	Make	647	writeJsOverlays	Compiler.Ficus.Mono.Stdin.consoleSource bytes	String.contains "\"elm/bytes\"" jsonText
+make	let	work	41	Wasm	103	findSdk	bad	List.filterMap (\x -> case x of Err ( True, why ) -> Just why _ -> Nothing ) results
+c	let	work	32	Reporting.Error.Type	206	toReport	settle	case kind of Just "number" -> [ D.reflow <| "Only a number literal gives the type, and `Int` and `Float` do not have " ++ oneOrThem needed ++ ". Write
+c	let	work	24	Canonicalize.Derive	282	stubBodies	kernel	Module.getKernel (Module.fromString (S.fromChars ("Elm.Kernel." ++ Derive.kernelHome)))
+make	argument	work	24	Ficus.JsElab.Members	304	customMember	Compiler.Ficus.JsElab.Facts.recordSubst callee	Members.homeChars home ++ "." ++ N.toChars (Members.mangle tipe (fromChars member))
+c	let	work	24	Ficus.Mono.Rc.Walk	263	rcApply	hUse	let subject = h.mNode otherwise () = if refClass h.mRep then UBorrow else UScalar in case subject of MGlobal c -> let next () = if List.isEmpty (T5.Ma
+c	let	work	24	Type.Solve	108	solve	tools	{ instantiate_ = \(Can.Forall freeVars srcType) -> srcTypeToVariable nextRank nextPools freeVars srcType , introduce_ = introduce nextRank nextPools ,
+make	argument	work	23	Ficus.JsElab.Members	198	compareFn	local go t	R.TCon ModuleName.list (T.nameFromString (S.fromChars "List")) [ e ]
+c	argument	work	23	Ficus.Mono.CGen.Expr	65	genExpr	Compiler.Ficus.Mono.CGen.Values.adapt v	case constText info d of Just value -> identity value Nothing -> globalName d
+c	argument	work	23	Ficus.Mono.CGen.Expr	239	jsArrayCall	Compiler.Ficus.Mono.CGen.Values.adaptOwn v	"fic_ja_" ++ fold ++ "(" ++ f_1 ++ ", " ++ maskOf [ ca, cb ] ++ ", " ++ wordMk cb acc_1 ++ ", " ++ a_1 ++ ")" ++ wordSel cb
+c	let	work	23	Elm.Details	678	crawlOverlay	path	T5.FilePath.combine dir (T5.FilePath.addExtension (Module.toFilePath name) "elm")
+make	argument	work	22	Ficus.JsElab.Expr	46	elabExpr	Compiler.Ficus.JsElab.Operators.opHead _	( ModuleName.basics, N.negate )
+make	argument	work	22	Ficus.JsElab.Expr	172	headOf	Compiler.Ficus.JsElab.Operators.classify scheme	R.canToTType (Constraints.fullType t)
+make	let	work	22	Ficus.JsElab.Members	198	compareFn	builtin	core ModuleName.basics "compare"
+make	argument	work	22	Ficus.JsElab.Members	384	requiredAt	Compiler.Ficus.JsElab.Base.request memberType	Just (substT s (R.canToTType r.r_type_))
+c	let	work	22	Ficus.Mono.CGen.Expr	313	vectorCall	wh	"\"" ++ Tuple.first (cString w) ++ "\""
+c	argument	work	22	Ficus.Mono.Hoist	264	firstIterOk	local go names	if mentions names rhs then T5.Set.insert x names else names
+c	let	work	22	Ficus.Mono.Rc.Walk	343	rcCase	env2	if refClass s.mRep then T5.Map.insert t s.mRep env1 else env1
+c	let	work	22	Ficus.Mono.Reuse	73	placeToken	elseE	if List.isEmpty rest then final else node (MIf rest final)
+c	argument	work	22	Ficus.Mono.Unbox	162	leavesOfBody	local go fwd	T5.Map.insert v (altFwd g p) fwd
+c	argument	work	22	Parse.String	66	chompChar	local loop cur	slide cur (Word64.fromInt delta)
+c	argument	work	22	Parse.String	183	singleString	local loop cur	slide cur (Word64.fromInt delta)
+c	argument	work	22	Parse.String	240	multiString	local loop cur	slide cur (Word64.fromInt delta)
+c	let	work	22	Reporting.Error.Type	206	toReport	first	case use of UseSelector m -> "I cannot tell which type's `" ++ m ++ "` to use here:" UseLiteral -> "I cannot tell which type this Float literal is. It
+c	argument	work	22	Type.Constrain.Expression	856	typedArgsHelp	Compiler.Type.Constrain.Expression.typedArgsHelp index	if isHidden pattern then index else Index.next index
+c	argument	work	22	Type.Members	479	resolve	local builtin kind	if IterMembers.isContainerId (Members.typeId home name) then WK.BIterable else WK.BContainer
+c	let	work	22	Type.Solve	108	solve	useName	if Selectors.isAttachedHome home then Selectors.selectorKey name else name
+c	argument	work	21	Canonicalize.Expression	217	canonicalizeBinops	Compiler.Canonicalize.Expression.findVarQual prefix	RangeImport.prefix
+c	let	work	21	Canonicalize.FicPayload	95	check	tid	ficusId home name
+c	argument	work	21	Canonicalize.Kind	116	walkType	Compiler.Canonicalize.Kind.walkRow above	resolveFields env fields
+c	let	work	21	Canonicalize.Kind	196	satisfies	isList	case tipe of Can.TType _ n [ _ ] -> T.nameToChars n == "List" _ -> False
+c	argument	work	21	Data.Index	106	indexedZipWithHelp	Compiler.Data.Index.indexedZipWithHelp revListZ	func (ZeroBased index) x y :: revListZ
+c	let	work	21	Elm.Kernel	134	chompChunks	js	toBS fpc lastPos pos
+c	argument	work	21	Elm.Kernel	134	chompChunks	Compiler.Elm.Kernel.chompChunks cur	slide cur 1
+c	argument	work	21	Elm.Kernel	134	chompChunks	Compiler.Elm.Kernel.chompChunks cur	newline cur
+c	let	work	21	Elm.Kernel	170	chompTag	enum, newEnums	lookupEnum (word - 48) name es
+make	argument	work	21	Ficus.JsElab.Expr	33	elabDef	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns args env
+make	argument	work	21	Ficus.JsElab.Expr	46	elabExpr	Compiler.Ficus.JsElab.Operators.classify scheme	R.canToTType scheme
+make	argument	work	21	Ficus.JsElab.Expr	46	elabExpr	Compiler.Ficus.JsElab.Operators.applyHead func	at (Can.VarForeign home name (Can.Forall fv scheme))
+make	argument	work	21	Ficus.JsElab.Expr	46	elabExpr	Compiler.Ficus.JsElab.Operators.applyHead func	at (Can.Negate e_1)
+make	argument	work	21	Ficus.JsElab.Expr	46	elabExpr	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns ps env
+make	let	work	21	Ficus.JsElab.Expr	46	elabExpr	env'	bindDef env d
+make	argument	work	21	Ficus.JsElab.Expr	46	elabExpr	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns [ p ] env
+make	argument	work	21	Ficus.JsElab.Expr	172	headOf	Compiler.Ficus.JsElab.Facts.recordGlobal inst	nodeType env located
+make	argument	work	21	Ficus.JsElab.Members	384	requiredAt	Compiler.Ficus.JsElab.Members.memberAt member	N.toChars r.r_member_
+make	argument	work	21	Ficus.JsElab.Members	384	requiredAt	Compiler.Ficus.JsElab.Base.request member	N.toChars r.r_member_
+make	argument	work	21	Ficus.JsElab.Members	399	memberAt	Compiler.Ficus.JsElab.Members.eqFn region	A.zero
+make	argument	work	21	Ficus.JsElab.Members	399	memberAt	Compiler.Ficus.JsElab.Members.compareFn region	A.zero
+c	let	work	21	Ficus.Mono.Borrow	60	inferBorrow	ctx	ownCtx caps cs
+c	let	work	21	Ficus.Mono.Borrow	222	tailBad	viaScrutinee	case s.mNode of MLocal n -> stable env n _ -> False
+c	let	work	21	Ficus.Mono.CGen.Expr	313	vectorCall	st	vecStore info key
+c	let	work	21	Ficus.Mono.CGen.Expr	313	vectorCall	ty	VecStore.storeType st c
+c	let	work	21	Ficus.Mono.CGen.Expr	313	vectorCall	refs	vecHasRefs c
+c	argument	work	21	Ficus.Mono.CGen.Expr	839	kernelCall	Compiler.Ficus.Mono.CGen.Values.adapt v	"(" ++ classType tupleC ++ "){ " ++ c ++ ", " ++ r ++ " }"
+c	argument	work	21	Ficus.Mono.CGen.Expr	839	kernelCall	Compiler.Ficus.Mono.ExternTask.signature what	"the extern task of C symbol `" ++ ExternAsync.cSymbol sym ++ "`"
+c	let	work	21	Ficus.Mono.Hoist	213	search	ben	benefit env finalWalks table
+c	let	work	21	Ficus.Mono.Hoist	213	search	ev	vecEvidence finalWalks table
+c	argument	work	21	Ficus.Mono.Hoist	264	firstIterOk	local go names	names_1 p
+c	let	work	21	Ficus.Mono.Hoist	433	node	owns	paramOwns callee
+c	let	work	21	Ficus.Mono.HoistCheck	150	hoistCheck	owns	paramOwns callee
+c	let	work	21	Ficus.Mono.Known	329	rw	known	case v_1.mNode of MGlobal l -> case staticCode info st l of Just code -> Just code _ -> Nothing _ -> Nothing
+c	let	work	21	Ficus.Mono.Known	579	tryExpandIter	ipos	iterPosOf info st0 c
+c	argument	work	21	Ficus.Mono.Known	579	tryExpandIter	Compiler.Ficus.Mono.Known.copyFamilyWith limit	budget
+c	let	work	21	Ficus.Mono.Known	679	iterInlineOnce	counts	refCounts live
+c	let	work	21	Ficus.Mono.Known	812	tryExpand	fam	family defs c
+c	let	work	21	Ficus.Mono.Known	910	trySpecialize	fam	family defs c
+c	let	work	21	Ficus.Mono.Known	1011	mapChildrenM	same	ok e.mNode
+c	argument	work	21	Ficus.Mono.Known	1137	copyFamilyWith	Compiler.Ficus.Mono.Known.copyExpr env0	base x
+c	argument	work	21	Ficus.Mono.Known	1189	copyExpr	local go env	bind [ n ] env
+c	let	work	21	Ficus.Mono.KnownAlt	143	walk	inner	shadow [ n ] env
+c	let	work	21	Ficus.Mono.KnownAlt	143	walk	again	dispatch sel v_1.mRep leaves
+c	let	work	21	Ficus.Mono.Rc.Walk	343	rcCase	consumed	ownedVars ctx.cOwn b
+c	let	work	21	Ficus.Mono.Rc.Walk	343	rcCase	env1	consumedAfter env liveS
+c	argument	work	21	Ficus.Mono.Rc.Walk	343	rcCase	local branches root	if refClass s.mRep then Just t else Nothing
+c	argument	work	21	Ficus.Mono.Spec.Expr	129	specExpr	Compiler.Ficus.Mono.BrowserFx.visibilityField local	N.toChars n
+c	argument	work	21	Ficus.Mono.Spec.Expr	129	specExpr	Compiler.Ficus.Mono.BrowserFx.visibilityField field	N.toChars fld
+c	let	work	21	Ficus.Mono.Spec.Expr	383	specLet	kinds	kindList sch
+c	argument	work	21	Optimize.Module	200	addDecls	Compiler.Optimize.Module.addDecls graph	addRecDefs home defs graph
+c	argument	work	21	Parse.Number	149	chompInt	Compiler.Parse.Number.chompInt n	10 * n + fromDecDigit subject
+c	let	work	21	Parse.NumberUnderscore	37	rescan	w	byte i
+c	argument	work	21	Parse.String	66	chompChar	local loop cur	slide cur 1
+c	argument	work	21	Parse.String	183	singleString	local loop cur	slide cur 1
+c	argument	work	21	Parse.String	183	singleString	local loop revChunks	addEscape (ES.CodePoint 39) chunk0 pos revChunks
+c	argument	work	21	Parse.String	183	singleString	local loop revChunks	addEscape (ES.CodePoint code) chunk0 pos revChunks
+c	argument	work	21	Parse.String	240	multiString	local loop cur	slide cur 1
+c	argument	work	21	Parse.String	240	multiString	local loop revChunks	addEscape (ES.CodePoint 34) chunk0 pos revChunks
+c	argument	work	21	Parse.String	240	multiString	local loop revChunks	addEscape (ES.CodePoint 39) chunk0 pos revChunks
+c	argument	work	21	Parse.String	240	multiString	local loop cur	newline cur
+c	argument	work	21	Parse.String	240	multiString	local loop revChunks	addEscape (ES.CodePoint 10) chunk0 pos revChunks
+c	argument	work	21	Parse.String	240	multiString	local loop revChunks	addEscape (ES.CodePoint 13) chunk0 pos revChunks
+c	argument	work	21	Parse.String	240	multiString	local loop revChunks	addEscape (ES.CodePoint code) chunk0 pos revChunks
+c	let	work	21	Reporting.Error.Type	206	toReport	t	typeLine localizer tipe
+c	let	work	21	Reporting.Error.Type	206	toReport	use	useOf function
+c	let	work	21	Type.Constrain.Expression	351	constrainIf	boolExpect	FromContext region IfCondition Type.bool
+c	argument	work	21	Type.Members	479	resolve	local unify owner	Error.MemberOfType (T.nameToChars name)
+c	argument	work	21	Type.Members	479	resolve	local builtin tname	T.nameToChars name
+c	argument	work	21	Type.Members	479	resolve	local shaped tname	T.nameToChars name
+c	argument	work	21	Type.Members	479	resolve	local sizedBuiltin m	N.toChars obligation.member_
+c	argument	work	21	Type.Members	479	resolve	Compiler.AST.IterMembers.annotation tid	Members.typeId home name
+c	argument	work	21	Type.Members	479	resolve	Compiler.AST.WellKnown.builtinHas member	N.toChars obligation.member_
+c	argument	work	21	Type.Members	479	resolve	local shaped tname	TV.varToChars name
+c	let	work	21	Type.Solve	108	solve	kind	Requirements.kindOfHeader r.kinds_ r.header_
+c	argument	work	21	Elm.Details	802	compileIn	Builder.Elm.Details.compileIn pkg	Pkg.dummyName
+make	let	work	21	WebHtml	238	base64	alphabet	Kernel.ByteString.fromLatin1 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+c	let	work	17	Parse.Number	35	number	underscored	case NU.rescan r.pos_ (P.minus r.end_ r.pos_) of NU.OkInt n value -> let newCur = slide r.cursor_ (Word64.fromInt n) np = P.plus r.pos_ n in P.cok (In
+c	let	work	17	Parse.Number	35	number	elmOutcome	case outcome of Err newPos problem -> if underscoreAt newPos then ficus (errAt newPos problem) else case problem of E.NumberDot value -> if dotsAfter 
+other	argument	work	12	Main	53	commands	Terminal.Terminal.app commands	[ repl , init , versionCmd , reactor , make , run progArgs , test , gui , install , bump , diff , publish ]
+c	let	work	7	Ficus.Mono.CGen.Program	71	generateWith	schedText0	if usesConc then (case patchSched schedRuntime of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> identity value ) ++ "\n" ++ MtMode.pic
+c	let	work	6	Canonicalize.Environment.BuiltinList	44	addQualifiedTypes	oldHasReal	Maybe.withDefault False (Maybe.map (not << isInjected) (T5.Map.lookup T.list existing))
+c	let	work	6	Ficus.Mono.Rc.Top	35	rcProgramStats	ctx	{ cClones = byId , cCaps = caps , cOwn = ownCtx caps clones , cViews = T5.Map.empty , cLate = T5.Map.empty , cDeferred = T5.Set.empty , cTwinCaps = T5
+other	argument	work	6	Publish	378	register	Builder.Http.upload parts	[ Http.filePart "elm.json" "elm.json" , Http.jsonPart "docs.json" "docs.json" (Docs.encode docs) , Http.filePart "README.md" "README.md" , Http.string
+make	let	work	5	Ficus.Dist	49	wasiSdkCandidates	beside	T5.FilePath.combine (T5.FilePath.takeDirectory (T5.FilePath.takeDirectory exe)) (T5.FilePath.combine "share" (T5.FilePath.combine "ficus" "wasi-sdk"))
+c	argument	work	5	Optimize.Module	55	optimizeWith	Compiler.Optimize.Module.addDecls graph	addEffects js r.name_ r.effects_ <| addUnions r.name_ r.unions_ <| addAliases r.name_ r.aliases_ { l_main_ = Nothing, l_nodes_ = T5.Map.empty, l_field
+make	argument	work	4	Ficus.JsElab.Decls	65	elabTop	Compiler.Ficus.JsElab.Decls.elabTop1 env	{ env0 | where_ = Module.toChars (case env0.home_ of ModuleName.Canonical r -> r.module_ ) ++ "." ++ Members.displayName name , encl_ = Members.homeCh
+c	let	work	4	Parse.Number	35	number	problem	let newCur = slide r.cursor_ (Word64.fromInt n) in P.cerr newCur (toError bad)
+c	let	work	4	Type.Dump	824	schemeOf	subst	case matchT realScheme raw of Err err -> always T5.Map.empty err Ok value -> identity value
+c	let	work	4	Type.Solve	493	discharge	tools	{ instantiate_ = \(Can.Forall freeVars srcType) -> srcTypeToVariable rank pools freeVars srcType , introduce_ = introduce rank pools , policy_ = Membe
+c	let	work	3	AST.WellKnown	94	fits	order	Can.TType ModuleName.basics (T.nameFromString (S.fromChars "Order")) []
+c	let	work	3	AST.WellKnown	154	fitsVar	order	Can.TType ModuleName.basics (T.nameFromString (S.fromChars "Order")) []
+c	let	work	3	AST.WellKnown	200	shapeAnnotation	order	Can.TType ModuleName.basics (T.nameFromString (S.fromChars "Order")) []
+make	let	work	3	Ficus.JsElab.Operators	73	classify	sortWith	at (Can.VarForeign home (fromChars "sortWith") dummy)
+c	let	work	3	Ficus.Mono.CGen.Program	71	generateWith	schedText2	if WebMisc.bodyUsesEndian body then case WebMisc.patchSched schedText1 of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> identity value
+c	let	work	3	Ficus.Mono.CGen.Program	71	generateWith	schedText3	if WebMisc.bodyUsesZone body then case WebMisc.patchZone schedText2 of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> identity value el
+c	let	work	3	Ficus.Mono.CGen.Program	71	generateWith	schedText5	if ExternAsync.usesAsync body then case ExternAsync.patchSched schedText4 of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> identity va
+c	let	work	3	Ficus.Mono.CGen.Program	71	generateWith	schedText6	if BrowserFx.bodyUsesBrowserFx body then case BrowserFx.patchSched schedText5 of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> identit
+c	let	work	3	Ficus.Mono.HoistCheck	150	hoistCheck	nr	if T5.Map.null claims then T5.Set.empty else nonRetaining program.mpClones caps
+c	let	work	3	Ficus.Mono.Inline	121	table	caps	if knownOn then captures clones else T5.Map.empty
+c	let	work	3	Ficus.Mono.Spec.Keys	173	keyFor	marked	not (T5.Set.null (Marks.marksOf marks cid i)) || forcedExact cid i
+c	let	work	3	Parse.RangeImport	29	add	range	{ import_ = A.At A.zero iterModule, alias_ = Just prefix, exposing_ = Src.Explicit [] }
+c	let	work	3	Reporting.Render.Code	158	drawLines	startLine	Word32.fromInt (Word64.toInt (A.toRow start))
+c	let	work	3	Reporting.Render.Code	158	drawLines	endLine	Word32.fromInt (Word64.toInt (A.toRow end))
+c	let	work	3	Ficus.ParserCompat	35	exposedFor	name	Module.fromString (S.fromChars advanced)
+c	argument	work	2	AST.IterMembers	75	annotation	local shape state	list (var "a")
+c	argument	work	2	AST.IterMembers	75	annotation	local shape state	list (var e)
+c	let	work	2	AST.KernelDebug	20	debugKernel	str	Can.TType ModuleName.string T.string []
+c	let	work	2	AST.WellKnown	94	fits	bool	Can.TType ModuleName.basics T.bool []
+c	let	work	2	AST.WellKnown	94	fits	float	Can.TType ModuleName.basics T.float []
+c	let	work	2	AST.WellKnown	94	fits	int	Can.TType ModuleName.basics T.int []
+c	let	work	2	AST.WellKnown	154	fitsVar	bool	Can.TType ModuleName.basics T.bool []
+c	let	work	2	AST.WellKnown	154	fitsVar	float	Can.TType ModuleName.basics T.float []
+c	let	work	2	AST.WellKnown	154	fitsVar	int	Can.TType ModuleName.basics T.int []
+c	let	work	2	AST.WellKnown	200	shapeAnnotation	bool	Can.TType ModuleName.basics T.bool []
+c	let	work	2	AST.WellKnown	200	shapeAnnotation	float	Can.TType ModuleName.basics T.float []
+c	let	work	2	AST.WellKnown	200	shapeAnnotation	int	Can.TType ModuleName.basics T.int []
+c	argument	work	2	Canonicalize.Derive	80	prepare	Compiler.Canonicalize.Derive.checkShadowed modul	Module.toChars (Src.getName modul)
+c	let	work	2	Canonicalize.DeriveEnum	31	body	x	N.fromString (S.fromChars "x")
+c	let	work	2	Compile	203	markCustomOperators1	eqName	N.fromString (S.fromChars "eq")
+make	argument	work	2	Ficus.JsElab.Facts	53	recordGlobal	Compiler.Ficus.JsElab.Facts.recordUse callee	Members.homeChars home ++ "." ++ N.toChars name
+make	let	work	2	Ficus.JsElab.Operators	73	classify	display	Module.toChars (case home of ModuleName.Canonical r -> r.module_ ) ++ "." ++ Members.displayName name
+c	argument	work	2	Ficus.Mono.CGen.Helpers	83	genHelper	Compiler.Ficus.Mono.CGen.Values.adapt v	"fic_ja_data(" ++ fl afcs 3 "a" ++ ")[i]" ++ wordSel ec
+c	let	work	2	Ficus.Mono.CGen.Program	71	generateWith	schedText1	if usesIoRt then case Io.patchSched schedText0 of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> identity value else schedText0
+c	let	work	2	Ficus.Mono.CGen.Program	71	generateWith	schedText4	if usesLoopRt then case Loop.patchSched schedText3 of Err err -> (\e -> "#error \"" ++ e ++ "\"\n") err Ok value -> identity value else schedText3
+c	let	work	2	Ficus.Mono.Spec.Inference	39	deadByMembers	raw	T5.Map.lookup (Recorder.exprKey region e) ctx.typed_.nodes_
+c	argument	work	2	Ficus.Mono.Spec.Main	52	specialize	Compiler.Ficus.Mono.VDom.isStaticViewType name	N.toChars (T.nameToName n)
+c	let	work	2	Ficus.Mono.Spec.Resolve	82	resolve	raw	T5.Map.lookup (Recorder.exprKey region e) ctx.typed_.nodes_
+c	let	work	2	Ficus.Mono.Spec.Resolve	82	resolve	schemeInst	T5.Maybe.chain raw (schemeOf ctx e)
+c	argument	work	2	Reporting.Error.Canonicalize	1147	notFound	local toDetails noSuggestionDetails	"The `" ++ Module.prefixToChars prefix ++ "` module does not expose a `" ++ toChars name ++ "` " ++ thing ++ "."
+c	argument	work	2	Reporting.Error.Canonicalize	1147	notFound	local toDetails yesSuggestionDetails	"The `" ++ Module.prefixToChars prefix ++ "` module does not expose a `" ++ toChars name ++ "` " ++ thing ++ ". These names seem close though:"
+c	let	work	2	Reporting.Error.Type	1032	toExprReport	itIs	case subContext of TypedIfBranch index -> "The " ++ D.ordinal index ++ " branch is" TypedCaseBranch index -> "The " ++ D.ordinal index ++ " branch is"
+c	let	work	2	Type.Members	237	shapeErrors	tname	T.nameFromString (S.fromChars tipe)
+c	argument	work	2	Type.Members	479	resolve	local shaped parts	if WK.builtinChildren kind (N.toChars obligation.member_) then parts else []
+c	let	work	2	Type.Requirements	334	defaultAndReport	intT	Can.TType ModuleName.basics T.int []
+c	let	work	2	Type.Requirements	334	defaultAndReport	floatT	Can.TType ModuleName.basics T.float []
+c	let	work	2	Deps.Registry	84	allPkgsDecoder	keyDecoder	Pkg.keyDecoder bail
+other	let	work	2	FicusTest	113	run	given	always (T5.IO.chain (ficusMake self rootDir [ "--output=/dev/null" ]) <| \_ -> failWith "`ficus test` cannot read the elm.json of this project." )
+make	let	work	2	GuiApp	97	prepare	name	case idFlag of Just value -> identity value Nothing -> T5.FilePath.takeBaseName out
+c	argument	work	2	Make	272	runLocked	Compiler.Ficus.Mono.Spec.Main.specialize marks	Marks.computeWith (MonoMembers.exactRoots mods) facts
+c	let	work	2	Make	272	runLocked	mainName	case Build.getRootNames artifacts of NE.CList m _ -> Module.toChars m
+c	argument	work	2	Make	572	cOutput	Terminal.WebHtml.reactorFor stuffDir	R.toAbsolutePath root (R.Relative (T5.FilePath.combine "elm-stuff" "ficus-web"))
+other	argument	work	2	Repl	301	attemptImport	Terminal.Repl.ifFail input	Import (Module.fromString (S.ascii "ERR")) src
+other	argument	work	2	Repl	329	attemptDeclOrExpr	Terminal.Repl.ifFail input	Type (T.nameFromString (S.ascii "ERR")) src
+c	let	work	1	AST.Constraints	145	wrap	home	ModuleName.basics
+c	let	work	1	AST.IterMembers	75	annotation	int	core "Basics" "Int" []
+c	argument	work	1	AST.IterMembers	75	annotation	local shape state	list entry
+c	let	work	1	AST.KernelDebug	20	debugKernel	a	Can.TVar TV.a
+c	argument	work	1	Canonicalize.Constraints	62	register	Compiler.Canonicalize.Constraints.checkNames r	Members.memberEnv name env
+c	argument	work	1	Canonicalize.Derive	140	checkBesideEq	Compiler.Canonicalize.DeriveChecks.besideEq tipe	tname r.type_
+c	let	work	1	Canonicalize.Derive	262	finish	table	TMembers.toTable ifaces modul
+c	argument	work	1	Canonicalize.Derive	305	checkParts	Compiler.Canonicalize.Derive.nonRegular tipe	tname r.type_
+c	let	work	1	Canonicalize.Environment.PreludeVector	80	addVectorType	home	ModuleName.Canonical { package_ = r.home_, module_ = vectorModule }
+c	argument	work	1	Canonicalize.FicPayload	51	checkPayload	Compiler.Canonicalize.FicPayload.check overlay	overlayIds ifaces
+c	argument	work	1	Canonicalize.IterMembers	49	alias_	Compiler.AST.IterMembers.conversion tid	containerId home
+c	let	work	1	Canonicalize.Members	79	resolve	chars	Module.prefixToChars prefix
+c	let	work	1	Compile	101	compileJs	table	Members.toTable ifaces canonical
+c	argument	work	1	Compile	101	compileJs	Compiler.Ficus.JsElab.Decls.elaborate unions	JsElab.unionsOf ifaces canonical
+c	argument	work	1	Compile	155	typeCheck	Compiler.Type.Solve.runWith table	Members.toTable ifaces canonical
+c	argument	work	1	Compile	155	typeCheck	Compiler.Type.Solve.runWith kinds	Requirements.kindsOf canonical
+c	argument	work	1	Compile	175	typeCheckTypedM	Compiler.Type.Solve.runWith table	Members.toTable ifaces canonical
+c	argument	work	1	Compile	175	typeCheckTypedM	Compiler.Type.Solve.runWith kinds	Requirements.kindsOf canonical
+other	argument	work	1	Elm.Docs	156	moduleDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "name"
+other	argument	work	1	Elm.Docs	156	moduleDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "comment"
+other	argument	work	1	Elm.Docs	156	moduleDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "unions"
+other	argument	work	1	Elm.Docs	156	moduleDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "aliases"
+other	argument	work	1	Elm.Docs	156	moduleDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "values"
+other	argument	work	1	Elm.Docs	156	moduleDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "binops"
+other	argument	work	1	Elm.Docs	172	dNamed	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "name"
+other	argument	work	1	Elm.Docs	198	dUnion	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "comment"
+other	argument	work	1	Elm.Docs	198	dUnion	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "args"
+other	argument	work	1	Elm.Docs	198	dUnion	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "cases"
+other	argument	work	1	Elm.Docs	230	dAlias	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "comment"
+other	argument	work	1	Elm.Docs	230	dAlias	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "args"
+other	argument	work	1	Elm.Docs	230	dAlias	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "type"
+other	argument	work	1	Elm.Docs	251	dValue	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "comment"
+other	argument	work	1	Elm.Docs	251	dValue	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "type"
+other	argument	work	1	Elm.Docs	273	dBinop	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "comment"
+other	argument	work	1	Elm.Docs	273	dBinop	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "type"
+other	argument	work	1	Elm.Docs	273	dBinop	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "associativity"
+other	argument	work	1	Elm.Docs	273	dBinop	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "precedence"
+c	argument	work	1	Elm.Kernel	97	parser	Compiler.Elm.Kernel.parseChunks vtable	toVarTable pkg foreigns imports
+other	argument	work	1	Elm.Package	182	nearbyNames	Compiler.Elm.Package.authorDistance given	S.toChars <| case author1 of Author x -> x
+make	argument	work	1	Ficus.JsElab.Decls	82	elabTop1	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns args env_1
+make	argument	work	1	Ficus.JsElab.Decls	82	elabTop1	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns args env
+make	let	work	1	Ficus.JsElab.Decls	82	elabTop1	s	follow requests required s0
+make	let	work	1	Ficus.JsElab.Members	284	memberOf	global	Members.mangle tipe mname
+make	argument	work	1	Ficus.JsElab.Members	284	memberOf	Compiler.Ficus.JsElab.Base.varExpr _	A.zero
+make	argument	work	1	Ficus.JsElab.Operators	73	classify	Compiler.Ficus.JsElab.Members.memberAt member	N.toChars p.member_
+make	argument	work	1	Ficus.JsElab.Operators	73	classify	Compiler.Ficus.JsElab.Base.request member	N.toChars p.member_
+make	argument	work	1	Ficus.JsElab.Operators	73	classify	Compiler.Ficus.JsElab.Operators.eqHead op	N.toChars name
+c	let	work	1	Ficus.Mono.Borrow	60	inferBorrow	seeds	modelSeeds root clones0
+c	let	work	1	Ficus.Mono.Borrow	60	inferBorrow	caps	captures clones0
+c	let	work	1	Ficus.Mono.Borrow	60	inferBorrow	sccs	sccOf clones0
+c	let	work	1	Ficus.Mono.Borrow	60	inferBorrow	recTypes	recursiveTypes unions
+c	let	work	1	Ficus.Mono.Borrow	159	stealRule	b	Kernel.Environment.lookup "FICUS_NO_STEAL_RULE"
+c	let	work	1	Ficus.Mono.CGen.Compare	98	memberCall	cls	clsOf info t
+c	argument	work	1	Ficus.Mono.CGen.Ports	52	portEncBody	Compiler.Ficus.Mono.CGen.Values.variable c	clsOf info fe
+c	argument	work	1	Ficus.Mono.CGen.Ports	52	portEncBody	Compiler.Ficus.Mono.CGen.Ports.portEncode v	vecRead info e "x" "i"
+c	argument	work	1	Ficus.Mono.CGen.Ports	52	portEncBody	Compiler.Ficus.Mono.CGen.Values.variable c	clsOf info ty
+c	let	work	1	Ficus.Mono.CGen.Program	71	generateWith	usesLoopRt	FfiLoop.usesLoop body
+c	argument	work	1	Ficus.Mono.CGen.Program	71	generateWith	Compiler.Ficus.Mono.ExternTask.runtimeAfterWith mid	ExternAsync.runtimeMid body
+c	argument	work	1	Ficus.Mono.CGen.Program	172	program_1	Compiler.Ficus.Mono.Layout.refPaths v	globalName d
+c	let	work	1	Ficus.Mono.CGen.Program	172	program_1	flagsT	workerFlags info root
+c	let	work	1	Ficus.Mono.CGen.Program	172	program_1	host	hasPorts info || flagsT /= Nothing
+c	argument	work	1	Ficus.Mono.CGen.Program	172	program_1	Compiler.Ficus.Mono.Io.runnerUsed outPorts	outPorts info
+c	argument	work	1	Ficus.Mono.CGen.Values	200	unpackDrops	Compiler.Ficus.Mono.Layout.refPaths v	localName s
+c	argument	work	1	Ficus.Mono.CGen.Values	209	specCode	Compiler.Ficus.Mono.CGen.Values.dupVars_1 v	localName v
+c	argument	work	1	Ficus.Mono.CGen.Values	232	dupVars	Compiler.Ficus.Mono.CGen.Values.dupVars_1 v	localName n
+c	argument	work	1	Ficus.Mono.CGen.Values	236	dropVars	Compiler.Ficus.Mono.Layout.refPaths v	localName n
+c	argument	work	1	Ficus.Mono.CGen.Values	333	readF	Compiler.Ficus.Mono.CGen.Values.adapt v	fl cs i p
+c	let	work	1	Ficus.Mono.CGen.VectorHelpers	128	vecRead	c	clsOf info e
+c	argument	work	1	Ficus.Mono.CGen.VectorHelpers	136	vecStoreType	Compiler.Ficus.Mono.VecStore.storeType c	clsOf info e
+c	let	work	1	Ficus.Mono.CGen.VectorHelpers	157	vecDescDef	ty	classType (CStruct fs)
+c	argument	work	1	Ficus.Mono.CGen.VectorHelpers	179	kernelValue	Compiler.Ficus.Mono.ExternTask.signature what	"the extern task of C symbol `" ++ ExternAsync.cSymbol sym ++ "`"
+c	let	work	1	Ficus.Mono.Inline	108	inlineStats	tab	table clones
+c	argument	work	1	Ficus.Mono.Known	158	mkInfo	Compiler.Ficus.Mono.KnownIter.iterPositions caps	captures clones
+c	let	work	1	Ficus.Mono.Known	1045	checkScope	caps	captures clones
+c	let	work	1	Ficus.Mono.Known	1071	checkClosed	caps	captures after
+c	let	work	1	Ficus.Mono.KnownAlt	302	siteOf	bodies	bodiesOf g d
+c	let	work	1	Ficus.Mono.LeafSplit	45	leafSplitOn	b	Kernel.Environment.lookup "FICUS_NO_LEAF_SPLIT"
+c	let	work	1	Ficus.Mono.ListFuse	59	listFuseStats	env	mkEnv prog
+c	let	work	1	Ficus.Mono.ListFuse	90	mkEnv	caps	captures clones
+c	argument	work	1	Ficus.Mono.Modules	49	fromCanonical	Compiler.Ficus.Mono.Effects.managerOf home	moduleChars canonical.name_
+c	let	work	1	Ficus.Mono.Rc.Top	35	rcProgramStats	caps	captures clones
+c	let	work	1	Ficus.Mono.Rc.Walk	53	trySplit	free	fvOf ctx e
+c	let	work	1	Ficus.Mono.RcCheck	73	rcCheck	caps	captures clones
+c	let	work	1	Ficus.Mono.Spec.Inference	39	deadByMembers	instance_	instance_Delayed ()
+c	let	work	1	Ficus.Mono.Spec.Keys	132	keyForM	marked	markedDelayed ()
+c	let	work	1	Ficus.Mono.Spec.Phases	114	requestManager	kinds	kindList scheme
+c	let	work	1	Ficus.Mono.Spec.Resolve	82	resolve	what	externWhat cid sym def
+c	argument	work	1	Ficus.Mono.Spec.Resolve	82	resolve	local selectorRef member	N.toChars n
+c	let	work	1	Ficus.Mono.Twin	45	twinProgram	caps	captures clones
+c	let	work	1	Ficus.Mono.Unbox	268	analyse	captured	capturedRefFields caps clones
+c	let	work	1	Ficus.Mono.Unbox	627	unboxProgram	caps	captures clones
+make	argument	work	1	Generate.JavaScript	72	usesLazy	Compiler.Ficus.JsOverlay.overlayOf m	Module.toChars r.module_
+make	argument	work	1	Generate.JavaScript	223	jsKernelOf	Compiler.Ficus.JsOverlay.overlayOf m	Module.toChars r.module_
+c	argument	work	1	Json.Encode	199	encode	Compiler.Json.Encode.encodeHelp indent	Kernel.ByteString.fromLatin1 ""
+c	argument	work	1	Nitpick.Extern	29	reachedExterns	Compiler.Ficus.JsOverlay.overlayOf m	Module.toChars r.module_
+c	let	work	1	Optimize.Module	133	addEffects	sub	Opt.Global home (N.ascii "subscription")
+c	let	work	1	Optimize.Module	133	addEffects	cmd	Opt.Global home (N.ascii "command")
+c	argument	work	1	Parse.Number	35	number	Compiler.Parse.Number.chompInt n	fromDecDigit w
+c	argument	work	1	Parse.Number	35	number	local ficus orElm	errAt newPos problem
+c	argument	work	1	Parse.Number	35	number	local intBeforeDots n	P.minus newPos r.pos_
+c	argument	work	1	Parse.Number	35	number	local intBeforeDots otherwise_	errAt newPos problem
+c	argument	work	1	Parse.Number	35	number	local ficus orElm	floatAt newPos
+c	let	work	1	Parse.NumberUnderscore	37	rescan	n	value 10 ds
+c	argument	work	1	Parse.String	32	character	Compiler.Parse.String.chompChar cursor0	slide r.cursor_ 1
+c	let	work	1	Parse.String	117	string	pos2	P.plus r.pos_ 2
+c	argument	work	1	Parse.String	117	string	Compiler.Parse.String.singleString cursor0	slide r.cursor_ 1
+c	argument	work	1	Parse.String	240	multiString	local loop cur	slide cursor0 3
+c	argument	work	1	Reporting.Error	138	moduleToDoc	Compiler.Reporting.Error.toReports source	Code.toSource r.source_
+c	argument	work	1	Reporting.Error	176	toJson	Compiler.Reporting.Error.toReports source	Code.toSource r.source_
+c	argument	work	1	Reporting.Error.Canonicalize	1147	notFound	local toDetails noSuggestionDetails	"I cannot find a `" ++ Module.prefixToChars prefix ++ "` module. Is there an `import` for it?"
+c	argument	work	1	Reporting.Error.Canonicalize	1147	notFound	local toDetails yesSuggestionDetails	"I cannot find a `" ++ Module.prefixToChars prefix ++ "` import. These names seem close though:"
+c	let	work	1	Reporting.Render.Code	206	renderPair	startRow2	A.toRow s2
+c	let	work	1	Reporting.Render.Code	206	renderPair	endRow2	A.toRow e2
+other	argument	work	1	Reporting.Warning	41	toReport	Compiler.Reporting.Warning.defOrPat pat	"If you are sure there is no typo, replace `" ++ Members.displayName name ++ "` with _ so future readers will not have to wonder why it is there!"
+c	argument	work	1	Type.Members	479	resolve	Compiler.AST.WellKnown.builtinHas member	N.toChars obligation.member_
+c	argument	work	1	Type.Members	479	resolve	Compiler.AST.WellKnown.builtinChildren member	N.toChars obligation.member_
+c	argument	work	1	Type.Members	855	sweep	local annotationOf var	TV.varToChars name
+c	let	work	1	Build	865	compileHelp	iface	I.fromModule pkg r.modul_ r.types_
+other	let	work	1	Build	1107	finalizeReplArtifacts	pkg	projectTypeToPkg env.project_
+c	let	work	1	Elm.Details	281	verifyPkg	exposedList	Outline.flattenExposed r.pkg_exposed_
+c	let	work	1	Elm.Details	487	build	path	artifactsPath cache pkg vsn
+c	argument	work	1	Elm.Details	727	noteSurrogate	Compiler.Reporting.Error.Syntax.toReport source	Code.toSource bytes
+c	argument	work	1	Elm.Details	923	downloadPackage	Builder.Http.writePackage destination	R.package cache pkg vsn
+c	argument	work	1	Elm.Details	949	endpointDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "url"
+c	argument	work	1	Elm.Details	949	endpointDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "hash"
+c	argument	work	1	Elm.Outline	264	decoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "type"
+c	argument	work	1	Elm.Outline	276	appDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "elm-version"
+c	argument	work	1	Elm.Outline	276	appDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "source-directories"
+c	argument	work	1	Elm.Outline	276	appDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "dependencies"
+c	argument	work	1	Elm.Outline	276	appDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "direct"
+c	argument	work	1	Elm.Outline	276	appDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "indirect"
+c	argument	work	1	Elm.Outline	276	appDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "test-dependencies"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "name"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "summary"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "license"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "version"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "exposed-modules"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "dependencies"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "test-dependencies"
+c	argument	work	1	Elm.Outline	287	pkgDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "elm-version"
+c	argument	work	1	Elm.Outline	326	depsDecoder	Compiler.Json.Decode.dict keyDecoder	Pkg.keyDecoder Exit.OP_BadDependencyName
+c	argument	work	1	Ficus.CorePackages	94	readSetting	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "ficus-core-packages"
+c	argument	work	1	Ficus.Manifest	83	ficusDecoder	Compiler.Json.Decode.maybeField key	Kernel.ByteString.fromLatin1 "ficus"
+c	argument	work	1	Ficus.Manifest	83	ficusDecoder	Compiler.Json.Decode.maybeField key	Kernel.ByteString.fromLatin1 "c-ffi"
+c	argument	work	1	Ficus.Manifest	88	cffiDecoder	local strings key	Kernel.ByteString.fromLatin1 "sources"
+c	argument	work	1	Ficus.Manifest	88	cffiDecoder	local strings key	Kernel.ByteString.fromLatin1 "include-dirs"
+c	argument	work	1	Ficus.Manifest	88	cffiDecoder	local strings key	Kernel.ByteString.fromLatin1 "pkg-config"
+c	argument	work	1	Ficus.Manifest	88	cffiDecoder	local strings key	Kernel.ByteString.fromLatin1 "libraries"
+c	argument	work	1	Ficus.Manifest	88	cffiDecoder	local strings key	Kernel.ByteString.fromLatin1 "cflags"
+c	argument	work	1	Ficus.Manifest	88	cffiDecoder	local strings key	Kernel.ByteString.fromLatin1 "ldflags"
+other	argument	work	1	Ficus.Manifest	113	keptFicus	Builder.Ficus.Manifest.rawField key	Kernel.ByteString.fromLatin1 "ficus"
+c	argument	work	1	Ficus.TypesFile	26	write	Compiler.Ficus.Mono.Modules.register m	Modules.fromCanonical isProject canonical typed
+c	argument	work	1	Ficus.TypesFile	26	write	Compiler.Ficus.Mono.Facts.register facts	{ mfName = Dump.moduleLabel canonical , mfProject = isProject , mfDefs = result.defFacts_ , mfInits = result.initFacts_ , mfUses = result.useFacts_ }
+c	let	work	1	Generate	185	c	graph	objectsToGlobalGraph objects
+c	let	work	1	Generate	194	managerOrder	graph	objectsToGlobalGraph objects
+other	let	work	1	Generate	215	repl	graph	objectsToGlobalGraph objects
+c	argument	work	1	Generate	249	checkForConstraints	Compiler.Ficus.JsOverlay.overlayOf m	Module.toChars r.module_
+c	argument	work	1	Generate	285	checkForEq	Compiler.Ficus.JsEqCheck.check stampName	JsElab.stampName
+c	argument	work	1	Reporting.Exit	986	toOutlineReport	Compiler.Reporting.Error.Json.toReport ftr	{ failureToReport_ = toOutlineProblemReport }
+c	argument	work	1	Reporting.Exit	986	toOutlineReport	Compiler.Reporting.Error.Json.toReport ftr	{ failureToReport_ = toFicusProblemReport }
+other	argument	work	1	FicusTest	113	run	Terminal.FicusTest.writeBytesIfChanged bytes	elmJson corePackages genSrc sourceDirs direct indirect
+other	argument	work	1	FicusTest	113	run	Terminal.FicusTest.writeIfChanged text	mainModule seed fuzz command listAll withTests
+other	let	work	1	FicusTest.Find	50	testFiles	testsDir	T5.FilePath.combine rootDir "tests"
+make	argument	work	1	GuiApp	161	readGuiJson	Builder.Ficus.Manifest.rawField key	Kernel.ByteString.fromLatin1 "ficus"
+make	argument	work	1	GuiApp	161	readGuiJson	Builder.Ficus.Manifest.rawField key	Kernel.ByteString.fromLatin1 "gui"
+make	argument	work	1	GuiApp	185	guiDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "service"
+make	argument	work	1	GuiApp	185	guiDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "reply"
+make	argument	work	1	GuiApp	185	guiDecoder	Compiler.Json.Decode.maybeField key	Kernel.ByteString.fromLatin1 "ports"
+make	let	work	1	GuiApp	265	genericPart	trailer	Kernel.ByteString.drop (size - 64) host
+other	argument	work	1	InitFiles	54	writeStarter	Terminal.InitFiles.writeNew text	mainFic
+c	argument	work	1	Make	272	runLocked	Terminal.Make.generate names	Build.getRootNames artifacts
+c	argument	work	1	Make	272	runLocked	Terminal.NativeHarden.flags scratch	T5.FilePath.takeDirectory target
+c	argument	work	1	Make	272	runLocked	Terminal.HostReactor.compile app	nativeApp html
+c	argument	work	1	Make	272	runLocked	Builder.Reporting.reportGenerate names	Build.getRootNames artifacts
+other	argument	work	1	Publish	243	commitHashDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "object"
+other	argument	work	1	Publish	243	commitHashDecoder	Compiler.Json.Decode.field key	Kernel.ByteString.fromLatin1 "sha"
+other	argument	work	1	Publish	378	register	Builder.Http.jsonPart value	Docs.encode docs
+other	argument	work	1	Publish	378	register	Builder.Http.stringPart string	Http.shaToChars sha
+other	argument	work	1	Publish	460	reportTagCheck	Terminal.Publish.reportCheck success	"Version " ++ V.toChars vsn ++ " is tagged on GitHub"
+other	argument	work	1	Publish	460	reportTagCheck	Terminal.Publish.reportCheck failure	"Version " ++ V.toChars vsn ++ " is not tagged on GitHub!"
+other	argument	work	1	Repl	329	attemptDeclOrExpr	Terminal.Repl.ifFail input	Decl (N.ascii "ERR") src
+other	argument	work	1	Repl	401	toDeclPosition	Compiler.Reporting.Error.Syntax.toReport source	Code.toSource src
+make	let	work	1	Wasm	214	compile	wasmOut	WasmReactor.wasmPathFor out
+make	argument	work	1	WasmReactor	97	shimText	Terminal.WasmReactor.replace new	T5.FilePath.takeFileName wasmFile

@@ -19,7 +19,8 @@ database are used. Run everything from the root of the compiler.
    `--subset` leaves such declarations out, and everything that needs them, so that the rest can be compiled.
    `--assume` (with `--subset`) gives what is not mapped a type and no body instead, which type checks every fully mapped declaration.
 5. `t5 preview --hie DIR --out DIR`: what is not mapped, over all modules except the hand written kernel modules; `t5-mapped.tsv` lists
-   the fully mapped declarations.
+   the fully mapped declarations, `t5-unmapped.tsv` says for each gap whether `make` to C needs it (`causes.py BEFORE AFTER`: by cause), and `t5-lazy.tsv` what Ficus computes
+   and Haskell only on some paths.
 6. `python3 ficus-tools/t5/check/check.py <compiler>`: the pilot modules and the rules fixture against Haskell. It also runs `check/io` (a whole program
    in `IO`, with loops of 1,000,000 rounds), `check/file` (the system and the module `File`), `check/doc` (documents) and `check/store` (the type
    checker's store), all with the kernels in `kernel/`. With `--all` (4 minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/assumed` has
