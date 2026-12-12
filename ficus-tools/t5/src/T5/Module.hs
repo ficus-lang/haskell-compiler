@@ -77,6 +77,8 @@ translateModule cx emitted rq = Output
     -- name that both have needs its module's full name
     unambiguous r
       | Just q <- refQual r, any (\h -> h /= refHome r && refName r `Set.member` namesOf h) (Map.findWithDefault [] q aliased) = r { refQual = Just (refHome r) }
+      -- a name that the source does not write takes the alias that the module is imported under for other names
+      | refQual r == Just (refHome r), q : _ <- [ q | (q, [h]) <- Map.toList aliased, h == refHome r, q /= h ] = r { refQual = Just q }
       | otherwise = r
     aliased = Map.map nub (Map.fromListWith (++) [ (q, [refHome r]) | e <- selected, r <- Set.toList (refsOf (emTop e)), Just q <- [refQual r] ])
     namesOf h = Map.findWithDefault Set.empty h owned

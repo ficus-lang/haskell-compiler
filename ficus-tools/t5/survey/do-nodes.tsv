@@ -72,13 +72,13 @@ Canonicalize.Selectors	344	15	0	FromLast	State	State (Map [U] Var, Int) (Maybe T
 Canonicalize.Type	42	3	0	FromLast	Result	Result i w Error Annotation
 Canonicalize.Type	84	9	0	FromLast	Result	Result i w Error Type
 Canonicalize.Type	113	3	0	FromLast	Result	Result i w Error Type
-Compile	70	3	0	FromLast	Either	Either Error Artifacts
-Compile	88	3	0	FromLast	Either	Either Error (Artifacts, Typed)
-Compile	103	3	0	FromLast	Either	Either Error Artifacts
-Compile	115	13	0	FromLast	Either	Either Error Artifacts
-Compile	120	11	0	FromLast	Either	Either Error Artifacts
-Compile	177	3	0	FromLast	IO	IO (Either [Error] (Map Name Annotation, Typed))
-Compile	185	11	0	FromLast	IO	IO (Either [Error] (Map Name Annotation, Typed))
+Compile	69	3	0	FromLast	Either	Either Error Artifacts
+Compile	87	3	0	FromLast	Either	Either Error (Artifacts, Typed)
+Compile	102	3	0	FromLast	Either	Either Error Artifacts
+Compile	114	13	0	FromLast	Either	Either Error Artifacts
+Compile	119	11	0	FromLast	Either	Either Error Artifacts
+Compile	176	3	0	FromLast	M	M Descriptor (Either [Error] (Map Name Annotation, Typed))
+Compile	184	11	0	FromLast	M	M Descriptor (Either [Error] (Map Name Annotation, Typed))
 Data.NonEmptyList	86	3	0	FromLast	Decoder	Decoder [a]
 Data.Utf8	198	5	1	FromLast	ST	ST s (Utf8 t)
 Data.Utf8	215	7	1	FromLast	ST	ST s (Utf8 t)
@@ -1174,21 +1174,35 @@ Ficus.Mono.WebMisc	107	3	0	FromLast	Either	Either [Char] [Char]
 Ficus.Mono.WrapperMain	55	11	0	FromLast	Maybe	Maybe (Plan, Int, Map CloneId MDef)
 Generate.JavaScript	224	3	0	FromLast	Maybe	Maybe (JsOverlay, Target)
 Json.Decode	59	3	0	FromLast	IO	IO (Either (Error x) a)
-Json.Decode	169	9	0	FromLast	IO	IO r
-Json.Decode	246	3	0	FromLast	Decoder	Decoder x [a]
-Json.Decode	312	7	0	FromLast	IO	IO r
-Json.Decode	528	3	0	FromLast	Parser	Parser ParseError AST
-Json.Decode	563	3	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	566	11	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	569	11	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	578	7	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	584	7	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	591	3	0	FromLast	Parser	Parser ParseError (Snippet, AST)
-Json.Decode	605	3	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	608	11	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	611	11	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	620	7	0	FromLast	Parser	Parser ParseError AST_
-Json.Decode	626	7	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	62	11	0	FromLast	IO	IO (Either (Error x) a)
+Json.Decode	121	7	0	FromLast	IO	IO (Either (Problem x) b)
+Json.Decode	136	7	0	FromLast	IO	IO (Either (Problem x) b)
+Json.Decode	140	15	0	FromLast	IO	IO (Either (Problem x) b)
+Json.Decode	150	7	0	FromLast	IO	IO (Either (Problem x) b)
+Json.Decode	178	9	0	FromLast	IO	IO (Either (Problem x) a)
+Json.Decode	242	7	0	FromLast	IO	IO (Either (Problem x) [a])
+Json.Decode	254	3	0	FromLast	Decoder	Decoder x [a]
+Json.Decode	271	13	0	FromLast	IO	IO (Either (Problem x) (a, b))
+Json.Decode	275	21	0	FromLast	IO	IO (Either (Problem x) (a, b))
+Json.Decode	318	7	0	FromLast	IO	IO (Either (Problem x) [(k, a)])
+Json.Decode	324	15	0	FromLast	IO	IO (Either (Problem x) [(k, a)])
+Json.Decode	350	13	0	FromLast	IO	IO (Either (Problem x) a)
+Json.Decode	370	13	0	FromLast	IO	IO (Either (Problem x) (Maybe a))
+Json.Decode	415	9	0	FromLast	IO	IO (Either (Problem x) a)
+Json.Decode	428	7	0	FromLast	IO	IO (Either (Problem x) a)
+Json.Decode	464	5	0	FromLast	IO	IO (Either (Problem y) a)
+Json.Decode	535	3	0	FromLast	Parser	Parser ParseError AST
+Json.Decode	570	3	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	573	11	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	576	11	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	585	7	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	591	7	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	598	3	0	FromLast	Parser	Parser ParseError (Snippet, AST)
+Json.Decode	612	3	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	615	11	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	618	11	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	627	7	0	FromLast	Parser	Parser ParseError AST_
+Json.Decode	633	7	0	FromLast	Parser	Parser ParseError AST_
 Nitpick.Constraints	129	3	0	FromLast	Maybe	Maybe [Char]
 Optimize.DecisionTree	456	3	0	FromLast	Decoder	Decoder Test
 Optimize.DecisionTree	479	3	0	FromLast	Decoder	Decoder Path
@@ -1493,62 +1507,62 @@ Parse.Variable	196	11	0	FromLast	IO	IO (PStep x Expr_)
 Parse.Variable	212	9	0	FromLast	IO	IO (PStep x Expr_)
 Parse.Variable	215	9	0	FromLast	IO	IO (PStep x Expr_)
 Reporting.Annotation	176	3	0	FromLast	Decoder	Decoder Region
-Type.Constrain.Expression	64	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	73	15	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	122	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	132	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	166	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	175	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	215	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	240	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	266	3	0	FromLast	IO	IO (Variable, Type, Constraint)
-Type.Constrain.Expression	299	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	327	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	352	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	360	11	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	369	11	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	389	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	395	11	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	403	11	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	421	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	434	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	448	3	0	FromLast	IO	IO (Variable, Type, Constraint)
-Type.Constrain.Expression	460	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	481	3	0	FromLast	IO	IO (Variable, Type, Constraint)
-Type.Constrain.Expression	493	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	509	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	532	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	574	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	601	7	0	FromLast	IO	IO ([Variable], Type, [Constraint])
-Type.Constrain.Expression	610	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	638	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	701	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	711	11	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	745	11	0	FromLast	IO	IO Constraint
-Type.Constrain.Expression	815	7	0	FromLast	IO	IO Args
-Type.Constrain.Expression	820	7	0	FromLast	IO	IO Args
-Type.Constrain.Expression	859	7	0	FromLast	IO	IO TypedArgs
-Type.Constrain.Expression	863	7	0	FromLast	IO	IO TypedArgs
-Type.Constrain.Module	77	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Module	83	7	0	FromLast	IO	IO Constraint
-Type.Constrain.Module	95	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Module	104	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Module	113	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Module	176	3	0	FromLast	IO	IO Constraint
-Type.Constrain.Pattern	48	3	0	FromLast	IO	IO State
-Type.Constrain.Pattern	54	11	0	FromLast	IO	IO State
-Type.Constrain.Pattern	75	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	89	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	100	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	115	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	132	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	137	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	142	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	147	7	0	FromLast	IO	IO State
-Type.Constrain.Pattern	197	3	0	FromLast	IO	IO State
-Type.Constrain.Pattern	213	3	0	FromLast	IO	IO State
-Type.Constrain.Pattern	241	3	0	FromLast	IO	IO State
-Type.Constrain.Pattern	261	3	0	FromLast	IO	IO State
+Type.Constrain.Expression	64	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	73	15	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	122	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	132	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	166	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	175	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	215	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	240	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	266	3	0	FromLast	M	M Descriptor (Variable, Type, Constraint)
+Type.Constrain.Expression	299	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	327	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	352	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	360	11	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	369	11	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	389	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	395	11	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	403	11	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	421	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	434	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	448	3	0	FromLast	M	M Descriptor (Variable, Type, Constraint)
+Type.Constrain.Expression	460	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	481	3	0	FromLast	M	M Descriptor (Variable, Type, Constraint)
+Type.Constrain.Expression	493	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	509	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	532	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	574	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	601	7	0	FromLast	M	M Descriptor ([Variable], Type, [Constraint])
+Type.Constrain.Expression	610	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	638	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	701	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	711	11	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	745	11	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Expression	815	7	0	FromLast	M	M Descriptor Args
+Type.Constrain.Expression	820	7	0	FromLast	M	M Descriptor Args
+Type.Constrain.Expression	859	7	0	FromLast	M	M Descriptor TypedArgs
+Type.Constrain.Expression	863	7	0	FromLast	M	M Descriptor TypedArgs
+Type.Constrain.Module	77	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Module	83	7	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Module	95	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Module	104	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Module	113	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Module	176	3	0	FromLast	M	M Descriptor Constraint
+Type.Constrain.Pattern	48	3	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	54	11	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	75	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	89	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	100	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	115	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	132	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	137	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	142	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	147	7	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	197	3	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	213	3	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	241	3	0	FromLast	M	M Descriptor State
+Type.Constrain.Pattern	261	3	0	FromLast	M	M Descriptor State
 Type.Dump	172	3	0	FromLast	State	State W Unit
 Type.Dump	175	9	0	FromLast	State	State W Unit
 Type.Dump	228	3	0	FromLast	State	State W Unit
@@ -1588,248 +1602,263 @@ Type.Dump	924	5	0	FromLast	State	State W Unit
 Type.Dump	931	11	0	FromLast	State	State W Unit
 Type.Dump	972	3	0	FromLast	State	State W Unit
 Type.Dump	985	9	0	FromLast	State	State W Unit
-Type.Instantiate	44	7	0	FromLast	IO	IO Type
-Type.Members	188	7	0	FromLast	IO	IO (Maybe [Int])
-Type.Members	435	3	0	FromLast	IO	IO (Variable, [Obligation])
-Type.Members	438	11	0	FromLast	IO	IO (Variable, [Obligation])
-Type.Members	445	7	0	FromLast	IO	IO [Obligation]
-Type.Members	465	7	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Members	472	7	0	FromLast	IO	IO ([Obligation], [Obligation], [Error], Bool)
-Type.Members	497	7	0	FromLast	IO	IO Step
-Type.Members	504	23	0	FromLast	IO	IO Step
-Type.Members	519	23	0	FromLast	IO	IO Step
-Type.Members	550	15	0	FromLast	IO	IO Step
-Type.Members	589	7	0	FromLast	IO	IO Step
-Type.Members	609	7	0	FromLast	IO	IO Step
-Type.Members	614	15	0	FromLast	IO	IO Step
-Type.Members	618	15	0	FromLast	IO	IO Step
-Type.Members	626	7	0	FromLast	IO	IO [Obligation]
-Type.Members	636	7	0	FromLast	IO	IO (Variable, Variable)
-Type.Members	645	7	0	FromLast	IO	IO Step
-Type.Members	648	15	0	FromLast	IO	IO Step
-Type.Members	652	15	0	FromLast	IO	IO Step
-Type.Members	659	7	0	FromLast	IO	IO Step
-Type.Members	684	7	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Members	685	13	0	FromLast	IO	IO Unit
-Type.Members	688	19	0	FromLast	IO	IO Unit
-Type.Members	692	7	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Members	696	13	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Members	700	7	0	FromLast	IO	IO Bool
-Type.Members	717	11	0	FromLast	IO	IO [Error]
-Type.Members	725	15	0	FromLast	IO	IO [Error]
-Type.Members	742	11	0	FromLast	IO	IO Error
-Type.Members	743	53	0	FromLast	IO	IO (Name, Bool)
-Type.Members	765	11	0	FromLast	IO	IO [Error]
-Type.Members	767	40	0	FromLast	IO	IO Bool
-Type.Members	775	21	0	FromLast	IO	IO [Error]
-Type.Members	782	7	0	FromLast	IO	IO (String, (Name, Type))
-Type.Members	796	7	0	FromLast	IO	IO (Obligation, Error)
-Type.Members	817	3	0	FromLast	IO	IO Unit
-Type.Members	831	11	0	FromLast	IO	IO (a, [Variable])
-Type.Members	859	7	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Members	863	15	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Members	865	25	0	FromLast	IO	IO [Error]
-Type.Members	873	25	0	FromLast	IO	IO [Error]
-Type.Members	878	9	0	FromLast	IO	IO (Maybe Annotated)
-Type.Members	932	7	0	FromLast	IO	IO Error
-Type.Occurs	30	5	0	FromLast	IO	IO Bool
-Type.OpenRecord	34	3	0	FromLast	IO	IO Rest
-Type.OpenRecord	38	11	0	FromLast	IO	IO Rest
-Type.OpenRecord	52	3	0	FromLast	IO	IO (Maybe Error)
-Type.OpenRecord	59	9	0	FromLast	IO	IO (Maybe Error)
-Type.OpenRecord	69	7	0	FromLast	IO	IO Bool
-Type.Readout	91	3	0	FromLast	IO	IO Typed
-Type.Readout	121	3	0	FromLast	IO	IO Unit
-Type.Readout	127	11	0	FromLast	IO	IO Unit
-Type.Readout	131	11	0	FromLast	IO	IO Unit
-Type.Readout	135	11	0	FromLast	IO	IO Unit
-Type.Readout	139	11	0	FromLast	IO	IO Unit
-Type.Readout	163	11	0	FromLast	IO	IO (Maybe Var)
-Type.Readout	210	3	0	FromLast	IO	IO TType
-Type.Readout	231	15	0	FromLast	IO	IO TType
-Type.Readout	239	11	0	FromLast	IO	IO TType
-Type.Readout	463	15	0	FromLast	Either	Either String (Map String TType)
-Type.Readout	519	25	0	FromLast	Either	Either String (Map String TType)
-Type.Recorder	135	3	0	FromLast	IO	IO Unit
-Type.Recorder	143	3	0	FromLast	IO	IO Unit
-Type.Requirements	133	7	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	137	7	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	139	13	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	145	21	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	150	29	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	154	29	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	191	3	0	FromLast	IO	IO Outcome
-Type.Requirements	199	9	0	FromLast	IO	IO Outcome
-Type.Requirements	209	15	0	FromLast	IO	IO [Variable]
-Type.Requirements	212	15	0	FromLast	IO	IO Class
-Type.Requirements	233	19	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	242	3	0	FromLast	IO	IO ([Obligation], [Obligation])
-Type.Requirements	246	11	0	FromLast	IO	IO ([Obligation], [Obligation])
-Type.Requirements	255	3	0	FromLast	IO	IO Bool
-Type.Requirements	266	3	0	FromLast	IO	IO Bool
-Type.Requirements	276	3	0	FromLast	IO	IO Int
-Type.Requirements	294	7	0	FromLast	IO	IO [Variable]
-Type.Requirements	298	13	0	FromLast	IO	IO [Variable]
-Type.Requirements	306	3	0	FromLast	IO	IO Unit
-Type.Requirements	308	9	0	FromLast	IO	IO Unit
-Type.Requirements	335	3	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Requirements	337	9	0	FromLast	IO	IO Unit
-Type.Requirements	350	7	0	FromLast	IO	IO (Maybe Type)
-Type.Requirements	367	7	0	FromLast	IO	IO Unit
-Type.Requirements	383	7	0	FromLast	IO	IO [(Obligation, [Obligation])]
-Type.Requirements	405	3	0	FromLast	IO	IO (Maybe Variable)
-Type.Requirements	411	11	0	FromLast	IO	IO (Maybe Variable)
-Type.Solve	53	3	0	FromLast	IO	IO (Either [Error] (Map Name Annotation))
-Type.Solve	66	11	0	FromLast	IO	IO (Either [Error] (Map Name Annotation))
-Type.Solve	119	7	0	FromLast	IO	IO State
-Type.Solve	131	15	0	FromLast	IO	IO State
-Type.Solve	138	15	0	FromLast	IO	IO State
-Type.Solve	144	7	0	FromLast	IO	IO State
-Type.Solve	149	15	0	FromLast	IO	IO State
-Type.Solve	156	15	0	FromLast	IO	IO State
-Type.Solve	162	7	0	FromLast	IO	IO State
-Type.Solve	166	13	0	FromLast	IO	IO (Variable, State)
-Type.Solve	169	21	0	FromLast	IO	IO (Variable, State)
-Type.Solve	177	15	0	FromLast	IO	IO State
-Type.Solve	184	15	0	FromLast	IO	IO State
-Type.Solve	190	7	0	FromLast	IO	IO State
-Type.Solve	195	17	0	FromLast	IO	IO (Variable, State)
-Type.Solve	205	15	0	FromLast	IO	IO State
-Type.Solve	212	15	0	FromLast	IO	IO State
-Type.Solve	218	7	0	FromLast	IO	IO State
-Type.Solve	223	15	0	FromLast	IO	IO State
-Type.Solve	230	15	0	FromLast	IO	IO State
-Type.Solve	236	7	0	FromLast	IO	IO State
-Type.Solve	241	15	0	FromLast	IO	IO State
-Type.Solve	248	15	0	FromLast	IO	IO State
-Type.Solve	262	7	0	FromLast	IO	IO State
-Type.Solve	266	7	0	FromLast	IO	IO State
-Type.Solve	273	7	0	FromLast	IO	IO State
-Type.Solve	301	17	0	FromLast	IO	IO ([Obligation], [Obligation], [Error], Mark)
-Type.Solve	347	17	0	FromLast	IO	IO ([Obligation], [Error])
-Type.Solve	378	3	0	FromLast	IO	IO [Error]
-Type.Solve	477	7	0	FromLast	IO	IO (Variable, State)
-Type.Solve	481	7	0	FromLast	IO	IO (Variable, State)
-Type.Solve	500	7	0	FromLast	IO	IO State
-Type.Solve	517	3	0	FromLast	IO	IO State
-Type.Solve	520	11	0	FromLast	IO	IO State
-Type.Solve	537	3	0	FromLast	IO	IO Bool
-Type.Solve	552	11	0	FromLast	IO	IO Unit
-Type.Solve	556	19	0	FromLast	IO	IO Unit
-Type.Solve	563	9	0	FromLast	IO	IO Unit
-Type.Solve	567	17	0	FromLast	IO	IO Unit
-Type.Solve	579	3	0	FromLast	IO	IO Unit
-Type.Solve	589	3	0	FromLast	IO	IO (Vector [Variable])
-Type.Solve	593	9	0	FromLast	IO	IO Unit
-Type.Solve	609	3	0	FromLast	IO	IO Int
-Type.Solve	611	11	0	FromLast	IO	IO Int
-Type.Solve	620	11	0	FromLast	IO	IO Int
-Type.Solve	627	11	0	FromLast	IO	IO Int
-Type.Solve	664	15	0	FromLast	IO	IO Int
-Type.Solve	672	15	0	FromLast	IO	IO Int
-Type.Solve	677	15	0	FromLast	IO	IO Int
-Type.Solve	696	3	0	FromLast	IO	IO Unit
-Type.Solve	726	7	0	FromLast	IO	IO Variable
-Type.Solve	730	7	0	FromLast	IO	IO Variable
-Type.Solve	735	7	0	FromLast	IO	IO Variable
-Type.Solve	743	7	0	FromLast	IO	IO Variable
-Type.Solve	754	7	0	FromLast	IO	IO Variable
-Type.Solve	759	7	0	FromLast	IO	IO Variable
-Type.Solve	767	3	0	FromLast	IO	IO Variable
-Type.Solve	802	3	0	FromLast	IO	IO Variable
-Type.Solve	812	7	0	FromLast	IO	IO Variable
-Type.Solve	820	7	0	FromLast	IO	IO Variable
-Type.Solve	824	7	0	FromLast	IO	IO Variable
-Type.Solve	835	7	0	FromLast	IO	IO Variable
-Type.Solve	840	7	0	FromLast	IO	IO Variable
-Type.Solve	846	7	0	FromLast	IO	IO Variable
-Type.Solve	869	3	0	FromLast	IO	IO Variable
-Type.Solve	876	3	0	FromLast	IO	IO Variable
-Type.Solve	887	13	0	FromLast	IO	IO Variable
-Type.Solve	903	21	0	FromLast	IO	IO Variable
-Type.Solve	914	21	0	FromLast	IO	IO Variable
-Type.Solve	918	21	0	FromLast	IO	IO Variable
-Type.Solve	922	21	0	FromLast	IO	IO Variable
-Type.Solve	937	3	0	FromLast	IO	IO Unit
-Type.Solve	943	11	0	FromLast	IO	IO Unit
-Type.Solve	968	11	0	FromLast	IO	IO Unit
-Type.Solve	975	11	0	FromLast	IO	IO Unit
-Type.Solve	982	11	0	FromLast	IO	IO Unit
-Type.Solve	986	11	0	FromLast	IO	IO Unit
-Type.Solve	991	7	0	FromLast	IO	IO Unit
-Type.Type	300	3	0	FromLast	IO	IO Annotation
-Type.Type	309	3	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	320	15	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	330	15	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	341	13	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	364	7	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	394	3	0	FromLast	StateT	StateT NameState IO FieldType
-Type.Type	404	3	0	FromLast	IO	IO Type
-Type.Type	410	3	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	417	11	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	435	11	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	445	11	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	456	9	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	480	7	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	494	7	0	FromLast	StateT	StateT NameState IO Type
-Type.Type	545	3	0	FromLast	StateT	StateT NameState m Var
-Type.Type	578	3	0	FromLast	StateT	StateT NameState m Var
-Type.Type	603	3	0	FromLast	IO	IO (Map Var Variable)
-Type.Type	607	9	0	FromLast	IO	IO (Map Var Variable)
-Type.Type	649	3	0	FromLast	IO	IO Unit
-Type.Type	651	9	0	FromLast	IO	IO Unit
-Type.Type	678	9	0	FromLast	IO	IO (Map Var Variable)
-Type.Type	684	9	0	FromLast	IO	IO (Map Var Variable)
-Type.Unify	80	3	0	FromLast	IO	IO Answer
-Type.Unify	84	15	0	FromLast	IO	IO Answer
-Type.Unify	93	11	0	FromLast	IO	IO Answer
-Type.Unify	177	5	0	FromLast	IO	IO r
-Type.Unify	241	5	0	FromLast	IO	IO r
-Type.Unify	245	13	0	FromLast	IO	IO r
+Type.Instantiate	44	7	0	FromLast	M	M Descriptor Type
+Type.Members	188	7	0	FromLast	M	M d (Maybe [Int])
+Type.Members	435	3	0	FromLast	M	M Descriptor (Variable, [Obligation])
+Type.Members	438	11	0	FromLast	M	M Descriptor (Variable, [Obligation])
+Type.Members	445	7	0	FromLast	M	M Descriptor [Obligation]
+Type.Members	465	7	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Members	472	7	0	FromLast	M	M Descriptor ([Obligation], [Obligation], [Error], Bool)
+Type.Members	497	7	0	FromLast	M	M Descriptor Step
+Type.Members	504	23	0	FromLast	M	M Descriptor Step
+Type.Members	519	23	0	FromLast	M	M Descriptor Step
+Type.Members	550	15	0	FromLast	M	M Descriptor Step
+Type.Members	589	7	0	FromLast	M	M Descriptor Step
+Type.Members	609	7	0	FromLast	M	M Descriptor Step
+Type.Members	614	15	0	FromLast	M	M Descriptor Step
+Type.Members	618	15	0	FromLast	M	M Descriptor Step
+Type.Members	626	7	0	FromLast	M	M Descriptor [Obligation]
+Type.Members	636	7	0	FromLast	M	M Descriptor (Variable, Variable)
+Type.Members	645	7	0	FromLast	M	M Descriptor Step
+Type.Members	648	15	0	FromLast	M	M Descriptor Step
+Type.Members	652	15	0	FromLast	M	M Descriptor Step
+Type.Members	659	7	0	FromLast	M	M Descriptor Step
+Type.Members	684	7	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Members	685	13	0	FromLast	M	M Descriptor Unit
+Type.Members	688	19	0	FromLast	M	M Descriptor Unit
+Type.Members	692	7	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Members	696	13	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Members	700	7	0	FromLast	M	M Descriptor Bool
+Type.Members	717	11	0	FromLast	M	M Descriptor [Error]
+Type.Members	725	15	0	FromLast	M	M Descriptor [Error]
+Type.Members	742	11	0	FromLast	M	M Descriptor Error
+Type.Members	743	53	0	FromLast	M	M Descriptor (Name, Bool)
+Type.Members	765	11	0	FromLast	M	M Descriptor [Error]
+Type.Members	767	40	0	FromLast	M	M Descriptor Bool
+Type.Members	775	21	0	FromLast	M	M Descriptor [Error]
+Type.Members	782	7	0	FromLast	M	M Descriptor (String, (Name, Type))
+Type.Members	796	7	0	FromLast	M	M Descriptor (Obligation, Error)
+Type.Members	817	3	0	FromLast	M	M Descriptor Unit
+Type.Members	831	11	0	FromLast	M	M Descriptor (a, [Variable])
+Type.Members	859	7	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Members	863	15	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Members	865	25	0	FromLast	M	M Descriptor [Error]
+Type.Members	873	25	0	FromLast	M	M Descriptor [Error]
+Type.Members	878	9	0	FromLast	M	M Descriptor (Maybe Annotated)
+Type.Members	932	7	0	FromLast	M	M Descriptor Error
+Type.Occurs	30	5	0	FromLast	M	M Descriptor Bool
+Type.OpenRecord	34	3	0	FromLast	M	M Descriptor Rest
+Type.OpenRecord	38	11	0	FromLast	M	M Descriptor Rest
+Type.OpenRecord	52	3	0	FromLast	M	M Descriptor (Maybe Error)
+Type.OpenRecord	59	9	0	FromLast	M	M Descriptor (Maybe Error)
+Type.OpenRecord	69	7	0	FromLast	M	M Descriptor Bool
+Type.Readout	91	3	0	FromLast	M	M Descriptor Typed
+Type.Readout	121	3	0	FromLast	M	M Descriptor Unit
+Type.Readout	127	11	0	FromLast	M	M Descriptor Unit
+Type.Readout	131	11	0	FromLast	M	M Descriptor Unit
+Type.Readout	135	11	0	FromLast	M	M Descriptor Unit
+Type.Readout	139	11	0	FromLast	M	M Descriptor Unit
+Type.Readout	163	11	0	FromLast	M	M d (Maybe Var)
+Type.Readout	209	3	0	FromLast	M	M Descriptor TType
+Type.Readout	230	15	0	FromLast	M	M Descriptor TType
+Type.Readout	238	11	0	FromLast	M	M Descriptor TType
+Type.Readout	462	15	0	FromLast	Either	Either String (Map String TType)
+Type.Readout	518	25	0	FromLast	Either	Either String (Map String TType)
+Type.Recorder	123	3	0	FromLast	M	M Descriptor Unit
+Type.Recorder	131	3	0	FromLast	M	M Descriptor Unit
+Type.Requirements	133	7	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	137	7	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	139	13	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	145	21	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	150	29	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	154	29	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	191	3	0	FromLast	M	M Descriptor Outcome
+Type.Requirements	199	9	0	FromLast	M	M Descriptor Outcome
+Type.Requirements	209	15	0	FromLast	M	M Descriptor [Variable]
+Type.Requirements	212	15	0	FromLast	M	M Descriptor Class
+Type.Requirements	233	19	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	242	3	0	FromLast	M	M Descriptor ([Obligation], [Obligation])
+Type.Requirements	246	11	0	FromLast	M	M Descriptor ([Obligation], [Obligation])
+Type.Requirements	255	3	0	FromLast	M	M Descriptor Bool
+Type.Requirements	266	3	0	FromLast	M	M Descriptor Bool
+Type.Requirements	276	3	0	FromLast	M	M Descriptor Int
+Type.Requirements	294	7	0	FromLast	M	M Descriptor [Variable]
+Type.Requirements	298	13	0	FromLast	M	M Descriptor [Variable]
+Type.Requirements	306	3	0	FromLast	M	M Descriptor Unit
+Type.Requirements	308	9	0	FromLast	M	M Descriptor Unit
+Type.Requirements	335	3	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Requirements	337	9	0	FromLast	M	M Descriptor Unit
+Type.Requirements	350	7	0	FromLast	M	M Descriptor (Maybe Type)
+Type.Requirements	367	7	0	FromLast	M	M Descriptor Unit
+Type.Requirements	383	7	0	FromLast	M	M Descriptor [(Obligation, [Obligation])]
+Type.Requirements	405	3	0	FromLast	M	M Descriptor (Maybe Variable)
+Type.Requirements	411	11	0	FromLast	M	M Descriptor (Maybe Variable)
+Type.Solve	52	3	0	FromLast	M	M Descriptor (Either [Error] (Map Name Annotation))
+Type.Solve	65	11	0	FromLast	M	M Descriptor (Either [Error] (Map Name Annotation))
+Type.Solve	118	7	0	FromLast	M	M Descriptor State
+Type.Solve	130	15	0	FromLast	M	M Descriptor State
+Type.Solve	137	15	0	FromLast	M	M Descriptor State
+Type.Solve	143	7	0	FromLast	M	M Descriptor State
+Type.Solve	148	15	0	FromLast	M	M Descriptor State
+Type.Solve	155	15	0	FromLast	M	M Descriptor State
+Type.Solve	161	7	0	FromLast	M	M Descriptor State
+Type.Solve	165	13	0	FromLast	M	M Descriptor (Variable, State)
+Type.Solve	168	21	0	FromLast	M	M Descriptor (Variable, State)
+Type.Solve	176	15	0	FromLast	M	M Descriptor State
+Type.Solve	183	15	0	FromLast	M	M Descriptor State
+Type.Solve	189	7	0	FromLast	M	M Descriptor State
+Type.Solve	194	17	0	FromLast	M	M Descriptor (Variable, State)
+Type.Solve	204	15	0	FromLast	M	M Descriptor State
+Type.Solve	211	15	0	FromLast	M	M Descriptor State
+Type.Solve	217	7	0	FromLast	M	M Descriptor State
+Type.Solve	222	15	0	FromLast	M	M Descriptor State
+Type.Solve	229	15	0	FromLast	M	M Descriptor State
+Type.Solve	235	7	0	FromLast	M	M Descriptor State
+Type.Solve	240	15	0	FromLast	M	M Descriptor State
+Type.Solve	247	15	0	FromLast	M	M Descriptor State
+Type.Solve	261	7	0	FromLast	M	M Descriptor State
+Type.Solve	265	7	0	FromLast	M	M Descriptor State
+Type.Solve	272	7	0	FromLast	M	M Descriptor State
+Type.Solve	300	17	0	FromLast	M	M Descriptor ([Obligation], [Obligation], [Error], Mark)
+Type.Solve	346	17	0	FromLast	M	M Descriptor ([Obligation], [Error])
+Type.Solve	377	3	0	FromLast	M	M Descriptor [Error]
+Type.Solve	476	7	0	FromLast	M	M Descriptor (Variable, State)
+Type.Solve	480	7	0	FromLast	M	M Descriptor (Variable, State)
+Type.Solve	499	7	0	FromLast	M	M Descriptor State
+Type.Solve	516	3	0	FromLast	M	M Descriptor State
+Type.Solve	519	11	0	FromLast	M	M Descriptor State
+Type.Solve	536	3	0	FromLast	M	M Descriptor Bool
+Type.Solve	551	11	0	FromLast	M	M Descriptor Unit
+Type.Solve	555	19	0	FromLast	M	M Descriptor Unit
+Type.Solve	562	9	0	FromLast	M	M Descriptor Unit
+Type.Solve	566	17	0	FromLast	M	M Descriptor Unit
+Type.Solve	578	3	0	FromLast	M	M Descriptor Unit
+Type.Solve	588	3	0	FromLast	M	M Descriptor (Vector [Variable])
+Type.Solve	592	9	0	FromLast	M	M Descriptor Unit
+Type.Solve	608	3	0	FromLast	M	M Descriptor Int
+Type.Solve	610	11	0	FromLast	M	M Descriptor Int
+Type.Solve	619	11	0	FromLast	M	M Descriptor Int
+Type.Solve	626	11	0	FromLast	M	M Descriptor Int
+Type.Solve	663	15	0	FromLast	M	M Descriptor Int
+Type.Solve	671	15	0	FromLast	M	M Descriptor Int
+Type.Solve	676	15	0	FromLast	M	M Descriptor Int
+Type.Solve	695	3	0	FromLast	M	M Descriptor Unit
+Type.Solve	725	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	729	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	734	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	742	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	753	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	758	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	766	3	0	FromLast	M	M Descriptor Variable
+Type.Solve	801	3	0	FromLast	M	M Descriptor Variable
+Type.Solve	811	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	819	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	823	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	834	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	839	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	845	7	0	FromLast	M	M Descriptor Variable
+Type.Solve	868	3	0	FromLast	M	M Descriptor Variable
+Type.Solve	875	3	0	FromLast	M	M Descriptor Variable
+Type.Solve	886	13	0	FromLast	M	M Descriptor Variable
+Type.Solve	902	21	0	FromLast	M	M Descriptor Variable
+Type.Solve	913	21	0	FromLast	M	M Descriptor Variable
+Type.Solve	917	21	0	FromLast	M	M Descriptor Variable
+Type.Solve	921	21	0	FromLast	M	M Descriptor Variable
+Type.Solve	936	3	0	FromLast	M	M Descriptor Unit
+Type.Solve	942	11	0	FromLast	M	M Descriptor Unit
+Type.Solve	967	11	0	FromLast	M	M Descriptor Unit
+Type.Solve	974	11	0	FromLast	M	M Descriptor Unit
+Type.Solve	981	11	0	FromLast	M	M Descriptor Unit
+Type.Solve	985	11	0	FromLast	M	M Descriptor Unit
+Type.Solve	990	7	0	FromLast	M	M Descriptor Unit
+Type.Store.Mutable	77	3	0	FromLast	IO	IO (Point a)
+Type.Store.Mutable	85	3	0	FromLast	IO	IO (Point a)
+Type.Store.Mutable	91	11	0	FromLast	IO	IO (Point a)
+Type.Store.Mutable	93	17	0	FromLast	IO	IO Unit
+Type.Store.Mutable	100	3	0	FromLast	IO	IO a
+Type.Store.Mutable	106	11	0	FromLast	IO	IO a
+Type.Store.Mutable	117	3	0	FromLast	IO	IO Unit
+Type.Store.Mutable	123	11	0	FromLast	IO	IO Unit
+Type.Store.Mutable	129	19	0	FromLast	IO	IO Unit
+Type.Store.Mutable	135	3	0	FromLast	IO	IO Unit
+Type.Store.Mutable	141	11	0	FromLast	IO	IO Unit
+Type.Store.Mutable	147	19	0	FromLast	IO	IO Unit
+Type.Store.Mutable	153	3	0	FromLast	IO	IO Unit
+Type.Store.Mutable	161	14	0	FromLast	IO	IO Unit
+Type.Store.Mutable	169	15	0	FromLast	IO	IO Unit
+Type.Store.Mutable	173	15	0	FromLast	IO	IO Unit
+Type.Store.Mutable	180	3	0	FromLast	IO	IO Bool
+Type.Store.Mutable	187	3	0	FromLast	IO	IO Bool
+Type.Store.Mutable	313	3	0	FromLast	IO	IO Int
+Type.Store.Mutable	343	3	0	FromLast	IO	IO Bool
+Type.Store.Mutable	347	11	0	FromLast	IO	IO Bool
+Type.Store.Persistent	203	3	0	FromLast	M	M d d
+Type.Store.Persistent	209	3	0	FromLast	M	M d Unit
+Type.Store.Persistent	215	3	0	FromLast	M	M d Unit
+Type.Store.Persistent	222	3	0	FromLast	M	M d Unit
+Type.Store.Persistent	237	3	0	FromLast	M	M d Bool
+Type.Store.Persistent	311	3	0	FromLast	M	M d (Pools d)
+Type.Store.Persistent	317	3	0	FromLast	M	M d (Vector [Point d])
+Type.Store.Persistent	360	3	0	FromLast	M	M d Int
+Type.Store.Persistent	380	3	0	FromLast	M	M d Bool
+Type.Store.Persistent	384	11	0	FromLast	M	M d Bool
+Type.Store.Persistent	390	3	0	FromLast	M	M d Bool
+Type.Store.Persistent	394	11	0	FromLast	M	M d Bool
+Type.Type	307	3	0	FromLast	M	M Descriptor Annotation
+Type.Type	316	3	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	327	15	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	337	15	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	348	13	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	371	7	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	401	3	0	FromLast	StateT	StateT NameState (M Descriptor) FieldType
+Type.Type	411	3	0	FromLast	M	M Descriptor Type
+Type.Type	417	3	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	424	11	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	442	11	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	452	11	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	463	9	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	487	7	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	501	7	0	FromLast	StateT	StateT NameState (M Descriptor) Type
+Type.Type	552	3	0	FromLast	StateT	StateT NameState m Var
+Type.Type	585	3	0	FromLast	StateT	StateT NameState m Var
+Type.Type	610	3	0	FromLast	M	M Descriptor (Map Var Variable)
+Type.Type	614	9	0	FromLast	M	M Descriptor (Map Var Variable)
+Type.Type	656	3	0	FromLast	M	M Descriptor Unit
+Type.Type	658	9	0	FromLast	M	M Descriptor Unit
+Type.Type	685	9	0	FromLast	M	M Descriptor (Map Var Variable)
+Type.Type	691	9	0	FromLast	M	M Descriptor (Map Var Variable)
+Type.Unify	73	3	0	FromLast	M	M Descriptor Answer
+Type.Unify	77	15	0	FromLast	M	M Descriptor Answer
+Type.Unify	83	11	0	FromLast	M	M Descriptor Answer
+Type.Unify	172	5	0	FromLast	M	M Descriptor Answer
+Type.Unify	236	5	0	FromLast	M	M Descriptor Answer
+Type.Unify	241	13	0	FromLast	M	M Descriptor Answer
+Type.Unify	462	13	0	FromLast	Unify	Unify Unit
 Type.Unify	467	13	0	FromLast	Unify	Unify Unit
-Type.Unify	472	13	0	FromLast	Unify	Unify Unit
-Type.Unify	478	7	0	FromLast	Unify	Unify Unit
-Type.Unify	487	7	0	FromLast	Unify	Unify Unit
-Type.Unify	498	13	0	FromLast	Unify	Unify Unit
-Type.Unify	509	13	0	FromLast	Unify	Unify Unit
-Type.Unify	521	7	0	FromLast	Unify	Unify Unit
-Type.Unify	526	15	0	FromLast	Unify	Unify Unit
-Type.Unify	532	7	0	FromLast	Unify	Unify Unit
-Type.Unify	535	15	0	FromLast	Unify	Unify Unit
-Type.Unify	546	5	0	FromLast	IO	IO r
-Type.Unify	547	15	0	FromLast	IO	IO (Maybe [Variable])
-Type.Unify	577	5	0	FromLast	IO	IO r
-Type.Unify	585	3	0	FromLast	Unify	Unify Unit
-Type.Unify	586	9	0	FromLast	IO	IO Variable
-Type.Unify	690	15	0	FromLast	Unify	Unify Unit
-Type.Unify	705	17	0	FromLast	IO	IO r
+Type.Unify	473	7	0	FromLast	Unify	Unify Unit
+Type.Unify	482	7	0	FromLast	Unify	Unify Unit
+Type.Unify	493	13	0	FromLast	Unify	Unify Unit
+Type.Unify	504	13	0	FromLast	Unify	Unify Unit
+Type.Unify	516	7	0	FromLast	Unify	Unify Unit
+Type.Unify	521	15	0	FromLast	Unify	Unify Unit
+Type.Unify	527	7	0	FromLast	Unify	Unify Unit
+Type.Unify	530	15	0	FromLast	Unify	Unify Unit
+Type.Unify	541	5	0	FromLast	M	M Descriptor Answer
+Type.Unify	542	15	0	FromLast	M	M Descriptor (Maybe [Variable])
+Type.Unify	572	5	0	FromLast	M	M Descriptor Answer
+Type.Unify	580	3	0	FromLast	Unify	Unify Unit
+Type.Unify	581	9	0	FromLast	M	M Descriptor Variable
+Type.Unify	685	15	0	FromLast	Unify	Unify Unit
+Type.Unify	700	17	0	FromLast	M	M Descriptor Answer
+Type.Unify	707	15	0	FromLast	Unify	Unify Unit
 Type.Unify	712	15	0	FromLast	Unify	Unify Unit
-Type.Unify	717	15	0	FromLast	Unify	Unify Unit
-Type.Unify	774	7	0	FromLast	Unify	Unify Unit
-Type.Unify	778	7	0	FromLast	Unify	Unify Unit
+Type.Unify	769	7	0	FromLast	Unify	Unify Unit
+Type.Unify	773	7	0	FromLast	Unify	Unify Unit
+Type.Unify	780	7	0	FromLast	Unify	Unify Unit
 Type.Unify	785	7	0	FromLast	Unify	Unify Unit
-Type.Unify	790	7	0	FromLast	Unify	Unify Unit
-Type.Unify	808	5	0	FromLast	IO	IO r
-Type.Unify	826	3	0	FromLast	Unify	Unify Unit
-Type.Unify	867	3	0	FromLast	IO	IO RecordStructure
-Type.UnionFind	56	3	0	FromLast	IO	IO (Point a)
-Type.UnionFind	64	3	0	FromLast	IO	IO (Point a)
-Type.UnionFind	70	11	0	FromLast	IO	IO (Point a)
-Type.UnionFind	72	17	0	FromLast	IO	IO Unit
-Type.UnionFind	79	3	0	FromLast	IO	IO a
-Type.UnionFind	85	11	0	FromLast	IO	IO a
-Type.UnionFind	96	3	0	FromLast	IO	IO Unit
-Type.UnionFind	102	11	0	FromLast	IO	IO Unit
-Type.UnionFind	108	19	0	FromLast	IO	IO Unit
-Type.UnionFind	114	3	0	FromLast	IO	IO Unit
-Type.UnionFind	120	11	0	FromLast	IO	IO Unit
-Type.UnionFind	126	19	0	FromLast	IO	IO Unit
-Type.UnionFind	132	3	0	FromLast	IO	IO Unit
-Type.UnionFind	140	14	0	FromLast	IO	IO Unit
-Type.UnionFind	148	15	0	FromLast	IO	IO Unit
-Type.UnionFind	152	15	0	FromLast	IO	IO Unit
-Type.UnionFind	159	3	0	FromLast	IO	IO Bool
-Type.UnionFind	166	3	0	FromLast	IO	IO Bool
+Type.Unify	803	5	0	FromLast	M	M Descriptor Answer
+Type.Unify	821	3	0	FromLast	Unify	Unify Unit
+Type.Unify	862	3	0	FromLast	M	M Descriptor RecordStructure
 Build	94	7	0	FromLast	IO	IO Env
 Build	100	7	0	FromLast	IO	IO Env
 Build	133	3	0	FromLast	IO	IO (BResult docs)
@@ -1905,22 +1934,25 @@ Deps.Registry	118	11	0	FromLast	IO	IO Registry
 Deps.Registry	147	3	0	FromLast	Parser	Parser Unit (Name, Version)
 Deps.Registry	164	3	0	FromLast	IO	IO (Either RegistryProblem Registry)
 Deps.Registry	200	7	0	FromLast	IO	IO (Either RegistryProblem b)
-Deps.Solver	221	7	0	FromLast	Solver	Solver (Map Name Version)
-Deps.Solver	230	3	0	FromLast	Solver	Solver Goals
-Deps.Solver	233	11	0	FromLast	Solver	Solver Goals
-Deps.Solver	287	5	1	FromLast	IO	IO b
-Deps.Solver	293	13	0	FromLast	IO	IO b
-Deps.Solver	299	21	0	FromLast	IO	IO b
-Deps.Solver	308	33	0	FromLast	IO	IO b
-Deps.Solver	314	29	0	FromLast	IO	IO b
-Deps.Solver	322	25	0	FromLast	IO	IO b
-Deps.Solver	329	33	0	FromLast	IO	IO b
-Deps.Solver	332	41	0	FromLast	IO	IO b
-Deps.Solver	342	3	0	FromLast	Decoder	Decoder Unit Constraints
-Deps.Solver	361	3	0	FromLast	IO	IO (Either RegistryProblem Env)
-Deps.Solver	364	9	0	FromLast	IO	IO (Either RegistryProblem Env)
-Deps.Solver	369	17	0	FromLast	IO	IO (Either RegistryProblem Env)
-Deps.Solver	378	17	0	FromLast	IO	IO (Either RegistryProblem Env)
+Deps.Solver	111	5	0	FromLast	IO	IO (Result (Map Name Details))
+Deps.Solver	164	3	0	FromLast	IO	IO (Result AppSolution)
+Deps.Solver	232	7	0	FromLast	Solver	Solver (Map Name Version)
+Deps.Solver	241	3	0	FromLast	Solver	Solver Goals
+Deps.Solver	244	11	0	FromLast	Solver	Solver Goals
+Deps.Solver	299	5	1	FromLast	IO	IO (Step Constraints)
+Deps.Solver	305	13	0	FromLast	IO	IO (Step Constraints)
+Deps.Solver	311	21	0	FromLast	IO	IO (Step Constraints)
+Deps.Solver	320	33	0	FromLast	IO	IO (Step Constraints)
+Deps.Solver	326	29	0	FromLast	IO	IO (Step Constraints)
+Deps.Solver	334	25	0	FromLast	IO	IO (Step Constraints)
+Deps.Solver	341	33	0	FromLast	IO	IO (Step Constraints)
+Deps.Solver	344	41	0	FromLast	IO	IO (Step Constraints)
+Deps.Solver	354	3	0	FromLast	Decoder	Decoder Unit Constraints
+Deps.Solver	373	3	0	FromLast	IO	IO (Either RegistryProblem Env)
+Deps.Solver	376	9	0	FromLast	IO	IO (Either RegistryProblem Env)
+Deps.Solver	381	17	0	FromLast	IO	IO (Either RegistryProblem Env)
+Deps.Solver	390	17	0	FromLast	IO	IO (Either RegistryProblem Env)
+Deps.Solver	422	5	0	FromLast	Solver	Solver b
 Elm.Details	183	3	0	FromLast	IO	IO (Either Details Unit)
 Elm.Details	197	3	0	FromLast	IO	IO (Either Details Details)
 Elm.Details	204	13	0	FromLast	IO	IO (Maybe Details)
@@ -1999,6 +2031,9 @@ Ficus.CorePackages	107	9	0	FromLast	IO	IO Bool
 Ficus.ElmStrict	40	3	0	FromLast	IO	IO (Either Error Module)
 Ficus.ElmStrict	44	11	0	FromLast	IO	IO (Either Error Module)
 Ficus.ElmStrict	57	3	0	FromLast	IO	IO [(Name, Problem)]
+Ficus.FsProblem	22	3	0	FromLast	IO	IO [Char]
+Ficus.FsProblem	28	11	0	FromLast	IO	IO [Char]
+Ficus.FsProblem	68	3	0	FromLast	IO	IO Unit
 Ficus.IfaceMark	48	3	0	FromLast	IO	IO (Maybe Word64)
 Ficus.IfaceMark	62	3	0	FromLast	IO	IO Unit
 Ficus.Manifest	56	3	0	FromLast	IO	IO (Either Outline (Maybe CFfi))
@@ -2013,23 +2048,23 @@ Ficus.Manifest	160	19	0	FromLast	Maybe	Maybe ByteString
 Ficus.ParserCompat	39	10	0	FromLast	IO	IO (Map Name Unit)
 Ficus.ParserCompat	46	3	0	FromLast	IO	IO Bool
 Ficus.TypesFile	27	3	0	FromLast	IO	IO Unit
-File	73	3	0	FromLast	IO	IO Time
-File	97	3	0	FromLast	IO	IO a
-File	113	3	0	FromLast	IO	IO Unit
-File	119	3	0	FromLast	IO	IO Unit
-File	122	9	0	FromLast	IO	IO Unit
-File	128	3	0	FromLast	IO	IO Unit
-File	151	3	0	FromLast	IO	IO (MVar Unit)
-File	155	26	0	FromLast	IO	IO (Map String (MVar Unit), MVar Unit)
-File	172	5	0	FromLast	IO	IO Unit
-File	184	5	0	FromLast	IO	IO ByteString
-File	200	7	0	FromLast	IO	IO ByteString
-File	228	3	0	FromLast	IO	IO (Maybe a)
-File	231	11	0	FromLast	IO	IO (Maybe a)
-File	235	19	0	FromLast	IO	IO (Maybe a)
-File	295	7	0	FromLast	IO	IO [String]
-File	305	3	0	FromLast	IO	IO Unit
-File	313	3	0	FromLast	IO	IO Unit
+File	74	3	0	FromLast	IO	IO Time
+File	98	3	0	FromLast	IO	IO a
+File	114	3	0	FromLast	IO	IO Unit
+File	120	3	0	FromLast	IO	IO Unit
+File	123	9	0	FromLast	IO	IO Unit
+File	129	3	0	FromLast	IO	IO Unit
+File	152	3	0	FromLast	IO	IO (MVar Unit)
+File	156	26	0	FromLast	IO	IO (Map String (MVar Unit), MVar Unit)
+File	173	5	0	FromLast	IO	IO Unit
+File	185	5	0	FromLast	IO	IO ByteString
+File	201	7	0	FromLast	IO	IO ByteString
+File	229	3	0	FromLast	IO	IO (Maybe a)
+File	232	11	0	FromLast	IO	IO (Maybe a)
+File	236	19	0	FromLast	IO	IO (Maybe a)
+File	297	7	0	FromLast	IO	IO [String]
+File	307	3	0	FromLast	IO	IO Unit
+File	315	3	0	FromLast	IO	IO Unit
 Generate	80	3	0	FromLast	Task	Task Generate Builder
 Generate	94	3	0	FromLast	Task	Task Generate Builder
 Generate	106	3	0	FromLast	Task	Task Generate Builder
@@ -2058,54 +2093,57 @@ Http	175	9	0	FromLast	IO	IO (Either e a)
 Http	202	7	0	FromLast	IO	IO (Maybe (Sha, Archive))
 Http	225	7	0	FromLast	IO	IO Unit
 Http	253	3	0	FromLast	IO	IO (Either Error Unit)
-Reporting	79	3	0	FromLast	IO	IO a
-Reporting	85	11	0	FromLast	IO	IO a
-Reporting	91	3	0	FromLast	IO	IO a
-Reporting	99	15	2	NONE		
-Reporting	102	15	0	FromLast	IO	IO a
-Reporting	106	15	0	FromLast	IO	IO a
-Reporting	154	3	0	FromLast	IO	IO Bool
-Reporting	160	3	0	FromLast	IO	IO Bool
-Reporting	168	11	0	FromLast	IO	IO Bool
-Reporting	188	7	0	FromLast	IO	IO a
-Reporting	191	13	0	FromLast	IO	IO Unit
-Reporting	202	3	0	FromLast	IO	IO Unit
-Reporting	246	7	0	FromLast	IO	IO DState
-Reporting	250	7	0	FromLast	IO	IO DState
-Reporting	254	7	0	FromLast	IO	IO DState
-Reporting	279	5	0	FromLast	IO	IO DState
-Reporting	286	3	0	FromLast	IO	IO DState
-Reporting	320	7	0	FromLast	IO	IO (BResult a)
-Reporting	323	13	0	FromLast	IO	IO Unit
-Reporting	339	3	0	FromLast	IO	IO Unit
-Reporting	342	11	0	FromLast	IO	IO Unit
-Reporting	392	7	0	FromLast	IO	IO Unit
-Reporting	454	18	0	FromLast	IO	IO Unit
+Reporting	82	3	0	FromLast	IO	IO a
+Reporting	88	11	0	FromLast	IO	IO a
+Reporting	94	3	0	FromLast	IO	IO a
+Reporting	110	15	2	NONE		
+Reporting	113	15	0	FromLast	IO	IO a
+Reporting	117	15	0	FromLast	IO	IO a
+Reporting	165	3	0	FromLast	IO	IO Bool
+Reporting	171	3	0	FromLast	IO	IO Bool
+Reporting	179	11	0	FromLast	IO	IO Bool
+Reporting	199	7	0	FromLast	IO	IO a
+Reporting	202	13	0	FromLast	IO	IO Unit
+Reporting	213	3	0	FromLast	IO	IO Unit
+Reporting	257	7	0	FromLast	IO	IO DState
+Reporting	261	7	0	FromLast	IO	IO DState
+Reporting	265	7	0	FromLast	IO	IO DState
+Reporting	290	5	0	FromLast	IO	IO DState
+Reporting	297	3	0	FromLast	IO	IO DState
+Reporting	331	7	0	FromLast	IO	IO (BResult a)
+Reporting	334	13	0	FromLast	IO	IO Unit
+Reporting	350	3	0	FromLast	IO	IO Unit
+Reporting	353	11	0	FromLast	IO	IO Unit
+Reporting	403	7	0	FromLast	IO	IO Unit
+Reporting	468	18	0	FromLast	IO	IO Unit
 Reporting.Exit.Help	134	3	0	FromLast	IO	IO Unit
-Reporting.Task	55	5	0	FromLast	IO	IO result
-Reporting.Task	64	5	0	FromLast	IO	IO result
-Root	88	3	0	FromLast	IO	IO Root
-Root	94	3	0	FromLast	IO	IO Manifest
-Root	105	3	0	FromLast	IO	IO (Maybe Root)
-Root	116	7	0	FromLast	IO	IO (Maybe Root)
-Root	133	3	0	FromLast	IO	IO Stuff
-Root	239	5	0	FromLast	IO	IO a
-Root	298	3	0	FromLast	IO	IO Root
-Root	304	3	0	FromLast	IO	IO FilePath
-Root	331	3	0	FromLast	IO	IO ElmHome
-Root	337	13	0	FromLast	IO	IO FilePath
-Root	355	3	0	FromLast	IO	IO Unit
-Root	359	11	0	FromLast	IO	IO Unit
-Root	363	7	0	FromLast	IO	IO Unit
-Root	371	3	0	FromLast	IO	IO Unit
-Array	182	9	0	FromLast	IO	IO (Array b)
-Array	193	13	0	FromLast	IO	IO (Array b)
-Array	211	9	0	FromLast	(variable)	m (Array b)
-Array	222	13	0	FromLast	(variable)	m (Array b)
-Array	240	9	0	FromLast	Maybe	Maybe (Array b)
-Array	357	9	0	FromLast	IO	IO (Array b, s)
-Array	371	13	0	FromLast	IO	IO (Array b, s)
-Array	375	9	0	FromLast	IO	IO (Array b, s)
+Reporting.Task	38	5	0	FromLast	IO	IO (Either y a)
+Reporting.Task	57	5	0	FromLast	IO	IO (Either x a)
+Reporting.Task	66	5	0	FromLast	IO	IO (Either y a)
+Reporting.Task	80	7	0	FromLast	IO	IO (Either x b)
+Reporting.Task	94	7	0	FromLast	IO	IO (Either x b)
+Reporting.Task	98	15	0	FromLast	IO	IO (Either x b)
+Reporting.Task	111	7	0	FromLast	IO	IO (Either x b)
+Root	89	3	0	FromLast	IO	IO Root
+Root	95	3	0	FromLast	IO	IO Manifest
+Root	106	3	0	FromLast	IO	IO (Maybe Root)
+Root	117	7	0	FromLast	IO	IO (Maybe Root)
+Root	134	3	0	FromLast	IO	IO Stuff
+Root	240	5	0	FromLast	IO	IO a
+Root	299	3	0	FromLast	IO	IO Root
+Root	305	3	0	FromLast	IO	IO FilePath
+Root	332	3	0	FromLast	IO	IO ElmHome
+Root	338	13	0	FromLast	IO	IO FilePath
+Root	356	3	0	FromLast	IO	IO Unit
+Root	360	11	0	FromLast	IO	IO Unit
+Root	364	7	0	FromLast	IO	IO Unit
+Root	372	3	0	FromLast	IO	IO Unit
+Array	181	9	0	FromLast	IO	IO (Array b)
+Array	192	13	0	FromLast	IO	IO (Array b)
+Array	210	9	0	FromLast	Maybe	Maybe (Array b)
+Array	327	9	0	FromLast	IO	IO (Array b, s)
+Array	341	13	0	FromLast	IO	IO (Array b, s)
+Array	345	9	0	FromLast	IO	IO (Array b, s)
 Bytes	85	9	0	FromStatement	IO	IO Unit
 Bytes	89	9	0	FromLast	IO	IO (BuildSignal a)
 Bytes.Decode	161	3	0	FromLast	Decoder	Decoder Integer
@@ -2123,25 +2161,28 @@ Bytes.Decode	301	9	0	FromLast	Decoder	Decoder (Map k v)
 Bytes.Decode	328	9	0	FromLast	Decoder	Decoder (Set a)
 Bytes.Decode	355	5	0	FromLast	Decoder	Decoder (Array a)
 Bytes.Decode	367	9	0	FromLast	Decoder	Decoder (Array a)
-Bytes.Decode	468	7	0	FromLast	IO	IO (Result r)
-Bytes.Decode	482	5	0	FromLast	IO	IO (Result r)
-Bytes.Decode	485	5	0	FromLast	IO	IO (Result r)
+Bytes.Decode	468	7	0	FromLast	IO	IO (Step a)
+Bytes.Decode	482	5	0	FromLast	IO	IO (Step a)
+Bytes.Decode	485	5	0	FromLast	IO	IO (Step a)
 Bytes.Decode	524	3	0	FromLast	Decoder	Decoder ByteString
-Bytes.Decode	538	7	0	FromLast	IO	IO (Result r)
-Bytes.Decode	558	5	0	FromLast	IO	IO (Result r)
-Bytes.Decode	561	5	0	FromLast	IO	IO (Result r)
-Bytes.Decode	671	3	0	FromLast	Decoder	Decoder v
-Bytes.Decode	679	3	0	FromLast	Decoder	Decoder v
-Bytes.Decode	688	3	0	FromLast	Decoder	Decoder v
-Bytes.Decode	698	3	0	FromLast	Decoder	Decoder v
-Bytes.Decode	709	3	0	FromLast	Decoder	Decoder v
-Bytes.Decode	721	3	0	FromLast	Decoder	Decoder v
-Bytes.Decode	737	3	0	FromLast	IO	IO (Either String a)
-Bytes.Decode	760	7	0	FromLast	IO	IO (Either String a)
-Bytes.Decode	768	3	0	FromLast	IO	IO (Either String a)
-Bytes.Decode	777	13	0	FromLast	IO	IO (Either String b)
-Bytes.Decode	785	13	0	FromLast	IO	IO (Either String b)
-Bytes.Decode	794	13	0	FromLast	IO	IO (Either String b)
+Bytes.Decode	538	7	0	FromLast	IO	IO (Step ByteString)
+Bytes.Decode	558	5	0	FromLast	IO	IO (Step ByteString)
+Bytes.Decode	561	5	0	FromLast	IO	IO (Step ByteString)
+Bytes.Decode	620	7	0	FromLast	IO	IO (Step b)
+Bytes.Decode	641	5	0	FromLast	Decoder	Decoder b
+Bytes.Decode	650	7	0	FromLast	IO	IO (Step b)
+Bytes.Decode	677	3	0	FromLast	Decoder	Decoder v
+Bytes.Decode	685	3	0	FromLast	Decoder	Decoder v
+Bytes.Decode	694	3	0	FromLast	Decoder	Decoder v
+Bytes.Decode	704	3	0	FromLast	Decoder	Decoder v
+Bytes.Decode	715	3	0	FromLast	Decoder	Decoder v
+Bytes.Decode	727	3	0	FromLast	Decoder	Decoder v
+Bytes.Decode	743	3	0	FromLast	IO	IO (Either String a)
+Bytes.Decode	771	7	0	FromLast	IO	IO (Either String a)
+Bytes.Decode	779	3	0	FromLast	IO	IO (Either String a)
+Bytes.Decode	793	17	0	FromLast	IO	IO (Either String b)
+Bytes.Decode	801	13	0	FromLast	IO	IO (Either String b)
+Bytes.Decode	810	13	0	FromLast	IO	IO (Either String b)
 Bytes.Encode	267	9	0	FromStatement	IO	IO Unit
 Bytes.Encode	271	9	0	FromLast	IO	IO (BuildSignal a)
 Bytes.Encode	329	11	0	FromLast	IO	IO (BuildSignal a)
