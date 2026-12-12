@@ -1,6 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
--- | The rules (docs/T5-TRANSLATOR-DESIGN.md section 3, in the forms of section 9.3). Implemented: R1-R11, R17-R22, R25 and
--- the primitive arithmetic; docs/T5-SKEL-NOTES.md has the decided forms.
+-- | The rules (docs/T5-TRANSLATOR-DESIGN.md section 3, in the forms of section 9.3). Implemented: R1-R22, R25 and the
+-- primitive arithmetic (R13: names, keywords, crashes; not yet R23, all that is in IO); docs/T5-SKEL-NOTES.md has the decided forms.
 -- Whatever no implemented rule covers becomes a 'Hole' with the rule that would cover it; nothing is guessed.
 module T5.Translate (Cx(..), Gen(..), translateDecls, genericParams, derivedDecls, traverseKey, Emitted(..), issuesOf, siblings) where
 
@@ -29,6 +29,7 @@ import T5.Generic
 import T5.Match
 import T5.Monads
 import T5.Names
+import T5.Numbers
 import T5.Project
 import T5.Sink
 import T5.Types
@@ -186,7 +187,14 @@ tableRowWhen loose cx kind n ty = case filter (all holds . rowConds) (rowsFor (c
     splitAll = splitFun
     is want t
       | isStringTy (cxProj cx) t = want == "String" || (loose && want == "List")
-      | otherwise = fmap nrOcc (tyHead (expand (cxProj cx) t)) == Just want
+      | otherwise = case containerOf (cxProj cx) t of
+          CMap -> want == "Map"
+          CSet -> want == "Set"
+          _ -> case tyHead (expand (cxProj cx) t) of
+            -- a type of the project with the same name (its own List, Map) is another type
+            Just c | Just q <- qname c, Map.member q (prTypes (cxProj cx)) -> False
+                   | otherwise -> nrOcc c == want
+            Nothing -> False
 
 
 libRef :: Row -> Ref
@@ -302,13 +310,28 @@ expr cx env top@(L l e) = case e of
     Lam [PVar v] <$> operator o [Local v, x']
   ExprWithTySig _ x _ -> note "R26" "expression signature dropped" pos >> expr cx env x
   HsPragE _ _ x -> expr cx env x
-  HsUntypedSplice _ (HsQuasiQuote _ n _) -> hole Pending "R13" ("quasiquote [" ++ occS n ++ "|") pos
-  HsUntypedSplice _ (HsUntypedSpliceExpr _ x) -> un "R13" ("splice of " ++ headName x)
+  HsUntypedSplice _ (HsQuasiQuote _ n (L _ text)) -> case occS n of
+    "ascii" -> stringLiteral cx top (unpackFS text)
+    "keyword" -> pure (App (Var (Ref "Kernel.Keyword" (Just "Kernel.Keyword") "keyword")) [Str (unpackFS text)])
+    q -> hole Pending "R13" ("quasiquote [" ++ q ++ "|") pos
+  -- `$(Crash.crash 'name)`, `$(Map.require 'name)`: a function that knows its place
+  HsUntypedSplice _ (HsUntypedSpliceExpr _ x)
+    | HsApp _ f (L _ (HsUntypedBracket _ (VarBr _ _ n))) <- unLoc (bare x), (line, _, _, _) <- pos ->
+        let here = [Str (hmName (cxMod cx) ++ "." ++ occS (unLoc n)), Num (show line)]
+            lib m k = Var (Ref m (Just m) k)
+        in case headName f of
+          "Crash.crash" -> pure (App (lib "T5.Crash" "crash") here)
+          "Crash.blank" -> pure (App (lib "T5.Crash" "crash") (here ++ [Str "blank"]))
+          "Map.require" -> pure (App (lib "T5.Map" "require") here)
+          "Crash.crashIO" -> hole Pending "R23" "splice of Crash.crashIO" pos
+          w -> un "R13" ("splice of " ++ w)
+    | otherwise -> un "R13" ("splice of " ++ headName x)
   HsAppType _ x _ -> probes [x] >> un "R18" "type application"
   _ -> un "-" (constructorName e)
   where
     pos = posOf (locA l)
     un = \r w -> hole Unmapped r w pos
+    bare y = case y of { L _ (HsPar _ z) -> bare z; _ -> y }
     probes = mapM_ (expr cx env)
     typeOf = exprType (cxProj cx) (hmHie (cxMod cx))
     stateToken t = fmap nrOcc (tyHead t) == Just "State#"
@@ -334,12 +357,25 @@ expr cx env top@(L l e) = case e of
       pure (if null ps then tupE (map snd parts) else Lam ps (tupE (map snd parts)))
 
     arith = \case
-      FromTo a b | Just t <- typeOf a, isInt t -> (\x y -> App (builtin "List" "range") [x, y]) <$> expr cx env a <*> expr cx env b
-                 | otherwise -> probes [a, b] >> un "R20" "range of another type than Int"
-      From a -> probes [a] >> un "R20" "infinite range"
+      FromTo a b | Just t <- typeOf a -> case numType (cxProj cx) t of
+                     Just NInt -> range <$> expr cx env a <*> expr cx env b
+                     Just n@(NSized _) | Just to <- conversion n NInt, Just back <- conversion NInt n ->
+                       (\x y -> App (builtin "List" "map") [composed back, range (number' to x) (number' to y)]) <$> expr cx env a <*> expr cx env b
+                     _ | isCharTy (cxProj cx) t ->
+                           (\x y -> fromChars (App (builtin "List" "map") [builtin "Char" "fromCode", range (App (builtin "Char" "toCode") [x]) (App (builtin "Char" "toCode") [y])])) <$> expr cx env a <*> expr cx env b
+                       | otherwise -> probes [a, b] >> un "R20" ("range at " ++ shortTy (cxProj cx) t)
+                 | otherwise -> probes [a, b] >> un "R20" "range of unknown type"
+      From a | Just t <- typeOf a, numType (cxProj cx) t == Just NInt -> infinite pos "infinite range" "from" <$> expr cx env a
+             | Just t <- typeOf a, Just x@(NSized _) <- numType (cxProj cx) t, Just to <- conversion x NInt, Just back <- conversion NInt x ->
+                 (\v -> App (builtin "List" "map") [composed back, infinite pos "infinite range" "from" (number' to v)]) <$> expr cx env a
+             | otherwise -> probes [a] >> un "R20" "infinite range"
       FromThen a b -> probes [a, b] >> un "R20" "infinite range with a step"
-      FromThenTo a b c -> probes [a, b, c] >> un "R20" "range with a step"
-    isInt t = fmap nrOcc (tyHead (expand (cxProj cx) t)) == Just "Int"
+      FromThenTo a b c
+        | Just t <- typeOf a, numType (cxProj cx) t == Just NInt ->
+            (\x y z -> App (Var (Ref "T5.List" (Just "T5.List") "steps")) [x, y, z]) <$> expr cx env a <*> expr cx env b <*> expr cx env c
+        | otherwise -> probes [a, b, c] >> un "R20" "range with a step at another type than Int"
+    range x y = App (builtin "List" "range") [x, y]
+    number' fs = \case { Num n -> Num n; x -> applied fs x }
 
     -- operator chains, with their fixities resolved
     tree t = case applicative t [] of
@@ -462,6 +498,10 @@ spine :: Cx -> Env -> LHsExpr GhcPs -> [Exp] -> Tr Exp
 spine cx env (L l e) args = case e of
   HsApp _ f x
     | Just (which, func, start) <- indexedZip f, Just s <- start -> indexed which func s x
+    | L _ (HsApp _ (L _ (HsVar _ z)) xs) <- f, L _ (ArithSeq _ _ (From a)) <- x, lib z "zip" -> do
+        i <- fresh "i"
+        v <- fresh "x"
+        indexed ("zip" :: String) (Left (Lam [PVar i, PVar v] (Tup [Local v, Local i]))) a xs
     | otherwise -> do
         x' <- expr cx env x
         spine cx env f (x' : args)
@@ -473,13 +513,13 @@ spine cx env (L l e) args = case e of
 
     -- R20: `zip [n ..] xs` and `zipWith f [n ..] xs`
     indexedZip (L _ f) = case f of
-      HsApp _ (L _ (HsVar _ z)) (L _ (ArithSeq _ _ (From a))) | lib z "zip" -> Just ("zip", Nothing, Just a)
-      HsApp _ (L _ (HsApp _ (L _ (HsVar _ z)) g)) (L _ (ArithSeq _ _ (From a))) | lib z "zipWith" -> Just ("zipWith" :: String, Just g, Just a)
+      HsApp _ (L _ (HsVar _ z)) (L _ (ArithSeq _ _ (From a))) | lib z "zip" -> Just ("zip", Left (builtin "Tuple" "pair"), Just a)
+      HsApp _ (L _ (HsApp _ (L _ (HsVar _ z)) g)) (L _ (ArithSeq _ _ (From a))) | lib z "zipWith" -> Just ("zipWith" :: String, Right g, Just a)
       _ -> Nothing
     lib z s = case resolve cx z of { RLib r -> nrOcc r == s; _ -> False }
 
     indexed _ func start xs = do
-      f <- maybe (pure (builtin "Tuple" "pair")) (expr cx env) func
+      f <- either pure (expr cx env) func
       a <- expr cx env start
       xs' <- expr cx env xs
       let stringy = maybe False (isStringTy (cxProj cx)) (exprType (cxProj cx) (hmHie (cxMod cx)) xs)
@@ -488,24 +528,79 @@ spine cx env (L l e) args = case e of
         _ -> do
           i <- fresh "i"
           x <- fresh "x"
-          pure (Lam [PVar i, PVar x] (app f [Bin "+" (Local i) a, Local x]))
+          pure (Lam [PVar i, PVar x] (applyLam f [Bin "+" (Local i) a, Local x]))
       pure (app (App (builtin "List" "indexedMap") [f', if stringy then toChars xs' else xs']) args)
+
+
+-- | R20: `[n ..]` and `repeat x`. An issue, unless something around it says how many elements are needed.
+infinite :: Pos -> String -> String -> Exp -> Exp
+infinite pos w k x = App (Hole (Issue Unmapped "R20" w pos)) [Str k, x]
+
+isInfinite' :: Exp -> Bool
+isInfinite' = \case
+  App (Hole (Issue _ "R20" _ _)) [Str k, _] -> k `elem` ["from", "repeat"]
+  Bin o _ x -> o `elem` ["::", "++"] && isInfinite' x
+  App (Var (Ref "List" _ "map")) [_, x] -> isInfinite' x
+  _ -> False
+
+-- | At least so many elements of it.
+cut :: Exp -> Exp -> Exp
+cut count = \case
+  App (Hole _) [Str "from", Num "0"] -> App (builtin "List" "range") [Num "0", Bin "-" count (Num "1")]
+  App (Hole _) [Str "from", Num "1"] -> App (builtin "List" "range") [Num "1", count]
+  App (Hole _) [Str "from", a] -> App (builtin "List" "range") [a, Bin "-" (Bin "+" a count) (Num "1")]
+  App (Hole _) [Str _, x] -> App (builtin "List" "repeat") [count, x]
+  Bin o a x -> Bin o a (cut count x)
+  App m [f, x] -> App m [f, cut count x]
+  x -> x
+
+
+-- | A lambda with variables only is applied at once.
+applyLam :: Exp -> [Exp] -> Exp
+applyLam f as = case f of
+  Lam ps b | length ps == length as, all harmless as, Just vs <- mapM (\case { PVar v -> Just v; _ -> Nothing }) ps -> substE (Map.fromList (zip (map locId vs) as)) b
+  _ -> app f as
+
+
+-- | Functions one after the other: on a value, and as one function.
+applied :: [Exp] -> Exp -> Exp
+applied fs x = foldl (\a f -> App f [a]) x fs
+
+composed :: [Exp] -> Exp
+composed = \case
+  [] -> builtin "Basics" "identity"
+  fs -> foldr1 (flip (Bin "<<")) fs
 
 
 -- | A name applied to arguments that are already translated: the place where names get their meaning.
 applyName :: Cx -> Env -> LocatedN RdrName -> [Exp] -> Tr Exp
 applyName cx env n args = case resolve cx n of
+  RProj _ _ | any crashes args -> un "R7" "a crash as an argument: Ficus would stop before the call"
   RLocal l -> pure (app (Map.findWithDefault (Local l) (locId l) env) args)
   RNone s -> un "-" ("name without a HIE entry: " ++ s)
   RProj q r
     | Just ps <- Map.lookup q (prPatSyns proj) -> buildPatSyn cx q r ps args pos
     | Just ts <- Map.lookup q (prFields proj) -> selector q ts
+    -- Data.Map.Utils works on the nodes of the tree: it is part of the library module
+    | fst q == "Data.Map.Utils", let lib = NameRef (Just (fst q)) (snd q) 0 -> case ty >>= monadic ("Utils." ++ snd q) of
+        Just act -> act
+        Nothing -> tabled lib
     | Just c <- Map.lookup q (prCons proj) -> convertCall cx pos types args (construct c (conRef cx q r))
     | Map.member q (cxGenerics cx) -> convertCall cx pos types args (genericCall cx pos q r types)
     | otherwise -> convertCall cx pos types args (pure . app (Var r))
-  RLib r -> library r
+  RLib r | Just w <- disordered r -> un "R17" w
+         | otherwise -> library r
   where
     proj = cxProj cx
+    -- R17: what is compared must have Haskell's order
+    disordered r = case fst <$> nameTypes cx n of
+      Nothing -> Nothing
+      Just t
+        | any (`isIn` fromMaybe "" (nrMod r)) ["Data.Map", "Data.Set"], w : _ <- mapMaybe (unordered proj) (keysIn proj t) -> Just (w ++ " in the key of a Map or Set")
+        | nrOcc r `elem` ["compare", "<", ">", "<=", ">=", "max", "min", "sort", "maximum", "minimum", "comparing"], a : _ <- fst (splitFun t)
+        , Just w <- unordered proj (if nrOcc r `elem` ["sort", "maximum", "minimum"] then fromMaybe a (elemTy proj a) else a) -> Just ("comparison of " ++ w)
+        | nrOcc r == "sortOn", TyFun _ k : _ <- fst (splitFun t), Just w <- unordered proj k -> Just ("comparison of " ++ w)
+        | otherwise -> Nothing
     pos = nameAt n
     un r w = hole Unmapped r w pos
     types = nameTypes cx n
@@ -523,6 +618,8 @@ applyName cx env n args = case resolve cx n of
                 [] -> (\v -> Lam [PVar v] (body (Local v))) <$> fresh "v"
                 a : as -> pure (app (body a) as)
       _ -> un "R3" "selector of a record with several constructors"
+
+    crashes = \case { App (Var (Ref "T5.Crash" _ "crash")) as -> length as >= 3; _ -> False }
 
     construct c r as = case conKind cx c of
       Plain -> pure (app (Var r) as)
@@ -550,9 +647,9 @@ applyName cx env n args = case resolve cx n of
       (s, _) | take 2 s == "(,", all (`elem` "(,)") s -> needs (length s - 1) (pure . tupE)
       (s, _) | isInstance r, s `elem` ["==", "/=", "<", ">", "<=", ">=", "&&", "||"] -> pure (binary s)
              | isInstance r, s `elem` ["+", "-", "*"] -> case splitFun <$> ty of
-                 Just (a : _, _) | fmap nrOcc (tyHead (expand proj a)) `elem` [Just "Int", Just "Double", Just "Int64"] || isJust (sizedModule proj a) -> pure (binary s)
+                 Just (a : _, _) | isJust (numType proj a) -> pure (binary s)
                                  | TyVar _ <- a -> pure (binary s)
-                                 | otherwise -> hole Pending "R14" ("arithmetic at " ++ showTy a) pos
+                                 | otherwise -> noNumber ("arithmetic at " ++ shortTy proj a) a
                  _ -> un "R14" "arithmetic at an unknown type"
       ("++", _) -> pure (binary "++")
       (".", _) -> case args of
@@ -567,12 +664,29 @@ applyName cx env n args = case resolve cx n of
         a <- fresh "err"
         b <- fresh "value"
         pure (app (Case x [ (PCon (builtinRef "Result" "Err") [PVar a], app f [Local a]), (PCon (builtinRef "Result" "Ok") [PVar b], app g [Local b]) ]) as)
+      ("findWithDefault", d : k : m : as) | not (harmless d) -> do
+        v <- fresh "value"
+        pure (app (Case (App (inMap "lookup") [k, m]) [(PCon (builtinRef "Maybe" "Just") [PVar v], Local v), (PCon (builtinRef "Maybe" "Nothing") [], d)]) as)
+      ("flip", f : x : y : as) -> pure (app f (y : x : as))
+      ("<|>", [a, b]) | Just (MLib "Maybe") <- monadOf proj . snd . splitFun <$> ty ->
+        if harmless b then pure (App (Var (Ref "T5.Maybe" (Just "T5.Maybe") "orElse")) [a, b]) else do
+          v <- fresh "found"
+          pure (Case a [(PCon (builtinRef "Maybe" "Nothing") [], b), (PVar v, Local v)])
+      ("Tip", []) -> pure (if maybe False ((== "Data.Set") . take 8) (nrMod r) then Var (Ref "T5.Set" (Just "T5.Set") "empty") else inMap "empty")
       -- too few arguments for the rules above: name the missing ones
-      (s, _) | Just n' <- lookup s [("maybe", 3), ("fromMaybe", 2), ("either", 3), ("seq", 2)], length args < n' -> etaTo n'
+      (s, _) | Just n' <- lookup s [("maybe", 3), ("fromMaybe", 2), ("either", 3), ("seq", 2), ("flip", 3)], length args < n' -> etaTo n'
+      (s, _) | isInstance r, Just act <- numeric s =<< ty -> act
       ("iterate", _) -> un "R20" "iterate"
+      -- an infinite list gets its length from the lists that it goes with
+      ("repeat", [x]) -> pure (infinite pos "repeat" "repeat" x)
       ("repeat", _) -> un "R20" "repeat"
+      ("take", [k, x]) | isInfinite' x -> do
+        l <- fresh "count"
+        pure (if atomic k then App (builtin "List" "take") [k, cut k x] else Let [Fun l Nothing [] k] (App (builtin "List" "take") [Local l, cut (Local l) x]))
+      (s, _) | Just n' <- lookup s zips, any isInfinite' args ->
+        if length args < n' then etaTo n' else zipped n' s
       ("cycle", _) -> un "R20" "cycle"
-      (s, _) | isInstance r || "Control.Monad" `isIn` fromMaybe "" (nrMod r), Just t <- ty -> case monadic s t of
+      (s, _) | isInstance r || any (`isIn` fromMaybe "" (nrMod r)) ["Control.Monad", "Data.Map", "Data.IntMap", "Data.Set"], Just t <- ty -> case monadic (if isInstance r || "Control" `isIn` fromMaybe "" (nrMod r) then s else "Map." ++ s) t of
         Nothing -> tabled r
         Just act
           -- R15: the collected characters are a String
@@ -586,13 +700,61 @@ applyName cx env n args = case resolve cx n of
       _ -> tabled r
     isIn x y = take (length x) y == x
 
+    inMap k = Var (Ref "T5.Map" (Just "T5.Map") k)
+    noNumber w t = case tyHead (expand proj t) of
+      Just c | Just (True, rule) <- ruleOf c -> hole Pending rule w pos
+      _ -> un "R14" w
+
+    zips = [("zip", 2), ("zip3", 3), ("zip4", 4), ("zipWith", 3), ("zipWith3", 4), ("zipWithM", 3), ("zipWithM_", 3)]
+    zipped n' s = case [ (i, x) | (i, x) <- zip [0 ..] (take n' args), i >= first, not (isInfinite' x) ] of
+      [] -> un "R20" (s ++ " of infinite lists only")
+      (i, x) : _ -> do
+        l <- fresh "list"
+        let stringy = maybe False (\t -> case drop i (fst (splitFun t)) of { u : _ -> isStringTy proj u; _ -> False }) ty
+            list = if atomic x then x else Local l
+            count = if stringy then App (Var (Ref "T5.String" (Just "T5.String") "length")) [list] else App (builtin "List" "length") [list]
+        e <- applyName cx env n [ if j == i then list else if isInfinite' y then cut count y else y | (j, y) <- zip [0 ..] args ]
+        pure (if atomic x then e else Let [Fun l Nothing [] x] e)
+      where first = if take 7 s == "zipWith" then 1 else 0 :: Int
+
+    -- R14, R16: by the types
+    numeric :: String -> Ty -> Maybe (Tr Exp)
+    numeric s t
+      | s `elem` ["fromIntegral", "toInteger", "fromInteger"], a : _ <- as = Just $ case (,) <$> numType proj a <*> numType proj res of
+          Just (x, y) | Just fs <- conversion x y -> pure $ case args of
+            [] -> composed fs
+            -- a literal has the type of its place
+            v : more -> app (applied fs v) more
+          _ -> noNumber (s ++ ": " ++ shortTy proj a ++ " to " ++ shortTy proj res) (if isJust (numType proj a) then res else a)
+      | s `elem` ["show"], [a] <- as = Just $ case showAt proj False a of
+          Just f -> pure (app f args)
+          Nothing -> un "R16" ("show at " ++ shortTy proj a)
+      | s `elem` binaries, a : _ <- as = Just (needs 2 (at a))
+      | s `elem` ["complement", "even", "odd", "popCount"], a : _ <- as = Just (needs 1 (at a))
+      | s `elem` ["negate", "abs"], a : _ <- as, numType proj a == Just NInteger = Just (needs 1 (at a))
+      | s `elem` ["minBound", "maxBound"] = Just (if isCharTy proj res then pure (Chr (if s == "minBound" then '\0' else '\x10FFFF')) else at res [])
+      | s == "fromEnum", a : _ <- as, isCharTy proj a = Just (pure (app (builtin "Char" "toCode") args))
+      | s == "toEnum", isCharTy proj res = Just (pure (app (builtin "Char" "fromCode") args))
+      | s `elem` ["fromEnum", "toEnum"] = Just (un "R14" (s ++ " at " ++ shortTy proj (if s == "toEnum" then res else firstOr res as)))
+      | otherwise = Nothing
+      where
+        (as, res) = splitFun t
+        firstOr d xs = case xs of { x : _ -> x; [] -> d }
+        binaries = ["div", "mod", "quot", "rem", "divMod", "quotRem", "^", ".&.", ".|.", "xor", "shiftL", "shiftR", "unsafeShiftL", "unsafeShiftR", "testBit"]
+        at a xs = case numType proj a >>= \n' -> arithmetic n' s xs of
+          Just e -> pure e
+          Nothing -> noNumber (s ++ " at " ++ shortTy proj a) a
+
     isInstance r = maybe False (\m -> take 3 m == "GHC") (nrMod r)
     stringResult = maybe False (isStringTy proj . snd . splitFun) ty
 
     -- the missing arguments get names
     etaTo n' = do
       missing <- mapM (const (fresh "v")) [length args + 1 .. n']
-      Lam (map PVar missing) <$> applyName cx env n (args ++ map Local missing)
+      -- what is computed is computed once, as by a partial application
+      given <- forM args $ \a -> if harmless a || isInfinite' a then pure (a, []) else (\x -> (Local x, [Fun x Nothing [] a])) <$> fresh "given"
+      e <- Lam (map PVar missing) <$> applyName cx env n (map fst given ++ map Local missing)
+      pure (case concatMap snd given of { [] -> e; ds -> Let ds e })
     needs :: Int -> ([Exp] -> Tr Exp) -> Tr Exp
     needs k f
       | length args < k = etaTo k
@@ -643,11 +805,16 @@ applyName cx env n args = case resolve cx n of
             [f, x, y] | tf : tx : ty' : _ <- as, ([a, b], c) <- splitAt2 tf ->
               applicativeSteps cx pos f [(x, tx, a, TyFun b c), (y, ty', b, c)]
             _ -> un "R10" s
+        | s == "liftA3" -> Just $ needs 4 $ \case
+            [f, x, y, z] | tf : tx : ty' : tz : _ <- as, (a : b : c : more, d) <- splitFun tf, r <- foldr TyFun d more ->
+              applicativeSteps cx pos f [(x, tx, a, TyFun b (TyFun c r)), (y, ty', b, TyFun c r), (z, tz, c, r)]
+            _ -> un "R10" s
         | Just k <- lookup s [("liftM2", 2), ("liftM3", 3), ("liftM4", 4), ("liftM5", 5)] -> Just $ needs (k + 1) $ \case
             f : xs | tf : txs <- as -> liftMonadic f (zip xs txs) (snd (splitFun tf))
             _ -> un "R10" s
         | s == "*>" -> Just $ needs 2 $ \case
-            [_, _] | tx : _ <- as, MVar _ <- monadOf proj tx -> un "R18" "*> in a monad variable: it may stop or collect"
+            -- the caller says whether it stops or collects
+            [x, y] | tx : _ <- as, MVar _ <- monadOf proj tx -> (\m -> App m [x, y]) <$> meth res "andDo" (elems [tx, res])
             [x, y] | tx : _ <- as -> if stops tx then bindTo tx res x PWild y else do
               f <- (\v -> Lam [PWild, PVar v] (Local v)) <$> fresh "v"
               case elems [tx, res] of
@@ -697,10 +864,18 @@ applyName cx env n args = case resolve cx n of
             Just (each (effect s) (containerOf proj tx) (TyFun m m) tx (builtin "Basics" "identity" : args))
         | s == "foldM", tf : _ : tx : _ <- as -> Just $ case containerOf proj tx of
             CList | (b : a : _, _) <- splitFun tf -> (`app` args) <$> meth res "foldM" [a, b]
-            CString -> needs 3 $ \case
-              [f, z, x] -> (\m -> app m [f, z, toChars x]) <$> meth res "foldM" []
-              _ -> un "R11" s
-            c -> container c
+            c | Just list <- listOf' c, (b : a : _, _) <- splitFun tf -> needs 3 $ \case
+                  [f, z, x] -> (\m -> app m [f, z, list x]) <$> meth res "foldM" [a, b]
+                  _ -> un "R11" s
+              | otherwise -> container c
+        -- from the right: over the reversed list
+        | s `elem` ["foldrM", "Utils.foldrM"], tf : _ : tx : _ <- as, Just list <- listOf' (containerOf proj tx), (a : b : _, _) <- splitFun tf -> Just $ needs 3 $ \case
+            [f, z, x] -> do
+              acc <- fresh "state"
+              v <- fresh "x"
+              m <- meth res "foldM" [a, b]
+              pure (App m [Lam [PVar acc, PVar v] (applyLam f [Local v, Local acc]), z, App (builtin "List" "reverse") [list x]])
+            _ -> un "R11" s
         | s `elem` ["zipWithM", "zipWithM_"] -> Just $ needs 3 $ \xs -> case as of
             [tf, tx, ty'] | all (\u -> containerOf proj u == CList) [tx, ty'], m <- snd (splitFun tf), [f, x, y] <- xs ->
               let pairs = App (builtin "List" "map2") [f, x, y]
@@ -726,8 +901,72 @@ applyName cx env n args = case resolve cx n of
         | s `elem` ["<>", "mappend"] -> Just (append (firstOf as res))
         | s == "mempty" -> Just (if isStringTy proj res then pure (Str "") else if isListTy proj res then pure (Lst []) else (`app` args) <$> monoidFn cx pos res "empty")
         | s == "mconcat" -> Just ((`app` args) <$> monoidFn cx pos res "concat")
-        | s == "foldMap", _ : tx : _ <- as, containerOf proj tx == CList -> Just $ needs 2 $ \case
-            [f, x] -> (\c -> App c [App (builtin "List" "map") [f, x]]) <$> monoidFn cx pos res "concat"
+        | s `elem` ["foldMap", "Utils.mmap"], _ : tx : _ <- as, Just list <- listOf' (containerOf proj tx) -> Just $ needs 2 $ \case
+            [f, x] -> (\c -> App c [App (builtin "List" "map") [f, list x]]) <$> monoidFn cx pos res "concat"
+            _ -> un "R12" s
+        | s `elem` ["Map.foldMapWithKey", "Utils.mmapWithKey"] -> Just $ needs 2 $ \case
+            [f, x] -> (\c -> App c [App (inMap "toListWith") [f, x]]) <$> monoidFn cx pos res "concat"
+            _ -> un "R12" s
+        | s == "Utils.mintersectWithKey" -> Just $ needs 3 $ \case
+            [f, x, y] -> (\c -> App c [App (inMap "elems") [App (inMap "intersectionWithKey") [f, x, y]]]) <$> monoidFn cx pos res "concat"
+            _ -> un "R12" s
+        -- R12: the functions of Data.Map and Data.Map.Utils with an effect, over the list of keys and values
+        | s `elem` ["Map.traverseWithKey", "Map.traverseMaybeWithKey"], _ : tx : _ <- as -> Just $ needs 2 $ \case
+            [f, x] -> overMap (s == "Map.traverseMaybeWithKey") tx (\k v -> applyLam f [k, v]) x
+            _ -> un "R12" s
+        | s == "Utils.intersectSetWithKeyA", _ : tx : _ <- as -> Just $ needs 3 $ \case
+            [f, x, ks] -> overMap False tx (\k v -> applyLam f [k, v]) (App (inMap "restrictKeys") [x, ks])
+            _ -> un "R12" s
+        | s `elem` ["Utils.fromKeysA", "Utils.fromSetA"], _ : tx : _ <- as, Just tk <- elemTy proj tx -> Just $ needs 2 $ \case
+            [f, x] -> keyed False tk tk (\p -> (PVar p, Local p, applyLam f [Local p])) (if s == "Utils.fromSetA" then App (inSet "toList") [x] else x)
+            _ -> un "R12" s
+        | s == "Utils.traverse_", tf : tx : _ <- as -> Just (each "forEachA" CMap tf tx args)
+        | s == "Utils.traverseWithKey_", tf : tx : _ <- as, Just tv <- elemTy proj tx -> Just $ needs 2 $ \case
+            [f, x] -> do
+              (p, k, v) <- pairPat
+              m <- meth res "forEachA" [pairTy (keyTy proj tx) tv, unit]
+              let _ = tf in pure (App m [Lam [p] (applyLam f [k, v]), App (inMap "toList") [x]])
+            _ -> un "R12" s
+        | s `elem` ["Utils.foldrWithKeyM", "Utils.foldlWithKeyM"], _ : tz : tx : _ <- as, Just tv <- elemTy proj tx -> Just $ needs 3 $ \case
+            [f, z, x] -> do
+              (p, k, v) <- pairPat
+              acc <- fresh "state"
+              m <- meth res "foldM" [pairTy (keyTy proj tx) tv, tz]
+              pure (App m [Lam [PVar acc, p] (applyLam f [k, v, Local acc]), z, App (inMap (if s == "Utils.foldrWithKeyM" then "toDescList" else "toList")) [x]])
+            _ -> un "R12" s
+        | s `elem` ["Utils.mtraverseWithKey", "Utils.mindexedTraverse", "Utils.mindexedTraverseWithKey"], Just tm <- elemTy proj res -> Just $ needs 2 $ \case
+            [f, x] -> do
+              (p, k, v) <- pairPat
+              i <- fresh "i"
+              steps <- pure $ case s of
+                "Utils.mtraverseWithKey" -> App (inMap "toListWith") [f, x]
+                "Utils.mindexedTraverse" -> App (builtin "List" "indexedMap") [f, App (inMap "elems") [x]]
+                _ -> App (builtin "List" "indexedMap") [Lam [PVar i, p] (applyLam f [Local i, k, v]), App (inMap "toList") [x]]
+              m <- meth res "map" [listTy tm, tm]
+              q <- meth res "sequence" [tm]
+              c <- monoidFn cx pos tm "concat"
+              pure (App m [c, App q [steps]])
+            _ -> un "R12" s
+        -- the ways to merge: plain functions, or functions with an effect
+        | s `elem` ["Map." ++ m | m <- ["mapMissing", "mapMaybeMissing", "dropMissing", "preserveMissing", "zipWithMatched", "zipWithMaybeMatched"]], Just (f, b) <- tactic, not f ->
+            Just $ needs (length as) $ \xs -> do
+              o <- methodOver b "ok"
+              pure (App (inMap (if take 7 (drop 4 s) == "zipWith" then "okMatched" else "okMissing")) [o, app (inMap (drop 4 s)) xs])
+        | s `elem` ["Map.traverseMissing", "Map.zipWithAMatched"], Just (_, b) <- tactic -> Just $ needs 1 $ \xs -> do
+            m <- methodOver b "map"
+            pure (App (inMap (drop 4 s)) (m : xs))
+        | s `elem` ["Map.traverseMaybeMissing", "Map.zipWithMaybeAMatched"] -> Just $ needs 1 $ \case
+            [f] -> pure f
+            _ -> un "R12" s
+        | s == "Map.mergeA", _ : _ : _ : tx : _ <- as, Just tr <- inner res -> Just $ needs 5 $ \case
+            [f, g, h, x, y] -> do
+              (p, k, v) <- pairPat
+              let tk = keyTy proj tx
+                  step = TyVar (NameRef Nothing "step" 0)
+              m <- meth res "map" [maybeTy tr, pairTy tk (maybeTy tr)]
+              tv <- meth res "traverse" [pairTy tk step, pairTy tk (maybeTy tr)]
+              o <- meth res "map" [listTy (pairTy tk (maybeTy tr)), TyOther]
+              pure (App o [inMap "fromMaybes", App tv [Lam [p] (App m [App (builtin "Tuple" "pair") [k], v]), App (inMap "mergeSteps") [f, g, h, x, y]]])
             _ -> un "R12" s
         -- R22
         | s `elem` ["get", "put", "gets", "modify", "modify'", "state"], Just l <- stateLib res ->
@@ -746,6 +985,49 @@ applyName cx env n args = case resolve cx n of
         fst' f = case splitFun f of { (a : _, _) -> Just a; _ -> Nothing }
         firstOf xs d = case xs of { x : _ -> x; [] -> d }
         meth m k es = method cx pos m k es
+        inSet k = Var (Ref "T5.Set" (Just "T5.Set") k)
+        listTy a = TyCon (NameRef (Just "GHC.Types") "List" 0) [a]
+        pairTy a b = TyCon (NameRef (Just "GHC.Tuple") "Tuple2" 0) [a, b]
+        mapTy k v = TyCon (NameRef (Just "Data.Map.Internal") "Map" 0) [k, v]
+        pairPat = (\k v -> (PTup [PVar k, PVar v], Local k, Local v)) <$> fresh "key" <*> fresh "value"
+
+        -- the elements of a container as a list
+        listOf' c = case c of
+          CList -> Just id
+          CString -> Just toChars
+          CMap -> Just (\x -> App (inMap "elems") [x])
+          CSet -> Just (\x -> App (inSet "toList") [x])
+          CMaybe -> Just (\x -> App (Var (Ref "T5.Maybe" (Just "T5.Maybe") "toList")) [x])
+          CProj q | Just name <- memberName proj q "foldr" -> Just (\x -> App (Var (refIn cx (fst q) name)) [Op "::", Lst [], x])
+          _ -> Nothing
+
+        -- `M.map T5.Map.fromList (M.traverse (\( k, v ) -> M.map (Tuple.pair k) (f k v)) (T5.Map.toList dict))`
+        overMap maybes tx f x = case elemTy proj tx of
+          Just e -> do
+            (p, k, v) <- pairPat
+            let tk = keyTy proj tx
+            keyed maybes tk (pairTy tk e) (\_ -> (p, k, f k v)) (App (inMap "toList") [x])
+          Nothing -> un "R12" s
+        keyed maybes tk te step xs = case inner res of
+          Just b -> do
+            l <- fresh "key"
+            let (p, k, e) = step l
+                b' = if maybes then maybeTy b else b
+            m <- meth res "map" [b', pairTy tk b']
+            tv <- meth res "traverse" [te, pairTy tk b']
+            o <- meth res "map" [listTy (pairTy tk b'), mapTy tk b]
+            pure (App o [inMap (if maybes then "fromMaybes" else "fromList"), App tv [Lam [p] (App m [App (builtin "Tuple" "pair") [k], e]), xs]])
+          Nothing -> un "R12" s
+
+        -- the functor of a merge tactic: is it Identity, and the type of its actions
+        tactic = case expand proj res of
+          TyCon c (f : more) | take 4 (nrOcc c) == "When" -> Just (fmap nrOcc (tyHead f) == Just "Identity", case f of
+            TyCon g gs -> TyCon g (gs ++ take 1 (reverse more))
+            _ -> TyApp f (take 1 (reverse more)))
+          _ -> Nothing
+        methodOver b k = case elemTy proj b of
+          Just e -> meth b k (if k == "ok" then [maybeTy e] else [e, maybeTy e])
+          Nothing -> meth b k []
         elems ts = maybe [] id (mapM (elemTy proj) ts)
         splitAt2 f = let (xs, r) = splitFun f in case xs of { a : b : more -> ([a, b], foldr TyFun r more); _ -> (xs, r) }
 
@@ -758,6 +1040,7 @@ applyName cx env n args = case resolve cx n of
           | isStringTy proj x || (isListTy proj x && isStringTy proj res) = Nothing
           | otherwise = case expand proj x of
               TyCon c [_, _] | nrOcc c `elem` ["Tuple2", "(,)"] -> Just (builtin "Tuple" "mapSecond")
+              _ | containerOf proj x == CMap -> Just (inMap "map")
               _ -> Nothing
 
         stops tm = case monadOf proj tm of
@@ -789,7 +1072,6 @@ applyName cx env n args = case resolve cx n of
               [] -> pure g
 
         container = \case
-          CPending n' -> hole Pending "R12" (s ++ " at " ++ n') pos
           CProj q -> un "R11" (s ++ " at " ++ snd q)
           COther n' -> un "R11" (s ++ " at " ++ n')
           _ -> un "R11" s
@@ -802,6 +1084,14 @@ applyName cx env n args = case resolve cx n of
             o <- meth res "ok" (maybe [] pure (elemTy proj res))
             g <- meth res "map" (maybe [] (\b -> [b, maybeTy b]) (inner res))
             pure (Case x [ (PCon (builtinRef "Maybe" "Just") [PVar v], App g [builtin "Maybe" "Just", app f [Local v]]), (PCon (builtinRef "Maybe" "Nothing") [], App o [builtin "Maybe" "Nothing"]) ])
+          CMap -> two xs $ \f x -> overMap False tx (\_ v -> applyLam f [v]) x
+          -- `traverse f ( a, b )`: the first part stays
+          CPair | TyCon _ [ta, tb] <- expand proj tx, Just tr <- elemTy proj res -> two xs $ \f x -> do
+            (p, k, v) <- pairPat
+            g <- meth res "map" [fromMaybe tb (elemTy proj tr), tr]
+            let _ = ta
+                e a b = App g [App (builtin "Tuple" "pair") [a], applyLam f [b]]
+            pure (case x of { Tup [a, b] -> e a b; _ -> Case x [(p, e k v)] })
           CProj q | Just name <- memberName proj q "traverse", Just "Traversable" <- Just "Traversable" ->
             -- the parameters are named in terms of `traverse`, whose variable is `f`; `mapM` has an `m`
             genericCall cx pos (traverseKey q) (refIn cx (fst q) name) (subst (Map.singleton "m" (TyVar (NameRef Nothing "f" 0))) <$$> types) xs
@@ -827,9 +1117,8 @@ applyName cx env n args = case resolve cx n of
             g <- if resultIsUnit then pure Nothing else Just <$> meth res "map" []
             let run = app f [Local v]
             pure (Case x [ (PCon (builtinRef "Maybe" "Just") [PVar v], maybe run (\m -> App m [Lam [PWild] (Tup []), run]) g), (PCon (builtinRef "Maybe" "Nothing") [], App o [Tup []]) ])
-          CProj q | Just name <- memberName proj q "foldr" -> two xs $ \f x ->
-            (\m -> App m [f, App (Var (refIn cx (fst q) name)) [Op "::", Lst [], x]]) <$> forEach
-          _ -> container c
+          _ | Just list <- listOf' c -> two xs $ \f x -> (\m -> App m [f, list x]) <$> forEach
+            | otherwise -> container c
           where
             stepRes = snd (splitFun tf)
             resultIsUnit = fmap nrOcc (tyHead =<< elemTy proj stepRes) `elem` [Just "Unit", Just "()"]
@@ -864,23 +1153,33 @@ applyName cx env n args = case resolve cx n of
 
 
     tabled r = case tableRow cx (if isConName (nrOcc r) then "con" else "value") r ty of
-      Just row -> shaped row args
+      -- a row for String takes it as it is, a row for lists gets its characters
+      Just row | any ((== "String") . coType) (rowConds row) -> shaped row args
+               | otherwise -> convertCall cx pos types args (shaped row)
       Nothing
         | not (isConName (nrOcc r)), Just row <- tableRowWhen True cx "value" r ty, maybe False (uncurry (flip (converts proj))) types ->
             convertCall cx pos types args (shaped row)
-        -- a Foldable of the project: its elements as a list
-        | Just t <- ty, (i, q, e) : _ <- [ (i, q, e) | (i, a) <- zip [0 :: Int ..] (fst (splitFun t)), CProj q <- [containerOf proj a], Just e <- [elemTy proj a] ]
-        , Just m <- memberName proj q (nrOcc r) ->
-            let _ = (i, e) in pure (app (Var (refIn cx (fst q) m)) args)
-        | Just t <- ty, (i, q, e) : _ <- [ (i, q, e) | (i, a) <- zip [0 :: Int ..] (fst (splitFun t)), CProj q <- [containerOf proj a], Just e <- [elemTy proj a] ]
-        , Just m <- memberName proj q "foldr", Just row <- tableRow cx "value" r (Just (replaceArg i (listOf e) t)) ->
-            needs (i + 1) (\xs -> shaped row [ if j == i then App (Var (refIn cx (fst q) m)) [Op "::", Lst [], x] else x | (j, x) <- zip [0 ..] xs ])
+        -- a Foldable that is not a list: the type's own function, or its elements as a list
+        | foldable, Just t <- ty, (q, m) : _ <- [ (q, m) | a <- fst (splitFun t), CProj q <- [containerOf proj a], Just m <- [memberName proj q (nrOcc r)] ] ->
+            pure (app (Var (refIn cx (fst q) m)) args)
+        | foldable, Just t <- ty
+        , (i, list, row) : _ <- [ (i, list, row) | (i, a) <- zip [0 :: Int ..] (fst (splitFun t)), containerOf proj a `notElem` [CList, CString], Just list <- [elements (containerOf proj a)], Just e <- [elemTy proj a]
+                                                 , Just row <- [tableRow cx "value" r (Just (replaceArg i (listOf (if isCharTy proj e then TyOther else e)) t))] ] ->
+            needs (i + 1) (\xs -> shaped row [ if j == i then list x else x | (j, x) <- zip [0 ..] xs ])
         | not (null (rowsFor (cxTable cx) (if isConName (nrOcc r) then "con" else "value") r)) ->
-            (\w -> if nrMod r == Just "GHC.Internal.Num" then hole Pending "R14" w pos else un "R12" w) (nrOcc r ++ " at " ++ maybe "?" conditionText ty)
-        | otherwise -> case pendingRule r of
-            Just rule -> hole Pending rule (nrOcc r) pos
+            un (maybe "R12" snd (ruleOf r)) (nrOcc r ++ " at " ++ maybe "?" conditionText ty)
+        | fmap (take 14) (nrMod r) == Just "Data.Map.Utils" -> un "R12" (nrOcc r)
+        | otherwise -> case ruleOf r of
+            Just (later, rule) -> hole (if later then Pending else Unmapped) rule (nrOcc r) pos
             Nothing | primitive r -> un "A2" (primitiveKind r)
                     | otherwise -> un "-" ("library name " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
+      where foldable = nrMod r == Just "GHC.Internal.Data.Foldable"
+    elements c = case c of
+      CMap -> Just (\x -> App (inMap "elems") [x])
+      CSet -> Just (\x -> App (Var (Ref "T5.Set" (Just "T5.Set") "toList")) [x])
+      CMaybe -> Just (\x -> App (Var (Ref "T5.Maybe" (Just "T5.Maybe") "toList")) [x])
+      CProj q | Just m <- memberName proj q "foldr" -> Just (\x -> App (Var (refIn cx (fst q) m)) [Op "::", Lst [], x])
+      _ -> Nothing
     conditionText t = let (as, res) = splitFun t in unwords (map (shortTy proj) (as ++ [res]))
     listOf a = TyCon (NameRef (Just "GHC.Types") "List" 0) [a]
     replaceArg i new t = let (as, r) = splitFun t in foldr TyFun r [ if j == i then new else a | (j, a) <- zip [0 ..] as ]
@@ -889,6 +1188,8 @@ applyName cx env n args = case resolve cx n of
       ("-", _) -> pure (app (Var (libRef row)) xs)
       ("flip1", f : as) -> (\g -> app (Var (libRef row)) (g : as)) <$> flipped f
       ("flip1", []) -> etaTo 1
+      ("exists", x : as) -> pure (app (Bin "/=" (App (Var (libRef row)) [x]) (builtin "Maybe" "Nothing")) as)
+      ("exists", []) -> etaTo 1
       ("swap", a : b : as) -> pure (app (Var (libRef row)) (b : a : as))
       ("swap", _) -> etaTo 2
       -- primitive arithmetic
@@ -963,13 +1264,23 @@ method cx pos mt k es = methodAs cx pos mt k (methodTy (cxProj cx) mt k es)
 
 methodAs :: Cx -> Pos -> Ty -> String -> Maybe Ty -> Tr Exp
 methodAs cx pos mt k full = case monadOf proj mt of
+  -- `*>` of the instance (R18): it goes on only after a success, or it collects the errors of both
+  m | k == "andDo", stops m || collects m -> do
+        x <- fresh "x"
+        y <- fresh "y"
+        if stops m
+          then (\c -> Lam [PVar x, PVar y] (Bind c (Local x) PWild (Local y))) <$> methodAs cx pos mt "chain" Nothing
+          else (\c v -> Lam [PVar x, PVar y] (App c [Lam [PWild, PVar v] (Local v), Local x, Local y])) <$> methodAs cx pos mt "map2" Nothing <*> fresh "v"
   MProj q | Just n <- memberName proj q (if k == "forEachA" && discards proj q /= Just False then "forEach" else k) -> pure (Var (refIn cx (fst q) n))
           | otherwise -> hole Unmapped "R10" (k ++ " of " ++ snd q ++ ", which has no such instance") pos
   MLib l -> pure (libMethod l k)
   MVar f | Just g <- cxGen cx, f `elem` gnVars g -> maybe (hole Unmapped "R18" ("type of " ++ k ++ " unknown") pos) (parameter cx k) full
          | otherwise -> hole Unmapped "R18" ("monad variable " ++ f) pos
   MNone kind r w -> hole kind r (k ++ " in " ++ w) pos
-  where proj = cxProj cx
+  where
+    proj = cxProj cx
+    stops = \case { MLib _ -> True; MProj q -> discards proj q == Just True; _ -> False }
+    collects = \case { MProj q -> discards proj q /= Just True; _ -> False }
 
 
 -- | R18: a class function at one type is one parameter.
@@ -992,7 +1303,8 @@ monoidFn cx pos t k
   | otherwise = case expand proj t of
       TyVar v | Just g <- cxGen cx, nrOcc v `elem` gnVars g -> maybe (hole Unmapped "R18" (k ++ " of unknown type") pos) (parameter cx k) (methodTy proj t k [])
       TyCon c _ | r : _ <- rowsFor (cxTable cx) "monoid" c -> pure (Var (Ref (joined r) (Just (joined r)) k))
-                | nrOcc c `elem` ["Map", "Set", "IntMap"] -> hole Pending "R12" (k ++ " at " ++ nrOcc c) pos
+                | Just m <- lookup (containerOf proj t) [(CMap, "T5.Map"), (CSet, "T5.Set")] ->
+                    pure (Var (Ref m (Just m) (case k of { "append" -> "union"; "concat" -> "unions"; _ -> k })))
                 | otherwise -> hole Unmapped "R12" (k ++ " at " ++ nrOcc c) pos
       _ -> hole Unmapped "R12" (k ++ " at an unknown type") pos
   where
@@ -1264,14 +1576,17 @@ number sized n
 overLiteral :: Cx -> LHsExpr GhcPs -> OverLitVal -> Tr Exp
 overLiteral cx e v = case v of
   HsIntegral i -> case ty of
-    Just t | shortTy (cxProj cx) t `elem` ["Int", "Double", "Int64"] || isJust (sizedModule (cxProj cx) t) -> pure (number (sizedModule (cxProj cx) t) (il_value i))
+    Just t | numType (cxProj cx) t == Just NInteger -> pure (bigLiteral (il_value i))
+           | isJust (numType (cxProj cx) t) -> pure (number (sizedModule (cxProj cx) t) (il_value i))
            | TyVar _ <- t -> pure (Num (show (il_value i)))       -- `Num i`: Ficus has `number` (R18)
-           | otherwise -> hole Pending "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
+           | otherwise -> hole (later t) "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
     Nothing -> hole Unmapped "R14" "literal of unknown type" (exprAt e)
-  HsFractional f -> pure (Num (showRational f))
+  HsFractional f | Just t <- ty, shortTy (cxProj cx) t /= "Double" -> hole Unmapped "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
+                 | otherwise -> pure (Num (showRational f))
   HsIsString _ s -> stringLiteral cx e (unpackFS s)
   where
     ty = exprType (cxProj cx) (hmHie (cxMod cx)) e
+    later t = if maybe False (maybe False fst . ruleOf) (tyHead t) then Pending else Unmapped
 
 
 showRational :: FractionalLit -> String
@@ -1286,7 +1601,7 @@ stringLiteral cx e s = case exprType (cxProj cx) (hmHie (cxMod cx)) e of
          | otherwise -> case shortTy (cxProj cx) t of
              n | n `elem` ["Name", "Utf8"] -> pure (Str s)
                | Just c <- tyHead (expand (cxProj cx) t), r : _ <- rowsFor (cxTable cx) "literal" c -> pure (App (Var (libRef r)) [Str s])
-               | otherwise -> hole Pending "R13" ("string literal at " ++ n) (exprAt e)
+               | otherwise -> hole Unmapped "R13" ("string literal at " ++ n) (exprAt e)
 
 
 
@@ -1343,10 +1658,14 @@ pattern cx top@(L l pat0) = case pat0 of
   NPat _ (L _ (OverLit _ v)) neg _ -> case v of
     HsIntegral i | maybe False (\t -> shortTy (cxProj cx) t `elem` ["Int", "Int64"] || isJust (sizedModule (cxProj cx) t)) ty || null tys ->
                      literalAt (if isJust neg then negate (il_value i) else il_value i)
-                 | otherwise -> pending "R14" ("literal pattern at " ++ maybe "?" (shortTy (cxProj cx)) ty)
+                 | (numType (cxProj cx) =<< ty) == Just NInteger -> do
+                     x <- fresh "number"
+                     ok (PView x [(Bin "==" (Local x) (bigLiteral (if isJust neg then negate (il_value i) else il_value i)), PCon (builtinRef "Basics" "True") [])])
+                 | otherwise -> un "R14" ("literal pattern at " ++ maybe "?" (shortTy (cxProj cx)) ty)
     HsIsString _ s -> ok (PStr (unpackFS s))
     _ -> un "R14" "fractional literal pattern"
-  SplicePat _ (HsQuasiQuote _ n _) -> pending "R13" ("quasiquote [" ++ occS n ++ "| in a pattern")
+  SplicePat _ (HsQuasiQuote _ n (L _ text)) | occS n == "ascii" -> ok (PStr (unpackFS text))
+                                            | otherwise -> pending "R13" ("quasiquote [" ++ occS n ++ "| in a pattern")
   ViewPat {} -> un "-" "view pattern"
   LazyPat {} -> un "R7" "lazy pattern"
   _ -> un "A2" "unboxed sum or splice pattern"
@@ -1404,8 +1723,13 @@ pattern cx top@(L l pat0) = case pat0 of
         ("()", _) -> ok (PTup [])
         -- `I# x`, `W8# x`: the number itself
         (n, PrefixCon _ [p]) | r' : _ <- rowsFor (cxTable cx) "con" r, rowShape r' == "same", last n == '#' -> pattern cx p
+        -- an empty Map: the only node that the interface shows
+        ("Tip", _) -> do
+          x <- fresh "dict"
+          let m = if maybe False ((== "Data.Set") . take 8) (nrMod r) then "T5.Set" else "T5.Map"
+          ok (PView x [(App (Var (Ref m (Just m) "null")) [Local x], PCon (builtinRef "Basics" "True") [])])
         _ | Just row <- tableRow cx "con" r Nothing, PrefixCon _ ps <- args -> many (PCon (libRef row)) ps
-          | Just rule <- pendingRule r -> pending rule ("pattern " ++ nrOcc r)
+          | Just (later, rule) <- ruleOf r -> (if later then pending else un) rule ("pattern " ++ nrOcc r)
           | primitive r -> un "A2" (primitiveKind r)
           | otherwise -> un "-" ("library constructor " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
       _ -> un "-" ("constructor without a HIE entry (pattern synonym): " ++ occS (unLoc c))
@@ -1961,14 +2285,20 @@ typWith cx vars extra top@(L l t0) = case t0 of
        case rowsFor (cxTable cx) "type" r of
         -- `(,) a` in an eta reduced synonym
         _ | take 5 (nrOcc r) == "Tuple" || take 2 (nrOcc r) == "(,", length as >= 2 -> pure (tupT as)
-        row : _ -> pure (TCon (libRef row) as)
+        row : _ -> pure (TCon (libRef row) (keyed row as))
         [] | nrOcc r `elem` ["Unit", "()"] -> pure (TTup [])
-           | Just rule <- pendingRule r -> THole <$> issue Pending rule ("type " ++ nrOcc r) pos
+           | nrOcc r `elem` ["Size", "Vertex", "Key"], TyCon c [] <- expand (cxProj cx) (TyCon r []), nrOcc c == "Int" -> pure (TCon (builtinRef "Basics" "Int") [])
+           | Just (later, rule) <- ruleOf r -> THole <$> issue (if later then Pending else Unmapped) rule ("type " ++ nrOcc r) pos
            | primitive r -> un "A2" (primitiveKind r)
            | otherwise -> un "-" ("library type " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
 
 
     library' n = Ref ("T5." ++ n) (Just ("T5." ++ n)) n
+
+
+-- | IntMap and IntSet are a Map and a Set with Int as the key.
+keyed :: Row -> [Typ] -> [Typ]
+keyed row as = if rowShape row == "key" then TCon (builtinRef "Basics" "Int") [] : as else as
 
 
 -- | R18: `f (List b)` is one type variable.
@@ -1997,10 +2327,10 @@ typOfTy cx vars pos = go . deepExpandLib
             [s, _, a] -> lib l <$> mapM go [s, a]
             _ -> no
         | Just q <- qname c, Map.member q (prTypes proj) || Map.member q (prSyns proj) -> TCon (refIn cx (fst q) (typeName cx q)) <$> mapM go as
-        | row : _ <- rowsFor (cxTable cx) "type" c -> TCon (libRef row) <$> mapM go as
+        | row : _ <- rowsFor (cxTable cx) "type" c -> TCon (libRef row) . keyed row <$> mapM go as
       _ -> no
       where
-        no | TyCon c _ <- t, Just rule <- pendingRule c = THole <$> issue Pending rule ("type of a class function: " ++ showTy t) pos
+        no | TyCon c _ <- t, Just (True, rule) <- ruleOf c = THole <$> issue Pending rule ("type of a class function: " ++ showTy t) pos
            | otherwise = THole <$> issue Unmapped "R18" ("type of a class function: " ++ showTy t) pos
         lib l = TCon (Ref ("T5." ++ l) (Just ("T5." ++ l)) l)
     proj = cxProj cx
@@ -2021,7 +2351,8 @@ signature cx (L _ s) = go [] (sig_body s)
           Just (k, _) | k `elem` ["Eq", "Ord", "Show", "Num"] || k `elem` higherKinded -> pure []
           Just (k, _) -> (: []) <$> issue Unmapped "R18" ("constraint " ++ k) (posOf (locA (getLoc c)))
           Nothing -> (: []) <$> issue Unmapped "R18" "constraint form" (posOf (locA (getLoc c)))
-        let ords = Set.toList (Set.fromList [ v | c <- ctx, Just ("Ord", v) <- [constraint c] ])
+        -- the keys of a Map are comparable also where Haskell does not ask for it (`Map.singleton`, `Map.filter`)
+        let ords = Set.toList (Set.fromList ([ v | c <- ctx, Just ("Ord", v) <- [constraint c] ] ++ keyVars (cxProj cx) (hsTy (cxMod cx) (unLoc t))))
             nums = Set.toList (Set.fromList [ v | c <- ctx, Just ("Num", v) <- [constraint c] ])
             vars = Map.fromList (zip ords (numbered "comparable") ++ zip nums (numbered "number"))
         t' <- typ cx vars t
@@ -2109,9 +2440,13 @@ translateDecls cx = concatMap one decls
 
     one (L l d) =
       let (tops, st) = runState (declaration d) (St (-1) Set.empty [])
-      in [ Emitted t (Set.toList (stIssues st)) pos implicit | t <- tops ]
+      in [ Emitted t (Set.toList (Set.union (stIssues st) (endless t))) pos implicit | t <- tops ]
       where
         pos = posOf (locA l)
+        -- infinite lists that nothing has cut
+        endless = \case
+          TopFun _ _ _ e -> Set.fromList [ i | App (Hole i) [Str _, _] <- universe e ]
+          _ -> Set.empty
         implicit = case d of { InstD {} -> True; _ -> False }
         un r w = (\i -> [TopHole i]) <$> issue Unmapped r w pos
 
@@ -2163,7 +2498,10 @@ translateDecls cx = concatMap one decls
               classes = [ c | HsTyVar _ _ c' <- map unLoc (derivedClasses defn), let c = occS (unLoc c') ]
           forM_ classes $ \c -> case c of
             "Eq" -> pure ()
-            "Ord" | isAlias -> () <$ issue Unmapped "R17" "Ord on record data (a record alias has no members)" pos
+            "Ord" | length cons > 1, or [ length fs > 1 | L _ c' <- cons, Just fs <- [ciFields' c'] ] -> () <$ issue Unmapped "R17" "derived Ord over constructors with records" pos
+                  -- a derived `compare` has Haskell's order for Bool, Order and Maybe, not for Result and records
+                  | Just (_, ts) <- Map.lookup (m, n) (prFieldTys proj), w : _ <- [ w | Just w <- map (unordered proj) ts, w `notElem` ["Bool", "Ordering", "Unit", "()"] ] ->
+                      () <$ issue Unmapped "R17" ("derived Ord over " ++ w) pos
                   | otherwise -> pure ()
             "Show" -> note "R16" "deriving Show dropped" pos
             _ -> () <$ issue Unmapped "R17" ("deriving " ++ c) pos
@@ -2182,7 +2520,29 @@ translateDecls cx = concatMap one decls
                 [ ordMember name vs b | L _ (InstD _ (ClsInstD _ i)) <- decls, Just (c, t, _) <- [instanceHead i], c == "Ord", t == n, L _ b <- toList (cid_binds i) ]
               -- a data type without constructors (a phantom tag) has no Elm form: one constructor that cannot be applied
               let cs' = if null cs then [(name, [TCon (builtinRef "Basics" "Never") []])] else cs
-              pure [TopType name vs cs' [ "compare" | "Ord" `elem` classes ] members]
+              -- the fields of a record in their order
+              byFields <- case cons of
+                [L _ c] | "Ord" `elem` classes, Just fs@(_ : _ : _) <- ciFields' c -> Just . (: []) <$> compareFields name vs (Ref "" Nothing (conName cx (m, conOcc c))) (map fieldName fs)
+                _ -> pure Nothing
+              pure [TopType name vs cs' [ "compare" | "Ord" `elem` classes, Nothing <- [byFields] ] (fromMaybe [] byFields ++ members)]
+
+        ciFields' = \case { ConDeclH98 { con_args = as } -> conFieldNames as; _ -> Nothing }
+        conOcc = \case { ConDeclH98 { con_name = c } -> occS (unLoc c); _ -> "" }
+
+        compareFields name vs con fs = do
+          a <- fresh "a"
+          b <- fresh "b"
+          let self = TCon (Ref "" Nothing name) (map TVar vs)
+              go = \case
+                [f] -> pure (on' f)
+                f : more -> do
+                  o <- fresh "order"
+                  rest <- go more
+                  pure (Case (on' f) [(PCon (builtinRef "Basics" "EQ") [], rest), (PVar o, Local o)])
+                [] -> pure (builtin "Basics" "EQ")
+              on' f = App (builtin "Basics" "compare") [Get (Local a) f, Get (Local b) f]
+          e <- go fs
+          pure (Member "compare" (TFun self (TFun self (TCon (builtinRef "Basics" "Order") []))) [PCon con [PVar a], PCon con [PVar b]] e)
 
         recordFields fs = fmap concat $ forM fs $ \(L _ f) -> do
           t <- typ cx Map.empty (cd_fld_type f)
@@ -2200,12 +2560,11 @@ translateDecls cx = concatMap one decls
           Just ("Ord", t, _) | Just ti <- Map.lookup (m, t) (prTypes proj), not (tiAlias ti) -> pure []
                              | otherwise -> probeMethods i >> un "R17" "Ord instance away from its type"
           Just ("Eq", _, _) -> probeMethods i >> un "R17" "hand written Eq instance"
-          Just ("Show", _, _) -> probeMethods i >> pend "R16" "Show instance"
+          Just ("Show", _, _) -> probeMethods i >> un "R16" "Show instance"
           Just (c, t, as) | c `elem` ["Functor", "Applicative", "Monad", "Foldable", "Traversable"], Map.member (m, t) (prMembers proj) ->
                               concat <$> mapM (instanceMethod (m, t) as) (toList (cid_binds i))
                           | otherwise -> probeMethods i >> un "R25" ("instance " ++ c)
           Nothing -> un "R25" "instance form"
-        pend r w = (\i -> [TopHole i]) <$> issue Pending r w pos
         probeMethods i = forM_ (toList (cid_binds i)) $ \(L _ b) -> case b of
           FunBind { fun_id = n, fun_matches = mg } -> () <$ equations cx Map.empty mg (nameAt n)
           _ -> pure ()

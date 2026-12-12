@@ -2,7 +2,7 @@ module T5.List exposing
     ( insertBy, notMember, splitAt, takeWhile, dropWhile, dropWhileEnd, span, break
     , head, last, init, tail, index, lookup, find, findIndex, elemIndex, and, or, maximum, minimum, maximumBy, minimumBy, foldr1, foldl1
     , nub, nubBy, delete, difference, intersect, group, groupBy, tails, transpose, scanr, mapAccumL, steps
-    , zip, zip3, zip4, unzip3, zipWith4
+    , zip, zip3, zip4, unzip3, zipWith4, isPrefixOf, stripPrefix
     , andMap, chain, map2, traverse, forEach, sequence, foldl
     )
 
@@ -560,3 +560,27 @@ sequence list =
 foldl : (b -> a -> List b) -> b -> List a -> List b
 foldl func start list =
     T5.Monad.foldl List.singleton chain func start list
+
+
+isPrefixOf : List a -> List a -> Bool
+isPrefixOf prefix list =
+    stripPrefix prefix list /= Nothing
+
+
+stripPrefix : List a -> List a -> Maybe (List a)
+stripPrefix prefix list =
+    case prefix of
+        [] ->
+            Just list
+
+        x :: more ->
+            case list of
+                y :: rest ->
+                    if x == y then
+                        stripPrefix more rest
+
+                    else
+                        Nothing
+
+                [] ->
+                    Nothing

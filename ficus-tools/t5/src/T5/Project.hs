@@ -46,6 +46,7 @@ data TypeInfo = TypeInfo
 data Project = Project
   { prModules :: Set.Set String
   , prTypes :: Map.Map QName TypeInfo
+  , prFieldTys :: Map.Map QName ([String], [Ty])      -- ^ the variables of a data type, and the types of all its fields
   , prCons :: Map.Map QName ConInfo
   , prFields :: Map.Map QName [QName]      -- ^ field -> the types that declare it
   , prFixity :: Map.Map QName Fixity
@@ -93,6 +94,8 @@ buildProject :: [HMod] -> Project
 buildProject mods = Project
   { prModules = Set.fromList (map hmName mods)
   , prTypes = types
+  , prFieldTys = Map.fromList
+      [ (q, ([ tv v | L _ v <- hsQTvExplicit vs ], [ hsTy m (unLoc t) | L _ ConDeclH98 { con_args = as } <- toList (dd_cons d), t <- conArgs as ])) | (q, (m, vs, d)) <- raw ]
   , prCons = Map.fromList [ ((m, ciName c), c) | ((m, _), t) <- Map.toList types, c <- tiCons t ]
   , prFields = Map.fromListWith (++)
       [ ((m, f), [(m, t)]) | ((m, t), ti) <- Map.toList types, c <- take 1 (tiCons ti) ++ drop 1 (tiCons ti), f <- maybe [] id (ciFields c) ]
@@ -153,7 +156,11 @@ buildProject mods = Project
       | (q, (m, _, d)) <- raw, [con] <- [toList (dd_cons d)], ConDeclH98 { con_args = RecCon _ } <- [unLoc con] ]
     cyclic = Set.fromList $ concat
       [ ks | CyclicSCC ks <- stronglyConnComp [ (q, q, rs) | (q, rs) <- candidates ++ synonyms ] ]
-    candidateSet = Set.fromList (map fst candidates)
+    candidateSet = Set.fromList (map fst candidates) `Set.difference` ordered
+    -- R17: a record that is compared is a constructor around the record. Ficus compares records by the names of their
+    -- fields, Haskell by their places or by the instance
+    ordered = Set.fromList ([ q | (q, (_, _, d)) <- raw, c <- derivedClasses d, HsTyVar _ _ n <- [unLoc c], occ n == "Ord" ]
+      ++ [ (hmName m, t) | m <- mods, L _ (InstD _ (ClsInstD _ i)) <- hsmodDecls (hmAst m), Just ("Ord", t, _) <- [instanceHead i] ])
 
     types = Map.fromList [ (q, info q vars d) | (q, (_, vars, d)) <- raw ]
     info q vars d = TypeInfo

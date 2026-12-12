@@ -18,6 +18,7 @@ import T5.Front
 import T5.Module
 import T5.Names
 import T5.Project
+import T5.Settle
 import T5.Survey
 import T5.Translate (Cx(..), Emitted(..), derivedDecls, genericParams, translateDecls, traverseKey)
 import T5.Generic
@@ -54,11 +55,16 @@ main = do
     ("translate" : rest, Just hiedir, Just out) -> do
       table <- loadTable (fromMaybe defaultTable (opt "--names"))
       lib <- maybe (pure Set.empty) libModules (opt "--lib")
-      withProject hiedir (runTranslate table out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
+      withProject hiedir (settled $ runTranslate table out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
     ("preview" : _, Just hiedir, Just out) -> do
       table <- loadTable (fromMaybe defaultTable (opt "--names"))
-      withProject hiedir (runPreview table out)
+      withProject hiedir (settled $ runPreview table out)
     _ -> putStr usage >> exitFailure
+
+
+-- | With the types of local functions that are used at one type only.
+settled :: (Project -> [HMod] -> IO ()) -> Project -> [HMod] -> IO ()
+settled act p mods = act p (map (settle p) mods)
 
 
 defaultTable :: FilePath
@@ -90,7 +96,7 @@ libModules dir = Set.fromList <$> go dir
 isKernel :: String -> Bool
 isKernel m = m `elem`
   [ "AST.Prim.Name", "Data.Utf8", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
-  , "File", "ThreadSafe.Fork", "Array" ] || "Bytes." `isPrefixOf` m
+  , "File", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
 
 
 -- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the

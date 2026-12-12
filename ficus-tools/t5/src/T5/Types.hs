@@ -23,6 +23,8 @@ expand p t = case t of
     | Just (vs, rhs) <- lookupSyn p c, length as >= length vs ->
         let (now, later) = splitAt (length vs) as
         in expand p (applyTy (subst (Map.fromList (zip vs now)) rhs) later)
+    -- synonyms of the libraries
+    | nrOcc c `elem` ["Size", "Vertex", "Key"], Just m <- nrMod c, any (\q -> take (length q) m == q) ["Data.Map", "Data.Set", "Data.IntMap", "Data.IntSet", "Data.Graph"] -> TyCon (NameRef (Just "GHC.Types") "Int" 0) []
     | nrOcc c `elem` ["String", "FilePath"], fmap (take 4) (nrMod c) == Just "GHC." -> TyCon (NameRef (Just "GHC.Types") "List" 0) [charTy]
   _ -> t
   where

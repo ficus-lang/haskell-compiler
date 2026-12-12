@@ -1,6 +1,6 @@
 module T5.Integer exposing
     ( Integer, pow, div, mod, quot, rem, divMod, quotRem, and, negate, abs, even, odd
-    , fromWord64, toInt, toFloat, toString, fromString
+    , fromInt, fromWord64, toInt, toFloat, toString, fromString, literal
     )
 
 -- Haskell's Integer (R14): the core package `cmditch/elm-bigint` with the members of a number, so that literals, `+`, `-`, `*`,
@@ -149,6 +149,11 @@ isMask a =
     a >= zero && a == Integer (BigInt.fromInt (toInt a))
 
 
+fromInt : Int -> Integer
+fromInt n =
+    Integer (BigInt.fromInt n)
+
+
 fromWord64 : Word64 -> Integer
 fromWord64 word =
     Integer
@@ -194,3 +199,15 @@ toString (Integer a) =
 fromString : String -> Maybe Integer
 fromString digits =
     Maybe.map Integer (BigInt.fromIntString digits)
+
+
+{-| A literal that does not fit into an Int.
+-}
+literal : String -> Integer
+literal digits =
+    case fromString digits of
+        Just n ->
+            n
+
+        Nothing ->
+            T5.Crash.crash "T5.Integer.literal" 0 digits
