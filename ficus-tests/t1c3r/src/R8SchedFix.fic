@@ -1,0 +1,95 @@
+module R8SchedFix exposing (main)
+
+-- T1c-3 review, item 4 (the scheduler fix 1464305e: a succeed/fail task with one holder gives its value up to the callback). The
+-- value must not be read through the task again. Cases: a
+-- fail value through onError; one task value run twice (the first run has two holders, the second one); a Vector written in place by
+-- the callback; a process killed by another while its unique value waits in a queued succeed. Output is the same on one thread, with
+-- workers and without counts; ASan finds a use after the count was given away.
+
+import Concurrent exposing (Exit(..), Pid)
+import Process
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+failing : Task Never Int
+failing =
+    Task.fail (List.range 1 300)
+        |> Task.andThen (\() -> Task.succeed [])
+        |> Task.onError (\v -> Task.succeed (0 :: v))
+        |> Task.map List.sum
+
+
+twice : Task Never Int
+twice =
+    let
+        t =
+            Task.succeed (List.range 1 100)
+    in
+    t |> Task.andThen (\a -> t |> Task.map (\b -> List.sum a + List.length (7 :: b)))
+
+
+inPlace : Task Never Int
+inPlace =
+    Task.succeed (Vector.repeat 1000 1)
+        |> Task.andThen (\v -> Task.succeed (Vector.set 3 41 v))
+        |> Task.andThen (\v -> Task.succeed (Vector.set 4 1 v))
+        |> Task.map (\v -> Vector.foldl (+) 0 v)
+
+
+sleeper : Task Never Int
+sleeper =
+    Task.succeed (List.range 1 2000) |> Task.andThen (\v -> Process.sleep 30 |> Task.map (\_ -> List.sum v))
+
+
+parent : Task Never (List (Exit Never Int))
+parent =
+    Concurrent.spawn failing
+        |> Task.andThen
+            (\a ->
+                Concurrent.spawn twice
+                    |> Task.andThen
+                        (\b ->
+                            Concurrent.spawn inPlace
+                                |> Task.andThen
+                                    (\c ->
+                                        Concurrent.spawn sleeper
+                                            |> Task.andThen
+                                                (\d ->
+                                                    Process.sleep 5
+                                                        |> Task.andThen (\_ -> Concurrent.kill d)
+                                                        |> Task.andThen (\_ -> awaitAll [ a, b, c, d ] [])
+                                                )
+                                    )
+                        )
+            )
+
+
+awaitAll : List (Pid (Exit Never Int) Never) -> List (Exit Never Int) -> Task Never (List (Exit Never Int))
+awaitAll ps acc =
+    case ps of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        p :: rest ->
+            Concurrent.await p |> Task.andThen (\e -> awaitAll rest (e :: acc))
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

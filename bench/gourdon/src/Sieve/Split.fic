@@ -1,0 +1,43 @@
+module Sieve.Split exposing (countPrimes)
+
+{-| The page sieve of `Sieve.Count` split over processes (`Farm`): each counts the primes of a run of
+pages with a page buffer of its own.
+
+T1c-4 (docs/notes/T1C-4.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Farm
+import Sieve.Count as Count
+import Sieve.Wheel as Wheel
+import Task exposing (Task)
+import Vector
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+{-| The number of primes up to `upTo`: runs of `pagesPerPiece` pages, at most `window` under way.
+-}
+countPrimes : Int -> Int -> Word64 -> Task String Int
+countPrimes window pagesPerPiece upTo =
+    let
+        high =
+            Wheel.wheelCount upTo
+
+        pages =
+            (high + 8 * Wheel.pageBytes - 1) // (8 * Wheel.pageBytes)
+
+        primes =
+            Count.primesToSieveBelow (Wheel.saturatedValue (max 1 pages * Wheel.pageBytes))
+
+        piece i =
+            Count.countSegments Count.defaultConfig
+                primes
+                0
+                high
+                (i * pagesPerPiece)
+                (min pages ((i + 1) * pagesPerPiece) - 1)
+                (Vector.repeat (Wheel.pageBytes // 8) 0)
+                0
+    in
+    Farm.inOrder window ((pages + pagesPerPiece - 1) // pagesPerPiece) piece (+) (List.length (List.filter (\p -> p <= upTo) [ 2, 3, 5 ]))

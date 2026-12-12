@@ -1,0 +1,73 @@
+module R4LazyCycle exposing (main)
+
+-- T1c-3 review, item 5: a cycle of forces. Two global cells (shared from the first spawn), each thunk works for a while and then
+-- forces the other. One thread: the second force finds FORCING by its own thread: the reentrancy crash with its message (exit 1).
+-- Two workers: each parks on the other's cell: the program hangs without a message (both workers stay "busy", the loop waits).
+
+import Concurrent exposing (Exit(..), Pid)
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+import Task exposing (Task)
+
+
+slow : Int -> Int -> Int
+slow n acc =
+    if n == 0 then
+        acc
+
+    else
+        slow (n - 1) (modBy 1000003 (acc * 31 + n))
+
+
+cellA : Lazy Int
+cellA =
+    makeLazy
+        (\() ->
+            if slow (Debug.log "forcing A, steps" 40000000) 1 >= 0 then
+                lazyValue cellB + 1
+
+            else
+                0
+        )
+
+
+cellB : Lazy Int
+cellB =
+    makeLazy
+        (\() ->
+            if slow (Debug.log "forcing B, steps" 40000001) 1 >= 0 then
+                lazyValue cellA + 1
+
+            else
+                0
+        )
+
+
+force : Lazy Int -> Task Never Int
+force c =
+    Task.succeed () |> Task.map (\_ -> lazyValue c)
+
+
+parent : Task Never ( Exit Never Int, Exit Never Int )
+parent =
+    Concurrent.spawn (force cellA)
+        |> Task.andThen (\a -> Concurrent.spawn (force cellB) |> Task.andThen (\b -> Concurrent.await a |> Task.andThen (\ea -> Concurrent.await b |> Task.map (\eb -> ( ea, eb )))))
+
+
+type Msg
+    = Got ( Exit Never Int, Exit Never Int )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

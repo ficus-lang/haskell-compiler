@@ -4,6 +4,7 @@ module Ficus.Mono.Io
   ( ioSources
   , cliSource, consoleSource, clockSource
   , ioRuntime
+  , ioRuntimeMt
   , runnerRuntime
   , runnerUsed
   , ioJsRuntime
@@ -28,7 +29,7 @@ module Ficus.Mono.Io
 
 import qualified Data.List as List
 
-import Ficus.Mono.Embed (embedFiles)
+import Ficus.Mono.Embed (embedFiles, embedFilesMt)
 import qualified Ficus.Mono.FileSystem as FileSystem
 import Ficus.Mono.Ir
 import Data.List.Utils (breakOn)
@@ -53,6 +54,12 @@ ioSources =
 ioRuntime :: String
 ioRuntime =
   $(embedFiles [ "runtime/fic_io.h" ])
+
+
+-- | T1c-3 (M2): the same for an MT program with Concurrent's scheduler: the exit code is atomic, Cli.exit asks the workers to stop
+ioRuntimeMt :: String
+ioRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_io.h" ])
 
 
 -- | IO-b: the runner's conventions (argv as flags, `port exit`), after runtime/fic_ports.h

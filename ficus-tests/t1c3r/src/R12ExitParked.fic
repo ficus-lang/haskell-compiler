@@ -1,0 +1,37 @@
+module R12ExitParked exposing (main)
+
+-- T1c-3 review, items 2 and 6: the program ends (exit code 4 after 30 ms) while 60 processes on the workers start a posted binding
+-- at about that time (Console.readLine with stdin open and silent: each posts FIC_MI_BIND to the loop thread). One thread: exit 4,
+-- live 0 (the case ioc-exit-pending of ficus-tests/io, many times). Workers: what is posted after the loop's last turn is never run
+-- and never freed, so a counted build ends with live objects (its exit code is then 3, from fic_shutdown).
+
+import Cli
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+reader : Int -> Task Never Int
+reader k =
+    Process.sleep (toFloat (24 + modBy 12 k))
+        |> Task.andThen (\_ -> Console.readLine |> Task.map (\_ -> 0) |> Task.onError (\_ -> Task.succeed 1))
+
+
+spawnAll : Int -> Task x ()
+spawnAll k =
+    if k == 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.spawn (reader k) |> Task.andThen (\_ -> spawnAll (k - 1))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (spawnAll 60
+            |> Task.andThen (\_ -> Process.sleep 30)
+            |> Task.map (\_ -> 4)
+        )

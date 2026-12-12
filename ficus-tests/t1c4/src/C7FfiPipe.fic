@@ -1,0 +1,31 @@
+module C7FfiPipe exposing (main)
+
+-- T1c-4 item 5 (T1C-3.md RN4): fic_ffi_impl.h's exit ("string too long") on a worker while another worker holds stdout, blocked on a full
+-- pipe that nobody reads (run.py: feed="stuck"): the wait for stdout is bounded (100 ms).
+
+import Concurrent
+import Process
+import Task exposing (Task)
+import Util
+
+
+extern "t4_p_toolong" tooLong : Int -> String
+
+
+chatter : Int -> Task Never ()
+chatter n =
+    if n == 0 then
+        Task.succeed ()
+
+    else
+        Util.log "a line that fills the pipe, number" n |> Task.andThen (\_ -> chatter (n - 1))
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (Concurrent.spawn (chatter 100000)
+            |> Task.andThen (\_ -> Concurrent.spawn (Process.sleep 400 |> Task.map (\_ -> String.length (tooLong 1))))
+            |> Task.andThen (\_ -> Process.sleep 5000)
+            |> Task.map (\_ -> [ 1 ])
+        )

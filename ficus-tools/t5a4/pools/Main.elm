@@ -1,8 +1,9 @@
 module Main exposing (v)
 
--- T5-A4: a valid program that Elm 0.19.3 rejects (TYPE MISMATCH) at exactly this depth of nested definitions: the solver
--- outgrows its 8 pools in the innermost `let`, and what is registered in the grown copy is lost to the outer ones
--- (Type.Solve, growPools), so `f` is not generalized. One definition more or fewer and it is accepted. Both stores keep this.
+-- POOLS: a valid program that Elm 0.19.3 rejects (TYPE MISMATCH) at exactly this depth of nested definitions: the solver
+-- outgrows its 8 pools in the innermost `let`, and what Elm registers in the longer copy is lost to the outer ones, so `f`
+-- is not generalized. One definition more or fewer and it is accepted. Here the pools grow in place (docs/notes/T5-A4.md,
+-- section 6); gate step pools (ficus-tests/pools) has the same at every depth.
 
 
 v () =

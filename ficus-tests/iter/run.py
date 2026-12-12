@@ -7,7 +7,8 @@ Basic.fic's own text, elm/Sugar.elm and elm/Numeric.elm, against the Elm form of
 the attached function constraints become `number`, the Vector conversions are left out).
 Legs: --rc to C: gcc and clang -O2 -Wall -Wextra -pedantic (no diagnostics), gcc with ASan/UBSan and -DFIC_STATS (0 live
 objects), gcc -DFIC_DROP_ALL (0 bad, 0 live); without --rc: gcc; JavaScript under node (--js). Outputs equal expected/NAME.out.
-Rejects (reject/): `[a .. b]`, a chain of `..`, `(..)`, a range of Strings; the .elm cases give the report of Elm 0.19.3
+RANGE-2: Steps (`a .. step .. b`; elm/Steps.elm has the calls of `Iter.rangeBy`).
+Rejects (reject/): `[a .. b]`, `[a .. s .. b]`, four parts, `..` next to `==`, `(..)`, a range of Strings; the .elm cases give the report of Elm 0.19.3
 (--ref elm0193: equal but for the added Ficcus hint). Shadowing: a project module Iter wins and `..` is then unknown; with a
 project module Vector, Iter works without its Vector conversions; a module that uses `..` needs no `import Iter`.
 
@@ -25,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
 RT = os.path.join(WS, "targets", "c")
-PROGRAMS = ["Basic", "Sugar", "Numeric", "Members", "Selectors"]
+PROGRAMS = ["Basic", "Sugar", "Numeric", "Members", "Selectors", "Steps"]
 # ITER-d: JavaScript refuses selectors and `where` lines
 C_ONLY = ["Selectors"]
 # JavaScript: an Int64 is a JavaScript number there (`Int64.maxValue` itself prints rounded, ITER-a or not): these lines of
@@ -35,6 +36,8 @@ REJECTS = [("ListRange.fic", "RANGE IN A LIST"), ("ListRangeTight.fic", "RANGE I
            ("Chain.fic", "INFIX PROBLEM"), ("Section.fic", "UNKNOWN OPERATOR"), ("NotNumeric.fic", "NO ATTACHED FUNCTION"),
            ("ElmSpaces.elm", "EXPECTING RECORD ACCESSOR"), ("ElmTight.elm", "WEIRD NUMBER"), ("ElmList.elm", "EXPECTING RECORD ACCESSOR"),
            ("ElmSection.elm", "UNKNOWN OPERATOR"), ("ElmImport.elm", "MODULE NOT FOUND"),
+           # RANGE-2: `a .. step .. b`
+           ("FourParts.fic", "TOO MANY PARTS IN A RANGE"), ("ListStep.fic", "RANGE IN A LIST"), ("ElmStep.elm", "EXPECTING RECORD ACCESSOR"),
            # ITER-d: attached members
            ("AmbiguousFrom.fic", "I cannot tell which container `fromIter` should build"), ("NoContainer.fic", "NO ATTACHED FUNCTION"),
            ("NoImport.fic", "NAMING ERROR")]
@@ -85,7 +88,7 @@ def elm_iter():
     def number(m):      # a signature with a `where` block: the variable `a` is `number`
         return re.sub(r"\ba\b", "number", m.group(2)).join([m.group(1), ""]) + "\n"
     text, n = re.subn(r"^(\w+ : )(.*)\n    where\n(?:        a has .*\n)+", number, text, flags=re.M)
-    assert n == 6, n      # range, rangeBy, until, sum; ITER-c: rangeCounted, untilCounted
+    assert n == 7, n      # range, rangeBy, until, sum; ITER-c: rangeCounted, untilCounted; RANGE-2: rangeByCounted
     return text + HELPERS
 
 

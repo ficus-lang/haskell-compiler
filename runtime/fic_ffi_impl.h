@@ -25,7 +25,11 @@ fic_ref fic_ffi_string(const char *p0, size_t n) {
   fic_ref r;
   if (n == 0) return fic_str_new("", 0);
   /* F3 (FFI-a1 review): each byte becomes at most 3 (U+FFFD), and the length must fit int64_t */
+#ifndef FIC_MT
   if (n > (SIZE_MAX - 1) / 3 || n > (size_t)INT64_MAX / 3) { fflush(stdout); fputs("fic_ffi_string: string too long\n", stderr); exit(1); }
+#else
+  if (n > (SIZE_MAX - 1) / 3 || n > (size_t)INT64_MAX / 3) { fic_mt_crash_flush(); fputs("fic_ffi_string: string too long\n", stderr); exit(1); }
+#endif
   for (i = 0; i < n; ) { k = fic_ffi_utf8_at(p + i, n - i, &bad); if (k) { out += k; i += k; } else { out += 3; i += bad; nbad++; } }
   /* F1 (FFI-a1 review): copy unchanged only when nothing was repaired (a 3 byte bad prefix keeps out == n) */
   if (nbad == 0) return fic_str_new(p0, (int64_t)n);
@@ -42,7 +46,11 @@ fic_ref fic_ffi_string(const char *p0, size_t n) {
 }
 
 void fic_ffi_crash(const char *msg) {
+#ifndef FIC_MT
   fflush(stdout);
+#else
+  fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
   fputs(msg, stderr);
   fputc('\n', stderr);
   exit(1);

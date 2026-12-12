@@ -273,22 +273,22 @@ solve env rank pools state constraint =
           -- work in the next pool to localize header
           let nextRank = rank + 1
           poolsLength <- Store.poolCount pools
-          nextPools <-
-            if nextRank < poolsLength
-              then return pools
-              else Store.growPools pools poolsLength
+          -- (POOLS) the pools grow in place: Elm 0.19.3 went on with a longer copy here, and what was registered in the copy
+          -- at an older rank was lost to the outer definitions (docs/notes/T5-A4.md, section 6)
+          when (nextRank >= poolsLength) $
+            Store.growPools pools poolsLength
 
           -- introduce variables
           let vars = rigids ++ flexs
           forM_ vars $ \var ->
             UF.modify var $ \(Descriptor content _ mark copy) ->
               Descriptor content nextRank mark copy
-          Store.writePool nextPools nextRank vars
+          Store.writePool pools nextRank vars
 
           -- run solver in next pool
-          locals <- traverse (A.traverse (typeToVariable nextRank nextPools)) header
+          locals <- traverse (A.traverse (typeToVariable nextRank pools)) header
           (State savedEnv mark0 errors table pending00 flag kinds mrValues0) <-
-            discharge env nextRank nextPools =<< solve env nextRank nextPools state headerCon
+            discharge env nextRank pools =<< solve env nextRank pools state headerCon
 
           -- (A5a) what the pending requirements become: held (determined from the context, or the monomorphism
           -- restriction in a let), part of the scheme (a function whose type determines them), or defaulted or
@@ -301,11 +301,11 @@ solve env rank pools state constraint =
                     -- finds that out by the same walk)
                     let m2 = nextMark mark0
                     let m3 = nextMark m2
-                    adjustRanks mark0 m2 m3 nextRank nextPools
+                    adjustRanks mark0 m2 m3 nextRank pools
                     let tools =
                           Members.Tools
-                            (\(Can.Forall freeVars srcType) -> srcTypeToVariable nextRank nextPools freeVars srcType)
-                            (introduce nextRank nextPools)
+                            (\(Can.Forall freeVars srcType) -> srcTypeToVariable nextRank pools freeVars srcType)
+                            (introduce nextRank pools)
                             (Members.policyOf flag table)
                             (maybe (return ()) Store.raise flag)
                     let kind = Requirements.kindOfHeader kinds header
@@ -316,7 +316,7 @@ solve env rank pools state constraint =
           carriers <-
             case scheme of
               [] -> return Map.empty
-              _ -> Map.mapMaybe id <$> traverse (\(A.At _ var) -> Requirements.carrier (register nextRank nextPools) var scheme) locals
+              _ -> Map.mapMaybe id <$> traverse (\(A.At _ var) -> Requirements.carrier (register nextRank pools) var scheme) locals
 
           let youngMark = mark
           let visitMark = nextMark youngMark
@@ -324,8 +324,8 @@ solve env rank pools state constraint =
 
           -- pop pool
           let grayMark = nextMark finalMark
-          hiddenCycle <- generalize youngMark visitMark grayMark nextRank nextPools
-          Store.writePool nextPools nextRank []
+          hiddenCycle <- generalize youngMark visitMark grayMark nextRank pools
+          Store.writePool pools nextRank []
 
           -- check that things went well: a rigid variable that was unified with
           -- a variable of an outer definition is no longer generic (elm/compiler#1639)
@@ -358,7 +358,7 @@ solve env rank pools state constraint =
                     Map.union (Map.fromList [ (name, inner) | name <- Map.keys header ]) mrValues0
                 | otherwise = mrValues0
           let tempState = State savedEnv grayMark (memberErrors ++ cycles ++ escapes ++ errors) table pending flag kinds mrValues
-          newState <- discharge newEnv rank nextPools =<< solve newEnv rank nextPools tempState subCon
+          newState <- discharge newEnv rank pools =<< solve newEnv rank pools tempState subCon
 
           foldM occurs newState (Map.toList locals)
 

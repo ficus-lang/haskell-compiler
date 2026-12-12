@@ -3,10 +3,15 @@
 -- precedence rules as a non-associative operator of precedence 4 (that of the comparisons): `0 .. n - 1` is
 -- `0 .. (n - 1)`, `1 .. n |> Iter.sum` is `(1 .. n) |> Iter.sum`. The result is the call `Iter.range a b`, through the
 -- import that Parse.RangeImport adds, so `range`'s attached function constraints are resolved as for a written call.
+--
+-- RANGE-2: `a .. s .. b` is `Iter.rangeBy a b s` (the step is the difference between neighbours, as in F#). Inside one chain
+-- `..` groups to the left (`joins`), so three parts are `(a .. s) .. b` here and more than three are an error. A range in
+-- parentheses is a chain of its own and already a call when the outer chain is looked at, so it is never taken for parts.
 module Canonicalize.RangeSugar
   ( findBinop
   , isRange
-  , rewrite
+  , joins
+  , rewriteChain
   )
   where
 
@@ -49,11 +54,40 @@ placeholder home =
   Env.Binop Parse.operatorName home (N.fromString (S.fromChars "range")) (Can.Forall Map.empty Can.TUnit) Op.Non (Op.Precedence 4)
 
 
--- | replace the `..` nodes of an operator chain by calls of `range` (the canonical `Iter.range`)
-rewrite :: Can.Expr_ -> Can.Expr -> Can.Expr
-rewrite range expr@(A.At region node) =
-  case node of
-    Can.Binop op home name annotation left right
-      | isRange op -> A.At region (Can.Call (A.At region range) [ rewrite range left, rewrite range right ])
-      | otherwise -> A.At region (Can.Binop op home name annotation (rewrite range left) (rewrite range right))
-    _ -> expr
+-- | `..` next to `..` in one chain (RANGE-2); next to a comparison it stays an INFIX PROBLEM
+joins :: Env.Binop -> Env.Binop -> Bool
+joins (Env.Binop op1 _ _ _ _ _) (Env.Binop op2 _ _ _ _ _) =
+  isRange op1 && isRange op2
+
+
+-- | the chain without its `..` nodes; `find` gives the canonical reference of a function of `Iter`
+rewriteChain :: (N.Name -> Result.Result i w Error.Error Can.Expr_) -> [Op.Name] -> Can.Expr -> Result.Result i w Error.Error Can.Expr
+rewriteChain find ops expr
+  | not (any isRange ops) = Result.ok expr
+  | otherwise =
+      do  range <- find (N.fromString (S.fromChars "range"))
+          rangeBy <- find (N.fromString (S.fromChars "rangeBy"))
+          rewrite range rangeBy expr
+
+
+-- | replace the `..` nodes of an operator chain by calls of `range` and `rangeBy`
+rewrite :: Can.Expr_ -> Can.Expr_ -> Can.Expr -> Result.Result i w Error.Error Can.Expr
+rewrite range rangeBy =
+  go
+  where
+    go expr@(A.At region node) =
+      case node of
+        Can.Binop op home name annotation left right
+          | isRange op ->
+              case parts left [right] of
+                [a, b] -> call region range <$> traverse go [a, b]
+                [a, step, b] -> call region rangeBy <$> traverse go [a, b, step]
+                more -> Result.throw (Error.RangeParts region (length more))
+          | otherwise -> (\l r -> A.At region (Can.Binop op home name annotation l r)) <$> go left <*> go right
+        _ -> Result.ok expr
+
+    call region function args =
+      A.At region (Can.Call (A.At region function) args)
+
+    parts (A.At _ (Can.Binop op _ _ _ left right)) rest | isRange op = parts left (right : rest)
+    parts expr rest = expr : rest

@@ -1,0 +1,44 @@
+module X2ExitStorm exposing (main)
+
+-- T1c-4 review, item 1: Cli.exit at every point of a posted call. Six domains call the user's C for ever with Strings (X1Storm's
+-- caller, two Elm processes each beside the domain's own); one more domain exits with 7 after 25 ms, from a worker, while calls wait in
+-- the post queue, run, or are on their way back. Exit code 7 (not 3: nothing is alive after the teardown), no report.
+
+import Cli
+import Concurrent
+import Process
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_add" add : Int -> Int -> Task Never Int
+extern task "t4_t_name" name : String -> Int -> Task String String
+extern task "t4_t_here" here : Task Never ()
+
+
+caller : String -> Int -> Task Never Int
+caller s k =
+    name (s ++ String.fromInt k) (k + 1)
+        |> Task.onError (\e -> Task.succeed e)
+        |> Task.andThen (\t -> name s (k + 2) |> Task.onError (\e -> Task.succeed (e ++ t)))
+        |> Task.andThen (\t -> add (String.length t) k)
+        |> Task.andThen (\_ -> Process.sleep 0)
+        |> Task.andThen (\_ -> caller s (k + 1))
+
+
+domain : Int -> Task Never Int
+domain who =
+    Process.spawn (caller (String.repeat 2 ("d" ++ String.fromInt who)) 0)
+        |> Task.andThen (\_ -> Process.spawn (caller (String.fromInt who) 0))
+        |> Task.andThen (\_ -> caller ("own" ++ String.fromInt who) 0)
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (here
+            |> Task.andThen (\_ -> Util.spawnN 6 domain)
+            |> Task.andThen (\_ -> Concurrent.spawn (Process.sleep 25 |> Task.andThen (\_ -> Cli.exit 7) |> Task.map (\_ -> 0)))
+            |> Task.andThen (\_ -> Process.sleep 20000)
+            |> Task.map (\_ -> [ 0 ])
+        )

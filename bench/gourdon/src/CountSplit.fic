@@ -1,0 +1,45 @@
+module CountSplit exposing (main)
+
+{-| `countsplit LIMIT` and `countsplit -s LIMIT`: the counts of `countprimes`, split over processes that
+run on the worker threads (FIC_WORKERS). At most 24 pieces are under way.
+
+T1c-4 (docs/notes/T1C-4.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Cli
+import Console
+import Gourdon.Split
+import Sieve.Split
+import Task exposing (Task)
+import Word64 exposing (Word64)
+
+
+run : List String -> Task String Int
+run arguments =
+    case arguments of
+        [ "-s", text ] ->
+            count (Sieve.Split.countPrimes 24 16) text
+
+        [ text ] ->
+            count (Gourdon.Split.primeCount 24 16384) text
+
+        _ ->
+            Task.fail "usage: countsplit [-s] LIMIT"
+
+
+count : (Word64 -> Task String Int) -> String -> Task String Int
+count method text =
+    case Word64.fromString text of
+        Just limit ->
+            method limit
+                |> Task.andThen (\n -> Console.printLine (String.fromInt n))
+                |> Task.map (\_ -> 0)
+
+        Nothing ->
+            Task.fail "LIMIT is a number from 0 to 18446744073709551615"
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Cli.arguments |> Task.andThen run)

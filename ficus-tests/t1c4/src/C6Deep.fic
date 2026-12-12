@@ -1,0 +1,31 @@
+module C6Deep exposing (main)
+
+-- T1c-4: a worker has the stack of the first thread (FIC_STACK_MB): a recursion of 3,000,000 frames, which the 8 MB of a default thread
+-- do not hold, runs in a process as it does in the app.
+
+import Task exposing (Task)
+import Util
+
+
+sum : List Int -> Int
+sum xs =
+    case xs of
+        [] ->
+            0
+
+        x :: rest ->
+            modBy 1000003 (x * 3 + sum rest)
+
+
+deep : Int -> Task Never Int
+deep k =
+    Task.succeed k |> Task.map (\j -> sum (List.range j 3000000))
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (Util.spawnN 4 deep
+            |> Task.andThen Util.awaitAll
+            |> Task.andThen (\l -> deep 1 |> Task.map (\x -> x :: l))
+        )

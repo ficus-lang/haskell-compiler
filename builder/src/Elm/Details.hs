@@ -15,7 +15,6 @@ module Elm.Details
   where
 
 
-import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, readMVar, takeMVar)
 import Control.Monad (liftM, liftM2, liftM3)
 import Data.Coerce (coerce)
 import qualified Data.Either as Either
@@ -42,6 +41,7 @@ import qualified Control.Exception as Exception
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
+import qualified ThreadSafe.Cell as Cell
 import qualified ThreadSafe.Fork as Fork
 
 import qualified AST.Canonical as Can
@@ -254,14 +254,14 @@ data Env =
 
 initEnv :: Reporting.DKey -> R.Root -> R.Stuff -> IO (Either Exit.Details (Env, Outline.Outline))
 initEnv key root stuff =
-  do  mvar <- Fork.fork_ Solver.initEnv
+  do  -- T5-A5: the registry is read after the outline (it was a fork that a bad outline never awaited)
       eitherOutline <- Outline.read root
       case eitherOutline of
         Left problem ->
           return $ Left $ Exit.DetailsBadOutline problem
 
         Right outline ->
-          do  maybeEnv <- Fork.await mvar
+          do  maybeEnv <- Solver.initEnv
               case maybeEnv of
                 Left problem ->
                   return $ Left $ Exit.DetailsCannotGetRegistry problem
@@ -360,10 +360,10 @@ verifyDependencies :: File.Writer R.PROJECT -> Env -> File.Time -> ValidOutline 
 verifyDependencies writer env@(Env key stuff cache _ _ _) time outline solution directDeps =
   Task.eio id $
   do  Reporting.report key (Reporting.DStart (Map.size solution))
-      mvar <- newEmptyMVar
+      mvar <- Cell.newEmpty
       mvars <- R.withRegistryLock cache $ \pkg_writer ->
         Fork.forkWithKey (verifyDep pkg_writer env mvar solution) solution
-      putMVar mvar mvars
+      Cell.put mvar mvars
       deps <- traverse Fork.await mvars
       case sequence deps of
         Left _ ->
@@ -423,7 +423,7 @@ type Dep =
   Either (Maybe Exit.DetailsBadDep) Artifacts
 
 
-verifyDep :: File.Writer R.PACKAGES -> Env -> MVar (Map.Map Pkg.Name (Fork.SafeMVar Dep)) -> Map.Map Pkg.Name Solver.Details -> Pkg.Name -> Solver.Details -> IO Dep
+verifyDep :: File.Writer R.PACKAGES -> Env -> Cell.Cell (Map.Map Pkg.Name (Fork.SafeMVar Dep)) -> Map.Map Pkg.Name Solver.Details -> Pkg.Name -> Solver.Details -> IO Dep
 verifyDep writer (Env key stuff cache manager _ _) depsMVar solution pkg details@(Solver.Details vsn directDeps) =
   do  typedOutput <- Flags.getTypedOutput
       let typed = if typedOutput then Just stuff else Nothing
@@ -483,7 +483,7 @@ artifactsPath cache pkg vsn =
   R.package cache pkg vsn </> "artifacts-ficus.dat"
 
 
-build :: File.Writer R.PACKAGES -> Reporting.DKey -> R.PackageCache -> Maybe R.Stuff -> MVar (Map.Map Pkg.Name (Fork.SafeMVar Dep)) -> Pkg.Name -> Solver.Details -> Fingerprint -> Set.Set Fingerprint -> IO Dep
+build :: File.Writer R.PACKAGES -> Reporting.DKey -> R.PackageCache -> Maybe R.Stuff -> Cell.Cell (Map.Map Pkg.Name (Fork.SafeMVar Dep)) -> Pkg.Name -> Solver.Details -> Fingerprint -> Set.Set Fingerprint -> IO Dep
 build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
   do  eitherOutline <- Outline.read (R.packageRoot cache pkg vsn)
       -- FFI-a2: a dependency whose manifest has "ficus"."c-ffi" is refused (packages carrying C come in FFI-a3)
@@ -502,7 +502,7 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
               return $ Left $ Just $ Exit.BD_BadBuild pkg vsn f
 
         Right (Outline.Pkg (Outline.PkgOutline _ _ _ _ exposed deps _ _)) ->
-          do  allDeps <- readMVar depsMVar
+          do  allDeps <- Cell.read depsMVar
               directDeps <- traverse Fork.await (Map.intersection allDeps deps)
               case sequence directDeps of
                 Left _ ->
@@ -524,20 +524,20 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                       -- Ficus (COMPAT-a C1): elm/parser 1.0.0's Parser.Advanced, public for the parser overlay (Ficus.ParserCompat)
                       exposedDict <- ParserCompat.exposedFor keep pkg (Map.fromKeys (\_ -> ()) (Outline.flattenExposed exposed))
                       docsStatus <- if Maybe.isJust typed then return DocsNotNeeded else getDocsStatus cache pkg vsn
-                      mvar <- newEmptyMVar
+                      mvar <- Cell.newEmpty
                       mvars <- Fork.forkWithKey (crawlModule foreignDeps mvar pkg src docsStatus) exposedDict
-                      putMVar mvar mvars
+                      Cell.put mvar mvars
                       mapM_ Fork.await mvars
-                      maybeStatuses <- traverse Fork.await =<< readMVar mvar
+                      maybeStatuses <- traverse Fork.await =<< Cell.read mvar
                       case sequence maybeStatuses of
                         Nothing ->
                           do  Reporting.report key Reporting.DBroken
                               Left . Just <$> badBuild pkg vsn f
 
                         Just statuses ->
-                          do  rmvar <- newEmptyMVar
+                          do  rmvar <- Cell.newEmpty
                               rmvars <- Fork.forkWithKey (compile (fmap (\stuff -> (writer, stuff)) typed) pkg rmvar) statuses
-                              putMVar rmvar rmvars
+                              Cell.put rmvar rmvars
                               maybeResults <- traverse Fork.await rmvars
                               case sequence maybeResults of
                                 Nothing ->
@@ -645,7 +645,7 @@ data Status
   | SKernelForeign
 
 
-crawlModule :: Map.Map Module.Name ForeignInterface -> MVar StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> () -> IO (Maybe Status)
+crawlModule :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> () -> IO (Maybe Status)
 crawlModule foreignDeps mvar pkg src docsStatus name () =
   do  let path = src </> Module.toFilePath name <.> "elm"
       exists <- File.exists path
@@ -674,7 +674,7 @@ crawlModule foreignDeps mvar pkg src docsStatus name () =
 -- holds here too). The module is compiled as part of the package but under the name of the application's dummy package, so that its
 -- types and definitions are those of the module `Vector` that the program itself imports (the ids of Ficus.Mono.Overlay are
 -- `author/project:Vector.*`): the types of the package and of the program agree. A build to JavaScript has no overlay directory.
-crawlOverlay :: Map.Map Module.Name ForeignInterface -> MVar StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> IO (Maybe Status)
+crawlOverlay :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> IO (Maybe Status)
 crawlOverlay foreignDeps mvar pkg src docsStatus name =
   do  extra <- Flags.getExtraSrcDir
       case extra of
@@ -698,7 +698,7 @@ crawlOverlay foreignDeps mvar pkg src docsStatus name =
                           return Nothing
 
 
-crawlFile :: Map.Map Module.Name ForeignInterface -> MVar StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> FilePath -> IO (Maybe Status)
+crawlFile :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> FilePath -> IO (Maybe Status)
 crawlFile foreignDeps mvar pkg src docsStatus expectedName path =
   do  bytes <- File.readUtf8 path
       result <- Parse.fromByteString (Parse.Package pkg) bytes
@@ -743,18 +743,18 @@ badBuild pkg vsn f =
           [] -> Exit.BD_BadBuild pkg vsn f
 
 
-crawlImports :: Map.Map Module.Name ForeignInterface -> MVar StatusDict -> Pkg.Name -> FilePath -> [Src.Import] -> IO (Map.Map Module.Name ())
+crawlImports :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> [Src.Import] -> IO (Map.Map Module.Name ())
 crawlImports foreignDeps mvar pkg src imports =
-  do  statusDict <- takeMVar mvar
+  do  statusDict <- Cell.take mvar
       let deps = Map.fromList (map (\i -> (Src.getImportName i, ())) imports)
       let news = Map.difference deps statusDict
       mvars <- Fork.forkWithKey (crawlModule foreignDeps mvar pkg src DocsNotNeeded) news
-      putMVar mvar (Map.union mvars statusDict)
+      Cell.put mvar (Map.union mvars statusDict)
       mapM_ Fork.await mvars
       return deps
 
 
-crawlKernel :: Map.Map Module.Name ForeignInterface -> MVar StatusDict -> Pkg.Name -> FilePath -> Module.Name -> IO (Maybe Status)
+crawlKernel :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> Module.Name -> IO (Maybe Status)
 crawlKernel foreignDeps mvar pkg src name =
   do  let path = src </> Module.toFilePath name <.> "js"
       exists <- File.exists path
@@ -791,21 +791,21 @@ data Result
   | RKernelForeign
 
 
-compile :: Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name -> MVar (Map.Map Module.Name (Fork.SafeMVar (Maybe Result))) -> Module.Name -> Status -> IO (Maybe Result)
+compile :: Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name -> Cell.Cell (Map.Map Module.Name (Fork.SafeMVar (Maybe Result))) -> Module.Name -> Status -> IO (Maybe Result)
 compile =
   compileIn Mode.elm
 
 
 -- Ficus (fix/elm-mode): a module of the overlay is Ficus code (Canonicalize.Mode: built-in `List.List`); a module of a package is
 -- Elm code
-compileIn :: Mode.Mode -> Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name -> MVar (Map.Map Module.Name (Fork.SafeMVar (Maybe Result))) -> Module.Name -> Status -> IO (Maybe Result)
+compileIn :: Mode.Mode -> Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name -> Cell.Cell (Map.Map Module.Name (Fork.SafeMVar (Maybe Result))) -> Module.Name -> Status -> IO (Maybe Result)
 compileIn mode typed pkg mvar name status =
   case status of
     SOverlay docsStatus deps modul ->
       compileIn (Mode.Mode True False False) typed Pkg.dummyName mvar name (SLocal docsStatus deps modul)
 
     SLocal docsStatus deps modul ->
-      do  resultsDict <- readMVar mvar
+      do  resultsDict <- Cell.read mvar
           maybeResults <- traverse Fork.await (Map.intersection resultsDict deps)
           case sequence maybeResults of
             Nothing ->

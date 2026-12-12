@@ -15,7 +15,6 @@ module Build
 
 
 import Prelude hiding (cycle)
-import Control.Concurrent.MVar
 import Data.Coerce (coerce)
 import qualified Data.ByteString as B
 import qualified Data.Char as Char
@@ -33,6 +32,7 @@ import System.FilePath ((</>), (<.>))
 import qualified Crash
 import qualified Graph
 import qualified String as S
+import qualified ThreadSafe.Cell as Cell
 import qualified ThreadSafe.Fork as Fork
 
 import qualified AST.Canonical as Can
@@ -136,12 +136,12 @@ fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
       dmvar <- Details.loadInterfaces stuff details
 
       -- crawl
-      mvar <- newEmptyMVar
+      mvar <- Cell.newEmpty
       let docsNeed = toDocsNeed docsGoal
       roots <- Map.fromKeysA (\n -> Fork.fork n (crawlModule env mvar docsNeed n)) (e:es)
-      putMVar mvar roots
+      Cell.put mvar roots
       mapM_ Fork.await roots
-      statuses <- traverse Fork.await =<< readMVar mvar
+      statuses <- traverse Fork.await =<< Cell.read mvar
 
       -- compile
       midpoint <- checkMidpoint dmvar statuses
@@ -150,9 +150,9 @@ fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
           return (Left (Exit.BuildProjectProblem problem))
 
         Right foreigns ->
-          do  rmvar <- newEmptyMVar
+          do  rmvar <- Cell.newEmpty
               resultMVars <- Fork.forkWithKey (checkModule writer env foreigns rmvar) statuses
-              putMVar rmvar resultMVars
+              Cell.put rmvar resultMVars
               results <- traverse Fork.await resultMVars
               writeDetails writer stuff details results
               recordBackend typedOutput stuff results
@@ -174,7 +174,7 @@ data Artifacts =
 
 data Module
   = Fresh Module.Name I.Interface Opt.LocalGraph
-  | Cached Module.Name Bool (MVar CachedInterface)
+  | Cached Module.Name Bool (Cell.Cell CachedInterface)
 
 
 type Dependencies =
@@ -196,10 +196,10 @@ fromPaths writer style root stuff details paths =
         Right lroots ->
           do  -- crawl
               dmvar <- Details.loadInterfaces stuff details
-              smvar <- newMVar Map.empty
+              smvar <- Cell.new Map.empty
               srootMVars <- traverse (Fork.fork_ . crawlRoot env smvar) lroots
               sroots <- traverse Fork.await srootMVars
-              statuses <- traverse Fork.await =<< readMVar smvar
+              statuses <- traverse Fork.await =<< Cell.read smvar
 
               midpoint <- checkMidpointAndRoots dmvar statuses sroots
               case midpoint of
@@ -208,9 +208,9 @@ fromPaths writer style root stuff details paths =
 
                 Right foreigns ->
                   do  -- compile
-                      rmvar <- newEmptyMVar
+                      rmvar <- Cell.newEmpty
                       resultsMVars <- Fork.forkWithKey (checkModule writer env foreigns rmvar) statuses
-                      putMVar rmvar resultsMVars
+                      Cell.put rmvar resultsMVars
                       rrootMVars <- traverse (Fork.fork_ . checkRoot env resultsMVars) sroots
                       results <- traverse Fork.await resultsMVars
                       writeDetails writer stuff details results
@@ -251,20 +251,20 @@ data Status
   | SKernel
 
 
-crawlDeps :: Env -> MVar StatusDict -> [Module.Name] -> a -> IO a
+crawlDeps :: Env -> Cell.Cell StatusDict -> [Module.Name] -> a -> IO a
 crawlDeps env mvar deps blockedValue =
-  do  statusDict <- takeMVar mvar
+  do  statusDict <- Cell.take mvar
       let depsDict = Map.fromKeys (\_ -> ()) deps
       let newsDict = Map.difference depsDict statusDict
       statuses <- Fork.forkWithKey crawlNew newsDict
-      putMVar mvar (Map.union statuses statusDict)
+      Cell.put mvar (Map.union statuses statusDict)
       mapM_ Fork.await statuses
       return blockedValue
   where
     crawlNew name () = crawlModule env mvar (DocsNeed False) name
 
 
-crawlModule :: Env -> MVar StatusDict -> DocsNeed -> Module.Name -> IO Status
+crawlModule :: Env -> Cell.Cell StatusDict -> DocsNeed -> Module.Name -> IO Status
 crawlModule env@(Env _ root stuff projectType srcDirs buildID locals foreigns) mvar docsNeed name =
   do  let baseName = Module.toFilePath name
 
@@ -357,7 +357,7 @@ isOverlayPath path =
       return (maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra)
 
 
-crawlFile :: Env -> MVar StatusDict -> DocsNeed -> Module.Name -> AbsoluteElm -> File.Time -> Details.BuildID -> IO Status
+crawlFile :: Env -> Cell.Cell StatusDict -> DocsNeed -> Module.Name -> AbsoluteElm -> File.Time -> Details.BuildID -> IO Status
 crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expectedName (AbsoluteElm path) time lastChange =
   do  source0 <- File.readUtf8 path
       source <- sortOverlaySource foreigns path expectedName source0
@@ -400,7 +400,7 @@ type ResultDict =
 data Result
   = RNew !Details.Local !I.Interface !Opt.LocalGraph !(Maybe Docs.Module)
   | RSame !Details.Local !I.Interface !Opt.LocalGraph !(Maybe Docs.Module)
-  | RCached Bool Details.BuildID (MVar CachedInterface)
+  | RCached Bool Details.BuildID (Cell.Cell CachedInterface)
   | RNotFound Import.Problem
   | RProblem Error.Module
   | RBlocked
@@ -414,11 +414,11 @@ data CachedInterface
   | Corrupted
 
 
-checkModule :: File.Writer R.PROJECT -> Env -> Dependencies -> MVar ResultDict -> Module.Name -> Status -> IO Result
+checkModule :: File.Writer R.PROJECT -> Env -> Dependencies -> Cell.Cell ResultDict -> Module.Name -> Status -> IO Result
 checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar name status =
   case status of
     SCached local@(Details.Local path time deps hasMain lastChange lastCompile) ->
-      do  results <- readMVar resultsMVar
+      do  results <- Cell.read resultsMVar
           depsStatus <- checkDeps stuff results deps lastCompile
           case depsStatus of
             DepsChange ifaces ->
@@ -431,7 +431,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
                         Error.Module name path time source (Error.BadSyntax err)
 
             DepsSame _ _ ->
-              do  mvar <- newMVar Unneeded
+              do  mvar <- Cell.new Unneeded
                   return (RCached hasMain lastChange mvar)
 
             DepsBlock ->
@@ -449,7 +449,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
                         Error.BadSyntax err
 
     SChanged local@(Details.Local path time deps _ _ lastCompile) source modul@(Src.Module _ _ _ imports _ _ _ _ _) docsNeed ->
-      do  results <- readMVar resultsMVar
+      do  results <- Cell.read resultsMVar
           hidden <- hiddenImports env path imports      -- Ficus (L42; fix/elm-strict)
           depsStatus <- if null hidden then checkDeps stuff results deps lastCompile else return DepsBlock
           case hidden of
@@ -508,7 +508,7 @@ checkDeps stuff results deps lastCompile =
 
 
 type Dep = (Module.Name, I.Interface)
-type CDep = (Module.Name, MVar CachedInterface)
+type CDep = (Module.Name, Cell.Cell CachedInterface)
 
 
 checkDepsHelp :: R.Stuff -> ResultDict -> [Module.Name] -> [Dep] -> [Dep] -> [CDep] -> [(Module.Name,Import.Problem)] -> Bool -> Details.BuildID -> Details.BuildID -> IO DepsStatus
@@ -669,27 +669,27 @@ loadInterfaces stuff same cached =
           return $ Just $ Map.union (Map.fromList loaded) (Map.fromList same)
 
 
-loadInterface :: R.Stuff -> Module.Name -> MVar CachedInterface -> IO (Maybe Dep)
+loadInterface :: R.Stuff -> Module.Name -> Cell.Cell CachedInterface -> IO (Maybe Dep)
 loadInterface stuff name ciMvar =
-  do  cachedInterface <- takeMVar ciMvar
+  do  cachedInterface <- Cell.take ciMvar
       case cachedInterface of
         Corrupted ->
-          do  putMVar ciMvar cachedInterface
+          do  Cell.put ciMvar cachedInterface
               return Nothing
 
         Loaded iface ->
-          do  putMVar ciMvar cachedInterface
+          do  Cell.put ciMvar cachedInterface
               return (Just (name, iface))
 
         Unneeded ->
           do  maybeIface <- File.readBytes I.dInterface (R.elmi stuff name)
               case maybeIface of
                 Nothing ->
-                  do  putMVar ciMvar Corrupted
+                  do  Cell.put ciMvar Corrupted
                       return Nothing
 
                 Just iface ->
-                  do  putMVar ciMvar (Loaded iface)
+                  do  Cell.put ciMvar (Loaded iface)
                       return (Just (name, iface))
 
 
@@ -1083,10 +1083,10 @@ fromRepl writer root stuff details source =
           do  dmvar <- Details.loadInterfaces stuff details
 
               let deps = map Src.getImportName imports
-              mvar <- newMVar Map.empty
+              mvar <- Cell.new Map.empty
               crawlDeps env mvar deps ()
 
-              statuses <- traverse Fork.await =<< readMVar mvar
+              statuses <- traverse Fork.await =<< Cell.read mvar
               midpoint <- checkMidpoint dmvar statuses
 
               case midpoint of
@@ -1094,9 +1094,9 @@ fromRepl writer root stuff details source =
                   return $ Left $ Exit.ReplProjectProblem problem
 
                 Right foreigns ->
-                  do  rmvar <- newEmptyMVar
+                  do  rmvar <- Cell.newEmpty
                       resultMVars <- Fork.forkWithKey (checkModule writer env foreigns rmvar) statuses
-                      putMVar rmvar resultMVars
+                      Cell.put rmvar resultMVars
                       results <- traverse Fork.await resultMVars
                       writeDetails writer stuff details results
                       depsStatus <- checkDeps stuff resultMVars deps Details.zero
@@ -1292,13 +1292,13 @@ data RootStatus
   | SOutsideErr Error.Module
 
 
-crawlRoot :: Env -> MVar StatusDict -> RootLocation -> IO RootStatus
+crawlRoot :: Env -> Cell.Cell StatusDict -> RootLocation -> IO RootStatus
 crawlRoot env@(Env _ _ _ projectType _ buildID _ _) mvar root =
   case root of
     LInside name ->
-      do  statusDict <- takeMVar mvar
+      do  statusDict <- Cell.take mvar
           statusMVar <- Fork.fork name $ crawlModule env mvar (DocsNeed False) name
-          putMVar mvar (Map.insert name statusMVar statusDict)
+          Cell.put mvar (Map.insert name statusMVar statusDict)
           _ <- Fork.await statusMVar
           return (SInside name)
 

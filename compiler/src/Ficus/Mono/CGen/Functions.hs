@@ -34,12 +34,13 @@ genFunction info d =
       emit (signature info d ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
       modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d), gLooped = False })
+      mtOn <- gets gMt
       -- HOIST-1 (Ficus.Mono.Hoist): the vectors of a loop tested once at entry. The default: a shared vector is copied here and the
       -- body's updates need no test. FICUS_HOIST_DISPATCH=1 (ucDispatch): when they are unique the loop goes on in its unique clone;
       -- otherwise in this body, unchanged (no test in its self tail call: that one defeated GCC's constant propagation, gourdon +46%).
       let claim = Map.lookup (mdClone d) (iUnique info)
           entryPs = [ localName (fst (mdParams d !! i)) | i <- maybe [] ucEntry claim ]
-          test = List.intercalate " && " [ MtMode.rcIsOne p | p <- entryPs ]
+          test = List.intercalate " && " [ MtMode.rcIsOne mtOn p | p <- entryPs ]
           callOf cu = functionName cu ++ "(" ++ List.intercalate ", " (map (localName . fst) (mdParams d)) ++ ")"
       rcMode <- gets gRc
       let dispatch = case (rcMode, claim >>= ucDispatch >>= \c -> Map.lookup c (iClones info)) of

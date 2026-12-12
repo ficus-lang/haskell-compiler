@@ -27,7 +27,10 @@ import qualified Type.Readout as R
 import qualified Type.Recorder as Recorder
 
 import Ficus.JsElab.Base (Result(..), Env(..), Unions, St(..), M, freshHidden)
-import Ficus.JsElab.Types (bindPatterns, defNameOf)
+import Ficus.JsElab.Types (bindPatterns, defBody, defNameOf)
+import Ficus.JsElab.LetChoice (relevantVars)
+import Ficus.JsElab.Needs (Walk(..))
+import qualified Ficus.JsElab.Needs as Needs
 import Ficus.JsElab.Expr (elabDef, elabExpr)
 
 
@@ -37,8 +40,8 @@ import Ficus.JsElab.Expr (elabDef, elabExpr)
 elaborate :: Map.Map String (Map.Map N.Name (Maybe Can.Annotation)) -> Unions -> Map.Map N.Name Can.Annotation -> R.Typed -> Can.Module -> Result
 elaborate table unions annotations typed modul@(Can.Module home _ _ decls _ _ _ _) =
   let
-    env = Env home table annotations typed Map.empty Map.empty Map.empty "" unions Map.empty Map.empty Map.empty ""
-    (decls', st) = runState (elabDecls env decls) (St 0 0 False [] Map.empty [] 0 [] [] [])
+    env = Env home table annotations typed Map.empty Map.empty Map.empty "" unions Map.empty Map.empty Map.empty "" Choose False Map.empty Map.empty Map.empty Map.empty
+    (decls', st) = runState (elabDecls env decls) (St 0 0 False [] Map.empty [] 0 [] [] [] Needs.nothing Map.empty)
     -- (rule 3) the hoisted closures, as top level values in front of the definitions (the object graph orders them)
     hoisted = List.sortOn fst [ (n, e) | (n, e) <- Map.elems (_hoisted st) ]
     decls'' = foldr (\(n, e) rest -> Can.Declare (Can.Def (A.At A.zero n) [] e) rest) decls' hoisted
@@ -73,9 +76,12 @@ elabTop env0 def =
             s <- either (const Nothing) Just (R.matchT (R.canToTType (maybe t fst (Constraints.unwrap t))) recorded)
             return (Map.fromList [ (n, v) | (v, x) <- Map.toList s, R.TVar n _ _ <- [R.strip x] ])
   in
+  -- (LET-TIME) the choices of the let definitions are known only inside this definition
+  modify' (\st -> st { _needs = Needs.nothing, _surveyed = Map.empty }) >>
   elabTop1 (env0 { _where = Module.toChars (ModuleName._module (_home env0)) ++ "." ++ Members.displayName name
                  , _encl = Members.homeChars (_home env0) ++ "." ++ N.toChars name
-                 , _topVars = topVars }) def
+                 , _topVars = topVars
+                 , _relevant = relevantVars (_typed env0) (defBody def) }) def
 
 
 elabTop1 :: Env -> Can.Def -> M Can.Def

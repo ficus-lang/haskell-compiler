@@ -28,6 +28,7 @@ module Ficus.JsElab.Base
 
 import Control.Monad.State.Strict (State, get, put, modify')
 import qualified Data.Map as Map
+import qualified Data.Set as Set
 import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import qualified Elm.ModuleName as ModuleName
@@ -35,6 +36,10 @@ import qualified Ficus.JsEqCheck as EqCheck
 import qualified Reporting.Annotation as A
 import qualified String as S
 import qualified Type.Readout as R
+import qualified Type.Recorder.Key as Key
+
+import Ficus.JsElab.Needs (Needs, Surveyed, Walk)
+import qualified Ficus.JsElab.Needs as Needs
 
 
 
@@ -67,6 +72,13 @@ data Env =
     , _letIds :: Map.Map N.Name String             -- ^ (JS-d3) the let definitions in scope, by name: their ids in the facts
     , _letVars :: Map.Map String String            -- ^ (JS-d3) the variables the let definitions in scope are generalized over: their ids
     , _encl :: String                              -- ^ (JS-d3) the id of the top level definition (`pkg:Module.name`)
+    -- (LET-TIME, Ficus.JsElab.LetChoice)
+    , _walk :: Walk                                -- ^ how the walk treats a let definition
+    , _inCopies :: Bool                            -- ^ in the scope of a copied let definition
+    , _allLocals :: Map.Map N.Name (Maybe R.TType) -- ^ _locals and _letVars as they were if no let definition was copied
+    , _allLetVars :: Map.Map String String
+    , _generalizedBy :: Map.Map String (Set.Set N.Name)          -- ^ the let definitions in scope that are generalized over a variable
+    , _relevant :: Map.Map Key.DefKey (Set.Set String)           -- ^ the variables in the types of a let definition and its scope
     }
 
 
@@ -87,6 +99,8 @@ data St =
     , _inferredDone :: [N.Name]                      -- ^ (JS-d3) the inferred definitions given hidden parameters
     , _requests :: [(String, String, Maybe R.TType)] -- ^ (JS-d3) members not found at a variable: unique name, member, member type
     , _eqFacts :: [EqCheck.Fact]                     -- ^ (JS-d3, scope 5) the facts of the `eq` check
+    , _needs :: !Needs                               -- ^ (LET-TIME) what the walk so far needs to be without trouble
+    , _surveyed :: Surveyed                          -- ^ (LET-TIME) the choices of the let definitions surveyed so far
     }
 
 
@@ -127,12 +141,12 @@ fresh =
 
 unresolved :: M ()
 unresolved =
-  modify' (\st -> st { _bad = True, _troubles = _troubles st + 1 })
+  modify' (\st -> st { _bad = True, _troubles = _troubles st + 1, _needs = Needs.never })
 
 
 refuse :: String -> M ()
 refuse text =
-  modify' (\st -> st { _refused = text : _refused st, _troubles = _troubles st + 1 })
+  modify' (\st -> st { _refused = text : _refused st, _troubles = _troubles st + 1, _needs = Needs.never })
 
 
 counted :: M ()

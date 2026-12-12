@@ -28,6 +28,7 @@ static inline void fic_free_obj(void *o) {
 #ifdef FIC_DROP_ALL
   fic_reg_del(o);
 #endif
+  FIC_MT_OWN_DEAD(o);                 /* T1c-2 (FIC_CHECK) */
 #ifndef FIC_NO_POOL
   fic_pool_put(o, ((fic_hdr *)o)->cls);
 #else

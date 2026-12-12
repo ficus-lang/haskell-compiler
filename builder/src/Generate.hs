@@ -15,7 +15,6 @@ module Generate
 
 
 import Prelude hiding (cycle, print)
-import Control.Concurrent (readMVar)
 import Control.Monad (liftM2)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
@@ -28,6 +27,7 @@ import qualified Data.NonEmptyList as NE
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 
+import qualified ThreadSafe.Cell as Cell
 import qualified ThreadSafe.Fork as Fork
 
 import qualified AST.Derive as Derive
@@ -77,9 +77,8 @@ type Task a =
 
 debug :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
 debug stuff details (Build.Artifacts pkg ifaces roots modules) =
-  do  loading <- loadObjects stuff details modules
+  do  objects <- finalizeObjects =<< loadObjects stuff details modules     -- T5-A5: every fork of loadObjects is awaited
       types   <- loadTypes stuff ifaces modules
-      objects <- finalizeObjects loading
       checkForExterns pkg objects roots
       checkForConstraints objects
       checkForEq pkg objects roots
@@ -399,7 +398,7 @@ loadTypesHelp stuff modul =
       Fork.cached $ Just $ Extract.fromInterface name iface
 
     Build.Cached name _ ciMVar ->
-      do  cachedInterface <- readMVar ciMVar
+      do  cachedInterface <- Cell.read ciMVar
           case cachedInterface of
             Build.Unneeded ->
               Fork.fork name $

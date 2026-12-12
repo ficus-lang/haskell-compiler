@@ -39,7 +39,7 @@ module Ficus.Mono.ExternAsync
 
 import qualified Data.List as List
 
-import Ficus.Mono.CRuntime (ffiAsyncRuntime)
+import Ficus.Mono.CRuntime (ffiAsyncRuntime, ffiAsyncRuntimeMt)
 import Ficus.Mono.Extern (FfiType(..), argC, protoMarker, scalarC)
 import Ficus.Mono.ExternTask (TaskSig(..), argFrom, isRef, outC, outInit, outWord, slotC, slotMk)
 import qualified Ficus.Mono.Sized as Sized
@@ -226,10 +226,10 @@ runtimeMid body
   | otherwise = ""
 
 
--- | after runtime/fic_ffi_task.h (and its port wrappers): the support of asynchronous extern tasks
-runtimeAfter :: String -> String
-runtimeAfter body
-  | usesAsync body = ffiAsyncRuntime ++ "\n"
+-- | after runtime/fic_ffi_task.h (and its port wrappers): the support of asynchronous extern tasks (`workers`: T1c-3)
+runtimeAfter :: Bool -> String -> String
+runtimeAfter workers body
+  | usesAsync body = (if workers then ffiAsyncRuntimeMt else ffiAsyncRuntime) ++ "\n"
   | otherwise = ""
 
 

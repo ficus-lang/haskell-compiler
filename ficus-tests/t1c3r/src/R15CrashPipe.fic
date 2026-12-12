@@ -1,0 +1,35 @@
+module R15CrashPipe exposing (main)
+
+-- T1c-3 S4: a crash on a worker while another worker holds stdout, blocked on a full pipe that nobody reads (run.py: feed="stuck"):
+-- the wait for stdout is bounded (100 ms), so the program ends with its message and exit 1 after about 0.5 s. Before: a hang.
+
+import Concurrent
+import Process
+import Task exposing (Task)
+
+
+chatter : Int -> Task Never ()
+chatter n =
+    if n == 0 then
+        Task.succeed ()
+
+    else
+        Task.succeed () |> Task.map (\_ -> Debug.log "a line that fills the pipe, number" n) |> Task.andThen (\_ -> chatter (n - 1))
+
+
+crash : Task Never Int
+crash =
+    Process.sleep 400 |> Task.map (\_ -> Debug.todo "crash on a worker")
+
+
+type Msg
+    = Got Int
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (Concurrent.spawn (chatter 100000) |> Task.andThen (\_ -> Concurrent.spawn crash) |> Task.andThen (\_ -> Process.sleep 5000) |> Task.map (\_ -> 1)) )
+        , update = \_ n -> ( n, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
