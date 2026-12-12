@@ -54,6 +54,7 @@ import qualified Control.Exception as E
 import qualified System.Directory as Dir
 import qualified System.Exit as Exit
 import qualified Ficus.Dist as Dist
+import qualified Ficus.FsProblem as FsProblem
 import qualified System.Environment as Env
 import qualified Data.IORef as IORef
 import qualified System.IO as IO
@@ -85,7 +86,7 @@ data Manifest = ElmJson | FicusJson | BothManifests
 
 pwd :: IO Root
 pwd =
-  do  dir <- Dir.getCurrentDirectory
+  do  dir <- FsProblem.currentDirectory
       Root dir <$> manifestIn dir
 
 
@@ -102,7 +103,7 @@ manifestIn dir =
 
 findRoot :: IO (Maybe Root)
 findRoot =
-  do  dir <- Dir.getCurrentDirectory
+  do  dir <- FsProblem.currentDirectory
       findRootHelp (FP.splitDirectories dir)
 
 
