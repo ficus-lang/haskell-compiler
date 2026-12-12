@@ -603,6 +603,9 @@ withoutIO = \case
   App (Var (Ref "Kernel.IORef" _ "newIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "global")) [x])
   App (Var (Ref "Kernel.IORef" _ "readIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "peek")) [x])
   Bind (Var (Ref "T5.IO" _ "chain")) a (PVar v) b -> (\x y -> Let [Fun v Nothing [] x] y) <$> withoutIO a <*> withoutIO b
+  Bin "<|" f x -> withoutIO (App f [x])
+  Case x as -> Case x <$> mapM (\(p, b) -> (,) p <$> withoutIO b) as
+  If c a b -> If c <$> withoutIO a <*> withoutIO b
   _ -> Nothing
 
 -- | `Make.run` sets FICUS_DOM_RECOVER before it is read: a top level value of Ficus is computed at the start, so too early.
@@ -1527,7 +1530,8 @@ genericCall cx pos q r types args
   | otherwise = case (Map.lookup q (cxGenerics cx), types) of
       (Just (Right ps), Just (inst, poly)) -> do
         -- HIE files share types that differ only in the names of their variables: the order tells which is which
-        let names = if take 12 (snd q) == "traverse of " then ["f", "a", "b"] else Map.findWithDefault [] q (prSigVars (cxProj cx))
+        let names = if take 12 (snd q) == "traverse of " then (if length (bound poly) > 3 then ["f", "a", "b"] else ["f", "b"]) else   -- `sequence` has no `a`
+                        Map.findWithDefault [] q (prSigVars (cxProj cx))
             -- from the end: a method has the variable of its class before its own
             s = Map.fromList [ (Map.findWithDefault v v (Map.fromList (zip (reverse (bound poly)) (reverse names))), t) | (v, t) <- Map.toList (matchTy (cxProj cx) poly inst) ]
         fs <- forM ps $ \(k, t) ->

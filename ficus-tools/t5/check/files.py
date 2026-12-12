@@ -7,7 +7,7 @@ import hashlib, os, re, shutil, stat, subprocess, sys
 import kernels
 
 # the modules of the compiler that File.hs needs
-FILES = ["builder/src/File.hs", "builder/src/Ficus/JsonMode.hs"] + ["src/utils/%s.hs" % m for m in ("Array", "Buffer", "Bytes", "Bytes/Cursor", "Bytes/Decode", "Bytes/Encode", "Crash", "Literals", "String")]
+FILES = ["builder/src/File.hs", "builder/src/Ficus/JsonMode.hs"] + ["src/utils/%s.hs" % m for m in ("Array", "Buffer", "Bytes", "Bytes/Cursor", "Bytes/Decode", "Bytes/Encode", "Crash", "Literals", "String")] + ["src/sequential/ThreadSafe/Writes.hs"]
 PACKAGES = ["ghc-prim", "filelock", "filepath", "containers", "bytestring", "directory", "process", "time", "template-haskell"]
 LARGE = 64 << 20
 RUNS = [["read"], ["write"], ["full"], ["directories"], ["paths"], ["program"], ["processes"], ["module"], ["gone"], ["streams"],

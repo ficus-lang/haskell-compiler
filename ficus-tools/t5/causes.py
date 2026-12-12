@@ -9,7 +9,8 @@ COMPILE_TIME = {"Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Devel
 # (class, cause, test on (module, rule, what)); the first that fits
 CAUSES = [
     ("rule", "embedded files, values of the build", lambda m, r, w: "embedFiles" in w or m in COMPILE_TIME or "Paths_elm" in w or "versionBranch" in w or "splice of fixed" in w),
-    ("T5-A5", "MVar, Chan, forkIO, timeout", lambda m, r, w: any(x in w for x in ("MVar", "Control.Concurrent.Chan", "forkIO", "instance Context", "timeout", "monad variable f", "unknown monad"))),
+    ("Haskell", "context of a fork: class Context, ContextException", lambda m, r, w: m.startswith("ThreadSafe.") or "instance Context" in w),
+    ("T5-A5", "MVar, Chan, forkIO, timeout", lambda m, r, w: any(x in w for x in ("MVar", "Control.Concurrent.Chan", "forkIO", "timeout", "monad variable f"))),
     ("Haskell", "global cells (IORef, ThreadId)", lambda m, r, w: "IORef" in w or "Conc.Sync" in w or ("unsafePerformIO" in w and m in CELLS)),
     ("rule", "environment switches", lambda m, r, w: "unsafePerformIO" in w and m != "Ficus.ResolveTrace"),
     ("rule", "Data.Graph, Data.Array, Data.Sequence", lambda m, r, w: any(x in w for x in ("Data.Graph", "Data.Tree", "Internal.Arr", "Data.Sequence")) or (r == "R6" and m in ("Graph", "Ficus.Mono.Unbox"))),
@@ -25,7 +26,7 @@ CAUSES = [
     ("Haskell", "infinite lists, values that need themselves", lambda m, r, w: r == "R20"),
     ("Haskell", "GADT", lambda m, r, w: "GADT" in w),
     ("Haskell", "the command line replaced (withArgs)", lambda m, r, w: w == "withArgs"),
-    ("Haskell", "exceptions at SomeException", lambda m, r, w: r == "R23"),
+    ("Haskell", "exceptions at SomeException", lambda m, r, w: r == "R23" or "unknown monad" in w),
     ("Haskell", "trace file written by pure code", lambda m, r, w: m == "Ficus.ResolveTrace"),
     ("Haskell", "refutable `a : b : cs =`", lambda m, r, w: r == "R7"),
     ("rule", "other single names (unsafeChr, isControl, zipWithM_ ..)", lambda m, r, w: True),

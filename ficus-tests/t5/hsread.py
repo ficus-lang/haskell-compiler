@@ -10,7 +10,7 @@ class Unsupported(Exception):
     pass
 
 
-DIRS = ["compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"]
+DIRS = ["compiler/src", "builder/src", "src/utils", "src/sequential", "terminal/impl", "terminal/src"]
 
 TOKEN = re.compile(r"""\{-.*?-\}|--+(?![-!#$%&*+./<=>?@\\^|~:])[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.[^']*|[^'\\\n])'
                     |(?:[A-Z][\w']*\.)*[A-Za-z_][\w']*\#?|\d+|::|->|=>|\.\.|[-!#$%&*+./<=>?@\\^|~:]+|[(),\[\]{};`]|\n|[^\S\n]+""",

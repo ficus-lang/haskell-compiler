@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(TOOL, "check"))
 import kernels
 
 CASES = os.path.join(HERE, "kernels")
-DIRS = ["compiler/src", "src/utils", "builder/src"]
+DIRS = ["compiler/src", "src/utils", "src/sequential", "builder/src"]
 BY_HAND = ["BenchSize", "Counter"]          # modules of the cases with a Ficus text and C of their own
 
 MAIN = r'''module Main exposing (main)
@@ -58,8 +58,8 @@ def merge(src, dst):
     shutil.copytree(src, dst, dirs_exist_ok=True)
 
 
-def haskell(H, work, packages):
-    """the sources as links, so that GHC compiles again only what changed; its HIE files; the printed lines"""
+def sources(H, work, cases):
+    """the compiler's sources and the cases as links in work/stage, so that GHC compiles again only what changed"""
     d = os.path.join(work, "stage")
     for x in DIRS + ["terminal/impl", "terminal/src"]: os.makedirs(os.path.join(d, x), exist_ok=True)
     for x in DIRS:
@@ -69,29 +69,38 @@ def haskell(H, work, packages):
         for e in os.listdir(os.path.join(ROOT, x)):
             # a Main of the compiler would hide the one of the cases
             if e != "Main.hs": os.symlink(os.path.join(ROOT, x, e), os.path.join(d, x, e))
-    for f in sorted(os.listdir(CASES)):
-        if f.endswith(".hs"): os.symlink(os.path.join(CASES, f), os.path.join(d, "compiler/src", f))
+    for f in sorted(os.listdir(cases)):
+        if f.endswith(".hs"): os.symlink(os.path.join(cases, f), os.path.join(d, "compiler/src", f))
     # for the splices of embedFiles, and for t5 (T5.Embedded)
     for x in ("runtime", "overlay", "core-packages", "elm.cabal"):
         if not os.path.lexists(os.path.join(d, x)): os.symlink(os.path.join(ROOT, x), os.path.join(d, x))
     H.write(os.path.join(d, "src/utils", "Paths_elm.hs"), "module Paths_elm (version) where\n\nimport Data.Version (Version, makeVersion)\n\n\nversion :: Version\nversion = makeVersion [0,19,3]\n")
-    H.must("compiling the Haskell cases",
-           ["ghc", "-v0", "-w", "-j1", "-O1", "-DFICUS_PERSISTENT_TYPES", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "-i" + ":".join(DIRS)]
-           + packages + ["compiler/src/Main.hs", "-o", "want", "+RTS", "-M6g", "-RTS"], d)
+    return d
+
+
+def ghc(packages):
+    """with the HIE files that t5 reads"""
+    return ["ghc", "-v0", "-w", "-j1", "-O1", "-DFICUS_PERSISTENT_TYPES", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "-i" + ":".join(DIRS)] + packages
+
+
+def haskell(H, work, packages):
+    """the directory of the Haskell program; the printed lines"""
+    d = sources(H, work, CASES)
+    H.must("compiling the Haskell cases", ghc(packages) + ["compiler/src/Main.hs", "-o", "want", "+RTS", "-M6g", "-RTS"], d)
     return d, H.must("running the Haskell cases", H.limited(["timeout", "300", "./want"]), d, switches()).split("\n")[:-1]
 
 
-def ficus(H, work, stage, t5, compiler, env):
-    """the C program; the modules with holes that are in it"""
+def ficus(H, work, stage, t5, compiler, env, program=MAIN, level="-O1"):
+    """the directory of the C program, from every module that has a HIE file"""
     lib = os.path.join(work, "lib"); shutil.rmtree(lib, ignore_errors=True)
     for s in (os.path.join(TOOL, "lib"), kernels.KERNEL): merge(s, lib)
     for x in BY_HAND: shutil.copy(os.path.join(CASES, x + ".fic"), os.path.join(lib, "Compiler"))
     out = os.path.join(work, "translated"); shutil.rmtree(out, ignore_errors=True)
     H.must("t5 translate", [t5, "translate", "--hie", "hie", "--out", out, "--lib", lib, "--names", os.path.join(TOOL, "t5-names.tsv"), "--subset", "all"], stage, ok=(0, 2))
     p = kernels.project(os.path.join(work, "project"), [out, lib])
-    H.write(os.path.join(p, "src", "Main.fic"), MAIN)
+    H.write(os.path.join(p, "src", "Main.fic"), program)
     H.must("ficus make", [compiler, "make", "src/Main.fic", "--output=main.c"], p, env)
-    H.must("gcc", gcc("-O1", "main"), p)
+    H.must("gcc", gcc(level, "main"), p)
     return p
 
 

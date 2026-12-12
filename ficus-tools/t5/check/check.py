@@ -87,7 +87,7 @@ def main():
         say(ok, "%s: full translation %s" % (m, "compiles" if rc == 0 else "is rejected" + (" at the UNMAPPED marker" if marker else "")))
         if not ok: print(out)
 
-    want = run(["ghc", "-v0", "-O0", "-package", "bytestring", "-i" + ":".join(os.path.join(ROOT, d) for d in ("compiler/src", "src/utils")),
+    want = run(["ghc", "-v0", "-O0", "-package", "bytestring", "-i" + ":".join(os.path.join(ROOT, d) for d in ("compiler/src", "src/utils", "src/sequential")),
                 "-outputdir", os.path.join(a.work, "hs"), os.path.join(HERE, "Main.hs"), "-o", os.path.join(a.work, "want")], ROOT)
     if want[0]: print(want[1])
     expected = run([os.path.join(a.work, "want")], ROOT)[1].rstrip("\n")

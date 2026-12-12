@@ -163,7 +163,7 @@ embeddedLines =
 
 environmentLines :: [String]
 environmentLines =
-  [ show [ switchOn, switchOff, missing, both ], show text, show number ]
+  [ show [ switchOn, switchOff, missing, both ], show text, show number, show (chosen, unchosen) ]
 
 
 switchOn, switchOff, missing, both :: Bool
@@ -171,6 +171,18 @@ switchOn = unsafePerformIO (fmap (== Just "1") (lookupEnv "T5_SWITCH"))
 switchOff = unsafePerformIO (fmap (/= Just "1") (lookupEnv "T5_SWITCH"))
 missing = unsafePerformIO $ fmap (== Nothing) (lookupEnv "T5_MISSING")
 both = unsafePerformIO (do { a <- lookupEnv "T5_SWITCH"; b <- lookupEnv "T5_EMPTY"; return (a /= Nothing && b == Just "") })
+
+
+-- as Ficus.Mono.MtSelect.forced
+chosen, unchosen :: Maybe Bool
+chosen =
+  unsafePerformIO $
+    do  v <- lookupEnv "T5_SWITCH"
+        return (case v of { Just "1" -> Just True; Just "0" -> Just False; _ -> Nothing })
+unchosen =
+  unsafePerformIO $
+    do  v <- lookupEnv "T5_MISSING"
+        return (if v == Nothing then Nothing else Just True)
 
 
 text :: Maybe String

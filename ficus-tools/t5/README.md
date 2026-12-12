@@ -6,11 +6,11 @@ database are used. Run everything from the root of the compiler.
 1. HIE files. `cabal.project.local` (not committed):
 
        package elm
-         flags: +persistent-types
+         flags: +persistent-types +sequential
          ghc-options: -O0 -fwrite-ide-info -hiedir=<root>/dist-newstyle/t5-hie +RTS -M6g -RTS
 
-   then `sh ficus-tests/stamp.sh; cabal -j1 --offline build exe:ficus` (about 2 minutes). The flag makes the names of `Type.Store` resolve to
-   the store that the port uses. Remove the file afterwards: it also turns optimization off.
+   then `sh ficus-tests/stamp.sh; cabal -j1 --offline build exe:ficus` (about 2 minutes). The flags make the names of `Type.Store` resolve to
+   the store that the port uses, and take `ThreadSafe.*` without threads (`src/sequential`). After a change of the compiler build it again: t5 refuses a HIE file of another version of its source. Remove the file afterwards: it also turns optimization off.
 2. `cd ficus-tools/t5; cabal build -j1 --offline exe:t5`
 3. `t5 survey --hie DIR --out DIR`: construct counts per module, group and in total, call graph and tail call SCCs, `do` block monads,
    library names.

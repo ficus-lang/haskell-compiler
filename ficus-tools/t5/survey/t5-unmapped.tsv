@@ -53,65 +53,9 @@ make	Generate.JavaScript.Expression	871	generateIfTest	-	library name Data.ByteS
 make	Generate.JavaScript.Expression	907	generateCaseValue	-	library name Data.ByteString.Builder.Prim.primBounded
 make	Generate.JavaScript.Expression	966	charUtf8	-	library type Data.ByteString.Builder.Prim.Internal.BoundedPrim
 c	Type.Dump	557	displayName	R20	infinite range
-c	Build	139	fromExposed	-	library name GHC.Internal.MVar.newEmptyMVar
-c	Build	153	fromExposed	-	library name GHC.Internal.MVar.newEmptyMVar
-c	Build	211	fromPaths	-	library name GHC.Internal.MVar.newEmptyMVar
-other	Build	1097	fromRepl	-	library name GHC.Internal.MVar.newEmptyMVar
-c	Build	199	fromPaths	-	library name GHC.Internal.MVar.newMVar
-c	Build	434	checkModule	-	library name GHC.Internal.MVar.newMVar
-other	Build	1086	fromRepl	-	library name GHC.Internal.MVar.newMVar
-c	Build	142	fromExposed	-	library name GHC.Internal.MVar.putMVar
-c	Build	155	fromExposed	-	library name GHC.Internal.MVar.putMVar
-c	Build	213	fromPaths	-	library name GHC.Internal.MVar.putMVar
-c	Build	260	crawlDeps	-	library name GHC.Internal.MVar.putMVar
-c	Build	677	loadInterface	-	library name GHC.Internal.MVar.putMVar
-c	Build	681	loadInterface	-	library name GHC.Internal.MVar.putMVar
-c	Build	688	loadInterface	-	library name GHC.Internal.MVar.putMVar
-c	Build	692	loadInterface	-	library name GHC.Internal.MVar.putMVar
-other	Build	1099	fromRepl	-	library name GHC.Internal.MVar.putMVar
-c	Build	1301	crawlRoot	-	library name GHC.Internal.MVar.putMVar
-c	Build	144	fromExposed	-	library name GHC.Internal.MVar.readMVar
-c	Build	202	fromPaths	-	library name GHC.Internal.MVar.readMVar
-c	Build	421	checkModule	-	library name GHC.Internal.MVar.readMVar
-c	Build	452	checkModule	-	library name GHC.Internal.MVar.readMVar
-other	Build	1089	fromRepl	-	library name GHC.Internal.MVar.readMVar
-c	Build	256	crawlDeps	-	library name GHC.Internal.MVar.takeMVar
-c	Build	674	loadInterface	-	library name GHC.Internal.MVar.takeMVar
-c	Build	1299	crawlRoot	-	library name GHC.Internal.MVar.takeMVar
-c	Build	177	Cached	-	library type GHC.Internal.MVar.MVar
-c	Build	254	crawlDeps	-	library type GHC.Internal.MVar.MVar
-c	Build	267	crawlModule	-	library type GHC.Internal.MVar.MVar
-c	Build	360	crawlFile	-	library type GHC.Internal.MVar.MVar
-c	Build	403	RBlocked	-	library type GHC.Internal.MVar.MVar
-c	Build	417	checkModule	-	library type GHC.Internal.MVar.MVar
-c	Build	511	CDep	-	library type GHC.Internal.MVar.MVar
-c	Build	672	loadInterface	-	library type GHC.Internal.MVar.MVar
-c	Build	1295	crawlRoot	-	library type GHC.Internal.MVar.MVar
 c	Build	1002	DocsGoal	R18	GADT constructor
 c	Build	1003	DocsGoal	R18	GADT constructor
 c	Build	1004	DocsGoal	R18	GADT constructor
-c	Build	1166	findRoots	R18	monad variable f
-c	Elm.Details	363	verifyDependencies	-	library name GHC.Internal.MVar.newEmptyMVar
-c	Elm.Details	527	build	-	library name GHC.Internal.MVar.newEmptyMVar
-c	Elm.Details	538	build	-	library name GHC.Internal.MVar.newEmptyMVar
-c	Elm.Details	366	verifyDependencies	-	library name GHC.Internal.MVar.putMVar
-c	Elm.Details	529	build	-	library name GHC.Internal.MVar.putMVar
-c	Elm.Details	540	build	-	library name GHC.Internal.MVar.putMVar
-c	Elm.Details	752	crawlImports	-	library name GHC.Internal.MVar.putMVar
-c	Elm.Details	505	build	-	library name GHC.Internal.MVar.readMVar
-c	Elm.Details	531	build	-	library name GHC.Internal.MVar.readMVar
-c	Elm.Details	808	compileIn	-	library name GHC.Internal.MVar.readMVar
-c	Elm.Details	748	crawlImports	-	library name GHC.Internal.MVar.takeMVar
-c	Elm.Details	426	verifyDep	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	486	build	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	648	crawlModule	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	677	crawlOverlay	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	701	crawlFile	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	746	crawlImports	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	757	crawlKernel	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	794	compile	-	library type GHC.Internal.MVar.MVar
-c	Elm.Details	801	compileIn	-	library type GHC.Internal.MVar.MVar
-c	Generate	402	loadTypesHelp	-	library name GHC.Internal.MVar.readMVar
 make	Http	210	readArchiveHelp	-	library constructor Data.Binary.Get.Done
 make	Http	198	readArchiveHelp	-	library constructor Data.Binary.Get.Fail
 make	Http	201	readArchiveHelp	-	library constructor Data.Binary.Get.Partial
@@ -183,34 +127,12 @@ other	Http	252	upload	R23	handle at _ IO IO
 make	Http	92	fetch	R3	update of an unknown record
 make	Http	170	getArchive	R3	update of an unknown record
 other	Http	256	upload	R3	update of an unknown record
-c	Reporting	199	trackDetails	-	library name Control.Concurrent.Chan.newChan
-c	Reporting	331	trackBuild	-	library name Control.Concurrent.Chan.newChan
-c	Reporting	213	detailsLoop	-	library name Control.Concurrent.Chan.readChan
-c	Reporting	350	buildLoop	-	library name Control.Concurrent.Chan.readChan
-c	Reporting	206	trackDetails	-	library name Control.Concurrent.Chan.writeChan
-c	Reporting	207	trackDetails	-	library name Control.Concurrent.Chan.writeChan
-c	Reporting	339	trackBuild	-	library name Control.Concurrent.Chan.writeChan
-c	Reporting	340	trackBuild	-	library name Control.Concurrent.Chan.writeChan
-c	Reporting	201	trackDetails	-	library name GHC.Internal.Conc.Sync.forkIO
-c	Reporting	333	trackBuild	-	library name GHC.Internal.Conc.Sync.forkIO
-c	Reporting	73	terminal	-	library name GHC.Internal.MVar.newMVar
-c	Reporting	204	trackDetails	-	library name GHC.Internal.MVar.putMVar
-c	Reporting	337	trackBuild	-	library name GHC.Internal.MVar.putMVar
-c	Reporting	100	attemptWithStyle	-	library name GHC.Internal.MVar.readMVar
-c	Reporting	117	attemptWithStyle	-	library name GHC.Internal.MVar.readMVar
-c	Reporting	403	reportGenerate	-	library name GHC.Internal.MVar.readMVar
-c	Reporting	202	trackDetails	-	library name GHC.Internal.MVar.takeMVar
-c	Reporting	334	trackBuild	-	library name GHC.Internal.MVar.takeMVar
-c	Reporting	211	detailsLoop	-	library type Control.Concurrent.Chan.Chan
-c	Reporting	348	buildLoop	-	library type Control.Concurrent.Chan.Chan
-c	Reporting	58	Json	-	library type GHC.Internal.MVar.MVar
-c	Reporting	455	reportExceptionsNicely	R23	fromException at SomeException Maybe
-c	Reporting	459	reportExceptionsNicely	R23	fromException at SomeException Maybe
-c	Reporting	456	reportExceptionsNicely	R23	pattern UserInterrupt
-c	Reporting	456	reportExceptionsNicely	R23	throw
-c	Reporting	460	reportExceptionsNicely	R23	throw
-c	Reporting	464	reportExceptionsNicely	R23	throw
-c	Reporting	100	attemptWithStyle	R23	timeout
+c	Reporting	438	reportExceptionsNicely	R23	fromException at SomeException Maybe
+c	Reporting	442	reportExceptionsNicely	R23	fromException at SomeException Maybe
+c	Reporting	439	reportExceptionsNicely	R23	pattern UserInterrupt
+c	Reporting	439	reportExceptionsNicely	R23	throw
+c	Reporting	443	reportExceptionsNicely	R23	throw
+c	Reporting	447	reportExceptionsNicely	R23	throw
 c	Reporting	110	attemptWithStyle	R9	do block of an unknown monad
 other	Data.NonEmptyMap	312	unsafeOverlapWith	-	Template Haskell quote
 other	Data.NonEmptyMap	313	unsafeOverlapWithA	-	Template Haskell quote
@@ -244,6 +166,15 @@ other	Data.NonEmptyMap	445	maxView	R12	pattern Bin
 other	Data.NonEmptyMap	450	maxView	R12	pattern Bin
 other	Data.NonEmptyMap	467	maxViewHelp	R12	pattern Bin
 other	Data.NonEmptyMap	96	instance C:Eq1 Eq Eq1 Map	R25	instance Eq1
+c	ThreadSafe.Context	23	instance Show C:Show ContextException	R16	Show instance
+c	ThreadSafe.Context	15	Context	R18	class Context
+c	ThreadSafe.Context	32	recrashWith	R18	constraint Context
+c	ThreadSafe.Context	34	recrashWith	R23	fromException at SomeException Maybe
+c	ThreadSafe.Context	36	recrashWith	R23	toException
+c	ThreadSafe.Context	28	instance Exception C:Exception ContextException	R25	instance Exception
+c	ThreadSafe.Fork	79	fork	R18	constraint Context
+c	ThreadSafe.Fork	85	forkWithKey	R18	constraint Context
+other	ThreadSafe.Writes	44	writeBehind	R23	fromException at SomeException Maybe
 c	Terminal.Error	33	BadArgs	R18	GADT constructor
 c	Terminal.Error	34	BadArgs	R18	GADT constructor
 c	Terminal.Error	44	FlagError	R18	GADT constructor

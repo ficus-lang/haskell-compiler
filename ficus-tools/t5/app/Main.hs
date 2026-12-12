@@ -39,8 +39,9 @@ import GHC.Types.Name.Reader (rdrNameOcc)
 import GHC.Types.SrcLoc
 
 
+-- | `src/sequential`: the modules ThreadSafe.* without threads (T5-A5); the HIE files come from a build with `-fsequential`.
 sourceDirs :: [FilePath]
-sourceDirs = ["compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"]
+sourceDirs = ["compiler/src", "builder/src", "src/utils", "src/sequential", "terminal/impl", "terminal/src"]
 
 
 usage :: String
@@ -118,7 +119,7 @@ libModules dir = Set.fromList <$> go dir
 isKernel :: String -> Bool
 isKernel m = m `elem`
   [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode"
-  , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils"
+  , "File", "Type.Store.Mutable", "Array", "Data.Map.Utils"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 
@@ -315,7 +316,7 @@ groupOf :: HMod -> String
 groupOf m
   | "compiler/" `isPrefixOf` hmPath m = takeWhile (/= '.') (hmName m)
   | "builder/" `isPrefixOf` hmPath m = "(builder)"
-  | "src/utils" `isPrefixOf` hmPath m = "(src/utils)"
+  | "src/" `isPrefixOf` hmPath m = "(src/utils)"
   | otherwise = "(terminal)"
 
 
