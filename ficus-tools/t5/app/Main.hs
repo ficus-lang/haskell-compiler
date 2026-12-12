@@ -15,12 +15,14 @@ import System.Process (readProcess)
 
 import T5.Fic (Issue(..), Kind(..), Ref(..))
 import T5.Front
+import T5.InIO
 import T5.Module
 import T5.Names
 import T5.Project
 import T5.Settle
+import T5.Shows
 import T5.Survey
-import T5.Translate (Cx(..), Emitted(..), derivedDecls, genericParams, translateDecls, traverseKey)
+import T5.Translate (Cx(..), Emitted(..), conName, derivedDecls, refIn, typeName, genericParams, translateDecls, traverseKey)
 import T5.Generic
 import T5.Types
 
@@ -42,6 +44,7 @@ usage = unlines
   , "                                              write the Ficus modules and t5-report.txt; exit code 2 when UNMAPPED"
   , "                                              MODULE `all`: every module that is not a kernel module"
   , "t5 preview --hie DIR --out DIR [--names FILE]  run the rules over every module and count what is not mapped"
+  , "t5 kernel-io --out FILE [--names FILE]        the module Kernel.IO with the types of t5-io.tsv and no bodies"
   , "run from the root of the compiler; build the HIE files first (see ficus-tools/t5/README.md)"
   ]
 
@@ -53,12 +56,16 @@ main = do
   case (args, opt "--hie", opt "--out") of
     ("survey" : _, Just hiedir, Just out) -> withProject hiedir (runSurvey out)
     ("translate" : rest, Just hiedir, Just out) -> do
-      table <- loadTable (fromMaybe defaultTable (opt "--names"))
+      table <- loadNames (fromMaybe defaultTable (opt "--names"))
       lib <- maybe (pure Set.empty) libModules (opt "--lib")
       withProject hiedir (settled $ runTranslate table out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
     ("preview" : _, Just hiedir, Just out) -> do
-      table <- loadTable (fromMaybe defaultTable (opt "--names"))
+      table <- loadNames (fromMaybe defaultTable (opt "--names"))
       withProject hiedir (settled $ runPreview table out)
+    ("kernel-io" : _, _, Just out) -> do
+      text <- kernelModule (ioTable (fromMaybe defaultTable (opt "--names")))
+      createDirectoryIfMissing True (takeDirectory out)
+      writeFile out text
     _ -> putStr usage >> exitFailure
 
 
@@ -92,11 +99,12 @@ libModules dir = Set.fromList <$> go dir
     slash c = if c == '/' then '.' else c
 
 
--- | Modules written by hand in Ficus (decision 5): the preview does not count them.
+-- | Modules written by hand in Ficus (decision 5), and the store of the type checker that the translation does not use
+-- (T5-A4: Type.Store.Persistent): the preview does not count them.
 isKernel :: String -> Bool
 isKernel m = m `elem`
   [ "AST.Prim.Name", "Data.Utf8", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
-  , "File", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
+  , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
 
 
 -- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the
@@ -125,9 +133,18 @@ mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
 
 -- | All modules, with the list functions of the project's monads (R11) that something uses.
 translated :: (HMod -> Cx) -> [HMod] -> [(HMod, (Cx, [Emitted]))]
-translated cxOf mods = [ (m, (cx, derivedDecls cx used es)) | (m, cx, es) <- plain ]
+translated cxOf mods = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
   where
-    plain = [ (m, cx, translateDecls cx) | m <- mods, let cx = cxOf m ]
+    -- R16: after the type that they show
+    withShow cx m e = e : [ Emitted top [] (emPos e) True | t <- Map.findWithDefault [] (hmName m) showing, typeName cx (hmName m, t) `elem` definedTypes (emTop e), Just top <- [Map.lookup (hmName m, t) shows'] ]
+    showing = Map.fromListWith (++) [ (h, [t]) | (h, t) <- Map.keys shows' ]
+    shows' = case plain of
+      [] -> Map.empty
+      (_, cx, _) : _ -> showFunctions (cxProj cx) (named conName) (named typeName) (\from h -> refIn (contextOf from) h) used
+    named f q = f (contextOf (fst q)) q
+    contextOf h = fromMaybe (error ("no module " ++ h)) (Map.lookup h contextsOf)
+    contextsOf = Map.fromList [ (hmName m, cx) | (m, cx, _) <- plain ]
+    plain = [ (m, cx, [ e { emTop = programMain (hmName m) (emTop e) } | e <- translateDecls cx ]) | m <- mods, let cx = cxOf m ]
     used = Set.fromList [ (home, refName r) | (m, cx, es) <- plain, let back = Map.fromList [ (f, h) | (h, f) <- Map.toList (cxModules cx) ], e <- es, r <- Set.toList (refsOf (emTop e))
                         , home <- if refHome r == "" then [hmName m] else maybe [] pure (Map.lookup (refHome r) back) ]
 

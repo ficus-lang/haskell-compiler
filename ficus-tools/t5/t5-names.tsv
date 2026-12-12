@@ -1,7 +1,7 @@
 # T5 name table: Haskell name -> Ficus name. Data, reviewed by hand; a library name without a row is UNMAPPED.
 # kind	module (where GHC defines it)	name	condition	ficus	shape
 #
-# condition: `-`, or a comma separated list of `argN:T` / `res:T`: the type constructor at that place of the
+# condition: `-`, or a comma separated list of `argN:T` / `res:T` / `exc:T` (the exception type): the type constructor at that place of the
 #   instantiated type. `List` never means a list of Char: that is `String`, which is not a list in Ficus.
 # shape: `-`; `flip1`: the first argument is a function whose two arguments are exchanged; `swap`: the first two
 #   arguments are exchanged; `same`: the argument itself; `bin:OP`: the operator; `cmp:OP`: the operator, as 1 or 0;
@@ -246,6 +246,28 @@ value	Data.IntMap.Internal	foldr	-	T5.Map.foldr	-
 value	Data.IntMap.Internal	foldrWithKey	-	T5.Map.foldrWithKey	-
 value	Data.IntMap.Internal	union	-	T5.Map.union	-
 value	Data.IntMap.Internal	unionWith	-	T5.Map.unionWith	-
+value	Data.IntMap.Strict.Internal	empty	-	T5.Map.empty	-
+value	Data.IntMap.Strict.Internal	singleton	-	T5.Map.singleton	-
+value	Data.IntMap.Strict.Internal	insert	-	T5.Map.insert	-
+value	Data.IntMap.Strict.Internal	insertWith	-	T5.Map.insertWith	-
+value	Data.IntMap.Strict.Internal	delete	-	T5.Map.delete	-
+value	Data.IntMap.Strict.Internal	lookup	-	T5.Map.lookup	-
+value	Data.IntMap.Strict.Internal	member	-	T5.Map.member	-
+value	Data.IntMap.Strict.Internal	notMember	-	T5.Map.notMember	-
+value	Data.IntMap.Strict.Internal	findWithDefault	-	T5.Map.findWithDefault	-
+value	Data.IntMap.Strict.Internal	null	-	T5.Map.null	-
+value	Data.IntMap.Strict.Internal	size	-	T5.Map.size	-
+value	Data.IntMap.Strict.Internal	keys	-	T5.Map.keys	-
+value	Data.IntMap.Strict.Internal	elems	-	T5.Map.elems	-
+value	Data.IntMap.Strict.Internal	toList	-	T5.Map.toList	-
+value	Data.IntMap.Strict.Internal	fromList	-	T5.Map.fromList	-
+value	Data.IntMap.Strict.Internal	fromListWith	-	T5.Map.fromListWith	-
+value	Data.IntMap.Strict.Internal	map	-	T5.Map.map	-
+value	Data.IntMap.Strict.Internal	filter	-	T5.Map.filter	-
+value	Data.IntMap.Strict.Internal	foldr	-	T5.Map.foldr	-
+value	Data.IntMap.Strict.Internal	foldrWithKey	-	T5.Map.foldrWithKey	-
+value	Data.IntMap.Strict.Internal	union	-	T5.Map.union	-
+value	Data.IntMap.Strict.Internal	unionWith	-	T5.Map.unionWith	-
 value	Data.Set.Internal	empty	-	T5.Set.empty	-
 value	Data.Set.Internal	singleton	-	T5.Set.singleton	-
 value	Data.Set.Internal	insert	-	T5.Set.insert	-
@@ -735,3 +757,74 @@ value	Data.ByteString.Builder	word64LE	-	Kernel.Builder.word64LE	-
 value	Data.ByteString.Builder	word8	-	Kernel.Builder.word8	-
 value	Data.ByteString.Builder.ASCII	intDec	-	Kernel.Builder.intDec	-
 value	Data.ByteString.Builder.ASCII	word64Dec	-	Kernel.Builder.word64Dec	-
+#
+# --- IO (R23): what needs no kernel is in T5.IO; the actions are in t5-io.tsv. `exc:T`: the type of the exception.
+type	GHC.Types	IO	-	T5.IO.IO	-
+type	GHC.Internal.IO.Exception	IOException	-	T5.IO.IOException	-
+type	GHC.Internal.IO.Exception	IOError	-	T5.IO.IOException	-
+type	GHC.Internal.Exception.Type	SomeException	-	T5.IO.Error	-
+type	GHC.Internal.IO.Exception	ExitCode	-	T5.IO.ExitCode	-
+con	GHC.Internal.IO.Exception	ExitSuccess	-	T5.IO.ExitSuccess	-
+con	GHC.Internal.IO.Exception	ExitFailure	-	T5.IO.ExitFailure	-
+value	GHC.Internal.Control.Monad	forever	res:IO	T5.IO.forever	-
+value	GHC.Internal.Control.Monad.Fail	fail	res:IO	T5.IO.fail	-
+value	GHC.Internal.IO	evaluate	-	T5.IO.ok	-
+value	GHC.Internal.IO	catch	exc:IOException	T5.IO.catchIO	-
+value	GHC.Internal.IO	catch	exc:SomeException	T5.IO.catchAny	-
+value	GHC.Internal.Control.Exception.Base	handle	exc:IOException	T5.IO.catchIO	swap
+value	GHC.Internal.Control.Exception.Base	handle	exc:SomeException	T5.IO.catchAny	swap
+value	GHC.Internal.Control.Exception.Base	try	exc:IOException	T5.IO.tryIO	-
+value	GHC.Internal.Control.Exception.Base	try	exc:SomeException	T5.IO.tryAny	-
+value	GHC.Internal.Control.Exception.Base	finally	-	T5.IO.finally	-
+value	GHC.Internal.Control.Exception.Base	onException	-	T5.IO.onException	-
+value	GHC.Internal.Control.Exception.Base	bracket	-	T5.IO.bracket	-
+value	GHC.Internal.Control.Exception.Base	bracket_	-	T5.IO.bracket_	-
+value	GHC.Internal.Control.Exception.Base	bracketOnError	-	T5.IO.bracketOnError	-
+value	GHC.Internal.IO	throwIO	exc:IOException	T5.IO.throwIO	-
+value	GHC.Internal.IO	throwIO	exc:SomeException	T5.IO.throw	-
+value	GHC.Internal.IO	throwIO	exc:ExitCode	T5.IO.exitWith	-
+value	GHC.Internal.IO.Exception	ioError	-	T5.IO.throwIO	-
+value	GHC.Internal.IO.Exception	userError	-	T5.IO.userError	-
+value	GHC.Internal.Exception.Type	fromException	exc:IOException	T5.IO.toIOException	-
+value	GHC.Internal.System.IO.Error	isDoesNotExistError	-	T5.IO.isDoesNotExistError	-
+value	GHC.Internal.System.IO.Error	isPermissionError	-	T5.IO.isPermissionError	-
+value	GHC.Internal.System.IO.Error	ioeGetFileName	-	T5.IO.ioeGetFileName	-
+value	GHC.Internal.System.Exit	exitWith	-	T5.IO.exitWith	-
+value	GHC.Internal.System.Exit	exitFailure	-	T5.IO.exitFailure	-
+value	GHC.Internal.System.Exit	exitSuccess	-	T5.IO.exitSuccess	-
+value	GHC.Internal.Err	error	-	T5.Crash.error	-
+value	GHC.Internal.IO.Encoding	utf8	-	T5.IO.utf8	-
+value	GHC.Internal.IO.Encoding	setLocaleEncoding	-	T5.IO.setLocaleEncoding	-
+value	GHC.Internal.IO.Handle	hSetEncoding	-	T5.IO.hSetEncoding	-
+value	System.FilePath.Posix	</>	-	T5.FilePath.combine	-
+value	System.FilePath.Posix	<.>	-	T5.FilePath.addExtension	-
+value	System.FilePath.Posix	splitExtension	-	T5.FilePath.splitExtension	-
+value	System.FilePath.Posix	takeExtension	-	T5.FilePath.takeExtension	-
+value	System.FilePath.Posix	dropExtension	-	T5.FilePath.dropExtension	-
+value	System.FilePath.Posix	replaceExtension	-	T5.FilePath.replaceExtension	-
+value	System.FilePath.Posix	takeExtensions	-	T5.FilePath.takeExtensions	-
+value	System.FilePath.Posix	isExtensionOf	-	T5.FilePath.isExtensionOf	-
+value	System.FilePath.Posix	splitFileName	-	T5.FilePath.splitFileName	-
+value	System.FilePath.Posix	takeFileName	-	T5.FilePath.takeFileName	-
+value	System.FilePath.Posix	dropFileName	-	T5.FilePath.dropFileName	-
+value	System.FilePath.Posix	replaceFileName	-	T5.FilePath.replaceFileName	-
+value	System.FilePath.Posix	takeBaseName	-	T5.FilePath.takeBaseName	-
+value	System.FilePath.Posix	takeDirectory	-	T5.FilePath.takeDirectory	-
+value	System.FilePath.Posix	splitPath	-	T5.FilePath.splitPath	-
+value	System.FilePath.Posix	splitDirectories	-	T5.FilePath.splitDirectories	-
+value	System.FilePath.Posix	joinPath	-	T5.FilePath.joinPath	-
+value	System.FilePath.Posix	hasTrailingPathSeparator	-	T5.FilePath.hasTrailingPathSeparator	-
+value	System.FilePath.Posix	addTrailingPathSeparator	-	T5.FilePath.addTrailingPathSeparator	-
+value	System.FilePath.Posix	dropTrailingPathSeparator	-	T5.FilePath.dropTrailingPathSeparator	-
+value	System.FilePath.Posix	isRelative	-	T5.FilePath.isRelative	-
+value	System.FilePath.Posix	isAbsolute	-	T5.FilePath.isAbsolute	-
+value	System.FilePath.Posix	makeRelative	-	T5.FilePath.makeRelative	-
+value	System.FilePath.Posix	normalise	-	T5.FilePath.normalise	-
+value	System.FilePath.Posix	equalFilePath	-	T5.FilePath.equalFilePath	-
+value	System.FilePath.Posix	pathSeparator	-	T5.FilePath.pathSeparator	-
+#
+# --- Data.Vector: the overlay's Vector (the solver's table of ranks); forM_ and imapM_ are in the translator
+type	Data.Vector	Vector	-	Vector.Vector	-
+value	Data.Vector	generate	-	Vector.initialize	-
+value	Data.Vector	unsafeInit	-	T5.Vector.init	-
+value	Data.Vector	unsafeLast	-	T5.Vector.last	-

@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 -- | R1: the spelling of names, and the name table (t5-names.tsv).
 module T5.Names
-  ( Table, Row(..), Cond(..), loadTable, rowsFor, moduleFor, mangle, fieldName, topName, ruleOf, splitQual
+  ( Table, Row(..), Cond(..), Place(..), loadTable, rowsFor, moduleFor, mangle, fieldName, topName, ruleOf, splitQual
   , defaultModules, overlayModules, exposedByDefault, defaultExposed, importAlias
   ) where
 
@@ -15,8 +15,12 @@ import T5.Front
 import T5.Project
 
 
-data Cond = Cond { coArg :: Maybe Int, coType :: String }   -- ^ Nothing: the result
+data Cond = Cond { coPlace :: Place, coType :: String }
   deriving (Show)
+
+-- | Where the type is that a condition asks for.
+data Place = Argument Int | Result | Exception
+  deriving (Eq, Show)
 
 data Row = Row { rowConds :: [Cond], rowFicus :: (String, String), rowShape :: String }
   deriving (Show)
@@ -39,8 +43,9 @@ loadTable path = do
     conds "-" = []
     conds s = map cond (splitOn ',' s)
     cond s = case break (== ':') s of
-      ("res", _ : t) -> Cond Nothing t
-      ('a' : 'r' : 'g' : d, _ : t) -> Cond (Just (read d)) t
+      ("res", _ : t) -> Cond Result t
+      ('a' : 'r' : 'g' : d, _ : t) -> Cond (Argument (read d)) t
+      ("exc", _ : t) -> Cond Exception t
       _ -> error (path ++ ": bad condition " ++ s)
 
 
@@ -120,15 +125,15 @@ topName p m n
                 | otherwise = f
 
 
--- | The rule that a library name without a row belongs to, and whether that rule is still to come (R23: everything in IO,
--- with the types of foreign functions) or is there and says nothing about this name.
-ruleOf :: NameRef -> Maybe (Bool, String)
+-- | The rule that a library name without a row belongs to: it says nothing about this name. (R23: everything in IO, with the
+-- types of foreign functions.)
+ruleOf :: NameRef -> Maybe String
 ruleOf n = case nrMod n of
   Nothing -> Nothing
   Just m
-    | "Data.ByteString" `isPrefixOf` m && nrOcc n `elem` ["readFile", "writeFile", "hPut", "hPutBuilder"] -> later "R23"
+    | "Data.ByteString" `isPrefixOf` m && nrOcc n `elem` ["readFile", "writeFile", "hPut", "hPutBuilder"] -> now "R23"
     | has ["GHC.Internal.IORef", "GHC.Internal.Data.IORef", "GHC.Internal.MVar", "GHC.Internal.ST", "GHC.Internal.IO.Unsafe"] m -> Nothing
-    | has ["GHC.Internal.IO", "GHC.Internal.System", "System.", "GHC.Internal.Foreign.C.Types", "Data.Time"] m || nrOcc n `elem` ["IO", "error", "putStrLn", "putStr"] -> later "R23"
+    | has ["GHC.Internal.IO", "GHC.Internal.Control.Exception", "GHC.Internal.Exception", "GHC.Internal.System", "System.", "GHC.Internal.Foreign.C.Types", "Data.Time"] m || nrOcc n `elem` ["IO", "error", "putStrLn", "putStr"] -> now "R23"
     | nrOcc n `elem` ["show", "shows", "showString", "showsPrec"] -> now "R16"
     | has ["Data.Map", "Data.Set", "Data.IntMap", "Data.IntSet"] m -> now "R12"
     | nrOcc n `elem` ["fmap", "<$>", "<$", "$>", "<&>", "<*>", "pure", "return", "*>", "<*", "liftA2", "liftA3", "liftM2", "liftM", "liftA"] -> now "R10"
@@ -141,8 +146,7 @@ ruleOf n = case nrMod n of
     | otherwise -> Nothing
   where
     has ps m = any (`isPrefixOf` m) ps
-    now r = Just (False, r)
-    later r = Just (True, r)
+    now = Just
 
 
 defaultModules :: Set.Set String
@@ -151,7 +155,7 @@ defaultModules = Set.fromList ["Basics", "List", "Maybe", "Result", "String", "C
 
 -- | Modules that come with the compiler and are found without a file.
 overlayModules :: Set.Set String
-overlayModules = Set.fromList ("Bitwise64" : [ t ++ w | t <- ["Word", "Int"], w <- ["8", "16", "32", "64"] ])
+overlayModules = Set.fromList ("Bitwise64" : "Vector" : [ t ++ w | t <- ["Word", "Int"], w <- ["8", "16", "32", "64"] ])
 
 
 -- | What the default imports expose without a qualifier.

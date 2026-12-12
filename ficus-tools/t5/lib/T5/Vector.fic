@@ -1,0 +1,20 @@
+module T5.Vector exposing (init, last)
+
+-- What Data.Vector has and Vector has not.
+
+import Vector exposing (Vector)
+
+
+init : Vector a -> Vector a
+init vector =
+    Vector.slice 0 (Vector.length vector - 1) vector
+
+
+last : Vector a -> a
+last vector =
+    case Vector.get (Vector.length vector - 1) vector of
+        Just value ->
+            value
+
+        Nothing ->
+            Debug.todo "T5.Vector.last: empty"

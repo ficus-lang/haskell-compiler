@@ -1,4 +1,4 @@
-module T5.Show exposing (int, float, integer, char, string, bool, order, unit, maybe, either, list, pair, triple, tuple, dict, set, charSet)
+module T5.Show exposing (int, float, integer, char, string, bool, order, unit, maybe, either, list, pair, triple, tuple, dict, set, charSet, constructor, record)
 
 -- Haskell's `show` (R16) for the types of the library. Every function but those of brackets takes `nested`: is the value an argument of a
 -- constructor? Then a negative number and a constructor with arguments get parentheses.
@@ -232,6 +232,13 @@ constructor nested name argument =
 
     else
         name ++ " " ++ argument
+
+
+{-| `Name {field = 1, other = "a"}`
+-}
+record : Bool -> String -> List ( String, String ) -> String
+record nested name fields =
+    constructor nested name ("{" ++ String.join ", " (List.map (\( field, value ) -> field ++ " = " ++ value) fields) ++ "}")
 
 
 {-| The functions for parts get `nested` already: `maybe (int True) nested value`.

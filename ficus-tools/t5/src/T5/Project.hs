@@ -48,6 +48,7 @@ data Project = Project
   { prModules :: Set.Set String
   , prTypes :: Map.Map QName TypeInfo
   , prFieldTys :: Map.Map QName ([String], [Ty])      -- ^ the variables of a data type, and the types of all its fields
+  , prShows :: Map.Map QName [(ConInfo, [Ty])]        -- ^ R16: the types without variables that derive Show: constructors, types of their parts
   , prCons :: Map.Map QName ConInfo
   , prFields :: Map.Map QName [QName]      -- ^ field -> the types that declare it
   , prFixity :: Map.Map QName Fixity
@@ -98,6 +99,9 @@ buildProject mods = Project
   , prTypes = types
   , prFieldTys = Map.fromList
       [ (q, ([ tv v | L _ v <- hsQTvExplicit vs ], [ hsTy m (unLoc t) | L _ ConDeclH98 { con_args = as } <- toList (dd_cons d), t <- conArgs as ])) | (q, (m, vs, d)) <- raw ]
+  , prShows = Map.fromList
+      [ (q, zip (concatMap (conInfo q . unLoc) cons) [ map (hsTy m . unLoc) (conArgs as) | L _ ConDeclH98 { con_args = as } <- cons ])
+      | (q, (m, vs, d)) <- raw, null (hsQTvExplicit vs), "Show" `elem` [ occ n | HsTyVar _ _ n <- map unLoc (derivedClasses d) ], let cons = toList (dd_cons d) ]
   , prCons = Map.fromList [ ((m, ciName c), c) | ((m, _), t) <- Map.toList types, c <- tiCons t ]
   , prFields = Map.fromListWith (++)
       [ ((m, f), [(m, t)]) | ((m, t), ti) <- Map.toList types, c <- take 1 (tiCons ti) ++ drop 1 (tiCons ti), f <- maybe [] id (ciFields c) ]

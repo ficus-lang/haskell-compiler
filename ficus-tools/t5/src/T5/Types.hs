@@ -26,6 +26,7 @@ expand p t = case t of
     -- synonyms of the libraries
     | nrOcc c `elem` ["Size", "Vertex", "Key"], Just m <- nrMod c, any (\q -> take (length q) m == q) ["Data.Map", "Data.Set", "Data.IntMap", "Data.IntSet", "Data.Graph"] -> TyCon (NameRef (Just "GHC.Types") "Int" 0) []
     | nrOcc c `elem` ["String", "FilePath"], fmap (take 4) (nrMod c) == Just "GHC." -> TyCon (NameRef (Just "GHC.Types") "List" 0) [charTy]
+    | nrOcc c == "IOError", fmap (take 4) (nrMod c) == Just "GHC." -> TyCon c { nrOcc = "IOException" } []
   _ -> t
   where
     charTy = TyCon (NameRef (Just "GHC.Types") "Char" 0) []

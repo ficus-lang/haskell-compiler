@@ -35,11 +35,11 @@ monadOf p t = case expand p t of
         "[]" -> MLib "List"
         "State" -> MLib "State"
         "StateT" | _ : inner : _ <- as -> case expand p inner of
-          TyCon i is | nrOcc i == "Identity" -> MLib "State"
+          TyCon i _ | nrOcc i == "Identity" -> MLib "State"
                      | nrOcc i == "Either" -> MLib "StateResult"
-                     | otherwise -> MNone (if nrOcc i == "IO" then Pending else Unmapped) (if nrOcc i == "IO" then "R23" else "R22") ("StateT over " ++ nrOcc i ++ concatMap ((' ' :) . showTy) (take 0 is))
+                     | otherwise -> MNone Unmapped "R22" ("StateT over " ++ nrOcc i)
           _ -> MNone Unmapped "R18" "StateT over a monad variable"
-        "IO" -> MNone Pending "R23" "IO"
+        "IO" -> MLib "IO"
         "ST" -> MNone Unmapped "R24" "ST"
         "Q" -> MNone Unmapped "R13" "Q (Template Haskell)"
         -- a functor only
@@ -49,9 +49,10 @@ monadOf p t = case expand p t of
   _ -> MNone Unmapped "R10" "unknown monad"
 
 
--- | The library monads in which a failed step has a value: an argument must not be evaluated before the steps in front of it.
+-- | The library monads in which a failed step has a value, and IO, where a step may fail or exit: an argument must not be
+-- evaluated before the steps in front of it.
 libUnitMonads :: [String]
-libUnitMonads = ["Maybe", "Either", "List"]
+libUnitMonads = ["Maybe", "Either", "List", "IO"]
 
 
 -- | `m a` -> `a`
@@ -181,7 +182,7 @@ tyKey = \case
   t -> showTy t
 
 
-data Container = CList | CString | CMaybe | CMap | CSet | CPair | CProj QName | COther String
+data Container = CList | CString | CMaybe | CMap | CSet | CVector | CPair | CProj QName | COther String
   deriving (Eq)
 
 
@@ -258,6 +259,7 @@ containerOf p t
   | otherwise = case expand p t of
       TyCon c _ | nrOcc c == "Maybe" -> CMaybe
                 | containers c, Nothing <- (`Map.lookup` prTypes p) =<< qname c -> if nrOcc c `elem` ["Map", "IntMap"] then CMap else CSet
+                | nrOcc c == "Vector", nrMod c == Just "Data.Vector" -> CVector
                 | nrOcc c `elem` ["Tuple2", "(,)"] -> CPair
                 | Just q <- qname c, Just cs <- Map.lookup q (prInstances p), Map.member "Foldable" cs || Map.member "Traversable" cs -> CProj q
                 | otherwise -> COther (nrOcc c)

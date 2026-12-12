@@ -124,8 +124,8 @@ width = read . dropWhile (`notElem` ['0' .. '9'])
 
 
 -- | R16: the function that `show` is at a type; with True as it is shown as the argument of a constructor.
-showAt :: Project -> Bool -> Ty -> Maybe Exp
-showAt p = go 1
+showAt :: Project -> (QName -> Maybe Exp) -> Bool -> Ty -> Maybe Exp
+showAt p ofProject = go 1
   where
     -- `path` tells the variables of the lambdas apart
     go :: Int -> Bool -> Ty -> Maybe Exp
@@ -161,6 +161,7 @@ showAt p = go 1
                 _ -> let ls = [ Loc (negate (8000000000000 + path * 16 + i)) "part" | i <- [1 .. length fs] ]
                      in Lam [tupP (map PVar ls)] (App (shows' "tuple") [Lst [ App f [Local l] | (f, l) <- zip fs ls ]])
             _ -> Nothing
+          TyCon c [] | Just q <- qname c -> (\f -> App f [flag]) <$> ofProject q
           _ -> Nothing
       where
         sub i = go (path * 17 + i)
