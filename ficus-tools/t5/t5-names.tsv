@@ -670,7 +670,7 @@ value	GHC.Prim	byteSwap64#	-	T5.Prim.byteSwap64	-
 value	GHC.Prim	chr#	-	Char.fromCode	-
 value	GHC.Prim	ord#	-	Char.toCode	-
 #
-# --- Doc: the kernel Kernel.Doc, not written yet
+# --- Doc: the kernels Kernel.Doc and Kernel.Ansi
 type	Text.PrettyPrint.ANSI.Leijen.Internal	Doc	-	Kernel.Doc.Doc	-
 literal	Text.PrettyPrint.ANSI.Leijen.Internal	Doc	-	Kernel.Doc.text	-
 monoid	Text.PrettyPrint.ANSI.Leijen.Internal	Doc	-	Kernel.Doc.append	-
@@ -698,6 +698,56 @@ value	Text.PrettyPrint.ANSI.Leijen.Internal	text	-	Kernel.Doc.text	-
 value	Text.PrettyPrint.ANSI.Leijen.Internal	underline	-	Kernel.Doc.underline	-
 value	Text.PrettyPrint.ANSI.Leijen.Internal	vcat	-	Kernel.Doc.vcat	-
 value	Text.PrettyPrint.ANSI.Leijen.Internal	yellow	-	Kernel.Doc.yellow	-
+type	Text.PrettyPrint.ANSI.Leijen.Internal	SimpleDoc	-	Kernel.Doc.SimpleDoc	-
+value	Text.PrettyPrint.ANSI.Leijen.Internal	displayIO	-	Kernel.Doc.displayIO	-
+value	Text.PrettyPrint.ANSI.Leijen.Internal	displayS	-	Kernel.Doc.displayS	-
+value	Text.PrettyPrint.ANSI.Leijen.Internal	magenta	-	Kernel.Doc.magenta	-
+value	Text.PrettyPrint.ANSI.Leijen.Internal	renderPretty	-	Kernel.Doc.renderPretty	-
+con	Text.PrettyPrint.ANSI.Leijen.Internal	SFail	-	Kernel.Doc.SFail	-
+con	Text.PrettyPrint.ANSI.Leijen.Internal	SEmpty	-	Kernel.Doc.SEmpty	-
+con	Text.PrettyPrint.ANSI.Leijen.Internal	SChar	-	Kernel.Doc.SChar	-
+con	Text.PrettyPrint.ANSI.Leijen.Internal	SText	-	Kernel.Doc.SText	-
+con	Text.PrettyPrint.ANSI.Leijen.Internal	SLine	-	Kernel.Doc.SLine	-
+con	Text.PrettyPrint.ANSI.Leijen.Internal	SSGR	-	Kernel.Doc.SSGR	-
+type	System.Console.ANSI.Types	SGR	-	Kernel.Ansi.SGR	-
+type	System.Console.ANSI.Types	ConsoleLayer	-	Kernel.Ansi.ConsoleLayer	-
+type	System.Console.ANSI.Types	ColorIntensity	-	Kernel.Ansi.ColorIntensity	-
+type	System.Console.ANSI.Types	Color	-	Kernel.Ansi.Color	-
+type	System.Console.ANSI.Types	ConsoleIntensity	-	Kernel.Ansi.ConsoleIntensity	-
+type	System.Console.ANSI.Types	Underlining	-	Kernel.Ansi.Underlining	-
+type	System.Console.ANSI.Types	BlinkSpeed	-	Kernel.Ansi.BlinkSpeed	-
+con	System.Console.ANSI.Types	Reset	-	Kernel.Ansi.Reset	-
+con	System.Console.ANSI.Types	SetConsoleIntensity	-	Kernel.Ansi.SetConsoleIntensity	-
+con	System.Console.ANSI.Types	SetItalicized	-	Kernel.Ansi.SetItalicized	-
+con	System.Console.ANSI.Types	SetUnderlining	-	Kernel.Ansi.SetUnderlining	-
+con	System.Console.ANSI.Types	SetBlinkSpeed	-	Kernel.Ansi.SetBlinkSpeed	-
+con	System.Console.ANSI.Types	SetVisible	-	Kernel.Ansi.SetVisible	-
+con	System.Console.ANSI.Types	SetSwapForegroundBackground	-	Kernel.Ansi.SetSwapForegroundBackground	-
+con	System.Console.ANSI.Types	SetColor	-	Kernel.Ansi.SetColor	-
+con	System.Console.ANSI.Types	SetRGBColor	-	Kernel.Ansi.SetRGBColor	-
+con	System.Console.ANSI.Types	SetPaletteColor	-	Kernel.Ansi.SetPaletteColor	-
+con	System.Console.ANSI.Types	SetDefaultColor	-	Kernel.Ansi.SetDefaultColor	-
+con	System.Console.ANSI.Types	Foreground	-	Kernel.Ansi.Foreground	-
+con	System.Console.ANSI.Types	Background	-	Kernel.Ansi.Background	-
+con	System.Console.ANSI.Types	Dull	-	Kernel.Ansi.Dull	-
+con	System.Console.ANSI.Types	Vivid	-	Kernel.Ansi.Vivid	-
+con	System.Console.ANSI.Types	Black	-	Kernel.Ansi.Black	-
+con	System.Console.ANSI.Types	Red	-	Kernel.Ansi.Red	-
+con	System.Console.ANSI.Types	Green	-	Kernel.Ansi.Green	-
+con	System.Console.ANSI.Types	Yellow	-	Kernel.Ansi.Yellow	-
+con	System.Console.ANSI.Types	Blue	-	Kernel.Ansi.Blue	-
+con	System.Console.ANSI.Types	Magenta	-	Kernel.Ansi.Magenta	-
+con	System.Console.ANSI.Types	Cyan	-	Kernel.Ansi.Cyan	-
+con	System.Console.ANSI.Types	White	-	Kernel.Ansi.White	-
+con	System.Console.ANSI.Types	BoldIntensity	-	Kernel.Ansi.BoldIntensity	-
+con	System.Console.ANSI.Types	FaintIntensity	-	Kernel.Ansi.FaintIntensity	-
+con	System.Console.ANSI.Types	NormalIntensity	-	Kernel.Ansi.NormalIntensity	-
+con	System.Console.ANSI.Types	SingleUnderline	-	Kernel.Ansi.SingleUnderline	-
+con	System.Console.ANSI.Types	DoubleUnderline	-	Kernel.Ansi.DoubleUnderline	-
+con	System.Console.ANSI.Types	NoUnderline	-	Kernel.Ansi.NoUnderline	-
+con	System.Console.ANSI.Types	SlowBlink	-	Kernel.Ansi.SlowBlink	-
+con	System.Console.ANSI.Types	RapidBlink	-	Kernel.Ansi.RapidBlink	-
+con	System.Console.ANSI.Types	NoBlink	-	Kernel.Ansi.NoBlink	-
 #
 # --- ByteString and Builder: Kernel.ByteString (strict and lazy are one type) and Kernel.Builder
 type	Data.ByteString.Internal.Type	ByteString	-	Kernel.ByteString.ByteString	-

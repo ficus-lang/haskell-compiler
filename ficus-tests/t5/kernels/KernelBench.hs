@@ -1,6 +1,6 @@
 module KernelBench where
 
--- One larger case per kernel and pilot, alone in a run of the program: kernels.py --bench gives the times at a size and at four
+-- One larger case per kernel and pilot, alone in a run of the program: pilots.py --bench gives the times at a size and at four
 -- times the size, in Haskell and in Ficus. No case may be quadratic where Haskell's is not.
 
 import qualified Data.ByteString as BS

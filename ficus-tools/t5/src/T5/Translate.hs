@@ -218,12 +218,20 @@ isBuiltin n = \case { Var (Ref m _ s) -> m `elem` ["Basics", "Maybe", "Result"] 
 
 siblings :: Cx -> Siblings
 siblings cx r
-  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO"] = Map.lookup (refName r) builtins
+  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO", "Kernel.Doc", "Kernel.Ansi"] = Map.lookup (refName r) builtins
   | otherwise = Map.lookup (refHome r, refName r) project
   where
     b m ns = [ (n, [ (Ref m Nothing k, a) | (k, a) <- ns ]) | (n, _) <- ns ]
     builtins = Map.fromList (b "Basics" [("True", 0), ("False", 0)] ++ b "Basics" [("LT", 0), ("EQ", 0), ("GT", 0)]
-      ++ b "Maybe" [("Just", 1), ("Nothing", 0)] ++ b "Result" [("Ok", 1), ("Err", 1)] ++ b "T5.IO" [("ExitSuccess", 0), ("ExitFailure", 1)])
+      ++ b "Maybe" [("Just", 1), ("Nothing", 0)] ++ b "Result" [("Ok", 1), ("Err", 1)] ++ b "T5.IO" [("ExitSuccess", 0), ("ExitFailure", 1)]
+      ++ b "Kernel.Doc" [("SFail", 0), ("SEmpty", 0), ("SChar", 2), ("SText", 3), ("SLine", 2), ("SSGR", 2)]
+      ++ concatMap (b "Kernel.Ansi")
+          [ [ ("Reset", 0), ("SetConsoleIntensity", 1), ("SetItalicized", 1), ("SetUnderlining", 1), ("SetBlinkSpeed", 1), ("SetVisible", 1)
+            , ("SetSwapForegroundBackground", 1), ("SetColor", 3), ("SetRGBColor", 2), ("SetPaletteColor", 2), ("SetDefaultColor", 1) ]
+          , [("Foreground", 0), ("Background", 0)], [("Dull", 0), ("Vivid", 0)]
+          , [ (k, 0) | k <- ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"] ]
+          , [("BoldIntensity", 0), ("FaintIntensity", 0), ("NormalIntensity", 0)], [("SingleUnderline", 0), ("DoubleUnderline", 0), ("NoUnderline", 0)]
+          , [("SlowBlink", 0), ("RapidBlink", 0), ("NoBlink", 0)] ])
     project = Map.fromList
       [ ((homeOf cx m, conName cx (m, ciName c)), [ (Ref (homeOf cx m) Nothing (conName cx (m, ciName k)), ficusArity k) | k <- tiCons t ])
       | ((m, _), t) <- Map.toList (prTypes (cxProj cx)), Map.member m (cxModules cx), c <- tiCons t ]
@@ -453,6 +461,8 @@ expr cx env top@(L l e) = case e of
             let con = conRefOf (fst t, ciName c)
             pure (Case r [(PCon con [PVar x], App (Var con) [Upd (Local x) vs])])
           _ -> un "R3" "update of a record with several constructors"
+      -- a record of a library that a kernel module has as a record (CreateProcess): its fields are in the table
+      _ | Just vs <- forM fs (\(f, v) -> case resolve cx f of { RLib l -> (\row -> (snd (rowFicus row), v)) <$> tableRow cx "field" l Nothing; _ -> Nothing }) -> updateOf r vs
       _ -> un "R3" "update of an unknown record"
     updateOf r vs = case r of
       Local _ -> pure (Upd r vs)
@@ -1638,6 +1648,8 @@ overLiteral cx e v = case v of
     Just t | numType (cxProj cx) t == Just NInteger -> pure (bigLiteral (il_value i))
            | isJust (numType (cxProj cx) t) -> pure (number (sizedModule (cxProj cx) t) (il_value i))
            | TyVar _ <- t -> pure (Num (show (il_value i)))       -- `Num i`: Ficus has `number` (R18)
+           -- a whole number that the 32 bits hold exactly is the same Float of 64 bits (the ribbon width of renderPretty)
+           | shortTy (cxProj cx) t == "Float", abs (il_value i) <= 16777216 -> pure (Num (show (il_value i)))
            | otherwise -> hole Unmapped "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
     Nothing -> hole Unmapped "R14" "literal of unknown type" (exprAt e)
   HsFractional f | Just t <- ty, shortTy (cxProj cx) t /= "Double" -> hole Unmapped "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)

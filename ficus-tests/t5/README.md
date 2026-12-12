@@ -26,12 +26,15 @@ the work directory only, with a note. A function that was tested and is not any 
 **Crashes:** Haskell prints `CRASH` for an exception; the Ficus program dies, its case becomes `CRASH` and it is restarted at
 the next case. Only the category is compared. No module of the list crashes in Haskell, so that side is untried.
 
-**Not here:** step 5 (IO functions) and step 7 (the whole compiler), `Float`, `Map`, `Set`, tuples of four or more, and depth
+**Programs:** without a list of modules the step also runs the whole programs of `ficus-tools/t5/check` beside Haskell, with the
+hand-written kernels: `check/io` (`IO`), `check/file` (files, processes, the lock, and `File`) and `check/doc` (`Kernel.Doc`).
+
+**Not here:** step 5 (IO functions, function by function) and step 7 (the whole compiler), `Float`, `Map`, `Set`, tuples of four or more, and depth
 10^5.
 
 Differences from the design: the generator is Python beside the translator, not a `t5 harness` mode, and `state.json` stands
 for the hash. The tested modules are copied with their export lists removed, so that cases can use every constructor.
 
-**Kernels and pilots** (`kernels.py`, run by `run.py` when no module is named): the cases in `kernels/*.hs` are written once, in Haskell, in the
+**Kernels and pilots** (`pilots.py`, run by `run.py` when no module is named): the cases in `kernels/*.hs` are written once, in Haskell, in the
 part of the language t5 translates. Both programs print the same lines; `want.txt` and `got.txt` are in `<work>/kernels`. A new case is one
-more line in one of these modules. `kernels.py --compiler FICUS --bench` also times larger cases (`KernelBench.hs`) at two sizes.
+more line in one of these modules. `pilots.py --compiler FICUS --bench` also times larger cases (`KernelBench.hs`) at two sizes.

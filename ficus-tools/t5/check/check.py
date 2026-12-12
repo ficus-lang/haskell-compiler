@@ -4,7 +4,8 @@
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
 4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
-   check/io, a whole program in IO (inio.py); check/store, the store of the type checker (store.py).
+   check/io, a whole program in IO (inio.py); check/file, the system and the module File (files.py); check/doc, Kernel.Doc (docs.py); check/store, the store of
+   the type checker (store.py): these with the hand-written kernels (kernels.py).
 With --all also, over every module of the compiler:
 5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels);
 6. all fully mapped declarations have the types their Haskell had: what they use and t5 cannot map yet is assumed,
@@ -16,15 +17,14 @@ TOOL = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(TOOL))
 sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach")); sys.path.insert(0, HERE)
 import mkhome
+import docs
+import files as system
 import inio
+import kernels
 import store
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
 FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty", "Paths", "ShowTypes", "Shows"]
-
-# types only: the kernels that are not written yet (Kernel.Doc, Kernel.IO, Builder.File); where kernel/ has the module, that one counts
-STUBS = os.path.join(HERE, "stubs")
-KERNEL = os.path.join(TOOL, "kernel")
 
 # the package module that T5.Integer uses, as a source file
 BIGINT = os.path.join(ROOT, "core-packages", "cmditch", "elm-bigint", "BigInt.fic")
@@ -38,11 +38,9 @@ def run(cmd, cwd, env=None):
 def project(work, name, sources):
     d = os.path.join(work, name)
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
-    for s in sources: shutil.copytree(s, os.path.join(d, "src"), dirs_exist_ok=True)
+    for s in sources: shutil.copytree(s, os.path.join(d, "src"), dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.c"))
     shutil.copy(BIGINT, os.path.join(d, "src"))
-    json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
-               "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
-               "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
+    json.dump(kernels.ELM, open(os.path.join(d, "elm.json"), "w"))
     return d
 
 
@@ -63,8 +61,7 @@ def main():
     t5 = a.t5 or run(["cabal", "list-bin", "exe:t5"], TOOL)[1].strip()
     compiler = os.path.abspath(a.compiler)
     shutil.rmtree(a.work, ignore_errors=True); os.makedirs(a.work)
-    home = os.path.join(a.work, "home"); mkhome.make(home)
-    env = dict(os.environ, ELM_HOME=home)
+    env = dict(os.environ, ELM_HOME=kernels.home(a.work))
     bad = 0
 
     def say(ok, text):
@@ -82,7 +79,7 @@ def main():
     # each module alone, next to the subset's other modules
     for m in PILOT:
         f = "Compiler/" + m.replace(".", "/") + ".fic"
-        d = project(a.work, "one-" + m, [STUBS, KERNEL, sub, lib])
+        d = project(a.work, "one-" + m, [kernels.KERNEL, sub, lib])
         shutil.copy(os.path.join(full, f), os.path.join(d, "src", f))
         rc, out = run([compiler, "make", "src/" + f, "--output=/dev/null"], d, env)
         marker = "T5_UNMAPPED" in out.upper()
@@ -142,20 +139,22 @@ def main():
             if x != y: print("  haskell %s\n  ficus   %s" % (x, y))
         if not got: print("  no output (a value that Haskell does not evaluate was evaluated?)")
     # R23: a whole program
-    program = (say, run, project, t5, compiler, env, HERE, ROOT, a.work, STUBS, lib, os.path.join(TOOL, "t5-names.tsv"))
+    program = (say, run, t5, compiler, env, a.work)
     inio.check(*program)
+    # T5-K2: the system, and File
+    system.check(*program)
+    docs.check(*program)
     # T5-A4: the store of the type checker
     store.check(*program)
     # 5. and 6. every module of the compiler
     if a.all:
         assumed = os.path.join(HERE, "assumed")
-        for name, kernels, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
+        for name, typed, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
             w = os.path.join(a.work, "all-" + name); wlib = os.path.join(w, "lib"); wout = os.path.join(w, "out")
             shutil.copytree(os.path.join(lib, "T5"), os.path.join(wlib, "T5"))
             names = os.path.join(TOOL, "t5-names.tsv"); more = []
-            if kernels:
-                for x in (STUBS, KERNEL): shutil.copytree(x, wlib, dirs_exist_ok=True)
-                inio.kernel(t5, names, os.path.join(wlib, "Kernel", "IO.fic"))
+            if typed:
+                shutil.copytree(kernels.KERNEL, wlib, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.c"))
             if assume:
                 shutil.copy(os.path.join(assumed, "T5Assumed.fic"), wlib)
                 more = ["--assume"]

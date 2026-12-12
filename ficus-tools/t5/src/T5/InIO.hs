@@ -70,6 +70,7 @@ kernelModule file = do
       arity t = length (splitArrows t) - 1
       value (n, t) =
         [ "", "", n ++ " : " ++ t, unwords (n : [ "x" ++ show i | i <- [1 .. arity t] ]) ++ " =", "    Debug.todo \"Kernel.IO." ++ n ++ "\"" ]
+      opaque (n, t@('{' : _)) = [ "", "", "type alias " ++ n ++ " =", "    " ++ t ]
       opaque (n, t) = [ "", "", "type " ++ n, "    = " ++ (if t == "-" then n else intercalate "\n    | " (alternatives t)) ]
   pure $ unlines $
     [ "module Kernel.IO exposing (..)", ""

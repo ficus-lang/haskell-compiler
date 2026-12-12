@@ -1,6 +1,6 @@
 module BenchSize where
 
--- T5_BENCH="case size" in the environment: one larger case alone, for kernels.py --bench. BenchSize.fic is written by hand.
+-- T5_BENCH="case size" in the environment: one larger case alone, for pilots.py --bench. BenchSize.fic is written by hand.
 
 import qualified System.Environment as Env
 import System.IO.Unsafe (unsafePerformIO)

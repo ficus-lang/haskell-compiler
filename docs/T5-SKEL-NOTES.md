@@ -355,7 +355,7 @@ Branch `feat/t5-k1` from `073142bd` with T5-A2 (`f3ac32bb`) merged. No change of
 
 ## Checks
 
-`ficus-tests/t5/kernels.py`, part of the gate step `t5`. The cases (`ficus-tests/t5/kernels/*.hs`) are written once, in Haskell; t5 translates them
+`ficus-tests/t5/pilots.py`, part of the gate step `t5`. The cases (`ficus-tests/t5/kernels/*.hs`) are written once, in Haskell; t5 translates them
 and all modules they use, and both programs must print the same lines. So the translation of each kernel call is tested as well.
 
 - 247 lines, all equal. Kernels: empty, ASCII, 2 to 4 byte characters, invalid UTF-8, texts of 42 KB; `Chomp` over every character.
@@ -363,7 +363,7 @@ and all modules they use, and both programs must print the same lines. So the tr
 - **P-uf:** 6,000 random sessions and one large type through `Type.Instantiate`, `Unify`, `Occurs`, `UnionFind` and the readout of `Type.Type`.
 - Nothing of the translated text was corrected by hand: each difference became a rule or a fix in a kernel.
 
-`kernels.py --bench` (not a gate), at the larger size; Haskell `-O1`, Ficus through `gcc -O2`; the start of the program is taken off. Machine not idle.
+`pilots.py --bench` (not a gate), at the larger size; Haskell `-O1`, Ficus through `gcc -O2`; the start of the program is taken off. Machine not idle.
 
 | Case | Size | Haskell s | Ficus s | Ficus / Haskell |
 |---|---|---|---|---|
@@ -396,7 +396,38 @@ PENDING 14 -> 0, UNMAPPED 955 in all; 4,876 of 5,261 declarations are fully mapp
 - `toString` of `utf8-string` gives U+FFFD for U+FFFE and U+FFFF; `Kernel.ByteString.toString` does the same, `toText` does not.
 - Top level values are computed at the start of a Ficus program (0.8 s for the texts of the cases). A large table in the compiler costs its time in each run.
 
-## At the merge with T5-K2
+# T5-K2: the kernels for the system and for documents (12 December)
 
-Its `Kernel.IO`, `Kernel.Doc` and `Builder.File` take the place of those in `check/stubs` (types only). The stubs of `Kernel.Builder`, `ByteString`, `Keyword` and
-`Compiler.Bytes.*`, and `check/assumed/string_names.py`, have no use in `--all` any more.
+| | |
+|---|---|
+| `Kernel.IO` | Every action of `t5-io.tsv` (48), checked against the table's types. Streams and arguments are `Console` and `Cli`; the rest is `extern task` in `kernel/t5_io.c`. `FileSystem` is not used: its errors do not have the system's text. |
+| `Builder.File`, `Builder.Ficus.JsonMode` | `File` by hand: a background write is done at once and its failure waits for the end of `withWriter`, as in Haskell. |
+| `Kernel.Doc`, `Kernel.Ansi` | ansi-wl-pprint 0.6.9, the part that the compiler uses. A group and `plain` are marks, not rewritten documents; a Doc is plain data. |
+| Translator | Temporary files, handles and `withCreateProcess` with record updates (new kind `field` in `t5-io.tsv`); a total `case` over the constructors of `SimpleDoc` and the ANSI types. `NativeHarden` has nothing UNMAPPED. |
+
+**Failures carry GHC's text**, measured for each operation: kind, the action's name, the system's text, path. `check/file` compares about 850 lines of output,
+the exit codes and the files that are left: missing, unreadable, read-only, not UTF-8, names that are not ASCII, links and loops, a removed
+current directory, `/dev/full` for writes of 0 to 100,000 bytes, processes (exit codes, signals, output on both streams at once), 64 MB files, and two Ficus and two Haskell programs
+at one lock. `check/doc`: 245,000 lines at 9 widths, with colors and plain. ASan and UBSan find nothing in `check/file`.
+
+**Found:** `File.getTime` in Haskell makes the picoseconds a `Word32` before it divides, so the stored "nanoseconds" are not the file's. The cache files hold them, so
+`Builder.File` does the same.
+
+**No `Vector` in an `extern task`** (FFI rule): bytes cross as `Bytes`, with two pure externs that copy. So the port needs `elm/bytes`.
+
+## Differences from Haskell that stay
+
+- A name on disk that is not UTF-8 is read with U+FFFD (Haskell keeps the bytes). `getLine` drops a `\r` at the end.
+- stderr writes flush stdout first. A closed pipe ends the program with 141, without a message.
+- A builder that fails on a full disk names the action that opened the file, also when GHC would name a later write.
+- Ctrl-C while a program that was started runs (`delegate_ctlc`) does not raise `UserInterrupt`.
+- `renderPretty` with a ribbon other than 1 calculates with 64 bits; the compiler has 1 only.
+
+## POSIX only, and not run elsewhere
+
+`t5_io.c` compiles for Windows (llvm-mingw) and is written for macOS, but ran on Linux only. The file lock, starting a program, `canonicalizePath` and links, and the home
+directory fail on Windows with "not written for Windows yet".
+
+## Left for `make`
+
+`MVar`, `Chan`, `forkIO`, `IORef` and `timeout` (stage A5); `GuiApp`'s and `GuiCmd`'s own foreign imports (`chmod`, `exec`); `hDuplicate` in `Run`.
