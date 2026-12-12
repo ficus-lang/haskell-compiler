@@ -26,7 +26,7 @@ data Fn = Fn { fnModule :: String, fnName :: String, fnType :: Maybe Typ, fnPara
 data Place = Place
   { plTarget :: Target
   , plCost :: Maybe Cost        -- ^ Nothing: no work, or none worth a lambda
-  , plInside :: Bool            -- ^ every path uses it, but only in a function that may never run. Only what may crash or not end is listed
+  , plInside :: Bool            -- ^ every path uses it, but only in a function that may never run. Small work is not listed
   , plModule :: String
   , plLine :: Int
   , plFunction :: String
@@ -160,8 +160,8 @@ places aliases fns = sortOn (maybe 0 (negate . coScore) . plCost) (concatMap ofF
       where
         m = fnModule f
         place target c under what e = Place target c under m (fnLine f) (fnName f) what e (text e)
-        -- for what is used only inside a function, work alone is no reason
-        listed True = maybe False ((/= "work") . coClass)
+        -- for what is used only inside a function, work alone is no reason to delay it (T5.Delay): nearly every step of an action is one
+        listed True = maybe False (\c -> coClass c /= "work" || coGrows c)
         listed False = const True
 
         visit around e = here ++ below

@@ -24,6 +24,7 @@ CAUSES = [
     ("Haskell", "Bool in keys, compared Bools", lambda m, r, w: r == "R17" and "Bool" in w),
     ("Haskell", "infinite lists, values that need themselves", lambda m, r, w: r == "R20"),
     ("Haskell", "GADT", lambda m, r, w: "GADT" in w),
+    ("Haskell", "the command line replaced (withArgs)", lambda m, r, w: w == "withArgs"),
     ("Haskell", "exceptions at SomeException", lambda m, r, w: r == "R23"),
     ("Haskell", "trace file written by pure code", lambda m, r, w: m == "Ficus.ResolveTrace"),
     ("Haskell", "refutable `a : b : cs =`", lambda m, r, w: r == "R7"),

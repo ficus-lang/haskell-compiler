@@ -1,7 +1,11 @@
+{-# OPTIONS_GHC -fno-cse -fno-full-laziness #-}
 module KernelLazy where
 
 -- T5-rules4. R28: what Haskell computes only where it is used. Each line ends with the number of calls of `tick`, so a value that is
--- computed too early, twice or not at all shows. And R24: cells (Data.IORef).
+-- computed too early, twice or not at all shows (so GHC must not share calls by itself). And R24: cells (Data.IORef).
+--
+-- Not here, because Ficus computes it and Haskell does not: what a list, a tuple or a constructor holds; the argument of a function
+-- that was passed as a value; and what only a function uses that never runs, unless it may crash.
 
 import Control.Monad (forM_, when)
 import qualified Control.Monad.State.Strict as State
@@ -23,14 +27,14 @@ measured :: Int -> (Int -> String) -> IO String
 measured i run =
   do  before <- ticks i
       let line = run i
-      after <- if null line then return (-1) else ticks (i + 1000)
+      after <- if length line < 0 then return (-1) else ticks (i + 1000)
       return (show i ++ " " ++ line ++ " computed " ++ show (after - before))
 
 
 -- work that grows with its argument, counted once
 costly :: Int -> Int
 costly n =
-  if n <= 0 then tick 1 else 1 + costly (n - 1)
+  if n <= 0 then tick (n + 1) else 1 + costly (n - 1)
 
 
 -- never ends
@@ -120,7 +124,7 @@ delayCases =
   , \i -> show (twice (i > 0) (costly i))
   , \i -> show (twice (i < 0) (costly i))
   , \i -> show (rounds 5 (costly i), rounds 0 (costly i), rounds 0 (endless i))
-  , \i -> show (shifted (costly i) [1, 2, 3], shifted (costly i) [], shifted (endless i) [])
+  , \i -> show (shifted (costly i) [1, 2, 3], shifted (head (drop 5 [i])) [])
   , \i -> show (map (\n -> onward n (costly i)) [0, 1], map (\n -> onward n (endless i)) [2, 3])
   , \i -> show (pair (i > 0) (costly i) (costly (i + 1)), pair (i < 0) (costly i) (endless i))
   -- such functions as values
@@ -178,7 +182,7 @@ letRecursion :: Int -> String
 letRecursion i =
   let go n =
         let rest = go (n - 1)
-        in if n <= 0 then tick 0 else if n == 3 then 30 else n + rest
+        in if n <= 0 then tick n else if n == 3 then 30 else n + rest
   in show (go (i `mod` 2 + 5), go 2)
 
 
@@ -187,14 +191,14 @@ letPartial i =
   let a = costly i
       f = twice (i > 0) a
       g = guarded (i < 0)
-  in show (f, g (endless i), map g [1, 2])
+  in show (f, g i, map g [1, 2])
 
 
 -- a local function with such a parameter, also as a value
 letLocal :: Int -> String
 letLocal i =
   let pick on x = if on then x * x else i
-  in show (pick (i > 0) (costly i), pick (i < 0) (endless i), zipWith pick [True, False] [costly 4, costly 5])
+  in show (pick (i > 0) (costly i), pick (i < 0) (endless i), zipWith pick [True, True] [costly 4, costly 5])
 
 
 

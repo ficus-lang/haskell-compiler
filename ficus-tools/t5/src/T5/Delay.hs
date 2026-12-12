@@ -45,8 +45,9 @@ data Form = Function | Cell
 type Mod = String
 
 
-delayed :: Map.Map (String, String) Typ -> [Unit] -> ([[Top]], [(Place, Verdict)])
-delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <- found, isJust (plCost p) ])
+-- | `pinned`: functions that Ficus written by hand calls.
+delayed :: Set.Set (String, String) -> Map.Map (String, String) Typ -> [Unit] -> ([[Top]], [(Place, Verdict)])
+delayed pinned aliases units = (zipWith rewritten units results, [ (p, if light p then Strict "used only inside a function" else verdict p) | p <- everywhere, isJust (plCost p) ])
   where
     results = [ [ rewriteTop info (unName u) t | (_, t) <- unTops u ] | u <- units ]
     rewritten _ ts = map fst ts
@@ -54,7 +55,9 @@ delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <
 
     -- only what is translated counts; what is written by hand is neither looked at nor changed
     fns = [ Fn (unName u) n t ps b l | u <- units, not (unHand u), (l, TopFun n t ps b) <- unTops u ]
-    found = places aliases fns
+    everywhere = places aliases fns
+    found = filter (not . light) everywhere
+    light p = plInside p && maybe True ((== "work") . coClass) (plCost p)
 
     -- WHICH
 
@@ -70,6 +73,7 @@ delayed aliases units = (zipWith rewritten units results, [ (p, verdict p) | p <
       Param k i
         | Set.member k chains -> Just "the chain function of a monad"
         | Set.notMember k defined -> Just "not found"
+        | G m n <- k, Set.member (m, n) pinned -> Just "called by Ficus written by hand"
         | Just t <- Map.lookup k signatures, length (fst (arrows t)) <= i -> Just "its type is behind a synonym"
       _ -> Nothing
     defined = Set.fromList ([ G (fnModule f) (fnName f) | f <- fns ] ++ [ L (fnModule f) (locId l) | f <- fns, Let ds _ <- universe (fnBody f), Fun l _ _ _ <- ds ])

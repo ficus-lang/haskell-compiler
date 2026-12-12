@@ -17,6 +17,7 @@ import T5.Cells (cellReaders)
 import T5.Embedded (embeddedModule, embeddings)
 import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
+import T5.Hand
 import T5.InIO
 import T5.Delay
 import qualified T5.Lazy as Lazy
@@ -63,16 +64,23 @@ main = do
     ("survey" : _, Just hiedir, Just out) -> withProject hiedir (runSurvey out)
     ("translate" : rest, Just hiedir, Just out) -> do
       table <- loadNames (fromMaybe defaultTable (opt "--names"))
+      hand <- byHand (opt "--names")
       lib <- maybe (pure Set.empty) libModules (opt "--lib")
-      withProject hiedir (settled $ runTranslate table out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
+      withProject hiedir (settled $ runTranslate table hand { haModules = Set.union lib (haModules hand) } out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
     ("preview" : _, Just hiedir, Just out) -> do
       table <- loadNames (fromMaybe defaultTable (opt "--names"))
-      withProject hiedir (settled $ runPreview table out)
+      hand <- byHand (opt "--names")
+      withProject hiedir (settled $ runPreview table hand out)
     ("kernel-io" : _, _, Just out) -> do
       text <- kernelModule (ioTable (fromMaybe defaultTable (opt "--names")))
       createDirectoryIfMissing True (takeDirectory out)
       writeFile out text
     _ -> putStr usage >> exitFailure
+
+
+-- | `lib/` and `kernel/` are beside the table of names.
+byHand :: Maybe FilePath -> IO Hand
+byHand names = readHand [ takeDirectory (fromMaybe defaultTable names) </> d | d <- ["lib", "kernel"] ]
 
 
 -- | With the types of local functions that are used at one type only.
@@ -155,13 +163,13 @@ mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
 
 
 -- | All modules, with the list functions of the project's monads (R11) that something uses, and with what Haskell computes only
--- where it is used delayed (R28). The places that R28 looked at. `lib`: modules that a Ficus text by hand takes the place of.
-translated :: Set.Set String -> (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)])
-translated lib cxOf mods = ([ (m, (cx, put es tops)) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts)
+-- where it is used delayed (R28). The places that R28 looked at. `hand`: the Ficus written by hand.
+translated :: Hand -> (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)])
+translated hand cxOf mods = ([ (m, (cx, put es tops)) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts)
   where
     strict = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
     put es tops = [ e { emTop = t } | (e, t) <- zip es tops ]
-    (units', verdicts) = delayed synonyms [ Unit (ficusName cx m) (isKernel (hmName m) || Set.member (ficusName cx m) lib) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
+    (units', verdicts) = delayed (haCalls hand) synonyms [ Unit (ficusName cx m) (isKernel (hmName m) || Set.member (ficusName cx m) (haModules hand)) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
     synonyms = Map.fromList [ ((ficusName cx m, n), t) | (m, (cx, es)) <- strict, e <- es, TopAlias n _ t <- [emTop e] ]
     ficusName cx m = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
     -- R16: after the type that they show
@@ -186,11 +194,11 @@ showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m
     kind = case isKind i of { Unmapped -> "UNMAPPED"; Pending -> "PENDING"; Note -> "NOTE" }
 
 
-runTranslate :: Table -> FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
-runTranslate table out sub assumed lib wanted proj mods = do
+runTranslate :: Table -> Hand -> FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
+runTranslate table hand out sub assumed lib wanted proj mods = do
   let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
-      everything = Map.fromList [ (hmName m, x) | (m, x) <- fst (translated lib (contexts table proj mods) mods) ]
+      everything = Map.fromList [ (hmName m, x) | (m, x) <- fst (translated hand (contexts table proj mods) mods) ]
       prepared = [ everything Map.! hmName m | m <- chosen ]
       outputs | sub = jointSubset (Map.insert "Embedded" Nothing (Map.fromSet (const Nothing) lib)) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
@@ -216,10 +224,10 @@ runTranslate table out sub assumed lib wanted proj mods = do
   when (any ((> 0) . fst) report) (exitWith (ExitFailure 2))
 
 
-runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
-runPreview table out proj mods = do
+runPreview :: Table -> Hand -> FilePath -> Project -> [HMod] -> IO ()
+runPreview table hand out proj mods = do
   createDirectoryIfMissing True out
-  let (everything, verdicts) = translated Set.empty (contexts table proj mods) mods
+  let (everything, verdicts) = translated hand (contexts table proj mods) mods
       results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- everything ]
       mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- everything, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
