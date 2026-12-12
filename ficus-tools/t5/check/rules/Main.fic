@@ -8,7 +8,9 @@ import Compiler.Monads as Monads
 import Compiler.NameUse as NameUse
 import Compiler.Names as Names
 import Compiler.Numbers as Numbers
+import Compiler.Paths as Paths
 import Compiler.Rules as Rules
+import Compiler.Shows as Shows
 import Compiler.Strings as Strings
 
 
@@ -16,7 +18,7 @@ main : Program () () ()
 main =
     let
         lines =
-            lined Rules.numbers Rules.texts ++ lined Names.numbers Names.texts ++ lined Strings.numbers Strings.texts ++ lined Monads.numbers Monads.texts ++ lined Names.numbers Names.texts ++ lined NameUse.numbers NameUse.texts ++ lined Maps.numbers Maps.texts ++ lined Lists.numbers Lists.texts ++ lined Numbers.numbers Numbers.texts ++ lined Chars.numbers Chars.texts
+            lined Rules.numbers Rules.texts ++ lined Names.numbers Names.texts ++ lined Strings.numbers Strings.texts ++ lined Monads.numbers Monads.texts ++ lined Names.numbers Names.texts ++ lined NameUse.numbers NameUse.texts ++ lined Maps.numbers Maps.texts ++ lined Lists.numbers Lists.texts ++ lined Numbers.numbers Numbers.texts ++ lined Chars.numbers Chars.texts ++ Paths.paths ++ Shows.shows_
     in
     Platform.worker
         { init =

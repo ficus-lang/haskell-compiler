@@ -3,7 +3,8 @@
 1. the full translation of a module with UNMAPPED or PENDING parts must not compile, one without must;
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
-4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output.
+4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
+   check/io, a whole program in IO (inio.py).
 With --all also, over every module of the compiler:
 5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels' types);
 6. all fully mapped declarations have the types their Haskell had: what they use and t5 cannot map yet is assumed,
@@ -13,11 +14,12 @@ import argparse, json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(TOOL))
-sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach"))
+sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach")); sys.path.insert(0, HERE)
 import mkhome
+import inio
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
-FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty"]
+FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty", "Paths", "ShowTypes", "Shows"]
 
 # types only: the kernels and Bytes.Decode / Bytes.Encode, which are not translated yet
 STUBS = os.path.join(HERE, "stubs")
@@ -118,7 +120,7 @@ def main():
     # the compiler's own, as the rules know them by their names
     for f in ("Crash.hs", "Data/Map/Utils.hs"):
         to = os.path.join(r, "src", "utils", f); os.makedirs(os.path.dirname(to), exist_ok=True); shutil.copy(os.path.join(ROOT, "src", "utils", f), to)
-    rc, out = run(["ghc", "-v0", "-w", "-O0", "-package", "mtl", "-package", "text", "-package", "containers", "-package", "template-haskell", "-icompiler/src:src/utils", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
+    rc, out = run(["ghc", "-v0", "-w", "-O0", "-package", "mtl", "-package", "text", "-package", "containers", "-package", "filepath", "-package", "template-haskell", "-icompiler/src:src/utils", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
     if rc: print(out)
     expected = run(["./want"], r)[1].rstrip("\n")
     rc, out = run([t5, "translate", "--hie", "hie", "--out", "fic", "--names", os.path.join(TOOL, "t5-names.tsv")] + FIXTURE, r)
@@ -137,6 +139,8 @@ def main():
         for x, y in zip(expected.split("\n"), got.split("\n")):
             if x != y: print("  haskell %s\n  ficus   %s" % (x, y))
         if not got: print("  no output (a value that Haskell does not evaluate was evaluated?)")
+    # R23: a whole program
+    inio.check(say, run, project, t5, compiler, env, HERE, ROOT, a.work, STUBS, lib, os.path.join(TOOL, "t5-names.tsv"))
     # 5. and 6. every module of the compiler
     if a.all:
         stubs, assumed = os.path.join(STUBS, "Kernel"), os.path.join(HERE, "assumed")
