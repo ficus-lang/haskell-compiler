@@ -1,0 +1,34 @@
+cabal-version:      2.4
+name:               t5
+version:            0.1.0
+synopsis:           Rule based translator of the Ficus compiler's Haskell sources to Ficus (docs/T5-TRANSLATOR-DESIGN.md)
+build-type:         Simple
+
+-- only packages of the global GHC 9.10.3 package database, so nothing is ever downloaded
+common shared
+    default-language: GHC2021
+    ghc-options:      -O1 -Wall -Wno-name-shadowing -Wno-unused-do-bind
+    build-depends:    base, array, bytestring, containers, directory, filepath, ghc, process
+
+library
+    import:           shared
+    hs-source-dirs:   src
+    exposed-modules:  T5.Front
+                      T5.Generic
+                      T5.Project
+                      T5.Fixity
+                      T5.Types
+                      T5.Survey
+                      -- T5.Fic
+                      -- T5.Print
+                      -- T5.Names
+                      -- T5.Exhaust
+                      -- T5.Translate
+                      -- T5.Module
+
+executable t5
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          Main.hs
+    build-depends:    t5
+    ghc-options:      -rtsopts "-with-rtsopts=-M6g -A64m"
