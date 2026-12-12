@@ -6,6 +6,7 @@ module Reporting.Render.Code
   , toSnippet
   , toPair
   , charAt
+  , lineContains
   , Next(..)
   , whatIsNext
   , Outcome(..)
@@ -55,6 +56,13 @@ charAt (Source sourceLines) word =
   in case fmap (drop (col - 1)) (List.lookup (fromIntegral (row - 1)) sourceLines) of
        Just (c:_) -> Just c
        _ -> Nothing
+
+
+-- | ERR-7: whether the line of a position has the text
+lineContains :: Source -> Cursor -> String -> Bool
+lineContains (Source sourceLines) word text =
+  let (row, _) = A.toEditorRowCol word
+  in maybe False (List.isInfixOf text) (List.lookup (fromIntegral (row - 1)) sourceLines)
 
 
 -- CODE FORMATTING
