@@ -23,16 +23,32 @@ import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, clo
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
+import qualified Ficus.Mono.CGen.RangeGuard as RangeGuard
 import qualified Ficus.Mono.MtMode as MtMode
+import Ficus.Mono.RangeGuardCheck (fastDef)
 
 
 
 genFunction :: Info -> MDef -> CG ()
 genFunction info d =
+  case Map.lookup (mdClone d) (iGuards info) of
+    Nothing -> genFunctionAs info (cloneComment d) (signature info d) [] d
+    -- RANGE-3: the loop without the bounds tests that the claim proves, then the loop itself, which goes over to it when they hold
+    Just u ->
+      do  modify' (\g -> g { gFast = True })
+          genFunctionAs info (RangeGuard.fastComment d) (RangeGuard.fastSignature info d) [] (fastDef (iClones info) d u)
+          modify' (\g -> g { gFast = False })
+          genFunctionAs info (cloneComment d) (signature info d) (RangeGuard.entryTest info d u) d
+
+
+-- `first`: the statements before everything else
+genFunctionAs :: Info -> String -> String -> [String] -> MDef -> CG ()
+genFunctionAs info comment sig first d =
   do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
-      emit (cloneComment d)
-      emit (signature info d ++ " {")
+      emit comment
+      emit (sig ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
+      forM_ first (emit . ("  " ++))
       modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d), gLooped = False })
       -- HOIST-1 (Ficus.Mono.Hoist): the vectors of a loop tested once at entry. The default: a shared vector is copied here and the
       -- body's updates need no test. FICUS_HOIST_DISPATCH=1 (ucDispatch): when they are unique the loop goes on in its unique clone;

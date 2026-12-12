@@ -36,6 +36,7 @@ import Ficus.Mono.Borrow (viewExpr, viewRoot)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
 import qualified Ficus.Mono.HoistCheck as HoistCheck
+import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
 import Ficus.Mono.Layout (leavesOf, objSizeClass)
@@ -71,17 +72,29 @@ type CK a = StateT Cx (Either String) a
 -- | the violations of the counting rules in the program, as messages (empty: the program is correct)
 rcCheck :: MProgram -> [String]
 rcCheck program =
+  bodyCheck (const True) program
+  -- RANGE-3: the claims of the fast loops (Ficus.Mono.RangeGuardCheck), then the counts and the uniqueness claims with each fast loop
+  -- in the place of its loop
+  ++ (if Map.null (mpGuards program) then [] else
+        case RangeGuardCheck.rangeGuardCheck program (captures (mpClones program)) of
+          [] -> map ("fast loop: " ++) (bodyCheck (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program))
+          errs -> errs)
+
+
+-- the checks of the clones that `wanted` names (the uniqueness claims: of all)
+bodyCheck :: (CloneId -> Bool) -> MProgram -> [String]
+bodyCheck wanted program =
   let clones = mpClones program
       caps = captures clones
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]
   in [ msg
-     | d <- clones, Just (mdClone d) /= mpMain program, Just body <- [mdBody d]
+     | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d]
      , Left err <- [evalStateT (checkDef d caps body) (Cx Map.empty byId caps Map.empty Map.empty Map.empty)]
      , let msg = "rc check: " ++ mdName d ++ ": " ++ err ]
      ++ [ "rc check: " ++ mdName d ++ ": " ++ err
-        | d <- clones, Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- tailCheck byId d body ]
+        | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- tailCheck byId d body ]
      ++ [ "rc check: " ++ mdName d ++ ": " ++ err
-        | d <- clones, Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- takeCheck caps body ]
+        | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- takeCheck caps body ]
      -- HOIST-1: the uniqueness claims (Ficus.Mono.HoistCheck)
      ++ HoistCheck.hoistCheck program caps
 

@@ -64,6 +64,8 @@ import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
 import qualified Ficus.Mono.Hoist as Hoist
 import qualified Ficus.Mono.HoistCheck as HoistCheck
+import qualified Ficus.Mono.RangeGuard as RangeGuard
+import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
 import qualified Ficus.Mono.Spec as Spec
 import qualified File
 import qualified Generate
@@ -403,9 +405,6 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           let recAbi (p0, st0) = let (p1, st1) = RecAbi.recAbiProgram unboxBase p0 in (p1, st0 ++ st1)
                           let iterStated = fmap (recAbi . IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
                           knownStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_STATS")
-                          case knownStatsOn of
-                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated)))
-                            _ -> return ()
                           -- FICUS_KNOWN_DUMP=text (debugging): print the clones of Known's output whose definition name contains the text
                           knownDump <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_DUMP")
                           case (knownDump, knownResult) of
@@ -438,7 +437,19 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                   Just ('h' : digits) | Just k <- readMaybeInt digits ->
                                                     maybe (Left ["FICUS_RC_MUTATE: there is no hoist fault number " ++ show k]) Right (HoistCheck.hoistMutate k prog)
                                                   _ -> Right prog
-                          let rced = if rcMode then rcRun >>= \(r, _) -> r >>= mutated >>= hoistFault . Hoist.hoistProgram else Right program
+                          let hoisted = rcRun >>= \(r, _) -> r >>= mutated >>= hoistFault . Hoist.hoistProgram
+                          -- RANGE-3: the bounds tests of loops over a range, made once (Ficus.Mono.RangeGuard; FICUS_NO_RANGEGUARD=1 off);
+                          -- FICUS_RC_MUTATE=gN: the n-th fault of its claims (RangeGuardCheck.rangeMutate), which the checker must reject
+                          let unswitched = maybe False (> 0) (lookup "k4-sites" altCounters)
+                          let rangeFault prog = case mutation of
+                                                  Just ('g' : digits) | Just k <- readMaybeInt digits ->
+                                                    maybe (Left ["FICUS_RC_MUTATE: there is no range guard fault number " ++ show k]) Right (RangeGuardCheck.rangeMutate k prog)
+                                                  _ -> Right prog
+                          let guarded = fmap (RangeGuard.rangeGuardProgram unswitched) hoisted
+                          let rced = if rcMode then guarded >>= rangeFault . fst else Right program
+                          case knownStatsOn of
+                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded)))
+                            _ -> return ()
                           -- E1p: FICUS_SPLIT_STATS=1 prints the leaf splits per clone (Ficus.Mono.LeafSplit)
                           case rcRun of
                             Right (_, splits) | rcMode, LeafSplit.splitStatsOn ->
