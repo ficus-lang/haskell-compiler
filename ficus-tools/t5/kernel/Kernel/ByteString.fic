@@ -3,7 +3,7 @@ module Kernel.ByteString exposing
     , empty, fromVector, toVector, fromBytes, fromLatin1, toLatin1, fromString, toString, toText, slice, textSlice
     , equal, length, null, index, indexChar
     , append, concat, replicate
-    , drop, take, splitAt, span, breakSubstring, unconsChar, breakChar, takeWhileChar, dropWhileChar
+    , drop, take, splitAt, span, breakSubstring, unconsChar, sha256, breakChar, takeWhileChar, dropWhileChar
     , foldr, countChar, filterChar, mapChar
     , isInfixOf, isPrefixOf, isSuffixOf
     , lines, unlines
@@ -42,6 +42,9 @@ extern "t5_bytes_find" bytesFind : Vector Word8 -> Int -> Int -> Vector Word8 ->
 
 
 extern "t5_bytes_index" bytesIndex : Vector Word8 -> Int -> Int -> Int -> Int
+
+
+extern "t5_bytes_sha256" bytesSha256 : Vector Word8 -> Int -> Int -> String
 
 
 type ByteString
@@ -400,3 +403,10 @@ unlines list =
 newline : ByteString
 newline =
     fromLatin1 "\n"
+
+
+{-| The digest in hexadecimal digits: `showDigest (sha256 bytes)`.
+-}
+sha256 : ByteString -> String
+sha256 (ByteString a) =
+    bytesSha256 a.bytes a.start a.size

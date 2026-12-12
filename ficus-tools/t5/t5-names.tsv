@@ -922,3 +922,5 @@ value	Text.EditDistance	restrictedDamerauLevenshteinDistance	-	T5.EditDistance.d
 value	Text.EditDistance.EditCosts	defaultEditCosts	-	T5.EditDistance.unitCosts	-
 value	Paths_elm	version	-	Embedded.version	-
 value	GHC.Internal.Data.Version	versionBranch	-	Basics.identity	same
+value	Data.Digest.Pure.SHA	sha256	-	Kernel.ByteString.sha256	-
+value	Data.Digest.Pure.SHA	showDigest	-	Basics.identity	same

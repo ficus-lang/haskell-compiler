@@ -1,7 +1,7 @@
 module T5.List exposing
     ( insertBy, notMember, splitAt, takeWhile, dropWhile, dropWhileEnd, span, break
     , head, last, init, tail, index, lookup, find, findIndex, elemIndex, and, or, maximum, minimum, maximumBy, minimumBy, foldr1, foldl1
-    , nub, nubBy, delete, difference, intersect, group, groupBy, tails, transpose, scanr, mapAccumL, steps
+    , nub, nubBy, delete, difference, intersect, group, groupBy, tails, transpose, scanr, mapAccumL, steps, iterated
     , zip, zip3, zip4, unzip3, zipWith4, isPrefixOf, stripPrefix, uncons
     , andMap, chain, map2, traverse, forEach, sequence, foldl
     )
@@ -584,3 +584,14 @@ stripPrefix prefix list =
 
                 [] ->
                     Nothing
+
+
+{-| `iterate func value !! count`
+-}
+iterated : (a -> a) -> a -> Int -> a
+iterated func value count =
+    if count <= 0 then
+        value
+
+    else
+        iterated func (func value) (count - 1)

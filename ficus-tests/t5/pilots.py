@@ -48,6 +48,11 @@ main =
 '''
 
 
+def switches():
+    """the environment that KernelLibrary.hs reads"""
+    return dict(os.environ, T5_SWITCH="1", T5_EMPTY="", T5_TEXT="a=\u03bb b", T5_NUMBER="42")
+
+
 def merge(src, dst):
     shutil.copytree(src, dst, dirs_exist_ok=True)
 
@@ -65,11 +70,14 @@ def haskell(H, work, packages):
             if e != "Main.hs": os.symlink(os.path.join(ROOT, x, e), os.path.join(d, x, e))
     for f in sorted(os.listdir(CASES)):
         if f.endswith(".hs"): os.symlink(os.path.join(CASES, f), os.path.join(d, "compiler/src", f))
+    # for the splices of embedFiles, and for t5 (T5.Embedded)
+    for x in ("runtime", "overlay", "core-packages", "elm.cabal"):
+        if not os.path.lexists(os.path.join(d, x)): os.symlink(os.path.join(ROOT, x), os.path.join(d, x))
     H.write(os.path.join(d, "src/utils", "Paths_elm.hs"), "module Paths_elm (version) where\n\nimport Data.Version (Version, makeVersion)\n\n\nversion :: Version\nversion = makeVersion [0,19,3]\n")
     H.must("compiling the Haskell cases",
            ["ghc", "-v0", "-w", "-j1", "-O1", "-DFICUS_PERSISTENT_TYPES", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "-i" + ":".join(DIRS)]
            + packages + ["compiler/src/Main.hs", "-o", "want", "+RTS", "-M6g", "-RTS"], d)
-    return d, H.must("running the Haskell cases", H.limited(["timeout", "300", "./want"]), d).split("\n")[:-1]
+    return d, H.must("running the Haskell cases", H.limited(["timeout", "300", "./want"]), d, switches()).split("\n")[:-1]
 
 
 def ficus(H, work, stage, t5, compiler, env):
@@ -104,7 +112,7 @@ def check(H, t5, compiler, work, packages):
     env = environment(work)
     stage, want = haskell(H, work, packages)
     p = ficus(H, work, stage, t5, compiler, env)
-    rc, out, err = H.run(H.limited(["timeout", "300", "./main"]), p)
+    rc, out, err = H.run(H.limited(["timeout", "300", "./main"]), p, switches())
     got = [json.loads(l[4:]) for l in out.split("\n") if l.startswith("T5: ")]
     for name, lines in (("want.txt", want), ("got.txt", got)): H.write(os.path.join(work, name), "".join(l + "\n" for l in lines))
     if rc: print("FAIL kernels: exit %d %s" % (rc, err.strip()[-300:]))

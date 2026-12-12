@@ -80,7 +80,7 @@ toInt negative number =
 
         Decimal digits ->
             if List.all isDigit (String.toList digits) then
-                toInt negative (Whole (value 10 (String.toList digits) 0))
+                toInt negative (Whole (magnitude 10 (String.toList digits) 0))
 
             else
                 Nothing
@@ -127,13 +127,13 @@ item convert chars =
                         []
 
                     else
-                        converted (convert True) (number (spaces rest))
+                        converted (convert True) (numeral (spaces rest))
 
                 [] ->
                     []
 
         rest ->
-            converted (convert False) (number rest)
+            converted (convert False) (numeral rest)
 
 
 converted : (Number -> Maybe a) -> Maybe ( Number, List Char ) -> List ( a, String )
@@ -141,8 +141,8 @@ converted convert found =
     case found of
         Just ( parsed, rest ) ->
             case convert parsed of
-                Just value_ ->
-                    [ ( value_, String.fromList rest ) ]
+                Just value ->
+                    [ ( value, String.fromList rest ) ]
 
                 Nothing ->
                     []
@@ -151,8 +151,8 @@ converted convert found =
             []
 
 
-number : List Char -> Maybe ( Number, List Char )
-number chars =
+numeral : List Char -> Maybe ( Number, List Char )
+numeral chars =
     case chars of
         '0' :: letter :: rest ->
             case based letter of
@@ -162,7 +162,7 @@ number chars =
                             decimal chars
 
                         ( digits, after ) ->
-                            Just ( Whole (value base digits 0), after )
+                            Just ( Whole (magnitude base digits 0), after )
 
                 Nothing ->
                     decimal chars
@@ -178,9 +178,6 @@ based letter =
 
     else if letter == 'o' || letter == 'O' then
         Just 8
-
-    else if letter == 'b' || letter == 'B' then
-        Just 2
 
     else
         Nothing
@@ -260,11 +257,11 @@ digitsOf base chars found =
 
 {-| Modulo 2^64, as at Haskell's Int.
 -}
-value : Int -> List Char -> Int -> Int
-value base digits sum =
+magnitude : Int -> List Char -> Int -> Int
+magnitude base digits sum =
     case digits of
         char :: rest ->
-            value base rest (sum * base + digit char)
+            magnitude base rest (sum * base + digit char)
 
         [] ->
             sum

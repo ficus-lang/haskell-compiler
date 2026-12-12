@@ -3,6 +3,7 @@ module KernelCases where
 import qualified BenchSize as Bench
 import qualified KernelBench as Bench
 import qualified KernelBytes as Bytes
+import qualified KernelLibrary as Library
 import qualified KernelNames as Names
 import qualified KernelParser as Parser
 import qualified KernelPatterns as Patterns
@@ -28,5 +29,5 @@ cases =
         [ map ("String " ++) Names.stringLines, map ("Utf8 " ++) Names.utf8Lines, map ("Prim " ++) Names.nameLines, map ("Names " ++) names, map ("Patterns " ++) Patterns.patternLines
         , map ("ByteString " ++) Bytes.byteStringLines, map ("Builder " ++) Bytes.builderLines, map ("Literals " ++) Bytes.literalLines
         , map ("Encode " ++) Bytes.encodeLines, map ("Decode " ++) decoded, map ("Decode " ++) garbage
-        , map ("Chomp " ++) chomps, map ("Cursor " ++) Parser.cursorLines, map ("Parser " ++) parsed, map ("Text " ++) texts, map ("Pure " ++) pures, map ("Unify " ++) Unify.unifyLines
+        , map ("Chomp " ++) chomps, map ("Cursor " ++) Parser.cursorLines, map ("Parser " ++) parsed, map ("Text " ++) texts, map ("Pure " ++) pures, map ("Unify " ++) Unify.unifyLines, map ("Library " ++) Library.libraryLines
         ])
