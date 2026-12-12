@@ -56,7 +56,8 @@ through a function argument: 22 to 30 % fewer levels on WASM, gcc -O0 and TinyC;
 a larger frame than one with a single loop, also where the C compiler had already inlined F (WASM: 1,806 levels in both forms, 2,323 without the guard).
 So a loop whose body calls an unknown function, or a function from which an unknown one or the loop itself can be reached, gets no fast loop. It gains
 little there: with a function value called in each turn the guard saved 0 to 3 % in three of four loops, 19 % in one (Clang, `set i (f (get i w)) w`).
-In a recursive function with a loop of its own the levels are equal with and without the guard.
+In a recursive function with a loop of its own, which the C compiler may inline, the levels are equal with and without the guard on WASM, gcc -O0, gcc -O2
+and TinyC; with clang -O2 the frame grows from 64 to 80 bytes (13.4 instead of 16.7 million levels).
 
 **Tail positions** (review S2). `Ficus.Mono.Tail` has the one list of the positions from which a self tail call is a jump. `RangeGuardCheck`,
 `HoistCheck` and `Hoist` read it, and the C generator (`genRet`) asks it before it writes a jump: a jump that is not in the list is an internal
