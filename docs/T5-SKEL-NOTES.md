@@ -91,3 +91,99 @@ A hit that hides others (a `do` block, a type) still reports what is inside it. 
    fields for row 6; eta expansion for row 8; nested tuples or records for row 9.
 2. `Doc` (row 2, and 4,505 PENDING string literals at type `Doc`) is the largest item: a Ficus `Doc` module belongs on the kernel list.
 3. Not done here: the harness (section 5) and `t5-overrides`.
+
+# T5-rules: the rules the pilots need, 12 Dec 2026
+
+Everything above describes the skeleton (`5d2a51c8`); this section replaces its tables of pilots and of the UNMAPPED preview.
+
+## Rules
+
+| Rule | What was done |
+|---|---|
+| String used as a list | By type. A list function at `[Char]` is its `String` counterpart (`t5-names.tsv`, helpers in `lib/T5/String.fic`), otherwise `String.toList` / `fromList` at the boundary; patterns go through `String.uncons`. `length` is `T5.String.length`: code points, not UTF-16 units. |
+| Refutable pattern in a record pattern | The match compiler (R6) tests the field. A guarded row that falls through to rows binding variables is split over them. |
+| Synonyms | Eta reduced: expanded with a fresh parameter. Pattern synonyms: expanded at the use, in patterns and expressions. |
+| Tuples of 4 or more | `( a, ( b, ( c, d ) ) )` in types, patterns and expressions. |
+| Unboxed literals, arithmetic | Plain or sized type, wraparound of the Haskell width; comparisons become `Bool` where `isTrue#` asks for it, else 1 or 0. |
+| `Doc`, `ByteString`, `Builder` | Calls to `Kernel.Doc` (27 rows), `Kernel.ByteString` (37), `Kernel.Builder` (18). Not written: `check/stubs` has their types only. |
+| R9, R10 | `do`, `>>=`, `<$>`, `<*>` by the block's monad: `chain`, `map`, `andMap` of the type's module. |
+| R11 | `traverse` family by monad and container. `mapM_`, `forM_`, `sequence_` stop at the first failure; `traverse_`, `for_`, `*>` collect errors where the instance does (no `*>` of its own). Loops are in `T5.Monad` only. |
+| R18 | Member passing: a function generic in a monad gets its class functions as leading parameters. |
+| R22 | `State`, and `StateT` over a known monad, through `T5.State`, `T5.StateResult`. |
+| R25 | Instances of Functor, Applicative, Monad, Foldable, Traversable are plain functions of the type's module, named after the type on a clash. |
+
+## Checks
+
+`check.py ../bin/elmficHead --all`: 0 failed.
+
+- **Pilots.** All four modules are complete (0 UNMAPPED, 0 PENDING) and compile. `Data.Index` and `Data.NonEmptyList` do so against
+  type stubs of `Bytes.Encode` and `Bytes.Decode`; without these only `dZeroBased`, `eZeroBased`, `dList32` and `eList32` are missing. What does not use `Bytes` prints
+  what Haskell prints, in C. JavaScript is not tested: the compiler refuses `derive` there.
+- **Fixture.** Six modules (`Rules`, `Strings`, `Kinds`, `Monads`, `Names`, `NameUse`), 125 lines equal to Haskell's in C.
+- **Port** (`port_diff.py`): 54 entries equal, 5 differ: variable names (3), `derive compare` on `ZeroBased`, and `insertBy` in `sortBy`.
+- **Deterministic:** two previews are identical.
+
+## Fully mapped declarations that compile
+
+5,457 declarations in 339 modules (14 kernel modules left aside); **2,860 fully mapped** (no UNMAPPED or PENDING part inside).
+
+| With what | Declarations compiled |
+|---|---|
+| nothing else: all they use is translated too | 766 |
+| the kernels' types as well | 870 |
+| everything unmapped assumed (its type, no body) | **2,629 of the 2,860** |
+
+The other 231 need something whose type cannot be written yet: the `Bytes` coders, and the rank 2 types of `Json.Decode`, `Reporting.Task`,
+`Terminal.Chomp`, `Type.Unify` and the solvers. "Compiled" is type checking by `elmficHead`; only the pilots and the fixture are run. The assumed check found
+defects that the fixture had missed (clashing names, operators of the project, patterns in `let`); `Names.hs` and `NameUse.hs` hold them now.
+
+## UNMAPPED 6,993 -> 2,034, PENDING 21,272 -> 9,495
+
+37 modules have neither (before: 15). Tables: `ficus-tools/t5/survey/t5-preview*.tsv`.
+
+| UNMAPPED | Before | Now | |
+|---|---|---|---|
+| MagicHash, arithmetic (`Int#`, `Word8#`, `isTrue#`) | } 2,139 | 0 | mapped |
+| MagicHash, address (`Addr#`, `ByteArray#`, `State#`) | } | 624 | T5-A2 |
+| `Doc` | 1,861 | 16 | |
+| `ByteString` | 600 | 38 | |
+| String used as a list | 525 | 0 | |
+| `IORef`, `MVar`, `ST`, `unsafePerformIO` | 243 | 243 | R24 |
+| Template Haskell splices and code in `Q` | | 231 | R13; `embedFiles` 113 |
+| refutable record patterns; tuples of 4; synonyms | 153; 92; 197 | 0; 0; 0 | mapped |
+| other libraries | | 548 | HTTP 75, template-haskell 58, snap 41 |
+| R18: rank 2, GADT, monad variables | | 74 | rank 2 types wait for Stage A1 |
+| `coerce` | | 47 | T5-A2 |
+| other rules | | 213 | R12 56, R20 48, R10 30, R11 22, R17 19, R3 16 |
+
+| PENDING | Hits | |
+|---|---|---|
+| R12 | 4,811 | `Data.Map`, `Data.Set` and the rest of the list functions |
+| R23 | 3,458 | `IO` |
+| R16 | 421 | `show` |
+| R13 | 420 | quasiquotes, `[ascii\|` 374 |
+| R14 | 328 | numbers other than `Int` |
+| R15 | 56 | `Char` functions |
+| R11 | 1 | |
+
+## Recursion over `String.uncons`: quadratic
+
+`fic_us_uncons` copies the rest of the string (`runtime/fic_ustring.h:438`), so each of these takes time quadratic in the string's length. `t5`
+notes 28; read in the source, 24 are real:
+
+- **Whole texts (10), the ones that matter.** Seven are the same search, `breakOn`: `Ficus/Mono/Concurrent.hs:140`, `ExternAsync.hs:214`, `Io.hs:132`,
+  `Loop.hs:112`, `FfiBuilderCheck.hs:41`, `terminal/src/WasmYield.hs:79`, `WasmYieldO9.hs:35`. Also `replace` (`WasmReactor.hs:119`), `subst` over the
+  vector template (`Ficus/JsVector.hs:115`) and `fileValues` (`Ficus/Mono/WebFile.hs:87`).
+- **Literals, shaders, `elm.json` (4):** `Json/Encode.hs:111`, `AST/Utils/Shader.hs:74`, `Mono/Spec/Base.hs:247`, `Make.hs:681`.
+- **Short strings (10):** names, one line or one condition: `AST/Constraints.hs:87`, `Derive.hs:157`, `Members.hs:65`, `Ficus/JsEqCheck.hs:85`,
+  `Mono/CGen/CText.hs:279`, `Mono/Inline.hs:676`, `Mono/Spec/Main.hs:178`, `GuiApp.hs:135`, `HostReactor.hs:79` and 83.
+- **Not real (4):** `Mono/ListFuse.hs:165` and 176, `Mono/RowShape.hs:33`, `Reporting/Error/Syntax.hs:5090` recurse over types or other data.
+
+The seven copies of `breakOn` could become one helper over `String.indexes`. A `String.uncons` that shares the rest (a slice) would remove the problem in one place; otherwise the first group needs overrides.
+
+## To decide
+
+1. **R18 against STYLE.md section 8.** The style asks for functions as arguments but calls a module per monad bad; the design has `M.chain`. The design was followed.
+2. **R25:** plain functions in the type's module, not attached members.
+3. **`*>` in a monad variable** (`Data/Map/Utils.hs:248`, 258; 4 hits): it may stop or collect, so it is UNMAPPED. Proposed: the instance's `*>` as one more member argument.
+4. The kernels' function names (`Kernel.Doc.hang` ...) are a proposal; they are in `t5-names.tsv` only.

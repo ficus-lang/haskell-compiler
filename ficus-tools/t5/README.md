@@ -16,8 +16,12 @@ database are used. Run everything from the root of the compiler.
 4. `t5 translate --hie DIR --out DIR [--subset --lib ficus-tools/t5/lib] MODULE...|all`: the Ficus modules and `t5-report.txt`. Exit
    code 2 when something is UNMAPPED (no rule) or PENDING (rule not implemented yet); both fail to compile on purpose.
    `--subset` leaves such declarations out, and everything that needs them, so that the rest can be compiled.
-5. `t5 preview --hie DIR --out DIR`: what is not mapped, over all modules except the hand written kernel modules.
-6. `python3 ficus-tools/t5/check/check.py <compiler>`: the pilot modules and the rules fixture against Haskell.
+   `--assume` (with `--subset`) gives what is not mapped a type and no body instead, which type checks every fully mapped declaration.
+5. `t5 preview --hie DIR --out DIR`: what is not mapped, over all modules except the hand written kernel modules; `t5-mapped.tsv` lists
+   the fully mapped declarations.
+6. `python3 ficus-tools/t5/check/check.py <compiler>`: the pilot modules and the rules fixture against Haskell. With `--all` (2.5
+   minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/stubs` has the types of
+   the kernels that are not written yet.
    `python3 ficus-tools/t5/check/port_diff.py <port>/src <out> MODULE...`: against the user's Elm in Elm port.
 
 `survey/` has the tables of steps 3 and 5 for `62395076`. `t5-names.tsv` is the name table; a library name that is not in it is never guessed. `lib/` has the hand written Ficus helpers it
