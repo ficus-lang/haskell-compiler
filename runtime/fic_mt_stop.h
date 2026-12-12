@@ -108,8 +108,9 @@ static void fic_mt_posts_drop(void) {
   FIC_POST_UNLOCK();
 }
 
-/* the start of fic_platform_teardown (loop thread): stop and join the workers (or end at once, above), free what is left in their inboxes and
-   in the post queue */
+/* the start of fic_platform_teardown (loop thread): stop and join the workers (or end at once, above), then free what is left: their run
+   queues and timers, their inboxes, the post queue, the proxies. One thread is left, and each of these holds counts of its own, so the order
+   is free; it comes before fic_conc_teardown, which gives up the records' processes */
 static void fic_mt_workers_stop(void) {
   uint32_t i;
   if (fic_mt_nw == 0) return;
@@ -124,6 +125,7 @@ static void fic_mt_workers_stop(void) {
 #endif
   for (i = 0; i < fic_mt_nw; i++) pthread_join(fic_mt_ws[i].th, NULL);
   FIC_MT_DOM_ALL();
+  for (i = 0; i < fic_mt_nw; i++) fic_mt_left_drop(&fic_mt_ws[i]);
   for (i = 0; i < fic_mt_nw; i++) {
     fic_mt_item *it = fic_mt_ws[i].head;
     while (it != NULL) { fic_mt_item *next = it->next; fic_mt_item_drop(it); it = next; }

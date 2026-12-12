@@ -68,6 +68,8 @@ typedef struct {
   pthread_mutex_t mu; pthread_cond_t cv;
   fic_mt_item *head, *tail;
   int waiting;
+  fic_ref *rq; size_t rq_head, rq_len, rq_cap;   /* left by a worker that stopped: its run queue and its timers, dropped by the loop */
+  fic_timer *tm; size_t tm_len;                  /* thread after the join (fic_mt_left_drop) */
 } fic_mt_worker;
 
 static fic_mt_worker *fic_mt_ws;
@@ -181,6 +183,16 @@ static void fic_mt_wait_until(fic_mt_worker *w, double deadline) {
   pthread_cond_timedwait(&w->cv, &w->mu, &ts);
 }
 
+/* the loop thread, after the join, under FIC_MT_DOM_ALL: the run queue and the timers a worker left. The records of fic_conc.h hold their
+   processes until fic_conc_teardown, which finds no timer of them any more and gives up their roots */
+static void fic_mt_left_drop(fic_mt_worker *w) {
+  size_t i;
+  for (i = 0; i < w->rq_len; i++) FIC_RC_DROP(w->rq[(w->rq_head + i) % w->rq_cap]);
+  for (i = w->tm_len; i > 0; i--) { FIC_RC_DROP(w->tm[i - 1].proc); if (w->tm[i - 1].task != NULL) FIC_RC_DROP(w->tm[i - 1].task); }
+  free(w->rq); free(w->tm);
+  w->rq = NULL; w->tm = NULL; w->rq_len = w->tm_len = 0;
+}
+
 static void *fic_mt_worker_main(void *arg) {
   uint32_t me = (uint32_t)(uintptr_t)arg;
   fic_mt_worker *w = &fic_mt_ws[me - 1];
@@ -213,15 +225,11 @@ static void *fic_mt_worker_main(void *arg) {
     fic_mt_timers();
     if (fic_rq_len != 0) { fic_mt_left = FIC_MT_BUDGET; fic_sched_enqueue(NULL); fic_mt_left = (size_t)-1; }
   }
-  /* stopped: what is still queued or timed is dropped here (the records' counts of these processes go at the teardown) */
-  FIC_MT_DOM_ALL();
-  /* (written unlike fic_platform_teardown's lines: the patches of the scheduler text find their anchors once) */
-  for (; fic_rq_len != 0; fic_rq_len--) { fic_ref rq = fic_rq[fic_rq_head]; fic_rq_head = (fic_rq_head + 1) % fic_rq_cap; FIC_RC_DROP(rq); }
-  for (; fic_tm_len != 0; fic_tm_len--) { fic_timer tm = fic_tm[fic_tm_len - 1]; FIC_RC_DROP(tm.proc); if (tm.task != NULL) FIC_RC_DROP(tm.task); }
-  free(fic_rq);
-  fic_rq = NULL; fic_rq_cap = fic_rq_head = 0;
-  free(fic_tm);
-  fic_tm = NULL; fic_tm_cap = 0;
+  /* stopped: what is still queued or timed is left to the loop thread (T1c-3 review RM1). While any worker runs, a process that is only
+     abandoned keeps its home's count, so a holder of its id on another thread is never the last one: that one would walk its root and
+     stack, this thread's local objects, beside this thread */
+  w->rq = fic_rq; w->rq_head = fic_rq_head; w->rq_len = fic_rq_len; w->rq_cap = fic_rq_cap;
+  w->tm = fic_tm; w->tm_len = fic_tm_len;
   if (active) __atomic_sub_fetch(&fic_mt_busy_n, 1, __ATOMIC_ACQ_REL);
   fic_mt_thread_end();
   fic_mt_worker_left();
