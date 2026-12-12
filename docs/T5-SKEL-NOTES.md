@@ -770,3 +770,42 @@ The order of two `let`s is not such a guarantee (the front end sorts them by dep
 `ficus-tests/t5/selfhost.py` (gate step `t5`): a user's `Kernel.IORef` without the variable, with `0`, with `1`, and as JavaScript; and 11 sequences of reads and writes against the same steps in Haskell, with a 12th for `peek` in a tuple that is matched
 (read, write, read; a read that is not used; one action run again after a write; two cells swapped; a loop; pairs, lists and functions in a cell; a cell in a cell; a read that one branch uses), with `--rc` at `-O0`, `-O2`, `-O3`,
 with `--no-rc`, and with the Inline and Known passes off.
+
+## 2. Without threads: `src/sequential`
+
+`feat/t5-a5` (`ba29d08f`, which contains `integ/dec12b` `0344df2c`) is merged. t5 reads `src/sequential` and never `src/threaded`; its HIE files come from a build with `+persistent-types +sequential`.
+`ThreadSafe.Fork` is no kernel any more: `Cell`, `Fork`, `Progress` and `Writes` are translated like any other module (a fork is a value that runs at its first `await`).
+
+**UNMAPPED 421 -> 352. Needed for `make` to C: 121 -> 55, in 23 modules**; 24 more are in the kernel that refuses for now.
+
+| class | cause | before | now | modules |
+|---|---|---:|---:|---|
+| T5-A5 | MVar, Chan, forkIO, timeout | 74 | 0 | Build, Reporting, Elm.Details, Generate |
+| Haskell | GADT | 19 | 19 | Terminal.Internal, Terminal.Error, Build |
+| Haskell | Bool in keys, compared Bools | 10 | 10 | Ficus.Mono.ManagerTable, Ficus.Mono.Spec.Phases, Ficus.Mono.Facts, Ficus.Mono.Modules + 2 |
+| Haskell | exceptions at SomeException | 7 | 7 | Reporting |
+| Haskell | infinite lists, values that need themselves | 6 | 6 | Canonicalize.Derive, Ficus.Mono.KnownAlt, Ficus.Mono.LeafSplit, Ficus.Mono.Print + 2 |
+| Haskell | context of a fork: class Context, ContextException | 2 | 10 | Elm.ModuleName, Elm.Package |
+| Haskell | refutable `a : b : cs =` | 1 | 1 | Elm.Compiler.Type |
+| Haskell | the command line replaced (withArgs) | 1 | 1 | Main |
+| Haskell | trace file written by pure code | 1 | 1 | Ficus.ResolveTrace |
+| later | kernel that refuses for now (GLSL) | 24 | 24 | Parse.Shader |
+| not for C | other commands (repl, reactor, publish, test ..) | 205 | 202 | Develop, Repl, Data.NonEmptyMap, Http + 8 |
+| not for C | other outputs (JS, HTML, WASM, GUI) | 95 | 95 | Http, Generate.JavaScript.Expression, GuiApp, WebHtml + 2 |
+| | **all** | **421** | **352** | |
+| | **needed for C** | **121** | **55** | |
+
+Not complete, needed for C (23): Terminal.Internal 10, Reporting 7, ThreadSafe.Context 6, Terminal.Error 6, Ficus.Mono.ManagerTable 4, Build 3, Ficus.Mono.Spec.Phases 2, ThreadSafe.Fork 2, Canonicalize.Derive 1, Elm.Compiler.Type 1, Elm.ModuleName 1, Elm.Package 1, Ficus.Mono.Facts 1, Ficus.Mono.KnownAlt 1, Ficus.Mono.LeafSplit 1, Ficus.Mono.Modules 1, Ficus.Mono.Print 1, Ficus.Mono.Spec.Expr 1, Ficus.Mono.Spec.Main 1, Ficus.Mono.Spec.Resolve 1, Ficus.ResolveTrace 1, Type.Dump 1, Main 1
+
+Nothing waits for T5-A5 any more. All 55 are T5-A7. New on its list, from this merge:
+
+| Hits | Place | Proposal |
+|---:|---|---|
+| 10 | `src/utils/ThreadSafe/Context.hs`, `ThreadSafe/Fork.hs:79,85`, the instances in `Elm/ModuleName.hs:56` and `Elm/Package.hs:216` | `fork` and `forkWithKey` take the text of the context (`String`) in place of `Context k =>`, and the class goes. `ContextException` becomes a constructor of the one error type that R23 needs |
+| 1 | `Reporting.hs:110` | `attemptWithStyle` catches every exception: the same decision as `reportExceptionsNicely` (R23) |
+
+Two small rules: `unsafePerformIO (do { v <- lookupEnv ..; return (case v of ..) })` with a `case` or `if` (`MtSelect.forced`), and `sequence` at a Traversable type of the project (`Build.findRoots`).
+
+t5 now refuses a HIE file that was made from another version of its source. Until now it took types from the old one, and the assumed check failed with type errors far from the cause.
+
+`growPools` grows in place since the merge, and `check/store` uses it so. `survey/t5-cells.tsv` is unchanged: `Ficus.Flags.ficusChecks` is still the only top level value that reads a cell.

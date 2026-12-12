@@ -1530,7 +1530,7 @@ genericCall cx pos q r types args
   | otherwise = case (Map.lookup q (cxGenerics cx), types) of
       (Just (Right ps), Just (inst, poly)) -> do
         -- HIE files share types that differ only in the names of their variables: the order tells which is which
-        let names = if take 12 (snd q) == "traverse of " then (if length (bound poly) > 3 then ["f", "a", "b"] else ["f", "b"]) else   -- `sequence` has no `a`
+        let names = if take 12 (snd q) == "traverse of " then (if withFunction poly then ["f", "a", "b"] else ["f", "b"]) else   -- `sequence` has no `a`
                         Map.findWithDefault [] q (prSigVars (cxProj cx))
             -- from the end: a method has the variable of its class before its own
             s = Map.fromList [ (Map.findWithDefault v v (Map.fromList (zip (reverse (bound poly)) (reverse names))), t) | (v, t) <- Map.toList (matchTy (cxProj cx) poly inst) ]
@@ -1545,6 +1545,7 @@ genericCall cx pos q r types args
   where
     varAt = \case { TyVar _ -> True; _ -> False }
     bound = \case { TyForall v t -> nrOcc v : bound t; TyQual _ t -> bound t; _ -> [] }
+    withFunction = \case { TyForall _ t -> withFunction t; TyQual _ t -> withFunction t; TyFun (TyFun _ _) _ -> True; _ -> False }
     methodOfMonoid k _ at = monoidFn cx pos at k
 
 
