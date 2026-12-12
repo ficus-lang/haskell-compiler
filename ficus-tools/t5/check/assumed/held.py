@@ -1,6 +1,6 @@
-"""held.py SRC -- functions that keep their signature and lose their body in the check of the whole compiler: those whose types the
-compiler does not work out in reasonable time (check/issues/let-time), and those that take the compiler's own String apart, which
-is an opaque String here (string_names.py). Prints what it changed."""
+"""held.py SRC [--slow] -- functions that keep their signature and lose their body in the check of the whole compiler: those that take
+the compiler's own String apart, which is an opaque String here (string_names.py). With --slow also those that the compiler does not
+check in reasonable time for JavaScript (check/issues/let-time, until fix/lettime); for C it does. Prints what it changed."""
 import os, re, sys
 
 SLOW = [("Compiler.Ficus." + m, f) for m, fs in [
@@ -17,9 +17,9 @@ SLOW = [("Compiler.Ficus." + m, f) for m, fs in [
     ("Mono.Spec.Phases", "workerFn"),
     ("Mono.Unbox", "unboxProgram"),
 ] for f in fs.split()]
-APART = [("Compiler.Json.String", "fromStringUnsafe"), ("Compiler.Elm.String", "fromName")]
+APART = [("Compiler.Json.String", "fromStringUnsafe"), ("Compiler.Elm.String", "fromName"), ("Compiler.Elm.Docs", "dString")] + [("Compiler.Bytes.Decode", "string" + n) for n in ("8", "16", "32")]
 
-for module, name in SLOW + APART:
+for module, name in (SLOW if "--slow" in sys.argv else []) + APART:
     path = os.path.join(sys.argv[1], module.replace(".", "/") + ".fic")
     if not os.path.exists(path): continue
     text = open(path).read()

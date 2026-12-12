@@ -147,18 +147,18 @@ def main():
         for name, kernels, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
             w = os.path.join(a.work, "all-" + name); wlib = os.path.join(w, "lib"); wout = os.path.join(w, "out")
             shutil.copytree(os.path.join(lib, "T5"), os.path.join(wlib, "T5"))
-            if kernels: shutil.copytree(stubs, os.path.join(wlib, "Kernel"))
             names = os.path.join(TOOL, "t5-names.tsv"); more = []
+            if kernels:
+                shutil.copytree(stubs, os.path.join(wlib, "Kernel"))
+                inio.kernel(t5, names, os.path.join(wlib, "Kernel", "IO.fic"))
             if assume:
                 shutil.copy(os.path.join(assumed, "T5Assumed.fic"), wlib)
-                text = open(names).read() + open(os.path.join(assumed, "names.tsv")).read()
-                names = os.path.join(w, "names.tsv"); open(names, "w").write(text); more = ["--assume"]
+                more = ["--assume"]
             rc, out = run([t5, "translate", "--hie", a.hie, "--out", wout, "--lib", wlib, "--names", names, "--subset"] + more + ["all", "+RTS", "-M6g"], ROOT)
             counts = [l for l in out.splitlines() if "names) kept" in l or "fully mapped" in l]
             d = project(a.work, "all-" + name + "-project", [wout, wlib]); src = os.path.join(d, "src")
             if assume:
-                # Terminal.Main is the program, not a module; the string types are String for their users (decision 7)
-                os.remove(os.path.join(src, "Terminal", "Main.fic"))
+                # the string types are String for their users (decision 7)
                 run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic", "Compiler/String.fic:String", "Compiler/AST/Prim/TypeName.fic", "Compiler/AST/Prim/Name.fic", "Compiler/AST/Prim/Module.fic"], src)
                 print(run([sys.executable, os.path.join(assumed, "held.py"), "."], src)[1], end="")
             files = []
@@ -167,7 +167,10 @@ def main():
                     q = os.path.join(p, f)
                     if f.endswith(".fic"): files.append(os.path.relpath(q, d))
                     else: os.remove(q)
-            rc, out = run([compiler, "make"] + sorted(files) + ["--output=/dev/null"], d, env)
+            # C: for JavaScript some functions take minutes (check/issues/let-time)
+            mods = sorted(f[4:-4].replace("/", ".") for f in files)
+            open(os.path.join(src, "Main.fic"), "w").write("module Main exposing (main)\n\n%s\n\n\nmain : Program () () ()\nmain =\n    Platform.worker { init = \\_ -> ( (), Cmd.none ), update = \\_ m -> ( m, Cmd.none ), subscriptions = \\_ -> Sub.none }\n" % "\n".join("import " + m for m in mods))
+            rc, out = run([compiler, "make", "src/Main.fic", "--output=main.c"], d, env)
             say(rc == 0, "all modules, %s: %s; %d files compile" % (name, ", ".join(counts), len(files)))
             if rc: print(out[-6000:])
     print("%d failed" % bad)

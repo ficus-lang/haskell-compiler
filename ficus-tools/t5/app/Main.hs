@@ -13,7 +13,7 @@ import System.Exit
 import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
 import System.Process (readProcess)
 
-import T5.Fic (Issue(..), Kind(..), Ref(..))
+import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
 import T5.InIO
 import T5.Module
@@ -136,7 +136,8 @@ translated :: (HMod -> Cx) -> [HMod] -> [(HMod, (Cx, [Emitted]))]
 translated cxOf mods = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
   where
     -- R16: after the type that they show
-    withShow cx m e = e : [ Emitted top [] (emPos e) True | t <- Map.findWithDefault [] (hmName m) showing, typeName cx (hmName m, t) `elem` definedTypes (emTop e), Just top <- [Map.lookup (hmName m, t) shows'] ]
+    withShow cx m e = e : [ Emitted top [] (emPos e) True | t <- Map.findWithDefault [] (hmName m) showing, isType (typeName cx (hmName m, t)) (emTop e), Just top <- [Map.lookup (hmName m, t) shows'] ]
+    isType t = \case { TopType n _ _ _ _ -> n == t; TopAlias n _ _ -> n == t; _ -> False }
     showing = Map.fromListWith (++) [ (h, [t]) | (h, t) <- Map.keys shows' ]
     shows' = case plain of
       [] -> Map.empty

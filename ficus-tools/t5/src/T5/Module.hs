@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 -- | A whole module: header (R1), imports computed from the names used, declarations in source order with the comments
 -- between them, and the subset that can be compiled while parts are unmapped.
-module T5.Module (Output(..), translateModule, Request(..), allDefined, definedTypes, jointSubset, refsOf, fullyMapped, assume) where
+module T5.Module (Output(..), translateModule, Request(..), allDefined, jointSubset, refsOf, fullyMapped, assume) where
 
 import Data.List (intercalate, isPrefixOf, nub, sort)
 import qualified Data.Map.Strict as Map

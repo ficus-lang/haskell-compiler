@@ -1607,7 +1607,7 @@ overLiteral cx e v = case v of
                  | otherwise -> pure (Num (showRational f))
   HsIsString _ s -> stringLiteral cx e (unpackFS s)
   where
-    ty = exprType (cxProj cx) (hmHie (cxMod cx)) e
+    ty = literalType cx e
 
 
 showRational :: FractionalLit -> String
@@ -1615,8 +1615,17 @@ showRational f = show (fromRational (rationalFromFractionalLit f) :: Double)
 
 
 -- | Overloaded: a literal at type Name is a String too (decision 7).
+-- | HIE files have several types at an overloaded literal, in any order: the one of `fromString` or `fromInteger` says which
+-- is the literal's.
+literalType :: Cx -> LHsExpr GhcPs -> Maybe Ty
+literalType cx e = case [ t | TyFun a t <- typesAt (hmHie (cxMod cx)) (exprAt e), isStringTy proj a || fmap nrOcc (tyHead a) == Just "Integer" ] of
+  t : _ -> Just t
+  [] -> exprType proj (hmHie (cxMod cx)) e
+  where proj = cxProj cx
+
+
 stringLiteral :: Cx -> LHsExpr GhcPs -> String -> Tr Exp
-stringLiteral cx e s = case exprType (cxProj cx) (hmHie (cxMod cx)) e of
+stringLiteral cx e s = case literalType cx e of
   Nothing -> pure (Str s)
   Just t | isStringTy (cxProj cx) t -> pure (Str s)
          | otherwise -> case shortTy (cxProj cx) t of
@@ -2325,7 +2334,12 @@ keyed row as = if rowShape row == "key" then TCon (builtinRef "Basics" "Int") []
 -- | R18: `f (List b)` is one type variable.
 appliedVar :: Cx -> String -> [Ty] -> String
 appliedVar cx f as = mangle (f ++ concatMap (tyWord name) as)
-  where name c = maybe (nrOcc c) (typeName cx) (qname c)
+  where
+    -- a Map of the project beside the Map of the library: two types, two names
+    name c = case qname c of
+      Just q | Map.member q (prTypes (cxProj cx)), nrOcc c `elem` ["Map", "Set", "List", "Maybe", "Either"] -> filter (/= '.') (fst q) ++ typeName cx q
+             | otherwise -> typeName cx q
+      Nothing -> nrOcc c
 
 
 -- | A type from the HIE file. Only for types that the source does not write.
