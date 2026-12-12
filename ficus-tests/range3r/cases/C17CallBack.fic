@@ -1,7 +1,8 @@
 module Main exposing (main)
 
 -- A guarded loop whose body calls a function that comes back to the same loop: frames of the fast and of the slow loop of one clone are
--- active at the same time (ranges that fit and ranges that do not), with the vector held by every level; then 20,000 levels.
+-- active at the same time (ranges that fit and ranges that do not), with the vector held by every level; then 1,000 levels
+-- (what WASM's stack holds; depth.py finds the limits).
 
 import Iter
 import Vector exposing (Vector)
@@ -61,9 +62,9 @@ far d v =
 report : () -> List ()
 report _ =
     [ show "tree" ((\v -> List.map Vector.toList [ tree 5 v, tree 6 v, tree 4 (vec 5), v ]) (vec 6))
-    , show "deep" (List.map Vector.toList [ deep 20000 (vec 3), deep 20000 (vec 2) ])
+    , show "deep" (List.map Vector.toList [ deep 1000 (vec 3), deep 1000 (vec 2) ])
     , show "count" ((\v -> [ count 5 v, count 8 v, count 7 (vec 5) ]) (vec 7))
-    , show "far" [ far 20000 (vec 3), far 20000 (vec 2) ]
+    , show "far" [ far 1000 (vec 3), far 1000 (vec 2) ]
     ]
 
 
