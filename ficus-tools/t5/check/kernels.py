@@ -62,7 +62,7 @@ def haskell(run, r, files, needed):
     for x in ("compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"): os.makedirs(os.path.join(r, x))
     for a, b in files.items():
         os.makedirs(os.path.dirname(os.path.join(r, b)), exist_ok=True); shutil.copy(os.path.join(ROOT, a), os.path.join(r, b))
-    return run(["ghc", "-v0", "-w", "-O0"] + packages(run, r) + [x for p in needed for x in ("-package", p)]
+    return run(["ghc", "-v0", "-w", "-O0", "-hide-all-packages"] + packages(run, r) + [x for p in ["base"] + needed for x in ("-package", p)]
                + ["-icompiler/src:builder/src:src/utils", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want", "+RTS", "-M6g"], r)
 
 

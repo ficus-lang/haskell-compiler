@@ -218,12 +218,20 @@ isBuiltin n = \case { Var (Ref m _ s) -> m `elem` ["Basics", "Maybe", "Result"] 
 
 siblings :: Cx -> Siblings
 siblings cx r
-  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO"] = Map.lookup (refName r) builtins
+  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO", "Kernel.Doc", "Kernel.Ansi"] = Map.lookup (refName r) builtins
   | otherwise = Map.lookup (refHome r, refName r) project
   where
     b m ns = [ (n, [ (Ref m Nothing k, a) | (k, a) <- ns ]) | (n, _) <- ns ]
     builtins = Map.fromList (b "Basics" [("True", 0), ("False", 0)] ++ b "Basics" [("LT", 0), ("EQ", 0), ("GT", 0)]
-      ++ b "Maybe" [("Just", 1), ("Nothing", 0)] ++ b "Result" [("Ok", 1), ("Err", 1)] ++ b "T5.IO" [("ExitSuccess", 0), ("ExitFailure", 1)])
+      ++ b "Maybe" [("Just", 1), ("Nothing", 0)] ++ b "Result" [("Ok", 1), ("Err", 1)] ++ b "T5.IO" [("ExitSuccess", 0), ("ExitFailure", 1)]
+      ++ b "Kernel.Doc" [("SFail", 0), ("SEmpty", 0), ("SChar", 2), ("SText", 3), ("SLine", 2), ("SSGR", 2)]
+      ++ concatMap (b "Kernel.Ansi")
+          [ [ ("Reset", 0), ("SetConsoleIntensity", 1), ("SetItalicized", 1), ("SetUnderlining", 1), ("SetBlinkSpeed", 1), ("SetVisible", 1)
+            , ("SetSwapForegroundBackground", 1), ("SetColor", 3), ("SetRGBColor", 2), ("SetPaletteColor", 2), ("SetDefaultColor", 1) ]
+          , [("Foreground", 0), ("Background", 0)], [("Dull", 0), ("Vivid", 0)]
+          , [ (k, 0) | k <- ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"] ]
+          , [("BoldIntensity", 0), ("FaintIntensity", 0), ("NormalIntensity", 0)], [("SingleUnderline", 0), ("DoubleUnderline", 0), ("NoUnderline", 0)]
+          , [("SlowBlink", 0), ("RapidBlink", 0), ("NoBlink", 0)] ])
     project = Map.fromList
       [ ((homeOf cx m, conName cx (m, ciName c)), [ (Ref (homeOf cx m) Nothing (conName cx (m, ciName k)), ficusArity k) | k <- tiCons t ])
       | ((m, _), t) <- Map.toList (prTypes (cxProj cx)), Map.member m (cxModules cx), c <- tiCons t ]
