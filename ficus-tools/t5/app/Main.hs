@@ -3,7 +3,7 @@ module Main (main) where
 
 import Control.Monad
 import Data.Graph (SCC(..), stronglyConnComp)
-import Data.List (intercalate, isPrefixOf, partition, sortOn)
+import Data.List (intercalate, isInfixOf, isPrefixOf, partition, sortOn)
 import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -13,6 +13,7 @@ import System.Exit
 import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
 import System.Process (readProcess)
 
+import T5.Embedded (embeddedModule, embeddings)
 import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
 import T5.InIO
@@ -105,7 +106,9 @@ libModules dir = Set.fromList <$> go dir
 isKernel :: String -> Bool
 isKernel m = m `elem`
   [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
-  , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
+  , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils"
+  -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
+  , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 
 
 -- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
@@ -169,7 +172,7 @@ runTranslate table out sub assumed lib wanted proj mods = do
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
       everything = Map.fromList [ (hmName m, x) | (m, x) <- translated (contexts table proj mods) mods ]
       prepared = [ everything Map.! hmName m | m <- chosen ]
-      outputs | sub = jointSubset (Map.fromSet (const Nothing) lib) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
+      outputs | sub = jointSubset (Map.insert "Embedded" Nothing (Map.fromSet (const Nothing) lib)) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
   unless (null unknown) $ putStrLn ("no such module: " ++ unwords unknown) >> exitFailure
   report <- forM (zip chosen outputs) $ \(m, o) -> do
@@ -181,6 +184,7 @@ runTranslate table out sub assumed lib wanted proj mods = do
           ++ show (n Note) ++ " notes" ++ (if sub then ", left out " ++ show (length (ouDropped o)) else "") ++ " -> " ++ file
     putStrLn summary
     pure (n Unmapped + n Pending, [summary] ++ map (("  " ++) . showIssue m) (ouIssues o) ++ [ "  LEFT OUT " ++ a ++ ": " ++ b | (a, b) <- ouDropped o ])
+  when (any (("\nimport Embedded\n" `isInfixOf`) . ouText) outputs) $ writeFile (out </> "Embedded.fic") =<< embeddedModule (embeddings mods)
   writeFile (out </> "t5-report.txt") (unlines (concatMap snd report))
   let keptNames p = [ hmName m ++ "\t" ++ show d | (m, (_, es), o) <- zip3 chosen prepared outputs, e <- es, p m e, d : _ <- [Set.toList (allDefined [e])], d `Set.member` ouDefined o ]
       kept = length . keptNames

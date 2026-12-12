@@ -1,0 +1,19 @@
+module Kernel.Environment exposing (lookup)
+
+-- The environment as a value (R13; kernel, by hand): for the switches of the compiler, which Haskell reads with
+-- `unsafePerformIO (lookupEnv ..)`. It is what the program was started with. `setEnv` and what comes after it: Kernel.IO.
+
+
+{-| "" when the variable is not there, else "=" and its value
+-}
+extern "t5_environment" environment : String -> String
+
+
+lookup : String -> Maybe String
+lookup name =
+    case String.uncons (environment name) of
+        Just ( _, value ) ->
+            Just value
+
+        Nothing ->
+            Nothing

@@ -1,0 +1,71 @@
+module T5.EditDistance exposing (distance, unitCosts)
+
+{-| The package edit-distance, as Reporting.Suggest uses it: insertions, deletions, substitutions and exchanges of two neighbours
+(`restricted`: none inside another), each at the cost 1.
+-}
+
+import Vector exposing (Vector)
+
+
+unitCosts : ()
+unitCosts =
+    ()
+
+
+distance : () -> String -> String -> Int
+distance _ first second =
+    let
+        target =
+            Vector.fromList (String.toList second)
+
+        go chars row before previous older =
+            case chars of
+                [] ->
+                    cell (Vector.length target) previous
+
+                char :: rest ->
+                    go rest (row + 1) (Just char) (next char before target row previous older) previous
+    in
+    go (String.toList first) 1 Nothing (Vector.initialize (Vector.length target + 1) (\i -> i)) Vector.empty
+
+
+{-| The row of one more character, from the last row and the one above it.
+-}
+next : Char -> Maybe Char -> Vector Char -> Int -> Vector Int -> Vector Int -> Vector Int
+next char before target row previous older =
+    let
+        go column left built =
+            if column > Vector.length target then
+                built
+
+            else
+                let
+                    here =
+                        Vector.get (column - 1) target
+
+                    best =
+                        min (min (left + 1) (cell column previous + 1))
+                            (cell (column - 1) previous
+                                + (if here == Just char then
+                                    0
+
+                                   else
+                                    1
+                                  )
+                            )
+
+                    swapped =
+                        if column > 1 && before /= Nothing && here == before && Vector.get (column - 2) target == Just char then
+                            min best (cell (column - 2) older + 1)
+
+                        else
+                            best
+                in
+                go (column + 1) swapped (Vector.push swapped built)
+    in
+    go 1 row (Vector.push row Vector.empty)
+
+
+cell : Int -> Vector Int -> Int
+cell index row =
+    Maybe.withDefault 0 (Vector.get index row)

@@ -21,6 +21,7 @@ import GHC.Types.Name.Reader (RdrName(..), rdrNameOcc)
 import GHC.Types.SourceText (IntegralLit(..), FractionalLit, rationalFromFractionalLit)
 import GHC.Types.SrcLoc
 
+import T5.Embedded
 import T5.Exhaust
 import T5.Fic
 import T5.Fixity
@@ -329,6 +330,8 @@ expr cx env top@(L l e) = case e of
       | otherwise -> hole Pending "R13" ("quasiquote [" ++ q ++ "|") pos
   -- `$(Crash.crash 'name)`, `$(Map.require 'name)`: a function that knows its place
   HsUntypedSplice _ (HsUntypedSpliceExpr _ x)
+    | Just (mt, p : ps) <- embeddedFiles x -> pure (foldl (Bin "++") (embedded (embeddedName mt p)) (map (embedded . embeddedName mt) ps))
+    | Just v <- buildValue x -> pure (embedded (embeddedName False v))
     | HsApp _ f (L _ (HsUntypedBracket _ (VarBr _ _ n))) <- unLoc (bare x), (line, _, _, _) <- pos ->
         let here = [Str (hmName (cxMod cx) ++ "." ++ occS (unLoc n)), Num (show line)]
             lib m k = Var (Ref m (Just m) k)
@@ -342,6 +345,7 @@ expr cx env top@(L l e) = case e of
   HsAppType _ x _ -> probes [x] >> un "R18" "type application"
   _ -> un "-" (constructorName e)
   where
+    embedded k = Var (Ref "Embedded" (Just "Embedded") k)
     pos = posOf (locA l)
     un = \r w -> hole Unmapped r w pos
     bare y = case y of { L _ (HsPar _ z) -> bare z; _ -> y }
@@ -578,6 +582,20 @@ cut count = \case
   x -> x
 
 
+-- | R13: an action that only reads the environment, as a value: what does not change while the program runs needs no IO.
+withoutIO :: Exp -> Maybe Exp
+withoutIO = \case
+  App (Var (Ref "T5.IO" _ "map")) [f, a] -> (\x -> applyLam f [x]) <$> withoutIO a
+  App (Var (Ref "T5.IO" _ "ok")) [x] -> Just x
+  act@(App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n]) | not (setHere act) -> Just (App (Var (Ref "Kernel.Environment" (Just "Kernel.Environment") "lookup")) [n])
+  Bind (Var (Ref "T5.IO" _ "chain")) a (PVar v) b -> (\x y -> Let [Fun v Nothing [] x] y) <$> withoutIO a <*> withoutIO b
+  _ -> Nothing
+
+-- | `Make.run` sets FICUS_DOM_RECOVER before it is read: a top level value of Ficus is computed at the start, so too early.
+setHere :: Exp -> Bool
+setHere = \case { App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n] -> n == Str "FICUS_DOM_RECOVER"; _ -> False }
+
+
 -- | A lambda with variables only is applied at once.
 applyLam :: Exp -> [Exp] -> Exp
 applyLam f as = case f of
@@ -691,6 +709,8 @@ applyName cx env n args = case resolve cx n of
       ("$", _) -> pure (binary "<|")
       ("$!", _) -> pure (binary "<|")
       ("seq", _ : b : as) -> pure (app b as)
+      ("unsafePerformIO", act : as) | Just x <- withoutIO act -> pure (app x as)
+                                    | setHere act -> un "R13" "unsafePerformIO (lookupEnv) of a variable that the program sets itself"
       ("maybe", d : f : m : as) -> (`app` as) <$> elimMaybe d f m
       ("fromMaybe", d : m : as) -> (`app` as) <$> defaultMaybe d m
       ("either", f : g : x : as) -> do
@@ -705,6 +725,17 @@ applyName cx env n args = case resolve cx n of
         if harmless b then pure (App (Var (Ref "T5.Maybe" (Just "T5.Maybe") "orElse")) [a, b]) else do
           v <- fresh "found"
           pure (Case a [(PCon (builtinRef "Maybe" "Nothing") [], b), (PVar v, Local v)])
+      (s, _) | nrMod r == Just "GHC.Internal.Text.Read", s `elem` ["read", "readMaybe", "reads"], Just res <- snd . splitFun <$> ty ->
+        let value = case expand proj res of
+              TyCon _ [a] | s == "readMaybe" -> a
+              TyCon _ [a] | s == "reads" -> case expand proj a of { TyCon _ (b : _) -> b; b -> b }
+              a -> a
+        in case numType proj value of
+          Just NInt -> pure (app (Var (Ref "T5.Read" (Just "T5.Read") s)) args)
+          Just NFloat -> pure (app (Var (Ref "T5.Read" (Just "T5.Read") (s ++ "Float"))) args)
+          _ -> un "R16" (s ++ " at " ++ shortTy proj value)
+      ("genericIndex", _) | Just (_ : i : _, _) <- splitFun <$> ty, Just fs <- numType proj i >>= (`conversion` NInt) ->
+        needs 2 (\case { [xs, n'] -> pure (App (Var (Ref "T5.List" (Just "T5.List") "index")) [xs, number' fs n']); _ -> un "R12" "genericIndex" })
       ("Tip", []) -> pure (if maybe False ((== "Data.Set") . take 8) (nrMod r) then Var (Ref "T5.Set" (Just "T5.Set") "empty") else inMap "empty")
       -- too few arguments for the rules above: name the missing ones
       (s, _) | Just n' <- lookup s [("maybe", 3), ("fromMaybe", 2), ("either", 3), ("seq", 2), ("flip", 3)], length args < n' -> etaTo n'

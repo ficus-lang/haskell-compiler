@@ -1,5 +1,5 @@
 module T5.Integer exposing
-    ( Integer, pow, div, mod, quot, rem, divMod, quotRem, and, negate, abs, even, odd
+    ( Integer, pow, div, mod, quot, rem, divMod, quotRem, and, or, xor, complement, shiftL, shiftR, showHex, negate, abs, even, odd
     , fromInt, fromWord64, toInt, toFloat, toString, fromString, literal
     )
 
@@ -133,15 +133,82 @@ odd (Integer a) =
     BigInt.isOdd a
 
 
-{-| `a .&. b`, when one of the two is in the range of a 64 bit mask that is not negative.
--}
 and : Integer -> Integer -> Integer
 and a b =
     if isMask a || isMask b then
         Integer (BigInt.fromInt (Bitwise64.and (toInt a) (toInt b)))
 
     else
-        T5.Crash.crash "T5.Integer.and" 0 "T5.Integer.and: both numbers are negative or above 64 bits"
+        limbs Bitwise64.and a b
+
+
+or : Integer -> Integer -> Integer
+or a b =
+    limbs Bitwise64.or a b
+
+
+xor : Integer -> Integer -> Integer
+xor a b =
+    limbs Bitwise64.xor a b
+
+
+complement : Integer -> Integer
+complement a =
+    negate a - one
+
+
+shiftL : Integer -> Int -> Integer
+shiftL a n =
+    a * pow (fromInt 2) n
+
+
+shiftR : Integer -> Int -> Integer
+shiftR a n =
+    div a (pow (fromInt 2) n)
+
+
+{-| Both numbers as 32 bits at a time of an endless two's complement, where a number ends as 0 or -1.
+-}
+limbs : (Int -> Int -> Int) -> Integer -> Integer -> Integer
+limbs func a b =
+    if isSign a && isSign b then
+        fromInt (func (toInt a) (toInt b))
+
+    else
+        let
+            ( highA, lowA ) =
+                divMod a limb
+
+            ( highB, lowB ) =
+                divMod b limb
+        in
+        limbs func highA highB * limb + fromInt (func (small lowA) (small lowB))
+
+
+limb : Integer
+limb =
+    fromInt 4294967296
+
+
+isSign : Integer -> Bool
+isSign a =
+    a == zero || a == negate one
+
+
+showHex : Integer -> String -> String
+showHex a rest =
+    let
+        ( high, low ) =
+            divMod a (fromInt 16)
+
+        digit =
+            String.slice (small low) (small low + 1) "0123456789abcdef"
+    in
+    if high == zero then
+        digit ++ rest
+
+    else
+        showHex high (digit ++ rest)
 
 
 isMask : Integer -> Bool

@@ -884,3 +884,41 @@ value	Data.Vector	unsafeLast	-	T5.Vector.last	-
 type	Data.Scientific	Scientific	-	Kernel.Scientific.Scientific	-
 con	Data.Text.Lazy.Builder.RealFloat	Generic	-	Kernel.Scientific.Generic	-
 value	Data.Scientific	formatScientific	-	Kernel.Scientific.formatScientific	-
+#
+# --- T5-rules3: graphs, arrays and the queue, as far as the compiler uses them
+type	Data.Graph	Graph	-	T5.Graph.Graph	-
+type	Data.Graph	SCC	-	T5.Graph.SCC	-
+con	Data.Graph	AcyclicSCC	-	T5.Graph.AcyclicSCC	-
+con	Data.Graph	CyclicSCC	-	T5.Graph.CyclicSCC	-
+type	Data.Tree	Tree	-	T5.Graph.Tree	-
+con	Data.Tree	Node	-	T5.Graph.Node	-
+value	Data.Graph	scc	-	T5.Graph.scc	-
+value	Data.Graph	stronglyConnComp	-	T5.Graph.stronglyConnComp	-
+value	Data.Graph	flattenSCC	-	T5.Graph.flattenSCC	-
+type	GHC.Internal.Arr	Array	-	T5.Array.Array	-
+value	GHC.Internal.Arr	!	-	T5.Array.get	-
+value	GHC.Internal.Arr	array	-	T5.Array.array	-
+value	GHC.Internal.Arr	listArray	-	T5.Array.listArray	-
+value	GHC.Internal.Arr	bounds	-	T5.Array.bounds	-
+type	Data.Sequence.Internal	Seq	-	T5.Seq.Seq	-
+type	Data.Sequence.Internal	ViewL	-	T5.Seq.ViewL	-
+con	Data.Sequence.Internal	EmptyL	-	T5.Seq.EmptyL	-
+con	Data.Sequence.Internal	:<	-	T5.Seq.First	-
+value	Data.Sequence.Internal	empty	-	T5.Seq.empty	-
+value	Data.Sequence.Internal	|>	-	T5.Seq.push	-
+value	Data.Sequence.Internal	viewl	-	T5.Seq.viewl	-
+#
+# --- T5-rules3: single names
+con	GHC.Internal.Data.Functor.Identity	Identity	-	Basics.identity	same
+value	GHC.Internal.Data.Functor.Identity	Identity	-	Basics.identity	same
+value	GHC.Internal.Data.Functor.Identity	runIdentity	-	Basics.identity	same
+value	GHC.Internal.Base	unsafeChr	-	Char.fromCode	-
+value	GHC.Internal.Unicode	isControl	-	T5.Char.isControl	-
+value	GHC.Internal.Unicode	generalCategory	-	T5.Char.category	-
+con	GHC.Internal.Unicode	Space	-	T5.Char.Space	-
+con	GHC.Internal.Unicode	Format	-	T5.Char.Format	-
+value	GHC.Internal.Numeric	showHex	arg1:Integer	T5.Integer.showHex	-
+value	Text.EditDistance	restrictedDamerauLevenshteinDistance	-	T5.EditDistance.distance	-
+value	Text.EditDistance.EditCosts	defaultEditCosts	-	T5.EditDistance.unitCosts	-
+value	Paths_elm	version	-	Embedded.version	-
+value	GHC.Internal.Data.Version	versionBranch	-	Basics.identity	same

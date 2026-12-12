@@ -43,6 +43,7 @@ monadOf p t = case expand p t of
           -- `Monad m => StateT s m a`: only Type.Type has such functions, and uses them at that monad
           _ -> MLib "StateM"
         "IO" -> MLib "IO"
+        "Identity" -> MLib "Identity"
         "ST" -> MNone Unmapped "R24" "ST"
         "Q" -> MNone Unmapped "R13" "Q (Template Haskell)"
         -- a functor only

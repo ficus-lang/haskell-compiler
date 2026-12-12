@@ -197,3 +197,23 @@ int64_t t5_bytes_index(const uint8_t *a, size_t n, int64_t i, int64_t la, int64_
 int64_t t5_text_at(const char *text, size_t n, const uint8_t *bytes, size_t size, int64_t at) {
     return at >= 0 && (size_t)at <= size && n <= size - (size_t)at && memcmp(text, bytes + at, n) == 0;
 }
+
+/* Kernel.Environment: "" if the variable is not there, else "=" and its value */
+fic_str t5_environment(const char *name, size_t n) {
+    char *key = (char *)malloc(n + 1), *text;
+    const char *value;
+    size_t k;
+    fic_str r;
+    if (!key) abort();
+    memcpy(key, name, n); key[n] = 0;
+    value = getenv(key);
+    free(key);
+    if (!value) return fic_ffi_string("", 0);
+    k = strlen(value);
+    text = (char *)malloc(k + 1);
+    if (!text) abort();
+    text[0] = '='; memcpy(text + 1, value, k);
+    r = fic_ffi_string(text, k + 1);
+    free(text);
+    return r;
+}

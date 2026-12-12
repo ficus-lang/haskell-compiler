@@ -77,7 +77,7 @@ arithmetic t f as = case (t, f, as) of
     _ | Just g <- shift "Bitwise64" 64 f n -> Just (App g [Num n, a])
     _ -> int
   (NInt, _, _) -> int
-  (NInteger, ".&.", _) -> Just (integerFn "and")
+  (NInteger, _, _) | Just g <- lookup f [(".&.", "and"), (".|.", "or"), ("xor", "xor"), ("complement", "complement"), ("shiftL", "shiftL"), ("unsafeShiftL", "shiftL"), ("shiftR", "shiftR"), ("unsafeShiftR", "shiftR")] -> Just (integerFn g)
   (NInteger, _, _) | f `elem` ["div", "mod", "quot", "rem", "divMod", "quotRem", "even", "odd", "negate", "abs"] -> Just (integerFn f)
   (NInteger, "^", _) -> Just (integerFn "pow")
   (NInteger, _, _) -> Nothing
