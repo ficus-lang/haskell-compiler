@@ -12,7 +12,9 @@
 #include <math.h>
 #include <poll.h>
 #include <pthread.h>
-#include <signal.h>
+#ifndef __wasi__                                                    /* an #error there; fic_io.h reads it under the same condition */
+#  include <signal.h>
+#endif
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>

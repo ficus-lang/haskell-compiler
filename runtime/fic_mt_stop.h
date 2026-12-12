@@ -39,7 +39,10 @@ static int fic_mt_stdout_lock(void) {
 static int fic_mt_ending;                                          /* atomic */
 static void fic_mt_finish(int code) __attribute__((noreturn));
 static void fic_mt_finish(int code) {
-  if (__atomic_exchange_n(&fic_mt_ending, 1, __ATOMIC_ACQ_REL)) for (;;) pause();
+  if (__atomic_exchange_n(&fic_mt_ending, 1, __ATOMIC_ACQ_REL)) for (;;) {     /* not pause(): WASI does not declare it */
+    struct timespec d;
+    d.tv_sec = 1; d.tv_nsec = 0; nanosleep(&d, NULL);
+  }
   if (fic_mt_stdout_lock()) fflush(stdout);                        /* never unlocked: nobody writes after it */
   _exit(code);
 }
