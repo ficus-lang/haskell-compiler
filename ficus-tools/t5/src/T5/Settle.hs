@@ -25,7 +25,14 @@ settle p m
       | (pos, is) <- Map.toList (hieIds h), i <- is, Nothing <- [nrMod (idName i)], Just poly@(TyForall _ _) <- [idTy i]
       , inst : _ <- [Map.findWithDefault [] pos (hieTys h)], not (isForall inst)
       , let own = quantified poly
-      , (v, t) <- Map.toList (instantiate p poly inst), v `Set.member` own, not (isVar v t) ])
+      , (v, t) <- [ (Map.findWithDefault w (nrKey (idName i), w) inside, u) | (w, u) <- Map.toList (instantiate p poly inst), w `Set.member` own ], not (isVar v t) ])
+    -- HIE files share types that differ only in the names of their variables, so that the variables of a function's
+    -- type may be those of another function; where the function is defined, its type has the variables of its body
+    inside = Map.fromList
+      [ ((nrKey (idName i), v), nrKey w)
+      | is <- Map.elems (hieIds h), i <- is, Just mono <- [idTy i], not (isForall mono), Just poly <- [Map.lookup (nrKey (idName i)) polys]
+      , (v, TyVar w) <- Map.toList (instantiate p poly mono), v `Set.member` quantified poly ]
+    polys = Map.fromList [ (nrKey (idName i), poly) | is <- Map.elems (hieIds h), i <- is, Nothing <- [nrMod (idName i)], Just poly@(TyForall _ _) <- [idTy i] ]
     isForall = \case { TyForall _ _ -> True; _ -> False }
     isVar v = \case { TyVar w -> nrKey w == v; _ -> False }
 

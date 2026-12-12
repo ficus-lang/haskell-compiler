@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 -- | R14 and R16: what a numeric function or `show` becomes at a type. Only tables and small decisions; a Nothing is
 -- reported by the caller.
-module T5.Numbers (Num'(..), numType, conversion, bigLiteral, arithmetic, showAt) where
+module T5.Numbers (Num'(..), numType, conversion, bigLiteral, bigLiteralFn, arithmetic, showAt) where
 
 import T5.Fic
 import T5.Front
@@ -61,7 +61,10 @@ conversion from to
 bigLiteral :: Integer -> Exp
 bigLiteral n
   | abs n <= 9223372036854775807 = Num (show n)
-  | otherwise = App (integer "literal") [Str (show n)]
+  | otherwise = App bigLiteralFn [Str (show n)]
+
+bigLiteralFn :: Exp
+bigLiteralFn = integer "literal"
 
 
 -- | A function of two or fewer numbers at a type, with its arguments. Nothing: no form at this type.
@@ -122,32 +125,46 @@ width = read . dropWhile (`notElem` ['0' .. '9'])
 
 -- | R16: the function that `show` is at a type; with True as it is shown as the argument of a constructor.
 showAt :: Project -> Bool -> Ty -> Maybe Exp
-showAt p nested t
-  | isStringTy p t = Just (shows' "string")
-  | isListTy p t, Just a <- elemTy p t = (\f -> App (shows' "list") [f]) <$> showAt p False a
-  | Just n <- numType p t = Just $ case n of
-      NInt | nested -> App (shows' "int") [true]
-           | otherwise -> Var (Ref "String" (Just "String") "fromInt")
-      NSized "Word64" -> lib "Word64" "toString"
-      NSized m | not (unsigned m), nested -> Bin "<<" (App (shows' "int") [true]) (lib m "toInt")
-               | otherwise -> lib m "toString"
-      NInteger | nested -> App (shows' "integer") [true]
-               | otherwise -> integer "toString"
-      NFloat -> App (shows' "float") [flag]
-  | otherwise = case expand p t of
-      TyCon c as | maybe True (\m -> take 3 m == "GHC") (nrMod c) -> case (nrOcc c, as) of
-        ("Char", []) -> Just (shows' "char")
-        ("Bool", []) -> Just (shows' "bool")
-        ("Ordering", []) -> Just (shows' "order")
-        ("Unit", []) -> Just (shows' "unit")
-        ("()", []) -> Just (shows' "unit")
-        ("Maybe", [a]) -> (\f -> App (shows' "maybe") [f, flag]) <$> showAt p True a
-        ("Either", [a, b]) -> (\f g -> App (shows' "either") [f, g, flag]) <$> showAt p True a <*> showAt p True b
-        (n, [a, b]) | n `elem` ["Tuple2", "(,)"] -> (\f g -> App (shows' "pair") [f, g]) <$> showAt p False a <*> showAt p False b
-        (n, [a, b, d]) | n `elem` ["Tuple3", "(,,)"] -> (\f g h -> App (shows' "triple") [f, g, h]) <$> showAt p False a <*> showAt p False b <*> showAt p False d
-        _ -> Nothing
-      _ -> Nothing
+showAt p = go 1
   where
+    -- `path` tells the variables of the lambdas apart
+    go :: Int -> Bool -> Ty -> Maybe Exp
+    go path nested t
+      | isStringTy p t || isText (expand p t) = Just (shows' "string")
+      | isListTy p t, Just a <- elemTy p t = (\f -> App (shows' "list") [f]) <$> sub 1 False a
+      | Just n <- numType p t = Just $ case n of
+          NInt | nested -> App (shows' "int") [true]
+               | otherwise -> Var (Ref "String" (Just "String") "fromInt")
+          NSized "Word64" -> lib "Word64" "toString"
+          NSized m | not (unsigned m), nested -> Bin "<<" (App (shows' "int") [true]) (lib m "toInt")
+                   | otherwise -> lib m "toString"
+          NInteger | nested -> App (shows' "integer") [true]
+                   | otherwise -> integer "toString"
+          NFloat -> App (shows' "float") [flag]
+      | containerOf p t == CMap, Just a <- elemTy p t = (\f g -> App (shows' "dict") [f, g, flag]) <$> sub 1 False (keyTy p t) <*> sub 2 False a
+      | containerOf p t == CSet, isCharTy p (maybe (keyTy p t) id (elemTy p t)) = Just (App (shows' "charSet") [flag])
+      | containerOf p t == CSet = (\f -> App (shows' "set") [f, flag]) <$> sub 1 False (maybe (keyTy p t) id (elemTy p t))
+      | otherwise = case expand p t of
+          TyCon c as | maybe True (\m -> take 3 m == "GHC") (nrMod c) -> case (nrOcc c, as) of
+            ("Char", []) -> Just (shows' "char")
+            ("Bool", []) -> Just (shows' "bool")
+            ("Ordering", []) -> Just (shows' "order")
+            ("Unit", []) -> Just (shows' "unit")
+            ("()", []) -> Just (shows' "unit")
+            ("Maybe", [a]) -> (\f -> App (shows' "maybe") [f, flag]) <$> sub 1 True a
+            ("Either", [a, b]) -> (\f g -> App (shows' "either") [f, g, flag]) <$> sub 1 True a <*> sub 2 True b
+            (n, _) | take 5 n == "Tuple" || take 2 n == "(,", length as >= 2 -> do
+              fs <- sequence [ sub i False a | (i, a) <- zip [1 ..] as ]
+              pure $ case fs of
+                [f, g] -> App (shows' "pair") [f, g]
+                [f, g, h] -> App (shows' "triple") [f, g, h]
+                _ -> let ls = [ Loc (negate (8000000000000 + path * 16 + i)) "part" | i <- [1 .. length fs] ]
+                     in Lam [tupP (map PVar ls)] (App (shows' "tuple") [Lst [ App f [Local l] | (f, l) <- zip fs ls ]])
+            _ -> Nothing
+          _ -> Nothing
+      where
+        sub i = go (path * 17 + i)
+        flag = if nested then true else Var (Ref "Basics" Nothing "False")
+    isText = \case { TyCon c [] -> nrOcc c == "Text" && take 9 (maybe "" id (nrMod c)) == "Data.Text"; _ -> False }
     shows' = lib "T5.Show"
     true = Var (Ref "Basics" Nothing "True")
-    flag = if nested then true else Var (Ref "Basics" Nothing "False")

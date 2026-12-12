@@ -9,7 +9,7 @@ import Control.Monad.State.Strict (State, get, modify', put, runState)
 import Data.Char (ord)
 import Data.Foldable (toList)
 import qualified Data.Map.Strict as Map
-import Data.List (nub)
+import Data.List (nub, sort)
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import qualified Data.Set as Set
 
@@ -375,7 +375,6 @@ expr cx env top@(L l e) = case e of
             (\x y z -> App (Var (Ref "T5.List" (Just "T5.List") "steps")) [x, y, z]) <$> expr cx env a <*> expr cx env b <*> expr cx env c
         | otherwise -> probes [a, b, c] >> un "R20" "range with a step at another type than Int"
     range x y = App (builtin "List" "range") [x, y]
-    number' fs = \case { Num n -> Num n; x -> applied fs x }
 
     -- operator chains, with their fixities resolved
     tree t = case applicative t [] of
@@ -396,7 +395,11 @@ expr cx env top@(L l e) = case e of
     operators = \case
       Leaf x -> expr cx env x
       NegTree (Leaf x@(L _ (HsOverLit _ (OverLit _ v)))) -> negative <$> overLiteral cx x v
-      NegTree x -> Neg <$> tree x
+      -- Ficus negates Int and Float only
+      NegTree x -> (case listToMaybe (mapMaybe (\l -> typeOf l >>= numType (cxProj cx)) (leaves x)) of
+        Just NInteger -> \e -> App (Var (Ref "T5.Integer" (Just "T5.Integer") "negate")) [e]
+        Just (NSized _) -> Bin "-" (Num "0")
+        _ -> Neg) <$> tree x
       Node a o b
         | Just s <- opName o, s `elem` ["$", "$!"] -> do
             b' <- tree b
@@ -406,7 +409,8 @@ expr cx env top@(L l e) = case e of
             b' <- tree b
             operator o [a', b']
 
-    negative = \case { Num n -> Num ('-' : n); x -> Neg x }
+    negative = \case { Num n -> Num ('-' : n); App f [Str n] | f == bigLiteralFn -> App f [Str ('-' : n)]; x -> Neg x }
+    leaves = \case { Leaf x -> [x]; NegTree x -> leaves x; Node a _ b -> leaves a ++ leaves b }
 
     -- `f a $ b`: b is one more argument of f, so that rules that look at all arguments see it; the `<|` is kept
     dollar a b' = case a of
@@ -523,12 +527,14 @@ spine cx env (L l e) args = case e of
       a <- expr cx env start
       xs' <- expr cx env xs
       let stringy = maybe False (isStringTy (cxProj cx)) (exprType (cxProj cx) (hmHie (cxMod cx)) xs)
+          number = exprType (cxProj cx) (hmHie (cxMod cx)) start >>= numType (cxProj cx)
+          (to, back) = fromMaybe ([], []) ((,) <$> (number >>= (`conversion` NInt)) <*> (number >>= conversion NInt))
       f' <- case a of
-        Num "0" -> pure f
+        Num "0" | null back -> pure f
         _ -> do
           i <- fresh "i"
           x <- fresh "x"
-          pure (Lam [PVar i, PVar x] (applyLam f [Bin "+" (Local i) a, Local x]))
+          pure (Lam [PVar i, PVar x] (applyLam f [applied back (if a == Num "0" then Local i else Bin "+" (Local i) (if null back then a else number' to a)), Local x]))
       pure (app (App (builtin "List" "indexedMap") [f', if stringy then toChars xs' else xs']) args)
 
 
@@ -560,6 +566,11 @@ applyLam :: Exp -> [Exp] -> Exp
 applyLam f as = case f of
   Lam ps b | length ps == length as, all harmless as, Just vs <- mapM (\case { PVar v -> Just v; _ -> Nothing }) ps -> substE (Map.fromList (zip (map locId vs) as)) b
   _ -> app f as
+
+
+-- | A literal has the type of its place.
+number' :: [Exp] -> Exp -> Exp
+number' fs = \case { Num n -> Num n; x -> applied fs x }
 
 
 -- | Functions one after the other: on a value, and as one function.
@@ -682,7 +693,7 @@ applyName cx env n args = case resolve cx n of
       ("repeat", _) -> un "R20" "repeat"
       ("take", [k, x]) | isInfinite' x -> do
         l <- fresh "count"
-        pure (if atomic k then App (builtin "List" "take") [k, cut k x] else Let [Fun l Nothing [] k] (App (builtin "List" "take") [Local l, cut (Local l) x]))
+        pure $ (if stringResult then fromChars else id) (if atomic k then App (builtin "List" "take") [k, cut k x] else Let [Fun l Nothing [] k] (App (builtin "List" "take") [Local l, cut (Local l) x]))
       (s, _) | Just n' <- lookup s zips, any isInfinite' args ->
         if length args < n' then etaTo n' else zipped n' s
       ("cycle", _) -> un "R20" "cycle"
@@ -732,6 +743,7 @@ applyName cx env n args = case resolve cx n of
       | s `elem` binaries, a : _ <- as = Just (needs 2 (at a))
       | s `elem` ["complement", "even", "odd", "popCount"], a : _ <- as = Just (needs 1 (at a))
       | s `elem` ["negate", "abs"], a : _ <- as, numType proj a == Just NInteger = Just (needs 1 (at a))
+      | s == "negate", a : _ <- as, Just (NSized _) <- numType proj a = Just (needs 1 (\case { [x] -> pure (Bin "-" (Num "0") x); _ -> un "R14" s }))
       | s `elem` ["minBound", "maxBound"] = Just (if isCharTy proj res then pure (Chr (if s == "minBound" then '\0' else '\x10FFFF')) else at res [])
       | s == "fromEnum", a : _ <- as, isCharTy proj a = Just (pure (app (builtin "Char" "toCode") args))
       | s == "toEnum", isCharTy proj res = Just (pure (app (builtin "Char" "fromCode") args))
@@ -1093,8 +1105,8 @@ applyName cx env n args = case resolve cx n of
                 e a b = App g [App (builtin "Tuple" "pair") [a], applyLam f [b]]
             pure (case x of { Tup [a, b] -> e a b; _ -> Case x [(p, e k v)] })
           CProj q | Just name <- memberName proj q "traverse", Just "Traversable" <- Just "Traversable" ->
-            -- the parameters are named in terms of `traverse`, whose variable is `f`; `mapM` has an `m`
-            genericCall cx pos (traverseKey q) (refIn cx (fst q) name) (subst (Map.singleton "m" (TyVar (NameRef Nothing "f" 0))) <$$> types) xs
+            -- `mapM` has the variables of `traverse` in the same order
+            genericCall cx pos (traverseKey q) (refIn cx (fst q) name) types xs
           _ -> container c
         maybeTy b = TyCon (NameRef (Just "GHC.Internal.Maybe") "Maybe" 0) [b]
         inner r = elemTy proj r >>= elemTy proj
@@ -1389,17 +1401,16 @@ doBlock cx env0 stmts pos = case doMonad proj (hmHie (cxMod cx)) stmts of
     chain t b e = method cx pos t "chain" (case (elemTy proj =<< exprType proj (hmHie (cxMod cx)) e, b) of { (Just a, Just b') -> [a, b']; _ -> [] })
 
 
-(<$$>) :: (b -> c) -> Maybe (a, b) -> Maybe (a, c)
-f <$$> x = fmap (fmap f) x
-
-
 -- | R18: a call of a function that takes class functions as parameters.
 genericCall :: Cx -> Pos -> QName -> Ref -> Maybe (Ty, Ty) -> [Exp] -> Tr Exp
 genericCall cx pos q r types args
   | Just g <- cxGen cx, gnSelf g == q = pure (app (Var (selfRef r)) args)
   | otherwise = case (Map.lookup q (cxGenerics cx), types) of
       (Just (Right ps), Just (inst, poly)) -> do
-        let s = matchTy (cxProj cx) poly inst
+        -- HIE files share types that differ only in the names of their variables: the order tells which is which
+        let names = if take 12 (snd q) == "traverse of " then ["f", "a", "b"] else Map.findWithDefault [] q (prSigVars (cxProj cx))
+            -- from the end: a method has the variable of its class before its own
+            s = Map.fromList [ (Map.findWithDefault v v (Map.fromList (zip (reverse (bound poly)) (reverse names))), t) | (v, t) <- Map.toList (matchTy (cxProj cx) poly inst) ]
         fs <- forM ps $ \(k, t) ->
           let t' = subst s t
               at = snd (splitFun t')
@@ -1410,6 +1421,7 @@ genericCall cx pos q r types args
       _ -> hole Unmapped "R18" "call of a generic function at an unknown type" pos
   where
     varAt = \case { TyVar _ -> True; _ -> False }
+    bound = \case { TyForall v t -> nrOcc v : bound t; TyQual _ t -> bound t; _ -> [] }
     methodOfMonoid k _ at = monoidFn cx pos at k
 
 
@@ -2559,12 +2571,33 @@ translateDecls cx = concatMap one decls
         instanceDecl i = case instanceHead i of
           Just ("Ord", t, _) | Just ti <- Map.lookup (m, t) (prTypes proj), not (tiAlias ti) -> pure []
                              | otherwise -> probeMethods i >> un "R17" "Ord instance away from its type"
-          Just ("Eq", _, _) -> probeMethods i >> un "R17" "hand written Eq instance"
+          Just ("Eq", _, _) | all structural (toList (cid_binds i)), not (null (cid_binds i)) -> pure []
+                            | otherwise -> probeMethods i >> un "R17" "hand written Eq instance"
           Just ("Show", _, _) -> probeMethods i >> un "R16" "Show instance"
           Just (c, t, as) | c `elem` ["Functor", "Applicative", "Monad", "Foldable", "Traversable"], Map.member (m, t) (prMembers proj) ->
                               concat <$> mapM (instanceMethod (m, t) as) (toList (cid_binds i))
                           | otherwise -> probeMethods i >> un "R25" ("instance " ++ c)
           Nothing -> un "R25" "instance form"
+        -- `C a b == C c d = b == d && a == c` is what `==` does in Ficus
+        structural (L _ b) = case b of
+          FunBind { fun_id = n, fun_matches = mg }
+            | occS (unLoc n) == "==", [L _ (Match { m_pats = [p1, p2], m_grhss = GRHSs { grhssGRHSs = [L _ (GRHS _ [] e)], grhssLocalBinds = EmptyLocalBinds _ } })] <- unLoc (mg_alts mg)
+            , Just (c1, vs1) <- flat (unLoc p1), Just (c2, vs2) <- flat (unLoc p2), c1 == c2, Just [_] <- fmap tiCons (Map.lookup (m, c1) (prCons proj) >>= \c -> Map.lookup (ciType c) (prTypes proj))
+            , Just es <- equal e -> sort es == sort (zip vs1 vs2)
+          _ -> False
+        flat = \case
+          ParPat _ p -> flat (unLoc p)
+          ConPat { pat_con = c, pat_args = PrefixCon _ ps } -> (,) (occS (unLoc c)) <$> mapM (\case { L _ (VarPat _ v) -> Just (occS (unLoc v)); _ -> Nothing }) ps
+          _ -> Nothing
+        -- the parser does not know the precedence: the chain is taken apart
+        equal e = mapM (\case { [L _ (HsVar _ x), L _ (HsVar _ o), L _ (HsVar _ y)] | occS (unLoc o) == "==" -> Just (occS (unLoc x), occS (unLoc y)); _ -> Nothing }) (conjuncts (chainOf e))
+        chainOf x@(L _ e) = case e of
+          HsPar _ y -> chainOf y
+          OpApp _ a o b -> chainOf a ++ [o] ++ chainOf b
+          _ -> [x]
+        conjuncts es = case break (\case { L _ (HsVar _ o) -> occS (unLoc o) == "&&"; _ -> False }) es of
+          (a, _ : more) -> a : conjuncts more
+          (a, []) -> [a]
         probeMethods i = forM_ (toList (cid_binds i)) $ \(L _ b) -> case b of
           FunBind { fun_id = n, fun_matches = mg } -> () <$ equations cx Map.empty mg (nameAt n)
           _ -> pure ()

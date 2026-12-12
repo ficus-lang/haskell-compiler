@@ -17,10 +17,13 @@ sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach"))
 import mkhome
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
-FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse"]
+FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty"]
 
 # types only: the kernels and Bytes.Decode / Bytes.Encode, which are not translated yet
 STUBS = os.path.join(HERE, "stubs")
+
+# the package module that T5.Integer uses, as a source file
+BIGINT = os.path.join(ROOT, "core-packages", "cmditch", "elm-bigint", "BigInt.fic")
 
 
 def run(cmd, cwd, env=None):
@@ -32,6 +35,7 @@ def project(work, name, sources):
     d = os.path.join(work, name)
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     for s in sources: shutil.copytree(s, os.path.join(d, "src"), dirs_exist_ok=True)
+    shutil.copy(BIGINT, os.path.join(d, "src"))
     json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
                "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
                "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
@@ -111,7 +115,10 @@ def main():
     r = os.path.join(a.work, "rules"); src = os.path.join(r, "compiler", "src")
     for x in ("compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"): os.makedirs(os.path.join(r, x))
     for f in FIXTURE + ["Main"]: shutil.copy(os.path.join(HERE, "rules", f + ".hs"), src)
-    rc, out = run(["ghc", "-v0", "-w", "-O0", "-package", "mtl", "-icompiler/src", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
+    # the compiler's own, as the rules know them by their names
+    for f in ("Crash.hs", "Data/Map/Utils.hs"):
+        to = os.path.join(r, "src", "utils", f); os.makedirs(os.path.dirname(to), exist_ok=True); shutil.copy(os.path.join(ROOT, "src", "utils", f), to)
+    rc, out = run(["ghc", "-v0", "-w", "-O0", "-package", "mtl", "-package", "text", "-package", "containers", "-package", "template-haskell", "-icompiler/src:src/utils", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
     if rc: print(out)
     expected = run(["./want"], r)[1].rstrip("\n")
     rc, out = run([t5, "translate", "--hie", "hie", "--out", "fic", "--names", os.path.join(TOOL, "t5-names.tsv")] + FIXTURE, r)
@@ -153,7 +160,7 @@ def main():
             for p, _, fs in os.walk(src):
                 for f in fs:
                     q = os.path.join(p, f)
-                    if f.endswith(".fic") and sum(1 for l in open(q) if l.strip()) > 1: files.append(os.path.relpath(q, d))
+                    if f.endswith(".fic"): files.append(os.path.relpath(q, d))
                     else: os.remove(q)
             rc, out = run([compiler, "make"] + sorted(files) + ["--output=/dev/null"], d, env)
             say(rc == 0, "all modules, %s: %s; %d files compile" % (name, ", ".join(counts), len(files)))

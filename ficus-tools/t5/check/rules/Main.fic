@@ -1,8 +1,13 @@
 module Main exposing (main)
 
+import Compiler.Chars as Chars
+import Compiler.Empty
+import Compiler.Lists as Lists
+import Compiler.Maps as Maps
 import Compiler.Monads as Monads
 import Compiler.NameUse as NameUse
 import Compiler.Names as Names
+import Compiler.Numbers as Numbers
 import Compiler.Rules as Rules
 import Compiler.Strings as Strings
 
@@ -11,7 +16,7 @@ main : Program () () ()
 main =
     let
         lines =
-            lined Rules.numbers Rules.texts ++ lined Strings.numbers Strings.texts ++ lined Monads.numbers Monads.texts ++ lined Names.numbers Names.texts ++ lined NameUse.numbers NameUse.texts
+            lined Rules.numbers Rules.texts ++ lined Names.numbers Names.texts ++ lined Strings.numbers Strings.texts ++ lined Monads.numbers Monads.texts ++ lined Names.numbers Names.texts ++ lined NameUse.numbers NameUse.texts ++ lined Maps.numbers Maps.texts ++ lined Lists.numbers Lists.texts ++ lined Numbers.numbers Numbers.texts ++ lined Chars.numbers Chars.texts
     in
     Platform.worker
         { init =

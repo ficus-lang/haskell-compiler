@@ -59,7 +59,7 @@ jointSubset lib ms = go (Map.fromList [ (nameOf cx, allDefined es) | (cx, es) <-
 translateModule :: Cx -> [Emitted] -> Request -> Output
 translateModule cx emitted rq = Output
   { ouName = ficusName
-  , ouText = unlines (concat [header, importLines, concat (zipWith declaration [0 :: Int ..] kept)])
+  , ouText = unlines (concat [header, importLines, concat (zipWith declaration [0 :: Int ..] kept), nothing])
   , ouIssues = Set.toAscList (Set.fromList (issuesOf emitted))
   , ouDecls = length emitted
   , ouDefined = Set.fromList (concatMap (definedNames . emTop) kept)
@@ -71,6 +71,9 @@ translateModule cx emitted rq = Output
 
     (kept, dropped) | rqSubset rq = subset (rqAvailable rq) emitted
                     | otherwise = (emitted, [])
+
+    -- Ficus does not accept a module without declarations (one that only exports other modules, for example)
+    nothing = if null kept then ["", "", "noDeclarations : ()", "noDeclarations =", "    ()"] else []
 
     names = Names
       { nmTops = Set.fromList [ n | e <- kept, TopFun n _ _ _ <- [emTop e] ]

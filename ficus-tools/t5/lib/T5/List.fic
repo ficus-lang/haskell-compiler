@@ -2,7 +2,7 @@ module T5.List exposing
     ( insertBy, notMember, splitAt, takeWhile, dropWhile, dropWhileEnd, span, break
     , head, last, init, tail, index, lookup, find, findIndex, elemIndex, and, or, maximum, minimum, maximumBy, minimumBy, foldr1, foldl1
     , nub, nubBy, delete, difference, intersect, group, groupBy, tails, transpose, scanr, mapAccumL, steps
-    , zip, zip3, zip4, unzip3, zipWith4, isPrefixOf, stripPrefix
+    , zip, zip3, zip4, unzip3, zipWith4, isPrefixOf, stripPrefix, uncons
     , andMap, chain, map2, traverse, forEach, sequence, foldl
     )
 
@@ -508,9 +508,9 @@ zip3 first second third =
 
 {-| A tuple of four is nested pairs.
 -}
-zip4 : List a -> List b -> List c -> List d -> List ( a, ( b, ( c, d ) ) )
+zip4 : List a -> List b -> List c -> List d -> List ( ( a, b, c ), d )
 zip4 first second third fourth =
-    List.map4 (\a b c d -> ( a, ( b, ( c, d ) ) )) first second third fourth
+    List.map4 (\a b c d -> ( ( a, b, c ), d )) first second third fourth
 
 
 zipWith4 : (a -> b -> c -> d -> e) -> List a -> List b -> List c -> List d -> List e

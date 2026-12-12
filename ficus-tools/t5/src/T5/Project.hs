@@ -9,7 +9,8 @@ module T5.Project
 
 import Data.Data (Data)
 import Data.Foldable (toList)
-import Data.Char (isAlphaNum, isDigit)
+import Data.Char (isAlphaNum, isDigit, isLower)
+import Data.List (nub)
 import Data.Graph (SCC(..), stronglyConnComp)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -57,6 +58,7 @@ data Project = Project
   , prMembers :: Map.Map QName (Map.Map String String)      -- ^ type -> method (R10, R11, R25) -> its name in the Ficus module
   , prPatSyns :: Map.Map QName PatSyn
   , prGenerics :: Map.Map QName [(String, String)]          -- ^ R18: functions over a Functor, Monad or Monoid: class, variable
+  , prSigVars :: Map.Map QName [String]                      -- ^ the type variables of their signatures, in the order of the `forall`
   }
 
 
@@ -118,8 +120,14 @@ buildProject mods = Project
       [ ((hmName m, occ n), cs)
       | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m)
       , let cs = [ c | c@(k, _) <- contexts (sig_body (unLoc (hswc_body t))), k `elem` higherKinded ], not (null cs), n <- ns ]
+  , prSigVars = Map.fromList
+      [ ((hmName m, occ n), case sig_bndrs (unLoc (hswc_body t)) of
+          HsOuterExplicit { hso_bndrs = vs } -> [ tv v | L _ v <- vs ]
+          _ -> nub (foldTree (on (\case { HsTyVar _ _ v | isTyVarName (occ v) -> [occ v]; _ -> [] } :: HsType GhcPs -> [String])) (sig_body (unLoc (hswc_body t)))))
+      | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m), n <- ns ]
   }
   where
+    isTyVarName v = case v of { c : _ -> isLower c || c == '_'; [] -> False }
     vars = \case { PrefixCon _ ns -> ns; InfixCon a b -> [a, b]; RecCon _ -> [] }
     completes m = [ map occ ns | L _ (SigD _ (CompleteMatchSig _ ns _)) <- hsmodDecls (hmAst m) ]
 

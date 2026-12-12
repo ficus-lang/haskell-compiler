@@ -126,6 +126,7 @@ value	Data.Map.Internal	alter	-	T5.Map.alter	-
 value	Data.Map.Internal	adjust	-	T5.Map.adjust	-
 value	Data.Map.Internal	delete	-	T5.Map.delete	-
 value	Data.Map.Internal	difference	-	T5.Map.difference	-
+value	Data.Map.Internal	\\	-	T5.Map.difference	-
 value	Data.Map.Internal	dropMissing	-	T5.Map.dropMissing	-
 value	Data.Map.Internal	elems	-	T5.Map.elems	-
 value	Data.Map.Internal	empty	-	T5.Map.empty	-
@@ -348,11 +349,14 @@ value	GHC.Internal.Data.Foldable	maximum	arg1:List	T5.List.maximum	-
 value	GHC.Internal.Data.Foldable	minimum	arg1:List	T5.List.minimum	-
 value	GHC.Internal.Data.Foldable	foldr1	arg2:List	T5.List.foldr1	-
 value	GHC.Internal.Data.Foldable	foldl1	arg2:List	T5.List.foldl1	-
-value	GHC.Internal.Data.OldList	foldl1'	arg2:List	T5.List.foldl1	-
+value	GHC.Internal.List	foldl1'	arg2:List	T5.List.foldl1	-
 value	GHC.Internal.Data.Foldable	maximumBy	arg2:List	T5.List.maximumBy	-
 value	GHC.Internal.Data.Foldable	minimumBy	arg2:List	T5.List.minimumBy	-
 value	GHC.Internal.Data.Foldable	find	arg2:List	T5.List.find	-
 value	GHC.Internal.Data.Foldable	product	arg1:List	List.product	-
+value	GHC.Internal.Data.Foldable	toList	arg1:List	Basics.identity	same
+value	GHC.Internal.List	uncons	arg1:List	T5.List.uncons	-
+value	GHC.Internal.Real	/	arg1:Double	-	bin:/
 value	GHC.Internal.Data.OldList	isPrefixOf	arg1:List	T5.List.isPrefixOf	-
 value	GHC.Internal.Data.OldList	stripPrefix	arg1:List	T5.List.stripPrefix	-
 value	GHC.Internal.Data.OldList	nub	arg1:List	T5.List.nub	-
@@ -407,7 +411,7 @@ value	GHC.Internal.Unicode	isAsciiLower	-	T5.Char.isAsciiLower	-
 value	GHC.Internal.Unicode	toUpper	-	T5.Char.toUpper	-
 value	GHC.Internal.Unicode	toLower	-	T5.Char.toLower	-
 value	GHC.Internal.Show	intToDigit	-	T5.Char.intToDigit	-
-value	GHC.Internal.Read.Lex	digitToInt	-	T5.Char.digitToInt	-
+value	Data.Char	digitToInt	-	T5.Char.digitToInt	-
 #
 # --- Data.Text: a String
 type	Data.Text.Internal	Text	-	String.String	-

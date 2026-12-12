@@ -1,9 +1,11 @@
-module T5.Show exposing (int, float, integer, char, string, bool, order, unit, maybe, either, list, pair, triple)
+module T5.Show exposing (int, float, integer, char, string, bool, order, unit, maybe, either, list, pair, triple, tuple, dict, set, charSet)
 
 -- Haskell's `show` (R16) for the types of the library. Every function but those of brackets takes `nested`: is the value an argument of a
 -- constructor? Then a negative number and a constructor with arguments get parentheses.
 
 import T5.Integer exposing (Integer)
+import T5.Map
+import T5.Set
 
 
 int : Bool -> Int -> String
@@ -267,3 +269,27 @@ pair showA showB ( a, b ) =
 triple : (a -> String) -> (b -> String) -> (c -> String) -> ( a, b, c ) -> String
 triple showA showB showC ( a, b, c ) =
     "(" ++ showA a ++ "," ++ showB b ++ "," ++ showC c ++ ")"
+
+
+{-| A tuple of more parts, each one shown already.
+-}
+tuple : List String -> String
+tuple parts =
+    "(" ++ String.join "," parts ++ ")"
+
+
+dict : (k -> String) -> (a -> String) -> Bool -> T5.Map.Map k a -> String
+dict showKey showValue nested values =
+    constructor nested "fromList" (list (pair showKey showValue) (T5.Map.toList values))
+
+
+set : (a -> String) -> Bool -> T5.Set.Set a -> String
+set show nested values =
+    constructor nested "fromList" (list show (T5.Set.toList values))
+
+
+{-| A list of characters is shown as a String.
+-}
+charSet : Bool -> T5.Set.Set Char -> String
+charSet nested values =
+    constructor nested "fromList" (string (String.fromList (T5.Set.toList values)))
