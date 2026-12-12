@@ -1,0 +1,8 @@
+{
+ "hash": "0290ac816d073ecd25b9d4372f39a1d58c28fd58198017961c7fae6ddc08bab4",
+ "functions": [
+  "singleton",
+  "toList",
+  "sortBy"
+ ]
+}

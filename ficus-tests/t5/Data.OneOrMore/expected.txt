@@ -1,0 +1,600 @@
+(One 0)
+(One 1)
+(One -1)
+(One -9223372036854775808)
+(One 9223372036854775807)
+(One 2147483647)
+(One 2147483648)
+(One -2147483648)
+(One 4294967296)
+(One -2)
+(One -8)
+(One 4)
+(One 3)
+(One -10)
+(One -40802)
+(One 8)
+(One 7)
+(One 10)
+(One -4246)
+(One 715103533318286206)
+(One -47350010911957630)
+(One 81867)
+(One -3)
+(One -3336713475014897712)
+(One 65387)
+(One 5)
+(One -90801)
+(One -4)
+(One -44071)
+(One -86112)
+(One 86347)
+(One 2)
+(One -6)
+(One 13033)
+(One -75017)
+(One 9)
+(One -84226)
+(One -9)
+(One -42907)
+(One 4415267710852864021)
+(One -6947381502722651997)
+(One -7)
+(One 27354)
+(One -5315289396254964335)
+(One 28510)
+(One 7628755638624264959)
+(One -4922718128124654956)
+(One 82398)
+(One 43500)
+(One -5)
+(One 7643932268311741157)
+(One -7778040102900708123)
+(One -76411)
+(One 19216)
+(One -4571444980336359186)
+(One 32017)
+(One 22819)
+(One -2434018664359327989)
+(One 1330092440287143082)
+(One 645)
+(One 2390)
+(One -749763249794330349)
+(One 701343943893310926)
+(One 87842)
+(One -93374)
+(One -15203)
+(One 72073)
+(One -164214336488879149)
+(One 6)
+(One 15822)
+(One -8785170244675942891)
+(One 45766)
+(One -16463)
+(One -8995834161181815194)
+(One -9222904588981299563)
+(One 41074)
+(One 92791)
+(One -36200)
+(One 88342)
+(One 4488)
+(One -1637162087705439370)
+(One 23198)
+(One -78889)
+(One 51187)
+(One 54981)
+(One 77207)
+(One -54855)
+(One 8290547384970674742)
+(One 89584)
+(One 37238)
+(One 29582)
+(One 5464171498919389291)
+(One -85237)
+(One -30345)
+(One -750447627050404249)
+(One 83337)
+(One 15427)
+(One -31473)
+(One 74191)
+(One -14566)
+(One -57569)
+(One -96708)
+(One 2309)
+(One -2021)
+(One -7746991458925060231)
+(One -85670)
+(One -897)
+(One -38324)
+(One -55844)
+(One 52132)
+(One -16454)
+(One -6731)
+(One -686131120869442936)
+(One 91259)
+(One -6762563382758610367)
+(One 3933333520022119113)
+(One 23223)
+(One -4182124278599160610)
+(One 46451)
+(One 98611)
+(More (One 0) (One 0))
+(More (One 1) (One 1))
+(More (One -1) (One -1))
+(More (One -9223372036854775808) (One -9223372036854775808))
+(More (One 9223372036854775807) (One 9223372036854775807))
+(More (One 2147483647) (One 2147483647))
+(More (One 2147483648) (One 2147483648))
+(More (One -2147483648) (One -2147483648))
+(More (One 4294967296) (One 4294967296))
+(More (More (One 0) (One 0)) (More (One 0) (One 0)))
+(More (More (One 1) (One -1)) (More (One 1) (One -1)))
+(More (More (One -1) (One -9223372036854775808)) (More (One -1) (One -9223372036854775808)))
+(More (More (One -9223372036854775808) (One 9223372036854775807)) (More (One -9223372036854775808) (One 9223372036854775807)))
+(More (One 0) (More (More (More (One -6) (One 84198)) (One -10137)) (More (More (One -99532) (One -4101)) (More (One -9) (One 70292)))))
+(More (One 1) (More (One 10) (More (One 41385) (One -30896))))
+(More (One -1) (One -28862))
+(More (One -9223372036854775808) (One 80672))
+(More (One 9223372036854775807) (One 4))
+(More (One 2147483647) (One 9))
+(More (One 2147483648) (More (More (One 6) (One -4)) (More (More (One 9) (One -9)) (One -1388451358914065736))))
+(More (One -2147483648) (More (More (More (One -28067) (One -2)) (One -2)) (More (One 0) (More (One -6) (One 1)))))
+(More (One 4294967296) (More (More (One 9) (One -2)) (More (More (One 6) (One -46506)) (More (One 8) (One -8)))))
+(More (More (One 0) (One 0)) (One -20996))
+(More (More (One 1) (One -1)) (One -44237))
+(More (More (One -1) (One -9223372036854775808)) (More (More (More (One 78056) (One -9)) (One 20214)) (One -5)))
+(More (One 6) (One 0))
+(More (More (One 6) (More (One 574) (One 3))) (One 1))
+(More (One -65790) (One -1))
+(More (One -51919) (One -9223372036854775808))
+(More (More (More (One -40265) (More (One 3) (One 28679))) (More (More (One 5456) (One -3)) (More (One 2) (One 9)))) (One 9223372036854775807))
+(More (More (One 87843) (More (More (One -31175) (One -14896)) (One -1))) (One 2147483647))
+(More (More (One 3092086365592838514) (One 5401421254721187209)) (One 2147483648))
+(More (More (More (More (One -5) (One -8)) (One -6)) (One -53793)) (One -2147483648))
+(More (More (One 4) (One 1)) (One 4294967296))
+(More (More (One 3) (One 79002)) (More (One 0) (One 0)))
+(More (More (One -7) (More (More (One 6) (One 9228)) (One -6))) (More (One 1) (One -1)))
+(More (More (More (One -89606) (One -13596)) (More (More (One 33052) (One 4)) (More (One 39097) (One -7)))) (More (One -1) (One -9223372036854775808)))
+(More (One 9) (One 2))
+(More (More (More (One -4) (One -8)) (More (One -8) (One 1))) (More (One -5) (One 22483)))
+(More (One -9) (One 10))
+(More (One 3336) (More (One -77855) (One -4)))
+(More (One 56491) (More (More (More (One -6) (One -8)) (One 8)) (More (One 8) (One 10))))
+(More (One -8) (One -72945))
+(More (More (One 32669) (One 29320)) (One -96585))
+(More (One 10) (One 9))
+(More (One -40921) (One 4))
+(More (More (One -10) (More (One -1) (One 916738321550722017))) (One 0))
+(More (More (One -4) (One -7)) (More (One -6) (More (One 5) (One -75765))))
+(More (One -3) (One -2))
+(More (One -8142672404321435629) (More (More (More (More (One -10) (One 63593)) (More (One -9) (One -10))) (More (One -7136) (One -1))) (One 6)))
+(More (More (More (One -27421) (One 70693)) (More (More (More (One -27879) (One 5)) (One 6128259005086092217)) (One 47559))) (More (One -63647) (One -9)))
+(More (More (One -549075271743661905) (One -16272)) (More (One 5) (More (More (One 7) (One -9)) (More (One -61923) (One -9)))))
+(More (One -94394) (One 0))
+(More (More (More (One 94960) (One 3635803474934912857)) (One -6)) (One 6221))
+(More (More (More (More (One -52114) (More (One 74037) (One 6))) (One -36497)) (More (More (One -1) (One 4402497173185877178)) (More (More (One 5) (One -94776)) (More (One 1) (One 10))))) (More (More (More (One 813824261558822805) (One -10)) (More (One -3) (One -60343))) (One 8980509310918648065)))
+(More (More (More (More (One 8) (One 6477889453515418363)) (More (One -88291) (One -4))) (One -9010)) (One -59582))
+(More (More (One -6) (More (One 6) (One -8199221308808991939))) (One 58283))
+(More (More (More (One 4405774704538957852) (One 5)) (One 7757596313709775931)) (More (One -4515349724277234970) (One 5)))
+(More (One -19243) (More (One 9) (More (One 1) (One -2))))
+(More (One 2) (One -10))
+(More (One -9) (More (More (More (One 2) (One -4761)) (One -10)) (One 97244)))
+(More (More (One 6) (More (More (One 4) (One 8)) (More (One -9) (One 42419)))) (More (More (More (One 36111) (One -3)) (One -89415)) (One 0)))
+(More (More (More (More (More (One 1) (One -7239980439642156966)) (More (One 8) (One -43904))) (More (One -25542) (More (One -2) (One 1)))) (More (More (One 86394) (More (One 45436) (One 5))) (More (More (One 10) (One -9)) (More (One 3) (One 6))))) (One 0))
+(More (One 5) (One 9))
+(More (One -31811) (More (More (One -63368) (One 2368039962436903478)) (More (One -9) (One -10))))
+(More (More (One -7834347603842840870) (One 2)) (More (More (One 93546) (One -41922)) (One -82925)))
+(More (More (More (More (More (One -4124401887368927967) (One 3)) (More (One 63356) (One -2))) (One 9)) (More (More (More (One -15306) (One -81930)) (More (One 63578) (One 6))) (One 7))) (One 1))
+(More (One -1) (More (More (More (One 2) (One 8)) (One 897269583684749694)) (More (More (One -7) (One -43344)) (One -2))))
+(More (One 29603) (One -3))
+(More (More (More (One -5) (One -97943)) (More (One -89996) (One -10))) (One 44442))
+(More (One -2) (More (More (One 2) (One -3)) (One 8)))
+(More (More (One -90858) (One -1)) (More (More (More (One -8) (One 8)) (More (One -2) (One -7770716886623110838))) (One 94551)))
+(More (More (One -39690) (One 8483153269607341905)) (One -9))
+(More (One 5) (More (More (More (One 73382) (One 4)) (One -40469)) (One 2)))
+(More (More (One -6) (More (More (One -1) (One 5)) (More (One -98625) (One -57833)))) (One -5956703953696119521))
+(More (One -2) (More (More (More (More (One 8) (One 4539203528424741793)) (One -8438713873918968061)) (One -9)) (More (One -5) (One -32684))))
+(More (One 7) (More (One -33576) (One 84704)))
+(More (More (One 5) (More (One -9) (One -1))) (More (One -2) (One 6)))
+(More (More (More (One -4095690572919268760) (One 3)) (One -77620)) (More (More (One 3) (One -10)) (One 95684)))
+(More (More (One 8) (More (One -5) (One -9205))) (More (More (More (One -2) (One 9)) (More (One -9) (One 60336))) (One -5)))
+(More (One -1) (One -10))
+(More (More (One -9) (More (One 1) (One 38683))) (One -10))
+(More (One -94279) (More (One 4) (One 3)))
+(More (One -59660) (One 8))
+(More (One -10) (More (One 8) (One 95560)))
+(More (One -2388601841241107517) (More (One 9) (One 31213)))
+(More (One 1) (One 1806531110008943167))
+(More (One 5) (One 3))
+(More (More (One -6) (More (More (More (One -71714) (One -6)) (One -6910682806451707934)) (More (More (One 0) (One -1)) (More (One 3) (One -2))))) (More (One -13318) (One -10)))
+(More (One -4) (More (One -31041) (More (One -10) (More (One -3) (More (One 5) (One -10))))))
+(More (More (More (One 7) (One 0)) (One 87347)) (One -3))
+(More (One 85901) (One 8))
+(More (One -40299) (More (One 53630) (One -80900)))
+(More (One -79921) (One 17154))
+(More (One -1) (More (One 9) (One 5)))
+(More (One 8) (More (One 6) (More (One 7451) (More (One 42207) (One -6)))))
+(More (More (One 0) (One 9)) (One -4))
+(More (One -31437) (One -85214))
+(More (One -58160) (More (One -45006) (More (One 44690) (One -57824))))
+(More (More (More (One 3) (More (One -20423) (One -9))) (One 3)) (One 7632))
+(More (One 8) (More (One 5) (One -2218074011098336727)))
+(More (One 10) (One -5))
+(More (More (One 84014) (One 7)) (More (One -39749) (One -47032)))
+(More (More (One 93137) (One 10)) (One -71389))
+(More (More (One 6) (More (One -75620) (More (One 8919398990178308149) (One 8)))) (One 10))
+(More (One -2365) (More (More (More (More (One -16063) (One 2)) (One 9)) (One -1)) (One 74994)))
+(More (One -337716092188115418) (One -36455))
+(More (One 1) (One -3))
+(More (More (One 52020) (One -1835396984351657827)) (More (One -8989440295601478066) (More (One -5) (More (More (One 1598814850968121300) (One 3)) (One -1591107946793559526)))))
+(More (More (One 1) (One -82630)) (More (One -41458) (One 0)))
+(More (More (One -53495) (More (One -7) (One -8))) (More (One -2) (One 90805)))
+(More (More (One 8022) (More (One -7) (One 1333894987461285007))) (One 5))
+(More (One -10) (One 0))
+(More (One -8929746964687689115) (More (One 85730) (One 3)))
+(More (More (One 10) (More (More (One -3) (One -8)) (One -5))) (More (One 6) (More (One 3) (One -5))))
+(More (More (More (More (More (One -2) (One -3481183717815741825)) (More (One 6) (One -41183))) (More (One 5) (More (One 6) (One -9)))) (One 8)) (More (More (More (One -61375) (One -8)) (One 5)) (One -6)))
+(More (One 24662) (One -1))
+(More (More (One 23483) (One -9)) (More (One 66538) (One 8269)))
+(More (More (More (One -10) (One 8816822524900368789)) (More (One 7373081847822029825) (One -4426126017035901124))) (One -31312))
+(More (One 9) (More (More (More (One -9) (More (One -3) (One -9))) (More (More (One 0) (One 34957)) (One 902))) (More (More (One -4) (One 26352)) (One 9))))
+(One "0")
+(One "\"\'")
+(One "-1")
+(One "\"\'")
+(One "9223372036854775807")
+(One "\"\'")
+(One "2147483648")
+(One "\"\'")
+(One "4294967296")
+(More (One "\"\'") (One "\"\'"))
+(More (One "1") (One "-1"))
+(More (One "\"\'") (One "\"\'"))
+(More (One "-9223372036854775808") (One "9223372036854775807"))
+(One "1")
+(One "\"\'")
+(More (One "0") (One "0"))
+(More (More (One "\"\'") (More (One "\"\'") (More (One "\"\'") (One "\"\'")))) (One "\"\'"))
+(One "-3")
+(One "7830641837476514692")
+(More (One "\"\'") (More (One "\"\'") (More (One "\"\'") (One "\"\'"))))
+(More (One "3395651570966640989") (One "6"))
+(One "\"\'")
+(More (More (One "1403080089932790676") (One "-5")) (More (One "6") (One "81211")))
+(More (One "\"\'") (One "\"\'"))
+(More (More (More (One "\"\'") (One "\"\'")) (More (One "\"\'") (One "\"\'"))) (One "\"\'"))
+(One "-7")
+(More (More (One "\"\'") (One "\"\'")) (One "\"\'"))
+(More (More (More (One "\"\'") (One "\"\'")) (One "\"\'")) (More (More (One "\"\'") (One "\"\'")) (More (One "\"\'") (One "\"\'"))))
+(One "\"\'")
+(More (More (One "\"\'") (One "\"\'")) (One "\"\'"))
+(More (One "2") (One "-62990"))
+(More (More (More (One "\"\'") (One "\"\'")) (One "\"\'")) (More (One "\"\'") (One "\"\'")))
+(More (More (One "89184") (One "10")) (More (One "0") (One "10")))
+(More (One "-2277839941103814717") (More (One "-29078") (One "-30620")))
+(One "10")
+(One "\"\'")
+(More (More (One "\"\'") (One "\"\'")) (More (More (One "\"\'") (One "\"\'")) (More (One "\"\'") (One "\"\'"))))
+(More (One "1658978890345863453") (One "89825"))
+(More (One "5") (More (More (One "-1") (One "-10")) (One "6")))
+(One "\"\'")
+(One "4")
+(More (One "-52321") (One "7"))
+(More (More (One "4") (One "3")) (One "-11216"))
+(More (More (One "\"\'") (One "\"\'")) (One "\"\'"))
+(More (More (One "8") (One "4")) (One "1"))
+(More (More (One "\"\'") (One "\"\'")) (More (More (One "\"\'") (One "\"\'")) (One "\"\'")))
+(More (One "\"\'") (One "\"\'"))
+(More (More (One "\"\'") (One "\"\'")) (One "\"\'"))
+(One "14739")
+(More (More (One "-4") (One "6")) (One "6"))
+(One "\"\'")
+(More (One "-5") (One "3"))
+(More (One "\"\'") (One "\"\'"))
+(More (One "64210") (One "2"))
+(More (One "\"\'") (One "\"\'"))
+(More (One "\"\'") (One "\"\'"))
+(More (One "\"\'") (More (One "\"\'") (One "\"\'")))
+(More (One "-10") (One "-1"))
+(One "3")
+(More (More (One "-2") (More (More (One "-6") (One "-5")) (One "1"))) (More (More (More (One "-3") (One "1")) (More (One "-9") (One "-15422"))) (More (More (One "2") (One "10")) (One "3"))))
+(One "\"\'")
+(More (One "\"\'") (One "\"\'"))
+(More (More (More (One "-2") (One "-3")) (One "-1")) (One "10"))
+(More (One "\"\'") (One "\"\'"))
+(One "-5")
+(More (One "12553") (More (One "-2") (More (One "4") (More (One "3") (One "-8")))))
+(One "\"\'")
+(One "\"\'")
+(More (One "7") (More (One "10") (One "-4")))
+(More (One "\"\'") (One "\"\'"))
+(More (More (One "\"\'") (More (One "\"\'") (One "\"\'"))) (One "\"\'"))
+(More (One "6404") (More (One "-6") (One "-3")))
+(One "\"\'")
+(More (More (More (More (One "\"\'") (One "\"\'")) (More (One "\"\'") (One "\"\'"))) (More (One "\"\'") (One "\"\'"))) (More (One "\"\'") (One "\"\'")))
+(More (More (More (One "6") (One "-71458")) (One "0")) (More (More (More (One "84202") (One "-6")) (More (One "-8") (One "-65260"))) (One "5682654893758723101")))
+(One "\"\'")
+(One "-10")
+(More (More (More (One "-8") (One "7")) (More (One "-63296") (One "-93941"))) (One "-8"))
+(More (More (One "\"\'") (More (One "\"\'") (One "\"\'"))) (More (One "\"\'") (More (One "\"\'") (One "\"\'"))))
+(More (One "\"\'") (One "\"\'"))
+(One "-92363")
+(One "\"\'")
+(More (More (One "\"\'") (More (One "\"\'") (One "\"\'"))) (More (More (More (One "\"\'") (One "\"\'")) (One "\"\'")) (One "\"\'")))
+(More (More (More (One "\"\'") (One "\"\'")) (One "\"\'")) (One "\"\'"))
+(More (One "9") (More (More (One "2") (More (One "-9") (One "1"))) (More (More (One "22187") (One "0")) (More (One "1") (One "-1781282952459515834")))))
+(More (More (More (One "-5141734979454358627") (More (One "13877") (One "-5"))) (One "-39919")) (One "9"))
+(One "\"\'")
+(More (More (One "\"\'") (One "\"\'")) (More (One "\"\'") (One "\"\'")))
+(More (One "\"\'") (One "\"\'"))
+(More (One "0") (One "-8266232424832251673"))
+(More (One "3") (One "94806"))
+(More (More (One "\"\'") (One "\"\'")) (One "\"\'"))
+(More (More (One "\"\'") (More (One "\"\'") (One "\"\'"))) (One "\"\'"))
+(One "\"\'")
+(More (More (One "-8") (One "60906")) (More (One "1") (One "7")))
+(More (One "-10") (One "18544"))
+(More (More (One "\"\'") (More (One "\"\'") (More (One "\"\'") (One "\"\'")))) (More (One "\"\'") (One "\"\'")))
+(More (More (One "4") (One "3136")) (More (One "2") (One "22501")))
+(More (More (One "\"\'") (One "\"\'")) (One "\"\'"))
+(More (More (One "\"\'") (More (One "\"\'") (One "\"\'"))) (More (More (One "\"\'") (One "\"\'")) (One "\"\'")))
+(More (More (More (One "\"\'") (One "\"\'")) (More (One "\"\'") (One "\"\'"))) (One "\"\'"))
+(One "\"\'")
+(One "\"\'")
+(One "\"\'")
+(More (One "-2") (More (One "-5945884472972778035") (One "-779403891821353196")))
+(More (More (One "-65118") (One "80379")) (More (One "-5") (One "44947")))
+(One "3928464032442977004")
+(One "8006")
+(One "\"\'")
+(More (One "\"\'") (More (One "\"\'") (More (One "\"\'") (One "\"\'"))))
+(More (More (One "\"\'") (One "\"\'")) (More (One "\"\'") (One "\"\'")))
+(More (One "1") (More (More (One "8") (One "-9")) (More (More (One "1") (One "-21141")) (One "3"))))
+(One "-43738")
+(More (More (One "9") (One "3")) (One "78504"))
+(One "\"\'")
+(More (One "-68898") (More (One "-1") (More (One "-3309611908490764264") (More (One "-17012") (One "9")))))
+(One "-4")
+(More (More (More (More (One "\"\'") (One "\"\'")) (One "\"\'")) (More (One "\"\'") (More (One "\"\'") (One "\"\'")))) (One "\"\'"))
+(More (One "\"\'") (One "\"\'"))
+(One "\"\'")
+"0,[]"
+"\"\'"
+"-1,[]"
+"\"\'"
+"9223372036854775807,[]"
+"\"\'"
+"2147483648,[]"
+"\"\'"
+"4294967296,[]"
+"\"\'"
+"1,[-1]"
+"\"\'"
+"-9223372036854775808,[9223372036854775807]"
+"\"\'"
+"0,[0]"
+"\"\'"
+"-1,[-9223372036854775808]"
+"\"\'"
+"\"\'"
+"-6,[747622911673956950]"
+"\"\'"
+"9,[]"
+"9,[7]"
+"\"\'"
+"-3,[8,-10,8]"
+"18536,[]"
+"\"\'"
+"7,[50638,-1,7]"
+"\"\'"
+"\"\'"
+"2,[4]"
+"\"\'"
+"-1,[-6,6]"
+"\"\'"
+"\"\'"
+"\"\'"
+"62145,[]"
+"-7031577808791671016,[-4238749616431133866,-69081,3,-8,-3]"
+"-9,[-7031371737135168638,7,-92621,18461]"
+"-5,[-65047,4,8,17997]"
+"-10,[]"
+"12319,[-91815]"
+"\"\'"
+"\"\'"
+"\"\'"
+"4,[]"
+"\"\'"
+"\"\'"
+"-2,[]"
+"9,[10]"
+"1,[]"
+"\"\'"
+"\"\'"
+"\"\'"
+"47021,[]"
+"8,[]"
+"-11550,[7]"
+"4,[-8841669535055429732,-4,-1,-6]"
+"\"\'"
+"96173,[]"
+"\"\'"
+"\"\'"
+"-9,[-4,94059,7]"
+"\"\'"
+"-9137593098982714657,[]"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"61812,[]"
+"\"\'"
+"276242581527350743,[]"
+"\"\'"
+"-1,[-7,10]"
+"\"\'"
+"-8732,[-8,-7320556388468883357,-10,-7]"
+"-37550,[]"
+"\"\'"
+"-10,[-4]"
+"\"\'"
+"-89460,[]"
+"\"\'"
+"\"\'"
+"-54734,[]"
+"\"\'"
+"-2228837289873128274,[4]"
+"1,[-8]"
+"\"\'"
+"3,[-7,5,8]"
+"7,[-9,-10]"
+"\"\'"
+"-1,[-6]"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"-6,[-62461]"
+"\"\'"
+"\"\'"
+"3,[]"
+"\"\'"
+"-3,[]"
+"\"\'"
+"\"\'"
+"6,[]"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"\"\'"
+"8,[8,62370]"
+"84192,[6]"
+"-3,[10,-1273253354258188120]"
+"\"\'"
+"-6,[]"
+"\"\'"
+(0,0)
+(1,1)
+(-1,-1)
+(-9223372036854775808,-9223372036854775808)
+(9223372036854775807,9223372036854775807)
+(2147483647,2147483647)
+(2147483648,2147483648)
+(-2147483648,-2147483648)
+(4294967296,4294967296)
+(0,0)
+(1,-1)
+(-1,-9223372036854775808)
+(-9223372036854775808,9223372036854775807)
+(0,-95907)
+(1,3)
+(-1,9)
+(-9223372036854775808,-67210344428822274)
+(9223372036854775807,-23725)
+(2147483647,-10)
+(2147483648,3)
+(-2147483648,8)
+(4294967296,0)
+(0,0)
+(1,-1)
+(-1,-9223372036854775808)
+(-5,-7)
+(8,-1)
+(-9,5)
+(-36434,-36692)
+(71352,9223372036854775807)
+(50230,-1)
+(-2,2147483648)
+(-7,-2147483648)
+(-10,4294967296)
+(-8,-9)
+(-8,1)
+(-9,-1)
+(-6,-1)
+(-9,-9)
+(-10,6)
+(82015,-34264)
+(-8,-8536700217306501901)
+(-10,1)
+(6,7)
+(-90525,-8)
+(2403,1)
+(-4,-8)
+(-3,-95556)
+(8,5)
+(3215641635297742033,20959)
+(-6,-7)
+(9,6)
+(99793,-51231)
+(2,-1402143125481797922)
+(-4,-34497)
+(23403,98440)
+(85962,-400)
+(-3,9)
+(60155,25997)
+(2,-8700)
+(3,3)
+(48890,-10)
+(-59785,1)
+(6,-5)
+(1,1)
+(-8425167845564314019,9)
+(11885,5)
+(-61668,2514345208493724188)
+(-6,9)
+(78459,77385)
+(6875071296573540584,-3)
+(7,3)
+(97313,10)
+(10,2)
+(-4,8)
+(-1,-10)
+(-26284,-2646690992378726473)
+(1,1)
+(34132,6)
+(-4,-3)
+(29154,1)
+(-3,-9)
+(-93621,8)
+(-7,83557)
+(-1952859017756394711,52342)
+(67210,0)
+(-16080,-6)
+(38036,10)
+(0,9)
+(61760,62184)
+(-68811,8)
+(0,9)
+(343810208543712770,-10)
+(-5,10)
+(-7,36422)
+(-3679,9)
+(84550,-93295)
+(82607,-6)
+(9,8)
+(-1,-3509871317590529162)
+(7,-6)
+(93922,42699)
+(-2,37465)
+(-9,-98811)
+(-8,2)
+(9,-10)
+(77449,-9)
+(-5900525667420620889,-4)
+(3,-3)
+(14179,5832034634421703974)
+(25139,2)
+(5462878563683953922,8)
+(-7,-321762555295030972)
+(5576172469753776914,-8170066297953446338)
+(-15825,1)
+(5,-3)
+(-3,-4)
+(-5,2)
+(-8,8)
+(1029941063117213245,4596349344864791268)

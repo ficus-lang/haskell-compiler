@@ -1,0 +1,14 @@
+{
+ "hash": "2928be894ccd924fdc34b81d53f515634466cef6a026a19350fec2f10ea949c3",
+ "functions": [
+  "first",
+  "second",
+  "third",
+  "next",
+  "toMachine",
+  "toHuman",
+  "indexedMap",
+  "indexedZipWith",
+  "compare_ZeroBased"
+ ]
+}
