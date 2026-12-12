@@ -5,6 +5,7 @@ module Reporting.Render.Code
   , toSource
   , toSnippet
   , toPair
+  , charAt
   , Next(..)
   , whatIsNext
   , Outcome(..)
@@ -45,6 +46,15 @@ toSource source =
   Source $ zip [0..] $
     lines (UTF8_BS.toString source) ++ [""]
 
+
+
+-- | ERR-7: the character at a position, if the line goes that far
+charAt :: Source -> Cursor -> Maybe Char
+charAt (Source sourceLines) word =
+  let (row, col) = A.toEditorRowCol word
+  in case fmap (drop (col - 1)) (List.lookup (fromIntegral (row - 1)) sourceLines) of
+       Just (c:_) -> Just c
+       _ -> Nothing
 
 
 -- CODE FORMATTING
