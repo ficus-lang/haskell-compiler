@@ -570,7 +570,7 @@ Of the 121, 77 wait for T5-A5 (no threads), and the other 44 for T5-A7.
 ## Cells
 
 Ficus has no operation that replaces a value for good, and an `extern` function cannot take a value of any type. So the compiler has one new kernel, `overwrite : Lazy a -> a -> Bool`: the cell is the overlay's `Lazy`, whose value it replaces
-(`compiler/src/Ficus/Mono/Cell.hs`, `runtime/fic_cell.h`). It is known only inside a project module with the name `Kernel.IORef`, there is no overlay module for it, and it is for C only. The C of every other program is as before.
+(`compiler/src/Ficus/Mono/Cell.hs`, `runtime/fic_cell.h`). It is known only inside a project module with the name `Kernel.IORef`, there is no overlay module for it, and it is for C only. The runtime text is added only where a cell is used: the C of 24 programs (the targets, and those of `ficus-tests/lazy1`) is byte for byte that of `elmficHead`.
 
 **Top level values that read a cell**: Ficus computes them at the start, before the command line is read. `t5 preview` follows what runs then (calls with all their arguments, and functions given by name) and writes `survey/t5-cells.tsv`.
 
@@ -615,6 +615,11 @@ Strict for other reasons than little work:
 
 `ficus-tests/t5/kernels/KernelLazy.hs` (gate step `t5`) has the cases, in Haskell and Ficus, each with the number of times that a counted function ran: an argument that would crash, one that would not end, one used twice (computed once),
 functions with such parameters as values, in records and with too few arguments, the same for `let`, a loop of 100,000 rounds with an accumulator, and cells.
+
+## Checks
+
+`check.py --all` with the compiler of this branch: 0 failed; among it all modules in three ways (the subset, with the kernels, and 5,018 of 5,121 fully mapped declarations with the rest assumed). Gate step `t5`: all equal.
+The refusal of `[glsl|` was run once by hand, in a small program; no check has it.
 
 ## More for slice T5-A7
 

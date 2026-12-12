@@ -1,14 +1,12 @@
 kind	rule	construct	count
-Unmapped	-	library IORef, MVar, ST, unsafePerformIO	111
+Unmapped	-	library IORef, MVar, ST, unsafePerformIO	67
 Unmapped	-	library HTTP	42
 Unmapped	-	library snap (reactor)	41
 Unmapped	-	library bytestring	32
 Unmapped	R18	GADT constructor	19
-Unmapped	-	library Language.GLSL.Syntax	18
 Unmapped	R12	pattern (Data.Map, Set or List)	15
 Unmapped	-	library zip	13
 Unmapped	-	library Control.Concurrent.Chan	10
-Unmapped	-	library GHC.Internal.Conc.Sync	9
 Unmapped	-	library template-haskell	9
 Unmapped	-	library binary	8
 Unmapped	R17	Bool in the key of a Map or Set	8
@@ -27,7 +25,6 @@ Unmapped	R23	CreatePipe	4
 Unmapped	R23	withFile	4
 Unmapped	-	Template Haskell quote	3
 Unmapped	-	library GHC.Internal.Data.String	3
-Unmapped	-	library Text.Parsec.Error	3
 Unmapped	FFI	foreign declaration	3
 Unmapped	R17	comparison of Bool	3
 Unmapped	R23	handle at _ IO IO	3
@@ -35,11 +32,11 @@ Unmapped	R23	throw	3
 Unmapped	R23	type InputT	3
 Unmapped	-	library Data.Digest.Pure.SHA	2
 Unmapped	-	library Data.HashMap.Internal.Strict	2
+Unmapped	-	library GHC.Internal.Conc.Sync	2
 Unmapped	-	library GHC.Internal.Control.Monad	2
 Unmapped	-	library GHC.Internal.Foreign.C.Error	2
 Unmapped	-	library GHC.Internal.Foreign.C.String.Encoding	2
 Unmapped	-	library Ptr, ForeignPtr, Addr#	2
-Unmapped	-	library Text.Parsec.Pos	2
 Unmapped	R12	Bin (Data.Map, Set or List)	2
 Unmapped	R23	fromException at SomeException Maybe	2
 Unmapped	R23	getFileSystemEncoding	2
@@ -49,7 +46,6 @@ Unmapped	R25	instance Context	2
 Unmapped	-	library Data.Functor.Classes	1
 Unmapped	-	library GHC.Internal.Foreign.Marshal.Array	1
 Unmapped	-	library GHC.Internal.Foreign.Marshal.Utils	1
-Unmapped	-	library Language.GLSL.Parser	1
 Unmapped	R10	chain in functor or monad Snap	1
 Unmapped	R10	lift in functor or monad InputT	1
 Unmapped	R12	append (Data.Map, Set or List)	1
