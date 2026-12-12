@@ -29,6 +29,7 @@ import qualified Ficus.JsEqCheck as EqCheck
 import qualified Type.Readout as R
 
 import Ficus.JsElab.Base (Env(..), St(..), M)
+import qualified Ficus.JsElab.Needs as Needs
 import Ficus.JsElab.Types (hasMember, typeText, substT)
 
 
@@ -42,10 +43,12 @@ fact f =
   modify' (\st -> st { _eqFacts = f : _eqFacts st })
 
 
--- | a let definition that compares at its own variable: tried at its instances (letCopies), not refused
-softTrouble :: M ()
-softTrouble =
-  modify' (\st -> st { _troubles = _troubles st + 1 })
+-- | a let definition that compares at its own variable `n`: tried at its instances (letCopies), not refused
+softTrouble :: Env -> String -> M ()
+softTrouble env n =
+  modify' (\st -> st { _troubles = _troubles st + 1, _needs = Needs.both (_needs st) generalized })
+  where
+    generalized = Needs.names (Map.findWithDefault Set.empty n (_generalizedBy env))
 
 
 -- | the facts of a use of a top level function (not `==` itself, whose facts are eqHead's)

@@ -15,6 +15,7 @@ module Ficus.JsElab.Let
 
 
 import qualified Data.Map as Map
+import qualified Data.Set as Set
 import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import qualified Reporting.Annotation as A
@@ -41,6 +42,9 @@ bindDef env def =
   env { _locals = Map.insert name scheme (_locals env)
       , _letIds = Map.insert name lid (_letIds env)
       , _letVars = foldr (\n -> Map.insert n lid) (_letVars env) generalized
+      , _allLocals = Map.insert name scheme (_allLocals env)
+      , _allLetVars = foldr (\n -> Map.insert n lid) (_allLetVars env) generalized
+      , _generalizedBy = foldr (\n -> Map.insertWith Set.union n (Set.singleton name)) (_generalizedBy env) generalized
       }
 
 
