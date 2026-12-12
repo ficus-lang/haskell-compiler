@@ -180,6 +180,41 @@ An `Iter` is a recipe: a first state and a step. Pipelines of `map`, `filter`, `
 `Iter.toVector` of a counted range allocates once. Keep pipelines as `Iter`; convert to a `Stream` only where the state type must
 not show (iterators in a `List` or a record, the branches of an `if`). `Iter.fromStream` converts back.
 
+**Ranges.** `a .. b` is `Iter.range a b`, both ends included. `a .. step .. b` is `Iter.rangeBy a b step`; the step is the difference
+from one element to the next, not the second element:
+
+<!-- guide: p-steps/Main.fic -->
+```elm
+evens : Int -> Int
+evens n =
+    0 .. 2 .. n - 1 |> Iter.sum
+
+
+report : () -> ()
+report () =
+    List.foldl (\_ u -> u)
+        ()
+        [ show "up" (0 .. 5 .. 20 |> Iter.toList)
+        , show "down" (10 .. -3 .. 1 |> Iter.toList)
+        , show "evens" (evens 10)
+        , show "zero step" (1 .. 0 .. 5 |> Iter.toList)
+        ]
+```
+
+<!-- guide-out: p-steps -->
+```text
+up: [0,5,10,15,20]
+down: [10,7,4,1]
+evens: 20
+zero step: []
+```
+
+`..` binds looser than `+` and `-` and tighter than `|>`, so neither form needs parentheses there. Write a space before a negative step
+(`10 .. -3 .. 1`: `..-` would be read as one operator). Four parts are an error, and so is a range directly in a list, `[a .. b]`.
+At `Int` and the sized integers both forms are counted loops: the number of elements is computed once, the end is never passed (no
+wrap at `Word8.maxValue`), and the step is only added. A `Float` range computes element `i` as `a + i * step`, so rounding errors do
+not add up.
+
 An `LList` is a `Lazy` list, `Cons a (Lazy (LList a))`: `LList.fromIter it` runs the steps only as far as the list is read, each
 step once, and any number of readers share the cells; `LList.toIter` is its iterator (`take n` forces at most `n` tails). Use it
 for an infinite or costly source read piecemeal or more than once; the cost per element is that of `Lazy` (section 5.6), so
