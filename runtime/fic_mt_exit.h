@@ -21,6 +21,16 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#if defined(__linux__)
+#  include <sys/mman.h>                                             /* fic_rt.h: the mappings of huge blocks */
+#endif
+#if defined(__SANITIZE_ADDRESS__)                                   /* fic_rt.h: poisoned pool cells (test builds) */
+#  include <sanitizer/asan_interface.h>
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+#    include <sanitizer/asan_interface.h>
+#  endif
+#endif
 static void fic_mt_exit(int code) __attribute__((noreturn, unused));
 static void fic_mt_exit_lib(int code) __attribute__((noreturn, unused));
 static void fic_mt_exit_lib(int code) { exit(code); }              /* the library's: a program that runs on one thread */

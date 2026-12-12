@@ -96,7 +96,7 @@ CASES = [
          note="Cli.exit on a worker: the loop thread is not woken, the workers spin"),
     dict(name="R3ExitBusy", finding="S1", want="slow", flavours=["plain"], workers=[2], limit=60, ref_code=5, slow=1.0, no_ref=True,
          note="the end of the program waits for a worker inside a long step (the join)"),
-    dict(name="R4LazyCycle", finding="S2", want="hang", flavours=["o2"], workers=[2], limit=20, ref_code=1,
+    dict(name="R4LazyCycle", finding="S2", want="hang", flavours=["o2"], workers=[2], limit=20, ref_code=1, any_order=True, err_has="its thunk forces itself",
          note="a cycle of Lazy forces over two threads: both park, no message (one thread: the reentrancy crash)"),
     dict(name="R11StrCache", finding="M3", want="crash", flavours=["o2", "tsan", "asan"], workers=[6], limit=120,
          note="the string index cache of fic_ustring.h is one global: wrong offsets and a foreign count on workers"),
@@ -212,7 +212,10 @@ def problems(case, flav, code, out, err, secs, ref, ref_code):
     if case.get("crash"):
         if "the mailbox belongs to another process" not in err: why.append("no crash message on stderr")
         if any(not re.match(r"^(domain \d+ line: \d+|update: .*)$", l) for l in out.splitlines()): why.append("a torn stdout line")
+    elif case.get("any_order") and ref is not None:              # several domains log: the same lines in some order
+        if sorted(out.splitlines()) != sorted(ref.splitlines()): why.append("stdout has other lines than the FIC_WORKERS=0 run")
     elif not case.get("any_out") and ref is not None and out != ref: why.append("stdout differs from the FIC_WORKERS=0 run")
+    if case.get("err_has") and case["err_has"] not in err: why.append("stderr lacks %r" % case["err_has"])
     live = re.search(r"live (\d+)", err)
     if code == 0 and live and live.group(1) != "0": why.append("live " + live.group(1))
     if case.get("slow") and secs > case["slow"]: why.append("took %.1f s (the program's task ended after 0.05 s)" % secs)
