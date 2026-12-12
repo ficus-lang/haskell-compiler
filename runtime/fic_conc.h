@@ -151,7 +151,11 @@ static fic_ref fic_conc_cur(void) {
 /* O8: a mailbox is private: a receive by any other process is the program's end with this message (as a crash: exit 1) */
 static void fic_conc_owner_check(fic_cproc *c, const char *what) {
   if (c->kind != FIC_CONC_PROCESS || ((fic_proc *)fic_conc_cur())->id != c->owner) {
+#ifndef FIC_MT
     fflush(stdout);
+#else
+    fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
     fprintf(stderr, "Concurrent.%s: the mailbox belongs to another process (only the body given to spawnWith may receive from it)\n", what);
     exit(1);
   }

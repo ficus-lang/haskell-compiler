@@ -26,9 +26,13 @@ module Ficus.Mono.CRuntime
   , portsRuntime
   , portsApi
   , ffiRuntime
+  , ffiRuntimeMt
   , ffiVecRuntime
+  , ffiVecRuntimeMt
   , ffiTaskRuntime
+  , ffiTaskRuntimeMt
   , ffiAsyncRuntime
+  , ffiAsyncRuntimeMt
   , ffiTaskPortsRuntime
   )
   where
@@ -211,10 +215,22 @@ ffiRuntime =
   $(embedFiles [ "runtime/fic_ffi_impl.h" ])
 
 
+-- T1c-3 review: the same for an MT program with workers: the crash of a shim does not wait for stdout without end (S4)
+ffiRuntimeMt :: String
+ffiRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_ffi_impl.h" ])
+
+
 -- FFI-b: Vector arguments and results of pure externs (after ffiRuntime, in every program with a pure extern)
 ffiVecRuntime :: String
 ffiVecRuntime =
   $(embedFiles [ "runtime/fic_ffi_vec.h" ])
+
+
+-- T1c-3 review: the same for an MT program with workers: (S4)
+ffiVecRuntimeMt :: String
+ffiVecRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_ffi_vec.h" ])
 
 
 -- FFI-e1: the support of synchronous extern tasks (Ficus.Mono.ExternTask), and in a program with ports the checked host entries
@@ -223,10 +239,22 @@ ffiTaskRuntime =
   $(embedFiles [ "runtime/fic_ffi_task.h" ])
 
 
+-- T1c-3 review: the same for an MT program with workers: (S4)
+ffiTaskRuntimeMt :: String
+ffiTaskRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_ffi_task.h" ])
+
+
 -- FFI-e2: the support of asynchronous extern tasks (Ficus.Mono.ExternAsync): tokens, the thread safe post, completion
 ffiAsyncRuntime :: String
 ffiAsyncRuntime =
   $(embedFiles [ "runtime/fic_ffi_async.h" ])
+
+
+-- T1c-3 review: the same for an MT program with workers: the thread check knows the workers
+ffiAsyncRuntimeMt :: String
+ffiAsyncRuntimeMt =
+  $(embedFilesMt [ "runtime/fic_ffi_async.h" ])
 
 
 ffiTaskPortsRuntime :: String

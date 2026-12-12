@@ -26,10 +26,11 @@ import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.FileSystem as FileSystem
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
+import qualified Ficus.Mono.MtExit as MtExit
 import qualified Ficus.Mono.MtMode as MtMode
 import qualified Ficus.Mono.MtSelect as MtSelect
 import qualified Ficus.Mono.MtSched as MtSched
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiVecRuntime, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
@@ -135,9 +136,9 @@ generateFor native order rcMode program =
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
               builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
           in Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
-                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine mt ++ MtMode.pick mt prelude preludeMt ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn
-                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck ffiRuntime ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
-                    ++ (if MonoExtern.userExterns body then builderCheck ffiVecRuntime ++ "\n" else "")     -- FFI-b
+                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine mt ++ MtExit.exitRuntime mtConc ++ MtMode.pick mt prelude preludeMt ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn
+                    ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck (MtMode.pick mtConc ffiRuntime ffiRuntimeMt) ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
+                    ++ (if MonoExtern.userExterns body then builderCheck (MtMode.pick mtConc ffiVecRuntime ffiVecRuntimeMt) ++ "\n" else "")     -- FFI-b
                     ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then builderCheck FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
                     ++ (if FileSystem.bodyUsesFs body then FileSystem.fsRuntime ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
@@ -175,8 +176,8 @@ generateFor native order rcMode program =
                     ++ (if usesPorts && any (`List.isInfixOf` body) ["fic_runner_flags()", "fic_runner_exit_port()", "fic_runner_input()"] then Io.runnerRuntime ++ "\n" else "")     -- IO-b
                     ++ Stdin.runnerInputRuntime body     -- IO-c: `port input`
                     ++ ExternAsync.runtimePre body                 -- FFI-e2
-                    ++ ExternTask.runtimeAfterWith (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
-                    ++ ExternAsync.runtimeAfter body               -- FFI-e2
+                    ++ ExternTask.runtimeAfterWith mtConc (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
+                    ++ ExternAsync.runtimeAfter mtConc body               -- FFI-e2
                     ++ (if Stdin.bodyUsesStdin body then Stdin.stdinRuntime ++ "\n" else "")     -- IO-c: Console's reads
                     ++ "\n" ++ body)
         errs -> Left errs

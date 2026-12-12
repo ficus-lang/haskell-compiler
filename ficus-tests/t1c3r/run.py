@@ -129,6 +129,13 @@ def inject(c, name):
     return c[:at] + DELAY_FN + c[at:], bad
 
 
+def late_headers(c):
+    """S4: the system headers read after the exit macro (runtime/fic_mt_exit.h) that were not read before it"""
+    a, mark, b = c.partition("\n#define exit fic_mt_exit\n")
+    inc = lambda t: set(re.findall(r"^\s*#\s*include\s*<([^>]+)>", t, re.M))
+    return ["no exit macro"] if not mark else sorted(inc(b) - inc(a))
+
+
 def no_core():
     import resource
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))            # a crash is a result here, not a core file to keep
@@ -241,6 +248,8 @@ def main():
             line("FAIL", n + " compile", (p.stdout + p.stderr).decode()[-600:]); tot["fail"] += 1; continue
         text = open(csrc).read()
         if "#define FIC_MT 1\n" not in text[:2000]: line("FAIL", n + " is not an MT program"); tot["fail"] += 1; continue
+        late = late_headers(text)
+        if late: line("FAIL", n + ": a system header after `#define exit` that runtime/fic_mt_exit.h does not name", ", ".join(late)); tot["fail"] += 1
         variants = [("", csrc)]
         if case.get("delays"):
             dtext, bad = inject(text, n)

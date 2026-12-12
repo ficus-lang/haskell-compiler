@@ -42,7 +42,11 @@ fic_ref fic_ffi_string(const char *p0, size_t n) {
 }
 
 void fic_ffi_crash(const char *msg) {
+#ifndef FIC_MT
   fflush(stdout);
+#else
+  fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
   fputs(msg, stderr);
   fputc('\n', stderr);
   exit(1);

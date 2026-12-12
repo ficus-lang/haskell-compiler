@@ -19,7 +19,11 @@ static const char *fic_ffi_in_extern;   /* the C symbol of the synchronous exter
 
 static FIC_UNUSED void fic_ffi_reentry(const char *entry) {
   if (fic_ffi_in_extern != NULL) {
+#ifndef FIC_MT
     fflush(stdout);
+#else
+    fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
     fprintf(stderr, "the synchronous extern task %s called %s: a synchronous extern runs inside a step of the scheduler and must not"
             " send to a port or start the program (FFI-D7); complete an asynchronous extern task instead\n", fic_ffi_in_extern, entry);
     exit(1);
@@ -28,14 +32,22 @@ static FIC_UNUSED void fic_ffi_reentry(const char *entry) {
 
 /* a shim of an extern task whose error type is Never returned a failure */
 static FIC_UNUSED void fic_ffi_task_never(const char *sym) {
+#ifndef FIC_MT
   fflush(stdout);
+#else
+  fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
   fprintf(stderr, "the extern task %s failed, but its error type is Never: its shim must return 0\n", sym);
   exit(1);
 }
 
 /* a shim returned a String value or error without setting it (build it with fic_ffi_string) */
 static FIC_UNUSED void fic_ffi_task_novalue(const char *sym) {
+#ifndef FIC_MT
   fflush(stdout);
+#else
+  fic_mt_crash_flush();                                            /* T1c-3 S4 */
+#endif
   fprintf(stderr, "the extern task %s returned without setting its String result (build it with fic_ffi_string)\n", sym);
   exit(1);
 }

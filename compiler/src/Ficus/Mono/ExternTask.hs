@@ -45,7 +45,7 @@ import qualified AST.Canonical as Can
 import qualified AST.ExternTask as AstTask
 import qualified Reporting.Annotation as A
 import Ficus.Mono.Class (MType(..))
-import Ficus.Mono.CRuntime (ffiTaskPortsRuntime, ffiTaskRuntime)
+import Ficus.Mono.CRuntime (ffiTaskPortsRuntime, ffiTaskRuntime, ffiTaskRuntimeMt)
 import Ficus.Mono.Extern (FfiType(..), argC, classify, display, protoMarker, scalarC)
 import qualified Ficus.Mono.Sized as Sized
 
@@ -274,11 +274,12 @@ runtimeBefore body usesPorts
 
 -- | after the ports runtime: the support of extern tasks, and with ports the checked host entries
 runtimeAfter :: String -> Bool -> String
-runtimeAfter = runtimeAfterWith ""
+runtimeAfter = runtimeAfterWith False ""
 
 
--- | the same with a text between runtime/fic_ffi_task.h and the checked host entries (FFI-e2: Ficus.Mono.ExternAsync.runtimeMid)
-runtimeAfterWith :: String -> String -> Bool -> String
-runtimeAfterWith mid body usesPorts
-  | marker `List.isInfixOf` body = ffiTaskRuntime ++ "\n" ++ mid ++ (if usesPorts then ffiTaskPortsRuntime ++ "\n" else "")
+-- | the same with a text between runtime/fic_ffi_task.h and the checked host entries (FFI-e2: Ficus.Mono.ExternAsync.runtimeMid);
+-- `workers`: an MT program with Concurrent's scheduler (T1c-3)
+runtimeAfterWith :: Bool -> String -> String -> Bool -> String
+runtimeAfterWith workers mid body usesPorts
+  | marker `List.isInfixOf` body = (if workers then ffiTaskRuntimeMt else ffiTaskRuntime) ++ "\n" ++ mid ++ (if usesPorts then ffiTaskPortsRuntime ++ "\n" else "")
   | otherwise = ""

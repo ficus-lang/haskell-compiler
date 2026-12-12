@@ -1,4 +1,4 @@
-/* fic_mt_stop.h -- T1c-3 (docs/notes/T1C-3-REVIEW.md M2, S1): the stop of the workers of an MT program and its end beside them. Not a
+/* fic_mt_stop.h -- T1c-3 (docs/notes/T1C-3-REVIEW.md M2, S1, S3, S4): the stop of the workers of an MT program and its end beside them. Not a
  * header of its own: fic_conc.h includes it after fic_mt_work.h when FIC_MT is defined.
  *
  * The stop request (any thread; more than once is the same): the stop flag is set, every waiting worker is woken, and a worker that asks
@@ -42,6 +42,17 @@ static void fic_mt_finish(int code) {
   if (__atomic_exchange_n(&fic_mt_ending, 1, __ATOMIC_ACQ_REL)) for (;;) pause();
   if (fic_mt_stdout_lock()) fflush(stdout);                        /* never unlocked: nobody writes after it */
   _exit(code);
+}
+
+/* S4: `exit` in an MT program with workers (the macro of fic_mt_exit.h): a crash (the mailbox of another process, a Lazy value that needs
+   itself, Debug.todo, a refused value of the host), which has written its message. With one thread the library's exit, as in ST mode */
+static void fic_mt_exit(int code) {
+  if (fic_mt_nw == 0) fic_mt_exit_lib(code);
+  fic_mt_finish(code);
+}
+/* stdout before the message of a crash that a worker can reach: flushed as in ST mode, but not waited for without end */
+static void fic_mt_crash_flush(void) {
+  if (fic_mt_stdout_lock()) { fflush(stdout); funlockfile(stdout); }
 }
 
 /* the last act of a worker */
