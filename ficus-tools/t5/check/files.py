@@ -8,7 +8,7 @@ import kernels
 
 # the modules of the compiler that File.hs needs
 FILES = ["builder/src/File.hs", "builder/src/Ficus/JsonMode.hs"] + ["src/utils/%s.hs" % m for m in ("Array", "Buffer", "Bytes", "Bytes/Decode", "Bytes/Encode", "Crash", "Literals", "String")]
-PACKAGES = ["filelock", "filepath", "containers", "bytestring", "directory", "process", "time", "template-haskell"]
+PACKAGES = ["ghc-prim", "filelock", "filepath", "containers", "bytestring", "directory", "process", "time", "template-haskell"]
 LARGE = 64 << 20
 RUNS = [["read"], ["write"], ["full"], ["directories"], ["paths"], ["program"], ["processes"], ["module"], ["gone"], ["streams"],
         ["uncaught", "missing"], ["uncaught", "bad.txt"], ["uncaught", "hi.txt"], ["line"], ["other", "naïve λ", ""]]
