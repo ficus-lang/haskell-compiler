@@ -47,7 +47,7 @@
 FIC_STATIC_ASSERT(FIC_TAG_PROC == FIC_MT_TAG_PROC, proc_tag_mt);      /* the crossing walk knows the tag (fic_mt_cross.h, M1) */
 #define FIC_MT_HOME_OF_ID(id) ((uint32_t)(((id) >= 0 ? (id) : -(id) - 1) % FIC_MT_HOMES))
 
-enum { FIC_MI_SEND, FIC_MI_SPAWN, FIC_MI_KILL, FIC_MI_AWAIT, FIC_MI_WAKE, FIC_MI_BIND, FIC_MI_RESUME, FIC_MI_CANCEL, FIC_MI_EKILL };
+enum { FIC_MI_SEND, FIC_MI_SPAWN, FIC_MI_KILL, FIC_MI_AWAIT, FIC_MI_WAKE, FIC_MI_BIND, FIC_MI_RESUME, FIC_MI_CANCEL, FIC_MI_EKILL, FIC_MI_CALL };
 
 /* an item: c, p and t are counted references or NULL, w is counted when isref; key is a plain pointer (never counted) */
 typedef struct fic_mt_item {
@@ -55,7 +55,7 @@ typedef struct fic_mt_item {
   uint32_t kind, from, seq;
   int isref, ok;
   fic_ref c;          /* a record (send, spawn, kill, await) */
-  fic_ref p;          /* a process (await, wake, bind, resume, ekill) or the body of a spawn */
+  fic_ref p;          /* a process (await, wake, bind, resume, ekill, call) or the body of a spawn */
   fic_ref t;          /* the task of a posted binding */
   fic_word w;         /* a message, an exit value, a binding's result */
   void *key;          /* cancel: the waiting process (the proxy table holds its count) */
@@ -93,6 +93,8 @@ static void fic_mt_worker_left(void);
 static int fic_mt_rx_hold(fic_mt_item *it);
 #endif
 static fic_ref fic_mt_call_root(fic_ref bind);
+static int fic_mt_call_later(fic_ref proxy);
+static int64_t fic_mt_cancels;                   /* atomic: FIC_MI_CANCEL items on their way (fic_mt_call.h) */
 
 static fic_mt_item *fic_mt_item_new(uint32_t kind) {
   fic_mt_item *it = (fic_mt_item *)calloc(1, sizeof *it);
@@ -298,24 +300,27 @@ static int fic_mt_bind_hook(void *pp, void *bb) {
   fic_task_bind *b = (fic_task_bind *)bb;
   fic_mt_item *it;
   fic_ref task;
+  int iscall;
   if (b == NULL) {                                                 /* a kill: a posted binding is cancelled on the loop thread */
     if (p->timer != FIC_MT_TIMER_POSTED) return 0;
     p->timer = -1;
     if (fic_conc_ending) return 1;                                 /* S3: the teardown: the proxies are freed, no loop runs the cancel */
     it = fic_mt_item_new(FIC_MI_CANCEL); it->key = p;
+    __atomic_add_fetch(&fic_mt_cancels, 1, __ATOMIC_ACQ_REL);
     fic_mt_post_to(0, it);
     return 1;
   }
   if (b->kind == FIC_MT_BIND_WAIT) return 1;                       /* the placeholder: a re-run waits on */
   if (fic_mt_self == 0 || b->kind == FIC_BIND_SLEEP || b->kind == FIC_BIND_INTERVAL) return 0;
   task = p->root;                                                  /* its count passes to the item */
-  if (b->kind == FIC_MT_BIND_CALL) task = fic_mt_call_root(task);  /* T1c-4: the user's C is called on the loop thread */
+  iscall = b->kind == FIC_MT_BIND_CALL;
+  if (iscall) task = fic_mt_call_root(task);                       /* T1c-4: the user's C is called on the loop thread */
   p->root = fic_task_bind_new(FIC_MT_BIND_WAIT, FIC_W_UNIT, FIC_W_UNIT, 0, 0);
   p->timer = FIC_MT_TIMER_POSTED;
 #ifdef FIC_RC
   fic_cross_to(task, 0u);                                          /* to the app's domain */
 #endif
-  it = fic_mt_item_new(FIC_MI_BIND);
+  it = fic_mt_item_new(FIC_MI_BIND); it->ok = iscall;
   it->t = task; FIC_RC_DUP(&p->h); it->p = &p->h; it->seq = p->seq;
   fic_mt_post_to(0, it);
   return 1;
@@ -383,7 +388,7 @@ static void fic_mt_proxy_start(fic_mt_item *it) {
   fic_mt_px[fic_mt_nproxy].from = it->from; fic_mt_px[fic_mt_nproxy].seq = it->seq;
   fic_mt_nproxy++;
   FIC_RC_DUP(q);
-  fic_sched_enqueue(q);                                            /* queued (items run with fic_sched_working set) */
+  if (!(it->ok && fic_mt_call_later(q))) fic_sched_enqueue(q);     /* queued (items run with fic_sched_working set) */
   FIC_MT_DOM_POP();
 }
 
@@ -394,6 +399,7 @@ static void fic_mt_proxy_cancel(fic_mt_item *it) {
   fic_proc *q;
   fic_ref root, stack;
   fic_mt_item *back;
+  __atomic_sub_fetch(&fic_mt_cancels, 1, __ATOMIC_ACQ_REL);
   for (i = 0; i < fic_mt_nproxy; i++) if (fic_mt_px[i].p == (fic_ref)it->key && fic_mt_px[i].from == it->from) break;
   if (i == fic_mt_nproxy) return;                                  /* done already: its result is on the way and will be ignored */
   e = fic_mt_px[i]; fic_mt_px[i] = fic_mt_px[--fic_mt_nproxy];

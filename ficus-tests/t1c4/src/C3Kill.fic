@@ -1,0 +1,71 @@
+module C3Kill exposing (main)
+
+-- T1c-4 item 1, kill. p is killed while its call runs (the C blocks the loop thread 300 ms): the call goes on to its end, p ends Killed,
+-- its result goes nowhere. q's call was posted behind it and q is killed before it starts: its C is never called. The killer runs on a
+-- worker. At the end the slow call was made once, the other one never; a new process can call again. FIC_WORKERS=0: the calls run inside
+-- the steps, before any kill: 1 made, 1 made; the app logs what must hold for its number of workers.
+
+import Concurrent exposing (Exit(..), Pid)
+import Process
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_slow" slow : Int -> Task Never Int
+extern task "t4_t_never" never : Int -> Task Never Int
+extern task "t4_t_slows" slows : Task Never Int
+extern task "t4_t_nevers" nevers : Task Never Int
+extern task "t4_t_add" add : Int -> Int -> Task Never Int
+extern "t4_p_in" inSlow : Int -> Int
+extern "t4_p_nap" nap : Int -> Int
+extern "t4_p_workers" workers : Int -> Int
+
+
+q : Task Never Int
+q =
+    Task.succeed 1 |> Task.map inSlow |> Task.andThen never
+
+
+killer : Pid (Exit Never Int) Never -> Pid (Exit Never Int) Never -> Task Never Int
+killer p r =
+    Task.succeed 1
+        |> Task.map inSlow
+        |> Task.andThen (\_ -> Process.sleep 100)
+        |> Task.andThen (\_ -> Concurrent.kill p)
+        |> Task.andThen (\_ -> Concurrent.kill r)
+        |> Task.map (\_ -> 5)
+
+
+verdict : Int -> List Int -> List Int
+verdict n xs =
+    if n == 0 then
+        if xs == [ 5, 300, 1, 1, 1, 3 ] then
+            [ 1 ]
+
+        else
+            0 :: xs
+
+    else if xs == [ 5, -1, -1, 1, 0, 3 ] then
+        [ 1 ]
+
+    else
+        0 :: xs
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (Concurrent.spawn q
+            |> Task.andThen
+                (\r ->
+                    Concurrent.spawn (slow 300)
+                        |> Task.andThen
+                            (\p ->
+                                Concurrent.spawn (killer p r)
+                                    |> Task.andThen (\k -> Util.awaitAll [ k, p, r ])
+                            )
+                )
+            |> Task.andThen (\es -> slows |> Task.andThen (\s -> nevers |> Task.map (\n -> es ++ [ s, n ])))
+            |> Task.andThen (\es -> Util.spawnN 1 (\_ -> add 1 2) |> Task.andThen Util.awaitAll |> Task.map (\l -> es ++ l))
+            |> Task.map (\l -> verdict (workers 0) l)
+        )

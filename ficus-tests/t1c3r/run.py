@@ -17,6 +17,7 @@ systemd-run (MemoryMax=10G, no swap) with a time limit; a run that passes the li
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+NAME = "t1c3r"; AFTER = None             # ficus-tests/t1c4/run.py: its own cases and checks in this loop
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--"]
 FLAVOURS = {
     "o2": ["-O2", "-DFIC_STATS"],
@@ -247,6 +248,7 @@ def main():
     cases = [c for c in CASES if not a.only or c["name"] in a.only.split(",")]
     for c in cases:
         shutil.copy(os.path.join(HERE, c.get("src", "src"), c["name"] + ".fic"), os.path.join(proj, "src"))
+    for m in sorted({m for c in cases for m in c.get("mods", [])}): shutil.copy(os.path.join(HERE, "src", m + ".fic"), os.path.join(proj, "src"))
     skip = ({"tsan"} if a.no_tsan else set()) | ({"asan"} if a.no_asan else set())
     tot = dict(runs=0, ok=0, fail=0, repro=0, notrepro=0)
 
@@ -277,7 +279,7 @@ def main():
             if flav in skip: continue
             for vtag, src in variants:
                 exe = os.path.join(d, flav + ("d" if vtag else ""))
-                b = subprocess.run(CAP + ["gcc", "-std=c99", "-ffp-contract=off", "-w", *FLAVOURS[flav], src, "-o", exe, "-lm", "-pthread"], capture_output=True)
+                b = subprocess.run(CAP + ["gcc", "-std=c99", "-ffp-contract=off", "-w", *FLAVOURS[flav], src, *case.get("cc", []), "-o", exe, "-lm", "-pthread"], capture_output=True)
                 if b.returncode != 0: line("FAIL", "%s build %s%s" % (n, flav, vtag), b.stderr.decode()[-600:]); tot["fail"] += 1; clean_all = False; continue
                 ref = ref_code = None
                 if not case.get("no_ref"):
@@ -310,7 +312,10 @@ def main():
         if finding is not None:
             if seen: line("REPRODUCED", "%s [%s] %s" % (n, finding, case["note"]), "\n".join(seen)); tot["repro"] += 1
             else: line("not reproduced", "%s [%s] %s" % (n, finding, case["note"])); tot["notrepro"] += 1
-    print("t1c3r: %d runs; stress lines ok %d, FAILED %d; findings reproduced %d, not reproduced %d" % (tot["runs"], tot["ok"], tot["fail"], tot["repro"], tot["notrepro"]))
+    if AFTER:
+        for ok, what, detail in AFTER(a, elm, proj, tmp, CAP):
+            line("ok" if ok else "FAIL", what, "" if ok else detail); tot["ok" if ok else "fail"] += 1
+    print("%s: %d runs; stress lines ok %d, FAILED %d; findings reproduced %d, not reproduced %d" % (NAME, tot["runs"], tot["ok"], tot["fail"], tot["repro"], tot["notrepro"]))
     if not a.keep: shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(1 if tot["fail"] else 0)
 

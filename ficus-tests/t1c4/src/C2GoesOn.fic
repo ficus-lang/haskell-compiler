@@ -1,0 +1,50 @@
+module C2GoesOn exposing (main)
+
+-- T1c-4 item 1: while one process waits for its call (the C blocks the loop thread until `mark`), another process of the same worker
+-- goes on: it sleeps, reads the environment and writes and reads a file (the runtime's own extern tasks stay on the worker: on the loop
+-- thread they would wait for the blocked call), then calls `mark`. until gives 1; 0 after 10 s. Pure externs are at home.
+
+import Cli
+import FileSystem
+import Process
+import Task exposing (Task)
+import Util
+
+
+extern task "t4_t_here" here : Task Never ()
+extern task "t4_t_until" until : Task Never Int
+extern "t4_p_mark" mark : Int -> Int
+extern "t4_p_home" home : Int -> Int
+
+
+other : Task Never Int
+other =
+    Process.sleep 20
+        |> Task.andThen (\_ -> Cli.getEnv "TZ")
+        |> Task.andThen
+            (\tz ->
+                FileSystem.writeFile "t1c4-c2.txt" ("zone " ++ Maybe.withDefault "?" tz)
+                    |> Task.andThen (\_ -> FileSystem.readFile "t1c4-c2.txt")
+                    |> Task.map String.length
+                    |> Task.onError (\_ -> Task.succeed -9)
+            )
+        |> Task.map (\n -> mark n * 10 + home 1)
+
+
+main : Program () Int Util.Msg
+main =
+    Util.program
+        (here
+            |> Task.andThen
+                (\_ ->
+                    Util.spawnN 2
+                        (\k ->
+                            if k == 2 then
+                                until
+
+                            else
+                                other
+                        )
+                )
+            |> Task.andThen Util.awaitAll
+        )

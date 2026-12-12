@@ -6,7 +6,9 @@
  * FIC_MT_BIND_CALL that holds the call's closure, and the binding is posted as every other one (fic_mt_work.h, "Posted bindings"): the
  * process waits, the other processes of the worker go on, a proxy process on the loop thread runs the closure there (so the shim is
  * called inside a step of the loop thread, as in a program with one thread), and the result, or the error, crosses back as a message.
- *   - A kill before the call has started drops the proxy: the C is not called. A kill during the call does not stop it (no call of C is
+ *   - A kill before the call has started drops the proxy: the C is not called. So a process that has seen the exit Killed (await) knows
+ *     that no call of the killed process starts after that. The loop thread runs each item and then the queue, so a cancel that is
+ *     posted behind a call would come too late: while a cancel is on its way a call waits one turn (fic_mt_call_later). A kill during the call does not stop it (no call of C is
  *     interrupted, as with one thread); its result is dropped when it arrives.
  *   - The end: a waiting call keeps the program running, as any posted binding. Cli.exit on a worker during a call: the workers stop at
  *     once, the loop thread when the C has returned; calls that have not started are not made.
@@ -24,6 +26,15 @@ static fic_ref fic_mt_call_root(fic_ref bind) {
   ((fic_task_bind *)bind)->a.p = fic_none();
   FIC_RC_DROP(bind);
   return fic_task_and_then(call, fic_task_succeed(FIC_W_UNIT, 0));
+}
+/* fic_mt_proxy_start (loop thread): 1 when the proxy of a call is queued later, behind the items posted so far: one of them is a cancel,
+   perhaps of this call (its proxy then has no root, and its step does nothing). Takes the queue's count */
+static int fic_mt_call_later(fic_ref proxy) {
+  fic_mt_item *it;
+  if (__atomic_load_n(&fic_mt_cancels, __ATOMIC_ACQUIRE) == 0) return 0;
+  it = fic_mt_item_new(FIC_MI_CALL); it->p = proxy;
+  fic_mt_post_to(0, it);
+  return 1;
 }
 /* the first statement of the entry of a user's synchronous extern task */
 #define FIC_MT_ON_LOOP(self) do { if (fic_mt_self != 0) return fic_w_p(fic_mt_call_task(self)); } while (0)
