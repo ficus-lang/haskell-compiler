@@ -1673,6 +1673,14 @@ quoterHomes m n = [ home | L _ i <- hsmodImports (hmAst m), let home = moduleNam
       _ -> ideclQualified i == NotQualified
 
 
+-- | A literal of such a type as a pattern: through the constructors of the kernel modules.
+textPattern :: Cx -> String -> String -> Pat
+textPattern cx m s = case m of
+  "Data.Utf8" -> PCon (refIn cx m "Utf8") [PStr s]
+  "String" -> PCon (refIn cx m "String") [PStr s]
+  _ -> PCon (refIn cx m "Name") [PCon (Ref "Compiler.String" (Just "Compiler.String") "String") [PStr s]]
+
+
 textTypes :: [QName]
 textTypes = [ (m, "Name") | m <- ["AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName"] ] ++ [("String", "String"), ("Data.Utf8", "Utf8")]
 
@@ -1724,7 +1732,7 @@ pattern cx top@(L l pat0) = case pat0 of
       pure (p, s, ds)
     _ -> constructor c args
   LitPat _ (HsChar _ c) -> ok (PChr c)
-  LitPat _ (HsString _ s) -> ok (PStr (unpackFS s))
+  LitPat _ (HsString _ s) -> ok (stringAt (unpackFS s))
   LitPat _ (HsCharPrim _ c) -> ok (PChr c)
   LitPat _ lit | Just n <- primInteger lit -> literalAt n
                | otherwise -> un "A2" "address literal in a pattern"
@@ -1735,10 +1743,9 @@ pattern cx top@(L l pat0) = case pat0 of
                      x <- fresh "number"
                      ok (PView x [(Bin "==" (Local x) (bigLiteral (if isJust neg then negate (il_value i) else il_value i)), PCon (builtinRef "Basics" "True") [])])
                  | otherwise -> un "R14" ("literal pattern at " ++ maybe "?" (shortTy (cxProj cx)) ty)
-    HsIsString _ s -> ok (PStr (unpackFS s))
+    HsIsString _ s -> ok (stringAt (unpackFS s))
     _ -> un "R14" "fractional literal pattern"
-  SplicePat _ (HsQuasiQuote _ n (L _ text)) | occS n == "ascii" -> ok (PStr (unpackFS text))
-                                            | otherwise -> pending "R13" ("quasiquote [" ++ occS n ++ "| in a pattern")
+  SplicePat _ (HsQuasiQuote _ n _) -> pending "R13" ("quasiquote [" ++ occS n ++ "| in a pattern")
   ViewPat {} -> un "-" "view pattern"
   LazyPat {} -> un "R7" "lazy pattern"
   _ -> un "A2" "unboxed sum or splice pattern"
@@ -1750,6 +1757,9 @@ pattern cx top@(L l pat0) = case pat0 of
     tys = typesAt (hmHie (cxMod cx)) pos
     ty = case tys of { t : _ -> Just t; _ -> Nothing }
     isString = maybe False (isStringTy (cxProj cx)) ty
+    stringAt s = case tyHead . expand (cxProj cx) =<< ty of
+      Just c | Just m <- nrMod c, (m, nrOcc c) `elem` textTypes -> textPattern cx m s
+      _ -> PStr s
     many f ps = (\(qs, s, ds) -> (f qs, s, ds)) <$> patterns cx ps
 
     -- R15: the characters of a String, then its rest

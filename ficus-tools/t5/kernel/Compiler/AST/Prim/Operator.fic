@@ -1,5 +1,5 @@
 module Compiler.AST.Prim.Operator exposing
-    ( Name
+    ( Name(..)
     , toString
     , fromString
     , ascii

@@ -1,5 +1,5 @@
 module Compiler.AST.Prim.Name exposing
-    ( Name
+    ( Name(..)
     , size
     , toString
     , toBuilder

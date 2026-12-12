@@ -1,15 +1,141 @@
-module Builder.File exposing (Writer, writeBuilder)
+module Builder.File exposing
+    ( Time
+    , getTime
+    , zeroTime
+    , Writer
+    , withWriter
+    , writeBuilder
+    , writeBuilder_
+    , writeUtf8
+    , readUtf8
+    , readBytes
+    , writeBytes
+    , writeBytes_
+    , exists
+    , sourceExtensions
+    , isSourceExtension
+    , existingModuleFiles
+    , remove
+    , removeDir
+    , eTime
+    , dTime
+    , ePath
+    , dPath
+    )
 
--- Types only, until the kernel of T5-K2 is there: what Compiler.Json.Encode needs of it.
+-- Types only, until the kernel of T5-K2 is there. From the types t5 gives Haskell's File.
 
+import Compiler.Bytes.Decode as D
 import Kernel.Builder
+import Kernel.ByteString
 import T5.IO
+
+
+type Time
+    = Time Int
+    where
+        derive compare
 
 
 type Writer t
     = Writer
 
 
+getTime : String -> T5.IO.IO Time
+getTime =
+    Debug.todo "Builder.File.getTime"
+
+
+zeroTime : Time
+zeroTime =
+    Debug.todo "Builder.File.zeroTime"
+
+
+withWriter : (Writer t -> T5.IO.IO a) -> T5.IO.IO a
+withWriter =
+    Debug.todo "Builder.File.withWriter"
+
+
 writeBuilder : Writer t -> String -> Kernel.Builder.Builder -> T5.IO.IO ()
-writeBuilder _ _ _ =
+writeBuilder =
     Debug.todo "Builder.File.writeBuilder"
+
+
+writeBuilder_ : Writer t -> String -> Kernel.Builder.Builder -> T5.IO.IO ()
+writeBuilder_ =
+    Debug.todo "Builder.File.writeBuilder_"
+
+
+writeUtf8 : Writer t -> String -> Kernel.ByteString.ByteString -> T5.IO.IO ()
+writeUtf8 =
+    Debug.todo "Builder.File.writeUtf8"
+
+
+readUtf8 : String -> T5.IO.IO Kernel.ByteString.ByteString
+readUtf8 =
+    Debug.todo "Builder.File.readUtf8"
+
+
+readBytes : D.Decoder a -> String -> T5.IO.IO (Maybe a)
+readBytes =
+    Debug.todo "Builder.File.readBytes"
+
+
+writeBytes : Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeBytes =
+    Debug.todo "Builder.File.writeBytes"
+
+
+writeBytes_ : Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeBytes_ =
+    Debug.todo "Builder.File.writeBytes_"
+
+
+exists : String -> T5.IO.IO Bool
+exists =
+    Debug.todo "Builder.File.exists"
+
+
+sourceExtensions : List String
+sourceExtensions =
+    Debug.todo "Builder.File.sourceExtensions"
+
+
+isSourceExtension : String -> Bool
+isSourceExtension =
+    Debug.todo "Builder.File.isSourceExtension"
+
+
+existingModuleFiles : String -> T5.IO.IO (List String)
+existingModuleFiles =
+    Debug.todo "Builder.File.existingModuleFiles"
+
+
+remove : String -> T5.IO.IO ()
+remove =
+    Debug.todo "Builder.File.remove"
+
+
+removeDir : String -> T5.IO.IO ()
+removeDir =
+    Debug.todo "Builder.File.removeDir"
+
+
+eTime : Time -> Kernel.Builder.Builder
+eTime =
+    Debug.todo "Builder.File.eTime"
+
+
+dTime : D.Decoder Time
+dTime =
+    Debug.todo "Builder.File.dTime"
+
+
+ePath : String -> Kernel.Builder.Builder
+ePath =
+    Debug.todo "Builder.File.ePath"
+
+
+dPath : D.Decoder String
+dPath =
+    Debug.todo "Builder.File.dPath"

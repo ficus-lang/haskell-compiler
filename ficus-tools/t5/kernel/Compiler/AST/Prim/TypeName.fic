@@ -1,5 +1,5 @@
 module Compiler.AST.Prim.TypeName exposing
-    ( Name
+    ( Name(..)
     , nameSize
     , nameToChars
     , nameToBuilder

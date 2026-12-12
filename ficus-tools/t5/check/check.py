@@ -6,10 +6,10 @@
 4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
    check/io, a whole program in IO (inio.py); check/store, the store of the type checker (store.py).
 With --all also, over every module of the compiler:
-5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels' types);
+5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels);
 6. all fully mapped declarations have the types their Haskell had: what they use and t5 cannot map yet is assumed,
    a name with its type and no body (check/assumed)."""
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.dirname(HERE)
@@ -22,8 +22,9 @@ import store
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
 FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty", "Paths", "ShowTypes", "Shows"]
 
-# types only: the kernels and Bytes.Decode / Bytes.Encode, which are not translated yet
+# types only: the kernels that are not written yet (Kernel.Doc, Kernel.IO, Builder.File); where kernel/ has the module, that one counts
 STUBS = os.path.join(HERE, "stubs")
+KERNEL = os.path.join(TOOL, "kernel")
 
 # the package module that T5.Integer uses, as a source file
 BIGINT = os.path.join(ROOT, "core-packages", "cmditch", "elm-bigint", "BigInt.fic")
@@ -81,7 +82,7 @@ def main():
     # each module alone, next to the subset's other modules
     for m in PILOT:
         f = "Compiler/" + m.replace(".", "/") + ".fic"
-        d = project(a.work, "one-" + m, [STUBS, sub, lib])
+        d = project(a.work, "one-" + m, [STUBS, KERNEL, sub, lib])
         shutil.copy(os.path.join(full, f), os.path.join(d, "src", f))
         rc, out = run([compiler, "make", "src/" + f, "--output=/dev/null"], d, env)
         marker = "T5_UNMAPPED" in out.upper()
@@ -147,13 +148,13 @@ def main():
     store.check(*program)
     # 5. and 6. every module of the compiler
     if a.all:
-        stubs, assumed = os.path.join(STUBS, "Kernel"), os.path.join(HERE, "assumed")
+        assumed = os.path.join(HERE, "assumed")
         for name, kernels, assume in [("mapped", False, False), ("mapped-kernels", True, False), ("assumed", True, True)]:
             w = os.path.join(a.work, "all-" + name); wlib = os.path.join(w, "lib"); wout = os.path.join(w, "out")
             shutil.copytree(os.path.join(lib, "T5"), os.path.join(wlib, "T5"))
             names = os.path.join(TOOL, "t5-names.tsv"); more = []
             if kernels:
-                shutil.copytree(stubs, os.path.join(wlib, "Kernel"))
+                for x in (STUBS, KERNEL): shutil.copytree(x, wlib, dirs_exist_ok=True)
                 inio.kernel(t5, names, os.path.join(wlib, "Kernel", "IO.fic"))
             if assume:
                 shutil.copy(os.path.join(assumed, "T5Assumed.fic"), wlib)
@@ -162,8 +163,6 @@ def main():
             counts = [l for l in out.splitlines() if "names) kept" in l or "fully mapped" in l]
             d = project(a.work, "all-" + name + "-project", [wout, wlib]); src = os.path.join(d, "src")
             if assume:
-                # the string types are String for their users (decision 7)
-                run([sys.executable, os.path.join(assumed, "string_names.py"), "Compiler/AST/Prim/Operator.fic", "Compiler/String.fic:String", "Compiler/AST/Prim/TypeName.fic", "Compiler/AST/Prim/Name.fic", "Compiler/AST/Prim/Module.fic"], src)
                 print(run([sys.executable, os.path.join(assumed, "held.py"), "."], src)[1], end="")
             files = []
             for p, _, fs in os.walk(src):
@@ -176,7 +175,7 @@ def main():
             open(os.path.join(src, "Main.fic"), "w").write("module Main exposing (main)\n\n%s\n\n\nmain : Program () () ()\nmain =\n    Platform.worker { init = \\_ -> ( (), Cmd.none ), update = \\_ m -> ( m, Cmd.none ), subscriptions = \\_ -> Sub.none }\n" % "\n".join("import " + m for m in mods))
             rc, out = run([compiler, "make", "src/Main.fic", "--output=main.c"], d, env)
             say(rc == 0, "all modules, %s: %s; %d files compile" % (name, ", ".join(counts), len(files)))
-            if rc: print(out[-6000:])
+            if rc: print("\n".join(l for l in re.split("[\r\n]+", out) if l.strip() and not re.match(r"(Compiling|Verifying) ", l))[-9000:])
     print("%d failed" % bad)
     return bad != 0
 
