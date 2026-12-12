@@ -148,7 +148,7 @@ delayCases =
   , \i -> show (foldr (\n r -> guarded (n > 1) (costly n) + r) 0 [0 .. i `mod` 4])
   , \i -> show (total 100000 i)
   , letBranch, letLambda, letPair, letGroup, letRecursion, letPartial, letLocal
-  , \i -> show (map _width (resized i (sizesOf i)), map _height (resized 2 (sizesOf i)), map _width (resized 0 (sizesOf i)))
+  , \i -> show (map _width (resized i (sizesOf i)), map (\z -> _width z + _height z) (resized 2 (sizesOf i)), map _width (resized 0 (sizesOf i)))
   ]
 
 
