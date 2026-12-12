@@ -501,7 +501,7 @@ rangeMutate n program =
       [ u { rgStep = if rgStepParam u == Nothing then rgStep u + 1 else 0 }
       , u { rgStep = negate (2 ^ (63 :: Int)) }
       , u { rgType = if rgType u == "Int" then "Word8" else "Int" }
-      , u { rgRoots = Map.map (\(lo, hi) -> (lo, hi + 2 * maxOffset)) (rgRoots u) }
+      , u { rgRoots = Map.map (\(lo, hi) -> (lo, hi + 2 * maxOffset + 1)) (rgRoots u) }
       , u { rgCount = rgElem u, rgElem = rgCount u } ]
       ++ [ u { rgIndex = Map.insert i (c + 1) (rgIndex u) } | (i, c) <- take 2 (Map.toList (rgIndex u)) ]
       ++ [ u { rgIndex = Map.insert i 0 (rgIndex u) } | i <- take 1 refLets ]

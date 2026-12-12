@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""RANGE-2 (docs/RANGE-CHECKS-DESIGN.md): the cost of the bounds tests of `Vector.get` and `Vector.set` in a fused loop over a range.
-User cycles and instructions per element (perf stat, the fastest of --runs runs, --rc, -O2, gcc and clang) of the C as generated
-("checked") against the same C with the test of `get` taken out ("unsafeGet"), also that of `set` ("both"), and with the design's one
-test before the loop and a second loop without tests ("guarded", with the growth of the object's text). All variants are text patches
-of the functions Iter.foldlHelp and must print the same.
+"""RANGE-2, RANGE-3 (docs/RANGE-CHECKS-DESIGN.md): the cost of the bounds tests of `Vector.get` and `Vector.set` in a fused loop over a range.
+User cycles and instructions per element (perf stat, the fastest of --runs runs, --rc, -O2, gcc and clang) of the C without the range
+guard ("checked", FICUS_NO_RANGEGUARD=1) against the same C with the test of `get` taken out ("unsafeGet"), also that of `set` ("both";
+text patches of the functions Iter.foldlHelp), and against the compiler's C with the pass on ("guarded", with the growth of the
+object's text). All must print the same.
 
   python3 ficus-tools/range_checks_bench.py --elm BIN --elm-home H --out DIR [--runs 5] [--n 10000] [--only "sum Int,update"]
 """
@@ -87,20 +87,6 @@ def unchecked(c, sets):
         out += [c[at:m.start()], f]; at = m.end()
     assert n, "nothing patched"
     return "".join(out) + c[at:]
-def proto(c, step):
-    out, at, n = [], 0, 0
-    for m in re.finditer(r"^/\* c\d+ author/project:Iter\.foldlHelp .*?^\}\n", c, flags=re.M | re.S):
-        f = m.group(0); g = GET.search(f)
-        if not g: continue
-        vec = re.search(r"FIC_VECTOR_LEN\((\w+)\)", f).group(1)
-        head = re.search(r"^static (.*?) (f\d+_foldlHelp)\((.*)\) \{\n", f, flags=re.M)
-        st = re.search(r"fic_s_iie (\w+)", head.group(3)).group(1); args = ", ".join(a.split()[-1] for a in head.group(3).split(","))
-        fast = SET.sub("if (1)", GET.sub(r"\3 = 1;", f)).replace(head.group(2) + "(", head.group(2) + "_fast(", 1)
-        div = "" if step == 1 else " / %d" % step
-        guard = "  if (%(s)s.f0 > 0 && !%(s)s.f2 && %(s)s.f1 >= 0 && %(s)s.f1 < FIC_VECTOR_LEN(%(v)s) && %(s)s.f0 - 1 <= (FIC_VECTOR_LEN(%(v)s) - 1 - %(s)s.f1)%(d)s) return %(f)s_fast(%(a)s);\n" % dict(s=st, v=vec, d=div, f=head.group(2), a=args)
-        out += [c[at:m.start()], fast, f[:head.end()], guard, f[head.end():]]; at = m.end(); n += 1
-    assert n
-    return "".join(out) + c[at:]
 def textsize(f, cc):
     subprocess.run([cc, "-std=c99", "-O2", "-ffp-contract=off", "-I", RT, "-c", f + ".c", "-o", "x.o"], check=True)
     return int(subprocess.run(["size", "x.o"], capture_output=True, text=True).stdout.splitlines()[1].split()[0])
@@ -121,12 +107,15 @@ for op in ("sum", "hash", "update"):
             if ONLY and not any(o in tag for o in ONLY): continue
             base = tag.replace(" ", "_")
             open("src/B.fic", "w").write(source(el, shape, op))
-            p = subprocess.run([ELM, "make", "src/B.fic", "--output=" + base + ".c", "--rc"], capture_output=True, text=True, env=ENV)
-            if p.returncode: sys.exit(tag + (p.stdout + p.stderr)[-1500:])
-            c = open(base + ".c").read()
+            made = {}
+            for off in ("1", ""):
+                p = subprocess.run(CAP + [ELM, "make", "src/B.fic", "--output=" + base + ".c", "--rc"], capture_output=True, text=True, env=dict(ENV, FICUS_NO_RANGEGUARD=off))
+                if p.returncode: sys.exit(tag + (p.stdout + p.stderr)[-1500:])
+                made[off] = open(base + ".c").read()
+            c = made["1"]; assert "_rg(" in made[""] and "_rg(" not in c
             variants = {"checked": c, "unsafeGet": unchecked(c, False)}
             if op == "update": variants["both"] = unchecked(c, True)
-            variants["guarded"] = proto(c, 3 if "3" in shape else 1)
+            variants["guarded"] = made[""]
             for cc in ("gcc", "clang"):
                 res, outs = {}, set()
                 for v, text in variants.items():

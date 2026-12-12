@@ -31,11 +31,16 @@ DERIVE = "JavaScript refuses `derive` lines (derived attached functions not impl
 # the only lines that may differ in the INT53 programs (by their start); any other difference is DIFF-OTHER, a failure
 KNOWN_LINES = {"iter/Numeric": (b"Int64 at maxValue:", b"Int64 by 2 to maxValue:", b"Int64 down to minValue:"),
                "iterfuse/RangeEdges": (b"Int top:", b"Int bottom:", b"Int whole take 3:", b"Int above maxInt take 2:"),
-               "iterfuse/StepEdges": (b"Int end ",)}
+               "iterfuse/StepEdges": (b"Int end ",),
+               "rangeguard/G1Edges": (b"most:", b"least:"), "rangeguard/G3BigSteps": (b"up:", b"down:", b"least:", b"far:", b"near:", b"tooFar:", b"minus:"),
+               "rangeguard/G7Sized": (b"Int64:",)}
 KNOWN = {
     "iter/Numeric": ("DIFF", INT53),
     "iterfuse/RangeEdges": ("DIFF", INT53),
     "iterfuse/StepEdges": ("DIFF", INT53),
+    "rangeguard/G1Edges": ("DIFF", INT53),
+    "rangeguard/G3BigSteps": ("DIFF", INT53),
+    "rangeguard/G7Sized": ("DIFF", INT53),
     "iter/Selectors": ("JS-REFUSED", "`where` lines over `toIter`/`fromIter`: JavaScript does not attach these members yet"),
     "a4br/cases/own-stress": ("JS-REFUSED", DERIVE),
     "a4br/cases/ops-paths": ("JS-REFUSED", DERIVE),
@@ -52,7 +57,7 @@ package-own-vector package-own-vector-mixed package-own-vector-sort package-vect
 vector-js-ops""".split()
 
 # single source files: directory, glob
-FILES = [("iter/src", "*"), ("iterfuse/src", "*"), ("iterhoist/cases", "*"), ("hoist1/cases", "*"), ("jsvec-bench", "*")]
+FILES = [("iter/src", "*"), ("iterfuse/src", "*"), ("iterhoist/cases", "*"), ("hoist1/cases", "*"), ("rangeguard/cases", "*"), ("jsvec-bench", "*")]
 # directories that are projects (with elm.json)
 PROJECTS = """iter/shadow/noimport iter/shadow/vector programs/29-vectors sort vec vecdiff vecorder vecself
 k4 recabi lazy1 modrule/core modrule/local_fic modrule/pkg prelude1/aliasimp prelude1/bare elmmode/vectorfic""".split()
