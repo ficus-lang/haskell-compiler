@@ -1607,7 +1607,7 @@ overLiteral cx e v = case v of
                  | otherwise -> pure (Num (showRational f))
   HsIsString _ s -> stringLiteral cx e (unpackFS s)
   where
-    ty = literalType cx e
+    ty = exprType (cxProj cx) (hmHie (cxMod cx)) e
 
 
 showRational :: FractionalLit -> String
@@ -1615,17 +1615,8 @@ showRational f = show (fromRational (rationalFromFractionalLit f) :: Double)
 
 
 -- | Overloaded: a literal at type Name is a String too (decision 7).
--- | HIE files have several types at an overloaded literal, in any order: the one of `fromString` or `fromInteger` says which
--- is the literal's.
-literalType :: Cx -> LHsExpr GhcPs -> Maybe Ty
-literalType cx e = case [ t | TyFun a t <- typesAt (hmHie (cxMod cx)) (exprAt e), isStringTy proj a || fmap nrOcc (tyHead a) == Just "Integer" ] of
-  t : _ -> Just t
-  [] -> exprType proj (hmHie (cxMod cx)) e
-  where proj = cxProj cx
-
-
 stringLiteral :: Cx -> LHsExpr GhcPs -> String -> Tr Exp
-stringLiteral cx e s = case literalType cx e of
+stringLiteral cx e s = case exprType (cxProj cx) (hmHie (cxMod cx)) e of
   Nothing -> pure (Str s)
   Just t | isStringTy (cxProj cx) t -> pure (Str s)
          | otherwise -> case shortTy (cxProj cx) t of

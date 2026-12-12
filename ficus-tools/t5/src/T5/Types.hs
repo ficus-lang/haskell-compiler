@@ -76,6 +76,9 @@ exprType p hie = go
       [] -> Nothing
 
     go (L l e) = case at l of
+      -- several types are recorded at an overloaded literal, in any order: the one of `fromString` or `fromInteger` says
+      -- which is the literal's
+      Just _ | literal e, t : _ <- [ t | TyFun a t <- typesAt hie (posOf (locA l)), isStringTy p a || fmap nrOcc (tyHead a) `elem` [Just "Integer", Just "Rational", Just "Ratio"] ] -> Just t
       Just t -> Just t
       Nothing -> case e of
         HsVar _ n -> case identAt hie (posOf (locA n)) (occNameString (rdrNameOcc (unLoc n))) of
@@ -93,6 +96,9 @@ exprType p hie = go
         HsDo _ _ ss -> fst <$> doMonad p hie (unLoc ss)
         ExprWithTySig _ x _ -> go x
         _ -> Nothing
+
+    -- the parser does not know yet that a string literal is overloaded
+    literal = \case { HsOverLit {} -> True; HsLit {} -> True; _ -> False }
 
     tree = \case
       Leaf x -> go x
