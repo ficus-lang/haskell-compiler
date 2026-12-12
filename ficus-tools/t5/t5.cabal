@@ -28,6 +28,7 @@ library
                       T5.Monads
                       T5.Numbers
                       T5.Settle
+                      T5.Reach
                       T5.Shows
                       T5.Sink
                       T5.Translate

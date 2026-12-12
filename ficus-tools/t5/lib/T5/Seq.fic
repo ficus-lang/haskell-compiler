@@ -1,0 +1,43 @@
+module T5.Seq exposing (Seq, ViewL(..), empty, isEmpty, push, viewl)
+
+{-| Data.Sequence as the queue that the compiler uses it for: added at the end, taken from the front.
+-}
+
+
+type Seq a
+    = Seq (List a) (List a)
+
+
+type ViewL a
+    = EmptyL
+    | First a (Seq a)
+
+
+empty : Seq a
+empty =
+    Seq [] []
+
+
+isEmpty : Seq a -> Bool
+isEmpty (Seq front back) =
+    List.isEmpty front && List.isEmpty back
+
+
+push : Seq a -> a -> Seq a
+push (Seq front back) item =
+    Seq front (item :: back)
+
+
+viewl : Seq a -> ViewL a
+viewl (Seq front back) =
+    case front of
+        item :: rest ->
+            First item (Seq rest back)
+
+        [] ->
+            case List.reverse back of
+                [] ->
+                    EmptyL
+
+                item :: rest ->
+                    First item (Seq rest [])

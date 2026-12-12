@@ -19,6 +19,7 @@ import T5.InIO
 import T5.Module
 import T5.Names
 import T5.Project
+import T5.Reach
 import T5.Settle
 import T5.Shows
 import T5.Survey
@@ -105,6 +106,11 @@ isKernel :: String -> Bool
 isKernel m = m `elem`
   [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
   , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
+
+
+-- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
+notForC :: String -> Bool
+notForC m = any (`isPrefixOf` m) ["Generate.JavaScript", "Generate.Html", "Ficus.Js", "Ficus.ScriptEscape", "Ficus.Mono.Wasm", "Wasm", "WebHtml", "HostReactor", "Gui", "Develop", "Http", "Publish", "Repl", "Bump", "FicusTest"]
 
 
 -- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the
@@ -197,6 +203,17 @@ runPreview table out proj mods = do
       perModule k = sortOn (negate . snd) [ (hmName m, length [ () | i <- ouIssues o, isKind i == k ]) | (m, o) <- rest ]
       clean = [ m | (m, o) <- rest, all ((== Note) . isKind) (ouIssues o) ]
   writeFile (out </> "t5-mapped.tsv") (unlines mapped)
+  let decls = [ (m, declsOf m) | m <- mods ]
+      whole = reachable isKernel decls [("Make", "run")]
+      native = reachable (\m -> isKernel m || notForC m) decls [("Make", "run")]
+      place m l = case declAt (declsOf m) l of
+        Just d | null [ () | (a, b, _) <- instancesOf (declsOf m), l >= a, l <= b ] -> (d, ((hmName m, d) `Set.member`))
+               | otherwise -> (d, \s -> any (`Set.member` s) (concat [ hs | (a, b, hs) <- instancesOf (declsOf m), l >= a, l <= b ]))
+        Nothing -> ("-", const True)
+  -- for causes.py: `c`: what Make.run needs for C output, `make`: for the other outputs, `other`: other commands
+  writeFile (out </> "t5-unmapped.tsv") (unlines ("need\tmodule\tline\tdeclaration\trule\twhat" :
+    [ intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", hmName m, show l, d, isRule i, isWhat i ]
+    | (i, m) <- issues Unmapped rest ++ issues Pending rest, let (l, _, _, _) = isPos i, let (d, needed) = place m l ]))
   writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
   writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
     [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))

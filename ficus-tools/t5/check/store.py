@@ -32,6 +32,8 @@ def check(say, run, t5, compiler, env, work):
     say(rc == 0, "type store: everything is mapped")
     if rc: print(out)
     d = kernels.project(os.path.join(work, "store-project"), [os.path.join(r, "fic")])
+    # this program's own Name, not the kernel's
+    shutil.copy(os.path.join(r, "fic", "Compiler", "AST", "Prim", "Name.fic"), os.path.join(d, "src", "Compiler", "AST", "Prim", "Name.fic"))
     rc, out = kernels.make(run, compiler, env, d, "Compiler/Main.fic")
     if rc: print(out)
     say(rc == 0 and run(["./main"], d) == want, "type store: C prints what Haskell prints")
