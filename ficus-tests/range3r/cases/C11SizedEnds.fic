@@ -21,29 +21,19 @@ strs n =
 
 
 
-get : Int -> Vector Int -> Int
-get i v =
-    Maybe.withDefault 1000 (Vector.get i v)
-
-
-mix : Int -> Int -> Int
-mix s x =
-    modBy 1000003 (s * 31 + x)
-
-
 b1 : Word8 -> Word8 -> Vector Int -> Int
 b1 lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get (Word8.toInt i) v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
 
 
 b128 : Word8 -> Word8 -> Vector Int -> Int
 b128 lo hi v =
-    lo .. Word8.fromInt 128 .. hi |> Iter.foldl (\i s -> mix s (get (Word8.toInt i) v)) 0
+    lo .. Word8.fromInt 128 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
 
 
 b255 : Word8 -> Word8 -> Vector Int -> Int
 b255 lo hi v =
-    lo .. Word8.fromInt 255 .. hi |> Iter.foldl (\i s -> mix s (get (Word8.toInt i) v)) 0
+    lo .. Word8.fromInt 255 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
 
 
 i1 : Int8 -> Int8 -> Vector Int -> Vector Int
@@ -53,27 +43,27 @@ i1 lo hi v =
 
 i127 : Int8 -> Int8 -> Vector Int -> Int
 i127 lo hi v =
-    lo .. Int8.fromInt 127 .. hi |> Iter.foldl (\i s -> mix s (get (Int8.toInt i + 128) v)) 0
+    lo .. Int8.fromInt 127 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Int8.toInt i + 128) v)) 0
 
 
 im128 : Int8 -> Int8 -> Vector Int -> Int
 im128 lo hi v =
-    lo .. Int8.fromInt -128 .. hi |> Iter.foldl (\i s -> mix s (get (Int8.toInt i + 128) v)) 0
+    lo .. Int8.fromInt -128 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Int8.toInt i + 128) v)) 0
 
 
 w32 : Word32 -> Word32 -> Vector Int -> Int
 w32 lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get (Word32.toInt i - 4294967290) v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word32.toInt i - 4294967290) v)) 0
 
 
 w64 : Word64 -> Word64 -> Vector Int -> Int
 w64 lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get (Word64.toInt i + 3) v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word64.toInt i + 3) v)) 0
 
 
 sum : Vector Int -> Int
 sum =
-    Vector.foldl (\x s -> mix s x) 0
+    Vector.foldl (\x s -> s * 31 + x) 0
 
 
 b : Int -> Word8

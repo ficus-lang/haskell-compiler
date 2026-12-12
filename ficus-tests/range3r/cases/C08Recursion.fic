@@ -29,9 +29,39 @@ deep depth lo hi v =
                 v
 
 
+tree : Int -> Vector Int -> Int
+tree d v =
+    if d <= 0 then
+        1
+
+    else
+        walk d v
+
+
+walk : Int -> Vector Int -> Int
+walk d v =
+    0 .. d |> Iter.foldl (\i s -> modBy 100003 (s * 3 + Maybe.withDefault 50 (Vector.get i v) + tree (d - 1) v)) 0
+
+
+change : Int -> Vector Int -> Vector Int
+change d v =
+    if d <= 0 then
+        v
+
+    else
+        spread d v
+
+
+spread : Int -> Vector Int -> Vector Int
+spread d v =
+    0 .. d |> Iter.foldl (\i w -> Vector.set i (modBy 1009 (Maybe.withDefault 50 (Vector.get i w) + Vector.length (change (d - 1) w))) (change (d - 2) w)) v
+
+
 report : () -> List ()
 report _ =
-    [ show "deep" (List.map Vector.toList [ deep 3 0 2 (vec 3), deep 3 0 3 (vec 3), deep 2 -1 3 (vec 4), deep 1 0 3 (vec 4) ])
+    [ show "tree" ([ tree 4 (vec 5), tree 5 (vec 5), tree 5 (vec 3) ])
+    , show "change" (List.map Vector.toList [ change 4 (vec 5), change 5 (vec 5), change 5 (vec 3) ])
+    , show "deep" (List.map Vector.toList [ deep 3 0 2 (vec 3), deep 3 0 3 (vec 3), deep 2 -1 3 (vec 4), deep 1 0 3 (vec 4) ])
     ]
 
 

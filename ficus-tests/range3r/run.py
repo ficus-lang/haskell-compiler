@@ -39,19 +39,20 @@ main =
 def cap(sec): return ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", str(sec)]
 
 
-def compile_c(elm, home, work, name, tag, src, env_extra=None, flags=("--rc",)):
+def compile_c(elm, home, work, name, tag, src, env_extra=None, flags=("--rc",), out="main.c"):
     d = os.path.join(work, name + "-" + tag)
     os.makedirs(os.path.join(d, "src"))
     open(os.path.join(d, "src", "Main.fic"), "w").write(src)
     json.dump(ELM_JSON, open(os.path.join(d, "elm.json"), "w"))
     env = {k: v for k, v in os.environ.items() if not k.startswith("FICUS_")}
-    env.update(ELM_HOME=os.path.abspath(home), **(env_extra or {}))
-    p = subprocess.run(cap(300) + [os.path.abspath(elm), "make", "src/Main.fic", "--output=main.c"] + list(flags), cwd=d, env=env, capture_output=True, text=True)
+    env.update(ELM_HOME=os.path.abspath(home), **ENV, **(env_extra or {}))
+    p = subprocess.run(cap(300) + [os.path.abspath(elm), "make", "src/Main.fic", "--output=" + out] + list(flags), cwd=d, env=env, capture_output=True, text=True)
     return d, p.returncode, p.stdout + p.stderr
 
 
 def build_run(d, tag, cc, flags):
-    p = subprocess.run(cap(600) + [cc, "-std=c99", "-ffp-contract=off"] + flags + ["main.c", "-o", tag, "-lm", "-lpthread"], cwd=d, capture_output=True, text=True)
+    main = "taken.c" if tag == "on-san" else "main.c"
+    p = subprocess.run(cap(600) + [cc, "-std=c99", "-ffp-contract=off"] + flags + [main, "-o", tag, "-lm", "-lpthread"], cwd=d, capture_output=True, text=True)
     if p.returncode: return None, "%s failed: %s" % (tag, p.stderr[-1200:])
     return subprocess.run(cap(300) + ["./" + tag], cwd=d, capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0")), None
 
@@ -62,7 +63,24 @@ STATS = {}      # the sum of the range-guard counters of all programs
 def counts(err): return [l for l in err.splitlines() if l.startswith("FIC_STATS") or "live" in l]
 
 
-def check(elm, home, work, name, src):
+def wasm(elm, home, work, name, src, base):
+    """the same program as a wasm32 command under wasmtime: the output of the C with the guard off, and the guard is in it"""
+    d, rc, msg = compile_c(elm, home, work, name, "wasm", src, {"FICUS_KNOWN_STATS": "1"}, ["--target=wasm"], "main.wasm")
+    if rc: return ["wasm compile: " + msg[-900:]]
+    p = subprocess.run(cap(300) + ["wasmtime", "main.wasm"], cwd=d, capture_output=True, text=True)
+    n = sum(int(x) for x in re.findall(r'"range-guard",(\d+)', msg))
+    WASM["fast loops"] = WASM.get("fast loops", 0) + n
+    if (p.returncode != 0) != (base.returncode != 0) or p.stdout != base.stdout: return ["wasm: exit %d, output %s" % (p.returncode, "equal" if p.stdout == base.stdout else "differs"), p.stderr[-500:]]
+    return []
+
+
+WASM = {}
+TAKEN = []
+WEAKEN = False
+ENV = {}      # --env: switches of the compiler for every build (FICUS_NO_HOIST=1, FICUS_HOIST_DISPATCH=1)
+
+
+def check(elm, home, work, name, src, with_wasm=False):
     """-> (problems, number of fast loops)"""
     don, r1, m1 = compile_c(elm, home, work, name, "on", src, {"FICUS_KNOWN_STATS": "1"})
     doff, r2, m2 = compile_c(elm, home, work, name, "off", src, {"FICUS_NO_RANGEGUARD": "1"})
@@ -73,6 +91,12 @@ def check(elm, home, work, name, src):
     bad = []
     m = re.search(r"^-- GUARDS (\d+)$", src, re.M)
     if m and int(m[1]) != guards: bad.append("%d fast loops, expected %s (%s)" % (guards, m[1], re.findall(r'range-guard[^)]*', m1)))
+    # count the calls that go over to a fast loop (the sanitized build only); --weaken: every condition one element too generous
+    c = open(os.path.join(don, "main.c")).read()
+    if WEAKEN: c = re.sub(r" - 1 - rg_x\)", r" - rg_x)", re.sub(r"rg_x < (FIC_VECTOR_LEN\(\w+\)|\([^()]*\([^()]*\)[^()]*\([^()]*\)\))", r"rg_x <= \1", c))
+    open(os.path.join(don, "main.c"), "w").write(c)
+    open(os.path.join(don, "taken.c"), "w").write('#include <stdio.h>\nstatic long rg_taken;\n__attribute__((destructor)) static void rg_report(void) { fprintf(stderr, "TAKEN %ld\\n", rg_taken); }\n'
+                                                  + re.sub(r"^      return (f\d+_\w+_rg)\(", r"      return rg_taken++, \1(", c, flags=re.M))
     legs = [("off-san", doff, "gcc", SAN + CHECK), ("on-san", don, "gcc", SAN + CHECK), ("on-clang-san", don, "clang", SAN), ("on-O2", don, "gcc", ["-O2", "-w"]),
             ("on-O3", don, "gcc", ["-O3", "-march=native", "-w"]), ("on-clang", don, "clang", ["-O2", "-w"]), ("norc", dno, "gcc", ["-O2", "-w"])]
     base = None
@@ -85,8 +109,10 @@ def check(elm, home, work, name, src):
             a, b = p.stdout.splitlines(), base.stdout.splitlines()
             bad.append("%s: output differs: %s" % (tag, next(((x[:300], y[:300]) for x, y in zip(a, b) if x != y), (len(a), len(b)))))
         if tag == "on-san":
+            TAKEN.append(int((re.findall(r"^TAKEN (\d+)", p.stderr, re.M) or ["0"])[0]))
             if counts(p.stderr) != counts(base.stderr) or (not want_exit and not counts(p.stderr)): bad.append("counts differ:\n   on  %s\n   off %s" % (counts(p.stderr), counts(base.stderr)))
             if not want_exit and " 0 bad, 0 live" not in p.stderr: bad.append("left alive: " + p.stderr[-300:])
+    if with_wasm: bad += wasm(elm, home, work, name, src, base)
     STATS.update({k: STATS.get(k, 0) + int(n) for k, n in re.findall(r'\("(range-guard[^"]*)",(\d+)\)', m1)})
     return bad, guards
 
@@ -94,8 +120,12 @@ def check(elm, home, work, name, src):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
-    ap.add_argument("--only", default=""); ap.add_argument("--gen", default=""); ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--only", default=""); ap.add_argument("--gen", default=""); ap.add_argument("--wasm", action="store_true"); ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--weaken", action="store_true", help="make every condition one element too generous: programs must fail")
+    ap.add_argument("--env", action="append", default=[], metavar="K=V")
     a = ap.parse_args()
+    ENV.update(e.split("=", 1) for e in a.env)
+    global WEAKEN; WEAKEN = a.weaken
     sys.path.insert(0, HERE)
     work = tempfile.mkdtemp(prefix="range3r-")
     progs = [(f[:-4], open(os.path.join(HERE, "cases", f)).read()) for f in sorted(os.listdir(os.path.join(HERE, "cases"))) if f.endswith(".fic")]
@@ -107,14 +137,14 @@ def main():
         progs += [("Gen%d" % s, gen.program(s)) for s in range(lo, hi)]
     fails = total = 0
     for name, src in progs:
-        bad, guards = check(a.elm, a.elm_home, work, name, src)
+        bad, guards = check(a.elm, a.elm_home, work, name, src, a.wasm)
         total += guards
-        print(("FAIL %-14s %d fast loops; " % (name, guards) + "; ".join(bad)) if bad else "ok   %-14s %d fast loops" % (name, guards)); sys.stdout.flush()
+        print(("FAIL %-14s %d fast loops; " % (name, guards) + "; ".join(bad)) if bad else "ok   %-14s %d fast loops, taken %d times" % (name, guards, TAKEN[-1])); sys.stdout.flush()
         fails += bool(bad)
         if not bad or not a.keep:
-            for t in ("on", "off", "norc"): shutil.rmtree(os.path.join(work, name + "-" + t), ignore_errors=True)
-    print("range3r: %d programs, %d fast loops, %d failed" % (len(progs), total, fails))
-    print("range3r: counters %s" % STATS)
+            for t in ("on", "off", "norc", "wasm"): shutil.rmtree(os.path.join(work, name + "-" + t), ignore_errors=True)
+    print("range3r: %d programs, %d fast loops taken %d times, %d failed" % (len(progs), total, sum(TAKEN), fails))
+    print("range3r: counters %s%s" % (STATS, ", wasm %s" % WASM if a.wasm else ""))
     if a.keep: print("kept " + work)
     else: shutil.rmtree(work, ignore_errors=True)
     sys.exit(1 if fails else 0)

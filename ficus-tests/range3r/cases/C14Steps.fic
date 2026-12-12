@@ -42,9 +42,21 @@ never lo hi v =
     lo .. 0 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get i v)) 7
 
 
+every : Int -> Int -> Vector Int -> Int
+every lo hi v =
+    lo .. (let k = 2 in k) .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get i v)) 0
+
+
+hop : Int -> Int -> Int -> Vector Int -> Vector Int
+hop step lo hi v =
+    lo .. step .. hi |> Iter.foldl (\i w -> Vector.set i (Maybe.withDefault 1000 (Vector.get i w) + step) w) v
+
+
 report : () -> List ()
 report _ =
-    [ show "by" ([ by 0 2 8 (vec 9), by 0 2 9 (vec 9), by 8 -2 0 (vec 9), by 0 -2 8 (vec 9), by 0 0 8 (vec 9), by 1 5 8 (vec 9) ])
+    [ show "every" ([ every 0 8 (vec 9), every 0 9 (vec 9), every 0 10 (vec 9) ])
+    , show "hop" (List.map Vector.toList [ hop 4 0 8 (vec 9), hop 4 1 8 (vec 9), hop 4 1 9 (vec 9) ])
+    , show "by" ([ by 0 2 8 (vec 9), by 0 2 9 (vec 9), by 8 -2 0 (vec 9), by 0 -2 8 (vec 9), by 0 0 8 (vec 9), by 1 5 8 (vec 9) ])
     , show "named" ([ named 0 8 (vec 9), named 0 9 (vec 9), named 2 8 (vec 9) ])
     , show "negated" ([ negated 8 0 (vec 9), negated 9 0 (vec 9), negated 8 -1 (vec 9), negated 2 -1 (vec 9) ])
     , show "never" ([ never 0 8 (vec 9), never 0 0 (vec 9) ])

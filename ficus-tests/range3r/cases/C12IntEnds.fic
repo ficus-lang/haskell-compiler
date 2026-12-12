@@ -17,49 +17,39 @@ strs n =
 
 
 
-get : Int -> Vector Int -> Int
-get i v =
-    Maybe.withDefault 1000 (Vector.get i v)
-
-
-mix : Int -> Int -> Int
-mix s x =
-    modBy 1000003 (s * 31 + x)
-
-
 plain : Int -> Int -> Vector Int -> Int
 plain lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get i v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get i v)) 0
 
 
 big : Int -> Int -> Vector Int -> Int
 big lo hi v =
-    lo .. 9223372036854775807 .. hi |> Iter.foldl (\i s -> mix s (get (i + 2) v)) 0
+    lo .. 9223372036854775807 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (i + 2) v)) 0
 
 
 bigDown : Int -> Int -> Vector Int -> Int
 bigDown lo hi v =
-    lo .. -9223372036854775807 .. hi |> Iter.foldl (\i s -> mix s (get i v)) 0
+    lo .. -9223372036854775807 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get i v)) 0
 
 
 far : Int -> Int -> Vector Int -> Int
 far lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get (i - 2147483648) v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (i - 2147483648) v)) 0
 
 
 under : Int -> Int -> Vector Int -> Int
 under lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get (i + 2147483648) v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (i + 2147483648) v)) 0
 
 
 round : Int -> Int -> Vector Int -> Int
 round lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get ((i + 4611686018427387904) + 4611686018427387904 - 9223372036854775807 - 1) v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get ((i + 4611686018427387904) + 4611686018427387904 - 9223372036854775807 - 1) v)) 0
 
 
 wrapped : Int -> Int -> Vector Int -> Int
 wrapped lo hi v =
-    lo .. hi |> Iter.foldl (\i s -> mix s (get ((i + 9223372036854775807) + 2) v)) 0
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get ((i + 9223372036854775807) + 2) v)) 0
 
 
 most : Int

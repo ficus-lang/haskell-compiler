@@ -1,0 +1,48 @@
+module Main exposing (main)
+
+-- One vector's test cannot be proved (swap with n - i), the other's can: the first loop keeps its guard for v, the second loses it (note N1:
+-- RangeGuard counts the index i of the swap as a test of w, the checker does not: "refused-check").
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+kept : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+kept n hi v w0 =
+    0 .. hi |> Iter.foldl (\i w -> if Maybe.withDefault 0 (Vector.get i v) == 8 then w else Vector.set (n - i) i w) w0
+
+
+lost : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+lost n hi v w0 =
+    0 .. hi |> Iter.foldl (\i w -> if Maybe.withDefault 0 (Vector.get i v) == 8 then w else Vector.swap i (n - i) w) w0
+
+
+report : () -> List ()
+report _ =
+    [ show "kept" (List.map Vector.toList [ kept 4 4 (vec 5) (vec 5), kept 4 5 (vec 5) (vec 5), kept 4 4 (vec 5) (vec 3) ])
+    , show "lost" (List.map Vector.toList [ lost 4 4 (vec 5) (vec 5), lost 4 5 (vec 5) (vec 5), lost 4 4 (vec 5) (vec 3) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -122,7 +122,7 @@ def main():
         if not found: continue
         open(os.path.join(d, "h.c"), "w").write(h)
         if a.wasm:
-            cc = ["clang"] + os.environ["WASI_FLAGS"].split() + ["-std=gnu11", "-O2", "-w", "h.c", "-o", "h.wasm"]; cmd = ["wasmtime", "h.wasm"]
+            cc = [os.path.join(os.environ["WASI_SDK_PATH"], "bin", "clang"), "--target=wasm32-wasip1", "-fsanitize=undefined", "-fsanitize-trap=undefined", "-std=gnu11", "-DFIC_NO_BIG_STACK", "-O2", "-w", "h.c", "-o", "h.wasm"]; cmd = ["wasmtime", "h.wasm"]
         else:
             cc = ["gcc", "-std=gnu11", "-O1", "-w", "-fsanitize=undefined", "-fno-sanitize-recover=undefined", "h.c", "-o", "h", "-lm", "-lpthread"]; cmd = ["./h"]
         p = subprocess.run(R.cap(300) + cc, cwd=d, capture_output=True, text=True)
