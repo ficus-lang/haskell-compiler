@@ -56,7 +56,7 @@ costing size and speed [A: tens of percent]. Nothing of ours suspends mid stack:
 continuation machine. JSPI serves the same purpose and is not in every engine.
 
 **Threads.** WASM targets T1a's ST mode only. T1c's M:N needs wasm threads (wasi-threads or Web Workers with SharedArrayBuffer and
-cross-origin isolation in browsers); refused on `--target=wasm` until there is a user (Q5).
+cross-origin isolation in browsers). Since T1c-4 a program that spawns is accepted: its processes run on one thread, and the compiler says so (Q5).
 
 ## 2. Ports
 
@@ -342,7 +342,7 @@ These override the recommendations above where they differ.
     `JSON.rawJSON`), as the C host interface does; Elm's decoder would refuse it (JS-VECTOR Q5).
   - Records arrive in Elm's field order (name length, then bytes).
   - Test builds only (`FIC_DROP_ALL`): the export `fic_wasm_finish` ends the program, for the leak check.
-- **Q5, threads (decided).** Single-threaded now (T1a ST mode only). Web Workers (and wasi-threads) later, when there is a user.
+- **Q5, threads (decided).** Single-threaded now (T1a ST mode only). T1c-4: `Concurrent.spawn` is accepted and runs on one thread, with one compile note. Web Workers (and wasi-threads) later, when there is a user.
 - **JSON nesting limit.** 500 on wasm32 (the engine stack binds before the native limit); native keeps its limit.
 - **Target from the output name.** `--output=NAME.wasm` implies `--target=wasm`.
 - **Output kind from `main`.** Chosen after type checking, from the type of `main`: Browser programs or `Html` give

@@ -21,6 +21,7 @@
 # no step: documentation and files no harness reads
 docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
+bench/gourdon/src/** : t1c4     # T1c-4: CountSplit.fic is its acceptance program
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
 # packing the testers' build: no harness reads these
@@ -146,6 +147,8 @@ ficus-tests/effects3/** : effects-e3 t1a e2review t1c2
 ficus-tests/t1a/** : t1a t1c2 t1c3
 ficus-tests/t1c2/** : t1c2 t1c3
 ficus-tests/t1c3/** : t1c3
+ficus-tests/t1c3r/run.py : t1c4     # t1c4/run.py runs its cases in this loop
+ficus-tests/t1c4/** : t1c4
 ficus-tests/t1c3r/** : -     # no gate step: the stress loop of nq (t1c3r/nq.sh)
 ficus-tests/e1_review.py : e1review
 ficus-tests/effects_e1.py : effects-e1

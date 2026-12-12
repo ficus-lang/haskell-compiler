@@ -171,10 +171,15 @@ void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pendin
   by an epoch, as T1a's stale `receiveWithin` timer [S].
 - **Blocking:** a synchronous call blocks the single scheduler thread: all processes, `Concurrent` included, and timers (they fire
   late, in order). Accepted in Phase 1 and documented.
+- **Workers (T1c-4, decided).** In a program with worker threads the user's synchronous `extern task` runs on the main loop thread: a
+  worker hands the call over, its process waits, the result comes back as a message, and the other processes of that worker go on. So the
+  C need not be thread safe. A call that has not started when its process is killed is not made. The runtime's own tasks (files, console)
+  and pure externs run on the worker: **the C behind a pure `extern` must be thread safe.** There is no mark for a thread safe
+  `extern task` yet. Programs with one thread do not change. Details: docs/notes/T1C-4.md section 1.
 - **Long work:** the shim starts its own thread, copies the borrowed arguments before returning `PENDING`, and completes through E3's thread safe post [A: the D14 function set, not read here], whose callback runs on the loop
   thread and calls `fic_ffi_succeed`. No Ficcus value is touched off the loop thread, so non atomic counts stay sound (T1-D8/D9 not
   needed). This is the user's "host's own threads through the E3 API".
-- **`Concurrent`:** spawning an extern task gives concurrent waiting, not computing (one thread [S T1a 1]).
+- **`Concurrent`:** spawning an extern task gives concurrent waiting, not computing (its C runs on the loop thread, with workers too).
 
 **As built (FFI-e2):** `extern task async "sym" f : A -> Task E V`, native C only (`--target=wasm` refuses it: the reactor's token path
 is answered by JavaScript, WASI has no threads). Shim `int sym(args, V *ok, E *err, fic_ffi_pending pt)`: 0/1 finish at once, `FIC_FFI_PENDING`
