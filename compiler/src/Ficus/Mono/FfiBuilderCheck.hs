@@ -10,6 +10,7 @@ module Ficus.Mono.FfiBuilderCheck
 -- which ends the program with a message instead of corrupting the heap. Every other program's C is unchanged.
 
 import qualified Data.List as List
+import Data.List.Utils (breakOn)
 
 
 -- | one of the three runtime texts: in a program with asynchronous extern tasks (`async`), the builder it defines starts with the
@@ -33,11 +34,3 @@ patchBuilders async text
         Just (a, b) -> a ++ h ++ "  fic_ffia_thread_check(\"" ++ name h ++ "\");     /* R2 #4: the program's thread only */\n" ++ b
         Nothing -> t
     name h = takeWhile (/= '(') (drop (length "fic_ref ") h)
-
-
-breakOn :: String -> String -> Maybe (String, String)
-breakOn pat = go ""
-  where
-    go acc r
-      | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
-      | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }

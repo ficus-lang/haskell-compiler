@@ -55,6 +55,7 @@ import qualified AST.Prim.TypeVar as TV
 import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Annotation as A
 import qualified String as S
+import Data.List.Utils (breakOn)
 
 
 
@@ -278,13 +279,6 @@ splitInferred name =
         Just (def, text) -> Just (def, Just text)
         Nothing -> Just (body, Nothing)
     else Nothing
-  where
-    breakOn sep str =
-      case str of
-        [] -> Nothing
-        c : rest
-          | sep `List.isPrefixOf` str -> Just ([], drop (length sep) str)
-          | otherwise -> fmap (\(a, b) -> (c : a, b)) (breakOn sep rest)
 
 
 typeInfix :: String

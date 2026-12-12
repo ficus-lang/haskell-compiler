@@ -31,6 +31,7 @@ import qualified Data.List as List
 import Ficus.Mono.Embed (embedFiles)
 import qualified Ficus.Mono.FileSystem as FileSystem
 import Ficus.Mono.Ir
+import Data.List.Utils (breakOn)
 
 
 cliSource, consoleSource, clockSource :: String
@@ -127,8 +128,3 @@ patchSched text =
       case breakOn old t of
         Just (a, b) | Nothing <- breakOn old b -> Right (a ++ new ++ b)
         _ -> Left ("internal: IO: the scheduler text has not exactly one `" ++ takeWhile (/= '\n') (dropWhile (== ' ') old) ++ "`")
-    breakOn pat s = go "" s
-      where
-        go acc r
-          | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
-          | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }

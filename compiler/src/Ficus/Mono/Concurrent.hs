@@ -25,6 +25,7 @@ import qualified Data.List as List
 import qualified Data.Map as Map
 
 import Ficus.Mono.Embed (embedFiles, embedFilesMt)
+import Data.List.Utils (breakOn)
 
 
 concSource :: String
@@ -135,8 +136,3 @@ patchSched text =
       case breakOn old t of
         Just (a, b) | Nothing <- breakOn old b -> Right (a ++ new ++ b)
         _ -> Left ("internal: Concurrent: the scheduler text has not exactly one `" ++ takeWhile (/= '\n') (dropWhile (== ' ') old) ++ "`")
-    breakOn pat s = go "" s
-      where
-        go acc r
-          | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
-          | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }

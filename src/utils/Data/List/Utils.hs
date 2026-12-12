@@ -24,6 +24,7 @@ module Data.List.Utils
   , consMaybe
   --
   , split
+  , breakOn
   --
   , check
   , check1
@@ -237,6 +238,19 @@ split sep list =
       if value == sep
       then ([], chunk:chunks)
       else (value:chunk, chunks)
+
+
+
+-- BREAK ON
+
+
+-- | the text before and after the first occurrence of `pat`; Nothing when there is none
+breakOn :: String -> String -> Maybe (String, String)
+breakOn pat = go ""
+  where
+    go acc r
+      | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
+      | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }
 
 
 
