@@ -570,7 +570,17 @@ applyName cx env n args = case resolve cx n of
       ("iterate", _) -> un "R20" "iterate"
       ("repeat", _) -> un "R20" "repeat"
       ("cycle", _) -> un "R20" "cycle"
-      (s, _) | isInstance r || "Control.Monad" `isIn` fromMaybe "" (nrMod r), Just t <- ty -> fromMaybe (tabled r) (monadic s t)
+      (s, _) | isInstance r || "Control.Monad" `isIn` fromMaybe "" (nrMod r), Just t <- ty -> case monadic s t of
+        Nothing -> tabled r
+        Just act
+          -- R15: the collected characters are a String
+          | s `elem` ["mapM", "traverse", "forM", "for", "sequence", "sequenceA", "zipWithM", "replicateM", "filterM"]
+          , (as, res) <- splitFun t, maybe False (isStringTy proj) (elemTy proj res) ->
+              if length args < length as then etaTo (length as) else do
+                e <- act
+                m <- method cx pos res "map" []
+                pure (apLast m [builtin "String" "fromList", e])
+          | otherwise -> act
       _ -> tabled r
     isIn x y = take (length x) y == x
 
@@ -604,7 +614,14 @@ applyName cx env n args = case resolve cx n of
         | s `elem` ["pure", "return"] -> Just (case args of
             [x] | MLib "List" <- monadOf proj res -> pure (Lst [x])
             _ -> (\m -> partialLast m args) <$> meth res "ok" (take 1 as))
-        | s `elem` ["<*>", "ap"] -> Just $ needs 2 $ \case
+        -- monadic like `liftM2`, also where `<*>` collects errors; an instance may say `(<*>) = ap`
+        | s == "ap" -> Just $ needs 2 $ \case
+            [f, x] | mf : mx : _ <- as -> do
+              g <- fresh "func"
+              m <- meth mx "map" (elems [mx, res])
+              bindTo mf res f (PVar g) (App m [Local g, x])
+            _ -> un "R10" s
+        | s == "<*>" -> Just $ needs 2 $ \case
             [f, x] | mf : mx : _ <- as -> strictly mf [x] $ do
               m <- meth mx "andMap" (elems [mx, res])
               pure (Bin "|>" f (App m [x]))
@@ -628,7 +645,8 @@ applyName cx env n args = case resolve cx n of
             f : xs | tf : txs <- as -> liftMonadic f (zip xs txs) (snd (splitFun tf))
             _ -> un "R10" s
         | s == "*>" -> Just $ needs 2 $ \case
-            [x, y] | tx : _ <- as -> if hasMonad tx then bindTo tx res x PWild y else do
+            [_, _] | tx : _ <- as, MVar _ <- monadOf proj tx -> un "R18" "*> in a monad variable: it may stop or collect"
+            [x, y] | tx : _ <- as -> if stops tx then bindTo tx res x PWild y else do
               f <- (\v -> Lam [PWild, PVar v] (Local v)) <$> fresh "v"
               case elems [tx, res] of
                 [a, b] -> applicativeSteps cx pos f [(x, tx, a, TyFun b b), (y, res, b, b)]
@@ -666,15 +684,15 @@ applyName cx env n args = case resolve cx n of
         | s `elem` ["forM", "for"], tx : _ <- as -> Just $ needs 2 $ \case
             [x, f] -> traversal (containerOf proj tx) tx [f, x]
             _ -> un "R11" s
-        | s `elem` ["mapM_", "traverse_"], tf : tx : _ <- as -> Just (each (containerOf proj tx) tf tx args)
+        | s `elem` ["mapM_", "traverse_"], tf : tx : _ <- as -> Just (each (effect s) (containerOf proj tx) tf tx args)
         | s `elem` ["forM_", "for_"], tx : tf : _ <- as -> Just $ needs 2 $ \case
-            [x, f] -> each (containerOf proj tx) tf tx [f, x]
+            [x, f] -> each (effect s) (containerOf proj tx) tf tx [f, x]
             _ -> un "R11" s
         | s `elem` ["sequence", "sequenceA"], tx : _ <- as -> Just $ case containerOf proj tx of
             CList -> (`app` args) <$> meth res "sequence" (maybe [] pure (elemTy proj =<< elemTy proj tx))
             c -> needs 1 (\xs -> traversal c tx (builtin "Basics" "identity" : xs))
         | s `elem` ["sequence_", "sequenceA_"], tx : _ <- as, Just m <- elemTy proj tx ->
-            Just (each (containerOf proj tx) (TyFun m m) tx (builtin "Basics" "identity" : args))
+            Just (each (effect s) (containerOf proj tx) (TyFun m m) tx (builtin "Basics" "identity" : args))
         | s == "foldM", tf : _ : tx : _ <- as -> Just $ case containerOf proj tx of
             CList | (b : a : _, _) <- splitFun tf -> (`app` args) <$> meth res "foldM" [a, b]
             CString -> needs 3 $ \case
@@ -740,9 +758,8 @@ applyName cx env n args = case resolve cx n of
               TyCon c [_, _] | nrOcc c `elem` ["Tuple2", "(,)"] -> Just (builtin "Tuple" "mapSecond")
               _ -> Nothing
 
-        hasMonad tm = case monadOf proj tm of
-          MProj q -> maybe False (Map.member "Monad") (Map.lookup q (prInstances proj))
-          MVar v -> isJust (cxGen cx) && ("Monad", v) `elem` fromMaybe [] ((`Map.lookup` prGenerics proj) . gnSelf =<< cxGen cx)
+        stops tm = case monadOf proj tm of
+          MProj q -> discards proj q == Just True
           _ -> True
 
         bindTo tm tr m p rest = do
@@ -784,7 +801,8 @@ applyName cx env n args = case resolve cx n of
             g <- meth res "map" (maybe [] (\b -> [b, maybeTy b]) (inner res))
             pure (Case x [ (PCon (builtinRef "Maybe" "Just") [PVar v], App g [builtin "Maybe" "Just", app f [Local v]]), (PCon (builtinRef "Maybe" "Nothing") [], App o [builtin "Maybe" "Nothing"]) ])
           CProj q | Just name <- memberName proj q "traverse", Just "Traversable" <- Just "Traversable" ->
-            genericCall cx pos (traverseKey q) (refIn cx (fst q) name) types xs
+            -- the parameters are named in terms of `traverse`, whose variable is `f`; `mapM` has an `m`
+            genericCall cx pos (traverseKey q) (refIn cx (fst q) name) (subst (Map.singleton "m" (TyVar (NameRef Nothing "f" 0))) <$$> types) xs
           _ -> container c
         maybeTy b = TyCon (NameRef (Just "GHC.Internal.Maybe") "Maybe" 0) [b]
         inner r = elemTy proj r >>= elemTy proj
@@ -797,7 +815,8 @@ applyName cx env n args = case resolve cx n of
               [g, x] -> Lam (map PVar missing) <$> f g x
               _ -> un "R11" s
 
-        each c tf tx xs = case c of
+        effect k = if k `elem` ["traverse_", "for_", "sequenceA_"] then "forEachA" else "forEach"
+        each key c tf tx xs = case c of
           CList -> (`app` xs) <$> forEach
           CString -> two xs $ \f x -> (\m -> App m [f, toChars x]) <$> forEach
           CMaybe -> two xs $ \f x -> do
@@ -812,7 +831,7 @@ applyName cx env n args = case resolve cx n of
           where
             stepRes = snd (splitFun tf)
             resultIsUnit = fmap nrOcc (tyHead =<< elemTy proj stepRes) `elem` [Just "Unit", Just "()"]
-            forEach = meth res "forEach" (case (elemTy proj tx, elemTy proj stepRes) of { (Just a, Just b) -> [a, b]; _ -> [] })
+            forEach = meth res key (case (elemTy proj tx, elemTy proj stepRes) of { (Just a, Just b) -> [a, b]; _ -> [] })
 
         append tm
           | isStringTy proj tm || isListTy proj tm = pure (binary "++")
@@ -836,7 +855,7 @@ applyName cx env n args = case resolve cx n of
             g <- fresh "func"
             m <- meth res "map" []
             case (args, xs) of
-              (f : _, [x]) | s `elem` ["<*>", "ap"] -> pure (Bind c f (PVar g) (App m [Local g, x]))
+              (f : _, [x]) | s == "<*>" -> pure (Bind c f (PVar g) (App m [Local g, x]))
               (f : _, [x]) -> pure (Bind c f (PVar g) (App m [App (builtin "Basics" "always") [Local g], x]))
               _ -> ok'
           _ -> ok'
@@ -942,7 +961,7 @@ method cx pos mt k es = methodAs cx pos mt k (methodTy (cxProj cx) mt k es)
 
 methodAs :: Cx -> Pos -> Ty -> String -> Maybe Ty -> Tr Exp
 methodAs cx pos mt k full = case monadOf proj mt of
-  MProj q | Just n <- memberName proj q k -> pure (Var (refIn cx (fst q) n))
+  MProj q | Just n <- memberName proj q (if k == "forEachA" && discards proj q /= Just False then "forEach" else k) -> pure (Var (refIn cx (fst q) n))
           | otherwise -> hole Unmapped "R10" (k ++ " of " ++ snd q ++ ", which has no such instance") pos
   MLib l -> pure (libMethod l k)
   MVar f | Just g <- cxGen cx, f `elem` gnVars g -> maybe (hole Unmapped "R18" ("type of " ++ k ++ " unknown") pos) (parameter cx k) full
@@ -956,7 +975,7 @@ parameter :: Cx -> String -> Ty -> Tr Exp
 parameter cx k ty = do
   st <- get
   let t = deepExpand (cxProj cx) ty
-  case [ l | (k', t', l) <- stParams st, k' == k, showTy t' == showTy t ] of
+  case [ l | (k', t', l) <- stParams st, k' == k, tyKey t' == tyKey t ] of
     l : _ -> pure (Local l)
     [] -> do
       l <- fresh k
@@ -1054,6 +1073,10 @@ doBlock cx env0 stmts pos = case doMonad proj (hmHie (cxMod cx)) stmts of
       LetStmt _ bs : ss -> localBinds cx env bs (\env' -> go m t b env' ss)
       _ -> hole Unmapped "R9" "do statement form" pos
     chain t b e = method cx pos t "chain" (case (elemTy proj =<< exprType proj (hmHie (cxMod cx)) e, b) of { (Just a, Just b') -> [a, b']; _ -> [] })
+
+
+(<$$>) :: (b -> c) -> Maybe (a, b) -> Maybe (a, c)
+f <$$> x = fmap (fmap f) x
 
 
 -- | R18: a call of a function that takes class functions as parameters.
@@ -1208,7 +1231,7 @@ literal cx e = \case
   HsString _ s -> stringLiteral cx e (unpackFS s)
   HsInt _ i -> pure (Num (show (il_value i)))
   HsStringPrim {} -> hole Unmapped "A2" "address literal" (exprAt e)
-  l | Just n <- primInteger l -> pure (number n)
+  l | Just n <- primInteger l -> pure (number (exprType (cxProj cx) (hmHie (cxMod cx)) e >>= sizedModule (cxProj cx)) n)
     | otherwise -> hole Unmapped "A2" "arithmetic literal of a type without a rule" (exprAt e)
 
 
@@ -1228,14 +1251,18 @@ primInteger = \case
   _ -> Nothing
 
 
-number :: Integer -> Exp
-number n = Num (show n)
+-- | A literal is read as an Int first: a larger one is written as the Int with the same bits.
+number :: Maybe String -> Integer -> Exp
+number sized n
+  | n > 9223372036854775807 = App (builtin (fromMaybe "Word64" sized) "fromInt") [number Nothing (n - 18446744073709551616)]
+  | n == -9223372036854775808 = Bin "-" (Num "-9223372036854775807") (Num "1")
+  | otherwise = Num (show n)
 
 
 overLiteral :: Cx -> LHsExpr GhcPs -> OverLitVal -> Tr Exp
 overLiteral cx e v = case v of
   HsIntegral i -> case ty of
-    Just t | shortTy (cxProj cx) t `elem` ["Int", "Double", "Int64"] || isJust (sizedModule (cxProj cx) t) -> pure (Num (show (il_value i)))
+    Just t | shortTy (cxProj cx) t `elem` ["Int", "Double", "Int64"] || isJust (sizedModule (cxProj cx) t) -> pure (number (sizedModule (cxProj cx) t) (il_value i))
            | TyVar _ <- t -> pure (Num (show (il_value i)))       -- `Num i`: Ficus has `number` (R18)
            | otherwise -> hole Pending "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
     Nothing -> hole Unmapped "R14" "literal of unknown type" (exprAt e)
@@ -1603,7 +1630,9 @@ matchRows cx subjects rows0 context h = do
     arm outer r tests rest = do
       let (aligned, others) = takeAligned outer [ x | x <- rest, and (zipWith overlap outer (map (fst . splitViews) (rwPats x))) ]
           final k = if null others then pure (Hop h) else matchRows cx subjects others outer h >>= \e -> pure (substHop k (Hop h) e)
-          self = Inner tests (rwSub r) (rwDecs r) (rwBody r)
+          -- tests on the subject itself are written as those of the later rows, so that equal ones are seen to be equal
+          own = fromMaybe Map.empty (foldl (\m (q, subject) -> m >>= align subject q q) (Just Map.empty) (zip outer subjects))
+          self = Inner [ (substE own t, substP own q) | (t, q) <- tests ] (rwSub r) (rwDecs r) (rwBody r)
       k <- freshId
       e <- inner (self : aligned) (map rwPos (r : rest)) k
       if usesHop k e then (\fb -> resolveHop k fb e) =<< final k else pure e
@@ -1877,7 +1906,7 @@ typWith cx vars extra top@(L l t0) = case t0 of
       HsTyVar _ _ n
         | not (isConName s) && s /= "()" -> if null args && null extra then pure (TVar (Map.findWithDefault (mangle s) s vars)) else
             if maybe False (elem s . gnVars) (cxGen cx) && null extra
-              then pure (TVar (appliedVar s (map (deepExpand (cxProj cx) . hsTy (cxMod cx) . unLoc) args)))
+              then pure (TVar (appliedVar cx s (map (deepExpand (cxProj cx) . hsTy (cxMod cx) . unLoc) args)))
               else mapM_ (typ cx vars) args >> un "R18" "type variable applied to a type"
         | otherwise -> case resolve cx n of
             RProj q r
@@ -1911,6 +1940,8 @@ typWith cx vars extra top@(L l t0) = case t0 of
       _ -> do
        as <- (++ extra) <$> mapM (typ cx vars) args
        case rowsFor (cxTable cx) "type" r of
+        -- `(,) a` in an eta reduced synonym
+        _ | take 5 (nrOcc r) == "Tuple" || take 2 (nrOcc r) == "(,", length as >= 2 -> pure (tupT as)
         row : _ -> pure (TCon (libRef row) as)
         [] | nrOcc r `elem` ["Unit", "()"] -> pure (TTup [])
            | Just rule <- pendingRule r -> THole <$> issue Pending rule ("type " ++ nrOcc r) pos
@@ -1922,8 +1953,9 @@ typWith cx vars extra top@(L l t0) = case t0 of
 
 
 -- | R18: `f (List b)` is one type variable.
-appliedVar :: String -> [Ty] -> String
-appliedVar f as = mangle (f ++ concatMap tyWord as)
+appliedVar :: Cx -> String -> [Ty] -> String
+appliedVar cx f as = mangle (f ++ concatMap (tyWord name) as)
+  where name c = maybe (nrOcc c) (typeName cx) (qname c)
 
 
 -- | A type from the HIE file. Only for types that the source does not write.
@@ -1932,7 +1964,7 @@ typOfTy cx vars pos = go . deepExpandLib
   where
     go t = case t of
       TyVar v -> pure (TVar (Map.findWithDefault (mangle (nrOcc v)) (nrOcc v) vars))
-      TyApp (TyVar f) as | maybe False (elem (nrOcc f) . gnVars) (cxGen cx) -> pure (TVar (appliedVar (nrOcc f) (map (deepExpand proj) as)))
+      TyApp (TyVar f) as | maybe False (elem (nrOcc f) . gnVars) (cxGen cx) -> pure (TVar (appliedVar cx (nrOcc f) (map (deepExpand proj) as)))
       TyFun a b -> TFun <$> go a <*> go b
       TyForall _ u -> go u
       TyQual _ u -> go u
@@ -2172,8 +2204,10 @@ translateDecls cx = concatMap one decls
                   pure [TopFun (name k) (Just ty) ps e]
                 order = TCon (builtinRef "List" "List")
             case occS (unLoc n) of
-              "fmap" -> plain "map" ((a `TFun` b') `TFun` (t a `TFun` t b'))
-              "pure" | isJust (aliasOf (fromMaybe Map.empty (Map.lookup q (prInstances proj))) "ok") -> pure []
+              "fmap" | [L _ (Match { m_pats = [], m_grhss = GRHSs { grhssGRHSs = [L _ (GRHS _ [] (L _ (HsVar _ f)))] } })] <- unLoc (mg_alts mg)
+                     , occS (unLoc f) `elem` ["liftM", "liftA"] -> un "R25" ("fmap = " ++ occS (unLoc f))
+                     | otherwise -> plain "map" ((a `TFun` b') `TFun` (t a `TFun` t b'))
+              "pure" | Just o <- aliasOf (fromMaybe Map.empty (Map.lookup q (prInstances proj))) "ok", memberName proj q "ok" == Just o -> pure []
                      | otherwise -> plain "ok" (a `TFun` t a)
               "return" -> pure []
               "<*>" -> do
@@ -2199,7 +2233,7 @@ translateDecls cx = concatMap one decls
                     [] <$ note "R25" (k ++ " of the instance dropped: its uses are written with chain or andMap") (nameAt n)
                 | k == "traverse" -> do
                     -- the class's own variables: f, a and b
-                    let sig g = pure (Just ((TVar "a" `TFun` TVar (appliedVar (gnVars' g) [tv "b"])) `TFun` (tn (TVar "a") `TFun` TVar (appliedVar (gnVars' g) [here (tv "b")])), Map.empty))
+                    let sig g = pure (Just ((TVar "a" `TFun` TVar (appliedVar cx (gnVars' g) [tv "b"])) `TFun` (tn (TVar "a") `TFun` TVar (appliedVar cx (gnVars' g) [here (tv "b")])), Map.empty))
                         gnVars' g = case cxGen g of { Just (Gen _ (v : _)) -> v; _ -> "f" }
                         tv v = TyVar (NameRef Nothing v 0)
                         here x = TyCon (NameRef (Just m) (snd q) 0) [x]
@@ -2232,7 +2266,7 @@ derivedDecls cx used emitted = concatMap (\(e, next) -> e : concat [ functions q
       where
         isInst c = maybe False (Map.member c) (Map.lookup q (prInstances proj))
         nm k = fromMaybe k (memberName proj q k)
-        need k = wanted q k || (k == "map2" && any (wanted q) (["traverse", "sequence"] ++ [ "forEach" | not (isInst "Monad") ]))
+        need k = wanted q k || (k == "map2" && any (wanted q) (["traverse", "sequence", "forEachA"] ++ [ "forEach" | not (isInst "Monad") ]))
         vars = maybe [] tiVars (Map.lookup q (prTypes proj))
         fixed = map mangle (take (length vars - 1) vars)
         (a, b', c) = case [ v | v <- [ [x] | x <- ['a' .. 'z'] ], v `notElem` fixed ] of { x : y : z : _ -> (TVar x, TVar y, TVar z); _ -> (TVar "a", TVar "b", TVar "c") }
@@ -2248,6 +2282,7 @@ derivedDecls cx used emitted = concatMap (\(e, next) -> e : concat [ functions q
             , Bin "|>" (Bin "|>" (App (self "ok") [Local func]) (App (self "andMap") [Local x1])) (App (self "andMap") [Local x2]))
           , ("traverse", (a --> t b') --> (list a --> t (list b')), [func, xs], App (loop "traverse") [self "ok", self "map2", Local func, Local xs])
           , ("sequence", list (t a) --> t (list a), [xs], App (loop "traverse") [self "ok", self "map2", builtin "Basics" "identity", Local xs])
+          , ("forEachA", (a --> t b') --> (list a --> t (TTup [])), [func, xs], App (loop "forEachA") [self "ok", self "map2", Local func, Local xs])
           , if isInst "Monad"
               then ("forEach", (a --> t b') --> (list a --> t (TTup [])), [func, xs], App (loop "forEach") [self "ok", self "chain", Local func, Local xs])
               else ("forEach", (a --> t b') --> (list a --> t (TTup [])), [func, xs], App (loop "forEachA") [self "ok", self "map2", Local func, Local xs])

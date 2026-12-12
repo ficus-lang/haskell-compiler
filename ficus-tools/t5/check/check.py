@@ -3,7 +3,7 @@
 1. the full translation of a module with UNMAPPED or PENDING parts must not compile, one without must;
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
-4. check/rules/Rules.hs, one use of every implemented rule and the laziness traps, translated completely: same output."""
+4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output."""
 import argparse, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,10 +13,10 @@ sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach"))
 import mkhome
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
+FIXTURE = ["Rules", "Strings", "Kinds", "Monads"]
 
-# stand-ins for modules that are not translated yet, so that a rejection comes from the UNMAPPED marker and not from an import
-STUBS = {"Compiler/Bytes/Decode.fic": "module Compiler.Bytes.Decode exposing (..)\n\n\ntype Decoder a\n    = Decoder a\n",
-         "Compiler/Bytes/Encode.fic": "module Compiler.Bytes.Encode exposing (..)\n\n\nint : Int -> Int\nint n =\n    n\n"}
+# types only: the kernels and Bytes.Decode / Bytes.Encode, which are not translated yet
+STUBS = os.path.join(HERE, "stubs")
 
 
 def run(cmd, cwd, env=None):
@@ -69,11 +69,8 @@ def main():
     # each module alone, next to the subset's other modules
     for m in PILOT:
         f = "Compiler/" + m.replace(".", "/") + ".fic"
-        d = project(a.work, "one-" + m, [sub, lib])
+        d = project(a.work, "one-" + m, [STUBS, sub, lib])
         shutil.copy(os.path.join(full, f), os.path.join(d, "src", f))
-        for path, text in STUBS.items():
-            os.makedirs(os.path.dirname(os.path.join(d, "src", path)), exist_ok=True)
-            open(os.path.join(d, "src", path), "w").write(text)
         rc, out = run([compiler, "make", "src/" + f, "--output=/dev/null"], d, env)
         marker = "T5_UNMAPPED" in out.upper()
         ok = marker and rc != 0 if holes[m] else rc == 0
@@ -108,11 +105,11 @@ def main():
     # 4. the rules fixture: a small source tree of its own, with its own HIE file
     r = os.path.join(a.work, "rules"); src = os.path.join(r, "compiler", "src")
     for x in ("compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"): os.makedirs(os.path.join(r, x))
-    for f in ("Rules.hs", "Main.hs"): shutil.copy(os.path.join(HERE, "rules", f), src)
-    rc, out = run(["ghc", "-v0", "-O0", "-icompiler/src", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
+    for f in FIXTURE + ["Main"]: shutil.copy(os.path.join(HERE, "rules", f + ".hs"), src)
+    rc, out = run(["ghc", "-v0", "-w", "-O0", "-package", "mtl", "-icompiler/src", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "compiler/src/Main.hs", "-o", "want"], r)
     if rc: print(out)
     expected = run(["./want"], r)[1].rstrip("\n")
-    rc, out = run([t5, "translate", "--hie", "hie", "--out", "fic", "--names", os.path.join(TOOL, "t5-names.tsv"), "Rules"], r)
+    rc, out = run([t5, "translate", "--hie", "hie", "--out", "fic", "--names", os.path.join(TOOL, "t5-names.tsv")] + FIXTURE, r)
     say(rc == 0, "rules fixture: everything is mapped")
     if rc: print(out + open(os.path.join(r, "fic", "t5-report.txt")).read())
     d = project(a.work, "rules-project", [os.path.join(r, "fic"), lib])

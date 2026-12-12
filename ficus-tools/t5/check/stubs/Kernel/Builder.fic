@@ -1,0 +1,105 @@
+module Kernel.Builder exposing (..)
+
+-- Types only, for check.py: the kernel is not written yet (T5-A2, T5-A4). Nothing here is ever run.
+
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Kernel.ByteString exposing (ByteString)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+type Builder
+    = BuilderStub
+
+
+empty : Builder
+empty =
+    BuilderStub
+
+
+append : Builder -> Builder -> Builder
+append x1 x2 =
+    append x1 x2
+
+
+concat : List Builder -> Builder
+concat x1 =
+    concat x1
+
+
+byteString : ByteString -> Builder
+byteString x1 =
+    byteString x1
+
+
+toByteString : Builder -> ByteString
+toByteString x1 =
+    toByteString x1
+
+
+char7 : Char -> Builder
+char7 x1 =
+    char7 x1
+
+
+charUtf8 : Char -> Builder
+charUtf8 x1 =
+    charUtf8 x1
+
+
+string7 : String -> Builder
+string7 x1 =
+    string7 x1
+
+
+stringUtf8 : String -> Builder
+stringUtf8 x1 =
+    stringUtf8 x1
+
+
+int8 : Int8 -> Builder
+int8 x1 =
+    int8 x1
+
+
+int16LE : Int16 -> Builder
+int16LE x1 =
+    int16LE x1
+
+
+int32LE : Int32 -> Builder
+int32LE x1 =
+    int32LE x1
+
+
+int64LE : Int -> Builder
+int64LE x1 =
+    int64LE x1
+
+
+word8 : Word8 -> Builder
+word8 x1 =
+    word8 x1
+
+
+word32LE : Word32 -> Builder
+word32LE x1 =
+    word32LE x1
+
+
+word64LE : Word64 -> Builder
+word64LE x1 =
+    word64LE x1
+
+
+intDec : Int -> Builder
+intDec x1 =
+    intDec x1
+
+
+word64Dec : Word64 -> Builder
+word64Dec x1 =
+    word64Dec x1

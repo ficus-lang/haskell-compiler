@@ -88,6 +88,10 @@ standard = Map.fromList $ concat
   , r 1 ["=<<", ">=>", "<=<"]
   , r 0 ["$", "$!", "seq", "deepseq", "$!!"]
   , l 0 ["on"]
+  -- GHC.Prim; the other primitives have none (infixl 9 in backquotes)
+  , l 7 ["*#", "*##", "/##"]
+  , l 6 ["+#", "-#", "+##", "-##"]
+  , n 4 [ o ++ h | o <- ["==", "/=", "<", "<=", ">", ">="], h <- ["#", "##"] ]
   ]
   where
     r, l, n :: Int -> [String] -> [(String, (Int, FixityDirection))]

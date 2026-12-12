@@ -2,7 +2,7 @@
 -- | R10, R11, R18, R22: which Ficus module has the functions of a monad, and types of those functions for the places
 -- where they are passed as arguments.
 module T5.Monads
-  ( Monad'(..), monadOf, elemTy, withElem, methodTy, libMethod, deepExpand, matchTy, tyWord, Container(..), containerOf
+  ( Monad'(..), monadOf, elemTy, withElem, methodTy, libMethod, deepExpand, matchTy, tyWord, tyKey, Container(..), containerOf
   , sizedModule, libUnitMonads
   ) where
 
@@ -77,6 +77,7 @@ methodTy p mt k ts = case (k, ts) of
   ("chain", [a, b]) -> Just (m a --> ((a --> m b) --> m b))
   ("map2", [a, b, c]) -> Just ((a --> (b --> c)) --> (m a --> (m b --> m c)))
   ("traverse", [a, b]) -> Just ((a --> m b) --> (list a --> m (list b)))
+  ("forEachA", _) -> methodTy p mt "forEach" ts
   ("forEach", [a, b]) -> Just ((a --> m b) --> (list a --> m unit))
   ("sequence", [a]) -> Just (list (m a) --> m (list a))
   ("foldM", [a, b]) -> Just ((b --> (a --> m b)) --> (b --> (list a --> m b)))
@@ -102,6 +103,7 @@ libMethod l k = case (l, k) of
   ("List", "map") -> qual "List" "map"
   ("List", "append") -> Op "++"
   (_, "foldM") -> here "foldl"
+  (_, "forEachA") -> here "forEach"
   _ -> here k
   where
     basic m n = Var (Ref m Nothing n)
@@ -151,18 +153,29 @@ matchTy p = go
 
 
 -- | A type as part of a variable's name: `f (Map k [a])` becomes the variable `fMapKListA`.
-tyWord :: Ty -> String
-tyWord = \case
-  TyVar v -> cap (nrOcc v)
-  TyCon c as -> con (nrOcc c) ++ concatMap tyWord as
-  TyApp f as -> tyWord f ++ concatMap tyWord as
-  TyFun a b -> "Fn" ++ tyWord a ++ tyWord b
-  _ -> "T"
+tyWord :: (NameRef -> String) -> Ty -> String
+tyWord name = word
   where
-    cap s = case filter isAlphaNum s of { c : cs -> toUpper c : cs; [] -> "T" }
-    con n | "Tuple" `isPrefixOf` n || "(" `isPrefixOf` n = "Tuple"
-          | n `elem` ["()", "Unit"] = "Unit"
-          | otherwise = cap n
+   word = \case
+    TyVar v -> cap (nrOcc v)
+    TyCon c as -> con (name c) ++ concatMap word as
+    TyApp f as -> word f ++ concatMap word as
+    TyFun a b -> "Fn" ++ word a ++ word b
+    _ -> "T"
+   cap s = case filter isAlphaNum s of { c : cs -> toUpper c : cs; [] -> "T" }
+   con n | "Tuple" `isPrefixOf` n || "(" `isPrefixOf` n = "Tuple"
+         | n `elem` ["()", "Unit"] = "Unit"
+         | otherwise = cap n
+
+
+-- | Equal for equal types only: `List` of GHC and a `List` of the project differ.
+tyKey :: Ty -> String
+tyKey = \case
+  TyVar v -> nrOcc v
+  TyCon c as -> "(" ++ unwords ((maybe "" (++ ".") (nrMod c) ++ nrOcc c) : map tyKey as) ++ ")"
+  TyApp f as -> "(" ++ unwords (tyKey f : map tyKey as) ++ ")"
+  TyFun a b -> "(" ++ tyKey a ++ " -> " ++ tyKey b ++ ")"
+  t -> showTy t
 
 
 data Container = CList | CString | CMaybe | CProj QName | CPending String | COther String

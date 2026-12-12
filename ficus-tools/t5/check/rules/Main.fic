@@ -1,13 +1,15 @@
 module Main exposing (main)
 
+import Compiler.Monads as Monads
 import Compiler.Rules as Rules
+import Compiler.Strings as Strings
 
 
 main : Program () () ()
 main =
     let
         lines =
-            List.map (\ns -> String.join "," (List.map String.fromInt ns)) Rules.numbers ++ Rules.texts
+            lined Rules.numbers Rules.texts ++ lined Strings.numbers Strings.texts ++ lined Monads.numbers Monads.texts
     in
     Platform.worker
         { init =
@@ -20,3 +22,8 @@ main =
         , update = \_ m -> ( m, Cmd.none )
         , subscriptions = \_ -> Sub.none
         }
+
+
+lined : List (List Int) -> List String -> List String
+lined numbers texts =
+    List.map (\ns -> String.join "," (List.map String.fromInt ns)) numbers ++ texts

@@ -3,13 +3,13 @@
 -- aliases (R3), fields, fixities and top level names.
 module T5.Project
   ( Project(..), TypeInfo(..), ConInfo(..), PatSyn(..), Methods, QName
-  , higherKinded, synArity, memberName, instanceHead, aliasOf
+  , higherKinded, synArity, memberName, discards, instanceHead, aliasOf
   , buildProject, conArgs, conFieldNames, lookupCon, lookupSyn, hsTy, qname, derivedClasses
   ) where
 
 import Data.Data (Data)
 import Data.Foldable (toList)
-import Data.Char (isAlphaNum)
+import Data.Char (isAlphaNum, isDigit)
 import Data.Graph (SCC(..), stronglyConnComp)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -140,7 +140,7 @@ buildProject mods = Project
     ks classes = concat [ maybe [] (const (provides c classes)) (Map.lookup c classes) | c <- ["Functor", "Applicative", "Monad", "Foldable", "Traversable"] ]
     provides c classes = case c of
       "Functor" -> ["map"]
-      "Applicative" -> ["ok", "andMap", "map2", "traverse", "sequence", "forEach"]
+      "Applicative" -> ["ok", "andMap", "map2", "traverse", "sequence", "forEach", "forEachA"]
       "Monad" -> ["chain", "foldM"]
       "Foldable" -> [ n | Just ms <- [Map.lookup c classes], (n, _) <- ms ]
       _ -> ["traverse"]
@@ -190,6 +190,12 @@ memberName :: Project -> QName -> String -> Maybe String
 memberName p q k = Map.lookup q (prMembers p) >>= Map.lookup k
 
 
+-- | How the type runs `a *> b`, and so `traverse_`: an instance that has its own `*>` stops at the first failure, as `>>`
+-- does; the default is `<*>`, which may collect the failures of both. Nothing: the type is no Monad.
+discards :: Project -> QName -> Maybe Bool
+discards p q = Map.lookup q (prInstances p) >>= \cs -> () <$ Map.lookup "Monad" cs >> pure (maybe False (any ((== "*>") . fst)) (Map.lookup "Applicative" cs))
+
+
 -- | The class, the type and the type's arguments of an instance.
 instanceHead :: ClsInstDecl GhcPs -> Maybe (String, String, [LHsType GhcPs])
 instanceHead i = go (sig_body (unLoc (cid_poly_ty i)))
@@ -232,6 +238,7 @@ synArity p q = case Map.lookup q (prSyns p) of
     arity c = case qname c of
       Just k | Just t <- Map.lookup k (prTypes p) -> Just (length (tiVars t))
              | Just (vs, _) <- Map.lookup k (prSyns p) -> (+ length vs) <$> synArity p k
+      _ | 'T' : 'u' : 'p' : 'l' : 'e' : d <- nrOcc c, not (null d), all isDigit d -> Just (read d)
       _ -> lookup (nrOcc c) [ ("Either", 2), ("Map", 2), ("State", 2), ("StateT", 3), ("ST", 2), ("IO", 1), ("Maybe", 1), ("List", 1), ("[]", 1), ("Set", 1), ("IntMap", 1) ]
              `orJust` 0
     orJust a d = Just (maybe d id a)
