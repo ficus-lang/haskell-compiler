@@ -15,7 +15,6 @@ module Ficus.Mono.RangeGuardCheck
   , provedTest
   , indexTest
   , updateTests
-  , selfTailCalls
   , lets
   , knownLets
   , namesApart
@@ -63,6 +62,7 @@ import Ficus.Mono.Class
 import Ficus.Mono.Free (patVars)
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (vectorKernelId)
+import Ficus.Mono.Tail (tails, selfCall, selfTailCalls)
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -348,35 +348,6 @@ binders e =
      MSpec _ _ bs mt _ -> [ n | (n, _, _) <- bs ] ++ Maybe.maybeToList mt
      _ -> [])
   ++ concatMap binders (children e)
-
-
--- the sub-expressions that are in tail position when the expression is (those that CGen.Functions.genRet descends into), and the others
-tails :: MExpr -> ([MExpr], [MExpr])
-tails e =
-  case mNode e of
-    MIf bs f -> (map snd bs ++ [f], map fst bs)
-    MCase s bs -> (map snd bs, [s])
-    MLetVal _ v b -> ([b], [v])
-    MSeq a b -> ([b], [a])
-    MDup _ b -> ([b], [])
-    MDrop _ b -> ([b], [])
-    MUnpack _ _ _ b -> ([b], [])
-    MSpec _ _ _ _ b -> ([b], [])
-    MFreeTok _ b -> ([b], [])
-    _ -> ([], children e)
-
-
--- | the arguments of every self tail call (the jumps back to the head of the loop)
-selfTailCalls :: MDef -> [[MExpr]]
-selfTailCalls d = maybe [] go (mdBody d)
-  where go e = case selfCall d e of { Just args -> [args]; Nothing -> concatMap go (fst (tails e)) }
-
-
-selfCall :: MDef -> MExpr -> Maybe [MExpr]
-selfCall d e =
-  case mNode e of
-    MCall (MExpr _ (MGlobal c)) args | c == mdClone d, length args == length (mdParams d) -> Just args
-    _ -> Nothing
 
 
 -- THE CHECK

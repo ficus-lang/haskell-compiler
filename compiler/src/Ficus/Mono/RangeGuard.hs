@@ -30,6 +30,7 @@ import Ficus.Mono.Free (captures)
 import Ficus.Mono.Ir
 import Ficus.Mono.Known (nodeCount)
 import Ficus.Mono.RangeGuardCheck
+import Ficus.Mono.Tail (selfTailCalls)
 
 
 rangeGuardEnabled :: Bool
@@ -74,7 +75,8 @@ rangeGuardProgram unswitched program
           let named = names byId d base { rgType = ty }
               cx = cx0 { cxClaim = named }
               tests = testsOf body
-              onIndex = [ (c, vectorOf cx v) | (is, v) <- tests, Just c <- map (indexOf cx) is ]
+              -- the tests that use the index of the range, with each index as "the element plus c" (Nothing: it is something else)
+              onIndex = [ (cs, vectorOf cx v) | (is, v) <- tests, let cs = map (indexOf cx) is, any Maybe.isJust cs ]
           if null onIndex then Nothing else Just (decide sites d body cx named stepE onIndex)
 
     decide sites d body cx named stepE onIndex
@@ -82,7 +84,7 @@ rangeGuardProgram unswitched program
       | Set.member (mdClone d) copies = Left "copied"
       | Maybe.isJust (Map.lookup (mdClone d) (mpUnique program) >>= ucDispatch) = Left "dispatch"
       | any (`Set.member` loops) [ c | (c, _) <- callsIn body, c /= mdClone d ] = Left "inner-loop"
-      | Map.null roots = Left (if any (maybe False steady . snd) onIndex then "offset" else "vector")
+      | Map.null roots = Left refusal
       | otherwise =
           case stepOf cx d sites stepE of
             Nothing -> Left "step"
@@ -98,8 +100,14 @@ rangeGuardProgram unswitched program
       where
         -- the same vector (by its length) comes back at each self tail call
         steady r = all (\args -> vectorOf cx (args !! r) == Just r) (selfTailCalls d)
+        -- a vector is claimed for the tests whose every index is the element plus a literal: the checker wants all the indices of a
+        -- `swap`, and a claim it refuses for one vector would cost the others their guard (RANGE-3 review, S3)
         roots = Map.fromListWith (\(a, b) (a', b') -> (min a a', max b b'))
-                  [ (r, (c, c)) | (c, Just r) <- onIndex, abs c <= maxOffset, steady r ]
+                  [ (r, (minimum cs, maximum cs)) | (ms, Just r) <- onIndex, Just cs <- [sequence ms], all ((<= maxOffset) . abs) cs, steady r ]
+        refusal
+          | not (any (maybe False steady . snd) onIndex) = "vector"
+          | or [ all Maybe.isJust ms | (ms, Just r) <- onIndex, steady r ] = "offset"
+          | otherwise = "index"
 
     hoistNamesKept d fast =
       case Map.lookup (mdClone d) (mpUnique program) of

@@ -37,6 +37,7 @@ import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Ir
 import Ficus.Mono.Spec (classOfM)
 import qualified Ficus.Mono.Sized as Sized
+import Ficus.Mono.Tail (Jumps)
 
 
 
@@ -70,6 +71,7 @@ data G =
     , gUniq :: Set.Set String          -- HOIST-1: the locals of the clone being generated that are known unique (its claim's ucNames)
     , gDispatch :: Maybe (String, String)   -- HOIST-1: a loop's test of its vectors and the call of its unique clone (ucDispatch)
     , gFast :: Bool                    -- RANGE-3: the fast loop F is being generated: -DFIC_CHECK tests the index of its writes
+    , gJumps :: Jumps                  -- the self tail calls of the body being generated that have no jump yet (Ficus.Mono.Tail)
     , gMt :: Bool                      -- T1c-2: an MT program (Ficus.Mono.MtSelect): the MT text of the runtime and of the count tests
     }
 

@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall #-}
 module Ficus.Mono.CGen.RangeGuard
-  ( fastSignature
+  ( fastFlag
   , fastComment
   , entryTest
   )
@@ -23,45 +23,27 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 
-import Ficus.Mono.CGen.Base (Info(..))
-import Ficus.Mono.CGen.CText (functionName, localName, signature)
+import Ficus.Mono.CGen.CText (functionName, localName)
 import Ficus.Mono.Ir
 import Ficus.Mono.RangeGuardCheck (elemType)
 import qualified Ficus.Mono.Sized as Sized
 
 
-fastName :: MDef -> String
-fastName d = functionName d ++ "_rg"
-
-
-fastSignature :: Info -> MDef -> String
-fastSignature info d =
-  let sig = signature info d
-      (before, after) = breakOn (functionName d ++ "(") sig
-  in before ++ fastName d ++ drop (length (functionName d)) after
-
-
-breakOn :: String -> String -> (String, String)
-breakOn pat s
-  | pat `List.isPrefixOf` s = ("", s)
-  | otherwise = case s of { [] -> ("", ""); c : r -> let (a, b) = breakOn pat r in (c : a, b) }
+-- | the C variable that says whether the call runs in the fast loop
+fastFlag :: String
+fastFlag = "rg_fast"
 
 
 fastComment :: MDef -> String
-fastComment d = "/* range guard: " ++ functionName d ++ " without the bounds tests that its entry has made */"
+fastComment d = "/* range guard: " ++ functionName d ++ " without the bounds tests that the condition has made */"
 
 
--- | the statements at the entry of the loop
-entryTest :: Info -> MDef -> RangeClaim -> [String]
-entryTest info d u =
-  [ "{"
-  , "  int64_t rg_x = " ++ elemInt ++ ";"
-  , "  if (" ++ List.intercalate " && " conds ++ ")"
-  , "    return " ++ fastName d ++ "(" ++ List.intercalate ", " args ++ ");"
-  , "}" ]
+-- | the statements at the entry of the function: the condition (the fast loop itself: Ficus.Mono.CGen.Functions)
+entryTest :: MDef -> RangeClaim -> [String]
+entryTest d u =
+  [ "int64_t rg_x = " ++ elemInt ++ ";"
+  , "int " ++ fastFlag ++ " = " ++ List.intercalate " && " conds ++ ";" ]
   where
-    caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
-    args = map (localName . fst) (caps ++ mdParams d)
     param i = localName (fst (mdParams d !! i))
     state = param (rgState u)
     sized = elemType u

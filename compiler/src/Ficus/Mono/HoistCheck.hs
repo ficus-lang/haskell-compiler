@@ -207,7 +207,8 @@ hoistCheck program caps =
           isName x = case mNode x of { MLocal n -> Set.member n names; _ -> False }
           at ok = walk d u (if ok then POk else PNo)
           plain = at False
-          fin = walk d u pos
+          -- the loop's jumps are in the tail positions of Ficus.Mono.Tail, no others
+          fin = walk d u (if pos == PTail && not (hasTails e) then POk else pos)
           capsHit c = [ n | (n, _) <- Map.findWithDefault [] c caps, Set.member n names ]
       in
       case mNode e of
@@ -304,24 +305,6 @@ hoistCheck program caps =
              _ -> False)
           || any (seen ev p) (children e)
     localOf x = case mNode x of { MLocal n -> n; _ -> "?" }
-
-    -- the exits of a clone: the expressions in tail position that are not a self tail call
-    exits d = go
-      where
-        n = length (mdParams d)
-        go e =
-          case mNode e of
-            MIf bs f -> concatMap (go . snd) bs ++ go f
-            MCase _ bs -> concatMap (go . snd) bs
-            MLetVal _ _ b -> go b
-            MSeq _ b -> go b
-            MDup _ b -> go b
-            MDrop _ b -> go b
-            MUnpack _ _ _ b -> go b
-            MSpec _ _ _ _ b -> go b
-            MFreeTok _ b -> go b
-            MCall (MExpr _ (MGlobal c)) args | c == mdClone d && length args == n -> []
-            _ -> [e]
 
 
 -- | every binder of an expression: the names, and whether a `let` binds them

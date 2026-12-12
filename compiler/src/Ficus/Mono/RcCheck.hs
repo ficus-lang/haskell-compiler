@@ -36,6 +36,7 @@ import Ficus.Mono.Borrow (viewExpr, viewRoot)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
 import qualified Ficus.Mono.HoistCheck as HoistCheck
+import Ficus.Mono.Tail (hasTails)
 import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
@@ -474,7 +475,7 @@ tailCheck clones d = go (Map.fromList [ (n, o == Borrowed) | ((n, _), o) <- zip 
           | MGlobal c <- mNode h, c == mdClone d, length args == length params ->
               [ "a self tail call gives the borrowed parameter " ++ n ++ " a value that is not alive for the whole call"
               | (((n, pc), o), a) <- zip (zip params (paramOwns d)) args, o == Borrowed, refClass pc, not (mRep a == pc && stableExpr env a) ]
-        _ -> []
+        _ -> [ "a tail position that the check of the self tail calls does not know" | hasTails e ]
     viaScrutinee s env = case mNode s of { MLocal n -> stable env n; _ -> False }
     counted v b = case mNode b of { MDup vs _ -> v `elem` map fst vs; MSpec _ _ bs _ _ -> v `elem` [ n | (n, _, _) <- bs ]; _ -> False }
     stableExpr env a =

@@ -96,7 +96,7 @@ generateFor native order rcMode program =
         g0 = G { gOut = [], gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
-               , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gMt = mt }
+               , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt }
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
