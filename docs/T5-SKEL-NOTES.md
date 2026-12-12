@@ -271,3 +271,76 @@ Names decide which definitions are checked after it (shorter names first), so th
 In the port this would stop the build: 26 functions, all in `Ficus/Mono` and `Ficus/JsElab` (`Known` 7, `Spec.*` 10, `Hoist*` 4, ...), each take more than 8 s
 to check; some of their modules took minutes. `IterState.stateProgramWith` was reduced to this cause; that the others have the same one is assumed, not checked.
 `check/assumed/held.py` lists them; in the assumed check they, and two functions that take the compiler's own String apart, count with their signature only.
+
+# T5-IO: `IO` becomes `Task`, the persistent store, 12 Dec 2026
+
+Branch `feat/t5-rules2` with ficus `e96a6a93` merged (T5-A1r, T5-A4, the harness). The rules are in `STYLE.md` section 8. This section
+replaces the counts above. No rule needed a change of the Ficus language.
+
+## Rules
+
+| Rule | What was done |
+|---|---|
+| R23 | `IO a` is `Task Error a` (`T5.IO`); `Error` is an `IOException` or an exit. `catch`, `try`, `handle` and `throwIO` go by the type of the exception (condition `exc:T` in the name table): `IOException`, `SomeException`, `ExitCode`; other types are UNMAPPED. |
+| R23, kernel | `t5-io.tsv` is the one table: module, name, `Kernel.IO` name, Ficus type. `t5 kernel-io` writes `Kernel.IO` with these types and no bodies, against which everything is type checked. |
+| R16 | `show` at project types that derive `Show`: a generated `showsPrecT` in the type's module. Nothing is left of R16. |
+| paths | `System.FilePath` is `T5.FilePath` (Posix). |
+| `Data.Vector` | the functions that the two stores and `Type.Solve` use. Type checked only; no program runs them yet. |
+| literals | The type of an overloaded literal is the one of its `fromString` or `fromInteger`: HIE files list several, in any order. |
+| names | A monad's function that the source does not write takes the alias that the module is imported under (`UF.chain`). |
+
+**The store.** The translation uses `Type.Store.Persistent`. The cabal flag `persistent-types` chooses it when the HIE files are built, so the
+names of `Type.Store` resolve to it; t5 has no special case. Built without the flag, 850 more places are UNMAPPED.
+
+## Checks
+
+- **`check/store`:** `Type.Store.Persistent`, translated, prints the same 3,635 lines as both Haskell stores.
+- **`check/io`:** a whole program with a kernel written for the test, 22 runs: stdout, stderr and exit code equal to Haskell's. It covers effects, order,
+  exit codes, failures inside `catch`, `try`, `finally`, `bracket`, and loops.
+- **Loops:** 12 forms, 1,000,000 rounds each, with a 256 KB stack; peak memory does not grow with the rounds, at `-O0` either.
+- **Fixture:** 2,591 lines equal to Haskell's in C.
+- **`check.py ../bin/elmficHead --all`:** 0 failed, about 4 minutes (before: 16).
+- **Gate step `t5`:** all equal, 4 modules, 23 functions, 2,284 cases.
+- **Port** (`port_diff.py`): `Type.Occurs` and `Type.Instantiate` have the same declarations as the port, none only on one side. They differ in the names of the monad
+  (`Check` and `UF.ok`; `UF.STUF` and `UF.wrap`), of the map, and in what 0.19.3 changed.
+
+`Type.Occurs`, `Type.Instantiate`, `Type.Unify`, `Type.Solve` and the store have nothing UNMAPPED or PENDING, and type check with the rest assumed. Only the store has
+been run: the others need `AST.Prim.Name`, a kernel module.
+
+**The slow `let` does not appear with output to C** (`LetTime`: 0.77 s, against 5.4 s with output to JavaScript or none). `--all` now compiles one program that
+imports every module with `--output=main.c`, so the 26 functions are checked with their bodies. `--slow` goes back to the old way.
+
+## Counts
+
+| | T5-rules2 | after the merge | Now |
+|---|---|---|---|
+| declarations / modules | 5,422 / 338 | 5,522 / 345 | 5,499 / 344 |
+| fully mapped declarations | 4,318 | 4,381 | **4,904** |
+| modules without UNMAPPED or PENDING | 157 | 161 | **196** |
+| UNMAPPED | 1,733 | 2,635 | **1,785** |
+| PENDING | 3,583 | 2,690 | **14** |
+| compile with nothing else | 1,368 | | 1,497 |
+| compile with the kernels' types as well | 1,499 | | 1,706 |
+| compile with everything unmapped assumed | 4,025 | | 4,761 |
+
+"After the merge" was built with the mutable store. The 14 PENDING are the quasi quotes of R13.
+
+| UNMAPPED | Hits | |
+|---|---|---|
+| MagicHash, address; `coerce` | 642 | T5-A2 |
+| other libraries | 611 | `IORef`, `MVar`, `ST` 186, HTTP 75, template-haskell 55, snap 41, bytestring 38 |
+| R13 splices | 143 | `embedFiles` 121 |
+| R23 | 102 | terminal colours, the repl, temporary files and handles of `run`, `gui` and `test`, HTTP handlers, publish |
+| R22 | 84 | `StateT` over the store's monad in `Type.Type` (most), the repl |
+| R18 | 44 | GADT, rank 2 types |
+| R10, R12, R14, R17 | 108 | `InputT`, `Snap`; nodes of `Data.Map`; 32 bit `Float`; written `Eq`, `Bool` keys |
+| others | 51 | |
+
+## Limits
+
+- **Loops in the store's monad and in `State`** stand on the C compiler turning calls in tail position into jumps. At `-O1` 1,000,000 rounds run in 256 KB; at `-O0`
+  they overflow an 8 MB stack (100,000 do not). `IO` does not have this limit.
+- **Uncaught failures** print as in GHC, but without the backtrace that GHC 9.10 adds.
+- **`Bool` as a key (8) or compared (3)** was left out: it is not small, the key types of the maps would change in every signature. Simplest in Haskell: a type with two
+  constructors and a derived `Ord` (`ManagerTable`, `Spec/Main`, `Spec/Phases`, `Spec/Resolve`; compared in `Facts`, `Modules`, `FicusTest/Find`).
+- **`Type.Type`** has 91 places left, most from `StateT` over the store's monad. In Haskell a plain state of the store's monad would remove them.

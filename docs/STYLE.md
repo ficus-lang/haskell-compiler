@@ -306,6 +306,46 @@ step : State -> ( Result Error Value, State )
 -- bad: a generic `Monad` record threaded through every function to imitate the Haskell stack
 ```
 
+**`IO a` becomes `T5.IO.IO a`, an alias of `Task Error a`.** It runs on the main thread, one step after the other. The actions that ask the
+system for something are in `Kernel.IO` and in one table (`ficus-tools/t5/t5-io.tsv`); everything else about `IO` is ordinary Ficus in `T5.IO`.
+An action that is not in the table is not translated. *Why:* the table is the list of what the compiler needs from the system.
+
+| Haskell | Ficus | |
+|---|---|---|
+| `do x <- a; b` | `T5.IO.chain a <\| \x -> b` | `<-` with a pattern that can fail is not translated: write the `case` in the Haskell source |
+| `let` in a `do` | `let` around the rest of the steps | evaluated when the steps in front of it have run, never before them |
+| `when c a`, `unless c a` | `if c then a else T5.IO.ok ()` | `a` is not even built when it does not run |
+| `forM_`, `mapM_`, `traverse_` | `T5.IO.forEach` | constant stack and memory |
+| `forM`, `mapM`, `traverse` | `T5.IO.traverse` | the result list is the only thing that grows |
+| `foldM`, `sequence`, `forever` | `T5.IO.foldl`, `T5.IO.sequence`, `T5.IO.forever` | |
+| a function that calls itself as its last step | the same function | no loop helper: the call is the last thing its `chain` does |
+| `throwIO e`, `ioError e`, `fail s` | `T5.IO.throwIO e`, `T5.IO.fail s` | a failing task |
+| `exitWith`, `exitFailure`, `exitSuccess` | the same names in `T5.IO` | also a failing task, so `finally` and `bracket` run their cleanup |
+| `catch`, `handle`, `try` at `IOException` | `T5.IO.catchIO`, `T5.IO.tryIO` | an exit passes through |
+| `catch`, `handle`, `try` at `SomeException` | `T5.IO.catchAny`, `T5.IO.tryAny` | catches an exit too |
+| `catch`, `try` at any other type | not translated | rewrite the Haskell source |
+| `finally`, `onException`, `bracket`, `bracket_`, `bracketOnError` | the same names in `T5.IO` | when action and cleanup both fail, the cleanup's failure goes on |
+| `evaluate x` | `T5.IO.ok x` | Ficus has evaluated `x` already |
+| `$(Crash.crashIO 'f) s`, `error s` | `T5.IO.crash`, `T5.Crash.error` | ends the program; nothing can catch it |
+| `main :: IO ()` | `main : T5.IO.Program`, `T5.IO.program (...)` | exit code, and the text of an uncaught failure, as GHC |
+| `setLocaleEncoding`, `hSetEncoding` | `T5.IO.ok ()` | text is UTF-8 always |
+
+```elm
+-- good: the failure is a value, the handler names what it catches
+readOr : String -> FilePath -> T5.IO.IO String
+readOr default path =
+    T5.IO.catchIO (Kernel.IO.readText path) (\_ -> T5.IO.ok default)
+
+-- bad: expects to catch a crash. `T5.Crash` is for faults of the compiler and ends the program
+```
+
+**A loop in `IO` ends in its own call.** The recursive call is the last step of the `chain`, with nothing after it: no `T5.IO.map` around it
+and no `finally`. *Why:* then 1,000,000 rounds need no more stack or memory than one; a step that waits for the call is kept for each round.
+
+**The type checker's store is a value.** `Type.*` works in `Check a`, a function from the store to the result and the new store
+(`Type.Store.Persistent`); there is no mutable reference in the port. *Why:* Ficus has none outside a kernel, and both stores give the same
+output in Haskell.
+
 **`where` becomes `let`.** *Why:* Elm has no `where` on functions; in Ficus `where` means a type's members or a constraint block.
 
 **Evan's module layout is kept.** One Ficus module per Haskell module, same names and order of definitions, even when a module passes the
