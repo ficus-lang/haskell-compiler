@@ -2,29 +2,49 @@
 {-# LANGUAGE TemplateHaskell, PatternGuards #-}
 module Ficus.Mono.Cell
   ( cellRedirect
-  , cellKernels, cellKernelId
+  , cellKernels, cellKernelId, isCellKernel
   , cellCall
   , cellRuntime, cellUsed
   )
   where
 
 
--- Ficus T5-rules4: the mutable cell of the self-hosted compiler (ficus-tools/t5/kernel/Kernel/IORef.fic), what `IORef` becomes.
+-- Ficus T5-rules4, T5-rules5: the mutable cell of the self-hosted compiler (ficus-tools/t5/kernel/Kernel/IORef.fic), what `IORef`
+-- becomes.
 --
--- It is no part of the language: there is no overlay module and nothing public. The cell is the one of the module `Lazy`
--- (runtime/fic_lazy.h); the only thing that Ficus cannot say is to replace its value, which the kernel `overwrite : Lazy a -> a -> Bool`
--- does (runtime/fic_cell.h). It is recognised by the module `Kernel.IORef` of the project, when that has the marker constructor
--- `FicCell` and `Lazy` is the overlay's. The C of every other program is unchanged. C only: on JavaScript the body in Kernel.IORef is a
--- crash.
+-- It is no part of the language. Only with FICUS_SELFHOST=1 in the environment (the t5 tools set it) does the compiler know it; without
+-- that, a module `Kernel.IORef` with a constructor `FicCell` is a module like any other, and the bodies of its functions are used.
+-- With it, two functions of the project's module `Kernel.IORef` are kernels, when that module has the marker constructor `FicCell` and
+-- `Lazy` is the overlay's: `current : Lazy a -> a`, the value now, and `overwrite : Lazy a -> a -> Bool`, which replaces it. The cell is
+-- the one of the module `Lazy` (runtime/fic_lazy.h); the write is runtime/fic_cell.h. C only: the bodies are not for JavaScript.
 --
--- Ownership (Ficus.Mono.Kernel.kernelSig): the cell is borrowed, the new value stored ("bo"); the old value loses the cell's count.
+-- Why a read stays on its side of a write:
+--   * Kernel.IORef reads and writes only inside the function of a Task's step, at most once each, and what it writes or returns comes
+--     from what it read. The scheduler runs a step after the one before it has returned, and no pass moves anything out of a function.
+--   * In one function nothing is reordered: the passes put only variables and literals in another place; every other argument is bound
+--     by a `let` where it was, in its order (Inline.instantiate), also when it is not used (MSeq). No pass looks for equal
+--     expressions, so two reads are never made one, and Hoist moves only tests of the count of a vector.
+--   * Rule (T) of Inline and ListFuse skip or postpone an expression that is quiet (Ficus.Mono.Quiet). The two kernels never are, nor
+--     a function that calls them: that is why the read is a kernel of its own and not `lazyValue`.
+--   * The C compiler sees a load and a store of the same memory.
+-- ficus-tests/t5/selfhost.py has the cases.
+--
+-- Ownership (Ficus.Mono.Kernel.kernelSig): the cell is borrowed, the new value stored ("bo"), and the old value loses the cell's
+-- count; the value read is owned, as that of lazyValue ("b").
 
 
 import qualified Data.List as List
 import qualified Data.Map as Map
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Embed (embedFiles)
 import Ficus.Mono.Lazy (lazyOn)
+
+
+{-# NOINLINE selfHost #-}
+selfHost :: Bool
+selfHost = unsafePerformIO (fmap (== Just "1") (lookupEnv "FICUS_SELFHOST"))
 
 
 cellModule :: String
@@ -35,7 +55,7 @@ cellModule = "author/project:Kernel.IORef."
 cellRedirect :: (u -> [String]) -> Map.Map String u -> String -> Maybe String
 cellRedirect ctors unions cid =
   case List.stripPrefix cellModule cid of
-    Just n | n `elem` [ k | (k, _, _) <- cellKernels ], lazyOn ctors unions
+    Just n | selfHost, n `elem` [ k | (k, _, _) <- cellKernels ], lazyOn ctors unions
            , Just u <- Map.lookup (cellModule ++ "IORef") unions, ctors u == ["FicCell"] -> Just (cellKernelId n)
     _ -> Nothing
 
@@ -47,7 +67,11 @@ cellKernelId n = "elm/core:Lazy." ++ n
 -- | name, arity, ownership signature
 cellKernels :: [(String, Int, String)]
 cellKernels =
-  [ ("overwrite", 2, "bo") ]
+  [ ("overwrite", 2, "bo"), ("current", 1, "b") ]
+
+
+isCellKernel :: String -> Bool
+isCellKernel k = k `elem` [ cellKernelId n | (n, _, _) <- cellKernels ]
 
 
 -- | the call: the cell, the value as a closure word, and whether that is a reference

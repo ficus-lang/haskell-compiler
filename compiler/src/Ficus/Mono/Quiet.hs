@@ -8,7 +8,7 @@ module Ficus.Mono.Quiet
 
 -- Ficus, INLINE-q: which expressions are quiet, that is, may be left unevaluated when their value is not needed (rule (T) of
 -- Ficus.Mono.Inline evaluates a tuple component after the first only when the earlier components match). Quiet means: nothing is
--- printed (`Debug.log`), nothing crashes (`Debug.todo`, `==` on functions), and no function that is not known to be quiet is called.
+-- printed (`Debug.log`), no cell of the self-hosted compiler is read or written (Ficus.Mono.Cell), nothing crashes (`Debug.todo`, `==` on functions), and no function that is not known to be quiet is called.
 --
 -- Before INLINE-q a function passed as a value (`String.map loud s`, `String.foldl count 0 s`, a parameter `h` in `String.map h s`,
 -- `identity >> loud`) counted as quiet, so rule (T) dropped the output of `Debug.log` and the crash of `Debug.todo` or of `==` on two
@@ -26,6 +26,7 @@ module Ficus.Mono.Quiet
 import qualified Data.List as List
 import qualified Data.Set as Set
 
+import Ficus.Mono.Cell (isCellKernel)
 import Ficus.Mono.Class (Class(..))
 import Ficus.Mono.Ir
 
@@ -38,13 +39,13 @@ quietExpr qs e =
     MCall f args ->
       case mNode f of
         MKernel k _
-          | isDebug k -> False
+          | isDebug k || isCellKernel k -> False
           | firstOrderKernel k -> all (quietExpr qs) args
           | otherwise -> all (\a -> quietExpr qs a && (mRep a /= CRef || builtOrQuietFn a)) args
         MCtor _ _ _ -> all (quietExpr qs) args
         MGlobal c -> Set.member c qs && all (quietExpr qs) args
         _ -> False
-    MKernel k _ -> not (isDebug k)
+    MKernel k _ -> not (isDebug k || isCellKernel k)
     MGlobal c -> Set.member c qs
     MLam _ _ -> False
     _ -> all (quietExpr qs) (children e)
@@ -52,7 +53,7 @@ quietExpr qs e =
     builtOrQuietFn a =
       case mNode a of
         MGlobal c -> Set.member c qs
-        MKernel k _ -> not (isDebug k)
+        MKernel k _ -> not (isDebug k || isCellKernel k)
         MLit _ -> True
         MList _ -> True
         MTuple _ -> True

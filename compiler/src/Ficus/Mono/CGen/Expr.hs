@@ -853,12 +853,12 @@ kernelCall info cls name key args =
     ("elm/core:Lazy.makeLazy", [f]) ->
       do  vs <- atomsTo info [(f, CRef)]
           return ("fic_lazy_make(" ++ concat vs ++ ")")
-    ("elm/core:Lazy.lazyValue", [c]) ->
+    (_, [c]) | name == "elm/core:Lazy.lazyValue" || name == Cell.cellKernelId "current" ->     -- T5-rules5: `current` is the read of Kernel.IORef
       do  vs <- atomsTo info [(c, CRef)]
           let ac = abiClass cls
           adaptOwn ac cls ("fic_lazy_value(" ++ concat vs ++ ", " ++ (if ac == CRef then "1" else "0") ++ ")" ++ wordSel cls)
     -- T5-rules4: the write of Kernel.IORef (runtime/fic_cell.h)
-    ("elm/core:Lazy.overwrite", [c, v]) ->
+    (_, [c, v]) | name == Cell.cellKernelId "overwrite" ->
       do  let vc = abiClass (mRep v)
           vs <- atomsTo info [(c, CRef), (v, vc)]
           return (Cell.cellCall (vs !! 0) (wordMk vc (vs !! 1)) (vc == CRef))

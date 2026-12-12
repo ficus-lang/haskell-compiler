@@ -11,6 +11,9 @@ NAMES = os.path.join(TOOL, "t5-names.tsv")
 sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach"))
 import mkhome
 
+# the compiler knows the cells of Kernel.IORef only then (Ficus.Mono.Cell); every check that compiles a kernel imports this module
+os.environ["FICUS_SELFHOST"] = "1"
+
 ELM = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
        "dependencies": {"direct": {"elm/bytes": "1.0.8", "elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
        "test-dependencies": {"direct": {}, "indirect": {}}}
