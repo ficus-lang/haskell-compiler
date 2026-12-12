@@ -30,6 +30,7 @@ import Ficus.Mono.Free (captures)
 import Ficus.Mono.Ir
 import Ficus.Mono.Known (nodeCount)
 import Ficus.Mono.RangeGuardCheck
+import Ficus.Mono.Reenter (comesBack)
 import Ficus.Mono.Tail (selfTailCalls)
 
 
@@ -55,6 +56,7 @@ rangeGuardProgram unswitched program
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
     caps = captures clones
     loops = Set.fromList [ mdClone d | d <- clones, mdKind d == Function, not (null (selfTailCalls d)) ]
+    back = comesBack program
     copies = if unswitched then Set.unions [ copiedLoops byId loops b | d <- clones, Just b <- [mdBody d] ] else Set.empty
     -- the calls of every loop from elsewhere, each with the `let`s of the caller
     calls = Map.fromListWith (++)
@@ -85,6 +87,7 @@ rangeGuardProgram unswitched program
       | Maybe.isJust (Map.lookup (mdClone d) (mpUnique program) >>= ucDispatch) = Left "dispatch"
       | any (`Set.member` loops) [ c | (c, _) <- callsIn body, c /= mdClone d ] = Left "inner-loop"
       | Map.null roots = Left refusal
+      | back (mdClone d) = Left "comes-back"
       | otherwise =
           case stepOf cx d sites stepE of
             Nothing -> Left "step"
