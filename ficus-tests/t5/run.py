@@ -30,7 +30,7 @@ class Failed(Exception):
 
 def must(what, cmd, cwd, env=None, ok=(0,)):
     rc, out, err = run(cmd, cwd, env)
-    if rc not in ok: raise Failed("%s failed (exit %d)\n%s" % (what, rc, "\n".join((out + err).strip().splitlines()[:40])))
+    if rc not in ok: raise Failed("%s failed (exit %d)\n%s" % (what, rc, "\n".join([l for l in (out + err).strip().splitlines() if l.strip() and not re.match(r"(Compiling|Verifying dependencies) ", l)][:40])))
     return out
 
 

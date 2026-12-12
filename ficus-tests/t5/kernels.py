@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""kernels.py --compiler FICUS [--t5 EXE] [--work DIR] [--elm-home DIR] [--time]
+"""kernels.py --compiler FICUS [--t5 EXE] [--work DIR] [--elm-home DIR] [--bench]
 The kernels of the self-hosted compiler (ficus-tools/t5/kernel, T5-K1) and the pilots P-pure and P-uf against Haskell.
 The cases are written once, in Haskell (kernels/*.hs): the Haskell program runs the compiler's own modules; t5 translates the
 cases and every module they need, the kernels take the place of the hand written ones, and the C program must print the same
@@ -75,11 +75,13 @@ def ficus(H, work, stage, t5, compiler, env):
     shutil.rmtree(lib, ignore_errors=True)
     # types only, for what other kernels will bring: Kernel.Doc, Kernel.IO, Builder.File
     for s in (os.path.join(TOOL, "check", "stubs"), os.path.join(TOOL, "lib"), kernel): merge(s, lib)
+    shutil.copy(os.path.join(CASES, "BenchSize.fic"), os.path.join(lib, "Compiler", "BenchSize.fic"))
     out = os.path.join(work, "translated"); shutil.rmtree(out, ignore_errors=True)
     H.must("t5 translate", [t5, "translate", "--hie", "hie", "--out", out, "--lib", lib, "--names", os.path.join(TOOL, "t5-names.tsv"), "--subset", "all"], stage, ok=(0, 2))
     p = os.path.join(work, "project"); shutil.rmtree(p, ignore_errors=True)
     src = os.path.join(p, "src")
     for s in (out, lib): merge(s, src)
+    shutil.copy(os.path.join(CASES, "BenchSize.c"), src)
     shutil.copy(os.path.join(ROOT, "core-packages", "cmditch", "elm-bigint", "BigInt.fic"), src)
     H.write(os.path.join(src, "Main.fic"), MAIN)
     H.write(os.path.join(p, "elm.json"), json.dumps(
@@ -112,16 +114,55 @@ def check(H, t5, compiler, work, env, packages):
     return bad + (rc != 0)
 
 
+BENCH = [("names in a Map", 1, 100000), ("String", 2, 200000), ("Builder", 3, 400000), ("Bytes.Encode, Decode", 4, 100000), ("Parse.Primitives", 5, 40000),
+         ("DecisionTree", 6, 5000), ("unify one large", 7, 1000), ("unify sessions", 8, 10000), ("ByteString", 9, 400000), ("Elm.String", 10, 200000)]
+
+
+def bench(H, work, env):
+    """the larger cases of KernelBench.hs: CPU seconds, best of 3, at the size and four times the size; not a gate.
+    The time of an empty case is taken off: Ficus computes the texts of the ordinary cases (top level values) at the start"""
+    import resource
+    p = os.path.join(work, "kernels", "project")
+    H.must("gcc -O2", ["gcc", "-O2", "-w", "-ffp-contract=off", "main.c"] + sorted("src/" + f for f in os.listdir(os.path.join(p, "src")) if f.endswith(".c"))
+           + ["-I" + os.path.join(ROOT, "runtime"), "-I.", "-o", "bench", "-lm", "-lpthread"], p)
+    dirs = {"haskell": (os.path.join(work, "kernels", "stage"), "./want"), "ficus": (p, "./bench")}
+
+    def once(side, which, size):
+        cwd, exe = dirs[side]
+        a = resource.getrusage(resource.RUSAGE_CHILDREN)
+        rc, out, err = H.run(H.limited(["timeout", "100", exe]), cwd, dict(env, T5_BENCH="%d %d" % (which, size)))
+        b = resource.getrusage(resource.RUSAGE_CHILDREN)
+        lines = [l for l in out.split("\n") if l]
+        if side == "ficus": lines = [json.loads(l[4:]) for l in lines if l.startswith("T5: ")]
+        return b.ru_utime + b.ru_stime - a.ru_utime - a.ru_stime, lines if rc == 0 else ["exit %d" % rc]
+
+    bad = 0
+    start = {side: min(once(side, 10, 0)[0] for _ in range(3)) for side in dirs}
+    print("start: haskell %.2f, ficus %.2f (taken off)" % (start["haskell"], start["ficus"]))
+    print("%-22s %8s  %s" % ("case", "size", "haskell  ficus (seconds)  ficus/haskell   growth at 4 times the size: haskell ficus"))
+    for name, which, size in BENCH:
+        row = {}
+        for s in (size, 4 * size):
+            runs = {side: [once(side, which, s) for _ in range(3)] for side in dirs}
+            if runs["haskell"][0][1] != runs["ficus"][0][1]: bad += 1; print("FAIL bench %s %d: %s | %s" % (name, s, runs["haskell"][0][1], runs["ficus"][0][1]))
+            row[s] = {side: max(0.005, min(t for t, _ in r) - start[side]) for side, r in runs.items()}
+        a, b = row[size], row[4 * size]
+        print("%-22s %8d  %7.2f %7.2f  %6.2f   %5.1f %5.1f" % (name, 4 * size, b["haskell"], b["ficus"], b["ficus"] / b["haskell"], b["haskell"] / a["haskell"], b["ficus"] / a["ficus"]))
+    return bad
+
+
 def main():
     import run as H
     ap = argparse.ArgumentParser()
     ap.add_argument("--compiler", required=True); ap.add_argument("--t5"); ap.add_argument("--elm-home")
+    ap.add_argument("--bench", action="store_true", help="also time the larger cases (not a gate)")
     ap.add_argument("--work", default=os.path.join(ROOT, "dist-newstyle", "t5-harness"))
     a = ap.parse_args()
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
     try:
         env = H.environment(a.elm_home, work)
-        return check(H, H.translator(a.t5), os.path.abspath(a.compiler), work, env, H.dependencies(work)) != 0
+        bad = check(H, H.translator(a.t5), os.path.abspath(a.compiler), work, env, H.dependencies(work))
+        return (bad + (bench(H, work, env) if a.bench and not bad else 0)) != 0
     except H.Failed as e:
         print("FAIL kernels: %s" % e); return 1
 

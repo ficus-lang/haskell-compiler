@@ -599,6 +599,8 @@ applyName cx env n args = case resolve cx n of
   RProj q r
     | Just ps <- Map.lookup q (prPatSyns proj) -> buildPatSyn cx q r ps args pos
     | Just ts <- Map.lookup q (prFields proj) -> selector q ts
+    -- the fallback, as `(reverse branches, end)`, is computed only if no parser starts: else a list of n items costs n * n
+    | q == ("Parse.Primitives", "oneOfWithFallback"), [ps, d] <- args, not (harmless d) -> pure (App (Var (refIn cx "Parse.Primitives" "oneOfElse")) [ps, Lam [PWild] d])
     -- Data.Map.Utils works on the nodes of the tree: it is part of the library module
     | fst q == "Data.Map.Utils", let lib = NameRef (Just (fst q)) (snd q) 0 -> case ty >>= monadic ("Utils." ++ snd q) of
         Just act -> act

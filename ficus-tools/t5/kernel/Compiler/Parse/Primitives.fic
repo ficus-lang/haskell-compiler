@@ -18,6 +18,7 @@ module Compiler.Parse.Primitives exposing
     , distanceToIndent
     , oneOf
     , oneOfWithFallback
+    , oneOfElse
     , inContext
     , specialize
     , getPosition
@@ -253,14 +254,22 @@ oneOfHelp fpc state toError parsers =
 
 oneOfWithFallback : List (Parser x a) -> a -> Parser x a
 oneOfWithFallback parsers fallback =
+    oneOfElse parsers (\_ -> fallback)
+
+
+{-| `oneOfWithFallback` with a fallback that is computed only if no parser starts. t5 uses it for every fallback that has
+work to do: in a loop, the reverse of the items so far would otherwise be made at each item.
+-}
+oneOfElse : List (Parser x a) -> (() -> a) -> Parser x a
+oneOfElse parsers fallback =
     Parser <| \fpc state -> oowfHelp fpc state parsers fallback
 
 
-oowfHelp : Anchor -> State -> List (Parser x a) -> a -> T5.IO.IO (PStep x a)
+oowfHelp : Anchor -> State -> List (Parser x a) -> (() -> a) -> T5.IO.IO (PStep x a)
 oowfHelp fpc state parsers fallback =
     case parsers of
         [] ->
-            eok fallback state
+            eok (fallback ()) state
 
         Parser parser :: parsers_1 ->
             T5.IO.chain (parser fpc state) <| \result ->

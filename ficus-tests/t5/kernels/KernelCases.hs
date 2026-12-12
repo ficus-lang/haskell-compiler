@@ -1,5 +1,7 @@
 module KernelCases where
 
+import qualified BenchSize as Bench
+import qualified KernelBench as Bench
 import qualified KernelBytes as Bytes
 import qualified KernelNames as Names
 import qualified KernelParser as Parser
@@ -9,6 +11,11 @@ import qualified PilotUnify as Unify
 
 allLines :: IO [String]
 allLines =
+  if Bench.setting 0 == 0 then cases else fmap (: []) (Bench.bench (Bench.setting 0) (Bench.setting 1))
+
+
+cases :: IO [String]
+cases =
   do  names <- Names.ioLines
       decoded <- Bytes.decodeLines
       garbage <- Bytes.garbageLines
