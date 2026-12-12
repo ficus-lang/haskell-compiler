@@ -26,14 +26,12 @@ module Reporting
   where
 
 
-import Control.Concurrent
 import Control.Exception (SomeException, AsyncException(UserInterrupt), catch, fromException, throw)
 import Control.Monad (when)
 import qualified Data.ByteString.Builder as B
 import qualified Data.NonEmptyList as NE
 import qualified System.Exit as Exit
 import qualified System.Info as Info
-import System.Timeout (timeout)
 import System.IO (hFlush, hPutStr, hPutStrLn, stderr, stdout)
 
 import qualified AST.Prim.Module as Module
@@ -46,6 +44,8 @@ import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Exit.Help as Help
+import qualified ThreadSafe.Cell as Cell
+import qualified ThreadSafe.Progress as Progress
 
 
 
@@ -55,7 +55,7 @@ import qualified Reporting.Exit.Help as Help
 data Style
   = Silent
   | Json
-  | Terminal (MVar ())
+  | Terminal (Cell.Cell ())
 
 
 silent :: Style
@@ -70,7 +70,7 @@ json =
 
 terminal :: IO Style
 terminal =
-  Terminal <$> newMVar ()
+  Terminal <$> Cell.new ()
 
 
 
@@ -96,8 +96,7 @@ attemptWithStyle style toReport work =
         _ -> return ()
       let settle =     -- ERR-7: the progress output ends before a report is printed
             case style of
-              -- bounded: after an exception inside a tracked phase nothing releases the progress lock
-              Terminal mvar -> timeout 200000 (readMVar mvar) >> hFlush stdout
+              Terminal mvar -> Progress.settle mvar
               _ -> return ()
       result <- work `catch` reportExceptionsNicely settle
       case result of
@@ -114,7 +113,7 @@ attemptWithStyle style toReport work =
                   Exit.exitFailure
 
             Terminal mvar ->
-              do  readMVar mvar
+              do  Cell.read mvar
                   hFlush stdout        -- Ficus: the "Success! Compiled" line of the front end comes before the report, also when stdout is a pipe
                   Exit.toStderr (toReport x)
                   Exit.exitFailure
@@ -196,30 +195,15 @@ trackDetails style callback =
       callback (Key (\_ -> return ()))
 
     Terminal mvar ->
-      do  chan <- newChan
-
-          _ <- forkIO $
-            do  takeMVar mvar
-                detailsLoop chan (DState 0 0 0 0 0 0 0)
-                putMVar mvar ()
-
-          answer <- callback (Key (writeChan chan . Just))
-          writeChan chan Nothing
-          return answer
+      Progress.track mvar (return ()) (DState 0 0 0 0 0 0 0) detailsStep detailsEnd (\send -> callback (Key send))
 
 
-detailsLoop :: Chan (Maybe DMsg) -> DState -> IO ()
-detailsLoop chan state@(DState total _ _ _ _ built _) =
-  do  msg <- readChan chan
-      case msg of
-        Just dmsg ->
-          detailsLoop chan =<< detailsStep dmsg state
-
-        Nothing ->
-          putStrLn $ clear (toBuildProgress total total) $
-            if built == total
-            then "Dependencies ready!"
-            else "Dependency problem!"
+detailsEnd :: DState -> answer -> IO ()
+detailsEnd (DState total _ _ _ _ built _) _ =
+  putStrLn $ clear (toBuildProgress total total) $
+    if built == total
+    then "Dependencies ready!"
+    else "Dependency problem!"
 
 
 data DState =
@@ -328,41 +312,30 @@ trackBuild style callback =
       callback (Key (\_ -> return ()))
 
     Terminal mvar ->
-      do  chan <- newChan
-
-          _ <- forkIO $
-            do  takeMVar mvar
-                putStrFlush "Compiling ..."
-                buildLoop chan 0
-                putMVar mvar ()
-
-          result <- callback (Key (writeChan chan . Left))
-          writeChan chan (Right result)
-          return result
+      Progress.track mvar (putStrFlush "Compiling ...") 0 buildStep buildEnd (\send -> callback (Key send))
 
 
 data BMsg
   = BDone
 
 
-buildLoop :: Chan (Either BMsg (BResult a)) -> Int -> IO ()
-buildLoop chan done =
-  do  msg <- readChan chan
-      case msg of
-        Left BDone ->
-          do  let !done1 = done + 1
-              putStrFlush $ "\rCompiling (" ++ show done1 ++ ")"
-              buildLoop chan done1
+buildStep :: BMsg -> Int -> IO Int
+buildStep BDone done =
+  do  let !done1 = done + 1
+      putStrFlush $ "\rCompiling (" ++ show done1 ++ ")"
+      return done1
 
-        Right result ->
-          let
-            !message = toFinalMessage done result
-            !width = 12 + length (show done)
-          in
-          putStrLn $
-            if length message < width
-            then '\r' : replicate width ' ' ++ '\r' : message
-            else '\r' : message
+
+buildEnd :: Int -> BResult a -> IO ()
+buildEnd done result =
+  let
+    !message = toFinalMessage done result
+    !width = 12 + length (show done)
+  in
+  putStrLn $
+    if length message < width
+    then '\r' : replicate width ' ' ++ '\r' : message
+    else '\r' : message
 
 
 toFinalMessage :: Int -> BResult a -> [Char]
@@ -400,7 +373,7 @@ reportGenerate style names output =
       return ()
 
     Terminal mvar ->
-      do  readMVar mvar
+      do  Cell.read mvar
           let cnames = fmap Module.toChars names
           putStrLn ('\n' : toGenDiagram cnames output)
 
