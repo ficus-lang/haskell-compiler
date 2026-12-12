@@ -6,7 +6,7 @@ their own variables, at those of enclosing definitions and at custom types (with
 The object files (.elmo: what JavaScript is made from, refusals and facts included), the interfaces (.elmi) and the error texts of
 every module must be byte-identical. Small programs: the older compiler doubles its time with every definition.
 
-  python3 ficus-tests/lettime/fuzz.py --ref OLD --elm NEW --elm-home DIR [--seed 1] [--batches 20] [--modules 40] [--work DIR]
+  python3 ficus-tests/lettime/fuzz.py --ref OLD --elm NEW --elm-home DIR [--seed 1] [--batches 20] [--modules 40] [--depth 2] [--work DIR]
 """
 import argparse, json, os, random, re, shutil, subprocess, sys, tempfile
 
@@ -97,7 +97,7 @@ class Var:
 
 
 class Gen:
-    def __init__(self, rnd): self.r, self.n = rnd, 0
+    def __init__(self, rnd, depth=2): self.r, self.n, self.depth = rnd, 0, depth
 
     def name(self, stem):
         self.n += 1
@@ -221,7 +221,7 @@ class Gen:
             env, args, where = [], "", ""
             if self.r.random() < .4:
                 env, args = [("top%d" % i, ("value", Var()))], " top%d" % i
-            out.append("r%d%s =\n%s" % (i, args, "\n".join(self.let(env, 2, 1, lambda e: "( %s, %s )" % (self.bool(e, 2), self.bool(e, 2))))))
+            out.append("r%d%s =\n%s" % (i, args, "\n".join(self.let(env, self.depth, 1, lambda e: "( %s, %s )" % (self.bool(e, 2), self.bool(e, 2))))))
         # uses of the first at types, so that inferred requirements are passed
         return "module %s exposing (..)\n\n\n%s\n\n%s\n" % (name, TYPES.strip("\n"), "\n\n\n".join(out))
 
@@ -257,13 +257,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ref", required=True); ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--seed", type=int, default=1); ap.add_argument("--batches", type=int, default=20); ap.add_argument("--modules", type=int, default=40)
-    ap.add_argument("--work")
+    ap.add_argument("--work"); ap.add_argument("--depth", type=int, default=2, help="nesting of the let definitions")
     a = ap.parse_args()
     work = a.work or tempfile.mkdtemp(prefix="letfuzz-")
     total = rejected = copied = refused = differ = 0
     for batch in range(a.seed, a.seed + a.batches):
         names = ["L%dx%d" % (batch, i) for i in range(a.modules)]
-        modules = [(n, Gen(random.Random("%d/%d" % (batch, i))).module(n)) for i, n in enumerate(names)]
+        modules = [(n, Gen(random.Random("%d/%d" % (batch, i)), a.depth).module(n)) for i, n in enumerate(names)]
         results = [compile_(os.path.abspath(elm), os.path.abspath(a.elm_home), project(work, tag, modules), names, 120) for elm, tag in ((a.ref, "old"), (a.elm, "new"))]
         (e1, o1), (e2, o2) = results
         for n in names:

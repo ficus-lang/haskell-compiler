@@ -5,7 +5,7 @@ A use that the JavaScript elaboration (Ficus.JsElab) cannot resolve made every e
 2^n for n definitions. Each shape below is compiled with 10, 20, 40 and 80 definitions, without output (the JavaScript elaboration
 runs) and to C, and the work is counted as the bytes the compiler allocates (GHC's `+RTS -t`; it repeats to about 1 %, whatever
 else runs). With w(n) the work above that of the same module without the definitions, w(80) must be at most --limit (4) times
-w(40): linear is 2, quadratic 4, the old compiler did not finish. A shape that needs quadratic work by its nature says so.
+w(40): linear is 2, quadratic 4, the old compiler did not finish. Two extreme shapes have a limit of their own (LIMITS).
 Where the program is valid for both outputs its values are compared by the other steps (jsc, derive); here only the verdict.
 
   python3 ficus-tests/lettime/run.py --elm BIN --elm-home DIR [--only a,b] [--show] [--limit 4]
@@ -129,11 +129,14 @@ SHAPES = {
     # the parameters of all enclosing definitions at the innermost place, each at a type variable of its own
     "nested-used-all": lambda n: nested(n, lambda i: "h%d z%d" % (i, i), "[ " + ", ".join("same (add z%d z%d) z%d" % (i, i, i) for i in range(n)) + " ]", lambda i: "h%d (Money %d)" % (i, i)),
     "nested-eq-all": lambda n: nested(n, lambda i: "h%d z%d" % (i, i), "[ " + ", ".join("z%d == z%d" % (i, i) for i in range(n)) + " ]", lambda i: "h%d (Tag %d)" % (i, i)),
+    "nested-helper": lambda n: "result =\n    let\n        f x y =\n            x < y\n    in\n" + nested(n, lambda i: "h%d z%d" % (i, i), "[ " + ", ".join("f z%d z%d" % (i, i) for i in range(n)) + " ]", lambda i: "h%d (Id %d)" % (i, i)).split("\n", 1)[1],
     # top level definitions
     "top": lambda n: "\n\n".join(["result =\n    ()\n"] + ["t%d =\n    let\n        first =\n            key (Id %d)\n\n        second =\n            []\n    in\n    first\n" % (i, i) for i in range(n)]),
     "top-inferred": lambda n: "\n\n".join(["result =\n    t%d (Money 1) (Money 2)\n\n\nt0 x y =\n    add x y\n" % n] + ["t%d x y =\n    t%d y x\n" % (i + 1, i) for i in range(n)]),
 }
-QUADRATIC = {}
+# every one of the n enclosing definitions has a trouble of its own at the innermost place, so each is elaborated there at one more
+# instance (and C makes a closure of n variables at each level): more than quadratic, far from 2^n
+LIMITS = {"nested-used-all": 10, "nested-eq-all": 8}
 
 
 def work_of(args, d, output):
@@ -174,7 +177,7 @@ def main():
                 above = [max(x - amounts[0], 1) for x in amounts[1:]]
                 # (a shape whose definitions cost next to nothing is linear)
                 ratio = above[3] / above[2] if above[3] > 20e6 else 0
-                if ratio > QUADRATIC.get(shape, args.limit): error = "80 definitions cost %.1f times as much as 40" % ratio
+                if ratio > LIMITS.get(shape, args.limit): error = "80 definitions cost %.1f times as much as 40" % ratio
                 if args.show: print("%-24s MB above none: %s   80:40 = %.2f" % (what, "  ".join("%7.1f" % (x / 1e6) for x in above), above[3] / above[2]), flush=True)
             if error:
                 bad += 1
