@@ -7,12 +7,10 @@ module Type.Solve
 
 
 import Control.Monad
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import qualified Data.Map.Strict as Map
 import qualified Data.Map.Utils as Map
 import qualified Data.NonEmptyList as NE
 import qualified Data.Vector as Vector
-import qualified Data.Vector.Mutable as MVector
 
 import qualified Crash
 
@@ -32,6 +30,7 @@ import qualified Elm.ModuleName as ModuleName
 import qualified Type.Members as Members
 import qualified Type.Occurs as Occurs
 import qualified Type.Requirements as Requirements
+import qualified Type.Store as Store
 import Type.Type as Type
 import qualified Type.Unify as Unify
 import qualified Type.UnionFind as UF
@@ -41,18 +40,18 @@ import qualified Type.UnionFind as UF
 -- RUN SOLVER
 
 
-run :: Constraint -> IO (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation))
+run :: Constraint -> Check (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation))
 run =
   runWith Members.emptyTable Map.empty
 
 
 -- Ficus (ATTACH A2): with the table of the members that the module can see (Type.Members)
 -- (A5a: and what each definition is, for the monomorphism restriction, Type.Requirements)
-runWith :: Members.Table -> Requirements.Kinds -> Constraint -> IO (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation))
+runWith :: Members.Table -> Requirements.Kinds -> Constraint -> Check (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation))
 runWith table kinds constraint =
-  do  pools <- MVector.replicate 8 []
+  do  pools <- Store.newPools 8
 
-      flag <- newIORef False
+      flag <- Store.newFlag
       (State env _ errors0 _ pending _ _ _) <-
         solve Map.empty outermostRank pools (emptyState { _table = table, _flag = Just flag, _kinds = kinds }) constraint
 
@@ -65,7 +64,7 @@ runWith table kinds constraint =
         [] ->
           do  annotations <- traverse Type.toAnnotation env
               -- Ficus (ATTACH A3): did an operator or a bundle meet a custom type? (the JavaScript output refuses such a program)
-              used <- readIORef flag
+              used <- Store.isRaised flag
               return $ Right $
                 if used then Map.insert Constraints.customOperators (Can.Forall Map.empty Can.TUnit) annotations else annotations
 
@@ -89,7 +88,7 @@ type Env =
 
 
 type Pools =
-  MVector.IOVector [Variable]
+  Store.Pools Descriptor
 
 
 data State =
@@ -99,13 +98,13 @@ data State =
     , _errors :: [Error.Error]
     , _table :: Members.Table             -- Ficus (ATTACH A2): the members the module can see
     , _pending :: [Members.Obligation]    -- the member obligations not yet discharged
-    , _flag :: Maybe (IORef Bool)         -- Ficus (ATTACH A3): set when a custom type took the place of a `number`, `comparable`, ... variable
+    , _flag :: Maybe Store.Flag          -- Ficus (ATTACH A3): set when a custom type took the place of a `number`, `comparable`, ... variable
     , _kinds :: Requirements.Kinds        -- Ficus (A5a): functions, values and annotated definitions by the region of their name
     , _mrValues :: Map.Map N.Name (N.Name, [N.Name])   -- Ficus (A5c): a `let` value whose requirements the monomorphism restriction held (by its name, and by the top level definitions that hold it): its name and the functions it uses
     }
 
 
-solve :: Env -> Int -> Pools -> State -> Constraint -> IO State
+solve :: Env -> Int -> Pools -> State -> Constraint -> Check State
 solve env rank pools state constraint =
   case constraint of
     CTrue ->
@@ -273,18 +272,18 @@ solve env rank pools state constraint =
       do
           -- work in the next pool to localize header
           let nextRank = rank + 1
-          let poolsLength = MVector.length pools
+          poolsLength <- Store.poolCount pools
           nextPools <-
             if nextRank < poolsLength
               then return pools
-              else MVector.grow pools poolsLength
+              else Store.growPools pools poolsLength
 
           -- introduce variables
           let vars = rigids ++ flexs
           forM_ vars $ \var ->
             UF.modify var $ \(Descriptor content _ mark copy) ->
               Descriptor content nextRank mark copy
-          MVector.write nextPools nextRank vars
+          Store.writePool nextPools nextRank vars
 
           -- run solver in next pool
           locals <- traverse (A.traverse (typeToVariable nextRank nextPools)) header
@@ -308,7 +307,7 @@ solve env rank pools state constraint =
                             (\(Can.Forall freeVars srcType) -> srcTypeToVariable nextRank nextPools freeVars srcType)
                             (introduce nextRank nextPools)
                             (Members.policyOf flag table)
-                            (maybe (return ()) (\ref -> writeIORef ref True) flag)
+                            (maybe (return ()) Store.raise flag)
                     let kind = Requirements.kindOfHeader kinds header
                     (Requirements.Outcome kept sch errs) <- Requirements.settle tools table env kind rank nextRank locals pending00
                     return (kept, sch, errs, nextMark m3)
@@ -326,7 +325,7 @@ solve env rank pools state constraint =
           -- pop pool
           let grayMark = nextMark finalMark
           hiddenCycle <- generalize youngMark visitMark grayMark nextRank nextPools
-          MVector.write nextPools nextRank []
+          Store.writePool nextPools nextRank []
 
           -- check that things went well: a rigid variable that was unified with
           -- a variable of an outer definition is no longer generic (elm/compiler#1639)
@@ -373,7 +372,7 @@ topLevel rank header =
 -- Check that a rigid variable still has rank == noRank, meaning that it can be
 -- generalized. If not, it was unified with something from an outer scope: report
 -- that as a type error (it used to be a compiler crash).
-rigidEscape :: Map.Map N.Name (A.Located Type) -> Variable -> IO [Error.Error]
+rigidEscape :: Map.Map N.Name (A.Located Type) -> Variable -> Check [Error.Error]
 rigidEscape header var =
   do  (Descriptor content rank _ _) <- UF.get var
       if rank == noRank
@@ -381,7 +380,7 @@ rigidEscape header var =
         else
           case Map.toList header of
             [] ->
-              $(Crash.crashIO 'rigidEscape) "rigid variable escaped from a let with no annotated names"
+              $(Crash.crash 'rigidEscape) "rigid variable escaped from a let with no annotated names"
 
             (name, A.At region _) : _ ->
               return [ Error.RigidEscape region name (rigidName content) ]
@@ -399,7 +398,7 @@ rigidName content =
 -- EXPECTATIONS TO VARIABLE
 
 
-expectedToVariable :: Int -> Pools -> Error.Expected Type -> IO Variable
+expectedToVariable :: Int -> Pools -> Error.Expected Type -> Check Variable
 expectedToVariable rank pools expectation =
   typeToVariable rank pools $
     case expectation of
@@ -413,7 +412,7 @@ expectedToVariable rank pools expectation =
         tipe
 
 
-patternExpectationToVariable :: Int -> Pools -> Error.PExpected Type -> IO Variable
+patternExpectationToVariable :: Int -> Pools -> Error.PExpected Type -> Check Variable
 patternExpectationToVariable rank pools expectation =
   typeToVariable rank pools $
     case expectation of
@@ -470,7 +469,7 @@ mrNote state err =
 
 -- Ficus (ATTACH A3): the type of a use of a name or operator; `/`, `//`, `modBy` and `remainderBy` are typed `a -> a -> a` with an
 -- obligation when a type in sight has the member behind them (Type.Members.relax)
-instantiateUse :: Int -> Pools -> State -> A.Region -> ModuleName.Canonical -> N.Name -> Map.Map T.Var () -> Can.Type -> IO (Variable, State)
+instantiateUse :: Int -> Pools -> State -> A.Region -> ModuleName.Canonical -> N.Name -> Map.Map T.Var () -> Can.Type -> Check (Variable, State)
 instantiateUse rank pools state region home name freeVars srcType =
   case Members.relax (_table state) home (N.toChars name) srcType of
     Nothing ->
@@ -490,7 +489,7 @@ instantiateUse rank pools state region home name freeVars srcType =
 
 
 -- Ficus (ATTACH A2): discharge the member obligations whose subject is known by now (Type.Members)
-discharge :: Env -> Int -> Pools -> State -> IO State
+discharge :: Env -> Int -> Pools -> State -> Check State
 discharge env rank pools state =
   case _pending state of
     [] ->
@@ -502,7 +501,7 @@ discharge env rank pools state =
                   (\(Can.Forall freeVars srcType) -> srcTypeToVariable rank pools freeVars srcType)
                   (introduce rank pools)
                   (Members.policyOf (_flag state) (_table state))
-                  (maybe (return ()) (\ref -> writeIORef ref True) (_flag state))
+                  (maybe (return ()) Store.raise (_flag state))
           (pending', errors) <- Members.discharge tools (_table state) env pending
           -- (A5a, D9) one type per member name per variable: at the generalization (Type.Requirements.settle, A5f B1)
           return (state { _pending = pending', _errors = errors ++ _errors state })
@@ -512,7 +511,7 @@ discharge env rank pools state =
 -- OCCURS CHECK
 
 
-occurs :: State -> (N.Name, A.Located Variable) -> IO State
+occurs :: State -> (N.Name, A.Located Variable) -> Check State
 occurs state (name, A.At region variable) =
   do  hasOccurred <- Occurs.occurs variable
       if hasOccurred
@@ -532,17 +531,17 @@ occurs state (name, A.At region variable) =
 {-| Every variable has rank less than or equal to the maxRank of the pool.
 This sorts variables into the young and old pools accordingly.
 -}
-generalize :: Mark -> Mark -> Mark -> Int -> Pools -> IO Bool
+generalize :: Mark -> Mark -> Mark -> Int -> Pools -> Check Bool
 generalize youngMark visitMark grayMark youngRank pools =
-  do  youngVars <- MVector.read pools youngRank
+  do  youngVars <- Store.readPool pools youngRank
       rankTable <- poolToRankTable youngMark youngRank youngVars
-      cycleRef <- newIORef False
+      cycleFlag <- Store.newFlag
 
       -- get the ranks right for each entry.
       -- start at low ranks so that we only have to pass
       -- over the information once.
       Vector.imapM_
-        (\rank table -> mapM_ (adjustRank youngMark visitMark grayMark cycleRef rank) table)
+        (\rank table -> mapM_ (adjustRank youngMark visitMark grayMark cycleFlag rank) table)
         rankTable
 
       -- For variables that have rank lowerer than youngRank, register them in
@@ -554,7 +553,7 @@ generalize youngMark visitMark grayMark youngRank pools =
                 then return ()
                 else
                   do  (Descriptor _ rank _ _) <- UF.get var
-                      MVector.modify pools (var:) rank
+                      Store.modifyPool pools rank (var:)
 
       -- For variables with rank youngRank
       --   If rank < youngRank: register in oldPool
@@ -566,35 +565,35 @@ generalize youngMark visitMark grayMark youngRank pools =
               else
                 do  (Descriptor content rank mark copy) <- UF.get var
                     if rank < youngRank
-                      then MVector.modify pools (var:) rank
+                      then Store.modifyPool pools rank (var:)
                       else UF.set var $ Descriptor content noRank mark copy
 
-      readIORef cycleRef
+      Store.isRaised cycleFlag
 
 
 -- | (A5a) the rank adjustment of `generalize` alone: afterwards every variable of the young pool has its true rank
 -- (Type.Requirements decides by it); the pools are not changed, and `generalize` runs it again with new marks
-adjustRanks :: Mark -> Mark -> Mark -> Int -> Pools -> IO ()
+adjustRanks :: Mark -> Mark -> Mark -> Int -> Pools -> Check ()
 adjustRanks youngMark visitMark grayMark youngRank pools =
-  do  youngVars <- MVector.read pools youngRank
+  do  youngVars <- Store.readPool pools youngRank
       rankTable <- poolToRankTable youngMark youngRank youngVars
-      cycleRef <- newIORef False
+      cycleFlag <- Store.newFlag
       Vector.imapM_
-        (\rank table -> mapM_ (adjustRank youngMark visitMark grayMark cycleRef rank) table)
+        (\rank table -> mapM_ (adjustRank youngMark visitMark grayMark cycleFlag rank) table)
         rankTable
 
 
-poolToRankTable :: Mark -> Int -> [Variable] -> IO (Vector.Vector [Variable])
+poolToRankTable :: Mark -> Int -> [Variable] -> Check (Vector.Vector [Variable])
 poolToRankTable youngMark youngRank youngInhabitants =
-  do  mutableTable <- MVector.replicate (youngRank + 1) []
+  do  table <- Store.newPools (youngRank + 1)
 
       -- Sort the youngPool variables into buckets by rank.
       forM_ youngInhabitants $ \var ->
         do  (Descriptor content rank _ copy) <- UF.get var
             UF.set var (Descriptor content rank youngMark copy)
-            MVector.modify mutableTable (var:) rank
+            Store.modifyPool table rank (var:)
 
-      Vector.unsafeFreeze mutableTable
+      Store.freezePools table
 
 
 
@@ -604,20 +603,20 @@ poolToRankTable youngMark youngRank youngInhabitants =
 -- Adjust variable ranks such that ranks never increase as you move deeper.
 -- This way the outermost rank is representative of the entire structure.
 --
-adjustRank :: Mark -> Mark -> Mark -> IORef Bool -> Int -> Variable -> IO Int
-adjustRank youngMark visitMark grayMark cycleRef groupRank var =
+adjustRank :: Mark -> Mark -> Mark -> Store.Flag -> Int -> Variable -> Check Int
+adjustRank youngMark visitMark grayMark cycleFlag groupRank var =
   do  (Descriptor content rank mark copy) <- UF.get var
       if mark == youngMark then
           do  -- Set the variable as marked first because it may be cyclic. It is gray while its
               -- content is visited: meeting a gray variable again is a cycle (Ficus D10: the occurs
               -- check only looked at the types of the definitions, not at all variables).
               UF.set var $ Descriptor content rank grayMark copy
-              maxRank <- adjustRankContent youngMark visitMark grayMark cycleRef groupRank content
+              maxRank <- adjustRankContent youngMark visitMark grayMark cycleFlag groupRank content
               UF.set var $ Descriptor content maxRank visitMark copy
               return maxRank
 
         else if mark == grayMark then
-          do  writeIORef cycleRef True
+          do  Store.raise cycleFlag
               return rank
 
         else if mark == visitMark then
@@ -630,10 +629,10 @@ adjustRank youngMark visitMark grayMark cycleRef groupRank var =
               return minRank
 
 
-adjustRankContent :: Mark -> Mark -> Mark -> IORef Bool -> Int -> Content -> IO Int
-adjustRankContent youngMark visitMark grayMark cycleRef groupRank content =
+adjustRankContent :: Mark -> Mark -> Mark -> Store.Flag -> Int -> Content -> Check Int
+adjustRankContent youngMark visitMark grayMark cycleFlag groupRank content =
   let
-    go = adjustRank youngMark visitMark grayMark cycleRef groupRank
+    go = adjustRank youngMark visitMark grayMark cycleFlag groupRank
   in
     case content of
       FlexVar _ ->
@@ -691,9 +690,9 @@ adjustRankContent youngMark visitMark grayMark cycleRef groupRank content =
 -- REGISTER VARIABLES
 
 
-introduce :: Int -> Pools -> [Variable] -> IO ()
+introduce :: Int -> Pools -> [Variable] -> Check ()
 introduce rank pools variables =
-  do  MVector.modify pools (variables++) rank
+  do  Store.modifyPool pools rank (variables++)
       forM_ variables $ \var ->
         UF.modify var $ \(Descriptor content oldRank mark copy) ->
           Descriptor content (if oldRank == noRank then rank else min oldRank rank) mark copy
@@ -703,7 +702,7 @@ introduce rank pools variables =
 -- TYPE TO VARIABLE
 
 
-typeToVariable :: Int -> Pools -> Type -> IO Variable
+typeToVariable :: Int -> Pools -> Type -> Check Variable
 typeToVariable rank pools tipe =
   typeToVar rank pools Map.empty tipe
 
@@ -715,7 +714,7 @@ typeToVariable rank pools tipe =
 -- are recommended in cases like this anyway, so there is at least a safety
 -- valve for now.
 --
-typeToVar :: Int -> Pools -> Map.Map T.Var Variable -> Type -> IO Variable
+typeToVar :: Int -> Pools -> Map.Map T.Var Variable -> Type -> Check Variable
 typeToVar rank pools aliasDict tipe =
   let go = typeToVar rank pools aliasDict in
   case tipe of
@@ -762,10 +761,10 @@ typeToVar rank pools aliasDict tipe =
           register rank pools (Structure (Triple1 aVar bVar cVar))
 
 
-register :: Int -> Pools -> Content -> IO Variable
+register :: Int -> Pools -> Content -> Check Variable
 register rank pools content =
   do  var <- UF.fresh (Descriptor content rank noMark Nothing)
-      MVector.modify pools (var:) rank
+      Store.modifyPool pools rank (var:)
       return var
 
 
@@ -785,7 +784,7 @@ unit1 =
 -- SOURCE TYPE TO VARIABLE
 
 
-srcTypeToVariable :: Int -> Pools -> Map.Map T.Var () -> Can.Type -> IO Variable
+srcTypeToVariable :: Int -> Pools -> Map.Map T.Var () -> Can.Type -> Check Variable
 srcTypeToVariable rank pools freeVars srcType =
   let
     nameToContent name@(T.Var _ con) =
@@ -800,11 +799,11 @@ srcTypeToVariable rank pools freeVars srcType =
       UF.fresh (Descriptor (nameToContent name) rank noMark Nothing)
   in
   do  flexVars <- Map.traverseWithKey makeVar freeVars
-      MVector.modify pools (Map.elems flexVars ++) rank
+      Store.modifyPool pools rank (Map.elems flexVars ++)
       srcTypeToVar rank pools flexVars srcType
 
 
-srcTypeToVar :: Int -> Pools -> Map.Map T.Var Variable -> Can.Type -> IO Variable
+srcTypeToVar :: Int -> Pools -> Map.Map T.Var Variable -> Can.Type -> Check Variable
 srcTypeToVar rank pools flexVars srcType =
   let go = srcTypeToVar rank pools flexVars in
   case srcType of
@@ -855,7 +854,7 @@ srcTypeToVar rank pools flexVars srcType =
           register rank pools (Alias home name argVars aliasVar)
 
 
-srcFieldTypeToVar :: Int -> Pools -> Map.Map T.Var Variable -> Can.FieldType -> IO Variable
+srcFieldTypeToVar :: Int -> Pools -> Map.Map T.Var Variable -> Can.FieldType -> Check Variable
 srcFieldTypeToVar rank pools flexVars (Can.FieldType _ srcTipe) =
   srcTypeToVar rank pools flexVars srcTipe
 
@@ -864,14 +863,14 @@ srcFieldTypeToVar rank pools flexVars (Can.FieldType _ srcTipe) =
 -- COPY
 
 
-makeCopy :: Int -> Pools -> Variable -> IO Variable
+makeCopy :: Int -> Pools -> Variable -> Check Variable
 makeCopy rank pools var =
   do  copy <- makeCopyHelp rank pools var
       restore var
       return copy
 
 
-makeCopyHelp :: Int -> Pools -> Variable -> IO Variable
+makeCopyHelp :: Int -> Pools -> Variable -> Check Variable
 makeCopyHelp maxRank pools variable =
   do  (Descriptor content rank _ maybeCopy) <- UF.get variable
 
@@ -886,7 +885,7 @@ makeCopyHelp maxRank pools variable =
           else
             do  let makeDescriptor c = Descriptor c maxRank noMark Nothing
                 copy <- UF.fresh $ makeDescriptor content
-                MVector.modify pools (copy:) maxRank
+                Store.modifyPool pools maxRank (copy:)
 
                 -- Link the original variable to the new variable. This lets us
                 -- avoid making multiple copies of the variable we are instantiating.
@@ -932,7 +931,7 @@ makeCopyHelp maxRank pools variable =
 -- RESTORE
 
 
-restore :: Variable -> IO ()
+restore :: Variable -> Check ()
 restore variable =
   do  (Descriptor content _ _ maybeCopy) <- UF.get variable
       case maybeCopy of
@@ -944,7 +943,7 @@ restore variable =
               restoreContent content
 
 
-restoreContent :: Content -> IO ()
+restoreContent :: Content -> Check ()
 restoreContent content =
   case content of
     FlexVar _ ->
@@ -999,7 +998,7 @@ restoreContent content =
 -- TRAVERSE FLAT TYPE
 
 
-traverseFlatType :: (Variable -> IO Variable) -> FlatType -> IO FlatType
+traverseFlatType :: (Variable -> Check Variable) -> FlatType -> Check FlatType
 traverseFlatType f flatType =
   case flatType of
     App1 home name args ->

@@ -26,7 +26,7 @@ type FreeVars =
 -- FROM SOURCE TYPE
 
 
-fromSrcType :: Map.Map T.Var Type -> Can.Type -> IO Type
+fromSrcType :: Map.Map T.Var Type -> Can.Type -> Check Type
 fromSrcType freeVars sourceType =
   case sourceType of
     Can.TLambda arg result ->
@@ -76,6 +76,6 @@ fromSrcType freeVars sourceType =
             Just ext -> return $ $(Map.require 'fromSrcType) ext freeVars T.varToChars
 
 
-fromSrcFieldType :: Map.Map T.Var Type -> Can.FieldType -> IO Type
+fromSrcFieldType :: Map.Map T.Var Type -> Can.FieldType -> Check Type
 fromSrcFieldType freeVars (Can.FieldType _ tipe) =
   fromSrcType freeVars tipe

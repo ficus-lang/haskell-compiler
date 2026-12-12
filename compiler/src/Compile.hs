@@ -42,9 +42,8 @@ import qualified Nitpick.Constraints as NitpickConstraints
 import qualified Type.Readout as Readout
 import qualified Type.Recorder as Recorder
 import qualified Type.Solve as Type
-
-import System.IO.Unsafe (unsafePerformIO)
-
+import qualified Type.Store as Store
+import Type.Type (Check)
 
 
 -- COMPILE
@@ -154,7 +153,7 @@ canonicalize mode pkg ifaces modul =
 -- constrained definition becomes its constrained scheme (Type.Members, AST.Constraints)
 typeCheck :: Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error (Map.Map N.Name Can.Annotation)
 typeCheck ifaces modul canonical =
-  case unsafePerformIO (checkShapes canonical (Type.runWith (Members.toTable ifaces canonical) (Requirements.kindsOf canonical) =<< Type.constrain Nothing canonical)) of
+  case Store.run (checkShapes canonical (Type.runWith (Members.toTable ifaces canonical) (Requirements.kindsOf canonical) =<< Type.constrain Nothing canonical)) of
     Right annotations ->
       Right (Map.union (Members.wrapAnnotations canonical annotations) (Members.embedded ifaces))
 
@@ -164,7 +163,7 @@ typeCheck ifaces modul canonical =
 
 typeCheckTyped :: Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error (Map.Map N.Name Can.Annotation, Readout.Typed)
 typeCheckTyped ifaces modul canonical =
-  case unsafePerformIO (typeCheckTypedIO ifaces canonical) of
+  case Store.run (typeCheckTypedM ifaces canonical) of
     Right result ->
       Right result
 
@@ -172,8 +171,8 @@ typeCheckTyped ifaces modul canonical =
       Left (E.BadTypes (Localizer.fromModule modul) errors)
 
 
-typeCheckTypedIO :: Map.Map Module.Name I.Interface -> Can.Module -> IO (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation, Readout.Typed))
-typeCheckTypedIO ifaces canonical =
+typeCheckTypedM :: Map.Map Module.Name I.Interface -> Can.Module -> Check (Either (NE.List Error.Error) (Map.Map N.Name Can.Annotation, Readout.Typed))
+typeCheckTypedM ifaces canonical =
   do  recorder <- Recorder.new
       constraint <- Type.constrain (Just recorder) canonical
       result <- checkShapes canonical (Type.runWith (Members.toTable ifaces canonical) (Requirements.kindsOf canonical) constraint)
@@ -217,7 +216,7 @@ markCustomOperators1 eqRefused (Can.Module home _ _ decls _ _ _ _) annotations o
     eqName = N.fromString (S.fromChars "eq")
 
 -- Ficus (ATTACH A3): a well known member with the wrong type is reported before anything else is checked
-checkShapes :: Can.Module -> IO (Either (NE.List Error.Error) a) -> IO (Either (NE.List Error.Error) a)
+checkShapes :: Can.Module -> Check (Either (NE.List Error.Error) a) -> Check (Either (NE.List Error.Error) a)
 checkShapes canonical check =
   case Members.shapeErrors canonical of
     e:es -> return (Left (NE.List e es))

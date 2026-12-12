@@ -24,6 +24,14 @@ license: BSD-3-Clause
 license-file: LICENSE
 
 
+-- T5-A4: the store of the type checker (compiler/src/Type/Store.hs): off = IORefs, on = a persistent store threaded as state
+-- (about the Ficus port; slower). Build it with `cabal build exe:ficus -fpersistent-types`, in a builddir of its own.
+flag persistent-types
+    description: the type checker runs on a persistent store instead of IORefs
+    default:     False
+    manual:      True
+
+
 -- DX0: the executable users type is `ficus` (the copies in bin/ stay elmfic<X>; nq/run.sh builds either name)
 executable ficus
     -- DEADLOCK-1: -ki256k, a 256 KB first stack chunk per thread. With GHC's 1 KB default, package module threads that
@@ -70,6 +78,9 @@ executable ficus
         vector,
         zip-archive,
         zlib
+
+    if flag(persistent-types)
+        cpp-options: -DFICUS_PERSISTENT_TYPES
 
     hs-source-dirs:
         compiler/src
@@ -434,7 +445,11 @@ executable ficus
         Type.Dump
         Type.Readout
         Type.Recorder
+        Type.Recorder.Key
         Type.Solve
+        Type.Store
+        Type.Store.Mutable
+        Type.Store.Persistent
         Type.Type
         Type.Unify
         Type.UnionFind
