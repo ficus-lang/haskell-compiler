@@ -23,6 +23,7 @@ module Json.Encode
 
 import Prelude hiding (null)
 import Control.Arrow ((***))
+import qualified Data.Char as Char
 import qualified Data.ByteString.Char8 as BSC
 import qualified Data.ByteString.Builder as B
 import qualified Data.Map as Map
@@ -118,6 +119,9 @@ escape chrs =
       | c == '\n' -> '\\' : 'n'  : escape cs
       | c == '\"' -> '\\' : '"'  : escape cs
       | c == '\\' -> '\\' : '\\' : escape cs
+      -- ERR-7 (elm/compiler#2259): JSON has no raw control characters; a source line with a tab made the report unreadable
+      | c == '\t' -> '\\' : 't' : escape cs
+      | c < ' ' -> '\\' : 'u' : '0' : '0' : Char.intToDigit (Char.ord c `div` 16) : Char.intToDigit (Char.ord c `mod` 16) : escape cs
       | otherwise -> c : escape cs
 
 

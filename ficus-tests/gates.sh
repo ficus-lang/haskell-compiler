@@ -132,6 +132,7 @@ step lib-rcsan; $R/ficus-tests/libsuite.sh rcsan $B $(fresh lib) $S/libw --compa
 step elmdiff;  python3 elmdiff/elmdiff.py --a ./bin/elm0193 --b $B --pkgs corpus/pkgs-sample --apps corpus/apps --out $S/elmdiff80 --elm-home $(fresh ed) --timeout 120 > $G/elmdiff.txt 2>&1; grep -E "VERDICT_DIFF|CRASH_OR_TIMEOUT_DIFF" $G/elmdiff.txt; tail -4 $G/elmdiff.txt     # expected: 1158 SAME + 15 apps; 2 known rejects (salix-aws-spec check and docs, KNOWN-REJECTS elm-markup)
 # G53: the summary (the totals the steps above only show as the tail of their files)
 step cache;    python3 $R/ficus-tests/cache/run.py --elm $B --elm-home $(fresh ca) > $G/cache.txt 2>&1; grep -E "^(FAIL|    |cache:|Traceback|[A-Za-z]+Error)" $G/cache.txt     # CACHE-1: the package cache shared with Elm (JavaScript of a virtual-dom program parses in either order; Ficus's own artifacts-ficus.dat; short cache files do not hang; primed names rejected as by Elm) (expected: 0 fail)
+step err7;     python3 $R/ficus-tests/err7/run.py --elm $B --elm-home $(fresh err7) > $G/err7.txt 2>&1; grep -E "^(FAIL|err7:|Traceback)" $G/err7.txt     # ERR-7: the messages for seven open elm/compiler issues (expected: 7 cases, 0 differ)
 step summary
 # GATES-speed: a step that did not run in this run (a subset) has no result file: skipped, not a failure
 # COMPAT-2: an app output that differs on purpose (jsid-expect.txt, checked by jsid_diff.py) counts with the SAME ones

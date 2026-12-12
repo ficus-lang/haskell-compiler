@@ -18,6 +18,7 @@ import qualified Json.Encode as E
 import Json.Encode ((==>))
 import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
+import qualified Reporting.Error.OddChar as OddChar
 import qualified Reporting.Error.Canonicalize as Canonicalize
 import qualified Reporting.Error.Docs as Docs
 import qualified Reporting.Error.Import as Import
@@ -67,7 +68,7 @@ toReports :: Code.Source -> Error -> NE.List Report.Report
 toReports source err =
   case err of
     BadSyntax syntaxError ->
-      NE.List (Syntax.toReport source syntaxError) []
+      NE.List (OddChar.explain source (Syntax.toReport source syntaxError)) []
 
     BadImports errs ->
       fmap (Import.toReport source) errs

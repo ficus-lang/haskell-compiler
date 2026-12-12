@@ -1,0 +1,35 @@
+-- INVISIBLE CHARACTER -------------------------------------------- src/Main.elm
+
+I got stuck at a character that your editor may not show:
+
+3| out =
+      ^
+It is U+000C (a form feed). Replace it with an ordinary space, or delete it.
+
+Note: Characters like this often come along when code is copied from a web page
+or a document.
+
+-- INVISIBLE CHARACTER -------------------------------------------- src/Main.elm
+
+I got stuck at a character that your editor may not show:
+
+3| out =  1
+        ^
+It is U+00A0 (a no-break space). Replace it with an ordinary space, or delete
+it.
+
+Note: Characters like this often come along when code is copied from a web page
+or a document.
+
+-- INVISIBLE CHARACTER -------------------------------------------- src/Main.elm
+
+I got stuck at a character that your editor may not show:
+
+4|     [ 1​ ]
+          ^
+It is U+200B (a zero width space). Replace it with an ordinary space, or delete
+it.
+
+Note: Characters like this often come along when code is copied from a web page
+or a document.
+

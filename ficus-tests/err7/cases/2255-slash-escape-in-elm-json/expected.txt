@@ -1,0 +1,16 @@
+-- PROBLEM WITH DEPENDENCY NAME --------------------------------------- elm.json
+
+I got stuck while reading your elm.json file. There is something wrong with this
+dependency name:
+
+1| {"type":"application","source-directories":["src"],"elm-version":"0.19.3","dependencies":{"direct":{"elm\/core":"1.0.5","elm/json":"1.1.3"},"indirect":{}},"test-dependencies":{"direct":{},"indirect":{}}}
+                                                                                                           ^
+You wrote \/ there. JSON allows that escape, but I read package names as they
+are written, so write a plain / instead.
+
+Package names always include the name of the author, so I am expecting to see
+dependencies like "mdgriffith/elm-ui" and "Microsoft/elm-json-tree-view".
+
+I generally recommend finding the package you want on the package website, and
+installing it with the elm install command!
+

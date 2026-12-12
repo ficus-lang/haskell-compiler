@@ -343,6 +343,8 @@ executable ficus
         Ficus.BuildGit
         Ficus.BuildInfo
         Ficus.Dist
+        Ficus.FsProblem
+        Ficus.JsonMode
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
         Ficus.Mono.CaseSwitch
@@ -415,6 +417,7 @@ executable ficus
         Reporting.Error.Json
         Reporting.Error.Main
         Reporting.Error.Pattern
+        Reporting.Error.OddChar
         Reporting.Error.Syntax
         Reporting.Error.Type
         Reporting.Error.Iter

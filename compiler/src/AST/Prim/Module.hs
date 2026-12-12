@@ -142,9 +142,13 @@ instance Fork.Context Name where
 
 isKernel :: Name -> Bool
 isKernel (Name (S.String ba)) =
-    isTrue# (compareByteArrays# ba 0# prefix 0# (sizeofByteArray# prefix) ==# 0#)
+    -- the length first: a name shorter than the prefix may end its heap block, and reading past it can segfault
+    isTrue# (len <=# sizeofByteArray# ba)
+    &&
+    isTrue# (compareByteArrays# ba 0# prefix 0# len ==# 0#)
   where
     !(S.String prefix) = kernel_prefix
+    !len = sizeofByteArray# prefix
 
 
 {-# NOINLINE kernel_prefix #-}

@@ -1,0 +1,20 @@
+exit 1
+-- PERMISSION DENIED -----------------------------------------------------------
+
+I do not have permission to use this file or folder:
+
+    ro/sub
+
+Check its permissions and those of the folders around it. If it is where the
+output goes, you can also choose another place with --output.
+
+exit 1
+-- PERMISSION DENIED -----------------------------------------------------------
+
+I do not have permission to use this file or folder:
+
+    <tmp>/elm-stuff/0.19.3-ficus/d.dat
+
+Check its permissions and those of the folders around it. If it is where the
+output goes, you can also choose another place with --output.
+

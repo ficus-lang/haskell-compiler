@@ -1,0 +1,17 @@
+-- BAD PORT ------------------------------------------------------- src/Main.elm
+
+The `incoming` port receives messages from JavaScript, but it says `Cmd`.
+
+3| port incoming : (String -> msg) -> Cmd msg
+        ^^^^^^^^
+A type like (a -> msg) means that JavaScript sends values in. Such a port is a
+subscription, so it needs `Sub` where you have `Cmd`. For example:
+
+    port incoming : (Int -> msg) -> Sub msg
+
+If you want to send a value out to JavaScript instead, the port takes that value
+and no function, like (Int -> Cmd msg).
+
+Hint: Read <https://elm-lang.org/0.19.3/ports> for more advice. For example, do
+not end up with one port per JS function!
+

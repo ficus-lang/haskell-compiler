@@ -1,0 +1,9 @@
+exit 1
+-- NO CURRENT DIRECTORY --------------------------------------------------------
+
+The directory that you are in does not exist anymore. It was deleted or renamed
+after your terminal went into it.
+
+Move to a directory that exists (for example with `cd ..`, then back into your
+project) and try again.
+
