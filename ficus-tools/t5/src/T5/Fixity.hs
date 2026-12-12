@@ -18,7 +18,7 @@ import T5.Project
 data OpTree
   = Leaf (LHsExpr GhcPs)
   | Node OpTree (LHsExpr GhcPs) OpTree
-  | Neg OpTree
+  | NegTree OpTree
 
 
 data Tok = TExp (LHsExpr GhcPs) | TOp (LHsExpr GhcPs) (Int, FixityDirection) | TNeg
@@ -44,7 +44,7 @@ opTree p hie top = case flatten top [] of
 
     -- the resolution algorithm of the Haskell report, section 10.6
     parseNeg op1 = \case
-      TNeg : rest -> let (r, rest') = parseNeg (6, InfixL) rest in parse1 op1 (Neg r) rest'
+      TNeg : rest -> let (r, rest') = parseNeg (6, InfixL) rest in parse1 op1 (NegTree r) rest'
       TExp e : rest -> parse1 op1 (Leaf e) rest
       _ -> (Leaf top, [])
     parse1 _ e1 [] = (e1, [])

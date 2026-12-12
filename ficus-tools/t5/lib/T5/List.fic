@@ -1,0 +1,26 @@
+module T5.List exposing (insertBy)
+
+-- Haskell list functions that elm/core does not have, written by hand. Translated modules reach them through
+-- t5-names.tsv.
+
+
+{-| `Data.List.insertBy`: before the first element that is greater, after the ones that are equal.
+-}
+insertBy : (a -> a -> Order) -> a -> List a -> List a
+insertBy order x list =
+    insertHelp order x list []
+
+
+insertHelp : (a -> a -> Order) -> a -> List a -> List a -> List a
+insertHelp order x list before =
+    case list of
+        y :: ys ->
+            case order x y of
+                GT ->
+                    insertHelp order x ys (y :: before)
+
+                _ ->
+                    List.foldl (::) (x :: list) before
+
+        [] ->
+            List.foldl (::) [ x ] before

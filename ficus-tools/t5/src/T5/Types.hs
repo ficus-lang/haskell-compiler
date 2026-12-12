@@ -93,7 +93,7 @@ exprType p hie = go
 
     tree = \case
       Leaf x -> go x
-      Neg x -> tree x
+      NegTree x -> tree x
       Node a o b -> case opName o of
         -- the result of `f $ x` is also the result of `f`, when the operator has no type of its own
         Just s | s `elem` ["$", "$!"] -> (go o >>= resultAfter p 2) `orElse` (tree a >>= resultAfter p 1)

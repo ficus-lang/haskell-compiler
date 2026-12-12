@@ -1,18 +1,25 @@
+{-# LANGUAGE LambdaCase #-}
 module Main (main) where
 
 import Control.Monad
-import Data.List (intercalate, isPrefixOf, sortOn)
-import Data.Maybe (mapMaybe)
+import Data.List (intercalate, isPrefixOf, partition, sortOn)
+import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Map.Strict as Map
-import System.Directory (createDirectoryIfMissing)
+import qualified Data.Set as Set
+import System.CPUTime (getCPUTime)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.Environment
 import System.Exit
-import System.FilePath ((</>))
+import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
 import System.Process (readProcess)
 
+import T5.Fic (Issue(..), Kind(..))
 import T5.Front
+import T5.Module
+import T5.Names
 import T5.Project
 import T5.Survey
+import T5.Translate (Cx(..))
 import T5.Types
 
 
@@ -23,6 +30,9 @@ sourceDirs = ["compiler/src", "builder/src", "src/utils", "terminal/impl", "term
 usage :: String
 usage = unlines
   [ "t5 survey  --hie DIR --out DIR                 section 1 counts, call graph SCCs, do node types, names used"
+  , "t5 translate --hie DIR --out DIR [--names FILE] [--subset] [--lib DIR] MODULE..."
+  , "                                              write the Ficus modules and t5-report.txt; exit code 2 when UNMAPPED"
+  , "t5 preview --hie DIR --out DIR [--names FILE]  run the rules over every module and count what is not mapped"
   , "run from the root of the compiler; build the HIE files first (see ficus-tools/t5/README.md)"
   ]
 
@@ -33,7 +43,99 @@ main = do
   let opt k = lookup k (zip args (drop 1 args))
   case (args, opt "--hie", opt "--out") of
     ("survey" : _, Just hiedir, Just out) -> withProject hiedir (runSurvey out)
+    ("translate" : rest, Just hiedir, Just out) -> do
+      table <- loadTable (fromMaybe defaultTable (opt "--names"))
+      available <- maybe (pure Set.empty) libModules (opt "--lib")
+      withProject hiedir (runTranslate table out ("--subset" `elem` rest) available (positional rest))
+    ("preview" : _, Just hiedir, Just out) -> do
+      table <- loadTable (fromMaybe defaultTable (opt "--names"))
+      withProject hiedir (runPreview table out)
     _ -> putStr usage >> exitFailure
+
+
+defaultTable :: FilePath
+defaultTable = "ficus-tools/t5/t5-names.tsv"
+
+
+positional :: [String] -> [String]
+positional = \case
+  "--subset" : r -> positional r
+  ('-' : '-' : _) : _ : r -> positional r
+  x : r -> x : positional r
+  [] -> []
+
+
+-- | The hand written Ficus modules that a subset may import.
+libModules :: FilePath -> IO (Set.Set String)
+libModules dir = Set.fromList <$> go dir
+  where
+    go d = do
+      ns <- listDirectory d
+      fmap concat $ forM ns $ \n -> do
+        isDir <- doesDirectoryExist (d </> n)
+        if isDir then go (d </> n) else pure [ map slash (dropExtension (makeRelative dir (d </> n))) | takeExtension n == ".fic" ]
+    slash c = if c == '/' then '.' else c
+
+
+-- | Modules written by hand in Ficus (decision 5): the preview does not count them.
+isKernel :: String -> Bool
+isKernel m = m `elem`
+  [ "AST.Prim.Name", "Data.Utf8", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
+  , "File", "ThreadSafe.Fork", "Array" ] || "Bytes." `isPrefixOf` m
+
+
+context :: Table -> Project -> [HMod] -> HMod -> Cx
+context table proj mods m = Cx proj m table (Map.fromList [ (hmName x, moduleFor x) | x <- mods ])
+
+
+showIssue :: HMod -> Issue -> String
+showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m ++ ":" ++ show l ++ ":" ++ show c
+  where
+    (l, c, _, _) = isPos i
+    kind = case isKind i of { Unmapped -> "UNMAPPED"; Pending -> "PENDING"; Note -> "NOTE" }
+
+
+runTranslate :: Table -> FilePath -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
+runTranslate table out sub lib wanted proj mods = do
+  let chosen = [ m | w <- wanted, m <- mods, hmName m == w ]
+      unknown = [ w | w <- wanted, w `notElem` map hmName mods ]
+      available = Set.union lib (Set.fromList (map moduleFor chosen))
+  unless (null unknown) $ putStrLn ("no such module: " ++ unwords unknown) >> exitFailure
+  report <- forM chosen $ \m -> do
+    t0 <- getCPUTime
+    let o = translateModule (context table proj mods m) (Request sub available)
+        file = out </> map (\c -> if c == '.' then '/' else c) (ouName o) ++ ".fic"
+        n k = length [ () | i <- ouIssues o, isKind i == k ]
+    createDirectoryIfMissing True (takeDirectory file)
+    writeFile file (ouText o)
+    t1 <- getCPUTime
+    let summary = hmName m ++ ": " ++ show (ouDecls o) ++ " declarations, " ++ show (n Unmapped) ++ " UNMAPPED, " ++ show (n Pending) ++ " PENDING, "
+          ++ show (n Note) ++ " notes" ++ (if sub then ", left out " ++ show (length (ouDropped o)) else "") ++ " -> " ++ file
+    putStrLn (summary ++ " (" ++ show ((t1 - t0) `div` 1000000) ++ " us)")
+    pure (n Unmapped + n Pending, [summary] ++ map (("  " ++) . showIssue m) (ouIssues o) ++ [ "  LEFT OUT " ++ a ++ ": " ++ b | (a, b) <- ouDropped o ])
+  writeFile (out </> "t5-report.txt") (unlines (concatMap snd report))
+  when (any ((> 0) . fst) report) (exitWith (ExitFailure 2))
+
+
+runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
+runPreview table out proj mods = do
+  createDirectoryIfMissing True out
+  let results = [ (m, translateModule (context table proj mods m) (Request False Set.empty)) | m <- mods ]
+      (kernel, rest) = partition (isKernel . hmName . fst) results
+      issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
+      tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ ((isRule i, general (isWhat i)), 1 :: Int) | (i, _) <- xs ]))
+      clean = [ m | (m, o) <- rest, all ((== Note) . isKind) (ouIssues o) ]
+  writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
+  writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
+    [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))
+  putStrLn (show (length rest) ++ " modules (" ++ show (length kernel) ++ " kernel modules left aside), " ++ show (sum (map (ouDecls . snd) rest)) ++ " declarations; "
+    ++ show (length clean) ++ " modules without UNMAPPED or PENDING")
+  forM_ [Unmapped, Pending] $ \k -> do
+    putStrLn (show k ++ ": " ++ show (length (issues k rest)))
+    forM_ (take 25 (tally (issues k rest))) $ \((r, w), n) -> putStrLn ("  " ++ pad 7 (show n) ++ pad 5 r ++ w)
+  where
+    -- `showTy` arguments make every place different; the head is enough for a tally
+    general = unwords . takeWhile (`notElem` ["without", "over"]) . words
 
 
 withProject :: FilePath -> (Project -> [HMod] -> IO ()) -> IO ()

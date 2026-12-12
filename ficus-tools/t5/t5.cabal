@@ -8,7 +8,7 @@ build-type:         Simple
 common shared
     default-language: GHC2021
     ghc-options:      -O1 -Wall -Wno-name-shadowing -Wno-unused-do-bind
-    build-depends:    base, array, bytestring, containers, directory, filepath, ghc, process
+    build-depends:    base, array, bytestring, containers, directory, filepath, ghc, mtl, process
 
 library
     import:           shared
@@ -19,12 +19,12 @@ library
                       T5.Fixity
                       T5.Types
                       T5.Survey
-                      -- T5.Fic
-                      -- T5.Print
-                      -- T5.Names
-                      -- T5.Exhaust
-                      -- T5.Translate
-                      -- T5.Module
+                      T5.Fic
+                      T5.Print
+                      T5.Names
+                      T5.Exhaust
+                      T5.Translate
+                      T5.Module
 
 executable t5
     import:           shared

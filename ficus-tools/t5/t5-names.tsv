@@ -1,0 +1,81 @@
+# T5 name table: Haskell name -> Ficus name. Data, reviewed by hand; a library name without a row is UNMAPPED.
+# kind	module (where GHC defines it)	name	condition	ficus	shape
+#
+# condition: `-`, or a comma separated list of `argN:T` / `res:T`: the type constructor at that place of the
+#   instantiated type. `List` never means a list of Char: that is `String`, which is not a list in Ficus.
+# shape: `-`, or `flip1`: the first argument is a function whose two arguments are exchanged.
+# kind `value`, `con`, `type`; project names without a row keep their name (R1).
+#
+# --- project names that clash with Elm's own (the user's port has the same names)
+type	Data.NonEmptyList	List	-	NEList	-
+con	Data.NonEmptyList	List	-	CList	-
+#
+# --- types
+type	GHC.Types	Int	-	Basics.Int	-
+type	GHC.Types	Bool	-	Basics.Bool	-
+type	GHC.Types	Char	-	Char.Char	-
+type	GHC.Types	Double	-	Basics.Float	-
+type	GHC.Types	Ordering	-	Basics.Order	-
+type	GHC.Types	List	-	List.List	-
+type	GHC.Internal.Base	String	-	String.String	-
+type	GHC.Internal.IO	FilePath	-	String.String	-
+type	GHC.Internal.Maybe	Maybe	-	Maybe.Maybe	-
+type	GHC.Internal.Data.Either	Either	-	Result.Result	-
+#
+# --- constructors
+con	GHC.Types	True	-	Basics.True	-
+con	GHC.Types	False	-	Basics.False	-
+con	GHC.Types	LT	-	Basics.LT	-
+con	GHC.Types	EQ	-	Basics.EQ	-
+con	GHC.Types	GT	-	Basics.GT	-
+con	GHC.Internal.Maybe	Just	-	Maybe.Just	-
+con	GHC.Internal.Maybe	Nothing	-	Maybe.Nothing	-
+con	GHC.Internal.Data.Either	Left	-	Result.Err	-
+con	GHC.Internal.Data.Either	Right	-	Result.Ok	-
+#
+# --- Basics
+value	GHC.Internal.Base	otherwise	-	Basics.True	-
+value	GHC.Internal.Base	id	-	Basics.identity	-
+value	GHC.Internal.Base	const	-	Basics.always	-
+value	GHC.Classes	not	-	Basics.not	-
+value	GHC.Classes	compare	-	Basics.compare	-
+value	GHC.Classes	max	-	Basics.max	-
+value	GHC.Classes	min	-	Basics.min	-
+value	GHC.Internal.Num	negate	-	Basics.negate	-
+value	GHC.Internal.Num	abs	-	Basics.abs	-
+value	GHC.Internal.Data.Tuple	fst	-	Tuple.first	-
+value	GHC.Internal.Data.Tuple	snd	-	Tuple.second	-
+#
+# --- List
+value	GHC.Internal.Base	map	arg2:List,res:List	List.map	-
+value	GHC.Internal.List	filter	arg2:List	List.filter	-
+value	GHC.Internal.List	reverse	arg1:List	List.reverse	-
+value	GHC.Internal.List	take	arg2:List	List.take	-
+value	GHC.Internal.List	drop	arg2:List	List.drop	-
+value	GHC.Internal.List	replicate	res:List	List.repeat	-
+value	GHC.Internal.List	zipWith	arg2:List,arg3:List,res:List	List.map2	-
+value	GHC.Internal.List	zipWith3	arg2:List,arg3:List,arg4:List,res:List	List.map3	-
+value	GHC.Internal.List	unzip	arg1:List	List.unzip	-
+value	GHC.Internal.Data.Maybe	mapMaybe	arg2:List,res:List	List.filterMap	-
+value	GHC.Internal.Data.Foldable	foldr	arg3:List	List.foldr	-
+value	GHC.Internal.Data.Foldable	foldl	arg3:List	List.foldl	flip1
+value	GHC.Internal.Data.Foldable	foldl'	arg3:List	List.foldl	flip1
+value	GHC.Internal.Data.Foldable	length	arg1:List	List.length	-
+value	GHC.Internal.Data.Foldable	null	arg1:List	List.isEmpty	-
+value	GHC.Internal.Data.Foldable	null	arg1:String	String.isEmpty	-
+value	GHC.Internal.Data.Foldable	elem	arg2:List	List.member	-
+value	GHC.Internal.Data.Foldable	any	arg2:List	List.any	-
+value	GHC.Internal.Data.Foldable	all	arg2:List	List.all	-
+value	GHC.Internal.Data.Foldable	concatMap	arg2:List,res:List	List.concatMap	-
+value	GHC.Internal.Data.Foldable	concat	arg1:List,res:List	List.concat	-
+value	GHC.Internal.Data.Foldable	sum	arg1:List	List.sum	-
+value	GHC.Internal.Data.OldList	partition	arg2:List	List.partition	-
+value	GHC.Internal.Data.OldList	intersperse	arg2:List	List.intersperse	-
+value	GHC.Internal.Data.OldList	intercalate	arg1:String	String.join	-
+value	GHC.Internal.Data.OldList	sort	arg1:List	List.sort	-
+value	GHC.Internal.Data.OldList	sortBy	arg2:List	List.sortWith	-
+value	GHC.Internal.Data.OldList	sortOn	arg2:List	List.sortBy	-
+value	GHC.Internal.Data.OldList	insertBy	arg3:List	T5.List.insertBy	-
+value	GHC.Internal.Data.OldList	isPrefixOf	arg1:String	String.startsWith	-
+value	GHC.Internal.Data.OldList	isSuffixOf	arg1:String	String.endsWith	-
+value	GHC.Internal.Data.OldList	isInfixOf	arg1:String	String.contains	-
