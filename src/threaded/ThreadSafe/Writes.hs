@@ -1,3 +1,4 @@
+{-# LANGUAGE BangPatterns #-}
 -- T5-A5: the background writes of File.Writer. The default build: a thread per write; `withWrites` waits for all of them.
 --
 -- Ficus: GHC lets one process open a file for writing only once at a time ("resource busy (file is locked)"), and

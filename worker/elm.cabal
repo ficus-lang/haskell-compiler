@@ -20,6 +20,7 @@ executable worker
         ../compiler/src
         ../builder/src
         ../src/utils
+        ../src/threaded
         ../terminal/src
 
     main-is:

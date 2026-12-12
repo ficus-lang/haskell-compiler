@@ -187,3 +187,75 @@ The seven copies of `breakOn` could become one helper over `String.indexes`. A `
 2. **R25:** plain functions in the type's module, not attached members.
 3. **`*>` in a monad variable** (`Data/Map/Utils.hs:248`, 258; 4 hits): it may stop or collect, so it is UNMAPPED. Proposed: the instance's `*>` as one more member argument.
 4. The kernels' function names (`Kernel.Doc.hang` ...) are a proposal; they are in `t5-names.tsv` only.
+
+# T5-A5: a build path without threads (12 December)
+
+Branch `feat/t5-a5` from `feat/t5-a2` f3ac32bb. Cabal flag `sequential` (off):
+
+    cabal build exe:ficus -fsequential --builddir=dist-newstyle/sequential
+
+No CPP: the flag chooses `src/sequential` in place of `src/threaded`, which hold the same four modules with the same API. What
+they share (`Context`, `ContextException`) is `src/utils/ThreadSafe/Context.hs`.
+
+| Module | threaded (default) | sequential |
+|---|---|---|
+| `ThreadSafe.Fork` | a thread and an MVar | a deferred action, run at its first `await`; result or exception kept; `await` of a running one is a crash |
+| `ThreadSafe.Cell` (`new`, `newEmpty`, `read`, `take`, `put`) | MVar | IORef; `read`/`take` of an empty cell and `put` into a full one crash |
+| `ThreadSafe.Progress` (`Reporting`'s two tracked phases) | Chan, `forkIO`, `timeout` | each message printed when sent |
+| `ThreadSafe.Writes` (`File.Writer`) | a thread per write, one lock per path | each write at once; the first failure raised at the end of `withWriter`; no locks |
+
+For the port, the translator takes `src/sequential`. The awaits nest as deep as the longest import chain (GHC's stack grows;
+Ficus must have the stack for it). Package downloads and builds run one after the other.
+
+## Every fork and where it is awaited
+
+| Fork | Awaited |
+|---|---|
+| `Build.fromExposed` roots (`crawlModule`) | same function, `mapM_` and then all of `statuses` |
+| `Build.crawlDeps` (also from `crawlRoot`, the REPL) | same function, `mapM_` |
+| `Build.crawlRoot` `LInside` | at once |
+| `Build.fromExposed`/`fromPaths`/`fromRepl` `checkModule` | same function, `traverse` over all |
+| `Build.fromPaths` `crawlRoot`, `checkRoot` | same function |
+| `Build.findRoots` `getRootInfo` | same function |
+| `Build.loadInterfaces` `loadInterface` | same function |
+| `Details.loadInterfaces` | `Build.checkMidpoint`/`checkMidpointAndRoots`, every branch |
+| `Details.loadObjects` | `Generate.finalizeObjects` |
+| `Details.verifyDependencies` `verifyDep` | same function (outside the registry lock, as before: the threaded build releases it at once too) |
+| `Details.build` `crawlModule`, `compile`; `crawlImports` | same function |
+| `Generate.loadObject` | `rootMains`, `finalizeObjects` |
+| `Generate.loadTypesHelp` | `loadTypes` |
+| `Solver.initEnv` `Http.getManager` | inside the registry lock, before any branch |
+| `Details.initEnv` `Solver.initEnv` | **was not** awaited when `elm.json` was bad. Now no fork: the outline is read, then the registry |
+| `Generate.debug` | the objects were not awaited when `loadTypes` failed. Now `finalizeObjects` comes first |
+
+A consequence of the second to last: a bad `elm.json` no longer starts a registry update (before, it raced the exit).
+
+## Globals made with `unsafePerformIO` (not changed)
+
+16 `IORef`/`MVar` values. "Cell" = a kernel cell of Ficus; "argument" = passed down instead.
+
+| Value | Set / read | Proposal |
+|---|---|---|
+| `Flags.typedOutputRef` | once by the command / `Build`, `Details` | argument: a field of their `Env` |
+| `Flags.extraSrcDirRef`, `overlayOnlyPkgsRef`, `corePackagesRef` | once / `Build`, `Details` (IO) | argument: the same record |
+| `Flags.stuffSuffixRef` | once / `Root.getStuff` | argument of `getStuff` |
+| `Flags.keepModulesRef` (and the value `ficusChecks` read from it once) | once / pure code in `Canonicalize.Expression`, `.Pattern`, `Parse.String` | cell, written once before the first read: an argument would cross the parser and canonicaliser |
+| `Ficus.JsonMode.flag` | once / `Reporting`, `File.readBytes` | cell, written once |
+| `Ficus.Mono.Facts.registry`, `Modules.registry` | each typed module appends / `Make` takes all | cell (append), or argument: results of the build |
+| `Details.surrogatesRef` | package threads / `badBuild` | argument: part of the module's failed result |
+| `Ficus.ParserCompat.added` | `Details` / `Build` | argument: part of `Details`, or cell |
+| `Parse.ElmStrict.strictThreads`, `Parse.RangeSugar.ficusThreads` (keyed by `ThreadId`) | around one parse / parsers | argument: a field of the parser state; no thread ids then. Safe in the sequential build: no await inside a parse |
+| `Root.elmHomeWarned` | `Root` (one warning) | not needed if the warning is given once at start; else cell |
+| `WebHtml.rerun` | `Make` | not needed: a return value of `Make` |
+| `ThreadSafe.Writes.pathLocks` (was `File.pathLocks`) | threaded writes | not needed: not in the sequential build |
+
+Besides these: about 40 `unsafePerformIO (lookupEnv "FICUS_...")` switches, and two uses that are not globals
+(`Type.Store.Mutable.run`, which the persistent store replaces; `Json.String.fromComment`).
+
+## Out of scope: the dev server
+
+`terminal/src/Develop*` (`ficus reactor`) needs `snap-server`, which serves each request on its own thread, and
+`Develop.Socket` forks a reader thread beside a 5 s ping loop (`threadDelay`) per websocket. A Ficus version needs an HTTP
+server and a websocket kernel on an event loop, or `reactor` stays out of the self-hosted compiler. `worker/` (not built
+by any step) got `../src/threaded` as a source directory.
+
