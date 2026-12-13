@@ -46,3 +46,5 @@ of values or locals, over-application. So nothing lifted can crash, loop or prin
 - 27 programs: -0.25%, -0.90%, -0.36%.
 - Two apparent losses (pilot interfaces +6%, `dict` +6.5%) are GCC no longer inlining the `static inline` `fic_alloc`/`fic_free_obj`
   at some sites of the changed file; with `--param inline-unit-growth=400` both builds are equal there (and 6-13% faster).
+
+**Floats (rev 775, INTEG-12).** A constant that holds a Float at any depth is neither lifted nor shared (`Ficus.Mono.LiftFloat`; also not the rule F values that hold one): two equal literals would be one object, and `==` takes the identity shortcut, so `[ nan ] == [ nan ]` was True (Elm: False). The MIR has classes, not types: a value "holds a Float" when a node of it has class f64 (or a struct with one), or it refers to a clone that does. `let xs = [ nan ] in xs == xs` stays True. Case `L10Float`. Pilot parser, user instructions of the same run: 1.6386 Gi before, 1.6470 Gi after (+0.5%).

@@ -1,18 +1,19 @@
 -- mono: stage (iii) slice 3b, modules=21
 -- module author/project:NumLet (project)
-clone c0   def: author/project:NumLet.tupleMixed   key: ()   kind: function   init: 0   needs: 
-clone c1   def: author/project:NumLet.scalar   key: ()   kind: function   init: 1   needs: 
-clone c2   def: author/project:NumLet.record   key: ()   kind: function   init: 2   needs: 
-clone c3   def: author/project:NumLet.nested   key: ()   kind: function   init: 3   needs: 
-clone c4   def: author/project:NumLet.direct   key: ()   kind: function   init: 4   needs: 
-clone c5   def: author/project:NumLet.tuple   key: ()   kind: function   init: 5   needs: 
-clone c6   def: author/project:NumLet.plain   key: ()   kind: function   init: 6   needs: 
-clone c7   def: author/project:NumLet.multi   key: ()   kind: function   init: 7   needs: 
-clone c8   def: author/project:NumLet.orig   key: ()   kind: function   init: 8   needs: 
-clone c9   def: author/project:NumLet.ctor   key: ()   kind: function   init: 9   needs: 
-clone c10   def: author/project:NumLet.main   key: ()   kind: value   init: 10   needs: 
--- program: 27 clones, reachable from main, dependencies first
-clone c12   def: author/project:NumLet.lambda@20:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c2
+clone c0   def: author/project:NumLet.eraseDefault   key: ()   kind: function   init: 0   needs: 
+clone c1   def: author/project:NumLet.tupleMixed   key: ()   kind: function   init: 1   needs: 
+clone c2   def: author/project:NumLet.scalar   key: ()   kind: function   init: 2   needs: 
+clone c3   def: author/project:NumLet.record   key: ()   kind: function   init: 3   needs: 
+clone c4   def: author/project:NumLet.nested   key: ()   kind: function   init: 4   needs: 
+clone c5   def: author/project:NumLet.direct   key: ()   kind: function   init: 5   needs: 
+clone c6   def: author/project:NumLet.tuple   key: ()   kind: function   init: 6   needs: 
+clone c7   def: author/project:NumLet.plain   key: ()   kind: function   init: 7   needs: 
+clone c8   def: author/project:NumLet.multi   key: ()   kind: function   init: 8   needs: 
+clone c9   def: author/project:NumLet.orig   key: ()   kind: function   init: 9   needs: 
+clone c10   def: author/project:NumLet.ctor   key: ()   kind: function   init: 10   needs: 
+clone c11   def: author/project:NumLet.main   key: ()   kind: value   init: 11   needs: 
+-- program: 29 clones, reachable from main, dependencies first
+clone c13   def: author/project:NumLet.lambda@20:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c2
   Tuple :: struct(i64,ref)
     Local n :: i64
     Local r :: struct(f64,ref)
@@ -25,7 +26,7 @@ clone c2   def: author/project:NumLet.orig   key: ()   kind: function   params: 
       Local n :: i64
     branch (r :: struct(f64,ref), _ :: i64) :: struct(ref,i64)
       Call :: struct(i64,ref)
-        Global c12 :: ref
+        Global c13 :: ref
         Lit () :: unit
 clone c3   def: author/project:NumLet.direct   key: ()   kind: function   params: n:i64   result: struct(ref,f64)
   Case :: struct(ref,f64)
@@ -44,7 +45,7 @@ clone c3   def: author/project:NumLet.direct   key: ()   kind: function   params
           Access .p #0 :: f64
             Local r :: struct(f64,ref)
           Lit 2.0 :: f64
-clone c13   def: author/project:NumLet.lambda@38:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c4
+clone c14   def: author/project:NumLet.lambda@38:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c4
   Tuple :: struct(i64,ref)
     Local n :: i64
     Local r :: struct(f64,ref)
@@ -55,9 +56,9 @@ clone c4   def: author/project:NumLet.ctor   key: ()   kind: function   params: 
       Lit "x" :: ref
     branch r :: struct(f64,ref)
       Call :: struct(i64,ref)
-        Global c13 :: ref
+        Global c14 :: ref
         Lit () :: unit
-clone c14   def: author/project:NumLet.lambda@47:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c5
+clone c15   def: author/project:NumLet.lambda@47:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c5
   Tuple :: struct(i64,ref)
     Local n :: i64
     Local r :: struct(f64,f64)
@@ -70,9 +71,9 @@ clone c5   def: author/project:NumLet.tuple   key: ()   kind: function   params:
       Local n :: i64
     branch (r :: struct(f64,f64), _ :: i64) :: struct(ref,i64)
       Call :: struct(i64,ref)
-        Global c14 :: ref
+        Global c15 :: ref
         Lit () :: unit
-clone c15   def: author/project:NumLet.lambda@56:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c6
+clone c16   def: author/project:NumLet.lambda@56:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c6
   Tuple :: struct(i64,ref)
     Local n :: i64
     Local r :: struct(i64,f64)
@@ -85,13 +86,13 @@ clone c6   def: author/project:NumLet.tupleMixed   key: ()   kind: function   pa
       Local n :: i64
     branch (r :: struct(i64,f64), _ :: i64) :: struct(ref,i64)
       Call :: struct(i64,ref)
-        Global c15 :: ref
+        Global c16 :: ref
         Lit () :: unit
-clone c16   def: author/project:NumLet.lambda@68:8   key: ()   kind: function   params: _a0:unit   result: struct(i64,f64)   lifted-from: c7
+clone c17   def: author/project:NumLet.lambda@68:8   key: ()   kind: function   params: _a0:unit   result: struct(i64,f64)   lifted-from: c7
   Tuple :: struct(i64,f64)
     Local n :: i64
     Local r :: f64
-clone c17   def: author/project:NumLet.lambda@68:29   key: ()   kind: function   params: _a0:unit   result: struct(i64,i64)   lifted-from: c7
+clone c18   def: author/project:NumLet.lambda@68:29   key: ()   kind: function   params: _a0:unit   result: struct(i64,i64)   lifted-from: c7
   Tuple :: struct(i64,i64)
     Local n :: i64
     Call :: i64
@@ -117,16 +118,16 @@ clone c7   def: author/project:NumLet.scalar   key: ()   kind: function   params
         branch (r :: f64, _ :: i64) :: struct(f64,i64)
           Tuple :: struct(ref,ref)
             Call :: struct(i64,f64)
-              Global c16 :: ref
-              Lit () :: unit
-            Call :: struct(i64,i64)
               Global c17 :: ref
               Lit () :: unit
-clone c18   def: author/project:NumLet.lambda@80:8   key: ()   kind: function   params: _a0:unit   result: struct(i64,f64)   lifted-from: c8
+            Call :: struct(i64,i64)
+              Global c18 :: ref
+              Lit () :: unit
+clone c19   def: author/project:NumLet.lambda@80:8   key: ()   kind: function   params: _a0:unit   result: struct(i64,f64)   lifted-from: c8
   Tuple :: struct(i64,f64)
     Local n :: i64
     Local w :: f64
-clone c19   def: author/project:NumLet.lambda@80:29   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c8
+clone c20   def: author/project:NumLet.lambda@80:29   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c8
   Tuple :: struct(i64,ref)
     Local n :: i64
     Record p q :: struct(f64,ref)
@@ -153,25 +154,25 @@ clone c8   def: author/project:NumLet.record   key: ()   kind: function   params
         branch ({p#0:f64,q#1:ref} :: struct(f64,ref), _ :: i64) :: struct(ref,i64)
           Tuple :: struct(ref,ref)
             Call :: struct(i64,f64)
-              Global c18 :: ref
-              Lit () :: unit
-            Call :: struct(i64,ref)
               Global c19 :: ref
               Lit () :: unit
-clone c22   def: author/project:NumLet.lambda@89:20   key: ()   kind: function   params: k:i64   result: struct(i64,ref)   lifted-from: c21
+            Call :: struct(i64,ref)
+              Global c20 :: ref
+              Lit () :: unit
+clone c23   def: author/project:NumLet.lambda@89:20   key: ()   kind: function   params: k:i64   result: struct(i64,ref)   lifted-from: c22
   Tuple :: struct(i64,ref)
     Call :: i64
       Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
       Local n :: i64
       Local k :: i64
     Local r :: struct(f64,ref)
-clone c21   def: author/project:NumLet.lambda@89:13   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c20
+clone c22   def: author/project:NumLet.lambda@89:13   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c21
+  Call :: struct(i64,ref)
+    Global c23 :: ref
+    Lit 1 :: i64
+clone c21   def: author/project:NumLet.lambda@89:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c9
   Call :: struct(i64,ref)
     Global c22 :: ref
-    Lit 1 :: i64
-clone c20   def: author/project:NumLet.lambda@89:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref)   lifted-from: c9
-  Call :: struct(i64,ref)
-    Global c21 :: ref
     Lit () :: unit
 clone c9   def: author/project:NumLet.nested   key: ()   kind: function   params: n:i64   result: struct(i64,ref)
   Case :: struct(i64,ref)
@@ -182,9 +183,9 @@ clone c9   def: author/project:NumLet.nested   key: ()   kind: function   params
       Local n :: i64
     branch (r :: struct(f64,ref), _ :: i64) :: struct(ref,i64)
       Call :: struct(i64,ref)
-        Global c20 :: ref
+        Global c21 :: ref
         Lit () :: unit
-clone c23   def: author/project:NumLet.lambda@98:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref,ref)   lifted-from: c10
+clone c24   def: author/project:NumLet.lambda@98:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,ref,ref)   lifted-from: c10
   Tuple :: struct(i64,ref,ref)
     Local n :: i64
     Local r :: struct(f64,ref)
@@ -201,9 +202,9 @@ clone c10   def: author/project:NumLet.multi   key: ()   kind: function   params
       Local n :: i64
     branch (r :: struct(f64,ref), s :: struct(f64,ref), _ :: i64) :: struct(ref,ref,i64)
       Call :: struct(i64,ref,ref)
-        Global c23 :: ref
+        Global c24 :: ref
         Lit () :: unit
-clone c24   def: author/project:NumLet.lambda@110:8   key: ()   kind: function   params: _a0:unit   result: i64   lifted-from: c11
+clone c25   def: author/project:NumLet.lambda@110:8   key: ()   kind: function   params: _a0:unit   result: i64   lifted-from: c11
   Call :: i64
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
     Call :: i64
@@ -226,7 +227,7 @@ clone c11   def: author/project:NumLet.plain   key: ()   kind: function   params
         branch (a :: i64, b :: i64) :: struct(i64,i64)
           Tuple :: struct(i64,i64,i64)
             Call :: i64
-              Global c24 :: ref
+              Global c25 :: ref
               Lit () :: unit
             Call :: i64
               Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
@@ -234,6 +235,29 @@ clone c11   def: author/project:NumLet.plain   key: ()   kind: function   params
                 Local r :: struct(i64,ref)
               Lit 1 :: i64
             Local n :: i64
+clone c26   def: author/project:NumLet.lambda@125:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,f64,f64)   lifted-from: c12
+  Tuple :: struct(i64,f64,f64)
+    Call :: i64
+      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Local k :: i64
+    Local w :: f64
+    Local v :: f64
+clone c12   def: author/project:NumLet.eraseDefault   key: ()   kind: function   params: n:i64   result: struct(i64,f64,f64)
+  Case :: struct(i64,f64,f64)
+    Record k w :: struct(i64,i64)
+      Lit 7 :: i64
+      Call :: i64
+        Kernel elm/core:Basics.pow (v0=type elm/core:Basics.Int) :: ref
+        Lit 2 :: i64
+        Lit 70 :: i64
+    branch {k#0:i64,w#1:i64} :: struct(i64,i64)
+      Case :: struct(i64,f64,f64)
+        Local w :: f64
+        branch v :: f64
+          Call :: struct(i64,f64,f64)
+            Global c26 :: ref
+            Lit () :: unit
 clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
   Seq :: struct(unit,ref)
     Call :: struct(i64,ref)
@@ -305,18 +329,25 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                         Call :: struct(i64,i64,i64)
                           Global c11 :: ref
                           Lit 2 :: i64
-                      Tuple :: struct(unit,ref)
-                        Lit () :: unit
-                        Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c25   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+                      Seq :: struct(unit,ref)
+                        Call :: struct(i64,f64,f64)
+                          Kernel elm/core:Debug.log (v0=type (elm/core:Basics.Int, (author/project:NumLet.Id elm/core:Basics.Float), elm/core:Basics.Float)) :: ref
+                          Lit "eraseDefault" :: ref
+                          Call :: struct(i64,f64,f64)
+                            Global c12 :: ref
+                            Lit 2 :: i64
+                        Tuple :: struct(unit,ref)
+                          Lit () :: unit
+                          Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c27   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c26   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c28   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:NumLet.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c25 :: ref
-    Global c26 :: ref
+    Global c27 :: ref
+    Global c28 :: ref

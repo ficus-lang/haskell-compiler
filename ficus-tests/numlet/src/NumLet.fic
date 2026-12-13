@@ -110,6 +110,21 @@ plain n =
     ( (\_ -> a // b + n) (), r.p + 1, n )
 
 
+-- NOT COVERED, and expected: `w` is used as the right hand side of another destructuring let, so that use is an instance with a variable
+-- of the second pattern, not an exact type, and `w`'s number variable defaults to the 64-bit Int. Elm prints (9,Id 1.1805916207174113e+21,1.1805916207174113e+21);
+-- Ficus prints (9,Id 0,0) (2 ^ 70 at Int). The expectation in expected/numlet.out is Ficus's, on purpose (decision rev 775, INTEG-12).
+eraseDefault : Int -> ( Int, Id Float, Float )
+eraseDefault n =
+    let
+        { w, k } =
+            { w = Id (2 ^ 70), k = 7 }
+
+        (Id v) =
+            w
+    in
+    (\_ -> ( n + k, w, v )) ()
+
+
 main : Program () () ()
 main =
     Platform.worker
@@ -145,6 +160,9 @@ main =
 
                     _ =
                         Debug.log "plain" (plain 2)
+
+                    _ =
+                        Debug.log "eraseDefault" (eraseDefault 2)
                 in
                 ( (), Cmd.none )
         , update = \_ m -> ( m, Cmd.none )
