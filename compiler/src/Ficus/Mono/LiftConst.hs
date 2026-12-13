@@ -20,6 +20,7 @@ module Ficus.Mono.LiftConst
 --     on a cycle never is one. The work (nodes, builders unfolded) is at most `workLimit`.
 --   * Worth it: the class holds a reference and the expression allocates (a call or a non-empty list).
 --   * Equal expressions (binders renamed) share one value, also with the values of Known's rule F (`known$float`).
+--   * Not a constant that holds a Float (Ficus.Mono.LiftFloat, rev 775): neither lifted nor shared, so that `==` on two literals is not the identity shortcut.
 --   * Order of initialisation: a lifted value goes right after the last value its evaluation reads (through builders), else first.
 --     A value whose initialisation may reach the value (any reference, through functions and values; member clones of the `==`,
 --     `compare` and `hash` helpers count as reached by the first value) must come after it; an expression whose value cannot be
@@ -44,6 +45,7 @@ import Text.Read (readMaybe)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars, refClass)
 import Ficus.Mono.Ir
+import Ficus.Mono.LiftFloat (floatClones, hasFloat)
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -68,15 +70,16 @@ liftRun prog
   | otherwise = rounds (1 :: Int) Set.empty
   where
     -- equal rule F values first: one of each
-    (prog0, nShared) = shareFloats prog
+    fl0 = floatClones (mpClones prog)
+    (prog0, nShared) = shareFloats fl0 prog
     clones0 = mpClones prog0
     byId0 = Map.fromList [ (mdClone d, d) | d <- clones0 ]
     caps = captures clones0
     (builders, whyNot) = builderTable byId0
-    floatKeys = Map.fromList [ (canon b, mdClone d) | d <- clones0, mdName d == floatName, Just b <- [mdBody d] ]
+    floatKeys = Map.fromList [ (canon b, mdClone d) | d <- clones0, mdName d == floatName, Just b <- [mdBody d], not (hasFloat fl0 b) ]
     next0 = 1 + maximum (0 : [ n | d <- clones0, let CloneId n = mdClone d ])
     rounds k banned =
-      let fx = Fx byId0 caps builders whyNot banned
+      let fx = Fx byId0 caps builders whyNot banned (floatClones clones0)
           (rewritten, st) = runState (mapM (rewriteClone fx) clones0) (St next0 floatKeys [] [] [] Map.empty)
           news = reverse (sNew st)
           late = orderCheck prog0 rewritten news builders
@@ -103,6 +106,7 @@ data Fx = Fx
   , fBuild :: Map.Map CloneId Int          -- builders and their work
   , fWhy :: CloneId -> String               -- why a function is not a builder
   , fBanned :: Set.Set String               -- expressions (canonical) that cannot be placed in the order
+  , fFloat :: Set.Set CloneId               -- clones that mention a Float (LiftFloat)
   }
 
 
@@ -252,6 +256,7 @@ rw fx owner env a
           key = canon body
       in case (shWhy s, [ g | g <- shCalls s, not (Map.member g (fBuild fx)) ]) of
            (Just why, _) -> refuse why
+           _ | hasFloat (fFloat fx) body -> refuse "holds a Float"
            (_, g : _) -> refuse ("calls " ++ name g ++ ": " ++ fWhy fx g)
            _ | work s > workLimit -> refuse ("work over " ++ show workLimit)
              | Set.member key (fBanned fx) -> refuse "order"
@@ -393,12 +398,12 @@ canon e0 = show (fst (runState (go Map.empty e0) (0 :: Int)))
 
 -- RULE F VALUES: equal ones become one (the first); they read no value, so any of them may stand for the others
 
-shareFloats :: MProgram -> (MProgram, Int)
-shareFloats prog
+shareFloats :: Set.Set CloneId -> MProgram -> (MProgram, Int)
+shareFloats fl prog
   | Map.null rename = (prog, 0)
   | otherwise = (prog { mpClones = [ re d | d <- mpClones prog, not (Map.member (mdClone d) rename) ] }, Map.size rename)
   where
-    floats = [ (canon b, mdClone d) | d <- mpClones prog, mdName d == floatName, Just b <- [mdBody d] ]
+    floats = [ (canon b, mdClone d) | d <- mpClones prog, mdName d == floatName, Just b <- [mdBody d], not (hasFloat fl b) ]
     firsts = Map.fromListWith (\_ old -> old) floats
     rename = Map.fromList [ (c, f) | (k, c) <- floats, let f = firsts Map.! k, f /= c ]
     to c = Map.findWithDefault c c rename
