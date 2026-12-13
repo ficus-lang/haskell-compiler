@@ -404,7 +404,7 @@ showPattern (A.At region pattern) =
     Can.PList ps -> showList' showPattern ps
     Can.PCons a b -> "(" ++ showPattern a ++ " :: " ++ showPattern b ++ ")"
     Can.PBool union b -> showUnion union ++ show b
-    Can.PChr c -> "'" ++ show (Char.ord c)
+    Can.PChr c -> "'" ++ show c
     Can.PStr s -> "\"" ++ ES.toChars s ++ "\""
     Can.PInt n -> show n
     Can.PCtor home tipe union name index args ->

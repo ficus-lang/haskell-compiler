@@ -22,11 +22,13 @@ type alias IO a =
     Task Error a
 
 
-{-| SomeException: what ends an action early and can be caught. A fault of the compiler (`T5.Crash`) cannot: it ends the program.
+{-| SomeException: what ends an action early and can be caught. `InContext` is ContextException of ThreadSafe.Context. A fault of
+the compiler (`T5.Crash`) cannot: it ends the program.
 -}
 type Error
     = Failed IOException
     | Exit ExitCode
+    | InContext Error String
 
 
 type alias IOException =
@@ -167,7 +169,7 @@ catchIO action handler =
                 Failed exception ->
                     handler exception
 
-                Exit _ ->
+                _ ->
                     Task.fail error
         )
         action
@@ -247,7 +249,7 @@ toIOException error =
         Failed exception ->
             Just exception
 
-        Exit _ ->
+        _ ->
             Nothing
 
 
@@ -280,6 +282,9 @@ showIOException exception =
 showError : Error -> String
 showError error =
     case error of
+        InContext inner context ->
+            showError inner ++ " (" ++ context ++ ")"
+
         Failed exception ->
             showIOException exception
 
@@ -412,6 +417,6 @@ report error =
         Exit (ExitFailure code) ->
             Task.succeed code
 
-        Failed exception ->
+        _ ->
             chain Cli.programName
-                (\name -> map (\_ -> 1) (Console.eprintLine (name ++ ": " ++ showIOException exception)))
+                (\name -> map (\_ -> 1) (Console.eprintLine (name ++ ": " ++ showError error)))

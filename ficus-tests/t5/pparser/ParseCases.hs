@@ -342,7 +342,7 @@ expr :: Src.Expr -> [String] -> [String]
 expr (A.At r e) rest =
   showRegion r : " " :
   case e of
-    Src.Chr c -> "chr " : escaped c : rest
+    Src.Chr c -> "chr " : show c : rest
     Src.Str s -> "str \"" : ES.toChars s : "\"" : rest
     Src.Int n -> "int " : show n : rest
     Src.Float f -> "float " : Utf8.toChars f : rest
@@ -364,11 +364,6 @@ expr (A.At r e) rest =
     Src.Unit -> "()" : rest
     Src.Tuple a b cs -> "tuple(" : expr a ("," : expr b ("," : manyHelp expr cs (")" : rest)))
     Src.Shader _ _ -> "shader" : rest
-
-
-escaped :: Char -> String
-escaped c =
-  show (Char.ord c)
 
 
 varKind :: Src.VarType -> String
@@ -405,7 +400,7 @@ pattern (A.At r p) rest =
     Src.PCtorQual at home n ps -> Module.prefixToChars home : "." : N.toChars n : "@" : showRegion at : many pattern ps rest
     Src.PList ps -> many pattern ps rest
     Src.PCons a b -> "cons(" : pattern a (" " : pattern b (")" : rest))
-    Src.PChr c -> "chr " : escaped c : rest
+    Src.PChr c -> "chr " : show c : rest
     Src.PStr s -> "str \"" : ES.toChars s : "\"" : rest
     Src.PInt n -> "int " : show n : rest
 

@@ -88,8 +88,8 @@ NUMBERS = [b"0x", b"0X1F", b"0xG", b"0x1g", b"01", b"00", b"1.", b"1.e5", b".5",
            b"0xFFFFFFFFFFFFFFFFFFFF", b"1.0e400", b"-5", b"- 5", b"1.5_5", b"1e1_0", b"0o7"]
 ESCAPES = [b"\\q", b"\\u", b"\\u{", b"\\u{}", b"\\u{12}", b"\\u{zzzz}", b"\\u{110000}", b"\\u{D800}", b"\\u{DFFF}", b"\\u{0001F600}", b"\\u{1F600", b"\\u1234", b"\\x41", b"\\", b"\\0", b"\"", b"\n", b"\r", b"\\t", b"\\'", b"\\u{00e9}",
            b"\\u{10FFFF}", b"\"\"\"", b"\xf0\x9f\x98\x80", b"\\ "]
-CHARS = [b"''", b"'ab'", b"'", b"'\\'", b"'\\u{D800}'", b"'\\q'", b"'\\u{41}'", b"'\\u{0041}'", b"'\n'", b"'\xf0\x9f\x98\x80'", b"'\xc3\xa9'", b"'\"'", b"'a", b"a'", b"'''"]
-SURROGATE = b"'\\u{D800}'"       # a Char of Ficus cannot hold it. A build to C refuses it; to JavaScript Elm accepts it, and the translated parser makes U+FFFD of it
+# a lone surrogate is a character literal of Elm, so for JavaScript it has to come through as its number (T5-src2); a build to C refuses it
+CHARS = [b"''", b"'ab'", b"'", b"'\\'", b"'\\u{D800}'", b"'\\u{DFFF}'", b"'\\u{dABc}'", b"'\\q'", b"'\\u{41}'", b"'\\u{0041}'", b"'\n'", b"'\xf0\x9f\x98\x80'", b"'\xc3\xa9'", b"'\"'", b"'a", b"a'", b"'''"]
 INVALID = [b"\xff", b"\xc3", b"\xe2\x82", b"\xf0\x9f\x98", b"\xc0\x80", b"\xc1\xbf", b"\xe0\x80\x80", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xf8\x88\x80\x80\x80", b"\x80", b"\xbf", b"\xf5\x80\x80\x80", b"\xfe"]
 ODD = [b"\xc2\xa0", b"\xe2\x80\x8b", b"\xef\xbb\xbf", b"\x00", b"\x0c", b"\x0b", b"\x1b", b"\x7f", b"\xc2\x85", b"\xe2\x80\xa8", b"\xe3\x80\x80", b"\xc2\xad", b"\r", b"\r\n", b"\xce\xbb", b"\xe2\x86\x92", b"\xcc\x81"]
 SIGNS = [x.encode() for x in "( ) [ ] { } , = | : \\ \" ' - . -> :: .. _ ; # $ @ ? ! % & * + / < > ^ ~ ` -- {- -} {-| \"\"\" == /= && || |> <| ++ ... <- => === !== & | =: '' () [] {} @@ ** 5 a A _x x_ X.y .x X. ^^".split()]
@@ -102,7 +102,7 @@ DECLS = [b"import List\n", b"import\n", b"import list\n", b"import List as\n", b
          b"type alias A = (Int\n)\n", b"type alias A = List.\n", b"type alias A = [Int]\n", b"port x : Int\n", b"port x\n", b"port x :\n", b"port X : Int\n", b"port\n", b"port module X exposing (..)\n", b"infix left 5 (+) = add\n", b"infix right 0 (<|) = apL\n", b"infix\n", b"infix left\n",
          b"infix left 12 (+) = add\n", b"infix non 4 (==)\n", b"x : Int\n", b"x : Int\ny = 1\n", b"x = 1\nx = 2\n", b"x =\n", b"x 1 =\n", b"x ( = 1\n", b"x (a, b) = 1\n", b"x { a, } = 1\n", b"x { a } = 1\n", b"x [ a = 1\n", b"x -1 = 1\n", b"x (-1) = 1\n", b"x 1.5 = 1\n",
          b"x = if\n", b"x = if a\n", b"x = if a then\n", b"x = if a then b\n", b"x = if a then b else\n", b"x = case\n", b"x = case a\n", b"x = case a of\n", b"x = case a of\n  b\n", b"x = case a of\n  b ->\n", b"x = case a of\n  b -> 1\n   c -> 2\n", b"x = case a of\n  b -> 1\n c -> 2\n",
-         b"x = case a of\n  1.5 -> 1\n", b"x = case a of\n  -1 -> 1\n", b"x = case a of\n  B.c -> 1\n", b"x = case a of\n  b :: -> 1\n", b"x = case a of\n  b as -> 1\n", b"x = case a of\n  if -> 1\n", b"x = case a of b -> 1\n", b"x = let\n", b"x = let a = 1\n", b"x = let a = 1 in\n", b"x = let in 1\n",
+         b"x = case a of\n  1.5 -> 1\n", b"x = case a of\n  '\\u{D800}' -> '\\u{DC00}'\n  ( '\\u{DFFF}', _ ) -> 'a'\n", b"x = case a of\n  -1 -> 1\n", b"x = case a of\n  B.c -> 1\n", b"x = case a of\n  b :: -> 1\n", b"x = case a of\n  b as -> 1\n", b"x = case a of\n  if -> 1\n", b"x = case a of b -> 1\n", b"x = let\n", b"x = let a = 1\n", b"x = let a = 1 in\n", b"x = let in 1\n",
          b"x =\n  let\n    a : Int\n  in 1\n", b"x =\n  let\n    a : Int\n    b = 1\n  in 1\n", b"x =\n  let\n    (a, b = 1\n  in 1\n", b"x =\n  let\n    a = 1\n     b = 2\n  in 1\n", b"x =\n  let\n    a = 1\n   b = 2\n  in 1\n", b"x = \\\n", b"x = \\a\n", b"x = \\a ->\n", b"x = \\ -> 1\n", b"x = (\n", b"x = (1\n",
          b"x = (1,\n", b"x = (1, 2\n", b"x = (+\n", b"x = (+)\n", b"x = (-)\n", b"x = ( , )\n", b"x = [\n", b"x = [1\n", b"x = [1,\n", b"x = [1,]\n", b"x = [,]\n", b"x = {\n", b"x = { a\n", b"x = { a =\n", b"x = { a = 1\n", b"x = { a = 1,\n", b"x = { a = 1, }\n", b"x = { a | }\n", b"x = { a | b\n",
          b"x = { a | b = 1\n", b"x = { a | b = 1 }\n", b"x = { A = 1 }\n", b"x = { if = 1 }\n", b"x = { a : 1 }\n", b"x = 1 +\n", b"x = + 1\n", b"x = 1 + + 1\n", b"x = a.\n", b"x = a.B\n", b"x = A.\n", b"x = A.b.c\n", b"x = .\n", b"x = .A\n", b"x = a . b\n", b"x = a.b.c.\n", b"x = - 1\n", b"x = -a\n", b"x = a -1\n",
@@ -171,7 +171,6 @@ def cases(path, name, changes):
     for n, kind in enumerate(kinds[:changes]):
         c = CHANGES[kind](rng, text)
         if not c or (c[1] == 0 and not c[2]): continue
-        if c[2] == SURROGATE: kind = "surrogate"
         ms = modes(path)
         for m in (ms[:2] if n % 2 else [rng.choice(ms)]):
             out.append("v %s %s:%d %d %d %s" % (m, kind, c[0], c[0], c[1], c[2].hex() or "-"))
@@ -213,7 +212,7 @@ def compare(work, stage, project, listed, what="cases"):
     (rc1, _, _, _, err1), (rc2, _, _, _, err2) = [presult.timed(cmd, d, env, os.path.join(work, "lines-" + side)) for side, d, cmd in (("haskell", stage, ["./want"]), ("ficus", project, ["./main"]))]
     if rc1: print("FAIL pparser: the Haskell program: exit %d %s" % (rc1, err1[-300:]))
     if rc2: print("FAIL pparser: exit %d %s" % (rc2, err2.strip()[-300:]))
-    n = bad = known = 0; titles = collections.Counter(); module = case = b""; good = 0
+    n = bad = 0; titles = collections.Counter(); module = case = b""; good = 0
     with open(os.path.join(work, "lines-haskell"), "rb") as a, open(os.path.join(work, "lines-ficus"), "rb") as b:
         for w in a:
             g = b.readline(); n += 1
@@ -224,14 +223,13 @@ def compare(work, stage, project, listed, what="cases"):
                 if m: titles[m.group(1).decode()] += 1
                 else: good += 1
             if w == g: continue
-            if what.startswith("js-") and case[2:].startswith(b"surrogate:"): known += 1; continue
             bad += 1
             if bad <= 5:
                 i = next((j for j, (x, y) in enumerate(zip(w, g)) if x != y), min(len(w), len(g)))
                 print("FAIL pparser line %d at %d: %s%s  haskell %s\n  ficus   %s" % (n, i, module.decode(), case[:200].decode("utf-8", "replace"), w[max(0, i - 80):i + 100], g[max(0, i - 80):i + 100]))
             if bad > 1000: break
         bad += sum(1 for _ in b)
-    return bad + (rc1 != 0) + (rc2 != 0), n, good, titles, known
+    return bad + (rc1 != 0) + (rc2 != 0), n, good, titles
 
 
 def spread(xs, n):
@@ -250,11 +248,11 @@ def check(H, t5, compiler, work, packages, chosen, changes, rounds=0, deep=False
                     for l in cases(p, os.path.basename(os.path.dirname(p)) + "/" + os.path.basename(p), changes): f.write(l + "\n"); whole.write(l + "\n")
     bad = 0; titles = collections.Counter()
     for what, name in (("cases", "for C"), ("js-cases", "for JavaScript")):
-        b = n = good = known = 0; seen = collections.Counter()
+        b = n = good = 0; seen = collections.Counter()
         for part in parts:
-            x = compare(work, stage, project, part, what); b += x[0]; n += x[1]; good += x[2]; seen += x[3]; known += x[4]
+            x = compare(work, stage, project, part, what); b += x[0]; n += x[1]; good += x[2]; seen += x[3]
         bad += b; titles |= seen
-        print("t5 pparser %s: %d files, %d trees, %d errors of %d titles, %d lines, %d differing%s" % (name, len(chosen), good, sum(seen.values()), len(seen), n, b, ", %d known (a surrogate as a Char)" % known if known else ""))
+        print("t5 pparser %s: %d files, %d trees, %d errors of %d titles, %d lines, %d differing" % (name, len(chosen), good, sum(seen.values()), len(seen), n, b))
         sys.stdout.flush()
     with open(os.path.join(work, "titles.txt"), "w") as f:
         for t, c in titles.most_common(): f.write("%7d %s\n" % (c, t))

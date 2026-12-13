@@ -142,7 +142,7 @@ within name action =
                                     name ++ ":" ++ e.location
                         }
 
-                T5.IO.Exit _ ->
+                _ ->
                     error
         )
         action
@@ -158,7 +158,7 @@ about path action =
                 T5.IO.Failed e ->
                     T5.IO.Failed { e | path = Just path }
 
-                T5.IO.Exit _ ->
+                _ ->
                     error
         )
         action

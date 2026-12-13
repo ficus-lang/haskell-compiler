@@ -1,5 +1,5 @@
 module Compiler.Bytes.Encode exposing
-    ( u8, u16, u32, u64, i8, i16, i32, i64, int, bool, char, chars64, maybe
+    ( u8, u16, u32, u64, i8, i16, i32, i64, int, bool, char, codePoint, chars64, maybe
     , list8, list16, list32, dict8, dict16, dict32, set8, set16, set32
     , string8, string16, string32, byteString64
     )
@@ -7,6 +7,7 @@ module Compiler.Bytes.Encode exposing
 -- src/utils/Bytes/Encode.hs (kernel, by hand): the binary format of the interfaces and caches, the lowest byte first. Left out,
 -- because no module uses them: `iX`, the arrays, the words of a ByteArray# and the pinned encoders.
 
+import Bitwise64
 import Compiler.String
 import Int16 exposing (Int16)
 import Int32 exposing (Int32)
@@ -81,6 +82,18 @@ bool value =
 char : Char -> Builder
 char =
     B.charUtf8
+
+
+{-| A Char given by its number. A surrogate, which no `Char` can hold, has the three bytes of Haskell's `charUtf8`.
+-}
+codePoint : Int -> Builder
+codePoint code =
+    if code < 0xD800 || code > 0xDFFF then
+        B.charUtf8 (Char.fromCode code)
+
+    else
+        B.append (u8 0xED)
+            (B.append (u8 (Word8.fromInt (0x80 + Bitwise64.and 0x3F (code // 64)))) (u8 (Word8.fromInt (0x80 + Bitwise64.and 0x3F code))))
 
 
 {-| The length counts code points.

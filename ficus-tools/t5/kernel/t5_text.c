@@ -4,6 +4,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE                       /* memmem */
 #endif
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "fic_ffi.h"
@@ -264,4 +265,16 @@ fic_str t5_bytes_sha256(const uint8_t *a, size_t n, int64_t from, int64_t size) 
     for (i = 0; i < end; i += 64) sha_block(h, last + i);
     for (i = 0; i < 64; i++) text[i] = "0123456789abcdef"[h[i / 8] >> (28 - 4 * (i % 8)) & 15];
     return fic_ffi_string(text, 64);
+}
+
+/* Compiler.Ficus.ResolveTrace: appends the text to the file; a file that cannot be written is no failure (as in Haskell), so always 0 */
+int64_t t5_trace(const char *path, size_t n, const char *text, size_t m) {
+    char *name = (char *)malloc(n + 1);
+    FILE *f;
+    if (!name) abort();
+    memcpy(name, path, n); name[n] = 0;
+    f = fopen(name, "ab");
+    free(name);
+    if (f) { fwrite(text, 1, m, f); fclose(f); }
+    return 0;
 }

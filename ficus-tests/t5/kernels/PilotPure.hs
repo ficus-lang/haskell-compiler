@@ -82,7 +82,7 @@ shaped depth kind seed =
   in
   case pick (Show.random kind) 12 of
     0 -> at (Can.PInt (pick seed 4))
-    1 -> at (Can.PChr (toEnum (97 + pick seed 3)))
+    1 -> at (Can.PChr (97 + pick seed 3))
     2 -> at (Can.PStr (Utf8.fromChars (concat (replicate (pick seed 3) "a\233"))))
     3 -> at (Can.PBool bool (pick (child seed 1) 2 == 0))
     4 -> at (Can.PPair (sub 1) (sub 2))
@@ -149,7 +149,7 @@ tested test =
     DT.IsNil -> "nil"
     DT.IsTuple -> "tuple"
     DT.IsInt n -> show n
-    DT.IsChr c -> Show.chars [c]
+    DT.IsChr c -> show c
     DT.IsStr s -> Show.builder (Utf8.toBuilder s)
     DT.IsBool b -> Show.bool b
 
