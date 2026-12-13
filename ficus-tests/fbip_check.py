@@ -208,8 +208,8 @@ walk k acc s =
 
             else
                 walk (k - 1) (acc + h) (rest ())
-""", "walk %d 0 (from 0 [])" % N, str(N * (N - 1) // 2 + (N - 1) + (N - 2) + (N - 3) + (N - 4)),
-     "clo_steal == %d and peak <= 40" % N),       # every thunk is called once, by its only holder
+""", "walk %d 0 (from (List.length [ 0 ] - 1) [])" % N, str(N * (N - 1) // 2 + (N - 1) + (N - 2) + (N - 3) + (N - 4)),
+     "clo_steal == %d and peak <= 40" % N),       # every thunk is called once, by its only holder; INTEG-12: the start is not a constant (`from 0 []` is closed, total and cheap: LIFT-const makes it a global value, whose first thunk is shared and not stolen: clo_steal N - 1)
     ("clo-shared", FILL.replace("fill", "unused") + """
 
 put : Array Int -> (Int -> Int -> Array Int)
