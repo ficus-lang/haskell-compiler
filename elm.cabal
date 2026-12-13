@@ -332,6 +332,7 @@ executable ficus
         Ficus.Mono.Known
         Ficus.Mono.LiftConst
         Ficus.Mono.LiftFloat
+        Ficus.Mono.LiftObserve
         Ficus.Mono.KnownAlt
         Ficus.Mono.KnownIter
         Ficus.Mono.IterState
