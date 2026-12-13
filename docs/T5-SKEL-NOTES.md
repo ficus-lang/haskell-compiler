@@ -1111,3 +1111,82 @@ In the port a surrogate has its three bytes again. Cases: `KernelCodes.hs` (ever
 
 Not known before the first build: the time and memory to compile it (the largest program so far is the parser pilot, 9.6 MB of C), and the size of one C file for gcc.
 
+
+
+# T5-E1: the whole translated compiler as a native executable, 13 December 2026
+
+Session 1 of at most 3 (decided: if the whole translated compiler does not work after three sessions, back to building it by
+module groups). Branch feat/t5-e1 from feat/t5-src2 6ac3411c. Scripts: `ficus-tests/t5/e1build.py` (translate, C, gcc, each
+under MemoryMax=10G, results in WORK/e1build.json) and `ficus-tests/t5/e1smoke.py` (suite C, test1 runner C, init, help texts,
+timing).
+
+## 1. The gaps of T5-src2
+
+| Gap | Now |
+|---|---|
+| `Http` (18 declarations) | `kernel/Builder/Http.fic` by hand: every request fails with `BadHttp url (OtherException "This build of the compiler has no HTTP: the packages must be in the cache already.")`; `toUrl` encodes as Network.HTTP does |
+| `WebHtml.gzip` | `terminal/src/Gzip.hs` alone; by hand `kernel/Terminal/Gzip.fic` + `kernel/t5_zlib.c`: deflateInit2(level 9, window 15+16, memLevel 8, default strategy), as the zlib package's `bestCompression`. **Platform dependency: the system libz (`-lz`)** |
+| `GuiApp.chmod` | `terminal/src/Chmod.hs` alone (`FilePath -> Int -> IO ()`); by hand `Kernel.IO.setMode` |
+| `JsDomPatch.domRecover` | t5 no longer forces FICUS_DOM_RECOVER (setHere removed: T5-A7 made it an argument) |
+| `Type.Extract.extractTransitive` | R12: `mappend`/`<>` at a pair is the pair of the appends (fixture line in check/rules/Lists.hs) |
+| a main with make and init | `terminal/src/Commands.hs` (intro, outro, init, make out of Main), `terminal/src/SelfMain.hs`; t5 treats SelfMain as a Main (InIO.programMain, Names.topName) |
+
+## 2. What the first builds found
+
+Translator (t5):
+- Printer: `a <| b |> c` lost its parentheses (Elm INFIX PROBLEM); a mixed chain now gets them, `side` checks the associativity.
+- Embedded names held `fic_` (e.g. `runtime_fic_bx_live_h`): CGen's substring tests read them as runtime uses (Browser.Events
+  refusal). Embedded names now drop `fic_`.
+- `eagerOk`: a let-bound `given` default (etaTo) counted as harmless and was evaluated eagerly; its `Lazy.lazyValue` read an
+  empty cell of the sequential build on every path. Fixture lines in check/rules/Lists.hs and Monads.hs.
+- A Haskell String-as-list scan (`c : rest -> ... go rest`) becomes `String.uncons`, which copies the rest: quadratic. On the
+  runtime texts and the generated C this made `make` of a suite program 6.5 s and of the test1 runner 1077 s. New module
+  `Ficus.TextScan` (splitOn, replaceAll, breakOnce), a hand kernel in t5 over String.split/String.replace, now used by
+  Data.List.Utils.breakOn (all `replaceOnce` of the scheduler patches), MtSched.replaceOnce, WebFile.fileValues and the
+  JsVector template (results equal: runghc check on every kind). Some 50 other translated functions still scan with uncons;
+  all seen run on short strings (names, lines).
+
+Compiler (both are in elmficHead too):
+- CGen chooses runtime pieces and refuses programs by substring tests over the generated C, so a string literal holding
+  `fic_http_send(` (the compiler's own C text) was a use: "HTTP WITHOUT A BROWSER". `Ficus.Mono.CGen.LiteralGuard`: a literal's
+  C text never holds `fic_`/`FIC_` (split into adjacent C strings, same bytes).
+- Unbox rule 2 rebuilt `Just r` (r a record taken out of the boxed slot of `Maybe a`) from one leaf and `fic_nul0`: a segfault.
+  `Ficus.Mono.UnboxBoxedField` leaves such a case site alone. Test ficus-tests/unboxfield (10 checks; 3 fail on elmficSRC2b).
+
+Compilers: elmficE1A (LiteralGuard), E1B (+ Unbox fix), E1C (LiteralGuard as a loop), E1D (+ TextScan); suite C of each =
+elmficSRC2b.
+
+## 3. Build (b5: elmficE1D, ficusE1N5)
+
+| Step | CPU | Peak | Result |
+|---|---:|---:|---|
+| t5 translate (5324 declarations, 353 modules) | 31 s | 2.0 GB | |
+| C (`elmficE1D make`) | 211 s | 9.8 GB | one file, 82.4 MB, 1,961,900 lines; texts are static data already (3.4 MB of literals) |
+| gcc -O1, one file | 172 s | 5.3 GB | executable 26.6 MB |
+| gcc -O0 -fno-inline -g1 | 59 s | 3.7 GB | for stack samples |
+
+No split and no lower level needed. The C step's peak (9.8-10.0 GB over five builds) is at the 10G cap: before session 2,
+try `+RTS -M8g` or a smaller `-A` for it.
+
+## 4. Smoke test (ficusE1N5 against elmficSRC2b)
+
+- `make` of the 13 suite programs and of the test1 runner (`ficus test --seed 42 --fuzz 25` of ficus-tests/test1): C byte for
+  byte equal. `init`: files, text and exit code equal. `make --help`, an unknown command and an unknown flag: equal.
+- `--help` and no arguments differ as expected: only make and init are listed, and the build stamp is `unknown, unknown`.
+
+Time (CPU, median of 3; peak memory):
+
+| | native | Haskell |
+|---|---:|---:|
+| dx0-like (init, counter to HTML, Hello to C), cold | 1.40 s, 59 MB | 1.27 s, 599 MB |
+| the same, warm | 0.92 s | 0.75 s |
+| test1 runner, cold | 15.96 s, 185 MB | 3.57 s, 1249 MB |
+| test1 runner, warm | 16.45 s | 3.52 s |
+
+The rest of test1's time is spread over the Mono passes (exprRefs, quietExpr, captures, Map lookups): no single hot spot in
+33 samples.
+
+## 5. Open for session 2
+
+The corpus comparisons (elmdiff corpus, typed corpus, types matrix, error texts); the build stamp; the C step's memory; the
+4.5x on test1.
