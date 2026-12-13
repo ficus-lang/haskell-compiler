@@ -1046,7 +1046,7 @@ the list of alternatives is built. At this speed the compiler's own sources (3.5
 
 # T5-src2: the last changes of the Haskell source before the whole compiler is translated, 13 December 2026
 
-Branch `feat/t5-src2` from `feat/t5-pparser` 05f0c011; compiler `elmficSRC2`. **Needed for C: UNMAPPED 23 -> 0, PENDING 0.** 336 of the 352 modules that are not by hand are fully mapped (5,345 of 5,424 declarations).
+Branch `feat/t5-src2` from `feat/t5-pparser` 05f0c011; compiler `elmficSRC2b` (`elmficSRC2` without the fix of `OkFloat` below). **Needed for C: UNMAPPED 23 -> 0, PENDING 0.** 336 of the 352 modules that are not by hand are fully mapped (5,345 of 5,424 declarations).
 Left: `make` to the other outputs 63 (95 before), other commands 202, `Parse.Shader` 24 (until T5-K3).
 
 ## 1. The 23 declarations
@@ -1060,6 +1060,10 @@ Left: `make` to the other outputs 63 (95 before), other commands 202, `Parse.Sha
 | `Mono.CGen.Base.declare` | a loop in place of an endless list |
 | `Mono.Facts`, `Mono.Modules`, `Mono.ManagerTable` | 0 or 1 in the key in place of a `Bool` |
 | `Crash` | on the kernel list, but the module was not there. Now `recover`, `crash_` |
+
+**Found by the pilot:** `Parse.NumberUnderscore.OkFloat` held the text of a float with underscores (`1e1_0`, `.fic` only) as a thunk that reads the source buffer
+by address. The pilot program printed the tree after the buffer was gone and got NUL bytes and garbage: 1 case in 5.6 million lines. The compiler uses
+the literal while the buffer lives, and its output was right (a module with 240 such floats, JavaScript and C, before and after: the same). The field is strict now.
 
 **What an internal error prints.** The text is the same. GHC's backtrace below it has two other lines, because of `throwIO`:
 `toExceptionWithBacktrace, called at .../GHC/Internal/IO.hs:260:11` and `throwIO, called at builder/src/Reporting.hs:443:36` (before `.../Exception.hs:89:42` and `throw, called at builder/src/Reporting.hs:447:42`).
@@ -1079,11 +1083,12 @@ In the port a surrogate has its three bytes again. Cases: `KernelCodes.hs` (ever
 
 | | |
 |---|---|
-| `t5a4/compare.py identity` | 871 projects (193 rejected), 17,519 files, 0 differ |
+| `t5a4/compare.py identity` (`elmficSRC2` and `elmficSRC2b`) | 871 projects (193 rejected), 17,519 files, 0 differ |
 | `t5a5/identity.py` cold package builds, error cases | 806 files, 0 differ; 16 cases, only the backtrace above |
-| compile time, one round, corpus (highest load 6.31) | user instructions 3,095.3 -> 3,095.6 x 10^9 (+0.01 %), CPU 904.7 -> 902.2 s |
+| compile time (`elmficSRC2`), one round, corpus (highest load 6.31) | user instructions 3,095.3 -> 3,095.6 x 10^9 (+0.01 %), CPU 904.7 -> 902.2 s |
 | P-parser, whole corpus | @PP@ |
-| P-result, whole corpus | @PR@ |
+| gates | `t5`, `check.py --all` (5,345 of 5,345 fully mapped declarations compile), `jsid` 24 + 4 listed, `jsc-identity` all identical (also against `elmficPPARSE1`: 28 + 7, the same bytes) |
+| P-result, whole corpus | 584 projects, 4,323 modules, 911,080 errors, 0 differ |
 
 ## 5. What is missing to build the whole translated compiler for C
 
