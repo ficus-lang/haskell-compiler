@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""e1build.py --compiler FICUS [--t5 EXE] [--hie DIR] [--work DIR] [--level -O1] [--from STEP] [--cc-extra ARGS]
+"""e1build.py --compiler FICUS [--t5 EXE] [--hie DIR] [--work DIR] [--level -O1] [--from STEP] [--to STEP] [--cc-extra ARGS]
 T5-E1: the whole compiler, translated, as a native executable (make and init: terminal/src/SelfMain.hs).
 
 Steps (--from skips the earlier ones; their files must be in WORK):
   translate  t5 translate --subset all, with lib/ and kernel/ (as pilots.ficus)
-  c          FICUS make src/SelfMain.fic --output=ficus-e1.c (FICUS_SELFHOST=1, an ELM_HOME with elm/bytes)
+  c          FICUS make src/Terminal/SelfMain.fic --output=ficus-e1.c (FICUS_SELFHOST=1, an ELM_HOME with elm/bytes)
   gcc        gcc LEVEL -ffp-contract=off ficus-e1.c kernel/*.c -lm -lpthread -lz -> WORK/project/ficus-e1
 Every step runs under systemd-run (MemoryMax=10G, no swap) and /usr/bin/time: CPU, peak memory and elapsed time are printed
 and written to WORK/e1build.json."""
@@ -43,6 +43,7 @@ def main():
     ap.add_argument("--level", default="-O1")
     ap.add_argument("--cc-extra", default="")
     ap.add_argument("--from", dest="start", default="translate", choices=STEPS)
+    ap.add_argument("--to", dest="end", default="gcc", choices=STEPS)
     a = ap.parse_args()
     compiler = os.path.abspath(a.compiler)
     t5 = a.t5 or subprocess.run(["cabal", "list-bin", "-v0", "exe:t5"], cwd=TOOL, capture_output=True, text=True).stdout.strip()
@@ -50,7 +51,7 @@ def main():
     out, lib, d = os.path.join(work, "translated"), os.path.join(work, "lib"), os.path.join(work, "project")
     report = os.path.join(work, "e1build.json")
     results = json.load(open(report)) if os.path.exists(report) and a.start != "translate" else {}
-    run = STEPS[STEPS.index(a.start):]
+    run = STEPS[STEPS.index(a.start):STEPS.index(a.end) + 1]
 
     def step(name, cmd, cwd, env, limit, ok=(0,)):
         rc, cpu, mb, wall = timed(cmd, cwd, env, os.path.join(work, name + ".log"), limit)
@@ -71,7 +72,7 @@ def main():
         kernels.project(d, [out, lib])
     if "c" in run:
         env["ELM_HOME"] = os.path.join(work, "home-bytes") if os.path.isdir(os.path.join(work, "home-bytes")) else kernels.home(work)
-        step("c", [compiler, "make", "src/SelfMain.fic", "--output=ficus-e1.c"], d, env, 7200)
+        step("c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c"], d, env, 7200)
         c = os.path.join(d, "ficus-e1.c")
         size = os.path.getsize(c); lines = sum(1 for _ in open(c, "rb"))
         results["c_file"] = {"bytes": size, "lines": lines}

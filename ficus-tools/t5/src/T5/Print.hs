@@ -161,7 +161,10 @@ expr nm sc col e = case e of
       _ -> f' ++ concatMap (indent 4) as'
   Bin "<|" a b ->
     let a' = side "<|" 'l' a
-        b' = go 4 b
+        -- Elm does not mix `<|` and `|>`: a `|>` chain on the right gets parentheses (T5-E1)
+        b' = case b of
+          Bin o _ _ | fixity o == (0, 'l') -> paren (go 5 b)
+          _ -> go 4 b
     in case (b, single a') of
       (Lam ps body, Just l) | heads <- unwords (l : "<|" : ["\\" ++ unwords (map (pat nm inner 11) ps) ++ " ->"]), fits col heads, length b' > 1 ->
           heads : indent 4 (expr nm inner (col + 4) body)
@@ -210,7 +213,9 @@ expr nm sc col e = case e of
     side o which x =
       let (p, assoc) = fixity o
           q = prec x
-          ok = q > p || (q == p && assoc == which)
+          -- an operator of the same precedence but the other associativity (`<|` in `|>`) cannot go without parentheses
+          same = case x of { Bin o' _ _ -> snd (fixity o') == assoc; _ -> True }
+          ok = q > p || (q == p && assoc == which && same)
       in if ok then go 0 x else paren (go 1 x)
 
     -- a chain of operators of one precedence, as elm-format breaks it: one operand per line
@@ -218,10 +223,10 @@ expr nm sc col e = case e of
       Bin o a b | o /= "<|" ->
         let (p, assoc) = fixity o
             left = case a of
-              Bin o' _ _ | assoc == 'l', fst (fixity o') == p -> chain a
+              Bin o' _ _ | assoc == 'l', fixity o' == (p, assoc) -> chain a
               _ -> [("", operand o 'l' a)]
             right = case b of
-              Bin o' _ _ | assoc == 'r', fst (fixity o') == p -> case chain b of
+              Bin o' _ _ | assoc == 'r', fixity o' == (p, assoc) -> case chain b of
                 (_, f) : rest -> (o, f) : rest
                 [] -> []
               _ -> [(o, operand o 'r' b)]

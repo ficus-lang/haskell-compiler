@@ -112,8 +112,8 @@ keywords = Set.fromList
 -- | The Ficus name of a top level value. Two Haskell names that end up equal are told apart by a further suffix.
 topName :: Project -> String -> String -> String
 topName p m n
-  -- `main` is the program in Ficus
-  | n == "main", m /= "Main" = "main_"
+  -- `main` is the program in Ficus (T5.InIO.programMain: Main's, and SelfMain's for T5-E1)
+  | n == "main", m `notElem` ["Main", "SelfMain"] = "main_"
   | otherwise = Map.findWithDefault (mangle n) n (Map.fromList (go Set.empty plainFirst))
   where
     tops = Set.toList (Map.findWithDefault Set.empty m (prTops p))

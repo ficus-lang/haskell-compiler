@@ -97,6 +97,7 @@ applicative =
   , join (Just (Just 3))
   , (half >=> half) 8
   , ap (Just (+ 2)) (Just 2)
+  , fmap fst $ (,) <$> Just 5 <*> Just 'd'          -- T5-E1: `<|` with a `|>` chain on its right
   ]
 
 eithers :: [Either String Int]
