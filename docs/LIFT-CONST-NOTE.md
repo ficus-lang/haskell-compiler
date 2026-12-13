@@ -1,46 +1,48 @@
 # LIFT-const: constant values built once (C output)
 
-Branch `feat/liftconst`, from `feat/erase1` 0e9155bd. Written before the code.
+Branch `feat/liftconst`, from `feat/erase1` 0e9155bd; binary `elmficLIFT1`.
 
 A function that builds the same value on every call (`oneOf [ symbol "+", succeed Done ]`, a constant list, record or constructor)
 reads a top-level value instead, built once by `fic_init`. `FICUS_NO_LIFT=1` turns it off (the C is `elmficERASE1`'s);
-`FICUS_LIFT_STATS=1` lists what was lifted and what was refused, and why.
+`FICUS_LIFT_STATS=1` lists what was lifted or refused, and why.
 
-**Where.** New module `Ficus.Mono.LiftConst`, after Known, Inline and Unbox, before Twin and Rc: it sees the final bodies and changes
-nothing Known decides. Also with `--no-rc`. Known's rule F (closed data passed to a builder) stays; equal values, its and ours, share
-one global.
+**Where.** `Ficus.Mono.LiftConst`, after Known, Inline and Unbox, before Twin and Rc: it sees the final bodies and changes nothing
+Known decides. Also with `--no-rc`. Known's rule F stays; equal values, its and ours, share one global.
 
 **What may be lifted.** A sub-expression of a function body (lambdas included) that is:
 
 | Rule | |
 |---|---|
-| Closed | no free local, no lifted function that captures one (`Free.freeVars`) |
-| Total and cheap | literals, globals, constructors, records, tuples, lists, `let`, `if`, `case`, and exact calls of builders, constructors and the kernels below |
-| Worth it | allocates (a call or a non-empty list); its class holds a reference |
+| Closed | no free local, no lifted function that captures one |
+| Total and cheap | literals, globals, constructors, records, tuples, lists, `let`, `if`, `case`, partial applications (a closure), exact calls of builders, constructors and the kernels below |
+| Worth it | allocates; its class holds a reference |
 | Bounded | at most 2,000 nodes of work, builders unfolded |
 
-A **builder** is a function whose body is total and cheap, its parameters allowed: a least fixpoint, so a recursive function never is
-one. A closure is not evaluated when built: the code of a lambda may do anything.
+A **builder** is a function whose body is total and cheap, parameters allowed: a least fixpoint, so a recursive function never is one.
+A closure's code does not run when it is built.
 
-**Kernels allowed** (total, no effect): `Basics` arithmetic but `modBy`/`remainderBy` (crash on 0), `not and or xor`, comparisons only
-at scalars or `String` (`==` on functions crashes), `++`, `List.cons`, `String.append`/`cons`, `Char.toCode`/`fromCode`, `Bitwise`.
-Refused: `Debug.*`, `Task`, `Lazy` and cells (one shared cell is another program), `Vector` (mutable when unique), ports, other
-kernels, calls of values or locals, calls with too many arguments.
+**Kernels allowed:** `Basics` arithmetic but `modBy`/`remainderBy` (crash on 0), `not and or xor`, comparisons only at scalars or
+`String` (`==` crashes on functions), `++`, `List.cons`, `String.append`/`cons`, `Char.toCode`/`fromCode`, `Bitwise`, sized arithmetic.
+Refused: `Debug.*`, `Task`, `Lazy` and cells (a shared cell is another program), `Vector` (mutable when unique), other kernels, calls
+of values or locals, over-application. So nothing lifted can crash, loop or print.
 
-So nothing lifted can crash, loop, print or depend on when it runs: building it earlier shows only in time and memory.
+**Initialisation order.** A lifted value comes right after the last value its evaluation reads, else first. A value that may reach it
+(any reference, through functions and values) must come after it; one that cannot be placed so is refused ("order") and the pass reruns.
 
-**Initialisation order.** A lifted value comes right after the last value its evaluation reads (through builders), else first. A value
-whose initialisation reaches a lifted site through functions must come after it; if no order satisfies both, the program is not lifted
-(`lift-order-fallback`).
+**Counts.** Pinned: an ordinary global with one count, never unique (never reused in place), dropped at exit in test builds (0 live).
 
-**Counts.** Pinned, not immortal: an ordinary global holding one count, never unique (so never reused in place), dropped at exit in
-test builds (0 live). Immortal static data would need C initialisers for closures and constructors.
+**Threads (`FIC_MT`).** Made before the first spawn: sticky with the other globals.
 
-**Threads (`FIC_MT`).** Made before the first spawn, so made sticky with the other globals (`fic_mt_stick_globals`).
+**Code.** Known's limits and choices are unchanged; a lifted value costs a global and an initialiser, the site shrinks.
 
-**Known and code growth.** Known's limit (32 copies per function) and choices are unchanged. A lifted value costs one global and a small
-initialiser; the site loses its building code; equal values in Known's copies share one global. Expected: less code; measured on the
-pilot and on elm/parser.
+**Tests.** Gate step `liftconst`: 9 cases (every rule and refusal, order, threads, cells, faults), 60 random programs against
+`bin/elm0193`, `--rc`/`--no-rc`, gcc/clang, ASan+UBSan, 0 live. Identity steps run with `FICUS_NO_LIFT=1`.
 
-**Tests.** Gate step `liftconst`: a case per rule and per refusal, random programs against `bin/elm0193`, `--rc`/`--no-rc`, gcc/clang,
-ASan+UBSan, 0 live. Identity steps run with `FICUS_NO_LIFT=1`.
+**Results** (instructions, allocations, `.text`; against `elmficERASE1`).
+
+- Pilot, translated parser per round: -2.2%, -3.3%, +1.2% (424 sites). Known already makes the constant parsers static closures; the
+  rest capture positions or call keyword values. Interfaces: equal.
+- elm/parser test `parse`: -1.0%, -3.5%, +0.1% (ERASE-1: +10% code). `sums_parser` -3.5%, -4.5%; `mandel` -3.5%, -23.5%.
+- 27 programs: -0.25%, -0.90%, -0.36%.
+- Two apparent losses (pilot interfaces +6%, `dict` +6.5%) are GCC no longer inlining the `static inline` `fic_alloc`/`fic_free_obj`
+  at some sites of the changed file; with `--param inline-unit-growth=400` both builds are equal there (and 6-13% faster).
