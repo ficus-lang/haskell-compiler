@@ -35,6 +35,11 @@ inner n =
   go 0
 
 
+-- Haskell does not finish it either
+spin :: Int -> Int
+spin n = spin (n + 1)
+
+
 -- it only calls one
 first :: Int -> String
 first n = case makeLevel n "x" of Level s _ -> s

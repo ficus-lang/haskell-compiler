@@ -22,7 +22,7 @@ import files as system
 import inio
 import kernels
 import store
-import refused
+import refused as endless
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
 FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty", "Paths", "ShowTypes", "Shows"]
@@ -147,7 +147,7 @@ def main():
     docs.check(*program)
     # T5-A4: the store of the type checker
     store.check(*program)
-    refused.check(*program)
+    endless.check(*program)
     # 5. and 6. every module of the compiler
     if a.all:
         assumed = os.path.join(HERE, "assumed")

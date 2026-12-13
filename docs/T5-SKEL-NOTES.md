@@ -834,7 +834,7 @@ function ("may crash"), a call of a function with one ("inside") or a recursion:
 Two questions: can such a value fail where Haskell does not look at it, and can it run for ever?
 
 **Run for ever: one place, refused now.** `Generate.JavaScript.Builder.makeLevel` makes the indentation levels without end (`Level tabs (makeLevel (n + 1) tabs)`). t5 had translated it, and the translated compiler would have
-hung on every JavaScript output. `T5.Endless` finds such functions: every path calls the function, or its cycle, again at once. They are now UNMAPPED (R20, "calls itself on every path"); for T5-A7: take the depth, `Level Int`, and
+hung on every JavaScript output. `T5.Endless` finds such functions: every path calls the function, or its cycle, again at once, and Haskell would finish it (`spin n = spin (n + 1)` is not refused: R28 delays what calls it). They are now UNMAPPED (R20, "calls itself on every path"); for T5-A7: take the depth, `Level Int`, and
 make the tabs from it. It is not needed for C, and **no function needed for C is endless**. Fixture: `check/refused`. The other 105 recursions end: they go down an expression, a pattern or a type by `children` or `dealias`, a list that
 gets shorter (`ClosureChain.chunks`), or branches with one test less (`toDecisionTree`).
 
@@ -855,3 +855,11 @@ gets shorter (`ClosureChain.chunks`), or branches with one test less (`toDecisio
 `makeLevel` was found by it). It leaves alone what t5 refuses with R20. What it computes at once: arguments of constructors, tuples, list cells and unknown functions, of `pure` and `return`, the elements that `map`, `fmap`,
 `<$>` and `zipWith` make at lists, `Maybe`, `Either` and pairs, and the values of `Data.Map`.
 
+| Compared with the ordinary compiler | Programs | Files | Crash, loop or other output |
+|---|---:|---:|---:|
+| `held/compare.py`: all programs of `ficus-tests`, `reactor`, `targets` and `ElmFiccusSamples` to C, every fourth also to C without counts, JavaScript and types | 1,563 | 2,736 outputs | 0 |
+| `t5a4/compare.py identity`: `corpus/pkgs-sample`, `corpus/apps`, `tests/types/cases` (193 rejected, with the whole text of the errors) | 871 | 17,519 | 0 |
+
+The order of some messages differs (packages while they are downloaded; errors of files with the same time, which Elm sorts by time), and differs in the same way between two runs of the ordinary compiler.
+
+What this does not show: programs that take a path none of these takes, and the modules of other commands (`repl`, `publish`, ..).
