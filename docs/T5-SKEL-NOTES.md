@@ -991,14 +991,17 @@ Branch `feat/t5-pparser` (`integ/dec12c` + `feat/t5-rules3` 4b3d0923). Harness: 
 | Haskell lines | 4,300 translated, 807 by hand before (T5-K1) |
 | New rules, new kernels, corrections by hand | 0, 0, 0 |
 | Differences found in the translation | 1 (a surrogate as a `Char`, below) |
-| Work | none on the modules. The harness (885 lines) and the measurements: @ELAPSED@, of which most was waiting for runs |
+| Work | none on the modules. The harness (885 lines) and the measurements: 2 h 40 min elapsed, of which most was waiting for runs |
 
 ## 3. The comparison
 
 Each module of the typed corpus (9,861 `.elm`) and 1,686 `.fic` files and type cases, as it is (in three modes) and changed in 28 ways: cut off, characters deleted, swapped or inserted, indentation, tabs, invalid UTF-8, numbers, escapes,
 missing tokens. Compared: the whole tree of an unchanged module, a checksum of the tree of a changed one, the title, region and whole text of every error. 24 modules with shaders are left out.
 
-@TOTALS@
+| | Trees | Errors | Titles | Lines | Differing | Known |
+|---|---:|---:|---:|---:|---:|---:|
+| Checks for C | 186,268 | 302,072 | 94 | 5,590,941 | 0 | |
+| Checks for JavaScript | 188,062 | 300,278 | 94 | 5,587,094 | 0 | 858 lines |
 
 **The known difference.** `'\u{D800}'`, for JavaScript only: Elm accepts it and keeps 0xD800; a Ficus `Char` cannot hold a surrogate and gets U+FFFD. A build to C refuses the literal in both. To be equal for JavaScript the code in
 `Src.Chr` has to be a number or text. Not decided.
