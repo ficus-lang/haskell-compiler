@@ -1,0 +1,152 @@
+module NumLet exposing (main)
+
+-- NUMLET: a destructuring let generalizes the variables its pattern binds, like a definition, so the `number` variables of
+-- `( r, _ ) = ( { p = 3, q = "x" }, n )` are instantiated by the uses of `r` (here at Float), and the right hand side is
+-- evaluated at that type (2 ^ 70 is 1.1805916207174113e+21 as a Float, 0 as an Int). Before NUMLET the pattern was bound at the
+-- default type (Int) and a lifted lambda that captured `r` was called with the Int record where it took the Float record (gcc
+-- refused the C). The output must equal Elm's (expected/numlet.out, Elm 0.19.3, node), with --rc and --no-rc.
+
+
+type Id a
+    = Id a
+
+
+orig : Int -> ( Int, { p : Float, q : String } )
+orig n =
+    let
+        ( r, _ ) =
+            ( { p = 3, q = "x" }, n )
+    in
+    (\_ -> ( n, r )) ()
+
+
+direct : Int -> ( ( Int, { p : Float, q : String } ), Float )
+direct n =
+    let
+        ( r, _ ) =
+            ( { p = 3, q = "x" }, n )
+    in
+    ( ( n, r ), r.p / 2 )
+
+
+ctor : Int -> ( Int, { p : Float, q : String } )
+ctor n =
+    let
+        (Id r) =
+            Id { p = 3, q = "x" }
+    in
+    (\_ -> ( n, r )) ()
+
+
+tuple : Int -> ( Int, ( Float, Float ) )
+tuple n =
+    let
+        ( r, _ ) =
+            ( ( 1, 2 ), n )
+    in
+    (\_ -> ( n, r )) ()
+
+
+tupleMixed : Int -> ( Int, ( Int, Float ) )
+tupleMixed n =
+    let
+        ( r, _ ) =
+            ( ( 1, 2 ), n )
+    in
+    (\_ -> ( n, r )) ()
+
+
+scalar : Int -> ( ( Int, Float ), ( Int, Int ) )
+scalar n =
+    let
+        ( r, _ ) =
+            ( 2 ^ 70, n )
+
+        ( s, _ ) =
+            ( 7 // 2, n )
+    in
+    ( (\_ -> ( n, r )) (), (\_ -> ( n, s * 2 )) () )
+
+
+record : Int -> ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
+record n =
+    let
+        { w } =
+            { w = 2 ^ 70, q = "x" }
+
+        ( { p, q }, _ ) =
+            ( { p = 3, q = "x" }, n )
+    in
+    ( (\_ -> ( n, w )) (), (\_ -> ( n, { p = p / 2, q = q } )) () )
+
+
+nested : Int -> ( Int, { p : Float, q : String } )
+nested n =
+    let
+        ( r, _ ) =
+            ( { p = 3, q = "x" }, n )
+    in
+    (\_ -> (\_ -> (\k -> ( n + k, r )) 1) ()) ()
+
+
+multi : Int -> ( Int, { p : Float, q : String }, { p : Float, q : String } )
+multi n =
+    let
+        ( r, s, _ ) =
+            ( { p = 3, q = "x" }, { p = 5, q = "y" }, n )
+    in
+    (\_ -> ( n, r, s )) ()
+
+
+plain : Int -> ( Int, Int, Int )
+plain n =
+    let
+        ( a, b ) =
+            ( 10, 4 )
+
+        ( r, _ ) =
+            ( { p = 3, q = "x" }, n )
+    in
+    ( (\_ -> a // b + n) (), r.p + 1, n )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "orig" (orig 2)
+
+                    _ =
+                        Debug.log "direct" (direct 2)
+
+                    _ =
+                        Debug.log "ctor" (ctor 2)
+
+                    _ =
+                        Debug.log "tuple" (tuple 2)
+
+                    _ =
+                        Debug.log "tupleMixed" (tupleMixed 2)
+
+                    _ =
+                        Debug.log "scalar" (scalar 2)
+
+                    _ =
+                        Debug.log "record" (record 2)
+
+                    _ =
+                        Debug.log "nested" (nested 2)
+
+                    _ =
+                        Debug.log "multi" (multi 2)
+
+                    _ =
+                        Debug.log "plain" (plain 2)
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
