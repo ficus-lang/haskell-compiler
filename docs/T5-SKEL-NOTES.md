@@ -1086,7 +1086,7 @@ In the port a surrogate has its three bytes again. Cases: `KernelCodes.hs` (ever
 | `t5a4/compare.py identity` (`elmficSRC2` and `elmficSRC2b`) | 871 projects (193 rejected), 17,519 files, 0 differ |
 | `t5a5/identity.py` cold package builds, error cases | 806 files, 0 differ; 16 cases, only the backtrace above |
 | compile time (`elmficSRC2`), one round, corpus (highest load 6.31) | user instructions 3,095.3 -> 3,095.6 x 10^9 (+0.01 %), CPU 904.7 -> 902.2 s |
-| P-parser, whole corpus | @PP@ |
+| P-parser, whole corpus | 11,547 files, C 185,452 trees and 302,889 errors, JavaScript 188,976 and 299,365, 0 differ, no known difference |
 | gates | `t5`, `check.py --all` (5,345 of 5,345 fully mapped declarations compile), `jsid` 24 + 4 listed, `jsc-identity` all identical (also against `elmficPPARSE1`: 28 + 7, the same bytes) |
 | P-result, whole corpus | 584 projects, 4,323 modules, 911,080 errors, 0 differ |
 
