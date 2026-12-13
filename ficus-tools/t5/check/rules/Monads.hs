@@ -213,6 +213,8 @@ many =
   , either (const []) (foldr (:) []) (traverse (checked "many") numbers')
   , maybe [] (foldr (:) []) (mapM half numbers')
   , foldr (:) [] (evalState (traverse (\a -> do { n <- fresh; return (n + a) }) numbers') 100)
+  , either (: []) (foldr (:) []) (sequence (Many (Right 1) [Right 2, Right 3]))
+  , either (: []) (foldr (:) []) (sequence (Many (Right 1) [Left 7, Left 8]))
   ]
   where numbers' = Many 3 [4, 5]
 

@@ -267,6 +267,7 @@ executable ficus
         Ficus.Mono.Class
         Ficus.Mono.Concurrent
         Ficus.Mono.Lazy
+        Ficus.Mono.Cell
         Ficus.Mono.VDom
         Ficus.Mono.WasmHost
         Ficus.Mono.CliProgram

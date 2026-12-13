@@ -37,6 +37,7 @@ import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
 import Ficus.Mono.Concurrent (concRuntime, concRuntimeMt, concUsed, patchSched)
 import Ficus.Mono.Lazy (lazyRuntime, lazyRuntimeMt, lazyUsed)
+import Ficus.Mono.Cell (cellRuntime, cellUsed)
 import Ficus.Mono.WasmHost (hostRuntime, hostUsed)
 import Ficus.Mono.WebHttp (httpRuntime, httpUsed)
 import Ficus.Mono.WebFile (fileRuntimeFor)
@@ -151,6 +152,7 @@ generateFor native order rcMode program =
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtMode.pick mt vectorRuntime vectorRuntimeMt ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then MtMode.pick mt closureRuntime closureRuntimeMt ++ "\n" else "")
                     ++ (if lazyUsed body then MtMode.pick mt lazyRuntime lazyRuntimeMt ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
+                    ++ (if cellUsed body then cellRuntime ++ "\n" else "")     -- T5-rules4: the write of Kernel.IORef
                     ++ (if "fic_vsort" `List.isInfixOf` body then MtMode.pick mt sortRuntime sortRuntimeMt ++ "\n" else "")
                     ++ (if "fic_fd_" `List.isInfixOf` body then fdlibmRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_sz_", "FIC_SZ_"] then sizedRuntime ++ "\n" else "")

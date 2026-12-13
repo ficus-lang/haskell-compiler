@@ -19,6 +19,7 @@ import Ficus.Mono.Derived (hashKernelId)
 import Ficus.Mono.Effects (effectKernels, leafHome, portOf)
 import Ficus.Mono.Concurrent (concKernelId, concKernels)
 import Ficus.Mono.Lazy (lazyKernelId, lazyKernels)
+import Ficus.Mono.Cell (cellKernelId, cellKernels)
 import Ficus.Mono.WasmHost (hostKernels)
 import Ficus.Mono.WebHttp (httpKernels)
 import Ficus.Mono.WebFile (fileKernels)
@@ -99,6 +100,7 @@ kernelArityTable cid =
     ++ [ (n, k) | (n, k, _) <- effectKernels ]      -- E1: the scheduler and platform kernels (Ficus.Mono.Effects)
     ++ [ (concKernelId n, k) | (n, k, _) <- concKernels ]      -- T1a: Concurrent (Ficus.Mono.Concurrent)
     ++ [ (lazyKernelId n, k) | (n, k, _) <- lazyKernels ]      -- LAZY-1a: Lazy (Ficus.Mono.Lazy)
+    ++ [ (cellKernelId n, k) | (n, k, _) <- cellKernels ]      -- T5-rules4: the self-hosted compiler's cell (Ficus.Mono.Cell)
     ++ [ (n, k) | (n, k, _) <- webKernels ]      -- WEB-misc: elm/url, Bytes.getHostEndianness (Ficus.Mono.WebMisc)
     ++ [ (n, k) | (n, k, _) <- hostKernels ]      -- W2b: the host binding of the test-only module (Ficus.Mono.WasmHost)
     ++ [ (n, k) | (n, k, _) <- httpKernels ]      -- WEB-http: Http.ficSend of the core package elm/http (Ficus.Mono.WebHttp)
@@ -249,6 +251,7 @@ kernelSig cid key =
       ++ [ (n, sig) | (n, _, sig) <- effectKernels ]
       ++ [ (concKernelId n, sig) | (n, _, sig) <- concKernels ]
       ++ [ (lazyKernelId n, sig) | (n, _, sig) <- lazyKernels ]     -- LAZY-1a: the closure is stored, the cell borrowed
+      ++ [ (cellKernelId n, sig) | (n, _, sig) <- cellKernels ]
       ++ [ (n, sig) | (n, _, sig) <- webKernels ]
       ++ [ (n, sig) | (n, _, sig) <- hostKernels ]
       ++ [ (n, sig) | (n, _, sig) <- httpKernels ]

@@ -1,0 +1,217 @@
+module Main exposing (main)
+
+-- The same steps as Main.hs, on the kernel of the self-hosted compiler.
+
+import Kernel.IORef exposing (..)
+import T5.IO exposing (IO)
+import Task
+
+
+type Msg
+    = Printed (Result T5.IO.Error (List String))
+
+
+do : IO a -> (a -> IO b) -> IO b
+do =
+    T5.IO.chain
+
+
+one : IORef Int
+one =
+    global 1
+
+
+two : IORef Int
+two =
+    global 1
+
+
+ints : List Int -> String
+ints ns =
+    "[" ++ String.join "," (List.map String.fromInt ns) ++ "]"
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init = \_ -> ( (), Task.attempt Printed (T5.IO.sequence [ around, unused, again, swap, loop 1000 0, pairs, texts, functions, inner, choice, modified, late ]) )
+        , update =
+            \(Printed result) model ->
+                let
+                    _ =
+                        case result of
+                            Ok lines ->
+                                List.foldl (\line done -> Debug.log "T5" line :: done) [] lines
+
+                            Err _ ->
+                                [ Debug.log "T5" "exception" ]
+                in
+                ( model, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+around : IO String
+around =
+    do (readIORef one) <| \a ->
+    do (writeIORef one 2) <| \_ ->
+    do (readIORef one) <| \b ->
+    do (writeIORef one 3) <| \_ ->
+    do (readIORef one) <| \c ->
+    T5.IO.ok ("around " ++ ints [ a, b, c ])
+
+
+unused : IO String
+unused =
+    do (readIORef one) <| \_ ->
+    do (writeIORef one 10) <| \_ ->
+    do (readIORef one) <| \_ ->
+    do (readIORef one) <| \a ->
+    do (writeIORef one 11) <| \_ ->
+    T5.IO.ok ("unused " ++ ints [ a ])
+
+
+again : IO String
+again =
+    let
+        get =
+            readIORef one
+
+        next =
+            modifyIORef one (\n -> n + 1)
+    in
+    do get <| \a ->
+    do next <| \_ ->
+    do get <| \b ->
+    do next <| \_ ->
+    do get <| \c ->
+    T5.IO.ok ("again " ++ ints [ a, b, c ])
+
+
+swap : IO String
+swap =
+    do (writeIORef two 5) <| \_ ->
+    do (readIORef one) <| \a ->
+    do (readIORef two) <| \b ->
+    do (writeIORef one b) <| \_ ->
+    do (writeIORef two a) <| \_ ->
+    do (readIORef one) <| \c ->
+    do (readIORef two) <| \d ->
+    T5.IO.ok ("swap " ++ ints [ a, b, c, d ])
+
+
+loop : Int -> Int -> IO String
+loop n seen =
+    if n == 0 then
+        do (readIORef one) <| \a ->
+        do (readIORef two) <| \b ->
+        T5.IO.ok ("loop " ++ ints [ a, b, seen ])
+
+    else
+        do (readIORef one) <| \a ->
+        do (writeIORef two (a + n)) <| \_ ->
+        do (readIORef two) <| \b ->
+        do (writeIORef one (modBy 1009 b)) <| \_ ->
+        do (readIORef one) <| \c ->
+        loop (n - 1) (seen + a - c)
+
+
+pairs : IO String
+pairs =
+    let
+        show ( n, s ) =
+            String.fromInt n ++ s
+    in
+    do (newIORef ( 1, "x" )) <| \cell ->
+    do (readIORef cell) <| \p ->
+    do (modifyIORef cell (\( n, s ) -> ( n + 1, s ++ String.fromInt n ))) <| \_ ->
+    do (readIORef cell) <| \q ->
+    T5.IO.ok ("pairs " ++ show p ++ " " ++ show q)
+
+
+texts : IO String
+texts =
+    do (newIORef [ "a" ]) <| \cell ->
+    do (readIORef cell) <| \a ->
+    do (writeIORef cell ("b" :: a)) <| \_ ->
+    do (readIORef cell) <| \b ->
+    do (writeIORef cell []) <| \_ ->
+    do (readIORef cell) <| \c ->
+    T5.IO.ok ("texts " ++ String.concat a ++ "," ++ String.concat b ++ "," ++ String.concat c)
+
+
+functions : IO String
+functions =
+    do (newIORef (\n -> n + 1)) <| \cell ->
+    do (readIORef cell) <| \f ->
+    do (writeIORef cell (\n -> f n * 2)) <| \_ ->
+    do (readIORef cell) <| \g ->
+    T5.IO.ok ("functions " ++ ints [ f 1, g 1 ])
+
+
+inner : IO String
+inner =
+    do (newIORef 7) <| \first ->
+    do (newIORef first) <| \outer ->
+    do (readIORef outer) <| \cell ->
+    do (do (readIORef outer) (\c -> writeIORef c 8)) <| \_ ->
+    do (readIORef cell) <| \a ->
+    do (do (newIORef 9) (writeIORef outer)) <| \_ ->
+    do (readIORef cell) <| \b ->
+    do (do (readIORef outer) readIORef) <| \c ->
+    T5.IO.ok ("inner " ++ ints [ a, b, c ])
+
+
+choice : IO String
+choice =
+    do (readIORef one) <| \a ->
+    do (writeIORef one 0) <| \_ ->
+    do (readIORef one) <| \b ->
+    T5.IO.ok
+        ("choice "
+            ++ (case ( b, a ) of
+                    ( 0, n ) ->
+                        if n > 0 then
+                            String.fromInt n
+
+                        else
+                            "none"
+
+                    ( _, 5 ) ->
+                        "five"
+
+                    _ ->
+                        "none"
+               )
+        )
+
+
+modified : IO String
+modified =
+    do (writeIORef one 20) <| \_ ->
+    do (atomicModifyIORef one (\n -> ( n + 1, n ))) <| \old ->
+    do (readIORef one) <| \new ->
+    do (atomicModifyIORef one (\n -> ( n * 2, n * 2 ))) <| \twice ->
+    do (readIORef one) <| \end ->
+    T5.IO.ok ("modified " ++ ints [ old, new, twice, end ])
+
+
+{-| Only here: the read of a value (`peek`) as the second part of a tuple that is matched. Rule (T) of Inline would postpone it.
+-}
+late : IO String
+late =
+    do (writeIORef two 5) <| \_ ->
+    do (readIORef one) <| \a ->
+    T5.IO.ok
+        ("late "
+            ++ (case ( a, peek two ) of
+                    ( 0, _ ) ->
+                        "zero"
+
+                    ( _, 5 ) ->
+                        "five"
+
+                    _ ->
+                        "other"
+               )
+        )

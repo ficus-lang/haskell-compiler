@@ -1,0 +1,1176 @@
+module Kernel.IO exposing
+    ( Handle, Permissions, CreateProcess, StdStream(..), ProcessHandle, FileLock, SharedExclusive(..), IOMode(..)
+    , getArgs, lookupEnv, setEnv, getExecutablePath, os
+    , stdout, stderr, putStr, putStrLn, getLine, hPutStr, hPutStrLn, hPutBuilder, hFlush, hIsTerminalDevice
+    , openFile, openTempFile, openBinaryTempFile, hClose
+    , readText, writeText, appendText, readBytes, writeBytes, writeBuilder, readBytesAt, writeBytesAt, Opener(..), withFileLock
+    , doesFileExist, doesDirectoryExist, createDirectoryIfMissing, listDirectory, getDirectoryContents, removeFile
+    , removeDirectoryRecursive, renameFile, canonicalizePath, makeAbsolute, getCurrentDirectory, withCurrentDirectory
+    , getAppUserDataDirectory, getTemporaryDirectory, findExecutable, getPermissions, writable, executable, getModificationNanos, setMode
+    , proc, withCreateProcess, waitForProcess, readProcessWithExitCode
+    , getFlag, setFlag, Deferred, deferred, defer, throwDeferred
+    )
+
+{-| What the compiler asks the system for (R23). The names and types are those of t5-io.tsv, the one table of these actions; the text of
+every failure is GHC's.
+
+The streams and the arguments are the core modules Console and Cli. The rest is C, in t5_io.c (kernel/t5_io.c, whose head lists what
+is POSIX only). FileSystem is not used: its errors have no system text. The package elm/bytes is needed: a Vector cannot
+cross in an extern task.
+
+-}
+
+import Bytes exposing (Bytes)
+import Cli
+import Console
+import Io
+import Kernel.Builder exposing (Builder)
+import Kernel.ByteString exposing (ByteString)
+import T5.FilePath
+import T5.IO exposing (ExitCode, IO)
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+
+-- FAILURES
+
+
+{-| A failure of the C side is one text (`fail_with` in t5_io.c).
+-}
+call : Task String a -> IO a
+call action =
+    Task.mapError (\text -> T5.IO.Failed (exception text)) action
+
+
+never_ : Task Never a -> IO a
+never_ action =
+    Task.mapError never action
+
+
+exception : String -> T5.IO.IOException
+exception text =
+    case String.split "\u{0000}" text of
+        location :: description :: path ->
+            { kind = kindOf (String.left 1 location)
+            , location = String.dropLeft 1 location
+            , description = description
+            , path = fromPath (String.join "\u{0000}" path)
+            }
+
+        _ ->
+            { kind = T5.IO.OtherError, location = "", description = text, path = Nothing }
+
+
+fromPath : String -> Maybe String
+fromPath text =
+    if String.startsWith "P" text then
+        Just (String.dropLeft 1 text)
+
+    else
+        Nothing
+
+
+toPath : Maybe String -> String
+toPath path =
+    case path of
+        Just p ->
+            "P" ++ p
+
+        Nothing ->
+            "N"
+
+
+kinds : List ( String, T5.IO.IOErrorType )
+kinds =
+    [ ( "A", T5.IO.AlreadyExists )
+    , ( "B", T5.IO.NoSuchThing )
+    , ( "C", T5.IO.ResourceBusy )
+    , ( "D", T5.IO.ResourceExhausted )
+    , ( "E", T5.IO.EOF )
+    , ( "F", T5.IO.IllegalOperation )
+    , ( "G", T5.IO.PermissionDenied )
+    , ( "H", T5.IO.UserError )
+    , ( "I", T5.IO.InvalidArgument )
+    , ( "J", T5.IO.InappropriateType )
+    , ( "K", T5.IO.UnsatisfiedConstraints )
+    , ( "L", T5.IO.Interrupted )
+    , ( "M", T5.IO.OtherError )
+    , ( "N", T5.IO.HardwareFault )
+    , ( "O", T5.IO.ResourceVanished )
+    , ( "P", T5.IO.TimeExpired )
+    , ( "Q", T5.IO.UnsupportedOperation )
+    ]
+
+
+kindOf : String -> T5.IO.IOErrorType
+kindOf letter =
+    case List.filter (\( l, _ ) -> l == letter) kinds of
+        ( _, kind ) :: _ ->
+            kind
+
+        [] ->
+            T5.IO.OtherError
+
+
+letterOf : T5.IO.IOErrorType -> String
+letterOf kind =
+    case List.filter (\( _, k ) -> k == kind) kinds of
+        ( letter, _ ) :: _ ->
+            letter
+
+        [] ->
+            "M"
+
+
+{-| `ioeAddLocation`: the function that the failure went through, in front of where it was.
+-}
+within : String -> IO a -> IO a
+within name action =
+    Task.mapError
+        (\error ->
+            case error of
+                T5.IO.Failed e ->
+                    T5.IO.Failed
+                        { e
+                            | location =
+                                if e.location == "" then
+                                    name
+
+                                else
+                                    name ++ ":" ++ e.location
+                        }
+
+                T5.IO.Exit _ ->
+                    error
+        )
+        action
+
+
+{-| `ioeSetFileName`
+-}
+about : String -> IO a -> IO a
+about path action =
+    Task.mapError
+        (\error ->
+            case error of
+                T5.IO.Failed e ->
+                    T5.IO.Failed { e | path = Just path }
+
+                T5.IO.Exit _ ->
+                    error
+        )
+        action
+
+
+orElse : a -> IO a -> IO a
+orElse default action =
+    T5.IO.catchIO action (\_ -> T5.IO.ok default)
+
+
+inappropriate : String -> String -> IO a
+inappropriate path description =
+    T5.IO.throwIO { kind = T5.IO.InappropriateType, location = "", description = description, path = Just path }
+
+
+
+-- THE PROGRAM
+
+
+getArgs : IO (List String)
+getArgs =
+    Cli.arguments
+
+
+lookupEnv : String -> IO (Maybe String)
+lookupEnv name =
+    Cli.getEnv name
+
+
+{-| An empty value removes the variable, as in Haskell.
+-}
+setEnv : String -> String -> IO ()
+setEnv name value =
+    if name == "" || String.contains "=" name then
+        T5.IO.throwIO { kind = T5.IO.InvalidArgument, location = "setEnv", description = "", path = Nothing }
+
+    else
+        call (setEnvRaw name value)
+
+
+getExecutablePath : IO String
+getExecutablePath =
+    call exeRaw
+
+
+{-| `System.Info.os`: "linux", "darwin" or "mingw32".
+-}
+os : String
+os =
+    osRaw 0
+
+
+
+-- STREAMS
+
+
+type Handle
+    = Stdout
+    | Stderr
+    | Open Int String
+
+
+stdout : Handle
+stdout =
+    Stdout
+
+
+stderr : Handle
+stderr =
+    Stderr
+
+
+putStr : String -> IO ()
+putStr text =
+    Console.print text
+
+
+putStrLn : String -> IO ()
+putStrLn text =
+    Console.printLine text
+
+
+{-| Console.readLine drops a `\r` at the end of the line too, which Haskell keeps.
+-}
+getLine : IO String
+getLine =
+    Task.mapError (\error -> T5.IO.Failed (stdinFailure error)) Console.readLine
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Just text ->
+                        T5.IO.ok text
+
+                    Nothing ->
+                        T5.IO.throwIO { kind = T5.IO.EOF, location = "hGetLine", description = "", path = Just "<stdin>" }
+            )
+
+
+stdinFailure : Io.Error -> T5.IO.IOException
+stdinFailure error =
+    { kind = T5.IO.InvalidArgument, location = "hGetLine", description = Io.errorToString error, path = Just "<stdin>" }
+
+
+hPutStr : Handle -> String -> IO ()
+hPutStr handle text =
+    case handle of
+        Stdout ->
+            Console.print text
+
+        Stderr ->
+            Console.eprint text
+
+        Open fd path ->
+            call (putTextRaw fd path text)
+
+
+hPutStrLn : Handle -> String -> IO ()
+hPutStrLn handle text =
+    hPutStr handle (text ++ "\n")
+
+
+hPutBuilder : Handle -> Builder -> IO ()
+hPutBuilder handle builder =
+    let
+        bytes =
+            fromVector (Kernel.ByteString.toVector (Kernel.Builder.toByteString builder))
+    in
+    case handle of
+        Stdout ->
+            call (putRaw 1 "<stdout>" bytes)
+
+        Stderr ->
+            call (putRaw 2 "<stderr>" bytes)
+
+        Open fd path ->
+            call (putRaw fd path bytes)
+
+
+hFlush : Handle -> IO ()
+hFlush handle =
+    case handle of
+        Stdout ->
+            Console.flush
+
+        _ ->
+            T5.IO.ok ()
+
+
+hIsTerminalDevice : Handle -> IO Bool
+hIsTerminalDevice handle =
+    case handle of
+        Stdout ->
+            Console.isTerminal Console.Stdout
+
+        Stderr ->
+            Console.isTerminal Console.Stderr
+
+        Open _ _ ->
+            T5.IO.ok False
+
+
+
+-- OPEN FILES: nothing is held back, so that closing one only gives it back to the system
+
+
+type IOMode
+    = ReadMode
+    | WriteMode
+    | AppendMode
+
+
+openFile : String -> IOMode -> IO Handle
+openFile path mode =
+    let
+        number =
+            case mode of
+                ReadMode ->
+                    0
+
+                WriteMode ->
+                    1
+
+                AppendMode ->
+                    2
+    in
+    T5.IO.map (\fd -> Open fd path) (call (openRaw 1 number path))
+
+
+openTempFile : String -> String -> IO ( String, Handle )
+openTempFile directory template =
+    T5.IO.map opened (call (openTempRaw False directory template))
+
+
+openBinaryTempFile : String -> String -> IO ( String, Handle )
+openBinaryTempFile directory template =
+    T5.IO.map opened (call (openTempRaw True directory template))
+
+
+{-| "fd path"
+-}
+opened : String -> ( String, Handle )
+opened text =
+    case String.indexes " " text of
+        i :: _ ->
+            let
+                path =
+                    String.dropLeft (i + 1) text
+            in
+            ( path, Open (Maybe.withDefault -1 (String.toInt (String.left i text))) path )
+
+        [] ->
+            ( text, Open -1 text )
+
+
+hClose : Handle -> IO ()
+hClose handle =
+    case handle of
+        Open fd path ->
+            call (closeRaw fd path)
+
+        _ ->
+            hFlush handle
+
+
+
+-- WHOLE FILES
+
+
+{-| The Haskell function that opens the file: its name is in the text of a failure.
+-}
+type Opener
+    = WithBinaryFile
+    | OpenFile
+    | WithFile
+
+
+opener : Opener -> Int
+opener which =
+    case which of
+        WithBinaryFile ->
+            0
+
+        OpenFile ->
+            1
+
+        WithFile ->
+            2
+
+
+readText : String -> IO String
+readText path =
+    call (readTextRaw (opener OpenFile) path)
+
+
+writeText : String -> String -> IO ()
+writeText path text =
+    call (writeTextRaw 0 path text)
+
+
+appendText : String -> String -> IO ()
+appendText path text =
+    call (writeTextRaw 1 path text)
+
+
+readBytes : String -> IO ByteString
+readBytes path =
+    readBytesAt WithBinaryFile path
+
+
+readBytesAt : Opener -> String -> IO ByteString
+readBytesAt which path =
+    T5.IO.map (\bytes -> Kernel.ByteString.fromVector (toVector bytes)) (call (readRaw (opener which) path))
+
+
+writeBytes : String -> ByteString -> IO ()
+writeBytes path bytes =
+    writeBytesAt WithBinaryFile path bytes
+
+
+writeBytesAt : Opener -> String -> ByteString -> IO ()
+writeBytesAt which path bytes =
+    call (writeRaw (opener which) 1 path (fromVector (Kernel.ByteString.toVector bytes)))
+
+
+writeBuilder : String -> Builder -> IO ()
+writeBuilder path builder =
+    call (writeRaw (opener WithBinaryFile) 0 path (fromVector (Kernel.ByteString.toVector (Kernel.Builder.toByteString builder))))
+
+
+
+-- THE LOCK
+
+
+type FileLock
+    = FileLock Int
+
+
+type SharedExclusive
+    = Shared
+    | Exclusive
+
+
+{-| It waits until no other process has the lock: the Haskell compiler's lock is the same one.
+-}
+withFileLock : String -> SharedExclusive -> (FileLock -> IO a) -> IO a
+withFileLock path mode use =
+    T5.IO.bracket
+        (T5.IO.map FileLock (call (lockRaw (mode == Exclusive) path)))
+        (\(FileLock fd) -> call (closeRaw fd path))
+        use
+
+
+
+-- THE FILE SYSTEM
+
+
+{-| 1: a file, 2: a directory, 3: a symbolic link; `follow`: what the link points to.
+-}
+kindAt : Bool -> String -> IO Int
+kindAt follow path =
+    call (kindRaw follow path)
+
+
+directoryKind : Int
+directoryKind =
+    2
+
+
+doesFileExist : String -> IO Bool
+doesFileExist path =
+    orElse False (T5.IO.map (\kind -> kind /= directoryKind) (kindAt True path))
+
+
+doesDirectoryExist : String -> IO Bool
+doesDirectoryExist path =
+    orElse False (T5.IO.map (\kind -> kind == directoryKind) (kindAt True path))
+
+
+createDirectoryIfMissing : Bool -> String -> IO ()
+createDirectoryIfMissing withParents path =
+    let
+        parents =
+            if path == "" then
+                []
+
+            else
+                List.foldl joined [] (T5.FilePath.splitDirectories (T5.FilePath.normalise path))
+    in
+    createDirectories
+        (if withParents then
+            parents
+
+         else
+            List.take 1 parents
+        )
+
+
+joined : String -> List String -> List String
+joined part before =
+    case before of
+        parent :: _ ->
+            T5.FilePath.combine parent part :: before
+
+        [] ->
+            [ part ]
+
+
+{-| The directory is first; its parents follow and are made only when it needs them.
+-}
+createDirectories : List String -> IO ()
+createDirectories paths =
+    case paths of
+        [] ->
+            T5.IO.ok ()
+
+        [ path ] ->
+            createOne path T5.IO.throwIO
+
+        path :: parents ->
+            createOne path
+                (\_ -> T5.IO.chain (createDirectories parents) (\_ -> createOne path T5.IO.throwIO))
+
+
+createOne : String -> (T5.IO.IOException -> IO ()) -> IO ()
+createOne path whenMissing =
+    T5.IO.catchIO (call (mkdirRaw path))
+        (\error ->
+            if error.kind == T5.IO.NoSuchThing then
+                whenMissing error
+
+            else if error.kind == T5.IO.AlreadyExists || error.kind == T5.IO.PermissionDenied then
+                T5.IO.chain (doesDirectoryExist path)
+                    (\there ->
+                        if there then
+                            T5.IO.ok ()
+
+                        else
+                            T5.IO.throwIO error
+                    )
+
+            else
+                T5.IO.throwIO error
+        )
+
+
+{-| In the order of the system, as in Haskell. A name that is not UTF-8 has U+FFFD for each wrong byte (Haskell keeps it).
+-}
+getDirectoryContents : String -> IO (List String)
+getDirectoryContents path =
+    within "getDirectoryContents" (T5.IO.map items (call (namesRaw path)))
+
+
+items : String -> List String
+items text =
+    if text == "" then
+        []
+
+    else
+        String.split "\u{0000}" (String.dropRight 1 text)
+
+
+listDirectory : String -> IO (List String)
+listDirectory path =
+    T5.IO.map (List.filter (\name -> name /= "." && name /= "..")) (getDirectoryContents path)
+
+
+removeFile : String -> IO ()
+removeFile path =
+    call (unlinkRaw path)
+
+
+removeDirectoryRecursive : String -> IO ()
+removeDirectoryRecursive path =
+    within "removeDirectoryRecursive"
+        (T5.IO.chain (kindAt False path)
+            (\kind ->
+                if kind == directoryKind then
+                    removeContents path
+
+                else
+                    inappropriate path "not a directory"
+            )
+        )
+
+
+removeContents : String -> IO ()
+removeContents path =
+    within "removeContentsRecursive"
+        (T5.IO.chain (listDirectory path)
+            (\names ->
+                T5.IO.chain (T5.IO.forEach (\name -> removePath (T5.FilePath.combine path name)) names)
+                    (\_ -> call (rmdirRaw path))
+            )
+        )
+
+
+removePath : String -> IO ()
+removePath path =
+    within "removePathRecursive"
+        (T5.IO.chain (kindAt False path)
+            (\kind ->
+                if kind == directoryKind then
+                    removeContents path
+
+                else
+                    call (unlinkRaw path)
+            )
+        )
+
+
+renameFile : String -> String -> IO ()
+renameFile from to =
+    within "renameFile"
+        (T5.IO.chain (refuseDirectory from)
+            (\_ ->
+                T5.IO.catchIO (within "renamePath" (call (renameRaw from to)))
+                    (\error -> T5.IO.chain (refuseDirectory to) (\_ -> T5.IO.throwIO error))
+            )
+        )
+
+
+refuseDirectory : String -> IO ()
+refuseDirectory path =
+    T5.IO.chain (orElse 0 (kindAt False path))
+        (\kind ->
+            if kind == directoryKind then
+                inappropriate path "is a directory"
+
+            else
+                T5.IO.ok ()
+        )
+
+
+getCurrentDirectory : IO String
+getCurrentDirectory =
+    within "getCurrentDirectory"
+        (T5.IO.catchIO (call cwdRaw)
+            (\error ->
+                T5.IO.throwIO
+                    (if error.kind == T5.IO.NoSuchThing then
+                        { error | description = "Current working directory no longer exists" }
+
+                     else
+                        error
+                    )
+            )
+        )
+
+
+withCurrentDirectory : String -> IO a -> IO a
+withCurrentDirectory path action =
+    T5.IO.bracket getCurrentDirectory
+        (\before -> call (chdirRaw before))
+        (\_ -> T5.IO.chain (call (chdirRaw path)) (\_ -> action))
+
+
+prependCurrentDirectory : String -> IO String
+prependCurrentDirectory path =
+    if T5.FilePath.isAbsolute path then
+        T5.IO.ok path
+
+    else
+        within "prependCurrentDirectory" (T5.IO.map (\here -> T5.FilePath.combine here path) (call cwdRaw))
+
+
+makeAbsolute : String -> IO String
+makeAbsolute path =
+    about path
+        (within "makeAbsolute"
+            (T5.IO.map
+                (\full ->
+                    if T5.FilePath.hasTrailingPathSeparator path then
+                        T5.FilePath.addTrailingPathSeparator (T5.FilePath.normalise full)
+
+                    else
+                        T5.FilePath.dropTrailingPathSeparator (T5.FilePath.normalise full)
+                )
+                (prependCurrentDirectory path)
+            )
+        )
+
+
+{-| The longest part that exists is made real by the system; what follows stays, with its links to nowhere followed up to 64 times.
+-}
+canonicalizePath : String -> IO String
+canonicalizePath path =
+    about path
+        (within "canonicalizePath"
+            (T5.IO.chain (prependCurrentDirectory path)
+                (\full ->
+                    T5.IO.map (\real -> T5.FilePath.dropTrailingPathSeparator (T5.FilePath.normalise real))
+                        (canonicalizeHelp 64 Nothing (T5.FilePath.normalise full))
+                )
+            )
+        )
+
+
+canonicalizeHelp : Int -> Maybe String -> String -> IO String
+canonicalizeHelp rounds fallback path =
+    case fallback of
+        Just found ->
+            if rounds <= 0 then
+                T5.IO.ok found
+
+            else
+                realPrefix rounds fallback path (List.reverse (T5.FilePath.splitDirectories path)) []
+
+        Nothing ->
+            realPrefix rounds fallback path (List.reverse (T5.FilePath.splitDirectories path)) []
+
+
+realPrefix : Int -> Maybe String -> String -> List String -> List String -> IO String
+realPrefix rounds fallback path revPrefix suffix =
+    case revPrefix of
+        [] ->
+            T5.IO.ok path
+
+        last :: before ->
+            let
+                prefix =
+                    T5.FilePath.joinPath (List.reverse revPrefix)
+
+                shorter =
+                    \_ -> realPrefix rounds fallback path before (last :: suffix)
+            in
+            T5.IO.chain (T5.IO.tryIO (kindAt True prefix))
+                (\kind ->
+                    case kind of
+                        Err _ ->
+                            shorter ()
+
+                        Ok _ ->
+                            T5.IO.chain (T5.IO.tryIO (call (realpathRaw prefix)))
+                                (\result ->
+                                    case result of
+                                        Err _ ->
+                                            shorter ()
+
+                                        Ok real ->
+                                            realFurther rounds fallback real suffix
+                                )
+                )
+
+
+realFurther : Int -> Maybe String -> String -> List String -> IO String
+realFurther rounds fallback real suffix =
+    let
+        here =
+            T5.FilePath.joinPath (real :: suffix)
+    in
+    case suffix of
+        [] ->
+            T5.IO.ok here
+
+        next :: rest ->
+            T5.IO.chain (T5.IO.tryIO (call (readlinkRaw (T5.FilePath.combine real next))))
+                (\link ->
+                    case link of
+                        Err _ ->
+                            T5.IO.ok here
+
+                        Ok target ->
+                            canonicalizeHelp (rounds - 1)
+                                (Just (Maybe.withDefault here fallback))
+                                (T5.FilePath.normalise (T5.FilePath.joinPath (T5.FilePath.combine real target :: rest)))
+                )
+
+
+getAppUserDataDirectory : String -> IO String
+getAppUserDataDirectory name =
+    T5.IO.chain (lookupEnv "HOME")
+        (\home ->
+            T5.IO.map (\directory -> directory ++ "/." ++ name)
+                (case home of
+                    Just directory ->
+                        if directory == "" then
+                            within "getAppUserDataDirectory" (call homeRaw)
+
+                        else
+                            T5.IO.ok directory
+
+                    Nothing ->
+                        within "getAppUserDataDirectory" (call homeRaw)
+                )
+        )
+
+
+{-| TMPDIR, otherwise "/tmp". (Windows: GetTempPathW.)
+-}
+getTemporaryDirectory : IO String
+getTemporaryDirectory =
+    T5.IO.map (Maybe.withDefault "/tmp") (lookupEnv "TMPDIR")
+
+
+findExecutable : String -> IO (Maybe String)
+findExecutable name =
+    if T5.FilePath.isAbsolute name then
+        findIn name [ "" ]
+
+    else
+        T5.IO.chain (lookupEnv "PATH")
+            (\path ->
+                case path of
+                    Just directories ->
+                        findIn name (String.split ":" directories)
+
+                    Nothing ->
+                        T5.IO.throwIO { kind = T5.IO.NoSuchThing, location = "getEnv", description = "no environment variable", path = Just "PATH" }
+            )
+
+
+findIn : String -> List String -> IO (Maybe String)
+findIn name directories =
+    case directories of
+        [] ->
+            T5.IO.ok Nothing
+
+        directory :: rest ->
+            let
+                path =
+                    if T5.FilePath.isAbsolute name then
+                        name
+
+                    else if directory == "" then
+                        T5.FilePath.combine "." name
+
+                    else
+                        T5.FilePath.combine directory name
+            in
+            T5.IO.chain (doesFileExist path)
+                (\there ->
+                    if there then
+                        T5.IO.chain (getPermissions path)
+                            (\permissions ->
+                                if permissions.executable then
+                                    T5.IO.ok (Just path)
+
+                                else
+                                    findIn name rest
+                            )
+
+                    else
+                        findIn name rest
+                )
+
+
+type alias Permissions =
+    { readable : Bool, writable : Bool, executable : Bool, searchable : Bool }
+
+
+getPermissions : String -> IO Permissions
+getPermissions path =
+    within "getPermissions"
+        (T5.IO.chain (kindAt True (orHere path))
+            (\kind ->
+                T5.IO.map
+                    (\bits ->
+                        { readable = modBy 2 bits == 1
+                        , writable = modBy 4 bits >= 2
+                        , executable = bits >= 4 && kind /= directoryKind
+                        , searchable = bits >= 4 && kind == directoryKind
+                        }
+                    )
+                    (call (accessRaw (orHere path)))
+            )
+        )
+
+
+orHere : String -> String
+orHere path =
+    if path == "" then
+        "."
+
+    else
+        path
+
+
+writable : Permissions -> Bool
+writable permissions =
+    permissions.writable
+
+
+executable : Permissions -> Bool
+executable permissions =
+    permissions.executable
+
+
+{-| `getModificationTime`, in nanoseconds since 1970
+-}
+getModificationNanos : String -> IO Int
+getModificationNanos path =
+    within "getModificationTime" (call (modifiedRaw (orHere path)))
+
+
+{-| `chmod`: `0o755` is 493.
+-}
+setMode : Int -> String -> IO ()
+setMode mode path =
+    call (chmodRaw mode path)
+
+
+
+-- PROCESSES
+
+
+{-| The fields that the compiler sets; `delegate_ctlc`: Ctrl-C is for the process, this program waits for its end.
+-}
+type alias CreateProcess =
+    { program : String
+    , arguments : List String
+    , cwd : Maybe String
+    , std_in : StdStream
+    , std_out : StdStream
+    , std_err : StdStream
+    , delegate_ctlc : Bool
+    }
+
+
+type StdStream
+    = Inherit
+    | NoStream
+    | UseHandle Handle
+
+
+type ProcessHandle
+    = ProcessHandle Int
+
+
+proc : String -> List String -> CreateProcess
+proc program arguments =
+    { program = program
+    , arguments = arguments
+    , cwd = Nothing
+    , std_in = Inherit
+    , std_out = Inherit
+    , std_err = Inherit
+    , delegate_ctlc = False
+    }
+
+
+{-| The handles of `UseHandle` are closed here when the process has them, as in Haskell. No pipe is made, so that the three handles are
+always Nothing.
+-}
+withCreateProcess : CreateProcess -> (Maybe Handle -> Maybe Handle -> Maybe Handle -> ProcessHandle -> IO a) -> IO a
+withCreateProcess process use =
+    T5.IO.bracket (spawn process)
+        (\(ProcessHandle slot) -> never_ (endRaw slot))
+        (\handle -> use Nothing Nothing Nothing handle)
+
+
+spawn : CreateProcess -> IO ProcessHandle
+spawn process =
+    let
+        streams =
+            [ process.std_in, process.std_out, process.std_err ]
+
+        start =
+            spawnRaw process.program
+                (joinArguments process.arguments)
+                (toCwd process.cwd)
+                process.delegate_ctlc
+                (toStream process.std_in)
+                (toStream process.std_out)
+                (toStream process.std_err)
+    in
+    T5.IO.chain (checkArguments process.program process.arguments)
+        (\_ -> T5.IO.finally (T5.IO.map ProcessHandle (call start)) (closeAll [] streams))
+
+
+closeAll : List Int -> List StdStream -> IO ()
+closeAll closed streams =
+    case streams of
+        (UseHandle (Open fd path)) :: rest ->
+            if List.member fd closed then
+                closeAll closed rest
+
+            else
+                T5.IO.chain (call (closeRaw fd path)) (\_ -> closeAll (fd :: closed) rest)
+
+        _ :: rest ->
+            closeAll closed rest
+
+        [] ->
+            T5.IO.ok ()
+
+
+toCwd : Maybe String -> String
+toCwd directory =
+    case directory of
+        Just path ->
+            "P" ++ path
+
+        Nothing ->
+            ""
+
+
+toStream : StdStream -> Int
+toStream stream =
+    case stream of
+        Inherit ->
+            -1
+
+        NoStream ->
+            -2
+
+        UseHandle Stdout ->
+            1
+
+        UseHandle Stderr ->
+            2
+
+        UseHandle (Open fd _) ->
+            fd
+
+
+joinArguments : List String -> String
+joinArguments arguments =
+    String.concat (List.map (\argument -> argument ++ "\u{0000}") arguments)
+
+
+checkArguments : String -> List String -> IO ()
+checkArguments program arguments =
+    if List.any (String.contains "\u{0000}") arguments then
+        T5.IO.throwIO { kind = T5.IO.InvalidArgument, location = "createProcess", description = "an argument has a NUL", path = Just program }
+
+    else
+        T5.IO.ok ()
+
+
+waitForProcess : ProcessHandle -> IO ExitCode
+waitForProcess (ProcessHandle slot) =
+    T5.IO.map toExitCode (call (waitRaw slot))
+
+
+toExitCode : Int -> ExitCode
+toExitCode code =
+    if code == 0 then
+        T5.IO.ExitSuccess
+
+    else
+        T5.IO.ExitFailure code
+
+
+readProcessWithExitCode : String -> List String -> String -> IO ( ExitCode, String, String )
+readProcessWithExitCode program arguments input =
+    T5.IO.chain (checkArguments program arguments)
+        (\_ ->
+            T5.IO.chain (call (runRaw program (joinArguments arguments) input))
+                (\code ->
+                    T5.IO.chain (call (capturedRaw 1))
+                        (\out -> T5.IO.map (\err -> ( toExitCode code, out, err )) (call (capturedRaw 2)))
+                )
+        )
+
+
+
+-- WHAT THE PROGRAM REMEMBERS (an IORef at the top of a Haskell module)
+
+
+getFlag : Int -> IO Bool
+getFlag which =
+    T5.IO.map (\value -> value /= 0) (never_ (getCellRaw which))
+
+
+setFlag : Int -> Bool -> IO ()
+setFlag which value =
+    never_
+        (setCellRaw which
+            (if value then
+                1
+
+             else
+                0
+            )
+        )
+
+
+{-| The failures that are kept until later, from this place on.
+-}
+type Deferred
+    = Deferred Int
+
+
+deferred : IO Deferred
+deferred =
+    T5.IO.map Deferred (never_ keptRaw)
+
+
+defer : IO () -> IO ()
+defer action =
+    T5.IO.catchIO action (\error -> never_ (keepRaw (encode error)))
+
+
+encode : T5.IO.IOException -> String
+encode error =
+    letterOf error.kind ++ error.location ++ "\u{0000}" ++ error.description ++ "\u{0000}" ++ toPath error.path
+
+
+{-| The first of them fails now; all are forgotten.
+-}
+throwDeferred : Deferred -> IO ()
+throwDeferred (Deferred from) =
+    T5.IO.chain (never_ (takeKeptRaw from))
+        (\text ->
+            if text == "" then
+                T5.IO.ok ()
+
+            else
+                T5.IO.throwIO (exception text)
+        )
+
+
+
+-- THE C SIDE: t5_io.c
+
+
+extern "t5_io_os" osRaw : Int -> String
+extern task "t5_io_setenv" setEnvRaw : String -> String -> Task String ()
+extern task "t5_io_exe" exeRaw : Task String String
+extern "t5_io_to_vector" toVector : Bytes -> Vector Word8
+extern "t5_io_from_vector" fromVector : Vector Word8 -> Bytes
+extern task "t5_io_read" readRaw : Int -> String -> Task String Bytes
+extern task "t5_io_read_text" readTextRaw : Int -> String -> Task String String
+extern task "t5_io_write" writeRaw : Int -> Int -> String -> Bytes -> Task String ()
+extern task "t5_io_write_text" writeTextRaw : Int -> String -> String -> Task String ()
+extern task "t5_io_open" openRaw : Int -> Int -> String -> Task String Int
+extern task "t5_io_open_temp" openTempRaw : Bool -> String -> String -> Task String String
+extern task "t5_io_put" putRaw : Int -> String -> Bytes -> Task String ()
+extern task "t5_io_put_text" putTextRaw : Int -> String -> String -> Task String ()
+extern task "t5_io_close" closeRaw : Int -> String -> Task String ()
+extern task "t5_io_lock" lockRaw : Bool -> String -> Task String Int
+extern task "t5_io_kind" kindRaw : Bool -> String -> Task String Int
+extern task "t5_io_modified" modifiedRaw : String -> Task String Int
+extern task "t5_io_access" accessRaw : String -> Task String Int
+extern task "t5_io_mkdir" mkdirRaw : String -> Task String ()
+extern task "t5_io_rmdir" rmdirRaw : String -> Task String ()
+extern task "t5_io_unlink" unlinkRaw : String -> Task String ()
+extern task "t5_io_rename" renameRaw : String -> String -> Task String ()
+extern task "t5_io_names" namesRaw : String -> Task String String
+extern task "t5_io_cwd" cwdRaw : Task String String
+extern task "t5_io_chdir" chdirRaw : String -> Task String ()
+extern task "t5_io_chmod" chmodRaw : Int -> String -> Task String ()
+extern task "t5_io_realpath" realpathRaw : String -> Task String String
+extern task "t5_io_readlink" readlinkRaw : String -> Task String String
+extern task "t5_io_home" homeRaw : Task String String
+extern task "t5_io_spawn" spawnRaw : String -> String -> String -> Bool -> Int -> Int -> Int -> Task String Int
+extern task "t5_io_wait" waitRaw : Int -> Task String Int
+extern task "t5_io_end" endRaw : Int -> Task Never ()
+extern task "t5_io_run" runRaw : String -> String -> String -> Task String Int
+extern task "t5_io_captured" capturedRaw : Int -> Task String String
+extern task "t5_io_get_cell" getCellRaw : Int -> Task Never Int
+extern task "t5_io_set_cell" setCellRaw : Int -> Int -> Task Never ()
+extern task "t5_io_keep" keepRaw : String -> Task Never ()
+extern task "t5_io_kept" keptRaw : Task Never Int
+extern task "t5_io_take_kept" takeKeptRaw : Int -> Task Never String

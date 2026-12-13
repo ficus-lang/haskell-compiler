@@ -1,0 +1,278 @@
+module Builder.File exposing
+    ( Time
+    , getTime
+    , zeroTime
+    , Writer
+    , withWriter
+    , writeBuilder
+    , writeBuilder_
+    , writeUtf8
+    , readUtf8
+    , readBytes
+    , writeBytes
+    , writeBytes_
+    , exists
+    , sourceExtensions
+    , isSourceExtension
+    , existingModuleFiles
+    , remove
+    , removeDir
+    , eTime
+    , dTime
+    , ePath
+    , dPath
+    )
+
+
+{-| The Haskell module File, by hand (T5-K2). There is one thread: a write "in the background" is done at once, and only its failure
+waits until `withWriter` ends, where Haskell raises it. So the locks of the paths are not needed. `Time`, `readBytes` and what follows
+are the translation.
+-}
+
+import Builder.Ficus.JsonMode as JsonMode
+import Compiler.Bytes.Decode as D
+import Compiler.Bytes.Encode as E
+import Compiler.String as S
+import Kernel.Builder
+import Kernel.ByteString
+import Kernel.IO
+import T5.FilePath
+import T5.IO
+import T5.String
+import Word32 exposing (Word32)
+
+
+
+-- TIME
+
+
+type Time
+    = Time { secs_ : Int, nanos_ : Word32 }
+    where
+        compare : Time -> Time -> Order
+        compare (Time a) (Time b) =
+            case Basics.compare a.secs_ b.secs_ of
+                EQ ->
+                    Basics.compare a.nanos_ b.nanos_
+
+                order ->
+                    order
+
+
+{-| Haskell makes the picoseconds a Word32 before it divides them by 1000, so `nanos_` is not the nanoseconds. The files of both
+compilers must agree: it stays.
+-}
+getTime : String -> T5.IO.IO Time
+getTime path =
+    T5.IO.map (\nanos -> Time { secs_ = (nanos - modBy 1000000000 nanos) // 1000000000, nanos_ = Word32.fromInt (modBy 4294967296 (1000 * modBy 1000000000 nanos) // 1000) })
+        (Kernel.IO.getModificationNanos path)
+
+
+zeroTime : Time
+zeroTime =
+    Time { secs_ = 0, nanos_ = 0 }
+
+
+
+-- FILE WRITER
+
+
+type Writer t
+    = Writer
+
+
+withWriter : (Writer t -> T5.IO.IO a) -> T5.IO.IO a
+withWriter callback =
+    T5.IO.chain Kernel.IO.deferred <| \failures ->
+    T5.IO.chain (callback Writer) <| \result ->
+    T5.IO.map (\_ -> result) (Kernel.IO.throwDeferred failures)
+
+
+
+-- WRITE BUILDER
+
+
+writeBuilder : Writer t -> String -> Kernel.Builder.Builder -> T5.IO.IO ()
+writeBuilder _ path builder =
+    writeBody path builder
+
+
+writeBody : String -> Kernel.Builder.Builder -> T5.IO.IO ()
+writeBody path builder =
+    T5.IO.chain (Kernel.IO.createDirectoryIfMissing True (T5.FilePath.dropFileName path)) <| \_ ->
+    Kernel.IO.writeBuilder path builder
+
+
+writeBuilder_ : Writer t -> String -> Kernel.Builder.Builder -> T5.IO.IO ()
+writeBuilder_ _ path builder =
+    Kernel.IO.defer (writeBody path builder)
+
+
+
+-- WRITE UTF-8
+
+
+writeUtf8 : Writer t -> String -> Kernel.ByteString.ByteString -> T5.IO.IO ()
+writeUtf8 _ path content =
+    Kernel.IO.writeBytesAt Kernel.IO.WithFile path content
+
+
+
+-- READ UTF-8: the bytes as they are, as in Haskell; whether they are UTF-8 is seen by the parser
+
+
+readUtf8 : String -> T5.IO.IO Kernel.ByteString.ByteString
+readUtf8 path =
+    Kernel.IO.readBytesAt Kernel.IO.WithFile path
+
+
+
+-- READ BYTES
+
+
+readBytes : D.Decoder a -> String -> T5.IO.IO (Maybe a)
+readBytes decoder path =
+    T5.IO.chain (Kernel.IO.doesFileExist path) <| \exists_ ->
+    if exists_ then
+        T5.IO.chain (D.fromFile decoder path) <| \result ->
+        case result of
+            Ok a ->
+                T5.IO.ok <| Just a
+
+            Err t ->
+                T5.IO.chain JsonMode.enabled <| \quiet ->
+                T5.IO.chain
+                    (if quiet then
+                         T5.IO.ok ()
+
+                     else
+                         Kernel.IO.hPutStrLn Kernel.IO.stderr <|
+                             T5.String.unlines
+                                 [ "+-------------------------------------------------------------------------------"
+                                 , "| Corrupt File: " ++ path
+                                 , "| Error when expecting: " ++ t
+                                 , "|"
+                                 , "| Please report this to https://github.com/elm/compiler/issues"
+                                 , "| Trying to continue anyway."
+                                 , "+-------------------------------------------------------------------------------"
+                                 ]
+                    ) <| \_ ->
+                T5.IO.ok Nothing
+
+    else
+        T5.IO.ok Nothing
+
+
+
+-- WRITE BYTES
+
+
+writeBytes : Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeBytes writer path func value =
+    writeBuilder writer path (func value)
+
+
+writeBytes_ : Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeBytes_ writer path func value =
+    writeBuilder_ writer path (func value)
+
+
+
+-- EXISTS
+
+
+exists : String -> T5.IO.IO Bool
+exists path =
+    Kernel.IO.doesFileExist path
+
+
+
+-- SOURCE FILES (Ficus: .fic is accepted beside .elm)
+
+
+sourceExtensions : List String
+sourceExtensions =
+    [ ".elm", ".fic" ]
+
+
+
+-- takes the extension with its dot, as FP.takeExtension gives it
+isSourceExtension : String -> Bool
+isSourceExtension ext =
+    List.member ext sourceExtensions
+
+
+
+-- all existing source files for one module: base is the path without extension
+existingModuleFiles : String -> T5.IO.IO (List String)
+existingModuleFiles base =
+    let
+        check ext =
+            T5.IO.chain (exists (T5.FilePath.addExtension base ext)) <| \found ->
+            T5.IO.ok <|
+                if found then
+                    [ T5.FilePath.addExtension base ext ]
+
+                else
+                    []
+    in
+    T5.IO.map List.concat (T5.IO.traverse check sourceExtensions)
+
+
+
+-- REMOVE FILES
+
+
+remove : String -> T5.IO.IO ()
+remove path =
+    T5.IO.chain (Kernel.IO.doesFileExist path) <| \exists_ ->
+    if exists_ then
+        Kernel.IO.removeFile path
+
+    else
+        T5.IO.ok ()
+
+
+removeDir : String -> T5.IO.IO ()
+removeDir path =
+    T5.IO.chain (Kernel.IO.doesDirectoryExist path) <| \exists_ ->
+    if exists_ then
+        Kernel.IO.removeDirectoryRecursive path
+
+    else
+        T5.IO.ok ()
+
+
+
+--------------------------------------------------------------------------------
+-- BINARY FORMAT ---------------------------------------------------------------
+--------------------------------------------------------------------------------
+
+
+-- BINARY ENCODE/DECODE TIME
+
+
+eTime : Time -> Kernel.Builder.Builder
+eTime (Time r) =
+    Kernel.Builder.append (E.i64 r.secs_) (E.u32 r.nanos_)
+
+
+dTime : D.Decoder Time
+dTime =
+    D.map2 (\secs_ nanos_ -> Time { secs_ = secs_, nanos_ = nanos_ }) D.i64 D.u32
+
+
+
+-- BINARY ENCODE/DECODE PATH
+--
+-- PERF figure out better way to store FilePaths as dense UTF-8
+
+
+ePath : String -> Kernel.Builder.Builder
+ePath path =
+    E.string16 (S.fromChars path)
+
+
+dPath : D.Decoder String
+dPath =
+    D.map S.toChars D.string16

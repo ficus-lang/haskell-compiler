@@ -1,4 +1,4 @@
-module T5.Char exposing (isAlpha, isAlphaNum, isUpper, isLower, isSpace, isAsciiUpper, isAsciiLower, toUpper, toLower, intToDigit, digitToInt)
+module T5.Char exposing (isAlpha, isAlphaNum, isUpper, isLower, isSpace, isAsciiUpper, isAsciiLower, toUpper, toLower, intToDigit, digitToInt, Category(..), category, isControl)
 
 -- Haskell's Data.Char (R15), where Elm's Char differs: all of Unicode, by the tables of T5.CharTable, and one character for
 -- one character (`toUpper 'ß'` is 'ß').
@@ -183,3 +183,44 @@ digitToInt char =
 
     else
         T5.Crash.crash "Char.digitToInt" 0 "Char.digitToInt: not a digit"
+
+
+{-| Data.Char.GeneralCategory, as far as Reporting.Error.OddChar asks for it.
+-}
+type Category
+    = Space
+    | Format
+    | OtherCategory
+
+
+category : Char -> Category
+category char =
+    let
+        code =
+            Char.toCode char
+
+        among ranges =
+            List.any (\( low, high ) -> low <= code && code <= high) ranges
+    in
+    if among [ ( 32, 32 ), ( 160, 160 ), ( 5760, 5760 ), ( 8192, 8202 ), ( 8239, 8239 ), ( 8287, 8287 ), ( 12288, 12288 ) ] then
+        Space
+
+    else if among formats then
+        Format
+
+    else
+        OtherCategory
+
+
+formats : List ( Int, Int )
+formats =
+    [ ( 173, 173 ), ( 1536, 1541 ), ( 1564, 1564 ), ( 1757, 1757 ), ( 1807, 1807 ), ( 2192, 2193 ), ( 2274, 2274 ), ( 6158, 6158 ), ( 8203, 8207 ), ( 8234, 8238 ), ( 8288, 8292 ), ( 8294, 8303 ), ( 65279, 65279 ), ( 65529, 65531 ), ( 69821, 69821 ), ( 69837, 69837 ), ( 78896, 78911 ), ( 113824, 113827 ), ( 119155, 119162 ), ( 917505, 917505 ), ( 917536, 917631 ) ]
+
+
+isControl : Char -> Bool
+isControl char =
+    let
+        code =
+            Char.toCode char
+    in
+    code < 32 || (code >= 127 && code < 160)

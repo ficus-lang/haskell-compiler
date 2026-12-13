@@ -21,12 +21,12 @@
 6	AST.Utils.Type	dealias dealiasHelp dealiasHelp/go dealiasRecord iteratedDealias dealiasField
 6	Json.Decode	pValue pObject pField pObjectHelp pArray pArrayHelp
 6	Nitpick.PatternMatches	checkExpr checkIfBranch checkDef checkCases checkCaseBranch checkField
-5	Ficus.JsElab.Expr	elabDef elabExpr headOf elabLocalDef letCopies
 5	Ficus.Mono.Spec.Members	containerMember memberClone memberCloneAt derivedAt containerMembers
 5	Elm.Details	crawlFile crawlImports crawlModule crawlKernel crawlOverlay
 4	Canonicalize.Kind	paramKinds walkType walkField walkRow
 4	Canonicalize.Pattern	canonicalize canonicalizeCtor canonicalizeCtor/toCanonicalArg canonicalizeList
 4	Canonicalize.Type	canonicalize canonicalizeType canonicalizeFields canonicalizeFields/canonicalizeField
+4	Ficus.JsElab.Expr	elabDef elabExpr headOf elabLocalDef
 4	Ficus.Mono.Borrow	ownedVars/borrowed ownedVars/owned ownedVars/call ownedVars/headUse
 4	Ficus.Mono.Hoist	walk walk/sub node node/sub
 4	Ficus.Mono.KnownAlt	unswitch walk visit unswitch/refuse

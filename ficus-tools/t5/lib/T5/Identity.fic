@@ -1,0 +1,54 @@
+module T5.Identity exposing (andDo, andMap, chain, foldl, forEach, map, map2, ok, sequence, traverse)
+
+{-| Data.Functor.Identity: a value of `Identity a` is the `a` itself.
+-}
+
+
+ok : a -> a
+ok value =
+    value
+
+
+map : (a -> b) -> a -> b
+map func value =
+    func value
+
+
+andMap : a -> (a -> b) -> b
+andMap value func =
+    func value
+
+
+chain : a -> (a -> b) -> b
+chain value next =
+    next value
+
+
+andDo : a -> b -> b
+andDo _ next =
+    next
+
+
+map2 : (a -> b -> c) -> a -> b -> c
+map2 func first second =
+    func first second
+
+
+traverse : (a -> b) -> List a -> List b
+traverse =
+    List.map
+
+
+forEach : (a -> b) -> List a -> ()
+forEach _ _ =
+    ()
+
+
+sequence : List a -> List a
+sequence list =
+    list
+
+
+foldl : (b -> a -> b) -> b -> List a -> b
+foldl step start list =
+    List.foldl (\item state -> step state item) start list

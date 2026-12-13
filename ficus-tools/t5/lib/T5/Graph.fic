@@ -1,0 +1,191 @@
+module T5.Graph exposing (Graph, SCC(..), Tree(..), flattenSCC, scc, stronglyConnComp)
+
+{-| Data.Graph of containers 0.7: the same components in the same order, which decides the order of the output. The walks keep their
+own stack, so a chain of a million vertices is no problem.
+-}
+
+import T5.Array exposing (Array)
+import Vector exposing (Vector)
+
+
+type alias Graph =
+    Array Int (List Int)
+
+
+type Tree a
+    = Node a (List (Tree a))
+
+
+type SCC a
+    = AcyclicSCC a
+    | CyclicSCC (List a)
+
+
+scc : Graph -> List (Tree Int)
+scc graph =
+    let
+        edges =
+            Vector.fromList (T5.Array.elems graph)
+    in
+    trees edges (finished (transposed edges))
+
+
+{-| Each vertex with an edge to the index, the last one first.
+-}
+transposed : Vector (List Int) -> Vector (List Int)
+transposed edges =
+    let
+        turn from targets back =
+            case targets of
+                [] ->
+                    back
+
+                to :: rest ->
+                    turn from rest (Vector.set to (from :: at to back) back)
+
+        go from back =
+            if from >= Vector.length edges then
+                back
+
+            else
+                go (from + 1) (turn from (at from edges) back)
+    in
+    go 0 (Vector.initialize (Vector.length edges) (\_ -> []))
+
+
+at : Int -> Vector (List Int) -> List Int
+at index lists =
+    Maybe.withDefault [] (Vector.get index lists)
+
+
+{-| The vertices by the time their walk ended, the last one first.
+-}
+finished : Vector (List Int) -> List Int
+finished edges =
+    let
+        count =
+            Vector.length edges
+
+        go todo stack seen done =
+            case todo of
+                vertex :: rest ->
+                    if Vector.get vertex seen == Just True then
+                        go rest stack seen done
+
+                    else
+                        go (at vertex edges) (( vertex, rest ) :: stack) (Vector.set vertex True seen) done
+
+                [] ->
+                    case stack of
+                        [] ->
+                            done
+
+                        ( vertex, rest ) :: above ->
+                            go rest above seen (vertex :: done)
+    in
+    go (List.range 0 (count - 1)) [] (Vector.initialize count (\_ -> False)) []
+
+
+trees : Vector (List Int) -> List Int -> List (Tree Int)
+trees edges roots =
+    let
+        go todo built stack seen =
+            case todo of
+                vertex :: rest ->
+                    if Vector.get vertex seen == Just True then
+                        go rest built stack seen
+
+                    else
+                        go (at vertex edges) [] (( vertex, rest, built ) :: stack) (Vector.set vertex True seen)
+
+                [] ->
+                    case stack of
+                        [] ->
+                            List.reverse built
+
+                        ( vertex, rest, before ) :: above ->
+                            go rest (Node vertex (List.reverse built) :: before) above seen
+    in
+    go roots [] [] (Vector.initialize (Vector.length edges) (\_ -> False))
+
+
+stronglyConnComp : List ( node, comparable, List comparable ) -> List (SCC node)
+stronglyConnComp items =
+    let
+        sorted =
+            Vector.fromList (List.sortWith (\( _, a, _ ) ( _, b, _ ) -> compare a b) items)
+
+        find key low high =
+            if low > high then
+                Nothing
+
+            else
+                let
+                    middle =
+                        low + (high - low) // 2
+                in
+                case Vector.get middle sorted of
+                    Nothing ->
+                        Nothing
+
+                    Just ( _, other, _ ) ->
+                        case compare key other of
+                            LT ->
+                                find key low (middle - 1)
+
+                            EQ ->
+                                Just middle
+
+                            GT ->
+                                find key (middle + 1) high
+
+        edges =
+            Vector.map (\( _, _, keys ) -> List.filterMap (\key -> find key 0 (Vector.length sorted - 1)) keys) sorted
+
+        node index rest =
+            case Vector.get index sorted of
+                Just ( value, _, _ ) ->
+                    value :: rest
+
+                Nothing ->
+                    rest
+
+        component (Node vertex below) =
+            if below == [] && not (List.member vertex (at vertex edges)) then
+                List.map AcyclicSCC (node vertex [])
+
+            else
+                [ CyclicSCC (node vertex (preorder node below)) ]
+    in
+    List.concatMap component (trees edges (finished (transposed edges)))
+
+
+{-| The nodes below, from left to right, each before its own.
+-}
+preorder : (Int -> List node -> List node) -> List (Tree Int) -> List node
+preorder node forest =
+    let
+        go todo stack done =
+            case todo of
+                (Node vertex below) :: rest ->
+                    go below (rest :: stack) (node vertex done)
+
+                [] ->
+                    case stack of
+                        [] ->
+                            List.reverse done
+
+                        next :: above ->
+                            go next above done
+    in
+    go forest [] []
+
+
+flattenSCC : SCC a -> List a
+flattenSCC component =
+    case component of
+        AcyclicSCC value ->
+            [ value ]
+
+        CyclicSCC values ->
+            values

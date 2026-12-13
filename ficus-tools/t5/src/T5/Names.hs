@@ -155,7 +155,7 @@ defaultModules = Set.fromList ["Basics", "List", "Maybe", "Result", "String", "C
 
 -- | Modules that come with the compiler and are found without a file.
 overlayModules :: Set.Set String
-overlayModules = Set.fromList ("Bitwise64" : "Vector" : [ t ++ w | t <- ["Word", "Int"], w <- ["8", "16", "32", "64"] ])
+overlayModules = Set.fromList ("Bitwise64" : "Vector" : "Lazy" : [ t ++ w | t <- ["Word", "Int"], w <- ["8", "16", "32", "64"] ])
 
 
 -- | What the default imports expose without a qualifier.

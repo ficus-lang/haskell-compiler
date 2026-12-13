@@ -1,0 +1,377 @@
+need	module	line	declaration	rule	what
+c	Canonicalize.Derive	221	stub	R20	infinite range
+c	Elm.Compiler.Type	70	toDoc	R7	refutable pattern binding
+make	Elm.Compiler.Type.Extract	173	extractTransitive	R12	append at Tuple2
+c	Elm.ModuleName	56	instance Context C:Context Canonical	R25	instance Context
+c	Elm.Package	216	instance Context C:Context Name	R25	instance Context
+make	Ficus.JsDomPatch	79	domRecover	R13	unsafePerformIO (lookupEnv) of a variable that the program sets itself
+c	Ficus.Mono.Facts	86	takeAll	R17	comparison of Bool
+c	Ficus.Mono.KnownAlt	273	selectorOf	R20	infinite range
+c	Ficus.Mono.LeafSplit	179	analyse	R20	recursive value rs
+c	Ficus.Mono.ManagerTable	66	managerSlots	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.ManagerTable	66	managerSlots	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.ManagerTable	104	mapPairs	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.ManagerTable	106	mapPairs	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.Modules	80	takeAll	R17	comparison of Bool
+c	Ficus.Mono.Print	69	renderProgram	R20	infinite range
+c	Ficus.Mono.Spec.Expr	389	specLet	R20	recursive value locals'
+c	Ficus.Mono.Spec.Main	74	specialize	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.Spec.Phases	118	requestManager	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.Spec.Phases	119	requestManager	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.Spec.Resolve	304	resolve	R17	Bool in the key of a Map or Set
+c	Ficus.ResolveTrace	44	emit	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
+make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
+make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>$<
+make	Generate.JavaScript.Expression	983	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>$<
+make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
+make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
+make	Generate.JavaScript.Expression	968	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	969	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	970	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	971	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	972	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	973	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	974	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	975	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
+make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.liftFixedToBounded
+make	Generate.JavaScript.Expression	983	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.liftFixedToBounded
+make	Generate.JavaScript.Expression	970	charUtf8	-	library name Data.ByteString.Builder.Prim.charUtf8
+make	Generate.JavaScript.Expression	66	generate	-	library name Data.ByteString.Builder.Prim.primBounded
+make	Generate.JavaScript.Expression	67	generate	-	library name Data.ByteString.Builder.Prim.primBounded
+make	Generate.JavaScript.Expression	871	generateIfTest	-	library name Data.ByteString.Builder.Prim.primBounded
+make	Generate.JavaScript.Expression	907	generateCaseValue	-	library name Data.ByteString.Builder.Prim.primBounded
+make	Generate.JavaScript.Expression	966	charUtf8	-	library type Data.ByteString.Builder.Prim.Internal.BoundedPrim
+c	Type.Dump	557	displayName	R20	infinite range
+c	Build	1002	DocsGoal	R18	GADT constructor
+c	Build	1003	DocsGoal	R18	GADT constructor
+c	Build	1004	DocsGoal	R18	GADT constructor
+make	Http	210	readArchiveHelp	-	library constructor Data.Binary.Get.Done
+make	Http	198	readArchiveHelp	-	library constructor Data.Binary.Get.Fail
+make	Http	201	readArchiveHelp	-	library constructor Data.Binary.Get.Partial
+make	Http	133	handleHttpException	-	library constructor Network.HTTP.Client.Types.HttpExceptionRequest
+make	Http	130	handleHttpException	-	library constructor Network.HTTP.Client.Types.InvalidUrlException
+make	Http	225	writePackage	-	library name Codec.Archive.Zip.eRelativePath
+make	Http	232	writeEntry	-	library name Codec.Archive.Zip.eRelativePath
+make	Http	241	writeEntry	-	library name Codec.Archive.Zip.fromEntry
+make	Http	220	writePackage	-	library name Codec.Archive.Zip.zEntries
+make	Http	184	readArchive	-	library name Data.Binary.Class.get
+make	Http	206	readArchiveHelp	-	library name Data.Binary.Get.pushChunk
+make	Http	184	readArchive	-	library name Data.Binary.Get.runGetIncremental
+make	Http	211	readArchiveHelp	-	library name Data.Digest.Pure.SHA.completeSha1Incremental
+make	Http	184	readArchive	-	library name Data.Digest.Pure.SHA.sha1Incremental
+other	Http	267	filePart	-	library name GHC.Internal.Data.String.fromString
+other	Http	276	jsonPart	-	library name GHC.Internal.Data.String.fromString
+other	Http	281	stringPart	-	library name GHC.Internal.Data.String.fromString
+make	Http	69	toUrl	-	library name Network.HTTP.Base.urlEncodeVars
+make	Http	97	fetch	-	library name Network.HTTP.Client.Body.brConsume
+make	Http	202	readArchiveHelp	-	library name Network.HTTP.Client.Body.brRead
+make	Http	96	fetch	-	library name Network.HTTP.Client.Core.withResponse
+make	Http	174	getArchive	-	library name Network.HTTP.Client.Core.withResponse
+other	Http	261	upload	-	library name Network.HTTP.Client.Core.withResponse
+make	Http	58	getManager	-	library name Network.HTTP.Client.Manager.newManager
+other	Http	255	upload	-	library name Network.HTTP.Client.MultipartFormData.formDataBody
+other	Http	281	stringPart	-	library name Network.HTTP.Client.MultipartFormData.partBS
+other	Http	276	jsonPart	-	library name Network.HTTP.Client.MultipartFormData.partFileRequestBody
+other	Http	267	filePart	-	library name Network.HTTP.Client.MultipartFormData.partFileSource
+make	Http	90	fetch	-	library name Network.HTTP.Client.Request.parseUrlThrow
+make	Http	168	getArchive	-	library name Network.HTTP.Client.Request.parseUrlThrow
+other	Http	253	upload	-	library name Network.HTTP.Client.Request.parseUrlThrow
+make	Http	58	getManager	-	library name Network.HTTP.Client.TLS.tlsManagerSettings
+other	Http	274	jsonPart	-	library name Network.HTTP.Client.Types.RequestBodyLBS
+make	Http	97	fetch	-	library name Network.HTTP.Client.Types.responseBody
+make	Http	175	getArchive	-	library name Network.HTTP.Client.Types.responseBody
+other	Http	259	upload	-	library name Network.HTTP.Client.responseTimeoutNone
+other	Http	114	accept	-	library name Network.HTTP.Types.Header.hAccept
+make	Http	103	addDefaultHeaders	-	library name Network.HTTP.Types.Header.hAcceptEncoding
+make	Http	103	addDefaultHeaders	-	library name Network.HTTP.Types.Header.hUserAgent
+make	Http	78	get	-	library name Network.HTTP.Types.Method.methodGet
+make	Http	171	getArchive	-	library name Network.HTTP.Types.Method.methodGet
+make	Http	83	post	-	library name Network.HTTP.Types.Method.methodPost
+other	Http	257	upload	-	library name Network.HTTP.Types.Method.methodPost
+make	Http	163	getArchive	-	library type Codec.Archive.Zip.Archive
+make	Http	181	readArchive	-	library type Codec.Archive.Zip.Archive
+make	Http	191	AS	-	library type Codec.Archive.Zip.Archive
+make	Http	195	readArchiveHelp	-	library type Codec.Archive.Zip.Archive
+make	Http	218	writePackage	-	library type Codec.Archive.Zip.Archive
+make	Http	229	writeEntry	-	library type Codec.Archive.Zip.Entry
+make	Http	190	AS	-	library type Data.Binary.Get.Decoder
+make	Http	191	AS	-	library type Data.Binary.Get.Decoder
+other	Http	249	upload	-	library type Network.HTTP.Client.MultipartFormData.Part
+other	Http	265	filePart	-	library type Network.HTTP.Client.MultipartFormData.Part
+other	Http	270	jsonPart	-	library type Network.HTTP.Client.MultipartFormData.Part
+other	Http	279	stringPart	-	library type Network.HTTP.Client.MultipartFormData.Part
+make	Http	181	readArchive	-	library type Network.HTTP.Client.Types.BodyReader
+make	Http	195	readArchiveHelp	-	library type Network.HTTP.Client.Types.BodyReader
+make	Http	127	handleHttpException	-	library type Network.HTTP.Client.Types.HttpException
+make	Http	76	get	-	library type Network.HTTP.Types.Header.Header
+make	Http	81	post	-	library type Network.HTTP.Types.Header.Header
+make	Http	86	fetch	-	library type Network.HTTP.Types.Header.Header
+make	Http	101	addDefaultHeaders	-	library type Network.HTTP.Types.Header.Header
+make	Http	101	addDefaultHeaders	-	library type Network.HTTP.Types.Header.Header
+other	Http	112	accept	-	library type Network.HTTP.Types.Header.Header
+make	Http	86	fetch	-	library type Network.HTTP.Types.Method.Method
+make	Http	89	fetch	R23	handle at _ IO IO
+make	Http	167	getArchive	R23	handle at _ IO IO
+other	Http	252	upload	R23	handle at _ IO IO
+make	Http	92	fetch	R3	update of an unknown record
+make	Http	170	getArchive	R3	update of an unknown record
+other	Http	256	upload	R3	update of an unknown record
+c	Reporting	438	reportExceptionsNicely	R23	fromException at SomeException Maybe
+c	Reporting	442	reportExceptionsNicely	R23	fromException at SomeException Maybe
+c	Reporting	439	reportExceptionsNicely	R23	pattern UserInterrupt
+c	Reporting	439	reportExceptionsNicely	R23	throw
+c	Reporting	443	reportExceptionsNicely	R23	throw
+c	Reporting	447	reportExceptionsNicely	R23	throw
+c	Reporting	110	attemptWithStyle	R9	do block of an unknown monad
+other	Data.NonEmptyMap	312	unsafeOverlapWith	-	Template Haskell quote
+other	Data.NonEmptyMap	313	unsafeOverlapWithA	-	Template Haskell quote
+other	Data.NonEmptyMap	314	unsafeOverlapWithKeyA	-	Template Haskell quote
+other	Data.NonEmptyMap	97	instance C:Eq1 Eq Eq1 Map	-	library name Data.Functor.Classes.liftEq
+other	Data.NonEmptyMap	308	unsafeOverlapWith	-	library type Language.Haskell.TH.Syntax.Exp
+other	Data.NonEmptyMap	309	unsafeOverlapWithA	-	library type Language.Haskell.TH.Syntax.Exp
+other	Data.NonEmptyMap	310	unsafeOverlapWithKeyA	-	library type Language.Haskell.TH.Syntax.Exp
+other	Data.NonEmptyMap	308	unsafeOverlapWith	-	library type Language.Haskell.TH.Syntax.Name
+other	Data.NonEmptyMap	309	unsafeOverlapWithA	-	library type Language.Haskell.TH.Syntax.Name
+other	Data.NonEmptyMap	310	unsafeOverlapWithKeyA	-	library type Language.Haskell.TH.Syntax.Name
+other	Data.NonEmptyMap	308	unsafeOverlapWith	-	library type Language.Haskell.TH.Syntax.Q
+other	Data.NonEmptyMap	309	unsafeOverlapWithA	-	library type Language.Haskell.TH.Syntax.Q
+other	Data.NonEmptyMap	310	unsafeOverlapWithKeyA	-	library type Language.Haskell.TH.Syntax.Q
+other	Data.NonEmptyMap	328	unsafeOverlapWith_	R12	Bin
+other	Data.NonEmptyMap	347	unsafeOverlapWithKeyA_	R12	Bin
+other	Data.NonEmptyMap	469	maxViewHelp	R12	balanceL
+other	Data.NonEmptyMap	255	trim	R12	pattern Bin
+other	Data.NonEmptyMap	256	trim	R12	pattern Bin
+other	Data.NonEmptyMap	323	unsafeOverlapWith_	R12	pattern Bin
+other	Data.NonEmptyMap	342	unsafeOverlapWithKeyA_	R12	pattern Bin
+other	Data.NonEmptyMap	367	toList1	R12	pattern Bin
+other	Data.NonEmptyMap	368	toList1	R12	pattern Bin
+other	Data.NonEmptyMap	394	toValues1	R12	pattern Bin
+other	Data.NonEmptyMap	395	toValues1	R12	pattern Bin
+other	Data.NonEmptyMap	409	fromDict	R12	pattern Bin
+other	Data.NonEmptyMap	430	getMaxKey	R12	pattern Bin
+other	Data.NonEmptyMap	436	getMaxKey	R12	pattern Bin
+other	Data.NonEmptyMap	442	maxView	R12	pattern Bin
+other	Data.NonEmptyMap	445	maxView	R12	pattern Bin
+other	Data.NonEmptyMap	450	maxView	R12	pattern Bin
+other	Data.NonEmptyMap	467	maxViewHelp	R12	pattern Bin
+other	Data.NonEmptyMap	96	instance C:Eq1 Eq Eq1 Map	R25	instance Eq1
+c	ThreadSafe.Context	23	instance Show C:Show ContextException	R16	Show instance
+c	ThreadSafe.Context	15	Context	R18	class Context
+c	ThreadSafe.Context	32	recrashWith	R18	constraint Context
+c	ThreadSafe.Context	34	recrashWith	R23	fromException at SomeException Maybe
+c	ThreadSafe.Context	36	recrashWith	R23	toException
+c	ThreadSafe.Context	28	instance Exception C:Exception ContextException	R25	instance Exception
+c	ThreadSafe.Fork	79	fork	R18	constraint Context
+c	ThreadSafe.Fork	85	forkWithKey	R18	constraint Context
+other	ThreadSafe.Writes	44	writeBehind	R23	fromException at SomeException Maybe
+c	Terminal.Error	33	BadArgs	R18	GADT constructor
+c	Terminal.Error	34	BadArgs	R18	GADT constructor
+c	Terminal.Error	44	FlagError	R18	GADT constructor
+c	Terminal.Error	45	FlagError	R18	GADT constructor
+c	Terminal.Error	46	FlagError	R18	GADT constructor
+c	Terminal.Error	47	FlagError	R18	GADT constructor
+other	Terminal.Helpers	45	parseVersion	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
+other	Terminal.Helpers	117	parsePackage	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
+c	Terminal.Internal	24	Command	R18	GADT constructor
+c	Terminal.Internal	54	FDone	R18	GADT constructor
+c	Terminal.Internal	55	FDone	R18	GADT constructor
+c	Terminal.Internal	59	Flag	R18	GADT constructor
+c	Terminal.Internal	60	Flag	R18	GADT constructor
+c	Terminal.Internal	86	CompleteArgs	R18	GADT constructor
+c	Terminal.Internal	87	CompleteArgs	R18	GADT constructor
+c	Terminal.Internal	88	CompleteArgs	R18	GADT constructor
+c	Terminal.Internal	92	Done	R18	GADT constructor
+c	Terminal.Internal	93	Done	R18	GADT constructor
+other	Develop	75	directoryConfig	-	library name Control.Monad.IO.Class.liftIO
+other	Develop	97	serveFiles	-	library name Control.Monad.IO.Class.liftIO
+other	Develop	129	serveCode	-	library name Control.Monad.IO.Class.liftIO
+other	Develop	143	serveElm	-	library name Control.Monad.IO.Class.liftIO
+other	Develop	202	mimeTypeDict	-	library name Data.HashMap.Internal.Strict.fromList
+other	Develop	192	lookupMimeType	-	library name Data.HashMap.Internal.lookup
+other	Develop	54	run	-	library name GHC.Internal.Base.<|>
+other	Develop	55	run	-	library name GHC.Internal.Base.<|>
+other	Develop	56	run	-	library name GHC.Internal.Base.<|>
+other	Develop	98	serveFiles	-	library name GHC.Internal.Base.<|>
+other	Develop	97	serveFiles	-	library name GHC.Internal.Control.Monad.guard
+other	Develop	141	serveElm	-	library name GHC.Internal.Control.Monad.guard
+other	Develop	52	run	-	library name Snap.Http.Server.httpServe
+other	Develop	74	directoryConfig	-	library name Snap.Internal.Core.modifyResponse
+other	Develop	85	error404	-	library name Snap.Internal.Core.modifyResponse
+other	Develop	86	error404	-	library name Snap.Internal.Core.modifyResponse
+other	Develop	130	serveCode	-	library name Snap.Internal.Core.modifyResponse
+other	Develop	142	serveElm	-	library name Snap.Internal.Core.modifyResponse
+other	Develop	182	serveAssets	-	library name Snap.Internal.Core.modifyResponse
+other	Develop	179	serveAssets	-	library name Snap.Internal.Core.pass
+other	Develop	183	serveAssets	-	library name Snap.Internal.Core.writeBS
+other	Develop	75	directoryConfig	-	library name Snap.Internal.Core.writeBuilder
+other	Develop	87	error404	-	library name Snap.Internal.Core.writeBuilder
+other	Develop	131	serveCode	-	library name Snap.Internal.Core.writeBuilder
+other	Develop	146	serveElm	-	library name Snap.Internal.Core.writeBuilder
+other	Develop	149	serveElm	-	library name Snap.Internal.Core.writeBuilder
+other	Develop	62	config	-	library name Snap.Internal.Http.Server.Config.ConfigNoLog
+other	Develop	62	config	-	library name Snap.Internal.Http.Server.Config.ConfigNoLog
+other	Develop	62	config	-	library name Snap.Internal.Http.Server.Config.defaultConfig
+other	Develop	62	config	-	library name Snap.Internal.Http.Server.Config.setAccessLog
+other	Develop	62	config	-	library name Snap.Internal.Http.Server.Config.setErrorLog
+other	Develop	61	config	-	library name Snap.Internal.Http.Server.Config.setPort
+other	Develop	61	config	-	library name Snap.Internal.Http.Server.Config.setVerbose
+other	Develop	74	directoryConfig	-	library name Snap.Internal.Http.Types.setContentType
+other	Develop	86	error404	-	library name Snap.Internal.Http.Types.setContentType
+other	Develop	130	serveCode	-	library name Snap.Internal.Http.Types.setContentType
+other	Develop	142	serveElm	-	library name Snap.Internal.Http.Types.setContentType
+other	Develop	182	serveAssets	-	library name Snap.Internal.Http.Types.setContentType
+other	Develop	85	error404	-	library name Snap.Internal.Http.Types.setResponseStatus
+other	Develop	71	directoryConfig	-	library name Snap.Internal.Util.FileServe.fancyDirectoryConfig
+other	Develop	96	serveFiles	-	library name Snap.Internal.Util.FileServe.getSafePath
+other	Develop	176	serveAssets	-	library name Snap.Internal.Util.FileServe.getSafePath
+other	Develop	54	run	-	library name Snap.Internal.Util.FileServe.serveDirectoryWith
+other	Develop	116	serveFilePretty	-	library name Snap.Internal.Util.FileServe.serveFileAs
+other	Develop	200	mimeTypeDict	-	library type Data.HashMap.Internal.HashMap
+other	Develop	59	config	-	library type Snap.Internal.Core.Snap
+other	Develop	83	error404	-	library type Snap.Internal.Core.Snap
+other	Develop	94	serveFiles	-	library type Snap.Internal.Core.Snap
+other	Develop	105	serveFilePretty	-	library type Snap.Internal.Core.Snap
+other	Develop	127	serveCode	-	library type Snap.Internal.Core.Snap
+other	Develop	139	serveElm	-	library type Snap.Internal.Core.Snap
+other	Develop	174	serveAssets	-	library type Snap.Internal.Core.Snap
+other	Develop	59	config	-	library type Snap.Internal.Http.Server.Config.Config
+other	Develop	69	directoryConfig	-	library type Snap.Internal.Util.FileServe.DirectoryConfig
+other	Develop	97	serveFiles	R10	chain in functor or monad Snap
+other	Develop	85	error404	R10	do block in functor or monad Snap
+other	Develop	96	serveFiles	R10	do block in functor or monad Snap
+other	Develop	129	serveCode	R10	do block in functor or monad Snap
+other	Develop	141	serveElm	R10	do block in functor or monad Snap
+other	Develop	176	serveAssets	R10	do block in functor or monad Snap
+other	Develop	182	serveAssets	R10	do block in functor or monad Snap
+other	Develop	111	serveFilePretty	R12	concat at Maybe
+other	Develop	69	directoryConfig	R18	constraint MonadSnap
+other	Develop	74	directoryConfig	R18	do block in the monad variable m
+other	Develop	75	directoryConfig	R18	monad variable m
+other	Develop	71	directoryConfig	R3	update of an unknown record
+other	Develop.StaticFiles	36	dict	-	library name Data.HashMap.Internal.Strict.fromList
+other	Develop.StaticFiles	31	lookup	-	library name Data.HashMap.Internal.lookup
+other	Develop.StaticFiles	34	dict	-	library type Data.HashMap.Internal.HashMap
+other	Develop.StaticFiles	67	css	R13	splice of Literals.file
+other	Develop.StaticFiles	68	codeFont	R13	splice of Literals.file
+other	Develop.StaticFiles	69	sansFont	R13	splice of Literals.file
+other	Develop.StaticFiles	70	favicon	R13	splice of Literals.file
+other	Develop.StaticFiles	66	elm	R13	splice of TH.buildReactorFrontEnd
+other	FicusTest	297	randomSeed	R14	floor
+other	FicusTest	297	randomSeed	R14	literal at POSIXTime
+other	FicusTest	297	randomSeed	R23	arithmetic at POSIXTime
+other	FicusTest	296	randomSeed	R23	getPOSIXTime
+other	FicusTest	336	writeIfChanged	R23	hGetContents
+other	FicusTest	305	ficusMake	R23	withFile
+other	FicusTest	329	writeIfChanged	R23	withFile
+other	FicusTest	334	writeIfChanged	R23	withFile
+other	FicusTest.Find	67	testFiles	R17	comparison of Bool
+make	GuiApp	299	chmod	-	library name GHC.Internal.Foreign.C.Error.throwErrnoPathIfMinus1_
+make	GuiApp	298	chmod	-	library name GHC.Internal.Foreign.C.String.Encoding.withCString
+make	GuiApp	292	c_chmod	FFI	foreign declaration
+make	GuiApp	287	writeExecutable	R14	literal at CMode
+make	GuiApp	297	chmod	R23	getFileSystemEncoding
+make	GuiApp	295	chmod	R23	type CMode
+other	GuiCmd	150	execHost	-	library name GHC.Internal.Foreign.C.Error.throwErrno
+other	GuiCmd	144	execHost	-	library name GHC.Internal.Foreign.C.String.Encoding.withCString
+other	GuiCmd	147	execHost	-	library name GHC.Internal.Foreign.Marshal.Array.withArray0
+other	GuiCmd	146	execHost	-	library name GHC.Internal.Foreign.Marshal.Utils.withMany
+other	GuiCmd	147	execHost	-	library name GHC.Internal.Ptr.nullPtr
+other	GuiCmd	148	execHost	-	library name GHC.Internal.Ptr.nullPtr
+other	GuiCmd	135	c_execv	FFI	foreign declaration
+other	GuiCmd	137	c_signal	FFI	foreign declaration
+other	GuiCmd	148	execHost	R14	literal at CInt
+other	GuiCmd	143	execHost	R23	getFileSystemEncoding
+c	Main	49	main	R23	withArgs
+other	Publish	206	getGit	R23	CreatePipe
+other	Publish	207	getGit	R23	CreatePipe
+other	Publish	208	getGit	R23	CreatePipe
+other	Publish	146	verifyReadme	R23	hFileSize
+other	Publish	146	verifyReadme	R23	withFile
+other	Repl	150	loop	-	library name Control.Monad.IO.Class.liftIO
+other	Repl	186	read	-	library name Control.Monad.IO.Class.liftIO
+other	Repl	201	readMore	-	library name Control.Monad.IO.Class.liftIO
+other	Repl	149	loop	R10	do block in functor or monad InputT
+other	Repl	153	loop	R10	do block in functor or monad InputT
+other	Repl	179	read	R10	do block in functor or monad InputT
+other	Repl	185	read	R10	do block in functor or monad InputT
+other	Repl	194	readMore	R10	do block in functor or monad InputT
+other	Repl	200	readMore	R10	do block in functor or monad InputT
+other	Repl	153	loop	R10	lift in functor or monad InputT
+other	Repl	149	loop	R10	ok in functor or monad InputT
+other	Repl	157	loop	R10	ok in functor or monad InputT
+other	Repl	182	read	R10	ok in functor or monad InputT
+other	Repl	188	read	R10	ok in functor or monad InputT
+other	Repl	197	readMore	R10	ok in functor or monad InputT
+other	Repl	203	readMore	R10	ok in functor or monad InputT
+other	Repl	147	loop	R18	partially applied type
+other	Repl	177	read	R18	partially applied type
+other	Repl	192	readMore	R18	partially applied type
+other	Repl	684	initSettings	R18	partially applied type
+other	Repl	697	lookupCompletions	R22	do block in StateT over IO
+other	Repl	91	run	R22	evalStateT in StateT over IO
+other	Repl	697	lookupCompletions	R22	get in StateT over IO
+other	Repl	698	lookupCompletions	R22	ok in StateT over IO
+other	Repl	153	loop	R22	put in StateT over IO
+other	Repl	144	M	R22	type StateT over IO
+other	Repl	726	addMatch	R23	Completion
+other	Repl	530	interpret	R23	CreatePipe
+other	Repl	691	initSettings	R23	completeWord
+other	Repl	179	read	R23	getInputLine
+other	Repl	194	readMore	R23	getInputLineWithInitial
+other	Repl	149	loop	R23	handleInterrupt
+other	Repl	451	eval	R23	handleInterrupt
+other	Repl	90	run	R23	runInputT
+other	Repl	695	lookupCompletions	R23	type Completion
+other	Repl	715	addMatches	R23	type Completion
+other	Repl	715	addMatches	R23	type Completion
+other	Repl	720	addMatch	R23	type Completion
+other	Repl	720	addMatch	R23	type Completion
+other	Repl	147	loop	R23	type InputT
+other	Repl	177	read	R23	type InputT
+other	Repl	192	readMore	R23	type InputT
+other	Repl	684	initSettings	R23	type Settings
+other	Repl	90	run	R23	withInterrupt
+other	Repl	688	initSettings	R3	record construction of a library type
+other	Repl	532	interpret	R5	refutable pattern in a lambda
+other	Run	64	toStderr	R23	hDuplicate
+other	Run	65	toStderr	R23	hDuplicateTo
+other	Run	66	toStderr	R23	hDuplicateTo
+make	WebHtml	199	gzip	-	library name Codec.Compression.GZip.compressWith
+make	WebHtml	199	gzip	-	library name Codec.Compression.Zlib.Internal.defaultCompressParams
+make	WebHtml	199	gzip	-	library name Codec.Compression.Zlib.Stream.bestCompression
+make	WebHtml	199	gzip	R3	update of an unknown record
+later	Parse.Shader	151	addInput	-	library constructor Language.GLSL.Syntax.Attribute
+later	Parse.Shader	160	extractInputs	-	library constructor Language.GLSL.Syntax.Declaration
+later	Parse.Shader	177	extractInputs	-	library constructor Language.GLSL.Syntax.Float
+later	Parse.Shader	176	extractInputs	-	library constructor Language.GLSL.Syntax.Int
+later	Parse.Shader	175	extractInputs	-	library constructor Language.GLSL.Syntax.Mat4
+later	Parse.Shader	178	extractInputs	-	library constructor Language.GLSL.Syntax.Sampler2D
+later	Parse.Shader	111	parseGlsl	-	library constructor Language.GLSL.Syntax.TranslationUnit
+later	Parse.Shader	152	addInput	-	library constructor Language.GLSL.Syntax.Uniform
+later	Parse.Shader	153	addInput	-	library constructor Language.GLSL.Syntax.Varying
+later	Parse.Shader	172	extractInputs	-	library constructor Language.GLSL.Syntax.Vec2
+later	Parse.Shader	173	extractInputs	-	library constructor Language.GLSL.Syntax.Vec3
+later	Parse.Shader	174	extractInputs	-	library constructor Language.GLSL.Syntax.Vec4
+later	Parse.Shader	110	parseGlsl	-	library name Language.GLSL.Parser.parse
+later	Parse.Shader	168	extractInputs	-	library name Language.GLSL.Syntax.Attribute
+later	Parse.Shader	168	extractInputs	-	library name Language.GLSL.Syntax.Uniform
+later	Parse.Shader	168	extractInputs	-	library name Language.GLSL.Syntax.Varying
+later	Parse.Shader	127	parseGlsl	-	library name Text.Parsec.Error.errorMessages
+later	Parse.Shader	117	parseGlsl	-	library name Text.Parsec.Error.errorPos
+later	Parse.Shader	121	parseGlsl	-	library name Text.Parsec.Error.showErrorMessages
+later	Parse.Shader	119	parseGlsl	-	library name Text.Parsec.Pos.sourceColumn
+later	Parse.Shader	118	parseGlsl	-	library name Text.Parsec.Pos.sourceLine
+later	Parse.Shader	157	extractInputs	-	library type Language.GLSL.Syntax.ExternalDeclaration
+later	Parse.Shader	148	addInput	-	library type Language.GLSL.Syntax.StorageQualifier
+later	Parse.Shader	157	extractInputs	-	library type Language.GLSL.Syntax.StorageQualifier

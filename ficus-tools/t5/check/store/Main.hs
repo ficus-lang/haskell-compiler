@@ -71,11 +71,11 @@ pooled :: [Point Int] -> M Int [String]
 pooled points =
   do  pools <- Store.newPools 4
       forM_ (zip (cycle' [0, 1, 2, 3]) points) $ \(rank, p) -> Store.modifyPool pools rank (p :)
-      more <- Store.growPools pools 3
+      Store.growPools pools 3
       -- the ranks that are new have no value before they are written, in the mutable store
-      forM_ [4, 5, 6] $ \rank -> Store.writePool more rank (take (rank - 4) points)
-      Store.modifyPool more 0 (drop 1)
-      sizes <- forM [pools, more] $ \ps ->
+      forM_ [4, 5, 6] $ \rank -> Store.writePool pools rank (take (rank - 4) points)
+      Store.modifyPool pools 0 (drop 1)
+      sizes <- forM [pools] $ \ps ->
         do  count <- Store.poolCount ps
             ranks <- forM [0 .. count - 1] (Store.readPool ps)
             values <- forM ranks (mapM Store.get)

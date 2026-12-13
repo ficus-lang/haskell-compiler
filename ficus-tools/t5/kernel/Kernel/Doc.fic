@@ -1,0 +1,473 @@
+module Kernel.Doc exposing
+    ( Doc, empty, text, append, appendSpace, concat
+    , hcat, hsep, vcat, cat, sep, fillSep
+    , align, hang, indent, fill
+    , black, red, green, yellow, blue, magenta, cyan, dullred, dullyellow, dullcyan, underline, plain
+    , SimpleDoc(..), renderPretty, displayS, displayIO
+    )
+
+{-| Text.PrettyPrint.ANSI.Leijen (ansi-wl-pprint 0.6.9), as much of it as the compiler uses, with the same output. The elm port's
+Extra.Data.Pretty has the same interface, over the package the-sett/elm-pretty-printer.
+
+Haskell makes a group by rewriting the whole document (`flatten`), and `plain` rewrites it too: cheap because it is lazy. Here both are
+only marks, and the renderer knows in which of them it is. `align`, `hang`, `indent` and `fill`, which are functions of the column there,
+are marks as well, so a Doc is plain data.
+
+-}
+
+import Kernel.Ansi exposing (Color(..), ColorIntensity(..), ConsoleLayer(..), SGR(..), Underlining(..))
+import Kernel.IO exposing (Handle)
+import T5.IO exposing (IO)
+import T5.String
+
+
+type Doc
+    = Empty
+    | Space
+    | Text Int String
+      -- a new line; in a group that fits a space, or nothing
+    | Line Bool
+    | Cat Doc Doc
+    | Nest Int Doc
+      -- the indentation is the column where the document starts
+    | Align Doc
+      -- filled up with spaces to this width
+    | Fill Int Doc
+    | Group Doc
+    | Plain Doc
+    | Colored ColorIntensity Color Doc
+    | Underlined Doc
+
+
+empty : Doc
+empty =
+    Empty
+
+
+{-| The text must not have a new line, as in Haskell.
+-}
+text : String -> Doc
+text string =
+    if string == "" then
+        Empty
+
+    else
+        Text (T5.String.length string) string
+
+
+append : Doc -> Doc -> Doc
+append =
+    Cat
+
+
+appendSpace : Doc -> Doc -> Doc
+appendSpace a b =
+    Cat a (Cat Space b)
+
+
+
+-- LISTS
+
+
+concat : List Doc -> Doc
+concat =
+    hcat
+
+
+hcat : List Doc -> Doc
+hcat docs =
+    fold Cat docs
+
+
+hsep : List Doc -> Doc
+hsep docs =
+    fold appendSpace docs
+
+
+vcat : List Doc -> Doc
+vcat docs =
+    fold (\a b -> Cat a (Cat (Line False) b)) docs
+
+
+cat : List Doc -> Doc
+cat docs =
+    Group (vcat docs)
+
+
+sep : List Doc -> Doc
+sep docs =
+    Group (fold (\a b -> Cat a (Cat (Line True) b)) docs)
+
+
+fillSep : List Doc -> Doc
+fillSep docs =
+    fold (\a b -> Cat a (Cat (Group (Line True)) b)) docs
+
+
+{-| `foldr1`
+-}
+fold : (Doc -> Doc -> Doc) -> List Doc -> Doc
+fold func docs =
+    case List.reverse docs of
+        [] ->
+            Empty
+
+        last :: others ->
+            List.foldl func last others
+
+
+
+-- INDENTATION
+
+
+align : Doc -> Doc
+align =
+    Align
+
+
+hang : Int -> Doc -> Doc
+hang n doc =
+    Align (Nest n doc)
+
+
+indent : Int -> Doc -> Doc
+indent n doc =
+    hang n (Cat (text (spaces n)) doc)
+
+
+fill : Int -> Doc -> Doc
+fill =
+    Fill
+
+
+spaces : Int -> String
+spaces n =
+    String.repeat n " "
+
+
+
+-- STYLE
+
+
+black : Doc -> Doc
+black =
+    Colored Vivid Black
+
+
+red : Doc -> Doc
+red =
+    Colored Vivid Red
+
+
+green : Doc -> Doc
+green =
+    Colored Vivid Green
+
+
+yellow : Doc -> Doc
+yellow =
+    Colored Vivid Yellow
+
+
+blue : Doc -> Doc
+blue =
+    Colored Vivid Blue
+
+
+magenta : Doc -> Doc
+magenta =
+    Colored Vivid Magenta
+
+
+cyan : Doc -> Doc
+cyan =
+    Colored Vivid Cyan
+
+
+dullred : Doc -> Doc
+dullred =
+    Colored Dull Red
+
+
+dullyellow : Doc -> Doc
+dullyellow =
+    Colored Dull Yellow
+
+
+dullcyan : Doc -> Doc
+dullcyan =
+    Colored Dull Cyan
+
+
+underline : Doc -> Doc
+underline =
+    Underlined
+
+
+plain : Doc -> Doc
+plain =
+    Plain
+
+
+
+-- RENDER
+
+
+type SimpleDoc
+    = SFail
+    | SEmpty
+    | SChar Char SimpleDoc
+    | SText Int String SimpleDoc
+    | SLine Int SimpleDoc
+    | SSGR (List SGR) SimpleDoc
+
+
+{-| What is still to be written.
+-}
+type Docs
+    = Nil
+    | Cons Int Mode Doc Docs
+      -- the end of a `fill`: spaces up to this column
+    | Pad Int Docs
+      -- the end of a color or an underline
+    | Restore Style Docs
+
+
+type alias Mode =
+    { flat : Bool, plain : Bool }
+
+
+type alias Style =
+    { color : Maybe ( ColorIntensity, Color ), underline : Bool }
+
+
+{-| `renderPretty ribbon width doc`: the ribbon (the text without its indentation) is this part of the width. The compiler has 1 only.
+For others, Haskell calculates with 32 bits and rounds a half to the even number.
+-}
+renderPretty : Float -> Int -> Doc -> SimpleDoc
+renderPretty part width doc =
+    let
+        ribbon =
+            max 0 (min width (round (toFloat width * part)))
+    in
+    best width ribbon 0 0 { color = Nothing, underline = False } (Cons 0 { flat = False, plain = False } doc Nil) SEmpty
+
+
+{-| `start` is the indentation of this line and `column` where we are. `done` is the output, its last piece first.
+-}
+best : Int -> Int -> Int -> Int -> Style -> Docs -> SimpleDoc -> SimpleDoc
+best width ribbon start column style docs done =
+    case docs of
+        Nil ->
+            reverse done SEmpty
+
+        Pad to rest ->
+            if column < to then
+                best width ribbon start to style rest (SText (to - column) (spaces (to - column)) done)
+
+            else
+                best width ribbon start column style rest done
+
+        Restore old rest ->
+            best width ribbon start column old rest (SSGR (Reset :: toSgrs old) done)
+
+        Cons i mode doc rest ->
+            case doc of
+                Empty ->
+                    best width ribbon start column style rest done
+
+                Space ->
+                    best width ribbon start (column + 1) style rest (SChar ' ' done)
+
+                Text length string ->
+                    best width ribbon start (column + length) style rest (SText length string done)
+
+                Line space ->
+                    if not mode.flat then
+                        best width ribbon i i style rest (SLine i done)
+
+                    else if space then
+                        best width ribbon start (column + 1) style rest (SChar ' ' done)
+
+                    else
+                        best width ribbon start column style rest done
+
+                Cat a b ->
+                    best width ribbon start column style (Cons i mode a (Cons i mode b rest)) done
+
+                Nest n inner ->
+                    best width ribbon start column style (Cons (i + n) mode inner rest) done
+
+                Align inner ->
+                    best width ribbon start column style (Cons column mode inner rest) done
+
+                Fill n inner ->
+                    best width ribbon start column style (Cons i mode inner (Pad (column + n) rest)) done
+
+                Group inner ->
+                    let
+                        flat =
+                            mode.flat || fits (min (width - column) (ribbon - column + start)) column (Cons i { mode | flat = True } inner rest)
+                    in
+                    best width ribbon start column style (Cons i { mode | flat = flat } inner rest) done
+
+                Plain inner ->
+                    best width ribbon start column style (Cons i { mode | plain = True } inner rest) done
+
+                Colored intensity color inner ->
+                    if mode.plain then
+                        best width ribbon start column style (Cons i mode inner rest) done
+
+                    else
+                        best width ribbon start column { style | color = Just ( intensity, color ) } (Cons i mode inner (Restore style rest)) <|
+                            SSGR [ SetColor Foreground intensity color ] done
+
+                Underlined inner ->
+                    if mode.plain then
+                        best width ribbon start column style (Cons i mode inner rest) done
+
+                    else
+                        best width ribbon start column { style | underline = True } (Cons i mode inner (Restore style rest)) <|
+                            SSGR [ SetUnderlining SingleUnderline ] done
+
+
+{-| Is there room for everything up to the next new line? A later group that is not flat yet counts as broken: if it fits flat, then
+its first line fits too, for both have the same limit.
+-}
+fits : Int -> Int -> Docs -> Bool
+fits room column docs =
+    room >= 0 &&
+        (case docs of
+            Nil ->
+                True
+
+            Pad to rest ->
+                fits (room - max 0 (to - column)) (max column to) rest
+
+            Restore _ rest ->
+                fits room column rest
+
+            Cons i mode doc rest ->
+                case doc of
+                    Empty ->
+                        fits room column rest
+
+                    Space ->
+                        fits (room - 1) (column + 1) rest
+
+                    Text length _ ->
+                        fits (room - length) (column + length) rest
+
+                    Line space ->
+                        if not mode.flat then
+                            True
+
+                        else if space then
+                            fits (room - 1) (column + 1) rest
+
+                        else
+                            fits room column rest
+
+                    Cat a b ->
+                        fits room column (Cons i mode a (Cons i mode b rest))
+
+                    Nest _ inner ->
+                        fits room column (Cons i mode inner rest)
+
+                    Align inner ->
+                        fits room column (Cons i mode inner rest)
+
+                    Fill n inner ->
+                        fits room column (Cons i mode inner (Pad (column + n) rest))
+
+                    Group inner ->
+                        fits room column (Cons i mode inner rest)
+
+                    Plain inner ->
+                        fits room column (Cons i mode inner rest)
+
+                    Colored _ _ inner ->
+                        fits room column (Cons i mode inner rest)
+
+                    Underlined inner ->
+                        fits room column (Cons i mode inner rest)
+        )
+
+
+reverse : SimpleDoc -> SimpleDoc -> SimpleDoc
+reverse done result =
+    case done of
+        SEmpty ->
+            result
+
+        SFail ->
+            result
+
+        SChar char rest ->
+            reverse rest (SChar char result)
+
+        SText length string rest ->
+            reverse rest (SText length string result)
+
+        SLine i rest ->
+            reverse rest (SLine i result)
+
+        SSGR sgrs rest ->
+            reverse rest (SSGR sgrs result)
+
+
+toSgrs : Style -> List SGR
+toSgrs style =
+    let
+        line =
+            if style.underline then
+                [ SetUnderlining SingleUnderline ]
+
+            else
+                []
+    in
+    case style.color of
+        Just ( intensity, color ) ->
+            SetColor Foreground intensity color :: line
+
+        Nothing ->
+            line
+
+
+
+-- DISPLAY
+
+
+{-| A `ShowS`: what follows is the last argument.
+-}
+displayS : SimpleDoc -> String -> String
+displayS doc after =
+    String.concat (pieces doc [] [ after ])
+
+
+pieces : SimpleDoc -> List String -> List String -> List String
+pieces doc done after =
+    case doc of
+        -- renderPretty never makes one
+        SFail ->
+            List.reverse done ++ after
+
+        SEmpty ->
+            List.reverse done ++ after
+
+        SChar char rest ->
+            pieces rest (String.fromChar char :: done) after
+
+        SText _ string rest ->
+            pieces rest (string :: done) after
+
+        SLine i rest ->
+            pieces rest (("\n" ++ spaces i) :: done) after
+
+        SSGR sgrs rest ->
+            pieces rest (Kernel.Ansi.setSGRCode sgrs :: done) after
+
+
+displayIO : Handle -> SimpleDoc -> IO ()
+displayIO handle doc =
+    Kernel.IO.hPutStr handle (displayS doc "")

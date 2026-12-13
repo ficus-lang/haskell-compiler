@@ -1,0 +1,17 @@
+module Compiler.Counter exposing (tick, ticks)
+
+{-| How often a value is computed (see Counter.hs), counted by Counter.c.
+-}
+
+import T5.IO
+
+
+extern "t5_tick" tick : Int -> Int
+
+
+extern "t5_ticks" read : Int -> Int
+
+
+ticks : Int -> T5.IO.IO Int
+ticks which =
+    T5.IO.chain (T5.IO.ok ()) (\_ -> T5.IO.ok (read which))

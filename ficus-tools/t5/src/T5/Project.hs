@@ -20,6 +20,7 @@ import GHC.Types.Name.Occurrence (occNameString)
 import GHC.Types.Name.Reader (RdrName, rdrNameOcc)
 import GHC.Types.SrcLoc
 
+import T5.Late
 import T5.Front
 import T5.Generic
 
@@ -59,6 +60,7 @@ data Project = Project
   , prMembers :: Map.Map QName (Map.Map String String)      -- ^ type -> method (R10, R11, R25) -> its name in the Ficus module
   , prPatSyns :: Map.Map QName PatSyn
   , prGenerics :: Map.Map QName [(String, String)]          -- ^ R18: functions over a Functor, Monad or Monoid: class, variable
+  , prLate :: Set.Set QName                                  -- ^ R24: top level values that read a cell: functions of ()
   , prSigVars :: Map.Map QName [String]                      -- ^ the type variables of their signatures, in the order of the `forall`
   }
 
@@ -124,6 +126,7 @@ buildProject mods = Project
       [ ((hmName m, occ n), cs)
       | m <- mods, L _ (SigD _ (TypeSig _ ns t)) <- hsmodDecls (hmAst m)
       , let cs = [ c | c@(k, v) <- contexts (sig_body (unLoc (hswc_body t))), k `elem` higherKinded, v `notElem` stateInner (hsTy m (unLoc (sig_body (unLoc (hswc_body t))))) ], not (null cs), n <- ns ]
+  , prLate = lateValues mods
   , prSigVars = Map.fromList
       [ ((hmName m, occ n), case sig_bndrs (unLoc (hswc_body t)) of
           HsOuterExplicit { hso_bndrs = vs } -> [ tv v | L _ v <- vs ]

@@ -1,0 +1,16 @@
+module Builder.Ficus.JsonMode exposing (enable, enabled)
+
+-- The Haskell module Ficus.JsonMode, by hand (T5-K2): flag 0 of the kernel stands for its IORef.
+
+import Kernel.IO
+import T5.IO
+
+
+enable : T5.IO.IO ()
+enable =
+    Kernel.IO.setFlag 0 True
+
+
+enabled : T5.IO.IO Bool
+enabled =
+    Kernel.IO.getFlag 0

@@ -8,11 +8,13 @@ build-type:         Simple
 common shared
     default-language: GHC2021
     ghc-options:      -O1 -Wall -Wno-name-shadowing -Wno-unused-do-bind
-    build-depends:    base, array, bytestring, containers, directory, filepath, ghc, mtl, process
+    build-depends:    base, array, bytestring, containers, directory, filepath, ghc, mtl, process, template-haskell
 
 library
     import:           shared
-    hs-source-dirs:   src
+    -- Ficus.Mono.Embed: the compiler's own choice between the ST and the MT text of a runtime file
+    hs-source-dirs:   src, ../../compiler/src
+    other-modules:    Ficus.Mono.Embed
     exposed-modules:  T5.Front
                       T5.Generic
                       T5.Project
@@ -20,14 +22,21 @@ library
                       T5.Types
                       T5.Survey
                       T5.Fic
+                      T5.Cells
                       T5.Print
                       T5.Names
                       T5.Exhaust
+                      T5.Embedded
                       T5.Match
                       T5.InIO
+                      T5.Delay
+                      T5.Hand
+                      T5.Late
+                      T5.Lazy
                       T5.Monads
                       T5.Numbers
                       T5.Settle
+                      T5.Reach
                       T5.Shows
                       T5.Sink
                       T5.Translate

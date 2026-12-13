@@ -1,10 +1,10 @@
 module T5.IO exposing
-    ( IO, Error(..), IOException, IOErrorType(..), ExitCode(..), Program, TextEncoding
+    ( IO, Error(..), IOException, IOErrorType(..), ExitCode(..), Program, TextEncoding, ThreadId
     , map, ok, andMap, chain, map2, traverse, forEach, sequence, foldl, forever, fail
     , crash, throw, throwIO, exitWith, exitSuccess, exitFailure, tryIO, tryAny, catchIO, catchAny
     , finally, onException, bracket, bracket_, bracketOnError
     , userError, isDoesNotExistError, isPermissionError, ioeGetFileName, toIOException, showIOException, showError
-    , utf8, setLocaleEncoding, hSetEncoding
+    , utf8, setLocaleEncoding, hSetEncoding, myThreadId
     , program
     )
 
@@ -33,6 +33,8 @@ type alias IOException =
     { kind : IOErrorType, location : String, description : String, path : Maybe String }
 
 
+{-| The order is also that of `enum kind` in kernel/t5_io.c.
+-}
 type IOErrorType
     = AlreadyExists
     | NoSuchThing
@@ -47,6 +49,10 @@ type IOErrorType
     | UnsatisfiedConstraints
     | Interrupted
     | OtherError
+    | HardwareFault
+    | ResourceVanished
+    | TimeExpired
+    | UnsupportedOperation
 
 
 type ExitCode
@@ -332,6 +338,18 @@ kindText kind =
         OtherError ->
             "failed"
 
+        HardwareFault ->
+            "hardware fault"
+
+        ResourceVanished ->
+            "resource vanished"
+
+        TimeExpired ->
+            "timeout"
+
+        UnsupportedOperation ->
+            "unsupported operation"
+
 
 
 -- ENCODINGS: text is UTF-8 everywhere, so that asking for it does nothing
@@ -354,6 +372,20 @@ setLocaleEncoding _ =
 hSetEncoding : handle -> TextEncoding -> IO ()
 hSetEncoding _ _ =
     ok ()
+
+
+
+
+-- THREADS: there is one
+
+
+type alias ThreadId =
+    Int
+
+
+myThreadId : IO ThreadId
+myThreadId =
+    ok 0
 
 
 

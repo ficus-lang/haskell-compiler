@@ -21,6 +21,7 @@ import GHC.Types.Name.Reader (RdrName(..), rdrNameOcc)
 import GHC.Types.SourceText (IntegralLit(..), FractionalLit, rationalFromFractionalLit)
 import GHC.Types.SrcLoc
 
+import T5.Embedded
 import T5.Exhaust
 import T5.Fic
 import T5.Fixity
@@ -218,12 +219,22 @@ isBuiltin n = \case { Var (Ref m _ s) -> m `elem` ["Basics", "Maybe", "Result"] 
 
 siblings :: Cx -> Siblings
 siblings cx r
-  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO"] = Map.lookup (refName r) builtins
+  | refHome r `elem` ["Basics", "Maybe", "Result", "T5.IO", "Kernel.Doc", "Kernel.Ansi", "T5.Graph", "T5.Seq", "Kernel.Http"] = Map.lookup (refName r) builtins
   | otherwise = Map.lookup (refHome r, refName r) project
   where
     b m ns = [ (n, [ (Ref m Nothing k, a) | (k, a) <- ns ]) | (n, _) <- ns ]
     builtins = Map.fromList (b "Basics" [("True", 0), ("False", 0)] ++ b "Basics" [("LT", 0), ("EQ", 0), ("GT", 0)]
-      ++ b "Maybe" [("Just", 1), ("Nothing", 0)] ++ b "Result" [("Ok", 1), ("Err", 1)] ++ b "T5.IO" [("ExitSuccess", 0), ("ExitFailure", 1)])
+      ++ b "Maybe" [("Just", 1), ("Nothing", 0)] ++ b "Result" [("Ok", 1), ("Err", 1)] ++ b "T5.IO" [("ExitSuccess", 0), ("ExitFailure", 1)]
+      ++ b "T5.Graph" [("AcyclicSCC", 1), ("CyclicSCC", 1)] ++ b "T5.Graph" [("Node", 2)] ++ b "T5.Seq" [("EmptyL", 0), ("First", 2)]
+      ++ b "Kernel.Http" [("Status", 2)] ++ b "Kernel.Http" [("StatusCodeException", 2), ("TooManyRedirects", 1), ("OtherException", 1)]
+      ++ b "Kernel.Doc" [("SFail", 0), ("SEmpty", 0), ("SChar", 2), ("SText", 3), ("SLine", 2), ("SSGR", 2)]
+      ++ concatMap (b "Kernel.Ansi")
+          [ [ ("Reset", 0), ("SetConsoleIntensity", 1), ("SetItalicized", 1), ("SetUnderlining", 1), ("SetBlinkSpeed", 1), ("SetVisible", 1)
+            , ("SetSwapForegroundBackground", 1), ("SetColor", 3), ("SetRGBColor", 2), ("SetPaletteColor", 2), ("SetDefaultColor", 1) ]
+          , [("Foreground", 0), ("Background", 0)], [("Dull", 0), ("Vivid", 0)]
+          , [ (k, 0) | k <- ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"] ]
+          , [("BoldIntensity", 0), ("FaintIntensity", 0), ("NormalIntensity", 0)], [("SingleUnderline", 0), ("DoubleUnderline", 0), ("NoUnderline", 0)]
+          , [("SlowBlink", 0), ("RapidBlink", 0), ("NoBlink", 0)] ])
     project = Map.fromList
       [ ((homeOf cx m, conName cx (m, ciName c)), [ (Ref (homeOf cx m) Nothing (conName cx (m, ciName k)), ficusArity k) | k <- tiCons t ])
       | ((m, _), t) <- Map.toList (prTypes (cxProj cx)), Map.member m (cxModules cx), c <- tiCons t ]
@@ -321,6 +332,8 @@ expr cx env top@(L l e) = case e of
       | otherwise -> hole Pending "R13" ("quasiquote [" ++ q ++ "|") pos
   -- `$(Crash.crash 'name)`, `$(Map.require 'name)`: a function that knows its place
   HsUntypedSplice _ (HsUntypedSpliceExpr _ x)
+    | Just (mt, p : ps) <- embeddedFiles x -> pure (foldl (Bin "++") (embedded (embeddedName mt p)) (map (embedded . embeddedName mt) ps))
+    | Just v <- buildValue x -> pure (embedded (embeddedName False v))
     | HsApp _ f (L _ (HsUntypedBracket _ (VarBr _ _ n))) <- unLoc (bare x), (line, _, _, _) <- pos ->
         let here = [Str (hmName (cxMod cx) ++ "." ++ occS (unLoc n)), Num (show line)]
             lib m k = Var (Ref m (Just m) k)
@@ -334,6 +347,7 @@ expr cx env top@(L l e) = case e of
   HsAppType _ x _ -> probes [x] >> un "R18" "type application"
   _ -> un "-" (constructorName e)
   where
+    embedded k = Var (Ref "Embedded" (Just "Embedded") k)
     pos = posOf (locA l)
     un = \r w -> hole Unmapped r w pos
     bare y = case y of { L _ (HsPar _ z) -> bare z; _ -> y }
@@ -361,6 +375,12 @@ expr cx env top@(L l e) = case e of
       let ps = concatMap fst parts
       pure (if null ps then tupE (map snd parts) else Lam ps (tupE (map snd parts)))
 
+    isName s x = case unLoc (bare x) of { HsVar _ n | RLib r <- resolve cx n -> nrOcc r == s; _ -> False }
+    enumeration t = case expand (cxProj cx) t of
+      TyCon c [] | Just q <- qname c, Just ti <- Map.lookup q (prTypes (cxProj cx)), all ((== 0) . ciArity) (tiCons ti) ->
+        Just [ Var (refIn cx (fst q) (conName cx (fst q, ciName k))) | k <- tiCons ti ]
+      _ -> Nothing
+
     arith = \case
       FromTo a b | Just t <- typeOf a -> case numType (cxProj cx) t of
                      Just NInt -> range <$> expr cx env a <*> expr cx env b
@@ -368,11 +388,14 @@ expr cx env top@(L l e) = case e of
                        (\x y -> App (builtin "List" "map") [composed back, range (number' to x) (number' to y)]) <$> expr cx env a <*> expr cx env b
                      _ | isCharTy (cxProj cx) t ->
                            (\x y -> fromChars (App (builtin "List" "map") [builtin "Char" "fromCode", range (App (builtin "Char" "toCode") [x]) (App (builtin "Char" "toCode") [y])])) <$> expr cx env a <*> expr cx env b
+                       -- `[minBound ..]`, `[minBound .. maxBound]`: all constructors
+                       | isName "minBound" a, isName "maxBound" b, Just cs <- enumeration t -> pure (Lst cs)
                        | otherwise -> probes [a, b] >> un "R20" ("range at " ++ shortTy (cxProj cx) t)
                  | otherwise -> probes [a, b] >> un "R20" "range of unknown type"
       From a | Just t <- typeOf a, numType (cxProj cx) t == Just NInt -> infinite pos "infinite range" "from" <$> expr cx env a
              | Just t <- typeOf a, Just x@(NSized _) <- numType (cxProj cx) t, Just to <- conversion x NInt, Just back <- conversion NInt x ->
                  (\v -> App (builtin "List" "map") [composed back, infinite pos "infinite range" "from" (number' to v)]) <$> expr cx env a
+             | Just t <- typeOf a, isName "minBound" a, Just cs <- enumeration t -> pure (Lst cs)
              | otherwise -> probes [a] >> un "R20" "infinite range"
       FromThen a b -> probes [a, b] >> un "R20" "infinite range with a step"
       FromThenTo a b c
@@ -453,6 +476,8 @@ expr cx env top@(L l e) = case e of
             let con = conRefOf (fst t, ciName c)
             pure (Case r [(PCon con [PVar x], App (Var con) [Upd (Local x) vs])])
           _ -> un "R3" "update of a record with several constructors"
+      -- a record of a library that a kernel module has as a record (CreateProcess): its fields are in the table
+      _ | Just vs <- forM fs (\(f, v) -> case resolve cx f of { RLib l -> (\row -> (snd (rowFicus row), v)) <$> tableRow cx "field" l Nothing; _ -> Nothing }) -> updateOf r vs
       _ -> un "R3" "update of an unknown record"
     updateOf r vs = case r of
       Local _ -> pure (Upd r vs)
@@ -568,6 +593,26 @@ cut count = \case
   x -> x
 
 
+-- | R13: an action that only reads the environment, as a value: what does not change while the program runs needs no IO.
+withoutIO :: Exp -> Maybe Exp
+withoutIO = \case
+  App (Var (Ref "T5.IO" _ "map")) [f, a] -> (\x -> applyLam f [x]) <$> withoutIO a
+  App (Var (Ref "T5.IO" _ "ok")) [x] -> Just x
+  act@(App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n]) | not (setHere act) -> Just (App (Var (Ref "Kernel.Environment" (Just "Kernel.Environment") "lookup")) [n])
+  -- R24: a cell of the whole run, and a read of one by a value (T5.Cells)
+  App (Var (Ref "Kernel.IORef" _ "newIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "global")) [x])
+  App (Var (Ref "Kernel.IORef" _ "readIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "peek")) [x])
+  Bind (Var (Ref "T5.IO" _ "chain")) a (PVar v) b -> (\x y -> Let [Fun v Nothing [] x] y) <$> withoutIO a <*> withoutIO b
+  Bin "<|" f x -> withoutIO (App f [x])
+  Case x as -> Case x <$> mapM (\(p, b) -> (,) p <$> withoutIO b) as
+  If c a b -> If c <$> withoutIO a <*> withoutIO b
+  _ -> Nothing
+
+-- | `Make.run` sets FICUS_DOM_RECOVER before it is read: a top level value of Ficus is computed at the start, so too early.
+setHere :: Exp -> Bool
+setHere = \case { App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n] -> n == Str "FICUS_DOM_RECOVER"; _ -> False }
+
+
 -- | A lambda with variables only is applied at once.
 applyLam :: Exp -> [Exp] -> Exp
 applyLam f as = case f of
@@ -607,6 +652,7 @@ applyName cx env n args = case resolve cx n of
         Nothing -> tabled lib
     | Just c <- Map.lookup q (prCons proj) -> convertCall cx pos types args (construct c (conRef cx q r))
     | Map.member q (cxGenerics cx) -> convertCall cx pos types args (genericCall cx pos q r types)
+    | Set.member q (prLate proj) -> pure (app (Var r) (Tup [] : args))
     | otherwise -> convertCall cx pos types args (pure . app (Var r))
   RLib r | Just w <- disordered r -> un "R17" w
          | otherwise -> library r
@@ -626,7 +672,7 @@ applyName cx env n args = case resolve cx n of
     types = nameTypes cx n
     ty = fst <$> types
 
-    selector (_, f) ts = case [ t | q <- ts, Just t <- [Map.lookup q (prTypes proj)] ] of
+    selector (_, f) ts = case [ t | q <- nub ts, Just t <- [Map.lookup q (prTypes proj)] ] of
       [t] | tiAlias t -> pure $ case args of
               [] -> Acc (fieldName f)
               a : as -> app (Get a (fieldName f)) as
@@ -637,7 +683,17 @@ applyName cx env n args = case resolve cx n of
               case args of
                 [] -> (\v -> Lam [PVar v] (body (Local v))) <$> fresh "v"
                 a : as -> pure (app (body a) as)
+          -- as in Haskell: the constructors that have the field, and a fault for the others
+          | has <- [ c | c <- tiCons t, maybe False (f `elem`) (ciFields c) ], not (null has), all recorded has -> do
+              x <- fresh "r"
+              let con c = refIn cx (fst (ciType c)) (conName cx (fst (ciType c), ciName c))
+                  other = [ (PWild, App (Var (Ref "T5.Crash" (Just "T5.Crash") "error")) [Str ("No match in record selector " ++ f)]) | length has < length (tiCons t) ]
+                  body s = Case s ([ (PCon (con c) [PVar x], Get (Local x) (fieldName f)) | c <- has ] ++ other)
+              case args of
+                [] -> (\v -> Lam [PVar v] (body (Local v))) <$> fresh "v"
+                a : as -> pure (app (body a) as)
       _ -> un "R3" "selector of a record with several constructors"
+      where recorded c = case conKind cx c of { WithRecord _ -> True; _ -> False }
 
     crashes = \case { App (Var (Ref "T5.Crash" _ "crash")) as -> length as >= 3; _ -> False }
 
@@ -681,6 +737,8 @@ applyName cx env n args = case resolve cx n of
       ("$", _) -> pure (binary "<|")
       ("$!", _) -> pure (binary "<|")
       ("seq", _ : b : as) -> pure (app b as)
+      ("unsafePerformIO", act : as) | Just x <- withoutIO act -> pure (app x as)
+                                    | setHere act -> un "R13" "unsafePerformIO (lookupEnv) of a variable that the program sets itself"
       ("maybe", d : f : m : as) -> (`app` as) <$> elimMaybe d f m
       ("fromMaybe", d : m : as) -> (`app` as) <$> defaultMaybe d m
       ("either", f : g : x : as) -> do
@@ -695,12 +753,27 @@ applyName cx env n args = case resolve cx n of
         if harmless b then pure (App (Var (Ref "T5.Maybe" (Just "T5.Maybe") "orElse")) [a, b]) else do
           v <- fresh "found"
           pure (Case a [(PCon (builtinRef "Maybe" "Nothing") [], b), (PVar v, Local v)])
+      (s, _) | nrMod r == Just "GHC.Internal.Text.Read", s `elem` ["read", "readMaybe", "reads"], Just res <- snd . splitFun <$> ty ->
+        let value = case expand proj res of
+              TyCon _ [a] | s == "readMaybe" -> a
+              TyCon _ [a] | s == "reads" -> case expand proj a of { TyCon _ (b : _) -> b; b -> b }
+              a -> a
+        in case numType proj value of
+          Just NInt -> pure (app (Var (Ref "T5.Read" (Just "T5.Read") s)) args)
+          Just NFloat -> pure (app (Var (Ref "T5.Read" (Just "T5.Read") (s ++ "Float"))) args)
+          Just n' | s /= "reads", Just fs <- conversion NInt n' -> needs 1 $ \as ->
+            let number = App (Var (Ref "T5.Read" (Just "T5.Read") s)) as in pure (if s == "read" then applied fs number else App (builtin "Maybe" "map") [composed fs, number])
+          _ -> un "R16" (s ++ " at " ++ shortTy proj value)
+      ("genericIndex", _) | Just (_ : i : _, _) <- splitFun <$> ty, Just fs <- numType proj i >>= (`conversion` NInt) ->
+        needs 2 (\case { [xs, n'] -> pure (App (Var (Ref "T5.List" (Just "T5.List") "index")) [xs, number' fs n']); _ -> un "R12" "genericIndex" })
       ("Tip", []) -> pure (if maybe False ((== "Data.Set") . take 8) (nrMod r) then Var (Ref "T5.Set" (Just "T5.Set") "empty") else inMap "empty")
       -- too few arguments for the rules above: name the missing ones
       (s, _) | Just n' <- lookup s [("maybe", 3), ("fromMaybe", 2), ("either", 3), ("seq", 2), ("flip", 3)], length args < n' -> etaTo n'
       (s, _) | isInstance r, Just act <- numeric s =<< ty -> act
       ("coerce", _) | Just (TyFun a b) <- expand proj <$> ty, Just f <- coercion a b -> needs 1 (\case { [x] -> f x; _ -> un "R3" "coerce" })
+      ("iterate", [f, x]) -> pure (App (Hole (Issue Unmapped "R20" "iterate" pos)) [f, x])
       ("iterate", _) -> un "R20" "iterate"
+      ("!!", [App (Hole (Issue _ "R20" "iterate" _)) [f, x], k]) -> pure (App (Var (Ref "T5.List" (Just "T5.List") "iterated")) [f, x, k])
       -- an infinite list gets its length from the lists that it goes with
       ("repeat", [x]) -> pure (infinite pos "repeat" "repeat" x)
       ("repeat", _) -> un "R20" "repeat"
@@ -777,6 +850,7 @@ applyName cx env n args = case resolve cx n of
             -- a literal has the type of its place
             v : more -> app (applied fs v) more
           _ -> noNumber (s ++ ": " ++ shortTy proj a ++ " to " ++ shortTy proj res) (if isJust (numType proj a) then res else a)
+      | s == "show", [a] <- as, shortTy proj a == "HttpExceptionContent" = Just (pure (app (Var (Ref "Kernel.Http" (Just "Kernel.Http") "showException")) args))
       | s `elem` ["show"], [a] <- as = Just $ case maybe (showAt proj (showProject proj (refIn cx)) False a) Just (showException proj a) of
           Just f -> pure (app f args)
           Nothing -> un "R16" ("show at " ++ shortTy proj a)
@@ -935,8 +1009,9 @@ applyName cx env n args = case resolve cx n of
               pure (App m [Lam [PVar acc, PVar v] (applyLam f [Local v, Local acc]), z, App (builtin "List" "reverse") [list x]])
             _ -> un "R11" s
         | s `elem` ["zipWithM", "zipWithM_"] -> Just $ needs 3 $ \xs -> case as of
-            [tf, tx, ty'] | all (\u -> containerOf proj u == CList) [tx, ty'], m <- snd (splitFun tf), [f, x, y] <- xs ->
-              let pairs = App (builtin "List" "map2") [f, x, y]
+            [tf, tx, ty'] | all (\u -> containerOf proj u `elem` [CList, CString]) [tx, ty'], m <- snd (splitFun tf), [f, x, y] <- xs ->
+              let chars u = if containerOf proj u == CString then toChars else id
+                  pairs = App (builtin "List" "map2") [f, chars tx x, chars ty' y]
               in if s == "zipWithM" then (`app` [pairs]) <$> meth res "sequence" (maybe [] pure (elemTy proj m))
                  else (`app` [builtin "Basics" "identity", pairs]) <$> meth res "forEach" (maybe [] (\a -> [m, a]) (elemTy proj m))
             _ -> un "R11" (s ++ " at another type than List")
@@ -1455,7 +1530,8 @@ genericCall cx pos q r types args
   | otherwise = case (Map.lookup q (cxGenerics cx), types) of
       (Just (Right ps), Just (inst, poly)) -> do
         -- HIE files share types that differ only in the names of their variables: the order tells which is which
-        let names = if take 12 (snd q) == "traverse of " then ["f", "a", "b"] else Map.findWithDefault [] q (prSigVars (cxProj cx))
+        let names = if take 12 (snd q) == "traverse of " then (if withFunction poly then ["f", "a", "b"] else ["f", "b"]) else   -- `sequence` has no `a`
+                        Map.findWithDefault [] q (prSigVars (cxProj cx))
             -- from the end: a method has the variable of its class before its own
             s = Map.fromList [ (Map.findWithDefault v v (Map.fromList (zip (reverse (bound poly)) (reverse names))), t) | (v, t) <- Map.toList (matchTy (cxProj cx) poly inst) ]
         fs <- forM ps $ \(k, t) ->
@@ -1469,6 +1545,7 @@ genericCall cx pos q r types args
   where
     varAt = \case { TyVar _ -> True; _ -> False }
     bound = \case { TyForall v t -> nrOcc v : bound t; TyQual _ t -> bound t; _ -> [] }
+    withFunction = \case { TyForall _ t -> withFunction t; TyQual _ t -> withFunction t; TyFun (TyFun _ _) _ -> True; _ -> False }
     methodOfMonoid k _ at = monoidFn cx pos at k
 
 
@@ -1638,6 +1715,8 @@ overLiteral cx e v = case v of
     Just t | numType (cxProj cx) t == Just NInteger -> pure (bigLiteral (il_value i))
            | isJust (numType (cxProj cx) t) -> pure (number (sizedModule (cxProj cx) t) (il_value i))
            | TyVar _ <- t -> pure (Num (show (il_value i)))       -- `Num i`: Ficus has `number` (R18)
+           -- a whole number that the 32 bits hold exactly is the same Float of 64 bits (the ribbon width of renderPretty)
+           | shortTy (cxProj cx) t == "Float", abs (il_value i) <= 16777216 -> pure (Num (show (il_value i)))
            | otherwise -> hole Unmapped "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
     Nothing -> hole Unmapped "R14" "literal of unknown type" (exprAt e)
   HsFractional f | Just t <- ty, shortTy (cxProj cx) t /= "Double" -> hole Unmapped "R14" ("literal at " ++ shortTy (cxProj cx) t) (exprAt e)
@@ -1812,6 +1891,7 @@ pattern cx top@(L l pat0) = case pat0 of
           let m = if maybe False ((== "Data.Set") . take 8) (nrMod r) then "T5.Set" else "T5.Map"
           ok (PView x [(App (Var (Ref m (Just m) "null")) [Local x], PCon (builtinRef "Basics" "True") [])])
         _ | Just row <- tableRow cx "con" r Nothing, PrefixCon _ ps <- args -> many (PCon (libRef row)) ps
+          | Just row <- tableRow cx "con" r Nothing, InfixCon a b <- args -> many (PCon (libRef row)) [a, b]
           | Just rule <- ruleOf r -> un rule ("pattern " ++ nrOcc r)
           | primitive r -> un "A2" (primitiveKind r)
           | otherwise -> un "-" ("library constructor " ++ fromMaybe "" (nrMod r) ++ "." ++ nrOcc r)
@@ -2188,7 +2268,7 @@ localBinds cx env bs body = case bs of
       PatBind { pat_lhs = p } -> Just <$> pattern cx p
       _ -> pure Nothing
     let env' = Map.unions (env : [ s | Just (_, s, _) <- pats ])
-    decs <- fmap concat $ forM (zip bindings pats) $ \(L l b, mp) -> case (b, mp) of
+    decs0 <- fmap concat $ forM (zip bindings pats) $ \(L l b, mp) -> case (b, mp) of
       (FunBind { fun_id = n, fun_matches = mg }, _) -> do
         (ps, e) <- equations cx env' mg (nameAt n)
         unconsNote cx (occS (unLoc n)) (nameAt n) e
@@ -2205,7 +2285,7 @@ localBinds cx env bs body = case bs of
                 i <- issue Unmapped "R7" "refutable pattern binding" (posOf (locA l))
                 pure (Destr (PHole i) e : ds)
       _ -> (\i -> [Destr (PHole i) (Tup [])]) <$> issue Unmapped "-" "local binding form" (posOf (locA l))
-    e <- body env'
+    (decs, e) <- untied decs0 <$> body env'
     tied <- forM (knots decs) $ \l -> issue Unmapped "R20" ("recursive value " ++ locBase l) (bindPos bindings)
     let (e', spread) = sinkAll decs e
     forM_ spread $ \l -> note "R7" ("delayed: " ++ locBase l ++ " is needed in some branches only") (bindPos bindings)
@@ -2568,7 +2648,7 @@ translateDecls cx = concatMap one decls
               Nothing -> do
                 (ps, e) <- equations cx Map.empty mg (nameAt n)
                 t <- fmap fst <$> sig cx
-                pure (t, ps, e)
+                pure (if Set.member q (prLate proj) then (TFun (TTup []) <$> t, PTup [] : ps, e) else (t, ps, e))
             unconsNote cx (occS (unLoc n)) (nameAt n) e
             pure [TopFun name t ps e]
           ValD _ PatBind {} -> un "R7" "top level pattern binding"
@@ -2598,6 +2678,8 @@ translateDecls cx = concatMap one decls
                       () <$ issue Unmapped "R17" ("derived Ord over " ++ w) pos
                   | otherwise -> pure ()
             "Show" -> note "R16" "deriving Show dropped" pos
+            -- their functions are translated where they are used
+            _ | c `elem` ["Enum", "Bounded"] -> note "R17" ("deriving " ++ c ++ " dropped") pos
             _ -> () <$ issue Unmapped "R17" ("deriving " ++ c) pos
           case cons of
             [L _ ConDeclH98 { con_args = RecCon (L _ fs) }] | isAlias -> do

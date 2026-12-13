@@ -355,7 +355,7 @@ Branch `feat/t5-k1` from `073142bd` with T5-A2 (`f3ac32bb`) merged. No change of
 
 ## Checks
 
-`ficus-tests/t5/kernels.py`, part of the gate step `t5`. The cases (`ficus-tests/t5/kernels/*.hs`) are written once, in Haskell; t5 translates them
+`ficus-tests/t5/pilots.py`, part of the gate step `t5`. The cases (`ficus-tests/t5/kernels/*.hs`) are written once, in Haskell; t5 translates them
 and all modules they use, and both programs must print the same lines. So the translation of each kernel call is tested as well.
 
 - 247 lines, all equal. Kernels: empty, ASCII, 2 to 4 byte characters, invalid UTF-8, texts of 42 KB; `Chomp` over every character.
@@ -363,7 +363,7 @@ and all modules they use, and both programs must print the same lines. So the tr
 - **P-uf:** 6,000 random sessions and one large type through `Type.Instantiate`, `Unify`, `Occurs`, `UnionFind` and the readout of `Type.Type`.
 - Nothing of the translated text was corrected by hand: each difference became a rule or a fix in a kernel.
 
-`kernels.py --bench` (not a gate), at the larger size; Haskell `-O1`, Ficus through `gcc -O2`; the start of the program is taken off. Machine not idle.
+`pilots.py --bench` (not a gate), at the larger size; Haskell `-O1`, Ficus through `gcc -O2`; the start of the program is taken off. Machine not idle.
 
 | Case | Size | Haskell s | Ficus s | Ficus / Haskell |
 |---|---|---|---|---|
@@ -396,7 +396,7 @@ PENDING 14 -> 0, UNMAPPED 955 in all; 4,876 of 5,261 declarations are fully mapp
 - `toString` of `utf8-string` gives U+FFFD for U+FFFE and U+FFFF; `Kernel.ByteString.toString` does the same, `toText` does not.
 - Top level values are computed at the start of a Ficus program (0.8 s for the texts of the cases). A large table in the compiler costs its time in each run.
 
-## At the merge with T5-K2
+# T5-K2: the kernels for the system and for documents (12 December)
 
 Its `Kernel.IO`, `Kernel.Doc` and `Builder.File` take the place of those in `check/stubs` (types only). The stubs of `Kernel.Builder`, `ByteString`, `Keyword` and
 `Compiler.Bytes.*`, and `check/assumed/string_names.py`, have no use in `--all` any more.
@@ -554,3 +554,308 @@ Branch `feat/t5-a7` from `feat/t5-a5`. The slice's list is in the notes of `feat
 
 The gate step `t5` failed since T5-A5 (`ThreadSafe.*` is in `src/threaded`, which `ficus-tests/t5/kernels.py` did not
 search); fixed here.
+
+| | |
+|---|---|
+| `Kernel.IO` | Every action of `t5-io.tsv` (48), checked against the table's types. Streams and arguments are `Console` and `Cli`; the rest is `extern task` in `kernel/t5_io.c`. `FileSystem` is not used: its errors do not have the system's text. |
+| `Builder.File`, `Builder.Ficus.JsonMode` | `File` by hand: a background write is done at once and its failure waits for the end of `withWriter`, as in Haskell. |
+| `Kernel.Doc`, `Kernel.Ansi` | ansi-wl-pprint 0.6.9, the part that the compiler uses. A group and `plain` are marks, not rewritten documents; a Doc is plain data. |
+| Translator | Temporary files, handles and `withCreateProcess` with record updates (new kind `field` in `t5-io.tsv`); a total `case` over the constructors of `SimpleDoc` and the ANSI types. `NativeHarden` has nothing UNMAPPED. |
+
+**Failures carry GHC's text**, measured for each operation: kind, the action's name, the system's text, path. `check/file` compares about 850 lines of output,
+the exit codes and the files that are left: missing, unreadable, read-only, not UTF-8, names that are not ASCII, links and loops, a removed
+current directory, `/dev/full` for writes of 0 to 100,000 bytes, processes (exit codes, signals, output on both streams at once), 64 MB files, and two Ficus and two Haskell programs
+at one lock. `check/doc`: 245,000 lines at 9 widths, with colors and plain. ASan and UBSan find nothing in `check/file`.
+
+**Found:** `File.getTime` in Haskell makes the picoseconds a `Word32` before it divides, so the stored "nanoseconds" are not the file's. The cache files hold them, so
+`Builder.File` does the same.
+
+**No `Vector` in an `extern task`** (FFI rule): bytes cross as `Bytes`, with two pure externs that copy. So the port needs `elm/bytes`.
+
+## Differences from Haskell that stay
+
+- A name on disk that is not UTF-8 is read with U+FFFD (Haskell keeps the bytes). `getLine` drops a `\r` at the end.
+- stderr writes flush stdout first. A closed pipe ends the program with 141, without a message.
+- A builder that fails on a full disk names the action that opened the file, also when GHC would name a later write.
+- Ctrl-C while a program that was started runs (`delegate_ctlc`) does not raise `UserInterrupt`.
+- `renderPretty` with a ribbon other than 1 calculates with 64 bits; the compiler has 1 only.
+
+## POSIX only, and not run elsewhere
+
+`t5_io.c` compiles for Windows (llvm-mingw) and is written for macOS, but ran on Linux only. The file lock, starting a program, `canonicalizePath` and links, and the home
+directory fail on Windows with "not written for Windows yet".
+
+## Left for `make`
+
+`MVar`, `Chan`, `forkIO`, `IORef` and `timeout` (stage A5); `GuiApp`'s and `GuiCmd`'s own foreign imports (`chmod`, `exec`); `hDuplicate` in `Run`.
+
+# T5-rules3: what `make` to C still needs, 12 December 2026
+
+Branch `feat/t5-rules3` from `feat/t5-k1` `91388105`, with `feat/t5-k2` `82803db6` merged. `check/standin` and `check/stubs` are gone: every check uses the
+real kernels. `check/assumed/string_names.py` has no use any more.
+
+**UNMAPPED 955 -> 874 (the kernels of T5-K2) -> 496. Needed for `make` to C: 435 -> 173, in 25 modules.** 5,079 of 5,261 declarations are fully mapped (before: 4,890).
+
+`t5 preview` now says for each one whether `Make.run` reaches it (`T5.Reach`, from the HIE names: `c`, `make` for the other outputs, `other` for other commands);
+`causes.py BEFORE AFTER` makes this table from `survey/t5-unmapped.tsv`. `Terminal.*` (16 GADT, the command line's own parser) counts as `other` because the reachability starts at `Make.run`,
+but the program needs it for every command.
+
+| class | cause | before | now | modules |
+|---|---|---:|---:|---|
+| rule | embedded files, values of the build | 104 | 0 | Ficus.Mono.CRuntime, Ficus.Mono.Overlay, Ficus.Mono.Embed, Ficus.CorePackages + 13 |
+| rule | environment switches | 42 | 0 | Ficus.Mono.Known, Ficus.Mono.Borrow, Ficus.Mono.Rc.Base, Ficus.Mono.Inline + 14 |
+| rule | Data.Graph, Data.Array, Data.Sequence | 40 | 0 | Graph, Ficus.Mono.Unbox, Ficus.Mono.Borrow, Ficus.Mono.Spec.Expr + 5 |
+| rule | other single names (unsafeChr, isControl, zipWithM_ ..) | 15 | 0 | Parse.String, Reporting.Error.OddChar, Type.Dump, Ficus.Mono.RcCheck + 1 |
+| rule | Identity | 14 | 0 | Ficus.Mono.Known |
+| rule | Text.Read | 12 | 0 | Ficus.Mono.RowShape, Ficus.Mono.Known, AST.Extern, Ficus.Mono.ExternTask + 5 |
+| rule | bits and showHex at Integer | 7 | 0 | Ficus.Mono.CGen.CText, Reporting.Error.Syntax |
+| rule | deriving Enum and Bounded, `[minBound ..]` | 5 | 0 | Ficus.Mono.Sized |
+| kernel | language-glsl, parsec | 24 | 24 | Parse.Shader |
+| kernel | http-client | 16 | 0 | Reporting.Exit, Deps.Registry, Deps.Solver, Elm.Details |
+| kernel | SHA-256 | 2 | 0 | NativeFfi |
+| kernel | edit-distance | 2 | 0 | Reporting.Suggest |
+| T5-A5 | MVar, Chan, forkIO, timeout | 77 | 77 | Build, Reporting, Elm.Details, Elm.ModuleName + 2 |
+| Haskell | global cells (IORef, ThreadId) | 45 | 45 | Parse.RangeSugar, Parse.ElmStrict, Ficus.Mono.Facts, Ficus.Mono.Modules + 3 |
+| Haskell | Bool in keys, compared Bools | 10 | 10 | Ficus.Mono.ManagerTable, Ficus.Mono.Spec.Phases, Ficus.Mono.Facts, Ficus.Mono.Modules + 2 |
+| Haskell | infinite lists, values that need themselves | 8 | 6 | AST.Optimized, Canonicalize.Derive, Canonicalize.Expression, Ficus.Mono.KnownAlt + 4 |
+| Haskell | exceptions at SomeException | 6 | 6 | Reporting |
+| Haskell | GADT | 3 | 3 | Build |
+| Haskell | trace file written by pure code | 2 | 1 | Ficus.ResolveTrace |
+| Haskell | refutable `a : b : cs =` | 1 | 1 | Elm.Compiler.Type |
+| not for C | other commands (repl, reactor, publish, test ..) | 294 | 222 | Develop, Repl, Parse.Keyword_TH, Data.NonEmptyMap + 22 |
+| not for C | other outputs (JS, HTML, WASM, GUI) | 145 | 101 | Http, Generate.JavaScript.Expression, WasmReactor, WebHtml + 14 |
+| | **all** | **874** | **496** | |
+| | **needed for C** | **435** | **173** | |
+
+## Rules
+
+| Rule | What was done |
+|---|---|
+| R13 | `$(embedFiles ..)` and `embedFilesMt` are values of one generated module `Embedded` (`T5.Embedded`; the choice ST or MT is the compiler's own `mtSelect`). Also there: the version of `elm.cabal`, and `Ficus.BuildInfo` from the variables `FICUS_BUILD_COMMIT` and `FICUS_BUILD_DATE` when t5 runs, else "unknown". Modules that are only Template Haskell helpers are set aside. |
+| R13 | `unsafePerformIO` of `lookupEnv` is a value (`Kernel.Environment`). Not for `FICUS_DOM_RECOVER`, which the program sets itself: Ficus computes top level values at the start. |
+| R20 | `[minBound ..]`, `iterate f x !! n`. A local value that needs itself only in the rest of a `do` block of a function-like monad is a function of `()`. |
+| R3 | A selector of a record with several constructors is a `case`, with Haskell's fault for the others. |
+| R7 | A value that only a join function (the fall through of guards) needs moves into it. Without this `Unbox.checkCounted` walked each branch twice at each level. |
+| tables | `Data.Graph`, `Data.Array`, `Data.Sequence`, `Text.Read` at numbers, `Identity`, bits of `Integer`, categories of characters, edit distance, SHA-256, and the types of http-client that modules other than `Http` use. |
+
+`ficus-tests/t5/kernels/KernelLibrary.hs` has cases for all of them, written once and run in both languages (gate step `t5`), with the embedded texts by length and SHA-256.
+
+**Found in the compiler** (`elmficHead`): two `case` on known constructors in one expression, with the same variable name and records of different types, give C that gcc refuses:
+"conflicting types for `v_r`". `check/issues/same-name/Main.elm`, plain Elm, is the program.
+
+## Slice T5-A7: changes in the Haskell sources (place and proposal; nothing is changed)
+
+| Hits | Place | Proposal |
+|---:|---|---|
+| 45 | `Parse/RangeSugar.hs:48-68,104`, `Parse/ElmStrict.hs:34-54`, `Ficus/Mono/Facts.hs:72-85`, `Ficus/Mono/Modules.hs:67-79`, `Elm/Details.hs:721-739`, `Ficus/ParserCompat.hs:24-46`, `Root.hs:372-382` | Global cells, not changed by T5-A5, which lists a proposal for each: the two parser modes as an argument or a field of the parser's state (no thread numbers without threads), the registries as results of the compile step |
+| 8 | `ManagerTable.hs:66,104,106`, `Spec/Main.hs:74`, `Spec/Phases.hs:118,119`, `Spec/Resolve.hs:301` (the type: `Spec/Base.hs:125`) | `Bool` in keys: a type `Direction = Sub \| Cmd deriving (Eq, Ord)` in this order |
+| 2 | `Facts.hs:86`, `Modules.hs:80` (and `FicusTest/Find.hs:67`) | `sortOn (not project, name)`: `(fromEnum (not project), name)` |
+| 4 | `Canonicalize/Derive.hs:221`, `Type/Dump.hs:557` | the first free name of an endless list: a loop `firstFree n` |
+| | `KnownAlt.hs:273`, `Print.hs:69` | `[0 ..]` as an argument: `refill` with a counter in place of the list; `take (length ..)` |
+| 2 | `LeafSplit.hs:179` (`rs`), `Spec/Expr.hs:389` (`locals'`) | values that need themselves: `rs` by a fold from the left for `before` and one from the right for `later`; `locals'` by a function that builds the `Src` when it is looked up |
+| 6 | `Reporting.hs:455-464` | `fromException` at `SomeException`: `catch` at `IOException` and at `ExitCode` only, in the sequential version |
+| 3 | `Build.hs:1002-1004` | GADT `DocsGoal a`: a record with the function `finish :: .. -> IO a`, one value for each constructor |
+| 1 | `Ficus/ResolveTrace.hs:44` | a file written by pure code: collect the lines in the result and write them in `Make` |
+| 1 | `Elm/Compiler/Type.hs:70` | `a:b:cs =` : `collectLambdas` returns `(a, b, cs)` |
+| (16) | `Terminal/Internal.hs`, `Terminal/Error.hs` | GADT of the command line: plain types, as above |
+| (1) | `Make.hs:153`, `Ficus/JsDomPatch.hs:79` | `FICUS_DOM_RECOVER` as an argument in place of `setEnv` (JS only) |
+
+Still a kernel: `Parse/Shader.hs` (24), the GLSL parser; a parser of the declarations only would accept shaders that language-glsl refuses, so this is a decision. `Http` is needed when a package is not in the cache.
+
+## Lazy arguments
+
+`survey/t5-lazy.tsv` (`T5.Lazy`, written by `t5 preview`) lists what Ficus computes and Haskell only on some paths, after R7 and the rules have moved what they can:
+
+| needed for C | calls / values | of these |
+|---|---:|---|
+| an argument with work, for a parameter that some paths do not use | 245 | 151 parameters; 6 with a partial function in it |
+| a `let` with work that some paths do not use | 339 | 14 with a partial function, 4 with recursion |
+
+One path without a use is enough to be listed, also when that is the error path or a condition inside a `filter`, so many of these cost nothing. The partial functions are mostly `!!`; I read most of these places, and
+there the index is checked or valid by construction: no reachable crash found. The 4 recursions follow the expression or type and end. The 10 worst, by reading, not measured:
+
+| Place | Computed always in Ficus |
+|---|---|
+| `RowShape.hs:59` `inner` | all types below each type application, through the cycles: the time can be exponential. Haskell only for an argument `#i` |
+| `Hoist.hs:213` `ben`, `ev` | two analyses of the whole program in each round; only the last round needs them |
+| `LeafSplit.hs:157` `rb`, `rr` | all branches, also when the first has decided |
+| `Known.hs:812` `bodies`, `fam`, `memoKey` | the family of the function at each call |
+| `Known.hs:910` `bodies`, `fam`, `dyn` | the same at each specialization |
+| `Known.hs:329` `rw env` (also `KnownAlt.hs:143`, `Known.hs:1045`) | a new map at each binder |
+| `Type/Solve.hs:108` `newEnv`, `typed`, `mrValues` | maps at each `let` of the program |
+| `Unbox.hs:627` `wrapperUses` | a walk over the program for statistics that are off |
+| `CGen/Program.hs:71` `lazyOut` | the whole output joined and searched |
+| `WrapperMain.hs:80` `follow args` | all arguments rewritten at each step |
+
+**Proposed rule R28.** (1) A parameter in the table gets the type `() -> a`, its callers pass `\_ -> argument`, and the function begins with `let x = xLater ()`, which R7 moves into the branches: computed at most once, where it is used.
+(2) Where the use is inside a local function or a lambda that can run several times, `Lazy a` of the overlay module `Lazy` in place of `() -> a`, for parameters and for `let`: it is Haskell's meaning exactly, for one cell.
+(3) Only where the analysis says so and the argument has work; a function that is passed as a value keeps a wrapper with its old type. For `RowShape` and `Hoist` a guard in the Haskell source is simpler.
+
+# T5-rules4: laziness, cells, the command line, 12 December 2026
+
+Branch `feat/t5-rules3`. **UNMAPPED 496 -> 421. Needed for `make` to C: 173 -> 121, in 23 modules**, although the command line now counts (+17); 24 more are in a kernel that refuses for now.
+
+| class | cause | before | now | modules |
+|---|---|---:|---:|---|
+| kernel | language-glsl, parsec | 24 | 0 | Parse.Shader |
+| T5-A5 | MVar, Chan, forkIO, timeout | 77 | 77 | Build, Reporting, Elm.Details, Elm.ModuleName + 2 |
+| Haskell | global cells (IORef, ThreadId) | 45 | 0 | Parse.RangeSugar, Parse.ElmStrict, Ficus.Mono.Facts, Ficus.Mono.Modules + 3 |
+| Haskell | Bool in keys, compared Bools | 10 | 10 | Ficus.Mono.ManagerTable, Ficus.Mono.Spec.Phases, Ficus.Mono.Facts, Ficus.Mono.Modules + 2 |
+| Haskell | infinite lists, values that need themselves | 6 | 6 | Canonicalize.Derive, Ficus.Mono.KnownAlt, Ficus.Mono.LeafSplit, Ficus.Mono.Print + 2 |
+| Haskell | exceptions at SomeException | 6 | 6 | Reporting |
+| Haskell | GADT | 3 | 19 | Build |
+| Haskell | refutable `a : b : cs =` | 1 | 1 | Elm.Compiler.Type |
+| Haskell | trace file written by pure code | 1 | 1 | Ficus.ResolveTrace |
+| Haskell | the command line replaced (withArgs) | 0 | 1 |  |
+| later | kernel that refuses for now (GLSL) | 0 | 24 |  |
+| not for C | other commands (repl, reactor, publish, test ..) | 222 | 205 | Develop, Repl, Data.NonEmptyMap, Http + 11 |
+| not for C | other outputs (JS, HTML, WASM, GUI) | 101 | 95 | Http, Generate.JavaScript.Expression, WebHtml, GuiApp + 2 |
+| | **all** | **496** | **421** | |
+| | **needed for C** | **173** | **121** | |
+
+Of the 121, 77 wait for T5-A5 (no threads), and the other 44 for T5-A7.
+
+## Rules
+
+| Rule | What |
+|---|---|
+| R28 | What Haskell computes only where it is used (`T5.Delay`, from the places that `T5.Lazy` finds). See below. |
+| R24 | `IORef` is the kernel `Kernel.IORef`: new, read, write, modify, atomicModify. A cell of the whole run (`unsafePerformIO (newIORef x)`) is a top level value. A top level value that only reads a cell (`unsafePerformIO (readIORef c)`) becomes a function of `()`. |
+| R24 | `ThreadId` is an `Int` and `myThreadId` is 0: there is one thread. |
+| kernel | `Parse.Shader` refuses `[glsl\| \|]` with "GLSL blocks are not supported yet by this build of the compiler, which is written in Ficus. Use the Haskell build for this program." The preview counts its 24 places as `later`, not as UNMAPPED. A full parser comes after the fixed point. |
+
+## Cells
+
+Ficus has no operation that replaces a value for good, and an `extern` function cannot take a value of any type. So the compiler has one new kernel, `overwrite : Lazy a -> a -> Bool`: the cell is the overlay's `Lazy`, whose value it replaces
+(`compiler/src/Ficus/Mono/Cell.hs`, `runtime/fic_cell.h`). It is known only inside a project module with the name `Kernel.IORef`, there is no overlay module for it, and it is for C only. The runtime text is added only where a cell is used: the C of 24 programs (the targets, and those of `ficus-tests/lazy1`) is byte for byte that of `elmficHead`.
+
+**Top level values that read a cell**: Ficus computes them at the start, before the command line is read. `t5 preview` follows what runs then (calls with all their arguments, and functions given by name) and writes `survey/t5-cells.tsv`.
+
+| Value | Cell | Now |
+|---|---|---|
+| `Ficus.Flags.ficusChecks` (`Ficus/Flags.hs`) | written by `Make` from the flags; read in `Canonicalize/Expression.hs:87`, `Canonicalize/Pattern.hs:113`, `Parse/String.hs:351`, `Elm/Details.hs:731` | a function of `()` |
+
+There is no other one. T5-A7 could make it an argument in Haskell too.
+
+## R28: what is computed only where it is used
+
+A parameter that some paths do not use, or such a `let`, is delayed when
+
+- (a) what it holds may crash (a partial function such as `!!` or `head`, also one call deeper) or calls the function that it is in, always; or
+- (b) its work can grow with the input: a recursive or unknown function, a fold, map or walk, of something with a variable in it.
+
+Constructors, fields, arithmetic and lookups in a map stay strict, and so does an expression without a variable. What would compute a delayed value is delayed too.
+The type is `() -> a` when no path uses it twice, and else `Lazy a`, which computes at most once. A function that is passed as a value, or that gets too few arguments, is wrapped in one with its old type.
+
+| needed for C | places | `() -> a` | `Lazy a` | strict | of the strict: little or constant work | accumulator | needed by something strict | only inside a function |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| arguments | 245 | 90 | 77 | 78 | 38 | 38 | 0 | 2 |
+| `let` | 339 | 73 | 175 | 91 | 35 | 0 | 56 | 0 |
+| **all** | **584** | **163** | **252** | **169** | 73 | 38 | 56 | 2 |
+
+Of the 24 places that may crash or call themselves again, 22 are delayed. `survey/t5-lazy.tsv` has the verdict for each place.
+
+Strict for other reasons than little work:
+
+- **The accumulator of a loop** (38): `go (n - 1) (f acc)`. Each round would put a function around the last one, and the first use would need a stack as deep as the loop was long. Where what goes in may crash, it is delayed all the same.
+- **Needed by something strict** (56): an accumulator, or a value that is put in a constructor, a tuple or a list, or a tuple that a `case` takes apart (`case (a, b) of`). Two of them can crash, only inside a function that they call: `rced` (`Make.hs:441`) and `workers` (`Unbox.hs`). Both are the ordinary result of their pass.
+- A function that Ficus written by hand calls keeps its type (`T5.Hand`); only `Store.ok` is concerned.
+
+**What is still computed and Haskell does not compute:**
+
+- What a constructor field, a tuple or a list element holds, when that is built. `T5.Lazy` does not look at those.
+- What only a function uses that may never run (a step of an action, the function given to `List.map`): 530 places for C with work that can grow. Nearly every step of an action is such a function, so this counts as used.
+  Where the value may crash or calls itself again it is delayed here too: 35 of 47; of the other 12, 6 go to `Store.ok`, which hand written Ficus calls, and 6 are needed by something strict.
+- The argument of a function that was passed as a value: its wrapper has the old type.
+
+`RowShape.hs:59` and `Hoist.hs:213` are covered by the same rule, without a case of their own. The Haskell source is not changed; their guard is in T5-A7.
+
+`ficus-tests/t5/kernels/KernelLazy.hs` (gate step `t5`) has the cases, in Haskell and Ficus, each with the number of times that a counted function ran: an argument that would crash, one that would not end, one used twice (computed once),
+functions with such parameters as values, in records and with too few arguments, the same for `let`, a loop of 100,000 rounds with an accumulator, and cells.
+
+## Checks
+
+`check.py --all` with the compiler of this branch: 0 failed; among it all modules in three ways (the subset, with the kernels, and 5,018 of 5,121 fully mapped declarations with the rest assumed). Gate step `t5`: all equal.
+The refusal of `[glsl|` was run once by hand, in a small program; no check has it.
+
+## More for slice T5-A7
+
+| Hits | Place | Proposal |
+|---:|---|---|
+| 16 | `Terminal/Internal.hs:24-93`, `Terminal/Error.hs:33-47` | GADT of the command line (already in the table above): plain types, now needed for C |
+| 1 | `terminal/src/Main.hs:49` | `withArgs ours (commands ..)`: give the arguments to `Terminal.app` |
+| (2) | `Terminal/Helpers.hs:45,117` | `unsafePerformIO` around a parser, for `bump` and `install` only: run it in `IO` |
+| | `RowShape.hs:59`, `Hoist.hs:213` | the guard, as decided |
+
+The 45 places of the global cells need no change any more.
+
+**Found**: `"\u{FFFF}"` gave the pair D800 DBFF in place of Elm's D7FF DFFF since T5-A2 (a signed `quotRem`), in C and JS. `integ/dec12b` has the correction (`d15d7494`), and it is taken over here. The checks of T5-rules3 did not see it because they ran with `bin/elmficHead`,
+which does not have T5-A2. From now on they need a compiler of this branch, for the cells.
+
+**Not done**: the merge of `integ/dec12b` and `src/sequential` in place of `src/threaded`, because `feat/t5-a5` (`cff2fdfd`) does not contain `integ/dec12b` yet.
+
+
+# T5-rules5
+
+Branch `feat/t5-rules3`, on T5-rules4 (`ff6f7104`).
+
+## 1. The cell is closed
+
+`Ficus.Mono.Cell` knows `Kernel.IORef` only when `FICUS_SELFHOST=1` is in the environment (any other value is off). `ficus-tools/t5/check/kernels.py` sets it, and every check that compiles the kernels
+uses that module. Without it a module `Kernel.IORef` with a constructor `FicCell` is ordinary code: its own function bodies are used, in C as in JavaScript. The variable is read when the program is
+specialized, after the cached objects, so switching it needs no clean build.
+
+**What keeps a read of a cell on its side of a write:**
+
+1. `Kernel.IORef` reads and writes only inside the function of a `Task` step, each at most once, and what is written or returned comes from what was read. The scheduler starts a step after the one before it
+   has returned. No pass moves an expression out of a function.
+2. Inside one function the passes put only variables and literals in another place. Every other argument is bound by a `let` where it stood, in its order (`Inline.instantiate`), and stays when it is not used (`MSeq`).
+   No pass looks for equal expressions, so two reads are not merged. `Hoist` moves only tests of a vector's count.
+3. One rule does postpone or drop an expression: (T) of `Inline`, and `ListFuse`, for what is quiet (`Ficus.Mono.Quiet`). **This was a gap**: `lazyValue` of a *global* cell counted as quiet. No wrong program was seen,
+   because of 1, but nothing in the compiler forbade it. The read is now a kernel of its own (`current`), and neither kernel is ever quiet, nor is a function that calls one.
+4. For the C compiler it is an ordinary load and store of the same memory.
+
+The order of two `let`s is not such a guarantee (the front end sorts them by dependency), and `Kernel.IORef` does not rely on it.
+
+`ficus-tests/t5/selfhost.py` (gate step `t5`): a user's `Kernel.IORef` without the variable, with `0`, with `1`, and as JavaScript; and 11 sequences of reads and writes against the same steps in Haskell, with a 12th for `peek` in a tuple that is matched
+(read, write, read; a read that is not used; one action run again after a write; two cells swapped; a loop; pairs, lists and functions in a cell; a cell in a cell; a read that one branch uses), with `--rc` at `-O0`, `-O2`, `-O3`,
+with `--no-rc`, and with the Inline and Known passes off.
+
+## 2. Without threads: `src/sequential`
+
+`feat/t5-a5` (`ba29d08f`, which contains `integ/dec12b` `0344df2c`) is merged. t5 reads `src/sequential` and never `src/threaded`; its HIE files come from a build with `+persistent-types +sequential`.
+`ThreadSafe.Fork` is no kernel any more: `Cell`, `Fork`, `Progress` and `Writes` are translated like any other module (a fork is a value that runs at its first `await`).
+
+**UNMAPPED 421 -> 352. Needed for `make` to C: 121 -> 55, in 23 modules**; 24 more are in the kernel that refuses for now.
+
+| class | cause | before | now | modules |
+|---|---|---:|---:|---|
+| T5-A5 | MVar, Chan, forkIO, timeout | 74 | 0 | Build, Reporting, Elm.Details, Generate |
+| Haskell | GADT | 19 | 19 | Terminal.Internal, Terminal.Error, Build |
+| Haskell | Bool in keys, compared Bools | 10 | 10 | Ficus.Mono.ManagerTable, Ficus.Mono.Spec.Phases, Ficus.Mono.Facts, Ficus.Mono.Modules + 2 |
+| Haskell | exceptions at SomeException | 7 | 7 | Reporting |
+| Haskell | infinite lists, values that need themselves | 6 | 6 | Canonicalize.Derive, Ficus.Mono.KnownAlt, Ficus.Mono.LeafSplit, Ficus.Mono.Print + 2 |
+| Haskell | context of a fork: class Context, ContextException | 2 | 10 | Elm.ModuleName, Elm.Package |
+| Haskell | refutable `a : b : cs =` | 1 | 1 | Elm.Compiler.Type |
+| Haskell | the command line replaced (withArgs) | 1 | 1 | Main |
+| Haskell | trace file written by pure code | 1 | 1 | Ficus.ResolveTrace |
+| later | kernel that refuses for now (GLSL) | 24 | 24 | Parse.Shader |
+| not for C | other commands (repl, reactor, publish, test ..) | 205 | 202 | Develop, Repl, Data.NonEmptyMap, Http + 8 |
+| not for C | other outputs (JS, HTML, WASM, GUI) | 95 | 95 | Http, Generate.JavaScript.Expression, GuiApp, WebHtml + 2 |
+| | **all** | **421** | **352** | |
+| | **needed for C** | **121** | **55** | |
+
+Not complete, needed for C (23): Terminal.Internal 10, Reporting 7, ThreadSafe.Context 6, Terminal.Error 6, Ficus.Mono.ManagerTable 4, Build 3, Ficus.Mono.Spec.Phases 2, ThreadSafe.Fork 2, Canonicalize.Derive 1, Elm.Compiler.Type 1, Elm.ModuleName 1, Elm.Package 1, Ficus.Mono.Facts 1, Ficus.Mono.KnownAlt 1, Ficus.Mono.LeafSplit 1, Ficus.Mono.Modules 1, Ficus.Mono.Print 1, Ficus.Mono.Spec.Expr 1, Ficus.Mono.Spec.Main 1, Ficus.Mono.Spec.Resolve 1, Ficus.ResolveTrace 1, Type.Dump 1, Main 1
+
+Nothing waits for T5-A5 any more. All 55 are T5-A7. New on its list, from this merge:
+
+| Hits | Place | Proposal |
+|---:|---|---|
+| 10 | `src/utils/ThreadSafe/Context.hs`, `ThreadSafe/Fork.hs:79,85`, the instances in `Elm/ModuleName.hs:56` and `Elm/Package.hs:216` | `fork` and `forkWithKey` take the text of the context (`String`) in place of `Context k =>`, and the class goes. `ContextException` becomes a constructor of the one error type that R23 needs |
+| 1 | `Reporting.hs:110` | `attemptWithStyle` catches every exception: the same decision as `reportExceptionsNicely` (R23) |
+
+Two small rules: `unsafePerformIO (do { v <- lookupEnv ..; return (case v of ..) })` with a `case` or `if` (`MtSelect.forced`), and `sequence` at a Traversable type of the project (`Build.findRoots`).
+
+t5 now refuses a HIE file that was made from another version of its source. Until now it took types from the old one, and the assumed check failed with type errors far from the cause.
+
+`growPools` grows in place since the merge, and `check/store` uses it so. `survey/t5-cells.tsv` is unchanged: `Ficus.Flags.ficusChecks` is still the only top level value that reads a cell.

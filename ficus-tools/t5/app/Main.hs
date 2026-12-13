@@ -3,7 +3,7 @@ module Main (main) where
 
 import Control.Monad
 import Data.Graph (SCC(..), stronglyConnComp)
-import Data.List (intercalate, isPrefixOf, partition, sortOn)
+import Data.List (intercalate, isInfixOf, isPrefixOf, nub, partition, sortOn)
 import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -13,12 +13,19 @@ import System.Exit
 import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
 import System.Process (readProcess)
 
+import T5.Cells (cellReaders)
+import T5.Embedded (embeddedModule, embeddings)
 import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
+import T5.Hand
 import T5.InIO
+import T5.Delay
+import qualified T5.Lazy as Lazy
+import T5.Lazy (Cost(..), Target(..), plCost, plFunction, plInside, plLine, plModule, plTarget, plText, plWhere)
 import T5.Module
 import T5.Names
 import T5.Project
+import T5.Reach
 import T5.Settle
 import T5.Shows
 import T5.Survey
@@ -32,8 +39,9 @@ import GHC.Types.Name.Reader (rdrNameOcc)
 import GHC.Types.SrcLoc
 
 
+-- | `src/sequential`: the modules ThreadSafe.* without threads (T5-A5); the HIE files come from a build with `-fsequential`.
 sourceDirs :: [FilePath]
-sourceDirs = ["compiler/src", "builder/src", "src/utils", "terminal/impl", "terminal/src"]
+sourceDirs = ["compiler/src", "builder/src", "src/utils", "src/sequential", "terminal/impl", "terminal/src"]
 
 
 usage :: String
@@ -57,16 +65,23 @@ main = do
     ("survey" : _, Just hiedir, Just out) -> withProject hiedir (runSurvey out)
     ("translate" : rest, Just hiedir, Just out) -> do
       table <- loadNames (fromMaybe defaultTable (opt "--names"))
+      hand <- byHand (opt "--names")
       lib <- maybe (pure Set.empty) libModules (opt "--lib")
-      withProject hiedir (settled $ runTranslate table out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
+      withProject hiedir (settled $ runTranslate table hand { haModules = Set.union lib (haModules hand) } out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
     ("preview" : _, Just hiedir, Just out) -> do
       table <- loadNames (fromMaybe defaultTable (opt "--names"))
-      withProject hiedir (settled $ runPreview table out)
+      hand <- byHand (opt "--names")
+      withProject hiedir (settled $ runPreview table hand out)
     ("kernel-io" : _, _, Just out) -> do
       text <- kernelModule (ioTable (fromMaybe defaultTable (opt "--names")))
       createDirectoryIfMissing True (takeDirectory out)
       writeFile out text
     _ -> putStr usage >> exitFailure
+
+
+-- | `lib/` and `kernel/` are beside the table of names.
+byHand :: Maybe FilePath -> IO Hand
+byHand names = readHand [ takeDirectory (fromMaybe defaultTable names) </> d | d <- ["lib", "kernel"] ]
 
 
 -- | With the types of local functions that are used at one type only.
@@ -103,8 +118,25 @@ libModules dir = Set.fromList <$> go dir
 -- (T5-A4: Type.Store.Persistent): the preview does not count them.
 isKernel :: String -> Bool
 isKernel m = m `elem`
-  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Crash", "Flags", "Ficus.Flags"
-  , "File", "Type.Store.Mutable", "ThreadSafe.Fork", "Array", "Data.Map.Utils" ] || "Bytes." `isPrefixOf` m
+  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode"
+  , "File", "Type.Store.Mutable", "Array", "Data.Map.Utils"
+  -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
+  , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
+
+
+-- | Kernel modules that only say that something is not supported yet. Their names are counted, apart from UNMAPPED.
+refusedForNow :: [String]
+refusedForNow = ["Parse.Shader"]
+
+
+-- | What `make` to C needs: the command itself, and the command line's own parser with the description of the command.
+roots :: [(String, String)]
+roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make")]
+
+
+-- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
+notForC :: String -> Bool
+notForC m = any (`isPrefixOf` m) ["Generate.JavaScript", "Generate.Html", "Ficus.Js", "Ficus.ScriptEscape", "Ficus.Mono.Wasm", "Wasm", "WebHtml", "HostReactor", "Gui", "Develop", "Http", "Publish", "Repl", "Bump", "FicusTest"]
 
 
 -- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the
@@ -131,10 +163,16 @@ mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
   _ -> []))
 
 
--- | All modules, with the list functions of the project's monads (R11) that something uses.
-translated :: (HMod -> Cx) -> [HMod] -> [(HMod, (Cx, [Emitted]))]
-translated cxOf mods = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
+-- | All modules, with the list functions of the project's monads (R11) that something uses, and with what Haskell computes only
+-- where it is used delayed (R28). The places that R28 looked at. `hand`: the Ficus written by hand.
+translated :: Hand -> (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)])
+translated hand cxOf mods = ([ (m, (cx, put es tops)) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts)
   where
+    strict = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
+    put es tops = [ e { emTop = t } | (e, t) <- zip es tops ]
+    (units', verdicts) = delayed (haCalls hand) synonyms [ Unit (ficusName cx m) (isKernel (hmName m) || Set.member (ficusName cx m) (haModules hand)) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
+    synonyms = Map.fromList [ ((ficusName cx m, n), t) | (m, (cx, es)) <- strict, e <- es, TopAlias n _ t <- [emTop e] ]
+    ficusName cx m = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
     -- R16: after the type that they show
     withShow cx m e = e : [ Emitted top [] (emPos e) True | t <- Map.findWithDefault [] (hmName m) showing, isType (typeName cx (hmName m, t)) (emTop e), Just top <- [Map.lookup (hmName m, t) shows'] ]
     isType t = \case { TopType n _ _ _ _ -> n == t; TopAlias n _ _ -> n == t; _ -> False }
@@ -157,13 +195,13 @@ showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m
     kind = case isKind i of { Unmapped -> "UNMAPPED"; Pending -> "PENDING"; Note -> "NOTE" }
 
 
-runTranslate :: Table -> FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
-runTranslate table out sub assumed lib wanted proj mods = do
+runTranslate :: Table -> Hand -> FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
+runTranslate table hand out sub assumed lib wanted proj mods = do
   let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
-      everything = Map.fromList [ (hmName m, x) | (m, x) <- translated (contexts table proj mods) mods ]
+      everything = Map.fromList [ (hmName m, x) | (m, x) <- fst (translated hand (contexts table proj mods) mods) ]
       prepared = [ everything Map.! hmName m | m <- chosen ]
-      outputs | sub = jointSubset (Map.fromSet (const Nothing) lib) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
+      outputs | sub = jointSubset (Map.insert "Embedded" Nothing (Map.fromSet (const Nothing) lib)) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
   unless (null unknown) $ putStrLn ("no such module: " ++ unwords unknown) >> exitFailure
   report <- forM (zip chosen outputs) $ \(m, o) -> do
@@ -175,6 +213,7 @@ runTranslate table out sub assumed lib wanted proj mods = do
           ++ show (n Note) ++ " notes" ++ (if sub then ", left out " ++ show (length (ouDropped o)) else "") ++ " -> " ++ file
     putStrLn summary
     pure (n Unmapped + n Pending, [summary] ++ map (("  " ++) . showIssue m) (ouIssues o) ++ [ "  LEFT OUT " ++ a ++ ": " ++ b | (a, b) <- ouDropped o ])
+  when (any (("\nimport Embedded\n" `isInfixOf`) . ouText) outputs) $ writeFile (out </> "Embedded.fic") =<< embeddedModule (embeddings mods)
   writeFile (out </> "t5-report.txt") (unlines (concatMap snd report))
   let keptNames p = [ hmName m ++ "\t" ++ show d | (m, (_, es), o) <- zip3 chosen prepared outputs, e <- es, p m e, d : _ <- [Set.toList (allDefined [e])], d `Set.member` ouDefined o ]
       kept = length . keptNames
@@ -186,17 +225,48 @@ runTranslate table out sub assumed lib wanted proj mods = do
   when (any ((> 0) . fst) report) (exitWith (ExitFailure 2))
 
 
-runPreview :: Table -> FilePath -> Project -> [HMod] -> IO ()
-runPreview table out proj mods = do
+runPreview :: Table -> Hand -> FilePath -> Project -> [HMod] -> IO ()
+runPreview table hand out proj mods = do
   createDirectoryIfMissing True out
-  let results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- translated (contexts table proj mods) mods ]
-      mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- translated (contexts table proj mods) mods, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
+  let (everything, verdicts) = translated hand (contexts table proj mods) mods
+      results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- everything ]
+      mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- everything, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
+      later = filter ((`elem` refusedForNow) . hmName . fst) kernel
       issues k rs = [ (i, m) | (m, o) <- rs, i <- ouIssues o, isKind i == k ]
       tally xs = sortOn (negate . snd) (Map.toList (Map.fromListWith (+) [ (general (isRule i, isWhat i), 1 :: Int) | (i, _) <- xs ]))
       perModule k = sortOn (negate . snd) [ (hmName m, length [ () | i <- ouIssues o, isKind i == k ]) | (m, o) <- rest ]
       clean = [ m | (m, o) <- rest, all ((== Note) . isKind) (ouIssues o) ]
   writeFile (out </> "t5-mapped.tsv") (unlines mapped)
+  let decls = [ (m, declsOf m) | m <- mods ]
+      whole = Set.insert ("Main", "main") (reachable isKernel decls roots)
+      native = Set.insert ("Main", "main") (reachable (\m -> isKernel m || notForC m) decls roots)
+      place m l = case declAt (declsOf m) l of
+        Just d | null [ () | (a, b, _) <- instancesOf (declsOf m), l >= a, l <= b ] -> (d, ((hmName m, d) `Set.member`))
+               | otherwise -> (d, \s -> any (`Set.member` s) (concat [ hs | (a, b, hs) <- instancesOf (declsOf m), l >= a, l <= b ]))
+        Nothing -> ("-", const True)
+  -- for causes.py: `c`: what Make.run needs for C output, `make`: for the other outputs, `other`: other commands
+  writeFile (out </> "t5-unmapped.tsv") (unlines ("need\tmodule\tline\tdeclaration\trule\twhat" :
+    [ intercalate "\t" [ if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other", hmName m, show l, d, isRule i, isWhat i ]
+    | (i, m) <- issues Unmapped rest ++ issues Pending rest, let (l, _, _, _) = isPos i, let (d, needed) = place m l ]
+    ++ [ intercalate "\t" [ "later", hmName m, show l, fst (place m l), isRule i, isWhat i ] | (i, m) <- issues Unmapped later, let (l, _, _, _) = isPos i ]))
+  -- T5.Lazy and T5.Delay: what Haskell computes only when it is used, and what becomes of it
+  let compiled = [ (cx, m, es) | (m, (cx, es)) <- everything, not (isKernel (hmName m)) ]
+      back = Map.fromList [ (cxModules cx Map.! hmName m, m) | (cx, m, _) <- compiled ]
+      rows = nub [ (need, if plInside p then "inside" else kind (plTarget p), maybe "" coClass (plCost p), how v, lazyRow p v m) | (p, v) <- verdicts
+                 , let m = back Map.! plModule p, let (_, needed) = place m (plLine p)
+                 , let need = if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other" ]
+      kind = \case { Param _ _ -> "argument"; Value _ _ _ -> "let"; Fold -> "foldr" }
+      how = \case { Strict _ -> "strict"; v -> show v }
+      lazyRow p v m = [ maybe "" (show . coScore) (plCost p), show v, hmName m, show (plLine p), plFunction p, plWhere p, plText p ]
+      count n xs = Map.toList (Map.fromListWith (+) [ ((k, c, h), 1 :: Int) | (need, k, c, h, _) <- xs, need `elem` n ])
+  writeFile (out </> "t5-lazy.tsv") (unlines ("need\tkind\tclass\tscore\tverdict\tmodule\tline\tfunction\twhat\ttext" : [ intercalate "\t" (n : k : c : r) | (n, k, c, _, r) <- rows ]))
+  forM_ [("C", ["c"]), ("all", ["c", "make", "other"])] $ \(title, n) -> putStrLn ("R28, " ++ title ++ ": " ++ intercalate "; " [ k ++ ", " ++ c ++ ", " ++ h ++ " " ++ show x | ((k, c, h), x) <- count n rows ])
+  -- T5.Cells: values that Ficus computes at the start and that may read a cell then
+  let readers = cellReaders [ Lazy.Fn (cxModules cx Map.! hmName m) n t ps b 0 | (cx, m, es) <- compiled, e <- es, TopFun n t ps b <- [emTop e] ]
+  writeFile (out </> "t5-cells.tsv") (unlines ("module\tvalue\tthrough" : [ intercalate "\t" [m, n, unwords way] | (m, n, way) <- readers ]))
+  putStrLn ("top level values that read a cell: " ++ show (Set.size (prLate proj)) ++ " made functions of () (" ++ unwords [ m ++ "." ++ n | (m, n) <- Set.toList (prLate proj) ] ++ "); " ++ show (length readers) ++ " others may")
+  putStrLn ("refused for now, not UNMAPPED: " ++ intercalate ", " [ hmName m ++ " " ++ show (length (issues Unmapped [(m, o)])) | (m, o) <- later ])
   writeFile (out </> "t5-preview.txt") (unlines [ showIssue m i | k <- [Unmapped, Pending, Note], (i, m) <- issues k rest ])
   writeFile (out </> "t5-preview.tsv") (unlines ("kind\trule\tconstruct\tcount" :
     [ intercalate "\t" [show k, r, w, show n] | k <- [Unmapped, Pending, Note], ((r, w), n) <- tally (issues k rest) ]))
@@ -246,7 +316,7 @@ groupOf :: HMod -> String
 groupOf m
   | "compiler/" `isPrefixOf` hmPath m = takeWhile (/= '.') (hmName m)
   | "builder/" `isPrefixOf` hmPath m = "(builder)"
-  | "src/utils" `isPrefixOf` hmPath m = "(src/utils)"
+  | "src/" `isPrefixOf` hmPath m = "(src/utils)"
   | otherwise = "(terminal)"
 
 

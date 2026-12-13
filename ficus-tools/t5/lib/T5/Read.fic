@@ -1,0 +1,310 @@
+module T5.Read exposing (read, readMaybe, reads, readFloat, readMaybeFloat, readsFloat)
+
+{-| Text.Read at Int and Double: spaces, parentheses and a minus in front, then one number of Haskell's syntax. `reads` gives the
+number and what comes after it, or nothing.
+-}
+
+import T5.Crash
+
+
+type Number
+    = Whole Int
+    | Decimal String
+
+
+reads : String -> List ( Int, String )
+reads text =
+    item toInt (String.toList text)
+
+
+readsFloat : String -> List ( Float, String )
+readsFloat text =
+    item toFloat (String.toList text)
+
+
+readMaybe : String -> Maybe Int
+readMaybe text =
+    complete (reads text)
+
+
+readMaybeFloat : String -> Maybe Float
+readMaybeFloat text =
+    complete (readsFloat text)
+
+
+read : String -> Int
+read text =
+    orNoParse (readMaybe text)
+
+
+readFloat : String -> Float
+readFloat text =
+    orNoParse (readMaybeFloat text)
+
+
+orNoParse : Maybe a -> a
+orNoParse result =
+    case result of
+        Just value ->
+            value
+
+        Nothing ->
+            T5.Crash.error "Prelude.read: no parse"
+
+
+complete : List ( a, String ) -> Maybe a
+complete found =
+    case found of
+        ( value, rest ) :: _ ->
+            if List.isEmpty (spaces (String.toList rest)) then
+                Just value
+
+            else
+                Nothing
+
+        [] ->
+            Nothing
+
+
+toInt : Bool -> Number -> Maybe Int
+toInt negative number =
+    case number of
+        Whole value ->
+            Just
+                (if negative then
+                    0 - value
+
+                 else
+                    value
+                )
+
+        Decimal digits ->
+            if List.all isDigit (String.toList digits) then
+                toInt negative (Whole (magnitude 10 (String.toList digits) 0))
+
+            else
+                Nothing
+
+
+toFloat : Bool -> Number -> Maybe Float
+toFloat negative number =
+    let
+        signed value =
+            if negative then
+                negate value
+
+            else
+                value
+    in
+    case number of
+        Whole value ->
+            Just (signed (Basics.toFloat value))
+
+        Decimal digits ->
+            Maybe.map signed (String.toFloat digits)
+
+
+item : (Bool -> Number -> Maybe a) -> List Char -> List ( a, String )
+item convert chars =
+    case spaces chars of
+        '(' :: rest ->
+            case item convert rest of
+                ( value, after ) :: _ ->
+                    case spaces (String.toList after) of
+                        ')' :: outside ->
+                            [ ( value, String.fromList outside ) ]
+
+                        _ ->
+                            []
+
+                [] ->
+                    []
+
+        '-' :: rest ->
+            case rest of
+                next :: _ ->
+                    if isSymbol next then
+                        []
+
+                    else
+                        converted (convert True) (numeral (spaces rest))
+
+                [] ->
+                    []
+
+        rest ->
+            converted (convert False) (numeral rest)
+
+
+converted : (Number -> Maybe a) -> Maybe ( Number, List Char ) -> List ( a, String )
+converted convert found =
+    case found of
+        Just ( parsed, rest ) ->
+            case convert parsed of
+                Just value ->
+                    [ ( value, String.fromList rest ) ]
+
+                Nothing ->
+                    []
+
+        Nothing ->
+            []
+
+
+numeral : List Char -> Maybe ( Number, List Char )
+numeral chars =
+    case chars of
+        '0' :: letter :: rest ->
+            case based letter of
+                Just base ->
+                    case digitsOf base rest [] of
+                        ( [], _ ) ->
+                            decimal chars
+
+                        ( digits, after ) ->
+                            Just ( Whole (magnitude base digits 0), after )
+
+                Nothing ->
+                    decimal chars
+
+        _ ->
+            decimal chars
+
+
+based : Char -> Maybe Int
+based letter =
+    if letter == 'x' || letter == 'X' then
+        Just 16
+
+    else if letter == 'o' || letter == 'O' then
+        Just 8
+
+    else
+        Nothing
+
+
+decimal : List Char -> Maybe ( Number, List Char )
+decimal chars =
+    case digitsOf 10 chars [] of
+        ( [], _ ) ->
+            Nothing
+
+        ( whole, afterWhole ) ->
+            let
+                ( fraction, afterFraction ) =
+                    case afterWhole of
+                        '.' :: rest ->
+                            case digitsOf 10 rest [] of
+                                ( [], _ ) ->
+                                    ( [], afterWhole )
+
+                                ( digits, after ) ->
+                                    ( '.' :: digits, after )
+
+                        _ ->
+                            ( [], afterWhole )
+
+                ( power, afterPower ) =
+                    exponent afterFraction
+            in
+            Just ( Decimal (String.fromList (whole ++ fraction ++ power)), afterPower )
+
+
+exponent : List Char -> ( List Char, List Char )
+exponent chars =
+    let
+        digits sign rest =
+            case digitsOf 10 rest [] of
+                ( [], _ ) ->
+                    ( [], chars )
+
+                ( found, after ) ->
+                    ( 'e' :: sign ++ found, after )
+    in
+    case chars of
+        letter :: rest ->
+            if letter /= 'e' && letter /= 'E' then
+                ( [], chars )
+
+            else
+                case rest of
+                    '-' :: more ->
+                        digits [ '-' ] more
+
+                    '+' :: more ->
+                        digits [] more
+
+                    _ ->
+                        digits [] rest
+
+        [] ->
+            ( [], chars )
+
+
+digitsOf : Int -> List Char -> List Char -> ( List Char, List Char )
+digitsOf base chars found =
+    case chars of
+        char :: rest ->
+            if digit char < base then
+                digitsOf base rest (char :: found)
+
+            else
+                ( List.reverse found, chars )
+
+        [] ->
+            ( List.reverse found, chars )
+
+
+{-| Modulo 2^64, as at Haskell's Int.
+-}
+magnitude : Int -> List Char -> Int -> Int
+magnitude base digits sum =
+    case digits of
+        char :: rest ->
+            magnitude base rest (sum * base + digit char)
+
+        [] ->
+            sum
+
+
+digit : Char -> Int
+digit char =
+    let
+        code =
+            Char.toCode char
+    in
+    if code >= 48 && code <= 57 then
+        code - 48
+
+    else if code >= 97 && code <= 102 then
+        code - 87
+
+    else if code >= 65 && code <= 70 then
+        code - 55
+
+    else
+        99
+
+
+isDigit : Char -> Bool
+isDigit char =
+    digit char < 10
+
+
+isSymbol : Char -> Bool
+isSymbol char =
+    String.contains (String.fromChar char) "!@#$%&*+./<=>?\\^|:-~"
+
+
+spaces : List Char -> List Char
+spaces chars =
+    case chars of
+        char :: rest ->
+            if char == ' ' || (Char.toCode char >= 9 && Char.toCode char <= 13) || Char.toCode char == 160 then
+                spaces rest
+
+            else
+                chars
+
+        [] ->
+            chars

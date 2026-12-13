@@ -1,0 +1,43 @@
+module T5.Array exposing (Array, array, listArray, get, bounds, elems)
+
+{-| Data.Array at an Int index, the part that the compiler uses.
+-}
+
+import T5.Crash
+import Vector exposing (Vector)
+
+
+type Array i a
+    = Array Int (Vector a)
+
+
+{-| All indices of the bounds must be there, as in every use in the compiler (Haskell leaves a hole that fails when it is read).
+-}
+array : ( Int, Int ) -> List ( Int, a ) -> Array i a
+array ( low, _ ) items =
+    Array low (Vector.fromList (List.map Tuple.second (List.sortBy Tuple.first items)))
+
+
+listArray : ( Int, Int ) -> List a -> Array i a
+listArray ( low, high ) items =
+    Array low (Vector.fromList (List.take (high - low + 1) items))
+
+
+get : Array i a -> Int -> a
+get (Array low items) index =
+    case Vector.get (index - low) items of
+        Just item ->
+            item
+
+        Nothing ->
+            T5.Crash.error "Data.Array: index out of range"
+
+
+bounds : Array i a -> ( Int, Int )
+bounds (Array low items) =
+    ( low, low + Vector.length items - 1 )
+
+
+elems : Array i a -> List a
+elems (Array _ items) =
+    Vector.toList items

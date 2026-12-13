@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""selfhost.py (T5-rules5) -- the cell that only the self-hosted compiler has (compiler/src/Ficus/Mono/Cell.hs):
+1. selfhost/user: a user's project with a module Kernel.IORef and a constructor FicCell. Without FICUS_SELFHOST=1 that module is code
+   like any other, in C and in JavaScript, and nothing of the cell is in the C; with it the two functions are the compiler's kernels.
+2. selfhost/order: reads of cells around writes, on the real kernel, against the same steps in Haskell; with and without --rc, at
+   -O0, -O2 and -O3, and with the passes of the compiler that move code switched off."""
+import json, os, shutil, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CASES = os.path.join(HERE, "selfhost")
+LEGS = [("--rc", {}, ["-O0", "-O2", "-O3"]), ("--no-rc", {}, ["-O2"]), ("--rc", {"FICUS_NO_INLINE": "1"}, ["-O2"]), ("--rc", {"FICUS_NO_KNOWN": "1"}, ["-O2"])]
+
+
+def logged(out):
+    return [json.loads(l[4:]) for l in out.split("\n") if l.startswith("T5: ")]
+
+
+def check(say, H, kernels, compiler, env, work):
+    plain = dict(env); plain.pop("FICUS_SELFHOST", None)
+    cell = dict(env, FICUS_SELFHOST="1")
+    user(say, H, kernels, compiler, plain, cell, os.path.join(work, "selfhost-user"))
+    order(say, H, kernels, compiler, cell, os.path.join(work, "selfhost-order"))
+
+
+def user(say, H, kernels, compiler, plain, cell, d):
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(os.path.join(CASES, "user"), os.path.join(d, "src"))
+    json.dump(kernels.ELM, open(os.path.join(d, "elm.json"), "w"))
+    for name, e, want, inside in (("without FICUS_SELFHOST", plain, "kept, still 1: ()", False), ("FICUS_SELFHOST=0", dict(plain, FICUS_SELFHOST="0"), "kept, still 1: ()", False),
+                                  ("FICUS_SELFHOST=1", cell, "replaced, now 2: ()", True)):
+        H.must("ficus make", [compiler, "make", "src/Main.fic", "--output=main.c"], d, e)
+        H.must("gcc", ["gcc", "-O1", "-w", "-ffp-contract=off", "main.c", "-o", "main", "-lm", "-lpthread"], d)
+        out = H.must("running", H.limited(["timeout", "20", "./main"]), d).strip()
+        there = "fic_cell_overwrite" in open(os.path.join(d, "main.c"), encoding="utf8").read()
+        say(out == want and there == inside, "a user's Kernel.IORef, %s: %s%s" % (name, out, "" if there == inside else ", and the C %s the cell" % ("has" if there else "does not have")))
+    H.must("ficus make to JavaScript", [compiler, "make", "src/Main.fic", "--output=main.js"], d, plain)
+    H.write(os.path.join(d, "run.js"), "require('./main.js').Elm.Main.init({ flags: null });\n")
+    out = H.must("node", H.limited(["timeout", "20", "node", "run.js"]), d).strip()
+    say(out == "kept, still 1: ()", "a user's Kernel.IORef, JavaScript: " + out)
+
+
+def order(say, H, kernels, compiler, env, d):
+    shutil.rmtree(d, ignore_errors=True)
+    kernels.project(d, [])
+    for f in ("Main.hs", "Main.fic"): shutil.copy(os.path.join(CASES, "order", f), os.path.join(d, "src") if f.endswith(".fic") else d)
+    H.must("ghc", ["ghc", "-v0", "-O1", "Main.hs", "-o", "want", "+RTS", "-M6g", "-RTS"], d)
+    want = H.must("running the Haskell program", H.limited(["timeout", "20", "./want"]), d).split("\n")[:-1] + ["late five"]
+    for rc, off, levels in LEGS:
+        H.must("ficus make", [compiler, "make", "src/Main.fic", rc, "--output=main.c"], d, dict(env, **off))
+        for level in levels:
+            H.must("gcc", ["gcc", level, "-w", "-ffp-contract=off", "-ffunction-sections", "-Wl,--gc-sections", "-I", os.path.join(kernels.ROOT, "runtime"), "main.c"]
+                   + kernels.sources() + ["-o", "main", "-lm", "-lpthread"], d)
+            got = logged(H.must("running", H.limited(["timeout", "20", "./main"]), d))
+            bad = [(w, g) for w, g in zip(want, got) if w != g]
+            say(got == want, "reads around writes %s %s%s: %d lines as in Haskell%s" % (rc, level, "".join(" " + k for k in off), len(want) - len(bad), "" if got == want else ", not " + str(bad[:3] or (len(want), len(got)))))
+
+
+def main():
+    """selfhost.py COMPILER WORK: alone"""
+    sys.path.insert(0, HERE)
+    import run as H
+    sys.path.insert(0, os.path.join(H.TOOL, "check"))
+    import kernels
+    work = os.path.abspath(sys.argv[2]); os.makedirs(work, exist_ok=True)
+    failed = []
+
+    def say(ok, text):
+        print(("ok    " if ok else "FAIL  ") + text); sys.stdout.flush()
+        if not ok: failed.append(text)
+
+    env = dict(os.environ, ELM_HOME=kernels.home(work)); env.pop("FICUS_HOME", None)
+    check(say, H, kernels, os.path.abspath(sys.argv[1]), env, work)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__": sys.exit(main())

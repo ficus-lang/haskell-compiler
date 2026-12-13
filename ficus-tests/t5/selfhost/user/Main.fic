@@ -1,0 +1,25 @@
+module Main exposing (main)
+
+import Kernel.IORef as IORef exposing (IORef(..))
+
+
+type Msg
+    = None
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (text (IORef.make 1)) (), Cmd.none )
+        , update = \_ model -> ( model, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+text : IORef Int -> String
+text (FicCell cell) =
+    if IORef.overwrite cell 2 then
+        "replaced, now " ++ String.fromInt (IORef.current cell)
+
+    else
+        "kept, still " ++ String.fromInt (IORef.current cell)

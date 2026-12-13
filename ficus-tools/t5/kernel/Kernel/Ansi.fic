@@ -1,0 +1,172 @@
+module Kernel.Ansi exposing
+    ( SGR(..), ConsoleLayer(..), ColorIntensity(..), Color(..), ConsoleIntensity(..), Underlining(..), BlinkSpeed(..)
+    , setSGRCode
+    )
+
+{-| The text attributes of a terminal: System.Console.ANSI.Types, and the codes of ansi-terminal 1.0.2. -}
+
+import Word8 exposing (Word8)
+
+
+type SGR
+    = Reset
+    | SetConsoleIntensity ConsoleIntensity
+    | SetItalicized Bool
+    | SetUnderlining Underlining
+    | SetBlinkSpeed BlinkSpeed
+    | SetVisible Bool
+    | SetSwapForegroundBackground Bool
+    | SetColor ConsoleLayer ColorIntensity Color
+      -- red, green and blue, where Haskell has a Colour of the package colour; the compiler never makes one
+    | SetRGBColor ConsoleLayer ( Word8, Word8, Word8 )
+    | SetPaletteColor ConsoleLayer Word8
+    | SetDefaultColor ConsoleLayer
+
+
+type ConsoleLayer
+    = Foreground
+    | Background
+
+
+type ColorIntensity
+    = Dull
+    | Vivid
+
+
+type Color
+    = Black
+    | Red
+    | Green
+    | Yellow
+    | Blue
+    | Magenta
+    | Cyan
+    | White
+
+
+type ConsoleIntensity
+    = BoldIntensity
+    | FaintIntensity
+    | NormalIntensity
+
+
+type Underlining
+    = SingleUnderline
+    | DoubleUnderline
+    | NoUnderline
+
+
+type BlinkSpeed
+    = SlowBlink
+    | RapidBlink
+    | NoBlink
+
+
+setSGRCode : List SGR -> String
+setSGRCode sgrs =
+    "\u{001B}[" ++ String.join ";" (List.map String.fromInt (List.concatMap toCodes sgrs)) ++ "m"
+
+
+toCodes : SGR -> List Int
+toCodes sgr =
+    case sgr of
+        Reset ->
+            [ 0 ]
+
+        SetConsoleIntensity BoldIntensity ->
+            [ 1 ]
+
+        SetConsoleIntensity FaintIntensity ->
+            [ 2 ]
+
+        SetConsoleIntensity NormalIntensity ->
+            [ 22 ]
+
+        SetItalicized on ->
+            [ pick on 3 23 ]
+
+        SetUnderlining SingleUnderline ->
+            [ 4 ]
+
+        SetUnderlining DoubleUnderline ->
+            [ 21 ]
+
+        SetUnderlining NoUnderline ->
+            [ 24 ]
+
+        SetBlinkSpeed SlowBlink ->
+            [ 5 ]
+
+        SetBlinkSpeed RapidBlink ->
+            [ 6 ]
+
+        SetBlinkSpeed NoBlink ->
+            [ 25 ]
+
+        SetVisible on ->
+            [ pick on 28 8 ]
+
+        SetSwapForegroundBackground on ->
+            [ pick on 7 27 ]
+
+        SetColor layer Dull color ->
+            [ layerCode layer + colorCode color ]
+
+        SetColor layer Vivid color ->
+            [ 60 + layerCode layer + colorCode color ]
+
+        SetRGBColor layer ( r, g, b ) ->
+            [ 8 + layerCode layer, 2, Word8.toInt r, Word8.toInt g, Word8.toInt b ]
+
+        SetPaletteColor layer index ->
+            [ 8 + layerCode layer, 5, Word8.toInt index ]
+
+        SetDefaultColor layer ->
+            [ 9 + layerCode layer ]
+
+
+pick : Bool -> Int -> Int -> Int
+pick condition yes no =
+    if condition then
+        yes
+
+    else
+        no
+
+
+layerCode : ConsoleLayer -> Int
+layerCode layer =
+    case layer of
+        Foreground ->
+            30
+
+        Background ->
+            40
+
+
+colorCode : Color -> Int
+colorCode color =
+    case color of
+        Black ->
+            0
+
+        Red ->
+            1
+
+        Green ->
+            2
+
+        Yellow ->
+            3
+
+        Blue ->
+            4
+
+        Magenta ->
+            5
+
+        Cyan ->
+            6
+
+        White ->
+            7

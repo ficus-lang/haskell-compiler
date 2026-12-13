@@ -6,10 +6,11 @@ module T5.Front
   , posOf, identAt, typesAt, tyHead, tyArgs, splitFun, showTy
   ) where
 
-import Control.Monad (filterM, forM)
+import Control.Monad (filterM, forM, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Array (Array, bounds, listArray, (!), elems)
 import Data.List (isPrefixOf, isSuffixOf, sort)
+import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
@@ -86,7 +87,9 @@ data HMod = HMod
 
 -- | Every module below the source directories that has a HIE file: the modules of the compiler's cabal component.
 listModules :: FilePath -> FilePath -> [FilePath] -> IO [(String, FilePath)]
-listModules root hiedir dirs =
+listModules root hiedir dirs0 = do
+  -- the small trees of the checks do not have all
+  dirs <- filterM (doesDirectoryExist . (root </>)) dirs0
   fmap concat $ forM dirs $ \d -> do
     fs <- walk (root </> d)
     let mods = [ (toMod (makeRelative (root </> d) f), makeRelative root f) | f <- sort fs, ".hs" `isSuffixOf` f ]
@@ -126,6 +129,9 @@ loadModule hiedir (env, nc) (name, path) = do
     Right r -> pure r
   ast <- parseFile dflags path file
   hie <- hie_file_result <$> readHieFile nc (hiedir </> map dotSlash name ++ ".hie")
+  -- with types from another text, the rules choose wrongly and nothing says so
+  now <- BS.readFile path
+  when (hie_hs_src hie /= now) $ fail (path ++ ": its HIE file is of another version of the source: build the compiler again with -fwrite-ide-info")
   src <- readFile path
   pure (HMod name path ast (lines src) (indexHie hie))
 
