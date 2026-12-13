@@ -34,6 +34,7 @@ import qualified System.Environment as Env
 import qualified System.FilePath as FP
 import System.FilePath ((</>))
 import qualified System.IO as IO
+import qualified System.IO.Error as IOE
 import System.IO.Unsafe (unsafePerformIO)
 
 import qualified Bytes.Decode as D
@@ -129,13 +130,22 @@ replace path builder =
         then IO.withBinaryFile path IO.WriteMode $ \_ -> return ()      -- fails, naming the file itself
         else
           E.bracketOnError
-            (IO.openBinaryTempFileWithDefaultPermissions dir ("new" ++ temporary))
+            (namedFile path (IO.openBinaryTempFileWithDefaultPermissions dir ("new" ++ temporary)))
             (\(temp, handle) -> IO.hClose handle >> Dir.removeFile temp)
             (\(temp, handle) ->
               do  IO.hSetBuffering handle (IO.BlockBuffering Nothing)
                   B.hPutBuilder handle builder
                   IO.hClose handle
                   Dir.renameFile temp path)
+
+
+-- | A folder that takes no new file fails with the folder's name; the report should name the file that was to be written.
+namedFile :: FilePath -> IO a -> IO a
+namedFile path action =
+  E.catch action $ \e ->
+    if IOE.isPermissionError e
+      then E.throwIO (IOE.ioeSetFileName e path)
+      else E.throwIO e
 
 
 temporary :: String
