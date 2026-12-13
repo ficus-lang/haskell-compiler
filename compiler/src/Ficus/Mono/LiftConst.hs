@@ -15,8 +15,8 @@ module Ficus.Mono.LiftConst
 --   * Closed: no free local (`Free.freeVars`, so also no lifted function that captures one); a let variable bound to a global value
 --     (a lifted one, or one that was) counts as that global.
 --   * Total and cheap (`shape`): literals, globals (a function used as a value is a closure: its code does not run), constructors,
---     records, tuples, lists, let, if, case, and calls with exactly their arguments of builders, constructors and the kernels of
---     `kernelAllowed`. A builder is a function whose body is total and cheap, its parameters allowed; the least fixpoint, so a function
+--     records, tuples, lists, let, if, case, partial applications of functions (a closure: the body does not run), and calls with
+--     exactly their arguments of builders, constructors and the kernels of `kernelAllowed`. A builder is a function whose body is total and cheap, its parameters allowed; the least fixpoint, so a function
 --     on a cycle never is one. The work (nodes, builders unfolded) is at most `workLimit`.
 --   * Worth it: the class holds a reference and the expression allocates (a call or a non-empty list).
 --   * Equal expressions (binders renamed) share one value, also with the values of Known's rule F (`known$float`).
@@ -153,7 +153,10 @@ shape byId = go
         MCtor _ _ _ -> ok
         MGlobal c
           | Just d <- Map.lookup c byId, mdKind d == Function ->
-              if length as == length (mdParams d) then Shape Nothing [c] 1 else bad ("not an exact call of " ++ mdName d)
+              if length as == length (mdParams d) then Shape Nothing [c] 1
+              -- a partial application only builds a closure: the body does not run
+              else if length as < length (mdParams d) then ok
+              else bad ("more arguments than parameters: " ++ mdName d)
           | Just d <- Map.lookup c byId -> bad ("call of the value " ++ mdName d)
           | otherwise -> bad "call of an unknown clone"
         MKernel k key | kernelAllowed k key as -> ok

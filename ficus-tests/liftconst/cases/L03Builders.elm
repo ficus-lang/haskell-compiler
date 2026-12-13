@@ -2,11 +2,13 @@ module Main exposing (main)
 
 -- Builders written by the user: non-recursive functions whose bodies are total and cheap (case, if, let, records, the allowed kernels),
 -- builders calling builders, builders that read top level values (the lifted value comes after them), and a partial application
--- (a closure that captures a let variable: not closed, stays).
+-- (a closure that captures a let variable: not closed, stays); partial applications of a known function (closures; the body does not
+-- run) are lifted.
 -- LIFT author/project:Main.useShapes
 -- LIFT author/project:Main.useLabels
 -- LIFT author/project:Main.useTable
 -- NOLIFT author/project:Main.usePartial
+-- LIFT author/project:Main.usePap
 
 
 type Shape
@@ -88,6 +90,16 @@ usePartial xs =
     List.map (pair 7) xs
 
 
+apply2 : (Int -> Int -> Int) -> List (Int -> Int)
+apply2 f =
+    [ f 1, f 2 ]
+
+
+usePap : Int -> List Int
+usePap k =
+    List.map (\g -> g k) (apply2 (\a b -> a * 10 + b))
+
+
 main : Program () () ()
 main =
     Platform.worker
@@ -105,6 +117,9 @@ main =
 
                     _ =
                         Debug.log "partial" (usePartial [ 1, 2 ])
+
+                    _ =
+                        Debug.log "pap" ( usePap 3, usePap 4 )
                 in
                 ( (), Cmd.none )
         , update = \_ m -> ( m, Cmd.none )
