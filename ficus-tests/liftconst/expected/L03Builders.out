@@ -1,0 +1,4 @@
+shapes: [Group "g" [Circle 1.5,Rect { h = 2, w = 2 },Circle 0],Group "e(empty)" [],Circle 3]
+labels: [{ code = 99, text = "L-x", upper = False },{ code = 107, text = "L-", upper = True }]
+table: [(3,"u!"),(4,"u!u!"),(9,"u!"),(10,"u!u!")]
+partial: [(7,1),(7,2)]

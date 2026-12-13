@@ -77,7 +77,7 @@ liftRun prog
     next0 = 1 + maximum (0 : [ n | d <- clones0, let CloneId n = mdClone d ])
     rounds k banned =
       let fx = Fx byId0 caps builders whyNot banned
-          (rewritten, st) = runState (mapM (rewriteClone fx) clones0) (St next0 floatKeys [] [] Map.empty)
+          (rewritten, st) = runState (mapM (rewriteClone fx) clones0) (St next0 floatKeys [] [] [] Map.empty)
           news = reverse (sNew st)
           late = orderCheck prog0 rewritten news builders
       in if not (null late) && k < 20
@@ -261,9 +261,11 @@ rw fx owner env a
     worth = refClass (mRep e) && aAlloc a
     work s = shSize s + sum [ fBuild fx Map.! g | g <- shCalls s ]
     name g = maybe "?" mdName (Map.lookup g (fById fx))
+    refuse :: String -> L MExpr
     refuse why =
       do  modify' (\st -> st { sRefused = ("refuse " ++ mdName owner ++ ": " ++ describe e ++ ": " ++ why) : sRefused st })
           descend
+    lift :: MExpr -> String -> L MExpr
     lift body key =
       do  st <- get
           cid <- case Map.lookup key (sKeys st) of
@@ -278,6 +280,7 @@ rw fx owner env a
                          return c
           modify' (\s -> s { sLog = ("lift " ++ mdName owner ++ ": " ++ describe e ++ " -> c" ++ (let CloneId n = cid in show n)) : sLog s })
           return e { mNode = MGlobal cid }
+    descend :: L MExpr
     descend =
       case (mNode e, aKids a) of
         (MLetVal n v _, [va, ba]) ->
@@ -331,7 +334,13 @@ describe e =
     MRecord _ -> "record"
     MCase _ _ -> "case"
     MIf _ _ -> "if"
-    _ -> takeWhile (/= ' ') (drop 1 (dropWhile (/= '{') (show e)))
+    MGlobal (CloneId n) -> "c" ++ show n
+    MLocal n -> n
+    MKernel k _ -> k
+    MAccess _ n _ -> "." ++ n
+    MUpdate _ _ -> "record update"
+    MSeq _ _ -> "sequence"
+    _ -> "expression"
   where
     headText h = case mNode h of
       MGlobal (CloneId n) -> "c" ++ show n
@@ -421,10 +430,10 @@ placeAll clones news builders = foldl insert clones ordered
   where
     byId = Map.fromList [ (mdClone d, d) | d <- clones ++ news ]
     newSet = Set.fromList (map mdClone news)
-    reads d = maybe Set.empty (evalReads byId builders) (mdBody d)
-    ordered = [ d | Graph.AcyclicSCC d <- Graph.stronglyConnComp [ (d, mdClone d, Set.toList (Set.intersection newSet (reads d))) | d <- news ] ]
+    readsOf d = maybe Set.empty (evalReads byId builders) (mdBody d)
+    ordered = [ d | Graph.AcyclicSCC d <- Graph.stronglyConnComp [ (d, mdClone d, Set.toList (Set.intersection newSet (readsOf d))) | d <- news ] ]
     insert acc d =
-      let rs = reads d
+      let rs = readsOf d
           lastAt = maximum ((-1) : [ i | (i, x) <- zip [0 :: Int ..] acc, Set.member (mdClone x) rs ])
           (before, after) = splitAt (lastAt + 1) acc
       in before ++ [d] ++ after
@@ -440,13 +449,13 @@ orderCheck prog clones news builders =
     byId = Map.fromList [ (mdClone d, d) | d <- clones ++ news ]
     newSet = Set.fromList (map mdClone news)
     pos = Map.fromList (zip (map mdClone clones) [0 :: Int ..])
-    reads c = maybe Set.empty (evalReads byId builders) (Map.lookup c byId >>= mdBody)
+    readsOf c = maybe Set.empty (evalReads byId builders) (Map.lookup c byId >>= mdBody)
     anchorMemo = Map.fromList [ (mdClone d, anchorOf Set.empty (mdClone d)) | d <- news ]
     anchor c = Map.findWithDefault (-1) c anchorMemo
     anchorOf seen c =
       maximum ((-1) : [ if Set.member r newSet then (if Set.member r seen then maxBound else anchorOf (Set.insert c seen) r) else Map.findWithDefault (-1) r pos
-                      | r <- Set.toList (reads c) ])
-    cyclic = [ mdClone d | Graph.CyclicSCC ds <- Graph.stronglyConnComp [ (d, mdClone d, Set.toList (Set.intersection newSet (reads (mdClone d)))) | d <- news ], d <- ds ]
+                      | r <- Set.toList (readsOf c) ])
+    cyclic = [ mdClone d | Graph.CyclicSCC ds <- Graph.stronglyConnComp [ (d, mdClone d, Set.toList (Set.intersection newSet (readsOf (mdClone d)))) | d <- news ], d <- ds ]
     -- earliest: for each clone, the least position of an original value that may reach it (its initialisation may use it)
     refs d = maybe [] exprRefs (mdBody d) ++ mdNeeds d
     isOrigValue d = mdKind d == Value && not (Set.member (mdClone d) newSet)

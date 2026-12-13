@@ -1,0 +1,60 @@
+module Main exposing (main)
+
+-- What must never be shared stays in the function: a Lazy cell (one memo for all calls would be another program), a Vector (updated
+-- in place when unique), and a Task. The data around them is lifted.
+-- REFUSE author/project:Main.freshLazy Lazy.makeLazy
+-- REFUSE author/project:Main.freshVector Vector
+-- REFUSE author/project:Main.freshTask Task.succeed
+-- NOLIFT author/project:Main.freshVector
+
+import Lazy exposing (Lazy)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+freshLazy : Int -> ( Int, Lazy (List Int) )
+freshLazy k =
+    ( k, Lazy.makeLazy (\_ -> [ 1, 2, 3 ]) )
+
+
+freshVector : Int -> Vector Int
+freshVector k =
+    Vector.fromList [ 10, 20, 30 ] |> Vector.set 0 k
+
+
+freshTask : Int -> Task Never (List Int)
+freshTask k =
+    Task.succeed [ 4, 5 ]
+
+
+useVectors : Int -> List (List Int) -> List (List Int)
+useVectors n acc =
+    if n <= 0 then
+        acc
+
+    else
+        useVectors (n - 1) (Vector.toList (freshVector n) :: acc)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    ( _, l1 ) =
+                        freshLazy 1
+
+                    ( _, l2 ) =
+                        freshLazy 2
+
+                    _ =
+                        Debug.log "lazy" ( Lazy.lazyValue l1, Lazy.lazyValue l2 )
+
+                    _ =
+                        Debug.log "vectors" (useVectors 3 [])
+                in
+                ( (), Task.perform (\_ -> ()) (freshTask 1) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
