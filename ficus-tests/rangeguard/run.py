@@ -9,6 +9,7 @@ hand or by a model; `-- FAULTS no`: many loops of the same form, no faults):
   * the counts of the two checked runs (allocations, dups, drops, updates in place, copies: the FIC_STATS lines) must be equal;
   * the C differs from that without the pass only by the fast loops and their conditions;
   * every fault FICUS_RC_MUTATE=gN (a wrong claim, or a body changed under a right one) must be rejected by "range guard check:".
+  * expected/NAME.out, where there is one (elm/NAME.elm is the same program in plain Elm, built with Elm 0.19.3): the output is Elm's.
 TAKEN is counted in the first binary by a patch of the branch to it. Programs run under systemd-run (memcap rule).
 
   python3 ficus-tests/rangeguard/run.py --elm BIN [--elm-home DIR] [--only G1Edges,R1Push] [--keep]
@@ -102,6 +103,8 @@ def main():
         for what, p in (("on", on), ("off", off), ("clang", clang), ("no-rc", norc)):
             if p.returncode != 0: bad.append("%s: exit %d: %s" % (what, p.returncode, p.stderr[-400:]))
             if p.stdout != off.stdout or not p.stdout.strip(): bad.append("%s: output differs:\n  %s\n  %s" % (what, p.stdout.strip()[:400], off.stdout.strip()[:400]))
+        gold = os.path.join(HERE, "expected", name + ".out")      # the output of elm/NAME.elm, the same program in plain Elm, by Elm 0.19.3
+        if os.path.exists(gold) and off.stdout != open(gold).read(): bad.append("output differs from Elm's:\n  %s\n  %s" % (off.stdout.strip()[:400], open(gold).read().strip()[:400]))
         for p in (on, off):
             if " 0 bad, 0 live" not in p.stderr: bad.append("FIC_DROP_ALL: " + p.stderr[-300:])
         if stats(on.stderr) != stats(off.stderr) or len(stats(on.stderr)) < 2: bad.append("the counts differ:\n  %s\n  %s" % (stats(on.stderr), stats(off.stderr)))
