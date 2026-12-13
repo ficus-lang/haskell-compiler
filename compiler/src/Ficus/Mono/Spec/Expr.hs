@@ -47,6 +47,7 @@ import Type.Readout
 import qualified Type.Recorder as Recorder
 
 import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
+import Ficus.Mono.Spec.DestructNumber (destructNumbers)
 import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
 import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
@@ -237,14 +238,16 @@ specExpr se (A.At region e) =
           bs <- forM branches (\(Can.CaseBranch p b) -> (,) <$> specPat se p <*> specExpr se b)
           return (MExpr cls (MCase s' bs))
     Can.LetDestruct pat x body ->
+      -- NUMLET: the `number` variables of the pattern take the type of the uses of the names it binds (Spec.DestructNumber)
       do  unions <- gets sUnions
-          x' <- specExpr se x
+          let seP = se { seEnv = Map.union (destructNumbers se pat body) (seEnv se) }
+          x' <- specExpr seP x
           case Erase.peelPattern unions pat of
             A.At _ Can.PAnything ->
               do  b' <- specExpr se body
                   return (MExpr (mRep b') (MSeq x' b'))
             _ ->
-              do  pat' <- fitPat (mRep x') <$> specPat se pat
+              do  pat' <- fitPat (mRep x') <$> specPat seP pat
                   b' <- specExpr se body
                   return (MExpr (mRep b') (MCase x' [(pat', b')]))
     Can.VarCtor _ h name _ _
