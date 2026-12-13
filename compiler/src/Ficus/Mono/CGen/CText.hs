@@ -40,6 +40,7 @@ import Ficus.Mono.Layout
 import Ficus.Mono.Print (keyTextIx)
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), isFunction, localName)
+import qualified Ficus.Mono.CGen.LiteralGuard as LiteralGuard
 
 
 
@@ -220,7 +221,8 @@ staticLiteral str =
 
 staticString :: String -> Int -> String
 staticString str i =
-  let (lit, n) = cString str
+  let (lit0, n) = cString str
+      lit = LiteralGuard.guardMarks lit0     -- T5-E1: no runtime name in a literal's C text
   in "static struct { fic_hdr h; int64_t len; int64_t cps; char data[" ++ show (n + 1) ++ "]; } fic_slit" ++ show i
      ++ " = { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, " ++ show n ++ ", " ++ show (length str) ++ ", \"" ++ lit ++ "\" };"
 
