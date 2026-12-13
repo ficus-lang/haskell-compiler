@@ -1,0 +1,2 @@
+decoded: Just (Node [Leaf 5,Node [Leaf 7]])
+done
