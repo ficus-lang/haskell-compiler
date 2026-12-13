@@ -50,7 +50,7 @@ externDecl maybeDocs start =
 -- (1); FFI-e2: `extern task async "symbol"` the asynchronous one (2); 0 is a pure extern.
 symbolPart :: Parser E.Extern (Int, String, A.Region)
 symbolPart =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let
       avail = P.minus end pos
       byteAt i = P.byteAt pos i
@@ -81,7 +81,7 @@ symbolPart =
       else
         let
           !off = symEnd + 1
-          !newState = P.State (P.plus pos off) end indent (colAt (symEnd + 1))
+          !newState = P.State (P.plus pos off) end indent (colAt (symEnd + 1)) modes
           region = A.Region (colAt quoteAt) (colAt (symEnd + 1))
         in
         P.cok (if isAsync then 2 else if isTask then 1 else 0 :: Int, sym, region) newState

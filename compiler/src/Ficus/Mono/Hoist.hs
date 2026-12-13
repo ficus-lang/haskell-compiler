@@ -41,6 +41,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars)
+import Ficus.Mono.Tail (selfTailCalls)
 import Ficus.Mono.HoistCheck (familyUpdate, freshKernel, borrowOk, vectorArg, Pos(..), nonRetaining)
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (vectorKernelId)
@@ -181,23 +182,8 @@ keyable env c =
 entryCandidates :: MDef -> [Int]
 entryCandidates d =
   case mdBody d of
-    Just b | selfTail b -> [ i | (i, ((_, c), o)) <- zip [0 ..] (zip (mdParams d) (paramOwns d)), c == CRef, o == Owned ]
+    Just _ | not (null (selfTailCalls d)) -> [ i | (i, ((_, c), o)) <- zip [0 ..] (zip (mdParams d) (paramOwns d)), c == CRef, o == Owned ]
     _ -> []
-  where
-    n = length (mdParams d)
-    selfTail e =
-      case mNode e of
-        MIf bs f -> any (selfTail . snd) bs || selfTail f
-        MCase _ bs -> any (selfTail . snd) bs
-        MLetVal _ _ b -> selfTail b
-        MSeq _ b -> selfTail b
-        MDup _ b -> selfTail b
-        MDrop _ b -> selfTail b
-        MUnpack _ _ _ b -> selfTail b
-        MSpec _ _ _ _ b -> selfTail b
-        MFreeTok _ b -> selfTail b
-        MCall (MExpr _ (MGlobal c)) args -> c == mdClone d && length args == n
-        _ -> False
 
 
 -- the roots a walk starts from (parameters; the fresh roots are found by the walk)
@@ -232,21 +218,23 @@ search env origins = loop Map.empty Map.empty
                 | st0 == Valid True -> Valid (stExitsU st)
               _ -> st0
           settled = table1 == table && dropped1 == dropped
-          -- once the keys have settled: drop the entry roots without benefit or evidence, and the fresh roots without benefit
-          finalWalks = [ (k, st) | (k, (_, st)) <- walks ]
-          ben = benefit env finalWalks table
-          ev = vecEvidence finalWalks table
-          useless = Map.fromList
-                      [ (k, bad)
-                      | (k@(_, Nothing), st) <- finalWalks
-                      , let bad = Set.fromList [ r | r <- List.nub (Map.elems (stFam st))
-                                                   , not (Set.member (k, r) ben) || (isParam r && not (Set.member (k, r) ev))
-                                                     || not (firstIterOk env (fst k) r) ]
-                      , not (Set.null bad) ]
-          dropped2 = Map.unionWith Set.union dropped useless
       in if not settled then loop table1 dropped1
-         else if dropped2 == dropped then (table, dropped)
-         else loop table dropped2
+         else
+           -- once the keys have settled: drop the entry roots without benefit or evidence, and the fresh roots without benefit
+           -- (T5-A7: two analyses of the whole program, computed only here)
+           let finalWalks = [ (k, st) | (k, (_, st)) <- walks ]
+               ben = benefit env finalWalks table
+               ev = vecEvidence finalWalks table
+               useless = Map.fromList
+                           [ (k, bad)
+                           | (k@(_, Nothing), st) <- finalWalks
+                           , let bad = Set.fromList [ r | r <- List.nub (Map.elems (stFam st))
+                                                        , not (Set.member (k, r) ben) || (isParam r && not (Set.member (k, r) ev))
+                                                          || not (firstIterOk env (fst k) r) ]
+                           , not (Set.null bad) ]
+               dropped2 = Map.unionWith Set.union dropped useless
+           in if dropped2 == dropped then (table, dropped)
+              else loop table dropped2
     hasWork d = not (null (entryCandidates d)) || maybe False hasFresh (mdBody d)
     hasFresh e = isFresh e || any hasFresh (children e)
     isFresh v = case mNode v of { MCall (MExpr _ (MKernel k _)) _ -> freshKernel k; _ -> False }

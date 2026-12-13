@@ -45,7 +45,7 @@ import Type.Dump (Ctx(..), bindDefs, canonVars, defIdOf, defKeyOf, kindList, mod
 import Type.Readout
 import qualified Type.Recorder as Recorder
 
-import Ficus.Mono.Spec.Base (CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
+import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
 import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
 import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
@@ -99,8 +99,9 @@ genClone cid (CKey did _ key@(Key parts)) src =
       let args' = drop (length hidden) args
       -- (A5a, D2) the variables of the body that only the members of its constrained calls decide (`b` in an inferred
       -- `get2 w = get (get w)`): bound before the body is specialized
-      decided <- deadByMembers (SEnv ctx env (srcLocals src) cid did members) body
-      let se = SEnv ctx (Map.union env decided) (srcLocals src) cid did members
+      let locals = srcAllLocals src
+      decided <- deadByMembers (SEnv ctx env locals cid did members) body
+      let se = SEnv ctx (Map.union env decided) locals cid did members
       params <- forM (zip [0 :: Int ..] args') (param se)
       body0 <- specExpr se body
       body' <- wrapParams se (zip args' params) body0
@@ -383,11 +384,11 @@ specLet :: SEnv -> [Can.Def] -> Bool -> Can.Expr -> SM MExpr
 specLet se defs isRec body@(A.At bregion _) =
   do  let ctx' = bindDefs (seCtx se) isRec defs
       let me = seClone se
-      let srcFor locals d = Src ctx' d (seEnv se) locals (Just me) (seMembers se)
       let isFun d = not (null (defArgs d)) || polyValue ctx' (seEnv se) d
-      let funs = [ d | d <- defs, isFun d ]
-      let locals' = Map.union (Map.fromList [ (defIdOf ctx' (defKeyOf d), srcFor locals' d) | d <- funs ]) (seLocals se)
-      let se' = se { seCtx = ctx', seLocals = Map.union (Map.fromList [ (defIdOf ctx' (defKeyOf d), srcFor locals' d) | d <- defs, not (isFun d) ]) locals' }
+      let funs = [ (defIdOf ctx' (defKeyOf d), d) | d <- defs, isFun d ]
+      let srcFor d = Src ctx' d (seEnv se) (seLocals se) (Just me) (seMembers se) funs
+      let locals' = Map.union (Map.fromList [ (did, srcFor d) | (did, d) <- funs ]) (seLocals se)
+      let se' = se { seCtx = ctx', seLocals = Map.union (Map.fromList [ (defIdOf ctx' (defKeyOf d), srcFor d) | d <- defs, not (isFun d) ]) locals' }
       binds <- forM [ d | d <- defs, not (isFun d) ] $ \d ->
         do  v <- specExpr se' (defBody d)
             return (uniqLocal (defNameChars d) (defIdOf ctx' (defKeyOf d)), v)
@@ -411,7 +412,7 @@ specLet se defs isRec body@(A.At bregion _) =
                       let sub = Map.fromList [ (n, defaultKind KNumber) | (n, i) <- own, i < length kinds, kinds !! i == "number" ]
                       let did = defIdOf ctx' (defKeyOf d)
                       key <- keyFor se' did sch sub isOuter
-                      c <- requestClone (CKey did (Just me) key) (srcFor locals' d)
+                      c <- requestClone (CKey did (Just me) key) (srcFor d)
                       let CloneId k = c
                       modify' (\st -> st { sHoisted = Map.insertWith Set.union h (Set.singleton k) (sHoisted st) })
       -- the clones the body needs (local functions, lambdas, other polymorphic values) are generated now, while the

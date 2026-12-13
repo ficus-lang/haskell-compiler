@@ -494,6 +494,7 @@ jsonDecodeName toErr =
                              , end_ = r.end_
                              , indent_ = r.indent_
                              , cursor_ = slide r.cursor_ r.pos_ p
+                             , modes_ = r.modes_
                              }
                     )
     in

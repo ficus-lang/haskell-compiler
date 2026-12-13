@@ -83,9 +83,9 @@ modulesUnder dir =
 
 -- | the order of `a.localeCompare(b, 'en')` over the characters a module path can have: punctuation, digits, letters without
 -- regard to case; then lower case first
-collationKey :: String -> ([(Int, Char)], [Bool])
+collationKey :: String -> ([(Int, Char)], [Int])
 collationKey path =
-  (map primary path, map Char.isUpper path)
+  (map primary path, map (fromEnum . Char.isUpper) path)
   where
     primary c
       | c == '_' = (0, c)

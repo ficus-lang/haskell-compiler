@@ -1,4 +1,4 @@
-{-# OPTIONS_GHC -Wall #-}
+{-# OPTIONS_GHC -Wall -Werror=missing-fields #-}
 {-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.CGen.Program
   ( generate
@@ -92,8 +92,13 @@ generateFor native order rcMode program =
         info = Info byId0 (captures clones) (mpUnions program)
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
-                    (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program)
-        g0 = G [] 0 0 [] Nothing [] False "" Map.empty [] [] Set.empty Set.empty Set.empty rcMode Map.empty Set.empty "" [] 0 "" False Set.empty Nothing mt
+                    (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (if rcMode then mpGuards program else Map.empty)
+        -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
+        g0 = G { gOut = [], gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
+               , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
+               , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
+               , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
+               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty }
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of

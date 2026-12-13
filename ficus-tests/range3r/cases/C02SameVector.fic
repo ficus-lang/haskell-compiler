@@ -1,0 +1,71 @@
+module Main exposing (main)
+
+-- One vector given as both parameters: the accumulator's updates must not be seen through the other name, and back.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+into : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+into lo hi src dst =
+    lo .. hi |> Iter.foldl (\i w -> Vector.set i (Maybe.withDefault 0 (Vector.get (i - 1) src) + Maybe.withDefault 0 (Vector.get i w)) w) dst
+
+
+intoS : Int -> Int -> Vector String -> Vector String -> Vector String
+intoS lo hi src dst =
+    lo .. hi |> Iter.foldl (\i w -> Vector.set i (String.right 5 (Maybe.withDefault "" (Vector.get (i + 1) src) ++ Maybe.withDefault "" (Vector.get i w))) w) dst
+
+
+back : Int -> Int -> Vector String -> Vector String -> Vector String
+back lo hi src dst =
+    hi .. -1 .. lo |> Iter.foldl (\i w -> Vector.set i (Maybe.withDefault "none" (Vector.get (i - 1) src)) w) dst
+
+
+three : Int -> Vector Int -> Vector Int -> Vector Int -> Int
+three hi a b c =
+    0 .. hi |> Iter.foldl (\i s -> s * 5 + Maybe.withDefault 9 (Vector.get i a) - Maybe.withDefault 8 (Vector.get (i + 1) b) + Maybe.withDefault 7 (Vector.get (i - 1) c)) 0
+
+
+same : (Vector a -> Vector a -> Vector a) -> Vector a -> ( List a, List a )
+same f v =
+    ( Vector.toList (f v v), Vector.toList v )
+
+
+report : () -> List ()
+report _ =
+    [ show "into" ([ same (into 1 5) (vec 6), same (into 0 5) (vec 6), same (into 1 6) (vec 6) ])
+    , show "into 2" (Vector.toList (into 1 3 (vec 3) (vec 9)))
+    , show "intoS" ([ same (intoS 0 4) (strs 6), same (intoS 0 5) (strs 6) ])
+    , show "back" ([ same (back 1 5) (strs 6), same (back 0 5) (strs 6), same (back 1 6) (strs 6) ])
+    , show "three" ((\v -> [ three 4 v v v, three 5 v v v, three 3 v (vec 4) (vec 9) ]) (vec 6))
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

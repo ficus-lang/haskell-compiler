@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fno-warn-x-partial #-}
-{-# LANGUAGE GADTs, OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings #-}
 module Terminal.Error
   ( Error(..)
   , ArgError(..)
@@ -23,35 +23,6 @@ import qualified Text.PrettyPrint.ANSI.Leijen as P
 import qualified Ficus.Dist as Dist
 import Reporting.Suggest as Suggest
 import Terminal.Internal
-
-
-
--- ERROR
-
-
-data Error where
-  BadArgs :: [(CompleteArgs a, ArgError)] -> Error
-  BadFlag :: FlagError -> Error
-
-
-data ArgError
-  = ArgMissing Expectation
-  | ArgBad String Expectation
-  | ArgExtras [String]
-
-
-data FlagError where
-  FlagWithValue :: String -> String -> FlagError
-  FlagWithBadValue :: String -> String -> Expectation -> FlagError
-  FlagWithNoValue :: String -> Expectation -> FlagError
-  FlagUnknown :: String -> Flags a -> FlagError
-
-
-data Expectation =
-  Expectation
-    { _type :: String
-    , _examples :: IO [String]
-    }
 
 
 
@@ -97,16 +68,16 @@ reflow string =
 -- HELP
 
 
-exitWithHelp :: Maybe String -> String -> P.Doc -> Args args -> Flags flags -> IO a
-exitWithHelp maybeCommand details example (Args args) flags =
+exitWithHelp :: Maybe String -> String -> P.Doc -> [ArgsForm] -> [FlagInfo] -> IO a
+exitWithHelp maybeCommand details example forms infos =
   do  command <- toCommand maybeCommand
       exitSuccess $
         [ reflow details
-        , P.indent 4 $ P.cyan $ P.vcat $ map (argsToDoc command) args
+        , P.indent 4 $ P.cyan $ P.vcat $ map (argsToDoc command) forms
         , example
         ]
         ++
-          case flagsToDocs flags [] of
+          case map flagToDoc infos of
             [] ->
               []
 
@@ -128,28 +99,10 @@ toCommand maybeCommand =
             exeName ++ " " ++ command
 
 
-argsToDoc :: String -> CompleteArgs a -> P.Doc
-argsToDoc command args =
-  case args of
-    Exactly required ->
-      argsToDocHelp command required []
-
-    Multiple required (Parser _ plural _ _ _) ->
-      argsToDocHelp command required ["zero or more " ++ plural]
-
-    Optional required (Parser singular _ _ _ _) ->
-      argsToDocHelp command required ["optional " ++ singular]
-
-
-argsToDocHelp :: String -> RequiredArgs a -> [String] -> P.Doc
-argsToDocHelp command args names =
-  case args of
-    Done _ ->
-      P.hang 4 $ P.hsep $ map P.text $
-        command : map toToken names
-
-    Required others (Parser singular _ _ _ _) ->
-      argsToDocHelp command others (singular : names)
+argsToDoc :: String -> ArgsForm -> P.Doc
+argsToDoc command (ArgsForm required others) =
+  P.hang 4 $ P.hsep $ map P.text $
+    command : map toToken (required ++ others)
 
 
 toToken :: String -> String
@@ -157,28 +110,19 @@ toToken string =
   "<" ++ map (\c -> if c == ' ' then '-' else c) string ++ ">"
 
 
-flagsToDocs :: Flags flags -> [P.Doc] -> [P.Doc]
-flagsToDocs flags docs =
-  case flags of
-    FDone _ ->
-      docs
+flagToDoc :: FlagInfo -> P.Doc
+flagToDoc info =
+  P.vcat $
+    case info of
+      ValueInfo name singular description ->
+        [ P.dullcyan $ P.text $ "--" ++ name ++ "=" ++ toToken singular
+        , P.indent 4 $ reflow description
+        ]
 
-    FMore more flag ->
-      let
-        flagDoc =
-          P.vcat $
-            case flag of
-              Flag name (Parser singular _ _ _ _) description ->
-                [ P.dullcyan $ P.text $ "--" ++ name ++ "=" ++ toToken singular
-                , P.indent 4 $ reflow description
-                ]
-
-              OnOff name description ->
-                [ P.dullcyan $ P.text $ "--" ++ name
-                , P.indent 4 $ reflow description
-                ]
-      in
-      flagsToDocs more (flagDoc:docs)
+      OnOffInfo name description ->
+        [ P.dullcyan $ P.text $ "--" ++ name
+        , P.indent 4 $ reflow description
+        ]
 
 
 
@@ -200,7 +144,7 @@ exitWithOverview intro outro commands =
 
 
 toSummary :: String -> Command -> Maybe P.Doc
-toSummary exeName (Command name summary _ _ (Args args) _ _) =
+toSummary exeName (Command name summary _ _ forms _ _) =
   case summary of
     Uncommon ->
       Nothing
@@ -208,7 +152,7 @@ toSummary exeName (Command name summary _ _ (Args args) _ _) =
     Common summaryString ->
       Just $
         P.vcat
-          [ P.cyan $ argsToDoc (exeName ++ " " ++ name) (head args)
+          [ P.cyan $ argsToDoc (exeName ++ " " ++ name) (head forms)
           , P.indent 4 $ reflow summaryString
           ]
 
@@ -275,11 +219,11 @@ exitWithError err =
               , reflow $ "Try removing them?"
               ]
 
-          [(_args, argError)] ->
+          [argError] ->
             argErrorToDocs argError
 
           _:_:_ ->
-            argErrorToDocs $ head $ List.sortOn toArgErrorRank (map snd argErrors)
+            argErrorToDocs $ head $ List.sortOn toArgErrorRank argErrors
 
 
 toArgErrorRank :: ArgError -> Int -- lower is better
@@ -411,7 +355,7 @@ flagErrorToDocs flagError =
         unknown
         (
           let unknownName = takeWhile ('=' /=) (dropWhile ('-' ==) unknown) in
-          case getNearbyFlags unknownName flags [] of
+          case getNearbyFlags unknownName flags of
             [] ->
               []
 
@@ -426,31 +370,30 @@ flagErrorToDocs flagError =
         )
 
 
-getNearbyFlags :: String -> Flags a -> [(Int, String)] -> [P.Doc]
-getNearbyFlags unknown flags unsortedFlags =
-  case flags of
-    FMore more flag ->
-      getNearbyFlags unknown more (getNearbyFlagsHelp unknown flag : unsortedFlags)
+getNearbyFlags :: String -> [FlagInfo] -> [P.Doc]
+getNearbyFlags unknown infos =
+  let
+    unsortedFlags =
+      map (getNearbyFlagsHelp unknown) infos
+  in
+  map P.text $ map snd $ List.sortOn fst $
+    case filter (\(d,_) -> d < 3) unsortedFlags of
+      [] ->
+        unsortedFlags
 
-    FDone _ ->
-      map P.text $ map snd $ List.sortOn fst $
-        case filter (\(d,_) -> d < 3) unsortedFlags of
-          [] ->
-            unsortedFlags
-
-          nearbyUnsortedFlags ->
-            nearbyUnsortedFlags
+      nearbyUnsortedFlags ->
+        nearbyUnsortedFlags
 
 
-getNearbyFlagsHelp :: String -> Flag a -> (Int, String)
-getNearbyFlagsHelp unknown flag =
-  case flag of
-    OnOff flagName _ ->
+getNearbyFlagsHelp :: String -> FlagInfo -> (Int, String)
+getNearbyFlagsHelp unknown info =
+  case info of
+    OnOffInfo flagName _ ->
       ( Suggest.distance unknown flagName
       , "--" ++ flagName
       )
 
-    Flag flagName (Parser singular _ _ _ _) _ ->
+    ValueInfo flagName singular _ ->
       ( Suggest.distance unknown flagName
       , "--" ++ flagName ++ "=" ++ toToken singular
       )

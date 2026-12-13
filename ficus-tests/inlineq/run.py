@@ -5,9 +5,14 @@
 (QTodo), `==` on two different functions (QEq); the --rc build dropped their output or crash. QAlias, QList (never affected) and
 QQuiet (a quiet `e2`, still skipped) are controls.
 
-Programs src/*.elm (plain Elm); expected outputs from Elm 0.19.3 (--golden): stdout and, for a program that crashes, one line
+FIX-samename (Ficus.Mono.Inline `keepApart`, the C names in Ficus.Mono.CGen.Base): rule (A) makes `let`s of pattern variables, which keep
+their source names. SameSibling: one name in several `case`s next to each other (was: gcc refuses the C). SameInner: a name that the
+scrutinee and the branches both bind (was: `int64_t v_r = v_r;`, silently wrong). SameRandom: a module of fuzz.py. SameFic: a .fic
+module (golden from elm/SameFic.elm). SameAlias: an unused alias of a record variable (was: refused by the count check).
+
+Programs src/*.elm (plain Elm), SameFic.fic; expected outputs from Elm 0.19.3 (--golden): stdout and, for a program that crashes, one line
 `CRASH: <key>` (the user message of a Debug.todo, else the first line of the error) that the build's stderr must give too.
-Legs: --rc and --no-rc with gcc -O2 -Wall -Wextra -pedantic, --rc with gcc ASan/UBSan (0 live objects, not for the crashes); QMap
+Legs: --rc and --no-rc with gcc -O2 -Wall -Wextra -pedantic, --rc with gcc ASan/UBSan (0 live objects, not for the crashes), the Same* ones also clang; QMap
 and QTodo also `make --target=wasm --rc` on wasmtime (skipped when WASI_SDK_PATH is not set).
 
 usage: run.py --elm BIN --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
@@ -18,7 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import CAP, RT, SAN, WARN, WS, Run, node, project      # noqa: E402
 
-NAMES = ["QMap", "QLocal", "QFold", "QCompose", "QTodo", "QEq", "QAlias", "QList", "QQuiet"]
+NAMES = ["QMap", "QLocal", "QFold", "QCompose", "QTodo", "QEq", "QAlias", "QList", "QQuiet", "SameSibling", "SameInner", "SameAlias", "SameRandom", "SameFic"]
+CLANG = ["SameSibling", "SameInner", "SameAlias", "SameRandom", "SameFic"]
+UNUSED = ["SameAlias", "SameRandom"]      # a `let` the program does not use is a C variable nobody reads
 CRASHES = ["QTodo", "QEq"]
 WASM = ["QMap", "QTodo"]
 NOISE = ("FIC_STATS", "FIC_DROP_ALL", "Compiled in DEV mode")
@@ -43,9 +50,15 @@ def crash_key_c(err):
     return ls[0]
 
 
+def source(name):
+    f = os.path.join(HERE, "src", name + ".elm")
+    return f if os.path.exists(f) else f[:-4] + ".fic"
+
+
 def golden(a, t, env, tmp, name):
     d = os.path.join(tmp, "golden-" + name)
-    project(d, [os.path.join(HERE, "src", name + ".elm")])
+    twin = os.path.join(HERE, "elm", name + ".elm")
+    project(d, [twin if os.path.exists(twin) else source(name)])
     p = subprocess.run([a.ref, "make", "src/%s.elm" % name, "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
     if p.returncode: t.fail("golden %s: elm: %s" % (name, (p.stdout + p.stderr)[-1500:])); return
     r = node(d, "x.js", name, env)
@@ -72,22 +85,24 @@ def program(a, t, env, tmp, name):
     want = open(os.path.join(HERE, "expected", name + ".out")).read()
     crash = name in CRASHES
     d = os.path.join(tmp, name)
-    project(d, [os.path.join(HERE, "src", name + ".elm")])
+    src = source(name); rel = "src/" + os.path.basename(src)
+    project(d, [src])
     for mode in ("--rc", "--no-rc"):
         c = os.path.join(d, name + mode + ".c")
-        p = subprocess.run([a.elm, "make", "src/%s.elm" % name, "--output=" + c, mode], cwd=d, env=env, capture_output=True, text=True)
+        p = subprocess.run([a.elm, "make", rel, "--output=" + c, mode], cwd=d, env=env, capture_output=True, text=True)
         if p.returncode: t.fail("%s %s: compiler: %s" % (name, mode, (p.stdout + p.stderr)[-1500:])); continue
-        for kind, flags in ([("", WARN)] + ([("san", WARN + SAN)] if mode == "--rc" else [])):
-            tag = "%s %s gcc%s" % (name, mode, " " + kind if kind else "")
+        for cc, kind, flags in ([("gcc", "", WARN)] + ([("gcc", "san", WARN + SAN)] if mode == "--rc" else []) + ([("clang", "", WARN)] if name in CLANG else [])):
+            tag = "%s %s %s%s" % (name, mode, cc, " " + kind if kind else "")
             exe = c[:-2] + kind
-            b = subprocess.run(["gcc", *flags, "-I", RT, c, "-o", exe, "-lm"], capture_output=True, text=True)
+            if name in UNUSED: flags = flags + ["-Wno-unused-variable"]
+            b = subprocess.run([cc, *flags, "-I", RT, c, "-o", exe, "-lm"], capture_output=True, text=True)
             if b.returncode or b.stderr: t.fail("%s: %s" % (tag, b.stderr[-600:])); continue
             check(t, tag, subprocess.run(CAP + [exe], capture_output=True, text=True, cwd=d), crash, want, kind == "san")
     if name not in WASM: return
     tag = "%s --rc wasm" % name
     if not os.environ.get("WASI_SDK_PATH"): print("SKIP %s (WASI_SDK_PATH is not set)" % tag); return
     w = os.path.join(d, name + ".wasm")
-    p = subprocess.run([a.elm, "make", "src/%s.elm" % name, "--target=wasm", "--output=" + w, "--rc"], cwd=d, env=env, capture_output=True, text=True)
+    p = subprocess.run([a.elm, "make", rel, "--target=wasm", "--output=" + w, "--rc"], cwd=d, env=env, capture_output=True, text=True)
     if p.returncode: t.fail("%s: compiler: %s" % (tag, (p.stdout + p.stderr)[-1500:])); return
     check(t, tag, subprocess.run(CAP + ["wasmtime", "run", w], capture_output=True, text=True, cwd=d), crash, want)
 

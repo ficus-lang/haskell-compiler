@@ -64,6 +64,8 @@ import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
 import qualified Ficus.Mono.Hoist as Hoist
 import qualified Ficus.Mono.HoistCheck as HoistCheck
+import qualified Ficus.Mono.RangeGuard as RangeGuard
+import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
 import qualified Ficus.Mono.Spec as Spec
 import qualified File
 import qualified Generate
@@ -150,9 +152,8 @@ type Task a = Task.Task Exit.Make a
 
 
 run :: [FilePath] -> Flags -> IO ()
-run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag domRecover) =
-  do  mapM_ (\on -> System.Environment.setEnv "FICUS_DOM_RECOVER" (if on then "1" else "0")) domRecover     -- COMPAT-3, read by Ficus.JsDomPatch
-      style <- getStyle report
+run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _) =
+  do  style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
       maybeRoot <- R.findRoot
       -- GUI-R1: --output=NAME.gui is checked first (GuiApp.prepare), then built as the embedded page, which is packed after
@@ -183,14 +184,13 @@ run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag 
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
                                                  | otherwise -> Native.precheck ccFlag exe
                      _ -> return Nothing
-      Reporting.attemptWithStyle style Exit.makeToReport $
+      again <- Reporting.attemptWithStyle style Exit.makeToReport $
         case (either Just (const ccProblem) gui, maybeRoot) of
           (Just problem, _) -> return $ Left $ Exit.MakeFicus [problem]
           (Nothing, Just root) -> runHelp root paths style (either (const Nothing) id gui) flags
           (Nothing, Nothing) -> return $ Left $ Exit.MakeNoOutline
       -- WEB-html: a Cli.program found by a JavaScript build without --output is built again as its executable; else the notice
       -- of a JavaScript index.html made for want of a wasi-sdk
-      again <- WebHtml.takeRerun
       case again of
         Just exe -> run paths flags1 { _output = Just (Exe exe True) }
         Nothing -> mapM_ (hPutStrLn stderr) notice
@@ -215,25 +215,25 @@ pageOutput paths debug maybeOutput target =
 
 -- | WEB-html: after the build, main's type (Generate.rootMains, WebHtml.isCliMain) decides what `make` without --output gives: a
 -- Cli.program its executable (on the WASM page's build: at once, native unless --target=wasm was given; after a JavaScript build:
--- WebHtml.setRerun and nothing written now), else the page chosen before. A page asked for explicitly may not be a Cli.program.
--- The result: the output and whether it is built for WASM.
-resolveOutput :: R.Stuff -> Build.Artifacts -> [FilePath] -> Maybe GuiApp.Plan -> Maybe Output -> Bool -> Task (Maybe Output, Bool)
+-- the executable as a result and nothing written now), else the page chosen before. A page asked for explicitly may not be a Cli.program.
+-- The result: the output, whether it is built for WASM, and the executable to build in a second run.
+resolveOutput :: R.Stuff -> Build.Artifacts -> [FilePath] -> Maybe GuiApp.Plan -> Maybe Output -> Bool -> Task (Maybe Output, Bool, Maybe FilePath)
 resolveOutput stuff artifacts paths gui maybeOutput wasm =
   case maybeOutput of
     Just (Page html embedded asked) ->
       do  cli <- anyCli
           case (cli, embedded) of
-            ([], _) -> return (maybeOutput, wasm)
+            ([], _) -> return (maybeOutput, wasm, Nothing)
             (_, False) -> failWith [WebHtml.cliPageProblem html]
             (_, True) | Just plan <- gui -> failWith [GuiApp.cliProblem (GuiApp._out plan)]
-            (_, True) -> do { exe <- executable asked; return (Just (Exe exe True), asked) }
+            (_, True) -> do { exe <- executable asked; return (Just (Exe exe True), asked, Nothing) }
     Nothing ->
       do  mains <- Task.mapError Exit.MakeBadGenerate (Generate.rootMains stuff artifacts)
           case (Map.size mains, filter (WebHtml.isCliMain . snd) (Map.toList mains)) of
-            (_, []) -> return (maybeOutput, wasm)
-            (1, _) -> do { exe <- executable False; Task.io (WebHtml.setRerun exe); return (Just DevNull, wasm) }
+            (_, []) -> return (maybeOutput, wasm, Nothing)
+            (1, _) -> do { exe <- executable False; return (Just DevNull, wasm, Just exe) }
             (_, clis) -> failWith [WebHtml.severalCliProblem [Module.toChars (ModuleName._module m) | (m, _) <- clis]]
-    _ -> return (maybeOutput, wasm)
+    _ -> return (maybeOutput, wasm, Nothing)
   where
     anyCli = filter WebHtml.isCliMain . Map.elems <$> Task.mapError Exit.MakeBadGenerate (Generate.rootMains stuff artifacts)
     executable asked =
@@ -253,7 +253,7 @@ debugCProblem cOut =
   ++ "    ficus make src/Main.fic --debug --output=main"
 
 
-runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make ())
+runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
 runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
   do  let elmJsonPath = R.elm_json root   -- FFI-a2: elm.json or ficus.json
@@ -269,8 +269,9 @@ runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _) =
       runLocked root paths style gui flags
 
 
-runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make ())
-runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ _) =
+-- | the result: the executable to build in a second run (resolveOutput), if any
+runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
+runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ domRecover) =
   let wasm0 = targetFlag == Just Wasm.TargetWasm in
   let rcMode = not noRcFlag && (rcFlag || rcDefault) in
   R.withRootLock root $ \writer stuff ->
@@ -303,6 +304,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
         [] ->
           do  exposed <- getExposed details
               buildExposed writer style root stuff details maybeDocs exposed
+              return Nothing
 
         p:ps ->
           do  -- Ficus: the elm/core overlay is an extra root module of the `.c` and `.mono` builds (written above)
@@ -315,7 +317,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                 Prod -> Task.mapError Exit.MakeBadGenerate (Generate.optimizeCheck stuff details artifacts)
                 _ -> return ()
               -- WEB-html: main's type decides the output of `make` without --output (a Cli.program: its executable)
-              (maybeOutput, wasm) <- resolveOutput stuff artifacts paths gui maybeOutput0 wasm0
+              (maybeOutput, wasm, again) <- resolveOutput stuff artifacts paths gui maybeOutput0 wasm0
               case maybeOutput of
                 Nothing ->
                   case getMains artifacts of
@@ -323,12 +325,12 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                       return ()
 
                     [name] ->
-                      do  builder <- toBuilder stuff details desiredMode artifacts
+                      do  builder <- toBuilder domRecover stuff details desiredMode artifacts
                           generate writer style "index.html" (Html.sandwich name builder) (NE.List name [])
                           Task.io (Threads.noteJs style "index.html")     -- T1c-4
 
                     name:names ->
-                      do  builder <- toBuilder stuff details desiredMode artifacts
+                      do  builder <- toBuilder domRecover stuff details desiredMode artifacts
                           generate writer style "elm.js" builder (NE.List name names)
                           Task.io (Threads.noteJs style "elm.js")
 
@@ -338,7 +340,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                 Just (JS target) ->
                   case getNoMains artifacts of
                     [] ->
-                      do  builder <- toBuilder stuff details desiredMode artifacts
+                      do  builder <- toBuilder domRecover stuff details desiredMode artifacts
                           generate writer style target builder (Build.getRootNames artifacts)
                           Task.io (Threads.noteJs style target)
 
@@ -407,9 +409,6 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           let recAbi (p0, st0) = let (p1, st1) = RecAbi.recAbiProgram unboxBase p0 in (p1, st0 ++ st1)
                           let iterStated = fmap (recAbi . IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
                           knownStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_STATS")
-                          case knownStatsOn of
-                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated)))
-                            _ -> return ()
                           -- FICUS_KNOWN_DUMP=text (debugging): print the clones of Known's output whose definition name contains the text
                           knownDump <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_DUMP")
                           case (knownDump, knownResult) of
@@ -442,7 +441,19 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                   Just ('h' : digits) | Just k <- readMaybeInt digits ->
                                                     maybe (Left ["FICUS_RC_MUTATE: there is no hoist fault number " ++ show k]) Right (HoistCheck.hoistMutate k prog)
                                                   _ -> Right prog
-                          let rced = if rcMode then rcRun >>= \(r, _) -> r >>= mutated >>= hoistFault . Hoist.hoistProgram else Right program
+                          let hoisted = rcRun >>= \(r, _) -> r >>= mutated >>= hoistFault . Hoist.hoistProgram
+                          -- RANGE-3: the bounds tests of loops over a range, made once (Ficus.Mono.RangeGuard; FICUS_NO_RANGEGUARD=1 off);
+                          -- FICUS_RC_MUTATE=gN: the n-th fault of its claims (RangeGuardCheck.rangeMutate), which the checker must reject
+                          let unswitched = maybe False (> 0) (lookup "k4-sites" altCounters)
+                          let rangeFault prog = case mutation of
+                                                  Just ('g' : digits) | Just k <- readMaybeInt digits ->
+                                                    maybe (Left ["FICUS_RC_MUTATE: there is no range guard fault number " ++ show k]) Right (RangeGuardCheck.rangeMutate k prog)
+                                                  _ -> Right prog
+                          let guarded = fmap (RangeGuard.rangeGuardProgram unswitched) hoisted
+                          let rced = if rcMode then guarded >>= rangeFault . fst else Right program
+                          case knownStatsOn of
+                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded)))
+                            _ -> return ()
                           -- E1p: FICUS_SPLIT_STATS=1 prints the leaf splits per clone (Ficus.Mono.LeafSplit)
                           case rcRun of
                             Right (_, splits) | rcMode, LeafSplit.splitStatsOn ->
@@ -514,7 +525,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
-                                              do  let compileExe = if wasm then Wasm.compile debug mainName else Native.compile ccFlag debug
+                                              do  let compileExe = if wasm then Wasm.compile domRecover debug mainName else Native.compile ccFlag debug
                                                   let build = case (nativeGui, out) of
                                                                 (Just (_, _, dir), Page html _ _) -> HostReactor.compile ccFlag debug harden dir target (nativeApp html)
                                                                 _ -> compileExe target exe
@@ -523,7 +534,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                     Left problem -> failWith [problem]
                                                     Right () | Page html _ _ <- out, Just (plan, json, _) <- nativeGui ->
                                                       -- R4b: the native page, packed by the linked program itself
-                                                      do  Task.io (BS.readFile target >>= WebHtml.writeNativePage html mainName)
+                                                      do  Task.io (BS.readFile target >>= WebHtml.writeNativePage domRecover html mainName)
                                                           packed <- Task.io (GuiApp.packNative plan (nativeApp html) html json)
                                                           either (\problem -> failWith [problem]) return packed
                                                           Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) (GuiApp._out plan))
@@ -549,12 +560,14 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
 
                 Just (Html target) ->
                   do  name <- hasOneMain artifacts
-                      builder <- toBuilder stuff details desiredMode artifacts
+                      builder <- toBuilder domRecover stuff details desiredMode artifacts
                       generate writer style target (Html.sandwich name builder) (NE.List name [])
                       Task.io (Threads.noteJs style target)
 
                 Just _ ->
                   return ()     -- not reached: FicC and Exe are the C outputs of cOutput above
+
+              return again
 
 
 
@@ -734,7 +747,7 @@ getExposed (Details.Details _ validOutline _ _ _ _) =
 buildExposed :: File.Writer R.PROJECT -> Reporting.Style -> R.Root -> R.Stuff -> Details.Details -> Maybe FilePath -> NE.List Module.Name -> Task ()
 buildExposed writer style root stuff details maybeDocs exposed =
   let
-    docsGoal = maybe Build.IgnoreDocs Build.WriteDocs maybeDocs
+    docsGoal = maybe Build.ignoreDocs Build.writeDocs maybeDocs
   in
   Task.eio Exit.MakeCannotBuild $
     Build.fromExposed writer style root stuff details docsGoal exposed
@@ -832,13 +845,13 @@ generate writer style target builder names =
 data DesiredMode = Debug | Dev | Prod
 
 
-toBuilder :: R.Stuff -> Details.Details -> DesiredMode -> Build.Artifacts -> Task B.Builder
-toBuilder stuff details desiredMode artifacts =
+toBuilder :: Maybe Bool -> R.Stuff -> Details.Details -> DesiredMode -> Build.Artifacts -> Task B.Builder
+toBuilder domRecover stuff details desiredMode artifacts =      -- COMPAT-3: --dom-recover (Ficus.JsDomPatch)
   Task.mapError Exit.MakeBadGenerate $
     case desiredMode of
-      Debug -> Generate.debug stuff details artifacts
-      Dev   -> Generate.dev   stuff details artifacts
-      Prod  -> Generate.prod  stuff details artifacts
+      Debug -> Generate.debug domRecover stuff details artifacts
+      Dev   -> Generate.dev   domRecover stuff details artifacts
+      Prod  -> Generate.prod  domRecover stuff details artifacts
 
 
 

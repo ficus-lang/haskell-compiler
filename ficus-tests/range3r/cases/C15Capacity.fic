@@ -1,0 +1,76 @@
+module Main exposing (main)
+
+-- Length against capacity: vectors with room behind their end (push, withCapacity, a cut in place), which ASan alone does not see.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+pushed : Int -> Vector String
+pushed n =
+    0 .. n - 1 |> Iter.foldl (\i w -> Vector.push (String.fromInt i) w) (Vector.withCapacity 64)
+
+
+read : Int -> Int -> Vector String -> String
+read lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s ++ Maybe.withDefault "-" (Vector.get i v)) ""
+
+
+write : Int -> Int -> Vector String -> Vector String
+write lo hi v =
+    lo .. hi |> Iter.foldl (\i w -> Vector.set i (Maybe.withDefault "-" (Vector.get i w) ++ "w") w) v
+
+
+cutThenRead : Int -> Int -> String
+cutThenRead n hi =
+    read 0 hi (Vector.slice 2 n (pushed 20))
+
+
+cutThenWrite : Int -> Int -> List String
+cutThenWrite n hi =
+    Vector.toList (write 0 hi (Vector.slice 2 n (pushed 20)))
+
+
+grow : Int -> Vector Int -> Vector Int
+grow hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.push (Maybe.withDefault -1 (Vector.get i v) + Vector.length w) w) Vector.empty
+
+
+report : () -> List ()
+report _ =
+    [ show "read" ([ read 0 9 (pushed 10), read 0 10 (pushed 10), read 0 63 (pushed 10) ])
+    , show "write" (List.map Vector.toList [ write 0 9 (pushed 10), write 0 10 (pushed 10), write 5 70 (pushed 10) ])
+    , show "cutThenRead" ([ cutThenRead 5 2, cutThenRead 5 3, cutThenRead 5 17 ])
+    , show "cutThenWrite" ([ cutThenWrite 5 2, cutThenWrite 5 3, cutThenWrite 5 17 ])
+    , show "grow" (List.map Vector.toList [ grow 4 (vec 5), grow 6 (vec 5) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

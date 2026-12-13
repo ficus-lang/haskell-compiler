@@ -138,6 +138,8 @@ ficus-tests/listfuse/** : listfuse     # ITER-e
 ficus-tests/itere_identity.py : itereid
 ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/inlineq/** : inlineq     # INLINE-q
+ficus-tests/rangeguard/** : rangeguard jsfeat     # RANGE-3
+ficus-tests/range3r/** : range3r     # the review of RANGE-3
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
 ficus-tests/compat3/** : compat3     # COMPAT-3
@@ -146,8 +148,8 @@ ficus-tests/tyext/** : tyext     # FIX-tyext
 ficus-tests/k4/** : k4     # PERF-K4
 ficus-tests/tcc/** : tcc     # ANN-tcc
 ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary
-ficus-tests/hoist1/** : hoist1 iterhoist
-ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py ficus-tools/list_chain_bench.py : -
+ficus-tests/hoist1/** : hoist1 iterhoist range3r     # range3r/tails.py reads a case
+ficus-tools/range_checks_bench.py ficus-tools/iter_bench.py ficus-tools/iter_chain_bench.py ficus-tools/iter_vec_bench.py ficus-tools/list_chain_bench.py : -
 ficus-tests/cache/** : cache
 ficus-tests/effects_e2.py : effects-e2
 ficus-tests/effects2/** : effects-e2 t1a t1c2 e1p-identity a3b-identity e2review jsc

@@ -26,10 +26,8 @@ import qualified Data.NonEmptyList as NE
 import qualified Data.OneOrMore as OneOrMore
 import qualified Data.Set as Set
 import qualified Data.Utf8 as Utf8
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.List as List
 import Data.Word (Word64)
-import System.IO.Unsafe (unsafePerformIO)
 import qualified System.Directory as Dir
 import System.FilePath ((</>), (<.>))
 import System.IO (hPutStrLn, stderr)
@@ -529,10 +527,11 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                       Cell.put mvar mvars
                       mapM_ Fork.await mvars
                       maybeStatuses <- traverse Fork.await =<< Cell.read mvar
-                      case sequence maybeStatuses of
+                      let surrogates = [ (name, report) | (name, Just (SSurrogate report)) <- Map.toAscList maybeStatuses ]
+                      case if null surrogates then sequence maybeStatuses else Nothing of
                         Nothing ->
                           do  Reporting.report key Reporting.DBroken
-                              Left . Just <$> badBuild pkg vsn f
+                              return (Left (Just (badBuild surrogates pkg vsn f)))
 
                         Just statuses ->
                           do  rmvar <- Cell.newEmpty
@@ -643,6 +642,7 @@ data Status
   | SForeign I.Interface
   | SKernelLocal [Kernel.Chunk]
   | SKernelForeign
+  | SSurrogate Report.Report        -- ERR-1: a surrogate error (noteSurrogate): the package does not build
 
 
 crawlModule :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> () -> IO (Maybe Status)
@@ -708,8 +708,7 @@ crawlFile foreignDeps mvar pkg src docsStatus expectedName path =
               return (Just (SLocal docsStatus deps modul))
 
         Left err ->
-          do  noteSurrogate pkg expectedName bytes err
-              return Nothing
+          return (noteSurrogate bytes err)
 
         _ ->
           return Nothing
@@ -717,30 +716,22 @@ crawlFile foreignDeps mvar pkg src docsStatus expectedName path =
 
 -- ERR-1: decision L9 (a surrogate in a string literal is an error in a build to C) inside a dependency. Elm's report of a package
 -- that does not build names neither the module nor the error, so the error of such a module is kept for that report.
-{-# NOINLINE surrogatesRef #-}
-surrogatesRef :: IORef [(Pkg.Name, Module.Name, Report.Report)]
-surrogatesRef =
-  unsafePerformIO (newIORef [])
-
-
-noteSurrogate :: Pkg.Name -> Module.Name -> BS.ByteString -> Syntax.Error -> IO ()
-noteSurrogate pkg name bytes err =
+noteSurrogate :: BS.ByteString -> Syntax.Error -> Maybe Status
+noteSurrogate bytes err =
   let
     report = Syntax.toReport (Code.toSource bytes) err
   in
-  if Flags.ficusChecks && "This is a surrogate, not a character" `List.isInfixOf` RDoc.toString (Report._message report)
-    then atomicModifyIORef' surrogatesRef (\found -> ((pkg, name, report) : found, ()))
-    else return ()
+  if Flags.ficusChecks () && "This is a surrogate, not a character" `List.isInfixOf` RDoc.toString (Report._message report)
+    then Just (SSurrogate report)
+    else Nothing
 
 
 -- | the report of a package that did not build: the surrogate error of its first module (by name), else Elm's report
-badBuild :: Pkg.Name -> V.Version -> Fingerprint -> IO Exit.DetailsBadDep
-badBuild pkg vsn f =
-  do  found <- readIORef surrogatesRef
-      return $
-        case List.sortOn fst [ (name, report) | (p, name, report) <- found, p == pkg ] of
-          (name, report) : _ -> Exit.BD_Surrogate pkg vsn name report
-          [] -> Exit.BD_BadBuild pkg vsn f
+badBuild :: [(Module.Name, Report.Report)] -> Pkg.Name -> V.Version -> Fingerprint -> Exit.DetailsBadDep
+badBuild surrogates pkg vsn f =
+  case surrogates of
+    (name, report) : _ -> Exit.BD_Surrogate pkg vsn name report
+    [] -> Exit.BD_BadBuild pkg vsn f
 
 
 crawlImports :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> [Src.Import] -> IO (Map.Map Module.Name ())
@@ -845,6 +836,9 @@ compileIn mode typed pkg mvar name status =
 
     SKernelForeign ->
       return (Just RKernelForeign)
+
+    SSurrogate _ ->
+      return Nothing        -- not reached: a package with such a module is not compiled
 
 
 -- Ficus: the interface of a module is evaluated in full by the thread that compiled the module, before the threads

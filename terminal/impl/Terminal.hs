@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -fno-warn-x-partial #-}
 module Terminal
   ( app
-  , Command(..)
+  , Command, command
   , Summary(..)
   , Flags, noFlags, flags, (|--)
   , Flag, flag, onOff
@@ -35,8 +35,19 @@ import qualified Terminal.Error as Error
 -- COMMAND
 
 
+command :: String -> Summary -> String -> P.Doc -> Args args -> Flags flags -> (args -> flags -> IO ()) -> Command
+command name summary details example args_ flags_@(Flags infos _) callback =
+  Command name summary details example (toForms args_) infos $ \index strings ->
+    fmap (fmap (\(argsValue, flagsValue) -> callback argsValue flagsValue)) (Chomp.chomp index strings args_ flags_)
+
+
+toForms :: Args a -> [ArgsForm]
+toForms (Args completeArgs) =
+  map (\(CompleteArgs form _) -> form) completeArgs
+
+
 _command :: String -> P.Doc -> Args args -> Flags flags -> (args -> flags -> IO ()) -> IO ()
-_command details example args_ flags_ callback =
+_command details example args_ flags_@(Flags infos _) callback =
   do  setLocaleEncoding utf8
       argStrings <- Env.getArgs
       case argStrings of
@@ -46,7 +57,7 @@ _command details example args_ flags_ callback =
 
         chunks ->
           if elem "--help" chunks then
-            Error.exitWithHelp Nothing details example args_ flags_
+            Error.exitWithHelp Nothing details example (toForms args_) infos
 
           else
             case snd $ Chomp.chomp Nothing chunks args_ flags_ of
@@ -61,10 +72,10 @@ _command details example args_ flags_ callback =
 -- APP
 
 
-app :: P.Doc -> P.Doc -> [Command] -> IO ()
-app intro outro commands =
+-- | `argStrings`: the arguments of the command line (Main takes those of the program that `run` builds)
+app :: P.Doc -> P.Doc -> [Command] -> [String] -> IO ()
+app intro outro commands argStrings =
   do  setLocaleEncoding utf8
-      argStrings <- Env.getArgs
       case argStrings of
         [] ->
           Error.exitWithOverview intro outro commands
@@ -76,19 +87,19 @@ app intro outro commands =
           do  hPutStrLn stdout Dist.versionText
               Exit.exitSuccess
 
-        command : chunks ->
-          do  case List.find (\cmd -> toName cmd == command) commands of
+        given : chunks ->
+          do  case List.find (\cmd -> toName cmd == given) commands of
                 Nothing ->
-                  Error.exitWithUnknown command (map toName commands)
+                  Error.exitWithUnknown given (map toName commands)
 
-                Just (Command _ _ details example args_ flags_ callback) ->
+                Just (Command _ _ details example forms infos readArgs) ->
                   if elem "--help" chunks then
-                    Error.exitWithHelp (Just command) details example args_ flags_
+                    Error.exitWithHelp (Just given) details example forms infos
 
                   else
-                    case snd $ Chomp.chomp Nothing chunks args_ flags_ of
-                      Right (argsValue, flagsValue) ->
-                        callback argsValue flagsValue
+                    case snd $ readArgs Nothing chunks of
+                      Right run ->
+                        run
 
                       Left err ->
                         Error.exitWithError err
@@ -169,16 +180,16 @@ _complexSuggest commands index strings =
     [] ->
       return (map toName commands)
 
-    command : chunks ->
+    given : chunks ->
       if index == 1 then
-        return (filter (List.isPrefixOf command) (map toName commands))
+        return (filter (List.isPrefixOf given) (map toName commands))
       else
-        case List.find (\cmd -> toName cmd == command) commands of
+        case List.find (\cmd -> toName cmd == given) commands of
           Nothing ->
             return []
 
-          Just (Command _ _ _ _ args_ flags_ _) ->
-            fst $ Chomp.chomp (Just (index-1)) chunks args_ flags_
+          Just cmd ->
+            fst $ _read cmd (Just (index-1)) chunks
 
 
 
@@ -188,19 +199,22 @@ _complexSuggest commands index strings =
 {-|-}
 noFlags :: Flags ()
 noFlags =
-  FDone ()
+  flags ()
 
 
 {-|-}
 flags :: a -> Flags a
-flags =
-  FDone
+flags value =
+  Flags [] (return value)
 
 
 {-|-}
 (|--) :: Flags (a -> b) -> Flag a -> Flags b
-(|--) =
-  FMore
+(|--) (Flags infos funcChomper) (Flag info argChomper) =
+  Flags (infos ++ [info]) $
+    do  func <- funcChomper
+        arg <- argChomper
+        return (func arg)
 
 
 
@@ -209,14 +223,14 @@ flags =
 
 {-|-}
 flag :: String -> Parser a -> String -> Flag (Maybe a)
-flag =
-  Flag
+flag name parser description =
+  Flag (ValueInfo name (_singular parser) description) (Chomp.chompNormalFlag name parser)
 
 
 {-|-}
 onOff :: String -> String -> Flag Bool
-onOff =
-  OnOff
+onOff name description =
+  Flag (OnOffInfo name description) (Chomp.chompOnOffFlag name)
 
 
 
@@ -225,32 +239,38 @@ onOff =
 
 {-|-}
 args :: a -> RequiredArgs a
-args =
-  Done
+args value =
+  RequiredArgs [] (\_ -> return value)
 
 
 {-|-}
 exactly :: RequiredArgs a -> Args a
-exactly requiredArgs =
-  Args [Exactly requiredArgs]
+exactly (RequiredArgs names chompRequired) =
+  Args [CompleteArgs (ArgsForm names []) (\suggest chunks ->
+    Chomp.chompExactly suggest chunks (chompRequired (length chunks)))]
 
 
 {-|-}
 (!) :: RequiredArgs (a -> b) -> Parser a -> RequiredArgs b
-(!) =
-  Required
+(!) (RequiredArgs names chompRequired) parser =
+  RequiredArgs (names ++ [_singular parser]) $ \numChunks ->
+    do  func <- chompRequired numChunks
+        arg <- Chomp.chompArg numChunks parser
+        return (func arg)
 
 
 {-|-}
 (?) :: RequiredArgs (Maybe a -> b) -> Parser a -> Args b
-(?) requiredArgs optionalArg =
-  Args [Optional requiredArgs optionalArg]
+(?) (RequiredArgs names chompRequired) optionalArg =
+  Args [CompleteArgs (ArgsForm names ["optional " ++ _singular optionalArg]) (\suggest chunks ->
+    Chomp.chompOptional suggest chunks (chompRequired (length chunks)) optionalArg)]
 
 
 {-|-}
 (...) :: RequiredArgs ([a] -> b) -> Parser a -> Args b
-(...) requiredArgs repeatedArg =
-  Args [Multiple requiredArgs repeatedArg]
+(...) (RequiredArgs names chompRequired) repeatedArg =
+  Args [CompleteArgs (ArgsForm names ["zero or more " ++ _plural repeatedArg]) (\suggest chunks ->
+    Chomp.chompMultiple suggest chunks (chompRequired (length chunks)) repeatedArg)]
 
 
 {-|-}

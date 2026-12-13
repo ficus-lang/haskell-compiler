@@ -37,12 +37,12 @@ import qualified Parse.ElmStrict as ElmStrict
 
 upper :: (P.Pos -> P.Pos -> IO name) -> (Cursor -> x) -> Parser x name
 upper fromAddr toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let !(# newPos, newCur #) = chompUpperVar pos end cur in
     if eqAddr pos newPos then
       P.eerr cur toError
     else
-      do  let !newState = P.State newPos end indent newCur
+      do  let !newState = P.State newPos end indent newCur modes
           !name <- fromAddr pos newPos
           P.cok name newState
 
@@ -53,7 +53,7 @@ upper fromAddr toError =
 
 lower :: (P.Pos -> P.Pos -> IO name) -> (Cursor -> x) -> Parser x name
 lower fromAddr toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let !(# newPos, newCur #) = chompLowerVar pos end cur in
     if eqAddr pos newPos then
       P.eerr cur toError
@@ -61,9 +61,8 @@ lower fromAddr toError =
       if isKeyword pos newPos
       then P.eerr cur toError
       else
-        do  refused <- refusedUnderscore pos end      -- (fix/elm-strict)
-            if refused then P.eerr cur toError else
-              do  let !newState = P.State newPos end indent newCur
+        if refusedUnderscore modes pos end then P.eerr cur toError else      -- (fix/elm-strict)
+              do  let !newState = P.State newPos end indent newCur modes
                   !name <- fromAddr pos newPos
                   P.cok name newState
 
@@ -74,7 +73,7 @@ lower fromAddr toError =
 
 moduleName :: (Cursor -> x) -> Parser x Module.Name
 moduleName toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let
       !(# pos1, cur1 #) = chompUpperVar pos end cur
     in
@@ -86,7 +85,7 @@ moduleName toError =
       in
       case status of
         Good ->
-          do  let !newState = P.State newPos end indent newCur
+          do  let !newState = P.State newPos end indent newCur modes
               !name <- Module.fromAddr pos newPos
               P.cok name newState
 
@@ -127,12 +126,12 @@ data Upper name
 
 foreignUpper :: (P.Pos -> P.Pos -> IO name) -> (Cursor -> x) -> Parser x (Upper name)
 foreignUpper fromAddr toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let !(# upperStart, upperEnd, newCur #) = foreignUpperHelp pos end cur in
     if eqAddr upperStart upperEnd
     then P.eerr newCur toError
     else
-      do  let !newState = P.State upperEnd end indent newCur
+      do  let !newState = P.State upperEnd end indent newCur modes
           !upperName <-
             if eqAddr upperStart pos
             then Unqualified <$> fromAddr upperStart upperEnd
@@ -158,58 +157,58 @@ foreignUpperHelp pos end cur
 
 foreignAlpha :: (Cursor -> x) -> Parser x Src.Expr_
 foreignAlpha toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
-    do
-    refused <- refusedUnderscore pos end      -- (fix/elm-strict)
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let
+      !refused = refusedUnderscore modes pos end      -- (fix/elm-strict)
       !(# lowerPos, lowerCur #) = if refused then (# pos, cur #) else chompLowerVar pos end cur
+    in
     if ltAddr pos lowerPos
      then
       if isKeyword pos lowerPos
       then P.eerr cur toError
       else
         do  !name <- N.fromAddr pos lowerPos
-            P.cok (Src.Var Src.LowVar name) (P.State lowerPos end indent lowerCur)
+            P.cok (Src.Var Src.LowVar name) (P.State lowerPos end indent lowerCur modes)
      else
       let
         !(# upperPos, upperCur #) = chompUpperVar pos end cur
       in
       if eqAddr pos upperPos
       then P.eerr cur toError
-      else loop pos pos upperPos end indent upperCur
+      else loop pos pos upperPos end indent upperCur modes
   where
-    loop moduleStart prevStart prevEnd end indent cur =
+    loop moduleStart prevStart prevEnd end indent cur modes =
       if isDot prevEnd end
       then
-        do
-        let !pos = P.plus prevEnd 1
-        refused <- refusedUnderscore pos end      -- (fix/elm-strict)
         let
+          !pos = P.plus prevEnd 1
+          !refused = refusedUnderscore modes pos end      -- (fix/elm-strict)
           !(# lowerPos, lowerCur #) = if refused then (# pos, slide cur 1 #) else chompLowerVar pos end (slide cur 1)
+        in
         if ltAddr pos lowerPos
          then
           do  !home <- Module.prefixFromAddr moduleStart prevEnd
               !name <- N.fromAddr pos lowerPos
-              P.cok (Src.VarQual Src.LowVar home name) (P.State lowerPos end indent lowerCur)
+              P.cok (Src.VarQual Src.LowVar home name) (P.State lowerPos end indent lowerCur modes)
          else
           let
             !(# upperPos, upperCur #) = chompUpperVar pos end (slide cur 1)
           in
           if ltAddr pos upperPos
-          then loop moduleStart pos upperPos end indent upperCur
-          else done moduleStart prevStart prevEnd end indent cur
+          then loop moduleStart pos upperPos end indent upperCur modes
+          else done moduleStart prevStart prevEnd end indent cur modes
       else
-        done moduleStart prevStart prevEnd end indent cur
+        done moduleStart prevStart prevEnd end indent cur modes
 
-    done moduleStart upperStart upperEnd end indent cur =
+    done moduleStart upperStart upperEnd end indent cur modes =
       if eqAddr moduleStart upperStart
       then
         do  !name <- N.fromAddr upperStart upperEnd
-            P.cok (Src.Var Src.CapVar name) (P.State upperEnd end indent cur)
+            P.cok (Src.Var Src.CapVar name) (P.State upperEnd end indent cur modes)
       else
         do  !home <- Module.prefixFromAddr moduleStart (P.plus upperStart (-1))
             !name <- N.fromAddr upperStart upperEnd
-            P.cok (Src.VarQual Src.CapVar home name) (P.State upperEnd end indent cur)
+            P.cok (Src.VarQual Src.CapVar home name) (P.State upperEnd end indent cur modes)
 
 
 
@@ -267,9 +266,9 @@ chompLowerVar pos end cur =
 
 
 -- Ficus (fix/elm-strict): in the Elm mode a name does not start with an underscore (Elm reads no name there)
-refusedUnderscore :: P.Pos -> P.Pos -> IO Bool
-refusedUnderscore pos end =
-  if ltAddr pos end && eqIndex pos 0 0x5F {-_-} then ElmStrict.isStrict else return False
+refusedUnderscore :: P.Modes -> P.Pos -> P.Pos -> Bool
+refusedUnderscore modes pos end =
+  ltAddr pos end && eqIndex pos 0 0x5F {-_-} && ElmStrict.isStrict modes
 
 
 -- Ficus (track E4): a name may start with an underscore when a letter, digit or underscore follows,

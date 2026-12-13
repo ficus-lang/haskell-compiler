@@ -183,7 +183,7 @@ parser =
 
 numberParser :: P.Parser A.Position Word32
 numberParser =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if P.notLtAddr pos end then
       P.eerr cur A.Position
     else
@@ -191,7 +191,7 @@ numberParser =
       if word == 0x30 {-0-} then
 
         let
-          !newState = P.State (P.plus pos 1) end indent (P.slide cur 1)
+          !newState = P.State (P.plus pos 1) end indent (P.slide cur 1) modes
         in
         P.cok 0 newState
 
@@ -199,7 +199,7 @@ numberParser =
 
         let
           !(# total, newPos #) = chompWord32 (P.plus pos 1) end (fromIntegral (word - 0x30))
-          !newState = P.State newPos end indent (P.slide cur (fromIntegral (P.minus newPos pos)))
+          !newState = P.State newPos end indent (P.slide cur (fromIntegral (P.minus newPos pos))) modes
         in
         P.cok total newState
 

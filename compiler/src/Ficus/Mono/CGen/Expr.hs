@@ -21,7 +21,7 @@ import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.Cell as Cell
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.VecStore as VecStore
-import Ficus.Mono.Effects (leafHome, portOf)
+import Ficus.Mono.Effects (Direction(..), leafHome, portOf)
 import Ficus.Mono.ManagerTable (pairIndex, mgrIndex)
 import Ficus.Mono.WasmHost (hostTaskKernelId)
 import Ficus.Mono.WebHttp (httpSendKernelId)
@@ -34,8 +34,8 @@ import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.Derived as Derived
 import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
-import Ficus.Mono.CGen.CText (constText, functionName, globalName, localName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, scoped, declare, local, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
+import Ficus.Mono.CGen.CText (constText, functionName, globalName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
 import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', variable, allocObj, nullary, nullaryOwned, allocObjAt)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
@@ -66,11 +66,11 @@ genExpr :: Info -> MExpr -> CG String
 genExpr info e =
   case mNode e of
     MLit l -> literal (mRep e) l
-    MLocal n -> return (localName n)
+    MLocal n -> local n
     MDup vs b -> do { dupVars vs; genExpr info b }
     MDrop vs b -> do { dropVars vs; genExpr info b }
     MUnpack s c bs b -> do { unpackDrops s c bs; genExpr info b }
-    MSpec s fcs bs mt b -> do { specCode s fcs bs mt; genExpr info b }
+    MSpec s fcs bs mt b -> scoped (do { specCode s fcs bs mt; genExpr info b })
     MFreeTok t b -> do { freeToken t; genExpr info b }
     MReuse t x ->
       case mNode x of
@@ -78,11 +78,13 @@ genExpr info e =
           do  let cs = [ c | ByClass c <- parts ]
               vals <- atomsTo info (zip args cs)
               setWhat ("ctor " ++ nm ++ " (reuse)")
-              allocObjAt (Just (localName t)) cs (show tag ++ "u") vals
+              token <- local t
+              allocObjAt (Just token) cs (show tag ++ "u") vals
         MCall (MExpr _ (MKernel "elm/core:List.cons" (Key [ByClass c]))) [h, tl] ->
           do  vals <- atomsTo info [(h, c), (tl, CRef)]
               setWhat "list cell (reuse)"
-              allocObjAt (Just (localName t)) [c, CRef] "1u" vals
+              token <- local t
+              allocObjAt (Just token) [c, CRef] "1u" vals
         _ -> failWith "internal: a reuse of something that is not a constructor application"
     MOwn b ->
       do  -- R2b 5: `adapt` would put a struct (a global value, a field) into a new box here, and the count added below would go on that
@@ -106,7 +108,7 @@ genExpr info e =
     MCall (MExpr _ (MKernel name key)) args -> kernelCall info (mRep e) name key args
     MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), isFunction d, length args == length (mdParams d) ->
       do  vals <- atomsTo info (zip args (map snd (mdParams d)))
-          let caps = [ localName n | (n, _) <- Map.findWithDefault [] c (iCaptured info) ]
+          caps <- mapM (local . fst) (Map.findWithDefault [] c (iCaptured info))
           adaptOwn (mdResult d) (mRep e) (functionName d ++ "(" ++ List.intercalate ", " (caps ++ vals) ++ ")")
     MCall (MExpr _ (MCtor nm tag (Key parts))) args ->
       do  let cs = [ c | ByClass c <- parts ]
@@ -139,9 +141,11 @@ genExpr info e =
           return t
     MLetVal n v b ->
       do  v' <- genExpr info v
-          emit (classType (mRep v) ++ " " ++ localName n ++ " = " ++ v' ++ ";")
-          when (take 3 n == "_pv") (emit ("(void)" ++ localName n ++ ";"))      -- a hoisted polymorphic value may be unused
-          genExpr info b
+          scoped $
+            do  x <- declare n
+                emit (classType (mRep v) ++ " " ++ x ++ " = " ++ v' ++ ";")
+                when (take 3 n == "_pv") (emit ("(void)" ++ x ++ ";"))      -- a hoisted polymorphic value may be unused
+                genExpr info b
     MSeq a b ->
       do  a' <- genExpr info a
           emit ("(void)(" ++ a' ++ ");")
@@ -219,8 +223,9 @@ genCase info ends finish scrut branches =
           (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if dropTop then drop 1 conds else conds
                  , do  forM_ binds $ \(n, c, path) ->
-                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
-                             emit ("(void)" ++ localName n ++ ";")
+                         do  x <- declare n
+                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ x ++ ";")
                        finish body )
     -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
     go _ [] = emit "FIC_UNREACHABLE();"
@@ -229,8 +234,9 @@ genCase info ends finish scrut branches =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if null conds then "1" else List.intercalate " && " conds
                  , do  forM_ binds $ \(n, c, path) ->
-                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
-                             emit ("(void)" ++ localName n ++ ";")
+                         do  x <- declare n
+                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ x ++ ";")
                        finish body )
 
 
@@ -328,6 +334,8 @@ vectorCall info cls op key args =
           stored x = do { t <- fresh "vx"; emit (ty ++ " " ++ t ++ " = " ++ VecStore.toStore st x ++ ";"); return t }
           -- a read element in a variable of its class (widened when it is stored narrow)
           readTo g x = emit (classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";")
+          -- RANGE-3: in a fast loop -DFIC_CHECK tests the index of a write too (a read's is tested by FIC_VECTOR_GET)
+          checkedIndex t i = do { fast <- gets gFast; when fast (emit ("(void)FIC_VECTOR_GET(" ++ t ++ ", " ++ ty ++ ", " ++ i ++ ");")) }
           unique check t = case check of { CheckCount -> MtMode.rcIsOne mtOn t ++ " && "; KnownUnique -> "" }
           subject check t = case check of { CheckCount -> t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
       case (op, args) of
@@ -378,6 +386,7 @@ vectorCall info cls op key args =
               val <- stored (vs !! 1)
               t <- target (vs !! 2)
               emit "/* Vector.unsafeSet */"
+              checkedIndex t i'
               if rcMode
                 then
                   do  uq <- gets gUniq
@@ -401,6 +410,8 @@ vectorCall info cls op key args =
                   j' = vs !! 1
               t <- target (vs !! 2)
               emit "/* Vector.unsafeSwap */"
+              checkedIndex t i'
+              checkedIndex t j'
               if rcMode
                 then
                   do  uq <- gets gUniq
@@ -561,8 +572,8 @@ effectCall info name key args =
     ("elm/core:Concurrent.held", [_]) -> Just (do { _ <- atoms info args; return "fic_conc_held_task()" })
     ("elm/core:Platform.Cmd.batch", [_]) -> call "fic_bag_batch"
     ("elm/core:Platform.Sub.batch", [_]) -> call "fic_bag_batch"
-    ("elm/core:Platform.Cmd.map", [_, _]) -> Just (mapped True)
-    ("elm/core:Platform.Sub.map", [_, _]) -> Just (mapped False)
+    ("elm/core:Platform.Cmd.map", [_, _]) -> Just (mapped Cmd)
+    ("elm/core:Platform.Sub.map", [_, _]) -> Just (mapped Sub)
     -- E2 step 7: a port's leaf: an outgoing port's value encoded to JSON now (borrowed), an incoming port's tagger (stored)
     _ | Just (isOut, pname) <- portOf name, [v] <- args, Key [ByType t] <- key ->
           Just $
@@ -595,9 +606,9 @@ effectCall info name key args =
       do  ab <- atomsTo info [(r, CRef), (v, abiClass (mRep v))]
           let (a, b) = case ab of { [x, y] -> (x, y); _ -> ("", "") }
           return (fn ++ "(" ++ a ++ ", " ++ wordMk (mRep v) b ++ ", " ++ isRef v ++ ")")
-    mapped isCmd =
+    mapped dir =
       do  vs <- atoms info args
-          return ("fic_bag_map(" ++ List.intercalate ", " vs ++ ", " ++ show (pairIndex (iPairs info) isCmd key) ++ "u)")
+          return ("fic_bag_map(" ++ List.intercalate ", " vs ++ ", " ++ show (pairIndex (iPairs info) dir key) ++ "u)")
 
 
 -- FFI-b (docs/FFI-DESIGN.md FFI-D2, FFI-D3): the call of a pure extern with a Vector argument or a Vector, tuple or Maybe result;

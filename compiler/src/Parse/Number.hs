@@ -33,7 +33,7 @@ data Number
 
 number :: (Cursor -> x) -> (E.Number -> Cursor -> x) -> Parser x Number
 number toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if notLtAddr pos end then
       P.eerr cur toExpectation
 
@@ -54,10 +54,9 @@ number toExpectation toError =
           -- Ficcus (ITER-a): `1..n` in a `.fic` module: the number ends before the two dots (`p` is at the first one)
           dotsAfter p = ltAddr (P.plus p 1) end && P.byteAt (P.plus p 1) 0 == 0x2E {-.-}
           intBeforeDots n value otherwise_ =
-            do  active <- RangeSugar.isActive
-                if active
-                  then P.cok (Int value) (P.State (P.plus pos n) end indent (slide cur (fromIntegral n)))
-                  else otherwise_
+            if RangeSugar.isActive modes
+              then P.cok (Int value) (P.State (P.plus pos n) end indent (slide cur (fromIntegral n)) modes)
+              else otherwise_
 
           -- Ficus (track E5): the scanner stopped at an underscore: read the literal again with underscores allowed
           underscored =
@@ -65,12 +64,12 @@ number toExpectation toError =
               NU.OkInt n value ->
                 do  let !np = P.plus pos n
                     let !newCur = slide cur (fromIntegral n)
-                    P.cok (Int value) (P.State np end indent newCur)
+                    P.cok (Int value) (P.State np end indent newCur modes)
 
               NU.OkFloat n float ->
                 do  let !np = P.plus pos n
                     let !newCur = slide cur (fromIntegral n)
-                    P.cok (Float float) (P.State np end indent newCur)
+                    P.cok (Float float) (P.State np end indent newCur modes)
 
               NU.Err n bad ->
                 let
@@ -89,8 +88,7 @@ number toExpectation toError =
             && P.byteAt (P.plus pos 1) 0 == 0x62 {-b-}
           -- (fix/elm-strict) in the Elm mode the literal is read as Elm reads it: no binary literal, no underscores
           ficus orElm =
-            do  elm <- ElmStrict.isStrict
-                if elm then orElm else underscored
+            if ElmStrict.isStrict modes then orElm else underscored
 
           elmOutcome =
             case outcome of
@@ -102,7 +100,7 @@ number toExpectation toError =
               OkInt newPos n ->
                 do  let !newCur = slide cur (fromIntegral (P.minus newPos pos))
                     let !integer = Int n
-                    let !newState = P.State newPos end indent newCur
+                    let !newState = P.State newPos end indent newCur modes
                     P.cok integer newState
 
               OkFloat newPos
@@ -115,7 +113,7 @@ number toExpectation toError =
 
           floatAt newPos =
             do  let !newCur = slide cur (fromIntegral (P.minus newPos pos))
-                let !newState = P.State newPos end indent newCur
+                let !newState = P.State newPos end indent newCur modes
                 float <- EF.fromAddr pos newPos
                 P.cok (Float float) newState
         in

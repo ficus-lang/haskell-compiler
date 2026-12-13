@@ -2,6 +2,7 @@
 module Ficus.Mono.Quiet
   ( quietExpr
   , firstOrderKernel
+  , isDebug
   )
   where
 

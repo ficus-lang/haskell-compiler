@@ -298,10 +298,10 @@ resolve se region e =
     -- cloned at it
     recordMapPair cid =
       case mapKernelKind cid of
-        Just isCmd | Just (TFun a b) <- fmap strip (nodeType se (Recorder.exprKey region e) >>= peelFun 1 >>= \(ps, _) -> case ps of { p : _ -> Just p; [] -> Nothing }) ->
+        Just dir | Just (TFun a b) <- fmap strip (nodeType se (Recorder.exprKey region e) >>= peelFun 1 >>= \(ps, _) -> case ps of { p : _ -> Just p; [] -> Nothing }) ->
           do  ca <- classOfTy se a
               cb <- classOfTy se b
-              modify' (\st -> st { sMapPairs = Set.insert (isCmd, boxed ca, boxed cb) (sMapPairs st) })
+              modify' (\st -> st { sMapPairs = Set.insert (dir, boxed ca, boxed cb) (sMapPairs st) })
         _ -> return ()
 
     -- ITER-c: a redirect whose target has a scheme of its own (`ficMapVectorInPlace : (a -> a) -> ...` for `ficMapVector : (a -> b) -> ...`

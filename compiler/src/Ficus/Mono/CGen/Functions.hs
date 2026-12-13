@@ -18,13 +18,15 @@ import qualified Data.List as List
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, fresh)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, failWith)
 import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
+import qualified Ficus.Mono.CGen.RangeGuard as RangeGuard
 import qualified Ficus.Mono.MtMode as MtMode
-
+import Ficus.Mono.RangeGuardCheck (fastDef)
+import Ficus.Mono.Tail (jumpsOf, takeJump)
 
 
 genFunction :: Info -> MDef -> CG ()
@@ -33,7 +35,10 @@ genFunction info d =
       emit (cloneComment d)
       emit (signature info d ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
-      modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d), gLooped = False })
+      let guard = Map.lookup (mdClone d) (iGuards info)
+      -- RANGE-3: the condition comes first: the lengths are those of the arguments, and nothing has happened yet
+      forM_ guard (mapM_ (emit . ("  " ++)) . RangeGuard.entryTest d)
+      modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d) })
       mtOn <- gets gMt
       -- HOIST-1 (Ficus.Mono.Hoist): the vectors of a loop tested once at entry. The default: a shared vector is copied here and the
       -- body's updates need no test. FICUS_HOIST_DISPATCH=1 (ucDispatch): when they are unique the loop goes on in its unique clone;
@@ -54,27 +59,42 @@ genFunction info d =
             forM_ entryPs $ \p ->
               do  site <- gets gSite
                   emit ("  " ++ p ++ " = fic_vector_own(" ++ p ++ ", \"" ++ fst (cString site) ++ "\");")
-      -- the body is generated first to know whether a loop is needed
-      saved <- gets gOut
+      -- RANGE-3: the fast loop F, the loop without the bounds tests that the claim proves. It stands in the same function (one frame of
+      -- the C stack for both loops, RANGE-3 review S1) and never goes on to the loop after it: each of its paths returns or jumps to its head
+      forM_ guard $ \u ->
+        do  emit ("  if (" ++ RangeGuard.fastBranch ++ ") {  " ++ RangeGuard.fastComment d)
+            modify' (\g -> g { gFast = True })
+            indented (genBody info (fastDef (iClones info) d u))
+            modify' (\g -> g { gFast = False })
+            emit "  }"
+      genBody info d
+      modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing })
+      emit "}"
+      emit ""
+
+
+-- the statements of a body; a loop around them when there is a self tail call
+genBody :: Info -> MDef -> CG ()
+genBody info d =
+  do  saved <- gets gOut
       savedIndent <- gets gIndent
-      modify' (\g -> g { gOut = [], gIndent = savedIndent + 1 })
+      -- the body is generated first to know whether a loop is needed
+      modify' (\g -> g { gOut = [], gIndent = savedIndent + 1, gLooped = False, gJumps = jumpsOf d })
       let usedNames = maybe Set.empty usedLocals (mdBody d)
+      -- FIX-samename with RANGE-3: each copy of the body starts from the parameters' names, whatever the copy before it declared
+      openFunction (map fst (Map.findWithDefault [] (mdClone d) (iCaptured info) ++ mdParams d))
       forM_ (mdParams d) $ \(n, _) ->
         when (not (Set.member n usedNames)) (emit ("(void)" ++ localName n ++ ";"))
-      case mdBody d of
-        Just b -> genRet info b
-        Nothing -> return ()
+      forM_ (mdBody d) (genRet info)
       body <- gets gOut
       looped <- gets gLooped
-      modify' (\g -> g { gOut = saved, gIndent = savedIndent, gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing })
+      modify' (\g -> g { gOut = saved, gIndent = savedIndent })
       if looped
         then
           do  emit "  for (;;) {"
               modify' (\g -> g { gOut = map ("  " ++) body ++ gOut g })
               emit "  }"
         else modify' (\g -> g { gOut = body ++ gOut g })
-      emit "}"
-      emit ""
 
 
 genValue :: Info -> MDef -> CG ()
@@ -84,6 +104,7 @@ genValue info d =
       emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void) {")
       when allocSitesOn (emit "  FIC_ENTER();")
       modify' (\g -> g { gSelf = Nothing, gSelfParams = [], gLooped = False })
+      openFunction []
       indented (maybe (return ()) (genRet info) (mdBody d))
       emit "}"
       emit ""
@@ -102,8 +123,9 @@ genRet info e =
     MFreeTok t b -> do { freeToken t; genRet info b }
     MLetVal n v b ->
       do  v' <- genExpr info v
-          emit (classType (mRep v) ++ " " ++ localName n ++ " = " ++ v' ++ ";")
-          when (take 3 n == "_pv") (emit ("(void)" ++ localName n ++ ";"))
+          x <- declare n
+          emit (classType (mRep v) ++ " " ++ x ++ " = " ++ v' ++ ";")
+          when (take 3 n == "_pv") (emit ("(void)" ++ x ++ ";"))
           genRet info b
     MSeq a b ->
       do  a' <- genExpr info a
@@ -114,7 +136,11 @@ genRet info e =
           params <- gets gSelfParams
           if Just c == self && length args == length params
             then
-              do  let pcls = maybe [] (map snd . mdParams) (Map.lookup c (iClones info))
+              do  jumps <- gets gJumps
+                  case takeJump args jumps of
+                    Just left -> modify' (\g -> g { gJumps = left })
+                    Nothing -> failWith "internal: a jump to the head of the loop from a position that Ficus.Mono.Tail does not list: nothing is proved for it" >> return ()
+                  let pcls = maybe [] (map snd . mdParams) (Map.lookup c (iClones info))
                   let targets = pcls ++ map mRep (drop (length pcls) args)
               -- evaluate all arguments, in order, into temporaries before assigning any parameter (a value that is an expression
               -- must be computed now: a later argument may drop what it uses)

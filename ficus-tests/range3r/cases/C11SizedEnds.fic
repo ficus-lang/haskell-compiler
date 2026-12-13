@@ -1,0 +1,108 @@
+module Main exposing (main)
+
+-- Sized ranges at the ends of their types: the addition behind the last element wraps, a step of half the type, Word64 above 2^63.
+
+import Int8 exposing (Int8)
+import Iter
+import Vector exposing (Vector)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+b1 : Word8 -> Word8 -> Vector Int -> Int
+b1 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
+
+
+b128 : Word8 -> Word8 -> Vector Int -> Int
+b128 lo hi v =
+    lo .. Word8.fromInt 128 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
+
+
+b255 : Word8 -> Word8 -> Vector Int -> Int
+b255 lo hi v =
+    lo .. Word8.fromInt 255 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
+
+
+i1 : Int8 -> Int8 -> Vector Int -> Vector Int
+i1 lo hi v =
+    lo .. hi |> Iter.foldl (\i w -> Vector.set (Int8.toInt i + 128) (Int8.toInt i) w) v
+
+
+i127 : Int8 -> Int8 -> Vector Int -> Int
+i127 lo hi v =
+    lo .. Int8.fromInt 127 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Int8.toInt i + 128) v)) 0
+
+
+im128 : Int8 -> Int8 -> Vector Int -> Int
+im128 lo hi v =
+    lo .. Int8.fromInt -128 .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Int8.toInt i + 128) v)) 0
+
+
+w32 : Word32 -> Word32 -> Vector Int -> Int
+w32 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word32.toInt i - 4294967290) v)) 0
+
+
+w64 : Word64 -> Word64 -> Vector Int -> Int
+w64 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 31 + Maybe.withDefault 1000 (Vector.get (Word64.toInt i + 3) v)) 0
+
+
+sum : Vector Int -> Int
+sum =
+    Vector.foldl (\x s -> s * 31 + x) 0
+
+
+b : Int -> Word8
+b =
+    Word8.fromInt
+
+
+c : Int -> Int8
+c =
+    Int8.fromInt
+
+
+report : () -> List ()
+report _ =
+    [ show "b1" ([ b1 (b 0) (b 255) (vec 256), b1 (b 0) (b 255) (vec 255), b1 (b 250) (b 255) (vec 256), b1 (b 0) (b 254) (vec 255), b1 (b 0) (b 255) (vec 300) ])
+    , show "b128" ([ b128 (b 0) (b 255) (vec 256), b128 (b 127) (b 255) (vec 256), b128 (b 128) (b 255) (vec 256), b128 (b 127) (b 255) (vec 255) ])
+    , show "b255" ([ b255 (b 0) (b 255) (vec 256), b255 (b 0) (b 254) (vec 1), b255 (b 1) (b 255) (vec 2) ])
+    , show "i1" (List.map sum [ i1 (c -128) (c 127) (vec 256), i1 (c -128) (c 127) (vec 255), i1 (c 120) (c 127) (vec 256), i1 (c 127) (c 127) (vec 256) ])
+    , show "i127" ([ i127 (c -128) (c 127) (vec 256), i127 (c -127) (c 127) (vec 256), i127 (c 0) (c 127) (vec 256), i127 (c 0) (c 127) (vec 255) ])
+    , show "im128" ([ im128 (c 127) (c -128) (vec 256), im128 (c 0) (c -128) (vec 129), im128 (c -1) (c -128) (vec 256) ])
+    , show "w32" ([ w32 (Word32.fromInt 4294967290) (Word32.fromInt 4294967295) (vec 6), w32 (Word32.fromInt 4294967290) (Word32.fromInt 4294967295) (vec 5), w32 (Word32.fromInt 0) (Word32.fromInt 3) (vec 6) ])
+    , show "w64" ([ w64 (Word64.fromInt -3) (Word64.fromInt -1) (vec 6), w64 (Word64.fromInt 0) (Word64.fromInt 2) (vec 6), w64 (Word64.fromInt 0) (Word64.fromInt 3) (vec 6), w64 (Word64.fromInt 9223372036854775804) (Word64.fromInt -9223372036854775807) (vec 6) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

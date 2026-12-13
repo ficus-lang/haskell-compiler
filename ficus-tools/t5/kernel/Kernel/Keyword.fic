@@ -28,7 +28,7 @@ keyword word toError =
                 Cursor.plus r.pos_ size
         in
         if Cursor.leAddr after r.end_ && isAt word pos.bytes pos.at == 1 && P.isNotDirtyEnd after r.end_ then
-            P.cok () { pos_ = after, end_ = r.end_, indent_ = r.indent_, cursor_ = Cursor.slide r.cursor_ (Word64.fromInt size) }
+            P.cok () { pos_ = after, end_ = r.end_, indent_ = r.indent_, cursor_ = Cursor.slide r.cursor_ (Word64.fromInt size), modes_ = r.modes_ }
 
         else
             P.eerr r.cursor_ toError

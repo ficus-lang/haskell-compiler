@@ -1,0 +1,147 @@
+module Main exposing (main)
+
+-- Sized index types: the index is the Int that the type's toInt gives, the last element stays inside the type.
+-- EXPECT range-guard 18
+-- TAKEN 25
+-- FAULTS no
+
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int64 exposing (Int64)
+import Int8 exposing (Int8)
+import Iter
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+word8 : Word8 -> Word8 -> Vector Int -> Int
+word8 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
+
+
+word8By : Word8 -> Word8 -> Vector Int -> Int
+word8By lo hi v =
+    lo .. Word8.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i + 2) v)) 0
+
+
+int8 : Int8 -> Int8 -> Vector Int -> Int
+int8 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int8.toInt i) v)) 0
+
+
+int8By : Int8 -> Int8 -> Vector Int -> Int
+int8By lo hi v =
+    lo .. Int8.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int8.toInt i + 2) v)) 0
+
+
+word16 : Word16 -> Word16 -> Vector Int -> Int
+word16 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word16.toInt i) v)) 0
+
+
+word16By : Word16 -> Word16 -> Vector Int -> Int
+word16By lo hi v =
+    lo .. Word16.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word16.toInt i + 2) v)) 0
+
+
+int16 : Int16 -> Int16 -> Vector Int -> Int
+int16 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int16.toInt i) v)) 0
+
+
+int16By : Int16 -> Int16 -> Vector Int -> Int
+int16By lo hi v =
+    lo .. Int16.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int16.toInt i + 2) v)) 0
+
+
+word32 : Word32 -> Word32 -> Vector Int -> Int
+word32 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word32.toInt i) v)) 0
+
+
+word32By : Word32 -> Word32 -> Vector Int -> Int
+word32By lo hi v =
+    lo .. Word32.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word32.toInt i + 2) v)) 0
+
+
+int32 : Int32 -> Int32 -> Vector Int -> Int
+int32 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int32.toInt i) v)) 0
+
+
+int32By : Int32 -> Int32 -> Vector Int -> Int
+int32By lo hi v =
+    lo .. Int32.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int32.toInt i + 2) v)) 0
+
+
+word64 : Word64 -> Word64 -> Vector Int -> Int
+word64 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word64.toInt i) v)) 0
+
+
+word64By : Word64 -> Word64 -> Vector Int -> Int
+word64By lo hi v =
+    lo .. Word64.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word64.toInt i + 2) v)) 0
+
+
+int64 : Int64 -> Int64 -> Vector Int -> Int
+int64 lo hi v =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int64.toInt i) v)) 0
+
+
+int64By : Int64 -> Int64 -> Vector Int -> Int
+int64By lo hi v =
+    lo .. Int64.fromInt 3 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int64.toInt i + 2) v)) 0
+
+
+word8Down : Word8 -> Word8 -> Vector Int -> Int
+word8Down lo hi v =
+    lo .. Word8.fromInt 100 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Word8.toInt i) v)) 0
+
+
+int8Down : Int8 -> Int8 -> Vector Int -> Int
+int8Down lo hi v =
+    lo .. Int8.fromInt -60 .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 1000 (Vector.get (Int8.toInt i + 128) v)) 0
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "Word8" ([ word8 (Word8.fromInt 0) (Word8.fromInt 4) (vec 5), word8 (Word8.fromInt 1) (Word8.fromInt 5) (vec 5), word8 (Word8.fromInt 5) (Word8.fromInt 5) (vec 5), word8By (Word8.fromInt 0) (Word8.fromInt 2) (vec 5), word8By (Word8.fromInt 0) (Word8.fromInt 3) (vec 5), word8 (Word8.fromInt 252) Word8.maxValue (vec 5) ])
+        , show "Int8" ([ int8 (Int8.fromInt 0) (Int8.fromInt 4) (vec 5), int8 (Int8.fromInt 1) (Int8.fromInt 5) (vec 5), int8 (Int8.fromInt 5) (Int8.fromInt 5) (vec 5), int8 (Int8.fromInt -1) (Int8.fromInt 3) (vec 5), int8By (Int8.fromInt -2) (Int8.fromInt 1) (vec 5), int8By (Int8.fromInt -3) (Int8.fromInt 1) (vec 5), int8By (Int8.fromInt 0) (Int8.fromInt 2) (vec 5), int8By (Int8.fromInt 0) (Int8.fromInt 3) (vec 5), int8 (Int8.fromInt 124) Int8.maxValue (vec 5) ])
+        , show "Word16" ([ word16 (Word16.fromInt 0) (Word16.fromInt 4) (vec 5), word16 (Word16.fromInt 1) (Word16.fromInt 5) (vec 5), word16 (Word16.fromInt 5) (Word16.fromInt 5) (vec 5), word16By (Word16.fromInt 0) (Word16.fromInt 2) (vec 5), word16By (Word16.fromInt 0) (Word16.fromInt 3) (vec 5), word16 (Word16.fromInt 65532) Word16.maxValue (vec 5) ])
+        , show "Int16" ([ int16 (Int16.fromInt 0) (Int16.fromInt 4) (vec 5), int16 (Int16.fromInt 1) (Int16.fromInt 5) (vec 5), int16 (Int16.fromInt 5) (Int16.fromInt 5) (vec 5), int16 (Int16.fromInt -1) (Int16.fromInt 3) (vec 5), int16By (Int16.fromInt -2) (Int16.fromInt 1) (vec 5), int16By (Int16.fromInt -3) (Int16.fromInt 1) (vec 5), int16By (Int16.fromInt 0) (Int16.fromInt 2) (vec 5), int16By (Int16.fromInt 0) (Int16.fromInt 3) (vec 5), int16 (Int16.fromInt 32764) Int16.maxValue (vec 5) ])
+        , show "Word32" ([ word32 (Word32.fromInt 0) (Word32.fromInt 4) (vec 5), word32 (Word32.fromInt 1) (Word32.fromInt 5) (vec 5), word32 (Word32.fromInt 5) (Word32.fromInt 5) (vec 5), word32By (Word32.fromInt 0) (Word32.fromInt 2) (vec 5), word32By (Word32.fromInt 0) (Word32.fromInt 3) (vec 5), word32 (Word32.fromInt 4294967292) Word32.maxValue (vec 5) ])
+        , show "Int32" ([ int32 (Int32.fromInt 0) (Int32.fromInt 4) (vec 5), int32 (Int32.fromInt 1) (Int32.fromInt 5) (vec 5), int32 (Int32.fromInt 5) (Int32.fromInt 5) (vec 5), int32 (Int32.fromInt -1) (Int32.fromInt 3) (vec 5), int32By (Int32.fromInt -2) (Int32.fromInt 1) (vec 5), int32By (Int32.fromInt -3) (Int32.fromInt 1) (vec 5), int32By (Int32.fromInt 0) (Int32.fromInt 2) (vec 5), int32By (Int32.fromInt 0) (Int32.fromInt 3) (vec 5), int32 (Int32.fromInt 2147483644) Int32.maxValue (vec 5) ])
+        , show "Word64" ([ word64 (Word64.fromInt 0) (Word64.fromInt 4) (vec 5), word64 (Word64.fromInt 1) (Word64.fromInt 5) (vec 5), word64 (Word64.fromInt 5) (Word64.fromInt 5) (vec 5), word64By (Word64.fromInt 0) (Word64.fromInt 2) (vec 5), word64By (Word64.fromInt 0) (Word64.fromInt 3) (vec 5), word64 (Word64.fromInt -3) (Word64.fromInt -1) (vec 5), word64By (Word64.fromInt -2) (Word64.fromInt -1) (vec 5) ])
+        , show "Int64" ([ int64 (Int64.fromInt 0) (Int64.fromInt 4) (vec 5), int64 (Int64.fromInt 1) (Int64.fromInt 5) (vec 5), int64 (Int64.fromInt 5) (Int64.fromInt 5) (vec 5), int64 (Int64.fromInt -1) (Int64.fromInt 3) (vec 5), int64By (Int64.fromInt -2) (Int64.fromInt 1) (vec 5), int64By (Int64.fromInt -3) (Int64.fromInt 1) (vec 5), int64By (Int64.fromInt 0) (Int64.fromInt 2) (vec 5), int64By (Int64.fromInt 0) (Int64.fromInt 3) (vec 5), int64 (Int64.fromInt 9223372036854775804) Int64.maxValue (vec 5) ])
+        , show "last step" ([ word8Down (Word8.fromInt 5) (Word8.fromInt 255) (vec 256), word8Down (Word8.fromInt 55) (Word8.fromInt 255) (vec 256), word8Down (Word8.fromInt 56) (Word8.fromInt 255) (vec 256), word8Down (Word8.fromInt 55) (Word8.fromInt 255) (vec 255) ])
+        , show "down" ([ int8Down (Int8.fromInt 127) (Int8.fromInt -128) (vec 256), int8Down (Int8.fromInt -8) (Int8.fromInt -128) (vec 256), int8Down (Int8.fromInt 127) (Int8.fromInt -128) (vec 255) ])
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -504,6 +504,56 @@ The sequential build does less work and takes longer, because nothing runs side 
 The error cases give the same output, byte for byte, with the T5-A2 and the threaded build, so the corrupt `.elmi` crash
 above is older than this change.
 
+# T5-A7: the changes of "Slice T5-A7"
+
+Branch `feat/t5-a7` from `feat/t5-a5`. The slice's list is in the notes of `feat/t5-rules3`.
+
+## Changed
+
+- Parser modes: `_modes` in the state of `Parse.Primitives` (`Modes`, one word: the Elm mode, `.fic` syntax, `..` seen);
+  `ElmStrict.withMode` and `RangeSugar.withFicus` set it, no `IORef`, no `ThreadId`. The hand-written kernels
+  `Primitives.fic`, `AST/Prim/Module.fic` and `Kernel/Keyword.fic` carry the field.
+- Cells: a surrogate literal in a package is a `Status` of `Elm.Details`; the second run of `WebHtml` is a result of
+  `Make`; `--dom-recover` is an argument down to `JsDomPatch` (no `setEnv`; the variable is still the default);
+  `Flags.ficusChecks` takes `()`. No other pure top level value read a cell.
+- `Direction = Sub | Cmd` in place of `Bool` keys; `Int` keys in the three `sortOn` of a `Bool`.
+- Endless lists and values that need themselves: `Derive`, `Type.Dump`, `KnownAlt`, `Print`, `LeafSplit.analyse`,
+  `Spec.Base.Src` (`srcGroup`, `srcAllLocals`).
+- Guards: `RowShape` `inner`, `Hoist` `ben` and `ev`.
+- `Build.DocsGoal` is a record; `collectLambdas` returns `(a, b, cs)`.
+- `Terminal.*` has no GADT or existential type (`Terminal.command`); `Terminal.app` takes the arguments.
+
+`ficus-tools/t5a7/cli.py` compares the help texts and argument errors of two binaries.
+
+## Not done
+
+- `Reporting`: `catch` at `IOException` and `ExitCode` only would change what an internal error prints (a corrupt
+  `.elmi` ends in one).
+- `Ficus/ResolveTrace.hs`: the lines would have to travel through the results of compile and `Build` to `Make`, for a
+  trace that only tests read.
+- `Terminal/Helpers.hs` (`unsafePerformIO` in the parsers of package arguments): the whole argument reader would be in
+  `IO`; only `install`, `diff` and `bump` use them.
+
+## Against the build before (`feat/t5-a5` ba29d08f), 12 December
+
+- Typed corpus and type cases (`compare.py identity`), threaded and sequential: 871 projects, 17,519 output files: 0 differ.
+- `identity.py`, each variant against itself before: examples (5,762 files) and cold builds (806 files) 0 differ. The one
+  difference is the corrupt `.elmi` crash: the line number in `Build.addInside` (1432 to 1431) and GHC's backtrace under it
+  (`throw` at `Reporting.hs:447` where it showed `throwIO`; apparently because `Main` no longer uses `withArgs`).
+- `cli.py`, 79 command lines: only the commit in the version text differs.
+- Parse alone (9,884 `.elm` files, 133 MB, 15 passes, three alternating runs): lowest 4.91 to 4.96 s before, 5.05 to 5.20 s
+  after, about 3 % slower. The state of the parser has one field more.
+- Compile time, one round (highest load 6.51):
+
+| build | wall s | CPU s | 10^9 user instructions |
+|---|---|---|---|
+| threaded before | 1015.3 | 887.5 | 3095.0 |
+| threaded | 1009.8 | 882.4 | 3098.9 (+0.1 %) |
+| sequential before | 1202.7 | 804.1 | 3018.3 |
+| sequential | 1201.2 | 801.3 | 3019.3 (+0.0 %) |
+
+The gate step `t5` failed since T5-A5 (`ThreadSafe.*` is in `src/threaded`, which `ficus-tests/t5/kernels.py` did not
+search); fixed here.
 
 | | |
 |---|---|

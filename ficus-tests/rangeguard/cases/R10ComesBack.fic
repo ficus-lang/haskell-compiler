@@ -1,0 +1,90 @@
+module Main exposing (main)
+
+-- RANGE-3 review, S1 (Ficus.Mono.Reenter): a loop that a call in its body can come back to gets no fast loop, as that would make the C
+-- frame of each level of the recursion larger. Taken: helped 1, same 1, each 4 (its ranges 0 .. 1 to 0 .. 4 fit) and 4 of 6.
+-- EXPECT range-guard 2
+-- EXPECT range-guard-refused-comes-back 1
+-- TAKEN 10
+
+import Iter
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+-- a function argument may come back to this loop (it does in `nest`): refused
+with : (Int -> Int -> Int) -> Int -> Vector Int -> Int
+with f hi v =
+    0 .. hi |> Iter.foldl (\i s -> f i (s + Maybe.withDefault 50 (Vector.get i v))) 0
+
+
+nest : Int -> Vector Int -> Int
+nest d v =
+    if d <= 0 then
+        1
+
+    else
+        with (\i s -> if i == 1 then s + nest (d - 1) v else s) 2 v
+
+
+-- a recursive helper that cannot come back: guarded
+depth : Int -> Int
+depth n =
+    if n <= 1 then
+        1
+
+    else
+        1 + depth (n // 2)
+
+
+helped : Int -> Vector Int -> Int
+helped hi v =
+    0 .. hi |> Iter.foldl (\i s -> s + depth (Maybe.withDefault 50 (Vector.get i v))) 0
+
+
+-- `==` on tuples and strings calls no function of the program: guarded
+same : Int -> Vector Int -> Int
+same hi v =
+    0 .. hi |> Iter.foldl (\i s -> if ( Maybe.withDefault 50 (Vector.get i v), "a" ) == ( s, String.fromChar 'a' ) then s + 1 else s + i) 1
+
+
+-- a recursive function with a loop in it: the loop does not come back to itself: guarded
+each : Int -> Vector Int -> Int
+each d v =
+    if d <= 0 then
+        0
+
+    else
+        helped d v + 2 * each (d - 1) v
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "nest" [ nest 1 (vec 3), nest 4 (vec 3), nest 2 (vec 2) ]
+        , show "helped" [ helped 4 (vec 5), helped 5 (vec 5) ]
+        , show "same" [ same 4 (vec 5), same 7 (vec 5) ]
+        , show "each" [ each 4 (vec 5), each 6 (vec 5) ]
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

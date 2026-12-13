@@ -1,0 +1,117 @@
+module Main exposing (main)
+
+-- A test that goes leaves its branch without a C block: lets of the same names must not meet (helpers used twice, filters, tests in tests).
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    let
+        k =
+            i + 0
+
+        r =
+            Vector.get k v
+    in
+    case r of
+        Just x ->
+            let
+                y =
+                    x * 2
+            in
+            y + 1
+
+        Nothing ->
+            -7
+
+
+sumTwice : Int -> Int -> Vector Int -> Int
+sumTwice lo hi v =
+    lo .. hi
+        |> Iter.filter (\i -> modBy 2 i == 0)
+        |> Iter.filter (\i -> modBy 3 i /= 1)
+        |> Iter.foldl (\i s -> s * 3 + at i v - at (i + 1) v * at i v) 0
+
+
+nested : Int -> Int -> Vector Int -> Vector Int
+nested lo hi v =
+    lo .. hi
+        |> Iter.foldl
+            (\i w ->
+                case Vector.get i w of
+                    Just x ->
+                        case Vector.get (i + 1) w of
+                            Just y ->
+                                let
+                                    x1 =
+                                        x + y
+                                in
+                                Vector.set i x1 (Vector.set (i + 1) (x1 - 1) w)
+
+                            Nothing ->
+                                Vector.set i (x + 5) w
+
+                    Nothing ->
+                        w
+            )
+            v
+
+
+twice : Int -> Int -> Vector Int -> Vector Int
+twice lo hi v =
+    lo .. hi
+        |> Iter.foldl
+            (\i w ->
+                let
+                    f =
+                        \u ->
+                            case Vector.get i u of
+                                Just x ->
+                                    Vector.set i (x * 3) u
+
+                                Nothing ->
+                                    u
+                in
+                f (f w)
+            )
+            v
+
+
+report : () -> List ()
+report _ =
+    [ show "sumTwice" ([ sumTwice 0 7 (vec 9), sumTwice 0 8 (vec 9), sumTwice -2 8 (vec 9) ])
+    , show "nested" (List.map Vector.toList [ nested 0 3 (vec 5), nested 0 4 (vec 5), nested 1 9 (vec 5), nested 0 -1 (vec 0) ])
+    , show "twice" (List.map Vector.toList [ twice 0 4 (vec 5), twice -1 4 (vec 5), twice 0 5 (vec 5) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

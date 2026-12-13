@@ -252,7 +252,16 @@ choiceOf info e0
 
 -- | the tree with every leaf replaced, from the left, by the next of the given expressions, at the class `rep`
 refill :: Class -> [MExpr] -> MExpr -> MExpr
-refill rep xs0 e0 = fst (go e0 xs0)
+refill rep xs0 = refillBy rep next xs0
+  where
+    next e xs = case xs of
+      x : rest -> (x, rest)
+      [] -> (e, [])
+
+
+-- | `refill` with the replacement of each leaf taken from a state
+refillBy :: Class -> (MExpr -> s -> (MExpr, s)) -> s -> MExpr -> MExpr
+refillBy rep next s0 e0 = fst (go e0 s0)
   where
     go e xs = case mNode e of
       MIf bs el ->
@@ -262,15 +271,13 @@ refill rep xs0 e0 = fst (go e0 xs0)
       MCase s bs ->
         let (bs', xs1) = goList (\(p, b) ys -> let (b', ys') = go b ys in ((p, b'), ys')) bs xs
         in (MExpr rep (MCase s bs'), xs1)
-      _ -> case xs of
-             x : rest -> (x, rest)
-             [] -> (e, [])
+      _ -> next e xs
     goList _ [] xs = ([], xs)
     goList f (a : as) xs = let (a', xs1) = f a xs; (as', xs2) = goList f as xs1 in (a' : as', xs2)
 
 
 selectorOf :: MExpr -> MExpr
-selectorOf = \e -> refill CI64 [ MExpr CI64 (MLit (LInt i)) | i <- [0 ..] ] e
+selectorOf = \e -> refillBy CI64 (\_ i -> (MExpr CI64 (MLit (LInt i)), i + 1)) 0 e
 
 
 -- SITES

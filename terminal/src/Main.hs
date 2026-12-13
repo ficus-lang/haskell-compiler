@@ -46,10 +46,10 @@ main =
           do  let (ours, progArgs) = case argStrings of
                                        "run" : rest -> let (before, after) = Run.splitArgs rest in ("run" : before, after)
                                        _ -> (argStrings, [])
-              Env.withArgs ours (commands progArgs)
+              commands progArgs ours
 
 
-commands :: [String] -> IO ()
+commands :: [String] -> [String] -> IO ()
 commands progArgs =
   Terminal.app intro outro
     [ repl
@@ -116,7 +116,7 @@ init =
       flags InitFiles.Flags
         |-- onOff "package" "Ficus: start a package (elm.json of type package, depending on elm/core) instead of an application."
   in
-  Terminal.Command "init" (Common summary) details example noArgs initFlags Init.run
+  Terminal.command "init" (Common summary) details example noArgs initFlags Init.run
 
 
 
@@ -130,7 +130,7 @@ versionCmd =
     details = "The `version` command prints the Ficus version, the commit and the date of this build:"
     example = reflow "`ficus --version` prints 0.19.3 on purpose, so tools that parse Elm's version keep working."
   in
-  Terminal.Command "version" (Common summary) details example noArgs noFlags (\() () -> putStrLn Dist.ficusVersionText)
+  Terminal.command "version" (Common summary) details example noArgs noFlags (\() () -> putStrLn Dist.ficusVersionText)
 
 
 
@@ -158,7 +158,7 @@ repl =
         |-- flag "interpreter" interpreter "Path to a alternate JS interpreter, like node or nodejs."
         |-- onOff "no-colors" "Turn off the colors in the REPL. This can help if you are having trouble reading the values. Some terminals use a custom color scheme that diverges significantly from the standard ANSI colors, so another path may be to pick a more standard color scheme."
   in
-  Terminal.Command "repl" (Common summary) details example noArgs replFlags Repl.run
+  Terminal.command "repl" (Common summary) details example noArgs replFlags Repl.run
 
 
 interpreter :: Parser String
@@ -197,7 +197,7 @@ reactor =
       flags Develop.Flags
         |-- flag "port" port_ "The port of the server (default: 8000)"
   in
-  Terminal.Command "reactor" (Common summary) details example noArgs reactorFlags Develop.run
+  Terminal.command "reactor" (Common summary) details example noArgs reactorFlags Develop.run
 
 
 port_ :: Parser Int
@@ -248,7 +248,7 @@ make =
         |-- flag "id" GuiApp.idParser "Ficus: with --output=x.gui, the app id, which names the app's stored data. The default comes from the output name."
         |-- flag "dom-recover" Make.domRecoverParser "Ficus: --dom-recover=on makes a browser program's virtual DOM survive DOM changes made outside it (browser extensions such as translators and password managers): the children on a patch's way are checked, and rendered again when they differ. On by default for WebAssembly, off for JavaScript (where it costs about 30% of a DOM-heavy frame; WebAssembly about 9%)."
   in
-  Terminal.Command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
+  Terminal.command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 
 
 
@@ -280,7 +280,7 @@ run progArgs =
         |-- onOff "debug" "Build with -O0 -g instead of -O2."
         |-- flag "cc" Native.ccParser "The C compiler. The default is $CC, else cc."
   in
-  Terminal.Command "run" (Common summary) details example (require1 id elmFile) runFlags (Run.run progArgs)
+  Terminal.command "run" (Common summary) details example (require1 id elmFile) runFlags (Run.run progArgs)
 
 
 
@@ -314,7 +314,7 @@ test =
         |-- flag "target" Wasm.targetParser "--target=wasm builds a .wasm and runs it with wasmtime (or $WASMTIME). The default is native C."
         |-- flag "cc" Native.ccParser "The C compiler. The default is $CC, else cc."
   in
-  Terminal.Command "test" (Common summary) details example (zeroOrMore testFile) testFlags FicusTest.run
+  Terminal.command "test" (Common summary) details example (zeroOrMore testFile) testFlags FicusTest.run
 
 
 testFile :: Parser FilePath
@@ -340,7 +340,7 @@ gui =
       "Ficus: desktop apps. `ficus gui run PAGE.html` opens a window on a page;\
       \ `ficus gui pack PAGE.html -o OUT` packs it into one executable."
   in
-  Terminal.Command "gui" (Common summary) "" P.empty noArgs noFlags (\() () -> GuiCmd.run (GuiCmd.parse []))
+  Terminal.command "gui" (Common summary) "" P.empty noArgs noFlags (\() () -> GuiCmd.run (GuiCmd.parse []))
 
 
 
@@ -376,7 +376,7 @@ install =
         , require1 Install.Install package
         ]
   in
-  Terminal.Command "install" Uncommon details example installArgs noFlags Install.run
+  Terminal.command "install" Uncommon details example installArgs noFlags Install.run
 
 
 
@@ -413,7 +413,7 @@ publish =
             "Check out <https://package.elm-lang.org/help/design-guidelines> for guidance on how to create great packages!"
         ]
   in
-  Terminal.Command "publish" Uncommon details example noArgs noFlags Publish.run
+  Terminal.command "publish" Uncommon details example noArgs noFlags Publish.run
 
 
 
@@ -433,7 +433,7 @@ bump =
         \ it is a MAJOR change, and bump your version number to 2.0.0. I do this with\
         \ all packages, so there cannot be MAJOR changes hiding in PATCH releases in Ficus!"
   in
-  Terminal.Command "bump" Uncommon details example noArgs noFlags Bump.run
+  Terminal.command "bump" Uncommon details example noArgs noFlags Bump.run
 
 
 
@@ -465,7 +465,7 @@ diff =
         , require3 Diff.GlobalInquiry package version version
         ]
   in
-  Terminal.Command "diff" Uncommon details example diffArgs noFlags Diff.run
+  Terminal.command "diff" Uncommon details example diffArgs noFlags Diff.run
 
 
 

@@ -47,12 +47,12 @@ type Graph = Map.Map Opt.Global Opt.Node
 type Mains = Map.Map ModuleName.Canonical Opt.Main
 
 
-generate :: Mode.Mode -> Opt.GlobalGraph -> Mains -> B.Builder
-generate givenMode (Opt.GlobalGraph givenGraph _) mains =
+generate :: Maybe Bool -> Mode.Mode -> Opt.GlobalGraph -> Mains -> B.Builder
+generate domRecover givenMode (Opt.GlobalGraph givenGraph _) mains =     -- domRecover: --dom-recover (Ficus.JsDomPatch)
   let
     -- Ficus COMPAT-2 (#2149): `target="_self"` links of a Browser.application go to onUrlRequest
     -- Ficus COMPAT-3: elm/virtual-dom's kernel survives setters the DOM refuses (#2032 #2060 #2144 #2245)
-    graph = JsDomPatch.patchDom (JsLinkPatch.selfLinks givenGraph (Map.keys mains)) (Map.keys mains)
+    graph = JsDomPatch.patchDom domRecover (JsLinkPatch.selfLinks givenGraph (Map.keys mains)) (Map.keys mains)
     mode = if usesLazy graph then Mode.withTailLocals givenMode else givenMode
     state = Map.foldrWithKey (addMain mode graph) emptyState mains
     -- Ficus COMPAT-2 (#2357): several programs in one file: each has the ports its own main reaches

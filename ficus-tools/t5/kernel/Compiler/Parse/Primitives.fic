@@ -7,6 +7,10 @@ module Compiler.Parse.Primitives exposing
     , cerr
     , eerr
     , State
+    , Modes(..)
+    , hasMode
+    , setModes
+    , isMode
     , Indent(..)
     , indentWord
     , Anchor
@@ -97,7 +101,35 @@ type alias State =
     , end_ : Pos
     , indent_ : Indent
     , cursor_ : Cursor
+    , modes_ : Modes
     }
+
+
+{-| The modes of one parse (Parse.ElmStrict, Parse.RangeSugar) as bits, 0 at its start.
+-}
+type Modes
+    = Modes Word64.Word64
+
+
+hasMode : Word64.Word64 -> Modes -> Bool
+hasMode bit (Modes modes) =
+    Word64.and modes bit /= 0
+
+
+setModes : Word64.Word64 -> Parser x ()
+setModes bits =
+    Parser <| \_ r ->
+        eok () { pos_ = r.pos_, end_ = r.end_, indent_ = r.indent_, cursor_ = r.cursor_, modes_ = addBits bits r.modes_ }
+
+
+addBits : Word64.Word64 -> Modes -> Modes
+addBits bits (Modes modes) =
+    Modes (Word64.or modes bits)
+
+
+isMode : Word64.Word64 -> Parser x Bool
+isMode bit =
+    Parser <| \_ state -> eok (hasMode bit state.modes_) state
 
 
 type Indent
@@ -325,7 +357,7 @@ fromByteString (Parser parser) toBadEnd bytes =
             Cursor.start bytes
     in
     T5.IO.chain
-        (parser () { pos_ = pos, end_ = Cursor.end pos, indent_ = Indent 0, cursor_ = Cursor 0 })
+        (parser () { pos_ = pos, end_ = Cursor.end pos, indent_ = Indent 0, cursor_ = Cursor 0, modes_ = Modes 0 })
         (finish toBadEnd)
 
 
@@ -374,7 +406,7 @@ fromSnippet : Parser x a -> (Cursor -> x) -> Snippet -> T5.IO.IO (Result x a)
 fromSnippet (Parser parser) toBadEnd r =
     let
         state =
-            { pos_ = r.s_pos_, end_ = r.s_end_, indent_ = Indent 0, cursor_ = r.s_cur_ }
+            { pos_ = r.s_pos_, end_ = r.s_end_, indent_ = Indent 0, cursor_ = r.s_cur_, modes_ = Modes 0 }
     in
     T5.IO.chain (parser r.s_fpc_ state) (finish toBadEnd)
 
@@ -435,7 +467,7 @@ withIndent : Parser x a -> Parser x a
 withIndent (Parser parser) =
     Parser <| \fpc r ->
         T5.IO.chain
-            (parser fpc { pos_ = r.pos_, end_ = r.end_, indent_ = toIndent r.cursor_, cursor_ = r.cursor_ }) <| \result ->
+            (parser fpc { pos_ = r.pos_, end_ = r.end_, indent_ = toIndent r.cursor_, cursor_ = r.cursor_, modes_ = r.modes_ }) <| \result ->
         restoreIndent r.indent_ result
 
 
@@ -449,6 +481,7 @@ withBacksetIndent backset (Parser parser) =
                  , end_ = r.end_
                  , indent_ = backsetIndent (toIndent r.cursor_) backset
                  , cursor_ = r.cursor_
+                 , modes_ = r.modes_
                  }
             ) <| \result ->
         restoreIndent r.indent_ result
@@ -458,10 +491,10 @@ restoreIndent : Indent -> PStep x a -> T5.IO.IO (PStep x a)
 restoreIndent indent result =
     case result of
         Cok a r ->
-            cok a { pos_ = r.pos_, end_ = r.end_, indent_ = indent, cursor_ = r.cursor_ }
+            cok a { pos_ = r.pos_, end_ = r.end_, indent_ = indent, cursor_ = r.cursor_, modes_ = r.modes_ }
 
         Eok a r ->
-            eok a { pos_ = r.pos_, end_ = r.end_, indent_ = indent, cursor_ = r.cursor_ }
+            eok a { pos_ = r.pos_, end_ = r.end_, indent_ = indent, cursor_ = r.cursor_, modes_ = r.modes_ }
 
         _ ->
             T5.IO.ok result
@@ -549,7 +582,7 @@ word1 word toError =
         if ltAddr r.pos_ r.end_ && eqIndex r.pos_ 0 word then
             let
                 newState =
-                    { pos_ = plus r.pos_ 1, end_ = r.end_, indent_ = r.indent_, cursor_ = slide r.cursor_ 1 }
+                    { pos_ = plus r.pos_ 1, end_ = r.end_, indent_ = r.indent_, cursor_ = slide r.cursor_ 1, modes_ = r.modes_ }
             in
             cok () newState
 
@@ -563,7 +596,7 @@ word2 w1 w2 toError =
         if ltAddrOff r.pos_ 1 r.end_ && eqIndex r.pos_ 0 w1 && eqIndex r.pos_ 1 w2 then
             let
                 newState =
-                    { pos_ = plus r.pos_ 2, end_ = r.end_, indent_ = r.indent_, cursor_ = slide r.cursor_ 2 }
+                    { pos_ = plus r.pos_ 2, end_ = r.end_, indent_ = r.indent_, cursor_ = slide r.cursor_ 2, modes_ = r.modes_ }
             in
             cok () newState
 

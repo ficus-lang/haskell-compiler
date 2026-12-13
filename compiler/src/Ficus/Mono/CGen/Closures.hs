@@ -21,8 +21,8 @@ import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, fresh, isFunction)
-import Ficus.Mono.CGen.CText (functionName, localName, cloneComment, abiClass, wordSel, wordMk)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, local, failWith, fresh, isFunction)
+import Ficus.Mono.CGen.CText (functionName, cloneComment, abiClass, wordSel, wordMk)
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
 import Ficus.Mono.CGen.ClosureChain (chainLayouts, emitChain)
 
@@ -177,5 +177,5 @@ closureValue info d =
           sitePost ms o
           emit (o ++ "->code = &" ++ codeName d ++ ";")
           forM_ (zip [0 :: Int ..] layout) $ \(i, (n, _, _)) ->
-            mapM_ emit (fieldStores fcs i o (localName n))
+            local n >>= \x -> mapM_ emit (fieldStores fcs i o x)
           return ("(&" ++ o ++ "->h)")
