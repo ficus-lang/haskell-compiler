@@ -74,7 +74,7 @@ for k in range(MAXA + 1):
     w("  { " + ", ".join(row) + " },")
 w("};")
 w("""
-static fic_ref fic_mkpap(fic_ref f, unsigned k, unsigned j, uint32_t mask, const fic_word *a) {
+static FIC_NOINLINE fic_ref fic_mkpap(fic_ref f, unsigned k, unsigned j, uint32_t mask, const fic_word *a) {
   fic_pap *p = (fic_pap *)fic_alloc(sizeof(fic_pap) + (size_t)j * sizeof(fic_word), FIC_TAG_PAP, 1);
   unsigned i;
   p->code = &fic_pap_code[k][j];

@@ -25,8 +25,17 @@
 
 /* RT-inline: the hot allocation and release paths are inlined at every site. GCC stops inlining a `static inline` function once the
    translation unit has grown (--param inline-unit-growth), and a large generated program then calls fic_alloc and fic_free_obj (LIFT-const:
-   +6 %). always_inline for GCC and clang; empty for TinyC and other compilers (plain `static inline`). */
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(__TINYC__)
+   +6 %). always_inline for GCC and clang; empty for TinyC and other compilers (plain `static inline`), and empty in the sanitizer
+   builds (FIC_NO_POOL: fic_alloc is malloc there; with -g every instrumented copy made GCC give up the variable tracking of a large
+   function: "variable tracking size limit exceeded", a note that the example gates count as a failure). */
+#if defined(__SANITIZE_ADDRESS__)
+#  define FIC_RT_SAN 1
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+#    define FIC_RT_SAN 1
+#  endif
+#endif
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(__TINYC__) && !defined(FIC_NO_POOL) && !defined(FIC_RT_SAN)
 #  define FIC_ALWAYS_INLINE __attribute__((always_inline))
 #  define FIC_NOINLINE __attribute__((noinline))
 #else
