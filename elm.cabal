@@ -311,6 +311,7 @@ executable ficus
         Ficus.Reach
         Ficus.ScriptEscape
         Ficus.JsVector
+        Ficus.TextScan
         Ficus.JsVecElab
         Ficus.Mono.Layout
         Ficus.Mono.Free

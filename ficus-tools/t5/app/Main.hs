@@ -120,7 +120,7 @@ libModules dir = Set.fromList <$> go dir
 -- (T5-A4: Type.Store.Persistent): the preview does not count them.
 isKernel :: String -> Bool
 isKernel m = m `elem`
-  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode", "Ficus.ResolveTrace", "ThreadSafe.Context"
+  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode", "Ficus.ResolveTrace", "Ficus.TextScan", "ThreadSafe.Context"
   , "File", "Type.Store.Mutable", "Array", "Data.Map.Utils"
   -- T5-E1: no HTTP yet (refused), the system's zlib, chmod by Kernel.IO
   , "Http", "Gzip", "Chmod"

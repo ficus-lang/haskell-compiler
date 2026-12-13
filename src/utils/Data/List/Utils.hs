@@ -34,6 +34,7 @@ module Data.List.Utils
 
 import Prelude hiding (foldl)
 import qualified Data.List as List
+import qualified Ficus.TextScan as TextScan
 
 
 
@@ -244,13 +245,11 @@ split sep list =
 -- BREAK ON
 
 
--- | the text before and after the first occurrence of `pat`; Nothing when there is none
+-- | the text before and after the first occurrence of `pat`; Nothing when there is none (T5-E1: in Ficus.TextScan, which the
+-- port runs on its String kernels)
 breakOn :: String -> String -> Maybe (String, String)
-breakOn pat = go ""
-  where
-    go acc r
-      | pat `List.isPrefixOf` r = Just (reverse acc, drop (length pat) r)
-      | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }
+breakOn =
+  TextScan.breakOnce
 
 
 
