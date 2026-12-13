@@ -110,6 +110,10 @@ def main():
             rc, _, _, _, out = run([comps["ref"], "test", "--seed", "42", "--fuzz", "25"], proj, env_for(fresh_home(os.path.join(work, "home-gen"))), os.path.join(work, "test1-gen.log"))
             shutil.rmtree(gen, ignore_errors=True)
             shutil.copytree(os.path.join(proj, "elm-stuff", "ficus-test"), gen, ignore=shutil.ignore_patterns("elm-stuff", "runner"))
+            # its own src by absolute path: in each copy, its own (the project's src and tests stay absolute)
+            j = json.load(open(os.path.join(gen, "elm.json")))
+            j["source-directories"] = ["src" if d.endswith(os.path.join("elm-stuff", "ficus-test", "src")) else d for d in j["source-directories"]]
+            json.dump(j, open(os.path.join(gen, "elm.json"), "w"), indent=4)
         runner_main = os.path.relpath(glob.glob(os.path.join(gen, "src", "*.fic"))[0], gen)
 
     if "test1" in only:
