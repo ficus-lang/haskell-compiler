@@ -2,12 +2,10 @@ kind	rule	construct	count
 Unmapped	-	library HTTP	42
 Unmapped	-	library snap (reactor)	41
 Unmapped	-	library bytestring	32
-Unmapped	R18	GADT constructor	19
 Unmapped	R12	pattern (Data.Map, Set or List)	15
 Unmapped	-	library zip	13
 Unmapped	-	library template-haskell	9
 Unmapped	-	library binary	8
-Unmapped	R17	Bool in the key of a Map or Set	8
 Unmapped	-	library Control.Monad.IO.Class	7
 Unmapped	R10	do block in functor or monad InputT	6
 Unmapped	R10	do block in functor or monad Snap	6
@@ -18,7 +16,6 @@ Unmapped	-	library Data.HashMap.Internal	4
 Unmapped	-	library GHC.Internal.Base	4
 Unmapped	R13	splice of Literals.file	4
 Unmapped	R18	partially applied type	4
-Unmapped	R20	infinite range	4
 Unmapped	R23	CreatePipe	4
 Unmapped	R23	fromException at SomeException Maybe	4
 Unmapped	R23	withFile	4
@@ -26,7 +23,7 @@ Unmapped	-	Template Haskell quote	3
 Unmapped	-	library GHC.Internal.Data.String	3
 Unmapped	-	library IORef, MVar, ST, unsafePerformIO	3
 Unmapped	FFI	foreign declaration	3
-Unmapped	R17	comparison of Bool	3
+Unmapped	R14	fromEnum at Bool	3
 Unmapped	R18	constraint Context	3
 Unmapped	R23	handle at _ IO IO	3
 Unmapped	R23	throw	3
@@ -38,6 +35,7 @@ Unmapped	-	library GHC.Internal.Foreign.C.Error	2
 Unmapped	-	library GHC.Internal.Foreign.C.String.Encoding	2
 Unmapped	-	library Ptr, ForeignPtr, Addr#	2
 Unmapped	R12	Bin (Data.Map, Set or List)	2
+Unmapped	R17	Bool in the key of a Map or Set	2
 Unmapped	R23	getFileSystemEncoding	2
 Unmapped	R23	hDuplicateTo	2
 Unmapped	R23	handleInterrupt	2
@@ -61,9 +59,7 @@ Unmapped	R18	class Context	1
 Unmapped	R18	constraint MonadSnap	1
 Unmapped	R18	do block in the monad variable m	1
 Unmapped	R18	monad variable m	1
-Unmapped	R20	calls itself on every path	1
-Unmapped	R20	recursive value locals'	1
-Unmapped	R20	recursive value rs	1
+Unmapped	R20	infinite range	1
 Unmapped	R22	do block in StateT over IO	1
 Unmapped	R22	evalStateT in StateT over IO	1
 Unmapped	R22	get in StateT over IO	1
@@ -84,16 +80,14 @@ Unmapped	R23	runInputT	1
 Unmapped	R23	toException	1
 Unmapped	R23	type CMode	1
 Unmapped	R23	type Settings	1
-Unmapped	R23	withArgs	1
 Unmapped	R23	withInterrupt	1
 Unmapped	R25	instance Eq1	1
 Unmapped	R25	instance Exception	1
 Unmapped	R3	record construction of a library type	1
 Unmapped	R5	refutable pattern in a lambda	1
-Unmapped	R7	refutable pattern binding	1
 Unmapped	R9	do block of an unknown monad	1
-Note	R26	expression signature dropped	166
-Note	R16	deriving Show dropped	41
+Note	R26	expression signature dropped	178
+Note	R16	deriving Show dropped	42
 Note	R15	recursion over String.uncons, which copies the rest (quadratic): go	6
 Note	R15	recursion over String.uncons, which copies the rest (quadratic): escape	2
 Note	R25	*> of the instance dropped: its uses are written with chain or andMap	2
@@ -118,11 +112,13 @@ Note	R7	delayed: apply is needed in some branches only	1
 Note	R7	delayed: argPatterns is needed in some branches only	1
 Note	R7	delayed: body is needed in some branches only	1
 Note	R7	delayed: call is needed in some branches only	1
+Note	R7	delayed: fin is needed in some branches only	1
 Note	R7	delayed: instance_ is needed in some branches only	1
 Note	R7	delayed: lhs is needed in some branches only	1
 Note	R7	delayed: lit is needed in some branches only	1
 Note	R7	delayed: marked is needed in some branches only	1
 Note	R7	delayed: name is needed in some branches only	1
+Note	R7	delayed: newState is needed in some branches only	1
 Note	R7	delayed: plain is needed in some branches only	1
 Note	R7	delayed: plainCall is needed in some branches only	1
 Note	R7	delayed: region is needed in some branches only	1

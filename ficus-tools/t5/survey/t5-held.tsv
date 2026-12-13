@@ -200,14 +200,17 @@ c	element	recursion	part	Data.Bag	81	toListHelp	::	list	Compiler.Data.Bag.toList
 other	field	recursion	part	Data.OneOrMore	39	map	More		Compiler.Data.OneOrMore.map	map func left
 other	field	recursion	part	Data.OneOrMore	39	map	More		Compiler.Data.OneOrMore.map	map func right
 c	element	recursion	part	Data.OneOrMore	68	destructRight	::	xs	Compiler.Data.OneOrMore.destructRight	xs
-c	element	recursion	part	Elm.Compiler.Type	105	collectLambdas	::		Compiler.Elm.Compiler.Type.collectLambdas	collectLambdas body
-other	field	recursion	part	Elm.Compiler.Type	133	fromRawType	Lambda		Compiler.Elm.Compiler.Type.fromRawType	fromRawType t1
-other	field	recursion	part	Elm.Compiler.Type	133	fromRawType	Lambda		Compiler.Elm.Compiler.Type.fromRawType	fromRawType t2
-other	field	recursion	part	Elm.Compiler.Type	133	fromRawType	Tuple		Compiler.Elm.Compiler.Type.fromRawType	fromRawType a
-other	field	recursion	part	Elm.Compiler.Type	133	fromRawType	Tuple		Compiler.Elm.Compiler.Type.fromRawType	fromRawType b
-other	field	recursion		Elm.Compiler.Type	133	fromRawType	Tuple		Compiler.Elm.Compiler.Type.fromRawType	List.map fromRawType cs
-other	field	recursion		Elm.Compiler.Type	133	fromRawType	Type		Compiler.Elm.Compiler.Type.fromRawType	List.map fromRawType args
-other	tuple	recursion		Elm.Compiler.Type	133	fromRawType			Compiler.Elm.Compiler.Type.fromRawType	fromRawType tipe
+c	tuple	recursion	part	Elm.Compiler.Type	109	collectLambdas		b	Compiler.Elm.Compiler.Type.collectLambdas	b
+c	tuple	recursion	part	Elm.Compiler.Type	109	collectLambdas		c	Compiler.Elm.Compiler.Type.collectLambdas	c :: cs
+c	element	recursion	part	Elm.Compiler.Type	109	collectLambdas	::	c	Compiler.Elm.Compiler.Type.collectLambdas	c
+c	element	recursion	part	Elm.Compiler.Type	109	collectLambdas	::	cs	Compiler.Elm.Compiler.Type.collectLambdas	cs
+other	field	recursion	part	Elm.Compiler.Type	138	fromRawType	Lambda		Compiler.Elm.Compiler.Type.fromRawType	fromRawType t1
+other	field	recursion	part	Elm.Compiler.Type	138	fromRawType	Lambda		Compiler.Elm.Compiler.Type.fromRawType	fromRawType t2
+other	field	recursion	part	Elm.Compiler.Type	138	fromRawType	Tuple		Compiler.Elm.Compiler.Type.fromRawType	fromRawType a
+other	field	recursion	part	Elm.Compiler.Type	138	fromRawType	Tuple		Compiler.Elm.Compiler.Type.fromRawType	fromRawType b
+other	field	recursion		Elm.Compiler.Type	138	fromRawType	Tuple		Compiler.Elm.Compiler.Type.fromRawType	List.map fromRawType cs
+other	field	recursion		Elm.Compiler.Type	138	fromRawType	Type		Compiler.Elm.Compiler.Type.fromRawType	List.map fromRawType args
+other	tuple	recursion		Elm.Compiler.Type	138	fromRawType			Compiler.Elm.Compiler.Type.fromRawType	fromRawType tipe
 c	field	may crash inside		Elm.Constraint	169	untilNextMajor	Range	version	Compiler.Elm.Version.compiler	version
 c	field	may crash inside		Elm.Constraint	169	untilNextMajor	Range	version	Compiler.Elm.Version.compiler	V.bumpMajor version
 other	field	may crash inside		Elm.Constraint	174	untilNextMinor	Range	version	Compiler.Elm.Version.compiler	version
@@ -396,10 +399,10 @@ c	library	may crash inside	part	Ficus.Mono.Borrow	385	updateParamsFrom	List.map	
 c	element	recursion	part	Ficus.Mono.Borrow	421	projOwned	::		local go	go env s
 c	library	recursion		Ficus.Mono.Borrow	421	projOwned	T5.Set.unions	below	local go	here :: below
 c	element	recursion		Ficus.Mono.Borrow	421	projOwned	::	below	local go	below
-c	record	may crash inside		Ficus.Mono.CGen.Base	98	emit	gOut	l	Compiler.Ficus.Mono.Layout.fieldRead	(T5.String.replicate (2 * g.gIndent) ' ' ++ l) :: g.gOut
-c	element	may crash inside		Ficus.Mono.CGen.Base	98	emit	::	l	Compiler.Ficus.Mono.Layout.fieldRead	T5.String.replicate (2 * g.gIndent) ' ' ++ l
-c	tuple	may crash inside		Ficus.Mono.CGen.Base	218	ctorsOf			Compiler.Ficus.Mono.RowShape.substShape	List.map (substShape args) fs
-c	library	may crash		Ficus.Mono.CGen.CText	272	condText	String.fromList		T5.List.init	T5.List.init (String.toList rest)
+c	record	may crash inside		Ficus.Mono.CGen.Base	111	emit	gOut	l	Compiler.Ficus.Mono.Layout.fieldRead	(T5.String.replicate (2 * g.gIndent) ' ' ++ l) :: g.gOut
+c	element	may crash inside		Ficus.Mono.CGen.Base	111	emit	::	l	Compiler.Ficus.Mono.Layout.fieldRead	T5.String.replicate (2 * g.gIndent) ' ' ++ l
+c	tuple	may crash inside		Ficus.Mono.CGen.Base	281	ctorsOf			Compiler.Ficus.Mono.RowShape.substShape	List.map (substShape args) fs
+c	library	may crash		Ficus.Mono.CGen.CText	268	condText	String.fromList		T5.List.init	T5.List.init (String.toList rest)
 c	element	recursion		Ficus.Mono.CGen.ClosureChain	45	chunks	::		Compiler.Ficus.Mono.CGen.ClosureChain.chunks	chunks b
 c	library	may crash		Ficus.Mono.CGen.ClosureChain	66	emitChain	List.length		T5.List.index	T5.List.index (chunks ps) k
 c	library	may crash inside		Ficus.Mono.CGen.ClosureChain	66	emitChain	String.concat		local arityOf	List.map (\i -> ", fic_word b" ++ String.fromInt i) (List.range 0 (arityOf k - 1))
@@ -415,37 +418,37 @@ c	library	may crash inside		Ficus.Mono.CGen.ClosureChain	66	emitChain	T5.State.f
 c	library	may crash inside		Ficus.Mono.CGen.ClosureChain	66	emitChain	String.fromInt		local arityOf	arityOf k
 c	element	recursion		Ficus.Mono.CGen.Closures	52	closureRefs	::		Compiler.Ficus.Mono.CGen.Closures.closureRefs	List.concatMap (closureRefs info) args
 c	library	may crash inside		Ficus.Mono.CGen.Closures	89	closureSection	T5.State.ok		Compiler.Ficus.Mono.Layout.fieldRead	fieldRead classType (List.map (\( _, _, fc ) -> fc) layout) i "s"
-c	library	may crash inside		Ficus.Mono.CGen.Closures	166	closureValue	T5.State.forEach		Compiler.Ficus.Mono.Layout.fieldStores	fieldStores fcs i o (localName n)
+c	library	may crash inside		Ficus.Mono.CGen.Closures	166	closureValue	T5.State.forEach		Compiler.Ficus.Mono.Layout.fieldStores	fieldStores fcs i o x
 c	library	may crash		Ficus.Mono.CGen.Entry	335	managerTable	Tuple.second		T5.List.last	T5.List.last ps
 c	library	recursion	part	Ficus.Mono.CGen.Expr	66	genExpr	T5.State.ok		local assign	( condText c_1, assign t b )
 c	tuple	may crash inside		Ficus.Mono.CGen.Expr	66	genExpr			Compiler.Ficus.Mono.CGen.CText.condText	condText c_1
 c	tuple	recursion	part	Ficus.Mono.CGen.Expr	66	genExpr			local assign	assign t b
-c	library	may crash		Ficus.Mono.CGen.Expr	240	jsArrayCall	T5.State.ok		T5.List.index	"fic_ja_length(" ++ T5.List.index avs 0 ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	240	jsArrayCall	T5.State.ok	i'	T5.List.index	"fic_ja_set(" ++ i_1 ++ ", " ++ wordMk c x_1 ++ ", " ++ a_1 ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	T5.State.ok		T5.List.index	"fic_vector_new(" ++ T5.List.index vs 0 ++ ", " ++ esize ++ ", " ++ desc ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	T5.State.ok		T5.List.index	"FIC_VECTOR_LEN(" ++ T5.List.index vs 0 ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	String.concat	i'	T5.List.index	List.map (\p -> p ++ " = fic_nil(); ") (refPaths c (at v_1 i_1))
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	List.map	i'	T5.List.index	refPaths c (at v_1 i_1)
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	T5.State.ok		T5.List.index	"fic_vsort(" ++ T5.List.index vs 0 ++ ", " ++ mode ++ ", " ++ cmp ++ ", " ++ wh ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	T5.State.ok		T5.List.index	"fic_vsort_perm(" ++ T5.List.index vs 0 ++ ", " ++ mode ++ ", " ++ cmp ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	T5.State.ok		T5.List.index	"fic_vsort_gt(" ++ T5.List.index vs 1 ++ ", " ++ h ++ ", " ++ T5.List.index vs 0 ++ ", " ++ wh ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	T5.State.ok		T5.List.index	"fic_vsort_idx(" ++ T5.List.index vs 0 ++ ", " ++ T5.List.index vs 1 ++ ", " ++ wh ++ ")"
-c	library	may crash		Ficus.Mono.CGen.Expr	314	vectorCall	T5.State.ok		T5.List.index	h ++ "(" ++ T5.List.index vs 0 ++ ")"
-c	field	recursion	part	Ficus.Mono.CGen.Expr	508	effectCall	Just		local value	value "fic_task_succeed" v
-c	field	recursion	part	Ficus.Mono.CGen.Expr	508	effectCall	Just		local value	value "fic_task_fail" v
-c	field	recursion	part	Ficus.Mono.CGen.Expr	508	effectCall	Just		local routed	routed "fic_task_send_to_app" r v
-c	field	recursion	part	Ficus.Mono.CGen.Expr	508	effectCall	Just		local routed	routed "fic_task_send_to_self" r v
-c	field	recursion	part	Ficus.Mono.CGen.Expr	508	effectCall	Just		local routed	routed "fic_conc_send" a v
-c	field	recursion		Ficus.Mono.CGen.Expr	508	effectCall	Just		local mapped	mapped True
-c	field	recursion		Ficus.Mono.CGen.Expr	508	effectCall	Just		local mapped	mapped False
-c	field	recursion	part	Ficus.Mono.CGen.Expr	690	jsonBytesCall	Just		local run	run "fic_jd_decode_value" c
-c	field	recursion	part	Ficus.Mono.CGen.Expr	690	jsonBytesCall	Just		local run	run "fic_jd_decode_string" c
-c	library	may crash		Ficus.Mono.CGen.Expr	841	kernelCall	T5.State.ok		T5.List.index	Cell.cellCall (T5.List.index vs 0) (wordMk vc (T5.List.index vs 1)) (vc == CRef)
-c	library	may crash		Ficus.Mono.CGen.Functions	31	genFunction	Tuple.first		T5.List.index	T5.List.index d.mdParams i
-c	library	recursion	part	Ficus.Mono.CGen.Functions	94	genRet	T5.State.ok		Compiler.Ficus.Mono.CGen.Functions.genRet	( condText c_1, genRet info b )
-c	tuple	may crash inside		Ficus.Mono.CGen.Functions	94	genRet			Compiler.Ficus.Mono.CGen.CText.condText	condText c_1
-c	library	recursion		Ficus.Mono.CGen.Functions	142	usedLocals	T5.Set.unions		Compiler.Ficus.Mono.CGen.Functions.usedLocals	(case e.mNode of MLocal n -> T5.Set.singleton n _ -> T5.Set.empty ) :: List.map usedLocals (children e)
-c	element	recursion		Ficus.Mono.CGen.Functions	142	usedLocals	::		Compiler.Ficus.Mono.CGen.Functions.usedLocals	List.map usedLocals (children e)
+c	library	may crash		Ficus.Mono.CGen.Expr	246	jsArrayCall	T5.State.ok		T5.List.index	"fic_ja_length(" ++ T5.List.index avs 0 ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	246	jsArrayCall	T5.State.ok	i'	T5.List.index	"fic_ja_set(" ++ i_1 ++ ", " ++ wordMk c x_1 ++ ", " ++ a_1 ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	T5.State.ok		T5.List.index	"fic_vector_new(" ++ T5.List.index vs 0 ++ ", " ++ esize ++ ", " ++ desc ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	T5.State.ok		T5.List.index	"FIC_VECTOR_LEN(" ++ T5.List.index vs 0 ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	String.concat	i'	T5.List.index	List.map (\p -> p ++ " = fic_nil(); ") (refPaths c (at v_1 i_1))
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	List.map	i'	T5.List.index	refPaths c (at v_1 i_1)
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	T5.State.ok		T5.List.index	"fic_vsort(" ++ T5.List.index vs 0 ++ ", " ++ mode ++ ", " ++ cmp ++ ", " ++ wh ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	T5.State.ok		T5.List.index	"fic_vsort_perm(" ++ T5.List.index vs 0 ++ ", " ++ mode ++ ", " ++ cmp ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	T5.State.ok		T5.List.index	"fic_vsort_gt(" ++ T5.List.index vs 1 ++ ", " ++ h ++ ", " ++ T5.List.index vs 0 ++ ", " ++ wh ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	T5.State.ok		T5.List.index	"fic_vsort_idx(" ++ T5.List.index vs 0 ++ ", " ++ T5.List.index vs 1 ++ ", " ++ wh ++ ")"
+c	library	may crash		Ficus.Mono.CGen.Expr	320	vectorCall	T5.State.ok		T5.List.index	h ++ "(" ++ T5.List.index vs 0 ++ ")"
+c	field	recursion	part	Ficus.Mono.CGen.Expr	519	effectCall	Just		local value	value "fic_task_succeed" v
+c	field	recursion	part	Ficus.Mono.CGen.Expr	519	effectCall	Just		local value	value "fic_task_fail" v
+c	field	recursion	part	Ficus.Mono.CGen.Expr	519	effectCall	Just		local routed	routed "fic_task_send_to_app" r v
+c	field	recursion	part	Ficus.Mono.CGen.Expr	519	effectCall	Just		local routed	routed "fic_task_send_to_self" r v
+c	field	recursion	part	Ficus.Mono.CGen.Expr	519	effectCall	Just		local routed	routed "fic_conc_send" a v
+c	field	recursion		Ficus.Mono.CGen.Expr	519	effectCall	Just		local mapped	mapped Compiler.Ficus.Mono.Effects.Cmd
+c	field	recursion		Ficus.Mono.CGen.Expr	519	effectCall	Just		local mapped	mapped Compiler.Ficus.Mono.Effects.Sub
+c	field	recursion	part	Ficus.Mono.CGen.Expr	701	jsonBytesCall	Just		local run	run "fic_jd_decode_value" c
+c	field	recursion	part	Ficus.Mono.CGen.Expr	701	jsonBytesCall	Just		local run	run "fic_jd_decode_string" c
+c	library	may crash		Ficus.Mono.CGen.Expr	852	kernelCall	T5.State.ok		T5.List.index	Cell.cellCall (T5.List.index vs 0) (wordMk vc (T5.List.index vs 1)) (vc == CRef)
+c	library	may crash		Ficus.Mono.CGen.Functions	33	genFunction	Tuple.first		T5.List.index	T5.List.index d.mdParams i
+c	library	recursion	part	Ficus.Mono.CGen.Functions	115	genRet	T5.State.ok		Compiler.Ficus.Mono.CGen.Functions.genRet	( condText c_1, genRet info b )
+c	tuple	may crash inside		Ficus.Mono.CGen.Functions	115	genRet			Compiler.Ficus.Mono.CGen.CText.condText	condText c_1
+c	library	recursion		Ficus.Mono.CGen.Functions	168	usedLocals	T5.Set.unions		Compiler.Ficus.Mono.CGen.Functions.usedLocals	(case e.mNode of MLocal n -> T5.Set.singleton n _ -> T5.Set.empty ) :: List.map usedLocals (children e)
+c	element	recursion		Ficus.Mono.CGen.Functions	168	usedLocals	::		Compiler.Ficus.Mono.CGen.Functions.usedLocals	List.map usedLocals (children e)
 c	library	may crash inside		Ficus.Mono.CGen.Helpers	83	genHelper	T5.State.forEach		Compiler.Ficus.Mono.Layout.fieldStores	fieldStores fcs 0 "n" (fl fcs 0 "c")
 c	tuple	may crash inside		Ficus.Mono.CGen.Pattern	26	compilePat			Compiler.Ficus.Mono.Layout.fieldRead	fieldRead classType fcs i ("((" ++ objType fcs ++ " *)(" ++ path ++ "))")
 c	element	may crash		Ficus.Mono.CGen.Pattern	26	compilePat			T5.List.index	( fieldRead classType fcs 0 cell, T5.List.index fcs 0, h )
@@ -461,13 +464,26 @@ c	library	may crash inside		Ficus.Mono.CGen.Ports	159	portDecBody	String.concat	
 c	element	may crash inside		Ficus.Mono.CGen.Ports	159	portDecBody	::		local fieldCls	( fv, fieldCls i )
 c	element	may crash inside		Ficus.Mono.CGen.Ports	159	portDecBody	::	done	local fieldCls	done
 c	tuple	may crash inside		Ficus.Mono.CGen.Ports	159	portDecBody			local fieldCls	fieldCls i
+c	library	may crash		Ficus.Mono.CGen.RangeGuard	49	entryTest	Tuple.first		T5.List.index	T5.List.index d.mdParams i
+c	element	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest		state	local param	state ++ ".f0 > 0"
+c	element	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest		state	local param	"!" ++ state ++ ".f2"
+c	field	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest	Just		local param	param i ++ " == " ++ signedInt step
+c	element	may crash		Ficus.Mono.CGen.RangeGuard	49	entryTest		low	T5.List.maximum	"rg_x >= " ++ signedInt low
+c	element	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest		state	local param	left ++ " <= " ++ over ("(" ++ int tmax ++ " - rg_x)") step
+c	element	may crash		Ficus.Mono.CGen.RangeGuard	49	entryTest		low	T5.List.maximum	left ++ " <= " ++ over (minus "rg_x" low) (T5.Integer.negate step)
+c	library	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest	Maybe.withDefault	state	local param	state ++ ".f1"
+c	library	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest	Maybe.withDefault	state	local param	T5.Maybe.chain sized <| \s -> Sized.kernelC (Sized.kernelId s "toInt") [ state ++ ".f1" ]
+c	element	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest		state	local param	state ++ ".f1"
+c	element	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest		state	local param	"int64_t rg_x = " ++ elemInt ++ ";"
+c	element	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest		state	local param	"int " ++ fastFlag ++ " = " ++ String.join " && " conds ++ ";"
+c	library	may crash inside		Ficus.Mono.CGen.RangeGuard	49	entryTest	String.join	state	local param	conds
 c	element	recursion		Ficus.Mono.CGen.Structs	48	classesOfExpr	::		Compiler.Ficus.Mono.CGen.Structs.classesOfExpr	List.concatMap classesOfExpr (children e) ++ (case e.mNode of MCase _ bs -> List.concatMap (classesOfPat << Tuple.first) bs _ -> [] )
 c	element	recursion		Ficus.Mono.CGen.Structs	56	classesOfPat	::		Compiler.Ficus.Mono.CGen.Structs.classesOfPat	case r.mpNode of PCtor _ _ ps -> List.concatMap classesOfPat ps PTuple ps -> List.concatMap classesOfPat ps PCons a b -> classesOfPat a ++ classesOfPa
 c	element	recursion	part	Ficus.Mono.CGen.Structs	92	objectsOfPat	::		Compiler.Ficus.Mono.CGen.Structs.objectsOfPat	objectsOfPat a ++ objectsOfPat b
 c	library	may crash		Ficus.Mono.CGen.Values	171	adapt	T5.State.ok	v	T5.List.index	v
 c	tuple	may crash inside		Ficus.Mono.CGen.Values	186	adaptOwn		to	local fieldCls	to
-c	element	may crash inside		Ficus.Mono.CGen.Values	252	unboxExpr		to	local fieldCls	c
-c	library	may crash inside		Ficus.Mono.CGen.Values	293	allocObjAt	T5.State.forEach		Compiler.Ficus.Mono.Layout.fieldStores	fieldStores cs i o v
+c	element	may crash inside		Ficus.Mono.CGen.Values	253	unboxExpr		to	local fieldCls	c
+c	library	may crash inside		Ficus.Mono.CGen.Values	294	allocObjAt	T5.State.forEach		Compiler.Ficus.Mono.Layout.fieldStores	fieldStores cs i o v
 c	function value	recursion	part	Ficus.Mono.CaseSwitch	112	emitSwitch	indentedFalls		local chain	chain label more
 c	library	recursion		Ficus.Mono.Class	28	showsPrecClass	T5.Show.constructor		Compiler.Ficus.Mono.Class.showsPrecClass	T5.Show.list (showsPrecClass False) part
 c	library	recursion		Ficus.Mono.Class	41	showsPrecMType	T5.Show.constructor		Compiler.Ficus.Mono.Class.showsPrecMType	T5.Show.string part ++ " " ++ T5.Show.list (showsPrecMType False) part
@@ -519,121 +535,122 @@ c	library	recursion	part	Ficus.Mono.Free	96	freeVars	T5.Map.delete		local go	go 
 c	library	recursion	part	Ficus.Mono.Free	96	freeVars	T5.Map.unions		local go	go s :: List.map (\( p, b ) -> List.foldr (T5.Map.delete << Tuple.first) (go b) (patBinders p)) bs
 c	element	recursion	part	Ficus.Mono.Free	96	freeVars	::		local go	go s
 c	library	recursion	part	Ficus.Mono.Free	96	freeVars	List.foldr		local go	go b
-c	library	may crash inside		Ficus.Mono.Hoist	213	search	Basics.not		Compiler.Ficus.Mono.Hoist.firstIterOk	firstIterOk env (Tuple.first k) r
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	List.any	names	T5.List.index	readsVec names
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	T5.Set.member	names	T5.List.index	names
-c	field	may crash		Ficus.Mono.Hoist	264	firstIterOk	Just	names	T5.List.index	mentions names a
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	List.any	names	T5.List.index	updates names
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	T5.Set.union	names	T5.List.index	names
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	T5.Set.insert	names	T5.List.index	names
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	Basics.not	names	T5.List.index	rd
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	T5.Set.singleton		T5.List.index	Tuple.first (T5.List.index d.mdParams i)
-c	library	may crash		Ficus.Mono.Hoist	264	firstIterOk	Tuple.first		T5.List.index	T5.List.index d.mdParams i
-c	tuple	may crash		Ficus.Mono.Hoist	365	walkClone			T5.List.index	Tuple.first (T5.List.index params i)
-c	library	may crash		Ficus.Mono.Hoist	365	walkClone	Tuple.first		T5.List.index	T5.List.index params i
-c	library	may crash		Ficus.Mono.Hoist	433	node	Tuple.second		T5.List.index	T5.List.index args_1 i
-c	library	may crash		Ficus.Mono.Hoist	433	node	T5.Maybe.isNothing		T5.List.index	T5.List.index roots i
-c	library	may crash		Ficus.Mono.Hoist	433	node	Tuple.second		T5.List.index	T5.List.index callee.mdParams j
-c	library	may crash		Ficus.Mono.Hoist	433	node	List.filterMap		T5.List.index	[ T5.List.index roots j ]
-c	element	may crash		Ficus.Mono.Hoist	433	node			T5.List.index	T5.List.index roots j
-c	field	may crash		Ficus.Mono.HoistCheck	90	nonRetaining	Just		T5.List.index	T5.List.index (String.toList sg) j
-c	field	recursion	part	Ficus.Mono.HoistCheck	90	nonRetaining	Just		local uses	uses p a
-c	library	may crash		Ficus.Mono.HoistCheck	90	nonRetaining	List.concatMap	p	T5.List.index	uses p
-c	library	may crash		Ficus.Mono.HoistCheck	90	nonRetaining	T5.Map.member	p	T5.List.index	p
-c	library	may crash	part	Ficus.Mono.HoistCheck	90	nonRetaining	List.all		T5.List.index	uses (Tuple.first (T5.List.index d.mdParams j)) b
-c	library	may crash		Ficus.Mono.HoistCheck	90	nonRetaining	Tuple.first		T5.List.index	T5.List.index d.mdParams j
-c	library	recursion		Ficus.Mono.HoistCheck	150	hoistCheck	T5.Either.forEach		local at	at True
-c	library	recursion		Ficus.Mono.HoistCheck	150	hoistCheck	T5.Either.forEach	plain	local at	plain
-c	library	may crash		Ficus.Mono.HoistCheck	150	hoistCheck	Tuple.second		T5.List.index	T5.List.index params i
-c	field	may crash		Ficus.Mono.HoistCheck	150	hoistCheck	Err		T5.List.index	"parameter " ++ Tuple.first (T5.List.index params i) ++ " is not a reference"
-c	library	may crash		Ficus.Mono.HoistCheck	150	hoistCheck	Tuple.first		T5.List.index	T5.List.index params i
-c	field	may crash		Ficus.Mono.HoistCheck	150	hoistCheck	Err		T5.List.index	"parameter " ++ Tuple.first (T5.List.index params i) ++ " is borrowed"
-c	field	may crash		Ficus.Mono.HoistCheck	150	hoistCheck	Err		T5.List.index	"parameter " ++ Tuple.first (T5.List.index params i) ++ " is tested at entry but not seen to be a vector"
-c	record	may crash		Ficus.Mono.HoistCheck	347	hoistMutate	mNode	v	T5.List.index	MDup [ ( v, CRef ) ] { mRep = b.mRep, mNode = MDrop [ ( v, CRef ) ] b }
-c	field	may crash		Ficus.Mono.HoistCheck	347	hoistMutate	MDup	v	T5.List.index	[ ( v, CRef ) ]
-c	field	may crash		Ficus.Mono.HoistCheck	347	hoistMutate	MDup	v	T5.List.index	{ mRep = b.mRep, mNode = MDrop [ ( v, CRef ) ] b }
-c	element	may crash		Ficus.Mono.HoistCheck	347	hoistMutate		v	T5.List.index	( v, CRef )
-c	tuple	may crash		Ficus.Mono.HoistCheck	347	hoistMutate		v	T5.List.index	v
-c	record	may crash		Ficus.Mono.HoistCheck	347	hoistMutate	mNode	v	T5.List.index	MDrop [ ( v, CRef ) ] b
-c	field	may crash		Ficus.Mono.HoistCheck	347	hoistMutate	MDrop	v	T5.List.index	[ ( v, CRef ) ]
-c	record	may crash		Ficus.Mono.HoistCheck	347	hoistMutate	mpClones		T5.List.index	List.map (dupDrop c (Tuple.first (T5.List.index d.mdParams i))) p.mpClones
-c	library	may crash		Ficus.Mono.HoistCheck	347	hoistMutate	Tuple.first		T5.List.index	T5.List.index d.mdParams i
-c	library	recursion		Ficus.Mono.Inline	168	size	List.sum		Compiler.Ficus.Mono.Inline.size	List.map size (children e)
-c	library	recursion		Ficus.Mono.Inline	219	uses	List.sum		Compiler.Ficus.Mono.Inline.uses	List.map (uses n) (children e)
-c	library	may crash		Ficus.Mono.Inline	236	rw	List.foldr	final	T5.List.last	{ mRep = r.mRep, mNode = MLocal final }
-c	record	may crash		Ficus.Mono.Inline	236	rw	mNode	final	T5.List.last	MLocal final
-c	field	may crash		Ficus.Mono.Inline	236	rw	MLocal	final	T5.List.last	final
-c	library	may crash		Ficus.Mono.Inline	236	rw	T5.State.ok	final	T5.List.last	{ mRep = r.mRep, mNode = MLetVal base start chain }
-c	record	may crash		Ficus.Mono.Inline	236	rw	mNode	final	T5.List.last	MLetVal base start chain
-c	field	may crash		Ficus.Mono.Inline	236	rw	MLetVal	final	T5.List.last	chain
-c	library	may crash		Ficus.Mono.Inline	390	ruleB	Tuple.second		T5.List.index	T5.List.index def.mdParams k
-c	library	recursion	part	Ficus.Mono.Inline	440	reclass	Maybe.map		local inner	T5.Maybe.chain (inner f) <| \x -> Maybe.map (MCall x) (T5.Maybe.traverse arg args)
-c	library	recursion	part	Ficus.Mono.Inline	440	reclass	Maybe.map		local top	T5.Maybe.chain (T5.Maybe.traverse (\( a, b ) -> T5.Maybe.chain (inner a) <| \x -> Maybe.map (Tuple.pair x) (top b) ) arms ) <| \x -> Maybe.map (MIf x)
-c	library	recursion		Ficus.Mono.Inline	440	reclass	Maybe.map		local top	top b
-c	library	recursion	part	Ficus.Mono.Inline	440	reclass	Maybe.map		local top	top el
-c	library	recursion	part	Ficus.Mono.Inline	440	reclass	Maybe.map		local top	T5.Maybe.chain (inner v) <| \x -> Maybe.map (MLetVal x x) (top b)
-c	library	recursion	part	Ficus.Mono.Inline	440	reclass	Maybe.map		local top	top b
-c	library	recursion	part	Ficus.Mono.Inline	440	reclass	Maybe.map		local top	T5.Maybe.chain (inner a) <| \x -> Maybe.map (MSeq x) (top b)
-c	function value	may crash		Ficus.Mono.Inline	488	ruleA	tiny		T5.List.index	Tuple.second (T5.List.index bs i)
-c	library	may crash		Ficus.Mono.Inline	488	ruleA	Tuple.second		T5.List.index	T5.List.index bs i
-c	library	may crash		Ficus.Mono.Inline	527	pick	Tuple.first		T5.List.index	T5.List.index bs i
-c	tuple	recursion	part	Ficus.Mono.Inline	592	merge			Compiler.Ficus.Mono.Inline.merge	merge b
-c	record	recursion	part	Ficus.Mono.Inline	592	merge	mNode	el'	Compiler.Ficus.Mono.Inline.merge	MIf arms_1 el_1
-c	field	recursion	part	Ficus.Mono.Inline	592	merge	MIf	el'	Compiler.Ficus.Mono.Inline.merge	el_1
-c	tuple	recursion	part	Ficus.Mono.Inline	592	merge		el'	Compiler.Ficus.Mono.Inline.merge	ctorApp1 el_1
-c	record	recursion	part	Ficus.Mono.Inline	592	merge	mRep	el'	Compiler.Ficus.Mono.Inline.merge	el_1.mRep
-c	record	recursion	part	Ficus.Mono.Inline	592	merge	mNode	el'	Compiler.Ficus.Mono.Inline.merge	MIf (List.reverse before) joined
-c	field	recursion	part	Ficus.Mono.Inline	592	merge	MIf	el'	Compiler.Ficus.Mono.Inline.merge	joined
-c	record	recursion	part	Ficus.Mono.Inline	592	merge	mNode		Compiler.Ficus.Mono.Inline.merge	MLetVal x v (merge b)
-c	field	recursion	part	Ficus.Mono.Inline	592	merge	MLetVal		Compiler.Ficus.Mono.Inline.merge	merge b
-c	record	recursion	part	Ficus.Mono.Inline	592	merge	mNode		Compiler.Ficus.Mono.Inline.merge	MSeq a (merge b)
-c	field	recursion	part	Ficus.Mono.Inline	592	merge	MSeq		Compiler.Ficus.Mono.Inline.merge	merge b
-c	library	recursion		Ficus.Mono.Inline	622	push	T5.State.map		local go	go b
-c	library	recursion	part	Ficus.Mono.Inline	622	push	T5.State.map		local go	go b
-c	tuple	may crash inside		Ficus.Mono.Inline	622	push			Compiler.Ficus.Mono.Inline.pick	pick bs e
-c	library	recursion	part	Ficus.Mono.Inline	671	fresh	String.cons		local stem	stem text
-c	library	recursion	part	Ficus.Mono.Inline	671	fresh	String.cons		local stem	stem r
-c	record	recursion	part	Ficus.Mono.Inline	691	substitute	mNode		local go	case r.mNode of MLocal x -> T5.Map.findWithDefault r.mNode x env MCall f args -> MCall (go f) (List.map go args) MLam ps b -> MLam ps (go b) MIf arms 
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MCall		local go	go f
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MLam		local go	go b
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MIf		local go	go el
-c	tuple	recursion	part	Ficus.Mono.Inline	691	substitute			local go	go a
-c	tuple	recursion	part	Ficus.Mono.Inline	691	substitute			local go	go b
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MLetVal		local go	go v
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MLetVal		local go	go b
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MSeq		local go	go a
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MSeq		local go	go b
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MCase		local go	go s
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MAccess		local go	go x
-c	field	recursion	part	Ficus.Mono.Inline	691	substitute	MUpdate		local go	go x
-c	tuple	recursion	part	Ficus.Mono.Inline	691	substitute			local go	go v
-c	library	recursion		Ficus.Mono.Ir	48	showsPrecMExpr	T5.Show.record		Compiler.Ficus.Mono.Ir.showsPrecMNode	[ ( "mRep", Compiler.Ficus.Mono.Class.showsPrecClass False value.mRep ) , ( "mNode", showsPrecMNode False value.mNode ) ]
-c	element	recursion		Ficus.Mono.Ir	48	showsPrecMExpr			Compiler.Ficus.Mono.Ir.showsPrecMNode	( "mNode", showsPrecMNode False value.mNode )
-c	tuple	recursion		Ficus.Mono.Ir	48	showsPrecMExpr			Compiler.Ficus.Mono.Ir.showsPrecMNode	showsPrecMNode False value.mNode
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.list (showsPrecMExpr False) part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (T5.Show.pair T5.Show.string (Compiler.Ficus.Mono.Class.showsPrecClass False)) part ++ " " ++ showsPrecMExpr True part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (T5.Show.pair (showsPrecMExpr False) (showsPrecMExpr False)) part ++ " " ++ showsPrecMExpr True part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.list		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.pair (showsPrecMExpr False) (showsPrecMExpr False)
-c	library	recursion	part	Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ showsPrecMExpr True part ++ " " ++ showsPrecMExpr True part
-c	library	recursion	part	Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ showsPrecMExpr True part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.list (T5.Show.pair (showsPrecMPat False) (showsPrecMExpr False)) part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.list		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.pair (showsPrecMPat False) (showsPrecMExpr False)
-c	library	recursion	part	Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.string part ++ " " ++ T5.Show.int True part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.list (T5.Show.pair T5.Show.string (showsPrecMExpr False)) part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.list		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.pair T5.Show.string (showsPrecMExpr False)
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (T5.Show.pair T5.Show.string (showsPrecMExpr False)) part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (showsPrecMExpr False) part
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ Compiler.Ficus.Mono.Class.showsPrecClass True part ++ " " ++ T5.Show.list (T5.Show.triple T5.Show.string (Compiler.Ficus
-c	library	recursion		Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ T5.Show.list (Compiler.Ficus.Mono.Class.showsPrecClass False) part ++ " " ++ T5.Show.list (T5.Show.triple T5.Show.string
-c	library	recursion	part	Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ showsPrecMExpr True part
-c	library	recursion	part	Ficus.Mono.Ir	52	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part
-c	library	recursion		Ficus.Mono.Ir	87	showsPrecMPat	T5.Show.record		Compiler.Ficus.Mono.Ir.showsPrecMPatNode	[ ( "mpRep", Compiler.Ficus.Mono.Class.showsPrecClass False value.mpRep ) , ( "mpNode", showsPrecMPatNode False value.mpNode ) ]
-c	element	recursion		Ficus.Mono.Ir	87	showsPrecMPat			Compiler.Ficus.Mono.Ir.showsPrecMPatNode	( "mpNode", showsPrecMPatNode False value.mpNode )
-c	tuple	recursion		Ficus.Mono.Ir	87	showsPrecMPat			Compiler.Ficus.Mono.Ir.showsPrecMPatNode	showsPrecMPatNode False value.mpNode
-c	library	recursion		Ficus.Mono.Ir	91	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	T5.Show.string part ++ " " ++ T5.Show.int True part ++ " " ++ T5.Show.list (showsPrecMPat False) part
-c	library	recursion		Ficus.Mono.Ir	91	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	T5.Show.list (showsPrecMPat False) part
-c	library	recursion	part	Ficus.Mono.Ir	91	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	showsPrecMPat True part ++ " " ++ showsPrecMPat True part
-c	library	recursion	part	Ficus.Mono.Ir	91	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	showsPrecMPat True part ++ " " ++ T5.Show.string part
+c	library	may crash inside		Ficus.Mono.Hoist	199	search	Basics.not		Compiler.Ficus.Mono.Hoist.firstIterOk	firstIterOk env (Tuple.first k) r
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	List.any	names	T5.List.index	readsVec names
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	T5.Set.member	names	T5.List.index	names
+c	field	may crash		Ficus.Mono.Hoist	252	firstIterOk	Just	names	T5.List.index	mentions names a
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	List.any	names	T5.List.index	updates names
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	T5.Set.union	names	T5.List.index	names
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	T5.Set.insert	names	T5.List.index	names
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	Basics.not	names	T5.List.index	rd
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	T5.Set.singleton		T5.List.index	Tuple.first (T5.List.index d.mdParams i)
+c	library	may crash		Ficus.Mono.Hoist	252	firstIterOk	Tuple.first		T5.List.index	T5.List.index d.mdParams i
+c	tuple	may crash		Ficus.Mono.Hoist	353	walkClone			T5.List.index	Tuple.first (T5.List.index params i)
+c	library	may crash		Ficus.Mono.Hoist	353	walkClone	Tuple.first		T5.List.index	T5.List.index params i
+c	library	may crash		Ficus.Mono.Hoist	421	node	Tuple.second		T5.List.index	T5.List.index args_1 i
+c	library	may crash		Ficus.Mono.Hoist	421	node	T5.Maybe.isNothing		T5.List.index	T5.List.index roots i
+c	library	may crash		Ficus.Mono.Hoist	421	node	Tuple.second		T5.List.index	T5.List.index callee.mdParams j
+c	library	may crash		Ficus.Mono.Hoist	421	node	List.filterMap		T5.List.index	[ T5.List.index roots j ]
+c	element	may crash		Ficus.Mono.Hoist	421	node			T5.List.index	T5.List.index roots j
+c	field	may crash		Ficus.Mono.HoistCheck	91	nonRetaining	Just		T5.List.index	T5.List.index (String.toList sg) j
+c	field	recursion	part	Ficus.Mono.HoistCheck	91	nonRetaining	Just		local uses	uses p a
+c	library	may crash		Ficus.Mono.HoistCheck	91	nonRetaining	List.concatMap	p	T5.List.index	uses p
+c	library	may crash		Ficus.Mono.HoistCheck	91	nonRetaining	T5.Map.member	p	T5.List.index	p
+c	library	may crash	part	Ficus.Mono.HoistCheck	91	nonRetaining	List.all		T5.List.index	uses (Tuple.first (T5.List.index d.mdParams j)) b
+c	library	may crash		Ficus.Mono.HoistCheck	91	nonRetaining	Tuple.first		T5.List.index	T5.List.index d.mdParams j
+c	library	recursion		Ficus.Mono.HoistCheck	151	hoistCheck	T5.Either.forEach		local at	at True
+c	library	recursion		Ficus.Mono.HoistCheck	151	hoistCheck	T5.Either.forEach	plain	local at	plain
+c	library	may crash		Ficus.Mono.HoistCheck	151	hoistCheck	Tuple.second		T5.List.index	T5.List.index params i
+c	field	may crash		Ficus.Mono.HoistCheck	151	hoistCheck	Err		T5.List.index	"parameter " ++ Tuple.first (T5.List.index params i) ++ " is not a reference"
+c	library	may crash		Ficus.Mono.HoistCheck	151	hoistCheck	Tuple.first		T5.List.index	T5.List.index params i
+c	field	may crash		Ficus.Mono.HoistCheck	151	hoistCheck	Err		T5.List.index	"parameter " ++ Tuple.first (T5.List.index params i) ++ " is borrowed"
+c	field	may crash		Ficus.Mono.HoistCheck	151	hoistCheck	Err		T5.List.index	"parameter " ++ Tuple.first (T5.List.index params i) ++ " is tested at entry but not seen to be a vector"
+c	record	may crash		Ficus.Mono.HoistCheck	331	hoistMutate	mNode	v	T5.List.index	MDup [ ( v, CRef ) ] { mRep = b.mRep, mNode = MDrop [ ( v, CRef ) ] b }
+c	field	may crash		Ficus.Mono.HoistCheck	331	hoistMutate	MDup	v	T5.List.index	[ ( v, CRef ) ]
+c	field	may crash		Ficus.Mono.HoistCheck	331	hoistMutate	MDup	v	T5.List.index	{ mRep = b.mRep, mNode = MDrop [ ( v, CRef ) ] b }
+c	element	may crash		Ficus.Mono.HoistCheck	331	hoistMutate		v	T5.List.index	( v, CRef )
+c	tuple	may crash		Ficus.Mono.HoistCheck	331	hoistMutate		v	T5.List.index	v
+c	record	may crash		Ficus.Mono.HoistCheck	331	hoistMutate	mNode	v	T5.List.index	MDrop [ ( v, CRef ) ] b
+c	field	may crash		Ficus.Mono.HoistCheck	331	hoistMutate	MDrop	v	T5.List.index	[ ( v, CRef ) ]
+c	record	may crash		Ficus.Mono.HoistCheck	331	hoistMutate	mpClones		T5.List.index	List.map (dupDrop c (Tuple.first (T5.List.index d.mdParams i))) p.mpClones
+c	library	may crash		Ficus.Mono.HoistCheck	331	hoistMutate	Tuple.first		T5.List.index	T5.List.index d.mdParams i
+c	library	recursion		Ficus.Mono.Inline	169	size	List.sum		Compiler.Ficus.Mono.Inline.size	List.map size (children e)
+c	library	recursion		Ficus.Mono.Inline	220	uses	List.sum		Compiler.Ficus.Mono.Inline.uses	List.map (uses n) (children e)
+c	library	may crash		Ficus.Mono.Inline	237	rw	List.foldr	final	T5.List.last	{ mRep = r.mRep, mNode = MLocal final }
+c	record	may crash		Ficus.Mono.Inline	237	rw	mNode	final	T5.List.last	MLocal final
+c	field	may crash		Ficus.Mono.Inline	237	rw	MLocal	final	T5.List.last	final
+c	library	may crash		Ficus.Mono.Inline	237	rw	T5.State.ok	final	T5.List.last	{ mRep = r.mRep, mNode = MLetVal base start chain }
+c	record	may crash		Ficus.Mono.Inline	237	rw	mNode	final	T5.List.last	MLetVal base start chain
+c	field	may crash		Ficus.Mono.Inline	237	rw	MLetVal	final	T5.List.last	chain
+c	library	may crash		Ficus.Mono.Inline	398	ruleB	Tuple.second		T5.List.index	T5.List.index def.mdParams k
+c	library	recursion		Ficus.Mono.Inline	448	reclass	Maybe.map		Compiler.Ficus.Mono.Inline.descend	descend Just T5.Maybe.traverse Maybe.map T5.Maybe.andMap Maybe.map Maybe.map T5.Maybe.andMap T5.Maybe.traverse Maybe.map T5.Maybe.andMap Maybe.map May
+c	library	recursion	part	Ficus.Mono.Inline	448	reclass	Maybe.map		local inner	T5.Maybe.chain (inner f) <| \x -> Maybe.map (MCall x) (T5.Maybe.traverse arg args)
+c	library	recursion	part	Ficus.Mono.Inline	448	reclass	Maybe.map		local top	T5.Maybe.chain (T5.Maybe.traverse (\( a, b ) -> T5.Maybe.chain (inner a) <| \x -> Maybe.map (Tuple.pair x) (top b) ) arms ) <| \x -> Maybe.map (MIf x)
+c	library	recursion		Ficus.Mono.Inline	448	reclass	Maybe.map		local top	top b
+c	library	recursion	part	Ficus.Mono.Inline	448	reclass	Maybe.map		local top	top el
+c	library	recursion	part	Ficus.Mono.Inline	448	reclass	Maybe.map		local top	T5.Maybe.chain (inner v) <| \x -> Maybe.map (MLetVal x x) (top b)
+c	library	recursion	part	Ficus.Mono.Inline	448	reclass	Maybe.map		local top	top b
+c	library	recursion	part	Ficus.Mono.Inline	448	reclass	Maybe.map		local top	T5.Maybe.chain (inner a) <| \x -> Maybe.map (MSeq x) (top b)
+c	function value	may crash		Ficus.Mono.Inline	496	ruleA	tiny		T5.List.index	Tuple.second (T5.List.index bs i)
+c	library	may crash		Ficus.Mono.Inline	496	ruleA	Tuple.second		T5.List.index	T5.List.index bs i
+c	library	may crash		Ficus.Mono.Inline	576	pick	Tuple.first		T5.List.index	T5.List.index bs i
+c	tuple	recursion	part	Ficus.Mono.Inline	641	merge			Compiler.Ficus.Mono.Inline.merge	merge b
+c	record	recursion	part	Ficus.Mono.Inline	641	merge	mNode	el'	Compiler.Ficus.Mono.Inline.merge	MIf arms_1 el_1
+c	field	recursion	part	Ficus.Mono.Inline	641	merge	MIf	el'	Compiler.Ficus.Mono.Inline.merge	el_1
+c	tuple	recursion	part	Ficus.Mono.Inline	641	merge		el'	Compiler.Ficus.Mono.Inline.merge	ctorApp1 el_1
+c	record	recursion	part	Ficus.Mono.Inline	641	merge	mRep	el'	Compiler.Ficus.Mono.Inline.merge	el_1.mRep
+c	record	recursion	part	Ficus.Mono.Inline	641	merge	mNode	el'	Compiler.Ficus.Mono.Inline.merge	MIf (List.reverse before) joined
+c	field	recursion	part	Ficus.Mono.Inline	641	merge	MIf	el'	Compiler.Ficus.Mono.Inline.merge	joined
+c	record	recursion	part	Ficus.Mono.Inline	641	merge	mNode		Compiler.Ficus.Mono.Inline.merge	MLetVal x v (merge b)
+c	field	recursion	part	Ficus.Mono.Inline	641	merge	MLetVal		Compiler.Ficus.Mono.Inline.merge	merge b
+c	record	recursion	part	Ficus.Mono.Inline	641	merge	mNode		Compiler.Ficus.Mono.Inline.merge	MSeq a (merge b)
+c	field	recursion	part	Ficus.Mono.Inline	641	merge	MSeq		Compiler.Ficus.Mono.Inline.merge	merge b
+c	library	recursion		Ficus.Mono.Inline	671	push	T5.State.map		local go	go b
+c	library	recursion	part	Ficus.Mono.Inline	671	push	T5.State.map		local go	go b
+c	tuple	may crash inside		Ficus.Mono.Inline	671	push			Compiler.Ficus.Mono.Inline.pick	pick bs e
+c	library	recursion	part	Ficus.Mono.Inline	720	fresh	String.cons		local stem	stem text
+c	library	recursion	part	Ficus.Mono.Inline	720	fresh	String.cons		local stem	stem r
+c	record	recursion	part	Ficus.Mono.Inline	740	substitute	mNode		local go	case r.mNode of MLocal x -> T5.Map.findWithDefault r.mNode x env MCall f args -> MCall (go f) (List.map go args) MLam ps b -> MLam ps (go b) MIf arms 
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MCall		local go	go f
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MLam		local go	go b
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MIf		local go	go el
+c	tuple	recursion	part	Ficus.Mono.Inline	740	substitute			local go	go a
+c	tuple	recursion	part	Ficus.Mono.Inline	740	substitute			local go	go b
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MLetVal		local go	go v
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MLetVal		local go	go b
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MSeq		local go	go a
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MSeq		local go	go b
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MCase		local go	go s
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MAccess		local go	go x
+c	field	recursion	part	Ficus.Mono.Inline	740	substitute	MUpdate		local go	go x
+c	tuple	recursion	part	Ficus.Mono.Inline	740	substitute			local go	go v
+c	library	recursion		Ficus.Mono.Ir	49	showsPrecMExpr	T5.Show.record		Compiler.Ficus.Mono.Ir.showsPrecMNode	[ ( "mRep", Compiler.Ficus.Mono.Class.showsPrecClass False value.mRep ) , ( "mNode", showsPrecMNode False value.mNode ) ]
+c	element	recursion		Ficus.Mono.Ir	49	showsPrecMExpr			Compiler.Ficus.Mono.Ir.showsPrecMNode	( "mNode", showsPrecMNode False value.mNode )
+c	tuple	recursion		Ficus.Mono.Ir	49	showsPrecMExpr			Compiler.Ficus.Mono.Ir.showsPrecMNode	showsPrecMNode False value.mNode
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.list (showsPrecMExpr False) part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (T5.Show.pair T5.Show.string (Compiler.Ficus.Mono.Class.showsPrecClass False)) part ++ " " ++ showsPrecMExpr True part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (T5.Show.pair (showsPrecMExpr False) (showsPrecMExpr False)) part ++ " " ++ showsPrecMExpr True part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.list		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.pair (showsPrecMExpr False) (showsPrecMExpr False)
+c	library	recursion	part	Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ showsPrecMExpr True part ++ " " ++ showsPrecMExpr True part
+c	library	recursion	part	Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ showsPrecMExpr True part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.list (T5.Show.pair (showsPrecMPat False) (showsPrecMExpr False)) part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.list		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.pair (showsPrecMPat False) (showsPrecMExpr False)
+c	library	recursion	part	Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.string part ++ " " ++ T5.Show.int True part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part ++ " " ++ T5.Show.list (T5.Show.pair T5.Show.string (showsPrecMExpr False)) part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.list		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.pair T5.Show.string (showsPrecMExpr False)
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (T5.Show.pair T5.Show.string (showsPrecMExpr False)) part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.list (showsPrecMExpr False) part
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ Compiler.Ficus.Mono.Class.showsPrecClass True part ++ " " ++ T5.Show.list (T5.Show.triple T5.Show.string (Compiler.Ficus
+c	library	recursion		Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ T5.Show.list (Compiler.Ficus.Mono.Class.showsPrecClass False) part ++ " " ++ T5.Show.list (T5.Show.triple T5.Show.string
+c	library	recursion	part	Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	T5.Show.string part ++ " " ++ showsPrecMExpr True part
+c	library	recursion	part	Ficus.Mono.Ir	53	showsPrecMNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMExpr	showsPrecMExpr True part
+c	library	recursion		Ficus.Mono.Ir	88	showsPrecMPat	T5.Show.record		Compiler.Ficus.Mono.Ir.showsPrecMPatNode	[ ( "mpRep", Compiler.Ficus.Mono.Class.showsPrecClass False value.mpRep ) , ( "mpNode", showsPrecMPatNode False value.mpNode ) ]
+c	element	recursion		Ficus.Mono.Ir	88	showsPrecMPat			Compiler.Ficus.Mono.Ir.showsPrecMPatNode	( "mpNode", showsPrecMPatNode False value.mpNode )
+c	tuple	recursion		Ficus.Mono.Ir	88	showsPrecMPat			Compiler.Ficus.Mono.Ir.showsPrecMPatNode	showsPrecMPatNode False value.mpNode
+c	library	recursion		Ficus.Mono.Ir	92	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	T5.Show.string part ++ " " ++ T5.Show.int True part ++ " " ++ T5.Show.list (showsPrecMPat False) part
+c	library	recursion		Ficus.Mono.Ir	92	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	T5.Show.list (showsPrecMPat False) part
+c	library	recursion	part	Ficus.Mono.Ir	92	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	showsPrecMPat True part ++ " " ++ showsPrecMPat True part
+c	library	recursion	part	Ficus.Mono.Ir	92	showsPrecMPatNode	T5.Show.constructor		Compiler.Ficus.Mono.Ir.showsPrecMPat	showsPrecMPat True part ++ " " ++ T5.Show.string part
 c	field	may crash		Ficus.Mono.IterState	48	stateProgramWith	Just		T5.List.index	(T5.List.index as_ i).mRep
 c	field	may crash		Ficus.Mono.IterState	48	stateProgramWith	Just		T5.List.index	Tuple.first (T5.List.index d.mdParams i)
 c	library	may crash		Ficus.Mono.IterState	48	stateProgramWith	Tuple.first		T5.List.index	T5.List.index d.mdParams i
@@ -791,22 +808,22 @@ c	record	recursion	part	Ficus.Mono.Known	1189	copyExpr	mNode		local go	MCase (go
 c	field	recursion	part	Ficus.Mono.Known	1189	copyExpr	MCase		local go	go env s
 c	tuple	recursion	part	Ficus.Mono.Known	1189	copyExpr			local go	go (bind (patVars p) env) b
 c	library	recursion		Ficus.Mono.KnownAlt	237	choiceOf	Maybe.map		local go	go b
-c	tuple	recursion	part	Ficus.Mono.KnownAlt	255	refill		as'	local goList	a_1 :: as_1
-c	tuple	recursion	part	Ficus.Mono.KnownAlt	255	refill		xs2	local goList	xs2
-c	element	recursion	part	Ficus.Mono.KnownAlt	255	refill	::	as'	local goList	as_1
-c	tuple	recursion		Ficus.Mono.KnownAlt	255	refill		b'	local go	( c, b_1 )
-c	tuple	recursion		Ficus.Mono.KnownAlt	255	refill		ys'	local go	ys_1
-c	tuple	recursion		Ficus.Mono.KnownAlt	255	refill		b'	local go	b_1
-c	tuple	recursion	part	Ficus.Mono.KnownAlt	255	refill		el'	local go	{ mRep = rep, mNode = MIf bs_1 el_1 }
-c	tuple	recursion	part	Ficus.Mono.KnownAlt	255	refill		xs2	local go	xs2
-c	record	recursion	part	Ficus.Mono.KnownAlt	255	refill	mNode	el'	local go	MIf bs_1 el_1
-c	field	recursion	part	Ficus.Mono.KnownAlt	255	refill	MIf	el'	local go	el_1
-c	tuple	recursion		Ficus.Mono.KnownAlt	255	refill		b'	local go	( p, b_1 )
-c	tuple	may crash		Ficus.Mono.KnownAlt	302	siteOf			T5.List.index	( i, List.take i xs, T5.List.index xs i )
-c	tuple	may crash		Ficus.Mono.KnownAlt	302	siteOf			T5.List.index	T5.List.index xs i
-c	library	recursion	part	Ficus.Mono.KnownAlt	302	siteOf	List.head		local at	List.filterMap (at top e h d g) (List.map (\( ( i, before, a ), after ) -> ( ( i, before, a ), ( after, pure0 && List.all atom before ) ) ) (splits ar
-c	library	may crash		Ficus.Mono.KnownAlt	347	loops	Tuple.first		T5.List.index	T5.List.index d.mdParams i
-c	library	may crash		Ficus.Mono.KnownAlt	347	loops	List.member	p	T5.List.index	p
+c	tuple	recursion	part	Ficus.Mono.KnownAlt	264	refillBy		as'	local goList	a_1 :: as_1
+c	tuple	recursion	part	Ficus.Mono.KnownAlt	264	refillBy		xs2	local goList	xs2
+c	element	recursion	part	Ficus.Mono.KnownAlt	264	refillBy	::	as'	local goList	as_1
+c	tuple	recursion		Ficus.Mono.KnownAlt	264	refillBy		b'	local go	( c, b_1 )
+c	tuple	recursion		Ficus.Mono.KnownAlt	264	refillBy		ys'	local go	ys_1
+c	tuple	recursion		Ficus.Mono.KnownAlt	264	refillBy		b'	local go	b_1
+c	tuple	recursion	part	Ficus.Mono.KnownAlt	264	refillBy		el'	local go	{ mRep = rep, mNode = MIf bs_1 el_1 }
+c	tuple	recursion	part	Ficus.Mono.KnownAlt	264	refillBy		xs2	local go	xs2
+c	record	recursion	part	Ficus.Mono.KnownAlt	264	refillBy	mNode	el'	local go	MIf bs_1 el_1
+c	field	recursion	part	Ficus.Mono.KnownAlt	264	refillBy	MIf	el'	local go	el_1
+c	tuple	recursion		Ficus.Mono.KnownAlt	264	refillBy		b'	local go	( p, b_1 )
+c	tuple	may crash		Ficus.Mono.KnownAlt	309	siteOf			T5.List.index	( i, List.take i xs, T5.List.index xs i )
+c	tuple	may crash		Ficus.Mono.KnownAlt	309	siteOf			T5.List.index	T5.List.index xs i
+c	library	recursion	part	Ficus.Mono.KnownAlt	309	siteOf	List.head		local at	List.filterMap (at top e h d g) (List.map (\( ( i, before, a ), after ) -> ( ( i, before, a ), ( after, pure0 && List.all atom before ) ) ) (splits ar
+c	library	may crash		Ficus.Mono.KnownAlt	354	loops	Tuple.first		T5.List.index	T5.List.index d.mdParams i
+c	library	may crash		Ficus.Mono.KnownAlt	354	loops	List.member	p	T5.List.index	p
 c	library	recursion	part	Ficus.Mono.KnownIter	71	iterLiteral	Maybe.map		Compiler.Ficus.Mono.KnownIter.iterLiteral	iterLiteral b
 c	library	may crash inside		Ficus.Mono.KnownIter	117	iterParams	List.member	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	List.map Tuple.first (T5.Map.findWithDefault [] r caps)
 c	library	may crash inside		Ficus.Mono.KnownIter	117	iterParams	List.map	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	T5.Map.findWithDefault [] r caps
@@ -857,22 +874,21 @@ c	library	recursion		Ficus.Mono.LeafSplit	109	usesOf	Maybe.map		local go	T5.Mayb
 c	library	recursion	part	Ficus.Mono.LeafSplit	109	usesOf	Maybe.map		local go	T5.Maybe.sequence (go False h :: List.map (\( o, a ) -> go o a) (T5.List.zip (argOwns facts h args) args) )
 c	library	recursion	part	Ficus.Mono.LeafSplit	109	usesOf	T5.Maybe.sequence		local go	go False h :: List.map (\( o, a ) -> go o a) (T5.List.zip (argOwns facts h args) args)
 c	element	recursion	part	Ficus.Mono.LeafSplit	109	usesOf	::		local go	go False h
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rProf	rc	local go	refClass x.mRep && own && later || unread && before
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rProf	rc	local go	later || unread && before
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rProf	rs	local go	rs.rProf || List.any .rProf rb
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rUses	rs	local go	rs.rUses || List.any .rUses rb
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rCalls	rs	local go	rs.rCalls || List.any .rCalls rb
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rProf	rc	local go	rc.rProf || rb.rProf || rr.rProf
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rUses	rc	local go	rc.rUses || rb.rUses || rr.rUses
-c	record	recursion	part	Ficus.Mono.LeafSplit	157	analyse	rCalls	rc	local go	rc.rCalls || rb.rCalls || rr.rCalls
-c	record	recursion	part	Ficus.Mono.LeafSplit	204	dealias	mNode		local go	MCase (go s) (List.map (\( p, b ) -> ( p , if List.member m (patVars p) then b else go b ) ) bs )
-c	field	recursion	part	Ficus.Mono.LeafSplit	204	dealias	MCase		local go	go s
-c	tuple	recursion	part	Ficus.Mono.LeafSplit	204	dealias			local go	if List.member m (patVars p) then b else go b
-c	record	recursion	part	Ficus.Mono.LeafSplit	249	substAccess	mNode		local go	MLetVal n (go v) b
-c	field	recursion	part	Ficus.Mono.LeafSplit	249	substAccess	MLetVal		local go	go v
-c	record	recursion	part	Ficus.Mono.LeafSplit	249	substAccess	mNode		local go	MCase (go s) (List.map (\( p, b ) -> ( p , if List.member t (patVars p) then b else go b ) ) bs )
-c	field	recursion	part	Ficus.Mono.LeafSplit	249	substAccess	MCase		local go	go s
-c	tuple	recursion	part	Ficus.Mono.LeafSplit	249	substAccess			local go	if List.member t (patVars p) then b else go b
+c	function value	recursion	part	Ficus.Mono.LeafSplit	158	analyse	.rProf	rs	local go	before || rs.rCalls
+c	record	recursion	part	Ficus.Mono.LeafSplit	158	analyse	rUses	rs	local go	rs.rUses || List.any .rUses rb
+c	record	recursion	part	Ficus.Mono.LeafSplit	158	analyse	rCalls	rs	local go	rs.rCalls || List.any .rCalls rb
+c	function value	recursion	part	Ficus.Mono.LeafSplit	158	analyse	.rProf	rc	local go	before_1
+c	record	recursion	part	Ficus.Mono.LeafSplit	158	analyse	rUses	rc	local go	rc.rUses || rb.rUses || rr.rUses
+c	record	recursion	part	Ficus.Mono.LeafSplit	158	analyse	rCalls	rc	local go	rc.rCalls || rb.rCalls || rr.rCalls
+c	tuple	recursion	part	Ficus.Mono.LeafSplit	158	analyse			local go	go c
+c	record	recursion	part	Ficus.Mono.LeafSplit	210	dealias	mNode		local go	MCase (go s) (List.map (\( p, b ) -> ( p , if List.member m (patVars p) then b else go b ) ) bs )
+c	field	recursion	part	Ficus.Mono.LeafSplit	210	dealias	MCase		local go	go s
+c	tuple	recursion	part	Ficus.Mono.LeafSplit	210	dealias			local go	if List.member m (patVars p) then b else go b
+c	record	recursion	part	Ficus.Mono.LeafSplit	255	substAccess	mNode		local go	MLetVal n (go v) b
+c	field	recursion	part	Ficus.Mono.LeafSplit	255	substAccess	MLetVal		local go	go v
+c	record	recursion	part	Ficus.Mono.LeafSplit	255	substAccess	mNode		local go	MCase (go s) (List.map (\( p, b ) -> ( p , if List.member t (patVars p) then b else go b ) ) bs )
+c	field	recursion	part	Ficus.Mono.LeafSplit	255	substAccess	MCase		local go	go s
+c	tuple	recursion	part	Ficus.Mono.LeafSplit	255	substAccess			local go	if List.member t (patVars p) then b else go b
 c	library	may crash		Ficus.Mono.ListFuse	59	listFuseStats	T5.State.run	next0	T5.List.maximum	( next0, [] )
 c	tuple	may crash		Ficus.Mono.ListFuse	59	listFuseStats		next0	T5.List.maximum	next0
 c	field	recursion	part	Ficus.Mono.ListFuse	162	noFunctions	TyFun		local sub	sub a
@@ -913,6 +929,28 @@ c	element	recursion		Ficus.Mono.Print	194	patText	::		Compiler.Ficus.Mono.Print.
 c	element	recursion		Ficus.Mono.Print	194	patText	::		Compiler.Ficus.Mono.Print.patText	List.map patText ps
 c	library	recursion		Ficus.Mono.Print	194	patText	String.join		Compiler.Ficus.Mono.Print.patText	List.map patText ps
 c	library	may crash inside		Ficus.Mono.Program	62	modelSeeds	T5.Maybe.chain	program0	Compiler.Ficus.Mono.Twin.twinProgram	programShape root (T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) clones))
+c	field	may crash		Ficus.Mono.RangeGuard	49	rangeGuardProgram	Just		T5.List.minimum	( r, ( T5.List.minimum cs, T5.List.maximum cs ) )
+c	tuple	may crash		Ficus.Mono.RangeGuard	49	rangeGuardProgram			T5.List.minimum	( T5.List.minimum cs, T5.List.maximum cs )
+c	tuple	may crash		Ficus.Mono.RangeGuard	49	rangeGuardProgram			T5.List.minimum	T5.List.minimum cs
+c	tuple	may crash		Ficus.Mono.RangeGuard	49	rangeGuardProgram			T5.List.maximum	T5.List.maximum cs
+c	library	recursion		Ficus.Mono.RangeGuard	173	copiedLoops	T5.Set.unions		Compiler.Ficus.Mono.RangeGuard.copiedLoops	here :: List.map (copiedLoops byId loops) (children e)
+c	element	recursion		Ficus.Mono.RangeGuard	173	copiedLoops	::		Compiler.Ficus.Mono.RangeGuard.copiedLoops	List.map (copiedLoops byId loops) (children e)
+c	library	recursion	part	Ficus.Mono.RangeGuardCheck	152	constant	Maybe.map		Compiler.Ficus.Mono.RangeGuardCheck.constant	constant cx a
+c	tuple	recursion	part	Ficus.Mono.RangeGuardCheck	184	indexOf			Compiler.Ficus.Mono.RangeGuardCheck.indexOf	( indexOf cx a , constant cx b , constant cx a )
+c	tuple	recursion	part	Ficus.Mono.RangeGuardCheck	184	indexOf			Compiler.Ficus.Mono.RangeGuardCheck.indexOf	indexOf cx b
+c	tuple	recursion	part	Ficus.Mono.RangeGuardCheck	184	indexOf			Compiler.Ficus.Mono.RangeGuardCheck.indexOf	indexOf cx a
+c	library	recursion		Ficus.Mono.RangeGuardCheck	200	vectorOf	T5.List.nub		Compiler.Ficus.Mono.RangeGuardCheck.vectorOf	List.map (vectorOf cx) es
+c	field	may crash		Ficus.Mono.RangeGuardCheck	367	claimErrors	Just		T5.List.index	T5.List.index params i
+c	element	may crash inside		Ficus.Mono.RangeGuardCheck	367	claimErrors			local param	Maybe.map Tuple.first (param u.rgState) == localOf s && ( a, b, c ) == ( u.rgCount, u.rgElem, u.rgWhole )
+c	library	may crash inside		Ficus.Mono.RangeGuardCheck	367	claimErrors	Maybe.map		local param	param u.rgState
+c	element	may crash inside		Ficus.Mono.RangeGuardCheck	367	claimErrors			local param	( "the state is not a counted range" , case param u.rgState of Just ( _, CStruct [ CI64, CI64, CEnum ] ) -> False _ -> True )
+c	element	may crash inside		Ficus.Mono.RangeGuardCheck	367	claimErrors			local param	( "the parameter of the step" , case u.rgStepParam of Nothing -> False Just i -> Maybe.map Tuple.second (param i) /= Just CI64 )
+c	tuple	may crash inside		Ficus.Mono.RangeGuardCheck	367	claimErrors			local param	case param u.rgState of Just ( _, CStruct [ CI64, CI64, CEnum ] ) -> False _ -> True
+c	tuple	may crash inside		Ficus.Mono.RangeGuardCheck	367	claimErrors			local param	case u.rgStepParam of Nothing -> False Just i -> Maybe.map Tuple.second (param i) /= Just CI64
+c	library	may crash inside		Ficus.Mono.RangeGuardCheck	367	claimErrors	Maybe.map		local param	param i
+c	record	may crash		Ficus.Mono.RangeGuardCheck	457	rangeMutate	rgVecs		T5.List.index	T5.Map.insert (Tuple.first (T5.List.index d.mdParams i)) r u.rgVecs
+c	library	may crash		Ficus.Mono.RangeGuardCheck	457	rangeMutate	T5.Map.insert		T5.List.index	Tuple.first (T5.List.index d.mdParams i)
+c	library	may crash		Ficus.Mono.RangeGuardCheck	457	rangeMutate	Tuple.first		T5.List.index	T5.List.index d.mdParams i
 c	library	may crash		Ficus.Mono.Rc.Base	193	leafRange	List.range		T5.List.index	before + nptrOf [ T5.List.index fs i ] - 1
 c	element	may crash		Ficus.Mono.Rc.Base	193	leafRange			T5.List.index	T5.List.index fs i
 c	library	recursion	part	Ficus.Mono.Rc.Mutate	36	rcMutate	T5.State.map		local mut	mut b
@@ -967,18 +1005,25 @@ c	field	may crash inside		Ficus.Mono.Rc.Top	35	rcProgramStats	Err	program0	Compi
 c	library	may crash inside		Ficus.Mono.Rc.Top	35	rcProgramStats	List.reverse	program0	Compiler.Ficus.Mono.Twin.twinProgram	errs
 c	library	may crash inside		Ficus.Mono.Rc.Top	49	rcDef	List.filterMap	program0	Compiler.Ficus.Mono.Twin.twinProgram	T5.Map.findWithDefault [] d.mdClone ctx.cCaps
 c	library	may crash inside		Ficus.Mono.Rc.Top	49	rcDef	T5.Map.findWithDefault	program0	Compiler.Ficus.Mono.Twin.twinProgram	ctx.cCaps
-c	field	may crash		Ficus.Mono.Rc.Walk	343	rcCase	Just	fc	T5.List.index	[ ( i, v, fc ) ]
-c	element	may crash		Ficus.Mono.Rc.Walk	343	rcCase		fc	T5.List.index	( i, v, fc )
-c	tuple	may crash		Ficus.Mono.Rc.Walk	343	rcCase		fc	T5.List.index	fc
-c	field	may crash		Ficus.Mono.Rc.Walk	343	rcCase	Just	fc	T5.List.index	plain i fc { mpRep = c, mpNode = PVar v }
-c	field	may crash inside		Ficus.Mono.Rc.Walk	343	rcCase	Just		Compiler.Ficus.Mono.Rc.Base.leafRange	( v, c, leafRange fs i )
-c	tuple	may crash inside		Ficus.Mono.Rc.Walk	343	rcCase			Compiler.Ficus.Mono.Rc.Base.leafRange	leafRange fs i
-c	library	recursion		Ficus.Mono.RcCheck	121	isReadable	Maybe.withDefault		Compiler.Ficus.Mono.RcCheck.isReadable	Maybe.map (isReadable sc) v.vRoot
-c	library	may crash		Ficus.Mono.RcCheck	409	fieldLeaves	List.length		T5.List.index	refLeaves (T5.List.index fs i)
-c	record	may crash inside		Ficus.Mono.RcCheck	417	specOf	cxTokens		Compiler.Ficus.Mono.Layout.objSizeClass	T5.Map.insert t (objSizeClass fcs) st.cxTokens
-c	library	may crash inside		Ficus.Mono.RcCheck	417	specOf	T5.Map.insert		Compiler.Ficus.Mono.Layout.objSizeClass	objSizeClass fcs
-c	library	recursion	part	Ficus.Mono.RcCheck	444	tailCheck	List.concat		local go	go env f :: List.map (\( _, b ) -> go env b) bs
-c	element	recursion	part	Ficus.Mono.RcCheck	444	tailCheck	::		local go	go env f
+c	field	may crash		Ficus.Mono.Rc.Walk	348	rcCase	Just	fc	T5.List.index	[ ( i, v, fc ) ]
+c	element	may crash		Ficus.Mono.Rc.Walk	348	rcCase		fc	T5.List.index	( i, v, fc )
+c	tuple	may crash		Ficus.Mono.Rc.Walk	348	rcCase		fc	T5.List.index	fc
+c	field	may crash		Ficus.Mono.Rc.Walk	348	rcCase	Just	fc	T5.List.index	plain i fc { mpRep = c, mpNode = PVar v }
+c	field	may crash inside		Ficus.Mono.Rc.Walk	348	rcCase	Just		Compiler.Ficus.Mono.Rc.Base.leafRange	( v, c, leafRange fs i )
+c	tuple	may crash inside		Ficus.Mono.Rc.Walk	348	rcCase			Compiler.Ficus.Mono.Rc.Base.leafRange	leafRange fs i
+c	library	recursion		Ficus.Mono.RcCheck	135	isReadable	Maybe.withDefault		Compiler.Ficus.Mono.RcCheck.isReadable	Maybe.map (isReadable sc) v.vRoot
+c	library	may crash		Ficus.Mono.RcCheck	423	fieldLeaves	List.length		T5.List.index	refLeaves (T5.List.index fs i)
+c	record	may crash inside		Ficus.Mono.RcCheck	431	specOf	cxTokens		Compiler.Ficus.Mono.Layout.objSizeClass	T5.Map.insert t (objSizeClass fcs) st.cxTokens
+c	library	may crash inside		Ficus.Mono.RcCheck	431	specOf	T5.Map.insert		Compiler.Ficus.Mono.Layout.objSizeClass	objSizeClass fcs
+c	library	recursion	part	Ficus.Mono.RcCheck	458	tailCheck	List.concat		local go	go env f :: List.map (\( _, b ) -> go env b) bs
+c	element	recursion	part	Ficus.Mono.RcCheck	458	tailCheck	::		local go	go env f
+c	field	recursion	part	Ficus.Mono.Reenter	57	joined	Enters	es	local go	T5.List.or (List.map (\(Enters u _) -> u) es)
+c	field	recursion	part	Ficus.Mono.Reenter	57	joined	Enters	es	local go	T5.Set.unions (List.map (\(Enters _ cs) -> cs) es)
+c	library	recursion	part	Ficus.Mono.Reenter	57	joined	T5.List.or	es	local go	List.map (\(Enters u _) -> u) es
+c	library	recursion	part	Ficus.Mono.Reenter	57	joined	List.map	es	local go	es
+c	library	recursion	part	Ficus.Mono.Reenter	57	joined	T5.Set.unions	es	local go	List.map (\(Enters _ cs) -> cs) es
+c	element	recursion	part	Ficus.Mono.Reenter	61	entersOf	::		local go	go r :: List.map go args
+c	element	recursion	part	Ficus.Mono.Reenter	61	entersOf	::		local go	go r
 c	library	recursion	part	Ficus.Mono.Reuse	73	placeToken	Maybe.map		local go	go False a
 c	library	recursion	part	Ficus.Mono.Reuse	73	placeToken	Maybe.map		local go	go tl b
 c	library	recursion	part	Ficus.Mono.Reuse	73	placeToken	Maybe.map		local firstOf	firstOf (List.map Tuple.second fs)
@@ -992,79 +1037,78 @@ c	library	recursion	part	Ficus.Mono.Reuse	144	reuseCandidates	List.concat		local
 c	element	recursion	part	Ficus.Mono.Reuse	144	reuseCandidates	::		local go	go f
 c	library	recursion	part	Ficus.Mono.RowShape	59	rowParams	T5.Set.member	inner	local go	inner
 c	library	recursion		Ficus.Mono.RowShape	59	rowParams	T5.Set.unions		local inField	direct :: List.map (inField seen) xs
+c	element	recursion	part	Ficus.Mono.RowShape	59	rowParams	::	direct	local go	direct
 c	element	recursion		Ficus.Mono.RowShape	59	rowParams	::		local inField	List.map (inField seen) xs
 c	library	recursion	part	Ficus.Mono.RowShape	59	rowParams	T5.Set.union		local inField	inField seen a
 c	library	recursion	part	Ficus.Mono.RowShape	59	rowParams	T5.Set.union		local inField	inField seen b
 c	library	recursion		Ficus.Mono.RowShape	59	rowParams	T5.Set.unions		local inField	List.map (inField seen) xs
-c	library	may crash		Ficus.Mono.Spec.Base	152	report	List.member	msg	T5.List.last	msg
-c	record	may crash		Ficus.Mono.Spec.Base	152	report	sErrors	msg	T5.List.last	msg :: s.sErrors
-c	element	may crash		Ficus.Mono.Spec.Base	152	report	::	msg	T5.List.last	msg
-c	library	may crash inside		Ficus.Mono.Spec.Base	212	polyValue	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.typed_.defs_
-c	library	may crash inside		Ficus.Mono.Spec.Base	212	polyValue	Basics.not	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.member n env
-c	library	may crash inside		Ficus.Mono.Spec.Base	212	polyValue	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	env
-c	library	recursion	part	Ficus.Mono.Spec.Base	247	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape text
-c	library	recursion	part	Ficus.Mono.Spec.Base	247	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape rest
-c	library	recursion	part	Ficus.Mono.Spec.Base	247	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape rest2
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	exprClass se region e
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	sizedLiteral se s True (T5.Integer.fromInt n) region
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specExpr se v
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se b
-c	library	recursion		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specExpr	T5.State.ok Tuple.pair |> T5.State.andMap (specExpr se c)
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se c
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	rowFieldsT enums se.seEnv t
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	T5.State.ok Tuple.pair |> T5.State.andMap (specPat se p)
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specPat se p
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specPat se pat
-c	record	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert lamId { mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult 
-c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	{ mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult = fcls , mdBody = Ju
-c	record	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
-c	field	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
-c	record	recursion		Ficus.Mono.Spec.Expr	302	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PTuple (List.map2 fitPat fs ps)
-c	field	recursion		Ficus.Mono.Spec.Expr	302	fitPat	PTuple		Compiler.Ficus.Mono.Spec.Expr.fitPat	List.map2 fitPat fs ps
-c	record	recursion	part	Ficus.Mono.Spec.Expr	302	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PAlias (fitPat c q) n
-c	field	recursion	part	Ficus.Mono.Spec.Expr	302	fitPat	PAlias		Compiler.Ficus.Mono.Spec.Expr.fitPat	fitPat c q
-c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PTuple [ x, y ] }) |> T5.State.andMap (specPat se a)
-c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a) |> T5.State.andMap (specPat se b)
-c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a)
-c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PCons x y }) |> T5.State.andMap (specPat se h)
-c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Src	ctx'	Compiler.Type.Dump.bindDefs	{ srcCtx = ctx_1 , srcDef = d , srcOuter = se.seEnv , srcLocals = locals , srcOwner = Just me , srcMembers = se.seMembers }
-c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
-c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcOuter	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
-c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcLocals	ctx'	Compiler.Type.Dump.bindDefs	locals
-c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcOwner	ctx'	Compiler.Type.Dump.bindDefs	Just me
-c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcMembers	ctx'	Compiler.Type.Dump.bindDefs	se.seMembers
-c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	me
-c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	se.seLocals
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	383	specLet		ctx'	Compiler.Type.Dump.bindDefs	defIdOf ctx_1 (defKeyOf d)
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	383	specLet		ctx'	Compiler.Type.Dump.bindDefs	srcFor locals_1 d
-c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	seCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
-c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	seLocals	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.union (T5.Map.fromList (List.filterMap (\d -> if not (isFun d) then Just ( defIdOf ctx_1 (defKeyOf d) , srcFor locals_1 d ) else Nothing ) defs
-c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	locals_1
-c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), srcFor locals_1 d )
-c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.State.ok	ctx'	Compiler.Type.Dump.bindDefs	( uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d)), v )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	383	specLet		ctx'	Compiler.Type.Dump.bindDefs	uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d))
-c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), meK )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	383	specLet		ctx'	Compiler.Type.Dump.bindDefs	meK
-c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx_1.typed_.defs_
-c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
-c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	did
-c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	Just me
-c	library	may crash inside		Ficus.Mono.Spec.Expr	430	specCall	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
-c	library	may crash inside		Ficus.Mono.Spec.Expr	466	specCall_1	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
-c	library	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	nodeType se (Recorder.exprKey region call)
-c	record	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	sWorkerFields	ctx'	Compiler.Type.Dump.bindDefs	Just ( ( se, u, sb ), view )
-c	field	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	( ( se, u, sb ), view )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker		ctx'	Compiler.Type.Dump.bindDefs	( se, u, sb )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker		ctx'	Compiler.Type.Dump.bindDefs	se
-c	record	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
-c	field	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
-c	record	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert i def s.sDone
-c	library	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	def
-c	tuple	may crash inside		Ficus.Mono.Spec.Growth	112	admit		ctx'	Compiler.Type.Dump.bindDefs	{ g | gChains = T5.Map.insert cid (T5.Map.insertWith min did size above) g.gChains , gGrown = if grown then T5.Map.insert did (count + 1) g.gGrown els
-c	record	may crash inside		Ficus.Mono.Spec.Growth	112	admit	gChains	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert cid (T5.Map.insertWith min did size above) g.gChains
-c	library	may crash inside		Ficus.Mono.Spec.Growth	112	admit	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insertWith min did size above
-c	library	may crash inside		Ficus.Mono.Spec.Growth	112	admit	T5.Map.insertWith	ctx'	Compiler.Type.Dump.bindDefs	size
+c	library	may crash inside		Ficus.Mono.Sized	195	kernelC	String.join	state	local param	args
+c	tuple	may crash inside		Ficus.Mono.Sized	195	kernelC		state	local param	args
+c	library	may crash		Ficus.Mono.Spec.Base	161	report	List.member	msg	T5.List.last	msg
+c	record	may crash		Ficus.Mono.Spec.Base	161	report	sErrors	msg	T5.List.last	msg :: s.sErrors
+c	element	may crash		Ficus.Mono.Spec.Base	161	report	::	msg	T5.List.last	msg
+c	library	may crash inside		Ficus.Mono.Spec.Base	221	polyValue	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.typed_.defs_
+c	library	may crash inside		Ficus.Mono.Spec.Base	221	polyValue	Basics.not	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.member n env
+c	library	may crash inside		Ficus.Mono.Spec.Base	221	polyValue	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	env
+c	library	recursion	part	Ficus.Mono.Spec.Base	256	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape text
+c	library	recursion	part	Ficus.Mono.Spec.Base	256	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape rest
+c	library	recursion	part	Ficus.Mono.Spec.Base	256	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape rest2
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	exprClass se region e
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	sizedLiteral se s True (T5.Integer.fromInt n) region
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specExpr se v
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se b
+c	library	recursion		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specExpr	T5.State.ok Tuple.pair |> T5.State.andMap (specExpr se c)
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se c
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	rowFieldsT enums se.seEnv t
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	T5.State.ok Tuple.pair |> T5.State.andMap (specPat se p)
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specPat se p
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specPat se pat
+c	record	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert lamId { mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult 
+c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	{ mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult = fcls , mdBody = Ju
+c	record	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
+c	field	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
+c	record	recursion		Ficus.Mono.Spec.Expr	303	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PTuple (List.map2 fitPat fs ps)
+c	field	recursion		Ficus.Mono.Spec.Expr	303	fitPat	PTuple		Compiler.Ficus.Mono.Spec.Expr.fitPat	List.map2 fitPat fs ps
+c	record	recursion	part	Ficus.Mono.Spec.Expr	303	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PAlias (fitPat c q) n
+c	field	recursion	part	Ficus.Mono.Spec.Expr	303	fitPat	PAlias		Compiler.Ficus.Mono.Spec.Expr.fitPat	fitPat c q
+c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PTuple [ x, y ] }) |> T5.State.andMap (specPat se a)
+c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a) |> T5.State.andMap (specPat se b)
+c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a)
+c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PCons x y }) |> T5.State.andMap (specPat se h)
+c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), d )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	384	specLet		ctx'	Compiler.Type.Dump.bindDefs	defIdOf ctx_1 (defKeyOf d)
+c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Src	ctx'	Compiler.Type.Dump.bindDefs	{ srcCtx = ctx_1 , srcDef = d , srcOuter = se.seEnv , srcLocals = se.seLocals , srcOwner = Just me , srcMembers = se.seMembers , srcGroup = funs }
+c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
+c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcOuter	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
+c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcLocals	ctx'	Compiler.Type.Dump.bindDefs	se.seLocals
+c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcOwner	ctx'	Compiler.Type.Dump.bindDefs	Just me
+c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcMembers	ctx'	Compiler.Type.Dump.bindDefs	se.seMembers
+c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	me
+c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	se.seLocals
+c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	seCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
+c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	seLocals	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.union (T5.Map.fromList (List.filterMap (\d -> if not (isFun d) then Just ( defIdOf ctx_1 (defKeyOf d), srcFor d ) else Nothing ) defs ) ) local
+c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	locals_1
+c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), srcFor d )
+c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.State.ok	ctx'	Compiler.Type.Dump.bindDefs	( uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d)), v )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	384	specLet		ctx'	Compiler.Type.Dump.bindDefs	uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d))
+c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), meK )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	384	specLet		ctx'	Compiler.Type.Dump.bindDefs	meK
+c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx_1.typed_.defs_
+c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
+c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	did
+c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	Just me
+c	library	may crash inside		Ficus.Mono.Spec.Expr	431	specCall	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
+c	library	may crash inside		Ficus.Mono.Spec.Expr	467	specCall_1	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
+c	library	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	nodeType se (Recorder.exprKey region call)
+c	record	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	sWorkerFields	ctx'	Compiler.Type.Dump.bindDefs	Just ( ( se, u, sb ), view )
+c	field	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	( ( se, u, sb ), view )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker		ctx'	Compiler.Type.Dump.bindDefs	( se, u, sb )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker		ctx'	Compiler.Type.Dump.bindDefs	se
+c	record	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
+c	field	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
+c	record	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert i def s.sDone
+c	library	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	def
 c	field	recursion		Ficus.Mono.Spec.Inference	131	determinedByMembers	TCon		local substKnown	List.map (substKnown known) args
 c	field	recursion	part	Ficus.Mono.Spec.Inference	131	determinedByMembers	TFun		local substKnown	substKnown known a
 c	field	recursion	part	Ficus.Mono.Spec.Inference	131	determinedByMembers	TFun		local substKnown	substKnown known b
@@ -1079,10 +1123,6 @@ c	field	recursion	part	Ficus.Mono.Spec.Inference	131	determinedByMembers	TAlias	
 c	tuple	recursion	part	Ficus.Mono.Spec.Inference	131	determinedByMembers			local substKnown	substKnown known x
 c	library	may crash inside		Ficus.Mono.Spec.Inference	131	determinedByMembers	Basics.not	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.member m se.seEnv
 c	library	may crash inside		Ficus.Mono.Spec.Inference	131	determinedByMembers	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
-c	library	may crash inside		Ficus.Mono.Spec.Keys	112	requestClone	T5.Map.elems	ctx'	Compiler.Type.Dump.bindDefs	case src of Compiler.Ficus.Mono.Spec.Base.Src r -> r.srcOuter
-c	record	may crash inside		Ficus.Mono.Spec.Keys	112	requestClone	sQueue	ctx'	Compiler.Type.Dump.bindDefs	T5.Seq.push s.sQueue ( cid, ck, src )
-c	library	may crash inside		Ficus.Mono.Spec.Keys	112	requestClone	T5.Seq.push	ctx'	Compiler.Type.Dump.bindDefs	( cid, ck, src )
-c	tuple	may crash inside		Ficus.Mono.Spec.Keys	112	requestClone		ctx'	Compiler.Type.Dump.bindDefs	src
 c	library	may crash inside		Ficus.Mono.Spec.Keys	173	keyFor	Basics.not	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.member n env
 c	library	may crash inside		Ficus.Mono.Spec.Keys	173	keyFor	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	env
 c	library	may crash inside		Ficus.Mono.Spec.Keys	173	keyFor	Basics.not	ctx'	Compiler.Type.Dump.bindDefs	T5.Set.null (Marks.marksOf marks cid i)
@@ -1323,58 +1363,57 @@ make	field	recursion		Generate.JavaScript	669	merge	Trie		Compiler.Generate.Java
 make	record	may crash inside		Generate.JavaScript	669	merge	main_		Compiler.Generate.JavaScript.checkedMerge	checkedMerge r.main_ r.main_
 make	record	recursion		Generate.JavaScript	669	merge	subs_		Compiler.Generate.JavaScript.merge	T5.Map.unionWith merge r.subs_ r.subs_
 make	library	recursion	part	Generate.JavaScript	669	merge	T5.Map.unionWith	r	local addDeps	r.subs_
-make	field	recursion		Generate.JavaScript.Builder	155	makeLevel	Level		Compiler.Generate.JavaScript.Builder.makeLevel	makeLevel (level + 1) tabs
-make	library	recursion		Generate.JavaScript.Builder	184	fromStmtBlock	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromStmt	List.map (fromStmt level) stmts
-make	library	recursion	part	Generate.JavaScript.Builder	189	fromStmt	Kernel.Builder.append		Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
-make	library	recursion	part	Generate.JavaScript.Builder	189	fromStmt	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever expr
-make	library	recursion	part	Generate.JavaScript.Builder	189	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromExpr	[ indent , Kernel.Builder.stringUtf8 "if (" , Tuple.second (fromExpr level Whatever condition) , Kernel.Builder.stringUtf8 ") {\n" , fromStmt nextLeve
-make	element	recursion	part	Generate.JavaScript.Builder	189	fromStmt			Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever condition)
-make	library	recursion	part	Generate.JavaScript.Builder	189	fromStmt	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever condition
-make	library	recursion		Generate.JavaScript.Builder	189	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromExpr	[ indent , Kernel.Builder.stringUtf8 "switch (" , Tuple.second (fromExpr level Whatever expr) , Kernel.Builder.stringUtf8 ") {\n" , Kernel.Builder.con
-make	element	recursion	part	Generate.JavaScript.Builder	189	fromStmt			Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
-make	library	recursion		Generate.JavaScript.Builder	189	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromClause	List.map (fromClause nextLevel) clauses
-make	library	recursion	part	Generate.JavaScript.Builder	189	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromExpr	[ indent , Kernel.Builder.stringUtf8 "while (" , Tuple.second (fromExpr level Whatever expr) , Kernel.Builder.stringUtf8 ") {\n" , fromStmt nextLevel 
-make	library	recursion	part	Generate.JavaScript.Builder	189	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromStmt	[ indent , label.toBuilder , Kernel.Builder.stringUtf8 ":\n" , fromStmt level stmt ]
-make	library	recursion	part	Generate.JavaScript.Builder	189	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromStmt	[ indent , Kernel.Builder.stringUtf8 "try {\n" , fromStmt nextLevel tryStmt , indent , Kernel.Builder.stringUtf8 "} catch (" , errorName.toBuilder , K
-make	library	recursion	part	Generate.JavaScript.Builder	278	fromClause	Kernel.Builder.append		Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
-make	library	recursion	part	Generate.JavaScript.Builder	278	fromClause	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever expr
-make	library	recursion		Generate.JavaScript.Builder	294	varToBuilder	Kernel.Builder.append		Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
-make	library	recursion		Generate.JavaScript.Builder	294	varToBuilder	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever expr
-make	tuple	recursion	part	Generate.JavaScript.Builder	334	fromExpr		lines	Compiler.Generate.JavaScript.Builder.fromExpr	lines
-make	tuple	recursion	part	Generate.JavaScript.Builder	334	fromExpr		builder	Compiler.Generate.JavaScript.Builder.fromExpr	parensFor grouping (Kernel.Builder.append (fromPrefix op) builder)
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
-make	tuple	recursion	part	Generate.JavaScript.Builder	334	fromExpr		leftLines	Compiler.Generate.JavaScript.Builder.fromExpr	merge leftLines rightLines
-make	tuple	recursion	part	Generate.JavaScript.Builder	334	fromExpr		left	Compiler.Generate.JavaScript.Builder.fromExpr	parensFor grouping (Kernel.Builder.append left (Kernel.Builder.append (fromInfix op) right) )
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	left	Compiler.Generate.JavaScript.Builder.fromExpr	left
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	right	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (fromInfix op) right
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	right	Compiler.Generate.JavaScript.Builder.fromExpr	right
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Atomic condExpr
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Atomic thenExpr
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Atomic elseExpr
-make	tuple	recursion	part	Generate.JavaScript.Builder	334	fromExpr		condB	Compiler.Generate.JavaScript.Builder.fromExpr	parensFor grouping (Kernel.Builder.append condB (Kernel.Builder.append (Kernel.Builder.stringUtf8 " ? ") (Kernel.Builder.append thenB (Kernel.Builder.
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	condB	Compiler.Generate.JavaScript.Builder.fromExpr	condB
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	thenB	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 " ? ") (Kernel.Builder.append thenB (Kernel.Builder.append (Kernel.Builder.stringUtf8 " : ") elseB) )
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	thenB	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append thenB (Kernel.Builder.append (Kernel.Builder.stringUtf8 " : ") elseB)
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	thenB	Compiler.Generate.JavaScript.Builder.fromExpr	thenB
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	elseB	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 " : ") elseB
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	elseB	Compiler.Generate.JavaScript.Builder.fromExpr	elseB
-make	tuple	recursion	part	Generate.JavaScript.Builder	334	fromExpr		leftLines	Compiler.Generate.JavaScript.Builder.fromLValue	merge leftLines rightLines
-make	tuple	recursion	part	Generate.JavaScript.Builder	334	fromExpr		left	Compiler.Generate.JavaScript.Builder.fromLValue	parensFor grouping (Kernel.Builder.append left (Kernel.Builder.append (Kernel.Builder.stringUtf8 " = ") right) )
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	left	Compiler.Generate.JavaScript.Builder.fromLValue	left
-make	library	recursion	part	Generate.JavaScript.Builder	334	fromExpr	Kernel.Builder.append	right	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 " = ") right
-make	tuple	recursion		Generate.JavaScript.Builder	450	fromField		lines	Compiler.Generate.JavaScript.Builder.fromExpr	lines
-make	tuple	recursion		Generate.JavaScript.Builder	450	fromField		builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append field.toBuilder (Kernel.Builder.append (Kernel.Builder.stringUtf8 ": ") builder)
-make	library	recursion		Generate.JavaScript.Builder	450	fromField	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 ": ") builder
-make	library	recursion		Generate.JavaScript.Builder	450	fromField	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
-make	tuple	recursion		Generate.JavaScript.Builder	477	makeDot		lines	Compiler.Generate.JavaScript.Builder.fromExpr	lines
-make	tuple	recursion		Generate.JavaScript.Builder	477	makeDot		builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append builder (Kernel.Builder.append (Kernel.Builder.stringUtf8 ".") field.toBuilder)
-make	library	recursion		Generate.JavaScript.Builder	477	makeDot	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
-make	tuple	recursion		Generate.JavaScript.Builder	485	makeBracketed		lines	Compiler.Generate.JavaScript.Builder.fromExpr	merge lines bracketedLines
-make	tuple	recursion		Generate.JavaScript.Builder	485	makeBracketed		builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append builder (Kernel.Builder.append (Kernel.Builder.stringUtf8 "[") (Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf
-make	library	recursion		Generate.JavaScript.Builder	485	makeBracketed	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
-make	library	recursion		Generate.JavaScript.Builder	485	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 "[") (Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf8 "]"))
-make	library	recursion		Generate.JavaScript.Builder	485	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf8 "]")
-make	library	recursion		Generate.JavaScript.Builder	485	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	bracketedBuilder
+make	library	recursion		Generate.JavaScript.Builder	192	fromStmtBlock	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromStmt	List.map (fromStmt level) stmts
+make	library	recursion	part	Generate.JavaScript.Builder	197	fromStmt	Kernel.Builder.append		Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
+make	library	recursion	part	Generate.JavaScript.Builder	197	fromStmt	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever expr
+make	library	recursion	part	Generate.JavaScript.Builder	197	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromExpr	[ indent , Kernel.Builder.stringUtf8 "if (" , Tuple.second (fromExpr level Whatever condition) , Kernel.Builder.stringUtf8 ") {\n" , fromStmt nextLeve
+make	element	recursion	part	Generate.JavaScript.Builder	197	fromStmt			Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever condition)
+make	library	recursion	part	Generate.JavaScript.Builder	197	fromStmt	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever condition
+make	library	recursion		Generate.JavaScript.Builder	197	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromExpr	[ indent , Kernel.Builder.stringUtf8 "switch (" , Tuple.second (fromExpr level Whatever expr) , Kernel.Builder.stringUtf8 ") {\n" , Kernel.Builder.con
+make	element	recursion	part	Generate.JavaScript.Builder	197	fromStmt			Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
+make	library	recursion		Generate.JavaScript.Builder	197	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromClause	List.map (fromClause nextLevel) clauses
+make	library	recursion	part	Generate.JavaScript.Builder	197	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromExpr	[ indent , Kernel.Builder.stringUtf8 "while (" , Tuple.second (fromExpr level Whatever expr) , Kernel.Builder.stringUtf8 ") {\n" , fromStmt nextLevel 
+make	library	recursion	part	Generate.JavaScript.Builder	197	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromStmt	[ indent , label.toBuilder , Kernel.Builder.stringUtf8 ":\n" , fromStmt level stmt ]
+make	library	recursion	part	Generate.JavaScript.Builder	197	fromStmt	Kernel.Builder.concat		Compiler.Generate.JavaScript.Builder.fromStmt	[ indent , Kernel.Builder.stringUtf8 "try {\n" , fromStmt nextLevel tryStmt , indent , Kernel.Builder.stringUtf8 "} catch (" , errorName.toBuilder , K
+make	library	recursion	part	Generate.JavaScript.Builder	290	fromClause	Kernel.Builder.append		Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
+make	library	recursion	part	Generate.JavaScript.Builder	290	fromClause	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever expr
+make	library	recursion		Generate.JavaScript.Builder	310	varToBuilder	Kernel.Builder.append		Compiler.Generate.JavaScript.Builder.fromExpr	Tuple.second (fromExpr level Whatever expr)
+make	library	recursion		Generate.JavaScript.Builder	310	varToBuilder	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Whatever expr
+make	tuple	recursion	part	Generate.JavaScript.Builder	350	fromExpr		lines	Compiler.Generate.JavaScript.Builder.fromExpr	lines
+make	tuple	recursion	part	Generate.JavaScript.Builder	350	fromExpr		builder	Compiler.Generate.JavaScript.Builder.fromExpr	parensFor grouping (Kernel.Builder.append (fromPrefix op) builder)
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
+make	tuple	recursion	part	Generate.JavaScript.Builder	350	fromExpr		leftLines	Compiler.Generate.JavaScript.Builder.fromExpr	merge leftLines rightLines
+make	tuple	recursion	part	Generate.JavaScript.Builder	350	fromExpr		left	Compiler.Generate.JavaScript.Builder.fromExpr	parensFor grouping (Kernel.Builder.append left (Kernel.Builder.append (fromInfix op) right) )
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	left	Compiler.Generate.JavaScript.Builder.fromExpr	left
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	right	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (fromInfix op) right
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	right	Compiler.Generate.JavaScript.Builder.fromExpr	right
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Atomic condExpr
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Atomic thenExpr
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Tuple.second		Compiler.Generate.JavaScript.Builder.fromExpr	fromExpr level Atomic elseExpr
+make	tuple	recursion	part	Generate.JavaScript.Builder	350	fromExpr		condB	Compiler.Generate.JavaScript.Builder.fromExpr	parensFor grouping (Kernel.Builder.append condB (Kernel.Builder.append (Kernel.Builder.stringUtf8 " ? ") (Kernel.Builder.append thenB (Kernel.Builder.
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	condB	Compiler.Generate.JavaScript.Builder.fromExpr	condB
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	thenB	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 " ? ") (Kernel.Builder.append thenB (Kernel.Builder.append (Kernel.Builder.stringUtf8 " : ") elseB) )
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	thenB	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append thenB (Kernel.Builder.append (Kernel.Builder.stringUtf8 " : ") elseB)
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	thenB	Compiler.Generate.JavaScript.Builder.fromExpr	thenB
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	elseB	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 " : ") elseB
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	elseB	Compiler.Generate.JavaScript.Builder.fromExpr	elseB
+make	tuple	recursion	part	Generate.JavaScript.Builder	350	fromExpr		leftLines	Compiler.Generate.JavaScript.Builder.fromLValue	merge leftLines rightLines
+make	tuple	recursion	part	Generate.JavaScript.Builder	350	fromExpr		left	Compiler.Generate.JavaScript.Builder.fromLValue	parensFor grouping (Kernel.Builder.append left (Kernel.Builder.append (Kernel.Builder.stringUtf8 " = ") right) )
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	left	Compiler.Generate.JavaScript.Builder.fromLValue	left
+make	library	recursion	part	Generate.JavaScript.Builder	350	fromExpr	Kernel.Builder.append	right	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 " = ") right
+make	tuple	recursion		Generate.JavaScript.Builder	471	fromField		lines	Compiler.Generate.JavaScript.Builder.fromExpr	lines
+make	tuple	recursion		Generate.JavaScript.Builder	471	fromField		builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append field.toBuilder (Kernel.Builder.append (Kernel.Builder.stringUtf8 ": ") builder)
+make	library	recursion		Generate.JavaScript.Builder	471	fromField	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 ": ") builder
+make	library	recursion		Generate.JavaScript.Builder	471	fromField	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
+make	tuple	recursion		Generate.JavaScript.Builder	498	makeDot		lines	Compiler.Generate.JavaScript.Builder.fromExpr	lines
+make	tuple	recursion		Generate.JavaScript.Builder	498	makeDot		builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append builder (Kernel.Builder.append (Kernel.Builder.stringUtf8 ".") field.toBuilder)
+make	library	recursion		Generate.JavaScript.Builder	498	makeDot	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
+make	tuple	recursion		Generate.JavaScript.Builder	506	makeBracketed		lines	Compiler.Generate.JavaScript.Builder.fromExpr	merge lines bracketedLines
+make	tuple	recursion		Generate.JavaScript.Builder	506	makeBracketed		builder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append builder (Kernel.Builder.append (Kernel.Builder.stringUtf8 "[") (Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf
+make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Builder.append	builder	Compiler.Generate.JavaScript.Builder.fromExpr	builder
+make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 "[") (Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf8 "]"))
+make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf8 "]")
+make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	bracketedBuilder
 make	field	recursion		Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_list N.fromArray)) [ JS.Array <| List.map (generateJsExpr mode) entries ]
 make	field	recursion		Generate.JavaScript.Expression	60	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ JS.Array <| List.map (generateJsExpr mode) entries ]
 make	element	recursion		Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Array <| List.map (generateJsExpr mode) entries
@@ -1636,9 +1675,9 @@ c	library	recursion		Parse.Expression	509	chompLetDef	Compiler.Parse.Primitives.
 c	library	recursion		Parse.Expression	521	definition	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Expression.chompDefArgsAndBody	[ P.chain (word1 58 E.DefEquals) <| \_ -> P.chain (Space.chompAndCheckIndent E.DefSpace E.DefIndentType) <| \_ -> P.chain (specialize E.DefType Type.e
 c	element	recursion	part	Parse.Members	174	deriveImports	::		local dedupe	dedupe (modul :: seen) rest
 c	library	recursion		Parse.Pattern	38	termHelp	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Pattern.tuple	[ record start , tuple start , list start , P.chain wildcard <| \_ -> addEnd start Src.PAnything , P.chain (Var.lower N.fromAddr E.PStart) <| \name ->
-c	library	recursion		Parse.Pattern	199	tuple	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Pattern.expression	[ P.chain (P.specialize E.PTupleExpr expression) <| \( pattern, end ) -> P.chain (Space.checkIndent end E.PTupleIndentEnd) <| \_ -> tupleHelp start pa
-c	library	recursion		Parse.Pattern	234	list	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Pattern.expression	[ P.chain (P.specialize E.PListExpr expression) <| \( pattern, end ) -> P.chain (Space.checkIndent end E.PListIndentEnd) <| \_ -> listHelp start [ pat
-c	library	recursion		Parse.Pattern	306	exprPart	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Pattern.term	[ P.chain getPosition <| \start -> P.chain (Var.foreignUpper N.fromAddr E.PStart) <| \upper -> P.chain getPosition <| \end -> exprPartArgs (A.region s
+c	library	recursion		Parse.Pattern	198	tuple	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Pattern.expression	[ P.chain (P.specialize E.PTupleExpr expression) <| \( pattern, end ) -> P.chain (Space.checkIndent end E.PTupleIndentEnd) <| \_ -> tupleHelp start pa
+c	library	recursion		Parse.Pattern	233	list	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Pattern.expression	[ P.chain (P.specialize E.PListExpr expression) <| \( pattern, end ) -> P.chain (Space.checkIndent end E.PListIndentEnd) <| \_ -> listHelp start [ pat
+c	library	recursion		Parse.Pattern	305	exprPart	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Pattern.term	[ P.chain getPosition <| \start -> P.chain (Var.foreignUpper N.fromAddr E.PStart) <| \upper -> P.chain getPosition <| \end -> exprPartArgs (A.region s
 c	library	recursion		Parse.Type	102	expression	Compiler.Parse.Primitives.oneOf		Compiler.Parse.Type.app	[ app start , Compiler.Parse.Primitives.chain term <| \eterm -> Compiler.Parse.Primitives.chain getPosition <| \end -> Compiler.Parse.Primitives.chain
 c	library	may crash		Reporting.Doc	124	commaSep	List.map		T5.List.init	T5.List.init names
 c	element	may crash		Reporting.Doc	124	commaSep			T5.List.last	addStyle (T5.List.last names)
@@ -1760,25 +1799,25 @@ c	library	may crash		Type.Dump	379	groupsOfDecls	T5.Map.insert	gid	T5.List.minim
 c	tuple	may crash		Type.Dump	379	groupsOfDecls		gid	T5.List.minimum	gid
 c	library	may crash		Type.Dump	433	walkPattern	Compiler.AST.Prim.Name.toChars		T5.Crash.error	case pat of Can.PCtor r -> r.p_name_ _ -> T5.Crash.error "No match in record selector _p_name"
 c	library	may crash		Type.Dump	433	walkPattern	T5.State.forEach		T5.Crash.error	case p of Can.PCtor r -> r.p_args_ _ -> T5.Crash.error "No match in record selector _p_args"
-c	library	may crash inside		Type.Dump	581	calleeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.vals_
-c	field	may crash inside		Type.Dump	581	calleeOf	Just	ctx'	Compiler.Type.Dump.bindDefs	( ctx.home_, name )
-c	tuple	may crash inside		Type.Dump	581	calleeOf		ctx'	Compiler.Type.Dump.bindDefs	ctx.home_
-c	library	may crash inside		Type.Dump	609	calleeId	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	calleeOf ctx e
-c	library	may crash inside		Type.Dump	609	calleeId	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.vals_
-c	field	may crash inside		Type.Dump	609	calleeId	Just	ctx'	Compiler.Type.Dump.bindDefs	defIdOf ctx key
-c	library	recursion		Type.Dump	655	rowVarNames	T5.Set.unions		Compiler.Type.Dump.rowVarNames	List.map rowVarNames args
-c	library	recursion	part	Type.Dump	655	rowVarNames	T5.Set.union		Compiler.Type.Dump.rowVarNames	rowVarNames a
-c	library	recursion	part	Type.Dump	655	rowVarNames	T5.Set.union		Compiler.Type.Dump.rowVarNames	rowVarNames b
-c	library	recursion		Type.Dump	655	rowVarNames	T5.Set.unions		Compiler.Type.Dump.rowVarNames	Maybe.withDefault T5.Set.empty (Maybe.map extVars ext) :: List.map rowVarNames (T5.Map.elems fields)
-c	element	recursion		Type.Dump	655	rowVarNames	::		Compiler.Type.Dump.rowVarNames	List.map rowVarNames (T5.Map.elems fields)
-c	library	recursion	part	Type.Dump	655	rowVarNames	T5.Set.unions		Compiler.Type.Dump.rowVarNames	[ rowVarNames a, rowVarNames b, rowVarNames c ]
-c	element	recursion	part	Type.Dump	655	rowVarNames			Compiler.Type.Dump.rowVarNames	rowVarNames a
-c	element	recursion	part	Type.Dump	655	rowVarNames			Compiler.Type.Dump.rowVarNames	rowVarNames b
-c	element	recursion	part	Type.Dump	655	rowVarNames			Compiler.Type.Dump.rowVarNames	rowVarNames c
-c	library	may crash inside		Type.Dump	824	schemeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.typed_.nodes_
-c	library	may crash inside		Type.Dump	824	schemeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.vals_
-c	library	may crash inside		Type.Dump	824	schemeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.typed_.defs_
-c	library	recursion		Type.Dump	898	hasFunction	Maybe.withDefault		Compiler.Type.Dump.hasFunction	Maybe.map hasFunction ext
+c	library	may crash inside		Type.Dump	582	calleeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.vals_
+c	field	may crash inside		Type.Dump	582	calleeOf	Just	ctx'	Compiler.Type.Dump.bindDefs	( ctx.home_, name )
+c	tuple	may crash inside		Type.Dump	582	calleeOf		ctx'	Compiler.Type.Dump.bindDefs	ctx.home_
+c	library	may crash inside		Type.Dump	610	calleeId	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	calleeOf ctx e
+c	library	may crash inside		Type.Dump	610	calleeId	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.vals_
+c	field	may crash inside		Type.Dump	610	calleeId	Just	ctx'	Compiler.Type.Dump.bindDefs	defIdOf ctx key
+c	library	recursion		Type.Dump	656	rowVarNames	T5.Set.unions		Compiler.Type.Dump.rowVarNames	List.map rowVarNames args
+c	library	recursion	part	Type.Dump	656	rowVarNames	T5.Set.union		Compiler.Type.Dump.rowVarNames	rowVarNames a
+c	library	recursion	part	Type.Dump	656	rowVarNames	T5.Set.union		Compiler.Type.Dump.rowVarNames	rowVarNames b
+c	library	recursion		Type.Dump	656	rowVarNames	T5.Set.unions		Compiler.Type.Dump.rowVarNames	Maybe.withDefault T5.Set.empty (Maybe.map extVars ext) :: List.map rowVarNames (T5.Map.elems fields)
+c	element	recursion		Type.Dump	656	rowVarNames	::		Compiler.Type.Dump.rowVarNames	List.map rowVarNames (T5.Map.elems fields)
+c	library	recursion	part	Type.Dump	656	rowVarNames	T5.Set.unions		Compiler.Type.Dump.rowVarNames	[ rowVarNames a, rowVarNames b, rowVarNames c ]
+c	element	recursion	part	Type.Dump	656	rowVarNames			Compiler.Type.Dump.rowVarNames	rowVarNames a
+c	element	recursion	part	Type.Dump	656	rowVarNames			Compiler.Type.Dump.rowVarNames	rowVarNames b
+c	element	recursion	part	Type.Dump	656	rowVarNames			Compiler.Type.Dump.rowVarNames	rowVarNames c
+c	library	may crash inside		Type.Dump	825	schemeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.typed_.nodes_
+c	library	may crash inside		Type.Dump	825	schemeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.vals_
+c	library	may crash inside		Type.Dump	825	schemeOf	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx.typed_.defs_
+c	library	recursion		Type.Dump	899	hasFunction	Maybe.withDefault		Compiler.Type.Dump.hasFunction	Maybe.map hasFunction ext
 c	field	recursion	part	Type.Error	482	diffAliasedRecord	Just		Compiler.Type.Error.diffRecord	diffRecord localizer fields1 ext1 fields2 ext2
 c	element	recursion	part	Type.Members	133	defsOf	::		Compiler.Type.Members.defsOf	defsOf rest
 c	element	recursion	part	Type.Members	133	defsOf	::		Compiler.Type.Members.defsOf	more ++ defsOf rest
@@ -1810,13 +1849,13 @@ c	library	may crash		Type.Type	481	termToErrorType	T5.StateM.ok		T5.Crash.crash	
 c	library	recursion	part	Type.Type	481	termToErrorType	T5.StateM.andMap		Compiler.Type.Type.variableToErrorType	T5.StateM.ok ET.Pair |> T5.StateM.andMap (variableToErrorType a)
 c	library	recursion	part	Type.Type	481	termToErrorType	T5.StateM.andMap		Compiler.Type.Type.variableToErrorType	T5.StateM.ok ET.Triple |> T5.StateM.andMap (variableToErrorType a) |> T5.StateM.andMap (variableToErrorType b)
 c	library	recursion	part	Type.Type	481	termToErrorType	T5.StateM.andMap		Compiler.Type.Type.variableToErrorType	T5.StateM.ok ET.Triple |> T5.StateM.andMap (variableToErrorType a)
-c	record	may crash		Build	635	toImportErrors	region_		T5.Map.require	T5.Map.require "Build.toImportErrors" 651 name regionDict Module.toChars
-other	library	may crash inside		Build	1107	finalizeReplArtifacts	T5.IO.ok	ms	Builder.Build.addInside	Ok { repl_home_ = h , repl_modules_ = m :: ms , repl_localizer_ = L.fromModule modul , repl_annotations_ = r.types_ }
-other	field	may crash inside		Build	1107	finalizeReplArtifacts	Ok	ms	Builder.Build.addInside	{ repl_home_ = h , repl_modules_ = m :: ms , repl_localizer_ = L.fromModule modul , repl_annotations_ = r.types_ }
-other	record	may crash inside		Build	1107	finalizeReplArtifacts	repl_modules_	ms	Builder.Build.addInside	m :: ms
-other	element	may crash inside		Build	1107	finalizeReplArtifacts	::	ms	Builder.Build.addInside	ms
-c	field	may crash inside		Build	1392	toArtifacts	Ok		Builder.Build.addInside	{ name_ = projectTypeToPkg r.project_ , deps_ = foreigns , roots_ = roots , modules_ = T5.Map.foldrWithKey addInside (NE.foldr addOutside [] rootResul
-c	record	may crash inside		Build	1392	toArtifacts	modules_		Builder.Build.addInside	T5.Map.foldrWithKey addInside (NE.foldr addOutside [] rootResults) results
+c	record	may crash		Build	638	toImportErrors	region_		T5.Map.require	T5.Map.require "Build.toImportErrors" 654 name regionDict Module.toChars
+other	library	may crash inside		Build	1106	finalizeReplArtifacts	T5.IO.ok	ms	Builder.Build.addInside	Ok { repl_home_ = h , repl_modules_ = m :: ms , repl_localizer_ = L.fromModule modul , repl_annotations_ = r.types_ }
+other	field	may crash inside		Build	1106	finalizeReplArtifacts	Ok	ms	Builder.Build.addInside	{ repl_home_ = h , repl_modules_ = m :: ms , repl_localizer_ = L.fromModule modul , repl_annotations_ = r.types_ }
+other	record	may crash inside		Build	1106	finalizeReplArtifacts	repl_modules_	ms	Builder.Build.addInside	m :: ms
+other	element	may crash inside		Build	1106	finalizeReplArtifacts	::	ms	Builder.Build.addInside	ms
+c	field	may crash inside		Build	1391	toArtifacts	Ok		Builder.Build.addInside	{ name_ = projectTypeToPkg r.project_ , deps_ = foreigns , roots_ = roots , modules_ = T5.Map.foldrWithKey addInside (NE.foldr addOutside [] rootResul
+c	record	may crash inside		Build	1391	toArtifacts	modules_		Builder.Build.addInside	T5.Map.foldrWithKey addInside (NE.foldr addOutside [] rootResults) results
 other	library	may crash		Deps.Bump	19	getPossibilities	List.map		T5.List.last	T5.List.last
 other	element	may crash		Deps.Bump	19	getPossibilities	::	minorPoints	T5.List.last	List.map (\v -> ( v, V.bumpMinor v, M.MINOR )) minorPoints ++ List.map (\v -> ( v, V.bumpPatch v, M.PATCH )) patchPoints
 other	library	may crash		Deps.Bump	19	getPossibilities	List.map	minorPoints	T5.List.last	minorPoints
@@ -1879,21 +1918,21 @@ c	field	may crash inside		Graph	176	withMinimalCycle	MinimalCycle		local finaliz
 c	field	may crash inside		Graph	176	withMinimalCycle	MinimalCycle	is	local bfs	List.map finalize is
 c	library	may crash inside		Graph	176	withMinimalCycle	List.map	is	local bfs	is
 c	library	may crash		ThreadSafe.Cell	34	read	Maybe.withDefault	given	T5.Crash.error	given
-other	library	may crash inside	part	Terminal	119	getCompIndex	T5.IO.ok		Terminal.Terminal.findIndex	( findIndex 1 point rawChunks , List.map (\v -> String.fromList (List.map Tuple.first v)) rawChunks )
-other	tuple	may crash inside	part	Terminal	119	getCompIndex			Terminal.Terminal.findIndex	findIndex 1 point rawChunks
-other	library	may crash		Terminal	148	findIndex	Tuple.second		T5.List.head	T5.List.head chunk
-other	library	may crash		Terminal	148	findIndex	Tuple.second		T5.List.last	T5.List.last chunk
-c	element	may crash inside		Terminal.Error	189	exitWithOverview			Terminal.Terminal.Error.toSummary	Kernel.Doc.indent 4 <| stack <| List.filterMap (toSummary exeName) commands
-c	element	may crash inside		Terminal.Error	189	exitWithOverview			Terminal.Terminal.Error.toCommandList	Kernel.Doc.indent 4 <| Kernel.Doc.dullcyan <| toCommandList exeName commands
-c	library	may crash inside		Terminal.Error	189	exitWithOverview	Kernel.Doc.indent		Terminal.Terminal.Error.toSummary	stack <| List.filterMap (toSummary exeName) commands
-c	library	may crash inside		Terminal.Error	189	exitWithOverview	Kernel.Doc.indent		Terminal.Terminal.Error.toCommandList	Kernel.Doc.dullcyan <| toCommandList exeName commands
-c	library	may crash		Terminal.Error	203	toSummary	Kernel.Doc.vcat		T5.List.head	[ Kernel.Doc.cyan <| argsToDoc (exeName ++ " " ++ name) (T5.List.head args) , Kernel.Doc.indent 4 <| reflow summaryString ]
-c	element	may crash		Terminal.Error	203	toSummary			T5.List.head	Kernel.Doc.cyan <| argsToDoc (exeName ++ " " ++ name) (T5.List.head args)
-c	library	may crash		Terminal.Error	233	exitWithUnknown	List.map		T5.List.init	T5.List.init abcs
-c	element	may crash		Terminal.Error	233	exitWithUnknown			T5.List.last	T5.List.last abcs
-c	element	may crash		Terminal.Error	233	exitWithUnknown		suggestions	T5.List.init	Kernel.Doc.fillSep <| [ Kernel.Doc.text "There" , Kernel.Doc.text "is" , Kernel.Doc.text "no" , toRed unknown , Kernel.Doc.text "command." ] ++ sugges
-c	library	may crash		Terminal.Error	233	exitWithUnknown	Kernel.Doc.fillSep	suggestions	T5.List.init	[ Kernel.Doc.text "There" , Kernel.Doc.text "is" , Kernel.Doc.text "no" , toRed unknown , Kernel.Doc.text "command." ] ++ suggestions
-c	library	may crash		Terminal.Error	264	exitWithError	T5.IO.chain		T5.List.head	case err of BadFlag flagError -> flagErrorToDocs flagError BadArgs argErrors -> case argErrors of [] -> T5.IO.ok [ reflow "I was not expecting any arg
+other	library	may crash inside	part	Terminal	130	getCompIndex	T5.IO.ok		Terminal.Terminal.findIndex	( findIndex 1 point rawChunks , List.map (\v -> String.fromList (List.map Tuple.first v)) rawChunks )
+other	tuple	may crash inside	part	Terminal	130	getCompIndex			Terminal.Terminal.findIndex	findIndex 1 point rawChunks
+other	library	may crash		Terminal	159	findIndex	Tuple.second		T5.List.head	T5.List.head chunk
+other	library	may crash		Terminal	159	findIndex	Tuple.second		T5.List.last	T5.List.last chunk
+c	element	may crash inside		Terminal.Error	133	exitWithOverview			Terminal.Terminal.Error.toSummary	Kernel.Doc.indent 4 <| stack <| List.filterMap (toSummary exeName) commands
+c	element	may crash inside		Terminal.Error	133	exitWithOverview			Terminal.Terminal.Error.toCommandList	Kernel.Doc.indent 4 <| Kernel.Doc.dullcyan <| toCommandList exeName commands
+c	library	may crash inside		Terminal.Error	133	exitWithOverview	Kernel.Doc.indent		Terminal.Terminal.Error.toSummary	stack <| List.filterMap (toSummary exeName) commands
+c	library	may crash inside		Terminal.Error	133	exitWithOverview	Kernel.Doc.indent		Terminal.Terminal.Error.toCommandList	Kernel.Doc.dullcyan <| toCommandList exeName commands
+c	library	may crash		Terminal.Error	147	toSummary	Kernel.Doc.vcat		T5.List.head	[ Kernel.Doc.cyan <| argsToDoc (exeName ++ " " ++ r.name_) (T5.List.head r.argForms_) , Kernel.Doc.indent 4 <| reflow summaryString ]
+c	element	may crash		Terminal.Error	147	toSummary			T5.List.head	Kernel.Doc.cyan <| argsToDoc (exeName ++ " " ++ r.name_) (T5.List.head r.argForms_)
+c	library	may crash		Terminal.Error	177	exitWithUnknown	List.map		T5.List.init	T5.List.init abcs
+c	element	may crash		Terminal.Error	177	exitWithUnknown			T5.List.last	T5.List.last abcs
+c	element	may crash		Terminal.Error	177	exitWithUnknown		suggestions	T5.List.init	Kernel.Doc.fillSep <| [ Kernel.Doc.text "There" , Kernel.Doc.text "is" , Kernel.Doc.text "no" , toRed unknown , Kernel.Doc.text "command." ] ++ sugges
+c	library	may crash		Terminal.Error	177	exitWithUnknown	Kernel.Doc.fillSep	suggestions	T5.List.init	[ Kernel.Doc.text "There" , Kernel.Doc.text "is" , Kernel.Doc.text "no" , toRed unknown , Kernel.Doc.text "command." ] ++ suggestions
+c	library	may crash		Terminal.Error	208	exitWithError	T5.IO.chain		T5.List.head	case err of BadFlag flagError -> flagErrorToDocs flagError BadArgs argErrors -> case argErrors of [] -> T5.IO.ok [ reflow "I was not expecting any arg
 other	library	may crash inside		Bump	82	bump	List.map		Builder.Deps.Bump.getPossibilities	Bump.getPossibilities knownVersions
 other	field	may crash		Bump	82	bump	BumpUnexpectedVersion		T5.List.head	List.map T5.List.head (T5.List.group (List.sort bumpableVersions))
 other	library	may crash		Bump	82	bump	List.map		T5.List.head	T5.List.head
@@ -1917,19 +1956,23 @@ other	field	may crash		Install	214	makePkgPlan	Changes	vsn	T5.Map.require	Outlin
 other	field	may crash		Install	214	makePkgPlan	Pkg	vsn	T5.Map.require	{ outline | pkg_deps_ = addNews (Just pkg) news outline.pkg_deps_ , pkg_test_deps_ = addNews Nothing news outline.pkg_test_deps_ }
 other	record	may crash		Install	214	makePkgPlan	pkg_deps_	vsn	T5.Map.require	addNews (Just pkg) news outline.pkg_deps_
 other	record	may crash		Install	214	makePkgPlan	pkg_test_deps_	vsn	T5.Map.require	addNews Nothing news outline.pkg_test_deps_
-c	library	may crash inside		Make	273	runLocked	Kernel.IO.hPutStrLn	listFused	Compiler.Ficus.Mono.ListFuse.listFuseStats	"FICUS_LISTFUSE_STATS: " ++ String.fromInt listFused
-c	library	may crash inside		Make	273	runLocked	String.fromInt	listFused	Compiler.Ficus.Mono.ListFuse.listFuseStats	listFused
-c	library	may crash inside		Make	273	runLocked	T5.List.maximum	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	0 :: List.map (\d -> let (Mono.CloneId n) = d.mdClone in n ) fused.mpClones
-c	element	may crash inside		Make	273	runLocked	::	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	List.map (\d -> let (Mono.CloneId n) = d.mdClone in n ) fused.mpClones
-c	library	may crash inside		Make	273	runLocked	List.map	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	fused.mpClones
-c	tuple	may crash		Make	273	runLocked		unboxBase	T5.List.maximum	p1
-c	tuple	may crash		Make	273	runLocked		unboxBase	T5.List.maximum	st0 ++ st1
-c	library	may crash		Make	273	runLocked	Result.map	unboxBase	T5.List.maximum	recAbi << (IterState.iterStateProgram unboxBase << Inline.inlineProgram)
-c	tuple	may crash inside		Make	273	runLocked		rced	Compiler.Ficus.Mono.Hoist.hoistProgram	rced
-c	library	may crash inside		Make	273	runLocked	Kernel.IO.hPutStrLn		Compiler.Ficus.Mono.Twin.twinProgram	"FICUS_TWIN_STATS: (twins, twins that build a cell of their closure's size class) = " ++ T5.Show.pair String.fromInt String.fromInt (Twin.twinStats (T
-c	library	may crash inside		Make	273	runLocked	T5.Show.pair		Compiler.Ficus.Mono.Twin.twinProgram	Twin.twinStats (Twin.twinProgram (Inline.inlineProgram program))
-c	tuple	may crash inside		Make	273	runLocked		rced	Compiler.Ficus.Mono.Hoist.hoistProgram	counted
-c	element	recursion		Make	682	hasOwnVector	::		local quoted	quoted (T5.String.drop 1 b)
+c	library	may crash inside		Make	274	runLocked	Kernel.IO.hPutStrLn	listFused	Compiler.Ficus.Mono.ListFuse.listFuseStats	"FICUS_LISTFUSE_STATS: " ++ String.fromInt listFused
+c	library	may crash inside		Make	274	runLocked	String.fromInt	listFused	Compiler.Ficus.Mono.ListFuse.listFuseStats	listFused
+c	library	may crash inside		Make	274	runLocked	T5.List.maximum	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	0 :: List.map (\d -> let (Mono.CloneId n) = d.mdClone in n ) fused.mpClones
+c	element	may crash inside		Make	274	runLocked	::	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	List.map (\d -> let (Mono.CloneId n) = d.mdClone in n ) fused.mpClones
+c	library	may crash inside		Make	274	runLocked	List.map	fused	Compiler.Ficus.Mono.ListFuse.listFuseStats	fused.mpClones
+c	tuple	may crash		Make	274	runLocked		unboxBase	T5.List.maximum	p1
+c	tuple	may crash		Make	274	runLocked		unboxBase	T5.List.maximum	st0 ++ st1
+c	library	may crash		Make	274	runLocked	Result.map	unboxBase	T5.List.maximum	recAbi << (IterState.iterStateProgram unboxBase << Inline.inlineProgram)
+c	library	may crash inside		Make	274	runLocked	Result.map	hoisted	Compiler.Ficus.Mono.Hoist.hoistProgram	hoisted
+c	library	may crash inside		Make	274	runLocked	Kernel.IO.hPutStrLn	hoisted	Compiler.Ficus.Mono.Hoist.hoistProgram	"FICUS_KNOWN_STATS: " ++ T5.Show.list (T5.Show.pair T5.Show.string String.fromInt) (altCounters ++ knownCounters ++ (case iterStated of Err err -> alw
+c	library	may crash inside		Make	274	runLocked	T5.Show.list	hoisted	Compiler.Ficus.Mono.Hoist.hoistProgram	altCounters ++ knownCounters ++ (case iterStated of Err err -> always [] err Ok value -> Tuple.second value ) ++ (case guarded of Err err -> always []
+c	library	may crash inside		Make	274	runLocked	T5.Either.chain	hoisted	Compiler.Ficus.Mono.Hoist.hoistProgram	guarded
+c	tuple	may crash inside		Make	274	runLocked		hoisted	Compiler.Ficus.Mono.Hoist.hoistProgram	rced
+c	library	may crash inside		Make	274	runLocked	Kernel.IO.hPutStrLn		Compiler.Ficus.Mono.Twin.twinProgram	"FICUS_TWIN_STATS: (twins, twins that build a cell of their closure's size class) = " ++ T5.Show.pair String.fromInt String.fromInt (Twin.twinStats (T
+c	library	may crash inside		Make	274	runLocked	T5.Show.pair		Compiler.Ficus.Mono.Twin.twinProgram	Twin.twinStats (Twin.twinProgram (Inline.inlineProgram program))
+c	tuple	may crash inside		Make	274	runLocked		hoisted	Compiler.Ficus.Mono.Hoist.hoistProgram	counted
+c	element	recursion		Make	695	hasOwnVector	::		local quoted	quoted (T5.String.drop 1 b)
 other	library	may crash inside		Publish	349	verifyBump	T5.List.find		Builder.Deps.Bump.getPossibilities	Bump.getPossibilities knownVersions
 other	library	may crash inside		Publish	349	verifyBump	T5.IO.ok		Builder.Deps.Diff.toMagnitude	Err <| Exit.PublishBadBump old new magnitude realNew (Diff.toMagnitude changes)
 other	field	may crash inside		Publish	349	verifyBump	Err		Builder.Deps.Diff.toMagnitude	Exit.PublishBadBump old new magnitude realNew (Diff.toMagnitude changes)

@@ -150,9 +150,9 @@ Ficus.BuildGit	37	3	0	FromLast	IO	IO [String]
 Ficus.BuildGit	48	3	0	FromLast	IO	IO String
 Ficus.Dist	50	3	0	FromLast	IO	IO [(String, String)]
 Ficus.Dist	63	3	0	FromLast	IO	IO (Maybe String)
-Ficus.JsDomPatch	150	3	0	FromLast	Maybe	Maybe [Chunk]
-Ficus.JsDomPatch	234	27	0	FromLast	Maybe	Maybe [Chunk]
-Ficus.JsDomPatch	242	3	0	FromLast	Maybe	Maybe [Chunk]
+Ficus.JsDomPatch	152	3	0	FromLast	Maybe	Maybe [Chunk]
+Ficus.JsDomPatch	236	27	0	FromLast	Maybe	Maybe [Chunk]
+Ficus.JsDomPatch	244	3	0	FromLast	Maybe	Maybe [Chunk]
 Ficus.JsElab.Base	120	3	0	FromLast	State	State St Name
 Ficus.JsElab.Base	137	3	0	FromLast	State	State St Name
 Ficus.JsElab.Decls	74	9	0	FromLast	Maybe	Maybe (Map String String)
@@ -248,16 +248,18 @@ Ficus.Mono.Borrow	188	28	0	FromLast	Maybe	Maybe Int
 Ficus.Mono.Borrow	189	31	0	FromLast	Maybe	Maybe Int
 Ficus.Mono.BrowserFx	87	3	0	FromLast	Either	Either String String
 Ficus.Mono.BrowserFx	112	3	0	FromLast	Either	Either String String
-Ficus.Mono.CGen.Base	104	3	0	FromLast	State	State G a
-Ficus.Mono.CGen.Base	112	3	0	FromLast	State	State G String
-Ficus.Mono.CGen.Base	119	3	0	FromLast	State	State G String
-Ficus.Mono.CGen.Base	171	3	0	FromLast	State	State G String
-Ficus.Mono.CGen.Base	175	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Base	208	19	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Base	219	3	0	FromLast	Maybe	Maybe [(String, Int, [MType])]
+Ficus.Mono.CGen.Base	118	3	0	FromLast	State	State G a
+Ficus.Mono.CGen.Base	150	3	0	FromLast	State	State G a
+Ficus.Mono.CGen.Base	159	3	0	FromLast	State	State G String
+Ficus.Mono.CGen.Base	175	3	0	FromLast	State	State G String
+Ficus.Mono.CGen.Base	182	3	0	FromLast	State	State G String
+Ficus.Mono.CGen.Base	234	3	0	FromLast	State	State G String
+Ficus.Mono.CGen.Base	238	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Base	271	19	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Base	282	3	0	FromLast	Maybe	Maybe [(String, Int, [MType])]
 Ficus.Mono.CGen.CText	80	11	0	FromLast	Maybe	Maybe ConstVal
-Ficus.Mono.CGen.CText	215	3	0	FromLast	State	State G String
-Ficus.Mono.CGen.CText	219	16	0	FromLast	StateT	StateT G Identity Int
+Ficus.Mono.CGen.CText	211	3	0	FromLast	State	State G String
+Ficus.Mono.CGen.CText	215	16	0	FromLast	StateT	StateT G Identity Int
 Ficus.Mono.CGen.ClosureChain	67	3	0	FromLast	State	State G String
 Ficus.Mono.CGen.ClosureChain	78	9	0	FromLast	StateT	StateT G Identity Unit
 Ficus.Mono.CGen.ClosureChain	83	21	0	FromLast	State	State G String
@@ -326,168 +328,172 @@ Ficus.Mono.CGen.Entry	355	19	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	70	18	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	71	19	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	72	25	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	73	28	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	73	36	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	74	21	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	78	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	83	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	88	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	108	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	112	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	120	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	125	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	132	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	136	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	141	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	146	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	84	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	90	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	110	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	114	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	122	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	127	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	134	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	138	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	143	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	145	13	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	150	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	153	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	159	37	0	FromLast	State	State G (String, CG Unit)
-Ficus.Mono.CGen.Expr	174	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	176	19	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	190	5	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	195	13	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	208	3	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	218	7	0	FromLast	StateT	StateT G Identity ([String], CG Unit)
-Ficus.Mono.CGen.Expr	221	20	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	222	26	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	229	7	0	FromLast	State	State G (String, CG Unit)
-Ficus.Mono.CGen.Expr	231	20	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	232	26	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	243	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	246	27	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	248	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	251	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	265	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	268	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	154	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	157	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	163	37	0	FromLast	State	State G (String, CG Unit)
+Ficus.Mono.CGen.Expr	178	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	180	19	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	194	5	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	199	13	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	212	3	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	222	7	0	FromLast	StateT	StateT G Identity ([String], CG Unit)
+Ficus.Mono.CGen.Expr	225	20	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	226	26	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	234	7	0	FromLast	State	State G (String, CG Unit)
+Ficus.Mono.CGen.Expr	236	20	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	237	26	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	249	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	252	27	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	254	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	257	7	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	271	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	280	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	285	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	274	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	277	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	286	7	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	291	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	296	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	297	7	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	302	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	305	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	315	3	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	326	22	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	328	22	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	335	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	338	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	341	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	308	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	311	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	321	3	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	332	22	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	334	22	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	338	30	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	343	11	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	346	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	352	17	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	356	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	362	19	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	376	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	383	19	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	394	27	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	399	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	406	19	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	413	27	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	420	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	430	17	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	440	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	446	19	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	454	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	459	19	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	467	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	470	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	475	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	479	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	483	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	487	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	349	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	354	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	360	17	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	364	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	370	19	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	384	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	392	19	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	403	27	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	408	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	417	19	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	424	27	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	431	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	441	17	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	451	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	457	19	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	465	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	470	19	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	478	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	481	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	486	11	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	490	11	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	494	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	523	64	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	524	62	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	525	69	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	528	44	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	529	44	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	532	69	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	533	63	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	554	54	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	561	48	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	573	21	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	577	21	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	584	17	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	589	21	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	592	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	595	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	599	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	608	3	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	616	35	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	618	22	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	621	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	625	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	635	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	645	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	652	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	665	44	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	666	36	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	668	13	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	671	9	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	693	51	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	719	13	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	727	27	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	729	27	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	747	59	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	750	9	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	759	9	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	774	31	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	789	9	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	794	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	803	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	805	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	813	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	833	9	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	849	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	855	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	858	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	863	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	870	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	875	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	883	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	893	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	902	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	909	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	915	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	924	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	930	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	936	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	958	68	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	959	70	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	961	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	964	21	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	970	35	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	981	72	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1034	19	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1056	42	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1060	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1066	15	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1081	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1087	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	1089	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Expr	1106	21	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1116	27	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1120	7	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1131	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1134	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	498	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	501	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	505	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	534	64	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	535	62	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	536	69	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	539	44	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	540	44	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	543	69	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	544	63	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	565	54	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	572	48	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	584	21	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	588	21	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	595	17	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	600	21	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	603	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	606	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	610	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	619	3	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	627	35	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	629	22	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	632	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	636	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	646	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	656	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	663	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	676	44	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	677	36	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	679	13	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	682	9	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	704	51	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	730	13	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	738	27	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	740	27	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	758	59	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	761	9	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	770	9	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	785	31	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	800	9	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	805	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	814	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	816	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	824	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	844	9	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	860	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	866	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	869	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	874	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	881	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	886	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	894	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	904	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	913	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	920	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	926	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	935	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	941	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	947	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	969	68	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	970	70	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	972	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	975	21	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	981	35	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	992	72	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1045	19	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1067	42	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1071	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1077	15	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1092	7	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1098	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	1100	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Expr	1117	21	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1127	27	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1131	7	0	FromLast	State	State G String
 Ficus.Mono.CGen.Expr	1142	11	0	FromLast	State	State G String
-Ficus.Mono.CGen.Expr	1152	18	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	32	3	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	55	15	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	72	11	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	82	3	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	98	18	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	99	19	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	100	25	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	101	28	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	102	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	104	7	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	109	7	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	113	7	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	117	15	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	122	21	0	FromLast	StateT	StateT G Identity (String, String)
-Ficus.Mono.CGen.Functions	133	7	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Functions	137	37	0	FromLast	State	State G (String, CG Unit)
+Ficus.Mono.CGen.Expr	1145	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1153	11	0	FromLast	State	State G String
+Ficus.Mono.CGen.Expr	1163	18	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	34	3	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	60	15	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	65	9	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	79	3	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	94	11	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	102	3	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	119	18	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	120	19	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	121	25	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	122	28	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	123	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	125	7	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	131	7	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	135	7	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	139	15	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	148	21	0	FromLast	StateT	StateT G Identity (String, String)
+Ficus.Mono.CGen.Functions	159	7	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Functions	163	37	0	FromLast	State	State G (String, CG Unit)
 Ficus.Mono.CGen.Helpers	63	7	0	FromLast	State	State G Unit
 Ficus.Mono.CGen.Helpers	66	10	0	FromLast	State	State G Unit
 Ficus.Mono.CGen.Helpers	72	3	0	FromLast	State	State G Unit
@@ -622,26 +628,26 @@ Ficus.Mono.CGen.Ports	288	7	0	FromLast	State	State G Unit
 Ficus.Mono.CGen.Ports	294	7	0	FromLast	StateT	StateT G Identity [String]
 Ficus.Mono.CGen.Ports	298	17	0	FromLast	StateT	StateT G Identity [(String, Class)]
 Ficus.Mono.CGen.Ports	306	57	0	FromLast	State	State G String
-Ficus.Mono.CGen.Program	191	3	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Program	224	9	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Program	246	9	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Program	254	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Program	262	15	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Program	266	21	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Program	274	15	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Program	283	15	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	196	3	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	229	9	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	251	9	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	259	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	267	15	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	271	21	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	279	15	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Program	288	15	0	FromLast	State	State G Unit
 Ficus.Mono.CGen.Values	74	7	0	FromLast	State	State G (Maybe Int)
 Ficus.Mono.CGen.Values	174	7	0	FromLast	StateT	StateT G Identity String
 Ficus.Mono.CGen.Values	177	7	0	FromLast	StateT	StateT G Identity String
 Ficus.Mono.CGen.Values	187	3	0	FromLast	StateT	StateT G Identity String
 Ficus.Mono.CGen.Values	190	11	0	FromLast	StateT	StateT G Identity String
 Ficus.Mono.CGen.Values	210	3	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Values	217	9	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Values	223	9	0	FromLast	State	State G Unit
-Ficus.Mono.CGen.Values	260	7	0	FromLast	StateT	StateT G Identity String
-Ficus.Mono.CGen.Values	274	3	0	FromLast	StateT	StateT G Identity String
-Ficus.Mono.CGen.Values	281	3	0	FromLast	StateT	StateT G Identity String
-Ficus.Mono.CGen.Values	294	3	0	FromLast	StateT	StateT G Identity String
+Ficus.Mono.CGen.Values	218	9	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Values	224	9	0	FromLast	State	State G Unit
+Ficus.Mono.CGen.Values	261	7	0	FromLast	StateT	StateT G Identity String
+Ficus.Mono.CGen.Values	275	3	0	FromLast	StateT	StateT G Identity String
+Ficus.Mono.CGen.Values	282	3	0	FromLast	StateT	StateT G Identity String
+Ficus.Mono.CGen.Values	295	3	0	FromLast	StateT	StateT G Identity String
 Ficus.Mono.CGen.VectorHelpers	75	3	0	FromLast	State	State G String
 Ficus.Mono.CGen.VectorHelpers	146	3	0	FromLast	State	State G String
 Ficus.Mono.CGen.VectorHelpers	150	11	0	FromLast	State	State G String
@@ -664,98 +670,104 @@ Ficus.Mono.Embed	73	13	0	FromLast	Either	Either String [String]
 Ficus.Mono.ExternAsync	186	3	0	FromLast	Either	Either String String
 Ficus.Mono.Facts	85	3	0	FromLast	IO	IO [ModuleFacts]
 Ficus.Mono.FfiMap	63	3	0	FromLast	Maybe	Maybe Elem
-Ficus.Mono.Hoist	387	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	387	38	0	FromLast	StateT	StateT St Identity (MExpr, (MExpr, Maybe Root))
-Ficus.Mono.Hoist	391	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	392	38	0	FromLast	StateT	StateT St Identity (MPat, (MExpr, Maybe Root))
-Ficus.Mono.Hoist	395	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	375	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	375	38	0	FromLast	StateT	StateT St Identity (MExpr, (MExpr, Maybe Root))
+Ficus.Mono.Hoist	379	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	380	38	0	FromLast	StateT	StateT St Identity (MPat, (MExpr, Maybe Root))
+Ficus.Mono.Hoist	383	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	388	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	392	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	395	19	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	396	21	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	397	25	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	398	28	0	FromLast	State	State St (MExpr, Maybe Root)
 Ficus.Mono.Hoist	400	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	404	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	407	19	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	408	21	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	409	25	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	410	28	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	412	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	435	17	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	439	18	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	441	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	449	15	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	454	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	464	15	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	468	15	1	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	475	25	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	486	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	489	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	493	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	496	22	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	499	7	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	500	35	0	FromLast	StateT	StateT St Identity (String, MExpr)
-Ficus.Mono.Hoist	502	19	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	502	48	0	FromLast	StateT	StateT St Identity (String, MExpr)
-Ficus.Mono.Hoist	503	18	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	504	17	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	505	15	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	506	19	0	FromLast	State	State St (MExpr, Maybe Root)
-Ficus.Mono.Hoist	527	14	0	FromLast	State	State St Unit
-Ficus.Mono.Hoist	536	3	0	FromLast	State	State St Unit
-Ficus.Mono.HoistCheck	168	7	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	177	13	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	184	13	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	219	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	227	15	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	232	21	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	242	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	245	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	251	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	254	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	260	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	268	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	273	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	276	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	279	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.HoistCheck	282	11	0	FromLast	Either	Either [Char] Unit
-Ficus.Mono.Inline	226	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity MDef
-Ficus.Mono.Inline	237	3	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	241	11	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	244	28	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	248	11	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	251	28	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	255	11	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	270	11	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	270	105	0	FromLast	StateT	StateT (Int, Int, Int) Identity (String, Either MExpr (String, MExpr))
-Ficus.Mono.Inline	278	11	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	281	28	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	302	20	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	366	3	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	375	11	0	FromLast	StateT	StateT (Int, Int, Int) Identity (MExpr, b)
-Ficus.Mono.Inline	396	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	400	67	0	FromLast	StateT	StateT (Int, Int, Int) Identity (String, Either MExpr (String, MExpr, Class))
-Ficus.Mono.Inline	404	13	0	FromLast	StateT	StateT (Int, Int, Int) Identity (MPat, MExpr)
-Ficus.Mono.Inline	491	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	559	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	563	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	569	11	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	578	3	0	FromLast	State	State (Int, Int, Int) MExpr
-Ficus.Mono.Inline	579	48	0	FromLast	StateT	StateT (Int, Int, Int) Identity (String, Either MExpr (String, MExpr))
-Ficus.Mono.Inline	627	11	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	631	11	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	638	15	1	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	643	23	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
-Ficus.Mono.Inline	663	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
-Ficus.Mono.Inline	663	48	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
-Ficus.Mono.Inline	672	3	0	FromLast	StateT	StateT (Int, Int, Int) Identity String
-Ficus.Mono.Inline	719	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity MNode
-Ficus.Mono.Inline	724	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity MNode
-Ficus.Mono.Inline	726	13	0	FromLast	StateT	StateT (Int, Int, Int) Identity (MPat, MExpr)
-Ficus.Mono.Inline	743	15	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
-Ficus.Mono.Inline	744	21	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
-Ficus.Mono.Inline	745	18	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
-Ficus.Mono.Inline	746	18	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
-Ficus.Mono.Inline	747	19	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
-Ficus.Mono.Inline	749	7	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
-Ficus.Mono.Inline	749	42	0	FromLast	StateT	StateT (Int, Int, Int) Identity ((Int, String, Class), (String, String))
-Ficus.Mono.Inline	754	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
-Ficus.Mono.Inline	754	46	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
+Ficus.Mono.Hoist	423	17	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	427	18	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	429	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	437	15	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	442	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	452	15	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	456	15	1	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	463	25	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	474	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	477	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	481	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	484	22	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	487	7	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	488	35	0	FromLast	StateT	StateT St Identity (String, MExpr)
+Ficus.Mono.Hoist	490	19	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	490	48	0	FromLast	StateT	StateT St Identity (String, MExpr)
+Ficus.Mono.Hoist	491	18	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	492	17	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	493	15	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	494	19	0	FromLast	State	State St (MExpr, Maybe Root)
+Ficus.Mono.Hoist	515	14	0	FromLast	State	State St Unit
+Ficus.Mono.Hoist	524	3	0	FromLast	State	State St Unit
+Ficus.Mono.HoistCheck	169	7	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	178	13	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	185	13	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	221	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	229	15	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	234	21	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	244	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	247	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	253	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	256	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	262	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	270	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	275	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	278	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	281	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.HoistCheck	284	11	0	FromLast	Either	Either [Char] Unit
+Ficus.Mono.Inline	227	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity MDef
+Ficus.Mono.Inline	238	3	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	242	11	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	245	28	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	249	11	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	252	28	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	256	11	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	271	11	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	271	105	0	FromLast	StateT	StateT (Int, Int, Int) Identity (String, Either MExpr (String, MExpr))
+Ficus.Mono.Inline	279	11	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	282	28	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	303	20	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	367	3	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	374	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity (Set String, [(MExpr, MPat)])
+Ficus.Mono.Inline	383	11	0	FromLast	StateT	StateT (Int, Int, Int) Identity (MExpr, b)
+Ficus.Mono.Inline	404	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	408	67	0	FromLast	StateT	StateT (Int, Int, Int) Identity (String, Either MExpr (String, MExpr, Class))
+Ficus.Mono.Inline	412	13	0	FromLast	StateT	StateT (Int, Int, Int) Identity (MPat, MExpr)
+Ficus.Mono.Inline	499	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	510	28	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	528	7	0	FromLast	State	State (Int, Int, Int) (Maybe (MExpr, [(MPat, MExpr)]))
+Ficus.Mono.Inline	548	11	0	FromLast	StateT	StateT (Int, Int, Int) Identity (Maybe (a, [(MPat, MExpr)]))
+Ficus.Mono.Inline	549	17	0	FromLast	StateT	StateT (Int, Int, Int) Identity (MPat, MExpr)
+Ficus.Mono.Inline	608	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	612	7	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	618	11	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	627	3	0	FromLast	State	State (Int, Int, Int) MExpr
+Ficus.Mono.Inline	628	48	0	FromLast	StateT	StateT (Int, Int, Int) Identity (String, Either MExpr (String, MExpr))
+Ficus.Mono.Inline	676	11	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	680	11	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	687	15	1	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	692	23	0	FromLast	State	State (Int, Int, Int) (Maybe MExpr)
+Ficus.Mono.Inline	712	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
+Ficus.Mono.Inline	712	48	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
+Ficus.Mono.Inline	721	3	0	FromLast	StateT	StateT (Int, Int, Int) Identity String
+Ficus.Mono.Inline	777	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity MNode
+Ficus.Mono.Inline	782	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity MNode
+Ficus.Mono.Inline	784	13	0	FromLast	StateT	StateT (Int, Int, Int) Identity (MPat, MExpr)
+Ficus.Mono.Inline	801	13	0	FromLast	State	State (Int, Int, Int) (String, Map String MNode)
+Ficus.Mono.Inline	816	15	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
+Ficus.Mono.Inline	817	21	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
+Ficus.Mono.Inline	818	18	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
+Ficus.Mono.Inline	819	18	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
+Ficus.Mono.Inline	820	19	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
+Ficus.Mono.Inline	822	7	0	FromLast	State	State (Int, Int, Int) (MPat, Map String MNode)
+Ficus.Mono.Inline	822	58	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([(Int, String, Class)], Map String MNode)
+Ficus.Mono.Inline	827	7	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
+Ficus.Mono.Inline	827	46	0	FromLast	StateT	StateT (Int, Int, Int) Identity ([MPat], Map String MNode)
 Ficus.Mono.Io	117	3	0	FromLast	Either	Either String String
 Ficus.Mono.Known	133	11	0	FromLast	State	State St CloneId
 Ficus.Mono.Known	136	15	0	FromLast	State	State St Int
@@ -848,11 +860,11 @@ Ficus.Mono.KnownAlt	165	18	0	FromLast	State	State St MExpr
 Ficus.Mono.KnownAlt	167	7	0	FromLast	State	State St MExpr
 Ficus.Mono.KnownAlt	168	38	0	FromLast	StateT	StateT St Identity (MPat, MExpr)
 Ficus.Mono.KnownAlt	170	18	0	FromLast	State	State St MExpr
-Ficus.Mono.KnownAlt	396	7	0	FromLast	State	State St MExpr
-Ficus.Mono.KnownAlt	405	16	0	FromLast	State	State St MExpr
-Ficus.Mono.KnownAlt	411	17	0	FromLast	State	State St MExpr
-Ficus.Mono.KnownAlt	414	17	0	FromLast	State	State St MExpr
-Ficus.Mono.KnownAlt	417	18	0	FromLast	State	State St MExpr
+Ficus.Mono.KnownAlt	403	7	0	FromLast	State	State St MExpr
+Ficus.Mono.KnownAlt	412	16	0	FromLast	State	State St MExpr
+Ficus.Mono.KnownAlt	418	17	0	FromLast	State	State St MExpr
+Ficus.Mono.KnownAlt	421	17	0	FromLast	State	State St MExpr
+Ficus.Mono.KnownAlt	424	18	0	FromLast	State	State St MExpr
 Ficus.Mono.KnownIter	184	7	0	FromLast	Maybe	Maybe MExpr
 Ficus.Mono.LeafSplit	46	3	0	FromLast	IO	IO Bool
 Ficus.Mono.LeafSplit	79	3	0	FromLast	Maybe	Maybe Plan
@@ -869,6 +881,7 @@ Ficus.Mono.PortDesc	55	7	0	FromLast	Maybe	Maybe String
 Ficus.Mono.PortFic	55	7	0	FromLast	Maybe	Maybe String
 Ficus.Mono.PortsHeader	38	3	0	FromLast	Maybe	Maybe FilePath
 Ficus.Mono.Program	43	3	0	FromLast	Maybe	Maybe Shape
+Ficus.Mono.RangeGuard	71	7	0	FromLast	Maybe	Maybe (Either String RangeClaim)
 Ficus.Mono.Rc.Base	88	3	0	FromLast	State	State RS String
 Ficus.Mono.Rc.Mutate	44	12	0	FromLast	State	State Int Bool
 Ficus.Mono.Rc.Mutate	48	19	0	FromLast	StateT	StateT Int Identity MDef
@@ -938,131 +951,131 @@ Ficus.Mono.Rc.Top	42	20	0	FromLast	State	State RS ([MDef], [String], [(CloneId, 
 Ficus.Mono.Rc.Top	52	7	0	FromLast	StateT	StateT RS Identity MDef
 Ficus.Mono.Rc.Walk	36	3	1	FromLast	State	State RS MExpr
 Ficus.Mono.Rc.Walk	42	11	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	70	15	0	FromLast	State	State RS (Maybe MExpr)
-Ficus.Mono.Rc.Walk	74	11	0	FromLast	State	State RS (Maybe MExpr)
-Ficus.Mono.Rc.Walk	92	3	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	132	7	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	139	7	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	144	15	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	148	15	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	154	11	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	163	7	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	165	18	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	167	17	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	173	19	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	174	21	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	187	3	0	FromLast	State	State RS [MExpr]
-Ficus.Mono.Rc.Walk	196	3	0	FromLast	State	State RS ([(String, Class, MExpr)], [MExpr], [(String, Class)], [String], Env)
-Ficus.Mono.Rc.Walk	202	13	1	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
-Ficus.Mono.Rc.Walk	209	25	0	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
-Ficus.Mono.Rc.Walk	213	21	0	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
-Ficus.Mono.Rc.Walk	218	32	0	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
-Ficus.Mono.Rc.Walk	228	3	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	233	16	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	247	12	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	315	3	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	318	17	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
-Ficus.Mono.Rc.Walk	320	7	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
-Ficus.Mono.Rc.Walk	326	18	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
-Ficus.Mono.Rc.Walk	329	15	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
-Ficus.Mono.Rc.Walk	353	17	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	356	7	0	FromLast	State	State RS MExpr
-Ficus.Mono.Rc.Walk	386	19	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
-Ficus.Mono.Rc.Walk	390	19	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
-Ficus.Mono.Rc.Walk	395	42	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
-Ficus.Mono.Rc.Walk	427	15	0	FromLast	StateT	StateT RS Identity (Maybe (MPat, MExpr))
-Ficus.Mono.Rc.Walk	458	15	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
-Ficus.Mono.RcCheck	95	3	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	116	3	0	FromLast	StateT	StateT Cx (Either String) Bool
-Ficus.Mono.RcCheck	133	3	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	140	3	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	150	3	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	159	5	0	FromLast	StateT	StateT Cx (Either String) a
-Ficus.Mono.RcCheck	181	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	194	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	197	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	202	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	209	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	212	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	217	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	227	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	232	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	248	15	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	280	11	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	283	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	288	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	291	15	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	300	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	321	11	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	330	3	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	352	3	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	360	17	0	FromLast	StateT	StateT Cx (Either String) Scope
-Ficus.Mono.RcCheck	367	23	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	377	11	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	389	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	418	7	0	FromLast	StateT	StateT Cx (Either String) Unit
-Ficus.Mono.RcCheck	430	15	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.Rc.Walk	75	15	0	FromLast	State	State RS (Maybe MExpr)
+Ficus.Mono.Rc.Walk	79	11	0	FromLast	State	State RS (Maybe MExpr)
+Ficus.Mono.Rc.Walk	97	3	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	137	7	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	144	7	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	149	15	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	153	15	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	159	11	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	168	7	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	170	18	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	172	17	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	178	19	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	179	21	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	192	3	0	FromLast	State	State RS [MExpr]
+Ficus.Mono.Rc.Walk	201	3	0	FromLast	State	State RS ([(String, Class, MExpr)], [MExpr], [(String, Class)], [String], Env)
+Ficus.Mono.Rc.Walk	207	13	1	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
+Ficus.Mono.Rc.Walk	214	25	0	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
+Ficus.Mono.Rc.Walk	218	21	0	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
+Ficus.Mono.Rc.Walk	223	32	0	FromLast	StateT	StateT RS Identity (Env, [(String, Class, MExpr)], [MExpr], [(String, Class)])
+Ficus.Mono.Rc.Walk	233	3	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	238	16	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	252	12	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	320	3	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	323	17	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
+Ficus.Mono.Rc.Walk	325	7	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
+Ficus.Mono.Rc.Walk	331	18	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
+Ficus.Mono.Rc.Walk	334	15	0	FromLast	StateT	StateT RS Identity ([(MExpr, MExpr)], MExpr)
+Ficus.Mono.Rc.Walk	358	17	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	361	7	0	FromLast	State	State RS MExpr
+Ficus.Mono.Rc.Walk	391	19	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
+Ficus.Mono.Rc.Walk	395	19	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
+Ficus.Mono.Rc.Walk	400	42	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
+Ficus.Mono.Rc.Walk	432	15	0	FromLast	StateT	StateT RS Identity (Maybe (MPat, MExpr))
+Ficus.Mono.Rc.Walk	463	15	0	FromLast	StateT	StateT RS Identity (MPat, MExpr)
+Ficus.Mono.RcCheck	109	3	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	130	3	0	FromLast	StateT	StateT Cx (Either String) Bool
+Ficus.Mono.RcCheck	147	3	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	154	3	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	164	3	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	173	5	0	FromLast	StateT	StateT Cx (Either String) a
+Ficus.Mono.RcCheck	195	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	208	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	211	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	216	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	223	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	226	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	231	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	241	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	246	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	262	15	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	294	11	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	297	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	302	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	305	15	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	314	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	335	11	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	344	3	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	366	3	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	374	17	0	FromLast	StateT	StateT Cx (Either String) Scope
+Ficus.Mono.RcCheck	381	23	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	391	11	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	403	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	432	7	0	FromLast	StateT	StateT Cx (Either String) Unit
+Ficus.Mono.RcCheck	444	15	0	FromLast	StateT	StateT Cx (Either String) Unit
 Ficus.Mono.Sized	99	3	0	FromLast	Maybe	Maybe Sized
 Ficus.Mono.Sized	124	3	0	FromLast	Maybe	Maybe (Sized, String)
 Ficus.Mono.Sized	126	26	0	FromLast	Maybe	Maybe (Sized, String)
 Ficus.Mono.Sized	147	3	0	FromLast	Maybe	Maybe Int
 Ficus.Mono.Sized	196	3	0	FromLast	Maybe	Maybe String
-Ficus.Mono.Spec.Base	158	3	0	FromLast	State	State S CloneId
-Ficus.Mono.Spec.Base	187	3	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Base	167	3	0	FromLast	State	State S CloneId
+Ficus.Mono.Spec.Base	196	3	0	FromLast	State	State S MExpr
 Ficus.Mono.Spec.Expr	60	3	0	FromLast	State	State S Unit
 Ficus.Mono.Spec.Expr	64	11	0	FromLast	State	State S Unit
 Ficus.Mono.Spec.Expr	77	3	0	FromLast	State	State S MDef
-Ficus.Mono.Spec.Expr	124	11	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	134	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	141	15	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	148	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	154	15	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	157	15	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	167	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	173	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	178	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	182	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	186	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	196	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	200	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	206	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	214	15	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	226	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	236	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	241	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	257	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	262	19	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	278	11	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	316	3	0	FromLast	State	State S MPat
-Ficus.Mono.Spec.Expr	326	11	0	FromLast	State	State S MPat
-Ficus.Mono.Spec.Expr	331	19	0	FromLast	State	State S MPat
-Ficus.Mono.Spec.Expr	339	23	0	FromLast	State	State S MPat
-Ficus.Mono.Spec.Expr	345	42	0	FromLast	State	State S MPat
-Ficus.Mono.Spec.Expr	351	11	0	FromLast	State	State S MPat
-Ficus.Mono.Spec.Expr	357	11	0	FromLast	State	State S MPat
-Ficus.Mono.Spec.Expr	364	3	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	373	11	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	384	3	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	392	9	0	FromLast	StateT	StateT S Identity (String, MExpr)
-Ficus.Mono.Spec.Expr	403	9	0	FromLast	State	State S Unit
-Ficus.Mono.Spec.Expr	408	19	0	FromLast	State	State S Unit
-Ficus.Mono.Spec.Expr	439	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	467	3	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	474	11	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	483	11	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	488	11	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	504	3	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	513	11	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	531	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	537	15	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	550	3	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	565	7	0	FromLast	State	State S CloneId
-Ficus.Mono.Spec.Expr	583	7	0	FromLast	State	State S MExpr
-Ficus.Mono.Spec.Expr	594	15	0	FromLast	State	State S Unit
-Ficus.Mono.Spec.Expr	606	30	0	FromLast	StateT	StateT S Identity [KeyPart]
-Ficus.Mono.Spec.Expr	612	24	0	FromLast	StateT	StateT S Identity [KeyPart]
-Ficus.Mono.Spec.Expr	616	23	0	FromLast	State	State S Key
-Ficus.Mono.Spec.Expr	624	15	0	FromLast	State	State S CloneId
+Ficus.Mono.Spec.Expr	125	11	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	135	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	142	15	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	149	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	155	15	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	158	15	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	168	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	174	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	179	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	183	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	187	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	197	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	201	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	207	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	215	15	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	227	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	237	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	242	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	258	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	263	19	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	279	11	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	317	3	0	FromLast	State	State S MPat
+Ficus.Mono.Spec.Expr	327	11	0	FromLast	State	State S MPat
+Ficus.Mono.Spec.Expr	332	19	0	FromLast	State	State S MPat
+Ficus.Mono.Spec.Expr	340	23	0	FromLast	State	State S MPat
+Ficus.Mono.Spec.Expr	346	42	0	FromLast	State	State S MPat
+Ficus.Mono.Spec.Expr	352	11	0	FromLast	State	State S MPat
+Ficus.Mono.Spec.Expr	358	11	0	FromLast	State	State S MPat
+Ficus.Mono.Spec.Expr	365	3	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	374	11	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	385	3	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	393	9	0	FromLast	StateT	StateT S Identity (String, MExpr)
+Ficus.Mono.Spec.Expr	404	9	0	FromLast	State	State S Unit
+Ficus.Mono.Spec.Expr	409	19	0	FromLast	State	State S Unit
+Ficus.Mono.Spec.Expr	440	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	468	3	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	475	11	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	484	11	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	489	11	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	505	3	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	514	11	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	532	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	538	15	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	551	3	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	566	7	0	FromLast	State	State S CloneId
+Ficus.Mono.Spec.Expr	584	7	0	FromLast	State	State S MExpr
+Ficus.Mono.Spec.Expr	595	15	0	FromLast	State	State S Unit
+Ficus.Mono.Spec.Expr	607	30	0	FromLast	StateT	StateT S Identity [KeyPart]
+Ficus.Mono.Spec.Expr	613	24	0	FromLast	StateT	StateT S Identity [KeyPart]
+Ficus.Mono.Spec.Expr	617	23	0	FromLast	State	State S Key
+Ficus.Mono.Spec.Expr	625	15	0	FromLast	State	State S CloneId
 Ficus.Mono.Spec.Inference	48	7	0	FromLast	State	State S Env
 Ficus.Mono.Spec.Inference	59	7	0	FromLast	State	State S Env
 Ficus.Mono.Spec.Inference	68	15	0	FromLast	State	State S Env
@@ -1303,10 +1316,7 @@ Parse.Declaration	256	7	0	FromLast	Parser	Parser CustomType (Located Name, [Loca
 Parse.Declaration	265	7	0	FromLast	Parser	Parser CustomType ([(Located Name, [Type])], Position)
 Parse.Declaration	282	5	0	FromLast	Parser	Parser Port (Decl, Position)
 Parse.Declaration	306	3	0	FromLast	Parser	Parser Module (Located Infix)
-Parse.ElmStrict	43	3	0	FromLast	IO	IO a
-Parse.ElmStrict	53	3	0	FromLast	IO	IO Bool
-Parse.ElmStrict	65	5	0	FromLast	IO	IO (PStep x Bool)
-Parse.ElmStrict	74	5	0	FromLast	IO	IO (PStep x a)
+Parse.ElmStrict	34	3	0	FromLast	Parser	Parser x a
 Parse.Expression	38	3	0	FromLast	Parser	Parser Expr Expr
 Parse.Expression	54	3	0	FromLast	Parser	Parser Expr Expr
 Parse.Expression	60	3	0	FromLast	Parser	Parser Expr Expr
@@ -1380,52 +1390,50 @@ Parse.Members	120	11	0	FromLast	Parser	Parser CustomType ([Located Name], Positi
 Parse.Members	132	7	0	FromLast	Parser	Parser CustomType Unit
 Parse.Members	147	7	0	FromLast	Parser	Parser TypeAlias Unit
 Parse.Module	56	3	0	FromLast	IO	IO (Either Error Module)
-Parse.Module	102	3	0	FromLast	Parser	Parser Module Module
-Parse.Module	214	3	0	FromLast	Parser	Parser Module Unit
-Parse.Module	224	3	0	FromLast	Parser	Parser Decl [Decl]
-Parse.Module	226	11	0	FromLast	Parser	Parser Decl [Decl]
-Parse.Module	235	7	0	FromLast	Parser	Parser Module [Located Infix]
-Parse.Module	247	3	0	FromLast	Parser	Parser Module (Either Region Comment)
-Parse.Module	250	11	0	FromLast	Parser	Parser Module (Either Region Comment)
-Parse.Module	274	3	0	FromLast	Parser	Parser Module (Maybe Header)
-Parse.Module	279	11	0	FromLast	Parser	Parser Module (Maybe Header)
-Parse.Module	292	11	0	FromLast	Parser	Parser Module (Maybe Header)
-Parse.Module	307	11	0	FromLast	Parser	Parser Module (Maybe Header)
-Parse.Module	331	3	0	FromLast	Parser	Parser Module Manager
-Parse.Module	334	11	0	FromLast	Parser	Parser Module Manager
-Parse.Module	337	19	0	FromLast	Parser	Parser Module Manager
-Parse.Module	340	19	0	FromLast	Parser	Parser Module Manager
-Parse.Module	348	11	0	FromLast	Parser	Parser Module Manager
-Parse.Module	351	19	0	FromLast	Parser	Parser Module Manager
-Parse.Module	354	19	0	FromLast	Parser	Parser Module Manager
-Parse.Module	367	3	0	FromLast	Parser	Parser Module (Located Name)
-Parse.Module	376	3	0	FromLast	Parser	Parser Module (Located Name)
-Parse.Module	395	7	0	FromLast	Parser	Parser Module [Import]
-Parse.Module	403	3	0	FromLast	Parser	Parser Module Import
-Parse.Module	408	11	0	FromLast	Parser	Parser Module Import
-Parse.Module	410	11	0	FromLast	Parser	Parser Module Import
-Parse.Module	420	3	0	FromLast	Parser	Parser Module Import
-Parse.Module	429	11	0	FromLast	Parser	Parser Module Import
-Parse.Module	431	11	0	FromLast	Parser	Parser Module Import
-Parse.Module	438	3	0	FromLast	Parser	Parser Module Import
-Parse.Module	451	3	0	FromLast	Parser	Parser Exposing Exposing
-Parse.Module	454	11	0	FromLast	Parser	Parser Exposing Exposing
-Parse.Module	458	11	0	FromLast	Parser	Parser Exposing Exposing
-Parse.Module	467	7	0	FromLast	Parser	Parser Exposing Exposing
-Parse.Module	472	7	0	FromLast	Parser	Parser Exposing Exposing
-Parse.Module	479	3	0	FromLast	Parser	Parser Exposing Exposed
-Parse.Module	481	11	0	FromLast	Parser	Parser Exposing Exposed
-Parse.Module	484	11	0	FromLast	Parser	Parser Exposing Exposed
-Parse.Module	489	11	0	FromLast	Parser	Parser Exposing Exposed
-Parse.Module	499	7	0	FromLast	Parser	Parser Exposing Privacy
-Parse.Number	57	13	0	FromLast	IO	IO (PStep x Number)
-Parse.Number	66	17	0	FromLast	IO	IO (PStep x Number)
-Parse.Number	71	17	0	FromLast	IO	IO (PStep x Number)
-Parse.Number	78	21	0	FromLast	IO	IO (PStep x a)
-Parse.Number	92	13	0	FromLast	IO	IO (PStep x Number)
-Parse.Number	103	17	0	FromLast	IO	IO (PStep x Number)
-Parse.Number	113	13	0	FromLast	IO	IO (PStep x a)
-Parse.Number	117	13	0	FromLast	IO	IO (PStep x Number)
+Parse.Module	103	3	0	FromLast	Parser	Parser Module Module
+Parse.Module	215	3	0	FromLast	Parser	Parser Module Unit
+Parse.Module	225	3	0	FromLast	Parser	Parser Decl [Decl]
+Parse.Module	227	11	0	FromLast	Parser	Parser Decl [Decl]
+Parse.Module	236	7	0	FromLast	Parser	Parser Module [Located Infix]
+Parse.Module	248	3	0	FromLast	Parser	Parser Module (Either Region Comment)
+Parse.Module	251	11	0	FromLast	Parser	Parser Module (Either Region Comment)
+Parse.Module	275	3	0	FromLast	Parser	Parser Module (Maybe Header)
+Parse.Module	280	11	0	FromLast	Parser	Parser Module (Maybe Header)
+Parse.Module	293	11	0	FromLast	Parser	Parser Module (Maybe Header)
+Parse.Module	308	11	0	FromLast	Parser	Parser Module (Maybe Header)
+Parse.Module	332	3	0	FromLast	Parser	Parser Module Manager
+Parse.Module	335	11	0	FromLast	Parser	Parser Module Manager
+Parse.Module	338	19	0	FromLast	Parser	Parser Module Manager
+Parse.Module	341	19	0	FromLast	Parser	Parser Module Manager
+Parse.Module	349	11	0	FromLast	Parser	Parser Module Manager
+Parse.Module	352	19	0	FromLast	Parser	Parser Module Manager
+Parse.Module	355	19	0	FromLast	Parser	Parser Module Manager
+Parse.Module	368	3	0	FromLast	Parser	Parser Module (Located Name)
+Parse.Module	377	3	0	FromLast	Parser	Parser Module (Located Name)
+Parse.Module	396	7	0	FromLast	Parser	Parser Module [Import]
+Parse.Module	404	3	0	FromLast	Parser	Parser Module Import
+Parse.Module	409	11	0	FromLast	Parser	Parser Module Import
+Parse.Module	411	11	0	FromLast	Parser	Parser Module Import
+Parse.Module	421	3	0	FromLast	Parser	Parser Module Import
+Parse.Module	430	11	0	FromLast	Parser	Parser Module Import
+Parse.Module	432	11	0	FromLast	Parser	Parser Module Import
+Parse.Module	439	3	0	FromLast	Parser	Parser Module Import
+Parse.Module	452	3	0	FromLast	Parser	Parser Exposing Exposing
+Parse.Module	455	11	0	FromLast	Parser	Parser Exposing Exposing
+Parse.Module	459	11	0	FromLast	Parser	Parser Exposing Exposing
+Parse.Module	468	7	0	FromLast	Parser	Parser Exposing Exposing
+Parse.Module	473	7	0	FromLast	Parser	Parser Exposing Exposing
+Parse.Module	480	3	0	FromLast	Parser	Parser Exposing Exposed
+Parse.Module	482	11	0	FromLast	Parser	Parser Exposing Exposed
+Parse.Module	485	11	0	FromLast	Parser	Parser Exposing Exposed
+Parse.Module	490	11	0	FromLast	Parser	Parser Exposing Exposed
+Parse.Module	500	7	0	FromLast	Parser	Parser Exposing Privacy
+Parse.Number	65	17	0	FromLast	IO	IO (PStep x Number)
+Parse.Number	70	17	0	FromLast	IO	IO (PStep x Number)
+Parse.Number	77	21	0	FromLast	IO	IO (PStep x a)
+Parse.Number	101	17	0	FromLast	IO	IO (PStep x Number)
+Parse.Number	111	13	0	FromLast	IO	IO (PStep x a)
+Parse.Number	115	13	0	FromLast	IO	IO (PStep x Number)
 Parse.Pattern	47	7	0	FromLast	Parser	Parser Pattern Pattern
 Parse.Pattern	50	7	0	FromLast	Parser	Parser Pattern Pattern
 Parse.Pattern	53	7	0	FromLast	Parser	Parser Pattern Pattern
@@ -1434,55 +1442,48 @@ Parse.Pattern	77	7	0	FromLast	Parser	Parser Pattern Pattern
 Parse.Pattern	90	7	0	FromLast	Parser	Parser Pattern Pattern
 Parse.Pattern	93	7	0	FromLast	Parser	Parser Pattern Pattern
 Parse.Pattern	134	11	0	FromLast	IO	IO (PStep Pattern Unit)
-Parse.Pattern	140	11	0	FromLast	IO	IO (PStep Pattern Unit)
-Parse.Pattern	142	22	0	FromLast	IO	IO (PStep Pattern Unit)
-Parse.Pattern	171	5	0	FromLast	Parser	Parser PRecord Pattern
-Parse.Pattern	173	13	0	FromLast	Parser	Parser PRecord Pattern
-Parse.Pattern	176	13	0	FromLast	Parser	Parser PRecord Pattern
-Parse.Pattern	184	7	0	FromLast	Parser	Parser PRecord Pattern
-Parse.Pattern	189	7	0	FromLast	Parser	Parser PRecord Pattern
-Parse.Pattern	201	5	0	FromLast	Parser	Parser PTuple Pattern
-Parse.Pattern	203	13	0	FromLast	Parser	Parser PTuple Pattern
-Parse.Pattern	206	13	0	FromLast	Parser	Parser PTuple Pattern
-Parse.Pattern	214	7	0	FromLast	Parser	Parser PTuple Pattern
-Parse.Pattern	219	7	0	FromLast	Parser	Parser PTuple Pattern
-Parse.Pattern	236	5	0	FromLast	Parser	Parser PList Pattern
-Parse.Pattern	238	13	0	FromLast	Parser	Parser PList Pattern
-Parse.Pattern	241	13	0	FromLast	Parser	Parser PList Pattern
-Parse.Pattern	249	7	0	FromLast	Parser	Parser PList Pattern
-Parse.Pattern	254	7	0	FromLast	Parser	Parser PList Pattern
-Parse.Pattern	265	3	0	FromLast	Parser	Parser Pattern (Pattern, Position)
-Parse.Pattern	273	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
-Parse.Pattern	278	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
-Parse.Pattern	309	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
-Parse.Pattern	314	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
-Parse.Pattern	322	3	0	FromLast	Parser	Parser Pattern (Pattern, Position)
-Parse.Pattern	325	11	0	FromLast	Parser	Parser Pattern (Pattern, Position)
-Parse.Primitives	184	7	0	FromLast	IO	IO (PStep x b)
-Parse.Primitives	205	7	0	FromLast	IO	IO (PStep x b)
-Parse.Primitives	208	15	0	FromLast	IO	IO (PStep x b)
-Parse.Primitives	216	15	0	FromLast	IO	IO (PStep x b)
-Parse.Primitives	242	7	0	FromLast	IO	IO (PStep x a)
+Parse.Pattern	141	18	0	FromLast	IO	IO (PStep Pattern Unit)
+Parse.Pattern	170	5	0	FromLast	Parser	Parser PRecord Pattern
+Parse.Pattern	172	13	0	FromLast	Parser	Parser PRecord Pattern
+Parse.Pattern	175	13	0	FromLast	Parser	Parser PRecord Pattern
+Parse.Pattern	183	7	0	FromLast	Parser	Parser PRecord Pattern
+Parse.Pattern	188	7	0	FromLast	Parser	Parser PRecord Pattern
+Parse.Pattern	200	5	0	FromLast	Parser	Parser PTuple Pattern
+Parse.Pattern	202	13	0	FromLast	Parser	Parser PTuple Pattern
+Parse.Pattern	205	13	0	FromLast	Parser	Parser PTuple Pattern
+Parse.Pattern	213	7	0	FromLast	Parser	Parser PTuple Pattern
+Parse.Pattern	218	7	0	FromLast	Parser	Parser PTuple Pattern
+Parse.Pattern	235	5	0	FromLast	Parser	Parser PList Pattern
+Parse.Pattern	237	13	0	FromLast	Parser	Parser PList Pattern
+Parse.Pattern	240	13	0	FromLast	Parser	Parser PList Pattern
+Parse.Pattern	248	7	0	FromLast	Parser	Parser PList Pattern
+Parse.Pattern	253	7	0	FromLast	Parser	Parser PList Pattern
+Parse.Pattern	264	3	0	FromLast	Parser	Parser Pattern (Pattern, Position)
+Parse.Pattern	272	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
+Parse.Pattern	277	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
+Parse.Pattern	308	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
+Parse.Pattern	313	7	0	FromLast	Parser	Parser Pattern (Pattern, Position)
+Parse.Pattern	321	3	0	FromLast	Parser	Parser Pattern (Pattern, Position)
+Parse.Pattern	324	11	0	FromLast	Parser	Parser Pattern (Pattern, Position)
+Parse.Primitives	214	7	0	FromLast	IO	IO (PStep x b)
+Parse.Primitives	235	7	0	FromLast	IO	IO (PStep x b)
+Parse.Primitives	238	15	0	FromLast	IO	IO (PStep x b)
+Parse.Primitives	246	15	0	FromLast	IO	IO (PStep x b)
 Parse.Primitives	272	7	0	FromLast	IO	IO (PStep x a)
-Parse.Primitives	286	7	0	FromLast	IO	IO (PStep x b)
-Parse.Primitives	291	19	0	FromLast	IO	IO (PStep x b)
-Parse.Primitives	311	3	0	FromLast	IO	IO (Either x a)
-Parse.Primitives	354	3	0	FromLast	IO	IO (Either x a)
-Parse.Primitives	374	5	0	FromLast	IO	IO (PStep x Region)
-Parse.Primitives	385	5	0	FromLast	IO	IO (PStep x (Located a))
-Parse.Primitives	406	5	0	FromLast	IO	IO (PStep x a)
-Parse.Primitives	413	5	0	FromLast	IO	IO (PStep x a)
-Parse.Primitives	444	5	0	FromLast	IO	IO (PStep y a)
-Parse.Primitives	447	13	0	FromLast	IO	IO (PStep y a)
-Parse.Primitives	455	13	0	FromLast	IO	IO (PStep y a)
-Parse.Primitives	469	5	0	FromLast	IO	IO (PStep y a)
-Parse.RangeSugar	57	3	0	FromLast	IO	IO (a, Bool)
-Parse.RangeSugar	59	8	0	FromLast	IO	IO (a, Bool)
-Parse.RangeSugar	67	3	0	FromLast	IO	IO Bool
-Parse.RangeSugar	74	5	0	FromLast	IO	IO (PStep x Bool)
-Parse.RangeSugar	88	7	0	FromLast	IO	IO (PStep x a)
-Parse.RangeSugar	103	5	0	FromLast	IO	IO (PStep x Unit)
-Parse.RangeSugar	104	16	0	FromLast	IO	IO Unit
+Parse.Primitives	302	7	0	FromLast	IO	IO (PStep x a)
+Parse.Primitives	316	7	0	FromLast	IO	IO (PStep x b)
+Parse.Primitives	321	19	0	FromLast	IO	IO (PStep x b)
+Parse.Primitives	341	3	0	FromLast	IO	IO (Either x a)
+Parse.Primitives	384	3	0	FromLast	IO	IO (Either x a)
+Parse.Primitives	404	5	0	FromLast	IO	IO (PStep x Region)
+Parse.Primitives	415	5	0	FromLast	IO	IO (PStep x (Located a))
+Parse.Primitives	436	5	0	FromLast	IO	IO (PStep x a)
+Parse.Primitives	443	5	0	FromLast	IO	IO (PStep x a)
+Parse.Primitives	474	5	0	FromLast	IO	IO (PStep y a)
+Parse.Primitives	477	13	0	FromLast	IO	IO (PStep y a)
+Parse.Primitives	485	13	0	FromLast	IO	IO (PStep y a)
+Parse.Primitives	499	5	0	FromLast	IO	IO (PStep y a)
+Parse.RangeSugar	50	3	0	FromLast	Parser	Parser x (a, Bool)
 Parse.Shader	35	3	0	FromLast	Parser	Parser Expr Expr
 Parse.String	42	15	0	FromLast	IO	IO (PStep x Char)
 Parse.String	134	11	0	FromLast	IO	IO (PStep x String)
@@ -1511,17 +1512,14 @@ Parse.Type	194	7	0	FromLast	Parser	Parser TRecord [(Located Name, Type)]
 Parse.Type	201	3	0	FromLast	Parser	Parser TRecord (Located Name, Type)
 Parse.Type	216	3	0	FromLast	Parser	Parser CustomType ((Located Name, [Type]), Position)
 Parse.Variable	45	7	0	FromLast	IO	IO (PStep x name)
-Parse.Variable	64	9	0	FromLast	IO	IO (PStep x name)
-Parse.Variable	66	15	0	FromLast	IO	IO (PStep x name)
-Parse.Variable	89	11	0	FromLast	IO	IO (PStep x Name)
-Parse.Variable	135	7	0	FromLast	IO	IO (PStep x (Upper name))
-Parse.Variable	140	15	0	FromLast	IO	IO (Upper name)
-Parse.Variable	162	5	0	FromLast	IO	IO (PStep x Expr_)
-Parse.Variable	171	9	0	FromLast	IO	IO (PStep x Expr_)
-Parse.Variable	184	9	0	FromLast	IO	IO (PStep x Expr_)
-Parse.Variable	191	11	0	FromLast	IO	IO (PStep x Expr_)
-Parse.Variable	207	9	0	FromLast	IO	IO (PStep x Expr_)
-Parse.Variable	210	9	0	FromLast	IO	IO (PStep x Expr_)
+Parse.Variable	65	15	0	FromLast	IO	IO (PStep x name)
+Parse.Variable	88	11	0	FromLast	IO	IO (PStep x Name)
+Parse.Variable	134	7	0	FromLast	IO	IO (PStep x (Upper name))
+Parse.Variable	139	15	0	FromLast	IO	IO (Upper name)
+Parse.Variable	170	9	0	FromLast	IO	IO (PStep x Expr_)
+Parse.Variable	190	11	0	FromLast	IO	IO (PStep x Expr_)
+Parse.Variable	206	9	0	FromLast	IO	IO (PStep x Expr_)
+Parse.Variable	209	9	0	FromLast	IO	IO (PStep x Expr_)
 Reporting.Annotation	169	3	0	FromLast	Decoder	Decoder Region
 Type.Constrain.Expression	64	3	0	FromLast	M	M Descriptor Constraint
 Type.Constrain.Expression	73	15	0	FromLast	M	M Descriptor Constraint
@@ -1604,20 +1602,20 @@ Type.Dump	521	7	0	FromLast	State	State W String
 Type.Dump	529	7	0	FromLast	State	State W String
 Type.Dump	551	3	0	FromLast	State	State W String
 Type.Dump	555	11	0	FromLast	State	State W String
-Type.Dump	689	3	0	FromLast	State	State W a
-Type.Dump	728	11	0	FromLast	State	State W String
-Type.Dump	735	11	0	FromLast	State	State W String
-Type.Dump	739	11	0	FromLast	State	State W String
-Type.Dump	746	19	0	FromLast	State	State W Unit
-Type.Dump	755	7	0	FromLast	State	State W String
-Type.Dump	765	23	0	FromLast	StateT	StateT W Identity (Maybe String)
-Type.Dump	814	11	0	FromLast	StateT	StateT W Identity (Maybe String)
-Type.Dump	834	7	0	FromLast	Maybe	Maybe (TType, TType)
-Type.Dump	840	7	0	FromLast	Maybe	Maybe (TType, TType)
-Type.Dump	924	5	0	FromLast	State	State W Unit
-Type.Dump	931	11	0	FromLast	State	State W Unit
-Type.Dump	972	3	0	FromLast	State	State W Unit
-Type.Dump	985	9	0	FromLast	State	State W Unit
+Type.Dump	690	3	0	FromLast	State	State W a
+Type.Dump	729	11	0	FromLast	State	State W String
+Type.Dump	736	11	0	FromLast	State	State W String
+Type.Dump	740	11	0	FromLast	State	State W String
+Type.Dump	747	19	0	FromLast	State	State W Unit
+Type.Dump	756	7	0	FromLast	State	State W String
+Type.Dump	766	23	0	FromLast	StateT	StateT W Identity (Maybe String)
+Type.Dump	815	11	0	FromLast	StateT	StateT W Identity (Maybe String)
+Type.Dump	835	7	0	FromLast	Maybe	Maybe (TType, TType)
+Type.Dump	841	7	0	FromLast	Maybe	Maybe (TType, TType)
+Type.Dump	925	5	0	FromLast	State	State W Unit
+Type.Dump	932	11	0	FromLast	State	State W Unit
+Type.Dump	973	3	0	FromLast	State	State W Unit
+Type.Dump	986	9	0	FromLast	State	State W Unit
 Type.Instantiate	44	7	0	FromLast	M	M Descriptor Type
 Type.Members	188	7	0	FromLast	M	M d (Maybe [Int])
 Type.Members	435	3	0	FromLast	M	M Descriptor (Variable, [Obligation])
@@ -1879,69 +1877,69 @@ Type.Unify	785	7	0	FromLast	Unify	Unify Unit
 Type.Unify	803	5	0	FromLast	M	M Descriptor Answer
 Type.Unify	821	3	0	FromLast	Unify	Unify Unit
 Type.Unify	862	3	0	FromLast	M	M Descriptor RecordStructure
-Build	94	7	0	FromLast	IO	IO Env
-Build	100	7	0	FromLast	IO	IO Env
-Build	133	3	0	FromLast	IO	IO (BResult docs)
-Build	153	11	0	FromLast	IO	IO (BResult docs)
-Build	187	3	0	FromLast	IO	IO (Either BuildProblem Artifacts)
-Build	197	11	0	FromLast	IO	IO (Either BuildProblem Artifacts)
-Build	210	19	0	FromLast	IO	IO (Either BuildProblem Artifacts)
-Build	256	3	0	FromLast	IO	IO a
-Build	269	3	0	FromLast	IO	IO Status
-Build	289	15	0	FromLast	IO	IO Status
-Build	321	17	0	FromLast	IO	IO Status
-Build	332	3	0	FromLast	IO	IO ByteString
-Build	349	3	0	FromLast	IO	IO Bool
-Build	356	3	0	FromLast	IO	IO Bool
-Build	362	3	0	FromLast	IO	IO Status
-Build	421	7	0	FromLast	IO	IO Result
-Build	425	15	0	FromLast	IO	IO Result
-Build	434	15	0	FromLast	IO	IO Result
-Build	441	15	0	FromLast	IO	IO Result
-Build	452	7	0	FromLast	IO	IO Result
-Build	457	13	0	FromLast	IO	IO Result
-Build	466	17	0	FromLast	IO	IO Result
-Build	518	7	0	FromLast	IO	IO DepsStatus
-Build	558	13	0	FromLast	IO	IO DepsStatus
-Build	570	3	0	FromLast	IO	IO [(Name, Problem)]
-Build	587	3	0	FromLast	IO	IO [(Name, Problem)]
-Build	600	3	0	FromLast	IO	IO Bool
-Build	604	11	0	FromLast	IO	IO Bool
-Build	614	3	0	FromLast	IO	IO (Env, ResultDict)
-Build	662	3	0	FromLast	IO	IO (Maybe (Map Name Interface))
-Build	674	3	0	FromLast	IO	IO (Maybe Dep)
-Build	677	11	0	FromLast	IO	IO (Maybe Dep)
-Build	681	11	0	FromLast	IO	IO (Maybe Dep)
-Build	685	11	0	FromLast	IO	IO (Maybe Dep)
-Build	688	19	0	FromLast	IO	IO (Maybe Dep)
-Build	692	19	0	FromLast	IO	IO (Maybe Dep)
-Build	704	7	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
-Build	710	7	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
-Build	720	11	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
-Build	726	11	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
-Build	730	7	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
-Build	841	3	0	FromLast	IO	IO (Either Error Module)
-Build	852	3	0	FromLast	IO	IO Result
-Build	868	7	0	FromLast	IO	IO Result
-Build	875	15	0	FromLast	IO	IO Result
-Build	883	23	0	FromLast	IO	IO Result
-Build	889	23	0	FromLast	IO	IO Result
-Build	1022	5	0	FromLast	IO	IO (Either Error (Maybe Module))
-Build	1076	3	0	FromLast	IO	IO (Either Repl ReplArtifacts)
-Build	1083	11	0	FromLast	IO	IO (Either Repl ReplArtifacts)
-Build	1097	19	0	FromLast	IO	IO (Either Repl ReplArtifacts)
-Build	1130	7	0	FromLast	IO	IO (Either Repl ReplArtifacts)
-Build	1164	3	0	FromLast	IO	IO (Either BuildProjectProblem [RootLocation])
-Build	1199	3	0	FromLast	IO	IO (Either BuildProjectProblem RootInfo)
-Build	1207	3	0	FromLast	IO	IO (Either BuildProjectProblem RootInfo)
-Build	1232	9	0	FromLast	IO	IO (Either BuildProjectProblem RootInfo)
-Build	1299	7	0	FromLast	IO	IO RootStatus
-Build	1306	7	0	FromLast	IO	IO RootStatus
-Build	1311	15	0	FromLast	IO	IO RootStatus
-Build	1341	7	0	FromLast	IO	IO RootResult
-Build	1345	13	0	FromLast	IO	IO RootResult
-Build	1354	17	0	FromLast	IO	IO RootResult
-Build	1375	7	0	FromLast	IO	IO RootResult
+Build	97	7	0	FromLast	IO	IO Env
+Build	103	7	0	FromLast	IO	IO Env
+Build	136	3	0	FromLast	IO	IO (BResult docs)
+Build	156	11	0	FromLast	IO	IO (BResult docs)
+Build	190	3	0	FromLast	IO	IO (Either BuildProblem Artifacts)
+Build	200	11	0	FromLast	IO	IO (Either BuildProblem Artifacts)
+Build	213	19	0	FromLast	IO	IO (Either BuildProblem Artifacts)
+Build	259	3	0	FromLast	IO	IO a
+Build	272	3	0	FromLast	IO	IO Status
+Build	292	15	0	FromLast	IO	IO Status
+Build	324	17	0	FromLast	IO	IO Status
+Build	335	3	0	FromLast	IO	IO ByteString
+Build	352	3	0	FromLast	IO	IO Bool
+Build	359	3	0	FromLast	IO	IO Bool
+Build	365	3	0	FromLast	IO	IO Status
+Build	424	7	0	FromLast	IO	IO Result
+Build	428	15	0	FromLast	IO	IO Result
+Build	437	15	0	FromLast	IO	IO Result
+Build	444	15	0	FromLast	IO	IO Result
+Build	455	7	0	FromLast	IO	IO Result
+Build	460	13	0	FromLast	IO	IO Result
+Build	469	17	0	FromLast	IO	IO Result
+Build	521	7	0	FromLast	IO	IO DepsStatus
+Build	561	13	0	FromLast	IO	IO DepsStatus
+Build	573	3	0	FromLast	IO	IO [(Name, Problem)]
+Build	590	3	0	FromLast	IO	IO [(Name, Problem)]
+Build	603	3	0	FromLast	IO	IO Bool
+Build	607	11	0	FromLast	IO	IO Bool
+Build	617	3	0	FromLast	IO	IO (Env, ResultDict)
+Build	665	3	0	FromLast	IO	IO (Maybe (Map Name Interface))
+Build	677	3	0	FromLast	IO	IO (Maybe Dep)
+Build	680	11	0	FromLast	IO	IO (Maybe Dep)
+Build	684	11	0	FromLast	IO	IO (Maybe Dep)
+Build	688	11	0	FromLast	IO	IO (Maybe Dep)
+Build	691	19	0	FromLast	IO	IO (Maybe Dep)
+Build	695	19	0	FromLast	IO	IO (Maybe Dep)
+Build	707	7	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
+Build	713	7	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
+Build	723	11	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
+Build	729	11	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
+Build	733	7	0	FromLast	IO	IO (Either BuildProjectProblem Interfaces)
+Build	844	3	0	FromLast	IO	IO (Either Error Module)
+Build	855	3	0	FromLast	IO	IO Result
+Build	871	7	0	FromLast	IO	IO Result
+Build	878	15	0	FromLast	IO	IO Result
+Build	886	23	0	FromLast	IO	IO Result
+Build	892	23	0	FromLast	IO	IO Result
+Build	1034	5	0	FromLast	IO	IO (Either Error (Maybe Module))
+Build	1075	3	0	FromLast	IO	IO (Either Repl ReplArtifacts)
+Build	1082	11	0	FromLast	IO	IO (Either Repl ReplArtifacts)
+Build	1096	19	0	FromLast	IO	IO (Either Repl ReplArtifacts)
+Build	1129	7	0	FromLast	IO	IO (Either Repl ReplArtifacts)
+Build	1163	3	0	FromLast	IO	IO (Either BuildProjectProblem [RootLocation])
+Build	1198	3	0	FromLast	IO	IO (Either BuildProjectProblem RootInfo)
+Build	1206	3	0	FromLast	IO	IO (Either BuildProjectProblem RootInfo)
+Build	1231	9	0	FromLast	IO	IO (Either BuildProjectProblem RootInfo)
+Build	1298	7	0	FromLast	IO	IO RootStatus
+Build	1305	7	0	FromLast	IO	IO RootStatus
+Build	1310	15	0	FromLast	IO	IO RootStatus
+Build	1340	7	0	FromLast	IO	IO RootResult
+Build	1344	13	0	FromLast	IO	IO RootResult
+Build	1353	17	0	FromLast	IO	IO RootResult
+Build	1374	7	0	FromLast	IO	IO RootResult
 Deps.Diff	197	9	0	FromLast	Maybe	Maybe [(Var, Var)]
 Deps.Diff	342	3	0	FromLast	IO	IO (Either DocsProblem Documentation)
 Deps.Diff	347	11	0	FromLast	IO	IO (Either DocsProblem Documentation)
@@ -1973,38 +1971,38 @@ Deps.Solver	376	9	0	FromLast	IO	IO (Either RegistryProblem Env)
 Deps.Solver	381	17	0	FromLast	IO	IO (Either RegistryProblem Env)
 Deps.Solver	390	17	0	FromLast	IO	IO (Either RegistryProblem Env)
 Deps.Solver	422	5	0	FromLast	Solver	Solver b
-Elm.Details	181	3	0	FromLast	IO	IO (Either Details Unit)
-Elm.Details	195	3	0	FromLast	IO	IO (Either Details Details)
-Elm.Details	202	13	0	FromLast	IO	IO (Maybe Details)
-Elm.Details	213	13	0	FromLast	IO	IO (Either Details Details)
-Elm.Details	228	5	0	FromLast	IO	IO (Either Details Details)
-Elm.Details	257	3	0	FromLast	IO	IO (Either Details (Env, Outline))
-Elm.Details	264	11	0	FromLast	IO	IO (Either Details (Env, Outline))
-Elm.Details	284	5	0	FromLast	Task	Task Details Details
-Elm.Details	296	5	0	FromLast	Task	Task Details Details
-Elm.Details	315	3	0	FromLast	Task	Task Details (Map Name Version)
-Elm.Details	326	3	0	FromLast	Task	Task Details (Map Name Details)
-Elm.Details	362	3	0	FromLast	IO	IO (Either Details Details)
-Elm.Details	370	11	0	FromLast	IO	IO (Either Details Details)
-Elm.Details	381	11	0	FromLast	IO	IO (Either Details Details)
-Elm.Details	428	3	0	FromLast	IO	IO Dep
-Elm.Details	434	11	0	FromLast	IO	IO Dep
-Elm.Details	448	11	0	FromLast	IO	IO Dep
-Elm.Details	452	19	0	FromLast	IO	IO Dep
-Elm.Details	456	19	0	FromLast	IO	IO Dep
-Elm.Details	488	3	0	FromLast	IO	IO Dep
-Elm.Details	493	11	0	FromLast	IO	IO Dep
-Elm.Details	497	11	0	FromLast	IO	IO Dep
-Elm.Details	501	11	0	FromLast	IO	IO Dep
-Elm.Details	505	11	0	FromLast	IO	IO Dep
-Elm.Details	509	19	0	FromLast	IO	IO Dep
-Elm.Details	513	19	0	FromLast	IO	IO Dep
-Elm.Details	519	29	0	FromLast	IO	IO String
-Elm.Details	534	27	0	FromLast	IO	IO Dep
-Elm.Details	538	27	0	FromLast	IO	IO Dep
-Elm.Details	544	35	0	FromLast	IO	IO Dep
-Elm.Details	555	35	0	FromLast	IO	IO Dep
-Elm.Details	558	43	0	FromLast	IO	IO Unit
+Elm.Details	179	3	0	FromLast	IO	IO (Either Details Unit)
+Elm.Details	193	3	0	FromLast	IO	IO (Either Details Details)
+Elm.Details	200	13	0	FromLast	IO	IO (Maybe Details)
+Elm.Details	211	13	0	FromLast	IO	IO (Either Details Details)
+Elm.Details	226	5	0	FromLast	IO	IO (Either Details Details)
+Elm.Details	255	3	0	FromLast	IO	IO (Either Details (Env, Outline))
+Elm.Details	262	11	0	FromLast	IO	IO (Either Details (Env, Outline))
+Elm.Details	282	5	0	FromLast	Task	Task Details Details
+Elm.Details	294	5	0	FromLast	Task	Task Details Details
+Elm.Details	313	3	0	FromLast	Task	Task Details (Map Name Version)
+Elm.Details	324	3	0	FromLast	Task	Task Details (Map Name Details)
+Elm.Details	360	3	0	FromLast	IO	IO (Either Details Details)
+Elm.Details	368	11	0	FromLast	IO	IO (Either Details Details)
+Elm.Details	379	11	0	FromLast	IO	IO (Either Details Details)
+Elm.Details	426	3	0	FromLast	IO	IO Dep
+Elm.Details	432	11	0	FromLast	IO	IO Dep
+Elm.Details	446	11	0	FromLast	IO	IO Dep
+Elm.Details	450	19	0	FromLast	IO	IO Dep
+Elm.Details	454	19	0	FromLast	IO	IO Dep
+Elm.Details	486	3	0	FromLast	IO	IO Dep
+Elm.Details	491	11	0	FromLast	IO	IO Dep
+Elm.Details	495	11	0	FromLast	IO	IO Dep
+Elm.Details	499	11	0	FromLast	IO	IO Dep
+Elm.Details	503	11	0	FromLast	IO	IO Dep
+Elm.Details	507	19	0	FromLast	IO	IO Dep
+Elm.Details	511	19	0	FromLast	IO	IO Dep
+Elm.Details	517	29	0	FromLast	IO	IO String
+Elm.Details	533	27	0	FromLast	IO	IO Dep
+Elm.Details	537	27	0	FromLast	IO	IO Dep
+Elm.Details	543	35	0	FromLast	IO	IO Dep
+Elm.Details	554	35	0	FromLast	IO	IO Dep
+Elm.Details	557	43	0	FromLast	IO	IO Unit
 Elm.Details	650	3	0	FromLast	IO	IO (Maybe Status)
 Elm.Details	679	3	0	FromLast	IO	IO (Maybe Status)
 Elm.Details	685	11	0	FromLast	IO	IO (Maybe Status)
@@ -2012,24 +2010,22 @@ Elm.Details	690	19	0	FromLast	IO	IO (Maybe Status)
 Elm.Details	694	27	0	FromLast	IO	IO (Maybe Status)
 Elm.Details	703	3	0	FromLast	IO	IO (Maybe Status)
 Elm.Details	707	11	0	FromLast	IO	IO (Maybe Status)
-Elm.Details	711	11	0	FromLast	IO	IO (Maybe Status)
-Elm.Details	739	3	0	FromLast	IO	IO DetailsBadDep
-Elm.Details	748	3	0	FromLast	IO	IO (Map Name Unit)
-Elm.Details	759	3	0	FromLast	IO	IO (Maybe Status)
-Elm.Details	763	11	0	FromLast	IO	IO (Maybe Status)
-Elm.Details	770	19	0	FromLast	IO	IO (Maybe Status)
-Elm.Details	808	7	0	FromLast	IO	IO (Maybe Result)
-Elm.Details	825	23	0	FromLast	IO	IO (Maybe Result)
-Elm.Details	835	23	0	FromLast	IO	IO (Maybe Result)
-Elm.Details	855	3	0	FromLast	IO	IO Interface
-Elm.Details	879	3	0	FromLast	IO	IO DocsStatus
-Elm.Details	889	7	0	FromLast	IO	IO (Maybe Module)
-Elm.Details	927	3	0	FromLast	IO	IO (Either PackageProblem Unit)
-Elm.Details	935	11	0	FromLast	IO	IO (Either PackageProblem Unit)
-Elm.Details	950	3	0	FromLast	Decoder	Decoder e (String, String)
-Elm.Details	970	3	0	FromLast	Decoder	Decoder Details
-Elm.Details	987	3	0	FromLast	Decoder	Decoder ValidOutline
-Elm.Details	1011	3	0	FromLast	Decoder	Decoder Local
+Elm.Details	739	3	0	FromLast	IO	IO (Map Name Unit)
+Elm.Details	750	3	0	FromLast	IO	IO (Maybe Status)
+Elm.Details	754	11	0	FromLast	IO	IO (Maybe Status)
+Elm.Details	761	19	0	FromLast	IO	IO (Maybe Status)
+Elm.Details	799	7	0	FromLast	IO	IO (Maybe Result)
+Elm.Details	816	23	0	FromLast	IO	IO (Maybe Result)
+Elm.Details	826	23	0	FromLast	IO	IO (Maybe Result)
+Elm.Details	849	3	0	FromLast	IO	IO Interface
+Elm.Details	873	3	0	FromLast	IO	IO DocsStatus
+Elm.Details	883	7	0	FromLast	IO	IO (Maybe Module)
+Elm.Details	921	3	0	FromLast	IO	IO (Either PackageProblem Unit)
+Elm.Details	929	11	0	FromLast	IO	IO (Either PackageProblem Unit)
+Elm.Details	944	3	0	FromLast	Decoder	Decoder e (String, String)
+Elm.Details	964	3	0	FromLast	Decoder	Decoder Details
+Elm.Details	981	3	0	FromLast	Decoder	Decoder ValidOutline
+Elm.Details	1005	3	0	FromLast	Decoder	Decoder Local
 Elm.Outline	114	3	0	FromLast	IO	IO Unit
 Elm.Outline	188	3	0	FromLast	IO	IO (Either Outline Outline)
 Elm.Outline	215	19	0	FromLast	IO	IO (Either Outline Outline)
@@ -2226,29 +2222,29 @@ ThreadSafe.Fork	49	11	0	FromLast	IO	IO a
 ThreadSafe.Progress	26	3	0	FromLast	IO	IO end
 ThreadSafe.Writes	23	3	0	FromLast	IO	IO a
 ThreadSafe.Writes	38	3	0	FromLast	IO	IO Unit
-Terminal	40	3	0	FromLast	IO	IO Unit
-Terminal	44	11	0	FromLast	IO	IO Unit
-Terminal	66	3	0	FromLast	IO	IO Unit
-Terminal	76	11	0	FromLast	IO	IO Unit
-Terminal	80	11	1	FromLast	IO	IO Unit
-Terminal	106	5	0	FromLast	IO	IO Unit
-Terminal	112	13	0	FromLast	IO	IO Unit
-Terminal	120	3	0	FromLast	IO	IO (Int, [String])
-Terminal	123	11	0	FromLast	IO	IO (Int, [String])
-Terminal	353	3	0	FromLast	IO	IO [String]
-Terminal	361	5	0	FromLast	IO	IO (Maybe String)
-Terminal.Chomp	218	7	0	FromLast	Chomper	Chomper ArgError a
-Terminal.Chomp	279	3	0	FromLast	Chomper	Chomper FlagError a
-Terminal.Chomp	291	7	0	FromLast	Chomper	Chomper FlagError a
+Terminal	51	3	0	FromLast	IO	IO Unit
+Terminal	55	11	0	FromLast	IO	IO Unit
+Terminal	78	3	0	FromLast	IO	IO Unit
+Terminal	87	11	0	FromLast	IO	IO Unit
+Terminal	91	11	1	FromLast	IO	IO Unit
+Terminal	117	5	0	FromLast	IO	IO Unit
+Terminal	123	13	0	FromLast	IO	IO Unit
+Terminal	131	3	0	FromLast	IO	IO (Int, [String])
+Terminal	134	11	0	FromLast	IO	IO (Int, [String])
+Terminal	215	5	0	FromLast	Chomper	Chomper FlagError b
+Terminal	257	5	0	FromLast	Chomper	Chomper ArgError b
+Terminal	373	3	0	FromLast	IO	IO [String]
+Terminal	381	5	0	FromLast	IO	IO (Maybe String)
+Terminal.Chomp	233	3	0	FromLast	Chomper	Chomper FlagError a
+Terminal.Error	44	3	0	FromLast	IO	IO a
 Terminal.Error	73	3	0	FromLast	IO	IO a
-Terminal.Error	102	3	0	FromLast	IO	IO a
-Terminal.Error	121	3	0	FromLast	IO	IO [Char]
-Terminal.Error	190	3	0	FromLast	IO	IO a
-Terminal.Error	252	3	0	FromLast	IO	IO a
-Terminal.Error	316	7	0	FromLast	IO	IO [Doc]
-Terminal.Error	326	7	0	FromLast	IO	IO [Doc]
-Terminal.Error	377	7	0	FromLast	IO	IO [Doc]
-Terminal.Error	392	7	0	FromLast	IO	IO [Doc]
+Terminal.Error	92	3	0	FromLast	IO	IO [Char]
+Terminal.Error	134	3	0	FromLast	IO	IO a
+Terminal.Error	196	3	0	FromLast	IO	IO a
+Terminal.Error	260	7	0	FromLast	IO	IO [Doc]
+Terminal.Error	270	7	0	FromLast	IO	IO [Doc]
+Terminal.Error	321	7	0	FromLast	IO	IO [Doc]
+Terminal.Error	336	7	0	FromLast	IO	IO [Doc]
 Terminal.Helpers	124	3	0	FromLast	IO	IO [String]
 Terminal.Helpers	138	3	0	FromLast	IO	IO [String]
 Bump	40	5	0	FromLast	IO	IO (Either Bump Unit)
@@ -2360,40 +2356,40 @@ Install	194	21	0	FromLast	Task	Task Install (Changes Version)
 Install	236	13	0	FromLast	Task	Task Install (Changes Constraint)
 Main	42	3	0	FromLast	IO	IO Unit
 Main	46	11	0	FromLast	IO	IO Unit
-Make	154	3	0	FromLast	IO	IO Unit
+Make	156	3	0	FromLast	IO	IO Unit
 Make	208	7	0	FromLast	IO	IO (Maybe Output, Maybe Target, Maybe String)
-Make	224	7	0	FromLast	Task	Task Make (Maybe Output, Bool)
-Make	229	26	0	FromLast	Task	Task Make (Maybe Output, Bool)
-Make	231	7	0	FromLast	Task	Task Make (Maybe Output, Bool)
-Make	234	23	0	FromLast	Task	Task Make (Maybe Output, Bool)
-Make	259	3	0	FromLast	IO	IO (Either Make Unit)
-Make	278	3	0	FromLast	Task	Task Make Unit
-Make	304	11	0	FromLast	Task	Task Make Unit
-Make	308	11	0	FromLast	Task	Task Make Unit
-Make	326	23	0	FromLast	Task	Task Make Unit
-Make	331	23	0	FromLast	Task	Task Make Unit
-Make	341	23	0	FromLast	Task	Task Make Unit
-Make	349	19	0	FromLast	Task	Task Make Unit
-Make	354	19	0	FromLast	Task	Task Make Unit
-Make	364	19	0	FromLast	Task	Task Make Unit
-Make	369	49	0	FromLast	Task	Task Make Unit
-Make	462	65	0	FromLast	Task	Task Make (Either [String] MProgram)
-Make	469	31	0	FromLast	Task	Task Make Unit
-Make	474	46	0	FromLast	Task	Task Make Unit
-Make	493	39	0	FromLast	Task	Task Make Unit
-Make	517	47	0	FromLast	Task	Task Make Unit
-Make	526	55	0	FromLast	Task	Task Make Unit
-Make	532	55	0	FromLast	Task	Task Make Unit
-Make	544	23	0	FromLast	Task	Task Make Unit
-Make	551	19	0	FromLast	Task	Task Make Unit
-Make	595	3	0	FromLast	IO	IO [String]
-Make	624	13	0	FromLast	IO	IO [String]
-Make	627	24	0	FromLast	IO	IO [String]
-Make	656	3	0	FromLast	IO	IO [String]
-Make	674	7	0	FromLast	IO	IO Unit
-Make	683	3	0	FromLast	IO	IO Bool
-Make	694	3	0	FromLast	IO	IO String
-Make	823	5	0	FromLast	IO	IO Unit
+Make	224	7	0	FromLast	Task	Task Make (Maybe Output, Bool, Maybe String)
+Make	229	26	0	FromLast	Task	Task Make (Maybe Output, Bool, Maybe String)
+Make	231	7	0	FromLast	Task	Task Make (Maybe Output, Bool, Maybe String)
+Make	234	23	0	FromLast	Task	Task Make (Maybe Output, Bool, Maybe String)
+Make	259	3	0	FromLast	IO	IO (Either Make (Maybe String))
+Make	279	3	0	FromLast	Task	Task Make (Maybe String)
+Make	305	11	0	FromLast	Task	Task Make (Maybe String)
+Make	310	11	0	FromLast	Task	Task Make (Maybe String)
+Make	328	23	0	FromLast	Task	Task Make Unit
+Make	333	23	0	FromLast	Task	Task Make Unit
+Make	343	23	0	FromLast	Task	Task Make Unit
+Make	351	19	0	FromLast	Task	Task Make Unit
+Make	356	19	0	FromLast	Task	Task Make Unit
+Make	366	19	0	FromLast	Task	Task Make Unit
+Make	371	49	0	FromLast	Task	Task Make Unit
+Make	473	65	0	FromLast	Task	Task Make (Either [String] MProgram)
+Make	480	31	0	FromLast	Task	Task Make Unit
+Make	485	46	0	FromLast	Task	Task Make Unit
+Make	504	39	0	FromLast	Task	Task Make Unit
+Make	528	47	0	FromLast	Task	Task Make Unit
+Make	537	55	0	FromLast	Task	Task Make Unit
+Make	543	55	0	FromLast	Task	Task Make Unit
+Make	555	23	0	FromLast	Task	Task Make Unit
+Make	562	19	0	FromLast	Task	Task Make Unit
+Make	608	3	0	FromLast	IO	IO [String]
+Make	637	13	0	FromLast	IO	IO [String]
+Make	640	24	0	FromLast	IO	IO [String]
+Make	669	3	0	FromLast	IO	IO [String]
+Make	687	7	0	FromLast	IO	IO Unit
+Make	696	3	0	FromLast	IO	IO Bool
+Make	707	3	0	FromLast	IO	IO String
+Make	836	5	0	FromLast	IO	IO Unit
 Native	58	7	0	FromLast	IO	IO (String, [String], String)
 Native	67	3	0	FromLast	IO	IO (Maybe String)
 Native	78	7	0	FromLast	IO	IO (Maybe String)
@@ -2474,9 +2470,8 @@ Wasm	234	15	0	FromLast	IO	IO (Either String Unit)
 Wasm	242	3	0	FromLast	IO	IO (Either String Unit)
 Wasm	251	3	0	FromLast	IO	IO (Either String Unit)
 WasmYield	27	7	0	FromLast	Either	Either String String
-WebHtml	75	13	0	FromLast	IO	IO Default
-WebHtml	102	3	0	FromLast	IO	IO (Either [Char] [Char])
-WebHtml	142	13	0	FromLast	IO	IO (Maybe [Char])
-WebHtml	158	3	0	FromLast	IO	IO Unit
-WebHtml	161	11	0	FromLast	IO	IO Builder
-WebHtml	188	3	0	FromLast	IO	IO Unit
+WebHtml	71	13	0	FromLast	IO	IO Default
+WebHtml	98	3	0	FromLast	IO	IO (Either [Char] [Char])
+WebHtml	139	3	0	FromLast	IO	IO Unit
+WebHtml	142	11	0	FromLast	IO	IO Builder
+WebHtml	169	3	0	FromLast	IO	IO Unit

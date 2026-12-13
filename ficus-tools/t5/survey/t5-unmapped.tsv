@@ -1,26 +1,14 @@
 need	module	line	declaration	rule	what
-c	Canonicalize.Derive	221	stub	R20	infinite range
-c	Elm.Compiler.Type	70	toDoc	R7	refutable pattern binding
 make	Elm.Compiler.Type.Extract	173	extractTransitive	R12	append at Tuple2
 c	Elm.ModuleName	56	instance Context C:Context Canonical	R25	instance Context
 c	Elm.Package	216	instance Context C:Context Name	R25	instance Context
-make	Ficus.JsDomPatch	79	domRecover	R13	unsafePerformIO (lookupEnv) of a variable that the program sets itself
-c	Ficus.Mono.Facts	86	takeAll	R17	comparison of Bool
-c	Ficus.Mono.KnownAlt	273	selectorOf	R20	infinite range
-c	Ficus.Mono.LeafSplit	179	analyse	R20	recursive value rs
+make	Ficus.JsDomPatch	80	domRecover	R13	unsafePerformIO (lookupEnv) of a variable that the program sets itself
+c	Ficus.Mono.CGen.Base	163	declare	R20	infinite range
+c	Ficus.Mono.Facts	86	takeAll	R14	fromEnum at Bool
 c	Ficus.Mono.ManagerTable	66	managerSlots	R17	Bool in the key of a Map or Set
 c	Ficus.Mono.ManagerTable	66	managerSlots	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.ManagerTable	104	mapPairs	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.ManagerTable	106	mapPairs	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.Modules	80	takeAll	R17	comparison of Bool
-c	Ficus.Mono.Print	69	renderProgram	R20	infinite range
-c	Ficus.Mono.Spec.Expr	389	specLet	R20	recursive value locals'
-c	Ficus.Mono.Spec.Main	74	specialize	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.Spec.Phases	118	requestManager	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.Spec.Phases	119	requestManager	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.Spec.Resolve	304	resolve	R17	Bool in the key of a Map or Set
+c	Ficus.Mono.Modules	80	takeAll	R14	fromEnum at Bool
 c	Ficus.ResolveTrace	44	emit	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
-make	Generate.JavaScript.Builder	155	makeLevel	R20	calls itself on every path
 make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
 make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
 make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
@@ -53,10 +41,6 @@ make	Generate.JavaScript.Expression	67	generate	-	library name Data.ByteString.B
 make	Generate.JavaScript.Expression	871	generateIfTest	-	library name Data.ByteString.Builder.Prim.primBounded
 make	Generate.JavaScript.Expression	907	generateCaseValue	-	library name Data.ByteString.Builder.Prim.primBounded
 make	Generate.JavaScript.Expression	966	charUtf8	-	library type Data.ByteString.Builder.Prim.Internal.BoundedPrim
-c	Type.Dump	557	displayName	R20	infinite range
-c	Build	1002	DocsGoal	R18	GADT constructor
-c	Build	1003	DocsGoal	R18	GADT constructor
-c	Build	1004	DocsGoal	R18	GADT constructor
 make	Http	210	readArchiveHelp	-	library constructor Data.Binary.Get.Done
 make	Http	198	readArchiveHelp	-	library constructor Data.Binary.Get.Fail
 make	Http	201	readArchiveHelp	-	library constructor Data.Binary.Get.Partial
@@ -176,24 +160,8 @@ c	ThreadSafe.Context	28	instance Exception C:Exception ContextException	R25	inst
 c	ThreadSafe.Fork	79	fork	R18	constraint Context
 c	ThreadSafe.Fork	85	forkWithKey	R18	constraint Context
 other	ThreadSafe.Writes	44	writeBehind	R23	fromException at SomeException Maybe
-c	Terminal.Error	33	BadArgs	R18	GADT constructor
-c	Terminal.Error	34	BadArgs	R18	GADT constructor
-c	Terminal.Error	44	FlagError	R18	GADT constructor
-c	Terminal.Error	45	FlagError	R18	GADT constructor
-c	Terminal.Error	46	FlagError	R18	GADT constructor
-c	Terminal.Error	47	FlagError	R18	GADT constructor
 other	Terminal.Helpers	45	parseVersion	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
 other	Terminal.Helpers	117	parsePackage	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
-c	Terminal.Internal	24	Command	R18	GADT constructor
-c	Terminal.Internal	54	FDone	R18	GADT constructor
-c	Terminal.Internal	55	FDone	R18	GADT constructor
-c	Terminal.Internal	59	Flag	R18	GADT constructor
-c	Terminal.Internal	60	Flag	R18	GADT constructor
-c	Terminal.Internal	86	CompleteArgs	R18	GADT constructor
-c	Terminal.Internal	87	CompleteArgs	R18	GADT constructor
-c	Terminal.Internal	88	CompleteArgs	R18	GADT constructor
-c	Terminal.Internal	92	Done	R18	GADT constructor
-c	Terminal.Internal	93	Done	R18	GADT constructor
 other	Develop	75	directoryConfig	-	library name Control.Monad.IO.Class.liftIO
 other	Develop	97	serveFiles	-	library name Control.Monad.IO.Class.liftIO
 other	Develop	129	serveCode	-	library name Control.Monad.IO.Class.liftIO
@@ -276,7 +244,7 @@ other	FicusTest	336	writeIfChanged	R23	hGetContents
 other	FicusTest	305	ficusMake	R23	withFile
 other	FicusTest	329	writeIfChanged	R23	withFile
 other	FicusTest	334	writeIfChanged	R23	withFile
-other	FicusTest.Find	67	testFiles	R17	comparison of Bool
+other	FicusTest.Find	88	collationKey	R14	fromEnum at Bool
 make	GuiApp	299	chmod	-	library name GHC.Internal.Foreign.C.Error.throwErrnoPathIfMinus1_
 make	GuiApp	298	chmod	-	library name GHC.Internal.Foreign.C.String.Encoding.withCString
 make	GuiApp	292	c_chmod	FFI	foreign declaration
@@ -293,7 +261,6 @@ other	GuiCmd	135	c_execv	FFI	foreign declaration
 other	GuiCmd	137	c_signal	FFI	foreign declaration
 other	GuiCmd	148	execHost	R14	literal at CInt
 other	GuiCmd	143	execHost	R23	getFileSystemEncoding
-c	Main	49	main	R23	withArgs
 other	Publish	206	getGit	R23	CreatePipe
 other	Publish	207	getGit	R23	CreatePipe
 other	Publish	208	getGit	R23	CreatePipe
@@ -348,10 +315,10 @@ other	Repl	532	interpret	R5	refutable pattern in a lambda
 other	Run	64	toStderr	R23	hDuplicate
 other	Run	65	toStderr	R23	hDuplicateTo
 other	Run	66	toStderr	R23	hDuplicateTo
-make	WebHtml	199	gzip	-	library name Codec.Compression.GZip.compressWith
-make	WebHtml	199	gzip	-	library name Codec.Compression.Zlib.Internal.defaultCompressParams
-make	WebHtml	199	gzip	-	library name Codec.Compression.Zlib.Stream.bestCompression
-make	WebHtml	199	gzip	R3	update of an unknown record
+make	WebHtml	180	gzip	-	library name Codec.Compression.GZip.compressWith
+make	WebHtml	180	gzip	-	library name Codec.Compression.Zlib.Internal.defaultCompressParams
+make	WebHtml	180	gzip	-	library name Codec.Compression.Zlib.Stream.bestCompression
+make	WebHtml	180	gzip	R3	update of an unknown record
 later	Parse.Shader	151	addInput	-	library constructor Language.GLSL.Syntax.Attribute
 later	Parse.Shader	160	extractInputs	-	library constructor Language.GLSL.Syntax.Declaration
 later	Parse.Shader	177	extractInputs	-	library constructor Language.GLSL.Syntax.Float
