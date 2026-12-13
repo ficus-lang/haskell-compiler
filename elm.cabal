@@ -415,6 +415,7 @@ executable ficus
         Generate.JavaScript
         Generate.JavaScript.Builder
         Generate.JavaScript.Expression
+        Generate.JavaScript.CharLiteral
         Generate.JavaScript.Functions
         Generate.JavaScript.Name
         Generate.Mode

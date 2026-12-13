@@ -11,7 +11,7 @@ c	inside	may crash	564	Lazy a	Type.Dump	379	groupsOfDecls	gid	defIdOf ctx (T5.Li
 c	inside	may crash	562	strict: something strict needs it	Canonicalize.Expression	533	gatherTypedArgs	start, end	( T5.List.head srcArgs, T5.List.last srcArgs )
 c	inside	may crash	562	() -> a	Ficus.Mono.CGen.Expr	320	vectorCall	local readTo x	"FIC_VECTOR_GET(" ++ T5.List.index vs 1 ++ ", " ++ ty ++ ", " ++ T5.List.index vs 0 ++ ")"
 c	let	may crash	562	Lazy a	Ficus.Mono.KnownAlt	354	loops	p	Tuple.first (T5.List.index d.mdParams i)
-c	inside	may crash	562	Lazy a	Ficus.Mono.Spec.Members	292	derivedAt	Compiler.Ficus.Mono.Spec.Base.report msg	Derived.nonRegularText member (T5.List.last path) t
+c	inside	may crash	562	Lazy a	Ficus.Mono.Spec.Members	294	derivedAt	Compiler.Ficus.Mono.Spec.Base.report msg	Derived.nonRegularText member (T5.List.last path) t
 c	inside	may crash	562	strict: called by Ficus written by hand	Type.Instantiate	30	fromSrcType	Compiler.Type.Store.Persistent.ok value	T5.Map.require "Type.Instantiate.fromSrcType" 38 name freeVars T.varToChars
 c	inside	may crash	562	strict: called by Ficus written by hand	Type.Instantiate	30	fromSrcType	Compiler.Type.Store.Persistent.ok value	T5.Map.require "Type.Instantiate.fromSrcType" 76 ext freeVars T.varToChars
 c	inside	may crash	562	strict: called by Ficus written by hand	Type.Solve	718	typeToVar	Compiler.Type.Store.Persistent.ok value	T5.Map.require "Type.Solve.typeToVar" 739 name aliasDict T.varToChars
@@ -64,7 +64,7 @@ c	inside	may crash inside	223	() -> a	Type.Dump	433	walkPattern	Compiler.Type.Du
 c	inside	may crash inside	222	Lazy a	Ficus.Mono.CGen.Ports	159	portDecBody	Compiler.Ficus.Mono.CGen.Base.emit l	classType (fieldCls i) ++ " " ++ w ++ " = " ++ v_1 ++ ";"
 c	inside	may crash inside	221	() -> a	Ficus.Mono.Hoist	421	node	local sub ok	borrowOk k key j
 c	argument	may crash inside	221	() -> a	Ficus.Mono.HoistCheck	151	hoistCheck	local at ok	borrowOk k key j
-c	inside	may crash inside	221	strict: something strict needs it	Ficus.Mono.Spec.Expr	384	specLet	ctx'	bindDefs se.seCtx isRec defs
+c	inside	may crash inside	221	strict: something strict needs it	Ficus.Mono.Spec.Expr	383	specLet	ctx'	bindDefs se.seCtx isRec defs
 c	inside	may crash inside	204	Lazy a	Ficus.Mono.CGen.ClosureChain	66	emitChain	Compiler.Ficus.Mono.CGen.Base.emit l	"static const fic_code " ++ codeK n ++ " = { (void (*)(void))" ++ entryK n ++ ", " ++ String.fromInt (arityOf n) ++ "u" ++ (if rcMode then ", 0" else 
 c	inside	may crash inside	204	Lazy a	Ficus.Mono.CGen.ClosureChain	66	emitChain	Compiler.Ficus.Mono.CGen.Base.emit l	"static const fic_code " ++ codeK k ++ " = { (void (*)(void))" ++ entryK k ++ ", " ++ String.fromInt (arityOf k) ++ "u" ++ (if rcMode then ", 0" else 
 c	let	may crash inside	203	strict: something strict needs it	Make	274	runLocked	hoisted	T5.Either.chain rcRun <| \( r, _ ) -> T5.Either.chain (T5.Either.chain r mutated) (hoistFault << Hoist.hoistProgram)
@@ -83,7 +83,7 @@ make	let	work	64	() -> a	Ficus.JsElab.Expr	34	elabDef	env	{ env0 | dicts_ = T5.M
 c	let	work	64	Lazy a	Ficus.Mono.Hoist	199	search	dropped1	T5.Map.unionWith T5.Set.union dropped (T5.Map.fromList (List.filterMap (\( k, ( gone, _ ) ) -> if not (T5.Set.null gone) then Just ( k, gone ) else No
 c	inside	work	64	strict: used only inside a function	Ficus.Mono.Rc.Walk	292	rcKernel	Compiler.Ficus.Mono.Rc.Base.failRc msg	"the kernel function " ++ name ++ " has a signature of " ++ String.fromInt (T5.String.length sigText) ++ " letters and " ++ String.fromInt (List.lengt
 c	inside	work	64	strict: used only inside a function	Ficus.Mono.Rc.Walk	319	rcIf	afterC	T5.Set.unions (fvNames ctx b :: fvNames ctx final :: List.map (\( c_1, b_1 ) -> T5.Set.union (fvNames ctx c_1) (fvNames ctx b_1)) rest )
-c	inside	work	64	strict: used only inside a function	Ficus.Mono.Spec.Expr	76	genClone	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: " ++ did ++ " has " ++ String.fromInt (List.length own) ++ " own variables, the key has " ++ String.fromInt (List.length parts)
+c	inside	work	64	strict: used only inside a function	Ficus.Mono.Spec.Expr	75	genClone	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: " ++ did ++ " has " ++ String.fromInt (List.length own) ++ " own variables, the key has " ++ String.fromInt (List.length parts)
 c	inside	work	64	strict: used only inside a function	Type.Constrain.Expression	698	recDefsHelp	Compiler.Type.Constrain.Expression.recDefsHelp rigidInfo	{ vars_ = T5.Map.foldr (::) r.vars_ newRigids , schemeVars_ = schemeVars ++ r.schemeVars_ , schemeCons_ = schemeCons ++ r.schemeCons_ , cons_ = CLet {
 c	inside	work	64	strict: used only inside a function	Type.Constrain.Pattern	62	addHelp	Compiler.Type.Store.Persistent.ok value	{ headers_ = T5.Map.union r.headers_ (T5.Map.map (A.At region) fieldTypes) , vars_ = List.map Tuple.second fieldVars ++ extVar :: r.vars_ , revCons_ =
 c	let	work	64	Lazy a	Type.Solve	108	solve	newEnv	T5.Map.union env (T5.Map.union carriers (T5.Map.map A.toValue locals))
@@ -108,9 +108,9 @@ c	let	work	63	Lazy a	Ficus.Mono.Rc.Walk	35	rc	env'	List.foldr (T5.Map.delete << 
 c	inside	work	63	strict: used only inside a function	Ficus.Mono.Rc.Walk	111	rcNode	liveV	T5.Set.union live (T5.Set.delete n (fvNames ctx b))
 c	inside	work	63	strict: used only inside a function	Ficus.Mono.Rc.Walk	200	callArgs	liveBase	T5.Set.union live (T5.Set.union extra (T5.Set.fromList borrowedLocals))
 c	let	work	63	Lazy a	Ficus.Mono.Rc.Walk	348	rcCase	liveS	T5.Set.union live (T5.Set.unions (List.map (\( p, b ) -> T5.Set.difference (fvNames ctx b) (T5.Set.fromList (List.map Tuple.first (patBinders p))) ) b
-c	let	work	63	strict: something strict needs it	Ficus.Mono.Spec.Expr	384	specLet	locals'	T5.Map.union (T5.Map.fromList (List.map (\( did, d ) -> ( did, srcFor d )) funs)) se.seLocals
-c	let	work	63	Lazy a	Ficus.Mono.Spec.Expr	384	specLet	se'	{ se | seCtx = ctx_1 , seLocals = T5.Map.union (T5.Map.fromList (List.filterMap (\d -> if not (isFun d) then Just ( defIdOf ctx_1 (defKeyOf d), srcFor
-c	inside	work	63	strict: used only inside a function	Ficus.Mono.Spec.Expr	562	appliedFn	ps	List.map (\( i, c ) -> ( "_w" ++ String.fromInt i, c )) (List.indexedMap Tuple.pair pcls)
+c	let	work	63	strict: something strict needs it	Ficus.Mono.Spec.Expr	383	specLet	locals'	T5.Map.union (T5.Map.fromList (List.map (\( did, d ) -> ( did, srcFor d )) funs)) se.seLocals
+c	let	work	63	Lazy a	Ficus.Mono.Spec.Expr	383	specLet	se'	{ se | seCtx = ctx_1 , seLocals = T5.Map.union (T5.Map.fromList (List.filterMap (\d -> if not (isFun d) then Just ( defIdOf ctx_1 (defKeyOf d), srcFor
+c	inside	work	63	strict: used only inside a function	Ficus.Mono.Spec.Expr	561	appliedFn	ps	List.map (\( i, c ) -> ( "_w" ++ String.fromInt i, c )) (List.indexedMap Tuple.pair pcls)
 c	inside	work	63	strict: used only inside a function	Ficus.Mono.Unbox	403	rwTL	Compiler.Ficus.Mono.Unbox.bump key	"ERROR unconverted tail leaf in c" ++ (let (CloneId n) = cur.wOrig in String.fromInt n ) ++ ": " ++ T5.String.take 60 (Compiler.Ficus.Mono.Ir.showsPre
 c	let	work	63	strict: something strict needs it	Ficus.Mono.WrapperMain	80	follow	inherited	T5.Map.withoutKeys (inheritedEnv st.stDone st.stEnvs d) (paramNames d)
 make	let	work	63	Lazy a	Generate.JavaScript	231	addJsKernel	markers	List.concat (List.concatMap (\o_1 -> if o_1.joRuntimeId == o.joRuntimeId then List.filterMap (\x -> case x of Just mk -> Just (named "author/project" 
@@ -169,11 +169,11 @@ c	argument	work	62	() -> a	Ficus.Mono.Rc.Walk	348	rcCase	Compiler.Ficus.Mono.Rc.
 c	let	work	62	Lazy a	Ficus.Mono.RcCheck	188	owned	nleaves	List.length (refLeaves c)
 c	argument	work	62	strict: accumulator of a loop	Ficus.Mono.RcCheck	458	tailCheck	local go env	List.foldr (\( v, _ ) m -> T5.Map.insert v (viaScrutinee s env && not (counted v b) ) m ) env (patBinders p)
 c	let	work	62	Lazy a	Ficus.Mono.Spec.Base	256	unescape	hi	hexValue (String.fromList [ a, b, c, d ])
-c	inside	work	62	strict: used only inside a function	Ficus.Mono.Spec.Expr	130	specExpr	rcls	CStruct (List.map Tuple.second fl)
-c	let	work	62	strict: something strict needs it	Ficus.Mono.Spec.Expr	384	specLet	own	List.filterMap (\( n, i ) -> if not (isOuter n) then Just ( n, i ) else Nothing ) (canonVars sch)
-c	let	work	62	() -> a	Ficus.Mono.Spec.Expr	384	specLet	sub	T5.Map.fromList (List.filterMap (\( n, i ) -> if i < List.length kinds then if T5.List.index kinds i == "number" then Just ( n, defaultKind KNumber ) 
-c	let	work	62	Lazy a	Ficus.Mono.Spec.Expr	581	specWorker	view	if browser then List.concatMap (\( kid, name ) -> List.filterMap (\( k, x ) -> if N.toChars k == name then Just ( kid, x ) else Nothing ) (T5.Map.toLi
-c	inside	work	62	strict: used only inside a function	Ficus.Mono.Spec.Members	260	containerMembers	Compiler.Ficus.Mono.Spec.Base.report msg	"`" ++ operatorText cid member ++ "` on the type `" ++ Derived.mtypeSource t ++ "`, which is used at another argument inside itself (non-regular recur
+c	inside	work	62	strict: used only inside a function	Ficus.Mono.Spec.Expr	129	specExpr	rcls	CStruct (List.map Tuple.second fl)
+c	let	work	62	strict: something strict needs it	Ficus.Mono.Spec.Expr	383	specLet	own	List.filterMap (\( n, i ) -> if not (isOuter n) then Just ( n, i ) else Nothing ) (canonVars sch)
+c	let	work	62	() -> a	Ficus.Mono.Spec.Expr	383	specLet	sub	T5.Map.fromList (List.filterMap (\( n, i ) -> if i < List.length kinds then if T5.List.index kinds i == "number" then Just ( n, defaultKind KNumber ) 
+c	let	work	62	Lazy a	Ficus.Mono.Spec.Expr	580	specWorker	view	if browser then List.concatMap (\( kid, name ) -> List.filterMap (\( k, x ) -> if N.toChars k == name then Just ( kid, x ) else Nothing ) (T5.Map.toLi
+c	inside	work	62	strict: used only inside a function	Ficus.Mono.Spec.Members	262	containerMembers	Compiler.Ficus.Mono.Spec.Base.report msg	"`" ++ operatorText cid member ++ "` on the type `" ++ Derived.mtypeSource t ++ "`, which is used at another argument inside itself (non-regular recur
 c	let	work	62	Lazy a	Ficus.Mono.Unbox	532	site	slotsE	List.map (\( c, n ) -> local c n) (T5.List.zip lay.lAll names)
 c	inside	work	62	strict: used only inside a function	Ficus.Mono.Unbox	532	site	argsOf	List.map (\( c, ls ) -> rebuild c ls) (T5.List.zip ct.cFields fieldLeaves)
 c	argument	work	62	strict: accumulator of a loop	Ficus.Mono.WrapperMain	80	follow	Compiler.Ficus.Mono.WrapperMain.follow args	List.map (inEnv env) part ++ args
@@ -245,13 +245,13 @@ c	argument	work	61	Lazy a	Ficus.Mono.Rc.Walk	348	rcCase	Compiler.Ficus.Mono.Rc.R
 c	let	work	61	() -> a	Ficus.Mono.Rc.Walk	348	rcCase	allConsumed	List.all (\( _, v, _ ) -> T5.Set.member v consumed) usedRef
 c	argument	work	61	strict: accumulator of a loop	Ficus.Mono.Reenter	36	comesBack	local go seen	T5.Set.union seen cs
 c	let	work	61	strict: something strict needs it	Ficus.Mono.Spec.Base	256	unescape	hexValue	String.foldl (\c acc -> acc * 16 + digit c) 0
-c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Expr	316	specPat	own	ownFields rt
-c	let	work	61	strict: something strict needs it	Ficus.Mono.Spec.Expr	384	specLet	funs	List.filterMap (\d -> if isFun d then Just ( defIdOf ctx_1 (defKeyOf d), d ) else Nothing ) defs
-c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Expr	562	appliedFn	body	{ mRep = rcls , mNode = MCall f (List.map (\( p, c ) -> { mRep = c, mNode = MLocal p }) ps) }
+c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Expr	315	specPat	own	ownFields rt
+c	let	work	61	strict: something strict needs it	Ficus.Mono.Spec.Expr	383	specLet	funs	List.filterMap (\d -> if isFun d then Just ( defIdOf ctx_1 (defKeyOf d), d ) else Nothing ) defs
+c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Expr	561	appliedFn	body	{ mRep = rcls , mNode = MCall f (List.map (\( p, c ) -> { mRep = c, mNode = MLocal p }) ps) }
 c	argument	work	61	strict: accumulator of a loop	Ficus.Mono.Spec.Inference	39	deadByMembers	local loop se	{ se | seEnv = T5.Map.union new se.seEnv }
 c	argument	work	61	Lazy a	Ficus.Mono.Spec.Keys	65	ordered	local initOrder inside	T5.Set.fromList ms
-c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Members	308	containerMember	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: the `" ++ member ++ "` member of " ++ mtypeText st ++ " is not a clone"
-c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Members	308	containerMember	Compiler.Ficus.Mono.Spec.Base.report msg	"cannot specialize the `" ++ member ++ "` member of " ++ mtypeText st ++ ", which `==`, `compare` or `hash` of a type that holds it calls: " ++ why
+c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Members	310	containerMember	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: the `" ++ member ++ "` member of " ++ mtypeText st ++ " is not a clone"
+c	inside	work	61	strict: used only inside a function	Ficus.Mono.Spec.Members	310	containerMember	Compiler.Ficus.Mono.Spec.Base.report msg	"cannot specialize the `" ++ member ++ "` member of " ++ mtypeText st ++ ", which `==`, `compare` or `hash` of a type that holds it calls: " ++ why
 c	argument	work	61	() -> a	Ficus.Mono.Spec.Types	122	classOfT	Compiler.Ficus.Mono.Spec.Types.classOfName _	List.length args
 c	argument	work	61	() -> a	Ficus.Mono.Spec.Types	189	classOfM	Compiler.Ficus.Mono.Spec.Types.classOfName _	List.length args
 c	let	work	61	Lazy a	Ficus.Mono.Unbox	268	analyse	aliveSet	T5.Set.fromList alive
@@ -359,7 +359,7 @@ make	let	work	43	Lazy a	Ficus.JsEqCheck	121	check	stamped	T5.Set.fromList (List.
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.Borrow	320	hybridOwned	params	T5.Set.fromList (List.map Tuple.first d.mdParams)
 c	argument	work	43	Lazy a	Ficus.Mono.Borrow	320	hybridOwned	local roots env	T5.Map.fromList (List.map (\n -> ( n, n )) (T5.Set.toList params))
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.CGen.Base	141	openFunction	cs	T5.Set.fromList (List.map Tuple.second names)
-c	argument	work	43	Lazy a	Ficus.Mono.CGen.Base	276	clsOf	Compiler.Ficus.Mono.Spec.Types.classOfM enums	T5.Map.union (Sized.sizedEnums info.iUnions) (T5.Map.map .usEnum info.iUnions)
+c	argument	work	43	Lazy a	Ficus.Mono.CGen.Base	277	clsOf	Compiler.Ficus.Mono.Spec.Types.classOfM enums	T5.Map.union (Sized.sizedEnums info.iUnions) (T5.Map.map .usEnum info.iUnions)
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.CGen.Closures	89	closureSection	Compiler.Ficus.Mono.CGen.Base.emit l	objectDefWith "const fic_code *code; " (capType l) (List.map (\( _, _, fc ) -> fc) l)
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.CGen.Compare	98	memberCall	Compiler.Ficus.Mono.CGen.Base.emit l	classType res ++ " " ++ r ++ " = " ++ functionName d ++ "(" ++ String.join ", " args ++ ");"
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.CGen.Entry	262	appStart	Compiler.Ficus.Mono.CGen.Base.emit l	"int fic_rc = fic_flags_take(fic_flags, " ++ dec ++ ", " ++ PortDesc.cString (Maybe.withDefault "v" (PortDesc.portDesc t)) ++ ", &fic_fw);"
@@ -384,12 +384,12 @@ c	let	work	43	Lazy a	Ficus.Mono.RangeGuard	49	rangeGuardProgram	copies	if unswit
 c	argument	work	43	() -> a	Ficus.Mono.RangeGuard	49	rangeGuardProgram	Compiler.Ficus.Mono.RangeGuardCheck.namesApart captured	List.map Tuple.first (T5.Map.findWithDefault [] d.mdClone caps)
 c	let	work	43	Lazy a	Ficus.Mono.RangeGuardCheck	367	claimErrors	captured	List.map Tuple.first (T5.Map.findWithDefault [] d.mdClone caps)
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.RcCheck	108	checkDef	params	List.filterMap (\( ( n, c ), o ) -> if refClass c then Just ( n, o ) else Nothing ) (T5.List.zip d.mdParams (paramOwns d))
-c	inside	work	43	strict: used only inside a function	Ficus.Mono.Spec.Expr	528	kernelValue	ps	List.map (\( i, c ) -> ( "_kv" ++ String.fromInt k ++ "_" ++ String.fromInt i, c )) (List.indexedMap Tuple.pair pcls)
+c	inside	work	43	strict: used only inside a function	Ficus.Mono.Spec.Expr	527	kernelValue	ps	List.map (\( i, c ) -> ( "_kv" ++ String.fromInt k ++ "_" ++ String.fromInt i, c )) (List.indexedMap Tuple.pair pcls)
 c	let	work	43	() -> a	Ficus.Mono.Spec.Inference	39	deadByMembers	here	Maybe.withDefault [] (Maybe.map Determined.typeVarNames raw)
 c	let	work	43	strict: something strict needs it	Ficus.Mono.Spec.Keys	65	ordered	reachable	let go seen p2 = case p2 of [] -> seen c :: cs -> if T5.Set.member c seen then go seen cs else go (T5.Set.insert c seen) (refsOf c ++ cs) in T5.Set.to
 c	let	work	43	Lazy a	Ficus.Mono.Spec.Keys	173	keyFor	t	case T5.Map.lookup n subst of Just value -> applyDefault dead value Nothing -> defaultKind KAny
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.Spec.Main	52	specialize	Compiler.Ficus.Mono.Spec.Keys.keyForM subst	T5.Map.fromList (List.filterMap (\( v, i ) -> if List.take 1 (List.drop i (kindList t)) == [ "number" ] then Just ( v, TyCon "elm/core:Basics.Int" [] 
-c	argument	work	43	Lazy a	Ficus.Mono.Spec.Members	433	vectorSortMember	Compiler.Ficus.Mono.Spec.Members.holdsMember tops	T5.Map.filter (not << (Derived.isDerivedStub << (\v -> case v of Compiler.Ficus.Mono.Spec.Base.Src r -> r.srcDef ) ) ) tops
+c	argument	work	43	Lazy a	Ficus.Mono.Spec.Members	435	vectorSortMember	Compiler.Ficus.Mono.Spec.Members.holdsMember tops	T5.Map.filter (not << (Derived.isDerivedStub << (\v -> case v of Compiler.Ficus.Mono.Spec.Base.Src r -> r.srcDef ) ) ) tops
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.Spec.Resolve	61	partialApp	ps	List.map (\( i, c ) -> ( "_pb" ++ String.fromInt k ++ "_" ++ String.fromInt i, c )) (List.indexedMap Tuple.pair pcls)
 c	inside	work	43	strict: used only inside a function	Ficus.Mono.Spec.Resolve	61	partialApp	body	{ mRep = rcls , mNode = mk (List.map (\( t, a ) -> { mRep = a.mRep, mNode = MLocal t }) sup ++ List.map (\( p, c ) -> { mRep = c, mNode = MLocal p }) 
 c	argument	work	43	() -> a	Ficus.Mono.Spec.Resolve	83	resolve	Compiler.Ficus.Mono.Spec.IterRange.iterRangeRedirect mtype	T5.Maybe.chain schemeInst <| \( _, inst ) -> case mtypeOf se.seEnv (applyDefault (\n -> not (T5.Map.member n se.seEnv)) inst) of Err err -> always Not
@@ -512,8 +512,8 @@ c	let	work	42	Lazy a	Ficus.Mono.Reenter	36	comesBack	members	T5.Set.fromList (T5
 c	inside	work	42	strict: used only inside a function	Ficus.Mono.Reenter	36	comesBack	byId	T5.Map.fromList (List.map (\d -> ( d.mdClone, d )) program.mpClones)
 c	inside	work	42	strict: used only inside a function	Ficus.Mono.Spec.Inference	101	selectorDetermined	Compiler.Ficus.Mono.Spec.Base.report msg	"cannot decide the type of the attached function `" ++ N.toChars p.member_ ++ "` at the type " ++ mtypeText (TyCon tid []) ++ " in " ++ se.seDid
 c	inside	work	42	strict: used only inside a function	Ficus.Mono.Spec.Keys	112	requestClone	Compiler.Ficus.Mono.Spec.Growth.admit size	keySize (T5.Map.elems (case src of Compiler.Ficus.Mono.Spec.Base.Src r -> r.srcOuter ) ++ parts )
-c	argument	work	42	() -> a	Ficus.Mono.Spec.Members	155	builtinMember	local kernel key	Key [ ByApp (AList (boxed (classOfM enums e))) ]
-c	inside	work	42	strict: used only inside a function	Ficus.Mono.Spec.Members	342	etaMember	params	List.take (memberArity member) [ ( "_ma", cls ), ( "_mb", cls ) ]
+c	argument	work	42	() -> a	Ficus.Mono.Spec.Members	157	builtinMember	local kernel key	Key [ ByApp (AList (boxed (classOfM enums e))) ]
+c	inside	work	42	strict: used only inside a function	Ficus.Mono.Spec.Members	344	etaMember	params	List.take (memberArity member) [ ( "_ma", cls ), ( "_mb", cls ) ]
 c	inside	work	42	strict: used only inside a function	Ficus.Mono.Spec.Resolve	83	resolve	Compiler.Ficus.Mono.Spec.Base.report msg	"cannot specialize the attached function `" ++ member ++ "` at " ++ mtypeText sm ++ " (at " ++ regionText region ++ "): " ++ why
 c	let	work	42	Lazy a	Ficus.Mono.Twin	45	twinProgram	asValue	T5.Set.fromList (List.concatMap ((\v -> Maybe.withDefault [] (Maybe.map valueRefs v)) << .mdBody) clones)
 c	inside	work	42	strict: used only inside a function	Ficus.Mono.Twin	45	twinProgram	twinOf	T5.Map.fromList (List.map (\( d, n ) -> ( d.mdClone, CloneId n )) picked)
@@ -528,7 +528,7 @@ c	let	work	42	Lazy a	Ficus.Mono.Unbox	760	kernelResults	workerIds	T5.Set.fromLis
 c	let	work	42	Lazy a	Ficus.Mono.UnboxCapture	53	capturedRefFields	arity	T5.Map.fromList (List.map (\d -> ( d.mdClone, List.length d.mdParams )) defs)
 c	argument	work	42	Lazy a	Optimize.Module	246	addDef	Compiler.Optimize.Module.addDefHelp args	List.map Tuple.first typedArgs
 c	let	work	42	Lazy a	Reporting.Doc	395	encodeChunks	chars	String.concat (List.reverse revChunks)
-c	inside	work	42	strict: used only inside a function	Reporting.Error.Canonicalize	144	toReport	allUnusedNames	List.map Tuple.first unusedVars
+c	inside	work	42	strict: used only inside a function	Reporting.Error.Canonicalize	142	toReport	allUnusedNames	List.map Tuple.first unusedVars
 c	inside	work	42	strict: used only inside a function	Type.Dump	217	emit	packed	packLine (T5.String.replicate (2 * ctx.depth_) ' ' ++ line)
 c	let	work	42	Lazy a	Type.Dump	720	instanceText	ownedNames	List.map (\( u, tok ) -> ( u, tok )) (T5.Map.toList ctx.owned_)
 c	let	work	42	Lazy a	Type.Dump	720	instanceText	factBinds	List.concatMap (\( u, i ) -> List.filterMap (\x -> case x of Just value -> if not (isIdentity u value && not isRecUse) then let owners = T5.List.nub (
@@ -615,16 +615,16 @@ c	argument	work	41	strict: constant work	Ficus.Mono.Loop	41	patchSched	Compiler.
 c	let	work	41	Lazy a	Ficus.Mono.PortsHeader	37	portsHeader	guardName	"FIC_PORTS_" ++ String.map (\c -> if T5.Char.isAlphaNum c then T5.Char.toUpper c else '_' ) moduleName ++ "_H"
 c	argument	work	41	() -> a	Ficus.Mono.RangeGuard	49	rangeGuardProgram	local guardOf sites	T5.Map.findWithDefault [] d.mdClone calls
 c	let	work	41	Lazy a	Ficus.Mono.Reenter	36	comesBack	enters	T5.Map.map (\d -> Maybe.withDefault (Enters False T5.Set.empty) (Maybe.map (entersOf byId members) d.mdBody) ) byId
-c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Expr	528	kernelValue	body	{ mRep = rcls , mNode = MCall { mRep = CRef, mNode = MKernel name key } (List.map (\( p, c ) -> { mRep = c, mNode = MLocal p }) ps) }
+c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Expr	527	kernelValue	body	{ mRep = rcls , mNode = MCall { mRep = CRef, mNode = MKernel name key } (List.map (\( p, c ) -> { mRep = c, mNode = MLocal p }) ps) }
 c	argument	work	41	Lazy a	Ficus.Mono.Spec.Externs	34	externDeclErrors	Compiler.Ficus.Mono.Io.runtimeOwned names	List.map (\d_1 -> defNameChars d_1) m.mmDefs
 c	let	work	41	Lazy a	Ficus.Mono.Spec.Growth	112	admit	count	T5.Map.findWithDefault 0 did g.gGrown
 c	let	work	41	() -> a	Ficus.Mono.Spec.Inference	131	determinedByMembers	known	T5.Map.filterWithKey (\n _ -> not (isHole s n)) s
 c	let	work	41	Lazy a	Ficus.Mono.Spec.Keys	173	keyFor	viaUnion	unionRowVars unions scheme
-c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	216	wellKnownRef	Compiler.Ficus.Mono.Spec.Base.report msg	"cannot specialize `" ++ cid ++ "` at " ++ mtypeText t ++ ": " ++ why
-c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	342	etaMember	res	classOfM enums (TyCon (case member of "eq" -> "elm/core:Basics.Bool" "hash" -> "elm/core:Basics.Int" _ -> "elm/core:Basics.Order" ) [] )
-c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	342	etaMember	cls	classOfM enums st
-c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	342	etaMember	locals	List.map (\( n, k ) -> { mRep = k, mNode = MLocal n }) params
-c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	342	etaMember	first, rest	T5.List.splitAt arity locals
+c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	218	wellKnownRef	Compiler.Ficus.Mono.Spec.Base.report msg	"cannot specialize `" ++ cid ++ "` at " ++ mtypeText t ++ ": " ++ why
+c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	344	etaMember	res	classOfM enums (TyCon (case member of "eq" -> "elm/core:Basics.Bool" "hash" -> "elm/core:Basics.Int" _ -> "elm/core:Basics.Order" ) [] )
+c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	344	etaMember	cls	classOfM enums st
+c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	344	etaMember	locals	List.map (\( n, k ) -> { mRep = k, mNode = MLocal n }) params
+c	inside	work	41	strict: used only inside a function	Ficus.Mono.Spec.Members	344	etaMember	first, rest	T5.List.splitAt arity locals
 c	let	work	41	() -> a	Ficus.Mono.Spec.Resolve	83	resolve	rounds53	List.any (\v -> String.startsWith v se.seDid) [ "elm/random:Random.peel", "elm-explorations/test:Test.Runner.fnvHash" ]
 c	let	work	41	Lazy a	Ficus.Mono.Unbox	268	analyse	aliveSet	T5.Set.fromList alive
 c	inside	work	41	strict: used only inside a function	Ficus.Mono.Unbox	268	analyse	edges	List.concatMap (\c -> List.concatMap (\x -> case x of Just ls -> List.filterMap (\x_1 -> case x_1 of LCall g -> if T5.Set.member g aliveSet then Just 
@@ -681,7 +681,7 @@ c	argument	work	23	Lazy a	Ficus.Mono.CGen.Expr	66	genExpr	Compiler.Ficus.Mono.CG
 c	argument	work	23	Lazy a	Ficus.Mono.CGen.Expr	246	jsArrayCall	Compiler.Ficus.Mono.CGen.Values.adaptOwn v	"fic_ja_" ++ fold ++ "(" ++ f_1 ++ ", " ++ maskOf [ ca, cb ] ++ ", " ++ wordMk cb acc_1 ++ ", " ++ a_1 ++ ")" ++ wordSel cb
 c	inside	work	23	strict: used only inside a function	Ficus.Mono.CGen.Expr	320	vectorCall	Compiler.Ficus.Mono.CGen.Base.emit l	classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";"
 c	inside	work	23	strict: used only inside a function	Ficus.Mono.CGen.Expr	852	kernelCall	taskHelper	(if ExternAsync.isAsyncSym sym then ExternAsync.helperText else ExternTask.helperText mtOn ) sym sg
-c	inside	work	23	strict: used only inside a function	Ficus.Mono.Spec.Expr	130	specExpr	Compiler.Ficus.Mono.Spec.Base.unsupported what	"the kernel function Elm.Kernel." ++ String.toChars (Module.kernelToString part) ++ "." ++ N.toChars part ++ " (it has no Elm body; the runtime table 
+c	inside	work	23	strict: used only inside a function	Ficus.Mono.Spec.Expr	129	specExpr	Compiler.Ficus.Mono.Spec.Base.unsupported what	"the kernel function Elm.Kernel." ++ String.toChars (Module.kernelToString part) ++ "." ++ N.toChars part ++ " (it has no Elm body; the runtime table 
 c	inside	work	23	strict: used only inside a function	Ficus.Mono.Spec.Keys	213	unionRowVars	tid	moduleChars h ++ "." ++ N.toChars (T.nameToName n)
 c	inside	work	23	strict: used only inside a function	Type.Readout	119	nameVars	Compiler.Type.Store.Persistent.ok value	Just <| T.Var (S.fromChars (base ++ "#" ++ String.fromInt n)) (kindConstraint kind)
 c	inside	work	23	strict: used only inside a function	Type.Solve	108	solve	Compiler.Type.Store.Persistent.ok value	addError state1 <| noted state1 actualType expectedType <| Error.BadExpr region Error.Float actualType <| Error.typeReplace expectation expectedType
@@ -702,9 +702,9 @@ c	argument	work	22	Lazy a	Ficus.Mono.Hoist	252	firstIterOk	local go names	if men
 c	inside	work	22	strict: used only inside a function	Ficus.Mono.Rc.Walk	348	rcCase	b1	Maybe.withDefault b (T5.Maybe.chain tok <| \t -> placed t cell )
 c	let	work	22	() -> a	Ficus.Mono.Rc.Walk	348	rcCase	env2	if refClass s.mRep then T5.Map.insert t s.mRep env1 else env1
 c	let	work	22	strict: something strict needs it	Ficus.Mono.Reuse	73	placeToken	elseE	if List.isEmpty rest then final else node (MIf rest final)
-c	inside	work	22	strict: used only inside a function	Ficus.Mono.Spec.Expr	130	specExpr	Compiler.Ficus.Mono.Spec.Base.report msg	"the derived member `" ++ Derive.stubDisplay part ++ "` (derive line at " ++ regionText region ++ ") is not generated yet: A4a checks the `derive` lin
-c	inside	work	22	strict: used only inside a function	Ficus.Mono.Spec.Expr	316	specPat	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: the field " ++ N.toChars k ++ " is not in the layout of its record at " ++ regionText region
-c	inside	work	22	strict: used only inside a function	Ficus.Mono.Spec.Expr	562	appliedFn	Compiler.Ficus.Mono.Spec.Base.report msg	"the `" ++ name ++ "` of Platform.worker is not a function of " ++ String.fromInt arity ++ " arguments at " ++ regionText region
+c	inside	work	22	strict: used only inside a function	Ficus.Mono.Spec.Expr	129	specExpr	Compiler.Ficus.Mono.Spec.Base.report msg	"the derived member `" ++ Derive.stubDisplay part ++ "` (derive line at " ++ regionText region ++ ") is not generated yet: A4a checks the `derive` lin
+c	inside	work	22	strict: used only inside a function	Ficus.Mono.Spec.Expr	315	specPat	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: the field " ++ N.toChars k ++ " is not in the layout of its record at " ++ regionText region
+c	inside	work	22	strict: used only inside a function	Ficus.Mono.Spec.Expr	561	appliedFn	Compiler.Ficus.Mono.Spec.Base.report msg	"the `" ++ name ++ "` of Platform.worker is not a function of " ++ String.fromInt arity ++ " arguments at " ++ regionText region
 c	argument	work	22	Lazy a	Ficus.Mono.Unbox	162	leavesOfBody	local go fwd	T5.Map.insert v (altFwd g p) fwd
 c	argument	work	22	strict: accumulator of a loop	Parse.String	66	chompChar	local loop cur	slide cur (Word64.fromInt delta)
 c	argument	work	22	strict: accumulator of a loop	Parse.String	183	singleString	local loop cur	slide cur (Word64.fromInt delta)
@@ -788,14 +788,14 @@ c	let	work	21	Lazy a	Ficus.Mono.Rc.Walk	348	rcCase	consumed	ownedVars ctx.cOwn b
 c	let	work	21	strict: something strict needs it	Ficus.Mono.Rc.Walk	348	rcCase	env1	consumedAfter env liveS
 c	argument	work	21	Lazy a	Ficus.Mono.Rc.Walk	348	rcCase	local branches root	if refClass s.mRep then Just t else Nothing
 c	inside	work	21	strict: used only inside a function	Ficus.Mono.Rc.Walk	348	rcCase	local branches self	if refClass s.mRep then Just t else Nothing
-c	argument	work	21	() -> a	Ficus.Mono.Spec.Expr	130	specExpr	Compiler.Ficus.Mono.BrowserFx.visibilityField local	N.toChars n
-c	argument	work	21	() -> a	Ficus.Mono.Spec.Expr	130	specExpr	Compiler.Ficus.Mono.BrowserFx.visibilityField field	N.toChars fld
-c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	130	specExpr	body	{ mRep = fcls , mNode = MAccess { mRep = rcls, mNode = MLocal "_r" } (N.toChars fld) i }
-c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	316	specPat	Compiler.Ficus.Mono.Spec.Base.report msg	"a record pattern on an extensible record whose row has no layout here (the row variable is not keyed by the fields of a use) at " ++ regionText regio
-c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	316	specPat	Compiler.Ficus.Mono.Spec.Base.report msg	"a number pattern at the type " ++ tid ++ " (it has fromInt, so a literal is a value of it, but a pattern cannot call a member; compare with == in an 
-c	let	work	21	Lazy a	Ficus.Mono.Spec.Expr	384	specLet	kinds	kindList sch
-c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	581	specWorker	Compiler.Ficus.Mono.Spec.Base.report msg	"main is a browser program whose flags type is not one the C generator can decode at " ++ regionText region
-c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	581	specWorker	Compiler.Ficus.Mono.Spec.Base.report msg	"main is a Platform.worker whose flags type is not one the C generator can decode at " ++ regionText region
+c	argument	work	21	() -> a	Ficus.Mono.Spec.Expr	129	specExpr	Compiler.Ficus.Mono.BrowserFx.visibilityField local	N.toChars n
+c	argument	work	21	() -> a	Ficus.Mono.Spec.Expr	129	specExpr	Compiler.Ficus.Mono.BrowserFx.visibilityField field	N.toChars fld
+c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	129	specExpr	body	{ mRep = fcls , mNode = MAccess { mRep = rcls, mNode = MLocal "_r" } (N.toChars fld) i }
+c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	315	specPat	Compiler.Ficus.Mono.Spec.Base.report msg	"a record pattern on an extensible record whose row has no layout here (the row variable is not keyed by the fields of a use) at " ++ regionText regio
+c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	315	specPat	Compiler.Ficus.Mono.Spec.Base.report msg	"a number pattern at the type " ++ tid ++ " (it has fromInt, so a literal is a value of it, but a pattern cannot call a member; compare with == in an 
+c	let	work	21	Lazy a	Ficus.Mono.Spec.Expr	383	specLet	kinds	kindList sch
+c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	580	specWorker	Compiler.Ficus.Mono.Spec.Base.report msg	"main is a browser program whose flags type is not one the C generator can decode at " ++ regionText region
+c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Expr	580	specWorker	Compiler.Ficus.Mono.Spec.Base.report msg	"main is a Platform.worker whose flags type is not one the C generator can decode at " ++ regionText region
 c	inside	work	21	strict: used only inside a function	Ficus.Mono.Spec.Keys	213	unionRowVars	rows	rowParams unions tid
 c	inside	work	21	strict: used only inside a function	Optimize.Expression	36	optimize	Compiler.Optimize.Names.ok value	Opt.Let (Opt.Def temp oexpr) (Case.optimize temp temp obranches)
 c	inside	work	21	strict: used only inside a function	Optimize.Expression	369	optimizeTail	Compiler.Optimize.Names.ok value	Opt.Let (Opt.Def temp oexpr) (Case.optimize temp temp obranches)
@@ -974,8 +974,8 @@ c	let	work	2	Lazy a	Ficus.Mono.Spec.Resolve	83	resolve	schemeInst	T5.Maybe.chain
 c	inside	work	2	strict: used only inside a function	Ficus.Mono.Spec.Resolve	83	resolve	Compiler.Ficus.Mono.Spec.Base.report msg	"the kernel function Elm.Kernel." ++ kmod ++ "." ++ N.toChars part ++ " is not in the kernel table (Ficus.Mono.Kernel), at " ++ regionText region
 c	inside	work	2	strict: used only inside a function	Ficus.Mono.Spec.Types	271	exprClass	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: no type for " ++ Recorder.exprKind e ++ " at " ++ regionText region
 c	inside	work	2	strict: used only inside a function	Optimize.Module	258	addDefHelp	Compiler.Reporting.Result.ok a	addDefNode home name args body T5.Set.empty graph
-c	argument	work	2	() -> a	Reporting.Error.Canonicalize	1152	notFound	local toDetails noSuggestionDetails	"The `" ++ Module.prefixToChars prefix ++ "` module does not expose a `" ++ toChars name ++ "` " ++ thing ++ "."
-c	argument	work	2	() -> a	Reporting.Error.Canonicalize	1152	notFound	local toDetails yesSuggestionDetails	"The `" ++ Module.prefixToChars prefix ++ "` module does not expose a `" ++ toChars name ++ "` " ++ thing ++ ". These names seem close though:"
+c	argument	work	2	() -> a	Reporting.Error.Canonicalize	1150	notFound	local toDetails noSuggestionDetails	"The `" ++ Module.prefixToChars prefix ++ "` module does not expose a `" ++ toChars name ++ "` " ++ thing ++ "."
+c	argument	work	2	() -> a	Reporting.Error.Canonicalize	1150	notFound	local toDetails yesSuggestionDetails	"The `" ++ Module.prefixToChars prefix ++ "` module does not expose a `" ++ toChars name ++ "` " ++ thing ++ ". These names seem close though:"
 c	let	work	2	() -> a	Reporting.Error.Type	1032	toExprReport	itIs	case subContext of TypedIfBranch index -> "The " ++ D.ordinal index ++ " branch is" TypedCaseBranch index -> "The " ++ D.ordinal index ++ " branch is"
 c	inside	work	2	strict: used only inside a function	Type.Dump	414	nodeLine	Compiler.Type.Dump.problem msg	"missing type for " ++ Recorder.exprKind e ++ " at " ++ regionText region
 c	inside	work	2	strict: used only inside a function	Type.Dump	923	walkUnions	typeName	N.toChars (T.nameToName tname)
@@ -1006,10 +1006,6 @@ c	argument	work	1	Lazy a	Canonicalize.Derive	140	checkBesideEq	Compiler.Canonica
 c	inside	work	1	strict: used only inside a function	Canonicalize.Derive	161	checkUnion	Compiler.Canonicalize.Derive.throw err	DE.NonEnumeration r.region_ r.type_ r.member_ (N.toChars ctor)
 c	let	work	1	() -> a	Canonicalize.Derive	262	finish	table	TMembers.toTable ifaces modul
 c	argument	work	1	Lazy a	Canonicalize.Derive	305	checkParts	Compiler.Canonicalize.Derive.nonRegular tipe	tname r.type_
-c	inside	work	1	strict: used only inside a function	Canonicalize.Environment	181	findType	Compiler.Reporting.Result.throw e	Error.NotFoundType region Nothing name (toPossibleNames r.types_ r.q_types_)
-c	inside	work	1	strict: used only inside a function	Canonicalize.Environment	194	findTypeQual	Compiler.Reporting.Result.throw e	Error.NotFoundType region (Just prefix) name (toPossibleNames r.types_ r.q_types_)
-c	inside	work	1	strict: used only inside a function	Canonicalize.Environment	216	findCtor	Compiler.Reporting.Result.throw e	Error.NotFoundVariant region Nothing name (toPossibleNames r.ctors_ r.q_ctors_)
-c	inside	work	1	strict: used only inside a function	Canonicalize.Environment	229	findCtorQual	Compiler.Reporting.Result.throw e	Error.NotFoundVariant region (Just prefix) name (toPossibleNames r.ctors_ r.q_ctors_)
 c	inside	work	1	strict: used only inside a function	Canonicalize.Environment.Dups	54	detectHelp	Compiler.Reporting.Result.throw e	toError name r.region_ r.region_
 c	inside	work	1	strict: used only inside a function	Canonicalize.Environment.Foreign	110	addImport	prefix	case r.alias_ of Just p -> p Nothing -> Module.toPrefix name
 c	inside	work	1	strict: used only inside a function	Canonicalize.Environment.Foreign	110	addImport	rawTypeInfo	BuiltinList.addListType fic home rawTypeInfo0
@@ -1026,10 +1022,7 @@ c	let	work	1	strict: constant work	Canonicalize.Environment.PreludeVector	80	add
 c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	587	checkCycle	Compiler.Reporting.Result.throw e	Error.RecursiveLet name <| Graph.withMinimalCycle selector component .value_ <| \() (Graph.MinimalCycle _ others) -> Graph.MinimalCycle (A.toValue nam
 c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	731	findVar	real	Members.siblingName r.vars_ name
 c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	731	findVar	Compiler.Canonicalize.Expression.logVar value	Constraints.localVar r.vars_ r.home_ real
-c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	731	findVar	Compiler.Reporting.Result.throw e	Error.NotFoundVar region Nothing name (toPossibleNames r.vars_ r.q_vars_)
-c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	761	findVarOrSelector	Compiler.Reporting.Result.throw e	Error.NotFoundAttached region name owners (toPossibleNames env.vars_ env.q_vars_)
 c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	773	findVarQual	Compiler.Canonicalize.Expression.logVar value	Constraints.localVar env.vars_ env.home_ mangled
-c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	797	findVarQualModule	Compiler.Reporting.Result.throw e	Error.NotFoundVar region (Just prefix) name (toPossibleNames r.vars_ r.q_vars_)
 c	inside	work	1	strict: used only inside a function	Canonicalize.Expression	797	findVarQualModule	Compiler.Reporting.Result.ok a	Can.VarKernel (Module.getKernel prefixName) name
 c	argument	work	1	Lazy a	Canonicalize.FicPayload	51	checkPayload	Compiler.Canonicalize.FicPayload.check overlay	overlayIds ifaces
 c	argument	work	1	() -> a	Canonicalize.IterMembers	49	alias_	Compiler.AST.IterMembers.conversion tid	containerId home
@@ -1070,7 +1063,7 @@ c	inside	work	1	strict: used only inside a function	Elm.Docs	585	getType	Compile
 c	argument	work	1	Lazy a	Elm.Kernel	97	parser	Compiler.Elm.Kernel.parseChunks vtable	toVarTable pkg foreigns imports
 c	inside	work	1	strict: used only inside a function	Elm.Kernel	281	addImport	home	Module.getKernel importName
 c	inside	work	1	strict: used only inside a function	Elm.Licenses	39	decoder	Compiler.Json.Decode.failure x	toError str suggestions
-other	argument	work	1	() -> a	Elm.Package	182	nearbyNames	Compiler.Elm.Package.authorDistance given	S.toChars <| case author1 of Author x -> x
+other	argument	work	1	() -> a	Elm.Package	181	nearbyNames	Compiler.Elm.Package.authorDistance given	S.toChars <| case author1 of Author x -> x
 make	argument	work	1	Lazy a	Ficus.JsElab.Decls	88	elabTop1	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns args env_1
 make	argument	work	1	Lazy a	Ficus.JsElab.Decls	88	elabTop1	Compiler.Ficus.JsElab.Expr.elabExpr env	bindPatterns args env
 make	let	work	1	() -> a	Ficus.JsElab.Decls	88	elabTop1	s	follow requests required s0
@@ -1191,7 +1184,7 @@ c	inside	work	1	strict: used only inside a function	Ficus.Mono.Spec.Keys	132	key
 c	let	work	1	() -> a	Ficus.Mono.Spec.Keys	132	keyForM	marked	markedDelayed ()
 c	inside	work	1	strict: used only inside a function	Ficus.Mono.Spec.Keys	173	keyFor	kinds	kindList scheme
 c	inside	work	1	strict: used only inside a function	Ficus.Mono.Spec.Members	52	hiddenMembers	what	whatDelayed ()
-c	inside	work	1	strict: used only inside a function	Ficus.Mono.Spec.Members	374	sizedLiteral	Compiler.Ficus.Mono.Spec.Base.report msg	"@@ INTEGER OUT OF RANGE\n" ++ regionText region ++ " in " ++ se.seDid ++ "\n\n" ++ why
+c	inside	work	1	strict: used only inside a function	Ficus.Mono.Spec.Members	376	sizedLiteral	Compiler.Ficus.Mono.Spec.Base.report msg	"@@ INTEGER OUT OF RANGE\n" ++ regionText region ++ " in " ++ se.seDid ++ "\n\n" ++ why
 c	let	work	1	Lazy a	Ficus.Mono.Spec.Phases	114	requestManager	kinds	kindList scheme
 c	inside	work	1	strict: used only inside a function	Ficus.Mono.Spec.Resolve	83	resolve	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: no payload type for the port " ++ name ++ " at " ++ regionText region
 c	inside	work	1	strict: used only inside a function	Ficus.Mono.Spec.Resolve	83	resolve	Compiler.Ficus.Mono.Spec.Base.report msg	"internal: no type for the port " ++ name ++ " at " ++ regionText region
@@ -1229,8 +1222,8 @@ c	argument	work	1	() -> a	Parse.String	117	string	Compiler.Parse.String.singleSt
 c	argument	work	1	strict: accumulator of a loop	Parse.String	240	multiString	local loop cur	slide cursor0 3
 c	argument	work	1	() -> a	Reporting.Error	138	moduleToDoc	Compiler.Reporting.Error.toReports source	Code.toSource r.source_
 c	argument	work	1	() -> a	Reporting.Error	176	toJson	Compiler.Reporting.Error.toReports source	Code.toSource r.source_
-c	argument	work	1	() -> a	Reporting.Error.Canonicalize	1152	notFound	local toDetails noSuggestionDetails	"I cannot find a `" ++ Module.prefixToChars prefix ++ "` module. Is there an `import` for it?"
-c	argument	work	1	() -> a	Reporting.Error.Canonicalize	1152	notFound	local toDetails yesSuggestionDetails	"I cannot find a `" ++ Module.prefixToChars prefix ++ "` import. These names seem close though:"
+c	argument	work	1	() -> a	Reporting.Error.Canonicalize	1150	notFound	local toDetails noSuggestionDetails	"I cannot find a `" ++ Module.prefixToChars prefix ++ "` module. Is there an `import` for it?"
+c	argument	work	1	() -> a	Reporting.Error.Canonicalize	1150	notFound	local toDetails yesSuggestionDetails	"I cannot find a `" ++ Module.prefixToChars prefix ++ "` import. These names seem close though:"
 c	let	work	1	Lazy a	Reporting.Render.Code	206	renderPair	startRow2	A.toRow s2
 c	let	work	1	() -> a	Reporting.Render.Code	206	renderPair	endRow2	A.toRow e2
 other	argument	work	1	() -> a	Reporting.Warning	41	toReport	Compiler.Reporting.Warning.defOrPat pat	"If you are sure there is no typo, replace `" ++ Members.displayName name ++ "` with _ so future readers will not have to wonder why it is there!"

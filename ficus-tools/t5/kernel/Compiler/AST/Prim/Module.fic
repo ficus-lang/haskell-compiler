@@ -2,6 +2,7 @@ module Compiler.AST.Prim.Module exposing
     ( Name(..)
     , size
     , toChars
+    , toContext
     , toString
     , toBuilder
     , toFilePath
@@ -104,6 +105,11 @@ size (Name s) =
 toChars : Name -> String
 toChars (Name s) =
     S.toChars s
+
+
+toContext : Name -> String
+toContext name =
+    "in module " ++ toChars name
 
 
 toString : Name -> S.String

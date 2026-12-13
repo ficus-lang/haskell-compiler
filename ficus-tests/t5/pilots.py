@@ -52,7 +52,7 @@ main =
 
 def switches():
     """the environment that KernelLibrary.hs reads"""
-    return dict(os.environ, T5_SWITCH="1", T5_EMPTY="", T5_TEXT="a=\u03bb b", T5_NUMBER="42")
+    return dict(os.environ, T5_SWITCH="1", T5_EMPTY="", T5_TEXT="a=\u03bb b", T5_NUMBER="42", FIC_RESOLVE_TRACE="trace.txt")
 
 
 def merge(src, dst):

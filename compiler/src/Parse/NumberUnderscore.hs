@@ -28,7 +28,8 @@ import qualified Elm.Float as EF
 
 data Result
   = OkInt !Int Integer          -- number of bytes read, value
-  | OkFloat !Int EF.Float       -- number of bytes read, the literal without its underscores
+  | OkFloat !Int !EF.Float      -- number of bytes read, the literal without its underscores. Strict (T5-src2): its text is read
+                                -- from the buffer by address, which is gone when a thunk of it would run
   | Err !Int E.Number           -- offset of the problem
 
 

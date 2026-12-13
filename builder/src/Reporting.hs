@@ -27,7 +27,7 @@ module Reporting
   where
 
 
-import Control.Exception (SomeException, AsyncException(UserInterrupt), catch, fromException, throw)
+import Control.Exception (SomeException, catch, throwIO)
 import Control.Monad (when)
 import qualified Data.ByteString.Builder as B
 import qualified Data.NonEmptyList as NE
@@ -46,6 +46,7 @@ import qualified Reporting.Doc as D
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Exit.Help as Help
 import qualified ThreadSafe.Cell as Cell
+import qualified ThreadSafe.Context as Context
 import qualified ThreadSafe.Progress as Progress
 
 
@@ -107,7 +108,7 @@ attemptWithStyle style toReport work =
         Left x ->
           case style of
             Silent ->
-              do  Exit.exitFailure
+              Exit.exitFailure
 
             Json ->
               do  B.hPutBuilder stderr (Encode.encodeUgly (Exit.toJson (toReport x)))
@@ -435,16 +436,11 @@ putStrFlush str =
 
 reportExceptionsNicely :: IO () -> SomeException -> IO a
 reportExceptionsNicely settle e =
-  case fromException e of
-    Just UserInterrupt -> throw e
-    _                  ->
-      -- DIST-3: an exit that was asked for (Root.checkHome has said why) is not an internal error
-      case fromException e :: Maybe Exit.ExitCode of
-        Just _  -> throw e
-        Nothing ->
-          case FsProblem.permissionReport e of     -- ERR-7 (elm/compiler#2042): not an internal error
-            Just say -> settle >> say >> Exit.exitFailure
-            Nothing -> putException e >> throw e
+  -- DIST-3: an exit that was asked for (Root.checkHome has said why) is not an internal error
+  if Context.isInterrupt e || Context.isExit e then throwIO e else
+    case FsProblem.permissionReport e of     -- ERR-7 (elm/compiler#2042): not an internal error
+      Just say -> settle >> say >> Exit.exitFailure
+      Nothing -> putException e >> throwIO e
 
 
 putException :: SomeException -> IO ()

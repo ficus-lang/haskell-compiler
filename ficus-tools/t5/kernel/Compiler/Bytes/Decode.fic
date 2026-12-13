@@ -1,6 +1,6 @@
 module Compiler.Bytes.Decode exposing
     ( Decoder, expecting
-    , u8, u16, u32, u64, i8, i16, i32, i64, int, bool, char, chars64, maybe
+    , u8, u16, u32, u64, i8, i16, i32, i64, int, bool, char, codePoint, chars64, maybe
     , list8, list16, list32, dict8, dict16, dict32, set8, set16, set32
     , string8, string16, string32, byteString64
     , map, ok, andMap, chain, map1, map2, map3, map4, map5, map6, map7
@@ -136,12 +136,19 @@ bool =
 
 char : Decoder Char
 char =
+    map Char.fromCode codePoint
+
+
+{-| The number of a Char (Compiler.Bytes.Encode.codePoint)
+-}
+codePoint : Decoder Int
+codePoint =
     Decoder charStep
 
 
 {-| The width comes from the first byte. Nothing is checked but the size of the result: the bits are those of Haskell's `xor`.
 -}
-charStep : Vector Word8 -> Int -> Step Char
+charStep : Vector Word8 -> Int -> Step Int
 charStep bytes i =
     case Vector.get i bytes of
         Nothing ->
@@ -153,7 +160,7 @@ charStep bytes i =
                     Word8.toInt first
             in
             if n < 0x80 then
-                Done (i + 1) (Char.fromCode n)
+                Done (i + 1) n
 
             else if n < 0xE0 then
                 charHelp bytes (i + 1) (i + 2) (Bitwise64.xor 0xC0 n)
@@ -165,14 +172,14 @@ charStep bytes i =
                 charHelp bytes (i + 1) (i + 4) (Bitwise64.xor 0xF0 n)
 
 
-charHelp : Vector Word8 -> Int -> Int -> Int -> Step Char
+charHelp : Vector Word8 -> Int -> Int -> Int -> Step Int
 charHelp bytes i end code =
     if i == end then
         if code > 0x0010FFFF then
             Expecting "Char"
 
         else
-            Done i (Char.fromCode code)
+            Done i code
 
     else
         case Vector.get i bytes of

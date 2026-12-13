@@ -1,0 +1,25 @@
+module Compiler.Crash exposing (Line(..), Name(..), crash_, recover)
+
+-- src/utils/Crash.hs (kernel, by hand). `$(Crash.crash ..)`, `$(Crash.crashIO ..)` and `$(Crash.blank ..)` are T5.Crash and T5.IO:
+-- the translation knows them. `recover` catches the failures of an action (T5.IO.Error), not a crash: that ends the program.
+
+import T5.Crash
+import T5.IO
+
+
+type Name
+    = Name String
+
+
+type Line
+    = Line Int
+
+
+crash_ : Name -> Line -> String -> a
+crash_ (Name name) (Line line) message =
+    T5.Crash.crash name line message
+
+
+recover : T5.IO.IO a -> (T5.IO.Error -> T5.IO.IO a) -> T5.IO.IO a
+recover =
+    T5.IO.catchAny

@@ -90,7 +90,7 @@ data Expr_
   | VarCtor CtorOpts ModuleName.Canonical N.Name Index.ZeroBased Annotation
   | VarDebug ModuleName.Canonical N.Name Annotation
   | VarOperator Op.Name ModuleName.Canonical N.Name Annotation -- CACHE real name for optimization
-  | Chr Char
+  | Chr Int
   | Str ES.String
   | Int Int
   | Float EF.Float
@@ -160,7 +160,7 @@ data Pattern_
   | PList [Pattern]
   | PCons Pattern Pattern
   | PBool Union Bool
-  | PChr Char
+  | PChr Int
   | PStr ES.String
   | PInt Int
   | PCtor

@@ -34,12 +34,13 @@ enabled =
   traceFile /= Nothing
 
 
--- | append the lines (when the trace is on); the result is () once they are written
-emit :: [String] -> ()
-emit lines_ =
+-- | the value, after the lines are appended (when the trace is on). T5-src2: by hand in the port (ficus-tools/t5/kernel), where a
+-- value that nothing uses is not computed
+emit :: [String] -> a -> a
+emit lines_ value =
   case traceFile of
-    Nothing -> ()
+    Nothing -> value
     Just path ->
-      if null lines_ then () else
-      unsafePerformIO (E.catch (appendFile path (unlines lines_)) (\e -> const (return ()) (e :: E.IOException)))
+      if null lines_ then value else
+      unsafePerformIO (E.catch (appendFile path (unlines lines_)) (\e -> const (return ()) (e :: E.IOException)) >> return value)
 {-# NOINLINE emit #-}

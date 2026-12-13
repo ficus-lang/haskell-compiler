@@ -266,4 +266,5 @@ findBinop region (Env _ _ _ _ binops _ _ _) op =
 
 toPossibleNames :: Exposed name a -> Qualified name a -> Error.PossibleNames name
 toPossibleNames exposed qualified =
-  Error.PossibleNames (Map.keysSet exposed) (Map.map Map.keysSet qualified)
+  Error.PossibleNames $ \_ ->
+    (Map.keysSet exposed, Map.map Map.keysSet qualified)

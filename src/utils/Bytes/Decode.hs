@@ -7,7 +7,7 @@ module Bytes.Decode
   , i8, i16, i32, i64, iX, int
   , u8#, u16#, u32#, u64#
   , i8#, i16#, i32#, i64#
-  , bool, char, chars64
+  , bool, char, codePoint, chars64
   , maybe
   , list8, list16, list32
   , dict8, dict16, dict32
@@ -204,19 +204,25 @@ bool =
 
 char :: Decoder Char
 char =
+  Char.chr <$> codePoint
+
+
+-- the number of a Char (Bytes.Encode.codePoint)
+codePoint :: Decoder Int
+codePoint =
   do  w <- u8_int
       case () of
         _ | w < 0x80 ->
-              do  return $ Char.chr w
+              do  return w
 
           | w < 0xe0 ->
               do  x <- xor 0x80 <$> u8_int
-                  return $ Char.chr $ shiftL (xor 0xc0 w) 6 .|. x
+                  return $ shiftL (xor 0xc0 w) 6 .|. x
 
           | w < 0xf0 ->
               do  x <- xor 0x80 <$> u8_int
                   y <- xor 0x80 <$> u8_int
-                  return $ Char.chr $ shiftL (xor 0xe0 w) 12 .|. shiftL x 6 .|. y
+                  return $ shiftL (xor 0xe0 w) 12 .|. shiftL x 6 .|. y
 
           | otherwise ->
               do  x <- xor 0x80 <$> u8_int
@@ -224,7 +230,7 @@ char =
                   z <- xor 0x80 <$> u8_int
                   let code = shiftL (xor 0xf0 w) 18 .|. shiftL x 12 .|. shiftL y 6 .|. z
                   if code <= 0x10FFFF
-                    then return $ Char.chr code
+                    then return code
                     else expecting "Char"
   where
     u8_int :: Decoder Int

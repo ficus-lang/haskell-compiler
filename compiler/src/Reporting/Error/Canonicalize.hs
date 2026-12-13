@@ -130,10 +130,8 @@ data PortProblem
 
 
 data PossibleNames name =
-  PossibleNames
-    { _locals :: Set.Set name
-    , _quals :: Map.Map Module.Prefix (Set.Set name)
-    }
+  PossibleNames (() -> (Set.Set name, Map.Map Module.Prefix (Set.Set name)))
+  -- the names of the module, the names by prefix: computed when the report is made, also in the port (T5-src2)
 
 
 
@@ -1149,8 +1147,11 @@ notFoundMember source region tipe member members =
 
 
 notFound :: Code.Source -> A.Region -> Maybe Module.Prefix -> name -> String -> PossibleNames name -> (name -> String) -> Report.Report
-notFound source region maybePrefix name thing (PossibleNames locals quals) toChars =
+notFound source region maybePrefix name thing (PossibleNames names) toChars =
   let
+    (locals, quals) =
+      names ()
+
     givenName =
       maybe toChars toQualString maybePrefix name
 

@@ -41,7 +41,6 @@ import System.FilePath ((</>))
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
 import qualified String as S
-import qualified ThreadSafe.Fork as Fork
 
 import qualified AST.Prim.Module as Module
 import qualified Elm.Version as V
@@ -212,9 +211,6 @@ instance Ord Name where compare (Name a p) (Name a' p') = case compare a a' of {
 instance Eq Canonical where
   (==) (Canonical package1 version1) (Canonical package2 version2) =
     version1 == version2 && package1 == package2
-
-instance Fork.Context Name where
-  toContextChars = toChars
 
 instance Eq  Author where (==)    x y = S.equal          (coerce x) (coerce y)
 instance Ord Author where compare x y = S.compareLexical (coerce x) (coerce y)

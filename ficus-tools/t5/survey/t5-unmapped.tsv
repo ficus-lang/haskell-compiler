@@ -1,46 +1,6 @@
 need	module	line	declaration	rule	what
 make	Elm.Compiler.Type.Extract	173	extractTransitive	R12	append at Tuple2
-c	Elm.ModuleName	56	instance Context C:Context Canonical	R25	instance Context
-c	Elm.Package	216	instance Context C:Context Name	R25	instance Context
 make	Ficus.JsDomPatch	80	domRecover	R13	unsafePerformIO (lookupEnv) of a variable that the program sets itself
-c	Ficus.Mono.CGen.Base	163	declare	R20	infinite range
-c	Ficus.Mono.Facts	86	takeAll	R14	fromEnum at Bool
-c	Ficus.Mono.ManagerTable	66	managerSlots	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.ManagerTable	66	managerSlots	R17	Bool in the key of a Map or Set
-c	Ficus.Mono.Modules	80	takeAll	R14	fromEnum at Bool
-c	Ficus.ResolveTrace	44	emit	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
-make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
-make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>$<
-make	Generate.JavaScript.Expression	983	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>$<
-make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
-make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.>*<
-make	Generate.JavaScript.Expression	968	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	969	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	970	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	971	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	972	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	973	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	974	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	975	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.condB
-make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.liftFixedToBounded
-make	Generate.JavaScript.Expression	983	charUtf8	-	library name Data.ByteString.Builder.Prim.Internal.liftFixedToBounded
-make	Generate.JavaScript.Expression	970	charUtf8	-	library name Data.ByteString.Builder.Prim.charUtf8
-make	Generate.JavaScript.Expression	66	generate	-	library name Data.ByteString.Builder.Prim.primBounded
-make	Generate.JavaScript.Expression	67	generate	-	library name Data.ByteString.Builder.Prim.primBounded
-make	Generate.JavaScript.Expression	871	generateIfTest	-	library name Data.ByteString.Builder.Prim.primBounded
-make	Generate.JavaScript.Expression	907	generateCaseValue	-	library name Data.ByteString.Builder.Prim.primBounded
-make	Generate.JavaScript.Expression	966	charUtf8	-	library type Data.ByteString.Builder.Prim.Internal.BoundedPrim
 make	Http	210	readArchiveHelp	-	library constructor Data.Binary.Get.Done
 make	Http	198	readArchiveHelp	-	library constructor Data.Binary.Get.Fail
 make	Http	201	readArchiveHelp	-	library constructor Data.Binary.Get.Partial
@@ -112,13 +72,6 @@ other	Http	252	upload	R23	handle at _ IO IO
 make	Http	92	fetch	R3	update of an unknown record
 make	Http	170	getArchive	R3	update of an unknown record
 other	Http	256	upload	R3	update of an unknown record
-c	Reporting	438	reportExceptionsNicely	R23	fromException at SomeException Maybe
-c	Reporting	442	reportExceptionsNicely	R23	fromException at SomeException Maybe
-c	Reporting	439	reportExceptionsNicely	R23	pattern UserInterrupt
-c	Reporting	439	reportExceptionsNicely	R23	throw
-c	Reporting	443	reportExceptionsNicely	R23	throw
-c	Reporting	447	reportExceptionsNicely	R23	throw
-c	Reporting	110	attemptWithStyle	R9	do block of an unknown monad
 other	Data.NonEmptyMap	312	unsafeOverlapWith	-	Template Haskell quote
 other	Data.NonEmptyMap	313	unsafeOverlapWithA	-	Template Haskell quote
 other	Data.NonEmptyMap	314	unsafeOverlapWithKeyA	-	Template Haskell quote
@@ -151,14 +104,6 @@ other	Data.NonEmptyMap	445	maxView	R12	pattern Bin
 other	Data.NonEmptyMap	450	maxView	R12	pattern Bin
 other	Data.NonEmptyMap	467	maxViewHelp	R12	pattern Bin
 other	Data.NonEmptyMap	96	instance C:Eq1 Eq Eq1 Map	R25	instance Eq1
-c	ThreadSafe.Context	23	instance Show C:Show ContextException	R16	Show instance
-c	ThreadSafe.Context	15	Context	R18	class Context
-c	ThreadSafe.Context	32	recrashWith	R18	constraint Context
-c	ThreadSafe.Context	34	recrashWith	R23	fromException at SomeException Maybe
-c	ThreadSafe.Context	36	recrashWith	R23	toException
-c	ThreadSafe.Context	28	instance Exception C:Exception ContextException	R25	instance Exception
-c	ThreadSafe.Fork	79	fork	R18	constraint Context
-c	ThreadSafe.Fork	85	forkWithKey	R18	constraint Context
 other	ThreadSafe.Writes	44	writeBehind	R23	fromException at SomeException Maybe
 other	Terminal.Helpers	45	parseVersion	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
 other	Terminal.Helpers	117	parsePackage	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO

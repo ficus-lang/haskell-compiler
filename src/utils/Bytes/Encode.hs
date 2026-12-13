@@ -5,7 +5,7 @@ module Bytes.Encode
   ( B.Builder
   , u8, u16, u32, u64
   , i8, i16, i32, i64, iX, int
-  , bool, char, chars64
+  , bool, char, codePoint, chars64
   , maybe
   , list8, list16, list32
   , dict8, dict16, dict32
@@ -34,6 +34,7 @@ import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 import Data.Bits (shiftR)
+import GHC.Base (unsafeChr)
 import GHC.Exts (Int(..), isTrue#)
 import GHC.ForeignPtr (ForeignPtr(ForeignPtr))
 import GHC.Int (Int8(..), Int16(..), Int32(..), Int64(..))
@@ -141,6 +142,12 @@ bool b =
 char :: Char -> B.Builder
 char =
   B.charUtf8
+
+
+-- a Char given by its number: for a surrogate the three bytes that `char` writes, where Ficus has no such Char
+codePoint :: Int -> B.Builder
+codePoint =
+  B.charUtf8 . unsafeChr
 
 
 chars64 :: [Char] -> B.Builder

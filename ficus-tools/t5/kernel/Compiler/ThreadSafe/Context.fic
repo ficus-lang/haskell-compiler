@@ -1,0 +1,34 @@
+module Compiler.ThreadSafe.Context exposing (recrashWith, isInterrupt, isExit)
+
+-- src/utils/ThreadSafe/Context.hs (kernel, by hand): GHC's classes of exceptions are one type here, T5.IO.Error.
+
+import T5.IO exposing (Error(..))
+
+
+{-| The exception with the context of the key, unless it has one already (from a fork further in).
+-}
+recrashWith : String -> Error -> Error
+recrashWith context error =
+    case error of
+        InContext _ _ ->
+            error
+
+        _ ->
+            InContext error context
+
+
+{-| Ctrl-C is no exception here: the signal ends the program.
+-}
+isInterrupt : Error -> Bool
+isInterrupt _ =
+    False
+
+
+isExit : Error -> Bool
+isExit error =
+    case error of
+        Exit _ ->
+            True
+
+        _ ->
+            False

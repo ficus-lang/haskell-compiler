@@ -72,8 +72,10 @@ memberRef st member mtype =
   do  tops <- gets sTops
       unions <- gets sUnions
       -- (JS-d2, risk 1) the choice for the trace of Ficus.ResolveTrace (nothing is written without FIC_RESOLVE_TRACE)
-      let traced = ResolveTrace.emit [ "c\t" ++ member ++ "\t" ++ traceHead st ++ "\t" ++ traceChoice tops unions st member ]
-      traced `seq` memberRef1 tops unions st member mtype
+      let found = memberRef1 tops unions st member mtype
+      if ResolveTrace.enabled
+        then ResolveTrace.emit [ "c\t" ++ member ++ "\t" ++ traceHead st ++ "\t" ++ traceChoice tops unions st member ] found
+        else found
 
 
 -- (JS-d2) the head of a type and the choice of memberRef, for the trace

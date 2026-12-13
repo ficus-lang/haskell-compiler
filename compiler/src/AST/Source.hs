@@ -43,7 +43,7 @@ type Expr = A.Located Expr_
 
 
 data Expr_
-  = Chr Char
+  = Chr Int               -- the code point (T5-src2: in a .elm file also a surrogate)
   | Str ES.String
   | Int Integer
   | Float EF.Float
@@ -97,7 +97,7 @@ data Pattern_
   | PCtorQual A.Region Module.Prefix N.Name [Pattern]
   | PList [Pattern]
   | PCons Pattern Pattern
-  | PChr Char
+  | PChr Int
   | PStr ES.String
   | PInt Integer
 

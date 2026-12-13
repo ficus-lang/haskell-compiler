@@ -361,7 +361,7 @@ verifyDependencies writer env@(Env key stuff cache _ _ _) time outline solution 
   do  Reporting.report key (Reporting.DStart (Map.size solution))
       mvar <- Cell.newEmpty
       mvars <- R.withRegistryLock cache $ \pkg_writer ->
-        Fork.forkWithKey (verifyDep pkg_writer env mvar solution) solution
+        Fork.forkWithKey Pkg.toChars (verifyDep pkg_writer env mvar solution) solution
       Cell.put mvar mvars
       deps <- traverse Fork.await mvars
       case sequence deps of
@@ -524,7 +524,7 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                       exposedDict <- ParserCompat.exposedFor keep pkg (Map.fromKeys (\_ -> ()) (Outline.flattenExposed exposed))
                       docsStatus <- if Maybe.isJust typed then return DocsNotNeeded else getDocsStatus cache pkg vsn
                       mvar <- Cell.newEmpty
-                      mvars <- Fork.forkWithKey (crawlModule foreignDeps mvar pkg src docsStatus) exposedDict
+                      mvars <- Fork.forkWithKey Module.toContext (crawlModule foreignDeps mvar pkg src docsStatus) exposedDict
                       Cell.put mvar mvars
                       mapM_ Fork.await mvars
                       maybeStatuses <- traverse Fork.await =<< Cell.read mvar
@@ -536,7 +536,7 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
 
                         Just statuses ->
                           do  rmvar <- Cell.newEmpty
-                              rmvars <- Fork.forkWithKey (compile (fmap (\stuff -> (writer, stuff)) typed) pkg rmvar) statuses
+                              rmvars <- Fork.forkWithKey Module.toContext (compile (fmap (\stuff -> (writer, stuff)) typed) pkg rmvar) statuses
                               Cell.put rmvar rmvars
                               maybeResults <- traverse Fork.await rmvars
                               case sequence maybeResults of
@@ -740,7 +740,7 @@ crawlImports foreignDeps mvar pkg src imports =
   do  statusDict <- Cell.take mvar
       let deps = Map.fromList (map (\i -> (Src.getImportName i, ())) imports)
       let news = Map.difference deps statusDict
-      mvars <- Fork.forkWithKey (crawlModule foreignDeps mvar pkg src DocsNotNeeded) news
+      mvars <- Fork.forkWithKey Module.toContext (crawlModule foreignDeps mvar pkg src DocsNotNeeded) news
       Cell.put mvar (Map.union mvars statusDict)
       mapM_ Fork.await mvars
       return deps

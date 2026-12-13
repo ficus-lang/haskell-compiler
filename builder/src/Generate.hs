@@ -347,7 +347,7 @@ loadObject :: R.Stuff -> Build.Module -> IO (Module.Name, Fork.SafeMVar (Maybe O
 loadObject stuff modul =
   case modul of
     Build.Fresh  name _ graph -> (,) name <$> Fork.cached (Just graph)
-    Build.Cached name _ _     -> (,) name <$> Fork.fork name (File.readBytes Opt.dLocalGraph (R.elmo stuff name))
+    Build.Cached name _ _     -> (,) name <$> Fork.fork (Module.toContext name) (File.readBytes Opt.dLocalGraph (R.elmo stuff name))
 
 
 
@@ -401,7 +401,7 @@ loadTypesHelp stuff modul =
       do  cachedInterface <- Cell.read ciMVar
           case cachedInterface of
             Build.Unneeded ->
-              Fork.fork name $
+              Fork.fork (Module.toContext name) $
                 do  maybeIface <- File.readBytes I.dInterface (R.elmi stuff name)
                     return $ Extract.fromInterface name <$> maybeIface
 

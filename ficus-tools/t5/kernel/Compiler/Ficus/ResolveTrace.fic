@@ -1,0 +1,36 @@
+module Compiler.Ficus.ResolveTrace exposing (enabled, emit)
+
+-- compiler/src/Ficus/ResolveTrace.hs (kernel, by hand; C side: t5_text.c): lines for the file that FIC_RESOLVE_TRACE names,
+-- written by pure code. The value depends on the answer of the call, so the call is not left out.
+
+import Kernel.Environment
+import T5.Crash
+
+
+extern "t5_trace" trace : String -> String -> Int
+
+
+traceFile : Maybe String
+traceFile =
+    Kernel.Environment.lookup "FIC_RESOLVE_TRACE"
+
+
+enabled : Bool
+enabled =
+    traceFile /= Nothing
+
+
+{-| The value, after the lines are appended (when the trace is on).
+-}
+emit : List String -> a -> a
+emit lines value =
+    case ( traceFile, lines ) of
+        ( Just path, _ :: _ ) ->
+            if trace path (String.concat (List.map (\line -> line ++ "\n") lines)) == 0 then
+                value
+
+            else
+                T5.Crash.error "Ficus.ResolveTrace"
+
+        _ ->
+            value
