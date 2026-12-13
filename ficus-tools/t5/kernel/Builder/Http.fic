@@ -1,0 +1,221 @@
+module Builder.Http exposing
+    ( Archive
+    , Error(..)
+    , Header
+    , Part
+    , Sha
+    , accept
+    , filePart
+    , get
+    , getArchive
+    , getManager
+    , jsonPart
+    , post
+    , shaToChars
+    , stringPart
+    , toUrl
+    , upload
+    , writePackage
+    )
+
+-- builder/src/Http.hs (kernel, by hand; T5-E1). This build has no HTTP: every request ends at once with the error that the
+-- callers already report (BadHttp with an OtherException). `make` with its packages in the cache never asks for one.
+-- `toUrl` is Network.HTTP's urlEncodeVars, so the URLs in the reports are the same.
+
+import Bitwise
+import Compiler.Json.Encode
+import Kernel.ByteString exposing (ByteString, Digest, SHA1State)
+import Kernel.Http exposing (HttpExceptionContent(..), Manager)
+import T5.IO exposing (IO)
+
+
+type alias Header =
+    ( ByteString, ByteString )
+
+
+type alias Sha =
+    Digest SHA1State
+
+
+{-| Codec.Archive.Zip.Archive: never made here.
+-}
+type Archive
+    = Archive
+
+
+{-| Network.HTTP.Client.MultipartFormData.Part (`publish` only).
+-}
+type Part
+    = FilePart String String
+    | JsonPart String String Compiler.Json.Encode.Value
+    | StringPart String String
+
+
+type Error
+    = BadUrl String String
+    | BadHttp String HttpExceptionContent
+    | BadMystery String T5.IO.Error
+
+
+
+-- MANAGER
+
+
+getManager : IO Manager
+getManager =
+    T5.IO.ok Kernel.Http.manager
+
+
+
+-- URL
+
+
+toUrl : String -> List ( String, String ) -> String
+toUrl url params =
+    case params of
+        [] ->
+            url
+
+        _ :: _ ->
+            url ++ "?" ++ urlEncodeVars params
+
+
+{-| Network.HTTP.Base.urlEncodeVars: the values of a name that comes again go with the first, after commas.
+-}
+urlEncodeVars : List ( String, String ) -> String
+urlEncodeVars params =
+    case params of
+        [] ->
+            ""
+
+        ( name, value ) :: rest ->
+            let
+                ( same, other ) =
+                    List.partition (\( n, _ ) -> n == name) rest
+            in
+            urlEncode name
+                ++ "="
+                ++ List.foldl (\( _, v ) text -> text ++ "," ++ urlEncode v) (urlEncode value) same
+                ++ (case other of
+                        [] ->
+                            ""
+
+                        _ :: _ ->
+                            "&" ++ urlEncodeVars other
+                   )
+
+
+{-| Network.HTTP.Base.urlEncode: ASCII letters, digits and `-_.~` stay; the rest is %XX of its UTF-8 bytes.
+-}
+urlEncode : String -> String
+urlEncode text =
+    String.concat (List.map encodeChar (String.toList text))
+
+
+encodeChar : Char -> String
+encodeChar c =
+    let
+        code =
+            Char.toCode c
+    in
+    if code < 128 && (Char.isAlphaNum c || c == '-' || c == '_' || c == '.' || c == '~') then
+        String.fromChar c
+
+    else
+        String.concat (List.map escape (utf8 code))
+
+
+utf8 : Int -> List Int
+utf8 code =
+    if code < 0x80 then
+        [ code ]
+
+    else if code < 0x0800 then
+        [ 0xC0 + Bitwise.shiftRightBy 6 code, 0x80 + modBy 64 code ]
+
+    else if code < 0x00010000 then
+        [ 0xE0 + Bitwise.shiftRightBy 12 code, 0x80 + modBy 64 (Bitwise.shiftRightBy 6 code), 0x80 + modBy 64 code ]
+
+    else
+        [ 0xF0 + Bitwise.shiftRightBy 18 code
+        , 0x80 + modBy 64 (Bitwise.shiftRightBy 12 code)
+        , 0x80 + modBy 64 (Bitwise.shiftRightBy 6 code)
+        , 0x80 + modBy 64 code
+        ]
+
+
+escape : Int -> String
+escape byte =
+    "%" ++ hex (byte // 16) ++ hex (modBy 16 byte)
+
+
+hex : Int -> String
+hex digit =
+    String.slice digit (digit + 1) "0123456789ABCDEF"
+
+
+
+-- FETCH
+
+
+get : Manager -> String -> List Header -> (Error -> e) -> (ByteString -> IO (Result e a)) -> IO (Result e a)
+get _ url _ onError _ =
+    refuse url onError
+
+
+post : Manager -> String -> List Header -> (Error -> e) -> (ByteString -> IO (Result e a)) -> IO (Result e a)
+post _ url _ onError _ =
+    refuse url onError
+
+
+accept : ByteString -> Header
+accept mime =
+    ( Kernel.ByteString.fromString "Accept", mime )
+
+
+refuse : String -> (Error -> e) -> IO (Result e a)
+refuse url onError =
+    T5.IO.ok (Err (onError (BadHttp url (OtherException "This build of the compiler has no HTTP: the packages must be in the cache already."))))
+
+
+
+-- ARCHIVES
+
+
+shaToChars : Sha -> String
+shaToChars =
+    Kernel.ByteString.showDigest
+
+
+getArchive : Manager -> String -> (Error -> e) -> e -> (( Sha, Archive ) -> IO (Result e a)) -> IO (Result e a)
+getArchive _ url onError _ _ =
+    refuse url onError
+
+
+writePackage : String -> Archive -> IO ()
+writePackage _ _ =
+    T5.IO.fail "writePackage: this build of the compiler has no HTTP"
+
+
+
+-- UPLOAD
+
+
+upload : Manager -> String -> List Part -> IO (Result Error ())
+upload _ url _ =
+    refuse url identity
+
+
+filePart : String -> String -> Part
+filePart =
+    FilePart
+
+
+jsonPart : String -> String -> Compiler.Json.Encode.Value -> Part
+jsonPart =
+    JsonPart
+
+
+stringPart : String -> String -> Part
+stringPart =
+    StringPart

@@ -85,4 +85,5 @@ texts =
   , show (head "abc", last "abc", init "abc", "abc" !! 1, List.nub "hello", maximum "hello", List.sort "hello", "hello" \\ "lo")
   , show (maximum [(1 :: Int, 'b'), (1, 'c')], List.sortOn snd byFirst)
   , show (Text.breakOn (Text.pack "=>") (Text.pack "a=>b=>c"), Text.breakOn (Text.pack "?") (Text.pack "abc"))
+  , show (mappend (xs, "ab") (ys, "c"), (("x", [EQ]), "y") <> (("z", [LT]), ""))
   ]

@@ -108,6 +108,8 @@ executable ficus
 
     other-modules:
         Bump
+        Chmod
+        Commands
         Develop
         Diff
         GuiApp
@@ -123,6 +125,7 @@ executable ficus
         HostReactor
         NativeHarden
         WebHtml
+        Gzip
         MakeRefusals
         WasmYield
         Threads
@@ -131,6 +134,8 @@ executable ficus
         Publish
         Repl
         Run
+        -- T5-E1: the main of the translated compiler (make and init); not called here
+        SelfMain
         -- TEST-1: `ficus test`
         FicusTest
         FicusTest.Find

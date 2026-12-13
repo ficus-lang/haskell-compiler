@@ -598,7 +598,7 @@ withoutIO :: Exp -> Maybe Exp
 withoutIO = \case
   App (Var (Ref "T5.IO" _ "map")) [f, a] -> (\x -> applyLam f [x]) <$> withoutIO a
   App (Var (Ref "T5.IO" _ "ok")) [x] -> Just x
-  act@(App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n]) | not (setHere act) -> Just (App (Var (Ref "Kernel.Environment" (Just "Kernel.Environment") "lookup")) [n])
+  App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n] -> Just (App (Var (Ref "Kernel.Environment" (Just "Kernel.Environment") "lookup")) [n])
   -- R24: a cell of the whole run, and a read of one by a value (T5.Cells)
   App (Var (Ref "Kernel.IORef" _ "newIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "global")) [x])
   App (Var (Ref "Kernel.IORef" _ "readIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "peek")) [x])
@@ -607,11 +607,6 @@ withoutIO = \case
   Case x as -> Case x <$> mapM (\(p, b) -> (,) p <$> withoutIO b) as
   If c a b -> If c <$> withoutIO a <*> withoutIO b
   _ -> Nothing
-
--- | `Make.run` sets FICUS_DOM_RECOVER before it is read: a top level value of Ficus is computed at the start, so too early.
-setHere :: Exp -> Bool
-setHere = \case { App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n] -> n == Str "FICUS_DOM_RECOVER"; _ -> False }
-
 
 -- | A lambda with variables only is applied at once.
 applyLam :: Exp -> [Exp] -> Exp
@@ -738,7 +733,6 @@ applyName cx env n args = case resolve cx n of
       ("$!", _) -> pure (binary "<|")
       ("seq", _ : b : as) -> pure (app b as)
       ("unsafePerformIO", act : as) | Just x <- withoutIO act -> pure (app x as)
-                                    | setHere act -> un "R13" "unsafePerformIO (lookupEnv) of a variable that the program sets itself"
       ("maybe", d : f : m : as) -> (`app` as) <$> elimMaybe d f m
       ("fromMaybe", d : m : as) -> (`app` as) <$> defaultMaybe d m
       ("either", f : g : x : as) -> do
@@ -1435,6 +1429,12 @@ monoidFn cx pos t k
   | isStringTy proj t = pure (case k of { "append" -> Op "++"; "empty" -> Str ""; _ -> builtin "String" "concat" })
   | isListTy proj t = pure (case k of { "append" -> Op "++"; "empty" -> Lst []; _ -> builtin "List" "concat" })
   | otherwise = case expand proj t of
+      -- a pair of monoids: each part with its own (T5-E1: Type.Extract.extractTransitive)
+      TyCon c [a, b] | nrOcc c `elem` ["Tuple2", "(,)"], k == "append" -> do
+        fa <- monoidFn cx pos a k
+        fb <- monoidFn cx pos b k
+        [a1, b1, a2, b2] <- mapM fresh ["a", "b", "a", "b"]
+        pure (Lam [PTup [PVar a1, PVar b1], PTup [PVar a2, PVar b2]] (Tup [app fa [Local a1, Local a2], app fb [Local b1, Local b2]]))
       TyVar v | Just g <- cxGen cx, nrOcc v `elem` gnVars g -> maybe (hole Unmapped "R18" (k ++ " of unknown type") pos) (parameter cx k) (methodTy proj t k [])
       TyCon c _ | r : _ <- rowsFor (cxTable cx) "monoid" c -> pure (Var (Ref (joined r) (Just (joined r)) k))
                 | Just m <- lookup (containerOf proj t) [(CMap, "T5.Map"), (CSet, "T5.Set")] ->

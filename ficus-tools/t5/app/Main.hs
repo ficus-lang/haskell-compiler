@@ -122,6 +122,8 @@ isKernel :: String -> Bool
 isKernel m = m `elem`
   [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode", "Ficus.ResolveTrace", "ThreadSafe.Context"
   , "File", "Type.Store.Mutable", "Array", "Data.Map.Utils"
+  -- T5-E1: no HTTP yet (refused), the system's zlib, chmod by Kernel.IO
+  , "Http", "Gzip", "Chmod"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 
@@ -133,7 +135,7 @@ refusedForNow = ["Parse.Shader"]
 
 -- | What `make` to C needs: the command itself, and the command line's own parser with the description of the command.
 roots :: [(String, String)]
-roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make")]
+roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make"), ("SelfMain", "main")]
 
 
 -- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
