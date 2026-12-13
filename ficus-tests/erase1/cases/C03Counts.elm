@@ -2,6 +2,7 @@ module Main exposing (main)
 
 -- The class of the field decides about counts: scalars have none, a closure or an object one, a struct one for each reference.
 -- Values used once, twice, not at all, kept, updated in place and shared.
+-- MUTATE
 -- ERASED Num Text Fn Env Stack Tree Both
 
 

@@ -1,0 +1,15 @@
+update: Wrap (In (Ticks 1))
+model: Model { tag = "flag", seen = [In (Ticks 1)], ticks = Ticks 4 }
+update: Wrap (At (Posix 77))
+update: Wrap (Slept (Err "no!"))
+update: Wrap (Rolled [4,6,4])
+update: Wrap (In (Ticks 5))
+model: Model { tag = "flag", seen = [In (Ticks 5),Rolled [4,6,4],Slept (Err "no!"),At (Posix 77),In (Ticks 1)], ticks = Ticks 8 }
+update: Wrap (In (Ticks 7))
+model: Model { tag = "flag", seen = [In (Ticks 7),In (Ticks 5),Rolled [4,6,4],Slept (Err "no!"),At (Posix 77),In (Ticks 1)], ticks = Ticks 9 }
+update: Wrap (Rec { ids = [3,1], name = "né" })
+out: 13
+out: 57
+out: 78
+outRec: {"ids":[9,3,1],"name":"néflag"}
+update: Wrap (Slept (Ok (Ticks 9)))

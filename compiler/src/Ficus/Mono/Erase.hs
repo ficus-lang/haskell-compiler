@@ -8,6 +8,7 @@ module Ficus.Mono.Erase
   , repsOf
   , erasedField
   , isErased
+  , eraseStats
   , peelPattern
   , bytesDecoderId
   , bytesDecoderKernels
@@ -154,6 +155,12 @@ isErased unions tid =
   case Map.lookup tid unions >>= usErased of
     Just _ -> True
     Nothing -> False
+
+
+-- | FICUS_ERASE_STATS: the types with one constructor of one argument and what became of each
+eraseStats :: Map.Map String UnionShape -> [String]
+eraseStats unions =
+  [ (if isErased unions tid then "erased " else "boxed ") ++ tid | (tid, u) <- Map.toList unions, Just _ <- [wrapper u] ]
 
 
 

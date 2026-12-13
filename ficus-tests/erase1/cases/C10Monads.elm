@@ -2,6 +2,7 @@ module Main exposing (main)
 
 -- The types that gain most: functions in a constructor. A parser, a state monad, a continuation, a writer, a lazy stream; loops in
 -- them; recursive ones through a function that delays.
+-- MUTATE
 -- ERASED Parser State Cont Writer Stream Reader
 
 

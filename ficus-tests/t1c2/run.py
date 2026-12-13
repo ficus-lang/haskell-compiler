@@ -57,8 +57,9 @@ def main():
         print(("ok   " if ok else "FAIL ") + what + ("" if ok else "  " + detail)); bad += 0 if ok else 1
         sys.stdout.flush()
 
-    def compile_c(n, flag, mode, out, binary=None):
+    def compile_c(n, flag, mode, out, binary=None, erase=True):
         env = dict(os.environ, ELM_HOME=a.elm_home)
+        if not erase: env["FICUS_NO_ERASE"] = "1"      # the identity part: ERASE-1 changes the C on purpose
         env.pop("FICUS_MT", None)
         if mode == "ST": env["FICUS_MT"] = "0"
         if os.path.exists(out): os.remove(out)
@@ -174,8 +175,8 @@ def main():
         expect = identity_expect.load()
         for n in names:
             for flag in ("--rc", "--no-rc"):
-                t_new = compile_c(n, flag, "ST", os.path.join(tmp, "idn.c"))[0]
-                t_ref = compile_c(n, flag, "ST", os.path.join(tmp, "idr.c"), os.path.abspath(a.ref))[0]
+                t_new = compile_c(n, flag, "ST", os.path.join(tmp, "idn.c"), None, False)[0]
+                t_ref = compile_c(n, flag, "ST", os.path.join(tmp, "idr.c"), os.path.abspath(a.ref), False)[0]
                 if t_new is not None and t_new == t_ref: same += 1
                 elif t_new is not None and t_ref is not None and identity_expect.listed(n, flag, expect):
                     nlisted += 1; print("listed %s %s (ST text) (%s)" % (n, flag, identity_expect.listed(n, flag, expect)))
@@ -189,7 +190,7 @@ def main():
                     for b in (a.ref, a.elm):
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
-                        env = dict(os.environ, ELM_HOME=a.elm_home); env.pop("FICUS_MT", None)
+                        env = dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1"); env.pop("FICUS_MT", None)     # ERASE-1 changes the C on purpose
                         p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=env)
                         texts.append(open(o).read() if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
                     if texts[0] == texts[1]: same += 1

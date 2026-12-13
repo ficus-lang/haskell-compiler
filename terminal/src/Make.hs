@@ -62,6 +62,7 @@ import qualified Ficus.Mono.RecAbi as RecAbi
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
+import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Hoist as Hoist
 import qualified Ficus.Mono.HoistCheck as HoistCheck
 import qualified Ficus.Mono.RangeGuard as RangeGuard
@@ -451,6 +452,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                   _ -> Right prog
                           let guarded = fmap (RangeGuard.rangeGuardProgram unswitched) hoisted
                           let rced = if rcMode then guarded >>= rangeFault . fst else Right program
+                          -- ERASE-1: FICUS_ERASE_STATS=1 prints the types with one constructor of one argument, held as it or boxed (Ficus.Mono.Erase)
+                          eraseStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_ERASE_STATS")
+                          case eraseStatsOn of
+                            Just "1" -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_ERASE_STATS: " ++)) (Erase.eraseStats (Mono.mpUnions program)))
+                            _ -> return ()
                           case knownStatsOn of
                             Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded)))
                             _ -> return ()
