@@ -60,6 +60,8 @@ numbers =
   , snd (List.mapAccumL (\s x -> (s + x, s * x)) 0 xs)
   , List.sortBy (compare `on` negate) xs
   , List.sortBy (flip compare) xs
+  , map (maybe (error "never: the default of a maybe with two arguments") (+ 1)) [Just 1, Just 2]      -- T5-E1
+  , map (Maybe.fromMaybe (error "never: fromMaybe with one argument")) [Just 3]
   ]
 
 texts :: [String]

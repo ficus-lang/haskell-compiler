@@ -739,7 +739,7 @@ applyName cx env n args = case resolve cx n of
         a <- fresh "err"
         b <- fresh "value"
         pure (app (Case x [ (PCon (builtinRef "Result" "Err") [PVar a], app f [Local a]), (PCon (builtinRef "Result" "Ok") [PVar b], app g [Local b]) ]) as)
-      ("findWithDefault", d : k : m : as) | not (harmless d) -> do
+      ("findWithDefault", d : k : m : as) | not (eagerOk d) -> do
         v <- fresh "value"
         pure (app (Case (App (inMap "lookup") [k, m]) [(PCon (builtinRef "Maybe" "Just") [PVar v], Local v), (PCon (builtinRef "Maybe" "Nothing") [], d)]) as)
       ("flip", f : x : y : as) -> pure (app f (y : x : as))
@@ -1343,17 +1343,23 @@ applyName cx env n args = case resolve cx n of
           Op o -> Bin o (Local acc) (Local x)
           _ -> app f [Local acc, Local x]
 
-    -- R21, with R7's condition: the default is evaluated only when Haskell would evaluate it
+    -- R21, with R7's condition: the default is evaluated only when Haskell would evaluate it. A default that etaTo let bound
+    -- (`given`, of `maybe (error ..) f` with two arguments) is not harmless: R28 may delay it, and an argument is computed (T5-E1)
     elimMaybe d f m
-      | harmless d = pure (App (builtin "Maybe" "withDefault") [d, if isBuiltin "identity" f then m else App (builtin "Maybe" "map") [f, m]])
+      | eagerOk d = pure (App (builtin "Maybe" "withDefault") [d, if isBuiltin "identity" f then m else App (builtin "Maybe" "map") [f, m]])
       | otherwise = do
           v <- fresh "value"
           pure (Case m [(PCon (builtinRef "Maybe" "Just") [PVar v], app f [Local v]), (PCon (builtinRef "Maybe" "Nothing") [], d)])
     defaultMaybe d m
-      | harmless d = pure (App (builtin "Maybe" "withDefault") [d, m])
+      | eagerOk d = pure (App (builtin "Maybe" "withDefault") [d, m])
       | otherwise = do
           v <- fresh "value"
           pure (Case m [(PCon (builtinRef "Maybe" "Just") [PVar v], Local v), (PCon (builtinRef "Maybe" "Nothing") [], d)])
+
+
+-- | A default that may be computed where Haskell would not compute it: harmless, and not a value that etaTo let bound.
+eagerOk :: Exp -> Bool
+eagerOk d = harmless d && case d of { Local l -> locBase l /= "given"; _ -> True }
 
 
 -- | Comparisons of primitive numbers are 1 or 0; `isTrue#` takes that back, and then nothing of it is left.
