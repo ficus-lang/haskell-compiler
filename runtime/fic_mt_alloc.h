@@ -1,6 +1,6 @@
 /* fic_mt_alloc.h -- T1c-1: fic_alloc of the MT runtime (fic_rt.h includes it in place of the ST fic_alloc; see fic_mt_base.h). The
  * same as the ST one but for the refill of an empty class list, which first takes the cells other threads gave back (fic_pool_refill). */
-static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
+static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
   fic_hdr *h;
   if (nptr > 255) abort();
 #ifndef FIC_NO_POOL
@@ -13,10 +13,7 @@ static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
       else h = (fic_hdr *)fic_pool_refill(c);
       h->cls = (uint8_t)c;
     }
-#ifdef FIC_HUGE
-    else if (bytes >= FIC_HUGE_MIN) { h = fic_huge_alloc(bytes); if (h == NULL) abort(); }
-#endif
-    else { h = (fic_hdr *)malloc(bytes); if (h == NULL) abort(); h->cls = 0; }
+    else h = (fic_hdr *)fic_alloc_large(bytes);
   }
 #else
   {                                   /* no pool (ASan): malloc, but the size class is kept so that a reuse token can be checked (S4) */
