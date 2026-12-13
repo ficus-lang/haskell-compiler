@@ -1043,3 +1043,5 @@ CPU seconds, the whole corpus (126 MB), parsing alone; Haskell `-O1`, C `gcc -O2
 Why slower: `callgrind` gives half of the instructions to `fic_free_slow` and 5 to 7% to `fic_alloc`. At least 12 cells are made and freed for each byte of source: `oneOf`, `specialize` and `inContext` get lists of alternatives and closures that are built when
 the parser runs, used once and dropped. GHC lifts those that do not depend on an argument and inlines the others. To try: lift constant parsers and lists out of functions, and test the next byte before
 the list of alternatives is built. At this speed the compiler's own sources (3.5 MB in Haskell) would parse in about 1 s.
+Why slower: measured in [PERF-CPS-NOTE.md](PERF-CPS-NOTE.md). Of the 20.3 s, 12 s are the parser (its `Task` steps, and one-constructor types that are heap objects). The closures of the `Result` monad, named here at first, are
+only a fifth of the canonicalizer's instructions. With errors the ratio is higher because an error holds the list of possible names: Haskell makes it when the report is printed, Ficus at once.
