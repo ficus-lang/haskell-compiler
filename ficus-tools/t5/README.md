@@ -39,5 +39,5 @@ package `elm/bytes` and every `kernel/*.c` on the line of the C compiler, with `
 `compare.py REF HELD ELM_HOME WORK DIR...` (both compilers on every program below the directories). A crash, a loop or another output of `elmficHELD` alone is a place where the translated compiler would fail.
 After a change of the plugin delete `WORK/held-tree`: GHC does not compile again for it.
 
-`survey/` has the tables of steps 3 and 5 for `feat/t5-rules3` (T5-rules5). `t5-names.tsv` is the name table; a library name that is not in it is never guessed. `t5-io.tsv`, next to it, is the table of the `IO` actions (R23). `lib/` has the hand written Ficus helpers it
+`survey/` has the tables of steps 3 and 5 for `feat/t5-pparser` (T5-rules5 with T5-A7). `t5-names.tsv` is the name table; a library name that is not in it is never guessed. `t5-io.tsv`, next to it, is the table of the `IO` actions (R23). `lib/` has the hand written Ficus helpers it
 refers to (`T5.Map`, `T5.Set`, `T5.Char`, `T5.Integer`, `T5.Show`, ...). `T5.Integer` needs `core-packages/cmditch/elm-bigint/BigInt.fic` next to it.

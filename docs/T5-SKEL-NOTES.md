@@ -962,3 +962,81 @@ Time and memory, whole corpus, CPU seconds (Haskell GHC -O1; Ficus through C, gc
 
 Why slower: no function stands out in the profile. About 40% of the time is allocating and freeing (`fic_free_slow` 33%, `fic_alloc` 8%): each step of the `Result` monad makes a few closures that live for a moment, which GHC
 mostly removes by inlining `>>=` with its continuations. With errors the ratio is higher because an error holds the list of possible names: Haskell makes it when the report is printed, Ficus at once. When everything is printed, both make it.
+
+# P-parser: the parser, translated, against Haskell, 12 December 2026
+
+Branch `feat/t5-pparser` (`integ/dec12c` + `feat/t5-rules3` 4b3d0923). Harness: `ficus-tests/t5/pparser.py`, `pparser_deep.py`, `pparser/*.hs`.
+
+## 1. UNMAPPED with T5-A7 in
+
+353 -> 320 in all; needed for C 55 -> 23, in 10 modules; PENDING 0. Another 24 are in `Parse.Shader`, refused until T5-K3.
+
+| Module | Count | What |
+|---|---:|---|
+| Reporting | 7 | `reportExceptionsNicely`, `attemptWithStyle`: exceptions at `SomeException` (R23), R9 |
+| ThreadSafe.Context, ThreadSafe.Fork, Elm.ModuleName, Elm.Package | 10 | the class `Context` and `ContextException` |
+| Ficus.Mono.ManagerTable | 2 | `Bool` in a key (R17) |
+| Ficus.Mono.Facts, Ficus.Mono.Modules | 2 | `takeAll`: `fromEnum` at `Bool` (R14), brought in by T5-A7 |
+| Ficus.Mono.CGen.Base | 1 | `declare`: an endless range; not in the table before |
+| Ficus.ResolveTrace | 1 | `unsafePerformIO` |
+
+`Generate.JavaScript.Builder.makeLevel` is gone: a `Level` is a depth, and the tabs are made from it. The JavaScript is the same, byte for byte, as that of `elmficINTEG10` (gates `jsid`, `jsc-identity`, the applications, and a module nested 156 levels deep).
+
+## 2. The translation
+
+19 of the 22 files in `Parse/` are translated (4,300 lines). The others: `Parse.Primitives` (807 lines) is the kernel of T5-K1, by hand, and runs in every case here; `Parse.Shader` is refused; `Keyword_TH` is only for GHC.
+
+| For the rate checkpoint | |
+|---|---|
+| Haskell lines | 4,300 translated, 807 by hand before (T5-K1) |
+| New rules, new kernels, corrections by hand | 0, 0, 0 |
+| Differences found in the translation | 1 (a surrogate as a `Char`, below) |
+| Work | none on the modules. The harness (885 lines) and the measurements: @ELAPSED@, of which most was waiting for runs |
+
+## 3. The comparison
+
+Each module of the typed corpus (9,861 `.elm`) and 1,686 `.fic` files and type cases, as it is (in three modes) and changed in 28 ways: cut off, characters deleted, swapped or inserted, indentation, tabs, invalid UTF-8, numbers, escapes,
+missing tokens. Compared: the whole tree of an unchanged module, a checksum of the tree of a changed one, the title, region and whole text of every error. 24 modules with shaders are left out.
+
+@TOTALS@
+
+**The known difference.** `'\u{D800}'`, for JavaScript only: Elm accepts it and keeps 0xD800; a Ficus `Char` cannot hold a surrogate and gets U+FFFD. A build to C refuses the literal in both. To be equal for JavaScript the code in
+`Src.Chr` has to be a number or text. Not decided.
+
+The gate step `t5` runs 60 files of each kind with 56 changes each, for C and for JavaScript.
+
+## 4. Stack
+
+The least C stack that works (`ulimit -s`, main thread) against the least `-K` of GHC, KB. `python3 ficus-tests/t5/pparser.py --compiler FICUS --files 2 --deep` prints all 190 rows.
+
+| Input | Haskell | Ficus |
+|---|---:|---:|
+| 12,800 nested types | 13,012 | 21 |
+| 12,800 nested tuples | 11,520 | 21 |
+| `::` chain of 40,000 | 10,622 | 21 |
+| list of 40,000 | 4,714 | 25 |
+| 32,000 imports | 3,847 | 25 |
+| 8,000 definitions | 965 | 52 |
+| `CAVS512.elm`, 5 MB | 1,511 | 25 |
+| 3,200 nested patterns, cut off (the error is reported) | 1,777 | 1,392 |
+
+Parsing needs no C stack that grows: what is still to do after a step is in `Task` cells, so the `loop` combinator of the T5-A6 survey is not needed for the parser in C. Reporting an error deep inside a nest recurses, about 0.4 KB for
+each level, and is nearly always below GHC.
+
+**An experiment:** the parser modules use only `ok`, `chain` and `map` of `IO`. With these as plain functions (no `Task`) the output is the same, the time 5% less, and the stack grows: 112 MB for the `::` chain, 61 MB for the types, 7 MB for 8,000
+definitions. So `Task` stays.
+
+## 5. Time and memory
+
+CPU seconds, the whole corpus (126 MB), parsing alone; Haskell `-O1`, C `gcc -O2`.
+
+| | Haskell | Ficus | Ratio |
+|---|---:|---:|---:|
+| Reading the files | 0.57 s | 0.35 s | |
+| One more round, parsed | 2.5 s | 36.7 s | 14.8 |
+| One more round, parsed and every node visited | 2.8 s | 38.1 s | 13.6 |
+| Most memory (174 MB or more of it is the text) | 587 MB | 336 MB | 0.6 |
+
+Why slower: `callgrind` gives half of the instructions to `fic_free_slow` and 5 to 7% to `fic_alloc`. At least 12 cells are made and freed for each byte of source: `oneOf`, `specialize` and `inContext` get lists of alternatives and closures that are built when
+the parser runs, used once and dropped. GHC lifts those that do not depend on an argument and inlines the others. To try: lift constant parsers and lists out of functions, and test the next byte before
+the list of alternatives is built. At this speed the compiler's own sources (3.5 MB in Haskell) would parse in about 1 s.

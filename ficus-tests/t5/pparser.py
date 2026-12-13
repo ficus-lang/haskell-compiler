@@ -197,6 +197,9 @@ def files(corpus):
     return kept
 
 
+PART = 2500
+
+
 def build(H, t5, compiler, work, packages):
     """(directory of the Haskell program, directory of the C program)"""
     stage = pilots.sources(H, work, CASES)
@@ -238,13 +241,19 @@ def spread(xs, n):
 def check(H, t5, compiler, work, packages, chosen, changes, rounds=0, deep=False):
     work = os.path.join(work, "pparser"); os.makedirs(work, exist_ok=True)
     stage, project = build(H, t5, compiler, work, packages)
-    listed = os.path.join(work, "list.txt"); root = presult.workspace()
-    with open(listed, "w", encoding="utf-8") as f:
-        for p in chosen:
-            for l in cases(p, os.path.basename(os.path.dirname(p)) + "/" + os.path.basename(p), changes): f.write(l + "\n")
+    listed = os.path.join(work, "list.txt"); parts = []
+    with open(listed, "w", encoding="utf-8") as whole:
+        for i in range(0, len(chosen), PART):          # in parts: each run of a program has the limit of presult.timed
+            parts.append("%s-%d" % (listed, i // PART))
+            with open(parts[-1], "w", encoding="utf-8") as f:
+                for p in chosen[i:i + PART]:
+                    for l in cases(p, os.path.basename(os.path.dirname(p)) + "/" + os.path.basename(p), changes): f.write(l + "\n"); whole.write(l + "\n")
     bad = 0; titles = collections.Counter()
     for what, name in (("cases", "for C"), ("js-cases", "for JavaScript")):
-        b, n, good, seen, known = compare(work, stage, project, listed, what); bad += b; titles |= seen
+        b = n = good = known = 0; seen = collections.Counter()
+        for part in parts:
+            x = compare(work, stage, project, part, what); b += x[0]; n += x[1]; good += x[2]; seen += x[3]; known += x[4]
+        bad += b; titles |= seen
         print("t5 pparser %s: %d files, %d trees, %d errors of %d titles, %d lines, %d differing%s" % (name, len(chosen), good, sum(seen.values()), len(seen), n, b, ", %d known (a surrogate as a Char)" % known if known else ""))
         sys.stdout.flush()
     with open(os.path.join(work, "titles.txt"), "w") as f:

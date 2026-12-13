@@ -42,3 +42,6 @@ more line in one of these modules. `pilots.py --compiler FICUS --bench` also tim
 **P-result** (`presult.py`, run by `run.py` too, with a few projects): `Reporting.Result`, `Canonicalize.Pattern` and `Canonicalize.Type` on every
 pattern and type of the modules of the typed corpus (`corpus/pkgs-sample`, `corpus/apps` in the workspace), as they are and changed in six ways that
 give errors; the whole reports are compared. `presult.py --compiler FICUS --elm-home COPY --all --bench 5`: the whole corpus, and the time.
+
+**P-parser** (`pparser.py`, run by `run.py` too, with 60 files of each kind): the modules of `Parse/` on the typed corpus, the `.fic` files and the type cases, as they are and changed in 28 ways that give errors; trees and whole error
+texts are compared, for C and for JavaScript (other checks). `pparser.py --compiler FICUS --all --bench 5`: the whole corpus (about an hour) and the time. `--files 2 --deep`: the least stack for nested and long inputs, against GHC.
