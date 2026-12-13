@@ -38,6 +38,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
+import Ficus.Mono.Fixed (shrinkTo)
 import Ficus.Mono.Free (captures)
 import Ficus.Mono.Inline (quietClones)
 import Ficus.Mono.Ir
@@ -124,11 +125,9 @@ mkEnv prog =
 -- top level value
 calmClones :: Map.Map CloneId MDef -> Map.Map String UnionShape -> [MDef] -> Set.Set CloneId
 calmClones defs unions clones =
-  shrink (quietClones clones)
+  -- T5-E2: Ficus.Mono.Fixed: a body is read again only when a clone that it refers to has left the set (the same set as repeating the filter)
+  shrinkTo (\c -> maybe [] exprRefs (Map.lookup c defs >>= mdBody)) (\s c -> maybe False (calmIn s) (Map.lookup c defs >>= mdBody)) (quietClones clones)
   where
-    shrink s =
-      let s' = Set.filter (\c -> maybe False (calmIn s) (Map.lookup c defs >>= mdBody)) s
-      in if s' == s then s else shrink s'
     calmIn s e =
       (case mNode e of
          MKernel k key -> calmKernel unions k key

@@ -315,6 +315,7 @@ executable ficus
         Ficus.TextScan
         Ficus.JsVecElab
         Ficus.Mono.Layout
+        Ficus.Mono.Fixed
         Ficus.Mono.Free
         Ficus.Mono.Hoist
         Ficus.Mono.HoistCheck

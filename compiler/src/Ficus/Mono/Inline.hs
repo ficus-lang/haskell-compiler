@@ -45,6 +45,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
+import Ficus.Mono.Fixed (shrinkTo)
 import Ficus.Mono.Free (captures, freeVars, patVars)
 import Ficus.Mono.Known (knownOn)
 import Ficus.Mono.Ir
@@ -150,12 +151,11 @@ table clones =
 -- constructors and quiet clones (ITER-e, Ficus.Mono.ListFuse, starts from this set)
 quietClones :: [MDef] -> Set.Set CloneId
 quietClones clones =
-  shrink quiet0
+  -- T5-E2: Ficus.Mono.Fixed: a body is read again only when a clone that it refers to has left the set (the same set as repeating the filter)
+  shrinkTo (\c -> maybe [] exprRefs (Map.lookup c bodies)) (\qs c -> maybe False (quietIn qs) (Map.lookup c bodies)) quiet0
   where
     quiet0 = Set.fromList [ mdClone d | d <- clones, isJust (mdBody d) ]
-    shrink qs =
-      let qs' = Set.fromList [ mdClone d | d <- clones, Set.member (mdClone d) qs, Just b <- [mdBody d], quietIn qs b ]
-      in if qs' == qs then qs else shrink qs'
+    bodies = Map.fromList [ (mdClone d, b) | d <- clones, Just b <- [mdBody d] ]
 
 
 -- | an expression that prints nothing and calls no unknown function (so it may be skipped when its value is not needed)

@@ -31,24 +31,37 @@ refClass c = nptrOf [c] > 0
 -- the local variables a lifted clone uses from its owner, directly or through the lifted clones it calls
 captures :: [MDef] -> Map.Map CloneId [(String, Class)]
 captures clones =
-  fixpoint (Map.fromList [ (mdClone d, if mdLifted d == Nothing then Map.empty else Map.map id (freeOf d)) | d <- clones ])
+  rounds start (Map.keysSet start)
   where
+    -- T5-E2: what depends on a body only is read once (it was read again in every round of the fixed point: the program's size times the
+    -- number of rounds, and `captures` is asked for about twenty times in a compile), and a round looks only at the clones that refer
+    -- to a clone that changed in the round before: for the others the round gives what they have (their inputs are the same as in the
+    -- round before, and what that round added is in their set). The rounds themselves are as before (all the clones of a round read
+    -- the sets of the round before), so the sets, and the class that a name gets, are the same.
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-    freeOf d =
+    -- per clone: the variables used in its body, the variables bound in it or by its parameters, the clones it refers to (not itself)
+    facts = Map.mapWithKey (\c d ->
       let (used, bound) = maybe (Map.empty, Set.empty) locals (mdBody d)
           own = Set.union bound (Set.fromList (map fst (mdParams d)))
-      in Map.filterWithKey (\k _ -> not (Set.member k own)) used
-    fixpoint m =
-      let step = Map.mapWithKey (\c cur -> grow c cur) m
-          grow c cur =
-            case Map.lookup c byId of
-              Nothing -> cur
-              Just d ->
-                let own = Set.union (maybe Set.empty (snd . locals) (mdBody d)) (Set.fromList (map fst (mdParams d)))
-                    viaCallees = Map.unions [ Map.filterWithKey (\k _ -> not (Set.member k own)) (Map.findWithDefault Map.empty r m)
-                                            | r <- maybe [] exprRefs (mdBody d), r /= c ]
-                in Map.union cur viaCallees
-      in if step == m then Map.map Map.toList m else fixpoint step
+      in (used, own, [ r | r <- maybe [] exprRefs (mdBody d), r /= c ])) byId
+    freeOf c = case Map.lookup c facts of
+      Just (used, own, _) -> Map.filterWithKey (\k _ -> not (Set.member k own)) used
+      Nothing -> Map.empty
+    start = Map.fromList [ (mdClone d, if mdLifted d == Nothing then Map.empty else freeOf (mdClone d)) | d <- clones ]
+    -- who refers to a clone
+    users = Map.fromListWith (++) [ (r, [c]) | (c, (_, _, rs)) <- Map.toList facts, r <- rs ]
+    rounds m dirty
+      | Set.null dirty = Map.map Map.toList m
+      | otherwise =
+          let grown = Map.mapWithKey (\c cur -> if Set.member c dirty then grow m c cur else cur) m
+              changed = Set.fromList [ c | c <- Set.toList dirty, Map.lookup c grown /= Map.lookup c m ]
+          in rounds grown (Set.fromList (concatMap (\c -> Map.findWithDefault [] c users) (Set.toList changed)))
+    grow m c cur =
+      case Map.lookup c facts of
+        Nothing -> cur
+        Just (_, own, rs) ->
+          let viaCallees = Map.unions [ Map.filterWithKey (\k _ -> not (Set.member k own)) (Map.findWithDefault Map.empty r m) | r <- rs ]
+          in Map.union cur viaCallees
     locals :: MExpr -> (Map.Map String Class, Set.Set String)
     locals e =
       let here = case mNode e of
