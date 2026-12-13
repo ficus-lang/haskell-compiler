@@ -401,7 +401,7 @@ c	library	recursion		Ficus.Mono.Borrow	421	projOwned	T5.Set.unions	below	local g
 c	element	recursion		Ficus.Mono.Borrow	421	projOwned	::	below	local go	below
 c	record	may crash inside		Ficus.Mono.CGen.Base	111	emit	gOut	l	Compiler.Ficus.Mono.Layout.fieldRead	(T5.String.replicate (2 * g.gIndent) ' ' ++ l) :: g.gOut
 c	element	may crash inside		Ficus.Mono.CGen.Base	111	emit	::	l	Compiler.Ficus.Mono.Layout.fieldRead	T5.String.replicate (2 * g.gIndent) ' ' ++ l
-c	tuple	may crash inside		Ficus.Mono.CGen.Base	281	ctorsOf			Compiler.Ficus.Mono.RowShape.substShape	List.map (substShape args) fs
+c	tuple	may crash inside		Ficus.Mono.CGen.Base	282	ctorsOf			Compiler.Ficus.Mono.RowShape.substShape	List.map (substShape args) fs
 c	library	may crash		Ficus.Mono.CGen.CText	268	condText	String.fromList		T5.List.init	T5.List.init (String.toList rest)
 c	element	recursion		Ficus.Mono.CGen.ClosureChain	45	chunks	::		Compiler.Ficus.Mono.CGen.ClosureChain.chunks	chunks b
 c	library	may crash		Ficus.Mono.CGen.ClosureChain	66	emitChain	List.length		T5.List.index	T5.List.index (chunks ps) k
@@ -1053,62 +1053,62 @@ c	library	may crash inside		Ficus.Mono.Spec.Base	221	polyValue	T5.Map.member	ctx
 c	library	recursion	part	Ficus.Mono.Spec.Base	256	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape text
 c	library	recursion	part	Ficus.Mono.Spec.Base	256	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape rest
 c	library	recursion	part	Ficus.Mono.Spec.Base	256	unescape	String.cons		Compiler.Ficus.Mono.Spec.Base.unescape	unescape rest2
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	exprClass se region e
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	sizedLiteral se s True (T5.Integer.fromInt n) region
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specExpr se v
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se b
-c	library	recursion		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specExpr	T5.State.ok Tuple.pair |> T5.State.andMap (specExpr se c)
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se c
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	rowFieldsT enums se.seEnv t
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	T5.State.ok Tuple.pair |> T5.State.andMap (specPat se p)
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specPat se p
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specPat se pat
-c	record	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert lamId { mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult 
-c	library	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	{ mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult = fcls , mdBody = Ju
-c	record	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
-c	field	may crash inside		Ficus.Mono.Spec.Expr	130	specExpr	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
-c	record	recursion		Ficus.Mono.Spec.Expr	303	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PTuple (List.map2 fitPat fs ps)
-c	field	recursion		Ficus.Mono.Spec.Expr	303	fitPat	PTuple		Compiler.Ficus.Mono.Spec.Expr.fitPat	List.map2 fitPat fs ps
-c	record	recursion	part	Ficus.Mono.Spec.Expr	303	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PAlias (fitPat c q) n
-c	field	recursion	part	Ficus.Mono.Spec.Expr	303	fitPat	PAlias		Compiler.Ficus.Mono.Spec.Expr.fitPat	fitPat c q
-c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PTuple [ x, y ] }) |> T5.State.andMap (specPat se a)
-c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a) |> T5.State.andMap (specPat se b)
-c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a)
-c	library	recursion	part	Ficus.Mono.Spec.Expr	316	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PCons x y }) |> T5.State.andMap (specPat se h)
-c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), d )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	384	specLet		ctx'	Compiler.Type.Dump.bindDefs	defIdOf ctx_1 (defKeyOf d)
-c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Src	ctx'	Compiler.Type.Dump.bindDefs	{ srcCtx = ctx_1 , srcDef = d , srcOuter = se.seEnv , srcLocals = se.seLocals , srcOwner = Just me , srcMembers = se.seMembers , srcGroup = funs }
-c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
-c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcOuter	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
-c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcLocals	ctx'	Compiler.Type.Dump.bindDefs	se.seLocals
-c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcOwner	ctx'	Compiler.Type.Dump.bindDefs	Just me
-c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	srcMembers	ctx'	Compiler.Type.Dump.bindDefs	se.seMembers
-c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	me
-c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	se.seLocals
-c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	seCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
-c	record	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	seLocals	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.union (T5.Map.fromList (List.filterMap (\d -> if not (isFun d) then Just ( defIdOf ctx_1 (defKeyOf d), srcFor d ) else Nothing ) defs ) ) local
-c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	locals_1
-c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), srcFor d )
-c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.State.ok	ctx'	Compiler.Type.Dump.bindDefs	( uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d)), v )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	384	specLet		ctx'	Compiler.Type.Dump.bindDefs	uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d))
-c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), meK )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	384	specLet		ctx'	Compiler.Type.Dump.bindDefs	meK
-c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx_1.typed_.defs_
-c	library	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
-c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	did
-c	field	may crash inside		Ficus.Mono.Spec.Expr	384	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	Just me
-c	library	may crash inside		Ficus.Mono.Spec.Expr	431	specCall	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
-c	library	may crash inside		Ficus.Mono.Spec.Expr	467	specCall_1	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
-c	library	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	nodeType se (Recorder.exprKey region call)
-c	record	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	sWorkerFields	ctx'	Compiler.Type.Dump.bindDefs	Just ( ( se, u, sb ), view )
-c	field	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	( ( se, u, sb ), view )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker		ctx'	Compiler.Type.Dump.bindDefs	( se, u, sb )
-c	tuple	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker		ctx'	Compiler.Type.Dump.bindDefs	se
-c	record	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
-c	field	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
-c	record	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert i def s.sDone
-c	library	may crash inside		Ficus.Mono.Spec.Expr	581	specWorker	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	def
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	exprClass se region e
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.chain	ctx'	Compiler.Type.Dump.bindDefs	sizedLiteral se s True (T5.Integer.fromInt n) region
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specExpr se v
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se b
+c	library	recursion		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specExpr	T5.State.ok Tuple.pair |> T5.State.andMap (specExpr se c)
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specExpr se c
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	rowFieldsT enums se.seEnv t
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	T5.State.ok Tuple.pair |> T5.State.andMap (specPat se p)
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.andMap	ctx'	Compiler.Type.Dump.bindDefs	specPat se p
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.State.map	ctx'	Compiler.Type.Dump.bindDefs	specPat se pat
+c	record	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert lamId { mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult 
+c	library	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	{ mdClone = lamId , mdName = "." ++ N.toChars fld , mdKey = Key [] , mdKind = Function , mdParams = [ ( "_r", rcls ) ] , mdResult = fcls , mdBody = Ju
+c	record	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
+c	field	may crash inside		Ficus.Mono.Spec.Expr	129	specExpr	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
+c	record	recursion		Ficus.Mono.Spec.Expr	302	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PTuple (List.map2 fitPat fs ps)
+c	field	recursion		Ficus.Mono.Spec.Expr	302	fitPat	PTuple		Compiler.Ficus.Mono.Spec.Expr.fitPat	List.map2 fitPat fs ps
+c	record	recursion	part	Ficus.Mono.Spec.Expr	302	fitPat	mpNode		Compiler.Ficus.Mono.Spec.Expr.fitPat	PAlias (fitPat c q) n
+c	field	recursion	part	Ficus.Mono.Spec.Expr	302	fitPat	PAlias		Compiler.Ficus.Mono.Spec.Expr.fitPat	fitPat c q
+c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PTuple [ x, y ] }) |> T5.State.andMap (specPat se a)
+c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a) |> T5.State.andMap (specPat se b)
+c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y z -> { mpRep = cls, mpNode = PTuple [ x, y, z ] }) |> T5.State.andMap (specPat se a)
+c	library	recursion	part	Ficus.Mono.Spec.Expr	315	specPat	T5.State.andMap		Compiler.Ficus.Mono.Spec.Expr.specPat	T5.State.ok (\x y -> { mpRep = cls, mpNode = PCons x y }) |> T5.State.andMap (specPat se h)
+c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), d )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	383	specLet		ctx'	Compiler.Type.Dump.bindDefs	defIdOf ctx_1 (defKeyOf d)
+c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Src	ctx'	Compiler.Type.Dump.bindDefs	{ srcCtx = ctx_1 , srcDef = d , srcOuter = se.seEnv , srcLocals = se.seLocals , srcOwner = Just me , srcMembers = se.seMembers , srcGroup = funs }
+c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
+c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcOuter	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
+c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcLocals	ctx'	Compiler.Type.Dump.bindDefs	se.seLocals
+c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcOwner	ctx'	Compiler.Type.Dump.bindDefs	Just me
+c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	srcMembers	ctx'	Compiler.Type.Dump.bindDefs	se.seMembers
+c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	me
+c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	se.seLocals
+c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	seCtx	ctx'	Compiler.Type.Dump.bindDefs	ctx_1
+c	record	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	seLocals	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.union (T5.Map.fromList (List.filterMap (\d -> if not (isFun d) then Just ( defIdOf ctx_1 (defKeyOf d), srcFor d ) else Nothing ) defs ) ) local
+c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.union	ctx'	Compiler.Type.Dump.bindDefs	locals_1
+c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), srcFor d )
+c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.State.ok	ctx'	Compiler.Type.Dump.bindDefs	( uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d)), v )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	383	specLet		ctx'	Compiler.Type.Dump.bindDefs	uniqLocal (defNameChars d) (defIdOf ctx_1 (defKeyOf d))
+c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	Just	ctx'	Compiler.Type.Dump.bindDefs	( defIdOf ctx_1 (defKeyOf d), meK )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	383	specLet		ctx'	Compiler.Type.Dump.bindDefs	meK
+c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.lookup	ctx'	Compiler.Type.Dump.bindDefs	ctx_1.typed_.defs_
+c	library	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	T5.Map.member	ctx'	Compiler.Type.Dump.bindDefs	se.seEnv
+c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	did
+c	field	may crash inside		Ficus.Mono.Spec.Expr	383	specLet	CKey	ctx'	Compiler.Type.Dump.bindDefs	Just me
+c	library	may crash inside		Ficus.Mono.Spec.Expr	430	specCall	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
+c	library	may crash inside		Ficus.Mono.Spec.Expr	466	specCall_1	T5.State.traverse	ctx'	Compiler.Type.Dump.bindDefs	specExpr se
+c	library	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	nodeType se (Recorder.exprKey region call)
+c	record	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	sWorkerFields	ctx'	Compiler.Type.Dump.bindDefs	Just ( ( se, u, sb ), view )
+c	field	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	( ( se, u, sb ), view )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker		ctx'	Compiler.Type.Dump.bindDefs	( se, u, sb )
+c	tuple	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker		ctx'	Compiler.Type.Dump.bindDefs	se
+c	record	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	mdLifted	ctx'	Compiler.Type.Dump.bindDefs	Just se.seClone
+c	field	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	Just	ctx'	Compiler.Type.Dump.bindDefs	se.seClone
+c	record	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	sDone	ctx'	Compiler.Type.Dump.bindDefs	T5.Map.insert i def s.sDone
+c	library	may crash inside		Ficus.Mono.Spec.Expr	580	specWorker	T5.Map.insert	ctx'	Compiler.Type.Dump.bindDefs	def
 c	field	recursion		Ficus.Mono.Spec.Inference	131	determinedByMembers	TCon		local substKnown	List.map (substKnown known) args
 c	field	recursion	part	Ficus.Mono.Spec.Inference	131	determinedByMembers	TFun		local substKnown	substKnown known a
 c	field	recursion	part	Ficus.Mono.Spec.Inference	131	determinedByMembers	TFun		local substKnown	substKnown known b
@@ -1132,13 +1132,13 @@ c	field	may crash inside		Ficus.Mono.Spec.Keys	173	keyFor	ByApp	ctx'	Compiler.Ty
 c	library	may crash inside		Ficus.Mono.Spec.Keys	173	keyFor	T5.State.ok	ctx'	Compiler.Type.Dump.bindDefs	ByClass (boxed (classOfT enums env t))
 c	field	may crash inside		Ficus.Mono.Spec.Keys	173	keyFor	ByClass	ctx'	Compiler.Type.Dump.bindDefs	boxed (classOfT enums env t)
 c	library	may crash inside		Ficus.Mono.Spec.Keys	173	keyFor	Basics.not	ctx'	Compiler.Type.Dump.bindDefs	marked
-c	tuple	may crash inside		Ficus.Mono.Spec.Members	216	wellKnownRef		ctx'	Compiler.Type.Dump.bindDefs	T5.Maybe.chain inst (peelFun 1)
-c	library	may crash inside		Ficus.Mono.Spec.Members	216	wellKnownRef	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
-c	library	may crash inside		Ficus.Mono.Spec.Members	390	derivedRef	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
-c	tuple	may crash inside		Ficus.Mono.Spec.Members	415	wellKnownDerived		ctx'	Compiler.Type.Dump.bindDefs	T5.Maybe.chain inst (peelFun 1)
-c	library	may crash inside		Ficus.Mono.Spec.Members	415	wellKnownDerived	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
-c	tuple	may crash inside		Ficus.Mono.Spec.Members	433	vectorSortMember		ctx'	Compiler.Type.Dump.bindDefs	T5.Maybe.chain inst (peelFun 1)
-c	library	may crash inside		Ficus.Mono.Spec.Members	433	vectorSortMember	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
+c	tuple	may crash inside		Ficus.Mono.Spec.Members	218	wellKnownRef		ctx'	Compiler.Type.Dump.bindDefs	T5.Maybe.chain inst (peelFun 1)
+c	library	may crash inside		Ficus.Mono.Spec.Members	218	wellKnownRef	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
+c	library	may crash inside		Ficus.Mono.Spec.Members	392	derivedRef	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
+c	tuple	may crash inside		Ficus.Mono.Spec.Members	417	wellKnownDerived		ctx'	Compiler.Type.Dump.bindDefs	T5.Maybe.chain inst (peelFun 1)
+c	library	may crash inside		Ficus.Mono.Spec.Members	417	wellKnownDerived	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
+c	tuple	may crash inside		Ficus.Mono.Spec.Members	435	vectorSortMember		ctx'	Compiler.Type.Dump.bindDefs	T5.Maybe.chain inst (peelFun 1)
+c	library	may crash inside		Ficus.Mono.Spec.Members	435	vectorSortMember	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	inst
 c	library	may crash inside		Ficus.Mono.Spec.Resolve	83	resolve	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	T5.Maybe.chain (T5.Maybe.chain (nodeType se (Recorder.exprKey region e)) (peelFun 1)) <| \( ps, _ ) -> case ps of p :: _ -> Just p [] -> Nothing
 c	library	may crash inside		Ficus.Mono.Spec.Resolve	83	resolve	T5.Maybe.chain	ctx'	Compiler.Type.Dump.bindDefs	nodeType se (Recorder.exprKey region e)
 c	library	may crash inside		Ficus.Mono.Spec.Resolve	83	resolve	Maybe.map	ctx'	Compiler.Type.Dump.bindDefs	mtypeOf se.seEnv
@@ -1301,33 +1301,33 @@ c	element	recursion		Ficus.Mono.WrapperMain	127	bind		x'	Compiler.Ficus.Mono.Wra
 c	tuple	recursion		Ficus.Mono.WrapperMain	127	bind		x'	Compiler.Ficus.Mono.WrapperMain.bind	x_1
 c	library	recursion	part	Ficus.Mono.WrapperMain	150	inheritedEnv	T5.Map.withoutKeys		Compiler.Ficus.Mono.WrapperMain.inheritedEnv	inheritedEnv done envs ad
 make	library	recursion	part	Ficus.ScriptEscape	22	escapeScript	Kernel.Builder.append		local go	go rest
-c	element	recursion	part	Generate.C	259	ppDef	::		Compiler.Generate.C.ppExpr	List.map (\v -> " " ++ v) (ppExpr e)
-c	library	recursion	part	Generate.C	259	ppDef	List.map		Compiler.Generate.C.ppExpr	ppExpr e
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr b)
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	ppExpr f
-c	element	recursion		Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	List.map ppExpr xs
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr e)
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	sub (List.concatMap (\( c, b ) -> ("cond" :: sub (ppExpr c)) ++ "then" :: sub (ppExpr b)) bs ++ "else" :: sub (ppExpr f) )
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr c)
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr f)
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppDef	sub (ppDef d ++ "in" :: sub (ppExpr b))
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppDecider	sub (ppDecider d ++ List.concatMap (\( i, e ) -> ("jump " ++ String.fromInt i ++ ":") :: sub (ppExpr e)) js )
-c	element	recursion	part	Generate.C	269	ppExpr			Compiler.Generate.C.ppExpr	ppExpr e
-c	element	recursion	part	Generate.C	269	ppExpr	::		Compiler.Generate.C.ppExpr	ppExpr e
-c	element	recursion		Generate.C	269	ppExpr	::		Compiler.Generate.C.ppField	List.map ppField (T5.Map.toList fs)
-c	element	recursion	part	Generate.C	269	ppExpr			Compiler.Generate.C.ppExpr	ppExpr a
-c	element	recursion	part	Generate.C	269	ppExpr			Compiler.Generate.C.ppExpr	ppExpr b
-c	element	recursion	part	Generate.C	269	ppExpr			Compiler.Generate.C.ppExpr	ppExpr c
-c	element	recursion	part	Generate.C	311	block	::	children	Compiler.Generate.C.ppExpr	sub (List.concat children)
-c	library	recursion	part	Generate.C	311	block	List.concat	children	Compiler.Generate.C.ppExpr	children
-c	element	recursion		Generate.C	316	ppField	::		Compiler.Generate.C.ppExpr	sub (ppExpr e)
-c	element	recursion	part	Generate.C	330	ppDecider	::		Compiler.Generate.C.ppExpr	sub (ppExpr e)
-c	element	recursion	part	Generate.C	330	ppDecider	::		Compiler.Generate.C.ppDecider	sub (("success" :: sub (ppDecider r.success_)) ++ "failure" :: sub (ppDecider r.failure_) )
-c	element	recursion	part	Generate.C	330	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider r.success_)
-c	element	recursion	part	Generate.C	330	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider r.failure_)
-c	element	recursion	part	Generate.C	330	ppDecider	::		Compiler.Generate.C.ppDecider	sub (List.concatMap (\( t, d ) -> ("on " ++ ppTest t) :: sub (ppDecider d)) r.tests_ ++ "fallback" :: sub (ppDecider r.fallback_) )
-c	element	recursion	part	Generate.C	330	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider d)
-c	element	recursion	part	Generate.C	330	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider r.fallback_)
+c	element	recursion	part	Generate.C	260	ppDef	::		Compiler.Generate.C.ppExpr	List.map (\v -> " " ++ v) (ppExpr e)
+c	library	recursion	part	Generate.C	260	ppDef	List.map		Compiler.Generate.C.ppExpr	ppExpr e
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr b)
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	ppExpr f
+c	element	recursion		Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	List.map ppExpr xs
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr e)
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	sub (List.concatMap (\( c, b ) -> ("cond" :: sub (ppExpr c)) ++ "then" :: sub (ppExpr b)) bs ++ "else" :: sub (ppExpr f) )
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr c)
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	sub (ppExpr f)
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppDef	sub (ppDef d ++ "in" :: sub (ppExpr b))
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppDecider	sub (ppDecider d ++ List.concatMap (\( i, e ) -> ("jump " ++ String.fromInt i ++ ":") :: sub (ppExpr e)) js )
+c	element	recursion	part	Generate.C	270	ppExpr			Compiler.Generate.C.ppExpr	ppExpr e
+c	element	recursion	part	Generate.C	270	ppExpr	::		Compiler.Generate.C.ppExpr	ppExpr e
+c	element	recursion		Generate.C	270	ppExpr	::		Compiler.Generate.C.ppField	List.map ppField (T5.Map.toList fs)
+c	element	recursion	part	Generate.C	270	ppExpr			Compiler.Generate.C.ppExpr	ppExpr a
+c	element	recursion	part	Generate.C	270	ppExpr			Compiler.Generate.C.ppExpr	ppExpr b
+c	element	recursion	part	Generate.C	270	ppExpr			Compiler.Generate.C.ppExpr	ppExpr c
+c	element	recursion	part	Generate.C	312	block	::	children	Compiler.Generate.C.ppExpr	sub (List.concat children)
+c	library	recursion	part	Generate.C	312	block	List.concat	children	Compiler.Generate.C.ppExpr	children
+c	element	recursion		Generate.C	317	ppField	::		Compiler.Generate.C.ppExpr	sub (ppExpr e)
+c	element	recursion	part	Generate.C	331	ppDecider	::		Compiler.Generate.C.ppExpr	sub (ppExpr e)
+c	element	recursion	part	Generate.C	331	ppDecider	::		Compiler.Generate.C.ppDecider	sub (("success" :: sub (ppDecider r.success_)) ++ "failure" :: sub (ppDecider r.failure_) )
+c	element	recursion	part	Generate.C	331	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider r.success_)
+c	element	recursion	part	Generate.C	331	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider r.failure_)
+c	element	recursion	part	Generate.C	331	ppDecider	::		Compiler.Generate.C.ppDecider	sub (List.concatMap (\( t, d ) -> ("on " ++ ppTest t) :: sub (ppDecider d)) r.tests_ ++ "fallback" :: sub (ppDecider r.fallback_) )
+c	element	recursion	part	Generate.C	331	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider d)
+c	element	recursion	part	Generate.C	331	ppDecider	::		Compiler.Generate.C.ppDecider	sub (ppDecider r.fallback_)
 make	library	recursion	part	Generate.JavaScript	223	jsKernelOf	Compiler.AST.Prim.Module.toChars	r	local addDeps	r.module_
 make	library	recursion		Generate.JavaScript	231	addJsKernel	List.foldl		local withKernel	withKernel state0
 make	record	recursion	part	Generate.JavaScript	347	addBuilder	revKernels_	r	local addDeps	r.revKernels_
@@ -1414,112 +1414,112 @@ make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Bui
 make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append (Kernel.Builder.stringUtf8 "[") (Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf8 "]"))
 make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	Kernel.Builder.append bracketedBuilder (Kernel.Builder.stringUtf8 "]")
 make	library	recursion		Generate.JavaScript.Builder	506	makeBracketed	Kernel.Builder.append	bracketedBuilder	Compiler.Generate.JavaScript.Builder.fromExpr	bracketedBuilder
-make	field	recursion		Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_list N.fromArray)) [ JS.Array <| List.map (generateJsExpr mode) entries ]
-make	field	recursion		Generate.JavaScript.Expression	60	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ JS.Array <| List.map (generateJsExpr mode) entries ]
-make	element	recursion		Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Array <| List.map (generateJsExpr mode) entries
-make	field	recursion		Generate.JavaScript.Expression	60	generate	Array		Compiler.Generate.JavaScript.Expression.generateJsExpr	List.map (generateJsExpr mode) entries
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateCall	generateCall mode f xs
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generateTailCall	generateTailCall mode n xs
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generateDef	generateDef mode def :: codeToStmtList (generate mode body)
-make	element	recursion	part	Generate.JavaScript.Expression	60	generate	::		Compiler.Generate.JavaScript.Expression.generateDef	generateDef mode def
-make	element	recursion	part	Generate.JavaScript.Expression	60	generate	::		Compiler.Generate.JavaScript.Expression.generate	codeToStmtList (generate mode body)
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generate	pathDef :: codeToStmtList (generate mode body)
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generateCase	generateCase mode label root decider jumps
-make	field	may crash inside		Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateField	JS.Function Nothing [ JsName.dollar ] [ JS.Return <| JS.Access (JS.Ref JsName.dollar) (generateField mode field) ]
-make	field	may crash inside		Generate.JavaScript.Expression	60	generate	Function		Compiler.Generate.JavaScript.Expression.generateField	[ JS.Return <| JS.Access (JS.Ref JsName.dollar) (generateField mode field) ]
-make	element	may crash inside		Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateField	JS.Return <| JS.Access (JS.Ref JsName.dollar) (generateField mode field)
-make	field	may crash inside		Generate.JavaScript.Expression	60	generate	Return		Compiler.Generate.JavaScript.Expression.generateField	JS.Access (JS.Ref JsName.dollar) (generateField mode field)
-make	field	may crash inside		Generate.JavaScript.Expression	60	generate	Access		Compiler.Generate.JavaScript.Expression.generateField	generateField mode field
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Access (generateJsExpr mode record) (generateField mode field)
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	Access		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode record
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils N.update)) [ generateJsExpr mode record, generateRecord mode fields ]
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ generateJsExpr mode record, generateRecord mode fields ]
-make	element	recursion	part	Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode record
-make	element	recursion	part	Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateRecord	generateRecord mode fields
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateRecord	generateRecord mode fields
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils (N.ascii "Tuple2"))) [ generateJsExpr mode a, generateJsExpr mode b ]
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ generateJsExpr mode a, generateJsExpr mode b ]
-make	element	recursion	part	Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode a
-make	element	recursion	part	Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode b
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils (N.ascii "Tuple3"))) [ generateJsExpr mode a , generateJsExpr mode b , generateJsExpr mode c ]
-make	field	recursion	part	Generate.JavaScript.Expression	60	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ generateJsExpr mode a , generateJsExpr mode b , generateJsExpr mode c ]
-make	element	recursion	part	Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode c
-make	tuple	may crash inside		Generate.JavaScript.Expression	60	generate			Compiler.Generate.JavaScript.Expression.generateField	JS.String (generateField mode field).toBuilder
-make	field	may crash inside		Generate.JavaScript.Expression	60	generate	String		Compiler.Generate.JavaScript.Expression.generateField	(generateField mode field).toBuilder
-make	tuple	may crash inside		Generate.JavaScript.Expression	272	generateRecord			Compiler.Generate.JavaScript.Expression.generateField	generateField mode field
-make	tuple	recursion		Generate.JavaScript.Expression	272	generateRecord			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode value
-make	field	recursion		Generate.JavaScript.Expression	329	generateFunction	JsExpr	body	Compiler.Generate.JavaScript.Expression.generate	JS.Call helper [ JS.Function Nothing args <| codeToStmtList body ]
-make	field	recursion		Generate.JavaScript.Expression	329	generateFunction	Call	body	Compiler.Generate.JavaScript.Expression.generate	[ JS.Function Nothing args <| codeToStmtList body ]
-make	element	recursion		Generate.JavaScript.Expression	329	generateFunction		body	Compiler.Generate.JavaScript.Expression.generate	JS.Function Nothing args <| codeToStmtList body
-make	field	recursion		Generate.JavaScript.Expression	329	generateFunction	Function	body	Compiler.Generate.JavaScript.Expression.generate	codeToStmtList body
-make	library	recursion		Generate.JavaScript.Expression	329	generateFunction	List.foldr	body	Compiler.Generate.JavaScript.Expression.generate	body
-make	field	recursion		Generate.JavaScript.Expression	389	generateNormalCall	Call	func	Compiler.Generate.JavaScript.Expression.generateJsExpr	func :: args
-make	element	recursion		Generate.JavaScript.Expression	389	generateNormalCall	::	func	Compiler.Generate.JavaScript.Expression.generateJsExpr	func
-make	library	recursion		Generate.JavaScript.Expression	389	generateNormalCall	List.foldl	func	Compiler.Generate.JavaScript.Expression.generateJsExpr	func
-make	field	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall	Prefix	subject	Compiler.Generate.JavaScript.Expression.generateJsExpr	subject
-make	field	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall	Infix	subject	Compiler.Generate.JavaScript.Expression.generateJsExpr	subject
-make	element	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall		subject	Compiler.Generate.JavaScript.Expression.generateJsExpr	subject
-make	field	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall	Infix	left	Compiler.Generate.JavaScript.Expression.generateJsExpr	left
-make	field	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall	Infix	left	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Infix JS.OpDiv left right
-make	element	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall		left	Compiler.Generate.JavaScript.Expression.generateJsExpr	left
-make	element	recursion	part	Generate.JavaScript.Expression	462	generateBasicsCall		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	536	equal	Call	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	[ left, right ]
-make	element	recursion	part	Generate.JavaScript.Expression	536	equal		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	544	notEqual	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils eq)) [ left, right ]
-make	field	recursion	part	Generate.JavaScript.Expression	544	notEqual	Call	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	[ left, right ]
-make	element	recursion	part	Generate.JavaScript.Expression	544	notEqual		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	553	comp	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	553	comp	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils cmp)) [ left, right ]
-make	field	recursion	part	Generate.JavaScript.Expression	553	comp	Call	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	[ left, right ]
-make	element	recursion	part	Generate.JavaScript.Expression	553	comp		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	element	recursion		Generate.JavaScript.Expression	583	genAppend	::		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode left
-make	element	recursion		Generate.JavaScript.Expression	583	genAppend	::		Compiler.Generate.JavaScript.Expression.toSeqs	toSeqs mode right
-make	element	recursion		Generate.JavaScript.Expression	596	toSeqs			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode expr
-make	element	recursion	part	Generate.JavaScript.Expression	596	toSeqs	::		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode left
-make	element	recursion	part	Generate.JavaScript.Expression	596	toSeqs	::		Compiler.Generate.JavaScript.Expression.toSeqs	toSeqs mode right
-make	field	recursion	part	Generate.JavaScript.Expression	618	strictEq	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	618	strictEq	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	630	strictNEq	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Prefix JS.PrefixNot right
-make	field	recursion	part	Generate.JavaScript.Expression	630	strictNEq	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	field	recursion	part	Generate.JavaScript.Expression	630	strictNEq	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
-make	tuple	recursion	part	Generate.JavaScript.Expression	648	generateTailCall			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode arg
-make	tuple	recursion		Generate.JavaScript.Expression	648	generateTailCall			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode arg
-make	field	recursion	part	Generate.JavaScript.Expression	670	generateDef	Var		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode body
-make	field	recursion	part	Generate.JavaScript.Expression	670	generateDef	Var		Compiler.Generate.JavaScript.Expression.generateTailDef	codeToExpr (generateTailDef mode name argNames body)
-make	field	recursion		Generate.JavaScript.Expression	680	generateTailDef	JsBlock		Compiler.Generate.JavaScript.Expression.generate	JsTailClosure.scopedLoop onLocals argNames (codeToStmtList (generate loopMode body))
-make	field	recursion		Generate.JavaScript.Expression	680	generateTailDef	Labelled		Compiler.Generate.JavaScript.Expression.generate	JS.While (JS.Bool True) <| codeToStmt <| generate loopMode body
-make	field	recursion		Generate.JavaScript.Expression	680	generateTailDef	While		Compiler.Generate.JavaScript.Expression.generate	codeToStmt <| generate loopMode body
-make	field	recursion		Generate.JavaScript.Expression	680	generateTailDef	JsBlock	loop	Compiler.Generate.JavaScript.Expression.generate	List.concatMap toLocal argNames ++ [ loop ]
-make	element	recursion		Generate.JavaScript.Expression	680	generateTailDef		loop	Compiler.Generate.JavaScript.Expression.generate	loop
-make	field	recursion		Generate.JavaScript.Expression	680	generateTailDef	JsBlock	loop	Compiler.Generate.JavaScript.Expression.generate	[ loop ]
-make	field	recursion	part	Generate.JavaScript.Expression	721	generatePath	Access		Compiler.Generate.JavaScript.Expression.generatePath	generatePath mode p
-make	field	may crash inside		Generate.JavaScript.Expression	721	generatePath	Access		Compiler.Generate.JavaScript.Expression.generateField	generateField mode f
-make	tuple	recursion		Generate.JavaScript.Expression	737	generateIf			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode condition
-make	tuple	recursion		Generate.JavaScript.Expression	737	generateIf			Compiler.Generate.JavaScript.Expression.generate	generate mode expr
-make	library	recursion		Generate.JavaScript.Expression	802	generateCase	List.foldr		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root decider
-make	element	recursion		Generate.JavaScript.Expression	807	goto	::		Compiler.Generate.JavaScript.Expression.generate	codeToStmtList (generate mode branch)
-make	element	recursion	part	Generate.JavaScript.Expression	818	generateDecider			Compiler.Generate.JavaScript.Expression.generateDecider	JS.IfStmt (T5.List.foldl1 (JS.Infix JS.OpAnd) (List.map (generateIfTest mode root) r.testChain_) ) (JS.Block <| generateDecider mode label root r.succ
-make	field	may crash		Generate.JavaScript.Expression	818	generateDecider	IfStmt		T5.List.foldl1	T5.List.foldl1 (JS.Infix JS.OpAnd) (List.map (generateIfTest mode root) r.testChain_)
-make	field	recursion	part	Generate.JavaScript.Expression	818	generateDecider	IfStmt		Compiler.Generate.JavaScript.Expression.generateDecider	JS.Block <| generateDecider mode label root r.success_
-make	field	recursion	part	Generate.JavaScript.Expression	818	generateDecider	IfStmt		Compiler.Generate.JavaScript.Expression.generateDecider	JS.Block <| generateDecider mode label root r.failure_
-make	library	may crash inside		Generate.JavaScript.Expression	818	generateDecider	T5.List.foldl1		Compiler.Generate.JavaScript.Expression.generateIfTest	List.map (generateIfTest mode root) r.testChain_
-make	field	recursion	part	Generate.JavaScript.Expression	818	generateDecider	Block		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root r.success_
-make	field	recursion	part	Generate.JavaScript.Expression	818	generateDecider	Block		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root r.failure_
-make	element	recursion	part	Generate.JavaScript.Expression	818	generateDecider			Compiler.Generate.JavaScript.Expression.generateDecider	JS.Switch (generateCaseTest mode root r.path_ (Tuple.first (T5.List.head r.tests_)) ) (List.foldr (\edge cases -> generateCaseBranch mode label root e
-make	field	may crash		Generate.JavaScript.Expression	818	generateDecider	Switch		T5.List.head	generateCaseTest mode root r.path_ (Tuple.first (T5.List.head r.tests_))
-make	field	recursion	part	Generate.JavaScript.Expression	818	generateDecider	Switch		Compiler.Generate.JavaScript.Expression.generateDecider	List.foldr (\edge cases -> generateCaseBranch mode label root edge :: cases) [ JS.Default (generateDecider mode label root r.fallback_) ] r.tests_
-make	library	may crash		Generate.JavaScript.Expression	818	generateDecider	Tuple.first		T5.List.head	T5.List.head r.tests_
-make	library	recursion	part	Generate.JavaScript.Expression	818	generateDecider	List.foldr		Compiler.Generate.JavaScript.Expression.generateDecider	[ JS.Default (generateDecider mode label root r.fallback_) ]
-make	element	recursion	part	Generate.JavaScript.Expression	818	generateDecider	::		Compiler.Generate.JavaScript.Expression.generateCaseBranch	generateCaseBranch mode label root edge
-make	element	recursion	part	Generate.JavaScript.Expression	818	generateDecider			Compiler.Generate.JavaScript.Expression.generateDecider	JS.Default (generateDecider mode label root r.fallback_)
-make	field	recursion	part	Generate.JavaScript.Expression	818	generateDecider	Default		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root r.fallback_
-make	field	may crash inside		Generate.JavaScript.Expression	892	generateCaseBranch	Case		Compiler.Generate.JavaScript.Expression.generateCaseValue	generateCaseValue mode test
-make	field	recursion		Generate.JavaScript.Expression	892	generateCaseBranch	Case		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root subTree
-make	field	recursion	part	Generate.JavaScript.Expression	948	pathToJsExpr	Access		Compiler.Generate.JavaScript.Expression.pathToJsExpr	pathToJsExpr mode root p
-make	field	may crash inside		Generate.JavaScript.Expression	1019	toDebugMetadata	Json		Compiler.Elm.Version.compiler	Encode.object [ opEqEqGt "versions" (Encode.object [ opEqEqGt "elm" (V.encode V.compiler) ]) , opEqEqGt "types" (Type.encodeMetadata (Extract.fromMsg 
-make	element	may crash inside		Generate.JavaScript.Expression	1019	toDebugMetadata			Compiler.Elm.Version.compiler	opEqEqGt "versions" (Encode.object [ opEqEqGt "elm" (V.encode V.compiler) ])
-make	element	may crash inside		Generate.JavaScript.Expression	1019	toDebugMetadata			Compiler.Elm.Version.compiler	opEqEqGt "elm" (V.encode V.compiler)
+make	field	recursion		Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_list N.fromArray)) [ JS.Array <| List.map (generateJsExpr mode) entries ]
+make	field	recursion		Generate.JavaScript.Expression	58	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ JS.Array <| List.map (generateJsExpr mode) entries ]
+make	element	recursion		Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Array <| List.map (generateJsExpr mode) entries
+make	field	recursion		Generate.JavaScript.Expression	58	generate	Array		Compiler.Generate.JavaScript.Expression.generateJsExpr	List.map (generateJsExpr mode) entries
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateCall	generateCall mode f xs
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generateTailCall	generateTailCall mode n xs
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generateDef	generateDef mode def :: codeToStmtList (generate mode body)
+make	element	recursion	part	Generate.JavaScript.Expression	58	generate	::		Compiler.Generate.JavaScript.Expression.generateDef	generateDef mode def
+make	element	recursion	part	Generate.JavaScript.Expression	58	generate	::		Compiler.Generate.JavaScript.Expression.generate	codeToStmtList (generate mode body)
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generate	pathDef :: codeToStmtList (generate mode body)
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsBlock		Compiler.Generate.JavaScript.Expression.generateCase	generateCase mode label root decider jumps
+make	field	may crash inside		Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateField	JS.Function Nothing [ JsName.dollar ] [ JS.Return <| JS.Access (JS.Ref JsName.dollar) (generateField mode field) ]
+make	field	may crash inside		Generate.JavaScript.Expression	58	generate	Function		Compiler.Generate.JavaScript.Expression.generateField	[ JS.Return <| JS.Access (JS.Ref JsName.dollar) (generateField mode field) ]
+make	element	may crash inside		Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateField	JS.Return <| JS.Access (JS.Ref JsName.dollar) (generateField mode field)
+make	field	may crash inside		Generate.JavaScript.Expression	58	generate	Return		Compiler.Generate.JavaScript.Expression.generateField	JS.Access (JS.Ref JsName.dollar) (generateField mode field)
+make	field	may crash inside		Generate.JavaScript.Expression	58	generate	Access		Compiler.Generate.JavaScript.Expression.generateField	generateField mode field
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Access (generateJsExpr mode record) (generateField mode field)
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	Access		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode record
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils N.update)) [ generateJsExpr mode record, generateRecord mode fields ]
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ generateJsExpr mode record, generateRecord mode fields ]
+make	element	recursion	part	Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode record
+make	element	recursion	part	Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateRecord	generateRecord mode fields
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateRecord	generateRecord mode fields
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils (N.ascii "Tuple2"))) [ generateJsExpr mode a, generateJsExpr mode b ]
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ generateJsExpr mode a, generateJsExpr mode b ]
+make	element	recursion	part	Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode a
+make	element	recursion	part	Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode b
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	JsExpr		Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils (N.ascii "Tuple3"))) [ generateJsExpr mode a , generateJsExpr mode b , generateJsExpr mode c ]
+make	field	recursion	part	Generate.JavaScript.Expression	58	generate	Call		Compiler.Generate.JavaScript.Expression.generateJsExpr	[ generateJsExpr mode a , generateJsExpr mode b , generateJsExpr mode c ]
+make	element	recursion	part	Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode c
+make	tuple	may crash inside		Generate.JavaScript.Expression	58	generate			Compiler.Generate.JavaScript.Expression.generateField	JS.String (generateField mode field).toBuilder
+make	field	may crash inside		Generate.JavaScript.Expression	58	generate	String		Compiler.Generate.JavaScript.Expression.generateField	(generateField mode field).toBuilder
+make	tuple	may crash inside		Generate.JavaScript.Expression	270	generateRecord			Compiler.Generate.JavaScript.Expression.generateField	generateField mode field
+make	tuple	recursion		Generate.JavaScript.Expression	270	generateRecord			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode value
+make	field	recursion		Generate.JavaScript.Expression	327	generateFunction	JsExpr	body	Compiler.Generate.JavaScript.Expression.generate	JS.Call helper [ JS.Function Nothing args <| codeToStmtList body ]
+make	field	recursion		Generate.JavaScript.Expression	327	generateFunction	Call	body	Compiler.Generate.JavaScript.Expression.generate	[ JS.Function Nothing args <| codeToStmtList body ]
+make	element	recursion		Generate.JavaScript.Expression	327	generateFunction		body	Compiler.Generate.JavaScript.Expression.generate	JS.Function Nothing args <| codeToStmtList body
+make	field	recursion		Generate.JavaScript.Expression	327	generateFunction	Function	body	Compiler.Generate.JavaScript.Expression.generate	codeToStmtList body
+make	library	recursion		Generate.JavaScript.Expression	327	generateFunction	List.foldr	body	Compiler.Generate.JavaScript.Expression.generate	body
+make	field	recursion		Generate.JavaScript.Expression	387	generateNormalCall	Call	func	Compiler.Generate.JavaScript.Expression.generateJsExpr	func :: args
+make	element	recursion		Generate.JavaScript.Expression	387	generateNormalCall	::	func	Compiler.Generate.JavaScript.Expression.generateJsExpr	func
+make	library	recursion		Generate.JavaScript.Expression	387	generateNormalCall	List.foldl	func	Compiler.Generate.JavaScript.Expression.generateJsExpr	func
+make	field	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall	Prefix	subject	Compiler.Generate.JavaScript.Expression.generateJsExpr	subject
+make	field	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall	Infix	subject	Compiler.Generate.JavaScript.Expression.generateJsExpr	subject
+make	element	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall		subject	Compiler.Generate.JavaScript.Expression.generateJsExpr	subject
+make	field	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall	Infix	left	Compiler.Generate.JavaScript.Expression.generateJsExpr	left
+make	field	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall	Infix	left	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Infix JS.OpDiv left right
+make	element	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall		left	Compiler.Generate.JavaScript.Expression.generateJsExpr	left
+make	element	recursion	part	Generate.JavaScript.Expression	460	generateBasicsCall		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	534	equal	Call	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	[ left, right ]
+make	element	recursion	part	Generate.JavaScript.Expression	534	equal		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	542	notEqual	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils eq)) [ left, right ]
+make	field	recursion	part	Generate.JavaScript.Expression	542	notEqual	Call	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	[ left, right ]
+make	element	recursion	part	Generate.JavaScript.Expression	542	notEqual		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	551	comp	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	551	comp	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Call (JS.Ref (JsName.fromKernel Module.kernel_utils cmp)) [ left, right ]
+make	field	recursion	part	Generate.JavaScript.Expression	551	comp	Call	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	[ left, right ]
+make	element	recursion	part	Generate.JavaScript.Expression	551	comp		right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	element	recursion		Generate.JavaScript.Expression	581	genAppend	::		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode left
+make	element	recursion		Generate.JavaScript.Expression	581	genAppend	::		Compiler.Generate.JavaScript.Expression.toSeqs	toSeqs mode right
+make	element	recursion		Generate.JavaScript.Expression	594	toSeqs			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode expr
+make	element	recursion	part	Generate.JavaScript.Expression	594	toSeqs	::		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode left
+make	element	recursion	part	Generate.JavaScript.Expression	594	toSeqs	::		Compiler.Generate.JavaScript.Expression.toSeqs	toSeqs mode right
+make	field	recursion	part	Generate.JavaScript.Expression	616	strictEq	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	616	strictEq	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	628	strictNEq	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	JS.Prefix JS.PrefixNot right
+make	field	recursion	part	Generate.JavaScript.Expression	628	strictNEq	Prefix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	field	recursion	part	Generate.JavaScript.Expression	628	strictNEq	Infix	right	Compiler.Generate.JavaScript.Expression.generateJsExpr	right
+make	tuple	recursion	part	Generate.JavaScript.Expression	646	generateTailCall			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode arg
+make	tuple	recursion		Generate.JavaScript.Expression	646	generateTailCall			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode arg
+make	field	recursion	part	Generate.JavaScript.Expression	668	generateDef	Var		Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode body
+make	field	recursion	part	Generate.JavaScript.Expression	668	generateDef	Var		Compiler.Generate.JavaScript.Expression.generateTailDef	codeToExpr (generateTailDef mode name argNames body)
+make	field	recursion		Generate.JavaScript.Expression	678	generateTailDef	JsBlock		Compiler.Generate.JavaScript.Expression.generate	JsTailClosure.scopedLoop onLocals argNames (codeToStmtList (generate loopMode body))
+make	field	recursion		Generate.JavaScript.Expression	678	generateTailDef	Labelled		Compiler.Generate.JavaScript.Expression.generate	JS.While (JS.Bool True) <| codeToStmt <| generate loopMode body
+make	field	recursion		Generate.JavaScript.Expression	678	generateTailDef	While		Compiler.Generate.JavaScript.Expression.generate	codeToStmt <| generate loopMode body
+make	field	recursion		Generate.JavaScript.Expression	678	generateTailDef	JsBlock	loop	Compiler.Generate.JavaScript.Expression.generate	List.concatMap toLocal argNames ++ [ loop ]
+make	element	recursion		Generate.JavaScript.Expression	678	generateTailDef		loop	Compiler.Generate.JavaScript.Expression.generate	loop
+make	field	recursion		Generate.JavaScript.Expression	678	generateTailDef	JsBlock	loop	Compiler.Generate.JavaScript.Expression.generate	[ loop ]
+make	field	recursion	part	Generate.JavaScript.Expression	719	generatePath	Access		Compiler.Generate.JavaScript.Expression.generatePath	generatePath mode p
+make	field	may crash inside		Generate.JavaScript.Expression	719	generatePath	Access		Compiler.Generate.JavaScript.Expression.generateField	generateField mode f
+make	tuple	recursion		Generate.JavaScript.Expression	735	generateIf			Compiler.Generate.JavaScript.Expression.generateJsExpr	generateJsExpr mode condition
+make	tuple	recursion		Generate.JavaScript.Expression	735	generateIf			Compiler.Generate.JavaScript.Expression.generate	generate mode expr
+make	library	recursion		Generate.JavaScript.Expression	800	generateCase	List.foldr		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root decider
+make	element	recursion		Generate.JavaScript.Expression	805	goto	::		Compiler.Generate.JavaScript.Expression.generate	codeToStmtList (generate mode branch)
+make	element	recursion	part	Generate.JavaScript.Expression	816	generateDecider			Compiler.Generate.JavaScript.Expression.generateDecider	JS.IfStmt (T5.List.foldl1 (JS.Infix JS.OpAnd) (List.map (generateIfTest mode root) r.testChain_) ) (JS.Block <| generateDecider mode label root r.succ
+make	field	may crash		Generate.JavaScript.Expression	816	generateDecider	IfStmt		T5.List.foldl1	T5.List.foldl1 (JS.Infix JS.OpAnd) (List.map (generateIfTest mode root) r.testChain_)
+make	field	recursion	part	Generate.JavaScript.Expression	816	generateDecider	IfStmt		Compiler.Generate.JavaScript.Expression.generateDecider	JS.Block <| generateDecider mode label root r.success_
+make	field	recursion	part	Generate.JavaScript.Expression	816	generateDecider	IfStmt		Compiler.Generate.JavaScript.Expression.generateDecider	JS.Block <| generateDecider mode label root r.failure_
+make	library	may crash inside		Generate.JavaScript.Expression	816	generateDecider	T5.List.foldl1		Compiler.Generate.JavaScript.Expression.generateIfTest	List.map (generateIfTest mode root) r.testChain_
+make	field	recursion	part	Generate.JavaScript.Expression	816	generateDecider	Block		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root r.success_
+make	field	recursion	part	Generate.JavaScript.Expression	816	generateDecider	Block		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root r.failure_
+make	element	recursion	part	Generate.JavaScript.Expression	816	generateDecider			Compiler.Generate.JavaScript.Expression.generateDecider	JS.Switch (generateCaseTest mode root r.path_ (Tuple.first (T5.List.head r.tests_)) ) (List.foldr (\edge cases -> generateCaseBranch mode label root e
+make	field	may crash		Generate.JavaScript.Expression	816	generateDecider	Switch		T5.List.head	generateCaseTest mode root r.path_ (Tuple.first (T5.List.head r.tests_))
+make	field	recursion	part	Generate.JavaScript.Expression	816	generateDecider	Switch		Compiler.Generate.JavaScript.Expression.generateDecider	List.foldr (\edge cases -> generateCaseBranch mode label root edge :: cases) [ JS.Default (generateDecider mode label root r.fallback_) ] r.tests_
+make	library	may crash		Generate.JavaScript.Expression	816	generateDecider	Tuple.first		T5.List.head	T5.List.head r.tests_
+make	library	recursion	part	Generate.JavaScript.Expression	816	generateDecider	List.foldr		Compiler.Generate.JavaScript.Expression.generateDecider	[ JS.Default (generateDecider mode label root r.fallback_) ]
+make	element	recursion	part	Generate.JavaScript.Expression	816	generateDecider	::		Compiler.Generate.JavaScript.Expression.generateCaseBranch	generateCaseBranch mode label root edge
+make	element	recursion	part	Generate.JavaScript.Expression	816	generateDecider			Compiler.Generate.JavaScript.Expression.generateDecider	JS.Default (generateDecider mode label root r.fallback_)
+make	field	recursion	part	Generate.JavaScript.Expression	816	generateDecider	Default		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root r.fallback_
+make	field	may crash inside		Generate.JavaScript.Expression	890	generateCaseBranch	Case		Compiler.Generate.JavaScript.Expression.generateCaseValue	generateCaseValue mode test
+make	field	recursion		Generate.JavaScript.Expression	890	generateCaseBranch	Case		Compiler.Generate.JavaScript.Expression.generateDecider	generateDecider mode label root subTree
+make	field	recursion	part	Generate.JavaScript.Expression	946	pathToJsExpr	Access		Compiler.Generate.JavaScript.Expression.pathToJsExpr	pathToJsExpr mode root p
+make	field	may crash inside		Generate.JavaScript.Expression	985	toDebugMetadata	Json		Compiler.Elm.Version.compiler	Encode.object [ opEqEqGt "versions" (Encode.object [ opEqEqGt "elm" (V.encode V.compiler) ]) , opEqEqGt "types" (Type.encodeMetadata (Extract.fromMsg 
+make	element	may crash inside		Generate.JavaScript.Expression	985	toDebugMetadata			Compiler.Elm.Version.compiler	opEqEqGt "versions" (Encode.object [ opEqEqGt "elm" (V.encode V.compiler) ])
+make	element	may crash inside		Generate.JavaScript.Expression	985	toDebugMetadata			Compiler.Elm.Version.compiler	opEqEqGt "elm" (V.encode V.compiler)
 make	element	may crash inside		Generate.JavaScript.Name	180	intToAscii			Compiler.Generate.JavaScript.Name.toByte	toByte n
 make	element	may crash inside		Generate.JavaScript.Name	216	unsafeIntToAscii	::		Compiler.Generate.JavaScript.Name.toByte	toByte n
 make	element	may crash inside		Generate.JavaScript.Name	216	unsafeIntToAscii	::	bytes	Compiler.Generate.JavaScript.Name.toByte	bytes
@@ -1692,31 +1692,31 @@ c	record	recursion	part	Reporting.ElmStrictHint	20	withHint	message_	r	Compiler.
 c	element	recursion	part	Reporting.ElmStrictHint	20	withHint		r	Compiler.Reporting.Error.Syntax.toReport	r.message_
 c	element	recursion	part	Reporting.Error	105	toDocHelp	::		Compiler.Reporting.Error.toDocHelp	toSeparator module1 module2 :: toDocHelp root module2 otherModules
 c	element	recursion	part	Reporting.Error	105	toDocHelp	::		Compiler.Reporting.Error.toDocHelp	toDocHelp root module2 otherModules
-c	element	may crash		Reporting.Error.Canonicalize	144	toReport			T5.List.init	D.reflow <| "`" ++ N.toChars n ++ "` is an attached function of " ++ String.join ", " (List.map (\t -> "`" ++ t ++ "`") (T5.List.init owners)) ++ " an
-c	library	may crash		Reporting.Error.Canonicalize	144	toReport	String.join		T5.List.init	List.map (\t -> "`" ++ t ++ "`") (T5.List.init owners)
-c	library	may crash		Reporting.Error.Canonicalize	144	toReport	List.map		T5.List.init	T5.List.init owners
-c	library	may crash		Reporting.Error.Canonicalize	144	toReport	String.join		T5.List.init	List.map (\t -> "`" ++ t ++ "." ++ N.toChars n ++ "`") (T5.List.init owners)
-c	tuple	may crash inside		Reporting.Error.Canonicalize	144	toReport			Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep <| [ Kernel.Doc.text "Is" , Kernel.Doc.text "there" , Kernel.Doc.text "an" , Kernel.Doc.text "`import`" , Kernel.Doc.text "and" , K
-c	library	may crash inside		Reporting.Error.Canonicalize	144	toReport	Kernel.Doc.fillSep		Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "Is" , Kernel.Doc.text "there" , Kernel.Doc.text "an" , Kernel.Doc.text "`import`" , Kernel.Doc.text "and" , Kernel.Doc.text "`expos
-c	tuple	may crash inside		Reporting.Error.Canonicalize	144	toReport			Compiler.Reporting.Doc.commaSep	( "UNUSED TYPE VARIABLES" , Nothing , [ Kernel.Doc.text "Type", Kernel.Doc.text "variables" ] ++ D.commaSep (Kernel.Doc.text "and") identity (List.map
-c	tuple	may crash inside		Reporting.Error.Canonicalize	144	toReport			Compiler.Reporting.Doc.commaSep	D.commaSep (Kernel.Doc.text "and") Kernel.Doc.dullyellow (List.map D.fromVar allUnusedNames)
-c	tuple	may crash inside		Reporting.Error.Canonicalize	144	toReport			Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "Type", Kernel.Doc.text "variables" ] ++ D.commaSep (Kernel.Doc.text "and") identity (List.map D.fromVar allUnusedNames) ++ [ Kernel
-c	record	may crash inside		Reporting.Error.Canonicalize	144	toReport	title_	title	Compiler.Reporting.Doc.commaSep	title
-c	record	may crash inside		Reporting.Error.Canonicalize	144	toReport	message_	subRegion	Compiler.Reporting.Doc.commaSep	Code.toSnippet source aliasRegion subRegion ( Kernel.Doc.fillSep overview , D.stack [ Kernel.Doc.fillSep <| [ Kernel.Doc.text "I", Kernel.Doc.text "re
-c	tuple	may crash inside		Reporting.Error.Canonicalize	144	toReport		overview	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep overview
-c	tuple	may crash inside		Reporting.Error.Canonicalize	144	toReport		stuff	Compiler.Reporting.Doc.commaSep	D.stack [ Kernel.Doc.fillSep <| [ Kernel.Doc.text "I", Kernel.Doc.text "recommend", Kernel.Doc.text "removing" ] ++ stuff ++ [ Kernel.Doc.text "from" 
-c	library	may crash inside		Reporting.Error.Canonicalize	144	toReport	Kernel.Doc.fillSep	overview	Compiler.Reporting.Doc.commaSep	overview
-c	element	may crash inside		Reporting.Error.Canonicalize	144	toReport		stuff	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep <| [ Kernel.Doc.text "I", Kernel.Doc.text "recommend", Kernel.Doc.text "removing" ] ++ stuff ++ [ Kernel.Doc.text "from" , Kernel.D
-c	library	may crash inside		Reporting.Error.Canonicalize	144	toReport	Kernel.Doc.fillSep	stuff	Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "I", Kernel.Doc.text "recommend", Kernel.Doc.text "removing" ] ++ stuff ++ [ Kernel.Doc.text "from" , Kernel.Doc.text "the" , Kernel
-c	record	may crash inside		Reporting.Error.Canonicalize	144	toReport	message_	theseAreUsed	Compiler.Reporting.Doc.commaSep	Code.toSnippet source aliasRegion Nothing ( D.reflow <| "Type alias `" ++ T.nameToChars typeName ++ "` has some type variable problems." , D.stack [ K
-c	tuple	may crash inside		Reporting.Error.Canonicalize	144	toReport		theseAreUsed	Compiler.Reporting.Doc.commaSep	D.stack [ Kernel.Doc.fillSep <| theseAreUsed ++ butTheseAreUnused , D.reflow "My guess is that a definition like this will work better:" , Kernel.Doc.
-c	element	may crash inside		Reporting.Error.Canonicalize	144	toReport		theseAreUsed	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep <| theseAreUsed ++ butTheseAreUnused
-c	library	may crash inside		Reporting.Error.Canonicalize	144	toReport	Kernel.Doc.fillSep	theseAreUsed	Compiler.Reporting.Doc.commaSep	theseAreUsed ++ butTheseAreUnused
-c	tuple	may crash inside		Reporting.Error.Canonicalize	884	unboundTypeVars			Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "Type", Kernel.Doc.text "variables" ] ++ D.commaSep (Kernel.Doc.text "and") Kernel.Doc.dullyellow (D.fromVar unboundVar :: List.map 
-c	record	may crash inside		Reporting.Error.Canonicalize	884	unboundTypeVars	title_	title	Compiler.Reporting.Doc.commaSep	title
-c	record	may crash inside		Reporting.Error.Canonicalize	884	unboundTypeVars	message_	subRegion	Compiler.Reporting.Doc.commaSep	Code.toSnippet source declRegion subRegion ( Kernel.Doc.fillSep overview , D.stack [ D.reflow "You probably need to change the declaration to somethin
-c	tuple	may crash inside		Reporting.Error.Canonicalize	884	unboundTypeVars		overview	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep overview
-c	library	may crash inside		Reporting.Error.Canonicalize	884	unboundTypeVars	Kernel.Doc.fillSep	overview	Compiler.Reporting.Doc.commaSep	overview
+c	element	may crash		Reporting.Error.Canonicalize	142	toReport			T5.List.init	D.reflow <| "`" ++ N.toChars n ++ "` is an attached function of " ++ String.join ", " (List.map (\t -> "`" ++ t ++ "`") (T5.List.init owners)) ++ " an
+c	library	may crash		Reporting.Error.Canonicalize	142	toReport	String.join		T5.List.init	List.map (\t -> "`" ++ t ++ "`") (T5.List.init owners)
+c	library	may crash		Reporting.Error.Canonicalize	142	toReport	List.map		T5.List.init	T5.List.init owners
+c	library	may crash		Reporting.Error.Canonicalize	142	toReport	String.join		T5.List.init	List.map (\t -> "`" ++ t ++ "." ++ N.toChars n ++ "`") (T5.List.init owners)
+c	tuple	may crash inside		Reporting.Error.Canonicalize	142	toReport			Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep <| [ Kernel.Doc.text "Is" , Kernel.Doc.text "there" , Kernel.Doc.text "an" , Kernel.Doc.text "`import`" , Kernel.Doc.text "and" , K
+c	library	may crash inside		Reporting.Error.Canonicalize	142	toReport	Kernel.Doc.fillSep		Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "Is" , Kernel.Doc.text "there" , Kernel.Doc.text "an" , Kernel.Doc.text "`import`" , Kernel.Doc.text "and" , Kernel.Doc.text "`expos
+c	tuple	may crash inside		Reporting.Error.Canonicalize	142	toReport			Compiler.Reporting.Doc.commaSep	( "UNUSED TYPE VARIABLES" , Nothing , [ Kernel.Doc.text "Type", Kernel.Doc.text "variables" ] ++ D.commaSep (Kernel.Doc.text "and") identity (List.map
+c	tuple	may crash inside		Reporting.Error.Canonicalize	142	toReport			Compiler.Reporting.Doc.commaSep	D.commaSep (Kernel.Doc.text "and") Kernel.Doc.dullyellow (List.map D.fromVar allUnusedNames)
+c	tuple	may crash inside		Reporting.Error.Canonicalize	142	toReport			Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "Type", Kernel.Doc.text "variables" ] ++ D.commaSep (Kernel.Doc.text "and") identity (List.map D.fromVar allUnusedNames) ++ [ Kernel
+c	record	may crash inside		Reporting.Error.Canonicalize	142	toReport	title_	title	Compiler.Reporting.Doc.commaSep	title
+c	record	may crash inside		Reporting.Error.Canonicalize	142	toReport	message_	subRegion	Compiler.Reporting.Doc.commaSep	Code.toSnippet source aliasRegion subRegion ( Kernel.Doc.fillSep overview , D.stack [ Kernel.Doc.fillSep <| [ Kernel.Doc.text "I", Kernel.Doc.text "re
+c	tuple	may crash inside		Reporting.Error.Canonicalize	142	toReport		overview	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep overview
+c	tuple	may crash inside		Reporting.Error.Canonicalize	142	toReport		stuff	Compiler.Reporting.Doc.commaSep	D.stack [ Kernel.Doc.fillSep <| [ Kernel.Doc.text "I", Kernel.Doc.text "recommend", Kernel.Doc.text "removing" ] ++ stuff ++ [ Kernel.Doc.text "from" 
+c	library	may crash inside		Reporting.Error.Canonicalize	142	toReport	Kernel.Doc.fillSep	overview	Compiler.Reporting.Doc.commaSep	overview
+c	element	may crash inside		Reporting.Error.Canonicalize	142	toReport		stuff	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep <| [ Kernel.Doc.text "I", Kernel.Doc.text "recommend", Kernel.Doc.text "removing" ] ++ stuff ++ [ Kernel.Doc.text "from" , Kernel.D
+c	library	may crash inside		Reporting.Error.Canonicalize	142	toReport	Kernel.Doc.fillSep	stuff	Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "I", Kernel.Doc.text "recommend", Kernel.Doc.text "removing" ] ++ stuff ++ [ Kernel.Doc.text "from" , Kernel.Doc.text "the" , Kernel
+c	record	may crash inside		Reporting.Error.Canonicalize	142	toReport	message_	theseAreUsed	Compiler.Reporting.Doc.commaSep	Code.toSnippet source aliasRegion Nothing ( D.reflow <| "Type alias `" ++ T.nameToChars typeName ++ "` has some type variable problems." , D.stack [ K
+c	tuple	may crash inside		Reporting.Error.Canonicalize	142	toReport		theseAreUsed	Compiler.Reporting.Doc.commaSep	D.stack [ Kernel.Doc.fillSep <| theseAreUsed ++ butTheseAreUnused , D.reflow "My guess is that a definition like this will work better:" , Kernel.Doc.
+c	element	may crash inside		Reporting.Error.Canonicalize	142	toReport		theseAreUsed	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep <| theseAreUsed ++ butTheseAreUnused
+c	library	may crash inside		Reporting.Error.Canonicalize	142	toReport	Kernel.Doc.fillSep	theseAreUsed	Compiler.Reporting.Doc.commaSep	theseAreUsed ++ butTheseAreUnused
+c	tuple	may crash inside		Reporting.Error.Canonicalize	882	unboundTypeVars			Compiler.Reporting.Doc.commaSep	[ Kernel.Doc.text "Type", Kernel.Doc.text "variables" ] ++ D.commaSep (Kernel.Doc.text "and") Kernel.Doc.dullyellow (D.fromVar unboundVar :: List.map 
+c	record	may crash inside		Reporting.Error.Canonicalize	882	unboundTypeVars	title_	title	Compiler.Reporting.Doc.commaSep	title
+c	record	may crash inside		Reporting.Error.Canonicalize	882	unboundTypeVars	message_	subRegion	Compiler.Reporting.Doc.commaSep	Code.toSnippet source declRegion subRegion ( Kernel.Doc.fillSep overview , D.stack [ D.reflow "You probably need to change the declaration to somethin
+c	tuple	may crash inside		Reporting.Error.Canonicalize	882	unboundTypeVars		overview	Compiler.Reporting.Doc.commaSep	Kernel.Doc.fillSep overview
+c	library	may crash inside		Reporting.Error.Canonicalize	882	unboundTypeVars	Kernel.Doc.fillSep	overview	Compiler.Reporting.Doc.commaSep	overview
 c	library	may crash		Reporting.Error.Iter	23	ambiguous	String.join		T5.List.init	T5.List.init quoted
 c	field	may crash inside		Reporting.Error.Iter	23	ambiguous	Just		local listOf	( if building then "I cannot tell which container `fromIter` should build here:" else "I cannot tell which container `toIter` should read here:" , [ D
 c	tuple	may crash inside		Reporting.Error.Iter	23	ambiguous			local listOf	[ D.reflow <| "Nothing around it settles the type. " ++ listOf types ++ " have `" ++ member ++ "`." , D.reflow <| (if building then "Add a type annota

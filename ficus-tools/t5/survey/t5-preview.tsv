@@ -1,7 +1,6 @@
 kind	rule	construct	count
 Unmapped	-	library HTTP	42
 Unmapped	-	library snap (reactor)	41
-Unmapped	-	library bytestring	32
 Unmapped	R12	pattern (Data.Map, Set or List)	15
 Unmapped	-	library zip	13
 Unmapped	-	library template-haskell	9
@@ -17,29 +16,23 @@ Unmapped	-	library GHC.Internal.Base	4
 Unmapped	R13	splice of Literals.file	4
 Unmapped	R18	partially applied type	4
 Unmapped	R23	CreatePipe	4
-Unmapped	R23	fromException at SomeException Maybe	4
 Unmapped	R23	withFile	4
 Unmapped	-	Template Haskell quote	3
 Unmapped	-	library GHC.Internal.Data.String	3
-Unmapped	-	library IORef, MVar, ST, unsafePerformIO	3
 Unmapped	FFI	foreign declaration	3
-Unmapped	R14	fromEnum at Bool	3
-Unmapped	R18	constraint Context	3
 Unmapped	R23	handle at _ IO IO	3
-Unmapped	R23	throw	3
 Unmapped	R23	type InputT	3
 Unmapped	-	library Data.Digest.Pure.SHA	2
 Unmapped	-	library Data.HashMap.Internal.Strict	2
 Unmapped	-	library GHC.Internal.Control.Monad	2
 Unmapped	-	library GHC.Internal.Foreign.C.Error	2
 Unmapped	-	library GHC.Internal.Foreign.C.String.Encoding	2
+Unmapped	-	library IORef, MVar, ST, unsafePerformIO	2
 Unmapped	-	library Ptr, ForeignPtr, Addr#	2
 Unmapped	R12	Bin (Data.Map, Set or List)	2
-Unmapped	R17	Bool in the key of a Map or Set	2
 Unmapped	R23	getFileSystemEncoding	2
 Unmapped	R23	hDuplicateTo	2
 Unmapped	R23	handleInterrupt	2
-Unmapped	R25	instance Context	2
 Unmapped	-	library Data.Functor.Classes	1
 Unmapped	-	library GHC.Internal.Foreign.Marshal.Array	1
 Unmapped	-	library GHC.Internal.Foreign.Marshal.Utils	1
@@ -51,15 +44,13 @@ Unmapped	R12	concat (Data.Map, Set or List)	1
 Unmapped	R13	splice of TH.buildReactorFrontEnd	1
 Unmapped	R13	unsafePerformIO (lookupEnv) of a variable that the program sets itself	1
 Unmapped	R14	floor	1
+Unmapped	R14	fromEnum at Bool	1
 Unmapped	R14	literal at CInt	1
 Unmapped	R14	literal at CMode	1
 Unmapped	R14	literal at POSIXTime	1
-Unmapped	R16	Show instance	1
-Unmapped	R18	class Context	1
 Unmapped	R18	constraint MonadSnap	1
 Unmapped	R18	do block in the monad variable m	1
 Unmapped	R18	monad variable m	1
-Unmapped	R20	infinite range	1
 Unmapped	R22	do block in StateT over IO	1
 Unmapped	R22	evalStateT in StateT over IO	1
 Unmapped	R22	get in StateT over IO	1
@@ -69,24 +60,21 @@ Unmapped	R22	type StateT over IO	1
 Unmapped	R23	Completion	1
 Unmapped	R23	arithmetic at other types than Int	1
 Unmapped	R23	completeWord	1
+Unmapped	R23	fromException at SomeException Maybe	1
 Unmapped	R23	getInputLine	1
 Unmapped	R23	getInputLineWithInitial	1
 Unmapped	R23	getPOSIXTime	1
 Unmapped	R23	hDuplicate	1
 Unmapped	R23	hFileSize	1
 Unmapped	R23	hGetContents	1
-Unmapped	R23	pattern UserInterrupt	1
 Unmapped	R23	runInputT	1
-Unmapped	R23	toException	1
 Unmapped	R23	type CMode	1
 Unmapped	R23	type Settings	1
 Unmapped	R23	withInterrupt	1
 Unmapped	R25	instance Eq1	1
-Unmapped	R25	instance Exception	1
 Unmapped	R3	record construction of a library type	1
 Unmapped	R5	refutable pattern in a lambda	1
-Unmapped	R9	do block of an unknown monad	1
-Note	R26	expression signature dropped	178
+Note	R26	expression signature dropped	179
 Note	R16	deriving Show dropped	42
 Note	R15	recursion over String.uncons, which copies the rest (quadratic): go	6
 Note	R15	recursion over String.uncons, which copies the rest (quadratic): escape	2

@@ -1003,7 +1003,7 @@ missing tokens. Compared: the whole tree of an unchanged module, a checksum of t
 | Checks for C | 186,268 | 302,072 | 94 | 5,590,941 | 0 | |
 | Checks for JavaScript | 188,062 | 300,278 | 94 | 5,587,094 | 0 | 858 lines |
 
-**The known difference.** `'\u{D800}'`, for JavaScript only: Elm accepts it and keeps 0xD800; a Ficus `Char` cannot hold a surrogate and gets U+FFFD. A build to C refuses the literal in both. To be equal for JavaScript the code in
+**The known difference** (gone since T5-src2, below). `'\u{D800}'`, for JavaScript only: Elm accepts it and keeps 0xD800; a Ficus `Char` cannot hold a surrogate and gets U+FFFD. A build to C refuses the literal in both. To be equal for JavaScript the code in
 `Src.Chr` has to be a number or text. Not decided.
 
 The gate step `t5` runs 60 files of each kind with 56 changes each, for C and for JavaScript.
@@ -1043,3 +1043,66 @@ CPU seconds, the whole corpus (126 MB), parsing alone; Haskell `-O1`, C `gcc -O2
 Why slower: `callgrind` gives half of the instructions to `fic_free_slow` and 5 to 7% to `fic_alloc`. At least 12 cells are made and freed for each byte of source: `oneOf`, `specialize` and `inContext` get lists of alternatives and closures that are built when
 the parser runs, used once and dropped. GHC lifts those that do not depend on an argument and inlines the others. To try: lift constant parsers and lists out of functions, and test the next byte before
 the list of alternatives is built. At this speed the compiler's own sources (3.5 MB in Haskell) would parse in about 1 s.
+
+# T5-src2: the last changes of the Haskell source before the whole compiler is translated, 13 December 2026
+
+Branch `feat/t5-src2` from `feat/t5-pparser` 05f0c011; compiler `elmficSRC2`. **Needed for C: UNMAPPED 23 -> 0, PENDING 0.** 336 of the 352 modules that are not by hand are fully mapped (5,345 of 5,424 declarations).
+Left: `make` to the other outputs 63 (95 before), other commands 202, `Parse.Shader` 24 (until T5-K3).
+
+## 1. The 23 declarations
+
+| Place | Change |
+|---|---|
+| `ThreadSafe.Fork`, the class `Context` (4 instances) | no class: `fork` and `forkWithKey` get the text, or the function that makes it (`Module.toContext`, `Pkg.toChars`) |
+| `ThreadSafe.Context` | by hand in the port: `recrashWith`, and what `Reporting` asks (`isInterrupt`, `isExit`). `T5.IO.Error` has a third constructor, `InContext` |
+| `Reporting` | no exception classes; `throwIO` in place of `throw` |
+| `Ficus.ResolveTrace` | by hand in the port (`t5_trace` in `t5_text.c`); `emit lines value` gives the value, as t5 drops the first argument of `seq` |
+| `Mono.CGen.Base.declare` | a loop in place of an endless list |
+| `Mono.Facts`, `Mono.Modules`, `Mono.ManagerTable` | 0 or 1 in the key in place of a `Bool` |
+| `Crash` | on the kernel list, but the module was not there. Now `recover`, `crash_` |
+
+**What an internal error prints.** The text is the same. GHC's backtrace below it has two other lines, because of `throwIO`:
+`toExceptionWithBacktrace, called at .../GHC/Internal/IO.hs:260:11` and `throwIO, called at builder/src/Reporting.hs:443:36` (before `.../Exception.hs:89:42` and `throw, called at builder/src/Reporting.hs:447:42`).
+In the port a crash of the compiler itself ends the program at once, as before: it has neither a backtrace nor the context of the fork.
+
+## 2. Possible names
+
+`PossibleNames` holds a function of `()` that gives both tables: the type, `notFound`, the two `toPossibleNames`. The texts are the same.
+
+## 3. Characters
+
+`Chr` and `PChr` (source, canonical, optimized, `IsChr` of the decision tree, the literals of the pattern check) hold the number of the code point. `Bytes.Encode.codePoint` and `Bytes.Decode.codePoint` write and read it, so `.elmo` files do not change.
+The text of a literal in JavaScript is the new module `Generate.JavaScript.CharLiteral`, plain builders, which also took 32 places off the list for JavaScript. A module with every surrogate class as expression and pattern gives Elm's JavaScript, dev and `--optimize`.
+In the port a surrogate has its three bytes again. Cases: `KernelCodes.hs` (every code point, and the context of a fork), and more surrogates in the changes of `pparser.py`. Build to C: refused as before.
+
+## 4. Against `elmficPPARSE1`
+
+| | |
+|---|---|
+| `t5a4/compare.py identity` | 871 projects (193 rejected), 17,519 files, 0 differ |
+| `t5a5/identity.py` cold package builds, error cases | 806 files, 0 differ; 16 cases, only the backtrace above |
+| compile time | @TIME@ |
+| P-parser, whole corpus | @PP@ |
+| P-result, whole corpus | @PR@ |
+
+## 5. What is missing to build the whole translated compiler for C
+
+`t5 translate all` with `lib/` and `kernel/`: no module is missing any more. What `Make.run` reaches through modules that C output itself does not need still holds it back:
+
+| Missing | What | Holds back |
+|---|---|---|
+| `Http` | a kernel: 18 declarations over http-client, TLS, zip-archive. For a first build one that refuses is enough when the packages are in the cache; of what `make` reaches, `Elm.Details`, `Deps.Solver`, `Deps.Registry`, `Deps.Website` and `Reporting.Exit` use it | `Elm.Details.load`, so all of `Make` |
+| `Ficus.JsDomPatch.domRecover` | `FICUS_DOM_RECOVER`, which the program sets itself: an argument | `Generate.JavaScript`, `Wasm` |
+| `Elm.Compiler.Type.Extract.extractTransitive` | append at a tuple | `Generate.JavaScript` (debug metadata) |
+| `WebHtml.gzip` | zlib | the gzip page |
+| `GuiApp.chmod` | `CMode`, a foreign import; `Kernel.IO` has a chmod | `.gui` output |
+| `Main` | a main with `make` (and `init`) only: `repl`, `reactor`, `publish`, `install`, `bump`, `diff`, `test`, `run`, `gui` have 202 unmapped places. `Terminal.Helpers` (2) is for `install` and `diff` | the program |
+
+| Lines of Ficus | Modules | Lines |
+|---|---:|---:|
+| Translated, reached from `Make` and `Terminal` | 326 | 113,400 |
+| `Embedded` (runtime, overlay and core packages as texts, 4.4 MB) | 1 | 108,600 |
+| By hand (`lib/`, `kernel/`) | 60 | 12,300 |
+
+Not known before the first build: the time and memory to compile it (the largest program so far is the parser pilot, 9.6 MB of C), and the size of one C file for gcc.
+
