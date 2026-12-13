@@ -7,6 +7,7 @@ module ParseCases where
 -- T5_PARSE is "what list". what:
 --   cases   every case of the list; the tree of a changed module is printed as a checksum
 --   trees   the same with every tree in full, to look at a difference
+--   js-cases, js-trees   the same without the checks that only a build to C makes (Ficus.Flags.ficusChecks)
 --   N       read every module, then parse all of them N times (0: only read) and count the nodes of the trees, for the time
 --   pN      the same without a walk over the trees
 --
@@ -31,6 +32,7 @@ import qualified Data.Utf8 as Utf8
 import qualified Elm.Package as Pkg
 import qualified Elm.String as ES
 import qualified Ficus.ElmStrict as ElmStrict
+import qualified Ficus.Flags as Flags
 import qualified File
 import qualified Parse.Module as Parse
 import qualified Parse.Primitives as P
@@ -48,9 +50,10 @@ run =
   do  setting <- Env.lookupEnv "T5_PARSE"
       case fmap words setting of
         Just [what, list] ->
-          do  text <- readFile list
-              if what == "cases" || what == "trees"
-                then cases (what == "trees") (lines text) BS.empty 0 0
+          do  Flags.setKeepModules (not (List.isPrefixOf "js-" what))        -- before the first parse: it is read once
+              text <- readFile list
+              if List.isSuffixOf "cases" what || List.isSuffixOf "trees" what
+                then cases (List.isSuffixOf "trees" what) (lines text) BS.empty 0 0
                 else
                   do  sources <- readAll (lines text) []
                       rounds (count (dropWhile (== 'p') what)) (List.isPrefixOf "p" what) sources (0, 0)
@@ -281,7 +284,12 @@ documents docs rest =
 comment :: Src.Comment -> [String] -> [String]
 comment (Src.Comment (P.Snippet anchor pos end cursor)) rest =
   let text = P.sliceBytes anchor pos end in
-  showCursor cursor : "+" : show (BS.length text) : "#" : show (BS.foldl' (\h w -> (h * 131 + fromIntegral w) `mod` 2305843009213693951) (7 :: Int) text) : rest
+  showCursor cursor : "+" : show (BS.length text) : "#" : show (checksum (BS.foldr (:) [] text)) : rest
+
+
+checksum :: [Word8] -> Int
+checksum =
+  List.foldl' (\h w -> (h * 131 + fromIntegral w) `mod` 2305843009213693951) 7
 
 
 import_ :: Src.Import -> [String] -> [String]
