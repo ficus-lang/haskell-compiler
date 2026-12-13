@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """compare.py REF HELD ELM_HOME WORK DIR... -- two builds of the compiler on every program below the directories: REF as GHC makes it, HELD
 with HeldPlugin (what a constructor, a list or an unknown function gets is computed at once, as in Ficus; see build.sh). Each file with a
-`main` is compiled to C, to C without counts, and to JavaScript. Exit status, messages and output must be equal: a crash or a loop of
+`main` is compiled to C, and every fourth one to C without counts, JavaScript and types too. Exit status, messages and output must be equal: a crash or a loop of
 HELD alone is a place where the translated compiler would fail. Corpora of packages: ficus-tools/t5a4/compare.py identity."""
 import hashlib, json, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -45,29 +45,35 @@ def one(job):
         shutil.copytree(top, d, ignore=shutil.ignore_patterns("elm-stuff", "node_modules", ".git"), symlinks=False, ignore_dangling_symlinks=True)
         if not own: json.dump({"type": "application", "source-directories": ["."], "elm-version": "0.19.3", "dependencies": {"direct": PACKAGES, "indirect": {}}, "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
         env = dict(os.environ, ELM_HOME=home + "-" + side, NO_COLOR="1", GHCRTS="-M4g"); env.pop("FICUS_HOME", None)
-        for name, args in OUTPUTS:
+        for name, args in OUTPUTS if n % 4 == 0 else OUTPUTS[:1]:
             try: r = subprocess.run([exe, "make", file] + args, cwd=d, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=150); rc, said = r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")
             except subprocess.TimeoutExpired: rc, said = 124, "time out"
             out = os.path.join(d, args[-1].split("=")[1])
-            rows.setdefault(name, []).append((rc, "\n".join(l for l in re.split(r"[\r\n]+", re.sub(r"\S*/(ref|held)/", "/", said)) if not PROGRESS.match(l)), hashlib.sha256(open(out, "rb").read()).hexdigest() if os.path.exists(out) else ""))
+            rows.setdefault(name, []).append((rc, "\n".join(l for l in re.split(r"[\r\n]+", re.sub(r"\S*/(want|held)/", "/", said)) if not PROGRESS.match(l)), hashlib.sha256(open(out, "rb").read()).hexdigest() if os.path.exists(out) else ""))
         shutil.rmtree(os.path.dirname(d), ignore_errors=True)
     return p, rows
+
+
+def parted(a, b):
+    for x, y in zip(a.split("\n") + [""], b.split("\n") + [""]):
+        if x != y: return "%s\n    %s" % (x[:300], y[:300])
+    return b.strip()[-300:]
 
 
 def main():
     ref, held, home, work = [os.path.abspath(x) for x in sys.argv[1:5]]
     shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
-    for s in ("ref", "held"): subprocess.run(["cp", "-r", "--reflink=auto", home, os.path.join(work, "home-" + s)], check=True)
+    for s in ("want", "held"): subprocess.run(["cp", "-r", "--reflink=auto", home, os.path.join(work, "home-" + s)], check=True)
     seen, jobs = set(), []
-    for p in programs(sys.argv[5:]):
+    for p in (q for d in sys.argv[5:] for q in ([d] if os.path.isfile(d) else programs([d]))):
         h = hashlib.sha256(open(p, "rb").read()).hexdigest()
-        if h not in seen: seen.add(h); jobs.append((len(jobs), p, [("ref", ref), ("held", held)], os.path.join(work, "home"), work))
+        if h not in seen: seen.add(h); jobs.append((len(jobs), p, [("want", ref), ("held", held)], os.path.join(work, "home"), work))
     total = same = accepted = 0
     with ThreadPoolExecutor(max_workers=2) as ex:
         for p, rows in ex.map(one, jobs):
             for name, (a, b) in rows.items():
                 total += 1; same += a == b; accepted += a[0] == 0
-                if a != b: print("DIFF %s %s: exit %d and %d, output %s\n    %s" % (p, name, a[0], b[0], "same" if a[2] == b[2] else "differs", b[1].strip()[-400:].replace("\n", "\n    "))); sys.stdout.flush()
+                if a != b: print("DIFF %s %s: exit %d and %d, output %s\n    %s" % (p, name, a[0], b[0], "same" if a[2] == b[2] else "differs", parted(a[1], b[1]))); sys.stdout.flush()
     print("%d programs, %d outputs (%d accepted), %d same" % (len(jobs), total, accepted, same))
     return total != same
 

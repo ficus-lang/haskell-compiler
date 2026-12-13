@@ -20,6 +20,7 @@ c	Ficus.Mono.Spec.Phases	118	requestManager	R17	Bool in the key of a Map or Set
 c	Ficus.Mono.Spec.Phases	119	requestManager	R17	Bool in the key of a Map or Set
 c	Ficus.Mono.Spec.Resolve	304	resolve	R17	Bool in the key of a Map or Set
 c	Ficus.ResolveTrace	44	emit	-	library name GHC.Internal.IO.Unsafe.unsafePerformIO
+make	Generate.JavaScript.Builder	155	makeLevel	R20	calls itself on every path
 make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
 make	Generate.JavaScript.Expression	979	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8
 make	Generate.JavaScript.Expression	984	charUtf8	-	library name Data.ByteString.Builder.Prim.Binary.word8

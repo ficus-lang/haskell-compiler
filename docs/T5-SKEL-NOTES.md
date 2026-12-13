@@ -818,3 +818,40 @@ Both hold a partial function or a recursion, and both stay strict.
 
 - `rced` (`terminal/src/Make.hs`, `if rcMode then .. else Right program`). Without `rcMode` it is `Right program`: no work. With `rcMode`, `counted = rced >>= ..`, and `case unboxChecked of` takes `counted` apart on every path. Between the definition and that `case` there are only `lookupEnv` calls and lines on stderr. So Haskell computes it whenever Ficus does; only the order of a crash and a statistics line could differ.
 - `workers` (`Ficus.Mono.Unbox.unboxProgram`, from `analyse`) cannot fail and ends. The only partial functions below `analyse` are two `maximum (0 : ..)`. Its loop gives `new` only clones that were not refused before, so `refused` grows in every round, and there are finitely many clones. Haskell computes it on nearly every path as well. The exception is `FICUS_S2_NO_UNBOX=1 FICUS_UNBOX_STATS=1` with `--no-rc`, where nothing prints the statistics: there Ficus does unneeded work, with the same output.
+
+### What constructors, lists and functions as values get
+
+Ficus computes a field, an element and the argument of an unknown function at once; Haskell does so when they are used. R28 cannot delay them, as the type of the field would change. `T5.Held` lists each one that holds a partial
+function ("may crash"), a call of a function with one ("inside") or a recursion: `survey/t5-held.tsv`. Needed for C:
+
+| holds | field | record | tuple | list element | function value | library call |
+|---|---:|---:|---:|---:|---:|---:|
+| a partial function | 76 | 32 | 29 | 20 | 3 | 139 |
+| a function with one inside | 52 | 67 | 60 | 36 | 12 | 307 |
+| a recursion on a part of what was taken apart | 134 | 44 | 63 | 104 | 1 | 122 |
+| another recursion | 33 | 12 | 18 | 41 | 1 | 131 |
+
+Two questions: can such a value fail where Haskell does not look at it, and can it run for ever?
+
+**Run for ever: one place, refused now.** `Generate.JavaScript.Builder.makeLevel` makes the indentation levels without end (`Level tabs (makeLevel (n + 1) tabs)`). t5 had translated it, and the translated compiler would have
+hung on every JavaScript output. `T5.Endless` finds such functions: every path calls the function, or its cycle, again at once. They are now UNMAPPED (R20, "calls itself on every path"); for T5-A7: take the depth, `Level Int`, and
+make the tabs from it. It is not needed for C, and **no function needed for C is endless**. Fixture: `check/refused`. The other 105 recursions end: they go down an expression, a pattern or a type by `children` or `dealias`, a list that
+gets shorter (`ClosureChain.chunks`), or branches with one test less (`toDecisionTree`).
+
+**Fail: none.** The partial functions by guard:
+
+| Partial function | Why it cannot fail, used or not |
+|---|---|
+| `maximum` | always `maximum (0 : ..)` or of a list that starts with an element |
+| `minimum` (`Type.Dump`) | behind a match on the empty list, or of `d : ds` |
+| `xs !! i` | `i` comes from `zip [0 ..]` over the same list, or stands behind `i < length xs` |
+| `head`, `last`, `init` | in a branch of a match that excludes the empty list, or of `x : xs`; `D.commaSep` gets no empty list from any caller |
+| `Map.require`, `Map.!` | the key comes from the table itself, or from an import, export or jump target that an earlier phase has checked; Haskell fails for a missing one as well |
+| array `!` (`Graph`) | vertices of the graph that the array was made with |
+| `crash` in `pickPath`, `needsTests`, `Version.compiler` | only for a state that is a compiler bug in Haskell too |
+| inside `bindDefs`, `listFuseStats`, `twinProgram`, `analyse`, `fieldRead` and 45 others | the same, one call further down |
+
+**Test.** `held/HeldPlugin` makes GHC compute these values at once in the Haskell compiler, so a place that the table gets wrong shows as a crash, a loop or another output (`held/test.sh`: 18 cases of its own; the endless
+`makeLevel` was found by it). It leaves alone what t5 refuses with R20. What it computes at once: arguments of constructors, tuples, list cells and unknown functions, of `pure` and `return`, the elements that `map`, `fmap`,
+`<$>` and `zipWith` make at lists, `Maybe`, `Either` and pairs, and the values of `Data.Map`.
+
