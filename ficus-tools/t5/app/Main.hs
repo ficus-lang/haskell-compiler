@@ -15,9 +15,11 @@ import System.Process (readProcess)
 
 import T5.Cells (cellReaders)
 import T5.Embedded (embeddedModule, embeddings)
-import T5.Fic (Issue(..), Kind(..), Ref(..), Top(..))
+import T5.Fic (Exp(..), Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
 import T5.Hand
+import T5.Endless
+import T5.Held
 import T5.InIO
 import T5.Delay
 import qualified T5.Lazy as Lazy
@@ -165,12 +167,17 @@ mentioned m = foldTree (on (\(x :: LHsExpr GhcPs) -> case x of
 
 -- | All modules, with the list functions of the project's monads (R11) that something uses, and with what Haskell computes only
 -- where it is used delayed (R28). The places that R28 looked at. `hand`: the Ficus written by hand.
-translated :: Hand -> (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)])
-translated hand cxOf mods = ([ (m, (cx, put es tops)) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts)
+translated :: Hand -> (HMod -> Cx) -> [HMod] -> ([(HMod, (Cx, [Emitted]))], [(Lazy.Place, Verdict)], [Held])
+translated hand cxOf mods = ([ (m, (cx, map (refused (ficusName cx m)) (put es tops))) | ((m, (cx, es)), tops) <- zip strict units' ], verdicts, held)
   where
     strict = [ (m, (cx, concatMap (withShow cx m) (derivedDecls cx used es))) | (m, cx, es) <- plain ]
     put es tops = [ e { emTop = t } | (e, t) <- zip es tops ]
-    (units', verdicts) = delayed (haCalls hand) synonyms [ Unit (ficusName cx m) (isKernel (hmName m) || Set.member (ficusName cx m) (haModules hand)) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
+    -- what would not stop in Ficus (T5.Endless)
+    refused m e = case emTop e of
+      TopFun n t ps b | Set.member (m, n) never -> let i = Issue Unmapped "R20" "calls itself on every path" (emPos e) in e { emTop = TopFun n t ps (App (Hole i) [b]), emIssues = i : emIssues e }
+      _ -> e
+    never = endless [ (ficusName cx m, t) | ((m, (cx, _)), tops) <- zip strict units', not (isKernel (hmName m)), t <- tops ]
+    (units', verdicts, held) = delayed (haCalls hand) synonyms [ Unit (ficusName cx m) (isKernel (hmName m) || Set.member (ficusName cx m) (haModules hand)) [ (l, emTop e) | e <- es, let (l, _, _, _) = emPos e ] | (m, (cx, es)) <- strict ]
     synonyms = Map.fromList [ ((ficusName cx m, n), t) | (m, (cx, es)) <- strict, e <- es, TopAlias n _ t <- [emTop e] ]
     ficusName cx m = Map.findWithDefault (hmName m) (hmName m) (cxModules cx)
     -- R16: after the type that they show
@@ -199,7 +206,7 @@ runTranslate :: Table -> Hand -> FilePath -> Bool -> Bool -> Set.Set String -> [
 runTranslate table hand out sub assumed lib wanted proj mods = do
   let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
-      everything = Map.fromList [ (hmName m, x) | (m, x) <- fst (translated hand (contexts table proj mods) mods) ]
+      everything = Map.fromList [ (hmName m, x) | (m, x) <- let (all_, _, _) = translated hand (contexts table proj mods) mods in all_ ]
       prepared = [ everything Map.! hmName m | m <- chosen ]
       outputs | sub = jointSubset (Map.insert "Embedded" Nothing (Map.fromSet (const Nothing) lib)) (if assumed then [ (cx, map assume es) | (cx, es) <- prepared ] else prepared)
               | otherwise = [ translateModule cx es (Request False Map.empty) | (cx, es) <- prepared ]
@@ -228,7 +235,7 @@ runTranslate table hand out sub assumed lib wanted proj mods = do
 runPreview :: Table -> Hand -> FilePath -> Project -> [HMod] -> IO ()
 runPreview table hand out proj mods = do
   createDirectoryIfMissing True out
-  let (everything, verdicts) = translated hand (contexts table proj mods) mods
+  let (everything, verdicts, held) = translated hand (contexts table proj mods) mods
       results = [ (m, translateModule cx es (Request False Map.empty)) | (m, (cx, es)) <- everything ]
       mapped = [ hmName m ++ "\t" ++ concatMap show (take 1 (Set.toList (allDefined [e]))) | (m, (_, es)) <- everything, not (isKernel (hmName m)), e <- es, fullyMapped (emTop e) ]
       (kernel, rest) = partition (isKernel . hmName . fst) results
@@ -262,6 +269,12 @@ runPreview table hand out proj mods = do
       count n xs = Map.toList (Map.fromListWith (+) [ ((k, c, h), 1 :: Int) | (need, k, c, h, _) <- xs, need `elem` n ])
   writeFile (out </> "t5-lazy.tsv") (unlines ("need\tkind\tclass\tscore\tverdict\tmodule\tline\tfunction\twhat\ttext" : [ intercalate "\t" (n : k : c : r) | (n, k, c, _, r) <- rows ]))
   forM_ [("C", ["c"]), ("all", ["c", "make", "other"])] $ \(title, n) -> putStrLn ("R28, " ++ title ++ ": " ++ intercalate "; " [ k ++ ", " ++ c ++ ", " ++ h ++ " " ++ show x | ((k, c, h), x) <- count n rows ])
+  -- T5.Held: what a constructor, a list or an unknown function gets, and Haskell may never compute
+  let heldRows = nub [ [need, heKind h, coClass (heCost h), if hePart h then "part" else "", hmName m, show (heLine h), heFunction h, heHolder h, heThrough h, coCause (heCost h), heText h]
+                     | h <- held, let m = back Map.! heModule h, let (_, needed) = place m (heLine h)
+                     , let need = if needed native && not (notForC (hmName m)) then "c" else if needed whole then "make" else "other" ]
+  writeFile (out </> "t5-held.tsv") (unlines ("need\tkind\tclass\tpart\tmodule\tline\tfunction\tholder\tthrough\tcause\ttext" : map (intercalate "\t") heldRows))
+  putStrLn ("held, C: " ++ intercalate "; " [ unwords k ++ " " ++ show n | (k, n) <- Map.toList (Map.fromListWith (+) [ ([k, c, p], 1 :: Int) | "c" : k : c : p : _ <- heldRows ]) ])
   -- T5.Cells: values that Ficus computes at the start and that may read a cell then
   let readers = cellReaders [ Lazy.Fn (cxModules cx Map.! hmName m) n t ps b 0 | (cx, m, es) <- compiled, e <- es, TopFun n t ps b <- [emTop e] ]
   writeFile (out </> "t5-cells.tsv") (unlines ("module\tvalue\tthrough" : [ intercalate "\t" [m, n, unwords way] | (m, n, way) <- readers ]))

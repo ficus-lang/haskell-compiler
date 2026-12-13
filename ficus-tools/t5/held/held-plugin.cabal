@@ -1,0 +1,12 @@
+cabal-version:      2.4
+name:               held-plugin
+version:            0.1.0
+synopsis:           GHC evaluates what a constructor gets when it is built, as Ficus does (T5-rules5)
+build-type:         Simple
+
+library
+    hs-source-dirs:   src
+    exposed-modules:  HeldPlugin HeldRuntime
+    build-depends:    base, containers, ghc
+    default-language: Haskell2010
+    ghc-options:      -Wall

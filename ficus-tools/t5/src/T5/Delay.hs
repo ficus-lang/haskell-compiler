@@ -22,6 +22,7 @@ import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Set as Set
 
 import T5.Fic
+import T5.Held
 import T5.Lazy
 
 
@@ -46,8 +47,8 @@ type Mod = String
 
 
 -- | `pinned`: functions that Ficus written by hand calls.
-delayed :: Set.Set (String, String) -> Map.Map (String, String) Typ -> [Unit] -> ([[Top]], [(Place, Verdict)])
-delayed pinned aliases units = (zipWith rewritten units results, [ (p, if light p then Strict "used only inside a function" else verdict p) | p <- everywhere, isJust (plCost p) ])
+delayed :: Set.Set (String, String) -> Map.Map (String, String) Typ -> [Unit] -> ([[Top]], [(Place, Verdict)], [Held])
+delayed pinned aliases units = (zipWith rewritten units results, [ (p, if light p then Strict "used only inside a function" else verdict p) | p <- everywhere, isJust (plCost p) ], heldValues analysed fns)
   where
     results = [ [ rewriteTop info (unName u) t | (_, t) <- unTops u ] | u <- units ]
     rewritten _ ts = map fst ts
@@ -55,7 +56,8 @@ delayed pinned aliases units = (zipWith rewritten units results, [ (p, if light 
 
     -- only what is translated counts; what is written by hand is neither looked at nor changed
     fns = [ Fn (unName u) n t ps b l | u <- units, not (unHand u), (l, TopFun n t ps b) <- unTops u ]
-    everywhere = places aliases fns
+    analysed = analysis aliases fns
+    everywhere = anPlaces analysed
     found = filter (not . light) everywhere
     light p = plInside p && maybe True ((== "work") . coClass) (plCost p)
 

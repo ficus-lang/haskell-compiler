@@ -809,3 +809,12 @@ Two small rules: `unsafePerformIO (do { v <- lookupEnv ..; return (case v of ..)
 t5 now refuses a HIE file that was made from another version of its source. Until now it took types from the old one, and the assumed check failed with type errors far from the cause.
 
 `growPools` grows in place since the merge, and `check/store` uses it so. `survey/t5-cells.tsv` is unchanged: `Ficus.Flags.ficusChecks` is still the only top level value that reads a cell.
+
+## 3. What is left of laziness
+
+### The two strict values: `rced` and `workers`
+
+Both hold a partial function or a recursion, and both stay strict.
+
+- `rced` (`terminal/src/Make.hs`, `if rcMode then .. else Right program`). Without `rcMode` it is `Right program`: no work. With `rcMode`, `counted = rced >>= ..`, and `case unboxChecked of` takes `counted` apart on every path. Between the definition and that `case` there are only `lookupEnv` calls and lines on stderr. So Haskell computes it whenever Ficus does; only the order of a crash and a statistics line could differ.
+- `workers` (`Ficus.Mono.Unbox.unboxProgram`, from `analyse`) cannot fail and ends. The only partial functions below `analyse` are two `maximum (0 : ..)`. Its loop gives `new` only clones that were not refused before, so `refused` grows in every round, and there are finitely many clones. Haskell computes it on nearly every path as well. The exception is `FICUS_S2_NO_UNBOX=1 FICUS_UNBOX_STATS=1` with `--no-rc`, where nothing prints the statistics: there Ficus does unneeded work, with the same output.

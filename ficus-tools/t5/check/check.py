@@ -3,7 +3,7 @@
 1. the full translation of a module with UNMAPPED or PENDING parts must not compile, one without must;
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
-4. check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
+4. check/refused, what t5 must refuse because Ficus would not end (refused.py); check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
    check/io, a whole program in IO (inio.py); check/file, the system and the module File (files.py); check/doc, Kernel.Doc (docs.py); check/store, the store of
    the type checker (store.py): these with the hand-written kernels (kernels.py).
 With --all also, over every module of the compiler:
@@ -22,6 +22,7 @@ import files as system
 import inio
 import kernels
 import store
+import refused
 
 PILOT = ["Data.Index", "Data.NonEmptyList", "Data.OneOrMore", "Data.Bag"]
 FIXTURE = ["Rules", "Strings", "Kinds", "Monads", "Names", "NameUse", "Maps", "Lists", "Numbers", "Chars", "Empty", "Paths", "ShowTypes", "Shows"]
@@ -146,6 +147,7 @@ def main():
     docs.check(*program)
     # T5-A4: the store of the type checker
     store.check(*program)
+    refused.check(*program)
     # 5. and 6. every module of the compiler
     if a.all:
         assumed = os.path.join(HERE, "assumed")

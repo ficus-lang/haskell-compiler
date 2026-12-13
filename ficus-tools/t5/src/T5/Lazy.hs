@@ -5,7 +5,7 @@
 --
 -- `must`: the locals that every path of an expression uses. A crash uses everything. A parameter counts as used where it is
 -- passed on, except to a parameter of a project function that is not used on every path itself.
-module T5.Lazy (Fn(..), Place(..), Target(..), Cost(..), Key(..), places, unApp, function, arrows, keyOf, eagerCalls, eagerLocals) where
+module T5.Lazy (Fn(..), Place(..), Target(..), Cost(..), Key(..), Analysis(..), analysis, Table, Uses(..), must, has, join, unApp, function, arrows, keyOf, eagerCalls, eagerLocals, monadModule) where
 
 import Data.Graph (SCC(..), stronglyConnComp)
 import qualified Data.IntSet as IS
@@ -40,7 +40,8 @@ data Target = Param Key Int | Value String Int (Set.Set Int) | Fold
 
 -- | `coGrows`: the work can grow with the input: a recursive or an unknown function, a fold, a map, a walk, of something that is
 -- not the same in every run (it has a variable)
-data Cost = Cost { coClass :: String, coScore :: Int, coGrows :: Bool }
+-- `coCause`: the function that may crash, the callee that calls one, or the function of the cycle
+data Cost = Cost { coClass :: String, coScore :: Int, coGrows :: Bool, coCause :: String }
 
 
 -- | A function: of a module, or local (GHC's unique in a module).
@@ -88,12 +89,18 @@ key m = \case
   _ -> Nothing
 
 
--- | `inner`: what is used inside a lambda counts as used.
-must :: Bool -> Table -> String -> Exp -> Must
-must inner table m = go
+-- | What counts as used: also what is used in a lambda; what is used at once; or the same without what only goes into a constructor, a
+-- tuple, a list or a function that no one knows (T5.Held).
+data Uses = InLambdas | AtOnce | NotHeld
+  deriving Eq
+
+
+must :: Uses -> Table -> String -> Exp -> Must
+must uses table m = go
   where
     go e = case e of
       Local l -> These (IS.singleton (locId l))
+      _ | uses == NotHeld, holds e -> case unApp e of { (Local l, _ : _) -> These (IS.singleton (locId l)); _ -> These IS.empty }
       App _ _ -> call
       Bin "<|" _ _ -> call
       Bin "|>" _ _ | (Var _, _) <- unApp e -> call
@@ -107,13 +114,22 @@ must inner table m = go
                     , let forced = concat [ take 1 [ j | (j, p) <- zip [0 :: Int ..] r, strict p ] | r <- take k rows ] ]
       Case s as -> join (go s) (if null as then These IS.empty else foldr1 meet (map (go . snd) as))
       Let ds b -> close ds (go b)
-      Lam _ b -> if inner then go b else These IS.empty
+      Lam _ b -> if uses == InLambdas then go b else These IS.empty
       _ -> joins (map go (children e))
       where
         call = case unApp e of
           (Var (Ref "T5.Crash" _ _), _) -> Every
           (f, as) | Just k <- key m f, Just flags <- Map.lookup k table -> joins (go f : [ go a | (a, u) <- zip as (flags ++ repeat True), u ])
                   | otherwise -> joins (map go (f : as))
+    holds = \case
+      Tup (_ : _) -> True
+      Lst (_ : _) -> True
+      Rec _ -> True
+      Bin "::" _ _ -> True
+      e -> case unApp e of
+        (Var c, _ : _) -> isConName (refName c)
+        (Local l, _ : _) -> Map.notMember (L m (locId l)) table
+        _ -> False
     sides o = \case { Bin p a b | p == o -> join (sides o a) (sides o b); e -> go e }
     close ds s =
       let more = [ go (decBody d) | d <- ds, any (s `has`) (decVars d) ]
@@ -133,8 +149,27 @@ function :: [Pat] -> Exp -> ([Pat], Exp)
 function ps = \case { Lam qs b -> let (rs, b') = function (ps ++ qs) b in (rs, b'); b -> (ps, b) }
 
 
-places :: Map.Map (String, String) Typ -> [Fn] -> [Place]
-places aliases fns = sortOn (maybe 0 (negate . coScore) . plCost) (concatMap ofFn fns)
+-- | `anCost`: of an expression in a module, inside these functions; `anHeld`: `must` with `NotHeld`; `anDefined`: every function with its
+-- parameters and body.
+data Analysis = Analysis
+  { anPlaces :: [Place]
+  , anCost :: String -> [Key] -> Exp -> Maybe Cost
+  , anHeld :: Table
+  , anDefined :: Map.Map Key ([Pat], Exp)
+  , anCycle :: Key -> Maybe Int
+  , anText :: Exp -> String
+  }
+
+
+analysis :: Map.Map (String, String) Typ -> [Fn] -> Analysis
+analysis aliases fns = Analysis
+  { anPlaces = sortOn (maybe 0 (negate . coScore) . plCost) (concatMap ofFn fns)
+  , anCost = cost
+  , anHeld = tableOf NotHeld
+  , anDefined = Map.fromList [ (k, (ps, b)) | (k, _, ps, b) <- bodies ]
+  , anCycle = (`Map.lookup` cycleOf)
+  , anText = text
+  }
   where
     tops = [ (G (fnModule f) (fnName f), fnModule f, ps, b) | f <- fns, let (ps, b) = function (fnParams f) (fnBody f) ]
     inner = [ (L (fnModule f) (locId l), fnModule f, qs, c) | f <- fns, Let ds _ <- universe (fnBody f), Fun l _ ps b <- ds, let (qs, c) = function ps b, not (null qs) ]
@@ -149,8 +184,8 @@ places aliases fns = sortOn (maybe 0 (negate . coScore) . plCost) (concatMap ofF
         settle t =
           let t' = Map.fromList [ (k, [ case p of { PVar v -> s `has` v; PWild -> False; _ -> True } | p <- ps ]) | (k, m, ps, b) <- bodies, not (null ps), let s = must lambdas t m b ]
           in if t' == t then t else settle (Map.intersectionWith (zipWith (&&)) t t')
-    table = tableOf True
-    outside = tableOf False
+    table = tableOf InLambdas
+    outside = tableOf AtOnce
 
     -- cycles of calls
     cycleOf = Map.fromList [ (k, i) | (i, CyclicSCC ks) <- zip [0 :: Int ..] (stronglyConnComp [ (k, k, calls m b) | (k, m, _, b) <- bodies ]), k <- ks ]
@@ -173,38 +208,38 @@ places aliases fns = sortOn (maybe 0 (negate . coScore) . plCost) (concatMap ofF
                 | otherwise -> concatMap (visit around) (children h ++ as)
             here = case e of
               Let ds b -> [ place (Value m (locId v) (Set.fromList (map locId vs))) c under (intercalate ", " (map locBase vs)) (decBody d)
-                          | let used = closed True table ds (must True table m b), let used' = closed False outside ds (must False outside m b)
+                          | let used = closed InLambdas table ds (must InLambdas table m b), let used' = closed AtOnce outside ds (must AtOnce outside m b)
                           , d <- ds, value d, vs@(v : _) <- [decVars d], let under = any (used `has`) vs, not (any (used' `has`) vs)
-                          , let c = cost around (decBody d), listed under c ]
+                          , let c = cost m around (decBody d), listed under c ]
               _ | Just k <- key m h, Just flags <- Map.lookup k table, Just flags' <- Map.lookup k outside, not (null as) ->
                     [ place (Param k i) c under (nameOf k ++ " " ++ paramName k i) a
-                    | (i, a, (under, False)) <- zip3 [0 ..] as (zip flags flags'), not (closureType (param k i)), let c = cost around a, listed under c ]
-                | Var (Ref home _ "foldr") <- h, home `elem` ["List", "T5.Map", "T5.Set", "String"], Lam ps b : _ <- as, PVar acc : _ <- reverse ps, not (must True table m b `has` acc) ->
-                    [ place Fold (Just (Cost "work" (if not (null around) then 40 else 0) False)) False home b ]
+                    | (i, a, (under, False)) <- zip3 [0 ..] as (zip flags flags'), not (closureType (param k i)), let c = cost m around a, listed under c ]
+                | Var (Ref home _ "foldr") <- h, home `elem` ["List", "T5.Map", "T5.Set", "String"], Lam ps b : _ <- as, PVar acc : _ <- reverse ps, not (must InLambdas table m b `has` acc) ->
+                    [ place Fold (Just (Cost "work" (if not (null around) then 40 else 0) False "")) False home b ]
               _ -> []
         value = \case { Fun _ _ [] (Lam _ _) -> False; Fun _ _ (_ : _) _ -> False; _ -> True }
         closed lambdas t ds s = let s' = joins (s : [ must lambdas t m (decBody d) | d <- ds, any (s `has`) (decVars d) ]) in case (s, s') of
           (These a, These b) | IS.size a /= IS.size b -> closed lambdas t ds s'
           _ -> s'
 
-        cost around e
+    cost m around e
           | closure m e || small m e = Nothing
-          | loops = Just (Cost "recursion" (1000 + size') True)
-          | any (partial . snd) direct = Just (Cost "may crash" (500 + size') True)
-          | any crashesInside callees = Just (Cost "may crash inside" (200 + size') True)
-          | otherwise = Just (Cost "work" size' (or [ grows m h && not (Set.null (locals call)) | (call, h) <- direct ]))
+          | k : _ <- looping = Just (Cost "recursion" (1000 + size') True (nameOf k))
+          | Var r : _ <- filter partial (map snd direct) = Just (Cost "may crash" (500 + size') True (refHome r ++ "." ++ refName r))
+          | k : _ <- filter crashesInside callees = Just (Cost "may crash inside" (200 + size') True (nameOf k))
+          | otherwise = Just (Cost "work" size' (or [ grows m h && not (Set.null (locals call)) | (call, h) <- direct ]) "")
           where
             direct = eagerCalls e
             callees = mapMaybe (key m . snd) direct
             crashesInside k = maybe False (any (partial . snd) . eagerCalls) (Map.lookup k bodyOf)
-            loops = any (\k -> maybe False (`elem` mapMaybe (`Map.lookup` cycleOf) around) (Map.lookup k cycleOf)) callees
+            looping = filter (\k -> maybe False (`elem` mapMaybe (`Map.lookup` cycleOf) around) (Map.lookup k cycleOf)) callees
             size' = min 20 (length callees) + (if any (`Map.member` cycleOf) callees || any (loop . snd) direct then 40 else 0) + (if any (`Map.member` cycleOf) around then 20 else 0)
 
-        text e = take 150 (clean (unwords (drop 2 (words (unlines (printTop (Names Set.empty Set.empty) (TopFun "x" Nothing [] e)))))))
-        clean s = case s of
-          [] -> []
-          _ | "t5_UNBOUND_" `isPrefixOf` s -> clean (drop 11 s)
-          c : cs -> c : clean cs
+    text e = take 150 (clean (unwords (drop 2 (words (unlines (printTop (Names Set.empty Set.empty) (TopFun "x" Nothing [] e)))))))
+    clean s = case s of
+      [] -> []
+      _ | "t5_UNBOUND_" `isPrefixOf` s -> clean (drop 11 s)
+      c : cs -> c : clean cs
 
     nameOf k = case k of { G h n -> h ++ "." ++ n; L _ _ -> "local " ++ fromMaybe "?" (Map.lookup k names) }
     paramName k i = case drop i (fromMaybe [] (Map.lookup k params)) of { PVar v : _ -> locBase v; _ -> "_" }
