@@ -66,7 +66,8 @@ check "hello prints" '[ "$(FIC_FLAGS="[\"a\"]" ./hello)" = "Hello from Ficus! a"
 idcheck "hello output equal to $RN .c + gcc" hello run '[ "$(FIC_FLAGS="[\"a\"]" ./hello)" = "$(cd "$S/projref" && FIC_FLAGS="[\"a\"]" ./r)" ]'
 ficus make src/Hello.fic --output=h.c > /dev/null 2>&1
 (cd "$S/projref" && "$R" make src/Hello.fic --output=h.c > /dev/null 2>&1)
-idcheck "--output=x.c equal to $RN" hello c 'cmp -s h.c "$S/projref/h.c"'
+# RT-inline: with `* * RUNTIME` in identity-expect.txt both C texts are compared with the embedded runtime text cut out (runtime_cut.py; unchanged copies when off)
+idcheck "--output=x.c equal to $RN" hello c 'python3 "$TD/runtime_cut.py" cut h.c h.cut "$(basename "$B")" && python3 "$TD/runtime_cut.py" cut "$S/projref/h.c" "$S/projref/h.cut" "ref $RN" && cmp -s h.cut "$S/projref/h.cut"'
 ficus make src/Hello.fic --output=hellodbg --debug > /dev/null 2>&1
 check "--debug builds with debug information" 'file hellodbg | grep -q "with debug_info"'
 

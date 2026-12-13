@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from e1p_identity import compile_c          # noqa: E402  (a fresh copy of the project per compile)
 import identity_expect                  # noqa: E402
+import runtime_cut                      # noqa: E402
 
 
 def programs():
@@ -64,6 +65,7 @@ def main():
                 elif new is not None and identity_expect.listed(n, flags[0] if flags else "--no-rc", expect):
                     nlisted += 1; print("listed %s (%s)" % (tag, identity_expect.listed(n, flags[0] if flags else "--no-rc", expect)))
                 else: bad += 1; print("DIFF %s%s" % (tag, (": " + err[-300:]) if new is None else ""))
+    runtime_cut.report()
     print("iterb-identity: %d compiles of %d programs: %d identical, %d differ, %d with Iter (not compared)%s" % (len(jobs), len(progs), same, bad, it, ", %d listed" % nlisted if nlisted else ""))
     return 1 if bad else 0
 
