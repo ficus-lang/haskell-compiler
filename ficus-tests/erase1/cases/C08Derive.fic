@@ -1,0 +1,99 @@
+module Main exposing (main)
+
+-- Derived and own members of erased types: the type keeps its name, so its members are found and an own member of the field's type is
+-- used through the wrapper, not the built-in function of the representation.
+-- ERASED Money Purse Email Temp Box Ids
+
+import Vector exposing (Vector)
+
+
+type Money
+    = Money Int
+    where
+        eq : Money -> Money -> Bool
+        eq (Money a) (Money b) =
+            modBy 100 a == modBy 100 b
+
+
+type Purse
+    = Purse Money
+
+
+type Email
+    = Email String
+    where
+        derive compare, hash, toString, encode, decoder
+
+
+type Temp
+    = Temp Float
+    where
+        compare : Temp -> Temp -> Order
+        compare (Temp a) (Temp b) =
+            Basics.compare b a
+
+
+type Box a
+    = Box a
+    where
+        derive compare, hash
+
+
+type Ids
+    = Ids (List Email)
+    where
+        derive compare, hash
+
+
+same : a -> a -> Bool
+same a b =
+    a == b
+
+
+sorted : List a -> List a
+    where
+        a has compare : a -> a -> Order
+sorted xs =
+    List.sortWith compare xs
+
+
+hashOf : a -> Int
+    where
+        a has hash : a -> Int
+hashOf x =
+    hash x
+
+
+out : List String
+out =
+    [ Debug.toString ( Money 101 == Money 1, Money 101 == Money 2, same (Money 5) (Money 205) )
+    , Debug.toString ( Purse (Money 101) == Purse (Money 1), same (Purse (Money 101)) (Purse (Money 2)) )
+    , Debug.toString ( [ Purse (Money 101) ] == [ Purse (Money 1) ], Just (Box (Money 3)) == Just (Box (Money 303)) )
+    , Debug.toString (sorted [ Email "c", Email "a", Email "b" ])
+    , Debug.toString (sorted [ Temp 1, Temp 3, Temp 2 ])
+    , Debug.toString (sorted [ Box 3, Box 1, Box 2 ])
+    , Debug.toString (sorted [ Box "y", Box "x" ])
+    , Debug.toString (sorted [ Box (Temp 1), Box (Temp 2) ])
+    , Debug.toString (sorted [ Ids [ Email "b" ], Ids [ Email "a", Email "z" ], Ids [] ])
+    , Debug.toString ( compare (Email "a") (Email "b"), Email "a" < Email "b", max (Email "p") (Email "q") )
+    , Debug.toString ( hashOf (Email "a") == hashOf (Email "a"), hashOf (Email "a") == hashOf (Email "b"), hashOf (Box 1) == hashOf (Box 2) )
+    , Debug.toString ( hashOf (Email "a"), hashOf (Box 7), hashOf (Ids [ Email "a", Email "b" ]) )
+    , Debug.toString (Vector.toList (Vector.map (\(Email s) -> Email (s ++ "!")) (Vector.fromList [ Email "v", Email "w" ])))
+    , Debug.toString (Vector.fromList [ Box 1.5, Box 2.5 ])
+    , Debug.toString (Vector.fromList [ Temp 1 ] == Vector.fromList [ Temp 1 ])
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        List.map (Debug.log "out") out
+                in
+                ( (), Cmd.none )
+        , update = \_ model -> ( model, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

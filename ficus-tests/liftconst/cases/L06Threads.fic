@@ -1,0 +1,96 @@
+module Main exposing (main)
+
+-- Lifted values read by several threads (FIC_MT): they are globals made before the first spawn, so they are sticky like the others.
+-- LIFT author/project:Main.reply
+-- LIFT author/project:Main.lambda
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+type Shape
+    = Box { tags : List String, size : Int }
+    | Dot
+
+
+reply : Int -> ( Int, List Shape )
+reply k =
+    ( k, [ Box { tags = [ "a", "b" ], size = 3 }, Dot, Box { tags = [], size = 0 } ] )
+
+
+worker : Int -> Mailbox ( Int, Address ( Int, List Shape ) ) -> Task Never ()
+worker n box =
+    if n <= 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.receive box
+            |> Task.andThen
+                (\( k, back ) ->
+                    Concurrent.send back (Tuple.mapSecond (\l -> l ++ [ Box { tags = [ "w" ], size = 1 } ]) (reply k))
+                        |> Task.andThen (\_ -> worker (n - 1) box)
+                )
+
+
+collect : Int -> List ( Int, List Shape ) -> Mailbox ( Int, List Shape ) -> Task Never (List ( Int, List Shape ))
+collect n acc box =
+    if n <= 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.receive box |> Task.andThen (\r -> collect (n - 1) (r :: acc) box)
+
+
+sendAll : Int -> Address ( Int, Address ( Int, List Shape ) ) -> Address ( Int, List Shape ) -> Task Never ()
+sendAll k to back =
+    if k <= 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.send to ( k, back ) |> Task.andThen (\_ -> sendAll (k - 1) to back)
+
+
+parent : Task Never (Exit Never (List ( Int, List Shape )))
+parent =
+    Concurrent.spawnWith (collect 30 [])
+        |> Task.andThen
+            (\c ->
+                Concurrent.spawnWith (worker 15)
+                    |> Task.andThen
+                        (\w1 ->
+                            Concurrent.spawnWith (worker 15)
+                                |> Task.andThen
+                                    (\w2 ->
+                                        sendAll 15 (Concurrent.address w1) (Concurrent.address c)
+                                            |> Task.andThen (\_ -> sendAll 15 (Concurrent.address w2) (Concurrent.address c))
+                                    )
+                    )
+                    |> Task.andThen (\_ -> Concurrent.await c)
+            )
+
+
+type Msg
+    = Got (Exit Never (List ( Int, List Shape )))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case msg of
+        Got (Done l) ->
+            let
+                _ =
+                    Debug.log "replies" (List.sort (List.map (\( k, s ) -> k * 100 + List.length s) l))
+            in
+            ( n + 1, Cmd.none )
+
+        Got _ ->
+            ( n, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

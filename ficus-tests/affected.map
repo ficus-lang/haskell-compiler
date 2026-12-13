@@ -139,6 +139,10 @@ ficus-tests/itere_identity.py : itereid
 ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/inlineq/** : inlineq     # INLINE-q
 ficus-tests/rangeguard/** : rangeguard jsfeat     # RANGE-3
+ficus-tests/erase1/** : erase1     # ERASE-1
+ficus-tests/erase1_identity.py : -     # ERASE-1: run by hand against the compiler before it
+ficus-tests/liftconst/** : liftconst     # LIFT-const
+ficus-tests/liftconst_identity.py : -     # LIFT-const: run by hand against the compiler before it
 ficus-tests/range3r/** : range3r     # the review of RANGE-3
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2

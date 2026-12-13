@@ -62,7 +62,9 @@ import qualified Ficus.Mono.RecAbi as RecAbi
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
+import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Hoist as Hoist
+import qualified Ficus.Mono.LiftConst as LiftConst
 import qualified Ficus.Mono.HoistCheck as HoistCheck
 import qualified Ficus.Mono.RangeGuard as RangeGuard
 import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
@@ -434,7 +436,15 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             (Just pat, Right ur) | rcMode ->
                               Task.io (mapM_ (hPutStrLn stderr) (concat [ Print.renderClone Map.empty d | d <- Mono.mpClones (Unbox.urProgram ur), pat `List.isInfixOf` Mono.mdName d ]))
                             _ -> return ()
-                          let rcRun = fmap (\ur -> Rc.rcProgramStats (ModelUnpack.unpackModel (Twin.twinProgram (Unbox.urProgram ur)))) unboxed
+                          -- LIFT-const: closed constant expressions of function bodies become top level values (Ficus.Mono.LiftConst; FICUS_NO_LIFT=1 off),
+                          -- after Unbox and before Twin and Rc; with --no-rc on the specializer's output
+                          let liftedRc = fmap (LiftConst.liftRun . Unbox.urProgram) unboxed
+                          let liftedNoRc = LiftConst.liftRun program
+                          liftStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_LIFT_STATS")
+                          case liftStatsOn of
+                            Just "1" -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_LIFT_STATS: " ++)) (if rcMode then either (const []) snd liftedRc else snd liftedNoRc))
+                            _ -> return ()
+                          let rcRun = fmap (\(lp, _) -> Rc.rcProgramStats (ModelUnpack.unpackModel (Twin.twinProgram lp))) liftedRc
                           -- HOIST-1: the uniqueness test lifted out of loops (Ficus.Mono.Hoist; FICUS_NO_HOIST=1 turns it off), checked by RcCheck;
                           -- FICUS_RC_MUTATE=hN: the n-th fault of its claims (Ficus.Mono.HoistCheck.hoistMutate), which the checker must reject
                           let hoistFault prog = case mutation of
@@ -450,7 +460,12 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                     maybe (Left ["FICUS_RC_MUTATE: there is no range guard fault number " ++ show k]) Right (RangeGuardCheck.rangeMutate k prog)
                                                   _ -> Right prog
                           let guarded = fmap (RangeGuard.rangeGuardProgram unswitched) hoisted
-                          let rced = if rcMode then guarded >>= rangeFault . fst else Right program
+                          let rced = if rcMode then guarded >>= rangeFault . fst else Right (fst liftedNoRc)
+                          -- ERASE-1: FICUS_ERASE_STATS=1 prints the types with one constructor of one argument, held as it or boxed (Ficus.Mono.Erase)
+                          eraseStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_ERASE_STATS")
+                          case eraseStatsOn of
+                            Just "1" -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_ERASE_STATS: " ++)) (Erase.eraseStats (Mono.mpUnions program)))
+                            _ -> return ()
                           case knownStatsOn of
                             Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded)))
                             _ -> return ()
@@ -467,7 +482,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             (Just pat, Right prog) ->
                               Task.io (mapM_ (hPutStrLn stderr) (concat [ Print.renderClone Map.empty d | d <- Mono.mpClones prog, pat `List.isInfixOf` Mono.mdName d ]))
                             _ -> return ()
-                          let counted = if rcMode then rced >>= \counted0 -> (case RcCheck.rcCheck counted0 of { [] -> Right counted0; errs -> Left errs }) else Right program
+                          let counted = if rcMode then rced >>= \counted0 -> (case RcCheck.rcCheck counted0 of { [] -> Right counted0; errs -> Left errs }) else Right (fst liftedNoRc)
                           -- H16 W7a: FICUS_UNBOX_CHECK: every matched worker result is taken apart by an unpack, never by a view branch
                           unboxChecked <- case (rcMode && Unbox.unboxCheckOn, counted) of
                                             (True, Right c0) -> do { let { (msgs, nUnpack) = Unbox.checkCounted c0 }

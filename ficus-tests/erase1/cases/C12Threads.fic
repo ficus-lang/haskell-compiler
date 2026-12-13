@@ -1,0 +1,88 @@
+module Main exposing (main)
+
+-- Messages and results of processes inside erased types: scalars, structs and closures cross between threads as the field does.
+-- ERASED Job Reply Fn
+-- BOXED Job2
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+type Job
+    = Job { k : Int, name : String, back : Address Reply }
+
+
+type Job2
+    = Job2 Job Fn
+
+
+type Reply
+    = Reply ( Int, List String )
+
+
+type Fn
+    = Fn (Int -> Int)
+
+
+worker : Int -> Mailbox Job2 -> Task Never ()
+worker n box =
+    if n <= 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.receive box
+            |> Task.andThen
+                (\(Job2 (Job job) (Fn f)) ->
+                    Concurrent.send job.back (Reply ( f job.k, [ job.name, String.fromInt n ] ))
+                        |> Task.andThen (\_ -> worker (n - 1) box)
+                )
+
+
+collect : Int -> List Reply -> Mailbox Reply -> Task Never (List Reply)
+collect n acc box =
+    if n <= 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.receive box |> Task.andThen (\r -> collect (n - 1) (r :: acc) box)
+
+
+sendAll : Int -> Address Job2 -> Address Reply -> Task Never ()
+sendAll k to back =
+    if k <= 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.send to (Job2 (Job { k = k, name = "job" ++ String.fromInt k, back = back }) (Fn (\x -> x * k)))
+            |> Task.andThen (\_ -> sendAll (k - 1) to back)
+
+
+parent : Task Never (Exit Never (List Reply))
+parent =
+    Concurrent.spawnWith (collect 20 [])
+        |> Task.andThen
+            (\c ->
+                Concurrent.spawnWith (worker 20)
+                    |> Task.andThen (\w -> sendAll 20 (Concurrent.address w) (Concurrent.address c))
+                    |> Task.andThen (\_ -> Concurrent.await c)
+            )
+
+
+type Msg
+    = Got (Exit Never (List Reply))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
