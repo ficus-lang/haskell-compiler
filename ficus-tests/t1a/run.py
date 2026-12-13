@@ -156,7 +156,7 @@ def main():
                     for b in (a.ref, a.elm):
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
-                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1"))     # ERASE-1 changes the C on purpose
+                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1", FICUS_NO_LIFT="1"))     # ERASE-1 and LIFT-const change the C on purpose
                         texts.append(open(o).read() if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
                     texts[0] = r1_names(texts[0])
                     if texts[0] == texts[1] and not texts[0].startswith("COMPILE FAILED"): same += 1
