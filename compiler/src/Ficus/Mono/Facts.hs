@@ -83,4 +83,4 @@ register facts =
 takeAll :: IO [ModuleFacts]
 takeAll =
   do  all' <- atomicModifyIORef' registry (\old -> ([], old))
-      return (List.sortOn (\m -> (fromEnum (not (mfProject m)), mfName m)) all')
+      return (List.sortOn (\m -> (if mfProject m then 0 else 1 :: Int, mfName m)) all')

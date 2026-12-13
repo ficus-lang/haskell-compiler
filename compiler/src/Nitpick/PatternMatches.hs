@@ -45,7 +45,7 @@ data Pattern
 
 
 data Literal
-  = Chr Char
+  = Chr Int
   | Str ES.String
   | Int Int
   deriving (Eq)

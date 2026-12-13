@@ -16,6 +16,7 @@ module Generate.C
 
 import qualified Data.ByteString.Builder as B
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Set as Set
@@ -269,7 +270,7 @@ ppExpr :: Opt.Expr -> [String]
 ppExpr expr =
   case expr of
     Opt.Bool b            -> [ "Bool " ++ show b ]
-    Opt.Chr c             -> [ "Chr " ++ show c ]
+    Opt.Chr c             -> [ "Chr " ++ show (Char.chr c) ]
     Opt.Str s             -> [ "Str " ++ show (ES.toChars s) ]
     Opt.Int i             -> [ "Int " ++ show i ]
     Opt.Float f           -> [ "Float " ++ LBS.unpack (B.toLazyByteString (EF.toBuilder f)) ]
@@ -359,6 +360,6 @@ ppTest test =
     DT.IsNil                -> "nil"
     DT.IsTuple              -> "tuple"
     DT.IsInt i              -> "int " ++ show i
-    DT.IsChr c              -> "chr " ++ show c
+    DT.IsChr c              -> "chr " ++ show (Char.chr c)
     DT.IsStr s              -> "str " ++ show (ES.toChars s)
     DT.IsBool b             -> "bool " ++ show b

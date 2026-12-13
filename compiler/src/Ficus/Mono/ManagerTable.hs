@@ -63,10 +63,10 @@ managerSlots order byId root =
                 Just (MExpr _ (MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) args)) ->
                   [ SElm e | MExpr _ (MCall (MExpr _ (MKernel k _)) margs) <- args, Just h <- [managerHome k], Just e <- [entry h margs] ]
                 _ -> []
-      ports = Map.toList (Map.fromList [ ((n, isOut), m) | d <- Map.elems byId, Just b <- [mdBody d], (k, Key [ByType m]) <- kernels b, Just (isOut, n) <- [portOf k] ])
+      ports = Map.elems (Map.fromList [ ((n, if isOut then 1 else 0 :: Int), SPort isOut n m) | d <- Map.elems byId, Just b <- [mdBody d], (k, Key [ByType m]) <- kernels b, Just (isOut, n) <- [portOf k] ])
       entryOf sl = case sl of { SElm e -> EManager (meHome e); SPort True n _ -> EPortOut n; SPort False n _ -> EPortIn n }
       rank sl = case List.elemIndex (entryOf sl) order of { Just i -> (0 :: Int, i, slotName sl); Nothing -> (1, 0, slotName sl) }
-  in List.sortOn rank (found ++ [ SPort isOut n m | ((n, isOut), m) <- ports ])
+  in List.sortOn rank (found ++ ports)
   where
     entry h margs =
       case margs of

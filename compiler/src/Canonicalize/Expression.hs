@@ -827,12 +827,14 @@ stripSuffix suffix chars =
 toPossibleNames :: Map.Map N.Name Env.Var -> Env.Qualified N.Name Can.Annotation -> Error.PossibleNames N.Name
 toPossibleNames exposed qualified =
   -- Ficus (ATTACH A1): the mangled names of members and the keys of their types are not names a program can write
-  Error.PossibleNames
-    (Set.union
-      (Map.keysSet (Map.filterWithKey (\n _ -> not ('$' `elem` N.toChars n)) exposed))
-      -- (A5c) the selectors in scope (`add$selector`): bare attached function names
-      (Set.fromList [ N.fromString (S.fromChars m) | n <- Map.keys exposed, Just m <- [stripSuffix "$selector" (N.toChars n)] ]))
-    (Map.map Map.keysSet (Map.filterWithKey (\p _ -> not ('$' `elem` Module.prefixToChars p)) qualified))
+  -- (T5-src2) computed only when the error is printed
+  Error.PossibleNames $ \_ ->
+    ( Set.union
+        (Map.keysSet (Map.filterWithKey (\n _ -> not ('$' `elem` N.toChars n)) exposed))
+        -- (A5c) the selectors in scope (`add$selector`): bare attached function names
+        (Set.fromList [ N.fromString (S.fromChars m) | n <- Map.keys exposed, Just m <- [stripSuffix "$selector" (N.toChars n)] ])
+    , Map.map Map.keysSet (Map.filterWithKey (\p _ -> not ('$' `elem` Module.prefixToChars p)) qualified)
+    )
 
 
 

@@ -17,7 +17,6 @@ import Control.Monad (foldM, forM, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy.Char8 as BLC
-import Data.Char (ord)
 import qualified Data.Index as Index
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -129,7 +128,7 @@ wrapParams se ps body0 =
 specExpr :: SEnv -> Can.Expr -> SM MExpr
 specExpr se (A.At region e) =
   case e of
-    Can.Chr c -> return (MExpr CU32 (MLit (LChar (ord c))))
+    Can.Chr c -> return (MExpr CU32 (MLit (LChar c)))
     Can.Str s -> return (MExpr CRef (MLit (LString (unescape (ES.toChars s)))))
     Can.Int n ->
       do  cls <- exprClass se region e
@@ -346,7 +345,7 @@ specPat se pat@(A.At region p) =
         Can.PList ps -> foldr (\x acc -> do { x' <- specPat se x; a <- acc; return (MPat CRef (PCons x' a)) }) (return (MPat CRef PNil)) ps
         Can.PCons h t -> (\x y -> MPat cls (PCons x y)) <$> specPat se h <*> specPat se t
         Can.PBool _ b -> mk (PLit (LInt (if b then 1 else 0)))
-        Can.PChr c -> mk (PLit (LChar (ord c)))
+        Can.PChr c -> mk (PLit (LChar c))
         Can.PStr s -> mk (PLit (LString (unescape (ES.toChars s))))
         Can.PInt n ->
           do  -- (ATTACH A3) a pattern is matched by the structure of the value: a number pattern at a custom type has no meaning

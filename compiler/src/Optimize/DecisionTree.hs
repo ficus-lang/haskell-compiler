@@ -82,7 +82,7 @@ data Test
   | IsNil
   | IsTuple
   | IsInt Int
-  | IsChr Char
+  | IsChr Int
   | IsStr ES.String
   | IsBool Bool
   deriving (Eq, Ord)
@@ -445,7 +445,7 @@ eTest test =
     IsCons           -> E.u8  1
     IsNil            -> E.u8  2
     IsTuple          -> E.u8  3
-    IsChr c          -> E.u8  4 <> E.char c
+    IsChr c          -> E.u8  4 <> E.codePoint c
     IsStr s          -> E.u8  5 <> ES.encode s
     IsInt i          -> E.u8  6 <> E.int i
     IsBool b         -> E.u8  7 <> E.bool b
@@ -459,7 +459,7 @@ dTest =
         1 -> pure   IsCons
         2 -> pure   IsNil
         3 -> pure   IsTuple
-        4 -> liftM  IsChr D.char
+        4 -> liftM  IsChr D.codePoint
         5 -> liftM  IsStr ES.decode
         6 -> liftM  IsInt D.int
         7 -> liftM  IsBool D.bool

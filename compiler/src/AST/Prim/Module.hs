@@ -2,7 +2,7 @@
 module AST.Prim.Module
   ( Name
   , size
-  , toChars
+  , toChars, toContext
   , toString
   , toBuilder
   , toFilePath
@@ -68,7 +68,6 @@ import qualified Json.Decode as JD
 import qualified Json.Encode as JE
 import qualified String as S
 import String (ascii)
-import qualified ThreadSafe.Fork as Fork
 
 import qualified Bytes.Chomp as Var
 import qualified Parse.Primitives as P
@@ -131,8 +130,10 @@ fromString =
 instance Eq  Name where (==)    (Name s1) (Name s2) = S.equal       s1 s2
 instance Ord Name where compare (Name s1) (Name s2) = S.compareFast s1 s2
 
-instance Fork.Context Name where
-  toContextChars name = "in module " ++ toChars name
+-- for ThreadSafe.Fork
+toContext :: Name -> [Char]
+toContext name =
+  "in module " ++ toChars name
 
 
 

@@ -160,7 +160,8 @@ declare n =
       block <- gets gBlock
       let taken c = Set.member c block || Set.member c live
           base = localName n
-          c' = case filter (not . taken) (base : [ base ++ "__" ++ show k | k <- [2 :: Int ..] ]) of { c : _ -> c; [] -> base }
+          free k = let c = base ++ "__" ++ show k in if taken c then free (k + 1) else c
+          c' = if taken base then free (2 :: Int) else base
       modify' (\g -> g { gNames = Map.insert n c' (gNames g), gLive = Set.insert c' live, gBlock = Set.insert c' block })
       return c'
 

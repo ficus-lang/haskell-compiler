@@ -19,7 +19,6 @@ import Control.Monad (liftM2)
 
 import qualified Bytes.Decode as D
 import qualified Bytes.Encode as E
-import qualified ThreadSafe.Fork as Fork
 
 import qualified AST.Prim.Module as Module
 import qualified Elm.Package as Pkg
@@ -52,10 +51,6 @@ instance Ord Canonical where
       EQ -> compare pkg1 pkg2
       GT -> GT
 
-
-instance Fork.Context Canonical where
-  toContextChars (Canonical pkg home) =
-    Module.toChars home ++ " in " ++ Pkg.toChars pkg
 
 
 

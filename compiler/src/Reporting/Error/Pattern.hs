@@ -184,8 +184,8 @@ delist pattern revEntries =
         _  -> Conses (reverse revEntries) pattern
 
 
-charToChars :: Char -> String
-charToChars chr =
+charToChars :: Int -> String
+charToChars code =
   if code < 0x20
     then
       case code of
@@ -194,7 +194,6 @@ charToChars chr =
         0x0D -> "\\r"
         _    -> "\\u{" ++ pad (showHex code "") ++ "}"
     else
-      [chr]
+      [Char.chr code]
   where
-    code = Char.ord chr
     pad s = List.replicate (4 - length s) '0' ++ s

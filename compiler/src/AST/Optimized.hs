@@ -51,7 +51,7 @@ import qualified Reporting.Annotation as A
 
 data Expr
   = Bool Bool
-  | Chr Char
+  | Chr Int
   | Str ES.String
   | Int Int
   | Float EF.Float
@@ -264,7 +264,7 @@ eExpr :: Expr -> E.Builder
 eExpr expr =
   case expr of
     Bool b           -> E.u8   0 <> E.bool b
-    Chr c            -> E.u8   1 <> E.char c
+    Chr c            -> E.u8   1 <> E.codePoint c
     Str s            -> E.u8   2 <> ES.encode s
     Int i            -> E.u8   3 <> E.int i
     Float f          -> E.u8   4 <> EF.encode f
@@ -298,7 +298,7 @@ dExpr =
   do  tag <- D.u8
       case tag of
         0  -> liftM  Bool D.bool
-        1  -> liftM  Chr D.char
+        1  -> liftM  Chr D.codePoint
         2  -> liftM  Str ES.decode
         3  -> liftM  Int D.int
         4  -> liftM  Float EF.decode

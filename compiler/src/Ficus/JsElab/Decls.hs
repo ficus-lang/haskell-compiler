@@ -46,7 +46,7 @@ elaborate table unions annotations typed modul@(Can.Module home _ _ decls _ _ _ 
     hoisted = List.sortOn fst [ (n, e) | (n, e) <- Map.elems (_hoisted st) ]
     decls'' = foldr (\(n, e) rest -> Can.Declare (Can.Def (A.At A.zero n) [] e) rest) decls' hoisted
   in
-  ResolveTrace.emit (reverse (_trace st)) `seq`
+  ResolveTrace.emit (reverse (_trace st)) $
   Result (modul { Can._decls = decls'' }) (_uses st) (_bad st) (List.nub (reverse (_refused st))) (_inferredDone st)
     (Set.toList (Set.fromList (_eqFacts st)))
 

@@ -10,8 +10,6 @@ module ThreadSafe.Fork
   , fork_
   , fork
   , forkWithKey
-  --
-  , Context(..)
   )
   where
 
@@ -21,7 +19,7 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import qualified Data.Map as Map
 
 import qualified Crash
-import ThreadSafe.Context
+import ThreadSafe.Context (recrashWith)
 
 
 
@@ -76,12 +74,13 @@ fork_ work =
   SafeMVar <$> newIORef (Deferred "unnamed" (fmap Right work `Crash.recover` \x -> return (Left x)))
 
 
-fork :: (Context k) => k -> IO a -> IO (SafeMVar a)
-fork key work =
-  SafeMVar <$> newIORef (Deferred (toContextChars key) (fmap Right work `Crash.recover` \x -> return (Left (recrashWith key x))))
+-- the context is added to what an internal error prints
+fork :: [Char] -> IO a -> IO (SafeMVar a)
+fork context work =
+  SafeMVar <$> newIORef (Deferred context (fmap Right work `Crash.recover` \x -> return (Left (recrashWith context x))))
 
 
 {-# INLINE forkWithKey #-}
-forkWithKey :: (Context k) => (k -> a -> IO b) -> Map.Map k a -> IO (Map.Map k (SafeMVar b))
-forkWithKey func dict =
-  Map.traverseWithKey (\k v -> fork k (func k v)) dict
+forkWithKey :: (k -> [Char]) -> (k -> a -> IO b) -> Map.Map k a -> IO (Map.Map k (SafeMVar b))
+forkWithKey toContext func dict =
+  Map.traverseWithKey (\k v -> fork (toContext k) (func k v)) dict

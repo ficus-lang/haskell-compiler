@@ -9,7 +9,7 @@ module Parse.String
 import qualified Data.List as List
 import qualified Data.Utf8 as Utf8
 import Data.Bits ((.&.), (.|.), unsafeShiftL)
-import GHC.Base (UnliftedType, unsafeChr)
+import GHC.Base (UnliftedType)
 import GHC.Word (Word8)
 
 import qualified Literals
@@ -28,7 +28,7 @@ import qualified Reporting.Error.Syntax as E
 -- CHARACTER
 
 
-character :: (Cursor -> x) -> (E.Char -> Cursor -> x) -> Parser x Char
+character :: (Cursor -> x) -> (E.Char -> Cursor -> x) -> Parser x Int     -- the code point: a lone surrogate is one too (T5-src2)
 character toExpectation toError =
   P.Parser $ \_ (P.State pos end indent cur modes) ->
     if notLtAddr pos end || neIndex pos 0 0x27 {-'-} then
@@ -56,7 +56,7 @@ character toExpectation toError =
 
 type CharResult :: UnliftedType
 data CharResult
-  = Good P.Pos Cursor {-# UNPACK #-} !Int Char
+  = Good P.Pos Cursor {-# UNPACK #-} !Int {-# UNPACK #-} !Int
   | CharEscape  Cursor E.Escape
   | CharEndless Cursor
   | CharNotUtf8 Cursor
@@ -87,7 +87,7 @@ chompChar start end cursor0 =
             0x5C {-\-}  ->
               case eatEscape (P.plus pos 1) end cur of
                 EscapeUnicode delta code ->
-                  loop (P.plus pos delta) (slide cur (fromIntegral delta)) (numChars + 1) (unsafeChr code)
+                  loop (P.plus pos delta) (slide cur (fromIntegral delta)) (numChars + 1) code
 
                 EscapeProblem c badEscape ->
                   CharEscape c badEscape
@@ -96,7 +96,7 @@ chompChar start end cursor0 =
                   CharEndless cur
 
             _ ->
-              loop (P.plus pos 1) (slide cur 1) (numChars + 1) (unsafeChr (fromIntegral w))
+              loop (P.plus pos 1) (slide cur 1) (numChars + 1) (fromIntegral w)
 
         loopN (# newPos, char #) =
           if ltAddr pos newPos
@@ -104,9 +104,9 @@ chompChar start end cursor0 =
           else CharNotUtf8 cur
 
 
-placeholder :: Char
+placeholder :: Int
 placeholder =
-  '\xFFFD' {- replacement character -}
+  0xFFFD {- replacement character -}
 
 
 
@@ -410,7 +410,7 @@ string_fsm =
 -- properly encoded.
 
 
-char2 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Char #)
+char2 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Int #)
 char2 pos end word =
   if leAddr pos2 end
   then
@@ -422,7 +422,7 @@ char2 pos end word =
       !c2 = fromIntegral (w2 .&. 0x3F)
     in
     if 0 == Literals.next string_fsm w2 (Literals.next string_fsm w1 0)
-    then (# pos2, unsafeChr (c1 .|. c2) #)
+    then (# pos2, c1 .|. c2 #)
     else (# pos, placeholder #)
   else
     (# pos, placeholder #)
@@ -430,7 +430,7 @@ char2 pos end word =
     !pos2 = P.plus pos 2
 
 
-char3 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Char #)
+char3 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Int #)
 char3 pos end word =
   if leAddr pos3 end
   then
@@ -444,7 +444,7 @@ char3 pos end word =
       !c3 = fromIntegral (w3 .&. 0x3F)
     in
     if 0 == Literals.next string_fsm w3 (Literals.next string_fsm w2 (Literals.next string_fsm w1 0))
-    then (# pos3, unsafeChr (c1 .|. (c2 .|. c3)) #)
+    then (# pos3, c1 .|. (c2 .|. c3) #)
     else (# pos, placeholder #)
   else
     (# pos, placeholder #)
@@ -452,7 +452,7 @@ char3 pos end word =
     !pos3 = P.plus pos 3
 
 
-char4 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Char #)
+char4 :: P.Pos -> P.Pos -> Word8 -> (# P.Pos, Int #)
 char4 pos end word =
   if leAddr pos4 end
   then
@@ -468,7 +468,7 @@ char4 pos end word =
       !c4 = fromIntegral (w4 .&. 0x3F)
     in
     if 0 == Literals.next string_fsm w4 (Literals.next string_fsm w3 (Literals.next string_fsm w2 (Literals.next string_fsm w1 0)))
-    then (# pos4, unsafeChr ((c1 .|. c2) .|. (c3 .|. c4)) #)
+    then (# pos4, (c1 .|. c2) .|. (c3 .|. c4) #)
     else (# pos, placeholder #)
   else
     (# pos, placeholder #)

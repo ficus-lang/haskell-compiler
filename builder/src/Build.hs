@@ -141,7 +141,7 @@ fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
       -- crawl
       mvar <- Cell.newEmpty
       let docsNeed = _goalNeed docsGoal
-      roots <- Map.fromKeysA (\n -> Fork.fork n (crawlModule env mvar docsNeed n)) (e:es)
+      roots <- Map.fromKeysA (\n -> Fork.fork (Module.toContext n) (crawlModule env mvar docsNeed n)) (e:es)
       Cell.put mvar roots
       mapM_ Fork.await roots
       statuses <- traverse Fork.await =<< Cell.read mvar
@@ -154,7 +154,7 @@ fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
 
         Right foreigns ->
           do  rmvar <- Cell.newEmpty
-              resultMVars <- Fork.forkWithKey (checkModule writer env foreigns rmvar) statuses
+              resultMVars <- Fork.forkWithKey Module.toContext (checkModule writer env foreigns rmvar) statuses
               Cell.put rmvar resultMVars
               results <- traverse Fork.await resultMVars
               writeDetails writer stuff details results
@@ -212,7 +212,7 @@ fromPaths writer style root stuff details paths =
                 Right foreigns ->
                   do  -- compile
                       rmvar <- Cell.newEmpty
-                      resultsMVars <- Fork.forkWithKey (checkModule writer env foreigns rmvar) statuses
+                      resultsMVars <- Fork.forkWithKey Module.toContext (checkModule writer env foreigns rmvar) statuses
                       Cell.put rmvar resultsMVars
                       rrootMVars <- traverse (Fork.fork_ . checkRoot env resultsMVars) sroots
                       results <- traverse Fork.await resultsMVars
@@ -259,7 +259,7 @@ crawlDeps env mvar deps blockedValue =
   do  statusDict <- Cell.take mvar
       let depsDict = Map.fromKeys (\_ -> ()) deps
       let newsDict = Map.difference depsDict statusDict
-      statuses <- Fork.forkWithKey crawlNew newsDict
+      statuses <- Fork.forkWithKey Module.toContext crawlNew newsDict
       Cell.put mvar (Map.union statuses statusDict)
       mapM_ Fork.await statuses
       return blockedValue
@@ -662,7 +662,7 @@ toImportErrors (Env _ _ _ _ _ _ locals foreigns) results imports problems =
 
 loadInterfaces :: R.Stuff -> [Dep] -> [CDep] -> IO (Maybe (Map.Map Module.Name I.Interface))
 loadInterfaces stuff same cached =
-  do  loading <- traverse (\(n,v) -> Fork.fork n (loadInterface stuff n v)) cached
+  do  loading <- traverse (\(n,v) -> Fork.fork (Module.toContext n) (loadInterface stuff n v)) cached
       maybeLoaded <- traverse Fork.await loading
       case sequence maybeLoaded of
         Nothing ->
@@ -1094,7 +1094,7 @@ fromRepl writer root stuff details source =
 
                 Right foreigns ->
                   do  rmvar <- Cell.newEmpty
-                      resultMVars <- Fork.forkWithKey (checkModule writer env foreigns rmvar) statuses
+                      resultMVars <- Fork.forkWithKey Module.toContext (checkModule writer env foreigns rmvar) statuses
                       Cell.put rmvar resultMVars
                       results <- traverse Fork.await resultMVars
                       writeDetails writer stuff details results
@@ -1296,7 +1296,7 @@ crawlRoot env@(Env _ _ _ projectType _ buildID _ _) mvar root =
   case root of
     LInside name ->
       do  statusDict <- Cell.take mvar
-          statusMVar <- Fork.fork name $ crawlModule env mvar (DocsNeed False) name
+          statusMVar <- Fork.fork (Module.toContext name) $ crawlModule env mvar (DocsNeed False) name
           Cell.put mvar (Map.insert name statusMVar statusDict)
           _ <- Fork.await statusMVar
           return (SInside name)

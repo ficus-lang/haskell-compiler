@@ -77,7 +77,7 @@ register m =
 takeAll :: IO [ModuleData]
 takeAll =
   do  all' <- atomicModifyIORef' registry (\old -> ([], old))
-      return (List.sortOn (\m -> (fromEnum (not (mmProject m)), mmName m)) all')
+      return (List.sortOn (\m -> (if mmProject m then 0 else 1 :: Int, mmName m)) all')
 
 
 shapeOf :: Can.Union -> UnionShape
