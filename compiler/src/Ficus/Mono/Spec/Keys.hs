@@ -25,6 +25,7 @@ import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import Ficus.Mono.Class
+import Ficus.Mono.Erase (peelPattern)
 import Ficus.Mono.RowShape (rowParams)
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel
@@ -156,13 +157,15 @@ keyForM cid scheme subst =
 
 
 param :: SEnv -> (Int, Can.Pattern) -> SM (String, Class)
-param se (i, pat@(A.At region p)) =
-  do  cls <- patClass se pat
+param se (i, pat0) =
+  do  unions <- gets sUnions
+      let pat@(A.At region p) = peelPattern unions pat0          -- ERASE-1: `(C x)` of an erased type is the parameter `x`
+      cls <- patClass se pat
+      let _ = region
       case p of
         Can.PVar n -> return (N.toChars n, cls)
         Can.PAnything -> return ("_a" ++ show i, cls)
         _ -> return ("_p" ++ show i, cls)          -- a pattern: matched in the body (wrapParams)
-  where _ = region
 
 
 

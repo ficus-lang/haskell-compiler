@@ -24,6 +24,7 @@ import qualified AST.Prim.TypeName as T
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Effects (Manager(..))
+import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concTypeNames)
@@ -67,8 +68,10 @@ specialize modules marks =
         builtin = (if vecOn then Map.insert vectorTypeName False else id) . (\e -> foldr (\t -> Map.insert t False) e concTys)
         unions0 = foldr (Map.adjust (\u -> u { usEnum = False })) ((if vecOn then Map.adjust (\u -> u { usEnum = False }) vectorTypeName else id) allUnions) concTys
         -- SIZED: the sized integers and Float32 of the overlay are scalars (their union is not an enumeration)
-        unions = foldr (Map.adjust (\u -> u { usEnum = False })) unions0 [ Sized.typeId sz | sz <- Sized.allSized, Map.member ("sized:" ++ Sized.typeId sz) (Sized.sizedEnums unions0) ]
-        enums = Map.union (Sized.sizedEnums unions0) (builtin (Map.fromList (concatMap mmEnums modules)))
+        unions = Erase.markErased (Map.elems managers) $
+                 foldr (Map.adjust (\u -> u { usEnum = False })) unions0 [ Sized.typeId sz | sz <- Sized.allSized, Map.member ("sized:" ++ Sized.typeId sz) (Sized.sizedEnums unions0) ]
+        -- ERASE-1: and the types that are held as their one field (Ficus.Mono.Erase)
+        enums = Erase.repsOf (Map.union (Sized.sizedEnums unions0) (builtin (Map.fromList (concatMap mmEnums modules)))) unions
         managers = Map.fromList [ (mgHome mg, mg) | m' <- modules, Just mg <- [mmManager m'] ]
         ports = Map.fromList (concatMap mmPorts modules)
         start = S 0 Map.empty noGrowth Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing ports Map.empty Set.empty Set.empty [] Map.empty

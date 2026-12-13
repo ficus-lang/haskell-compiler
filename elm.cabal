@@ -310,6 +310,7 @@ executable ficus
         Ficus.Mono.Layout
         Ficus.Mono.Free
         Ficus.Mono.Hoist
+        Ficus.Mono.Erase
         Ficus.Mono.HoistCheck
         Ficus.Mono.Tail
         Ficus.Mono.RangeGuard

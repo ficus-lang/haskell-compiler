@@ -39,6 +39,7 @@ import qualified Ficus.Mono.PortDesc as PortDesc
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Effects (noStepper)
+import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Sized as Sized
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), bindDefs, canonVars, defIdOf, defKeyOf, kindList, moduleChars, regionText)
@@ -115,7 +116,8 @@ genClone cid (CKey did _ key@(Key parts)) src =
 -- the patterns of the parameters of a definition become cases on the parameter, outermost first
 wrapParams :: SEnv -> [(Can.Pattern, (String, Class))] -> MExpr -> SM MExpr
 wrapParams se ps body0 =
-  foldM wrap body0 (reverse ps)
+  do  unions <- gets sUnions
+      foldM (\acc (pat, p) -> wrap acc (Erase.peelPattern unions pat, p)) body0 (reverse ps)
   where
     wrap acc (pat@(A.At _ p), (n, cls)) =
       case p of
@@ -193,10 +195,6 @@ specExpr se (A.At region e) =
     Can.Let (Can.Def _ [] rhs) body | BrowserFx.isVisibilityInfo rhs -> specExpr se body
     Can.Let def body -> specLet se [def] False body
     Can.LetRec defs body -> specLet se defs True body
-    Can.LetDestruct (A.At _ Can.PAnything) x body ->
-      do  x' <- specExpr se x
-          b' <- specExpr se body
-          return (MExpr (mRep b') (MSeq x' b'))
     Can.List xs ->
       do  cls <- exprClass se region e
           xs' <- mapM (specExpr se) xs
@@ -239,10 +237,16 @@ specExpr se (A.At region e) =
           bs <- forM branches (\(Can.CaseBranch p b) -> (,) <$> specPat se p <*> specExpr se b)
           return (MExpr cls (MCase s' bs))
     Can.LetDestruct pat x body ->
-      do  x' <- specExpr se x
-          pat' <- fitPat (mRep x') <$> specPat se pat
-          b' <- specExpr se body
-          return (MExpr (mRep b') (MCase x' [(pat', b')]))
+      do  unions <- gets sUnions
+          x' <- specExpr se x
+          case Erase.peelPattern unions pat of
+            A.At _ Can.PAnything ->
+              do  b' <- specExpr se body
+                  return (MExpr (mRep b') (MSeq x' b'))
+            _ ->
+              do  pat' <- fitPat (mRep x') <$> specPat se pat
+                  b' <- specExpr se body
+                  return (MExpr (mRep b') (MCase x' [(pat', b')]))
     Can.VarCtor _ h name _ _
       | moduleChars h ++ "." ++ N.toChars name == "elm/core:Basics.True" -> return (MExpr CEnum (MLit (LInt 1)))      -- Bool is 0 or 1 in C
       | moduleChars h ++ "." ++ N.toChars name == "elm/core:Basics.False" -> return (MExpr CEnum (MLit (LInt 0)))
@@ -313,8 +317,10 @@ fitPat c p =
 
 
 specPat :: SEnv -> Can.Pattern -> SM MPat
-specPat se pat@(A.At region p) =
-  do  cls <- patClass se pat
+specPat se pat0 =
+  do  unions <- gets sUnions
+      let pat@(A.At region p) = Erase.peelPattern unions pat0          -- ERASE-1: `C p` of an erased type is `p`
+      cls <- patClass se pat
       let mk = return . MPat cls
       case p of
         Can.PAnything -> mk PWild
@@ -471,6 +477,7 @@ specCall' se region resNode fregion f args =
         RKernel name key arity -> overrideKernelClass name <$> known arity (\as -> MCall (MExpr CRef (MKernel name key)) as) args'
         RClone c arity isVal -> known arity (cloneCall c isVal) args'
         RCtor name tag arity | arity > 0 -> known arity (\as -> MCall (MExpr CRef (MCtor name tag (Key [ ByClass (boxed (mRep a)) | a <- as ]))) as) args'
+        RErased -> known 1 erasedNode args' >>= sameClass args'
         RLocal n ->
           do  cls <- exprClass se region resNode
               hcls <- exprClass se fregion f
@@ -479,6 +486,11 @@ specCall' se region resNode fregion f args =
         RNone -> return unitLit
         _ -> unsupported "a call of this kind of name" region
   where
+    -- ERASE-1: the value of `C x` is that of `x`, and its class too: both come from the same instance of the type's parameters
+    sameClass as r =
+      case as of
+        [a] | mRep a /= mRep r -> report ("internal: an erased constructor changes the class of its argument at " ++ regionText region) >> return r
+        _ -> return r
     known arity mk args'
       | n == arity =
           do  cls <- exprClass se region resNode
@@ -499,6 +511,14 @@ specCall' se region resNode fregion f args =
       | otherwise = MCall (MExpr CRef (MGlobal c)) as
 
 
+-- | ERASE-1: the constructor of an erased type applied to its argument
+erasedNode :: [MExpr] -> MNode
+erasedNode as =
+  case as of
+    [a] -> mNode a
+    _ -> MLit LUnit          -- not reached: the constructor has one argument
+
+
 -- a name used as a value (no arguments)
 specRef :: SEnv -> A.Region -> Can.Expr_ -> SM MExpr
 specRef se region e =
@@ -515,6 +535,7 @@ specRef se region e =
               return (MExpr cls (MLocal n))
         RCtor name tag 0 -> return (MExpr cls (MCtor name tag (Key [])))
         RCtor name tag arity -> partialApp se region e arity (\as -> MCall (MExpr CRef (MCtor name tag (Key [ ByClass (boxed (mRep a)) | a <- as ]))) as) []
+        RErased -> partialApp se region e 1 erasedNode []     -- ERASE-1: `C` as a function is `\x -> x`
         RLit l -> return (MExpr cls (MLit l))
         RRec [] -> return (MExpr cls (MRecord []))
         RRec names -> partialApp se region e (length names) (\as -> MRecord (List.sortOn (\(n, _) -> (length n, n)) (zip names as))) []

@@ -23,6 +23,7 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.Derived as Derived
+import qualified Ficus.Mono.Erase as Erase
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, HKey(..), failUnit, helper, needObj, needClass, clsOf, ctorsOf)
 import Ficus.Mono.CGen.CText (unusedOk, boxedClass, abiClass, wordSel, wordMk)
@@ -663,9 +664,11 @@ genHelper info k name =
               dictWalk kt vt "x" (\kk vv -> do { emit "fic_sb_puts(b, \"(\");"; showStmt info kt "b" kk; emit "fic_sb_puts(b, \",\");"; showStmt info vt "b" vv; emit "fic_sb_puts(b, \")\");" })
               emit "fic_sb_puts(b, \"]\");"
         TyCon "elm/core:Set.Set" [e] ->
-          do  needObj [CRef]
+          do  -- ERASE-1: an erased Set is its Dict
+              let erased = Erase.isErased (iUnions info) "elm/core:Set.Set"
+              when (not erased) (needObj [CRef])
               emit "fic_sb_puts(b, \"Set.fromList [\");"
-              dictWalk e TyUnit (fl [CRef] 0 ("((" ++ objType [CRef] ++ " *)x)")) (\kk _ -> showStmt info e "b" kk)
+              dictWalk e TyUnit (if erased then "x" else fl [CRef] 0 ("((" ++ objType [CRef] ++ " *)x)")) (\kk _ -> showStmt info e "b" kk)
               emit "fic_sb_puts(b, \"]\");"
         TyCon "elm/core:Array.Array" [e] ->
           do  let ec = clsOf info e
@@ -698,6 +701,12 @@ genHelper info k name =
                     showStmt info e "b" "el"
               emit "}"
               emit "fic_sb_puts(b, \"]\");"
+        -- ERASE-1: the value is the field; the constructor's name comes from the type
+        _ | Just (c, f) <- Erase.erasedField (iUnions info) t ->
+          do  emit ("fic_sb_puts(b, \"" ++ c ++ " \");")
+              emit "{ int64_t s0 = b->n;"
+              indented (showStmt info f "b" "x")
+              emit "  fic_sb_wrap_arg(b, s0); }"
         TyCon n args | Just ctors <- ctorsOf info n args, Map.member n (iUnions info) -> customShow n ctors
         _ -> emit "fic_sb_puts(b, \"{}\");"          -- an opaque value (Regex): Elm prints {} (decision L29)
 

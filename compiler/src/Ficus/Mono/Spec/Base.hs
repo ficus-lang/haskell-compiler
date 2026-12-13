@@ -42,6 +42,7 @@ import qualified AST.Prim.Name as N
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Effects (Direction, Manager(..))
+import Ficus.Mono.Erase (Reps)
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Marks (Marks)
 import Ficus.Mono.Spec.Growth (Growth)
@@ -123,7 +124,7 @@ data S =
     , sErrors :: [String]
     , sMarks :: Marks
     , sTops :: Map.Map String Src
-    , sEnums :: Map.Map String Bool
+    , sEnums :: Reps                              -- the enumerations, and the erased types (ERASE-1)
     , sHoist :: Set.Set (String, Int)                   -- local polymorphic values whose let body is being specialized
     , sHoisted :: Map.Map (String, Int) (Set.Set Int)    -- their clones that the body uses (evaluated once at the binding)
     , sPvClass :: Map.Map String Class            -- the class of the variable that holds such a clone's value
@@ -245,6 +246,7 @@ data Ref
   | RClone CloneId Int Bool            -- clone, arity, is a value
   | RLocal String                      -- parameter or local value
   | RCtor String Int Int               -- constructor name, tag, number of arguments
+  | RErased                            -- ERASE-1: the constructor of an erased type: a function of one argument that gives its argument
   | RRec [String]                      -- the constructor function of a record alias: the field names in argument order
   | RLit MLit                          -- (A5c) a member that is a literal (`zero` of Int and Float)
   | RNone

@@ -36,6 +36,7 @@ import qualified AST.Prim.TypeName as T
 import qualified AST.WellKnown as WK
 import Ficus.Mono.Class
 import Ficus.Mono.Effects (effectClassOf)
+import Ficus.Mono.Erase (Reps, TypeRep(..))
 import qualified Ficus.Mono.Sized as Sized
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), moduleChars, regionText)
@@ -118,12 +119,12 @@ unresolvedNumber env t =
     firstJust ts = case [ n | Just n <- map (unresolvedNumber env) ts ] of { n : _ -> Just n; [] -> Nothing }
 
 
-classOfT :: Map.Map String Bool -> Env -> TType -> Class
+classOfT :: Reps -> Env -> TType -> Class
 classOfT enums env t =
   case t of
     TCon h n args ->
       let name = moduleChars h ++ "." ++ N.toChars (T.nameToName n)
-      in classOfName enums name (length args)
+      in classOfName enums name (map go args)
     TFun _ _ -> CRef
     TUnit -> CUnit
     TPair a b -> CStruct [boxed (go a), boxed (go b)]
@@ -147,7 +148,7 @@ classOfT enums env t =
 -- all the fields of a record type with their (boxed) classes, in the order of N.Name (shorter names first, then by
 -- characters; Elm's Map of fields) that is the order of the struct. An extensible record `{ a | x : Float }` is
 -- completed from the layout that its row variable has in the key (ByLayout: the fields the variable stands for)
-rowFieldsT :: Map.Map String Bool -> Env -> TType -> Maybe [(String, Class)]
+rowFieldsT :: Reps -> Env -> TType -> Maybe [(String, Class)]
 rowFieldsT enums env t =
   case t of
     TRecord fs Nothing -> Just (own fs)
@@ -163,8 +164,9 @@ rowFieldsT enums env t =
     own fs = [ (N.toChars k, boxed (classOfT enums env v)) | (k, v) <- Map.toList fs ]
 
 
-classOfName :: Map.Map String Bool -> String -> Int -> Class
-classOfName enums name _ =
+-- the arguments' classes are only looked at for an erased type (ERASE-1)
+classOfName :: Reps -> String -> [Class] -> Class
+classOfName enums name args =
   case name of
     _ | Map.member ("sized:" ++ name) enums, Just s <- Sized.sizedOfTypeId name -> Sized.classOfSized s
     _ | Just c <- effectClassOf name -> c           -- E1: the platform kernel types (Ficus.Mono.Effects)
@@ -182,13 +184,32 @@ classOfName enums name _ =
     "elm/regex:Regex.Regex" -> CRef            -- declared with one constructor without fields: the compiled program (runtime/fic_regex.h)
     "elm/file:File.File" -> CRef               -- WEB-file: declared with one constructor without fields: runtime/fic_file.h
     "author/project:FicOverlayRegex.Caps" -> CRef
-    _ -> case Map.lookup name enums of { Just True -> CEnum; _ -> CRef }
+    _ ->
+      case Map.lookup name enums of
+        Just RepEnum -> CEnum
+        Just (RepErased field) -> erasedClass enums args field
+        _ -> CRef
 
 
-classOfM :: Map.Map String Bool -> MType -> Class
+-- | ERASE-1: the class of the field of an erased type, with the classes of the type's arguments at its parameters. Ficus.Mono.Erase
+-- marks only types for which this ends; a part of a record or tuple is not followed further than its own class.
+erasedClass :: Reps -> [Class] -> MType -> Class
+erasedClass enums args field =
+  case field of
+    TyCon ('#' : ds) [] | [(i, "")] <- reads ds, c : _ <- drop i args -> c
+    TyCon n xs -> classOfName enums n (map go xs)
+    TyFun _ _ -> CRef
+    TyRecord fs -> CStruct [ boxed (go x) | (_, x) <- fs ]
+    TyTuple xs -> CStruct (map (boxed . go) xs)
+    TyUnit -> CUnit
+  where
+    go = erasedClass enums args
+
+
+classOfM :: Reps -> MType -> Class
 classOfM enums t =
   case t of
-    TyCon n args -> classOfName enums n (length args)
+    TyCon n args -> classOfName enums n (map (classOfM enums) args)
     TyFun _ _ -> CRef
     TyRecord fs -> CStruct [ boxed (classOfM enums x) | (_, x) <- fs ]
     TyTuple xs -> CStruct (map (boxed . classOfM enums) xs)
@@ -228,7 +249,7 @@ mtypeOf env t =
     go = mtypeOf env
 
 
-appClassOf :: Map.Map String Bool -> Env -> TType -> AppClass
+appClassOf :: Reps -> Env -> TType -> AppClass
 appClassOf enums env t =
   case t of
     TCon h n [e] | moduleChars h ++ "." ++ N.toChars (T.nameToName n) == "elm/core:List.List" -> AList (boxed (classOfT enums env e))

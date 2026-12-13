@@ -28,10 +28,12 @@ import qualified AST.Constraints as Constraints
 import qualified AST.Prim.Module as Module
 import qualified String
 import qualified AST.Prim.Name as N
+import qualified AST.Prim.TypeName as T
 import qualified AST.Selectors as Selectors
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel
+import qualified Ficus.Mono.Erase as Erase
 import Ficus.Mono.Effects (leafKernelId, mapKernelKind, portKernelId)
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Overlay (overlayId, randomOverlayPrefix, vectorModuleId)
@@ -131,9 +133,11 @@ resolve se region e =
            (cid, arity) : _ -> return (RKernel cid (Key []) arity)
            [] -> report ("the kernel function Elm.Kernel." ++ kmod ++ "." ++ N.toChars name ++ " is not in the kernel table (Ficus.Mono.Kernel), at " ++ regionText region) >> return RNone
     Can.VarCtor _ _ name idx (Can.Forall _ tipe) ->
-      return (case recordCtor tipe of
-                Just names -> RRec names
-                Nothing -> RCtor (N.toChars name) (Index.toMachine idx) (arrows tipe))
+      do  unions <- gets sUnions
+          return (case recordCtor tipe of
+                    Just names -> RRec names
+                    Nothing | maybe False (Erase.isErased unions) (ctorOf tipe) -> RErased     -- ERASE-1
+                            | otherwise -> RCtor (N.toChars name) (Index.toMachine idx) (arrows tipe))
     _ -> return RNone
   where
     ctx = seCtx se
@@ -149,6 +153,12 @@ resolve se region e =
               return (RKernel (leafKernelId home) (Key [ByClass (boxed c)]) 1)
         _ -> report ("internal: no type for the leaf of the effect manager " ++ home ++ " at " ++ regionText region) >> return RNone
     arrows t = case t of { Can.TLambda _ r -> 1 + arrows r; _ -> 0 :: Int }
+    -- the type that a constructor makes
+    ctorOf t =
+      case t of
+        Can.TLambda _ r -> ctorOf r
+        Can.TType h n _ -> Just (moduleChars h ++ "." ++ N.toChars (T.nameToName n))
+        _ -> Nothing
 
     -- a port has no definition of its own, in its own module or in a module that imports it (FIX-ports)
     portOrGlobal h n =
@@ -254,7 +264,12 @@ resolve se region e =
                     _ -> foreignOrTop' k
               | otherwise -> foreignOrTop' cid0
 
-    foreignOrTop' cid =
+    foreignOrTop' cid | cid `elem` Erase.bytesDecoderKernels =
+      do  unions <- gets sUnions
+          if Erase.isErased unions Erase.bytesDecoderId then return RErased else foreignOrTopAs cid     -- ERASE-1
+    foreignOrTop' cid = foreignOrTopAs cid
+
+    foreignOrTopAs cid =
       case kernelArity cid of
         Just arity ->
           do  ms <- subst cid

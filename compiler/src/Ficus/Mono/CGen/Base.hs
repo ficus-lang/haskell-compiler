@@ -39,10 +39,10 @@ import qualified Data.Set as Set
 import Ficus.Mono.VecStore (Store(..))
 import Ficus.Mono.ManagerTable (Slot(..), MapPairs(..))
 import Ficus.Mono.Class
+import qualified Ficus.Mono.Erase as Erase
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Ir
 import Ficus.Mono.Spec (classOfM)
-import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Tail (Jumps)
 
 
@@ -103,6 +103,7 @@ data Info =
     , iView :: Maybe MDef                            -- DOM-b: the view clone of a browser program (Ficus.Mono.BrowserProgram)
     , iUrl :: (Maybe MDef, Maybe MDef)               -- DOM-d: an application's urlChange and urlRequest clones
     , iUnique :: Map.Map CloneId UniqueClaim        -- HOIST-1: the uniqueness claims (Ficus.Mono.Hoist, checked by Ficus.Mono.HoistCheck)
+    , iReps :: Erase.Reps                           -- the enumerations and the erased types, for `clsOf`
     , iGuards :: Map.Map CloneId RangeClaim         -- RANGE-3: the loops with a fast loop F (Ficus.Mono.RangeGuard, checked by RangeGuardCheck)
     }
 
@@ -273,7 +274,7 @@ needClass info c =
 
 
 clsOf :: Info -> MType -> Class
-clsOf info = classOfM (Map.union (Sized.sizedEnums (iUnions info)) (Map.map usEnum (iUnions info)))
+clsOf info = classOfM (iReps info)
 
 
 -- the constructors of a custom type with the arguments of the exact type put in

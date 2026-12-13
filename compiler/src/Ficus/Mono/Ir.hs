@@ -147,6 +147,7 @@ data UnionShape =
   UnionShape
     { usEnum :: Bool
     , usCtors :: [(String, Int, [MType])]
+    , usErased :: Maybe MType               -- ERASE-1: the field of a type that is held as its field (Ficus.Mono.Erase)
     }
   deriving (Show)
 
