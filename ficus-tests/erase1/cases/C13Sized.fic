@@ -1,0 +1,115 @@
+module Main exposing (main)
+
+-- Sized numbers, vectors and lazy values under erased types, and erased types inside them.
+-- ERASED Octet Wide Row Cell Later Single
+
+import Float32 exposing (Float32)
+import Lazy exposing (Lazy, lazyValue, makeLazy)
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+type Octet
+    = Octet Word8
+
+
+type Wide
+    = Wide Word64
+
+
+type Single
+    = Single Float32
+
+
+type Row
+    = Row (Vector Cell)
+
+
+type Cell
+    = Cell Int
+
+
+type Later a
+    = Later (Lazy a)
+
+
+type Stream
+    = Cons Int (Later Stream)
+
+
+from : Int -> Stream
+from n =
+    Cons n (Later (makeLazy (\_ -> from (n + 1))))
+
+
+nth : Int -> Stream -> Int
+nth k (Cons x (Later rest)) =
+    if k <= 0 then
+        x
+
+    else
+        nth (k - 1) (lazyValue rest)
+
+
+bump : Int -> Row -> Row
+bump i (Row cells) =
+    case Vector.get i cells of
+        Just (Cell c) ->
+            Row (Vector.set i (Cell (c + 1)) cells)
+
+        Nothing ->
+            Row cells
+
+
+total : Row -> Int
+total (Row cells) =
+    Vector.foldl (\(Cell c) acc -> acc + c) 0 cells
+
+
+loop : Int -> Row -> Row
+loop n row =
+    if n <= 0 then
+        row
+
+    else
+        loop (n - 1) (bump (modBy 7 n) row)
+
+
+add : Octet -> Octet -> Octet
+add (Octet a) (Octet b) =
+    Octet (a + b)
+
+
+out : List String
+out =
+    let
+        row =
+            Row (Vector.repeat 5 (Cell 1))
+    in
+    [ Debug.toString (add (Octet (Word8.fromInt 200)) (Octet (Word8.fromInt 100)))
+    , Debug.toString (Wide (Word64.fromInt 12345678901))
+    , Debug.toString (Octet (Word8.fromInt 1) == Octet (Word8.fromInt 257))
+    , Debug.toString (Single (Float32.fromFloat 0.5))
+    , Debug.toString (total (loop 1000 row))
+    , Debug.toString (total row)
+    , Debug.toString (bump 2 row)
+    , Debug.toString (Vector.fromList [ Octet (Word8.fromInt 1), Octet (Word8.fromInt 2) ])
+    , Debug.toString (Vector.fromList [ Single (Float32.fromFloat 1.5) ] == Vector.fromList [ Single (Float32.fromFloat 1.5) ])
+    , String.fromInt (nth 3000 (from 0))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        List.map (Debug.log "out") out
+                in
+                ( (), Cmd.none )
+        , update = \_ model -> ( model, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
