@@ -8,6 +8,7 @@ I do not have permission to use this file or folder:
 Check its permissions and those of the folders around it. If it is where the
 output goes, you can also choose another place with --output.
 
+exit 0
 exit 1
 -- PERMISSION DENIED -----------------------------------------------------------
 

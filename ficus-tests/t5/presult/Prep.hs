@@ -4,6 +4,7 @@ module Main where
 -- "OUT FILE ...": the result, and the files it is made from: artifacts-ficus.dat of a package, or NAME.elmi of the project.
 
 import Control.Monad (foldM, forM_)
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -38,8 +39,15 @@ add known file =
         let name = Module.fromString (S.fromChars (map (\c -> if c == '-' then '.' else c) (FP.takeBaseName file)))
         either (fail . ((file ++ ": ") ++)) (\i -> return (Map.insert name i known)) read_
   else
-    do  read_ <- D.fromFile artifacts file
+    do  bytes <- BS.readFile file
+        read_ <- D.fromByteString artifacts (afterStamp bytes)
         either (fail . ((file ++ ": ") ++)) (\new -> return (Map.union known (Map.mapMaybe public new))) read_
+
+
+-- CACHE-4: the header of Ficus.CacheStamp (four bytes 0xFF and one line) is before the content
+afterStamp :: BS.ByteString -> BS.ByteString
+afterStamp bytes =
+  if BS.take 4 bytes == BS.pack [255, 255, 255, 255] then BS.drop 1 (BS.dropWhile (/= 10) bytes) else bytes
 
 
 -- as Elm.Details.dArtifactCache

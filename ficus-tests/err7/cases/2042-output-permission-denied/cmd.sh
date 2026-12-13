@@ -4,5 +4,9 @@ mkdir ro; chmod 555 ro
 "$ELM" make src/Main.elm --output=ro/sub/main.js > out.txt 2>&1; echo "exit $?"; sed -n '/^-- /,$p' out.txt
 # during the build, while the progress line is live: the report, not a deadlock on the progress lock
 chmod -R u+w ro; "$ELM" make src/Main.elm --output=m.js > /dev/null 2>&1; echo "-- touched" >> src/Main.elm
+# CACHE-4: a read-only cache file is replaced (a temporary file renamed over it), so this build succeeds
 chmod 444 elm-stuff/0.19.3*/d.dat elm-stuff/0.19.3*/i.dat elm-stuff/0.19.3*/o.dat
+"$ELM" make src/Main.elm --output=m.js > out.txt 2>&1; echo "exit $?"
+# a read-only cache folder cannot take a new file: nothing is compiled, so the first file to write is d.dat, and the report names it
+chmod 555 elm-stuff/0.19.3*
 "$ELM" make src/Main.elm --output=m.js > out.txt 2>&1; echo "exit $?"; sed 's/.*-- PERMISSION/-- PERMISSION/' out.txt | sed -n '/^-- /,$p'
