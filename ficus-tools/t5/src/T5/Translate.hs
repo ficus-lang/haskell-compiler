@@ -1433,7 +1433,10 @@ monoidFn cx pos t k
       TyCon c [a, b] | nrOcc c `elem` ["Tuple2", "(,)"], k == "append" -> do
         fa <- monoidFn cx pos a k
         fb <- monoidFn cx pos b k
-        [a1, b1, a2, b2] <- mapM fresh ["a", "b", "a", "b"]
+        a1 <- fresh "a"
+        b1 <- fresh "b"
+        a2 <- fresh "a"
+        b2 <- fresh "b"
         pure (Lam [PTup [PVar a1, PVar b1], PTup [PVar a2, PVar b2]] (Tup [app fa [Local a1, Local a2], app fb [Local b1, Local b2]]))
       TyVar v | Just g <- cxGen cx, nrOcc v `elem` gnVars g -> maybe (hole Unmapped "R18" (k ++ " of unknown type") pos) (parameter cx k) (methodTy proj t k [])
       TyCon c _ | r : _ <- rowsFor (cxTable cx) "monoid" c -> pure (Var (Ref (joined r) (Just (joined r)) k))

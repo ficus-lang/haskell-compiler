@@ -6,7 +6,6 @@ module Main
 
 
 import Prelude hiding (init)
-import qualified Data.List as List
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 import Text.Read (readMaybe)
 import qualified System.Environment as Env
@@ -19,14 +18,10 @@ import Commands (init, intro, make, outro, reflow, stack)     -- T5-E1: the comm
 
 import qualified Bump
 import qualified Develop
-import qualified GuiApp
 import qualified GuiCmd
 import qualified Diff
 import qualified FicusTest
-import qualified Init
-import qualified InitFiles
 import qualified Install
-import qualified Make
 import qualified Native
 import qualified Wasm
 import qualified Publish

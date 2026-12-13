@@ -8,10 +8,13 @@ module SelfMain
 
 import Prelude hiding (init)
 
+import qualified System.Environment as Env
+
 import Commands (init, intro, make, outro)
 import qualified Terminal
 
 
 main :: IO ()
 main =
-  Terminal.app intro outro [ init, make ]
+  do  args <- Env.getArgs
+      Terminal.app intro outro [ init, make ] args
