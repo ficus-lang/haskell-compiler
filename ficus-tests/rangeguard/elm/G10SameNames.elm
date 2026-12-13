@@ -31,11 +31,6 @@ vec n =
     Array.initialize n (\i -> i * 7 + 1)
 
 
-at : Int -> Array Int -> Int
-at i v =
-    Maybe.withDefault -5 (Array.get i v)
-
-
 {-| two records of different types, both `r`, next to each other
 -}
 sibling : Int -> Int -> Array Int -> Int
@@ -43,9 +38,9 @@ sibling lo hi v =
     List.range lo hi
         |> List.foldl
             (\i s ->
-                (case Circle { size = at i v + s, name = "c" } of
+                (case Circle { size = Maybe.withDefault 0 (Array.get (i + 1) v), name = "c" } of
                     Circle r ->
-                        r.size * 3
+                        r.size
 
                     Square r ->
                         r.side
@@ -53,16 +48,12 @@ sibling lo hi v =
                     Dot ->
                         0
                 )
-                    + (case Square { corner = i > 2, side = i + at (i + 1) v, weight = s } of
+                    + (case Square { corner = True, side = s, weight = i } of
                         Circle r ->
                             r.size
 
                         Square r ->
-                            if r.corner then
-                                r.side - r.weight
-
-                            else
-                                r.side + r.weight
+                            r.side * 3 - r.weight
 
                         Dot ->
                             1
@@ -78,7 +69,7 @@ param r lo hi v =
     List.range lo hi
         |> List.foldl
             (\i s ->
-                (case Circle { size = at i v, name = "p" } of
+                (case Circle { size = Maybe.withDefault 0 (Array.get i v), name = "p" } of
                     Circle q ->
                         q.size + r
 
@@ -88,18 +79,17 @@ param r lo hi v =
                     Dot ->
                         0
                 )
-                    * (case Square { corner = s > 9, side = at i v - r, weight = r } of
+                    + (case Square { corner = True, side = s, weight = i } of
                         Circle q ->
                             q.size
 
                         Square q ->
-                            q.side + q.weight * 2 + r
+                            q.side - q.weight
 
                         Dot ->
                             1
                       )
-                    + s
-                    - r
+                    + r
             )
             r
 
@@ -111,7 +101,7 @@ inner lo hi v =
     List.range lo hi
         |> List.foldl
             (\i s ->
-                case Two (at i v) s of
+                case Two (Maybe.withDefault 0 (Array.get i v)) s of
                     Two r t ->
                         (case
                             Two
@@ -125,7 +115,7 @@ inner lo hi v =
                                 r
                          of
                             Two t2 r3 ->
-                                t2 - r3 * 2 + t
+                                t2 - r3
 
                             One t2 ->
                                 t2
@@ -146,9 +136,9 @@ write lo hi v =
         |> List.foldl
             (\i w ->
                 Array.set i
-                    ((case Circle { size = at i w, name = "w" } of
+                    ((case Circle { size = Maybe.withDefault 0 (Array.get i w), name = "w" } of
                         Circle r ->
-                            r.size + i
+                            r.size
 
                         Square r ->
                             r.side
@@ -156,12 +146,12 @@ write lo hi v =
                         Dot ->
                             0
                      )
-                        + (case Square { corner = i == 0, side = at i w, weight = i } of
+                        + (case Square { corner = True, side = i, weight = 4 } of
                             Circle r ->
                                 r.size
 
                             Square r ->
-                                r.side * 10 + r.weight
+                                r.side * r.weight
 
                             Dot ->
                                 1
