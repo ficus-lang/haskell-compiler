@@ -75,6 +75,7 @@ def main():
         for s in (os.path.join(TOOL, "lib"), kernels.KERNEL): merge(s, lib)
         # exit 2: other commands (repl, reactor, ...) have UNMAPPED declarations, left out with what needs them
         step("translate", [t5, "translate", "--hie", a.hie, "--out", out, "--lib", lib, "--names", os.path.join(TOOL, "t5-names.tsv"),
+                           "--expect", os.path.join(TOOL, "expect"),
                            "--subset", "all", "+RTS", "-M6g", "-RTS"], ROOT, env, 3000, ok=(0, 2))
         kernels.project(d, [out, lib])
     if "c" in run:
