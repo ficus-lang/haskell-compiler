@@ -15,6 +15,7 @@ import kernels
 
 CASES = os.path.join(HERE, "kernels")
 DIRS = ["compiler/src", "src/utils", "src/sequential", "builder/src"]
+AUTOGEN = "autogen"
 BY_HAND = ["BenchSize", "Counter"]          # modules of the cases with a Ficus text and C of their own
 
 MAIN = r'''module Main exposing (main)
@@ -74,13 +75,14 @@ def sources(H, work, cases):
     # for the splices of embedFiles, and for t5 (T5.Embedded)
     for x in ("runtime", "overlay", "core-packages", "elm.cabal"):
         if not os.path.lexists(os.path.join(d, x)): os.symlink(os.path.join(ROOT, x), os.path.join(d, x))
-    H.write(os.path.join(d, "src/utils", "Paths_elm.hs"), "module Paths_elm (version) where\n\nimport Data.Version (Version, makeVersion)\n\n\nversion :: Version\nversion = makeVersion [0,19,3]\n")
+    # what Cabal makes is not a source of the compiler: t5 has a value of its own for it (T5.Embedded)
+    H.write(os.path.join(d, AUTOGEN, "Paths_elm.hs"), "module Paths_elm (version) where\n\nimport Data.Version (Version, makeVersion)\n\n\nversion :: Version\nversion = makeVersion [0,19,3]\n")
     return d
 
 
 def ghc(packages):
     """with the HIE files that t5 reads"""
-    return ["ghc", "-v0", "-w", "-j1", "-O1", "-DFICUS_PERSISTENT_TYPES", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "-i" + ":".join(DIRS)] + packages
+    return ["ghc", "-v0", "-w", "-j1", "-O1", "-DFICUS_PERSISTENT_TYPES", "-fwrite-ide-info", "-outputdir", "o", "-hiedir=hie", "-i" + ":".join(DIRS + [AUTOGEN])] + packages
 
 
 def haskell(H, work, packages):

@@ -369,9 +369,10 @@ def main():
         sys.stdout.flush()
     ran, failed = (0, 0) if a.modules else programs(t5, compiler, work)
     if not a.modules:
-        import pilots
-        try: differing += pilots.check(sys.modules[__name__], t5, compiler, work, packages)
-        except Failed as e: errors += 1; print("FAIL pilots: %s" % e)
+        import pilots, presult
+        for pilot in (pilots.check, presult.gate):
+            try: differing += pilot(sys.modules[__name__], t5, compiler, work, packages)
+            except Failed as e: errors += 1; print("FAIL pilots: %s" % e)
     if errors or differing or lost or failed:
         print("t5: FAIL: %d of %d cases differ, %d modules not run, %d functions lost, %d checks of programs failed" % (differing, cases, errors, lost, failed))
         return 1

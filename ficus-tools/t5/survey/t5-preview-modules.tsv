@@ -35,6 +35,7 @@ Ficus.Mono.Spec.Expr	1	0
 Ficus.Mono.Spec.Main	1	0
 Ficus.Mono.Spec.Resolve	1	0
 Ficus.ResolveTrace	1	0
+Generate.JavaScript.Builder	1	0
 Type.Dump	1	0
 ThreadSafe.Writes	1	0
 FicusTest.Find	1	0
@@ -224,7 +225,6 @@ Ficus.ScriptEscape	0	0
 Generate.C	0	0
 Generate.Html	0	0
 Generate.JavaScript	0	0
-Generate.JavaScript.Builder	0	0
 Generate.JavaScript.Functions	0	0
 Generate.JavaScript.Name	0	0
 Generate.Mode	0	0

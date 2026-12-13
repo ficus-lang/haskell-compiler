@@ -61,6 +61,7 @@ Unmapped	R18	class Context	1
 Unmapped	R18	constraint MonadSnap	1
 Unmapped	R18	do block in the monad variable m	1
 Unmapped	R18	monad variable m	1
+Unmapped	R20	calls itself on every path	1
 Unmapped	R20	recursive value locals'	1
 Unmapped	R20	recursive value rs	1
 Unmapped	R22	do block in StateT over IO	1

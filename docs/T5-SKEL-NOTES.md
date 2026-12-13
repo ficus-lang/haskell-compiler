@@ -859,3 +859,106 @@ Two small rules: `unsafePerformIO (do { v <- lookupEnv ..; return (case v of ..)
 t5 now refuses a HIE file that was made from another version of its source. Until now it took types from the old one, and the assumed check failed with type errors far from the cause.
 
 `growPools` grows in place since the merge, and `check/store` uses it so. `survey/t5-cells.tsv` is unchanged: `Ficus.Flags.ficusChecks` is still the only top level value that reads a cell.
+
+## 3. What is left of laziness
+
+### The two strict values: `rced` and `workers`
+
+Both hold a partial function or a recursion, and both stay strict.
+
+- `rced` (`terminal/src/Make.hs`, `if rcMode then .. else Right program`). Without `rcMode` it is `Right program`: no work. With `rcMode`, `counted = rced >>= ..`, and `case unboxChecked of` takes `counted` apart on every path. Between the definition and that `case` there are only `lookupEnv` calls and lines on stderr. So Haskell computes it whenever Ficus does; only the order of a crash and a statistics line could differ.
+- `workers` (`Ficus.Mono.Unbox.unboxProgram`, from `analyse`) cannot fail and ends. The only partial functions below `analyse` are two `maximum (0 : ..)`. Its loop gives `new` only clones that were not refused before, so `refused` grows in every round, and there are finitely many clones. Haskell computes it on nearly every path as well. The exception is `FICUS_S2_NO_UNBOX=1 FICUS_UNBOX_STATS=1` with `--no-rc`, where nothing prints the statistics: there Ficus does unneeded work, with the same output.
+
+### What constructors, lists and functions as values get
+
+Ficus computes a field, an element and the argument of an unknown function at once; Haskell does so when they are used. R28 cannot delay them, as the type of the field would change. `T5.Held` lists each one that holds a partial
+function ("may crash"), a call of a function with one ("inside") or a recursion: `survey/t5-held.tsv`. Needed for C:
+
+| holds | field | record | tuple | list element | function value | library call |
+|---|---:|---:|---:|---:|---:|---:|
+| a partial function | 76 | 32 | 29 | 20 | 3 | 139 |
+| a function with one inside | 52 | 67 | 60 | 36 | 12 | 307 |
+| a recursion on a part of what was taken apart | 134 | 44 | 63 | 104 | 1 | 122 |
+| another recursion | 33 | 12 | 18 | 41 | 1 | 131 |
+
+Two questions: can such a value fail where Haskell does not look at it, and can it run for ever?
+
+**Run for ever: one place, refused now.** `Generate.JavaScript.Builder.makeLevel` makes the indentation levels without end (`Level tabs (makeLevel (n + 1) tabs)`). t5 had translated it, and the translated compiler would have
+hung on every JavaScript output. `T5.Endless` finds such functions: every path calls the function, or its cycle, again at once, and Haskell would finish it (`spin n = spin (n + 1)` is not refused: R28 delays what calls it). They are now UNMAPPED (R20, "calls itself on every path"); for T5-A7: take the depth, `Level Int`, and
+make the tabs from it. It is not needed for C, and **no function needed for C is endless**. Fixture: `check/refused`. The other 105 recursions end: they go down an expression, a pattern or a type by `children` or `dealias`, a list that
+gets shorter (`ClosureChain.chunks`), or branches with one test less (`toDecisionTree`).
+
+**Fail: none.** The partial functions by guard:
+
+| Partial function | Why it cannot fail, used or not |
+|---|---|
+| `maximum` | always `maximum (0 : ..)` or of a list that starts with an element |
+| `minimum` (`Type.Dump`) | behind a match on the empty list, or of `d : ds` |
+| `xs !! i` | `i` comes from `zip [0 ..]` over the same list, or stands behind `i < length xs` |
+| `head`, `last`, `init` | in a branch of a match that excludes the empty list, or of `x : xs`; `D.commaSep` gets no empty list from any caller |
+| `Map.require`, `Map.!` | the key comes from the table itself, or from an import, export or jump target that an earlier phase has checked; Haskell fails for a missing one as well |
+| array `!` (`Graph`) | vertices of the graph that the array was made with |
+| `crash` in `pickPath`, `needsTests`, `Version.compiler` | only for a state that is a compiler bug in Haskell too |
+| inside `bindDefs`, `listFuseStats`, `twinProgram`, `analyse`, `fieldRead` and 45 others | the same, one call further down |
+
+**Test.** `held/HeldPlugin` makes GHC compute these values at once in the Haskell compiler, so a place that the table gets wrong shows as a crash, a loop or another output (`held/test.sh`: 18 cases of its own; the endless
+`makeLevel` was found by it). It leaves alone what t5 refuses with R20. What it computes at once: arguments of constructors, tuples, list cells and unknown functions, of `pure` and `return`, the elements that `map`, `fmap`,
+`<$>` and `zipWith` make at lists, `Maybe`, `Either` and pairs, and the values of `Data.Map`.
+
+| Compared with the ordinary compiler | Programs | Files | Crash, loop or other output |
+|---|---:|---:|---:|
+| `held/compare.py`: all programs of `ficus-tests`, `reactor`, `targets` and `ElmFiccusSamples` to C, every fourth also to C without counts, JavaScript and types | 1,563 | 2,736 outputs | 0 |
+| `t5a4/compare.py identity`: `corpus/pkgs-sample`, `corpus/apps`, `tests/types/cases` (193 rejected, with the whole text of the errors) | 871 | 17,519 | 0 |
+
+The order of some messages differs (packages while they are downloaded; errors of files with the same time, which Elm sorts by time), and differs in the same way between two runs of the ordinary compiler.
+
+What this does not show: programs that take a path none of these takes, and the modules of other commands (`repl`, `publish`, ..).
+
+## 4. Pilot P-result
+
+`Reporting.Result`, `Canonicalize.Pattern` and `Canonicalize.Type`: translated by t5, compiled by Ficus and compared with Haskell (`ficus-tests/t5/presult.py`). The program reads and parses each module of the typed corpus, makes its
+environment from real interface files, and canonicalizes every pattern and every type in it seven times: as it is, and changed in six ways that give errors (arguments too few, too many or of another kind, one name for all variables, unknown constructors and types,
+tuples of five, integers over 64 bits, record constructors, `()` as a type argument). It prints every result and the whole text of every report.
+
+**Result on the whole corpus: 584 projects, 4,325 modules, 10,941,813 lines, 912,120 errors, 0 differing** (the two outputs are the same 629 MB).
+
+| Error | Reports |
+|---|---:|
+| NAMING ERROR | 365,007 |
+| TOO MANY ARGS | 295,878 |
+| TOO FEW ARGS | 155,237 |
+| NAME CLASH | 51,421 |
+| BAD PATTERN | 24,719 |
+| BAD TUPLE | 15,169 |
+| INTEGER TOO LARGE | 3,597 |
+| BAD RECORD EXTENSION | 1,039 |
+| BAD IMPORT (from the environment) | 3 |
+
+Not compared: 10 modules with shaders (t5 refuses the GLSL parser until the fixed point); 334 that import a module without an interface (a package that changed since its release, a module that nothing exposed reaches, tests); 12 that neither program parses, as
+the checks of `.fic` are on; for 5 the environment itself has errors, and those are compared. The gate step `t5` runs 14 of the projects, with every error above but BAD IMPORT.
+
+### For the rate checkpoint
+
+| | |
+|---|---|
+| Haskell lines | 472 (132 + 170 + 170), 34 declarations, all translated |
+| New rules | 0 |
+| New kernels | 0 |
+| Corrections by hand | 0 |
+| Differences found in the translation | 0 |
+| Work | no time on the three modules themselves. The harness (769 lines) took about 1.5 hours of elapsed time, beside item 3; it was not timed separately |
+| Waits for T5-A7 | none of the three |
+
+Two errors were in the harness: `Paths_elm` was among the translated modules, and a version range `a <= v <= b` was not understood.
+
+Time and memory, whole corpus, CPU seconds (Haskell GHC -O1; Ficus through C, gcc -O2). "Reading" is everything before the canonicalizer: interfaces, parser, environment. A round is one pass over all patterns and types, without printing.
+
+| | Haskell | Ficus | Ratio |
+|---|---:|---:|---:|
+| Reading and one round, valid input | 5.2 s, 88 MB | 20.3 s, 68 MB | 3.9 |
+| One more round, valid input | 0.14 s | 0.60 s | 4.2 |
+| One more round, all seven ways | 1.2 s | 8.0 s | 6.7 |
+| The whole run with all text printed | 138 s, 468 MB | 166 s, 303 MB | 1.2 |
+
+Why slower: no function stands out in the profile. About 40% of the time is allocating and freeing (`fic_free_slow` 33%, `fic_alloc` 8%): each step of the `Result` monad makes a few closures that live for a moment, which GHC
+mostly removes by inlining `>>=` with its continuations. With errors the ratio is higher because an error holds the list of possible names: Haskell makes it when the report is printed, Ficus at once. When everything is printed, both make it.
