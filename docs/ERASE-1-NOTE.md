@@ -4,7 +4,7 @@ Branch `feat/erase1`, from `feat/t5-pparser` 05f0c011.
 
 A type with exactly one constructor of one argument is held as that argument; `FICUS_NO_ERASE=1` turns it off. JavaScript is unchanged.
 
-**Where.** In the specializer, where a type gets its class (`Spec.Types.classOfT`, `classOfM`). `Ficus.Mono.Erase` decides once per program from all type definitions and records the field's type in `UnionShape`. The class of `T a` is then the class of the field, as for a type alias. Constructors and patterns disappear while the specializer walks the body, so every later pass sees ordinary code. Later is too late (classes are in keys and layouts); before type checking the constructor's name and members would be lost.
+**Where.** In the specializer, where a type gets its class (`Spec.Types.classOfT`, `classOfM`). `Ficus.Mono.Erase` decides once per program from all type definitions and records the field's type in `UnionShape`. The class of `T a` is then the class of the field, as for a type alias. Constructors and patterns disappear in the specializer; later passes see ordinary code. Later is too late (classes are in keys and layouts); before type checking the constructor's name and members would be lost.
 
 | Point | Rule |
 |---|---|
