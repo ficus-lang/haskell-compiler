@@ -40,7 +40,12 @@ rc ctx env live e =
         (r, cell) : _ -> lateSpec ctx env live e r cell
         [] ->
           do  split <- trySplit ctx env' live e
-              e' <- rcNode ctx env' live (maybe e id split)
+              -- the dealias may take the last use of a variable away (`let n = q in ..` with `n` not used): it is dead now, start again
+              let orphan e1 = or [ not (Set.member n fvE1) && not (Set.member n live) | let fvE1 = fvNames ctx e1, n <- Map.keys env' ]
+              e' <- case split of
+                      Just e1 | orphan e1 -> rc ctx env' live e1
+                      Just e1 -> rcNode ctx env' live e1
+                      Nothing -> rcNode ctx env' live e
               return (if null dead then e' else MExpr (mRep e) (MDrop dead e'))
 
 

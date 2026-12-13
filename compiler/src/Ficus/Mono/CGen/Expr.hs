@@ -33,8 +33,8 @@ import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.Derived as Derived
 import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
-import Ficus.Mono.CGen.CText (constText, functionName, globalName, localName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, scoped, declare, local, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
+import Ficus.Mono.CGen.CText (constText, functionName, globalName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
 import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', variable, allocObj, nullary, nullaryOwned, allocObjAt)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
@@ -65,11 +65,11 @@ genExpr :: Info -> MExpr -> CG String
 genExpr info e =
   case mNode e of
     MLit l -> literal (mRep e) l
-    MLocal n -> return (localName n)
+    MLocal n -> local n
     MDup vs b -> do { dupVars vs; genExpr info b }
     MDrop vs b -> do { dropVars vs; genExpr info b }
     MUnpack s c bs b -> do { unpackDrops s c bs; genExpr info b }
-    MSpec s fcs bs mt b -> do { specCode s fcs bs mt; genExpr info b }
+    MSpec s fcs bs mt b -> scoped (do { specCode s fcs bs mt; genExpr info b })
     MFreeTok t b -> do { freeToken t; genExpr info b }
     MReuse t x ->
       case mNode x of
@@ -77,11 +77,13 @@ genExpr info e =
           do  let cs = [ c | ByClass c <- parts ]
               vals <- atomsTo info (zip args cs)
               setWhat ("ctor " ++ nm ++ " (reuse)")
-              allocObjAt (Just (localName t)) cs (show tag ++ "u") vals
+              token <- local t
+              allocObjAt (Just token) cs (show tag ++ "u") vals
         MCall (MExpr _ (MKernel "elm/core:List.cons" (Key [ByClass c]))) [h, tl] ->
           do  vals <- atomsTo info [(h, c), (tl, CRef)]
               setWhat "list cell (reuse)"
-              allocObjAt (Just (localName t)) [c, CRef] "1u" vals
+              token <- local t
+              allocObjAt (Just token) [c, CRef] "1u" vals
         _ -> failWith "internal: a reuse of something that is not a constructor application"
     MOwn b ->
       do  -- R2b 5: `adapt` would put a struct (a global value, a field) into a new box here, and the count added below would go on that
@@ -105,7 +107,7 @@ genExpr info e =
     MCall (MExpr _ (MKernel name key)) args -> kernelCall info (mRep e) name key args
     MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), isFunction d, length args == length (mdParams d) ->
       do  vals <- atomsTo info (zip args (map snd (mdParams d)))
-          let caps = [ localName n | (n, _) <- Map.findWithDefault [] c (iCaptured info) ]
+          caps <- mapM (local . fst) (Map.findWithDefault [] c (iCaptured info))
           adaptOwn (mdResult d) (mRep e) (functionName d ++ "(" ++ List.intercalate ", " (caps ++ vals) ++ ")")
     MCall (MExpr _ (MCtor nm tag (Key parts))) args ->
       do  let cs = [ c | ByClass c <- parts ]
@@ -138,9 +140,11 @@ genExpr info e =
           return t
     MLetVal n v b ->
       do  v' <- genExpr info v
-          emit (classType (mRep v) ++ " " ++ localName n ++ " = " ++ v' ++ ";")
-          when (take 3 n == "_pv") (emit ("(void)" ++ localName n ++ ";"))      -- a hoisted polymorphic value may be unused
-          genExpr info b
+          scoped $
+            do  x <- declare n
+                emit (classType (mRep v) ++ " " ++ x ++ " = " ++ v' ++ ";")
+                when (take 3 n == "_pv") (emit ("(void)" ++ x ++ ";"))      -- a hoisted polymorphic value may be unused
+                genExpr info b
     MSeq a b ->
       do  a' <- genExpr info a
           emit ("(void)(" ++ a' ++ ");")
@@ -218,8 +222,9 @@ genCase info ends finish scrut branches =
           (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if dropTop then drop 1 conds else conds
                  , do  forM_ binds $ \(n, c, path) ->
-                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
-                             emit ("(void)" ++ localName n ++ ";")
+                         do  x <- declare n
+                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ x ++ ";")
                        finish body )
     -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
     go _ [] = emit "FIC_UNREACHABLE();"
@@ -228,8 +233,9 @@ genCase info ends finish scrut branches =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if null conds then "1" else List.intercalate " && " conds
                  , do  forM_ binds $ \(n, c, path) ->
-                         do  emit (classType c ++ " " ++ localName n ++ " = " ++ path ++ ";")
-                             emit ("(void)" ++ localName n ++ ";")
+                         do  x <- declare n
+                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit ("(void)" ++ x ++ ";")
                        finish body )
 
 
