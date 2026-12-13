@@ -72,8 +72,9 @@ traceLines :: IO String
 traceLines =
   do  let value = ResolveTrace.emit ["c\tone", "c\ttwo"] (40 + length edges)
           nothing = ResolveTrace.emit [] value
-      text <- value `seq` nothing `seq` E.evaluate nothing >>= \n -> fmap ((show n ++ " ") ++) (readFile "trace.txt")
-      return (Show.bool ResolveTrace.enabled ++ show value ++ concatMap (map tab) (lastTwo (lines text)))
+      n <- E.evaluate nothing
+      text <- readFile "trace.txt"
+      return (Show.bool ResolveTrace.enabled ++ show n ++ " " ++ concatMap (map tab) (lastTwo (lines text)))
   where
     tab c = if c == '\t' then '|' else c
     lastTwo ls = drop (length ls - 2) ls
