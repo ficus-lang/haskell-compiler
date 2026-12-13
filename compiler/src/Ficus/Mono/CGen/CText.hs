@@ -221,17 +221,22 @@ staticLiteral str =
 
 staticString :: String -> Int -> String
 staticString str i =
-  let (lit0, n) = cString str
-      lit = LiteralGuard.guardMarks lit0     -- T5-E1: no runtime name in a literal's C text
+  let (lit, n) = cStringWith LiteralGuard.guardPieces str     -- T5-E1: no runtime name in a literal's C text
   in "static struct { fic_hdr h; int64_t len; int64_t cps; char data[" ++ show (n + 1) ++ "]; } fic_slit" ++ show i
      ++ " = { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, " ++ show n ++ ", " ++ show (length str) ++ ", \"" ++ lit ++ "\" };"
 
 
 -- a C string literal body and its length in bytes (UTF-8, octal escapes for anything but printable ASCII)
 cString :: String -> (String, Int)
-cString s =
+cString =
+  cStringWith id
+
+
+-- | the escaped pieces, one per byte, pass through `pieces` (T5-E1: LiteralGuard)
+cStringWith :: ([String] -> [String]) -> String -> (String, Int)
+cStringWith pieces s =
   let bytes = concatMap utf8 s
-  in (concatMap esc bytes, length bytes)
+  in (concat (pieces (map esc bytes)), length bytes)
   where
     esc b
       | b == 34 = "\\\""

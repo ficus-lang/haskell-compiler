@@ -1,5 +1,5 @@
 module Ficus.Mono.CGen.LiteralGuard
-  ( guardMarks
+  ( guardPieces
   )
   where
 
@@ -10,10 +10,14 @@ module Ficus.Mono.CGen.LiteralGuard
 -- split comes after `i` or `I`, and octal escapes have three digits.
 
 
-guardMarks :: String -> String
-guardMarks text =
-  case text of
-    'f' : 'i' : 'c' : '_' : rest -> "fi\" \"c_" ++ guardMarks rest
-    'F' : 'I' : 'C' : '_' : rest -> "FI\" \"C_" ++ guardMarks rest
-    c : rest -> c : guardMarks rest
-    [] -> []
+-- | over the escaped pieces of the literal, one per byte (CText.cString): a loop with an accumulator, so that the port, where a String
+-- is not a list, walks a list once and keeps no stack
+guardPieces :: [String] -> [String]
+guardPieces = go []
+  where
+    go acc pieces =
+      case pieces of
+        "f" : "i" : "c" : "_" : rest -> go ("_" : "c" : "i\" \"" : "f" : acc) rest
+        "F" : "I" : "C" : "_" : rest -> go ("_" : "C" : "I\" \"" : "F" : acc) rest
+        piece : rest -> go (piece : acc) rest
+        [] -> reverse acc
