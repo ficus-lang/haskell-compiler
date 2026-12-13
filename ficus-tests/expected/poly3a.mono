@@ -15,33 +15,18 @@ clone c8   def: author/project:Poly3a.noneInt   key: ()   kind: value   init: 19
 clone c9   def: author/project:Poly3a.noneString   key: ()   kind: value   init: 20   needs: 
 clone c10   def: author/project:Poly3a.main   key: ()   kind: value   init: 21   needs: c0,c1,c2,c3,c4,c5,c6,c7,c8,c9
 -- program: 44 clones, reachable from main, dependencies first
-clone c2   def: author/project:Poly3a.unbox   key: (v0=i64)   name: unbox__i64   kind: function   params: _p0:ref   result: i64
-  Case :: i64
-    Local _p0 :: ref
-    branch Box #0 v :: i64 :: ref
-      Local v :: i64
-clone c3   def: author/project:Poly3a.wrap   key: (v0=i64)   name: wrap__i64   kind: function   params: x:i64   result: ref
-  Call :: ref
-    Ctor Box tag 0 (v0=i64) :: ref
-    Local x :: i64
-clone c4   def: author/project:Poly3a.unbox   key: (v0=f64)   name: unbox__f64   kind: function   params: _p0:ref   result: f64
-  Case :: f64
-    Local _p0 :: ref
-    branch Box #0 v :: f64 :: ref
-      Local v :: f64
-clone c5   def: author/project:Poly3a.wrap   key: (v0=f64)   name: wrap__f64   kind: function   params: x:f64   result: ref
-  Call :: ref
-    Ctor Box tag 0 (v0=f64) :: ref
-    Local x :: f64
-clone c6   def: author/project:Poly3a.unbox   key: (v0=ref)   name: unbox__ref   kind: function   params: _p0:ref   result: ref
-  Case :: ref
-    Local _p0 :: ref
-    branch Box #0 v :: ref :: ref
-      Local v :: ref
+clone c2   def: author/project:Poly3a.unbox   key: (v0=i64)   name: unbox__i64   kind: function   params: v:i64   result: i64
+  Local v :: i64
+clone c3   def: author/project:Poly3a.wrap   key: (v0=i64)   name: wrap__i64   kind: function   params: x:i64   result: i64
+  Local x :: i64
+clone c4   def: author/project:Poly3a.unbox   key: (v0=f64)   name: unbox__f64   kind: function   params: v:f64   result: f64
+  Local v :: f64
+clone c5   def: author/project:Poly3a.wrap   key: (v0=f64)   name: wrap__f64   kind: function   params: x:f64   result: f64
+  Local x :: f64
+clone c6   def: author/project:Poly3a.unbox   key: (v0=ref)   name: unbox__ref   kind: function   params: v:ref   result: ref
+  Local v :: ref
 clone c7   def: author/project:Poly3a.wrap   key: (v0=ref)   name: wrap__ref   kind: function   params: x:ref   result: ref
-  Call :: ref
-    Ctor Box tag 0 (v0=ref) :: ref
-    Local x :: ref
+  Local x :: ref
 clone c8   def: author/project:Poly3a.count   key: (v0=i64)   name: count__i64   kind: function   params: xs:ref   result: i64
   Case :: i64
     Local xs :: ref
@@ -311,7 +296,7 @@ clone c24   def: author/project:Poly3a.boxes   key: ()   kind: value   params:  
   Case :: ref
     Call :: struct(i64,i64)
       Global c6 :: ref
-      Call :: ref
+      Call :: struct(i64,i64)
         Global c7 :: ref
         Tuple :: struct(i64,i64)
           Lit 7 :: i64
@@ -320,7 +305,7 @@ clone c24   def: author/project:Poly3a.boxes   key: ()   kind: value   params:  
       Let r@191:9 :: ref
         Call :: struct(ref,f64)
           Global c6 :: ref
-          Call :: ref
+          Call :: struct(ref,f64)
             Global c7 :: ref
             Record name size :: struct(ref,f64)
               Lit "box" :: ref
@@ -356,7 +341,7 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Call :: i64
           Global c2 :: ref
-          Call :: ref
+          Call :: i64
             Global c3 :: ref
             Lit 41 :: i64
         Lit 1 :: i64
@@ -368,7 +353,7 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
           Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Float) :: ref
           Call :: f64
             Global c4 :: ref
-            Call :: ref
+            Call :: f64
               Global c5 :: ref
               Lit 1.5 :: f64
           Lit 2.0 :: f64

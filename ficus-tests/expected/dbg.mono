@@ -174,23 +174,16 @@ clone c114   def: elm/core:Dict.insert   key: (v0=type (elm/core:Basics.Int, elm
         Local r :: ref
     branch x :: ref
       Local x :: ref
-clone c89   def: elm/core:Set.insert   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: insert__t   kind: function   params: key:struct(i64,ref) _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Set_elm_builtin #0 dict :: ref :: ref
-      Call :: ref
-        Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-        Call :: ref
-          Global c114 :: ref
-          Local key :: struct(i64,ref)
-          Lit () :: unit
-          Local dict :: ref
+clone c89   def: elm/core:Set.insert   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: insert__t   kind: function   params: key:struct(i64,ref) dict:ref   result: ref
+  Call :: ref
+    Global c114 :: ref
+    Local key :: struct(i64,ref)
+    Lit () :: unit
+    Local dict :: ref
 clone c82   def: elm/core:Dict.empty   key: (v0=ref; v1=unit)   name: empty__ref__unit   kind: value   params:    result: ref
   Ctor RBEmpty_elm_builtin tag 1 () :: ref
 clone c54   def: elm/core:Set.empty   key: (v0=ref)   name: empty__ref   kind: value   params:    result: ref
-  Call :: ref
-    Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-    Global c82 :: ref
+  Global c82 :: ref
 clone c64   def: elm/core:Set.fromList   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: fromList__t   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c68 :: ref
@@ -1515,16 +1508,11 @@ clone c80   def: elm/core:Dict.remove   key: (v0=type elm/core:String.String; v1
         Local r :: ref
     branch x :: ref
       Local x :: ref
-clone c52   def: elm/core:Set.remove   key: (v0=type elm/core:String.String)   name: remove__t   kind: function   params: key:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Set_elm_builtin #0 dict :: ref :: ref
-      Call :: ref
-        Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-        Call :: ref
-          Global c80 :: ref
-          Local key :: ref
-          Local dict :: ref
+clone c52   def: elm/core:Set.remove   key: (v0=type elm/core:String.String)   name: remove__t   kind: function   params: key:ref dict:ref   result: ref
+  Call :: ref
+    Global c80 :: ref
+    Local key :: ref
+    Local dict :: ref
 clone c102   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:String.String; v1=unit)   name: insertHelp__t__unit   kind: function   params: key:ref value:unit dict:ref   result: ref
   Case :: ref
     Local dict :: ref
@@ -1591,17 +1579,12 @@ clone c81   def: elm/core:Dict.insert   key: (v0=type elm/core:String.String; v1
         Local r :: ref
     branch x :: ref
       Local x :: ref
-clone c53   def: elm/core:Set.insert   key: (v0=type elm/core:String.String)   name: insert__t   kind: function   params: key:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Set_elm_builtin #0 dict :: ref :: ref
-      Call :: ref
-        Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-        Call :: ref
-          Global c81 :: ref
-          Local key :: ref
-          Lit () :: unit
-          Local dict :: ref
+clone c53   def: elm/core:Set.insert   key: (v0=type elm/core:String.String)   name: insert__t   kind: function   params: key:ref dict:ref   result: ref
+  Call :: ref
+    Global c81 :: ref
+    Local key :: ref
+    Lit () :: unit
+    Local dict :: ref
 clone c83   def: elm/core:Array.translateIndex   key: (v0=i64)   name: translateIndex__i64   kind: function   params: index:i64 _p1:ref   result: i64
   Case :: i64
     Local _p1 :: ref
@@ -2672,23 +2655,16 @@ clone c95   def: elm/core:Dict.insert   key: (v0=type elm/core:Basics.Int; v1=un
         Local r :: ref
     branch x :: ref
       Local x :: ref
-clone c76   def: elm/core:Set.insert   key: (v0=type elm/core:Basics.Int)   name: insert__i64   kind: function   params: key:i64 _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Set_elm_builtin #0 dict :: ref :: ref
-      Call :: ref
-        Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-        Call :: ref
-          Global c95 :: ref
-          Local key :: i64
-          Lit () :: unit
-          Local dict :: ref
+clone c76   def: elm/core:Set.insert   key: (v0=type elm/core:Basics.Int)   name: insert__i64   kind: function   params: key:i64 dict:ref   result: ref
+  Call :: ref
+    Global c95 :: ref
+    Local key :: i64
+    Lit () :: unit
+    Local dict :: ref
 clone c96   def: elm/core:Dict.empty   key: (v0=i64; v1=unit)   name: empty__i64__unit   kind: value   params:    result: ref
   Ctor RBEmpty_elm_builtin tag 1 () :: ref
 clone c77   def: elm/core:Set.empty   key: (v0=i64)   name: empty__i64   kind: value   params:    result: ref
-  Call :: ref
-    Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-    Global c96 :: ref
+  Global c96 :: ref
 clone c47   def: elm/core:Set.fromList   key: (v0=type elm/core:Basics.Int)   name: fromList__i64   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c75 :: ref

@@ -39,11 +39,8 @@ clone c7   def: author/project:Poly.lambda@45:14   key: ()   kind: function   pa
     Kernel elm/core:Basics.append (v0=app string) :: ref
     Local t :: ref
     Lit "!" :: ref
-clone c8   def: author/project:Poly.unbox   key: (v0=i64)   name: unbox__i64   kind: function   params: _p0:ref   result: i64
-  Case :: i64
-    Local _p0 :: ref
-    branch Box #0 v :: i64 :: ref
-      Local v :: i64
+clone c8   def: author/project:Poly.unbox   key: (v0=i64)   name: unbox__i64   kind: function   params: v:i64   result: i64
+  Local v :: i64
 clone c9   def: author/project:Poly.getX   key: (v0=layout {y:f64})   name: getX__row   kind: function   params: r:struct(i64,f64)   result: i64
   Access .x #0 :: i64
     Local r :: struct(i64,f64)
@@ -172,13 +169,11 @@ clone c2   def: author/project:Poly.results   key: ()   kind: value   params:   
           Kernel elm/core:String.fromInt () :: ref
           Call :: i64
             Global c8 :: ref
-            Call :: ref
-              Ctor Box tag 0 (v0=i64) :: ref
-              Call :: i64
-                Global c9 :: ref
-                Record x y :: struct(i64,f64)
-                  Lit 7 :: i64
-                  Lit 2.5 :: f64
+            Call :: i64
+              Global c9 :: ref
+              Record x y :: struct(i64,f64)
+                Lit 7 :: i64
+                Lit 2.5 :: f64
         Call :: ref
           Kernel elm/core:Basics.append (v0=app string) :: ref
           Call :: ref

@@ -217,10 +217,8 @@ clone c12   def: author/project:Synt.viaSugar   key: ()   kind: value   params: 
   List :: ref
     Lit 4 :: i64
     Lit 5 :: i64
-clone c13   def: author/project:Synt.local   key: ()   kind: value   params:    result: ref
-  Call :: ref
-    Ctor List tag 0 (v0=i64) :: ref
-    Lit 5 :: i64
+clone c13   def: author/project:Synt.local   key: ()   kind: value   params:    result: i64
+  Lit 5 :: i64
 clone c2   def: author/project:Synt.run   key: ()   kind: function   params: _a0:unit   result: i64
   Call :: i64
     Global c3 :: ref
@@ -269,12 +267,12 @@ clone c2   def: author/project:Synt.run   key: ()   kind: function   params: _a0
                 Global c11 :: ref
                 Global c12 :: ref
       Call :: unit
-        Global c4 :: ref
+        Global c8 :: ref
         Lit () :: unit
-        Call :: ref
+        Call :: i64
           Kernel elm/core:Debug.log (v0=type (author/project:Synt.List elm/core:Basics.Int)) :: ref
           Lit "local" :: ref
-          Global c13 :: ref
+          Global c13 :: i64
       Call :: unit
         Global c4 :: ref
         Lit () :: unit

@@ -2,18 +2,16 @@
 -- module author/project:IndirectJson (project)
 clone c0   def: author/project:IndirectJson.main   key: ()   kind: value   init: 0   needs: 
 -- program: 24 clones, reachable from main, dependencies first
-clone c15   def: miniBill/elm-codec:Codec.build   key: (v0=i64)   name: build__i64   kind: function   params: encoder_:ref decoder_:ref   result: ref
-  Call :: ref
-    Ctor Codec tag 0 (v0=ref) :: ref
-    Record decoder encoder :: struct(ref,ref)
-      Local decoder_ :: ref
-      Local encoder_ :: ref
+clone c15   def: miniBill/elm-codec:Codec.build   key: (v0=i64)   name: build__i64   kind: function   params: encoder_:ref decoder_:ref   result: struct(ref,ref)
+  Record decoder encoder :: struct(ref,ref)
+    Local decoder_ :: ref
+    Local encoder_ :: ref
 clone c16   def: elm/json:Json.Encode.int@value   key: ()   kind: function   params: _kv16_0:i64   result: ref
   Call :: ref
     Kernel elm/json:Json.Encode.int () :: ref
     Local _kv16_0 :: i64
-clone c4   def: miniBill/elm-codec:Codec.int   key: ()   kind: value   params:    result: ref
-  Call :: ref
+clone c4   def: miniBill/elm-codec:Codec.int   key: ()   kind: value   params:    result: struct(ref,ref)
+  Call :: struct(ref,ref)
     Global c15 :: ref
     Global c16 :: ref
     Kernel elm/json:Json.Decode.int () :: ref
@@ -147,68 +145,57 @@ clone c13   def: elm/json:Json.Decode.list@value   key: ()   kind: function   pa
   Call :: ref
     Kernel elm/json:Json.Decode.list (v0=i64) :: ref
     Local _kv13_0 :: ref
-clone c11   def: miniBill/elm-codec:Codec.composite   key: (v0=i64; v1=ref)   name: composite__i64__ref   kind: function   params: enc:ref dec:ref _p2:ref   result: ref
-  Case :: ref
-    Local _p2 :: ref
-    branch Codec #0 codec :: struct(ref,ref) :: ref
-      Call :: ref
-        Ctor Codec tag 0 (v0=ref) :: ref
-        Record decoder encoder :: struct(ref,ref)
-          Call :: ref
-            Local dec :: ref
-            Access .decoder #0 :: ref
-              Local codec :: struct(ref,ref)
-          Call :: ref
-            Local enc :: ref
-            Access .encoder #1 :: ref
-              Local codec :: struct(ref,ref)
-clone c14   def: miniBill/elm-codec:Codec.lambda@413:5   key: ()   outer: c3 (v0=i64)   kind: function   params: _pb14_0:ref   result: ref   lifted-from: c3
-  Call :: ref
+clone c11   def: miniBill/elm-codec:Codec.composite   key: (v0=i64; v1=ref)   name: composite__i64__ref   kind: function   params: enc:ref dec:ref codec:struct(ref,ref)   result: struct(ref,ref)
+  Record decoder encoder :: struct(ref,ref)
+    Call :: ref
+      Local dec :: ref
+      Access .decoder #0 :: ref
+        Local codec :: struct(ref,ref)
+    Call :: ref
+      Local enc :: ref
+      Access .encoder #1 :: ref
+        Local codec :: struct(ref,ref)
+clone c14   def: miniBill/elm-codec:Codec.lambda@413:5   key: ()   outer: c3 (v0=i64)   kind: function   params: _pb14_0:struct(ref,ref)   result: struct(ref,ref)   lifted-from: c3
+  Call :: struct(ref,ref)
     Global c11 :: ref
     Local _pa14_0 :: ref
     Local _pa14_1 :: ref
-    Local _pb14_0 :: ref
+    Local _pb14_0 :: struct(ref,ref)
 clone c3   def: miniBill/elm-codec:Codec.list   key: (v0=i64)   name: list__i64   kind: value   params:    result: ref
   Let _pa14_0 :: ref
     Global c12 :: ref
     Let _pa14_1 :: ref
       Global c13 :: ref
       Global c14 :: ref
-clone c9   def: miniBill/elm-codec:Codec.decoder   key: (v0=ref)   name: decoder__ref   kind: function   params: _p0:ref   result: ref
-  Case :: ref
-    Local _p0 :: ref
-    branch Codec #0 m :: struct(ref,ref) :: ref
-      Access .decoder #0 :: ref
-        Local m :: struct(ref,ref)
+clone c9   def: miniBill/elm-codec:Codec.decoder   key: (v0=ref)   name: decoder__ref   kind: function   params: m:struct(ref,ref)   result: ref
+  Access .decoder #0 :: ref
+    Local m :: struct(ref,ref)
 clone c10   def: miniBill/elm-codec:Codec.lambda@138:5   key: ()   outer: c2 (v0=ref)   kind: function   params: _pb10_0:ref   result: ref   lifted-from: c2
   Call :: ref
     Kernel elm/json:Json.Decode.decodeString (v0=ref) :: ref
     Local _pa10_0 :: ref
     Local _pb10_0 :: ref
-clone c2   def: miniBill/elm-codec:Codec.decodeString   key: (v0=ref)   name: decodeString__ref   kind: function   params: codec:ref   result: ref
+clone c2   def: miniBill/elm-codec:Codec.decodeString   key: (v0=ref)   name: decodeString__ref   kind: function   params: codec:struct(ref,ref)   result: ref
   Let _pa10_0 :: ref
     Call :: ref
       Global c9 :: ref
-      Local codec :: ref
+      Local codec :: struct(ref,ref)
     Global c10 :: ref
-clone c17   def: miniBill/elm-codec:Codec.encoder   key: (v0=ref)   name: encoder__ref   kind: function   params: _p0:ref   result: ref
-  Case :: ref
-    Local _p0 :: ref
-    branch Codec #0 m :: struct(ref,ref) :: ref
-      Access .encoder #1 :: ref
-        Local m :: struct(ref,ref)
-clone c7   def: miniBill/elm-codec:Codec.encodeToString   key: (v0=ref)   name: encodeToString__ref   kind: function   params: indentation:i64 codec:ref v:ref   result: ref
+clone c17   def: miniBill/elm-codec:Codec.encoder   key: (v0=ref)   name: encoder__ref   kind: function   params: m:struct(ref,ref)   result: ref
+  Access .encoder #1 :: ref
+    Local m :: struct(ref,ref)
+clone c7   def: miniBill/elm-codec:Codec.encodeToString   key: (v0=ref)   name: encodeToString__ref   kind: function   params: indentation:i64 codec:struct(ref,ref) v:ref   result: ref
   Call :: ref
     Kernel elm/json:Json.Encode.encode () :: ref
     Local indentation :: i64
     Let _oa18_0 :: ref
-      Local codec :: ref
+      Local codec :: struct(ref,ref)
       Let _oa18_1 :: ref
         Local v :: ref
         Call :: ref
           Call :: ref
             Global c17 :: ref
-            Local _oa18_0 :: ref
+            Local _oa18_0 :: struct(ref,ref)
           Local _oa18_1 :: ref
 clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
   Let b@17:21 :: struct(unit,ref)
@@ -216,17 +203,17 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
       Kernel elm/core:Debug.log (v0=type (elm/core:Result.Result elm/json:Json.Decode.Error (elm/core:List.List elm/core:Basics.Int))) :: ref
       Lit "decoded" :: ref
       Let _oa6_0 :: ref
-        Let _oa5_0 :: ref
-          Global c4 :: ref
-          Call :: ref
+        Let _oa5_0 :: struct(ref,ref)
+          Global c4 :: struct(ref,ref)
+          Call :: struct(ref,ref)
             Global c3 :: ref
-            Local _oa5_0 :: ref
+            Local _oa5_0 :: struct(ref,ref)
         Let _oa6_1 :: ref
           Lit "[4,5]" :: ref
           Call :: ref
             Call :: ref
               Global c2 :: ref
-              Local _oa6_0 :: ref
+              Local _oa6_0 :: struct(ref,ref)
             Local _oa6_1 :: ref
     Let a@14:21 :: struct(unit,ref)
       Call :: ref
@@ -235,11 +222,11 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
         Call :: ref
           Global c7 :: ref
           Lit 0 :: i64
-          Let _oa8_0 :: ref
-            Global c4 :: ref
-            Call :: ref
+          Let _oa8_0 :: struct(ref,ref)
+            Global c4 :: struct(ref,ref)
+            Call :: struct(ref,ref)
               Global c3 :: ref
-              Local _oa8_0 :: ref
+              Local _oa8_0 :: struct(ref,ref)
           List :: ref
             Lit 1 :: i64
             Lit 2 :: i64

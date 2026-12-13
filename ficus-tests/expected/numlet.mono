@@ -50,12 +50,10 @@ clone c13   def: author/project:NumLet.lambda@38:6   key: ()   kind: function   
     Local r :: struct(f64,ref)
 clone c4   def: author/project:NumLet.ctor   key: ()   kind: function   params: n:i64   result: struct(i64,ref)
   Case :: struct(i64,ref)
-    Call :: ref
-      Ctor Id tag 0 (v0=ref) :: ref
-      Record p q :: struct(f64,ref)
-        Lit 3.0 :: f64
-        Lit "x" :: ref
-    branch Id #0 r :: struct(f64,ref) :: ref
+    Record p q :: struct(f64,ref)
+      Lit 3.0 :: f64
+      Lit "x" :: ref
+    branch r :: struct(f64,ref)
       Call :: struct(i64,ref)
         Global c13 :: ref
         Lit () :: unit
