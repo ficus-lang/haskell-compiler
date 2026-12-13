@@ -296,6 +296,11 @@ executable ficus
         Ficus.Mono.Free
         Ficus.Mono.Hoist
         Ficus.Mono.HoistCheck
+        Ficus.Mono.Tail
+        Ficus.Mono.RangeGuard
+        Ficus.Mono.RangeGuardCheck
+        Ficus.Mono.Reenter
+        Ficus.Mono.CGen.RangeGuard
         Ficus.Mono.Reuse
         Ficus.Mono.Borrow
         Ficus.Mono.Rc

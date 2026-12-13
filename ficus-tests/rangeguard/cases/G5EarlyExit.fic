@@ -1,0 +1,60 @@
+module Main exposing (main)
+
+-- The loop ends before the range does: the guard asks for the whole range, so a range that leaves the vector is run by the loop with tests.
+-- EXPECT range-guard 2
+-- TAKEN 5
+
+import Iter
+import Step
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+firstAbove : Int -> Int -> Int -> Vector Int -> Maybe Int
+firstAbove x lo hi v =
+    lo .. hi |> Iter.find (\i -> Maybe.withDefault 0 (Vector.get i v) > x)
+
+
+sumTo : Int -> Int -> Int -> Vector Int -> Int
+sumTo limit lo hi v =
+    lo .. hi
+        |> Iter.foldlWhile
+            (\i s ->
+                if s > limit then
+                    Step.Done s
+
+                else
+                    Step.Loop (s + Maybe.withDefault 0 (Vector.get i v))
+            )
+            0
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "find" ([ firstAbove 10 0 4 (vec 5), firstAbove 10 0 99 (vec 5), firstAbove 100 0 4 (vec 5), firstAbove 100 0 99 (vec 5), firstAbove 0 0 4 (vec 5) ])
+        , show "sumTo" ([ sumTo 10 0 4 (vec 5), sumTo 10 0 99 (vec 5), sumTo 1000 0 4 (vec 5), sumTo 1000 0 99 (vec 5) ])
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

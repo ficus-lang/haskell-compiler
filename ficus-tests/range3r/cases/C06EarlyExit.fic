@@ -1,0 +1,81 @@
+module Main exposing (main)
+
+-- Done and find in the middle of the fast loop, with counted accumulators; the range may reach beyond the vector although the loop stops.
+
+import Iter
+import Step
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+until : Int -> Int -> Int -> Vector String -> Vector String
+until stop lo hi v =
+    lo .. hi
+        |> Iter.foldlWhile
+            (\i w ->
+                if i == stop then
+                    Step.Done (Vector.set i "stop" w)
+
+                else if i > stop then
+                    Step.Done Vector.empty
+
+                else
+                    Step.Loop (Vector.set i (Maybe.withDefault "" (Vector.get i w) ++ "!") w)
+            )
+            v
+
+
+seek : String -> Int -> Int -> Vector String -> Maybe Int
+seek s lo hi v =
+    lo .. hi |> Iter.find (\i -> Vector.get i v == Just s || Maybe.withDefault "" (Vector.get (i + 1) v) == "s3")
+
+
+collect : Int -> Int -> Int -> Vector String -> List String
+collect n lo hi v =
+    lo .. 2 .. hi
+        |> Iter.foldlWhile
+            (\i acc ->
+                if List.length acc >= n then
+                    Step.Done (List.drop 1 acc)
+
+                else
+                    Step.Loop (Maybe.withDefault "none" (Vector.get i v) :: acc)
+            )
+            []
+
+
+report : () -> List ()
+report _ =
+    [ show "until" ((\v -> ( List.map Vector.toList [ until 2 0 4 v, until 2 0 9 v, until 9 0 4 v, until 0 0 4 v, until 4 0 4 (strs 5), until 1 2 4 (strs 5) ], Vector.toList v )) (strs 5))
+    , show "seek" ([ seek "s1" 0 4 (strs 5), seek "s1" 2 4 (strs 5), seek "x" 0 99 (strs 5), seek "x" 3 4 (strs 5) ])
+    , show "collect" ([ collect 2 0 8 (strs 9), collect 2 0 99 (strs 9), collect 9 0 8 (strs 9), collect 0 0 8 (strs 9) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

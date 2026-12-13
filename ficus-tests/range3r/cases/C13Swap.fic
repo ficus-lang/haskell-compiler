@@ -1,0 +1,71 @@
+module Main exposing (main)
+
+-- swap with equal, neighbouring and far indices, shared and unique, up and down.
+
+import Iter
+import Vector exposing (Vector)
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+strs : Int -> Vector String
+strs n =
+    Vector.initialize n (\i -> "s" ++ String.fromInt i)
+
+
+
+selfSwap : Int -> Int -> Vector String -> Vector String
+selfSwap lo hi v =
+    lo .. hi |> Iter.foldl (\i w -> Vector.swap i i w) v
+
+
+rotate : Int -> Int -> Vector String -> Vector String
+rotate lo hi v =
+    lo .. hi |> Iter.foldl (\i w -> Vector.swap i (i + 1) w) v
+
+
+down : Int -> Int -> Vector String -> Vector String
+down lo hi v =
+    hi .. -2 .. lo |> Iter.foldl (\i w -> Vector.swap (i - 1) (i + 1) (Vector.swap i (i - 1) w)) v
+
+
+half : Int -> Int -> Vector String -> Vector String
+half n hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.swap i (n - i) w) v
+
+
+both : (Vector a -> Vector a) -> Vector a -> ( List a, List a )
+both f v =
+    ( Vector.toList (f v), Vector.toList v )
+
+
+report : () -> List ()
+report _ =
+    [ show "selfSwap" ([ both (selfSwap 0 4) (strs 5), both (selfSwap 0 5) (strs 5) ])
+    , show "rotate" ([ both (rotate 0 3) (strs 5), both (rotate 0 4) (strs 5), both (rotate -1 3) (strs 5) ])
+    , show "down" ([ both (down 1 3) (strs 5), both (down 1 4) (strs 5), both (down 0 3) (strs 5) ])
+    , show "half" ([ both (half 4 2) (strs 5), both (half 4 9) (strs 5) ])
+    , show "unique" (List.map Vector.toList [ selfSwap 0 4 (strs 5), rotate 0 3 (strs 5), down 1 3 (strs 5), half 4 2 (strs 5) ])
+    ]
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( all (report ()), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

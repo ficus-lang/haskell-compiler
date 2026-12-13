@@ -1,0 +1,54 @@
+module Main exposing (main)
+
+-- Two vectors of different length with different offsets: the fast loop only when both are in range.
+-- EXPECT range-guard 2
+-- TAKEN 4
+
+import Iter
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+dot : Vector Int -> Vector Int -> Int -> Int -> Int
+dot v w lo hi =
+    lo .. hi |> Iter.foldl (\i s -> s * 3 + Maybe.withDefault 5 (Vector.get i v) * Maybe.withDefault 9 (Vector.get (i + 1) w)) 0
+
+
+copy : Vector Int -> Vector Int -> Vector Int
+copy v w =
+    0 .. Vector.length v - 1 |> Iter.foldl (\i acc -> Vector.set i (Maybe.withDefault 5 (Vector.get i v)) acc) w
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "same" (dot (vec 4) (vec 5) 0 3)
+        , show "short first" (dot (vec 3) (vec 9) 0 3)
+        , show "short second" (dot (vec 9) (vec 4) 0 3)
+        , show "second empty" (dot (vec 9) (vec 0) 0 3)
+        , show "ends" ([ dot (vec 4) (vec 5) 0 4, dot (vec 4) (vec 5) -1 3, dot (vec 4) (vec 5) 3 3 ])
+        , show "copy" (List.map Vector.toList [ copy (vec 3) (vec 5), copy (vec 5) (vec 3), copy (vec 4) (vec 4), copy (vec 0) (vec 2) ])
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

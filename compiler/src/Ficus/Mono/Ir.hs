@@ -13,6 +13,7 @@ module Ficus.Mono.Ir
   , MProgram(..)
   , UnionShape(..)
   , UniqueClaim(..)
+  , RangeClaim(..)
   , children
   , exprRefs
   )
@@ -163,6 +164,8 @@ data MProgram =
                                                     -- or `hash`: the C generator refuses to reach one without its clone
     , mpUnique :: Map.Map CloneId UniqueClaim       -- HOIST-1 (Ficus.Mono.Hoist): the vectors a clone knows to be unique;
                                                     -- verified by Ficus.Mono.HoistCheck, used by the C generator
+    , mpGuards :: Map.Map CloneId RangeClaim        -- RANGE-3 (Ficus.Mono.RangeGuard): the loops over a range that get a second loop
+                                                    -- without bounds tests; verified by Ficus.Mono.RangeGuardCheck
     }
   deriving (Show)
 
@@ -180,6 +183,26 @@ data UniqueClaim =
     , ucNames :: Set.Set String        -- the locals known unique (the roots and what is derived from them by updates)
     , ucResult :: Bool                 -- the result is a unique vector (every exit is one of `ucNames`, an update of one, or fresh)
     , ucDispatch :: Maybe CloneId      -- the unique clone a loop goes over to when its `ucEntry` vectors are unique
+    }
+  deriving (Eq, Show)
+
+
+-- | RANGE-3: what is claimed of a self tail loop over a counted range, so that its bounds tests are made once, before it
+-- (docs/RANGE-CHECKS-DESIGN.md; the proof obligations are in Ficus.Mono.RangeGuardCheck). A vector is named by the position of the
+-- parameter that holds it at the head of the loop.
+data RangeClaim =
+  RangeClaim
+    { rgState :: Int                        -- position of the parameter with the state ( elements left, element, whole )
+    , rgCount :: String                     -- the pattern variables of the state
+    , rgElem :: String
+    , rgWhole :: String
+    , rgType :: String                      -- the type of the elements: "Int" or the name of a sized integer type
+    , rgStep :: Integer
+    , rgStepParam :: Maybe Int              -- the step comes in this parameter (the test before the loop compares it with rgStep)
+    , rgElems :: Set.Set String             -- locals that are the element
+    , rgIndex :: Map.Map String Integer     -- Int locals that are the element plus this offset
+    , rgVecs :: Map.Map String Int          -- locals whose length is that of this parameter at the entry of the loop
+    , rgRoots :: Map.Map Int (Integer, Integer)   -- the vectors whose tests go, with the least and the greatest offset tested
     }
   deriving (Eq, Show)
 

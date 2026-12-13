@@ -333,6 +333,8 @@ vectorCall info cls op key args =
           stored x = do { t <- fresh "vx"; emit (ty ++ " " ++ t ++ " = " ++ VecStore.toStore st x ++ ";"); return t }
           -- a read element in a variable of its class (widened when it is stored narrow)
           readTo g x = emit (classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";")
+          -- RANGE-3: in a fast loop -DFIC_CHECK tests the index of a write too (a read's is tested by FIC_VECTOR_GET)
+          checkedIndex t i = do { fast <- gets gFast; when fast (emit ("(void)FIC_VECTOR_GET(" ++ t ++ ", " ++ ty ++ ", " ++ i ++ ");")) }
           unique check t = case check of { CheckCount -> MtMode.rcIsOne mtOn t ++ " && "; KnownUnique -> "" }
           subject check t = case check of { CheckCount -> t; KnownUnique -> "FIC_CHECK_UNIQUE(" ++ t ++ ")" }
       case (op, args) of
@@ -383,6 +385,7 @@ vectorCall info cls op key args =
               val <- stored (vs !! 1)
               t <- target (vs !! 2)
               emit "/* Vector.unsafeSet */"
+              checkedIndex t i'
               if rcMode
                 then
                   do  uq <- gets gUniq
@@ -406,6 +409,8 @@ vectorCall info cls op key args =
                   j' = vs !! 1
               t <- target (vs !! 2)
               emit "/* Vector.unsafeSwap */"
+              checkedIndex t i'
+              checkedIndex t j'
               if rcMode
                 then
                   do  uq <- gets gUniq

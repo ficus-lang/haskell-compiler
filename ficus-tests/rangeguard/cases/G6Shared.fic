@@ -1,0 +1,78 @@
+module Main exposing (main)
+
+-- A vector that others hold: the loop's writes must go to a copy, in the fast loop too; the same vector as source and target. (`names`: the
+-- Vector.update of strings stays a function of its own, so its loop has no test to take out.)
+-- EXPECT range-guard 3
+-- TAKEN 4
+
+import Iter
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+fill : Int -> Vector Int -> Vector Int
+fill hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.set i (i * i) w) v
+
+
+shift : Vector Int -> Vector Int
+shift v =
+    1 .. Vector.length v - 1 |> Iter.foldl (\i w -> Vector.set i (Maybe.withDefault 0 (Vector.get (i - 1) v)) w) v
+
+
+names : Int -> Vector String -> Vector String
+names hi v =
+    0 .. hi |> Iter.foldl (\i w -> Vector.update i (\s -> s ++ String.fromInt i) w) v
+
+
+reverse : Vector String -> Vector String
+reverse v =
+    0 .. Vector.length v - 2 |> Iter.foldl (\i w -> Vector.swap i (i + 1) w) v
+
+
+words : Vector String
+words =
+    Vector.fromList [ "a", "b", "c", "d" ]
+
+
+both : (Vector a -> Vector b) -> Vector a -> ( List a, List b, List a )
+both f v =
+    let
+        w =
+            f v
+    in
+    ( Vector.toList v, Vector.toList w, Vector.toList v )
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "fill" ([ both (fill 3) (vec 4), both (fill 4) (vec 4) ])
+        , show "shift" (both shift (vec 5))
+        , show "names" ([ both (names 3) words, both (names 5) words ])
+        , show "reverse" (both reverse words)
+        , show "fresh" (Vector.toList (names 2 (reverse (Vector.map String.toUpper words))))
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

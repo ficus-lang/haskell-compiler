@@ -376,7 +376,7 @@ unchanged.
 * **Tests.** iter `Steps` and rejects; iterfuse `FuseStep` (must fuse), `StepEdges` (every step and start of the 8 bit types against a loop
   over `Int`; the ends of `Int` and `Word64`), `StepCounts` (`stepcounts.py`: 800 ranges of `Int` and `Word64` against Python). On
   JavaScript an `Int` is a double: the `Int end` lines of `StepEdges` are a known difference in `jsfeat.py`.
-* **Bounds tests of `Vector.get` in such loops:** measured, design in docs/RANGE-CHECKS-DESIGN.md, not built.
+* **Bounds tests of `Vector.get` in such loops:** made once before the loop since RANGE-3 (docs/RANGE-CHECKS-DESIGN.md, "As built"; `Ficus.Mono.RangeGuard`).
 
 ## 8. Slice plan
 

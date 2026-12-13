@@ -43,6 +43,7 @@ import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Ir
 import Ficus.Mono.Spec (classOfM)
 import qualified Ficus.Mono.Sized as Sized
+import Ficus.Mono.Tail (Jumps)
 
 
 
@@ -75,6 +76,8 @@ data G =
     , gSwitch :: Bool                  -- CASE-sw: a case was written as switch (tag): the program gets CaseSwitch.gccPragma
     , gUniq :: Set.Set String          -- HOIST-1: the locals of the clone being generated that are known unique (its claim's ucNames)
     , gDispatch :: Maybe (String, String)   -- HOIST-1: a loop's test of its vectors and the call of its unique clone (ucDispatch)
+    , gFast :: Bool                    -- RANGE-3: the fast loop F is being generated: -DFIC_CHECK tests the index of its writes
+    , gJumps :: Jumps                  -- the self tail calls of the body being generated that have no jump yet (Ficus.Mono.Tail)
     , gMt :: Bool                      -- T1c-2: an MT program (Ficus.Mono.MtSelect): the MT text of the runtime and of the count tests
     , gNames :: Map.Map String String  -- FIX-samename: the C name of every local variable in scope
     , gLive :: Set.Set String          -- these C names
@@ -100,6 +103,7 @@ data Info =
     , iView :: Maybe MDef                            -- DOM-b: the view clone of a browser program (Ficus.Mono.BrowserProgram)
     , iUrl :: (Maybe MDef, Maybe MDef)               -- DOM-d: an application's urlChange and urlRequest clones
     , iUnique :: Map.Map CloneId UniqueClaim        -- HOIST-1: the uniqueness claims (Ficus.Mono.Hoist, checked by Ficus.Mono.HoistCheck)
+    , iGuards :: Map.Map CloneId RangeClaim         -- RANGE-3: the loops with a fast loop F (Ficus.Mono.RangeGuard, checked by RangeGuardCheck)
     }
 
 

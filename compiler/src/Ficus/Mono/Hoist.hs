@@ -41,6 +41,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars)
+import Ficus.Mono.Tail (selfTailCalls)
 import Ficus.Mono.HoistCheck (familyUpdate, freshKernel, borrowOk, vectorArg, Pos(..), nonRetaining)
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (vectorKernelId)
@@ -181,23 +182,8 @@ keyable env c =
 entryCandidates :: MDef -> [Int]
 entryCandidates d =
   case mdBody d of
-    Just b | selfTail b -> [ i | (i, ((_, c), o)) <- zip [0 ..] (zip (mdParams d) (paramOwns d)), c == CRef, o == Owned ]
+    Just _ | not (null (selfTailCalls d)) -> [ i | (i, ((_, c), o)) <- zip [0 ..] (zip (mdParams d) (paramOwns d)), c == CRef, o == Owned ]
     _ -> []
-  where
-    n = length (mdParams d)
-    selfTail e =
-      case mNode e of
-        MIf bs f -> any (selfTail . snd) bs || selfTail f
-        MCase _ bs -> any (selfTail . snd) bs
-        MLetVal _ _ b -> selfTail b
-        MSeq _ b -> selfTail b
-        MDup _ b -> selfTail b
-        MDrop _ b -> selfTail b
-        MUnpack _ _ _ b -> selfTail b
-        MSpec _ _ _ _ b -> selfTail b
-        MFreeTok _ b -> selfTail b
-        MCall (MExpr _ (MGlobal c)) args -> c == mdClone d && length args == n
-        _ -> False
 
 
 -- the roots a walk starts from (parameters; the fresh roots are found by the walk)
