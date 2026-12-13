@@ -2,7 +2,7 @@
 """e1smoke.py --new EXE --ref EXE [--work DIR] [--runs 3] [--only suite,test1,init,time]
 T5-E1: the translated compiler (NEW, from e1build.py) against the Haskell one (REF) on what `make` and `init` do.
 
-suite  each program of targets/suite.json: `make MAIN --output=main.c` in a copy of its project, the C byte for byte
+suite  each program of ficus-tests/runall/suite.json: `make MAIN --output=main.c` in a copy of its project, the C byte for byte
 test1  the runner that REF's `ficus test` writes for ficus-tests/test1/project: `make src/<main> --output=runner.c`, both
 init   `echo y | init` in an empty directory, every file it writes (and the exit code, the text)
 time   cold (fresh package home and project, every package built) and warm (a second `make`), RUNS times each, both:
@@ -59,7 +59,7 @@ def fresh_home(d):
 
 def copy_project(src, dst):
     shutil.rmtree(dst, ignore_errors=True)
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("elm-stuff", "runner.js"))
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("elm-stuff", "runner.js", "*.c", "*.o"))
     return dst
 
 
@@ -83,16 +83,24 @@ def main():
         print(("ok   " if ok else "FAIL ") + text, flush=True)
 
     if "suite" in only:
-        suite = json.load(open(os.path.join(W, "targets", "suite.json")))
-        for t in suite["tests"]:
+        # the programs of ficus-tests/runall/suite.json, as a3b_identity.py takes them (13 distinct .fic sources)
+        runall = os.path.join(ROOT, "ficus-tests", "runall")
+        seen = []
+        for t in json.load(open(os.path.join(runall, "suite.json")))["tests"]:
+            src = os.path.normpath(os.path.join(runall, t["fic"]))
+            if src not in seen: seen.append(src)
+        for src in seen:
+            proj = os.path.dirname(src)
+            while not os.path.exists(os.path.join(proj, "elm.json")): proj = os.path.dirname(proj)
+            name = os.path.basename(src)[:-4]
             outs = {}
             for k, exe in comps.items():
-                d = copy_project(os.path.join(W, "targets", "elm", t["elm"]["dir"]), os.path.join(work, "suite", k, t["name"]))
-                rc, cpu, mb, wall, out = run([exe, "make", t["elm"]["main"], "--output=main.c"], d, env_for(homes[k]), os.path.join(d, "make.log"))
+                d = copy_project(proj, os.path.join(work, "suite", k, name))
+                rc, cpu, mb, wall, out = run([exe, "make", os.path.relpath(src, proj), "--output=main.c"], d, env_for(homes[k]), os.path.join(d, "make.log"))
                 outs[k] = (rc, os.path.join(d, "main.c"), out, cpu)
             same = outs["new"][0] == outs["ref"][0] == 0 and filecmp.cmp(outs["new"][1], outs["ref"][1], shallow=False)
-            say(same, "suite %s: C equal (%s)" % (t["name"], ", ".join("%s exit %d %.1f s" % (k, v[0], v[3]) for k, v in outs.items())))
-            if not same and outs["new"][0]: print(outs["new"][2][-3000:])
+            say(same, "suite %s: C equal (%s)" % (name, ", ".join("%s exit %d %.1f s" % (k, v[0], v[3]) for k, v in outs.items())))
+            if not same: print(outs["new"][2][-2000:], outs["ref"][2][-1000:])
 
     if "test1" in only or "time" in only:
         # the runner that REF's `ficus test` writes (elm-stuff/ficus-test), once
