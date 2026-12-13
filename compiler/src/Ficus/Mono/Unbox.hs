@@ -48,6 +48,7 @@ import Ficus.Mono.IterState (mapNode, reclassLocals)
 import Ficus.Mono.KnownIter (argOnly)
 import Ficus.Mono.Layout (leavesOf)
 import Ficus.Mono.UnboxCapture (Caps, capturedRefFields, demoteFields, usedIn)
+import Ficus.Mono.UnboxBoxedField (bindsStructFromRef)
 
 
 envIs :: String -> Bool
@@ -387,12 +388,18 @@ workerCall cx e =
     _ -> Nothing
 
 
+-- | T5-E1 (Ficus.Mono.UnboxBoxedField): no site where a pattern takes a struct out of a reference slot
+fitsSite :: Worker -> [AltK] -> Bool
+fitsSite w aks =
+  not (bindsStructFromRef (\t -> cFields <$> Map.lookup t (lCtors (wLay w))) [ (akTag a, map (\(v, c) -> c <$ v) (akVars a)) | a <- aks ])
+
+
 -- | no tail conversion: only the sites, in any position
 rwNT :: Cx -> MExpr -> U MExpr
 rwNT cx e =
   case mNode e of
     MCase s alts
-      | Just (w, h, args) <- workerCall cx s, Just aks <- altsOf alts ->
+      | Just (w, h, args) <- workerCall cx s, Just aks <- altsOf alts, fitsSite w aks ->
           do  bump "sites"
               site cx (\_ b -> rwNT cx b) emptyEnv (mRep e) Nothing w h args aks
     _ -> mapChildren (rwNT cx) e
@@ -403,7 +410,7 @@ rwTL :: Cx -> Worker -> Rec
 rwTL cx cur env e =
   case fwdLet e of
     Just (v, h, args, alts)
-      | MGlobal g <- mNode h, Just w <- Map.lookup g (cxWork cx), length args == wArity w, Just aks <- altsOf alts ->
+      | MGlobal g <- mNode h, Just w <- Map.lookup g (cxWork cx), length args == wArity w, Just aks <- altsOf alts, fitsSite w aks ->
           do  bump "sites"
               bump "forward sites"
               site cx self env rc (Just v) w h args aks
@@ -416,7 +423,7 @@ rwTL cx cur env e =
               el' <- self env el
               return (retag (MIf bs' el'))
         MCase s alts
-          | Just (w, h, args) <- workerCall cx s, Just aks <- altsOf alts ->
+          | Just (w, h, args) <- workerCall cx s, Just aks <- altsOf alts, fitsSite w aks ->
               do  bump "sites"
                   site cx self env rc Nothing w h args aks
           | otherwise ->

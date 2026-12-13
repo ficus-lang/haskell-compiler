@@ -339,6 +339,7 @@ executable ficus
         Ficus.Mono.RecAbi
         Ficus.Mono.Twin
         Ficus.Mono.Unbox
+        Ficus.Mono.UnboxBoxedField
         Ficus.Mono.UnboxCapture
         Ficus.Mono.RcCheck
         Ficus.Mono.Ir
