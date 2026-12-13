@@ -1,0 +1,13 @@
+-- T5-EXPECT sidecar of Elm.Version (Haskell: compiler/src/Elm/Version.hs). A version is 21 bits major... see the module's header.
+
+{-# EXPECT toChars (toVersion 1 2 3) == "1.2.3" #-}
+{-# EXPECT toChars one == "1.0.0" #-}
+{-# EXPECT toChars (bumpPatch (toVersion 1 2 3)) == "1.2.4" #-}
+{-# EXPECT toChars (bumpMinor (toVersion 1 2 3)) == "1.3.0" #-}
+{-# EXPECT toChars (bumpMajor (toVersion 1 2 3)) == "2.0.0" #-}
+{-# EXPECT toChars (bumpPatch (toVersion 1 0 4194303)) == "1.1.0" #-}
+{-# EXPECT toChars (bumpMinor (toVersion 1 2097151 5)) == "2.0.0" #-}
+{-# EXPECT compare (toVersion 1 10 0) (toVersion 1 9 9) == GT #-}
+{-# EXPECT compare (toVersion 0 19 3) (toVersion 0 19 3) == EQ #-}
+{-# EXPECT compare one max == LT #-}
+{-# EXPECT fromVersion (toVersion 7 8 9) (\a b c -> [ Word32.toInt a, Word32.toInt b, Word32.toInt c ]) == [ 7, 8, 9 ] #-}

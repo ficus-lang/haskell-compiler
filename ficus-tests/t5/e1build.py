@@ -63,6 +63,13 @@ def main():
 
     env = dict(os.environ, FICUS_SELFHOST="1")
     env.pop("FICUS_HOME", None)
+    # T5-E2: t5 embeds the values of the build (Ficus.BuildInfo) from these two variables, as TH reads them; unset they were "unknown"
+    def git(*args):
+        return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    commit = git("rev-parse", "--short=8", "HEAD")
+    if commit and git("status", "--porcelain", "--untracked-files=no", "--", ".", ":!compiler/src/Ficus/BuildInfo.hs"): commit += "+dirty"
+    env.setdefault("FICUS_BUILD_COMMIT", commit or "unknown")
+    env.setdefault("FICUS_BUILD_DATE", git("log", "-1", "--format=%cs") or "unknown")
     if "translate" in run:
         for x in (out, lib): shutil.rmtree(x, ignore_errors=True)
         for s in (os.path.join(TOOL, "lib"), kernels.KERNEL): merge(s, lib)
