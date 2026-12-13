@@ -142,24 +142,32 @@ exprToBuilder expr =
 -- INDENT LEVEL
 
 
-data Level =
-  Level Builder Level
+-- how deep the code stands; its tabs are made where they are written
+newtype Level =
+  Level Int
 
 
 levelZero :: Level
 levelZero =
-  Level mempty (makeLevel 1 (BS.replicate 16 0x09 {-\t-}))
+  Level 0
 
 
-makeLevel :: Int -> BS.ByteString -> Level
-makeLevel level oldTabs =
-  let
-    tabs =
-      if level <= BS.length oldTabs
-      then oldTabs
-      else BS.replicate (BS.length oldTabs * 2) 0x09 {-\t-}
-  in
-  Level (B.byteString (BS.take level tabs)) (makeLevel (level + 1) tabs)
+deeper :: Level -> Level
+deeper (Level depth) =
+  Level (depth + 1)
+
+
+toIndent :: Level -> Builder
+toIndent (Level depth) =
+  B.byteString $
+    if depth <= BS.length manyTabs
+    then BS.take depth manyTabs
+    else BS.replicate depth 0x09 {-\t-}
+
+
+manyTabs :: BS.ByteString
+manyTabs =
+  BS.replicate 64 0x09 {-\t-}
 
 
 
@@ -172,8 +180,8 @@ commaSep builders =
 
 
 commaNewlineSep :: Level -> [Builder] -> Builder
-commaNewlineSep (Level _ (Level deeperIndent _)) builders =
-  mconcat (List.intersperse (",\n" <> deeperIndent) builders)
+commaNewlineSep level builders =
+  mconcat (List.intersperse (",\n" <> toIndent (deeper level)) builders)
 
 
 
@@ -186,7 +194,11 @@ fromStmtBlock level stmts =
 
 
 fromStmt :: Level -> Stmt -> Builder
-fromStmt level@(Level indent nextLevel) statement =
+fromStmt level statement =
+  let
+    indent = toIndent level
+    nextLevel = deeper level
+  in
   case statement of
     Block stmts ->
       fromStmtBlock level stmts
@@ -275,7 +287,11 @@ fromStmt level@(Level indent nextLevel) statement =
 
 
 fromClause :: Level -> Case -> Builder
-fromClause level@(Level indent nextLevel) clause =
+fromClause level clause =
+  let
+    indent = toIndent level
+    nextLevel = deeper level
+  in
   case clause of
     Case expr stmts ->
       indent <> "case " <> snd (fromExpr level Whatever expr) <> ":\n"
@@ -331,7 +347,12 @@ parensFor grouping builder =
 
 
 fromExpr :: Level -> Grouping -> Expr -> (Lines, Builder)
-fromExpr level@(Level indent nextLevel@(Level deeperIndent _)) grouping expression =
+fromExpr level grouping expression =
+  let
+    indent = toIndent level
+    nextLevel = deeper level
+    deeperIndent = toIndent nextLevel
+  in
   case expression of
     String string ->
       ( One, "'" <> string <> "'" )
