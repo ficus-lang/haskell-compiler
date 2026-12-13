@@ -1,0 +1,20 @@
+diff --git a/compiler/src/Ficus/Mono/Known.hs b/compiler/src/Ficus/Mono/Known.hs
+index 89b66c92..06597330 100644
+--- a/compiler/src/Ficus/Mono/Known.hs
++++ b/compiler/src/Ficus/Mono/Known.hs
+@@ -88,11 +88,11 @@ budget = unsafePerformIO (fmap (fromMaybe 200 . (>>= readMaybe)) (lookupEnv "FIC
+ 
+ -- the budgets of section 1.4 of the design note
+ maxRounds, perOriginMax, programFloor, spineMax, spinePerOriginMax :: Int
+-maxRounds = 3
+-perOriginMax = 32
+-programFloor = 20000
++maxRounds = unsafePerformIO (fmap (fromMaybe 3 . (>>= readMaybe)) (lookupEnv "FICUS_X_ROUNDS"))
++perOriginMax = unsafePerformIO (fmap (fromMaybe 32 . (>>= readMaybe)) (lookupEnv "FICUS_X_PER_ORIGIN"))
++programFloor = unsafePerformIO (fmap (fromMaybe 20000 . (>>= readMaybe)) (lookupEnv "FICUS_X_FLOOR"))
+ spineMax = 8                 -- rule 1b: the longest static list that is specialized (cells)
+-spinePerOriginMax = 64       -- rule 1b: spine copies per original function (they do not count against perOriginMax)
++spinePerOriginMax = unsafePerformIO (fmap (fromMaybe 64 . (>>= readMaybe)) (lookupEnv "FICUS_X_SPINE"))       -- rule 1b: spine copies per original function (they do not count against perOriginMax)
+ 
+ 
+ data St = St

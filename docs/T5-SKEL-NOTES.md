@@ -960,5 +960,5 @@ Time and memory, whole corpus, CPU seconds (Haskell GHC -O1; Ficus through C, gc
 | One more round, all seven ways | 1.2 s | 8.0 s | 6.7 |
 | The whole run with all text printed | 138 s, 468 MB | 166 s, 303 MB | 1.2 |
 
-Why slower: no function stands out in the profile. About 40% of the time is allocating and freeing (`fic_free_slow` 33%, `fic_alloc` 8%): each step of the `Result` monad makes a few closures that live for a moment, which GHC
-mostly removes by inlining `>>=` with its continuations. With errors the ratio is higher because an error holds the list of possible names: Haskell makes it when the report is printed, Ficus at once. When everything is printed, both make it.
+Why slower: measured in [PERF-CPS-NOTE.md](PERF-CPS-NOTE.md). Of the 20.3 s, 12 s are the parser (its `Task` steps, and one-constructor types that are heap objects). The closures of the `Result` monad, named here at first, are
+only a fifth of the canonicalizer's instructions. With errors the ratio is higher because an error holds the list of possible names: Haskell makes it when the report is printed, Ficus at once.
