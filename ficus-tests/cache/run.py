@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""run.py --elm FICUS --elm-home DIR -- CACHE-1: the package cache that Ficus shares with Elm, and names without primes.
+"""run.py --elm FICUS --elm-home DIR [--old FICUS] -- CACHE-1: the package cache that Ficus shares with Elm, and names
+without primes. CACHE-4: cached files say which Ficus build made them.
 
 DIR holds a copy of elm-home-difftest/0.19.3 (it is written to). Checks: Ficus's and Elm's JavaScript of a virtual-dom
 program parses (node --check) when Ficus fills the cache first, when Elm does, and when they alternate; Ficus reads and
@@ -7,9 +8,15 @@ writes artifacts-ficus.dat only; a damaged or short cache file ends in a rebuild
 elm/compiler issue 2367). A primed name, x', is rejected as by Elm 0.19.3, in .elm and .fic, with Elm's report; f'a'
 stays a call.
 
+CACHE-4: d.dat and artifacts-ficus.dat start with the build's stamp. Files of another build (the stamp rewritten: older,
+newer, none, damaged; their content and that of the other cache files replaced by garbage, so that decoding any would show)
+are compiled again without a message and the stamp is written; a build killed at several times, files another build keeps
+rewriting, the same build twice, the repl and a C build's cache directory; Elm's own files stay as they are. With --old, a
+second Ficus (of another stamp or none) builds between two builds of the one under test.
+
 A failing check prints "FAIL name" and, indented by four spaces, its reason and the time of every command it ran under the
 fixed timeout; the gate step prints those lines (the log file is deleted with the run directory)."""
-import argparse, glob, hashlib, os, shutil, subprocess, sys, tempfile, time
+import argparse, glob, hashlib, os, shutil, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TIMEOUT = 60
@@ -185,6 +192,307 @@ def damage(r):
                   bool(found) and code in (0, 1), "found %d, exit %s\n%s" % (len(found), code, text))
 
 
+# CACHE-4 ------------------------------------------------------------------------------------------------------------
+
+MARK = b"\xff\xff\xff\xffficus-stamp "
+GARBAGE = b"\x01\x02\x03" * 40
+# what stands where this build's header was (None: no header, as a Ficus without stamps writes)
+OTHERS = [("an older build's stamp", MARK + b"0.0.1 00000000\n"),
+          ("a newer build's stamp", MARK + b"9.9.9 ffffffff\n"),
+          ("a dirty build's stamp", MARK + b"0.1.0-dev 00000000+dirty 1 2000-01-01 00:00:00 UTC\n"),
+          ("no stamp", None),
+          ("a stamp cut short", MARK[:9]),
+          ("a damaged stamp", b"\xff\xff\xff\xffficus-stamq 0\n"),
+          ("an empty file", b"")]
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def stamp_of(path):
+    """the header line of a stamped file, or None"""
+    data = read(path)
+    if not data.startswith(MARK):
+        return None
+    return data[:data.index(b"\n", len(MARK)) + 1]
+
+
+def replace(path, data):
+    with open(path + ".test-tmp", "wb") as f:
+        f.write(data)
+    os.replace(path + ".test-tmp", path)
+
+
+def stamped_files(r):
+    return glob.glob(os.path.join(r.proj, "elm-stuff", "*-ficus*", "d.dat")) + r.dats("artifacts-ficus.dat")
+
+
+def cache_files(r):
+    """every file Ficus caches, with what changes when it is written"""
+    found = r.dats("artifacts-ficus.dat")
+    for pattern in ("*.dat", "*.elmi", "*.elmo"):
+        found += glob.glob(os.path.join(r.proj, "elm-stuff", "*-ficus*", pattern))
+    return {p: (os.stat(p).st_ino, os.stat(p).st_mtime_ns) for p in found}
+
+
+def elm_files(r):
+    """what belongs to Elm: the package home without Ficus's files and locks, and Elm's elm-stuff"""
+    found = {}
+    for root in (r.home, os.path.join(r.proj, "elm-stuff", "0.19.3")):
+        for d, dirs, names in os.walk(root):
+            dirs[:] = [x for x in dirs if x != "repl"]
+            for n in names:
+                if n != "artifacts-ficus.dat" and n != "lock":
+                    p = os.path.join(d, n)
+                    found[p] = hashlib.sha256(read(p)).hexdigest()
+    return found
+
+
+def clean_ficus(r):
+    """remove Ficus's cache directories of the project, not Elm's"""
+    for d in glob.glob(os.path.join(r.proj, "elm-stuff", "*-ficus*")):
+        shutil.rmtree(d)
+
+
+def foreign(r, header, garbage=True, which=None):
+    """give the stamped files another build's header; with garbage, nothing in them or beside them can be decoded"""
+    for p in stamped_files(r) if which is None else which:
+        data = read(p)
+        ours = stamp_of(p) or b""      # no stamp: the tests that need one have failed by now
+        body = GARBAGE if garbage else data[len(ours):]
+        replace(p, b"" if header == b"" else (header or b"") + body)
+    if garbage and which is None:
+        for p in cache_files(r):
+            if os.path.basename(p) not in ("d.dat", "artifacts-ficus.dat"):
+                replace(p, GARBAGE)
+
+
+def rebuilt(r, name, first, compiles=2):
+    """build: exit 0, no message of a bad file, the output of a clean build, the project's modules compiled"""
+    code, text = r.make(r.ficus)
+    path = os.path.join(r.proj, "out.js")
+    quiet = "Corrupt" not in text and "corrupt" not in text
+    same = code == 0 and os.path.exists(path) and read(path) == first
+    compiled = compiles is None or ("Compiled %d module" % compiles) in text
+    check(name, same and quiet and compiled, "exit %s, output %s, %s modules compiled\n%s"
+          % (code, "equal" if same else "not equal or missing", "expected" if compiled else "not the expected", text))
+
+
+def stamps(r, old):
+    r.reset()
+    r.good("stamp: Elm builds first", r.elm)
+    elm_before = elm_files(r)
+    first = r.good("stamp: clean build", r.ficus)
+    files = stamped_files(r)
+    ours = {stamp_of(p) for p in files}
+    check("stamp: d.dat and every artifacts-ficus.dat carry one stamp", len(files) > 1 and len(ours) == 1 and None not in ours,
+          "files %d, stamps %s" % (len(files), ours))
+    ours = ours.pop()
+
+    # the same build twice: nothing is compiled, no package or module file is written
+    before = cache_files(r)
+    code, text = r.make(r.ficus)
+    changed = sorted(os.path.basename(p) for p, v in cache_files(r).items() if before.get(p) != v)
+    check("stamp: the same build twice compiles nothing", code == 0 and "Compiling (" not in text and "Verifying" not in text
+          and set(changed) <= {"d.dat"} and read(os.path.join(r.proj, "out.js")) == first,
+          "exit %s, written %s\n%s" % (code, changed, text))
+    # a second project in the same home: the packages are not compiled again
+    before = r.sums("artifacts-ficus.dat")
+    inodes = {p: os.stat(p).st_ino for p in before}
+    clean_ficus(r)
+    rebuilt(r, "stamp: a new project in the same home", first)
+    check("stamp: a new project leaves the package files", {p: os.stat(p).st_ino for p in r.dats("artifacts-ficus.dat")} == inodes,
+          "an artifacts-ficus.dat was written again")
+
+    for what, header in OTHERS:
+        r.make(r.ficus)
+        foreign(r, header)
+        rebuilt(r, "stamp: %s: compiled again, no message" % what, first)
+        check("stamp: %s: the stamp is written" % what, {stamp_of(p) for p in stamped_files(r)} == {ours},
+              "stamps %s" % {stamp_of(p) for p in stamped_files(r)})
+        # intact files of the other build: compiled again all the same
+        foreign(r, header, garbage=False)
+        rebuilt(r, "stamp: %s, files intact: compiled again" % what, first)
+
+    r.make(r.ficus)
+    project = [p for p in stamped_files(r) if p.endswith("d.dat")]
+    before = {p: os.stat(p).st_ino for p in r.dats("artifacts-ficus.dat")}
+    foreign(r, OTHERS[0][1], which=project)
+    rebuilt(r, "stamp: another build's d.dat only: the modules are compiled again", first)
+    check("stamp: another build's d.dat only: the package files stay",
+          {p: os.stat(p).st_ino for p in r.dats("artifacts-ficus.dat")} == before, "an artifacts-ficus.dat was written again")
+
+    # this build's stamp on a damaged body: silent
+    clean_ficus(r)
+    for p in r.dats("artifacts-ficus.dat"):
+        replace(p, (ours or b"") + GARBAGE)
+    rebuilt(r, "stamp: damaged package files under this stamp: compiled again, no message", first)
+
+    elm_after = elm_files(r)
+    changed = sorted(p for p in set(elm_before) | set(elm_after) if elm_before.get(p) != elm_after.get(p))
+    check("stamp: Elm's own files are untouched", len(elm_before) > 20 and not changed,
+          "%d files, changed: %s" % (len(elm_before), changed[:10]))
+
+    stopped(r, first, ours)
+    two_builds(r, first)
+    other_dirs(r)
+    if old:
+        old_and_new(r, first, ours, old)
+
+
+def killed(r, after):
+    """start a build and kill it after `after` seconds"""
+    env = dict(os.environ, ELM_HOME=r.home, FICUS_HOME=r.home)
+    p = subprocess.Popen([r.ficus, "make", "src/A.elm", "--output=out.js"], cwd=r.proj, env=env,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        p.wait(after)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+
+
+def stopped(r, first, ours):
+    r.reset()
+    start = time.monotonic()
+    r.make(r.ficus)
+    whole = time.monotonic() - start
+    for i in range(1, 9):
+        r.reset()
+        killed(r, whole * i / 9)
+        rebuilt(r, "stopped: a first build killed at %d/9 of its time" % i, first, compiles=None)
+    for i in range(1, 9):
+        r.make(r.ficus)
+        foreign(r, OTHERS[0][1])
+        killed(r, whole * i / 9)
+        rebuilt(r, "stopped: a build over another build's files killed at %d/9" % i, first, compiles=None)
+
+    # the states a stop can leave
+    stuff = os.path.join(r.proj, "elm-stuff", "0.19.3-ficus")
+    for name in ("o.dat", "i.dat"):
+        r.make(r.ficus)
+        os.remove(os.path.join(stuff, name))
+        rebuilt(r, "stopped: d.dat without %s" % name, first)
+    r.make(r.ficus)
+    os.remove(os.path.join(stuff, "d.dat"))
+    for n in ("A.elmi", "A.elmo", "B.elmi", "B.elmo", "i.dat", "o.dat"):
+        replace(os.path.join(stuff, n), GARBAGE)
+    with open(os.path.join(stuff, "new123-0.ficus-tmp"), "wb") as f:
+        f.write(GARBAGE)
+    rebuilt(r, "stopped: files without d.dat", first)
+    check("stopped: the temporary file is removed", not glob.glob(os.path.join(stuff, "*.ficus-tmp")), "left")
+
+
+def two_builds(r, first):
+    """several builds at once in one home, while the package files keep being replaced by another build's"""
+    r.reset()
+    r.make(r.ficus)
+    projects = []
+    for i in range(3):
+        d = os.path.join(r.work, "two%d" % i)
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.copytree(r.proj, d, ignore=shutil.ignore_patterns("elm-stuff", "out.js"))
+        projects.append(d)
+    packages = r.dats("artifacts-ficus.dat")
+    other = {p: OTHERS[1][1] + GARBAGE for p in packages}
+    stop = threading.Event()
+
+    def rewrite():
+        while not stop.is_set():
+            for p in packages:
+                replace(p, other[p])
+                if stop.wait(0.02):
+                    return
+
+    env = dict(os.environ, ELM_HOME=r.home, FICUS_HOME=r.home)
+    writer = threading.Thread(target=rewrite)
+    writer.start()
+    results = []
+    try:
+        for _ in range(4):
+            for d in projects:
+                shutil.rmtree(os.path.join(d, "elm-stuff"), ignore_errors=True)
+            running = [subprocess.Popen([r.ficus, "make", "src/A.elm", "--output=out.js"], cwd=d, env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for d in projects]
+            for d, p in zip(projects, running):
+                text = p.communicate(timeout=TIMEOUT)[0].decode("utf-8", "replace")
+                out = os.path.join(d, "out.js")
+                results.append((p.returncode, os.path.exists(out) and read(out) == first, "Corrupt" in text, text))
+    finally:
+        stop.set()
+        writer.join()
+    bad = [x for x in results if x[0] != 0 or not x[1] or x[2]]
+    check("two builds: 12 builds sharing a home, its files replaced meanwhile", not bad,
+          "%d bad, first: exit %s, same output %s\n%s" % ((len(bad),) + (bad[0][0], bad[0][1], bad[0][3]) if bad else (0, 0, 0, "")))
+
+
+def other_dirs(r):
+    """the repl (no project: its own directory in the home) and the -ficus-core directory of a C build"""
+    r.reset()
+    env = dict(os.environ, ELM_HOME=r.home, FICUS_HOME=r.home)
+    empty = os.path.join(r.work, "empty")
+    os.makedirs(empty, exist_ok=True)
+
+    def repl():
+        p = timed("repl", [r.ficus, "repl", "--no-colors"], cwd=empty, env=env, input=b"1 + 1\n:exit\n",
+                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
+    code, text = repl()
+    check("repl: 1 + 1", code == 0 and "2 : number" in text, "exit %s\n%s" % (code, text))
+    stuff = glob.glob(os.path.join(r.home, "**", "repl", "tmp", "elm-stuff", "*-ficus*"), recursive=True)
+    stamped = [os.path.join(d, "d.dat") for d in stuff] + r.dats("artifacts-ficus.dat")
+    foreign(r, OTHERS[0][1], which=[p for p in stamped if os.path.exists(p)])
+    code, again = repl()
+    check("repl: another build's files: the same answer, no message", bool(stuff) and code == 0 and again == text
+          and {stamp_of(os.path.join(d, "d.dat")) for d in stuff} != {OTHERS[0][1]},
+          "directories %d, exit %s\n%s" % (len(stuff), code, again))
+
+    # a C build of a project that names a core package keeps its own directory
+    r.reset()
+    manifest = os.path.join(r.proj, "elm.json")
+    saved = read(manifest)
+    try:
+        # any mention makes a C build use the directory (CorePackages.mentionsCorePackage); Elm's decoder skips the field
+        replace(manifest, saved.replace(b"{", b'{ "note": "elm/file",', 1))
+        build = lambda: timed("make x.c", [r.ficus, "make", "src/A.elm", "--output=x.c"], cwd=r.proj, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p = build()
+        core = os.path.join(r.proj, "elm-stuff", "0.19.3-ficus-core")
+        d = os.path.join(core, "d.dat")
+        ok = p.returncode == 0 and os.path.exists(d)
+        check("core directory: a C build", ok, "exit %s\n%s" % (p.returncode, p.stdout.decode("utf-8", "replace")))
+        if ok:
+            c = read(os.path.join(r.proj, "x.c"))
+            replace(d, OTHERS[0][1] + GARBAGE)
+            for n in ("A.elmi", "B.elmi", "i.dat", "o.dat"):
+                replace(os.path.join(core, n), GARBAGE)
+            p = build()
+            text = p.stdout.decode("utf-8", "replace")
+            check("core directory: another build's files: the same C, no message",
+                  p.returncode == 0 and "Corrupt" not in text and read(os.path.join(r.proj, "x.c")) == c, text)
+    finally:
+        replace(manifest, saved)
+
+
+def old_and_new(r, first, ours, old):
+    """a second Ficus (of another stamp, or none: it may report our files as corrupt) between two of our builds"""
+    r.reset()
+    r.clean()
+    r.good("old: our build", r.ficus)
+    code, text = r.make(old)
+    check("old: the other Ficus builds over our files", code == 0 and read(os.path.join(r.proj, "out.js")) is not None, text)
+    stuff = os.path.join(r.proj, "elm-stuff", "0.19.3-ficus", "d.dat")
+    differs = not os.path.exists(stuff) or stamp_of(stuff) != ours
+    rebuilt(r, "old: our build after it", first, compiles=2 if differs else None)
+    r.clean()
+    code, text = r.make(old)
+    check("old: the other Ficus builds first", code == 0, text)
+    rebuilt(r, "old: our build over its files", first, compiles=2 if differs else None)
+
+
 # name, text after the imports, accepted by Elm
 PRIMES = [
     ("definition", "x' =\n    1\n\n\nmain =\n    Html.text \"\"\n", False),
@@ -230,12 +538,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True)
     ap.add_argument("--elm-home", required=True)
-    r = Run(ap.parse_args())
+    ap.add_argument("--old")
+    args = ap.parse_args()
+    r = Run(args)
     try:
         order(r, "ficus first", ["ficus", "elm"])
         order(r, "elm first", ["elm", "ficus"])
         order(r, "alternating", ["ficus", "elm", "ficus", "elm", "ficus"])
         damage(r)
+        stamps(r, os.path.abspath(args.old) if args.old else None)
         primes(r)
     finally:
         shutil.rmtree(r.work, ignore_errors=True)
