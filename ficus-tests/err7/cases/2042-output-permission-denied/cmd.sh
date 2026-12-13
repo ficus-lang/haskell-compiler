@@ -7,7 +7,6 @@ chmod -R u+w ro; "$ELM" make src/Main.elm --output=m.js > /dev/null 2>&1; echo "
 # CACHE-4: a read-only cache file is replaced (a temporary file renamed over it), so this build succeeds
 chmod 444 elm-stuff/0.19.3*/d.dat elm-stuff/0.19.3*/i.dat elm-stuff/0.19.3*/o.dat
 "$ELM" make src/Main.elm --output=m.js > out.txt 2>&1; echo "exit $?"
-# a read-only cache folder cannot take a new file: the report names d.dat
-echo "-- touched again" >> src/Main.elm; touch elm.json     # a newer elm.json: the details (d.dat) are written first
+# a read-only cache folder cannot take a new file: nothing is compiled, so the first file to write is d.dat, and the report names it
 chmod 555 elm-stuff/0.19.3*
 "$ELM" make src/Main.elm --output=m.js > out.txt 2>&1; echo "exit $?"; sed 's/.*-- PERMISSION/-- PERMISSION/' out.txt | sed -n '/^-- /,$p'
