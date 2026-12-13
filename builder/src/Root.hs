@@ -64,6 +64,7 @@ import qualified System.FilePath as FP
 import System.FilePath ((</>), (<.>))
 
 import qualified File
+import qualified Ficus.CacheStamp as CacheStamp
 import qualified Ficus.Flags as Flags
 
 import qualified AST.Prim.Module as Module
@@ -238,7 +239,9 @@ withRootLock :: Root -> (File.Writer t -> Stuff -> IO a) -> IO a
 withRootLock root callback =
   File.withWriter $ \writer ->
     do  stuff@(Stuff dir) <- getStuff root
-        Lock.withFileLock (dir </> "lock") Lock.Exclusive (\_ -> callback writer stuff)
+        Lock.withFileLock (dir </> "lock") Lock.Exclusive $ \_ ->
+          do  CacheStamp.checkProject dir      -- CACHE-4: files of another Ficus build are not read
+              callback writer stuff
 
 
 

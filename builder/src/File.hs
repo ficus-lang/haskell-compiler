@@ -9,6 +9,8 @@ module File
   --
   , writeBuilder
   , writeBuilder_
+  , writeWith
+  , writeWith_
   , writeUtf8
   , readUtf8
   --
@@ -116,6 +118,20 @@ writeBody path builder =
 writeBuilder_ :: Writer t -> FilePath -> B.Builder -> IO ()
 writeBuilder_ (Writer writes) path builder =
   Writes.writeBehind writes path (writeBody path builder)
+
+
+
+-- CACHE-4: a write of the caller's own (Ficus.CacheStamp), locked and waited for as the others are
+
+
+writeWith :: Writer t -> FilePath -> IO () -> IO ()
+writeWith _ path body =
+  Writes.write path body
+
+
+writeWith_ :: Writer t -> FilePath -> IO () -> IO ()
+writeWith_ (Writer writes) path body =
+  Writes.writeBehind writes path body
 
 
 

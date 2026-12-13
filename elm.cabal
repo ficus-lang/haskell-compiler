@@ -261,6 +261,7 @@ executable ficus
         Compile
         Ficus.Flags
         Ficus.BackendMark
+        Ficus.CacheStamp
         Ficus.IfaceMark
         Ficus.ElmStrict
         Ficus.IterOverlay
