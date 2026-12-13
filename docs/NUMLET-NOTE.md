@@ -35,6 +35,9 @@ Nothing else changes (the entries are only for variables that this clone does no
 * One `number` variable used at two different types (`( r, _ ) = ( ( 1, 2 ), n )`, then `r` at `( Float, Float )` in one place
   and `( Int, Float )` in another): Elm accepts it, the C still has one binding; the variable stays at Int.
 * A use inside a polymorphic local function (the instance is a variable of that function, not an exact type here): same.
+* A use as the right hand side of another destructuring let (`{ w } = { w = Id (2 ^ 70) }` then `(Id v) = w`): that use is an instance with a
+  variable of the second pattern, not an exact type, so `w` stays at Int and the C prints 0 where Elm prints 1.1805916207174113e+21 (found in
+  INTEG-12 with `elmficNUMLET` as well: not an effect of the merge with ERASE-1; with erasing off the same).
 * A variable that no use fixes (no use, or only dead uses) stays at Int.
 
 ## Tests
