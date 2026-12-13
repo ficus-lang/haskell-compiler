@@ -238,6 +238,7 @@ executable ficus
         Canonicalize.Mode
         Canonicalize.Environment
         Canonicalize.IterInPlace
+        Canonicalize.Environment.AddLocals
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector
