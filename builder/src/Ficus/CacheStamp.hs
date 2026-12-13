@@ -130,7 +130,7 @@ replace path builder =
         then IO.withBinaryFile path IO.WriteMode $ \_ -> return ()      -- fails, naming the file itself
         else
           E.bracketOnError
-            (named path (IO.openBinaryTempFileWithDefaultPermissions dir ("new" ++ temporary)))
+            (namedFile path (IO.openBinaryTempFileWithDefaultPermissions dir ("new" ++ temporary)))
             (\(temp, handle) -> IO.hClose handle >> Dir.removeFile temp)
             (\(temp, handle) ->
               do  IO.hSetBuffering handle (IO.BlockBuffering Nothing)
@@ -140,8 +140,8 @@ replace path builder =
 
 
 -- | A folder that takes no new file fails with the folder's name; the report should name the file that was to be written.
-named :: FilePath -> IO a -> IO a
-named path action =
+namedFile :: FilePath -> IO a -> IO a
+namedFile path action =
   E.catch action $ \e ->
     if IOE.isPermissionError e
       then E.throwIO (IOE.ioeSetFileName e path)
