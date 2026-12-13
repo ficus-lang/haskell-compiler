@@ -181,7 +181,7 @@ verifyBuild root =
             Details.ValidPkg _ (e:es) _ -> return (NE.List e es)
 
         Task.eio Exit.PublishBuildProblem $
-          Build.fromExposed writer Reporting.silent root stuff details Build.KeepDocs exposed
+          Build.fromExposed writer Reporting.silent root stuff details Build.keepDocs exposed
 
 
 -- GET GIT
@@ -316,7 +316,7 @@ verifyZipBuild root =
           Details.ValidPkg _ (e:es) _ -> return (NE.List e es)
 
       _ <- Task.eio Exit.PublishZipBuildProblem $
-        Build.fromExposed writer Reporting.silent root stuff details Build.KeepDocs exposed
+        Build.fromExposed writer Reporting.silent root stuff details Build.keepDocs exposed
 
       return ()
 

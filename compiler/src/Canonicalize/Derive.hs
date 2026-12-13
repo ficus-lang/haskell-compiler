@@ -218,9 +218,9 @@ stub unionMap (Entry tipe member r _) =
       case (member, reverse vars) of
         ("map", lastVar : _) ->
           let
-            b = case [ v | v <- map (TV.varFromString . S.fromChars) ("b" : [ "b" ++ show i | i <- [(1 :: Int) ..] ]), v `notElem` vars ] of
-                  v : _ -> v
-                  [] -> lastVar     -- (not reached: the list is infinite)
+            named name = TV.varFromString (S.fromChars name)
+            b = if named "b" `notElem` vars then named "b" else firstFree (1 :: Int)
+            firstFree i = if named ("b" ++ show i) `notElem` vars then named ("b" ++ show i) else firstFree (i + 1)
             other = at (Src.TType r (tname tipe) [ at (Src.TVar (if v == lastVar then b else v)) | v <- vars ])
           in
           fn (fn (at (Src.TVar lastVar)) (at (Src.TVar b))) (fn self other)

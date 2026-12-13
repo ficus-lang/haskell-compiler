@@ -29,11 +29,7 @@ module File
   where
 
 
-import Control.Concurrent (forkFinally)
-import Control.Concurrent.MVar (MVar, modifyMVar, newEmptyMVar, newMVar, putMVar, takeMVar)
-import Control.Exception (SomeException, catch, finally, throwIO)
-import qualified Data.Map.Strict as Map
-import System.IO.Unsafe (unsafePerformIO)
+import Control.Exception (catch)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Internal as BS
 import qualified Data.ByteString.Builder as B
@@ -48,6 +44,7 @@ import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 import qualified System.IO as IO
 import qualified Ficus.JsonMode as JsonMode
+import qualified ThreadSafe.Writes as Writes
 import System.IO.Error (ioeGetErrorType, annotateIOError, modifyIOError)
 
 import qualified Bytes.Decode as D
@@ -90,19 +87,12 @@ zeroTime =
 
 
 newtype Writer t =
-  Writer (MVar [MVar (Maybe SomeException)])
+  Writer Writes.Writes      -- T5-A5: threads or not, src/threaded and src/sequential
 
 
 withWriter :: (Writer t -> IO a) -> IO a
 withWriter callback =
-  do  workList <- newMVar []
-      result <- callback (Writer workList)
-      mvars <- takeMVar workList
-      failures <- traverse takeMVar mvars
-      -- Ficus: a write that failed in its thread is raised here, after all the writes have ended
-      case [ e | Just e <- reverse failures ] of
-        e : _ -> throwIO e
-        []    -> return result
+  Writes.withWrites (callback . Writer)
 
 
 
@@ -111,8 +101,7 @@ withWriter callback =
 
 writeBuilder :: Writer t -> FilePath -> B.Builder -> IO ()
 writeBuilder _ path builder =
-  do  lock <- lockPath path
-      writeBody path builder `finally` unlockPath lock
+  Writes.write path (writeBody path builder)
 
 
 writeBody :: FilePath -> B.Builder -> IO ()
@@ -125,42 +114,8 @@ writeBody path builder =
 
 
 writeBuilder_ :: Writer t -> FilePath -> B.Builder -> IO ()
-writeBuilder_ (Writer workList) path builder =
-  do  mvar <- newEmptyMVar
-      -- the lock of the path is taken here, before the write is forked: a later write of the same path
-      -- (the final `d.dat` of a build after the one `Details.generate` started) waits for this one
-      lock <- lockPath path
-      -- Ficus: the MVar is filled whatever the write does (forkFinally), with the exception if it failed;
-      -- `withWriter` waits for it and raises the exception, instead of waiting for ever
-      _ <- forkFinally (writeBody path builder `finally` unlockPath lock) (putMVar mvar . either Just (const Nothing))
-      oldWork <- takeMVar workList
-      let !newWork = mvar:oldWork
-      putMVar workList newWork
-
-
--- Ficus: GHC lets one process open a file for writing only once at a time ("resource busy (file is locked)"),
--- and `Details.generate` starts the write of `d.dat` in a thread while the build may write it again. One lock
--- per path, taken in the order in which the writes are asked for, makes the two writes follow each other.
-{-# NOINLINE pathLocks #-}
-pathLocks :: MVar (Map.Map FilePath (MVar ()))
-pathLocks =
-  unsafePerformIO (newMVar Map.empty)
-
-
-lockPath :: FilePath -> IO (MVar ())
-lockPath path =
-  do  lock <-
-        modifyMVar pathLocks $ \locks ->
-          case Map.lookup path locks of
-            Just lock -> return (locks, lock)
-            Nothing   -> do { lock <- newMVar () ; return (Map.insert path lock locks, lock) }
-      takeMVar lock
-      return lock
-
-
-unlockPath :: MVar () -> IO ()
-unlockPath lock =
-  putMVar lock ()
+writeBuilder_ (Writer writes) path builder =
+  Writes.writeBehind writes path (writeBody path builder)
 
 
 

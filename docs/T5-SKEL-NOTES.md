@@ -400,3 +400,157 @@ PENDING 14 -> 0, UNMAPPED 955 in all; 4,876 of 5,261 declarations are fully mapp
 
 Its `Kernel.IO`, `Kernel.Doc` and `Builder.File` take the place of those in `check/stubs` (types only). The stubs of `Kernel.Builder`, `ByteString`, `Keyword` and
 `Compiler.Bytes.*`, and `check/assumed/string_names.py`, have no use in `--all` any more.
+
+# T5-A5: a build path without threads (12 December)
+
+Branch `feat/t5-a5` from `feat/t5-a2` f3ac32bb. Cabal flag `sequential` (off):
+
+    cabal build exe:ficus -fsequential --builddir=dist-newstyle/sequential
+
+No CPP: the flag chooses `src/sequential` in place of `src/threaded`, which hold the same four modules with the same API. What
+they share (`Context`, `ContextException`) is `src/utils/ThreadSafe/Context.hs`.
+
+| Module | threaded (default) | sequential |
+|---|---|---|
+| `ThreadSafe.Fork` | a thread and an MVar | a deferred action, run at its first `await`; result or exception kept; `await` of a running one is a crash |
+| `ThreadSafe.Cell` (`new`, `newEmpty`, `read`, `take`, `put`) | MVar | IORef; `read`/`take` of an empty cell and `put` into a full one crash |
+| `ThreadSafe.Progress` (`Reporting`'s two tracked phases) | Chan, `forkIO`, `timeout` | each message printed when sent |
+| `ThreadSafe.Writes` (`File.Writer`) | a thread per write, one lock per path | each write at once; the first failure raised at the end of `withWriter`; no locks |
+
+For the port, the translator takes `src/sequential`. The awaits nest as deep as the longest import chain (GHC's stack grows;
+Ficus must have the stack for it). Package downloads and builds run one after the other.
+
+## Every fork and where it is awaited
+
+| Fork | Awaited |
+|---|---|
+| `Build.fromExposed` roots (`crawlModule`) | same function, `mapM_` and then all of `statuses` |
+| `Build.crawlDeps` (also from `crawlRoot`, the REPL) | same function, `mapM_` |
+| `Build.crawlRoot` `LInside` | at once |
+| `Build.fromExposed`/`fromPaths`/`fromRepl` `checkModule` | same function, `traverse` over all |
+| `Build.fromPaths` `crawlRoot`, `checkRoot` | same function |
+| `Build.findRoots` `getRootInfo` | same function |
+| `Build.loadInterfaces` `loadInterface` | same function |
+| `Details.loadInterfaces` | `Build.checkMidpoint`/`checkMidpointAndRoots`, every branch |
+| `Details.loadObjects` | `Generate.finalizeObjects` |
+| `Details.verifyDependencies` `verifyDep` | same function (outside the registry lock, as before: the threaded build releases it at once too) |
+| `Details.build` `crawlModule`, `compile`; `crawlImports` | same function |
+| `Generate.loadObject` | `rootMains`, `finalizeObjects` |
+| `Generate.loadTypesHelp` | `loadTypes` |
+| `Solver.initEnv` `Http.getManager` | inside the registry lock, before any branch |
+| `Details.initEnv` `Solver.initEnv` | **was not** awaited when `elm.json` was bad. Now no fork: the outline is read, then the registry |
+| `Generate.debug` | the objects were not awaited when `loadTypes` failed. Now `finalizeObjects` comes first |
+
+A consequence of the second to last: a bad `elm.json` no longer starts a registry update (before, it raced the exit).
+
+## Globals made with `unsafePerformIO` (not changed)
+
+16 `IORef`/`MVar` values. "Cell" = a kernel cell of Ficus; "argument" = passed down instead.
+
+| Value | Set / read | Proposal |
+|---|---|---|
+| `Flags.typedOutputRef` | once by the command / `Build`, `Details` | argument: a field of their `Env` |
+| `Flags.extraSrcDirRef`, `overlayOnlyPkgsRef`, `corePackagesRef` | once / `Build`, `Details` (IO) | argument: the same record |
+| `Flags.stuffSuffixRef` | once / `Root.getStuff` | argument of `getStuff` |
+| `Flags.keepModulesRef` (and the value `ficusChecks` read from it once) | once / pure code in `Canonicalize.Expression`, `.Pattern`, `Parse.String` | cell, written once before the first read: an argument would cross the parser and canonicaliser |
+| `Ficus.JsonMode.flag` | once / `Reporting`, `File.readBytes` | cell, written once |
+| `Ficus.Mono.Facts.registry`, `Modules.registry` | each typed module appends / `Make` takes all | cell (append), or argument: results of the build |
+| `Details.surrogatesRef` | package threads / `badBuild` | argument: part of the module's failed result |
+| `Ficus.ParserCompat.added` | `Details` / `Build` | argument: part of `Details`, or cell |
+| `Parse.ElmStrict.strictThreads`, `Parse.RangeSugar.ficusThreads` (keyed by `ThreadId`) | around one parse / parsers | argument: a field of the parser state; no thread ids then. Safe in the sequential build: no await inside a parse |
+| `Root.elmHomeWarned` | `Root` (one warning) | not needed if the warning is given once at start; else cell |
+| `WebHtml.rerun` | `Make` | not needed: a return value of `Make` |
+| `ThreadSafe.Writes.pathLocks` (was `File.pathLocks`) | threaded writes | not needed: not in the sequential build |
+
+Besides these: about 40 `unsafePerformIO (lookupEnv "FICUS_...")` switches, and two uses that are not globals
+(`Type.Store.Mutable.run`, which the persistent store replaces; `Json.String.fromComment`).
+
+## Out of scope: the dev server
+
+`terminal/src/Develop*` (`ficus reactor`) needs `snap-server`, which serves each request on its own thread, and
+`Develop.Socket` forks a reader thread beside a 5 s ping loop (`threadDelay`) per websocket. A Ficus version needs an HTTP
+server and a websocket kernel on an event loop, or `reactor` stays out of the self-hosted compiler. `worker/` (not built
+by any step) got `../src/threaded` as a source directory.
+
+## Threaded against sequential
+
+- Typed corpus and type cases (`ficus-tools/t5a4/compare.py identity`): 871 projects (193 rejected), 17,519 output files, texts
+  and exit statuses: 0 differ.
+- `ficus-tools/t5a5/identity.py` (give both binaries the same file name): the examples (64, 5,762 files), 8 of them with their
+  packages built from source (806 files), and the error cases (missing module, import cycle, type errors in two modules,
+  corrupt `i.dat`, `o.dat`, `.elmi`, `.elmo`, `d.dat`, plain and JSON): 0 differ.
+- The one visible difference is the progress counter: threads report both "cached" messages before the first "built", so
+  they print `Verifying dependencies (0/2)`; without threads each package is finished before the next, and the first count
+  shown is `(1/2)`. The same holds for any count. With downloads, packages are also fetched one at a time.
+- A corrupt `.elmi` ends both builds with `Error from `A` should have been reported already` (`Build.addInside`), after the
+  "Corrupt File" message.
+- Gates `cache`, `pkgfix`, `elmmode`, `jsid`, `e1p-identity` pass with both binaries (`e1p-identity` against the build of the
+  merge base e96a6a93).
+
+
+## Compile time
+
+`ficus-tools/t5a4/compare.py time` on `corpus/pkgs-sample` and `corpus/apps`, one round (highest load 7.47), 12 December.
+T5-A2 is the build before this change.
+
+| build | wall s | CPU s | 10^9 user instructions |
+|---|---|---|---|
+| T5-A2 | 1042.8 | 913.1 | 3092.4 |
+| threaded | 1041.8 (-0.1 %) | 911.5 (-0.2 %) | 3088.6 (-0.1 %) |
+| sequential | 1234.9 (+18.4 %) | 827.0 (-9.4 %) | 3013.5 (-2.5 %) |
+
+The sequential build does less work and takes longer, because nothing runs side by side.
+
+The error cases give the same output, byte for byte, with the T5-A2 and the threaded build, so the corrupt `.elmi` crash
+above is older than this change.
+
+# T5-A7: the changes of "Slice T5-A7"
+
+Branch `feat/t5-a7` from `feat/t5-a5`. The slice's list is in the notes of `feat/t5-rules3`.
+
+## Changed
+
+- Parser modes: `_modes` in the state of `Parse.Primitives` (`Modes`, one word: the Elm mode, `.fic` syntax, `..` seen);
+  `ElmStrict.withMode` and `RangeSugar.withFicus` set it, no `IORef`, no `ThreadId`. The hand-written kernels
+  `Primitives.fic`, `AST/Prim/Module.fic` and `Kernel/Keyword.fic` carry the field.
+- Cells: a surrogate literal in a package is a `Status` of `Elm.Details`; the second run of `WebHtml` is a result of
+  `Make`; `--dom-recover` is an argument down to `JsDomPatch` (no `setEnv`; the variable is still the default);
+  `Flags.ficusChecks` takes `()`. No other pure top level value read a cell.
+- `Direction = Sub | Cmd` in place of `Bool` keys; `Int` keys in the three `sortOn` of a `Bool`.
+- Endless lists and values that need themselves: `Derive`, `Type.Dump`, `KnownAlt`, `Print`, `LeafSplit.analyse`,
+  `Spec.Base.Src` (`srcGroup`, `srcAllLocals`).
+- Guards: `RowShape` `inner`, `Hoist` `ben` and `ev`.
+- `Build.DocsGoal` is a record; `collectLambdas` returns `(a, b, cs)`.
+- `Terminal.*` has no GADT or existential type (`Terminal.command`); `Terminal.app` takes the arguments.
+
+`ficus-tools/t5a7/cli.py` compares the help texts and argument errors of two binaries.
+
+## Not done
+
+- `Reporting`: `catch` at `IOException` and `ExitCode` only would change what an internal error prints (a corrupt
+  `.elmi` ends in one).
+- `Ficus/ResolveTrace.hs`: the lines would have to travel through the results of compile and `Build` to `Make`, for a
+  trace that only tests read.
+- `Terminal/Helpers.hs` (`unsafePerformIO` in the parsers of package arguments): the whole argument reader would be in
+  `IO`; only `install`, `diff` and `bump` use them.
+
+## Against the build before (`feat/t5-a5` ba29d08f), 12 December
+
+- Typed corpus and type cases (`compare.py identity`), threaded and sequential: 871 projects, 17,519 output files: 0 differ.
+- `identity.py`, each variant against itself before: examples (5,762 files) and cold builds (806 files) 0 differ. The one
+  difference is the corrupt `.elmi` crash: the line number in `Build.addInside` (1432 to 1431) and GHC's backtrace under it
+  (`throw` at `Reporting.hs:447` where it showed `throwIO`; apparently because `Main` no longer uses `withArgs`).
+- `cli.py`, 79 command lines: only the commit in the version text differs.
+- Parse alone (9,884 `.elm` files, 133 MB, 15 passes, three alternating runs): lowest 4.91 to 4.96 s before, 5.05 to 5.20 s
+  after, about 3 % slower. The state of the parser has one field more.
+- Compile time, one round (highest load 6.51):
+
+| build | wall s | CPU s | 10^9 user instructions |
+|---|---|---|---|
+| threaded before | 1015.3 | 887.5 | 3095.0 |
+| threaded | 1009.8 | 882.4 | 3098.9 (+0.1 %) |
+| sequential before | 1202.7 | 804.1 | 3018.3 |
+| sequential | 1201.2 | 801.3 | 3019.3 (+0.0 %) |
+
+The gate step `t5` failed since T5-A5 (`ThreadSafe.*` is in `src/threaded`, which `ficus-tests/t5/kernels.py` did not
+search); fixed here.

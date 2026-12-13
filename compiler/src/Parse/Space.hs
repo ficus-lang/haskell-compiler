@@ -37,14 +37,14 @@ type Parser x a =
 
 chomp :: (E.Space -> Cursor -> x) -> P.Parser x ()
 chomp toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let
       !(# status, newPos, newCur #) = eatSpaces pos end cur
     in
     case status of
       Good ->
         let
-          !newState = P.State newPos end indent newCur
+          !newState = P.State newPos end indent newCur modes
         in
         P.cok () newState
 
@@ -59,7 +59,7 @@ chomp toError =
 
 checkIndent :: A.Position -> (Cursor -> x) -> P.Parser x ()
 checkIndent (A.Position endCur) toError =
-  P.Parser $ \_ state@(P.State _ _ indent cur) ->
+  P.Parser $ \_ state@(P.State _ _ indent cur _) ->
     if P.isIndented indent cur
     then P.eok () state
     else P.eerr endCur toError
@@ -67,7 +67,7 @@ checkIndent (A.Position endCur) toError =
 
 checkAligned :: (Indent -> Cursor -> x) -> P.Parser x ()
 checkAligned toError =
-  P.Parser $ \_ state@(P.State _ _ indent cur) ->
+  P.Parser $ \_ state@(P.State _ _ indent cur _) ->
     if P.isAligned indent cur
     then P.eok () state
     else P.eerr cur (toError indent)
@@ -75,7 +75,7 @@ checkAligned toError =
 
 checkFreshLine :: (Cursor -> x) -> P.Parser x ()
 checkFreshLine toError =
-  P.Parser $ \_ state@(P.State _ _ _ cur) ->
+  P.Parser $ \_ state@(P.State _ _ _ cur _) ->
     if P.isLineStart cur
     then P.eok () state
     else P.eerr cur toError
@@ -87,7 +87,7 @@ checkFreshLine toError =
 
 chompAndCheckIndent :: (E.Space -> Cursor -> x) -> (Cursor -> x) -> P.Parser x ()
 chompAndCheckIndent toSpaceError toIndentError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     let
       !(# status, newPos, newCur #) = eatSpaces pos end cur
     in
@@ -96,7 +96,7 @@ chompAndCheckIndent toSpaceError toIndentError =
         if P.isIndented indent newCur
         then
           let
-            !newState = P.State newPos end indent newCur
+            !newState = P.State newPos end indent newCur modes
           in
           P.cok () newState
 
@@ -240,7 +240,7 @@ eatMultiCommentHelp pos end cur openComments =
 
 docComment :: (Cursor -> x) -> (E.Space -> Cursor -> x) -> P.Parser x Src.Comment
 docComment toExpectation toSpaceError =
-  P.Parser $ \fpc (P.State pos end indent cur) ->
+  P.Parser $ \fpc (P.State pos end indent cur modes) ->
     let
       !pos3 = P.plus pos 3
     in
@@ -258,7 +258,7 @@ docComment toExpectation toSpaceError =
           let
             !snippet = P.Snippet fpc pos3 (P.plus newPos (-2)) cur3
             !comment = Src.Comment snippet
-            !newState = P.State newPos end indent newCur
+            !newState = P.State newPos end indent newCur modes
           in
           P.cok comment newState
 

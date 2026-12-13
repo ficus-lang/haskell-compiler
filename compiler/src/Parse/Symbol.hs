@@ -32,7 +32,7 @@ data BadOperator
 
 operator :: (Cursor -> x) -> (BadOperator -> Cursor -> x) -> Parser x Op.Name
 operator toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if ltAddr pos end
     then
       let
@@ -51,7 +51,7 @@ operator toExpectation toError =
               0x3D {-=-} -> P.cerr cur (toError BadEquals)
               0x3A {-:-} -> P.cerr cur (toError BadHasType)
               _ ->
-                do  let !newState = P.State newPos end indent (slide cur 1)
+                do  let !newState = P.State newPos end indent (slide cur 1) modes
                     op <- Op.fromAddr pos newPos
                     P.cok op newState
 
@@ -59,7 +59,7 @@ operator toExpectation toError =
             | w == 0x2D {---} && eqIndex pos 1 0x3E {->-} -> P.cerr cur (toError BadArrow)
 
           width ->
-            do  let !newState = P.State newPos end indent (slide cur (fromIntegral width))
+            do  let !newState = P.State newPos end indent (slide cur (fromIntegral width)) modes
                 op <- Op.fromAddr pos newPos
                 P.cok op newState
       else

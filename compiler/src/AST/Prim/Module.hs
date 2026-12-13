@@ -305,10 +305,10 @@ jsonDecodeName toErr =
       toErr (A.Position cur)
 
     parser =
-      P.Parser $ \_ (P.State pos end indent cur) ->
+      P.Parser $ \_ (P.State pos end indent cur modes) ->
         chomper pos end
           (\p _ -> (if P.eqAddr pos p then P.eerr else P.cerr) (slide cur pos p) err)
-          (\p n -> P.cok n (P.State p end indent (slide cur pos p)))
+          (\p n -> P.cok n (P.State p end indent (slide cur pos p) modes))
 
     slide cur start end =
       P.slide cur (fromIntegral (P.minus end start))

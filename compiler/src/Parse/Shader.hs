@@ -44,7 +44,7 @@ shader start@(A.Position cur) =
 
 parseBlock :: Parser E.Expr [Char]
 parseBlock =
-  P.Parser $ \fpc (P.State pos end indent cur) ->
+  P.Parser $ \fpc (P.State pos end indent cur modes) ->
     let
       !pos6 = P.plus pos 6
     in
@@ -64,7 +64,7 @@ parseBlock =
         Good ->
           let
             !block = BS_UTF8.toString (P.sliceBytes fpc pos6 newPos)
-            !newState = P.State (P.plus newPos 2) end indent (P.slide newCur 2)
+            !newState = P.State (P.plus newPos 2) end indent (P.slide newCur 2) modes
           in
           P.cok block newState
 

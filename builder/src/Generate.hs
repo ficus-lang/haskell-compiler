@@ -15,7 +15,6 @@ module Generate
 
 
 import Prelude hiding (cycle, print)
-import Control.Concurrent (readMVar)
 import Control.Monad (liftM2)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
@@ -28,6 +27,7 @@ import qualified Data.NonEmptyList as NE
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 
+import qualified ThreadSafe.Cell as Cell
 import qualified ThreadSafe.Fork as Fork
 
 import qualified AST.Derive as Derive
@@ -75,22 +75,21 @@ type Task a =
   Task.Task Exit.Generate a
 
 
-debug :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
-debug stuff details (Build.Artifacts pkg ifaces roots modules) =
-  do  loading <- loadObjects stuff details modules
+debug :: Maybe Bool -> R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
+debug domRecover stuff details (Build.Artifacts pkg ifaces roots modules) =
+  do  objects <- finalizeObjects =<< loadObjects stuff details modules     -- T5-A5: every fork of loadObjects is awaited
       types   <- loadTypes stuff ifaces modules
-      objects <- finalizeObjects loading
       checkForExterns pkg objects roots
       checkForConstraints objects
       checkForEq pkg objects roots
       let mode = Mode.Dev (Just types)
       let graph = objectsToGlobalGraph objects
       let mains = gatherMains pkg objects roots
-      return $ JS.generate mode graph mains
+      return $ JS.generate domRecover mode graph mains
 
 
-dev :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
-dev stuff details (Build.Artifacts pkg _ roots modules) =
+dev :: Maybe Bool -> R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
+dev domRecover stuff details (Build.Artifacts pkg _ roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
       checkForExterns pkg objects roots
       checkForConstraints objects
@@ -98,11 +97,11 @@ dev stuff details (Build.Artifacts pkg _ roots modules) =
       let mode = Mode.Dev Nothing
       let graph = objectsToGlobalGraph objects
       let mains = gatherMains pkg objects roots
-      return $ JS.generate mode graph mains
+      return $ JS.generate domRecover mode graph mains
 
 
-prod :: R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
-prod stuff details (Build.Artifacts pkg _ roots modules) =
+prod :: Maybe Bool -> R.Stuff -> Details.Details -> Build.Artifacts -> Task B.Builder
+prod domRecover stuff details (Build.Artifacts pkg _ roots modules) =
   do  objects <- finalizeObjects =<< loadObjects stuff details modules
       checkForDebugUses objects
       checkForExterns pkg objects roots
@@ -111,7 +110,7 @@ prod stuff details (Build.Artifacts pkg _ roots modules) =
       let graph = objectsToGlobalGraph objects
       let mode = Mode.Prod (Mode.shortenFieldNames graph)
       let mains = gatherMains pkg objects roots
-      return $ JS.generate mode graph mains
+      return $ JS.generate domRecover mode graph mains
 
 
 -- Ficus: `--output=x.types`: the type dumps that Build wrote for the project modules
@@ -399,7 +398,7 @@ loadTypesHelp stuff modul =
       Fork.cached $ Just $ Extract.fromInterface name iface
 
     Build.Cached name _ ciMVar ->
-      do  cachedInterface <- readMVar ciMVar
+      do  cachedInterface <- Cell.read ciMVar
           case cachedInterface of
             Build.Unneeded ->
               Fork.fork name $

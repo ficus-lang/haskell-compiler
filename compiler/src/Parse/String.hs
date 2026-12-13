@@ -30,7 +30,7 @@ import qualified Reporting.Error.Syntax as E
 
 character :: (Cursor -> x) -> (E.Char -> Cursor -> x) -> Parser x Char
 character toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if notLtAddr pos end || neIndex pos 0 0x27 {-'-} then
       P.eerr cur toExpectation
 
@@ -39,7 +39,7 @@ character toExpectation toError =
         Good newPos newCur numChars latestChar ->
           case numChars of
             1 ->
-              do  let !newState = P.State newPos end indent newCur
+              do  let !newState = P.State newPos end indent newCur modes
                   P.cok latestChar newState
 
             _ ->
@@ -115,7 +115,7 @@ placeholder =
 
 string :: (Cursor -> x) -> (E.String -> Cursor -> x) -> Parser x ES.String
 string toExpectation toError =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if isDoubleQuote pos end then
       let
         !pos1 = P.plus pos 1
@@ -132,9 +132,9 @@ string toExpectation toError =
       of
         Ok newPos newCur0 utf8 ->
           do  -- Ficus track E4: the layout after a multi-line string; (fix/elm-strict) Elm's column in the Elm mode
-              elm <- if multi then ElmStrict.isStrict else return True
+              let !elm = not multi || ElmStrict.isStrict modes
               let !newCur = if elm then newCur0 else StringLayout.afterMultiline cur newCur0
-              let !newState = P.State newPos end indent newCur
+              let !newState = P.State newPos end indent newCur modes
               P.cok utf8 newState
 
         Err c x ->
@@ -348,7 +348,7 @@ eatUnicode pos end cur =
     else if code < 0 || 0x10FFFF < code then
       EscapeProblem cur $ E.BadUnicodeCode (fromIntegral (3 + P.minus newPos pos))
 
-    else if Flags.ficusChecks && 0xD800 <= code && code <= 0xDFFF then
+    else if Flags.ficusChecks () && 0xD800 <= code && code <= 0xDFFF then
       EscapeProblem cur $ E.BadUnicodeSurrogate (fromIntegral (3 + P.minus newPos pos))
 
     else if numDigits < 4 || 6 < numDigits then

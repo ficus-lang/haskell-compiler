@@ -147,7 +147,7 @@ generateDocs writer root stuff (Outline.PkgOutline _ _ _ _ exposed _ _ _) =
 
         e:es ->
           Task.eio Exit.BumpBadBuild $
-            Build.fromExposed writer Reporting.silent root stuff details Build.KeepDocs (NE.List e es)
+            Build.fromExposed writer Reporting.silent root stuff details Build.keepDocs (NE.List e es)
 
 
 

@@ -10,8 +10,6 @@ module WebHtml
   , cliExe
   , severalCliProblem
   , cliPageProblem
-  , setRerun
-  , takeRerun
   )
   where
 
@@ -33,8 +31,6 @@ module WebHtml
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as BS8
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
-import System.IO.Unsafe (unsafePerformIO)
 import qualified System.Info
 import qualified Data.ByteString.Builder as B
 import qualified Data.ByteString.Lazy as BL
@@ -127,21 +123,6 @@ cliPageProblem html =
   ++ "    ficus make src/Main.fic --output=main          (or --output=main.wasm)"
 
 
--- | a Cli.program found after a JavaScript build (the default without a wasi-sdk, --debug, --target=native): Make builds again
--- with --output=NAME (the C overlays differ from the JavaScript ones, so the first build cannot be reused)
-{-# NOINLINE rerun #-}
-rerun :: IORef (Maybe FilePath)
-rerun = unsafePerformIO (newIORef Nothing)
-
-
-setRerun :: FilePath -> IO ()
-setRerun exe = writeIORef rerun (Just exe)
-
-
-takeRerun :: IO (Maybe FilePath)
-takeRerun = do { r <- readIORef rerun; writeIORef rerun Nothing; return r }
-
-
 -- | the reactor (NAME.mjs, with NAME.wasm beside it) of the page `html`: beside it for the separate form; for the embedded form in
 -- `stuffDir` (elm-stuff/ficus-web of the project)
 reactorFor :: FilePath -> Bool -> FilePath -> FilePath
@@ -183,11 +164,11 @@ writePage html moduleName mjs embedded =
 -- program's C is `program`: Elm's page with the shim on the IPC transport (runtime/fic_transport_ipc.js) inside; no .wasm, the
 -- program is native C linked into the host (R4b packs this page). The program's kind comes from the host (ficusChannel.kind).
 -- GUI-R5d: init gets onTrace = window.__ficusTrace (the host's event trace hook; undefined when the host sets none).
-writeNativePage :: FilePath -> String -> BS.ByteString -> IO ()
-writeNativePage html moduleName program =
+writeNativePage :: Maybe Bool -> FilePath -> String -> BS.ByteString -> IO ()
+writeNativePage domRecover html moduleName program =
   do  Dir.createDirectoryIfMissing True (FP.takeDirectory html)
       B.writeFile html $ sandwich moduleName $
-        B.byteString (compactShim (BS8.pack (WasmReactor.nativeShimText program moduleName)))
+        B.byteString (compactShim (BS8.pack (WasmReactor.nativeShimText domRecover program moduleName)))
         <> "try {\n"
         <> "  globalThis.app = await init({ node: document.getElementById(\"elm\"), onTrace: window.__ficusTrace });\n"     -- GUI-R5d
         <> "}\n"

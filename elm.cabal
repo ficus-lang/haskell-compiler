@@ -32,6 +32,15 @@ flag persistent-types
     manual:      True
 
 
+-- T5-A5: the builder's forks, cells, progress output and background writes, in two versions of the same modules (ThreadSafe.*):
+-- off = src/threaded (threads and MVars, as Elm), on = src/sequential (no threads: a fork runs at its first await; for the
+-- self-hosted compiler). Build it with `cabal build exe:ficus -fsequential`, in a builddir of its own.
+flag sequential
+    description: the builder runs without threads
+    default:     False
+    manual:      True
+
+
 -- DX0: the executable users type is `ficus` (the copies in bin/ stay elmfic<X>; nq/run.sh builds either name)
 executable ficus
     -- DEADLOCK-1: -ki256k, a 256 KB first stack chunk per thread. With GHC's 1 KB default, package module threads that
@@ -88,6 +97,11 @@ executable ficus
         src/utils
         terminal/impl
         terminal/src
+
+    if flag(sequential)
+        hs-source-dirs: src/sequential
+    else
+        hs-source-dirs: src/threaded
 
     main-is:
         Main.hs
@@ -485,7 +499,11 @@ executable ficus
         Graph
         Literals
         String
+        ThreadSafe.Cell
+        ThreadSafe.Context
         ThreadSafe.Fork
+        ThreadSafe.Progress
+        ThreadSafe.Writes
 
         -- helpers
         Data.List.Utils

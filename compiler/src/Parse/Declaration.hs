@@ -135,7 +135,7 @@ memberDecl =
       (decl, end) <- valueDeclWith (Space.checkAligned (\_ cur -> E.DeclDefNameRepeat cur)) maybeDocs start
       case decl of
         Value _ value -> return (value, end)
-        _ -> P.Parser $ \_ (P.State _ _ _ cur) -> P.eerr cur E.DeclStart
+        _ -> P.Parser $ \_ (P.State _ _ _ cur _) -> P.eerr cur E.DeclStart
 
 
 chompDefArgsAndBody :: Maybe Src.Comment -> A.Position -> A.Located N.Name -> Maybe Src.Type -> [Src.Pattern] -> Space.Parser E.DeclDef Decl
@@ -158,14 +158,14 @@ chompMatchingName expectedName =
   let
     (P.Parser k) = Var.lower N.fromAddr E.DeclDefNameRepeat
   in
-  P.Parser $ \fpc state@(P.State _ _ _ start) ->
+  P.Parser $ \fpc state@(P.State _ _ _ start _) ->
     let
-      cokL name newState@(P.State _ _ _ end) =
+      cokL name newState@(P.State _ _ _ end _) =
         if expectedName == name
         then P.cok (A.At (A.Region start end) name) newState
         else P.cerr start (E.DeclDefNameMatch name)
 
-      eokL name newState@(P.State _ _ _ end) =
+      eokL name newState@(P.State _ _ _ end _) =
         if expectedName == name
         then P.eok (A.At (A.Region start end) name) newState
         else P.eerr start (E.DeclDefNameMatch name)
@@ -330,7 +330,7 @@ infix_ =
 
 precedence :: (Cursor -> x) -> Parser x Op.Precedence
 precedence toExpectation =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if P.notLtAddr pos end then
       P.eerr cur toExpectation
 
@@ -339,7 +339,7 @@ precedence toExpectation =
       if isDecDigit word then
         P.cok
           (Op.Precedence (fromIntegral (word - 0x30 {-0-})))
-          (P.State (P.plus pos 1) end indent (P.slide cur 1))
+          (P.State (P.plus pos 1) end indent (P.slide cur 1) modes)
 
       else
         P.eerr cur toExpectation

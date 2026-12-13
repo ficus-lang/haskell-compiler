@@ -7,6 +7,8 @@ module Parse.Primitives
   , PStep(..)
   , cok, eok, cerr, eerr
   , State(..)
+  , Modes
+  , hasMode, setModes, isMode
   , Indent
   , indentWord
   , Anchor
@@ -51,7 +53,7 @@ module Parse.Primitives
 import qualified Control.Applicative as Applicative (Applicative(..))
 import qualified Data.ByteString.Internal as B
 import GHC.Base (UnliftedType)
-import GHC.Exts (isTrue#)
+import GHC.Exts (isTrue#, Word(W#))
 import GHC.ForeignPtr (ForeignPtr(..), ForeignPtrContents)
 import GHC.Int (Int(..))
 import GHC.Prim
@@ -115,7 +117,35 @@ data State =
     , _end :: Pos
     , _indent :: Indent
     , _cursor :: Cursor
+    , _modes :: Modes
     }
+
+
+-- T5-A7: the modes of one parse as bits (Parse.ElmStrict, Parse.RangeSugar), 0 at its start. A field of the state: no global
+-- cell and no thread numbers.
+newtype Modes = Modes Word#
+
+
+{-# INLINE hasMode #-}
+hasMode :: Word -> Modes -> Bool
+hasMode (W# bit) (Modes modes) =
+  isTrue# (neWord# (and# modes bit) 0##)
+
+
+-- | set the bits of a mode, consuming nothing
+{-# INLINE setModes #-}
+setModes :: Word -> Parser x ()
+setModes (W# bits) =
+  Parser $ \_ (State pos end indent cur (Modes modes)) ->
+    eok () (State pos end indent cur (Modes (or# modes bits)))
+
+
+-- | is a bit of this mode set? (consuming nothing)
+{-# INLINE isMode #-}
+isMode :: Word -> Parser x Bool
+isMode bit =
+  Parser $ \_ state@(State _ _ _ _ modes) ->
+    eok (hasMode bit modes) state
 
 
 newtype Indent = Indent Word32#
@@ -246,7 +276,7 @@ oneOfHelp fpc state toError parsers =
 
     [] ->
       let
-        !(State _ _ _ cur) = state
+        !(State _ _ _ cur _) = state
       in
       eerr cur toError
 
@@ -311,7 +341,7 @@ fromByteString (Parser parser) toBadEnd (B.BS (ForeignPtr pos fpc) (I# len)) =
   do  !result <- finish toBadEnd =<< parser fpc state
       Bytes.touch fpc result
   where
-    state = State (Pos pos) (Pos (plusAddr# pos len)) (Indent 0#Word32) (Cursor 0#Word64)
+    state = State (Pos pos) (Pos (plusAddr# pos len)) (Indent 0#Word32) (Cursor 0#Word64) (Modes 0##)
 
 
 {-# INLINE finish #-}
@@ -325,7 +355,7 @@ finish toBadEnd result =
 
 
 toOk :: (Cursor -> x) -> a -> State -> IO (Either x a)
-toOk toBadEnd !a (State pos end _ cur) =
+toOk toBadEnd !a (State pos end _ cur _) =
   if eqAddr pos end
   then return (Right a)
   else return (Left (toBadEnd cur))
@@ -354,7 +384,7 @@ fromSnippet (Parser parser) toBadEnd (Snippet fpc pos end cur) =
   do  !result <- finish toBadEnd =<< parser fpc state
       Bytes.touch fpc result
   where
-    state = State pos end (Indent 0#Word32) cur
+    state = State pos end (Indent 0#Word32) cur (Modes 0##)
 
 
 
@@ -364,35 +394,35 @@ fromSnippet (Parser parser) toBadEnd (Snippet fpc pos end cur) =
 {-# INLINE getPosition #-}
 getPosition :: Parser x A.Position
 getPosition =
-  Parser $ \_ state@(State _ _ _ cur) ->
+  Parser $ \_ state@(State _ _ _ cur _) ->
     eok (A.Position cur) state
 
 
 getRegion :: Parser x () -> Parser x A.Region
 getRegion (Parser parser) =
-  Parser $ \fpc state@(State _ _ _ start) ->
+  Parser $ \fpc state@(State _ _ _ start _) ->
     do  result <- parser fpc state
         case result of
-          Cok () s@(State _ _ _ end) -> cok (A.Region start end) s
-          Eok () s@(State _ _ _ end) -> eok (A.Region start end) s
+          Cok () s@(State _ _ _ end _) -> cok (A.Region start end) s
+          Eok () s@(State _ _ _ end _) -> eok (A.Region start end) s
           Cerr c t -> cerr c t
           Eerr c t -> eerr c t
 
 
 addLocation :: Parser x a -> Parser x (A.Located a)
 addLocation (Parser parser) =
-  Parser $ \fpc state@(State _ _ _ start) ->
+  Parser $ \fpc state@(State _ _ _ start _) ->
     do  result <- parser fpc state
         case result of
-          Cok a s@(State _ _ _ end) -> cok (A.At (A.Region start end) a) s
-          Eok a s@(State _ _ _ end) -> eok (A.At (A.Region start end) a) s
+          Cok a s@(State _ _ _ end _) -> cok (A.At (A.Region start end) a) s
+          Eok a s@(State _ _ _ end _) -> eok (A.At (A.Region start end) a) s
           Cerr c t -> cerr c t
           Eerr c t -> eerr c t
 
 
 addEnd :: A.Position -> a -> Parser x (A.Located a)
 addEnd start value =
-  Parser $ \_ state@(State _ _ _ cur) ->
+  Parser $ \_ state@(State _ _ _ cur _) ->
     eok (A.at start (A.Position cur) value) state
 
 
@@ -402,15 +432,15 @@ addEnd start value =
 
 withIndent :: Parser x a -> Parser x a
 withIndent (Parser parser) =
-  Parser $ \fpc (State pos end oldIndent cur) ->
-    do  result <- parser fpc (State pos end (toIndent cur) cur)
+  Parser $ \fpc (State pos end oldIndent cur modes) ->
+    do  result <- parser fpc (State pos end (toIndent cur) cur modes)
         restoreIndent oldIndent result
 
 
 withBacksetIndent :: Word32 -> Parser x a -> Parser x a
 withBacksetIndent backset (Parser parser) =
-  Parser $ \fpc (State pos end oldIndent cur) ->
-    do  result <- parser fpc (State pos end (backsetIndent (toIndent cur) backset) cur)
+  Parser $ \fpc (State pos end oldIndent cur modes) ->
+    do  result <- parser fpc (State pos end (backsetIndent (toIndent cur) backset) cur modes)
         restoreIndent oldIndent result
 
 
@@ -418,8 +448,8 @@ withBacksetIndent backset (Parser parser) =
 restoreIndent :: Indent -> PStep x a -> IO (PStep x a)
 restoreIndent indent result =
   case result of
-    Cok a (State p e _ c) -> cok a (State p e indent c)
-    Eok a (State p e _ c) -> eok a (State p e indent c)
+    Cok a (State p e _ c m) -> cok a (State p e indent c m)
+    Eok a (State p e _ c m) -> eok a (State p e indent c m)
     _ -> return result
 
 
@@ -440,7 +470,7 @@ backsetIndent (Indent indent) (W32# backset) =
 
 inContext :: (x -> Cursor -> y) -> Parser y start -> Parser x a -> Parser y a
 inContext addContext (Parser parserStart) (Parser parserA) =
-  Parser $ \fpc state@(State _ _ _ cur) ->
+  Parser $ \fpc state@(State _ _ _ cur _) ->
     do  resultS <- parserStart fpc state
         case resultS of
           Cok _ s ->
@@ -465,7 +495,7 @@ inContext addContext (Parser parserStart) (Parser parserA) =
 
 specialize :: (x -> Cursor -> y) -> Parser x a -> Parser y a
 specialize addContext (Parser parser) =
-  Parser $ \fpc state@(State _ _ _ cur) ->
+  Parser $ \fpc state@(State _ _ _ cur _) ->
     do  result <- parser fpc state
         case result of
           Cok a s -> cok a s
@@ -486,9 +516,9 @@ word1 (W8# word) toError =
 
 word1# :: Word8# -> (Cursor -> x) -> Parser x ()
 word1# word toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     if ltAddr pos end && eqIndex pos 0 (W8# word) then
-      let !newState = State (plus pos 1) end indent (slide cur 1) in
+      let !newState = State (plus pos 1) end indent (slide cur 1) modes in
       cok () newState
     else
       eerr cur toError
@@ -502,9 +532,9 @@ word2 (W8# w1) (W8# w2) toError =
 
 word2# :: Word8# -> Word8# -> (Cursor -> x) -> Parser x ()
 word2# w1 w2 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     if ltAddrOff pos 1 end && eqIndex pos 0 (W8# w1) && eqIndex pos 1 (W8# w2) then
-      let !newState = State (plus pos 2) end indent (slide cur 2) in
+      let !newState = State (plus pos 2) end indent (slide cur 2) modes in
       cok () newState
     else
       eerr cur toError
@@ -552,14 +582,14 @@ stepOff table pos off state =
 {-# INLINE k2 #-}
 k2 :: Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k2 w1 w2 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos2 = plus pos 2 in
     if leAddr pos2 end
       && eqIndex pos 0 w1
       && eqIndex pos 1 w2
       && isNotDirtyEnd pos2 end
     then
-      let !s = State pos2 end indent (slide cur 2) in cok () s
+      let !s = State pos2 end indent (slide cur 2) modes in cok () s
     else
       eerr cur toError
 
@@ -567,7 +597,7 @@ k2 w1 w2 toError =
 {-# INLINE k3 #-}
 k3 :: Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k3 w1 w2 w3 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos3 = plus pos 3 in
     if leAddr pos3 end
       && eqIndex pos 0 w1
@@ -575,7 +605,7 @@ k3 w1 w2 w3 toError =
       && eqIndex pos 2 w3
       && isNotDirtyEnd pos3 end
     then
-      let !s = State pos3 end indent (slide cur 3) in cok () s
+      let !s = State pos3 end indent (slide cur 3) modes in cok () s
     else
       eerr cur toError
 
@@ -583,7 +613,7 @@ k3 w1 w2 w3 toError =
 {-# INLINE k4 #-}
 k4 :: Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k4 w1 w2 w3 w4 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos4 = plus pos 4 in
     if leAddr pos4 end
       && eqIndex pos 0 w1
@@ -592,7 +622,7 @@ k4 w1 w2 w3 w4 toError =
       && eqIndex pos 3 w4
       && isNotDirtyEnd pos4 end
     then
-      let !s = State pos4 end indent (slide cur 4) in cok () s
+      let !s = State pos4 end indent (slide cur 4) modes in cok () s
     else
       eerr cur toError
 
@@ -600,7 +630,7 @@ k4 w1 w2 w3 w4 toError =
 {-# INLINE k5 #-}
 k5 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k5 w1 w2 w3 w4 w5 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos5 = plus pos 5 in
     if leAddr pos5 end
       && eqIndex pos 0 w1
@@ -610,7 +640,7 @@ k5 w1 w2 w3 w4 w5 toError =
       && eqIndex pos 4 w5
       && isNotDirtyEnd pos5 end
     then
-      let !s = State pos5 end indent (slide cur 5) in cok () s
+      let !s = State pos5 end indent (slide cur 5) modes in cok () s
     else
       eerr cur toError
 
@@ -618,7 +648,7 @@ k5 w1 w2 w3 w4 w5 toError =
 {-# INLINE k6 #-}
 k6 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k6 w1 w2 w3 w4 w5 w6 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos6 = plus pos 6 in
     if leAddr pos6 end
       && eqIndex pos 0 w1
@@ -629,7 +659,7 @@ k6 w1 w2 w3 w4 w5 w6 toError =
       && eqIndex pos 5 w6
       && isNotDirtyEnd pos6 end
     then
-      let !s = State pos6 end indent (slide cur 6) in cok () s
+      let !s = State pos6 end indent (slide cur 6) modes in cok () s
     else
       eerr cur toError
 
@@ -637,7 +667,7 @@ k6 w1 w2 w3 w4 w5 w6 toError =
 {-# INLINE k7 #-}
 k7 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k7 w1 w2 w3 w4 w5 w6 w7 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos7 = plus pos 7 in
     if leAddr pos7 end
       && eqIndex pos 0 w1
@@ -649,7 +679,7 @@ k7 w1 w2 w3 w4 w5 w6 w7 toError =
       && eqIndex pos 6 w7
       && isNotDirtyEnd pos7 end
     then
-      let !s = State pos7 end indent (slide cur 7) in cok () s
+      let !s = State pos7 end indent (slide cur 7) modes in cok () s
     else
       eerr cur toError
 
@@ -657,7 +687,7 @@ k7 w1 w2 w3 w4 w5 w6 w7 toError =
 {-# INLINE k8 #-}
 k8 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k8 w1 w2 w3 w4 w5 w6 w7 w8 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos8 = plus pos 8 in
     if leAddr pos8 end
       && eqIndex pos 0 w1
@@ -670,7 +700,7 @@ k8 w1 w2 w3 w4 w5 w6 w7 w8 toError =
       && eqIndex pos 7 w8
       && isNotDirtyEnd pos8 end
     then
-      let !s = State pos8 end indent (slide cur 8) in cok () s
+      let !s = State pos8 end indent (slide cur 8) modes in cok () s
     else
       eerr cur toError
 
@@ -678,7 +708,7 @@ k8 w1 w2 w3 w4 w5 w6 w7 w8 toError =
 {-# INLINE k9 #-}
 k9 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k9 w1 w2 w3 w4 w5 w6 w7 w8 w9 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos9 = plus pos 9 in
     if leAddr pos9 end
       && eqIndex pos 0 w1
@@ -692,7 +722,7 @@ k9 w1 w2 w3 w4 w5 w6 w7 w8 w9 toError =
       && eqIndex pos 8 w9
       && isNotDirtyEnd pos9 end
     then
-      let !s = State pos9 end indent (slide cur 9) in cok () s
+      let !s = State pos9 end indent (slide cur 9) modes in cok () s
     else
       eerr cur toError
 
@@ -700,7 +730,7 @@ k9 w1 w2 w3 w4 w5 w6 w7 w8 w9 toError =
 {-# INLINE k10 #-}
 k10 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k10 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos10 = plus pos 10 in
     if leAddr pos10 end
       && eqIndex pos 0 w1
@@ -715,7 +745,7 @@ k10 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 toError =
       && eqIndex pos 9 w10
       && isNotDirtyEnd pos10 end
     then
-      let !s = State pos10 end indent (slide cur 10) in cok () s
+      let !s = State pos10 end indent (slide cur 10) modes in cok () s
     else
       eerr cur toError
 
@@ -723,7 +753,7 @@ k10 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 toError =
 {-# INLINE k11 #-}
 k11 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k11 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos11 = plus pos 11 in
     if leAddr pos11 end
       && eqIndex pos  0 w1
@@ -739,7 +769,7 @@ k11 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 toError =
       && eqIndex pos 10 w11
       && isNotDirtyEnd pos11 end
     then
-      let !s = State pos11 end indent (slide cur 11) in cok () s
+      let !s = State pos11 end indent (slide cur 11) modes in cok () s
     else
       eerr cur toError
 
@@ -747,7 +777,7 @@ k11 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 toError =
 {-# INLINE k12 #-}
 k12 :: Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> Word8 -> (Cursor -> x) -> Parser x ()
 k12 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 toError =
-  Parser $ \_ (State pos end indent cur) ->
+  Parser $ \_ (State pos end indent cur modes) ->
     let !pos12 = plus pos 12 in
     if leAddr pos12 end
       && eqIndex pos  0 w1
@@ -764,7 +794,7 @@ k12 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 toError =
       && eqIndex pos 11 w12
       && isNotDirtyEnd pos12 end
     then
-      let !s = State pos12 end indent (slide cur 12) in cok () s
+      let !s = State pos12 end indent (slide cur 12) modes in cok () s
     else
       eerr cur toError
 

@@ -554,8 +554,9 @@ displayName unique kind _ =
         Nothing ->
           do  used <- gets _usedNames
               let base = case takeWhile (/= '#') unique of { "" -> kindWord kind; b -> b }
-              let candidates = base : [ base ++ show i | i <- [1 :: Int ..] ]
-              let chosen = List.foldr const base (dropWhile (`Set.member` used) candidates)
+              let firstFree :: Int -> String
+                  firstFree i = let name = base ++ show i in if Set.member name used then firstFree (i + 1) else name
+              let chosen = if Set.member base used then firstFree 1 else base
               modify' (\w -> w { _display = Map.insert unique chosen (_display w), _usedNames = Set.insert chosen (_usedNames w) })
               return chosen
 

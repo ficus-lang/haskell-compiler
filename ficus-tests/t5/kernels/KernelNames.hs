@@ -43,9 +43,9 @@ within buffer start end act =
 
 slicer :: Int -> Int -> (P.Pos -> P.Pos -> IO a) -> P.Parser () a
 slicer start end act =
-  P.Parser $ \_ (P.State pos last indent cursor) ->
+  P.Parser $ \_ (P.State pos last indent cursor modes) ->
     do  a <- act (P.plus pos start) (P.plus pos end)
-        P.cok a (P.State last last indent cursor)
+        P.cok a (P.State last last indent cursor modes)
 
 
 stringLines :: [String]

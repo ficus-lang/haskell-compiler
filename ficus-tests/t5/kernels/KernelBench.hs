@@ -106,5 +106,5 @@ longText size =
 
 pieces :: Int -> P.Parser Parser.Problem ES.String
 pieces size =
-  P.Parser $ \_ (P.State pos end indent cur) ->
-    P.cok (ES.fromChunks (concatMap (\n -> [ES.Slice (P.plus pos (20 * n)) 20, ES.Escape 0x6E, ES.CodePoint 8364]) [0 .. size - 1])) (P.State end end indent cur)
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
+    P.cok (ES.fromChunks (concatMap (\n -> [ES.Slice (P.plus pos (20 * n)) 20, ES.Escape 0x6E, ES.CodePoint 8364]) [0 .. size - 1])) (P.State end end indent cur modes)

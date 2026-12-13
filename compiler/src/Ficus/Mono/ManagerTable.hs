@@ -30,7 +30,7 @@ import qualified Data.Map.Strict as Map
 import Ficus.Mono.Class
 import qualified Data.Set as Set
 
-import Ficus.Mono.Effects (managerHome, mapKernelKind, portOf)
+import Ficus.Mono.Effects (Direction(..), managerHome, mapKernelKind, portOf)
 import Ficus.Mono.Ir
 import Ficus.Mono.ManagerOrder (Entry(..))
 
@@ -99,11 +99,11 @@ data MapPairs = MapPairs { mpCmd :: [(Class, Class)], mpSub :: [(Class, Class)] 
 
 mapPairs :: [MDef] -> MapPairs
 mapPairs clones =
-  MapPairs (pick True) (pick False)
+  MapPairs (pick Cmd) (pick Sub)
   where
-    found = Set.fromList [ (isCmd, boxedC a, boxedC b) | d <- clones, Just b0 <- [mdBody d], (k, Key [ByClass a, ByClass b]) <- kernels b0
-                                                       , Just isCmd <- [mapKernelKind k] ]
-    pick isCmd = [ (a, b) | (c, a, b) <- Set.toList found, c == isCmd ]
+    found = Set.fromList [ (dir, boxedC a, boxedC b) | d <- clones, Just b0 <- [mdBody d], (k, Key [ByClass a, ByClass b]) <- kernels b0
+                                                       , Just dir <- [mapKernelKind k] ]
+    pick dir = [ (a, b) | (c, a, b) <- Set.toList found, c == dir ]
 
 
 -- | the map clone of a manager at a pair (Nothing: the manager has none, so no node of the pair reaches its leaves)
@@ -111,13 +111,13 @@ mapCloneAt :: [MDef] -> (Class, Class) -> Maybe MDef
 mapCloneAt ds pr = List.find (\d -> case mdKey d of { Key [ByClass a, ByClass b] -> (boxedC a, boxedC b) == pr; _ -> False }) ds
 
 
--- | the pair index of a `Cmd.map` (True) or `Sub.map` (False) node at the key of its kernel (`(a -> msg) -> Cmd a -> Cmd msg`).
+-- | the pair index of a `Cmd.map` or `Sub.map` node at the key of its kernel (`(a -> msg) -> Cmd a -> Cmd msg`).
 -- Every map node finds its pair: `mapPairs` collects the pairs from the same keys (and Spec clones every manager's map function at
 -- every pair). The fallback 0 needs a key that is not `[ByClass a, ByClass b]`, which these kernels never have (E2 review Q3).
-pairIndex :: MapPairs -> Bool -> Key -> Int
-pairIndex ps isCmd key =
+pairIndex :: MapPairs -> Direction -> Key -> Int
+pairIndex ps dir key =
   case key of
-    Key [ByClass a, ByClass b] | Just i <- List.elemIndex (boxedC a, boxedC b) (if isCmd then mpCmd ps else mpSub ps) -> i
+    Key [ByClass a, ByClass b] | Just i <- List.elemIndex (boxedC a, boxedC b) (case dir of { Cmd -> mpCmd ps; Sub -> mpSub ps }) -> i
     _ -> 0
 
 

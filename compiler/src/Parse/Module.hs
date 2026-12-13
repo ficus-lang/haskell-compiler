@@ -53,11 +53,12 @@ fromByteStringFic fic =
 -- Ficus (fix/elm-strict): with the Elm mode of Parse.ElmStrict (True for a .elm module of a project): no Ficus syntax
 fromByteStringMode :: Bool -> Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
 fromByteStringMode fic elm projectType source =
-  do  (result, usedRange) <-      -- Ficcus (ITER-a): `..` in a .fic module
-        RangeSugar.withFicus fic $
-          ElmStrict.withMode elm $ P.fromByteString (chompModule fic projectType) E.ModuleBadEnd source
+  do  result <-
+        P.fromByteString
+          (RangeSugar.withFicus fic (ElmStrict.withMode elm (chompModule fic projectType)))     -- Ficcus (ITER-a): `..`
+          E.ModuleBadEnd source
       case result of
-        Right modul -> return $ (if usedRange then fmap RangeImport.add else id) $ checkModule projectType modul
+        Right (modul, usedRange) -> return $ (if usedRange then fmap RangeImport.add else id) $ checkModule projectType modul
         Left err    -> return $ Left $ E.ParseError err
 
 

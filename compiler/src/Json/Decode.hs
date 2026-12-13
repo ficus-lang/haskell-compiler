@@ -636,7 +636,7 @@ pArrayHelp !len revEntries =
 
 pString :: (Cursor -> ParseError) -> Parser P.Snippet
 pString start =
-  P.Parser $ \fpc (P.State pos end indent cur) ->
+  P.Parser $ \fpc (P.State pos end indent cur modes) ->
     if P.ltAddr pos end && P.eqIndex pos 0 0x22 {-"-} then
 
       let
@@ -650,7 +650,7 @@ pString start =
         GoodString ->
           let
             !snp = P.Snippet fpc pos1 (P.plus newPos (-1)) cur1
-            !newState = P.State newPos end indent newCur
+            !newState = P.State newPos end indent newCur modes
           in
           P.cok snp newState
 
@@ -731,7 +731,7 @@ isHex w =
 
 spaces :: Parser ()
 spaces =
-  P.Parser $ \_ state@(P.State pos end indent cur) ->
+  P.Parser $ \_ state@(P.State pos end indent cur modes) ->
     let
       !(# newPos, newCur #) =
         eatSpaces pos end cur
@@ -741,7 +741,7 @@ spaces =
     else
       let
         !newState =
-          P.State newPos end indent newCur
+          P.State newPos end indent newCur modes
       in
       P.cok () newState
 
@@ -767,7 +767,7 @@ eatSpaces pos end cur =
 
 pInt :: Parser AST_
 pInt =
-  P.Parser $ \_ (P.State pos end indent cur) ->
+  P.Parser $ \_ (P.State pos end indent cur modes) ->
     if P.notLtAddr pos end then
       P.eerr cur Start
 
@@ -780,7 +780,7 @@ pInt =
 
         let
           !pos1 = P.plus pos 1
-          !newState = P.State pos1 end indent (slide cur 1)
+          !newState = P.State pos1 end indent (slide cur 1) modes
         in
         if P.ltAddr pos1 end then
           let !word1 = P.byteAt pos1 0 in
@@ -804,7 +804,7 @@ pInt =
           GoodInt ->
             let
               !newState =
-                P.State newPos end indent (slide cur len)
+                P.State newPos end indent (slide cur len) modes
             in
             P.cok (Int n) newState
 

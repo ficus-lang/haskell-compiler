@@ -560,14 +560,14 @@ chompMatchingName expectedName =
   let
     (P.Parser k) = Var.lower N.fromAddr E.DefNameRepeat
   in
-  P.Parser $ \fpc state@(P.State _ _ _ startCur) ->
+  P.Parser $ \fpc state@(P.State _ _ _ startCur _) ->
     let
-      cokL name newState@(P.State _ _ _ endCur) =
+      cokL name newState@(P.State _ _ _ endCur _) =
         if expectedName == name
         then P.cok (A.At (A.Region startCur endCur) name) newState
         else P.cerr startCur (E.DefNameMatch name)
 
-      eokL name newState@(P.State _ _ _ endCur) =
+      eokL name newState@(P.State _ _ _ endCur _) =
         if expectedName == name
         then P.eok (A.At (A.Region startCur endCur) name) newState
         else P.eerr startCur (E.DefNameMatch name)

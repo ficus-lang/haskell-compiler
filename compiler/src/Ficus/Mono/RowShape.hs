@@ -68,8 +68,10 @@ rowParams unions tid0 = go Set.empty tid0
           let own = Set.fromList [ i | (n, TyCon ('#' : ds) []) <- fs, n == rowSlot, [(i, "")] <- [reads ds] ]
           in Set.unions (own : [ inField seen x | (_, x) <- fs ])
         TyCon c xs ->
-          let inner = go seen c
-              direct = Set.fromList [ i | (j, TyCon ('#' : ds) []) <- zip [0 ..] xs, Set.member j inner, [(i, "")] <- [reads ds] ]
+          let direct = case [ (j, i) | (j, TyCon ('#' : ds) []) <- zip [0 ..] xs, [(i, "")] <- [reads ds] ] of
+                         [] -> Set.empty
+                         -- T5-A7: `inner` walks all types below `c`: only for an argument that is a parameter
+                         given -> let inner = go seen c in Set.fromList [ i | (j, i) <- given, Set.member j inner ]
           in Set.unions (direct : map (inField seen) xs)
         TyFun a b -> Set.union (inField seen a) (inField seen b)
         TyTuple xs -> Set.unions (map (inField seen) xs)
