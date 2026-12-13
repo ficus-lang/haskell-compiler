@@ -14,7 +14,7 @@ import pilots
 
 CASES = os.path.join(HERE, "presult")
 CORPUS = [os.path.join("corpus", "pkgs-sample"), os.path.join("corpus", "apps")]
-ALSO = []          # and these, for the errors that the others do not give
+ALSO = ("lenards/elm-pandemic-date", "etaque/elm-transit")          # and these, for INTEGER TOO LARGE and BAD RECORD EXTENSION
 GATE = 12          # projects in the gate: every so many of the corpus
 
 MAIN = """module Main exposing (main)
@@ -86,29 +86,46 @@ def packages(project, home):
     return found
 
 
+def modules_of(p):
+    """the modules of a project, in order"""
+    found = []
+    for s in json.load(open(os.path.join(p, "elm.json"), encoding="utf-8")).get("source-directories", ["src"]):
+        for b, ds, fs in os.walk(os.path.join(p, s)):
+            ds[:] = sorted(d for d in ds if d != "elm-stuff")
+            found += [os.path.join(b, f) for f in sorted(fs) if f.endswith(".elm") and " " not in os.path.join(b, f)]
+    return found
+
+
+def this_version(path):
+    """in the copy of a project: an application made for 0.19.1 is refused by 0.19.3"""
+    j = json.load(open(path, encoding="utf-8"))
+    j["elm-version"] = "0.19.3" if j["type"] == "application" else "0.19.0 <= v < 0.20.0"
+    with open(path, "w", encoding="utf-8") as f: json.dump(j, f, indent=4)
+
+
 def prepare(H, work, compiler, home, projects):
     """the list for the cases; the interface files are kept from run to run"""
     import typed_check
     data = os.path.join(work, "data"); os.makedirs(data, exist_ok=True)
     env = dict(os.environ, ELM_HOME=home); env.pop("FICUS_HOME", None)
-    lines, todo = [], []
+    lines, todo, shaders = [], [], []
     for n, p in enumerate(projects):
         name = re.sub(r"[^A-Za-z0-9]+", "-", os.path.relpath(p, workspace()))
         d = os.path.join(data, name)
         if not os.path.exists(os.path.join(d, "done")):
             shutil.rmtree(d, ignore_errors=True)
             shutil.copytree(p, os.path.join(d, "p"), ignore=shutil.ignore_patterns("elm-stuff", ".git", "node_modules"))
-            files = typed_check.exposed_files(p) or [f for f in ("src/Main.elm",) if os.path.exists(os.path.join(p, f))]
+            files = typed_check.exposed_files(p) or [os.path.relpath(f, p) for f in modules_of(p)]
+            this_version(os.path.join(d, "p", "elm.json"))
             # one that is rejected leaves the interfaces of the modules before it
             H.run(H.limited(["timeout", "120", compiler, "make"] + files + ["--output=/dev/null"]), os.path.join(d, "p"), env)
             elmi = [os.path.join(b, f) for b, _, fs in os.walk(os.path.join(d, "p", "elm-stuff")) for f in sorted(fs) if f.endswith(".elmi")]
             todo.append((d, elmi + packages(p, home)))
-        dirs = json.load(open(os.path.join(p, "elm.json"), encoding="utf-8")).get("source-directories", ["src"])
         lines.append("i " + os.path.join(d, "interfaces"))
-        for s in dirs:
-            for b, ds, fs in os.walk(os.path.join(d, "p", s)):
-                ds.sort()
-                if "elm-stuff" not in b: lines += ["m " + os.path.join(b, f) for f in sorted(fs) if f.endswith(".elm") and " " not in os.path.join(b, f)]
+        for f in modules_of(os.path.join(d, "p")):
+            if "[glsl|" in open(f, encoding="utf-8", errors="replace").read(): shaders.append(f)
+            else: lines.append("m " + f)
+    if shaders: print("note t5 presult: %d modules with shaders left out (the GLSL parser is refused until the fixed point)" % len(shaders))
     if todo:
         r = subprocess.run(H.limited([os.path.join(work, "stage", "prep")]), input="".join(" ".join([os.path.join(d, "interfaces")] + fs) + "\n" for d, fs in todo), text=True, capture_output=True)
         if r.returncode: raise H.Failed("Prep.hs failed\n" + r.stderr[-2000:])
@@ -181,7 +198,7 @@ def gate(H, t5, compiler, work, packages_):
         print("note t5 presult: not run, no corpus or no elm-home-difftest in %s (T5_CORPUS_ROOT)" % workspace()); return 0
     own = os.path.join(work, "presult-home")
     if not os.path.isdir(own): H.must("copying the home", ["cp", "-r", "--reflink=auto", home, own], work)
-    return check(H, t5, compiler, work, packages_, own, spread(projects, GATE) + [p for p in projects if os.path.basename(p) in ALSO])
+    return check(H, t5, compiler, work, packages_, own, spread(projects, GATE) + [p for p in projects if p.endswith(ALSO)])
 
 
 def main():
