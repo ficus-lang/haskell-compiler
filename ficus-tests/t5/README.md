@@ -38,3 +38,7 @@ for the hash. The tested modules are copied with their export lists removed, so 
 **Kernels and pilots** (`pilots.py`, run by `run.py` when no module is named): the cases in `kernels/*.hs` are written once, in Haskell, in the
 part of the language t5 translates. Both programs print the same lines; `want.txt` and `got.txt` are in `<work>/kernels`. A new case is one
 more line in one of these modules. `pilots.py --compiler FICUS --bench` also times larger cases (`KernelBench.hs`) at two sizes.
+
+**P-result** (`presult.py`, run by `run.py` too, with a few projects): `Reporting.Result`, `Canonicalize.Pattern` and `Canonicalize.Type` on every
+pattern and type of the modules of the typed corpus (`corpus/pkgs-sample`, `corpus/apps` in the workspace), as they are and changed in six ways that
+give errors; the whole reports are compared. `presult.py --compiler FICUS --elm-home COPY --all --bench 5`: the whole corpus, and the time.
