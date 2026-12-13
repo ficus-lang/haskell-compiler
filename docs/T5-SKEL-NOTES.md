@@ -533,3 +533,24 @@ Branch `feat/t5-a7` from `feat/t5-a5`. The slice's list is in the notes of `feat
   trace that only tests read.
 - `Terminal/Helpers.hs` (`unsafePerformIO` in the parsers of package arguments): the whole argument reader would be in
   `IO`; only `install`, `diff` and `bump` use them.
+
+## Against the build before (`feat/t5-a5` ba29d08f), 12 December
+
+- Typed corpus and type cases (`compare.py identity`), threaded and sequential: 871 projects, 17,519 output files: 0 differ.
+- `identity.py`, each variant against itself before: examples (5,762 files) and cold builds (806 files) 0 differ. The one
+  difference is the corrupt `.elmi` crash: the line number in `Build.addInside` (1432 to 1431) and GHC's backtrace under it
+  (`throw` at `Reporting.hs:447` where it showed `throwIO`; apparently because `Main` no longer uses `withArgs`).
+- `cli.py`, 79 command lines: only the commit in the version text differs.
+- Parse alone (9,884 `.elm` files, 133 MB, 15 passes, three alternating runs): lowest 4.91 to 4.96 s before, 5.05 to 5.20 s
+  after, about 3 % slower. The state of the parser has one field more.
+- Compile time, one round (highest load 6.51):
+
+| build | wall s | CPU s | 10^9 user instructions |
+|---|---|---|---|
+| threaded before | 1015.3 | 887.5 | 3095.0 |
+| threaded | 1009.8 | 882.4 | 3098.9 (+0.1 %) |
+| sequential before | 1202.7 | 804.1 | 3018.3 |
+| sequential | 1201.2 | 801.3 | 3019.3 (+0.0 %) |
+
+The gate step `t5` failed since T5-A5 (`ThreadSafe.*` is in `src/threaded`, which `ficus-tests/t5/kernels.py` did not
+search); fixed here.
