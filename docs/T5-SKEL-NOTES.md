@@ -1081,7 +1081,7 @@ In the port a surrogate has its three bytes again. Cases: `KernelCodes.hs` (ever
 |---|---|
 | `t5a4/compare.py identity` | 871 projects (193 rejected), 17,519 files, 0 differ |
 | `t5a5/identity.py` cold package builds, error cases | 806 files, 0 differ; 16 cases, only the backtrace above |
-| compile time | @TIME@ |
+| compile time, one round, corpus (highest load 6.31) | user instructions 3,095.3 -> 3,095.6 x 10^9 (+0.01 %), CPU 904.7 -> 902.2 s |
 | P-parser, whole corpus | @PP@ |
 | P-result, whole corpus | @PR@ |
 
