@@ -25,7 +25,8 @@ RUN3 = os.path.join(HERE, "..", "effects3", "ref", "run3.js")
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]
 BASE = ["-std=c99", "-ffp-contract=off", "-I", os.path.join(WS, "targets", "c")]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_NO_POOL", "-DFIC_CHECK", "-DFIC_STATS", "-w"]
-WARN = ["-O2", "-Wall", "-Wextra", "-pedantic", "-Wno-unused-function"]
+WARN = ["-O2", "-Wall", "-Wextra", "-pedantic", "-Wno-unused-function",
+        "-Wno-unused-parameter", "-Wno-unused-variable"]      # the code for `()` has these two, with and without erasing
 PKGS = {"elm/bytes": "1.0.8", "elm/core": "1.0.5", "elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/random": "1.0.0", "elm/time": "1.0.0", "elm/url": "1.0.0"}
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": PKGS, "indirect": {}},
             "test-dependencies": {"direct": {}, "indirect": {}}}

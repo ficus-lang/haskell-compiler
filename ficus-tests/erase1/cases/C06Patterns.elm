@@ -1,7 +1,7 @@
 module Main exposing (main)
 
 -- Constructors of erased types in every place a pattern or a function can stand.
--- ERASED Age Name Outer Inner Pick Cell Flag
+-- ERASED Age Name Outer Inner Pick Cell Flag Spot
 
 
 type Age
@@ -151,6 +151,37 @@ f10 _ =
     10
 
 
+type Spot
+    = Spot { x : Int, y : String }
+
+
+f11 : ( Spot, ( Int, { x : Int, y : String } ) ) -> ( Spot, { x : Int, y : String }, String )
+f11 p =
+    let
+        ( (Spot at) as spot, ( n, { x } as rec ) ) =
+            p
+    in
+    if n + x > 0 then
+        ( spot, rec, at.y )
+
+    else
+        ( Spot rec, at, "" )
+
+
+f12 : List ( Spot, Int ) -> List Spot
+f12 spots =
+    case spots of
+        ( (Spot { x }) as spot, n ) :: rest ->
+            if x == n then
+                spot :: f12 rest
+
+            else
+                f12 rest
+
+        [] ->
+            []
+
+
 local : Int -> Int
 local n =
     let
@@ -187,6 +218,9 @@ out =
     , Debug.toString (List.map f8 [ [], [ Age 2 ], [ Age 2, Age 3, Age 4 ], List.map Age [ 1, 2, 3, 4 ] ])
     , f9 { who = Name "dee", age = Age 1 }
     , String.fromInt (f10 (Age 1))
+    , Debug.toString (f11 ( Spot { x = 1, y = "s" }, ( 2, { x = 3, y = "r" } ) ))
+    , Debug.toString (f11 ( Spot { x = 1, y = "s" }, ( -9, { x = 3, y = "r" } ) ))
+    , Debug.toString (f12 [ ( Spot { x = 1, y = "s" }, 1 ), ( Spot { x = 1, y = "t" }, 2 ), ( Spot { x = 3, y = "u" }, 3 ) ])
     , String.fromInt (local 100)
     , over Age 1
     , over (\n -> Age (n - 1)) 1

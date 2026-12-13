@@ -310,6 +310,7 @@ fitPat c p =
     -- a boxed field (a record or tuple inside a tuple is a reference there) bound to a variable whose own class is the struct: the
     -- pattern compiler unboxes it (found by the V2 differential test: `let ( r, st1 ) = f x in ( r, st1 )` with a record `st1`)
     (CRef, PVar _) | CStruct _ <- mpRep p -> p
+    (CRef, PAlias _ _) | CStruct _ <- mpRep p -> p          -- the same with `as` (a record pattern, or ERASE-1's types)
     (_, PVar n) -> MPat c (PVar n)
     (_, PWild) -> MPat c PWild
     (_, PAlias q n) -> MPat c (PAlias (fitPat c q) n)

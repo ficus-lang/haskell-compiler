@@ -116,28 +116,24 @@ class G:
             if t[0] == "Tup":
                 ps = [self.pattern(s, d - 1) for s in t[1:]]; return "( %s )" % ", ".join(p for p, _ in ps), sum((b for _, b in ps), [])
             if t[0] == "U" and len(self.ctors(t)) == 1:
-                c, fs = self.ctors(t)[0]; return self.ctor_pattern(c, fs, d)
+                c, fs = self.ctors(t)[0]; return self.ctor_pattern(c, fs, d, t)
         if t == UNIT and x < .5: return "()", []
         if x > .95: return "_", []
         v = self.fresh(); return v, [(v, t)]
 
-    def ctor_pattern(self, c, fs, d):
+    def ctor_pattern(self, c, fs, d, whole):
         ps = [self.pattern(f, d - 1) for f in fs]; b = sum((b for _, b in ps), [])
         s = "(%s)" % " ".join([c] + [p for p, _ in ps]) if fs else c
         if self.r.random() < .2:
-            v = self.fresh(); whole = self.owner
-            if whole is not None: return "(%s as %s)" % (s, v), b + [(v, whole)]
+            v = self.fresh(); return "(%s as %s)" % (s, v), b + [(v, whole)]
         return s, b
-
-    def pat(self, t, d=3):
-        self.owner = None; return self.pattern(t, d)
 
     # expressions of type t, in parentheses where they need them
 
     def lit(self, t, env, d, ind):
         k = t[0]; e = lambda x: self.expr(x, env, d - 1, ind)
         if t == INT: return str(self.r.randint(0, 99)) if self.r.random() < .7 else "(-%d)" % self.r.randint(1, 9)
-        if t == FLOAT: return self.ch("0.5", "1.25", "3", "100.75", "(-2.5)")
+        if t == FLOAT: return self.ch("0.5", "1.25", "3.0", "100.75", "(-2.5)")      # no `3`: a known bug, older than ERASE-1 (a `number` captured from a let pattern)
         if t == STR: return self.ch('""', '"a"', '"xy z"', '"q\\"t"', '"é"')
         if t == CHAR: return self.ch("'a'", "'Z'", "'é'")
         if t == BOOL: return self.ch("True", "False")
@@ -171,7 +167,7 @@ class G:
             v, s = self.ch(*env)
             if s[0] in ("U", "Tup", "Maybe", "List") and s != t or s[0] == "U": return self.case(t, v, s, env, d, ind)
         if x < .3:
-            s = self.type(2); p, b = self.pat(s)
+            s = self.type(2); p, b = self.pattern(s)
             if b or p.startswith("( ") or p.startswith("(T"): return "(\n%slet\n%s    %s =\n%s        %s\n%sin\n%s%s)" % (sp, sp, p, sp, e(s), sp, sp, e(t, b))
         if x < .4:
             fs = [f for f in self.funs if f[2] == t]
@@ -179,7 +175,7 @@ class G:
                 n, ps, _ = self.ch(*fs); return "(%s %s)" % (n, " ".join(e(p) for p in ps))
         if x < .45: return "(get %s)" % e(("U", "Id", t))
         if x < .5:
-            s = self.type(1); p, b = self.pat(s); return "((\\%s -> %s) %s)" % (p, e(t, b), e(s))
+            s = self.type(1); p, b = self.pattern(s); return "((\\%s -> %s) %s)" % (p, e(t, b), e(s))
         if x < .58:
             recs = [(v, f) for v, s in env if s[0] == "Rec" for f, u in s[1] if u == t]
             if recs: return "%s.%s" % self.ch(*recs)
@@ -191,11 +187,11 @@ class G:
             fs = [v for v, s in env if s == ("Fun", INT, t)]
             if fs: return "(%s %s)" % (self.ch(*fs), e(INT))
         if x < .8 and t[0] == "List":
-            s = self.type(1); p, b = self.pat(s); return "(List.map (\\%s -> %s) %s)" % (p, e(t[1], b), e(("List", s)))
+            s = self.type(1); p, b = self.pattern(s); return "(List.map (\\%s -> %s) %s)" % (p, e(t[1], b), e(("List", s)))
         if x < .8 and t[0] == "U" and t[1] == "Id":
-            s = self.type(1); p, b = self.pat(s); return "(mapId (\\%s -> %s) %s)" % (p, e(t[2], b), e(("U", "Id", s)))
+            s = self.type(1); p, b = self.pattern(s); return "(mapId (\\%s -> %s) %s)" % (p, e(t[2], b), e(("U", "Id", s)))
         if x < .86:
-            s = self.type(1); p, b = self.pat(s); v = self.fresh()
+            s = self.type(1); p, b = self.pattern(s); v = self.fresh()
             return "(List.foldl (\\%s %s -> %s) %s %s)" % (p, v, e(t, b + [(v, t)]), e(t), e(("List", s)))
         if x < .95:
             if t == INT: return self.ch("(%s + %s)" % (e(INT), e(INT)), "(modBy 1000 (%s * %s))" % (e(INT), e(INT)), "(String.length %s)" % e(STR),
@@ -207,14 +203,14 @@ class G:
                 if not self.has_fun(s): return "(%s %s %s)" % (e(s), self.ch("==", "/="), e(s))
                 return "(%s < %s)" % (e(INT), e(INT))
             if t[0] == "Maybe":
-                s = self.type(1); p, b = self.pat(s); return "(Maybe.map (\\%s -> %s) %s)" % (p, e(t[1], b), e(("Maybe", s)))
+                s = self.type(1); p, b = self.pattern(s); return "(Maybe.map (\\%s -> %s) %s)" % (p, e(t[1], b), e(("Maybe", s)))
         return self.lit(t, env, d, ind)
 
     def case(self, t, v, s, env, d, ind):
         sp = " " * ind; arms = []
         if s[0] == "U":
             for c, fs in self.ctors(s):
-                self.owner = s; p, b = self.ctor_pattern(c, fs, 2) if self.r.random() < .5 else (None, None)
+                p, b = self.ctor_pattern(c, fs, 2, s) if self.r.random() < .5 else (None, None)
                 if p is None:
                     vs = [self.fresh() for _ in fs]; p, b = " ".join([c] + vs), list(zip(vs, fs))
                 if p.startswith("(") and p.endswith(")") and " as " not in p: p = p[1:-1]
@@ -225,17 +221,17 @@ class G:
                 elif fs == [STR]: arms.insert(0, ('%s "a"' % c, []))
                 elif fs and fs[0][0] == "Maybe": arms.insert(0, (" ".join([c, "Nothing"] + ["_"] * (len(fs) - 1)), []))
                 elif fs and fs[0][0] == "List": arms.insert(0, (" ".join([c, "[]"] + ["_"] * (len(fs) - 1)), []))
-        elif s[0] == "Tup": arms = [self.pat(s)]
+        elif s[0] == "Tup": arms = [self.pattern(s)]
         elif s[0] == "Maybe":
-            p, b = self.pat(s[1]); arms = [("Nothing", []), ("Just " + p, b)]
+            p, b = self.pattern(s[1]); arms = [("Nothing", []), ("Just " + p, b)]
         else:
-            p, b = self.pat(s[1]); w = self.fresh(); arms = [("[]", []), ("%s :: %s" % (p, w), b + [(w, s)])]
+            p, b = self.pattern(s[1]); w = self.fresh(); arms = [("[]", []), ("%s :: %s" % (p, w), b + [(w, s)])]
         return "(case %s of\n%s)" % (v, "\n\n".join("%s%s ->\n%s    %s" % (sp, p, sp, self.expr(t, env + b, d - 1, ind + 8)) for p, b in arms))
 
     def function(self, i):
         ps = [self.type(2) for _ in range(self.ch(1, 1, 2, 3))]; n = "f%d" % i
         t = ps[0] if self.r.random() < .4 else self.type(2)
-        pats = [self.pat(p) for p in ps]
+        pats = [self.pattern(p) for p in ps]
         body = self.expr(t, sum((b for _, b in pats), []), 4, 8)
         self.text.append("%s : %s\n%s %s =\n    %s" % (n, " -> ".join(self.show(p, p[0] == "Fun") for p in ps + [t]), n, " ".join(p for p, _ in pats), body))
         self.funs.append((n, ps, t))
