@@ -54,6 +54,7 @@ import qualified Elm.Package as Pkg
 import qualified Ficus.ParserCompat as ParserCompat
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Ficus.BackendMark as BackendMark
+import qualified Ficus.CacheStamp as CacheStamp
 import qualified Ficus.IfaceMark as IfaceMark
 import qualified Ficus.Flags as Flags
 import qualified Ficus.IterOverlay as IterOverlay
@@ -878,7 +879,7 @@ compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed
               do  let name = Src.getName modul
                   let iface = I.fromModule pkg canonical annotations
                   let elmi = R.elmi stuff name
-                  File.writeBytes writer (R.elmo stuff name) Opt.eLocalGraph objects
+                  CacheStamp.writeWhole writer (R.elmo stuff name) Opt.eLocalGraph objects
                   mapM_ (writeTypes writer stuff name canonical) maybeTyped
                   maybeOldi <- File.readBytes I.dInterface elmi
                   case maybeOldi of
@@ -891,7 +892,7 @@ compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed
                     _ ->
                       do  -- iface may be lazy still
                           IfaceMark.record writer stuff (Details.buildNumber buildID)     -- Ficus (#2368)
-                          File.writeBytes writer elmi I.eInterface iface
+                          CacheStamp.writeWhole writer elmi I.eInterface iface
                           Reporting.report key Reporting.BDone
                           let local = Details.Local path time deps main buildID buildID
                           return (RNew local iface objects docs)
@@ -938,7 +939,7 @@ recordBackend typedOutput stuff results =
 
 writeDetails :: File.Writer R.PROJECT -> R.Stuff -> Details.Details -> Map.Map Module.Name Result -> IO ()
 writeDetails writer stuff (Details.Details time outline buildID locals foreigns extras) results =
-  File.writeBytes writer (R.details stuff) Details.eDetails $
+  CacheStamp.writeStamped writer (R.details stuff) Details.eDetails $
     Details.Details time outline buildID (Map.foldrWithKey addNewLocal locals results) foreigns extras
 
 

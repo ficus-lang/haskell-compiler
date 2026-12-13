@@ -1,0 +1,173 @@
+{-# OPTIONS_GHC -Wall #-}
+-- | Ficus (CACHE-4): cached build files say which Ficus build made them. Every Ficus reports Elm's version, 0.19.3, so
+-- without this a newer Ficus reads the files of an older one.
+--
+-- The stamp is a header of the two files that other cache files hang from:
+--
+-- * `d.dat` of a project's cache directory (elm-stuff/0.19.3-ficus*). When it is not this build's (another stamp, none,
+--   a damaged one, or no `d.dat`), `checkProject` removes every cache file of the directory before any is read. The stamp
+--   is inside `d.dat`, not beside it: a Ficus without stamps cannot decode a stamped `d.dat`, so it makes a new one, without
+--   a stamp, and what it wrote is removed by the next build here.
+-- * `artifacts-ficus.dat` of a package: `readStamped` compares the header before it decodes, and the header and the content
+--   are one file, so that two builds sharing a package home never pair one's stamp with the other's content.
+--
+-- Cache files are written whole (a temporary file, then a rename): a stopped build leaves the old file or none.
+module Ficus.CacheStamp
+  ( readStamped
+  , writeStamped
+  , writeStamped_
+  , writeWhole
+  , writeWhole_
+  , checkProject
+  )
+  where
+
+
+import Control.Monad (when)
+import qualified Control.Exception as E
+import qualified Data.ByteString as BS
+import qualified Data.ByteString.Builder as B
+import qualified Data.ByteString.Char8 as BS8
+import qualified Data.List as List
+import qualified System.Directory as Dir
+import qualified System.Environment as Env
+import qualified System.FilePath as FP
+import System.FilePath ((</>))
+import qualified System.IO as IO
+import System.IO.Unsafe (unsafePerformIO)
+
+import qualified Bytes.Decode as D
+import qualified File
+import qualified Ficus.BuildInfo as BuildInfo
+import qualified Ficus.Dist as Dist
+
+
+
+-- STAMP
+
+
+-- The first four bytes are 0xFF: a Ficus without stamps fails on them early.
+{-# NOINLINE header #-}
+header :: BS.ByteString
+header =
+  unsafePerformIO $
+    do  build <- stampText
+        return (BS.pack [0xFF, 0xFF, 0xFF, 0xFF] <> BS8.pack ("ficus-stamp " ++ build ++ "\n"))
+
+
+-- | version and commit; a commit that does not say which sources were built (+dirty, unknown) needs the executable's
+-- size and time too
+stampText :: IO String
+stampText =
+  do  let commit = BuildInfo.buildCommit
+      let named = Dist.ficusVersion ++ " " ++ commit
+      if commit /= "unknown" && not ("+dirty" `List.isSuffixOf` commit)
+        then return named
+        else
+          do  exe <- Env.getExecutablePath
+              size <- Dir.getFileSize exe
+              time <- Dir.getModificationTime exe
+              return (named ++ " " ++ show size ++ " " ++ show time)
+
+
+
+-- READ
+
+
+-- | `Nothing` for no file, another stamp, or a file that does not decode: the caller makes it again. No message.
+readStamped :: D.Decoder a -> FilePath -> IO (Maybe a)
+readStamped decoder path =
+  do  there <- Dir.doesFileExist path
+      if not there
+        then return Nothing
+        else
+          do  bytes <- BS.readFile path      -- strict: no handle stays open
+              case BS.stripPrefix header bytes of
+                Nothing -> return Nothing
+                Just rest -> either (const Nothing) Just <$> D.fromByteString decoder rest
+
+
+hasStamp :: FilePath -> IO Bool
+hasStamp path =
+  do  there <- Dir.doesFileExist path
+      if not there
+        then return False
+        else IO.withBinaryFile path IO.ReadMode $ \handle ->
+          (== header) <$> BS.hGet handle (BS.length header)
+
+
+
+-- WRITE
+
+
+writeStamped :: File.Writer t -> FilePath -> (a -> B.Builder) -> a -> IO ()
+writeStamped writer path encode value =
+  File.writeWith writer path (replace path (B.byteString header <> encode value))
+
+
+writeStamped_ :: File.Writer t -> FilePath -> (a -> B.Builder) -> a -> IO ()
+writeStamped_ writer path encode value =
+  File.writeWith_ writer path (replace path (B.byteString header <> encode value))
+
+
+writeWhole :: File.Writer t -> FilePath -> (a -> B.Builder) -> a -> IO ()
+writeWhole writer path encode value =
+  File.writeWith writer path (replace path (encode value))
+
+
+writeWhole_ :: File.Writer t -> FilePath -> (a -> B.Builder) -> a -> IO ()
+writeWhole_ writer path encode value =
+  File.writeWith_ writer path (replace path (encode value))
+
+
+replace :: FilePath -> B.Builder -> IO ()
+replace path builder =
+  do  let dir = FP.takeDirectory path
+      Dir.createDirectoryIfMissing True dir
+      isDirectory <- Dir.doesDirectoryExist path
+      if isDirectory
+        then IO.withBinaryFile path IO.WriteMode $ \_ -> return ()      -- fails, naming the file itself
+        else
+          E.bracketOnError
+            (IO.openBinaryTempFileWithDefaultPermissions dir ("new" ++ temporary))
+            (\(temp, handle) -> IO.hClose handle >> Dir.removeFile temp)
+            (\(temp, handle) ->
+              do  IO.hSetBuffering handle (IO.BlockBuffering Nothing)
+                  B.hPutBuilder handle builder
+                  IO.hClose handle
+                  Dir.renameFile temp path)
+
+
+temporary :: String
+temporary =
+  ".ficus-tmp"
+
+
+
+-- PROJECT
+
+
+-- | Called with the project's lock held, before the build reads anything in `dir`. `d.dat` goes first: a stop between two
+-- removals leaves no `d.dat`, so the next build removes the rest. `i.dat` and `o.dat` must be there too: they are written
+-- beside `d.dat`, and a build stopped there may have left only `d.dat`.
+checkProject :: FilePath -> IO ()
+checkProject dir =
+  do  stamped <- hasStamp (dir </> "d.dat")
+      others <- mapM (Dir.doesFileExist . (dir </>)) ["i.dat", "o.dat"]
+      when (not (stamped && and others)) $
+        do  remove (dir </> "d.dat")
+            names <- Dir.listDirectory dir
+            mapM_ (remove . (dir </>)) (filter isCacheFile names)
+
+
+isCacheFile :: FilePath -> Bool
+isCacheFile name =
+  name `elem` ["i.dat", "o.dat", "ficus-iface", "ficus-backend"]
+  || FP.takeExtension name `elem` [".elmi", ".elmo", temporary]
+
+
+-- a file only: a directory of one of these names is left for the write to report
+remove :: FilePath -> IO ()
+remove path =
+  do  there <- Dir.doesFileExist path
+      when there $ Dir.removeFile path

@@ -57,6 +57,7 @@ import qualified Elm.Interface as I
 import qualified Elm.Kernel as Kernel
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Outline as Outline
+import qualified Ficus.CacheStamp as CacheStamp
 import qualified Ficus.IfaceMark as IfaceMark
 import qualified Ficus.Manifest as Manifest
 import qualified Ficus.ParserCompat as ParserCompat
@@ -200,7 +201,7 @@ load writer style root stuff =
             do  stale <- Dir.doesDirectoryExist (R.packageTypesDir stuff)
                 if stale then Dir.removeDirectoryRecursive (R.packageTypesDir stuff) else return ()
                 return Nothing
-          else File.readBytes dDetails (R.details stuff)
+          else CacheStamp.readStamped dDetails (R.details stuff)
       case maybeDetails of
         Nothing ->
           generate writer style root stuff newTime
@@ -376,9 +377,9 @@ verifyDependencies writer env@(Env key stuff cache _ _ _) time outline solution 
             foreigns = Map.map (OneOrMore.destruct Foreign) $ Map.foldrWithKey gatherForeigns Map.empty $ Map.intersection artifacts directDeps
             details = Details time outline zero Map.empty foreigns (ArtifactsFresh ifaces objs)
           in
-          do  File.writeBytes_ writer (R.objects    stuff) Opt.eGlobalGraph objs
-              File.writeBytes_ writer (R.interfaces stuff) (E.dict32 ModuleName.eCanonical I.eDependencyInterface) ifaces
-              File.writeBytes_ writer (R.details    stuff) eDetails details
+          do  CacheStamp.writeWhole_ writer (R.objects    stuff) Opt.eGlobalGraph objs
+              CacheStamp.writeWhole_ writer (R.interfaces stuff) (E.dict32 ModuleName.eCanonical I.eDependencyInterface) ifaces
+              CacheStamp.writeStamped_ writer (R.details    stuff) eDetails details
               return (Right details)
 
 
@@ -433,7 +434,7 @@ verifyDep writer (Env key stuff cache manager _ _) depsMVar solution pkg details
               maybeCache <-
                 if typedOutput
                   then return Nothing
-                  else File.readBytes dArtifactCache (artifactsPath cache pkg vsn)
+                  else CacheStamp.readStamped dArtifactCache (artifactsPath cache pkg vsn)
               case maybeCache of
                 Nothing ->
                   build writer key cache typed depsMVar pkg details fingerprint Set.empty
@@ -555,7 +556,7 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                                         then return ()
                                         else
                                           do  writeDocs writer cache pkg vsn docsStatus results
-                                              File.writeBytes writer path eArtifactCache (ArtifactCache fingerprints artifacts)
+                                              CacheStamp.writeStamped writer path eArtifactCache (ArtifactCache fingerprints artifacts)
                                       Reporting.report key Reporting.DBuilt
                                       return (Right artifacts)
 
