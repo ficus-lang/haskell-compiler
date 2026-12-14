@@ -92,7 +92,7 @@ def main():
     env.pop("FICUS_HOME", None)
     rc, out = run([os.path.abspath(a.compiler), "make", "src/ExpectMain.fic", "--output=main.c"], d, env)
     if rc: print(out[-6000:]); print("make failed"); return 1
-    rc, out = run(["gcc", "-O1", "-w", "-ffp-contract=off", "-I", os.path.join(ROOT, "runtime"), "main.c"] + kernels.sources() + ["-o", "main", "-lm", "-lpthread", "-lz"], d, env)
+    rc, out = run(["gcc", "-O1", "-w", "-ffp-contract=off", "-ffunction-sections", "-Wl,--gc-sections", "-I", os.path.join(ROOT, "runtime"), "main.c"] + kernels.sources() + ["-o", "main", "-lm", "-lpthread", "-lz"], d, env)
     if rc: print(out[-6000:]); print("gcc failed"); return 1
     rc, out = run([os.path.join(d, "main")], d, env, 300)
     print(out)
