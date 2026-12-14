@@ -360,14 +360,14 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                       Task.io (File.writeBuilder writer (FP.replaceExtension target ".types") typesBuilder)
                       facts <- Task.io Facts.takeAll
                       mods <- Task.io Modules.takeAll
-                      let program = if null mods then Nothing else Spec.specialize mods (Marks.computeWith (MonoMembers.exactRoots mods) facts)
+                      let program = if null mods then Nothing else Spec.specialize (map Module.toChars (NE.toList (Build.getRootNames artifacts))) mods (Marks.computeWith (MonoMembers.exactRoots mods) facts)
                       generate writer style target (B.stringUtf8 (unlines (Print.renderProgram facts program))) (Build.getRootNames artifacts)
 
                 Just out | Just (target, maybeExe) <- cOutput root out ->
                   -- Ficus stage (iii): specialize, then generate C (DX0: and for an executable, run the C compiler on it)
                   do  facts <- Task.io Facts.takeAll
                       mods <- Task.io Modules.takeAll
-                      case Spec.specialize mods (Marks.computeWith (MonoMembers.exactRoots mods) facts) of
+                      case Spec.specialize (map Module.toChars (NE.toList (Build.getRootNames artifacts))) mods (Marks.computeWith (MonoMembers.exactRoots mods) facts) of
                         Nothing -> failWith ["no `main` in the project"]
                         Just (Left errs) -> failWith errs
                         Just (Right program) -> do

@@ -48,10 +48,12 @@ import Data.List.Utils (breakOn)
 -- ENTRY
 
 
--- | the program reachable from the `main` of the project, or the messages
-specialize :: [ModuleData] -> Marks -> Maybe (Either [String] MProgram)
-specialize modules marks =
-  case [ (m, d) | m <- modules, mmProject m, d <- mmDefs m, defNameChars d == "main" ] of
+-- | the program reachable from the `main` of a root module (one named on the command line, in their order), or the messages.
+-- COMPAT-fix1: only a root's `main` counts, as in Elm's `make`; before, the first project module with a `main` was taken, and
+-- that could be an imported module's (the dependencies come first)
+specialize :: [String] -> [ModuleData] -> Marks -> Maybe (Either [String] MProgram)
+specialize roots modules marks =
+  case [ (m, d) | r <- roots, m <- modules, mmProject m, drop 1 (dropWhile (/= ':') (mmName m)) == r, d <- mmDefs m, defNameChars d == "main" ] of
     [] -> Nothing
     (m, d) : _ ->
       Just $
