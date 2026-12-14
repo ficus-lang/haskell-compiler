@@ -316,6 +316,7 @@ executable ficus
         Ficus.JsVecElab
         Ficus.Mono.Layout
         Ficus.Mono.Fixed
+        Ficus.Mono.CapsInc
         Ficus.Mono.Free
         Ficus.Mono.Hoist
         Ficus.Mono.Erase

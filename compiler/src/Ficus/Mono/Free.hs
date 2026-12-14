@@ -5,6 +5,7 @@ module Ficus.Mono.Free
   , patBinders
   , freeVars
   , refClass
+  , usedAndBound
   )
   where
 
@@ -68,18 +69,21 @@ captures clones =
               cur = Map.findWithDefault Map.empty c m
               new = Map.union cur (Map.unions [ Map.filterWithKey (\k _ -> not (Set.member k own)) x | x <- callees ])
           in if Map.size new == Map.size cur then (grown, owns', changed) else (Map.insert c new grown, owns', c : changed)
-    -- the variables an expression uses (the class of the first use) and the variables it binds, in one walk
-    locals :: MExpr -> (Map.Map String Class, Set.Set String)
-    locals e0 = go e0 (Map.empty, Set.empty)
-      where
-        go e (used, bound) =
-          let here = case mNode e of
-                MLocal n -> (Map.insertWith (\_ old -> old) n (mRep e) used, bound)
-                MLetVal n _ _ -> (used, Set.insert n bound)
-                MCase _ bs -> (used, List.foldl' (flip Set.insert) bound (concatMap (patVars . fst) bs))
-                _ -> (used, bound)
-          in List.foldl' (flip go) here (children e)
+    locals = usedAndBound
 
+
+
+-- | the variables an expression uses (the class of the first use) and the variables it binds, in one walk (T5-E3: top level, for CapsInc)
+usedAndBound :: MExpr -> (Map.Map String Class, Set.Set String)
+usedAndBound e0 = go e0 (Map.empty, Set.empty)
+  where
+    go e (used, bound) =
+      let here = case mNode e of
+            MLocal n -> (Map.insertWith (\_ old -> old) n (mRep e) used, bound)
+            MLetVal n _ _ -> (used, Set.insert n bound)
+            MCase _ bs -> (used, List.foldl' (flip Set.insert) bound (concatMap (patVars . fst) bs))
+            _ -> (used, bound)
+      in List.foldl' (flip go) here (children e)
 
 
 -- the variables a pattern binds
