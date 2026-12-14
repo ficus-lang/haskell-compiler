@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from e1p_identity import compile_c          # noqa: E402
 import identity_expect                  # noqa: E402
+import runtime_cut                      # noqa: E402
 from iterb_identity import programs        # noqa: E402
 
 
@@ -53,6 +54,7 @@ def main():
                 elif new is not None and why:
                     nlisted += 1; print("listed %s (%s)" % (tag, why))
                 else: bad += 1; print("DIFF %s%s" % (tag, (": " + err[-300:]) if new is None else ""))
+    runtime_cut.report()
     print("itere-identity: %d compiles of %d programs: %d identical, %d fused (identical with FICUS_NO_LISTFUSE=1), %d differ%s"
           % (len(jobs), len(progs), same, fused, bad, ", %d listed" % nlisted if nlisted else ""))
     return 1 if bad else 0

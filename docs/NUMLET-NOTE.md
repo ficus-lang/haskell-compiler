@@ -32,13 +32,15 @@ Nothing else changes (the entries are only for variables that this clone does no
 
 ## Not covered (unchanged from before)
 
-* One `number` variable used at two different types (`( r, _ ) = ( ( 1, 2 ), n )`, then `r` at `( Float, Float )` in one place
-  and `( Int, Float )` in another): Elm accepts it, the C still has one binding; the variable stays at Int.
+* ~~One `number` variable used at two different types~~: covered since COMPAT-fix1 (`docs/COMPAT-FIX1-NOTE.md`): the pattern is bound
+  once per group of agreeing uses (`Spec.DestructNumber.destructCopies`, `Spec.Expr.specDestructCopies`), and the plain, `comparable`,
+  `appendable` and row variables of the bound names are keyed by their uses too.
 * A use inside a polymorphic local function (the instance is a variable of that function, not an exact type here): same.
 * A use as the right hand side of another destructuring let (`{ w } = { w = Id (2 ^ 70) }` then `(Id v) = w`): that use is an instance with a
-  variable of the second pattern, not an exact type, so the number variable of `w` is unresolved and defaults to the 64-bit Int: the C prints
-  `Id 0` where Elm prints `Id 1.1805916207174113e+21`. Decision rev 775 (INTEG-12): expected, not a bug to fix now. `eraseDefault` in
-  `ficus-tests/numlet` holds it, with Ficus's output in `expected/numlet.out`. It is the same with and without ERASE-1 and with `elmficNUMLET`.
+  variable of the second pattern. INTEG-12 left it at the 64-bit Int (`Id 0` where Elm prints `Id 1.1805916207174113e+21`, decision rev 775);
+  with COMPAT-fix1's copies that Int copy was also read as a Float (gcc and clang printed different numbers, ficus-post-28). INTEG-13
+  (`Spec.DestructShared`): the variable is read off the uses of the second pattern's names (`v : Float`), so there is one Float copy and the
+  output is Elm's. `eraseDefault` in `ficus-tests/numlet` and `compatfix1/N1SharedLet` (a type that ERASE-1 does not erase) hold it.
 * A variable that no use fixes (no use, or only dead uses) stays at Int.
 
 ## Tests

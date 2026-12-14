@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall #-}
 module Ficus.Mono.Spec.DestructNumber
-  ( destructNumbers
+  ( destructCopies
   )
   where
 
@@ -15,84 +15,116 @@ module Ficus.Mono.Spec.DestructNumber
 -- the variable `r` had the class of an Int record where it is bound and the class of a Float record where it is used (in a
 -- lifted lambda the capture and the call then disagreed, and gcc refused the C).
 --
--- Here the instance is read off the uses of the bound names in the body: when every use of a `number` variable (of all the
--- names the pattern binds) has the same exact type, the pattern and the expression are specialized with that type for the
--- variable, as a clone is.  When the uses differ, or one of them is not an exact type here (a use inside a polymorphic local
--- function), nothing changes: the variable stays at its default.  The result is a part of the environment of the clone for
--- the pattern and its expression only; it holds no variable that is Int, so a let that needs no change is not touched.
+-- Here the instance is read off the uses of the bound names in the body, for every variable of the pattern's names that is
+-- dead here (`number`, `comparable`, `appendable`, a plain variable, a row), and keyed as a clone's key part (Spec.Keys).
+-- When every use agrees, the pattern and the expression are specialized once with those entries, as a clone is. When the
+-- uses disagree (COMPAT-fix1: `{ h } = { h = \x -> x - 3 }`, then `h 5` and `h 2.5`), each group of agreeing uses has a copy
+-- of its own (Spec.Expr specDestructCopies). A variable that one use leaves unknown (a use inside a polymorphic local function)
+-- stays at its default. Entries equal to the default (Int, a reference) are left out, so a let that needs no change is not touched.
+--
+-- COMPAT-fix1 also added the plain variables and rows: `( getter, _ ) = ( .a, .. )` has `getter : { r | a : t } -> t` with
+-- `t` and `r` dead; the accessor took a record of references, and the use passed a record of Ints (a segfault).
 
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import qualified Reporting.Annotation as A
 import Ficus.Mono.Class
-import Ficus.Mono.Determined (subExprs)
+import Ficus.Mono.Determined (subExprs, substitute)
 import Ficus.Mono.Spec.Base (Env, SEnv(..))
-import Ficus.Mono.Spec.Types (mtypeOf)
+import Ficus.Mono.Spec.DestructShared (sharedTypes)
+import Ficus.Mono.Erase (Reps)
+import Ficus.Mono.Spec.Types (mtypeOf, rowFieldsT, boxed, classOfT, appClassOf)
 import Type.Dump (Ctx(..))
 import Type.Readout
 import qualified Type.Recorder as Recorder
 
 
--- | the entries (`number` variable -> exact type) to add to the environment of the pattern and its expression
-destructNumbers :: SEnv -> Can.Pattern -> Can.Expr -> Env
-destructNumbers se pat body =
-  Map.fromList [ (n, ByType m) | (n, Just [m]) <- Map.toList verdicts, m /= intType ]
+-- | the copies of the pattern: per copy the entries to add to the environment of the pattern and its expression, and the uses
+-- (name, region) that read the names of this copy. One copy (or none) is the NUMLET case: the uses agree, the pattern is
+-- specialized once. More than one (COMPAT-fix1): a `number` variable is used at two types (`{ h } = { h = \x -> x - 3 }`, then
+-- `h 5` and `h 2.5`), as Elm allows for a generalized name; each copy binds the pattern again with its own instance.
+destructCopies :: Reps -> SEnv -> Can.Pattern -> Can.Expr -> [(Env, [(N.Name, A.Region)])]
+destructCopies enums se pat body =
+  [ (Map.filterWithKey (\n part -> not (isDefault n part)) a, us) | (a, us) <- copies ]
   where
     env = seEnv se
     nodes = _nodes (_typed (seCtx se))
     dead n = not (Map.member n env)
-    intType = TyCon "elm/core:Basics.Int" []
+    -- the default of a dead variable (Int for a `number`, a reference for a plain variable) needs no entry: a let that needs no
+    -- change is not touched (a `comparable` at Int does: its default is a reference)
+    kinds = Map.fromList [ (n, k) | (_, _, vs) <- binders, (n, k) <- vs ]
+    isDefault n part =
+      case Map.lookup n kinds of
+        Just (Just KNumber) -> part == ByType (TyCon "elm/core:Basics.Int" [])
+        Just (Just KAny) -> part == ByClass CRef
+        _ -> False
 
-    -- the names the pattern binds and their generalized types, only those with a `number` variable that is dead here
-    binders = [ (name, t) | (name, t) <- patBinders nodes pat, not (null (numberVars dead t)) ]
+    -- the names the pattern binds and their generalized types, only those with a variable that is dead here
+    binders = [ (name, t, vs) | (name, t) <- patBinders nodes pat, let vs = deadVars dead t, not (null vs) ]
 
     uses name =
       [ A.At region e | A.At region e@(Can.VarLocal n) <- subExprs body, n == name ]
 
-    -- per variable: the exact types of its instances (Nothing: one is unknown), over every use of every name
-    verdicts :: Map.Map String (Maybe [MType])
-    verdicts = Map.map (fmap List.nub) (Map.unionsWith both [ instancesOf name t | (name, t) <- binders ])
+    -- per use: the instance of each variable (Nothing: not an exact type here)
+    perUse :: [((N.Name, A.Region), Map.Map String (Maybe KeyPart))]
+    perUse =
+      [ ((name, region), one t vs (A.At region e)) | (name, t, vs) <- binders, A.At region e <- uses name ]
 
-    both (Just xs) (Just ys) = Just (xs ++ ys)
-    both _ _ = Nothing
+    -- a variable that one use leaves unknown stays at its default everywhere (as before COMPAT-fix1)
+    -- INTEG-13: a variable of a use that a destructuring let inside the body decides, read off the uses of its names (Spec.DestructShared)
+    shared = sharedTypes (patBinders nodes) (\region e -> Map.lookup (Recorder.exprKey region e) nodes) body
+    unknown = Set.fromList [ n | (_, m) <- perUse, (n, Nothing) <- Map.toList m ]
+    assigns = [ (u, Map.fromList [ (n, p) | (n, Just p) <- Map.toList m, Set.notMember n unknown ]) | (u, m) <- perUse ]
 
-    instancesOf name scheme =
-      Map.unionsWith both
-        ( Map.fromList [ (n, Just []) | n <- numberVars dead scheme ]
-        : [ one scheme (A.At region e) | A.At region e <- uses name ] )
+    -- uses that agree on their common variables share a copy (the first that fits, in the order of the uses)
+    copies = foldl add [] assigns
+    add cs (u, a) =
+      case break (fits a . fst) cs of
+        (before, (a', us) : after) -> before ++ (Map.union a' a, us ++ [u]) : after
+        _ -> cs ++ [(a, [u])]
+    fits a a' = and (Map.elems (Map.intersectionWith (==) a a'))
 
-    one scheme (A.At region e) =
-      let vars = numberVars dead scheme
-      in case Map.lookup (Recorder.exprKey region e) nodes of
-           Nothing -> Map.fromList [ (n, Nothing) | n <- vars ]
-           Just useType ->
-             case matchT scheme useType of
-               Left _ -> Map.fromList [ (n, Nothing) | n <- vars ]
-               Right sub -> Map.fromList [ (n, exact (Map.lookup n sub)) | n <- vars ]
+    one scheme vs (A.At region e) =
+      case Map.lookup (Recorder.exprKey region e) nodes of
+        Nothing -> Map.fromList [ (n, Nothing) | (n, _) <- vs ]
+        Just useType ->
+          case matchT scheme useType of
+            Left _ -> Map.fromList [ (n, Nothing) | (n, _) <- vs ]
+            Right sub -> Map.fromList [ (n, exact kind (fmap (substitute shared) (Map.lookup n sub))) | (n, kind) <- vs ]
 
-    -- a dead variable of the use is the default (as `nodeType` does), a variable of the clone is its key
-    exact (Just u) = case mtypeOf env (applyDefault dead u) of { Right m -> Just [m]; Left _ -> Nothing }
-    exact Nothing = Nothing
+    -- the part of a clone's key (Spec.Keys.keyFor) for the instance; a dead variable of the use is the default (as `nodeType`
+    -- does), a variable of the clone is its key
+    exact kind (Just u0) =
+      let u = applyDefault dead u0
+          byType = case mtypeOf env u of { Right m -> Just (ByType m); Left _ -> Nothing }
+      in case kind of
+           Nothing -> ByLayout <$> rowFieldsT enums env u
+           Just KAny -> Just (ByClass (boxed (classOfT enums env u)))
+           Just KAppendable -> Just (ByApp (appClassOf enums env u))
+           Just _ -> byType
+    exact _ Nothing = Nothing
 
 
--- the `number` variables of a type that `dead` holds for
-numberVars :: (String -> Bool) -> TType -> [String]
-numberVars dead t =
+-- the variables of a type that `dead` holds for, with their kind (Nothing: a row, the `r` of `{ r | m : number }`)
+deadVars :: (String -> Bool) -> TType -> [(String, Maybe Kind)]
+deadVars dead t =
   List.nub $
     case t of
       TCon _ _ args -> concatMap go args
       TFun a b -> go a ++ go b
-      TRecord fields ext -> concatMap go (Map.elems fields) ++ maybe [] go ext
+      TRecord fields ext -> concatMap go (Map.elems fields) ++ maybe [] ext' ext
       TPair a b -> go a ++ go b
       TTriple a b c -> go a ++ go b ++ go c
-      TVar n KNumber _ | dead n -> [n]
+      TVar n k _ | dead n -> [(n, Just k)]
       TAlias _ _ args real -> concatMap (go . snd) args ++ go real
       _ -> []
   where
-    go = numberVars dead
+    go = deadVars dead
+    ext' e = case e of { TVar n _ _ | dead n -> [(n, Nothing)]; _ -> go e }
 
 
 -- the names a pattern binds with the type that the recorder has for them (the node of a variable, `as` name; the field of a record pattern)

@@ -146,6 +146,7 @@ def main():
         same = diff = nlisted = 0
         sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         import identity_expect      # GATES-identity: intended differences of the branch (ficus-tests/identity-expect.txt)
+        import runtime_cut
         expect = identity_expect.load()
         for d in IDENTITY_DIRS:
             pd = os.path.join(tmp, "id-" + d); shutil.copytree(os.path.join(TESTS_DIR, d), pd, ignore=shutil.ignore_patterns("elm-stuff"))
@@ -156,14 +157,15 @@ def main():
                     for b in (a.ref, a.elm):
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
-                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1", FICUS_NO_LIFT="1"))     # ERASE-1 and LIFT-const change the C on purpose
-                        texts.append(open(o).read() if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
+                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1", FICUS_NO_LIFT="1"))
+                        texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])     # RT-inline: `* * RUNTIME`
                     texts[0] = r1_names(texts[0])
                     if texts[0] == texts[1] and not texts[0].startswith("COMPILE FAILED"): same += 1
                     elif texts[0] == texts[1]: same += 1; print("note %s/%s %s: both refuse (same message)" % (d, m, flag))
                     elif identity_expect.listed("%s/%s" % (d, m), flag, expect):
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))
+        runtime_cut.report()
         refname = os.path.basename(a.ref) if os.path.basename(a.ref) != "ficus" else "merge base " + os.path.basename(os.path.dirname(a.ref))[:8]
         report(diff == 0, "identity vs %s: %d C texts identical, %d differ%s (%s)" % (refname, same, diff,
                ", %d listed" % nlisted if nlisted else "", ", ".join(IDENTITY_DIRS)))

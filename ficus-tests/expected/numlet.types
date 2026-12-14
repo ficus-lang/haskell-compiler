@@ -3,29 +3,29 @@
 module author/project:NumLet
 type Id   id: author/project:NumLet.Id   params: 1   ctors: 1   layout: unbox
   ctor Id   id: author/project:NumLet.Id   tag: 0   arity: 1   fields: v0   sig: v0 -> Id v0   kinds: v0:any
-def eraseDefault :: Int -> ( Int, Id Float, Float )    [117:1-117:13]   id: author/project:NumLet.eraseDefault   sig: Int -> ( Int, Id Float, Float )   kinds:    group: author/project:NumLet.eraseDefault nonrec ann
-  117:14-117:15 PVar n :: Int
-  119:9-119:17 PRecord {w,k} :: { k : Int, w : Id Int }   <= { k : number, w : Id number1 }
-  120:13-120:39 Record :: { k : Int, w : Id Int }   <= { k : number, w : Id number1 }
-    120:36-120:37 Int :: Int   <= number
-    120:19-120:29 Call :: Id Int   <= Id number1
-      120:19-120:21 VarCtor :: Int -> Id Int   <= number1 -> Id number1   callee: author/project:NumLet.Id   instance: a := Int (defaulted)   sig#: f615ca48   subst: v0 := Int
-      120:23-120:29 Binop :: Int   <= number1   callee: elm/core:Basics.pow   instance: number := Int (defaulted)   sig#: 08810ccc   subst: v0 := Int
-        120:23-120:24 Int :: Int   <= number1
-        120:27-120:29 Int :: Int   <= number1
-  122:10-122:14 PCtor Id :: Id Int   <= Id number2
-    122:13-122:14 PVar v :: Int   <= number2
-  123:13-123:14 VarLocal :: Id Int   <= Id number2
-  125:6-125:31 Call :: ( Int, Id Float, Float )
-    125:6-125:27 Lambda :: () -> ( Int, Id Float, Float )
-      125:7-125:8 PAnything :: ()
-      125:12-125:27 Triple :: ( Int, Id Float, Float )
-        125:14-125:19 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
-          125:14-125:15 VarLocal :: Int
-          125:18-125:19 VarLocal :: Int
-        125:21-125:22 VarLocal :: Id Float
-        125:24-125:25 VarLocal :: Float   instance: number2 := Float   sig#: 005979ab   subst: v0 := Float
-    125:29-125:31 Unit :: ()
+def eraseDefault :: Int -> ( Int, Id Float, Float )    [118:1-118:13]   id: author/project:NumLet.eraseDefault   sig: Int -> ( Int, Id Float, Float )   kinds:    group: author/project:NumLet.eraseDefault nonrec ann
+  118:14-118:15 PVar n :: Int
+  120:9-120:17 PRecord {w,k} :: { k : Int, w : Id Int }   <= { k : number, w : Id number1 }
+  121:13-121:39 Record :: { k : Int, w : Id Int }   <= { k : number, w : Id number1 }
+    121:36-121:37 Int :: Int   <= number
+    121:19-121:29 Call :: Id Int   <= Id number1
+      121:19-121:21 VarCtor :: Int -> Id Int   <= number1 -> Id number1   callee: author/project:NumLet.Id   instance: a := Int (defaulted)   sig#: f615ca48   subst: v0 := Int
+      121:23-121:29 Binop :: Int   <= number1   callee: elm/core:Basics.pow   instance: number := Int (defaulted)   sig#: 08810ccc   subst: v0 := Int
+        121:23-121:24 Int :: Int   <= number1
+        121:27-121:29 Int :: Int   <= number1
+  123:10-123:14 PCtor Id :: Id Int   <= Id number2
+    123:13-123:14 PVar v :: Int   <= number2
+  124:13-124:14 VarLocal :: Id Int   <= Id number2
+  126:6-126:31 Call :: ( Int, Id Float, Float )
+    126:6-126:27 Lambda :: () -> ( Int, Id Float, Float )
+      126:7-126:8 PAnything :: ()
+      126:12-126:27 Triple :: ( Int, Id Float, Float )
+        126:14-126:19 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          126:14-126:15 VarLocal :: Int
+          126:18-126:19 VarLocal :: Int
+        126:21-126:22 VarLocal :: Id Float
+        126:24-126:25 VarLocal :: Float   instance: number2 := Float   sig#: 005979ab   subst: v0 := Float
+    126:29-126:31 Unit :: ()
 def tupleMixed :: Int -> ( Int, ( Int, Float ) )    [51:1-51:11]   id: author/project:NumLet.tupleMixed   sig: Int -> ( Int, ( Int, Float ) )   kinds:    group: author/project:NumLet.tupleMixed nonrec ann
   51:12-51:13 PVar n :: Int
   53:9-53:17 PPair :: ( ( Int, Int ), Int )   <= ( ( number, number1 ), Int )
@@ -261,101 +261,101 @@ def ctor :: Int -> ( Int, { p : Float, q : String } )    [33:1-33:5]   id: autho
         38:14-38:15 VarLocal :: Int
         38:17-38:18 VarLocal :: { p : Float, q : String }   instance: number := Float   sig#: f280e6cf   subst: v0 := Float
     38:22-38:24 Unit :: ()
-def main :: Program () () ()    [129:1-129:5]   id: author/project:NumLet.main   sig: Program () () ()   kinds:    group: author/project:NumLet.main nonrec ann
-  130:5-170:10 Call :: Program () () ()
-    130:5-130:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
-    131:9-170:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
-      132:13-167:33 Lambda :: () -> ( (), Cmd () )
-        132:14-132:15 PAnything :: ()
-        134:21-134:22 PAnything :: ( Int, { p : Float, q : String } )
-        135:25-135:49 Call :: ( Int, { p : Float, q : String } )
-          135:25-135:34 VarDebug :: String -> ( Int, { p : Float, q : String } ) -> ( Int, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String } )
-          135:35-135:41 Str :: String
-          135:43-135:49 Call :: ( Int, { p : Float, q : String } )
-            135:43-135:47 VarTopLevel :: Int -> ( Int, { p : Float, q : String } )   callee: author/project:NumLet.orig   use: gen
-            135:48-135:49 Int :: Int
-        137:21-137:22 PAnything :: ( ( Int, { p : Float, q : String } ), Float )
-        138:25-138:53 Call :: ( ( Int, { p : Float, q : String } ), Float )
-          138:25-138:34 VarDebug :: String -> ( ( Int, { p : Float, q : String } ), Float ) -> ( ( Int, { p : Float, q : String } ), Float )   callee: elm/core:Debug.log   instance: a := ( ( Int, { p : Float, q : String } ), Float )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, { p : Float, q : String } ), Float )
-          138:35-138:43 Str :: String
-          138:45-138:53 Call :: ( ( Int, { p : Float, q : String } ), Float )
-            138:45-138:51 VarTopLevel :: Int -> ( ( Int, { p : Float, q : String } ), Float )   callee: author/project:NumLet.direct   use: gen
-            138:52-138:53 Int :: Int
-        140:21-140:22 PAnything :: ( Int, { p : Float, q : String } )
-        141:25-141:49 Call :: ( Int, { p : Float, q : String } )
-          141:25-141:34 VarDebug :: String -> ( Int, { p : Float, q : String } ) -> ( Int, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String } )
-          141:35-141:41 Str :: String
-          141:43-141:49 Call :: ( Int, { p : Float, q : String } )
-            141:43-141:47 VarTopLevel :: Int -> ( Int, { p : Float, q : String } )   callee: author/project:NumLet.ctor   use: gen
-            141:48-141:49 Int :: Int
-        143:21-143:22 PAnything :: ( Int, ( Float, Float ) )
-        144:25-144:51 Call :: ( Int, ( Float, Float ) )
-          144:25-144:34 VarDebug :: String -> ( Int, ( Float, Float ) ) -> ( Int, ( Float, Float ) )   callee: elm/core:Debug.log   instance: a := ( Int, ( Float, Float ) )   sig#: 6ecaa5dd   subst: v0 := ( Int, ( Float, Float ) )
-          144:35-144:42 Str :: String
-          144:44-144:51 Call :: ( Int, ( Float, Float ) )
-            144:44-144:49 VarTopLevel :: Int -> ( Int, ( Float, Float ) )   callee: author/project:NumLet.tuple   use: gen
-            144:50-144:51 Int :: Int
-        146:21-146:22 PAnything :: ( Int, ( Int, Float ) )
-        147:25-147:61 Call :: ( Int, ( Int, Float ) )
-          147:25-147:34 VarDebug :: String -> ( Int, ( Int, Float ) ) -> ( Int, ( Int, Float ) )   callee: elm/core:Debug.log   instance: a := ( Int, ( Int, Float ) )   sig#: 6ecaa5dd   subst: v0 := ( Int, ( Int, Float ) )
-          147:35-147:47 Str :: String
-          147:49-147:61 Call :: ( Int, ( Int, Float ) )
-            147:49-147:59 VarTopLevel :: Int -> ( Int, ( Int, Float ) )   callee: author/project:NumLet.tupleMixed   use: gen
-            147:60-147:61 Int :: Int
-        149:21-149:22 PAnything :: ( ( Int, Float ), ( Int, Int ) )
-        150:25-150:53 Call :: ( ( Int, Float ), ( Int, Int ) )
-          150:25-150:34 VarDebug :: String -> ( ( Int, Float ), ( Int, Int ) ) -> ( ( Int, Float ), ( Int, Int ) )   callee: elm/core:Debug.log   instance: a := ( ( Int, Float ), ( Int, Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, Float ), ( Int, Int ) )
-          150:35-150:43 Str :: String
-          150:45-150:53 Call :: ( ( Int, Float ), ( Int, Int ) )
-            150:45-150:51 VarTopLevel :: Int -> ( ( Int, Float ), ( Int, Int ) )   callee: author/project:NumLet.scalar   use: gen
-            150:52-150:53 Int :: Int
-        152:21-152:22 PAnything :: ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
-        153:25-153:53 Call :: ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
-          153:25-153:34 VarDebug :: String -> ( ( Int, Float ), ( Int, { p : Float, q : String } ) ) -> ( ( Int, Float ), ( Int, { p : Float, q : String } ) )   callee: elm/core:Debug.log   instance: a := ( ( Int, Float ), ( Int, { p : Float, q : String } ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
-          153:35-153:43 Str :: String
-          153:45-153:53 Call :: ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
-            153:45-153:51 VarTopLevel :: Int -> ( ( Int, Float ), ( Int, { p : Float, q : String } ) )   callee: author/project:NumLet.record   use: gen
-            153:52-153:53 Int :: Int
-        155:21-155:22 PAnything :: ( Int, { p : Float, q : String } )
-        156:25-156:53 Call :: ( Int, { p : Float, q : String } )
-          156:25-156:34 VarDebug :: String -> ( Int, { p : Float, q : String } ) -> ( Int, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String } )
-          156:35-156:43 Str :: String
-          156:45-156:53 Call :: ( Int, { p : Float, q : String } )
-            156:45-156:51 VarTopLevel :: Int -> ( Int, { p : Float, q : String } )   callee: author/project:NumLet.nested   use: gen
-            156:52-156:53 Int :: Int
-        158:21-158:22 PAnything :: ( Int, { p : Float, q : String }, { p : Float, q : String } )
-        159:25-159:51 Call :: ( Int, { p : Float, q : String }, { p : Float, q : String } )
-          159:25-159:34 VarDebug :: String -> ( Int, { p : Float, q : String }, { p : Float, q : String } ) -> ( Int, { p : Float, q : String }, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String }, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String }, { p : Float, q : String } )
-          159:35-159:42 Str :: String
-          159:44-159:51 Call :: ( Int, { p : Float, q : String }, { p : Float, q : String } )
-            159:44-159:49 VarTopLevel :: Int -> ( Int, { p : Float, q : String }, { p : Float, q : String } )   callee: author/project:NumLet.multi   use: gen
-            159:50-159:51 Int :: Int
-        161:21-161:22 PAnything :: ( Int, Int, Int )
-        162:25-162:51 Call :: ( Int, Int, Int )
-          162:25-162:34 VarDebug :: String -> ( Int, Int, Int ) -> ( Int, Int, Int )   callee: elm/core:Debug.log   instance: a := ( Int, Int, Int )   sig#: 6ecaa5dd   subst: v0 := ( Int, Int, Int )
-          162:35-162:42 Str :: String
-          162:44-162:51 Call :: ( Int, Int, Int )
-            162:44-162:49 VarTopLevel :: Int -> ( Int, Int, Int )   callee: author/project:NumLet.plain   use: gen
-            162:50-162:51 Int :: Int
-        164:21-164:22 PAnything :: ( Int, Id Float, Float )
-        165:25-165:65 Call :: ( Int, Id Float, Float )
-          165:25-165:34 VarDebug :: String -> ( Int, Id Float, Float ) -> ( Int, Id Float, Float )   callee: elm/core:Debug.log   instance: a := ( Int, Id Float, Float )   sig#: 6ecaa5dd   subst: v0 := ( Int, Id Float, Float )
-          165:35-165:49 Str :: String
-          165:51-165:65 Call :: ( Int, Id Float, Float )
-            165:51-165:63 VarTopLevel :: Int -> ( Int, Id Float, Float )   callee: author/project:NumLet.eraseDefault   use: gen
-            165:64-165:65 Int :: Int
-        167:17-167:33 Pair :: ( (), Cmd () )
-          167:19-167:21 Unit :: ()
-          167:23-167:31 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
-      168:20-168:43 Lambda :: () -> () -> ( (), Cmd () )
-        168:21-168:22 PAnything :: ()
-        168:23-168:24 PVar m :: ()
-        168:28-168:43 Pair :: ( (), Cmd () )
-          168:30-168:31 VarLocal :: ()
-          168:33-168:41 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
-      169:27-169:41 Lambda :: () -> Sub ()
-        169:28-169:29 PAnything :: ()
-        169:33-169:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
+def main :: Program () () ()    [130:1-130:5]   id: author/project:NumLet.main   sig: Program () () ()   kinds:    group: author/project:NumLet.main nonrec ann
+  131:5-171:10 Call :: Program () () ()
+    131:5-131:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
+    132:9-171:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
+      133:13-168:33 Lambda :: () -> ( (), Cmd () )
+        133:14-133:15 PAnything :: ()
+        135:21-135:22 PAnything :: ( Int, { p : Float, q : String } )
+        136:25-136:49 Call :: ( Int, { p : Float, q : String } )
+          136:25-136:34 VarDebug :: String -> ( Int, { p : Float, q : String } ) -> ( Int, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String } )
+          136:35-136:41 Str :: String
+          136:43-136:49 Call :: ( Int, { p : Float, q : String } )
+            136:43-136:47 VarTopLevel :: Int -> ( Int, { p : Float, q : String } )   callee: author/project:NumLet.orig   use: gen
+            136:48-136:49 Int :: Int
+        138:21-138:22 PAnything :: ( ( Int, { p : Float, q : String } ), Float )
+        139:25-139:53 Call :: ( ( Int, { p : Float, q : String } ), Float )
+          139:25-139:34 VarDebug :: String -> ( ( Int, { p : Float, q : String } ), Float ) -> ( ( Int, { p : Float, q : String } ), Float )   callee: elm/core:Debug.log   instance: a := ( ( Int, { p : Float, q : String } ), Float )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, { p : Float, q : String } ), Float )
+          139:35-139:43 Str :: String
+          139:45-139:53 Call :: ( ( Int, { p : Float, q : String } ), Float )
+            139:45-139:51 VarTopLevel :: Int -> ( ( Int, { p : Float, q : String } ), Float )   callee: author/project:NumLet.direct   use: gen
+            139:52-139:53 Int :: Int
+        141:21-141:22 PAnything :: ( Int, { p : Float, q : String } )
+        142:25-142:49 Call :: ( Int, { p : Float, q : String } )
+          142:25-142:34 VarDebug :: String -> ( Int, { p : Float, q : String } ) -> ( Int, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String } )
+          142:35-142:41 Str :: String
+          142:43-142:49 Call :: ( Int, { p : Float, q : String } )
+            142:43-142:47 VarTopLevel :: Int -> ( Int, { p : Float, q : String } )   callee: author/project:NumLet.ctor   use: gen
+            142:48-142:49 Int :: Int
+        144:21-144:22 PAnything :: ( Int, ( Float, Float ) )
+        145:25-145:51 Call :: ( Int, ( Float, Float ) )
+          145:25-145:34 VarDebug :: String -> ( Int, ( Float, Float ) ) -> ( Int, ( Float, Float ) )   callee: elm/core:Debug.log   instance: a := ( Int, ( Float, Float ) )   sig#: 6ecaa5dd   subst: v0 := ( Int, ( Float, Float ) )
+          145:35-145:42 Str :: String
+          145:44-145:51 Call :: ( Int, ( Float, Float ) )
+            145:44-145:49 VarTopLevel :: Int -> ( Int, ( Float, Float ) )   callee: author/project:NumLet.tuple   use: gen
+            145:50-145:51 Int :: Int
+        147:21-147:22 PAnything :: ( Int, ( Int, Float ) )
+        148:25-148:61 Call :: ( Int, ( Int, Float ) )
+          148:25-148:34 VarDebug :: String -> ( Int, ( Int, Float ) ) -> ( Int, ( Int, Float ) )   callee: elm/core:Debug.log   instance: a := ( Int, ( Int, Float ) )   sig#: 6ecaa5dd   subst: v0 := ( Int, ( Int, Float ) )
+          148:35-148:47 Str :: String
+          148:49-148:61 Call :: ( Int, ( Int, Float ) )
+            148:49-148:59 VarTopLevel :: Int -> ( Int, ( Int, Float ) )   callee: author/project:NumLet.tupleMixed   use: gen
+            148:60-148:61 Int :: Int
+        150:21-150:22 PAnything :: ( ( Int, Float ), ( Int, Int ) )
+        151:25-151:53 Call :: ( ( Int, Float ), ( Int, Int ) )
+          151:25-151:34 VarDebug :: String -> ( ( Int, Float ), ( Int, Int ) ) -> ( ( Int, Float ), ( Int, Int ) )   callee: elm/core:Debug.log   instance: a := ( ( Int, Float ), ( Int, Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, Float ), ( Int, Int ) )
+          151:35-151:43 Str :: String
+          151:45-151:53 Call :: ( ( Int, Float ), ( Int, Int ) )
+            151:45-151:51 VarTopLevel :: Int -> ( ( Int, Float ), ( Int, Int ) )   callee: author/project:NumLet.scalar   use: gen
+            151:52-151:53 Int :: Int
+        153:21-153:22 PAnything :: ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
+        154:25-154:53 Call :: ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
+          154:25-154:34 VarDebug :: String -> ( ( Int, Float ), ( Int, { p : Float, q : String } ) ) -> ( ( Int, Float ), ( Int, { p : Float, q : String } ) )   callee: elm/core:Debug.log   instance: a := ( ( Int, Float ), ( Int, { p : Float, q : String } ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
+          154:35-154:43 Str :: String
+          154:45-154:53 Call :: ( ( Int, Float ), ( Int, { p : Float, q : String } ) )
+            154:45-154:51 VarTopLevel :: Int -> ( ( Int, Float ), ( Int, { p : Float, q : String } ) )   callee: author/project:NumLet.record   use: gen
+            154:52-154:53 Int :: Int
+        156:21-156:22 PAnything :: ( Int, { p : Float, q : String } )
+        157:25-157:53 Call :: ( Int, { p : Float, q : String } )
+          157:25-157:34 VarDebug :: String -> ( Int, { p : Float, q : String } ) -> ( Int, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String } )
+          157:35-157:43 Str :: String
+          157:45-157:53 Call :: ( Int, { p : Float, q : String } )
+            157:45-157:51 VarTopLevel :: Int -> ( Int, { p : Float, q : String } )   callee: author/project:NumLet.nested   use: gen
+            157:52-157:53 Int :: Int
+        159:21-159:22 PAnything :: ( Int, { p : Float, q : String }, { p : Float, q : String } )
+        160:25-160:51 Call :: ( Int, { p : Float, q : String }, { p : Float, q : String } )
+          160:25-160:34 VarDebug :: String -> ( Int, { p : Float, q : String }, { p : Float, q : String } ) -> ( Int, { p : Float, q : String }, { p : Float, q : String } )   callee: elm/core:Debug.log   instance: a := ( Int, { p : Float, q : String }, { p : Float, q : String } )   sig#: 6ecaa5dd   subst: v0 := ( Int, { p : Float, q : String }, { p : Float, q : String } )
+          160:35-160:42 Str :: String
+          160:44-160:51 Call :: ( Int, { p : Float, q : String }, { p : Float, q : String } )
+            160:44-160:49 VarTopLevel :: Int -> ( Int, { p : Float, q : String }, { p : Float, q : String } )   callee: author/project:NumLet.multi   use: gen
+            160:50-160:51 Int :: Int
+        162:21-162:22 PAnything :: ( Int, Int, Int )
+        163:25-163:51 Call :: ( Int, Int, Int )
+          163:25-163:34 VarDebug :: String -> ( Int, Int, Int ) -> ( Int, Int, Int )   callee: elm/core:Debug.log   instance: a := ( Int, Int, Int )   sig#: 6ecaa5dd   subst: v0 := ( Int, Int, Int )
+          163:35-163:42 Str :: String
+          163:44-163:51 Call :: ( Int, Int, Int )
+            163:44-163:49 VarTopLevel :: Int -> ( Int, Int, Int )   callee: author/project:NumLet.plain   use: gen
+            163:50-163:51 Int :: Int
+        165:21-165:22 PAnything :: ( Int, Id Float, Float )
+        166:25-166:65 Call :: ( Int, Id Float, Float )
+          166:25-166:34 VarDebug :: String -> ( Int, Id Float, Float ) -> ( Int, Id Float, Float )   callee: elm/core:Debug.log   instance: a := ( Int, Id Float, Float )   sig#: 6ecaa5dd   subst: v0 := ( Int, Id Float, Float )
+          166:35-166:49 Str :: String
+          166:51-166:65 Call :: ( Int, Id Float, Float )
+            166:51-166:63 VarTopLevel :: Int -> ( Int, Id Float, Float )   callee: author/project:NumLet.eraseDefault   use: gen
+            166:64-166:65 Int :: Int
+        168:17-168:33 Pair :: ( (), Cmd () )
+          168:19-168:21 Unit :: ()
+          168:23-168:31 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      169:20-169:43 Lambda :: () -> () -> ( (), Cmd () )
+        169:21-169:22 PAnything :: ()
+        169:23-169:24 PVar m :: ()
+        169:28-169:43 Pair :: ( (), Cmd () )
+          169:30-169:31 VarLocal :: ()
+          169:33-169:41 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      170:27-170:41 Lambda :: () -> Sub ()
+        170:28-170:29 PAnything :: ()
+        170:33-170:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
 init: 0   id: author/project:NumLet.eraseDefault   kind: function   reads:    needs: 
 init: 1   id: author/project:NumLet.tupleMixed   kind: function   reads:    needs: 
 init: 2   id: author/project:NumLet.scalar   kind: function   reads:    needs: 

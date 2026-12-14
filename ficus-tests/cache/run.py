@@ -342,32 +342,107 @@ def stamps(r, old):
         old_and_new(r, first, ours, old)
 
 
-def killed(r, after):
-    """start a build and kill it after `after` seconds"""
+def registry_whole(r):
+    """registry.dat is there and Elm 0.19.3 reads it: `elm` has no command that reads it alone, so its size and the one
+    decoding Ficus does (a build that reports nothing of it) stand for it; here: present and not empty"""
+    p = registry_path(r)
+    return os.path.exists(p) and os.path.getsize(p) > 1000
+
+
+def registry_cases(r, first):
+    """CACHE-5: registry.dat is Elm's file, written whole (temporary file, rename) and made again, with one message, when it is damaged"""
+    r.reset()
+    r.make(r.ficus)
+    good = read(registry_path(r))
+    # a build stopped before the rename leaves the temporary file beside the old registry: nothing reads it
+    packages = os.path.dirname(registry_path(r))
+    replace(os.path.join(packages, "newregistry123.ficus-tmp"), GARBAGE)
+    r.clean()
+    rebuilt(r, "registry: a temporary file left beside registry.dat is not read", first, compiles=None)
+    for name, data in (("empty", b""), ("5 bytes", good[:5]), ("half", good[:len(good) // 2]), ("garbage", GARBAGE),
+                       ("a byte missing", good[:-1])):
+        r.reset()
+        replace(registry_path(r), data)
+        r.clean()
+        code, text = r.make(r.ficus)
+        lines = [l for l in text.splitlines() if "registry.dat" in l and "damaged" in l]
+        same = code == 0 and os.path.exists(os.path.join(r.proj, "out.js")) and read(os.path.join(r.proj, "out.js")) == first
+        check("registry: registry.dat %s: made again, one message, same output" % name,
+              same and len(lines) == 1 and "Corrupt" not in text and registry_whole(r), "exit %s, %d message lines\n%s" % (code, len(lines), text))
+        r.clean()
+        code, text = r.make(r.ficus)
+        check("registry: registry.dat %s: the next build is silent about it" % name, code == 0 and "damaged" not in text, text)
+
+
+
+def registry_path(r):
+    return os.path.join(r.home, "0.19.3", "packages", "registry.dat")
+
+
+def stuff_dirs(r):
+    return glob.glob(os.path.join(r.proj, "elm-stuff", "*-ficus*"))
+
+
+def _any(r, pattern):
+    return bool(glob.glob(pattern))
+
+
+# CACHE-5: fixed points of a build, by what it has written (not by time: the time of a point moves with the machine's load).
+# Each is (name, predicate(r, registry stat at the start)).
+def _registry_replaced(r, before):
+    try:
+        s = os.stat(registry_path(r))
+    except OSError:
+        return False
+    return (s.st_ino, s.st_mtime_ns) != before
+
+
+POINTS = [
+    ("at the start", lambda r, b: True),
+    ("registry.dat replaced", _registry_replaced),
+    ("elm-stuff made", lambda r, b: bool(stuff_dirs(r))),
+    ("first package file", lambda r, b: bool(r.dats("artifacts-ficus.dat"))),
+    ("an .elmi", lambda r, b: any(glob.glob(os.path.join(d, "*.elmi")) for d in stuff_dirs(r))),
+    ("an .elmo", lambda r, b: any(glob.glob(os.path.join(d, "*.elmo")) for d in stuff_dirs(r))),
+    ("d.dat", lambda r, b: any(os.path.exists(os.path.join(d, "d.dat")) for d in stuff_dirs(r))),
+    ("o.dat", lambda r, b: any(os.path.exists(os.path.join(d, "o.dat")) for d in stuff_dirs(r))),
+]
+
+
+def killed(r, point):
+    """start a build and kill it the moment `point` (an entry of POINTS) is reached; True when it was killed there"""
     env = dict(os.environ, ELM_HOME=r.home, FICUS_HOME=r.home)
+    try:
+        st = os.stat(registry_path(r))
+        before = (st.st_ino, st.st_mtime_ns)
+    except OSError:
+        before = None
     p = subprocess.Popen([r.ficus, "make", "src/A.elm", "--output=out.js"], cwd=r.proj, env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        p.wait(after)
-    except subprocess.TimeoutExpired:
-        p.kill()
-        p.wait()
+    end = time.monotonic() + TIMEOUT
+    while p.poll() is None and time.monotonic() < end:
+        if point[1](r, before):
+            p.kill()
+            break
+        time.sleep(0.0005)
+    p.kill() if p.poll() is None else None
+    p.wait()
+    return p.returncode != 0
 
 
 def stopped(r, first, ours):
-    r.reset()
-    start = time.monotonic()
-    r.make(r.ficus)
-    whole = time.monotonic() - start
-    for i in range(1, 9):
+    for point in POINTS:
         r.reset()
-        killed(r, whole * i / 9)
-        rebuilt(r, "stopped: a first build killed at %d/9 of its time" % i, first, compiles=None)
-    for i in range(1, 9):
+        killed(r, point)
+        rebuilt(r, "stopped: a first build killed at: %s" % point[0], first, compiles=None)
+        check("stopped: registry.dat is whole after a build killed at: %s" % point[0], registry_whole(r), "registry.dat is not whole")
+    for point in POINTS[2:]:
         r.make(r.ficus)
         foreign(r, OTHERS[0][1])
-        killed(r, whole * i / 9)
-        rebuilt(r, "stopped: a build over another build's files killed at %d/9" % i, first, compiles=None)
+        killed(r, point)
+        rebuilt(r, "stopped: a build over another build's files killed at: %s" % point[0], first, compiles=None)
+
+    registry_cases(r, first)
 
     # the states a stop can leave
     stuff = os.path.join(r.proj, "elm-stuff", "0.19.3-ficus")

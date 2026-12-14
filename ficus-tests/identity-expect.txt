@@ -1,4 +1,5 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
-numlet --rc NUMLET (INTEG-12): the base build binds the number variables of a destructuring let at Int (fix/numlet)
-numlet --no-rc NUMLET (INTEG-12): as --rc
+* * RUNTIME RT-inline: runtime headers only (fix/rt-inline 44bb50f4)
+parse * COMPATFIX1 (INTEG-13): fix/compat-fix1 changes the order of lifted functions and closure tables and the numbering of temporaries (the L01Parser function order); same code
+numlet * COMPATFIX1 (INTEG-13): fix/compat-fix1 destructuring-let copies and dead variables keyed by their uses, and Spec.DestructShared: eraseDefault's number variable is a Float (Elm's output Id 1.1805916207174113e+21; the base prints Id 0, the Int default); other functions: the pattern's copies

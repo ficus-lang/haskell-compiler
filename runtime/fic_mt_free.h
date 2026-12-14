@@ -23,7 +23,7 @@ static inline void fic_pool_put(void *o, unsigned c) {
 #endif
 
 /* free an object whose count is zero or that was moved out (a reuse token not reused) */
-static inline void fic_free_obj(void *o) {
+static inline FIC_ALWAYS_INLINE void fic_free_obj(void *o) {
   fic_live_objects--;
 #ifdef FIC_DROP_ALL
   fic_reg_del(o);

@@ -98,15 +98,19 @@ ordered done extra root =
           | otherwise = let (seen', acc') = foldl step (Set.insert m seen, acc) [ r | r <- strongOf m, Set.member r inside ] in (seen', m : acc')
 
 
--- | the references that are evaluated or called where they stand: not a lifted clone that is only made into a closure
--- (a bare `MGlobal` of a lifted clone, not the function of a call)
+-- | the references that are evaluated or called where they stand: not a function (lifted or top level) that is only made into a
+-- closure (a bare `MGlobal` of a function, not the function of a call)
 eagerRefs :: Map.Map CloneId MDef -> MExpr -> [CloneId]
 eagerRefs done e =
   case mNode e of
-    MGlobal c -> [ c | not (lifted c) ]
+    MGlobal c -> [ c | not (closureOnly c) ]
     MCall f args -> (case mNode f of { MGlobal c -> [c]; _ -> eagerRefs done f }) ++ concatMap (eagerRefs done) args
     _ -> concatMap (eagerRefs done) (children e)
-  where lifted c = maybe False (\d -> mdLifted d /= Nothing) (Map.lookup c done)
+  where
+    -- COMPAT-fix1: a top level function that is not called here is only made into a closure too (`D.andThen tagDispatch`): its
+    -- body runs later, so the values it reads are no dependency (before, `nestedDecoder = treeDecoder` read by `tagDispatch` was
+    -- initialised before `treeDecoder`, a NULL)
+    closureOnly c = maybe False (\d -> mdLifted d /= Nothing || mdKind d == Function) (Map.lookup c done)
 
 
 requestClone :: CKey -> Src -> SM CloneId

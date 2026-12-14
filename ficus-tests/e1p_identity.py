@@ -18,6 +18,7 @@ import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import identity_expect
+import runtime_cut
 MARK = re.compile(r"^/\* c(\d+) (\S+)", re.M)
 
 
@@ -46,6 +47,7 @@ def compile_c(elm, home, src, flags, env_extra, tmp):
     p = subprocess.run([elm, "make", os.path.relpath(src, proj), "--output=" + out] + flags, cwd=w, capture_output=True,
                        env=dict(os.environ, ELM_HOME=home, **env_extra))
     text = open(out).read() if p.returncode == 0 and os.path.exists(out) else None
+    text = runtime_cut.cut(text, runtime_cut.label(elm))     # RT-inline: identity-expect.txt `* * RUNTIME`: the runtime text is not compared
     shutil.rmtree(work, ignore_errors=True)
     return text, p.stderr.decode()
 
@@ -134,6 +136,7 @@ def main():
             if a.verbose or k in grown:
                 print("       c%s %s: splits %d, static dup+drop %d -> %d%s" % (k, nm, split.get(k, 0), co, cn, "  (GROWS)" if k in grown else ""))
     shutil.rmtree(tmp, ignore_errors=True)
+    runtime_cut.report()
     print("e1p_identity: programs whose --rc text changes: %s" % (", ".join(changed_programs) or "none"))
     print("e1p_identity: %s" % ("%d failures" % bad if bad else "all ok"))
     return 1 if bad else 0

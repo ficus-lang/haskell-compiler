@@ -243,6 +243,7 @@ executable ficus
         Canonicalize.Mode
         Canonicalize.Environment
         Canonicalize.IterInPlace
+        Canonicalize.Environment.AddLocals
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector
@@ -262,6 +263,7 @@ executable ficus
         Ficus.Flags
         Ficus.BackendMark
         Ficus.CacheStamp
+        Ficus.RegistryFile
         Ficus.IfaceMark
         Ficus.ElmStrict
         Ficus.IterOverlay
@@ -387,6 +389,7 @@ executable ficus
         Ficus.Mono.Spec.Members
         Ficus.Mono.Spec.Resolve
         Ficus.Mono.Spec.DestructNumber
+        Ficus.Mono.Spec.DestructShared
         Ficus.Mono.Spec.Expr
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.Main

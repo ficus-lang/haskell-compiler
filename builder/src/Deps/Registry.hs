@@ -26,6 +26,7 @@ import qualified Deps.Website as Website
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified File
+import qualified Ficus.RegistryFile as RegistryFile
 import qualified Http
 import qualified Json.Decode as JD
 import qualified Parse.Primitives as P
@@ -57,7 +58,7 @@ data KnownVersions =
 
 read :: R.PackageCache -> IO (Maybe Registry)
 read cache =
-  File.readBytes dRegistry (R.registry cache)
+  RegistryFile.read dRegistry (R.registry cache)
 
 
 
@@ -71,7 +72,7 @@ fetch writer manager cache =
       do  let size = Map.foldr' addEntry 0 versions
           let registry = Registry size versions
           let path = R.registry cache
-          File.writeBytes writer path eRegistry registry
+          RegistryFile.write writer path eRegistry registry
           return registry
 
 
@@ -115,7 +116,7 @@ update writer manager cache oldRegistry@(Registry size packages) =
             newPkgs = foldr addNew packages news
             newRegistry = Registry newSize newPkgs
           in
-          do  File.writeBytes writer (R.registry cache) eRegistry newRegistry
+          do  RegistryFile.write writer (R.registry cache) eRegistry newRegistry
               return newRegistry
 
 

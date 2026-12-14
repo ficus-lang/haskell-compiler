@@ -19,6 +19,7 @@ import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy.Char8 as BLC
 import qualified Data.Index as Index
 import qualified Data.List as List
+import Data.Maybe (listToMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -45,8 +46,9 @@ import Type.Dump (Ctx(..), bindDefs, canonVars, defIdOf, defKeyOf, kindList, mod
 import Type.Readout
 import qualified Type.Recorder as Recorder
 
-import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
-import Ficus.Mono.Spec.DestructNumber (destructNumbers)
+import Ficus.Mono.Spec.Base (CKey(..), Env, Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
+import Ficus.Mono.Spec.DestructNumber (destructCopies)
+import Ficus.JsElab.Let (renameUses)
 import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
 import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
@@ -239,16 +241,10 @@ specExpr se (A.At region e) =
     Can.LetDestruct pat x body ->
       -- NUMLET: the `number` variables of the pattern take the type of the uses of the names it binds (Spec.DestructNumber)
       do  unions <- gets sUnions
-          let seP = se { seEnv = Map.union (destructNumbers se pat body) (seEnv se) }
-          x' <- specExpr seP x
-          case Erase.peelPattern unions pat of
-            A.At _ Can.PAnything ->
-              do  b' <- specExpr se body
-                  return (MExpr (mRep b') (MSeq x' b'))
-            _ ->
-              do  pat' <- fitPat (mRep x') <$> specPat seP pat
-                  b' <- specExpr se body
-                  return (MExpr (mRep b') (MCase x' [(pat', b')]))
+          enums <- gets sEnums
+          case destructCopies enums se pat body of
+            first : more@(_ : _) -> specDestructCopies se pat x body first more
+            copies -> specDestructOne se unions (maybe Map.empty fst (listToMaybe copies)) pat x body
     Can.VarCtor _ h name _ _
       | moduleChars h ++ "." ++ N.toChars name == "elm/core:Basics.True" -> return (MExpr CEnum (MLit (LInt 1)))      -- Bool is 0 or 1 in C
       | moduleChars h ++ "." ++ N.toChars name == "elm/core:Basics.False" -> return (MExpr CEnum (MLit (LInt 0)))
@@ -290,6 +286,63 @@ specExpr se (A.At region e) =
     Can.VarKernel home _ | String.toChars (Module.kernelToString home) == "Browser" -> specRef se region e
     Can.VarKernel home name -> unsupported ("the kernel function Elm.Kernel." ++ String.toChars (Module.kernelToString home) ++ "." ++ N.toChars name ++ " (it has no Elm body; the runtime table is Ficus.Mono.Kernel)") region
     _ -> unsupported ("expression " ++ Recorder.exprKind e) region
+
+
+-- a destructuring let whose pattern is specialized once, with these entries for the variables of its names (NUMLET)
+specDestructOne :: SEnv -> Map.Map String UnionShape -> Env -> Can.Pattern -> Can.Expr -> Can.Expr -> SM MExpr
+specDestructOne se unions entries pat x body =
+  do  let seP = se { seEnv = Map.union entries (seEnv se) }
+      x' <- specExpr seP x
+      case Erase.peelPattern unions pat of
+        A.At _ Can.PAnything ->
+          do  b' <- specExpr se body
+              return (MExpr (mRep b') (MSeq x' b'))
+        _ ->
+          do  pat' <- fitPat (mRep x') <$> specPat seP pat
+              b' <- specExpr se body
+              return (MExpr (mRep b') (MCase x' [(pat', b')]))
+
+
+-- COMPAT-fix1: a destructuring let whose names are used at more than one instance of a variable (Spec.DestructNumber). Elm
+-- generalizes them; here the pattern is bound once per instance, the expression evaluated again for each (it is pure; a
+-- `Debug.log` in it shows once per copy). The first copy keeps the names, copy k binds `name$k`, and the uses it serves are renamed.
+specDestructCopies :: SEnv -> Can.Pattern -> Can.Expr -> Can.Expr -> (Env, [(N.Name, A.Region)]) -> [(Env, [(N.Name, A.Region)])] -> SM MExpr
+specDestructCopies se pat x body first more =
+  do  let copies = zip [1 :: Int ..] (first : more)
+          renamed k n = N.toChars n ++ "$" ++ show k
+          names = patBinderNames pat
+          renames = Map.fromListWith Map.union
+            [ (n, Map.singleton r (N.fromString (String.fromChars (renamed k n)))) | (k, (_, us)) <- drop 1 copies, (n, r) <- us ]
+          body' = foldl (\b (n, rs) -> renameUses n rs b) body (Map.toList renames)
+      binds <- forM copies $ \(k, (entries, _)) ->
+        do  let seP = se { seEnv = Map.union entries (seEnv se) }
+            x' <- specExpr seP x
+            p <- fitPat (mRep x') <$> specPat seP pat
+            let m = if k == 1 then Map.empty else Map.fromList [ (N.toChars n, renamed k n) | n <- names ]
+            return (x', renameMPat m p)
+      b' <- specExpr se body'
+      return (foldr (\(x', p) b -> MExpr (mRep b) (MCase x' [(p, b)])) b' binds)
+  where
+    patBinderNames (A.At _ p) =
+      case p of
+        Can.PVar n -> [n]
+        Can.PAlias q n -> n : patBinderNames q
+        Can.PRecord ns -> ns
+        Can.PPair a b -> patBinderNames a ++ patBinderNames b
+        Can.PTriple a b c -> patBinderNames a ++ patBinderNames b ++ patBinderNames c
+        Can.PList ps -> concatMap patBinderNames ps
+        Can.PCons h t -> patBinderNames h ++ patBinderNames t
+        Can.PCtor {} -> concatMap (\(Can.PatternCtorArg _ _ a) -> patBinderNames a) (Can._p_args p)
+        _ -> []
+    renameMPat m (MPat c n) =
+      MPat c $ case n of
+        PVar v -> PVar (Map.findWithDefault v v m)
+        PCtor a t ps -> PCtor a t (map (renameMPat m) ps)
+        PRecord fs -> PRecord [ (i, Map.findWithDefault v v m, fc) | (i, v, fc) <- fs ]
+        PTuple ps -> PTuple (map (renameMPat m) ps)
+        PCons a b -> PCons (renameMPat m a) (renameMPat m b)
+        PAlias q v -> PAlias (renameMPat m q) (Map.findWithDefault v v m)
+        other -> other
 
 
 -- a pattern with the classes of its parts

@@ -1,0 +1,2 @@
+decoded: Just (Node (Leaf 4) (Node Empty (Leaf 9)))
+done

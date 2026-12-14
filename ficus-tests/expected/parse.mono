@@ -2851,6 +2851,66 @@ clone c160   def: author/project:Parse.factor   key: ()   kind: value   params: 
     Call :: ref
       Global c170 :: ref
       Local _oa211_0 :: ref
+clone c125   def: author/project:Parse.term   key: ()   kind: value   params:    result: ref
+  Let _oa164_0 :: ref
+    Let _oa162_0 :: ref
+      Let _oa159_0 :: ref
+        Global c157 :: ref
+        Call :: ref
+          Global c8 :: ref
+          Local _oa159_0 :: ref
+      Let _oa162_1 :: ref
+        Let _oa161_0 :: ref
+          Global c160 :: ref
+          Let _oa161_1 :: ref
+            Global c5 :: ref
+            Call :: ref
+              Global c7 :: ref
+              Local _oa161_0 :: ref
+              Local _oa161_1 :: ref
+        Call :: ref
+          Global c6 :: ref
+          Local _oa162_0 :: ref
+          Local _oa162_1 :: ref
+    Let _oa164_1 :: ref
+      Call :: ref
+        Global c128 :: ref
+        List :: ref
+        Global c163 :: ref
+      Call :: ref
+        Global c6 :: ref
+        Local _oa164_0 :: ref
+        Local _oa164_1 :: ref
+clone c82   def: author/project:Parse.expr   key: ()   kind: value   params:    result: ref
+  Let _oa130_0 :: ref
+    Let _oa127_0 :: ref
+      Let _oa124_0 :: ref
+        Global c121 :: ref
+        Call :: ref
+          Global c8 :: ref
+          Local _oa124_0 :: ref
+      Let _oa127_1 :: ref
+        Let _oa126_0 :: ref
+          Global c125 :: ref
+          Let _oa126_1 :: ref
+            Global c5 :: ref
+            Call :: ref
+              Global c7 :: ref
+              Local _oa126_0 :: ref
+              Local _oa126_1 :: ref
+        Call :: ref
+          Global c6 :: ref
+          Local _oa127_0 :: ref
+          Local _oa127_1 :: ref
+    Let _oa130_1 :: ref
+      Call :: ref
+        Global c128 :: ref
+        List :: ref
+        Global c129 :: ref
+      Call :: ref
+        Global c6 :: ref
+        Local _oa130_0 :: ref
+        Local _oa130_1 :: ref
 clone c163   def: author/project:Parse.mulTail   key: ()   kind: function   params: acc:ref   result: ref
   Let _oa219_0 :: ref
     List :: ref
@@ -2901,36 +2961,8 @@ clone c163   def: author/project:Parse.mulTail   key: ()   kind: function   para
     Call :: ref
       Global c170 :: ref
       Local _oa219_0 :: ref
-clone c125   def: author/project:Parse.term   key: ()   kind: value   params:    result: ref
-  Let _oa164_0 :: ref
-    Let _oa162_0 :: ref
-      Let _oa159_0 :: ref
-        Global c157 :: ref
-        Call :: ref
-          Global c8 :: ref
-          Local _oa159_0 :: ref
-      Let _oa162_1 :: ref
-        Let _oa161_0 :: ref
-          Global c160 :: ref
-          Let _oa161_1 :: ref
-            Global c5 :: ref
-            Call :: ref
-              Global c7 :: ref
-              Local _oa161_0 :: ref
-              Local _oa161_1 :: ref
-        Call :: ref
-          Global c6 :: ref
-          Local _oa162_0 :: ref
-          Local _oa162_1 :: ref
-    Let _oa164_1 :: ref
-      Call :: ref
-        Global c128 :: ref
-        List :: ref
-        Global c163 :: ref
-      Call :: ref
-        Global c6 :: ref
-        Local _oa164_0 :: ref
-        Local _oa164_1 :: ref
+clone c207   def: author/project:Parse.lambda@66:29   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c160
+  Global c82 :: ref
 clone c129   def: author/project:Parse.addTail   key: ()   kind: function   params: acc:ref   result: ref
   Let _oa178_0 :: ref
     List :: ref
@@ -2981,38 +3013,6 @@ clone c129   def: author/project:Parse.addTail   key: ()   kind: function   para
     Call :: ref
       Global c170 :: ref
       Local _oa178_0 :: ref
-clone c82   def: author/project:Parse.expr   key: ()   kind: value   params:    result: ref
-  Let _oa130_0 :: ref
-    Let _oa127_0 :: ref
-      Let _oa124_0 :: ref
-        Global c121 :: ref
-        Call :: ref
-          Global c8 :: ref
-          Local _oa124_0 :: ref
-      Let _oa127_1 :: ref
-        Let _oa126_0 :: ref
-          Global c125 :: ref
-          Let _oa126_1 :: ref
-            Global c5 :: ref
-            Call :: ref
-              Global c7 :: ref
-              Local _oa126_0 :: ref
-              Local _oa126_1 :: ref
-        Call :: ref
-          Global c6 :: ref
-          Local _oa127_0 :: ref
-          Local _oa127_1 :: ref
-    Let _oa130_1 :: ref
-      Call :: ref
-        Global c128 :: ref
-        List :: ref
-        Global c129 :: ref
-      Call :: ref
-        Global c6 :: ref
-        Local _oa130_0 :: ref
-        Local _oa130_1 :: ref
-clone c207   def: author/project:Parse.lambda@66:29   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c160
-  Global c82 :: ref
 clone c179   def: elm/parser:Parser.Advanced.lambda@769:13   key: ()   outer: c131 (v0=ref; v1=ref)   kind: function   params: s:struct(i64,i64,ref,i64,i64,ref)   result: ref   lifted-from: c131
   If :: ref
     Call :: enum

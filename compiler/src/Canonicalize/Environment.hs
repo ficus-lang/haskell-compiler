@@ -19,7 +19,6 @@ module Canonicalize.Environment
   where
 
 
-import qualified Data.Map.Merge.Strict as Map
 import qualified Data.Map.Strict as Map
 import qualified Data.OneOrMore as OneOrMore
 
@@ -29,6 +28,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as T
+import qualified Canonicalize.Environment.AddLocals as AddLocals
 import qualified Data.Index as Index
 import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Annotation as A
@@ -148,19 +148,14 @@ data Binop =
 
 addLocals :: Map.Map N.Name A.Region -> Env -> Result i w Env
 addLocals names (Env home vars ts cs bs qvs qts qcs) =
-  do  newVars <-
-        Map.mergeA
-          (Map.mapMissing addLocalLeft)
-          (Map.mapMissing (\_ homes -> homes))
-          (Map.zipWithAMatched addLocalBoth)
-          names
-          vars
+  do  -- PERF-big: Canonicalize.Environment.AddLocals (the new names are inserted; the scope's map is not rebuilt)
+      newVars <- AddLocals.insertLocals addLocalLeft addLocalBoth names vars
 
       Result.ok (Env home newVars ts cs bs qvs qts qcs)
 
 
-addLocalLeft :: N.Name -> A.Region -> Var
-addLocalLeft _ region =
+addLocalLeft :: A.Region -> Var
+addLocalLeft region =
   Local region
 
 

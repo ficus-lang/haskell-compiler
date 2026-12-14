@@ -145,9 +145,11 @@ ficus-tests/liftconst/** : liftconst     # LIFT-const
 ficus-tests/liftconst_identity.py : -     # LIFT-const: run by hand against the compiler before it
 ficus-tests/range3r/** : range3r     # the review of RANGE-3
 ficus-tests/compat1/** : compat1     # COMPAT-1
+ficus-tests/compatfix1/** : compatfix1     # COMPAT-fix1
 ficus-tests/compat2/** : compat2     # COMPAT-2
 ficus-tests/compat3/** : compat3     # COMPAT-3
 ficus-tests/err7/** : err7     # ERR-7
+ficus-tests/bigmod/** : bigmod     # PERF-big
 ficus-tests/tyext/** : tyext     # FIX-tyext
 ficus-tests/k4/** : k4     # PERF-K4
 ficus-tests/tcc/** : tcc     # ANN-tcc

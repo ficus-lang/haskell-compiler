@@ -23,6 +23,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* RT-inline: the hot allocation and release paths are inlined at every site. GCC stops inlining a `static inline` function once the
+   translation unit has grown (--param inline-unit-growth), and a large generated program then calls fic_alloc and fic_free_obj (LIFT-const:
+   +6 %). always_inline for GCC and clang; empty for TinyC and other compilers (plain `static inline`), and empty in the sanitizer
+   builds (FIC_NO_POOL: fic_alloc is malloc there; with -g every instrumented copy made GCC give up the variable tracking of a large
+   function: "variable tracking size limit exceeded", a note that the example gates count as a failure). */
+#if defined(__SANITIZE_ADDRESS__)
+#  define FIC_RT_SAN 1
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+#    define FIC_RT_SAN 1
+#  endif
+#endif
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(__TINYC__) && !defined(FIC_NO_POOL) && !defined(FIC_RT_SAN)
+#  define FIC_ALWAYS_INLINE __attribute__((always_inline))
+#  define FIC_NOINLINE __attribute__((noinline))
+#else
+#  define FIC_ALWAYS_INLINE
+#  define FIC_NOINLINE
+#endif
+
 /* cls: allocation size class in 8 byte units (0 = plain malloc), so a free needs no size */
 typedef struct fic_hdr { uint32_t rc; uint16_t tag; uint8_t nptr; uint8_t cls; } fic_hdr;
 typedef fic_hdr *fic_ref;
@@ -328,8 +348,20 @@ static inline size_t fic_size(int64_t n, size_t esize, size_t extra) {
   return (size_t)n * esize + extra;
 }
 
+#ifndef FIC_NO_POOL
+/* RT-inline: an object above the pooled classes (huge or malloc'd), out of line, so that the inlined fic_alloc is the pool path only */
+static void *fic_alloc_large(size_t bytes) {
+  fic_hdr *h;
+#ifdef FIC_HUGE
+  if (bytes >= FIC_HUGE_MIN) { h = fic_huge_alloc(bytes); if (h == NULL) abort(); return h; }
+#endif
+  h = (fic_hdr *)malloc(bytes); if (h == NULL) abort(); h->cls = 0;
+  return h;
+}
+#endif
+
 #ifndef FIC_MT
-static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
+static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
   fic_hdr *h;
   if (nptr > 255) abort();
 #ifndef FIC_NO_POOL
@@ -342,10 +374,7 @@ static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
       else { h = (fic_hdr *)fic_bump_alloc(c * 8); FIC_UNPOISON(h, c * 8); }
       h->cls = (uint8_t)c;
     }
-#ifdef FIC_HUGE
-    else if (bytes >= FIC_HUGE_MIN) { h = fic_huge_alloc(bytes); if (h == NULL) abort(); }
-#endif
-    else { h = (fic_hdr *)malloc(bytes); if (h == NULL) abort(); h->cls = 0; }
+    else h = (fic_hdr *)fic_alloc_large(bytes);
   }
 #else
   {                                   /* no pool (ASan): malloc, but the size class is kept so that a reuse token can be checked (S4) */
@@ -372,8 +401,8 @@ static inline void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
 
 /* S4 reuse: an object built in the cell of a token (the cell of a unique object that was taken apart, of the same size class), or a fresh
    one when the token is NULL (the cell was shared). The class check makes a wrong pairing a miss, never a heap overflow. */
-static inline void fic_free_obj(void *o);
-static inline void *fic_reuse(void *tok, size_t bytes, uint16_t tag, uint16_t nptr) {
+static inline FIC_ALWAYS_INLINE void fic_free_obj(void *o);
+static inline FIC_ALWAYS_INLINE void *fic_reuse(void *tok, size_t bytes, uint16_t tag, uint16_t nptr) {
   if (tok != NULL) {
     size_t c = (bytes + 7) >> 3;
     fic_hdr *h = (fic_hdr *)tok;
@@ -391,7 +420,7 @@ static inline void *fic_reuse(void *tok, size_t bytes, uint16_t tag, uint16_t np
 
 /* free an object whose count is zero or that was moved out (a reuse token not reused) */
 #ifndef FIC_MT
-static inline void fic_free_obj(void *o) {
+static inline FIC_ALWAYS_INLINE void fic_free_obj(void *o) {
   fic_live_objects--;
 #ifdef FIC_DROP_ALL
   fic_reg_del(o);
@@ -433,7 +462,7 @@ static void fic_free_slow(fic_ref o);
 
 /* a new reference to o: o is not consumed */
 #ifndef FIC_MT
-static inline fic_ref fic_dup(fic_ref p) {
+static inline FIC_ALWAYS_INLINE fic_ref fic_dup(fic_ref p) {
   FIC_STAT(fic_n_dup++);
 #ifdef FIC_CHECK
   if (p->rc >= 0xF0000000u) { fprintf(stderr, "FIC_CHECK: reference count overflow\n"); abort(); }
@@ -442,12 +471,12 @@ static inline fic_ref fic_dup(fic_ref p) {
   return p;
 }
 /* give up one reference: frees the object (and what only it holds) when it was the last */
-static inline void fic_drop(fic_ref p) {
+static inline FIC_ALWAYS_INLINE void fic_drop(fic_ref p) {
   FIC_STAT(fic_n_drop++);
   if (--p->rc == 0) fic_free_slow(p);
 }
 /* a shared object (count above 1) loses one count: it cannot die (drop specialization, S4) */
-static inline void fic_drop_shared(fic_ref p) { FIC_STAT(fic_n_drop++); p->rc--; }
+static inline FIC_ALWAYS_INLINE void fic_drop_shared(fic_ref p) { FIC_STAT(fic_n_drop++); p->rc--; }
 #else
 #include "fic_mt_count.h"
 #endif
@@ -458,7 +487,7 @@ static inline int fic_is_unique(fic_ref p) { return p->rc == 1; }
 static inline int fic_is_unique(fic_ref p) { return FIC_RC_READ(p) == 1; }
 #endif
 /* free the memory of an object whose fields were moved out (nothing below it is released) */
-static inline void fic_free_shell(fic_ref p) { fic_free_obj(p); }
+static inline FIC_ALWAYS_INLINE void fic_free_shell(fic_ref p) { fic_free_obj(p); }
 
 /* Kernel macros (STAGE4-PLAN section 8). FIC_DUP and FIC_DROP count; FIC_MOVE documents that ownership of x passes on
    (no code); FIC_CHECK_UNIQUE(x) is x, and under FIC_CHECK aborts when x is shared. */

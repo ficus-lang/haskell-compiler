@@ -235,7 +235,7 @@ clone c11   def: author/project:NumLet.plain   key: ()   kind: function   params
                 Local r :: struct(i64,ref)
               Lit 1 :: i64
             Local n :: i64
-clone c26   def: author/project:NumLet.lambda@125:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,f64,f64)   lifted-from: c12
+clone c26   def: author/project:NumLet.lambda@126:6   key: ()   kind: function   params: _a0:unit   result: struct(i64,f64,f64)   lifted-from: c12
   Tuple :: struct(i64,f64,f64)
     Call :: i64
       Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
@@ -245,13 +245,13 @@ clone c26   def: author/project:NumLet.lambda@125:6   key: ()   kind: function  
     Local v :: f64
 clone c12   def: author/project:NumLet.eraseDefault   key: ()   kind: function   params: n:i64   result: struct(i64,f64,f64)
   Case :: struct(i64,f64,f64)
-    Record k w :: struct(i64,i64)
+    Record k w :: struct(i64,f64)
       Lit 7 :: i64
-      Call :: i64
-        Kernel elm/core:Basics.pow (v0=type elm/core:Basics.Int) :: ref
-        Lit 2 :: i64
-        Lit 70 :: i64
-    branch {k#0:i64,w#1:i64} :: struct(i64,i64)
+      Call :: f64
+        Kernel elm/core:Basics.pow (v0=type elm/core:Basics.Float) :: ref
+        Lit 2.0 :: f64
+        Lit 70.0 :: f64
+    branch {k#0:i64,w#1:f64} :: struct(i64,f64)
       Case :: struct(i64,f64,f64)
         Local w :: f64
         branch v :: f64
