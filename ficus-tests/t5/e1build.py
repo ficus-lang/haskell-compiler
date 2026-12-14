@@ -5,7 +5,7 @@ T5-E1: the whole compiler, translated, as a native executable (make and init: te
 Steps (--from skips the earlier ones; their files must be in WORK):
   translate  t5 translate --subset all, with lib/ and kernel/ (as pilots.ficus)
   c          FICUS make src/Terminal/SelfMain.fic --output=ficus-e1.c (FICUS_SELFHOST=1, an ELM_HOME with elm/bytes)
-  gcc        gcc LEVEL -ffp-contract=off ficus-e1.c kernel/*.c -lm -lpthread -lz -> WORK/project/ficus-e1
+  gcc        gcc LEVEL -ffp-contract=off ficus-e1.c kernel/*.c -lm -lpthread -lz -lcurl -> WORK/project/ficus-e1
 Every step runs under systemd-run (MemoryMax=10G, no swap) and /usr/bin/time: CPU, peak memory and elapsed time are printed
 and written to WORK/e1build.json."""
 import argparse, glob, json, os, shutil, subprocess, sys, time
@@ -89,7 +89,7 @@ def main():
         print("C: %d bytes, %d lines" % (size, lines))
     if "gcc" in run:
         cmd = (["gcc", a.level, "-w", "-ffp-contract=off"] + a.cc_extra.split() + ["ficus-e1.c"] + kernels.sources()
-               + ["-I" + os.path.join(ROOT, "runtime"), "-o", "ficus-e1", "-lm", "-lpthread", "-lz"])
+               + ["-I" + os.path.join(ROOT, "runtime"), "-o", "ficus-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
         step("gcc", cmd, d, env, 7200)
         print("executable: %s (%d bytes)" % (os.path.join(d, "ficus-e1"), os.path.getsize(os.path.join(d, "ficus-e1"))))
 

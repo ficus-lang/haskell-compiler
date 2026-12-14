@@ -72,10 +72,13 @@ syncCaps defs ix old
     ix' = List.foldl' setRefs ix newRefs
     setRefs i (c, rs) =
       let oldRs = Map.findWithDefault [] c (ciRefs i)
-          dropped = List.foldl' (\u r -> Map.update (dropUser c) r u) (ciUsers i) oldRs
+          dropped = List.foldl' (dropUser c) (ciUsers i) oldRs
           added = List.foldl' (\u r -> Map.insertWith Set.union r (Set.singleton c) u) dropped rs
       in i { ciRefs = if Map.member c defs then Map.insert c rs (ciRefs i) else Map.delete c (ciRefs i), ciUsers = added }
-    dropUser c s = let s' = Set.delete c s in if Set.null s' then Nothing else Just s'
+    dropUser c u r =
+      case Map.lookup r u of
+        Nothing -> u
+        Just s -> let s' = Set.delete c s in if Set.null s' then Map.delete r u else Map.insert r s' u
     users = ciUsers ix'
     refs = ciRefs ix'
     -- 2. the region: the changed clones and everything that refers to them

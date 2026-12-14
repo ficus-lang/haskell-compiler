@@ -18,15 +18,21 @@ module Builder.Http exposing
     , writePackage
     )
 
--- builder/src/Http.hs (kernel, by hand; T5-E1). This build has no HTTP: every request ends at once with the error that the
--- callers already report (BadHttp with an OtherException). `make` with its packages in the cache never asks for one.
--- `toUrl` is Network.HTTP's urlEncodeVars, so the URLs in the reports are the same.
+-- builder/src/Http.hs (kernel, by hand; T5-E1, T5-E3). T5-E3: the requests are real: t5_http.c (the system's libcurl and zlib,
+-- see its head) does the transport and reads the zip archives of packages; this module makes its answers the values of Http.hs
+-- (Error, the Sha of an archive, the files `writePackage` writes). `publish` (upload) is not part of this build and still ends
+-- at once with a BadHttp error. `toUrl` is Network.HTTP's urlEncodeVars, so the URLs in the reports are the same.
 
 import Bitwise
+import Bytes exposing (Bytes)
+import Compiler.Elm.Version
 import Compiler.Json.Encode
 import Kernel.ByteString exposing (ByteString, Digest, SHA1State)
-import Kernel.Http exposing (HttpExceptionContent(..), Manager)
+import Kernel.Http exposing (HttpExceptionContent(..), Manager, Response(..), Status(..))
 import T5.IO exposing (IO)
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
 
 
 type alias Header =
@@ -37,10 +43,10 @@ type alias Sha =
     Digest SHA1State
 
 
-{-| Codec.Archive.Zip.Archive: never made here.
+{-| Codec.Archive.Zip.Archive: the bytes of the zip file (t5_http.c reads them again to write the package).
 -}
 type Archive
-    = Archive
+    = Archive Bytes
 
 
 {-| Network.HTTP.Client.MultipartFormData.Part (`publish` only).
@@ -158,24 +164,119 @@ hex digit =
 -- FETCH
 
 
+extern task "t5_http_fetch" fetchRaw : String -> String -> String -> Task Never Bytes
+extern "t5_http_vec" toVector : Bytes -> Vector Word8
+extern "t5_http_bytes" fromVector : Vector Word8 -> Bytes
+extern "t5_http_sha1" sha1Raw : Bytes -> String
+extern "t5_http_zip_check" zipCheckRaw : Bytes -> Int
+extern task "t5_http_zip_extract" extractRaw : String -> Bytes -> Task String ()
+
+
 get : Manager -> String -> List Header -> (Error -> e) -> (ByteString -> IO (Result e a)) -> IO (Result e a)
-get _ url _ onError _ =
-    refuse url onError
+get =
+    fetch "GET"
 
 
 post : Manager -> String -> List Header -> (Error -> e) -> (ByteString -> IO (Result e a)) -> IO (Result e a)
-post _ url _ onError _ =
-    refuse url onError
+post =
+    fetch "POST"
+
+
+fetch : String -> Manager -> String -> List Header -> (Error -> e) -> (ByteString -> IO (Result e a)) -> IO (Result e a)
+fetch method _ url headers onError onSuccess =
+    T5.IO.chain (request method url headers)
+        (\result ->
+            case result of
+                Err err ->
+                    T5.IO.ok (Err (onError err))
+
+                Ok body ->
+                    onSuccess (Kernel.ByteString.fromVector (toVector body))
+        )
+
+
+{-| The body of the response as bytes, or the error: the answer of t5_http_fetch starts with 0 (the body follows) or 1 (a text).
+-}
+request : String -> String -> List Header -> IO (Result Error Bytes)
+request method url headers =
+    T5.IO.map (answer url) (Task.mapError never (fetchRaw method url (headerLines headers)))
+
+
+headerLines : List Header -> String
+headerLines headers =
+    String.join "\n"
+        (( "User-Agent: elm/" ++ Compiler.Elm.Version.toChars Compiler.Elm.Version.compiler )
+            :: List.map (\( name, value ) -> Kernel.ByteString.toString name ++ ": " ++ Kernel.ByteString.toString value) headers
+        )
+
+
+answer : String -> Bytes -> Result Error Bytes
+answer url bytes =
+    let
+        all =
+            Kernel.ByteString.fromVector (toVector bytes)
+    in
+    if Kernel.ByteString.length all == 0 then
+        Err (BadHttp url (OtherException "empty answer"))
+
+    else if Word8.toInt (Kernel.ByteString.index all 0) == 0 then
+        Ok (fromVector (Kernel.ByteString.toVector (Kernel.ByteString.drop 1 all)))
+
+    else
+        Err (failure url (String.split "\u{0000}" (Kernel.ByteString.toString (Kernel.ByteString.drop 1 all))))
+
+
+failure : String -> List String -> Error
+failure url fields =
+    case fields of
+        "S" :: code :: reason :: location :: body ->
+            BadHttp url
+                (StatusCodeException
+                    (Response (Status (Maybe.withDefault 0 (String.toInt code)) (Kernel.ByteString.fromString reason))
+                        (locationHeader location)
+                        ()
+                    )
+                    (Kernel.ByteString.fromString (String.join "\u{0000}" body))
+                )
+
+        "R" :: _ :: rest ->
+            BadHttp url (TooManyRedirects (redirects rest))
+
+        "U" :: reason ->
+            BadUrl url (String.join "\u{0000}" reason)
+
+        "O" :: text ->
+            BadHttp url (OtherException (String.join "\u{0000}" text))
+
+        _ ->
+            BadHttp url (OtherException (String.join "\u{0000}" fields))
+
+
+redirects : List String -> List (Response ByteString)
+redirects fields =
+    case fields of
+        code :: reason :: location :: rest ->
+            Response (Status (Maybe.withDefault 0 (String.toInt code)) (Kernel.ByteString.fromString reason))
+                (locationHeader location)
+                Kernel.ByteString.empty
+                :: redirects rest
+
+        _ ->
+            []
+
+
+locationHeader : String -> List ( String, ByteString )
+locationHeader location =
+    if location == "" then
+        []
+
+    else
+        [ ( Kernel.Http.hLocation, Kernel.ByteString.fromString location ) ]
 
 
 accept : ByteString -> Header
 accept mime =
     ( Kernel.ByteString.fromString "Accept", mime )
-
-
-refuse : String -> (Error -> e) -> IO (Result e a)
-refuse url onError =
-    T5.IO.ok (Err (onError (BadHttp url (OtherException "This build of the compiler has no HTTP: the packages must be in the cache already."))))
 
 
 
@@ -188,13 +289,26 @@ shaToChars =
 
 
 getArchive : Manager -> String -> (Error -> e) -> e -> (( Sha, Archive ) -> IO (Result e a)) -> IO (Result e a)
-getArchive _ url onError _ _ =
-    refuse url onError
+getArchive _ url onError err onSuccess =
+    T5.IO.chain (request "GET" url [])
+        (\result ->
+            case result of
+                Err httpError ->
+                    T5.IO.ok (Err (onError httpError))
+
+                Ok bytes ->
+                    if zipCheckRaw bytes < 0 then
+                        T5.IO.ok (Err err)
+
+                    else
+                        onSuccess ( Kernel.ByteString.digestOf (sha1Raw bytes), Archive bytes )
+        )
 
 
 writePackage : String -> Archive -> IO ()
-writePackage _ _ =
-    T5.IO.fail "writePackage: this build of the compiler has no HTTP"
+writePackage destination (Archive bytes) =
+    Task.mapError (\text -> T5.IO.Failed { kind = T5.IO.OtherError, location = "writePackage", description = text, path = Nothing })
+        (extractRaw destination bytes)
 
 
 
@@ -204,6 +318,11 @@ writePackage _ _ =
 upload : Manager -> String -> List Part -> IO (Result Error ())
 upload _ url _ =
     refuse url identity
+
+
+refuse : String -> (Error -> e) -> IO (Result e a)
+refuse url onError =
+    T5.IO.ok (Err (onError (BadHttp url (OtherException "This build of the compiler cannot publish packages."))))
 
 
 filePart : String -> String -> Part

@@ -1,4 +1,4 @@
-module Kernel.Http exposing (HttpExceptionContent(..), Manager, Response, Status(..), hLocation, manager, responseHeaders, responseStatus, showException, statusCode)
+module Kernel.Http exposing (HttpExceptionContent(..), Manager, Response(..), Status(..), hLocation, manager, responseHeaders, responseStatus, showException, statusCode)
 
 -- The types of http-client that modules other than Http use (kernel, by hand), so that those modules are complete. There are no
 -- requests yet: the kernel of the module Http (kernel/Builder/Http.fic) refuses them; `make` needs one only when a package is not

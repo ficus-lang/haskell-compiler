@@ -2,6 +2,8 @@
 """e1corpus.py --new EXE --ref EXE [--work DIR] [--jobs 2] [--limit N] [--timeout 300] [PATH ...]
 T5-E2: the translated compiler (NEW, e1build.py) against the Haskell one (REF) on projects: `corpus/pkgs-sample`, `corpus/apps`,
 ElmFiccusSamples and the like (find_projects of typed_check.py: a project itself or a directory of them, one or two levels down).
+  Order: worker w runs jobs w, w + JOBS, ... in that order, each with its own home per compiler, so the state of a home when a project
+  runs does not depend on timing (T5-E3).
   application   `make ENTRY --output=x.c`, one run for each entry file with a `main` (src/*.elm, src/*.fic), C text compared
   package       `make EXPOSED... --output=x.js`: every exposed module is compiled, the JavaScript compared
 and `init` once. Compared: the exit code, the text (colours, progress lines and timing removed), the output file byte for byte.
@@ -125,12 +127,21 @@ def main():
             jobs += [(proj, l, ar, o) for l, ar, o in es]
     if a.limit: jobs = jobs[:a.limit]
     print("%d runs over %d projects" % (len(jobs), len({j[0] for j in jobs})), flush=True)
-    rows = []
+    # T5-E3: the shared package home of a worker (a copy per compiler) changes with every project that downloads a package, so the
+    # order of the projects in a home is fixed: worker w runs jobs w, w + JOBS, ... one after the other. Before, the next free worker
+    # took the next job and a progress line ("● author/package 1.2.3", printed for the project that downloads it) moved with the timing.
+    rows = [None] * len(jobs); done = [0]
+
+    def worker(w):
+        for i in range(w, len(jobs), a.jobs):
+            r = one(jobs[i]); rows[i] = r
+            with lock:
+                done[0] += 1
+                if r["verdict"] not in ("SAME", "BOTH_REJECT_SAME"): print("%-18s %s (%s)" % (r["verdict"], r["name"], r.get("kept", "")), flush=True)
+                elif done[0] % 25 == 0: print("%d/%d" % (done[0], len(jobs)), flush=True)
+
     with ThreadPoolExecutor(a.jobs) as ex:
-        for i, r in enumerate(ex.map(one, jobs)):
-            rows.append(r)
-            if r["verdict"] not in ("SAME", "BOTH_REJECT_SAME"): print("%-18s %s (%s)" % (r["verdict"], r["name"], r.get("kept", "")), flush=True)
-            elif (i + 1) % 25 == 0: print("%d/%d" % (i + 1, len(jobs)), flush=True)
+        for f in [ex.submit(worker, w) for w in range(a.jobs)]: f.result()
     tally = {}
     for r in rows: tally[r["verdict"]] = tally.get(r["verdict"], 0) + 1
     cn = sum(r["cpu_new"] for r in rows); cr = sum(r["cpu_ref"] for r in rows)
