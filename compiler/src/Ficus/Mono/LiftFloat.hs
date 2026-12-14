@@ -20,17 +20,15 @@ import qualified Data.Set as Set
 
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
+import Ficus.Mono.Reach (reachBack)
 
 
 -- | the clones whose result, parameters or body mention a Float, or that refer to such a clone (a fixpoint)
 floatClones :: [MDef] -> Set.Set CloneId
-floatClones defs = grow (Set.fromList [ mdClone d | d <- defs, direct d ])
+floatClones defs = reachBack refs (Set.fromList [ mdClone d | d <- defs, direct d ])
   where
     direct d = classHas (mdResult d) || any (classHas . snd) (mdParams d) || maybe False (hasFloat Set.empty) (mdBody d)
-    refs = Map.fromList [ (mdClone d, maybe [] globals (mdBody d)) | d <- defs ]
-    grow s =
-      let s' = Set.union s (Set.fromList [ c | (c, rs) <- Map.toList refs, any (`Set.member` s) rs ])
-      in if Set.size s' == Set.size s then s else grow s'
+    refs = Map.fromList [ (mdClone d, maybe [] exprRefs (mdBody d)) | d <- defs ]
 
 
 -- | the expression has a node of a class that holds a Float, or refers to a clone in `fs`
@@ -47,7 +45,3 @@ classHas c =
     CF64 -> True
     CStruct fs -> any classHas fs
     _ -> False
-
-
-globals :: MExpr -> [CloneId]
-globals e = (case mNode e of { MGlobal c -> [c]; _ -> [] }) ++ concatMap globals (children e)
