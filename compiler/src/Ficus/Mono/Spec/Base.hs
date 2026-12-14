@@ -23,7 +23,7 @@ module Ficus.Mono.Spec.Base
   , defArgs
   , defBody
   , Ref(..)
-  , unescape
+  
   )
   where
 
@@ -32,7 +32,6 @@ module Ficus.Mono.Spec.Base
 
 
 import Control.Monad.State.Strict (State, gets, modify')
-import Data.Char (ord)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -250,33 +249,3 @@ data Ref
   | RRec [String]                      -- the constructor function of a record alias: the field names in argument order
   | RLit MLit                          -- (A5c) a member that is a literal (`zero` of Int and Float)
   | RNone
-
-
--- Elm.String holds a string literal as JavaScript source text: `\u0022` for a quote, `\u005C` for a backslash,
--- `\u000A` for a newline, surrogate pairs for code points above 0xFFFF. This gives the characters themselves.
-unescape :: String -> String
-unescape str =
-  case str of
-    '\\' : 'u' : a : b : c : d : rest | all isHex [a, b, c, d] ->
-      let hi = hexValue [a, b, c, d]
-      in case rest of
-           -- Elm 0.19.3 writes the literal \u{FFFF} as the pair D7FF DFFF (its surrogate arithmetic is off by one at 0xFFFF):
-           -- that is the one code point U+FFFF (reported, the JS output of the lexer is not changed)
-           '\\' : 'u' : 'D' : 'F' : 'F' : 'F' : rest2 | hi == 0xD7FF -> '\xFFFF' : unescape rest2
-           '\\' : 'u' : e : f : g : h : rest2
-             | hi >= 0xD800 && hi < 0xDC00, all isHex [e, f, g, h], lo <- hexValue [e, f, g, h], lo >= 0xDC00 && lo < 0xE000 ->
-                 toEnum (0x10000 + (hi - 0xD800) * 0x400 + (lo - 0xDC00)) : unescape rest2
-           _ -> toEnum hi : unescape rest
-    '\\' : 'n' : rest -> '\n' : unescape rest
-    '\\' : 'r' : rest -> '\r' : unescape rest
-    '\\' : 't' : rest -> '\t' : unescape rest
-    '\\' : c : rest | c `elem` "\\\"'" -> c : unescape rest
-    c : rest -> c : unescape rest
-    [] -> []
-  where
-    isHex c = c `elem` "0123456789abcdefABCDEF"
-    hexValue = foldl (\acc c -> acc * 16 + digit c) 0
-    digit c
-      | c >= '0' && c <= '9' = ord c - 48
-      | c >= 'a' && c <= 'f' = ord c - 87
-      | otherwise = ord c - 55
