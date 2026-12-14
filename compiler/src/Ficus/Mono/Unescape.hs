@@ -1,3 +1,4 @@
+{-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.Unescape
   ( unescape
   )
