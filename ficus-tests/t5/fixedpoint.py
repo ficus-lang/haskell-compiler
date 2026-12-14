@@ -92,7 +92,7 @@ def main():
 
     if a.start <= 1:
         cmd = [sys.executable, os.path.join(HERE, "e1build.py"), "--compiler", a.compiler, "--hie", a.hie, "--work", s1,
-               "--level", a.level]
+               "--level=" + a.level]
         if a.t5: cmd += ["--t5", a.t5]
         if subprocess.run(cmd).returncode: return 1
         for name, r in json.load(open(os.path.join(s1, "e1build.json"))).items():
