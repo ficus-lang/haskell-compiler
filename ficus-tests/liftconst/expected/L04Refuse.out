@@ -1,0 +1,12 @@
+todo: (1,[1,2])
+logged: [1]
+constant: [1,2]
+logged: [2]
+constant: [1,2]
+log: ([1,1,2],[2,1,2])
+rec: (1,[4,3,2,1])
+work: (1,[2,4,6])
+mod: (1,[1])
+eq: (1,[True])
+kernel: (1,["42"])
+big: 11844

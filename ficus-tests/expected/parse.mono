@@ -34,31 +34,28 @@ clone c89   def: elm/parser:Parser.Advanced.bagToList   key: (v0=ref; v1=ref)   
           Global c89 :: ref
           Local bag2 :: ref
           Local list :: ref
-clone c51   def: elm/parser:Parser.Advanced.run   key: (v0=ref; v1=ref; v2=ref)   name: run__ref__ref__ref   kind: function   params: _p0:ref src:ref   result: ref
+clone c51   def: elm/parser:Parser.Advanced.run   key: (v0=ref; v1=ref; v2=ref)   name: run__ref__ref__ref   kind: function   params: parse:ref src:ref   result: ref
   Case :: ref
-    Local _p0 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Case :: ref
+    Call :: ref
+      Local parse :: ref
+      Record col row src indent offset context :: struct(i64,i64,ref,i64,i64,ref)
+        Lit 1 :: i64
+        Lit 1 :: i64
+        Local src :: ref
+        Lit 1 :: i64
+        Lit 0 :: i64
+        List :: ref
+    branch Good #0 _ :: enum value :: ref _ :: struct(i64,i64,ref,i64,i64,ref) :: ref
+      Call :: ref
+        Ctor Ok tag 0 (v0=ref) :: ref
+        Local value :: ref
+    branch Bad #1 _ :: enum bag :: ref :: ref
+      Call :: ref
+        Ctor Err tag 1 (v0=ref) :: ref
         Call :: ref
-          Local parse :: ref
-          Record col row src indent offset context :: struct(i64,i64,ref,i64,i64,ref)
-            Lit 1 :: i64
-            Lit 1 :: i64
-            Local src :: ref
-            Lit 1 :: i64
-            Lit 0 :: i64
-            List :: ref
-        branch Good #0 _ :: enum value :: ref _ :: struct(i64,i64,ref,i64,i64,ref) :: ref
-          Call :: ref
-            Ctor Ok tag 0 (v0=ref) :: ref
-            Local value :: ref
-        branch Bad #1 _ :: enum bag :: ref :: ref
-          Call :: ref
-            Ctor Err tag 1 (v0=ref) :: ref
-            Call :: ref
-              Global c89 :: ref
-              Local bag :: ref
-              List :: ref
+          Global c89 :: ref
+          Local bag :: ref
+          List :: ref
 clone c122   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
@@ -238,16 +235,8 @@ clone c180   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c1
               Local a :: unit
               Local b :: ref
             Local s2 :: struct(i64,i64,ref,i64,i64,ref)
-clone c132   def: elm/parser:Parser.Advanced.map2   key: (v0=unit; v1=ref; v2=ref; v3=ref; v4=ref)   name: map2__unit__ref__ref__ref__ref   kind: function   params: func:ref _p1:ref _p2:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parseA :: ref :: ref
-      Case :: ref
-        Local _p2 :: ref
-        branch Parser #0 parseB :: ref :: ref
-          Call :: ref
-            Ctor Parser tag 0 (v0=ref) :: ref
-            Global c180 :: ref
+clone c132   def: elm/parser:Parser.Advanced.map2   key: (v0=unit; v1=ref; v2=ref; v3=ref; v4=ref)   name: map2__unit__ref__ref__ref__ref   kind: function   params: func:ref parseA:ref parseB:ref   result: ref
+  Global c180 :: ref
 clone c133   def: elm/parser:Parser.Advanced.revAlways   key: (v0=unit; v1=ref)   name: revAlways__unit__ref   kind: function   params: _a0:unit b:ref   result: ref
   Local b :: ref
 clone c90   def: elm/parser:Parser.Advanced.skip   key: (v0=ref; v1=ref; v2=unit; v3=ref)   name: skip__ref__ref__unit__ref   kind: function   params: iParser:ref kParser:ref   result: ref
@@ -325,9 +314,7 @@ clone c91   def: elm/parser:Parser.Advanced.token   key: (v0=ref; v1=ref)   name
           Call :: enum
             Global c107 :: ref
             Local str :: ref
-        Call :: ref
-          Ctor Parser tag 0 (v0=ref) :: ref
-          Global c134 :: ref
+        Global c134 :: ref
 clone c182   def: elm/parser:Parser.Advanced.oneOfHelp   key: (v0=ref; v1=ref; v2=ref)   name: oneOfHelp__ref__ref__ref   kind: function   params: s0:struct(i64,i64,ref,i64,i64,ref) bag:ref parsers:ref   result: ref
   Case :: ref
     Local parsers :: ref
@@ -336,7 +323,7 @@ clone c182   def: elm/parser:Parser.Advanced.oneOfHelp   key: (v0=ref; v1=ref; v
         Ctor Bad tag 1 (v0=enum; v1=ref) :: ref
         Lit 0 :: enum
         Local bag :: ref
-    branch Parser #0 parse :: ref :: ref :: remainingParsers :: ref :: ref
+    branch parse :: ref :: remainingParsers :: ref :: ref
       Case :: ref
         Call :: ref
           Local parse :: ref
@@ -362,9 +349,7 @@ clone c181   def: elm/parser:Parser.Advanced.lambda@359:13   key: ()   outer: c1
     Ctor Empty tag 0 () :: ref
     Local parsers :: ref
 clone c135   def: elm/parser:Parser.Advanced.oneOf   key: (v0=ref; v1=ref; v2=ref)   name: oneOf__ref__ref__ref   kind: function   params: parsers:ref   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c181 :: ref
+  Global c181 :: ref
 clone c183   def: elm/parser:Parser.Advanced.lambda@317:13   key: ()   outer: c136 (v0=i64; v1=ref; v2=ref; v3=ref)   kind: function   params: s0:struct(i64,i64,ref,i64,i64,ref)   result: ref   lifted-from: c136
   Case :: ref
     Call :: ref
@@ -380,7 +365,7 @@ clone c183   def: elm/parser:Parser.Advanced.lambda@317:13   key: ()   outer: c1
         Call :: ref
           Local callback :: ref
           Local a :: i64
-        branch Parser #0 parseB :: ref :: ref
+        branch parseB :: ref
           Case :: ref
             Call :: ref
               Local parseB :: ref
@@ -402,19 +387,14 @@ clone c183   def: elm/parser:Parser.Advanced.lambda@317:13   key: ()   outer: c1
                   Local p2 :: enum
                 Local b :: ref
                 Local s2 :: struct(i64,i64,ref,i64,i64,ref)
-clone c136   def: elm/parser:Parser.Advanced.andThen   key: (v0=i64; v1=ref; v2=ref; v3=ref)   name: andThen__i64__ref__ref__ref   kind: function   params: callback:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parseA :: ref :: ref
-      Call :: ref
-        Ctor Parser tag 0 (v0=ref) :: ref
-        Global c183 :: ref
+clone c136   def: elm/parser:Parser.Advanced.andThen   key: (v0=i64; v1=ref; v2=ref; v3=ref)   name: andThen__i64__ref__ref__ref   kind: function   params: callback:ref parseA:ref   result: ref
+  Global c183 :: ref
 clone c221   def: elm/parser:Parser.Advanced.loopHelp   key: (v0=ref; v1=ref; v2=ref; v3=ref)   name: loopHelp__ref__ref__ref__ref   kind: function   params: p:enum state:ref callback:ref s0:struct(i64,i64,ref,i64,i64,ref)   result: ref
   Case :: ref
     Call :: ref
       Local callback :: ref
       Local state :: ref
-    branch Parser #0 parse :: ref :: ref
+    branch parse :: ref
       Case :: ref
         Call :: ref
           Local parse :: ref
@@ -457,9 +437,7 @@ clone c220   def: elm/parser:Parser.Advanced.lambda@395:13   key: ()   outer: c1
     Local callback :: ref
     Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c165   def: elm/parser:Parser.Advanced.loop   key: (v0=ref; v1=ref; v2=ref; v3=ref)   name: loop__ref__ref__ref__ref   kind: function   params: state:ref callback:ref   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c220 :: ref
+  Global c220 :: ref
 clone c240   def: elm/parser:Parser.Advanced.lambda@270:13   key: ()   outer: c223 (v0=i64; v1=ref; v2=ref; v3=ref)   kind: function   params: s0:struct(i64,i64,ref,i64,i64,ref)   result: ref   lifted-from: c223
   Case :: ref
     Call :: ref
@@ -478,13 +456,8 @@ clone c240   def: elm/parser:Parser.Advanced.lambda@270:13   key: ()   outer: c2
         Ctor Bad tag 1 (v0=enum; v1=ref) :: ref
         Local p :: enum
         Local x :: ref
-clone c223   def: elm/parser:Parser.Advanced.map   key: (v0=i64; v1=ref; v2=ref; v3=ref)   name: map__i64__ref__ref__ref   kind: function   params: func:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Call :: ref
-        Ctor Parser tag 0 (v0=ref) :: ref
-        Global c240 :: ref
+clone c223   def: elm/parser:Parser.Advanced.map   key: (v0=i64; v1=ref; v2=ref; v3=ref)   name: map__i64__ref__ref__ref   kind: function   params: func:ref parse:ref   result: ref
+  Global c240 :: ref
 clone c224   def: elm/parser:Parser.Advanced.lambda@1268:37   key: ()   outer: c184 (v0=ref; v1=ref; v2=i64)   kind: function   params: item:i64   result: ref   lifted-from: c184
   Call :: ref
     Ctor Loop tag 0 (v0=ref) :: ref
@@ -510,13 +483,8 @@ clone c190   def: elm/parser:Parser.Advanced.lambda@270:13   key: ()   outer: c1
         Ctor Bad tag 1 (v0=enum; v1=ref) :: ref
         Local p :: enum
         Local x :: ref
-clone c138   def: elm/parser:Parser.Advanced.map   key: (v0=unit; v1=ref; v2=ref; v3=ref)   name: map__unit__ref__ref__ref   kind: function   params: func:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Call :: ref
-        Ctor Parser tag 0 (v0=ref) :: ref
-        Global c190 :: ref
+clone c138   def: elm/parser:Parser.Advanced.map   key: (v0=unit; v1=ref; v2=ref; v3=ref)   name: map__unit__ref__ref__ref   kind: function   params: func:ref parse:ref   result: ref
+  Global c190 :: ref
 clone c241   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
@@ -663,16 +631,8 @@ clone c144   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c9
               Local a :: ref
               Local b :: unit
             Local s2 :: struct(i64,i64,ref,i64,i64,ref)
-clone c98   def: elm/parser:Parser.Advanced.map2   key: (v0=ref; v1=unit; v2=ref; v3=ref; v4=ref)   name: map2__ref__unit__ref__ref__ref   kind: function   params: func:ref _p1:ref _p2:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parseA :: ref :: ref
-      Case :: ref
-        Local _p2 :: ref
-        branch Parser #0 parseB :: ref :: ref
-          Call :: ref
-            Ctor Parser tag 0 (v0=ref) :: ref
-            Global c144 :: ref
+clone c98   def: elm/parser:Parser.Advanced.map2   key: (v0=ref; v1=unit; v2=ref; v3=ref; v4=ref)   name: map2__ref__unit__ref__ref__ref   kind: function   params: func:ref parseA:ref parseB:ref   result: ref
+  Global c144 :: ref
 clone c99   def: elm/core:Basics.always   key: (v0=ref; v1=unit)   name: always__ref__unit   kind: function   params: a:ref _a1:unit   result: ref
   Local a :: ref
 clone c59   def: elm/parser:Parser.Advanced.ignorer   key: (v0=ref; v1=ref; v2=ref; v3=unit)   name: ignorer__ref__ref__ref__unit   kind: function   params: keepParser:ref ignoreParser:ref   result: ref
@@ -723,16 +683,8 @@ clone c254   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c2
               Local a :: i64
               Local b :: unit
             Local s2 :: struct(i64,i64,ref,i64,i64,ref)
-clone c244   def: elm/parser:Parser.Advanced.map2   key: (v0=i64; v1=unit; v2=i64; v3=ref; v4=ref)   name: map2__i64__unit__i64__ref__ref   kind: function   params: func:ref _p1:ref _p2:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parseA :: ref :: ref
-      Case :: ref
-        Local _p2 :: ref
-        branch Parser #0 parseB :: ref :: ref
-          Call :: ref
-            Ctor Parser tag 0 (v0=ref) :: ref
-            Global c254 :: ref
+clone c244   def: elm/parser:Parser.Advanced.map2   key: (v0=i64; v1=unit; v2=i64; v3=ref; v4=ref)   name: map2__i64__unit__i64__ref__ref   kind: function   params: func:ref parseA:ref parseB:ref   result: ref
+  Global c254 :: ref
 clone c245   def: elm/core:Basics.always   key: (v0=i64; v1=unit)   name: always__i64__unit   kind: function   params: a:i64 _a1:unit   result: i64
   Local a :: i64
 clone c230   def: elm/parser:Parser.Advanced.ignorer   key: (v0=ref; v1=ref; v2=i64; v3=unit)   name: ignorer__ref__ref__i64__unit   kind: function   params: keepParser:ref ignoreParser:ref   result: ref
@@ -776,16 +728,8 @@ clone c194   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c1
               Local a :: unit
               Local b :: unit
             Local s2 :: struct(i64,i64,ref,i64,i64,ref)
-clone c145   def: elm/parser:Parser.Advanced.map2   key: (v0=unit; v1=unit; v2=unit; v3=ref; v4=ref)   name: map2__unit__unit__unit__ref__ref   kind: function   params: func:ref _p1:ref _p2:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parseA :: ref :: ref
-      Case :: ref
-        Local _p2 :: ref
-        branch Parser #0 parseB :: ref :: ref
-          Call :: ref
-            Ctor Parser tag 0 (v0=ref) :: ref
-            Global c194 :: ref
+clone c145   def: elm/parser:Parser.Advanced.map2   key: (v0=unit; v1=unit; v2=unit; v3=ref; v4=ref)   name: map2__unit__unit__unit__ref__ref   kind: function   params: func:ref parseA:ref parseB:ref   result: ref
+  Global c194 :: ref
 clone c146   def: elm/core:Basics.always   key: (v0=unit; v1=unit)   name: always__unit__unit   kind: function   params: a:unit _a1:unit   result: unit
   Local a :: unit
 clone c101   def: elm/parser:Parser.Advanced.ignorer   key: (v0=ref; v1=ref; v2=unit; v3=unit)   name: ignorer__ref__ref__unit__unit   kind: function   params: keepParser:ref ignoreParser:ref   result: ref
@@ -807,9 +751,7 @@ clone c246   def: elm/parser:Parser.Advanced.lambda@249:13   key: ()   outer: c2
     Local a :: unit
     Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c232   def: elm/parser:Parser.Advanced.succeed   key: (v0=unit; v1=ref; v2=ref)   name: succeed__unit__ref__ref   kind: function   params: a:unit   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c246 :: ref
+  Global c246 :: ref
 clone c188   def: elm/parser:Parser.Advanced.sequenceEndMandatory   key: (v0=ref; v1=ref; v2=i64)   name: sequenceEndMandatory__ref__ref__i64   kind: function   params: ws:ref parseItem:ref sep:ref revItems:ref   result: ref
   Call :: ref
     Global c135 :: ref
@@ -1337,9 +1279,7 @@ clone c140   def: elm/parser:Parser.Advanced.lambda@640:13   key: ()   outer: c9
           Local s :: struct(i64,i64,ref,i64,i64,ref)
       Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c93   def: elm/parser:Parser.Advanced.number   key: (v0=ref; v1=i64; v2=ref)   name: number__ref__i64__ref   kind: function   params: c:struct(ref,ref,ref,ref,ref,ref,ref)   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c140 :: ref
+  Global c140 :: ref
 clone c94   def: elm/core:Basics.identity   key: (v0=i64)   name: identity__i64   kind: function   params: x:i64   result: i64
   Local x :: i64
 clone c56   def: elm/parser:Parser.Advanced.int   key: (v0=ref; v1=ref)   name: int__ref__ref   kind: function   params: expecting:ref invalid:ref   result: ref
@@ -1442,9 +1382,7 @@ clone c113   def: elm/parser:Parser.Advanced.lambda@848:13   key: ()   outer: c7
       Local s :: struct(i64,i64,ref,i64,i64,ref)
     Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c71   def: elm/parser:Parser.Advanced.chompWhile   key: (v0=ref; v1=ref)   name: chompWhile__ref__ref   kind: function   params: isGood:ref   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c113 :: ref
+  Global c113 :: ref
 clone c95   def: elm/parser:Parser.Advanced.lambda@1307:15   key: ()   outer: c57 (v0=ref; v1=ref)   kind: function   params: c:u32   result: enum   lifted-from: c57
   Call :: enum
     Kernel elm/core:Basics.or () :: ref
@@ -1477,9 +1415,7 @@ clone c100   def: elm/parser:Parser.Advanced.lambda@249:13   key: ()   outer: c6
     Local a :: ref
     Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c60   def: elm/parser:Parser.Advanced.succeed   key: (v0=ref; v1=ref; v2=ref)   name: succeed__ref__ref__ref   kind: function   params: a:ref   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c100 :: ref
+  Global c100 :: ref
 clone c8   def: elm/parser:Parser.succeed   key: (v0=ref)   name: succeed__ref   kind: value   params:    result: ref
   Global c60 :: ref
 clone c147   def: elm/parser:Parser.Advanced.lambda@910:13   key: ()   outer: c102 (v0=ref; v1=ref)   kind: function   params: s:struct(i64,i64,ref,i64,i64,ref)   result: ref   lifted-from: c102
@@ -1526,9 +1462,7 @@ clone c147   def: elm/parser:Parser.Advanced.lambda@910:13   key: ()   outer: c1
             Access .context #5 :: ref
               Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c102   def: elm/parser:Parser.Advanced.chompUntilEndOr   key: (v0=ref; v1=ref)   name: chompUntilEndOr__ref__ref   kind: function   params: str:ref   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c147 :: ref
+  Global c147 :: ref
 clone c61   def: elm/parser:Parser.Advanced.lineComment   key: (v0=ref; v1=ref)   name: lineComment__ref__ref   kind: function   params: start:ref   result: ref
   Call :: ref
     Global c101 :: ref
@@ -1565,9 +1499,7 @@ clone c148   def: elm/parser:Parser.Advanced.lambda@1036:13   key: ()   outer: c
         Local s :: struct(i64,i64,ref,i64,i64,ref)
     Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c103   def: elm/parser:Parser.Advanced.getPosition   key: (v0=ref; v1=ref)   name: getPosition__ref__ref   kind: value   params:    result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c148 :: ref
+  Global c148 :: ref
 clone c64   def: elm/parser:Parser.getPosition   key: ()   kind: value   params:    result: ref
   Global c103 :: ref
 clone c143   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c96 (v0=ref; v1=ref; v2=ref; v3=ref; v4=ref)   kind: function   params: s0:struct(i64,i64,ref,i64,i64,ref)   result: ref   lifted-from: c96
@@ -1605,16 +1537,8 @@ clone c143   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c9
               Local a :: ref
               Local b :: ref
             Local s2 :: struct(i64,i64,ref,i64,i64,ref)
-clone c96   def: elm/parser:Parser.Advanced.map2   key: (v0=ref; v1=ref; v2=ref; v3=ref; v4=ref)   name: map2__ref__ref__ref__ref__ref   kind: function   params: func:ref _p1:ref _p2:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parseA :: ref :: ref
-      Case :: ref
-        Local _p2 :: ref
-        branch Parser #0 parseB :: ref :: ref
-          Call :: ref
-            Ctor Parser tag 0 (v0=ref) :: ref
-            Global c143 :: ref
+clone c96   def: elm/parser:Parser.Advanced.map2   key: (v0=ref; v1=ref; v2=ref; v3=ref; v4=ref)   name: map2__ref__ref__ref__ref__ref   kind: function   params: func:ref parseA:ref parseB:ref   result: ref
+  Global c143 :: ref
 clone c97   def: elm/core:Basics.apL   key: (v0=ref; v1=ref)   name: apL__ref__ref   kind: function   params: f:ref x:ref   result: ref
   Call :: ref
     Local f :: ref
@@ -1635,9 +1559,7 @@ clone c149   def: elm/parser:Parser.Advanced.lambda@1057:13   key: ()   outer: c
       Local s :: struct(i64,i64,ref,i64,i64,ref)
     Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c104   def: elm/parser:Parser.Advanced.getOffset   key: (v0=ref; v1=ref)   name: getOffset__ref__ref   kind: value   params:    result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c149 :: ref
+  Global c149 :: ref
 clone c66   def: elm/parser:Parser.getOffset   key: ()   kind: value   params:    result: ref
   Global c104 :: ref
 clone c150   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c105 (v0=ref; v1=i64; v2=ref; v3=ref; v4=ref)   kind: function   params: s0:struct(i64,i64,ref,i64,i64,ref)   result: ref   lifted-from: c105
@@ -1675,16 +1597,8 @@ clone c150   def: elm/parser:Parser.Advanced.lambda@281:13   key: ()   outer: c1
               Local a :: ref
               Local b :: i64
             Local s2 :: struct(i64,i64,ref,i64,i64,ref)
-clone c105   def: elm/parser:Parser.Advanced.map2   key: (v0=ref; v1=i64; v2=ref; v3=ref; v4=ref)   name: map2__ref__i64__ref__ref__ref   kind: function   params: func:ref _p1:ref _p2:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parseA :: ref :: ref
-      Case :: ref
-        Local _p2 :: ref
-        branch Parser #0 parseB :: ref :: ref
-          Call :: ref
-            Ctor Parser tag 0 (v0=ref) :: ref
-            Global c150 :: ref
+clone c105   def: elm/parser:Parser.Advanced.map2   key: (v0=ref; v1=i64; v2=ref; v3=ref; v4=ref)   name: map2__ref__i64__ref__ref__ref   kind: function   params: func:ref parseA:ref parseB:ref   result: ref
+  Global c150 :: ref
 clone c106   def: elm/core:Basics.apL   key: (v0=i64; v1=ref)   name: apL__i64__ref   kind: function   params: f:ref x:i64   result: ref
   Call :: ref
     Local f :: ref
@@ -1853,9 +1767,7 @@ clone c69   def: elm/parser:Parser.Advanced.keyword   key: (v0=ref; v1=ref)   na
           Call :: enum
             Global c107 :: ref
             Local kwd :: ref
-        Call :: ref
-          Ctor Parser tag 0 (v0=ref) :: ref
-          Global c108 :: ref
+        Global c108 :: ref
 clone c19   def: elm/parser:Parser.keyword   key: ()   kind: function   params: kwd:ref   result: ref
   Call :: ref
     Global c69 :: ref
@@ -1902,13 +1814,8 @@ clone c152   def: elm/parser:Parser.Advanced.lambda@791:13   key: ()   outer: c1
               Local s0 :: struct(i64,i64,ref,i64,i64,ref)
           Local a :: unit
         Local s1 :: struct(i64,i64,ref,i64,i64,ref)
-clone c112   def: elm/parser:Parser.Advanced.mapChompedString   key: (v0=unit; v1=ref; v2=ref; v3=ref)   name: mapChompedString__unit__ref__ref__ref   kind: function   params: func:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Call :: ref
-        Ctor Parser tag 0 (v0=ref) :: ref
-        Global c152 :: ref
+clone c112   def: elm/parser:Parser.Advanced.mapChompedString   key: (v0=unit; v1=ref; v2=ref; v3=ref)   name: mapChompedString__unit__ref__ref__ref   kind: function   params: func:ref parse:ref   result: ref
+  Global c152 :: ref
 clone c70   def: elm/parser:Parser.Advanced.getChompedString   key: (v0=ref; v1=ref; v2=unit)   name: getChompedString__ref__ref__unit   kind: function   params: parser:ref   result: ref
   Call :: ref
     Global c112 :: ref
@@ -1986,9 +1893,7 @@ clone c76   def: elm/parser:Parser.Advanced.chompUntil   key: (v0=ref; v1=ref)  
   Case :: ref
     Local _p0 :: ref
     branch Token #0 str :: ref expecting :: ref :: ref
-      Call :: ref
-        Ctor Parser tag 0 (v0=ref) :: ref
-        Global c115 :: ref
+      Global c115 :: ref
 clone c35   def: elm/parser:Parser.chompUntil   key: ()   kind: function   params: str:ref   result: ref
   Call :: ref
     Global c76 :: ref
@@ -2006,31 +1911,28 @@ clone c37   def: author/project:Parse.lambda@140:167   key: ()   kind: function 
       Kernel elm/core:Basics.eq (v0=type elm/core:Char.Char) :: ref
       Local c :: u32
       Lit '120' :: u32
-clone c79   def: elm/parser:Parser.Advanced.run   key: (v0=ref; v1=ref; v2=f64)   name: run__ref__ref__f64   kind: function   params: _p0:ref src:ref   result: ref
+clone c79   def: elm/parser:Parser.Advanced.run   key: (v0=ref; v1=ref; v2=f64)   name: run__ref__ref__f64   kind: function   params: parse:ref src:ref   result: ref
   Case :: ref
-    Local _p0 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Case :: ref
+    Call :: ref
+      Local parse :: ref
+      Record col row src indent offset context :: struct(i64,i64,ref,i64,i64,ref)
+        Lit 1 :: i64
+        Lit 1 :: i64
+        Local src :: ref
+        Lit 1 :: i64
+        Lit 0 :: i64
+        List :: ref
+    branch Good #0 _ :: enum value :: f64 _ :: struct(i64,i64,ref,i64,i64,ref) :: ref
+      Call :: ref
+        Ctor Ok tag 0 (v0=f64) :: ref
+        Local value :: f64
+    branch Bad #1 _ :: enum bag :: ref :: ref
+      Call :: ref
+        Ctor Err tag 1 (v0=ref) :: ref
         Call :: ref
-          Local parse :: ref
-          Record col row src indent offset context :: struct(i64,i64,ref,i64,i64,ref)
-            Lit 1 :: i64
-            Lit 1 :: i64
-            Local src :: ref
-            Lit 1 :: i64
-            Lit 0 :: i64
-            List :: ref
-        branch Good #0 _ :: enum value :: f64 _ :: struct(i64,i64,ref,i64,i64,ref) :: ref
-          Call :: ref
-            Ctor Ok tag 0 (v0=f64) :: ref
-            Local value :: f64
-        branch Bad #1 _ :: enum bag :: ref :: ref
-          Call :: ref
-            Ctor Err tag 1 (v0=ref) :: ref
-            Call :: ref
-              Global c89 :: ref
-              Local bag :: ref
-              List :: ref
+          Global c89 :: ref
+          Local bag :: ref
+          List :: ref
 clone c44   def: elm/parser:Parser.run   key: (v0=f64)   name: run__f64   kind: function   params: parser:ref source:ref   result: ref
   Case :: ref
     Call :: ref
@@ -2301,9 +2203,7 @@ clone c154   def: elm/parser:Parser.Advanced.lambda@640:13   key: ()   outer: c1
           Local s :: struct(i64,i64,ref,i64,i64,ref)
       Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c118   def: elm/parser:Parser.Advanced.number   key: (v0=ref; v1=f64; v2=ref)   name: number__ref__f64__ref   kind: function   params: c:struct(ref,ref,ref,ref,ref,ref,ref)   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c154 :: ref
+  Global c154 :: ref
 clone c119   def: elm/core:Basics.toFloat@value   key: ()   kind: function   params: _kv119_0:i64   result: f64
   Call :: f64
     Kernel elm/core:Basics.toFloat () :: ref
@@ -2343,31 +2243,28 @@ clone c43   def: author/project:Parse.lambda@137:55   key: ()   kind: function  
       Global c44 :: ref
       Global c45 :: ref
       Local s :: ref
-clone c81   def: elm/parser:Parser.Advanced.run   key: (v0=ref; v1=ref; v2=i64)   name: run__ref__ref__i64   kind: function   params: _p0:ref src:ref   result: ref
+clone c81   def: elm/parser:Parser.Advanced.run   key: (v0=ref; v1=ref; v2=i64)   name: run__ref__ref__i64   kind: function   params: parse:ref src:ref   result: ref
   Case :: ref
-    Local _p0 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Case :: ref
+    Call :: ref
+      Local parse :: ref
+      Record col row src indent offset context :: struct(i64,i64,ref,i64,i64,ref)
+        Lit 1 :: i64
+        Lit 1 :: i64
+        Local src :: ref
+        Lit 1 :: i64
+        Lit 0 :: i64
+        List :: ref
+    branch Good #0 _ :: enum value :: i64 _ :: struct(i64,i64,ref,i64,i64,ref) :: ref
+      Call :: ref
+        Ctor Ok tag 0 (v0=i64) :: ref
+        Local value :: i64
+    branch Bad #1 _ :: enum bag :: ref :: ref
+      Call :: ref
+        Ctor Err tag 1 (v0=ref) :: ref
         Call :: ref
-          Local parse :: ref
-          Record col row src indent offset context :: struct(i64,i64,ref,i64,i64,ref)
-            Lit 1 :: i64
-            Lit 1 :: i64
-            Local src :: ref
-            Lit 1 :: i64
-            Lit 0 :: i64
-            List :: ref
-        branch Good #0 _ :: enum value :: i64 _ :: struct(i64,i64,ref,i64,i64,ref) :: ref
-          Call :: ref
-            Ctor Ok tag 0 (v0=i64) :: ref
-            Local value :: i64
-        branch Bad #1 _ :: enum bag :: ref :: ref
-          Call :: ref
-            Ctor Err tag 1 (v0=ref) :: ref
-            Call :: ref
-              Global c89 :: ref
-              Local bag :: ref
-              List :: ref
+          Global c89 :: ref
+          Local bag :: ref
+          List :: ref
 clone c47   def: elm/parser:Parser.run   key: (v0=i64)   name: run__i64   kind: function   params: parser:ref source:ref   result: ref
   Case :: ref
     Call :: ref
@@ -2432,13 +2329,8 @@ clone c239   def: elm/parser:Parser.Advanced.lambda@270:13   key: ()   outer: c2
         Ctor Bad tag 1 (v0=enum; v1=ref) :: ref
         Local p :: enum
         Local x :: ref
-clone c222   def: elm/parser:Parser.Advanced.map   key: (v0=ref; v1=ref; v2=ref; v3=ref)   name: map__ref__ref__ref__ref   kind: function   params: func:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Call :: ref
-        Ctor Parser tag 0 (v0=ref) :: ref
-        Global c239 :: ref
+clone c222   def: elm/parser:Parser.Advanced.map   key: (v0=ref; v1=ref; v2=ref; v3=ref)   name: map__ref__ref__ref__ref   kind: function   params: func:ref parse:ref   result: ref
+  Global c239 :: ref
 clone c167   def: elm/parser:Parser.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: value   params:    result: ref
   Global c222 :: ref
 clone c166   def: elm/parser:Parser.lambda@508:17   key: ()   outer: c128 (v0=ref; v1=ref)   kind: function   params: s:ref   result: ref   lifted-from: c128
@@ -2488,13 +2380,8 @@ clone c247   def: elm/parser:Parser.Advanced.lambda@270:13   key: ()   outer: c2
         Ctor Bad tag 1 (v0=enum; v1=ref) :: ref
         Local p :: enum
         Local x :: ref
-clone c234   def: elm/parser:Parser.Advanced.map   key: (v0=f64; v1=ref; v2=ref; v3=ref)   name: map__f64__ref__ref__ref   kind: function   params: func:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Parser #0 parse :: ref :: ref
-      Call :: ref
-        Ctor Parser tag 0 (v0=ref) :: ref
-        Global c247 :: ref
+clone c234   def: elm/parser:Parser.Advanced.map   key: (v0=f64; v1=ref; v2=ref; v3=ref)   name: map__f64__ref__ref__ref   kind: function   params: func:ref parse:ref   result: ref
+  Global c247 :: ref
 clone c196   def: elm/parser:Parser.map   key: (v0=f64; v1=ref)   name: map__f64__ref   kind: value   params:    result: ref
   Global c234 :: ref
 clone c199   def: author/project:Parse.lambda@62:22   key: ()   kind: function   params: _pb199_0:ref   result: ref   lifted-from: c160
@@ -2590,14 +2477,11 @@ clone c255   def: elm/core:Dict.member   key: (v0=type elm/core:String.String; v
       Lit 1 :: enum
     branch Nothing #1 :: ref
       Lit 0 :: enum
-clone c250   def: elm/core:Set.member   key: (v0=type elm/core:String.String)   name: member__t   kind: function   params: key:ref _p1:ref   result: enum
-  Case :: enum
-    Local _p1 :: ref
-    branch Set_elm_builtin #0 dict :: ref :: ref
-      Call :: enum
-        Global c255 :: ref
-        Local key :: ref
-        Local dict :: ref
+clone c250   def: elm/core:Set.member   key: (v0=type elm/core:String.String)   name: member__t   kind: function   params: key:ref dict:ref   result: enum
+  Call :: enum
+    Global c255 :: ref
+    Local key :: ref
+    Local dict :: ref
 clone c248   def: elm/parser:Parser.Advanced.lambda@1151:13   key: ()   outer: c235 (v0=ref; v1=ref)   kind: function   params: s:struct(i64,i64,ref,i64,i64,ref)   result: ref   lifted-from: c235
   Let firstOffset@1153:7 :: ref
     Call :: i64
@@ -2699,9 +2583,7 @@ clone c248   def: elm/parser:Parser.Advanced.lambda@1151:13   key: ()   outer: c
               Local name@1166:9 :: ref
               Local s1@1160:9 :: struct(i64,i64,ref,i64,i64,ref)
 clone c235   def: elm/parser:Parser.Advanced.variable   key: (v0=ref; v1=ref)   name: variable__ref__ref   kind: function   params: i:struct(ref,ref,ref,ref)   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c248 :: ref
+  Global c248 :: ref
 clone c200   def: elm/parser:Parser.variable   key: ()   kind: function   params: i:struct(ref,ref,ref)   result: ref
   Call :: ref
     Global c235 :: ref
@@ -2850,23 +2732,16 @@ clone c251   def: elm/core:Dict.insert   key: (v0=type elm/core:String.String; v
         Local r :: ref
     branch x :: ref
       Local x :: ref
-clone c236   def: elm/core:Set.insert   key: (v0=type elm/core:String.String)   name: insert__t   kind: function   params: key:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Set_elm_builtin #0 dict :: ref :: ref
-      Call :: ref
-        Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-        Call :: ref
-          Global c251 :: ref
-          Local key :: ref
-          Lit () :: unit
-          Local dict :: ref
+clone c236   def: elm/core:Set.insert   key: (v0=type elm/core:String.String)   name: insert__t   kind: function   params: key:ref dict:ref   result: ref
+  Call :: ref
+    Global c251 :: ref
+    Local key :: ref
+    Lit () :: unit
+    Local dict :: ref
 clone c252   def: elm/core:Dict.empty   key: (v0=ref; v1=unit)   name: empty__ref__unit   kind: value   params:    result: ref
   Ctor RBEmpty_elm_builtin tag 1 () :: ref
 clone c237   def: elm/core:Set.empty   key: (v0=ref)   name: empty__ref   kind: value   params:    result: ref
-  Call :: ref
-    Ctor Set_elm_builtin tag 0 (v0=ref) :: ref
-    Global c252 :: ref
+  Global c252 :: ref
 clone c201   def: elm/core:Set.fromList   key: (v0=type elm/core:String.String)   name: fromList__t   kind: function   params: list:ref   result: ref
   Call :: ref
     Global c122 :: ref
@@ -2878,14 +2753,12 @@ clone c253   def: elm/parser:Parser.Advanced.lambda@343:13   key: ()   outer: c2
     Call :: ref
       Local thunk :: ref
       Lit () :: unit
-    branch Parser #0 parse :: ref :: ref
+    branch parse :: ref
       Call :: ref
         Local parse :: ref
         Local s :: struct(i64,i64,ref,i64,i64,ref)
 clone c238   def: elm/parser:Parser.Advanced.lazy   key: (v0=ref; v1=ref; v2=ref)   name: lazy__ref__ref__ref   kind: function   params: thunk:ref   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c253 :: ref
+  Global c253 :: ref
 clone c206   def: elm/parser:Parser.lazy   key: (v0=ref)   name: lazy__ref   kind: value   params:    result: ref
   Global c238 :: ref
 clone c158   def: author/project:Parse.lambda@40:41   key: ()   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c157
@@ -3163,9 +3036,7 @@ clone c179   def: elm/parser:Parser.Advanced.lambda@769:13   key: ()   outer: c1
         Local s :: struct(i64,i64,ref,i64,i64,ref)
         Local x :: ref
 clone c131   def: elm/parser:Parser.Advanced.end   key: (v0=ref; v1=ref)   name: end__ref__ref   kind: function   params: x:ref   result: ref
-  Call :: ref
-    Ctor Parser tag 0 (v0=ref) :: ref
-    Global c179 :: ref
+  Global c179 :: ref
 clone c83   def: elm/parser:Parser.end   key: ()   kind: value   params:    result: ref
   Call :: ref
     Global c131 :: ref

@@ -139,6 +139,10 @@ ficus-tests/itere_identity.py : itereid
 ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/inlineq/** : inlineq     # INLINE-q
 ficus-tests/rangeguard/** : rangeguard jsfeat     # RANGE-3
+ficus-tests/erase1/** : erase1     # ERASE-1
+ficus-tests/erase1_identity.py : -     # ERASE-1: run by hand against the compiler before it
+ficus-tests/liftconst/** : liftconst     # LIFT-const
+ficus-tests/liftconst_identity.py : -     # LIFT-const: run by hand against the compiler before it
 ficus-tests/range3r/** : range3r     # the review of RANGE-3
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
@@ -185,7 +189,7 @@ ficus-tests/evo/** ficus-tests/fib/** ficus-tests/groups/** ficus-tests/grow1/**
 ficus-tests/indirectbytes/** ficus-tests/indirectjson/** ficus-tests/indirectregex/** ficus-tests/init/** ficus-tests/init2/** : @prog
 ficus-tests/initlazy/** ficus-tests/inl/** ficus-tests/jsondeep/** ficus-tests/jsondeep1m/** ficus-tests/known*/** : @prog
 ficus-tests/rcalias/** ficus-tests/rcroots/** : @prog
-ficus-tests/letnum/** ficus-tests/letop/** ficus-tests/letunused/** ficus-tests/lists/** ficus-tests/lit/** ficus-tests/log/** : @prog
+ficus-tests/letnum/** ficus-tests/numlet/** ficus-tests/letop/** ficus-tests/letunused/** ficus-tests/lists/** ficus-tests/lit/** ficus-tests/log/** : @prog
 ficus-tests/marks/** ficus-tests/nan/** ficus-tests/num/** ficus-tests/order/** ficus-tests/ovl/** ficus-tests/parse/** : @prog
 ficus-tests/poly/** ficus-tests/poly3a/** ficus-tests/rand/** ficus-tests/rec/** ficus-tests/recfn/** ficus-tests/regexex/** : @prog
 ficus-tests/reuse/** ficus-tests/rows/** ficus-tests/silly/** ficus-tests/str/** ficus-tests/str2/** ficus-tests/synt/** : @prog

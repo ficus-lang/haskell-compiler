@@ -85,6 +85,7 @@ shapeOf (Can.Union vars alts _ opts) =
   UnionShape
     { usEnum = case opts of { Can.Enum -> True; _ -> False }
     , usCtors = [ (N.toChars cname, Index.toMachine ix, map (canToM env) args) | Can.Ctor cname ix _ args <- alts ]
+    , usErased = Nothing               -- Ficus.Mono.Erase.markErased, with all the types of the program
     }
   where
     env = Map.fromList [ (TV.varToChars v, TyCon ("#" ++ show i) []) | (i, v) <- zip [0 :: Int ..] vars ]

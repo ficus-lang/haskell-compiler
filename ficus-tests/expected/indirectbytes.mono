@@ -132,9 +132,7 @@ clone c4   def: elm/core:Maybe.andThen   key: (v0=ref; v1=ref)   name: andThen__
       Ctor Nothing tag 1 () :: ref
 clone c13   def: author/project:FicOverlayBytes.decode   key: (v0=ref)   name: decode__ref   kind: function   params: decoder:ref bs:ref   result: ref
   Let run@113:9 :: ref
-    Call :: ref
-      Kernel author/project:FicOverlayBytes.unwrap (v0=ref) :: ref
-      Local decoder :: ref
+    Local decoder :: ref
     Case :: ref
       Call :: struct(i64,ref)
         Local run@113:9 :: ref
@@ -153,10 +151,8 @@ clone c13   def: author/project:FicOverlayBytes.decode   key: (v0=ref)   name: d
 clone c27   def: author/project:FicOverlayBytes.loopHelp   key: (v0=ref; v1=ref)   name: loopHelp__ref__ref   kind: function   params: state:ref callback:ref bites:ref offset:i64   result: struct(i64,ref)
   Let decoder@284:9 :: struct(i64,ref)
     Call :: ref
-      Kernel author/project:FicOverlayBytes.unwrap (v0=ref) :: ref
-      Call :: ref
-        Local callback :: ref
-        Local state :: ref
+      Local callback :: ref
+      Local state :: ref
     Case :: struct(i64,ref)
       Call :: struct(i64,ref)
         Local decoder@284:9 :: ref
@@ -192,13 +188,11 @@ clone c28   def: author/project:FicOverlayBytes.lambda@278:11   key: ()   outer:
     Local _pb28_0 :: ref
     Local _pb28_1 :: i64
 clone c20   def: author/project:FicOverlayBytes.loop   key: (v0=ref; v1=ref)   name: loop__ref__ref   kind: function   params: state:ref callback:ref   result: ref
-  Call :: ref
-    Kernel author/project:FicOverlayBytes.wrap (v0=ref) :: ref
-    Let _pa28_0 :: ref
-      Local state :: ref
-      Let _pa28_1 :: ref
-        Local callback :: ref
-        Global c28 :: ref
+  Let _pa28_0 :: ref
+    Local state :: ref
+    Let _pa28_1 :: ref
+      Local callback :: ref
+      Global c28 :: ref
 clone c46   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer: c29 (v0=ref; v1=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c29
   Case :: struct(i64,ref)
     Call :: struct(i64,ref)
@@ -221,12 +215,8 @@ clone c46   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer:
             Local a :: ref
 clone c29   def: author/project:FicOverlayBytes.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: func:ref decoderA:ref   result: ref
   Let decodeA@179:9 :: ref
-    Call :: ref
-      Kernel author/project:FicOverlayBytes.unwrap (v0=ref) :: ref
-      Local decoderA :: ref
-    Call :: ref
-      Kernel author/project:FicOverlayBytes.wrap (v0=ref) :: ref
-      Global c46 :: ref
+    Local decoderA :: ref
+    Global c46 :: ref
 clone c30   def: danfishgold/base64-bytes:Decode.lambda@43:18   key: ()   kind: function   params: result:ref   result: ref   lifted-from: c21
   Call :: ref
     Ctor Loop tag 0 (v0=ref) :: ref
@@ -276,16 +266,10 @@ clone c74   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer:
                   Local b :: i64
 clone c51   def: author/project:FicOverlayBytes.map2   key: (v0=ref; v1=i64; v2=ref)   name: map2__ref__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref   result: ref
   Let decodeB@202:9 :: ref
-    Call :: ref
-      Kernel author/project:FicOverlayBytes.unwrap (v0=i64) :: ref
-      Local decoderB :: ref
+    Local decoderB :: ref
     Let decodeA@199:9 :: ref
-      Call :: ref
-        Kernel author/project:FicOverlayBytes.unwrap (v0=ref) :: ref
-        Local decoderA :: ref
-      Call :: ref
-        Kernel author/project:FicOverlayBytes.wrap (v0=ref) :: ref
-        Global c74 :: ref
+      Local decoderA :: ref
+      Global c74 :: ref
 clone c52   def: elm/core:Basics.apL   key: (v0=i64; v1=ref)   name: apL__i64__ref   kind: function   params: f:ref x:i64   result: ref
   Call :: ref
     Local f :: ref
@@ -327,16 +311,10 @@ clone c55   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer:
                   Local b :: i64
 clone c36   def: author/project:FicOverlayBytes.map2   key: (v0=i64; v1=i64; v2=ref)   name: map2__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref   result: ref
   Let decodeB@202:9 :: ref
-    Call :: ref
-      Kernel author/project:FicOverlayBytes.unwrap (v0=i64) :: ref
-      Local decoderB :: ref
+    Local decoderB :: ref
     Let decodeA@199:9 :: ref
-      Call :: ref
-        Kernel author/project:FicOverlayBytes.unwrap (v0=i64) :: ref
-        Local decoderA :: ref
-      Call :: ref
-        Kernel author/project:FicOverlayBytes.wrap (v0=ref) :: ref
-        Global c55 :: ref
+      Local decoderA :: ref
+      Global c55 :: ref
 clone c32   def: author/project:FicOverlayBytes.map3   key: (v0=i64; v1=i64; v2=i64; v3=ref)   name: map3__i64__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref decoderC:ref   result: ref
   Call :: ref
     Global c51 :: ref
@@ -631,14 +609,12 @@ clone c78   def: author/project:FicOverlayBytes.lambda@153:11   key: ()   kind: 
     Local _pb78_0 :: ref
     Local _pb78_1 :: i64
 clone c72   def: author/project:FicOverlayBytes.unsignedInt32   key: ()   kind: function   params: endianness:enum   result: ref
-  Call :: ref
-    Kernel author/project:FicOverlayBytes.wrap (v0=i64) :: ref
-    Let _pa78_0 :: ref
-      Call :: enum
-        Kernel elm/core:Basics.eq (v0=type elm/bytes:Bytes.Endianness) :: ref
-        Local endianness :: enum
-        Ctor LE tag 0 () :: enum
-      Global c78 :: ref
+  Let _pa78_0 :: ref
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/bytes:Bytes.Endianness) :: ref
+      Local endianness :: enum
+      Ctor LE tag 0 () :: enum
+    Global c78 :: ref
 clone c49   def: danfishgold/base64-bytes:Decode.u32BE   key: ()   kind: value   params:    result: ref
   Call :: ref
     Global c72 :: ref
@@ -650,14 +626,12 @@ clone c79   def: author/project:FicOverlayBytes.lambda@148:11   key: ()   kind: 
     Local _pb79_0 :: ref
     Local _pb79_1 :: i64
 clone c73   def: author/project:FicOverlayBytes.unsignedInt16   key: ()   kind: function   params: endianness:enum   result: ref
-  Call :: ref
-    Kernel author/project:FicOverlayBytes.wrap (v0=i64) :: ref
-    Let _pa79_0 :: ref
-      Call :: enum
-        Kernel elm/core:Basics.eq (v0=type elm/bytes:Bytes.Endianness) :: ref
-        Local endianness :: enum
-        Ctor LE tag 0 () :: enum
-      Global c79 :: ref
+  Let _pa79_0 :: ref
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/bytes:Bytes.Endianness) :: ref
+      Local endianness :: enum
+      Ctor LE tag 0 () :: enum
+    Global c79 :: ref
 clone c50   def: danfishgold/base64-bytes:Decode.u16BE   key: ()   kind: value   params:    result: ref
   Call :: ref
     Global c73 :: ref
@@ -782,17 +756,13 @@ clone c53   def: author/project:FicOverlayBytes.readU8@value   key: ()   kind: f
     Local _kv53_0 :: ref
     Local _kv53_1 :: i64
 clone c34   def: author/project:FicOverlayBytes.unsignedInt8   key: ()   kind: value   params:    result: ref
-  Call :: ref
-    Kernel author/project:FicOverlayBytes.wrap (v0=i64) :: ref
-    Global c53 :: ref
+  Global c53 :: ref
 clone c54   def: author/project:FicOverlayBytes.lambda@268:11   key: ()   outer: c35 (v0=ref)   kind: function   params: _a0:ref offset:i64   result: struct(i64,ref)   lifted-from: c35
   Tuple :: struct(i64,ref)
     Local offset :: i64
     Local a :: ref
 clone c35   def: author/project:FicOverlayBytes.succeed   key: (v0=ref)   name: succeed__ref   kind: function   params: a:ref   result: ref
-  Call :: ref
-    Kernel author/project:FicOverlayBytes.wrap (v0=ref) :: ref
-    Global c54 :: ref
+  Global c54 :: ref
 clone c37   def: danfishgold/base64-bytes:Decode.helper@72:13   key: (v0=ref)   name: helper@72:13__ref   kind: function   params: a:i64 b:i64   result: ref   lifted-from: c21
   Let combined@74:21 :: ref
     Call :: i64
@@ -836,12 +806,8 @@ clone c56   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer:
             Local a :: i64
 clone c38   def: author/project:FicOverlayBytes.map   key: (v0=i64; v1=ref)   name: map__i64__ref   kind: function   params: func:ref decoderA:ref   result: ref
   Let decodeA@179:9 :: ref
-    Call :: ref
-      Kernel author/project:FicOverlayBytes.unwrap (v0=i64) :: ref
-      Local decoderA :: ref
-    Call :: ref
-      Kernel author/project:FicOverlayBytes.wrap (v0=ref) :: ref
-      Global c56 :: ref
+    Local decoderA :: ref
+    Global c56 :: ref
 clone c39   def: danfishgold/base64-bytes:Decode.lambda@85:21   key: ()   kind: function   params: a:i64   result: ref   lifted-from: c21
   Call :: ref
     Ctor Done tag 1 (v0=ref) :: ref

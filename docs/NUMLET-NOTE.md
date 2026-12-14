@@ -1,0 +1,47 @@
+# NUMLET: the `number` variables of a destructuring let
+
+Branch fix/numlet (from ficus 5cb1c753), binary bin/elmficNUMLET.
+
+## The bug
+
+```elm
+f : Int -> ( Int, { p : Float, q : String } )
+f n =
+    let
+        ( r, _ ) =
+            ( { p = 3, q = "x" }, n )
+    in
+    (\_ -> ( n, r )) ()
+```
+
+Elm generalizes the variables that a let pattern binds, like a definition: `r : { p : number, q : String }`, and each use of
+`r` is an instance (a Float here). The specializer binds the pattern once, in the clone it is in. The `number` variable is not a
+variable of the clone, so it counted as dead and was defaulted to Int: where `r` is bound it had the class of an Int record, at
+its use the class of a Float record. A lifted lambda took the Float record as its capture and was called with the Int record
+(gcc: "incompatible type for argument 2"). Without a lambda the C compiled, because C converts the integer to double, but the
+right hand side was still evaluated at Int: `{ p = 2 ^ 70 }` printed 0, Elm prints 1.1805916207174113e+21.
+
+## The change
+
+`Ficus.Mono.Spec.DestructNumber.destructNumbers` (called from `Can.LetDestruct` in `Spec/Expr.hs`): for every name the pattern
+binds (variable, `as`, constructor and tuple parts, record pattern fields) it matches the recorded type of the pattern node
+(the scheme) against the recorded type at each use of the name in the body (`matchT`, the instance), and collects the exact
+type of every dead `number` variable. A variable whose uses all have the same exact type other than Int is added to the
+environment of the pattern and of its right hand side, as a clone's key does; the body keeps the environment of the clone.
+Nothing else changes (the entries are only for variables that this clone does not name, and never Int).
+
+## Not covered (unchanged from before)
+
+* One `number` variable used at two different types (`( r, _ ) = ( ( 1, 2 ), n )`, then `r` at `( Float, Float )` in one place
+  and `( Int, Float )` in another): Elm accepts it, the C still has one binding; the variable stays at Int.
+* A use inside a polymorphic local function (the instance is a variable of that function, not an exact type here): same.
+* A use as the right hand side of another destructuring let (`{ w } = { w = Id (2 ^ 70) }` then `(Id v) = w`): that use is an instance with a
+  variable of the second pattern, not an exact type, so the number variable of `w` is unresolved and defaults to the 64-bit Int: the C prints
+  `Id 0` where Elm prints `Id 1.1805916207174113e+21`. Decision rev 775 (INTEG-12): expected, not a bug to fix now. `eraseDefault` in
+  `ficus-tests/numlet` holds it, with Ficus's output in `expected/numlet.out`. It is the same with and without ERASE-1 and with `elmficNUMLET`.
+* A variable that no use fixes (no use, or only dead uses) stays at Int.
+
+## Tests
+
+* `ficus-tests/numlet` (examples step): nine functions (and eraseDefault), Elm's output in `expected/numlet.out`, gcc and clang, `--no-rc` and with
+  FICTEST_RC=1 (`ex-rcsan`).

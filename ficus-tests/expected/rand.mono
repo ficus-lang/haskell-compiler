@@ -32,13 +32,10 @@ clone c3   def: elm/core:List.length   key: (v0=unit)   name: length__unit   kin
     Local xs :: ref
 clone c4   def: elm/core:Basics.always   key: (v0=unit; v1=ref)   name: always__unit__ref   kind: function   params: a:unit _a1:ref   result: unit
   Local a :: unit
-clone c19   def: elm/random:Random.step   key: (v0=i64)   name: step__i64   kind: function   params: _p0:ref seed:ref   result: struct(i64,ref)
-  Case :: struct(i64,ref)
-    Local _p0 :: ref
-    branch Generator #0 generator :: ref :: ref
-      Call :: struct(i64,ref)
-        Local generator :: ref
-        Local seed :: ref
+clone c19   def: elm/random:Random.step   key: (v0=i64)   name: step__i64   kind: function   params: generator:ref seed:ref   result: struct(i64,ref)
+  Call :: struct(i64,ref)
+    Local generator :: ref
+    Local seed :: ref
 clone c5   def: author/project:Rand.draws   key: (v0=i64)   name: draws__i64   kind: function   params: n:i64 gen:ref seed:ref   result: ref
   If :: ref
     Call :: enum
@@ -206,9 +203,7 @@ clone c20   def: elm/random:Random.lambda@79:10   key: ()   kind: function   par
               Global c23 :: ref
               Local seed0 :: ref
 clone c6   def: elm/random:Random.int   key: ()   kind: function   params: a:i64 b:i64   result: ref
-  Call :: ref
-    Ctor Generator tag 0 (v0=ref) :: ref
-    Global c20 :: ref
+  Global c20 :: ref
 clone c7   def: elm/random:Random.minInt   key: ()   kind: value   params:    result: i64
   Call :: i64
     Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
@@ -238,13 +233,10 @@ clone c9   def: elm/random:Random.initialSeed   key: ()   kind: function   param
             Ctor Seed tag 0 (v0=i64; v1=i64) :: ref
             Local state2@795:9 :: i64
             Local incr :: i64
-clone c24   def: elm/random:Random.step   key: (v0=f64)   name: step__f64   kind: function   params: _p0:ref seed:ref   result: struct(f64,ref)
-  Case :: struct(f64,ref)
-    Local _p0 :: ref
-    branch Generator #0 generator :: ref :: ref
-      Call :: struct(f64,ref)
-        Local generator :: ref
-        Local seed :: ref
+clone c24   def: elm/random:Random.step   key: (v0=f64)   name: step__f64   kind: function   params: generator:ref seed:ref   result: struct(f64,ref)
+  Call :: struct(f64,ref)
+    Local generator :: ref
+    Local seed :: ref
 clone c10   def: author/project:Rand.draws   key: (v0=f64)   name: draws__f64   kind: function   params: n:i64 gen:ref seed:ref   result: ref
   If :: ref
     Call :: enum
@@ -344,9 +336,7 @@ clone c34   def: elm/random:Random.lambda@157:16   key: ()   kind: function   pa
                       Global c22 :: ref
                       Local seed1@160:13 :: ref
 clone c25   def: elm/random:Random.float   key: ()   kind: function   params: a:f64 b:f64   result: ref
-  Call :: ref
-    Ctor Generator tag 0 (v0=ref) :: ref
-    Global c34 :: ref
+  Global c34 :: ref
 clone c11   def: author/project:FicOverlayRandom.float   key: ()   kind: function   params: a:f64 b:f64   result: ref
   If :: ref
     Call :: enum
@@ -418,13 +408,10 @@ clone c14   def: author/project:Rand.lambda@38:51   key: ()   kind: function   p
       Kernel elm/core:Basics.le (v0=type elm/core:Basics.Float) :: ref
       Local x :: f64
       Lit 100.0 :: f64
-clone c30   def: elm/random:Random.step   key: (v0=ref)   name: step__ref   kind: function   params: _p0:ref seed:ref   result: struct(ref,ref)
-  Case :: struct(ref,ref)
-    Local _p0 :: ref
-    branch Generator #0 generator :: ref :: ref
-      Call :: struct(ref,ref)
-        Local generator :: ref
-        Local seed :: ref
+clone c30   def: elm/random:Random.step   key: (v0=ref)   name: step__ref   kind: function   params: generator:ref seed:ref   result: struct(ref,ref)
+  Call :: struct(ref,ref)
+    Local generator :: ref
+    Local seed :: ref
 clone c15   def: author/project:Rand.draws   key: (v0=ref)   name: draws__ref   kind: function   params: n:i64 gen:ref seed:ref   result: ref
   If :: ref
     Call :: enum
@@ -611,13 +598,8 @@ clone c47   def: elm/random:Random.lambda@393:14   key: ()   outer: c39 (v0=f64;
           Local func :: ref
           Local a :: f64
         Local seed1 :: ref
-clone c39   def: elm/random:Random.map   key: (v0=f64; v1=ref)   name: map__f64__ref   kind: function   params: func:ref _p1:ref   result: ref
-  Case :: ref
-    Local _p1 :: ref
-    branch Generator #0 genA :: ref :: ref
-      Call :: ref
-        Ctor Generator tag 0 (v0=ref) :: ref
-        Global c47 :: ref
+clone c39   def: elm/random:Random.map   key: (v0=f64; v1=ref)   name: map__f64__ref   kind: function   params: func:ref genA:ref   result: ref
+  Global c47 :: ref
 clone c40   def: elm/random:Random.getByWeight   key: (v0=ref)   name: getByWeight__ref   kind: function   params: _p0:struct(f64,ref) others:ref countdown:f64   result: ref
   Case :: ref
     Local _p0 :: struct(f64,ref)

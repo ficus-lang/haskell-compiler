@@ -318,6 +318,7 @@ executable ficus
         Ficus.Mono.Fixed
         Ficus.Mono.Free
         Ficus.Mono.Hoist
+        Ficus.Mono.Erase
         Ficus.Mono.HoistCheck
         Ficus.Mono.Tail
         Ficus.Mono.RangeGuard
@@ -336,6 +337,9 @@ executable ficus
         Ficus.Mono.Quiet
         Ficus.Mono.ListFuse
         Ficus.Mono.Known
+        Ficus.Mono.LiftConst
+        Ficus.Mono.LiftFloat
+        Ficus.Mono.LiftObserve
         Ficus.Mono.KnownAlt
         Ficus.Mono.KnownIter
         Ficus.Mono.IterState
@@ -379,6 +383,7 @@ executable ficus
         Ficus.Mono.Spec.Externs
         Ficus.Mono.Spec.Members
         Ficus.Mono.Spec.Resolve
+        Ficus.Mono.Spec.DestructNumber
         Ficus.Mono.Spec.Expr
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.Main

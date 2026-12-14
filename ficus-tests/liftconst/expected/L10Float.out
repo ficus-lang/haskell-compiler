@@ -1,0 +1,5 @@
+out: "ints [True,True,True]"
+out: "eqDeep [False,False,False,False,True,True,False]"
+out: "eqSame True"
+out: "eqCalls False"
+out: "eqLists False"

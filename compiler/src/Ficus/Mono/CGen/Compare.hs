@@ -21,6 +21,7 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.Derived as Derived
+import qualified Ficus.Mono.Erase as Erase
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, failWith, fresh, isFunction, HKey(..), helper, clsOf, isStringT)
 import Ficus.Mono.CGen.CText (functionName)
@@ -33,6 +34,7 @@ eqExpr :: Info -> MType -> String -> String -> CG String
 eqExpr info t a b
   | Just c <- Map.lookup ("eq", t) (iMembers info) = memberCall info c t [a, b] CEnum
   | Just why <- missingMember info "eq" t = failWith why
+  | Just (_, f) <- Erase.erasedField (iUnions info) t = eqExpr info f a b          -- ERASE-1: the field is the value
   | isStringT t = return ("fic_str_eq(" ++ a ++ ", " ++ b ++ ")")
   | otherwise =
       case clsOf info t of
@@ -67,6 +69,8 @@ cmpExpr info t a b =
     -- (A4b) False < True; () has one value
     TyCon "elm/core:Basics.Bool" [] -> return ("fic_i_cmp((int64_t)(" ++ a ++ " != 0), (int64_t)(" ++ b ++ " != 0))")
     TyUnit -> return ("((void)" ++ a ++ ", (void)" ++ b ++ ", 0)")
+    -- ERASE-1: a derived `compare` (or a Set's) is that of the field; any other type has none (the helper says so)
+    TyCon n _ | Just (_, f) <- Erase.erasedField (iUnions info) t, Set.member ("compare", t) (iDerived info) || n == "elm/core:Set.Set" -> cmpExpr info f a b
     TyCon n [] | Just sz <- Sized.sizedEnabled (iUnions info) n -> return (Sized.cmpC sz a b)    -- the overlay only (E3c review M1)
     _ | isStringT t -> return ("fic_str_cmp(" ++ a ++ ", " ++ b ++ ")")
     _ -> do { h <- helper (HCmp t); return (h ++ "(" ++ a ++ ", " ++ b ++ ")") }
@@ -84,6 +88,10 @@ hashExpr info t a =
     TyCon "elm/core:Basics.Float" [] -> return ("fic_hash_f64(" ++ a ++ ")")
     TyCon "elm/core:Basics.Bool" [] -> return ("fic_hash_mix((uint64_t)(" ++ a ++ " != 0))")
     TyUnit -> return ("((void)" ++ a ++ ", fic_hash_mix(0u))")
+    -- ERASE-1: the hash of the constructor (number 0) and the field, the same number as when the type has an object
+    TyCon n _ | Just (_, f) <- Erase.erasedField (iUnions info) t, Set.member ("hash", t) (iDerived info) || n == "elm/core:Set.Set" ->
+      do  h <- hashExpr info f a
+          return ("fic_hash_combine(fic_hash_mix(0u), " ++ h ++ ")")
     TyCon n [] | Just sz <- Sized.sizedEnabled (iUnions info) n ->    -- the overlay only (E3c review M1)
       return (if Sized.isFloat sz then "fic_hash_f64((double)" ++ a ++ ")" else "fic_hash_mix((uint64_t)(int64_t)" ++ a ++ ")")
     _ | isStringT t -> return ("fic_hash_bytes((const uint8_t *)FIC_STR(" ++ a ++ ")->data, FIC_STR(" ++ a ++ ")->len)")

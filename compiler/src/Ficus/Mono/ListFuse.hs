@@ -38,6 +38,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
+import qualified Ficus.Mono.Erase as Erase
 import Ficus.Mono.Fixed (shrinkTo)
 import Ficus.Mono.Free (captures)
 import Ficus.Mono.Inline (quietClones)
@@ -94,7 +95,7 @@ mkEnv prog =
     clones = mpClones prog
     unions = mpUnions prog
     defs = Map.fromList [ (mdClone d, d) | d <- clones ]
-    enums = Map.fromList [ (n, usEnum u) | (n, u) <- Map.toList unions ]
+    enums = Erase.repsOf (Map.map usEnum unions) unions
     named n = [ d | d <- clones, mdName d == core n, mdKind d == Function ]
     keyClass p = case p of { ByClass c -> c; ByType t -> boxed (classOfM enums t); ByApp _ -> CRef; ByLayout _ -> CRef }
     boxed c = case c of { CStruct _ -> CRef; _ -> c }

@@ -1,0 +1,20 @@
+module Main exposing (main)
+
+-- An extern takes and gives scalars, strings and the types of the FFI's table: never a custom type, although an erased one is held as
+-- its field in C.
+
+
+type Meters
+    = Meters Float
+
+
+extern "fx_double" double : Meters -> Meters
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> let _ = Debug.log "x" (double (Meters 1)) in ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
