@@ -1188,7 +1188,52 @@ Time (CPU, median of 3; peak memory):
 The rest of test1's time is spread over the Mono passes (exprRefs, quietExpr, captures, Map lookups): no single hot spot in
 33 samples.
 
-## 5. Open for session 2
+## 5. T5-E2 (13 December 2026): memory, speed, corpora, EXPECT
 
-The corpus comparisons (elmdiff corpus, typed corpus, types matrix, error texts); the build stamp; the C step's memory; the
-4.5x on test1.
+Builds: elmficE1E (merge of origin/ficus 9ee9cd5c), E1F, E1G, E1H; translated ficusE1N6 (from E1G), ficusE1N7 (from E1H).
+
+**C step memory.** The 82 MB translation peaked at 9.8 GB (E1D). Causes: (a) `CGen.Program.generateFor` kept thunks (`lazyOut`,
+`pkUsed`, `extra`) that held the whole line list `gOut` alive after the text was built; they are now forced before the result
+(`seq`), output unchanged. (b) The copying GC doubles the live heap: `+RTS -xn -A16m -M8g` (non-moving old generation) is the recipe
+now written into `e1build.py`. `-M6g` overflows. Peaks: E1E `-M8g` alone 8.7 GB; E1F default RTS 8.9 GB; E1G `-xn -A16m` 7.6 GB;
+translated build via e1build 7.4 GB (E1G) / 7.8 GB (E1H). The margin under 8 GB is small.
+
+**C step time.** 211 s CPU to 125 s CPU. Fixed points that re-read every body every round were replaced: `Ficus.Mono.Fixed.shrinkTo`
+(worklist greatest fixed point: `Inline.quietClones`, `ListFuse.calmClones`), `Free.captures` (bodies read once, only clones whose
+callees changed are re-run; `locals` accumulates instead of building Map unions), `Inline.sizeAtMost` (stops at the limit),
+`Ir.exprRefs` (one list from the right). C text identical for the same input.
+
+**Speed of the native compiler** (test1 runner, CPU, cold): N5 16.0 s, N6 12.4 s, N7 9.7 s against Haskell 3.4 s (2.85x, target 2x
+not reached). dx0-like: N5 1.40 s, N7 1.37 s cold / 0.90 s warm against 1.20 / 0.72 s. Memory 185 MB against 1249 MB.
+Flat profile of N5 (perf -F 499, `ficus-tests/t5` scratch `perfmod.py` maps `fNNN_name` symbols to the `/* cNNN module.name */`
+comments): fic_free_slow 16.2% (runtime), Mono.Ir.children 6.1, List.foldrHelper 5.6, Mono.Quiet.quietExpr 4.0, List lambda@125 2.8,
+Dict.get 2.4, fic_alloc 2.4, Mono.Ir.exprRefs 2.4, fic_cmp 2.35, Set.member 2.1, fic_ap1 2.0, List.any 2.0, fic_ap2 1.9,
+Mono.Free.grow 1.8, Mono.Inline tinyCopy lambda 1.65. By module: List 20.8, runtime free 16.2, Dict 11.7, Mono.Ir 10, Quiet 4.5,
+Free 3.9, Set 2.5. N7: fic_free_slow 18.3, Dict 20.3 (balance, insertHelp, get), List 14.9, Mono.Ir 7.4, Free 2.9, ListFuse 2.6.
+Remaining cause: `Known` (iterCase ~662, iterInlineOnce ~697 with finalPlan, up to 16 rounds) recomputes `captures` over
+the whole program after every reduction (about 20 call sites in all), and builds Dict maps per call. Next: an incremental or cached
+`captures`; PGO / -O2 for the gcc step (not tried); `fic_free_slow` is cache-miss bound on child refcounts.
+
+**Kernel added by hand.** `Builder.Ficus.CacheStamp` (the merge of CACHE-4 added `Ficus.CacheStamp`, which uses unmapped
+ByteString/unsafePerformIO/UTCTime show calls) and `File.writeWith` / `writeWith_` in the Builder.File kernel; `isKernel` lists it.
+
+**T5-EXPECT pilot.** Sidecars in `ficus-tools/t5/expect/<Module/Path>.expect` (`{-# EXPECT bool-expr #-}`, may span lines), appended by
+`t5 translate --expect DIR` (module `T5.Expect`) as exported `expectCases : List ( String, Bool )`. Pilot: Compiler.Data.List.Utils (29),
+Compiler.Data.Index (12), Compiler.Elm.Version (11). `expect_haskell.py` runs them on the Haskell sources (all hold);
+`expect_run.py` runs the translated modules with a compiler (all 52 hold, elmficE1G). Open: the harvest tool, in-source pragmas
+after the fixed point.
+
+**Small items.** `--help` of the native build ends with "This build of the compiler has the commands init and make only"; the stamp
+comes from `FICUS_BUILD_COMMIT` / `FICUS_BUILD_DATE` set by e1build (`ficus 0.1.0-dev (8b2bfae8, 2026-12-13)`). ficusE1N1-N3 deleted.
+
+**Corpora** (`ficus-tests/t5/e1corpus.py`: ficusE1N7 against elmficHead; applications `make ENTRY --output=x.c`, packages `make EXPOSED --output=x.js`, and `init`; `ElmFiccusSamples`, `corpus/apps`, `corpus/pkgs-sample`; per-worker copies of elm-home-difftest; CPU new 351 s, ref 218 s). `init`: SAME. 587 runs over 583 projects: 567 BOTH_REJECT_SAME, 4 SAME, 16 DIFF_TEXT, no DIFF_EXIT, no crash, no timeout. The 16:
+- 6 GLSL: 3 `[glsl|` blocks (Zinggi/elm-2d-game, dividat/elm-3d-scene, ryan-haskell/elm-3d) and 3 packages that depend on one (justgook/webgl-playground, nateabele/elm-3d-playground, robvandenbogaard/elm-compurob-explorations): the native build refuses GLSL on purpose (kernel Parse.Shader, decision above).
+- 8 network: the reference downloads a missing package (and prints CORRUPT PACKAGE DATA / PROBLEM DOWNLOADING / INCOMPATIBLE DEPENDENCIES for it), the native build has the refusing Http kernel and prints TROUBLE VERIFYING DEPENDENCIES. Same exit code 1. Needs the Http kernel (FFI) to close.
+- 2 progress line: adamstuller/elm-spa-composition and ilyakooo0/airlock: the reference prints `  ● toastal/either 3.6.4` before the same NO MAIN report. ilyakooo0 is SAME with fresh homes (an order effect of the shared worker home); adamstuller still differs with fresh homes (3.6.4 is not in the cache; unexplained, open).
+No difference in an accepted program, since only 4 of 587 are accepted (the rest need the network or are not compilable): the corpora hardly test the type checker here. The typed corpus (`typed_check.py`, with elm-stuff caches) is the better test and was not run in this session.
+
+## 6. Open for session 3
+
+Speed (2.85x on test1, target 2x): an incremental `captures` for Known; PGO or -O2. The typed corpus and the types matrix with the
+native build. The Http kernel (8 corpus differences) and GLSL. The two `●` lines. The EXPECT harvest tool and in-source pragmas.
+The C step has little margin under 8 GB (7.4-7.8 GB).
