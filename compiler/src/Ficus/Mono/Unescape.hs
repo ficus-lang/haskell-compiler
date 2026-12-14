@@ -4,7 +4,7 @@ module Ficus.Mono.Unescape
   )
   where
 
--- T5-FP: Elm.String holds a string literal as JavaScript source text: `"` for a quote, `\` for a backslash,
+-- T5-FP: Elm.String holds a string literal as JavaScript source text: `\u0022` for a quote, `\u005C` for a backslash,
 -- `\u000A` for a newline, surrogate pairs for code points above 0xFFFF. This gives the characters themselves.
 --
 -- It works on the pieces between the backslashes, not character by character: in the port a String is not a list, and a
