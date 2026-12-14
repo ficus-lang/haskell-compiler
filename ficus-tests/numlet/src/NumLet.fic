@@ -110,9 +110,10 @@ plain n =
     ( (\_ -> a // b + n) (), r.p + 1, n )
 
 
--- NOT COVERED, and expected: `w` is used as the right hand side of another destructuring let, so that use is an instance with a variable
--- of the second pattern, not an exact type, and `w`'s number variable defaults to the 64-bit Int. Elm prints (9,Id 1.1805916207174113e+21,1.1805916207174113e+21);
--- Ficus prints (9,Id 0,0) (2 ^ 70 at Int). The expectation in expected/numlet.out is Ficus's, on purpose (decision rev 775, INTEG-12).
+-- `w` is the right hand side of another destructuring let, so that use is an instance with a variable of the second pattern. Elm
+-- has one variable there, decided by the uses of `v` (a Float): Elm prints (9,Id 1.1805916207174113e+21,1.1805916207174113e+21).
+-- INTEG-13 (Spec.DestructShared): the instance is read off the uses of the second pattern's names; before, `w` defaulted to Int
+-- (2 ^ 70 at Int is 0) and, with COMPAT-fix1's copies, the Int copy was read as a Float.
 eraseDefault : Int -> ( Int, Id Float, Float )
 eraseDefault n =
     let

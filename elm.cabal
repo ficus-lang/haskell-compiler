@@ -378,6 +378,7 @@ executable ficus
         Ficus.Mono.Spec.Members
         Ficus.Mono.Spec.Resolve
         Ficus.Mono.Spec.DestructNumber
+        Ficus.Mono.Spec.DestructShared
         Ficus.Mono.Spec.Expr
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.Main

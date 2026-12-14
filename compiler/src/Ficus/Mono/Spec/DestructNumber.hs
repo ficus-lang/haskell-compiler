@@ -33,8 +33,9 @@ import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import qualified Reporting.Annotation as A
 import Ficus.Mono.Class
-import Ficus.Mono.Determined (subExprs)
+import Ficus.Mono.Determined (subExprs, substitute)
 import Ficus.Mono.Spec.Base (Env, SEnv(..))
+import Ficus.Mono.Spec.DestructShared (sharedTypes)
 import Ficus.Mono.Erase (Reps)
 import Ficus.Mono.Spec.Types (mtypeOf, rowFieldsT, boxed, classOfT, appClassOf)
 import Type.Dump (Ctx(..))
@@ -74,6 +75,8 @@ destructCopies enums se pat body =
       [ ((name, region), one t vs (A.At region e)) | (name, t, vs) <- binders, A.At region e <- uses name ]
 
     -- a variable that one use leaves unknown stays at its default everywhere (as before COMPAT-fix1)
+    -- INTEG-13: a variable of a use that a destructuring let inside the body decides, read off the uses of its names (Spec.DestructShared)
+    shared = sharedTypes (patBinders nodes) (\region e -> Map.lookup (Recorder.exprKey region e) nodes) body
     unknown = Set.fromList [ n | (_, m) <- perUse, (n, Nothing) <- Map.toList m ]
     assigns = [ (u, Map.fromList [ (n, p) | (n, Just p) <- Map.toList m, Set.notMember n unknown ]) | (u, m) <- perUse ]
 
@@ -91,7 +94,7 @@ destructCopies enums se pat body =
         Just useType ->
           case matchT scheme useType of
             Left _ -> Map.fromList [ (n, Nothing) | (n, _) <- vs ]
-            Right sub -> Map.fromList [ (n, exact kind (Map.lookup n sub)) | (n, kind) <- vs ]
+            Right sub -> Map.fromList [ (n, exact kind (fmap (substitute shared) (Map.lookup n sub))) | (n, kind) <- vs ]
 
     -- the part of a clone's key (Spec.Keys.keyFor) for the instance; a dead variable of the use is the default (as `nodeType`
     -- does), a variable of the clone is its key
