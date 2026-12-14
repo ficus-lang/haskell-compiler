@@ -1,0 +1,47 @@
+module Builder.Ficus.RegistryFile exposing (read, write)
+
+{-| The Haskell module Ficus.RegistryFile (CACHE-5), by hand (T5-FP): it catches an IOException by its type, which the
+translation does not map. Same behaviour: no file is Nothing; a file that does not decode is removed, with one line on
+stderr (none in JSON mode), and is Nothing; a write is whole (CacheStamp.writeWhole: a temporary file, then a rename).
+-}
+
+import Builder.Ficus.CacheStamp as CacheStamp
+import Builder.Ficus.JsonMode as JsonMode
+import Builder.File as File
+import Compiler.Bytes.Decode as D
+import Kernel.Builder
+import Kernel.IO
+import T5.IO
+
+
+read : D.Decoder a -> String -> T5.IO.IO (Maybe a)
+read decoder path =
+    T5.IO.chain (Kernel.IO.doesFileExist path) <| \there ->
+    if not there then
+        T5.IO.ok Nothing
+
+    else
+        T5.IO.chain (D.fromFile decoder path) <| \result ->
+        case result of
+            Ok value ->
+                T5.IO.ok (Just value)
+
+            Err _ ->
+                T5.IO.chain JsonMode.enabled <| \quiet ->
+                T5.IO.chain (report quiet path) <| \_ ->
+                T5.IO.chain (T5.IO.catchIO (Kernel.IO.removeFile path) (\_ -> T5.IO.ok ())) <| \_ ->
+                T5.IO.ok Nothing
+
+
+report : Bool -> String -> T5.IO.IO ()
+report quiet path =
+    if quiet then
+        T5.IO.ok ()
+
+    else
+        Kernel.IO.hPutStrLn Kernel.IO.stderr ("The package registry " ++ path ++ " is damaged: fetching it again.")
+
+
+write : File.Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+write =
+    CacheStamp.writeWhole
