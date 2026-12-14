@@ -317,6 +317,7 @@ executable ficus
         Ficus.Mono.Layout
         Ficus.Mono.Fixed
         Ficus.Mono.CapsInc
+        Ficus.Mono.CapsOf
         Ficus.Mono.Reach
         Ficus.Mono.Free
         Ficus.Mono.Hoist

@@ -40,7 +40,7 @@ import System.IO.Unsafe (unsafePerformIO)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.Erase as Erase
 import Ficus.Mono.Fixed (shrinkTo)
-import Ficus.Mono.Free (captures)
+import Ficus.Mono.CapsOf (capturesOf)
 import Ficus.Mono.Inline (quietClones)
 import Ficus.Mono.Ir
 import Ficus.Mono.Spec.Types (classOfM)
@@ -107,7 +107,9 @@ mkEnv prog =
     maps = Map.fromList [ (mdClone d, (keyClass a, keyClass b)) | d <- named "map", Key [a, b] <- [mdKey d], length (mdParams d) == 2 ]
     filters = Map.fromList [ (mdClone d, keyClass a) | d <- named "filter", Key [a] <- [mdKey d], length (mdParams d) == 2 ]
     ranges = Set.fromList [ mdClone d | d <- named "range", map snd (mdParams d) == [CI64, CI64], mdResult d == CRef ]
-    caps = captures clones
+    -- T5-E3: only the clones that `closed` is asked about, from what they reach (the same entries as `captures clones`)
+    caps = capturesOf clones [ c | n <- ["sum", "product", "length"], d <- named n, [_] <- [mdParams d]
+                                 , Just (MExpr _ (MCall _ (MExpr _ (MGlobal c) : _))) <- [mdBody d] ]
     closed e = case mNode e of
       MGlobal c -> null (Map.findWithDefault [("", CRef)] c caps)
       MKernel _ _ -> True
