@@ -12,6 +12,7 @@ module Ficus.Mono.Free
 -- Ficus, stage (iv): free variables of Mono expressions, shared by the C generator and the Rc pass.
 
 
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
@@ -31,46 +32,53 @@ refClass c = nptrOf [c] > 0
 -- the local variables a lifted clone uses from its owner, directly or through the lifted clones it calls
 captures :: [MDef] -> Map.Map CloneId [(String, Class)]
 captures clones =
-  rounds start (Map.keysSet start)
+  rounds start (Map.keysSet start) startOwn
   where
-    -- T5-E2: what depends on a body only is read once (it was read again in every round of the fixed point: the program's size times the
-    -- number of rounds, and `captures` is asked for about twenty times in a compile), and a round looks only at the clones that refer
-    -- to a clone that changed in the round before: for the others the round gives what they have (their inputs are the same as in the
-    -- round before, and what that round added is in their set). The rounds themselves are as before (all the clones of a round read
-    -- the sets of the round before), so the sets, and the class that a name gets, are the same.
+    -- T5-E2: a body is read once for what it refers to, and for its variables only when they are needed: for a lifted clone (its own
+    -- captures) and for a clone that has a callee with captures (they are the callee's, without what this body binds). It was read
+    -- again in every round of the fixed point for every clone, and `captures` is asked for about twenty times in a compile. A round
+    -- looks only at the clones that refer to a clone that changed in the round before: for the others the round gives what they have
+    -- (their inputs are the same as in the round before, and what that round added is in their set). The rounds themselves are as
+    -- before (all the clones of a round read the sets of the round before), so the sets, and the class that a name gets, are the same.
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-    -- per clone: the variables used in its body, the variables bound in it or by its parameters, the clones it refers to (not itself)
-    facts = Map.mapWithKey (\c d ->
-      let (used, bound) = maybe (Map.empty, Set.empty) locals (mdBody d)
-          own = Set.union bound (Set.fromList (map fst (mdParams d)))
-      in (used, own, [ r | r <- maybe [] exprRefs (mdBody d), r /= c ])) byId
-    freeOf c = case Map.lookup c facts of
-      Just (used, own, _) -> Map.filterWithKey (\k _ -> not (Set.member k own)) used
-      Nothing -> Map.empty
-    start = Map.fromList [ (mdClone d, if mdLifted d == Nothing then Map.empty else freeOf (mdClone d)) | d <- clones ]
+    refsOf = Map.mapWithKey (\c d -> [ r | r <- maybe [] exprRefs (mdBody d), r /= c ]) byId
+    -- the variables that a body or its parameters bind
+    ownOf d = Set.union (maybe Set.empty (snd . locals) (mdBody d)) (Set.fromList (map fst (mdParams d)))
+    -- the lifted clones: what the body uses and does not bind; their own sets are kept
+    lifted = [ (mdClone d, (Map.filterWithKey (\k _ -> not (Set.member k own)) used, own))
+             | d <- clones, mdLifted d /= Nothing
+             , let (used, bound) = maybe (Map.empty, Set.empty) locals (mdBody d)
+             , let own = Set.union bound (Set.fromList (map fst (mdParams d))) ]
+    start = Map.union (Map.fromList [ (c, u) | (c, (u, _)) <- lifted ]) (Map.map (const Map.empty) byId)
+    startOwn = Map.fromList [ (c, o) | (c, (_, o)) <- lifted ]
     -- who refers to a clone
-    users = Map.fromListWith (++) [ (r, [c]) | (c, (_, _, rs)) <- Map.toList facts, r <- rs ]
-    rounds m dirty
+    users = Map.fromListWith (++) [ (r, [c]) | (c, rs) <- Map.toList refsOf, r <- rs ]
+    rounds m dirty owns
       | Set.null dirty = Map.map Map.toList m
       | otherwise =
-          let grown = Map.mapWithKey (\c cur -> if Set.member c dirty then grow m c cur else cur) m
-              changed = Set.fromList [ c | c <- Set.toList dirty, Map.lookup c grown /= Map.lookup c m ]
-          in rounds grown (Set.fromList (concatMap (\c -> Map.findWithDefault [] c users) (Set.toList changed)))
-    grow m c cur =
-      case Map.lookup c facts of
-        Nothing -> cur
-        Just (_, own, rs) ->
-          let viaCallees = Map.unions [ Map.filterWithKey (\k _ -> not (Set.member k own)) (Map.findWithDefault Map.empty r m) | r <- rs ]
-          in Map.union cur viaCallees
+          let (grown, owns', changed) = List.foldl' (visit m) (m, owns, []) (Set.toList dirty)
+          in rounds grown (Set.fromList (concatMap (\c -> Map.findWithDefault [] c users) changed)) owns'
+    visit m (grown, owns, changed) c =
+      case [ x | r <- Map.findWithDefault [] c refsOf, Just x <- [Map.lookup r m], not (Map.null x) ] of
+        [] -> (grown, owns, changed)
+        callees ->
+          let (own, owns') = case Map.lookup c owns of
+                Just o -> (o, owns)
+                Nothing -> let o = maybe Set.empty ownOf (Map.lookup c byId) in (o, Map.insert c o owns)
+              cur = Map.findWithDefault Map.empty c m
+              new = Map.union cur (Map.unions [ Map.filterWithKey (\k _ -> not (Set.member k own)) x | x <- callees ])
+          in if Map.size new == Map.size cur then (grown, owns', changed) else (Map.insert c new grown, owns', c : changed)
+    -- the variables an expression uses (the class of the first use) and the variables it binds, in one walk
     locals :: MExpr -> (Map.Map String Class, Set.Set String)
-    locals e =
-      let here = case mNode e of
-            MLocal n -> (Map.singleton n (mRep e), Set.empty)
-            MLetVal n _ _ -> (Map.empty, Set.singleton n)
-            MCase _ bs -> (Map.empty, Set.fromList (concatMap (patVars . fst) bs))
-            _ -> (Map.empty, Set.empty)
-          below = map locals (children e)
-      in (Map.unions (fst here : map fst below), Set.unions (snd here : map snd below))
+    locals e0 = go e0 (Map.empty, Set.empty)
+      where
+        go e (used, bound) =
+          let here = case mNode e of
+                MLocal n -> (Map.insertWith (\_ old -> old) n (mRep e) used, bound)
+                MLetVal n _ _ -> (used, Set.insert n bound)
+                MCase _ bs -> (used, List.foldl' (flip Set.insert) bound (concatMap (patVars . fst) bs))
+                _ -> (used, bound)
+          in List.foldl' (flip go) here (children e)
 
 
 
