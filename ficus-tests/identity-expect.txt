@@ -2,4 +2,4 @@
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
 * * RUNTIME RT-inline: runtime headers only (fix/rt-inline 44bb50f4)
 parse * COMPATFIX1 (INTEG-13): fix/compat-fix1 changes the order of lifted functions and closure tables and the numbering of temporaries (the L01Parser function order); same code
-numlet * COMPATFIX1 (INTEG-13): fix/compat-fix1 destructuring-let copies (the pattern's names are bound from a copy of the value) and dead variables keyed by their uses; same results
+numlet * COMPATFIX1 (INTEG-13): fix/compat-fix1 destructuring-let copies and dead variables keyed by their uses, and Spec.DestructShared: eraseDefault's number variable is a Float (Elm's output Id 1.1805916207174113e+21; the base prints Id 0, the Int default); other functions: the pattern's copies
