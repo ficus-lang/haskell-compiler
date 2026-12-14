@@ -102,6 +102,9 @@ def main():
             if os.path.isfile(f): print(c, time.strftime("%F %T", time.localtime(os.path.getmtime(f))))
         return 0
     p = ref(os.path.abspath(a.repo), a.base, a.no_build)
+    import identity_expect
+    why = identity_expect.runtime_reason()
+    if why: note("identity-expect.txt RUNTIME (%s): the identity steps compare the C with the embedded runtime text cut out (runtime_cut.py)" % why)
     if p: print(p)
     return 0
 

@@ -12,6 +12,7 @@ import argparse, glob, json, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import identity_expect
+import runtime_cut
 
 
 def programs(more):
@@ -43,7 +44,7 @@ def compile_c(elm, src, mode, home):
         p = subprocess.run([elm, "make", os.path.relpath(src, proj), "--output=" + out, mode], cwd=dst,
                            env=dict(os.environ, ELM_HOME=home), capture_output=True, text=True, timeout=600)
         if p.returncode != 0: return None, (p.stdout + p.stderr)[-400:]
-        return open(out, encoding="utf-8", errors="replace").read(), ""
+        return runtime_cut.cut(open(out, encoding="utf-8", errors="replace").read(), runtime_cut.label(elm)), ""     # RT-inline: `* * RUNTIME`
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -69,6 +70,7 @@ def main():
                 print("DIFFERENT %-28s %s" % (name, mode)); bad += 1
             else:
                 print("identical %-28s %s" % (name, mode))
+    runtime_cut.report()
     print("%d compiles compared, %d differ%s" % (n, bad, " (%d listed in identity-expect.txt)" % nlisted if nlisted else ""))
     return 1 if bad else 0
 

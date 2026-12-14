@@ -392,7 +392,7 @@ static const fic_code fic_pap_code[10][10] = {
   { { 0, 0u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_1, 8u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_2, 7u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_3, 6u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_4, 5u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_5, 4u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_6, 3u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_7, 2u FIC_CODE_OWN0 }, { (void (*)(void))fic_pap_9_8, 1u FIC_CODE_OWN0 }, { 0, 0u FIC_CODE_OWN0 } },
 };
 
-static fic_ref fic_mkpap(fic_ref f, unsigned k, unsigned j, uint32_t mask, const fic_word *a) {
+static FIC_NOINLINE fic_ref fic_mkpap(fic_ref f, unsigned k, unsigned j, uint32_t mask, const fic_word *a) {
   fic_pap *p = (fic_pap *)fic_alloc(sizeof(fic_pap) + (size_t)j * sizeof(fic_word), FIC_TAG_PAP, 1);
   unsigned i;
   p->code = &fic_pap_code[k][j];
