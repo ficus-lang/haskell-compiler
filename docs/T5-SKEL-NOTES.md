@@ -1237,3 +1237,26 @@ No difference in an accepted program, since only 4 of 587 are accepted (the rest
 Speed (2.85x on test1, target 2x): an incremental `captures` for Known; PGO or -O2. The typed corpus and the types matrix with the
 native build. The Http kernel (8 corpus differences) and GLSL. The two `●` lines. The EXPECT harvest tool and in-source pragmas.
 The C step has little margin under 8 GB (7.4-7.8 GB).
+
+## T5-E3 (session 3 of 3: speed, typed corpus, downloads)
+
+Merged origin/ficus 00aceb58 (INTEG-12). INTEG-13 (dec13c, RegistryFile) was not on origin/ficus yet; merge it and give `Ficus.RegistryFile` a hand kernel like CacheStamp when it arrives.
+
+**Speed** (test1 runner cold compile, `perf stat -e instructions:u`):
+
+| build | instr | CPU |
+|---|---|---|
+| Haskell E1H (before merge) | 25.51 G | 3.5 s |
+| Haskell E1M (after) | 25.67 G | 3.5 s |
+| native N7 (before) | 79.6 G | 10.0-10.4 s |
+| native N8 (merge only, LiftFloat fixpoint) | 153 G | 22-26 s |
+| native N9 (+Reach) | 74.6 G | 8.6 s |
+| native N10 (+CapsOf) | 60.7 G | 7.7-7.95 s |
+
+Ratio native/Haskell 3.1x -> 2.36x; target 2x not reached. New modules: `Ficus.Mono.CapsInc` (incremental captures in Known, FICUS_CAPS_FULL=1 / FICUS_CAPS_CHECK=1 for the old path and a checked mode), `Ficus.Mono.Reach` (work-list reachBack, LiftFloat/LiftConst), `Ficus.Mono.CapsOf` (captures of only the clones ListFuse.mkEnv needs). The Haskell C output is unchanged (116 compiles compared, 0 differ). CapsInc does not help the test1 runner (no Iter reductions); it helps Iter programs.
+
+Profile of the native test1 compile (eu-stack sampling, perf call graphs are not permitted here): ListFuse.mkEnv about 46% inclusive (Fixed.shrinkTo 36%, of which Inline.quietClones 29%, calmClones 7%). Flat: Dict operations 23%, fic_free_slow 17%, core List 15%, Mono.Ir.children etc 7%, Rc.Top/Borrow.ownCtx 8%. Next three: (1) mkEnv quiet/calm/shrinkTo, (2) Dict ops with alloc/free, (3) Rc.Top/Borrow.ownCtx plus children list allocation. Gap: constructor fields and list elements are strict in the translation (T5.Lazy does not look at them). Untried: gcc -O2, PGO.
+
+**Downloads**: the native Http kernel now uses system libcurl and zlib (`ficus-tools/t5/kernel/t5_http.c`, linked with -lcurl): redirects, gzip, SHA-1 check against the registry hash, zip check and extraction as the reference. Connection-failure texts are libcurl's. `publish` upload is still refused. 10 network projects: 10 BOTH_REJECT_SAME, 0 differences. adamstuller: the reference updates the registry over HTTP (toastal/either 3.6.4 is newer than the cached registry); the old native build could not, so never saw 3.6.4. e1corpus now assigns jobs statically per worker so shared-home order is deterministic.
+
+**Typed corpus** (typed_check.py, native N10, 581 projects): 562 SAME, 19 BOTH_REJECT_SAME. Against the Haskell build (`e1corpus.py --types`): 13 reject identically (the network ones plus salix-aws-spec etc), 6 differ in exit code: GLSL `[glsl|` projects (Zinggi, justgook, dividat, nateabele, ryan-haskell, robvandenbogaard), where the native build refuses on purpose (kernel Parse.Shader). No other difference.

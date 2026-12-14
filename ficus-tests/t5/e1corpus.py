@@ -60,6 +60,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=2); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--skip-init", action="store_true")
+    ap.add_argument("--types", action="store_true", help="T5-E3: every run is `make FILES --output=x.types` (the type dump), compared byte for byte")
     ap.add_argument("paths", nargs="+")
     a = ap.parse_args()
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
@@ -88,7 +89,7 @@ def main():
         got = {}
         for k, exe in comps.items():
             d = os.path.join(work, "run", "%s-%s" % (re.sub(r"[^A-Za-z0-9_.-]", "_", name), k))
-            shutil.copytree(proj, d, ignore=shutil.ignore_patterns("elm-stuff", ".git", "node_modules", "x.c", "x.js"))
+            shutil.copytree(proj, d, ignore=shutil.ignore_patterns("elm-stuff", ".git", "node_modules", "x.c", "x.js", "x.types"))
             t0 = time.time()
             rc, text, cpu = sysrun([exe, "make"] + args + ["--output=" + outname], d, env_for(k), a.timeout)
             p = os.path.join(d, outname)
@@ -124,7 +125,7 @@ def main():
     for p in a.paths:
         for proj in find_projects([p]):
             kind, es = entries(proj)
-            jobs += [(proj, l, ar, o) for l, ar, o in es]
+            jobs += [(proj, l, ar, "x.types" if a.types else o) for l, ar, o in es]
     if a.limit: jobs = jobs[:a.limit]
     print("%d runs over %d projects" % (len(jobs), len({j[0] for j in jobs})), flush=True)
     # T5-E3: the shared package home of a worker (a copy per compiler) changes with every project that downloads a package, so the
