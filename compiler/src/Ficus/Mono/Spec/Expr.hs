@@ -47,6 +47,7 @@ import qualified Type.Recorder as Recorder
 
 import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..))
 import qualified Ficus.Mono.Spec.DestructPoly as DestructPoly
+import Ficus.Mono.Spec.KernelResult (overrideKernelClass)
 import Ficus.Mono.Unescape (unescape)
 import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
 import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
@@ -335,7 +336,8 @@ specDestructPoly se0 rw pat x body =
               A.At _ Can.PAnything -> return (\b -> MExpr (mRep b) (MSeq x' b))
               _ ->
                 do  p <- fitPat (mRep x') <$> specPat seP pat'
-                    let p' = renameMPat (Map.fromList [ (N.toChars n, "_pv" ++ show k) | (n, k) <- DestructPoly._bound g ]) p
+                    classes <- gets sPvClass
+                    let p' = DestructPoly.atUses classes (renameMPat (Map.fromList [ (N.toChars n, "_pv" ++ show k) | (n, k) <- DestructPoly._bound g ]) p)
                     return (\b -> MExpr (mRep b) (MCase x' [(p', b)]))
       return (foldr id b' binds)
   where
@@ -365,17 +367,6 @@ specDestructPoly se0 rw pat x body =
 
 
 -- a pattern with the classes of its parts
--- the result classes of kernel functions whose result type the recorder cannot give when the kernel is called directly in a package
--- body (`let (a, b, c) = Elm.Kernel.Parser.findSubString ...`: the pattern variables are generalized variables there)
-overrideKernelClass :: String -> MExpr -> MExpr
-overrideKernelClass name (MExpr c node) =
-  MExpr (maybe c id (lookup name table)) node
-  where
-    table =
-      [ ("elm/parser:Parser.Advanced.findSubString", CStruct [CI64, CI64, CI64]), ("elm/parser:Parser.Advanced.isSubString", CStruct [CI64, CI64, CI64])
-      , ("elm/parser:Parser.Advanced.consumeBase", CStruct [CI64, CI64]), ("elm/parser:Parser.Advanced.consumeBase16", CStruct [CI64, CI64]) ]
-
-
 -- a tuple pattern takes the classes of the struct it is matched against (the recorded types of its variables may be generalized variables)
 fitPat :: Class -> MPat -> MPat
 fitPat c p =

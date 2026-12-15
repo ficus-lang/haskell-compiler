@@ -411,9 +411,10 @@ ownersOf ctx value =
   where
     dead n = not (Set.member n (_scope ctx)) && not (Map.member n (_patOwned ctx))
     owner n =
-      case Map.lookup n (_owned ctx) >>= parseToken of
+      -- the pattern first: a definition on its right hand side whose type holds the variable is in `_owned` too
+      case Map.lookup n (_patOwned ctx) of
         Just o -> [o]
-        Nothing -> maybe [] (: []) (Map.lookup n (_patOwned ctx))
+        Nothing -> maybe [] (: []) (Map.lookup n (_owned ctx) >>= parseToken)
 
 
 -- a use of a name that a let pattern binds is a use of the pattern's `_d` (Elm has no shadowing: the name is that one)

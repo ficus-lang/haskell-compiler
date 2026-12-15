@@ -9,7 +9,10 @@ rejection. cases/S*.elm, S*.fic: more shapes.
 Each case is one module with `main = .. text "done"` after Debug.log lines. expected/NAME.out (--golden): Elm 0.19.3's JavaScript under
 node, then the line `done` of Ficus's static view; for a .fic file the JavaScript that this compiler makes. A case with the line
 `-- PER-TYPE label`: the right hand side of a let is evaluated once per type that its names are used at (decision rev 779, Elm: once), so
-repeated lines `label: ..` count once.
+repeated lines `label: ..` count once. `-- AT-USE label`: it is evaluated at each use (a worker's `update` is specialized after the let), so
+these lines do not count. A case with Platform.worker has no line `done`.
+
+cases/M*, T*, W*: the programs of ficus-planning/reviews/DESTRUCT-soundness.md (findings 1 to 3).
 
 Legs, each with Elm's output: --rc gcc -O2 (no warning of -Wall -Wextra -pedantic), --rc gcc ASan + UBSan with 0 live objects at the end,
 --no-rc gcc -O2, --no-rc clang ASan + UBSan (its memory is never freed: no leak check).
@@ -46,14 +49,18 @@ def project(d, case):
     return main
 
 
-def per_type(case):
-    with open(os.path.join(HERE, "cases", case)) as f: return [l.split()[2].rstrip(":") for l in f if l.startswith("-- PER-TYPE ")]
+def labels(case, kind):
+    with open(os.path.join(HERE, "cases", case)) as f: return [l.split()[2].rstrip(":") for l in f if l.startswith("-- %s " % kind)]
 
 
-def clean(text, once=()):
+def is_worker(case):
+    with open(os.path.join(HERE, "cases", case)) as f: return "Platform.worker" in f.read()
+
+
+def clean(text, once=(), never=()):
     out, seen = [], set()
     for l in text.splitlines(True):
-        if l.startswith(NOISE): continue
+        if l.startswith(NOISE) or any(l.startswith(label + ": ") for label in never): continue
         if any(l.startswith(label + ": ") for label in once):
             if l in seen: continue
             seen.add(l)
@@ -67,16 +74,16 @@ def golden(a, t, env, tmp, case):
     ref = a.elm if case.endswith(".fic") else a.ref
     p = subprocess.run(CAP + [ref, "make", main, "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
     if p.returncode: t.fail("golden %s: %s" % (case, (p.stdout + p.stderr)[-1500:])); return
-    r = subprocess.run(CAP + ["node", "-e", "require('./x.js')"], cwd=d, env=env, capture_output=True, text=True)
+    r = subprocess.run(CAP + ["node", "-e", "require('./x.js')" + (".Elm.Main.init()" if is_worker(case) else "")], cwd=d, env=env, capture_output=True, text=True)
     if r.returncode: t.fail("golden %s: node: %s" % (case, r.stderr[-600:])); return
-    with open(os.path.join(HERE, "expected", os.path.splitext(case)[0] + ".out"), "w") as f: f.write(clean(r.stdout) + "done\n")
+    with open(os.path.join(HERE, "expected", os.path.splitext(case)[0] + ".out"), "w") as f: f.write(clean(r.stdout, never=labels(case, "AT-USE")) + ("" if is_worker(case) else "done\n"))
     t.good("golden %s written" % case)
 
 
 def program(a, t, env, tmp, case):
     name = os.path.splitext(case)[0]
     with open(os.path.join(HERE, "expected", name + ".out")) as f: want = f.read()
-    d = os.path.join(tmp, name); main = project(d, case); once = per_type(case)
+    d = os.path.join(tmp, name); main = project(d, case); once, never = labels(case, "PER-TYPE"), labels(case, "AT-USE")
     made = {}
     for i, (mode, cc, flags, extra) in enumerate(LEGS):
         tag = "%s --%s %s%s" % (name, mode, cc, " san" if "-g" in flags else "")
@@ -89,7 +96,7 @@ def program(a, t, env, tmp, case):
         b = subprocess.run(CAP + [cc, "-std=gnu99", "-ffp-contract=off", *flags, "-I", RT, mode + ".c", "-o", exe, "-lm", "-lpthread"], cwd=d, capture_output=True, text=True)
         if b.returncode or ("-Wall" in flags and b.stderr): t.fail("%s: C compiler: %s" % (tag, b.stderr[-600:])); continue
         r = subprocess.run(CAP + [exe], cwd=d, env=dict(env, **extra), capture_output=True, text=True)
-        got = clean(r.stdout, once)
+        got = clean(r.stdout, once, never)
         if r.returncode: t.fail("%s: exit %d: %s" % (tag, r.returncode, r.stderr[:600]))
         elif got != want: t.fail("%s: output differs:\n--- got\n%s--- want\n%s" % (tag, got, want))
         elif "-DFIC_STATS" in flags and not any(l.startswith("FIC_STATS:") and " live 0 " in l for l in r.stderr.splitlines()):

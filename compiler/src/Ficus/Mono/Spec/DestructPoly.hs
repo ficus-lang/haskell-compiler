@@ -7,6 +7,7 @@ module Ficus.Mono.Spec.DestructPoly
   , Group(..)
   , groups
   , without
+  , atUses
   )
   where
 
@@ -38,9 +39,9 @@ module Ficus.Mono.Spec.DestructPoly
 -- instance in that function's variables, which could not be read there, and the name was bound at the default type and read
 -- at the real one (ficus-planning/reviews/R2c-soundness.md, findings 1 to 3).
 --
--- Not rewritten: a pattern without such a name (its names have one type here), and the call of a kernel function written in a
+-- Not rewritten: a pattern without such a name (its names have one type here), and the call of one of four kernel functions written in a
 -- package (`( row, col ) = Elm.Kernel.Parser.findSubString ..`): its type is free in the source, but it has one representation
--- (Spec.Expr overrideKernelClass).
+-- (Spec.KernelResult).
 
 
 import qualified Data.List as List
@@ -54,7 +55,9 @@ import qualified Reporting.Annotation as A
 import Ficus.Mono.Determined (subExprs, typeVarNames)
 import Ficus.Mono.Marks (Marks)
 import Ficus.Mono.Spec.Base (Env, SEnv(..))
-import Ficus.Mono.Class (KeyPart)
+import Ficus.Mono.Spec.KernelResult (isFixedCall)
+import Ficus.Mono.Class (Class(..), KeyPart)
+import Ficus.Mono.Ir (MPat(..), MPatNode(..))
 import Type.Dump (Ctx(..), canonVars, defIdOf, destructKey, destructName)
 import Type.Readout
 import Type.Recorder (Key)
@@ -75,7 +78,7 @@ data Rewrite =
 
 rewrite :: SEnv -> Can.Pattern -> Can.Expr -> Can.Expr -> Maybe Rewrite
 rewrite se pat@(A.At region _) rhs body
-  | isKernelCall rhs || Set.null poly = Nothing
+  | isFixedCall rhs || Set.null poly = Nothing
   | otherwise =
       do  whole <- typeOf pat
           let wholeKey = destructKey pat
@@ -150,12 +153,25 @@ groups rw instances =
       Group env names (Set.union (if isFirst then Set.empty else _mono rw) (Set.difference (_poly rw) (Set.fromList (map fst names))))
 
 
-isKernelCall :: Can.Expr -> Bool
-isKernelCall (A.At _ e) =
-  case e of
-    Can.Call (A.At _ (Can.VarKernel _ _)) _ -> True
-    _ -> False
-
+-- The instances `_pvK` of a group's pattern at the class of their uses (S.sPvClass), as `specLet` binds them. A name whose whole type
+-- is a variable is a reference in the pattern, and its use at a record or tuple reads the struct: the pattern unboxes it (Spec.Expr
+-- fitPat). Only a right hand side without a value has such a type: `( model, k ) = Debug.todo ".."`.
+atUses :: Map.Map String Class -> MPat -> MPat
+atUses classes = go
+  where
+    use c v =
+      case (c, Map.lookup v classes) of
+        (CRef, Just struct@(CStruct _)) -> struct
+        _ -> c
+    go (MPat c n) =
+      case n of
+        PVar v -> MPat (use c v) n
+        PAlias q v -> MPat (use c v) (PAlias (go q) v)
+        PRecord fs -> MPat c (PRecord [ (i, v, use fc v) | (i, v, fc) <- fs ])
+        PTuple ps -> MPat c (PTuple (map go ps))
+        PCons h t -> MPat c (PCons (go h) (go t))
+        PCtor name tag ps -> MPat c (PCtor name tag (map go ps))
+        _ -> MPat c n
 
 
 -- `name = case _d of focused -> _x` (or `_x.name` for a field of a record pattern) with the types of its nodes. The nodes of

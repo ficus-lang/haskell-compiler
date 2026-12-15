@@ -31,16 +31,24 @@ One difference from the literal rewrite. Generating these definitions would eval
 (`( w, h ) = ( 3, 4 )` with both at Float made two) and add a function per name. So the instances are only collected
 (`S.sHeld`); after the body, `groups` joins those that agree on their common variables, and each group is one evaluation and one
 `case` that binds `_pvK` (`Spec.Expr.specDestructPoly`). Right hand sides after the first are lifted clones of their own, so their local
-functions are not shared. The definitions above remain as a precaution for a use that is
-specialized after the let is done (a worker's `update`; today a `main` with a let around `Platform.worker` is refused, so no program gets there).
+functions are not shared.
 
-Not rewritten: the direct call of a kernel function in a package (`( a, b, c ) = Elm.Kernel.Parser.findSubString ..`, elm/parser): its
-type is free in the source but it has one representation.
+A use that is specialized after the let is done is not in a group: it is a clone of the definitions above. This happens in a `main` with
+such a let around `Platform.worker { .. }`, whose `update` uses the names (case W9eWorker). The values are right, but the right hand side is
+evaluated at every such use, not once at the start as in Elm, so a `Debug.log` in it prints at other times and more often. A written
+`z = Debug.log "rhs" 2` there does the same. (The first version of this note said that no program gets there; that was wrong.)
+
+Not rewritten: the direct call of one of the four kernel functions of `Spec.KernelResult` in a package (`( a, b, c ) =
+Elm.Kernel.Parser.findSubString ..`, elm/parser): its type is free in the source but it has one representation.
+
+A name whose whole type is a variable (only a right hand side without a value has it: `( model, k ) = Debug.todo ".."`) is a reference in
+the pattern; where it is used as a record or tuple, `atUses` binds it at that class, as `specLet` does (cases T1TodoRecord, T5TodoShapes).
 
 Also changed:
 
 * `Type.Dump` gives the marks analysis facts for the names of let patterns, so `==` and `Debug.toString` on a destructured value key it by its
-  exact type (before: a refusal, case S01Equality).
+  exact type (before: a refusal, case S01Equality). The variables of the pattern belong to it also where a local definition on the right
+  hand side has them in its type (cases M1LocalEquality, M2LocalDebug).
 * `Spec.Expr.specPat`: a record pattern whose row is dead has the empty row, as every other node (before: a refusal, case S07DeadRow).
 * Removed: `Spec.DestructNumber`, `Spec.DestructShared`, `specDestructCopies`. `JsElab.Let.renameUses` stays (`JsElab` uses it).
 
@@ -57,9 +65,20 @@ What it cannot see: it compares classes, and a list, a closure, a custom type ar
 reports 12 of the 59 cases (names that are a number or a struct); the wrong element or parameter class behind a reference
 passes. A check that compares the exact types of binding and use would see those; the IR does not carry them.
 
+## Older limits, not changed
+
+From `ficus-planning/reviews/DESTRUCT-soundness.md`; the compiler before this branch has both.
+
+* Finding 4: one function used at two types is two objects (rev 779), so `==` on two uses of it aborts with "Trying to use `(==)` on functions"
+  where Elm finds the same JavaScript object and says True (`( p, _ ) = ( ( \x -> x + n, [] ), n )`, `Tuple.first a == Tuple.first b`
+  for `a`, `b` = `p` at two types).
+* Finding 5: a polymorphic let inside the right hand side of another one, each used at two types, doubles the code at each level (8 levels
+  1 MB of C, 11 levels 4 MB). Lets in sequence are linear.
+
 ## Tests
 
-`ficus-tests/destruct`: the 53 programs of the review (R*), 7 more (S*), Elm's output from 0.19.3; four legs (see run.py). RE7 and RE7p
+`ficus-tests/destruct`: the 53 programs of the review (R*), 7 more (S*), 5 of the review of this
+branch (M*, T*, W*), Elm's output from 0.19.3; four legs (see run.py). RE7 and RE7p
 print `h n - h n` instead of `h 0` (2 ^ 70 is 0 at 64-bit Int by decision). `letgen.py` makes random let patterns that hold functions,
 records, lists and numbers, with local functions and one to three types per name; its `snippet` is also used by the generators of
 `erase1` and `liftconst`. `erase1/cases/C15LetNumber.elm` is the bug that erase1's generator had to avoid (the literal `3` at Float).
