@@ -122,7 +122,7 @@ ficus-tests/listamb/** : listamb
 ficus-tests/fix2207/** : fix2207
 ficus-tests/pools/** : pools     # POOLS
 ficus-tests/lettime/** : lettime     # LET-TIME (fuzz.py is run by hand)
-ficus-tests/strloop/** : -     # STR-1: a benchmark run by hand
+ficus-tests/strloop/** : strloop     # STR-1, STR-3
 ficus-tests/corepkg-la/** : corepkg-la
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
