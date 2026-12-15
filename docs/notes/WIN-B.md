@@ -2,7 +2,7 @@
 
 Branch `feat/win-b` from feat/win-a ff26b88c. `--target=win64` now builds programs that read stdin, have incoming ports, declare an
 `extern` (pure, task, async) or call `Concurrent.spawn`, and native reactors with C shims. Only `FileSystem` still stops in the C
-compiler (WIN-C). Checked under Wine 11.23 only: RESULT.
+compiler (WIN-C). Checked under Wine 11.23 only: full kit 210 of 210, gate step `win` 47 cases, 0 failed.
 
 ## How it works
 
@@ -40,4 +40,4 @@ compared with a Linux build of the same C; `win-watch` (200 handles, 100 sockets
 
 ## Left
 
-Real Windows. WIN-C: `FileSystem`, zone name, closed pipe.
+Real Windows: `FiccusDevel/results/winb-kit`. WIN-C: `FileSystem`, zone name, closed pipe.
