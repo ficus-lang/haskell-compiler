@@ -14,7 +14,7 @@ child's key and node. When the next old key equals that stale key, Elm takes the
 child with the stale node and steps over it: an old child stays that the view does not have. From `a q a` to `r a s` the page is
 `r a s a` (ficus-tests/dom/keyed/src/KStale.elm). The child positions are then wrong, so later updates patch wrong nodes or throw.
 With unique keys the stale key is always one that the loop has passed on both sides, so the branch cannot be taken.
-Ficus (runtime/fic_vdom_diff.h) treats the last new child as having no next one. Not changed, now documented there.
+Ficus (runtime/fic_vdom_diff.h) treats the last new child as having no next one. Not changed.
 
 **B. A redraw under `Html.lazy` (unique keys too).** `_VirtualDom_addDomNodesHelp` gives a thunk's patch no DOM node, so when the
 lazy node becomes another element, the new DOM node does not reach the caller:

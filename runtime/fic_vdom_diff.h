@@ -8,9 +8,6 @@
    anything (_VirtualDom_addDomNodes); here every patch carries the path of child positions to that node instead (the same walk:
    childNodes[j] at each level, a tagger and a thunk are the DOM node of their node), and the shim resolves all paths before it
    applies a patch. A thunk's sub-patches carry absolute paths too.
-   One difference (KEYED-1, docs/notes/KEYED-1.md), only with duplicate keys: in Elm's keyed loop yNextKey and yNextNode are `var`s
-   of the function, so at the last new child they still hold an earlier one's key and node; when the next old key equals that stale
-   key, Elm keeps an old child that the view does not have. Here the last new child has no next one.
    Equality as Elm's ===: strings by content, Json numbers by value, other objects by pointer; a closure without captures equals
    another of the same code (Elm's functions are one object each). Html.Lazy (decision rev 294): the function and each argument
    by that rule, a record argument (a box) field by field with that rule per reference field and its scalar bytes. The thunk cache

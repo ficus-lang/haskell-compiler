@@ -4,6 +4,8 @@
 // buffer per frame through the import ficus.dom_patch; this applies it as _VirtualDom_applyPatches does (render, applyFacts,
 // applyPatch, applyPatchReorder ported from elm/virtual-dom 1.0.5). Elm finds each patch's DOM node by walking the old virtual tree
 // (addDomNodes); the buffer gives the path of child positions instead, resolved for every patch before any is applied (as Elm does).
+// KEYED-1 (docs/notes/KEYED-1.md): the page differs from Elm's only where Elm's is not the view's: duplicate keys (the diff in
+// runtime/fic_vdom_diff.h has no stale yNextKey at the last new child) and a redraw under Html.lazy (locate below).
 // DOM-c (docs/DOM-DESIGN.md section 7): events. A listener is registered as Elm registers it (_VirtualDom_applyEvents: one per node
 // and event, passive for Normal and MayStopPropagation handlers, the handler swapped when its constructor stays) and runs
 // _VirtualDom_makeCallback through the host (the shim): the handler id and a snapshot of the event go to the program, which decodes;
