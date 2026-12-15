@@ -9,12 +9,14 @@ module Ficus.Mono.Spec.ElmOrder
 --
 -- Generate.JavaScript walks from `main` depth first and puts a definition after everything it refers to, also what it refers to inside
 -- a function. The references of a definition are a `Set Opt.Global`, visited in ascending order: by the name, then the module, then the
--- package, each in the order of Elm's `Name` (RowShape.nameOrder: shorter names first, then by bytes). (Spec.Keys `ordered` is the same walk, but takes the references as they stand in the body.) Only a `Debug.log` makes the order visible,
+-- package, each in the order of Elm's `Name` (RowShape.nameOrder: shorter names first, then by bytes). (Spec.Keys
+-- `ordered` is the same walk, but takes the references as they stand in the body.) Only a `Debug.log` makes the order visible,
 -- so only a program in which two values can print at the start takes this order; every other one keeps its own, and its C text.
 --
 -- A lambda or local function is a clone of its own here and a part of the definition around it in Elm: what it refers to counts as
 -- referred to by that definition. So do the values that Ficus.Mono.WrapperMain makes of the `let`s of `main` (`main$x`), which Elm
--- evaluates with `main`: after all others, in the order they were made.
+-- evaluates with `main`: after all others, in the order they were made, also those that nothing uses (`let _ = Debug.log ..` around
+-- the worker).
 
 
 import qualified Data.List as List
@@ -28,12 +30,14 @@ import Ficus.Mono.RowShape (nameOrder)
 
 
 -- | the references of a clone in Elm's order; Nothing: the order cannot be seen
-elmRefs :: Loggers -> Map.Map CloneId MDef -> Maybe (CloneId -> [CloneId])
-elmRefs logs done
-  | length (take 2 [ () | d <- Map.elems done, logsAtStart logs d ]) < 2 = Nothing
+elmRefs :: Loggers -> Map.Map CloneId MDef -> CloneId -> Maybe (CloneId -> [CloneId])
+elmRefs logs done root
+  | null (drop 1 printing) && null lets = Nothing
   | otherwise = Just refs
   where
-    direct c = maybe [] (maybe [] exprRefs . mdBody) (Map.lookup c done)
+    printing = [ d | d <- Map.elems done, logsAtStart logs d ]
+    lets = [ mdClone d | d <- printing, ofLet d ]
+    direct c = maybe [] (maybe [] exprRefs . mdBody) (Map.lookup c done) ++ (if c == root then lets else [])
     inside c = maybe False (\d -> mdLifted d /= Nothing || ofLet d) (Map.lookup c done)
     -- everything first that Elm has as a definition, then the parts in between
     refs c

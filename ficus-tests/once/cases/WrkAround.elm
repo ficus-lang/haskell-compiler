@@ -7,31 +7,31 @@ type Msg
     = Tick Int
 
 
-send k =
-    Task.perform Tick (Task.succeed k)
-
-
 type Box a
     = Box a Int
+
+
+send k =
+    Task.perform Tick (Task.succeed k)
 
 
 main : Program () Int Msg
 main =
     let
-        _ =
-            Debug.log "first" ()
-
         unused =
             Debug.log "unused" 5
 
-        Box e k =
+        (Box e k) =
             Debug.log "box" (Box [] 1)
 
         _ =
+            Debug.log "first" ()
+
+        between =
             Debug.log "between" ( 1 :: e, "s" :: e )
 
         start =
-            Debug.log "start" (k + round (k + 0.5))
+            Debug.log "start" (k + List.length (2.5 :: e))
     in
     case Debug.log "case" ( [], start ) of
         ( none, s ) ->

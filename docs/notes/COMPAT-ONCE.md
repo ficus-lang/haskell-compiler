@@ -1,7 +1,10 @@
 # COMPAT-ONCE: a polymorphic value used at two types
 
 Design note. Base integ/dec15 a34179c3; measured with `elmficINTEG14` against `elm0193`. Programs and counting
-script: `docs/notes/compat-once/`.
+script: now `ficus-tests/once/cases` and `ficus-tests/once/count.py`; the timing programs and the nested ones that Elm rejects: `docs/notes/compat-once/`.
+
+**State: ONCE-a, ONCE-c and the start order (section 5) are built, section 6. ONCE-b is for after the release.** Sections 1 to 5 are the
+note as it was decided on.
 
 Elm evaluates the right-hand side of a definition once. In C and WASM the specializer makes one instance of a polymorphic value per
 type it is used at, and evaluates each. JavaScript from `.elm` files is not affected.
@@ -100,3 +103,25 @@ instances of a function whose own type has the variable stops; nested `number` l
 ## 5. Separate finding
 
 Top-level values also start in another order without polymorphism: in TopMono Elm logs `a b c d`, C `a c b d`.
+
+## 6. ONCE-1: what is built
+
+**ONCE-a** (`Ficus.Mono.Spec.WorkerWindow`). The clones of `update`, `subscriptions`, `view` and the URL functions are made when the first
+`let` around the worker call is about to close (`beforeClose`, from `specLet` and `specDestructPoly`), once; `workerPhase` appends them. For
+the browser programs the worker call is in the overlay and the functions of the record are specialized in `main`'s window already.
+
+**ONCE-c** (`Ficus.Mono.Once`, after the specializer). Of the instances that one function makes of a value one prints: that with the
+most variables at Float, else the first. It is evaluated first, so a crash comes after Elm's lines. The right-hand sides of the others
+become `hush 1; let _hushN = .. in (hush -1; _hushN)`; `hush` adds to `fic_hushed` (`runtime/fic_debug.h`, `FIC_TLS` with `FIC_MT`) and `fic_log`
+returns while it is above 0. A function in the value runs later and prints. The same for top level values. Only a value that can reach a `Debug.log` is
+changed, or one that captures a reference (it may hold a function that logs) in a program that has a `Debug.log`.
+
+**Start order** (`Ficus.Mono.Spec.ElmOrder`, 80 lines). Elm's generator walks from `main` depth first and puts a definition after all it
+refers to, also inside its functions; the references are visited by name, then module, then package, shorter names first, then by
+bytes. The walk here does that when at least two top level values can print at the start, else the order (and the C) stays.
+
+**Found with it** (`Ficus.Mono.WrapperMain`): `let _ = Debug.log ..` or a constructor pattern around a worker in `main` was refused, and a `let`
+that nothing uses lost its line. Both now equal Elm.
+
+**Left**: E7 and E8 (ONCE-b; known differences in the step); time, and code size of nested lets, per type as before; the instance at Int computes
+with 64 bits (Big prints `int: 0`, a decision of its own).

@@ -71,7 +71,7 @@ ordered done extra root =
   where
     logs = Once.loggers done
     -- (ONCE-1) Elm's order of the references, where it can be seen
-    inOrder = case ElmOrder.elmRefs logs done of { Just refs -> \c _ -> refs c; Nothing -> \_ d -> maybe [] exprRefs (mdBody d) }
+    inOrder = case ElmOrder.elmRefs logs done root of { Just refs -> \c _ -> refs c; Nothing -> \_ d -> maybe [] exprRefs (mdBody d) }
     refsOf c = maybe [] (maybe [] exprRefs . mdBody) (Map.lookup c done)
     strongOf c = maybe [] (maybe [] (eagerRefs done) . mdBody) (Map.lookup c done)
     reachable = Set.toList (go Set.empty (extra ++ [root]))
