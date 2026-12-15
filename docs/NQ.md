@@ -3,7 +3,7 @@
 Plain POSIX sh in `nq/`; no daemon, no cron. State (ignored by git): `nq/jobs` pending, `nq/done` and `nq/failed`
 finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (binary of a build step).
 
-**Submit.** `[BIN=elmficX] [MINFREE_GB=8] nq/submit.sh NAME WORKTREE COMMIT STEP...` writes
+**Submit.** `[BIN=elmficX] [MINFREE_GB=8] [MERGE_REASON="..."] nq/submit.sh NAME WORKTREE COMMIT STEP...` writes
 `nq/jobs/<timestamp>-NAME.job` (shell key=value). Refused when HEAD is not COMMIT, tracked files are changed
 (untracked files are allowed), a step is unknown, or NAME is already pending for another branch. A pending job of the
 same branch (of the same worktree when HEAD is detached), whatever its name, is replaced: it is moved to `nq/replaced/` and
@@ -23,6 +23,15 @@ submit says so (GATES-speed2; it would go stale or test an older commit). A STEP
 
 **Post jobs.** `nq/post-steps.txt` is the step list of the full post job (build, every gate step in gates.sh order, summary; INTEG-7: ficus-post-21 plus dx0 t1a e1p-identity a3b-identity jsfeat). Submit with `nq/submit.sh ficus-post-NN WT COMMIT $(cat nq/post-steps.txt)`; add a new gate step to the file when it is added to gates.sh.
 
+**Refusals (GATES-R4a, `nq/jobcheck.py`).** (1) A post job (NAME starts with `ficus-post`) whose list lacks a step of the
+worktree's gates.sh, unless `nq/post-exclude.txt` names the step with a reason. (2) A job whose commit merges branches that
+ficus does not hold, unless each merged head has a finished job (pass or fail) that ran the steps `affected.py` gives for it
+(commits after that job may only change files that affect no step), or `MERGE_REASON` says why; it goes into the summary.
+(3) `BIN` without a build step: the commit that `BIN version` prints must have the same compiler sources as COMMIT.
+
+The summary names the commit of each repository under `W/tests` (`TESTS_lib=...`), and `nq/logs/NAME/` holds every step's
+output file.
+
 **Run.** `[NQ_JOBS=3] nq/run.sh [--until HH:MM] [--once]` runs pending jobs in name order, up to NQ_JOBS at once
 (GATES-speed; a started job moves to `running/`). Per job: wait until MemAvailable >= MINFREE_GB; when the worktree's
 gates.sh uses `ficus-tests/gatelock.sh`, every step takes its own lock (heavy steps exclusive, others shared, at most 4,
@@ -33,7 +42,9 @@ again (else `stale`), run every step, write the summary, move the job. Without `
 empty; with it, it waits for later submissions and starts no job after HH:MM. `--once` runs one job.
 
 **Verdicts.** Gate steps are judged on their printed tails: FAIL (not XFAIL), REGRESSION, Traceback, missing files,
-a nonzero "differ/failed/missed/DIFF/not PASS" count, a nonzero `runtime` count. Expected nonzero counts
+a nonzero "differ/failed/missed/DIFF/not PASS" count, a nonzero `runtime` count. A count in a step's `expected:` text
+is exact, or a minimum when written `>=N`; whole numbers only. A SKIP, a report of zero work, a silent step and an elmdiff
+difference that `nq/expected.txt` does not name also fail; that file allows a line. Expected nonzero counts
 show as fail: read the tail in the summary.
 
 **Morning.** `nq/report.sh ["since"]` (default "14 hours ago") prints one table.

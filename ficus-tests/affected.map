@@ -77,7 +77,7 @@ compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : *
 targets/** : suite
 
 # the runner and its helpers (GATES-speed): a smoke of the runner, plus the harnesses each helper changes
-nq/** ficus-tests/gates.sh ficus-tests/gatelock.sh ficus-tests/gateverdict.py ficus-tests/gateverdict_test.sh ficus-tests/affected.py ficus-tests/affected.map : @runner
+nq/** ficus-tests/gates.sh ficus-tests/gatelock.sh ficus-tests/gateverdict.py ficus-tests/gateverdict_test.sh ficus-tests/gatesr4a_test.py ficus-tests/affected.py ficus-tests/affected.map : @runner
 ficus-tests/gatecache.py ficus-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
 ficus-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
 ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid

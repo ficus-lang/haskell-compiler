@@ -25,6 +25,15 @@ memgb() { awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo; }
 FAILRE='Traceback|REGRESSION|(^|[^X])FAIL|No such file|cannot open|command not found|(^|[^0-9.])[1-9][0-9]* (differ|failed|failures|missed|DIFF|CRASH|not PASS)'
 EXPECTED=${NQ_EXPECTED:-$NQ/expected.txt}   # "step exact-line": a by-design failure line of that step (it does not fail the step)
 
+# GATES-R4a: "TESTS_name=commit [modified]" of each repository under W/tests (inputs of the run that the job's commit does not fix)
+tests_commits() {
+  for r in "$(dirname "$WORKTREE")"/tests/*/; do
+    [ -e "$r.git" ] || continue
+    n=${r%/}; dirty=; [ -z "$(git -C "$r" status --porcelain 2>/dev/null)" ] || dirty=" (modified)"
+    echo "TESTS_${n##*/}=$(git -C "$r" rev-parse --short=8 HEAD 2>/dev/null)$dirty"
+  done
+}
+
 # the gates.sh text with only the steps in $1 (space separated), without its lock, with W, R and B fixed
 gates_subset() {
   awk -v want=" $1 " -v w="$(dirname "$WORKTREE")" -v r="$WORKTREE" -v b="$BINPATH" '
@@ -75,7 +84,7 @@ flush_gates() {
   echo "=== nq gates:$GROUP $(date +%T)" >> "$LOG"
   start=$(($(wc -l < "$LOG") + 1)); gs=$WORK/gates-subset.sh
   gates_subset "$GROUP" > "$gs"
-  S= bash "$gs" >> "$LOG" 2>&1; rc=$?
+  S= GATE_LOGS="$GATE_DIR" bash "$gs" >> "$LOG" 2>&1; rc=$?
   gate_verdicts "$start" "$GROUP" > "$WORK/verdicts"
   while read -r gn st d why; do
     { [ -n "$why" ] && echo "verdict: ${why#-- }"; gate_tail "$start" "$gn"; } > "$WORK/tail"; record "$gn" "$st" "$d" "$WORK/tail"
@@ -106,14 +115,16 @@ run_one() {   # step: build or run:FILE
 summary() {   # result
   { echo "NAME=$NAME"; echo "RESULT=$1"; echo "WORKTREE=$WORKTREE"; echo "BRANCH=$BRANCH"; echo "COMMIT=$COMMIT"
     echo "STEPS=$STEPS"; echo "SUBMITTED=$SUBMITTED"; echo "STARTED=$T0"; echo "FINISHED=$(date +%s)"
-    echo "SECONDS=$(($(date +%s) - T0))"; echo "FIRST_FAIL=${FIRST:--}"; echo "LOG=$LOG"; echo
+    echo "SECONDS=$(($(date +%s) - T0))"; echo "FIRST_FAIL=${FIRST:--}"; echo "LOG=$LOG"
+    [ -n "$MERGE_REASON" ] && echo "MERGE_REASON=$MERGE_REASON"
+    cat "$WORK/tests" 2>/dev/null; echo
     cat "$STEPFILE" 2>/dev/null
     [ -n "$FIRST" ] && [ -s "$TAILF" ] && { echo; echo "--- last 30 lines of $FIRST"; cat "$TAILF"; }
   } > "$NQ/done/$NAME.summary"
 }
 
 run_job() (   # a subshell: the whole-job lock (fd 9, older gates.sh only) is released when it ends
-  JOB=$1; NAME= WORKTREE= BRANCH= COMMIT= STEPS= BIN= MINFREE_GB=8 SUBMITTED=
+  JOB=$1; NAME= WORKTREE= BRANCH= COMMIT= STEPS= BIN= MINFREE_GB=8 SUBMITTED= MERGE_REASON=
   . "$JOB"
   while [ "$(memgb)" -lt "$MINFREE_GB" ]; do
     past && { say "$NAME: $(memgb) GB available < $MINFREE_GB GB and past --until: left pending"; mv "$JOB" "$NQ/jobs/"; exit 3; }
@@ -131,6 +142,10 @@ run_job() (   # a subshell: the whole-job lock (fd 9, older gates.sh only) is re
   LOG=$NQ/logs/$NAME.log; WORK=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/nq.XXXXXX")
   trap 'rm -rf "$WORK"' EXIT; trap 'exit 143' TERM INT
   STEPF=$WORK/steps; STEPFILE=$STEPF; TAILF=$WORK/firsttail; FIRST=; T0=$(date +%s); : > "$STEPF"
+  tests_commits > "$WORK/tests"
+  # GATES-R4a: gates.sh copies the steps' output files here; those of an earlier job of this name go
+  GATE_DIR=$NQ/logs/$NAME
+  case $NAME in .|..|'') GATE_DIR=;; *) rm -f "$GATE_DIR"/*.txt "$GATE_DIR"/*.log;; esac
   { echo "=== nq job $JOB $(date '+%F %T')"; cat "$JOB"; } > "$LOG"
   case $BIN in '') BINPATH=;; /*) BINPATH=$BIN;; *) BINPATH=$(dirname "$WORKTREE")/bin/$BIN;; esac
   HEAD=$(git -C "$WORKTREE" rev-parse HEAD 2>/dev/null)
