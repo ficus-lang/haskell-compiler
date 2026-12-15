@@ -1,8 +1,8 @@
-"""gen.py -- random Elm programs for run.py (DESTRUCT-poly): let patterns that bind functions, records, lists and numbers with polymorphic
+"""letgen.py -- random Elm programs for run.py (DESTRUCT-poly): let patterns that bind functions, records, lists and numbers with polymorphic
 types, used directly, in local functions (also recursive ones), on the right hand side of other let patterns, and at one to three types.
 Plain Elm, so Elm's own output is the reference.
 
-  python3 gen.py SEED > Main.elm
+  python3 letgen.py SEED > Main.elm
 
 `snippet` gives one such let as an expression of a given type, for the generators of erase1 and liftconst."""
 import random, sys
@@ -191,7 +191,7 @@ def snippet(r, fresh, x, y, other):
         (["( ( %s, _ ), %s ) = ( ( \\%s %s -> if %s > 2 then %s else %s, 0 ), %d )" % (f, h, a, b, "List.length [ %s ]" % a, a, b, c), "%s %s = %s %s" % (g, k, f, k)], "two"),
     ])
     if use is None: e = "(if List.isEmpty [ %s ( %s, %s ) ] then %s else %s (%s ( %s, %s )))" % (g, other, x, y, f, g, other, x)
-    elif use == "list": e = "(case ( %s %s, %s %s ) of\n            ( %s :: _, _ :: _ ) -> %s\n            _ -> %s)" % (g, x, g, other, a + "q", a + "q", y)
+    elif use == "list": e = "(Maybe.withDefault %s (List.head (if List.isEmpty (%s %s) then [] else %s %s)))" % (y, g, other, g, x)
     elif use == "rec": e = "(if List.isEmpty [ %s %s { v = %s, u = 1 } ] then %s else %s %s { v = %s, w = 'w' })" % (g, other, other, y, g, x, y)
     elif use == "two": e = "(if List.isEmpty [ %s %s %s ] then %s else %s %s %s)" % (g, other, other, x, g, y, x)
     else: e = "(if List.isEmpty [ %s %s ] then %s else %s %s)" % (g, other, y, g, x)

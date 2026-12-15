@@ -3,7 +3,9 @@ parameters, recursive through List and Maybe, in records, tuples and other types
 and loop over them, and the results printed. Plain Elm, so Elm's own output is the reference.
 
   python3 gen.py SEED > Main.elm"""
-import random, sys
+import os, random, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "destruct")); import letgen  # noqa: E402  (DESTRUCT-poly)
 
 INT, FLOAT, STR, CHAR, BOOL, UNIT = [(n,) for n in ("Int", "Float", "String", "Char", "Bool", "()")]
 SCALARS = [INT, FLOAT, STR, CHAR, BOOL, UNIT]
@@ -133,7 +135,7 @@ class G:
     def lit(self, t, env, d, ind):
         k = t[0]; e = lambda x: self.expr(x, env, d - 1, ind)
         if t == INT: return str(self.r.randint(0, 99)) if self.r.random() < .7 else "(-%d)" % self.r.randint(1, 9)
-        if t == FLOAT: return self.ch("0.5", "1.25", "3.0", "100.75", "(-2.5)")      # no `3`: a known bug, older than ERASE-1 (a `number` captured from a let pattern)
+        if t == FLOAT: return self.ch("0.5", "1.25", "3", "3.0", "100.75", "(-2.5)")      # (`3` in a let pattern: cases/C17LetNumber.elm, DESTRUCT-poly)
         if t == STR: return self.ch('""', '"a"', '"xy z"', '"q\\"t"', '"é"')
         if t == CHAR: return self.ch("'a'", "'Z'", "'é'")
         if t == BOOL: return self.ch("True", "False")
@@ -163,6 +165,9 @@ class G:
         e = lambda x, more=[]: self.expr(x, env + more, d - 1, ind + 8)
         sp = " " * ind; x = self.r.random()
         if x < .1: return "(if %s then %s else %s)" % (e(BOOL), e(t), e(t))
+        if .1 <= x < .115:      # DESTRUCT-poly: functions, records and lists in a let pattern, used in a local function at two types
+            other = self.type(1); ls, b = letgen.snippet(self.r, self.fresh, e(t), e(t), e(other))
+            return "(\n%slet\n%s\n%sin\n%s%s)" % (sp, "\n\n".join("%s    %s" % (sp, l) for l in ls), sp, sp, b)
         if x < .22 and env:
             v, s = self.ch(*env)
             if s[0] in ("U", "Tup", "Maybe", "List") and s != t or s[0] == "U": return self.case(t, v, s, env, d, ind)

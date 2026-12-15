@@ -14,13 +14,16 @@ repeated lines `label: ..` count once.
 Legs, each with Elm's output: --rc gcc -O2 (no warning of -Wall -Wextra -pedantic), --rc gcc ASan + UBSan with 0 live objects at the end,
 --no-rc gcc -O2, --no-rc clang ASan + UBSan (its memory is never freed: no leak check).
 
-usage: run.py --elm BIN --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
+Random programs (letgen.py, --programs N from --seed S): Elm's output under node against --rc gcc ASan + UBSan 0 live and --no-rc clang ASan + UBSan.
+
+usage: run.py --elm BIN --elm-home DIR [--ref ELM0193] [--golden] [--only a,b,random] [--programs 60] [--seed 1]
 """
 import argparse, json, os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import RT, WARN, WS, Run      # noqa: E402
+sys.path.insert(0, HERE); import letgen      # noqa: E402
 
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5", "120"]
 NOISE = ("FIC_STATS", "FIC_DROP_ALL", "Compiled in DEV mode")
@@ -94,11 +97,35 @@ def program(a, t, env, tmp, case):
         else: t.good(tag)
 
 
+def random_program(a, t, env, tmp, seed):
+    name = "random%d" % seed; d = os.path.join(tmp, name); os.makedirs(os.path.join(d, "src"))
+    with open(os.path.join(d, "elm.json"), "w") as f: json.dump(ELM_JSON, f)
+    with open(os.path.join(d, "src", "Main.elm"), "w") as f: f.write(letgen.program(seed))
+    bad = []
+    p = subprocess.run(CAP + [a.ref, "make", "src/Main.elm", "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
+    r = subprocess.run(CAP + ["node", "-e", "require('./x.js').Elm.Main.init()"], cwd=d, env=env, capture_output=True, text=True)
+    want = clean(r.stdout)
+    if p.returncode or r.returncode or not want: t.fail("%s: elm: %s" % (name, (p.stdout + p.stderr + r.stderr)[-900:])); return
+    for mode, cc, flags, extra in (LEGS[1], LEGS[3]):
+        p = subprocess.run(CAP + [a.elm, "make", "src/Main.elm", "--output=%s.c" % mode, "--" + mode], cwd=d, env=env, capture_output=True, text=True)
+        if p.returncode: bad.append("--%s: compiler: %s" % (mode, (p.stdout + p.stderr)[-900:])); continue
+        b = subprocess.run(CAP + [cc, "-std=gnu99", "-ffp-contract=off", *flags, "-I", RT, mode + ".c", "-o", mode, "-lm", "-lpthread"], cwd=d, capture_output=True, text=True)
+        if b.returncode: bad.append("--%s: C compiler: %s" % (mode, b.stderr[-600:])); continue
+        r = subprocess.run(CAP + ["./" + mode], cwd=d, env=dict(env, **extra), capture_output=True, text=True); got = clean(r.stdout)
+        if r.returncode: bad.append("--%s: exit %d: %s" % (mode, r.returncode, r.stderr[:600]))
+        elif got != want: bad.append("--%s: output differs: %s" % (mode, [(x, y) for x, y in zip(got.splitlines(), want.splitlines()) if x != y][:2]))
+        elif mode == "rc" and " live 0 " not in r.stderr: bad.append("--rc: not 0 live objects at the end: " + r.stderr[-300:])
+    if bad: t.fail("%s: %s" % (name, " | ".join(bad)))
+    else: t.ok += 1
+    shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--ref", default=os.path.join(WS, "bin", "elm0193"))
     ap.add_argument("--golden", action="store_true"); ap.add_argument("--only")
+    ap.add_argument("--programs", type=int, default=60); ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
     a.elm, a.ref = os.path.abspath(a.elm), os.path.abspath(a.ref)
     env = dict(os.environ, ELM_HOME=os.path.abspath(a.elm_home)); env.pop("FICUS_HOME", None)
@@ -106,8 +133,10 @@ def main():
     t = Run()
     with tempfile.TemporaryDirectory(prefix="destruct-", dir=os.environ.get("TMPDIR")) as tmp:
         for case in cases: (golden if a.golden else program)(a, t, env, tmp, case)
-    print("destruct: %d cases, %d ok, %d failures" % (len(cases), t.ok, t.bad))
-    return 1 if t.bad or not cases else 0
+        seeds = [] if a.golden or a.only and "random" not in a.only.split(",") else range(a.seed, a.seed + a.programs)
+        for seed in seeds: random_program(a, t, env, tmp, seed)
+    print("destruct: %d cases, %d random programs, %d ok, %d failures" % (len(cases), len(seeds), t.ok, t.bad))
+    return 1 if t.bad or not (cases or seeds) else 0
 
 
 if __name__ == "__main__":
