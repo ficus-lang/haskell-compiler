@@ -22,3 +22,7 @@ e2review/R9Slow.fic * DESTRUCT-poly: a let pattern with polymorphic names is spe
 * * RUNTIME R2c-small: fic_alloc_cold, fic_jd_const eq argument, -Wstringop-overread pragma; WIN-B: the Windows sections of the runtime (the Linux objects are identical, docs/notes/WIN-B.md); STR-1: fic_us_slice and fic_us_uncons (fic_ustring.h) pass on the code point count they know; STR-2: string positions in UTF-16 units (fic_base.h, fic_string.h, fic_ustring.h, fic_parser.h, fic_regex.h), the member `units` of fic_string
 jsondeep * R2c-small 2: Json.Decode.succeed has the fourth argument of fic_jd_const (NULL here: the constant is an enum, no == helper); the only program text that differs
 jsondeep1m * R2c-small 2: as jsondeep (the same program at depth 1,000,000)
+# STR-2 (feat/str2): positions in UTF-16 units
+lit * STR-2: the length in the static literals of the three characters above U+FFFF is 2
+regexex * STR-2: FicOverlayRegex.next goes on by two units after an empty match before a character above U+FFFF (and the line numbers of the overlay)
+indirectregex * STR-2: as regexex
