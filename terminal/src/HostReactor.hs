@@ -32,7 +32,7 @@ unitText cFile loop =
   $(embedFiles [ "runtime/fic_host_pre.h" ]) ++ "\n#include \"fic_host.h\"\n"
   ++ WasmReactor.glueText cFile loop
   ++ "\n" ++ $(embedFiles [ "runtime/fic_host_ids.c" ])      -- GUI-U1: the checks of ids the program never issued
-  ++ "\n" ++ $(embedFiles [ "runtime/fic_host_rx.c" ])
+  ++ "\n" ++ $(embedFiles [ "runtime/fic_win_zone.h", "runtime/fic_host_rx.c" ])     -- WIN-C: the first is empty but on Windows
 
 
 -- | compile the program of `cFile` as the native reactor and link the executable `app` (a GUI host) with the library of `dir`

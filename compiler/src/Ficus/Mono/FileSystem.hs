@@ -64,12 +64,12 @@ taggedSource bytes time full =
 
 
 fsRuntime :: String
-fsRuntime = $(embedFiles [ "runtime/fic_fs.h" ])
+fsRuntime = $(embedFiles [ "runtime/fic_win_fs.h", "runtime/fic_fs.h" ])     -- WIN-C: the first is empty but on Windows
 
 
 -- | T1c-4: the same for an MT program with Concurrent's scheduler: an out of memory end waits at most 100 ms for stdout
 fsRuntimeMt :: String
-fsRuntimeMt = $(embedFilesMt [ "runtime/fic_fs.h" ])
+fsRuntimeMt = $(embedFilesMt [ "runtime/fic_win_fs.h", "runtime/fic_fs.h" ])
 
 
 fsJsRuntime :: String

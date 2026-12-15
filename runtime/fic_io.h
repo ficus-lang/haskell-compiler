@@ -10,7 +10,7 @@
  *     (the patched loops test fic_io_code), the generated main tears the program down as at a natural end (so a counted build still
  *     ends with 0 live objects) and returns the code (fic_io_status).
  *   - SIGPIPE: a write to a closed stdout or stderr ends the program quietly with exit code 141 (fic_io_setup, called first by main).
- *     The handler only calls _exit (async-signal-safe); nothing is flushed or torn down.
+ *     The handler only calls _exit (async-signal-safe); nothing is flushed or torn down. Windows: the same code, fic_win_out.h (WIN-C).
  */
 #ifndef FIC_IO_H
 #define FIC_IO_H
@@ -35,7 +35,7 @@ static void fic_io_sigpipe(int sig) { (void)sig; _exit(141); }
 
 static FIC_UNUSED void fic_io_setup(void) { signal(SIGPIPE, fic_io_sigpipe); }
 #else
-static FIC_UNUSED void fic_io_setup(void) { }      /* WASI, Windows: no SIGPIPE */
+static FIC_UNUSED void fic_io_setup(void) { }      /* WASI: no SIGPIPE; Windows: fic_win_out.h */
 #endif
 
 static FIC_UNUSED int fic_io_status(void) { return fic_io_code < 0 ? 0 : fic_io_code; }

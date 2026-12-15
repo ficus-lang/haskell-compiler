@@ -425,8 +425,13 @@ int fic_host_zone(int32_t *offset, char *buf, int cap) {
     *offset = (int32_t)(days * 1440 + (int64_t)(lt.tm_hour - gt.tm_hour) * 60 + (int64_t)(lt.tm_min - gt.tm_min));
   }
   if (tz != NULL && *tz == ':') tz++;
+#ifdef _WIN32                                               /* WIN-C (fic_win_zone.h) */
+  { int64_t m; if (tz != NULL && fic_win_zone_at(tz, (double)t * 1000, &m)) *offset = (int32_t)m; }
+#endif
   if (tz != NULL && *tz != 0 && strchr(tz, ',') == NULL) name = tz;
-#ifndef _WIN32                                              /* WIN-A: no IANA name on Windows yet (WIN-1.md, zone name) */
+#ifdef _WIN32
+  else if (fic_win_zone_name(lk, (int)sizeof lk)) name = strcmp(lk, "Etc/UTC") == 0 ? "UTC" : lk;
+#else
   else {
     ssize_t k = readlink("/etc/localtime", lk, sizeof lk - 1);
     if (k > 0) {

@@ -125,6 +125,7 @@ typedef intptr_t fic_loop_fd;                      /* a SOCKET, a HANDLE, or 0: 
 typedef void (*fic_loop_fn)(intptr_t handle, int revents, void *env);
 typedef struct { int id; fic_loop_fd fd; short events; fic_loop_fn cb; void *env; int kind, sel; } fic_loop_w;     /* sel: fic_win_wait.h */
 static void (*fic_loop_sock_gone)(uintptr_t s);    /* fic_win_wait.h's, once a socket was waited for */
+static void (*fic_loop_sock_told)(uintptr_t s);    /* the same, once a connection was refused (WIN-C) */
 static int fic_win_poll(size_t n, int t);
 #define fic_loop_read0(fd, p, n) ((void)(fd), fic_win_in_read((p), (n)))     /* the read of fd 0 after its POLLIN */
 #else
@@ -238,6 +239,9 @@ static FIC_UNUSED int fic_loop_wait(double ms) {
     fic_loop_w *w;
     if (fic_loop_pf_id[i] == 0 || fic_loop_pf[i].revents == 0) continue;
     w = fic_loop_find(fic_loop_pf_id[i]);            /* removed by an earlier callback of this round: not called */
+#ifdef _WIN32
+    if (w != NULL && w->kind == FIC_WATCH_SOCKET && fic_loop_sock_told != NULL) fic_loop_sock_told((uintptr_t)w->fd);
+#endif
     if (w != NULL) { w->cb(w->fd, fic_loop_pf[i].revents, w->env); ran++; }
   }
   return ran;

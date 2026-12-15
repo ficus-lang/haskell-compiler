@@ -93,7 +93,8 @@ bodyUsesZone body = any (`List.isInfixOf` body) ["fic_task_zone()", "fic_task_he
 -- under other names: the offset is still the native one).
 --
 -- * native C: the offset as before; the name is the IANA name, unchanged (TZ without a leading ':', a path after `zoneinfo/`, else
---   the target of /etc/localtime after `zoneinfo/`, else "UTC"; "Etc/UTC" is "UTC" as under node).
+--   the target of /etc/localtime after `zoneinfo/`, else "UTC"; "Etc/UTC" is "UTC" as under node). Windows (WIN-C): the name of
+--   Windows' own ICU in place of the link, and the offset of a zone named by TZ from ICU too (runtime/fic_win_zone.h).
 -- * the WASM reactor (FIC_WASM_REACTOR, runtime/fic_wasm_reactor.c): both come from the host import `ficus.host_zone` of the shim
 --   (runtime/fic_wasm_shim.js): the offset is -getTimezoneOffset() now and the name Intl's timeZone, as Elm's kernels read them; a
 --   host without a name (-1) gives "", which overlay/FicOverlayTime.elm turns into `Offset` as Elm's catch does.
@@ -103,7 +104,7 @@ patchZone text =
       t2 <- replaceOnce "static fic_ref fic_zone_name(void) {" "static FIC_UNUSED fic_ref fic_zone_name_e2(void) {" t1
       replaceOnce "/* Random.generate (step 6)" (zoneText ++ "/* Random.generate (step 6)") t2
   where
-    zoneText = unlines
+    zoneText = $(embedFiles [ "runtime/fic_win_zone.h" ]) ++ unlines
       [ "/* WEB-misc (Ficus.Mono.WebMisc.patchZone): the zone of Time.here and Time.getZoneName. Native: the offset as before and the"
       , "   IANA name unchanged (node gives ICU's names for renamed zones). WASM reactor: both from the host (fic_wasm_shim.js host_zone). */"
       , "#ifdef FIC_WASM_REACTOR"
@@ -130,7 +131,15 @@ patchZone text =
       , "  return r;"
       , "}"
       , "#else"
-      , "static int64_t fic_zone_offset(void) { return fic_zone_offset_e2(); }"
+      , "static int64_t fic_zone_offset(void) {"
+      , "#ifdef _WIN32"
+      , "  const char *tz = getenv(\"TZ\");"
+      , "  int64_t m;"
+      , "  if (tz != NULL && *tz == ':') tz++;"
+      , "  if (tz != NULL && fic_win_zone_at(tz, fic_time_now_ms(), &m)) return m;"
+      , "#endif"
+      , "  return fic_zone_offset_e2();"
+      , "}"
       , "static fic_ref fic_zone_name_of(const char *z) {"
       , "  const char *p = strstr(z, \"zoneinfo/\");"
       , "  if (p != NULL) z = p + 9;"
@@ -147,6 +156,8 @@ patchZone text =
       , "    ssize_t n = readlink(\"/etc/localtime\", buf, sizeof buf - 1);"
       , "    if (n > 0) { buf[n] = 0; if (strstr(buf, \"zoneinfo/\") != NULL) return fic_zone_name_of(buf); }"
       , "  }"
+      , "#elif defined(_WIN32)"
+      , "  { char buf[400]; if (fic_win_zone_name(buf, (int)sizeof buf)) return fic_zone_name_of(buf); }"
       , "#endif"
       , "  return fic_zone_name_of(\"UTC\");"
       , "}"

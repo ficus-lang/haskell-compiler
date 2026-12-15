@@ -362,8 +362,7 @@ compile flag debug cFile exe objects linkFlags =
                       run cc args "@@ C COMPILER FAILED"
                         ( "The C compiler failed on the generated C, so there is no executable " ++ exe ++ ".\n"
                           ++ "\n"
-                          ++ "--target=win64 does not yet build a program that uses FileSystem: the compiler then stops in fic_fs.h's code.\n"
-                          ++ "Any other failure is probably a bug in Ficus." )
+                          ++ "This is probably a bug in Ficus." )
 
 
 -- | a shim of the "c-ffi" settings (NativeFfi), as Native.compileUnit
