@@ -23,8 +23,8 @@ compiler (WIN-C). Checked under Wine 11.23 only: full kit 210 of 210, gate step 
 - winpthreads' `pthread_create` commits the whole stack it is given. The workers (1 GB each) are therefore started with
   `_beginthreadex` and a reservation.
 - winpthreads refuses `CLOCK_MONOTONIC` for condition variables: relative waits, as on macOS.
-- At a crash or exit beside workers a helper thread flushes stdout, at most 100 ms.
-- Windows gives `FD_WRITE` only after a failed send, so a POLLOUT watch that is not ready is polled every 20 ms. A GUI host needs this too.
+- At an exit beside workers a helper thread flushes stdout (at most 100 ms).
+- Windows gives `FD_WRITE` only after a failed send, so an unready POLLOUT watch is polled every 20 ms. GUI hosts need this too.
 
 ## Linux
 
