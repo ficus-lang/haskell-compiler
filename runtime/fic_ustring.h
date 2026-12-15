@@ -108,6 +108,7 @@ static fic_ref fic_us_slice(int64_t from, int64_t to, fic_ref s) {
   if (from < 0) { from += n; if (from < 0) from = 0; } else if (from > n) from = n;
   if (to < 0) { to += n; if (to < 0) to = 0; } else if (to > n) to = n;
   if (from >= to) return fic_str_new("", 0);
+  if (n == FIC_STR(s)->len) return fic_str_new_units(FIC_STR(s)->data + from, to - from, to - from);     /* ASCII */
   bf = fic_us_at(s, from, &hf);
   bt = fic_us_at(s, to, &ht);
   if (!hf && !ht) return fic_str_new_units(FIC_STR(s)->data + bf, bt - bf, to - from);     /* the count is known: not counted again (STR-1) */

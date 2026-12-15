@@ -52,6 +52,23 @@ static void slice(int kind, fic_ref s, int64_t from, int64_t to) {
   fic_drop(r);
 }
 
+/* the count of eight bytes at a time against the rule, at every start and for lengths around the block of 255 words */
+static void count(void) {
+  static const int64_t around[] = { 0, 16, 2040, 4080 };
+  char buf[4200];
+  int64_t i, n, c;
+  int kind, start, a;
+  for (kind = 0; kind < 5; kind++) {
+    char *o = buf;
+    for (i = 0; o < buf + 4190; i++) o += fic_us_put(o, chars[kind][i % 4]);
+    for (start = 0; start < 9; start++) for (a = 0; a < 4; a++) for (n = around[a] - (a > 0 ? 9 : 0); n < around[a] + 10; n++) {
+      c = 0;
+      for (i = 0; i < n; i++) { unsigned char b = (unsigned char)buf[start + i]; if ((b & 0xC0u) != 0x80u) c += b >= 0xF0u ? 2 : 1; }
+      if (fic_str_units_of(buf + start, n) != c) { bad++; printf("FAIL count kind %d start %d length %lld\n", kind, start, (long long)n); }
+    }
+  }
+}
+
 int main(void) {
   static const int64_t sizes[] = { 0, 1, 2, 5, 17, 200 };
   int kind, si;
@@ -84,6 +101,7 @@ int main(void) {
       fic_drop(t); fic_drop(s);
     }
   }
+  count();
   fic_us_release();
   printf("%s\n", bad == 0 ? "ok   the cached length of slice and uncons" : "FAIL the cached length of slice and uncons");
   return bad != 0 || fic_shutdown() != 0;
