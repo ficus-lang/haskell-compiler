@@ -31,7 +31,8 @@
 // Host bindings (W2b): hosts = { <kind>: (request, { signal, token }) => result or Promise<result> }, one handler per kind (WEB-http,
 // DOM and FFI-e2 add theirs). A binding of the program calls the handler of its kind with its request (a string); the result (a string,
 // else JSON.stringify'd) resumes the binding, a rejection (or a throw) fails it with the error's message. The answer always goes back on a
-// later microtask, never inside the program's call (the program refuses that). An unknown kind fails with "no host for kind <kind>".
+// later microtask, never inside the program's call (the program refuses that). An unknown kind (GUI-R3a: one that
+// is not an own property of hosts) fails with "no-host: <kind>", the NoHost of Ficus.Host; the pages pass globalThis.ficusHosts.
 // A cancelled binding (its process was killed, or app.stop()) aborts the handler's signal; its later answer is dropped.
 // app.stop() ends the program (pending bindings cancelled, timers dropped, the native teardown, FIC_STATS / FIC_DROP_ALL reports);
 // called inside a call of the program (a port subscriber) it returns -1 and the stop runs when the outermost call returns (R2 #3);
@@ -123,7 +124,7 @@ export async function init(options = {}) {
       inFlight.set(token, ctrl);
       const handler = Object.prototype.hasOwnProperty.call(hosts, kind) ? hosts[kind] : null;
       let answer;
-      if (handler === null) answer = Promise.reject(new Error("no host for kind " + kind));
+      if (handler === null) answer = Promise.reject(new Error("no-host: " + kind));
       else {
         try { answer = Promise.resolve(handler(req, { signal: ctrl.signal, token })); }
         catch (e) { answer = Promise.reject(e); }

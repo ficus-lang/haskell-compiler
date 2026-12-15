@@ -61,7 +61,7 @@ AUDITED = [
     ("Kernel.hs", '("elm/json:Json.Decode.andThen", "oo")', "fic_jd_andthen: f and d1 stored"),
     ("WebMisc.hs", '("elm/url:Url.percentEncode", 1, "b")', "fic_url_encode: s read"),
     ("WebMisc.hs", '("elm/url:Url.percentDecode", 1, "b")', "fic_url_decode: s read"),
-    ("WasmHost.hs", '(hostTaskKernelId, 2, "oo")', "fic_host_task: kind and req stored in the task"),
+    ("WasmHost.hs", '(hostTaskKernelId, 2, "oo"), (hostCallKernelId, 2, "oo")', "fic_host_task: kind and req stored in the task"),
     ("BrowserFx.hs", '("elm/core:Browser.on", 3, "bbo")', "fic_bx_on: node, name read; f stored"),
     ("BrowserFx.hs", '("author/project:FicOverlayBrowser.navigate", 2, "so")', "fic_bx_nav: url stored"),
     ("BrowserFx.hs", '(decodeEventId, 2, "bb")', "fic_bx_decode: dec, val read"),

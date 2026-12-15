@@ -27,6 +27,7 @@ import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.FileSystem as FileSystem
 import qualified Ficus.Mono.Stdin as Stdin
+import qualified Ficus.Mono.HostApi as HostApi
 import Ficus.Mono.Embed (embedFiles)
 
 
@@ -52,7 +53,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem ]
+  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem, host ]
   ++ [ plain "Step" IterOverlay.stepFileName IterOverlay.stepSource, plain "Iter" IterOverlay.iterFileName IterOverlay.iterSource
      , plain "LList" IterOverlay.llistFileName IterOverlay.llistSource ]
   where
@@ -291,4 +292,19 @@ fileSystem =
         [ (k ++ "Raw", Runtime ("_FicFs_" ++ k))
         | k <- [ "readText", "writeText", "appendText", "readBytes", "writeBytes", "appendBytes", "exists", "metadata"
                , "listDirectory", "createDirectory", "createDirectoryAll", "removeFile", "removeDirectory", "rename" ] ]
+    }
+
+
+-- GUI-R3a: Ficus.Host, whose `call` asks globalThis.ficusHosts
+host :: JsOverlay
+host =
+  JsOverlay
+    { joModule = HostApi.hostModuleName
+    , joFile = HostApi.hostFileName
+    , joSource = HostApi.hostSource
+    , joMarker = Just HostApi.hostMarker
+    , joRuntimeId = "fic_host_call.js"
+    , joRuntime = HostApi.hostJsRuntime
+    , joBefore = [ ("elm/core", "Task", "succeed"), ("elm/core", "Task", "fail") ]
+    , joKernels = [ ("call", Runtime "_FicHost_call") ]
     }

@@ -23,7 +23,7 @@ import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.VecStore as VecStore
 import Ficus.Mono.Effects (Direction(..), leafHome, portOf)
 import Ficus.Mono.ManagerTable (pairIndex, mgrIndex)
-import Ficus.Mono.WasmHost (hostTaskKernelId)
+import Ficus.Mono.WasmHost (isHostKernel)
 import Ficus.Mono.WebHttp (httpSendKernelId)
 import Ficus.Mono.WebFile (fileCallName)
 import Ficus.Mono.Class
@@ -562,8 +562,8 @@ effectCall info name key args =
     ("elm/core:Concurrent.kill", [_]) -> call "fic_conc_kill"
     -- WEB-file: the kernels of the core package elm/file and Http.ficFileToken (runtime/fic_file.h; Ficus.Mono.WebFile)
     (n, _) | Just fn <- fileCallName n -> call fn
-    -- W2b: the host binding of the test-only module FicusWasmHostTest (runtime/fic_host_task.h; Ficus.Mono.WasmHost)
-    (n, [_, _]) | n == hostTaskKernelId -> call "fic_host_task"
+    -- W2b, GUI-R3a: the host binding of Ficus.Host.call and of the test-only module FicusWasmHostTest (runtime/fic_host_task.h; Ficus.Mono.WasmHost)
+    (n, [_, _]) | isHostKernel n -> call "fic_host_task"
     -- WEB-http: Http.ficSend of the core package elm/http (runtime/fic_http.h; Ficus.Mono.WebHttp)
       | n == httpSendKernelId -> call "fic_http_send"
     -- T1a-2: receiveWithin (its result, a Maybe, is a reference), channels and the effect manager

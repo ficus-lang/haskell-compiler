@@ -40,6 +40,7 @@ import Ficus.Mono.Overlay (overlayId, randomOverlayPrefix, vectorModuleId)
 import Ficus.Mono.Concurrent (concRedirect)
 import Ficus.Mono.Lazy (lazyRedirect)
 import Ficus.Mono.Cell (cellRedirect)
+import Ficus.Mono.HostApi (hostRedirect)
 import Ficus.Mono.Spec.IterRange (iterRangeRedirect)
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), calleeId, defIdOf, defKeyOf, moduleChars, regionText, schemeOf)
@@ -253,6 +254,8 @@ resolve se region e =
               | Just k <- concRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- LAZY-1a: makeLazy and lazyValue of the Lazy overlay
               | Just k <- lazyRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
+              -- GUI-R3a: Ficus.Host.call of the overlay
+              | Just k <- hostRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- T5-rules4: the read and the write of Kernel.IORef, with FICUS_SELFHOST=1
               | Just k <- cellRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- ITER-c: Iter.range/until at Int and the sized integers are counted loops (Ficus.Mono.Spec.IterRange)

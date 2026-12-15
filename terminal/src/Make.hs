@@ -49,6 +49,7 @@ import qualified Ficus.Mono.Lazy as Lazy
 import qualified Ficus.IterOverlay as IterOverlay
 import qualified Ficus.Mono.FileSystem as FsOverlay
 import qualified Ficus.Mono.Io as Io
+import qualified Ficus.Mono.HostApi as HostApi
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.Print as Print
 import qualified Ficus.Mono.PortsHeader as PortsHeader
@@ -675,6 +676,8 @@ writeOverlay root =
       writeFile (dir FP.</> Conc.concFileName) Conc.concSource     -- T1a: the Concurrent module (Ficus.Mono.Concurrent)
       writeFile (dir FP.</> Lazy.lazyFileName) Lazy.lazySource     -- LAZY-1a: the Lazy module (Ficus.Mono.Lazy)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Io.ioSources     -- IO-a: Cli and Console (Ficus.Mono.Io)
+      Dir.createDirectoryIfMissing True (FP.takeDirectory (dir FP.</> HostApi.hostFileName))
+      writeFile (dir FP.</> HostApi.hostFileName) HostApi.hostSource     -- GUI-R3a: Ficus.Host (Ficus.Mono.HostApi)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.sizedSources
       Flags.setExtraSrcDir (Just dir)
       -- the elm/parser overlay is a root module of the projects that depend on elm/parser
@@ -746,6 +749,7 @@ writeJsOverlays root =
       do  let file = dir FP.</> JsO.joFile o
           old <- Dir.doesFileExist file
           same <- if old then (== JsO.joSource o) <$> readFileStrict file else return False
+          Dir.createDirectoryIfMissing True (FP.takeDirectory file)     -- GUI-R3a: Ficus/Host.fic
           if same then return () else writeFile file (JsO.joSource o)
 
 
