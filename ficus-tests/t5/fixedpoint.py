@@ -9,7 +9,9 @@ T5-FP: the fixed point of the self-hosted compiler.
 The fixed point holds when C1 = C2 = C3, byte for byte (nothing is cut or ignored). Each make starts from a fresh project and a
 fresh package home, so no stage reads what another wrote. Every step runs as e1build.py's (systemd-run, MemoryMax=10G, no swap,
 timeout, /usr/bin/time); hashes, CPU time, peak memory and elapsed time are printed and written to WORK/fixedpoint.json.
---from 2 or 3 reuses what WORK already has of the earlier stages. Exit code 0: the fixed point holds and the smoke test passes."""
+--from 2 or 3 reuses what WORK already has of the earlier stages. Exit code 0: the fixed point holds and the smoke test passes.
+Before it runs: FICUS built from this tree, the HIE files of this tree and the translator (ficus-tools/t5/README.md, steps 1
+and 2); t5 refuses HIE files of other sources."""
 import argparse, filecmp, hashlib, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -118,7 +120,7 @@ def main():
             print("FAIL stage %d C differs from stage %d C, first at line %d:\n  %r\n  %r" % (n, n - 1, line, x, y))
 
     if a.end >= 2 and not a.no_smoke:
-        rc = subprocess.run([sys.executable, os.path.join(HERE, "e1smoke.py"), "--new", exe(2), "--ref", exe(1),
+        rc = subprocess.run([sys.executable, os.path.join(HERE, "e1smoke.py"), "--new", exe(2), "--ref", exe(1), "--gen", os.path.abspath(a.compiler),
                              "--work", os.path.join(work, "smoke"), "--only", "suite,test1"]).returncode
         results["smoke_exit"] = rc; save()
         bad += rc != 0

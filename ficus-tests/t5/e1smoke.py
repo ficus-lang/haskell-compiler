@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""e1smoke.py --new EXE --ref EXE [--work DIR] [--runs 3] [--only suite,test1,init,time]
+"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,init,time]
 T5-E1: the translated compiler (NEW, from e1build.py) against the Haskell one (REF) on what `make` and `init` do.
 
 suite  each program of ficus-tests/runall/suite.json: `make MAIN --output=main.c` in a copy of its project, the C byte for byte
-test1  the runner that REF's `ficus test` writes for ficus-tests/test1/project: `make src/<main> --output=runner.c`, both
+test1  the runner that GEN's (else REF's) `ficus test` writes for ficus-tests/test1/project: `make src/<main> --output=runner.c`, both
+       (T5-FP: a translated REF has no `test`, so the Haskell compiler is GEN then)
 init   `echo y | init` in an empty directory, every file it writes (and the exit code, the text)
 time   cold (fresh package home and project, every package built) and warm (a second `make`), RUNS times each, both:
        dx0's commands (init, the counter to HTML, Hello to .c) and test1's runner to .c; CPU s, peak MB, elapsed s
@@ -66,6 +67,7 @@ def copy_project(src, dst):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--new", required=True); ap.add_argument("--ref", required=True)
+    ap.add_argument("--gen")
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-e1-smoke"))
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--only", default="suite,test1,init,time")
@@ -107,7 +109,7 @@ def main():
         gen = os.path.join(work, "test1-gen")
         if not os.path.isdir(os.path.join(gen, "src")):
             proj = copy_project(os.path.join(ROOT, "ficus-tests", "test1", "project"), os.path.join(work, "test1-project"))
-            rc, _, _, _, out = run([comps["ref"], "test", "--seed", "42", "--fuzz", "25"], proj, env_for(fresh_home(os.path.join(work, "home-gen"))), os.path.join(work, "test1-gen.log"))
+            rc, _, _, _, out = run([os.path.abspath(a.gen) if a.gen else comps["ref"], "test", "--seed", "42", "--fuzz", "25"], proj, env_for(fresh_home(os.path.join(work, "home-gen"))), os.path.join(work, "test1-gen.log"))
             shutil.rmtree(gen, ignore_errors=True)
             shutil.copytree(os.path.join(proj, "elm-stuff", "ficus-test"), gen, ignore=shutil.ignore_patterns("elm-stuff", "runner"))
             # its own src by absolute path: in each copy, its own (the project's src and tests stay absolute)
