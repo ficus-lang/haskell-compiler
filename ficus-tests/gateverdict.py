@@ -24,7 +24,7 @@ of a printed dict in order; "no X" = no line contains X; "... xK" = K lines; an 
 "<step>: SKIP" (no WASI_SDK_PATH) stands for every item. Steps in NO_FORM have an expected text that their own output cannot
 show; they keep checks 1 and 2 only, as do steps without an expected text.
 """
-import argparse, re, sys
+import argparse, os, re, sys
 
 # expected text present, but not checkable from the step's output: why
 NO_FORM = {
@@ -165,9 +165,11 @@ def main():
             else: print("%-14s %s" % (n, " | ".join(items_of(exp[n]))))
         return 0
     ok_lines = set()
-    if a.expected:
+    # --expected (nq/run.sh: the main checkout's) and the nq/expected.txt that goes with these gates: a branch's own exceptions count
+    for path in (a.expected, os.path.join(os.path.dirname(os.path.abspath(a.gates)), "..", "nq", "expected.txt")):
+        if not path: continue
         try:
-            for l in open(a.expected, encoding="utf-8"):
+            for l in open(path, encoding="utf-8"):
                 l = l.rstrip("\n")
                 if l and not l.startswith("#") and " " in l: ok_lines.add(tuple(l.split(" ", 1)))
         except OSError: pass
