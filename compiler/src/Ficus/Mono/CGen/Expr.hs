@@ -36,6 +36,7 @@ import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, scoped, declare, local, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
 import Ficus.Mono.CGen.CText (constText, functionName, globalName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
+import Ficus.Mono.CGen.JsonEq (jdEqable)
 import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', variable, allocObj, nullary, nullaryOwned, allocObjAt)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
@@ -798,7 +799,11 @@ jsonBytesCall info cls name key args =
     constant kind x =
       Just $
         do  vs <- atomsTo info [(x, abiClass (mRep x))]
-            return ("fic_jd_const(" ++ kind ++ ", " ++ codeOf (mRep x) ++ ", " ++ wordMk (mRep x) (concat vs) ++ ")")
+            -- R2c-small 5: a constant that is a reference carries the `==` of its exact type (the key of `succeed` and `null`)
+            eq <- case key of
+                    Key [ByType t] | codeOf (mRep x) == "'p'", jdEqable info t -> helper (HJdEq t)
+                    _ -> return "NULL"
+            return ("fic_jd_const(" ++ kind ++ ", " ++ codeOf (mRep x) ++ ", " ++ wordMk (mRep x) (concat vs) ++ ", " ++ eq ++ ")")
 
     -- Result: Ok is constructor 0 (one field, the value), Err constructor 1 (the Error)
     run fn c =

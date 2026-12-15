@@ -219,6 +219,7 @@ data HKey
   | HPortDec MType             -- E2 step 7: JSON of an incoming port to a value (1, or 0 when the JSON does not fit the type)
   | HPortDecW MType            -- the same as a closure word (the run time's fic_port_decode)
   | HHash MType                -- A4b: the structural hash of a value of the exact type (fic_hash_N, uint64_t)
+  | HJdEq MType                -- R2c-small 5: `==` of the constant of a decoder (fic_jd_const), a word of the closure ABI (fic_jdeq_N, uint8_t)
   | HArrAt                     -- A4b: the element word at an index of an elm/core Array (Elm's Array.get without the check)
   deriving (Eq, Ord)
 
@@ -258,6 +259,7 @@ helper k =
         HPortDec _ -> "fic_pdec_"
         HPortDecW _ -> "fic_pdecw_"
         HHash _ -> "fic_hashh_"
+        HJdEq _ -> "fic_jdeq_"
         HArrAt -> "fic_arrat_"
 
 

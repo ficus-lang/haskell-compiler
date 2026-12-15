@@ -507,10 +507,13 @@ static fic_jdec *fic_jd_new(int kind, unsigned nptr, char code) {
   return d;
 }
 
-/* Decode.null x and Decode.succeed x: the constant is consumed */
-static fic_ref fic_jd_const(int kind, char code, fic_word x) {
+/* Decode.null x and Decode.succeed x: the constant is consumed. R2c-small 5: `eq` (or NULL) is the structural `==` of the generated
+   code at the exact type of a constant that is a reference; it is kept in the field c (not a counted reference: nptr is 1) */
+typedef uint8_t (*fic_jd_eqfn)(fic_ref, fic_ref);
+
+static fic_ref fic_jd_const(int kind, char code, fic_word x, fic_jd_eqfn eq) {
   fic_jdec *d = fic_jd_new(kind, code == 'p' ? 1u : 0u, code);
-  if (code == 'p') d->a = x.p; else d->w = x;
+  if (code == 'p') { d->a = x.p; d->c = (fic_ref)(uintptr_t)eq; } else d->w = x;
   return &d->h;
 }
 static fic_ref fic_jd_fail(fic_ref msg) { fic_jdec *d = fic_jd_new(FIC_JD_FAIL, 1u, 'p'); d->a = msg; return &d->h; }
@@ -754,8 +757,8 @@ static fic_ref fic_jd_decode_string(fic_ref dec, fic_ref text, fic_word *out) {
 }
 
 /* ---- equality of decoders: by structure, as Elm's `==` on the decoder objects. Functions are equal when they are the same closure
-        and a runtime error otherwise (as Elm); a constant that is a reference is equal when it is the same object, the same string
-        or the same Json value ---- */
+        and a runtime error otherwise (as Elm); a constant that is a reference is equal when it is the same object, the same string,
+        the same Json value or (R2c-small 5) equal by the helper of its type: lists, tuples, records, Maybe, custom types ---- */
 
 static uint8_t fic_jd_eq(fic_ref x, fic_ref y);
 
@@ -767,6 +770,8 @@ static uint8_t fic_jd_eq_const(fic_jdec *a, fic_jdec *b) {
     if (a->a->tag != b->a->tag) return 0;
     if (a->a->tag == FIC_TAG_JDEC) return fic_jd_eq(a->a, b->a);
     if (a->a->tag == FIC_TAG_STRING || (a->a->tag >= FIC_TAG_JNULL && a->a->tag <= FIC_TAG_JOBJ)) return fic_json_eq(a->a, b->a);
+    /* any other value: structurally, by the helper of its type (both decoders have the same type, so the same helper) */
+    if (a->c != NULL) return ((fic_jd_eqfn)(uintptr_t)a->c)(a->a, b->a);
     return 0;
   case 'i': return a->w.i == b->w.i;
   case 'd': return a->w.d == b->w.d;

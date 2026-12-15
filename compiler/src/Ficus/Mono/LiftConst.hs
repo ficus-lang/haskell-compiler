@@ -46,7 +46,6 @@ import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars, refClass)
 import Ficus.Mono.Ir
 import Ficus.Mono.LiftFloat (floatClones, hasFloat)
-import Ficus.Mono.LiftObserve (decoderCall)
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -252,7 +251,6 @@ annotate caps e =
 -- `env`: the let variables in scope that hold a global value (the value and its class)
 rw :: Fx -> MDef -> Map.Map String (CloneId, Class) -> A -> L MExpr
 rw fx owner env a
-  | decoderCall (aExpr a) = return (aExpr a)      -- LiftObserve: the constants a decoder holds are compared by identity
   | closed && worth =
       let body = substAliases env e
           s = shape (fById fx) body
