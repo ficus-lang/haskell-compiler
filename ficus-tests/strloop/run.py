@@ -92,12 +92,17 @@ for trim in ("trim", "trimRight"): LOOP[trim.lower()] = LOOP["peek"].replace("wa
 SPACED = {"ascii": "ab cd\\tefgh", "bmp": "aé 中c ñ国 €"}       # the texts of the trim loops: ten characters, white space inside
 def texts(loop): return SPACED if loop.startswith("trim") else TEXT
 GROWTH = 100            # ms
-# name: (the sum over the program's text, expected output, peak MB)
+# name: (the sum over the program's text, expected output, peak MB). The list is used twice: a list used once is fused away and nothing is kept
+# (until INTEG-15 keeprest could not fail)
 MEMORY = {
     "keeprest": ("""
 total : String -> Int
 total _ =
-    List.range 1 200 |> List.map short |> List.map String.length |> List.sum
+    let
+        parts =
+            List.map short (List.range 1 200)
+    in
+    List.sum (List.map String.length parts) + List.length (List.filter String.isEmpty parts)
 
 
 short : Int -> String
@@ -112,7 +117,11 @@ short k =
     "keepcopy": ("""
 total : String -> Int
 total _ =
-    List.range 1 200 |> List.map short |> List.map String.length |> List.sum
+    let
+        parts =
+            List.map short (List.range 1 200)
+    in
+    List.sum (List.map String.length parts) + List.length (List.filter String.isEmpty parts)
 
 
 short : Int -> String
