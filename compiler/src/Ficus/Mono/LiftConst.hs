@@ -262,7 +262,7 @@ rw fx owner env a
            _ | hasFloat (fFloat fx) body -> refuse "holds a Float"
            (_, g : _) -> refuse ("calls " ++ name g ++ ": " ++ fWhy fx g)
            _ | work s > workLimit -> refuse ("work over " ++ show workLimit)
-             | heldSize (fById fx) body > sizeLimit -> refuse ("size over " ++ show sizeLimit)      -- R2c-small 1: bytes of strings, cells of lists
+             | heldSize (`Map.member` fBuild fx) (fById fx) body > sizeLimit -> refuse ("size over " ++ show sizeLimit)      -- R2c-small 1: bytes of strings, cells of lists
              | Set.member key (fBanned fx) -> refuse "order"
              | otherwise -> lift body key
   | otherwise = descend

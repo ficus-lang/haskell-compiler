@@ -12,12 +12,14 @@ module Ficus.Mono.LiftBytes
 -- work limit (nodes) does not see it. `heldSize` estimates what an expression builds, as an upper bound: the bytes of the strings (literal
 -- lengths, sums through `++` and the builders that are called) and one unit for each cell of a list; the pass refuses an expression
 -- above `sizeLimit`. The builders are the non recursive functions of LiftConst, and the work limit has already been checked, so the
--- walk is bounded by it.
+-- walk of the expression is bounded by it. The body of a value that is read is not so limited (`table = Dict.fromList (..)`): INTEG-14:
+-- only builders are unfolded there too, and the result of any other function counts as `unknownSize` (before, recursive functions were
+-- unfolded 50 deep: exponential, over 10 GB on the translated compiler).
 
 
 import qualified Data.Map.Strict as Map
 
-import Ficus.Mono.Free (patVars)
+import Ficus.Mono.Free (patVars, refClass)
 import Ficus.Mono.Ir
 
 
@@ -26,13 +28,19 @@ sizeLimit :: Integer
 sizeLimit = 65536
 
 
+-- | what a function that is not a builder returns when its result is a reference: not known, so that a builder that repeats it 64
+-- times is refused
+unknownSize :: Integer
+unknownSize = 1024
+
+
 cap :: Integer -> Integer
 cap = min (2 ^ (40 :: Int))
 
 
 -- | an upper bound of the size of what the closed expression builds (saturating at 2^40)
-heldSize :: Map.Map CloneId MDef -> MExpr -> Integer
-heldSize byId = size 3 (50 :: Int) Map.empty
+heldSize :: (CloneId -> Bool) -> Map.Map CloneId MDef -> MExpr -> Integer
+heldSize isBuilder byId = size 3 (50 :: Int) Map.empty
   where
     -- `vfuel`: how many values are read through; `depth`: how many builders are called inside each other; `env`: the sizes of the locals
     size :: Int -> Int -> Map.Map String Integer -> MExpr -> Integer
@@ -51,14 +59,15 @@ heldSize byId = size 3 (50 :: Int) Map.empty
           let sz = sub s
           in maximum (0 : [ size vfuel depth (foldr (\v m -> Map.insert v sz m) env (patVars p)) b | (p, b) <- bs ])
         MIf bs el -> maximum (sub el : [ sub b | (_, b) <- bs ])
-        MCall h as -> call h (map sub as)
+        MCall h as -> call (mRep e) h (map sub as)
         MLam _ _ -> 0
         _ -> cap (sum (map sub (children e)))
       where
         sub = size vfuel depth env
-        call h args =
+        call c h args =
           case mNode h of
             MGlobal f
+              | not (isBuilder f) -> cap ((if refClass c && not (partial f args) then unknownSize else 0) + sum args)
               | depth > 0, Just d <- Map.lookup f byId, mdKind d == Function, Just b <- mdBody d, length args == length (mdParams d) ->
                   size vfuel (depth - 1) (Map.fromList (zip (map fst (mdParams d)) args)) b
               | otherwise -> cap (sum args)
@@ -67,6 +76,7 @@ heldSize byId = size 3 (50 :: Int) Map.empty
               | k == "elm/core:List.cons" || k == "elm/core:String.cons" -> cap (1 + sum args)
               | otherwise -> 0
             _ -> cap (sum args)
+    partial f args = maybe False (\d -> length args < length (mdParams d)) (Map.lookup f byId)
     -- the length in bytes of a character in UTF-8 (a literal is stored so), as a list of that many units
     utf8 c
       | n < 0x80 = [c]
