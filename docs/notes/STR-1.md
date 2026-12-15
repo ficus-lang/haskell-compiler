@@ -18,6 +18,8 @@ Both loops are still quadratic: the rest is copied at every step.
 
 ## 2. Suffix views
 
+(Decided with the pointer layout and built: `STR-3.md`.)
+
 **Layout.** Every string gets a data pointer: `{ hdr, len, cps, data, bytes[] }`. In an ordinary string `data` points to its own
 `bytes`. A view has `nptr = 1`, no bytes, and its parent in the word after `data`. The tag stays `FIC_TAG_STRING`, so tests of the
 tag keep working. `FIC_STR(s)->data` compiles unchanged and costs one load instead of an addition, without a branch. The
