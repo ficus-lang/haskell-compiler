@@ -1,0 +1,32 @@
+module Main exposing (main)
+
+
+sameFunction : Int -> Bool
+sameFunction n =
+    let
+        p =
+            ( \x -> x + n, [] )
+
+        a : ( Int -> Int, List Int )
+        a =
+            p
+
+        b : ( Int -> Int, List String )
+        b =
+            p
+    in
+    Tuple.first a == Tuple.first b
+
+
+report : () -> ()
+report _ =
+    Debug.log "same function" (sameFunction 3) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

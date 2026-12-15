@@ -15,6 +15,7 @@ optional
   cflags        extra C compiler flags (one line)
   vs-elm        `same` or `differs`: the example also runs as Elm 0.19.3 under node (Main.fic as Main.elm; node needed); `differs` keeps
                 Elm's output in elm.out
+  entry         the file with `main` when it is not Main.fic (one line, e.g. Hello.fic)
   deps          packages the example needs besides elm/core and elm/json (elm/regex elm/parser elm/bytes elm/random elm/time)
   target        `js`: compile with --output=x.js, it must fail (an error example about the JavaScript output);
                 `jsrun`: compile to JavaScript and run it with node (the output must equal expect.out)
@@ -40,7 +41,7 @@ REF = ""
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
             "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
             "test-dependencies": {"direct": {}, "indirect": {}}}
-TITLE = re.compile(r"^-- .+ -{10,}$", re.M)
+TITLE = re.compile(r"^-- .+ -{10,}( \S+)?$", re.M)      # "-- NAME CLASH ------ src/Main.fic": the file name follows the dashes
 
 
 VERSIONS = {"elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/bytes": "1.0.8", "elm/regex": "1.0.0", "elm/random": "1.0.0", "elm/time": "1.0.0"}
@@ -74,9 +75,10 @@ def build(name, elm, mode, work):
     src = os.path.join(HERE, name)
     proj = os.path.join(work, "proj")
     shutil.rmtree(proj, ignore_errors=True)
-    shutil.copytree(src, os.path.join(proj, "src"), ignore=shutil.ignore_patterns("expect.*", "env.json", "cflags", "target", "deps", "exit"))
+    shutil.copytree(src, os.path.join(proj, "src"), ignore=shutil.ignore_patterns("expect.*", "env.json", "cflags", "target", "deps", "exit", "entry"))
     json.dump(elm_json(name), open(os.path.join(proj, "elm.json"), "w"))
-    main = "src/Main.fic" if os.path.exists(os.path.join(proj, "src", "Main.fic")) else "src/Main.elm"
+    entry = (read(os.path.join(src, "entry")) or "").strip()      # the file that holds `main`, when it is not Main.fic
+    main = "src/" + entry if entry else "src/Main.fic" if os.path.exists(os.path.join(proj, "src", "Main.fic")) else "src/Main.elm"
     flag = "--no-rc" if mode == "norc" else "--rc"
     target = (read(os.path.join(src, "target")) or "").strip()
     if target in ("js", "jsrun"):      # js: an example about the JavaScript output, it must fail to compile; jsrun: compile to JS and run with node

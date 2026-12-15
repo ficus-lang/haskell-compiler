@@ -46,6 +46,7 @@ JavaScript).
 Browser programs run only in the browser. A native program writes its output through a port named `output`. Save this as
 `src/Hello.fic`:
 
+<!-- guide: q-hello/Hello.fic -->
 ```elm
 port module Hello exposing (main)
 

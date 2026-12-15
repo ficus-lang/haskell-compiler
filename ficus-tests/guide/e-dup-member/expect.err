@@ -1,16 +1,6 @@
-
-Verifying dependencies (0/2)
-Verifying dependencies (1/2)
-Verifying dependencies (2/2)
-                            
-Dependencies ready!
-Compiling ...
-Compiling (1)
-Compiling (2)
-Detected problems in 1 module.
 -- NAME CLASH ----------------------------------------------------- src/Main.fic
 
-The `T` type has multiple `zero` members. One here:
+The `T` type has multiple attached `zero` functions. One here:
 
 12|         zero =
             ^^^^

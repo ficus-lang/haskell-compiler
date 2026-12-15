@@ -1,1 +1,1 @@
-decode string: Nothing
+decode string: Just "�("
