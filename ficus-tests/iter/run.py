@@ -126,7 +126,7 @@ def golden(a, t, env, tmp, name):
     if p.returncode: t.fail("golden %s: elm: %s" % (name, (p.stdout + p.stderr)[-1500:])); return
     r = node(d, "x.js", name, env)
     if r.returncode: t.fail("golden %s: node: %s" % (name, r.stderr[-600:])); return
-    open(os.path.join(HERE, "expected", name + ".out"), "w").write(output(r))
+    open(os.path.join(getattr(a, "golden_dir", None) or os.path.join(HERE, "expected"), name + ".out"), "w").write(output(r))
     t.good("golden %s written" % name)
 
 

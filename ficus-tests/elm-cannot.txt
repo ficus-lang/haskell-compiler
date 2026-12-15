@@ -1,0 +1,6 @@
+# ficus-tests/goldens.py: expected outputs that Elm 0.19.3 cannot produce, tab separated: case<TAB>reason<TAB>second source of the expected file
+examples/consts64	imports Bitwise64 (Ficus only)	none for this file: written from the same compiler computing the constants at run time (step jsc compares these members C against JavaScript)
+examples/groups	Elm rejects it: it does not generalise an inferred recursive group (D15)	none: written by hand
+examples/jsondeep	Elm's JavaScript overflows its stack	a model: the values are the sizes by construction
+examples/jsondeep1m	Elm's JavaScript overflows its stack	a model: the values are the sizes by construction
+examples/synt	Ficus syntax (negative literal patterns, [a]), rejected by Elm's parser	none: Ficus output, checked by hand

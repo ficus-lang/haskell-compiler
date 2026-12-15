@@ -4,3 +4,6 @@
 e2review e2_review: gates all ok; targets not run; info: 3 differ
 # the 2 DIFF are the-sett/salix-aws-spec check and docs: Ficus rejects its dependency mdgriffith/elm-markup 3.0.1 (D15, docs/KNOWN-REJECTS.md)
 summary elmdiff: 1173 SAME, 2 DIFF (packages and apps)
+# GATES-R4a: the elmdiff step names them; a difference of any other package or app fails
+elmdiff VERDICT_DIFF       pkg the-sett/salix-aws-spec check
+elmdiff VERDICT_DIFF       pkg the-sett/salix-aws-spec docs

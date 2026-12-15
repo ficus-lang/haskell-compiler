@@ -1,5 +1,5 @@
 #!/bin/sh
-# Night queue: submit one job.  [BIN=elmficX|/abs/path] [MINFREE_GB=8] nq/submit.sh NAME WORKTREE COMMIT STEP...
+# Night queue: submit one job.  [BIN=elmficX|/abs/path] [MINFREE_GB=8] [MERGE_REASON=..] nq/submit.sh NAME WORKTREE COMMIT STEP...
 # STEP: build | a step name of WORKTREE/ficus-tests/gates.sh | run:FILE (sh FILE in the worktree) | affected (GATES-speed2: the
 # steps that the files COMMIT changed since its merge base with ficus can affect, by ficus-tests/affected.map). See docs/NQ.md.
 # A pending job of the same branch (same worktree when detached) is replaced by this one, whatever its name, and moved to replaced/.
@@ -37,6 +37,9 @@ done
 BIN=${BIN:-}; MINFREE_GB=${MINFREE_GB:-8}
 case $MINFREE_GB in ''|*[!0-9]*) die "MINFREE_GB must be a whole number";; esac
 [ -z "$GATE" ] || [ -n "$BUILD" ] || [ -n "$BIN" ] || die "gate steps need a build step or BIN"
+# GATES-R4a (nq/jobcheck.py): a post job with every step, merged branches with their own affected job, BIN built from these sources
+MERGE_REASON=$(printf %s "${MERGE_REASON:-}" | tr '\n' ' ')
+python3 "$(dirname "$0")/jobcheck.py" --nq "$NQ" --wt "$WT" --commit "$COMMIT" --name "$NAME" --steps "$*" --bin "$BIN" --merge-reason "$MERGE_REASON" || exit 2
 mkdir -p "$NQ/jobs"
 # GATES-speed2: a pending job of the same branch (of the same worktree when detached) is replaced: it would go stale (its commit is
 # no longer HEAD) or run an older commit. A job of another branch with this NAME is an error, as before.
@@ -56,5 +59,5 @@ q() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
 F=$NQ/jobs/$(date +%Y%m%d-%H%M%S)-$NAME.job
 { echo "NAME=$(q "$NAME")"; echo "WORKTREE=$(q "$WT")"; echo "BRANCH=$(q "$BRANCH")"
   echo "COMMIT=$COMMIT"; echo "STEPS=$(q "$*")"; echo "BIN=$(q "$BIN")"
-  echo "MINFREE_GB=$MINFREE_GB"; echo "SUBMITTED=$(q "$(date '+%F %T')")"; } > "$F.tmp"
+  echo "MINFREE_GB=$MINFREE_GB"; echo "MERGE_REASON=$(q "$MERGE_REASON")"; echo "SUBMITTED=$(q "$(date '+%F %T')")"; } > "$F.tmp"
 mv "$F.tmp" "$F"; echo "queued $F"

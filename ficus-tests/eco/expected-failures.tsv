@@ -1,0 +1,170 @@
+# Expected failures of the eco suite (suite-commit). target<TAB>project/Test<TAB>reason<TAB>decision or issue id
+js	elm-bytes/BytesIssue15BytesEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/bytes#15
+js	elm-bytes/BytesIssue20InvalidUtf8StringTest	Elm 0.19.3 fails it too: wrong or missing output	elm/bytes#20
+js	elm-bytes/BytesIssue9DecoderSwallowsExceptionTest	Elm 0.19.3 fails it too: exit code 0, expected 1	elm/bytes#9
+js	elm-core/CharCaseFullRangeTest	Unicode 17 case mapping; Node here is 21.5 and the suite wants 22	Node 21.5
+js	elm-core/CompilerIssue2362NanTupleEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/compiler#2362
+js	elm-core/CoreIssue1001CharToUpperSharpSTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1001
+js	elm-core/CoreIssue1019StringWordsEmptyTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1019
+js	elm-core/CoreIssue1048LogBaseTenTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1048
+js	elm-core/CoreIssue1050NanGreaterThanNanTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1050
+js	elm-core/CoreIssue1060StringToListLoneSurrogateTest	Elm 0.19.3 fails it too: killed by SIGABRT	elm/core#1060
+js	elm-core/CoreIssue1080ClampNanTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1080
+js	elm-core/CoreIssue1110PortDeclarationOrderTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1110
+js	elm-core/CoreIssue1115NanEqualsLiteralZeroTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1115
+js	elm-core/CoreIssue1123NestedCmdBatchStackOverflowTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/core#1123
+js	elm-core/CoreIssue1142StringToIntMaxSafeTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1142
+js	elm-core/CoreIssue1150CharToCodeLoneSurrogateTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1150
+js	elm-core/CoreIssue1154PortSubscribedWithCmdTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1154
+js	elm-core/CoreIssue955KillProcessTwiceTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/core#955
+js	elm-core/CoreIssue960PowNegativeExponentIntTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#960
+js	elm-core/CoreIssue988NanEqualityReferenceTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
+js	elm-core/DebugToStringFormatsTest	Elm 0.19.3 fails it too: wrong or missing output	eco:DebugToStringFormatsTest
+js	elm-core/NanLibraryContainerSelfEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
+js	elm-core/StandardA40IntOverflowTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A40
+js	elm-core/StandardA41IntDivisionWideTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A41
+js	elm-core/StandardA42ModByZeroTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/core#1147
+js	elm-core/StandardA42RemainderByZeroTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1072
+js	elm-core/StandardA42ZeroDivisorTest	Elm 0.19.3 fails it too: exit code 1, expected 0	eco standard A42
+js	elm-core/StandardA43PowNegativeTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A43
+js	elm-core/StandardA44RoundNonFiniteTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A44
+js	elm-core/StandardA44TruncateWideTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1003
+js	elm-core/StandardA45IntNegativeZeroTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A45
+js	elm-core/StandardA46CompareNanTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A46
+js	elm-core/StandardA48MinMaxNanTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A48
+js	elm-core/StandardA49ClampTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A49
+js	elm-core/StandardA51FunctionEqualityTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/compiler#1145
+js	elm-core/StandardA53CharOrderTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A53
+js	elm-core/StandardA53StringOrderTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A53
+js	elm-core/StandardA65PowOneTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A65
+js	elm-core/StandardA81SleepBeyond32BitsTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): the long sleep ended	eco standard A81
+js	elm-core/StringToListLoneSurrogateTest	Elm 0.19.3 fails it too: killed by SIGABRT	elm/core#1060
+js	elm-error-catalogue/ErrorMessage1043PortErrorObjectObjectTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1043
+js	elm-error-catalogue/ErrorMessage2104IfBranchWrongTypeReportedTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): Thing a (Thing a b)	elm/compiler#2104
+js	elm-error-catalogue/ErrorMessage2107PipeIfInfiniteTypeReportedTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): ∞	elm/compiler#2107
+js	elm-error-catalogue/ErrorMessagesIssue228ComparableListHintTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): I do not know how to compare `List` values	elm/error-message-catalog#228
+js	elm-error-catalogue/ErrorMessagesIssue288ConsOntoListAliasTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): needs a List on the right	elm/error-message-catalog#288
+js	elm-error-catalogue/ErrorMessagesIssue306AmbiguousImportedTypeTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/error-message-catalog#306
+js	elm-error-catalogue/ErrorMessagesIssue322LetRecursiveRecordLambdaTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/error-message-catalog#322
+js	elm-error-catalogue/ErrorMessagesIssue356UnicodeEscapeBadSuggestionTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): Try \u{001} instead	elm/error-message-catalog#356
+js	elm-json/JsonIssue18IndexNegativeTest	Elm 0.19.3 fails it too: wrong or missing output	elm/json#18
+js	elm-parser/ParserIssue18IntLeadingZeroTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#18
+js	elm-parser/ParserIssue20ChompUntilChompedStringTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#20
+js	elm-parser/ParserIssue24GetIndentDefaultTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#24
+js	elm-parser/ParserIssue25IntCommitsOnLeadingETest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#25
+js	elm-parser/ParserIssue2MultiCommentNotNestableTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#2
+js	elm-parser/ParserIssue41NumberFloatProblemTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#41
+js	elm-parser/ParserIssue44FloatCommitsOnLeadingETest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#44
+js	elm-parser/ParserIssue46LineCommentNewlineTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#46
+js	elm-parser/ParserIssue53ChompUntilOffsetPositionTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#53
+js	elm-parser/ParserIssue58FloatAboveMaxIntTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#58
+js	elm-parser/ParserIssue9DeadEndsToStringTodoTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): TODO deadEndsToString	elm/parser#9
+js	elm-random/RandomIssue21FloatSwappedBoundsTest	Elm 0.19.3 fails it too: wrong or missing output	elm/random#21
+js	elm-regex/RegexIssue13FindStopsAtEmptyMatchTest	Elm 0.19.3 fails it too: wrong or missing output	elm/regex#13
+js	elm-regex/RegexIssue18SplitWordBoundaryTest	Elm 0.19.3 fails it too: killed by SIGABRT	elm/regex#18
+js	elm-regex/RegexIssue5EmptyCaptureGroupTest	Elm 0.19.3 fails it too: wrong or missing output	elm/regex#5
+js	elm-regex/RegexIssue6SplitEmptyRegexTest	Elm 0.19.3 fails it too: killed by SIGABRT	elm/regex#6
+js	elm-time/TimeIssue16CustomZoneEraOrderTest	Elm 0.19.3 fails it too: wrong or missing output	elm/time#16
+js	elm-time/TimeIssue7ZoneTransitionStartTest	Elm 0.19.3 fails it too: wrong or missing output	elm/time#7
+js	elm-url/UrlIssue12Ipv6HostTest	Elm 0.19.3 fails it too: wrong or missing output	elm/url#12
+js	elm-url/UrlIssue54PercentEncodeLoneSurrogateTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/url#54
+js	elm-url/UrlPercentEncodeLoneSurrogateTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/url#54
+js	elm-virtual-dom/VirtualDomIssue110LazyRootRedrawTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/virtual-dom#110
+js	elm/CharLiteralSurrogateEscapeTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/compiler#2366
+js	elm/CompilerIssue1246LargeIntLiteralTest	Elm 0.19.3 fails it too: wrong or missing output	elm/compiler#1246
+js	elm/CompilerIssue1822AliasOfRecordAliasConstructorTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1822
+js	elm/CompilerIssue1858AnnotatedPolymorphicRecursionTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1858
+js	elm/CompilerIssue1947MultilineStringInLetBinopTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1947
+js	elm/CompilerIssue1964AnnotatedPolymorphicRecursionWrapperTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1964
+js	elm/CompilerIssue1979ImportOpaqueConstructorsTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/compiler#1979
+js	elm/CompilerIssue1985ImportOrderTypeAmbiguityTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/compiler#1985
+js	elm/CompilerIssue2182ExtensibleFunctionAliasCrashTest	no decision: Ficus accepts the program, as Elm 0.19.4 does; Elm 0.19.3 rejects it	elm/compiler#2182
+js	elm/CompilerIssue2185PhantomWrapperLetAnnotationTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2185
+js	elm/CompilerIssue2200ConstrainedExtensibleErrorCrashTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): HasCallStack	elm/compiler#2200
+js	elm/CompilerIssue2366LoneSurrogateCharLiteralTest	Elm 0.19.3 fails it too: wrong or missing output	elm/compiler#2366
+js	elm/CoreIssue1141UnusedPortCallBreaksSubscriptionTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1141
+js	elm/CoreIssue988NanContainerSelfEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
+js	elm/File	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2135
+js	elm/PortIncomingRejectTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/core#1043
+js	elm/PortPipeBytesRejectTest	Elm 0.19.3 fails it too: compile failed (exit 1):	eco:PortPipeBytesRejectTest
+js	elm/PortPipeBytesTest	Elm 0.19.3 fails it too: compile failed (exit 1):	eco:PortPipeBytesTest
+js	elm/PortPipeValueRejectsBytesTest	Elm 0.19.3 fails it too: wrong or missing output	eco:PortPipeValueRejectsBytesTest
+js	elm/StandardA1UnitPatternGapTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A1
+js	elm/StandardA56PrefixAndOrTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A56
+js	elm/StandardA72AbsentFlagsTest	Elm 0.19.3 fails it too: exit code 1, expected 0	eco standard A72
+js	elm/StandardA82MainInImportedModuleTest	Elm 0.19.3 fails it too: compile failed (exit 1):	eco standard A82
+js	elm/StandardA84DuplicatePortNameTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A84
+js	elm/StandardA88PortNegativeZeroTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A88
+js	elm/StandardA88PortNonFiniteTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A88
+js	elm/StandardA8SurrogateEscapeTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A8
+js	elm/StandardA91BasicsAliasTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A91
+js	elm/StandardA92BytesPortDeclarationTest	Elm 0.19.3 fails it too: compile failed (exit 1):	eco standard A92
+native	elm-bytes/DecodeStringNonAsciiTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-core/CharCaseFullRangeTest	Unicode 17 case mapping; Node here is 21.5 and the suite wants 22	Node 21.5
+native	elm-core/CoreIssue1019StringWordsEmptyTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1019
+native	elm-core/CoreIssue1050NanGreaterThanNanTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1050
+native	elm-core/CoreIssue1060StringToListLoneSurrogateTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/core#1060
+native	elm-core/CoreIssue1080ClampNanTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1080
+native	elm-core/CoreIssue988NanEqualityReferenceTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
+native	elm-core/DebugToStringFormatsTest	Elm 0.19.3 fails it too: wrong or missing output	eco:DebugToStringFormatsTest
+native	elm-core/NanLibraryContainerSelfEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
+native	elm-core/NonBmpStringTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-core/StandardA46CompareNanTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A46
+native	elm-core/StandardA48MinMaxNanTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A48
+native	elm-core/StandardA49ClampTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A49
+native	elm-core/StandardA51FunctionEqualityTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/compiler#1145
+native	elm-core/StandardA65PowOneTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A65
+native	elm-core/StandardA81SleepBeyond32BitsTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): the long sleep ended	eco standard A81
+native	elm-core/StringAstralAnyAllFilterTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-core/StringAstralLengthTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-core/StringAstralMapTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-core/StringAstralToListFromListTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-core/StringAstralUnconsTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-error-catalogue/ErrorMessage2104IfBranchWrongTypeReportedTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): Thing a (Thing a b)	elm/compiler#2104
+native	elm-error-catalogue/ErrorMessage2107PipeIfInfiniteTypeReportedTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): ∞	elm/compiler#2107
+native	elm-error-catalogue/ErrorMessagesIssue228ComparableListHintTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): I do not know how to compare `List` values	elm/error-message-catalog#228
+native	elm-error-catalogue/ErrorMessagesIssue288ConsOntoListAliasTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): needs a List on the right	elm/error-message-catalog#288
+native	elm-error-catalogue/ErrorMessagesIssue306AmbiguousImportedTypeTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/error-message-catalog#306
+native	elm-error-catalogue/ErrorMessagesIssue322LetRecursiveRecordLambdaTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/error-message-catalog#322
+native	elm-error-catalogue/ErrorMessagesIssue356UnicodeEscapeBadSuggestionTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): Try \u{001} instead	elm/error-message-catalog#356
+native	elm-json/JsonDecodeLoneSurrogateTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-json/JsonEncodeLoneSurrogateTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-parser/ParserChompIfAstralTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-parser/ParserIssue18IntLeadingZeroTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#18
+native	elm-parser/ParserIssue20ChompUntilChompedStringTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#20
+native	elm-parser/ParserIssue24GetIndentDefaultTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#24
+native	elm-parser/ParserIssue25IntCommitsOnLeadingETest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#25
+native	elm-parser/ParserIssue41NumberFloatProblemTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#41
+native	elm-parser/ParserIssue44FloatCommitsOnLeadingETest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#44
+native	elm-parser/ParserIssue46LineCommentNewlineTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#46
+native	elm-parser/ParserIssue53ChompUntilOffsetPositionTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#53
+native	elm-parser/ParserIssue9DeadEndsToStringTodoTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): TODO deadEndsToString	elm/parser#9
+native	elm-parser/ParserLoneLowSurrogateTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-regex/RegexNonAsciiTest	strings are UTF-8 code points; the test also wants Unicode 17 (Node 22)	String and Char semantics, 5 Nov; L11
+native	elm-regex/RegexUtf16IndexTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-time/TimeIssue16CustomZoneEraOrderTest	Elm 0.19.3 fails it too: wrong or missing output	elm/time#16
+native	elm-time/TimeIssue7ZoneTransitionStartTest	Elm 0.19.3 fails it too: wrong or missing output	elm/time#7
+native	elm-url/UrlIssue12Ipv6HostTest	Elm 0.19.3 fails it too: wrong or missing output	elm/url#12
+native	elm-url/UrlIssue54PercentEncodeLoneSurrogateTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/url#54
+native	elm/CompilerIssue1246LargeIntLiteralTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1246
+native	elm/CompilerIssue1822AliasOfRecordAliasConstructorTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1822
+native	elm/CompilerIssue1858AnnotatedPolymorphicRecursionTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1858
+native	elm/CompilerIssue1947MultilineStringInLetBinopTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1947
+native	elm/CompilerIssue1964AnnotatedPolymorphicRecursionWrapperTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1964
+native	elm/CompilerIssue1979ImportOpaqueConstructorsTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/compiler#1979
+native	elm/CompilerIssue1985ImportOrderTypeAmbiguityTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/compiler#1985
+native	elm/CompilerIssue2182ExtensibleFunctionAliasCrashTest	no decision: Ficus accepts the program, as Elm 0.19.4 does; Elm 0.19.3 rejects it	elm/compiler#2182
+native	elm/CompilerIssue2185PhantomWrapperLetAnnotationTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2185
+native	elm/CompilerIssue2200ConstrainedExtensibleErrorCrashTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): HasCallStack	elm/compiler#2200
+native	elm/CompilerIssue2281LongLineListTest	known bug: the compiler exceeds the 60 s limit; R2c-small looks for the cause	R2c-small
+native	elm/CompilerIssue2366LoneSurrogateCharLiteralTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2366
+native	elm/CoreIssue988NanContainerSelfEqualityTest	no decision: a record or custom type holding NaN is not equal to itself (Elm: True), but Just NaN is	elm/core#988
+native	elm/File	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2135
+native	elm/OutgoingPortTuple3KeepsRunningTest	runner limit: the test needs a JavaScript host	native target
+native	elm/StandardA1UnitPatternGapTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A1
+native	elm/StandardA56PrefixAndOrTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A56
+native	elm/StandardA72AbsentFlagsTest	Elm 0.19.3 fails it too: exit code 1, expected 0	eco standard A72
+native	elm/StandardA82MainInImportedModuleTest	Elm 0.19.3 fails it too: compile failed (exit 1):	eco standard A82
+native	elm/StandardA87NumberDefaultCopyTest	an unresolved number is Int in C; only the copies used are made	rev 779
+native	elm/StandardA91BasicsAliasTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A91
+native	elm/StandardA93MutualNumberDefaultTest	an unresolved number is Int in C; only the copies used are made	rev 779

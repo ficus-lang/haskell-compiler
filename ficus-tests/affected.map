@@ -10,12 +10,14 @@
 # runner (gates.sh, its helpers, nq/) always includes effects-e2 and effects-e3.
 
 @jsonly  = jsid jsc-identity elmdiff
-@c       = * -jsid -jsc-identity -elmdiff -types -wasm-bench -suite
+# GATES-R4b: suite compiles with the binary under test, so C changes take it; goldens (Elm only) and eco-js (front end) they do not;
+# eco-native (22 min) only for the passes named below and runtime/
+@c       = * -fixedpoint -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
 @jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
 @js      = @jsrt @jsonly elmmode listamb lettime
 @shared  = @c @jsrt jsid jsc-identity elmmode listamb
 @runner  = runtime effects-e2 effects-e3
-@prog    = examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
+@prog    = goldens examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
 @safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
 
 # no step: documentation and files no harness reads
@@ -25,7 +27,7 @@ bench/gourdon/src/** : t1c4     # T1c-4: CountSplit.fic is its acceptance progra
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
 # T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
-ficus-tools/t5/** ficus-tests/t5/** : t5
+ficus-tools/t5/** ficus-tests/t5/** : t5 fixedpoint     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
 # packing the testers' build: no harness reads these
 scripts/dist*.sh scripts/Containerfile.static : -
 
@@ -47,7 +49,7 @@ runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5
 runtime/fic_lazy.js : lazy1 @jsrt     # LAZY-1b: the JavaScript cells
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
-runtime/** : @c
+runtime/** : @c eco-native
 
 # a core package read by one step only (VENDOR-la); the table itself (builder/) takes every step
 core-packages/elm-explorations/linear-algebra/** : corepkg-la
@@ -58,26 +60,28 @@ terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0
 # the compiler: JavaScript code generation only, else everything
 # COMPAT-3: elm/virtual-dom's kernel as linked (browser programs' JavaScript)
 compiler/src/Ficus/JsDomPatch.hs : @js compat3 webhtml webhttp webfile compat guiapp
-compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Ficus/Js*.hs : @js
+compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Ficus/Js*.hs : @js eco-js
 # GATES-speed3: the C back end (Ficus/Mono) only generates or checks C; elmdiff, types and suite (the front end against Elm) are taken
 # only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem
 # Concurrent Sized Overlay, overlay/**) take the C and JavaScript steps but not elmdiff, types, suite (Elm-only programs never read
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
-compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : *
-compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : *
+compiler/src/Ficus/Mono/Spec*.hs compiler/src/Ficus/Mono/Spec/** compiler/src/Ficus/Mono/Erase*.hs compiler/src/Ficus/Mono/Lift*.hs : @c eco-native
+compiler/src/Ficus/Mono/Known*.hs compiler/src/Ficus/Mono/CGen*.hs compiler/src/Ficus/Mono/CGen/** : @c eco-native
+compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint
+compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint
 compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src/Ficus/Mono/Concurrent.hs compiler/src/Ficus/Mono/Lazy.hs : @shared
-overlay/Iter.fic overlay/Step.elm compiler/src/Ficus/IterOverlay.hs : iter @shared     # ITER-a
+overlay/Iter.fic overlay/Step.elm compiler/src/Ficus/IterOverlay.hs : iter goldens @shared     # ITER-a
 compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** : @shared
 compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c
 # elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
 elm.cabal cabal.* : @runner
-compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : *
+compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint     # the front end: eco-js, not eco-native
 
 # the acceptance suite of targets/
 targets/** : suite
 
 # the runner and its helpers (GATES-speed): a smoke of the runner, plus the harnesses each helper changes
-nq/** ficus-tests/gates.sh ficus-tests/gatelock.sh ficus-tests/gateverdict.py ficus-tests/gateverdict_test.sh ficus-tests/affected.py ficus-tests/affected.map : @runner
+nq/** ficus-tests/gates.sh ficus-tests/gatelock.sh ficus-tests/gateverdict.py ficus-tests/gateverdict_test.sh ficus-tests/gatesr4a_test.py ficus-tests/gatesr4b_test.py ficus-tests/gatesr4c_test.py ficus-tests/affected.py ficus-tests/affected.map : @runner
 ficus-tests/gatecache.py ficus-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
 ficus-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
 ficus-tests/idref.py ficus-tests/identity_expect.py ficus-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid
@@ -122,7 +126,10 @@ ficus-tests/sized/** : sized-fuzz
 ficus-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
 ficus-tests/stringdiff.py : stringdiff
 ficus-tests/jsid.sh ficus-tests/jsid/** : jsid
-ficus-tests/examples.py ficus-tests/expected/** ficus-tests/rejects.py ficus-tests/kernel_sigs.py ficus-tests/float_format.py : examples ex-dropall ex-rcsan
+ficus-tests/examples.py ficus-tests/expected/** ficus-tests/xfail.py ficus-tests/xfail.tsv : examples ex-dropall ex-rcsan goldens
+ficus-tests/rejects.py ficus-tests/kernel_sigs.py ficus-tests/float_format.py : examples ex-dropall ex-rcsan
+ficus-tests/goldens.py ficus-tests/elm-differs.txt ficus-tests/elm-cannot.txt ficus-tests/vecshim/** : goldens
+ficus-tests/eco/** : eco-js eco-native
 ficus-tests/fbip_check.py ficus-tests/fbip/** : fbip examples ex-dropall ex-rcsan rcfaults rcfaults-big
 ficus-tests/casesw/** : casesw
 ficus-tests/closuren/** : closure-n
@@ -130,11 +137,11 @@ ficus-tests/dbg1/** : dbg1
 ficus-tests/test1/** : test1
 ficus-tests/lazy1/** : lazy1 t1c2
 ficus-tests/lazyrc/** : rcfaults
-ficus-tests/iter/** : iter k4     # k4/run.py imports iter/run.py
-ficus-tests/iterfuse/** : iterfuse     # ITER-b
-ficus-tests/recabi/** : recabi     # PERF-recabi
+ficus-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py
+ficus-tests/iterfuse/** : iterfuse goldens     # ITER-b
+ficus-tests/recabi/** : recabi goldens     # PERF-recabi
 ficus-tests/iterb_identity.py : iterbid itereid
-ficus-tests/listfuse/** : listfuse     # ITER-e
+ficus-tests/listfuse/** : listfuse goldens     # ITER-e
 ficus-tests/itere_identity.py : itereid
 ficus-tests/iterhoist/** : iterhoist     # ITER-c
 ficus-tests/inlineq/** : inlineq     # INLINE-q
@@ -151,7 +158,7 @@ ficus-tests/compat3/** : compat3     # COMPAT-3
 ficus-tests/err7/** : err7     # ERR-7
 ficus-tests/bigmod/** : bigmod     # PERF-big
 ficus-tests/tyext/** : tyext     # FIX-tyext
-ficus-tests/k4/** : k4     # PERF-K4
+ficus-tests/k4/** : k4 goldens     # PERF-K4
 ficus-tests/tcc/** : tcc     # ANN-tcc
 ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary
 ficus-tests/hoist1/** : hoist1 iterhoist range3r     # range3r/tails.py reads a case

@@ -1,0 +1,2 @@
+# GATES-R4a: gate steps of ficus-tests/gates.sh that a post job (NAME ficus-post*) may leave out: "step reason". nq/submit.sh refuses a
+# post job whose list lacks a step that is not here. None at present.
