@@ -1260,3 +1260,55 @@ Profile of the native test1 compile (eu-stack sampling, perf call graphs are not
 **Downloads**: the native Http kernel now uses system libcurl and zlib (`ficus-tools/t5/kernel/t5_http.c`, linked with -lcurl): redirects, gzip, SHA-1 check against the registry hash, zip check and extraction as the reference. Connection-failure texts are libcurl's. `publish` upload is still refused. 10 network projects: 10 BOTH_REJECT_SAME, 0 differences. adamstuller: the reference updates the registry over HTTP (toastal/either 3.6.4 is newer than the cached registry); the old native build could not, so never saw 3.6.4. e1corpus now assigns jobs statically per worker so shared-home order is deterministic.
 
 **Typed corpus** (typed_check.py, native N10, 581 projects): 562 SAME, 19 BOTH_REJECT_SAME. Against the Haskell build (`e1corpus.py --types`): 13 reject identically (the network ones plus salix-aws-spec etc), 6 differ in exit code: GLSL `[glsl|` projects (Zinggi, justgook, dividat, nateabele, ryan-haskell, robvandenbogaard), where the native build refuses on purpose (kernel Parse.Shader). No other difference.
+
+
+# T5-FP: the fixed point of the self-hosted compiler, 14 December 2026
+
+feat/t5-e1 after the merge of ficus 74d0911a (a7bba32b). Script: `ficus-tests/t5/fixedpoint.py` (translate, C1 by the Haskell
+compiler, N1 = gcc C1; C2 by N1, N2 = gcc C2; C3 by N2; then N2 against N1 with `e1smoke.py`). Before it: the compiler, its
+HIE files and `t5` built from the same sources (`ficus-tools/t5/README.md`).
+
+**The fixed point holds**: C1 = C2 = C3 byte for byte, nothing cut or ignored (sha256 97e108f2a4dc0ef9... at c843b39b,
+67,926,391 bytes; the hash changes with every commit, whose stamp is in the translated source). N1 and N2 are the same
+executable, and give the same C on the 13 suite programs and the test1 runner.
+
+| Step | CPU | Peak memory |
+|---|---:|---:|
+| t5 translate | 30 s | 2.0 GB |
+| stage 1: C by elmficFP2 (+RTS -xn -A16m -M8g) | 109 s | 6.4 GB |
+| stage 1: gcc -O1 | 138 s | 6.0 GB |
+| stage 2: C by N1 | 174 s | 1.3 GB |
+| stage 2: gcc -O1 | 139 s | 6.0 GB |
+| stage 3: C by N2 | 174 s | 1.3 GB |
+
+N takes 1.6x the CPU of the Haskell compiler on its own sources (target 2x) and 2.4 s on the test1 runner (Haskell 3.4 s;
+ficusE1N10: 7.8 s).
+
+## Differences found and fixed
+
+No stage differed in its C once it finished. Two things kept stage 2 from finishing or made it far too slow:
+
+1. **Memory (compiler).** N1 passed 10 GB in C generation: `Spec.Base.unescape` recursed over a String character by
+   character, which the translation does with `String.uncons` (each rest is a copy, and the recursion keeps them all); the
+   `Embedded` module has very long literals. Now `Ficus.Mono.Unescape`, which walks the pieces between the backslashes, one
+   source for both compilers (equal to the old function on 2,000,000 random texts). The same memory and time are not seen in the
+   test programs, whose literals are short.
+2. **Time (translator).** Stage 2 took 6,091 s: a delayed value in a partial application (`mapM (fuseDef env) clones`) was
+   counted as used once, so it became a `() -> a` thunk that every application computed again: `ListFuse.mkEnv`, a walk of the
+   whole program, at each definition. `T5.Delay` now gives such a value a shared `Lazy` cell (about 50 places more).
+
+New modules since T5-E3 (INTEG-13): `Ficus.RegistryFile` has a hand kernel (`kernel/Builder/Ficus/RegistryFile.fic`);
+`Canonicalize.Environment.AddLocals` and `Spec.DestructShared` translate as they are.
+
+## Open
+
+20 `NOTE R15` recursions over `String.uncons` are left (`t5-report.txt`), among them `AST.Derive.splitOn`,
+`CGen.CText.condText`'s `balanced` and `Json.Encode.escape`. They are quadratic in the length of one text and are harmless on
+what the compiler's own build gives them; a program with a very long one could meet them. A rule in t5 that walks a list of
+the characters once would remove the class.
+
+## Schedule (proposal)
+
+Nightly after the post job, report only (it does not block a push): build the compiler with HIE files and t5, then
+`fixedpoint.py`; about 20 minutes, 6.4 GB at most. It fails early when a new Haskell module needs a kernel or a translator
+rule. Not a gate until it has run a week without surprises.
