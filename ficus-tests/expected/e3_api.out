@@ -21,7 +21,7 @@ error: Problem with the given value:
 "{bad"
 
 This is not valid JSON! Syntax error
-str: ("hé😀",3)
+str: ("hé😀",4)
 val: "{\"z\":1,\"a\":[1,{\"q\":null}]}"
 still held: {"z":1,"a":[1,{"q":null}]}
 val: "[3]"

@@ -1,0 +1,49 @@
+module Main exposing (main)
+
+-- STR-3: suffix views as arguments of extern tasks, synchronous and asynchronous: the task's object holds the view, the view its text, also
+-- when the program has given up both before the task starts.
+
+import Platform
+import Process
+import Task exposing (Task)
+
+
+extern task async "fx_a_self" self : String -> Task Never String
+extern task "fx_t_say" say : String -> Task Never ()
+
+
+long : Int -> String
+long k =
+    String.repeat k "abcdé中"
+
+
+type Msg
+    = Back String
+
+
+init : Cmd Msg
+init =
+    Cmd.batch
+        [ Task.perform Back (Process.sleep 2 |> Task.andThen (\_ -> self (String.dropLeft 7 (long 100))))
+        , Task.perform Back (say (String.right 260 (String.repeat 40 "0123456789")) |> Task.andThen (\_ -> self (String.trimLeft (" " ++ long 50))))
+        ]
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case msg of
+        Back s ->
+            let
+                _ =
+                    Debug.log "back" ( String.length s, String.left 8 s, String.dropLeft 7 (long 100) == s )
+            in
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, init )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

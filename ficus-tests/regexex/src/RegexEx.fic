@@ -2,7 +2,7 @@ module RegexEx exposing (main)
 
 -- The Regex API (decision L24) on the behaviour that Elm 0.19.3 and Ficus share: no empty matches, no empty captures, text of the BMP.
 -- The output must equal Elm's (expected/regexex.out, Elm 0.19.3, node). The cases where Elm differs by decision (empty matches, empty
--- captures, `split` with an empty match, code point indexes) are in the library cases R-* and in ficus-tests/regex/run_diff.py.
+-- captures, `split` with an empty match, characters above U+FFFF) are in the library cases R-* and in ficus-tests/regex/run_diff.py.
 
 import Regex exposing (Regex)
 

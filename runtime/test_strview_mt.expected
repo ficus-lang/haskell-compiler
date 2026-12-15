@@ -1,0 +1,11 @@
+ok   a view that holds its text alone: both move
+ok   the size of a view
+ok   its deep copy owns its text
+ok   the sender holds the text: the view moves, the text is marked shared
+ok   the view gives its count back
+ok   the sender holds the view: both are marked
+ok   nothing live
+ok   a sticky view: its text is sticky too, also as the parent of a new view
+ok   the sweep frees the view and its text once
+ok   views of one text taken apart by four threads while the sender lets go
+ok   nothing live in the sum of the threads' counters

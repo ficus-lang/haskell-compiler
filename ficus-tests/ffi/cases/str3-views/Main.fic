@@ -1,0 +1,74 @@
+module Main exposing (main)
+
+{- STR-3: a suffix of a long String is a view into the text of another object. A C function gets its first byte, its own length, and a
+   text that ends in NUL as before; the text stays alive during the call, also when the view is its last holder. -}
+
+import Platform
+
+
+extern "fx_bytes" bytes : String -> Int
+extern "fx_count" count : String -> Char -> Int
+extern "fx_same" same : String -> String -> Bool
+extern "fx_ends_nul" endsNul : String -> Bool
+extern "fx_self" self : String -> String
+
+
+long : Int -> String
+long k =
+    String.repeat (100 * k) "abcdé中"
+
+
+rest : String -> String
+rest s =
+    case String.uncons s of
+        Just ( _, r ) ->
+            r
+
+        Nothing ->
+            ""
+
+
+describe : String -> String -> String
+describe name s =
+    name
+        ++ ": "
+        ++ String.join " "
+            [ String.fromInt (bytes s)
+            , String.fromInt (count s 'a')
+            , yes (endsNul s)
+            , yes (same s (String.concat [ String.left 5 s, String.dropLeft 5 s ]))
+            , yes (same (self s) s)
+            , yes (self s == s)
+            , String.fromInt (String.length (self s))
+            ]
+
+
+yes : Bool -> String
+yes b =
+    if b then
+        "yes"
+
+    else
+        "no"
+
+
+lines : List String
+lines =
+    [ describe "whole" (long 3)
+    , describe "dropLeft" (String.dropLeft 7 (long 3))
+    , describe "a view of a view" (String.dropLeft 3 (String.dropLeft 7 (long 3)))
+    , describe "uncons" (rest (long 3))
+    , describe "right" (String.right 400 (long 3))
+    , describe "trimLeft" (String.trimLeft ("  \n" ++ long 3))
+    , describe "256 bytes" (String.right 256 (String.repeat 60 "abcdefgh"))
+    , describe "255 bytes" (String.right 255 (String.repeat 60 "abcdefgh"))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (String.join "\n" lines) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

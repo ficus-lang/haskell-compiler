@@ -1,3 +1,0 @@
-find \d+: ["12","345"]
-split "," on empty text: [""]
-index in code points: [2]

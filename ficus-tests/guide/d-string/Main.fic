@@ -14,6 +14,9 @@ report _ =
             Debug.log "left 2" (String.left 2 "a😀b")
 
         _ =
+            Debug.log "left 2 ++ dropLeft 2" (String.left 2 "a😀b" ++ String.dropLeft 2 "a😀b")
+
+        _ =
             Debug.log "indexes \"b\"" (String.indexes "b" "a😀b")
 
         _ =

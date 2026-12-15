@@ -99,7 +99,6 @@ js	elm/StandardA88PortNonFiniteTest	Elm 0.19.3 fails it too: wrong or missing ou
 js	elm/StandardA8SurrogateEscapeTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A8
 js	elm/StandardA91BasicsAliasTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	eco standard A91
 js	elm/StandardA92BytesPortDeclarationTest	Elm 0.19.3 fails it too: compile failed (exit 1):	eco standard A92
-native	elm-bytes/DecodeStringNonAsciiTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
 native	elm-core/CharCaseFullRangeTest	Unicode 17 case mapping; Node here is 21.5 and the suite wants 22	Node 21.5
 native	elm-core/CoreIssue1019StringWordsEmptyTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1019
 native	elm-core/CoreIssue1050NanGreaterThanNanTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1050
@@ -108,18 +107,12 @@ native	elm-core/CoreIssue1080ClampNanTest	Elm 0.19.3 fails it too: wrong or miss
 native	elm-core/CoreIssue988NanEqualityReferenceTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
 native	elm-core/DebugToStringFormatsTest	Elm 0.19.3 fails it too: wrong or missing output	eco:DebugToStringFormatsTest
 native	elm-core/NanLibraryContainerSelfEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
-native	elm-core/NonBmpStringTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
 native	elm-core/StandardA46CompareNanTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A46
 native	elm-core/StandardA48MinMaxNanTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A48
 native	elm-core/StandardA49ClampTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A49
 native	elm-core/StandardA51FunctionEqualityTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/compiler#1145
 native	elm-core/StandardA65PowOneTest	Elm 0.19.3 fails it too: wrong or missing output	eco standard A65
 native	elm-core/StandardA81SleepBeyond32BitsTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): the long sleep ended	eco standard A81
-native	elm-core/StringAstralAnyAllFilterTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
-native	elm-core/StringAstralLengthTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
-native	elm-core/StringAstralMapTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
-native	elm-core/StringAstralToListFromListTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
-native	elm-core/StringAstralUnconsTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
 native	elm-error-catalogue/ErrorMessage2104IfBranchWrongTypeReportedTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): Thing a (Thing a b)	elm/compiler#2104
 native	elm-error-catalogue/ErrorMessage2107PipeIfInfiniteTypeReportedTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): ∞	elm/compiler#2107
 native	elm-error-catalogue/ErrorMessagesIssue228ComparableListHintTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): I do not know how to compare `List` values	elm/error-message-catalog#228
@@ -127,9 +120,8 @@ native	elm-error-catalogue/ErrorMessagesIssue288ConsOntoListAliasTest	Elm 0.19.3
 native	elm-error-catalogue/ErrorMessagesIssue306AmbiguousImportedTypeTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/error-message-catalog#306
 native	elm-error-catalogue/ErrorMessagesIssue322LetRecursiveRecordLambdaTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/error-message-catalog#322
 native	elm-error-catalogue/ErrorMessagesIssue356UnicodeEscapeBadSuggestionTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): Try \u{001} instead	elm/error-message-catalog#356
-native	elm-json/JsonDecodeLoneSurrogateTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
-native	elm-json/JsonEncodeLoneSurrogateTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
-native	elm-parser/ParserChompIfAstralTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-json/JsonDecodeLoneSurrogateTest	a UTF-8 string holds no lone surrogate: it becomes U+FFFD	L9, L40; docs/notes/STR-2.md
+native	elm-json/JsonEncodeLoneSurrogateTest	a UTF-8 string holds no lone surrogate: it becomes U+FFFD	L9, L40; docs/notes/STR-2.md
 native	elm-parser/ParserIssue18IntLeadingZeroTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#18
 native	elm-parser/ParserIssue20ChompUntilChompedStringTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#20
 native	elm-parser/ParserIssue24GetIndentDefaultTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#24
@@ -139,9 +131,8 @@ native	elm-parser/ParserIssue44FloatCommitsOnLeadingETest	Elm 0.19.3 fails it to
 native	elm-parser/ParserIssue46LineCommentNewlineTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#46
 native	elm-parser/ParserIssue53ChompUntilOffsetPositionTest	Elm 0.19.3 fails it too: wrong or missing output	elm/parser#53
 native	elm-parser/ParserIssue9DeadEndsToStringTodoTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): TODO deadEndsToString	elm/parser#9
-native	elm-parser/ParserLoneLowSurrogateTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
-native	elm-regex/RegexNonAsciiTest	strings are UTF-8 code points; the test also wants Unicode 17 (Node 22)	String and Char semantics, 5 Nov; L11
-native	elm-regex/RegexUtf16IndexTest	strings are UTF-8 code points, not UTF-16 units	String and Char semantics, 5 Nov; L11
+native	elm-parser/ParserLoneLowSurrogateTest	a UTF-8 string holds no lone surrogate: it becomes U+FFFD	L9, L40; docs/notes/STR-2.md
+native	elm-regex/RegexNonAsciiTest	Regex `.` matches a whole character above U+FFFF, not its half; the test also wants Unicode 17 (Node 22)	L24; docs/notes/STR-2.md
 native	elm-time/TimeIssue16CustomZoneEraOrderTest	Elm 0.19.3 fails it too: wrong or missing output	elm/time#16
 native	elm-time/TimeIssue7ZoneTransitionStartTest	Elm 0.19.3 fails it too: wrong or missing output	elm/time#7
 native	elm-url/UrlIssue12Ipv6HostTest	Elm 0.19.3 fails it too: wrong or missing output	elm/url#12

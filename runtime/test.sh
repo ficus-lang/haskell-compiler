@@ -13,7 +13,7 @@ if python3 "$here/gen_closure.py" | cmp -s - "$here/fic_closure.h"; then echo "o
 # name:source:extra flags. test_rc runs under a 256 KB stack (the generic drop must not recurse); its variants check the
 # layout test mode (-DFIC_DROP_ALL) and the counters (-DFIC_STATS -DFIC_CHECK) with smaller sizes; test_inplace is the S6 runtime
 # (arrays updated in place, take, owning calls) as a counted program (-DFIC_RC); test_vector is fic_vector.h (V1), counted and as the oracle
-tests="test_runtime:test_runtime: test_closure:test_closure: test_bitwise:test_bitwise: test_sized:test_sized: test_jsarray:test_jsarray: test_ustring:test_ustring: test_ustring_off:test_ustring_off:-DFIC_RC+-DFIC_STATS test_ustring_cps:test_ustring_cps:-DFIC_RC test_fdlibm:test_fdlibm: test_rc:test_rc: test_rc_dropall:test_rc:-DFIC_DROP_ALL test_rc_stats:test_rc:-DFIC_STATS+-DFIC_CHECK+-DSMALL test_inplace:test_inplace:-DFIC_RC+-DFIC_STATS test_vector:test_vector:-DFIC_RC+-DFIC_STATS test_vector_norc:test_vector: test_regex:test_regex:-DFIC_RC+-DFIC_RE_BUDGET=3000000ull+-DFIC_RE_MAX_STACK=65536 test_sort:test_sort:-DFIC_RC+-DFIC_STATS test_sort_norc:test_sort: test_sched:test_sched:-DFIC_RC+-DFIC_STATS"
+tests="test_runtime:test_runtime: test_closure:test_closure: test_bitwise:test_bitwise: test_sized:test_sized: test_jsarray:test_jsarray: test_ustring:test_ustring: test_ustring_off:test_ustring_off:-DFIC_RC+-DFIC_STATS test_ustring_units:test_ustring_units:-DFIC_RC test_strview:test_strview:-DFIC_RC+-DFIC_STATS test_strview_dropall:test_strview:-DFIC_RC+-DFIC_DROP_ALL test_fdlibm:test_fdlibm: test_rc:test_rc: test_rc_dropall:test_rc:-DFIC_DROP_ALL test_rc_stats:test_rc:-DFIC_STATS+-DFIC_CHECK+-DSMALL test_inplace:test_inplace:-DFIC_RC+-DFIC_STATS test_vector:test_vector:-DFIC_RC+-DFIC_STATS test_vector_norc:test_vector: test_regex:test_regex:-DFIC_RC+-DFIC_RE_BUDGET=3000000ull+-DFIC_RE_MAX_STACK=65536 test_sort:test_sort:-DFIC_RC+-DFIC_STATS test_sort_norc:test_sort: test_sched:test_sched:-DFIC_RC+-DFIC_STATS"
 for cc in gcc clang; do
   command -v $cc >/dev/null || continue
   san=; [ -n "$SAN" ] && { san="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -DFIC_NO_POOL"; [ $cc = clang ] && san="$san -fuse-ld=bfd" || san="$san -Wno-maybe-uninitialized"; }
@@ -31,12 +31,12 @@ done
 # runtime). Under SAN the pool stays on (remote free needs the slabs) and ASan poisons its free cells; test_conc also runs without it.
 # The FIC_MT groups must be where the compiler expands them (Ficus.Mono.Embed: fic_rt.h, fic_vector.h, fic_lazy.h, fic_vdom_diff.h;
 # since T1c-1 review 1 also fic_closure.h, fic_jsarray.h, fic_sort.h, fic_conc.h; since T1c-3 fic_debug.h, fic_io.h, fic_ustring.h, fic_ffi_{impl,vec,task,async}.h;
-# since T1c-4 fic_fs.h),
+# since T1c-4 fic_fs.h; since STR-3 fic_strview.h),
 # and runtime/mt_select.py must accept them in both modes.
 groups=$(cd "$here" && grep -l '^#ifndef FIC_MT$' *.h | tr '\n' ' ')
-if [ "$groups" = "fic_closure.h fic_conc.h fic_debug.h fic_ffi_async.h fic_ffi_impl.h fic_ffi_task.h fic_ffi_vec.h fic_fs.h fic_io.h fic_jsarray.h fic_lazy.h fic_rt.h fic_sort.h fic_ustring.h fic_vdom_diff.h fic_vector.h " ]; then echo "ok   FIC_MT groups only in the files the compiler expands"
+if [ "$groups" = "fic_closure.h fic_conc.h fic_debug.h fic_ffi_async.h fic_ffi_impl.h fic_ffi_task.h fic_ffi_vec.h fic_fs.h fic_io.h fic_jsarray.h fic_lazy.h fic_rt.h fic_sort.h fic_strview.h fic_ustring.h fic_vdom_diff.h fic_vector.h " ]; then echo "ok   FIC_MT groups only in the files the compiler expands"
 else echo "FAIL FIC_MT groups in: $groups"; bad=1; fi
-for f in fic_rt.h fic_vector.h fic_lazy.h fic_vdom_diff.h fic_closure.h fic_jsarray.h fic_sort.h fic_conc.h fic_debug.h fic_io.h fic_ustring.h fic_ffi_impl.h fic_ffi_vec.h fic_ffi_task.h fic_ffi_async.h fic_fs.h; do
+for f in fic_rt.h fic_vector.h fic_lazy.h fic_vdom_diff.h fic_closure.h fic_jsarray.h fic_sort.h fic_conc.h fic_debug.h fic_io.h fic_strview.h fic_ustring.h fic_ffi_impl.h fic_ffi_vec.h fic_ffi_task.h fic_ffi_async.h fic_fs.h; do
   for m in st mt; do python3 "$here/mt_select.py" $m "$here/$f" > /dev/null || { echo "FAIL mt_select $m $f"; bad=1; }; done
 done
 mt_test() {   # name source compiler flags...
@@ -52,9 +52,11 @@ for cc in gcc clang; do
   san=; [ -n "$SAN" ] && { san="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g"; [ $cc = clang ] && san="$san -fuse-ld=bfd" || san="$san -Wno-maybe-uninitialized"; }
   mt_test test_mt test_mt $cc $san
   mt_test test_conc test_conc $cc $san
+  mt_test test_strview_mt test_strview_mt $cc $san          # STR-3: views across threads
   [ -n "$SAN" ] && mt_test test_conc_nopool test_conc $cc $san -DFIC_NO_POOL
   if echo 'int main(void){return 0;}' | $cc -x c -fsanitize=thread - -o "$tmp/tsan_probe.$cc" 2>/dev/null; then
     mt_test test_conc_tsan test_conc $cc -O1 -g -fsanitize=thread
+    mt_test test_strview_mt_tsan test_strview_mt $cc -O1 -g -fsanitize=thread
   else echo "skip test_conc_tsan ($cc: no ThreadSanitizer runtime)"; fi
 done
 exit $bad

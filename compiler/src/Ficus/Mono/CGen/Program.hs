@@ -117,7 +117,7 @@ generateFor native order rcMode program =
               body = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then (if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
               isLazyLine l = lazyMark `List.isPrefixOf` dropWhile (== ' ') l
               unLazy l = let (ind, rest) = span (== ' ') l in ind ++ drop (length lazyMark) rest
-              pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_off)
+              pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_at)
               -- the closure runtime (words, apply functions) only for programs that use closures, the sort runtime for sorts
               usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
               -- T1a: a program that calls a kernel of Concurrent gets the patched scheduler and runtime/fic_conc.h after it

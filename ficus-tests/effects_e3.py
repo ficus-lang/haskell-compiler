@@ -72,6 +72,8 @@ TESTS = {
     "api": ("E3Api", "api", {}, "hand", "D2-D4, D7, D8, D15: the value API, codes and texts, ownership (live 0), after the end"),
     # the E2 review's rejects X1 to X3 (compile errors until E3), now run
     # E3a review F1: List payloads whose cells nothing else in the program builds (did not compile: needObj missing in portDecBody)
+    "views": ("S3Views", "runner", {"FIC_PORTS_IN": os.path.join(S, "S3Views.in")}, "elm",
+              "STR-3: suffix views out through ports (String, record, List, Json.Value, encoded), made from texts that came in"),
     "listport_ok": ("R3PortList", "runner", {"FIC_PORTS_IN": os.path.join(S, "R3PortListOk.in")}, "elm",
                     "F1: List String on an incoming port (the review's reproducer R3PortList)"),
     "listport": ("R3PortList", "runner", {"FIC_PORTS_IN": os.path.join(S, "R3PortList.in")}, "elm",

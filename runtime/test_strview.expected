@@ -1,0 +1,8 @@
+FIC_STATS: allocs 427378 live 0 peak 7 dup 408778 drop 427779 free_slow 427342 reuse_hit 0 reuse_miss 0 inplace 0 copied 0 pap_steal 0 clo_steal 0 vec_copy 0
+ok   every suffix: text, NUL, length, units, view from 256 bytes on, the parent owns its text
+ok   release in both orders, a view of a view, below a list
+ok   a literal as the parent
+ok   ==, compare, append, cons, reverse, right, trim of views
+ok   the position cache on views: right offsets, keyed by the parent
+ok   the copy rule: at most four times the rest is kept, a shared text is not copied, the copies are bounded
+ok   nothing live

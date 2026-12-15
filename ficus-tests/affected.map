@@ -122,13 +122,13 @@ ficus-tests/listamb/** : listamb
 ficus-tests/fix2207/** : fix2207
 ficus-tests/pools/** : pools     # POOLS
 ficus-tests/lettime/** : lettime     # LET-TIME (fuzz.py is run by hand)
-ficus-tests/strloop/** : -     # STR-1: a benchmark run by hand
+ficus-tests/strloop/** : strloop     # STR-1, STR-3
 ficus-tests/corepkg-la/** : corepkg-la
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
 ficus-tests/sized/** : sized-fuzz
 ficus-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
-ficus-tests/stringdiff.py : stringdiff
+ficus-tests/stringdiff.py ficus-tests/strunits.py ficus-tests/strunits/** : stringdiff
 ficus-tests/jsid.sh ficus-tests/jsid/** : jsid
 ficus-tests/examples.py ficus-tests/expected/** ficus-tests/xfail.py ficus-tests/xfail.tsv : examples ex-dropall ex-rcsan goldens
 ficus-tests/rejects.py ficus-tests/kernel_sigs.py ficus-tests/float_format.py : examples ex-dropall ex-rcsan
@@ -195,7 +195,7 @@ ficus-tests/rccheck_faults.py : rcfaults rcfaults-big
 ficus-tests/rc_gate.py ficus-tests/fannkuch/** ficus-tests/fic/** : rcgate-san
 ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc
 ficus-tests/typed_check.py : typed
-ficus-tests/libsuite.sh ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
+ficus-tests/libsuite.sh ficus-tests/libexpect.json ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
 
 # the test programs of examples.py (ficus-tests/expected/NAME.*) and rccheck_faults.py; some are also read by other harnesses
 ficus-tests/acc/** ficus-tests/arr/** ficus-tests/bits/** ficus-tests/clo/** ficus-tests/clos/** ficus-tests/comp/** : @prog
