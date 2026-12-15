@@ -12,6 +12,7 @@ import argparse, os, shutil, subprocess, sys, tempfile, difflib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import xfail           # known bugs: xfail.tsv
 import gatecache       # GATES-speed: the pass of one C build and run (per compiler) keyed by content; a hit prints the stored ok line
 CACHE = {"hit": 0, "runs": 0}
 NAMES = ["fib", "poly", "rec", "init", "marks", "log", "num", "poly3a", "groups", "clo", "lists", "bits", "order", "eqcmp", "dict", "nan", "eqfun", "ovl", "arr", "upd", "str", "rows", "acc", "letnum", "letunused", "jsondeep", "jsondeep1m", "indirectjson", "indirectbytes", "indirectregex", "inl", "clos", "str2", "init2", "silly", "grow1", "grow2", "grow3", "grow4", "grow5", "lit", "dbg", "parse", "unres", "rand", "synt", "evo", "comp", "reuse", "letop", "fbip", "regexex", "vec", "vecdiff", "vecorder", "vecself", "initlazy", "recfn", "consts", "consts64", "known3", "known4", "rcalias", "rcroots", "numlet"]
@@ -163,7 +164,9 @@ def main():
                 bad += 1; print("DIFF %s.%s" % (name, kind))
                 sys.stdout.writelines(list(difflib.unified_diff(want.splitlines(True), got.splitlines(True), "expected", "got"))[:40])
         if name in RUN and not a.update:
-            bad += run_c(a, dst, name, mod)
+            known = xfail.known()
+            if name in known: bad += xfail.run(name, known[name][0], lambda: run_c(a, dst, name, mod))
+            else: bad += run_c(a, dst, name, mod)
             if name == "num" and shutil.which("node"):       # the float formatting routine against node (also: float_format.py alone)
                 f = subprocess.run([sys.executable, os.path.join(HERE, "float_format.py"), "--c", os.path.join(dst, "x.c"), "--n", "20000"], capture_output=True, text=True)
                 print(("ok   float format: " if f.returncode == 0 else "FAIL float format: ") + f.stdout.strip()); bad += 1 if f.returncode else 0
