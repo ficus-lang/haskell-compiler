@@ -10,9 +10,10 @@ https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-202
 Yes for console programs that use neither the event loop (stdin, ports input, async externs) nor `FileSystem`. Those two do
 not compile for Windows yet.
 
-    ficus make src/Main.fic --output=app --cc=.../llvm-mingw-20261202/bin/x86_64-w64-mingw32-clang      # writes app.exe
+    ficus make src/Main.fic --output=app --target=win64        # writes app.exe (WIN-A.md)
 
-(`ficus` reports the name `app`; clang adds `.exe`.) The exe imports only the Universal CRT and KERNEL32.
+The exe imports only the Universal CRT and KERNEL32. Since GUI-R4e a program with any `extern` declaration includes the event
+loop too, so it does not build for Windows either (WIN-A.md).
 
 ## Results (Wine)
 
@@ -56,8 +57,8 @@ build from before WIN-1 will report differences until their reference is rebuilt
 | Closed output pipe | `fic_io.h:26` | exit 0 instead of 141; the program keeps running |
 | `abort()` (internal errors, out of memory) | runtime | exit code 3 instead of 134 |
 | Arguments that are not valid UTF-8 | OS | a Windows command line cannot carry the bytes; U+FFFD count can differ |
-| `--output=NAME.exe` rejected | `Make.hs:871` | RW7 |
-| Native `.gui` | `NativeHarden.hs:44`, `HostReactor.hs` | RW6, and gui-host's `libficgui.a` for mingw |
+| `--output=NAME.exe` | fixed by WIN-A with `--target=win64` | RW7 |
+| Native `.gui` | recipe done by WIN-A | gui-host's `libficgui.a` for mingw (WIN-A.md) |
 
 ## Checked, no change needed
 
@@ -78,13 +79,13 @@ build from before WIN-1 will report differences until their reference is rebuilt
 | RW3 QPC clock | done | check it in the reactor once it builds | ~0 | B |
 | RW4 FFI threads, async externs | open | winpthreads is in llvm-mingw (`fic_ffi_async.h:27`): link it statically; needs B's loop | ~20 | B |
 | RW5 LLP64, printf, Float, fp-contract | done | `fic_stdin.h:86` with the stdin port | ~5 | B |
-| RW6 Windows link recipe | part: UTF-8 argv and environment | `-static`, `-mwindows` for `.gui`, hardening flags, an `activeCodePage` UTF-8 manifest (paths) | ~70 | A |
-| RW7 `.exe` output name | open | `Make.hs:871`, the report's file name, `.gui` to `.exe` | ~25 | A |
-| RW8 cross-build from Linux | part: `--cc=` works | `--target=win64`, `FICUS_CC` lookup, UCRT check, a gate step running `kit.py --wine` | ~60 | A |
+| RW6 Windows link recipe | done (WIN-A) | | | A |
+| RW7 `.exe` output name | done (WIN-A) | | | A |
+| RW8 cross-build from Linux | done (WIN-A): `--target=win64`, `FICUS_CC`, UCRT check, gate step `win` | | | A |
 
 | Slice | Content | Lines | Sessions | Needed by |
 |---|---|---|---|---|
-| A: recipe | RW6, RW7, RW8 | ~155 | 1 | GUI K3 builds, testers |
+| A: recipe (done, WIN-A) | RW6, RW7, RW8 | ~155 | 1 | GUI K3 builds, testers |
 | B: event loop | RW1, RW2, RW4, stdin reader thread (~80), RW3 and RW5 leftovers | ~305 | 2 | GUI W4 (B5); the 46 programs |
 | C: files and OS | `FileSystem` (~120), zone name (~30), closed pipe (~15) | ~165 | 1 | CLI programs; not the GUI |
 
