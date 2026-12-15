@@ -195,7 +195,7 @@ ficus-tests/rccheck_faults.py : rcfaults rcfaults-big
 ficus-tests/rc_gate.py ficus-tests/fannkuch/** ficus-tests/fic/** : rcgate-san
 ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc
 ficus-tests/typed_check.py : typed
-ficus-tests/libsuite.sh ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
+ficus-tests/libsuite.sh ficus-tests/libexpect.json ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
 
 # the test programs of examples.py (ficus-tests/expected/NAME.*) and rccheck_faults.py; some are also read by other harnesses
 ficus-tests/acc/** ficus-tests/arr/** ficus-tests/bits/** ficus-tests/clo/** ficus-tests/clos/** ficus-tests/comp/** : @prog

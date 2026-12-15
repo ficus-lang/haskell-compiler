@@ -11,6 +11,7 @@
 #   CASES=ficus  runs the cases of ficus-tests/libcases (cases of the compiler session, same format) instead of tests/lib/cases
 #   JOBS   parallel cases (default 1; only rcsan may use more, up to 4)
 here=$(cd "$(dirname "$0")/../.." && pwd)
+here_rep=$(cd "$(dirname "$0")/.." && pwd)
 mode=$1; elm=$(realpath "$2"); home=$(realpath "$3"); work=$(realpath -m "$4"); shift 4
 SP_REPO=$(dirname "$0")/..; . "$(dirname "$0")/safepath.sh"     # R1 gates: $FICUS_SAFE, the repository's ficus-tools/safe, else the workspace's tools/safe
 [ -x "$SAFE" ] || { echo "libsuite.sh: no safe ($SAFE): not running without the memory cap" >&2; exit 2; }
@@ -31,6 +32,13 @@ ln -sfn "$SAFE" "$root/tools/safe"
 lib="$root/tests/lib-$mode-${CASES:-lib}"
 mkdir -p "$lib"
 cp -r "$here/tests/lib/." "$lib/"
+# expectations that a decision of this repository changed since the cases were written (libexpect.json: case -> fields of case.json); in the copy only
+python3 - "$lib/cases" "$here_rep/ficus-tests/libexpect.json" <<'PY' || exit 2
+import json, os, sys
+for c, new in json.load(open(sys.argv[2], encoding="utf-8")).items():
+    p = os.path.join(sys.argv[1], c, "case.json"); j = json.load(open(p, encoding="utf-8")); j.update(new)
+    json.dump(j, open(p, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+PY
 if [ "${CASES:-lib}" = ficus ]; then
   mv "$lib/cases" "$lib/cases-lib"; mkdir "$lib/cases"
   cp -r "$here/ficcus-haskell-compiler/ficus-tests/libcases/." "$lib/cases/"

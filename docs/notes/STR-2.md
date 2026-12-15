@@ -43,4 +43,6 @@ Not changed from here. No package source counts characters by hand. These expect
 - `project-metadata-utils/README.md` 15 and `tests/expect.txt` 2, 3: 40 emoji are 80 again, so too long, as in Elm.
 - `docs/DIFFERENCES.md` 10 to 13, 42, 43, 74, 75, 84 to 86, 134.
 
-Also `docs/lib-issues/` (cases `D-length-utf16`, `D-slice-astral`, `P-position-astral`, `R-index-astral`) in the workspace.
+The library suite `tests/lib` of the workspace has four cases with the old positions (`D-length-utf16`, `D-slice-astral`,
+`P-position-astral`, `R-index-astral`). It is a repository of its own that other branches use, so it is not changed:
+`ficus-tests/libexpect.json` holds the new expectations and `libsuite.sh` puts them into its scratch copy.
