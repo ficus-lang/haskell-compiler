@@ -1,23 +1,12 @@
+-- UNUSED VARIABLE IN WHERE --------------------------------------- src/Main.fic
 
-Verifying dependencies (0/2)
-Verifying dependencies (1/2)
-Verifying dependencies (2/2)
-                            
-Dependencies ready!
-Compiling ...
-Compiling (1)
-Compiling (2)
-Detected problems in 1 module.
--- AMBIGUOUS CONSTRAINT ------------------------------------------- src/Main.fic
-
-The constraint `b has zero` mentions the type variable `b`, but `b` does not
-occur in the type of `size`:
+The line `b has zero` mentions the type variable `b`, but nothing in the type of
+`size` settles `b`:
 
 14|         b has zero : b
             ^^^^^^^^^^
-A constraint is solved from the types at each use of `size`, so every type
-variable in it has to be part of the type of the function. Here no use of `size`
-could say what `b` is.
+Each use of `size` settles its `where` lines by the types of its arguments and
+its result (and a variable that has an attached function settles the types of
+that function). Here no use of `size` could say what `b` is.
 
-Use `b` in the type of `size` (an argument or the result), or remove the
-constraint.
+Use `b` in the type of `size` (an argument or the result), or remove the line.

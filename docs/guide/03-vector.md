@@ -169,7 +169,7 @@ bump i n v =
 
 <!-- guide-out: v-fast stderr -->
 ```text
-FIC_STATS: allocs 6 live 0 peak 2 dup 1 drop 3 free_slow 2 reuse_hit 0 reuse_miss 0 inplace 1991 copied 9 pap_steal 0 clo_steal 0 vec_copy 0
+FIC_STATS: allocs 6 live 0 peak 2 dup 2 drop 4 free_slow 2 reuse_hit 0 reuse_miss 0 inplace 1991 copied 9 pap_steal 0 clo_steal 0 vec_copy 0
 ```
 
 2000 updates, 0 copies (the 9 `copied` are the growth by doubling of `fill`; `Vector.withCapacity n` avoids them).
@@ -191,7 +191,7 @@ copies each time:
 
 <!-- guide-out: v-slow stderr -->
 ```text
-FIC_STATS: allocs 1006 live 0 peak 2 dup 1001 drop 2003 free_slow 1002 reuse_hit 0 reuse_miss 0 inplace 991 copied 1009 pap_steal 0 clo_steal 0 vec_copy 1000
+FIC_STATS: allocs 1006 live 0 peak 2 dup 1002 drop 2004 free_slow 1002 reuse_hit 0 reuse_miss 0 inplace 991 copied 1009 pap_steal 0 clo_steal 0 vec_copy 1000
 ```
 
 1000 whole-vector copies for 1000 updates. Fix: read what you need (`Vector.length v`) before the update, or from `w`.

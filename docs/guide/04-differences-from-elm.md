@@ -381,6 +381,57 @@ Ficus: a regular expression exceeded its step budget
 - **Memory** is reference counted: a value is freed when its last holder goes away. Cycles cannot be built (as in Elm); there is no collector.
 - **elm/http** works in WASM pages (with XMLHttpRequest, as Elm); where a host has no XMLHttpRequest the page uses `fetch`, which cannot report upload progress, so `Http.track` gets no `Sending` events there. Native executables refuse elm/http for now.
 - **elm/file** works in WASM pages; native executables refuse it (read and write files there with `FileSystem`). A `File` that `Decode.value` keeps from an event is a JSON object whose only key is `"\u0000f"` (Elm keeps the File object itself), so `Json.Encode.encode` of it differs; a File cannot go through a port. A read that fails gives `""` (Elm: `null`), and a selection's `change` without files is not answered.
+- **A polymorphic value used at two types is made once for each type (C and WebAssembly).** Elm evaluates the right hand side of a
+  definition once and shares the result; the C and WebAssembly builds make one instance per type the value is used at and
+  evaluate each of them. Two uses of one value then hold two copies, and `==` on a function inside it, which is `True` in Elm
+  (the same function object), stops the program with "Trying to use `(==)` on functions" here. A `.elm` file built to JavaScript
+  is not affected.
+
+<!-- guide: x-once-fn/Main.fic -->
+```elm
+        p =
+            ( \x -> x + n, [] )
+
+        a : ( Int -> Int, List Int )
+        a =
+            p
+
+        b : ( Int -> Int, List String )
+        b =
+            p
+```
+
+<!-- guide-out: x-once-fn stderr -->
+```text
+Trying to use `(==)` on functions.
+```
+
+  Elm 0.19.3 prints `same function: True` for the same program (`Tuple.first a == Tuple.first b`).
+- **The same sharing decides `==` on a list with NaN (C and WebAssembly).** In Elm `a` and `b` below hold one list, and `==` on
+  the same object is `True` even though `NaN /= NaN`; with two instances the lists are two objects, so the comparison runs
+  and gives `False`. This is a silent difference in the result, with no error.
+
+<!-- guide: x-once-nan/Main.fic -->
+```elm
+        p =
+            ( [], [ toFloat k / toFloat k ] )
+
+        a : ( List Int, List Float )
+        a =
+            p
+
+        b : ( List String, List Float )
+        b =
+            p
+```
+
+<!-- guide-out: x-once-nan -->
+```text
+same nan list: False
+```
+
+  Elm 0.19.3 prints `same nan list: True`. Both differences come from the same cause; a value that is not polymorphic, or that is
+  used at one type, behaves as in Elm.
 - Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
   (one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
@@ -401,7 +452,7 @@ available in `.fic` files, one module each (`import Word8 exposing (Word8)`), fo
 Integer arithmetic wraps around, division by zero gives 0, and a literal out of range is a compile error. A `Vector` of a
 sized type stores each element at its own width.
 
-Planned, not implemented: operators for your own types; `Vector` literal syntax; a hashing `Dict`; arbitrary-precision
+Planned, not implemented: `Vector` literal syntax; a hashing `Dict`; arbitrary-precision
 integers.
 
 ## 4.11 Elm bugs fixed in JavaScript output and in the build

@@ -1,0 +1,51 @@
+module Main exposing (main)
+
+
+type Money
+    = Money Int
+    where
+        add : Money -> Money -> Money
+        add (Money a) (Money b) =
+            Money (a + b)
+
+        sub : Money -> Money -> Money
+        sub (Money a) (Money b) =
+            Money (a - b)
+
+        mul : Money -> Money -> Money
+        mul (Money a) (Money b) =
+            Money (a * b)
+
+        pow : Money -> Money -> Money
+        pow (Money a) (Money b) =
+            Money (a ^ b)
+
+        neg : Money -> Money
+        neg (Money a) =
+            Money (negate a)
+
+        abs : Money -> Money
+        abs (Money a) =
+            Money (Basics.abs a)
+
+        fromInt : Int -> Money
+        fromInt =
+            Money
+
+        compare : Money -> Money -> Order
+        compare (Money a) (Money b) =
+            Basics.compare a b
+
+
+report : () -> ()
+report _ =
+    Debug.log "r" ( Money 1 + Money 2, Money 5 - Money 7, Money 3 * Money 4 ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

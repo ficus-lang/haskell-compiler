@@ -5,12 +5,12 @@ type Suit
     = Hearts
     | Spades
     where
-        derive compare
+        derive compare, toString
 
 
 report : () -> ()
 report _ =
-    ()
+    Debug.log "r" ( compare Hearts Spades, Suit.toString Spades ) |> always ()
 
 
 main : Program () () ()

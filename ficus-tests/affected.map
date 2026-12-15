@@ -21,6 +21,8 @@
 @safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
 
 # no step: documentation and files no harness reads
+# GUIDE-gate: the guide's examples and the blocks of docs/guide (a block names its example; guide-io blocks name io cases)
+docs/guide/** ficus-tests/guide/** : guide
 docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
 bench/gourdon/src/** : t1c4     # T1c-4: CountSplit.fic is its acceptance program
@@ -117,7 +119,7 @@ ficus-tests/wasmyield/** : wasmyield
 ficus-tests/hostrx/driver.c ficus-tests/hostrx/ffi_cases.py ficus-tests/hostrx/run.py : hostrx t1c4r     # t1c4r/gui.py builds with them
 ficus-tests/hostrx/** : hostrx
 ficus-tests/ffi/** : ffi
-ficus-tests/io/** : io
+ficus-tests/io/** : io guide     # guide-io blocks of docs/guide/06 name io cases
 ficus-tests/listamb/** : listamb
 ficus-tests/fix2207/** : fix2207
 ficus-tests/pools/** : pools     # POOLS
