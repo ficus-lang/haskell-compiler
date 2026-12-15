@@ -43,6 +43,7 @@ Elm.Kernel.Parser.findSubString ..`, elm/parser): its type is free in the source
 
 A name whose whole type is a variable (only a right hand side without a value has it: `( model, k ) = Debug.todo ".."`) is a reference in
 the pattern; where it is used as a record or tuple, `atUses` binds it at that class, as `specLet` does (cases T1TodoRecord, T5TodoShapes).
+One such name used at two different struct types is refused by the class check; so is a written `model = Debug.todo ".."`.
 
 Also changed:
 
