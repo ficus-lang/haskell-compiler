@@ -3,9 +3,6 @@
 #include <stdint.h>
 
 #define FIC_UNREACHABLE() abort()         /* a case of Elm is exhaustive */
-typedef struct fic_string { fic_hdr h; int64_t len; int64_t units; char data[]; } fic_string;   /* byte length, length in UTF-16 units (cached, STR-2) */
-FIC_STATIC_ASSERT(offsetof(fic_string, data) == 24, string_data);
-#define FIC_STR(r) ((fic_string *)(r))
 
 #define FIC_SUB64(a, b) ((int64_t)((uint64_t)(a) - (uint64_t)(b)))
 #define FIC_NEG64(a) ((int64_t)(0u - (uint64_t)(a)))

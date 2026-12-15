@@ -104,7 +104,7 @@ fic_hv fic_hv_string_alloc(size_t n, char **p) {
   fic_string *s;
   if (p == NULL || n > FIC_HV_MAX_BYTES) return NULL;
   s = (fic_string *)fic_alloc(sizeof(fic_string) + n + 1, FIC_TAG_HV_STRBUF, 0);
-  s->len = (int64_t)n; s->units = 0; s->data[n] = 0;
+  s->len = (int64_t)n; s->units = 0; s->data = s->bytes; s->data[n] = 0;
   *p = s->data;
   return &s->h;
 }

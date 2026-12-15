@@ -72,12 +72,12 @@ FIC_VD_REF_AT(fic_vdom_evh, prevent, 5);
 #define FIC_VD_MAPO(r)  ((fic_vdom_map_o *)(r))
 
 /* static strings: the empty namespace and the category keys of the facts object (Elm's 'a__1_EVENT' .. 'a__1_ATTR_NS') */
-typedef struct fic_vdom_sstr { fic_hdr h; int64_t len; int64_t units; char data[4]; } fic_vdom_sstr;
+typedef struct fic_vdom_sstr { fic_hdr h; int64_t len; int64_t units; char *data; char bytes[4]; } fic_vdom_sstr;
 static fic_vdom_sstr fic_vdom_strs[6] = {
-  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 0, 0, "" },
-  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a0" }, { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a1" },
-  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a2" }, { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a3" },
-  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a4" } };
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 0, 0, fic_vdom_strs[0].bytes, "" },
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, fic_vdom_strs[1].bytes, "a0" }, { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, fic_vdom_strs[2].bytes, "a1" },
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, fic_vdom_strs[3].bytes, "a2" }, { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, fic_vdom_strs[4].bytes, "a3" },
+  { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, fic_vdom_strs[5].bytes, "a4" } };
 static fic_ref fic_vdom_sstr_ref(int i) { fic_ref r = &fic_vdom_strs[i].h; FIC_RC_DUP(r); return r; }
 
 static fic_ref fic_vdom_str(const char *s) { return fic_str_new(s, (int64_t)strlen(s)); }

@@ -3,7 +3,7 @@
  * count of a cached string 2 or more, so the crossing walk marks it shared and never moves it: a cached string may cross. The cache
  * belongs to the thread, not to a domain: the string it lets go may be another domain's of the same thread, so that drop is not one the
  * owner check of FIC_CHECK compares (FIC_MT_DOM_ANY). A worker gives the count back when it ends (fic_mt_thread_end). */
-static FIC_TLS fic_ref fic_us_cs;                 /* the string of the cache */
+static FIC_TLS fic_ref fic_us_cs;                 /* the string of the cache, never a view (STR-3) */
 static FIC_TLS int64_t fic_us_ci, fic_us_cb;      /* an index in UTF-16 units of it and its byte offset, at a character boundary */
 
 static void fic_us_release(void) {

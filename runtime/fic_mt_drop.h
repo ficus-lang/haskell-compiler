@@ -45,7 +45,10 @@ static void fic_free_slow(fic_ref o) {            /* o has just lost its last co
       int64_t i;
       for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(v->data + (size_t)i * v->esize));
       break; }
-    case FIC_TAG_VEC_RAW: case FIC_TAG_STRING:
+    case FIC_TAG_VEC_RAW:
+      break;
+    case FIC_TAG_STRING:                           /* a view: its parent (STR-3) */
+      if (o->nptr != 0) FIC_RELEASE_CHILD(FIC_STRVIEW(o)->parent);
       break;
     case FIC_TAG_VECTOR: {
       fic_vector *v = FIC_VECTOR(o);

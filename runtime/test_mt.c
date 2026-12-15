@@ -22,10 +22,10 @@ static double now_us(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &
 /* ---- the shapes ---- */
 static fic_ref mkstr(const char *s) {
   size_t n = strlen(s);
-  fic_hdr *h = (fic_hdr *)fic_alloc(sizeof(fic_hdr) + 16 + n + 1, FIC_TAG_STRING, 0);
-  ((int64_t *)(h + 1))[0] = (int64_t)n; ((int64_t *)(h + 1))[1] = (int64_t)n;
-  memcpy((char *)(h + 1) + 16, s, n + 1);
-  return h;
+  fic_string *r = (fic_string *)fic_alloc(sizeof(fic_string) + n + 1, FIC_TAG_STRING, 0);
+  r->len = r->units = (int64_t)n; r->data = r->bytes;
+  memcpy(r->bytes, s, n + 1);
+  return &r->h;
 }
 /* a small record in a constructor: { name : String, x, y, z : Int } */
 static fic_ref mkrec(void) {
@@ -89,7 +89,7 @@ static fic_ref mkdag(int64_t n) {                          /* two versions of on
 static int64_t tree_sum(fic_ref o, size_t *nodes) {
   int64_t s = 0;
   (*nodes)++;
-  if (o->tag == FIC_TAG_STRING) return ((int64_t *)(o + 1))[0];
+  if (o->tag == FIC_TAG_STRING) return FIC_STR(o)->len;
   if (o->tag == FIC_TAG_VECTOR) { int64_t i; for (i = 0; i < FIC_VECTOR(o)->len; i++) s += FIC_VECTOR_AT(o, int64_t, i); return s; }
   if (o->tag == 1 && o->nptr == 2 && (o->cls & ~FIC_CLS_CROSSED) == 6) s = ((int64_t *)(o + 1))[3];
   if (o->nptr == 2 && o->tag == 1 && (o->cls & ~FIC_CLS_CROSSED) == 3) {                  /* a list: iterate the tail */

@@ -76,7 +76,7 @@ FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a
 #define FIC_TAG_CLOSURE     0xFFFDu   /* header, code pointer, nptr captured references, captured scalars */
 #define FIC_TAG_PAP         0xFFFCu   /* header, code, fun, mask, nargs, args (words): released through the mask */
 #define FIC_TAG_VECTOR      0xFFFBu   /* a Vector (fic_vector, fic_vector.h): flat elements; nptr is 1 when the elements hold references */
-#define FIC_TAG_STRING      0xFFF0u   /* header, byte length, length in UTF-16 units, bytes, NUL */
+#define FIC_TAG_STRING      0xFFF0u   /* header, byte length, length in UTF-16 units, pointer to the bytes, then the bytes and a NUL, or (nptr 1) a view's parent */
 #define FIC_TAG_BOX         0xFFF1u   /* a struct held where a single word is needed (an object with the struct flattened) */
 
 /* Int is 64 bit two's complement and wraps: do the arithmetic unsigned. */
@@ -462,6 +462,20 @@ typedef struct fic_vector { fic_hdr h; uint32_t esize; uint32_t spare; int64_t l
 FIC_STATIC_ASSERT(offsetof(fic_vec, data) == 32 && offsetof(fic_vector, data) == 40, vec_data);   /* element data at an 8 byte offset (W1) */
 #define FIC_VECTOR(r) ((fic_vector *)(r))
 
+/* The String of the language (UTF-8, never changed once another function has seen it). `data` points to the text, which a NUL follows.
+   Two kinds with the same tag (STR-3, docs/notes/STR-3.md):
+     nptr 0: the object owns its text: data == bytes, the text and the NUL follow the pointer. Literals too;
+     nptr 1: a view (fic_strview): a suffix of the text of `parent`, which is always a string that owns its text. No bytes of its own.
+   So the text is always reached through `data`, and no size or address of it follows from the address of the object. `spent` belongs to
+   the copy rule of runtime/fic_strview.h. */
+typedef struct fic_string { fic_hdr h; int64_t len; int64_t units; char *data; char bytes[]; } fic_string;   /* byte length, length in UTF-16 units (STR-2) */
+typedef struct fic_strview { fic_hdr h; int64_t len; int64_t units; char *data; fic_ref parent; int64_t spent; } fic_strview;
+#define FIC_STR(r) ((fic_string *)(r))
+#define FIC_STRVIEW(r) ((fic_strview *)(r))
+FIC_STATIC_ASSERT(offsetof(fic_string, data) == 24 && offsetof(fic_string, bytes) == 24 + sizeof(char *), string_data);
+FIC_STATIC_ASSERT(offsetof(fic_strview, len) == offsetof(fic_string, len) && offsetof(fic_strview, units) == offsetof(fic_string, units)
+                  && offsetof(fic_strview, data) == offsetof(fic_string, data) && offsetof(fic_strview, parent) == offsetof(fic_string, bytes), strview_parent);
+
 static void fic_free_slow(fic_ref o);
 
 /* a new reference to o: o is not consumed */
@@ -545,7 +559,7 @@ static void fic_dpush(fic_ref o) {
 
 /* an object without references to release: freed at once when it dies */
 static inline int fic_is_leaf(const fic_hdr *k) {
-  return k->tag == FIC_TAG_STRING || k->tag == FIC_TAG_VEC_RAW || (k->nptr == 0 && k->tag != FIC_TAG_VEC_REF && k->tag != FIC_TAG_PAP);
+  return k->nptr == 0 && k->tag != FIC_TAG_VEC_REF && k->tag != FIC_TAG_PAP;      /* a raw vector and a string that owns its text have nptr 0; a view has 1 */
 }
 
 #ifndef FIC_MT
@@ -585,7 +599,10 @@ static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
       int64_t i;                                   /* W1: elements are esize apart (a fic_word each, 8 bytes, also on wasm32) */
       for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(v->data + (size_t)i * v->esize));
       break; }
-    case FIC_TAG_VEC_RAW: case FIC_TAG_STRING:
+    case FIC_TAG_VEC_RAW:
+      break;
+    case FIC_TAG_STRING:                           /* a view: its parent owns its text, so it is a leaf (STR-3) */
+      if (o->nptr != 0) FIC_RELEASE_CHILD(FIC_STRVIEW(o)->parent);
       break;
     case FIC_TAG_VECTOR: {
       fic_vector *v = FIC_VECTOR(o);
@@ -657,12 +674,20 @@ static size_t fic_check_object(const fic_hdr *o) {
     }
     break; }
   case FIC_TAG_STRING: {
-    const fic_hdr *s = o;
-    const int64_t *len = (const int64_t *)(s + 1);
-    const char *d = (const char *)(len + 2);
+    const fic_string *s = (const fic_string *)o;
+    const char *d = s->data;
     int64_t units = 0, j;
-    for (j = 0; j < len[0]; j++) units += (((unsigned char)d[j] & 0xC0u) != 0x80u) + ((unsigned char)d[j] >= 0xF0u);
-    if (units != len[1] || d[len[0]] != 0) { fprintf(stderr, "FIC_DROP_ALL: string %p: UTF-16 units %lld cached %lld\n", (const void *)o, (long long)units, (long long)len[1]); bad++; }
+    if (o->nptr == 0) { if (d != s->bytes) { fprintf(stderr, "FIC_DROP_ALL: string %p does not point to its own text\n", (const void *)o); bad++; break; } }
+    else {                                          /* STR-3: a view ends where the text of its parent ends; the parent is no view */
+      const fic_string *p = (const fic_string *)((const fic_strview *)o)->parent;
+      if (o->nptr != 1) { fprintf(stderr, "FIC_DROP_ALL: string %p: nptr %u\n", (const void *)o, (unsigned)o->nptr); bad++; break; }
+      if (fic_check_child(o, p, 0)) { bad++; break; }
+      if (p->h.tag != FIC_TAG_STRING || p->h.nptr != 0 || p->data != p->bytes || s->len < 0 || s->len > p->len || s->units > p->units
+          || d != p->data + (p->len - s->len) || ((unsigned char)d[0] & 0xC0u) == 0x80u) {
+        fprintf(stderr, "FIC_DROP_ALL: view %p (length %lld) is no suffix of a string that owns its text\n", (const void *)o, (long long)s->len); bad++; break; }
+    }
+    for (j = 0; j < s->len; j++) units += (((unsigned char)d[j] & 0xC0u) != 0x80u) + ((unsigned char)d[j] >= 0xF0u);
+    if (units != s->units || d[s->len] != 0) { fprintf(stderr, "FIC_DROP_ALL: string %p: UTF-16 units %lld cached %lld\n", (const void *)o, (long long)units, (long long)s->units); bad++; }
     break; }
   case FIC_TAG_PAP: {
     const fic_pap *p = (const fic_pap *)o;

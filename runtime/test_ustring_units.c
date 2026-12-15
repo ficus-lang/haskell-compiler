@@ -12,6 +12,7 @@
 #include "fic_format.h"
 #include "fic_closure.h"
 #include "fic_case.h"
+#include "fic_strview.h"
 #include "fic_ustring.h"
 
 static const uint32_t chars[5][4] = {

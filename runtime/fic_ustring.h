@@ -46,13 +46,16 @@ static int64_t fic_us_length(fic_ref s) { return FIC_STR(s)->units; }   /* cache
    An index inside a character: a character above U+FFFF has two units and no byte offset between them. fic_us_at then answers the offset
    of its first byte and sets *half. The cache never holds such an index: it keeps the boundary before the character (the index less
    one), so every seek starts at a boundary and the next index of a scan is still one step away.
+   STR-3: the cached string is always one that owns its text: the parent of a view, with index and offset counted in the parent. A view is
+   a suffix, so its index 0 is parent.units - view.units and its first byte parent.len - view.len: a loop that makes a new view at each
+   step keeps the cache.
    In a counted program the cache holds a count on its string (a string freed and another allocated at the same address must not be
    mistaken for the cached one); fic_us_release gives it back at the end of the program (test builds). */
 #ifndef FIC_MT
-static fic_ref fic_us_cs;                 /* the string of the cache */
+static fic_ref fic_us_cs;                 /* the string of the cache, never a view */
 static int64_t fic_us_ci, fic_us_cb;      /* an index in UTF-16 units of it and its byte offset, at a character boundary */
 
-static void fic_us_use(fic_ref s) {
+static void fic_us_use(fic_ref s) {           /* s owns its text (STR-3) */
   if (s != fic_us_cs) {
 #ifdef FIC_RC
     fic_dup(s);
@@ -77,7 +80,7 @@ static int fic_us_width(unsigned char c) { return c < 0x80u ? 1 : c < 0xE0u ? 2 
    between the two units of a character: the offset is then the one of its first byte, and the character has four bytes */
 static int64_t fic_us_at(fic_ref s, int64_t u, int *half) {
   const unsigned char *d = (const unsigned char *)FIC_STR(s)->data;
-  int64_t n = FIC_STR(s)->units, len = FIC_STR(s)->len, i = 0, b = 0, dc;
+  int64_t n = FIC_STR(s)->units, len = FIC_STR(s)->len, i = 0, b = 0, dc, i0 = 0, b0 = 0;
   int cached;
   *half = 0;
   if (u <= 0) return 0;
@@ -85,21 +88,25 @@ static int64_t fic_us_at(fic_ref s, int64_t u, int *half) {
   if (n == len) return u;                           /* ASCII */
   cached = len > 48;                                /* a short string: a plain scan is cheaper than the cache (no count to take) */
   if (cached) {
+    int64_t ci;
+    if (s->nptr != 0) { s = FIC_STRVIEW(s)->parent; i0 = FIC_STR(s)->units - n; b0 = FIC_STR(s)->len - len; }     /* where the view starts in it */
     fic_us_use(s);
-    dc = u > fic_us_ci ? u - fic_us_ci : fic_us_ci - u;
+    ci = fic_us_ci - i0;                            /* negative: before the view; then the start is nearer */
+    dc = u > ci ? u - ci : ci - u;
     if (u <= dc && u <= n - u) { }                                        /* the start is the nearest */
     else if (n - u < dc) { i = n; b = len; }                              /* the end is the nearest */
-    else { i = fic_us_ci; b = fic_us_cb; }
+    else { i = ci; b = fic_us_cb - b0; }
   }
   while (i < u) { int w = fic_us_width(d[b]); b += w; i += w == 4 ? 2 : 1; }
   while (i > u) { do b--; while ((d[b] & 0xC0u) == 0x80u); i -= d[b] >= 0xF0u ? 2 : 1; }
   *half = i < u;                                    /* both scans end at u, or one unit before it at the character it cuts */
-  if (cached) { fic_us_ci = i; fic_us_cb = b; }
+  if (cached) { fic_us_ci = i + i0; fic_us_cb = b + b0; }
   return b;
 }
 
 /* JavaScript's slice rule on indices in UTF-16 units: negative indices count from the end, both are clamped. An end that cuts a
-   character gives U+FFFD for its half (a string stays valid UTF-8): one unit as the half was, so the length is to - from as in Elm */
+   character gives U+FFFD for its half (a string stays valid UTF-8): one unit as the half was, so the length is to - from as in Elm.
+   STR-3: a slice to the end of s that starts at a character is a suffix: a view when it is long enough (fic_strview.h) */
 static fic_ref fic_us_slice(int64_t from, int64_t to, fic_ref s) {
   int64_t n = fic_us_length(s), bf, bt, k;
   int hf, ht;
@@ -108,19 +115,20 @@ static fic_ref fic_us_slice(int64_t from, int64_t to, fic_ref s) {
   if (from < 0) { from += n; if (from < 0) from = 0; } else if (from > n) from = n;
   if (to < 0) { to += n; if (to < 0) to = 0; } else if (to > n) to = n;
   if (from >= to) return fic_str_new("", 0);
-  if (n == FIC_STR(s)->len) return fic_str_new_units(FIC_STR(s)->data + from, to - from, to - from);     /* ASCII */
+  if (n == FIC_STR(s)->len)                         /* ASCII */
+    return to == n ? fic_sv_suffix(s, from, to - from) : fic_str_new_units(FIC_STR(s)->data + from, to - from, to - from);
   bf = fic_us_at(s, from, &hf);
+  if (to == n && !hf) return fic_sv_suffix(s, bf, to - from);
   bt = fic_us_at(s, to, &ht);
   if (!hf && !ht) return fic_str_new_units(FIC_STR(s)->data + bf, bt - bf, to - from);     /* the count is known: not counted again (STR-1) */
   if (hf) bf += 4;                                  /* the whole characters are bf to bt (none: bf == bt) */
   k = bt - bf + (hf ? 3 : 0) + (ht ? 3 : 0);
-  r = (fic_string *)fic_alloc(fic_size(k, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
-  r->len = k; r->units = to - from;
+  r = fic_str_alloc(k);
+  r->units = to - from;
   o = r->data;
   if (hf) { memcpy(o, "\xEF\xBF\xBD", 3); o += 3; }
   memcpy(o, FIC_STR(s)->data + bf, (size_t)(bt - bf)); o += bt - bf;
-  if (ht) { memcpy(o, "\xEF\xBF\xBD", 3); o += 3; }
-  *o = 0;
+  if (ht) memcpy(o, "\xEF\xBF\xBD", 3);
   return &r->h;
 }
 
@@ -128,12 +136,10 @@ static fic_ref fic_us_cons(uint32_t c, fic_ref s) {
   char buf[4];
   int k = fic_us_put(buf, c);
   int64_t len = FIC_STR(s)->len;
-  fic_string *r = (fic_string *)fic_alloc(sizeof(fic_string) + (size_t)(len + k) + 1, FIC_TAG_STRING, 0);
-  r->len = len + k;
+  fic_string *r = fic_str_alloc(len + k);
   r->units = FIC_STR(s)->units + (c >= 0x10000u ? 2 : 1);
   memcpy(r->data, buf, (size_t)k);
   memcpy(r->data + k, FIC_STR(s)->data, (size_t)len);
-  r->data[len + k] = 0;
   return &r->h;
 }
 
@@ -144,16 +150,13 @@ static fic_ref fic_us_join(fic_ref sep, fic_ref list) {
   char *o;
   for (p = list; p->tag != 0u; p = ((fic_us_cell *)p)->f1) { total += FIC_STR(((fic_us_cell *)p)->f0)->len; count++; }
   if (count > 1) total += sl * (count - 1);
-  r = (fic_string *)fic_alloc(fic_size(total, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
-  r->len = total;
-  r->units = 0;
+  r = fic_str_alloc(total);
   o = r->data;
   for (p = list; p->tag != 0u; p = ((fic_us_cell *)p)->f1) {
     fic_ref x = ((fic_us_cell *)p)->f0;
     memcpy(o, FIC_STR(x)->data, (size_t)FIC_STR(x)->len); o += FIC_STR(x)->len;
     if (((fic_us_cell *)p)->f1->tag != 0u) { memcpy(o, FIC_STR(sep)->data, (size_t)sl); o += sl; }
   }
-  *o = 0;
   r->units = fic_str_units_of(r->data, total);
   return &r->h;
 }
@@ -431,14 +434,15 @@ static fic_ref fic_us_lines(fic_ref s) {
 
 static fic_ref fic_us_reverse(fic_ref s) {
   int64_t hl = FIC_STR(s)->len, i = hl, o = 0;
-  fic_string *r = (fic_string *)fic_alloc(sizeof(fic_string) + (size_t)hl + 1, FIC_TAG_STRING, 0);
+  fic_string *r = fic_str_alloc(hl);
+  char *rd = r->bytes;
   while (i > 0) {
     int64_t b = i - 1, k;
     while (b > 0 && ((unsigned char)FIC_STR(s)->data[b] & 0xC0u) == 0x80u) b--;
-    for (k = b; k < i; k++) r->data[o++] = FIC_STR(s)->data[k];
+    for (k = b; k < i; k++) rd[o++] = FIC_STR(s)->data[k];
     i = b;
   }
-  r->len = hl; r->units = FIC_STR(s)->units; r->data[hl] = 0;
+  r->units = FIC_STR(s)->units;
   return &r->h;
 }
 
@@ -446,7 +450,9 @@ static fic_ref fic_us_reverse(fic_ref s) {
 static fic_ref fic_us_trim_gen(fic_ref s, int left, int right) {
   const unsigned char *d = (const unsigned char *)FIC_STR(s)->data, *end = d + FIC_STR(s)->len, *a = d, *b = end, *q;
   uint32_t c;
-  if (left) for (;;) { q = a; if (a >= end) break; c = fic_us_get(&q); if (!fic_us_ws(c)) break; a = q; }
+  int64_t cut = 0;                                  /* the white space at the left: one unit each, none is above U+FFFF */
+  if (left) for (;;) { q = a; if (a >= end) break; c = fic_us_get(&q); if (!fic_us_ws(c)) break; a = q; cut++; }
+  if (!right) return fic_sv_suffix(s, (int64_t)(a - d), FIC_STR(s)->units - cut);     /* trimLeft (STR-3) */
   if (right) for (;;) { q = b; if (b <= a) break; c = fic_us_prev(a, &q); if (!fic_us_ws(c)) break; b = q; }
   return fic_str_new((const char *)a, (int64_t)(b - a));
 }
@@ -454,12 +460,26 @@ static fic_ref fic_us_trim(fic_ref s) { return fic_us_trim_gen(s, 1, 1); }
 static fic_ref fic_us_trim_left(fic_ref s) { return fic_us_trim_gen(s, 1, 0); }
 static fic_ref fic_us_trim_right(fic_ref s) { return fic_us_trim_gen(s, 0, 1); }
 
-/* uncons: 0 for the empty string, else the first code point and the rest */
+/* uncons: 0 for the empty string, else the first code point and the rest: a view when it is long enough, but a copy when the copy rule of
+   fic_strview.h says that it would keep a much larger text alive (then the cache lets go of that text too) */
 static int fic_us_uncons(fic_ref s, uint32_t *c, fic_ref *rest) {
   const unsigned char *d = (const unsigned char *)FIC_STR(s)->data, *p = d;
   if (FIC_STR(s)->len == 0) return 0;
   *c = fic_us_get(&p);
-  *rest = fic_str_new_units((const char *)p, FIC_STR(s)->len - (int64_t)(p - d), FIC_STR(s)->units - (*c >= 0x10000u ? 2 : 1));     /* the count is known (STR-1) */
+  {
+    int64_t n = FIC_STR(s)->len - (int64_t)(p - d), units = FIC_STR(s)->units - (*c >= 0x10000u ? 2 : 1);      /* the count is known (STR-1) */
+#ifdef FIC_RC
+    if (s->nptr != 0 && n >= FIC_SV_MIN) {
+      int cached = FIC_STRVIEW(s)->parent == fic_us_cs;
+      if (fic_sv_copies(s, n, cached)) {
+        *rest = fic_str_new_units((const char *)p, n, units);
+        if (cached) fic_us_release();
+        return 1;
+      }
+    }
+#endif
+    *rest = fic_sv_suffix(s, (int64_t)(p - d), units);
+  }
   return 1;
 }
 

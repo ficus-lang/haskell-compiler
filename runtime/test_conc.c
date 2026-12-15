@@ -79,10 +79,10 @@ static void worker_end(void) { fic_mt_thread_end(); }       /* counters folded; 
 /* ---- shapes ---- */
 static fic_ref mkstr(const char *s) {
   size_t n = strlen(s);
-  fic_hdr *h = (fic_hdr *)fic_alloc(sizeof(fic_hdr) + 16 + n + 1, FIC_TAG_STRING, 0);
-  ((int64_t *)(h + 1))[0] = (int64_t)n; ((int64_t *)(h + 1))[1] = (int64_t)n;
-  memcpy((char *)(h + 1) + 16, s, n + 1);
-  return h;
+  fic_string *r = (fic_string *)fic_alloc(sizeof(fic_string) + n + 1, FIC_TAG_STRING, 0);
+  r->len = r->units = (int64_t)n; r->data = r->bytes;
+  memcpy(r->bytes, s, n + 1);
+  return &r->h;
 }
 static fic_ref mknode(fic_ref l, fic_ref r, int64_t k) {    /* a Dict node: { left, right, key, value, color } */
   fic_ref n = (fic_ref)fic_alloc(8 + 16 + 24, 1, 2);

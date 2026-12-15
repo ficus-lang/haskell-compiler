@@ -4,7 +4,7 @@
  * makes the globals sticky (fic_mt_stick_globals).
  *
  * fic_cross(root): the sender gives up its reference to root (send consumes the message). The walk goes down from the root with
- * the layout of the generic drop (nptr words, PAP mask, vector descriptor; strings and raw vectors are leaves):
+ * the layout of the generic drop (nptr words, PAP mask, vector descriptor; raw vectors and strings that own their text are leaves, a view has its parent, STR-3):
  *   - a node with count 1 is reachable only through its crossing parent: it is MOVED (stays local, the receiver owns it); the walk
  *     goes on into its children, which may be held elsewhere;
  *   - a node with a count above 1 is also held by the sender: it and everything below it are MARKED SHARED (bit 31), stopping at
@@ -56,7 +56,8 @@ static FIC_UNUSED void fic_xstack_release(void) {
     switch ((o)->tag) { \
     case FIC_TAG_VEC_REF: { fic_vec *v_ = FIC_VEC(o); int64_t i_; \
       for (i_ = 0; i_ < v_->len; i_++) { fic_ref *s_ = (fic_ref *)(void *)(v_->data + (size_t)i_ * v_->esize); K; } break; } \
-    case FIC_TAG_VEC_RAW: case FIC_TAG_STRING: break; \
+    case FIC_TAG_VEC_RAW: break; \
+    case FIC_TAG_STRING: if ((o)->nptr != 0) { fic_ref *s_ = &FIC_STRVIEW(o)->parent; K; } break; \
     case FIC_TAG_VECTOR: { fic_vector *v_ = FIC_VECTOR(o); const fic_vdesc *d_ = v_->desc; \
       if (d_ != NULL) { int64_t i_; uint32_t j_; for (i_ = 0; i_ < v_->len; i_++) for (j_ = 0; j_ < d_->nref; j_++) { \
         fic_ref *s_ = (fic_ref *)(void *)(v_->data + (size_t)i_ * v_->esize + d_->off[j_]); K; } } break; } \
@@ -190,7 +191,7 @@ static FIC_UNUSED void fic_mt_unstick(fic_ref const *roots, size_t n) {
 
 /* the byte size of an object, for the copy */
 static FIC_UNUSED size_t fic_obj_bytes(fic_ref o) {
-  if (o->tag == FIC_TAG_STRING) return sizeof(fic_hdr) + 16 + (size_t)((const int64_t *)(o + 1))[0] + 1;
+  if (o->tag == FIC_TAG_STRING) return o->nptr != 0 ? sizeof(fic_strview) : sizeof(fic_string) + (size_t)FIC_STR(o)->len + 1;
   if (o->tag == FIC_TAG_VECTOR) return sizeof(fic_vector) + (size_t)FIC_VECTOR(o)->len * FIC_VECTOR(o)->esize;
   if (o->tag == FIC_TAG_VEC_REF || o->tag == FIC_TAG_VEC_RAW) return sizeof(fic_vec) + (size_t)FIC_VEC(o)->len * FIC_VEC(o)->esize;
   if ((o->cls & ~FIC_CLS_CROSSED) >= 2) return (size_t)(o->cls & ~FIC_CLS_CROSSED) * 8;
@@ -206,6 +207,13 @@ static FIC_UNUSED fic_ref fic_copy_one(fic_ref o) {
   size_t n;
   fic_ref c;
   if (FIC_IS_STICKY(o)) return o;                                    /* a static or a sticky global: shared by everyone */
+  if (o->tag == FIC_TAG_STRING) {                                    /* STR-3: a string that owns its text, also for a view; the pointer is the copy's own */
+    int64_t len = FIC_STR(o)->len;
+    c = (fic_ref)fic_alloc(sizeof(fic_string) + (size_t)len + 1, FIC_TAG_STRING, 0);
+    FIC_STR(c)->len = len; FIC_STR(c)->units = FIC_STR(o)->units; FIC_STR(c)->data = FIC_STR(c)->bytes;
+    memcpy(FIC_STR(c)->bytes, FIC_STR(o)->data, (size_t)len + 1);
+    return c;
+  }
   n = fic_obj_bytes(o);
   c = (fic_ref)fic_alloc(n, o->tag, o->nptr);
   { uint8_t cls = c->cls; memcpy(c, o, n); c->cls = cls; c->rc = 1; }
