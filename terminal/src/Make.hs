@@ -239,6 +239,7 @@ resolveOutput stuff artifacts paths gui maybeOutput wasm windows =
     Nothing ->
       do  mains <- Task.mapError Exit.MakeBadGenerate (Generate.rootMains stuff artifacts)
           case (Map.size mains, filter (WebHtml.isCliMain . snd) (Map.toList mains)) of
+            (_, []) | windows && not (null paths) -> failWith [Win64.noOutputProblem]     -- WIN-A: not a JavaScript page
             (_, []) -> return (maybeOutput, wasm, Nothing)
             (1, _) -> do { exe <- executable False; return (Just DevNull, wasm, Just exe) }
             (_, clis) -> failWith [WebHtml.severalCliProblem [Module.toChars (ModuleName._module m) | (m, _) <- clis]]
@@ -573,16 +574,17 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                       do  Task.io (BS.readFile target >>= WebHtml.writeNativePage domRecover html mainName)
                                                           packed <- Task.io (GuiApp.packNative plan (linkedApp html) html json)
                                                           either (\problem -> failWith [problem]) return packed
-                                                          Task.io (noteWindowsName style plan)
                                                           Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) (GuiApp._out plan))
+                                                          Task.io (noteWindowsName style plan)
                                                     Right () | Page html embedded _ <- out ->
                                                       -- WEB-html: the page around the reactor
                                                       do  Task.io (WebHtml.writePage html mainName exe embedded)
                                                           -- GUI-R1: with --output=NAME.gui the page goes into the app
                                                           written <- case guiApp of
                                                                        Nothing -> return html
-                                                                       Just (plan, json) -> Task.io (GuiApp.pack plan html json >> noteWindowsName style plan) >> return (GuiApp._out plan)
+                                                                       Just (plan, json) -> Task.io (GuiApp.pack plan html json) >> return (GuiApp._out plan)
                                                           Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) written)
+                                                          Task.io (maybe (return ()) (noteWindowsName style . fst) guiApp)
                                                     Right () | shown -> Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) exe)
                                                     Right () -> return ()
 

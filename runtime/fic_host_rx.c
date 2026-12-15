@@ -402,6 +402,7 @@ int fic_host_zone(int32_t *offset, char *buf, int cap) {
   }
   if (tz != NULL && *tz == ':') tz++;
   if (tz != NULL && *tz != 0 && strchr(tz, ',') == NULL) name = tz;
+#ifndef _WIN32                                              /* WIN-A: no IANA name on Windows yet (WIN-1.md, zone name) */
   else {
     ssize_t k = readlink("/etc/localtime", lk, sizeof lk - 1);
     if (k > 0) {
@@ -411,6 +412,7 @@ int fic_host_zone(int32_t *offset, char *buf, int cap) {
       if (z != NULL) name = z + 9;
     }
   }
+#endif
   n = strlen(name);
   if (cap > 0) memcpy(buf, name, n < (size_t)cap ? n : (size_t)cap);
   return (int)n;

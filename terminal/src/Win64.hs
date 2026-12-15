@@ -3,6 +3,7 @@ module Win64
   , isWindows
   , Out(..)
   , outputProblem
+  , noOutputProblem
   , exeName
   , precheck
   , compile
@@ -97,6 +98,16 @@ outputProblem target out =
       ++ "(a desktop app), for example\n"
       ++ "\n"
       ++ "    ficus make src/Main.fic --output=main --target=win64"
+
+
+-- | --target=win64 without --output, and main is not a Cli.program (whose default is NAME.exe)
+noOutputProblem :: String
+noOutputProblem =
+  "@@ WINDOWS OUTPUT\n"
+  ++ "main is not a Cli.program, so say what --target=win64 should build: a command line program or a desktop app:\n"
+  ++ "\n"
+  ++ "    ficus make src/Main.fic --output=main --target=win64\n"
+  ++ "    ficus make src/Main.fic --output=app.gui --target=win64"
 
 
 -- | the Windows file of an output name: NAME, NAME.exe and NAME.gui all give NAME.exe
@@ -345,8 +356,8 @@ compile flag debug cFile exe objects linkFlags =
                       run cc args "@@ C COMPILER FAILED"
                         ( "The C compiler failed on the generated C, so there is no executable " ++ exe ++ ".\n"
                           ++ "\n"
-                          ++ "--target=win64 does not yet build a program that reads stdin, has incoming ports or asynchronous extern\n"
-                          ++ "tasks, uses FileSystem or calls Concurrent.spawn: the compiler then stops at a POSIX header such as <poll.h>.\n"
+                          ++ "--target=win64 does not yet build a program that reads stdin, has incoming ports, declares an `extern`, uses\n"
+                          ++ "FileSystem or calls Concurrent.spawn: the compiler then stops at a POSIX header such as <poll.h>.\n"
                           ++ "Any other failure is probably a bug in Ficus." )
 
 

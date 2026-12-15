@@ -24,6 +24,11 @@ MESSAGE = ["llvm-mingw 20261202", "https://github.com/mstorsjo/llvm-mingw/releas
 count, failed = 0, 0
 
 
+SHIM_C = """#include <stdio.h>
+__attribute__((constructor)) static void my_shim_start(void) { fputs("shim linked\\n", stderr); }
+"""
+
+
 def check(name, ok, detail=""):
     global count, failed
     count += 1
@@ -102,6 +107,9 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     def wine(exe, cwd):
         return subprocess.run(CAP + ["timeout", "600", "wine", exe], cwd=cwd, env=wenv, capture_output=True, timeout=900)
 
+    def readobj(*args):
+        return subprocess.run([os.path.join(mingw_bin, "llvm-readobj")] + list(args), capture_output=True, text=True, timeout=120).stdout
+
     def refused(name, cwd, words, *args, env=None, out=None, compiler=elm):
         code, text = make(cwd, *args, env=env, compiler=compiler)
         check(name, code != 0 and all(w in text for w in words) and not (out and os.path.exists(os.path.join(cwd, out))), text)
@@ -137,9 +145,6 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     check("--debug builds", code == 0 and os.path.isfile(p + "/dbg.exe"), text)
 
     # 3. the PE headers (GUI-W-DESIGN section 8) and the manifest
-    def readobj(*args):
-        return subprocess.run([os.path.join(mingw_bin, "llvm-readobj")] + list(args), capture_output=True, text=True, timeout=120).stdout
-
     if os.path.isfile(p + "/app.exe"):
         h = readobj("--file-headers", "--coff-load-config", p + "/app.exe")
         for flag in ("IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE", "IMAGE_DLL_CHARACTERISTICS_HIGH_ENTROPY_VA", "IMAGE_DLL_CHARACTERISTICS_NX_COMPAT",
@@ -166,23 +171,32 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     code, text = make(p, "src/Main.fic", "--output=viaenv", "--target=win64", env=dict(base, FICUS_CC=mingw, CC="false"))
     check("FICUS_CC names the compiler (CC is not used)", code == 0 and os.path.isfile(p + "/viaenv.exe"), text)
 
-    # 5. the target flag and the output name
+    # 5. a "c-ffi" shim is compiled by the Windows compiler and linked. A program that declares an `extern` includes the event loop
+    #    (Ficus.Mono.FfiLoop), which Windows does not have yet, so this shim only has a constructor; the refusal is checked too
+    f = project("shim", os.path.join(HERE, "probe"))
+    write(f + "/c/shim.c", SHIM_C)
+    ej = json.loads(read(f + "/elm.json"))
+    ej["ficus"] = {"c-ffi": {"sources": ["c/shim.c"]}}
+    write(f + "/elm.json", json.dumps(ej))
+    code, text = make(f, "src/Main.fic", "--output=fx", "--target=win64")
+    check("a program with a c-ffi shim builds for Windows", code == 0, text)
+    if code == 0:
+        got = wine("fx.exe", f)
+        check("the shim is in the program (Wine)", got.returncode == 0 and b"shim linked" in got.stderr, got)
+    x = project("extern", os.path.join(TESTS, "ffi", "cases", "ffi-int"))
+    write(x + "/c/fixture.c", read(os.path.join(TESTS, "ffi", "fixture", "fixture.c")))
+    ej = json.loads(read(x + "/elm.json"))
+    ej["ficus"] = {"c-ffi": {"sources": ["c/fixture.c"], "include-dirs": [RUNTIME]}}
+    write(x + "/elm.json", json.dumps(ej))
+    refused("a program with an extern is refused by name", x, ["C COMPILER FAILED", "declares an `extern`"], "src/Main.fic", "--output=fx", "--target=win64", out="fx.exe")
+
+    # 6. the target flag and the output name
     refused("NAME.exe without --target=win64", p, ["WINDOWS OUTPUT", "--target=win64"], "src/Main.fic", "--output=no.exe", out="no.exe")
     refused("--target=win64 with NAME.wasm", p, ["WINDOWS OUTPUT"], "src/Main.fic", "--output=no.wasm", "--target=win64", out="no.wasm")
     refused("--target=win64 with NAME.js", p, ["WINDOWS OUTPUT"], "src/Main.fic", "--output=no.js", "--target=win64", out="no.js")
+    refused("--target=win64 without --output on a program that is not a Cli.program", x, ["WINDOWS OUTPUT", "--output=app.gui"],
+            "src/Main.fic", "--target=win64", out="index.html")
     refused("--target=win64-wasm without a .gui", p, ["WINDOWS WASM APP"], "src/Main.fic", "--output=no", "--target=win64-wasm", out="no.exe")
-
-    # 6. a "c-ffi" shim is compiled by the Windows compiler too
-    f = project("shim", os.path.join(TESTS, "ffi", "cases", "ffi-int"))
-    write(f + "/c/fixture.c", read(os.path.join(TESTS, "ffi", "fixture", "fixture.c")))
-    ej = json.loads(read(f + "/elm.json"))
-    ej["ficus"] = {"c-ffi": {"sources": ["c/fixture.c"], "include-dirs": [RUNTIME]}}
-    write(f + "/elm.json", json.dumps(ej))
-    code, text = make(f, "src/Main.fic", "--output=fx", "--target=win64")
-    check("an FFI program builds for Windows", code == 0, text)
-    if code == 0:
-        got = wine("fx.exe", f)
-        check("the FFI program under Wine", got.returncode == 0 and got.stdout == read(os.path.join(TESTS, "ffi", "cases", "ffi-int", "expected.out")), got)
 
     # 7. the Windows .gui: the files of a scratch kit (rev 804: beside the Linux ones)
     kit = os.path.join(work, "scratchkit")
@@ -198,18 +212,31 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
 
     refused("native .gui without the Windows library", g, ["NO NATIVE GUI LIBRARY FOR WINDOWS", share + "/gui-native-win64/libficgui.a"],
             "src/Main.fic", "--output=a.gui", "--target=win64", compiler=ficus, out="a.exe")
-    write(share + "/gui-native-win64/libficgui.a", "!<arch>\n")
-    refused("native .gui without fic_host.h", g, ["NO NATIVE GUI LIBRARY FOR WINDOWS", share + "/gui-native-win64/fic_host.h"],
+    # a stand-in libficgui.a (only a main), the real fic_host.h and a link.txt: the whole native recipe runs
+    native = share + "/gui-native-win64"
+    write(native + "/libficgui.a", b"")
+    refused("native .gui without fic_host.h", g, ["NO NATIVE GUI LIBRARY FOR WINDOWS", native + "/fic_host.h"],
             "src/Main.fic", "--output=a.gui", "--target=win64", compiler=ficus, out="a.exe")
-    write(share + "/gui-native-win64/fic_host.h", read(os.path.join(RUNTIME, "fic_host.h")))
-    refused("native .gui without link.txt", g, ["NO NATIVE GUI LIBRARY FOR WINDOWS", share + "/gui-native-win64/link.txt"],
+    write(native + "/fic_host.h", read(os.path.join(RUNTIME, "fic_host.h")))
+    refused("native .gui without link.txt", g, ["NO NATIVE GUI LIBRARY FOR WINDOWS", native + "/link.txt"],
             "src/Main.fic", "--output=a.gui", "--target=win64", compiler=ficus, out="a.exe")
-    write(share + "/gui-native-win64/link.txt", "{dir}/libficgui.a\n")
+    write(native + "/link.txt", "{dir}/libficgui.a\n")
+    write(work + "/standin.c", "int main(void) { return 0; }\n")
+    os.remove(native + "/libficgui.a")
+    for cmd in ([mingw, "-c", work + "/standin.c", "-o", work + "/standin.o"], [os.path.join(mingw_bin, "llvm-ar"), "rcs", native + "/libficgui.a", work + "/standin.o"]):
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
     refused("native .gui without a Windows compiler names --target=win64-wasm", g, ["NO C COMPILER FOR A NATIVE GUI APP", "--target=win64-wasm"] + MESSAGE,
             "src/Main.fic", "--output=a.gui", "--target=win64", env=base, compiler=ficus, out="a.exe")
     code, text = make(g, "src/Main.fic", "--output=a.gui", "--target=win64", compiler=ficus)
-    check("native .gui: the files of gui-native-win64 are the ones taken", "NO NATIVE GUI LIBRARY" not in text
-          and (code == 0 or share + "/gui-native-win64" in text), text)
+    ok = code == 0 and os.path.isfile(g + "/a.exe") and not os.path.exists(g + "/a.gui")
+    check("native .gui links with the stand-in library: writes a.exe and says so", ok and "wrote a.exe" in text and re.search(r"> a\.exe\b", text), text)
+    if ok:
+        data = read(g + "/a.exe")
+        h = readobj("--file-headers", "--coff-load-config", g + "/a.exe")
+        check("native .gui: a GUI subsystem program with the hardening flags", all(f in h for f in ("IMAGE_SUBSYSTEM_WINDOWS_GUI", "IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE",
+              "IMAGE_DLL_CHARACTERISTICS_HIGH_ENTROPY_VA", "IMAGE_DLL_CHARACTERISTICS_NX_COMPAT", "IMAGE_DLL_CHARACTERISTICS_GUARD_CF", "CF_INSTRUMENTED")), h[:1500])
+        check("native .gui: the manifest has UTF-8, DPI awareness and the common controls", all(w in data for w in (b">UTF-8</activeCodePage>", b"PerMonitorV2", b"Common-Controls")))
+        check("native .gui: packed by the compiler, the linked program removed", data[-8:] == b"FICUSGUI" and not os.path.exists(g + "/elm-stuff/ficus-gui/app.exe"))
 
     refused("WASM .gui without gui-host.exe", g, ["NO GUI HOST FOR WINDOWS", share + "/gui-host.exe"],
             "src/Main.fic", "--output=w.gui", "--target=win64-wasm", compiler=ficus, out="w.exe")
