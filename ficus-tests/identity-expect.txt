@@ -3,6 +3,7 @@
 # INTEG-14 (integ/dec15) against ficus cdb280d6. fix/destruct-poly:
 poly * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 poly3a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+numlet * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 E2Teardown * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 E2Time * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 G17a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
