@@ -15,7 +15,7 @@ case ${1:-} in --affected|--steps)
   rm -f "$GSUB" "$GLOG"; exit $rc;;
 esac
 # GATES-speed3: a run outside nq/run.sh (a session's own run) of more than 5 steps, or with a heavy step, needs FICUS_GATES_FORCE=1; use nq/submit.sh instead. nq runs the subset as gates-subset.sh (its guard line is kept, but skipped by name).
-[ -n "$FICUS_GATES_FORCE" ] || [ "$(basename "$0")" = gates-subset.sh ] || { gs_n=$(grep -Ec '^step [a-z0-9-]+' "$0"); gs_n=$((gs_n - $(grep -Ec '^step summary' "$0"))); gs_h=$(grep -E "^step ($(echo "${GATES_HEAVY:-elmdiff typed lib-rcsan ex-rcsan rcgate-san stringdiff suite types}" | tr " " "|"))[; ]" "$0" | head -1 | cut -d' ' -f2 | tr -d ';'); if [ "$gs_n" -gt 5 ] || [ -n "$gs_h" ]; then echo "gates.sh: refused ($gs_n steps${gs_h:+, heavy step $gs_h}): use ficcus-haskell-compiler/nq/submit.sh instead, or set FICUS_GATES_FORCE=1"; exit 2; fi; }
+[ -n "$FICUS_GATES_FORCE" ] || [ "$(basename "$0")" = gates-subset.sh ] || { gs_n=$(grep -Ec '^step [a-z0-9-]+' "$0"); gs_n=$((gs_n - $(grep -Ec '^step summary' "$0"))); gs_h=$(grep -E "^step ($(echo "${GATES_HEAVY:-elmdiff typed lib-rcsan ex-rcsan rcgate-san stringdiff suite types fixedpoint}" | tr " " "|"))[; ]" "$0" | head -1 | cut -d' ' -f2 | tr -d ';'); if [ "$gs_n" -gt 5 ] || [ -n "$gs_h" ]; then echo "gates.sh: refused ($gs_n steps${gs_h:+, heavy step $gs_h}): use ficcus-haskell-compiler/nq/submit.sh instead, or set FICUS_GATES_FORCE=1"; exit 2; fi; }
 # Disk: every private ELM_HOME is a reflink copy where the file system has them (btrfs: no space used until a file is rewritten; a
 # hard link would be unsafe, elm rewrites artifacts.dat in place), and everything the run made under $S is removed when it ends, also
 # on an interrupt or a failure (trap). KEEP=1 keeps it (for a look at a failing step). A scratch directory given in S is emptied of
@@ -32,7 +32,7 @@ cleanup() {
   gl_details
   [ -n "$GATE_LOGS" ] && mkdir -p "$GATE_LOGS" && cp "$G"/*.txt "$G"/*.log "$GATE_LOGS"/ 2>/dev/null
   if [ -n "$KEEP" ]; then echo "KEEP=1: $S kept ($(du -sh $S | cut -f1))"; return; fi
-  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em "$S"/f2207 "$S"/cla "$S"/t5 "$S"/r3r "$S"/eco_js "$S"/eco_native
+  rm -rf "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em "$S"/f2207 "$S"/cla "$S"/t5 "$S"/r3r "$S"/eco_js "$S"/eco_native "$S"/fixedpoint
   [ -n "$OWN" ] && rmdir "$S" 2>/dev/null
   echo "cleaned: $S"
 }
@@ -172,6 +172,7 @@ step bigmod;   TMPDIR=$S python3 $R/ficus-tests/bigmod/run.py --elm $B --elm-hom
 step t5;       TMPDIR=$S python3 $R/ficus-tests/t5/run.py --compiler $B --work $S/t5 --elm-home $(fresh t5h) > $G/t5.txt 2>&1; grep -E "^(FAIL|t5[: ]|Traceback|[A-Za-z]+Error)" $G/t5.txt     # T5-harness (docs/T5-TRANSLATOR-DESIGN.md section 5): each exposed function of the modules in ficus-tests/t5/modules.txt, the Haskell original against the translation by ficus-tools/t5 (built here), C output, byte for byte (expected: t5: all equal, >=4 modules, >=23 functions)
 step eco-js;     python3 $R/ficus-tests/eco/run.py --target js --elm $B --suite $W/compat-eco --elm-home $(fresh ecoj) --work $S/eco_js > $G/ecojs.txt 2>&1; grep -E "^(FAIL|eco-js:|Traceback|[A-Za-z]+Error)" $G/ecojs.txt     # GATES-R4b (R4 section 5): eco-lang/elm-test-suite (W/compat-eco at the commit of eco/suite-commit, no network) to JavaScript; eco/expected-failures.tsv: an unlisted failure fails, and so does a listed test that passes (expected: eco-js: >=1447 pass, 0 unexpected, 0 stale)
 step eco-native; python3 $R/ficus-tests/eco/run.py --target native --elm $B --suite $W/compat-eco --elm-home $(fresh econ) --work $S/eco_native > $G/econative.txt 2>&1; grep -E "^(FAIL|eco-native:|Traceback|[A-Za-z]+Error)" $G/econative.txt     # GATES-R4b: the same to native executables (the runner skips the tests that need a JavaScript host); 22 minutes (expected: eco-native: >=1412 pass, 0 unexpected, 0 stale)
+step fixedpoint; python3 $R/ficus-tests/t5/fixedpoint_gate.py --compiler $B --work $S/fixedpoint > $G/fixedpoint.txt 2>&1; grep -E "^(FAIL|fixedpoint:|stage [0-9]:|Traceback|[A-Za-z]+Error)" $G/fixedpoint.txt     # GATES-R4c (T5-FP, docs/T5-SKEL-NOTES.md): the fixed point of the self-hosted compiler: the translation of this tree (t5, HIE files built here), C1 by this compiler, N1 = gcc C1, C2 by N1, C3 by N2; the three C files byte for byte equal and N2 equal to N1 on the suite programs and the test1 runner; about 20 minutes, 6.4 GB, exclusive; not in `affected` for a small change (only t5 and its tests); fails on a difference, on a step that stops (a module t5 cannot translate) and on fewer than three hashes (expected: fixedpoint: holds, 3 stages equal)
 step summary
 # GATES-speed: a step that did not run in this run (a subset) has no result file: skipped, not a failure
 # COMPAT-2: an app output that differs on purpose (jsid-expect.txt, checked by jsid_diff.py) counts with the SAME ones

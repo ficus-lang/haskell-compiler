@@ -142,7 +142,10 @@ def one_reject(a, work, f):
     (r1, m1), (r2, m2) = c.make(a.elm, a.elm_home, "e.c", "--rc"), c.make(a.elm, a.elm_home, "n.c", "--rc", FICUS_NO_ERASE="1")
     if not r1 or not r2: c.bad.append("compiled")
     if cut(m1) != cut(m2): c.bad.append("another report without erasing")
-    if c.ext == ".elm" and a.ref and cut(c.make(a.ref, a.elm_home, "x.js")[1]) != cut(m1): c.bad.append("not Elm's report: " + cut(m1)[:500])
+    if c.ext == ".elm" and a.ref:
+        # GATES-R4c: both reports and both exit codes in the failure text (one perft5a-affected failure left only ours)
+        re_, me = c.make(a.ref, a.elm_home, "x.js")
+        if cut(me) != cut(m1): c.bad.append("not Elm's report (Elm exit %s, ours %s): Elm's: %s | ours: %s" % (re_, r1, cut(me)[:500], cut(m1)[:500]))
     if c.ext == ".fic" and "Meters" not in cut(m1): c.bad.append("the report: " + cut(m1)[:500])
     return c, cut(m1).split("\n")[0].strip("- ")[:40]
 
