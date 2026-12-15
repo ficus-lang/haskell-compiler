@@ -3,3 +3,17 @@
 * * RUNTIME RT-inline: runtime headers only (fix/rt-inline 44bb50f4)
 parse * COMPATFIX1 (INTEG-13): fix/compat-fix1 changes the order of lifted functions and closure tables and the numbering of temporaries (the L01Parser function order); same code
 numlet * COMPATFIX1 (INTEG-13): fix/compat-fix1 destructuring-let copies and dead variables keyed by their uses, and Spec.DestructShared: eraseDefault's number variable is a Float (Elm's output Id 1.1805916207174113e+21; the base prints Id 0, the Int default); other functions: the pattern's copies
+poly * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+poly3a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+E2Teardown * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+E2Time * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+G17a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+effects2/E2Teardown * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+effects2/E2Time * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+effects2/G17a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R6Maps.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R7OrderA.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R7OrderB.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R7OrderC.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R8Every.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R9Slow.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions

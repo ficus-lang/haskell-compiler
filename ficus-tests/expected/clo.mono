@@ -15,6 +15,15 @@ mark author/project:Clo.recSum@225:21   v0=number
 mark author/project:Clo.mapped@213:21   v0=number
 mark author/project:Clo.reversed@234:21   v0=number
 mark author/project:Clo.tup@145:21   v0=number v1=number
+mark author/project:Clo._d@253:21   v0=any+printed
+mark author/project:Clo._d@262:21   v0=any+printed
+mark author/project:Clo._d@283:21   v0=any+printed
+mark author/project:Clo._d@286:21   v0=any+printed
+mark author/project:Clo._d@289:21   v0=any+printed
+mark author/project:Clo._d@298:21   v0=any+printed
+mark author/project:Clo._d@319:21   v0=any+printed
+mark author/project:Clo._d@328:21   v0=any+printed
+mark author/project:Clo._d@337:21   v0=any+printed
 mark author/project:Clo.k@136:21   v0=number
 clone c0   def: author/project:Clo.sumStream   key: ()   kind: function   init: 0   needs: 
 clone c1   def: author/project:Clo.applyNine   key: ()   kind: function   init: 1   needs: 

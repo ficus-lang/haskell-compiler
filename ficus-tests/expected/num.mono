@@ -2,10 +2,13 @@
 -- module author/project:Num (project)
 mark author/project:Num.combine   v0=number
 mark author/project:Num.go@32:9   v0=number v1=number
+mark author/project:Num._d@39:9   v0=any+printed
 mark author/project:Num.limit   v0=number
 mark author/project:Num.bigger   v0=number
 mark author/project:Num.scaled   v0=number
 mark author/project:Num.addLimit   v0=number
+mark author/project:Num._d@64:21   v0=any+printed
+mark author/project:Num._d@85:21   v0=any+printed
 clone c0   def: author/project:Num.intResult   key: ()   kind: value   init: 5   needs: 
 clone c1   def: author/project:Num.floatResult   key: ()   kind: value   init: 6   needs: 
 clone c2   def: author/project:Num.main   key: ()   kind: value   init: 7   needs: c0,c1

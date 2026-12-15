@@ -63,3 +63,10 @@ passes. A check that compares the exact types of binding and use would see those
 print `h n - h n` instead of `h 0` (2 ^ 70 is 0 at 64-bit Int by decision). `letgen.py` makes random let patterns that hold functions,
 records, lists and numbers, with local functions and one to three types per name; its `snippet` is also used by the generators of
 `erase1` and `liftconst`. `erase1/cases/C15LetNumber.elm` is the bug that erase1's generator had to avoid (the literal `3` at Float).
+
+Class check, hits: none on the 16 suite programs, the examples, test1, 240 random programs (erase1 60, liftconst 60, destruct 120) and the three
+programs of `corpus/apps` that build as WASM pages (compiler-master API and Terminal, elm-compiler-in-elm Test; they use elm/http, which
+the native target refuses). elm-spa-example (elm-explorations/markdown) is refused for C and WASM, as before, so it was not checked.
+
+C text against the base: the suite and the pilot parser are byte identical. 14 example `.mono` files changed, and 12 programs of the identity
+steps are in `identity-expect.txt` (elm/time's manager has such a let): clone numbers, their order and the names `_pvK`, the same functions.

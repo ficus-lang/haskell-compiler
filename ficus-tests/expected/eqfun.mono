@@ -1,5 +1,6 @@
 -- mono: stage (iii) slice 3b, modules=21
 -- module author/project:EqFun (project)
+mark author/project:EqFun._d@41:21   v0=any+printed
 mark author/project:EqFun.a@37:21   v0=number
 clone c0   def: author/project:EqFun.inc   key: ()   kind: function   init: 0   needs: 
 clone c1   def: author/project:EqFun.dec   key: ()   kind: function   init: 1   needs: 

@@ -1,7 +1,11 @@
 -- mono: stage (iii) slice 3b, modules=21
 -- module author/project:Recfn (project)
 mark author/project:Recfn.k@64:21   v0=number
+mark author/project:Recfn._d@76:21   v0=any+printed
 mark author/project:Recfn.h@61:21   v0=number
+mark author/project:Recfn._d@97:21   v0=any+printed
+mark author/project:Recfn._d@85:21   v0=any+printed
+mark author/project:Recfn._d@73:21   v0=any+printed
 clone c0   def: author/project:Recfn.viaAccessor2   key: ()   kind: function   init: 0   needs: 
 clone c1   def: author/project:Recfn.viaAccessor   key: ()   kind: function   init: 1   needs: 
 clone c2   def: author/project:Recfn.strDict   key: ()   kind: value   init: 3   needs: 
