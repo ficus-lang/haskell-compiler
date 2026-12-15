@@ -12,6 +12,7 @@ import Time
 extern task async "w_many" many : Int -> Task Int Int
 extern task async "w_reuse" reuse : Int -> Task Int Int
 extern task async "w_echo" echo : Int -> Task Int Int
+extern task async "w_full" full : Int -> Int -> Task Int Int
 extern task async "w_post" post : Int -> Task Int Int
 extern task async "w_slow" slow : Int -> Int -> Task Int Int
 
@@ -48,6 +49,9 @@ step n =
             show "post" (post 500)
 
         5 ->
+            show "full" (full 1 200)
+
+        6 ->
             Time.now
                 |> Task.andThen (\a -> Process.sleep 100 |> Task.andThen (\_ -> Time.now) |> Task.map (\b -> Time.posixToMillis b - Time.posixToMillis a))
                 |> Task.map

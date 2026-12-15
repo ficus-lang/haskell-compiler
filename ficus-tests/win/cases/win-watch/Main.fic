@@ -16,6 +16,7 @@ extern task async "w_reuse" reuse : Int -> Task Int Int
 extern task async "w_bad" bad : Task Int Int
 extern task async "w_echo" echo : Int -> Task Int Int
 extern task async "w_connect" connect : Int -> Task Int Int
+extern task async "w_full" full : Int -> Int -> Task Int Int
 extern task async "w_post" post : Int -> Task Int Int
 extern task async "w_slow" slow : Int -> Int -> Task Int Int
 
@@ -64,6 +65,9 @@ main =
             |> Task.andThen (\_ -> show "echo" (echo 100))
             |> Task.andThen (\_ -> show "connect" (connect 1))
             |> Task.andThen (\_ -> show "refused" (connect 0))
+            |> Task.andThen (\_ -> Concurrent.spawn (timed "timer while full" 100 350 (Process.sleep 100)))
+            |> Task.andThen (\_ -> show "full" (full 0 400))
+            |> Task.andThen (\_ -> show "full, watch kept" (full 1 200))
             |> Task.andThen (\_ -> show "post" (post 1000))
             |> Task.andThen (\_ -> Concurrent.spawn (Process.sleep 100 |> Task.andThen (\_ -> Console.printLine "timer first")))
             |> Task.andThen (\_ -> show "slow" (slow 400 7))

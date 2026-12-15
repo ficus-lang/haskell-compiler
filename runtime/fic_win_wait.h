@@ -6,6 +6,9 @@
  *   - Sockets: all of them share one event (WSAEventSelect with the union of the events of the socket's watches), so they take one
  *     place in the wait, however many they are. WSAEventSelect makes a socket non-blocking. WSAEnumNetworkEvents clears the records
  *     before WSAPoll looks, so something that comes in between sets the event again.
+ *     But FD_WRITE comes only after a send that failed with WSAEWOULDBLOCK. Who learns from WSAPoll that a socket is full, and so does
+ *     not send, gets no event when it has room again: while a POLLOUT watch is not ready the wait asks again every FIC_WIN_OUT_MS.
+ *     Without such a watch nothing wakes up more often.
  *   - WaitForMultipleObjects takes 64 handles. When there are more, the first ones are waited for directly and the thread pool waits for the
  *     rest (RegisterWaitForSingleObject), which sets one more event of this file. There is no limit.
  * In a native .gui nothing here runs: the GUI host waits (runtime/fic_host.h). */
@@ -22,6 +25,7 @@ __declspec(dllimport) int __stdcall RegisterWaitForSingleObject(void **, void *,
 __declspec(dllimport) int __stdcall UnregisterWaitEx(void *, void *);
 
 #define FIC_WIN_WAIT_MAX 64                          /* MAXIMUM_WAIT_OBJECTS */
+#define FIC_WIN_OUT_MS 20
 
 static void *fic_win_sock_ev, *fic_win_more_ev;      /* the event of the sockets; the one set by the thread pool */
 static struct pollfd *fic_win_pf;                    /* the sockets of a wait, and their places in fic_loop_pf */
@@ -99,10 +103,13 @@ static int fic_win_scan(size_t n, int sel) {
 
 static void __stdcall fic_win_pool_cb(void *env, unsigned char timeout) { (void)env; (void)timeout; SetEvent(fic_win_more_ev); }
 
+static double fic_win_wait_now(void) { struct timespec c; clock_gettime(CLOCK_MONOTONIC, &c); return (double)c.tv_sec * 1000 + (double)c.tv_nsec / 1e6; }
+
 /* poll(fic_loop_pf, n, t) */
 static FIC_UNUSED int fic_win_poll(size_t n, int t) {
   size_t i, nh = 0, direct, nr = 0;
-  int r, sock = 0;
+  int r, sock = 0, out = 0;
+  double end = 0;
   fic_win_grow(n + 2);
   r = fic_win_scan(n, t != 0);
   if (r != 0 || t == 0) return r;
@@ -110,7 +117,10 @@ static FIC_UNUSED int fic_win_poll(size_t n, int t) {
     int kind = i == 0 ? FIC_WATCH_HANDLE : fic_loop_ws[i - 1].kind;
     if (kind == FIC_WATCH_HANDLE) fic_win_hs[nh++] = (void *)fic_loop_pf[i].fd;
     else if (kind == FIC_LOOP_STDIN) { fic_win_hs[nh++] = fic_win_hs[1]; fic_win_hs[1] = fic_win_in_arm(); }       /* near the front: waited for directly */
-    else if (!sock) { sock = 1; fic_win_hs[nh++] = fic_win_hs[1]; fic_win_hs[1] = fic_win_sock_ev; }
+    else {
+      if (fic_loop_pf[i].events & POLLOUT) out = 1;  /* not ready: the scan said so */
+      if (!sock) { sock = 1; fic_win_hs[nh++] = fic_win_hs[1]; fic_win_hs[1] = fic_win_sock_ev; }
+    }
   }
   direct = nh;
   if (nh > FIC_WIN_WAIT_MAX) {
@@ -124,10 +134,23 @@ static FIC_UNUSED int fic_win_poll(size_t n, int t) {
     more = fic_win_more_ev;
     fic_win_hs[direct - 1] = more;
   }
-  if (WaitForMultipleObjects((unsigned long)direct, fic_win_hs, 0, t < 0 ? 0xFFFFFFFFul : (unsigned long)t) == 0xFFFFFFFFul) Sleep(1);   /* a handle closed
-                                                        since the scan: the next scan says which */
+  if (out && t > 0) end = fic_win_wait_now() + t;
+  for (;;) {
+    unsigned long ms = t < 0 ? 0xFFFFFFFFul : (unsigned long)t, w;
+    int part = 0;                                    /* this wait is a part of the caller's */
+    if (out) {
+      double left = t < 0 ? FIC_WIN_OUT_MS + 1 : end - fic_win_wait_now();
+      part = left > FIC_WIN_OUT_MS;
+      ms = part ? FIC_WIN_OUT_MS : left <= 0 ? 0 : (unsigned long)left + 1;       /* rounded up: never early */
+    }
+    w = WaitForMultipleObjects((unsigned long)direct, fic_win_hs, 0, ms);
+    if (w == 0xFFFFFFFFul) Sleep(1);                 /* a handle closed since the scan: the next scan says which */
+    if (!part || w != 258) { r = fic_win_scan(n, 0); break; }                /* 258: WAIT_TIMEOUT */
+    r = fic_win_scan(n, 1);                          /* 1: the wait may go on */
+    if (r != 0) break;
+  }
   for (i = 0; i < nr; i++) UnregisterWaitEx(fic_win_regs[i], (void *)(intptr_t)-1);         /* -1: also waits for a callback that runs */
-  return fic_win_scan(n, 0);
+  return r;
 }
 #endif /* _WIN32 */
 #endif /* FIC_WIN_WAIT_H */

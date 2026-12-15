@@ -212,6 +212,74 @@ int w_connect(int64_t open, int64_t *ok, int64_t *err, fic_ffi_pending pt) {
   return FIC_FFI_PENDING;
 }
 
+/* full: sends while poll says that the socket is writable, and never when it is not, so no send fails; then waits for POLLOUT. A thread reads
+   everything, from ms on. keep 0: the watch begins when the socket is full; keep 1: it begins before, and its first callback fills the socket
+   (Wine gives FD_WRITE after each new WSAEventSelect, so only this form waits for ever there without the fix; Windows: both). Succeeds with 1; 2: a send failed, so this was not the case to test (Windows then gives FD_WRITE); < 0: wrong */
+static SOCKET f_a, f_b;
+static int f_w, f_failed, f_out, f_full;
+static int64_t f_ms, f_sent;
+static fic_ffi_pending f_pt;
+static int writable(SOCKET s) {
+  struct pollfd p;
+  p.fd = s; p.events = POLLOUT; p.revents = 0;
+#ifdef _WIN32
+  return WSAPoll(&p, 1, 0) > 0;
+#else
+  return poll(&p, 1, 0) > 0;
+#endif
+}
+static void *f_run(void *a) {
+  static char b[65536];
+  int64_t got = 0;
+  int k;
+  (void)a;
+  nap((int)f_ms);
+  while ((k = (int)recv(f_b, b, sizeof b, 0)) > 0) got += k;
+  closesocket(f_b);
+  fic_ffi_succeed_int(f_pt, got != f_sent ? -2 : !f_out ? -3 : f_failed ? 2 : 1);
+  return NULL;
+}
+static int f_fill(void) {                             /* 0: it is never full */
+  static char b[16384];
+  int k;
+  for (;;) {
+    if (!writable(f_a)) { nap(20); if (!writable(f_a)) break; }        /* still full when the peer's side has taken what it can */
+    k = (int)send(f_a, b, sizeof b, 0);
+    if (k < 0) { if (!BLOCKED()) abort(); f_failed = 1; break; }
+    f_sent += k;
+    if (f_sent > 256 << 20) return 0;
+  }
+  f_full = 1;
+  spawn(f_run, NULL);
+  return 1;
+}
+static void f_cb(fd_t fd, int revents, void *env) {
+  (void)fd; (void)env;
+  if (!f_full) { if (!f_fill()) { fic_ffi_unwatch(f_w); closesocket(f_a); closesocket(f_b); fic_ffi_succeed_int(f_pt, -1); } return; }
+  f_out = (revents & POLLOUT) != 0;
+  fic_ffi_unwatch(f_w);
+  closesocket(f_a);
+}
+int w_full(int64_t keep, int64_t ms, int64_t *ok, int64_t *err, fic_ffi_pending pt) {
+  struct sockaddr_in a;
+  SOCKET l;
+  int size = 65536;
+  (void)err;
+  net_init();
+  l = listener(&a);
+  f_a = socket(AF_INET, SOCK_STREAM, 0);
+  setsockopt(f_a, SOL_SOCKET, SO_SNDBUF, (const char *)&size, sizeof size);
+  if (connect(f_a, (struct sockaddr *)&a, sizeof a) != 0) abort();
+  f_b = accept(l, NULL, NULL);
+  if (f_b == INVALID_SOCKET) abort();
+  closesocket(l);
+  nonblock(f_a);
+  f_ms = ms; f_sent = 0; f_failed = f_out = f_full = 0; f_pt = pt;
+  if (!keep && !f_fill()) { closesocket(f_a); closesocket(f_b); *ok = -1; return 0; }
+  f_w = WATCH_SOCK(f_a, POLLOUT, f_cb, NULL);
+  return FIC_FFI_PENDING;
+}
+
 /* post n: 4 threads post n functions each; every one runs on the program's thread; succeeds with their number */
 static int64_t p_n, p_count, p_wrong;
 static pthread_t p_main;

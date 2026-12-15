@@ -108,6 +108,8 @@ int fic_post(void (*fn)(void *env), void *env);
                        makes it non-blocking (WSAEventSelect), and it stays so after fic_ffi_unwatch. So accept, connect, send and recv
                        on it can fail with WSAEWOULDBLOCK, also in the callback and in other threads: handle that as "not now". Do not
                        call WSAEventSelect or WSAAsyncSelect on a watched socket yourself. Two watches of one socket are allowed.
+                       WSAPoll can report a peer that closed as POLLHUP without POLLIN: a shim that reads must treat POLLHUP as
+                       readable (recv gives the rest of the data, then 0 or an error), or its callback is called again and again.
      FIC_WATCH_HANDLE  a waitable HANDLE that stays signalled until you change it: a manual-reset event (reset it in cb), a process, a
                        thread. Not an auto-reset event, a mutex or a semaphore. events is POLLIN; revents is POLLIN, or POLLNVAL for a
                        handle that is closed.

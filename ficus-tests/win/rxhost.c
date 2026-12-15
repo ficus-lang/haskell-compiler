@@ -80,6 +80,8 @@ static void h_port(void *h, int port, const char *j, size_t n, const fic_rx_vec 
 static int wait_one(double ms, int *revents) {
   int i;
 #ifdef _WIN32
+  static int idle;
+  int out = 0;
   HANDLE hs[MAXW], se = NULL;
   DWORD n = 0, t = ms < 0 ? 10000 : (DWORD)ms + 1, r;
   for (i = 0; i < nw; i++) {
@@ -89,12 +91,15 @@ static int wait_one(double ms, int *revents) {
       p.fd = (SOCKET)ws[i].fd; p.events = (short)ws[i].events; p.revents = 0;
       if (se == NULL) hs[n++] = se = CreateEventA(NULL, TRUE, FALSE, NULL);
       WSAEventSelect((SOCKET)ws[i].fd, se, FD_READ | FD_WRITE | FD_ACCEPT | FD_CONNECT | FD_CLOSE);
-      if (WSAPoll(&p, 1, 0) > 0) { *revents = p.revents; CloseHandle(se); return i; }
+      if (WSAPoll(&p, 1, 0) > 0) { *revents = p.revents; CloseHandle(se); idle = 0; return i; }
+      if (ws[i].events & POLLOUT) out = 1;
     }
   }
+  if (out && t > 20) t = 20;                            /* no FD_WRITE comes without a send that failed (runtime/fic_win_wait.h): ask again */
   r = WaitForMultipleObjects(n, hs, FALSE, t);
   if (se != NULL) CloseHandle(se);
-  if (r == WAIT_TIMEOUT && ms < 0) return -2;
+  idle = r == WAIT_TIMEOUT && ms < 0 ? idle + (int)t : 0;
+  if (idle >= 10000) return -2;
   return -1;                                            /* the next round finds it */
 #else
   struct pollfd p[MAXW];
