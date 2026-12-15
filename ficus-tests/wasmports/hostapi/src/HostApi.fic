@@ -1,0 +1,265 @@
+port module HostApi exposing (main)
+
+-- GUI-R3a: Ficus.Host.call against a mock of the GUI host (ficus-tests/wasmports/hostapi_run.mjs), one scenario per run (the flags),
+-- in WASM and in JavaScript: the two must print the same.
+
+import Ficus.Host as Host
+import Ficus.Host.Dialog as Dialog
+import Ficus.Host.File as File
+import Process
+import Task exposing (Task)
+
+
+port done : String -> Cmd msg
+
+
+type Msg
+    = Go
+    | Got String (Result String String)
+    | Shown String (Result String String)
+    | Spawned (List Process.Id)
+    | Killed
+
+
+type alias Model =
+    { scenario : String, left : Int }
+
+
+main : Program String Model Msg
+main =
+    Platform.worker
+        { init = \scenario -> ( { scenario = scenario, left = 0 }, Task.perform (\_ -> Go) (Process.sleep 1) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+attempt : String -> Task String String -> Cmd Msg
+attempt label task =
+    Task.attempt (Got label) task
+
+
+shown : String -> Task String String -> Cmd Msg
+shown label task =
+    Task.attempt (Shown label) task
+
+
+start : Model -> List (Cmd Msg) -> ( Model, Cmd Msg )
+start model cmds =
+    ( { model | left = List.length cmds }, Cmd.batch cmds )
+
+
+late : Task String String
+late =
+    Host.call "echo" "20|late"
+
+
+-- GUI-R3b: the wrappers; the result is shown as text, so that every leg prints the same
+wrapped : Task Host.Error a -> (a -> String) -> Task String String
+wrapped task show =
+    task |> Task.map show |> Task.mapError errorName
+
+
+errorName : Host.Error -> String
+errorName e =
+    case e of
+        Host.NoHost ->
+            "NoHost"
+
+        Host.NotAllowed s ->
+            "NotAllowed " ++ s
+
+        Host.BadRequest s ->
+            "BadRequest " ++ s
+
+        Host.Failed s ->
+            "Failed " ++ s
+
+
+path : Maybe String -> String
+path m =
+    case m of
+        Just p ->
+            "Just " ++ p
+
+        Nothing ->
+            "Nothing"
+
+
+never : Task String String -> Task x Process.Id
+never task =
+    Process.spawn (Task.map (Debug.log "never") task)
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Go ->
+            case model.scenario of
+                "answer" ->
+                    start model [ attempt "text" (Host.call "echo" "5|hëllo: 😀"), attempt "json" (Host.call "json" ""), attempt "empty" (Host.call "echo" "10|") ]
+
+                "errors" ->
+                    start model
+                        (List.map (\( i, t ) -> attempt (String.fromInt i) (Host.call "fail" t))
+                            (List.indexedMap Tuple.pair
+                                [ "no-host: x"
+                                , "not-allowed: dialog.open"
+                                , "bad-request: unknown service a.b"
+                                , "failed: No such file: /a: b"
+                                , "disk-full: 3 bytes left"
+                                , "failed"
+                                , "failed:x"
+                                , "no text at all"
+                                , ""
+                                , "throw"
+                                ]
+                            )
+                        )
+
+                -- GUI-R3b: Ficus.Host.Dialog, answers and cancelling
+                "dialog" ->
+                    start model
+                        [ shown "open" (wrapped (Dialog.open { title = "Open \"it\"" }) path)
+                        , shown "open cancelled" (wrapped (Dialog.open { title = "cancel" }) path)
+                        , shown "save" (wrapped (Dialog.save { title = "Save", name = "a b.txt" }) path)
+                        , shown "save cancelled" (wrapped (Dialog.save { title = "Save", name = "cancel" }) path)
+                        , shown "open ü😀" (wrapped (Dialog.open { title = "ü😀\n" }) path)
+                        ]
+
+                -- GUI-R3b: Ficus.Host.File
+                "file" ->
+                    start model
+                        [ shown "read" (wrapped (File.read "/p/ü.txt") identity)
+                        , shown "read empty" (wrapped (File.read "empty") identity)
+                        , shown "write" (wrapped (File.write "/p/\"q\".txt" "line 1\nline \"2\" ü😀\\") (\_ -> "written"))
+                        , shown "write empty" (wrapped (File.write "/p/e" "") (\_ -> "written"))
+                        ]
+
+                -- GUI-R3b: every error of the host through the wrappers
+                "wrapper-errors" ->
+                    start model
+                        [ shown "open no-host" (wrapped (Dialog.open { title = "err:no-host: x" }) path)
+                        , shown "open not-allowed" (wrapped (Dialog.open { title = "err:not-allowed: dialog.open" }) path)
+                        , shown "save bad-request" (wrapped (Dialog.save { title = "err:bad-request: no name", name = "n" }) path)
+                        , shown "save failed" (wrapped (Dialog.save { title = "err:failed: dialog broke: x", name = "n" }) path)
+                        , shown "open unknown code" (wrapped (Dialog.open { title = "err:disk-full: 1" }) path)
+                        , shown "read missing" (wrapped (File.read "missing") identity)
+                        , shown "read not-allowed" (wrapped (File.read "denied") identity)
+                        , shown "read bad-request" (wrapped (File.read "bad") identity)
+                        , shown "read not utf-8" (wrapped (File.read "binary") identity)
+                        , shown "write failed" (wrapped (File.write "ro" "x") (\_ -> "written"))
+                        , shown "write not-allowed" (wrapped (File.write "denied" "x") (\_ -> "written"))
+                        ]
+
+                -- GUI-R3b: the wrappers without a GUI host (an ordinary browser): NoHost at once
+                "nohosts-wrappers" ->
+                    start model
+                        [ shown "open" (wrapped (Dialog.open { title = "Open" }) path)
+                        , shown "save" (wrapped (Dialog.save { title = "Save", name = "a" }) path)
+                        , shown "read" (wrapped (File.read "/a") identity)
+                        , shown "write" (wrapped (File.write "/a" "x") (\_ -> "written"))
+                        ]
+
+                -- GUI-R3b: killing a dialog that waits (the mock sees the cancel; the late answer is dropped)
+                "dialog-kill" ->
+                    ( model
+                    , Task.perform (\p -> Spawned [ p ])
+                        (Process.spawn (Task.map (Debug.log "never") (wrapped (Dialog.open { title = "slow" }) path)))
+                    )
+
+                "kill" ->
+                    ( model, Task.perform (\p -> Spawned [ p ]) (never late) )
+
+                "stale" ->
+                    ( model, Task.perform (\p -> Spawned [ p ]) (never late) )
+
+                -- one Task value run by two processes: killing one leaves the other's call alone
+                "same" ->
+                    ( { model | left = 1 }
+                    , Cmd.batch [ attempt "kept" late, Task.perform (\p -> Spawned [ p ]) (never late), attempt "kept too" late ]
+                    )
+
+                "two" ->
+                    start model [ attempt "a" (Host.call "echo" "20|a"), attempt "b" (Host.call "echo" "10|b") ]
+
+                -- names that every JavaScript object inherits are not services
+                "unknown" ->
+                    start model (List.map (\n -> attempt n (Host.call n "x")) [ "nothing", "toString", "constructor", "__proto__" ])
+
+                "nohosts" ->
+                    start model [ attempt "echo" (Host.call "echo" "5|x") ]
+
+                -- the GUI host's form: a Proxy that has a function for every name
+                "proxy" ->
+                    start model [ attempt "known" (Host.call "echo" "5|x"), attempt "unknown" (Host.call "a.b" "") ]
+
+                _ ->
+                    ( model, done ("unknown scenario " ++ model.scenario) )
+
+        Got label r ->
+            let
+                _ =
+                    Debug.log label r
+
+                _ =
+                    case r of
+                        Ok _ ->
+                            ""
+
+                        Err text ->
+                            let
+                                e =
+                                    Debug.log "  error" (Host.toError text)
+                            in
+                            Debug.log "  says" (Host.errorToString e)
+
+                left =
+                    model.left - 1
+            in
+            ( { model | left = left }
+            , if left == 0 then
+                done model.scenario
+
+              else
+                Cmd.none
+            )
+
+        Shown label r ->
+            let
+                _ =
+                    Debug.log label r
+
+                left =
+                    model.left - 1
+            in
+            ( { model | left = left }
+            , if left == 0 then
+                done model.scenario
+
+              else
+                Cmd.none
+            )
+
+        Spawned pids ->
+            ( { model | left = if model.scenario == "same" then 2 else model.left }
+            , Task.perform (\_ -> Killed) (Task.sequence (List.map Process.kill pids))
+            )
+
+        Killed ->
+            let
+                _ =
+                    Debug.log "killed" ()
+            in
+            case model.scenario of
+                "stale" ->
+                    start model [ attempt "fresh" (Host.call "echo" "30|fresh") ]
+
+                "kill" ->
+                    ( model, done model.scenario )
+
+                "dialog-kill" ->
+                    ( model, done model.scenario )
+
+                _ ->
+                    ( model, Cmd.none )

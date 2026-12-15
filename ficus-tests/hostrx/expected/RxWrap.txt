@@ -1,0 +1,74 @@
+start -> -1
+hoststart dialog.open {"title":"Open \"it\""} 65536
+portsend -> -1
+port 2 "open ok Just /home/me/a b.txt"
+cmp -> -1
+hoststart dialog.open {"title":"Open \"it\""} 131072
+portsend -> -1
+port 2 "open ok Nothing"
+cmp -> -1
+hoststart dialog.open {"title":"Open \"it\""} 196608
+portsend -> -1
+port 2 "open err NoHost"
+cmp -> -1
+hoststart dialog.open {"title":"Open \"it\""} 262144
+portsend -> -1
+port 2 "open err NotAllowed \"dialog.open\""
+cmp -> -1
+hoststart dialog.open {"title":"Open \"it\""} 327680
+portsend -> -1
+port 2 "open err BadRequest \"no title\""
+cmp -> -1
+hoststart dialog.open {"title":"Open \"it\""} 393216
+portsend -> -1
+port 2 "open err Failed \"dialog broke: x\""
+cmp -> -1
+hoststart dialog.save {"title":"Save","name":"a b.txt"} 458752
+portsend -> -1
+port 2 "save ok Just /home/me/saved.txt"
+cmp -> -1
+hoststart dialog.save {"title":"Save","name":"a b.txt"} 524288
+portsend -> -1
+port 2 "save ok Nothing"
+cmp -> -1
+hoststart dialog.save {"title":"Save","name":"a b.txt"} 589824
+portsend -> -1
+port 2 "save err Failed \"no such directory\""
+cmp -> -1
+hoststart file.read /p/ü.txt 655360
+portsend -> -1
+port 2 "read ok hello ü"
+cmp -> -1
+hoststart file.read /p/ü.txt 720896
+portsend -> -1
+port 2 "read ok "
+cmp -> -1
+hoststart file.read /p/ü.txt 786432
+portsend -> -1
+port 2 "read err Failed \"not valid UTF-8: /p/ü.txt\""
+cmp -> -1
+hoststart file.read /p/ü.txt 851968
+portsend -> -1
+port 2 "read err NotAllowed \"file.read\""
+cmp -> -1
+hoststart file.write {"path":"/p/q.txt","text":"line 1\nline \"2\" ü"} 917504
+portsend -> -1
+port 2 "write ok written"
+cmp -> -1
+hoststart file.write {"path":"/p/q.txt","text":"line 1\nline \"2\" ü"} 983040
+portsend -> -1
+port 2 "write err Failed \"read-only file system\""
+cmp -> -1
+hoststart file.write {"path":"/p/q.txt","text":"line 1\nline \"2\" ü"} 1048576
+portsend -> -1
+port 2 "write err NotAllowed \"file.write\""
+cmp -> -1
+hoststart dialog.save {"title":"Save","name":"a b.txt"} 1114112
+portsend -> -1
+hoststart file.read /p/ü.txt 65537
+portsend -> -1
+port 2 "read ok hello"
+cmp -> -1
+port 2 "save ok Just /home/me/two.txt"
+cmp -> -1
+stop -> 0

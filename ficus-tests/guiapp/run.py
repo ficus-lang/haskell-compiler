@@ -211,6 +211,181 @@ os.remove(SERVICES)
 os.remove(HOST)
 
 
+
+# GUI-R3c: "allow" in the "gui" settings, and the services that the program reaches (Ficus.Mono.GuiAllow)
+HEAD = """module Main exposing (main)
+
+import Browser
+import Ficus.Host as Host
+import Ficus.Host.Dialog as Dialog
+import Ficus.Host.File as File
+import Html exposing (Html, div, text)
+import Task
+
+
+main : Program () String String
+main =
+    Browser.element { init = \\_ -> ( "", start ), update = \\msg _ -> ( msg, Cmd.none ), view = \\m -> div [] [ text m ], subscriptions = \\_ -> Sub.none }
+
+"""
+PROGRAMS = {
+    # the wrappers called, and File.read passed as a value
+    "wrappers": HEAD + """
+start : Cmd String
+start =
+    Dialog.open { title = "Open" }
+        |> Task.andThen (\\p -> Task.succeed (Maybe.withDefault "" p))
+        |> Task.andThen File.read
+        |> Task.attempt (\\r -> Result.withDefault "err" r)
+""",
+    # a wrapper kept in a value, then used
+    "value": HEAD + """
+reader : String -> Task.Task Host.Error String
+reader =
+    File.read
+
+
+start : Cmd String
+start =
+    reader "/x" |> Task.attempt (\\r -> Result.withDefault "err" r)
+""",
+    # Ficus.Host.call itself, with a literal
+    "direct": HEAD + """
+start : Cmd String
+start =
+    Host.call "file.write" "{}" |> Task.attempt (\\r -> Result.withDefault "err" r)
+""",
+    # a name that is computed: a helper's parameter
+    "computed": HEAD + """
+ask : String -> Cmd String
+ask service =
+    Host.call service "" |> Task.attempt (\\r -> Result.withDefault "err" r)
+
+
+start : Cmd String
+start =
+    Cmd.batch [ ask "dialog.save", Dialog.open { title = "T" } |> Task.attempt (\\_ -> "") ]
+""",
+    # a literal that is no service
+    "unknown": HEAD + """
+start : Cmd String
+start =
+    Host.call "dialog.openn" "" |> Task.attempt (\\r -> Result.withDefault "err" r)
+""",
+    # the wrappers are imported and not used; an unused definition calls a service
+    "unused": HEAD + """
+neverUsed : Task.Task Host.Error (Maybe String)
+neverUsed =
+    Dialog.save { title = "S", name = "n" }
+
+
+start : Cmd String
+start =
+    Cmd.none
+""",
+    # the call is in another module of the project (a dependency of main)
+    "dependency": HEAD.replace("import Task\n", "import Task\nimport Util\n") + """
+start : Cmd String
+start =
+    Util.pick
+""",
+}
+UTIL = """module Util exposing (pick)
+
+import Ficus.Host.Dialog as Dialog
+import Task
+
+
+pick : Cmd String
+pick =
+    Dialog.save { title = "Save", name = "x.txt" } |> Task.attempt (\\_ -> "")
+"""
+
+
+ORIG_MAIN = read(P + "/src/Main.fic")
+
+
+def allow_case(name, program, value, ok, shown=(), notshown=(), out="al.gui", manifest="elm.json"):
+    write(P + "/src/Main.fic", PROGRAMS[program])
+    write(P + "/src/Util.fic", UTIL)
+    if manifest == "ficus.json":
+        os.remove(P + "/elm.json")
+        write(P + "/ficus.json", with_ficus('{ "gui": ' + value + " }"))
+    else:
+        write(P + "/elm.json", MANIFEST if value is None else with_ficus('{ "gui": ' + value + " }"))
+    if os.path.exists(P + "/" + out):
+        os.remove(P + "/" + out)
+    r = ficus(P, "src/Main.fic", "--output=" + out)
+    text = r.stdout + r.stderr
+    good = (r.returncode == 0 and os.path.isfile(P + "/" + out)) if ok else (r.returncode != 0 and not os.path.isfile(P + "/" + out))
+    good = good and all(w in text for w in shown) and not any(w in text for w in notshown)
+    check("allow: " + name, good, text)
+    if os.path.exists(P + "/ficus.json"):
+        os.remove(P + "/ficus.json")
+        write(P + "/elm.json", MANIFEST)
+    return r
+
+
+write(HOST, FAKE, 0o755)
+BOTH = '{ "allow": ["dialog.open", "file.read"] }'
+allow_case("wrappers, nothing allowed", "wrappers", None, False, ("GUI SERVICE NOT ALLOWED", "Main.start", '"dialog.open"', '"file.read"', "elm.json"),
+           notshown=("Ficus.Host.Dialog.open calls",))
+allow_case("wrappers, one of two allowed", "wrappers", '{ "allow": ["dialog.open"] }', False, ('"file.read"', '["dialog.open", "file.read"]'),
+           notshown=('calls the host service "dialog.open"',))
+allow_case("wrappers, both allowed", "wrappers", BOTH, True)
+check("allow: the list reaches gui.json byte for byte", payload(P + "/al.gui")[2] == BOTH.encode(), payload(P + "/al.gui")[2])
+allow_case("allow in ficus.json", "wrappers", BOTH, True, manifest="ficus.json")
+check("allow: ficus.json, the list reaches gui.json", payload(P + "/al.gui")[2] == BOTH.encode(), payload(P + "/al.gui")[2])
+allow_case("a wrapper passed as a value, nothing allowed", "value", '{ "allow": [] }', False, ('"file.read"', "Main.reader"))
+allow_case("a wrapper passed as a value, allowed", "value", '{ "allow": ["file.read"] }', True)
+allow_case("a direct call, not allowed", "direct", '{ "ports": {} }', False, ('Main.start calls the host service "file.write"',))
+allow_case("a direct call, allowed", "direct", '{ "allow": ["file.write"] }', True)
+allow_case("a computed name: a note, the build goes on", "computed", '{ "allow": ["dialog.open"] }', True, ("Main.ask", "not a literal"))
+allow_case("a computed name does not hide a literal that is missing", "computed", '{ "allow": [] }', False, ('"dialog.open"', "GUI SERVICE NOT ALLOWED", "Main.ask"))
+allow_case("a literal that is no service", "unknown", '{ "allow": ["dialog.open"] }', False, ('"dialog.openn"', "no such service", "dialog.save"))
+allow_case("an unused call is no error", "unused", '{ "allow": [] }', True, notshown=("NOT ALLOWED",))
+allow_case("an unused call, no gui settings at all", "unused", None, True)
+allow_case("a call in another module of the project", "dependency", '{ "allow": [] }', False, ('Util.pick calls the host service "dialog.save"',))
+allow_case("a call in another module, allowed", "dependency", '{ "allow": ["dialog.save"] }', True)
+allow_case('"ports" and "allow" are independent', "wrappers",
+           '{ "allow": ["dialog.open", "file.read"], "ports": { "p": { "service": "dialog.save", "reply": "r" } } }', True)
+allow_case('"ports" alone does not allow a Task call', "wrappers", '{ "ports": { "p": { "service": "dialog.open", "reply": "r" } } }', False,
+           ("GUI SERVICE NOT ALLOWED",))
+for what, value in (("a string", '"dialog.open"'), ("an object", '{"dialog.open": true}'), ("a number in the list", '["dialog.open", 3]'), ("null", "null")):
+    allow_case("wrong shape: allow is " + what, "wrappers", '{ "allow": ' + value + " }", False, ("BAD GUI SETTINGS",))
+allow_case("an unknown service in allow", "wrappers", '{ "allow": ["file.read", "file.delete"] }', False, ("UNKNOWN GUI SERVICE", '"file.delete"', "dialog.save"))
+allow_case("a wrong shape stops the build also when nothing is called", "unused", '{ "allow": 5 }', False, ("BAD GUI SETTINGS",))
+# builds that are not .gui are not looked at
+for out in ("al.html", "al.c"):     # (a build to JavaScript sees elm/json only as a direct dependency, as for any module)
+    write(P + "/src/Main.fic", PROGRAMS["wrappers"])
+    write(P + "/src/Util.fic", UTIL)
+    write(P + "/elm.json", with_ficus('{ "gui": { "allow": ["file.delete"] } }'))
+    r = ficus(P, "src/Main.fic", "--output=" + out, *(["--target=wasm"] if out.endswith(".html") else []))
+    check("allow: not a .gui build (" + out + "): not looked at", r.returncode == 0 and "ALLOW" not in (r.stdout + r.stderr).upper(), r.stdout + r.stderr)
+write(P + "/elm.json", MANIFEST)
+write(P + "/src/Main.fic", ORIG_MAIN)
+os.remove(P + "/src/Util.fic")
+os.remove(HOST)
+
+# the wrappers need elm/json; a module of the project with the same name wins
+W2 = os.path.join(S, "nojson")
+write(W2 + "/elm.json", json.dumps({"type": "package", "name": "me/lib", "summary": "x", "license": "BSD-3-Clause", "version": "1.0.0",
+      "exposed-modules": ["Main"], "elm-version": "0.19.0 <= v < 0.20.0", "dependencies": {"elm/core": "1.0.0 <= v < 2.0.0"},
+      "test-dependencies": {}}, indent=4))
+# (an application always lists elm/json, for its flags and ports: the case is a package)
+write(W2 + "/src/Main.fic", "module Main exposing (go)\n\nimport Ficus.Host.Dialog as Dialog\nimport Task\n\n\n"
+      "go : Task.Task x ()\ngo =\n    Task.onError (\\_ -> Task.succeed ()) (Task.map (\\_ -> ()) (Dialog.open { title = \"x\" }))\n")
+for out in ("w.c", "w.js"):
+    r = ficus(W2, "src/Main.fic", "--output=" + out)
+    t = r.stdout + r.stderr
+    check("wrappers: without elm/json the import error says why (" + out + ")",
+          r.returncode != 0 and "MODULE NOT FOUND" in t and "Ficus.Host.Dialog" in t and "elm/json" in t, t)
+write(W2 + "/src/Ficus/Host/Dialog.fic", "module Ficus.Host.Dialog exposing (open)\n\nimport Task\n\n\nopen : { title : String } -> Task.Task String (Maybe String)\nopen r =\n    Task.succeed (Just (\"own \" ++ r.title))\n")
+for out in ("w.c",):     # (generating nothing: the package has no main; the modules are compiled)
+    r = ficus(W2, "src/Main.fic", "--output=/dev/null")
+    check("wrappers: without elm/json a project's own module of that name is used (" + out + ")",
+          r.returncode == 0 and "Compiled 2 modules" in r.stdout + r.stderr, r.stdout + r.stderr)
+
 # R4b: a native app, linked with a stub gui-native directory (its path has a space). The stub library's main takes the
 # program's fic_rx_* functions, and its `pack` writes "id NUL gui.json-or-- NUL page" instead of a payload
 STUB_MAIN = r"""

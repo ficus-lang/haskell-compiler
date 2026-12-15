@@ -26,6 +26,7 @@
  *   threads   (native only, T1c-4: the threads of the process beside those of the first `threads`; -1 when /proc is not there)
  *   answer JSON   (native only, T1c-4: the host's late answer to the park that `globhold` left)
  *   nap MS        (native only, T1c-4: real time passes outside every call)
+ *   cmp TOKEN OK TEXT   (GUI-R3a: the host's answer to a `hoststart` line: the result (OK 1) or the error (0), TEXT may be empty)
  * `APP pack PAGE -o OUT --id ID` (native only): the driver linked as a stub libficgui.a in a native .gui build copies itself to OUT.
  * Native under FIC_TIME (R4d): a result >= 0 is the virtual delay, ticked at once as the reference's 0; "rx: delays" lists them. */
 #define _POSIX_C_SOURCE 200809L
@@ -57,6 +58,7 @@ double fic_wasm_event_send(uint32_t ticket, const uint32_t *chains, size_t nc, i
 double fic_wasm_global_event(int32_t token, int32_t id, const char *json, size_t n);
 double fic_wasm_raf(int32_t token, double time);
 double fic_wasm_frame(void);
+double fic_wasm_complete(int32_t token, int ok, const char *p, size_t n);
 double fic_wasm_url_change(void);
 double fic_wasm_url_request(const char *p, size_t n);
 #else
@@ -180,6 +182,7 @@ int fic_host_zone(int32_t *offset, char *buf, int cap) { (void)buf; (void)cap; *
 #define X_GLOBAL fic_wasm_global_event
 #define X_RAF fic_wasm_raf
 #define X_REQ fic_wasm_url_request
+#define X_COMPLETE fic_wasm_complete
 #define X_PORTS fic_wasm_ports
 #define X_ERROR fic_wasm_error
 static double x_start(const char *f, size_t n, int given, const char *h) { snprintf(href, sizeof href, "%s", h); return fic_wasm_start(f, n, given); }
@@ -316,6 +319,7 @@ static fic_rx_hooks hooks = { NULL, h_patch, h_step, h_title, h_listen, h_unlist
 #define X_GLOBAL fic_rx_global_event
 #define X_RAF fic_rx_raf
 #define X_REQ fic_rx_url_request
+#define X_COMPLETE fic_rx_complete
 #define X_PORTS fic_rx_ports
 #define X_ERROR fic_rx_error
 static double x_start(const char *f, size_t n, int given, const char *h) { return fic_rx_start(&hooks, f, n, given, h, strlen(h)); }
@@ -593,6 +597,12 @@ int main(int argc, char **argv) {
       int tok; double t;
       if (sscanf(rest, "%d %lf", &tok, &t) != 2) return 2;
       result("raf", CALL(X_RAF(tok, t)));
+    } else if (strcmp(cmd, "cmp") == 0) {     /* GUI-R3a */
+      int tok, ok, at = 0;
+      if (sscanf(rest, "%d %d%n", &tok, &ok, &at) != 2) return 2;
+      rest += at;
+      if (*rest == ' ') rest++;
+      result("cmp", CALL(X_COMPLETE(tok, ok, rest, strlen(rest))));
     } else if (strcmp(cmd, "stop") == 0) lg("stop -> %d\n", x_stop());
 #ifndef RX_REF
     else if (strcmp(cmd, "vplay") == 0) { vplay_on = 1; continue; }   /* GUI-R4f: the virtual player from now on */

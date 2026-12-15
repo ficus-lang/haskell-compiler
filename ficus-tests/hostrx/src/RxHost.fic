@@ -1,0 +1,62 @@
+port module RxHost exposing (main)
+
+-- GUI-R3a: Ficus.Host.call against the scripted GUI host (ficus-tests/hostrx/host_cases.py): `go` starts calls, `say` tells the results.
+
+import Ficus.Host as Host
+import Process
+import Task
+
+
+port go : (String -> msg) -> Sub msg
+
+
+port say : String -> Cmd msg
+
+
+type Msg
+    = Go String
+    | Got String (Result String String)
+    | Spawned Process.Id
+    | Killed
+
+
+main : Program () (Maybe Process.Id) Msg
+main =
+    Platform.worker
+        { init = \_ -> ( Nothing, Cmd.none )
+        , update = update
+        , subscriptions = \_ -> go Go
+        }
+
+
+ask : String -> String -> Cmd Msg
+ask service request =
+    Task.attempt (Got request) (Host.call service request)
+
+
+update : Msg -> Maybe Process.Id -> ( Maybe Process.Id, Cmd Msg )
+update msg child =
+    case msg of
+        Go "two" ->
+            ( child, Cmd.batch [ ask "file.read" "/a", ask "dialog.open" "{}" ] )
+
+        Go "spawn" ->
+            ( child, Task.perform Spawned (Process.spawn (Host.call "dialog.open" "child" |> Task.map (Debug.log "never"))) )
+
+        Go "kill" ->
+            ( Nothing, Maybe.withDefault Cmd.none (Maybe.map (\p -> Task.perform (\_ -> Killed) (Process.kill p)) child) )
+
+        Go request ->
+            ( child, ask "echo" request )
+
+        Got label (Ok text) ->
+            ( child, say (label ++ " ok " ++ text) )
+
+        Got label (Err text) ->
+            ( child, say (label ++ " " ++ Debug.toString (Host.toError text) ++ " " ++ Host.errorToString (Host.toError text)) )
+
+        Spawned p ->
+            ( Just p, say "spawned" )
+
+        Killed ->
+            ( child, say "killed" )

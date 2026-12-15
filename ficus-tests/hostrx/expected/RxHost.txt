@@ -1,0 +1,56 @@
+start -> -1
+hoststart echo one 65536
+portsend -> -1
+port 2 "one ok hello: world"
+cmp -> -1
+cmp -> -1
+hoststart echo e1 131072
+portsend -> -1
+port 2 "e1 NoHost there is no GUI host"
+cmp -> -1
+hoststart echo e2 196608
+portsend -> -1
+port 2 "e2 NotAllowed \"echo\" the GUI host does not allow the service echo"
+cmp -> -1
+hoststart echo e3 262144
+portsend -> -1
+port 2 "e3 BadRequest \"unknown service echo\" bad request: unknown service echo"
+cmp -> -1
+hoststart echo e4 327680
+portsend -> -1
+port 2 "e4 Failed \"No such file: /a: b\" No such file: /a: b"
+cmp -> -1
+hoststart echo e5 393216
+portsend -> -1
+port 2 "e5 Failed \"disk-full: 3 bytes left\" disk-full: 3 bytes left"
+cmp -> -1
+hoststart echo e6 458752
+portsend -> -1
+port 2 "e6 Failed \"\" "
+cmp -> -1
+hoststart echo e7 524288
+portsend -> -1
+port 2 "e7 ok "
+cmp -> -1
+hoststart dialog.open {} 589824
+hoststart file.read /a 65537
+portsend -> -1
+port 2 "/a ok /picked"
+cmp -> -1
+port 2 "{} ok text"
+cmp -> -1
+hoststart dialog.open child 655360
+port 2 "spawned"
+portsend -> -1
+hostcancel 655360
+port 2 "killed"
+portsend -> -1
+hoststart echo fresh 720896
+portsend -> -1
+cmp -> -1
+port 2 "fresh ok new"
+cmp -> -1
+hoststart echo pending 786432
+portsend -> -1
+hostcancel 786432
+stop -> 0

@@ -1,0 +1,5 @@
+write: Err "NoHost"
+read: Err "NoHost"
+save: Err "NoHost"
+open: Err "NoHost"
+done: nohosts-wrappers

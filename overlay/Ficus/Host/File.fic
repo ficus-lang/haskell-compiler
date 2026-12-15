@@ -1,0 +1,35 @@
+module Ficus.Host.File exposing (read, write)
+
+{-| Ficus GUI-R3b: reading and writing a file that the person chose in a dialog, as Tasks (gui-host docs/GUI-E-DESIGN.md, section 1).
+
+    read : String -> Task Host.Error String
+    write : String -> String -> Task Host.Error ()
+
+`read path` gives the text of the file, which must be UTF-8 (anything else is a `Failed`). `write path text` writes the text. The host
+serves only paths that the person picked with `Ficus.Host.Dialog`. The services are "file.read" and "file.write": a `.gui` app lists
+them in `"gui": { "allow": [...] }` of `elm.json` or `ficus.json`.
+
+Importable from `.fic` modules only, and only in a project that lists `elm/json`. A module of that name in the project wins.
+
+-}
+
+import Ficus.Host as Host
+import Json.Encode as Encode
+import Task exposing (Task)
+
+
+{-| the text of a file
+-}
+read : String -> Task Host.Error String
+read path =
+    Host.call "file.read" path
+        |> Task.mapError Host.toError
+
+
+{-| write a text to a file (the file is replaced)
+-}
+write : String -> String -> Task Host.Error ()
+write path text =
+    Host.call "file.write" (Encode.encode 0 (Encode.object [ ( "path", Encode.string path ), ( "text", Encode.string text ) ]))
+        |> Task.mapError Host.toError
+        |> Task.map (\_ -> ())

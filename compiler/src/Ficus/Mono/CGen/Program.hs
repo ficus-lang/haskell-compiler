@@ -40,6 +40,7 @@ import Ficus.Mono.Concurrent (concRuntime, concRuntimeMt, concUsed, patchSched)
 import Ficus.Mono.Lazy (lazyRuntime, lazyRuntimeMt, lazyUsed)
 import Ficus.Mono.Cell (cellRuntime, cellUsed)
 import Ficus.Mono.WasmHost (hostRuntime, hostUsed)
+import qualified Ficus.Mono.HostApi as HostApi
 import Ficus.Mono.WebHttp (httpRuntime, httpUsed)
 import Ficus.Mono.WebFile (fileRuntimeFor)
 import qualified Ficus.Mono.VDom as VDom
@@ -140,8 +141,10 @@ generateFor native order rcMode program =
               schedText6 = if BrowserFx.bodyUsesBrowserFx body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchSched schedText5) else schedText5
               -- DOM-d: a browser program's event loop runs a replayed trace natively (FIC_DOM_EVENTS)
               schedText7 = if "fic_browser_" `List.isInfixOf` body then either (\e -> "#error \"" ++ e ++ "\"\n") id (BrowserFx.patchReplay schedText6) else schedText6
+              -- GUI-R3a: a host binding that no host takes fails, only in programs that make one (Ficus.Mono.HostApi)
+              schedText8 = if hostUsed body then either (\e -> "#error \"" ++ e ++ "\"\n") id (HostApi.patchSched schedText7) else schedText7
               -- T1c-2: an MT program with Concurrent's scheduler: the domain hooks of the owner check (Ficus.Mono.MtSched), last
-              schedText = if mtConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (MtSched.patchSched schedText7) else schedText7
+              schedText = if mtConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (MtSched.patchSched schedText8) else schedText8
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
               builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
           in -- T5-E2: what reads the generator's state (`final`, which holds every line of the C text) is evaluated before the result is

@@ -362,7 +362,7 @@ These override the recommendations above where they differ.
   delay. A token is `(generation << 16) | slot`; a slot's generation moves on each time it is freed, so an answer to an unknown,
   cancelled or already answered token is ignored and counted (`fic_wasm_host_ignored`), never -2. Kill (T1-D5) frees the slot and
   calls `ficus.host_cancel(token)`. `complete` inside a drain is refused (`FIC_E_INVALID`); the shim answers on a later microtask,
-  maps resolve/reject to ok 1/0, an unknown kind to "no host for kind K", and on cancel aborts the handler's `AbortSignal` and drops
+  maps resolve/reject to ok 1/0, an unknown kind to "no-host: K", and on cancel aborts the handler's `AbortSignal` and drops
   its answer. `fic_wasm_stop` (shim `app.stop()`) cancels the pending bindings, drops the timers and runs the program's own native
   teardown, so FIC_STATS/FIC_DROP_ALL work on reactors. Native C is unchanged (its host is IO-D10's poll loop, later); the only way
   to a host binding today is the test-only module `FicusWasmHostTest` (WEB-http, DOM and FFI-e2 add kernels and `hosts` handlers).

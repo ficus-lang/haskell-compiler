@@ -1,0 +1,4 @@
+echo: Err "no-host: echo"
+  error: NoHost
+  says: "there is no GUI host"
+done: nohosts

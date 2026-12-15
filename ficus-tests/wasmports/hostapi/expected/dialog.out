@@ -1,0 +1,11 @@
+host: dialog.open {"title":"ü😀\n"}
+host: dialog.save {"title":"Save","name":"cancel"}
+host: dialog.save {"title":"Save","name":"a b.txt"}
+host: dialog.open {"title":"cancel"}
+host: dialog.open {"title":"Open \"it\""}
+open ü😀: Ok "Just /picked/ü😀\n"
+save cancelled: Ok "Nothing"
+save: Ok "Just /saved/a b.txt"
+open cancelled: Ok "Nothing"
+open: Ok "Just /picked/Open \"it\""
+done: dialog
