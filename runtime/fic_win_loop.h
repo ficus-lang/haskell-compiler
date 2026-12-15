@@ -115,8 +115,9 @@ static unsigned __stdcall fic_win_in_thread(void *arg) {
 static void fic_win_in_start(void) {
   unsigned long mode, type;
   if (fic_win_in_kind != FIC_WIN_IN_NEW) return;
-  fic_win_in_h = (void *)_get_osfhandle(0);         /* -1 (closed), -2 (none): the read fails with EBADF */
-  type = fic_win_in_h == (void *)(intptr_t)-2 ? 0 : GetFileType(fic_win_in_h);
+  fic_win_in_h = (void *)_get_osfhandle(0);
+  if (fic_win_in_h == (void *)(intptr_t)-1 || fic_win_in_h == (void *)(intptr_t)-2) fic_win_in_h = NULL;     /* closed, or none: the read fails with EBADF */
+  type = fic_win_in_h == NULL ? 0 : GetFileType(fic_win_in_h);
   fic_win_in_kind = type == 3 ? FIC_WIN_IN_PIPE : type == 2 && GetConsoleMode(fic_win_in_h, &mode) ? FIC_WIN_IN_CONSOLE : FIC_WIN_IN_DIRECT;
 }
 

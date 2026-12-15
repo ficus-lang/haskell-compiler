@@ -136,11 +136,21 @@ def main():
             "echo Visual check: the next line should read  unicode: héllo — € 日本語", 'exe\\probe.exe | findstr /b "unicode"',
             "echo.", "echo Done. Please send back results.txt", "pause"]
     open(os.path.join(kit, "run.bat"), "wb").write(("\r\n".join(bat) + "\r\n").encode("utf-8"))
+    con = loop >= {"ioc-lines", "ioc-tick"}
+    if con:      # WIN-B: a person types: a console cannot be scripted from run.bat
+        hand = ["@echo off", "chcp 65001 >nul", 'cd /d "%~dp0"',
+                "echo 1. Type  hé€  and Enter, then  two  and Enter, then Ctrl+Z and Enter.",
+                "echo    Expected:  1 3 [hé€]   then  2 3 [two]   then  end after 2 lines", "exe\\ioc-lines.exe", "echo.",
+                "echo 2. Five ticks appear by themselves; only then type  hello  and Enter. Expected at the end:  main: hello", "exe\\ioc-tick.exe", "echo.", "pause"]
+        open(os.path.join(kit, "console.bat"), "wb").write(("\r\n".join(hand) + "\r\n").encode("utf-8"))
     readme = ["Ficus on Windows: test kit", "",
               "1. Unzip the whole folder (do not run from inside the zip).",
               "2. Double-click run.bat. If SmartScreen asks: More info, Run anyway.",
               "3. It takes a few minutes and ends with a summary. Send back results.txt.",
-              "4. Also note whether the last 'unicode:' line looked right on screen.", "",
+              "4. Also note whether the last 'unicode:' line looked right on screen."]
+    readme += ["5. Double-click console.bat, do what it says, and note whether both parts did what they should.",
+               "6. Windows may ask about the firewall for win-watch or win-reactor: they only connect to this computer; either answer is fine."] if con else []
+    readme += ["",
               "%d programs. Every test line of results.txt should start with PASS." % len(cases)]
     open(os.path.join(kit, "README.txt"), "wb").write(("\r\n".join(readme) + "\r\n").encode("utf-8"))
 

@@ -24,11 +24,11 @@ IO_FULL = ["ioc-elm-filter-bad", "ioc-empty", "ioc-kill-worker", "ioc-lines-crlf
            "ioh-prompt-utf8", "io-exit0", "io-exit-worker", "io-fail", "io-fizzbuzz", "io-pending", "io-streams", "iob-elm-exit-batch", "iob-elm-exit-string"]
 # ficus-tests/ffi with fixture.c: pure externs, extern tasks, asynchronous ones completed by threads, the refusals at run time
 FFI_GATE = ["ffi-int", "ffi-float", "ffi-string-result", "ffib-vec-result", "ffid-bytes", "ffi-task-ok", "ffie2-async-thread", "ffie2-async-many",
-            "ffie2-async-kill", "ffie2-async-exit", "ffie2-async-thread-send", "ffic-time-race", "ffihold-free-thread"]
+            "ffie2-async-kill", "ffie2-async-exit", "ffie2-async-thread-send", "ffit1c3-worker-send", "ffic-time-race", "ffihold-free-thread"]
 FFI_FULL = ["ffi-bool", "ffi-borrow-rc", "ffi-char", "ffi-discard", "ffi-float32", "ffi-hof-string", "ffi-modules", "ffi-nested", "ffi-partial",
             "ffi-scalar-edge", "ffi-sized", "ffi-string-arg", "ffi-string-repair", "ffib-maybe", "ffib-tuple", "ffib-vec-arg", "ffib-vec-big", "ffid-bytes-task",
             "ffi-task-attempt", "ffi-task-chain", "ffi-task-fail", "ffi-task-never", "ffi-task-novalue", "ffie2-async-conc", "ffie2-async-later",
-            "ffie2-async-now", "ffihold-free", "ffihold-real", "ffir2-thread-build", "ffit1c3-worker-cancel", "ffit1c3-worker-send"]
+            "ffie2-async-now", "ffihold-free", "ffihold-real", "ffir2-thread-build", "ffit1c3-worker-cancel"]
 # Concurrent's workers: (directory, program, the lines are sorted, in the gate)
 MT = [("t1a", "T1aOrder", 1, 1), ("t1a", "T1aMailbox", 1, 1), ("t1a", "T1aKill", 1, 1), ("t1a", "T1aFailed", 0, 0), ("t1a", "T1aDeadlock", 1, 1), ("t1a", "T1aMany", 0, 1),
       ("t1a", "T1aChannel", 0, 1), ("t1a", "T1aChanDrop", 0, 0), ("t1a", "T1aWithin", 0, 1), ("t1a", "T1aOwner", 0, 0), ("t1c2", "T1c2Lazy", 1, 1),

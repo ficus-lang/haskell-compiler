@@ -3,7 +3,7 @@
 
   step.py --elm COMPILER --elm-home DIR [--mingw-root DIR] [--keep]
 
-The Windows kit (kit.py --wine), then: the output names, the target flag, the C compiler lookup and its message, the PE headers and
+The Windows kit (kit.py --wine; since WIN-B with the event loop, stdin, C shims, threads, the workers and a native reactor), then: the output names, the target flag, the C compiler lookup and its message, the PE headers and
 the manifest (llvm-readobj), a "c-ffi" shim, and the Windows .gui: the lookup of share/ficus/gui-native-win64 and share/ficus/
 gui-host.exe in a scratch kit with stand-in files. SKIP without Wine or llvm-mingw ($FICUS_MINGW, else tools/llvm-mingw-20261202
 beside the repository); the WebAssembly app checks also need a wasi-sdk.
@@ -110,6 +110,9 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     def readobj(*args):
         return subprocess.run([os.path.join(mingw_bin, "llvm-readobj")] + list(args), capture_output=True, text=True, timeout=120).stdout
 
+    def imports(exe):
+        return [d.lower() for d in re.findall(r"^\s*Name: (\S+\.dll)$", readobj("--coff-imports", exe), re.M | re.I)]
+
     def refused(name, cwd, words, *args, env=None, out=None, compiler=elm):
         code, text = make(cwd, *args, env=env, compiler=compiler)
         check(name, code != 0 and all(w in text for w in words) and not (out and os.path.exists(os.path.join(cwd, out))), text)
@@ -150,7 +153,7 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
         for flag in ("IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE", "IMAGE_DLL_CHARACTERISTICS_HIGH_ENTROPY_VA", "IMAGE_DLL_CHARACTERISTICS_NX_COMPAT",
                      "IMAGE_DLL_CHARACTERISTICS_GUARD_CF", "CF_INSTRUMENTED", "IMAGE_SUBSYSTEM_WINDOWS_CUI"):
             check("PE: " + flag, flag in h, h[:1500])
-        dlls = [d.lower() for d in re.findall(r"^\s*Name: (\S+\.dll)$", readobj("--coff-imports", p + "/app.exe"), re.M | re.I)]
+        dlls = imports(p + "/app.exe")
         check("PE: -static, only the UCRT and KERNEL32 are imported", dlls and all(d == "kernel32.dll" or d.startswith("api-ms-win-crt-") for d in dlls), dlls)
         nm = subprocess.run([os.path.join(mingw_bin, "llvm-nm"), p + "/app.exe"], capture_output=True, text=True, timeout=120).stdout
         check("PE: the stack protector is linked", "__stack_chk_fail" in nm, nm[:300])
@@ -171,8 +174,8 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     code, text = make(p, "src/Main.fic", "--output=viaenv", "--target=win64", env=dict(base, FICUS_CC=mingw, CC="false"))
     check("FICUS_CC names the compiler (CC is not used)", code == 0 and os.path.isfile(p + "/viaenv.exe"), text)
 
-    # 5. a "c-ffi" shim is compiled by the Windows compiler and linked. A program that declares an `extern` includes the event loop
-    #    (Ficus.Mono.FfiLoop), which Windows does not have yet, so this shim only has a constructor; the refusal is checked too
+    # 5. a "c-ffi" shim is compiled by the Windows compiler and linked; a program with a pure `extern` (WIN-B) builds, and threads and
+    #    the loop's wait bring no DLL beside Winsock; a program that uses FileSystem is refused by name (WIN-C)
     f = project("shim", os.path.join(HERE, "probe"))
     write(f + "/c/shim.c", SHIM_C)
     ej = json.loads(read(f + "/elm.json"))
@@ -188,7 +191,15 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     ej = json.loads(read(x + "/elm.json"))
     ej["ficus"] = {"c-ffi": {"sources": ["c/fixture.c"], "include-dirs": [RUNTIME]}}
     write(x + "/elm.json", json.dumps(ej))
-    refused("a program with an extern is refused by name", x, ["C COMPILER FAILED", "declares an `extern`"], "src/Main.fic", "--output=fx", "--target=win64", out="fx.exe")
+    code, text = make(x, "src/Main.fic", "--output=fx", "--target=win64")
+    check("a program with a pure extern builds for Windows", code == 0, text)
+    if code == 0:
+        got = wine("fx.exe", x)
+        check("the extern is called (Wine)", got.returncode == 0 and got.stdout == read(os.path.join(TESTS, "ffi", "cases", "ffi-int", "expected.out")), got)
+        check("PE: the loop and winpthreads bring only ws2_32.dll", not [d for d in imports(x + "/fx.exe") if d not in ("kernel32.dll", "ws2_32.dll") and not d.startswith("api-ms-win-crt-")],
+              imports(x + "/fx.exe"))
+    y = project("fs", os.path.join(TESTS, "io", "cases", "iod-nodeps"))
+    refused("a program that uses FileSystem is refused by name", y, ["C COMPILER FAILED", "FileSystem"], "src/Main.fic", "--output=fs", "--target=win64", out="fs.exe")
 
     # 6. the target flag and the output name
     refused("NAME.exe without --target=win64", p, ["WINDOWS OUTPUT", "--target=win64"], "src/Main.fic", "--output=no.exe", out="no.exe")

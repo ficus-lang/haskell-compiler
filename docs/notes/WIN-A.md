@@ -40,19 +40,10 @@ One change was needed: no `readlink` under `_WIN32` in `runtime/fic_host_rx.c` (
 
 ## What does not build yet
 
-All stop in the C compiler at a POSIX header or symbol; the message says which features.
+`FileSystem` (WIN-C); the message names it. Programs with any `extern`, `Concurrent.spawn`, stdin, incoming ports and async externs
+did not build at this commit and do since WIN-B (WIN-B.md).
 
-| Program | Why |
-|---|---|
-| Any `extern` declaration (also pure ones) | since GUI-R4e every such program includes `fic_loop.h` (`FfiLoop`) |
-| `Concurrent.spawn` (MT runtime) | `fic_mt_exit.h` and `fic_loop.h` include `<poll.h>`; needs the event loop (RW1, RW2) and pthreads |
-| stdin, incoming ports, async externs, `FileSystem` | WIN-B and WIN-C |
-
-The single-thread C of a spawning program (`FICUS_MT=0`) builds and prints what Linux prints (one program tried). Until WIN-B,
-`--target=win64` could build such programs that way with a note, as for tcc and WASM. Not done: a decision.
-
-Also: C shims with threads need winpthreads, which is not linked (RW4); `pkg-config` settings run the build host's
-`pkg-config`; Wine does not enforce CFG.
+Also: `pkg-config` settings run the build host's `pkg-config`; Wine does not enforce CFG.
 
 ## Linux
 
