@@ -537,9 +537,12 @@ static fic_word fic_ap9(fic_ref f, uint32_t mask, fic_word a0, fic_word a1, fic_
 }
 
 /* fic_ap<n>_own below frees a partial application; inlined into a call of a closure that gcc knows is a static object, the branch
-   is dead (a static object is never a partial application with count 1), but gcc reports the free */
+   is dead (a static object is never a partial application with count 1), but gcc reports the free. gcc 16 also reports the loop
+   that moves the held arguments (-Wstringop-overread, R2c-small 5): it runs only for the tag FIC_TAG_PAP with count 1, both false for
+   a static closure (16 bytes, FIC_IMMORTAL) whose tag is never rewritten */
 #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11
 #pragma GCC diagnostic ignored "-Wfree-nonheap-object"
+#pragma GCC diagnostic ignored "-Wstringop-overread"
 #endif
 
 /* S6 (STAGE4-PLAN section 6): fic_ap<n>_own(f, mask, a0..) is fic_ap<n> that CONSUMES f. When f is a partial application that nobody
