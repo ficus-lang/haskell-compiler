@@ -104,7 +104,7 @@ fic_hv fic_hv_string_alloc(size_t n, char **p) {
   fic_string *s;
   if (p == NULL || n > FIC_HV_MAX_BYTES) return NULL;
   s = (fic_string *)fic_alloc(sizeof(fic_string) + n + 1, FIC_TAG_HV_STRBUF, 0);
-  s->len = (int64_t)n; s->cps = 0; s->data[n] = 0;
+  s->len = (int64_t)n; s->units = 0; s->data[n] = 0;
   *p = s->data;
   return &s->h;
 }
@@ -117,7 +117,7 @@ fic_hv fic_hv_string_seal(fic_hv v) {
   s = FIC_STR(v);
   s->data[s->len] = 0;
   if (!fic_utf8_valid(s->data, (size_t)s->len)) { FIC_RC_DROP(v); return NULL; }
-  s->cps = fic_str_cps_of(s->data, s->len);
+  s->units = fic_str_units_of(s->data, s->len);
   v->tag = FIC_TAG_STRING;
   return v;
 }

@@ -18,7 +18,7 @@ static int failures = 0;
 typedef struct { fic_hdr h; fic_ref tail; int64_t head; } icell;               /* List Int: nptr 1 */
 typedef struct { fic_hdr h; fic_ref head; fic_ref tail; } pcell;               /* List of references: nptr 2 */
 typedef struct { fic_hdr h; fic_ref left; fic_ref right; int64_t v; } tnode;    /* a tree: nptr 2 */
-typedef struct { fic_hdr h; int64_t len; int64_t cps; char data[8]; } fstr;     /* a string (FIC_TAG_STRING) */
+typedef struct { fic_hdr h; int64_t len; int64_t units; char data[8]; } fstr;     /* a string (FIC_TAG_STRING) */
 typedef struct { fic_hdr h; const fic_code *code; fic_ref r0; int64_t s0; } kclo; /* a closure with one reference, one scalar */
 typedef struct { fic_hdr h; fic_ref r[255]; } wide;
 
@@ -35,7 +35,7 @@ static fic_ref mk_pcell(fic_ref head, fic_ref tail) {
 static fic_ref mk_str(const char *s) {
   size_t n = strlen(s);
   fstr *r = (fstr *)fic_alloc(sizeof(fic_hdr) + 16 + n + 1, FIC_TAG_STRING, 0);
-  r->len = (int64_t)n; r->cps = (int64_t)n;
+  r->len = (int64_t)n; r->units = (int64_t)n;
   memcpy(r->data, s, n + 1);
   return &r->h;
 }

@@ -222,8 +222,14 @@ staticLiteral str =
 staticString :: String -> Int -> String
 staticString str i =
   let (lit, n) = cStringWith LiteralGuard.guardPieces str     -- T5-E1: no runtime name in a literal's C text
-  in "static struct { fic_hdr h; int64_t len; int64_t cps; char data[" ++ show (n + 1) ++ "]; } fic_slit" ++ show i
-     ++ " = { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, " ++ show n ++ ", " ++ show (length str) ++ ", \"" ++ lit ++ "\" };"
+  in "static struct { fic_hdr h; int64_t len; int64_t units; char data[" ++ show (n + 1) ++ "]; } fic_slit" ++ show i
+     ++ " = { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, " ++ show n ++ ", " ++ show (utf16Length str) ++ ", \"" ++ lit ++ "\" };"
+
+
+-- the length that String.length gives: UTF-16 units, two for a character above U+FFFF (STR-2)
+utf16Length :: String -> Int
+utf16Length =
+  sum . map (\c -> if c > '\xFFFF' then 2 else 1)
 
 
 -- a C string literal body and its length in bytes (UTF-8, octal escapes for anything but printable ASCII)

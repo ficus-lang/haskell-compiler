@@ -76,7 +76,7 @@ FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a
 #define FIC_TAG_CLOSURE     0xFFFDu   /* header, code pointer, nptr captured references, captured scalars */
 #define FIC_TAG_PAP         0xFFFCu   /* header, code, fun, mask, nargs, args (words): released through the mask */
 #define FIC_TAG_VECTOR      0xFFFBu   /* a Vector (fic_vector, fic_vector.h): flat elements; nptr is 1 when the elements hold references */
-#define FIC_TAG_STRING      0xFFF0u   /* header, byte length, code point length, bytes, NUL */
+#define FIC_TAG_STRING      0xFFF0u   /* header, byte length, length in UTF-16 units, bytes, NUL */
 #define FIC_TAG_BOX         0xFFF1u   /* a struct held where a single word is needed (an object with the struct flattened) */
 
 /* Int is 64 bit two's complement and wraps: do the arithmetic unsigned. */
@@ -660,9 +660,9 @@ static size_t fic_check_object(const fic_hdr *o) {
     const fic_hdr *s = o;
     const int64_t *len = (const int64_t *)(s + 1);
     const char *d = (const char *)(len + 2);
-    int64_t cps = 0, j;
-    for (j = 0; j < len[0]; j++) if (((unsigned char)d[j] & 0xC0u) != 0x80u) cps++;
-    if (cps != len[1] || d[len[0]] != 0) { fprintf(stderr, "FIC_DROP_ALL: string %p: code points %lld cached %lld\n", (const void *)o, (long long)cps, (long long)len[1]); bad++; }
+    int64_t units = 0, j;
+    for (j = 0; j < len[0]; j++) units += (((unsigned char)d[j] & 0xC0u) != 0x80u) + ((unsigned char)d[j] >= 0xF0u);
+    if (units != len[1] || d[len[0]] != 0) { fprintf(stderr, "FIC_DROP_ALL: string %p: UTF-16 units %lld cached %lld\n", (const void *)o, (long long)units, (long long)len[1]); bad++; }
     break; }
   case FIC_TAG_PAP: {
     const fic_pap *p = (const fic_pap *)o;

@@ -1,6 +1,6 @@
 // Reference for the engine-level differential (run_diff.py): the matchAll iteration of node's RegExp (the rule of L24) printed in the
-// format of re_driver.c. Input: the same lines as re_driver ("flags<TAB>pattern<TAB>subject", \n \t \\ escaped); BMP subjects only.
-// "N" for a pattern that node rejects. Offsets: bytes of UTF-8 and code points (= UTF-16 units for a BMP subject).
+// format of re_driver.c. Input: the same lines as re_driver ("flags<TAB>pattern<TAB>subject", \n \t \\ escaped). BMP subjects only (the byte offsets).
+// "N" for a pattern that node rejects. Offsets: bytes of UTF-8 and UTF-16 units.
 const fs = require('fs');
 function unesc(s) { return s.replace(/\\(.)/gs, (_, c) => c === 'n' ? '\n' : c === 't' ? '\t' : c); }
 const out = [];

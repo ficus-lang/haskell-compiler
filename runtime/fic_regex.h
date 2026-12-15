@@ -4,7 +4,8 @@
    An ECMAScript 262 subset (the dialect of Elm's `RegExp` without flags `u` `s` `y` `d`): classes, `.`, anchors, `\b \B`, groups,
    non capturing groups, backreferences, lookahead and lookbehind, greedy and lazy quantifiers, `\d \w \s` with the JavaScript
    meanings, the flags `i` and `m`. Not supported (the pattern is invalid, `fromString` gives Nothing): named groups, `\k`, `\p`, `\P`,
-   inline flags `(?i)`. The subject is valid UTF-8 and the engine works on code points (L22): `.` and a class match one code point.
+   inline flags `(?i)`. The subject is valid UTF-8 and the engine works on code points: `.` and a class match one code point (L24);
+   the index of a match counts UTF-16 units (STR-2).
 
    A pattern is compiled to a program of int32 words (the Regex value is a raw vector holding it). The matcher is a backtracking
    machine with an EXPLICIT stack (no C recursion on the subject): the stack holds choice points and undo records of captures and loop
@@ -868,10 +869,10 @@ static int fic_re_run(fic_re_vm *vm, int64_t start) {
 #undef FIC_RE_PUSH
 }
 
-/* Regex.find and friends: the match with the leftmost start at or after the byte offset `from` (a character boundary; `fromcp` is the
-   code point index of `from`). The result is a raw vector of int64: 0 entries for no match, else
-   [start byte, end byte, start code point index, end code point index, then start and end byte of each group (-1: did not take part)]. */
-static fic_ref fic_re_exec(fic_ref re, fic_ref str, int64_t from, int64_t fromcp) {
+/* Regex.find and friends: the match with the leftmost start at or after the byte offset `from` (a character boundary; `fromindex` is the
+   index of `from` in UTF-16 units). The result is a raw vector of int64: 0 entries for no match, else
+   [start byte, end byte, start index, end index, then start and end byte of each group (-1: did not take part)]. */
+static fic_ref fic_re_exec(fic_ref re, fic_ref str, int64_t from, int64_t fromindex) {
   const int32_t *prog = (const int32_t *)FIC_VEC(re)->data;
   int64_t len = FIC_STR(str)->len, s, groups = prog[1], n = 4 + 2 * groups, i;
   fic_re_vm vm;
@@ -909,8 +910,8 @@ static fic_ref fic_re_exec(fic_ref re, fic_ref str, int64_t from, int64_t fromcp
     out = fic_vec_new(n, 8, FIC_TAG_VEC_RAW); FIC_VEC(out)->len = n;
     d = (int64_t *)FIC_VEC(out)->data;
     d[0] = vm.caps[0]; d[1] = vm.caps[1];
-    d[2] = fromcp + fic_str_cps_of(FIC_STR(str)->data + from, vm.caps[0] - from);
-    d[3] = d[2] + fic_str_cps_of(FIC_STR(str)->data + vm.caps[0], vm.caps[1] - vm.caps[0]);
+    d[2] = fromindex + fic_str_units_of(FIC_STR(str)->data + from, vm.caps[0] - from);
+    d[3] = d[2] + fic_str_units_of(FIC_STR(str)->data + vm.caps[0], vm.caps[1] - vm.caps[0]);
     for (i = 1; i <= groups; i++) {
       int64_t a = vm.caps[2 * i], b = vm.caps[2 * i + 1];
       if (a < 0 || b < 0) a = b = -1;

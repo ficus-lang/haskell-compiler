@@ -24,14 +24,14 @@ static void check_live(const char *what, size_t before) {
   if (fic_live_objects != before) { printf("LEAK %s: %zu live objects, %zu before\n", what, fic_live_objects, before); bad = 1; }
 }
 
-/* all the matches of re in text with the matchAll rule, printed as start-end@cp and the groups */
+/* all the matches of re in text with the matchAll rule, printed as start-end@index and the groups */
 static void all(fic_ref re, const char *text, int flags_unused) {
   fic_ref s = S(text);
-  int64_t from = 0, fromcp = 0, g, n = fic_re_groups(re);
+  int64_t from = 0, fromindex = 0, g, n = fic_re_groups(re);
   (void)flags_unused;
   printf("  /%s/ ", text);
   while (from <= fic_re_size(s)) {
-    fic_ref c = fic_re_exec(re, s, from, fromcp), t;
+    fic_ref c = fic_re_exec(re, s, from, fromindex), t;
     if (!fic_re_found(c)) { fic_drop(c); break; }
     t = fic_re_slice(s, fic_re_cap(c, 0), fic_re_cap(c, 1));
     printf("[%lld-%lld@%lld '%s'", (long long)fic_re_cap(c, 0), (long long)fic_re_cap(c, 1), (long long)fic_re_cap(c, 2), FIC_STR(t)->data);
@@ -41,8 +41,8 @@ static void all(fic_ref re, const char *text, int flags_unused) {
       else { t = fic_re_slice(s, fic_re_cap(c, 2 + 2 * g), fic_re_cap(c, 3 + 2 * g)); printf(" '%s'", FIC_STR(t)->data); fic_drop(t); }
     }
     printf("]");
-    if (fic_re_cap(c, 1) == fic_re_cap(c, 0)) { from = fic_re_advance(s, fic_re_cap(c, 1)); fromcp = fic_re_cap(c, 3) + 1; }
-    else { from = fic_re_cap(c, 1); fromcp = fic_re_cap(c, 3); }
+    if (fic_re_cap(c, 1) == fic_re_cap(c, 0)) { from = fic_re_advance(s, fic_re_cap(c, 1)); fromindex = fic_re_cap(c, 3) + (from - fic_re_cap(c, 1) == 4 ? 2 : 1); }
+    else { from = fic_re_cap(c, 1); fromindex = fic_re_cap(c, 3); }
     fic_drop(c);
   }
   printf("\n");
@@ -84,7 +84,7 @@ int main(void) {
   { fic_ref u = comp("(?:(a)|b)+?c", 0); all(u, "abc", 0); fic_drop(u); }
   { fic_ref u = comp("(z)((a+)?(b+)?(c))*", 0); all(u, "zaacbbbcac", 0); fic_drop(u); }
   text = S("a😣b");
-  printf("  size %lld cps %lld advance %lld %lld %lld %lld %lld\n", (long long)fic_re_size(text), (long long)FIC_STR(text)->cps, (long long)fic_re_advance(text, 0),
+  printf("  size %lld units %lld advance %lld %lld %lld %lld %lld\n", (long long)fic_re_size(text), (long long)FIC_STR(text)->units, (long long)fic_re_advance(text, 0),
          (long long)fic_re_advance(text, 1), (long long)fic_re_advance(text, 5), (long long)fic_re_advance(text, 6), (long long)fic_re_advance(text, 99));
   t = fic_re_slice(text, 1, 5); printf("  slice 1 5 '%s'\n", FIC_STR(t)->data); fic_drop(t);
   t = fic_re_slice(text, 5, -1); printf("  slice 5 end '%s'\n", FIC_STR(t)->data); fic_drop(t);

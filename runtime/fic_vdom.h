@@ -72,7 +72,7 @@ FIC_VD_REF_AT(fic_vdom_evh, prevent, 5);
 #define FIC_VD_MAPO(r)  ((fic_vdom_map_o *)(r))
 
 /* static strings: the empty namespace and the category keys of the facts object (Elm's 'a__1_EVENT' .. 'a__1_ATTR_NS') */
-typedef struct fic_vdom_sstr { fic_hdr h; int64_t len; int64_t cps; char data[4]; } fic_vdom_sstr;
+typedef struct fic_vdom_sstr { fic_hdr h; int64_t len; int64_t units; char data[4]; } fic_vdom_sstr;
 static fic_vdom_sstr fic_vdom_strs[6] = {
   { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 0, 0, "" },
   { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a0" }, { { FIC_IMMORTAL, FIC_TAG_STRING, 0, 0 }, 2, 2, "a1" },

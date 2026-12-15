@@ -1,5 +1,6 @@
-/* String functions on UTF-8 text with code point semantics (decisions L8, L11, L13): length, slice, cons, join, words,
-   toUpper, toLower, map, foldl, foldr. Strings are always valid UTF-8 (the heap object of fic_base.h). Needs the
+/* String functions on UTF-8 text (decisions L8, L13): length, slice, cons, join, words, toUpper, toLower, map, foldl, foldr. Positions
+   and lengths count UTF-16 units as Elm does (STR-2, which reverses L11 and L22): a character above U+FFFF is two. The functions that
+   take a Char see whole characters. Strings are always valid UTF-8 (the heap object of fic_base.h). Needs the
    closure runtime (fic_word) and fic_case.h, emitted only into programs that use one of the fic_us_ functions. */
 
 typedef struct fic_us_cell { fic_hdr h; fic_ref f0; fic_ref f1; } fic_us_cell;   /* a cons cell of a List String */
@@ -35,19 +36,21 @@ static int fic_us_put(char *o, uint32_t c) {
   return 4;
 }
 
-static int64_t fic_us_length(fic_ref s) { return FIC_STR(s)->cps; }   /* L11: cached in the header */
+static int64_t fic_us_length(fic_ref s) { return FIC_STR(s)->units; }   /* cached in the header */
 
-/* ---- code point index to byte offset (FIX2 step 3) ----
-   An ASCII string (byte length == code point length, known from its header: both are computed once, when the string is made) has
-   offset == index. For another string a one entry cache (the last string with a code point index and its byte offset) lets a left to
+/* ---- index in UTF-16 units to byte offset (FIX2 step 3, STR-2) ----
+   An ASCII string (byte length == length in units, known from its header: both are computed once, when the string is made) has
+   offset == index. For another string a one entry cache (the last string with an index and its byte offset) lets a left to
    right scan stay linear, and a seek starts at the nearest of the start, the cached position and the end (a scan backwards over
-   the continuation bytes), so a restart from zero costs no more than the plain scan and usually much less. Semantics are those of
-   decision L11 (code point indices); strings are valid UTF-8, so an index never falls inside a character.
+   the continuation bytes), so a restart from zero costs no more than the plain scan and usually much less.
+   An index inside a character: a character above U+FFFF has two units and no byte offset between them. fic_us_at then answers the offset
+   of its first byte and sets *half. The cache never holds such an index: it keeps the boundary before the character (the index less
+   one), so every seek starts at a boundary and the next index of a scan is still one step away.
    In a counted program the cache holds a count on its string (a string freed and another allocated at the same address must not be
    mistaken for the cached one); fic_us_release gives it back at the end of the program (test builds). */
 #ifndef FIC_MT
 static fic_ref fic_us_cs;                 /* the string of the cache */
-static int64_t fic_us_ci, fic_us_cb;      /* a code point index of it and its byte offset */
+static int64_t fic_us_ci, fic_us_cb;      /* an index in UTF-16 units of it and its byte offset, at a character boundary */
 
 static void fic_us_use(fic_ref s) {
   if (s != fic_us_cs) {
@@ -67,38 +70,57 @@ static void fic_us_release(void) {
 #include "fic_mt_ustring.h"
 #endif
 
-/* the byte offset of the code point index cp of s, 0 <= cp <= its length (the byte length for cp == length); clamped outside */
-static int64_t fic_us_off(fic_ref s, int64_t cp) {
+/* the bytes of the character that starts with the byte c */
+static int fic_us_width(unsigned char c) { return c < 0x80u ? 1 : c < 0xE0u ? 2 : c < 0xF0u ? 3 : 4; }
+
+/* the byte offset of the index u of s, 0 <= u <= its length (the byte length for u == length); clamped outside. *half is 1 when u is
+   between the two units of a character: the offset is then the one of its first byte, and the character has four bytes */
+static int64_t fic_us_at(fic_ref s, int64_t u, int *half) {
   const unsigned char *d = (const unsigned char *)FIC_STR(s)->data;
-  int64_t n = FIC_STR(s)->cps, len = FIC_STR(s)->len, i, b, dc;
-  if (cp <= 0) return 0;
-  if (cp >= n) return len;
-  if (n == len) return cp;                          /* ASCII */
-  if (len <= 48) {                                  /* a short string: a plain scan is cheaper than the cache (no count to take) */
-    i = 0; b = 0;
-    while (i < cp) { b++; while (b < len && (d[b] & 0xC0u) == 0x80u) b++; i++; }
-    return b;
+  int64_t n = FIC_STR(s)->units, len = FIC_STR(s)->len, i = 0, b = 0, dc;
+  int cached;
+  *half = 0;
+  if (u <= 0) return 0;
+  if (u >= n) return len;
+  if (n == len) return u;                           /* ASCII */
+  cached = len > 48;                                /* a short string: a plain scan is cheaper than the cache (no count to take) */
+  if (cached) {
+    fic_us_use(s);
+    dc = u > fic_us_ci ? u - fic_us_ci : fic_us_ci - u;
+    if (u <= dc && u <= n - u) { }                                        /* the start is the nearest */
+    else if (n - u < dc) { i = n; b = len; }                              /* the end is the nearest */
+    else { i = fic_us_ci; b = fic_us_cb; }
   }
-  fic_us_use(s);
-  dc = cp > fic_us_ci ? cp - fic_us_ci : fic_us_ci - cp;
-  if (cp <= dc && cp <= n - cp) { i = 0; b = 0; }                         /* the start is the nearest */
-  else if (n - cp < dc) { i = n; b = len; }                              /* the end is the nearest */
-  else { i = fic_us_ci; b = fic_us_cb; }
-  while (i < cp) { b++; while (b < len && (d[b] & 0xC0u) == 0x80u) b++; i++; }
-  while (i > cp) { b--; while (b > 0 && (d[b] & 0xC0u) == 0x80u) b--; i--; }
-  fic_us_ci = cp; fic_us_cb = b;
+  while (i < u) { int w = fic_us_width(d[b]); b += w; i += w == 4 ? 2 : 1; }
+  while (i > u) { do b--; while ((d[b] & 0xC0u) == 0x80u); i -= d[b] >= 0xF0u ? 2 : 1; }
+  *half = i < u;                                    /* both scans end at u, or one unit before it at the character it cuts */
+  if (cached) { fic_us_ci = i; fic_us_cb = b; }
   return b;
 }
 
-/* JavaScript's slice rule on code point indices: negative indices count from the end, both are clamped */
+/* JavaScript's slice rule on indices in UTF-16 units: negative indices count from the end, both are clamped. An end that cuts a
+   character gives U+FFFD for its half (a string stays valid UTF-8): one unit as the half was, so the length is to - from as in Elm */
 static fic_ref fic_us_slice(int64_t from, int64_t to, fic_ref s) {
-  int64_t n = fic_us_length(s), bf, bt;
+  int64_t n = fic_us_length(s), bf, bt, k;
+  int hf, ht;
+  fic_string *r;
+  char *o;
   if (from < 0) { from += n; if (from < 0) from = 0; } else if (from > n) from = n;
   if (to < 0) { to += n; if (to < 0) to = 0; } else if (to > n) to = n;
   if (from >= to) return fic_str_new("", 0);
-  bf = fic_us_off(s, from);
-  bt = fic_us_off(s, to);
-  return fic_str_new_cps(FIC_STR(s)->data + bf, bt - bf, to - from);     /* the count is known: not counted again (STR-1) */
+  bf = fic_us_at(s, from, &hf);
+  bt = fic_us_at(s, to, &ht);
+  if (!hf && !ht) return fic_str_new_units(FIC_STR(s)->data + bf, bt - bf, to - from);     /* the count is known: not counted again (STR-1) */
+  if (hf) bf += 4;                                  /* the whole characters are bf to bt (none: bf == bt) */
+  k = bt - bf + (hf ? 3 : 0) + (ht ? 3 : 0);
+  r = (fic_string *)fic_alloc(fic_size(k, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
+  r->len = k; r->units = to - from;
+  o = r->data;
+  if (hf) { memcpy(o, "\xEF\xBF\xBD", 3); o += 3; }
+  memcpy(o, FIC_STR(s)->data + bf, (size_t)(bt - bf)); o += bt - bf;
+  if (ht) { memcpy(o, "\xEF\xBF\xBD", 3); o += 3; }
+  *o = 0;
+  return &r->h;
 }
 
 static fic_ref fic_us_cons(uint32_t c, fic_ref s) {
@@ -107,7 +129,7 @@ static fic_ref fic_us_cons(uint32_t c, fic_ref s) {
   int64_t len = FIC_STR(s)->len;
   fic_string *r = (fic_string *)fic_alloc(sizeof(fic_string) + (size_t)(len + k) + 1, FIC_TAG_STRING, 0);
   r->len = len + k;
-  r->cps = FIC_STR(s)->cps + 1;
+  r->units = FIC_STR(s)->units + (c >= 0x10000u ? 2 : 1);
   memcpy(r->data, buf, (size_t)k);
   memcpy(r->data + k, FIC_STR(s)->data, (size_t)len);
   r->data[len + k] = 0;
@@ -123,7 +145,7 @@ static fic_ref fic_us_join(fic_ref sep, fic_ref list) {
   if (count > 1) total += sl * (count - 1);
   r = (fic_string *)fic_alloc(fic_size(total, 1, sizeof(fic_string) + 1), FIC_TAG_STRING, 0);
   r->len = total;
-  r->cps = 0;
+  r->units = 0;
   o = r->data;
   for (p = list; p->tag != 0u; p = ((fic_us_cell *)p)->f1) {
     fic_ref x = ((fic_us_cell *)p)->f0;
@@ -131,7 +153,7 @@ static fic_ref fic_us_join(fic_ref sep, fic_ref list) {
     if (((fic_us_cell *)p)->f1->tag != 0u) { memcpy(o, FIC_STR(sep)->data, (size_t)sl); o += sl; }
   }
   *o = 0;
-  r->cps = fic_str_cps_of(r->data, total);
+  r->units = fic_str_units_of(r->data, total);
   return &r->h;
 }
 
@@ -308,7 +330,7 @@ static fic_ref fic_us_from_list(fic_ref list) {
   return r;
 }
 
-/* ---- searching and splitting (UTF-8 byte comparison is the code point comparison; indexes count code points, L11/L22) ---- */
+/* ---- searching and splitting (UTF-8 byte comparison is the code point comparison; indexes count UTF-16 units) ---- */
 
 typedef struct fic_us_icell { fic_hdr h; fic_ref f1; int64_t f0; } fic_us_icell;   /* a cons cell of a List Int */
 
@@ -330,27 +352,20 @@ static uint8_t fic_us_ends_with(fic_ref sub, fic_ref s) {
   return d >= 0 && memcmp(FIC_STR(s)->data + d, FIC_STR(sub)->data, (size_t)FIC_STR(sub)->len) == 0;
 }
 
-/* the code point index of the byte offset b */
-static int64_t fic_us_cp_index(const char *d, int64_t b) {
-  int64_t i, n = 0;
-  for (i = 0; i < b; i++) if (((unsigned char)d[i] & 0xC0u) != 0x80u) n++;
-  return n;
-}
-
-/* Elm's indexes: the non overlapping matches from the left; no index for an empty pattern. One pass: the code point index of a match
+/* Elm's indexes: the non overlapping matches from the left; no index for an empty pattern. One pass: the index of a match
    continues from the previous one, and an ASCII string needs no conversion (O(length + matches), not O(matches * offset)) */
 static fic_ref fic_us_indexes(fic_ref sub, fic_ref s) {
   int64_t sl = FIC_STR(sub)->len, hl = FIC_STR(s)->len, n = 0, i = 0, k, prev_b = 0, prev_i = 0;
-  int ascii = FIC_STR(s)->cps == hl;
+  int ascii = FIC_STR(s)->units == hl;
   int64_t *at;
   fic_ref list = fic_nil();
   const char *p;
   if (sl < 1) return list;
-  at = (int64_t *)malloc((size_t)(hl / sl + 1) * 2 * sizeof(int64_t));      /* at most hl / sl matches: byte offset and code point index */
+  at = (int64_t *)malloc((size_t)(hl / sl + 1) * 2 * sizeof(int64_t));      /* at most hl / sl matches: byte offset and index */
   if (at == NULL) abort();
   while ((p = fic_us_memmem(FIC_STR(s)->data, hl, FIC_STR(sub)->data, sl, i)) != NULL) {
     int64_t b = (int64_t)(p - FIC_STR(s)->data);
-    prev_i = ascii ? b : prev_i + fic_us_cp_index(FIC_STR(s)->data + prev_b, b - prev_b); prev_b = b;
+    prev_i = ascii ? b : prev_i + fic_str_units_of(FIC_STR(s)->data + prev_b, b - prev_b); prev_b = b;
     at[2 * n] = b; at[2 * n + 1] = prev_i; n++;
     i = b + sl;
   }
@@ -370,7 +385,8 @@ static fic_ref fic_us_pieces(fic_ref s, const int64_t *st, const int64_t *ln, in
   return list;
 }
 
-/* String.split: JavaScript's split; an empty separator gives the code points (the empty string gives []) */
+/* String.split: JavaScript's split; an empty separator gives the characters (the empty string gives []; Elm gives units, so
+   the two halves of a character above U+FFFF) */
 static fic_ref fic_us_split(fic_ref sep, fic_ref s) {
   int64_t sl = FIC_STR(sep)->len, hl = FIC_STR(s)->len, n = 0, i = 0, cap = hl + 2;
   int64_t *st = (int64_t *)malloc((size_t)cap * sizeof(int64_t)), *ln = (int64_t *)malloc((size_t)cap * sizeof(int64_t));
@@ -421,7 +437,7 @@ static fic_ref fic_us_reverse(fic_ref s) {
     for (k = b; k < i; k++) r->data[o++] = FIC_STR(s)->data[k];
     i = b;
   }
-  r->len = hl; r->cps = FIC_STR(s)->cps; r->data[hl] = 0;
+  r->len = hl; r->units = FIC_STR(s)->units; r->data[hl] = 0;
   return &r->h;
 }
 
@@ -442,7 +458,7 @@ static int fic_us_uncons(fic_ref s, uint32_t *c, fic_ref *rest) {
   const unsigned char *d = (const unsigned char *)FIC_STR(s)->data, *p = d;
   if (FIC_STR(s)->len == 0) return 0;
   *c = fic_us_get(&p);
-  *rest = fic_str_new_cps((const char *)p, FIC_STR(s)->len - (int64_t)(p - d), FIC_STR(s)->cps - 1);     /* one code point less (STR-1) */
+  *rest = fic_str_new_units((const char *)p, FIC_STR(s)->len - (int64_t)(p - d), FIC_STR(s)->units - (*c >= 0x10000u ? 2 : 1));     /* the count is known (STR-1) */
   return 1;
 }
 

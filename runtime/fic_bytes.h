@@ -199,7 +199,7 @@ static int64_t fic_bytes_read_string(int64_t n, fic_ref bs, int64_t off, fic_ref
     }
     *d = 0;
     s->len = m;
-    s->cps = fic_str_cps_of(s->data, m);
+    s->units = fic_str_units_of(s->data, m);
     *out = &s->h;
   }
   return off + n;

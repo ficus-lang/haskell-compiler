@@ -1,7 +1,7 @@
 // The model of the decided behaviour of the Regex API (L24, L30), written with node's RegExp: stdin is a JSON list of [flags, pattern, subject],
 // stdout a JSON list of {line, quirk}. `line` is what the Elm program of run_diff.py prints for the case (same text format); `quirk` is true
 // when Elm 0.19.3 itself is known to differ (an empty match or an empty capture, where Elm's find, replace and split are the bugs of
-// regex#5, #6, #13, #18). BMP subjects only (JavaScript counts UTF-16 units; Ficus code points).
+// regex#5, #6, #13, #18). Subjects above U+FFFF only where no half of a character can match.
 const fs = require('fs');
 const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 

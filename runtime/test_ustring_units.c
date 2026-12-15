@@ -1,5 +1,6 @@
-/* Standalone test of the cached code point count (STR-1): fic_us_slice and fic_us_uncons store the count they know (to - from, n - 1)
-   and do not count again, so every result is compared with a count of its bytes, and with the bytes of a plain scan. Texts of one, two,
+/* Standalone test of the cached length in UTF-16 units (STR-1, STR-2): fic_us_slice and fic_us_uncons store the count they know (to -
+   from, n less the units of the character) and do not count again, so every result is compared with a count of its bytes, and with the
+   bytes of a plain scan; also fic_us_cons, which puts the halves of no character together again. Texts of one, two,
    three and four byte characters and a mix, below and above the 48 bytes where the position cache starts; every slice of the short
    ones, the slices at both ends of the long ones, and uncons down to the empty string. Built as a counted program: no object is live
    at the end. */
@@ -23,19 +24,26 @@ static const uint32_t chars[5][4] = {
 
 static int bad;
 
-/* bytes [bf, bt) of s hold the code points [from, to): the plain scan */
-static int64_t scan(fic_ref s, int64_t cp) {
-  const unsigned char *d = (const unsigned char *)FIC_STR(s)->data, *p = d;
-  while (cp-- > 0) fic_us_get(&p);
-  return (int64_t)(p - d);
+/* the byte offset of the index u by a plain scan; *half: u is the second unit of the character that starts there */
+static int64_t scan(fic_ref s, int64_t u, int *half) {
+  const unsigned char *d = (const unsigned char *)FIC_STR(s)->data, *p = d, *q = d;
+  *half = 0;
+  while (u > 0) { p = q; u -= fic_us_get(&q) >= 0x10000u ? 2 : 1; }
+  if (u < 0) { *half = 1; return (int64_t)(p - d); }
+  return (int64_t)(q - d);
 }
 
 static void check(const char *what, int kind, fic_ref r, fic_ref s, int64_t from, int64_t to) {
-  int64_t bf = scan(s, from), bt = scan(s, to);
-  if (FIC_STR(r)->cps != to - from || fic_str_cps_of(FIC_STR(r)->data, FIC_STR(r)->len) != to - from || FIC_STR(r)->len != bt - bf
-      || memcmp(FIC_STR(r)->data, FIC_STR(s)->data + bf, (size_t)(bt - bf)) != 0 || FIC_STR(r)->data[bt - bf] != 0) {
-    bad++; printf("FAIL %s kind %d from %lld to %lld\n", what, kind, (long long)from, (long long)to);
-  }
+  int hf, ht, ok;
+  int64_t bf = scan(s, from, &hf), bt = scan(s, to, &ht), k = 0;
+  const char *d = FIC_STR(r)->data;
+  if (from >= to) { bf = bt; hf = ht = 0; }
+  if (hf) bf += 4;
+  ok = FIC_STR(r)->units == to - from && fic_str_units_of(d, FIC_STR(r)->len) == to - from && FIC_STR(r)->len == bt - bf + 3 * (hf + ht);
+  if (ok && hf) { ok = memcmp(d, "\xEF\xBF\xBD", 3) == 0; k = 3; }
+  ok = ok && memcmp(d + k, FIC_STR(s)->data + bf, (size_t)(bt - bf)) == 0;
+  if (ok && ht) ok = memcmp(d + k + (bt - bf), "\xEF\xBF\xBD", 3) == 0;
+  if (!ok || d[FIC_STR(r)->len] != 0) { bad++; printf("FAIL %s kind %d from %lld to %lld\n", what, kind, (long long)from, (long long)to); }
 }
 
 static void slice(int kind, fic_ref s, int64_t from, int64_t to) {
@@ -49,13 +57,14 @@ int main(void) {
   int kind, si;
   for (kind = 0; kind < 5; kind++) {
     for (si = 0; si < 6; si++) {
-      int64_t n = sizes[si], i, j, k = 0;
+      int64_t count = sizes[si], n, i, j, k = 0, at = 0;
       char buf[801];
       char *o = buf;
       fic_ref s, t;
-      for (i = 0; i < n; i++) o += fic_us_put(o, chars[kind][i % 4]);
+      for (i = 0; i < count; i++) o += fic_us_put(o, chars[kind][i % 4]);
       s = fic_str_new(buf, (int64_t)(o - buf));
-      if (n <= 17) { for (i = 0; i <= n; i++) for (j = i; j <= n; j++) slice(kind, s, i, j); }
+      n = FIC_STR(s)->units;
+      if (count <= 17) { for (i = 0; i <= n; i++) for (j = i; j <= n; j++) slice(kind, s, i, j); }
       else for (i = 0; i <= n; i++) { slice(kind, s, 0, i); slice(kind, s, i, n); }
       { fic_ref r = fic_us_slice(-1, n + 5, s); check("last", kind, r, s, n > 0 ? n - 1 : 0, n); fic_drop(r); }      /* String.right 1, clamped */
       { fic_ref r = fic_us_slice(0, -1, s); check("but last", kind, r, s, 0, n > 0 ? n - 1 : 0); fic_drop(r); }      /* String.dropRight 1 */
@@ -65,16 +74,17 @@ int main(void) {
         fic_ref rest = NULL;
         if (!fic_us_uncons(t, &c, &rest)) break;
         if (c != chars[kind][k % 4]) { bad++; printf("FAIL uncons character %lld kind %d\n", (long long)k, kind); }
-        k++;
-        check("uncons", kind, rest, s, k, n);
+        k++; at += c >= 0x10000u ? 2 : 1;
+        check("uncons", kind, rest, s, at, n);
+        { fic_ref back = fic_us_cons(c, rest); if (!fic_str_eq(back, t) || FIC_STR(back)->units != FIC_STR(t)->units) { bad++; printf("FAIL cons\n"); } fic_drop(back); }
         fic_drop(t);
         t = rest;
       }
-      if (k != n) { bad++; printf("FAIL uncons kind %d gives %lld of %lld\n", kind, (long long)k, (long long)n); }
+      if (k != count || at != n) { bad++; printf("FAIL uncons kind %d gives %lld of %lld\n", kind, (long long)k, (long long)count); }
       fic_drop(t); fic_drop(s);
     }
   }
   fic_us_release();
-  printf("%s\n", bad == 0 ? "ok   the cached count of slice and uncons" : "FAIL the cached count of slice and uncons");
+  printf("%s\n", bad == 0 ? "ok   the cached length of slice and uncons" : "FAIL the cached length of slice and uncons");
   return bad != 0 || fic_shutdown() != 0;
 }

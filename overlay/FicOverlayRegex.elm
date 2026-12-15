@@ -11,7 +11,8 @@ the same name here.
 
 The first section only gives the types: those are kernel functions (`author/project:FicOverlayRegex.<name>` in Ficus.Mono.Kernel),
 their bodies are never compiled to C. `Regex` is the compiled program, `Caps` the result of one search (see `exec`). Offsets of the
-kernel are byte offsets of the UTF-8 text; the `index` of a match is a code point index (L22).
+kernel are byte offsets of the UTF-8 text; the `index` of a match counts UTF-16 units, as in Elm
+(STR-2).
 
 Iteration is the one of JavaScript's `matchAll` (L24): the next search starts where the last match ended, and after an empty match one
 code point further. `split` follows `String.prototype.split` (an empty match at the start of a piece, or at the end of the text, is not
@@ -49,13 +50,13 @@ groups re =
     groups re
 
 
-{-| `exec re text from fromCp`: the leftmost match that starts at the byte offset `from` or later (`fromCp` is the code point index of
-`from`). The result holds, for a match: 0 start byte, 1 end byte, 2 start code point index, 3 end code point index, then for group
+{-| `exec re text from fromIndex`: the leftmost match that starts at the byte offset `from` or later (`fromIndex` is the index of `from`
+in UTF-16 units). The result holds, for a match: 0 start byte, 1 end byte, 2 start index, 3 end index, then for group
 1, 2, ... the start and end byte (-1 and -1: the group did not take part). `found` is False when there is no match.
 -}
 exec : Regex -> String -> Int -> Int -> Caps
-exec re s from fromCp =
-    exec re s from fromCp
+exec re s from fromIndex =
+    exec re s from fromIndex
 
 
 found : Caps -> Bool
@@ -163,12 +164,25 @@ toMatch re string number c =
     }
 
 
-{-| the position and code point index at which the search continues after a match (one code point further after an empty match)
+{-| the position and index at which the search continues after a match (one character further after an empty match: two units for
+a character of four bytes)
 -}
 next : String -> Caps -> ( Int, Int )
 next string c =
     if cap c 1 == cap c 0 then
-        ( advance string (cap c 1), cap c 3 + 1 )
+        let
+            at =
+                advance string (cap c 1)
+        in
+        ( at
+        , cap c 3
+            + (if at - cap c 1 == 4 then
+                2
+
+               else
+                1
+              )
+        )
 
     else
         ( cap c 1, cap c 3 )
@@ -190,21 +204,21 @@ findAtMost n re string =
 
 
 findLoop : Int -> Int -> Regex -> String -> Int -> Int -> List Match -> List Match
-findLoop limit number re string from fromCp acc =
+findLoop limit number re string from fromIndex acc =
     if number > limit then
         List.reverse acc
 
     else
         let
             c =
-                exec re string from fromCp
+                exec re string from fromIndex
         in
         if found c then
             let
-                ( from2, cp2 ) =
+                ( from2, index2 ) =
                     next string c
             in
-            findLoop limit (number + 1) re string from2 cp2 (toMatch re string number c :: acc)
+            findLoop limit (number + 1) re string from2 index2 (toMatch re string number c :: acc)
 
         else
             List.reverse acc
@@ -223,18 +237,18 @@ replaceAtMost n re f string =
 {-| `prev` is the end of the last match: the text from there to the next match is kept
 -}
 replaceLoop : Int -> Int -> Regex -> (Match -> String) -> String -> Int -> Int -> Int -> List String -> String
-replaceLoop limit number re f string from fromCp prev acc =
+replaceLoop limit number re f string from fromIndex prev acc =
     if number > limit then
         String.concat (List.reverse (slice string prev -1 :: acc))
 
     else
         let
             c =
-                exec re string from fromCp
+                exec re string from fromIndex
         in
         if found c then
             let
-                ( from2, cp2 ) =
+                ( from2, index2 ) =
                     next string c
             in
             replaceLoop limit
@@ -243,7 +257,7 @@ replaceLoop limit number re f string from fromCp prev acc =
                 f
                 string
                 from2
-                cp2
+                index2
                 (cap c 1)
                 (f (toMatch re string number c) :: slice string prev (cap c 0) :: acc)
 
@@ -278,10 +292,10 @@ splitAtMost n re string =
 separator, and neither is an empty match at the start of the piece (JavaScript's `split`).
 -}
 splitLoop : Int -> Int -> Regex -> String -> Int -> Int -> Int -> Int -> List String -> List String
-splitLoop limit count re string p from fromCp len acc =
+splitLoop limit count re string p from fromIndex len acc =
     let
         c =
-            exec re string from fromCp
+            exec re string from fromIndex
     in
     if not (found c) || cap c 0 >= len then
         List.reverse (slice string p -1 :: acc)
