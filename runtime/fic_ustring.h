@@ -98,8 +98,7 @@ static fic_ref fic_us_slice(int64_t from, int64_t to, fic_ref s) {
   if (from >= to) return fic_str_new("", 0);
   bf = fic_us_off(s, from);
   bt = fic_us_off(s, to);
-  if (n == FIC_STR(s)->len) return fic_str_new_cps(FIC_STR(s)->data + bf, bt - bf, bt - bf);     /* ASCII: the result is too */
-  return fic_str_new(FIC_STR(s)->data + bf, bt - bf);
+  return fic_str_new_cps(FIC_STR(s)->data + bf, bt - bf, to - from);     /* the count is known: not counted again (STR-1) */
 }
 
 static fic_ref fic_us_cons(uint32_t c, fic_ref s) {
@@ -443,7 +442,7 @@ static int fic_us_uncons(fic_ref s, uint32_t *c, fic_ref *rest) {
   const unsigned char *d = (const unsigned char *)FIC_STR(s)->data, *p = d;
   if (FIC_STR(s)->len == 0) return 0;
   *c = fic_us_get(&p);
-  *rest = fic_str_new((const char *)p, FIC_STR(s)->len - (int64_t)(p - d));
+  *rest = fic_str_new_cps((const char *)p, FIC_STR(s)->len - (int64_t)(p - d), FIC_STR(s)->cps - 1);     /* one code point less (STR-1) */
   return 1;
 }
 
