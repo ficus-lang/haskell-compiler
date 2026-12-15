@@ -18,6 +18,7 @@ module Ficus.Mono.CGen.Values
   , adaptPure
   , variable
   , allocObj
+  , allocObjCold
   , nullary
   , nullaryOwned
   , allocObjAt
@@ -291,11 +292,22 @@ allocObj' = allocObjAt Nothing
 
 -- an object built in the cell of a reuse token (a fresh one when the token is empty)
 allocObjAt :: Maybe String -> [Class] -> String -> [String] -> CG String
-allocObjAt token cs tag vals =
+allocObjAt = allocObjWith "fic_alloc"
+
+
+-- | R2c-small 6: the cell of a long list literal (see `genExpr`): the allocation is the call of a function that is not inlined
+-- (`fic_alloc_cold`, runtime/fic_base.h), so that 22,000 cells in one function do not each carry the inlined allocator (gcc took 57 s
+-- and made a 2.2 MB program of `CompilerIssue2281LongLineListTest`, 7 s and 0.5 MB with the call)
+allocObjCold :: [Class] -> Int -> [String] -> CG String
+allocObjCold cs tag = allocObjWith "fic_alloc_cold" Nothing cs (show tag ++ "u")
+
+
+allocObjWith :: String -> Maybe String -> [Class] -> String -> [String] -> CG String
+allocObjWith allocFn token cs tag vals =
   do  o <- fresh "o"
       vals' <- forM (zip cs vals) (\(c, v) -> case c of { CStruct _ -> variable c v; _ -> return v })
       let size = "sizeof(" ++ objType cs ++ ")"
-      let call = maybe ("fic_alloc(" ++ size ++ ", " ++ tag ++ ", " ++ show (nptrOf cs) ++ ")")
+      let call = maybe (allocFn ++ "(" ++ size ++ ", " ++ tag ++ ", " ++ show (nptrOf cs) ++ ")")
                        (\t -> "fic_reuse(" ++ t ++ ", " ++ size ++ ", " ++ tag ++ ", " ++ show (nptrOf cs) ++ ")") token
       what <- gets gWhat
       modify' (\g -> g { gWhat = "" })
