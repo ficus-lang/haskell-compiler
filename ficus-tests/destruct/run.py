@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""DESTRUCT-poly: destructuring lets whose names are polymorphic (Ficus.Mono.Spec.DestructPoly, docs/DESTRUCT-POLY-NOTE.md), against Elm 0.19.3.
+
+cases/R*.elm: the programs of ficus-planning/reviews/R2c-soundness.md for its findings 1 to 3 (and the neighbours that already worked):
+a name that a let pattern binds and that is used in a local function, on the right hand side of another destructuring let, or at two
+types with a local function on its right hand side. Before DESTRUCT-poly many gave wrong output, a segfault, C that gcc refuses or a
+rejection. cases/S*.elm, S*.fic: more shapes.
+
+Each case is one module with `main = .. text "done"` after Debug.log lines. expected/NAME.out (--golden): Elm 0.19.3's JavaScript under
+node, then the line `done` of Ficus's static view; for a .fic file the JavaScript that this compiler makes. A case with the line
+`-- PER-TYPE label`: the right hand side of a let is evaluated once per type that its names are used at (decision rev 779, Elm: once), so
+repeated lines `label: ..` count once.
+
+Legs, each with Elm's output: --rc gcc -O2 (no warning of -Wall -Wextra -pedantic), --rc gcc ASan + UBSan with 0 live objects at the end,
+--no-rc gcc -O2, --no-rc clang ASan + UBSan (its memory is never freed: no leak check).
+
+usage: run.py --elm BIN --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
+"""
+import argparse, json, os, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "iter"))
+from run import RT, WARN, WS, Run      # noqa: E402
+
+CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5", "120"]
+NOISE = ("FIC_STATS", "FIC_DROP_ALL", "Compiled in DEV mode")
+ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
+            "dependencies": {"direct": {"elm/core": "1.0.5", "elm/html": "1.0.1", "elm/json": "1.1.4"}, "indirect": {"elm/virtual-dom": "1.0.5"}},
+            "test-dependencies": {"direct": {}, "indirect": {}}}
+CASES = sorted(os.listdir(os.path.join(HERE, "cases")))
+SANITIZE = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]
+LEGS = [("rc", "gcc", WARN + ["-Wno-stringop-overread", "-Wno-unused-parameter"], {}),      # (the PAP branch of fic_ap1_own, as in compatfix1; a `()` parameter)
+        ("rc", "gcc", SANITIZE + ["-DFIC_NO_POOL", "-DFIC_CHECK", "-DFIC_STATS", "-w"], {}),
+        ("no-rc", "gcc", ["-O2", "-w"], {}),
+        ("no-rc", "clang", SANITIZE + ["-w"], {"ASAN_OPTIONS": "detect_leaks=0"})]
+
+
+def project(d, case):
+    os.makedirs(os.path.join(d, "src"), exist_ok=True)
+    with open(os.path.join(d, "elm.json"), "w") as f: json.dump(ELM_JSON, f)
+    main = "src/Main" + os.path.splitext(case)[1]
+    shutil.copy(os.path.join(HERE, "cases", case), os.path.join(d, main))
+    return main
+
+
+def per_type(case):
+    with open(os.path.join(HERE, "cases", case)) as f: return [l.split()[2].rstrip(":") for l in f if l.startswith("-- PER-TYPE ")]
+
+
+def clean(text, once=()):
+    out, seen = [], set()
+    for l in text.splitlines(True):
+        if l.startswith(NOISE): continue
+        if any(l.startswith(label + ": ") for label in once):
+            if l in seen: continue
+            seen.add(l)
+        out.append(l)
+    return "".join(out)
+
+
+def golden(a, t, env, tmp, case):
+    d = os.path.join(tmp, "golden-" + case)
+    main = project(d, case)
+    ref = a.elm if case.endswith(".fic") else a.ref
+    p = subprocess.run(CAP + [ref, "make", main, "--output=x.js"], cwd=d, env=env, capture_output=True, text=True)
+    if p.returncode: t.fail("golden %s: %s" % (case, (p.stdout + p.stderr)[-1500:])); return
+    r = subprocess.run(CAP + ["node", "-e", "require('./x.js')"], cwd=d, env=env, capture_output=True, text=True)
+    if r.returncode: t.fail("golden %s: node: %s" % (case, r.stderr[-600:])); return
+    with open(os.path.join(HERE, "expected", os.path.splitext(case)[0] + ".out"), "w") as f: f.write(clean(r.stdout) + "done\n")
+    t.good("golden %s written" % case)
+
+
+def program(a, t, env, tmp, case):
+    name = os.path.splitext(case)[0]
+    with open(os.path.join(HERE, "expected", name + ".out")) as f: want = f.read()
+    d = os.path.join(tmp, name); main = project(d, case); once = per_type(case)
+    made = {}
+    for i, (mode, cc, flags, extra) in enumerate(LEGS):
+        tag = "%s --%s %s%s" % (name, mode, cc, " san" if "-g" in flags else "")
+        if mode not in made:
+            p = subprocess.run(CAP + [a.elm, "make", main, "--output=%s.c" % mode, "--" + mode], cwd=d, env=env, capture_output=True, text=True)
+            made[mode] = p.returncode == 0
+            if p.returncode: t.fail("%s --%s: compiler: %s" % (name, mode, (p.stdout + p.stderr)[-900:]))
+        if not made[mode]: continue
+        exe = os.path.join(d, "x%d" % i)
+        b = subprocess.run(CAP + [cc, "-std=gnu99", "-ffp-contract=off", *flags, "-I", RT, mode + ".c", "-o", exe, "-lm", "-lpthread"], cwd=d, capture_output=True, text=True)
+        if b.returncode or ("-Wall" in flags and b.stderr): t.fail("%s: C compiler: %s" % (tag, b.stderr[-600:])); continue
+        r = subprocess.run(CAP + [exe], cwd=d, env=dict(env, **extra), capture_output=True, text=True)
+        got = clean(r.stdout, once)
+        if r.returncode: t.fail("%s: exit %d: %s" % (tag, r.returncode, r.stderr[:600]))
+        elif got != want: t.fail("%s: output differs:\n--- got\n%s--- want\n%s" % (tag, got, want))
+        elif "-DFIC_STATS" in flags and not any(l.startswith("FIC_STATS:") and " live 0 " in l for l in r.stderr.splitlines()):
+            t.fail("%s: not 0 live objects at the end: %s" % (tag, r.stderr[-300:]))
+        else: t.good(tag)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
+    ap.add_argument("--ref", default=os.path.join(WS, "bin", "elm0193"))
+    ap.add_argument("--golden", action="store_true"); ap.add_argument("--only")
+    a = ap.parse_args()
+    a.elm, a.ref = os.path.abspath(a.elm), os.path.abspath(a.ref)
+    env = dict(os.environ, ELM_HOME=os.path.abspath(a.elm_home)); env.pop("FICUS_HOME", None)
+    cases = [c for c in CASES if not a.only or os.path.splitext(c)[0] in a.only.split(",")]
+    t = Run()
+    with tempfile.TemporaryDirectory(prefix="destruct-", dir=os.environ.get("TMPDIR")) as tmp:
+        for case in cases: (golden if a.golden else program)(a, t, env, tmp, case)
+    print("destruct: %d cases, %d ok, %d failures" % (len(cases), t.ok, t.bad))
+    return 1 if t.bad or not cases else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
