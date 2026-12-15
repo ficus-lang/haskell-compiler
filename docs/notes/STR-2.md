@@ -1,0 +1,34 @@
+# STR-2: String positions in UTF-16 units on C and WASM
+
+15 December 2026, branch feat/str2 from integ/dec15 a34179c3. Built as section 3 of `STR-1.md` describes, for `.elm` and `.fic` alike. It
+reverses L11 and L22; the order of strings (L12) stays. Views (STR-3) are not part of it.
+
+## Release note
+
+> **String positions now count as in Elm.** On C and WASM `String.length`, `slice`, `indexes`, `Parser` offsets and `Regex` indexes
+> count UTF-16 units: an emoji is 2, not 1. A program that added 1 for such a character must add 2, or better
+> `String.length (String.fromChar c)`. One difference from Elm remains: cutting an emoji in half gives U+FFFD, so joining the two
+> halves does not give it back.
+
+## What changed
+
+- **Header.** `fic_string.units` replaces `cps`. `units == len` still says ASCII. `FIC_DROP_ALL` checks it, `CGen.CText` writes it for
+  literals.
+- **`fic_us_at`** replaces `fic_us_off`: the byte offset of an index, and whether the index is inside a character. The cache keeps only
+  character boundaries (said in the code).
+- **`fic_us_slice`** gives U+FFFD for a half at either end; the length stays `to - from`.
+- **`fic_str_units_of`** counts eight bytes at a time.
+- **Parser:** offsets go on by the units of the character, columns by one. **Regex:** the index after an empty match goes on by the units
+  of the character it passes.
+- **t5:** the kernels already had a code point count of their own (`T5.String.length`, `take`, `drop`; `t5_text.c`). One use was left:
+  `Utf8.startsWithChar` looked at `String.left 1`; it now takes the first character. The other uses cut at ASCII characters or at the
+  length of a text they just cut off.
+- **Overlays and core packages:** only the Regex overlay counted characters. `Cli`, `FileSystem` and `BigInt` cut at ASCII characters.
+
+## Differences from Elm that remain
+
+Only for characters above U+FFFF, each checked by `ficus-tests/strunits.py`: joining the two halves does not give the character back; the
+halves are equal; `uncons` of a half gives U+FFFD; `split ""` gives whole characters; a half is not found in the whole character. Also
+Regex `.` (L24) and the order (L12).
+
+The fifth was not in the list of `STR-1.md`. It follows from the first two.

@@ -14,7 +14,7 @@ compiler embedded. Without the line nothing changes: cut() returns its argument.
   python3 runtime_cut.py report FILE...     the hash lines for the C files given (one `who` per file name)
 
 What the cut hides: the choice of runtime pieces a program embeds (which headers), as well as their text. The program text, every
-function and object, is compared in full."""
+function and object, is compared in full, but for the name that STR-2 gave the second member of a string literal's struct."""
 import hashlib, os, re, sys, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +52,7 @@ def cut(text, who="?", path=None):
     for l in rt.splitlines(True):
         if l.startswith("#define "): keep.append(l)
         else: break
+    prog = prog.replace("int64_t len; int64_t cps; char data[", "int64_t len; int64_t units; char data[")     # STR-2: the member's name in the literals
     with _lock: _seen.setdefault(who, set()).add(hashlib.sha256(rt.encode("utf-8", "replace")).hexdigest()[:12])
     return "".join(keep) + PLACEHOLDER + prog
 

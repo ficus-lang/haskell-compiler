@@ -1,8 +1,8 @@
 module Str2 exposing (main)
 
 -- The String functions of the second batch: uncons, lines, trim*, contains, startsWith, endsWith, indexes, split, filter,
--- any, all, reverse, repeat, replace, toInt, toFloat, append, Char.fromCode, toLocaleUpper. BMP characters only (Elm counts
--- UTF-16 units, Ficus code points: decision L11). The output must equal Elm's (expected/str2.out, Elm 0.19.3, node).
+-- any, all, reverse, repeat, replace, toInt, toFloat, append, Char.fromCode, toLocaleUpper. BMP characters only (the others:
+-- ficus-tests/stringdiff.py). The output must equal Elm's (expected/str2.out, Elm 0.19.3, node).
 
 
 showL : List String -> String

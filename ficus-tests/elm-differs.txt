@@ -1,8 +1,5 @@
 # ficus-tests/goldens.py: the decided differences of expected outputs from Elm 0.19.3, tab separated:
 # case<TAB>line of the expected file<TAB>Elm's line<TAB>the expected line<TAB>decision<TAB>Elm's inferred type ("number default" claims), else -
-examples/lit	1	10FFFF: "2 1114111 [1114111] T"	10FFFF: "1 1114111 [1114111] T"	L11: String indexes and lengths count code points	-
-examples/lit	2	1F623: "2 128547 [128547] T"	1F623: "1 128547 [128547] T"	L11: String indexes and lengths count code points	-
-examples/lit	3	10000: "2 65536 [65536] T"	10000: "1 65536 [65536] T"	L11: String indexes and lengths count code points	-
 examples/lit	4	FFFF: "2 65535 [55295] F"	FFFF: "1 65535 [65535] T"	String and Char semantics (5 Nov); Elm 0.19.3 splits the literal U+FFFF into two units	-
 examples/rand	5	swapped-equals-ordered: False	swapped-equals-ordered: True	L32: Random.float sorts its bounds	-
 examples/rand	6	swapped-in-range: False	swapped-in-range: True	L32: Random.float sorts its bounds	-

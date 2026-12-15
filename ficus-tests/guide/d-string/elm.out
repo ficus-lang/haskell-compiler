@@ -1,6 +1,7 @@
 length "a😀b": 4
 slice 1 2: "�"
 left 2: "a�"
+left 2 ++ dropLeft 2: "a😀b"
 indexes "b": [3]
 toList: ['a','😀','b']
 reverse: "b😀a"

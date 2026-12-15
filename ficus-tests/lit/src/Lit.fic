@@ -1,7 +1,7 @@
 module Lit exposing (main)
 
 -- String literals of every UTF-8 length boundary: U+007F, 0080, 07FF, 0800, D7FF, E000, FFFD, FFFF, 10000, 1F623, 10FFFF.
--- Each literal has String.length 1, String.toList of one code point, and equals String.fromChar (Char.fromCode n).
+-- Each literal has String.length 1 (2 above U+FFFF, as in Elm), String.toList of one code point, and equals String.fromChar (Char.fromCode n).
 -- (Elm 0.19.3 gets U+FFFF wrong, two UTF-16 units: the expected output is written from the code points, not from Elm;
 -- examples.py checks the UTF-8 bytes in the generated C as well: expected/lit.bytes.)
 

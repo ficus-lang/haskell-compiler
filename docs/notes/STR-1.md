@@ -5,7 +5,7 @@ Base: ficus `cdb280d6`, branch `perf/str1`. Part 1 is implemented; sections 2 an
 ## 1. Done: the known count is not counted again
 
 `fic_us_slice` and `fic_us_uncons` pass on the code point count they know (`to - from`, `n - 1`). Test:
-`runtime/test_ustring_cps.c`. Benchmark: `ficus-tests/strloop/run.py`. 200,000 characters, ms, start-up subtracted:
+`runtime/test_ustring_cps.c` (since STR-2 `test_ustring_units.c`). Benchmark: `ficus-tests/strloop/run.py`. 200,000 characters, ms, start-up subtracted:
 
 | loop, text | Elm (node) | C before | C now | WASM before | WASM now |
 |---|---|---|---|---|---|
@@ -131,4 +131,4 @@ for an emoji breaks without a message, and the same source gives different posit
 adds 1 would break instead; `String.length (String.fromChar c)` is right under both rules.
 
 **Recommendation.** Change to UTF-16 units, with U+FFFD for halves and the order unchanged. Do it before views, because both rewrite
-`fic_us_off` and the cache. It reverses L11 and L22, so it is your decision.
+`fic_us_off` and the cache. It reverses L11 and L22, so it is your decision. (Decided and built: `STR-2.md`.)
