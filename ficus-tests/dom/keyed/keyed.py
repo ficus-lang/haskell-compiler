@@ -8,8 +8,9 @@ have the same nodes and their handlers send the same messages. Elm 0.19.3 itself
      lost, as a thunk's patch has no DOM node.
 So for every seed and update:
   - Ficus's page (WASM) is whole;
-  - it equals Elm's, the kept and moved nodes too (stamps), until the first update after which Elm's is not whole;
-  - it equals the page of Elm with those two places repaired (repair below), always: nothing else differs;
+  - it equals Elm's until the first update after which Elm's is not whole;
+  - it equals the page of Elm with those two places repaired (repair below), always, the kept and moved nodes too (stamps): nothing
+    else differs. (From Elm itself the nodes differ where B's old node looks the same as the lost one: counted as `same looks`.)
   - natively (--rc, ASan+UBSan, FIC_NO_POOL) the replay of the WASM run ends with 0 live objects and no report.
 BROKEN: programs that show A or B, where Elm's page must be broken (else this file's claim is out of date)."""
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
@@ -70,7 +71,7 @@ def run_case(name, elm, home, work, wasm, first=None, count=None, native=None, s
         lines = [json.loads(l) for l in out.splitlines()]
         if rc != 0 or len(lines) != count: return False, "FAIL %s: %s run: exit %d, %d of %d seeds\n%s" % (name, cmd[0], rc, len(lines), count, err[-600:])
         runs.append(lines)
-    bad, updates, compared, broken, throws = [], 0, 0, 0, 0
+    bad, updates, compared, broken, throws, looks = [], 0, 0, 0, 0, 0
     for e, r, f in zip(*runs):
         tag = "seed %d" % f["seed"]
         if f.get("error") or f.get("stopCode") or f.get("stopError") or len(f["steps"]) != steps + 1:
@@ -82,7 +83,8 @@ def run_case(name, elm, home, work, wasm, first=None, count=None, native=None, s
         for i, s in enumerate(e["steps"]):
             if not whole(i, s): broken += 1; break
             compared += 1
-            if s != f["steps"][i]: bad.append("%s update %d: not as Elm\n  ficus %s\n  elm   %s" % (tag, i, f["steps"][i]["live"], s["live"])); break
+            if s["ids"] != f["steps"][i]["ids"]: looks += 1
+            if dict(s, ids=0) != dict(f["steps"][i], ids=0): bad.append("%s update %d: not as Elm\n  ficus %s\n  elm   %s" % (tag, i, f["steps"][i]["live"], s["live"])); break
         else:
             if len(e["steps"]) != steps + 1: broken += 1
         throws += 1 if e.get("error") else 0
@@ -102,8 +104,8 @@ def run_case(name, elm, home, work, wasm, first=None, count=None, native=None, s
                 bad.append("native seed %d: exit %d, %s\n%s" % (f["seed"], rc1, m.group(0) if m else "no replay", err[-400:]))
             else: live0 += 1
     if bad: return False, "FAIL %s: %d problems\n  %s" % (name, len(bad), "\n  ".join(bad[:5]))
-    return True, "ok   %s (%d sequences, %d pages whole, %d compared with Elm; Elm broken in %d sequences, %d with an exception; native replay %d)" % (
-        name, count, updates, compared, broken, throws, live0)
+    return True, "ok   %s (%d sequences, %d pages whole, %d compared with Elm; Elm broken in %d sequences, %d with an exception; same looks %d; native replay %d)" % (
+        name, count, updates, compared, broken, throws, looks, live0)
 
 
 def main():
