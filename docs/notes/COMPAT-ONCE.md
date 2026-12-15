@@ -116,9 +116,9 @@ become `hush 1; let _hushN = .. in (hush -1; _hushN)`; `hush` adds to `fic_hushe
 returns while it is above 0. A function in the value runs later and prints. The same for top level values. Only a value that can reach a `Debug.log` is
 changed, or one that captures a reference (it may hold a function that logs) in a program that has a `Debug.log`.
 
-**Start order** (`Ficus.Mono.Spec.ElmOrder`, 80 lines). Elm's generator walks from `main` depth first and puts a definition after all it
+**Start order** (`Ficus.Mono.Spec.ElmOrder`, 70 lines). Elm's generator walks from `main` depth first and puts a definition after all it
 refers to, also inside its functions; the references are visited by name, then module, then package, shorter names first, then by
-bytes. The walk here does that when at least two top level values can print at the start, else the order (and the C) stays.
+bytes. The walk here does that when at least two top level values can print at the start (the instances of one value start together), else the order (and the C) stays.
 
 **Found with it** (`Ficus.Mono.WrapperMain`): `let _ = Debug.log ..` or a constructor pattern around a worker in `main` was refused, and a `let`
 that nothing uses lost its line. Both now equal Elm.

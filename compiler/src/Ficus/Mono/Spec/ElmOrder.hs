@@ -44,7 +44,7 @@ elmRefs logs done root
       | inside c = direct c
       | otherwise =
           let (outer, parts) = reach Set.empty ([], []) (direct c)
-          in map snd (List.sort [ (position r, r) | r <- outer ]) ++ List.sort (filter isLet parts) ++ direct c
+          in concatMap (together . snd) (List.sort [ (position r, r) | r <- outer ]) ++ List.sort (filter isLet parts) ++ direct c
     reach _ acc [] = acc
     reach seen acc@(outer, parts) (r : rs)
       | Set.member r seen = reach seen acc rs
@@ -55,11 +55,10 @@ elmRefs logs done root
     key d = let Key parts = mdKey d in parts
     -- `main$x`, not `Type$$member`
     single name = case break (== '$') name of { (_, '$' : x : _) -> x /= '$'; _ -> False }
-    -- of the instances of one definition the one at Float is first (Ficus.Mono.Once: it prints)
-    position c =
-      case Map.lookup c done of
-        Nothing -> (global "", 0)
-        Just d -> (global (mdName d), negate (floats (key d)))
+    position c = global (maybe "" mdName (Map.lookup c done))
+    -- the instances of one definition start together, the one at Float first (Ficus.Mono.Once: the first one prints)
+    together c = maybe [c] (\d -> map snd (List.sort (Map.findWithDefault [(0, c)] (mdName d) instances))) (Map.lookup c done)
+    instances = Map.fromListWith (++) [ (mdName d, [(negate (floats (key d)), mdClone d)]) | d <- printing, mdLifted d == Nothing, key d /= [] ]
     global name =
       let (package, rest) = break (== ':') name
           (end, start) = break (== '.') (reverse (drop 1 rest))
