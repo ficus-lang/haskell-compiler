@@ -135,7 +135,7 @@ class G:
     def lit(self, t, env, d, ind):
         k = t[0]; e = lambda x: self.expr(x, env, d - 1, ind)
         if t == INT: return str(self.r.randint(0, 99)) if self.r.random() < .7 else "(-%d)" % self.r.randint(1, 9)
-        if t == FLOAT: return self.ch("0.5", "1.25", "3", "3.0", "100.75", "(-2.5)")      # (`3` in a let pattern: cases/C17LetNumber.elm, DESTRUCT-poly)
+        if t == FLOAT: return self.ch("0.5", "1.25", "3", "3.0", "100.75", "(-2.5)")      # (`3` in a let pattern: cases/C15LetNumber.elm, DESTRUCT-poly)
         if t == STR: return self.ch('""', '"a"', '"xy z"', '"q\\"t"', '"é"')
         if t == CHAR: return self.ch("'a'", "'Z'", "'é'")
         if t == BOOL: return self.ch("True", "False")

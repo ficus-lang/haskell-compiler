@@ -404,7 +404,7 @@ specPat se pat0 =
         Can.PTriple a b c -> (\x y z -> MPat cls (PTuple [x, y, z])) <$> specPat se a <*> specPat se b <*> specPat se c
         Can.PAlias q n -> (\x -> MPat cls (PAlias x (N.toChars n))) <$> specPat se q
         Can.PRecord names ->
-          do  let t = Map.lookup (Recorder.patKey region p) (_nodes (_typed (seCtx se)))
+          do  let t = nodeType se (Recorder.patKey region p)      -- a dead row is empty, as in `patClass`: no record reaches this (DESTRUCT-poly)
               -- E2: through aliases (`onEffects router subs {processes}` on `State msg`, elm/time's manager)
               enums <- gets sEnums
               case fmap strip t of

@@ -6,8 +6,8 @@ module Ficus.Mono.ReprCheck
   where
 
 
--- Ficus.Mono (DESTRUCT-poly): an independent check of the specializer's output, and of the program that the optimizing passes give
--- the Rc pass: a local variable is used at the representation class it is bound at.
+-- Ficus.Mono (DESTRUCT-poly): an independent check of the specializer's output, before the optimizing passes and the Rc pass:
+-- a local variable is used at the representation class it is bound at.
 --
 -- Every `MLocal` carries the class of the use, every binder (parameter, let, pattern variable) the class of the binding; the
 -- two come from different types (the node of the use, the node of the pattern or definition) and the C generator trusts them.
