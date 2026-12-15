@@ -1350,3 +1350,19 @@ Branch perf/t5a from a7bba32b, fast-forwarded to feat/t5-e1 cdb280d6 (with T5-FP
    node passed costs a dup and a drop. A borrowing `get` would be a change of the compiler's ownership inference and of the C
    of every program.
 3. `CGen.Program.generateFor` 17% (with `Borrow` 10%).
+
+
+## INTEG-14 (15 December 2026)
+
+Branch `integ/dec15`: T5a, GATES-R4b, DESTRUCT-poly, R2c-small and WIN-B merged on ficus cdb280d6. The translation leaves out what cdb280d6
+leaves out (182 UNMAPPED, 75 declarations left out, in both). Five places needed another form in the Haskell source, no translator rule:
+
+- `DestructPoly.withParts`: an update of a record with several constructors; `PCtor` is rebuilt by position.
+- `Spec.Expr` (instances of a let pattern's names): `takeWhileAntitone` and `dropWhileAntitone` on `sClones`. `splitLookup` copies the whole map
+  in `T5.Map`, so `Spec.Keys.requestClone` now notes the keys in `sHeldKeys`, and they are looked up.
+- `GuiApp`: `BS.all` (now `BS.span`).
+- `Win64`: `readCreateProcessWithExitCode` with a working directory. The manifest's text is now inside the `.rc`, the object is the same.
+
+C step (stage 1): over 10 GB after the merge, from `LiftBytes.heldSize` (R2c-small), which unfolded the functions in the body of a value that
+is read, recursive ones too, 50 deep. Only builders are unfolded now: 6.7 GB, 100 s CPU, 69.1 MB of C (cdb280d6: 6.4 GB, 109 s, 67.9 MB).
+Case `liftconst/L14ValueRead`. Stages 2 and 3 were not run here: gate step `fixedpoint`.

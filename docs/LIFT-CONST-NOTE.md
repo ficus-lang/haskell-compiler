@@ -61,3 +61,7 @@ the R2c review through a `let`, and the cases of `K-decoder-equality-constants`)
 arguments differ by identity and `view` runs again. With LIFT-const the list is one lifted value, so the cached node is used and `view`
 does not run. The output is the same; only a `Debug.log` (or another effect) inside `view` shows it. An accepted difference, as the
 other optimisations that save work (Known, Inline).
+
+INTEG-14: the size estimate (Ficus.Mono.LiftBytes) unfolds builders only, also in the body of a value that is read; what any other function
+returns counts as 1 KB. Before, such a body was unfolded 50 calls deep, recursive functions too: exponential time and memory in the compiler
+(case L14ValueRead).
