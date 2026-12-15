@@ -9,3 +9,5 @@
 # literals), fic_jd_const with a fourth argument and fic_jd_eqfn (fic_json.h), the -Wstringop-overread pragma (fic_closure.h). The C is compared
 # with the runtime text cut out; what is left is listed below (or is a failure).
 * * RUNTIME R2c-small: fic_alloc_cold, fic_jd_const eq argument, -Wstringop-overread pragma
+jsondeep * R2c-small 2: Json.Decode.succeed has the fourth argument of fic_jd_const (NULL here: the constant is an enum, no == helper); the only program text that differs
+jsondeep1m * R2c-small 2: as jsondeep (the same program at depth 1,000,000)
