@@ -9,6 +9,7 @@ extra-source-files:
     overlay/*.elm
     overlay/*.fic
     overlay/Ficus/*.fic
+    overlay/Ficus/Host/*.fic
     overlay/test/*.elm
     overlay/test/*.fic
     overlay/test/LICENSE
@@ -281,6 +282,8 @@ executable ficus
         Ficus.Mono.VDom
         Ficus.Mono.WasmHost
         Ficus.Mono.HostApi
+        Ficus.Mono.HostServices
+        Ficus.Mono.GuiAllow
         Ficus.Mono.CliProgram
         Ficus.Mono.BrowserProgram
         Ficus.Mono.StaticPage

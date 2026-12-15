@@ -12,6 +12,7 @@ import qualified Data.Set as Set
 
 import qualified AST.Prim.Module as Module
 import qualified Elm.Package as Pkg
+import Ficus.Mono.HostServices (wrapperModuleNames, wrapperNeedsJson)
 import qualified Reporting.Doc as D
 import qualified Reporting.Render.Code as Code
 import qualified Reporting.Report as Report
@@ -69,6 +70,10 @@ toReport source (Error region name unimportedModules problem) =
                       "`" ++ Module.toChars name ++ "` is a Ficus module for builds to C (`elm make Main.elm --output=main.c`).\
                       \ The JavaScript output does not support the 64 bit integers `Int64` and `Word64` (yet), so this program\
                       \ cannot be compiled to JavaScript."
+
+                  -- Ficus GUI-R3b: Ficus.Host.Dialog and Ficus.Host.File need elm/json
+                  Nothing | Module.toChars name `elem` wrapperModuleNames ->
+                    D.toSimpleHint (wrapperNeedsJson (Module.toChars name))
 
                   Nothing ->
                     D.toSimpleHint $
