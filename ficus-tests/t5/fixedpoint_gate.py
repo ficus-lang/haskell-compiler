@@ -27,12 +27,14 @@ def judge(rc, text, report=""):
     hashes = dict((int(n), h) for n, h in re.findall(r"^stage (\d): ([0-9a-f]{64})\s*$", text, re.M))
     for m in re.finditer(r"^FAIL stage (\d) C differs from stage (\d) C, first at line (\d+)", text, re.M):
         why.append("stage %s C differs from stage %s C (first at line %s)" % m.groups())
-    stopped = re.findall(r"^(?:(\w+)\s+exit (\d+)\s+CPU|(\w+): exit (\d+)$)", text, re.M)
-    for a, b, c, d in stopped:
-        if int(b or d):
-            why.append("the run stopped in step %s (exit %s)" % (a or c, b or d))
-            left = [l.strip() for l in report.split("\n") if re.search(r"UNMAPPED|PENDING", l)][:5]
-            if left: why.append("not translated, from t5-report.txt: " + " | ".join(x[:120] for x in left))
+    # the exit codes of the steps count only when fixedpoint.py itself failed: t5 translate always exits 2 (what it leaves out on
+    # purpose: repl, reactor ..., ficus-tests/t5/e1build.py), and a passing run prints that line too
+    if rc:
+        stopped = [(a or c, b or d) for a, b, c, d in re.findall(r"^(?:(\w+)\s+exit (\d+)\s+CPU|(\w+): exit (\d+)$)", text, re.M)]
+        bad = [(s, e) for s, e in stopped if int(e) and not (s == "translate" and e == "2")]
+        left = [l.strip() for l in report.split("\n") if re.search(r"UNMAPPED|PENDING", l)][:5]
+        for s, e in bad: why.append("the run stopped in step %s (exit %s)" % (s, e))
+        if bad and left: why.append("a possible cause, from t5-report.txt (t5 left out): " + " | ".join(x[:120] for x in left))
     if sorted(hashes) != [1, 2, 3]: why.append("%d of 3 stage hashes printed" % len(hashes))
     elif len(set(hashes.values())) != 1 and not any("differs" in w for w in why): why.append("the stage hashes are not all equal")
     if re.search(r"^FAIL .*smoke|smoke.*\bFAIL\b", text, re.M | re.I): why.append("the smoke test failed")
