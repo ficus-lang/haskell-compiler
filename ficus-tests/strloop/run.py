@@ -5,6 +5,9 @@
   uncons   case String.uncons s of Just ( c, rest ) -> loop rest
   peek     case String.uncons s of Just ( c, _ ) -> loop (String.dropLeft 1 s)
   left     String.left 1 s, then loop (String.dropLeft 1 s)
+  trim     peek, with String.trim (String.dropLeft 1 s): nothing is cut at the right, so the rest is a view (INTEG-15, STR-3 review 1)
+  trimright  the same with String.trimRight. Elm's trimRight is quadratic (20 s for 200,000 characters), so with --gate Elm runs peek on the
+           same text: it has no white space at its end, so trimRight changes nothing
 
 Texts: ascii "abcdefghij", bmp "aéb中cñd国e€" (one, two and three byte characters), repeated up to N characters. No character above
 U+FFFF, so that Elm's positions are Ficus's. Every program prints a sum over the characters, and the output must equal that of Elm
@@ -14,7 +17,8 @@ process, the least of --runs, less that of the same program with N = 0 (start-up
 --gate: 100,000 and 200,000 characters on C and WASM (with WASI_SDK_PATH and wasmtime). With suffix views every loop is linear; a loop that
 copies the rest at each step needs 400 ms more for the longer text, a linear one less than 10. The step fails when the longer text needs
 more than GROWTH ms more (least of --runs; measured once more before it fails). Then the memory cases: a program that keeps 200 short rests of texts
-of 1 MB each, which `uncons` must not keep alive (the copy rule of runtime/fic_strview.h), and one that walks a text of 40 MB; the limit
+of 1 MB each, which `uncons` must not keep alive (the copy rule of runtime/fic_strview.h), one that keeps 200 results of `String.right 300 text ++ ""` (the
+empty append is a copy of its own, STR-3.md limit 3; without it the peak is 200 MB), and one that walks a text of 40 MB; the limit
 is the peak resident memory, C only.
 
 usage: run.py [--gate] --elm-ref ELM0193 --bin NAME=FICUS [--bin NAME=FICUS ...] --elm-home DIR [--sizes 50000,100000,200000] [--runs 3] [--net]
@@ -84,6 +88,9 @@ walk s acc =
         one ->
             walk (String.dropLeft 1 s) (String.foldl add acc one)
 """}
+for trim in ("trim", "trimRight"): LOOP[trim.lower()] = LOOP["peek"].replace("walk (String.dropLeft 1 s)", "walk (String.%s (String.dropLeft 1 s))" % trim)
+SPACED = {"ascii": "ab cd\\tefgh", "bmp": "aé 中c ñ国 €"}       # the texts of the trim loops: ten characters, white space inside
+def texts(loop): return SPACED if loop.startswith("trim") else TEXT
 GROWTH = 100            # ms
 # name: (the sum over the program's text, expected output, peak MB)
 MEMORY = {
@@ -102,6 +109,16 @@ short k =
         Nothing ->
             ""
 """, "199800", 40),
+    "keepcopy": ("""
+total : String -> Int
+total _ =
+    List.range 1 200 |> List.map short |> List.map String.length |> List.sum
+
+
+short : Int -> String
+short k =
+    String.right 300 (String.repeat 100000 (String.fromInt (modBy 10 k) ++ "bcdefghij")) ++ ""
+""", "60000", 40),
     "walk40mb": ("""
 total : String -> Int
 total _ =
@@ -178,12 +195,13 @@ def gate(a, ficus, env, tmp):
     wasm = bool(os.environ.get("WASI_SDK_PATH")) and shutil.which("wasmtime", path=env["PATH"]) is not None
     checks = bad = 0
     for loop in LOOP:
-        for kind in TEXT:
+        for kind in texts(loop):
             t = {}
             for n in (100000, 200000):
-                d = os.path.join(tmp, "%s-%s-%d" % (loop, kind, n)); project(d, n, TEXT[kind], LOOP[loop])
-                run([os.path.abspath(a.elm_ref), "make", "src/Main.elm", "--optimize", "--output=elm.js"], d, env)
-                want = run(["node", "-e", NODE], d, env).strip()
+                e = os.path.join(tmp, "%s-%s-%d-elm" % (loop, kind, n)); project(e, n, texts(loop)[kind], LOOP["peek" if loop == "trimright" else loop])
+                run([os.path.abspath(a.elm_ref), "make", "src/Main.elm", "--optimize", "--output=elm.js"], e, env)
+                want = run(["node", "-e", NODE], e, env).strip()
+                d = os.path.join(tmp, "%s-%s-%d" % (loop, kind, n)); project(d, n, texts(loop)[kind], LOOP[loop])
                 for leg, out, cmd in [("C", "prog", ["./prog"])] + ([("WASM", "prog.wasm", ["wasmtime", "run", "prog.wasm"])] if wasm else []):
                     run([os.path.abspath(ficus), "make", "src/Main.elm", "--output=" + out], d, env)
                     ms, o = timed(cmd, d, env, a.runs)
@@ -223,10 +241,10 @@ def main():
     print("ms".ljust(22) + "".join(l.rjust(14) for l in legs))
     bad = 0
     for loop in LOOP:
-        for kind in TEXT:
+        for kind in texts(loop):
             base = {}
             for n in ([0] if a.net else []) + sizes:
-                d = os.path.join(tmp, "%s-%s-%d" % (loop, kind, n)); project(d, n, TEXT[kind], LOOP[loop])
+                d = os.path.join(tmp, "%s-%s-%d" % (loop, kind, n)); project(d, n, texts(loop)[kind], LOOP[loop])
                 run([os.path.abspath(a.elm_ref), "make", "src/Main.elm", "--optimize", "--output=elm.js"], d, env)
                 cmds = [["node", "-e", NODE]]
                 for name, b in bins:

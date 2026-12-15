@@ -165,6 +165,10 @@ emoji, is two. `String.length` and indexing are O(1) for ASCII text and fast for
 does in Elm.** A half still counts 1, and prints as Elm's half prints. Cut at the positions that `indexes`, `Parser` or
 `String.length (String.fromChar c)` give, and it does not happen.
 
+`dropLeft`, `right`, `trim` and the rest that `uncons` gives do not copy a long text: the result points into the text it was cut from, so a
+loop that takes a text apart is fast. **A short rest therefore keeps its whole long text in memory**, as in JavaScript engines. To keep
+only a small part of a large text for a long time, store `s ++ ""`: this makes a copy of its own.
+
 <!-- guide: d-string/Main.fic -->
 ```elm
         _ =
@@ -383,7 +387,7 @@ Ficus: a regular expression exceeded its step budget
 - **elm/file** works in WASM pages; native executables refuse it (read and write files there with `FileSystem`). A `File` that `Decode.value` keeps from an event is a JSON object whose only key is `"\u0000f"` (Elm keeps the File object itself), so `Json.Encode.encode` of it differs; a File cannot go through a port. A read that fails gives `""` (Elm: `null`), and a selection's `change` without files is not answered.
 - **A polymorphic value used at two types is made once for each type (C and WebAssembly).** Elm evaluates the right hand side of a
   definition once and shares the result; the C and WebAssembly builds make one instance per type the value is used at and
-  evaluate each of them. Two uses of one value then hold two copies, and `==` on a function inside it, which is `True` in Elm
+  evaluate each of them. A `Debug.log` in the definition still prints once, as in Elm. Two uses of one value then hold two copies, and `==` on a function inside it, which is `True` in Elm
   (the same function object), stops the program with "Trying to use `(==)` on functions" here. A `.elm` file built to JavaScript
   is not affected.
 

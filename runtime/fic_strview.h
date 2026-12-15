@@ -1,6 +1,7 @@
 /* fic_strview.h -- STR-3 (docs/notes/STR-3.md): suffix views. The rest of a long string is a small object that points into the text of
    the string that owns it (fic_strview, fic_rt.h), so a loop that cuts one character off at each step is linear. Used by
-   String.slice to the end (dropLeft, right), trimLeft and uncons (fic_ustring.h, which is emitted after this file).
+   String.slice to the end (dropLeft, right), trimLeft, trim and trimRight that cut nothing at the right, and uncons (fic_ustring.h, which is
+   emitted after this file).
      - only a suffix is a view, so the NUL after the text is the parent's own;
      - the parent always owns its text: a view of a view takes the parent of the first. So a release goes one level down, no deeper;
      - below FIC_SV_MIN bytes the rest is copied: such a string fits the pool, and copying it costs less than the count on the parent. */

@@ -452,8 +452,8 @@ static fic_ref fic_us_trim_gen(fic_ref s, int left, int right) {
   uint32_t c;
   int64_t cut = 0;                                  /* the white space at the left: one unit each, none is above U+FFFF */
   if (left) for (;;) { q = a; if (a >= end) break; c = fic_us_get(&q); if (!fic_us_ws(c)) break; a = q; cut++; }
-  if (!right) return fic_sv_suffix(s, (int64_t)(a - d), FIC_STR(s)->units - cut);     /* trimLeft (STR-3) */
   if (right) for (;;) { q = b; if (b <= a) break; c = fic_us_prev(a, &q); if (!fic_us_ws(c)) break; b = q; }
+  if (b == end) return fic_sv_suffix(s, (int64_t)(a - d), FIC_STR(s)->units - cut);   /* nothing cut at the right: a suffix (STR-3) */
   return fic_str_new((const char *)a, (int64_t)(b - a));
 }
 static fic_ref fic_us_trim(fic_ref s) { return fic_us_trim_gen(s, 1, 1); }

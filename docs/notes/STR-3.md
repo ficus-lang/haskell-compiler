@@ -8,8 +8,8 @@ only, from 256 bytes.
 - **Positions.** The cache holds UTF-16 units of the parent. A view's index 0 is `parent.units - view.units`.
 - **Half an emoji.** A suffix that starts inside a character starts with U+FFFD, so it is a copy.
 - **Copy budget (new).** With the quarter rule alone, `uncons s` followed by `dropLeft 1 s` copied at every step of the last quarter. A
-  view therefore has a field `spent`: the bytes copied on the way to it, passed on to views made from it. The copies out of one
-  text are at most its length together. A view is 48 bytes (40 in WASM).
+  view therefore has a field `spent`: the bytes copied on the way to it, passed on to views made from it. The copies that
+  `uncons` makes out of one text are at most its length together. A view is 48 bytes (40 in WASM).
 - **Cache and quarter rule.** The cache's count on the parent is not an owner. When `uncons` copies, the cache lets the parent go.
 - **Without counts** (`--no-rc`) the quarter rule is off: nothing is ever freed.
 
@@ -49,4 +49,20 @@ Dict is over the 2 % limit: GCC's string comparison loads the two pointers.
 11. A pointer from `FIC_STR(s)->data` is valid while `s` is held, as before. No function moves the text of a live string.
 12. Literals: `CText.hs` and `fic_vdom.h` write the same layout as `fic_string`, also with 4 byte pointers.
 
-**Known limit.** A long-lived result of `dropLeft`, `right` or `trimLeft` keeps its whole text alive, as in V8.
+## Known limits
+
+From the soundness review of 15 December 2026 (`STR3-soundness.md`; verdict: merge), numbered as there.
+
+1. *Done in INTEG-15.* `trim` and `trimRight` give a view when they cut nothing at the right, as `trimLeft` does; loops over them were quadratic.
+   They still copy when they cut something there.
+2. **A cut inside an emoji copies the rest**, because the result starts with U+FFFD. A loop that cuts every emoji in half needs time and
+   memory of the number of emoji times the length of the rest: 400,000 units of `😀` 1.4 s (STR-2 2.7 s, Elm 55 ms).
+3. **A short suffix keeps its whole text alive**, as in V8: a long-lived result of `dropLeft`, `right`, `trimLeft`, or of `trim` and `trimRight`
+   that cut nothing at the right. The way out is `s ++ ""`: `fic_str_append` always allocates, **and must stay so** (`test_strview.c`; memory case
+   `keepcopy` of the gate step `strloop`). The guide says it in 4.4.
+4. **The position cache can be the last holder.** It counts the parent, not the view. After an index into a text that is not ASCII, a thread that
+   does nothing more keeps that text until its next index or its end; the copy rule on other threads sees two owners and declines. Only
+   memory is affected.
+
+**The copy budget covers the copies that `uncons` makes, and no others.** Copies by `trim` and `trimRight` that cut at the right, by a cut inside an emoji
+and by slices with an end are outside it. Loops over a prefix (`dropRight 1`, `slice 1 -1`) stay quadratic, as in STR-2.

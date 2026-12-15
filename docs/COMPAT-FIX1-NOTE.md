@@ -10,7 +10,7 @@ workspace, repros in `tests/types/compat-eco/`. Gate step `compatfix1` (ficus-te
 ```
 
 > Since DESTRUCT-poly (docs/DESTRUCT-POLY-NOTE.md) the copies come from `Spec.DestructPoly` (groups of polymorphic let instances);
-> `destructCopies` and `specDestructCopies` below are gone. The decisions stand: one evaluation per type, one group when the uses agree.
+> `destructCopies` and `specDestructCopies` below are gone. The decisions stand (since ONCE-1 only one copy prints its `Debug.log` lines): one evaluation per type, one group when the uses agree.
 
 Elm generalizes the names a let pattern binds. NUMLET (Spec.DestructNumber) specialized the pattern once, with the instance that all uses
 agree on; when the uses disagreed the variable stayed at Int, so `h 2.5` called the Int clone of the lambda with a double's bits
