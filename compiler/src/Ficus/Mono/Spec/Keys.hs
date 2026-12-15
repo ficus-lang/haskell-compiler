@@ -15,7 +15,7 @@ module Ficus.Mono.Spec.Keys
 -- Ficus.Mono.Spec: clone keys and clone requests.
 
 
-import Control.Monad (forM)
+import Control.Monad (forM, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.Graph as Graph
 import qualified Data.Map.Strict as Map
@@ -120,10 +120,9 @@ requestClone ck@(CKey did owner key) src =
       -- not in reach (something specialized after the let is done) it is a clone like any other
       let CloneId ownerK = maybe (CloneId (-1)) id owner
       bound <- gets (Set.member (did, ownerK) . sNames)
-      let noteKey (CloneId k) = if bound then modify' (\s -> s { sHeldKeys = Map.insert k key (sHeldKeys s) }) else return ()
       case known of
         Just c ->
-          do  noteKey c
+          do  noteKey bound c key
               held <- gets (Set.member c . sHeld)
               if held && not bound
                 then modify' (\s -> s { sHeld = Set.delete c (sHeld s), sQueue = sQueue s Seq.|> (c, ck, src) })
@@ -131,7 +130,7 @@ requestClone ck@(CKey did owner key) src =
               return c
         Nothing ->
           do  cid <- freshId
-              noteKey cid
+              noteKey bound cid key
               modify' (\s -> s { sClones = Map.insert ck cid (sClones s) })
               let Key parts = key
               growth <- gets sGrowth
@@ -143,6 +142,12 @@ requestClone ck@(CKey did owner key) src =
                 Refused -> report (limitMessage did key)
                 Dropped -> return ()
               return cid
+
+
+-- (INTEG-14) an instance of a name that a let pattern binds: Spec.Expr specDestructPoly asks for its key
+noteKey :: Bool -> CloneId -> Key -> SM ()
+noteKey bound (CloneId k) key =
+  when bound $ modify' (\s -> s { sHeldKeys = Map.insert k key (sHeldKeys s) })
 
 
 -- the key of a definition for the exact types of its variables (`keyFor` for types without variables)
