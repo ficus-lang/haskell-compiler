@@ -126,6 +126,8 @@ data S =
     , sEnums :: Reps                              -- the enumerations, and the erased types (ERASE-1)
     , sHoist :: Set.Set (String, Int)                   -- local polymorphic values whose let body is being specialized
     , sHoisted :: Map.Map (String, Int) (Set.Set Int)    -- their clones that the body uses (evaluated once at the binding)
+    , sNames :: Set.Set (String, Int)                   -- (DESTRUCT-poly) those of `sHoist` that a let pattern binds: their clones are not generated
+    , sHeld :: Set.Set CloneId                    -- (DESTRUCT-poly) such clones: the `case` of the let binds their values
     , sPvClass :: Map.Map String Class            -- the class of the variable that holds such a clone's value
     , sVector :: Bool                             -- the program has the overlay's built-in `Vector` (V1): its functions are intrinsics
     , sUnions :: Map.Map String UnionShape        -- (ATTACH A3) every custom type, for `holdsMember`

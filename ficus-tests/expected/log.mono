@@ -1,5 +1,8 @@
 -- mono: stage (iii) slice 3b, modules=21
 -- module author/project:Log (project)
+mark author/project:Log._d@11:21   v0=any+printed
+mark author/project:Log._d@14:21   v0=any+printed
+mark author/project:Log._d@17:21   v0=any+printed
 clone c0   def: author/project:Log.main   key: ()   kind: value   init: 0   needs: 
 -- program: 4 clones, reachable from main, dependencies first
 clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0

@@ -1,7 +1,16 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
-# feat/t5-e1 against ficus 74d0911a: no line. a3b-identity, e1p-identity, t1a, t1c2, dx0, iterbid, itereid and jsc-identity
-# show no difference (14 December 2026). Two changes of the branch are meant to change the C of programs that are in none of
-# these steps: Ficus.Mono.CGen.LiteralGuard (a string literal that holds `fic_` or `FIC_` is written as adjacent C strings,
-# the same bytes) and Ficus.Mono.UnboxBoxedField (a record taken out of the boxed slot of `Maybe a` is not rebuilt from one
-# leaf: that was a segfault). The other changes give the same text (Unescape, TextScan, CapsInc, Reach, CapsOf, Fixed).
+poly * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+poly3a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+E2Teardown * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+E2Time * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+G17a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+effects2/E2Teardown * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+effects2/E2Time * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+effects2/G17a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R6Maps.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R7OrderA.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R7OrderB.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R7OrderC.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R8Every.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+e2review/R9Slow.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions

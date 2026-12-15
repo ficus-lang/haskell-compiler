@@ -2,6 +2,8 @@
 -- module author/project:Clos (project)
 mark author/project:Clos.base@178:21   v0=number
 mark author/project:Clos.inc@196:21   v0=number
+mark author/project:Clos._d@184:21   v0=any+printed
+mark author/project:Clos._d@199:21   v0=any+printed
 clone c0   def: author/project:Clos.counterOf   key: ()   kind: function   init: 0   needs: 
 clone c1   def: author/project:Clos.countAll   key: ()   kind: function   init: 1   needs: 
 clone c2   def: author/project:Clos.applyAll   key: ()   kind: function   init: 2   needs: 

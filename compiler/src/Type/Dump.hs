@@ -17,6 +17,8 @@ module Type.Dump
   , declsToDefs
   , moduleChars
   , regionText
+  , destructKey
+  , destructName
   )
   where
 
@@ -38,6 +40,7 @@ module Type.Dump
 
 import Control.Monad (forM_, when)
 import qualified Parse.Primitives as P
+import qualified String
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
@@ -122,6 +125,8 @@ data Ctx =
     , _topDef :: String                              -- id of the top level definition being walked
     , _inGroups :: Set.Set String                    -- groups whose definitions are being walked
     , _owned :: Map.Map String String               -- scheme variable -> token naming its owner definition and index
+    , _patOwned :: Map.Map String (String, Int)     -- (DESTRUCT-poly) a variable that a let pattern generalizes -> its owner `_d`, for the facts only
+    , _patNames :: Map.Map N.Name (String, Map.Map String Int, TType)   -- a name such a pattern binds -> `_d`, the index of each of its variables, the type of the name
     }
 
 
@@ -162,7 +167,7 @@ mkCtx home decls typed =
   let
     topDefs = declsToDefs decls
     vals = Map.fromList [ (defName d, Left (defKeyOf d)) | d <- topDefs ]
-    ctx0 = Ctx typed Set.empty vals 0 home (Set.fromList [ defKeyOf d | d <- topDefs ]) Map.empty "" Set.empty Map.empty
+    ctx0 = Ctx typed Set.empty vals 0 home (Set.fromList [ defKeyOf d | d <- topDefs ]) Map.empty "" Set.empty Map.empty Map.empty Map.empty
   in
   ctx0 { _groups = groupsOfDecls ctx0 decls }
 
@@ -319,10 +324,11 @@ walkExpr ctx (A.At region e) =
               walkExpr ctx1 body
         Can.LetDestruct pat x body ->
           do  walkPattern ctx pat
-              walkExpr ctx x
+              ctx1 <- destructOwner ctx pat
+              walkExpr ctx1 { _patNames = _patNames ctx } x
               -- names bound by a let pattern are generalized like definitions
               let binders = Map.fromList (map (fmap Right) (patBinders pat))
-              walkExpr (ctx { _vals = Map.union binders (_vals ctx) }) body
+              walkExpr (ctx { _vals = Map.union binders (_vals ctx), _patNames = _patNames ctx1 }) body
         Can.Case x branches ->
           do  walkExpr sub x
               forM_ branches $ \(Can.CaseBranch pat b) -> walkPattern sub pat >> walkExpr sub b
@@ -350,6 +356,75 @@ patBinders (A.At region p) =
     Can.PCons h t -> patBinders h ++ patBinders t
     Can.PCtor {} -> concatMap (\(Can.PatternCtorArg _ _ a) -> patBinders a) (Can._p_args p)
     _ -> []
+
+
+-- DESTRUCT-poly: the specializer makes a destructuring let with polymorphic names into `_d = rhs` and a definition per name
+-- (Ficus.Mono.Spec.DestructPoly). `_d` is a definition for the marks (Ficus.Mono.Marks) too: it owns the variables that the
+-- pattern generalizes, so that an `==` on the right hand side marks them, and a use of a name is a use of `_d`. The text of
+-- the dump does not show it.
+
+
+-- not a name of the source (no Elm name starts with `_`)
+destructName :: N.Name
+destructName =
+  N.fromString (String.fromChars "_d")
+
+
+destructKey :: Can.Pattern -> DefKey
+destructKey (A.At region _) =
+  Recorder.defKey region destructName
+
+
+-- the context of the right hand side, with the names for the body
+destructOwner :: Ctx -> Can.Pattern -> M Ctx
+destructOwner ctx pat@(A.At region p) =
+  case Map.lookup (Recorder.patKey region p) (_nodes (_typed ctx)) of
+    Just whole | own@(_ : _) <- [ (u, i) | (u, i) <- canonVars whole, not (Set.member u (_scope ctx)), not (Map.member u (_patOwned ctx)) ] ->
+      do  let did = defIdOf ctx (destructKey pat)
+          -- (the kinds are those of the names, shown nowhere: `any` here, so that the listing of the marks has a line only for a mark)
+          modify' (\w -> w { _fDefs = Facts.DefFact did (map (const "any") (canonVars whole)) False : _fDefs w })
+          return ctx
+            { _patOwned = Map.union (Map.fromList [ (u, (did, i)) | (u, i) <- own ]) (_patOwned ctx)
+            , _patNames = Map.union (Map.fromList [ (n, (did, Map.fromList own, t)) | (n, t) <- bound pat ]) (_patNames ctx)
+            }
+    _ -> return ctx
+  where
+    -- the names with their types (the fields of a record pattern too, which have no node)
+    bound (A.At r q) =
+      case q of
+        Can.PVar n -> [ (n, t) | Just t <- [typeOf r q] ]
+        Can.PRecord names | Just (TRecord fields _) <- strip <$> typeOf r q -> [ (n, t) | n <- names, Just t <- [Map.lookup n fields] ]
+        Can.PAlias inner n -> [ (n, t) | Just t <- [typeOf r q] ] ++ bound inner
+        Can.PPair a b -> bound a ++ bound b
+        Can.PTriple a b c -> bound a ++ bound b ++ bound c
+        Can.PList ps -> concatMap bound ps
+        Can.PCons h t -> bound h ++ bound t
+        Can.PCtor {} -> concatMap (bound . Can._arg) (Can._p_args q)
+        _ -> []
+    typeOf r q = Map.lookup (Recorder.patKey r q) (_nodes (_typed ctx))
+
+
+-- the owners of the variables of a type at a use: definitions, and the patterns above
+ownersOf :: Ctx -> TType -> [(String, Int)]
+ownersOf ctx value =
+  List.nub (concatMap (owner . fst) (tvars (applyDefault dead value)))
+  where
+    dead n = not (Set.member n (_scope ctx)) && not (Map.member n (_patOwned ctx))
+    owner n =
+      -- the pattern first: a definition on its right hand side whose type holds the variable is in `_owned` too
+      case Map.lookup n (_patOwned ctx) of
+        Just o -> [o]
+        Nothing -> maybe [] (: []) (Map.lookup n (_owned ctx) >>= parseToken)
+
+
+-- a use of a name that a let pattern binds is a use of the pattern's `_d` (Elm has no shadowing: the name is that one)
+destructUse :: Ctx -> Can.Expr_ -> TType -> M ()
+destructUse ctx e raw =
+  case e of
+    Can.VarLocal name
+      | Just (did, indexes, scheme) <- Map.lookup name (_patNames ctx), Right subst <- matchT scheme raw ->
+          modify' (\w -> w { _fUses = Facts.UseFact did [ (i, ownersOf ctx value) | (u, value) <- Map.toList subst, Just i <- [Map.lookup u indexes] ] : _fUses w })
+    _ -> return ()
 
 
 bindDefs :: Ctx -> Bool -> [Can.Def] -> Ctx
@@ -420,6 +495,7 @@ nodeLine ctx region e =
 
         Just raw ->
           do  noteTopRef ctx e
+              destructUse ctx e raw
               (shown, extra) <- typeText ctx raw
               inst <- instanceText ctx e raw
               emit ctx (regionText region ++ " " ++ Recorder.exprKind e ++ " :: " ++ shown ++ extra ++ calleeText ctx e ++ useGroupText ctx e ++ inst)
@@ -728,8 +804,7 @@ instanceText ctx e raw =
         Left _ | Just callee <- calleeId ctx e, callee `elem` ["elm/core:Basics.fdiv", "elm/core:Basics.idiv", "elm/core:Basics.modBy", "elm/core:Basics.remainderBy"] ->
           do  -- (A5a) at a variable of the owner (a function whose `a has div` was inferred): that variable is keyed by its exact
               -- type, as the variable of a written constraint is (Ficus.Mono.Marks, the roots of the relaxed operators)
-              let dead n = not (Set.member n (_scope ctx))
-              let owners = List.nub [ o | (n, _) <- tvars (applyDefault dead inst), Just tok <- [Map.lookup n (_owned ctx)], Just o <- [parseToken tok] ]
+              let owners = ownersOf ctx inst
               if null owners then return () else modify' (\w -> w { _fUses = Facts.UseFact callee [(0, owners)] : _fUses w })
               return "   (the member of its type)"
         Left err ->
@@ -772,7 +847,7 @@ instanceText ctx e raw =
                 | (u, i) <- canonVars scheme
                 , Just value <- [Map.lookup u subst]
                 , not (isIdentity u value && not isRecUse)
-                , let owners = List.nub [ o | (n, _) <- tvars (applyDefault dead value), Just tok <- [Map.lookup n (_owned ctx)], Just o <- [parseToken tok] ]
+                , let owners = ownersOf ctx value
                 ]
           case (calleeId ctx e, present) of
             (Just callee, _ : _) -> modify' (\w -> w { _fUses = Facts.UseFact callee factBinds : _fUses w })

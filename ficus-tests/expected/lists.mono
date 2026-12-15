@@ -1,5 +1,9 @@
 -- mono: stage (iii) slice 3b, modules=21
 -- module author/project:Lists (project)
+mark author/project:Lists._d@74:21   v0=any+printed
+mark author/project:Lists._d@77:21   v0=any+printed
+mark author/project:Lists._d@86:21   v0=any+printed
+mark author/project:Lists._d@110:21   v0=any+printed
 clone c0   def: author/project:Lists.join   key: ()   kind: function   init: 0   needs: 
 clone c1   def: author/project:Lists.showInts   key: ()   kind: function   init: 1   needs: 
 clone c2   def: author/project:Lists.area   key: ()   kind: function   init: 2   needs: 

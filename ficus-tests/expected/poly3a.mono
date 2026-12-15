@@ -3,6 +3,7 @@
 mark author/project:Poly3a.p@176:9   v0=number v1=number
 mark author/project:Poly3a.pong@147:9   v0=any v1=number
 mark author/project:Poly3a.ping@139:9   v0=any v1=number
+mark author/project:Poly3a._d@203:21   v0=any+printed
 clone c0   def: author/project:Poly3a.localTwo   key: ()   kind: value   init: 1   needs: 
 clone c1   def: author/project:Poly3a.boxedPair   key: ()   kind: value   init: 3   needs: 
 clone c2   def: author/project:Poly3a.tally   key: ()   kind: value   init: 5   needs: 
@@ -84,7 +85,7 @@ clone c11   def: author/project:Poly3a.evens   key: (v0=i64)   name: evens__i64 
         Call :: ref
           Global c12 :: ref
           Local rest :: ref
-clone c39   def: author/project:Poly3a.chase   key: (v0=ref; v1=ref; v2=ref)   name: chase__ref__ref__ref   kind: function   params: xs:ref y:ref   result: ref
+clone c41   def: author/project:Poly3a.chase   key: (v0=ref; v1=ref; v2=ref)   name: chase__ref__ref__ref   kind: function   params: xs:ref y:ref   result: ref
   Case :: ref
     Local xs :: ref
     branch [] :: ref
@@ -93,12 +94,12 @@ clone c39   def: author/project:Poly3a.chase   key: (v0=ref; v1=ref; v2=ref)   n
         Local y :: ref
     branch _ :: ref :: rest :: ref :: ref
       Call :: ref
-        Global c39 :: ref
+        Global c41 :: ref
         Local rest :: ref
         Local y :: ref
 clone c26   def: author/project:Poly3a.stop   key: (v0=ref; v1=ref)   name: stop__ref__ref   kind: function   params: z:ref   result: ref
   Call :: ref
-    Global c39 :: ref
+    Global c41 :: ref
     List :: ref
     Local z :: ref
 clone c25   def: author/project:Poly3a.chase   key: (v0=i64; v1=ref; v2=ref)   name: chase__i64__ref__ref   kind: function   params: xs:ref y:ref   result: ref
@@ -129,7 +130,7 @@ clone c13   def: author/project:Poly3a.guarded   key: ()   kind: value   params:
         Lit 3 :: i64
       Lit "end" :: ref
     Lit "skipped" :: ref
-clone c40   def: author/project:Poly3a.pong@147:9   key: (v0=i64; v1=type elm/core:Basics.Int)   name: pong@147:9__i64__i64   kind: function   params: xs:ref   result: i64   lifted-from: c21
+clone c42   def: author/project:Poly3a.pong@147:9   key: (v0=i64; v1=type elm/core:Basics.Int)   name: pong@147:9__i64__i64   kind: function   params: xs:ref   result: i64   lifted-from: c21
   Case :: i64
     Local xs :: ref
     branch [] :: ref
@@ -151,7 +152,7 @@ clone c31   def: author/project:Poly3a.ping@139:9   key: (v0=i64; v1=type elm/co
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Lit 1 :: i64
         Call :: i64
-          Global c40 :: ref
+          Global c42 :: ref
           Local r :: ref
 clone c21   def: author/project:Poly3a.tally   key: ()   kind: value   params:    result: i64
   Call :: i64
@@ -253,13 +254,13 @@ clone c22   def: author/project:Poly3a.localTwo   key: ()   kind: value   params
           Call :: struct(f64,f64)
             Global c37 :: ref
             Lit 2.5 :: f64
-clone c41   def: author/project:Poly3a.pairUp   key: (v0=ref; v1=ref)   name: pairUp__ref__ref   kind: function   params: a:ref b:ref   result: struct(ref,ref)
+clone c43   def: author/project:Poly3a.pairUp   key: (v0=ref; v1=ref)   name: pairUp__ref__ref   kind: function   params: a:ref b:ref   result: struct(ref,ref)
   Tuple :: struct(ref,ref)
     Local a :: ref
     Local b :: ref
 clone c38   def: author/project:Poly3a.p@176:9   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: p@176:9__i64__i64   kind: function   params:    result: struct(ref,ref)   lifted-from: c23
   Call :: struct(ref,ref)
-    Global c41 :: ref
+    Global c43 :: ref
     Tuple :: struct(i64,i64)
       Lit 1 :: i64
       Lit 2 :: i64
@@ -301,7 +302,7 @@ clone c24   def: author/project:Poly3a.boxes   key: ()   kind: value   params:  
         Tuple :: struct(i64,i64)
           Lit 7 :: i64
           Lit 8 :: i64
-    branch (n :: i64, m :: i64) :: struct(i64,i64)
+    branch (_pv39 :: i64, _pv40 :: i64) :: struct(i64,i64)
       Let r@191:9 :: ref
         Call :: struct(ref,f64)
           Global c6 :: ref
@@ -316,8 +317,8 @@ clone c24   def: author/project:Poly3a.boxes   key: ()   kind: value   params:  
             Kernel elm/core:String.fromInt () :: ref
             Call :: i64
               Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
-              Local n :: i64
-              Local m :: i64
+              Local _pv39 :: i64
+              Local _pv40 :: i64
           Call :: ref
             Kernel elm/core:Basics.append (v0=app string) :: ref
             Lit " " :: ref
@@ -513,15 +514,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                         Tuple :: struct(unit,ref)
                                           Lit () :: unit
                                           Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c42   def: update   key: ()   kind: function   params: _a0:unit _a1:unit   result: struct(unit,ref)   lifted-from: c0
+clone c44   def: update   key: ()   kind: function   params: _a0:unit _a1:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Lit () :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c43   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c45   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:Poly3a.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c42 :: ref
-    Global c43 :: ref
+    Global c44 :: ref
+    Global c45 :: ref

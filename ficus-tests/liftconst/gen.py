@@ -4,7 +4,9 @@ ifs and lambdas; also what must be refused (recursion, kernels, Debug.log); the 
 must not touch a shared constant) and printed. Plain Elm, so Elm's own output is the reference.
 
   python3 gen.py SEED > Main.elm"""
-import random, sys
+import os, random, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "destruct")); import letgen  # noqa: E402  (DESTRUCT-poly)
 
 PRELUDE = '''
 
@@ -106,6 +108,10 @@ class G:
         if bs and k < 0.15: return "(%s %s %s)" % (self.ch(*bs), sub("Int"), sub("String"))
         if k < 0.22 and t != "R":
             return "(if %s > 3 then %s else %s)" % (sub("Int"), sub(t), sub(t))
+        if .22 <= k < .25:      # DESTRUCT-poly: functions, records and lists in a let pattern, used in a local function at two types
+            ls, b = letgen.snippet(r, self.fresh, sub(t), sub(t), sub(self.ch(*[ty for ty in TYPES if ty != t])))
+            more = lambda x: x.replace("\n", "\n        ")      # a let inside this one stands further right
+            return "(\n%slet\n%s\n%sin\n%s%s)" % (" " * 24, "\n\n".join(" " * 28 + more(l) for l in ls), " " * 24, " " * 24, more(b))
         if t == "Int":
             return self.ch("(%s + %s)" % (sub("Int"), sub("Int")), "List.length %s" % sub("LI"), "String.length %s" % sub("String"),
                            "tsize %s" % sub("T"), "(%s).a" % sub("R"), "List.sum %s" % sub("LI"))

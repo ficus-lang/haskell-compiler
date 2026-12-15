@@ -1,0 +1,60 @@
+module Main exposing (main)
+
+-- attached functions reached through a destructured name: a constrained function, and a number function
+
+import Html exposing (text)
+
+
+type Money
+    = Money Int
+    where
+        worth : Money -> Float
+        worth (Money c) =
+            toFloat c / 4
+
+
+type Weight
+    = Weight Float
+    where
+        worth : Weight -> Float
+        worth (Weight w) =
+            w * 2
+
+
+value : a -> Float
+    where
+        a has worth : a -> Float
+value a =
+    worth a + 1
+
+
+sums : Int -> ( Float, Int )
+sums n =
+    let
+        ( plus, _ ) =
+            ( \a b -> a + b, n )
+
+        twice x =
+            plus x x
+    in
+    ( twice 1.25, plus n 1 )
+
+
+worths : Int -> ( Float, Float )
+worths n =
+    let
+        ( val, k ) =
+            ( value, n )
+    in
+    ( val (Money k), value (Weight 1.5) )
+
+
+main =
+    let
+        _ =
+            Debug.log "sums" (sums 3)
+
+        _ =
+            Debug.log "worths" (worths 3)
+    in
+    text "done"

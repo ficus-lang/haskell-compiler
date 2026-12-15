@@ -1,0 +1,6 @@
+direct: (True,False,True)
+local: (True,False)
+poly: ((True,"[1]"),(False,"[\"b\"]"),(True,"[{ x = 1.5, y = ['c'] }]"))
+member: (True,False,True)
+order: (EQ,LT,["a","b"])
+done

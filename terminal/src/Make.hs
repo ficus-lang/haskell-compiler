@@ -62,6 +62,7 @@ import qualified Ficus.Mono.RecAbi as RecAbi
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
+import qualified Ficus.Mono.ReprCheck as ReprCheck
 import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Hoist as Hoist
 import qualified Ficus.Mono.LiftConst as LiftConst
@@ -370,6 +371,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                       case Spec.specialize (map Module.toChars (NE.toList (Build.getRootNames artifacts))) mods (Marks.computeWith (MonoMembers.exactRoots mods) facts) of
                         Nothing -> failWith ["no `main` in the project"]
                         Just (Left errs) -> failWith errs
+                        -- DESTRUCT-poly: every local variable is used at the class it is bound at (Ficus.Mono.ReprCheck)
+                        Just (Right program) | errs@(_ : _) <- ReprCheck.reprCheck program -> failWith errs
                         Just (Right program) -> do
                           -- with `--rc`: the Rc pass, then its independent checker, then the generator with counts
                           -- FICUS_RC_MUTATE=n (tests of the checker): remove the n-th dup/drop the pass inserted, then check

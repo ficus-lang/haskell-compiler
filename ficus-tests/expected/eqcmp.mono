@@ -1,5 +1,6 @@
 -- mono: stage (iii) slice 3b, modules=21
 -- module author/project:EqCmp (project)
+mark author/project:EqCmp._d@161:21   v0=any+printed
 clone c0   def: author/project:EqCmp.showStrings   key: ()   kind: function   init: 0   needs: 
 clone c1   def: author/project:EqCmp.showFloats   key: ()   kind: function   init: 1   needs: 
 clone c2   def: author/project:EqCmp.showPairs   key: ()   kind: function   init: 2   needs: 

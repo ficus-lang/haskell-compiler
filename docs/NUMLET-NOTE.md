@@ -21,6 +21,9 @@ its use the class of a Float record. A lifted lambda took the Float record as it
 (gcc: "incompatible type for argument 2"). Without a lambda the C compiled, because C converts the integer to double, but the
 right hand side was still evaluated at Int: `{ p = 2 ^ 70 }` printed 0, Elm prints 1.1805916207174113e+21.
 
+> DESTRUCT-poly (docs/DESTRUCT-POLY-NOTE.md) replaced the code below: `Spec.DestructNumber` and `Spec.DestructShared` are gone, the names are
+> polymorphic lets, and the second bullet of "Not covered" works.
+
 ## The change
 
 `Ficus.Mono.Spec.DestructNumber.destructNumbers` (called from `Can.LetDestruct` in `Spec/Expr.hs`): for every name the pattern

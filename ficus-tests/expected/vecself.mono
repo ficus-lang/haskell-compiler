@@ -2,7 +2,9 @@
 -- module author/project:VecSelf (project)
 mark author/project:VecSelf.x@62:13   v0=number
 mark author/project:VecSelf.e3@135:21   v0=number+element
+mark author/project:VecSelf._d@138:21   v0=any+printed+element
 mark author/project:VecSelf.a@98:21   v0=number
+mark author/project:VecSelf._d@125:21   v0=any+printed
 clone c0   def: author/project:VecSelf.viaLetVar   key: ()   kind: function   init: 0   needs: 
 clone c1   def: author/project:VecSelf.pushToA   key: ()   kind: function   init: 1   needs: 
 clone c2   def: author/project:VecSelf.arrHelper   key: ()   kind: function   init: 2   needs: 
