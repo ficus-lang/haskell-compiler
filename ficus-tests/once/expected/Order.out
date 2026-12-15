@@ -1,0 +1,10 @@
+a: 1
+inPoly: 4
+poly: ([],4)
+aB: 2
+ab: 2
+zeta: 1
+deep: 5
+inLambda: [1]
+main: (Dict.fromList [(1,2),(2,2)],[7],([1],["s"],4.5))
+done

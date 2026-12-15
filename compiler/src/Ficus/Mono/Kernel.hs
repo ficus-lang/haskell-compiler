@@ -93,6 +93,7 @@ kernelArityTable cid =
     , ("elm/core:Debug.todo", 1)
     , ("elm/core:String.fromInt", 1), ("elm/core:String.fromFloat", 1)
     , ("elm/core:Debug.log", 2), ("elm/core:Debug.toString", 1)
+    , ("ficus:Debug.hush", 1)      -- ONCE-c (Ficus.Mono.Once): not in elm/core
     , ("elm/core:Platform.worker", 1)
     , ("elm/core:Platform.Cmd.none", 0), ("elm/core:Platform.Sub.none", 0)
     ]
@@ -241,7 +242,7 @@ kernelSig cid key =
       , ("elm/parser:Parser.Advanced.chompBase10", "sb"), ("elm/parser:Parser.Advanced.consumeBase", "ssb")
       , ("elm/parser:Parser.Advanced.consumeBase16", "sb")
       -- Debug: the tag is borrowed, the value is returned by log (so owned); toString only reads its argument
-      , ("elm/core:Debug.todo", "b"), ("elm/core:Debug.log", "bo"), ("elm/core:Debug.toString", "b")
+      , ("elm/core:Debug.todo", "b"), ("elm/core:Debug.log", "bo"), ("elm/core:Debug.toString", "b"), ("ficus:Debug.hush", "s")
       , ("elm/core:Platform.worker", "b"), ("elm/core:Platform.Cmd.none", ""), ("elm/core:Platform.Sub.none", "")
       -- Basics: comparisons and equality read two values of the key's type
       , ("elm/core:Basics.eq", "bb"), ("elm/core:Basics.neq", "bb"), ("elm/core:Basics.gt", "bb"), ("elm/core:Basics.ge", "bb")

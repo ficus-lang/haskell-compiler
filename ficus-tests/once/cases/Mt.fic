@@ -1,0 +1,56 @@
+module Main exposing (main)
+
+import Concurrent exposing (Exit(..))
+import Platform
+import Task exposing (Task)
+
+
+type Msg
+    = Got String
+
+
+-- evaluated in the processes; the two instances of `z`, and of the function in `p`
+work : Int -> Task Never String
+work n =
+    Task.succeed n
+        |> Task.map
+            (\k ->
+                let
+                    z =
+                        Debug.log "z" 2
+
+                    ( e, f ) =
+                        Debug.log "p" ( [], \x -> Debug.log "f" x )
+
+                    _ =
+                        Debug.log "r" ( z + k, z + 0.5, ( 1 :: e, "s" :: e, ( f 1, f "s" ) ) )
+                in
+                String.fromInt (z + k)
+            )
+
+
+show : Exit Never String -> String
+show e =
+    case e of
+        Done s ->
+            s
+
+        Failed _ ->
+            "failed"
+
+        Killed ->
+            "killed"
+
+
+run : Int -> Task Never String
+run n =
+    Concurrent.spawn (work n) |> Task.andThen Concurrent.await |> Task.map show
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init = \_ -> ( (), Task.perform Got (Task.map2 (++) (run 1) (run 2)) )
+        , update = \(Got s) m -> always ( m, Cmd.none ) (Debug.log "got" s)
+        , subscriptions = \_ -> Sub.none
+        }
