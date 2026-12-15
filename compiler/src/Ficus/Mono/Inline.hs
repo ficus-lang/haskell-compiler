@@ -46,6 +46,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
 import Ficus.Mono.Fixed (shrinkTo)
+import qualified Ficus.Mono.InlineScope as InlineScope
 import Ficus.Mono.Free (captures, freeVars, patVars)
 import Ficus.Mono.Known (knownOn)
 import Ficus.Mono.Ir
@@ -232,8 +233,8 @@ inlineDef tab root d =
     Just body | Just (mdClone d) /= root ->
       do  let me = mdClone d
               -- a lifted clone of the same call cycle as this body is not put in place of a call
-              keep c = not (Set.member c (tAdm tab)) || case (Map.lookup c (tScc tab), Map.lookup me (tScc tab)) of { (Just i, Just j) -> i /= j; _ -> True }
-          body' <- rw tab { tCur = Just me, tDefs = Map.filterWithKey (\c _ -> keep c) (tDefs tab), tProd = Set.filter keep (tProd tab) } body
+              (defs, prod) = InlineScope.outOfCycle (tScc tab) (tAdm tab) me (tDefs tab) (tProd tab)
+          body' <- rw tab { tCur = Just me, tDefs = defs, tProd = prod } body
           return d { mdBody = Just body' }
     _ -> return d
 
