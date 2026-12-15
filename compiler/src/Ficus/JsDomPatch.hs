@@ -33,6 +33,15 @@ module Ficus.JsDomPatch
 -- for WebAssembly. Measured in Chrome (ficus-tests/compat3/bench, a 1,000-row table updated 1,000 times and a keyed list of
 -- 1,000 reordered 1,000 times, against ficus 47a468e6): +27% and +34% on JavaScript, +9% on WebAssembly. The setter guards
 -- have no switch (no measurable cost).
+--
+-- Two bugs of Elm's patching (KEYED-1, docs/notes/KEYED-1.md), repaired without a switch:
+--   A, for a program that reaches a keyed node (VirtualDom.keyedNode, keyedNodeNS; so Html.Keyed, Svg.Keyed): with duplicate keys
+--      _VirtualDom_diffKeyedKids compares with the key of an earlier pass at the last new child, and an old child stays on the page.
+--   B, for a program that reaches a lazy node (VirtualDom.lazy to lazy8; so Html.Lazy, Svg.Lazy): a thunk's patch has no DOM node,
+--      so when the lazy node becomes another element the new one is lost, if its keyed entry moves in that update or if it is the
+--      program's root.
+-- Elm's debugger uses both kinds of node itself: it does not count, so a program has the same repairs with and without --debug.
+-- The WebAssembly DOM layer draws both cases right too (runtime/fic_vdom_diff.h, locate in runtime/fic_wasm_dom.js).
 
 
 import qualified Data.ByteString as BS
@@ -57,12 +66,15 @@ import qualified Ficus.Reach as Reach
 
 patchDom :: Maybe Bool -> Map.Map Opt.Global Opt.Node -> [ModuleName.Canonical] -> Map.Map Opt.Global Opt.Node
 patchDom switch graph mains
-  | not (guards || recover) = graph
+  | not (guards || recover || keyed || lazy) = graph
   | otherwise = Map.mapWithKey patchNode graph
   where
     reach = Set.toList (Reach.reachable graph [ Opt.Global home N.main | home <- mains ])
     guards = any setsFacts reach
     recover = recoverJs switch && any isBrowserProgram reach
+    own = Set.toList (Reach.reachable (Map.filterWithKey (\global _ -> not (isDebugger global)) graph) [ Opt.Global home N.main | home <- mains ])
+    keyed = any (isVirtualDomValue ["keyedNode", "keyedNodeNS"]) own
+    lazy = any (isVirtualDomValue ["lazy", "lazy2", "lazy3", "lazy4", "lazy5", "lazy6", "lazy7", "lazy8"]) own
 
     patchNode global node =
       case node of
@@ -70,7 +82,7 @@ patchDom switch graph mains
           let
             step ok change cs = if ok then maybe cs id (change cs) else cs
           in
-          Opt.Kernel (step recover recoverChunks (step guards guardChunks chunks)) deps
+          Opt.Kernel (step recover recoverChunks (step lazy lazyChunks (step keyed keyedChunks (step guards guardChunks chunks)))) deps
         _ -> node
 
 
@@ -104,6 +116,18 @@ setsFacts (Opt.Global (ModuleName.Canonical p h) n) =
     ("elm/html", "Html.Attributes") -> True
     ("elm/svg", "Svg.Attributes") -> True
     _ -> False
+
+
+-- one of these values of elm/virtual-dom's module VirtualDom
+isVirtualDomValue :: [String] -> Opt.Global -> Bool
+isVirtualDomValue names (Opt.Global (ModuleName.Canonical p h) n) =
+  Pkg.toChars p == "elm/virtual-dom" && Module.toChars h == "VirtualDom" && N.toChars n `elem` names
+
+
+-- elm/browser's debugger: its kernel, the only way from a program to the Debugger modules (Generate.JavaScript.isDebugger)
+isDebugger :: Opt.Global -> Bool
+isDebugger (Opt.Global (ModuleName.Canonical _ h) _) =
+  Module.toString h == Module.kernelToString Module.kernel_debugger
 
 
 isVirtualDom :: Opt.Global -> Bool
@@ -141,6 +165,38 @@ replaceOnce old new chunks =
         K.JS js | occurrences js == 1 ->
           let (front, back) = BS.breakSubstring old js in K.JS (front <> new <> BS.drop (BS.length old) back)
         _ -> chunk
+
+
+-- `new` goes before `old`, which one JS chunk holds once (in the whole kernel)
+insertBefore :: BS.ByteString -> [K.Chunk] -> [K.Chunk] -> Maybe [K.Chunk]
+insertBefore old new chunks =
+  do  _ <- replaceOnce old old chunks
+      Just (concatMap insert chunks)
+  where
+    insert chunk =
+      case chunk of
+        K.JS js | BS.isInfixOf old js ->
+          let (front, back) = BS.breakSubstring old js in K.JS front : new ++ [K.JS back]
+        _ -> [chunk]
+
+
+
+-- KEYED AND LAZY NODES (KEYED-1)
+
+
+-- A: the branch "remove x, insert y" needs a next new child, else yNextKey is an earlier pass's
+keyedChunks :: [K.Chunk] -> Maybe [K.Chunk]
+keyedChunks =
+  edits [ ("if (xNext && xNextKey === yNextKey)", "if (xNext && yNext && xNextKey === yNextKey)") ]
+
+
+-- B, in _VirtualDom_addDomNodesHelp: a thunk's patch gets its DOM node as the others do, so _VirtualDom_applyPatchesHelp returns
+-- the node that takes its place
+lazyChunks :: [K.Chunk] -> Maybe [K.Chunk]
+lazyChunks chunks =
+  do  table <- learn [ ("domNode", "\t\t\tpatch.", " = domNode;\n\t\t\tpatch.") ] chunks
+      new <- instantiate table "patch.__domNode = domNode;\n\t\t\t"
+      insertBefore "_VirtualDom_addDomNodes(domNode, vNode." new chunks
 
 
 
@@ -211,9 +267,9 @@ anchors =
   ]
 
 
-learn :: [K.Chunk] -> Maybe (Map.Map BS.ByteString K.Chunk)
-learn chunks =
-  Map.fromList <$> mapM one anchors
+learn :: [(BS.ByteString, BS.ByteString, BS.ByteString)] -> [K.Chunk] -> Maybe (Map.Map BS.ByteString K.Chunk)
+learn places chunks =
+  Map.fromList <$> mapM one places
   where
     windows = zip3 chunks (drop 1 chunks) (drop 2 chunks)
     one (name, before, after) =
@@ -241,7 +297,7 @@ instantiate table = go
 
 recoverChunks :: [K.Chunk] -> Maybe [K.Chunk]
 recoverChunks chunks =
-  do  table <- learn chunks
+  do  table <- learn anchors chunks
       edited <- edits recoverEdits chunks
       functions <- instantiate table recoverFunctions
       Just (edited ++ functions)

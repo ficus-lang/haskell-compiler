@@ -9,6 +9,8 @@ program passes only when, definition by definition, its two files differ in noth
   - elm/virtual-dom's kernel as Ficus.JsDomPatch changes it (COMPAT-3): its call sites of the _VirtualDom_fic functions, the
     wrappers of _VirtualDom_render and _VirtualDom_virtualize, and those functions and variables (definitions of their own,
     after the kernel's, with their comment),
+  - the kernel's two repairs for keyed and lazy nodes (KEYED-1): one condition in _VirtualDom_diffKeyedKids, and one line in
+    _VirtualDom_addDomNodesHelp (DOM_REPAIRS),
 with the same definitions in the same order. So a listed program still catches any other change.
 
   jsid_diff.py has PROGRAM MODE ELM.js FICUS.js    exit 0 and the reason when listed and explained, else exit 1
@@ -37,6 +39,9 @@ DOM_WRAPS = [("function _VirtualDom_render(vNode, eventNode)\n{\n\tvar domNode =
              ("function _VirtualDom_virtualize(node)\n{\n\t_VirtualDom_ficOwn.add(node);\n\treturn _VirtualDom_ficVirtualize(node);\n}\n\n"
               "function _VirtualDom_ficVirtualize(node)", "function _VirtualDom_virtualize(node)")]
 DOM_DEFS = re.compile(r"^// Ficus \(COMPAT-3\)[^\n]*\n|^function _VirtualDom_fic\w*\([^\n]*\n\{\n(?:.*\n)*?\}\n|^var _VirtualDom_fic[^\n]*\n", re.M)
+# KEYED-1: each in its own function only, once: (function, Ficus's text, Elm's)
+DOM_REPAIRS = [("_VirtualDom_diffKeyedKids", re.compile(re.escape("if (xNext && yNext && xNextKey === yNextKey)")), "if (xNext && xNextKey === yNextKey)"),
+               ("_VirtualDom_addDomNodesHelp", re.compile(r"patch\.\w+ = domNode;\n\t\t\t(?=_VirtualDom_addDomNodes\(domNode, vNode\.)"), "")]
 BLANKS = re.compile(r"\n{2,}")
 
 
@@ -71,6 +76,8 @@ def unexplained(elm, ficus):
         y = y.replace(SELF_NEW, SELF_OLD)
         if page: y = SCRIPT_ESCAPE.sub("<", y)
         for new, old in DOM_PATCH: y = y.replace(new, old)
+        for where, new, old in DOM_REPAIRS:
+            if name == where: y = new.sub(lambda _: old, y, count=1)
         if y == x or BLANKS.sub("\n", y) == BLANKS.sub("\n", x): continue
         return "unexplained difference in %s" % (name or "the head of the file")
     return None
