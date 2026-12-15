@@ -285,7 +285,9 @@ function ficDom(rootNode, divert) {               // DOM-d: divert, an applicati
   };
   const locate = (patches) => {
     for (const p of patches) {
-      if (p.$ === 3) { locate(p.data); continue; }                // Elm leaves a thunk patch's own domNode unset
+      // KEYED-1: the thunk patch knows its node, so the node that a redraw under Html.lazy makes reaches the caller: the entry of a
+      // moved keyed child, or the program's root. Elm leaves it unset, puts the old node back and loses the new one.
+      if (p.$ === 3) { p.domNode = nodeAt(p.path); locate(p.data); continue; }
       p.domNode = nodeAt(p.path);
       p.eventNode = eventNodeOf(p);
       if (p.$ === 8) locate(p.data.patches);
