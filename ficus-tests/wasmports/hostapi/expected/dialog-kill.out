@@ -1,0 +1,5 @@
+host: dialog.open {"title":"slow"}
+host: cancel seen for the dialog
+killed: ()
+done: dialog-kill
+host: late answer for the dialog

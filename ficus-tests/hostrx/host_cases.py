@@ -27,4 +27,21 @@ def run_cases(elm, home, work, build, run, clean):
         if out != exp:
             bad.append("output differs from expected/RxHost.txt:\n" + out)
         res.append((not bad, "ok " + name if not bad else "FAIL %s: %s" % (name, "; ".join(bad))))
+    # GUI-R3b: Ficus.Host.Dialog and Ficus.Host.File (src/RxWrap.fic, src/RxWrap.txt, expected/RxWrap.txt): the requests as the
+    # host's hook sees them, the answers, "" for a cancelled dialog, each error; also one step per call, and twice in one process
+    exes, why = build(elm, home, work, "RxWrap", ".fic", ("rx",))
+    if exes is None:
+        return res + [(False, "FAIL RxWrap: " + why)]
+    with open(os.path.join(HERE, "expected", "RxWrap.txt")) as f:
+        want = f.read()
+    script = os.path.join(HERE, "src", "RxWrap.txt")
+    twice = os.path.join(work, "RxWrapTwice.txt")
+    with open(script) as f, open(twice, "w") as g:
+        g.write(f.read() * 2)
+    for name, path, steps, exp in (("RxWrap", script, "", want), ("RxWrap steps=1", script, "1", want), ("RxWrap restart", twice, "", want * 2)):
+        rc, out, err = run(exes["rx"], path, steps)
+        bad = clean(rc, err)
+        if out != exp:
+            bad.append("output differs from expected/RxWrap.txt:\n" + out)
+        res.append((not bad, "ok " + name if not bad else "FAIL %s: %s" % (name, "; ".join(bad))))
     return res

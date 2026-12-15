@@ -1,0 +1,74 @@
+port module RxWrap exposing (main)
+
+-- GUI-R3b: Ficus.Host.Dialog and Ficus.Host.File against the scripted GUI host (ficus-tests/hostrx/host_cases.py): `go` starts one call
+-- by name, `say` tells the result.
+
+import Ficus.Host as Host
+import Ficus.Host.Dialog as Dialog
+import Ficus.Host.File as File
+import Task exposing (Task)
+
+
+port go : (String -> msg) -> Sub msg
+
+
+port say : String -> Cmd msg
+
+
+type Msg
+    = Go String
+    | Got String (Result String String)
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = update
+        , subscriptions = \_ -> go Go
+        }
+
+
+path : Maybe String -> String
+path m =
+    case m of
+        Just p ->
+            "Just " ++ p
+
+        Nothing ->
+            "Nothing"
+
+
+wrapped : Task Host.Error a -> (a -> String) -> Task String String
+wrapped task show =
+    task |> Task.map show |> Task.mapError Debug.toString
+
+
+ask : String -> Task String String -> ( (), Cmd Msg )
+ask label task =
+    ( (), Task.attempt (Got label) task )
+
+
+update : Msg -> () -> ( (), Cmd Msg )
+update msg _ =
+    case msg of
+        Go "open" ->
+            ask "open" (wrapped (Dialog.open { title = "Open \"it\"" }) path)
+
+        Go "save" ->
+            ask "save" (wrapped (Dialog.save { title = "Save", name = "a b.txt" }) path)
+
+        Go "read" ->
+            ask "read" (wrapped (File.read "/p/ü.txt") identity)
+
+        Go "write" ->
+            ask "write" (wrapped (File.write "/p/q.txt" "line 1\nline \"2\" ü") (\_ -> "written"))
+
+        Go other ->
+            ( (), say ("unknown " ++ other) )
+
+        Got label (Ok text) ->
+            ( (), say (label ++ " ok " ++ text) )
+
+        Got label (Err text) ->
+            ( (), say (label ++ " err " ++ text) )

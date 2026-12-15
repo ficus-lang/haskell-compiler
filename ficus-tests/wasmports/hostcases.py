@@ -14,14 +14,17 @@ GUI-R3a: hostapi/src/HostApi.fic calls the public Ficus.Host.call against a mock
 (hostapi_run.mjs), on three builds: the reactor, the counted one, and JavaScript (`make --output=HostApi.js`); every stdout must be
 hostapi/expected/<scenario>.out. Scenarios: answer, errors (every code of the raw error, an unknown one, none), kill (before the
 answer), stale (the answer to a killed call comes while a new one waits), same (one Task value run three times, one of them killed),
-two (answered out of order), unknown (inherited names are no services), nohosts (an ordinary browser), proxy (the GUI host's form)."""
+two (answered out of order), unknown (inherited names are no services), nohosts (an ordinary browser), proxy (the GUI host's form).
+GUI-R3b: dialog, file (Ficus.Host.Dialog and Ficus.Host.File: the request as sent, the answers; "" is Nothing), wrapper-errors (every code of
+the host's errors through the wrappers: NoHost, NotAllowed, BadRequest, Failed, an unknown code), dialog-kill (the cancel reaches the host), nohosts-wrappers (no ficusHosts: NoHost from each)."""
 import os, re, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DRIVER = os.path.join(HERE, "host_run.mjs")
 CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
 SCENARIOS = ["resolve", "reject", "order", "kill", "stale", "sync", "unknown", "stopin"]
-API = ["answer", "errors", "kill", "stale", "same", "two", "unknown", "nohosts", "proxy"]     # GUI-R3a
+API = ["answer", "errors", "kill", "stale", "same", "two", "unknown", "nohosts", "proxy",     # GUI-R3a
+       "dialog", "file", "wrapper-errors", "dialog-kill", "nohosts-wrappers"]     # GUI-R3b
 PROGRAM = {"host": "W2bHost", "hostapi": "HostApi"}
 ENV = {"FIC_TIME": "1700000000000", "TZ": "UTC"}
 STACK = 8388608                                       # terminal/src/Wasm.hs stackSize
