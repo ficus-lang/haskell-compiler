@@ -1,7 +1,7 @@
 # GUI-R2 and GUI-R3a: what the GUI host must provide
 
 For the GUI planner. Compiler branch `feat/gui-r3a`; spec: gui-host `docs/GUI-E-DESIGN.md`, sections 1 to 3. Read against gui-host
-`gui-e3`: nothing there has to change, except where marked **Open**.
+`gui-e3`: nothing there has to change.
 
 `Ficus.Host` (`.fic` only) has `Error(..)`, `call`, `toError` and `errorToString`, as in section 1. `call service request` fails with
 the raw text. Not there yet: `Ficus.Host.Dialog`, `Ficus.Host.File` (R3b), and `"allow"` checked by make (R3c).
@@ -16,7 +16,7 @@ the raw text. Not there yet: `Ficus.Host.Dialog`, `Ficus.Host.File` (R3b), and `
   as its JSON. `token` only tells calls apart.
 - To refuse, reject with `new Error("CODE: text")`.
 - `Process.kill` aborts `signal`. A later answer is dropped, so it does no harm.
-- **Open:** the README promises `ficusHosts` on WASM pages. Packed JavaScript pages need it too.
+- Packed JavaScript pages need `ficusHosts` too. The host does inject it there; only its README says WASM pages.
 
 ## Native programs
 
