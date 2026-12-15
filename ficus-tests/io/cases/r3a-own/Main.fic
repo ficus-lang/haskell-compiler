@@ -1,0 +1,17 @@
+module Main exposing (main)
+
+-- GUI-R3a: a module Ficus.Host of the project wins over the overlay's, and its `call` is its own code
+
+import Cli
+import Console
+import Ficus.Host
+import Task
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Ficus.Host.call "dialog.open" "x"
+            |> Task.andThen Console.printLine
+            |> Task.map (\_ -> 0)
+        )

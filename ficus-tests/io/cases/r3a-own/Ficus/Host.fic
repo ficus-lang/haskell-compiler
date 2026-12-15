@@ -1,0 +1,12 @@
+module Ficus.Host exposing (call)
+
+import Task exposing (Task)
+
+
+type Marker
+    = Mine
+
+
+call : String -> String -> Task String String
+call service request =
+    Task.succeed (service ++ "(" ++ request ++ ") answered by the project")

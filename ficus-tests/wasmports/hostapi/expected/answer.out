@@ -1,0 +1,6 @@
+host: start 
+host: start hëllo: 😀
+json: Ok "{\"n\":1}"
+text: Ok "hëllo: 😀"
+empty: Ok ""
+done: answer

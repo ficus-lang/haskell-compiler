@@ -17,6 +17,8 @@ Plus: without a wasi-sdk the default is Elm's JavaScript page and a one-line not
 for byte; `--output=X.wasm` alone implies --target=wasm; a Cli.program (by main's type) without --output gives the executable
 `Hello` in the current directory (native; Hello.wasm with --target=wasm; native also without a wasi-sdk and with --debug, after a
 JavaScript build), two Cli entries are an error asking for --output, and a directory named Hello stops it with a clear error. Prints the page sizes (embedded page, its .wasm, Elm's page) and `webhtml: N cases, F failed`.
+host-* (GUI-R2, GUI-R3a): WHost.fic calls Ficus.Host.call in both WASM pages and in the JavaScript page, answered by a ficusHosts of the
+page (drive.mjs "hosts") and NoHost without one; NoHost under wasmtime.
 Needs WASI_SDK_PATH."""
 import argparse, concurrent.futures, gzip, json, os, re, shutil, subprocess, sys, tempfile, threading
 
@@ -155,6 +157,26 @@ def other_cases(elm, home, work):
                   and not os.path.exists(os.path.join(d, "elm.js")) and "Notice:" not in text)
             text += r[1] + r[2]
         res.append((ok, "%s cli-%s: make %s%s" % ("ok  " if ok else "FAIL", tag, " ".join(args), "" if ok else ": " + text[-500:])))
+    # GUI-R2, GUI-R3a: src/WHost.fic in the two WASM pages and in Elm's JavaScript page, with the GUI host's ficusHosts and without it
+    answered, refused = '"echo: Ok \\"to hi\\""', '"echo: Err NoHost"'
+    def host(tag, args, html):
+        d = project(os.path.join(work, "host-" + tag), "fic", True)
+        rc, out, err = sh([elm, "make", "src/WHost.fic"] + args, d, env)
+        for hosts, want in (({"echo": "to "}, answered), ({}, refused)):
+            script = os.path.join(d, "host.json")
+            with open(script, "w") as f: json.dump({"until": 200, "hosts": hosts} if hosts else {"until": 200}, f)
+            r = drive(html, script, d) if rc == 0 else (1, "", out + err)
+            ok = r[0] == 0 and want in r[1] and '"other: Err NoHost"' in r[1]
+            res.append((ok, "%s host-%s: ficusHosts %s%s" % ("ok  " if ok else "FAIL", tag, "answers" if hosts else "undefined: NoHost", "" if ok else ": " + (r[1] + r[2])[-500:])))
+    host("embedded", [], "index.html")
+    host("separate", ["--output=out/page.html", "--target=wasm"], os.path.join("out", "page.html"))
+    host("js", ["--output=js.html"], "js.html")
+    if shutil.which("wasmtime"):     # a WASM command has no host either
+        d = project(os.path.join(work, "host-command"), "fic", True)
+        rc, out, err = sh([elm, "make", "src/WHost.fic", "--output=w.wasm"], d, env)
+        r = sh(CAP + ["wasmtime", "w.wasm"], d) if rc == 0 else (1, "", out + err)
+        ok = r[0] == 0 and sorted(r[1].splitlines()) == ["echo: Err NoHost", "other: Err NoHost"]
+        res.append((ok, "%s host-command: NoHost under wasmtime%s" % ("ok  " if ok else "FAIL", "" if ok else ": " + (r[1] + r[2])[-500:])))
     cli("native", ["src/Hello.fic"])
     cli("wasm", ["src/Hello.fic", "--target=wasm"], expect="Hello.wasm", run=bool(shutil.which("wasmtime")))
     cli("nosdk", ["src/Hello.fic"], extra_env={"WASI_SDK_PATH": os.path.join(work, "no-sdk")})

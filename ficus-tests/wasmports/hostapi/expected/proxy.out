@@ -1,0 +1,6 @@
+host: start x
+unknown: Err "bad-request: unknown service a.b"
+  error: BadRequest "unknown service a.b"
+  says: "bad request: unknown service a.b"
+known: Ok "x"
+done: proxy

@@ -1,0 +1,46 @@
+module Main exposing (main)
+
+{-| GUI-R3a: Ficus.Host.call in a program without a GUI host (a native executable, node): `no-host` at once, the program goes on; two
+calls at once, a call from a Concurrent process (on a worker thread in C), and a killed process that was about to call. -}
+
+import Cli
+import Concurrent
+import Console
+import Ficus.Host as Host
+import Process
+import Task exposing (Task)
+
+
+say : String -> Task String String -> Task x ()
+say label task =
+    Task.onError (\e -> Console.printLine (label ++ ": " ++ e ++ " / " ++ Host.errorToString (Host.toError e)))
+        (Task.andThen (\a -> Console.printLine (label ++ ": answered " ++ a)) task)
+
+
+main : Cli.Program
+main =
+    Cli.program never
+        (say "one" (Host.call "dialog.open" "{}")
+            |> Task.andThen (\_ -> say "two" (Task.map2 (++) (Host.call "file.read" "/a") (Host.call "file.read" "/b")))
+            |> Task.andThen (\_ -> Concurrent.spawn (Host.call "from a process" ""))
+            |> Task.andThen Concurrent.await
+            |> Task.andThen
+                (\exit ->
+                    Console.printLine
+                        (case exit of
+                            Concurrent.Done a ->
+                                "process: " ++ a
+
+                            Concurrent.Failed e ->
+                                "process failed: " ++ e
+
+                            Concurrent.Killed ->
+                                "process killed"
+                        )
+                )
+            |> Task.andThen (\_ -> Process.spawn (Process.sleep 30 |> Task.andThen (\_ -> say "never" (Host.call "x" ""))))
+            |> Task.andThen Process.kill
+            |> Task.andThen (\_ -> Process.sleep 60)
+            |> Task.andThen (\_ -> Console.printLine "end")
+            |> Task.map (\_ -> 0)
+        )

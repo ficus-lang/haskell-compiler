@@ -42,6 +42,9 @@ compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 # WEB-size2: the embedded page's unpacking of its .wasm
 runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
+# GUI-R3a: Ficus.Host (its overlay module and Ficus.Mono.HostApi take the lines below: @shared, @c)
+runtime/fic_host_task.h runtime/fic_host_call.js : hostrx wasm-ports wasmyield webhtml io effects-e2 effects-e3
+compiler/src/Ficus/Mono/HostApi.hs : @shared
 runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx t1c4r win     # R4a: the GUI host's native reactor (no program's C reads them)
 runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # GUI-R5: the shim's transports
 runtime/fic_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3     # COMPAT-3: the DOM layer (guards, outside changes)
