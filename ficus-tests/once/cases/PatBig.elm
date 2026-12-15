@@ -14,4 +14,4 @@ main =
         _ =
             Debug.log "int" (modBy 1 (big + List.length []))
     in
-    text s
+    text "done"

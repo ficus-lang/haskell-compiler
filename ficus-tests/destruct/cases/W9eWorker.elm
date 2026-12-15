@@ -1,4 +1,3 @@
--- AT-USE rhs (the uses in update are specialized after the let: Elm evaluates the right hand side once, this compiler at each use)
 module Main exposing (main)
 
 import Task

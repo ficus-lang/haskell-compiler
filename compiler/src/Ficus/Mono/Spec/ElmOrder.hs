@@ -9,7 +9,7 @@ module Ficus.Mono.Spec.ElmOrder
 --
 -- Generate.JavaScript walks from `main` depth first and puts a definition after everything it refers to, also what it refers to inside
 -- a function. The references of a definition are a `Set Opt.Global`, visited in ascending order: by the name, then the module, then the
--- package. (Spec.Keys `ordered` is the same walk, but takes the references as they stand in the body.) Only a `Debug.log` makes the order visible,
+-- package, each in the order of Elm's `Name` (RowShape.nameOrder: shorter names first, then by bytes). (Spec.Keys `ordered` is the same walk, but takes the references as they stand in the body.) Only a `Debug.log` makes the order visible,
 -- so only a program in which two values can print at the start takes this order; every other one keeps its own, and its C text.
 --
 -- A lambda or local function is a clone of its own here and a part of the definition around it in Elm: what it refers to counts as
@@ -24,6 +24,7 @@ import qualified Data.Set as Set
 import Ficus.Mono.Class (Key(..))
 import Ficus.Mono.Ir
 import Ficus.Mono.Once (Loggers, floats, logsAtStart)
+import Ficus.Mono.RowShape (nameOrder)
 
 
 -- | the references of a clone in Elm's order; Nothing: the order cannot be seen
@@ -53,9 +54,10 @@ elmRefs logs done
     -- of the instances of one definition the one at Float is first (Ficus.Mono.Once: it prints)
     position c =
       case Map.lookup c done of
-        Nothing -> (("", "", ""), 0)
+        Nothing -> (global "", 0)
         Just d -> (global (mdName d), negate (floats (key d)))
     global name =
       let (package, rest) = break (== ':') name
-          (end, start) = break (== '.') (reverse rest)
-      in (reverse end, reverse start, package)
+          (end, start) = break (== '.') (reverse (drop 1 rest))
+          (author, project) = break (== '/') package
+      in map nameOrder [ reverse end, reverse (drop 1 start), author, drop 1 project ]

@@ -158,7 +158,9 @@ ficus-tests/range3r/** : range3r     # the review of RANGE-3
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compatfix1/** : compatfix1     # COMPAT-fix1
 ficus-tests/destruct/letgen.py : destruct erase1 liftconst     # DESTRUCT-poly: their generators use it
+ficus-tests/destruct/run.py : destruct once     # ONCE-1: ficus-tests/once takes its legs
 ficus-tests/destruct/** : destruct     # DESTRUCT-poly
+ficus-tests/once/** : once     # ONCE-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
 ficus-tests/compat3/** : compat3     # COMPAT-3
 ficus-tests/err7/** : err7     # ERR-7

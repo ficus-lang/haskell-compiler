@@ -6,7 +6,8 @@ values start in Elm's order when several of them can log (Spec.ElmOrder).
 
 cases/*.elm, *.fic: one module each. expected/NAME.out (--golden): Elm 0.19.3's JavaScript under node (Debug.log lines), then the line
 `done` of Ficus's static view; for a .fic file the JavaScript that this compiler makes. KNOWN: differences from Elm that stay until
-ONCE-b, with the lines that Ficus prints; a KNOWN case that equals Elm fails the step (take it off the list).
+ONCE-b, with the lines that Ficus prints; a KNOWN case that equals Elm fails the step (take it off the list). INT: the lines with the
+range of Int.
 CRASH: programs that end in Debug.todo after some lines.
 
 Legs: the four of ficus-tests/destruct (--rc gcc -O2 without a warning, --rc gcc ASan + UBSan with 0 live objects, --no-rc gcc -O2,
@@ -29,8 +30,11 @@ spec = importlib.util.spec_from_file_location("destruct_run", os.path.join(HERE,
 destruct = importlib.util.module_from_spec(spec); spec.loader.exec_module(destruct)
 CAP, LEGS, RT, WS, Run, clean = destruct.CAP, destruct.LEGS, destruct.RT, destruct.WS, destruct.Run, destruct.clean
 DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
-KNOWN = {"E7": "r0: False\ndone\n",              # two instances of a function are two functions: `==` gives False (Elm: the same one, True)
-         "E8": 'r0: (False,"nan")\ndone\n'}       # two instances of a list with NaN (Elm: the same list, True)
+KNOWN = {"E7": ("", 1),              # `==` on two instances of one function: stops, "Trying to use `(==)` on functions" (Elm: the same function, True)
+         "E8": ('r0: (False,"nan")\ndone\n', 0)}     # two instances of a list with NaN (Elm: the same list, True)
+# the instance at Int computes with 64 bit integers (a decision of its own, not one of evaluation): 2 ^ 70 is 0, 2 ^ -1 is 0
+INT = {"Big": ("rhs: 1.1805916207174113e+21\nflt: 1.1805916207174113e+21\nint: 0\ndone\n", 0),
+       "Num": ("mid: (9007199254740995,9007199254740992)\nhalf: (2,1)\nbig: (2,1.1805916207174113e+21)\ndone\n", 0)}
 CRASH = ["Crash"]
 MT = ["Mt"]
 CASES = sorted(os.listdir(os.path.join(HERE, "cases")))
@@ -66,13 +70,14 @@ def golden(a, t, env, tmp, case):
 
 
 def check(t, tag, name, r, want, live):
-    got = clean(r.stdout)
-    if name in KNOWN:
-        if got == want: t.fail("%s: equals Elm now: take it off KNOWN" % tag); return
-        want = KNOWN[name]
-    if (r.returncode != 0) != (name in CRASH) or r.returncode < 0: t.fail("%s: exit %d: %s" % (tag, r.returncode, r.stderr[:600]))
+    got, code = clean(r.stdout), 1 if name in CRASH else 0
+    listed = KNOWN.get(name) or INT.get(name)
+    if listed:
+        if (got, r.returncode) == (want, code): t.fail("%s: equals Elm now: take it off KNOWN" % tag); return
+        want, code = listed
+    if r.returncode != code: t.fail("%s: exit %d: %s" % (tag, r.returncode, r.stderr[:600]))
     elif got != want: t.fail("%s: output differs:\n--- got\n%s--- want\n%s" % (tag, got, want))
-    elif live and name not in CRASH and not any(l.startswith("FIC_STATS:") and " live 0 " in l for l in r.stderr.splitlines()):
+    elif live and code == 0 and not any(l.startswith("FIC_STATS:") and " live 0 " in l for l in r.stderr.splitlines()):
         t.fail("%s: not 0 live objects at the end: %s" % (tag, r.stderr[-300:]))
     else: t.good(tag)
 

@@ -1,0 +1,9 @@
+keep: []
+part: <function>
+go: 1
+called: (1,"a")
+r1: (1,[1],(1,"a"))
+go: "s"
+called: ("a",5)
+r2: ("s",["s"],("a",5))
+done
