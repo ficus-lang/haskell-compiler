@@ -16,6 +16,7 @@ module GuiApp
   , shareDir
   , outputId
   , noHostProblem
+  , windowsNameNote
   )
   where
 
@@ -46,7 +47,7 @@ import qualified System.Directory as Dir
 import qualified System.Environment as Env
 import qualified System.Exit as Exit
 import qualified System.FilePath as FP
-import System.IO (hClose, openBinaryTempFile)
+import System.IO (hClose, hPutStrLn, openBinaryTempFile, stderr)
 import System.Posix.Types (CMode(..))
 import qualified System.Process as Proc
 
@@ -57,6 +58,7 @@ import qualified Json.String as Json
 import qualified Root as R
 import Terminal (Parser(..))
 import qualified Wasm
+import qualified Win64
 
 
 -- | what the checks before the build settle: where to write, what the app is made of, the app id
@@ -65,6 +67,7 @@ data Plan =
     { _out :: FilePath
     , _kind :: Kind
     , _id :: String
+    , _win :: Bool             -- WIN-A: --target=win64 or win64-wasm: _out is NAME.exe and the host is Windows's
     }
 
 
@@ -96,23 +99,27 @@ shareDir =
 prepare :: FilePath -> Maybe String -> [FilePath] -> Bool -> Maybe Wasm.Target -> IO (Either String Plan)
 prepare out idFlag paths debug target =
   do  share <- shareDir
-      let host = share FP.</> "gui-host"
-      let native = share FP.</> "gui-native"
+      -- WIN-A (rev 804): a Windows app takes its host files from beside the Linux ones, whatever the build host is
+      let win = Win64.isWindows target
+      let host = share FP.</> (if win then "gui-host.exe" else "gui-host")
+      let native = share FP.</> (if win then "gui-native-win64" else "gui-native")
+      let written = if win then Win64.exeName out else out
       let name = maybe (FP.takeBaseName out) id idFlag     -- for the report; the id itself is outputId's
       hasHost <- Dir.doesFileExist host
       missing <- filterMissing [ native FP.</> file | file <- [ "libficgui.a", "fic_host.h", "link.txt" ] ]
-      isDir <- Dir.doesDirectoryExist out
-      let isNative = target /= Just Wasm.TargetWasm     -- GUI-R4f (rev 575): native is the default, --target=wasm the WASM app
+      isDir <- Dir.doesDirectoryExist written
+      -- GUI-R4f (rev 575): native is the default; --target=wasm (on Windows: win64-wasm) the WASM app
+      let isNative = target /= Just Wasm.TargetWasm && target /= Just Wasm.TargetWin64Wasm
       return $
         case () of
           _ | length paths /= 1 -> Left (entryProblem out)
             | debug -> Left (debugProblem out)
-            | isDir -> Left (directoryProblem out)
+            | isDir -> Left (directoryProblem written)
             | null (outputId out idFlag) -> Left (noIdProblem name (idFlag /= Nothing))
-            | isNative, file : _ <- missing -> Left (noNativeProblem file)
-            | isNative -> Right (Plan out (NativeApp native) (outputId out idFlag))
-            | not hasHost -> Left (noHostProblem host)
-            | otherwise -> Right (Plan out (WasmApp host) (outputId out idFlag))
+            | isNative, file : _ <- missing -> Left (if win then noWindowsNativeProblem file else noNativeProblem file)
+            | isNative -> Right (Plan written (NativeApp native) (outputId out idFlag) win)
+            | not hasHost -> Left (if win then noWindowsHostProblem host else noHostProblem host)
+            | otherwise -> Right (Plan written (WasmApp host) (outputId out idFlag) win)
   where
     filterMissing [] = return []
     filterMissing (file : files) =
@@ -207,11 +214,15 @@ payloadVersion = 2
 
 -- | write the app: the generic part of the host, the page, gui.json, the id and the trailer; mode 0755
 pack :: Plan -> FilePath -> BS.ByteString -> IO ()
-pack (Plan out kind name) pagePath json =
+pack (Plan out kind name win) pagePath json =
   do  hostPath <- case kind of
                     WasmApp host -> return host
                     NativeApp _ -> ioError (userError "GuiApp.pack: a native app is packed by its own executable")
-      host <- genericPart <$> BS.readFile hostPath
+      bytes <- BS.readFile hostPath
+      -- WIN-A (PAYLOAD.md, PE files): the payload of a signed host would be after the certificate table: drop the signature
+      let (unsigned, wasSigned) = if win then dropSignature bytes else (bytes, False)
+      if wasSigned then hPutStrLn stderr ("Note: the signature of " ++ hostPath ++ " is dropped: sign " ++ out ++ " after this build.") else return ()
+      let host = genericPart unsigned
       page <- BS.readFile pagePath
       let ident = BS8.pack name
       let pageOff = BS.length host
@@ -231,7 +242,16 @@ pack (Plan out kind name) pagePath json =
 -- | R4b: `APP pack page -o X.gui --id NAME`, where APP is the linked program and gui.json goes in from beside the page. Packed
 -- into a temporary file beside the output (as writeExecutable), and APP is removed. Left = the report
 packNative :: Plan -> FilePath -> FilePath -> BS.ByteString -> IO (Either String ())
-packNative (Plan out _ name) app page json =
+packNative plan@(Plan out _ name win) app page json
+  -- WIN-A: a Windows program cannot run here, so the compiler packs it itself
+  | win =
+      do  outcome <- Exception.try (pack plan { _kind = WasmApp app } page json)
+          Dir.removeFile app
+          return $
+            case outcome of
+              Right () -> Right ()
+              Left e -> Left (packProblem out (show (e :: Exception.IOException)))
+  | otherwise =
   do  let beside = FP.replaceFileName page "gui.json"
       stale <- Dir.doesFileExist beside
       if stale then Dir.removeFile beside else return ()
@@ -258,6 +278,33 @@ packNative (Plan out _ name) app page json =
       do  there <- Dir.doesFileExist tmp
           if there then Dir.removeFile tmp else return ()
           return (Left (packProblem out why))
+
+
+-- | PAYLOAD.md, "PE files": a signed PE file without its certificate table and with an empty security directory, and whether it
+-- was signed. Any other file as it is. The up to 7 zero bytes a signer puts before the table go too, when a payload ends there
+dropSignature :: BS.ByteString -> (BS.ByteString, Bool)
+dropSignature file =
+  if signed then (trimmed (BS.take entry file <> BS.replicate 8 0 <> BS.take (tableOff - entry - 8) (BS.drop (entry + 8) file)), True)
+  else (file, False)
+  where
+    size = BS.length file
+    pe = le 60 4
+    magicNumber = le (pe + 24) 2
+    entry = pe + 24 + (if magicNumber == 0x20b then 144 else 128)     -- data directory 4
+    tableOff = le entry 4
+    tableLen = le (entry + 4) 4
+    signed =
+      size >= 64 && BS.take 2 file == "MZ" && pe + 26 <= size && BS.take 4 (BS.drop pe file) == "PE\0\0"
+      && (magicNumber == 0x10b || magicNumber == 0x20b) && entry + 8 <= size
+      && tableOff >= entry + 8 && tableLen > 0 && tableOff + tableLen <= size
+    le :: Int -> Int -> Int
+    le at count =
+      BS.foldr (\byte acc -> (acc `shiftL` 8) .|. fromIntegral byte) 0 (BS.take count (BS.drop at file))
+    trimmed cut =
+      case [ start | k <- [0 .. 7], let start = BS.take (BS.length cut - k) cut, magic `BS.isSuffixOf` start
+           , BS.all (== 0) (BS.drop (BS.length cut - k) cut) ] of
+        exact : _ -> exact
+        [] -> cut
 
 
 -- | PAYLOAD.md, "Writing" 1: a host that already ends in a payload is copied up to its page_off only
@@ -332,6 +379,34 @@ noNativeProblem file =
   ++ "--target=wasm: it runs your program as WebAssembly in the generic host."
 
 
+noWindowsNativeProblem :: FilePath -> String
+noWindowsNativeProblem file =
+  "@@ NO NATIVE GUI LIBRARY FOR WINDOWS\n"
+  ++ "A native Windows .gui app is your program linked with the Ficus GUI host's library for Windows, but this file is missing:\n"
+  ++ "\n"
+  ++ "    " ++ file ++ "\n"
+  ++ "\n"
+  ++ "It comes with the Windows GUI host, which this release may not have yet. --target=win64-wasm instead runs your\n"
+  ++ "program as WebAssembly in the generic Windows host."
+
+
+noWindowsHostProblem :: FilePath -> String
+noWindowsHostProblem host =
+  "@@ NO GUI HOST FOR WINDOWS\n"
+  ++ "A Windows .gui app is a copy of the Ficus GUI host for Windows with your page appended, but there is no host at\n"
+  ++ "\n"
+  ++ "    " ++ host ++ "\n"
+  ++ "\n"
+  ++ "It comes with the Windows GUI host, which this release may not have yet."
+
+
+-- | WIN-A (rev 654): `--output=NAME.gui` writes NAME.exe for Windows, and says so
+windowsNameNote :: Plan -> String
+windowsNameNote plan =
+  "Note: a Windows app is a .exe file, so --output=" ++ FP.takeFileName (FP.replaceExtension (_out plan) "gui")
+  ++ " wrote " ++ _out plan ++ "."
+
+
 -- | GUI-R4f: a native .gui (the default) without a C compiler
 noCompilerProblem :: FilePath -> String -> String
 noCompilerProblem out problem =
@@ -341,7 +416,8 @@ noCompilerProblem out problem =
   ++ "\n"
   ++ "Or build the WebAssembly app, which needs no C compiler:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output=" ++ out ++ " --target=wasm"
+  ++ "    ficus make src/Main.fic --output="
+  ++ (if FP.takeExtension out == ".exe" then FP.replaceExtension out "gui" ++ " --target=win64-wasm" else out ++ " --target=wasm")
 
 
 nativeUnsupportedProblem :: FilePath -> String

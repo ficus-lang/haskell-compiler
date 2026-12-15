@@ -93,9 +93,9 @@ isCliMain main =
 
 -- | the executable of a Cli.program built without --output, in the current directory: src/Main.fic gives Main (Main.exe on
 -- Windows, Main.wasm with --target=wasm); Left: the report when a directory has that name
-cliExe :: FilePath -> Bool -> IO (Either String FilePath)
-cliExe entry wasm =
-  do  let name = FP.takeBaseName entry ++ (if wasm then ".wasm" else if System.Info.os == "mingw32" then ".exe" else "")
+cliExe :: FilePath -> Bool -> Bool -> IO (Either String FilePath)
+cliExe entry wasm windows =      -- windows: --target=win64 (WIN-A)
+  do  let name = FP.takeBaseName entry ++ (if wasm then ".wasm" else if windows || System.Info.os == "mingw32" then ".exe" else "")
       isDir <- Dir.doesDirectoryExist name
       return $
         if not isDir then Right name else

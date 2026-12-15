@@ -38,6 +38,8 @@ import qualified WasmYieldO9
 data Target
   = TargetNative
   | TargetWasm
+  | TargetWin64        -- WIN-A (Win64)
+  | TargetWin64Wasm    -- WIN-A: the WebAssembly page in a Windows .gui (GuiApp)
   deriving (Eq)
 
 

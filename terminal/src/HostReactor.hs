@@ -68,7 +68,9 @@ compile ccFlag debug harden dir cFile app objects linkFlags =
     linkTitle = "@@ NATIVE GUI LINK FAILED"
     linkWhy =
       "The program could not be linked with the GUI host's library, as link.txt of\n\n    " ++ dir ++ "\n\n"
-      ++ "says. The link needs the GLib development files (Fedora: glib2-devel; Debian and Ubuntu: libglib2.0-dev)."
+      ++ "says."
+      ++ (if FP.takeFileName dir == "gui-native-win64" then ""     -- WIN-A: link.txt names only Windows and toolchain libraries
+          else " The link needs the GLib development files (Fedora: glib2-devel; Debian and Ubuntu: libglib2.0-dev).")
 
 
 -- | link.txt's line split at spaces, then `{dir}` replaced in each word (so a directory with spaces stays one argument)

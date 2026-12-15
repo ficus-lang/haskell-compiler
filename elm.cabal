@@ -122,6 +122,7 @@ executable ficus
         WasmReactor
         HostReactor
         NativeHarden
+        Win64
         WebHtml
         MakeRefusals
         WasmYield

@@ -53,9 +53,12 @@ def main():
         os.makedirs(d)
     cases = []      # (name, expected exit code, arguments)
 
-    def add(name, cfile, extra=(), args=(), code=0, run_env=None, expected=None):
-        """cross-build cfile; the expected output is `expected`, else what a Linux build of cfile prints"""
-        sh([mingw] + FLAGS + list(extra) + [cfile, "-o", os.path.join(kit, "exe", name + ".exe"), "-lm", "-static"])
+    def add(name, cfile, extra=(), args=(), code=0, run_env=None, expected=None, built=None):
+        """cross-build cfile (or take `built`); the expected output is `expected`, else what a Linux build of cfile prints"""
+        if built:
+            shutil.copy(built, os.path.join(kit, "exe", name + ".exe"))
+        else:
+            sh([mingw] + FLAGS + list(extra) + [cfile, "-o", os.path.join(kit, "exe", name + ".exe"), "-lm", "-static"])
         dest = os.path.join(kit, "expected", name + ".out")
         if expected:
             shutil.copy(expected, dest)
@@ -92,9 +95,10 @@ def main():
     def program(name, case_dir, **kw):
         proj = os.path.join(work, "p_" + name)
         io.setup(case_dir, proj)
-        c = os.path.join(work, name + ".c")
-        sh([elm, "make", "src/Main.fic", "--output=" + c, "--rc", "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
-        add(name, c, **kw)
+        # WIN-A: built by the compiler's own Windows recipe; the Linux reference is built from the same C
+        sh([elm, "make", "src/Main.fic", "--output=" + name, "--target=win64", "--cc=" + mingw, "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
+        c = os.path.join(proj, "elm-stuff", "ficus-native", name + ".exe.c")
+        add(name, c, built=os.path.join(proj, name + ".exe"), **kw)
 
     program("probe", os.path.join(HERE, "probe"))
     program("timer", os.path.join(TESTS, "io", "cases", "iob-clock"))

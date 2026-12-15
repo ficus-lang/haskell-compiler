@@ -7,6 +7,7 @@ module Native
   , runCc
   , ccFlags
   , resolve
+  , findProg
   )
   where
 

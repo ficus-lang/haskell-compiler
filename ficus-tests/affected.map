@@ -52,6 +52,9 @@ runtime/** : @c
 # a core package read by one step only (VENDOR-la); the table itself (builder/) takes every step
 core-packages/elm-explorations/linear-algebra/** : corepkg-la
 
+# WIN-A: --target=win64 and its gate step
+terminal/src/Win64.hs ficus-tests/win/** : win guiapp gui-cmd webhtml dx0
+
 # TEST-1: `ficus test` and its runner's sources
 terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0
 
