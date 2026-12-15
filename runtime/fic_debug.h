@@ -20,8 +20,15 @@ static fic_ref fic_show_string(fic_ref s) {
   return r;
 }
 
+/* ONCE-c (Ficus.Mono.Once): above 0 while a later instance of a value is evaluated, which Elm evaluates once: Debug.log is silent */
+#ifndef FIC_MT
+static int64_t fic_hushed = 0;
+#else
+static FIC_TLS int64_t fic_hushed = 0;
+#endif
 /* Debug.log: `tag: value` on its own line */
 static void fic_log(fic_ref tag, fic_ref shown) {
+  if (fic_hushed > 0) return;
 #ifndef FIC_MT
 #else
   flockfile(stdout);                                                /* T1c-3: one line at a time from the workers */
@@ -37,6 +44,7 @@ static void fic_log(fic_ref tag, fic_ref shown) {
 }
 /* a log of () prints `tag: ()` as Elm does (run_all.py strips the trailing `: ()` on both sides) */
 static void fic_log_unit(fic_ref tag) {
+  if (fic_hushed > 0) return;
 #ifndef FIC_MT
 #else
   flockfile(stdout);                                                /* T1c-3 */

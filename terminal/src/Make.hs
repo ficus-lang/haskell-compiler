@@ -49,6 +49,9 @@ import qualified Ficus.Mono.Lazy as Lazy
 import qualified Ficus.IterOverlay as IterOverlay
 import qualified Ficus.Mono.FileSystem as FsOverlay
 import qualified Ficus.Mono.Io as Io
+import qualified Ficus.Mono.HostApi as HostApi
+import qualified Ficus.Mono.HostServices as HostServices
+import qualified Ficus.Mono.GuiAllow as GuiAllow
 import qualified Ficus.JsOverlay as JsO
 import qualified Ficus.Mono.Print as Print
 import qualified Ficus.Mono.PortsHeader as PortsHeader
@@ -382,6 +385,17 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                         -- DESTRUCT-poly: every local variable is used at the class it is bound at (Ficus.Mono.ReprCheck)
                         Just (Right program) | errs@(_ : _) <- ReprCheck.reprCheck program -> failWith errs
                         Just (Right program) -> do
+                          -- GUI-R3c: a .gui app asks only for services that "allow" lists (Ficus.Mono.GuiAllow; the program is specialised, so
+                          -- it has the clones that main reaches, dependencies too)
+                          case guiApp of
+                            Nothing -> return ()
+                            Just (_, json) ->
+                              do  allow <- Task.io (GuiApp.allowOf json)
+                                  let calls = GuiAllow.hostCalls program
+                                  Task.io (mapM_ (Reporting.note style . GuiAllow.computedNote) (GuiAllow.hcComputed calls))
+                                  case GuiAllow.missing allow calls of
+                                    [] -> return ()
+                                    lacks -> failWith [GuiAllow.notAllowedProblem (R.manifestName root) allow lacks]
                           -- with `--rc`: the Rc pass, then its independent checker, then the generator with counts
                           -- FICUS_RC_MUTATE=n (tests of the checker): remove the n-th dup/drop the pass inserted, then check
                           mutation <- Task.io (System.Environment.lookupEnv "FICUS_RC_MUTATE")
@@ -675,6 +689,8 @@ writeOverlay root =
       writeFile (dir FP.</> Conc.concFileName) Conc.concSource     -- T1a: the Concurrent module (Ficus.Mono.Concurrent)
       writeFile (dir FP.</> Lazy.lazyFileName) Lazy.lazySource     -- LAZY-1a: the Lazy module (Ficus.Mono.Lazy)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Io.ioSources     -- IO-a: Cli and Console (Ficus.Mono.Io)
+      Dir.createDirectoryIfMissing True (FP.takeDirectory (dir FP.</> HostApi.hostFileName))
+      writeFile (dir FP.</> HostApi.hostFileName) HostApi.hostSource     -- GUI-R3a: Ficus.Host (Ficus.Mono.HostApi)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.sizedSources
       Flags.setExtraSrcDir (Just dir)
       -- the elm/parser overlay is a root module of the projects that depend on elm/parser
@@ -690,6 +706,7 @@ writeOverlay root =
       let usesJson = "\"elm/json\"" `List.isInfixOf` jsonText
       let usesBytes = "\"elm/bytes\"" `List.isInfixOf` jsonText
       let usesRegex = "\"elm/regex\"" `List.isInfixOf` jsonText
+      writeWrapperFiles dir usesJson     -- GUI-R3b: Ficus.Host.Dialog, Ficus.Host.File, with elm/json only
       writeFile (dir FP.</> "FileSystem.fic") (FsOverlay.fileSystemSource usesBytes usesTime)     -- IO-d: Bytes and Time.Posix parts as listed
       writeFile (dir FP.</> "Console.fic") (Stdin.consoleSource usesBytes)     -- IO-c: readChunk and readAllBytes as listed
       let optional used name source =
@@ -738,7 +755,9 @@ writeJsOverlays root =
             "Console" -> o { JsO.joSource = conText }
             "Iter" | own -> o { JsO.joSource = IterOverlay.iterNoVectorSource }
             _ -> o
-      mapM_ (\o -> writeIfChanged dir (srcOf o)) JsO.jsOverlays     -- IO-d
+      let usesJson = "\"elm/json\"" `List.isInfixOf` jsonText
+      mapM_ (\o -> writeIfChanged dir (srcOf o)) [ o | o <- JsO.jsOverlays, usesJson || JsO.joModule o `notElem` HostServices.wrapperModuleNames ]     -- IO-d
+      if usesJson then return () else removeWrapperFiles dir     -- GUI-R3b
       Flags.setExtraSrcDir (Just dir)
       return []
   where
@@ -746,7 +765,22 @@ writeJsOverlays root =
       do  let file = dir FP.</> JsO.joFile o
           old <- Dir.doesFileExist file
           same <- if old then (== JsO.joSource o) <$> readFileStrict file else return False
+          Dir.createDirectoryIfMissing True (FP.takeDirectory file)     -- GUI-R3a: Ficus/Host.fic
           if same then return () else writeFile file (JsO.joSource o)
+
+
+-- | GUI-R3b: the wrappers of the GUI host's services (Ficus.Mono.HostServices) use elm/json: written to the overlay directory when the
+-- manifest lists it, else removed
+writeWrapperFiles :: FilePath -> Bool -> IO ()
+writeWrapperFiles dir usesJson =
+  if usesJson
+    then mapM_ (\(n, src) -> do { Dir.createDirectoryIfMissing True (FP.takeDirectory (dir FP.</> n)); writeFile (dir FP.</> n) src }) HostServices.wrapperFiles
+    else removeWrapperFiles dir
+
+
+removeWrapperFiles :: FilePath -> IO ()
+removeWrapperFiles dir =
+  mapM_ (\(n, _) -> do { there <- Dir.doesFileExist (dir FP.</> n); if there then Dir.removeFile (dir FP.</> n) else return () }) HostServices.wrapperFiles
 
 
 -- | does a source directory of elm.json hold a module named `Vector` (`Vector.elm` or `Vector.fic`)?

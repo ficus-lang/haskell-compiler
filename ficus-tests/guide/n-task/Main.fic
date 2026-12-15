@@ -6,7 +6,7 @@ import Task
 main : Program () () ()
 main =
     Platform.worker
-        { init = \_ -> ( (), Task.perform (\_ -> ()) (Task.succeed ()) )
+        { init = \_ -> ( (), Task.perform (\_ -> Debug.log "task done" ()) (Task.succeed ()) )
         , update = \_ m -> ( m, Cmd.none )
         , subscriptions = \_ -> Sub.none
         }

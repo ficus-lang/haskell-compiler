@@ -1,7 +1,7 @@
 module Main exposing (main)
 import Html exposing (text)
 
--- PER-TYPE rhs: the right hand side runs once per type (rev 779)
+-- the right hand side runs once per type, with Debug.log silent after the first (ONCE-1)
 
 -- order and count of effects in the copied right hand side
 f : Int -> ( Int, Float )

@@ -1,0 +1,75 @@
+port module S3Views exposing (main)
+
+{- STR-3: suffix views through ports: a long String comes in from the host, its suffixes go out as a String, in a record, in a list and
+   as a Json.Value, are encoded, and decoded again. A view may be the last holder of the text when the host reads it. -}
+
+import Json.Decode as D
+import Json.Encode as E
+
+
+port inn : (String -> msg) -> Sub msg
+
+
+port raw : (D.Value -> msg) -> Sub msg
+
+
+port out : String -> Cmd msg
+
+
+port rec : { rest : String, all : List String } -> Cmd msg
+
+
+port val : E.Value -> Cmd msg
+
+
+type Msg
+    = Text String
+    | Raw D.Value
+
+
+rest : String -> String
+rest s =
+    case String.uncons s of
+        Just ( _, r ) ->
+            r
+
+        Nothing ->
+            ""
+
+
+send : String -> Cmd msg
+send s =
+    let
+        back =
+            D.decodeValue D.string (E.string (String.dropLeft 10 s)) |> Result.withDefault "failed"
+    in
+    Cmd.batch
+        [ out (rest s)
+        , rec { rest = String.dropLeft 2 s, all = [ String.right 300 s, String.trimLeft s, String.slice 1 4 (String.dropLeft 1 s) ] }
+        , val (E.object [ ( String.dropLeft 1 s, E.string (rest (rest s)) ) ])
+        , out (E.encode 0 (E.string (String.dropLeft 3 s)))
+        , out (String.dropLeft 1 back)
+        ]
+
+
+main : Program () () Msg
+main =
+    Platform.worker
+        { init = \_ -> ( (), send (String.repeat 60 " abcdé中" ++ "\"\n\\") )
+        , update =
+            \msg m ->
+                case msg of
+                    Text s ->
+                        ( m, send s )
+
+                    Raw v ->
+                        ( m
+                        , case D.decodeValue (D.field "t" D.string) v of
+                            Ok s ->
+                                Cmd.batch [ out (rest s), val v ]
+
+                            Err _ ->
+                                out "wrong"
+                        )
+        , subscriptions = \_ -> Sub.batch [ inn Text, raw Raw ]
+        }

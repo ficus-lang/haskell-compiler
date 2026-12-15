@@ -1,0 +1,32 @@
+module Main exposing (main)
+
+
+sameNan : Int -> Bool
+sameNan k =
+    let
+        p =
+            ( [], [ toFloat k / toFloat k ] )
+
+        a : ( List Int, List Float )
+        a =
+            p
+
+        b : ( List String, List Float )
+        b =
+            p
+    in
+    Tuple.second a == Tuple.second b
+
+
+report : () -> ()
+report _ =
+    Debug.log "same nan list" (sameNan 0) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

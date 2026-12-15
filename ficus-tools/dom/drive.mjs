@@ -27,6 +27,7 @@
 // lists the value (checked for a checkbox or a radio button) of each input, textarea and select, which innerHTML does not show.
 // COMPAT-3: "mutate" changes the DOM outside the program (see mutate below).
 // WEB-size2: "noDecompressionStream": true (mode page) runs the page's module without the global DecompressionStream.
+// GUI-R2: "hosts": { SERVICE: PREFIX } (mode page): globalThis.ficusHosts with services that answer PREFIX + request.
 // DOM-d: "url" (the page's URL, default about:blank) for Browser.application; every snapshot starts with document.title and
 // location.href; a selector "window" or "document" is that object (Browser.Events); options.define gives own properties (a getter
 // such as document.hidden cannot be set); "history": [[ms, n], ...] calls history.go(n) at ms (back and forward buttons).
@@ -142,6 +143,9 @@ if (mode === "page") {
     return true;
   };
   if (script.noDecompressionStream) delete globalThis.DecompressionStream;     // WEB-size2: the page's own inflater
+  // GUI-R2: the GUI host's ficusHosts, as it defines it before the page's scripts
+  if (script.hosts) w.ficusHosts = globalThis.ficusHosts =
+    Object.fromEntries(Object.entries(script.hosts).map(([name, pre]) => [name, (req) => Promise.resolve(pre + req)]));
   const dir = path.dirname(path.resolve(file));
   let k = 0;
   for (const s of [...w.document.querySelectorAll("script")]) {

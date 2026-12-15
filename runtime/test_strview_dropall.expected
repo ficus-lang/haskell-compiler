@@ -1,0 +1,13 @@
+ok   every suffix: text, NUL, length, units, view from 256 bytes on, the parent owns its text
+ok   release in both orders, a view of a view, below a list
+ok   a literal as the parent
+ok   ==, compare, append, cons, reverse, right, trim of views
+ok   trim and trimRight: a view when nothing is cut at the right, white space only, empty, literals
+ok   the position cache on views: right offsets, keyed by the parent
+ok   the copy rule: at most four times the rest is kept, a shared text is not copied, the copies are bounded
+ok   nothing live
+ok   FIC_DROP_ALL: views are sound, with a string and a literal as the parent
+ok   FIC_DROP_ALL: a view that starts elsewhere
+ok   FIC_DROP_ALL: a view as the parent
+ok   FIC_DROP_ALL: no object as the parent
+ok   FIC_DROP_ALL: a string that points elsewhere

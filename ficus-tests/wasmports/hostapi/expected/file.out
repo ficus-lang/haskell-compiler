@@ -1,0 +1,9 @@
+host: file.write {"path":"/p/e","text":""}
+host: file.write {"path":"/p/\"q\".txt","text":"line 1\nline \"2\" ü😀\\"}
+host: file.read "empty"
+host: file.read "/p/ü.txt"
+write empty: Ok "written"
+write: Ok "written"
+read empty: Ok ""
+read: Ok "text of /p/ü.txt: ü😀 \"q\"\n"
+done: file

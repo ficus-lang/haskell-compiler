@@ -30,11 +30,13 @@ import Ficus.Mono.RowShape (rowParams)
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel
 import qualified Ficus.Mono.Marks as Marks
+import qualified Ficus.Mono.Once as Once
 import qualified Reporting.Annotation as A
 import Type.Dump (canonVars, kindList, moduleChars)
 import Type.Readout
 
 import Ficus.Mono.Spec.Base (typeSizeUpTo, typeSizeLimit, growthMessage, CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId)
+import qualified Ficus.Mono.Spec.ElmOrder as ElmOrder
 import Ficus.Mono.Spec.Growth (limitMessage, keySize, Verdict(..), admit)
 import Ficus.Mono.Spec.Types (patClass, classOfT, rowFieldsT, classOfM, boxed, mtypeOf, appClassOf)
 
@@ -65,8 +67,11 @@ requestRootKey mainId key =
 ordered :: Map.Map CloneId MDef -> [CloneId] -> CloneId -> [MDef]
 ordered done extra root =
   -- (A3b) the member clones of the structural helpers (`extra`) are roots too, visited before main (main stays last)
-  reverse (snd (foldl visit (Set.empty, []) (extra ++ [root])))
+  Once.silenceTops logs (reverse (snd (foldl visit (Set.empty, []) (extra ++ [root]))))
   where
+    logs = Once.loggers done
+    -- (ONCE-1) Elm's order of the references, where it can be seen
+    inOrder = case ElmOrder.elmRefs logs done root of { Just refs -> \c _ -> refs c; Nothing -> \_ d -> maybe [] exprRefs (mdBody d) }
     refsOf c = maybe [] (maybe [] exprRefs . mdBody) (Map.lookup c done)
     strongOf c = maybe [] (maybe [] (eagerRefs done) . mdBody) (Map.lookup c done)
     reachable = Set.toList (go Set.empty (extra ++ [root]))
@@ -87,7 +92,7 @@ ordered done extra root =
               in (seen', reverse [ d | m <- inits, Just d <- [Map.lookup m done] ] ++ acc')
             (Nothing, Nothing) -> (Set.insert c seen, acc)
             (Nothing, Just d) ->
-              let (seen', acc') = foldl visit (Set.insert c seen, acc) (maybe [] exprRefs (mdBody d))
+              let (seen', acc') = foldl visit (Set.insert c seen, acc) (inOrder c d)
               in (seen', d : acc')
     -- the members of a cycle, each after the members it needs when it is initialised (depth first over the eager references;
     -- a cycle of those is a bug that Elm's compiler reports earlier: the order is then as the walk finds it)

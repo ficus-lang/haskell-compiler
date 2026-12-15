@@ -69,6 +69,23 @@ The compiler finds the GUI files in `share/ficus/` beside its own `bin/` directo
 `gui-host-services.txt`): keep the unpacked layout.
 `docs/TESTERS-GUI.md` has the details.
 
+**Services of the GUI host as Tasks** (`.fic` modules, projects that list `elm/json`). `Ficus.Host.Dialog` has
+`open : { title : String } -> Task Host.Error (Maybe String)` and `save : { title : String, name : String } -> Task Host.Error (Maybe String)`
+(`Nothing`: the person cancelled), and `Ficus.Host.File` has `read : String -> Task Host.Error String` (UTF-8 text) and
+`write : String -> String -> Task Host.Error ()` (path, text); the host serves only files that the person picked in a dialog.
+`Ficus.Host.call`, `Ficus.Host.toError` and `Ficus.Host.errorToString` are the raw form. Without a GUI host (an ordinary browser, a native
+program) every call fails with `NoHost`. A `.gui` app must list the services it uses in the `"gui"` settings, in `elm.json` (inside
+`"ficus"`) or `ficus.json`:
+
+    "ficus": { "gui": { "allow": ["dialog.open", "file.read"] } }
+
+The services are `dialog.open`, `dialog.save`, `file.read` and `file.write`. `ficus make --output=x.gui` collects the services that the
+program can reach (its dependencies too) and stops with `GUI SERVICE NOT ALLOWED` when one is missing from `"allow"`; a name that the
+program computes cannot be checked, so make prints a note naming the definition and goes on (a missing grant then shows at run time as
+`NotAllowed`). A wrong shape of `"gui"` or an unknown service in `"allow"` stops make too. `"allow"` and `"ports"` are independent: neither
+grants what the other lists. Other builds do not look at `"allow"`. In a native `.gui` the list is a declaration, not a barrier: the
+program's own C can open any file.
+
 ## What Ficus adds to Elm
 
 - 64 bit `Int`, UTF-8 strings with code point `Char`s, total division and powers (see chapter 4).

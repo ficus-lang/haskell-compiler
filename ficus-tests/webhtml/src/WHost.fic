@@ -1,0 +1,20 @@
+module WHost exposing (main)
+
+-- GUI-R2, GUI-R3a: Ficus.Host.call in a page: answered by globalThis.ficusHosts when there is one, else `no-host`.
+
+import Ficus.Host as Host
+import Task
+
+
+main : Program () () ( String, Result Host.Error String )
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.batch (List.map ask [ "echo", "other" ]) )
+        , update = \( name, r ) m -> ( always m (Debug.log name r), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+ask : String -> Cmd ( String, Result Host.Error String )
+ask name =
+    Task.attempt (Tuple.pair name) (Task.mapError Host.toError (Host.call name "hi"))

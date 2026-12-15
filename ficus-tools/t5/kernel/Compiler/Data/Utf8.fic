@@ -59,7 +59,13 @@ startsWith (Utf8 prefix) (Utf8 s) =
 
 startsWithChar : (Char -> Bool) -> Utf8 t -> Bool
 startsWithChar isGood (Utf8 s) =
-    String.any isGood (String.left 1 s)
+    -- not `String.left 1`: that is half of a character above U+FFFF
+    case String.uncons s of
+        Just ( char, _ ) ->
+            isGood char
+
+        Nothing ->
+            False
 
 
 {-| The byte is ASCII: it is compared with the last character.

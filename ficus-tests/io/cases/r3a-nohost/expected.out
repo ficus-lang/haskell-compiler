@@ -1,0 +1,4 @@
+one: no-host: dialog.open / there is no GUI host
+two: no-host: file.read / there is no GUI host
+process failed: no-host: from a process
+end

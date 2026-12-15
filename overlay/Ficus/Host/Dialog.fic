@@ -1,0 +1,46 @@
+module Ficus.Host.Dialog exposing (open, save)
+
+{-| Ficus GUI-R3b: the file dialogs of the GUI host as Tasks (gui-host docs/GUI-E-DESIGN.md, section 1).
+
+    open : { title : String } -> Task Host.Error (Maybe String)
+    save : { title : String, name : String } -> Task Host.Error (Maybe String)
+
+The answer is the path that the person chose, or `Nothing` when they cancelled. A chosen path may then be read (`Ficus.Host.File.read`)
+or written (`Ficus.Host.File.write`). The services are "dialog.open" and "dialog.save": a `.gui` app lists them in `"gui": { "allow": [...] }`
+of `elm.json` or `ficus.json`, and `ficus make` refuses the app when one is missing.
+
+Importable from `.fic` modules only, and only in a project that lists `elm/json`. A module of that name in the project wins.
+
+-}
+
+import Ficus.Host as Host
+import Json.Encode as Encode
+import Task exposing (Task)
+
+
+{-| the person picks a file to open
+-}
+open : { title : String } -> Task Host.Error (Maybe String)
+open options =
+    Host.call "dialog.open" (Encode.encode 0 (Encode.object [ ( "title", Encode.string options.title ) ]))
+        |> Task.mapError Host.toError
+        |> Task.map chosen
+
+
+{-| the person picks where to save a file; `name` is the file name that the dialog suggests
+-}
+save : { title : String, name : String } -> Task Host.Error (Maybe String)
+save options =
+    Host.call "dialog.save"
+        (Encode.encode 0 (Encode.object [ ( "title", Encode.string options.title ), ( "name", Encode.string options.name ) ]))
+        |> Task.mapError Host.toError
+        |> Task.map chosen
+
+
+chosen : String -> Maybe String
+chosen path =
+    if path == "" then
+        Nothing
+
+    else
+        Just path

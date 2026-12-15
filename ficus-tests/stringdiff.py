@@ -5,14 +5,17 @@ startsWith, endsWith, length) on random strings and random indices.
   python3 ficus-tests/stringdiff.py --elm bin/elmficNN --safe tools/safe --elm-home H [--seeds 6] [--cases 300] [--elm0193 bin/elm0193]
 
 For each seed a program is generated whose cases are random strings (ASCII only, then accents and symbols of two and three UTF-8 bytes, then
-characters outside the BMP) with random indices (in range, out of range, negative) and patterns cut out of the string. Three results must agree:
-  * the model below (Python's str is a sequence of code points: decision L11, `String.length "😀"` is 1),
+characters outside the BMP) with random indices in UTF-16 units (in range, out of range, negative, inside a character) and patterns cut out
+of the string. Four results must agree (STR-2):
+  * the model below (strunits.py: UTF-16 units, U+FFFD for half a character),
   * the Ficus C program, --no-rc and --rc (gcc, with ASan/UBSan under --san),
-  * for the programs without characters outside the BMP: Elm 0.19.3 compiled to JavaScript and run under node (there UTF-16 units and code
-    points are the same, so this is the differential test against Elm). With characters outside the BMP Elm counts two units for one and can
-    cut a surrogate pair; Ficus does not (L11), so there the model is the reference and the cases with such characters are not run on Elm.
+  * the Ficus WASM program, for the texts outside the BMP (with WASI_SDK_PATH and wasmtime),
+  * Elm 0.19.3 compiled to JavaScript and run under node, which prints U+FFFD for a lone surrogate.
+Then the programs of strunits/: a lexer and the suffix views of long texts (equal to Elm), and the differences that remain (strunits.py).
 Exit status 1 on any difference. The work directory is a temporary directory that is removed at the end."""
 import argparse, os, random, shutil, subprocess, sys, tempfile
+
+import strunits
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -26,22 +29,22 @@ ALPHABETS = {
 
 
 def model(s, a, b, sub):
-    n = len(s)
+    n = strunits.units(s)
     def sl(f, t):
         if f < 0: f = max(f + n, 0)
         elif f > n: f = n
         if t < 0: t = max(t + n, 0)
         elif t > n: t = n
-        return s[f:t] if f < t else ""
+        return strunits.cut(s, f, t) if f < t else ""
     idx, i = [], 0
     if sub:
         while True:
             i = s.find(sub, i)
             if i < 0: break
-            idx.append(i); i += len(sub)
+            idx.append(strunits.units(s[:i])); i += len(sub)
     return "|".join([
         sl(a, b), "" if a < 1 else sl(0, a), "" if a < 1 else sl(-a, n), s if a < 1 else sl(a, n), s if a < 1 else sl(0, -a),
-        ",".join(map(str, idx)), str(sub in s), str(s.startswith(sub)), str(s.endswith(sub)), str(n)])
+        ",".join(map(str, idx)), str(sub in s), str(s.startswith(sub)), str(s.endswith(sub)), str(n), str(strunits.units(sl(a, b)))])
 
 
 def gen(seed, cases, kind):
@@ -49,11 +52,11 @@ def gen(seed, cases, kind):
     alpha = ALPHABETS[kind]
     out = []
     for _ in range(cases):
-        s = "".join(r.choice(alpha) for _ in range(r.choice([0, 1, 2, 3, 5, 8, 12, 20, 40])))
-        n = len(s)
+        s = "".join(r.choice(alpha) for _ in range(r.choice([0, 1, 2, 3, 5, 8, 12, 20, 40, 400])))
+        n = strunits.units(s)
         a, b = r.randint(-n - 2, n + 2), r.randint(-n - 2, n + 2)
         if s and r.random() < 0.7:
-            i = r.randint(0, n - 1); j = r.randint(i, min(n, i + r.choice([1, 1, 2, 3, 5])))
+            i = r.randint(0, len(s) - 1); j = r.randint(i, min(len(s), i + r.choice([1, 1, 2, 3, 5])))
             sub = s[i:j]
         else:
             sub = "".join(r.choice(alpha) for _ in range(r.choice([0, 1, 2])))
@@ -85,6 +88,7 @@ one { s, a, b, sub } =
         , if String.startsWith sub s then "True" else "False"
         , if String.endsWith sub s then "True" else "False"
         , String.fromInt (String.length s)
+        , String.fromInt (String.length (String.slice a b s))
         ]
 
 
@@ -127,6 +131,26 @@ def main():
     env = dict(os.environ, ELM_HOME=os.path.abspath(a.elm_home))
     work = tempfile.mkdtemp(prefix="strdiff.", dir=os.environ.get("TMPDIR"))
     bad = 0
+
+    def build(d, src, mode):
+        """(exit status, standard output) of the C program, or a status and the text of the step that failed"""
+        p = run([os.path.abspath(a.safe), os.path.abspath(a.elm), "make", src, "--output=x.c", mode], cwd=d, env=env)
+        if p.returncode != 0: return p.returncode, "compiler: " + (p.stdout + p.stderr).decode("utf-8", "replace")[-300:]
+        flags = ["-DFIC_STATS", "-DFIC_RC"] if mode == "--rc" else []
+        if a.san and mode == "--rc": flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL"]
+        p = run(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w"] + flags + ["-I", RT, os.path.join(d, "x.c"), "-o", os.path.join(d, "x"), "-lm"])
+        if p.returncode != 0: return p.returncode, "gcc: " + p.stderr.decode("utf-8", "replace")[-300:]
+        p = run([os.path.join(d, "x")])
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
+    def run_elm(d, module):
+        p = run([a.elm0193, "make", "src/%s.elm" % module, "--output=o.js"], cwd=d, env=env)
+        if p.returncode != 0: return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")[-300:]
+        js = ("var fs=require('fs'),vm=require('vm');var c={console:console,setTimeout:setTimeout,clearTimeout:clearTimeout};c.window=c;vm.createContext(c);"
+              "vm.runInContext(fs.readFileSync('o.js','utf8'),c);c.Elm.%s.init();" % module)
+        p = run(["node", "-e", js], cwd=d)
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
     try:
         for seed in range(a.seeds):
             kind = ["ascii", "bmp", "astral"][seed % 3]
@@ -136,38 +160,19 @@ def main():
             os.makedirs(os.path.join(d, "src"))
             shutil.copy(os.path.join(HERE, "initlazy", "elm.json"), d)
             open(os.path.join(d, "src", "Strdiff.fic"), "w", encoding="utf-8").write(program(cs))
-            for mode in ("--no-rc", "--rc"):
-                p = run([os.path.abspath(a.safe), os.path.abspath(a.elm), "make", "src/Strdiff.fic", "--output=x.c", mode], cwd=d, env=env)
-                if p.returncode != 0:
-                    print("FAIL seed %d %s: compiler: %s" % (seed, mode, (p.stdout + p.stderr).decode()[-300:])); bad += 1; continue
-                flags = ["-DFIC_STATS", "-DFIC_RC"] if mode == "--rc" else []
-                if a.san and mode == "--rc": flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL"]
-                b = run(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w"] + flags + ["-I", RT, os.path.join(d, "x.c"), "-o", os.path.join(d, "x"), "-lm"])
-                if b.returncode != 0:
-                    print("FAIL seed %d %s: gcc %s" % (seed, mode, b.stderr.decode()[-300:])); bad += 1; continue
-                r = run([os.path.join(d, "x")])
-                got = r.stdout.decode("utf-8", "replace")
-                if r.returncode != 0 or got != want:
-                    bad += 1
-                    gl, wl = got.splitlines(), want.splitlines()
-                    k = next((i for i in range(min(len(gl), len(wl))) if gl[i] != wl[i]), min(len(gl), len(wl)))
-                    print("FAIL seed %d (%s) %s: exit %d, first difference at line %d\n  case %r\n  got  %s\n  want %s" % (
-                        seed, kind, mode, r.returncode, k, cs[k] if k < len(cs) else None, gl[k] if k < len(gl) else "<missing>", wl[k] if k < len(wl) else "<missing>"))
-                else:
-                    print("ok   seed %d (%s, %d cases) Ficus C %s" % (seed, kind, a.cases, mode))
-            if kind != "astral" and not a.no_elm:
+            def compare(what, rc, got):
+                if rc == 0 and got == want: print("ok   seed %d (%s, %d cases) %s" % (seed, kind, a.cases, what)); return 0
+                gl, wl = got.splitlines(), want.splitlines()
+                k = next((i for i in range(min(len(gl), len(wl))) if gl[i] != wl[i]), min(len(gl), len(wl)))
+                print("FAIL seed %d (%s) %s: exit %d, first difference at line %d\n  case %r\n  got  %s\n  want %s" % (
+                    seed, kind, what, rc, k, cs[k] if k < len(cs) else None, gl[k] if k < len(gl) else "<missing>", wl[k] if k < len(wl) else "<missing>"))
+                return 1
+            for mode in ("--no-rc", "--rc"): bad += compare("Ficus C " + mode, *build(d, "src/Strdiff.fic", mode))
+            if kind == "astral" and strunits.have_wasm(): bad += compare("Ficus WASM", *strunits.run_wasm(a.safe, a.elm, d, "src/Strdiff.fic", env))
+            if not a.no_elm:
                 shutil.copy(os.path.join(d, "src", "Strdiff.fic"), os.path.join(d, "src", "Strdiff.elm"))
-                p = run([a.elm0193, "make", "src/Strdiff.elm", "--output=o.js"], cwd=d, env=env)
-                if p.returncode != 0:
-                    print("FAIL seed %d: Elm 0.19.3: %s" % (seed, (p.stdout + p.stderr).decode()[-300:])); bad += 1; continue
-                js = ("var fs=require('fs'),vm=require('vm');var c={console:console,setTimeout:setTimeout,clearTimeout:clearTimeout};c.window=c;vm.createContext(c);"
-                      "vm.runInContext(fs.readFileSync('o.js','utf8'),c);c.Elm.Strdiff.init();")
-                r = run(["node", "-e", js], cwd=d)
-                got = r.stdout.decode("utf-8", "replace")
-                if got != want:
-                    bad += 1; print("FAIL seed %d (%s): Elm 0.19.3 under node differs from the model (the model is wrong)" % (seed, kind))
-                else:
-                    print("ok   seed %d (%s) Elm 0.19.3 under node equals the model" % (seed, kind))
+                bad += compare("Elm 0.19.3 under node", *run_elm(d, "Strdiff"))
+        if not a.no_elm: bad += strunits.fixed(work, env, a.safe, a.elm, build, run_elm)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print("stringdiff: %s" % ("all agree" if bad == 0 else "%d FAILURES" % bad))

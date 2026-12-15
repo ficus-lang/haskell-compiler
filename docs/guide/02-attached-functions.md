@@ -69,7 +69,8 @@ zero: 7
 ```
 
 - **Inside the `where` block** the members of that type are visible by their plain names (also recursively), and
-  there they win over a top level function of the same name. Outside the block you must write `Money.add`.
+  there they win over a top level function of the same name. Outside the block write `Money.add`; a bare `add` also
+  works when no other name `add` is in scope (2.2).
 
 <!-- guide: a-inside/Main.fic -->
 ```elm
@@ -91,8 +92,7 @@ Two imported types with one name that both have `f` give an AMBIGUOUS NAME error
 ## 2.2 Modules: export and import
 
 `module M exposing (Money(..))` exports the type, its constructors **and its members**. `exposing (Money)` exports
-the type only, with no members for the importers, just as it hides the constructors. Members cannot be exported
-one by one.
+the type and its members, and hides only the constructors. Members cannot be exported one by one.
 
 <!-- guide: a-export/Finance/Money.fic -->
 ```elm
@@ -129,8 +129,20 @@ import Finance.Money exposing (Money, fromInt)
 sum: Money 6
 ```
 
-**A type exported closed has no members outside its module.** The module itself and its own functions use them
-freely, but they must write `Money.add`: the plain name `add` is not in scope outside the `where` block.
+**A type exported closed keeps its members.** Importers cannot build a `Money` with a constructor, but they can call
+`Money.add`: hiding the constructors does not hide the functions of the type. An importer of the closed type:
+
+<!-- guide-out: a-closed -->
+```text
+total: Money 3
+add: Money 3
+```
+
+(`total [ fromInt 1, fromInt 2 ]` and `Money.add (fromInt 1) (fromInt 2)`, the type being exported as `Money`.)
+
+**Bare names.** Where Elm would say "I cannot find a variable `add`", a name that is a function attached to a type in
+scope is the function of that type, chosen by the types at the use. A top level function, a local variable or an imported
+name of the same spelling comes first, as in Elm. In the module of `Money`, outside the `where` block:
 
 <!-- guide: a-plain-name/Finance/Money.fic -->
 ```elm
@@ -139,28 +151,14 @@ total =
     List.foldl add (Money 0)
 ```
 
-<!-- guide-out: a-plain-name err -->
+<!-- guide-out: a-plain-name -->
 ```text
-I cannot find a `add` variable:
-
-19|     List.foldl add (Money 0)
-                   ^^^
+total: Money 3
 ```
 
-Fix: `List.foldl Money.add (Money 0)`. And the importer of a closed type, calling `Money.add`:
-
-<!-- guide-out: a-closed err -->
-```text
-I cannot find a `Money.add` variable:
-
-13|             Debug.log "add" (Money.add (fromInt 1) (fromInt 2))
-                                 ^^^^^^^^^
-I cannot find a `Money` import. These names seem close though:
-```
-
-Fix: export `Money(..)`, or give the module a function (`total`, `fromInt`) that the importer can call.
+`Money.add` says the same; write it when the bare name could be unclear to a reader.
 Members also work across packages (the `.elmi` interface carries them), and a constrained function (next section)
-finds the members of a type wherever the type is known, as long as its module exported it with `(..)`.
+finds the members of a type wherever the type is known, whether its module exported it with `(..)` or not.
 
 ## 2.3 Constraints: `where` after a signature
 
@@ -189,9 +187,21 @@ empty: Money 0
 
 Rules:
 
-- **A constrained function needs its signature.** Constraints are never inferred. A function without a signature
-  that calls `sum` gets an error (2.6). A function with plain members and no constraint needs no signature:
-  `twice x = Money.add x x` is fine.
+- **The signature may be left out, or must be complete.** A function without a signature gets its `where` lines
+  inferred: `total xs = sum xs` works and is used at `Money` like `sum` is. A signature that leaves out a `where` line
+  it needs is an error (INCOMPLETE TYPE ANNOTATION, 2.4). Write the signature of a function that others read.
+
+<!-- guide: e-no-signature/Main.fic -->
+```elm
+total xs =
+    sum xs
+```
+
+<!-- guide-out: e-no-signature -->
+```text
+r: T 1
+```
+
 - `has` is a keyword only on these lines. Each line is `var has member : type`; the lines are aligned under `where`.
 - The variable must occur in the signature's type. Zero-argument members (`zero`) work.
 - A function that calls a constrained function with its own type variable must repeat the constraints it needs:
@@ -230,114 +240,144 @@ add: 42
 
 ## 2.4 Errors and their fixes
 
-NO MEMBER: the type has no member of that name. The message lists the members it has.
+NO ATTACHED FUNCTION: the type has no attached function of that name. The message names the ones it has and the line to add.
 
 <!-- guide-out: e-no-member err -->
 ```text
--- NO MEMBER ------------------------------------------------------ src/Main.fic
+-- NO ATTACHED FUNCTION ------------------------------------------- src/Main.fic
 
-This use of `sum` needs a type that has the member `add`, but it is used with:
+This `sum` call needs `T` to have an attached `add` function, but `T` has only
+`mul` and `zero`.
 
 26|     Debug.log "r" (sum [ T 1 ]) |> always ()
                        ^^^
-    T
-
-That type has these members:
-
-    mul
-    zero
-
-`sum` needs:
+Add it to the `where` block of `T`:
 
     add : T -> T -> T
 ```
 
-Fix: add the member to the type's `where` block (and export the type with `(..)` if it lives in another module).
-MEMBER TYPE MISMATCH is the same with a member of the wrong type (for example `T.add : T -> Int -> T`
-where `T -> T -> T` is needed).
+Fix: add the function to the `where` block of the type (and export the type if it lives in another module).
+ATTACHED FUNCTION MISMATCH is the same with a function of the wrong type (here `T.plus : T -> Int -> T` where
+`T -> T -> T` is needed). The names of the operators (`add`, `sub`, `mul`, `compare`, ...) get their own title,
+OPERATOR FUNCTION WITH THE WRONG TYPE, because `+` and `<` use them (2.5).
 
-MISSING CONSTRAINT: generic code uses a constrained function at its own type variable without saying so.
+<!-- guide-out: e-wrong-type err -->
+```text
+-- ATTACHED FUNCTION MISMATCH ------------------------------------- src/Main.fic
+
+This `sum` call needs the attached `plus` function with this type:
+
+26|     Debug.log "r" (sum [ T 1 ]) |> always ()
+                       ^^^
+    T -> T -> T
+
+But `T.plus` has this type:
+
+    T -> Int -> T
+```
+
+INCOMPLETE TYPE ANNOTATION: generic code uses a constrained function at its own type variable, and its signature does not say so.
 
 <!-- guide-out: e-missing err -->
 ```text
--- MISSING CONSTRAINT --------------------------------------------- src/Main.fic
+-- INCOMPLETE TYPE ANNOTATION ------------------------------------- src/Main.fic
 
-This use of `sum` needs the type `a` to have the members `zero` and `add`, but
-the type annotation of this definition does not say so.
+This `sum` call needs `a` to have attached `zero` and `add` functions:
 
 14|     sum xs
         ^^^
-`a` can be any type here. If every such type must have these members, say it in
-a `where` block after the type annotation:
+But the type annotation of `total` does not say that `a` has them. Add these
+lines under it:
 
-    where
-        a has zero : a
-        a has add : a -> a -> a
+    total : List a -> a
+        where
+            a has zero : a
+            a has add : a -> a -> a
+
+Or remove the type annotation: I can work out the `where` lines myself.
 ```
 
-The same title appears when the calling function has **no signature** at all; the message then prints the signature
-to write. Fix: copy the `where` block it shows.
+Fix: copy the `where` lines it shows, or remove the signature.
 
-NAME CLASH: the constraint name is already a top level name.
+NAME CLASH: the name of a `has` line is already a top level name.
 
 <!-- guide-out: e-clash err -->
 ```text
 -- NAME CLASH ----------------------------------------------------- src/Main.fic
 
-The constraint gives the name `add`, but that is already the name of a
+The line `a has add` gives the name `add`, but that is already the name of a
 definition. The name is first defined here:
 
 5| add a b =
    ^^^
-And the constraint is here:
+And the `where` line is here:
 
 11|         a has add : a -> a -> a
                   ^^^
-Inside the definition the name could mean either one, so give the member another
-name here with `as`:
+Inside the definition the name could mean either one, so give the attached
+function another name here with `as`:
 
     a has add as add_ : ...
 ```
 
-UNKNOWN MEMBER TYPE: a constrained function is used where its type is not settled, for example on `[ 1, 2, 3 ]`
-(see 2.5). A member name that does not exist, written as `Money.plus`:
+A NAME CLASH is also the error for two attached functions of one type with one name ("The `T` type has multiple
+attached `zero` functions").
+Other titles: ATTACHED FUNCTION WITHOUT TYPE ANNOTATION (a function that has to satisfy a `where` line inside its own module
+needs a signature), CYCLIC DEFINITION (two attached functions defined by each other; it names `T.a` and `T.b`, never the
+internal `T$$a`).
+
+A name that does not exist, written as `Money.plus`, is Elm's NAMING ERROR with the list of the functions the type has:
 
 <!-- guide-out: n-unknown-member err -->
 ```text
-I cannot find a `Money.plus` member:
+-- NAMING ERROR --------------------------------------------------- src/Main.fic
+
+I cannot find an attached function `Money.plus`:
 
 18|     Debug.log "r" (Money.plus (Money 1) Money.zero) |> always ()
                        ^^^^^^^^^^
-The `Money` type has these members:
+The `Money` type has these attached functions:
 
     Money.add
     Money.zero
 ```
 
-AMBIGUOUS CONSTRAINT: a type variable of a constraint is not in the signature's type, so no use could ever say which type it is.
+UNUSED VARIABLE IN WHERE: a type variable of a `has` line is not in the signature's type, so no use could ever say which type it is.
 
 <!-- guide-out: e-unused-var err -->
 ```text
--- AMBIGUOUS CONSTRAINT ------------------------------------------- src/Main.fic
+-- UNUSED VARIABLE IN WHERE --------------------------------------- src/Main.fic
 
-The constraint `b has zero` mentions the type variable `b`, but `b` does not
-occur in the type of `size`:
+The line `b has zero` mentions the type variable `b`, but nothing in the type of
+`size` settles `b`:
 
 14|         b has zero : b
             ^^^^^^^^^^
+Each use of `size` settles its `where` lines by the types of its arguments and
+its result (and a variable that has an attached function settles the types of
+that function). Here no use of `size` could say what `b` is.
+
+Use `b` in the type of `size` (an argument or the result), or remove the line.
 ```
 
-Fix: use `b` in the type of the function, or remove the constraint.
+Fix: use `b` in the type of the function, or remove the line.
 
-NAME CLASH is also the error for two members of one type with one name ("The `T` type has multiple `zero` members",
-Other titles: PROBLEM IN CONSTRAINT (a syntax error in a `has` line),
-MEMBER WITHOUT TYPE ANNOTATION (a member that has to satisfy a constraint inside its own module needs a signature),
-CYCLIC DEFINITION (two members defined by each other; it names `T.a` and `T.b`, never the internal `T$$a`).
+## 2.5 Operators, built-in types, `derive`, JavaScript, and what is not there
 
-## 2.5 What is not there yet
+**Operators for your own types.** A type that has the attached functions of `number` (`add`, `sub`, `mul`, `pow`, `neg`,
+`abs`, `fromInt`, `compare`, each with its usual type) works with the number operators:
 
-**Operators for your own types.** `+`, `==`-with-your-own-rule, `<`, `++` do not use members. `Money 1 + Money 2`
-is a type error, today and until the planned "well known members" (`add`, `compare`, `append`, ...) are wired in:
+<!-- guide: o-operator/Main.fic -->
+```elm
+Debug.log "r" ( Money 1 + Money 2, Money 5 - Money 7, Money 3 * Money 4 )
+```
+
+<!-- guide-out: o-operator -->
+```text
+r: (Money 3,Money -2,Money 12)
+```
+
+A type with only some of them (`Money` with just `add`) is a type error, and the message lists what is missing:
 
 <!-- guide-out: n-operator err -->
 ```text
@@ -352,16 +392,21 @@ This `Money` call produces:
 But (+) only works with Int and Float values.
 ```
 
-Write `Money.add`. `==` keeps working structurally on any type without functions.
+Write `Money.add` for such a type, or add the missing functions. `==` keeps working structurally on any type without functions.
 
-**Built-in types have no members.** `sum [ 1, 2, 3 ]` is an error (UNKNOWN MEMBER TYPE, with the text "The built-in
-types ... do not have members yet"). Wrap the type in a custom type to give it members. A single field wrapper is
-planned to cost nothing.
+**Built-in types have attached functions too.** `sum [ 1, 2, 3 ]` with the `sum` of 2.3 works and gives `6`: `Int` and `Float` have
+`add` and `zero`.
 
-**`derive`.** A line `derive compare, toString` in the `where` block generates those members from the constructors.
-It works in C and WASM output and is refused in JavaScript output (message DERIVED MEMBERS). This compiles to C
+<!-- guide-out: e-builtin -->
+```text
+r: 6
+```
+
+**`derive`.** A line `derive compare, toString` in the `where` block generates those functions from the constructors.
+It works in C and WASM output and is refused in JavaScript output (message DERIVED MEMBERS). It compiles to C
 (`ficus make src/Main.fic --output=main` and run it: it logs `r: (LT,"Spades")`):
 
+<!-- guide: n-derive/Main.fic -->
 ```elm
 type Suit
     = Hearts
@@ -370,32 +415,33 @@ type Suit
         derive compare, toString
 ```
 
+<!-- guide-out: n-derive -->
+```text
+r: (LT,"Spades")
+```
+
 A derived `compare` ignores a hand written `eq`; a type with its own `eq` must write `compare` itself.
 
-**Constraints on local definitions.** Only top level functions and members can have a `where` after the signature.
+**`where` on local definitions.** Only top level functions and attached functions can have a `where` after the signature;
+the `where` lines of a `let` definition are inferred, and writing them is an error:
 
 <!-- guide-out: n-local err -->
 ```text
--- CONSTRAINTS ON A LOCAL DEFINITION ------------------------------ src/Main.fic
+-- WHERE ON A LOCAL DEFINITION ------------------------------------ src/Main.fic
 
 The type annotation of `twice` is in a `let`, but I got stuck at this `where`:
 ```
 
-**JavaScript output.** A program that contains a constrained function does not compile to JavaScript yet
-(the member functions would have to be passed at run time; that design is not decided). The C output has no such
-limit. Members themselves (without constraints) are ordinary top level functions in the JS output and work
-(the program of 1.1 compiled to JavaScript and run under node prints the same two lines).
+**JavaScript output.** Constrained functions work in the JavaScript output too: the `sum` of 2.3 on `Money`, compiled to JavaScript and run under node prints
 
-<!-- guide-out: e-js err -->
+<!-- guide-out: e-js -->
 ```text
--- CONSTRAINED FUNCTIONS -------------------------------------------------------
-
-This program has functions whose type annotation has a `where` block of
-constraints:
-
-    Main.sum
+r: Money 1
 ```
 
-Also not there: members in `ficus make --docs` output (a doc comment on a member is ignored), inferred constraints, exporting
-single members. Not planned: method syntax `x.add(y)`, instances for types you do not own (wrap the type), higher-kinded
-constraints (`Functor`, `Monad`). In the `.types` and `.mono` dumps a member shows as `Money$$add`; error messages never do.
+`derive` is the exception (above). Members themselves (without constraints) are ordinary top level functions in the JS output.
+
+Also not there: attached functions in `ficus make --docs` output (a doc comment on one is ignored), exporting single
+functions. Not planned: method syntax `x.add(y)`, instances for types you do not own (wrap the type), higher-kinded
+constraints (`Functor`, `Monad`). In the `.types` and `.mono` dumps an attached function shows as `Money$$add`; error
+messages never do.

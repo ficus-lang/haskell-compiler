@@ -27,9 +27,9 @@ a quantified lookbehind, `[z-a]`, a trailing backslash), and for what Ficus does
 flags `(?i)`, and a pattern nested deeper than 200 levels. Everything else that node accepts is accepted with the same meaning (`a{`, `]`, `}` and
 `{,2}` are literals, `\8` is `8`, `\c1` is the text `\c1`, `\u12` is `u12`, `\101` is `A`).
 
-**Code points (L22, L11).** The subject is valid UTF-8 and the engine reads code points: `.` and a class match one code point (an astral
-character is one character, `[😣]` is one alternative), `Match.index` counts code points. The kernels work on byte offsets; the code point
-index is carried along (`exec` is given the code point index of its start offset and returns the one of the match), so the cost of `find` is
+**Characters and positions.** The subject is valid UTF-8 and the engine reads code points: `.` and a class match one code point (an astral
+character is one character, `[😣]` is one alternative), `Match.index` counts UTF-16 units as in Elm (STR-2). The kernels work on byte offsets; the
+index is carried along (`exec` is given the index of its start offset and returns the one of the match), so the cost of `find` is
 linear. A `😣` pair in a pattern is read as one code point; a lone surrogate escape matches nothing.
 
 **Case insensitive** is the Canonicalize of the standard without the `u` flag: the full upper case of the code point when it is one code point,
@@ -116,7 +116,7 @@ text is not a separator, and neither is an empty match where the current piece s
 | `replace` with a pattern that matches empty | JS `replace` (as ours) | same | |
 | capture that matched `""` | `Nothing` (regex#5) | `Just ""` | R-capture-empty |
 | `split` with an empty match | RangeError or out of memory (#6, #18) | as JS `split` | R-split-empty-pattern, R-split-zero-width |
-| `Match.index`, `.` and classes on astral text | UTF-16 units, half a pair | code points | R-index-astral |
+| `.` and classes on astral text | match half a pair | match the character | R-index-astral |
 | `split` with capture groups | captures dropped | same | R-split-captures |
 | catastrophic backtracking | runs for hours | aborts at the budget | |
 

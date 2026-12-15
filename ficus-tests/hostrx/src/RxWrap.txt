@@ -1,0 +1,45 @@
+# GUI-R3b: the wrappers' requests as the host sees them, and its answers (tokens are (generation << 16) | slot)
+start 1 null http://localhost/
+# open: a path; the same again, cancelled ("" is Nothing)
+send go "open"
+cmp 65536 1 /home/me/a b.txt
+send go "open"
+cmp 131072 1 
+# open: each error of the host
+send go "open"
+cmp 196608 0 no-host: dialog.open
+send go "open"
+cmp 262144 0 not-allowed: dialog.open
+send go "open"
+cmp 327680 0 bad-request: no title
+send go "open"
+cmp 393216 0 failed: dialog broke: x
+# save
+send go "save"
+cmp 458752 1 /home/me/saved.txt
+send go "save"
+cmp 524288 1 
+send go "save"
+cmp 589824 0 failed: no such directory
+# read
+send go "read"
+cmp 655360 1 hello ü
+send go "read"
+cmp 720896 1 
+send go "read"
+cmp 786432 0 failed: not valid UTF-8: /p/ü.txt
+send go "read"
+cmp 851968 0 not-allowed: file.read
+# write
+send go "write"
+cmp 917504 1 
+send go "write"
+cmp 983040 0 failed: read-only file system
+send go "write"
+cmp 1048576 0 not-allowed: file.write
+# two at once, answered out of order
+send go "save"
+send go "read"
+cmp 65537 1 hello
+cmp 1114112 1 /home/me/two.txt
+stop

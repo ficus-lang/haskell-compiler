@@ -2,6 +2,7 @@
 module GuiApp
   ( Plan(..)
   , prepare
+  , allowOf
   , readGuiJson
   , pack
   , nativeDir
@@ -47,6 +48,7 @@ import qualified System.Process as Proc
 
 import Chmod (chmod)
 import qualified Ficus.Manifest as Manifest
+import qualified Ficus.Mono.HostServices as HostServices
 import qualified File
 import qualified Json.Decode as JD
 import qualified Json.String as Json
@@ -168,31 +170,43 @@ readGuiJson root =
           do  result <- JD.fromByteString guiDecoder raw
               case result of
                 Left _ -> return (Left (badGuiJsonProblem (R.manifestName root)))
-                Right used ->
+                Right (used, allow) ->
                   do  list <- (FP.</> "gui-host-services.txt") <$> shareDir
                       there <- Dir.doesFileExist list
                       known <- if there then Just . serviceNames <$> BS.readFile list else return Nothing
                       return $
                         case [ (port, service) | Just names <- [known], (port, service) <- used, notElem (BS8.pack service) names ] of
-                          [] -> Right raw
+                          [] ->
+                            -- GUI-R3c: "allow" names only services of the GUI host (Ficus.Mono.HostServices keeps the list)
+                            case [ s | s <- allow, s `notElem` HostServices.knownServices ] of
+                              [] -> Right raw
+                              s : _ -> Left (unknownAllowProblem (R.manifestName root) s)
                           (port, service) : _ ->
                             Left (unknownServiceProblem (R.manifestName root) port service list (maybe [] id known))
   where
     serviceNames = filter (not . BS.null) . map (BS8.filter (`notElem` (" \t\r" :: String))) . BS8.lines
 
 
--- | {"ports": {OUT: {"service": STRING, "reply": STRING}, ...}, ...}; "ports" is optional, other keys are left alone. The
--- result: each port with its service
-guiDecoder :: JD.Decoder () [(String, String)]
+-- | {"ports": {OUT: {"service": STRING, "reply": STRING}, ...}, "allow": [STRING, ...], ...}; "ports" and "allow" are optional, other
+-- keys are left alone. The result: each port with its service, and the allowed services
+guiDecoder :: JD.Decoder () ([(String, String)], [String])
 guiDecoder =
   do  _ <- JD.keys
-      maybe [] id <$> JD.maybeField "ports" ports
+      ports' <- maybe [] id <$> JD.maybeField "ports" ports
+      allow <- maybe [] id <$> JD.maybeField "allow" (map Json.toChars <$> JD.list JD.jsonString)
+      return (ports', allow)
   where
     ports = JD.keys >>= mapM (\name -> JD.field name (port (BS8.unpack name)))
     port name =
       do  service <- JD.field "service" JD.jsonString
           _ <- JD.field "reply" JD.jsonString
           return (name, Json.toChars service)
+
+
+-- | GUI-R3c: the services in "allow" of the gui.json bytes that readGuiJson accepted (none when there are no gui settings)
+allowOf :: BS.ByteString -> IO [String]
+allowOf raw =
+  if BS.null raw then return [] else either (const []) snd <$> JD.fromByteString guiDecoder raw
 
 
 
@@ -476,10 +490,20 @@ cliProblem out =
   ++ "    ficus make src/Main.fic --output=main"
 
 
+unknownAllowProblem :: String -> String -> String
+unknownAllowProblem manifest service =
+  "@@ UNKNOWN GUI SERVICE\n"
+  ++ "In the \"gui\" settings of " ++ manifest ++ ", \"allow\" lists the service " ++ show service ++ ", which the GUI host does not have.\n"
+  ++ "Its services:\n"
+  ++ "\n"
+  ++ concatMap (\n -> "    " ++ n ++ "\n") HostServices.knownServices
+
+
 badGuiJsonProblem :: String -> String
 badGuiJsonProblem manifest =
   "@@ BAD GUI SETTINGS\n"
   ++ "The \"gui\" value of the \"ficus\" object in " ++ manifest ++ " goes into the app as its gui.json, and it must be an\n"
-  ++ "object like this (\"ports\" is optional):\n"
+  ++ "object like this (\"allow\" and \"ports\" are optional):\n"
   ++ "\n"
-  ++ "    \"gui\": { \"ports\": { \"askOpen\": { \"service\": \"dialog.open\", \"reply\": \"opened\" } } }"
+  ++ "    \"gui\": { \"allow\": [\"dialog.open\", \"file.read\"],\n"
+  ++ "             \"ports\": { \"askOpen\": { \"service\": \"dialog.open\", \"reply\": \"opened\" } } }"

@@ -132,7 +132,8 @@ reactorFor html embedded stuffDir =
 
 
 -- | write the page `html` of the main module `moduleName`, whose reactor `mjs` (and its .wasm) is built: embedded = the shim and
--- the .wasm inside the page, the .wasm gzipped (WEB-size2) and unpacked by runtime/fic_wasm_unpack.js before init
+-- the .wasm inside the page, the .wasm gzipped (WEB-size2) and unpacked by runtime/fic_wasm_unpack.js before init.
+-- GUI-R2: init gets hosts = globalThis.ficusHosts, the services of the GUI host (Ficus.Host.call; undefined in an ordinary browser).
 writePage :: FilePath -> String -> FilePath -> Bool -> IO ()
 writePage html moduleName mjs embedded =
   do  Dir.createDirectoryIfMissing True (FP.takeDirectory html)
@@ -148,13 +149,13 @@ writePage html moduleName mjs embedded =
                 <> "  const ficWasmChars = atob(ficWasmText), ficWasmPacked = new Uint8Array(ficWasmChars.length);\n"
                 <> "  for (let i = 0; i < ficWasmChars.length; i++) ficWasmPacked[i] = ficWasmChars.charCodeAt(i);\n"
                 <> "  const ficWasmBytes = await ficUnpack(ficWasmPacked);\n"
-                <> "  globalThis.app = await init({ node: document.getElementById(\"elm\"), wasm: ficWasmBytes });\n"
+                <> "  globalThis.app = await init({ hosts: globalThis.ficusHosts, node: document.getElementById(\"elm\"), wasm: ficWasmBytes });\n"
                 <> "}\n"
           else
             return $
               "import { init } from \"./" <> B.stringUtf8 (FP.takeFileName mjs) <> "\";\n"
               <> "try {\n"
-              <> "  globalThis.app = await init({ node: document.getElementById(\"elm\") });\n"
+              <> "  globalThis.app = await init({ hosts: globalThis.ficusHosts, node: document.getElementById(\"elm\") });\n"
               <> "}\n"
       B.writeFile html (sandwich moduleName body)
 

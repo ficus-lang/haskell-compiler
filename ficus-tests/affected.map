@@ -21,6 +21,8 @@
 @safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
 
 # no step: documentation and files no harness reads
+# GUIDE-gate: the guide's examples and the blocks of docs/guide (a block names its example; guide-io blocks name io cases)
+docs/guide/** ficus-tests/guide/** : guide
 docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
 bench/gourdon/src/** : t1c4     # T1c-4: CountSplit.fic is its acceptance program
@@ -42,6 +44,12 @@ compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 # WEB-size2: the embedded page's unpacking of its .wasm
 runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
+# GUI-R3a: Ficus.Host (its overlay module and Ficus.Mono.HostApi take the lines below: @shared, @c)
+runtime/fic_host_task.h runtime/fic_host_call.js : hostrx wasm-ports wasmyield webhtml io effects-e2 effects-e3
+compiler/src/Ficus/Mono/HostApi.hs : @shared
+# GUI-R3b, R3c: the wrappers (written only to a project that imports them) and the "allow" check of --output=NAME.gui
+overlay/Ficus/Host/** compiler/src/Ficus/Mono/HostServices.hs : guiapp wasm-ports hostrx io webhtml
+compiler/src/Ficus/Mono/GuiAllow.hs : guiapp gui-cmd
 runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx t1c4r win     # R4a: the GUI host's native reactor (no program's C reads them)
 runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # GUI-R5: the shim's transports
 runtime/fic_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3     # COMPAT-3: the DOM layer (guards, outside changes)
@@ -117,18 +125,18 @@ ficus-tests/wasmyield/** : wasmyield
 ficus-tests/hostrx/driver.c ficus-tests/hostrx/ffi_cases.py ficus-tests/hostrx/run.py : hostrx t1c4r     # t1c4r/gui.py builds with them
 ficus-tests/hostrx/** : hostrx
 ficus-tests/ffi/** : ffi
-ficus-tests/io/** : io
+ficus-tests/io/** : io guide     # guide-io blocks of docs/guide/06 name io cases
 ficus-tests/listamb/** : listamb
 ficus-tests/fix2207/** : fix2207
 ficus-tests/pools/** : pools     # POOLS
 ficus-tests/lettime/** : lettime     # LET-TIME (fuzz.py is run by hand)
-ficus-tests/strloop/** : -     # STR-1: a benchmark run by hand
+ficus-tests/strloop/** : strloop     # STR-1, STR-3
 ficus-tests/corepkg-la/** : corepkg-la
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
 ficus-tests/sized/** : sized-fuzz
 ficus-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
-ficus-tests/stringdiff.py : stringdiff
+ficus-tests/stringdiff.py ficus-tests/strunits.py ficus-tests/strunits/** : stringdiff
 ficus-tests/jsid.sh ficus-tests/jsid/** : jsid
 ficus-tests/examples.py ficus-tests/expected/** ficus-tests/xfail.py ficus-tests/xfail.tsv : examples ex-dropall ex-rcsan goldens
 ficus-tests/rejects.py ficus-tests/kernel_sigs.py ficus-tests/float_format.py : examples ex-dropall ex-rcsan
@@ -158,7 +166,9 @@ ficus-tests/range3r/** : range3r     # the review of RANGE-3
 ficus-tests/compat1/** : compat1     # COMPAT-1
 ficus-tests/compatfix1/** : compatfix1     # COMPAT-fix1
 ficus-tests/destruct/letgen.py : destruct erase1 liftconst     # DESTRUCT-poly: their generators use it
+ficus-tests/destruct/run.py : destruct once     # ONCE-1: ficus-tests/once takes its legs
 ficus-tests/destruct/** : destruct     # DESTRUCT-poly
+ficus-tests/once/** : once     # ONCE-1
 ficus-tests/compat2/** : compat2     # COMPAT-2
 ficus-tests/compat3/** : compat3     # COMPAT-3
 ficus-tests/err7/** : err7     # ERR-7
@@ -195,7 +205,7 @@ ficus-tests/rccheck_faults.py : rcfaults rcfaults-big
 ficus-tests/rc_gate.py ficus-tests/fannkuch/** ficus-tests/fic/** : rcgate-san
 ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc
 ficus-tests/typed_check.py : typed
-ficus-tests/libsuite.sh ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
+ficus-tests/libsuite.sh ficus-tests/libexpect.json ficus-tests/libcases/** ficus-tests/libshape.py : lib-rcsan
 
 # the test programs of examples.py (ficus-tests/expected/NAME.*) and rccheck_faults.py; some are also read by other harnesses
 ficus-tests/acc/** ficus-tests/arr/** ficus-tests/bits/** ficus-tests/clo/** ficus-tests/clos/** ficus-tests/comp/** : @prog

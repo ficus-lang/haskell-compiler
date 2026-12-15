@@ -40,6 +40,9 @@ HAND = [  # (flags 1=i 2=m, pattern, subject)
     (1, "\u03c3", "\u03a3\u03c2"), (1, "[\u03c3]+", "\u03a3\u03c2\u03c3"), (1, "\u00b5", "\u03bc\u039c"), (1, "(a)\\1", "aA"), (1, "\\u00e9", "\u00c9"),
     (1, "[\\u00e0-\\u00ff]+", "\u00c0\u00df\u00e9\u00d7"), (1, "[A-Z]+", "abcXYZ"), (1, "\\bFOO\\b", "foo"), (1, "(?<=A)b", "aB"), (1, "(?<=a)B", "aAb"),
     (1, "i", "\u0130\u0131I"), (1, "\u0131", "I"),
+    # above U+FFFF, patterns that match no half of such a character (STR-2: the index counts UTF-16 units as in Elm)
+    (0, "b", "\u00e9\u00e9b\U0001f600b"), (0, "[a-z]+", "\U0001f600ab\U0001f600\U0001f600cd\u65e5e"), (0, "\U0001f600", "a\U0001f600b\U0001f600"),
+    (0, "(a)(b)?", "\U0001f600ab\U0001f600a"), (1, "\u00e9", "\U0001f600\u00c9"), (2, "^a", "\U0001f600\na"), (0, "a$", "\U00010000\U0010ffffa"),
     # misc
     (0, "x*y+$", "xxxyyyz xxxyyy"), (0, "(\\d+)-(\\d+)", "10-20 30-40"), (0, "[0-9]+", "a1b22c333"), (0, "[oi]n a (\\w+)", "I am on a boat in a lake."),
     (0, "\\w+@\\w+", "me@host x@y"), (0, ", *", "a, b,c,   d"), (0, "a|b|", "xbz"),

@@ -53,7 +53,8 @@ Also changed:
 * `Spec.Expr.specPat`: a record pattern whose row is dead has the empty row, as every other node (before: a refusal, case S07DeadRow).
 * Removed: `Spec.DestructNumber`, `Spec.DestructShared`, `specDestructCopies`. `JsElab.Let.renameUses` stays (`JsElab` uses it).
 
-Kept decisions: the right hand side runs once per type that its names are used at (rev 779) and at least once; LIFT-const's Float
+Kept decisions: the right hand side runs once per type that its names are used at (rev 779) and at least once (since ONCE-1 only the first one prints its
+`Debug.log` lines, docs/notes/COMPAT-ONCE.md section 6); LIFT-const's Float
 rule (rev 776).
 
 ## The check

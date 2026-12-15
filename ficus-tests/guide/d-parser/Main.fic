@@ -3,7 +3,7 @@ module Main exposing (main)
 import Parser exposing ((|.), (|=), Parser)
 
 
--- (column, offset) after the astral character 😀; Parser.run counts code points, Elm counts UTF-16 units
+-- (column, offset) after the character 😀: one column, two UTF-16 units
 p1 : Parser ( Int, Int )
 p1 =
     Parser.succeed Tuple.pair

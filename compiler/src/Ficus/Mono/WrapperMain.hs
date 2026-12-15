@@ -17,7 +17,7 @@ module Ficus.Mono.WrapperMain
 -- `let` bindings, and patterns that cannot fail. Every parameter and `let` value on the way becomes a top level value of its own (a
 -- record: one per field; a name, literal or constant: itself), and the locals in the clones lifted out of those functions (the
 -- lambdas of `init`, `update`, `view`, local functions) are replaced by those values, so nothing is captured. Each value is
--- evaluated once, before `init`, as in Elm. A program whose choice of worker depends on an `if` or a `case` is not followed
+-- evaluated once, before `init`, as in Elm (one that nothing uses, only when it can print: Spec.ElmOrder). A program whose choice of worker depends on an `if` or a `case` is not followed
 -- (BrowserProgram.wrapperErrors reports it).
 --
 -- `unfold` runs after the specializer has drained the program and before the worker phase (it puts the worker call into `main`);
@@ -85,14 +85,16 @@ follow done seen owner env e args st =
     MLetVal x v b ->
       let (v', st') = bind owner x (inEnv env v) st
       in continue (Map.insert x v' env) b st'
-    MCase s [(p, b)]
-      | irrefutable p ->
-          let (s', st1) = bind owner "case" (inEnv env s) st
-              one (env1, st0) (n, c) =
-                let (x, st2) = bind owner n (MExpr c (MCase s' [(p, MExpr c (MLocal n))])) st0
-                in (Map.insert n x env1, st2)
-              (env', st3) = foldl one (env, st1) (patBinders p)
-          in continue env' b st3
+    MSeq v b ->
+      let (_, st') = bind owner "_" (inEnv env v) st
+      in continue env b st'
+    MCase s [(p, b)] ->      -- (the only alternative: it cannot fail)
+      let (s', st1) = bind owner "case" (inEnv env s) st
+          one (env1, st0) (n, c) =
+            let (x, st2) = bind owner n (MExpr c (MCase s' [(p, MExpr c (MLocal n))])) st0
+            in (Map.insert n x env1, st2)
+          (env', st3) = foldl one (env, st1) (patBinders p)
+      in continue env' b st3
     MLocal x | Just v <- Map.lookup x env -> follow done seen owner Map.empty v args st
     MAccess _ _ _ | e' <- inEnv env e, MGlobal _ <- mNode e' -> follow done seen owner Map.empty e' args st
     MGlobal c
@@ -109,17 +111,6 @@ follow done seen owner env e args st =
   where
     continue env' b st' =
       follow done seen owner env' b args (st' { stEnvs = Map.insert owner env' (stEnvs st') })
-
-
-irrefutable :: MPat -> Bool
-irrefutable (MPat _ n) =
-  case n of
-    PWild -> True
-    PVar _ -> True
-    PRecord _ -> True
-    PTuple ps -> all irrefutable ps
-    PAlias p _ -> irrefutable p
-    _ -> False
 
 
 -- | the value that stands for a local: a name or literal itself, a record with each field bound, else a new top level value

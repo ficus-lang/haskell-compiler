@@ -1,6 +1,6 @@
 module Str exposing (main)
 
--- String kernels with the decisions L8 (full Unicode case mapping), L11 (length and slice count code points),
+-- String kernels with the decisions L8 (full Unicode case mapping), STR-2 (length and slice count UTF-16 units),
 -- L13 (words and the JavaScript white space set): length, slice, left/right/dropLeft/dropRight, cons, fromChar, join,
 -- concat, words, toUpper, toLower, map, foldl, foldr, padLeft, repeat, Char.toCode. Only BMP characters appear:
 -- for those Elm's UTF-16 counts equal the code point counts, so the output must equal Elm's

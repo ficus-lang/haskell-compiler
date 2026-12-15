@@ -1,0 +1,23 @@
+host: file.write {"path":"denied","text":"x"}
+host: file.write {"path":"ro","text":"x"}
+host: file.read "binary"
+host: file.read "bad"
+host: file.read "denied"
+host: file.read "missing"
+host: dialog.open {"title":"err:disk-full: 1"}
+host: dialog.save {"title":"err:failed: dialog broke: x","name":"n"}
+host: dialog.save {"title":"err:bad-request: no name","name":"n"}
+host: dialog.open {"title":"err:not-allowed: dialog.open"}
+host: dialog.open {"title":"err:no-host: x"}
+write not-allowed: Err "NotAllowed file.write"
+write failed: Err "Failed read-only: ro"
+read not utf-8: Err "Failed not valid UTF-8: binary"
+read bad-request: Err "BadRequest not a file that was picked"
+read not-allowed: Err "NotAllowed file.read"
+read missing: Err "Failed No such file: missing"
+open unknown code: Err "Failed disk-full: 1"
+save failed: Err "Failed dialog broke: x"
+save bad-request: Err "BadRequest no name"
+open not-allowed: Err "NotAllowed dialog.open"
+open no-host: Err "NoHost"
+done: wrapper-errors

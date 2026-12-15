@@ -18,7 +18,7 @@ report _ =
             Debug.log "split \",\" on empty text" (Regex.split (rx ",") "")
 
         _ =
-            Debug.log "index in code points" (List.map .index (Regex.find (rx "b") "😀b"))
+            Debug.log "index of b in 😀b" (List.map .index (Regex.find (rx "b") "😀b"))
     in
     ()
 

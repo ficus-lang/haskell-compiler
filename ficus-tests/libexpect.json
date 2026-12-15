@@ -1,0 +1,47 @@
+{
+ "D-length-utf16": {
+  "decision": "STR-2 (reverses L11)",
+  "expected_lines": [
+   "astral: 2",
+   "a-astral-b: 4",
+   "combining: 2",
+   "fromChar-astral: 2",
+   "toList-astral: 3",
+   "split-empty: 2",
+   "reverse-astral-length: 4"
+  ]
+ },
+ "D-slice-astral": {
+  "decision": "STR-2 (reverses L11)",
+  "expected_lines": [
+   "slice-0-1: 1",
+   "slice-0-2: True",
+   "left-1: 1",
+   "left-2: 2",
+   "dropLeft-1: 2",
+   "right-2: 2",
+   "slice-1-3: True"
+  ]
+ },
+ "P-position-astral": {
+  "decision": "STR-2 (reverses L22)",
+  "expected_lines": [
+   "offset-after-astral: Ok 2",
+   "position-after-astral: Ok (1,2)",
+   "position-after-two: Ok (1,3)",
+   "chompIf-is-whole-char: Ok \"😣\"",
+   "symbol-astral: Ok 2",
+   "dead-end-col: Err [(1,3,ExpectingSymbol \"x\")]"
+  ]
+ },
+ "R-index-astral": {
+  "decision": "STR-2 (reverses L22)",
+  "expected_lines": [
+   "index-after-astral: [2]",
+   "dot-astral: [2]",
+   "dot-count: 3",
+   "class-astral: 1",
+   "literal-astral: [1]"
+  ]
+ }
+}

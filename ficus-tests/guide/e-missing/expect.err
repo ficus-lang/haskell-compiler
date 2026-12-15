@@ -1,23 +1,15 @@
+-- INCOMPLETE TYPE ANNOTATION ------------------------------------- src/Main.fic
 
-Verifying dependencies (0/2)
-Verifying dependencies (1/2)
-Verifying dependencies (2/2)
-                            
-Dependencies ready!
-Compiling ...
-Compiling (1)
-Compiling (2)
-Detected problems in 1 module.
--- MISSING CONSTRAINT --------------------------------------------- src/Main.fic
-
-This use of `sum` needs the type `a` to have the members `zero` and `add`, but
-the type annotation of this definition does not say so.
+This `sum` call needs `a` to have attached `zero` and `add` functions:
 
 14|     sum xs
         ^^^
-`a` can be any type here. If every such type must have these members, say it in
-a `where` block after the type annotation:
+But the type annotation of `total` does not say that `a` has them. Add these
+lines under it:
 
-    where
-        a has zero : a
-        a has add : a -> a -> a
+    total : List a -> a
+        where
+            a has zero : a
+            a has add : a -> a -> a
+
+Or remove the type annotation: I can work out the `where` lines myself.

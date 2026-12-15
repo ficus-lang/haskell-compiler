@@ -1,26 +1,10 @@
+-- NO ATTACHED FUNCTION ------------------------------------------- src/Main.fic
 
-Verifying dependencies (0/2)
-Verifying dependencies (1/2)
-Verifying dependencies (2/2)
-                            
-Dependencies ready!
-Compiling ...
-Compiling (1)
-Compiling (2)
-Detected problems in 1 module.
--- NO MEMBER ------------------------------------------------------ src/Main.fic
-
-This use of `sum` needs a type that has the member `add`, but it is used with:
+This `sum` call needs `T` to have an attached `add` function, but `T` has only
+`mul` and `zero`.
 
 26|     Debug.log "r" (sum [ T 1 ]) |> always ()
                        ^^^
-    T
-
-That type has these members:
-
-    mul
-    zero
-
-`sum` needs:
+Add it to the `where` block of `T`:
 
     add : T -> T -> T

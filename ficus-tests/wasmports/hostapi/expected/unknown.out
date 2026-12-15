@@ -1,0 +1,13 @@
+__proto__: Err "no-host: __proto__"
+  error: NoHost
+  says: "there is no GUI host"
+constructor: Err "no-host: constructor"
+  error: NoHost
+  says: "there is no GUI host"
+toString: Err "no-host: toString"
+  error: NoHost
+  says: "there is no GUI host"
+nothing: Err "no-host: nothing"
+  error: NoHost
+  says: "there is no GUI host"
+done: unknown

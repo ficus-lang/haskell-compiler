@@ -33,7 +33,8 @@ in the build too (chapter 4, 4.11).
 | L2: `round`, `floor`, `truncate`, `ceiling` of NaN give 0, of infinity the `Int` limits | an `Int` cannot hold NaN | test with `isNaN` / `isInfinite` first |
 | L4: `Int ^ negative` is the truncated integer (`2 ^ -1` is 0) | Elm puts 0.5 in an `Int` | use `Float` `^` |
 | L8, L9: full Unicode `toUpper` (`ß` to `SS`); invalid `Char.fromCode` gives U+FFFD | Elm's results are wrong | none |
-| L11, L12, L22: lengths, indexes, Parser and Regex columns count code points, not UTF-16 units | strings are UTF-8 | positions differ only for characters outside the BMP (emoji) |
+| L11: half of a character above U+FFFF (emoji) is U+FFFD, so joining the two halves does not give it back (lengths and positions are Elm's) | strings are UTF-8 | do not cut inside a character (4.4) |
+| L12: strings compare by code point | strings are UTF-8 | order differs only between U+E000 to U+FFFF and characters above |
 | L14, L21: `String.toInt`, `Decode.int` exact to 2^63-1 | Elm rounds above 2^53 | none |
 | L23, L39, L40: invalid UTF-8, negative widths, lone JSON surrogates fail or give U+FFFD | Elm returns wrong strings | none |
 | L32: `Random.float hi lo` swaps the bounds | Elm returns values outside the range | none |

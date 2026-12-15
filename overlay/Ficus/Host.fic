@@ -1,0 +1,99 @@
+module Ficus.Host exposing (Error(..), call, errorToString, toError)
+
+{-| Ficus GUI-R3a: the services of the GUI host (a file dialog, reading a file that the person picked, ...) as Tasks.
+
+    call service request : asks the GUI host for the service of that name; the answer is plain text
+    toError text         : the error of a failed `call`, read from its text
+    errorToString error  : a sentence for the person who uses the program
+
+    open : Task Error String
+    open =
+        Task.mapError toError (call "dialog.open" "{\"title\":\"Open\"}")
+
+The request and the answer of each service are described by the host. `Process.kill` of the process that waits for an answer cancels
+the call. The raw error of `call` is `CODE: text`, with the codes `no-host`, `not-allowed`, `bad-request` and `failed`.
+
+Who answers: in a `.gui` program the GUI host; in a page (WASM or JavaScript) `globalThis.ficusHosts`, which the GUI host defines; an
+ordinary browser and a program without a window have no GUI host, and there every call fails with `NoHost`.
+
+Importable from `.fic` modules only. The module is added to the source directories of every build (Ficus.Mono.HostApi); a module
+`Ficus.Host` of the project wins.
+
+-}
+
+import Task exposing (Task)
+
+
+{-| why a call failed
+
+    NoHost          : there is no GUI host (an ordinary browser, or a program without a window)
+    NotAllowed name : the "gui" settings of the program do not allow the service
+    BadRequest text : the host does not understand the request, or does not know the service
+    Failed text     : the service failed; the system's message
+
+-}
+type Error
+    = NoHost
+    | NotAllowed String
+    | BadRequest String
+    | Failed String
+
+
+{-| Never built: it tells the compiler that this is the overlay's module, whose `call` is the runtime's (Ficus.Mono.HostApi), and not a
+module `Ficus.Host` of the project.
+-}
+type Marker
+    = FicHostBuiltin
+
+
+{-| `call service request`. The body only gives the type: the compiler replaces the function (see `Marker`).
+-}
+call : String -> String -> Task String String
+call service request =
+    call service request
+
+
+{-| A text without one of the four codes is a `Failed` with the whole text.
+-}
+toError : String -> Error
+toError text =
+    let
+        ( code, rest ) =
+            case String.indexes ": " text of
+                i :: _ ->
+                    ( String.left i text, String.dropLeft (i + 2) text )
+
+                [] ->
+                    ( text, "" )
+    in
+    case code of
+        "no-host" ->
+            NoHost
+
+        "not-allowed" ->
+            NotAllowed rest
+
+        "bad-request" ->
+            BadRequest rest
+
+        "failed" ->
+            Failed rest
+
+        _ ->
+            Failed text
+
+
+errorToString : Error -> String
+errorToString error =
+    case error of
+        NoHost ->
+            "there is no GUI host"
+
+        NotAllowed service ->
+            "the GUI host does not allow the service " ++ service
+
+        BadRequest text ->
+            "bad request: " ++ text
+
+        Failed text ->
+            text

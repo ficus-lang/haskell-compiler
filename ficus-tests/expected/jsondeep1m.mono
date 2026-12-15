@@ -88,7 +88,7 @@ clone c9   def: elm/json:Json.Decode.lazy   key: (v0=i64)   name: lazy__i64   ki
     Kernel elm/json:Json.Decode.andThen (v0=unit; v1=i64) :: ref
     Local thunk :: ref
     Call :: ref
-      Kernel elm/json:Json.Decode.succeed (v0=unit) :: ref
+      Kernel elm/json:Json.Decode.succeed (v0=type ()) :: ref
       Lit () :: unit
 clone c10   def: author/project:JsonDeep1m.lambda@18:21   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c4
   Global c4 :: ref

@@ -1,17 +1,18 @@
 /* The kernel functions of elm/parser (Parser.Advanced.isSubString, isSubChar, isAsciiCode, chompBase10, consumeBase,
-   consumeBase16, findSubString) on UTF-8 strings. Decision L22: the offsets, the row and the column that the Elm code sees
-   count code points (as String.slice and String.length do); the kernel converts to byte offsets inside. The cache of fic_us_off
-   makes the usual left to right parse linear, and an ASCII source needs no conversion at all. Elm's JavaScript counts UTF-16 units,
-   so the two agree for text of the basic multilingual plane only. Needs fic_ustring.h and the closure runtime. */
+   consumeBase16, findSubString) on UTF-8 strings. As in Elm (STR-2, which reverses L22) the offsets count UTF-16 units, as String.slice and
+   String.length do, and a column counts one for each character; the kernel converts to byte offsets inside. The cache of fic_us_at
+   makes the usual left to right parse linear, and an ASCII source needs no conversion at all. The parsers move by whole characters,
+   so an offset here is never inside one. Needs fic_ustring.h and the closure runtime. */
 
-/* the cache of the byte offsets is the one of fic_ustring.h (fic_us_off, shared with String.slice); fic_pk_release stays as the name the
+/* the cache of the byte offsets is the one of fic_ustring.h (fic_us_at, shared with String.slice); fic_pk_release stays as the name the
    generated main calls */
 static void fic_pk_release(void) { fic_us_release(); }
 
-/* the byte offset of the code point `cp` of s (the length of s when cp is the number of code points), or -1 beyond the end */
-static int64_t fic_pk_off(fic_ref s, int64_t cp) {
-  if (cp < 0 || cp > FIC_STR(s)->cps) return -1;
-  return fic_us_off(s, cp);
+/* the byte offset of the index u of s (the byte length of s when u is its length), or -1 beyond the end */
+static int64_t fic_pk_off(fic_ref s, int64_t u) {
+  int half;
+  if (u < 0 || u > FIC_STR(s)->units) return -1;
+  return fic_us_at(s, u, &half);
 }
 
 static int64_t fic_pk_len_of(fic_ref s) { return fic_us_length(s); }
@@ -25,11 +26,12 @@ static uint32_t fic_pk_at(fic_ref s, int64_t b) {
 /* isSubString small offset row col big: the offset after small when it is at `offset` of big, else -1; row and column advance as
    far as the text matched (a line feed starts a new row at column 1) */
 static int64_t fic_pk_is_sub(fic_ref small, int64_t offset, int64_t *row, int64_t *col, fic_ref big) {
-  int64_t sn = fic_us_length(small), bn, b, i, sb = 0;     /* (the cache is for the big string only) */
+  int64_t sn = fic_us_length(small), sl = FIC_STR(small)->len, bn, b, sb = 0;     /* (the cache is for the big string only) */
   bn = fic_pk_len_of(big);
   if (offset < 0 || offset + sn > bn) { return -1; }
   b = fic_pk_off(big, offset);
-  for (i = 0; i < sn; i++) {
+  if (FIC_STR(big)->len - b < sl) return -1;
+  while (sb < sl) {
     uint32_t cs = fic_pk_at(small, sb), cb = fic_pk_at(big, b);
     const unsigned char *p;
     if (cs != cb) return -1;
@@ -40,7 +42,7 @@ static int64_t fic_pk_is_sub(fic_ref small, int64_t offset, int64_t *row, int64_
   return offset + sn;
 }
 
-/* isSubChar predicate offset string: offset + 1 when the predicate holds for the code point there, -2 for a line feed, -1 otherwise */
+/* isSubChar predicate offset string: the offset after the character there when the predicate holds for it, -2 for a line feed, -1 otherwise */
 static int64_t fic_pk_is_sub_char(fic_ref pred, int64_t offset, fic_ref s) {
   int64_t n = fic_pk_len_of(s), b;
   uint32_t c;
@@ -48,7 +50,7 @@ static int64_t fic_pk_is_sub_char(fic_ref pred, int64_t offset, fic_ref s) {
   b = fic_pk_off(s, offset);
   c = fic_pk_at(s, b);
   if (!fic_ap1(pred, 0u, fic_w_c(c)).b) return -1;
-  return c == 10u ? -2 : offset + 1;
+  return c == 10u ? -2 : offset + (c >= 0x10000u ? 2 : 1);
 }
 
 static uint8_t fic_pk_is_ascii(int64_t code, int64_t offset, fic_ref s) {
@@ -108,17 +110,15 @@ static int64_t fic_pk_consume16(int64_t offset, fic_ref s, int64_t *total) {
 /* findSubString small offset row col big: the offset of the first match at or after offset (-1 when there is none); the row and column
    are those of the END of the match (the end of big when there is none): Elm's actual behaviour, kept (decision L33) */
 static int64_t fic_pk_find(fic_ref small, int64_t offset, int64_t *row, int64_t *col, fic_ref big) {
-  int64_t sn = fic_us_length(small), bn = fic_pk_len_of(big), start, found = -1, target, i;
-  int64_t sb;
+  int64_t bn = fic_pk_len_of(big), start, found = -1, sb, end;
   const char *p;
   if (offset < 0) offset = 0;
   if (offset > bn) offset = bn;
   start = fic_pk_off(big, offset);
   p = fic_us_memmem(FIC_STR(big)->data, FIC_STR(big)->len, FIC_STR(small)->data, FIC_STR(small)->len, start);
-  if (p != NULL) found = offset + fic_us_cp_index(FIC_STR(big)->data + start, (int64_t)(p - FIC_STR(big)->data) - start);
-  target = found < 0 ? bn : found + sn;
-  sb = start;
-  for (i = offset; i < target; i++) {
+  if (p != NULL) found = offset + fic_str_units_of(FIC_STR(big)->data + start, (int64_t)(p - FIC_STR(big)->data) - start);
+  end = p == NULL ? FIC_STR(big)->len : (int64_t)(p - FIC_STR(big)->data) + FIC_STR(small)->len;
+  for (sb = start; sb < end; ) {
     uint32_t c = fic_pk_at(big, sb);
     const unsigned char *q = (const unsigned char *)FIC_STR(big)->data + sb;
     fic_us_get(&q); sb = (int64_t)(q - (const unsigned char *)FIC_STR(big)->data);

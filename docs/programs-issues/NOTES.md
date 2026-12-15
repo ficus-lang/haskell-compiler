@@ -6,7 +6,7 @@ reports them again.
 
 Decided differences (Ficus differs from Elm on purpose):
 - `Json.Decode.decodeString` on truncated input: Elm (node 21) says `Unexpected end of JSON input`, the C kernel says `Syntax error` (K-error-text; the V8 text varies by version). Program 05.
-- Regex match `index` and string offsets count code points (L22/L11), Elm counts UTF-16 units: `Regex.find (rx "b") "ééb😀b"` gives `[2,4]` against `[2,5]`. Program 11.
+- (Closed by STR-2: positions are now Elm's.) Regex match `index` and string offsets counted code points (L22/L11), Elm counts UTF-16 units: `Regex.find (rx "b") "ééb😀b"` gives `[2,4]` against `[2,5]`. Program 11.
 - 64 bit Int against JS numbers: `7 * (1 + x + x^2 + x^3)` above 2^53 (program 04); `//` and `truncate` are exact beyond 2^31 (L0, programs 19: `truncate 1.0e10` is 1410065408 in Elm, `600851475143 // d` is wrong in Elm).
 - `logBase 10 1000` is `3` (L5), Elm gives `2.9999999999999996`. Program 19.
 

@@ -54,6 +54,10 @@ int64_t fx_count(const char *p, size_t n, uint32_t c) {   /* ASCII c only */
 }
 int fx_same(const char *a, size_t na, const char *b, size_t nb) { return na == nb && memcmp(a, b, na) == 0; }
 
+/* STR-3: the runtime's strings do end in a NUL after their text, views too; and the argument given back as a new String */
+int fx_ends_nul(const char *p, size_t n) { return strlen(p) == n; }
+fic_str fx_self(const char *p, size_t n) { return fic_ffi_string(p, n); }
+
 /* String results */
 fic_str fx_repeat(const char *p, size_t n, int64_t k) {
   char buf[4096]; size_t len = 0; int64_t i;

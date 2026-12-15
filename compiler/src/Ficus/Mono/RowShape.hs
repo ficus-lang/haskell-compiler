@@ -6,7 +6,8 @@
 -- can be named `#row`. Putting in the arguments of the exact type fills the slot: a closed record row adds its fields (the
 -- result is in Elm's `Name` order, the same `MType` as the record's own type); any other row is dropped.
 module Ficus.Mono.RowShape
-  ( rowSlot
+  ( nameOrder
+  , rowSlot
   , substShape
   , rowParams
   )

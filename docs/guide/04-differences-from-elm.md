@@ -155,11 +155,19 @@ RUN ERROR: Error: Cannot perform mod 0. Division by zero error.
 
 Ficus prints `modBy 0 5: 0` for the same program, and `remainderBy 0 5: 0` where Elm prints `NaN`.
 
-## 4.4 Strings and Chars: code points, not UTF-16 units (L8, L9, L11, L12, L14)
+## 4.4 Strings and Chars (L8, L9, L12, L14)
 
-Strings are UTF-8. `String.length`, `slice`, `left`, `right`, `dropLeft`, `dropRight`, `indexes` and comparison count and compare
-**code points** (L11, L12), so a character outside the Basic Multilingual Plane is one position, not two. `String.length` and
-indexing are O(1) for ASCII text and fast for the rest (an offset cache).
+Strings are UTF-8 inside, but positions count as in Elm, in **UTF-16 units**: `String.length`, `slice`, `left`, `right`, `dropLeft`,
+`dropRight`, `pad`, `indexes`, the offsets of `Parser` and the `index` of a `Regex` match. A character above U+FFFF, such as an
+emoji, is two. `String.length` and indexing are O(1) for ASCII text and fast for the rest (an offset cache).
+
+**The main difference: cutting a character above U+FFFF in half gives U+FFFD (`�`), so joining the two halves does not give it back as it
+does in Elm.** A half still counts 1, and prints as Elm's half prints. Cut at the positions that `indexes`, `Parser` or
+`String.length (String.fromChar c)` give, and it does not happen.
+
+`dropLeft`, `right`, `trim` and the rest that `uncons` gives do not copy a long text: the result points into the text it was cut from, so a
+loop that takes a text apart is fast. **A short rest therefore keeps its whole long text in memory**, as in JavaScript engines. To keep
+only a small part of a large text for a long time, store `s ++ ""`: this makes a copy of its own.
 
 <!-- guide: d-string/Main.fic -->
 ```elm
@@ -172,10 +180,11 @@ indexing are O(1) for ASCII text and fast for the rest (an offset cache).
 
 <!-- guide-out: d-string -->
 ```text
-length "a😀b": 3
-slice 1 2: "😀"
-left 2: "a😀"
-indexes "b": [2]
+length "a😀b": 4
+slice 1 2: "�"
+left 2: "a�"
+left 2 ++ dropLeft 2: "a��b"
+indexes "b": [3]
 toList: ['a','😀','b']
 reverse: "b😀a"
 compare: LT
@@ -189,6 +198,7 @@ toInt: Just 9007199254740993
 length "a😀b": 4
 slice 1 2: "�"
 left 2: "a�"
+left 2 ++ dropLeft 2: "a😀b"
 indexes "b": [3]
 toList: ['a','😀','b']
 reverse: "b😀a"
@@ -199,7 +209,9 @@ toInt: Just 9007199254740992
 ```
 
 (`compare "\u{FF5E}" "😀"`: by code point `U+FF5E` is below `U+1F600`; by UTF-16 unit it is above the surrogate `D83D`.)
-The same code point rule applies to the columns, offsets and indexes of `Parser` and `Regex` (L22, see 4.7).
+
+What else differs, only for characters above U+FFFF: the two halves are equal, and are not found in the whole character;
+`String.split ""` gives whole characters; `.` in a `Regex` matches the whole character (L24); and strings compare by code point (L12).
 
 - **L8** `String.toUpper` and `toLower` use the full Unicode mapping (tables pinned to Unicode 15.1: `ß` to `SS`).
   `Char.toUpper 'ß'` is the simple one code point mapping, so it stays `'ß'`. Elm answers `'SS'`, a `Char` of two units.
@@ -267,14 +279,15 @@ Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm qu
 | L7, L13, L16 | Char classes, `words`/`lines`, `Debug.toString` escapes | as Elm |
 | L8, L9 | case mapping, `Char.fromCode`, surrogate literals | full Unicode mapping; U+FFFD; literal error (4.4) |
 | L10 | Int literals | covered by L2 (the library cases carry the number L10) |
-| L11, L12 | string length, slices, indexes, comparison | code points (4.4) |
+| L11 | string length, slices, indexes | UTF-16 units, as Elm; half a character is U+FFFD (4.4) |
+| L12 | string comparison | by code point (4.4) |
 | L14 | `toInt`, `toFloat` | Elm's grammar, 64 bit exact |
 | L15 | sorting | stable |
 | L18 | `sin`, `cos`, `pow`, ... | V8's fdlibm ported: same digits as Elm on node |
 | L19 | shift counts | low 5 bits (`Bitwise`), 6 bits (`Bitwise64`) |
 | L20 | `Json.Encode` of NaN, infinity | `null`, as Elm |
 | L21 | `Decode.int`, `Decode.float` | integers exact to 2^63-1 and `Nothing` beyond; `float` rounds (4.7) |
-| L22 | `Parser`, `Regex` offsets, columns, match indexes | code points (4.7) |
+| L22 | `Parser`, `Regex` offsets, columns, match indexes | as Elm (4.4) |
 | L23 | `Bytes.Decode.string` on invalid UTF-8 | `Nothing` where Elm gives it, else `Just` with U+FFFD for each invalid part (as `TextDecoder`) where Elm returns a wrong string (4.7) |
 | L24 | `Regex` engine | ECMAScript subset backtracking matcher in the runtime (4.7) |
 | L25, L26, L33, L34 | `Parser.int`/`float` edge cases, `deadEndsToString`, `chompUntil`, `lineComment`, `getIndent` | kept: Elm's actual behaviour (`123a` is `Ok 123`, `TODO deadEndsToString`, `getIndent` starts at 1); `multiComment NotNestable` fixed |
@@ -312,13 +325,12 @@ Elm 0.19.3 prints `Ok 9007199254740992` and `Just 9223372036854776000` for the f
 
 <!-- guide-out: d-parser -->
 ```text
-chompIf: Ok (2,1)
-chompWhile: Ok (2,1)
-symbol: Ok (2,1)
+chompIf: Ok (2,2)
+chompWhile: Ok (2,2)
+symbol: Ok (2,2)
 ```
 
-(column, offset) after the character 😀; Elm 0.19.3 prints `Ok (2,2)` three times, counting UTF-16 units (L22).
-`Regex` indexes (`.index` of a `Match`) count code points too. Regex literal syntax: the ECMAScript subset of L24 (classes,
+(column, offset) after the character 😀, as in Elm: one column, two UTF-16 units. Regex literal syntax: the ECMAScript subset of L24 (classes,
 anchors, groups, backreferences, lookahead and lookbehind, lazy quantifiers, `\b \d \w \s`, case-insensitive and multiline flags).
 
 <!-- guide-out: d-regex-empty -->
@@ -373,6 +385,57 @@ Ficus: a regular expression exceeded its step budget
 - **Memory** is reference counted: a value is freed when its last holder goes away. Cycles cannot be built (as in Elm); there is no collector.
 - **elm/http** works in WASM pages (with XMLHttpRequest, as Elm); where a host has no XMLHttpRequest the page uses `fetch`, which cannot report upload progress, so `Http.track` gets no `Sending` events there. Native executables refuse elm/http for now.
 - **elm/file** works in WASM pages; native executables refuse it (read and write files there with `FileSystem`). A `File` that `Decode.value` keeps from an event is a JSON object whose only key is `"\u0000f"` (Elm keeps the File object itself), so `Json.Encode.encode` of it differs; a File cannot go through a port. A read that fails gives `""` (Elm: `null`), and a selection's `change` without files is not answered.
+- **A polymorphic value used at two types is made once for each type (C and WebAssembly).** Elm evaluates the right hand side of a
+  definition once and shares the result; the C and WebAssembly builds make one instance per type the value is used at and
+  evaluate each of them. A `Debug.log` in the definition still prints once, as in Elm. Two uses of one value then hold two copies, and `==` on a function inside it, which is `True` in Elm
+  (the same function object), stops the program with "Trying to use `(==)` on functions" here. A `.elm` file built to JavaScript
+  is not affected.
+
+<!-- guide: x-once-fn/Main.fic -->
+```elm
+        p =
+            ( \x -> x + n, [] )
+
+        a : ( Int -> Int, List Int )
+        a =
+            p
+
+        b : ( Int -> Int, List String )
+        b =
+            p
+```
+
+<!-- guide-out: x-once-fn stderr -->
+```text
+Trying to use `(==)` on functions.
+```
+
+  Elm 0.19.3 prints `same function: True` for the same program (`Tuple.first a == Tuple.first b`).
+- **The same sharing decides `==` on a list with NaN (C and WebAssembly).** In Elm `a` and `b` below hold one list, and `==` on
+  the same object is `True` even though `NaN /= NaN`; with two instances the lists are two objects, so the comparison runs
+  and gives `False`. This is a silent difference in the result, with no error.
+
+<!-- guide: x-once-nan/Main.fic -->
+```elm
+        p =
+            ( [], [ toFloat k / toFloat k ] )
+
+        a : ( List Int, List Float )
+        a =
+            p
+
+        b : ( List String, List Float )
+        b =
+            p
+```
+
+<!-- guide-out: x-once-nan -->
+```text
+same nan list: False
+```
+
+  Elm 0.19.3 prints `same nan list: True`. Both differences come from the same cause; a value that is not polymorphic, or that is
+  used at one type, behaves as in Elm.
 - Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
   (one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
@@ -393,7 +456,7 @@ available in `.fic` files, one module each (`import Word8 exposing (Word8)`), fo
 Integer arithmetic wraps around, division by zero gives 0, and a literal out of range is a compile error. A `Vector` of a
 sized type stores each element at its own width.
 
-Planned, not implemented: operators for your own types; `Vector` literal syntax; a hashing `Dict`; arbitrary-precision
+Planned, not implemented: `Vector` literal syntax; a hashing `Dict`; arbitrary-precision
 integers.
 
 ## 4.11 Elm bugs fixed in JavaScript output and in the build
