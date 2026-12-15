@@ -5,3 +5,4 @@
 # these steps: Ficus.Mono.CGen.LiteralGuard (a string literal that holds `fic_` or `FIC_` is written as adjacent C strings,
 # the same bytes) and Ficus.Mono.UnboxBoxedField (a record taken out of the boxed slot of `Maybe a` is not rebuilt from one
 # leaf: that was a segfault). The other changes give the same text (Unescape, TextScan, CapsInc, Reach, CapsOf, Fixed).
+* * RUNTIME STR-1: fic_us_slice and fic_us_uncons (fic_ustring.h) pass on the code point count they know
