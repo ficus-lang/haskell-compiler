@@ -5,3 +5,7 @@
 # these steps: Ficus.Mono.CGen.LiteralGuard (a string literal that holds `fic_` or `FIC_` is written as adjacent C strings,
 # the same bytes) and Ficus.Mono.UnboxBoxedField (a record taken out of the boxed slot of `Maybe a` is not rebuilt from one
 # leaf: that was a segfault). The other changes give the same text (Unescape, TextScan, CapsInc, Reach, CapsOf, Fixed).
+# fix/r2c-small against ficus cdb280d6 (R2c-small): the embedded runtime text changed in every program: fic_alloc_cold (fic_rt.h, long list
+# literals), fic_jd_const with a fourth argument and fic_jd_eqfn (fic_json.h), the -Wstringop-overread pragma (fic_closure.h). The C is compared
+# with the runtime text cut out; what is left is listed below (or is a failure).
+* * RUNTIME R2c-small: fic_alloc_cold, fic_jd_const eq argument, -Wstringop-overread pragma
