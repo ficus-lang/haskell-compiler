@@ -24,7 +24,7 @@ compiler (WIN-C). Checked under Wine 11.23 only: full kit 210 of 210, gate step 
   `_beginthreadex` and a reservation.
 - winpthreads refuses `CLOCK_MONOTONIC` for condition variables: relative waits, as on macOS.
 - The CRT has no `ftrylockfile`: at a crash or exit beside workers a helper thread flushes stdout, at most 100 ms.
-- A refused connection takes about 2 seconds on Windows (its own retries).
+- A refused connection takes about 2 seconds on Windows.
 
 ## Linux
 
@@ -34,8 +34,8 @@ The C text changes in programs with the loop or the workers (Windows sections), 
 ## Tests
 
 `ficus-tests/win/loopcases.py` (in the kit and so in the gate step `win`): cases of the io, ffi, t1a, t1c2, t1c3, effects2 and effects3 steps,
-compared with a Linux build of the same C; `win-watch` (200 handles, 100 sockets, reuse of a handle's number, refused connections,
-`fic_post` from 4 threads, timers); `win-reactor` (a native .gui on a small host, `rxhost.c`, with a restart). `kit.py --full` runs all.
+against a Linux build; `win-watch` (200 handles, 100 sockets, reuse of a handle's number, refused connections,
+`fic_post` from 4 threads, timers); `win-reactor` (a native .gui on a small host, `rxhost.c`, with a restart). `--full` runs all.
 `console.bat` in the kit is a hand check: a console cannot be scripted.
 
 ## Left
