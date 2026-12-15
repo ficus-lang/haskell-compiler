@@ -98,11 +98,29 @@ int fic_post(void (*fn)(void *env), void *env);
 /* GUI-R4e: an fd of the shim's own (a socket, a pipe from a thread), watched by the program's loop (natively its poll; in a native
    .gui the GUI host's main loop): cb(fd, revents, env) runs on the program's thread, outside every step, when poll(2) reports the fd
    (events: POLLIN, POLLOUT; POLLHUP, POLLERR and POLLNVAL are reported whatever was asked), and may call fic_port_send and complete
-   tokens. The fd is not changed (not set O_NONBLOCK). The id (> 0), or -1 (no memory, fd < 0, cb NULL). The watch stays until
+   tokens. The fd is not changed (not set O_NONBLOCK; on Windows a socket is, see below). The id (> 0), or -1 (no memory, fd < 0, cb NULL). The watch stays until
    fic_ffi_unwatch(id) (from anywhere on the program's thread, also its own callback; an id not watched: nothing) and keeps the
    program running after its last timer, as a pending token does. The program's thread only. Defined in every program with C FFI
-   sources, as fic_post; on a WASM page nothing polls the fd. */
+   sources, as fic_post; on a WASM page nothing polls the fd.
+   WIN-B: on Windows there are no such fds: fic_ffi_watch takes a handle and its kind, and the rest is as above.
+     FIC_WATCH_SOCKET  a Winsock SOCKET (the shim calls WSAStartup), ready as WSAPoll says; events and revents are the POLL* bits of
+                       winsock2.h, whose numbers are not Linux's. UNLIKE an fd on the other systems, the socket IS changed: watching it
+                       makes it non-blocking (WSAEventSelect), and it stays so after fic_ffi_unwatch. So accept, connect, send and recv
+                       on it can fail with WSAEWOULDBLOCK, also in the callback and in other threads: handle that as "not now". Do not
+                       call WSAEventSelect or WSAAsyncSelect on a watched socket yourself. Two watches of one socket are allowed.
+     FIC_WATCH_HANDLE  a waitable HANDLE that stays signalled until you change it: a manual-reset event (reset it in cb), a process, a
+                       thread. Not an auto-reset event, a mutex or a semaphore. events is POLLIN; revents is POLLIN, or POLLNVAL for a
+                       handle that is closed.
+   Any number of handles may be watched. Call fic_ffi_unwatch before you close the socket or the handle: Windows gives its number to
+   the next one that is opened. stdin, files and pipes cannot be watched: read them in a thread of yours and use fic_post.
+   winpthreads and Winsock are linked into every program of --target=win64. */
+#ifdef _WIN32
+#define FIC_WATCH_SOCKET 0
+#define FIC_WATCH_HANDLE 1
+int fic_ffi_watch(intptr_t handle, int kind, int events, void (*cb)(intptr_t handle, int revents, void *env), void *env);
+#else
 int fic_ffi_watch(int fd, int events, void (*cb)(int fd, int revents, void *env), void *env);
+#endif
 void fic_ffi_unwatch(int id);
 
 #endif

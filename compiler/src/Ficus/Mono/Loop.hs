@@ -27,7 +27,11 @@ import Data.List.Utils (breakOn)
 
 loopRuntime :: String
 loopRuntime =
-  $(embedFiles [ "runtime/fic_loop.h" ])
+  $(embedFiles
+      [ "runtime/fic_win_loop.h"   -- WIN-B: Windows only (the wake event, the stdin thread); empty elsewhere
+      , "runtime/fic_loop.h"
+      , "runtime/fic_win_wait.h"   -- WIN-B: Windows only (poll)
+      ])
 
 
 -- | the generated text needs the loop's wait: an asynchronous extern task, or the runner's stdin lines

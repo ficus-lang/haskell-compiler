@@ -1,0 +1,74 @@
+module Main exposing (main)
+
+-- WIN-B (RW1 to RW4): the watches and the waits of the loop: 200 handles at once, a handle's number used again, what is refused,
+-- 100 sockets, connections, fic_post from threads, and timers on the real clock beside host threads
+
+import Cli
+import Clock
+import Concurrent
+import Console
+import Process
+import Task exposing (Task)
+
+
+extern task async "w_many" many : Int -> Task Int Int
+extern task async "w_reuse" reuse : Int -> Task Int Int
+extern task async "w_bad" bad : Task Int Int
+extern task async "w_echo" echo : Int -> Task Int Int
+extern task async "w_connect" connect : Int -> Task Int Int
+extern task async "w_post" post : Int -> Task Int Int
+extern task async "w_slow" slow : Int -> Int -> Task Int Int
+
+
+show : String -> Task Int Int -> Task Int ()
+show name t =
+    t |> Task.andThen (\n -> Console.printLine (name ++ " " ++ String.fromInt n))
+
+
+between : Float -> Float -> Float -> String
+between lo hi x =
+    if x >= lo && x < hi then
+        "ok"
+
+    else
+        String.fromFloat x
+
+
+timed : String -> Float -> Float -> Task Int a -> Task Int ()
+timed name lo hi t =
+    Clock.monotonic
+        |> Task.andThen
+            (\t0 ->
+                t
+                    |> Task.andThen (\_ -> Clock.monotonic)
+                    |> Task.andThen (\t1 -> Console.printLine (name ++ " " ++ between lo hi (t1 - t0)))
+            )
+
+
+ticks : Int -> Task x ()
+ticks n =
+    if n == 0 then
+        Task.succeed ()
+
+    else
+        Process.sleep 20 |> Task.andThen (\_ -> ticks (n - 1))
+
+
+main : Cli.Program
+main =
+    Cli.program String.fromInt
+        (show "many" (many 200)
+            |> Task.andThen (\_ -> show "few" (many 5))
+            |> Task.andThen (\_ -> show "reuse" (reuse 300))
+            |> Task.andThen (\_ -> show "closed handle" bad)
+            |> Task.andThen (\_ -> show "echo" (echo 100))
+            |> Task.andThen (\_ -> show "connect" (connect 1))
+            |> Task.andThen (\_ -> show "refused" (connect 0))
+            |> Task.andThen (\_ -> show "post" (post 1000))
+            |> Task.andThen (\_ -> Concurrent.spawn (Process.sleep 100 |> Task.andThen (\_ -> Console.printLine "timer first")))
+            |> Task.andThen (\_ -> show "slow" (slow 400 7))
+            |> Task.andThen (\_ -> timed "sleep 100" 100 400 (Process.sleep 100))
+            |> Task.andThen (\_ -> timed "10 times sleep 20" 200 900 (ticks 10))
+            |> Task.andThen (\_ -> timed "slow 150" 149 450 (slow 150 1))
+            |> Task.map (\_ -> 0)
+        )

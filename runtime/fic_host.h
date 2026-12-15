@@ -43,6 +43,8 @@
  *                         The host only waits on it: it never sets, resets or closes it.
  *     unwatch gets the same handle and kind as watch did; the shim may have closed the handle already. There may be more than 64
  *     watches (one WaitForMultipleObjects takes 64 handles).
+ *   - The order of the hooks: the unwatches of one call come before its watches. So when a shim closes a handle (or an fd) and the
+ *     system gives its number to a new one, which is watched in the same call, the host drops the old watch first: handle them in order.
  *   - How fic_post wakes the host (RW2), the same protocol on both systems: watch 0, made by fic_rx_start in every program that can
  *     post. POSIX: the read end of a pipe. Windows: a FIC_WATCH_HANDLE, a manual-reset event of the program, the same one for the life
  *     of the process (also after a restart). fic_post (any thread) signals it when the queue stops being empty; only

@@ -1,0 +1,94 @@
+port module Main exposing (main)
+
+-- WIN-B (RW1 to RW3 in a native .gui): the watches of C shims and of fic_post through the hooks of runtime/fic_host.h (rxhost.c)
+
+import Browser
+import Html exposing (text)
+import Process
+import Task exposing (Task)
+import Time
+
+
+extern task async "w_many" many : Int -> Task Int Int
+extern task async "w_reuse" reuse : Int -> Task Int Int
+extern task async "w_echo" echo : Int -> Task Int Int
+extern task async "w_post" post : Int -> Task Int Int
+extern task async "w_slow" slow : Int -> Int -> Task Int Int
+
+
+port out : String -> Cmd msg
+
+
+type Msg
+    = Line (Result Int String)
+    | Next (Result Int String)
+
+
+show : String -> Task Int Int -> Cmd Msg
+show name t =
+    Task.attempt Next (Task.map (\n -> name ++ " " ++ String.fromInt n) t)
+
+
+step : Int -> Cmd Msg
+step n =
+    case n of
+        0 ->
+            Cmd.batch [ show "slow" (slow 300 7), Task.attempt Line (Task.map (\_ -> "timer first") (Process.sleep 20)) ]
+
+        1 ->
+            show "many" (many 40)
+
+        2 ->
+            show "reuse" (reuse 100)
+
+        3 ->
+            show "echo" (echo 20)
+
+        4 ->
+            show "post" (post 500)
+
+        5 ->
+            Time.now
+                |> Task.andThen (\a -> Process.sleep 100 |> Task.andThen (\_ -> Time.now) |> Task.map (\b -> Time.posixToMillis b - Time.posixToMillis a))
+                |> Task.map
+                    (\d ->
+                        if d >= 95 && d < 400 then
+                            "clock ok"
+
+                        else
+                            "clock " ++ String.fromInt d
+                    )
+                |> Task.perform (\s -> Next (Ok s))
+
+        _ ->
+            out "end"
+
+
+main : Program () Int Msg
+main =
+    Browser.element
+        { init = \_ -> ( 0, step 0 )
+        , update = update
+        , view = \_ -> text ""
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case msg of
+        Line r ->
+            ( n, out (shown r) )
+
+        Next r ->
+            ( n + 1, Cmd.batch [ out (shown r), step (n + 1) ] )
+
+
+shown : Result Int String -> String
+shown r =
+    case r of
+        Ok s ->
+            s
+
+        Err e ->
+            "error " ++ String.fromInt e

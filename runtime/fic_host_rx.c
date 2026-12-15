@@ -278,13 +278,28 @@ static int fic_rx_yield_go(void) {
 static int32_t *fic_rx_wids;
 static size_t fic_rx_nwid, fic_rx_capwid;
 static int fic_rx_wake;
+#ifdef _WIN32                                  /* WIN-B (RW1): unwatch names the handle and its kind too */
+typedef struct { intptr_t handle; int kind; } fic_rx_wh;
+static fic_rx_wh *fic_rx_whs;                  /* beside fic_rx_wids */
+#define FIC_RX_UNWATCH(i) FIC_RX_HOOK(unwatch, (fic_rx_k.h, fic_rx_whs[i].handle, fic_rx_whs[i].kind, fic_rx_wids[i]))
+#define FIC_RX_WAKE_ON() FIC_RX_HOOK(watch, (fic_rx_k.h, (intptr_t)fic_post_ev, FIC_WATCH_HANDLE, POLLIN, 0))
+#define FIC_RX_WAKE_OFF() FIC_RX_HOOK(unwatch, (fic_rx_k.h, (intptr_t)fic_post_ev, FIC_WATCH_HANDLE, 0))
+#else
+#define FIC_RX_UNWATCH(i) FIC_RX_HOOK(unwatch, (fic_rx_k.h, fic_rx_wids[i]))
+#define FIC_RX_WAKE_ON() FIC_RX_HOOK(watch, (fic_rx_k.h, fic_post_fd[0], POLLIN, 0))
+#define FIC_RX_WAKE_OFF() FIC_RX_HOOK(unwatch, (fic_rx_k.h, 0))
+#endif
 
+/* the unwatches first, then the watches: fic_host.h promises it (a closed handle's number can be a new one's) */
 static void fic_rx_sync_watches(void) {
   size_t i, j;
   for (i = 0; i < fic_rx_nwid;) {
     if (fic_loop_find(fic_rx_wids[i]) == NULL) {
-      FIC_RX_HOOK(unwatch, (fic_rx_k.h, fic_rx_wids[i]));
+      FIC_RX_UNWATCH(i);
       fic_rx_wids[i] = fic_rx_wids[--fic_rx_nwid];
+#ifdef _WIN32
+      fic_rx_whs[i] = fic_rx_whs[fic_rx_nwid];
+#endif
     } else i++;
   }
   for (j = 0; j < fic_loop_nw; j++) {
@@ -296,16 +311,25 @@ static void fic_rx_sync_watches(void) {
       int32_t *t = (int32_t *)realloc(fic_rx_wids, cap * sizeof *t);
       if (t == NULL) abort();
       fic_rx_wids = t; fic_rx_capwid = cap;
+#ifdef _WIN32
+      fic_rx_whs = (fic_rx_wh *)realloc(fic_rx_whs, cap * sizeof *fic_rx_whs);
+      if (fic_rx_whs == NULL) abort();
+#endif
     }
     fic_rx_wids[fic_rx_nwid++] = id;
+#ifdef _WIN32
+    fic_rx_whs[fic_rx_nwid - 1].handle = fic_loop_ws[j].fd; fic_rx_whs[fic_rx_nwid - 1].kind = fic_loop_ws[j].kind;
+    FIC_RX_HOOK(watch, (fic_rx_k.h, fic_loop_ws[j].fd, fic_loop_ws[j].kind, fic_loop_ws[j].events, id));
+#else
     FIC_RX_HOOK(watch, (fic_rx_k.h, fic_loop_ws[j].fd, fic_loop_ws[j].events, id));
+#endif
   }
 }
 static void fic_rx_unwatch_all(void) {
   size_t i;
-  for (i = 0; i < fic_rx_nwid; i++) FIC_RX_HOOK(unwatch, (fic_rx_k.h, fic_rx_wids[i]));
+  for (i = 0; i < fic_rx_nwid; i++) FIC_RX_UNWATCH(i);
   fic_rx_nwid = 0;
-  if (fic_rx_wake) { FIC_RX_HOOK(unwatch, (fic_rx_k.h, 0)); fic_rx_wake = 0; }
+  if (fic_rx_wake) { FIC_RX_WAKE_OFF(); fic_rx_wake = 0; }
 }
 #else
 static void fic_rx_sync_watches(void) { }
@@ -573,7 +597,7 @@ double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int give
   else fic_rx_href_set("http://localhost/", 17);
 #ifdef FIC_LOOP_H
   FIC_POST_INIT();
-  FIC_RX_HOOK(watch, (fic_rx_k.h, fic_post_fd[0], POLLIN, 0));
+  FIC_RX_WAKE_ON();
   fic_rx_wake = 1;
 #endif
   return fic_rx_done(fic_wasm_start(flags, n, given));

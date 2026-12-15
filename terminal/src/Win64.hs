@@ -351,13 +351,12 @@ compile flag debug cFile exe objects linkFlags =
                 Left problem -> return (Left problem)
                 Right resource ->
                   do  let args = _more cc ++ Native.ccFlags debug ++ NativeHarden._compile h ++ [cFile] ++ objects ++ [resource, "-o", exe]
-                                 ++ linkFlags ++ ["-lm", "-static"] ++ NativeHarden._link h
+                                 ++ linkFlags ++ ["-lm", "-static"] ++ systemLibs ++ NativeHarden._link h
                       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
                       run cc args "@@ C COMPILER FAILED"
                         ( "The C compiler failed on the generated C, so there is no executable " ++ exe ++ ".\n"
                           ++ "\n"
-                          ++ "--target=win64 does not yet build a program that reads stdin, has incoming ports, declares an `extern`, uses\n"
-                          ++ "FileSystem or calls Concurrent.spawn: the compiler then stops at a POSIX header such as <poll.h>.\n"
+                          ++ "--target=win64 does not yet build a program that uses FileSystem: the compiler then stops in fic_fs.h's code.\n"
                           ++ "Any other failure is probably a bug in Ficus." )
 
 
@@ -388,7 +387,13 @@ guiLink flag cFile =
                   Left problem -> Left problem
                   Right resource ->
                     Right ( unwords (_prog cc : _more cc)
-                          , h { NativeHarden._link = [resource, "-static", "-mwindows"] ++ NativeHarden._link h } )
+                          , h { NativeHarden._link = [resource, "-static", "-mwindows"] ++ systemLibs ++ NativeHarden._link h } )
+
+-- WIN-B: winpthreads (the workers of Concurrent, extern tasks, threads of shims) and Winsock (the loop's wait), both after the objects
+-- and libraries that use them; a program that uses neither imports nothing more
+systemLibs :: [String]
+systemLibs = ["-lwinpthread", "-lws2_32"]
+
 
 
 run :: Cc -> [String] -> String -> String -> IO (Either String ())

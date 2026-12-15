@@ -43,7 +43,7 @@ static void fic_rin_send(const char *p, size_t n) {
   if (rc != FIC_OK && rc != FIC_E_STOPPED) { fflush(stdout); fprintf(stderr, "%s\n", fic_port_error()); exit(1); }
 }
 
-static void fic_rin_cb(int fd, int revents, void *env) {
+static void fic_rin_cb(fic_loop_fd fd, int revents, void *env) {
   ssize_t got;
   size_t i, from = 0;
   (void)revents; (void)env;
@@ -53,7 +53,7 @@ static void fic_rin_cb(int fd, int revents, void *env) {
     if (b == NULL) { fputs("out of memory\n", stderr); exit(1); }
     fic_rin_buf = b; fic_rin_cap = cap;
   }
-  got = read(fd, fic_rin_buf + fic_rin_len, 65536);
+  got = fic_loop_read0(fd, fic_rin_buf + fic_rin_len, 65536);
   if (got < 0 && (errno == EAGAIN || errno == EINTR)) return;
   if (got <= 0) {                                    /* the end of input (or an error: the same, nothing more is sent) */
     if (fic_rin_len > 0 && fic_io_code < 0) fic_rin_send(fic_rin_buf, fic_rin_len);

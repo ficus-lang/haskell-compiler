@@ -56,8 +56,8 @@ static int64_t fic_in_errno(int e) {
 static void fic_in_end_all(void);
 
 /* reads once from fd 0 into the buffer: > 0 bytes, 0 end of input, -1 error (errno), -2 nothing now (EAGAIN, EINTR) */
-static long fic_in_fill(void) {
-  ssize_t got;
+static int64_t fic_in_fill(void) {
+  int64_t got;
   if (fic_in_start == fic_in_end) fic_in_start = fic_in_end = fic_in_scan = 0;
   if (fic_in_cap - fic_in_end < FIC_STDIN_READ) {
     if (fic_in_start > 0 && fic_in_start >= fic_in_cap / 2) {
@@ -74,8 +74,8 @@ static long fic_in_fill(void) {
       fic_loop_on_teardown(fic_in_end_all);
     }
   }
-  got = read(0, fic_in_buf + fic_in_end, FIC_STDIN_READ);
-  if (got > 0) { fic_in_end += (size_t)got; return (long)got; }
+  got = fic_loop_read0(0, fic_in_buf + fic_in_end, FIC_STDIN_READ);
+  if (got > 0) { fic_in_end += (size_t)got; return got; }
   if (got == 0) { fic_in_eof = 1; return 0; }
   if (errno == EBADF) { fic_in_eof = 1; return 0; }                 /* a closed stdin is the end of input (as node, which reopens it) */
   if (errno == EAGAIN || errno == EINTR) return -2;
@@ -83,11 +83,11 @@ static long fic_in_fill(void) {
 }
 
 /* the first offset in [p, p + n) that does not start a valid UTF-8 sequence, or -1 */
-static long fic_in_bad_utf8(const char *p, size_t n) {
+static int64_t fic_in_bad_utf8(const char *p, size_t n) {
   size_t i = 0, k, bad;
   while (i < n) {
     k = fic_ffi_utf8_at((const unsigned char *)p + i, n - i, &bad);
-    if (k == 0) return (long)i;
+    if (k == 0) return (int64_t)i;
     i += k;
   }
   return -1;
@@ -98,7 +98,7 @@ static long fic_in_bad_utf8(const char *p, size_t n) {
 static int fic_in_answer(int kind, int64_t want, const char **p, size_t *n, int64_t *err) {
   size_t avail = fic_in_end - fic_in_start, j;
   const char *s = fic_in_buf == NULL ? "" : fic_in_buf + fic_in_start;
-  long bad;
+  int64_t bad;
   switch (kind) {
   case FIC_IN_LINE: {
     char *nl = fic_in_scan < fic_in_end ? (char *)memchr(fic_in_buf + fic_in_scan, '\n', fic_in_end - fic_in_scan) : NULL;
@@ -108,7 +108,7 @@ static int fic_in_answer(int kind, int64_t want, const char **p, size_t *n, int6
     else { fic_in_scan = fic_in_end; return 2; }
     fic_in_start += take; fic_in_scan = fic_in_start; fic_in_took(take);
     bad = fic_in_bad_utf8(s, len);
-    if (bad >= 0) { *err = -1 - (int64_t)bad; return 1; }
+    if (bad >= 0) { *err = -1 - bad; return 1; }
     *p = s; *n = len;
     return 0;
   }
@@ -122,19 +122,23 @@ static int fic_in_answer(int kind, int64_t want, const char **p, size_t *n, int6
   default:                                                          /* FIC_IN_ALL, FIC_IN_ALL_BYTES */
     if (!fic_in_eof) return 2;
     fic_in_start = fic_in_scan = fic_in_end; fic_in_took(avail);
-    if (kind == FIC_IN_ALL && (bad = fic_in_bad_utf8(s, avail)) >= 0) { *err = -1 - (int64_t)bad; return 1; }
+    if (kind == FIC_IN_ALL && (bad = fic_in_bad_utf8(s, avail)) >= 0) { *err = -1 - bad; return 1; }
     *p = s; *n = avail;
     return 0;
   }
 }
 
 static int fic_in_ready_now(void) {
+#ifdef _WIN32
+  return fic_win_in_ready();
+#else
   struct pollfd pf;
   pf.fd = 0; pf.events = POLLIN; pf.revents = 0;
   return poll(&pf, 1, 0) > 0;
+#endif
 }
 
-static void fic_in_cb(int fd, int revents, void *env);
+static void fic_in_cb(fic_loop_fd fd, int revents, void *env);
 
 static void fic_in_unlink(fic_in_req *r) {
   fic_in_req **q = &fic_in_head, *prev = NULL;
@@ -232,8 +236,8 @@ static void fic_in_serve(void) {
 }
 
 /* fd 0 is ready (the loop, between two turns): one read, then the requests it answers */
-static void fic_in_cb(int fd, int revents, void *env) {
-  long got;
+static void fic_in_cb(fic_loop_fd fd, int revents, void *env) {
+  int64_t got;
   (void)fd; (void)revents; (void)env;
   if (fic_in_head == NULL) return;
   got = fic_in_fill();
@@ -257,7 +261,7 @@ static int fic_in_start_read(int kind, int64_t want, fic_ref *ok, int64_t *err, 
     for (;;) {
       const char *p = NULL;
       size_t n = 0;
-      long got;
+      int64_t got;
       int a = fic_in_answer(kind, want, &p, &n, err);
       if (a == 1) return 1;
       if (a == 0) {

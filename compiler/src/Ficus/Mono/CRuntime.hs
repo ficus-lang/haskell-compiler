@@ -67,7 +67,8 @@ prelude =
 preludeMt :: String
 preludeMt =
   $(embedFilesMt
-      [ "runtime/fic_rt.h"
+      [ "runtime/fic_win.h"        -- WIN-B: as in prelude
+      , "runtime/fic_rt.h"
       , "runtime/fic_base.h"
       , "runtime/fic_string.h"
       , "runtime/fic_num.h"

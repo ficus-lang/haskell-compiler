@@ -24,13 +24,18 @@
  *   - host thread completions (a pending token that is a hold): the clock does not move while one is pending; the loop waits for the
  *     completion and applies it first. A timer racing a host thread completion therefore fires after it, under FIC_TIME.
  *
- * WASI (no threads, no pipe): fic_post only queues (no lock, no wake fd); the wait polls the watched fds, or sleeps. */
+ * WASI (no threads, no pipe): fic_post only queues (no lock, no wake fd); the wait polls the watched fds, or sleeps.
+ *
+ * Windows (WIN-B): an event in place of the pipe, and a watch is of a handle of some kind in place of an fd (fic_win_loop.h, emitted
+ * before this file); fic_win_poll (fic_win_wait.h, after it) is the poll of the wait. */
 #ifndef FIC_LOOP_H
 #define FIC_LOOP_H
 #include <errno.h>
+#ifndef _WIN32
 #include <poll.h>
+#endif
 #include <unistd.h>
-#ifndef __wasi__
+#if !defined(__wasi__) && !defined(_WIN32)
 #include <fcntl.h>
 #include <pthread.h>
 #endif
@@ -39,7 +44,14 @@
 
 typedef struct fic_post_item { void (*fn)(void *); void *env; struct fic_post_item *next; } fic_post_item;
 static fic_post_item *fic_post_head, *fic_post_tail;
-#ifndef __wasi__
+#ifdef _WIN32
+__declspec(dllimport) void __stdcall AcquireSRWLockExclusive(void *);
+__declspec(dllimport) void __stdcall ReleaseSRWLockExclusive(void *);
+static void *fic_post_mu;                          /* an SRWLOCK: one word, 0 at the start */
+#define FIC_POST_INIT() fic_post_init()
+#define FIC_POST_LOCK() AcquireSRWLockExclusive(&fic_post_mu)
+#define FIC_POST_UNLOCK() ReleaseSRWLockExclusive(&fic_post_mu)
+#elif !defined(__wasi__)
 static pthread_mutex_t fic_post_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_once_t fic_post_once = PTHREAD_ONCE_INIT;
 static int fic_post_fd[2] = { -1, -1 };
@@ -72,7 +84,9 @@ int fic_post(void (*fn)(void *env), void *env) {
   wake = fic_post_head == NULL;                    /* one byte per non empty period: the drain empties both under the lock */
   if (fic_post_tail != NULL) fic_post_tail->next = it; else fic_post_head = it;
   fic_post_tail = it;
-#ifndef __wasi__
+#ifdef _WIN32
+  if (wake) SetEvent(fic_post_ev);
+#elif !defined(__wasi__)
   if (wake) { char c = 1; while (write(fic_post_fd[1], &c, 1) < 0 && errno == EINTR) {} }
 #else
   (void)wake;
@@ -88,7 +102,9 @@ static int fic_loop_drain(void) {
   FIC_POST_LOCK();
   it = fic_post_head;
   fic_post_head = fic_post_tail = NULL;
-#ifndef __wasi__
+#ifdef _WIN32
+  ResetEvent(fic_post_ev);
+#elif !defined(__wasi__)
   { char buf[64]; while (read(fic_post_fd[0], buf, sizeof buf) > 0) {} }
 #endif
   FIC_POST_UNLOCK();
@@ -104,8 +120,19 @@ static int fic_loop_drain(void) {
 
 /* ---- the watched fds (loop thread) ---- */
 
+#ifdef _WIN32
+typedef intptr_t fic_loop_fd;                      /* a SOCKET, a HANDLE, or 0: stdin (kind) */
+typedef void (*fic_loop_fn)(intptr_t handle, int revents, void *env);
+typedef struct { int id; fic_loop_fd fd; short events; fic_loop_fn cb; void *env; int kind, sel; } fic_loop_w;     /* sel: fic_win_wait.h */
+static void (*fic_loop_sock_gone)(uintptr_t s);    /* fic_win_wait.h's, once a socket was waited for */
+static int fic_win_poll(size_t n, int t);
+#define fic_loop_read0(fd, p, n) ((void)(fd), fic_win_in_read((p), (n)))     /* the read of fd 0 after its POLLIN */
+#else
+typedef int fic_loop_fd;
 typedef void (*fic_loop_fn)(int fd, int revents, void *env);
 typedef struct { int id, fd; short events; fic_loop_fn cb; void *env; } fic_loop_w;
+#define fic_loop_read0(fd, p, n) read((fd), (p), (n))
+#endif
 static fic_loop_w *fic_loop_ws;
 static size_t fic_loop_nw, fic_loop_capw;
 static int fic_loop_next_id = 1;
@@ -116,8 +143,8 @@ static int *fic_loop_pf_id;
 static size_t fic_loop_pf_cap;
 static void (*fic_loop_at_end[4])(void);            /* run by the teardown (the stdin buffer) */
 
-/* a watch of fd (POLLIN, POLLOUT); its id (> 0), or -1 (no memory) */
-static FIC_UNUSED int fic_loop_watch(int fd, int events, fic_loop_fn cb, void *env) {
+/* a watch of fd (POLLIN, POLLOUT); its id (> 0), or -1 (no memory). Windows: of stdin; fic_ffi_loop.h then sets another kind */
+static FIC_UNUSED int fic_loop_watch(fic_loop_fd fd, int events, fic_loop_fn cb, void *env) {
   if (fic_loop_nw == fic_loop_capw) {
     size_t cap = fic_loop_capw == 0 ? 4 : fic_loop_capw * 2;
     fic_loop_w *t = (fic_loop_w *)realloc(fic_loop_ws, cap * sizeof *t);
@@ -128,6 +155,9 @@ static FIC_UNUSED int fic_loop_watch(int fd, int events, fic_loop_fn cb, void *e
   fic_loop_ws[fic_loop_nw].id = fic_loop_next_id++;
   fic_loop_ws[fic_loop_nw].fd = fd; fic_loop_ws[fic_loop_nw].events = (short)events;
   fic_loop_ws[fic_loop_nw].cb = cb; fic_loop_ws[fic_loop_nw].env = env;
+#ifdef _WIN32
+  fic_loop_ws[fic_loop_nw].kind = FIC_LOOP_STDIN; fic_loop_ws[fic_loop_nw].sel = 0;
+#endif
   return fic_loop_ws[fic_loop_nw++].id;
 }
 
@@ -136,8 +166,14 @@ static FIC_UNUSED void fic_loop_unwatch(int id) {
   size_t i;
   for (i = 0; i < fic_loop_nw; i++)
     if (fic_loop_ws[i].id == id) {
+#ifdef _WIN32
+      fic_loop_w gone = fic_loop_ws[i];
+#endif
       memmove(&fic_loop_ws[i], &fic_loop_ws[i + 1], (fic_loop_nw - i - 1) * sizeof *fic_loop_ws);
       fic_loop_nw--;
+#ifdef _WIN32
+      if (gone.kind == FIC_WATCH_SOCKET && gone.sel) fic_loop_sock_gone((uintptr_t)gone.fd);
+#endif
       return;
     }
 }
@@ -174,18 +210,29 @@ static FIC_UNUSED int fic_loop_wait(double ms) {
     if (q == NULL) abort();
     fic_loop_pf_id = q; fic_loop_pf_cap = cap;
   }
-#ifndef __wasi__
+#ifdef _WIN32
+  fic_loop_pf[n].fd = (uintptr_t)fic_post_ev; fic_loop_pf[n].events = POLLIN; fic_loop_pf[n].revents = 0; fic_loop_pf_id[n++] = 0;
+#elif !defined(__wasi__)
   fic_loop_pf[n].fd = fic_post_fd[0]; fic_loop_pf[n].events = POLLIN; fic_loop_pf[n].revents = 0; fic_loop_pf_id[n++] = 0;
 #endif
   for (i = 0; i < fic_loop_nw; i++) {
-    fic_loop_pf[n].fd = fic_loop_ws[i].fd; fic_loop_pf[n].events = fic_loop_ws[i].events; fic_loop_pf[n].revents = 0;
+#ifdef _WIN32
+    fic_loop_pf[n].fd = (uintptr_t)fic_loop_ws[i].fd;
+#else
+    fic_loop_pf[n].fd = fic_loop_ws[i].fd;
+#endif
+    fic_loop_pf[n].events = fic_loop_ws[i].events; fic_loop_pf[n].revents = 0;
     fic_loop_pf_id[n++] = fic_loop_ws[i].id;
   }
   t = ms < 0 ? -1 : ms >= 2147483647.0 ? 2147483647 : (int)ms + ((double)(int)ms < ms ? 1 : 0);   /* rounded up: never early */
 #ifdef __wasi__
   if (n == 0 && t < 0) return 0;                    /* nothing can wake a WASI program that waits for nothing */
 #endif
+#ifdef _WIN32
+  r = fic_win_poll(n, t);
+#else
   r = poll(n == 0 ? NULL : fic_loop_pf, (nfds_t)n, t);
+#endif
   if (r <= 0) return 0;                              /* the time is over, or EINTR (the caller loops) */
   for (i = 0; i < n; i++) {
     fic_loop_w *w;

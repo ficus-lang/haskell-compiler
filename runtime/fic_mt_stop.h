@@ -21,6 +21,7 @@
 #  endif
 #endif
 
+#ifndef _WIN32                                                     /* WIN-B: fic_mt_win.h */
 /* stdout for this thread, waiting at most FIC_MT_STOP_MS: a thread that holds it may be blocked for ever on a full pipe */
 static int fic_mt_stdout_lock(void) {
   double end = fic_mt_mono_ms() + FIC_MT_STOP_MS;
@@ -31,6 +32,7 @@ static int fic_mt_stdout_lock(void) {
   }
   return 1;
 }
+#endif
 
 /* the end of the program from a thread beside others (T1c-3 S1): the first one wins, the others wait for it to end the process. No
    thread is inside a line of stdout when it is flushed; when stdout cannot be had in time, what it buffers is lost */
@@ -41,7 +43,11 @@ static void fic_mt_finish(int code) {
     struct timespec d;
     d.tv_sec = 1; d.tv_nsec = 0; nanosleep(&d, NULL);
   }
+#ifdef _WIN32
+  fic_mt_win_flush(1, FIC_MT_STOP_MS);
+#else
   if (fic_mt_stdout_lock()) fflush(stdout);                        /* never unlocked: nobody writes after it */
+#endif
   _exit(code);
 }
 
@@ -53,7 +59,11 @@ static void fic_mt_exit(int code) {
 }
 /* stdout before the message of a crash that a worker can reach: flushed as in ST mode, but not waited for without end */
 static void fic_mt_crash_flush(void) {
+#ifdef _WIN32
+  fic_mt_win_flush(0, FIC_MT_STOP_MS);
+#else
   if (fic_mt_stdout_lock()) { fflush(stdout); funlockfile(stdout); }
+#endif
 }
 
 /* the last act of a worker */
@@ -118,7 +128,11 @@ static void fic_mt_workers_stop(void) {
     fic_mt_finish(0);
 #endif
 #endif
+#ifdef _WIN32
+  for (i = 0; i < fic_mt_nw; i++) fic_mt_thread_join(fic_mt_ws[i].th);
+#else
   for (i = 0; i < fic_mt_nw; i++) pthread_join(fic_mt_ws[i].th, NULL);
+#endif
   FIC_MT_DOM_ALL();
   for (i = 0; i < fic_mt_nw; i++) fic_mt_left_drop(&fic_mt_ws[i]);
   for (i = 0; i < fic_mt_nw; i++) {

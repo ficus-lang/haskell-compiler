@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """WIN-1: build the Windows test kit on Linux, and optionally run it under Wine.
 
-  kit.py --elm COMPILER --mingw .../bin/x86_64-w64-mingw32-clang --elm-home DIR --out DIR [--wine WINEPREFIX]
+  kit.py --elm COMPILER --mingw .../bin/x86_64-w64-mingw32-clang --elm-home DIR --out DIR [--wine WINEPREFIX] [--full] [--only a,b]
 
 DIR/ficus-win-kit/ and DIR/ficus-win-kit.zip: exe/ (cross-built), expected/ (the output of Linux builds of the same C), check.exe
 and run.bat, which runs every program on Windows and writes results.txt. In it: the acceptance suite, --rc and --no-rc (without the
 two --no-rc programs that need more than 4 GiB), the runtime tests of runtime/test.sh, probe/Main.fic (deep recursion, non-ASCII
-output, Floats), a timer on the real clock, arguments and environment as UTF-8, and an exit code.
+output, Floats), a timer on the real clock, arguments and environment as UTF-8, and an exit code. WIN-B: the event loop, stdin, input
+ports, C shims, host threads, the workers and a native reactor (loopcases.py; --full: more of them; --only: these alone).
 The suite's Linux output is checked against runall/golden while the kit is built. With --wine the kit is also run under Wine.
 """
 import argparse, json, os, re, shutil, subprocess, sys, zipfile
@@ -17,9 +18,10 @@ TESTS = os.path.join(ROOT, "ficus-tests")
 RUNALL = os.path.join(TESTS, "runall")
 TARGETS_C = os.path.join(os.path.dirname(ROOT), "targets", "c")
 sys.dont_write_bytecode = True
-sys.path[:0] = [RUNALL, os.path.join(TESTS, "io"), os.path.join(TESTS, "attach")]
+sys.path[:0] = [HERE, RUNALL, os.path.join(TESTS, "io"), os.path.join(TESTS, "attach")]
 import run_all  # noqa: E402
 import run as io  # noqa: E402
+import loopcases  # noqa: E402
 
 FLAGS = ["-std=c99", "-ffp-contract=off", "-O2"]
 TOO_BIG = {("nbody", "no-rc"), ("fannkuch", "no-rc")}
@@ -42,6 +44,8 @@ def main():
     ap.add_argument("--elm-home", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--wine", metavar="WINEPREFIX")
+    ap.add_argument("--full", action="store_true")
+    ap.add_argument("--only")
     a = ap.parse_args()
     elm, mingw, out = os.path.abspath(a.elm), os.path.abspath(a.mingw), os.path.abspath(a.out)
     env = dict(os.environ, ELM_HOME=os.path.abspath(a.elm_home), FICUS_ELM=elm)
@@ -74,7 +78,7 @@ def main():
         print("built", name, flush=True)
         return dest
 
-    for t in json.load(open(os.path.join(RUNALL, "suite.json")))["tests"]:
+    for t in [] if a.only else json.load(open(os.path.join(RUNALL, "suite.json")))["tests"]:
         golden = open(os.path.join(RUNALL, "golden", t["name"] + ".txt"), encoding="utf-8").read().split("\n")[:-1]
         for mode in ("rc", "no-rc"):
             if (t["name"], mode) in TOO_BIG:
@@ -87,7 +91,7 @@ def main():
 
     rt = os.path.join(ROOT, "runtime")
     entries = re.search(r'^tests="(.*)"$', open(os.path.join(rt, "test.sh")).read(), re.M).group(1).split()
-    for e in entries:
+    for e in [] if a.only else entries:
         name, src, flags = e.split(":")
         add(name, os.path.join(rt, src + ".c"), expected=os.path.join(rt, name + ".expected"),
             extra=["-include", os.path.join(rt, "fic_win.h"), "-I", TARGETS_C, "-I", rt] + [f for f in flags.split("+") if f])
@@ -100,10 +104,19 @@ def main():
         c = os.path.join(proj, "elm-stuff", "ficus-native", name + ".exe.c")
         add(name, c, built=os.path.join(proj, name + ".exe"), **kw)
 
-    program("probe", os.path.join(HERE, "probe"))
-    program("timer", os.path.join(TESTS, "io", "cases", "iob-clock"))
-    program("arguments", os.path.join(TESTS, "io", "cases", "iob-args"), args=ARGS, run_env=ENV)
-    program("exitcode", os.path.join(TESTS, "io", "cases", "io-exit3"), code=3)
+    if not a.only:
+        program("probe", os.path.join(HERE, "probe"))
+        program("timer", os.path.join(TESTS, "io", "cases", "iob-clock"))
+        program("arguments", os.path.join(TESTS, "io", "cases", "iob-args"), args=ARGS, run_env=ENV)
+        program("exitcode", os.path.join(TESTS, "io", "cases", "io-exit3"), code=3)
+    loop = set()
+
+    def loop_case(name, code):
+        loop.add(name)
+        cases.append((name, code, []))
+        print("built", name, flush=True)
+
+    loopcases.add_all(kit, work, elm, mingw, env, loop_case, a.full, a.only.split(",") if a.only else None)
 
     sh([mingw, "-std=c99", "-O2", os.path.join(HERE, "check.c"), "-o", os.path.join(kit, "check.exe"), "-static"])
 
@@ -112,6 +125,10 @@ def main():
     bat += ['set "IOB_UNSET="', 'set "IOB_EMPTY="']
     for name, code, args in cases:
         command = "launch_args.exe" if args else "exe\\%s.exe" % name
+        if name in loop:      # runcase.exe writes out\NAME.out
+            bat += ["echo %s" % name, "runcase.exe %s" % name,
+                    "check.exe %s out\\%s.out expected\\%s.out %%ERRORLEVEL%% %d >> results.txt" % (name, name, name, code)]
+            continue
         bat += ["echo %s" % name,
                 "%s > out\\%s.out 2>&1" % (command, name),
                 "check.exe %s out\\%s.out expected\\%s.out %%ERRORLEVEL%% %d >> results.txt" % (name, name, name, code)]
@@ -141,7 +158,7 @@ def main():
             z.extractall(trial)
         wenv = dict(os.environ, WINEPREFIX=os.path.abspath(a.wine), WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=")
         d = os.path.join(trial, "ficus-win-kit")
-        subprocess.run(CAP + ["wine", "cmd", "/c", "run.bat"], cwd=d, env=wenv, input=b"\r\n", capture_output=True, timeout=1800)
+        subprocess.run(CAP + ["wine", "cmd", "/c", "run.bat"], cwd=d, env=wenv, input=b"\r\n", capture_output=True, timeout=3600)
         lines = open(os.path.join(d, "results.txt"), "rb").read().decode("utf-8", "replace").split("\n")
         npass = sum(l.startswith("PASS ") for l in lines)
         for l in lines:
