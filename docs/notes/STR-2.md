@@ -33,6 +33,21 @@ Regex `.` (L24) and the order (L12).
 
 The fifth was not in the list of `STR-1.md`. It follows from the first two.
 
+## Cost
+
+`ficus-tests/strloop/run.py`, 200,000 characters, ms without start-up, elmficINTEG14b and elmficSTR2:
+
+| loop, text | C before | C now | WASM before | WASM now |
+|---|---:|---:|---:|---:|
+| drop, ASCII | 531 | 531 | 532 | 536 |
+| drop, 1 to 3 bytes | 1003 | 997 | 1004 | 1029 |
+| uncons, ASCII | 262 | 264 | 266 | 267 |
+| uncons, 1 to 3 bytes | 472 | 476 | 478 | 486 |
+
+`String.slice i (i + 1)` for every `i` of 200,000 characters, native, gcc and clang: ASCII 17 % and 8 % faster; 1 to 3 bytes 7 % and 6 %
+slower. **Text of which half is emoji: 48 % slower, over the limit of 40 %**, because it has 1.5 times as many positions; one slice costs
+the same. Counting a new string is 16 to 22 % faster with gcc and 5 times faster with clang (ASCII, 1 to 3 bytes).
+
 ## For the packages workspace
 
 Not changed from here. No package source counts characters by hand. These expectations and texts record the old rule:
