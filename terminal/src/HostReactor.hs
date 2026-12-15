@@ -65,10 +65,16 @@ compile ccFlag debug harden dir cFile app objects linkFlags =
       "The C compiler failed on the program's C with fic_host.h of\n\n    " ++ dir ++ "\n\n"
       ++ "If that directory is not from the same release as this ficus, install the matching one; else this is probably a\n"
       ++ "bug in Ficus."
+      ++ (if FP.takeFileName dir == "gui-native-win64"     -- WIN-A
+          then " A native Windows app cannot yet have incoming ports from the host or declare an `extern`:\n"
+               ++ "--target=win64-wasm runs your program as WebAssembly in the generic Windows host instead."
+          else "")
     linkTitle = "@@ NATIVE GUI LINK FAILED"
     linkWhy =
       "The program could not be linked with the GUI host's library, as link.txt of\n\n    " ++ dir ++ "\n\n"
-      ++ "says. The link needs the GLib development files (Fedora: glib2-devel; Debian and Ubuntu: libglib2.0-dev)."
+      ++ "says."
+      ++ (if FP.takeFileName dir == "gui-native-win64" then ""     -- WIN-A: link.txt names only Windows and toolchain libraries
+          else " The link needs the GLib development files (Fedora: glib2-devel; Debian and Ubuntu: libglib2.0-dev).")
 
 
 -- | link.txt's line split at spaces, then `{dir}` replaced in each word (so a directory with spaces stays one argument)

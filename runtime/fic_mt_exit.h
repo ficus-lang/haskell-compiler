@@ -14,7 +14,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
-#include <poll.h>
+#ifndef _WIN32
+#  include <poll.h>
+#endif
 #include <pthread.h>
 #ifndef __wasi__                                                    /* an #error there; fic_io.h reads it under the same condition */
 #  include <signal.h>
@@ -27,6 +29,13 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32                                                      /* WIN-B: those of fic_win.h; the lock of a stream (fic_debug.h) */
+#  include <corecrt_startup.h>
+#  include <io.h>
+#  include <process.h>
+#  define flockfile(f) _lock_file(f)
+#  define funlockfile(f) _unlock_file(f)
+#endif
 #if defined(__linux__)
 #  include <sys/mman.h>                                             /* fic_rt.h: the mappings of huge blocks */
 #endif

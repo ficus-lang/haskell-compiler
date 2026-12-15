@@ -7,12 +7,12 @@ https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-202
 
 ## Answer
 
-Yes for console programs that use neither the event loop (stdin, ports input, async externs) nor `FileSystem`. Those two do
-not compile for Windows yet.
+Yes for console programs, with stdin, input ports, C shims and `Concurrent.spawn` since WIN-B (WIN-B.md). Programs that use
+`FileSystem` do not compile for Windows yet.
 
-    ficus make src/Main.fic --output=app --cc=.../llvm-mingw-20261202/bin/x86_64-w64-mingw32-clang      # writes app.exe
+    ficus make src/Main.fic --output=app --target=win64        # writes app.exe (WIN-A.md)
 
-(`ficus` reports the name `app`; clang adds `.exe`.) The exe imports only the Universal CRT and KERNEL32.
+The exe imports only the Universal CRT and KERNEL32, and WS2_32 when it has the event loop.
 
 ## Results (Wine)
 
@@ -42,6 +42,9 @@ build from before WIN-1 will report differences until their reference is rebuilt
 | `isatty` true for `NUL` | `Console.isTerminal` | `GetConsoleMode`, `fic_win.h:116` |
 | `Time.here` offset always 0 | `fic_sched.h:606` | `localtime_s`, `gmtime_s`, `fic_win.h:122` |
 | No `getline` (compile error with ports) | `fic_ports.h` runner | `fic_win.h:129` |
+| No `poll`, no self-pipe | `fic_loop.h` | WIN-B: an event and `WaitForMultipleObjects`, `fic_win_loop.h`, `fic_win_wait.h` |
+| stdin cannot be waited for | `fic_stdin.h`, `fic_runner_input.h` | WIN-B: a reader thread, `fic_win_loop.h` |
+| `Concurrent.spawn`: thread stacks, timed waits, `ftrylockfile`, the count of the cores | `fic_mt_*.h` | WIN-B: `fic_mt_win.h`, `fic_mt_clock.h` |
 | Console shows UTF-8 as the OEM code page | console only | code page 65001, restored at exit, `fic_win.h:40` (not testable under Wine's redirect: check by eye) |
 | `environ` redeclared (a warning in every `Cli` build) | `fic_io.h:69` | guarded |
 
@@ -49,21 +52,19 @@ build from before WIN-1 will report differences until their reference is rebuilt
 
 | Difference | Where | Effect, and what it needs |
 |---|---|---|
-| No `poll`, no self-pipe | `fic_loop.h:31,49,188` | stdin reads, async externs, input ports do not compile (RW1, RW2) |
-| stdin readiness | `fic_stdin.h:77,134` | console and pipe handles need a reader thread |
 | `FileSystem` | `fic_fs.h:48,208,280,292,296` | `EDQUOT`, `st_mtim`, one-argument `mkdir` do not compile. Also needed before it is right: `O_BINARY` at `fic_fs.h:82,113`, wide UTF-8 paths (`open`, `stat`, `opendir` `:227`), `lstat` |
 | Time zone name | `fic_sched.h:623`, `WebMisc.hs:152` | always "UTC"; Windows zone names are not IANA (ICU's `ucal_getDefaultTimeZone`) |
 | Closed output pipe | `fic_io.h:26` | exit 0 instead of 141; the program keeps running |
 | `abort()` (internal errors, out of memory) | runtime | exit code 3 instead of 134 |
 | Arguments that are not valid UTF-8 | OS | a Windows command line cannot carry the bytes; U+FFFD count can differ |
-| `--output=NAME.exe` rejected | `Make.hs:871` | RW7 |
-| Native `.gui` | `NativeHarden.hs:44`, `HostReactor.hs` | RW6, and gui-host's `libficgui.a` for mingw |
+| `--output=NAME.exe` | fixed by WIN-A with `--target=win64` | RW7 |
+| Native `.gui` | recipe done by WIN-A | gui-host's `libficgui.a` for mingw (WIN-A.md) |
 
 ## Checked, no change needed
 
 - `long` is 32-bit: `-Wshorten-64-to-32 -Wformat` give no Windows-only warning on 56 compiled programs. Uses of `long`
-  (`fic_sched.h:671` nanoseconds, `fic_ports.h:434,498` descriptor indices) are small values. One to widen when stdin is
-  ported: `fic_stdin.h:86` returns a byte offset as `long` (wrong above 2 GiB of input).
+  (`fic_sched.h:671` nanoseconds, `fic_ports.h:434,498` descriptor indices) are small values. `fic_stdin.h`'s byte offsets
+  were `long`; WIN-B made them `int64_t`.
 - printf formats: the UCRT takes `%lld` and `%zu`.
 - Float printing (`fic_format.h:20,27`, UCRT `snprintf` and `strtod`): exact, see above.
 - `-ffp-contract=off`: clang honours it (with `-march=x86-64-v3` nbody has 13 fused operations without it, 0 with it);
@@ -73,22 +74,22 @@ build from before WIN-1 will report differences until their reference is rebuilt
 
 | Id | After WIN-1 | Left to do | Lines | Slice |
 |---|---|---|---|---|
-| RW1 watch Windows handles | open | `fic_host.h:85`, `fic_host_rx.c:264-283,550`, `fic_loop.h:120`, `fic_ffi.h:101`: handle and kind | ~80 | B |
-| RW2 `fic_post` without a pipe | open | event and `WaitForMultipleObjects` in `fic_loop.h` | ~120 | B |
-| RW3 QPC clock | done | check it in the reactor once it builds | ~0 | B |
-| RW4 FFI threads, async externs | open | winpthreads is in llvm-mingw (`fic_ffi_async.h:27`): link it statically; needs B's loop | ~20 | B |
-| RW5 LLP64, printf, Float, fp-contract | done | `fic_stdin.h:86` with the stdin port | ~5 | B |
-| RW6 Windows link recipe | part: UTF-8 argv and environment | `-static`, `-mwindows` for `.gui`, hardening flags, an `activeCodePage` UTF-8 manifest (paths) | ~70 | A |
-| RW7 `.exe` output name | open | `Make.hs:871`, the report's file name, `.gui` to `.exe` | ~25 | A |
-| RW8 cross-build from Linux | part: `--cc=` works | `--target=win64`, `FICUS_CC` lookup, UCRT check, a gate step running `kit.py --wine` | ~60 | A |
+| RW1 watch Windows handles | done (WIN-B): a handle and its kind | | | B |
+| RW2 `fic_post` without a pipe | done (WIN-B): a manual-reset event | | | B |
+| RW3 QPC clock | done, checked in the loop and in the reactor (WIN-B) | | | B |
+| RW4 FFI threads, async externs | done (WIN-B): winpthreads, static | | | B |
+| RW5 LLP64, printf, Float, fp-contract | done, `fic_stdin.h` too (WIN-B) | | | B |
+| RW6 Windows link recipe | done (WIN-A) | | | A |
+| RW7 `.exe` output name | done (WIN-A) | | | A |
+| RW8 cross-build from Linux | done (WIN-A): `--target=win64`, `FICUS_CC`, UCRT check, gate step `win` | | | A |
 
 | Slice | Content | Lines | Sessions | Needed by |
 |---|---|---|---|---|
-| A: recipe | RW6, RW7, RW8 | ~155 | 1 | GUI K3 builds, testers |
-| B: event loop | RW1, RW2, RW4, stdin reader thread (~80), RW3 and RW5 leftovers | ~305 | 2 | GUI W4 (B5); the 46 programs |
+| A: recipe (done, WIN-A) | RW6, RW7, RW8 | ~155 | 1 | GUI K3 builds, testers |
+| B: event loop (done, WIN-B) | RW1, RW2, RW4, stdin reader thread, RW3 and RW5 leftovers, the MT runtime | ~480 | 1 | GUI W4 (B5); the 46 programs |
 | C: files and OS | `FileSystem` (~120), zone name (~30), closed pipe (~15) | ~165 | 1 | CLI programs; not the GUI |
 
-About 625 lines and 4 sessions. A then B for the GUI planner's W4; W2 and W3 need none of this.
+C is left. The GUI planner's W4 needs nothing more from here.
 
 ## The Windows kit
 

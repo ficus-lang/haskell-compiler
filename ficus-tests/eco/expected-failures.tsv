@@ -156,7 +156,6 @@ native	elm/CompilerIssue1985ImportOrderTypeAmbiguityTest	Elm 0.19.3 fails it too
 native	elm/CompilerIssue2182ExtensibleFunctionAliasCrashTest	no decision: Ficus accepts the program, as Elm 0.19.4 does; Elm 0.19.3 rejects it	elm/compiler#2182
 native	elm/CompilerIssue2185PhantomWrapperLetAnnotationTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2185
 native	elm/CompilerIssue2200ConstrainedExtensibleErrorCrashTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): HasCallStack	elm/compiler#2200
-native	elm/CompilerIssue2281LongLineListTest	known bug: the compiler exceeds the 60 s limit; R2c-small looks for the cause	R2c-small
 native	elm/CompilerIssue2366LoneSurrogateCharLiteralTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2366
 native	elm/CoreIssue988NanContainerSelfEqualityTest	no decision: a record or custom type holding NaN is not equal to itself (Elm: True), but Just NaN is	elm/core#988
 native	elm/File	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2135

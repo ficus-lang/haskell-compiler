@@ -81,6 +81,7 @@ import qualified Ficus.Dist as Dist
 import qualified Native
 import qualified NativeFfi
 import qualified NativeHarden
+import qualified Win64
 import qualified Threads
 import qualified Reporting
 import qualified Wasm
@@ -161,6 +162,7 @@ run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag 
       maybeRoot <- R.findRoot
       -- GUI-R1: --output=NAME.gui is checked first (GuiApp.prepare), then built as the embedded page, which is packed after
       gui <- case maybeOutput1 of
+               _ | Just problem <- Win64.outputProblem target1 (windowsOut maybeOutput1) -> return (Left problem)     -- WIN-A
                Just (Gui out) -> fmap Just <$> GuiApp.prepare out idFlag paths debug target1
                _ | Maybe.isJust idFlag -> return (Left GuiApp.idWithoutGuiProblem)
                _ -> return (Right Nothing)
@@ -169,6 +171,8 @@ run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag 
           (Right (Just _), Just root) ->
             let page = R.toAbsolutePath root (R.Relative ("elm-stuff" FP.</> "ficus-gui" FP.</> "index.html")) in
             return (Just (Page page True True), Just Wasm.TargetWasm, Nothing)
+          -- WIN-A (RW7): --target=win64 writes NAME.exe
+          _ | Right _ <- gui, Win64.isWindows target1, Just (Exe exe shown) <- maybeOutput1 -> return (Just (Exe (Win64.exeName exe) shown), target1, Nothing)
           _ -> pageOutput paths debug maybeOutput1 target1
       -- W2: --output=NAME.wasm or NAME.mjs implies --target=wasm
       let target = Wasm.impliedTarget target0 (case maybeOutput of { Just (Exe exe _) -> Just exe; _ -> Nothing })
@@ -182,9 +186,12 @@ run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag 
                      (Nothing, Just (FicC cOut)) | debug -> return (Just (debugCProblem cOut))
                      -- R4b: a native .gui needs the C compiler, not the wasi-sdk
                      (Nothing, Just (Page _ _ _))
-                       | Right (Just plan) <- gui, Just _ <- GuiApp.nativeDir plan -> fmap (GuiApp.noCompilerProblem (GuiApp._out plan)) <$> Native.precheck ccFlag (GuiApp._out plan)     -- GUI-R4f: names --target=wasm
+                       | Right (Just plan) <- gui, Just _ <- GuiApp.nativeDir plan ->
+                           fmap (GuiApp.noCompilerProblem (GuiApp._out plan)) <$>     -- GUI-R4f: names --target=wasm
+                             if GuiApp._win plan then Win64.precheck ccFlag else Native.precheck ccFlag (GuiApp._out plan)
                        | otherwise -> Wasm.precheck
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
+                                                 | Win64.isWindows target -> Win64.precheck ccFlag
                                                  | otherwise -> Native.precheck ccFlag exe
                      _ -> return Nothing
       again <- Reporting.attemptWithStyle style Exit.makeToReport $
@@ -220,8 +227,8 @@ pageOutput paths debug maybeOutput target =
 -- Cli.program its executable (on the WASM page's build: at once, native unless --target=wasm was given; after a JavaScript build:
 -- the executable as a result and nothing written now), else the page chosen before. A page asked for explicitly may not be a Cli.program.
 -- The result: the output, whether it is built for WASM, and the executable to build in a second run.
-resolveOutput :: R.Stuff -> Build.Artifacts -> [FilePath] -> Maybe GuiApp.Plan -> Maybe Output -> Bool -> Task (Maybe Output, Bool, Maybe FilePath)
-resolveOutput stuff artifacts paths gui maybeOutput wasm =
+resolveOutput :: R.Stuff -> Build.Artifacts -> [FilePath] -> Maybe GuiApp.Plan -> Maybe Output -> Bool -> Bool -> Task (Maybe Output, Bool, Maybe FilePath)
+resolveOutput stuff artifacts paths gui maybeOutput wasm windows =
   case maybeOutput of
     Just (Page html embedded asked) ->
       do  cli <- anyCli
@@ -233,6 +240,7 @@ resolveOutput stuff artifacts paths gui maybeOutput wasm =
     Nothing ->
       do  mains <- Task.mapError Exit.MakeBadGenerate (Generate.rootMains stuff artifacts)
           case (Map.size mains, filter (WebHtml.isCliMain . snd) (Map.toList mains)) of
+            (_, []) | windows && not (null paths) -> failWith [Win64.noOutputProblem]     -- WIN-A: not a JavaScript page
             (_, []) -> return (maybeOutput, wasm, Nothing)
             (1, _) -> do { exe <- executable False; return (Just DevNull, wasm, Just exe) }
             (_, clis) -> failWith [WebHtml.severalCliProblem [Module.toChars (ModuleName._module m) | (m, _) <- clis]]
@@ -241,7 +249,7 @@ resolveOutput stuff artifacts paths gui maybeOutput wasm =
     anyCli = filter WebHtml.isCliMain . Map.elems <$> Task.mapError Exit.MakeBadGenerate (Generate.rootMains stuff artifacts)
     executable asked =
       case paths of
-        [entry] -> Task.io (WebHtml.cliExe entry asked) >>= either (\problem -> failWith [problem]) return
+        [entry] -> Task.io (WebHtml.cliExe entry asked windows) >>= either (\problem -> failWith [problem]) return
         _ -> failWith [WebHtml.severalCliProblem paths]
 
 
@@ -320,7 +328,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                 Prod -> Task.mapError Exit.MakeBadGenerate (Generate.optimizeCheck stuff details artifacts)
                 _ -> return ()
               -- WEB-html: main's type decides the output of `make` without --output (a Cli.program: its executable)
-              (maybeOutput, wasm, again) <- resolveOutput stuff artifacts paths gui maybeOutput0 wasm0
+              (maybeOutput, wasm, again) <- resolveOutput stuff artifacts paths gui maybeOutput0 wasm0 (Win64.isWindows targetFlag)
               case maybeOutput of
                 Nothing ->
                   case getMains artifacts of
@@ -532,9 +540,20 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           -- R4b: a native .gui (the Page output with a gui-native directory) is compiled by the C compiler
                                           let nativeGui = guiApp >>= \(plan, json) -> fmap (\dir -> (plan, json, dir)) (GuiApp.nativeDir plan)
                                           -- GUI-R4h: a native .gui is hardened (NativeHarden: the flags the C compiler takes, on the shims too)
-                                          harden <- Task.io (maybe (return NativeHarden.none) (\_ -> NativeHarden.flags ccFlag debug (FP.takeDirectory target)) nativeGui)
+                                          -- WIN-A: a Windows build takes its compiler, flags and recipe from Win64
+                                          let windows = Win64.isWindows targetFlag || maybe False (GuiApp._win . fst) guiApp
+                                          (guiCc, harden) <- case nativeGui of
+                                                               Nothing -> return (ccFlag, NativeHarden.none)
+                                                               Just (plan, _, _)
+                                                                 | GuiApp._win plan ->
+                                                                     do  found <- Task.io (Win64.guiLink ccFlag target)
+                                                                         case found of
+                                                                           Left problem -> failWith [problem]
+                                                                           Right (cc, flags) -> return (Just cc, flags)
+                                                                 | otherwise -> (,) ccFlag <$> Task.io (NativeHarden.flags ccFlag debug (FP.takeDirectory target))
                                           Task.io (NativeHarden.note harden)
                                           let compileShim exe
+                                                | windows, Maybe.isJust nativeGui || not wasm = Win64.compileUnit ccFlag (FP.takeDirectory target) exe
                                                 | Maybe.isJust nativeGui = \args -> Native.compileUnit ccFlag exe (NativeHarden._compile harden ++ args)
                                                 | wasm = Wasm.compileUnit debug exe
                                                 | otherwise = Native.compileUnit ccFlag exe
@@ -543,9 +562,12 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
-                                              do  let compileExe = if wasm then Wasm.compile domRecover debug mainName else Native.compile ccFlag debug
+                                              do  let compileExe | wasm = Wasm.compile domRecover debug mainName
+                                                                 | windows = Win64.compile ccFlag debug
+                                                                 | otherwise = Native.compile ccFlag debug
+                                                      linkedApp html = if windows then nativeApp html ++ ".exe" else nativeApp html
                                                   let build = case (nativeGui, out) of
-                                                                (Just (_, _, dir), Page html _ _) -> HostReactor.compile ccFlag debug harden dir target (nativeApp html)
+                                                                (Just (_, _, dir), Page html _ _) -> HostReactor.compile guiCc debug harden dir target (linkedApp html)
                                                                 _ -> compileExe target exe
                                                   compiled <- Task.io (build (NativeFfi._objects link) (NativeFfi._linkFlags link))
                                                   case compiled of
@@ -553,9 +575,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                     Right () | Page html _ _ <- out, Just (plan, json, _) <- nativeGui ->
                                                       -- R4b: the native page, packed by the linked program itself
                                                       do  Task.io (BS.readFile target >>= WebHtml.writeNativePage domRecover html mainName)
-                                                          packed <- Task.io (GuiApp.packNative plan (nativeApp html) html json)
+                                                          packed <- Task.io (GuiApp.packNative plan (linkedApp html) html json)
                                                           either (\problem -> failWith [problem]) return packed
                                                           Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) (GuiApp._out plan))
+                                                          Task.io (noteWindowsName style plan)
                                                     Right () | Page html embedded _ <- out ->
                                                       -- WEB-html: the page around the reactor
                                                       do  Task.io (WebHtml.writePage html mainName exe embedded)
@@ -564,6 +587,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                                        Nothing -> return html
                                                                        Just (plan, json) -> Task.io (GuiApp.pack plan html json) >> return (GuiApp._out plan)
                                                           Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) written)
+                                                          Task.io (maybe (return ()) (noteWindowsName style . fst) guiApp)
                                                     Right () | shown -> Task.io (Reporting.reportGenerate style (Build.getRootNames artifacts) exe)
                                                     Right () -> return ()
 
@@ -587,6 +611,23 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
 
               return again
 
+
+
+-- | WIN-A: --output as Win64.outputProblem sees it
+windowsOut :: Maybe Output -> Win64.Out
+windowsOut maybeOutput =
+  case maybeOutput of
+    Nothing -> Win64.OutNone
+    Just (Exe name _) -> Win64.OutExe name
+    Just (Gui name) -> Win64.OutGui name
+    Just DevNull -> Win64.OutNull
+    Just _ -> Win64.OutOther
+
+
+-- | WIN-A: NAME.gui became NAME.exe
+noteWindowsName :: Reporting.Style -> GuiApp.Plan -> IO ()
+noteWindowsName style plan =
+  if GuiApp._win plan then Reporting.note style (GuiApp.windowsNameNote plan) else return ()
 
 
 -- | COMPAT-2: does this output ask for a program (not /dev/null, not a type or clone dump)?
@@ -910,6 +951,7 @@ parseOutput name
   | hasExt ".mono" name = Just (Mono name)
   | hasExt ".wasm" name = Just (Exe name True)     -- W0: a WASI command (implies --target=wasm: Wasm.impliedTarget)
   | hasExt ".mjs" name  = Just (Exe name True)     -- W2: a WASM reactor and its JavaScript module (WasmReactor)
+  | hasExt ".exe" name  = Just (Exe name True)     -- WIN-A: --target=win64 (Win64.outputProblem)
   | null (FP.takeExtension name) && not (null (FP.takeFileName name)) = Just (Exe name True)     -- DX0: no extension
   | otherwise           = Nothing
 

@@ -124,6 +124,7 @@ executable ficus
         WasmReactor
         HostReactor
         NativeHarden
+        Win64
         WebHtml
         Gzip
         MakeRefusals

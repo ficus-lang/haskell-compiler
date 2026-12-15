@@ -68,7 +68,7 @@ typedef struct fic_mt_item {
 typedef struct fic_mt_waiter { struct fic_mt_waiter *next; fic_ref p; uint32_t from; } fic_mt_waiter;
 
 typedef struct {
-  pthread_t th;
+  fic_mt_thread th;
   pthread_mutex_t mu; pthread_cond_t cv;
   fic_mt_item *head, *tail;
   int waiting;
@@ -278,6 +278,12 @@ static void fic_mt_gate_set(int g) {
 }
 /* all workers with stacks of `mb` MB (0: the system's default), or none: 0, or the error */
 static int fic_mt_threads_start(size_t mb) {
+#ifdef _WIN32
+  uint32_t i, k;
+  int e = 0;
+  fic_mt_gate_set(0);
+  for (i = 0; i < fic_mt_nw; i++) if ((e = fic_mt_thread_start(&fic_mt_ws[i].th, mb, fic_mt_worker_entry, (void *)(uintptr_t)(i + 1))) != 0) break;
+#else
   pthread_attr_t at;
   uint32_t i, k;
   int e = pthread_attr_init(&at);
@@ -289,13 +295,18 @@ static int fic_mt_threads_start(size_t mb) {
     if (e != 0) break;
   }
   pthread_attr_destroy(&at);
+#endif
   if (e == 0 && mb != 0) {
     void *volatile spare = malloc(FIC_MT_STACK_SPARE);               /* volatile: gcc -O2 takes a malloc that is only freed as done, and drops it */
     if (spare == NULL) e = ENOMEM;
     free(spare);
   }
   fic_mt_gate_set(e == 0 ? 1 : 2);
+#ifdef _WIN32
+  if (e != 0) for (k = 0; k < i; k++) fic_mt_thread_join(fic_mt_ws[k].th);
+#else
   if (e != 0) for (k = 0; k < i; k++) pthread_join(fic_mt_ws[k].th, NULL);
+#endif
   return e;
 }
 static void fic_mt_threads_start_all(void) {
@@ -331,7 +342,10 @@ static void fic_mt_workers_start(void) {
   s = getenv("FIC_WORKERS");
   if (s != NULL && *s != 0) n = strtol(s, NULL, 10);
   else {
-#ifdef _SC_NPROCESSORS_ONLN
+#ifdef _WIN32
+    long c = (long)GetActiveProcessorCount(0xFFFFu);               /* of all processor groups */
+    n = c > 1 ? c - 1 : 0;
+#elif defined(_SC_NPROCESSORS_ONLN)
     long c = sysconf(_SC_NPROCESSORS_ONLN);
     n = c > 1 ? c - 1 : 0;
 #else
