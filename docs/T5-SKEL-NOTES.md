@@ -1312,3 +1312,41 @@ the characters once would remove the class.
 Nightly after the post job, report only (it does not block a push): build the compiler with HIE files and t5, then
 `fixedpoint.py`; about 20 minutes, 6.4 GB at most. It fails early when a new Haskell module needs a kernel or a translator
 rule. Not a gate until it has run a week without surprises.
+
+
+# PERF-t5a: compile time of the self-hosted compiler, 14 December 2026
+
+Branch perf/t5a from a7bba32b, fast-forwarded to feat/t5-e1 cdb280d6 (with T5-FP). `make` of the test1 runner, cold,
+`ficus-tests/t5/perfmeasure.py` (instructions:u; CPU times moved with the load of the night queue):
+
+| build | test1 instr | against Haskell | dx0 cold / warm instr |
+|---|---:|---:|---:|
+| Haskell elmficFP2 | 25.68 G | 1 | 3.64 / 2.30 G |
+| ficusE1N10 (T5-E3, before RT-inline) | 60.71 G | 2.36 | 15.26 / 9.89 G |
+| ficusE1N11 (T5-FP) | 26.77 G | 1.04 | 13.67 / 9.05 G |
+| Haskell elmficT5PA1 | 25.41 G | 1 | 3.64 / 2.30 G |
+| ficusE1N12 (PERF-t5a) | 24.32 G | 0.96 | 13.67 / 9.05 G |
+
+- **mkEnv** was slow because of the translator (a delayed value in a partial application computed `env` at every definition),
+  fixed by T5-FP. In N11 `ListFuse.mkEnv` is 0.3% inclusive; no worklist was written.
+- **Inline table** (`Ficus.Mono.InlineScope`): `inlineDef` filtered the whole table for every definition. Haskell returns the
+  same tree when all is kept, the translation builds it anew: `inlineStats` 8.7% -> 3.1% inclusive. C equal to elmficFP2
+  (suite, examples, e1p, effects, effects2: 230 compiles; test1 runner; init).
+- **dx0, T5-E2 to T5-E3** (1.37 -> 1.51 s): the instructions of dx0 fell (N7 15.65 G, N10 15.26 G). What did grow: `init` asks
+  the registry over HTTP (24 -> 37 ms) and every process loads libcurl and what it needs (5 -> 21 shared libraries, about 3 ms
+  each). The rest of the difference did not show again: N11, with the same libraries, is not slower than N7 in interleaved runs.
+  Not changed.
+
+**Stacks.** `perf` may not record call chains here (SELinux). `ficus-tests/t5/stacksample.py` with
+`ficus-tools/t5/perf/sample.c` preloaded takes about 800 stacks per second of compile and names them from the C file.
+
+**Left** (inclusive, they overlap; N12):
+
+1. The persistent type store, 27% of test1 and 62% of Hello to C (native 8.67 G against 2.21 G on the warm compile, the
+   reason for dx0's 3.75x). Its monad makes a closure per step and its `IntMap`s are red-black trees. It was the second of
+   the two large users of Dict and is not changed: the way out that docs/T5-TRANSLATOR-DESIGN.md names, a kernel module over
+   mutable cells for the Ficus build, is a change of design.
+2. Allocation and freeing (`fic_free_slow` 18%). One part is general: the compiled `Dict.get` consumes its dictionary, so every
+   node passed costs a dup and a drop. A borrowing `get` would be a change of the compiler's ownership inference and of the C
+   of every program.
+3. `CGen.Program.generateFor` 17% (with `Borrow` 10%).
