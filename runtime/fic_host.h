@@ -32,6 +32,22 @@
  *   - Watches (GUI-R4e): a program with C FFI sources or asynchronous extern tasks asks for watch 0 (fic_post's wake fd) at
  *     fic_rx_start, and its shims may watch fds of their own (fic_ffi_watch of runtime/fic_ffi.h): the watch and unwatch hooks, after
  *     the call that made them; answer each readiness with fic_rx_ready(id, revents) on the program thread. No call ever blocks.
+ *   - Watches on Windows (WIN-B, RW1): the hooks get an intptr_t handle and its kind instead of an fd. Only on Windows; the POSIX
+ *     members and their ABI are as before.
+ *       FIC_WATCH_SOCKET  a Winsock SOCKET. events and revents are WSAPoll's bits (winsock2.h: POLLIN 0x300, POLLOUT 0x10, POLLERR 1,
+ *                         POLLHUP 2, POLLNVAL 4; not Linux's numbers), level triggered as poll(2): answer while the socket is ready.
+ *                         WSAEventSelect keeps one association per socket and makes it non-blocking; two watches of one socket are
+ *                         allowed (one for POLLIN, one for POLLOUT): select the union of their events.
+ *       FIC_WATCH_HANDLE  a waitable HANDLE that stays signalled until the program changes it (a manual-reset event, a process, a
+ *                         thread). events is POLLIN; while it is signalled answer fic_rx_ready(id, POLLIN) once per turn of the loop.
+ *                         The host only waits on it: it never sets, resets or closes it.
+ *     unwatch gets the same handle and kind as watch did; the shim may have closed the handle already. There may be more than 64
+ *     watches (one WaitForMultipleObjects takes 64 handles).
+ *   - How fic_post wakes the host (RW2), the same protocol on both systems: watch 0, made by fic_rx_start in every program that can
+ *     post. POSIX: the read end of a pipe. Windows: a FIC_WATCH_HANDLE, a manual-reset event of the program, the same one for the life
+ *     of the process (also after a restart). fic_post (any thread) signals it when the queue stops being empty; only
+ *     fic_rx_ready(0, POLLIN) on the program thread empties the queue and resets it, under the queue's lock, so no wakeup is lost. It
+ *     stays signalled until then: leave it out of the wait while calls are held (-4), or the wait returns at once each time.
  *   - The location (R6): fic_rx_start's href (FIC_LOCATION overrides it, for replays); pushUrl and replaceUrl change it natively
  *     (resolved as RFC 3986 references) before the nav hook; popstate comes back as fic_rx_url_change(href).
  *   - Output: the program writes stdout and stderr itself (Debug.log); the out hook is reserved and never called.
@@ -52,6 +68,12 @@
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+/* the kinds of a watched handle on Windows (see Watches on Windows above) */
+#ifdef _WIN32
+#define FIC_WATCH_SOCKET 0
+#define FIC_WATCH_HANDLE 1
 #endif
 
 /* a numeric Vector of a port value (W3). elem: the element kind, enum fic_el of runtime/fic_ports_api.h:
@@ -82,8 +104,13 @@ typedef struct fic_rx_hooks {
   void (*host_start)(void *h, const char *kind, size_t kn, const char *req, size_t rn, int32_t token);   /* fic_rx_complete */
   void (*host_cancel)(void *h, int32_t token);
   void (*out)(void *h, int fd, const char *p, size_t n);              /* reserved: never called (stdout is written directly) */
+#ifdef _WIN32
+  void (*watch)(void *h, intptr_t handle, int kind, int events, int32_t id);   /* kind: FIC_WATCH_*; fic_rx_ready(id, revents) */
+  void (*unwatch)(void *h, intptr_t handle, int kind, int32_t id);
+#else
   void (*watch)(void *h, int fd, int events, int32_t id);             /* poll(2) events; answer with fic_rx_ready(id, revents) */
   void (*unwatch)(void *h, int32_t id);
+#endif
   /* ---- R4a additions (rev 523), after the members of gui-host's local copy ---- */
   void (*decode_poll)(void *h);       /* may be NULL. Called at the reactor's yield checks (between two steps of the program, at least
                                          once per step) during a call: a sync decode the page waits for may be served here with
@@ -113,7 +140,7 @@ double fic_rx_continue(void);        /* the next slice after -3; R4f: when the q
                                         one instant in that instant (fic_rx_tick too) */
 void   fic_rx_budget(double ms);     /* R5b: the slice of the next call that runs the program (<= 0: the default 8 ms); under
                                         FIC_TIME the step count is scaled (4096 steps per 8 ms) */
-double fic_rx_ready(int32_t id, int revents);      /* a watched fd is ready (id 0: fic_post's wake fd) */
+double fic_rx_ready(int32_t id, int revents);      /* a watched fd or handle is ready (id 0: fic_post's wake) */
 void   fic_rx_set_now(double ms);    /* FIC_TIME only: the virtual clock, ms since the start (never moves back) */
 int    fic_rx_holds(void);           /* GUI-R4e: pending host thread completions (async extern task tokens); under FIC_TIME, while
                                         > 0, do not tick or set the clock: wait for watch 0 and call fic_rx_ready(0, ...) first */
