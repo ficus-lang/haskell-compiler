@@ -31,6 +31,7 @@ import Ficus.Mono.CGen.Structs (isConcType, isLazyType, isVectorType)
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, dupVars', allocObj, nullaryOwned, structField, tagOf, fl, readF)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, elemStore, vecRead, vecDesc)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
+import Ficus.Mono.CGen.JsonEq (jdEqBody)
 import Ficus.Mono.CGen.Ports (portEncBody, portDecBody)
 
 
@@ -106,6 +107,7 @@ genHelper info k name =
     HVecSortCmp c st -> withProto ("static int " ++ name ++ "(void *f, const void *pa, const void *pb)") (vecSortCmpBody c st)
     HVecCmp t -> withProto ("static int " ++ name ++ "(const void *pa, const void *pb)") (vecCmpBody t)
     HHash t -> withProto ("static uint64_t " ++ name ++ "(" ++ classType (clsOf info t) ++ " a)") (needClass info (clsOf info t) >> hashBody t)
+    HJdEq t -> withProto ("static uint8_t " ++ name ++ "(fic_ref a, fic_ref b)") (needClass info (clsOf info t) >> jdEqBody info t)
     HArrAt -> withProto ("static fic_word " ++ name ++ "(fic_ref arr, int64_t i)") arrAtBody
   where
     withProto sig body =

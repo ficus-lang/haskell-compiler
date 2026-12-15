@@ -345,8 +345,8 @@ executable ficus
         Ficus.Mono.ListFuse
         Ficus.Mono.Known
         Ficus.Mono.LiftConst
+        Ficus.Mono.LiftBytes
         Ficus.Mono.LiftFloat
-        Ficus.Mono.LiftObserve
         Ficus.Mono.KnownAlt
         Ficus.Mono.KnownIter
         Ficus.Mono.IterState
@@ -419,6 +419,7 @@ executable ficus
         Ficus.Mono.CGen.Values
         Ficus.Mono.CGen.VectorHelpers
         Ficus.Mono.CGen.Compare
+        Ficus.Mono.CGen.JsonEq
         Ficus.Mono.CGen.Pattern
         Ficus.Mono.CGen.IfChain
         Ficus.Mono.CGen.Closures

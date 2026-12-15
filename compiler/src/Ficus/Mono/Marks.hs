@@ -62,7 +62,7 @@ computeWith exactRoots modules =
     byCallee = Map.fromListWith (++) [ (c, [u]) | u <- uses, c <- ufCallee u : maybe [] (: []) (overlayId (ufCallee u)) ]
     known = Set.fromList [ dfId d | m <- modules, d <- mfDefs m ]
 
-    equatableRoots = [ ("elm/core:Basics.eq", 0), ("elm/core:Basics.neq", 0) ] ++ relaxedRoots ++ selectorRoots
+    equatableRoots = [ ("elm/core:Basics.eq", 0), ("elm/core:Basics.neq", 0), ("elm/json:Json.Decode.succeed", 0), ("elm/json:Json.Decode.null", 0) ] ++ relaxedRoots ++ selectorRoots
     -- (A5b) a selector (a bare attached function name, AST.Selectors) calls the member of its subject's exact type: every
     -- variable of its type at a use is keyed by its exact type (the others are decided by the subject anyway)
     selectorRoots = List.nub [ (ufCallee u, i) | u <- uses, Selectors.isSelectorId (ufCallee u), (i, _) <- ufBinds u ]

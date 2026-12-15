@@ -14,7 +14,7 @@ M5  only a root module's `main` is the program (Spec.Main.specialize): M5RootMai
 Each case is cases/<Name>/*.elm with Main.elm the root and `main = text "done"` after Debug.log lines. Golden
 expected/<Name>.out (--golden): Elm 0.19.3's JavaScript loaded by node (a top level `main` is evaluated when the module is
 loaded, so its logs need no DOM), then the line `done` that Ficus's static view prints. Legs: --rc and --no-rc, gcc and
-clang (-O2 -Wall -Wextra -pedantic, no warning with --rc; gcc with -Wno-stringop-overread, see program()), gcc ASan/UBSan
+clang (-O2 -Wall -Wextra -pedantic, no warning with --rc; gcc -O2 -Wall -Wextra -pedantic as well), gcc ASan/UBSan
 --rc with 0 live objects.
 
 usage: run.py --elm BIN --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
@@ -76,9 +76,9 @@ def program(a, t, env, tmp, name):
         for cc, kind in legs:
             tag = "%s %s %s%s" % (name, mode, cc, " " + kind if kind else "")
             exe = c[:-2] + "-" + cc + kind
-            # gcc 16 -O2 warns -Wstringop-overread in the runtime's fic_ap1_own (the PAP branch, dead for a static closure that
-            # inlining makes visible); also with elmficINTEG12 on a program without a destructuring let: not this branch's
-            flags = WARN + (SAN if kind else []) + (["-Wno-stringop-overread"] if cc == "gcc" else [])
+            # gcc 16 -O2 reported -Wstringop-overread in the runtime's fic_ap1_own (the PAP branch, dead for a static closure that
+            # inlining makes visible): the runtime's pragma next to -Wfree-nonheap-object ignores it now (R2c-small 5), no flag here
+            flags = WARN + (SAN if kind else [])
             b = subprocess.run(CAP + [cc, *flags, "-I", RT, c, "-o", exe, "-lm"], capture_output=True, text=True)
             # --no-rc: the scheduler runtime warns of unused variables (its drop macros are empty), as in compat1
             if b.returncode or (b.stderr and mode == "--rc"): t.fail("%s: %s" % (tag, b.stderr[-600:])); continue

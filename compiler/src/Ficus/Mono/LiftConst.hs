@@ -17,7 +17,8 @@ module Ficus.Mono.LiftConst
 --   * Total and cheap (`shape`): literals, globals (a function used as a value is a closure: its code does not run), constructors,
 --     records, tuples, lists, let, if, case, partial applications of functions (a closure: the body does not run), and calls with
 --     exactly their arguments of builders, constructors and the kernels of `kernelAllowed`. A builder is a function whose body is total and cheap, its parameters allowed; the least fixpoint, so a function
---     on a cycle never is one. The work (nodes, builders unfolded) is at most `workLimit`.
+--     on a cycle never is one. The work (nodes, builders unfolded) is at most `workLimit`, and what it builds (the bytes of strings,
+--     the cells of lists: Ficus.Mono.LiftBytes) at most 64 KB, so that a branch never taken cannot make `fic_init` build a huge value.
 --   * Worth it: the class holds a reference and the expression allocates (a call or a non-empty list).
 --   * Equal expressions (binders renamed) share one value, also with the values of Known's rule F (`known$float`).
 --   * Not a constant that holds a Float (Ficus.Mono.LiftFloat, rev 775): neither lifted nor shared, so that `==` on two literals is not the identity shortcut.
@@ -45,8 +46,8 @@ import Text.Read (readMaybe)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars, refClass)
 import Ficus.Mono.Ir
+import Ficus.Mono.LiftBytes (heldSize, sizeLimit)
 import Ficus.Mono.LiftFloat (floatClones, hasFloat)
-import Ficus.Mono.LiftObserve (decoderCall)
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -252,7 +253,6 @@ annotate caps e =
 -- `env`: the let variables in scope that hold a global value (the value and its class)
 rw :: Fx -> MDef -> Map.Map String (CloneId, Class) -> A -> L MExpr
 rw fx owner env a
-  | decoderCall (aExpr a) = return (aExpr a)      -- LiftObserve: the constants a decoder holds are compared by identity
   | closed && worth =
       let body = substAliases env e
           s = shape (fById fx) body
@@ -262,6 +262,7 @@ rw fx owner env a
            _ | hasFloat (fFloat fx) body -> refuse "holds a Float"
            (_, g : _) -> refuse ("calls " ++ name g ++ ": " ++ fWhy fx g)
            _ | work s > workLimit -> refuse ("work over " ++ show workLimit)
+             | heldSize (fById fx) body > sizeLimit -> refuse ("size over " ++ show sizeLimit)      -- R2c-small 1: bytes of strings, cells of lists
              | Set.member key (fBanned fx) -> refuse "order"
              | otherwise -> lift body key
   | otherwise = descend

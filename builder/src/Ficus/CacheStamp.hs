@@ -19,6 +19,7 @@ module Ficus.CacheStamp
   , writeWhole
   , writeWhole_
   , checkProject
+  , removeOldTemporaries
   )
   where
 
@@ -28,7 +29,10 @@ import qualified Control.Exception as E
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
 import qualified Data.ByteString.Char8 as BS8
+import qualified Data.IORef as IORef
 import qualified Data.List as List
+import qualified Data.Set as Set
+import qualified Data.Time.Clock as Time
 import qualified System.Directory as Dir
 import qualified System.Environment as Env
 import qualified System.FilePath as FP
@@ -125,18 +129,56 @@ replace :: FilePath -> B.Builder -> IO ()
 replace path builder =
   do  let dir = FP.takeDirectory path
       Dir.createDirectoryIfMissing True dir
+      cleanFolder dir
       isDirectory <- Dir.doesDirectoryExist path
       if isDirectory
         then IO.withBinaryFile path IO.WriteMode $ \_ -> return ()      -- fails, naming the file itself
         else
           E.bracketOnError
             (namedFile path (IO.openBinaryTempFileWithDefaultPermissions dir ("new" ++ temporary)))
-            (\(temp, handle) -> IO.hClose handle >> Dir.removeFile temp)
+            -- R2c-small 3: on a full disk `hClose` throws again (the buffer is flushed there): the temporary file goes anyway
+            (\(temp, handle) -> ignoring (IO.hClose handle) `E.finally` ignoring (Dir.removeFile temp))
             (\(temp, handle) ->
               do  IO.hSetBuffering handle (IO.BlockBuffering Nothing)
                   B.hPutBuilder handle builder
                   IO.hClose handle
                   Dir.renameFile temp path)
+
+
+ignoring :: IO () -> IO ()
+ignoring action =
+  do  _ <- E.try action :: IO (Either E.SomeException ())
+      return ()
+
+
+-- | R2c-small 3: the temporary files that a build stopped by a full disk (or killed) left in a folder that is written to: a package's
+-- folder has nothing else that removes them (`checkProject` does it in a project). Once per folder and process; only those older
+-- than an hour: another build may be writing one right now.
+cleanFolder :: FilePath -> IO ()
+cleanFolder dir =
+  do  first <- IORef.atomicModifyIORef' cleaned (\seen -> if Set.member dir seen then (seen, False) else (Set.insert dir seen, True))
+      when first (removeOldTemporaries dir)
+
+
+{-# NOINLINE cleaned #-}
+cleaned :: IORef.IORef (Set.Set FilePath)
+cleaned = unsafePerformIO (IORef.newIORef Set.empty)
+
+
+-- | the `*.ficus-tmp` files of a folder that are more than an hour old; every error is ignored
+removeOldTemporaries :: FilePath -> IO ()
+removeOldTemporaries dir =
+  ignoring $
+    do  names <- Dir.listDirectory dir
+        now <- Time.getCurrentTime
+        mapM_ (old now) [ dir </> n | n <- names, FP.takeExtension n == temporary ]
+  where
+    old now file =
+      ignoring $
+        do  there <- Dir.doesFileExist file
+            when there $
+              do  time <- Dir.getModificationTime file
+                  when (Time.diffUTCTime now time > 3600) (Dir.removeFile file)
 
 
 -- | A folder that takes no new file fails with the folder's name; the report should name the file that was to be written.

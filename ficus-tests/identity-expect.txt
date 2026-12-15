@@ -1,5 +1,6 @@
 # The intended identity differences of this branch against the build of its merge base with ficus (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty on ficus.
+# INTEG-14 (integ/dec15) against ficus cdb280d6. fix/destruct-poly:
 poly * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 poly3a * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 E2Teardown * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
@@ -14,3 +15,9 @@ e2review/R7OrderB.fic * DESTRUCT-poly: a let pattern with polymorphic names is s
 e2review/R7OrderC.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 e2review/R8Every.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
 e2review/R9Slow.fic * DESTRUCT-poly: a let pattern with polymorphic names is specialized after its body: clone numbers and their order, and the names are called _pvK; same functions
+# fix/r2c-small (R2c-small): the embedded runtime text changed in every program: fic_alloc_cold (fic_rt.h, long list
+# literals), fic_jd_const with a fourth argument and fic_jd_eqfn (fic_json.h), the -Wstringop-overread pragma (fic_closure.h). The C is compared
+# with the runtime text cut out; what is left is listed below (or is a failure).
+* * RUNTIME R2c-small: fic_alloc_cold, fic_jd_const eq argument, -Wstringop-overread pragma
+jsondeep * R2c-small 2: Json.Decode.succeed has the fourth argument of fic_jd_const (NULL here: the constant is an enum, no == helper); the only program text that differs
+jsondeep1m * R2c-small 2: as jsondeep (the same program at depth 1,000,000)

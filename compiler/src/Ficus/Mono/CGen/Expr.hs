@@ -36,7 +36,8 @@ import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, scoped, declare, local, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
 import Ficus.Mono.CGen.CText (constText, functionName, globalName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
-import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', variable, allocObj, nullary, nullaryOwned, allocObjAt)
+import Ficus.Mono.CGen.JsonEq (jdEqable)
+import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', variable, allocObj, allocObjCold, nullary, nullaryOwned, allocObjAt)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
@@ -122,7 +123,9 @@ genExpr info e =
       do  let cs = boxedClass . mRep
           vals <- atomsTo info [ (x, cs x) | x <- xs ]
           nil <- nullaryOwned 0
-          foldM (\acc (x, v) -> setWhat "list literal cell" >> allocObj [cs x, CRef] 1 [v, acc]) nil (reverse (zip xs vals))
+          -- R2c-small 6: a long literal builds its cells through a call that is not inlined (compile time of the C compiler)
+          let alloc = if length xs > longListCells then allocObjCold else allocObj
+          foldM (\acc (x, v) -> setWhat "list literal cell" >> alloc [cs x, CRef] 1 [v, acc]) nil (reverse (zip xs vals))
     MCase scrut bs ->
       do  t <- fresh "t"
           emit (classType (mRep e) ++ " " ++ t ++ ";")
@@ -162,6 +165,11 @@ genExpr info e =
     ifChain t branches final =
       IfChain.chain IfChain.Joins [ do { c' <- genExpr info c; return (condText c', assign t b) } | (c, b) <- branches ] (assign t final)
     assign t x = genExpr info x >>= \v -> emit (t ++ " = " ++ v ++ ";")
+
+
+-- | a list literal of more elements than this has its cells allocated by `fic_alloc_cold`
+longListCells :: Int
+longListCells = 128
 
 
 -- a call of a value that is not a known clone: the function is evaluated first, then the arguments in order
@@ -798,7 +806,11 @@ jsonBytesCall info cls name key args =
     constant kind x =
       Just $
         do  vs <- atomsTo info [(x, abiClass (mRep x))]
-            return ("fic_jd_const(" ++ kind ++ ", " ++ codeOf (mRep x) ++ ", " ++ wordMk (mRep x) (concat vs) ++ ")")
+            -- R2c-small 5: a constant that is a reference carries the `==` of its exact type (the key of `succeed` and `null`)
+            eq <- case key of
+                    Key [ByType t] | codeOf (mRep x) == "'p'", jdEqable info t -> helper (HJdEq t)
+                    _ -> return "NULL"
+            return ("fic_jd_const(" ++ kind ++ ", " ++ codeOf (mRep x) ++ ", " ++ wordMk (mRep x) (concat vs) ++ ", " ++ eq ++ ")")
 
     -- Result: Ok is constructor 0 (one field, the value), Err constructor 1 (the Error)
     run fn c =

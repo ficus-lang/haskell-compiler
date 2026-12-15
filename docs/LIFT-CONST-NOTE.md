@@ -16,7 +16,7 @@ Known decides. Also with `--no-rc`. Known's rule F stays; equal values, its and 
 | Closed | no free local, no lifted function that captures one |
 | Total and cheap | literals, globals, constructors, records, tuples, lists, `let`, `if`, `case`, partial applications (a closure), exact calls of builders, constructors and the kernels below |
 | Worth it | allocates; its class holds a reference |
-| Bounded | at most 2,000 nodes of work, builders unfolded |
+| Bounded | at most 2,000 nodes of work, builders unfolded; builds at most 64 KB (bytes of strings, cells of lists; `Ficus.Mono.LiftBytes`) |
 
 A **builder** is a function whose body is total and cheap, parameters allowed: a least fixpoint, so a recursive function never is one.
 A closure's code does not run when it is built.
@@ -24,7 +24,7 @@ A closure's code does not run when it is built.
 **Kernels allowed:** `Basics` arithmetic but `modBy`/`remainderBy` (crash on 0), `not and or xor`, comparisons only at scalars or
 `String` (`==` crashes on functions), `++`, `List.cons`, `String.append`/`cons`, `Char.toCode`/`fromCode`, `Bitwise`, sized arithmetic.
 Refused: `Debug.*`, `Task`, `Lazy` and cells (a shared cell is another program), `Vector` (mutable when unique), other kernels, calls
-of values or locals, over-application. So nothing lifted can crash, loop or print.
+of values or locals, over-application. So nothing lifted can crash, loop or print, and (R2c-small 1) none can build a huge value in `fic_init`: `d s = s ++ s`, `d8 (d8 (d8 (d8 (d8 "x"))))` in a branch that is never taken would be 2^40 bytes. `Ficus.Mono.LiftBytes` estimates the size (literal lengths, sums through `++`, the builders called) and the expression is refused above 64 KB ("size over"). Case `L12Size`.
 
 **Initialisation order.** A lifted value comes right after the last value its evaluation reads, else first. A value that may reach it
 (any reference, through functions and values) must come after it; one that cannot be placed so is refused ("order") and the pass reruns.
@@ -48,3 +48,16 @@ of values or locals, over-application. So nothing lifted can crash, loop or prin
   at some sites of the changed file; with `--param inline-unit-growth=400` both builds are equal there (and 6-13% faster).
 
 **Floats (rev 775, INTEG-12).** A constant that holds a Float at any depth is neither lifted nor shared (`Ficus.Mono.LiftFloat`; also not the rule F values that hold one): two equal literals would be one object, and `==` takes the identity shortcut, so `[ nan ] == [ nan ]` was True (Elm: False). The MIR has classes, not types: a value "holds a Float" when a node of it has class f64 (or a struct with one), or it refers to a clone that does. `let xs = [ nan ] in xs == xs` stays True. Case `L10Float`. Pilot parser, user instructions of the same run: 1.6386 Gi before, 1.6470 Gi after (+0.5%).
+
+**Decoders (L37, R2c-small 2).** `==` on two decoders compares the constants of `Json.Decode.succeed` and `null` structurally, as Elm
+does, so `D.succeed [ 1 ] == D.succeed [ 1 ]` is True (before: False for lists, tuples, records, `Maybe` and custom types, the documented
+deviation L37) and the answer no longer depends on lifting: LIFT-const shares equal constants, and `FICUS_NO_LIFT=1` gives the same. The
+`succeed` and `null` calls are keyed by the exact type of the constant, and a constant that is a reference carries the generated `==` of
+that type (`fic_jd_const`, `Ficus.Mono.CGen.JsonEq`); a type with no structural `==` in the generator (an opaque kernel type) is still
+compared by identity. `Ficus.Mono.LiftObserve`, which kept lifting out of decoder calls, is gone. Case `L11Decoders` (`one`/`two` of
+the R2c review through a `let`, and the cases of `K-decoder-equality-constants`).
+
+**Html.Lazy and shared arguments (R2c-small 4).** `Html.Lazy.lazy view [ 1, 2, 3 ]` makes a new list on every render in Elm, so the
+arguments differ by identity and `view` runs again. With LIFT-const the list is one lifted value, so the cached node is used and `view`
+does not run. The output is the same; only a `Debug.log` (or another effect) inside `view` shows it. An accepted difference, as the
+other optimisations that save work (Known, Inline).

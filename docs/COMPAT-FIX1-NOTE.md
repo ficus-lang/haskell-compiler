@@ -48,4 +48,4 @@ It now gets the root module names (Make.hs: Build.getRootNames) and takes the `m
   a defaulting difference, not a bug.
 * A87 (elm-unspecced): Ficus prints only `x // 1: 0` (no Float copy of `x` is made, so its Debug.log does not show).
 * Found: gcc 16 -O2 warns `-Wstringop-overread` in the runtime's `fic_ap1_own` (the PAP branch, dead for a static closure that inlining
-  makes visible), also with elmficINTEG12 on a program without a destructuring let; the compatfix1 gcc legs pass -Wno-stringop-overread.
+  makes visible), also with elmficINTEG12 on a program without a destructuring let; the compatfix1 gcc legs passed -Wno-stringop-overread until R2c-small 5: the runtime now ignores it with a pragma next to the one for `-Wfree-nonheap-object` (`runtime/fic_closure.h`), and the test no longer passes the flag.

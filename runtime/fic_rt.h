@@ -399,6 +399,10 @@ static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint
 #include "fic_mt_alloc.h"
 #endif
 
+/* R2c-small 6: the allocation of the cells of a long list literal (generated code, Ficus.Mono.CGen.Expr): a call, not the inlined
+   allocator, so that the C compiler is not given the whole allocator 22,000 times in one function */
+static FIC_UNUSED FIC_NOINLINE void *fic_alloc_cold(size_t bytes, uint16_t tag, uint16_t nptr) { return fic_alloc(bytes, tag, nptr); }
+
 /* S4 reuse: an object built in the cell of a token (the cell of a unique object that was taken apart, of the same size class), or a fresh
    one when the token is NULL (the cell was shared). The class check makes a wrong pairing a miss, never a heap overflow. */
 static inline FIC_ALWAYS_INLINE void fic_free_obj(void *o);
