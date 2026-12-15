@@ -32,3 +32,15 @@ halves are equal; `uncons` of a half gives U+FFFD; `split ""` gives whole charac
 Regex `.` (L24) and the order (L12).
 
 The fifth was not in the list of `STR-1.md`. It follows from the first two.
+
+## For the packages workspace
+
+Not changed from here. No package source counts characters by hand. These expectations and texts record the old rule:
+
+- `parser/tests/expect.txt` 4, 5 (`AstralOffset`) and `url/tests/expect.txt` 2, 3 (`AstralLength`): expected to equal Elm now.
+- `regex/tests/expect.txt` 4, 5 (`AstralIndex`): the index is Elm's now. Lines 2, 3 and 6 to 9 (`AstralDot`, `AstralPlus`,
+  `AstralClass`) stay as far as half a character matches in Elm; their index changes.
+- `project-metadata-utils/README.md` 15 and `tests/expect.txt` 2, 3: 40 emoji are 80 again, so too long, as in Elm.
+- `docs/DIFFERENCES.md` 10 to 13, 42, 43, 74, 75, 84 to 86, 134.
+
+Also `docs/lib-issues/` (cases `D-length-utf16`, `D-slice-astral`, `P-position-astral`, `R-index-astral`) in the workspace.
