@@ -123,7 +123,7 @@ static fic_ref fic_us_slice(int64_t from, int64_t to, fic_ref s) {
   if (!hf && !ht) return fic_str_new_units(FIC_STR(s)->data + bf, bt - bf, to - from);     /* the count is known: not counted again (STR-1) */
   if (hf) bf += 4;                                  /* the whole characters are bf to bt (none: bf == bt) */
   k = bt - bf + (hf ? 3 : 0) + (ht ? 3 : 0);
-  r = fic_str_alloc(k);
+  r = fic_str_alloc_sum(k);
   r->units = to - from;
   o = r->data;
   if (hf) { memcpy(o, "\xEF\xBF\xBD", 3); o += 3; }
@@ -150,7 +150,7 @@ static fic_ref fic_us_join(fic_ref sep, fic_ref list) {
   char *o;
   for (p = list; p->tag != 0u; p = ((fic_us_cell *)p)->f1) { total += FIC_STR(((fic_us_cell *)p)->f0)->len; count++; }
   if (count > 1) total += sl * (count - 1);
-  r = fic_str_alloc(total);
+  r = fic_str_alloc_sum(total);
   o = r->data;
   for (p = list; p->tag != 0u; p = ((fic_us_cell *)p)->f1) {
     fic_ref x = ((fic_us_cell *)p)->f0;

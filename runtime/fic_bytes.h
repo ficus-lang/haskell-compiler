@@ -190,7 +190,7 @@ static int64_t fic_bytes_read_string(int64_t n, fic_ref bs, int64_t off, fic_ref
   if (!bad) *out = fic_str_new((const char *)p, n);       /* well formed: every Elm width ends within the n bytes */
   else if (fic_bytes_elm_overrun(p, n, FIC_VEC(bs)->len - off)) { *out = fic_str_new("", 0); return -1; }
   else {
-    fic_string *s = fic_str_alloc(m);
+    fic_string *s = fic_str_alloc_sum(m);
     char *d = s->bytes;
     for (i = 0; i < n; i += len) {
       len = fic_bytes_utf8_seq(p + i, n - i, &ok);
