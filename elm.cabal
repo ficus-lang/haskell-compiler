@@ -343,6 +343,7 @@ executable ficus
         Ficus.Mono.Unbox
         Ficus.Mono.UnboxCapture
         Ficus.Mono.RcCheck
+        Ficus.Mono.ReprCheck
         Ficus.Mono.Ir
         Ficus.Mono.Print
         Ficus.Mono.Modules
@@ -377,8 +378,7 @@ executable ficus
         Ficus.Mono.Spec.Externs
         Ficus.Mono.Spec.Members
         Ficus.Mono.Spec.Resolve
-        Ficus.Mono.Spec.DestructNumber
-        Ficus.Mono.Spec.DestructShared
+        Ficus.Mono.Spec.DestructPoly
         Ficus.Mono.Spec.Expr
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.Main

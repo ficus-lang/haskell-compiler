@@ -19,7 +19,6 @@ import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy.Char8 as BLC
 import qualified Data.Index as Index
 import qualified Data.List as List
-import Data.Maybe (listToMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -46,9 +45,8 @@ import Type.Dump (Ctx(..), bindDefs, canonVars, defIdOf, defKeyOf, kindList, mod
 import Type.Readout
 import qualified Type.Recorder as Recorder
 
-import Ficus.Mono.Spec.Base (CKey(..), Env, Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
-import Ficus.Mono.Spec.DestructNumber (destructCopies)
-import Ficus.JsElab.Let (renameUses)
+import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
+import qualified Ficus.Mono.Spec.DestructPoly as DestructPoly
 import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
 import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
@@ -239,12 +237,9 @@ specExpr se (A.At region e) =
           bs <- forM branches (\(Can.CaseBranch p b) -> (,) <$> specPat se p <*> specExpr se b)
           return (MExpr cls (MCase s' bs))
     Can.LetDestruct pat x body ->
-      -- NUMLET: the `number` variables of the pattern take the type of the uses of the names it binds (Spec.DestructNumber)
-      do  unions <- gets sUnions
-          enums <- gets sEnums
-          case destructCopies enums se pat body of
-            first : more@(_ : _) -> specDestructCopies se pat x body first more
-            copies -> specDestructOne se unions (maybe Map.empty fst (listToMaybe copies)) pat x body
+      case DestructPoly.rewrite se pat x body of
+        Just rw -> specDestructPoly se rw pat x body
+        Nothing -> specDestruct se pat x body
     Can.VarCtor _ h name _ _
       | moduleChars h ++ "." ++ N.toChars name == "elm/core:Basics.True" -> return (MExpr CEnum (MLit (LInt 1)))      -- Bool is 0 or 1 in C
       | moduleChars h ++ "." ++ N.toChars name == "elm/core:Basics.False" -> return (MExpr CEnum (MLit (LInt 0)))
@@ -288,52 +283,75 @@ specExpr se (A.At region e) =
     _ -> unsupported ("expression " ++ Recorder.exprKind e) region
 
 
--- a destructuring let whose pattern is specialized once, with these entries for the variables of its names (NUMLET)
-specDestructOne :: SEnv -> Map.Map String UnionShape -> Env -> Can.Pattern -> Can.Expr -> Can.Expr -> SM MExpr
-specDestructOne se unions entries pat x body =
-  do  let seP = se { seEnv = Map.union entries (seEnv se) }
-      x' <- specExpr seP x
+-- a destructuring let whose names have one type here
+specDestruct :: SEnv -> Can.Pattern -> Can.Expr -> Can.Expr -> SM MExpr
+specDestruct se pat x body =
+  do  unions <- gets sUnions
+      x' <- specExpr se x
       case Erase.peelPattern unions pat of
         A.At _ Can.PAnything ->
           do  b' <- specExpr se body
               return (MExpr (mRep b') (MSeq x' b'))
         _ ->
-          do  pat' <- fitPat (mRep x') <$> specPat seP pat
+          do  pat' <- fitPat (mRep x') <$> specPat se pat
               b' <- specExpr se body
               return (MExpr (mRep b') (MCase x' [(pat', b')]))
 
 
--- COMPAT-fix1: a destructuring let whose names are used at more than one instance of a variable (Spec.DestructNumber). Elm
--- generalizes them; here the pattern is bound once per instance, the expression evaluated again for each (it is pure; a
--- `Debug.log` in it shows once per copy). The first copy keeps the names, copy k binds `name$k`, and the uses it serves are renamed.
-specDestructCopies :: SEnv -> Can.Pattern -> Can.Expr -> Can.Expr -> (Env, [(N.Name, A.Region)]) -> [(Env, [(N.Name, A.Region)])] -> SM MExpr
-specDestructCopies se pat x body first more =
-  do  let copies = zip [1 :: Int ..] (first : more)
-          renamed k n = N.toChars n ++ "$" ++ show k
-          names = patBinderNames pat
-          renames = Map.fromListWith Map.union
-            [ (n, Map.singleton r (N.fromString (String.fromChars (renamed k n)))) | (k, (_, us)) <- drop 1 copies, (n, r) <- us ]
-          body' = foldl (\b (n, rs) -> renameUses n rs b) body (Map.toList renames)
-      binds <- forM copies $ \(k, (entries, _)) ->
-        do  let seP = se { seEnv = Map.union entries (seEnv se) }
-            x' <- specExpr seP x
-            p <- fitPat (mRep x') <$> specPat seP pat
-            let m = if k == 1 then Map.empty else Map.fromList [ (N.toChars n, renamed k n) | n <- names ]
-            return (x', renameMPat m p)
-      b' <- specExpr se body'
-      return (foldr (\(x', p) b -> MExpr (mRep b) (MCase x' [(p, b)])) b' binds)
+-- DESTRUCT-poly: a destructuring let with polymorphic names (Spec.DestructPoly). The names are polymorphic local values, as those of
+-- `specLet`: the window of their uses is open while the body and the local functions it needs are specialized, and every use asks
+-- for an instance (`_pvK`). Then the instances are grouped, and each group is one evaluation of the right hand side, at the
+-- types its instances give, and one `case` that binds them. Right hand sides after the first need an owner of their own, so that
+-- their local functions are not shared (R2c finding 3): they are lifted clones.
+specDestructPoly :: SEnv -> DestructPoly.Rewrite -> Can.Pattern -> Can.Expr -> Can.Expr -> SM MExpr
+specDestructPoly se0 rw pat x body =
+  do  let me@(CloneId meK) = seClone se0
+          -- `_d` and `name = case _d of ..` as definitions in scope: what a use outside the window (Spec.Keys requestClone) is a clone of
+          whole = DestructPoly._whole rw
+          ctxW = bindDefs (DestructPoly._ctx rw) False [whole]
+          ctx' = bindDefs ctxW False (DestructPoly._names rw)
+          srcOf ctx locals d = Src ctx d (seEnv se0) locals (Just me) (seMembers se0) []
+          localsW = Map.insert (defIdOf ctxW (defKeyOf whole)) (srcOf (DestructPoly._ctx rw) (seLocals se0) whole) (seLocals se0)
+          names = [ (defIdOf ctx' (defKeyOf d), d) | d <- DestructPoly._names rw ]
+          srcFor = srcOf ctxW localsW
+          se = se0 { seCtx = ctx', seLocals = Map.union (Map.fromList [ (did, srcFor d) | (did, d) <- names ]) localsW }
+          window = Set.fromList [ (did, meK) | (did, _) <- names ]
+      modify' (\st -> st { sMarks = DestructPoly._marks rw (sMarks st), sHoist = Set.union window (sHoist st), sNames = Set.union window (sNames st) })
+      b' <- specExpr se body
+      drain
+      used <- forM names $ \(did, d) ->
+        do  ks <- gets (Map.findWithDefault Set.empty (did, meK) . sHoisted)
+            keys <- gets (clonesOf did me . sClones)
+            return [ DestructPoly.Instance (defNameOf d) k parts | (Key parts, CloneId k) <- keys, Set.member k ks ]
+      modify' (\st -> st { sHoist = Set.difference (sHoist st) window, sNames = Set.difference (sNames st) window })
+      binds <- forM (zip [0 :: Int ..] (DestructPoly.groups rw (concat used))) $ \(i, g) ->
+        do  let entries = DestructPoly._entries g
+                seP = se0 { seCtx = ctx', seEnv = Map.union entries (seEnv se0) }
+            x' <- if i == 0 then specExpr seP x else liftedCopy seP entries x
+            unions <- gets sUnions
+            let pat' = DestructPoly.without (DestructPoly._absent g) pat
+            case Erase.peelPattern unions pat' of
+              A.At _ Can.PAnything -> return (\b -> MExpr (mRep b) (MSeq x' b))
+              _ ->
+                do  p <- fitPat (mRep x') <$> specPat seP pat'
+                    let p' = renameMPat (Map.fromList [ (N.toChars n, "_pv" ++ show k) | (n, k) <- DestructPoly._bound g ]) p
+                    return (\b -> MExpr (mRep b) (MCase x' [(p', b)]))
+      return (foldr id b' binds)
   where
-    patBinderNames (A.At _ p) =
-      case p of
-        Can.PVar n -> [n]
-        Can.PAlias q n -> n : patBinderNames q
-        Can.PRecord ns -> ns
-        Can.PPair a b -> patBinderNames a ++ patBinderNames b
-        Can.PTriple a b c -> patBinderNames a ++ patBinderNames b ++ patBinderNames c
-        Can.PList ps -> concatMap patBinderNames ps
-        Can.PCons h t -> patBinderNames h ++ patBinderNames t
-        Can.PCtor {} -> concatMap (\(Can.PatternCtorArg _ _ a) -> patBinderNames a) (Can._p_args p)
-        _ -> []
+    defNameOf d = N.fromString (String.fromChars (defNameChars d))
+
+    clonesOf did me clones =
+      let ofClone (CKey d o _) = (d, o)
+          here = (did, Just me)
+      in [ (key, c) | (CKey _ _ key, c) <- Map.toList (Map.takeWhileAntitone ((== here) . ofClone) (Map.dropWhileAntitone ((< here) . ofClone) clones)) ]
+
+    liftedCopy seP entries e =
+      do  cid <- freshId
+          e' <- specExpr seP { seClone = cid } e
+          let name = moduleChars (_home (seCtx seP)) ++ "." ++ "destruct@" ++ takeWhile (/= '-') (regionText (A.toRegion pat))
+          modify' (\st -> st { sDone = Map.insert cid (MDef cid name (Key (Map.elems entries)) Function [] (mRep e') (Just e') Nothing [] (Just (seClone se0)) [] [] Nothing False) (sDone st) })
+          return (MExpr (mRep e') (MCall (MExpr CRef (MGlobal cid)) []))
+
     renameMPat m (MPat c n) =
       MPat c $ case n of
         PVar v -> PVar (Map.findWithDefault v v m)

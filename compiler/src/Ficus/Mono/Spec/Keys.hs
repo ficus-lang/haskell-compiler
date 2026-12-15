@@ -114,10 +114,19 @@ eagerRefs done e =
 
 
 requestClone :: CKey -> Src -> SM CloneId
-requestClone ck@(CKey did _ key) src =
+requestClone ck@(CKey did owner key) src =
   do  known <- gets (Map.lookup ck . sClones)
+      -- DESTRUCT-poly: an instance of a name that a let pattern binds is bound by the let's `case` (Spec.Expr specDestructPoly); where that is
+      -- not in reach (the `update` of a worker is specialized after its `main`) it is a clone like any other
+      let CloneId ownerK = maybe (CloneId (-1)) id owner
+      bound <- gets (Set.member (did, ownerK) . sNames)
       case known of
-        Just c -> return c
+        Just c ->
+          do  held <- gets (Set.member c . sHeld)
+              if held && not bound
+                then modify' (\s -> s { sHeld = Set.delete c (sHeld s), sQueue = sQueue s Seq.|> (c, ck, src) })
+                else return ()
+              return c
         Nothing ->
           do  cid <- freshId
               modify' (\s -> s { sClones = Map.insert ck cid (sClones s) })
@@ -126,6 +135,7 @@ requestClone ck@(CKey did _ key) src =
               let (verdict, growth') = admit cid did (keySize (Map.elems (srcOuter src) ++ parts)) growth
               modify' (\s -> s { sGrowth = growth' })
               case verdict of
+                Admitted | bound -> modify' (\s -> s { sHeld = Set.insert cid (sHeld s) })
                 Admitted -> modify' (\s -> s { sQueue = sQueue s Seq.|> (cid, ck, src) })
                 Refused -> report (limitMessage did key)
                 Dropped -> return ()
