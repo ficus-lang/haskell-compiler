@@ -26,6 +26,9 @@ jsondeep1m * R2c-small 2: as jsondeep (the same program at depth 1,000,000)
 lit * STR-2: the length in the static literals of the three characters above U+FFFF is 2
 regexex * STR-2: FicOverlayRegex.next goes on by two units after an empty match before a character above U+FFFF (and the line numbers of the overlay)
 indirectregex * STR-2: as regexex
+effects3/E3Array.fic * STR-2: as lit (INTEG-15; one literal with U+1F600, its length is one unit more; the only line that differs)
+e2review/R11Ports.fic * STR-2: as lit (INTEG-15; one literal with U+1F600, its length is one unit more; the only line that differs)
+e2review/R11PortsBad.fic * STR-2: as lit (INTEG-15; one literal with U+1F600, its length is one unit more; the only line that differs)
 # feat/once1 (ONCE-1), compared with elmficINTEG14b:
 H7Closure * ONCE-1: in a program with a Debug.log the top level values start in Elm's order (Spec.ElmOrder): order of the definitions and their numbers; same lines
 X7Closure * ONCE-1: in a program with a Debug.log the top level values start in Elm's order (Spec.ElmOrder): order of the definitions and their numbers; same lines
