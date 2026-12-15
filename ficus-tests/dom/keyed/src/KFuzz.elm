@@ -1,7 +1,7 @@
-module KFuzz exposing (main)
+module KFuzz exposing (Flags, Model, Msg, main, start, update, view)
 
 -- KEYED-1 (docs/notes/KEYED-1.md): random keyed lists with many duplicate keys. The flags give a seed and the size of the keys'
--- alphabet (negative: no key twice in a list); every
+-- alphabet (negative: no key twice in a list; 100 more, as KProto gives it: the first key is __proto__); every
 -- "next" event makes the next tree. #live is drawn by the diff from tree to tree; #fresh has a new key each time, so it is always
 -- rendered from nothing: a page is whole when the two have the same content. Random numbers stay below 2^53 (Elm's Int is a double).
 
@@ -156,7 +156,7 @@ genKey : Int -> Int -> ( String, Int )
 genKey keys s =
     let
         ( i, s1 ) =
-            below (abs keys) s
+            below (modBy 100 (abs keys)) s
 
         ( odd, s2 ) =
             below 40 s1
@@ -169,7 +169,13 @@ genKey keys s =
             ( "constructor", s2 )
 
         _ ->
-            ( "k" ++ String.fromInt i, s2 )
+            ( if i == 0 && abs keys >= 100 then
+                "__proto__"
+
+              else
+                "k" ++ String.fromInt i
+            , s2
+            )
 
 
 keyed : Int -> String -> List ( String, Node ) -> Node
@@ -255,7 +261,7 @@ genTree keys depth s =
     else if kind < 12 then
         let
             ( kids, s3 ) =
-                children (if keys < 0 then keys else 1 + modBy 4 i) (depth - 1) s2
+                children (if keys < 0 then keys else keys - modBy 100 keys + 1 + modBy 4 i) (depth - 1) s2
         in
         ( keyed keys "ol" (List.take 5 kids), s3 )
 

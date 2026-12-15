@@ -25,7 +25,8 @@ DOM-d: Browser.document and Browser.application (BDoc, BApp: title and location 
 history steps), Browser.Events (BGKeys, BGWin: document and window listeners whose decoders grow the event's snapshot; BGAnim: animation
 frames), Browser.Dom (BDom: every call, NotFound for each that takes an id), and the refusal of Browser.Events in a worker.
 KEYED-1: keyed/ (keyed.py there): random keyed lists with many duplicate keys, and the smallest programs that Elm draws wrongly: the
-page is the view's after every update and equals Elm's wherever Elm's is (needs WASI_SDK_PATH); native replay, 0 live.
+page is the view's after every update and equals Elm's wherever Elm's is, in WebAssembly (needs WASI_SDK_PATH) and in JavaScript
+(KEYED-JS: dev, --optimize; KProto: the key __proto__); native replay, 0 live.
 Usage: run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B] [--no-wasm] [-v]
 Prints one line per case and `dom: N cases, F failed`."""
 import argparse, concurrent.futures, os, re, resource, shutil, subprocess, sys, tempfile

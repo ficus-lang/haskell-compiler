@@ -461,7 +461,7 @@ integers.
 
 ## 4.11 Elm bugs fixed in JavaScript output and in the build
 
-Each of these is an open Elm issue; everything else in a JavaScript file stays byte for byte Elm's.
+Each row of the table is an open Elm issue; everything else in a JavaScript file stays byte for byte Elm's.
 
 | Elm issue | Elm 0.19.3 | Ficus |
 |---|---|---|
@@ -472,3 +472,14 @@ Each of these is an open Elm issue; everything else in a JavaScript file stays b
 | #2039 | `"</script>"` in a string ends the script of the HTML page | `</script` and `<!--` are written `<\/script`, `<\!--` in the page; the strings are the same |
 | #2357 | several programs in one file each have the ports of all of them | each has the ports its own `main` reaches |
 | #2149 | a link with `target="_self"` reloads a `Browser.application` instead of calling `onUrlRequest` | it calls `onUrlRequest`, as a link without a target (also in WebAssembly pages) |
+
+Two more are in how Elm draws `Html.Keyed` and `Html.Lazy` nodes (`Svg.Keyed` and `Svg.Lazy` too). Ficus draws the view in both
+cases, in JavaScript and in WebAssembly. In JavaScript only a program that uses such nodes is written differently, by one
+condition or one line.
+
+- **Two children of a keyed node with the same key.** Elm can keep an old child that the view no longer has: from the keys `a q a` to
+  `r a s` its page shows `r a s a`, and a later update can change the wrong node or throw. Give each child its own key all the same:
+  with a duplicate, which of the old nodes is kept is not defined.
+- **A `lazy` node that becomes another element** (a `div`, then a `p`). Elm loses the new element when the node's keyed entry moves
+  in the same update, and the old one stays. When the lazy node is the whole view (`view = lazy draw`), Elm's page shows the first
+  such change and no later one.

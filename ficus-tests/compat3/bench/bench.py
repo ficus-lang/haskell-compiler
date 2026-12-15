@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """COMPAT-3: the cost of the outside-change check (Ficus.JsDomPatch, runtime/fic_wasm_dom_mend.js) in a browser.
 
-BTable: a 1,000-row table updated 1,000 times; BKeyed: a keyed list of 1,000 items reordered 1,000 times. Each is built by two
+BTable: a 1,000-row table updated 1,000 times; BKeyed: a keyed list of 1,000 items reordered 1,000 times. KEYED-JS (the
+repairs of keyed and lazy nodes): BReplace, a keyed list with every second item replaced; BLazy, 1,000 changing lazy rows. Each is built by two
 compilers (--a the reference, --b the one measured) as JavaScript (--optimize) and WASM, and run in headless Chrome
 (page.html: requestAnimationFrame without the 60 Hz wait) on the given cores under nice; the time from init to the program's
 `done` port. Runs are interleaved (a and b alternate); the median of --runs per variant, the load average at each run.
@@ -13,7 +14,7 @@ import argparse, http.server, json, os, queue, shutil, statistics, subprocess, s
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 ELM_JSON = json.load(open(os.path.join(REPO, "ficus-tests", "dom", "browser", "elm.json")))
-BENCHES = ["BTable", "BKeyed"]
+BENCHES = ["BTable", "BKeyed", "BReplace", "BLazy"]
 KINDS = ["js", "wasm"]
 
 
