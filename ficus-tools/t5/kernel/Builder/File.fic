@@ -6,6 +6,8 @@ module Builder.File exposing
     , withWriter
     , writeBuilder
     , writeBuilder_
+    , writeWith
+    , writeWith_
     , writeUtf8
     , readUtf8
     , readBytes
@@ -106,6 +108,20 @@ writeBody path builder =
 writeBuilder_ : Writer t -> String -> Kernel.Builder.Builder -> T5.IO.IO ()
 writeBuilder_ _ path builder =
     Kernel.IO.defer (writeBody path builder)
+
+
+
+-- WRITE WITH (CACHE-4): a write of the caller's own (Ficus.CacheStamp); one thread, so as writeBuilder and writeBuilder_
+
+
+writeWith : Writer t -> String -> T5.IO.IO () -> T5.IO.IO ()
+writeWith _ _ body =
+    body
+
+
+writeWith_ : Writer t -> String -> T5.IO.IO () -> T5.IO.IO ()
+writeWith_ _ _ body =
+    Kernel.IO.defer body
 
 
 

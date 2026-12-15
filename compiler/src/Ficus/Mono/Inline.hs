@@ -45,6 +45,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class
+import Ficus.Mono.Fixed (shrinkTo)
 import Ficus.Mono.Free (captures, freeVars, patVars)
 import Ficus.Mono.Known (knownOn)
 import Ficus.Mono.Ir
@@ -132,7 +133,7 @@ table clones =
       liftedFree d = knownOn && liftedInlineOn && mdLifted d /= Nothing && null (Map.findWithDefault [("", CRef)] (mdClone d) caps)
       ok d = mdKind d == Function && (mdLifted d == Nothing || liftedFree d) && not (Set.member (mdClone d) owners)
              && case mdBody d of
-                  Just b -> size b <= sizeLimit && mdClone d `notElem` exprRefs b && not (hasLam b) && not (hasRecordPat b) && not (any (`Set.member` liftedCap) (exprRefs b))
+                  Just b -> sizeAtMost sizeLimit b && mdClone d `notElem` exprRefs b && not (hasLam b) && not (hasRecordPat b) && not (any (`Set.member` liftedCap) (exprRefs b))
                   Nothing -> False
       defs = Map.fromList [ (mdClone d, d) | d <- clones, ok d ]
       leafOk ps l = isCtorApp l || (case mNode l of { MCall (MExpr _ (MGlobal p)) _ -> Set.member p ps; _ -> False })
@@ -150,12 +151,11 @@ table clones =
 -- constructors and quiet clones (ITER-e, Ficus.Mono.ListFuse, starts from this set)
 quietClones :: [MDef] -> Set.Set CloneId
 quietClones clones =
-  shrink quiet0
+  -- T5-E2: Ficus.Mono.Fixed: a body is read again only when a clone that it refers to has left the set (the same set as repeating the filter)
+  shrinkTo (\c -> maybe [] exprRefs (Map.lookup c bodies)) (\qs c -> maybe False (quietIn qs) (Map.lookup c bodies)) quiet0
   where
     quiet0 = Set.fromList [ mdClone d | d <- clones, isJust (mdBody d) ]
-    shrink qs =
-      let qs' = Set.fromList [ mdClone d | d <- clones, Set.member (mdClone d) qs, Just b <- [mdBody d], quietIn qs b ]
-      in if qs' == qs then qs else shrink qs'
+    bodies = Map.fromList [ (mdClone d, b) | d <- clones, Just b <- [mdBody d] ]
 
 
 -- | an expression that prints nothing and calls no unknown function (so it may be skipped when its value is not needed)
@@ -165,8 +165,14 @@ quietIn qs e =
   quietExpr qs e
 
 
-size :: MExpr -> Int
-size e = 1 + sum (map size (children e))
+-- | `size e <= limit`, without reading the nodes after the limit is passed (T5-E2: `tinyCopy` asks it of the default branch of every
+-- match it meets, and that can be a whole function body)
+sizeAtMost :: Int -> MExpr -> Bool
+sizeAtMost limit e0 = walk e0 limit >= 0
+  where
+    walk e left
+      | left < 0 = left
+      | otherwise = List.foldl' (\k c -> if k < 0 then k else walk c k) (left - 1) (children e)
 
 
 hasLam :: MExpr -> Bool
@@ -388,7 +394,7 @@ ruleT tab cls parts0 x dflt =
 
 
 tinyCopy :: Tab -> MExpr -> Bool
-tinyCopy tab b = size b <= 6 && null (binders b) && not (any (`Set.member` tLifted tab) (exprRefs b))
+tinyCopy tab b = sizeAtMost 6 b && null (binders b) && not (any (`Set.member` tLifted tab) (exprRefs b))
 
 
 -- RULE (B)

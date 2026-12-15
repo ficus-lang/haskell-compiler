@@ -138,6 +138,7 @@ delayed pinned aliases units = (zipWith rewritten units results, [ (p, if light 
       { inParams = Map.fromListWith Set.union [ (k, Set.singleton i) | Param k i <- Set.toList chosen ]
       , inValues = Set.fromList [ (m, v) | Value m v _ <- Set.toList chosen ]
       , inForms = forms
+      , inArity = Map.map length parameters
       }
 
     verdict p = case plTarget p of
@@ -152,6 +153,7 @@ data Info = Info
   { inParams :: Map.Map Key (Set.Set Int)
   , inValues :: Set.Set (Mod, Int)
   , inForms :: Map.Map Target Form          -- ^ the result of the rewriting itself, read only for the last step (what a call passes)
+  , inArity :: Map.Map Key Int
   }
 
 
@@ -206,7 +208,7 @@ functionOf info m k ps b = do
       step (qs, e) (i, p)
         | Set.member i mine = case p of
             PVar v -> do
-              (form, v', e') <- place v (\force -> Fun v Nothing [] force) (Set.singleton (locId v)) e
+              (form, v', e') <- place (partial info m) v (\force -> Fun v Nothing [] force) (Set.singleton (locId v)) e
               record (Param k i) form
               pure (qs ++ [PVar v'], e')
             _ -> record (Param k i) Function >> pure (qs ++ [p], e)
@@ -261,7 +263,7 @@ expression info m = go
         -- the rewriting has left every path with a use
         | certain ids scope -> locals' (Set.insert v done) ds b
         | otherwise -> do
-            (form, v', e) <- place v redo ids scope
+            (form, v', e) <- place (partial info m) v redo ids scope
             record (Value m (locId v) ids) form
             let made = case form of
                   Function -> Fun v' Nothing [PTup []] (decBody d)
@@ -325,6 +327,14 @@ resolved info = go
       Nothing -> mapE go e
 
 
+-- | A partial application that holds a delayed argument: its arguments. The function it makes may be called any number of
+-- times (`mapM (f env) xs`), and a `() -> a` would be computed at each; Haskell computes it once, so it has to be a cell.
+partial :: Info -> Mod -> Exp -> [Exp]
+partial info m x = case unApp x of
+  (h, as) | Just k <- keyOf m h, Just n <- Map.lookup k (inArity info), length as < n -> [ a | Just (_, a) <- map isLater as ]
+  _ -> []
+
+
 -- | Does every path compute one of these variables? Not inside a lambda, and not for an argument that is delayed itself.
 certain :: Set.Set Int -> Exp -> Bool
 certain ids = go
@@ -348,8 +358,8 @@ delayedHere l = "Later" `isSuffixOf` locBase l
 
 -- | Where a delayed value is computed: its form, its new name, and the expression with it. `bind force`: the declaration of its
 -- variables by the forced value.
-place :: Loc -> (Exp -> Dec) -> Set.Set Int -> Exp -> R (Form, Loc, Exp)
-place v bind ids e = pure $ case go e of
+place :: (Exp -> [Exp]) -> Loc -> (Exp -> Dec) -> Set.Set Int -> Exp -> R (Form, Loc, Exp)
+place shared v bind ids e = pure $ case go e of
   Just e' -> (Function, asFunction, e')
   Nothing -> (Cell, asCell, at (App (lazy "lazyValue") [Local asCell]) e)
   where
@@ -385,6 +395,7 @@ place v bind ids e = pure $ case go e of
     -- how often can one path compute it? 2: more than once
     count x = min 2 $ case x of
       Local l | Set.member (locId l) ids -> 1
+      _ | any uses (shared x) -> 2
       If c a b -> count c + max (count a) (count b)
       Case s as -> count s + maximum (0 : map (count . snd) as)
       Lam _ b -> many b

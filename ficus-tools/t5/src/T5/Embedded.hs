@@ -47,10 +47,13 @@ buildValue (L _ e) = case e of
   _ -> Nothing
 
 
--- | `runtime/fic_case.h` is `runtime_fic_case_h`.
+-- | `runtime/fic_case.h` is `runtime_ficcase_h`. No `fic_` in the name (T5-E1): the compiler looks for `fic_bx_` in the C it
+-- writes to tell a program that uses Browser.Events (CGen.Program, BrowserFx.bodyUsesBrowserFx), and the name of a value is
+-- part of its C name, so `runtime_fic_bx_live_h` made the translated compiler a browser program.
 embeddedName :: Bool -> FilePath -> String
-embeddedName mt path = map (\c -> if c `elem` ("/.-" :: String) then '_' else c) (lower path) ++ (if mt then "_mt" else "")
+embeddedName mt path = noFic (map (\c -> if c `elem` ("/.-" :: String) then '_' else c) (lower path)) ++ (if mt then "_mt" else "")
   where lower = \case { c : cs | c >= 'A' && c <= 'Z' -> toEnum (fromEnum c + 32) : cs; cs -> cs }
+        noFic = \case { 'f' : 'i' : 'c' : '_' : cs -> "fic" ++ noFic cs; c : cs -> c : noFic cs; [] -> [] }
 
 
 -- | Every file that some module embeds, and every variable of the build.

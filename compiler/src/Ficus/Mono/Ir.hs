@@ -239,7 +239,10 @@ children (MExpr _ node) =
 
 -- | the clones an expression refers to, in order of first occurrence
 exprRefs :: MExpr -> [CloneId]
-exprRefs e =
-  case mNode e of
-    MGlobal c -> [c]
-    _ -> concatMap exprRefs (children e)
+exprRefs e0 = go e0 []
+  where
+    -- T5-E2: one list built from the right, not a list of lists joined (the same list)
+    go e acc =
+      case mNode e of
+        MGlobal c -> c : acc
+        _ -> foldr go acc (children e)

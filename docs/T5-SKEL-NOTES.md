@@ -1113,3 +1113,202 @@ In the port a surrogate has its three bytes again. Cases: `KernelCodes.hs` (ever
 
 Not known before the first build: the time and memory to compile it (the largest program so far is the parser pilot, 9.6 MB of C), and the size of one C file for gcc.
 
+
+
+# T5-E1: the whole translated compiler as a native executable, 13 December 2026
+
+Session 1 of at most 3 (decided: if the whole translated compiler does not work after three sessions, back to building it by
+module groups). Branch feat/t5-e1 from feat/t5-src2 6ac3411c. Scripts: `ficus-tests/t5/e1build.py` (translate, C, gcc, each
+under MemoryMax=10G, results in WORK/e1build.json) and `ficus-tests/t5/e1smoke.py` (suite C, test1 runner C, init, help texts,
+timing).
+
+## 1. The gaps of T5-src2
+
+| Gap | Now |
+|---|---|
+| `Http` (18 declarations) | `kernel/Builder/Http.fic` by hand: every request fails with `BadHttp url (OtherException "This build of the compiler has no HTTP: the packages must be in the cache already.")`; `toUrl` encodes as Network.HTTP does |
+| `WebHtml.gzip` | `terminal/src/Gzip.hs` alone; by hand `kernel/Terminal/Gzip.fic` + `kernel/t5_zlib.c`: deflateInit2(level 9, window 15+16, memLevel 8, default strategy), as the zlib package's `bestCompression`. **Platform dependency: the system libz (`-lz`)** |
+| `GuiApp.chmod` | `terminal/src/Chmod.hs` alone (`FilePath -> Int -> IO ()`); by hand `Kernel.IO.setMode` |
+| `JsDomPatch.domRecover` | t5 no longer forces FICUS_DOM_RECOVER (setHere removed: T5-A7 made it an argument) |
+| `Type.Extract.extractTransitive` | R12: `mappend`/`<>` at a pair is the pair of the appends (fixture line in check/rules/Lists.hs) |
+| a main with make and init | `terminal/src/Commands.hs` (intro, outro, init, make out of Main), `terminal/src/SelfMain.hs`; t5 treats SelfMain as a Main (InIO.programMain, Names.topName) |
+
+## 2. What the first builds found
+
+Translator (t5):
+- Printer: `a <| b |> c` lost its parentheses (Elm INFIX PROBLEM); a mixed chain now gets them, `side` checks the associativity.
+- Embedded names held `fic_` (e.g. `runtime_fic_bx_live_h`): CGen's substring tests read them as runtime uses (Browser.Events
+  refusal). Embedded names now drop `fic_`.
+- `eagerOk`: a let-bound `given` default (etaTo) counted as harmless and was evaluated eagerly; its `Lazy.lazyValue` read an
+  empty cell of the sequential build on every path. Fixture lines in check/rules/Lists.hs and Monads.hs.
+- A Haskell String-as-list scan (`c : rest -> ... go rest`) becomes `String.uncons`, which copies the rest: quadratic. On the
+  runtime texts and the generated C this made `make` of a suite program 6.5 s and of the test1 runner 1077 s. New module
+  `Ficus.TextScan` (splitOn, replaceAll, breakOnce), a hand kernel in t5 over String.split/String.replace, now used by
+  Data.List.Utils.breakOn (all `replaceOnce` of the scheduler patches), MtSched.replaceOnce, WebFile.fileValues and the
+  JsVector template (results equal: runghc check on every kind). Some 50 other translated functions still scan with uncons;
+  all seen run on short strings (names, lines).
+
+Compiler (both are in elmficHead too):
+- CGen chooses runtime pieces and refuses programs by substring tests over the generated C, so a string literal holding
+  `fic_http_send(` (the compiler's own C text) was a use: "HTTP WITHOUT A BROWSER". `Ficus.Mono.CGen.LiteralGuard`: a literal's
+  C text never holds `fic_`/`FIC_` (split into adjacent C strings, same bytes).
+- Unbox rule 2 rebuilt `Just r` (r a record taken out of the boxed slot of `Maybe a`) from one leaf and `fic_nul0`: a segfault.
+  `Ficus.Mono.UnboxBoxedField` leaves such a case site alone. Test ficus-tests/unboxfield (10 checks; 3 fail on elmficSRC2b).
+
+Compilers: elmficE1A (LiteralGuard), E1B (+ Unbox fix), E1C (LiteralGuard as a loop), E1D (+ TextScan); suite C of each =
+elmficSRC2b.
+
+## 3. Build (b5: elmficE1D, ficusE1N5)
+
+| Step | CPU | Peak | Result |
+|---|---:|---:|---|
+| t5 translate (5324 declarations, 353 modules) | 31 s | 2.0 GB | |
+| C (`elmficE1D make`) | 211 s | 9.8 GB | one file, 82.4 MB, 1,961,900 lines; texts are static data already (3.4 MB of literals) |
+| gcc -O1, one file | 172 s | 5.3 GB | executable 26.6 MB |
+| gcc -O0 -fno-inline -g1 | 59 s | 3.7 GB | for stack samples |
+
+No split and no lower level needed. The C step's peak (9.8-10.0 GB over five builds) is at the 10G cap: before session 2,
+try `+RTS -M8g` or a smaller `-A` for it.
+
+## 4. Smoke test (ficusE1N5 against elmficSRC2b)
+
+- `make` of the 13 suite programs and of the test1 runner (`ficus test --seed 42 --fuzz 25` of ficus-tests/test1): C byte for
+  byte equal. `init`: files, text and exit code equal. `make --help`, an unknown command and an unknown flag: equal.
+- `--help` and no arguments differ as expected: only make and init are listed, and the build stamp is `unknown, unknown`.
+
+Time (CPU, median of 3; peak memory):
+
+| | native | Haskell |
+|---|---:|---:|
+| dx0-like (init, counter to HTML, Hello to C), cold | 1.40 s, 59 MB | 1.27 s, 599 MB |
+| the same, warm | 0.92 s | 0.75 s |
+| test1 runner, cold | 15.96 s, 185 MB | 3.57 s, 1249 MB |
+| test1 runner, warm | 16.45 s | 3.52 s |
+
+The rest of test1's time is spread over the Mono passes (exprRefs, quietExpr, captures, Map lookups): no single hot spot in
+33 samples.
+
+## 5. T5-E2 (13 December 2026): memory, speed, corpora, EXPECT
+
+Builds: elmficE1E (merge of origin/ficus 9ee9cd5c), E1F, E1G, E1H; translated ficusE1N6 (from E1G), ficusE1N7 (from E1H).
+
+**C step memory.** The 82 MB translation peaked at 9.8 GB (E1D). Causes: (a) `CGen.Program.generateFor` kept thunks (`lazyOut`,
+`pkUsed`, `extra`) that held the whole line list `gOut` alive after the text was built; they are now forced before the result
+(`seq`), output unchanged. (b) The copying GC doubles the live heap: `+RTS -xn -A16m -M8g` (non-moving old generation) is the recipe
+now written into `e1build.py`. `-M6g` overflows. Peaks: E1E `-M8g` alone 8.7 GB; E1F default RTS 8.9 GB; E1G `-xn -A16m` 7.6 GB;
+translated build via e1build 7.4 GB (E1G) / 7.8 GB (E1H). The margin under 8 GB is small.
+
+**C step time.** 211 s CPU to 125 s CPU. Fixed points that re-read every body every round were replaced: `Ficus.Mono.Fixed.shrinkTo`
+(worklist greatest fixed point: `Inline.quietClones`, `ListFuse.calmClones`), `Free.captures` (bodies read once, only clones whose
+callees changed are re-run; `locals` accumulates instead of building Map unions), `Inline.sizeAtMost` (stops at the limit),
+`Ir.exprRefs` (one list from the right). C text identical for the same input.
+
+**Speed of the native compiler** (test1 runner, CPU, cold): N5 16.0 s, N6 12.4 s, N7 9.7 s against Haskell 3.4 s (2.85x, target 2x
+not reached). dx0-like: N5 1.40 s, N7 1.37 s cold / 0.90 s warm against 1.20 / 0.72 s. Memory 185 MB against 1249 MB.
+Flat profile of N5 (perf -F 499, `ficus-tests/t5` scratch `perfmod.py` maps `fNNN_name` symbols to the `/* cNNN module.name */`
+comments): fic_free_slow 16.2% (runtime), Mono.Ir.children 6.1, List.foldrHelper 5.6, Mono.Quiet.quietExpr 4.0, List lambda@125 2.8,
+Dict.get 2.4, fic_alloc 2.4, Mono.Ir.exprRefs 2.4, fic_cmp 2.35, Set.member 2.1, fic_ap1 2.0, List.any 2.0, fic_ap2 1.9,
+Mono.Free.grow 1.8, Mono.Inline tinyCopy lambda 1.65. By module: List 20.8, runtime free 16.2, Dict 11.7, Mono.Ir 10, Quiet 4.5,
+Free 3.9, Set 2.5. N7: fic_free_slow 18.3, Dict 20.3 (balance, insertHelp, get), List 14.9, Mono.Ir 7.4, Free 2.9, ListFuse 2.6.
+Remaining cause: `Known` (iterCase ~662, iterInlineOnce ~697 with finalPlan, up to 16 rounds) recomputes `captures` over
+the whole program after every reduction (about 20 call sites in all), and builds Dict maps per call. Next: an incremental or cached
+`captures`; PGO / -O2 for the gcc step (not tried); `fic_free_slow` is cache-miss bound on child refcounts.
+
+**Kernel added by hand.** `Builder.Ficus.CacheStamp` (the merge of CACHE-4 added `Ficus.CacheStamp`, which uses unmapped
+ByteString/unsafePerformIO/UTCTime show calls) and `File.writeWith` / `writeWith_` in the Builder.File kernel; `isKernel` lists it.
+
+**T5-EXPECT pilot.** Sidecars in `ficus-tools/t5/expect/<Module/Path>.expect` (`{-# EXPECT bool-expr #-}`, may span lines), appended by
+`t5 translate --expect DIR` (module `T5.Expect`) as exported `expectCases : List ( String, Bool )`. Pilot: Compiler.Data.List.Utils (29),
+Compiler.Data.Index (12), Compiler.Elm.Version (11). `expect_haskell.py` runs them on the Haskell sources (all hold);
+`expect_run.py` runs the translated modules with a compiler (all 52 hold, elmficE1G). Open: the harvest tool, in-source pragmas
+after the fixed point.
+
+**Small items.** `--help` of the native build ends with "This build of the compiler has the commands init and make only"; the stamp
+comes from `FICUS_BUILD_COMMIT` / `FICUS_BUILD_DATE` set by e1build (`ficus 0.1.0-dev (8b2bfae8, 2026-12-13)`). ficusE1N1-N3 deleted.
+
+**Corpora** (`ficus-tests/t5/e1corpus.py`: ficusE1N7 against elmficHead; applications `make ENTRY --output=x.c`, packages `make EXPOSED --output=x.js`, and `init`; `ElmFiccusSamples`, `corpus/apps`, `corpus/pkgs-sample`; per-worker copies of elm-home-difftest; CPU new 351 s, ref 218 s). `init`: SAME. 587 runs over 583 projects: 567 BOTH_REJECT_SAME, 4 SAME, 16 DIFF_TEXT, no DIFF_EXIT, no crash, no timeout. The 16:
+- 6 GLSL: 3 `[glsl|` blocks (Zinggi/elm-2d-game, dividat/elm-3d-scene, ryan-haskell/elm-3d) and 3 packages that depend on one (justgook/webgl-playground, nateabele/elm-3d-playground, robvandenbogaard/elm-compurob-explorations): the native build refuses GLSL on purpose (kernel Parse.Shader, decision above).
+- 8 network: the reference downloads a missing package (and prints CORRUPT PACKAGE DATA / PROBLEM DOWNLOADING / INCOMPATIBLE DEPENDENCIES for it), the native build has the refusing Http kernel and prints TROUBLE VERIFYING DEPENDENCIES. Same exit code 1. Needs the Http kernel (FFI) to close.
+- 2 progress line: adamstuller/elm-spa-composition and ilyakooo0/airlock: the reference prints `  ● toastal/either 3.6.4` before the same NO MAIN report. ilyakooo0 is SAME with fresh homes (an order effect of the shared worker home); adamstuller still differs with fresh homes (3.6.4 is not in the cache; unexplained, open).
+No difference in an accepted program, since only 4 of 587 are accepted (the rest need the network or are not compilable): the corpora hardly test the type checker here. The typed corpus (`typed_check.py`, with elm-stuff caches) is the better test and was not run in this session.
+
+## 6. Open for session 3
+
+Speed (2.85x on test1, target 2x): an incremental `captures` for Known; PGO or -O2. The typed corpus and the types matrix with the
+native build. The Http kernel (8 corpus differences) and GLSL. The two `●` lines. The EXPECT harvest tool and in-source pragmas.
+The C step has little margin under 8 GB (7.4-7.8 GB).
+
+## T5-E3 (session 3 of 3: speed, typed corpus, downloads)
+
+Merged origin/ficus 00aceb58 (INTEG-12). INTEG-13 (dec13c, RegistryFile) was not on origin/ficus yet; merge it and give `Ficus.RegistryFile` a hand kernel like CacheStamp when it arrives.
+
+**Speed** (test1 runner cold compile, `perf stat -e instructions:u`):
+
+| build | instr | CPU |
+|---|---|---|
+| Haskell E1H (before merge) | 25.51 G | 3.5 s |
+| Haskell E1M (after) | 25.67 G | 3.5 s |
+| native N7 (before) | 79.6 G | 10.0-10.4 s |
+| native N8 (merge only, LiftFloat fixpoint) | 153 G | 22-26 s |
+| native N9 (+Reach) | 74.6 G | 8.6 s |
+| native N10 (+CapsOf) | 60.7 G | 7.7-7.95 s |
+
+Ratio native/Haskell 3.1x -> 2.36x; target 2x not reached. New modules: `Ficus.Mono.CapsInc` (incremental captures in Known, FICUS_CAPS_FULL=1 / FICUS_CAPS_CHECK=1 for the old path and a checked mode), `Ficus.Mono.Reach` (work-list reachBack, LiftFloat/LiftConst), `Ficus.Mono.CapsOf` (captures of only the clones ListFuse.mkEnv needs). The Haskell C output is unchanged (116 compiles compared, 0 differ). CapsInc does not help the test1 runner (no Iter reductions); it helps Iter programs.
+
+Profile of the native test1 compile (eu-stack sampling, perf call graphs are not permitted here): ListFuse.mkEnv about 46% inclusive (Fixed.shrinkTo 36%, of which Inline.quietClones 29%, calmClones 7%). Flat: Dict operations 23%, fic_free_slow 17%, core List 15%, Mono.Ir.children etc 7%, Rc.Top/Borrow.ownCtx 8%. Next three: (1) mkEnv quiet/calm/shrinkTo, (2) Dict ops with alloc/free, (3) Rc.Top/Borrow.ownCtx plus children list allocation. Gap: constructor fields and list elements are strict in the translation (T5.Lazy does not look at them). Untried: gcc -O2, PGO.
+
+**Downloads**: the native Http kernel now uses system libcurl and zlib (`ficus-tools/t5/kernel/t5_http.c`, linked with -lcurl): redirects, gzip, SHA-1 check against the registry hash, zip check and extraction as the reference. Connection-failure texts are libcurl's. `publish` upload is still refused. 10 network projects: 10 BOTH_REJECT_SAME, 0 differences. adamstuller: the reference updates the registry over HTTP (toastal/either 3.6.4 is newer than the cached registry); the old native build could not, so never saw 3.6.4. e1corpus now assigns jobs statically per worker so shared-home order is deterministic.
+
+**Typed corpus** (typed_check.py, native N10, 581 projects): 562 SAME, 19 BOTH_REJECT_SAME. Against the Haskell build (`e1corpus.py --types`): 13 reject identically (the network ones plus salix-aws-spec etc), 6 differ in exit code: GLSL `[glsl|` projects (Zinggi, justgook, dividat, nateabele, ryan-haskell, robvandenbogaard), where the native build refuses on purpose (kernel Parse.Shader). No other difference.
+
+
+# T5-FP: the fixed point of the self-hosted compiler, 14 December 2026
+
+feat/t5-e1 after the merge of ficus 74d0911a (a7bba32b). Script: `ficus-tests/t5/fixedpoint.py` (translate, C1 by the Haskell
+compiler, N1 = gcc C1; C2 by N1, N2 = gcc C2; C3 by N2; then N2 against N1 with `e1smoke.py`). Before it: the compiler, its
+HIE files and `t5` built from the same sources (`ficus-tools/t5/README.md`).
+
+**The fixed point holds**: C1 = C2 = C3 byte for byte, nothing cut or ignored (sha256 97e108f2a4dc0ef9... at c843b39b,
+67,926,391 bytes; the hash changes with every commit, whose stamp is in the translated source). N1 and N2 are the same
+executable, and give the same C on the 13 suite programs and the test1 runner.
+
+| Step | CPU | Peak memory |
+|---|---:|---:|
+| t5 translate | 30 s | 2.0 GB |
+| stage 1: C by elmficFP2 (+RTS -xn -A16m -M8g) | 109 s | 6.4 GB |
+| stage 1: gcc -O1 | 138 s | 6.0 GB |
+| stage 2: C by N1 | 174 s | 1.3 GB |
+| stage 2: gcc -O1 | 139 s | 6.0 GB |
+| stage 3: C by N2 | 174 s | 1.3 GB |
+
+N takes 1.6x the CPU of the Haskell compiler on its own sources (target 2x) and 2.4 s on the test1 runner (Haskell 3.4 s;
+ficusE1N10: 7.8 s).
+
+## Differences found and fixed
+
+No stage differed in its C once it finished. Two things kept stage 2 from finishing or made it far too slow:
+
+1. **Memory (compiler).** N1 passed 10 GB in C generation: `Spec.Base.unescape` recursed over a String character by
+   character, which the translation does with `String.uncons` (each rest is a copy, and the recursion keeps them all); the
+   `Embedded` module has very long literals. Now `Ficus.Mono.Unescape`, which walks the pieces between the backslashes, one
+   source for both compilers (equal to the old function on 2,000,000 random texts). The same memory and time are not seen in the
+   test programs, whose literals are short.
+2. **Time (translator).** Stage 2 took 6,091 s: a delayed value in a partial application (`mapM (fuseDef env) clones`) was
+   counted as used once, so it became a `() -> a` thunk that every application computed again: `ListFuse.mkEnv`, a walk of the
+   whole program, at each definition. `T5.Delay` now gives such a value a shared `Lazy` cell (about 50 places more).
+
+New modules since T5-E3 (INTEG-13): `Ficus.RegistryFile` has a hand kernel (`kernel/Builder/Ficus/RegistryFile.fic`);
+`Canonicalize.Environment.AddLocals` and `Spec.DestructShared` translate as they are.
+
+## Open
+
+20 `NOTE R15` recursions over `String.uncons` are left (`t5-report.txt`), among them `AST.Derive.splitOn`,
+`CGen.CText.condText`'s `balanced` and `Json.Encode.escape`. They are quadratic in the length of one text and are harmless on
+what the compiler's own build gives them; a program with a very long one could meet them. A rule in t5 that walks a list of
+the characters once would remove the class.
+
+## Schedule (proposal)
+
+Nightly after the post job, report only (it does not block a push): build the compiler with HIE files and t5, then
+`fixedpoint.py`; about 20 minutes, 6.4 GB at most. It fails early when a new Haskell module needs a kernel or a translator
+rule. Not a gate until it has run a week without surprises.

@@ -108,7 +108,7 @@ def ficus(H, work, stage, t5, compiler, env, program=MAIN, level="-O1"):
 
 def gcc(level, name):
     return (["gcc", level, "-w", "-ffp-contract=off", "-ffunction-sections", "-Wl,--gc-sections", "main.c"] + sorted(glob.glob(os.path.join(kernels.KERNEL, "*.c")))
-            + [os.path.join(CASES, x + ".c") for x in BY_HAND] + ["-I" + os.path.join(ROOT, "runtime"), "-o", name, "-lm", "-lpthread"])
+            + [os.path.join(CASES, x + ".c") for x in BY_HAND] + ["-I" + os.path.join(ROOT, "runtime"), "-o", name, "-lm", "-lpthread", "-lz"])
 
 
 def environment(work):

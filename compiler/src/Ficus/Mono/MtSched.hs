@@ -25,7 +25,7 @@ module Ficus.Mono.MtSched
 --     drain of the posts; the teardown starts by stopping and joining the workers.
 
 
-import qualified Data.List as List
+import qualified Ficus.TextScan as TextScan
 
 
 patchSched :: String -> Either String String
@@ -125,8 +125,5 @@ replaceOnce old new text =
     Just (a, b) | Nothing <- breakOn b -> Right (a ++ new ++ b)
     _ -> Left ("internal: MtSched.patchSched: the scheduler text has not exactly one `" ++ takeWhile (/= '\n') (dropWhile (== ' ') old) ++ "`")
   where
-    breakOn s = go "" s
-      where
-        go acc r
-          | old `List.isPrefixOf` r = Just (reverse acc, drop (length old) r)
-          | otherwise = case r of { [] -> Nothing; c : r' -> go (c : acc) r' }
+    breakOn =
+      TextScan.breakOnce old     -- T5-E1: on the String kernels in the port

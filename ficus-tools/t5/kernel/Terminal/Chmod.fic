@@ -1,0 +1,11 @@
+module Terminal.Chmod exposing (chmod)
+
+-- terminal/src/Chmod.hs (kernel, by hand; T5-E1): Kernel.IO.setMode, with GHC's text for a failure.
+
+import Kernel.IO
+import T5.IO exposing (IO)
+
+
+chmod : String -> Int -> IO ()
+chmod path mode =
+    Kernel.IO.setMode mode path

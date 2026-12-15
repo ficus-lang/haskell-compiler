@@ -1,4 +1,4 @@
-{-# LANGUAGE ForeignFunctionInterface, OverloadedStrings, PatternGuards #-}
+{-# LANGUAGE OverloadedStrings, PatternGuards #-}
 module GuiApp
   ( Plan(..)
   , prepare
@@ -37,19 +37,14 @@ import qualified Data.ByteString.Builder as B
 import qualified Data.ByteString.Char8 as BS8
 import Data.Bits (shiftL, (.|.))
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, toLower)
-import Foreign.C.Error (throwErrnoPathIfMinus1_)
-import Foreign.C.String (CString)
-import Foreign.C.Types (CInt(..))
-import qualified GHC.Foreign
-import GHC.IO.Encoding (getFileSystemEncoding)
 import qualified System.Directory as Dir
 import qualified System.Environment as Env
 import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import System.IO (hClose, openBinaryTempFile)
-import System.Posix.Types (CMode(..))
 import qualified System.Process as Proc
 
+import Chmod (chmod)
 import qualified Ficus.Manifest as Manifest
 import qualified File
 import qualified Json.Decode as JD
@@ -287,16 +282,6 @@ writeExecutable out bytes =
               chmod tmp 0o755
               Dir.renameFile tmp out)
 
-
--- the mode is exactly 0755 whatever the umask (System.Directory sets the owner's bits only)
-foreign import ccall unsafe "chmod" c_chmod :: CString -> CMode -> IO CInt
-
-
-chmod :: FilePath -> CMode -> IO ()
-chmod path mode =
-  do  encoding <- getFileSystemEncoding
-      GHC.Foreign.withCString encoding path $ \cpath ->
-        throwErrnoPathIfMinus1_ "chmod" path (c_chmod cpath mode)
 
 
 

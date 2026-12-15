@@ -1,0 +1,55 @@
+port module Main exposing (main)
+
+
+port output : String -> Cmd msg
+
+
+type alias Command =
+    { name : String, summary : String, details : String, example : String, forms : List String, infos : List String, read : Maybe String -> List String -> String }
+
+
+find : (a -> Bool) -> List a -> Maybe a
+find test list =
+    case list of
+        x :: rest ->
+            if test x then
+                Just x
+
+            else
+                find test rest
+
+        [] ->
+            Nothing
+
+
+command : String -> Command
+command name =
+    { name = name, summary = "s", details = "d " ++ name, example = "e", forms = [], infos = [ "i" ], read = \_ chunks -> name ++ ":" ++ String.join "," chunks }
+
+
+run : List Command -> List String -> String
+run commands args =
+    case args of
+        given :: chunks ->
+            case find (\c -> c.name == given) commands of
+                Nothing ->
+                    "unknown " ++ given
+
+                Just r ->
+                    if List.member "--help" chunks then
+                        r.details ++ r.example ++ String.join "" r.infos
+
+                    else
+                        r.read Nothing chunks
+
+        [] ->
+            "none"
+
+
+main : Program (List String) () ()
+main =
+    Platform.worker
+        { init = \args -> ( (), output (run [ command "init", command "make" ] args) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

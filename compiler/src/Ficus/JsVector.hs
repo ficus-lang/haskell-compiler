@@ -23,6 +23,7 @@ module Ficus.JsVector
 
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Sized as Sized
+import qualified Ficus.TextScan as TextScan
 import Ficus.Mono.Embed (embedFiles)
 
 
@@ -111,14 +112,10 @@ chunk kd =
   , if kd == "f32" then [ ("author/project", "Float32", "toString") ] else []
   )
   where
-    instantiate tname = subst tname vectorKindTemplate
-    subst tname text =
-      case text of
-        '$' : 'K' : rest -> kd ++ subst tname rest
-        '$' : 'T' : rest -> tname ++ subst tname rest
-        '$' : 'S' : 'H' : 'O' : 'W' : rest -> showOf ++ subst tname rest
-        c : rest -> c : subst tname rest
-        [] -> []
+    -- T5-E1: one replacement after the other, on the String kernels (kd, tname and showOf hold no `$`, and no marker is a prefix
+    -- of another, so this is the left to right substitution)
+    instantiate tname =
+      TextScan.replaceAll "$SHOW" showOf (TextScan.replaceAll "$T" tname (TextScan.replaceAll "$K" kd vectorKindTemplate))
     showOf =
       case kd of
         "f32" -> "function(ansi, x) { return _Debug_numberColor(ansi, _FicSized_f32ToString(x)); }"

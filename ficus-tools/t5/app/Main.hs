@@ -7,7 +7,7 @@ import Data.List (intercalate, isInfixOf, isPrefixOf, nub, partition, sortOn)
 import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
 import System.Environment
 import System.Exit
 import System.FilePath ((</>), dropExtension, makeRelative, takeDirectory, takeExtension)
@@ -15,6 +15,7 @@ import System.Process (readProcess)
 
 import T5.Cells (cellReaders)
 import T5.Embedded (embeddedModule, embeddings)
+import T5.Expect (appendExpect, parseExpect)
 import T5.Fic (Exp(..), Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
 import T5.Hand
@@ -49,7 +50,8 @@ sourceDirs = ["compiler/src", "builder/src", "src/utils", "src/sequential", "ter
 usage :: String
 usage = unlines
   [ "t5 survey  --hie DIR --out DIR                 section 1 counts, call graph SCCs, do node types, names used"
-  , "t5 translate --hie DIR --out DIR [--names FILE] [--subset] [--lib DIR] MODULE..."
+  , "t5 translate --hie DIR --out DIR [--names FILE] [--expect DIR] [--subset] [--lib DIR] MODULE..."
+  , "                                              --expect: DIR/A/B.expect holds the {-# EXPECT expr #-} pragmas of module A.B (T5.Expect)"
   , "                                              --assume: with --subset, for checking: what is not mapped exists without a body"
   , "                                              write the Ficus modules and t5-report.txt; exit code 2 when UNMAPPED"
   , "                                              MODULE `all`: every module that is not a kernel module"
@@ -69,7 +71,7 @@ main = do
       table <- loadNames (fromMaybe defaultTable (opt "--names"))
       hand <- byHand (opt "--names")
       lib <- maybe (pure Set.empty) libModules (opt "--lib")
-      withProject hiedir (settled $ runTranslate table hand { haModules = Set.union lib (haModules hand) } out ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
+      withProject hiedir (settled $ runTranslate table hand { haModules = Set.union lib (haModules hand) } out (opt "--expect") ("--subset" `elem` rest) ("--assume" `elem` rest) lib (positional rest))
     ("preview" : _, Just hiedir, Just out) -> do
       table <- loadNames (fromMaybe defaultTable (opt "--names"))
       hand <- byHand (opt "--names")
@@ -120,8 +122,10 @@ libModules dir = Set.fromList <$> go dir
 -- (T5-A4: Type.Store.Persistent): the preview does not count them.
 isKernel :: String -> Bool
 isKernel m = m `elem`
-  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode", "Ficus.ResolveTrace", "ThreadSafe.Context"
+  [ "AST.Prim.Name", "AST.Prim.Module", "AST.Prim.Operator", "AST.Prim.TypeName", "AST.Prim.TypeVar", "Data.Utf8", "Elm.String", "Json.String", "String", "Bytes", "Buffer", "Literals", "Parse.Primitives", "Parse.Shader", "Crash", "Ficus.JsonMode", "Ficus.CacheStamp", "Ficus.RegistryFile", "Ficus.ResolveTrace", "Ficus.TextScan", "ThreadSafe.Context"
   , "File", "Type.Store.Mutable", "Array", "Data.Map.Utils"
+  -- T5-E1: no HTTP yet (refused), the system's zlib, chmod by Kernel.IO
+  , "Http", "Gzip", "Chmod"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 
@@ -133,7 +137,7 @@ refusedForNow = ["Parse.Shader"]
 
 -- | What `make` to C needs: the command itself, and the command line's own parser with the description of the command.
 roots :: [(String, String)]
-roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make")]
+roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make"), ("SelfMain", "main")]
 
 
 -- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
@@ -195,6 +199,19 @@ translated hand cxOf mods = ([ (m, (cx, map (refused (ficusName cx m)) (put es t
                         , home <- if refHome r == "" then [hmName m] else maybe [] pure (Map.lookup (refHome r) back) ]
 
 
+-- | `--expect DIR`: DIR/Compiler/Data/Index.expect belongs to the module Compiler.Data.Index (T5.Expect).
+expectAppended :: Maybe FilePath -> String -> String -> IO String
+expectAppended Nothing _ text = pure text
+expectAppended (Just dir) name text = do
+  let rel = map (\c -> if c == '.' then '/' else c) name ++ ".expect"
+  there <- doesFileExist (dir </> rel)
+  if not there then pure text else do
+    sidecar <- readFile (dir </> rel)
+    case parseExpect sidecar >>= appendExpect (dir </> rel) text of
+      Left e -> putStrLn (rel ++ ": " ++ e) >> exitFailure
+      Right t -> pure t
+
+
 showIssue :: HMod -> Issue -> String
 showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m ++ ":" ++ show l ++ ":" ++ show c
   where
@@ -202,8 +219,8 @@ showIssue m i = kind ++ " " ++ isRule i ++ " " ++ isWhat i ++ " at " ++ hmPath m
     kind = case isKind i of { Unmapped -> "UNMAPPED"; Pending -> "PENDING"; Note -> "NOTE" }
 
 
-runTranslate :: Table -> Hand -> FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
-runTranslate table hand out sub assumed lib wanted proj mods = do
+runTranslate :: Table -> Hand -> FilePath -> Maybe FilePath -> Bool -> Bool -> Set.Set String -> [String] -> Project -> [HMod] -> IO ()
+runTranslate table hand out expectDir sub assumed lib wanted proj mods = do
   let chosen = if wanted == ["all"] then [ m | m <- mods, assumed || not (isKernel (hmName m)) ] else [ m | w <- wanted, m <- mods, hmName m == w ]
       unknown = [ w | w <- wanted, w /= "all", w `notElem` map hmName mods ]
       everything = Map.fromList [ (hmName m, x) | (m, x) <- let (all_, _, _) = translated hand (contexts table proj mods) mods in all_ ]
@@ -215,7 +232,9 @@ runTranslate table hand out sub assumed lib wanted proj mods = do
     let file = out </> map (\c -> if c == '.' then '/' else c) (ouName o) ++ ".fic"
         n k = length [ () | i <- ouIssues o, isKind i == k ]
     createDirectoryIfMissing True (takeDirectory file)
-    writeFile file (ouText o)
+    -- T5-EXPECT: the sidecar of the module, when there is one, is appended to what is written (the sidecar itself is not changed)
+    text <- expectAppended expectDir (ouName o) (ouText o)
+    writeFile file text
     let summary = hmName m ++ ": " ++ show (ouDecls o) ++ " declarations, " ++ show (n Unmapped) ++ " UNMAPPED, " ++ show (n Pending) ++ " PENDING, "
           ++ show (n Note) ++ " notes" ++ (if sub then ", left out " ++ show (length (ouDropped o)) else "") ++ " -> " ++ file
     putStrLn summary

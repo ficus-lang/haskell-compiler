@@ -23,6 +23,7 @@ module Ficus.Mono.WebFile
 
 
 import qualified Data.List as List
+import qualified Ficus.TextScan as TextScan
 
 import Ficus.Mono.Embed (embedFiles)
 
@@ -82,13 +83,8 @@ fileRuntimeFor body
 
 -- | can the body make File values (does it call a kernel of elm/file other than fic_file_token)?
 fileValues :: String -> Bool
-fileValues body = go body
-  where
-    go s = case List.stripPrefix "fic_file_" s of
-      Just rest -> not ("token" `List.isPrefixOf` rest) || go rest
-      Nothing -> case s of
-        _ : t -> go t
-        [] -> False
+fileValues body =
+  any (not . ("token" `List.isPrefixOf`)) (drop 1 (TextScan.splitOn "fic_file_" body))     -- T5-E1: a scan on the String kernels
 
 
 -- | does the generated body use elm/file?
