@@ -24,6 +24,8 @@ body.innerHTML after init and after every frame that changed it, and the outgoin
 DOM-d: Browser.document and Browser.application (BDoc, BApp: title and location are in every snapshot; links, navigation commands and
 history steps), Browser.Events (BGKeys, BGWin: document and window listeners whose decoders grow the event's snapshot; BGAnim: animation
 frames), Browser.Dom (BDom: every call, NotFound for each that takes an id), and the refusal of Browser.Events in a worker.
+KEYED-1: keyed/ (keyed.py there): random keyed lists with many duplicate keys, and the smallest programs that Elm draws wrongly: the
+page is the view's after every update and equals Elm's wherever Elm's is (needs WASI_SDK_PATH); native replay, 0 live.
 Usage: run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B] [--no-wasm] [-v]
 Prints one line per case and `dom: N cases, F failed`."""
 import argparse, concurrent.futures, os, re, resource, shutil, subprocess, sys, tempfile
@@ -39,6 +41,8 @@ CAP = 4 << 30
 
 DRIVE = os.path.join(REPO, "ficus-tools", "dom", "drive.mjs")
 BROWSER = os.path.join(HERE, "browser")
+sys.path.insert(0, os.path.join(HERE, "keyed"))
+import keyed      # noqa: E402
 
 
 def cases():
@@ -231,7 +235,7 @@ def main():
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     elm = os.path.abspath(a.elm)
-    names = cases() + browser_cases() + sorted(REFUSALS)
+    names = cases() + browser_cases() + sorted(REFUSALS) + sorted(keyed.CASES)
     if a.only: names = [n for n in names if n in a.only.split(",")]
     wasm = bool(os.environ.get("WASI_SDK_PATH")) and not a.no_wasm
     work = tempfile.mkdtemp(prefix="dom.", dir=os.environ.get("TMPDIR"))
@@ -250,6 +254,7 @@ def main():
             with lock: h = free.pop()
             try:
                 if n in REFUSALS: return run_refusal(n, elm, h, work)
+                if n in keyed.CASES: return keyed.run_case(n, elm, h, work, wasm)
                 return (run_browser_case if n in browser_cases() else run_case)(n, elm, h, work, wasm, a.v)
             finally:
                 with lock: free.append(h)

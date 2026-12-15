@@ -1,0 +1,124 @@
+"""KEYED-1 (docs/notes/KEYED-1.md): Html.Keyed with duplicate keys, against Elm under jsdom. Used by ../run.py; alone:
+  keyed.py --elm BIN --elm-home DIR [--module KFuzz] [--first 1] [--count 300] [--native 40] [--steps 8]
+
+A program of src/ draws a picture twice: #live by the diff from the picture before, #fresh from nothing. A page is whole when both
+have the same nodes and their handlers send the same messages. Elm 0.19.3 itself leaves a broken page, or throws, in two cases:
+  A  duplicate keys: a stale yNextKey in _VirtualDom_diffKeyedKids (an old child stays that the view does not have);
+  B  a node under Html.lazy is redrawn (another element) while its keyed entry moves, or as the program's root: the new node is
+     lost, as a thunk's patch has no DOM node.
+So for every seed and update:
+  - Ficus's page (WASM) is whole;
+  - it equals Elm's, the kept and moved nodes too (stamps), until the first update after which Elm's is not whole;
+  - it equals the page of Elm with those two places repaired (repair below), always: nothing else differs;
+  - natively (--rc, ASan+UBSan, FIC_NO_POOL) the replay of the WASM run ends with 0 live objects and no report.
+BROKEN: programs that show A or B, where Elm's page must be broken (else this file's claim is out of date)."""
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+WS = os.path.dirname(REPO)
+CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "900"]
+SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
+BROKEN = ["KStale", "KLazyMove", "KLazyRoot"]
+CASES = {"KFuzz": (1, 300, 40), "KStale": (1, 1, 1), "KLazyMove": (1, 1, 1), "KLazyRoot": (1, 1, 1)}     # first seed, seeds, native ones
+STEPS = 8
+
+
+def sh(cmd, cwd, env=None):
+    p = subprocess.run(CAP + cmd, cwd=cwd, env=env, capture_output=True)
+    return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+
+
+def repair(js):
+    """Elm's program with A and B repaired; the text of elm/virtual-dom 1.0.6 as `elm make --optimize` links it."""
+    def once(t, a, b):
+        if t.count(a) != 1: raise ValueError("elm/virtual-dom's text changed: " + a.strip())
+        return t.replace(a, b)
+    js = once(js, "\t\tvar newMatch = undefined;\n", "\t\tvar newMatch = undefined, yNextKey = undefined, yNextNode = undefined;\n")
+    m = re.search(r"\t\tif \(patchType === 1\)\n\t\t\{\n\t\t\t_VirtualDom_addDomNodes\(domNode, .*?\n.*?patch\.(\w+) = domNode;", js, re.S)
+    if not m: raise ValueError("elm/virtual-dom's text changed: addDomNodesHelp")
+    return once(js, "\t\t\t_VirtualDom_addDomNodes(domNode, vNode.", "\t\t\tpatch.%s = domNode; _VirtualDom_addDomNodes(domNode, vNode." % m.group(1))
+
+
+def whole(i, s):
+    return s["n"] == i and s["live"] == s["fresh"] and s["kids"][1:] == s["freshKids"][1:] and s["log"] == s["freshLog"]
+
+
+def run_case(name, elm, home, work, wasm, first=None, count=None, native=None, steps=STEPS):
+    f0, c0, n0 = CASES[name]
+    first, count, native = (a if a is not None else b for a, b in ((first, f0), (count, c0), (native, n0)))
+    if not wasm: return True, "ok   %s (SKIP: needs WASI_SDK_PATH)" % name
+    d = os.path.join(work, name)
+    de, df, dt = (os.path.join(d, x) for x in ("elm", "fic", "trace"))
+    for x in (de, df): shutil.copytree(HERE, x, ignore=shutil.ignore_patterns("elm-stuff", "*.py", "*.mjs", "__pycache__"))
+    os.makedirs(dt)
+    env = dict(os.environ, ELM_HOME=home)
+    src, fuzz = "src/%s.elm" % name, ["node", "--max-old-space-size=3072", os.path.join(HERE, "fuzz.mjs")]
+    span = [name, str(first), str(count), str(steps)]
+    rc, out, err = sh([os.path.join(WS, "bin", "elm0193"), "make", src, "--optimize", "--output=e.js"], de, env)
+    if rc != 0: return False, "FAIL %s: elm0193 failed\n%s" % (name, (out + err)[-600:])
+    with open(os.path.join(de, "e.js")) as f: js = f.read()
+    try: fixed = repair(js)
+    except ValueError as e: return False, "FAIL %s: %s" % (name, e)
+    with open(os.path.join(de, "r.js"), "w") as f: f.write(fixed)
+    rc, out, err = sh([elm, "make", src, "--output=out/x.mjs"], df, env)
+    if rc != 0: return False, "FAIL %s: wasm make failed\n%s" % (name, (out + err)[-600:])
+    runs = []
+    for cmd in (["elm", os.path.join(de, "e.js"), "-"] + span, ["elm", os.path.join(de, "r.js"), "-"] + span,
+                ["wasm", os.path.join(df, "out", "x.mjs"), os.path.join(df, "out", "x.wasm")] + span + [dt]):
+        rc, out, err = sh(fuzz + cmd, d)
+        lines = [json.loads(l) for l in out.splitlines()]
+        if rc != 0 or len(lines) != count: return False, "FAIL %s: %s run: exit %d, %d of %d seeds\n%s" % (name, cmd[0], rc, len(lines), count, err[-600:])
+        runs.append(lines)
+    bad, updates, compared, broken, throws = [], 0, 0, 0, 0
+    for e, r, f in zip(*runs):
+        tag = "seed %d" % f["seed"]
+        if f.get("error") or f.get("stopCode") or f.get("stopError") or len(f["steps"]) != steps + 1:
+            bad.append("%s: the program failed: %s" % (tag, f.get("error") or f.get("stopError") or f.get("stopCode")))
+            continue
+        for i, s in enumerate(f["steps"]):
+            updates += 1
+            if not whole(i, s): bad.append("%s update %d: the page is not the view's\n  live  %s\n  fresh %s" % (tag, i, s["live"], s["fresh"])); break
+        for i, s in enumerate(e["steps"]):
+            if not whole(i, s): broken += 1; break
+            compared += 1
+            if s != f["steps"][i]: bad.append("%s update %d: not as Elm\n  ficus %s\n  elm   %s" % (tag, i, f["steps"][i]["live"], s["live"])); break
+        else:
+            if len(e["steps"]) != steps + 1: broken += 1
+        throws += 1 if e.get("error") else 0
+        if r.get("error") or r["steps"] != f["steps"]: bad.append("%s: not as Elm with A and B repaired %s" % (tag, r.get("error", "")))
+    if name in BROKEN and broken == 0: bad.append("Elm's page is whole: see the note's list of Elm's broken cases")
+    live0 = 0
+    if native:
+        rc, out, err = sh([elm, "make", src, "--output=xr.c", "--rc"], df, env)
+        if rc == 0: rc, out, err = sh(["gcc", "-std=c99", "-ffp-contract=off", "-w", "-O1", "-DFIC_STATS", "-DFIC_NO_POOL"] + SAN + ["xr.c", "-o", "xr", "-lm"], df)
+        if rc != 0: bad.append("--rc build failed: " + (out + err)[-600:])
+        for f in runs[2][:native] if rc == 0 else []:
+            renv = dict(os.environ, ASAN_OPTIONS="hard_rss_limit_mb=4096", FIC_TIME="0", FIC_DOM_TRACE="1",
+                        FIC_FLAGS=json.dumps({"seed": f["seed"], "keys": f["keys"]}), FIC_DOM_EVENTS=os.path.join(dt, "%d.events" % f["seed"]))
+            rc1, out, err = sh([os.path.join(df, "xr")], df, renv)
+            m = re.search(r"^dom events: (\d+) replayed, (\d+) skipped", err, re.M)
+            if rc1 != 0 or " live 0 " not in err or "runtime error" in err or "AddressSanitizer" in err or not m or int(m.group(1)) < steps or m.group(2) != "0":
+                bad.append("native seed %d: exit %d, %s\n%s" % (f["seed"], rc1, m.group(0) if m else "no replay", err[-400:]))
+            else: live0 += 1
+    if bad: return False, "FAIL %s: %d problems\n  %s" % (name, len(bad), "\n  ".join(bad[:5]))
+    return True, "ok   %s (%d sequences, %d pages whole, %d compared with Elm; Elm broken in %d sequences, %d with an exception; native replay %d)" % (
+        name, count, updates, compared, broken, throws, live0)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--elm", required=True)
+    ap.add_argument("--elm-home", required=True)
+    ap.add_argument("--module", default="KFuzz")
+    for k in ("first", "count", "native", "steps"): ap.add_argument("--" + k, type=int, default=STEPS if k == "steps" else None)
+    a = ap.parse_args()
+    work = tempfile.mkdtemp(prefix="keyed.", dir=os.environ.get("TMPDIR"))
+    try:
+        ok, line = run_case(a.module, os.path.abspath(a.elm), a.elm_home, work, bool(os.environ.get("WASI_SDK_PATH")), a.first, a.count, a.native, a.steps)
+        print(line)
+        return 0 if ok else 1
+    finally: shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__": sys.exit(main())
