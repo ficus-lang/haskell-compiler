@@ -25,6 +25,7 @@ import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Effects (Manager(..))
 import qualified Ficus.Mono.Erase as Erase
+import qualified Ficus.Mono.Once as Once
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.Overlay (vectorMarker, vectorTypeName)
 import Ficus.Mono.Concurrent (concOn, concTypeNames)
@@ -76,7 +77,7 @@ specialize roots modules marks =
         enums = Erase.repsOf (Map.union (Sized.sizedEnums unions0) (builtin (Map.fromList (concatMap mmEnums modules)))) unions
         managers = Map.fromList [ (mgHome mg, mg) | m' <- modules, Just mg <- [mmManager m'] ]
         ports = Map.fromList (concatMap mmPorts modules)
-        start = S 0 Map.empty noGrowth Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Set.empty Set.empty Map.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing ports Map.empty Set.empty Set.empty [] Map.empty
+        start = S 0 Map.empty noGrowth Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Set.empty Set.empty Map.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing Nothing [] ports Map.empty Set.empty Set.empty [] Map.empty
         mainId = defIdOf (mmCtx m) (defKeyOf d)
         -- DOM-a: `main : Html msg`, Elm's static program (Ficus.Mono.VDom)
         staticView =
@@ -95,7 +96,7 @@ specialize roots modules marks =
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
         -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Ficus.Mono.CliProgram) before those phases
-        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> unfoldWrapperMain r0 >>= \plan -> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase r0 >> substBrowser r0 cap >> substWrapper plan >> managerPhase r0 >> return r0) start
+        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> printOnce >> unfoldWrapperMain r0 >>= \plan -> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase r0 >> printOnce >> substBrowser r0 cap >> substWrapper plan >> managerPhase r0 >> return r0) start
         root = Map.lookup (CKey mainId Nothing mainKey) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
@@ -116,6 +117,13 @@ specialize roots modules marks =
                                        (sDerived final) (ownMembers unions tops) Map.empty Map.empty)
         ([], Nothing) -> Left [ "internal: main was not requested" ]
         (errs, _) -> Left errs
+
+
+-- | ONCE-c (Ficus.Mono.Once): one instance of each let value prints; before `main`'s lets become top level values (WrapperMain), and for
+-- the lets of the worker's functions after they are cloned
+printOnce :: SM ()
+printOnce =
+  modify' (\st -> st { sOnce = [], sDone = Once.silence (sOnce st) (sDone st) })
 
 
 -- | COMPAT-a A (Ficus.Mono.WrapperMain): a worker call reached through functions of the program or of a package

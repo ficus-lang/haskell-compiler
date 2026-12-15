@@ -37,6 +37,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified AST.Canonical as Can
+import qualified Ficus.Mono.Once as Once
 import qualified AST.Prim.Name as N
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
@@ -137,6 +138,8 @@ data S =
     , sMapPairs :: Set.Set (Direction, Class, Class)   -- the (direction, a, b) class pairs of the program's `Cmd.map`/`Sub.map`
     , sAppMsg :: Maybe Class                      -- the class of the program's `msg` (set by `specWorker`)
     , sWorkerFields :: Maybe (SEnv, Can.Expr, Can.Expr, [(String, Can.Expr)])   -- (E1 step 3) `update` and `subscriptions` of the worker, cloned by `workerPhase`; (DOM-b) a browser program's `view`
+    , sWorkerArgs :: Maybe [MExpr]                -- (ONCE-a) those clones, made while a `let` around the worker call is open (Spec.WorkerWindow)
+    , sOnce :: [Once.Group]                       -- (ONCE-c) the values with more than one instance, bound by the lets specialized so far
     , sPorts :: Map.Map String Bool               -- (E2 step 7) the ports of the program (`Module.name`, outgoing?)
     , sMemberTable :: Map.Map (String, MType) CloneId   -- (A3b) the member clones the structural ==/compare helpers call
     , sDerived :: Set.Set (String, MType)         -- (A4b) the exact types whose derived `compare`/`hash` the C helpers generate

@@ -1,0 +1,25 @@
+module Main exposing (main)
+
+import Browser
+import Html exposing (button, div, text)
+import Html.Events exposing (onClick)
+
+
+type Msg
+    = Add
+    | Other
+
+
+main =
+    let
+        z =
+            Debug.log "rhs" 2
+
+        ( e, name ) =
+            Debug.log "pat" ( [], "name" )
+    in
+    Browser.sandbox
+        { init = 0
+        , update = \_ n -> Debug.log "upd" (n + z + List.length ("s" :: e))
+        , view = \n -> div [] [ button [ onClick Add ] [ text (String.fromInt (n + z)) ], text (String.fromFloat (z + 0.5) ++ String.fromInt (List.length (1 :: e))) ]
+        }

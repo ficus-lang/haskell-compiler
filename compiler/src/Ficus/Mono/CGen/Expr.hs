@@ -1085,6 +1085,7 @@ kernelCall info cls name key args =
             ("elm/core:String.fromInt", [a]) -> return ("fic_str_from_int(" ++ a ++ ")")
             ("elm/core:String.fromFloat", [a]) -> return ("fic_str_from_float(" ++ a ++ ")")
             ("elm/core:Debug.log", [tag, v]) -> debugLog tag v
+            ("ficus:Debug.hush", [n]) -> return ("fic_hushed += " ++ n)      -- ONCE-c (Ficus.Mono.Once)
             ("elm/core:Debug.toString", [v]) | Key [ByType t] <- key ->
               do  sb <- fresh "sb"
                   emit ("fic_sb " ++ sb ++ ";")

@@ -5,7 +5,7 @@ module Ficus.Mono.Spec.Expr
   , wrapParams
   , specExpr
   , isVarLike
-  , appliedFn
+  , workerOps
   )
   where
 
@@ -39,6 +39,7 @@ import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Effects (noStepper)
 import qualified Ficus.Mono.Erase as Erase
+import qualified Ficus.Mono.Once as Once
 import qualified Ficus.Mono.Sized as Sized
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), bindDefs, canonVars, defIdOf, defKeyOf, kindList, moduleChars, regionText)
@@ -55,6 +56,7 @@ import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
 import Ficus.Mono.Spec.Inference (deadByMembers)
 import Ficus.Mono.Spec.Members (hiddenMembers, memberClone, sizedLiteral)
 import Ficus.Mono.Spec.Resolve (partialApp, lambdaName, resolve)
+import qualified Ficus.Mono.Spec.WorkerWindow as WorkerWindow
 
 
 
@@ -320,26 +322,29 @@ specDestructPoly se0 rw pat x body =
           window = Set.fromList [ (did, meK) | (did, _) <- names ]
       modify' (\st -> st { sMarks = DestructPoly._marks rw (sMarks st), sHoist = Set.union window (sHoist st), sNames = Set.union window (sNames st) })
       b' <- specExpr se body
+      WorkerWindow.beforeClose workerOps (map fst names)
       drain
+      WorkerWindow.beforeClose workerOps (map fst names)
       used <- forM names $ \(did, d) ->
         do  ks <- gets (Map.findWithDefault Set.empty (did, meK) . sHoisted)
             keys <- gets sHeldKeys
             return [ DestructPoly.Instance (defNameOf d) k parts | k <- Set.toList ks, Just (Key parts) <- [Map.lookup k keys] ]
       modify' (\st -> st { sHoist = Set.difference (sHoist st) window, sNames = Set.difference (sNames st) window })
-      binds <- forM (zip [0 :: Int ..] (DestructPoly.groups rw (concat used))) $ \(i, g) ->
+      made <- forM (zip [0 :: Int ..] (DestructPoly.groups rw (concat used))) $ \(i, g) ->
         do  let entries = DestructPoly._entries g
                 seP = se0 { seCtx = ctx', seEnv = Map.union entries (seEnv se0) }
-            x' <- if i == 0 then specExpr seP x else liftedCopy seP entries x
+            (x', copy) <- if i == 0 then (\v -> (v, Nothing)) <$> specExpr seP x else liftedCopy seP entries x
             unions <- gets sUnions
             let pat' = DestructPoly.without (DestructPoly._absent g) pat
             case Erase.peelPattern unions pat' of
-              A.At _ Can.PAnything -> return (\b -> MExpr (mRep b) (MSeq x' b))
+              A.At _ Can.PAnything -> return (([], copy, []), \b -> MExpr (mRep b) (MSeq x' b))
               _ ->
                 do  p <- fitPat (mRep x') <$> specPat seP pat'
                     classes <- gets sPvClass
                     let p' = DestructPoly.atUses classes (renameMPat (Map.fromList [ (N.toChars n, "_pv" ++ show k) | (n, k) <- DestructPoly._bound g ]) p)
-                    return (\b -> MExpr (mRep b) (MCase x' [(p', b)]))
-      return (foldr id b' binds)
+                    return (([ "_pv" ++ show k | (_, k) <- DestructPoly._bound g ], copy, Map.elems entries), \b -> MExpr (mRep b) (MCase x' [(p', b)]))
+      modify' (\st -> st { sOnce = Once.Patterns me (map fst made) : sOnce st })
+      return (foldr snd b' made)
   where
     defNameOf d = N.fromString (String.fromChars (defNameChars d))
 
@@ -348,7 +353,7 @@ specDestructPoly se0 rw pat x body =
           e' <- specExpr seP { seClone = cid } e
           let name = moduleChars (_home (seCtx seP)) ++ "." ++ "destruct@" ++ takeWhile (/= '-') (regionText (A.toRegion pat))
           modify' (\st -> st { sDone = Map.insert cid (MDef cid name (Key (Map.elems entries)) Function [] (mRep e') (Just e') Nothing [] (Just (seClone se0)) [] [] Nothing False) (sDone st) })
-          return (MExpr (mRep e') (MCall (MExpr CRef (MGlobal cid)) []))
+          return (MExpr (mRep e') (MCall (MExpr CRef (MGlobal cid)) []), Just cid)
 
     renameMPat m (MPat c n) =
       MPat c $ case n of
@@ -446,6 +451,12 @@ specNegate se region e x =
         _ -> return (MExpr cls (MCall (MExpr CRef (MKernel "elm/core:Basics.negate" key)) [x']))
 
 
+-- what Spec.WorkerWindow (ONCE-a) needs of this module
+workerOps :: WorkerWindow.Ops
+workerOps =
+  WorkerWindow.Ops { WorkerWindow._specExpr = specExpr, WorkerWindow._wrapParams = wrapParams, WorkerWindow._appliedFn = appliedFn, WorkerWindow._isVarLike = isVarLike, WorkerWindow._drain = drain }
+
+
 -- a let: local functions are lifted clones, local values are bound in order
 specLet :: SEnv -> [Can.Def] -> Bool -> Can.Expr -> SM MExpr
 specLet se defs isRec body@(A.At bregion _) =
@@ -465,6 +476,7 @@ specLet se defs isRec body@(A.At bregion _) =
       let hoistIds = [ (defIdOf ctx' (defKeyOf d), meK) | not isRec, [d] <- [defs], isFun d, null (defArgs d) ]
       modify' (\st -> st { sHoist = Set.union (Set.fromList hoistIds) (sHoist st) })
       b' <- specExpr se' body
+      when (not (null hoistIds)) (WorkerWindow.beforeClose workerOps (map fst hoistIds))
       -- a polymorphic value that the body never uses is still evaluated (Elm evaluates it): one instance at the default
       -- type (`number` is Int), so that a `Debug.log` in it prints
       _ <- forM [ (h, d) | not isRec, [d] <- [defs], h <- hoistIds ] $ \(h, d) ->
@@ -484,12 +496,13 @@ specLet se defs isRec body@(A.At bregion _) =
                       modify' (\st -> st { sHoisted = Map.insertWith Set.union h (Set.singleton k) (sHoisted st) })
       -- the clones the body needs (local functions, lambdas, other polymorphic values) are generated now, while the
       -- window is open, so that their uses of the value are variables too
-      when (not (null hoistIds)) drain
+      when (not (null hoistIds)) (drain >> WorkerWindow.beforeClose workerOps (map fst hoistIds))
       modify' (\st -> st { sHoist = Set.difference (sHoist st) (Set.fromList hoistIds) })
       _ <- return bregion
       st <- gets id
       let pvs = [ k | h <- hoistIds, k <- Set.toList (Map.findWithDefault Set.empty h (sHoisted st)) ]
-          bind k acc = MExpr (mRep acc) (MLetVal ("_pv" ++ show k) (MExpr (Map.findWithDefault (maybe CRef mdResult (Map.lookup (CloneId k) (sDone st))) ("_pv" ++ show k) (sPvClass st)) (MCall (MExpr CRef (MGlobal (CloneId k))) [])) acc)
+      modify' (\s -> s { sOnce = Once.Values me (map CloneId pvs) : sOnce s })
+      let bind k acc = MExpr (mRep acc) (MLetVal ("_pv" ++ show k) (MExpr (Map.findWithDefault (maybe CRef mdResult (Map.lookup (CloneId k) (sDone st))) ("_pv" ++ show k) (sPvClass st)) (MCall (MExpr CRef (MGlobal (CloneId k))) [])) acc)
       return (foldr bind (foldr (\(n, v) acc -> MExpr (mRep acc) (MLetVal n v acc)) b' binds) pvs)
 
 

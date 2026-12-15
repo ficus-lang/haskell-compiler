@@ -14,20 +14,17 @@ import Control.Monad (forM, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import qualified Ficus.Mono.BrowserProgram as Browser
-import qualified AST.Canonical as Can
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Effects (Direction(..), Manager(..), managerKernelId)
-import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), canonVars, defKeyOf, kindList)
 import Type.Readout
 
-import Ficus.Mono.Spec.Base (CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId, Ref(..))
+import Ficus.Mono.Spec.Base (CKey(..), Src(..), S(..), SM, report)
 import Ficus.Mono.Spec.Types (boxed)
-import Ficus.Mono.Spec.Keys (requestClone, param)
-import Ficus.Mono.Spec.Resolve (resolve)
-import Ficus.Mono.Spec.Expr (drain, wrapParams, specExpr, isVarLike, appliedFn)
+import Ficus.Mono.Spec.Keys (requestClone)
+import Ficus.Mono.Spec.Expr (drain, workerOps)
+import Ficus.Mono.Spec.WorkerWindow (workerArgs)
 
 
 
@@ -39,41 +36,11 @@ import Ficus.Mono.Spec.Expr (drain, wrapParams, specExpr, isVarLike, appliedFn)
 -- (then the managers of step 2). Done after the first drain, so the clones of the rest of the program keep their ids (and names).
 workerPhase :: CloneId -> SM ()
 workerPhase root =
-  do  pending <- gets sWorkerFields
-      case pending of
+  do  made <- workerArgs workerOps
+      case made of
         Nothing -> return ()
-        Just (se, u, sb, view) ->
-          do  uc <- workerFn se "update" 2 u
-              sc <- workerFn se "subscriptions" 1 sb
-              -- DOM-b: a browser program's view, named by the kernel Browser.browserViewId (Ficus.Mono.BrowserProgram); DOM-d: and an
-              -- application's two URL functions, each by its kernel
-              vcall <- mapM (\(k, v) -> do  vc <- workerFn se (Browser.extraFieldName k) 1 v
-                                            return (MExpr CRef (MCall (MExpr CRef (MKernel k (Key []))) [MExpr CRef (MGlobal vc)])))
-                            view
-              drain
-              modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs ([MExpr CRef (MGlobal uc), MExpr CRef (MGlobal sc)] ++ vcall)) root (sDone st) })
-
-
--- | a field of the worker as a function clone of `arity` parameters: a lambda of that many parameters is a clone of its own (like
--- `init`); a top level function of that arity is its clone; anything else (`always Sub.none`, a lambda that returns a lambda) is a
--- clone that applies the value (a closure call, so the model goes through the word ABI: correct, without the D-fx-3 guarantee)
-workerFn :: SEnv -> String -> Int -> Can.Expr -> SM CloneId
-workerFn se name arity fieldExpr@(A.At region e) =
-  case e of
-    Can.Lambda pats body | length pats == arity ->
-      do  fid <- freshId
-          let se' = se { seClone = fid }
-          ps <- forM (zip [0 :: Int ..] pats) (param se')
-          body0 <- specExpr se' body
-          body' <- wrapParams se' (zip pats ps) body0
-          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False) (sDone st) })
-          return fid
-    _ | isVarLike e ->
-          do  ref <- resolve se region e
-              case ref of
-                RClone c n False | n == arity -> return c
-                _ -> appliedFn se name arity fieldExpr
-    _ -> appliedFn se name arity fieldExpr
+        Just args ->
+          modify' (\st -> st { sDone = Map.adjust (appendWorkerArgs args) root (sDone st) })
 
 
 
