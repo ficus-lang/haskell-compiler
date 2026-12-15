@@ -242,7 +242,9 @@ withParts pat@(A.At r p) new =
     (Can.PTriple _ _ _, [a, b, c]) -> A.At r (Can.PTriple a b c)
     (Can.PList _, ps) -> A.At r (Can.PList ps)
     (Can.PCons _ _, [h, t]) -> A.At r (Can.PCons h t)
-    (Can.PCtor {}, _) -> A.At r p { Can._p_args = zipWith (\arg q -> arg { Can._arg = q }) (Can._p_args p) new }
+    -- by position: t5 has no update of a record with several constructors
+    (Can.PCtor home tipe union name index args, _) ->
+      A.At r (Can.PCtor home tipe union name index (zipWith (\arg q -> arg { Can._arg = q }) args new))
     _ -> pat
 
 

@@ -76,7 +76,7 @@ specialize roots modules marks =
         enums = Erase.repsOf (Map.union (Sized.sizedEnums unions0) (builtin (Map.fromList (concatMap mmEnums modules)))) unions
         managers = Map.fromList [ (mgHome mg, mg) | m' <- modules, Just mg <- [mmManager m'] ]
         ports = Map.fromList (concatMap mmPorts modules)
-        start = S 0 Map.empty noGrowth Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Set.empty Set.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing ports Map.empty Set.empty Set.empty [] Map.empty
+        start = S 0 Map.empty noGrowth Seq.empty Map.empty [] marks tops enums Set.empty Map.empty Set.empty Set.empty Map.empty Map.empty vecOn unions managers Set.empty Set.empty Nothing Nothing ports Map.empty Set.empty Set.empty [] Map.empty
         mainId = defIdOf (mmCtx m) (defKeyOf d)
         -- DOM-a: `main : Html msg`, Elm's static program (Ficus.Mono.VDom)
         staticView =

@@ -244,12 +244,10 @@ harden cc scratch =
 -- (paths of fopen and friends). A .gui also gets what the GUI host's window needs (gui-host src/w32/ficgui.manifest)
 manifestObject :: Cc -> Bool -> FilePath -> IO (Either String FilePath)
 manifestObject cc gui base =
-  do  let manifest = base FP.<.> "manifest"
-          rc = base FP.<.> "rc"
+  do  let rc = base FP.<.> "rc"
           object = base FP.<.> "res.o"
       Dir.createDirectoryIfMissing True (FP.takeDirectory base)
-      writeFile manifest (manifestText gui)
-      writeFile rc ("1 24 \"" ++ FP.takeFileName manifest ++ "\"\n")
+      writeFile rc (manifestResource (manifestText gui))
       found <- findWindres cc
       case found of
         Nothing ->
@@ -259,9 +257,8 @@ manifestObject cc gui base =
             ++ "or on PATH. llvm-mingw and mingw-w64's binutils both have it."
         Just windres ->
           do  absObject <- Dir.makeAbsolute object
-              let args = ["-F", "pe-x86-64", "-O", "coff", FP.takeFileName rc, absObject]
-                  dir = case FP.takeDirectory rc of { "" -> "."; d -> d }
-              result <- E.try (Proc.readCreateProcessWithExitCode (Proc.proc windres args) { Proc.cwd = Just dir } "")
+              let args = ["-F", "pe-x86-64", "-O", "coff", rc, absObject]
+              result <- E.try (Proc.readProcessWithExitCode windres args "")
               return $
                 case result of
                   Right (Exit.ExitSuccess, _, _) -> Right object
@@ -295,6 +292,15 @@ findWindres cc =
           case found of
             Nothing | FP.takeFileName name /= name -> Native.findProg (name ++ ".exe")
             _ -> return found
+
+
+-- | the resource script that holds the manifest's text itself (type 24, RT_MANIFEST), so that windres reads no second file and
+-- needs no working directory. The object is byte for byte that of `1 24 "FILE"`
+manifestResource :: String -> String
+manifestResource text =
+  "1 24\nBEGIN\n" ++ concatMap row (lines text) ++ "END\n"
+  where
+    row line = "  \"" ++ concatMap (\c -> if c == '"' then "\"\"" else [c]) line ++ "\\n\"\n"
 
 
 manifestText :: Bool -> String

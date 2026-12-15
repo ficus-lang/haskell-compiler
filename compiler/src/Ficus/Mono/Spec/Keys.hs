@@ -120,15 +120,18 @@ requestClone ck@(CKey did owner key) src =
       -- not in reach (something specialized after the let is done) it is a clone like any other
       let CloneId ownerK = maybe (CloneId (-1)) id owner
       bound <- gets (Set.member (did, ownerK) . sNames)
+      let noteKey (CloneId k) = if bound then modify' (\s -> s { sHeldKeys = Map.insert k key (sHeldKeys s) }) else return ()
       case known of
         Just c ->
-          do  held <- gets (Set.member c . sHeld)
+          do  noteKey c
+              held <- gets (Set.member c . sHeld)
               if held && not bound
                 then modify' (\s -> s { sHeld = Set.delete c (sHeld s), sQueue = sQueue s Seq.|> (c, ck, src) })
                 else return ()
               return c
         Nothing ->
           do  cid <- freshId
+              noteKey cid
               modify' (\s -> s { sClones = Map.insert ck cid (sClones s) })
               let Key parts = key
               growth <- gets sGrowth

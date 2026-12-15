@@ -297,7 +297,7 @@ dropSignature file =
       BS.foldr (\byte acc -> (acc `shiftL` 8) .|. fromIntegral byte) 0 (BS.take count (BS.drop at file))
     trimmed cut =
       case [ start | k <- [0 .. 7], let start = BS.take (BS.length cut - k) cut, magic `BS.isSuffixOf` start
-           , BS.all (== 0) (BS.drop (BS.length cut - k) cut) ] of
+           , BS.null (snd (BS.span (== 0) (BS.drop (BS.length cut - k) cut))) ] of
         exact : _ -> exact
         [] -> cut
 

@@ -323,8 +323,8 @@ specDestructPoly se0 rw pat x body =
       drain
       used <- forM names $ \(did, d) ->
         do  ks <- gets (Map.findWithDefault Set.empty (did, meK) . sHoisted)
-            keys <- gets (clonesOf did me . sClones)
-            return [ DestructPoly.Instance (defNameOf d) k parts | (Key parts, CloneId k) <- keys, Set.member k ks ]
+            keys <- gets sHeldKeys
+            return [ DestructPoly.Instance (defNameOf d) k parts | k <- Set.toList ks, Just (Key parts) <- [Map.lookup k keys] ]
       modify' (\st -> st { sHoist = Set.difference (sHoist st) window, sNames = Set.difference (sNames st) window })
       binds <- forM (zip [0 :: Int ..] (DestructPoly.groups rw (concat used))) $ \(i, g) ->
         do  let entries = DestructPoly._entries g
@@ -342,11 +342,6 @@ specDestructPoly se0 rw pat x body =
       return (foldr id b' binds)
   where
     defNameOf d = N.fromString (String.fromChars (defNameChars d))
-
-    clonesOf did me clones =
-      let ofClone (CKey d o _) = (d, o)
-          here = (did, Just me)
-      in [ (key, c) | (CKey _ _ key, c) <- Map.toList (Map.takeWhileAntitone ((== here) . ofClone) (Map.dropWhileAntitone ((< here) . ofClone) clones)) ]
 
     liftedCopy seP entries e =
       do  cid <- freshId
