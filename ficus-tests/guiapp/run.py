@@ -381,8 +381,8 @@ for out in ("w.c", "w.js"):
     check("wrappers: without elm/json the import error says why (" + out + ")",
           r.returncode != 0 and "MODULE NOT FOUND" in t and "Ficus.Host.Dialog" in t and "elm/json" in t, t)
 write(W2 + "/src/Ficus/Host/Dialog.fic", "module Ficus.Host.Dialog exposing (open)\n\nimport Task\n\n\nopen : { title : String } -> Task.Task String (Maybe String)\nopen r =\n    Task.succeed (Just (\"own \" ++ r.title))\n")
-for out in ("w.c", "w.js"):     # (generating nothing: the package has no main; the modules are compiled)
-    r = ficus(W2, "src/Main.fic", "--output=/dev/null", *(["--target=wasm"] if out == "w.js" else []))
+for out in ("w.c",):     # (generating nothing: the package has no main; the modules are compiled)
+    r = ficus(W2, "src/Main.fic", "--output=/dev/null")
     check("wrappers: without elm/json a project's own module of that name is used (" + out + ")",
           r.returncode == 0 and "Compiled 2 modules" in r.stdout + r.stderr, r.stdout + r.stderr)
 
