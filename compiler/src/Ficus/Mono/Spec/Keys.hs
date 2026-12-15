@@ -117,7 +117,7 @@ requestClone :: CKey -> Src -> SM CloneId
 requestClone ck@(CKey did owner key) src =
   do  known <- gets (Map.lookup ck . sClones)
       -- DESTRUCT-poly: an instance of a name that a let pattern binds is bound by the let's `case` (Spec.Expr specDestructPoly); where that is
-      -- not in reach (the `update` of a worker is specialized after its `main`) it is a clone like any other
+      -- not in reach (something specialized after the let is done) it is a clone like any other
       let CloneId ownerK = maybe (CloneId (-1)) id owner
       bound <- gets (Set.member (did, ownerK) . sNames)
       case known of

@@ -2,8 +2,8 @@
 """COMPAT-fix1: native failures of the COMPAT-eco suite (docs/compat-eco/FOLLOWUP.md), each compared with Elm 0.19.3.
 
 N1  a destructuring let whose names are used at two instances of a `number` (or comparable, appendable, plain, row) variable:
-    Elm generalizes them; Ficus binds the pattern once per instance (Spec.DestructNumber destructCopies, Spec.Expr
-    specDestructCopies). N1Function, N1InTuple, N1Lambda are the suite's A99 tests; N1Mixed: a tuple, a record field, a
+    Elm generalizes them; Ficus binds the pattern once per instance (Spec.DestructPoly, Spec.Expr specDestructPoly; more in
+    ficus-tests/destruct). N1Function, N1InTuple, N1Lambda are the suite's A99 tests; N1Mixed: a tuple, a record field, a
     captured use in a lambda, `(<)` at Int/String/Float, `(++)` at String/List.
 G3  the same for plain and row variables at one instance: `( getter, setter ) = case .. of .. -> ( .a, .. )` (a segfault:
     the accessor took a record of references); G3TwoRecords at two record types.

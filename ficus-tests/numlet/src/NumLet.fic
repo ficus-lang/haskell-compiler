@@ -112,7 +112,7 @@ plain n =
 
 -- `w` is the right hand side of another destructuring let, so that use is an instance with a variable of the second pattern. Elm
 -- has one variable there, decided by the uses of `v` (a Float): Elm prints (9,Id 1.1805916207174113e+21,1.1805916207174113e+21).
--- INTEG-13 (Spec.DestructShared): the instance is read off the uses of the second pattern's names; before, `w` defaulted to Int
+-- DESTRUCT-poly: `w` is a polymorphic let, and the second pattern asks for it at Float. Before INTEG-13 `w` defaulted to Int
 -- (2 ^ 70 at Int is 0) and, with COMPAT-fix1's copies, the Int copy was read as a Float.
 eraseDefault : Int -> ( Int, Id Float, Float )
 eraseDefault n =
