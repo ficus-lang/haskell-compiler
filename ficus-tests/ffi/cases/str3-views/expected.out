@@ -1,0 +1,8 @@
+whole: 2700 300 yes yes yes yes 1800
+dropLeft: 2690 298 yes yes yes yes 1793
+a view of a view: 2687 298 yes yes yes yes 1790
+uncons: 2699 299 yes yes yes yes 1799
+right: 601 66 yes yes yes yes 400
+trimLeft: 2700 300 yes yes yes yes 1800
+256 bytes: 256 32 yes yes yes yes 256
+255 bytes: 255 31 yes yes yes yes 255: ()

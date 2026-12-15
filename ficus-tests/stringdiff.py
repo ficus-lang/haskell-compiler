@@ -11,7 +11,7 @@ of the string. Four results must agree (STR-2):
   * the Ficus C program, --no-rc and --rc (gcc, with ASan/UBSan under --san),
   * the Ficus WASM program, for the texts outside the BMP (with WASI_SDK_PATH and wasmtime),
   * Elm 0.19.3 compiled to JavaScript and run under node, which prints U+FFFD for a lone surrogate.
-Then the two programs of strunits/: a lexer (equal to Elm) and the differences that remain (strunits.py).
+Then the programs of strunits/: a lexer and the suffix views of long texts (equal to Elm), and the differences that remain (strunits.py).
 Exit status 1 on any difference. The work directory is a temporary directory that is removed at the end."""
 import argparse, os, random, shutil, subprocess, sys, tempfile
 
@@ -52,7 +52,7 @@ def gen(seed, cases, kind):
     alpha = ALPHABETS[kind]
     out = []
     for _ in range(cases):
-        s = "".join(r.choice(alpha) for _ in range(r.choice([0, 1, 2, 3, 5, 8, 12, 20, 40])))
+        s = "".join(r.choice(alpha) for _ in range(r.choice([0, 1, 2, 3, 5, 8, 12, 20, 40, 400])))
         n = strunits.units(s)
         a, b = r.randint(-n - 2, n + 2), r.randint(-n - 2, n + 2)
         if s and r.random() < 0.7:

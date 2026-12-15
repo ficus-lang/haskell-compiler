@@ -467,8 +467,9 @@ static int fic_us_uncons(fic_ref s, uint32_t *c, fic_ref *rest) {
   if (FIC_STR(s)->len == 0) return 0;
   *c = fic_us_get(&p);
   {
-    int64_t n = FIC_STR(s)->len - (int64_t)(p - d), units = FIC_STR(s)->units - (*c >= 0x10000u ? 2 : 1);      /* the count is known (STR-1) */
+    int64_t units = FIC_STR(s)->units - (*c >= 0x10000u ? 2 : 1);      /* the count is known (STR-1) */
 #ifdef FIC_RC
+    int64_t n = FIC_STR(s)->len - (int64_t)(p - d);
     if (s->nptr != 0 && n >= FIC_SV_MIN) {
       int cached = FIC_STRVIEW(s)->parent == fic_us_cs;
       if (fic_sv_copies(s, n, cached)) {

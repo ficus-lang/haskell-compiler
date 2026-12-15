@@ -1,0 +1,113 @@
+module T1c3Views exposing (main)
+
+-- STR-3: suffix views across workers. Six domains get views of the same two texts (one ASCII, one not): each takes its view apart
+-- (uncons, dropLeft, slices through the position cache of its thread) and gives back a checksum and a suffix of its own, a view of a text
+-- that other threads hold too. The sender's texts and views are given up while the others read.
+
+import Concurrent exposing (Exit(..), Pid)
+import Task exposing (Task)
+
+
+text : Int -> String
+text k =
+    if modBy 2 k == 0 then
+        String.repeat (300 + k) "ab cdefghi"
+
+    else
+        String.repeat (300 + k) "aé中😀 "
+
+
+hash : String -> Int
+hash s =
+    String.foldl (\c h -> modBy 1000000007 (h * 31 + Char.toCode c)) 7 s
+
+
+apart : String -> Int -> Int
+apart s acc =
+    case String.uncons s of
+        Nothing ->
+            acc
+
+        Just ( ' ', _ ) ->
+            apart (String.trimLeft s) (acc + 1)
+
+        Just ( c, rest ) ->
+            apart rest (modBy 1000000007 (acc * 31 + Char.toCode c))
+
+
+slices : String -> Int -> Int -> Int
+slices s i acc =
+    if i >= String.length s then
+        acc
+
+    else
+        slices s (i + 60) (modBy 1000000007 (acc * 31 + hash (String.slice i (i + 5) s) + hash (String.left 5 (String.dropLeft i s))))
+
+
+work : String -> Int -> Task Never ( Int, String )
+work s d =
+    Task.succeed d
+        |> Task.map (\x -> ( List.foldl (\i acc -> modBy 1000000007 (apart (String.dropLeft (5 * i) s) (slices s 0 acc))) x (List.range 1 20), String.dropLeft (5 * x) s ))
+
+
+spawnAll : String -> Int -> List (Pid (Exit Never ( Int, String )) Never) -> Task Never (List (Pid (Exit Never ( Int, String )) Never))
+spawnAll s k acc =
+    if k == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawn (work (String.dropLeft (5 * k) s) k) |> Task.andThen (\p -> spawnAll s (k - 1) (p :: acc))
+
+
+awaitAll : List (Pid (Exit Never ( Int, String )) Never) -> List ( Int, String ) -> Task Never (List ( Int, String ))
+awaitAll ps acc =
+    case ps of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        p :: rest ->
+            Concurrent.await p
+                |> Task.andThen
+                    (\e ->
+                        case e of
+                            Done r ->
+                                awaitAll rest (r :: acc)
+
+                            _ ->
+                                awaitAll rest acc
+                    )
+
+
+type Msg
+    = Got (List ( Int, String ))
+
+
+round : Int -> Cmd Msg
+round k =
+    Task.perform Got (spawnAll (String.dropLeft 5 (text k)) 6 [] |> Task.andThen (\ps -> awaitAll ps []))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case msg of
+        Got rs ->
+            let
+                _ =
+                    Debug.log "round" ( n, List.map (\( h, s ) -> ( h, String.length s, hash s )) rs )
+            in
+            ( n + 1
+            , if n < 5 then
+                round (n + 1)
+
+              else
+                Cmd.none
+            )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, round 0 )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

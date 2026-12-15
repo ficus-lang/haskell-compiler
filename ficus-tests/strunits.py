@@ -2,8 +2,8 @@
 
   units(s), cut(s, f, t)   the length and the slice of a text as Elm gives them; a half that is left alone is U+FFFD, which is also what node
                            prints for Elm's lone surrogate
-  fixed(...)               the two programs of ficus-tests/strunits/: Lexer.elm (positions that go on by 2 for an emoji) must print what Elm
-                           prints; Halves.elm must differ from Elm in exactly the lines of DIFFERS, and nowhere else. On C (--no-rc and --rc)
+  fixed(...)               the programs of ficus-tests/strunits/: Lexer.elm (positions that go on by 2 for an emoji) and Views.elm (STR-3: long
+                           texts taken apart, whose suffixes are views) must print what Elm prints; Halves.elm must differ from Elm in exactly the lines of DIFFERS, and nowhere else. On C (--no-rc and --rc)
                            and, with WASI_SDK_PATH and wasmtime, on WASM"""
 import os, re, shutil, subprocess
 
@@ -44,7 +44,7 @@ def run_wasm(safe, elm, d, src, env):
 def fixed(work, env, safe, elm, build, run_elm):
     """build(dir, source, mode) -> (status, output) of the C program; run_elm(dir, source) -> (status, output) of Elm under node. Returns the failures"""
     bad = 0
-    for name in ("Lexer", "Halves"):
+    for name in ("Lexer", "Halves", "Views"):
         d = os.path.join(work, name); os.makedirs(os.path.join(d, "src"))
         shutil.copy(os.path.join(HERE, "initlazy", "elm.json"), d)
         src = "src/%s.elm" % name
@@ -68,5 +68,5 @@ def fixed(work, env, safe, elm, build, run_elm):
                 gl, wl = got.splitlines(), want.splitlines()
                 k = next((i for i in range(min(len(gl), len(wl))) if gl[i] != wl[i]), min(len(gl), len(wl)))
                 print("FAIL %s %s: exit %d, line %d\n  got  %s\n  want %s" % (name, leg, rc, k + 1, "".join(gl[k:k + 1]), "".join(wl[k:k + 1])))
-            else: print("ok   %s %s %s" % (name, leg, "equals Elm 0.19.3" if name == "Lexer" else "differs from Elm 0.19.3 in the %d decided lines only" % len(DIFFERS)))
+            else: print("ok   %s %s %s" % (name, leg, "equals Elm 0.19.3" if name != "Halves" else "differs from Elm 0.19.3 in the %d decided lines only" % len(DIFFERS)))
     return bad
