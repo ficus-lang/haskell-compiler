@@ -74,13 +74,14 @@ liftRun prog
     fl0 = floatClones (mpClones prog)
     (prog0, nShared) = shareFloats fl0 prog
     clones0 = mpClones prog0
+    fl1 = floatClones clones0
     byId0 = Map.fromList [ (mdClone d, d) | d <- clones0 ]
     caps = captures clones0
     (builders, whyNot) = builderTable byId0
     floatKeys = Map.fromList [ (canon b, mdClone d) | d <- clones0, mdName d == floatName, Just b <- [mdBody d], not (hasFloat fl0 b) ]
     next0 = 1 + maximum (0 : [ n | d <- clones0, let CloneId n = mdClone d ])
     rounds k banned =
-      let fx = Fx byId0 caps builders whyNot banned (floatClones clones0)
+      let fx = Fx byId0 caps builders whyNot banned fl1
           (rewritten, st) = runState (mapM (rewriteClone fx) clones0) (St next0 floatKeys [] [] [] Map.empty)
           news = reverse (sNew st)
           late = orderCheck prog0 rewritten news builders

@@ -28,6 +28,7 @@ library
                       T5.Exhaust
                       T5.Embedded
                       T5.Endless
+                      T5.Expect
                       T5.Match
                       T5.InIO
                       T5.Delay

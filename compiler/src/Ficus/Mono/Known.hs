@@ -47,6 +47,7 @@ import System.IO.Unsafe (unsafePerformIO)
 import Text.Read (readMaybe)
 
 import Ficus.Mono.Class
+import Ficus.Mono.CapsInc (CapsIdx, capsEqual, capsIdx, markChanged, syncCaps)
 import Ficus.Mono.Free (captures, patVars)
 import Ficus.Mono.Ir
 import Ficus.Mono.KnownIter
@@ -115,6 +116,7 @@ data St = St
       -- W3: specializations by key (the function, the known function of each argument); the clone and its extra parameters (captured variables)
   , sTails :: Map.Map CloneId CloneId    -- rule 1b: a static list value -> the static list value of its tail
   , sSpineN :: Map.Map CloneId Int       -- rule 1b: spine copies per original function
+  , sIdx :: CapsIdx                      -- T5-E3: what sCaps is made right from (Ficus.Mono.CapsInc): the clones that changed since
   }
 
 type K = State St
@@ -134,6 +136,30 @@ freshId = do { s <- get; put s { sNext = sNext s + 1 }; return (CloneId (sNext s
 
 freshSuffix :: K Int
 freshSuffix = do { s <- get; put s { sSuffix = sSuffix s + 1 }; return (sSuffix s + 1) }
+
+
+-- T5-E3: FICUS_CAPS_FULL=1 makes the table of captured variables from all the clones at every sync (as before CapsInc); FICUS_CAPS_CHECK=1
+-- does both and stops when they differ
+{-# NOINLINE capsFullOn #-}
+capsFullOn :: Bool
+capsFullOn = unsafePerformIO (fmap (== Just "1") (lookupEnv "FICUS_CAPS_FULL"))
+
+{-# NOINLINE capsCheckOn #-}
+capsCheckOn :: Bool
+capsCheckOn = unsafePerformIO (fmap (== Just "1") (lookupEnv "FICUS_CAPS_CHECK"))
+
+
+-- | the table of captured variables made right for the clones as they are now
+syncCapsK :: K ()
+syncCapsK = modify' sync
+  where
+    sync s
+      | capsFullOn = s { sCaps = captures (Map.elems (sDefs s)) }
+      | otherwise =
+          let (table, ix) = syncCaps (sDefs s) (sIdx s) (sCaps s)
+          in if capsCheckOn && not (capsEqual table (captures (Map.elems (sDefs s))))
+               then error "CapsInc: the captured variables differ from Free.captures"
+               else s { sCaps = table, sIdx = ix }
 
 
 -- | the pass; Left: the scope checker found a violation
@@ -197,7 +223,7 @@ knownRun prog
     byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
     info = mkInfo prog
     start = St 0 (1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])) Map.empty byId0 [] [] Map.empty Map.empty Map.empty
-              (captures clones) Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty
+              (captures clones) Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty (capsIdx clones)
     ((out, testErrs), st) = runState go start
     go =
       do  terrs <- if copyTestOn then copyTest byId0 (sCaps start) clones else return []
@@ -213,8 +239,7 @@ knownRun prog
 rounds :: Info -> Int -> K ()
 rounds info n =
   do  before <- progress
-      defs0 <- gets (Map.elems . sDefs)
-      modify' (\s -> s { sCaps = captures defs0 })
+      syncCapsK
       order <- gets (\s -> postorder (sDefs s))
       mapM_ (rewriteClone info) order
       bump "rounds"
@@ -247,7 +272,7 @@ rewriteClone info c =
               modify' (\s -> s { sCur = c })
               b' <- rw info Map.empty b
               let d' = d { mdBody = Just b' }
-              modify' (\s -> s { sDefs = Map.insert c d' (sDefs s), sCur = saved })
+              modify' (\s -> s { sDefs = Map.insert c d' (sDefs s), sCur = saved, sIdx = markChanged [c] (sIdx s) })
               noteFacts info d'
         _ -> return ()
 
@@ -658,8 +683,9 @@ iterCase info s bs =
               if not (all (`Set.member` newSet) kids) then refuse "shared-child"
               else if any (\v -> not (argOnly v b) || any (\k -> v `elem` capOf k) kids) mismatched then refuse "class"
               else do
-                modify' (\s' -> s' { sDefs = foldr (\k m -> Map.adjust (\kd -> kd { mdBody = fmap (substLocals (Map.filterWithKey (\v _ -> v `elem` capOf k) sub)) (mdBody kd) }) k m) (sDefs s') kids })
-                modify' (\s' -> s' { sCaps = captures (Map.elems (sDefs s')) })
+                modify' (\s' -> s' { sDefs = foldr (\k m -> Map.adjust (\kd -> kd { mdBody = fmap (substLocals (Map.filterWithKey (\v _ -> v `elem` capOf k) sub)) (mdBody kd) }) k m) (sDefs s') kids
+                                    , sIdx = markChanged kids (sIdx s') })
+                syncCapsK
                 mapM_ (rewriteClone info) kids
                 bump "iter-case-reductions"
                 return (Just (substLocals sub b))
@@ -694,7 +720,7 @@ iterInlineOnce info prog = go (16 :: Int)
           before <- gets (Map.findWithDefault 0 "iter-inlined-once" . sStats)
           mapM_ (inlineIn target) hosts
           after <- gets (Map.findWithDefault 0 "iter-inlined-once" . sStats)
-          when (after > before) (do { modify' (\s -> s { sCaps = captures (Map.elems (sDefs s)) }); go (n - 1) })
+          when (after > before) (do { syncCapsK; go (n - 1) })
     inlineIn target h =
       do  st <- get
           case Map.lookup h (sDefs st) of
@@ -702,7 +728,7 @@ iterInlineOnce info prog = go (16 :: Int)
               do  b1 <- walk target h b
                   let (b', nt) = reduceTuples b1
                   when (nt > 0) (bumpN nt "iter-tuple-reductions")
-                  modify' (\s -> s { sDefs = Map.insert h hd { mdBody = Just b' } (sDefs s) })
+                  modify' (\s -> s { sDefs = Map.insert h hd { mdBody = Just b' } (sDefs s), sIdx = markChanged [h] (sIdx s) })
             _ -> return ()
     walk target h e =
       case mNode e of
@@ -740,7 +766,8 @@ inlineCall host e t as =
                           do  modify' (\s -> s { sDefs = (if Set.member t (Set.fromList (sNew s)) then Map.delete t else id) (List.foldl' (\m x -> Map.insert (mdClone x) x m) (sDefs s) copies)
                                                , sNew = reverse (map mdClone copies) ++ filter (/= t) (sNew s)
                                                , sOrigin = List.foldl' (\m x -> Map.insert (mdClone x) (Map.findWithDefault t t (sOrigin s)) m) (sOrigin s) copies
-                                               , sCaps = newCaps (sCaps s) copies })
+                                               , sCaps = newCaps (sCaps s) copies
+                                               , sIdx = markChanged (t : map mdClone copies) (sIdx s) })
                               bump "iter-inlined-once"
                               let wrap (_, _, Nothing) b = b
                                   wrap (_, _, Just (Left (n, a))) b = MExpr (mRep b) (MLetVal n a b)
@@ -876,7 +903,7 @@ registerCopies origin _ size copies =
         origins = List.foldl' (\m x -> Map.insert (mdClone x) (fromMaybe origin (Map.lookup (mdClone x) m)) m) (sOrigin s) copies
     in s { sDefs = defs', sNew = reverse (map mdClone copies) ++ sNew s, sOrigin = origins
          , sPerOrig = Map.insertWith (+) origin 1 (sPerOrig s), sAdded = sAdded s + size
-         , sCaps = newCaps (sCaps s) copies }
+         , sCaps = newCaps (sCaps s) copies, sIdx = markChanged (map mdClone copies) (sIdx s) }
 
 
 -- SPECIALIZATION (W3): a call of a function with known function arguments becomes a call of a copy in which they are substituted
@@ -1002,7 +1029,7 @@ floatData a =
   do  cid <- freshId
       let d = MDef { mdClone = cid, mdName = "known$float", mdKey = Key [], mdKind = Value, mdParams = [], mdResult = mRep a, mdBody = Just a
                    , mdInit = Nothing, mdNeeds = [], mdLifted = Nothing, mdVars = [], mdOwn = [], mdTwin = Nothing, mdCapsOwned = False }
-      modify' (\s -> s { sFloated = d : sFloated s, sDefs = Map.insert cid d (sDefs s) })
+      modify' (\s -> s { sFloated = d : sFloated s, sDefs = Map.insert cid d (sDefs s), sIdx = markChanged [cid] (sIdx s) })
       bump "floated"
       return (a { mNode = MGlobal cid }, KStatic)
 

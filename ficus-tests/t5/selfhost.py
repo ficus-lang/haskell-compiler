@@ -49,7 +49,7 @@ def order(say, H, kernels, compiler, env, d):
         H.must("ficus make", [compiler, "make", "src/Main.fic", rc, "--output=main.c"], d, dict(env, **off))
         for level in levels:
             H.must("gcc", ["gcc", level, "-w", "-ffp-contract=off", "-ffunction-sections", "-Wl,--gc-sections", "-I", os.path.join(kernels.ROOT, "runtime"), "main.c"]
-                   + kernels.sources() + ["-o", "main", "-lm", "-lpthread"], d)
+                   + kernels.sources() + ["-o", "main", "-lm", "-lpthread", "-lz"], d)
             got = logged(H.must("running", H.limited(["timeout", "20", "./main"]), d))
             bad = [(w, g) for w, g in zip(want, got) if w != g]
             say(got == want, "reads around writes %s %s%s: %d lines as in Haskell%s" % (rc, level, "".join(" " + k for k in off), len(want) - len(bad), "" if got == want else ", not " + str(bad[:3] or (len(want), len(got)))))

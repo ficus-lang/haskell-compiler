@@ -45,8 +45,9 @@ import Type.Dump (Ctx(..), bindDefs, canonVars, defIdOf, defKeyOf, kindList, mod
 import Type.Readout
 import qualified Type.Recorder as Recorder
 
-import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..), unescape)
+import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..), report, freshId, defNameChars, unitLit, unsupported, readDouble, uniqLocal, polyValue, defArgs, defBody, Ref(..))
 import qualified Ficus.Mono.Spec.DestructPoly as DestructPoly
+import Ficus.Mono.Unescape (unescape)
 import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
 import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)

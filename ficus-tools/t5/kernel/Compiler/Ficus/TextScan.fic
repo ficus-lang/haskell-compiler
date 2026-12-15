@@ -1,0 +1,27 @@
+module Compiler.Ficus.TextScan exposing (breakOnce, replaceAll, splitOn)
+
+-- compiler/src/Ficus/TextScan.hs (kernel, by hand; T5-E1): the scans of long texts on the String kernels, linear in the length.
+
+
+splitOn : String -> String -> List String
+splitOn sep text =
+    String.split sep text
+
+
+replaceAll : String -> String -> String -> String
+replaceAll old new text =
+    String.replace old new text
+
+
+breakOnce : String -> String -> Maybe ( String, String )
+breakOnce pat text =
+    if pat == "" then
+        Just ( "", text )
+
+    else
+        case String.split pat text of
+            before :: ((_ :: _) as rest) ->
+                Just ( before, String.join pat rest )
+
+            _ ->
+                Nothing

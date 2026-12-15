@@ -1,0 +1,14 @@
+-- T5-EXPECT sidecar of Data.Index (Haskell: compiler/src/Data/Index.hs).
+
+{-# EXPECT toMachine first == 0 #-}
+{-# EXPECT toHuman first == 1 #-}
+{-# EXPECT toMachine (next (next first)) == 2 #-}
+{-# EXPECT next first == second #-}
+{-# EXPECT next second == third #-}
+{-# EXPECT compare first third == LT #-}
+{-# EXPECT indexedMap (\i x -> ( toMachine i, x )) [ 'a', 'b' ] == [ ( 0, 'a' ), ( 1, 'b' ) ] #-}
+{-# EXPECT indexedMap (\i x -> toHuman i + x) [] == [] #-}
+{-# EXPECT indexedZipWith (\i a b -> toHuman i + a + b) [ 10, 20 ] [ 1, 2 ] == LengthMatch [ 12, 24 ] #-}
+{-# EXPECT indexedZipWith (\_ a b -> a + b) [ 1, 2, 3 ] [ 4 ] == LengthMismatch 3 1 #-}
+{-# EXPECT indexedZipWith (\_ a b -> a + b) [] [ 4, 5 ] == LengthMismatch 0 2 #-}
+{-# EXPECT indexedZipWith (\_ a b -> a + b) [] [] == LengthMatch [] #-}

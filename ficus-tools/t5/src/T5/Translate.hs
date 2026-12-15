@@ -598,7 +598,7 @@ withoutIO :: Exp -> Maybe Exp
 withoutIO = \case
   App (Var (Ref "T5.IO" _ "map")) [f, a] -> (\x -> applyLam f [x]) <$> withoutIO a
   App (Var (Ref "T5.IO" _ "ok")) [x] -> Just x
-  act@(App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n]) | not (setHere act) -> Just (App (Var (Ref "Kernel.Environment" (Just "Kernel.Environment") "lookup")) [n])
+  App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n] -> Just (App (Var (Ref "Kernel.Environment" (Just "Kernel.Environment") "lookup")) [n])
   -- R24: a cell of the whole run, and a read of one by a value (T5.Cells)
   App (Var (Ref "Kernel.IORef" _ "newIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "global")) [x])
   App (Var (Ref "Kernel.IORef" _ "readIORef")) [x] -> Just (App (Var (Ref "Kernel.IORef" (Just "Kernel.IORef") "peek")) [x])
@@ -607,11 +607,6 @@ withoutIO = \case
   Case x as -> Case x <$> mapM (\(p, b) -> (,) p <$> withoutIO b) as
   If c a b -> If c <$> withoutIO a <*> withoutIO b
   _ -> Nothing
-
--- | `Make.run` sets FICUS_DOM_RECOVER before it is read: a top level value of Ficus is computed at the start, so too early.
-setHere :: Exp -> Bool
-setHere = \case { App (Var (Ref "Kernel.IO" _ "lookupEnv")) [n] -> n == Str "FICUS_DOM_RECOVER"; _ -> False }
-
 
 -- | A lambda with variables only is applied at once.
 applyLam :: Exp -> [Exp] -> Exp
@@ -738,14 +733,13 @@ applyName cx env n args = case resolve cx n of
       ("$!", _) -> pure (binary "<|")
       ("seq", _ : b : as) -> pure (app b as)
       ("unsafePerformIO", act : as) | Just x <- withoutIO act -> pure (app x as)
-                                    | setHere act -> un "R13" "unsafePerformIO (lookupEnv) of a variable that the program sets itself"
       ("maybe", d : f : m : as) -> (`app` as) <$> elimMaybe d f m
       ("fromMaybe", d : m : as) -> (`app` as) <$> defaultMaybe d m
       ("either", f : g : x : as) -> do
         a <- fresh "err"
         b <- fresh "value"
         pure (app (Case x [ (PCon (builtinRef "Result" "Err") [PVar a], app f [Local a]), (PCon (builtinRef "Result" "Ok") [PVar b], app g [Local b]) ]) as)
-      ("findWithDefault", d : k : m : as) | not (harmless d) -> do
+      ("findWithDefault", d : k : m : as) | not (eagerOk d) -> do
         v <- fresh "value"
         pure (app (Case (App (inMap "lookup") [k, m]) [(PCon (builtinRef "Maybe" "Just") [PVar v], Local v), (PCon (builtinRef "Maybe" "Nothing") [], d)]) as)
       ("flip", f : x : y : as) -> pure (app f (y : x : as))
@@ -1349,17 +1343,23 @@ applyName cx env n args = case resolve cx n of
           Op o -> Bin o (Local acc) (Local x)
           _ -> app f [Local acc, Local x]
 
-    -- R21, with R7's condition: the default is evaluated only when Haskell would evaluate it
+    -- R21, with R7's condition: the default is evaluated only when Haskell would evaluate it. A default that etaTo let bound
+    -- (`given`, of `maybe (error ..) f` with two arguments) is not harmless: R28 may delay it, and an argument is computed (T5-E1)
     elimMaybe d f m
-      | harmless d = pure (App (builtin "Maybe" "withDefault") [d, if isBuiltin "identity" f then m else App (builtin "Maybe" "map") [f, m]])
+      | eagerOk d = pure (App (builtin "Maybe" "withDefault") [d, if isBuiltin "identity" f then m else App (builtin "Maybe" "map") [f, m]])
       | otherwise = do
           v <- fresh "value"
           pure (Case m [(PCon (builtinRef "Maybe" "Just") [PVar v], app f [Local v]), (PCon (builtinRef "Maybe" "Nothing") [], d)])
     defaultMaybe d m
-      | harmless d = pure (App (builtin "Maybe" "withDefault") [d, m])
+      | eagerOk d = pure (App (builtin "Maybe" "withDefault") [d, m])
       | otherwise = do
           v <- fresh "value"
           pure (Case m [(PCon (builtinRef "Maybe" "Just") [PVar v], Local v), (PCon (builtinRef "Maybe" "Nothing") [], d)])
+
+
+-- | A default that may be computed where Haskell would not compute it: harmless, and not a value that etaTo let bound.
+eagerOk :: Exp -> Bool
+eagerOk d = harmless d && case d of { Local l -> locBase l /= "given"; _ -> True }
 
 
 -- | Comparisons of primitive numbers are 1 or 0; `isTrue#` takes that back, and then nothing of it is left.
@@ -1435,6 +1435,15 @@ monoidFn cx pos t k
   | isStringTy proj t = pure (case k of { "append" -> Op "++"; "empty" -> Str ""; _ -> builtin "String" "concat" })
   | isListTy proj t = pure (case k of { "append" -> Op "++"; "empty" -> Lst []; _ -> builtin "List" "concat" })
   | otherwise = case expand proj t of
+      -- a pair of monoids: each part with its own (T5-E1: Type.Extract.extractTransitive)
+      TyCon c [a, b] | nrOcc c `elem` ["Tuple2", "(,)"], k == "append" -> do
+        fa <- monoidFn cx pos a k
+        fb <- monoidFn cx pos b k
+        a1 <- fresh "a"
+        b1 <- fresh "b"
+        a2 <- fresh "a"
+        b2 <- fresh "b"
+        pure (Lam [PTup [PVar a1, PVar b1], PTup [PVar a2, PVar b2]] (Tup [app fa [Local a1, Local a2], app fb [Local b1, Local b2]]))
       TyVar v | Just g <- cxGen cx, nrOcc v `elem` gnVars g -> maybe (hole Unmapped "R18" (k ++ " of unknown type") pos) (parameter cx k) (methodTy proj t k [])
       TyCon c _ | r : _ <- rowsFor (cxTable cx) "monoid" c -> pure (Var (Ref (joined r) (Just (joined r)) k))
                 | Just m <- lookup (containerOf proj t) [(CMap, "T5.Map"), (CSet, "T5.Set")] ->

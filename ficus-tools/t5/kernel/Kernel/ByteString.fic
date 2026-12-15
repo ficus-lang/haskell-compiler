@@ -1,5 +1,5 @@
 module Kernel.ByteString exposing
-    ( ByteString, Digest, SHA1State, SHA256State, sha256, showDigest
+    ( ByteString, Digest, SHA1State, SHA256State, sha256, showDigest, digestOf
     , empty, fromVector, toVector, fromBytes, fromLatin1, toLatin1, fromString, toString, toText, slice, textSlice
     , equal, length, null, index, indexChar
     , append, concat, replicate
@@ -422,6 +422,13 @@ type SHA256State
 sha256 : ByteString -> Digest SHA256State
 sha256 (ByteString a) =
     Digest (bytesSha256 a.bytes a.start a.size)
+
+
+{-| A digest from its hexadecimal digits (the SHA1 of an archive, made by t5_http.c).
+-}
+digestOf : String -> Digest kind
+digestOf digits =
+    Digest digits
 
 
 showDigest : Digest kind -> String

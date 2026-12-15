@@ -1,0 +1,209 @@
+module Builder.Ficus.CacheStamp exposing
+    ( readStamped
+    , writeStamped
+    , writeStamped_
+    , writeWhole
+    , writeWhole_
+    , checkProject
+    )
+
+{-| The Haskell module Ficus.CacheStamp (CACHE-4), by hand (T5-E2): its files and temporary files are Data.ByteString, System.Directory
+and System.IO calls that the translation does not map. Same files, same stamp, same order of removals and writes: a cache folder
+written by one compiler is read by the other when the stamps are equal (they are not, unless both are built from one commit).
+A stamp of a commit that is unknown or dirty also holds the size and the time of the executable; the time here is in nanoseconds,
+as a number, not Haskell's `show` of a UTCTime, so two such builds never read each other's files (they would not in Haskell either).
+-}
+
+import Builder.File as File
+import Compiler.Bytes.Decode as D
+import Compiler.Ficus.BuildInfo as BuildInfo
+import Compiler.Ficus.Dist as Dist
+import Kernel.Builder
+import Kernel.ByteString
+import Kernel.IO
+import T5.FilePath
+import T5.IO
+import Word8
+
+
+
+-- STAMP
+
+
+{-| The first four bytes are 0xFF: a Ficus without stamps fails on them early.
+-}
+header : T5.IO.IO Kernel.ByteString.ByteString
+header =
+    T5.IO.map
+        (\build ->
+            Kernel.ByteString.append
+                (Kernel.ByteString.fromBytes [ Word8.fromInt 255, Word8.fromInt 255, Word8.fromInt 255, Word8.fromInt 255 ])
+                (Kernel.ByteString.fromString ("ficus-stamp " ++ build ++ "\n"))
+        )
+        stampText
+
+
+stampText : T5.IO.IO String
+stampText =
+    let
+        commit =
+            BuildInfo.buildCommit
+
+        named =
+            Dist.ficusVersion ++ " " ++ commit
+    in
+    if commit /= "unknown" && not (String.endsWith "+dirty" commit) then
+        T5.IO.ok named
+
+    else
+        T5.IO.chain Kernel.IO.getExecutablePath <| \exe ->
+        T5.IO.chain (Kernel.IO.readBytes exe) <| \bytes ->
+        T5.IO.chain (Kernel.IO.getModificationNanos exe) <| \time ->
+        T5.IO.ok (named ++ " " ++ String.fromInt (Kernel.ByteString.length bytes) ++ " " ++ String.fromInt time)
+
+
+
+-- READ
+
+
+{-| `Nothing` for no file, another stamp, or a file that does not decode: the caller makes it again. No message.
+-}
+readStamped : D.Decoder a -> String -> T5.IO.IO (Maybe a)
+readStamped decoder path =
+    T5.IO.chain (Kernel.IO.doesFileExist path) <| \there ->
+    if not there then
+        T5.IO.ok Nothing
+
+    else
+        T5.IO.chain (Kernel.IO.readBytes path) <| \bytes ->
+        T5.IO.chain header <| \h ->
+        let
+            n =
+                Kernel.ByteString.length h
+        in
+        if Kernel.ByteString.equal (Kernel.ByteString.take n bytes) h && Kernel.ByteString.length bytes >= n then
+            T5.IO.map (\result -> Result.toMaybe result) (D.fromByteString decoder (Kernel.ByteString.drop n bytes))
+
+        else
+            T5.IO.ok Nothing
+
+
+hasStamp : String -> T5.IO.IO Bool
+hasStamp path =
+    T5.IO.chain (Kernel.IO.doesFileExist path) <| \there ->
+    if not there then
+        T5.IO.ok False
+
+    else
+        T5.IO.chain header <| \h ->
+        T5.IO.chain (Kernel.IO.readBytes path) <| \bytes ->
+        T5.IO.ok (Kernel.ByteString.equal (Kernel.ByteString.take (Kernel.ByteString.length h) bytes) h)
+
+
+
+-- WRITE
+
+
+writeStamped : File.Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeStamped writer path encode value =
+    T5.IO.chain header <| \h ->
+    File.writeWith writer path (replace path (Kernel.Builder.append (Kernel.Builder.byteString h) (encode value)))
+
+
+writeStamped_ : File.Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeStamped_ writer path encode value =
+    T5.IO.chain header <| \h ->
+    File.writeWith_ writer path (replace path (Kernel.Builder.append (Kernel.Builder.byteString h) (encode value)))
+
+
+writeWhole : File.Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeWhole writer path encode value =
+    File.writeWith writer path (replace path (encode value))
+
+
+writeWhole_ : File.Writer t -> String -> (a -> Kernel.Builder.Builder) -> a -> T5.IO.IO ()
+writeWhole_ writer path encode value =
+    File.writeWith_ writer path (replace path (encode value))
+
+
+{-| A temporary file in the folder, then a rename: a stopped build leaves the old file or none.
+-}
+replace : String -> Kernel.Builder.Builder -> T5.IO.IO ()
+replace path builder =
+    let
+        dir =
+            T5.FilePath.takeDirectory path
+    in
+    T5.IO.chain (Kernel.IO.createDirectoryIfMissing True dir) <| \_ ->
+    T5.IO.chain (Kernel.IO.doesDirectoryExist path) <| \isDirectory ->
+    if isDirectory then
+        -- fails, naming the file itself
+        Kernel.IO.writeBytes path Kernel.ByteString.empty
+
+    else
+        T5.IO.chain (namedFile path (Kernel.IO.openBinaryTempFile dir ("new" ++ temporary))) <| \( temp, handle ) ->
+        T5.IO.catchIO
+            (T5.IO.chain (Kernel.IO.hPutBuilder handle builder) <| \_ ->
+             T5.IO.chain (Kernel.IO.hClose handle) <| \_ ->
+             Kernel.IO.renameFile temp path
+            )
+            (\e ->
+                T5.IO.chain (T5.IO.catchIO (Kernel.IO.hClose handle) (\_ -> T5.IO.ok ())) <| \_ ->
+                T5.IO.chain (Kernel.IO.removeFile temp) <| \_ ->
+                T5.IO.throwIO e
+            )
+
+
+{-| A folder that takes no new file fails with the folder's name; the report should name the file that was to be written.
+-}
+namedFile : String -> T5.IO.IO a -> T5.IO.IO a
+namedFile path action =
+    T5.IO.catchIO action <| \e ->
+    if T5.IO.isPermissionError e then
+        T5.IO.throwIO { e | path = Just path }
+
+    else
+        T5.IO.throwIO e
+
+
+temporary : String
+temporary =
+    ".ficus-tmp"
+
+
+
+-- PROJECT
+
+
+{-| Called with the project's lock held, before the build reads anything in `dir`. `d.dat` goes first: a stop between two
+removals leaves no `d.dat`, so the next build removes the rest. `i.dat` and `o.dat` must be there too.
+-}
+checkProject : String -> T5.IO.IO ()
+checkProject dir =
+    T5.IO.chain (hasStamp (T5.FilePath.combine dir "d.dat")) <| \stamped ->
+    T5.IO.chain (T5.IO.traverse (\f -> Kernel.IO.doesFileExist (T5.FilePath.combine dir f)) [ "i.dat", "o.dat" ]) <| \others ->
+    if stamped && List.all identity others then
+        T5.IO.ok ()
+
+    else
+        T5.IO.chain (remove (T5.FilePath.combine dir "d.dat")) <| \_ ->
+        T5.IO.chain (Kernel.IO.listDirectory dir) <| \names ->
+        T5.IO.map (\_ -> ()) (T5.IO.traverse (\n -> remove (T5.FilePath.combine dir n)) (List.filter isCacheFile names))
+
+
+isCacheFile : String -> Bool
+isCacheFile name =
+    List.member name [ "i.dat", "o.dat", "ficus-iface", "ficus-backend" ]
+        || List.member (T5.FilePath.takeExtension name) [ ".elmi", ".elmo", temporary ]
+
+
+{-| a file only: a directory of one of these names is left for the write to report
+-}
+remove : String -> T5.IO.IO ()
+remove path =
+    T5.IO.chain (Kernel.IO.doesFileExist path) <| \there ->
+    if there then
+        Kernel.IO.removeFile path
+
+    else
+        T5.IO.ok ()

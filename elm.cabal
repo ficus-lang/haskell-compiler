@@ -108,6 +108,8 @@ executable ficus
 
     other-modules:
         Bump
+        Chmod
+        Commands
         Develop
         Diff
         GuiApp
@@ -123,6 +125,7 @@ executable ficus
         HostReactor
         NativeHarden
         WebHtml
+        Gzip
         MakeRefusals
         WasmYield
         Threads
@@ -131,6 +134,8 @@ executable ficus
         Publish
         Repl
         Run
+        -- T5-E1: the main of the translated compiler (make and init); not called here
+        SelfMain
         -- TEST-1: `ficus test`
         FicusTest
         FicusTest.Find
@@ -309,8 +314,14 @@ executable ficus
         Ficus.Reach
         Ficus.ScriptEscape
         Ficus.JsVector
+        Ficus.TextScan
+        Ficus.Mono.Unescape
         Ficus.JsVecElab
         Ficus.Mono.Layout
+        Ficus.Mono.Fixed
+        Ficus.Mono.CapsInc
+        Ficus.Mono.CapsOf
+        Ficus.Mono.Reach
         Ficus.Mono.Free
         Ficus.Mono.Hoist
         Ficus.Mono.Erase
@@ -341,6 +352,7 @@ executable ficus
         Ficus.Mono.RecAbi
         Ficus.Mono.Twin
         Ficus.Mono.Unbox
+        Ficus.Mono.UnboxBoxedField
         Ficus.Mono.UnboxCapture
         Ficus.Mono.RcCheck
         Ficus.Mono.ReprCheck
@@ -400,6 +412,7 @@ executable ficus
         Ficus.Mono.CGen
         Ficus.Mono.CGen.Base
         Ficus.Mono.CGen.CText
+        Ficus.Mono.CGen.LiteralGuard
         Ficus.Mono.CGen.Structs
         Ficus.Mono.CGen.Values
         Ficus.Mono.CGen.VectorHelpers

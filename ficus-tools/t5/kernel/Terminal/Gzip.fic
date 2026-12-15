@@ -1,0 +1,17 @@
+module Terminal.Gzip exposing (gzip)
+
+-- terminal/src/Gzip.hs (kernel, by hand; T5-E1): the system's zlib (t5_zlib.c, linked with -lz), with the parameters of the
+-- Haskell zlib package (level 9, window 15, memory level 8, default strategy, gzip header without fields), so the same bytes
+-- when both use the same zlib.
+
+import Kernel.ByteString exposing (ByteString)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+extern "t5_gzip" gzipBytes : Vector Word8 -> Vector Word8
+
+
+gzip : ByteString -> ByteString
+gzip bytes =
+    Kernel.ByteString.fromVector (gzipBytes (Kernel.ByteString.toVector bytes))

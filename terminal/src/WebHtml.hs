@@ -33,8 +33,6 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as BS8
 import qualified System.Info
 import qualified Data.ByteString.Builder as B
-import qualified Data.ByteString.Lazy as BL
-import qualified Codec.Compression.GZip as GZip
 import Data.Bits ((.&.), shiftL, shiftR, (.|.))
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
@@ -45,6 +43,7 @@ import qualified AST.Prim.Module as Module
 import qualified AST.Prim.TypeName as TypeName
 import qualified Elm.ModuleName as ModuleName
 import qualified Ficus.Dist as Dist
+import Gzip (gzip)
 import qualified WasmReactor
 
 
@@ -172,12 +171,6 @@ writeNativePage domRecover html moduleName program =
         <> "try {\n"
         <> "  globalThis.app = await init({ node: document.getElementById(\"elm\"), onTrace: window.__ficusTrace });\n"     -- GUI-R5d
         <> "}\n"
-
-
--- | WEB-size2: one gzip member without optional header fields (what ficGunzip of runtime/fic_wasm_unpack.js reads)
-gzip :: BS.ByteString -> BS.ByteString
-gzip =
-  BL.toStrict . GZip.compressWith GZip.defaultCompressParams { GZip.compressLevel = GZip.bestCompression } . BL.fromStrict
 
 
 -- | WEB-size: the shim as the embedded page carries it, without comment lines, blank lines and indentation. The code lines and

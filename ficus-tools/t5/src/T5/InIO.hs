@@ -38,10 +38,11 @@ showException p t = case expand p t of
   where io n = Var (Ref "T5.IO" (Just "T5.IO") n)
 
 
--- | `main :: IO ()` of the module Main is the program: what `exitWith` and a failure do to it is in `T5.IO.program`.
+-- | `main :: IO ()` of the module Main is the program: what `exitWith` and a failure do to it is in `T5.IO.program`. Also that of
+-- SelfMain (T5-E1: the translated compiler, `make` and `init` only).
 programMain :: String -> Top -> Top
 programMain m = \case
-  TopFun "main" (Just (TCon (Ref "T5.IO" _ "IO") _)) [] body | m == "Main" ->
+  TopFun "main" (Just (TCon (Ref "T5.IO" _ "IO") _)) [] body | m `elem` ["Main", "SelfMain"] ->
     TopFun "main" (Just (TCon (io "Program") [])) [] (App (Var (io "program")) [body])
   top -> top
   where io = Ref "T5.IO" (Just "T5.IO")

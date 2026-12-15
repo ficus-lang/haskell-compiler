@@ -53,7 +53,7 @@ def make(run, compiler, env, d, main):
     if rc: return rc, out
     # the sections: a small program does not have the runtime functions (fic_ffi_bytes ...) of the C functions that it does not use
     return run(["gcc", "-O1", "-w", "-ffp-contract=off", "-ffunction-sections", "-Wl,--gc-sections", "-I", os.path.join(ROOT, "runtime"), "main.c"]
-               + sources() + ["-o", "main", "-lm", "-lpthread"], d)
+               + sources() + ["-o", "main", "-lm", "-lpthread", "-lz"], d)
 
 
 def packages(run, cwd):
