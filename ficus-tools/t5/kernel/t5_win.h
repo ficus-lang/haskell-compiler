@@ -42,6 +42,7 @@ int t5_win_lock(int fd, int exclusive);                                         
 char *t5_win_realpath(const char *path);
 char *t5_win_readlink(const char *path);
 char *t5_win_home(void);                                                             /* the folder for the data of programs */
+char *t5_win_which(const char *name);                                                /* the program that a name without a separator means: from PATH only */
 /* argv ends with NULL; fds as t5_io.c's start(). 0 and *process, or an errno value */
 int t5_win_start(char **argv, const char *cwd, const int fds[3], void **process);
 int64_t t5_win_reap(void *process);                                                  /* waits; the exit code */
@@ -49,5 +50,11 @@ void t5_win_kill(void *process);
 void t5_win_ctlc(int ignore);
 /* the program with `text` as its input; what it writes, with \n at the line ends. 0 and *code, or an errno value */
 int t5_win_run(char **argv, const char *text, size_t n, char *out[2], size_t size[2], int64_t *code);
+
+/* t5_win_zip.c: what t5_http.c asks when it unpacks a package */
+const char *t5_win_zip_refuses(const char *path);                                    /* why this path of an archive is not written, or NULL */
+const char *t5_win_zip_link_refuses(const char *path, const char *target, size_t n);
+int t5_win_mkdirs(const char *path);                                                 /* with the folders above it */
+int t5_win_put(const char *path, const void *data, size_t n);
 #endif
 #endif

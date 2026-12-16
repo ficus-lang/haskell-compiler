@@ -7,6 +7,7 @@
 #include <shlobj.h>
 #include <errno.h>
 #include <process.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "t5_win.h"
@@ -159,12 +160,48 @@ static wchar_t *quote(wchar_t *to, const wchar_t *a) {
   return to;
 }
 
-/* cmd.exe runs a .bat and reads its arguments in its own way: what it would interpret cannot be passed safely */
+/* 1 for a program, 2 for a batch file, by the extension; 0 for any other (clang-19.1 has none) */
+static int program_kind(const char *name) {
+  size_t n = strlen(name);
+  if (n <= 4) return 0;
+  if (_stricmp(name + n - 4, ".exe") == 0 || _stricmp(name + n - 4, ".com") == 0) return 1;
+  return _stricmp(name + n - 4, ".bat") == 0 || _stricmp(name + n - 4, ".cmd") == 0 ? 2 : 0;
+}
+
+/* Only the absolute folders of PATH, in their order. CreateProcessW and SearchPathW look in the folder of this program and in the
+   current one first: a clang.exe in a project would be run. */
+char *t5_win_which(const char *name) {
+  const wchar_t *w = _wgetenv(L"PATH");
+  char *all, *path, *end, *found = NULL;
+  const char *more = program_kind(name) ? "" : ".exe";
+  if (*name == 0 || strpbrk(name, "/\\:") != NULL) { errno = ENOENT; return NULL; }
+  if (w == NULL) { errno = ENOENT; return NULL; }
+  all = path = t5_win_utf8(w);
+  for (; *path && found == NULL; path = *end ? end + 1 : end) {
+    size_t n;
+    char *s;
+    end = path + strcspn(path, ";");
+    n = (size_t)(end - path);
+    if (n >= 2 && *path == '"' && end[-1] == '"') { path++; n -= 2; }             /* as cmd.exe takes a folder in quotes */
+    if (n < 3 || !((path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || (strchr("\\/", path[0]) && strchr("\\/", path[1])))) continue;
+    s = t5_win_need(malloc(n + strlen(name) + 6));
+    sprintf(s, "%.*s%s%s%s", (int)n, path, strchr("\\/", path[n - 1]) ? "" : "\\", name, more);
+    if (t5_win_access(s, 1) == 0) {
+      t5_win_status st;
+      if (t5_win_stat(s, &st) == 0 && !S_ISDIR(st.st_mode)) found = s;
+    }
+    if (found == NULL) free(s);
+  }
+  free(all);
+  if (found == NULL) errno = ENOENT;
+  return found;
+}
+
+/* cmd.exe runs a .bat and reads its command line in its own way: what it would interpret cannot be passed safely */
 static int batch_refuses(char **argv) {
-  size_t n = strlen(argv[0]);
   int i;
-  if (n < 4 || (_stricmp(argv[0] + n - 4, ".bat") != 0 && _stricmp(argv[0] + n - 4, ".cmd") != 0)) return 0;
-  for (i = 1; argv[i]; i++) if (strpbrk(argv[i], "\"%!&|<>^\r\n")) return 1;
+  if (program_kind(argv[0]) != 2) return 0;
+  for (i = 0; argv[i]; i++) if (strpbrk(argv[i], "\"%!&|<>^\r\n")) return 1;
   return 0;
 }
 
@@ -185,15 +222,15 @@ static wchar_t *command_line(char **argv) {
   return line;
 }
 
-/* streams: what the child gets, NULL for none */
-static int launch(char **argv, const char *cwd, const HANDLE streams[3], void **process) {
+/* streams: what the child gets, NULL for none. program: its full path, or NULL when argv[0] is a path */
+static int launch_at(const char *program, char **argv, const char *cwd, const HANDLE streams[3], void **process) {
   STARTUPINFOEXW s;
   PROCESS_INFORMATION made;
   HANDLE mine[3] = { NULL, NULL, NULL }, list[3];
   SIZE_T size = 0;
   DWORD e = 0, n = 0;
   int i, ok;
-  wchar_t *line, *dir = NULL;
+  wchar_t *line, *dir = NULL, *app = NULL;
   if (batch_refuses(argv)) return EINVAL;
   if (cwd) { dir = t5_win_wide(cwd, 0); if (dir == NULL) return errno; bare(dir); }
   for (i = 0; i < 3; i++) {
@@ -210,15 +247,29 @@ static int launch(char **argv, const char *cwd, const HANDLE streams[3], void **
   InitializeProcThreadAttributeList(s.lpAttributeList, 1, 0, &size);
   if (n) UpdateProcThreadAttribute(s.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, list, n * sizeof *list, NULL, NULL);
   line = command_line(argv);
-  ok = CreateProcessW(NULL, line, NULL, NULL, n != 0, EXTENDED_STARTUPINFO_PRESENT, NULL, dir, &s.StartupInfo, &made);
+  if (program) app = t5_win_utf16(program);
+  ok = CreateProcessW(app, line, NULL, NULL, n != 0, EXTENDED_STARTUPINFO_PRESENT, NULL, dir, &s.StartupInfo, &made);
   if (!ok) e = GetLastError();
   DeleteProcThreadAttributeList(s.lpAttributeList);
-  free(s.lpAttributeList); free(line); free(dir);
+  free(s.lpAttributeList); free(line); free(dir); free(app);
   for (i = 0; i < 3; i++) if (mine[i]) CloseHandle(mine[i]);
   if (!ok) return errno_of(e);
   CloseHandle(made.hThread);
   *process = made.hProcess;
   return 0;
+}
+
+static int launch(char **argv, const char *cwd, const HANDLE streams[3], void **process) {
+  char *given = argv[0], *program;
+  int e;
+  if (strpbrk(given, "/\\") != NULL) return launch_at(NULL, argv, cwd, streams, process);
+  program = t5_win_which(given);
+  if (program == NULL) return errno;
+  if (program_kind(program) == 2) argv[0] = program;               /* cmd.exe would search for the bare name, the current folder first */
+  e = launch_at(program, argv, cwd, streams, process);
+  argv[0] = given;
+  free(program);
+  return e;
 }
 
 int t5_win_start(char **argv, const char *cwd, const int fds[3], void **process) {

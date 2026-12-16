@@ -849,36 +849,30 @@ firstEnv names default =
                 )
 
 
-{-| Windows: a name without an extension is that of an .exe.
+{-| Windows: the search of t5_win_proc.c, the same one that starts a program (Haskell's SearchPath looks in the current folder first).
 -}
 findExecutable : String -> IO (Maybe String)
-findExecutable given =
-    let
-        name =
-            if onWindows && T5.FilePath.takeExtension given == "" then
-                given ++ ".exe"
-
-            else
-                given
-    in
+findExecutable name =
     if T5.FilePath.isAbsolute name then
         findIn name [ "" ]
+
+    else if onWindows then
+        T5.IO.map
+            (\path ->
+                if path == "" then
+                    Nothing
+
+                else
+                    Just path
+            )
+            (Task.mapError never (whichRaw name))
 
     else
         T5.IO.chain (lookupEnv "PATH")
             (\path ->
                 case path of
                     Just directories ->
-                        findIn name
-                            (String.split
-                                (if onWindows then
-                                    ";"
-
-                                 else
-                                    ":"
-                                )
-                                directories
-                            )
+                        findIn name (String.split ":" directories)
 
                     Nothing ->
                         T5.IO.throwIO { kind = T5.IO.NoSuchThing, location = "getEnv", description = "no environment variable", path = Just "PATH" }
@@ -1219,6 +1213,7 @@ extern task "t5_io_chmod" chmodRaw : Int -> String -> Task String ()
 extern task "t5_io_realpath" realpathRaw : String -> Task String String
 extern task "t5_io_readlink" readlinkRaw : String -> Task String String
 extern task "t5_io_home" homeRaw : Task String String
+extern task "t5_io_which" whichRaw : String -> Task Never String
 extern task "t5_io_spawn" spawnRaw : String -> String -> String -> Bool -> Int -> Int -> Int -> Task String Int
 extern task "t5_io_wait" waitRaw : Int -> Task String Int
 extern task "t5_io_end" endRaw : Int -> Task Never ()

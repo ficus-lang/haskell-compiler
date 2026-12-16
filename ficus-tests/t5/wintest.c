@@ -2,6 +2,7 @@
      args A...      prints each argument in <> and its current directory's last name, ends with 7
      flood          copies its input to stdout and writes as much to stderr, 1 MB each, while it still reads
      hold FILE MS   takes the lock, prints "held", keeps it
+     who            prints the path of the program
      handles N      "open" when N is here the parent's handle of child.txt */
 #include <errno.h>
 #include <fcntl.h>
@@ -46,6 +47,7 @@ int main(int argc, char **argv) {
     Sleep((DWORD)atoi(argv[3]));
     return 0;
   }
+  if (argc > 1 && strcmp(argv[1], "who") == 0) { puts(self); return 0; }
   if (argc > 2 && strcmp(argv[1], "handles") == 0) {
     static wchar_t w[4096];
     puts(GetFinalPathNameByHandleW((HANDLE)(intptr_t)atoi(argv[2]), w, 4096, 0) && wcsstr(w, L"child.txt") ? "open" : "closed");
@@ -67,8 +69,32 @@ int main(int argc, char **argv) {
   check(n == i, "every argument arrives as it was");
   args[0] = "no such program"; args[1] = NULL;
   check(t5_win_run(args, "", 0, out, size, &code) == ENOENT, "a missing program is ENOENT");
-  args[0] = "x.bat"; args[1] = "a&b"; args[2] = NULL;
+  args[0] = ".\\x.bat"; args[1] = "a&b"; args[2] = NULL;
   check(t5_win_run(args, "", 0, out, size, &code) == EINVAL, "a .bat does not get an & ");
+
+  /* a name is searched in the absolute folders of PATH only: the false ones here, in the current folder and in this program's, never run */
+  { static const char *const names[] = { "clang.exe", "clang-19.1.exe", "only here.exe", "sub\\clang.exe", "bin \xce\xbb\\clang.exe", "bin \xce\xbb\\clang-19.1.exe", NULL };
+    char *here = t5_win_cwd(), path[8192], *old = t5_win_utf8(_wgetenv(L"PATH"));
+    const char *const callers[] = { "clang", "clang.exe", "CLANG.EXE", "clang-19.1", NULL };
+    wchar_t *from = t5_win_utf16(self);
+    t5_win_mkdir("sub"); t5_win_mkdir("bin \xce\xbb");
+    for (i = 0; names[i]; i++) { wchar_t *to = t5_win_utf16(names[i]); CopyFileW(from, to, FALSE); free(to); }
+    fd = t5_win_open("tool.bat", O_WRONLY | O_CREAT | O_TRUNC, 0666); t5_win_write(fd, "@echo false\r\n", 13); t5_win_close(fd);
+    fd = t5_win_open("bin \xce\xbb\\tool.bat", O_WRONLY | O_CREAT | O_TRUNC, 0666); t5_win_write(fd, "@echo right %1\r\n", 16); t5_win_close(fd);
+    args[1] = "who"; args[2] = NULL;
+    sprintf(path, ".;;sub;%s;C:sub;\"\";bin \xce\xbb", here + 2);      /* none is absolute (here + 2: without its drive) */
+    t5_win_setenv("PATH", path);
+    for (i = 0, n = 0; callers[i]; i++) { args[0] = (char *)callers[i]; n += t5_win_which(callers[i]) == NULL && t5_win_run(args, "", 0, out, size, &code) == ENOENT; }
+    check(n == 4, "folders of PATH that are not absolute are not searched, nor the current one");
+    sprintf(path, ".;sub;%s\\missing;\"%s\\bin \xce\xbb\";%s\\sub", here, here, here);
+    t5_win_setenv("PATH", path);
+    for (i = 0, n = 0; callers[i]; i++) { args[0] = (char *)callers[i]; out[0] = NULL; e = t5_win_run(args, "", 0, out, size, &code); n += e == 0 && code == 0 && strstr(out[0], "\\bin \xce\xbb\\") != NULL; }
+    check(n == 4, "the first absolute folder that has it");
+    args[0] = "only here"; check(t5_win_run(args, "", 0, out, size, &code) == ENOENT, "a program of the current folder is not found by its name");
+    args[0] = ".\\only here.exe"; check(t5_win_run(args, "", 0, out, size, &code) == 0 && code == 0, "but by its path");
+    args[0] = "tool.bat"; args[1] = "x"; e = t5_win_run(args, "", 0, out, size, &code); check(e == 0 && size[0] >= 7 && memcmp(out[0], "right x", 7) == 0, "a batch file of PATH, not the one here");
+    args[1] = "a&b"; check(t5_win_run(args, "", 0, out, size, &code) == EINVAL, "and not with an &");
+    t5_win_setenv("PATH", old); }
 
   /* both streams full while the input is still being written */
   n = 1 << 20; big = malloc(n);

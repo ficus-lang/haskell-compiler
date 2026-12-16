@@ -638,6 +638,19 @@ int t5_io_home(fic_str *ok, fic_str *err) {
 
 /* ---- processes */
 
+/* Windows: the path of the program that a name without a separator means, "" for none. Other systems: findExecutable looks itself */
+int t5_io_which(const char *p, size_t n, fic_str *ok) {
+#ifdef _WIN32
+  char *name = c_path(p, n), *s = name ? t5_win_which(name) : NULL;
+  *ok = fic_ffi_string(s ? s : "", s ? strlen(s) : 0);
+  free(name); free(s);
+#else
+  (void)p; (void)n;
+  *ok = fic_ffi_string("", 0);
+#endif
+  return 0;
+}
+
 /* the arguments: each with a NUL after it; the program is the first */
 static char **c_args(char *prog, char *text, size_t n) {
   size_t count = 0, i;
