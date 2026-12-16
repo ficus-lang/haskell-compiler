@@ -2,7 +2,7 @@
  * new folder out1, out2, .. and writes one PASS, FAIL or INFO line each to results.txt and the screen. Nothing of ficus's own code is in it.
  * A copy of it with another name is a false compiler: it writes its path into the file that KIT_MARK names and ends with 1.
  * A line of cases.txt, with | between the fields:
- *   copy|FROM|TO            a folder of the kit into the work folder
+ *   copy|FROM|TO            a folder of the kit into the work folder (`*240`: under)
  *   false|PATH              a false compiler there
  *   KIND|NAME|FOLDER|HOME|EXIT|EXPECTED|OUTPUT|ARGUMENTS    ficus.exe, in FOLDER, with ELM_HOME=HOME; EXPECTED is a file in expected\
  *     file    OUTPUT is byte for byte EXPECTED          text    stdout is; OUTPUT, if any: the file in expected\ that stdin is
@@ -30,7 +30,18 @@ static wchar_t path0[32768];
 
 static wchar_t *wide(const char *s) { int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0); wchar_t *w = malloc((size_t)n * sizeof *w); MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n); return w; }
 static char *utf8(const wchar_t *w) { int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL); char *s = malloc((size_t)n); WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL); return s; }
-static wchar_t *under(const wchar_t *top, const char *rel) { wchar_t *r = wide(rel), *w = malloc((wcslen(top) + wcslen(r) + 2) * sizeof *w); wsprintfW(w, L"%s", top); if (*r) { wcscat(w, L"\\"); wcscat(w, r); } free(r); return w; }
+/* TOP\REL. REL `*N`: a folder in TOP whose whole path has N characters (at least one letter each in three names) */
+static wchar_t *under(const wchar_t *top, const char *rel) {
+  if (rel[0] == '*' && rel[1] >= '0' && rel[1] <= '9') {
+    size_t have = wcslen(top), n = (size_t)atol(rel + 1), i;
+    wchar_t *w;
+    if (n < have + 6) n = have + 6;
+    w = malloc((n + 1) * sizeof *w); wcscpy(w, top);
+    for (i = have; i < n; i++) w[i] = i == have || i == have + (n - have) / 3 || i == have + 2 * ((n - have) / 3) ? L'\\' : L'y';
+    w[n] = 0; return w;
+  }
+  wchar_t *r = wide(rel), *w = malloc((wcslen(top) + wcslen(r) + 2) * sizeof *w); wsprintfW(w, L"%s", top); if (*r) { wcscat(w, L"\\"); wcscat(w, r); } free(r); return w;
+}
 static wchar_t *longer(const wchar_t *path) { wchar_t *w = malloc((wcslen(path) + 5) * sizeof *w); wcscpy(w, L"\\\\?\\"); wcscat(w, path); return w; }
 
 static void say(const char *line) { fprintf(results, "%s\r\n", line); fflush(results); printf("%s\n", line); fflush(stdout); }

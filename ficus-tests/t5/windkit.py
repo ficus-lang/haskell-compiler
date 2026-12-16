@@ -127,7 +127,7 @@ def main():
     p = subprocess.run(winsmoke.CAP + [ref, "test", "tests/SmokeTests.elm", "--seed", "42", "--fuzz", "25"], cwd=os.path.join(work, "p", "tests"), env=env, capture_output=True, text=True)
     if "Running " not in p.stdout: sys.exit("windkit: ficus test: %s" % (p.stdout + p.stderr))
     put("tests.txt", "\n".join(l for l in p.stdout.split("\n") if not l.startswith("Duration:"))); tests_code = p.returncode
-    deep = "\\".join(["deep " + "y" * 60] * 4); long_project = "\\".join(["deep " + "y" * 60] * 3)     # this one is a current directory: below 260
+    deep = "\\".join(["deep " + "y" * 60] * 4); long_project = "*240"     # kit.exe: a folder whose whole path has 240 characters; a current directory must be below 260
     cases += ["native", "copy|projects|native plain", "copy|projects|" + odd + " 2", "copy|projects\\native|" + long_project]
     for where in ("native plain", odd + " 2"):
         cases.append("text|ficus run, %s|%s\\native|home|43|echo.txt|stdin.txt|run src/Echo.fic %s" % (where, where, quoted))
@@ -138,10 +138,10 @@ def main():
     cases += ["text|a c-ffi shim|%s\\shim|home|0|shim.txt||run src/Shim.fic" % (odd + " 2"),
               "text|the exit code of a crash goes through ficus run|%s\\shim|home|-1073741819|shim.txt||run src/Shim.fic -- crash" % (odd + " 2"),
               "ctrlc|Ctrl+C during ficus run|%s\\shim|home|-1073741510|ctrlc.txt||60 ..\\..\\..\\bin\\ficus.exe run src/Shim.fic -- wait here" % (odd + " 2"),
-              "text|ficus test|%s\\tests|home|%d|tests.txt||test tests\\SmokeTests.elm --seed 42 --fuzz 25" % (odd + " 2", tests_code)]
+              "text|ficus test|%s\\tests|home|%d|tests.txt||test tests/SmokeTests.elm --seed 42 --fuzz 25" % (odd + " 2", tests_code)]
     for f in ("clang", "gcc", "x86_64-w64-mingw32-clang"): cases.append("false|%s\\%s.exe" % (n, f))
     cases += ["beside|false compilers in the project, llvm-mingw beside ficus.exe|%s|home|0|none|nothing here|make src/Echo.fic --output=d" % n,
-              "maybe|ficus run in a project folder of about 240 characters (the C file has over 260)|%s|home|43|echo.txt|stdin.txt|run src/Echo.fic %s" % (long_project, quoted),
+              "maybe|ficus run in a project folder of 240 characters (the C file has over 260)|%s|home|43|echo.txt|stdin.txt|run src/Echo.fic %s" % (long_project, quoted),
               "maybe|--output in a path of over 260 characters|%s|home|0|empty.txt||make src/Echo.fic --report=json --output=%s" % (n, '"' + deep + "\\" + "z" * 60 + '"')]
     open(os.path.join(kit, "cases.txt"), "w").write("\r\n".join(cases) + "\r\n")
     open(os.path.join(kit, "README.txt"), "w", newline="").write((README % commit).replace("\n", "\r\n"))
