@@ -99,4 +99,4 @@ Linux: `e1smoke.py --only run,init`, the self-hosted compiler against Haskell's,
   `winself.py --full`, by hand after a change to the Windows layer, `Win64.hs` or `WinHost.hs`. 75 checks in 343 s with the stage 1 of `fixedpoint` (all of them, with -O0: 621 s); each TLS request waits 10 s in this Wine.
 
 **Not seen on real Windows:** Ctrl+C on its console, Defender and SmartScreen with programs just built, a path over 260 characters with its file system, and
-`run.bat`'s unpacking (Wine has no `tar.exe`). **Kit:** `windkit.py`; the zip of llvm-mingw goes beside `run.bat` or stays in Downloads.
+`run.bat`'s unpacking (Wine has no `tar.exe`). **Kit:** `windkit.py`, 61 checks, 0 failed under Wine; the zip of llvm-mingw goes beside `run.bat` or stays in Downloads.
