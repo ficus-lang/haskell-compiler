@@ -20,9 +20,12 @@ static int fx_ndenied;
 static ACL *fx_old[16];
 static PSECURITY_DESCRIPTOR fx_sd[16];
 
+static int fx_rights(int k, DWORD mask);
 static void fx_skip(const char *why, unsigned long err) {
   char p[300];
   FILE *f;
+  int k;
+  for (k = 0; k < fx_ndenied; k++) if (fx_old[k] != NULL) fx_rights(k, 0);
   snprintf(p, sizeof p, "out\\%s.skip", fx_name);
   f = fopen(p, "wb");
   if (err != 0) fprintf(f, "%s (error %lu)\n", why, err); else fprintf(f, "%s\n", why);

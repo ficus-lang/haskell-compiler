@@ -59,6 +59,7 @@ def main():
     title = "ficus-win-kit" + ("-%s-%s" % (a.label, commit) if a.label else "")
     kit, work = os.path.join(out, title), os.path.join(out, "work")
     for d in (kit, work):
+        subprocess.run(["chmod", "-R", "u+rwX", d], capture_output=True)      # a case that was broken off leaves a folder without rights
         shutil.rmtree(d, ignore_errors=True)
     for d in (os.path.join(kit, "exe"), os.path.join(kit, "expected"), work):
         os.makedirs(d)
