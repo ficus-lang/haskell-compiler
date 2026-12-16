@@ -1,0 +1,44 @@
+module Main exposing (main)
+
+-- WIN-C: the name of the zone and its offset now (FIC_TIME), in minutes east of UTC
+
+import Cli
+import Console
+import Task
+import Time
+
+
+minutes : Time.Zone -> Time.Posix -> Int
+minutes zone now =
+    let
+        m z =
+            Time.toHour z now * 60 + Time.toMinute z now
+    in
+    -- -720 .. 719
+    modBy 1440 (m zone - m Time.utc + 720) - 720
+
+
+main : Cli.Program
+main =
+    Cli.program never
+        (Task.map3 (\name zone now -> ( name, minutes zone now ))
+            Time.getZoneName
+            Time.here
+            Time.now
+            |> Task.andThen
+                (\( name, offset ) ->
+                    Console.printLine
+                        ("zone "
+                            ++ (case name of
+                                    Time.Name n ->
+                                        n
+
+                                    Time.Offset n ->
+                                        "without a name"
+                               )
+                            ++ " "
+                            ++ String.fromInt offset
+                        )
+                )
+            |> Task.map (\_ -> 0)
+        )

@@ -1,0 +1,28 @@
+module Main exposing (main)
+
+-- WIN-C: every watch of a refused connection is told, whenever it begins (shim.c). Built twice for Windows: the second time with
+-- FIC_WIN_OLD_POLL, whose WSAPoll says nothing of it, as before Windows 10 2004
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+extern task async "r_refused" refused : Int -> Task Int Int
+
+
+show : String -> Int -> Task Int ()
+show name mode =
+    refused mode |> Task.andThen (\n -> Console.printLine (name ++ ": " ++ String.fromInt n))
+
+
+main : Cli.Program
+main =
+    Cli.program String.fromInt
+        (show "refused before the watch" 0
+            |> Task.andThen (\_ -> show "refused while watched" 1)
+            |> Task.andThen (\_ -> show "the watch is replaced before it is told" 2)
+            |> Task.andThen (\_ -> show "two watches" 3)
+            |> Task.andThen (\_ -> show "closed, and a new socket" 4)
+            |> Task.map (\_ -> 0)
+        )

@@ -1,0 +1,43 @@
+module Main exposing (main)
+
+-- WIN-C: the reader of stdout or stderr goes away: exit code 141 on both systems. MODE says what is written; without an end to it, the
+-- program ends only because of the pipe
+
+import Cli
+import Console
+import Process
+import Task exposing (Task)
+
+
+lines : (String -> Task Never ()) -> Int -> Task Never ()
+lines put n =
+    put ("line " ++ String.fromInt n) |> Task.andThen (\_ -> lines put (n + 1))
+
+
+main : Cli.Program
+main =
+    Cli.program never
+        (Cli.getEnv "MODE"
+            |> Task.andThen
+                (\mode ->
+                    case mode of
+                        Just "out" ->
+                            lines Console.printLine 0 |> Task.map (\_ -> 0)
+
+                        Just "err" ->
+                            lines (\s -> Console.eprint (s ++ "\n")) 0 |> Task.map (\_ -> 0)
+
+                        -- the first line is read, the last one waits in the buffer until the program ends with 3
+                        Just "end" ->
+                            Console.printLine "line 0"
+                                |> Task.andThen (\_ -> Process.sleep 500)
+                                |> Task.andThen (\_ -> Console.printLine "last")
+                                |> Task.map (\_ -> 3)
+
+                        -- nothing is written after the reader has gone
+                        _ ->
+                            Console.printLine "line 0"
+                                |> Task.andThen (\_ -> Process.sleep 500)
+                                |> Task.map (\_ -> 3)
+                )
+        )

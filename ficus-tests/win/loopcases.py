@@ -12,6 +12,7 @@ TESTS = os.path.dirname(HERE)
 RUNTIME = os.path.join(os.path.dirname(TESTS), "runtime")
 sys.path[:0] = [os.path.join(TESTS, "io"), os.path.join(TESTS, "attach")]
 import run as io  # noqa: E402
+import fscases  # noqa: E402
 
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 # cases of ficus-tests/io: stdin from a file, a pipe (in pieces, late, held open), NUL and closed; the FIC_TIME rules; input ports
@@ -55,7 +56,7 @@ def add_all(kit, work, elm, mingw, env, register, full=False, only=None):
     """builds every case into `kit` and registers it: register(name, exit code)"""
     for d in ("cases", "out"):
         os.makedirs(os.path.join(kit, d), exist_ok=True)
-    sh([mingw, "-std=gnu99", "-O2", os.path.join(HERE, "runcase.c"), "-o", os.path.join(kit, "runcase.exe"), "-static"])
+    sh([mingw, "-std=gnu99", "-O2", os.path.join(HERE, "runcase.c"), "-o", os.path.join(kit, "runcase.exe"), "-static", "-ladvapi32"])
 
     def want(name):
         return only is None or name in only
@@ -68,9 +69,9 @@ def add_all(kit, work, elm, mingw, env, register, full=False, only=None):
         ej["ficus"] = {"c-ffi": {"sources": ["c/" + os.path.basename(f) for f in shims], "include-dirs": [RUNTIME]}}
         json.dump(ej, open(proj + "/elm.json", "w"))
 
-    def build(proj, main, name, shims=()):
+    def build(proj, main, name, shims=(), cc=None):
         """(Windows executable, Linux executable) of one program, both from the C of the Windows build"""
-        sh([elm, "make", main, "--output=" + name, "--target=win64", "--cc=" + mingw, "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
+        sh([elm, "make", main, "--output=" + name, "--target=win64", "--cc=" + (cc or mingw), "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
         lin = os.path.join(proj, name + ".linux")
         sh(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "-w", "-I" + RUNTIME, os.path.join(proj, "elm-stuff", "ficus-native", name + ".exe.c")] + list(shims)
            + ["-o", lin, "-lm", "-lpthread"])
@@ -108,16 +109,20 @@ def add_all(kit, work, elm, mingw, env, register, full=False, only=None):
         open(os.path.join(kit, "cases", name + ".txt"), "w").write("\n".join(t) + "\n")
         register(name, code)
 
-    def one(name, src, shims=(), extra=None):
-        spec = dict(spec_of(src), **(extra or {}))
+    def program(name, src, spec, shims=(), cc=None):
         proj = os.path.join(work, "l_" + name)
         io.setup(src, proj, deps=spec.get("deps", ()))
         ej = json.load(open(proj + "/elm.json"))
         for d in ej["dependencies"]["direct"]: ej["dependencies"]["indirect"].pop(d, None)
         json.dump(ej, open(proj + "/elm.json", "w"))
         if shims: settings(proj, shims)
-        case(name, build(proj, io.main_file(proj), name, shims), spec)
+        return build(proj, io.main_file(proj), name, shims, cc)
 
+    def one(name, src, shims=(), extra=None, cc=None):
+        spec = dict(spec_of(src), **(extra or {}))
+        case(name, program(name, src, spec, shims, cc), spec)
+
+    fscases.add_all(kit, work, want, program, one, mingw, register)      # WIN-C
     cases = os.path.join(HERE, "cases")
     if want("win-watch"): one("win-watch", os.path.join(cases, "win-watch"), [os.path.join(cases, "win-watch", "shim.c")])
     if want("win-reactor"): reactor(kit, work, elm, mingw, env, case, settings)

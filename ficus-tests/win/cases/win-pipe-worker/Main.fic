@@ -1,0 +1,23 @@
+port module Main exposing (main)
+
+-- WIN-C: as win-pipe, without Cli: a port message in every step, until the reader of stdout goes away
+
+import Process
+import Task
+
+
+port output : String -> Cmd msg
+
+
+again : Cmd ()
+again =
+    Task.perform (\_ -> ()) (Process.sleep 0)
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init = \_ -> ( 0, again )
+        , update = \_ n -> ( n + 1, Cmd.batch [ output ("message " ++ String.fromInt n), again ] )
+        , subscriptions = \_ -> Sub.none
+        }

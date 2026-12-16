@@ -1,0 +1,127 @@
+module Main exposing (main)
+
+{-| WIN-C (docs/notes/WIN-C.md): names that Windows cannot have, devices, upper and lower case, both separators. case.json lists what differs from Linux
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    steps
+        ([ try "write a\\b" (FS.createDirectory "dir" |> Task.andThen (\_ -> FS.writeText "dir\\back.txt" "b")) done
+         , try "read dir/back.txt" (FS.readText "dir/back.txt") identity
+         , try "read mixed" (FS.readText ".\\dir/back.txt") identity
+         , try "write Case.txt" (FS.writeText "Case.txt" "1") done
+         , FS.exists "case.TXT" |> Task.map (\b -> "exists case.TXT: " ++ (if b then "yes" else "no"))
+         , try "rename to case.txt" (FS.rename "Case.txt" "case.txt") done
+         , try "rename dir to Dir" (FS.rename "dir" "Dir") done
+         , try "list ." (FS.listDirectory ".") (String.join "|")
+         , try "dots after a missing folder" (FS.readText "nodir/../case.txt") identity
+         , try "write to the null device" (FS.writeText "NUL" "gone") done
+         , try "read the null device" (FS.readText "nul") identity
+         ]
+            ++ List.concatMap bad [ "a.", "a ", "d./x", "ab:c", "a<b", "a>b", "a\"b", "a|b", "a?b", "a*b", "tab\tx", "CON", "aux", "COM1", "lpt9" ]
+            ++ [ FS.writeText "aux.txt" "x"
+                    |> Task.andThen (\_ -> FS.readText "aux.txt")
+                    |> Task.andThen (\s -> FS.removeFile "aux.txt" |> Task.map (\_ -> s))
+                    |> Task.map (\s -> "aux.txt: " ++ (if s == "x" then "a file, or refused" else "wrong"))
+                    -- Windows 11 has such files, Windows 10 takes the name for the device
+                    |> Task.onError (\e -> Task.succeed ("aux.txt: " ++ (if e.code == "EINVAL" then "a file, or refused" else describe e)))
+               , try "left" (FS.listDirectory ".") (String.join "|")
+               ]
+        )
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+
+
+bad : String -> List (Task Never String)
+bad n =
+    let
+        code label t =
+            t |> Task.map (\_ -> label ++ " " ++ n ++ ": done") |> Task.onError (\e -> Task.succeed (label ++ " " ++ n ++ ": " ++ e.code))
+    in
+    [ code "read" (FS.readText n)
+    , code "write" (FS.writeText n "x")
+    , code "append" (FS.appendText n "y")
+    , code "mkdir" (FS.createDirectory n)
+    , code "mkdir -p" (FS.createDirectoryAll (n ++ "/sub"))
+    , code "rename to" (FS.writeText "t" "t" |> Task.andThen (\_ -> FS.rename "t" n))
+    , code "list" (FS.listDirectory n)
+    , code "remove" (FS.removeFile n)
+    ]

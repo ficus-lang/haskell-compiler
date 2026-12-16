@@ -357,8 +357,10 @@ static int fic_win_fs_mkdir(const char *path) {
 
 /* the directory and the missing ones above it: 0, or the Windows error */
 static unsigned long fic_win_fs_make_all(wchar_t *w) {
-  wchar_t *s;
+  wchar_t *s = wcsrchr(w, L'\\'), dev[16];
   unsigned long e;
+  dev[0] = 0;
+  if (s != NULL && s[1] != 0 && GetFullPathNameW(s + 1, 16, dev, NULL) < 16 && wcsncmp(dev, L"\\\\.\\", 4) == 0) return 87;    /* CON/x: EINVAL */
   if (CreateDirectoryW(w, NULL)) return 0;
   e = GetLastError();
   if (fic_win_fs_isdir(w)) return 0;

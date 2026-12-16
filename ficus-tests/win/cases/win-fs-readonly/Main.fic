@@ -1,0 +1,103 @@
+module Main exposing (main)
+
+{-| WIN-C (docs/notes/WIN-C.md): read-only files (Linux: mode 444)
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+import Time
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    steps
+        [ try "read" (FS.readText "ro") identity
+        , try "write" (FS.writeText "ro" "x") done
+        , try "append" (FS.appendText "ro" "x") done
+        , try "mode" (FS.metadata "ro") (\m -> String.fromInt m.mode)
+        , try "mode of another" (FS.metadata "rw") (\m -> String.fromInt m.mode)
+        , try "mode of a directory" (FS.metadata "dir") (\m -> String.fromInt m.mode)
+        , try "rename onto" (FS.rename "rw" "ro") done
+        , try "read it" (FS.readText "ro") identity
+        , try "rename it" (FS.rename "ro2" "ro3") done
+        , try "mode after" (FS.metadata "ro3") (\m -> String.fromInt m.mode)
+        , try "remove" (FS.removeFile "ro3") done
+        , try "write a hidden file" (FS.writeText ".hidden" "new") done
+        , try "read the hidden file" (FS.readText ".hidden") identity
+        , try "list" (FS.listDirectory ".") (String.join "|")
+        ]
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
