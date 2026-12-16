@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""windkit.py --exe ficus.exe --ref FICUS --out DIR [--winhost ZIP] [--wine PREFIX]
+"""windkit.py --exe ficus.exe --ref FICUS --out DIR [--winhost DIR] [--wine PREFIX]
 WIN-D2: a kit to run on a real Windows: ficus.exe, a package home with what the programs need (nothing compiled), the programs of
 winsmoke.py, the files that the Linux compiler REF of the same commit makes of them, wintest.exe, and kit.exe (windkit.c), which runs
-all of it without a network. WIN-D3: programs are also built, run and tested, when there is an llvm-mingw that runs on Windows: --winhost puts its
-zip into the kit, else the user puts it there (README.txt); under Wine winstand.c is in its place. DIR/ficus-win-kit-WIN-D-COMMIT and its .zip. --wine: the kit is tried in a copy, not in DIR."""
+all of it without a network. WIN-D3: programs are also built, run and tested, when there is an llvm-mingw that runs on Windows: the user puts its
+zip beside run.bat (README.txt; with it the kit would have 200 MB). DIR/ficus-win-kit-WIN-D-COMMIT and its .zip. --wine: the kit is tried in a copy, not in DIR, with the
+unpacked llvm-mingw of --winhost (Wine has no tar.exe, so run.bat does not unpack it there), or with winstand.c in its place."""
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,12 +18,12 @@ ROOT = e1build.ROOT
 README = """ficus.exe on Windows: test kit
 
 1. Unzip the whole folder to a short path, for example C:\\ficus-kit (do not run from inside the zip).
-2. Double-click run.bat. If SmartScreen asks: More info, Run anyway.
-   Please do step 2a first: it adds the C compiler, without which nothing is built as a Windows program.
-2a. Put llvm-mingw-20261202-ucrt-x86_64.zip (the ucrt archive for Windows on x86_64, from
-   https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202 ) beside run.bat, or leave it in your Downloads folder. run.bat
-   unpacks it into share\\ficus\\llvm-mingw of the kit (once; about a minute). Do not unpack it yourself.
-3. It takes a few minutes and ends with a line  ---- N passed, M failed. Send back results.txt.
+2. Put llvm-mingw-20261202-ucrt-x86_64.zip (the C compiler; from
+   https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202 , the ucrt archive for Windows on x86_64) beside run.bat, or
+   leave it in your Downloads folder. Do not unpack it: run.bat does that, once, into share\\ficus\\llvm-mingw of this folder
+   (700 MB). Without it the kit runs, but builds no Windows programs.
+3. Double-click run.bat. If SmartScreen asks: More info, Run anyway.
+4. It takes some minutes and ends with a line  ---- N passed, M failed. Send back results.txt.
    When a line says FAIL, please also send the newest folder out1, out2, .. as a zip.
 
 Neither a network nor administrator rights are needed. The programs write only in this folder.
@@ -47,7 +48,6 @@ def main():
     if os.path.exists(kit): sys.exit("windkit: %s is there already" % kit)
     expected = os.path.join(kit, "expected"); os.makedirs(expected)
     os.makedirs(os.path.join(kit, "bin")); shutil.copy(a.exe, os.path.join(kit, "bin", "ficus.exe"))
-    if a.winhost: shutil.copy(a.winhost, kit)
     kernel = os.path.join(e1build.TOOL, "kernel")
     subprocess.run([a.mingw, "-O1", "-w", os.path.join(HERE, "windkit.c"), "-static", "-o", os.path.join(kit, "kit.exe")], check=True)
     stand = [a.mingw, "-O1", "-w", "-municode", os.path.join(HERE, "winstand.c"), "-static", "-lws2_32", "-o"]
@@ -162,9 +162,11 @@ def main():
         t = os.path.join(os.path.abspath(a.wine), "try"); shutil.rmtree(t, ignore_errors=True); os.makedirs(t)
         zipfile.ZipFile(z).extractall(t)
         wenv = dict(os.environ, WINEPREFIX=os.path.join(os.path.abspath(a.wine), "wine"), WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=")
-        if not a.winhost:
+        share = os.path.join(t, os.path.basename(kit), "share", "ficus"); os.makedirs(share)
+        if a.winhost: os.symlink(os.path.abspath(a.winhost), os.path.join(share, "llvm-mingw"))
+        else:
             wenv["FICUS_STANDIN"] = winnative.Standin(a.mingw, wenv["WINEPREFIX"]).env
-            b = os.path.join(t, os.path.basename(kit), "share", "ficus", "llvm-mingw", "bin"); os.makedirs(b)
+            b = os.path.join(share, "llvm-mingw", "bin"); os.makedirs(b)
             for f in (winnative.CLANG, "llvm-windres"): subprocess.run(stand + [os.path.join(b, f + ".exe")], check=True)
         subprocess.run(winsmoke.CAP + ["wine", "cmd", "/c", "run.bat"], cwd=os.path.join(t, os.path.basename(kit)), env=wenv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         print(open(os.path.join(t, os.path.basename(kit), "results.txt"), errors="replace").read())

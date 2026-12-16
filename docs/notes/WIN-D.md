@@ -82,3 +82,21 @@ proxy from Windows' settings. A refused archive is reported like other failures 
 - **`run` and `test`** are now in the self-hosted compiler, on Linux too. `terminal/src/CommandIO.hs` has what t5 cannot translate (duplicated handles, the time,
   text with an encoding); `kernel/Terminal/CommandIO.fic` is its twin. `run` gives all 32 bits of the exit code of a crash; Haskell's and the runtime's `exit` keep 8.
 - The rules are in `terminal/src/WinHost.hs`, and `onWindows` guards each.
+
+## D3: result
+
+Under Wine 11.23, `ficus.exe` with -O1 and the llvm-mingw that runs on Windows (`winsmoke.py --only native`, `winnative.py`): the names of the output; the order of
+the compilers, and that none in the project's folder starts; a `.bat` compiler; `run` (arguments, standard input, output, exit code as on Linux) and `test`,
+also in folders with a space and letters that are not ASCII; a C shim; the exit code of a crash; Ctrl+C during `run`, after which nothing is left in the temporary folder.
+Linux: `e1smoke.py --only run,init`, the self-hosted compiler against Haskell's, 0 differ.
+
+- **Paths over 260 characters** work with clang for the C file, the module and the output. The project's folder itself cannot be longer than about 260: that is Windows' limit
+  for a current directory.
+- **A `%` in the path** does not work: clang, lld and llvm-windres replace it in the names of their temporary files, on Linux too. The report says so.
+- **Found on the way:** the self-hosted compiler refused every field of `c-ffi` in elm.json, on Linux too: t5 gave `elem` on byte strings the structural comparison, which compares
+  slices and not bytes. Two lines in `t5-names.tsv`; `e1smoke.py` has the case.
+- **The gate step `winself`** has a small native set: one name, PATH, no compiler, `.bat` refused, `run`, `test`, a shim, Ctrl+C. The rest is in
+  `winself.py --full`, by hand after a change to the Windows layer, `Win64.hs` or `WinHost.hs`. 75 checks in 343 s with the stage 1 of `fixedpoint` (all of them, with -O0: 621 s); each TLS request waits 10 s in this Wine.
+
+**Not seen on real Windows:** Ctrl+C on its console, Defender and SmartScreen with programs just built, a path over 260 characters with its file system, and
+`run.bat`'s unpacking (Wine has no `tar.exe`). **Kit:** `windkit.py`; the zip of llvm-mingw goes beside `run.bat` or stays in Downloads.
