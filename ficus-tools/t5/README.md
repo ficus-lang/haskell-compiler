@@ -44,4 +44,5 @@ refers to (`T5.Map`, `T5.Set`, `T5.Char`, `T5.Integer`, `T5.Show`, ...). `T5.Int
 
 `windows/` has the modules that replace others in the Windows build: `T5/FilePath.fic`, checked by `ficus-tests/t5/winpaths.py` against
 `System.FilePath.Windows`. `ficus-tests/t5/winbuild.py` makes `ficus.exe` from what `e1build.py` left, `winsmoke.py` compares it under Wine with a
-Linux compiler. None of the three is a gate step yet (stage 1 and `ficus.exe` take about 8 minutes).
+Linux compiler. The gate step `winself` (winself.py) does both. `windkit.py` packs a kit for a real
+Windows. `t5_http.c` has WinHTTP below it there (`t5_win_http.c`) and libcurl elsewhere.
