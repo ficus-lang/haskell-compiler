@@ -1,0 +1,32 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+extern "demo_isqrt" isqrt : Int -> Maybe Int
+
+
+extern "demo_divmod" divMod : Int -> Int -> ( Int, Int )
+
+
+extern "demo_squares" squares : Int -> Vector Int
+
+
+extern "demo_sum" sum : Vector Float -> Float
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    Console.printLine (Debug.toString ( isqrt 49, isqrt -1, divMod 17 5 ))
+        |> Task.andThen (\_ -> Console.printLine (String.fromFloat (sum (Vector.fromList [ 1.5, 2, 3 ]))))
+        |> Task.andThen (\_ -> Console.printLine (Debug.toString (squares 5)))
+        |> Task.map (\_ -> 0)

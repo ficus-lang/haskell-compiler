@@ -1,5 +1,6 @@
 #!/bin/bash
 # DIST-1: builds ficus-<version>-linux-x86_64.tar.gz (bin/ficus, docs/guide, LICENSE, README-TESTERS.md).
+# FFI-GUIDE: also share/ficus/include/fic_ffi.h, and docs/examples/ from GUI_HOST_DIR/examples (dist-examples.sh).
 # GUI-R1: and, for `make --output=NAME.gui` and `ficus gui` (G1), share/ficus/gui-host and docs/TESTERS-GUI.md, from the
 # release build of gui-host (`make release` there). GUI_HOST_DIR names that folder (default ../gui-host; when it is named,
 # a missing file is an error, else the tarball is built without the GUI host, with a note).
@@ -45,8 +46,11 @@ install -m755 "$BIN" "$STAGE/$NAME/bin/ficus"
 strip "$STAGE/$NAME/bin/ficus" 2>/dev/null || true
 # the guide chapters that ship (00-compatibility.md is a stale draft); the test markers of the examples are left out
 mkdir "$STAGE/$NAME/docs/guide"
-for f in docs/guide/0[1-6]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
+for f in docs/guide/0[1-7]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
 cp LICENSE "$STAGE/$NAME/LICENSE"
+# FFI-GUIDE: the header of a C shim (chapter 7 tells the reader to copy it beside the shim)
+mkdir -p "$STAGE/$NAME/share/ficus/include"
+install -m644 runtime/fic_ffi.h "$STAGE/$NAME/share/ficus/include/"
 if [ -n "$MAC" ]; then
   # the "## Requirements" section (up to "## Quickstart") is the macOS one
   awk -v mac=scripts/README-TESTERS-MACOS.md '/^## Requirements/ { while ((getline l < mac) > 0) print l; skip = 1; next }
@@ -97,6 +101,10 @@ else
   echo "dist.sh: note: no $GUI/dist/gui-host: the tarball has no GUI host, and ficus --output=NAME.gui will not work from it" >&2
 fi
 [ -n "$MAC" ] || "$R/scripts/dist-gui-win.sh" "$GUI" "$STAGE/$NAME"
+# FFI-GUIDE: the GUI host's example projects, when they are there
+if [ -d "$GUI/examples" ]; then
+  scripts/dist-examples.sh "$GUI/examples" "$STAGE/$NAME/docs/examples"
+fi
 mkdir -p "$OUT"
 [ -z "$KIT" ] || cp "$KIT" "$OUT/ficus-$VERSION-relink.tar.gz"
 if [ -n "$MAC" ]; then

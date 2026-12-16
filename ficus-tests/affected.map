@@ -57,6 +57,7 @@ runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5
 runtime/fic_lazy.js : lazy1 @jsrt     # LAZY-1b: the JavaScript cells
 runtime/*.js : @jsrt
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
+runtime/fic_ffi.h : @c eco-native guide     # FFI-GUIDE: the guide's shims are compiled against it
 runtime/** : @c eco-native
 
 # a core package read by one step only (VENDOR-la); the table itself (builder/) takes every step

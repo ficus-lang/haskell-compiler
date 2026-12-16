@@ -1,0 +1,20 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+extern "demo_shout" shout : String -> String
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    Console.printLine (shout "hello, wörld")
+        |> Task.map (\_ -> 0)

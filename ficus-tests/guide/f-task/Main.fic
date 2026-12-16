@@ -1,0 +1,29 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+extern task "demo_getenv" getEnv : String -> Task String String
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+show : String -> Task x String
+show name =
+    getEnv name
+        |> Task.onError (\problem -> Task.succeed ("(" ++ problem ++ ")"))
+
+
+run : Task Io.Error Int
+run =
+    show "DEMO_NAME"
+        |> Task.andThen Console.printLine
+        |> Task.andThen (\_ -> show "DEMO_UNSET")
+        |> Task.andThen Console.printLine
+        |> Task.map (\_ -> 0)

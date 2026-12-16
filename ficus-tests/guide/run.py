@@ -9,6 +9,7 @@ source files in src/ layout: the directory itself is src/), and one of
   expect.out    standard output of the run (Debug.log lines); the three modes must all give it
   expect.err    the compiler's error report (from the first "-- TITLE ---" line on): the compile must fail with exactly this text
 optional
+  c/ and cffi.json   an example with C (cffi.py): it also runs in mode `exe`
   expect.stderr text the run writes on stderr that must appear (FIC_STATS / FIC_WARN_COPY examples)
   env.json      {"FIC_WARN_COPY": "1"}: environment of the run
   exit          expected exit status of the program (default 0; -6 = abort)
@@ -24,6 +25,8 @@ Modes: norc  `--no-rc`, the oracle (never frees; the output is the reference)
        san   `--rc` under AddressSanitizer + UBSan (-DFIC_NO_POOL, leaks reported)
 A compile error example is compiled once (the error does not depend on the mode)."""
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
+
+import cffi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -73,6 +76,7 @@ def read(p):
 def build(name, elm, mode, work):
     """compile example `name` in mode; returns (ok, text) where text is the compiler output on failure"""
     src = os.path.join(HERE, name)
+    if cffi.has_c(src): return cffi.build(src, elm, mode, work, elm_json(name), sh)
     proj = os.path.join(work, "proj")
     shutil.rmtree(proj, ignore_errors=True)
     shutil.copytree(src, os.path.join(proj, "src"), ignore=shutil.ignore_patterns("expect.*", "env.json", "cflags", "target", "deps", "exit", "entry"))
@@ -145,6 +149,7 @@ def check(name, elm, modes, verbose):
             elif error_text(text) != exp_err:
                 problems.append("error text differs:\n--- expected\n%s--- got\n%s" % (exp_err, error_text(text)))
             return problems, runs
+        if cffi.has_c(src): modes = cffi.modes(src, modes)
         for mode in (["rc"] if (read(os.path.join(src, "target")) or "").strip() == "jsrun" else modes):
             ok, text = build(name, elm, mode, work)
             runs += 1

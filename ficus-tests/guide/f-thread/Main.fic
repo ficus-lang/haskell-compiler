@@ -1,0 +1,29 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+extern task async "demo_count" countPrimes : Int -> Task String Int
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+count : Int -> Task Io.Error ()
+count limit =
+    countPrimes limit
+        |> Task.map String.fromInt
+        |> Task.onError Task.succeed
+        |> Task.andThen Console.printLine
+
+
+run : Task Io.Error Int
+run =
+    count 100000
+        |> Task.andThen (\_ -> count -1)
+        |> Task.map (\_ -> 0)

@@ -97,7 +97,7 @@ program's own C can open any file.
     ficus make src/Main.fic --output=app.gui --target=win64          # a desktop app, native code: app.exe
     ficus make src/Main.fic --output=app.gui --target=win64-wasm     # a desktop app, the WebAssembly page (needs wasi-sdk too)
 
-`FileSystem` does not work on Windows yet: a program that uses it does not build, and the message names it. A Windows desktop
+`FileSystem` works in them; chapter 6.4 lists what differs. A Windows desktop
 app needs the Microsoft Edge WebView2 Runtime on the user's PC (Windows 11 has it); give `share/ficus/WebView2-LICENSE.txt` to
 your users with the `.exe`. Windows SmartScreen warns about programs that are not signed. This is new: tell us what happens on a
 real Windows PC. More about desktop apps: `docs/TESTERS-GUI.md`.
@@ -114,7 +114,7 @@ real Windows PC. More about desktop apps: `docs/TESTERS-GUI.md`.
   says where to get it). `FileSystem` works in them; chapter 6.4 lists what differs. `ficus` itself does not run on Windows yet. So far
   these programs were tested under Wine only, not on real Windows: reports are welcome.
 - Concurrency: lightweight processes with typed mailboxes (`import Concurrent`), on one thread.
-- A C foreign function interface (`extern`) exists; it is not documented in this preview.
+- Calling C (`extern`) from native, WASM and Windows programs: `docs/guide/07-calling-c.md` (new, open to change).
 
 ## What to expect
 
@@ -154,7 +154,7 @@ and run `ficus make` (add `--output=NAME` for native). The gaps you hit are the 
 ## Targets and limits to know
 
 - Http and File on WASM need the browser host. A WASM command that uses Http exits with code 1 and a message saying so.
-  Native C refuses both; use `FileSystem` there (not on Windows, see above).
+  Native C refuses both; use `FileSystem` there.
 - The `elm-explorations/markdown` package works for JavaScript output only.
 - `ficus version` prints the Ficus version, commit and date (also the head of `ficus --help`). `ficus --version` prints
   `0.19.3` on purpose: it equals Elm's, so tools that parse Elm's version keep working.

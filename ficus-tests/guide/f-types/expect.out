@@ -1,0 +1,3 @@
+(Just 7,Nothing,(3,2))
+6.5
+Vector.fromList [0,1,4,9,16]
