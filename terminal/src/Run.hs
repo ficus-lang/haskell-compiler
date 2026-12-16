@@ -12,14 +12,14 @@ module Run
 
 import qualified Control.Exception as E
 import qualified System.Directory as Dir
-import qualified System.Exit as Exit
 import qualified System.IO as IO
-import qualified GHC.IO.Handle as Handle
 import qualified System.Process as Proc
 
+import qualified CommandIO
 import qualified Make
 import qualified Native
 import qualified Root as R
+import qualified WinHost
 
 
 data Flags =
@@ -40,7 +40,7 @@ splitArgs args =
 run :: [String] -> FilePath -> Flags -> IO ()
 run progArgs path (Flags debug cc) =
   do  tmp <- Dir.getTemporaryDirectory
-      (exe, h) <- IO.openTempFile tmp "ficus-run"
+      (exe, h) <- IO.openTempFile tmp (WinHost.withExe "ficus-run")     -- WIN-D3: Windows starts NAME.exe only
       IO.hClose h
       maybeRoot <- R.findRoot
       let cleanup =
@@ -49,21 +49,10 @@ run progArgs path (Flags debug cc) =
                   Just root -> removeQuietly (R.toAbsolutePath root (R.Relative (Native.cPathFor exe)))
                   Nothing -> return ()
       code <- flip E.finally cleanup $
-        do  toStderr (Make.run [path] (Make.Flags debug False (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing))
+        do  CommandIO.toStderr (Make.run [path] (Make.Flags debug False (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing))
             Proc.withCreateProcess ((Proc.proc exe progArgs) { Proc.delegate_ctlc = True })
               (\_ _ _ p -> Proc.waitForProcess p)
-      case code of
-        Exit.ExitFailure n | n < 0 -> Exit.exitWith (Exit.ExitFailure (128 - n))     -- killed by signal -n: the shell's 128+n
-        _ -> Exit.exitWith code
-
-
--- | while `work` runs, what it writes to stdout goes to stderr
-toStderr :: IO a -> IO a
-toStderr work =
-  do  IO.hFlush IO.stdout
-      saved <- Handle.hDuplicate IO.stdout
-      Handle.hDuplicateTo IO.stderr IO.stdout
-      work `E.finally` (IO.hFlush IO.stdout >> Handle.hDuplicateTo saved IO.stdout >> IO.hClose saved)
+      CommandIO.exitAsProgram code
 
 
 removeQuietly :: FilePath -> IO ()

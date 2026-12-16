@@ -25,6 +25,8 @@ import qualified System.Process as Proc
 
 import Terminal (Parser(..))
 
+import qualified WinHost
+
 
 ccParser :: Parser String
 ccParser =
@@ -76,9 +78,10 @@ precheck flag exe =
 findProg :: String -> IO (Maybe FilePath)
 findProg prog
   | FP.takeFileName prog /= prog =      -- a path (WIN-D: with either separator on Windows)
-      do  there <- Dir.doesFileExist prog
-          ok <- if there then Dir.executable <$> Dir.getPermissions prog else return False
-          return (if ok then Just prog else Nothing)
+      do  let file = WinHost.withExe prog
+          there <- Dir.doesFileExist file
+          ok <- if there then Dir.executable <$> Dir.getPermissions file else return False
+          return (if ok then Just file else Nothing)
   | otherwise = Dir.findExecutable prog
 
 

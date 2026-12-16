@@ -158,8 +158,14 @@ data ReportType
 type Task a = Task.Task Exit.Make a
 
 
+-- | WIN-D3: on Windows an executable without --target is a Windows program (Win64.hostTarget)
 run :: [FilePath] -> Flags -> IO ()
-run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _) =
+run paths flags =
+  runFor paths flags { _target = Win64.hostTarget (windowsOut (_output flags)) (_target flags) }
+
+
+runFor :: [FilePath] -> Flags -> IO ()
+runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _) =
   do  style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
       maybeRoot <- R.findRoot

@@ -1,0 +1,57 @@
+module Terminal.CommandIO exposing (exitAsProgram, randomSeed, toStderr, writeIfChanged)
+
+-- terminal/src/CommandIO.hs (kernel, by hand; WIN-D3): what `run` and `test` need of the system beyond `make`.
+
+import Kernel.IO
+import T5.IO exposing (ExitCode(..), IO)
+
+
+toStderr : IO a -> IO a
+toStderr work =
+    T5.IO.chain (Kernel.IO.divertStdout True)
+        (\_ -> T5.IO.finally work (Kernel.IO.divertStdout False))
+
+
+{-| Cli.exit keeps 8 bits of a code: enough for other systems, not for a crash on Windows.
+-}
+exitAsProgram : ExitCode -> IO a
+exitAsProgram code =
+    case code of
+        ExitSuccess ->
+            T5.IO.exitWith code
+
+        ExitFailure n ->
+            if n >= 0 && n < 256 then
+                T5.IO.exitWith code
+
+            else if Kernel.IO.os == "mingw32" then
+                T5.IO.chain (Kernel.IO.exitNow n) (\_ -> T5.IO.exitWith code)
+
+            else
+                T5.IO.exitWith (ExitFailure (128 - n))
+
+
+randomSeed : IO Int
+randomSeed =
+    T5.IO.map (\micros -> 1000 + modBy 407199254740991 (micros * 2654435761)) Kernel.IO.nowMicros
+
+
+writeIfChanged : String -> String -> IO ()
+writeIfChanged file text =
+    T5.IO.chain (Kernel.IO.doesFileExist file)
+        (\exists ->
+            T5.IO.chain
+                (if exists then
+                    T5.IO.map (\old -> old == text) (Kernel.IO.readText file)
+
+                 else
+                    T5.IO.ok False
+                )
+                (\same ->
+                    if same then
+                        T5.IO.ok ()
+
+                    else
+                        Kernel.IO.writeText file text
+                )
+        )

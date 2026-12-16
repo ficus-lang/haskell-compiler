@@ -29,7 +29,6 @@ import qualified Data.ByteString.Lazy as BSL
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.NonEmptyList as NE
-import qualified Data.Time.Clock.POSIX as Time
 import qualified System.Directory as Dir
 import qualified System.Environment as Env
 import qualified System.Exit as Exit
@@ -39,6 +38,7 @@ import qualified System.Process as Proc
 import qualified Text.Read as Read
 
 import qualified AST.Prim.Module as Module
+import qualified CommandIO
 import qualified Deps.Registry as Registry
 import qualified Deps.Solver as Solver
 import qualified Elm.Constraint as Con
@@ -53,6 +53,7 @@ import qualified NullDevice
 import qualified Root as R
 import Terminal (Parser(..))
 import qualified Wasm
+import qualified WinHost
 
 
 
@@ -150,17 +151,17 @@ run args (Flags maybeSeed maybeFuzz target cc) =
       let withTests = [ m | m@(_, _ : _) <- modules ]
       when (null withTests) (failWith (noTestsFound args))
 
-      seed <- maybe randomSeed return maybeSeed
+      seed <- maybe CommandIO.randomSeed return maybeSeed
       let fuzz = maybe 100 id maybeFuzz
       let wasm = target == Just Wasm.TargetWasm
       listAll <- (== Just "1") <$> Env.lookupEnv "FICUS_TEST_LIST"
       let command =
             unwords $ [ "ficus test --fuzz=" ++ show fuzz, "--seed=" ++ show seed ] ++ [ "--target=wasm" | wasm ] ++ args
 
-      mapM_ (\(name, source) -> writeIfChanged (genSrc </> "FicusTest" </> name) source) reporterSources
-      writeIfChanged (genSrc </> mainFile) (mainModule seed fuzz command listAll withTests)
+      mapM_ (\(name, source) -> CommandIO.writeIfChanged (genSrc </> "FicusTest" </> name) source) reporterSources
+      CommandIO.writeIfChanged (genSrc </> mainFile) (mainModule seed fuzz command listAll withTests)
 
-      let program = genDir </> (if wasm then "runner.wasm" else "runner")
+      let program = genDir </> (if wasm then "runner.wasm" else WinHost.withExe "runner")
       ficusMake self genDir $
         [ "src" </> mainFile, "--output=" ++ program ]
         ++ [ "--target=wasm" | wasm ]
@@ -178,7 +179,7 @@ run args (Flags maybeSeed maybeFuzz target cc) =
         Exit.ExitFailure n | n == 2 || n == 3 -> Exit.exitWith code
         Exit.ExitFailure n ->
           do  IO.hPutStrLn IO.stderr $
-                "\nficus test: the test program stopped before its summary (" ++ (if n < 0 then "signal " ++ show (-n) else "exit code " ++ show n)
+                "\nficus test: the test program stopped before its summary (" ++ WinHost.exitText n
                 ++ ").\nA crash in a test (Debug.todo, a runtime error, no more stack or memory) ends the run: there is nothing to catch it."
               Exit.exitWith (Exit.ExitFailure 1)
 
@@ -292,21 +293,14 @@ solve constraints =
 -- HELPERS
 
 
-randomSeed :: IO Int
-randomSeed =
-  do  now <- Time.getPOSIXTime
-      let micros = floor (now * 1000000) :: Integer
-      return (fromInteger (1000 + (micros * 2654435761) `mod` 407199254740991))
-
-
 -- | `ficus make` in `dir`; its progress (stdout) is dropped, its errors (stderr) are shown; a failure ends `ficus test`
 ficusMake :: FilePath -> FilePath -> [String] -> IO ()
 ficusMake self dir args =
   do  IO.hFlush IO.stdout
-      code <- IO.withFile NullDevice.path IO.WriteMode $ \quiet ->
-                Proc.withCreateProcess
-                  ((Proc.proc self ("make" : args)) { Proc.cwd = Just dir, Proc.std_out = Proc.UseHandle quiet, Proc.delegate_ctlc = True })
-                  (\_ _ _ p -> Proc.waitForProcess p)
+      quiet <- IO.openFile NullDevice.path IO.WriteMode      -- withCreateProcess closes it
+      code <- Proc.withCreateProcess
+                ((Proc.proc self ("make" : args)) { Proc.cwd = Just dir, Proc.std_out = Proc.UseHandle quiet, Proc.delegate_ctlc = True })
+                (\_ _ _ p -> Proc.waitForProcess p)
       unless (code == Exit.ExitSuccess) (Exit.exitWith (Exit.ExitFailure 1))
 
 
@@ -320,23 +314,6 @@ writeBytesIfChanged file bytes =
   do  exists <- Dir.doesFileExist file
       same <- if exists then (== bytes) <$> BS.readFile file else return False
       unless same (BS.writeFile file bytes)
-
-
-writeIfChanged :: FilePath -> String -> IO ()
-writeIfChanged file text =
-  do  exists <- Dir.doesFileExist file
-      same <- if exists then (== text) <$> readUtf8 file else return False
-      unless same $
-        IO.withFile file IO.WriteMode $ \h ->
-          do  IO.hSetEncoding h IO.utf8
-              IO.hPutStr h text
-  where
-    readUtf8 path =
-      IO.withFile path IO.ReadMode $ \h ->
-        do  IO.hSetEncoding h IO.utf8
-            content <- IO.hGetContents h
-            _ <- E.evaluate (length content)
-            return content
 
 
 orFail :: Either Find.Problem a -> IO a

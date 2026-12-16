@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages] [--short]
+"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages,native] [--short] [--winhost DIR] [--native PARTS]
 WIN-D: the self-hosted compiler on Windows (winbuild.py), run under Wine, against a Linux compiler of the same commit.
 
 layer    wintest.c: the files, locks and processes of t5_win_*.c alone
@@ -12,6 +12,7 @@ net      winnet.c: t5_http.c with WinHTTP against the same file with libcurl: an
 packages an empty package home, filled from a package site on this computer (winnet.py) through a proxy, HTTPS and a
          certificate of our own (no login: Wine does not take a 407 for HTTPS): a project with elm/json and elm/html, the output and every file of the packages equal; a bad
          certificate and packages with paths that Windows must not write are refused, and leave nothing behind
+native   winnative.py: programs built (which compiler, which name), run and tested by ficus.exe
 --short: hello and one program, once cold; three programs that do not compile (the gate step, winself.py).
 Each compiler has its own copy of elm-home-difftest (packages, nothing compiled); nothing here leaves this computer."""
 import argparse, filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile
@@ -21,6 +22,7 @@ sys.path.insert(0, HERE)
 import e1build
 import e1smoke
 import winbuild
+import winnative
 import winnet
 
 ROOT = e1build.ROOT
@@ -52,10 +54,11 @@ main =
 HOSTILE = [("README.md", b"../../../../outside.txt"), ("src/../../../../../outside.elm", b"x"), ("src/C:/outside.elm", b"x"), ("src/..\\..\\outside.elm", b"x"), ("src/A.elm:outside.elm", b"x"), ("src/NUL.elm", b"x")]
 
 
-def captured(cmd, cwd, env):
+def captured(cmd, cwd, env, stdin=b""):
     """(exit code, stdout, stderr). Through files: a service that Wine starts for a program (TLS: one) keeps its pipes open for 10 s"""
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        rc = subprocess.run(CAP + cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=1000).returncode
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, tempfile.TemporaryFile() as in_:
+        in_.write(stdin); in_.seek(0)
+        rc = subprocess.run(CAP + cmd, cwd=cwd, env=env, stdin=in_, stdout=out, stderr=err, timeout=1000).returncode
         out.seek(0); err.seek(0)
         return rc, out.read().decode(errors="replace"), err.read().decode(errors="replace")
 
@@ -115,7 +118,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--work")
     ap.add_argument("--mingw", default=os.path.join(os.path.dirname(ROOT), "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
-    ap.add_argument("--only", default="layer,version,make,errors,net,packages"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib")
+    ap.add_argument("--only", default="layer,version,make,errors,net,packages,native"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--winhost"); ap.add_argument("--native")
     a = ap.parse_args()
     work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="winsmoke.")); os.makedirs(work, exist_ok=True)
     only = a.only.split(",")
@@ -220,6 +223,9 @@ def main():
         if "net" in only: winnet.transport(say, net, certs)
     if "packages" in only:
         packages(say, run, dos, certs, work)
+
+    if "native" in only:
+        winnative.native(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, e1smoke.fresh_home, work, a.short, a.winhost, a.native and a.native.split(","))
 
     subprocess.run(["wineserver", "-k"], env=wenv, capture_output=True)
     print("winsmoke: %d checks, %d failed" % (count, bad))

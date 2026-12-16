@@ -2,6 +2,7 @@ module Win64
   ( targetParser
   , isWindows
   , Out(..)
+  , hostTarget
   , outputProblem
   , noOutputProblem
   , exeName
@@ -16,7 +17,7 @@ module Win64
 -- on Linux by cross-compiling. The generated C is the native one (runtime/fic_win.h is inside it); this module holds what differs:
 -- the output name (NAME.exe), the C compiler (--cc, else $FICUS_CC, else mingw-w64 from PATH; it must target the UCRT), and the
 -- link recipe (-static, -mwindows for a .gui, the hardening flags of GUI-W-DESIGN section 8, a manifest that sets the UTF-8
--- code page). --target=win64-wasm is the other Windows .gui: the WebAssembly page packed onto gui-host.exe (GuiApp).
+-- code page). WIN-D3: on Windows itself it is the target of every executable, with the compiler of WinHost. --target=win64-wasm is the other Windows .gui: the WebAssembly page packed onto gui-host.exe (GuiApp).
 
 import qualified Control.Exception as E
 import qualified System.Directory as Dir
@@ -32,6 +33,7 @@ import Terminal (Parser(..))
 import qualified Native
 import qualified NativeHarden
 import qualified Wasm
+import qualified WinHost
 
 
 -- | the parser of `make --target` (`ficus test` keeps Wasm.targetParser)
@@ -66,6 +68,16 @@ data Out
   | OutOther             -- .js, .html, .c and the dumps
   | OutNone              -- no --output
   | OutNull              -- /dev/null
+
+
+-- | WIN-D3: on Windows an executable is a Windows program: without --target, and with --target=native, which is the same there
+hostTarget :: Out -> Maybe Wasm.Target -> Maybe Wasm.Target
+hostTarget out target =
+  case out of
+    OutExe name
+      | WinHost.onWindows && FP.takeExtension name `elem` ["", ".exe"] && (target == Nothing || target == Just Wasm.TargetNative) ->
+          Just Wasm.TargetWin64
+    _ -> target
 
 
 -- | Nothing when --target and --output go together, else the report
@@ -131,39 +143,70 @@ data Cc =
 
 
 -- | the compiler: --cc, else $FICUS_CC (either one is then the only candidate), else the first from PATH. It must be a
--- mingw-w64 compiler for x86-64 that uses the UCRT. Left = the report
+-- mingw-w64 compiler for x86-64 that uses the UCRT. Left = the report.
+-- WIN-D3: on Windows $CC comes after $FICUS_CC, then llvm-mingw beside ficus.exe, then PATH; _prog is then the full path of the file
 resolve :: Maybe String -> IO (Either String Cc)
 resolve flag =
   do  env <- Env.lookupEnv "FICUS_CC"
-      case (fmap words flag, fmap words env) of
-        (Just (p : more), _) -> explicit "--cc" (Cc p more)
-        (_, Just (p : more)) -> explicit "FICUS_CC" (Cc p more)
-        _ -> fromPath candidates
+      cc <- if WinHost.onWindows then Env.lookupEnv "CC" else return Nothing
+      flagWords <- traverse WinHost.commandWords flag
+      envWords <- traverse WinHost.commandWords env
+      ccWords <- traverse WinHost.commandWords cc
+      case (flagWords, envWords, ccWords) of
+        (Just (p : more), _, _) -> explicit "--cc" (Cc p more)
+        (_, Just (p : more), _) -> explicit "FICUS_CC" (Cc p more)
+        (_, _, Just (p : more)) -> explicit "CC" (Cc p more)
+        _ | WinHost.onWindows -> beside
+          | otherwise -> fromPath candidates
   where
-    candidates = "x86_64-w64-mingw32-clang" : (if Info.os == "mingw32" then ["clang", "gcc"] else [])
+    candidates = "x86_64-w64-mingw32-clang" : (if WinHost.onWindows then ["clang", "gcc"] else [])
     explicit from cc =
       do  found <- Native.findProg (_prog cc)
-          ok <- maybe (return False) (\_ -> targetsUcrt cc) found
-          return $
-            if ok then Right cc else
-              Left (noCompiler ("`" ++ unwords (_prog cc : _more cc) ++ "` (from " ++ from ++ ") "
-                                ++ (maybe "cannot be found" (\_ -> "does not build them") found)))
+          ok <- maybe (return False) (\file -> targetsUcrt (at file cc)) found
+          case found of
+            Just file | ok -> return (Right (at file cc))
+            _ ->
+              Left <$> noCompiler ("`" ++ unwords (_prog cc : _more cc) ++ "` (from " ++ from ++ ") "
+                                    ++ (maybe "cannot be found" (\_ -> "does not build them") found))
+    beside =
+      do  dir <- WinHost.besideDir
+          there <- Dir.doesDirectoryExist dir
+          if not there then fromPath candidates else
+            do  found <- Native.findProg (WinHost.besideCompiler dir)
+                ok <- maybe (return False) (\file -> targetsUcrt (Cc file [])) found
+                case found of
+                  Just file | ok -> return (Right (Cc file []))
+                  Just file -> Left <$> noCompiler (file ++ " does not build them")
+                  Nothing -> Left <$> noCompiler ("the folder " ++ dir ++ " has no bin\\x86_64-w64-mingw32-clang.exe in it")
     fromPath names =
       case names of
         [] ->
           do  found <- mapM Native.findProg candidates
-              return $ Left $ noCompiler $
+              Left <$> noCompiler (
                 case [ name | (name, Just _) <- zip candidates found ] of
                   [] -> "I found none: there is no " ++ orList candidates ++ " on PATH"
-                  there -> "none on PATH builds them (I tried " ++ unwords there ++ ")"
+                  there -> "none on PATH builds them (I tried " ++ unwords there ++ ")")
         name : rest ->
           do  found <- Native.findProg name
-              ok <- maybe (return False) (\_ -> targetsUcrt (Cc name [])) found
-              if ok then return (Right (Cc name [])) else fromPath rest
+              ok <- maybe (return False) (\file -> targetsUcrt (at file (Cc name []))) found
+              case found of
+                Just file | ok -> return (Right (at file (Cc name [])))
+                _ -> fromPath rest
+    at file cc = if WinHost.onWindows then cc { _prog = file } else cc
     orList names =
       case names of
         [one] -> one
         _ -> foldr1 (\a b -> a ++ ", " ++ b) (init names) ++ " or " ++ last names
+
+
+-- | the compiler, when it can take these arguments (WinHost.batchProblem)
+resolveFor :: Maybe String -> [String] -> IO (Either String Cc)
+resolveFor flag args =
+  do  resolved <- resolve flag
+      return $
+        case resolved of
+          Right cc | Just problem <- WinHost.batchProblem (_prog cc) (_more cc ++ args) -> Left problem
+          _ -> resolved
 
 
 -- | preprocess a few lines: the compiler must say that it is mingw-w64 for x86-64 with the UCRT
@@ -188,8 +231,13 @@ targetsUcrt cc =
         ]
 
 
-noCompiler :: String -> String
+noCompiler :: String -> IO String
 noCompiler why =
+  if WinHost.onWindows then (\dir -> WinHost.noCompiler dir why) <$> WinHost.besideDir else return (noCrossCompiler why)
+
+
+noCrossCompiler :: String -> String
+noCrossCompiler why =
   "@@ NO WINDOWS C COMPILER\n"
   ++ "--target=win64 needs a C compiler for 64-bit Windows that uses the Universal CRT (UCRT), and " ++ why ++ ".\n"
   ++ "\n"
@@ -279,7 +327,9 @@ findWindres cc =
           prefixed = [ reverse (drop (length suffix) (reverse stem)) ++ "-windres"
                      | suffix <- ["-clang", "-gcc"], reverse suffix == take (length suffix) (reverse stem) ]
           here = if null beside then [] else map (beside FP.</>) (prefixed ++ ["llvm-windres", "windres"])
-      first (here ++ prefixed ++ ["x86_64-w64-mingw32-windres", "llvm-windres", "windres"])
+          names = prefixed ++ ["x86_64-w64-mingw32-windres", "llvm-windres", "windres"]
+      dir <- if WinHost.onWindows then (\d -> [ d FP.</> "bin" FP.</> "llvm-windres" ]) <$> WinHost.besideDir else return []     -- for a .bat elsewhere
+      first (here ++ dir ++ names)
   where
     first names =
       case names of
@@ -344,7 +394,7 @@ manifestText gui =
 -- | the C of `cFile` to the Windows executable `exe`, as Native.compile does for the host
 compile :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
 compile flag debug cFile exe objects linkFlags =
-  do  resolved <- resolve flag
+  do  resolved <- resolveFor flag (cFile : exe : objects ++ linkFlags)
       case resolved of
         Left problem -> return (Left problem)
         Right cc ->
@@ -368,7 +418,7 @@ compile flag debug cFile exe objects linkFlags =
 -- | a shim of the "c-ffi" settings (NativeFfi), as Native.compileUnit
 compileUnit :: Maybe String -> FilePath -> FilePath -> [String] -> IO (Either String ())
 compileUnit flag scratch exe args0 =      -- scratch: the directory of the program's C, for the probe's files
-  do  resolved <- resolve flag
+  do  resolved <- resolveFor flag (scratch : args0)
       case resolved of
         Left problem -> return (Left problem)
         Right cc ->
