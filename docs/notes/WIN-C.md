@@ -35,6 +35,9 @@ included. **Tested under Wine 11.23 only.** Guide: section 6.4.
 The objects are the same: `ficus-tests/win/linux_objects.py --ref elmficINTEG15`, gcc and clang `-O2`, `--rc` and `--no-rc`, 32 programs,
 128 of 128. The C text of some programs changes (Windows sections); `identity-expect.txt` says so.
 
+A new runtime header must be named in two lists: `fic_win_out.h` in the prelude of `ficus-tests/examples.py`, and the system headers it
+reads in `fic_mt_exit.h` (checked by t1c3r's `late_headers` in t1c4 and t1c4r).
+
 ## Tests
 
 `ficus-tests/win/fscases.py`, in the kit and the gate step `win`: the FileSystem programs of the io step and `win-fs-*`, `win-pipe*`,

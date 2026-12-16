@@ -29,10 +29,12 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#ifdef _WIN32                                                      /* WIN-B: those of fic_win.h; the lock of a stream (fic_debug.h) */
+#ifdef _WIN32                                                      /* WIN-B: those of fic_win*.h; the lock of a stream (fic_debug.h) */
 #  include <corecrt_startup.h>
 #  include <io.h>
 #  include <process.h>
+#  include <stdarg.h>
+#  include <wchar.h>
 #  define flockfile(f) _lock_file(f)
 #  define funlockfile(f) _unlock_file(f)
 #endif
