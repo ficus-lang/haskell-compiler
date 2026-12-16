@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
   { char b[64]; int64_t k; fd = t5_win_open("child.txt", O_RDONLY, 0); k = t5_win_read(fd, b, 64); t5_win_close(fd); check(k == 9 && memcmp(b, "<x>\nd \xce\xbb\n", 9) == 0, "it wrote to the file, in the directory"); }
   fd = t5_win_open("child.txt", O_RDONLY, 0);
   { char number[16]; SetHandleInformation((HANDLE)(intptr_t)fd, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT); sprintf(number, "%d", fd); args[1] = "handles"; args[2] = number; args[3] = NULL;
-    check(t5_win_run(args, "", 0, out, size, &code) == 0 && size[0] == 8 && memcmp(out[0], "closed\r", 6) == 0, "only the streams are inherited"); }
+    check(t5_win_run(args, "", 0, out, size, &code) == 0 && size[0] == 7 && memcmp(out[0], "closed\n", 7) == 0, "only the streams are inherited"); }
   t5_win_close(fd);
   args[1] = "hold"; args[2] = "lock"; args[3] = "60000"; args[4] = NULL;
   fds[0] = fds[2] = -2; fds[1] = -2;
