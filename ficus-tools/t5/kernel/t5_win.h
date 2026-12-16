@@ -18,7 +18,7 @@ void *t5_win_need(void *p);
 wchar_t *t5_win_wide(const char *path, int make);                                    /* for the wide functions, checked; free it */
 wchar_t *t5_win_utf16(const char *text);
 char *t5_win_utf8(const wchar_t *text);
-int t5_win_open(const char *path, int flags, int mode);                              /* O_EXCL: a new file, to read and write */
+int t5_win_open(const char *path, int flags, int mode);                              /* O_EXCL: a new file; O_RDWR: made when it is missing */
 int64_t t5_win_read(int fd, void *p, size_t n);
 int64_t t5_win_write(int fd, const void *p, size_t n);
 int t5_win_close(int fd);

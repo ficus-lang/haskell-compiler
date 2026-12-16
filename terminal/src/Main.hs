@@ -10,7 +10,6 @@ import qualified Text.PrettyPrint.ANSI.Leijen as P
 import Text.Read (readMaybe)
 import qualified System.Environment as Env
 
-import qualified Ficus.Dist as Dist
 import Terminal
 import Terminal.Helpers
 

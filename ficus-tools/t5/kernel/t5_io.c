@@ -200,6 +200,7 @@ static void add_name(void *b, const char *name, size_t n) { add(b, name, n); }
 static int sys_names(const char *s, buffer *b) { return t5_win_names(s, add_name, b); }
 static int64_t sys_modified(const status *st) { return st->modified; }
 #define sys_lock t5_win_lock
+#define LOCK_FLAGS (O_RDWR | O_CREAT)      /* Wine: a shared lock needs the right to read */
 #define sys_realpath t5_win_realpath
 static int sys_readlink(const char *s, buffer *b) { return take(b, t5_win_readlink(s)); }
 static int sys_home(buffer *b) { return take(b, t5_win_home()); }
@@ -248,6 +249,7 @@ static int64_t sys_modified(const status *st) {
   return (int64_t)st->st_mtim.tv_sec * 1000000000 + st->st_mtim.tv_nsec;
 #endif
 }
+#define LOCK_FLAGS (O_WRONLY | O_CREAT)
 static int sys_lock(int fd, int exclusive) { return flock(fd, exclusive ? LOCK_EX : LOCK_SH); }
 static char *sys_realpath(const char *s) { return realpath(s, NULL); }
 static int sys_readlink(const char *s, buffer *b) {
@@ -591,7 +593,7 @@ int t5_io_lock(int exclusive, const char *p, size_t n, int64_t *ok, fic_str *err
   int fd, e;
   char *s = c_path(p, n);
   if (s == NULL) return fail_with(err, INVALID_ARGUMENT, "checkForInteriorNuls", "FilePaths must not contain internal NUL code units.", p, n);
-  fd = sys_open(s, O_WRONLY | O_CREAT, 0666);
+  fd = sys_open(s, LOCK_FLAGS, 0666);
   e = errno;
   free(s);
   if (fd < 0) return fail_errno(err, e, "openFdAt", p, n);

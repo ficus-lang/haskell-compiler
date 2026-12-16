@@ -41,10 +41,10 @@ int t5_win_open(const char *path, int flags, int mode) {
   void *h;
   unsigned long e;
   (void)mode;
-  if (!(flags & O_EXCL)) return fic_win_fs_open(path, flags);
+  if (!(flags & (O_EXCL | O_RDWR))) return fic_win_fs_open(path, flags);
   w = t5_win_wide(path, 1);
   if (w == NULL) return -1;
-  h = fic_win_fs_handle(w, 0xC0000000ul, 1, 0x80, &e);                               /* GENERIC_READ | GENERIC_WRITE, CREATE_NEW */
+  h = fic_win_fs_handle(w, 0xC0000000ul, flags & O_EXCL ? 1 : 4, 0x80, &e);          /* GENERIC_READ | GENERIC_WRITE, CREATE_NEW, OPEN_ALWAYS */
   if (h == FIC_WIN_NOFILE) return fic_win_fs_fail(w, e);
   free(w);
   return (int)(intptr_t)h;
