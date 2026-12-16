@@ -6,6 +6,7 @@
  *   - clock_gettime and nanosleep for the scheduler (QueryPerformanceCounter, Sleep), so winpthreads is not linked;
  *   - the arguments and the environment of the program as UTF-8 (fic_io.h);
  *   - isatty that is true for a console only (the CRT's is also true for NUL);
+ *   - (a closed output pipe: fic_win_out.h; FileSystem: fic_win_fs.h; the zone: fic_win_zone.h)
  *   - localtime_r and gmtime_r (the zone offset of Time.here), getline (the ports runner of fic_ports.h).
  * <windows.h> is not included (its macros would clash with generated names): the Win32 functions used are declared here. */
 #ifndef FIC_WIN_H

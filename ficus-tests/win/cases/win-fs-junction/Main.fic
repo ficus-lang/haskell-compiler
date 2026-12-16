@@ -1,0 +1,116 @@
+module Main exposing (main)
+
+{-| WIN-C (docs/notes/WIN-C.md): a link to a directory: a symbolic link on Linux, a junction on Windows (which needs no right)
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+import Time
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    steps
+        [ try "read through" (FS.readText "ld/in.txt") identity
+        , try "list through" (FS.listDirectory "ld") (String.join "|")
+        , try "write through" (FS.writeText "ld/new.txt" "n") done
+        , try "kind of a link to a directory" (FS.metadata "ld") (\m -> kind m.kind)
+        , try "mkdir over a link" (FS.createDirectory "ld") done
+        , try "mkdir -p over a link" (FS.createDirectoryAll "ld") done
+        , try "rmdir a link" (FS.removeDirectory "ld") done
+        , try "remove a link with /" (FS.removeFile "ld/") done
+        , try "rename a link" (FS.rename "ld" "ld2") done
+        , try "rename a directory onto a link" (FS.rename "e" "ld2") done
+        , try "rename a link onto a directory" (FS.rename "ld2" "e") done
+        , try "remove a link" (FS.removeFile "ld2") done
+        , try "its target" (FS.listDirectory "d") (String.join "|")
+        ]
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+
+
+
+kind : FS.EntryKind -> String
+kind k =
+    case k of
+        FS.File ->
+            "File"
+
+        FS.Directory ->
+            "Directory"
+
+        FS.Special ->
+            "Special"

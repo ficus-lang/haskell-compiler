@@ -1,0 +1,168 @@
+module Main exposing (main)
+
+{-| WIN-C (docs/notes/WIN-C.md): paths: UTF-8 names, more than 260 characters, both directions of .., separators at the end
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    steps
+        ([ try "mkdir é" (FS.createDirectory "é 日本") done
+         , try "write in it" (FS.writeText "é 日本/ü𝄞.txt" "ä\nb\u{000D}\n") done
+         , try "append" (FS.appendText "é 日本/ü𝄞.txt" "\u{001A}end\n") done
+         , try "read" (FS.readText "é 日本/ü𝄞.txt") (\s -> String.fromInt (String.length s) ++ " " ++ String.replace "\u{000D}" "\\r" (String.replace "\n" "\\n" s))
+         , try "list" (FS.listDirectory "é 日本") (String.join "|")
+         , try "dots" (FS.readText "./é 日本/../é 日本/./ü𝄞.txt") (\s -> String.fromInt (String.length s))
+         , try "list with /" (FS.listDirectory "é 日本/") (String.join "|")
+         , try "file with /" (FS.readText "é 日本/ü𝄞.txt/") identity
+         , try "write new with /" (FS.writeText "new/" "x") done
+         , try "write dir with /" (FS.writeText "é 日本/" "x") done
+         , try "write below missing with /" (FS.writeText "nodir/new/" "x") done
+         , try "write below file with /" (FS.writeText "é 日本/ü𝄞.txt/new/" "x") done
+         , try "mkdir with /" (FS.createDirectory "slash/") done
+         , try "mkdir ." (FS.createDirectory ".") done
+         , try "mkdir -p ." (FS.createDirectoryAll ".") done
+         , try "mkdir /" (FS.createDirectory "/") done
+         , try "mkdir -p /" (FS.createDirectoryAll "/") done
+         , try "rename dir with /" (FS.rename "slash/" "slash2/") done
+         , try "rename file with /" (FS.rename "é 日本/ü𝄞.txt" "x/") done
+         , try "rename into itself" (FS.rename "slash2" "slash2/in") done
+         , try "rename to itself" (FS.rename "slash2" "slash2") done
+         , try "rename dir onto empty dir" (FS.createDirectory "e" |> Task.andThen (\_ -> FS.rename "slash2" "e")) done
+         , try "rename file onto dir" (FS.rename "é 日本/ü𝄞.txt" "e") done
+         , try "remove dir with /" (FS.removeDirectory "e/") done
+         , try "remove file with /" (FS.removeFile "é 日本/ü𝄞.txt/") done
+         , try "name of 255" (FS.writeText (String.repeat 255 "n") "x") done
+         , try "name of 256" (FS.writeText (String.repeat 256 "n") "x") (\_ -> "done")
+         , try "long mkdir -p" (FS.createDirectoryAll (deep 12)) done
+         , try "long mkdir" (FS.createDirectory (deep 12 ++ "/one")) done
+         , try "long write" (FS.writeText (deep 12 ++ "/one/f.txt") "deep") done
+         , try "long append" (FS.appendText (deep 12 ++ "/one/f.txt") "er") done
+         , try "long read" (FS.readText (deep 12 ++ "/one/f.txt")) identity
+         , try "long read ../" (FS.readText (deep 12 ++ "/../" ++ name ++ "/one/f.txt")) identity
+         , try "long list" (FS.listDirectory (deep 12)) (String.join "|")
+         , FS.exists (deep 12 ++ "/one/f.txt") |> Task.map (\b -> "long exists: " ++ (if b then "yes" else "no"))
+         , try "long rename" (FS.rename (deep 12 ++ "/one/f.txt") (deep 12 ++ "/g.txt")) done
+         , try "long rename back" (FS.rename (deep 12 ++ "/g.txt") "short.txt") done
+         , try "long remove dir" (FS.removeDirectory (deep 12 ++ "/one")) done
+         , try "long rename into itself" (FS.rename name (deep 12 ++ "/into")) done
+         , try "long missing" (FS.readText (deep 12 ++ "/nope")) identity |> short
+         , try "long below a file" (FS.writeText (deep 12 ++ "/h.txt") "h" |> Task.andThen (\_ -> FS.readText (deep 12 ++ "/h.txt/x"))) identity |> short
+         , try "long remove file" (FS.removeFile (deep 12 ++ "/h.txt")) done
+         ]
+            -- each length around Windows' limits of 248 (directories) and 260 (files), whatever the folder of the test
+            ++ List.map edge (List.range 60 259)
+            ++ [ try "edges left" (FS.listDirectory "edge") (\l -> String.fromInt (List.length l)) ]
+        )
+        |> Task.map (\_ -> 0)
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+
+
+name : String
+name =
+    "a-directory-with-a-name-of-forty-letters"
+
+
+deep : Int -> String
+deep n =
+    String.join "/" (List.repeat n name)
+
+
+short : Task Never String -> Task Never String
+short t =
+    Task.map (\s -> String.left 60 s) t
+
+
+edge : Int -> Task Never String
+edge n =
+    let
+        dir =
+            "edge/" ++ String.repeat (n // 2) "d"
+
+        file =
+            dir ++ "/" ++ String.repeat (n - n // 2) "f"
+    in
+    try ("edge " ++ String.fromInt n)
+        (FS.createDirectoryAll dir
+            |> Task.andThen (\_ -> FS.writeText file (String.fromInt n))
+            |> Task.andThen (\_ -> FS.readText file)
+            |> Task.andThen (\t -> FS.removeFile file |> Task.andThen (\_ -> FS.removeDirectory dir) |> Task.map (\_ -> t))
+        )
+        identity

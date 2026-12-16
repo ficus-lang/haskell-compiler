@@ -7,17 +7,26 @@
  *
  * Arguments are borrowed (FFI-D3): a path is copied once to add its NUL (a path holding a NUL fails with EINVAL, as node refuses it);
  * write data is written from the view. Results are new objects (fic_ffi_string, fic_ffi_bytes). Plain POSIX calls (open, read,
- * write, stat, opendir, mkdir, unlink, rmdir, rename), so the same text builds for WASI (wasi-libc). */
+ * write, stat, opendir, mkdir, unlink, rmdir, rename), so the same text builds for WASI (wasi-libc). Windows (WIN-C): FIC_FS(open) and
+ * the others are those of runtime/fic_win_fs.h, emitted before this file. */
 #ifndef FIC_FS_H
 #define FIC_FS_H
 
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#ifndef _WIN32
 #include <dirent.h>
+#endif
 #include <unistd.h>
 #include <string.h>
 #include <stdlib.h>
+
+#ifndef _WIN32
+#define FIC_FS(name) name
+#else
+#define FIC_FS(name) fic_win_fs_##name
+#endif
 
 /* the errno table: the index of each name (Io.ficFromCode, _FicFs_codes in fic_fs.js); 0 = UNKNOWN; append only */
 static int64_t fic_fs_errno(int e) {
@@ -80,13 +89,13 @@ static char *fic_fs_path(const char *p, size_t n, int64_t *err) {
 static int fic_fs_slurp(const char *path, char **buf, size_t *len) {
   int fd, e;
   size_t cap = 4096, n = 0;
-  struct stat st;
+  struct FIC_FS(stat) st;
   char *b;
   ssize_t k;
-  do fd = open(path, O_RDONLY); while (fd < 0 && errno == EINTR);
+  do fd = FIC_FS(open)(path, O_RDONLY); while (fd < 0 && errno == EINTR);
   if (fd < 0) return errno;
-  if (fstat(fd, &st) == 0) {
-    if (S_ISDIR(st.st_mode)) { close(fd); return EISDIR; }     /* as Linux's read; WASI's would give EBADF */
+  if (FIC_FS(fstat)(fd, &st) == 0) {
+    if (S_ISDIR(st.st_mode)) { FIC_FS(close)(fd); return EISDIR; }     /* as Linux's read; WASI's would give EBADF */
     if (S_ISREG(st.st_mode) && st.st_size > 0) cap = (size_t)st.st_size + 1;
   }
   b = (char *)fic_fs_alloc(cap);
@@ -94,21 +103,21 @@ static int fic_fs_slurp(const char *path, char **buf, size_t *len) {
     if (n == cap) {
       char *nb = (char *)realloc(b, cap * 2);
 #ifndef FIC_MT
-      if (nb == NULL) { free(b); close(fd); fflush(stdout); fputs("out of memory\n", stderr); exit(1); }
+      if (nb == NULL) { free(b); FIC_FS(close)(fd); fflush(stdout); fputs("out of memory\n", stderr); exit(1); }
 #else
-      if (nb == NULL) { free(b); close(fd); fic_mt_crash_flush(); fputs("out of memory\n", stderr); exit(1); }
+      if (nb == NULL) { free(b); FIC_FS(close)(fd); fic_mt_crash_flush(); fputs("out of memory\n", stderr); exit(1); }
 #endif
       b = nb; cap *= 2;
     }
-    k = read(fd, b + n, cap - n);
+    k = FIC_FS(read)(fd, b + n, cap - n);
     if (k < 0) {
       if (errno == EINTR) continue;
-      e = errno; free(b); close(fd); return e;
+      e = errno; free(b); FIC_FS(close)(fd); return e;
     }
     if (k == 0) break;
     n += (size_t)k;
   }
-  close(fd);
+  FIC_FS(close)(fd);
   *buf = b; *len = n;
   return 0;
 }
@@ -118,17 +127,17 @@ static int fic_fs_put(const char *path, int flags, const char *data, size_t n) {
   int fd, e;
   size_t off = 0;
   ssize_t k;
-  do fd = open(path, flags, 0666); while (fd < 0 && errno == EINTR);
+  do fd = FIC_FS(open)(path, flags, 0666); while (fd < 0 && errno == EINTR);
   if (fd < 0) return errno;
   while (off < n) {
-    k = write(fd, data + off, n - off);
+    k = FIC_FS(write)(fd, data + off, n - off);
     if (k < 0) {
       if (errno == EINTR) continue;
-      e = errno; close(fd); return e;
+      e = errno; FIC_FS(close)(fd); return e;
     }
     off += (size_t)k;
   }
-  if (close(fd) != 0 && errno != EINTR) return errno;
+  if (FIC_FS(close)(fd) != 0 && errno != EINTR) return errno;
   return 0;
 }
 
@@ -193,9 +202,9 @@ int fic_fs_append_bytes(const char *p, size_t n, const uint8_t *b, size_t bn, in
 /* FileSystem.exists: stat succeeds (a link to nothing does not exist), as node's existsSync */
 int fic_fs_exists(const char *p, size_t n, int *ok) {
   int64_t err;
-  struct stat st;
+  struct FIC_FS(stat) st;
   char *path = fic_fs_path(p, n, &err);
-  *ok = path != NULL && stat(path, &st) == 0;
+  *ok = path != NULL && FIC_FS(stat)(path, &st) == 0;
   free(path);
   return 0;
 }
@@ -203,10 +212,10 @@ int fic_fs_exists(const char *p, size_t n, int *ok) {
 /* FileSystem.metadata: "kind size modified mode" (kind 1 file, 2 directory, 3 other; modified in ms, floor; mode & 07777) */
 int fic_fs_metadata(const char *p, size_t n, fic_ref *ok, int64_t *err) {
   char *path = fic_fs_path(p, n, err), text[96];
-  struct stat st;
+  struct FIC_FS(stat) st;
   int64_t ms;
   if (path == NULL) return 1;
-  if (stat(path, &st) != 0) { *err = fic_fs_errno(errno); free(path); return 1; }
+  if (FIC_FS(stat)(path, &st) != 0) { *err = fic_fs_errno(errno); free(path); return 1; }
   free(path);
 #if defined(__APPLE__) && defined(_POSIX_C_SOURCE) && !defined(_DARWIN_C_SOURCE)     /* MAC-1: macOS has no st_mtim */
   ms = (int64_t)st.st_mtime * 1000 + (int64_t)(st.st_mtimensec / 1000000);
@@ -229,16 +238,16 @@ static int fic_fs_name_cmp(const void *a, const void *b) {
 int fic_fs_list_directory(const char *p, size_t n, fic_ref *ok, int64_t *err) {
   char *path = fic_fs_path(p, n, err), **names, *buf;
   size_t count = 0, cap = 16, total = 0, i, k;
-  DIR *d;
-  struct dirent *ent;
+  FIC_FS(DIR) *d;
+  struct FIC_FS(dirent) *ent;
   if (path == NULL) return 1;
-  d = opendir(path);
+  d = FIC_FS(opendir)(path);
   free(path);
   if (d == NULL) { *err = fic_fs_errno(errno); return 1; }
   names = (char **)fic_fs_alloc(cap * sizeof(char *));
   for (;;) {
     errno = 0;
-    ent = readdir(d);
+    ent = FIC_FS(readdir)(d);
     if (ent == NULL) break;
     if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) continue;
     if (count == cap) {
@@ -259,11 +268,11 @@ int fic_fs_list_directory(const char *p, size_t n, fic_ref *ok, int64_t *err) {
   if (errno != 0) {
     int e = errno;
     for (i = 0; i < count; i++) free(names[i]);
-    free(names); closedir(d);
+    free(names); FIC_FS(closedir)(d);
     *err = fic_fs_errno(e);
     return 1;
   }
-  closedir(d);
+  FIC_FS(closedir)(d);
   qsort(names, count, sizeof(char *), fic_fs_name_cmp);
   buf = (char *)fic_fs_alloc(total);
   for (i = 0, total = 0; i < count; i++) {
@@ -289,12 +298,13 @@ static int fic_fs_simple(const char *p, size_t n, int (*op)(const char *), int64
   return r != 0;
 }
 
+#ifndef _WIN32
 static int fic_fs_mkdir1(const char *path) { return mkdir(path, 0777); }
 
 /* mkdir -p: each prefix that ends before a `/` (an existing one is fine), then the whole path (fine when it is a directory) */
 static int fic_fs_mkdir_all(const char *path0) {
   char *path = (char *)fic_fs_alloc(strlen(path0) + 1), *s;
-  struct stat st;
+  struct FIC_FS(stat) st;
   int e;
   strcpy(path, path0);
   for (s = path; *s == '/'; s++) { }
@@ -311,13 +321,17 @@ static int fic_fs_mkdir_all(const char *path0) {
   errno = e;
   return -1;
 }
+#else
+#define fic_fs_mkdir1 fic_win_fs_mkdir
+#define fic_fs_mkdir_all fic_win_fs_mkdir_all
+#endif
 
 int fic_fs_create_directory(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, fic_fs_mkdir1, err); }
 int fic_fs_create_directory_all(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, fic_fs_mkdir_all, err); }
 #ifdef __APPLE__
 /* MAC-1: for a directory macOS's unlink says EPERM; answer EISDIR, as Linux does */
 static int fic_fs_unlink(const char *path) {
-  struct stat st;
+  struct FIC_FS(stat) st;
   int r = unlink(path), e = errno;
   if (r != 0 && e == EPERM) {
     if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) e = EISDIR;
@@ -326,10 +340,10 @@ static int fic_fs_unlink(const char *path) {
   return r;
 }
 #else
-#define fic_fs_unlink unlink
+#define fic_fs_unlink FIC_FS(unlink)
 #endif
 int fic_fs_remove_file(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, fic_fs_unlink, err); }
-int fic_fs_remove_directory(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, rmdir, err); }
+int fic_fs_remove_directory(const char *p, size_t n, int64_t *err) { return fic_fs_simple(p, n, FIC_FS(rmdir), err); }
 
 int fic_fs_rename(const char *p, size_t n, const char *q, size_t qn, int64_t *err) {
   char *from = fic_fs_path(p, n, err), *to;
@@ -337,7 +351,7 @@ int fic_fs_rename(const char *p, size_t n, const char *q, size_t qn, int64_t *er
   if (from == NULL) return 1;
   to = fic_fs_path(q, qn, err);
   if (to == NULL) { free(from); return 1; }
-  r = rename(from, to);
+  r = FIC_FS(rename)(from, to);
   if (r != 0) *err = fic_fs_errno(errno);
   free(from); free(to);
   return r != 0;

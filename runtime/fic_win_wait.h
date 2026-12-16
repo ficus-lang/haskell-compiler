@@ -9,6 +9,9 @@
  *     But FD_WRITE comes only after a send that failed with WSAEWOULDBLOCK. Who learns from WSAPoll that a socket is full, and so does
  *     not send, gets no event when it has room again: while a POLLOUT watch is not ready the wait asks again every FIC_WIN_OUT_MS.
  *     Without such a watch nothing wakes up more often.
+ *   - A refused connection (WIN-C): WSAPoll does not report it before Windows 10 2004, and WSAEnumNetworkEvents tells it once. It is kept
+ *     (fic_win_ref) until a callback of the socket has been called with it, also when the watch is replaced before that. A connection that
+ *     was refused before its socket was watched is asked for with select, once per watch.
  *   - WaitForMultipleObjects takes 64 handles. When there are more, the first ones are waited for directly and the thread pool waits for the
  *     rest (RegisterWaitForSingleObject), which sets one more event of this file. There is no limit.
  * In a native .gui nothing here runs: the GUI host waits (runtime/fic_host.h). */
@@ -23,6 +26,13 @@ __declspec(dllimport) int __stdcall WSAPoll(struct pollfd *, unsigned long, int)
 __declspec(dllimport) unsigned long __stdcall WaitForMultipleObjects(unsigned long, void *const *, int, unsigned long);
 __declspec(dllimport) int __stdcall RegisterWaitForSingleObject(void **, void *, void (__stdcall *)(void *, unsigned char), void *, unsigned long, unsigned long);
 __declspec(dllimport) int __stdcall UnregisterWaitEx(void *, void *);
+
+struct sockaddr;
+__declspec(dllimport) int __stdcall getsockname(uintptr_t, struct sockaddr *, int *);
+__declspec(dllimport) int __stdcall getpeername(uintptr_t, struct sockaddr *, int *);
+typedef struct { unsigned n; uintptr_t s[1]; } fic_win_set;          /* an fd_set with one place */
+typedef struct { long sec, usec; } fic_win_tv;
+__declspec(dllimport) int __stdcall select(int, fic_win_set *, fic_win_set *, fic_win_set *, const fic_win_tv *);
 
 #define FIC_WIN_WAIT_MAX 64                          /* MAXIMUM_WAIT_OBJECTS */
 #define FIC_WIN_OUT_MS 20
@@ -42,6 +52,54 @@ static void fic_win_grow(size_t n) {
   fic_win_regs = (void **)realloc(fic_win_regs, cap * sizeof *fic_win_regs);
   if (fic_win_pf == NULL || fic_win_pf_at == NULL || fic_win_hs == NULL || fic_win_regs == NULL) abort();
   fic_win_cap = cap;
+}
+
+/* the refused connections that no callback has been told of: the socket and its own address (a socket that gets the same number later
+   has another one) */
+typedef struct { uintptr_t s; int n; char name[128]; } fic_win_refused;
+static fic_win_refused *fic_win_ref;
+static size_t fic_win_nref, fic_win_cref;
+
+static int fic_win_sock_name(uintptr_t s, char *name) {
+  int n = 128;
+  memset(name, 0, 128);
+  return getsockname(s, (struct sockaddr *)name, &n) == 0 ? n : 0;
+}
+static void fic_win_ref_told(uintptr_t s) {          /* fic_loop_wait: a callback of s is about to run */
+  size_t i;
+  for (i = 0; i < fic_win_nref; i++) if (fic_win_ref[i].s == s) { fic_win_ref[i] = fic_win_ref[--fic_win_nref]; return; }
+}
+static void fic_win_ref_add(uintptr_t s) {
+  fic_win_ref_told(s);
+  if (fic_win_nref == fic_win_cref) {
+    fic_win_cref = fic_win_cref == 0 ? 4 : 2 * fic_win_cref;
+    fic_win_ref = (fic_win_refused *)realloc(fic_win_ref, fic_win_cref * sizeof *fic_win_ref);
+    if (fic_win_ref == NULL) abort();
+  }
+  fic_win_ref[fic_win_nref].s = s;
+  fic_win_ref[fic_win_nref].n = fic_win_sock_name(s, fic_win_ref[fic_win_nref].name);
+  fic_win_nref++;
+  fic_loop_sock_told = fic_win_ref_told;
+}
+/* s was refused before it was watched */
+static int fic_win_ref_ask(uintptr_t s) {
+  fic_win_set x;
+  fic_win_tv now = { 0, 0 };
+  char name[128];
+  int n = (int)sizeof name;
+  x.n = 1; x.s[0] = s;                               /* the third set: a connection that failed, or urgent data (then there is a peer) */
+  return select(0, NULL, NULL, &x, &now) == 1 && getpeername(s, (struct sockaddr *)name, &n) != 0;
+}
+/* forget the sockets that nobody watches any more, and a number that is another socket's now */
+static void fic_win_ref_tidy(void) {
+  size_t i, j;
+  for (i = fic_win_nref; i-- > 0;) {
+    char name[128];
+    int watched = 0;
+    for (j = 0; j < fic_loop_nw; j++) if (fic_loop_ws[j].kind == FIC_WATCH_SOCKET && (uintptr_t)fic_loop_ws[j].fd == fic_win_ref[i].s) watched = 1;
+    if (!watched || fic_win_sock_name(fic_win_ref[i].s, name) != fic_win_ref[i].n || memcmp(name, fic_win_ref[i].name, sizeof name) != 0)
+      fic_win_ref[i] = fic_win_ref[--fic_win_nref];
+  }
 }
 
 /* a selected socket's watch ends (fic_loop_unwatch): the socket leaves the event; another watch of it selects it again */
@@ -74,20 +132,28 @@ static int fic_win_scan(size_t n, int sel) {
       fic_win_pf[ns].fd = fic_loop_pf[i].fd; fic_win_pf[ns].events = (short)(fic_loop_pf[i].events & (POLLIN | POLLOUT)); fic_win_pf[ns].revents = 0;
       fic_win_pf_at[ns++] = i;
     }
+  if (fic_win_nref != 0) fic_win_ref_tidy();
   if (ns != 0) {
     if (sel) {
       if (fic_win_sock_ev == NULL) fic_win_sock_ev = fic_win_event();
       ResetEvent(fic_win_sock_ev);
       for (k = 0; k < ns; k++) {
         fic_win_netev e;
-        if (!fic_loop_ws[fic_win_pf_at[k] - 1].sel) fic_win_sock_select(fic_win_pf_at[k] - 1);
+        if (!fic_loop_ws[fic_win_pf_at[k] - 1].sel) {
+          fic_win_sock_select(fic_win_pf_at[k] - 1);
+          if (fic_win_ref_ask(fic_win_pf[k].fd)) fic_win_ref_add(fic_win_pf[k].fd);
+        }
         e.events = 0;
-        if (WSAEnumNetworkEvents(fic_win_pf[k].fd, NULL, &e) == 0 && (e.events & 16) && e.err[4] != 0)
-          fic_loop_pf[fic_win_pf_at[k]].revents = POLLERR | POLLHUP;       /* a refused connection: WSAPoll before Windows 10 2004 does not report it */
+        if (WSAEnumNetworkEvents(fic_win_pf[k].fd, NULL, &e) == 0 && (e.events & 16) && e.err[4] != 0) fic_win_ref_add(fic_win_pf[k].fd);
       }
     }
     if (WSAPoll(fic_win_pf, (unsigned long)ns, 0) < 0) for (k = 0; k < ns; k++) fic_win_pf[k].revents = POLLNVAL;
+#ifdef FIC_WIN_OLD_POLL                              /* a test: WSAPoll as before Windows 10 2004 */
+    for (k = 0; k < ns; k++) if (fic_win_pf[k].revents & POLLERR) fic_win_pf[k].revents = 0;
+#endif
     for (k = 0; k < ns; k++) fic_loop_pf[fic_win_pf_at[k]].revents |= fic_win_pf[k].revents;
+    for (i = 0; i < fic_win_nref; i++)
+      for (k = 0; k < ns; k++) if (fic_win_pf[k].fd == fic_win_ref[i].s) fic_loop_pf[fic_win_pf_at[k]].revents |= POLLERR | POLLHUP;
   }
   for (i = 0; i < n; i++) {
     int kind = i == 0 ? FIC_WATCH_HANDLE : fic_loop_ws[i - 1].kind;
