@@ -100,8 +100,9 @@ program's own C can open any file.
 `FileSystem` works in them; chapter 6.4 lists what differs. A Windows desktop
 app needs the Microsoft Edge WebView2 Runtime on the user's PC (Windows 11 has it); give `share/ficus/WebView2-LICENSE.txt` to
 your users with the `.exe`. Windows SmartScreen warns about programs that are not signed. The tests of `FileSystem` and of calling C
-passed on real Windows 11 (the full-disk case was skipped); Windows 10 is untested, and desktop apps were not part of that run. This
-is new: tell us what happens on your PC. More about desktop apps: `docs/TESTERS-GUI.md`.
+passed on real Windows 11 (the full-disk case was skipped); Windows 10 is untested. Desktop apps were tried separately on real
+Windows 11 with the GUI host's own test kits. This is new: tell us what happens on your PC. More about desktop apps:
+`docs/TESTERS-GUI.md`.
 
 ## What Ficus adds to Elm
 

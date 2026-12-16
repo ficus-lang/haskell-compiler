@@ -48,7 +48,7 @@ strip "$STAGE/$NAME/bin/ficus" 2>/dev/null || true
 mkdir "$STAGE/$NAME/docs/guide"
 for f in docs/guide/0[1-7]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
 cp LICENSE "$STAGE/$NAME/LICENSE"
-# FFI-GUIDE: the header of a C shim (chapter 7 tells the reader to copy it beside the shim)
+# FFI-GUIDE, FFI-inc: the header of a C shim; ficus passes this folder to the C compiler (terminal/src/FfiInclude.hs)
 mkdir -p "$STAGE/$NAME/share/ficus/include"
 install -m644 runtime/fic_ffi.h "$STAGE/$NAME/share/ficus/include/"
 if [ -n "$MAC" ]; then
