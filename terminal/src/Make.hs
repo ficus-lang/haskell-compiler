@@ -411,6 +411,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "uN" (R2b 3): two leaf ranges of an unpack swapped (Rc.rcMutateUnpack)
                                                Just ('u' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no unpack swap number " ++ show k]) Right (Rc.rcMutateUnpack k prog)
+                                               -- "dN" (PERF-borrow): the owner of a lent view is dropped before the call (Rc.rcMutateDrop)
+                                               Just ('d' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no lent view number " ++ show k]) Right (Rc.rcMutateDrop k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no split fault number " ++ show k]) Right (Rc.rcMutateSplit k prog)

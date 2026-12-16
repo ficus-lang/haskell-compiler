@@ -8,6 +8,7 @@ module Ficus.Mono.Rc
   , rcMutateS6
   , rcMutateView
   , rcMutateUnpack
+  , rcMutateDrop
   )
   where
 
@@ -40,9 +41,11 @@ module Ficus.Mono.Rc
 --   * Base       the state and context of the pass, uses of variables and the switches;
 --   * Reuse      late reuse and take calls;
 --   * Mutate     the deliberate faults that test Ficus.Mono.RcCheck;
+--   * MutateDrop the owner of a lent view dropped before the call (the same purpose);
 --   * Walk       the walk that inserts the counts (one mutually recursive group);
 --   * Top        the pass over a program and its definitions.
 
 
 import Ficus.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateSplit, rcMutateView, rcMutateUnpack)
+import Ficus.Mono.Rc.MutateDrop (rcMutateDrop)
 import Ficus.Mono.Rc.Top (rcProgram, rcProgramStats)

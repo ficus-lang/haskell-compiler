@@ -553,3 +553,113 @@ def unbox_shape(r):
         else:
             terms.append("(case ubxToStr String.fromInt (%s) (ubxStart %s) of\n            UGood _ a st -> String.length a + st.pos\n            UFour c m -> String.length c + String.length m\n            _ -> 7)" % (p, xs))
     return _UBX_LIB + "\n\nubxRun : Int -> Int\nubxRun k =\n    k + " + "\n        + ".join(terms) + "\n"
+
+
+# PERF-borrow (Ficus.Mono.BorrowPath): functions that consume a part of a value on one path and recurse on a part on another (the path rule
+# lets them borrow it), or do both on one path (they own it, as before), in a group of one or two functions, with shared, dying and
+# fresh arguments and with the value in a field of a record.
+_PTH_LIB = """
+
+
+type Pth
+    = PNil
+    | PCell (List Int) Pth
+    | PFork Pth String (List Int) Pth
+
+
+type alias PthBox =
+    { tree : Pth, extra : List Int, label : String }
+
+
+pthMake : Int -> Int -> Pth
+pthMake d k =
+    if d <= 0 then
+        PNil
+
+    else if modBy 3 k == 0 then
+        PCell [ k, d ] (pthMake (d - 1) (k + 1))
+
+    else
+        PFork (pthMake (d - 1) (k * 2)) (String.fromInt k) [ k ] (pthMake (d - 2) (k + 5))
+
+
+pthSum : Pth -> Int
+pthSum t =
+    case t of
+        PNil ->
+            1
+
+        PCell xs r ->
+            List.sum xs + pthSum r
+
+        PFork l s xs r ->
+            pthSum l + String.length s * 10 + List.sum xs + pthSum r
+
+
+pthBox : Int -> Int -> PthBox
+pthBox d k =
+    { tree = pthMake d k, extra = [ k, d ], label = String.fromInt d }
+"""
+
+
+def path_shape(r):
+    """The definitions of `pthRun : Int -> Int` (and the library above), drawn from `r` after every other draw of the generator."""
+    # what an arm returns: a list, from the parts in scope (ls: lists, ts: trees) and the parameter itself
+    def exit_(ls, ts):
+        c = [lambda: r.choice(ls), lambda: "(%d :: %s)" % (r.randint(0, 9), r.choice(ls)), lambda: "(%s ++ %s)" % (r.choice(ls), r.choice(ls)),
+             lambda: "[ pthSum %s ]" % r.choice(ts), lambda: "(List.map (\\v -> v + %d) %s)" % (r.randint(1, 5), r.choice(ls)), lambda: "[ n ]"]
+        return r.choice(c)()
+
+    def step(name, group, ls, ts):
+        f = r.choice(group)
+        t = r.choice(ts)
+        arg = r.choice([t, t, t, "t", "(PCell %s %s)" % (r.choice(ls), t), "(PFork %s \"z\" %s PNil)" % (t, r.choice(ls)), "(pthMake 2 n)"])
+        call = "%s (n - 1) %s" % (f, arg)
+        k = r.randint(0, 9)
+        if k <= 5: return call                                      # a tail call
+        if k == 6: return "(%d :: %s)" % (r.randint(0, 9), call)
+        if k == 7: return "(%s ++ %s)" % (r.choice(ls), call)        # consumes and recurses on one path
+        if k == 8: return "(let w = %s in w ++ List.take 1 %s)" % (call, r.choice(ls))
+        return "(List.take 2 (%s) ++ %s (n - 2) %s)" % (call, r.choice(group), r.choice(ts))
+
+    def cond(ls):
+        return r.choice(["modBy %d n == 0" % r.randint(2, 4), "List.sum %s > %d" % (r.choice(ls), r.randint(2, 20)), "List.length %s == 1 && modBy 2 n == 0" % r.choice(ls)])
+
+    def arm(name, group, ls, ts):
+        a, b, c = [step(name, group, ls, ts) if r.random() < 0.6 else exit_(ls, ts) for _ in range(3)]
+        return ("if n <= 0 then\n                %s\n\n            else if %s then\n                %s\n\n            else if %s then\n                %s\n\n            else\n                %s"
+                % (exit_(ls, ts), cond(ls), a, cond(ls), b, c))
+
+    defs = []
+    calls = []
+    for g in range(r.randint(1, 2)):
+        group = ["pth%d%s" % (g, x) for x in "ab"[:r.randint(1, 2)]]
+        for name in group:
+            defs.append("""
+
+
+%s : Int -> Pth -> List Int
+%s n t =
+    case t of
+        PNil ->
+            %s
+
+        PCell xs r ->
+            %s
+
+        PFork l _ ys r ->
+            %s
+""" % (name, name, r.choice(["[]", "[ n ]", "if n <= 0 then [ 0 ] else %s (n - 1) (PCell [ n ] PNil)" % r.choice(group)]),
+       arm(name, group, ["xs"], ["r"]), arm(name, group, ["ys"], ["l", "r"])))
+        calls += group
+    terms = []
+    for _ in range(r.randint(4, 7)):
+        f = r.choice(calls); n = r.randint(0, 7); m = "(pthMake %d (k + %d))" % (r.randint(1, 6), r.randint(1, 9)); k = r.randint(0, 5)
+        if k == 0: terms.append("List.sum (%s %d %s)" % (f, n, m))                                           # dies at the call
+        elif k == 1: terms.append("(let t = %s in List.sum (%s %d t) + pthSum t)" % (m, f, n))               # used again
+        elif k == 2: terms.append("List.sum (%s %d (pthBox %d k).tree)" % (f, n, r.randint(1, 6)))          # a field of a record that dies
+        elif k == 3: terms.append("(let b = pthBox %d (k + 1) in List.sum (%s %d b.tree) + List.length b.extra)" % (r.randint(1, 6), f, n))
+        elif k == 4: terms.append("List.sum (List.concatMap (%s %d) [ %s, PNil ])" % (f, n, m))               # a closure entry
+        else: terms.append("(case %s of\n            PFork l _ _ r -> List.sum (%s %d l) + List.sum (%s %d r)\n            PCell _ r -> List.sum (%s %d r)\n            PNil -> 3)"
+                           % (m, f, n, r.choice(calls), r.randint(0, 5), f, n))
+    return _PTH_LIB + "".join(defs) + "\n\npthRun : Int -> Int\npthRun k =\n    " + "\n        + ".join(terms) + "\n"

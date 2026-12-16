@@ -1,0 +1,110 @@
+module T1c3Dict exposing (main)
+
+-- PERF-borrow: eight processes look values up in one shared dictionary of lists at the same time (the lookups borrow it: one count per
+-- value found, none per node), each also in a dictionary of its own that takes over half of the shared one. The app keeps the dictionary
+-- and reads it again at the end. Only the app logs.
+
+import Concurrent exposing (Exit(..), Pid)
+import Dict exposing (Dict)
+import Task exposing (Task)
+
+
+type alias Table =
+    Dict Int (List Int)
+
+
+table : Int -> Table -> Table
+table i d =
+    if i <= 0 then
+        d
+
+    else
+        table (i - 1) (Dict.insert i [ i, i * 2 ] d)
+
+
+look : Int -> Int -> Table -> Int
+look i acc d =
+    if i <= 0 then
+        acc
+
+    else
+        case Dict.get (modBy 700 (i * 13)) d of
+            Just v ->
+                look (i - 1) (acc + List.sum v) d
+
+            Nothing ->
+                look (i - 1) (acc + 1) d
+
+
+work : Table -> Int -> Int
+work d k =
+    let
+        own =
+            Dict.insert (1000 + k) [ k ] (Dict.filter (\i _ -> modBy 2 i == 0) d)
+    in
+    look 4000 k d + look 1000 0 own + Dict.size own
+
+
+size : Int -> Task Never Int
+size n =
+    Task.succeed () |> Task.map (\_ -> n)
+
+
+spawnAll : Table -> Int -> List (Pid (Exit Never Int) Never) -> Task Never (List (Pid (Exit Never Int) Never))
+spawnAll d k acc =
+    if k == 0 then
+        Task.succeed (List.reverse acc)
+
+    else
+        Concurrent.spawn (Task.succeed () |> Task.map (\_ -> work d k)) |> Task.andThen (\p -> spawnAll d (k - 1) (p :: acc))
+
+
+awaitAll : List (Pid (Exit Never Int) Never) -> Int -> Task Never Int
+awaitAll ps acc =
+    case ps of
+        [] ->
+            Task.succeed acc
+
+        p :: rest ->
+            Concurrent.await p
+                |> Task.andThen
+                    (\e ->
+                        case e of
+                            Done x ->
+                                awaitAll rest (acc + x)
+
+                            _ ->
+                                awaitAll rest -1
+                    )
+
+
+-- the dictionary is made at run time (a closed expression would be a global value)
+run : Int -> Task Never ( Int, Int )
+run n =
+    let
+        d =
+            table n Dict.empty
+    in
+    spawnAll d 8 []
+        |> Task.andThen (\ps -> awaitAll ps 0)
+        |> Task.map (\total -> ( total, look 4000 0 d ))
+
+
+type Msg
+    = Got ( Int, Int )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (size 500 |> Task.andThen run) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

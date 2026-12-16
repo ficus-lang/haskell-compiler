@@ -118,7 +118,7 @@ leaves e =
 --   * a function of the group uses the function as a closure: the closure's entry drops a borrowed argument after the call.
 groupTailOwned :: Map.Map CloneId Int -> Map.Map CloneId MDef -> (MDef -> [(CloneId, Int)]) -> [MDef] -> Set.Set (CloneId, Int)
 groupTailOwned groups before badTails now
-  | Map.null freed = Set.empty
+  | noGroupTail || Map.null freed = Set.empty
   | otherwise =
       Set.fromList
         [ (c, i)
@@ -140,3 +140,10 @@ groupTailOwned groups before badTails now
         MGlobal c -> [c]
         MCall h args | MGlobal c <- mNode h, Just d <- Map.lookup c before, length args == length (mdParams d) -> concatMap closures args
         _ -> concatMap closures (children e)
+
+
+{-# NOINLINE noGroupTail #-}
+-- | FAULT INJECTION (`FICUS_BORROW_MUTATE=tail`, ficus-tests/borrowpath/run.py): the rule without `groupTailOwned`; the deep mutual
+-- recursion of the test must then run out of stack
+noGroupTail :: Bool
+noGroupTail = unsafePerformIO (fmap (== Just "tail") (lookupEnv "FICUS_BORROW_MUTATE"))
