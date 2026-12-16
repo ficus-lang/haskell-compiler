@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,init,time]
+"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,run,init,time]
 T5-E1: the translated compiler (NEW, from e1build.py) against the Haskell one (REF) on what `make` and `init` do.
 
 suite  each program of ficus-tests/runall/suite.json: `make MAIN --output=main.c` in a copy of its project, the C byte for byte
 test1  the runner that GEN's (else REF's) `ficus test` writes for ficus-tests/test1/project: `make src/<main> --output=runner.c`, both
        (T5-FP: a translated REF has no `test`, so the Haskell compiler is GEN then)
+run    WIN-D3: `ficus run` (arguments, stdin, stdout, stderr, exit code, a program ended by a signal) and `ficus test` of test1/project, NEW
+       against GEN or else REF
 init   `echo y | init` in an empty directory, every file it writes (and the exit code, the text)
 time   cold (fresh package home and project, every package built) and warm (a second `make`), RUNS times each, both:
        dx0's commands (init, the counter to HTML, Hello to .c) and test1's runner to .c; CPU s, peak MB, elapsed s
@@ -70,7 +72,7 @@ def main():
     ap.add_argument("--gen")
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-e1-smoke"))
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--only", default="suite,test1,init,time")
+    ap.add_argument("--only", default="suite,test1,run,init,time")
     a = ap.parse_args()
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
@@ -128,6 +130,24 @@ def main():
         say(same, "test1 runner (%s): C equal (%s)" % (runner_main, ", ".join("%s exit %d %.1f s" % (k, v[0], v[3]) for k, v in outs.items())))
         if not same and outs["new"][0]: print(outs["new"][2][-3000:])
 
+    if "run" in only:
+        import winnative
+        pair = {"new": comps["new"], "ref": os.path.abspath(a.gen) if a.gen else comps["ref"]}
+        rhomes = {k: fresh_home(os.path.join(work, "home-run-" + k)) for k in pair}
+        dirs = {k: os.path.join(work, "run", k) for k in pair}
+        for d in dirs.values():
+            shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(ROOT, "ficus-tests", "test1", "project"), d); os.makedirs(os.path.join(d, "src"), exist_ok=True)
+            open(os.path.join(d, "src", "Echo.fic"), "w").write(winnative.ECHO); open(os.path.join(d, "src", "Broken.fic"), "w").write(winnative.BROKEN)
+        for name, args, stdin, code in (("run", ["run", "src/Echo.fic", "--", "one", "two words", "na\u00efve \u03bb", ""], b"a b\nlast", 42),
+                                        ("run of a program that does not compile", ["run", "src/Broken.fic"], b"", 1),
+                                        ("test", ["test", "--seed", "42", "--fuzz", "25"], b"", 2), ("test of no file", ["test", "nothing"], b"", 1)):
+            got = {}
+            for k, exe in pair.items():
+                p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900", exe] + args, cwd=dirs[k], env=env_for(rhomes[k]), input=stdin, capture_output=True)
+                got[k] = (p.returncode,) + tuple("\n".join(l for l in t.decode(errors="replace").replace(dirs[k], "DIR").split("\n") if not l.startswith("Duration:")) for t in (p.stdout, p.stderr))
+            say(got["new"] == got["ref"] and got["ref"][0] == code, "%s: exit code %d, stdout and stderr equal" % (name, code))
+            if got["new"] != got["ref"]: print("new", got["new"], "\nref", got["ref"])
+
     if "init" in only:
         got = {}
         for k, exe in comps.items():
@@ -139,7 +159,7 @@ def main():
         if got["new"] != got["ref"]:
             for k in comps: print("  %s exit %d files %s\n%s" % (k, got[k][0], sorted(got[k][2]), got[k][1][-1500:]))
         # and the help texts
-        for args in (["--help"], ["make", "--help"], [], ["frobnicate"], ["make", "--frob"]):
+        for args in (["--help"], ["make", "--help"], ["run", "--help"], ["test", "--help"], [], ["frobnicate"], ["make", "--frob"]):
             texts = {k: run([exe] + args, work, env_for(homes[k]), os.path.join(work, "help-%s.log" % k))[::4] for k, exe in comps.items()}
             texts = {k: (v[0], v[1]) for k, v in texts.items()}
             print("     %-16s new %s ref: exit %d %d" % (" ".join(args) or "(no args)", "==" if texts["new"] == texts["ref"] else "!=", texts["new"][0], texts["ref"][0]))

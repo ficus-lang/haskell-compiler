@@ -63,10 +63,13 @@ runtime/** : @c eco-native
 core-packages/elm-explorations/linear-algebra/** : corepkg-la
 
 # WIN-A: --target=win64 and its gate step
-terminal/src/Win64.hs ficus-tests/win/** : win guiapp gui-cmd webhtml dx0
+terminal/src/Win64.hs : win guiapp gui-cmd webhtml dx0 winself
+ficus-tests/win/** : win guiapp gui-cmd webhtml dx0
 
 # TEST-1: `ficus test` and its runner's sources
-terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0
+terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0 t5
+# WIN-D3: the rules of ficus on Windows, and the system part of `run` and `test`, which ficus-tools/t5/kernel has by hand
+terminal/src/WinHost.hs terminal/src/CommandIO.hs : dx0 test1 win guiapp webhtml t5 winself
 
 # the compiler: JavaScript code generation only, else everything
 # COMPAT-3: elm/virtual-dom's kernel as linked (browser programs' JavaScript)

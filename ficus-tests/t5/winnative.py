@@ -1,8 +1,8 @@
 """winnative.py (WIN-D3): the group `native` of winsmoke.py: ficus.exe builds, runs and tests native programs under Wine.
 
-The C compiler that ficus.exe starts is winstand.c, a Windows program that hands its command to the llvm-mingw for Linux (Standin below):
-what ficus.exe does is tested whole (which compiler, how it is started, its arguments, input, output and exit code), but not
-how clang itself behaves on Windows. With --winhost DIR (an llvm-mingw that runs on Windows) that one is beside ficus.exe instead.
+The C compiler beside ficus.exe is the llvm-mingw that runs on Windows (--winhost DIR; default tools/win-host beside the worktree). Where
+it matters which compiler is started, and where there is none for Windows, it is winstand.c: a Windows program that writes down that
+it was called and hands its command to the llvm-mingw for Linux (Standin below).
 
 Expected: what the Linux compiler's program says, what `ficus run` and `ficus test` of it do, or written here."""
 import json, os, re, secrets, shutil, socketserver, struct, subprocess, sys, threading
@@ -126,6 +126,18 @@ class Asked(socketserver.StreamRequestHandler):
         self.wfile.write(struct.pack("<I", p.returncode & 0xffffffff) + struct.pack("<I", len(p.stdout)) + p.stdout + struct.pack("<I", len(p.stderr)) + p.stderr)
 
 
+def write_project(d, files, ficus=None):
+    for f, s in files.items(): os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True); open(os.path.join(d, f), "w").write(s)
+    j = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}}, "test-dependencies": {"direct": {}, "indirect": {}}}
+    if ficus: j["ficus"] = ficus
+    json.dump(j, open(os.path.join(d, "elm.json"), "w")); return d
+
+
+def shim_project(d):
+    return write_project(d, {"src/Shim.fic": SHIM_MAIN, "c/shim.c": SHIM_C, "c/inc 1/greeting.h": '#define GREETING "hi "\n', "runtime/fic_ffi.h": open(os.path.join(ROOT, "runtime", "fic_ffi.h")).read()},
+                         {"c-ffi": {"sources": ["c/shim.c"], "include-dirs": ["c/inc 1", "runtime"], "cflags": ["-DSHIM_FACTOR=2"]}})
+
+
 def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=False, winhost=None, parts=None):
     sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "test1"))
     import run as test1
@@ -152,12 +164,7 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         env = dict(os.environ, ELM_HOME=homes["ref"], CC="gcc")
         for k in ("FICUS_HOME", "FICUS_CC"): env.pop(k, None)
         return captured([ref] + args, cwd, env, stdin)
-    def project(name, files, ficus_=None, test=False):
-        d = os.path.join(top, name); os.makedirs(os.path.join(d, "src"))
-        for f, s in files.items(): os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True); open(os.path.join(d, f), "w").write(s)
-        j = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}}, "test-dependencies": {"direct": {}, "indirect": {}}}
-        if ficus_: j["ficus"] = ficus_
-        json.dump(j, open(os.path.join(d, "elm.json"), "w")); return d
+    def project(name, files): return write_project(os.path.join(top, name), files)
     def show(*got): return "\n".join("exit %d\n%s%s" % (g[0], g[1][-900:], g[2][-900:]) for g in got)
     def callers(args, cwd, more): server.seen.clear(); g = win(args, cwd, more); return g, sorted({me for me, _ in server.seen})
     files = {"src/Echo.fic": ECHO, "src/Broken.fic": BROKEN}
@@ -192,7 +199,7 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         expect("--cc goes first", make + ["--cc=" + at("flag")], dict(env, **wpath), places["flag"])
         expect("then FICUS_CC", make, dict(env, **wpath), places["ficus_cc"])
         expect("then CC, in quotes, with an argument", make, dict(wpath, CC='"%s" -DX' % at("cc")), places["cc"])
-        if not winhost: expect("then llvm-mingw beside ficus.exe", make, wpath, os.path.join(beside, "bin"))
+        expect("then llvm-mingw beside ficus.exe", make, wpath, None if winhost else os.path.join(beside, "bin"))      # winhost: not a stand-in
         expect("a name is looked up in PATH", make + ["--cc=clang"], dict(wpath, WINEPATH=dos(os.path.join(top, "only clang")) if os.makedirs(os.path.join(top, "only clang"), exist_ok=True) or shutil.copy(stand, os.path.join(top, "only clang", "clang.exe")) else ""), os.path.join(top, "only clang"))
         shutil.rmtree(beside) if not winhost else os.remove(beside)
         expect("then PATH, and not the folder of the project", make, wpath, places["path"])
@@ -230,6 +237,9 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         if part == "long":
             out = deep.replace("/", "\\") + "\\" + "z" * 40 + "\\app"; g = win(["make", main, "--output=" + out], d)
             say(g[0] == 0 and os.path.exists(os.path.join(d, deep, "z" * 40, "app.exe")), "native: a program in a path of over 260 characters", show(g))
+            root = os.path.join(top, "root"); root = os.path.join(root, "z" * 100, "z" * (236 - len(dos(root)) - 102)); write_project(root, files)
+            g = win(["run", "src/Echo.fic", "--"] + words, root, {}, lines)
+            say(g[:2] == w[:2], "native: ficus run in a folder of 236 characters: the C file has more than 260", show(g))
         else:
             g = win(["run", "src/Broken.fic"], d); say(g[0] == 1 and g[1] == "" and "TYPE MISMATCH" in g[2], "native: ficus run of a program that does not compile", show(g))
 
@@ -243,9 +253,7 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         g = win(["test"], d); say(g[0] == 1 and "stopped before its summary" in g[2], "native: ficus test: a crash in a test", show(g))
 
     if "ffi" in parts or "ctrlc" in parts:
-        d = project("shim λ 1", {"src/Shim.fic": SHIM_MAIN, "c/shim.c": SHIM_C, "c/inc 1/greeting.h": '#define GREETING "hi "\n'},
-                    {"c-ffi": {"sources": ["c/shim.c"], "include-dirs": ["c/inc 1", "runtime"], "cflags": ["-DSHIM_FACTOR=2"]}})
-        os.makedirs(os.path.join(d, "runtime")); shutil.copy(os.path.join(ROOT, "runtime", "fic_ffi.h"), os.path.join(d, "runtime"))
+        d = os.path.join(top, "shim λ 1"); shim_project(d)
         g = win(["run", "src/Shim.fic"], d); say(g[:2] == (0, "hi λ 42\n"), "native: a c-ffi shim, with an include folder and a flag", show(g))
         # all 32 bits of the exit code: cmd.exe shows them
         open(os.path.join(d, "code.bat"), "w", newline="").write('@"%s" run src/Shim.fic -- crash\r\n@echo code %%errorlevel%%\r\n' % dos(ficus))

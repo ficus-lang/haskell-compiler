@@ -205,8 +205,8 @@ resolveFor flag args =
   do  resolved <- resolve flag
       return $
         case resolved of
-          Right cc | Just problem <- WinHost.batchProblem (_prog cc) (_more cc ++ args) -> Left problem
-          _ -> resolved
+          Right cc -> maybe resolved Left (WinHost.batchProblem (_prog cc) (_more cc ++ args))
+          Left _ -> resolved
 
 
 -- | preprocess a few lines: the compiler must say that it is mingw-w64 for x86-64 with the UCRT

@@ -118,7 +118,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--work")
     ap.add_argument("--mingw", default=os.path.join(os.path.dirname(ROOT), "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
-    ap.add_argument("--only", default="layer,version,make,errors,net,packages,native"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--winhost"); ap.add_argument("--native")
+    ap.add_argument("--only", default="layer,version,make,errors,net,packages,native"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--native")
+    ap.add_argument("--winhost", default=os.path.join(os.path.dirname(ROOT), "tools", "win-host", "llvm-mingw-20261202-ucrt-x86_64"), help="an llvm-mingw that runs on Windows; none: ''")
     a = ap.parse_args()
     work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="winsmoke.")); os.makedirs(work, exist_ok=True)
     only = a.only.split(",")
@@ -225,7 +226,7 @@ def main():
         packages(say, run, dos, certs, work)
 
     if "native" in only:
-        winnative.native(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, e1smoke.fresh_home, work, a.short, a.winhost, a.native and a.native.split(","))
+        winnative.native(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, e1smoke.fresh_home, work, a.short, a.winhost if a.winhost and os.path.isdir(a.winhost) else None, a.native and a.native.split(","))
 
     subprocess.run(["wineserver", "-k"], env=wenv, capture_output=True)
     print("winsmoke: %d checks, %d failed" % (count, bad))
