@@ -14,7 +14,7 @@ import qualified Ficus.Dist as Dist
 import Terminal
 import Terminal.Helpers
 
-import Commands (init, intro, make, outro, reflow, stack)     -- T5-E1: the commands that the translated compiler has too
+import Commands (init, intro, make, outro, reflow, stack, versionCmd)     -- T5-E1: the commands that the translated compiler has too
 
 import qualified Bump
 import qualified Develop
@@ -62,20 +62,6 @@ commands progArgs =
     , diff
     , publish
     ]
-
-
--- VERSION
-
-
-versionCmd :: Terminal.Command
-versionCmd =
-  let
-    summary = "Show the Ficus version, commit and date. (`--version` prints 0.19.3, as Elm does.)"
-    details = "The `version` command prints the Ficus version, the commit and the date of this build:"
-    example = reflow "`ficus --version` prints 0.19.3 on purpose, so tools that parse Elm's version keep working."
-  in
-  Terminal.command "version" (Common summary) details example noArgs noFlags (\() () -> putStrLn Dist.ficusVersionText)
-
 
 
 -- REPL

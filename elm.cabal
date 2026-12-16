@@ -126,6 +126,7 @@ executable ficus
         WasmReactor
         HostReactor
         NativeHarden
+        NullDevice
         Win64
         WebHtml
         Gzip

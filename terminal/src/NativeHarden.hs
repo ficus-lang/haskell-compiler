@@ -23,6 +23,7 @@ import qualified System.IO as IO
 import qualified System.Process as Proc
 
 import qualified Native
+import qualified NullDevice
 
 
 data Harden =
@@ -80,7 +81,7 @@ pick try with groups =
 probe :: String -> [String] -> IO Bool
 probe prog args =
   do  result <- E.try $
-                  do  null_ <- IO.openFile "/dev/null" IO.WriteMode
+                  do  null_ <- IO.openFile NullDevice.path IO.WriteMode
                       let p = (Proc.proc prog args) { Proc.std_in = Proc.NoStream, Proc.std_out = Proc.UseHandle null_, Proc.std_err = Proc.UseHandle null_ }
                       Proc.withCreateProcess p (\_ _ _ h -> Proc.waitForProcess h)
       return $

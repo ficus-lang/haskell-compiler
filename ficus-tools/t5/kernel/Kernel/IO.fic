@@ -14,8 +14,8 @@ module Kernel.IO exposing
 {-| What the compiler asks the system for (R23). The names and types are those of t5-io.tsv, the one table of these actions; the text of
 every failure is GHC's.
 
-The streams and the arguments are the core modules Console and Cli. The rest is C, in t5_io.c (kernel/t5_io.c, whose head lists what
-is POSIX only). FileSystem is not used: its errors have no system text. The package elm/bytes is needed: a Vector cannot
+The streams and the arguments are the core modules Console and Cli. The rest is C, in t5_io.c (kernel/t5_io.c, whose head says what
+differs on Windows). FileSystem is not used: its errors have no system text. The package elm/bytes is needed: a Vector cannot
 cross in an extern task.
 
 -}
@@ -209,6 +209,11 @@ getExecutablePath =
 os : String
 os =
     osRaw 0
+
+
+onWindows : Bool
+onWindows =
+    os == "mingw32"
 
 
 
@@ -789,6 +794,15 @@ realFurther rounds fallback real suffix =
 
 getAppUserDataDirectory : String -> IO String
 getAppUserDataDirectory name =
+    if onWindows then
+        within "getAppUserDataDirectory" (T5.IO.map (\directory -> T5.FilePath.combine directory name) (call homeRaw))
+
+    else
+        dataBelowHome name
+
+
+dataBelowHome : String -> IO String
+dataBelowHome name =
     T5.IO.chain (lookupEnv "HOME")
         (\home ->
             T5.IO.map (\directory -> directory ++ "/." ++ name)
@@ -806,15 +820,47 @@ getAppUserDataDirectory name =
         )
 
 
-{-| TMPDIR, otherwise "/tmp". (Windows: GetTempPathW.)
+{-| TMPDIR, otherwise "/tmp". Windows: the first of these variables, in the order of GetTempPathW.
 -}
 getTemporaryDirectory : IO String
 getTemporaryDirectory =
-    T5.IO.map (Maybe.withDefault "/tmp") (lookupEnv "TMPDIR")
+    if onWindows then
+        firstEnv [ "TMP", "TEMP", "USERPROFILE" ] "C:\\Windows"
+
+    else
+        T5.IO.map (Maybe.withDefault "/tmp") (lookupEnv "TMPDIR")
 
 
+firstEnv : List String -> String -> IO String
+firstEnv names default =
+    case names of
+        [] ->
+            T5.IO.ok default
+
+        name :: rest ->
+            T5.IO.chain (lookupEnv name)
+                (\value ->
+                    case value of
+                        Just text ->
+                            T5.IO.ok text
+
+                        Nothing ->
+                            firstEnv rest default
+                )
+
+
+{-| Windows: a name without an extension is that of an .exe.
+-}
 findExecutable : String -> IO (Maybe String)
-findExecutable name =
+findExecutable given =
+    let
+        name =
+            if onWindows && T5.FilePath.takeExtension given == "" then
+                given ++ ".exe"
+
+            else
+                given
+    in
     if T5.FilePath.isAbsolute name then
         findIn name [ "" ]
 
@@ -823,7 +869,16 @@ findExecutable name =
             (\path ->
                 case path of
                     Just directories ->
-                        findIn name (String.split ":" directories)
+                        findIn name
+                            (String.split
+                                (if onWindows then
+                                    ";"
+
+                                 else
+                                    ":"
+                                )
+                                directories
+                            )
 
                     Nothing ->
                         T5.IO.throwIO { kind = T5.IO.NoSuchThing, location = "getEnv", description = "no environment variable", path = Just "PATH" }

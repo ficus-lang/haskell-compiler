@@ -9,15 +9,10 @@
    Kinds, locations and descriptions are those of GHC 9.10.3 with directory 1.3.8.5, process 1.6.26.1 and filelock 0.1.1.9, measured:
    check/io and check/file compare them with Haskell's.
 
-   POSIX only (on Windows these fail with "unsupported operation"; what Windows would need):
-     t5_io_lock           flock                      LockFileEx
-     t5_io_spawn, _wait, _end, _run                  CreateProcessW with a quoted command line, WaitForSingleObject,
-                          posix_spawnp, waitpid, poll  a thread for each captured stream
-     t5_io_realpath, _readlink                       GetFinalPathNameByHandleW
-     t5_io_home           getpwuid                   SHGetKnownFolderPath (the user data folder, not a name with a dot in HOME)
-   Different on Windows: permissions are only "read only or not"; text files are read and written as they are, where Haskell turns
-   "\r\n" into "\n" and back; the functions of T5.FilePath are those of POSIX.
-   Different on macOS: st_mtimespec, _NSGetExecutablePath; otherwise the same. Not run on macOS or Windows yet (compiled for Windows). */
+   Windows (WIN-D, docs/notes/WIN-D.md): t5_win.h with t5_win_fs.c (files) and t5_win_proc.c (processes, locks, folders). Different
+   there: permissions are only "read only or not"; text files are read and written as they are, where Haskell turns "\r\n" into "\n" and
+   back; the functions of T5.FilePath are those of ficus-tools/t5/windows.
+   Different on macOS: st_mtimespec, _NSGetExecutablePath; otherwise the same. Not run on macOS yet. */
 #if !defined(_WIN32) && !defined(__APPLE__)
 #define _GNU_SOURCE
 #endif
@@ -30,12 +25,8 @@
 #include <sys/stat.h>
 
 #ifdef _WIN32
-#include <direct.h>
-#include <dirent.h>
-#include <io.h>
 #include <process.h>
-#include <wchar.h>
-#include <windows.h>
+#include "t5_win.h"
 #else
 #include <dirent.h>
 #include <poll.h>
@@ -180,77 +171,48 @@ static int fail_utf8(fic_str *err, int byte, const char *path, size_t n) {
 
 #ifdef _WIN32
 
-static wchar_t *wide(const char *s) {
-  int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
-  wchar_t *w = need(malloc((size_t)(n > 0 ? n : 1) * sizeof *w));
-  if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n); else w[0] = 0;
-  return w;
-}
-
-static void add_wide(buffer *b, const wchar_t *w) {
-  int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
-  if (n <= 0) { add(b, "", 1); return; }
-  grow(b, (size_t)n);
-  WideCharToMultiByte(CP_UTF8, 0, w, -1, b->p + b->n, n, NULL, NULL);
-  b->n += (size_t)n;      /* with its NUL */
-}
-
-#define WIDE1(CALL) wchar_t *w = wide(s); int r = CALL, e = errno; free(w); errno = e; return r
-typedef struct _stat64 status;
-static int sys_open(const char *s, int flags, int mode) { WIDE1(_wopen(w, flags | _O_BINARY | _O_NOINHERIT, mode & 0200 ? _S_IREAD | _S_IWRITE : _S_IREAD)); }
-static int sys_stat(const char *s, status *st) { WIDE1(_wstat64(w, st)); }
-static int sys_lstat(const char *s, status *st) { return sys_stat(s, st); }
-static int sys_mkdir(const char *s) { WIDE1(_wmkdir(w)); }
-static int sys_rmdir(const char *s) { WIDE1(_wrmdir(w)); }
-static int sys_unlink(const char *s) { WIDE1(_wunlink(w)); }
-static int sys_chdir(const char *s) { WIDE1(_wchdir(w)); }
-static int sys_chmod(const char *s, int mode) { WIDE1(_wchmod(w, mode & 0200 ? _S_IREAD | _S_IWRITE : _S_IREAD)); }
-static int sys_access(const char *s, int mode) { WIDE1(_waccess(w, mode == 1 ? 0 : mode)); }
-static int sys_rename(const char *s, const char *to) {
-  wchar_t *w = wide(s), *v = wide(to);
-  int r = MoveFileExW(w, v, MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
-  if (r) errno = GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND ? ENOENT : EACCES;
-  free(w); free(v);
-  return r;
-}
-static int sys_cwd(buffer *b) {
-  wchar_t *w = _wgetcwd(NULL, 0);
-  if (w == NULL) return -1;
-  add_wide(b, w); b->n--; free(w);
+typedef t5_win_status status;
+#define sys_open t5_win_open
+#define sys_close t5_win_close
+#define sys_read t5_win_read
+#define sys_write t5_win_write
+#define sys_fstat t5_win_fstat
+#define sys_stat t5_win_stat
+#define sys_lstat t5_win_lstat
+#define sys_mkdir t5_win_mkdir
+#define sys_rmdir t5_win_rmdir
+#define sys_unlink t5_win_unlink
+#define sys_chdir t5_win_chdir
+#define sys_chmod t5_win_chmod
+#define sys_access t5_win_access
+#define sys_rename t5_win_rename
+#define sys_setenv t5_win_setenv
+/* a text of t5_win.h into the buffer */
+static int take(buffer *b, char *s) {
+  if (s == NULL) return -1;
+  add(b, s, strlen(s));
+  free(s);
   return 0;
 }
-static int sys_names(const char *s, buffer *b) {
-  wchar_t *w = wide(s);
-  _WDIR *d = _wopendir(w);
-  struct _wdirent *x;
-  free(w);
-  if (d == NULL) return -1;
-  while ((x = _wreaddir(d)) != NULL) add_wide(b, x->d_name);
-  _wclosedir(d);
-  return 0;
-}
-static int64_t sys_modified(const status *st) { return (int64_t)st->st_mtime * 1000000000; }
-static int sys_setenv(const char *name, const char *value) {
-  wchar_t *w = wide(name), *v = wide(value);
-  int r = _wputenv_s(w, v);
-  free(w); free(v);
-  return r;
-}
-static int sys_exe(buffer *b) {
-  wchar_t w[32768];
-  DWORD n = GetModuleFileNameW(NULL, w, 32768);
-  if (n == 0 || n == 32768) { errno = ENOENT; return -1; }
-  add_wide(b, w); b->n--;
-  return 0;
-}
+static int sys_cwd(buffer *b) { return take(b, t5_win_cwd()); }
+static int sys_exe(buffer *b) { return take(b, t5_win_exe()); }
+static void add_name(void *b, const char *name, size_t n) { add(b, name, n); }
+static int sys_names(const char *s, buffer *b) { return t5_win_names(s, add_name, b); }
+static int64_t sys_modified(const status *st) { return st->modified; }
+#define sys_lock t5_win_lock
+#define sys_realpath t5_win_realpath
+static int sys_readlink(const char *s, buffer *b) { return take(b, t5_win_readlink(s)); }
+static int sys_home(buffer *b) { return take(b, t5_win_home()); }
 #define O_NOCTTY 0
-#define O_CLOEXEC 0
-#define ssize_t int
 #define getpid _getpid
 
 #else
 
 typedef struct stat status;
+#define sys_close close
+#define sys_read read
+#define sys_write write
+#define sys_fstat fstat
 static int sys_open(const char *s, int flags, int mode) { return open(s, flags | O_CLOEXEC, mode); }
 static int sys_stat(const char *s, status *st) { return stat(s, st); }
 static int sys_lstat(const char *s, status *st) { return lstat(s, st); }
@@ -285,6 +247,23 @@ static int64_t sys_modified(const status *st) {
 #else
   return (int64_t)st->st_mtim.tv_sec * 1000000000 + st->st_mtim.tv_nsec;
 #endif
+}
+static int sys_lock(int fd, int exclusive) { return flock(fd, exclusive ? LOCK_EX : LOCK_SH); }
+static char *sys_realpath(const char *s) { return realpath(s, NULL); }
+static int sys_readlink(const char *s, buffer *b) {
+  for (;;) {
+    ssize_t got;
+    grow(b, b->room ? b->room + 1 : 256);
+    got = readlink(s, b->p, b->room);
+    if (got < 0) return -1;
+    if ((size_t)got < b->room) { b->n = (size_t)got; return 0; }
+  }
+}
+static int sys_home(buffer *b) {
+  struct passwd *u = getpwuid(geteuid());
+  if (u == NULL || u->pw_dir == NULL) return -1;
+  add(b, u->pw_dir, strlen(u->pw_dir));
+  return 0;
 }
 static int sys_setenv(const char *name, const char *value) { return *value ? setenv(name, value, 1) : unsetenv(name); }
 static int sys_exe(buffer *b) {
@@ -326,7 +305,7 @@ static int fail_nul_open(fic_str *err, int64_t where, const char *p, size_t n) {
 
 static int write_all(int fd, const char *p, size_t n) {
   while (n) {
-    ssize_t w = write(fd, p, n > 1u << 30 ? 1u << 30 : n);
+    ssize_t w = sys_write(fd, p, n > 1u << 30 ? 1u << 30 : n);
     if (w < 0) { if (errno == EINTR) continue; return -1; }
     p += w; n -= (size_t)w;
   }
@@ -337,7 +316,7 @@ static int read_all(int fd, buffer *b) {
   for (;;) {
     ssize_t r;
     grow(b, 1);
-    r = read(fd, b->p + b->n, b->room - b->n > 1u << 30 ? 1u << 30 : b->room - b->n);
+    r = sys_read(fd, b->p + b->n, b->room - b->n > 1u << 30 ? 1u << 30 : b->room - b->n);
     if (r < 0) { if (errno == EINTR) continue; return -1; }
     if (r == 0) return 0;
     b->n += (size_t)r;
@@ -351,19 +330,16 @@ static int slurp(int64_t where, const char *p, size_t n, buffer *b, fic_str *err
   if (s == NULL) return fail_nul_open(err, where, p, n);
   fd = sys_open(s, O_RDONLY | O_NOCTTY, 0);
   e = errno;
-#ifdef _WIN32
-  if (fd < 0 && sys_stat(s, &st) == 0 && (st.st_mode & S_IFMT) == S_IFDIR) { free(s); return fail_with(err, INAPPROPRIATE_TYPE, opener(where), "is a directory", p, n); }
-#endif
   free(s);
   if (fd < 0) return fail_errno(err, e, opener(where), p, n);
-  if (fstat(fd, (void *)&st) == 0) {
-    if ((st.st_mode & S_IFMT) == S_IFDIR) { close(fd); return fail_with(err, INAPPROPRIATE_TYPE, opener(where), "is a directory", p, n); }
+  if (sys_fstat(fd, &st) == 0) {
+    if ((st.st_mode & S_IFMT) == S_IFDIR) { sys_close(fd); return fail_with(err, INAPPROPRIATE_TYPE, opener(where), "is a directory", p, n); }
     /* one byte more, so that the read that finds the end needs no more room */
     if ((st.st_mode & S_IFMT) == S_IFREG && st.st_size > 0) grow(b, (size_t)st.st_size + 1);
   }
   grow(b, 4096);
-  if (read_all(fd, b) != 0) { e = errno; close(fd); free(b->p); return fail_errno(err, e, "hGetBuf", p, n); }
-  close(fd);
+  if (read_all(fd, b) != 0) { e = errno; sys_close(fd); free(b->p); return fail_errno(err, e, "hGetBuf", p, n); }
+  sys_close(fd);
   return 0;
 }
 
@@ -405,8 +381,8 @@ static int spit(int64_t where, int64_t mode, int whole, const char *p, size_t n,
   e = errno;
   free(s);
   if (fd < 0) return fail_errno(err, e, opener(where), p, n);
-  if (write_all(fd, data, len) != 0) { e = errno; close(fd); return fail_errno(err, e, whole && len >= 8192 ? "hPutBuf" : opener(where), p, n); }
-  if (close(fd) != 0 && errno != EINTR) return fail_errno(err, errno, opener(where), p, n);
+  if (write_all(fd, data, len) != 0) { e = errno; sys_close(fd); return fail_errno(err, e, whole && len >= 8192 ? "hPutBuf" : opener(where), p, n); }
+  if (sys_close(fd) != 0 && errno != EINTR) return fail_errno(err, errno, opener(where), p, n);
   return 0;
 }
 
@@ -581,7 +557,7 @@ int t5_io_put_text(int64_t fd, const char *p, size_t n, const char *data, size_t
 }
 
 int t5_io_close(int64_t fd, const char *p, size_t n, fic_str *err) {
-  if (close((int)fd) != 0 && errno != EINTR) return fail_errno(err, errno, "hClose", p, n);
+  if (sys_close((int)fd) != 0 && errno != EINTR) return fail_errno(err, errno, "hClose", p, n);
   return 0;
 }
 
@@ -610,31 +586,6 @@ int t5_io_take_kept(int64_t from, fic_str *ok) {
 }
 
 
-/* ==== POSIX only ==== */
-
-#ifdef _WIN32
-
-static int unsupported(fic_str *err, const char *location, const char *p, size_t n) {
-  return fail_with(err, UNSUPPORTED_OPERATION, location, "not written for Windows yet", p, n);
-}
-int t5_io_lock(int exclusive, const char *p, size_t n, int64_t *ok, fic_str *err) { (void)exclusive; (void)ok; return unsupported(err, "withFileLock", p, n); }
-int t5_io_realpath(const char *p, size_t n, fic_str *ok, fic_str *err) { (void)ok; return unsupported(err, "realpath", p, n); }
-int t5_io_readlink(const char *p, size_t n, fic_str *ok, fic_str *err) { (void)ok; return unsupported(err, "readSymbolicLink", p, n); }
-int t5_io_home(fic_str *ok, fic_str *err) { (void)ok; return unsupported(err, "getHomeDirectory", NULL, 0); }
-int t5_io_spawn(const char *p, size_t n, const char *args, size_t m, const char *cwd, size_t c, int ctlc, int64_t in, int64_t out, int64_t er, int64_t *ok, fic_str *err) {
-  (void)ctlc; (void)args; (void)m; (void)cwd; (void)c; (void)in; (void)out; (void)er; (void)ok;
-  return unsupported(err, "createProcess", p, n);
-}
-int t5_io_wait(int64_t slot, int64_t *ok, fic_str *err) { (void)slot; (void)ok; return unsupported(err, "waitForProcess", NULL, 0); }
-int t5_io_end(int64_t slot) { (void)slot; return 0; }
-int t5_io_run(const char *p, size_t n, const char *args, size_t m, const char *text, size_t len, int64_t *ok, fic_str *err) {
-  (void)args; (void)m; (void)text; (void)len; (void)ok;
-  return unsupported(err, "readCreateProcessWithExitCode", p, n);
-}
-int t5_io_captured(int64_t stream, fic_str *ok, fic_str *err) { (void)stream; (void)ok; return unsupported(err, "hGetContents", NULL, 0); }
-
-#else
-
 /* System.FileLock (flock, the same lock as the Haskell compiler's); the descriptor is the lock */
 int t5_io_lock(int exclusive, const char *p, size_t n, int64_t *ok, fic_str *err) {
   int fd, e;
@@ -644,10 +595,10 @@ int t5_io_lock(int exclusive, const char *p, size_t n, int64_t *ok, fic_str *err
   e = errno;
   free(s);
   if (fd < 0) return fail_errno(err, e, "openFdAt", p, n);
-  while (flock(fd, exclusive ? LOCK_EX : LOCK_SH) != 0) {
+  while (sys_lock(fd, exclusive) != 0) {
     if (errno == EINTR) continue;
     e = errno;
-    close(fd);
+    sys_close(fd);
     return fail_errno(err, e, "flock", NULL, 0);
   }
   *ok = fd;
@@ -657,7 +608,7 @@ int t5_io_lock(int exclusive, const char *p, size_t n, int64_t *ok, fic_str *err
 int t5_io_realpath(const char *p, size_t n, fic_str *ok, fic_str *err) {
   char *real;
   PATH(s);
-  real = realpath(s, NULL);
+  real = sys_realpath(s);
   if (real == NULL) return finish(-1, s, "realpath", p, n, err);
   free(s);
   *ok = fic_ffi_string(real, strlen(real));
@@ -667,33 +618,75 @@ int t5_io_realpath(const char *p, size_t n, fic_str *ok, fic_str *err) {
 
 int t5_io_readlink(const char *p, size_t n, fic_str *ok, fic_str *err) {
   buffer b = {0};
-  ssize_t got;
   PATH(s);
-  for (;;) {
-    grow(&b, b.room ? b.room + 1 : 256);
-    got = readlink(s, b.p, b.room);
-    if (got < 0) { got = errno; free(b.p); errno = (int)got; return finish(-1, s, "readSymbolicLink", p, n, err); }
-    if ((size_t)got < b.room) break;
-  }
+  if (sys_readlink(s, &b) != 0) { int e = errno; free(b.p); errno = e; return finish(-1, s, "readSymbolicLink", p, n, err); }
   free(s);
-  b.n = (size_t)got;
   *ok = to_string(&b);
   return 0;
 }
 
-/* the home directory of the user when HOME says nothing */
+/* the home directory of the user when HOME says nothing; on Windows the folder for the data of programs (%APPDATA%) */
 int t5_io_home(fic_str *ok, fic_str *err) {
-  struct passwd *u = getpwuid(geteuid());
-  if (u == NULL || u->pw_dir == NULL) return fail_errno(err, errno ? errno : ENOENT, "getHomeDirectory", NULL, 0);
-  *ok = fic_ffi_string(u->pw_dir, strlen(u->pw_dir));
+  buffer b = {0};
+  if (sys_home(&b) != 0) return fail_errno(err, errno ? errno : ENOENT, "getHomeDirectory", NULL, 0);
+  *ok = to_string(&b);
   return 0;
 }
 
 
 /* ---- processes */
 
-static struct { pid_t pid; int ended, ctlc; int64_t code; } *process;
-static size_t process_n;
+/* the arguments: each with a NUL after it; the program is the first */
+static char **c_args(char *prog, char *text, size_t n) {
+  size_t count = 0, i;
+  char **v;
+  for (i = 0; i < n; i++) count += text[i] == 0;
+  v = need(malloc((count + 2) * sizeof *v));
+  v[0] = prog;
+  for (count = 1, i = 0; i < n; i += strlen(text + i) + 1) v[count++] = text + i;
+  v[count] = NULL;
+  return v;
+}
+
+static buffer captured[2];
+
+#ifdef _WIN32
+
+typedef void *pid_t_;
+static int delegating;
+static void delegate(int on) { if (on ? delegating++ == 0 : --delegating == 0) t5_win_ctlc(on); }
+#define reap t5_win_reap
+#define stop t5_win_kill
+
+/* as the one below; run: the text goes in, both streams are captured and *code is the exit code */
+static int start_or_run(const char *p, size_t n, const char *args, size_t m, const char *cwd, const int fds[3], pid_t_ *pid, const char *input, size_t len, int64_t *code) {
+  char *prog = c_path(p, n), *text, **argv;
+  int r, i;
+  if (prog == NULL) return EINVAL;
+  text = need(malloc(m + 1));
+  if (m) memcpy(text, args, m);
+  argv = c_args(prog, text, m);
+  if (code == NULL) r = t5_win_start(argv, cwd, fds, pid);
+  else {
+    char *out[2];
+    size_t size[2];
+    r = t5_win_run(argv, input, len, out, size, code);
+    for (i = 0; r == 0 && i < 2; i++) { free(captured[i].p); captured[i].p = out[i]; captured[i].n = captured[i].room = size[i]; }
+  }
+  free(argv); free(text); free(prog);
+  return r;
+}
+#define start(p, n, args, m, cwd, fds, pid) start_or_run(p, n, args, m, cwd, fds, pid, NULL, 0, NULL)
+
+int t5_io_run(const char *p, size_t n, const char *args, size_t m, const char *text, size_t len, int64_t *ok, fic_str *err) {
+  int e = start_or_run(p, n, args, m, NULL, NULL, NULL, text, len, ok);
+  return e ? fail_errno(err, e, "readCreateProcessWithExitCode: CreateProcess", p, n) : 0;
+}
+
+#else
+
+typedef pid_t pid_t_;
+#define stop(pid) kill(pid, SIGTERM)
 
 /* delegate_ctlc: while such a process runs, SIGINT and SIGQUIT are not for this program */
 static struct sigaction before_int, before_quit;
@@ -707,18 +700,6 @@ static void delegate(int on) {
     sigaction(SIGQUIT, &ignore, &before_quit);
   }
   if (!on && --delegating == 0) { sigaction(SIGINT, &before_int, NULL); sigaction(SIGQUIT, &before_quit, NULL); }
-}
-
-/* the arguments: each with a NUL after it; the program is the first */
-static char **c_args(char *prog, char *text, size_t n) {
-  size_t count = 0, i;
-  char **v;
-  for (i = 0; i < n; i++) count += text[i] == 0;
-  v = need(malloc((count + 2) * sizeof *v));
-  v[0] = prog;
-  for (count = 1, i = 0; i < n; i += strlen(text + i) + 1) v[count++] = text + i;
-  v[count] = NULL;
-  return v;
 }
 
 /* fds: what the child gets as 0, 1 and 2; -1: the same as this program; -2: none. errno, or 0 */
@@ -757,42 +738,6 @@ static int64_t reap(pid_t pid) {
   while (waitpid(pid, &status_, 0) < 0) if (errno != EINTR) return -1;
   return WIFSIGNALED(status_) ? -(int64_t)WTERMSIG(status_) : WEXITSTATUS(status_);
 }
-
-/* cwd: "" for this program's; otherwise "P" and the directory */
-int t5_io_spawn(const char *p, size_t n, const char *args, size_t m, const char *cwd, size_t c, int ctlc, int64_t in, int64_t out, int64_t er, int64_t *ok, fic_str *err) {
-  int fds[3] = { (int)in, (int)out, (int)er }, e;
-  char *dir = c ? c_path(cwd + 1, c - 1) : NULL;
-  pid_t pid;
-  if (ctlc) delegate(1);
-  e = start(p, n, args, m, dir, fds, &pid);
-  free(dir);
-  if (e != 0 && ctlc) delegate(0);
-  if (e != 0) return fail_errno(err, e, "createProcess: posix_spawnp", p, n);
-  process = need(realloc(process, (process_n + 1) * sizeof *process));
-  process[process_n].pid = pid;
-  process[process_n].ended = 0;
-  process[process_n].ctlc = ctlc;
-  *ok = (int64_t)process_n++;
-  return 0;
-}
-
-int t5_io_wait(int64_t slot, int64_t *ok, fic_str *err) {
-  (void)err;
-  if (!process[slot].ended) { process[slot].code = reap(process[slot].pid); process[slot].ended = 1; if (process[slot].ctlc) delegate(0); }
-  *ok = process[slot].code;
-  return 0;
-}
-
-/* System.Process.cleanupProcess: a process that still runs is told to stop */
-int t5_io_end(int64_t slot) {
-  int64_t code;
-  fic_str none;
-  if (!process[slot].ended) kill(process[slot].pid, SIGTERM);
-  t5_io_wait(slot, &code, &none);
-  return 0;
-}
-
-static buffer captured[2];
 
 /* readProcessWithExitCode: the text goes in while both streams come out, so that neither side waits for the other */
 int t5_io_run(const char *p, size_t n, const char *args, size_t m, const char *text, size_t len, int64_t *ok, fic_str *err) {
@@ -840,6 +785,45 @@ int t5_io_run(const char *p, size_t n, const char *args, size_t m, const char *t
   return 0;
 }
 
+#endif
+
+static struct { pid_t_ pid; int ended, ctlc; int64_t code; } *process;
+static size_t process_n;
+
+/* cwd: "" for this program's; otherwise "P" and the directory */
+int t5_io_spawn(const char *p, size_t n, const char *args, size_t m, const char *cwd, size_t c, int ctlc, int64_t in, int64_t out, int64_t er, int64_t *ok, fic_str *err) {
+  int fds[3] = { (int)in, (int)out, (int)er }, e;
+  char *dir = c ? c_path(cwd + 1, c - 1) : NULL;
+  pid_t_ pid;
+  if (ctlc) delegate(1);
+  e = start(p, n, args, m, dir, fds, &pid);
+  free(dir);
+  if (e != 0 && ctlc) delegate(0);
+  if (e != 0) return fail_errno(err, e, "createProcess: posix_spawnp", p, n);
+  process = need(realloc(process, (process_n + 1) * sizeof *process));
+  process[process_n].pid = pid;
+  process[process_n].ended = 0;
+  process[process_n].ctlc = ctlc;
+  *ok = (int64_t)process_n++;
+  return 0;
+}
+
+int t5_io_wait(int64_t slot, int64_t *ok, fic_str *err) {
+  (void)err;
+  if (!process[slot].ended) { process[slot].code = reap(process[slot].pid); process[slot].ended = 1; if (process[slot].ctlc) delegate(0); }
+  *ok = process[slot].code;
+  return 0;
+}
+
+/* System.Process.cleanupProcess: a process that still runs is told to stop */
+int t5_io_end(int64_t slot) {
+  int64_t code;
+  fic_str none;
+  if (!process[slot].ended) stop(process[slot].pid);
+  t5_io_wait(slot, &code, &none);
+  return 0;
+}
+
 /* what the last t5_io_run wrote to stdout (1) and stderr (2) */
 int t5_io_captured(int64_t stream, fic_str *ok, fic_str *err) {
   buffer *b = &captured[stream == 2];
@@ -848,5 +832,3 @@ int t5_io_captured(int64_t stream, fic_str *ok, fic_str *err) {
   *ok = fic_ffi_string(b->n ? b->p : "", b->n);
   return 0;
 }
-
-#endif

@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""winbuild.py --compiler FICUS --work DIR [--mingw CLANG] [--zlib DIR] [--level -O1] [--from STEP]
+WIN-D: the self-hosted compiler as a Windows program, WORK/windows/ficus.exe (docs/notes/WIN-D.md), from what e1build.py left in WORK.
+
+  c      the translated sources of WORK/project with ficus-tools/t5/windows in place of some modules, compiled by FICUS to C
+  clang  that C, ficus-tools/t5/kernel/*.c and zlib with llvm-mingw, static
+MINGW: default tools/llvm-mingw-20261202 beside the worktree. ZLIB: a directory with zlib's sources; default: those in the package
+zlib-0.7.0.0 of Cabal's download cache, unpacked into WORK. Every step runs as e1build.py's."""
+import argparse, glob, os, shutil, subprocess, sys, tarfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import e1build
+import kernels
+
+PARENT = os.path.dirname(e1build.ROOT)
+# UTF-8 as the process code page (for what the C runtime does with names), long paths, and no request for more rights
+MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+<trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
+<application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>
+<activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+<longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+</windowsSettings></application></assembly>
+"""
+
+
+def zlib_sources(work):
+    d = os.path.join(work, "zlib")
+    if not os.path.isdir(d):
+        found = glob.glob(os.path.expanduser("~/.cabal/packages/*/zlib/0.7.0.0/zlib-0.7.0.0.tar.gz"))
+        if not found: sys.exit("winbuild: no zlib-0.7.0.0.tar.gz in ~/.cabal/packages: give --zlib DIR")
+        os.makedirs(d)
+        with tarfile.open(found[0]) as t:
+            for m in t.getmembers():
+                if m.isfile() and os.path.dirname(m.name) == "zlib-0.7.0.0/cbits":
+                    open(os.path.join(d, os.path.basename(m.name)), "wb").write(t.extractfile(m).read())
+    return d
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--compiler", required=True); ap.add_argument("--work", required=True)
+    ap.add_argument("--mingw", default=os.path.join(PARENT, "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
+    ap.add_argument("--zlib"); ap.add_argument("--level", default="-O1")
+    ap.add_argument("--from", dest="start", default="c", choices=["c", "clang"])
+    a = ap.parse_args()
+    work = os.path.abspath(a.work); d = os.path.join(work, "windows"); compiler = os.path.abspath(a.compiler)
+
+    def step(name, cmd, env):
+        log = os.path.join(work, name + ".log")
+        rc, cpu, mb, wall = e1build.timed(cmd, d, env, log, 7200)
+        print("%-10s exit %d  CPU %.1f s  peak %d MB  elapsed %.1f s" % (name, rc, cpu, mb, wall), flush=True)
+        if rc: print(open(log, errors="replace").read()[-6000:]); sys.exit(1)
+
+    if a.start == "c":
+        shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+        shutil.copytree(os.path.join(work, "project", "src"), os.path.join(d, "src"))
+        shutil.copytree(os.path.join(e1build.TOOL, "windows"), os.path.join(d, "src"), dirs_exist_ok=True)
+        shutil.copy(os.path.join(work, "project", "elm.json"), d)
+        env = dict(os.environ, FICUS_SELFHOST="1", ELM_HOME=os.path.join(work, "home-bytes")); env.pop("FICUS_HOME", None)
+        step("win-c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus.c", "+RTS", "-xn", "-A16m", "-M8g", "-RTS"], env)
+    zlib = os.path.abspath(a.zlib) if a.zlib else zlib_sources(work)
+    open(os.path.join(d, "ficus.manifest"), "w").write(MANIFEST)
+    open(os.path.join(d, "ficus.rc"), "w").write('1 24 "ficus.manifest"\n')
+    subprocess.run([a.mingw.replace("-clang", "-windres"), "ficus.rc", "ficus.res.o"], cwd=d, check=True)
+    files = kernels.sources() + [f for f in sorted(glob.glob(os.path.join(zlib, "*.c"))) if not os.path.basename(f).startswith("gz")]
+    step("win-clang", [a.mingw, a.level, "-w", "-ffp-contract=off", "ficus.c"] + files + ["ficus.res.o", "-I" + os.path.join(e1build.ROOT, "runtime"), "-I" + zlib,
+         "-o", "ficus.exe", "-lm", "-static", "-lwinpthread", "-lws2_32", "-lshell32", "-lole32", "-luuid"], dict(os.environ))
+    exe = os.path.join(d, "ficus.exe")
+    print("executable: %s (%d bytes)" % (exe, os.path.getsize(exe)))
+
+
+if __name__ == "__main__":
+    main()

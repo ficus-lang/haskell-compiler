@@ -22,7 +22,9 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#ifndef _WIN32
 #include <curl/curl.h>
+#endif
 #include <zlib.h>
 #include "fic_ffi.h"
 
@@ -42,6 +44,19 @@ static void buf_add(buf *b, const void *d, size_t n) {
 }
 
 static void buf_str(buf *b, const char *s) { buf_add(b, s, strlen(s)); }
+
+#ifdef _WIN32
+
+/* WIN-D: the network is the next slice (docs/notes/WIN-D.md); packages come from a filled cache. No fetch, so no archive to unpack */
+int t5_http_fetch(const char *m, size_t mn, const char *u, size_t un, const char *h, size_t hn, fic_ffi_bytes_t *ok) {
+  static const char text[] = "\1O\0This build of ficus for Windows cannot use the network yet.";
+  (void)m; (void)mn; (void)u; (void)un; (void)h; (void)hn;
+  *ok = fic_ffi_bytes((const uint8_t *)text, sizeof text - 1);
+  return 0;
+}
+#define mkdir(path, mode) mkdir(path)
+
+#else
 
 /* ---------- one response ---------- */
 
@@ -193,6 +208,8 @@ int t5_http_fetch(const char *m, size_t mn, const char *u, size_t un, const char
   free(out.p);
   return 0;
 }
+
+#endif
 
 /* ---------- Bytes <-> Vector (a Vector cannot cross in an extern task, Bytes can) ---------- */
 
