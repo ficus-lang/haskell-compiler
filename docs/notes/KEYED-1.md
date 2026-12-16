@@ -24,8 +24,7 @@ lazy node becomes another element, the new DOM node does not reach the caller:
 
 Fix: `locate` in runtime/fic_wasm_dom.js sets the thunk patch's node. The patches of the diff are the same as before.
 
-**JavaScript output.** It links Elm's kernel, so it has A and B exactly as Elm. Not changed: every browser program's JavaScript would
-differ from Elm's. `Ficus.JsDomPatch` could make both repairs (a line each; `repair` in keyed.py is the text) if this is wanted.
+**JavaScript output.** It links Elm's kernel, so it had A and B exactly as Elm. KEYED-JS (below) repairs both there too.
 
 ## Cases where Elm throws or leaves a broken page
 
@@ -43,11 +42,40 @@ not a function`, in an update after the one that broke the page.
 
 ## Test
 
-ficus-tests/dom/keyed, four cases of the gate step `dom`. KFuzz.elm makes random keyed lists (0 to 12 children, 1 to 9 keys, or
+ficus-tests/dom/keyed, five cases of the gate step `dom`. KFuzz.elm makes random keyed lists (0 to 12 children, 1 to 9 keys, or
 unique ones; nested keyed nodes, text children, event handlers under Html.map, Html.lazy) and draws each twice: by the diff, and from
 nothing. fuzz.mjs runs many seeds in one jsdom process. keyed.py checks every update: Ficus's page equals the fresh one; its HTML, text
 nodes and handlers' messages equal Elm's until Elm's page is broken; it equals Elm with A and B repaired always, the kept and moved
 nodes too; the native replay has no ASan report and 0 live objects. (From Elm itself the nodes differed in one sequence: B, where
 the old node that Elm keeps looks the same as the lost one, seed 4774.) The gate runs seeds 1 to 300 (40 natively) in about 20 s.
 
-Open: the key `__proto__`, for which Elm's `changes` object would get a prototype, is not in the test's alphabet (`constructor` is).
+KEYED-JS: the same checks on the JavaScript output, dev and `--optimize`; the three small programs also with `--debug`,
+`--dom-recover=on` and as `.fic`. KProto.elm is KFuzz with the key `__proto__` (100 sequences, 20 natively).
+
+## KEYED-JS: the repairs in the JavaScript output (2026-12-15)
+
+`Ficus.JsDomPatch`, when a program is linked; no switch; each repair as a whole or not at all (a kernel with another text stays Elm's):
+- A, only for a program that reaches `VirtualDom.keyedNode` or `keyedNodeNS` (so Html.Keyed and Svg.Keyed): the branch "remove x,
+  insert y" of `_VirtualDom_diffKeyedKids` also asks for a next new child (`xNext && yNext && xNextKey === yNextKey`).
+- B, only for one that reaches `VirtualDom.lazy` to `lazy8` (so Html.Lazy and Svg.Lazy): a thunk's patch gets its DOM node in
+  `_VirtualDom_addDomNodesHelp`.
+
+elm/browser's debugger uses keyed and lazy nodes itself, and the dependency graph of every browser program leads to it. It does not
+count: a program has the same repairs with and without `--debug`, and one without such nodes keeps its JavaScript, also with `--debug`.
+
+**Versions.** VERSIONS_TEXT
+
+**The key `__proto__`.** `changes["__proto__"]` is `Object.prototype` before any key is stored, so Elm takes the key for a used one
+and goes on with `__proto___elmW6BL`, as for `constructor`. VERDICT_PROTO
+
+**Programs that change.** PROGRAMS_TEXT
+
+**Cost.** COST_TEXT
+
+### Release note
+
+> **Html.Keyed and Html.Lazy draw the view where Elm does not.** Two bugs of Elm's virtual DOM are repaired in JavaScript output and
+> in WebAssembly. With two children of one key, Elm could keep an old child that the view no longer has, and throw in a later
+> update. And when a node under `Html.lazy` became another element, Elm lost the new element if its keyed entry moved in the same
+> update, or if it was the whole view. Only the JavaScript of programs that use keyed or lazy nodes changes, by one condition or one
+> line; there is no switch. Keys should still be unique: with a duplicate, which old node is kept is not defined.

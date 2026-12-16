@@ -36,7 +36,8 @@ module Ficus.JsDomPatch
 --
 -- Two bugs of Elm's patching (KEYED-1, docs/notes/KEYED-1.md), repaired without a switch:
 --   A, for a program that reaches a keyed node (VirtualDom.keyedNode, keyedNodeNS; so Html.Keyed, Svg.Keyed): with duplicate keys
---      _VirtualDom_diffKeyedKids compares with the key of an earlier pass at the last new child, and an old child stays on the page.
+--      _VirtualDom_diffKeyedKids compares with the key of an earlier pass at the last new child, and an old child stays on the page
+--      (1.0.0 and 1.0.1: a wrong page with unique keys too, which 1.0.2 repaired in part).
 --   B, for a program that reaches a lazy node (VirtualDom.lazy to lazy8; so Html.Lazy, Svg.Lazy): a thunk's patch has no DOM node,
 --      so when the lazy node becomes another element the new one is lost, if its keyed entry moves in that update or if it is the
 --      program's root.
@@ -185,9 +186,15 @@ insertBefore old new chunks =
 
 
 -- A: the branch "remove x, insert y" needs a next new child, else yNextKey is an earlier pass's
+-- in 1.0.0 and 1.0.1 newMatch and oldMatch are an earlier pass's too (with unique keys as well): they get the text of 1.0.2
 keyedChunks :: [K.Chunk] -> Maybe [K.Chunk]
-keyedChunks =
-  edits [ ("if (xNext && xNextKey === yNextKey)", "if (xNext && yNext && xNextKey === yNextKey)") ]
+keyedChunks chunks =
+  do  edited <- edits [ ("if (xNext && xNextKey === yNextKey)", "if (xNext && yNext && xNextKey === yNextKey)") ] chunks
+      case replaceOnce oldText oldText edited of
+        Nothing -> Just edited
+        Just _ -> edits [ ("\t\t// check if keys match", "\t\tvar newMatch = undefined;\n\t\tvar oldMatch = undefined;\n\n\t\t// check if keys match") ] edited
+  where
+    oldText = "var newMatch = xKey === yNextKey;"
 
 
 -- B, in _VirtualDom_addDomNodesHelp: a thunk's patch gets its DOM node as the others do, so _VirtualDom_applyPatchesHelp returns

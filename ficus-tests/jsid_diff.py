@@ -42,6 +42,7 @@ DOM_DEFS = re.compile(r"^// Ficus \(COMPAT-3\)[^\n]*\n|^function _VirtualDom_fic
 # KEYED-1: each in its own function only, once: (function, Ficus's text, Elm's)
 DOM_REPAIRS = [("_VirtualDom_diffKeyedKids", re.compile(re.escape("if (xNext && yNext && xNextKey === yNextKey)")), "if (xNext && xNextKey === yNextKey)"),
                ("_VirtualDom_addDomNodesHelp", re.compile(r"patch\.\w+ = domNode;\n\t\t\t(?=_VirtualDom_addDomNodes\(domNode, vNode\.)"), "")]
+OLD_MATCH = "\t\tvar newMatch = undefined;\n\t\tvar oldMatch = undefined;\n\n"      # elm/virtual-dom 1.0.0 and 1.0.1 lack it
 BLANKS = re.compile(r"\n{2,}")
 
 
@@ -76,6 +77,7 @@ def unexplained(elm, ficus):
         y = y.replace(SELF_NEW, SELF_OLD)
         if page: y = SCRIPT_ESCAPE.sub("<", y)
         for new, old in DOM_PATCH: y = y.replace(new, old)
+        if name == "_VirtualDom_diffKeyedKids" and OLD_MATCH not in x: y = y.replace(OLD_MATCH, "", 1)
         for where, new, old in DOM_REPAIRS:
             if name == where: y = new.sub(lambda _: old, y, count=1)
         if y == x or BLANKS.sub("\n", y) == BLANKS.sub("\n", x): continue

@@ -15,9 +15,9 @@ webhttp/HGet                *  tail loop with a closure: Http.updateReqs (elm/ht
 compat/wrapapp              *  Browser.application: the _self test in _Browser_application
 compat/ellie-graphicsvg     *  the _self test; tail loop with a closure: GraphicSVG.createSVG
 compat/graphicsvg-tick      *  the _self test; tail loop with a closure: GraphicSVG.createSVG
-compat/elmui-table          *  tail loop with a closure: Internal.Model.gatherAttrRecursive (elm-ui)
-compat/elm-ui-form          *  tail loop with a closure: Internal.Model.gatherAttrRecursive (elm-ui)
-compat/markdown-elmui       *  tail loops with closures: Markdown.Block.foldl, gatherAttrRecursive; '<!--' escaped in the page (issue 2039)
+compat/elmui-table          *  tail loop with a closure: Internal.Model.gatherAttrRecursive (elm-ui); KEYED-JS repair A (elm-ui: VirtualDom.keyedNode)
+compat/elm-ui-form          *  tail loop with a closure: Internal.Model.gatherAttrRecursive (elm-ui); KEYED-JS repair A (elm-ui: VirtualDom.keyedNode)
+compat/markdown-elmui       *  tail loops with closures: Markdown.Block.foldl, gatherAttrRecursive; '<!--' escaped in the page (issue 2039); KEYED-JS repair A (elm-ui: VirtualDom.keyedNode)
 compat/markdown-simplehtml  *  tail loop with a closure: Markdown.Block.foldl; '<!--' escaped in the page (issue 2039)
 # COMPAT-3 (#2032 #2060 #2144 #2245): a program that sets properties or attributes (Html.Attributes, Svg.Attributes, VirtualDom)
 # gets elm/virtual-dom's kernel with setter guards (Ficus.JsDomPatch): a property the DOM refuses is set as its attribute, an
@@ -30,3 +30,27 @@ compat/visualization-pie    *  COMPAT-3 setter guards
 compat/visualization-bar    *  COMPAT-3 setter guards
 webfile/FMeta               *  COMPAT-3 setter guards
 webhtml/BEBasic             *  COMPAT-3 setter guards (Elm's index.html)
+# KEYED-JS (docs/notes/KEYED-1.md): a program that reaches a keyed node (VirtualDom.keyedNode, keyedNodeNS) has repair A in the
+# kernel's keyed diff, one that reaches a lazy node (VirtualDom.lazy to lazy8) repair B in _VirtualDom_addDomNodesHelp
+# (Ficus.JsDomPatch). Of the programs whose JavaScript is compared with Elm's these are the three of elm-ui above (A); none of the
+# jsid fixtures, of corpus/apps, webhttp, webfile and the pages of webhtml compared with Elm's. The programs below are compared by
+# their pages, not by their text; they are listed for the record (and for a comparison by hand).
+dom/DomKeyed                *  KEYED-JS repair A
+dom/DomLazy                 *  KEYED-JS repair B
+dom/DomView                 *  KEYED-JS repairs A and B
+dom/BBig                    *  KEYED-JS repair A
+dom/BDoc                    *  KEYED-JS repair A
+dom/BELazy                  *  KEYED-JS repairs A and B
+dom/BKeyed                  *  KEYED-JS repair A
+dom/BLazy                   *  KEYED-JS repair B
+dom/BPorts                  *  KEYED-JS repair A
+dom/BRedraw                 *  KEYED-JS repair A
+dom/BUnicode                *  KEYED-JS repair A
+dom/KStale                  *  KEYED-JS repair A
+dom/KLazyMove               *  KEYED-JS repairs A and B
+dom/KLazyRoot               *  KEYED-JS repairs A and B
+dom/KFuzz                   *  KEYED-JS repairs A and B
+dom/KProto                  *  KEYED-JS repairs A and B
+compat3/OTranslate          *  KEYED-JS repair B
+compat3/OKeyed              *  KEYED-JS repair A
+webhtml/BDoc-debug          *  KEYED-JS repair A

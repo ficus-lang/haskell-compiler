@@ -36,10 +36,12 @@ def sh(cmd, cwd, env=None):
 
 
 def repair(js):
-    """Elm's program with A and B repaired; the text of elm/virtual-dom 1.0.6 as `elm make --optimize` links it."""
+    """Elm's program with A and B repaired; the text of elm/virtual-dom as `elm make --optimize` links it."""
     def once(t, a, b):
         if t.count(a) != 1: raise ValueError("elm/virtual-dom's text changed: " + a.strip())
         return t.replace(a, b)
+    if "var newMatch = undefined;" not in js:      # 1.0.0 and 1.0.1: newMatch and oldMatch are stale too; 1.0.2's text
+        js = once(js, "\t\t// check if keys match\n", "\t\tvar newMatch = undefined;\n\t\tvar oldMatch = undefined;\n\n\t\t// check if keys match\n")
     js = once(js, "\t\tvar newMatch = undefined;\n", "\t\tvar newMatch = undefined, yNextKey = undefined, yNextNode = undefined;\n")
     m = re.search(r"\t\tif \(patchType === 1\)\n\t\t\{\n\t\t\t_VirtualDom_addDomNodes\(domNode, .*?\n.*?patch\.(\w+) = domNode;", js, re.S)
     if not m: raise ValueError("elm/virtual-dom's text changed: addDomNodesHelp")
@@ -61,6 +63,7 @@ def run_case(name, elm, home, work, wasm, first=None, count=None, native=None, s
         if vdom:
             with open(os.path.join(x, "elm.json")) as f: j = json.load(f)
             j["dependencies"]["direct"]["elm/virtual-dom"] = vdom
+            if vdom in ("1.0.0", "1.0.1"): j["dependencies"]["direct"]["elm/browser"] = "1.0.0"      # 1.0.2 needs elm/virtual-dom 1.0.2
             with open(os.path.join(x, "elm.json"), "w") as f: json.dump(j, f)
     for f in os.listdir(os.path.join(dg, "src")): os.rename(os.path.join(dg, "src", f), os.path.join(dg, "src", f[:-4] + ".fic"))
     os.makedirs(dt)
