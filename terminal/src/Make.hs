@@ -83,6 +83,7 @@ import qualified HostReactor
 import qualified Ficus.Dist as Dist
 import qualified Native
 import qualified NativeFfi
+import qualified FfiProject
 import qualified NativeHarden
 import qualified Win64
 import qualified Threads
@@ -586,7 +587,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                   let build = case (nativeGui, out) of
                                                                 (Just (_, _, dir), Page html _ _) -> HostReactor.compile guiCc debug harden dir target (linkedApp html)
                                                                 _ -> compileExe target exe
-                                                  compiled <- Task.io (build (NativeFfi._objects link) (NativeFfi._linkFlags link))
+                                                  compiled <- Task.io (FfiProject.inProject root (\_ -> build (NativeFfi._objects link) (NativeFfi._linkFlags link)))
                                                   case compiled of
                                                     Left problem -> failWith [problem]
                                                     Right () | Page html _ _ <- out, Just (plan, json, _) <- nativeGui ->

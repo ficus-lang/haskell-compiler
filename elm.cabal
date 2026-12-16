@@ -123,6 +123,7 @@ executable ficus
         Native
         NativeFfi
         FfiInclude
+        FfiProject
         Wasm
         WasmReactor
         HostReactor

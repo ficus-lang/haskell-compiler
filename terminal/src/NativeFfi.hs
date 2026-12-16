@@ -31,6 +31,7 @@ import qualified System.Process as Proc
 
 import qualified Ficus.Manifest as Manifest
 import qualified FfiInclude
+import qualified FfiProject
 import qualified Json.Encode as JE
 import Json.Encode ((==>))
 import qualified Root as R
@@ -67,7 +68,8 @@ data PkgConf =
 -- | read the settings, write `<c>.ffi.json` and, for an executable (`Just compile`), compile the shims. Left = a report in
 -- the "@@ TITLE" form of Exit.MakeFicus. `compile` runs the C compiler with the given arguments (Native).
 prepare :: R.Root -> FilePath -> Maybe ([String] -> IO (Either String ())) -> Bool -> IO (Either String Link)
-prepare root cFile maybeCompile debug =
+prepare own cFile maybeCompile debug =
+  FfiProject.inProject own $ \root ->     -- FFI-test: `ficus test` takes the settings of the project under test
   do  settings <- Manifest.readCFfi root
       case settings of
         Left _ ->
