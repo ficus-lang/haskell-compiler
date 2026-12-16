@@ -1,6 +1,7 @@
 # PERF-borrow: why `Dict.get` consumes its dictionary, and a narrower rule
 
-15 December 2026, branch `design/perf-borrow` from `fix/keyed1` b13460bf. Design only, no compiler change.
+15 December 2026, branch `design/perf-borrow` from `fix/keyed1` b13460bf. Design only, no compiler change. **Slices 1 and 2 are
+built: section 7** (16 December, branch `perf/borrow-path`).
 
 **Result.** Borrow inference already exists and works. One rule in it is too wide. Narrowing it gives 2.5 % (test1) to 3.8 %
 (dx0) on the self-hosted compiler and 10 to 51 % on programs that look up reference values. Recommended, as one small slice.
@@ -110,3 +111,38 @@ changes, so the identity references need new expectations.
 Haskell compiler; no suite program more than 1 % worse. If one limit fails, do not merge.
 
 Scripts (not in the repository): `/home/gordon/claude-tmp/perfborrow`.
+
+## 7. Built (slices 1 and 2)
+
+- `Ficus.Mono.BorrowPath`: `pathOwned` (the rule) and `groupTailOwned` (the tail calls), used by `Borrow.inferBorrow`.
+  `FICUS_NO_BORROW_PATH=1` gives the C of b13460bf byte for byte: checked on the 115 programs of iterbid and itereid, the 50 of
+  a3b-identity and the self-hosted compiler (70 MB of C).
+- *The parameters the new rule frees* are found exactly: the fixed point of the old rules is computed as well, starting from the new
+  one. One case was not in the design: a function that its own group also uses as a **closure** stays owned, because the closure's
+  entry would drop the argument after the call.
+- The fixed point now steps only the clones that the round before can affect. The result is the same, and it pays for the second one.
+- clang does not turn a call through a function value into a jump, with or without this rule: such a recursion needs stack there.
+
+Measured with the compiler, `instructions:u`:
+
+| program | before | after | change | limit |
+|---|---:|---:|---:|---|
+| self-hosted compiler, test1 cold | 23.977 G | 23.301 G | -2.8 % | |
+| self-hosted compiler, dx0 cold | 13.236 G | 12.735 G | -3.8 % | 3 % gain |
+| self-hosted compiler, dx0 warm | 8.775 G | 8.433 G | -3.9 % | |
+| 2 M `Dict.get`, list values | 1,122 M | 551 M | -51 % | 5 % gain |
+| 2 M `Dict.member`, list values | 1,119 M | 548 M | -51 % | |
+| interpreter | 163.9 M | 148.5 M | -9.4 % | |
+| wordfreq | 875 M | 875 M | same C | |
+| the 16 suite programs | | | same C | 1 % loss |
+| eight processes reading one dictionary (FIC_MT, 8 workers) | 37.2 M | 11.2 M | -70 % | |
+| text of the self-hosted compiler | 19,671,756 | 19,672,988 | +0.01 % | +0.5 % |
+| Haskell compiler on test1 | 27.58 G | 26.70 G | -3.2 % | +1 % |
+
+test1 alone stays under the 3 % of the first task, as section 6 said. The edited compilers of section 2 gained a little less on test1
+(-2.5 %): the rule also frees other functions of that shape. Both compilers write the same C and HTML.
+
+Tests: gate step `borrowpath` (output = Elm, ASan+UBSan and FIC_DROP_ALL with 0 objects live, ten million steps of mutual tail calls
+in 8 MB, and the same without `groupTailOwned`, which must overflow), `fbip_check` path-*, `rcfuzz` shapes (`libshape.path_shape`),
+`t1c3/src/T1c3Dict.fic` (O2, ASan, FIC_CHECK, ThreadSanitizer), and `FICUS_RC_MUTATE=dK`: the owner of a lent view dropped before the
+call. RcCheck refuses every one.
