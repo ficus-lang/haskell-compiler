@@ -40,7 +40,7 @@ One change was needed: no `readlink` under `_WIN32` in `runtime/fic_host_rx.c` (
 
 ## What does not build yet
 
-`FileSystem` (WIN-C); the message names it. Programs with any `extern`, `Concurrent.spawn`, stdin, incoming ports and async externs
+Nothing known since WIN-C (WIN-C.md): `FileSystem` did not build at this commit. Programs with any `extern`, `Concurrent.spawn`, stdin, incoming ports and async externs
 did not build at this commit and do since WIN-B (WIN-B.md).
 
 Also: `pkg-config` settings run the build host's `pkg-config`; Wine does not enforce CFG.

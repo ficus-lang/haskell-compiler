@@ -49,10 +49,12 @@ FILES = {
 }
 # where Wine 11.23 is not Windows: a rename that changes only upper and lower case does nothing; a file that is open cannot be replaced
 # (FILE_RENAME_POSIX_SEMANTICS); a file renamed onto a symbolic link cannot be opened then; in a folder without the right to write,
-# making a file fails with "not found" and removing one succeeds (the file stays). name: (WIN, tree or None)
+# making a file fails with "not found" and removing one succeeds (the file stays);
+# a right that was taken away does not come back. name: (WIN, tree or None)
 DENIED = "PermissionDenied EACCES rename m | rename m: permission denied (EACCES)"
 WINE = {
-    "iod-errors": ({"write in read-only dir": "NotFound ENOENT writeText ro/new.txt | writeText ro/new.txt: not found (ENOENT)", "remove in read-only dir": "done"}, None),
+    "iod-errors": ({"write in read-only dir": "NotFound ENOENT writeText ro/new.txt | writeText ro/new.txt: not found (ENOENT)", "remove in read-only dir": "done"},
+                   {"d": None, "file.txt": b"f", "full": None, "full/x": b"x", "ro": None, "ro/keep.txt": b"k", "secret.txt": "file unreadable"}),
     "win-fs-names": (dict(NAMES, **{"list .": "Case.txt|dir", "left": "Case.txt|dir|t"}), {"dir": None, "dir/back.txt": b"b", "Case.txt": b"1", "t": b"t"}),
     "win-fs-hold": (dict(HOLD, **{"rename onto shared": DENIED, "read the new one": "newer", "list": "lock|m|moved|n|share1|share2"}),
                     {"lock": b"lock", "moved": b"share3", "n": b"n", "m": b"m", "share1": b"newer", "share2": None}),

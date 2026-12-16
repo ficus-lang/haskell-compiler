@@ -94,6 +94,9 @@ program's own C can open any file.
 - Native C output with reference counting (no tracing GC), plus WebAssembly (WASI) and JavaScript.
 - Tests: `ficus test` runs the tests of a project as a native executable, or on WebAssembly with `--target=wasm`.
 - Command line programs: `Cli.interact`, `Cli.program`, tasks, `FileSystem`, stdin and stdout (chapter 6).
+- Windows programs, built on Linux: `--output=app --target=win64` writes `app.exe`. It needs llvm-mingw 20261202 (the ucrt archive; `ficus`
+  says where to get it). `FileSystem` works in them; chapter 6.4 lists what differs. `ficus` itself does not run on Windows yet. So far
+  these programs were tested under Wine only, not on real Windows: reports are welcome.
 - Concurrency: lightweight processes with typed mailboxes (`import Concurrent`), on one thread.
 - A C foreign function interface (`extern`) exists; it is not documented in this preview.
 

@@ -56,6 +56,7 @@ run =
          , try "long rename" (FS.rename (deep 12 ++ "/one/f.txt") (deep 12 ++ "/g.txt")) done
          , try "long rename back" (FS.rename (deep 12 ++ "/g.txt") "short.txt") done
          , try "long remove dir" (FS.removeDirectory (deep 12 ++ "/one")) done
+         , try "long rename into itself" (FS.rename name (deep 12 ++ "/into")) done
          , try "long missing" (FS.readText (deep 12 ++ "/nope")) identity |> short
          , try "long below a file" (FS.writeText (deep 12 ++ "/h.txt") "h" |> Task.andThen (\_ -> FS.readText (deep 12 ++ "/h.txt/x"))) identity |> short
          , try "long remove file" (FS.removeFile (deep 12 ++ "/h.txt")) done

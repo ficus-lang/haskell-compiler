@@ -125,6 +125,7 @@ static wchar_t *fic_win_fs_wide(const char *path, int make, int *slash, int *dev
   if (k <= 0) { free(in); errno = make ? EINVAL : ENOENT; return NULL; }
   if (k > 4 && fic_win_fs_sep(in[0]) && fic_win_fs_sep(in[1]) && (in[2] == L'?' || in[2] == L'.') && fic_win_fs_sep(in[3])) {
     *dev = in[2] == L'.';
+    for (k = 0; in[k] != 0; k++) if (in[k] == L'/') in[k] = L'\\';
     return in;
   }
   e = fic_win_fs_names(in);
@@ -442,11 +443,14 @@ static unsigned long fic_win_fs_replace(const wchar_t *a, const wchar_t *b) {
   return e;
 }
 
+static const wchar_t *fic_win_fs_bare(const wchar_t *w) { return wcsncmp(w, L"\\\\?\\", 4) == 0 ? w + 4 : w; }
+
 static int fic_win_fs_rename(const char *from, const char *to) {
   int sa, sb, dev, adir, bdir = 0, there;
   unsigned long e, ms = 1;
   size_t na, nb;
   fic_win_fs_info ia, ib;
+  const wchar_t *pa, *pb;
   wchar_t *a = fic_win_fs_wide(from, 0, &sa, &dev), *b;
   if (a == NULL) return -1;
   if (dev) return fic_win_fs_refuse(a, EACCES);
@@ -457,17 +461,18 @@ static int fic_win_fs_rename(const char *from, const char *to) {
   b = fic_win_fs_wide(to, 1, &sb, &dev);
   if (b == NULL) { e = (unsigned long)errno; return fic_win_fs_refuse(a, (int)e); }
   if (dev) { free(b); return fic_win_fs_refuse(a, EACCES); }
-  na = wcslen(a); nb = wcslen(b);
+  pa = fic_win_fs_bare(a); pb = fic_win_fs_bare(b);                                   /* only a long one has the prefix */
+  na = wcslen(pa); nb = wcslen(pb);
   there = fic_win_fs_look(b, &ib) == 0;
   if (there && ib.v[4] == ia.v[4] && ib.v[11] == ia.v[11] && ib.v[12] == ia.v[12]) {      /* the same file */
-    if (wcscmp(a, b) == 0 || CompareStringOrdinal(a, (int)na, b, (int)nb, 1) != 2) { free(b); free(a); return 0; }
+    if (wcscmp(pa, pb) == 0 || CompareStringOrdinal(pa, (int)na, pb, (int)nb, 1) != 2) { free(b); free(a); return 0; }
     there = 0;                                       /* "a" to "A" */
   } else if (there) {
     bdir = (ib.v[0] & FIC_WIN_DIR) && !ib.link;
     if (adir != bdir) { free(b); return fic_win_fs_refuse(a, adir ? ENOTDIR : EISDIR); }
   }
   if (sb && !adir) { free(b); return fic_win_fs_refuse(a, ENOTDIR); }
-  if (adir && nb > na && b[na] == L'\\' && CompareStringOrdinal(a, (int)na, b, (int)na, 1) == 2) { free(b); return fic_win_fs_refuse(a, EINVAL); }   /* into itself */
+  if (adir && nb > na && pb[na] == L'\\' && CompareStringOrdinal(pa, (int)na, pb, (int)na, 1) == 2) { free(b); return fic_win_fs_refuse(a, EINVAL); }   /* into itself */
   if (bdir) {                                        /* an empty directory is replaced */
     e = fic_win_fs_drop(b, ib.v[0]);
     if (e != 0) { free(a); return fic_win_fs_fail(b, e); }

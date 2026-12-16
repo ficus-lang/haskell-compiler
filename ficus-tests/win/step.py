@@ -175,7 +175,8 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     check("FICUS_CC names the compiler (CC is not used)", code == 0 and os.path.isfile(p + "/viaenv.exe"), text)
 
     # 5. a "c-ffi" shim is compiled by the Windows compiler and linked; a program with a pure `extern` (WIN-B) builds, and threads and
-    #    the loop's wait bring no DLL beside Winsock; a program that uses FileSystem is refused by name (WIN-C)
+    #    the loop's wait bring no DLL beside Winsock; FileSystem (WIN-C; its cases are in the kit) brings none, and icu.dll is not
+    #    imported: programs start without it
     f = project("shim", os.path.join(HERE, "probe"))
     write(f + "/c/shim.c", SHIM_C)
     ej = json.loads(read(f + "/elm.json"))
@@ -199,7 +200,17 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
         check("PE: the loop and winpthreads bring only ws2_32.dll", not [d for d in imports(x + "/fx.exe") if d not in ("kernel32.dll", "ws2_32.dll") and not d.startswith("api-ms-win-crt-")],
               imports(x + "/fx.exe"))
     y = project("fs", os.path.join(TESTS, "io", "cases", "iod-nodeps"))
-    refused("a program that uses FileSystem is refused by name", y, ["C COMPILER FAILED", "FileSystem"], "src/Main.fic", "--output=fs", "--target=win64", out="fs.exe")
+    z = project("zone", os.path.join(HERE, "cases", "win-zone"))
+    ej = json.loads(read(z + "/elm.json"))
+    ej["dependencies"]["direct"]["elm/time"] = "1.0.0"
+    ej["dependencies"]["indirect"].pop("elm/time", None)
+    write(z + "/elm.json", json.dumps(ej))
+    for name, proj in (("FileSystem", y), ("Time.getZoneName", z)):
+        code, text = make(proj, "src/Main.fic", "--output=fs", "--target=win64")
+        check("a program that uses %s builds for Windows" % name, code == 0, text)
+        if code == 0:
+            dlls = imports(proj + "/fs.exe")
+            check("PE: %s imports only the UCRT and KERNEL32" % name, dlls and all(d == "kernel32.dll" or d.startswith("api-ms-win-crt-") for d in dlls), dlls)
 
     # 6. the target flag and the output name
     refused("NAME.exe without --target=win64", p, ["WINDOWS OUTPUT", "--target=win64"], "src/Main.fic", "--output=no.exe", out="no.exe")

@@ -217,3 +217,19 @@ skipped abc
 
 `Cli.program` ends the program when `run` finishes, and its `Int` result is the exit code (here `0`). Use `Cli.exit n` inside the
 task to end with another code from anywhere.
+
+## 6.4 The same program on Windows
+
+`ficus make src/Main.fic --output=app --target=win64` builds `app.exe` for 64-bit Windows 10 or later. It is built on Linux, with the C
+compiler of llvm-mingw (`--cc` or `FICUS_CC` names it). Everything in this chapter works there, and `FileSystem` too, with the same results
+and the same errors. Output lines end in `\n`, and the exit code is 141 when the reader of the output goes away. At a console the end of
+input is Ctrl-Z and Enter at the start of a line.
+
+What differs with files, because Windows has other rules:
+
+- `/` and `\` both separate directories, and `A.txt` and `a.txt` are the same file.
+- A name cannot contain `< > : " | ? *`, end in a dot or a space, or be a device name such as `CON` or `COM1`. To read such a file fails with
+  `NotFound`, to make it with `InvalidArgument`. `NUL` is the null device.
+- A file that another program has locked gives the error code `EBUSY` (kind `Other`).
+- `..` is taken out of the path before Windows looks at it, so `missing/../a.txt` is `a.txt`.
+- There are no permission bits: `metadata` gives the mode 0644, 0444 for a read-only file and 0755 for a directory.

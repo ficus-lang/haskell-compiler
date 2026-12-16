@@ -7,8 +7,8 @@ https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-202
 
 ## Answer
 
-Yes for console programs, with stdin, input ports, C shims and `Concurrent.spawn` since WIN-B (WIN-B.md). Programs that use
-`FileSystem` do not compile for Windows yet.
+Yes for console programs, with stdin, input ports, C shims and `Concurrent.spawn` since WIN-B (WIN-B.md), and with
+`FileSystem` since WIN-C (WIN-C.md).
 
     ficus make src/Main.fic --output=app --target=win64        # writes app.exe (WIN-A.md)
 
@@ -52,9 +52,9 @@ build from before WIN-1 will report differences until their reference is rebuilt
 
 | Difference | Where | Effect, and what it needs |
 |---|---|---|
-| `FileSystem` | `fic_fs.h:48,208,280,292,296` | `EDQUOT`, `st_mtim`, one-argument `mkdir` do not compile. Also needed before it is right: `O_BINARY` at `fic_fs.h:82,113`, wide UTF-8 paths (`open`, `stat`, `opendir` `:227`), `lstat` |
-| Time zone name | `fic_sched.h:623`, `WebMisc.hs:152` | always "UTC"; Windows zone names are not IANA (ICU's `ucal_getDefaultTimeZone`) |
-| Closed output pipe | `fic_io.h:26` | exit 0 instead of 141; the program keeps running |
+| `FileSystem` | fixed by WIN-C | `fic_win_fs.h`; what Windows cannot do: WIN-C.md |
+| Time zone name | fixed by WIN-C | `fic_win_zone.h`; still "UTC" without `icu.dll` (before Windows 10 1903) |
+| Closed output pipe | fixed by WIN-C | exit 141, `fic_win_out.h`; not for the stdio calls of C shims |
 | `abort()` (internal errors, out of memory) | runtime | exit code 3 instead of 134 |
 | Arguments that are not valid UTF-8 | OS | a Windows command line cannot carry the bytes; U+FFFD count can differ |
 | `--output=NAME.exe` | fixed by WIN-A with `--target=win64` | RW7 |
@@ -87,9 +87,9 @@ build from before WIN-1 will report differences until their reference is rebuilt
 |---|---|---|---|---|
 | A: recipe (done, WIN-A) | RW6, RW7, RW8 | ~155 | 1 | GUI K3 builds, testers |
 | B: event loop (done, WIN-B) | RW1, RW2, RW4, stdin reader thread, RW3 and RW5 leftovers, the MT runtime | ~480 | 1 | GUI W4 (B5); the 46 programs |
-| C: files and OS | `FileSystem` (~120), zone name (~30), closed pipe (~15) | ~165 | 1 | CLI programs; not the GUI |
+| C: files and OS (done, WIN-C) | `FileSystem`, zone name, closed pipe | ~600 | 1 | CLI programs; not the GUI |
 
-C is left. The GUI planner's W4 needs nothing more from here.
+The compiler itself on Windows is WIN-D (WIN-C.md).
 
 ## The Windows kit
 
