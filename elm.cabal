@@ -122,6 +122,7 @@ executable ficus
         Make
         Native
         NativeFfi
+        FfiInclude
         Wasm
         WasmReactor
         HostReactor

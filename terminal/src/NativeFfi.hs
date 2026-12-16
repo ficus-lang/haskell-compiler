@@ -13,7 +13,8 @@ module NativeFfi
 --   sources with their SHA-256, the settings, and what pkg-config gave (flags and version). A program whose manifest has
 --   no "c-ffi" writes no such file, and its C and its link are exactly as before.
 -- * For an executable each source (shim) is compiled on its own (`cc -c`) with its own flags: -O2 (or -O0 -g with
---   --debug), the include dirs, pkg-config's --cflags, and "cflags". The generated C keeps the fixed recipe of
+--   --debug), the include dirs, pkg-config's --cflags, "cflags", and last <bin>/../share/ficus/include (FfiInclude: the
+--   header fic_ffi.h of a released ficus). The generated C keeps the fixed recipe of
 --   Native.ccFlags. The link adds the objects, "ldflags", pkg-config's --libs and -l of "libraries", before -lm.
 -- * The shims use the same C compiler as the generated C (--cc, $CC, cc): tcc 0.9.28 cannot link objects made by gcc
 --   (".note.GNU-stack" section type conflict), so one compiler for every unit is the default that works everywhere.
@@ -29,6 +30,7 @@ import qualified System.FilePath as FP
 import qualified System.Process as Proc
 
 import qualified Ficus.Manifest as Manifest
+import qualified FfiInclude
 import qualified Json.Encode as JE
 import Json.Encode ((==>))
 import qualified Root as R
@@ -98,22 +100,26 @@ prepare root cFile maybeCompile debug =
 
 compileShims :: R.Root -> FilePath -> ([String] -> IO (Either String ())) -> Bool -> Manifest.CFfi -> [PkgConf] -> IO (Either String Link)
 compileShims root cFile compile debug cffi pcs =
-  do  let absP p = R.toAbsolutePath root (R.Relative p)
+  do  kit <- FfiInclude.kitFlags
+      let absP p = R.toAbsolutePath root (R.Relative p)
           objDir = FP.dropExtension cFile ++ "-ffi"
+          theirFlags = concatMap _pcCflags pcs ++ Manifest._cflags cffi
           shimFlags =
             (if debug then ["-O0", "-g"] else ["-O2"])
             ++ map (("-I" ++) . absP) (Manifest._includeDirs cffi)
-            ++ concatMap _pcCflags pcs
-            ++ Manifest._cflags cffi
+            ++ theirFlags
+            ++ kit
           objFor (k, src) = objDir FP.</> (show (k :: Int) ++ "-" ++ FP.takeBaseName src ++ ".o")
           units = zip [1 ..] (Manifest._sources cffi)
       Dir.createDirectoryIfMissing True objDir
       results <- traverse (\u@(_, src) -> compile (shimFlags ++ ["-c", absP src, "-o", objFor u])) units
-      return $
-        case sequence results of
-          Left problem -> Left problem
-          Right _ ->
-            Right $ Link (map objFor units) $
+      case sequence results of
+        Left problem ->
+          do  let failed = [ absP src | ((_, src), Left _) <- zip units results ]
+              note <- FfiInclude.missingNote failed (map absP (Manifest._includeDirs cffi)) theirFlags
+              return (Left (problem ++ note))
+        Right _ ->
+          return $ Right $ Link (map objFor units) $
               Manifest._ldflags cffi
               ++ concatMap _pcLibs pcs
               ++ map ("-l" ++) (Manifest._libraries cffi)
