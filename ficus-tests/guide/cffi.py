@@ -2,11 +2,27 @@
 
 Such an example directory holds Main.fic, the shims in c/ and cffi.json: the {"ficus": {"c-ffi": ...}} member that the chapter
 tells the reader to put in elm.json.  Modes:
-  exe    as a reader does it: fic_ffi.h copied beside the shims, `make --output=x` (the compiler builds and links the shims)
+  exe    as a reader does it: no copy of fic_ffi.h; the compiler sits in a kit layout with share/ficus/include (FFI-inc) and
+         `make --output=x` builds and links the shims
   norc, rc, san   the generated C and the shims compiled here with the flags of those modes, -Wall -Wextra -Werror on the shims"""
-import json, os, shutil
+import atexit, json, os, shutil, tempfile, threading
 
 RUNTIME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "runtime")
+_KITS, _LOCK = {}, threading.Lock()
+
+
+def kit(elm):
+    """`elm` copied to a scratch kit, bin/ficus and share/ficus/include/fic_ffi.h; one kit for a run"""
+    with _LOCK:
+        if elm not in _KITS:
+            top = tempfile.mkdtemp(prefix="guide-kit-")
+            atexit.register(shutil.rmtree, top, True)
+            for d in ("bin", os.path.join("share", "ficus", "include")):
+                os.makedirs(os.path.join(top, d))
+            shutil.copy2(elm, os.path.join(top, "bin", "ficus"))
+            shutil.copy(os.path.join(RUNTIME, "fic_ffi.h"), os.path.join(top, "share", "ficus", "include"))
+            _KITS[elm] = os.path.join(top, "bin", "ficus")
+        return _KITS[elm]
 
 
 def has_c(src):
@@ -27,15 +43,13 @@ def build(src, elm, mode, work, elm_json, sh):
     settings = json.load(open(os.path.join(src, "cffi.json")))
     json.dump(dict(elm_json, **settings), open(os.path.join(proj, "elm.json"), "w"))
     cffi = settings["ficus"]["c-ffi"]
-    header = os.path.join(RUNTIME, "fic_ffi.h")
     target = os.path.join(src, "target")
     if os.path.exists(target) and open(target).read().strip() == "js":
         rc, so, se = sh([elm, "make", "src/Main.fic", "--output=x.js"], proj)
         return rc == 0, so + se
     exe = os.path.join(work, "x")
     if mode == "exe":
-        shutil.copy(header, os.path.join(proj, "c"))
-        rc, so, se = sh([elm, "make", "src/Main.fic", "--output=" + exe], proj)
+        rc, so, se = sh([kit(elm), "make", "src/Main.fic", "--output=" + exe], proj)
         return (True, exe) if rc == 0 else (False, so + se)
     out_c = os.path.join(work, "x.c")
     rc, so, se = sh([elm, "make", "src/Main.fic", "--output=" + out_c, "--no-rc" if mode == "norc" else "--rc"], proj)

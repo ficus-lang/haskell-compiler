@@ -17,7 +17,8 @@ Each case is cases/<id>/ with its modules (Main.fic, ...) and a case.json (optio
              "hint": true (FFI-e1) the ELM-STRICT hint line must follow it (it is removed before the comparison).
 
 The man-* cases (FFI-a2: the "ficus" object of the manifest, the link of `make --output=NAME` / `run`, `<c>.ffi.json`, the
-round trip of `install`, the GMP trial on gcc and tcc) are tables in manifest.py.
+round trip of `install`, the GMP trial on gcc and tcc) are tables in manifest.py. The inc-* cases (FFI-inc: fic_ffi.h from
+<bin>/../share/ficus/include) are in inc.py.
 """
 import argparse, json, os, resource, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "attach"))
 import attach, mkhome
 import manifest
+import inc
 
 ROOT = attach.ROOT
 RT = os.path.join(HERE, "..", "..", "runtime")
@@ -87,6 +89,7 @@ def one_manifest(cid, elm):
 
 def one(cid, elm, verbose):
     if cid in manifest.CASES: return one_manifest(cid, elm)
+    if cid in inc.CASES: return inc.one(cid, elm, WASM)
     src = os.path.join(HERE, "cases", cid)
     spec = json.load(open(os.path.join(src, "case.json"))) if os.path.exists(os.path.join(src, "case.json")) else {}
     kind = spec.get("kind", "run")
@@ -284,7 +287,7 @@ def main():
     TSAN = None if a.no_tsan else tsan_cc()
     print("tsan runs: %s" % ("on (%s)" % " ".join(TSAN) if TSAN else "off (no compiler links -fsanitize=thread, or --no-tsan)"))
     print("wasm runs: %s" % ("on (wasmtime)" if WASM else "off (WASI_SDK_PATH or wasmtime missing, or --no-wasm)"))
-    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES) + [HEADER_ORDER]
+    ids = a.only.split(",") if a.only else sorted(os.listdir(os.path.join(HERE, "cases"))) + list(manifest.CASES) + inc.CASES + [HEADER_ORDER]
     elm = os.path.abspath(a.elm)
     with ThreadPoolExecutor(max_workers=max(1, min(a.j, 4))) as ex:
         results = list(ex.map(lambda c: (c, header_order() if c == HEADER_ORDER else one(c, elm, a.v)), ids))

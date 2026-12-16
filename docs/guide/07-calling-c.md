@@ -44,15 +44,11 @@ int64_t demo_add(int64_t a, int64_t b) {
 }
 ```
 
-Copy the header beside the shim; `ficus` does not tell the C compiler where its own copy is, so without this the build stops
-with `fic_ffi.h: No such file or directory`. In the unpacked download:
+There is nothing to copy: `ficus` finds the header in the download (`share/ficus/include`). A `fic_ffi.h` beside the
+shim or in `include-dirs` wins over it, so delete an old copy. A `ficus` built from source, without `share/ficus`, needs
+`runtime/fic_ffi.h` beside the shim.
 
-```sh
-cp /path/to/ficus-0.1.0-dev-linux-x86_64/share/ficus/include/fic_ffi.h c/
-```
-
-Copy it again after updating `ficus`. Then add a `"ficus"` member to `elm.json`, after the other members (mind the comma
-before it):
+Add a `"ficus"` member to `elm.json`, after the other members (mind the comma before it):
 
 <!-- guide: f-first/cffi.json -->
 ```json
