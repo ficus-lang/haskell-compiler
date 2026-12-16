@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """winself.py --compiler FICUS --work DIR [--stage1 DIR] [--full]
 WIN-D2: the gate step `winself`: ficus.exe, the self-hosted compiler for Windows, is built from this tree and run under Wine
-(docs/notes/WIN-D.md): winbuild.py, then winsmoke.py in its short form (--full: all of it).
+(docs/notes/WIN-D.md): winbuild.py, then winsmoke.py in its short form (--full: all of it, and
+ficus.exe with -O1 as it is shipped, which takes 2 minutes more).
 
 The translated sources are those of stage 1 of the step fixedpoint when it ran before in the same run (STAGE1: its
 fixedpoint/fp/stage1); otherwise they are made here: the HIE files, t5 and the translation, about 6 minutes more. Every program
@@ -38,7 +39,7 @@ def main():
         if not hie: print("FAIL winself: the HIE files or t5 were not built"); return 1
         stage1 = os.path.join(work, "stage1")
         step("the translation", "e1build.py", "--compiler", compiler, "--t5", t5, "--hie", hie, "--work", stage1, "--to", "translate")
-    step("the build of ficus.exe", "winbuild.py", "--compiler", compiler, "--work", stage1, "--mingw", mingw)
+    step("the build of ficus.exe", "winbuild.py", "--compiler", compiler, "--work", stage1, "--mingw", mingw, "--level=" + ("-O1" if a.full else "-O0"))
     out = step("the smoke test", "winsmoke.py", "--exe", os.path.join(stage1, "windows", "ficus.exe"), "--ref", compiler, "--mingw", mingw,
                "--work", os.path.join(work, "smoke"), *([] if a.full else ["--short"]))
     m = re.search(r"^winsmoke: (\d+) checks, (\d+) failed$", out, re.M)

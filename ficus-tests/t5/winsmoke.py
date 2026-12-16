@@ -52,6 +52,14 @@ main =
 HOSTILE = [("README.md", b"../../../../outside.txt"), ("src/../../../../../outside.elm", b"x"), ("src/C:/outside.elm", b"x"), ("src/..\\..\\outside.elm", b"x"), ("src/A.elm:outside.elm", b"x"), ("src/NUL.elm", b"x")]
 
 
+def captured(cmd, cwd, env):
+    """(exit code, stdout, stderr). Through files: a service that Wine starts for a program (TLS: one) keeps its pipes open for 10 s"""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        rc = subprocess.run(CAP + cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=1000).returncode
+        out.seek(0); err.seek(0)
+        return rc, out.read().decode(errors="replace"), err.read().decode(errors="replace")
+
+
 def packages(say, run, dos, certs, work):
     cache = os.path.join(e1smoke.HOME_SRC, "packages")
     want = [("elm/core", "1.0.5"), ("elm/html", "1.0.1"), ("elm/json", "1.1.3"), ("elm/virtual-dom", "1.0.6")]
@@ -133,8 +141,7 @@ def main():
     def run(which, args, cwd, home, more={}):
         """(exit code, stdout, stderr)"""
         env, cmd = (dict(wenv, ELM_HOME=dos(home)), ["wine", os.path.abspath(a.exe)]) if which == "win" else (e1smoke.env_for(home), [os.path.abspath(a.ref)])
-        p = subprocess.run(CAP + cmd + args, cwd=cwd, env=dict(env, **more), capture_output=True, stdin=subprocess.DEVNULL, timeout=1000)
-        return p.returncode, p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
+        return captured(cmd + args, cwd, dict(env, **more))
 
     def fresh(name):
         return {k: e1smoke.fresh_home(os.path.join(work, name + "-" + k)) for k in ("win", "ref")}
@@ -207,8 +214,7 @@ def main():
         prog = {"win": winnet.build(work, a.mingw, e1build.TOOL, ROOT, ["-I" + zlib] + zfiles + ["-static"] + winbuild.LIBS + ["-lcrypt32"], "winnet.exe"),
                 "ref": winnet.build(work, "gcc", e1build.TOOL, ROOT, ["-lcurl", "-lz"], "winnet")}
         def net(which, args, more):
-            p = subprocess.run(CAP + (["wine"] if which == "win" else []) + [prog[which]] + args, cwd=work, env=dict(wenv, **more), capture_output=True, timeout=1000)
-            return p.stdout.decode(errors="replace").replace("\r\n", "\n")
+            return captured((["wine"] if which == "win" else []) + [prog[which]] + args, work, dict(wenv, **more))[1].replace("\r\n", "\n")
         got = net("win", ["names"], {}); say(" 0 wrong" in got, "the paths of an archive that are refused", got)
         got = net("win", ["addroot", "certs/ca.der"], {}); say(got == "added\n", "our root is trusted in this Wine", got)
         if "net" in only: winnet.transport(say, net, certs)
