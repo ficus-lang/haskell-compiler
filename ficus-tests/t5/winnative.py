@@ -227,7 +227,8 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
             d = project("100% λ", files); g = win(["make", "src/Echo.fic", "--output=app"], d); say(g[0] != 0 and "use a folder without %" in " ".join(g[2].split()), "native: a folder with % in its name, where clang cannot write: the message", show(g))
 
     deep = os.path.join(*["deep " + "y" * 60] * 4)
-    def left(): return [f for p in (os.path.join(wenv["WINEPREFIX"], "drive_c", "users"),) for w, _, fs in os.walk(p) for f in fs if f.startswith("ficus-run")]
+    def left(): return [os.path.join(w, f) for w, _, fs in os.walk(os.path.join(wenv["WINEPREFIX"], "drive_c", "users")) for f in fs if f.startswith("ficus-run")]
+    for f in left(): os.remove(f)                                # of an earlier run that was stopped, in the same --work
     for part, name in (("run", "naïve λ folder"), ("long", deep)):
         if part not in parts: continue
         d, l = project(name if part == "run" else "long", files), project("run-linux-" + part, files)
