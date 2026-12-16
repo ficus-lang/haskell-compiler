@@ -7,6 +7,7 @@
 # host's dist/, else its build/ (`make`); absent, it is left out in the same way, and gui.json is then checked for shape only.
 # For a native .gui (the default; --target=wasm gives the WASM app) also share/ficus/gui-native/ (fic_host.h, libficgui.a, link.txt) from the host's dist/gui-native/,
 # left out in the same way when one of the three is missing.
+# The host's Windows files (gui-host.exe, gui-native-win64/, the two WebView2 texts) go the same way: scripts/dist-gui-win.sh.
 # MAC-1: on macOS it builds ficus-<version>-macos-arm64.tar.gz: README-TESTERS-MACOS.md replaces the requirements, the notices
 # get a macOS head and need no relink kit (they point to the public source), and --static does not apply.
 # usage: scripts/dist.sh [--static] [OUT_DIR]      (default: ./dist-out)
@@ -95,6 +96,7 @@ elif [ -n "${GUI_HOST_DIR:-}" ]; then
 else
   echo "dist.sh: note: no $GUI/dist/gui-host: the tarball has no GUI host, and ficus --output=NAME.gui will not work from it" >&2
 fi
+[ -n "$MAC" ] || "$R/scripts/dist-gui-win.sh" "$GUI" "$STAGE/$NAME"
 mkdir -p "$OUT"
 [ -z "$KIT" ] || cp "$KIT" "$OUT/ficus-$VERSION-relink.tar.gz"
 if [ -n "$MAC" ]; then
