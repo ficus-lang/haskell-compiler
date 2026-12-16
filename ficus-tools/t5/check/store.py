@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""store.py -- for check.py: the store of the type checker that the translation uses, Type.Store.Persistent, translated with a
-script (check/store/Main.hs) that uses all of its operations: the lines of both Haskell stores, Persistent and Mutable, and
-those of Ficus must be equal; then a long run with a small stack."""
+"""store.py -- for check.py: the store of the type checker that the translation uses, kernel/Compiler/Type/Store/Persistent.fic
+(T5-store: flat vectors, written by hand), with a translated script (check/store/Main.hs) that uses all of its operations: the lines
+of both Haskell stores, Persistent and Mutable, and those of Ficus must be equal; then a long run with a small stack, which also
+ends in time only if no step copies a vector."""
 import os, shutil
 
 import inio

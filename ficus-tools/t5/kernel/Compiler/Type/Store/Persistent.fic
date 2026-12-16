@@ -1,0 +1,490 @@
+module Compiler.Type.Store.Persistent exposing
+    ( M
+    , run
+    , Point
+    , fresh
+    , get
+    , set
+    , modify
+    , union
+    , equivalent
+    , redundant
+    , Pools
+    , newPools
+    , poolCount
+    , readPool
+    , writePool
+    , modifyPool
+    , growPools
+    , freezePools
+    , Flag
+    , newFlag
+    , raise
+    , isRaised
+    , Counter
+    , newCounter
+    , nextCount
+    , Recording
+    , newRecording
+    , recordNode
+    , recordDef
+    , recordedNodes
+    , recordedDefs
+    , map
+    , ok
+    , andMap
+    , chain
+    , map2
+    , traverse
+    , sequence
+    , forEach
+    , foldl
+    )
+
+
+-- T5-store (docs/notes/T5-STORE.md): the store of the type checker, by hand instead of translated. The operations are those of
+-- Type.Store.Persistent (compiler/src/Type/Store/Persistent.hs), which is the store of the Haskell build with +persistent-types and
+-- what check/store.py compares this module with. A change of the operations there must be made here too.
+--
+-- The cells are in flat vectors and a reference is an index. There is one store at a time: every operation takes it apart and puts
+-- it together again, so each vector has one owner and is updated in place, and `push` doubles the room. Three things keep it so:
+--   - The store is one heap cell. As a record it would be copied, with all its counts, into a new cell at every step of the monad.
+--   - What is nested (the pools of a rank table, the maps of a recording) is changed with `Vector.update`, which takes it out of
+--     the vector first. What `readPool`, `recordedNodes` or `get` returned and is still held is copied by the next change, once.
+--   - No operation returns a part of the store that stays in it, except those three, and they return an element, never a vector.
+-- Nothing in the type checker goes back to an older store (a runaway unification returns its answer, and its store is the current one).
+
+
+import Compiler.Type.Recorder.Key exposing (DefKey, Key)
+import T5.Crash
+import T5.Map
+import T5.Monad
+import Vector exposing (Vector)
+
+
+
+-- THE STORE
+
+
+{-| The links, the values, the pools and the rest.
+
+A link is the next point on the way to the root. A root has its weight there, negated (a weight is at least 1). The value of a point
+that is not a root means nothing.
+
+-}
+type Store d
+    = Store (Vector Int) (Vector d) (Vector (Ranks d)) (Rest d)
+
+
+{-| the points of each rank
+-}
+type alias Ranks d =
+    Vector (List (Point d))
+
+
+{-| the flags, the counters and the two maps of each recording
+-}
+type Rest d
+    = Rest (Vector Bool) (Vector Int) (Vector (T5.Map.Map Key (Point d))) (Vector (T5.Map.Map DefKey (Point d)))
+
+
+empty : Store d
+empty =
+    Store Vector.empty Vector.empty Vector.empty (Rest Vector.empty Vector.empty Vector.empty Vector.empty)
+
+
+
+-- THE MONAD
+
+
+type M d a
+    = M (Store d -> ( a, Store d ))
+
+
+run : M d a -> a
+run (M step) =
+    Tuple.first (step empty)
+
+
+map : (a -> b) -> M d a -> M d b
+map func (M step) =
+    M <| \s0 ->
+        case step s0 of
+            ( value, s1 ) ->
+                ( func value, s1 )
+
+
+ok : a -> M d a
+ok value =
+    M <| \s -> ( value, s )
+
+
+andMap : M d a -> M d (a -> b) -> M d b
+andMap (M stepArg) (M stepFunc) =
+    M <| \s0 ->
+        case stepFunc s0 of
+            ( func, s1 ) ->
+                case stepArg s1 of
+                    ( arg, s2 ) ->
+                        ( func arg, s2 )
+
+
+chain : M d a -> (a -> M d b) -> M d b
+chain (M step) callback =
+    M <| \s0 ->
+        case step s0 of
+            ( value, s1 ) ->
+                case callback value of
+                    M next ->
+                        next s1
+
+
+map2 : (a -> b -> c) -> M d a -> M d b -> M d c
+map2 func first second =
+    ok func |> andMap first |> andMap second
+
+
+traverse : (a -> M d b) -> List a -> M d (List b)
+traverse func list =
+    T5.Monad.traverse ok map2 func list
+
+
+sequence : List (M d a) -> M d (List a)
+sequence list =
+    T5.Monad.traverse ok map2 identity list
+
+
+forEach : (a -> M d b) -> List a -> M d ()
+forEach func list =
+    T5.Monad.forEach ok chain func list
+
+
+foldl : (b -> a -> M d b) -> b -> List a -> M d b
+foldl func state list =
+    T5.Monad.foldl ok chain func state list
+
+
+{-| a reference of another run, or frozen pools
+-}
+missing : String -> a
+missing kind =
+    T5.Crash.error ("Type.Store.Persistent: unknown reference (" ++ kind ++ ")")
+
+
+at : String -> Int -> Vector a -> a
+at kind ref cells =
+    case Vector.get ref cells of
+        Just value ->
+            value
+
+        Nothing ->
+            missing kind
+
+
+
+-- POINTS
+
+
+type Point d
+    = Pt Int
+
+
+fresh : d -> M d (Point d)
+fresh value =
+    M <| \(Store links values pools rest) ->
+        ( Pt (Vector.length links), Store (Vector.push -1 links) (Vector.push value values) pools rest )
+
+
+rootOf : Int -> Vector Int -> Int
+rootOf ref links =
+    let
+        link =
+            at "point" ref links
+    in
+    if link < 0 then
+        ref
+
+    else
+        rootOf link links
+
+
+{-| every point on the way is linked to the root
+-}
+shorten : Int -> Int -> Vector Int -> Vector Int
+shorten ref root links =
+    if ref == root then
+        links
+
+    else
+        let
+            link =
+                at "point" ref links
+        in
+        if link == root then
+            links
+
+        else
+            shorten link root (Vector.set ref root links)
+
+
+get : Point d -> M d d
+get (Pt ref) =
+    M <| \(Store links values pools rest) ->
+        let
+            root =
+                rootOf ref links
+        in
+        ( at "point" root values, Store (shorten ref root links) values pools rest )
+
+
+set : Point d -> d -> M d ()
+set (Pt ref) value =
+    M <| \(Store links values pools rest) ->
+        let
+            root =
+                rootOf ref links
+        in
+        ( (), Store (shorten ref root links) (Vector.set root value values) pools rest )
+
+
+modify : Point d -> (d -> d) -> M d ()
+modify (Pt ref) func =
+    M <| \(Store links values pools rest) ->
+        let
+            root =
+                rootOf ref links
+        in
+        ( (), Store (shorten ref root links) (Vector.update root func values) pools rest )
+
+
+{-| Which of the two becomes the link can be seen (`redundant`): the lighter one, and the second one if they weigh the same.
+-}
+union : Point d -> Point d -> d -> M d ()
+union (Pt ref1) (Pt ref2) value =
+    M <| \(Store links values pools rest) ->
+        let
+            root1 =
+                rootOf ref1 links
+
+            root2 =
+                rootOf ref2 links
+
+            links1 =
+                shorten ref2 root2 (shorten ref1 root1 links)
+        in
+        if root1 == root2 then
+            ( (), Store links1 (Vector.set root1 value values) pools rest )
+
+        else
+            let
+                -- negative: the heavier point stays a root
+                weight1 =
+                    at "point" root1 links1
+
+                weight2 =
+                    at "point" root2 links1
+
+                from =
+                    if weight1 <= weight2 then
+                        root2
+
+                    else
+                        root1
+
+                to =
+                    root1 + root2 - from
+            in
+            -- no local function here: it would hold the vectors beside their owner, and every union would copy them
+            ( ()
+            , Store
+                (Vector.set from to (Vector.set to (weight1 + weight2) links1))
+                (Vector.set to value (forget from values))
+                pools
+                rest
+            )
+
+
+{-| The value of a point that is a link from now on is let go: the first point's takes its place.
+-}
+forget : Int -> Vector d -> Vector d
+forget ref values =
+    Vector.set ref (at "point" 0 values) values
+
+
+equivalent : Point d -> Point d -> M d Bool
+equivalent (Pt ref1) (Pt ref2) =
+    M <| \(Store links values pools rest) ->
+        let
+            root1 =
+                rootOf ref1 links
+
+            root2 =
+                rootOf ref2 links
+        in
+        ( root1 == root2, Store (shorten ref2 root2 (shorten ref1 root1 links)) values pools rest )
+
+
+redundant : Point d -> M d Bool
+redundant (Pt ref) =
+    M <| \((Store links _ _ _) as s) ->
+        ( at "point" ref links >= 0, s )
+
+
+
+-- POOLS
+
+
+type Pools d
+    = Pools Int
+
+
+newPools : Int -> M d (Pools d)
+newPools size =
+    M <| \(Store links values pools rest) ->
+        ( Pools (Vector.length pools), Store links values (Vector.push (Vector.repeat size []) pools) rest )
+
+
+poolCount : Pools d -> M d Int
+poolCount (Pools ref) =
+    M <| \((Store _ _ pools _) as s) ->
+        ( Vector.length (at "pools" ref pools), s )
+
+
+readPool : Pools d -> Int -> M d (List (Point d))
+readPool (Pools ref) rank =
+    M <| \((Store _ _ pools _) as s) ->
+        ( at "rank" rank (at "pools" ref pools), s )
+
+
+writePool : Pools d -> Int -> List (Point d) -> M d ()
+writePool pools rank points =
+    modifyPool pools rank (always points)
+
+
+modifyPool : Pools d -> Int -> (List (Point d) -> List (Point d)) -> M d ()
+modifyPool pools rank func =
+    changeRanks pools <| \ranks ->
+        if 0 <= rank && rank < Vector.length ranks then
+            Vector.update rank func ranks
+
+        else
+            missing ("rank " ++ String.fromInt rank ++ " of " ++ String.fromInt (Vector.length ranks))
+
+
+growPools : Pools d -> Int -> M d ()
+growPools pools more =
+    changeRanks pools (\ranks -> Vector.append ranks (Vector.repeat more []))
+
+
+changeRanks : Pools d -> (Ranks d -> Ranks d) -> M d ()
+changeRanks (Pools ref) func =
+    M <| \(Store links values pools rest) ->
+        if 0 <= ref && ref < Vector.length pools then
+            ( (), Store links values (Vector.update ref func pools) rest )
+
+        else
+            missing "pools"
+
+
+freezePools : Pools d -> M d (Vector (List (Point d)))
+freezePools (Pools ref) =
+    M <| \(Store links values pools rest) ->
+        ( at "pools" ref pools, Store links values (Vector.set ref Vector.empty pools) rest )
+
+
+
+-- FLAGS
+
+
+type Flag
+    = Flag Int
+
+
+newFlag : M d Flag
+newFlag =
+    M <| \(Store links values pools (Rest flags counters nodes defs)) ->
+        ( Flag (Vector.length flags), Store links values pools (Rest (Vector.push False flags) counters nodes defs) )
+
+
+raise : Flag -> M d ()
+raise (Flag ref) =
+    M <| \(Store links values pools (Rest flags counters nodes defs)) ->
+        ( (), Store links values pools (Rest (Vector.set ref True flags) counters nodes defs) )
+
+
+isRaised : Flag -> M d Bool
+isRaised (Flag ref) =
+    M <| \((Store _ _ _ (Rest flags _ _ _)) as s) ->
+        ( at "flag" ref flags, s )
+
+
+
+-- COUNTERS
+
+
+type Counter
+    = Counter Int
+
+
+newCounter : M d Counter
+newCounter =
+    M <| \(Store links values pools (Rest flags counters nodes defs)) ->
+        ( Counter (Vector.length counters), Store links values pools (Rest flags (Vector.push 0 counters) nodes defs) )
+
+
+nextCount : Counter -> M d Int
+nextCount (Counter ref) =
+    M <| \(Store links values pools (Rest flags counters nodes defs)) ->
+        let
+            n =
+                at "counter" ref counters
+        in
+        ( n, Store links values pools (Rest flags (Vector.set ref (n + 1) counters) nodes defs) )
+
+
+
+-- RECORDINGS
+
+
+type Recording d
+    = Recording Int
+
+
+newRecording : M d (Recording d)
+newRecording =
+    M <| \(Store links values pools (Rest flags counters nodes defs)) ->
+        ( Recording (Vector.length nodes)
+        , Store links values pools (Rest flags counters (Vector.push T5.Map.empty nodes) (Vector.push T5.Map.empty defs))
+        )
+
+
+recordNode : Recording d -> Key -> Point d -> M d Bool
+recordNode (Recording ref) key point =
+    M <| \((Store links values pools (Rest flags counters nodes defs)) as s) ->
+        if T5.Map.member key (at "recording" ref nodes) then
+            ( False, s )
+
+        else
+            ( True, Store links values pools (Rest flags counters (Vector.update ref (T5.Map.insert key point) nodes) defs) )
+
+
+recordDef : Recording d -> DefKey -> Point d -> M d Bool
+recordDef (Recording ref) key point =
+    M <| \((Store links values pools (Rest flags counters nodes defs)) as s) ->
+        if T5.Map.member key (at "recording" ref defs) then
+            ( False, s )
+
+        else
+            ( True, Store links values pools (Rest flags counters nodes (Vector.update ref (T5.Map.insert key point) defs)) )
+
+
+recordedNodes : Recording d -> M d (T5.Map.Map Key (Point d))
+recordedNodes (Recording ref) =
+    M <| \((Store _ _ _ (Rest _ _ nodes _)) as s) ->
+        ( at "recording" ref nodes, s )
+
+
+recordedDefs : Recording d -> M d (T5.Map.Map DefKey (Point d))
+recordedDefs (Recording ref) =
+    M <| \((Store _ _ _ (Rest _ _ _ defs)) as s) ->
+        ( at "recording" ref defs, s )

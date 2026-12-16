@@ -19,6 +19,7 @@ module Ficus.Mono.BorrowPath
 -- drop after the call is no longer a tail call. Ficus.Mono.Borrow.tailBad covers the calls of a function to itself.
 
 
+import Data.Bits ((.|.))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import System.Environment (lookupEnv)
@@ -34,8 +35,18 @@ pathRule :: Bool
 pathRule = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_BORROW_PATH"))
 
 
--- | what a path does with the parts of a parameter: (consumes one, gives one to a recursion)
-type Does = (Bool, Bool)
+-- | what a path does with the parts of a parameter, a sum: 1 consumes one, 2 gives one to a recursion. An Int and no pair of Bool: the
+-- translator to Ficus (ficus-tools/t5) has no Bool in the key of a Set.
+type Does = Int
+
+
+does_ :: Bool -> Bool -> Does
+does_ consumed given =
+  (if consumed then 1 else 0) + (if given then 2 else 0)
+
+
+both :: Does
+both = 3
 
 
 -- | is there a path through the body that consumes a part of the parameter `q` (a pattern variable taken from it, through any number of
@@ -43,7 +54,7 @@ type Does = (Bool, Bool)
 -- parameter of a recursive call does both. `consumes` is `Ficus.Mono.Borrow.ownedVars`; `recurses` gives the variables an expression
 -- hands to a recursion. The answer can only change from no to yes when more parameters are owned, as the fixed point needs.
 pathOwned :: (MExpr -> Set.Set String) -> (MExpr -> Set.Set String) -> MExpr -> String -> Bool
-pathOwned consumes recurses body0 q = Set.member (True, True) (walk Set.empty body0)
+pathOwned consumes recurses body0 q = Set.member both (walk Set.empty body0)
   where
     walk :: Set.Set String -> MExpr -> Set.Set Does
     walk parts e
@@ -59,20 +70,20 @@ pathOwned consumes recurses body0 q = Set.member (True, True) (walk Set.empty bo
             -- a call, constructor, record ..: what the node itself does, and its arguments that do not branch; then each argument that
             -- does. A recursive call gets every variable that a branching argument names
             _ ->
-              let here = (meets parts (consumes (cutBranches (const (MLit (LInt 0))) e)), handsOver parts (cutBranches (MTuple . leaves) e))
+              let here = does_ (meets parts (consumes (cutBranches (const (MLit (LInt 0))) e))) (handsOver parts (cutBranches (MTuple . leaves) e))
               in foldr (andThen . walk parts) (Set.singleton here) (filter branches (children e))
       where
         partsIn s p =
           case mNode s of
             MLocal n | n == q || Set.member n parts -> foldr (Set.insert . fst) parts (patBinders p)
             _ -> parts
-    nothing = Set.singleton (False, False)
-    does parts e = Set.singleton (meets parts (consumes e), handsOver parts e)
+    nothing = Set.singleton 0
+    does parts e = Set.singleton (does_ (meets parts (consumes e)) (handsOver parts e))
     handsOver parts e = let given = recurses e in Set.member q given || meets parts given
     meets a b = not (Set.null (Set.intersection a b))
     andThen xs ys
-      | Set.member (True, True) xs = xs                 -- the answer is known
-      | otherwise = Set.fromList [ (a || c, b || d) | (a, b) <- Set.toList xs, (c, d) <- Set.toList ys ]
+      | Set.member both xs = xs                 -- the answer is known
+      | otherwise = Set.fromList [ x .|. y | x <- Set.toList xs, y <- Set.toList ys ]
 
 
 -- | does the expression contain an `if` or a `case`?
