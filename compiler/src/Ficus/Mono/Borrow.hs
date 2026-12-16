@@ -62,15 +62,15 @@ inferBorrow :: Map.Map String UnionShape -> Maybe CloneId -> [MDef] -> [MDef]
 inferBorrow unions root clones0
   | hybridRule && pathRule =
       -- PERF-borrow: the fixed point with the path rule lies below the one without it, which is therefore found by going on from there
-      let narrow = go True (map start clones0)
-      in keepTails (Map.fromList [ (mdClone d, d) | d <- go False narrow ]) narrow
-  | otherwise = go False (map start clones0)
+      let narrow = go True everyClone (map start clones0)
+      in keepTails (Map.fromList [ (mdClone d, d) | d <- go False everyClone narrow ]) narrow
+  | otherwise = go False everyClone (map start clones0)
   where
     keepTails before cs =
       let ctx = ownCtx caps cs
           more = groupTailOwned sccs before (tailBadOthers ctx) cs
           own d = d { mdOwn = [ if Set.member (mdClone d, i) more then Owned else o | (i, o) <- zip [0 ..] (paramOwns d) ] }
-      in if Set.null more then cs else keepTails before (go True (map own cs))
+      in if Set.null more then cs else keepTails before (go True (Set.map fst more) (map own cs))
     recTypes = recursiveTypes unions
     sccs = sccOf clones0
     caps = captures clones0
@@ -89,10 +89,15 @@ inferBorrow unions root clones0
     seeds = modelSeeds root clones0
     updates = Set.union seeds (if updateRule then updateParamsFrom seeds clones0 else Set.empty)
     start d = d { mdOwn = [ if refClass c && not (Set.member (mdClone d, i) mismatched) then Borrowed else Owned | (i, (_, c)) <- zip [0 :: Int ..] (mdParams d) ] }
-    go onPath cs =
+    -- one round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
+    -- clone depends on the clone and on those its body names, so a clone none of which changed keeps what it has
+    go onPath changed cs =
       let ctx = ownCtx caps cs
-          cs' = map (step onPath ctx) cs
-      in if map mdOwn cs' == map mdOwn cs then cs else go onPath cs'
+          cs' = map (\d -> if any (`Set.member` changed) (Map.findWithDefault [] (mdClone d) reads') then step onPath ctx d else d) cs
+          changed' = Set.fromList [ mdClone d | (d, d') <- zip cs cs', mdOwn d /= mdOwn d' ]
+      in if Set.null changed' then cs else go onPath changed' cs'
+    everyClone = Set.fromList (map mdClone clones0)
+    reads' = Map.fromList [ (mdClone d, mdClone d : maybe [] exprRefs (mdBody d)) | d <- clones0 ]
     step onPath ctx d =
       case mdBody d of
         Just body | mdKind d == Function, Just (mdClone d) /= root ->
