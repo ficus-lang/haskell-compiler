@@ -41,7 +41,7 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 
 `winsmoke.py` under Wine 11.23: `version`; hello and five suite programs to `.js` and `.c` in three ways (nothing compiled yet, from the caches,
 a folder with a space and letters that are not ASCII with the package home in a path of over 260 characters); 8 failing programs; the
-layer alone (`wintest.c`, 24 checks). `winpaths.py`: 841488 results, 0 differ from Haskell's.
+layer alone (`wintest.c`, 24 checks). `winpaths.py`: 841488 results, 0 differ from Haskell's. Linux: `check.py`, `e1smoke.py` 0 failed.
 
 **Not seen on real Windows.** Wine differs in: the real path keeps the case it was asked with (so a module imported with the wrong case is
 tested only there); who inherits which handle; a child on a console with Ctrl+C. The current directory itself cannot be longer than about
