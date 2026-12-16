@@ -13,6 +13,7 @@ sys.path.insert(0, HERE)
 import e1build
 import kernels
 
+LIBS = ["-lwinpthread", "-lws2_32", "-lshell32", "-lole32", "-luuid", "-lwinhttp", "-lshlwapi"]
 PARENT = os.path.dirname(e1build.ROOT)
 # UTF-8 as the process code page (for what the C runtime does with names), long paths, and no request for more rights
 MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -66,7 +67,7 @@ def main():
     subprocess.run([a.mingw.replace("-clang", "-windres"), "ficus.rc", "ficus.res.o"], cwd=d, check=True)
     files = kernels.sources() + [f for f in sorted(glob.glob(os.path.join(zlib, "*.c"))) if not os.path.basename(f).startswith("gz")]
     step("win-clang", [a.mingw, a.level, "-w", "-ffp-contract=off", "ficus.c"] + files + ["ficus.res.o", "-I" + os.path.join(e1build.ROOT, "runtime"), "-I" + zlib,
-         "-o", "ficus.exe", "-lm", "-static", "-lwinpthread", "-lws2_32", "-lshell32", "-lole32", "-luuid", "-lwinhttp", "-lshlwapi"], dict(os.environ))
+         "-o", "ficus.exe", "-lm", "-static"] + LIBS, dict(os.environ))
     exe = os.path.join(d, "ficus.exe")
     print("executable: %s (%d bytes)" % (exe, os.path.getsize(exe)))
 
