@@ -125,8 +125,9 @@ def run_checks(elm, mingw, mingw_bin, home, work, wenv, base, with_mingw):
     # 1. the kit (suite, runtime tests, the probe programs, which it builds with --target=win64)
     r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "kit.py"), "--elm", elm, "--mingw", mingw, "--elm-home", home,
                         "--out", os.path.join(work, "kit"), "--wine", wenv["WINEPREFIX"]], env=base, capture_output=True, text=True, timeout=3600)
-    m = re.search(r"^wine: (\d+) of (\d+) PASS$", r.stdout, re.M)
-    check("the kit under Wine", r.returncode == 0 and m and m.group(1) == m.group(2) and int(m.group(2)) >= 52, r.stdout[-1500:] + r.stderr)
+    m = re.search(r"^wine: (\d+) of (\d+) PASS( \(and iod-dirs-raw: skipped, Wine cannot\))?$", r.stdout, re.M)
+    check("the kit under Wine", r.returncode == 0 and m and m.group(1) == m.group(2) and int(m.group(2)) >= 52,
+          "; ".join(l for l in (r.stdout + r.stderr).split("\n") if l and not l.startswith(("built ", "SKIP ", "INFO ", "PASS "))))
 
     # 2. names and the report: NAME and NAME.exe both write NAME.exe
     p = project("names", os.path.join(HERE, "probe"))
