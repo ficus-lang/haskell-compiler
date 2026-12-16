@@ -53,7 +53,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
         path = self.path
         self.server.seen.append("%s %s" % (self.command, path))
-        if path.startswith("http://"): path = "/" + path.split("/", 3)[3]          # asked as a proxy
+        if path.startswith(("http://", "https://")): path = "/" + path.split("/", 3)[3]      # asked as a proxy (Wine: also in the tunnel)
         path = path.split("?")[0]
         site = getattr(self.server, "site", None)
         if self.server.login and self.headers.get("Proxy-Authorization") != "Basic " + base64.b64encode(self.server.login.encode()).decode():

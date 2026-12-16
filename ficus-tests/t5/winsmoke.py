@@ -9,8 +9,8 @@ make     hello and five programs of ficus-tests/runall/suite.json to .js and .c:
          paths have more than 260 characters (the current directory itself cannot be so long on Windows)
 errors   programs that do not compile: the report that is expected, exit code and text equal, apart from the separators in paths
 net      winnet.c: t5_http.c with WinHTTP against the same file with libcurl: answers, redirects, broken ones, proxies, certificates
-packages an empty package home, filled from a package site on this computer (winnet.py) through a proxy with a login, HTTPS and a
-         certificate of our own: a project with elm/json and elm/html, the output and every file of the packages equal; a bad
+packages an empty package home, filled from a package site on this computer (winnet.py) through a proxy, HTTPS and a
+         certificate of our own (no login: Wine does not take a 407 for HTTPS): a project with elm/json and elm/html, the output and every file of the packages equal; a bad
          certificate and packages with paths that Windows must not write are refused, and leave nothing behind
 --short: hello and one program, once cold; three programs that do not compile (the gate step, winself.py).
 Each compiler has its own copy of elm-home-difftest (packages, nothing compiled); nothing here leaves this computer."""
@@ -56,7 +56,7 @@ def packages(say, run, dos, certs, work):
     cache = os.path.join(e1smoke.HOME_SRC, "packages")
     want = [("elm/core", "1.0.5"), ("elm/html", "1.0.1"), ("elm/json", "1.1.3"), ("elm/virtual-dom", "1.0.6")]
     site = winnet.Site(cache, want)
-    proxy = winnet.Server(certs.context("good"), login="u:p w", site=site)
+    proxy = winnet.Server(certs.context("good"), site=site)
     trust = os.path.join(work, "trust"); shutil.rmtree(trust, ignore_errors=True); os.makedirs(trust); shutil.copy(os.path.join(certs.d, "ca.pem"), trust)
 
     def home(k, name): d = os.path.join(work, name + "-" + k); shutil.rmtree(d, ignore_errors=True); return d
@@ -73,7 +73,7 @@ def packages(say, run, dos, certs, work):
             for f in names:
                 if not f.startswith("artifacts") and f != "lock": all_[os.path.relpath(os.path.join(where, f), top)] = open(os.path.join(where, f), "rb").read()
         return all_
-    ways = {"https_proxy": "http://u:p%%20w@127.0.0.1:%d" % proxy.port, "SYSTEM_CERTIFICATE_PATH": trust}        # the second: Haskell's tls
+    ways = {"https_proxy": "http://127.0.0.1:%d" % proxy.port, "SYSTEM_CERTIFICATE_PATH": trust}        # the second: Haskell's tls
     direct, indirect = {"elm/core": "1.0.5", "elm/html": "1.0.1", "elm/json": "1.1.3"}, {"elm/virtual-dom": "1.0.6"}
     homes = {k: home(k, "empty") for k in ("win", "ref")}; dirs = {k: project(k, "page", direct, indirect) for k in homes}
     for out in ("page.js", "page.html"):
