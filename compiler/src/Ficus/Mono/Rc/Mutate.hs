@@ -6,6 +6,7 @@ module Ficus.Mono.Rc.Mutate
   , rcMutateSplit
   , rcMutateView
   , rcMutateUnpack
+  , descendRc
   )
   where
 

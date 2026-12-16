@@ -76,6 +76,15 @@ sumV i acc v =
             acc
 '''
 
+TABLE = '''table : Int -> Dict Int (List Int) -> Dict Int (List Int)
+table i d =
+    if i <= 0 then
+        d
+
+    else
+        table (i - 1) (Dict.insert (i - 1) [ i ] d)
+'''
+
 N = 100000
 # name, declarations, expression, expected output of Debug.log, bounds (a function of the counters; the text is printed)
 CHECKS = [
@@ -431,6 +440,78 @@ fill i n d acc =
     else
         fill (i + 1) n (Dict.insert (modBy 50 i) i d) (acc + Dict.size d)
 ''', "fill 0 2000 Dict.empty 0", None, "peak <= 200"),
+    # PERF-borrow (Ficus.Mono.BorrowPath): a lookup lends its dictionary, whatever the type of the values: at most one count per lookup
+    # (the value found); before the rule 3 per node on the way. The functions that rebuild on the path they recurse on keep their reuse:
+    # the counters of the three path-*-reuse checks are those of the compiler before the rule
+    ("path-get", TABLE + '''
+
+gets : Int -> Int -> Dict Int (List Int) -> Int
+gets i acc d =
+    if i <= 0 then
+        acc
+
+    else
+        case Dict.get (modBy 2000 i) d of
+            Just v ->
+                gets (i - 1) (acc + List.length v) d
+
+            Nothing ->
+                gets (i - 1) acc d
+''', "gets %d 0 (table 1000 Dict.empty)" % N, str(N // 2), "dup <= %d + 9000" % N),
+    ("path-member", TABLE + '''
+
+members : Int -> Int -> Dict Int (List Int) -> Int
+members i acc d =
+    if i <= 0 then
+        acc
+
+    else if Dict.member (modBy 2000 i) d then
+        members (i - 1) (acc + 1) d
+
+    else
+        members (i - 1) acc d
+''', "members %d 0 (table 1000 Dict.empty)" % N, str(N // 2), "dup <= %d + 9000" % N),
+    ("path-insert-reuse", TABLE, "Dict.size (table %d Dict.empty)" % N, str(N), "allocs <= 2584000 and dup <= 900000"),
+    ("path-map-reuse", '''bump : List (List Int) -> List (List Int)
+bump xss =
+    case xss of
+        [] ->
+            []
+
+        xs :: rest ->
+            (0 :: xs) :: bump rest
+
+
+rounds : Int -> List (List Int) -> List (List Int)
+rounds k xss =
+    if k <= 0 then
+        xss
+
+    else
+        rounds (k - 1) (bump xss)
+''', "List.length (rounds 100 (List.map List.singleton (List.range 1 1000)))", "1000", "reuse_hit == 100000 and reuse_miss == 0 and allocs <= 103001"),
+    ("path-filter-reuse", '''keep : Int -> List (List Int) -> List (List Int)
+keep k xss =
+    case xss of
+        [] ->
+            []
+
+        xs :: rest ->
+            if List.sum xs == k then
+                keep k rest
+
+            else
+                xs :: keep k rest
+
+
+rounds : Int -> List (List Int) -> List (List Int)
+rounds k xss =
+    if k <= 0 then
+        xss
+
+    else
+        rounds (k - 1) (keep k xss)
+''', "List.length (rounds 100 (List.map List.singleton (List.range 1 1000)))", "900", "reuse_hit == 94950 and reuse_miss == 0 and allocs <= 3001"),
 ]
 
 
@@ -472,7 +553,8 @@ def check(a, only, work):
         allocs, live, peak, dup, drop, reuse_hit, reuse_miss, inplace, copied, pap_steal, clo_steal, vec_copy = [ int(g or 0) for g in m.groups() ]
         got = so.strip().split("result: ", 1)[-1]
         ok = live == 0 and eval(bounds) and (want is None or got == want)
-        print("%-20s %-5s %10d %10d %10d %10d %10d %9d %8d   %s%s" % (name, "ok" if ok else "FAIL", allocs, inplace, copied, pap_steal, clo_steal, vec_copy, peak, bounds,
+        print("%-20s %-5s %10d %10d %10d %10d %10d %9d %8d   %s%s%s" % (name, "ok" if ok else "FAIL", allocs, inplace, copied, pap_steal, clo_steal, vec_copy, peak, bounds,
+                                                         "   (dup %d, reuse_hit %d, reuse_miss %d)" % (dup, reuse_hit, reuse_miss) if name.startswith("path-") else "",
                                                          "" if want is None or got == want else "   output %s, expected %s" % (got, want)))
         bad += 0 if ok else 1
     print("%d failure(s)" % bad)

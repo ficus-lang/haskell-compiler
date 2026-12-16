@@ -32,7 +32,7 @@ SETTINGS = {"default": {}, "proj": {"FICUS_BORROW_PROJ": "1"}, "reuse": {"FICUS_
 for _name, _var in [("nospec", "NO_SPEC"), ("noreuse", "NO_REUSE"), ("noupdate", "NO_UPDATE_RULE"), ("notake", "NO_TAKE"), ("nolatespec", "NO_LATE_SPEC"),
                     ("nosteal", "NO_STEAL"), ("nostealrule", "NO_STEAL_RULE"), ("noinline", "NO_INLINE"), ("noclosteal", "NO_CLO_STEAL"),
                     ("noaliaslet", "NO_ALIAS_LET"), ("nohybridclo", "NO_HYBRID_CLO"), ("nolifted", "NO_LIFTED_INLINE"), ("noident", "NO_IDENT"), ("noknown", "NO_KNOWN"),
-                    ("nospine", "S2_NO_SPINE"), ("noinline2", "NO_INLINE2"), ("nounbox", "S2_NO_UNBOX"), ("noident2", "S2_NO_UNBOX_IDENT")]:
+                    ("nopath", "NO_BORROW_PATH"), ("nospine", "S2_NO_SPINE"), ("noinline2", "NO_INLINE2"), ("nounbox", "S2_NO_UNBOX"), ("noident2", "S2_NO_UNBOX_IDENT")]:
     SETTINGS[_name] = {"FICUS_" + _var: "1"}
 # H16 W7a (rule 2): the rule on with its structural checks (the rule is on by default after the gates), without filler forwarding, without Vector leaves
 SETTINGS["unbox"] = {"FICUS_S2_UNBOX_ACYCLIC": "1", "FICUS_UNBOX_CHECK": "1"}
@@ -796,6 +796,7 @@ class Gen:
         out.append(shp_defs)
         out.append(libshape.parser_shape(self.shape_r))        # H16 W5: parser combinator copies (drawn after the shapes above)
         out.append(libshape.unbox_shape(self.shape_r))         # H16 W7a: unboxed results (drawn after the parser shapes)
+        out.append(libshape.path_shape(self.shape_r))          # PERF-borrow: parts consumed and recursed on, on one path or on two (drawn after the unboxed shapes)
         outs = []
         for i in range(r.randint(4, 7)):
             t = r.choice([x for x in TYPES if x != "Fn"]) if r.random() < 0.9 else "Fn"
@@ -803,7 +804,7 @@ class Gen:
             outs.append((i, t, e))
         lets = "".join("\n                    o%d =\n                        Debug.log \"o%d\" %s\n" % (i, i, e if t != "Fn" else "(%s 3)" % e) for i, t, e in outs)
         total = " + ".join("(" + (SIZE[t] if t != "Fn" else "%s") % ("o%d" % i) + ")" for i, t, e in outs)
-        lets += "".join("\n                    %s =\n                        Debug.log \"%s\" (%s %d)\n" % (v, nm, nm, i + 1) for i, (v, nm) in enumerate([("shv", "shpView"), ("shi", "shpInit"), ("shq", "shpParse"), ("shu", "ubxRun")]))
+        lets += "".join("\n                    %s =\n                        Debug.log \"%s\" (%s %d)\n" % (v, nm, nm, i + 1) for i, (v, nm) in enumerate([("shv", "shpView"), ("shi", "shpInit"), ("shq", "shpParse"), ("shu", "ubxRun"), ("shw", "pthRun")]))
         total += " + shv * 0 + shi * 0 + shq * 0"
         out.append('''
 
