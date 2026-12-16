@@ -272,6 +272,7 @@ happen, `fic_ffi_crash("message")` ends the program, as `Debug.todo` does. A cra
   what WASI offers. `extern task async` is refused.
 - **Windows** (`--target=win64`): all three kinds build, and their test cases passed on real Windows 11; Windows 10 is untested.
   The shims are compiled with llvm-mingw. `fic_ffi_watch` takes other parameters there; see the header.
+- **Tests.** `ficus test` does not compile C shims yet, so a project with `"c-ffi"` fails to link there.
 - `.elm` files cannot declare `extern`; C cannot call Ficus functions.
 
 ## 7.8 A wrong shim can break memory safety
