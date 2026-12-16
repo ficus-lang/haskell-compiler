@@ -12,7 +12,7 @@ target, so stage 1 gives it; `ficus-tests/t5/winbuild.py` compiles it and `ficus
 | `memmem` | `t5_text.c` | D1 |
 | `mkdir` with two arguments | `t5_http.c`, zip | D2 |
 
-It then links, but does not work: 9 functions of `t5_io.c` answer "not written for Windows yet" (locks, real path, links, home
+Then it would link, but not work: 9 functions of `t5_io.c` answer "not written for Windows yet" (locks, real path, links, home
 folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 
 ## Slices
@@ -36,3 +36,13 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
   streams are read by a thread each while the input is written, so nobody waits for the other. `\r\n` in them becomes `\n`, as in Haskell.
   `.bat` and `.cmd` are refused when an argument has a character that `cmd.exe` would interpret.
 - **Null device:** `NUL` for opening; `--output=/dev/null` stays a name on both systems.
+
+## D1: result
+
+`winsmoke.py` under Wine 11.23: `version`; hello and five suite programs to `.js` and `.c` in three ways (nothing compiled yet, from the caches,
+a folder with a space and letters that are not ASCII with the package home in a path of over 260 characters); 8 failing programs; the
+layer alone (`wintest.c`, 24 checks). `winpaths.py`: 841488 results, 0 differ from Haskell's.
+
+**Not seen on real Windows.** Wine differs in: the real path keeps the case it was asked with (so a module imported with the wrong case is
+tested only there); who inherits which handle; a child on a console with Ctrl+C. The current directory itself cannot be longer than about
+260 characters. `--output=NAME.exe` and the `.bat` rule have not run inside `ficus.exe` (D3).

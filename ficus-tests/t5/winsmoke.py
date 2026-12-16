@@ -51,6 +51,9 @@ def main():
     wenv = dict(os.environ, WINEPREFIX=os.path.join(work, "wine"), WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=")
     for k in ("FICUS_HOME", "ELM_HOME", "FICUS_SELFHOST"): wenv.pop(k, None)
 
+    subprocess.run(CAP + ["wineboot", "-i"], env=wenv, capture_output=True, timeout=1000)      # its messages are not ficus.exe's
+    subprocess.run(["wineserver", "-w"], env=wenv, capture_output=True, timeout=1000)
+
     def run(which, args, cwd, home):
         """(exit code, stdout, stderr)"""
         env, cmd = (dict(wenv, ELM_HOME=dos(home)), ["wine", os.path.abspath(a.exe)]) if which == "win" else (e1smoke.env_for(home), [os.path.abspath(a.ref)])
@@ -105,14 +108,15 @@ def main():
 
     if "errors" in only:
         def plain(text, d):
-            """Windows writes \\ in paths, and only there: the programs have none"""
+            """Windows writes \\ in paths, and only there: the programs have none. In JSON it is doubled"""
+            text = re.sub('"path":"[^"]*"', lambda m: m.group(0).replace("\\\\", "\\"), text)
             return re.sub("-{2,}", "--", text.replace(dos(d), "DIR").replace(d, "DIR").replace("\\", "/"))
         dirs = {}
         for k in homes:
             d = dirs[k] = os.path.join(work, "errors-" + k); shutil.rmtree(d, ignore_errors=True); os.makedirs(os.path.join(d, "src", "Sub"))
             for f, s in list(ERROR_FILES.items()) + [(m + ".elm", s) for m, (_, s) in ERRORS.items()]: open(os.path.join(d, "src", f), "w").write(s)
-            json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5", "elm/html": "1.0.0"},
-                       "indirect": {"elm/json": "1.1.3", "elm/virtual-dom": "1.0.3"}}, "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
+            json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5", "elm/html": "1.0.1"},
+                       "indirect": {"elm/json": "1.1.3", "elm/virtual-dom": "1.0.6"}}, "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
         for name, title, args in [(m, t, ["src/%s.elm" % m, "--output=/dev/null"]) for m, (t, _) in ERRORS.items()] + [("a missing file", "FILE NOT FOUND", ["src/None.elm", "--output=x.js"]), ("json report", "TYPE MISMATCH", ["src/Type.elm", "--report=json", "--output=/dev/null"])]:
             got = {k: run(k, ["make"] + args, dirs[k], homes[k]) for k in homes}
             texts = {k: plain(g[2], dirs[k]) for k, g in got.items()}

@@ -31,8 +31,8 @@ database are used. Run everything from the root of the compiler.
 
 7. `t5 kernel-io --out FILE`: the module `Kernel.IO` with the types of `t5-io.tsv` and no bodies.
 
-`kernel/` has the modules that are written by hand instead of translated, `.fic` and their C. `kernel/Kernel/IO.fic` with `t5_io.c` is the system (the head of
-the C file lists what is POSIX only), `Kernel/Doc.fic` and `Kernel/Ansi.fic` are ansi-wl-pprint, `Builder/File.fic` is `File`, and `Kernel/IORef.fic` is `Data.IORef` (one operation in the compiler, `Ficus.Mono.Cell`; C only). A program that uses them needs the
+`kernel/` has the modules that are written by hand instead of translated, `.fic` and their C. `kernel/Kernel/IO.fic` with `t5_io.c` is the system (on Windows over
+`t5_win_fs.c` and `t5_win_proc.c`: docs/notes/WIN-D.md), `Kernel/Doc.fic` and `Kernel/Ansi.fic` are ansi-wl-pprint, `Builder/File.fic` is `File`, and `Kernel/IORef.fic` is `Data.IORef` (one operation in the compiler, `Ficus.Mono.Cell`; C only). A program that uses them needs the
 package `elm/bytes` and every `kernel/*.c` on the line of the C compiler, with `-I runtime` (`check/kernels.py` does this).
 
 `held/` is a GHC plugin that makes this compiler compute at once what Ficus computes at once: `test.sh WORK` (the plugin's own cases), `build.sh WORK UNMAPPED` (the compiler with it, `elmficHELD`), and
@@ -41,3 +41,7 @@ After a change of the plugin delete `WORK/held-tree`: GHC does not compile again
 
 `survey/` has the tables of steps 3 and 5 for `feat/t5-src2` (nothing that C needs is UNMAPPED). `t5-names.tsv` is the name table; a library name that is not in it is never guessed. `t5-io.tsv`, next to it, is the table of the `IO` actions (R23). `lib/` has the hand written Ficus helpers it
 refers to (`T5.Map`, `T5.Set`, `T5.Char`, `T5.Integer`, `T5.Show`, ...). `T5.Integer` needs `core-packages/cmditch/elm-bigint/BigInt.fic` next to it.
+
+`windows/` has the modules that replace others in the Windows build: `T5/FilePath.fic`, checked by `ficus-tests/t5/winpaths.py` against
+`System.FilePath.Windows`. `ficus-tests/t5/winbuild.py` makes `ficus.exe` from what `e1build.py` left, `winsmoke.py` compares it under Wine with a
+Linux compiler. None of the three is a gate step yet (stage 1 and `ficus.exe` take about 8 minutes).
