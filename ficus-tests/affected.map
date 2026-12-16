@@ -68,6 +68,7 @@ terminal/src/Win64.hs ficus-tests/win/** : win guiapp gui-cmd webhtml dx0
 
 # TEST-1: `ficus test` and its runner's sources
 terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0
+terminal/src/FfiProject.hs : test1 dx0 ffi guide     # FFI-test: make and test both go through it
 
 # the compiler: JavaScript code generation only, else everything
 # COMPAT-3: elm/virtual-dom's kernel as linked (browser programs' JavaScript)
