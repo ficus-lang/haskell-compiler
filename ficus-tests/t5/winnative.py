@@ -218,9 +218,11 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         d = project("batch (1) λ", files); g = win(["make", "src/Echo.fic", "--output=app", "--cc=" + dos(bat)], d)
         r = win(words, d, {}, lines, os.path.join(d, "app.exe")) if g[0] == 0 else (None,)
         say(g[0] == 0 and r[0] == 43, "native: a .bat as the compiler, in a folder with a space", show(g) + repr(r))
-        d = project("R&D 100%", files); g = win(["make", "src/Echo.fic", "--output=app", "--cc=" + dos(bat)], d)
+        d = project("R&D ^1", files); g = win(["make", "src/Echo.fic", "--output=app", "--cc=" + dos(bat)], d)
         say(g[0] != 0 and "BATCH FILE AS THE C COMPILER" in g[2] and not os.path.exists(os.path.join(d, "app.exe")), "native: a .bat and a folder with & in its name: the message", show(g))
         g = win(["make", "src/Echo.fic", "--output=app"], d); say(g[0] == 0 and os.path.exists(os.path.join(d, "app.exe")), "native: the same folder with the .exe", show(g))
+        if not short:
+            d = project("100% λ", files); g = win(["make", "src/Echo.fic", "--output=app"], d); say(g[0] != 0 and "use a folder without %" in " ".join(g[2].split()), "native: a folder with % in its name, where clang cannot write: the message", show(g))
 
     deep = os.path.join(*["deep " + "y" * 60] * 4)
     def left(): return [f for p in (os.path.join(wenv["WINEPREFIX"], "drive_c", "users"),) for w, _, fs in os.walk(p) for f in fs if f.startswith("ficus-run")]

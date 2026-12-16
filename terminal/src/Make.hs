@@ -561,7 +561,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           let nativeGui = guiApp >>= \(plan, json) -> fmap (\dir -> (plan, json, dir)) (GuiApp.nativeDir plan)
                                           -- GUI-R4h: a native .gui is hardened (NativeHarden: the flags the C compiler takes, on the shims too)
                                           -- WIN-A: a Windows build takes its compiler, flags and recipe from Win64
+                                          -- WIN-D3: on Windows also the executable that main's type chose on a page's build (resolveOutput)
                                           let windows = Win64.isWindows targetFlag || maybe False (GuiApp._win . fst) guiApp
+                                                        || (not wasm && Win64.isWindows (Win64.hostTarget (windowsOut maybeOutput) Nothing))
                                           (guiCc, harden) <- case nativeGui of
                                                                Nothing -> return (ccFlag, NativeHarden.none)
                                                                Just (plan, _, _)

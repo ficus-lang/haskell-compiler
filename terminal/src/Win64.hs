@@ -394,6 +394,12 @@ manifestText gui =
 -- | the C of `cFile` to the Windows executable `exe`, as Native.compile does for the host
 compile :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
 compile flag debug cFile exe objects linkFlags =
+  do  made <- compileTo flag debug cFile exe objects linkFlags
+      return (either (Left . (++ WinHost.percentNote [cFile, exe])) Right made)
+
+
+compileTo :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compileTo flag debug cFile exe objects linkFlags =
   do  resolved <- resolveFor flag (cFile : exe : objects ++ linkFlags)
       case resolved of
         Left problem -> return (Left problem)

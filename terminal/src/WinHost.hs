@@ -5,6 +5,7 @@ module WinHost
   , besideDir
   , besideCompiler
   , batchProblem
+  , percentNote
   , noCompiler
   , exitText
   , ccHelp
@@ -89,6 +90,14 @@ batchProblem prog args =
   where
     isBatch = onWindows && map Char.toLower (FP.takeExtension prog) `elem` [ ".bat", ".cmd" ]
     shown c = if c == '\r' || c == '\n' then "\"end of line\"" else [c]
+
+
+-- | for the report of a build that failed: LLVM replaces each % in the name of a file it writes, as part of its temporary name
+percentNote :: [FilePath] -> String
+percentNote paths =
+  if onWindows && any (elem '%') paths
+    then "\n\nThe path has a % in it. LLVM's tools (clang, lld, llvm-windres) cannot write a file there: use a folder without %."
+    else ""
 
 
 
