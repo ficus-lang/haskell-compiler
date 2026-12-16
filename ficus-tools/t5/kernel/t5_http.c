@@ -1,6 +1,6 @@
 /* Builder.Http (T5-E3): the requests of builder/src/Http.hs for the translated compiler, with the system's libcurl (-lcurl) for the
    transport and zlib (-lz) for the zip archives of packages. Platform dependencies: libcurl (HTTP/1.1, TLS with the system's
-   certificates) and libz.
+   certificates) and libz. On Windows the transport is WinHTTP (t5_win_http.c) and the files of a package go through t5_win_zip.c.
 
    What http-client does that matters here, and how it is done:
      - HTTP/1.1 only, so that the status line has its reason phrase (the reports print it); gzip is asked for and decoded;
@@ -22,13 +22,18 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#ifndef _WIN32
 #include <curl/curl.h>
+#endif
 #include <zlib.h>
 #include "fic_ffi.h"
+#include "t5_http.h"
+#include "t5_win.h"
 
-typedef struct { char *p; size_t n, cap; } buf;
+typedef t5_buf buf;
+#define buf_add t5_buf_add
 
-static void buf_add(buf *b, const void *d, size_t n) {
+void t5_buf_add(t5_buf *b, const void *d, size_t n) {
   if (b->n + n + 1 > b->cap) {
     size_t cap = b->cap ? b->cap : 4096;
     while (cap < b->n + n + 1) cap *= 2;
@@ -43,14 +48,11 @@ static void buf_add(buf *b, const void *d, size_t n) {
 
 static void buf_str(buf *b, const char *s) { buf_add(b, s, strlen(s)); }
 
+#ifndef _WIN32
+
 /* ---------- one response ---------- */
 
-typedef struct {
-  buf body;
-  long code;
-  char reason[128];
-  char location[2048];
-} resp;
+typedef t5_http_resp resp;
 
 static size_t on_body(char *d, size_t sz, size_t n, void *u) { buf_add(&((resp *)u)->body, d, sz * n); return sz * n; }
 
@@ -79,10 +81,8 @@ static size_t on_header(char *d, size_t sz, size_t n, void *u) {
   return len;
 }
 
-static int is_redirect(long c) { return c == 301 || c == 302 || c == 303 || c == 307 || c == 308; }
-
 /* the target of a Location header against the URL it came from */
-static int resolve(const char *base, const char *loc, char *out, size_t cap) {
+int t5_http_resolve(const char *base, const char *loc, char *out, size_t cap) {
   CURLU *u = curl_url();
   char *full = NULL;
   int ok = 0;
@@ -93,68 +93,88 @@ static int resolve(const char *base, const char *loc, char *out, size_t cap) {
   return ok;
 }
 
-static void put_field(buf *b, const char *s, size_t n) { buf_add(b, "\0", 1); buf_add(b, s, n); }
-
 static int once = 0;
+
+void *t5_http_open(void) {
+  CURL *c;
+  if (!once) { curl_global_init(CURL_GLOBAL_DEFAULT); once = 1; }
+  c = curl_easy_init();
+  if (!c) abort();
+  return c;
+}
+
+void t5_http_close(void *c) { curl_easy_cleanup(c); }
+
+int t5_http_once(void *c, const char *method, const char *url, const char *h, size_t hn, resp *r, const char **why) {
+  struct curl_slist *hdrs = NULL;
+  size_t i = 0;
+  CURLcode rc;
+  while (i < hn) {
+    size_t j = i;
+    char line[1024];
+    while (j < hn && h[j] != '\n') j++;
+    if (j > i && j - i < sizeof line) { memcpy(line, h + i, j - i); line[j - i] = 0; hdrs = curl_slist_append(hdrs, line); }
+    i = j + 1;
+  }
+  curl_easy_reset(c);
+  curl_easy_setopt(c, CURLOPT_URL, url);
+  curl_easy_setopt(c, CURLOPT_HTTP_VERSION, (long)CURL_HTTP_VERSION_1_1);
+  curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 0L);
+  curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, "gzip");
+  curl_easy_setopt(c, CURLOPT_HTTPHEADER, hdrs);
+  curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_body);
+  curl_easy_setopt(c, CURLOPT_WRITEDATA, r);
+  curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, on_header);
+  curl_easy_setopt(c, CURLOPT_HEADERDATA, r);
+  curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 30L);
+  curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 1L);
+  curl_easy_setopt(c, CURLOPT_LOW_SPEED_TIME, 30L);
+  curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
+  curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "http,https");
+  if (strcmp(method, "POST") == 0) { curl_easy_setopt(c, CURLOPT_POST, 1L); curl_easy_setopt(c, CURLOPT_POSTFIELDSIZE, 0L); }
+  else if (strcmp(method, "GET") != 0) curl_easy_setopt(c, CURLOPT_CUSTOMREQUEST, method);
+  rc = curl_easy_perform(c);
+  if (rc == CURLE_OK) curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &r->code);
+  curl_slist_free_all(hdrs);
+  *why = curl_easy_strerror(rc);
+  return rc == CURLE_OK ? 0 : rc == CURLE_URL_MALFORMAT || rc == CURLE_UNSUPPORTED_PROTOCOL ? 'U' : 'O';
+}
+
+#endif
+
+/* ---------- a fetch ---------- */
+
+static int is_redirect(long c) { return c == 301 || c == 302 || c == 303 || c == 307 || c == 308; }
+
+static void put_field(buf *b, const char *s, size_t n) { buf_add(b, "\0", 1); buf_add(b, s, n); }
 
 /* method, URL, header lines separated by \n ("Name: value"); result as described above (the error type is Never) */
 int t5_http_fetch(const char *m, size_t mn, const char *u, size_t un, const char *h, size_t hn, fic_ffi_bytes_t *ok) {
   char method[16], url[4096], next[4096];
-  struct curl_slist *hdrs = NULL;
   buf out = {0}, hist = {0};
   int redirects = 0, nhist = 0;
-  CURL *c;
-  if (!once) { curl_global_init(CURL_GLOBAL_DEFAULT); once = 1; }
+  void *c;
   if (mn >= sizeof method || un >= sizeof url) { buf_add(&out, "\1U\0URL too long", 15); *ok = fic_ffi_bytes((const uint8_t *)out.p, out.n); free(out.p); return 0; }
   memcpy(method, m, mn); method[mn] = 0;
   memcpy(url, u, un); url[un] = 0;
-  {
-    size_t i = 0;
-    while (i < hn) {
-      size_t j = i;
-      char line[1024];
-      while (j < hn && h[j] != '\n') j++;
-      if (j > i && j - i < sizeof line) { memcpy(line, h + i, j - i); line[j - i] = 0; hdrs = curl_slist_append(hdrs, line); }
-      i = j + 1;
-    }
-  }
-  c = curl_easy_init();
-  if (!c) abort();
+  c = t5_http_open();
   for (;;) {
-    resp r;
-    CURLcode rc;
+    t5_http_resp r;
+    const char *msg;
+    int bad;
     memset(&r, 0, sizeof r);
-    curl_easy_reset(c);
-    curl_easy_setopt(c, CURLOPT_URL, url);
-    curl_easy_setopt(c, CURLOPT_HTTP_VERSION, (long)CURL_HTTP_VERSION_1_1);
-    curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 0L);
-    curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, "gzip");
-    curl_easy_setopt(c, CURLOPT_HTTPHEADER, hdrs);
-    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_body);
-    curl_easy_setopt(c, CURLOPT_WRITEDATA, &r);
-    curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, on_header);
-    curl_easy_setopt(c, CURLOPT_HEADERDATA, &r);
-    curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 30L);
-    curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 1L);
-    curl_easy_setopt(c, CURLOPT_LOW_SPEED_TIME, 30L);
-    curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
-    curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "http,https");
-    if (strcmp(method, "POST") == 0) { curl_easy_setopt(c, CURLOPT_POST, 1L); curl_easy_setopt(c, CURLOPT_POSTFIELDSIZE, 0L); }
-    else if (strcmp(method, "GET") != 0) curl_easy_setopt(c, CURLOPT_CUSTOMREQUEST, method);
-    rc = curl_easy_perform(c);
-    if (rc != CURLE_OK) {
-      const char *msg = curl_easy_strerror(rc);
-      buf_add(&out, "\1", 1);
-      if (rc == CURLE_URL_MALFORMAT || rc == CURLE_UNSUPPORTED_PROTOCOL) { buf_str(&out, "U"); put_field(&out, msg, strlen(msg)); }
-      else { buf_str(&out, "O"); buf_add(&out, "\0", 1); buf_str(&out, msg); }
+    bad = t5_http_once(c, method, url, h, hn, &r, &msg);
+    if (bad) {
+      char kind = (char)bad;
+      buf_add(&out, "\1", 1); buf_add(&out, &kind, 1);
+      put_field(&out, msg, strlen(msg));
       free(r.body.p);
       break;
     }
-    curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &r.code);
     if (is_redirect(r.code) && r.location[0]) {
       char num[16];
       snprintf(num, sizeof num, "%ld", r.code);
-      buf_add(&hist, "\0", 1); buf_str(&hist, num);
+      put_field(&hist, num, strlen(num));
       put_field(&hist, r.reason, strlen(r.reason));
       put_field(&hist, r.location, strlen(r.location));
       nhist++;
@@ -165,7 +185,7 @@ int t5_http_fetch(const char *m, size_t mn, const char *u, size_t un, const char
         buf_add(&out, "\1R\0", 3); buf_str(&out, cnt); buf_add(&out, hist.p, hist.n);
         break;
       }
-      if (!resolve(url, r.location, next, sizeof next)) { buf_add(&out, "\1U\0", 3); buf_str(&out, "Invalid redirect URL"); break; }
+      if (!t5_http_resolve(url, r.location, next, sizeof next)) { buf_add(&out, "\1U\0", 3); buf_str(&out, "Invalid redirect URL"); break; }
       strcpy(url, next);
       if (r.code == 301 || r.code == 302 || r.code == 303) strcpy(method, "GET");
       redirects++;
@@ -186,8 +206,7 @@ int t5_http_fetch(const char *m, size_t mn, const char *u, size_t un, const char
     free(r.body.p);
     break;
   }
-  curl_easy_cleanup(c);
-  curl_slist_free_all(hdrs);
+  t5_http_close(c);
   free(hist.p);
   *ok = fic_ffi_bytes((const uint8_t *)out.p, out.n);
   free(out.p);
@@ -287,7 +306,7 @@ static int zip_open(zip *z, const uint8_t *d, size_t n) {
   return 0;
 }
 
-typedef struct { const uint8_t *name; size_t namelen; uint32_t method, csize, usize, off; } entry;
+typedef struct { const uint8_t *name; size_t namelen; uint32_t method, csize, usize, off; int link; } entry;
 
 /* the next entry of the central directory at *pos */
 static int zip_next(const zip *z, size_t *pos, entry *e) {
@@ -300,6 +319,7 @@ static int zip_next(const zip *z, size_t *pos, entry *e) {
   if (*pos + 46 + nl + xl + cl > z->size) return 0;
   e->method = u16(p + 10); e->csize = u32(p + 20); e->usize = u32(p + 24); e->off = u32(p + 42);
   e->name = p + 46; e->namelen = nl;
+  e->link = p[5] == 3 && (u16(p + 40) & 0xF000) == 0xA000;             /* made on Unix, and its mode says: a symbolic link */
   *pos += 46 + nl + xl + cl;
   return 1;
 }
@@ -352,6 +372,17 @@ static int fail_text(fic_str *err, const char *what, const char *path) {
   return 1;
 }
 
+#ifdef _WIN32
+#define mkdirs t5_win_mkdirs
+#define put_file(path, data, n) (t5_win_put(path, data, n) == 0)
+#else
+static int put_file(const char *path, const uint8_t *data, size_t n) {
+  FILE *f = fopen(path, "wb");
+  int ok = f != NULL && !(n && fwrite(data, 1, n, f) != n);
+  if (f) fclose(f);
+  return ok;
+}
+
 static int mkdirs(char *path) {          /* mkdir -p of the whole path */
   char *q;
   for (q = path + 1; *q; q++) {
@@ -360,6 +391,7 @@ static int mkdirs(char *path) {          /* mkdir -p of the whole path */
   if (mkdir(path, 0777) != 0 && errno != EEXIST) return -1;
   return 0;
 }
+#endif
 
 static int has_prefix(const char *s, const char *p) { return strncmp(s, p, strlen(p)) == 0; }
 
@@ -379,6 +411,46 @@ static int unsafe(const char *s) {
   return 0;
 }
 
+#define DIRECTORY 1
+#define WANTED 2
+/* what an entry is, by its path without the folder of the archive: DIRECTORY, WANTED or 0 */
+static int role(const char *path, size_t pl) {
+  if (has_prefix(path, "src/") && pl > 0 && path[pl - 1] == '/') return DIRECTORY;
+  return (has_prefix(path, "src/") && (ends_with(path, ".elm") || (has_prefix(path, "src/Elm/Kernel/") && ends_with(path, ".js"))))
+      || strcmp(path, "LICENSE") == 0 || strcmp(path, "README.md") == 0 || strcmp(path, "elm.json") == 0 ? WANTED : 0;
+}
+
+#ifdef _WIN32
+/* before anything is written: every path that would be, and where links would lead (a link itself is written as a file with its text,
+   as everywhere). 1 and *err when the archive is refused as a whole */
+static int refused(const zip *z, fic_str *err) {
+  size_t pos = z->cd, k, root = 0, n;
+  entry e;
+  for (k = 0; k < z->n; k++) {
+    char path[4096], text[4400];
+    const char *why = NULL;
+    int what;
+    if (!zip_next(z, &pos, &e)) return 0;
+    if (k == 0) { root = e.namelen; continue; }
+    if (e.namelen < root) continue;
+    n = e.namelen - root;
+    if (n >= sizeof path) return fail_text(err, "writePackage: refused", "a path of more than 4095 bytes");
+    memcpy(path, e.name + root, n); path[n] = 0;
+    what = role(path, n);
+    if (what == 0) continue;
+    why = strlen(path) != n ? "it has a NUL" : t5_win_zip_refuses(path);
+    if (why == NULL && what == WANTED && e.link) {
+      size_t m;
+      uint8_t *target = zip_data(z, &e, &m);
+      if (target) why = t5_win_zip_link_refuses(path, (const char *)target, m);
+      free(target);
+    }
+    if (why) { snprintf(text, sizeof text, "%s (%s)", path, why); return fail_text(err, "writePackage: the package has a path that Windows must not write", text); }
+  }
+  return 0;
+}
+#endif
+
 /* Http.writePackage: the first entry (the folder of the archive) gives the length of the prefix that every path loses; then
    a folder under src/ is made; a file is written when it is src/ .elm files, src/Elm/Kernel/ .js files, LICENSE, README.md or elm.json */
 int t5_http_zip_extract(const char *dest, size_t dn, const uint8_t *d, size_t n, fic_str *err) {
@@ -389,6 +461,9 @@ int t5_http_zip_extract(const char *dest, size_t dn, const uint8_t *d, size_t n,
   if (!zip_open(&z, d, n)) return fail_text(err, "writePackage", "not a zip archive");
   if (dn + 1 >= sizeof dir) return fail_text(err, "writePackage", "path too long");
   memcpy(dir, dest, dn); dir[dn] = 0;
+#ifdef _WIN32
+  if (refused(&z, err)) return 1;
+#endif
   pos = z.cd;
   for (k = 0; k < z.n; k++) {
     char *path, *full;
@@ -401,9 +476,7 @@ int t5_http_zip_extract(const char *dest, size_t dn, const uint8_t *d, size_t n,
     path = (char *)malloc(pl + 1);
     if (!path) abort();
     memcpy(path, e.name + root, pl); path[pl] = 0;
-    is_dir = has_prefix(path, "src/") && pl > 0 && path[pl - 1] == '/';
-    want = !is_dir && ((has_prefix(path, "src/") && (ends_with(path, ".elm") || (has_prefix(path, "src/Elm/Kernel/") && ends_with(path, ".js"))))
-                       || strcmp(path, "LICENSE") == 0 || strcmp(path, "README.md") == 0 || strcmp(path, "elm.json") == 0);
+    is_dir = role(path, pl) == DIRECTORY; want = role(path, pl) == WANTED;
     if ((is_dir || want) && unsafe(path)) { free(path); continue; }
     full = (char *)malloc(dn + 1 + pl + 1);
     if (!full) abort();
@@ -413,19 +486,15 @@ int t5_http_zip_extract(const char *dest, size_t dn, const uint8_t *d, size_t n,
     } else if (want) {
       size_t m;
       uint8_t *data = zip_data(&z, &e, &m);
-      FILE *f;
       char *slash;
       if (!data) { int r = fail_text(err, "writePackage: cannot read the entry", path); free(full); free(path); return r; }
       slash = strrchr(full, '/');
       if (slash && slash != full) { *slash = 0; mkdirs(full); *slash = '/'; }
-      f = fopen(full, "wb");
-      if (!f || (m && fwrite(data, 1, m, f) != m)) {
+      if (!put_file(full, data, m)) {
         int r = fail_text(err, "openBinaryFile", full);
-        if (f) fclose(f);
         free(data); free(full); free(path);
         return r;
       }
-      fclose(f);
       free(data);
     }
     free(full);

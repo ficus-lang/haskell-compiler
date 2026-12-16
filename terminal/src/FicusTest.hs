@@ -49,6 +49,7 @@ import qualified Ficus.CorePackages as CorePackages
 import Ficus.Mono.Embed (embedFiles)
 import qualified FicusTest.Find as Find
 import qualified Json.Encode as Encode
+import qualified NullDevice
 import qualified Root as R
 import Terminal (Parser(..))
 import qualified Wasm
@@ -302,7 +303,7 @@ randomSeed =
 ficusMake :: FilePath -> FilePath -> [String] -> IO ()
 ficusMake self dir args =
   do  IO.hFlush IO.stdout
-      code <- IO.withFile "/dev/null" IO.WriteMode $ \quiet ->
+      code <- IO.withFile NullDevice.path IO.WriteMode $ \quiet ->
                 Proc.withCreateProcess
                   ((Proc.proc self ("make" : args)) { Proc.cwd = Just dir, Proc.std_out = Proc.UseHandle quiet, Proc.delegate_ctlc = True })
                   (\_ _ _ p -> Proc.waitForProcess p)

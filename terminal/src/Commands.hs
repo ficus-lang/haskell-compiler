@@ -4,12 +4,13 @@ module Commands
   , outro
   , init
   , make
+  , versionCmd
   , stack
   , reflow
   )
   where
 
--- T5-E1: `init` and `make`, out of Main, so that SelfMain (the translated compiler's main) has them too.
+-- T5-E1: `init`, `make` and `version`, out of Main, so that SelfMain (the translated compiler's main) has them too.
 
 import Prelude hiding (init)
 import qualified Data.List as List
@@ -135,3 +136,17 @@ stack docs =
 reflow :: String -> P.Doc
 reflow string =
   P.fillSep $ map P.text $ words string
+
+
+
+-- VERSION
+
+
+versionCmd :: Terminal.Command
+versionCmd =
+  let
+    summary = "Show the Ficus version, commit and date. (`--version` prints 0.19.3, as Elm does.)"
+    details = "The `version` command prints the Ficus version, the commit and the date of this build:"
+    example = reflow "`ficus --version` prints 0.19.3 on purpose, so tools that parse Elm's version keep working."
+  in
+  Terminal.command "version" (Common summary) details example noArgs noFlags (\() () -> putStrLn Dist.ficusVersionText)

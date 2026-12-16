@@ -9,6 +9,17 @@
 #include <string.h>
 #include "fic_ffi.h"
 
+#ifdef _WIN32                             /* WIN-D: not in the C runtime */
+static void *memmem(const void *a, size_t n, const void *b, size_t m) {
+  const char *p = a, *end = p + n;
+  while ((size_t)(end - p) >= m && (p = memchr(p, *(const char *)b, (size_t)(end - p) - m + 1)) != NULL) {
+    if (memcmp(p, b, m) == 0) return (void *)p;
+    p++;
+  }
+  return NULL;
+}
+#endif
+
 static void clamp(int64_t *from, int64_t *to, size_t n) {
   if (*from < 0) *from = 0;
   if (*to > (int64_t)n) *to = (int64_t)n;
