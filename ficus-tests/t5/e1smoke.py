@@ -138,12 +138,13 @@ def main():
         for d in dirs.values():
             shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(ROOT, "ficus-tests", "test1", "project"), d); os.makedirs(os.path.join(d, "src"), exist_ok=True)
             open(os.path.join(d, "src", "Echo.fic"), "w").write(winnative.ECHO); open(os.path.join(d, "src", "Broken.fic"), "w").write(winnative.BROKEN)
-        for name, args, stdin, code in (("run", ["run", "src/Echo.fic", "--", "one", "two words", "na\u00efve \u03bb", ""], b"a b\nlast", 42),
+            winnative.shim_project(os.path.join(d, "shim"))
+        for name, args, stdin, code in (("run with a c-ffi shim", ["run", "src/Shim.fic"], b"", 0), ("run", ["run", "src/Echo.fic", "--", "one", "two words", "na\u00efve \u03bb", ""], b"a b\nlast", 42),
                                         ("run of a program that does not compile", ["run", "src/Broken.fic"], b"", 1),
                                         ("test", ["test", "--seed", "42", "--fuzz", "25"], b"", 2), ("test of no file", ["test", "nothing"], b"", 1)):
             got = {}
             for k, exe in pair.items():
-                p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900", exe] + args, cwd=dirs[k], env=env_for(rhomes[k]), input=stdin, capture_output=True)
+                p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900", exe] + args, cwd=os.path.join(dirs[k], "shim") if "shim" in name else dirs[k], env=env_for(rhomes[k]), input=stdin, capture_output=True)
                 got[k] = (p.returncode,) + tuple("\n".join(l for l in t.decode(errors="replace").replace(dirs[k], "DIR").split("\n") if not l.startswith("Duration:")) for t in (p.stdout, p.stderr))
             say(got["new"] == got["ref"] and got["ref"][0] == code, "%s: exit code %d, stdout and stderr equal" % (name, code))
             if got["new"] != got["ref"]: print("new", got["new"], "\nref", got["ref"])

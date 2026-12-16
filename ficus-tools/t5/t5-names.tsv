@@ -68,6 +68,7 @@ value	GHC.Internal.Data.Foldable	foldl'	arg3:List	List.foldl	flip1
 value	GHC.Internal.Data.Foldable	length	arg1:List	List.length	-
 value	GHC.Internal.Data.Foldable	null	arg1:List	List.isEmpty	-
 value	GHC.Internal.Data.Foldable	null	arg1:String	String.isEmpty	-
+value	GHC.Internal.Data.Foldable	elem	arg1:ByteString,arg2:List	Kernel.ByteString.member	-
 value	GHC.Internal.Data.Foldable	elem	arg2:List	List.member	-
 value	GHC.Internal.Data.Foldable	any	arg2:List	List.any	-
 value	GHC.Internal.Data.Foldable	all	arg2:List	List.all	-
@@ -100,6 +101,7 @@ value	GHC.Internal.Data.Foldable	foldl	arg3:String	String.foldl	flip1
 value	GHC.Internal.Data.Foldable	foldl'	arg3:String	String.foldl	flip1
 value	GHC.Internal.Data.Foldable	elem	arg2:String	T5.String.member	-
 value	GHC.Internal.Data.Foldable	notElem	arg2:String	T5.String.notMember	-
+value	GHC.Internal.Data.Foldable	notElem	arg1:ByteString,arg2:List	Kernel.ByteString.notMember	-
 value	GHC.Internal.Data.Foldable	notElem	arg2:List	T5.List.notMember	-
 value	GHC.Internal.Data.Foldable	concat	arg1:List,res:String	String.concat	-
 value	GHC.Internal.Data.Foldable	concatMap	arg2:List,res:String	T5.String.concatMap	-

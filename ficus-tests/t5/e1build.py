@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """e1build.py --compiler FICUS [--t5 EXE] [--hie DIR] [--work DIR] [--level -O1] [--from STEP] [--to STEP] [--cc-extra ARGS]
-T5-E1: the whole compiler, translated, as a native executable (make and init: terminal/src/SelfMain.hs).
+T5-E1: the whole compiler, translated, as a native executable (make, init, run and test: terminal/src/SelfMain.hs).
 
 Steps (--from skips the earlier ones; their files must be in WORK):
   translate  t5 translate --subset all, with lib/ and kernel/ (as pilots.ficus)

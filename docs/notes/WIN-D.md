@@ -21,7 +21,7 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 |---|---|---|---|
 | D1 (done) | files, paths, locks, processes, null device; `version`, `make` to JS and C from a filled cache | ~800 | a wrong path rule shows as another cache key or module name; a capture can deadlock |
 | D2 (done, below) | network; unpacking packages; the search for programs | 480 | error texts; the proxy; needs a real Windows |
-| D3 | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 200 | `ficus test` writes and starts its own runner |
+| D3 (done, below) | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 330 | `ficus test` writes and starts its own runner |
 | D4 | the other commands (`reactor`, `gui`, `repl`): first the port must have them on Linux | open | large, not Windows work |
 | D5 | a kit for real Windows with `ficus.exe`, a filled cache, checks like WIN-C's; signing, the archive | 200 | virus scanners, SmartScreen |
 
@@ -70,3 +70,15 @@ package.elm-lang.org. Gate step `winself` (75 checks, `ficus.exe` with -O0): 153
 proxy from Windows' settings. A refused archive is reported like other failures of writing a package: as an internal error, with the reason.
 
 **Kit:** `ficus-tests/t5/windkit.py` (results/wind-kit): `ficus.exe`, a filled cache, no network, 48 checks.
+
+## D3: decisions (branch `feat/win-d3`)
+
+- **Target:** on Windows an executable (`--output=NAME`, `NAME.exe`, or a Cli.program without `--output`) is a Windows program, NAME.exe.
+  `--target=native` means the same there; without `--output` it keeps its other meaning (Elm's JavaScript page for a page). Linux is unchanged.
+- **The C compiler:** `--cc`, `FICUS_CC`, `CC`, then `<bin>\..\share\ficus\llvm-mingw` beside `ficus.exe`, then PATH (`x86_64-w64-mingw32-clang`, `clang`, `gcc`).
+  One of the first three is the only candidate when it is given, and the folder beside `ficus.exe` is too when it exists: a wrong one is reported and
+  not replaced by another. The full path is started. A command that names a file is one word (`C:\Program Files\..`); quotes work too.
+- **`.bat`, `.cmd`:** work; an argument with one of `" % ! & | < > ^` is refused before anything is started, with the argument and the way out.
+- **`run` and `test`** are now in the self-hosted compiler, on Linux too. `terminal/src/CommandIO.hs` has what t5 cannot translate (duplicated handles, the time,
+  text with an encoding); `kernel/Terminal/CommandIO.fic` is its twin. `run` gives all 32 bits of the exit code of a crash; Haskell's and the runtime's `exit` keep 8.
+- The rules are in `terminal/src/WinHost.hs`, and `onWindows` guards each.
