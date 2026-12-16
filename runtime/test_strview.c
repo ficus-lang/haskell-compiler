@@ -264,7 +264,11 @@ int main(void) {
     fic_ref s = text(2, 500), v = fic_us_slice(40, FIC_STR(s)->units, s), w = fic_us_slice(1, FIC_STR(v)->units, v), l = fic_us_slice(5, 300, (fic_ref)&lit), t = fic_str_new("ab", 2);
     char *d = FIC_STR(v)->data;
     fic_ref p = PARENT(w);
+#ifdef _WIN32
+    if (freopen("NUL", "w", stderr) == NULL) return 2;              /* the reports hold addresses; Windows has no /dev/null */
+#else
     if (freopen("/dev/null", "w", stderr) == NULL) return 2;        /* the reports hold addresses */
+#endif
     ok("FIC_DROP_ALL: views are sound, with a string and a literal as the parent", v->nptr == 1 && w->nptr == 1 && l->nptr == 1 && fic_check_object(v) == 0 && fic_check_object(w) == 0 && fic_check_object(l) == 0);
     FIC_STR(v)->data--; ok("FIC_DROP_ALL: a view that starts elsewhere", fic_check_object(v) != 0); FIC_STR(v)->data = d;
     FIC_STRVIEW(w)->parent = v; ok("FIC_DROP_ALL: a view as the parent", fic_check_object(w) != 0);
