@@ -1,6 +1,6 @@
 # KEYED-1: duplicate keys in Html.Keyed (2026-12-15)
 
-Branch fix/keyed1 from integ/dec15 815d977e. Question: with duplicate keys the WASM page differs from Elm's. Compared with
+Branch fix/keyed1 from integ/dec15 815d977e (KEYED-JS: integ/dec15b bde6aa98 merged). Question: with duplicate keys the WASM page differs from Elm's. Compared with
 elm/virtual-dom 1.0.6 (the tests' version; the keyed diff and the patching are the same text in 1.0.5).
 
 ## Result
@@ -63,14 +63,31 @@ KEYED-JS: the same checks on the JavaScript output, dev and `--optimize`; the th
 elm/browser's debugger uses keyed and lazy nodes itself, and the dependency graph of every browser program leads to it. It does not
 count: a program has the same repairs with and without `--debug`, and one without such nodes keeps its JavaScript, also with `--debug`.
 
-**Versions.** VERSIONS_TEXT
+**Versions.** Checked with each of 1.0.0 to 1.0.6 (1.0.0 and 1.0.1 with elm/browser 1.0.0): the three small programs, 80 sequences of KFuzz and
+40 of KProto with dev, `--optimize`, `--debug`, and dev, `--optimize` and `--debug` with `--dom-recover=on`; 40 sequences as `.fic`. In
+1.0.0 and 1.0.1 `newMatch` and `oldMatch` are stale in the same way, and Elm draws a wrong page or throws with unique keys too (37 of
+the 80 sequences; 1.0.2 repaired that part). Repair A sets both at each pass there, with 1.0.2's text.
 
 **The key `__proto__`.** `changes["__proto__"]` is `Object.prototype` before any key is stored, so Elm takes the key for a used one
-and goes on with `__proto___elmW6BL`, as for `constructor`. VERDICT_PROTO
+and goes on with `__proto___elmW6BL`, as for `constructor`. The pages are right, in Elm too (apart from A and B), and
+the same nodes are kept in Elm, JavaScript and WebAssembly. Nothing was changed for it.
 
-**Programs that change.** PROGRAMS_TEXT
+**Programs that change.** Of the programs whose JavaScript the gates compare with Elm's: compat/elmui-table, elm-ui-form and markdown-elmui (A,
+through elm-ui). None of the jsid fixtures, of corpus/apps, webhttp, webfile, and of webhtml only BDoc-debug (A; compared by its page).
+The others are the programs of `dom` and `compat3` that use these nodes themselves. All are in ficus-tests/jsid-expect.txt. Every other
+program of ficus-tests and corpus/apps that builds by itself has the same JavaScript as with integ/dec15b's compiler (dev,
+`--optimize`, `--debug`); jsid_diff.py accepts the two repairs in their own functions only.
 
-**Cost.** COST_TEXT
+**Cost.** Headless Chrome, `--optimize`, against integ/dec15b's compiler, interleaved runs (ficus-tests/compat3/bench/bench.py; the machine was
+not idle), limit 2 %:
+
+| | change of the median | runs |
+|---|---|---|
+| BKeyed, 1,000 keyed items reordered 1,000 times | +0.6 % (the same compiler twice: -0.6 %) | 60 |
+| BReplace, every second of 1,000 keyed items replaced, 1,000 times | +0.2 % | 15 |
+| BLazy, 1,000 changing rows under Html.lazy2, 1,000 times | -1.6 % | 15 |
+
+So no cost that can be told from noise.
 
 ### Release note
 
