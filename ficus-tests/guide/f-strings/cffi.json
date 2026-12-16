@@ -1,0 +1,5 @@
+{
+    "ficus": {
+        "c-ffi": { "sources": ["c/shim.c"] }
+    }
+}

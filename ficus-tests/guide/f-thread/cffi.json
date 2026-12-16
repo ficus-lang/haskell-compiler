@@ -1,0 +1,9 @@
+{
+    "ficus": {
+        "c-ffi": {
+            "sources": ["c/shim.c"],
+            "cflags": ["-pthread"],
+            "ldflags": ["-pthread"]
+        }
+    }
+}

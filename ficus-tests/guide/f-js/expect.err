@@ -1,0 +1,11 @@
+-- C FFI NOT AVAILABLE ---------------------------------------------------------
+
+This program uses functions that are written in C (declared with `extern`):
+
+    Main.add (C symbol demo_add)
+
+The JavaScript backend has no C FFI. Use the C backend (an output file that ends
+in `.c`, or a native executable), or a package without externs: the pure
+`BigInt` core package has the same API as a GMP binding.
+
+    ficus make src/Main.fic --output=main.c

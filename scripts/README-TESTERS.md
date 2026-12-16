@@ -19,6 +19,9 @@ This is a private test build. Please do not pass it on.
 - For a native `.gui` desktop app (and to run it): glibc 2.38 or later, GTK 4.10 or later and WebKitGTK 6.0 (Debian/Ubuntu:
   `libwebkitgtk-6.0-4`; Fedora: `webkitgtk6.0`). Building one needs gcc or clang: `tcc` cannot link the GUI library.
   Details: `docs/TESTERS-GUI.md`.
+- For Windows programs (`--target=win64`, built here and run on Windows): `llvm-mingw` 20261202, the UCRT build, from
+  https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202 . Unpack it and put its `bin/` on your `PATH` (or name the
+  compiler with `--cc=PATH` or `FICUS_CC=PATH`). See "Windows programs" below.
 - node, only for `ficus repl` and for running JavaScript output yourself. `ficus reactor` needs no node.
 
 The licences of what is inside the binary are in `THIRD-PARTY-NOTICES`.
@@ -66,7 +69,7 @@ A page can also be shown or packed without building a `.gui`:
     ficus gui pack index.html -o MyApp                   # one executable; --id NAME names its stored data (default: from MyApp)
 
 The compiler finds the GUI files in `share/ficus/` beside its own `bin/` directory (`gui-host`, `gui-native/`,
-`gui-host-services.txt`): keep the unpacked layout.
+`gui-host-services.txt`; for Windows apps `gui-host.exe` and `gui-native-win64/`): keep the unpacked layout.
 `docs/TESTERS-GUI.md` has the details.
 
 **Services of the GUI host as Tasks** (`.fic` modules, projects that list `elm/json`). `Ficus.Host.Dialog` has
@@ -86,6 +89,19 @@ program computes cannot be checked, so make prints a note naming the definition 
 grants what the other lists. Other builds do not look at `"allow"`. In a native `.gui` the list is a declaration, not a barrier: the
 program's own C can open any file.
 
+## Windows programs
+
+`ficus` runs on Linux only, but it can build programs for 64-bit Windows:
+
+    ficus make src/Main.fic --output=app --target=win64              # a command line or worker program: app.exe
+    ficus make src/Main.fic --output=app.gui --target=win64          # a desktop app, native code: app.exe
+    ficus make src/Main.fic --output=app.gui --target=win64-wasm     # a desktop app, the WebAssembly page (needs wasi-sdk too)
+
+`FileSystem` works in them; chapter 6.4 lists what differs. A Windows desktop
+app needs the Microsoft Edge WebView2 Runtime on the user's PC (Windows 11 has it); give `share/ficus/WebView2-LICENSE.txt` to
+your users with the `.exe`. Windows SmartScreen warns about programs that are not signed. This is new: tell us what happens on a
+real Windows PC. More about desktop apps: `docs/TESTERS-GUI.md`.
+
 ## What Ficus adds to Elm
 
 - 64 bit `Int`, UTF-8 strings with code point `Char`s, total division and powers (see chapter 4).
@@ -98,13 +114,14 @@ program's own C can open any file.
   says where to get it). `FileSystem` works in them; chapter 6.4 lists what differs. `ficus` itself does not run on Windows yet. So far
   these programs were tested under Wine only, not on real Windows: reports are welcome.
 - Concurrency: lightweight processes with typed mailboxes (`import Concurrent`), on one thread.
-- A C foreign function interface (`extern`) exists; it is not documented in this preview.
+- Calling C (`extern`) from native, WASM and Windows programs: `docs/guide/07-calling-c.md` (new, open to change).
 
 ## What to expect
 
 This is a preview. What was measured:
 
-- **JavaScript** output is byte for byte what Elm 0.19.3 writes.
+- **JavaScript** output behaves as Elm 0.19.3's, except where Elm's output has a bug that Ficus repairs (chapter 4, 4.11).
+  Apart from those repairs it is byte for byte what Elm writes.
 - **The 100 most used packages:** 97 compile to C and 99 to WebAssembly (sweep of 6 December 2026).
 - **Whole programs:** 16 third party and sample Elm applications (GraphicSVG, elm-ui, elm-css, elm-visualization,
   elm-markdown, syntax highlighting, elm-spa-example and two Elm compilers written in Elm), measured on 7 December 2026:
@@ -116,6 +133,9 @@ This is a preview. What was measured:
 | builds to a native executable (C) | 13 of 16 |
 | WebAssembly pages that behave as Elm's page (scripted run in a simulated DOM) | 13 of 13 that build |
 | native programs with a static view that print Elm's page | 4 of 4 |
+
+Since that measurement the repair of `Html.Keyed` (4.11) changes the JavaScript of programs that use keyed nodes, `elm-ui`
+programs among them: they are no longer byte for byte Elm's.
 
 Native builds of interactive browser programs were only built, since they have no page to run in; the two compilers
 were only built.
@@ -157,3 +177,5 @@ Send reports to the person who invited you. Please include:
 
 See `docs/guide/04-differences-from-elm.md` (chapter 4) for what differs from Elm and what is not done yet.
 In short: `ficus test` is a first version (native C or WebAssembly; see `ficus test --help`); Http and the browser kernels have no native (C) output; some features are native only.
+
+Preview 1 opening a project built by this preview prints one 'Corrupt File ... d.dat' message, rebuilds, and gives the same output; deleting elm-stuff avoids it.

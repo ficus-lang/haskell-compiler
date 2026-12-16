@@ -1,0 +1,20 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+extern "demo_add" add : Int -> Int -> Int
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    Console.printLine (String.fromInt (add 40 2))
+        |> Task.map (\_ -> 0)

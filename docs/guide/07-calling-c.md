@@ -1,0 +1,291 @@
+# 7. Calling C
+
+**New: this chapter and the C interface are open to change.** Tell us where it is wrong or hard.
+
+A `.fic` module can declare functions that you write in C, in a small file (the *shim*) which includes `fic_ffi.h`
+and which the project file names. This works for native, WASM and Windows programs, not for JavaScript (7.7).
+
+## 7.1 A first extern
+
+In a new project (`ficus init`), replace `src/Main.fic` with:
+
+<!-- guide: f-first/Main.fic -->
+```elm
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+extern "demo_add" add : Int -> Int -> Int
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    Console.printLine (String.fromInt (add 40 2))
+        |> Task.map (\_ -> 0)
+```
+
+`"demo_add"` is the name of the C function, `add` the Ficus name. Write the function in `c/shim.c`:
+
+<!-- guide: f-first/c/shim.c -->
+```c
+#include "fic_ffi.h"
+
+int64_t demo_add(int64_t a, int64_t b) {
+  return a + b;
+}
+```
+
+Copy the header beside the shim; `ficus` does not tell the C compiler where its own copy is, so without this the build stops
+with `fic_ffi.h: No such file or directory`. In the unpacked download:
+
+```sh
+cp /path/to/ficus-0.1.0-dev-linux-x86_64/share/ficus/include/fic_ffi.h c/
+```
+
+Copy it again after updating `ficus`. Then add a `"ficus"` member to `elm.json`, after the other members (mind the comma
+before it):
+
+<!-- guide: f-first/cffi.json -->
+```json
+    "ficus": {
+        "c-ffi": { "sources": ["c/shim.c"] }
+    }
+```
+
+`ficus run src/Main.fic` prints:
+
+<!-- guide-out: f-first -->
+```text
+42
+```
+
+`--output=app` with `ficus make` writes a native program.
+
+## 7.2 The project file
+
+`"c-ffi"` has these fields, all optional lists of strings; paths are relative to the project folder:
+
+| field | meaning |
+|---|---|
+| `sources` | the shim files, each compiled on its own |
+| `include-dirs` | `-I` folders for the shims |
+| `cflags`, `ldflags` | extra flags for compiling a shim, and for linking |
+| `libraries` | names for `-l` |
+| `pkg-config` | packages whose flags `pkg-config` gives |
+
+Shims use the program's C compiler (`--cc`, `$CC`, else `cc`). Packages cannot carry C yet, only applications.
+
+## 7.3 Types
+
+The compiler decides the C signature from the Ficus type:
+
+| Ficus | C argument | C result |
+|---|---|---|
+| `Int`; `Int8` to `Int32`; `Word8` to `Word64` | `int64_t`; `int8_t` to `int32_t`; `uint8_t` to `uint64_t` | the same |
+| `Float`; `Float32` | `double`; `float` | the same |
+| `Bool` | `int`, 0 or 1 | `int`, non zero is `True` |
+| `Char` | `uint32_t`, a code point | the same; invalid becomes U+FFFD |
+| `String` | `const char *p, size_t n` | `fic_str` from `fic_ffi_string` |
+| `Vector a`, `a` a number type above | `const T *data, size_t len` | `fic_ffi_vec` from `fic_ffi_vector_alloc` |
+| `Bytes` | `const uint8_t *data, size_t len` | `fic_ffi_bytes_t` from `fic_ffi_bytes` |
+| `( a, b )`, `( a, b, c )` | refused | `void`; out pointers after the arguments |
+| `Maybe a` | refused | `int`, 0 is `Just`; an out pointer after the arguments |
+
+Records, lists, custom types, functions and `()` are refused.
+
+<!-- guide: f-types/Main.fic -->
+```elm
+extern "demo_isqrt" isqrt : Int -> Maybe Int
+
+
+extern "demo_divmod" divMod : Int -> Int -> ( Int, Int )
+
+
+extern "demo_squares" squares : Int -> Vector Int
+```
+
+<!-- guide: f-types/c/shim.c -->
+```c
+/* Maybe Int: return 0 for Just (set *o), anything else for Nothing */
+int demo_isqrt(int64_t n, int64_t *o) {
+  int64_t r = 0;
+  if (n < 0) return 1;
+  while ((r + 1) * (r + 1) <= n) r++;
+  *o = r;
+  return 0;
+}
+
+/* a tuple: one out pointer for each part */
+void demo_divmod(int64_t a, int64_t b, int64_t *q, int64_t *r) {
+  *q = b == 0 ? 0 : a / b;
+  *r = b == 0 ? 0 : a % b;
+}
+```
+
+<!-- guide: f-types/c/shim.c -->
+```c
+/* a Vector result: allocate it, fill it, return it */
+fic_ffi_vec demo_squares(int64_t n) {
+  int64_t *out;
+  fic_ffi_vec v;
+  if (n < 0) fic_ffi_crash("demo_squares: negative length");
+  v = fic_ffi_vector_alloc(FIC_EL_I64, (size_t)n, (void **)&out);
+  for (int64_t i = 0; i < n; i++) out[i] = i * i;
+  return v;
+}
+```
+
+## 7.4 Strings, and who owns what
+
+**Arguments are borrowed.** A `String`, `Vector` or `Bytes` argument is valid only during the call: do not change it, keep
+the pointer or free it. A `String` is UTF-8 **without a terminating NUL**, so do not give `p` to `strlen` or `fopen`.
+
+**Results are new.** `fic_ffi_string` copies your bytes (invalid UTF-8 becomes U+FFFD), so your buffer stays yours. Return
+each vector from `fic_ffi_vector_alloc` exactly once. Never free a result: the program does.
+
+<!-- guide: f-strings/c/shim.c -->
+```c
+  out = fic_ffi_string(buf, n);   /* copies the bytes */
+  free(buf);
+  return out;
+```
+
+A plain `extern` must be **pure**: the result depends only on the arguments, nothing else happens, and it returns, because
+the compiler may drop, reorder or repeat the call. With worker threads it can run on a worker, so make it thread safe.
+
+## 7.5 Tasks
+
+C with effects is an `extern task`; it runs each time the task runs.
+
+<!-- guide: f-task/Main.fic -->
+```elm
+extern task "demo_getenv" getEnv : String -> Task String String
+```
+
+The shim returns 0 to succeed with `*ok`, any other value to fail with `*err`:
+
+<!-- guide: f-task/c/shim.c -->
+```c
+/* 0: succeed with *ok. 1: fail with *err */
+int demo_getenv(const char *p, size_t n, fic_str *ok, fic_str *err) {
+  char name[256];
+  const char *value;
+  if (n >= sizeof name) { *err = fic_ffi_string("name too long", 13); return 1; }
+  memcpy(name, p, n);
+  name[n] = 0;   /* a String argument has no NUL of its own */
+  value = getenv(name);
+  if (value == NULL) { *err = fic_ffi_string("not set", 7); return 1; }
+  *ok = fic_ffi_string(value, strlen(value));
+  return 0;
+}
+```
+
+A value type `()` has no `ok` parameter, an error type `Never` no `err`. While the shim runs, timers and other processes of
+that thread wait.
+
+### A task that answers from another thread
+
+For long work, use `extern task async`: the shim gets a token `pt`, returns `FIC_FFI_PENDING`, and the token is completed
+exactly once, later.
+
+<!-- guide: f-thread/Main.fic -->
+```elm
+extern task async "demo_count" countPrimes : Int -> Task String Int
+```
+
+<!-- guide: f-thread/c/shim.c -->
+```c
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include "fic_ffi.h"
+
+typedef struct { int64_t limit; fic_ffi_pending pt; } Job;
+```
+
+<!-- guide: f-thread/c/shim.c -->
+```c
+static void *work(void *arg) {
+  Job *job = arg;
+  int64_t found = 0;
+  for (int64_t n = 2; n < job->limit; n++) {
+    int64_t d = 2;
+    while (d * d <= n && n % d != 0) d++;
+    found += d * d > n;
+  }
+  fic_ffi_succeed_int(job->pt, found);   /* allowed from any thread */
+  free(job);
+  return NULL;
+}
+```
+
+<!-- guide: f-thread/c/shim.c -->
+```c
+static int failed(fic_str *err, const char *why) {
+  *err = fic_ffi_string(why, strlen(why));
+  return 1;
+}
+
+int demo_count(int64_t limit, int64_t *ok, fic_str *err, fic_ffi_pending pt) {
+  pthread_t thread;
+  Job *job;
+  (void)ok;   /* the result comes from the thread */
+  if (limit < 0) return failed(err, "negative limit");
+  job = malloc(sizeof *job);
+  if (job == NULL) return failed(err, "no memory");
+  job->limit = limit;   /* copy the arguments: they are gone after return */
+  job->pt = pt;
+  if (pthread_create(&thread, NULL, work, job) != 0) { free(job); return failed(err, "no thread"); }
+  pthread_detach(thread);
+  return FIC_FFI_PENDING;
+}
+```
+
+Add `"cflags": ["-pthread"], "ldflags": ["-pthread"]` to
+`c-ffi`. Counting below 100000, then below -1, prints:
+
+<!-- guide-out: f-thread -->
+```text
+9592
+negative limit
+```
+
+On your own threads call only `fic_ffi_succeed...`, `fic_ffi_fail_...` and `fic_post`; `fic_ffi_string` and the other
+builders belong to the program's thread. `fic_ffi_on_cancel` tells the shim that the waiting process was killed.
+
+## 7.6 Errors
+
+Return `Maybe` when a pure function can fail, and fail the task with your error type in a task. For a state that cannot
+happen, `fic_ffi_crash("message")` ends the program, as `Debug.todo` does. A crash in C gets no help from Ficus: build with
+`--debug --output=app` and use `gdb`.
+
+## 7.7 What does not work
+
+- **JavaScript.** `--output=x.js`, `x.html` and `--debug` pages stop with `C FFI NOT AVAILABLE` if the program reaches an
+  extern; so does `ficus make` of a page program when wasi-sdk is not found.
+- **WASM** (`--target=wasm`): `extern` and `extern task` work, and the shims are compiled with wasi-sdk, so they can use only
+  what WASI offers. `extern task async` is refused.
+- **Windows** (`--target=win64`): all three kinds build and were tested under Wine only, not on real Windows. The shims are
+  compiled with llvm-mingw. `fic_ffi_watch` takes other parameters there; see the header.
+- `.elm` files cannot declare `extern`; C cannot call Ficus functions.
+
+## 7.8 A wrong shim can break memory safety
+
+**Nothing checks your C against the Ficus type.** The shim is compiled on its own. If `demo_add` takes `double` while the
+Ficus type says `Int`, the program still builds, and prints garbage. Writing into an argument, keeping its pointer, writing past
+a vector or freeing a result can corrupt the program far from the shim. Compare your signatures with the compiler's:
+
+```sh
+ficus make src/Main.fic --output=x.c && grep "fic_ffi_ extern" x.c
+```
+
+This lists plain externs only (the `fic_io_` ones are Ficus's own). For tasks, follow 7.5 and `fic_ffi.h`.
