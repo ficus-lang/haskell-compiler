@@ -32,7 +32,7 @@ database are used. Run everything from the root of the compiler.
 7. `t5 kernel-io --out FILE`: the module `Kernel.IO` with the types of `t5-io.tsv` and no bodies.
 
 `kernel/` has the modules that are written by hand instead of translated, `.fic` and their C. `kernel/Kernel/IO.fic` with `t5_io.c` is the system (the head of
-the C file lists what is POSIX only), `Kernel/Doc.fic` and `Kernel/Ansi.fic` are ansi-wl-pprint, `Builder/File.fic` is `File`, and `Kernel/IORef.fic` is `Data.IORef` (one operation in the compiler, `Ficus.Mono.Cell`; C only). A program that uses them needs the
+the C file lists what is POSIX only), `Kernel/Doc.fic` and `Kernel/Ansi.fic` are ansi-wl-pprint, `Builder/File.fic` is `File`, `Compiler/Type/Store/Persistent.fic` is the type checker's store (flat vectors, `docs/notes/T5-STORE.md`), and `Kernel/IORef.fic` is `Data.IORef` (one operation in the compiler, `Ficus.Mono.Cell`; C only). A program that uses them needs the
 package `elm/bytes` and every `kernel/*.c` on the line of the C compiler, with `-I runtime` (`check/kernels.py` does this).
 
 `held/` is a GHC plugin that makes this compiler compute at once what Ficus computes at once: `test.sh WORK` (the plugin's own cases), `build.sh WORK UNMAPPED` (the compiler with it, `elmficHELD`), and
