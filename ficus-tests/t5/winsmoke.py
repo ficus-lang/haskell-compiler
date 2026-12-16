@@ -5,8 +5,9 @@ WIN-D: the self-hosted compiler on Windows (winbuild.py), run under Wine, agains
 layer    wintest.c: the files, locks and processes of t5_win_*.c alone
 version  `ficus version` and `--version`
 make     hello and five programs of ficus-tests/runall/suite.json to .js and .c: byte for byte equal. Three times: with nothing compiled
-         yet, again (from its caches), and in a folder whose path has a space, letters that are not ASCII and more than 260 characters
-errors   programs that do not compile: exit code and report equal, apart from the separators in paths
+         yet, again (from its caches), and in a folder with a space and letters that are not ASCII in its path, with packages whose
+         paths have more than 260 characters (the current directory itself cannot be so long on Windows)
+errors   programs that do not compile: the report that is expected, exit code and text equal, apart from the separators in paths
 Each compiler has its own copy of elm-home-difftest (packages, nothing compiled); there is no network."""
 import argparse, filecmp, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -19,12 +20,12 @@ ROOT = e1build.ROOT
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900"]
 PROGRAMS = ["fibonacci", "bintree", "sievestream", "nbody", "wordfreq"]
 ERRORS = {
-    "Type": "module Type exposing (main)\n\nimport Html\n\n\nmain =\n    Html.text (1 + \"é λ\")\n",
-    "Syntax": "module Syntax exposing (main)\n\nmain =\n    let x = 1\n",
-    "Name": "module Name exposing (main)\n\nimport Html\nimport Sub.Other\n\n\nmain =\n    Html.text Sub.Other.missing\n",
-    "Import": "module Import exposing (main)\n\nimport Html\nimport Sub.Nothing\n\n\nmain =\n    Html.text \"\"\n",
-    "Wrong": "module Right exposing (main)\n\nimport Html\n\n\nmain =\n    Html.text \"\"\n",
-    "Deep": "module Deep exposing (main)\n\nimport Html\nimport Sub.Bad\n\n\nmain =\n    Html.text Sub.Bad.x\n",
+    "Type": ("TYPE MISMATCH", "module Type exposing (main)\n\nimport Html\n\n\nmain =\n    Html.text (1 + \"é λ\")\n"),
+    "Syntax": ("UNFINISHED LET", "module Syntax exposing (main)\n\nmain =\n    let x = 1\n"),
+    "Name": ("NAMING ERROR", "module Name exposing (main)\n\nimport Html\nimport Sub.Other\n\n\nmain =\n    Html.text Sub.Other.missing\n"),
+    "Import": ("MODULE NOT FOUND", "module Import exposing (main)\n\nimport Html\nimport Sub.Nothing\n\n\nmain =\n    Html.text \"\"\n"),
+    "Wrong": ("MODULE NAME MISMATCH", "module Right exposing (main)\n\nimport Html\n\n\nmain =\n    Html.text \"\"\n"),
+    "Deep": ("TYPE MISMATCH", "module Deep exposing (main)\n\nimport Html\nimport Sub.Bad\n\n\nmain =\n    Html.text Sub.Bad.x\n"),
 }
 ERROR_FILES = {"Sub/Other.elm": "module Sub.Other exposing (..)\n\n\nx =\n    1\n", "Sub/Bad.elm": "module Sub.Bad exposing (..)\n\n\nx : String\nx =\n    1\n"}
 HELLO = e1smoke.HELLO
@@ -80,7 +81,7 @@ def main():
         if name == "hello":
             shutil.rmtree(d, ignore_errors=True); os.makedirs(os.path.join(d, "src"))
             open(os.path.join(d, "src", "Hello.elm"), "w").write(HELLO)
-            json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.1", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
+            json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
                        "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
             return d, "src/Hello.elm"
         src = tests[name]; root = os.path.dirname(src)
@@ -88,9 +89,9 @@ def main():
         return e1smoke.copy_project(root, d), os.path.relpath(src, root)
 
     if "make" in only:
-        odd = os.path.join("naïve λ folder", *(["long " + "x" * 90] * 3))
-        for where, rounds in (("plain", ["cold", "warm"]), (odd, ["in a long path with a space and letters"])):
-            if where != "plain": homes = {k: e1smoke.fresh_home(os.path.join(work, "odd home é-" + k)) for k in homes}
+        odd = "naïve λ folder"
+        for where, rounds in (("plain", ["cold", "warm"]), (odd, ["in a path with a space and letters, packages in a long one"])):
+            if where != "plain": homes = {k: e1smoke.fresh_home(os.path.join(work, "odd home é-" + k, *(["long " + "x" * 90] * 3))) for k in homes}
             for name in ["hello"] + PROGRAMS:
                 dirs = {k: project(os.path.join(work, "make-" + k, where), name) for k in homes}
                 for r in rounds:
@@ -109,13 +110,13 @@ def main():
         dirs = {}
         for k in homes:
             d = dirs[k] = os.path.join(work, "errors-" + k); shutil.rmtree(d, ignore_errors=True); os.makedirs(os.path.join(d, "src", "Sub"))
-            for f, s in list(ERROR_FILES.items()) + [(m + ".elm", s) for m, s in ERRORS.items()]: open(os.path.join(d, "src", f), "w").write(s)
-            json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.1", "dependencies": {"direct": {"elm/core": "1.0.5", "elm/html": "1.0.0"},
+            for f, s in list(ERROR_FILES.items()) + [(m + ".elm", s) for m, (_, s) in ERRORS.items()]: open(os.path.join(d, "src", f), "w").write(s)
+            json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5", "elm/html": "1.0.0"},
                        "indirect": {"elm/json": "1.1.3", "elm/virtual-dom": "1.0.3"}}, "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
-        for name, args in [(m, ["src/%s.elm" % m, "--output=/dev/null"]) for m in ERRORS] + [("a missing file", ["src/None.elm", "--output=x.js"]), ("json report", ["src/Type.elm", "--report=json", "--output=/dev/null"])]:
+        for name, title, args in [(m, t, ["src/%s.elm" % m, "--output=/dev/null"]) for m, (t, _) in ERRORS.items()] + [("a missing file", "FILE NOT FOUND", ["src/None.elm", "--output=x.js"]), ("json report", "TYPE MISMATCH", ["src/Type.elm", "--report=json", "--output=/dev/null"])]:
             got = {k: run(k, ["make"] + args, dirs[k], homes[k]) for k in homes}
             texts = {k: plain(g[2], dirs[k]) for k, g in got.items()}
-            say(got["win"][0] == got["ref"][0] != 0 and texts["win"] == texts["ref"] != "", "error %s: exit code and report equal" % name,
+            say(got["win"][0] == got["ref"][0] != 0 and texts["win"] == texts["ref"] and title in texts["ref"], "error %s: exit code and report equal" % name,
                 "\n".join("%s exit %d\n%s" % (k, got[k][0], texts[k][:1400]) for k in got))
 
     subprocess.run(["wineserver", "-k"], env=wenv, capture_output=True)
