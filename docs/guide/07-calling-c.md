@@ -274,8 +274,8 @@ happen, `fic_ffi_crash("message")` ends the program, as `Debug.todo` does. A cra
   extern; so does `ficus make` of a page program when wasi-sdk is not found.
 - **WASM** (`--target=wasm`): `extern` and `extern task` work, and the shims are compiled with wasi-sdk, so they can use only
   what WASI offers. `extern task async` is refused.
-- **Windows** (`--target=win64`): all three kinds build and were tested under Wine only, not on real Windows. The shims are
-  compiled with llvm-mingw. `fic_ffi_watch` takes other parameters there; see the header.
+- **Windows** (`--target=win64`): all three kinds build, and their test cases passed on real Windows 11; Windows 10 is untested.
+  The shims are compiled with llvm-mingw. `fic_ffi_watch` takes other parameters there; see the header.
 - `.elm` files cannot declare `extern`; C cannot call Ficus functions.
 
 ## 7.8 A wrong shim can break memory safety

@@ -99,8 +99,9 @@ program's own C can open any file.
 
 `FileSystem` works in them; chapter 6.4 lists what differs. A Windows desktop
 app needs the Microsoft Edge WebView2 Runtime on the user's PC (Windows 11 has it); give `share/ficus/WebView2-LICENSE.txt` to
-your users with the `.exe`. Windows SmartScreen warns about programs that are not signed. This is new: tell us what happens on a
-real Windows PC. More about desktop apps: `docs/TESTERS-GUI.md`.
+your users with the `.exe`. Windows SmartScreen warns about programs that are not signed. The tests of `FileSystem` and of calling C
+passed on real Windows 11 (the full-disk case was skipped); Windows 10 is untested, and desktop apps were not part of that run. This
+is new: tell us what happens on your PC. More about desktop apps: `docs/TESTERS-GUI.md`.
 
 ## What Ficus adds to Elm
 
@@ -111,8 +112,8 @@ real Windows PC. More about desktop apps: `docs/TESTERS-GUI.md`.
 - Tests: `ficus test` runs the tests of a project as a native executable, or on WebAssembly with `--target=wasm`.
 - Command line programs: `Cli.interact`, `Cli.program`, tasks, `FileSystem`, stdin and stdout (chapter 6).
 - Windows programs, built on Linux: `--output=app --target=win64` writes `app.exe`. It needs llvm-mingw 20261202 (the ucrt archive; `ficus`
-  says where to get it). `FileSystem` works in them; chapter 6.4 lists what differs. `ficus` itself does not run on Windows yet. So far
-  these programs were tested under Wine only, not on real Windows: reports are welcome.
+  says where to get it). `FileSystem` works in them; chapter 6.4 lists what differs. `ficus` itself does not run on Windows yet. The
+  tests of `FileSystem` and of calling C passed on real Windows 11; Windows 10 is untested: reports are welcome.
 - Concurrency: lightweight processes with typed mailboxes (`import Concurrent`), on one thread.
 - Calling C (`extern`) from native, WASM and Windows programs: `docs/guide/07-calling-c.md` (new, open to change).
 
