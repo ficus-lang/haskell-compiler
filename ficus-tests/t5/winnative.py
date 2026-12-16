@@ -77,7 +77,7 @@ fic_str shim_greet(const char *p, size_t n) { char b[64]; int k = snprintf(b, si
 /* 1 argument: a crash; 2: wait for Ctrl+C */
 int64_t shim_end(int64_t n) {
 #ifdef _WIN32
-  if (n == 1) RaiseException(0xC0000005, EXCEPTION_NONCONTINUABLE, 0, NULL);
+  if (n == 1) TerminateProcess(GetCurrentProcess(), 0xC0000005);      /* the code of a crash, without the debugger of Wine or a report of Windows */
   if (n == 2) { fclose(fopen("ready", "w")); Sleep(30000); }
 #endif
   return n;
@@ -175,7 +175,7 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         d, l = project("names", files), project("names-linux", files)
         want = linux(["make", "src/Echo.fic", "--output=app"], l); want = captured([os.path.join(l, "app")] + words, l, dict(os.environ), lines.replace(b"\r", b""))
         ways = [["--output=app"], ["--output=app.exe"], ["--output=app", "--target=win64"], ["--output=app.exe", "--target=native"], []]
-        for w in ways[:1] + ways[3:] if short else ways:
+        for w in ways[:1] if short else ways:
             name = "app.exe" if w else "Echo.exe"
             g = win(["make", "src/Echo.fic"] + w, d); there = sorted(f for f in os.listdir(d) if f.lower().startswith(("app", "echo")))
             r = win(words, d, {}, lines, os.path.join(d, name)) if there == [name] else (None, "", "")
@@ -192,7 +192,8 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         env = {"FICUS_CC": at("ficus_cc", CLANG), "CC": at("cc"), "WINEPATH": ""}      # a path with a space, with and without .exe
         wpath = {"WINEPATH": ".;;bin;" + dos(places["path"])}
         make = ["make", "src/Broken.fic", "--output=app"]
-        def expect(name, args, more, who, title="TYPE MISMATCH"):
+        def expect(name, args, more, who, title="TYPE MISMATCH", gate=False):
+            if short and not gate: return
             g, seen = callers(args, d, more); folder = None if who is None else dos(who)
             ok = g[0] != 0 and title in g[2] and (seen == [] if who is None else len(seen) == 1 and seen[0].lower().startswith(folder.lower() + "\\"))
             say(ok, "native: " + name, show(g) + "\nstarted: %s" % seen); return g
@@ -202,26 +203,27 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         expect("then llvm-mingw beside ficus.exe", make, wpath, None if winhost else os.path.join(beside, "bin"))      # winhost: not a stand-in
         expect("a name is looked up in PATH", make + ["--cc=clang"], dict(wpath, WINEPATH=dos(os.path.join(top, "only clang")) if os.makedirs(os.path.join(top, "only clang"), exist_ok=True) or shutil.copy(stand, os.path.join(top, "only clang", "clang.exe")) else ""), os.path.join(top, "only clang"))
         shutil.rmtree(beside) if not winhost else os.remove(beside)
-        expect("then PATH, and not the folder of the project", make, wpath, places["path"])
-        g = expect("no compiler: the false ones of the project are not started", make, {"WINEPATH": ".;;bin"}, None, "NO C COMPILER")
+        expect("then PATH, and not the folder of the project", make, wpath, places["path"], gate=True)
+        g = expect("no compiler: the false ones of the project are not started", make, {"WINEPATH": ".;;bin"}, None, "NO C COMPILER", gate=True)
         text = g[2]
         say("llvm-mingw-20261202-ucrt-x86_64.zip" in text and dos(os.path.join(beside, "bin", CLANG + ".exe")) in text and "releases/tag/20261202" in text, "native: the message says what to get and where to put it", text)
-        os.makedirs(beside); expect("an empty llvm-mingw beside ficus.exe is said", make, wpath, None, "has no bin\\")
+        os.makedirs(beside); expect("an empty llvm-mingw beside ficus.exe is said", make, wpath, None, "has no bin\\", gate=True)
         os.rmdir(beside)
-        expect("--cc=clang with only a false one", make + ["--cc=clang"], {"WINEPATH": ".;bin"}, None, "cannot be found")
+        expect("--cc=clang with only a false one", make + ["--cc=clang"], {"WINEPATH": ".;bin"}, None, "cannot be found", gate=True)
         if winhost: os.symlink(os.path.abspath(winhost), beside)
         else: shutil.copytree(real, beside)
 
     if "batch" in parts:
         bat = os.path.join(top, "bat files", "cc λ.bat"); os.makedirs(os.path.dirname(bat))
         open(bat, "w", newline="").write('@echo off\r\nchcp 65001 >nul\r\n"%s" %%*\r\n' % dos(os.path.join(real, "bin", CLANG + ".exe")))
-        d = project("batch (1) λ", files); g = win(["make", "src/Echo.fic", "--output=app", "--cc=" + dos(bat)], d)
-        r = win(words, d, {}, lines, os.path.join(d, "app.exe")) if g[0] == 0 else (None,)
-        say(g[0] == 0 and r[0] == 43, "native: a .bat as the compiler, in a folder with a space", show(g) + repr(r))
+        if not short:
+            d = project("batch (1) λ", files); g = win(["make", "src/Echo.fic", "--output=app", "--cc=" + dos(bat)], d)
+            r = win(words, d, {}, lines, os.path.join(d, "app.exe")) if g[0] == 0 else (None,)
+            say(g[0] == 0 and r[0] == 43, "native: a .bat as the compiler, in a folder with a space", show(g) + repr(r))
         d = project("R&D ^1", files); g = win(["make", "src/Echo.fic", "--output=app", "--cc=" + dos(bat)], d)
         say(g[0] != 0 and "BATCH FILE AS THE C COMPILER" in g[2] and not os.path.exists(os.path.join(d, "app.exe")), "native: a .bat and a folder with & in its name: the message", show(g))
-        g = win(["make", "src/Echo.fic", "--output=app"], d); say(g[0] == 0 and os.path.exists(os.path.join(d, "app.exe")), "native: the same folder with the .exe", show(g))
         if not short:
+            g = win(["make", "src/Echo.fic", "--output=app"], d); say(g[0] == 0 and os.path.exists(os.path.join(d, "app.exe")), "native: the same folder with the .exe", show(g))
             d = project("100% λ", files); g = win(["make", "src/Echo.fic", "--output=app"], d); say(g[0] != 0 and "use a folder without %" in " ".join(g[2].split()), "native: a folder with % in its name, where clang cannot write: the message", show(g))
 
     deep = os.path.join(*["deep " + "y" * 60] * 4)
@@ -242,7 +244,7 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
             root = os.path.join(top, "root"); root = os.path.join(root, "z" * 100, "z" * (236 - len(dos(root)) - 102)); write_project(root, files)
             g = win(["run", "src/Echo.fic", "--"] + words, root, {}, lines)
             say(g[:2] == w[:2], "native: ficus run in a folder of 236 characters: the C file has more than 260", show(g))
-        else:
+        elif not short:
             g = win(["run", "src/Broken.fic"], d); say(g[0] == 1 and g[1] == "" and "TYPE MISMATCH" in g[2], "native: ficus run of a program that does not compile", show(g))
 
     if "test" in parts:
@@ -251,17 +253,18 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
         say(g[0] == 2 and report == open(os.path.join(src, "expected", "report.out")).read() and stream == open(os.path.join(src, "expected", "stream.out")).read(), "native: ficus test: the report, the values and exit code 2", show(g))
         if not short:
             g = win(["test", "tests\\SmokeTests.elm", "--fuzz=5"], d); say(g[0] in (0, 2, 3) and "Running " in g[1], "native: ficus test of one file, a seed of its own", show(g))
-        shutil.rmtree(os.path.join(d, "tests")); os.makedirs(os.path.join(d, "tests")); open(os.path.join(d, "tests", "CrashTests.elm"), "w").write(test1.CRASH)
-        g = win(["test"], d); say(g[0] == 1 and "stopped before its summary" in g[2], "native: ficus test: a crash in a test", show(g))
+            shutil.rmtree(os.path.join(d, "tests")); os.makedirs(os.path.join(d, "tests")); open(os.path.join(d, "tests", "CrashTests.elm"), "w").write(test1.CRASH)
+            g = win(["test"], d); say(g[0] == 1 and "stopped before its summary" in g[2], "native: ficus test: a crash in a test", show(g))
 
     if "ffi" in parts or "ctrlc" in parts:
         d = os.path.join(top, "shim λ 1"); shim_project(d)
         g = win(["run", "src/Shim.fic"], d); say(g[:2] == (0, "hi λ 42\n"), "native: a c-ffi shim, with an include folder and a flag", show(g))
-        # all 32 bits of the exit code: cmd.exe shows them
-        open(os.path.join(d, "code.bat"), "w", newline="").write('@"%s" run src/Shim.fic -- crash\r\n@echo code %%errorlevel%%\r\n' % dos(ficus))
-        g = win(["/c", "code.bat"], d, prog="cmd"); say("code -1073741819" in g[1], "native: ficus run gives the code of a crash", show(g))
+        if not short:                              # in the short form Ctrl+C shows a code of 32 bits
+            # all 32 bits of the exit code: cmd.exe shows them
+            open(os.path.join(d, "code.bat"), "w", newline="").write('@"%s" run src/Shim.fic -- crash\r\n@echo code %%errorlevel%%\r\n' % dos(ficus))
+            g = win(["/c", "code.bat"], d, prog="cmd"); say("code -1073741819" in g[1], "native: ficus run gives the code of a crash", show(g))
     if "ctrlc" in parts:
         ctrlc = os.path.join(top, "ctrlc.exe"); shutil.copy(stand, ctrlc)
         g = win(["60", dos(ficus), "run", "src/Shim.fic", "--", "wait", "here"], d, prog=ctrlc)
-        say(g[1] == "C000013A\n" and os.path.exists(os.path.join(d, "ready")) and not left(), "native: Ctrl+C ends the program of ficus run, then ficus with its code, and nothing is left", show(g) + repr(left()))
+        say(g[1].strip() == "C000013A" and os.path.exists(os.path.join(d, "ready")) and not left(), "native: Ctrl+C ends the program of ficus run, then ficus with its code, and nothing is left", show(g) + repr(left()))
     server.shutdown()

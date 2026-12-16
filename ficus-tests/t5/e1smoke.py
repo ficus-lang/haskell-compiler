@@ -6,7 +6,7 @@ suite  each program of ficus-tests/runall/suite.json: `make MAIN --output=main.c
 test1  the runner that GEN's (else REF's) `ficus test` writes for ficus-tests/test1/project: `make src/<main> --output=runner.c`, both
        (T5-FP: a translated REF has no `test`, so the Haskell compiler is GEN then)
 run    WIN-D3: `ficus run` (arguments, stdin, stdout, stderr, exit code, a program ended by a signal) and `ficus test` of test1/project, NEW
-       against GEN or else REF
+       against GEN or else REF (what stays visible of the progress lines)
 init   `echo y | init` in an empty directory, every file it writes (and the exit code, the text)
 time   cold (fresh package home and project, every package built) and warm (a second `make`), RUNS times each, both:
        dx0's commands (init, the counter to HTML, Hello to .c) and test1's runner to .c; CPU s, peak MB, elapsed s
@@ -145,7 +145,7 @@ def main():
             got = {}
             for k, exe in pair.items():
                 p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900", exe] + args, cwd=os.path.join(dirs[k], "shim") if "shim" in name else dirs[k], env=env_for(rhomes[k]), input=stdin, capture_output=True)
-                got[k] = (p.returncode,) + tuple("\n".join(l for l in t.decode(errors="replace").replace(dirs[k], "DIR").split("\n") if not l.startswith("Duration:")) for t in (p.stdout, p.stderr))
+                got[k] = (p.returncode,) + tuple("\n".join(l.split("\r")[-1] for l in t.decode(errors="replace").replace(dirs[k], "DIR").split("\n") if not l.startswith("Duration:")) for t in (p.stdout, p.stderr))
             say(got["new"] == got["ref"] and got["ref"][0] == code, "%s: exit code %d, stdout and stderr equal" % (name, code))
             if got["new"] != got["ref"]: print("new", got["new"], "\nref", got["ref"])
 

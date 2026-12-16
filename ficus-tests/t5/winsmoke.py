@@ -13,9 +13,10 @@ packages an empty package home, filled from a package site on this computer (win
          certificate of our own (no login: Wine does not take a 407 for HTTPS): a project with elm/json and elm/html, the output and every file of the packages equal; a bad
          certificate and packages with paths that Windows must not write are refused, and leave nothing behind
 native   winnative.py: programs built (which compiler, which name), run and tested by ficus.exe
---short: hello and one program, once cold; three programs that do not compile (the gate step, winself.py).
+--short (the gate step, winself.py): hello, and one program in the folder with a space; three programs that do not compile; one bad
+         certificate, one hostile archive; native: one name of the output, PATH and no compiler, the message for a .bat, run, test, a shim, Ctrl+C.
 Each compiler has its own copy of elm-home-difftest (packages, nothing compiled); nothing here leaves this computer."""
-import argparse, filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -63,7 +64,7 @@ def captured(cmd, cwd, env, stdin=b""):
         return rc, out.read().decode(errors="replace"), err.read().decode(errors="replace")
 
 
-def packages(say, run, dos, certs, work):
+def packages(say, run, dos, certs, work, short):
     cache = os.path.join(e1smoke.HOME_SRC, "packages")
     want = [("elm/core", "1.0.5"), ("elm/html", "1.0.1"), ("elm/json", "1.1.3"), ("elm/virtual-dom", "1.0.6")]
     site = winnet.Site(cache, want)
@@ -97,7 +98,7 @@ def packages(say, run, dos, certs, work):
     say(not odd and len(have["ref"]) > 40, "packages: the %d files and folders of the packages equal" % len(have["ref"]), "\n".join(odd[:30]))
 
     # the proxy now shows a certificate of nobody: the same report, with the words of t5_http.c in it, and nothing asked after it
-    for cert in ("self", "wrong"):
+    for cert in ("wrong",) if short else ("self", "wrong"):
         bad = winnet.Server(certs.context(cert), site=site)
         h = home("win", "bad " + cert); d = project("win", "bad " + cert, direct, indirect)
         rc, _, err = run("win", ["make", "src/Page.elm", "--output=x.js"], d, h, {"https_proxy": "http://127.0.0.1:%d" % bad.port})
@@ -106,7 +107,7 @@ def packages(say, run, dos, certs, work):
 
     # elm/html with one hostile path in its archive, by a site that gives the right hash for it
     zipped = os.path.join(cache, "elm", "html", "1.0.1"); elm_json = open(os.path.join(zipped, "elm.json"), "rb").read()
-    for path, data in HOSTILE:
+    for path, data in HOSTILE[3:4] if short else HOSTILE:          # the names alone are all in `winnet names`
         site.add("elm/html", "1.0.1", winnet.archive("html-1.0.1/", [("elm.json", elm_json), ("src/Html.elm", b"module Html exposing (..)\n"), (path, data)], links=["README.md"]), elm_json)
         h = home("win", "hostile"); d = project("win", "hostile", direct, indirect)
         rc, _, err = run("win", ["make", "src/Page.elm", "--output=x.js"], d, h, ways)
@@ -123,12 +124,12 @@ def main():
     a = ap.parse_args()
     work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="winsmoke.")); os.makedirs(work, exist_ok=True)
     only = a.only.split(",")
-    count = bad = 0
+    count = bad = 0; since = time.time()
 
     def say(ok, text, detail=""):
-        nonlocal count, bad
-        count += 1; bad += not ok
-        print(("ok   " if ok else "FAIL ") + text + ("" if ok or not detail else "\n" + detail[-3000:]), flush=True)
+        nonlocal count, bad, since
+        count += 1; bad += not ok; now = time.time(); took, since = now - since, now
+        print(("ok   " if ok else "FAIL ") + text + (" (%.0f s)" % took if took >= 1 else "") + ("" if ok or not detail else "\n" + detail[-3000:]), flush=True)
 
     def dos(path): return "Z:" + path.replace("/", "\\")
 
@@ -182,7 +183,7 @@ def main():
         odd = "naïve λ folder"
         for where, rounds in (("plain", ["cold"] if a.short else ["cold", "warm"]), (odd, ["in a path with a space and letters, packages in a long one"])):
             if where != "plain": homes = {k: e1smoke.fresh_home(os.path.join(work, "odd home é-" + k, *(["long " + "x" * 90] * 3))) for k in homes}
-            for name in ["hello"] + (PROGRAMS[-1:] if a.short else PROGRAMS):
+            for name in (["hello"] if where == "plain" else PROGRAMS[-1:]) if a.short else ["hello"] + PROGRAMS:
                 dirs = {k: project(os.path.join(work, "make-" + k, where), name) for k in homes}
                 for r in rounds:
                     for out in ("main.js", "main.c"):
@@ -221,9 +222,9 @@ def main():
             return captured((["wine"] if which == "win" else []) + [prog[which]] + args, work, dict(wenv, **more))[1].replace("\r\n", "\n")
         got = net("win", ["names"], {}); say(" 0 wrong" in got, "the paths of an archive that are refused", got)
         got = net("win", ["addroot", "certs/ca.der"], {}); say(got == "added\n", "our root is trusted in this Wine", got)
-        if "net" in only: winnet.transport(say, net, certs)
+        if "net" in only: winnet.transport(say, net, certs, a.short)
     if "packages" in only:
-        packages(say, run, dos, certs, work)
+        packages(say, run, dos, certs, work, a.short)
 
     if "native" in only:
         winnative.native(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, e1smoke.fresh_home, work, a.short, a.winhost if a.winhost and os.path.isdir(a.winhost) else None, a.native and a.native.split(","))
