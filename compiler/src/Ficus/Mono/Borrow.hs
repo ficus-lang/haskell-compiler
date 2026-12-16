@@ -30,11 +30,13 @@ module Ficus.Mono.Borrow
 
 
 import qualified Data.Graph as Graph
+import Data.List (zip4)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.Mono.BorrowPath (groupTailOwned, pathOwned, pathRule)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
 import Ficus.Mono.Ir
@@ -57,8 +59,18 @@ ownCtx caps clones = OwnCtx (Map.fromList [ (mdClone d, d) | d <- clones ]) caps
 
 -- | the clones with `mdOwn` inferred; `root` (the `main` value) is left alone
 inferBorrow :: Map.Map String UnionShape -> Maybe CloneId -> [MDef] -> [MDef]
-inferBorrow unions root clones0 = go (map start clones0)
+inferBorrow unions root clones0
+  | hybridRule && pathRule =
+      -- PERF-borrow: the fixed point with the path rule lies below the one without it, which is therefore found by going on from there
+      let narrow = go True (map start clones0)
+      in keepTails (Map.fromList [ (mdClone d, d) | d <- go False narrow ]) narrow
+  | otherwise = go False (map start clones0)
   where
+    keepTails before cs =
+      let ctx = ownCtx caps cs
+          more = groupTailOwned sccs before (tailBadOthers ctx) cs
+          own d = d { mdOwn = [ if Set.member (mdClone d, i) more then Owned else o | (i, o) <- zip [0 ..] (paramOwns d) ] }
+      in if Set.null more then cs else keepTails before (go True (map own cs))
     recTypes = recursiveTypes unions
     sccs = sccOf clones0
     caps = captures clones0
@@ -77,15 +89,15 @@ inferBorrow unions root clones0 = go (map start clones0)
     seeds = modelSeeds root clones0
     updates = Set.union seeds (if updateRule then updateParamsFrom seeds clones0 else Set.empty)
     start d = d { mdOwn = [ if refClass c && not (Set.member (mdClone d, i) mismatched) then Borrowed else Owned | (i, (_, c)) <- zip [0 :: Int ..] (mdParams d) ] }
-    go cs =
+    go onPath cs =
       let ctx = ownCtx caps cs
-          cs' = map (step ctx) cs
-      in if map mdOwn cs' == map mdOwn cs then cs else go cs'
-    step ctx d =
+          cs' = map (step onPath ctx) cs
+      in if map mdOwn cs' == map mdOwn cs then cs else go onPath cs'
+    step onPath ctx d =
       case mdBody d of
         Just body | mdKind d == Function, Just (mdClone d) /= root ->
           let consumed = Set.unions [ownedVars ctx body, tailBad ctx d, if projRule then projOwned ctx d else Set.empty, if reuseRule then reuseOwned ctx d else Set.empty,
-                                       if hybridRule then hybridOwned unions recTypes sccs ctx d else Set.empty,
+                                       if hybridRule then hybridOwned onPath unions recTypes sccs ctx d else Set.empty,
                                        Set.fromList [ n | (c, n) <- Set.toList updates, c == mdClone d ]]
               now = [ if o == Owned || Set.member n consumed then Owned else Borrowed | ((n, _), o) <- zip (mdParams d) (paramOwns d) ]
           in d { mdOwn = now }
@@ -219,9 +231,18 @@ viewRoot e =
 -- | the parameters of a clone that must be owned because a self tail call hands a borrowed parameter a value that is not alive for
 -- the whole call
 tailBad :: OwnCtx -> MDef -> Set.Set String
-tailBad ctx d =
+tailBad ctx d = Set.fromList [ fst (mdParams d !! i) | (_, i) <- tailBadIn ctx (== mdClone d) d ]
+
+
+-- | the same for the tail calls of other clones: each parameter (clone, position) that is given such a value
+tailBadOthers :: OwnCtx -> MDef -> [(CloneId, Int)]
+tailBadOthers ctx d = tailBadIn ctx (/= mdClone d) d
+
+
+tailBadIn :: OwnCtx -> (CloneId -> Bool) -> MDef -> [(CloneId, Int)]
+tailBadIn ctx wanted d =
   case mdBody d of
-    Nothing -> Set.empty
+    Nothing -> []
     Just body -> go True env0 body
   where
     params = mdParams d
@@ -229,7 +250,7 @@ tailBad ctx d =
     stable env n = Map.findWithDefault True n env                                              -- a captured variable is borrowed too
     go tl env e =
       case mNode e of
-        MIf bs f -> Set.unions (go tl env f : [ go tl env b | (_, b) <- bs ])
+        MIf bs f -> concat (go tl env f : [ go tl env b | (_, b) <- bs ])
         MLetVal n _ b -> go tl (Map.insert n False env) b
         MSeq _ b -> go tl env b
         MDup _ b -> go tl env b
@@ -237,15 +258,15 @@ tailBad ctx d =
         MSpec _ _ _ _ b -> go tl env b
         MFreeTok _ b -> go tl env b
         MCase s bs ->
-          Set.unions
+          concat
             [ go tl (foldr (\(v, _) m -> Map.insert v viaScrutinee m) env (patBinders p)) b
             | (p, b) <- bs ]
           where viaScrutinee = case mNode s of { MLocal n -> stable env n; _ -> False }
         MCall h args
-          | MGlobal c <- mNode h, c == mdClone d, length args == length params, tl ->
-              Set.fromList [ n | (((n, pc), o), a) <- zip (zip params (paramOwns d)) args, o == Borrowed, not (stableArg env pc a) ]
+          | MGlobal c <- mNode h, wanted c, tl, Just callee <- Map.lookup c (ocClones ctx), mdKind callee == Function, length args == length (mdParams callee) ->
+              [ (c, i) | (i, (_, pc), o, a) <- zip4 [0 ..] (mdParams callee) (paramOwns callee) args, o == Borrowed, not (stableArg env pc a) ]
           | MKernel name _ <- mNode h, name `elem` ["elm/core:Basics.and", "elm/core:Basics.or"], [_, b] <- args -> go tl env b
-        _ -> Set.empty
+        _ -> []
     stableArg env pc a =
       not (refClass pc) || (mRep a == pc && stableExpr env a)
     stableExpr env a =
@@ -316,20 +337,25 @@ sccOf clones =
 -- (itself: it recurses over the value; or another one: it hands the parts to a recursion, as `replaceMin` does with `siftdown`).
 -- A function that passes the whole parameter on gets it owned by the ordinary rule (an argument of an owned parameter). Everything else (numeric loops, arrays, records
 -- and tuples, a single match in a function that does not recurse) stays borrowed.
-hybridOwned :: Map.Map String UnionShape -> Set.Set String -> Map.Map CloneId Int -> OwnCtx -> MDef -> Set.Set String
-hybridOwned unions recTypes sccs ctx d =
+--
+-- PERF-borrow: with `onPath`, and (3) one path through the body does both (Ficus.Mono.BorrowPath).
+hybridOwned :: Bool -> Map.Map String UnionShape -> Set.Set String -> Map.Map CloneId Int -> OwnCtx -> MDef -> Set.Set String
+hybridOwned onPath unions recTypes sccs ctx d =
   case mdBody d of
     Just body ->
       let params = Set.fromList (map fst (mdParams d))
           rootOf = roots (Map.fromList [ (n, n) | n <- Set.toList params ]) body
           recData = Set.fromList [ n | (n, p) <- matches body, Set.member n params, recPat p ]
-          toRec = Set.fromList ([ q | args <- recCalls body, a <- args, v <- Map.keys (freeVars (ocCaps ctx) a), Just q <- [Map.lookup v rootOf] ]
-                                -- S7 part 3: or it is captured by a closure of a function of a recursive group (a stream: the thunk in the
-                                -- new cell holds the parts of the old one, `merge`); the closure takes a count on it in any case
-                                ++ (if hybridCloRule then [ q | c <- recClosures body, (v, vc) <- Map.findWithDefault [] c (ocCaps ctx), refClass vc, Just q <- [Map.lookup v rootOf] ] else []))
-      in Set.intersection (projOwned ctx d) (Set.intersection recData toRec)
+          toRec = Set.fromList [ q | v <- Set.toList (handed body), Just q <- [Map.lookup v rootOf] ]
+          rest = Set.intersection (projOwned ctx d) (Set.intersection recData toRec)
+      in if onPath then Set.filter (pathOwned (ownedVars ctx) handed body) rest else rest
     _ -> Set.empty
   where
+    -- the variables that an expression gives to a recursion
+    handed e = Set.fromList ([ v | args <- recCalls e, a <- args, v <- Map.keys (freeVars (ocCaps ctx) a) ]
+                             -- S7 part 3: or it is captured by a closure of a function of a recursive group (a stream: the thunk in the
+                             -- new cell holds the parts of the old one, `merge`); the closure takes a count on it in any case
+                             ++ (if hybridCloRule then [ v | c <- recClosures e, (v, vc) <- Map.findWithDefault [] c (ocCaps ctx), refClass vc ] else []))
     -- every pattern variable taken (through any number of matches) from a parameter, with that parameter
     roots env e =
       case mNode e of
