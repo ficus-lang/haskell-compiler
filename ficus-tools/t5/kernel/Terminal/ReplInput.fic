@@ -7,7 +7,7 @@ module Terminal.ReplInput exposing (Line(..), Reader, cancellable, childEval, re
 
 import Kernel.IO
 import T5.IO exposing (IO)
-import Task
+import Task exposing (Task)
 
 
 type Reader
