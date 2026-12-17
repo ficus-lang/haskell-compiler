@@ -1,7 +1,7 @@
 module Kernel.ByteString exposing
     ( ByteString, Digest, SHA1State, SHA256State, sha256, showDigest, digestOf
     , empty, fromVector, toVector, fromBytes, fromLatin1, toLatin1, fromString, toString, toText, slice, textSlice
-    , equal, length, null, index, indexChar
+    , equal, member, notMember, length, null, index, indexChar
     , append, concat, replicate
     , drop, take, splitAt, span, breakSubstring, unconsChar, breakChar, takeWhileChar, dropWhileChar
     , foldr, countChar, filterChar, mapChar
@@ -63,6 +63,16 @@ difference (ByteString a) (ByteString b) =
 equal : ByteString -> ByteString -> Bool
 equal a b =
     length a == length b && difference a b == 0
+
+
+member : ByteString -> List ByteString -> Bool
+member x list =
+    List.any (equal x) list
+
+
+notMember : ByteString -> List ByteString -> Bool
+notMember x list =
+    not (member x list)
 
 
 

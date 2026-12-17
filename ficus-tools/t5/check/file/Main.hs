@@ -86,6 +86,7 @@ reading :: FilePath -> IO ()
 reading path =
   do  putStrLn ("--- " ++ path)
       attempt "BS.readFile" bytes (BS.readFile path)
+      attempt "elem" show (return (map (\x -> (BS.drop 3 x `elem` [BS.take 1 (BS.drop 1 x)], BS.drop 2 x `notElem` [x, BS.drop 2 (BS.append x x), BS.take 2 (BS.drop 2 x)])) [BS.pack [1, 2, 3, 2]]))     -- pieces of one text at different places
       attempt "readFile" show (readFile path >>= \s -> length s `seq` return s)
       attempt "File.readUtf8" bytes (File.readUtf8 path)
       attempt "doesFileExist" show (Dir.doesFileExist path)
