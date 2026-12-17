@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages,native] [--short] [--winhost DIR] [--native PARTS]
+"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages,commands,native] [--short] [--winhost DIR] [--native PARTS]
 WIN-D: the self-hosted compiler on Windows (winbuild.py), run under Wine, against a Linux compiler of the same commit.
 
 layer    wintest.c: the files, locks and processes of t5_win_*.c alone
@@ -12,9 +12,10 @@ net      winnet.c: t5_http.c with WinHTTP against the same file with libcurl: an
 packages an empty package home, filled from a package site on this computer (winnet.py) through a proxy, HTTPS and a
          certificate of our own (no login: Wine does not take a 407 for HTTPS): a project with elm/json and elm/html, the output and every file of the packages equal; a bad
          certificate and packages with paths that Windows must not write are refused, and leave nothing behind
+commands (WIN-D4a) `install`, `diff` and `bump` (pkgcmds.py) with the same site; `gui` without a host
 native   winnative.py: programs built (which compiler, which name), run and tested by ficus.exe
 --short (the gate step, winself.py): hello, and one program in the folder with a space; three programs that do not compile; one bad
-         certificate, one hostile archive; native: one name of the output, PATH and no compiler, the message for a .bat, run, test, a shim, Ctrl+C.
+         certificate, one hostile archive; commands: three of install, three of diff, two of bump; native: one name of the output, PATH and no compiler, the message for a .bat, run, test, a shim, Ctrl+C.
 Each compiler has its own copy of elm-home-difftest (packages, nothing compiled); nothing here leaves this computer."""
 import argparse, filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
@@ -22,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import e1build
 import e1smoke
+import pkgcmds
 import winbuild
 import winnative
 import winnet
@@ -119,7 +121,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--work")
     ap.add_argument("--mingw", default=os.path.join(os.path.dirname(ROOT), "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
-    ap.add_argument("--only", default="layer,version,make,errors,net,packages,native"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--native")
+    ap.add_argument("--only", default="layer,version,make,errors,net,packages,commands,native"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--native")
     ap.add_argument("--winhost", default=os.path.join(os.path.dirname(ROOT), "tools", "win-host", "llvm-mingw-20261202-ucrt-x86_64"), help="an llvm-mingw that runs on Windows; none: ''")
     a = ap.parse_args()
     work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="winsmoke.")); os.makedirs(work, exist_ok=True)
@@ -212,7 +214,7 @@ def main():
             say(got["win"][0] == got["ref"][0] != 0 and texts["win"] == texts["ref"] and title in texts["ref"], "error %s: exit code and report equal" % name,
                 "\n".join("%s exit %d\n%s" % (k, got[k][0], texts[k][:1400]) for k in got))
 
-    if "net" in only or "packages" in only:
+    if "net" in only or "packages" in only or "commands" in only:
         certs = winnet.Certs(os.path.join(work, "certs"))
         zlib = winbuild.zlib_sources(work) if not a.zlib else os.path.abspath(a.zlib)
         zfiles = [f for f in sorted(glob.glob(os.path.join(zlib, "*.c"))) if not os.path.basename(f).startswith("gz")]
@@ -225,6 +227,15 @@ def main():
         if "net" in only: winnet.transport(say, net, certs, a.short)
     if "packages" in only:
         packages(say, run, dos, certs, work, a.short)
+    if "commands" in only:
+        def command(k, args, cwd, home, port, stdin=b""):
+            env, cmd = (dict(wenv, ELM_HOME=dos(home)), ["wine", os.path.abspath(a.exe)]) if k == "win" else (dict(e1smoke.env_for(home), SYSTEM_CERTIFICATE_PATH=certs.d + "/root"), [os.path.abspath(a.ref)])
+            return captured(cmd + args, cwd, dict(env, https_proxy="http://127.0.0.1:%d" % port), stdin)
+        os.makedirs(certs.d + "/root", exist_ok=True); shutil.copy(certs.d + "/ca.pem", certs.d + "/root")
+        # reports are filled to 80 columns, and the paths in them are longer by "Z:": the words are compared
+        pkgcmds.packages(say, command, ("win", "ref"), os.path.join(work, "commands"), certs, ("install", "diff", "bump"), a.short, lambda k, text: " ".join(text.replace("Z:\\", "\\").split()))
+        for args, code, has in ((["gui", "--help"], 0, "ficus gui pack PAGE.html"), (["gui", "run", "p.html"], 1, "NO GUI HOST")):
+            got = run("win", args, work, homes["win"]); say(got[0] == code and has in got[1] + got[2], "ficus %s: exit %d" % (" ".join(args), code), repr(got))
 
     if "native" in only:
         winnative.native(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, e1smoke.fresh_home, work, a.short, a.winhost if a.winhost and os.path.isdir(a.winhost) else None, a.native and a.native.split(","))

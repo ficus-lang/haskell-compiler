@@ -66,7 +66,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path in ("/short", "/nothing"):
             if path == "/short": self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nonly this")
             self.close_connection = True; return
-        if site and path.startswith("/all-packages/since/"): return self.answer(200, "OK", {}, b"[]")
+        if site and path.startswith("/all-packages/since/"):
+            return self.answer(200, "OK", {}, json.dumps(site.news if int(path.split("/")[-1]) <= site.base else []).encode())
         if site and path in site.files: return self.answer(200, "OK", {}, site.files[path])
         self.answer(*PATHS.get(path, (404, "Not Found", {}, b"")))
     do_GET = do_POST = do
@@ -116,8 +117,9 @@ def archive(root, files, links=()):
 
 class Site:
     def __init__(self, cache, packages):
-        """cache: .../0.19.3/packages; packages: [(name, version)]"""
-        self.files = {}; known = {}
+        """cache: .../0.19.3/packages; packages: [(name, version)]. news: what a client hears that knows at most `base` versions (newest
+        first, "author/name@1.0.0"); nothing unless somebody sets them"""
+        self.files = {}; known = {}; self.news = []; self.base = 0
         for name, version in packages:
             d = os.path.join(cache, name, version); files = []
             for where, dirs, names in os.walk(d):
@@ -125,15 +127,17 @@ class Site:
                 if rel != "." and rel.split("/")[0] == "src": files.append((rel + "/", b""))
                 for f in sorted(names):
                     if rel != "." or f in ("LICENSE", "README.md", "elm.json"): files.append(((rel + "/" if rel != "." else "") + f, open(os.path.join(where, f), "rb").read()))
-            self.add(name, version, archive("%s-%s/" % (name.split("/")[1], version), sorted(files)), open(os.path.join(d, "elm.json"), "rb").read())
+            self.add(name, version, archive("%s-%s/" % (name.split("/")[1], version), sorted(files)), open(os.path.join(d, "elm.json"), "rb").read(),
+                     open(os.path.join(d, "docs.json"), "rb").read() if os.path.exists(os.path.join(d, "docs.json")) else None)
             known.setdefault(name, []).append(version)
         self.files["/all-packages"] = json.dumps(known).encode()
 
-    def add(self, name, version, data, elm_json):
+    def add(self, name, version, data, elm_json, docs=None):
         zipball = "/%s/zipball/%s/" % (name, version)
         self.files[zipball] = data
         at = "/packages/%s/%s/" % (name, version)
         self.files[at + "elm.json"] = elm_json
+        if docs is not None: self.files[at + "docs.json"] = docs
         self.files[at + "endpoint.json"] = json.dumps({"url": "https://github.com" + zipball, "hash": hashlib.sha1(data).hexdigest()}).encode()
 
 
