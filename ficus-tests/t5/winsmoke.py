@@ -232,8 +232,8 @@ def main():
             env, cmd = (dict(wenv, ELM_HOME=dos(home)), ["wine", os.path.abspath(a.exe)]) if k == "win" else (dict(e1smoke.env_for(home), SYSTEM_CERTIFICATE_PATH=certs.d + "/root"), [os.path.abspath(a.ref)])
             return captured(cmd + args, cwd, dict(env, https_proxy="http://127.0.0.1:%d" % port), stdin)
         os.makedirs(certs.d + "/root", exist_ok=True); shutil.copy(certs.d + "/ca.pem", certs.d + "/root")
-        # reports are filled to 80 columns, and the paths in them are longer by "Z:": the words are compared
-        pkgcmds.packages(say, command, ("win", "ref"), os.path.join(work, "commands"), certs, ("install", "diff", "bump"), a.short, lambda k, text: " ".join(text.replace("Z:\\", "\\").split()))
+        # reports are filled to 80 columns, and the paths in them are longer by "Z:": the words are compared, with / in paths
+        pkgcmds.packages(say, command, ("win", "ref"), os.path.join(work, "commands"), certs, ("install", "diff", "bump"), a.short, lambda k, text: re.sub("-{2,}", "--", " ".join(text.replace("Z:\\", "\\").replace("\\", "/").split())))
         for args, code, has in ((["gui", "--help"], 0, "ficus gui pack PAGE.html"), (["gui", "run", "p.html"], 1, "NO GUI HOST")):
             got = run("win", args, work, homes["win"]); say(got[0] == code and has in got[1] + got[2], "ficus %s: exit %d" % (" ".join(args), code), repr(got))
 
