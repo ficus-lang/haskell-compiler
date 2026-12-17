@@ -69,7 +69,6 @@ js	elm-time/TimeIssue7ZoneTransitionStartTest	Elm 0.19.3 fails it too: wrong or 
 js	elm-url/UrlIssue12Ipv6HostTest	Elm 0.19.3 fails it too: wrong or missing output	elm/url#12
 js	elm-url/UrlIssue54PercentEncodeLoneSurrogateTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/url#54
 js	elm-url/UrlPercentEncodeLoneSurrogateTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/url#54
-js	elm-virtual-dom/VirtualDomIssue110LazyRootRedrawTest	Elm 0.19.3 fails it too: exit code 1, expected 0	elm/virtual-dom#110
 js	elm/CharLiteralSurrogateEscapeTest	Elm 0.19.3 fails it too: compiled, but a compile error was expected	elm/compiler#2366
 js	elm/CompilerIssue1246LargeIntLiteralTest	Elm 0.19.3 fails it too: wrong or missing output	elm/compiler#1246
 js	elm/CompilerIssue1822AliasOfRecordAliasConstructorTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#1822
