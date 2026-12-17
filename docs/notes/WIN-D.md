@@ -187,3 +187,18 @@ Binary `elmficWIND4B1` (58673411); the self-hosted compiler of that commit by `e
 - Gates: dx0 36 checks, 0 failed; t5 all equal (4 modules, 23 functions, 2284 cases, 23 checks of programs). `fixedpoint` is left to the post job.
 - **Not checked:** Windows (the `t5_repl.c` Windows part compiles with llvm-mingw `-fsyntax-only`, no run; Ctrl+C there is open: D4b-4); `fixedpoint` (a third stage that must build itself with the repl in it); a long session (memory over many inputs: each input is a new process, so none of the parent's);
   how much slower each input is than in-process (not measured); a terminal other than the pty of the tests; non-UTF-8 input on the plain reader (Haskeline decodes with the locale); `rlwrap` in front of the self-hosted repl; the history file for the self-hosted repl (none).
+
+## REPL-FIC: Ficus syntax in the repl (branch `feat/repl-fic`, from integ/dec19; both compilers)
+
+- **Ranges** `a .. b` and `a .. step .. b` work as in a `.fic` file: `categorize` and `Parse.fromByteStringRepl` turn the range mode on.
+  `[a .. b]` is no form of a `.fic` file: it is complete on one line and gets the same report, RANGE IN A LIST (ITER design R2: no list syntax).
+- **`extern` stays off**, so `extern "a" = 1` keeps its Elm meaning. To have it, the repl would need: the `fic` flag for declarations; an
+  input kind for `extern` in `categorize` (name, lines, completion); and, the hard part, C: the repl evaluates JavaScript with node, so
+  an extern would need a JavaScript body or a C build of each input.
+- **`import Vector` failed** for two reasons: only `make` wrote the overlay directory (`elm-stuff/ficus-overlay-js`), and `makeEnv` adds it
+  to an application only, while the repl's own project is a package. The repl now writes it (`Make.writeJsOverlays`) and `fromRepl` adds it.
+- **The input is compiled as `make` to JavaScript does** (`Compile.compileJs`; plain Elm gets what `compile` gives): without it `1 .. 3`
+  gave "step is not a function". An inferred constrained definition shows its type, not the `$where` scheme.
+- **Tests:** replcmds.py parts `fic` (13 cases, in the repl's own directory and in a project) and `elm` (14 plain inputs against bin/elm0193).
+
+**Release note:** `ficus repl` now accepts ranges (`1 .. 10`, `10 .. -2 .. 0`) and Ficus's own modules (`import Vector`, `import Iter`).
