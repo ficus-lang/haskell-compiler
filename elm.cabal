@@ -129,6 +129,8 @@ executable ficus
         NativeHarden
         NullDevice
         Win64
+        WinHost
+        CommandIO
         WebHtml
         Gzip
         MakeRefusals

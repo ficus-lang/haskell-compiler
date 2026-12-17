@@ -85,7 +85,7 @@ modulesUnder dir =
 -- regard to case; then lower case first
 collationKey :: String -> ([(Int, Char)], [Int])
 collationKey path =
-  (map primary path, map (fromEnum . Char.isUpper) path)
+  (map primary path, map (\c -> if Char.isUpper c then 1 else 0) path)
   where
     primary c
       | c == '_' = (0, c)

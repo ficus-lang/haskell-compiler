@@ -21,7 +21,7 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 |---|---|---|---|
 | D1 (done) | files, paths, locks, processes, null device; `version`, `make` to JS and C from a filled cache | ~800 | a wrong path rule shows as another cache key or module name; a capture can deadlock |
 | D2 (done, below) | network; unpacking packages; the search for programs | 480 | error texts; the proxy; needs a real Windows |
-| D3 | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 200 | `ficus test` writes and starts its own runner |
+| D3 (done, below) | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 330 | `ficus test` writes and starts its own runner |
 | D4 | the other commands (`reactor`, `gui`, `repl`): first the port must have them on Linux | open | large, not Windows work |
 | D5 | a kit for real Windows with `ficus.exe`, a filled cache, checks like WIN-C's; signing, the archive | 200 | virus scanners, SmartScreen |
 
@@ -70,3 +70,33 @@ package.elm-lang.org. Gate step `winself` (75 checks, `ficus.exe` with -O0): 153
 proxy from Windows' settings. A refused archive is reported like other failures of writing a package: as an internal error, with the reason.
 
 **Kit:** `ficus-tests/t5/windkit.py` (results/wind-kit): `ficus.exe`, a filled cache, no network, 48 checks.
+
+## D3: decisions (branch `feat/win-d3`)
+
+- **Target:** on Windows an executable (`--output=NAME`, `NAME.exe`, or a Cli.program without `--output`) is a Windows program, NAME.exe.
+  `--target=native` means the same there; without `--output` it keeps its other meaning (Elm's JavaScript page for a page). Linux is unchanged.
+- **The C compiler:** `--cc`, `FICUS_CC`, `CC`, then `<bin>\..\share\ficus\llvm-mingw` beside `ficus.exe`, then PATH (`x86_64-w64-mingw32-clang`, `clang`, `gcc`).
+  One of the first three is the only candidate when it is given, and the folder beside `ficus.exe` is too when it exists: a wrong one is reported and
+  not replaced by another. The full path is started. A command that names a file is one word (`C:\Program Files\..`); quotes work too.
+- **`.bat`, `.cmd`:** work; an argument with one of `" % ! & | < > ^` is refused before anything is started, with the argument and the way out.
+- **`run` and `test`** are now in the self-hosted compiler, on Linux too. `terminal/src/CommandIO.hs` has what t5 cannot translate (duplicated handles, the time,
+  text with an encoding); `kernel/Terminal/CommandIO.fic` is its twin. `run` gives all 32 bits of the exit code of a crash; Haskell's and the runtime's `exit` keep 8.
+- The rules are in `terminal/src/WinHost.hs`, and `onWindows` guards each.
+
+## D3: result
+
+Under Wine 11.23, `ficus.exe` with -O1 and the llvm-mingw that runs on Windows (`winsmoke.py --only native`, `winnative.py`): the names of the output; the order of
+the compilers, and that none in the project's folder starts; a `.bat` compiler; `run` (arguments, standard input, output, exit code as on Linux) and `test`,
+also in folders with a space and letters that are not ASCII; a C shim; the exit code of a crash; Ctrl+C during `run`, after which nothing is left in the temporary folder.
+Linux: `e1smoke.py --only run,init`, the self-hosted compiler against Haskell's, 0 differ.
+
+- **Paths over 260 characters** work with clang for the C file, the module and the output. The project's folder itself cannot be longer than about 260: that is Windows' limit
+  for a current directory.
+- **A `%` in the path** does not work: clang, lld and llvm-windres replace it in the names of their temporary files, on Linux too. The report says so.
+- **Found on the way:** the self-hosted compiler refused every field of `c-ffi` in elm.json, on Linux too: t5 gave `elem` on byte strings the structural comparison, which compares
+  slices and not bytes. Two lines in `t5-names.tsv`; `e1smoke.py` has the case.
+- **The gate step `winself`** has a small native set: one name, PATH, no compiler, `.bat` refused, `run`, `test`, a shim, Ctrl+C. The rest is in
+  `winself.py --full`, by hand after a change to the Windows layer, `Win64.hs` or `WinHost.hs`. 75 checks in 343 s with the stage 1 of `fixedpoint` (all of them, with -O0: 621 s); each TLS request waits 10 s in this Wine.
+
+**Not seen on real Windows:** Ctrl+C on its console, Defender and SmartScreen with programs just built, a path over 260 characters with its file system, and
+`run.bat`'s unpacking (Wine has no `tar.exe`). **Kit:** `windkit.py`, 61 checks, 0 failed under Wine; the zip of llvm-mingw goes beside `run.bat` or stays in Downloads.

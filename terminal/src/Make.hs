@@ -158,8 +158,14 @@ data ReportType
 type Task a = Task.Task Exit.Make a
 
 
+-- | WIN-D3: on Windows an executable without --target is a Windows program (Win64.hostTarget)
 run :: [FilePath] -> Flags -> IO ()
-run paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _) =
+run paths flags =
+  runFor paths flags { _target = Win64.hostTarget (windowsOut (_output flags)) (_target flags) }
+
+
+runFor :: [FilePath] -> Flags -> IO ()
+runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _) =
   do  style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
       maybeRoot <- R.findRoot
@@ -558,7 +564,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           let nativeGui = guiApp >>= \(plan, json) -> fmap (\dir -> (plan, json, dir)) (GuiApp.nativeDir plan)
                                           -- GUI-R4h: a native .gui is hardened (NativeHarden: the flags the C compiler takes, on the shims too)
                                           -- WIN-A: a Windows build takes its compiler, flags and recipe from Win64
+                                          -- WIN-D3: on Windows also the executable that main's type chose on a page's build (resolveOutput)
                                           let windows = Win64.isWindows targetFlag || maybe False (GuiApp._win . fst) guiApp
+                                                        || (not wasm && Win64.isWindows (Win64.hostTarget (windowsOut maybeOutput) Nothing))
                                           (guiCc, harden) <- case nativeGui of
                                                                Nothing -> return (ccFlag, NativeHarden.none)
                                                                Just (plan, _, _)

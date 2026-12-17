@@ -2,7 +2,7 @@
 """winself.py --compiler FICUS --work DIR [--stage1 DIR] [--full]
 WIN-D2: the gate step `winself`: ficus.exe, the self-hosted compiler for Windows, is built from this tree and run under Wine
 (docs/notes/WIN-D.md): winbuild.py, then winsmoke.py in its short form (--full: all of it, and
-ficus.exe with -O1 as it is shipped, which takes 2 minutes more).
+ficus.exe with -O1 as it is shipped, about 15 minutes; by hand after a change to the Windows layer, Win64.hs or WinHost.hs).
 
 The translated sources are those of stage 1 of the step fixedpoint when it ran before in the same run (STAGE1: its
 fixedpoint/fp/stage1); otherwise they are made here: the HIE files, t5 and the translation, about 6 minutes more. Every program

@@ -4,13 +4,15 @@ module Commands
   , outro
   , init
   , make
+  , run
+  , test
   , versionCmd
   , stack
   , reflow
   )
   where
 
--- T5-E1: `init`, `make` and `version`, out of Main, so that SelfMain (the translated compiler's main) has them too.
+-- T5-E1: `init`, `make` and `version` (WIN-D3: `run` and `test`), out of Main, so that SelfMain (the translated compiler's main) has them too.
 
 import Prelude hiding (init)
 import qualified Data.List as List
@@ -20,12 +22,16 @@ import qualified Ficus.Dist as Dist
 import Terminal
 import Terminal.Helpers
 
+import qualified FicusTest
 import qualified GuiApp
 import qualified Init
 import qualified InitFiles
 import qualified Make
 import qualified Native
+import qualified Run
+import qualified Wasm
 import qualified Win64
+import qualified WinHost
 
 
 
@@ -122,6 +128,83 @@ make =
         |-- flag "dom-recover" Make.domRecoverParser "Ficus: --dom-recover=on makes a browser program's virtual DOM survive DOM changes made outside it (browser extensions such as translators and password managers): the children on a patch's way are checked, and rendered again when they differ. On by default for WebAssembly, off for JavaScript (where it costs about 30% of a DOM-heavy frame; WebAssembly about 9%)."
   in
   Terminal.command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
+
+
+
+-- RUN (DX0)
+
+
+run :: [String] -> Terminal.Command
+run progArgs =
+  let
+    summary =
+      "Ficus: build a program to a native executable and run it. Arguments\
+      \ after -- go to the program."
+
+    details =
+      "The `run` command builds a temporary native executable and runs it:"
+
+    example =
+      stack
+        [ P.indent 4 $ P.green "ficus run src/Main.fic -- some arguments"
+        , reflow
+            "The executable is built as `make --output=NAME` builds it, with the C compiler\
+            \ of $CC (else cc) or --cc=PROG, and removed afterwards. The exit code is the\
+            \ program's. The arguments after -- are the program's, and also its flags\
+            \ (FIC_FLAGS) as a JSON list of strings."
+        ]
+
+    runFlags =
+      flags Run.Flags
+        |-- onOff "debug" "Build with -O0 -g instead of -O2."
+        |-- flag "cc" Native.ccParser WinHost.ccHelp
+  in
+  Terminal.command "run" (Common summary) details example (require1 id elmFile) runFlags (Run.run progArgs)
+
+
+
+-- TEST (TEST-1)
+
+
+test :: Terminal.Command
+test =
+  let
+    summary =
+      "Ficus: run the tests of tests/ (elm-explorations/test) as elm-test does,\
+      \ on native C or WebAssembly."
+
+    details =
+      "The `test` command builds the tests to a native executable and runs them:"
+
+    example =
+      stack
+        [ P.indent 4 $ P.green "ficus test"
+        , P.indent 4 $ P.green "ficus test tests/FooTests.elm --seed=7 --fuzz=1000"
+        , reflow
+            "The arguments are test files or directories (default: tests/). The exit code is 0\
+            \ when all tests pass, 2 when one fails, 3 when the run is incomplete (Test.todo,\
+            \ Test.only, Test.skip) and 1 on any other problem. A crash in a test ends the run."
+        ]
+
+    testFlags =
+      flags FicusTest.Flags
+        |-- flag "seed" FicusTest.seedParser "The seed of the fuzz tests. The default is a new random one."
+        |-- flag "fuzz" FicusTest.fuzzParser "How many times each fuzz test runs. The default is 100."
+        |-- flag "target" Wasm.targetParser "--target=wasm builds a .wasm and runs it with wasmtime (or $WASMTIME). The default is native C."
+        |-- flag "cc" Native.ccParser WinHost.ccHelp
+  in
+  Terminal.command "test" (Common summary) details example (zeroOrMore testFile) testFlags FicusTest.run
+
+
+testFile :: Parser FilePath
+testFile =
+  Parser
+    { _singular = "test file"
+    , _plural = "test files"
+    , _parser = Just
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["tests", "tests/Example.elm"]
+    }
 
 
 

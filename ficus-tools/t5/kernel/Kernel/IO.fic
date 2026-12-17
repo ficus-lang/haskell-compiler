@@ -8,6 +8,7 @@ module Kernel.IO exposing
     , removeDirectoryRecursive, renameFile, canonicalizePath, makeAbsolute, getCurrentDirectory, withCurrentDirectory
     , getAppUserDataDirectory, getTemporaryDirectory, findExecutable, getPermissions, writable, executable, getModificationNanos, setMode
     , proc, withCreateProcess, waitForProcess, readProcessWithExitCode
+    , divertStdout, exitNow, nowMicros
     , getFlag, setFlag, Deferred, deferred, defer, throwDeferred
     )
 
@@ -1124,6 +1125,31 @@ readProcessWithExitCode program arguments input =
 
 
 
+-- FOR `run` AND `test` (Terminal.CommandIO; WIN-D3)
+
+
+{-| True: from now on stdout is stderr, also for the processes that are started; False: stdout again.
+-}
+divertStdout : Bool -> IO ()
+divertStdout on =
+    call (divertRaw on)
+
+
+{-| Windows: the end of the program with all 32 bits of the code.
+-}
+exitNow : Int -> IO ()
+exitNow code =
+    never_ (exitRaw code)
+
+
+{-| Microseconds since 1970.
+-}
+nowMicros : IO Int
+nowMicros =
+    never_ nowRaw
+
+
+
 -- WHAT THE PROGRAM REMEMBERS (an IORef at the top of a Haskell module)
 
 
@@ -1219,6 +1245,9 @@ extern task "t5_io_wait" waitRaw : Int -> Task String Int
 extern task "t5_io_end" endRaw : Int -> Task Never ()
 extern task "t5_io_run" runRaw : String -> String -> String -> Task String Int
 extern task "t5_io_captured" capturedRaw : Int -> Task String String
+extern task "t5_io_divert" divertRaw : Bool -> Task String ()
+extern task "t5_io_exit" exitRaw : Int -> Task Never ()
+extern task "t5_io_now" nowRaw : Task Never Int
 extern task "t5_io_get_cell" getCellRaw : Int -> Task Never Int
 extern task "t5_io_set_cell" setCellRaw : Int -> Int -> Task Never ()
 extern task "t5_io_keep" keepRaw : String -> Task Never ()

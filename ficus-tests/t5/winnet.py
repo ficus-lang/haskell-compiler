@@ -145,7 +145,7 @@ def build(work, cc, tool, root, extra, name):
     return exe
 
 
-def transport(say, run, certs):
+def transport(say, run, certs, short=False):
     """say(ok, text, detail); run(system, args, env) -> stdout of winnet. Every case: what Windows says is what Linux says"""
     plain, tls = Server(), {k: Server(certs.context(k), tls=True) for k in ("good", "wrong", "expired", "self")}
     proxy, locked = Server(), Server(login="us er:p:%&")
@@ -158,7 +158,7 @@ def transport(say, run, certs):
     both("GET", "GET", [here + p for p in list(PATHS) + ["/echo", "/chunked", "/short", "/nothing", "/ok?a=%20b&c=d#e", "/ok#only"]] + [here, "http://localhost:%d/" % free_port(), "http://no-such-host.invalid/", "ftp://localhost/", "http://", "http://a b/", ""])
     both("POST", "POST", [here + p for p in ("/echo", "/r301", "/r303", "/r307")])
     at = {k: "https://localhost:%d/ok" % s.port for k, s in tls.items()}
-    for k in ("wrong", "expired", "self"):                                        # Wine does not tell what is wrong: "SSL connect error"; Windows does
+    for k in ("self",) if short else ("wrong", "expired", "self"):                                        # Wine does not tell what is wrong: "SSL connect error"; Windows does
         a, b = (run(w, ["fetch", "GET", at[k]], {}) for w in ("win", "ref"))
         say(a in (b, "\\01O\\00SSL connect error\n") and b == "\\01O\\00SSL peer certificate or SSH remote key was not OK\n", "net certificate %s: refused" % k, a + b)
     say(not any("/ok" in x for k in ("wrong", "expired", "self") for x in tls[k].seen), "net: nothing was sent to a server with a bad certificate")

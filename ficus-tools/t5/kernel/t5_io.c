@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <process.h>
@@ -845,5 +846,43 @@ int t5_io_captured(int64_t stream, fic_str *ok, fic_str *err) {
   int bad = not_utf8((const unsigned char *)b->p, b->n);
   if (bad >= 0) return fail_utf8(err, bad, stream == 2 ? "stderr" : "stdout", 6);
   *ok = fic_ffi_string(b->n ? b->p : "", b->n);
+  return 0;
+}
+
+
+/* ---- for `run` and `test` (Terminal.CommandIO; WIN-D3) */
+
+#ifdef _WIN32
+#include <io.h>
+#define dup _dup
+#define dup2 _dup2            /* for 1 it sets the standard handle of the program too, which t5_win_start gives to a child */
+#define close _close
+#endif
+
+/* on: what goes to stdout goes to stderr; off: to stdout again */
+int t5_io_divert(int on, fic_str *err) {
+  static int saved = -1;
+  int e = 0;
+  fflush(stdout);
+  if (on && saved < 0) {
+    saved = dup(1);
+    if (saved < 0 || dup2(2, 1) < 0) e = errno;
+#ifndef _WIN32
+    else fcntl(saved, F_SETFD, FD_CLOEXEC);
+#endif
+  } else if (!on && saved >= 0) {
+    if (dup2(saved, 1) < 0) e = errno;
+    close(saved);
+    saved = -1;
+  }
+  return e ? fail_errno(err, e, "hDuplicateTo", NULL, 0) : 0;
+}
+
+int t5_io_exit(int64_t code) { fflush(stdout); exit((int)code); }
+
+int t5_io_now(int64_t *ok) {
+  struct timespec t;
+  timespec_get(&t, TIME_UTC);
+  *ok = (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
   return 0;
 }

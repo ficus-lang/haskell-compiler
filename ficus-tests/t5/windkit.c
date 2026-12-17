@@ -2,13 +2,19 @@
  * new folder out1, out2, .. and writes one PASS, FAIL or INFO line each to results.txt and the screen. Nothing of ficus's own code is in it.
  * A copy of it with another name is a false compiler: it writes its path into the file that KIT_MARK names and ends with 1.
  * A line of cases.txt, with | between the fields:
- *   copy|FROM|TO            a folder of the kit into the work folder
+ *   copy|FROM|TO            a folder of the kit into the work folder (`*240`: under)
  *   false|PATH              a false compiler there
  *   KIND|NAME|FOLDER|HOME|EXIT|EXPECTED|OUTPUT|ARGUMENTS    ficus.exe, in FOLDER, with ELM_HOME=HOME; EXPECTED is a file in expected\
- *     file    OUTPUT is byte for byte EXPECTED          text    stdout is
+ *     file    OUTPUT is byte for byte EXPECTED          text    stdout is; OUTPUT, if any: the file in expected\ that stdin is
+ *     prog    as text, but the program OUTPUT of FOLDER runs and not ficus.exe (stdin: expected\stdin.txt)
+ *     maybe   as text, but only an INFO line says what happened
  *     report  stderr is, apart from the paths and the length of lines of -
  *     titles  stderr has one of the titles in EXPECTED (with , between), or the exit code is 0; the title goes into an INFO line
- *     lookup  EXPECTED: the false compiler that must run, or "none"; OUTPUT: the folder that PATH has
+ *     lookup  EXPECTED: the false compiler that must run, or "none"; OUTPUT: the folder that PATH has. By the ficus.exe in alone\bin,
+ *             which has no compiler beside it
+ *     beside  as lookup, by the ficus.exe of the kit
+ *     ctrlc   ARGUMENTS on a console of its own, Ctrl+C when the file "ready" is there: ctrlc.exe (winstand.c) says EXPECTED
+ *   native                  what follows needs a C compiler: share\ficus\llvm-mingw of the kit (run.bat puts it there), else it is skipped
  *   layer|NAME              wintest.exe */
 #include <windows.h>
 #include <stdio.h>
@@ -19,11 +25,23 @@
 typedef struct { char *p; size_t n; } text;
 static wchar_t kit[LONG_PATH], work[LONG_PATH];
 static FILE *results;
-static int passed, failed, wine;
+static int passed, failed, skipped, wine;
+static wchar_t path0[32768];
 
 static wchar_t *wide(const char *s) { int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0); wchar_t *w = malloc((size_t)n * sizeof *w); MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n); return w; }
 static char *utf8(const wchar_t *w) { int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL); char *s = malloc((size_t)n); WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL); return s; }
-static wchar_t *under(const wchar_t *top, const char *rel) { wchar_t *r = wide(rel), *w = malloc((wcslen(top) + wcslen(r) + 2) * sizeof *w); wsprintfW(w, L"%s", top); if (*r) { wcscat(w, L"\\"); wcscat(w, r); } free(r); return w; }
+/* TOP\REL. REL `*N`: a folder in TOP whose whole path has N characters (at least one letter each in three names) */
+static wchar_t *under(const wchar_t *top, const char *rel) {
+  if (rel[0] == '*' && rel[1] >= '0' && rel[1] <= '9') {
+    size_t have = wcslen(top), n = (size_t)atol(rel + 1), i;
+    wchar_t *w;
+    if (n < have + 6) n = have + 6;
+    w = malloc((n + 1) * sizeof *w); wcscpy(w, top);
+    for (i = have; i < n; i++) w[i] = i == have || i == have + (n - have) / 3 || i == have + 2 * ((n - have) / 3) ? L'\\' : L'y';
+    w[n] = 0; return w;
+  }
+  wchar_t *r = wide(rel), *w = malloc((wcslen(top) + wcslen(r) + 2) * sizeof *w); wsprintfW(w, L"%s", top); if (*r) { wcscat(w, L"\\"); wcscat(w, r); } free(r); return w;
+}
 static wchar_t *longer(const wchar_t *path) { wchar_t *w = malloc((wcslen(path) + 5) * sizeof *w); wcscpy(w, L"\\\\?\\"); wcscat(w, path); return w; }
 
 static void say(const char *line) { fprintf(results, "%s\r\n", line); fflush(results); printf("%s\n", line); fflush(stdout); }
@@ -74,6 +92,7 @@ static int copy(const wchar_t *from, const wchar_t *to) {
 }
 
 /* the program in quotes and the arguments; stdout and stderr go to files. The exit code, -1: not started, -2: stopped after 3 minutes */
+static const wchar_t *input;                                     /* a file, or NULL */
 static long run(const wchar_t *program, const char *arguments, const wchar_t *folder, double *seconds) {
   wchar_t line[LONG_PATH * 2], *a = wide(arguments), *out = under(work, "stdout.txt"), *err = under(work, "stderr.txt");
   SECURITY_ATTRIBUTES inherit = { sizeof inherit, NULL, TRUE };
@@ -82,12 +101,12 @@ static long run(const wchar_t *program, const char *arguments, const wchar_t *fo
   DWORD code = 0, t = GetTickCount();
   long r = -1;
   memset(&s, 0, sizeof s); s.cb = sizeof s; s.dwFlags = STARTF_USESTDHANDLES;
-  s.hStdInput = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, NULL);
+  s.hStdInput = CreateFileW(input ? input : L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, NULL);
   s.hStdOutput = CreateFileW(out, GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, 0, NULL);
   s.hStdError = CreateFileW(err, GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, 0, NULL);
   wcscpy(line, L"\""); wcscat(line, program); wcscat(line, L"\" "); wcscat(line, a);
   if (CreateProcessW(program, line, NULL, NULL, TRUE, 0, NULL, folder, &s, &p)) {
-    if (WaitForSingleObject(p.hProcess, 180000) == WAIT_OBJECT_0) { GetExitCodeProcess(p.hProcess, &code); r = (long)code; }
+    if (WaitForSingleObject(p.hProcess, 180000) == WAIT_OBJECT_0) { GetExitCodeProcess(p.hProcess, &code); r = code == 0xffffffff || code == 0xfffffffe ? 1 : (long)code; }
     else { TerminateProcess(p.hProcess, 1); r = -2; }
     CloseHandle(p.hProcess); CloseHandle(p.hThread);
   }
@@ -136,7 +155,8 @@ static void title_of(const text *t, char *title, size_t room) {    /* the first 
 
 static void ficus(char **f) {
   const char *kind = f[0], *name = f[1], *expected = f[5], *output = f[6];
-  wchar_t *exe = under(kit, "ficus.exe"), *folder = under(work, f[2]), *home = under(work, f[3]), *mark = under(work, "started.txt"), *w;
+  int lookup = strcmp(kind, "lookup") == 0 || strcmp(kind, "beside") == 0, prog = strcmp(kind, "prog") == 0, maybe = strcmp(kind, "maybe") == 0, ctrlc = strcmp(kind, "ctrlc") == 0;
+  wchar_t *exe = strcmp(kind, "lookup") == 0 ? under(work, "alone\\bin\\ficus.exe") : ctrlc ? under(kit, "ctrlc.exe") : under(kit, "bin\\ficus.exe"), *in = NULL, *folder = under(work, f[2]), *home = under(work, f[3]), *mark = under(work, "started.txt"), *w;
   char why[2500] = "", more[2000];
   double s;
   long code, want = atol(f[4]);
@@ -144,17 +164,22 @@ static void ficus(char **f) {
   text got = { NULL, 0 }, good = { NULL, 0 };
   SetEnvironmentVariableW(L"ELM_HOME", home);
   SetEnvironmentVariableW(L"KIT_MARK", mark);
-  if (strcmp(kind, "lookup") == 0) {
+  if (prog) { free(exe); exe = under(folder, output); }
+  if (prog || ((maybe || strcmp(kind, "text") == 0) && *output)) { snprintf(more, sizeof more, "expected\\%s", prog ? "stdin.txt" : output); in = under(kit, more); }
+  if (prog || maybe || ctrlc) kind = "text";
+  if (ctrlc) { w = under(folder, "ready"); DeleteFileW(w); free(w); }
+  if (lookup) {
     static wchar_t path[LONG_PATH * 2], windows[MAX_PATH];
     GetSystemDirectoryW(windows, MAX_PATH);
     w = under(work, output); wsprintfW(path, L".;;%s;%s", w, windows); free(w);
     SetEnvironmentVariableW(L"PATH", path);
     DeleteFileW(mark);
   }
-  code = run(exe, f[7], folder, &s);
+  input = in; code = run(exe, f[7], folder, &s); input = NULL;
+  if (lookup) SetEnvironmentVariableW(L"PATH", path0);
   if (code == -1) snprintf(why, sizeof why, "ficus.exe did not start (Windows error %lu)", GetLastError());
   else if (code == -2) snprintf(why, sizeof why, "stopped after 3 minutes");
-  else if (strcmp(kind, "lookup") == 0) {
+  else if (lookup) {
     text started = load(mark);
     if (strcmp(expected, "none") == 0) ok = started.p == NULL; else { w = under(work, expected); { char *e = utf8(w); ok = started.p != NULL; if (ok) { char *l = strtok(started.p, "\n"); while (l) { if (_stricmp(l, e) != 0) ok = 0; l = strtok(NULL, "\n"); } } free(e); } free(w); }
     ok = ok && code == want;
@@ -174,18 +199,23 @@ static void ficus(char **f) {
       got = load(w); free(w);
       snprintf(more, sizeof more, "expected\\%s", expected); w = under(kit, more); good = load(w); free(w);
       if (strcmp(kind, "report") == 0 && got.p && good.p) { plain(&got, folder); plain(&good, folder); }
-      if (strcmp(kind, "text") == 0 && got.p) replace(&got, "\r", "");
+      if (strcmp(kind, "text") == 0 && got.p) {
+        char *d;
+        replace(&got, "\r", "");
+        if ((d = strstr(got.p, "\nDuration:")) != NULL) { size_t k = strcspn(d + 1, "\n") + 1; memmove(d, d + k, strlen(d + k) + 1); got.n -= k; }     /* ficus test */
+      }
       ok = same(&got, &good, why, sizeof why);
     }
   }
-  verdict(ok, name, s, why);
-  free(exe); free(folder); free(home); free(mark); free(got.p); free(good.p);
+  if (maybe) { snprintf(more, sizeof more, "INFO %s: %s (%.1f s)%s%.1500s", name, ok ? "works" : "does NOT work", s, ok ? "" : ", ", ok ? "" : why); say(more); } else verdict(ok, name, s, why);
+  free(in); free(exe); free(folder); free(home); free(mark); free(got.p); free(good.p);
 }
 
 int main(void) {
   wchar_t self[LONG_PATH], *w;
   char line[2000], summary[200];
   static char lead[300];
+  int without = 0;
   FILE *cases;
   int i;
   DWORD t = GetTickCount();
@@ -208,12 +238,19 @@ int main(void) {
   SetEnvironmentVariableW(L"FICUS_HOME", NULL); SetEnvironmentVariableW(L"FICUS_CC", NULL); SetEnvironmentVariableW(L"CC", NULL); SetEnvironmentVariableW(L"no_proxy", NULL);
   SetEnvironmentVariableW(L"http_proxy", L"http://127.0.0.1:9"); SetEnvironmentVariableW(L"https_proxy", L"http://127.0.0.1:9");      /* nothing is there: no network */
 
+  GetEnvironmentVariableW(L"PATH", path0, 32768);
   while (fgets(line, sizeof line, cases)) {
     char *f[8] = { 0 }, *p = line;
     int n = 0;
     line[strcspn(line, "\r\n")] = 0;
     while (n < 8) { f[n++] = p; if ((p = strchr(p, '|')) == NULL) break; *p++ = 0; }
-    if (strcmp(f[0], "copy") == 0 && n == 3) {
+    if (strcmp(f[0], "native") == 0) {
+      wchar_t *c = under(kit, "share\\ficus\\llvm-mingw\\bin\\x86_64-w64-mingw32-clang.exe");
+      without = GetFileAttributesW(c) == INVALID_FILE_ATTRIBUTES;
+      if (without) say("INFO no llvm-mingw in share\\ficus: nothing is built, run or tested as a Windows program (README.txt, step 2)");
+      free(c);
+    } else if (without) { if (n == 8) skipped++;
+    } else if (strcmp(f[0], "copy") == 0 && n == 3) {
       wchar_t *a = under(kit, f[1]), *b = under(work, f[2]);
       if (!copy(a, b)) verdict(0, f[2], 0, "the folder could not be copied");
       free(a); free(b);
@@ -235,6 +272,6 @@ int main(void) {
       for (l = t2.p ? strtok(t2.p, "\r\n") : NULL; l; l = strtok(NULL, "\r\n")) { snprintf(lead, sizeof lead, "     %s", l); say(lead); if (strstr(l, "INFO the real path") && !wine) verdict(0, "the real path's case", 0, "it keeps the case that was asked with"); }
     } else if (n == 8) ficus(f);
   }
-  snprintf(summary, sizeof summary, "---- %d passed, %d failed, %.0f s%s", passed, failed, (GetTickCount() - t) / 1000.0, wine ? ", under Wine" : ""); say(summary);
+  snprintf(summary, sizeof summary, "---- %d passed, %d failed, %d skipped, %.0f s%s", passed, failed, skipped, (GetTickCount() - t) / 1000.0, wine ? ", under Wine" : ""); say(summary);
   return failed != 0;
 }
