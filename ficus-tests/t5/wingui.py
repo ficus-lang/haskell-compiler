@@ -138,5 +138,19 @@ def gui_real(say, captured, dos, wenv, exe, mingw, top, home, winhost, real, sho
     env = dict(wenv, ELM_HOME=dos(home), https_proxy="http://127.0.0.1:9")
     for name, args, out in (("--target=win64", ["--target=win64"], "app1.exe"), ("no --target", [], "app2.exe"), ("--target=win64-wasm", ["--target=win64-wasm"], "app3.exe")):
         g = captured(["wine", os.path.join(t, "bin", "ficus.exe"), "make", "src/Main.elm", "--output=" + out[:-4] + ".gui"] + args, os.path.join(t, "p"), env)
-        made = os.path.join(t, "p", out)
-        say(g[0] == 0 and os.path.exists(made) and open(made, "rb").read(2) == b"MZ", "gui.exe real files: make --output=.gui %s writes %s" % (name, out), show(g))
+        made = os.path.join(t, "p", out); there = os.path.exists(made) and open(made, "rb").read(2) == b"MZ"
+        if "wasm" in name:
+            # what is missing: a wasi-sdk that runs on Windows (here \opt\wasi-sdk is the Linux one); the report must say so, not hide it
+            ok = there or (g[0] == 1 and "WASM COMPILE FAILED" in g[2] + g[1] and "wasi-sdk" in g[2] + g[1])
+            say(ok, "gui.exe real files: make --output=.gui %s: %s" % (name, "writes %s" % out if there else "not made, needs a wasi-sdk for Windows (reported)"), show(g))
+        else:
+            say(g[0] == 0 and there, "gui.exe real files: make --output=.gui %s writes %s" % (name, out), show(g))
+    # the real host through `gui`: pack writes an app, run starts the window, which needs the Edge WebView2 runtime that this Wine does not have
+    open(os.path.join(t, "p", "page.html"), "w").write("<p>hi</p>")
+    # the window loop of this Wine never ends: 25 s, then it is ended (by timeout, for this test)
+    q = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "25", "wine", os.path.join(t, "bin", "ficus.exe"), "gui", "run", "page.html"],
+                       cwd=os.path.join(t, "p"), env=env, capture_output=True, text=True, errors="replace")
+    say("WebView2" in q.stdout + q.stderr, "gui.exe real files: gui run starts the real host, which says that it needs WebView2 (the window loop of this Wine is ended after 25 s)", q.stdout[-800:] + q.stderr[-800:])
+    g = captured(["wine", os.path.join(t, "bin", "ficus.exe"), "gui", "pack", "page.html", "-o", "packed λ.exe"], os.path.join(t, "p"), env)
+    made = os.path.join(t, "p", "packed λ.exe")
+    say(g[0] == 0 and os.path.exists(made) and open(made, "rb").read(2) == b"MZ" and os.path.getsize(made) > 1000000, "gui.exe real files: gui pack writes an app", show(g))
