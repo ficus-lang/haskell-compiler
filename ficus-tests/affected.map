@@ -75,7 +75,7 @@ terminal/src/FfiProject.hs : test1 dx0 ffi guide t5 win winself     # FFI-test: 
 
 # the compiler: JavaScript code generation only, else everything
 # COMPAT-3: elm/virtual-dom's kernel as linked (browser programs' JavaScript)
-compiler/src/Ficus/JsDomPatch.hs : @js compat3 webhtml webhttp webfile compat guiapp
+compiler/src/Ficus/JsDomPatch.hs : @js compat3 webhtml webhttp webfile compat guiapp eco-js
 compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Ficus/Js*.hs : @js eco-js
 # GATES-speed3: the C back end (Ficus/Mono) only generates or checks C; elmdiff, types and suite (the front end against Elm) are taken
 # only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem

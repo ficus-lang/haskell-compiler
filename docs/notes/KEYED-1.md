@@ -95,4 +95,4 @@ So no cost that can be told from noise.
 > in WebAssembly. With two children of one key, Elm could keep an old child that the view no longer has, and throw in a later
 > update. And when a node under `Html.lazy` became another element, Elm lost the new element if its keyed entry moved in the same
 > update, or if it was the whole view. Only the JavaScript of programs that use keyed or lazy nodes changes, by one condition or one
-> line; there is no switch. Keys should still be unique: with a duplicate, which old node is kept is not defined.
+> line; there is no switch. Keys should still be unique: with a duplicate, which old node is kept is not defined. Repair B also fixes elm/virtual-dom#110, which Elm 0.19.3 fails.
