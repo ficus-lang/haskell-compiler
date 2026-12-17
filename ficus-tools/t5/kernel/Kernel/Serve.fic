@@ -1,0 +1,230 @@
+module Kernel.Serve exposing
+    ( Server, Method(..), Request, Response, Content(..), Range(..)
+    , listen, portOf, next, respond, close, fileSize, byteRange
+    )
+
+{-| The HTTP server of `reactor` (by hand; WIN-D4b2, docs/notes/WIN-D4B.md). The C side is t5_serve.c; its head says what is certain about a
+Request, above all about its path: it is decoded, but `..`, `//`, backslashes, drives and hidden files are still for the caller to refuse.
+
+One server per program, one request at a time: `next` waits for a request and `respond` answers it. Sockets are only served inside these calls.
+
+-}
+
+import Bytes exposing (Bytes)
+import Kernel.ByteString exposing (ByteString)
+import Kernel.IO
+import T5.IO exposing (IO)
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+type Server
+    = Server Int
+
+
+type Method
+    = Get
+    | Head
+
+
+{-| The path begins with `/`, is decoded once and has no query.
+-}
+type alias Request =
+    { method : Method
+    , path : String
+    , ifModifiedSince : Maybe String
+    , range : Maybe String
+    , host : Maybe String
+    }
+
+
+{-| The server adds Date, Content-Length and Connection: a response that has one of them, or Transfer-Encoding, fails.
+-}
+type alias Response =
+    { status : Int
+    , headers : List ( String, String )
+    , content : Content
+    }
+
+
+{-| `Part path start length`: that many bytes of the file from `start` on. For HEAD, 204 and 304 the content is not sent.
+-}
+type Content
+    = Bytes ByteString
+    | File String
+    | Part String Int Int
+
+
+{-| The address is an IP address, or `localhost`: that is 127.0.0.1 and ::1, so that <http://localhost:PORT> gets here whichever of them a browser
+tries first. Port 0 is any free one. It fails with ResourceBusy for a port in use, InvalidArgument for an address that is none.
+-}
+listen : String -> Int -> IO Server
+listen address number =
+    T5.IO.map Server (Kernel.IO.call (listenRaw address number))
+
+
+portOf : Server -> Int
+portOf (Server number) =
+    number
+
+
+{-| A request that was not answered gets a 500 here.
+-}
+next : Server -> IO Request
+next _ =
+    T5.IO.map request (Kernel.IO.call nextRaw)
+
+
+request : String -> Request
+request text =
+    case String.split "\u{0000}" text of
+        [ method, path, since, range, host ] ->
+            { method =
+                if method == "HEAD" then
+                    Head
+
+                else
+                    Get
+            , path = path
+            , ifModifiedSince = header since
+            , range = header range
+            , host = header host
+            }
+
+        _ ->
+            { method = Get, path = "/", ifModifiedSince = Nothing, range = Nothing, host = Nothing }
+
+
+header : String -> Maybe String
+header text =
+    if String.startsWith "Y" text then
+        Just (String.dropLeft 1 text)
+
+    else
+        Nothing
+
+
+{-| When it fails (no such file, a line end in a header), the request still waits: give another answer. A client that is gone is no failure.
+-}
+respond : Server -> Response -> IO ()
+respond _ { status, headers, content } =
+    let
+        lines =
+            String.concat (List.map (\( name, value ) -> name ++ "\u{0000}" ++ value ++ "\u{0000}") headers)
+    in
+    if List.any (\( name, value ) -> String.contains "\u{0000}" (name ++ value)) headers then
+        T5.IO.throwIO { kind = T5.IO.InvalidArgument, location = "respond", description = "a control character in a header", path = Nothing }
+
+    else
+        case content of
+            Bytes bytes ->
+                Kernel.IO.call (answerRaw status lines (fromVector (Kernel.ByteString.toVector bytes)))
+
+            File path ->
+                Kernel.IO.call (answerFileRaw status lines path 0 -1)
+
+            Part path start length ->
+                Kernel.IO.call (answerFileRaw status lines path start (max 0 length))
+
+
+{-| No new connections; answers that are on their way have 5 seconds.
+-}
+close : Server -> IO ()
+close _ =
+    Kernel.IO.call (Task.mapError never closeRaw)
+
+
+{-| Of a regular file; a failure for anything else.
+-}
+fileSize : String -> IO Int
+fileSize path =
+    Kernel.IO.call (fileSizeRaw path)
+
+
+
+-- RANGE
+
+
+{-| `Whole`: answer 200, as if there was no Range. `Only start length`: 206, with `Part`. `Outside`: 416.
+-}
+type Range
+    = Whole
+    | Only Int Int
+    | Outside
+
+
+{-| What a Range header asks of a file of this size (RFC 9110, section 14). Several ranges, another unit and nonsense are `Whole`.
+-}
+byteRange : Int -> String -> Range
+byteRange size text =
+    case String.split "-" (String.dropLeft 6 text) of
+        [ from, to ] ->
+            if String.toLower (String.left 6 text) /= "bytes=" then
+                Whole
+
+            else
+                case ( digits from, digits to ) of
+                    ( Just first, Just last ) ->
+                        if first > last then
+                            Whole
+
+                        else
+                            only size first (min last (size - 1))
+
+                    ( Just first, Nothing ) ->
+                        if to == "" then
+                            only size first (size - 1)
+
+                        else
+                            Whole
+
+                    ( Nothing, Just count ) ->
+                        if from /= "" then
+                            Whole
+
+                        else if count == 0 then
+                            Outside
+
+                        else
+                            only size (max 0 (size - count)) (size - 1)
+
+                    ( Nothing, Nothing ) ->
+                        Whole
+
+        _ ->
+            Whole
+
+
+only : Int -> Int -> Int -> Range
+only size first last =
+    if first >= size then
+        Outside
+
+    else
+        Only first (last - first + 1)
+
+
+digits : String -> Maybe Int
+digits text =
+    if text == "" || not (String.all Char.isDigit text) then
+        Nothing
+
+    else if String.length text > 18 then
+        Just 999999999999999999
+
+    else
+        String.toInt text
+
+
+
+-- C
+
+
+extern task "t5_serve_listen" listenRaw : String -> Int -> Task String Int
+extern task "t5_serve_next" nextRaw : Task String String
+extern task "t5_serve_answer" answerRaw : Int -> String -> Bytes -> Task String ()
+extern task "t5_serve_answer_file" answerFileRaw : Int -> String -> String -> Int -> Int -> Task String ()
+extern task "t5_serve_file_size" fileSizeRaw : String -> Task String Int
+extern task "t5_serve_close" closeRaw : Task Never ()
+extern "t5_io_from_vector" fromVector : Vector Word8 -> Bytes
