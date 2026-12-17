@@ -46,6 +46,7 @@ import qualified Elm.Outline as Outline
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified Ficus.CorePackages as CorePackages
+import qualified FfiProject
 import Ficus.Mono.Embed (embedFiles)
 import qualified FicusTest.Find as Find
 import qualified Json.Encode as Encode
@@ -162,7 +163,7 @@ run args (Flags maybeSeed maybeFuzz target cc) =
       CommandIO.writeIfChanged (genSrc </> mainFile) (mainModule seed fuzz command listAll withTests)
 
       let program = genDir </> (if wasm then "runner.wasm" else WinHost.withExe "runner")
-      ficusMake self genDir $
+      FfiProject.building root rootDir $ ficusMake self genDir $
         [ "src" </> mainFile, "--output=" ++ program ]
         ++ [ "--target=wasm" | wasm ]
         ++ [ "--cc=" ++ c | Just c <- [ cc ] ]

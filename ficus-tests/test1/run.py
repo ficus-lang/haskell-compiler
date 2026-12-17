@@ -6,10 +6,13 @@ localeCompare from byte order. expected/report.out and expected/stream.out are w
 0.19.1-revision12, elm 0.19.1) writes for it with --seed 42 --fuzz 25: the report from "Running ..." on without its first
 and its Duration lines, and the Debug.log lines (each test's in order). `ficus test` must write the same and exit 2, native and, with WASI_SDK_PATH,
 --target=wasm. Then: --seed alone decides the run (a second seed gives another stream), and a crash in a test exits 1.
+FFI-test: a project with "c-ffi" (cffi.py).
 
 usage: run.py --elm BIN --safe SAFE --elm-home DIR [--no-wasm] [--regen --elm-test JS --elm-ref ELM0191]
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
+
+import cffi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "300"]
@@ -76,6 +79,7 @@ def main():
     open(os.path.join(crash, "tests", "CrashTests.elm"), "w").write(CRASH)
     r = ficus(cwd=crash)
     check("crash", r.returncode == 1 and "stopped before its summary" in r.stderr, "%d %s" % (r.returncode, r.stderr))
+    cffi.run(check, a.elm, a.safe, CAP, tmp, env, not a.no_wasm)     # FFI-test: a project with "c-ffi"
     shutil.rmtree(tmp, ignore_errors=True)
     print("test1: %d ok, %d failures" % (ok, bad))
     sys.exit(1 if bad else 0)

@@ -272,12 +272,12 @@ happen, `fic_ffi_crash("message")` ends the program, as `Debug.todo` does. A cra
   what WASI offers. `extern task async` is refused.
 - **Windows** (`--target=win64`): all three kinds build, and their test cases passed on real Windows 11; Windows 10 is untested.
   The shims are compiled with llvm-mingw. `fic_ffi_watch` takes other parameters there; see the header.
-- **Tests.** `ficus test` does not compile C shims yet, so a project with `"c-ffi"` fails to link there.
+- **Tests:** `ficus test` builds your shims too, also with `--target=wasm`.
 - `.elm` files cannot declare `extern`; C cannot call Ficus functions.
 
 ## 7.8 A wrong shim can break memory safety
 
-**Nothing checks your C against the Ficus type.** The shim is compiled on its own. If `demo_add` takes `double` while the
+**Nothing checks your C against the Ficus type.** If `demo_add` takes `double` while the
 Ficus type says `Int`, the program still builds, and prints garbage. Writing into an argument, keeping its pointer, writing past
 a vector or freeing a result can corrupt the program far from the shim. Compare your signatures with the compiler's:
 
