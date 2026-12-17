@@ -153,4 +153,4 @@ def gui_real(say, captured, dos, wenv, exe, mingw, top, home, winhost, real, sho
     say("WebView2" in q.stdout + q.stderr, "gui.exe real files: gui run starts the real host, which says that it needs WebView2 (the window loop of this Wine is ended after 25 s)", q.stdout[-800:] + q.stderr[-800:])
     g = captured(["wine", os.path.join(t, "bin", "ficus.exe"), "gui", "pack", "page.html", "-o", "packed λ.exe"], os.path.join(t, "p"), env)
     made = os.path.join(t, "p", "packed λ.exe")
-    say(g[0] == 0 and os.path.exists(made) and open(made, "rb").read(2) == b"MZ" and os.path.getsize(made) > 1000000, "gui.exe real files: gui pack writes an app", show(g))
+    say(g[0] == 0 and os.path.exists(made) and open(made, "rb").read(2) == b"MZ" and b"<p>hi</p>" in open(made, "rb").read(), "gui.exe real files: gui pack writes an app with the page in it", show(g))
