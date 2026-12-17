@@ -212,6 +212,7 @@ CASES = [
     ("HEAD of a file", "/notes.txt", [], "HEAD", 200, {}),
     ("HEAD of a page", "/src/A.elm", [], "HEAD", 200, {}),
     ("POST", "/notes.txt", ["Content-Length: 0"], "POST", 405, {}),
+    ("Host of another site", "/notes.txt", ["Host: evil.example"], "GET", 421, {}),
     # hostile paths
     ("dot dot", "/src/../notes.txt", [], "GET", 404, {}),
     ("dot dot at the start", "/../etc/passwd", [], "GET", 404, {}),
@@ -248,6 +249,7 @@ DECIDED = {
     "range reversed": "RFC 9110: an invalid range is ignored (Snap: 416)",
     "POST": "405 for methods other than GET and HEAD (as t5_serve.c; Elm compiles or serves)",
     "plus stays a plus": "`+` in a path is a plus (Snap decodes it as a space)",
+    "Host of another site": "421 on loopback, against DNS rebinding (Elm listens on 0.0.0.0 and has no check)",
     "NUL": "400 (as t5_serve.c; Snap: 404)",
     "bad UTF-8": "400 (as t5_serve.c)",
     "bad percent": "400 (as t5_serve.c)",
@@ -331,6 +333,7 @@ def cmdline(pid):
 def request(port, target, extra=(), method="GET", host="localhost:PORT", address="127.0.0.1", version="HTTP/1.1", timeout=300):
     """(status, {header: value}, body) of one request on its own connection; (0, {}, error) when there is no answer"""
     lines = ["%s %s %s" % (method, target, version)]
+    if any(e.lower().startswith("host:") for e in extra): host = None
     if host is not None: lines.append("Host: " + host.replace("PORT", str(port)))
     lines += list(extra) + ["Connection: close", "", ""]
     try:

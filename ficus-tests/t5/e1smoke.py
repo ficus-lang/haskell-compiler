@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,run,manifest,commands,repl,init,time]
+"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,run,manifest,commands,repl,reactor,init,time]
 T5-E1: the translated compiler (NEW, from e1build.py) against the Haskell one (REF) on what `make` and `init` do.
 
 suite  each program of ficus-tests/runall/suite.json: `make MAIN --output=main.c` in a copy of its project, the C byte for byte
@@ -11,6 +11,8 @@ manifest  elm.json with a "ficus" object: the C settings, a field that is not kn
        given: REF may be translated too, with the same mistake (T5-eq: every field was "unknown", byte strings compared by their place)
 commands  WIN-D4a: `install`, `diff`, `bump` and `gui` (pkgcmds.py), NEW against GEN or else REF
 repl      WIN-D4b1: `repl` on a pipe and Ctrl+C, Ctrl+D on a pseudo-terminal (replcmds.py), NEW against GEN or else REF
+reactor   WIN-D4b3: `reactor` (reactorcmds.py): the same requests, status, body and headers, NEW against GEN or else REF; that one against
+       Elm's reactor (bin/elm0193 of the workspace, when it is there): different only as decided
 init   `echo y | init` in an empty directory, every file it writes (and the exit code, the text)
 time   cold (fresh package home and project, every package built) and warm (a second `make`), RUNS times each, both:
        dx0's commands (init, the counter to HTML, Hello to .c) and test1's runner to .c; CPU s, peak MB, elapsed s
@@ -76,7 +78,7 @@ def main():
     ap.add_argument("--gen")
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-e1-smoke"))
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--only", default="suite,test1,run,manifest,commands,repl,init,time")
+    ap.add_argument("--only", default="suite,test1,run,manifest,commands,repl,reactor,init,time")
     a = ap.parse_args()
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
@@ -182,6 +184,13 @@ def main():
         rc, _, _, _, out = run([sys.executable, os.path.join(HERE, "replcmds.py"), "--new", comps["new"], "--ref", os.path.abspath(a.gen) if a.gen else comps["ref"], "--work", os.path.join(work, "repl")],
                                work, dict(os.environ), os.path.join(work, "repl.log"), limit=3600)
         say(rc == 0, "repl: %s" % out.strip().split("\n")[-1])
+        if rc: print(out[out.find("FAIL"):][:6000])
+
+    if "reactor" in only:
+        elm = os.path.join(W, "bin", "elm0193")
+        rc, _, _, _, out = run([sys.executable, os.path.join(HERE, "reactorcmds.py"), "--new", comps["new"], "--ref", os.path.abspath(a.gen) if a.gen else comps["ref"], "--work", os.path.join(work, "reactor")]
+                               + (["--elm", elm] if os.path.exists(elm) else []), work, dict(os.environ), os.path.join(work, "reactor.log"), limit=3600)
+        say(rc == 0, "reactor: %s" % out.strip().split("\n")[-1])
         if rc: print(out[out.find("FAIL"):][:6000])
 
     if "init" in only:

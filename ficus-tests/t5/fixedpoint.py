@@ -5,7 +5,7 @@ T5-FP: the fixed point of the self-hosted compiler.
   stage 1  the translation of this tree (t5), C1 made by FICUS (the Haskell compiler of the same tree), N1 = gcc C1
   stage 2  C2 made by N1 from the same translated sources, N2 = gcc C2
   stage 3  C3 made by N2 from the same translated sources
-  smoke    N2 against N1 on the programs of runall/suite.json and on the runner of test1; `run`, `test`, manifests, `install`, `diff`, `bump` and `gui` against FICUS (e1smoke.py)
+  smoke    N2 against N1 on the programs of runall/suite.json and on the runner of test1; `run`, `test`, manifests, `install`, `diff`, `bump`, `gui` and `reactor` against FICUS (e1smoke.py)
 The fixed point holds when C1 = C2 = C3, byte for byte (nothing is cut or ignored). Each make starts from a fresh project and a
 fresh package home, so no stage reads what another wrote. Every step runs as e1build.py's (systemd-run, MemoryMax=10G, no swap,
 timeout, /usr/bin/time); hashes, CPU time, peak memory and elapsed time are printed and written to WORK/fixedpoint.json.
@@ -121,7 +121,7 @@ def main():
 
     if a.end >= 2 and not a.no_smoke:
         rc = subprocess.run([sys.executable, os.path.join(HERE, "e1smoke.py"), "--new", exe(2), "--ref", exe(1), "--gen", os.path.abspath(a.compiler),
-                             "--work", os.path.join(work, "smoke"), "--only", "suite,test1,run,manifest,commands"]).returncode
+                             "--work", os.path.join(work, "smoke"), "--only", "suite,test1,run,manifest,commands,reactor"]).returncode
         results["smoke_exit"] = rc; save()
         bad += rc != 0
 
