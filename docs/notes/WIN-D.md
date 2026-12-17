@@ -171,3 +171,19 @@ the WebView2 runtime, a packed app that shows its page.
   (`Parse.RangeSugar`; a repl input `[1..3]` waits for more lines today). Reserved words: none are new, the set of 14 in `Parse.Variable.keywordSet` is Elm's. Contextual: `extern` (start of a declaration and a `"` on its line; then `task`, `async`), `derive` (start of a line
   in the `where` block of a type; that block is Ficus-mode already). **Elm inputs that would change meaning with `fic` on:** none valid that I found: `..` in an expression is an error in Elm (`1..2`, `[1..3]`); the one that is valid Elm and would be read as an extern is a function named
   `extern` whose first argument is a string pattern (`extern "a" = 1`). `categorize` calls `PE.expression` and `PD.declaration` directly, so the switch is one `P.setModes` with the bit of `RangeSugar.withFicus` there, and `fromRepl`'s `fromByteStringFic`. Not run.
+
+## D4b1: result
+
+Binary `elmficWIND4B1` (58673411); the self-hosted compiler of that commit by `e1build.py` (translate: `Repl` 42 declarations and `ReplEval` 13, 0 UNMAPPED, 0 PENDING; C 73 MB; `ficus-e1` 26 MB).
+
+- **Pseudo-terminal, `replpty.py --mode full`** (the Haskell repl): 21 checks, first run on `elmficWIND4C` (before any change), then on `elmficWIND4B1`: all ok on both. `--mode plain` (what both compilers share: multi-line, Ctrl+C at the prompt, in a multi-line input and in a running
+  evaluation, Ctrl+D at the prompt and in a multi-line input, one ELM_HOME warning): 12 checks, ok for the Haskell and the self-hosted compiler.
+- **`replcmds.py`** (a part of `e1smoke.py`, so the step `fixedpoint` runs it; also `e1smoke.py --only repl`): 40 checks, 0 failed: 34 scripts on a pipe (the 23 kinds of input of the design note, a compile error, a type error, a syntax error, a runtime crash, a crash in a definition,
+  an input that is not complete at the end of the pipe, a last line without `\n`, `\r\n`, the legacy backslash, `:reset`, `:exit`, `:quit`, `:help`, `--no-colors`, `--interpreter` with a missing program) with exit code, stdout and stderr byte for byte equal to the Haskell compiler's;
+  3 for the self-hosted compiler only (an interpreter that kills the child with SIGSEGV: the session goes on and keeps the state; the hidden command with wrong arguments exits 2; an interpreter that fails); the 3 terminal runs above. The Haskell compiler's own 34 scripts are equal to `elmficWIND4C`'s.
+  Each compiler has its own copy of `elm-home-difftest` as ELM_HOME; the repl wrote nothing in `~/.ficus` or `~/.elm`.
+- **Found while testing:** (1) the program that is tried must not run under `timeout`: it catches Ctrl+C and sends it on, so the repl gets two. (2) The translated program has threads and the signal can go to any: a `read` is not ended by EINTR; `t5_repl.c` has a pipe that the handler writes to and `poll` waits on.
+  (3) Each child said "ELM_HOME is deprecated" again on a terminal: the parent sets FICUS_HOME to the same folder for its children. (4) After Ctrl+D the terminal has no newline: the C adds it on a terminal (Haskeline's ESC E).
+- Gates: dx0 36 checks, 0 failed; t5 all equal (4 modules, 23 functions, 2284 cases, 23 checks of programs). `fixedpoint` is left to the post job.
+- **Not checked:** Windows (the `t5_repl.c` Windows part compiles with llvm-mingw `-fsyntax-only`, no run; Ctrl+C there is open: D4b-4); `fixedpoint` (a third stage that must build itself with the repl in it); a long session (memory over many inputs: each input is a new process, so none of the parent's);
+  how much slower each input is than in-process (not measured); a terminal other than the pty of the tests; non-UTF-8 input on the plain reader (Haskeline decodes with the locale); `rlwrap` in front of the self-hosted repl; the history file for the self-hosted repl (none).
