@@ -29,7 +29,9 @@ bench/gourdon/src/** : t1c4     # T1c-4: CountSplit.fic is its acceptance progra
 bench/gourdon/** : -
 .gitignore **/.gitignore : -
 # T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
-ficus-tools/t5/** ficus-tests/t5/** : t5 fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
+# WIN-D4b2: the server's own test first; the kernel's other modules are below it too
+ficus-tests/t5/serve.py ficus-tests/t5/serve/** : t5serve
+ficus-tools/t5/** ficus-tests/t5/** : t5 t5serve fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
 # packing the testers' build: no harness reads these
 scripts/dist*.sh scripts/Containerfile.static : -
 

@@ -10,6 +10,7 @@ module Kernel.IO exposing
     , proc, withCreateProcess, waitForProcess, readProcessWithExitCode
     , divertStdout, exitNow, nowMicros, execute
     , getFlag, setFlag, Deferred, deferred, defer, throwDeferred
+    , call
     )
 
 {-| What the compiler asks the system for (R23). The names and types are those of t5-io.tsv, the one table of these actions; the text of

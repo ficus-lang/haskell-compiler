@@ -1,0 +1,151 @@
+module ServeMain exposing (main)
+
+-- The program of serve.py (WIN-D4b2): Kernel.Serve with a few answers that the tests can tell apart. `ServeMain ADDRESS PORT`.
+
+import Kernel.ByteString
+import Kernel.IO
+import Kernel.Serve exposing (Content(..), Method(..), Range(..), Request, Response, Server)
+import T5.IO exposing (IO)
+
+
+main : T5.IO.Program
+main =
+    T5.IO.program
+        (T5.IO.chain Kernel.IO.getArgs
+            (\arguments ->
+                case arguments of
+                    [ address, number ] ->
+                        T5.IO.chain (Kernel.Serve.listen address (Maybe.withDefault -1 (String.toInt number)))
+                            (\server ->
+                                T5.IO.chain (say ("port " ++ String.fromInt (Kernel.Serve.portOf server)))
+                                    (\_ -> loop server)
+                            )
+
+                    _ ->
+                        say "usage: ServeMain ADDRESS PORT"
+            )
+        )
+
+
+say : String -> IO ()
+say text =
+    T5.IO.chain (Kernel.IO.putStrLn text) (\_ -> Kernel.IO.hFlush Kernel.IO.stdout)
+
+
+loop : Server -> IO ()
+loop server =
+    T5.IO.chain (Kernel.Serve.next server)
+        (\request ->
+            case request.path of
+                "/stop" ->
+                    T5.IO.chain (Kernel.Serve.respond server (plain 200 "bye"))
+                        (\_ -> T5.IO.chain (Kernel.Serve.close server) (\_ -> say "closed"))
+
+                "/none" ->
+                    loop server
+
+                _ ->
+                    T5.IO.chain
+                        (T5.IO.catchIO (answer server request)
+                            (\error ->
+                                Kernel.Serve.respond server (plain 404 (T5.IO.showIOException error))
+                            )
+                        )
+                        (\_ -> loop server)
+        )
+
+
+answer : Server -> Request -> IO ()
+answer server request =
+    let
+        path =
+            request.path
+    in
+    if path == "/big" then
+        Kernel.Serve.respond server (plain 200 (String.repeat 300000 "0123456789"))
+
+    else if path == "/empty" then
+        Kernel.Serve.respond server (plain 200 "")
+
+    else if path == "/304" then
+        Kernel.Serve.respond server { status = 304, headers = [ ( "Last-Modified", "x" ) ], content = Bytes (Kernel.ByteString.fromString "not sent") }
+
+    else if path == "/busy" then
+        -- a compile: nothing is served for a second
+        T5.IO.chain Kernel.IO.nowMicros
+            (\start -> T5.IO.chain (wait (start + 1000000)) (\_ -> Kernel.Serve.respond server (plain 200 "done")))
+
+    else if String.startsWith "/header/" path then
+        Kernel.Serve.respond server { status = 200, headers = [ ( "X-Test", String.dropLeft 8 path ) ], content = Bytes Kernel.ByteString.empty }
+
+    else if String.startsWith "/name/" path then
+        Kernel.Serve.respond server { status = 200, headers = [ ( String.dropLeft 6 path, "x" ) ], content = Bytes Kernel.ByteString.empty }
+
+    else if String.startsWith "/status/" path then
+        Kernel.Serve.respond server (plain (Maybe.withDefault 0 (String.toInt (String.dropLeft 8 path))) "status")
+
+    else if String.startsWith "/part/" path then
+        Kernel.Serve.respond server { status = 200, headers = [], content = Part "big.bin" (Maybe.withDefault 0 (String.toInt (String.dropLeft 6 path))) 10 }
+
+    else if String.startsWith "/file/" path then
+        file server (String.dropLeft 6 path) request.range
+
+    else
+        Kernel.Serve.respond server (plain 200 (show request))
+
+
+wait : Int -> IO ()
+wait until =
+    T5.IO.chain Kernel.IO.nowMicros
+        (\now ->
+            if now < until then
+                wait until
+
+            else
+                T5.IO.ok ()
+        )
+
+
+file : Server -> String -> Maybe String -> IO ()
+file server name range =
+    case range of
+        Nothing ->
+            Kernel.Serve.respond server { status = 200, headers = [], content = File name }
+
+        Just text ->
+            T5.IO.chain (Kernel.Serve.fileSize name)
+                (\size ->
+                    case Kernel.Serve.byteRange size text of
+                        Whole ->
+                            Kernel.Serve.respond server { status = 200, headers = [], content = File name }
+
+                        Only start length ->
+                            Kernel.Serve.respond server
+                                { status = 206
+                                , headers = [ ( "Content-Range", "bytes " ++ String.fromInt start ++ "-" ++ String.fromInt (start + length - 1) ++ "/" ++ String.fromInt size ) ]
+                                , content = Part name start length
+                                }
+
+                        Outside ->
+                            Kernel.Serve.respond server { status = 416, headers = [ ( "Content-Range", "bytes */" ++ String.fromInt size ) ], content = Bytes Kernel.ByteString.empty }
+                )
+
+
+plain : Int -> String -> Response
+plain status text =
+    { status = status, headers = [ ( "Content-Type", "text/plain;charset=utf-8" ) ], content = Bytes (Kernel.ByteString.fromString text) }
+
+
+show : Request -> String
+show request =
+    String.join "\n"
+        [ if request.method == Head then
+            "HEAD"
+
+          else
+            "GET"
+        , request.path
+        , Maybe.withDefault "-" request.ifModifiedSince
+        , Maybe.withDefault "-" request.range
+        , Maybe.withDefault "-" request.host
+        ]

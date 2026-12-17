@@ -25,7 +25,7 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 | D4a (done, below) | `install`, `diff`, `bump`, `gui` in the self-hosted compiler, on Linux | 120 | a difference from the Haskell compiler |
 | D4c (done, below) | `gui` on Windows; the lock of `diff` | 60 | a Windows host that needs files not here |
 | D4b1 (done, below) | `repl` in the self-hosted compiler, on Linux, with plain lines | 450 | the Haskell repl must not lose anything |
-| D4b | `reactor`, `publish`; `repl` with an editor, on Windows | open | `reactor` needs a web server, `repl` a line editor and the Windows console |
+| D4b | `reactor`, `publish`; `repl` with an editor, on Windows (docs/notes/WIN-D4B.md: design, slices, the server of D4b-2) | open | `reactor` needs a web server, `repl` a line editor and the Windows console |
 | D5 | a kit for real Windows with `ficus.exe`, a filled cache, checks like WIN-C's; signing, the archive | 200 | virus scanners, SmartScreen |
 
 ## D1: decisions
