@@ -125,6 +125,8 @@ terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run /
 # WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
 terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
 ficus-tests/t5/wingui.py ficus-tests/t5/winsmoke.py ficus-tests/t5/pkgcmds.py : winself
+# WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)
+terminal/src/Repl.hs terminal/src/ReplEval.hs terminal/src/ReplInput.hs terminal/src/SelfMain.hs terminal/src/Commands.hs ficus-tools/t5/kernel/t5_repl.c ficus-tools/t5/kernel/Terminal/ReplInput.fic ficus-tests/repl/** : t5 fixedpoint winself
 ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile

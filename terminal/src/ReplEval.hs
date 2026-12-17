@@ -38,7 +38,6 @@ import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
 import qualified ReplInput
-import System.FilePath ((</>))
 
 import Control.Applicative ((<|>))
 import qualified Data.ByteString as BS
