@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""replcmds.py --new EXE --ref EXE [--work DIR] [--only pipe,pty] [--keep]
+"""replcmds.py --new EXE --ref EXE [--work DIR] [--only pipe,child,pty] [--keep]
 WIN-D4b1: `repl`, the self-hosted compiler (NEW: plain lines, each input evaluated in a child process of its own executable) against the
 Haskell one (REF: Haskeline, in-process): exit code, stdout and stderr, byte for byte.
 
 pipe  scripts on a pipe: expressions, definitions, types, imports, multi-line input, the commands, errors of the compiler and of the program,
       an input that is not complete at the end, --no-colors, --interpreter with a missing program
+child NEW only: a fault of the child that evaluates (it is killed by SIGSEGV, by a made-up interpreter) loses one input and not the session;
+      the hidden command with arguments that are not its own
 pty   Ctrl+C and Ctrl+D on a pseudo-terminal (ficus-tests/repl/replpty.py, mode plain) for both; the Haskell compiler's own editor features
       (mode full: history file, arrow keys, completion, prefilled text) for REF only
 
@@ -68,7 +70,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--new", required=True); ap.add_argument("--ref", required=True)
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-repl"))
-    ap.add_argument("--only", default="pipe,pty")
+    ap.add_argument("--only", default="pipe,child,pty")
     a = ap.parse_args()
     only = a.only.split(",")
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
@@ -97,6 +99,21 @@ def main():
             if not same:
                 for k in ("new", "ref"):
                     print("  %s: exit %d\n    stdout %r\n    stderr %r" % (k, got[k][0], got[k][1][-1200:], got[k][2][-1200:]))
+
+    if "child" in only:
+        d = os.path.join(work, "cwd-child"); os.makedirs(d)
+        home = e1smoke.fresh_home(os.path.join(work, "home-child"))
+        # an interpreter that kills the process that started it (the child of `repl`) when the program has the word CRASHME, otherwise it is node
+        script = os.path.join(work, "crashing-interpreter.sh")
+        open(script, "w").write("#!/bin/sh\nf=$(mktemp)\ncat > \"$f\"\nif grep -q CRASHME \"$f\"; then kill -SEGV $PPID; sleep 5; exit 1; fi\nnode < \"$f\"\ncode=$?\nrm -f \"$f\"\nexit $code\n")
+        os.chmod(script, 0o755)
+        code, out, err = run(comps["new"], ["repl", "--no-colors", "--interpreter", script], d, e1smoke.env_for(home), b"x = 1\n\"CRASHME\"\nx + 1\n:exit\n")
+        text = out.decode(errors="replace")
+        say(code == 0 and "1 : number" in text and "2 : number" in text and text.count("> ") >= 4, "child: killed by SIGSEGV loses one input, the session goes on and keeps x (exit %d, %r)" % (code, text[-200:]))
+        code, out, err = run(comps["new"], ["__repl-eval", "a"], d, e1smoke.env_for(home), b"")
+        say(code == 2 and not out, "child: the hidden command with wrong arguments: exit 2 (%d)" % code)
+        code, out, err = run(comps["new"], ["repl", "--no-colors", "--interpreter", "/bin/false"], d, e1smoke.env_for(home), b"1 + 1\n2 + 2\n")
+        say(code == 0, "child: an interpreter that fails: the session goes on, exit 0 (%d)" % code)
 
     if "pty" in only:
         for label, exe, mode in (("new", comps["new"], "plain"), ("ref", comps["ref"], "plain"), ("ref", comps["ref"], "full")):
