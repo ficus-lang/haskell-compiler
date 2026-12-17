@@ -18,6 +18,7 @@ import qualified Crash
 import qualified String as S
 
 import qualified AST.Canonical as Can
+import qualified AST.Constraints as Constraints
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
@@ -122,7 +123,11 @@ print ansi localizer home name tipe =
   let
     value = JsName.toBuilder (JsName.fromGlobal home name)
     toString = JsName.toBuilder (JsName.fromKernel Module.kernel_debug [N.ascii|toAnsiString|])
-    tipeDoc = RT.canToDoc localizer RT.None tipe
+    tipeDoc = RT.canToDoc localizer RT.None shown
+    -- REPL-FIC: a definition without annotation whose requirements were inferred shows its type, not its `$where` scheme
+    shown = case Constraints.unwrap tipe of
+      Just (real, _) | Constraints.isInferred tipe -> real
+      _ -> tipe
     bool = if ansi then "true" else "false"
   in
   "var _value = " <> toString <> "(" <> bool <> ", " <> value <> ");\n\
