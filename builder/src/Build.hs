@@ -1073,7 +1073,9 @@ data ReplArtifacts =
 
 fromRepl :: File.Writer R.PROJECT -> R.Root -> R.Stuff -> Details.Details -> B.ByteString -> IO (Either Exit.Repl ReplArtifacts)
 fromRepl writer root stuff details source =
-  do  env@(Env _ _ _ projectType _ _ _ _) <- makeEnv Reporting.ignorer root stuff details
+  do  env0 <- makeEnv Reporting.ignorer root stuff details
+      -- REPL-FIC: makeEnv adds the overlay directory to an application only; the repl's own project is a package
+      env@(Env _ _ _ projectType _ _ _ _) <- withOverlayDir env0
       result <- Parse.fromByteStringRepl projectType source
       case result of
         Left syntaxError ->
@@ -1101,6 +1103,15 @@ fromRepl writer root stuff details source =
                       writeDetails writer stuff details results
                       depsStatus <- checkDeps stuff resultMVars deps Details.zero
                       finalizeReplArtifacts env source modul depsStatus resultMVars results
+
+
+withOverlayDir :: Env -> IO Env
+withOverlayDir env@(Env key root stuff projectType srcDirs buildID locals foreigns) =
+  case projectType of
+    Parse.Application -> return env
+    Parse.Package _ ->
+      do  extra <- Flags.getExtraSrcDir
+          return $ Env key root stuff projectType (srcDirs ++ maybe [] (\d -> [AbsoluteSrcDir d]) extra) buildID locals foreigns
 
 
 finalizeReplArtifacts :: Env -> B.ByteString -> Src.Module -> DepsStatus -> ResultDict -> Map.Map Module.Name Result -> IO (Either Exit.Repl ReplArtifacts)

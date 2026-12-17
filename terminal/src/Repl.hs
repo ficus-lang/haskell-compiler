@@ -312,7 +312,8 @@ attemptDeclOrExpr lines =
             PD.Alias _ (A.At _ (Src.Alias (A.At _ name) _ _  )) -> ifDone lines (Type name src)
             PD.Port  _ _                                        -> pure $ Done Port
 
-        Left declPosition
+        Left (Failure declPosition declRange)
+          | declRange -> pure $ Done (Decl [N.ascii|ERR|] src)
           | startsWithKeyword "type" lines -> ifFail lines (Type (T.nameFromString [S.ascii|ERR|]) src)
           | startsWithKeyword "port" lines -> pure $ Done Port
           | otherwise ->
@@ -321,7 +322,10 @@ attemptDeclOrExpr lines =
                     Right _ ->
                       ifDone lines (Expr src)
 
-                    Left exprPosition ->
+                    Left (Failure _ True) ->
+                      pure $ Done (Expr src)
+
+                    Left (Failure exprPosition False) ->
                       if exprPosition >= declPosition then
                         ifFail lines (Expr src)
                       else
@@ -359,7 +363,11 @@ startsWithKeyword keyword lines =
       c:_ -> not (Char.isAlphaNum c)
 
 
-toExprPosition :: BS.ByteString -> ES.Expr -> Cursor -> A.Position
+data Failure =
+  Failure A.Position Bool
+
+
+toExprPosition :: BS.ByteString -> ES.Expr -> Cursor -> Failure
 toExprPosition src expr cur =
   let
     decl = ES.DeclDef N.replValueToPrint (ES.DeclDefBody expr cur) cur
@@ -367,15 +375,16 @@ toExprPosition src expr cur =
   toDeclPosition src decl cur
 
 
-toDeclPosition :: BS.ByteString -> ES.Decl -> Cursor -> A.Position
+toDeclPosition :: BS.ByteString -> ES.Decl -> Cursor -> Failure
 toDeclPosition src decl c =
   let
     err = ES.ParseError (ES.Declarations decl c)
     report = ES.toReport (Code.toSource src) err
 
-    !(Report.Report _ (A.Region cur _) _ _) = report
+    !(Report.Report title (A.Region cur _) _ _) = report
   in
-  A.Position cur
+  -- REPL-FIC: more lines cannot repair `[a .. b]`
+  Failure (A.Position cur) (title == "RANGE IN A LIST")
 
 
 annotation :: P.Parser () N.Name
