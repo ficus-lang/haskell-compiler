@@ -116,6 +116,7 @@ executable ficus
         Diff
         GuiApp
         GuiCmd
+        ExecHost
         Init
         InitFiles
         Install

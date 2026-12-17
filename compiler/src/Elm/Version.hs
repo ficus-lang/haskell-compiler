@@ -17,6 +17,7 @@ module Elm.Version
   , encode
   --
   , parser
+  , fromChars
   --
   , eVersion, dVersion
   )
@@ -25,6 +26,7 @@ module Elm.Version
 
 import Prelude hiding (max)
 import qualified Data.Version as Version
+import qualified Data.Char as Char
 import Data.Bits ((.&.), (.|.), unsafeShiftL, unsafeShiftR)
 import GHC.Word (Word8, Word32, Word64)
 import qualified Paths_elm
@@ -222,3 +224,39 @@ chompWord32 pos end total =
 isDigit :: Word8 -> Bool
 isDigit word =
   0x30 {-0-} <= word && word <= 0x39 {-9-}
+
+
+
+-- FROM CHARS
+
+
+-- | WIN-D4a: what `parser` makes of the whole text, for an argument of the command line: without IO, so that the translated compiler
+-- (ficus-tools/t5) has it too
+fromChars :: String -> Maybe Version
+fromChars chars =
+  case numberFrom chars of
+    Just (major, '.' : afterMajor) ->
+      case numberFrom afterMajor of
+        Just (minor, '.' : afterMinor) ->
+          case numberFrom afterMinor of
+            Just (patch, "") -> Just (toVersion major minor patch)
+            _ -> Nothing
+
+        _ -> Nothing
+
+    _ -> Nothing
+
+
+numberFrom :: String -> Maybe (Word32, String)
+numberFrom chars =
+  case chars of
+    '0' : rest -> Just (0, rest)
+    char : _ | Char.isDigit char -> Just (digitsFrom 0 chars)
+    _ -> Nothing
+
+
+digitsFrom :: Word32 -> String -> (Word32, String)
+digitsFrom total chars =
+  case chars of
+    char : rest | Char.isDigit char -> digitsFrom (10 * total + fromIntegral (Char.ord char - 0x30)) rest
+    _ -> (total, chars)

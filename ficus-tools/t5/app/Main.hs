@@ -142,6 +142,8 @@ isKernel m = m `elem`
   , "Http", "Gzip", "Chmod"
   -- WIN-D3: duplicated handles, times, text with an encoding (`run` and `test`)
   , "CommandIO"
+  -- WIN-D4a: execv (`gui`)
+  , "ExecHost"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 

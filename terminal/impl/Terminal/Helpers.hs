@@ -7,20 +7,16 @@ module Terminal.Helpers
   where
 
 
-import qualified Data.ByteString.UTF8 as BS_UTF8
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Utf8 as Utf8
 import qualified System.FilePath as FP
-import qualified System.IO.Unsafe as Unsafe
 
 import Terminal (Parser(..))
 import qualified Deps.Registry as Registry
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
-import qualified Parse.Primitives as P
-import qualified Reporting.Annotation as A
 import qualified Reporting.Suggest as Suggest
 import qualified Root as R
 
@@ -41,10 +37,8 @@ version =
 
 
 parseVersion :: String -> Maybe V.Version
-parseVersion chars =
-  case Unsafe.unsafePerformIO $ P.fromByteString V.parser A.Position (BS_UTF8.fromString chars) of
-    Right vsn -> Just vsn
-    Left _    -> Nothing
+parseVersion =
+  V.fromChars
 
 
 suggestVersion :: String -> IO [String]
@@ -113,10 +107,8 @@ package =
 
 
 parsePackage :: String -> Maybe Pkg.Name
-parsePackage chars =
-  case Unsafe.unsafePerformIO $ P.fromByteString Pkg.parser A.Position (BS_UTF8.fromString chars) of
-    Right pkg -> Just pkg
-    Left _    -> Nothing
+parsePackage =
+  Pkg.fromChars
 
 
 suggestPackages :: String -> IO [String]

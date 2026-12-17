@@ -1,0 +1,13 @@
+module Terminal.ExecHost exposing (execHost)
+
+-- terminal/src/ExecHost.hs (kernel, by hand; WIN-D4a): this process becomes the GUI host.
+
+import Kernel.IO
+import T5.IO exposing (IO)
+
+
+{-| It comes back only with a failure.
+-}
+execHost : String -> List String -> IO a
+execHost host arguments =
+    T5.IO.chain (Kernel.IO.execute host arguments) (\_ -> T5.IO.exitFailure)

@@ -886,3 +886,34 @@ int t5_io_now(int64_t *ok) {
   *ok = (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
   return 0;
 }
+
+
+/* ---- for `gui` (Terminal.ExecHost; WIN-D4a) */
+
+/* this process becomes the program p with the arguments args, each ended by NUL: it comes back only with a failure */
+int t5_io_exec(const char *p, size_t n, const char *args, size_t m, fic_str *err) {
+#ifdef _WIN32
+  (void)args; (void)m;
+  return fail_with(err, UNSUPPORTED_OPERATION, "execv", "not written for Windows yet", p, n);
+#else
+  char *path = c_path(p, n), **argv, *all;
+  size_t i, count = 0;
+  int e;
+  if (path == NULL) return fail_nul(err, p, n);
+  for (i = 0; i < m; i++) count += args[i] == 0;
+  argv = need(malloc((count + 2) * sizeof *argv));
+  all = need(malloc(m + 1));
+  if (m) memcpy(all, args, m);
+  argv[0] = path;
+  argv[count + 1] = NULL;
+  for (i = 1; i <= count; i++) { argv[i] = all; all += strlen(all) + 1; }
+  fflush(stdout);
+  signal(SIGPIPE, SIG_DFL);      /* the runtime has a handler; exec would keep GHC's "ignore" */
+  execv(path, argv);
+  e = errno;
+  all = need(malloc(n + 12));
+  memcpy(all, "cannot run ", 11);
+  memcpy(all + 11, path, n + 1);
+  return fail_errno(err, e, all, NULL, 0);
+#endif
+}

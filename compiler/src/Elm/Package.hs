@@ -25,12 +25,14 @@ module Elm.Package
   , keyDecoder
   --
   , parser
+  , fromChars
   )
   where
 
 
 import Control.Monad (liftM2)
 import qualified Data.ByteString.Builder as B
+import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Utf8 as Utf8
@@ -340,3 +342,46 @@ chompName isGoodChar pos end prevWasDash =
         chompName isGoodChar (P.plus pos 1) end True
     else
       (# True, pos #)
+
+
+
+-- FROM CHARS
+
+
+-- | WIN-D4a: what `parser` makes of the whole text, for an argument of the command line: without IO, so that the translated compiler
+-- (ficus-tools/t5) has it too. As there, an author may end with a dash and a project may not.
+fromChars :: String -> Maybe Name
+fromChars chars =
+  case break (== '/') chars of
+    (author, '/' : project)
+      | isName isAlphaOrDigitChar isAlphaOrDigitChar True author
+          && isName Char.isAsciiLower isLowerOrDigitChar False project ->
+          Just (Name (Author (S.fromChars author)) (Project (S.fromChars project)))
+
+    _ ->
+      Nothing
+
+
+isName :: (Char -> Bool) -> (Char -> Bool) -> Bool -> String -> Bool
+isName isGoodStart isGoodInner dashAtEnd chars =
+  case chars of
+    char : rest -> isGoodStart char && length chars < 256 && isInner isGoodInner dashAtEnd False rest
+    "" -> False
+
+
+isInner :: (Char -> Bool) -> Bool -> Bool -> String -> Bool
+isInner isGoodInner dashAtEnd prevWasDash chars =
+  case chars of
+    "" -> dashAtEnd || not prevWasDash
+    '-' : rest -> not prevWasDash && isInner isGoodInner dashAtEnd True rest
+    char : rest -> isGoodInner char && isInner isGoodInner dashAtEnd False rest
+
+
+isAlphaOrDigitChar :: Char -> Bool
+isAlphaOrDigitChar char =
+  Char.isAsciiLower char || Char.isAsciiUpper char || Char.isDigit char
+
+
+isLowerOrDigitChar :: Char -> Bool
+isLowerOrDigitChar char =
+  Char.isAsciiLower char || Char.isDigit char

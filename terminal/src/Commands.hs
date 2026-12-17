@@ -7,12 +7,16 @@ module Commands
   , run
   , test
   , versionCmd
+  , gui
+  , install
+  , bump
+  , diff
   , stack
   , reflow
   )
   where
 
--- T5-E1: `init`, `make` and `version` (WIN-D3: `run` and `test`), out of Main, so that SelfMain (the translated compiler's main) has them too.
+-- T5-E1: `init`, `make` and `version` (WIN-D3: `run` and `test`; WIN-D4a: `install`, `diff`, `bump` and `gui`), out of Main, so that SelfMain (the translated compiler's main) has them too.
 
 import Prelude hiding (init)
 import qualified Data.List as List
@@ -22,10 +26,14 @@ import qualified Ficus.Dist as Dist
 import Terminal
 import Terminal.Helpers
 
+import qualified Bump
+import qualified Diff
 import qualified FicusTest
 import qualified GuiApp
+import qualified GuiCmd
 import qualified Init
 import qualified InitFiles
+import qualified Install
 import qualified Make
 import qualified Native
 import qualified Run
@@ -205,6 +213,109 @@ testFile =
     , _suggest = \_ -> return []
     , _examples = \_ -> return ["tests", "tests/Example.elm"]
     }
+
+
+
+-- GUI (G1)
+
+
+-- | for the overview of `ficus --help` only: main hands `gui` to GuiCmd before this parser
+gui :: Terminal.Command
+gui =
+  let
+    summary =
+      "Ficus: desktop apps. `ficus gui run PAGE.html` opens a window on a page;\
+      \ `ficus gui pack PAGE.html -o OUT` packs it into one executable."
+  in
+  Terminal.command "gui" (Common summary) "" P.empty noArgs noFlags (\() () -> GuiCmd.run (GuiCmd.parse []))
+
+
+
+-- INSTALL
+
+
+install :: Terminal.Command
+install =
+  let
+    details =
+      "The `install` command fetches packages from <https://package.elm-lang.org> for\
+      \ use in your project:"
+
+    example =
+      stack
+        [ reflow
+            "For example, if you want to get packages for HTTP and JSON, you would say:"
+        , P.indent 4 $ P.green $ P.vcat $
+              [ "ficus install elm/http"
+              , "ficus install elm/json"
+              ]
+        , reflow
+            "Notice that you must say the AUTHOR name and PROJECT name! After running those\
+            \ commands, you could say `import Http` or `import Json.Decode` in your code."
+        , reflow
+            "What if two projects use different versions of the same package? No problem!\
+            \ Each project is independent, so there cannot be conflicts like that!"
+        ]
+
+    installArgs =
+      oneOf
+        [ require0 Install.NoArgs
+        , require1 Install.Install package
+        ]
+  in
+  Terminal.command "install" Uncommon details example installArgs noFlags Install.run
+
+
+
+-- BUMP
+
+
+bump :: Terminal.Command
+bump =
+  let
+    details =
+      "The `bump` command figures out the next version number based on API changes:"
+
+    example =
+      reflow
+        "Say you just published version 1.0.0, but then decided to remove a function.\
+        \ I will compare the published API to what you have locally, figure out that\
+        \ it is a MAJOR change, and bump your version number to 2.0.0. I do this with\
+        \ all packages, so there cannot be MAJOR changes hiding in PATCH releases in Ficus!"
+  in
+  Terminal.command "bump" Uncommon details example noArgs noFlags Bump.run
+
+
+
+-- DIFF
+
+
+diff :: Terminal.Command
+diff =
+  let
+    details =
+      "The `diff` command detects API changes:"
+
+    example =
+      stack
+        [ reflow
+            "For example, to see what changed in the HTML package between\
+            \ versions 1.0.0 and 2.0.0, you can say:"
+        , P.indent 4 $ P.green $ "ficus diff elm/html 1.0.0 2.0.0"
+        , reflow
+            "Sometimes a MAJOR change is not actually very big, so\
+            \ this can help you plan your upgrade timelines."
+        ]
+
+    diffArgs =
+      oneOf
+        [ require0 Diff.CodeVsLatest
+        , require1 Diff.CodeVsExactly version
+        , require2 Diff.LocalInquiry version version
+        , require3 Diff.GlobalInquiry package version version
+        ]
+  in
+  Terminal.command "diff" Uncommon details example diffArgs noFlags Diff.run
 
 
 

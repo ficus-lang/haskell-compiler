@@ -1,4 +1,4 @@
-{-# LANGUAGE ForeignFunctionInterface, PatternGuards #-}
+{-# LANGUAGE PatternGuards #-}
 module GuiCmd
   ( Command(..)
   , parse
@@ -13,19 +13,12 @@ module GuiCmd
 
 
 import qualified Data.List as List
-import Foreign.C.Error (throwErrno)
-import Foreign.C.String (CString)
-import Foreign.C.Types (CInt(..))
-import Foreign.Marshal.Array (withArray0)
-import Foreign.Marshal.Utils (withMany)
-import Foreign.Ptr (Ptr, nullPtr)
-import qualified GHC.Foreign
-import GHC.IO.Encoding (getFileSystemEncoding)
 import qualified System.Directory as Dir
 import qualified System.Exit as Exit
 import qualified System.FilePath as FP
-import System.IO (hFlush, hPutStr, stderr, stdout)
+import System.IO (hPutStr, stderr)
 
+import ExecHost (execHost)
 import qualified GuiApp
 import qualified Reporting.Exit as Report
 
@@ -126,25 +119,3 @@ noIdProblem out =
   ++ "and " ++ show (FP.takeBaseName out) ++ " has none. Give one:\n"
   ++ "\n"
   ++ "    ficus gui pack page.html -o app --id myapp"
-
-
-
--- EXEC
-
-
-foreign import ccall unsafe "unistd.h execv" c_execv :: CString -> Ptr CString -> IO CInt
-
-foreign import ccall unsafe "signal.h signal" c_signal :: CInt -> Ptr () -> IO (Ptr ())
-
-
-execHost :: FilePath -> [String] -> IO a
-execHost host args =
-  do  hFlush stdout
-      encoding <- getFileSystemEncoding
-      let withString = GHC.Foreign.withCString encoding
-      withString host $ \path ->
-        withMany withString (host : args) $ \argv ->
-          withArray0 nullPtr argv $ \array ->
-            do  _ <- c_signal 13 nullPtr     -- SIGPIPE back to its default: GHC ignores it, and exec would keep that
-                _ <- c_execv path array
-                throwErrno ("cannot run " ++ host)
