@@ -1,4 +1,4 @@
-# WIN-D4b: `reactor` and `repl` in the self-hosted compiler (design, 2026-12-17)
+# WIN-D4b: `reactor` and `repl` in the self-hosted compiler (design, 2026-12-17; the server, D4b-2, is at the end)
 
 Branch `design/win-d4b` from feat/win-d4a 10f51dc2. No code. Measured with `t5 preview` on that commit, `elmficWIND4A` and the stage 1 of WIN-D4a, on Linux.
 `publish` is not part of this note (5 UNMAPPED: a file's size, and pipes for git).
@@ -134,3 +134,38 @@ This matters for Windows first: the Linux release can stay the Haskell compiler.
 
 Real Windows, for everything here; a browser (only curl); stopping a running evaluation with Ctrl+C; memory of the self-hosted compiler over many compiles in one process; whether
 isocline builds with our flags and llvm-mingw, and its quality. All line counts of new code are estimates.
+
+## D4b-2: the server (branch `feat/win-d4b2`, from this note and feat/win-d4c 130b738e)
+
+**Decided by the user:** loopback by default, `--host=ADDRESS` for another address; `reactor` compiles `.fic` too; no file watching, no live reload.
+
+`t5_serve.c` (one file for Linux and Windows) and `Kernel/Serve.fic`. No command uses them yet. `listen` address port, then `next` (waits for a request) and `respond` in turn; `close`
+finishes the answers on their way (at most 5 s). An answer is bytes, a file, or a part of a file; `byteRange` reads a Range header.
+
+**localhost and ::1.** Here `localhost` is ::1 first. A server on 127.0.0.1 alone is reached only when the client tries the second address after the first is refused; and when
+another program has the port on ::1 alone, http://localhost:PORT shows that program. So the address `localhost` means both, 127.0.0.1 and ::1: both loopback, nothing
+for the network. Without IPv6 it is 127.0.0.1 alone; a port that another program has on ::1 is an error. `127.0.0.1` still means that address alone.
+**D4b-3 should take `localhost` as its default**, since it prints that name. Other names are not looked up.
+
+**What C guarantees about the path** (the whole text is at the head of `t5_serve.c`):
+
+- it begins with `/`, ends before the first `?` (the query is dropped), and is decoded exactly once: not again in Ficus;
+- it is valid UTF-8 and has no NUL; a wrong percent code, `%00`, a space or a `#` in the request is answered with 400.
+
+**Not guaranteed, so for D4b-3:** `.` and `..` parts; `//`, also at the beginning (a redirect to the path `//host/` would leave the site); `\` and drives (`C:`, streams `a:b`); control
+characters other than NUL; device names (`NUL` is refused when the file is opened, because it is no disk file); a dot or space at the end; hidden files. `%2F` is a `/` like any other.
+
+**Refused in C, never seen by Ficus:** 400 for what is not HTTP/1.x line by line (bare line feeds, a whole address, no Host in HTTP/1.1, two Hosts); 405 for other methods; 408; 431 over
+16 KB; 505 for another version. Ficus's own mistakes: no answer gives 500; a line end in a header, or a header that the server writes itself, makes `respond` fail, and another answer can be given.
+
+**Limits:** 64 connections; 15 s for the whole head of a request; 30 s without a byte taken from an answer; 2 s for the client to close afterwards. With all 64 places taken, the oldest
+connection without a request goes after 1 s. While Ficus works (a compile), nothing is sent or read, and these times stand still. 64 clients that read slowly but steadily do block others.
+
+**Different from Snap:** a Range whose end is behind the file is cut at the end (RFC 9110), where Snap answers 416 (read in its source); POST is 405 (Snap serves the file); always
+`Connection: close` and a length.
+
+**Test:** `ficus-tests/t5/serve.py`, gate step `t5serve` (2 minutes): the same requests to the program `serve/ServeMain.fic` on Linux with ASan and UBSan (187 checks) and under Wine
+without (185), 0 failed. The server was broken on purpose in 11 ways: the tests see 9. The other two: a length check that the next one covers, and the limit for one turn of a
+connection, which no test needs (a fast reader of 5 GB did not hold up the others even without it).
+
+**Not checked:** real Windows (also how long a browser there waits for a refused ::1), macOS, a computer without IPv6, a browser, more than 400 random requests under Wine (1500 on Linux).

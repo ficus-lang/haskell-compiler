@@ -24,7 +24,7 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 | D3 (done, below) | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 330 | `ficus test` writes and starts its own runner |
 | D4a (done, below) | `install`, `diff`, `bump`, `gui` in the self-hosted compiler, on Linux | 120 | a difference from the Haskell compiler |
 | D4c (done, below) | `gui` on Windows; the lock of `diff` | 60 | a Windows host that needs files not here |
-| D4b | `reactor`, `repl`, `publish` | open | `repl` needs a line editor, `reactor` a web server |
+| D4b | `reactor`, `repl` (docs/notes/WIN-D4B.md: design, slices, the server of D4b-2), `publish` | open | `repl` needs a line editor |
 | D5 | a kit for real Windows with `ficus.exe`, a filled cache, checks like WIN-C's; signing, the archive | 200 | virus scanners, SmartScreen |
 
 ## D1: decisions
