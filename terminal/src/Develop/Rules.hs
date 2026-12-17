@@ -155,7 +155,7 @@ hostAllowed maybeHost =
 withPort :: String -> String -> Bool
 withPort name host =
   List.isPrefixOf (name ++ ":") host
-  && let digits = drop (length name + 1) host in not (null digits) && all Char.isDigit digits
+  && let rest = drop (length name + 1) host in not (null rest) && all Char.isDigit rest
 
 
 -- | Is the address of --host one that only this computer reaches? Then requests must name it (hostAllowed).
@@ -485,8 +485,8 @@ fromCivil year month day =
   era * 146097 + doe - 719468
 
 
--- | Snap's parseHttpTime (strptime "%a, %d %b %Y %H:%M:%S GMT", names in any case, full or short): Nothing where Snap has 0, which no
--- file is older than.
+-- | Snap's parseHttpTime (glibc's strptime "%a, %d %b %Y %H:%M:%S GMT": names in any case, full or short, GMT as it is): Nothing where
+-- Snap has 0, which no file is older than.
 parseHttpDate :: String -> Maybe Int
 parseHttpDate string =
   case words (map (\c -> if c == ',' then ' ' else c) string) of
@@ -495,7 +495,7 @@ parseHttpDate string =
         (Just d, Just m, Just y, [hh, mm, ss]) ->
           case (digits hh, digits mm, digits ss) of
             (Just h, Just mi, Just s) ->
-              if knownName weekday dayNames && knownName month monthNames && map Char.toUpper zone == "GMT" && h < 24 && mi < 60 && s < 62 && y < 100000 then
+              if knownName weekday dayNames && knownName month monthNames && zone == "GMT" && h < 24 && mi < 60 && s < 62 && y < 100000 then
                 Just (fromCivil y m d * 86400 + h * 3600 + mi * 60 + s)
               else
                 Nothing
