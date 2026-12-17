@@ -88,7 +88,7 @@ def main():
         step("stage%d_make" % n, [by, "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c"], project, env, 7200)
 
     def gcc(n):
-        cmd = (["gcc", a.level, "-w", "-ffp-contract=off", "ficus-e1.c"] + kernels.sources()
+        cmd = (["gcc", a.level, "-w", "-ffp-contract=off", "ficus-e1.c"] + kernels.sources() + [os.path.join(s1, "t5_assets.c")]     # WIN-D4b3: stage 1's (e1build.py)
                + ["-I" + os.path.join(ROOT, "runtime"), "-o", "ficus-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
         step("stage%d_gcc" % n, cmd, os.path.join(work, "stage%d" % n, "project"), dict(os.environ), 7200)
 

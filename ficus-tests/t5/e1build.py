@@ -5,7 +5,8 @@ T5-E1: the whole compiler, translated, as a native executable (make, init, run a
 Steps (--from skips the earlier ones; their files must be in WORK):
   translate  t5 translate --subset all, with lib/ and kernel/ (as pilots.ficus)
   c          FICUS make src/Terminal/SelfMain.fic --output=ficus-e1.c (FICUS_SELFHOST=1, an ELM_HOME with elm/bytes)
-  gcc        gcc LEVEL -ffp-contract=off ficus-e1.c kernel/*.c -lm -lpthread -lz -lcurl -> WORK/project/ficus-e1
+  gcc        gcc LEVEL -ffp-contract=off ficus-e1.c kernel/*.c WORK/t5_assets.c -lm -lpthread -lz -lcurl -> WORK/project/ficus-e1
+             (WIN-D4b3: t5_assets.c, the files of reactor's pages, by ficus-tools/t5/assets.py with FICUS in the step c, or here if missing)
 Every step runs under systemd-run (MemoryMax=10G, no swap) and /usr/bin/time: CPU, peak memory and elapsed time are printed
 and written to WORK/e1build.json."""
 import argparse, glob, json, os, shutil, subprocess, sys, time
@@ -15,6 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(ROOT, "ficus-tools", "t5")
 sys.path.insert(0, os.path.join(TOOL, "check"))
 import kernels
+sys.path.insert(0, TOOL)
+import assets
 
 STEPS = ["translate", "c", "gcc"]
 
@@ -87,8 +90,10 @@ def main():
         results["c_file"] = {"bytes": size, "lines": lines}
         json.dump(results, open(report, "w"), indent=1)
         print("C: %d bytes, %d lines" % (size, lines))
+        assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
     if "gcc" in run:
-        cmd = (["gcc", a.level, "-w", "-ffp-contract=off"] + a.cc_extra.split() + ["ficus-e1.c"] + kernels.sources()
+        if not os.path.exists(os.path.join(work, "t5_assets.c")): assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
+        cmd = (["gcc", a.level, "-w", "-ffp-contract=off"] + a.cc_extra.split() + ["ficus-e1.c"] + kernels.sources() + [os.path.join(work, "t5_assets.c")]
                + ["-I" + os.path.join(ROOT, "runtime"), "-o", "ficus-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
         step("gcc", cmd, d, env, 7200)
         print("executable: %s (%d bytes)" % (os.path.join(d, "ficus-e1"), os.path.getsize(os.path.join(d, "ficus-e1"))))

@@ -61,6 +61,7 @@ executable ficus
         base,
         binary,
         bytestring,
+        case-insensitive,
         containers,
         crypton < 2.0,
         directory,
@@ -161,6 +162,8 @@ executable ficus
         -- from terminal/
         Develop.Generate.Help
         Develop.Generate.Index
+        Develop.Rules
+        Develop.Serve
         Develop.StaticFiles
         Develop.StaticFiles_TH
 

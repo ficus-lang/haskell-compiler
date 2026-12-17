@@ -65,7 +65,9 @@ def main():
     open(os.path.join(d, "ficus.manifest"), "w").write(MANIFEST)
     open(os.path.join(d, "ficus.rc"), "w").write('1 24 "ficus.manifest"\n')
     subprocess.run([a.mingw.replace("-clang", "-windres"), "ficus.rc", "ficus.res.o"], cwd=d, check=True)
-    files = kernels.sources() + [f for f in sorted(glob.glob(os.path.join(zlib, "*.c"))) if not os.path.basename(f).startswith("gz")]
+    # WIN-D4b3: the files of reactor's pages, as e1build.py left them (else written here)
+    if not os.path.exists(os.path.join(work, "t5_assets.c")): e1build.assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
+    files = kernels.sources() + [os.path.join(work, "t5_assets.c")] + [f for f in sorted(glob.glob(os.path.join(zlib, "*.c"))) if not os.path.basename(f).startswith("gz")]
     step("win-clang", [a.mingw, a.level, "-w", "-ffp-contract=off", "ficus.c"] + files + ["ficus.res.o", "-I" + os.path.join(e1build.ROOT, "runtime"), "-I" + zlib,
          "-o", "ficus.exe", "-lm", "-static"] + LIBS, dict(os.environ))
     exe = os.path.join(d, "ficus.exe")

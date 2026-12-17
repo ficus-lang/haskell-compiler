@@ -1,0 +1,67 @@
+module Terminal.Develop.StaticFiles exposing (cssPath, elmPath, lookup, waitingPath)
+
+-- terminal/src/Develop/StaticFiles.hs (kernel, by hand; WIN-D4b3, docs/notes/WIN-D4B.md): the files of `reactor`'s own pages. The Haskell
+-- compiler has them by Template Haskell; here they are C arrays in t5_assets.c, which ficus-tools/t5/assets.py writes when the compiler is
+-- built (elm.js: reactor/src made with --optimize, the same bytes as the Haskell compiler's), so that `ficus` stays one file.
+
+import Kernel.ByteString exposing (ByteString)
+import T5.FilePath
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+{-| The content and the MIME type of a path below the root (as Develop.Rules makes it: `_elm/elm.js`).
+-}
+lookup : String -> Maybe ( ByteString, ByteString )
+lookup path =
+    case List.filter (\( p, _, _ ) -> p == path) table of
+        ( _, which, mime ) :: _ ->
+            Just ( Kernel.ByteString.fromVector (assetRaw which), Kernel.ByteString.fromLatin1 mime )
+
+        [] ->
+            Nothing
+
+
+{-| The number is the place of the file in t5_assets.c (assets.py: FILES).
+-}
+table : List ( String, Int, String )
+table =
+    [ ( faviconPath, 0, "image/x-icon" )
+    , ( elmPath, 1, "application/javascript" )
+    , ( cssPath, 2, "text/css" )
+    , ( codeFontPath, 3, "font/ttf" )
+    , ( sansFontPath, 4, "font/ttf" )
+    ]
+
+
+faviconPath : String
+faviconPath =
+    "favicon.ico"
+
+
+waitingPath : String
+waitingPath =
+    T5.FilePath.combine "_elm" "waiting.gif"
+
+
+elmPath : String
+elmPath =
+    T5.FilePath.combine "_elm" "elm.js"
+
+
+cssPath : String
+cssPath =
+    T5.FilePath.combine "_elm" "styles.css"
+
+
+codeFontPath : String
+codeFontPath =
+    T5.FilePath.combine "_elm" "source-code-pro.ttf"
+
+
+sansFontPath : String
+sansFontPath =
+    T5.FilePath.combine "_elm" "source-sans-pro.ttf"
+
+
+extern "t5_asset" assetRaw : Int -> Vector Word8

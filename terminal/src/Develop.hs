@@ -2,22 +2,26 @@
 module Develop
   ( Flags(..)
   , run
+  , child
   )
   where
 
+-- WIN-D4b3 (docs/notes/WIN-D4B.md): `reactor` in both compilers. Develop.Rules decides every answer, Develop.Serve is the server (Snap in
+-- the Haskell compiler; Kernel.Serve in the self-hosted one, ficus-tools/t5/kernel/Terminal/Develop/Serve.fic). The default address is
+-- localhost (127.0.0.1 and ::1), and then a request must name it (421 against DNS rebinding); --host gives another one. The self-hosted
+-- compiler compiles each page in a child process of its own executable (`child`, the hidden command `__reactor-page`): a crash of the
+-- compiler is a page with status 500, and the server goes on.
 
-import Control.Applicative ((<|>))
-import Control.Monad (guard)
-import Control.Monad.Trans (MonadIO(liftIO))
-import qualified Data.ByteString.Builder as B
+import qualified Control.Exception as E
 import qualified Data.ByteString as BS
-import qualified Data.HashMap.Strict as HashMap
+import qualified Data.ByteString.Builder as B
 import qualified Data.NonEmptyList as NE
 import qualified System.Directory as Dir
-import System.FilePath as FP
-import Snap.Core hiding (path)
-import Snap.Http.Server
-import Snap.Util.FileServe
+import qualified System.Environment as Env
+import qualified System.Exit as Exit
+import qualified System.Info as Info
+import qualified System.IO as IO
+import qualified System.Process as Proc
 
 import qualified String as S
 
@@ -25,8 +29,8 @@ import qualified AST.Prim.Module as Module
 import qualified Build
 import qualified Elm.Details as Details
 import qualified Develop.Generate.Help as Help
-import qualified Develop.Generate.Index as Index
-import qualified Develop.StaticFiles as StaticFiles
+import qualified Develop.Rules as Rules
+import qualified Develop.Serve as Serve
 import qualified Generate.Html as Html
 import qualified Generate
 import qualified Reporting
@@ -42,111 +46,75 @@ import qualified Root as R
 data Flags =
   Flags
     { _port :: Maybe Int
+    , _host :: Maybe String
     }
 
 
 run :: () -> Flags -> IO ()
-run () (Flags maybePort) =
+run () (Flags maybePort maybeHost) =
   do  let port = maybe 8000 id maybePort
-      putStrLn $ "Go to http://localhost:" ++ show port ++ " to see your project dashboard."
-      httpServe (config port) $
-        serveFiles
-        <|> serveDirectoryWith directoryConfig "."
-        <|> serveAssets
-        <|> error404
+      let host = maybe "localhost" id maybeHost
+      if not (Rules.validAddress host)
+        then
+          do  IO.hPutStrLn IO.stderr $
+                "The address " ++ show host ++ " is not one that reactor takes. Give localhost (the default: 127.0.0.1 and ::1, only this\
+                \ computer), or an IP address, such as --host=127.0.0.1, --host=::1 or --host=0.0.0.0 (every address of this computer)."
+              Exit.exitWith (Exit.ExitFailure 1)
+        else
+          do  if Serve.childPages then keepHomeForChildren else return ()
+              failure <- Serve.serve host port (ready host) (Rules.answer (Info.os == "mingw32") (Rules.isLoopback host) compilePage)
+              case failure of
+                Serve.PortInUse ->
+                  IO.hPutStrLn IO.stderr $
+                    "The port " ++ show port ++ " is in use on " ++ host ++ ": another program, perhaps another reactor, listens there.\
+                    \ Give another port, for example: --port=" ++ show (port + 1)
+
+                Serve.Unavailable why ->
+                  IO.hPutStrLn IO.stderr $
+                    "The reactor cannot listen on " ++ host ++ ", port " ++ show port ++ ": " ++ why
+              Exit.exitWith (Exit.ExitFailure 1)
 
 
-config :: Int -> Config Snap a
-config port =
-  setVerbose False $ setPort port $
-    setAccessLog ConfigNoLog $ setErrorLog ConfigNoLog $ defaultConfig
+ready :: String -> Int -> IO ()
+ready host port =
+  do  let shown = if elem ':' host then "[" ++ host ++ "]" else host
+      putStrLn $ "Go to http://" ++ shown ++ ":" ++ show port ++ " to see your project dashboard."
+      IO.hFlush IO.stdout
 
 
-
--- INDEX
-
-
-directoryConfig :: MonadSnap m => DirectoryConfig m
-directoryConfig =
-  fancyDirectoryConfig
-    { indexFiles = []
-    , indexGenerator = \pwd ->
-        do  modifyResponse $ setContentType "text/html;charset=utf-8"
-            writeBuilder =<< liftIO (Index.generate pwd)
-    }
-
-
-
--- NOT FOUND
-
-
-error404 :: Snap ()
-error404 =
-  do  modifyResponse $ setResponseStatus 404 "Not Found"
-      modifyResponse $ setContentType "text/html;charset=utf-8"
-      writeBuilder $ Help.makePageHtml (Module.fromString [S.ascii|NotFound|]) Nothing
-
-
-
--- SERVE FILES
-
-
-serveFiles :: Snap ()
-serveFiles =
-  do  path <- getSafePath
-      guard =<< liftIO (Dir.doesFileExist path)
-      serveElm path <|> serveFilePretty path
+-- | ELM_HOME alone makes each process say that it is deprecated (on a terminal; Root.warnElmHome, once per process): a child of ours would
+-- say it for every page. The home is FICUS_HOME for the children, which is the same folder. (As ReplEval's.)
+keepHomeForChildren :: IO ()
+keepHomeForChildren =
+  do  ficusHome <- Env.lookupEnv "FICUS_HOME"
+      elmHome <- Env.lookupEnv "ELM_HOME"
+      case (ficusHome, elmHome) of
+        (Nothing, Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
+        (Just "", Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
+        _ -> return ()
 
 
 
--- SERVE FILES + CODE HIGHLIGHTING
+-- PAGES
 
 
-serveFilePretty :: FilePath -> Snap ()
-serveFilePretty path =
-  let
-    possibleExtensions =
-      getSubExts (takeExtensions path)
-  in
-    case mconcat (map lookupMimeType possibleExtensions) of
-      Nothing ->
-        serveCode path
-
-      Just mimeType ->
-        serveFileAs mimeType path
+compilePage :: FilePath -> IO Serve.Response
+compilePage path =
+  if Serve.childPages
+    then inChild path
+    else Rules.sourcePage <$> pageOf path
 
 
-getSubExts :: String -> [String]
-getSubExts fullExtension =
-  if null fullExtension then
-    []
-  else
-    fullExtension : getSubExts (takeExtensions (drop 1 fullExtension))
-
-
-serveCode :: String -> Snap ()
-serveCode path =
-  do  code <- liftIO (BS.readFile path)
-      modifyResponse (setContentType "text/html")
-      writeBuilder $
-        Help.makeCodeHtml ('~' : '/' : path) (B.byteString code)
-
-
-
--- SERVE ELM
-
-
-serveElm :: FilePath -> Snap ()
-serveElm path =
-  do  guard (takeExtension path == ".elm")
-      modifyResponse (setContentType "text/html")
-      result <- liftIO $ compile path
+-- | The program, or the page of its errors (status 200, as Elm's).
+pageOf :: FilePath -> IO B.Builder
+pageOf path =
+  do  result <- compile path
       case result of
         Right builder ->
-          writeBuilder builder
+          return builder
 
         Left exit ->
-          writeBuilder $ Help.makePageHtml (Module.fromString [S.ascii|Errors|]) $ Just $
+          return $ Help.makePageHtml (Module.fromString [S.ascii|Errors|]) $ Just $
             Exit.toJson $ Exit.reactorToReport exit
 
 
@@ -168,91 +136,38 @@ compile path =
 
 
 
--- SERVE STATIC ASSETS
+-- CHILD PROCESS
 
 
-serveAssets :: Snap ()
-serveAssets =
-  do  path <- getSafePath
-      case StaticFiles.lookup path of
-        Nothing ->
-          pass
+-- | The page in a child of this program: it writes the page to a file of its own and ends with 0; anything else (a crash, a signal) is a
+-- page with status 500. The path is an argument after the hidden command, never a flag, also when it begins with `-`.
+inChild :: FilePath -> IO Serve.Response
+inChild path =
+  do  exe <- Env.getExecutablePath
+      directory <- Dir.getTemporaryDirectory
+      (out, handle) <- IO.openBinaryTempFile directory "reactor-page.html"
+      IO.hClose handle
+      E.finally
+        (do  code <- Proc.withCreateProcess (Proc.proc exe ["__reactor-page", path, out]) $ \_ _ _ process ->
+               Proc.waitForProcess process
+             case code of
+               Exit.ExitSuccess ->
+                 do  bytes <- BS.readFile out
+                     return (Rules.sourcePage (B.byteString bytes))
 
-        Just (content, mimeType) ->
-          do  modifyResponse (setContentType (mimeType <> ";charset=utf-8"))
-              writeBS content
-
-
-
--- MIME TYPES
-
-
-lookupMimeType :: FilePath -> Maybe BS.ByteString
-lookupMimeType ext =
-  HashMap.lookup ext mimeTypeDict
-
-
-(==>) :: a -> b -> (a,b)
-(==>) a b =
-  (a, b)
+               Exit.ExitFailure n ->
+                 return (Rules.crashPage path n))
+        (Dir.removeFile out)
 
 
-mimeTypeDict :: HashMap.HashMap FilePath BS.ByteString
-mimeTypeDict =
-  HashMap.fromList
-    [ ".asc"     ==> "text/plain"
-    , ".asf"     ==> "video/x-ms-asf"
-    , ".asx"     ==> "video/x-ms-asf"
-    , ".avi"     ==> "video/x-msvideo"
-    , ".bz2"     ==> "application/x-bzip"
-    , ".css"     ==> "text/css"
-    , ".dtd"     ==> "text/xml"
-    , ".dvi"     ==> "application/x-dvi"
-    , ".gif"     ==> "image/gif"
-    , ".gz"      ==> "application/x-gzip"
-    , ".htm"     ==> "text/html"
-    , ".html"    ==> "text/html"
-    , ".ico"     ==> "image/x-icon"
-    , ".jpeg"    ==> "image/jpeg"
-    , ".jpg"     ==> "image/jpeg"
-    , ".js"      ==> "text/javascript"
-    , ".json"    ==> "application/json"
-    , ".m3u"     ==> "audio/x-mpegurl"
-    , ".mov"     ==> "video/quicktime"
-    , ".mp3"     ==> "audio/mpeg"
-    , ".mp4"     ==> "video/mp4"
-    , ".mpeg"    ==> "video/mpeg"
-    , ".mpg"     ==> "video/mpeg"
-    , ".ogg"     ==> "application/ogg"
-    , ".otf"     ==> "font/otf"
-    , ".pac"     ==> "application/x-ns-proxy-autoconfig"
-    , ".pdf"     ==> "application/pdf"
-    , ".png"     ==> "image/png"
-    , ".qt"      ==> "video/quicktime"
-    , ".sfnt"    ==> "font/sfnt"
-    , ".sig"     ==> "application/pgp-signature"
-    , ".spl"     ==> "application/futuresplash"
-    , ".svg"     ==> "image/svg+xml"
-    , ".swf"     ==> "application/x-shockwave-flash"
-    , ".tar"     ==> "application/x-tar"
-    , ".tar.bz2" ==> "application/x-bzip-compressed-tar"
-    , ".tar.gz"  ==> "application/x-tgz"
-    , ".tbz"     ==> "application/x-bzip-compressed-tar"
-    , ".text"    ==> "text/plain"
-    , ".tgz"     ==> "application/x-tgz"
-    , ".ttf"     ==> "font/ttf"
-    , ".txt"     ==> "text/plain"
-    , ".wav"     ==> "audio/x-wav"
-    , ".wax"     ==> "audio/x-ms-wax"
-    , ".webm"    ==> "video/webm"
-    , ".webp"    ==> "image/webp"
-    , ".wma"     ==> "audio/x-ms-wma"
-    , ".wmv"     ==> "video/x-ms-wmv"
-    , ".woff"    ==> "font/woff"
-    , ".woff2"   ==> "font/woff2"
-    , ".xbm"     ==> "image/x-xbitmap"
-    , ".xml"     ==> "text/xml"
-    , ".xpm"     ==> "image/x-xpixmap"
-    , ".xwd"     ==> "image/x-xwindowdump"
-    , ".zip"     ==> "application/zip"
-    ]
+-- | `__reactor-page PATH OUT`: the page of PATH into the file OUT.
+child :: [String] -> IO ()
+child args =
+  case args of
+    [path, out] ->
+      do  builder <- pageOf path
+          B.writeFile out builder
+
+    _ ->
+      do  IO.hPutStrLn IO.stderr "__reactor-page: this hidden command of reactor takes a source file and an output file"
+          Exit.exitWith (Exit.ExitFailure 2)
