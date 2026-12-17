@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""replcmds.py --new EXE --ref EXE [--work DIR] [--only pipe,child,pty] [--keep]
+"""replcmds.py --new EXE --ref EXE [--work DIR] [--only pipe,fic,elm,child,pty] [--elm ELM] [--keep]
 WIN-D4b1: `repl`, the self-hosted compiler (NEW: plain lines, each input evaluated in a child process of its own executable) against the
 Haskell one (REF: Haskeline, in-process): exit code, stdout and stderr, byte for byte.
 
 pipe  scripts on a pipe: expressions, definitions, types, imports, multi-line input, the commands, errors of the compiler and of the program,
       an input that is not complete at the end, --no-colors, --interpreter with a missing program
+fic   REPL-FIC, Ficus syntax: ranges (one line, several lines, definitions, wrong ones) and `import Vector`, in the repl's own directory and in
+      a project; `extern` stays an Elm name. NEW against REF, and the text that must appear
+elm   plain Elm inputs, incomplete ones included: NEW and REF against Elm 0.19.3 (--elm, default bin/elm0193 of the workspace), byte for byte
 child NEW only: a fault of the child that evaluates (it is killed by SIGSEGV, by a made-up interpreter) loses one input and not the session;
       the hidden command with arguments that are not its own
 pty   Ctrl+C and Ctrl+D on a pseudo-terminal (ficus-tests/repl/replpty.py, mode plain) for both; the Haskell compiler's own editor features
@@ -61,6 +64,42 @@ CASES = [
 ]
 
 
+# (name, what is typed, texts that must appear in stdout + stderr)
+FIC = [
+    ("range on one line", "import Iter\nIter.toList (1 .. 3)\n", ["[1,2,3] : List Int"]),
+    ("range with a step", "import Iter\nIter.toList (10 .. -2 .. 1)\n", ["[10,8,6,4,2] : List Int"]),
+    ("range of floats", "import Iter\nIter.toList (1.0 .. 0.5 .. 2)\n", ["[1,1.5,2] : List Float"]),
+    ("a range value", "1 .. 3\n", ["Iter"]),
+    ("range over several lines", "import Iter\nIter.toList (1 ..\n  4)\n\n", ["| | ", "[1,2,3,4] : List Int"]),
+    ("range in a definition", "f n = 1 .. n\nimport Iter\nIter.toList (f 4)\n", [": number -> FicRange.Iter ( Int, number, Bool ) number", "[1,2,3,4] : List Int"]),
+    ("range in an annotated definition", "import Iter\ng : Int -> List Int\ng n = Iter.toList (1 .. n)\n\ng 3\n", ["<function> : Int -> List Int", "[1,2,3] : List Int"]),
+    ("range in a list", "[1..3]\n1 + 1\n", ["RANGE IN A LIST", "2 : number"]),
+    ("range in a list, in a definition", "h = [1 .. 3]\n1 + 1\n", ["RANGE IN A LIST", "2 : number"]),
+    ("range without an end", "1 ..\n\n1 + 1\n", ["MISSING EXPRESSION", "2 : number"]),
+    ("import Vector", "import Vector\nv = Vector.fromList [1,2,3]\nVector.length v\nVector.toList v\n", ["3 : Int", "[1,2,3] : List number"]),
+    ("extern is a name", "extern \"a\" = 1\nextern \"a\"\n", ["UNSAFE PATTERN", "I cannot find a `extern` variable"]),
+    ("extern with an argument", "extern a = a\nextern 5\n", ["5 : number"]),
+]
+
+# plain Elm: the same result and the same prompts as Elm 0.19.3
+ELM = [
+    ("expressions", "1 + 2\n\"a\" ++ \"b\"\n[1,2,3]\n{ a = 1 }\n1.5e3\n0x1F\n"),
+    ("definitions", "x = 5\nx * 2\ndouble : Int -> Int\ndouble n = n * 2\n\ndouble x\n"),
+    ("type", "type Color = Red | Green\nRed\ntype alias P = { x : Int }\nP 3\n"),
+    ("import", "import List exposing (..)\nsum [1,2]\nimport Json.Encode as E\nE.encode 0 (E.int 1)\n"),
+    ("exposing all of a type", "import Maybe exposing (Maybe(..))\nJust 1\n"),
+    ("incomplete, completed", "(1 +\n 2)\n\n[1,\n2]\n\nif True then\n  1\nelse\n  2\n\n"),
+    ("incomplete definition", "f a =\n  a +\n  1\n\nf 2\n"),
+    ("incomplete at the end", "{ a =\n"),
+    ("case and let", "case Just 1 of\n  Just n -> n\n  Nothing -> 0\n\nlet\n  y = 1\nin\ny\n\n"),
+    ("accessors", "r = { a = { b = 1 } }\nr.a.b\nList.map .a [r]\n(.) 1\n\n"),
+    ("floats", "1.\n\n2.5\n"),
+    ("extern, partial pattern", "extern \"a\" = 1\nextern \"a\"\n"),
+    ("name error", "foo\n1\n"),
+    ("type error", "1 + \"a\"\n"),
+]
+
+
 def run(exe, args, cwd, env, stdin, limit=300):
     p = subprocess.run(CAP[:-1] + [str(limit), exe] + args, cwd=cwd, env=env, input=stdin, capture_output=True)
     return p.returncode, p.stdout, p.stderr
@@ -70,7 +109,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--new", required=True); ap.add_argument("--ref", required=True)
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-repl"))
-    ap.add_argument("--only", default="pipe,child,pty")
+    ap.add_argument("--only", default="pipe,fic,elm,child,pty")
+    ap.add_argument("--elm", default=os.path.join(os.path.dirname(ROOT), "bin", "elm0193"))
     a = ap.parse_args()
     only = a.only.split(",")
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
@@ -99,6 +139,44 @@ def main():
             if not same:
                 for k in ("new", "ref"):
                     print("  %s: exit %d\n    stdout %r\n    stderr %r" % (k, got[k][0], got[k][1][-1200:], got[k][2][-1200:]))
+
+    def capture(exe, d, home, text, args=()):
+        code, out, err = run(exe, ["repl"] + list(args), d, e1smoke.env_for(home), text.encode())
+        fix = lambda t: t.replace(d.encode(), b"DIR").replace(home.encode(), b"HOME")
+        return code, fix(out), fix(err)
+
+    if "fic" in only:
+        homes = {k: e1smoke.fresh_home(os.path.join(work, "home-fic-" + k)) for k in comps}
+        for where in ("repl", "project"):
+            dirs = {}
+            for k in comps:
+                dirs[k] = os.path.join(work, "cwd-fic-%s-%s" % (where, k)); os.makedirs(dirs[k])
+                if where == "project":
+                    os.makedirs(os.path.join(dirs[k], "src"))
+                    open(os.path.join(dirs[k], "elm.json"), "w").write('{"type":"application","source-directories":["src"],"elm-version":"0.19.3",'
+                        '"dependencies":{"direct":{"elm/core":"1.0.5","elm/json":"1.1.3"},"indirect":{}},"test-dependencies":{"direct":{},"indirect":{}}}')
+            for name, text, wanted in FIC:
+                got = {k: capture(exe, dirs[k], homes[k], text, ["--no-colors"]) for k, exe in comps.items()}
+                all_text = (got["ref"][1] + got["ref"][2]).decode(errors="replace")
+                lost = [w for w in wanted if w not in all_text]
+                say(got["new"] == got["ref"] and not lost, "fic in the %s, %s%s" % (where, name, "" if not lost else ": missing %r" % lost))
+                if lost or got["new"] != got["ref"]:
+                    for k in ("new", "ref"):
+                        print("  %s: exit %d\n    stdout %r\n    stderr %r" % (k, got[k][0], got[k][1][-900:], got[k][2][-900:]))
+
+    if "elm" in only:
+        every = dict(comps, elm=os.path.abspath(a.elm))
+        homes = {k: e1smoke.fresh_home(os.path.join(work, "home-elm-" + k)) for k in every}
+        dirs = {}
+        for k in every:
+            dirs[k] = os.path.join(work, "cwd-elm-" + k); os.makedirs(dirs[k])
+        for name, text in ELM:
+            got = {k: capture(exe, dirs[k], homes[k], text) for k, exe in every.items()}
+            same = got["new"] == got["ref"] == got["elm"]
+            say(same, "Elm 0.19.3, %s: exit code, stdout and stderr equal" % name)
+            if not same:
+                for k in every:
+                    print("  %s: exit %d\n    stdout %r\n    stderr %r" % (k, got[k][0], got[k][1][-900:], got[k][2][-900:]))
 
     if "child" in only:
         d = os.path.join(work, "cwd-child"); os.makedirs(d)
