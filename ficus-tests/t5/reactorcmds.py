@@ -41,13 +41,13 @@ ELM_JSON = """{
         "direct": {
             "elm/browser": "1.0.2",
             "elm/core": "1.0.5",
-            "elm/html": "1.0.0"
+            "elm/html": "1.0.1"
         },
         "indirect": {
-            "elm/json": "1.1.3",
+            "elm/json": "1.1.4",
             "elm/time": "1.0.0",
             "elm/url": "1.0.0",
-            "elm/virtual-dom": "1.0.3"
+            "elm/virtual-dom": "1.0.6"
         }
     },
     "test-dependencies": {
@@ -366,10 +366,11 @@ def unchunk(b):
     return out
 
 
-def view(server, answer):
-    """what is compared: the status, the named headers, the body with the project's folder as ROOT"""
+def view(server, answer, method="GET"):
+    """what is compared: the status, the named headers, the body with the project's folder as ROOT. Not Content-Length for HEAD: Snap leaves
+    it out there, t5_serve.c gives it (as for GET)"""
     status, headers, body = answer
-    return status, {k: headers[k] for k in NAMED if k in headers and not (k == "content-length" and status in (304,))}, body.replace(server.dir.encode(), b"ROOT")
+    return status, {k: headers[k] for k in NAMED if k in headers and not (k == "content-length" and (status == 304 or method == "HEAD"))}, body.replace(server.dir.encode(), b"ROOT")
 
 
 def diff_text(a, b):
@@ -412,7 +413,7 @@ def main():
             say(s_new.p.poll() is None and s_ref.p.poll() is None, "both servers listen")
             answers = {}
             for name, target, extra, method, status, want in CASES:
-                answers[name] = {k: view(s, request(s.port, target, extra, method)) for k, s in (("new", s_new), ("ref", s_ref))}
+                answers[name] = {k: view(s, request(s.port, target, extra, method), method) for k, s in (("new", s_new), ("ref", s_ref))}
             if "same" in only:
                 for name, target, extra, method, status, want in CASES:
                     n, r = answers[name]["new"], answers[name]["ref"]
@@ -424,11 +425,11 @@ def main():
                 s_elm = Server(elm, work, "elm", ["--port=PORT"]); servers.append(s_elm)
                 say(s_elm.p.poll() is None, "elm: Elm's reactor listens")
                 for name, target, extra, method, status, want in CASES:
-                    e = view(s_elm, request(s_elm.port, target, extra, method))
+                    e = view(s_elm, request(s_elm.port, target, extra, method), method)
                     r = answers[name]["ref"]
                     # Elm's reactor sends most bodies chunked, without Content-Length
                     e, r = [(x[0], {h: v for h, v in x[1].items() if h != "content-length"}, x[2]) for x in (e, r)]
-                    compiled = name.startswith("page") or name == "asset elm.js" or name.startswith("index") or name == "HEAD of a page" or name == "pages ignore If-Modified-Since"
+                    compiled = (name.startswith("page") and name != "page B.fic") or name == "asset elm.js" or name.startswith("index") or name == "HEAD of a page" or name == "pages ignore If-Modified-Since"
                     # compiled JavaScript (pages, elm.js, the index's front end) is Ficus's, not Elm's: there status and headers only
                     rr, ee = (r[0], r[1], b"") if compiled else r, (e[0], e[1], b"") if compiled else e
                     if name in DECIDED:
@@ -518,10 +519,13 @@ def main():
                     page = request(s.port, "/" + src)
                     out = os.path.join(s.dir, "made.html")
                     p = subprocess.run(CAP + ["300", exe, "make", src, "--output=" + out], cwd=s.dir, env=env_for(s.home), capture_output=True, text=True, errors="replace")
-                    same = p.returncode == 0 and os.path.exists(out) and open(out, "rb").read() == page[2]
+                    same = p.returncode == 0 and os.path.exists(out) and open(out, "rb").read() == page[2] and b"Hello from" in page[2]
                     say(same and page[0] == 200, "make, %s: the page of %s equals make --output=x.html (%d bytes)" % (k, src, len(page[2])))
+                errors = request(s.port, "/src/Bad.elm")
+                say(errors[0] == 200 and b"Elm.Errors.init" in errors[2] and b"TYPE MISMATCH" in errors[2], "make, %s: the page of Bad.elm is the page of its errors, status 200" % k)
                 index = request(s.port, "/src/")
-                say(b'{"name":"B.fic","runnable":true}' in index[2] and b'{"name":"NoMain.elm","runnable":false}' in index[2],
+                flat = re.sub(rb"\s+", b"", index[2])
+                say(b'{"name":"B.fic","runnable":true}' in flat and b'{"name":"A.elm","runnable":true}' in flat and b'{"name":"NoMain.elm","runnable":false}' in flat,
                     "make, %s: the index offers B.fic as a program" % k)
                 s.stop()
 

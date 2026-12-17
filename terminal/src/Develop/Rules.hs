@@ -169,7 +169,7 @@ validAddress :: String -> Bool
 validAddress address =
   address == "localhost"
   || ( not (null address)
-       && all (\c -> Char.isHexDigit c || c == '.' || c == ':') address
+       && all (\c -> elem c ("0123456789abcdefABCDEF.:" :: String)) address
        && (elem ':' address || length (filter (== '.') address) == 3)
      )
 

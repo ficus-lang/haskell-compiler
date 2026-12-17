@@ -59,8 +59,8 @@ fileSize path =
 {-| Listen, call `ready` with the port, answer every request with `handler`. Returns only when it cannot listen.
 -}
 serve : String -> Int -> (Int -> IO ()) -> (Request -> IO Response) -> IO Failure
-serve address port ready handler =
-    T5.IO.chain (T5.IO.tryIO (Kernel.Serve.listen address port)) <|
+serve address number ready handler =
+    T5.IO.chain (T5.IO.tryIO (Kernel.Serve.listen address number)) <|
         \result ->
             case result of
                 Err e ->

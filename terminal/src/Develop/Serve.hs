@@ -139,18 +139,24 @@ site handler =
   do  rq <- Snap.getRequest
       let method = Snap.rqMethod rq
       if method /= GET && method /= HEAD
-        then send (Response 405 [("Allow", "GET, HEAD")] (Bytes "405 Method Not Allowed\n"))
+        then send (Response 405 [("Content-Type", plain), ("Allow", "GET, HEAD")] (Bytes "405 Method Not Allowed\n"))
         else if Snap.rqVersion rq == (1, 1) && Snap.getHeader "Host" rq == Nothing
-        then send (Response 400 [] (Bytes "400 Bad Request\n"))
+        then send (Response 400 [("Content-Type", plain)] (Bytes "400 Bad Request\n"))
         else
           case decodePath (BC.takeWhile (/= '?') (Snap.rqURI rq)) of
             Nothing ->
-              send (Response 400 [] (Bytes "400 Bad Request\n"))
+              send (Response 400 [("Content-Type", plain)] (Bytes "400 Bad Request\n"))
 
             Just path ->
               do  let header name = fmap BU.toString (Snap.getHeader name rq)
                   response <- liftIO $ handler (Request path (header "Host") (header "If-Modified-Since") (header "Range"))
                   send response
+
+
+-- | As t5_serve.c's own answers.
+plain :: String
+plain =
+  "text/plain;charset=utf-8"
 
 
 -- | Each %XX decoded once (`+` stays), valid UTF-8, no NUL, beginning with `/`: what t5_serve.c gives.
