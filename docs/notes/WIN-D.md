@@ -22,7 +22,8 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 | D1 (done) | files, paths, locks, processes, null device; `version`, `make` to JS and C from a filled cache | ~800 | a wrong path rule shows as another cache key or module name; a capture can deadlock |
 | D2 (done, below) | network; unpacking packages; the search for programs | 480 | error texts; the proxy; needs a real Windows |
 | D3 (done, below) | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 330 | `ficus test` writes and starts its own runner |
-| D4 | the other commands (`reactor`, `gui`, `repl`): first the port must have them on Linux | open | large, not Windows work |
+| D4a (done, below) | `install`, `diff`, `bump`, `gui` in the self-hosted compiler, on Linux | 120 | a difference from the Haskell compiler |
+| D4b | `reactor`, `repl`, `publish`; `gui` on Windows (below) | open | `repl` needs a line editor, `reactor` a web server |
 | D5 | a kit for real Windows with `ficus.exe`, a filled cache, checks like WIN-C's; signing, the archive | 200 | virus scanners, SmartScreen |
 
 ## D1: decisions
@@ -100,3 +101,27 @@ Linux: `e1smoke.py --only run,init`, the self-hosted compiler against Haskell's,
 
 **Not seen on real Windows:** Ctrl+C on its console, Defender and SmartScreen with programs just built, a path over 260 characters with its file system, and
 `run.bat`'s unpacking (Wine has no `tar.exe`). **Kit:** `windkit.py`, 61 checks, 0 failed under Wine; the zip of llvm-mingw goes beside `run.bat` or stays in Downloads.
+
+## D4a: decisions (branch `feat/win-d4a`)
+
+- **What was missing** for the four commands: `execHost` of GuiCmd.hs and the two parsers of Terminal/Helpers.hs (a package, a version), nothing else; `Http`, `Deps.*`, `GuiApp` were translated already.
+  `execHost` is now `terminal/src/ExecHost.hs`, with `kernel/Terminal/ExecHost.fic` and `t5_io_exec` as its twin. The parsers ran IO inside a pure function
+  (`unsafePerformIO`), which Ficus has no way to say: they are `Elm.Package.fromChars` and `Elm.Version.fromChars` now, for both compilers; equal to the old ones on 993273 texts.
+- **One text:** the descriptions are in `Commands.hs`. `selfOutro` names only what is missing: `repl`, `reactor`, `publish`.
+- **Test:** `ficus-tests/t5/pkgcmds.py`, 85 cases: exit code, stdout, stderr, files, and what was asked of the package site, which is `winnet.py` on this computer. It is a part
+  (`commands`) of `e1smoke.py`, so the gate step `fixedpoint` runs it; `guicmd/run.py` and `guiapp/run.py` pass with the self-hosted compiler as `--elm` too.
+
+## D4a: result
+
+Linux: 85 cases equal. Two things differ and are taken out before the comparison: the HTTP library's words when there is no connection (D2), and the last line of an exception
+that nobody catches (GHC prints the program's name without its folder, then a backtrace), as at the end of the input in `install`.
+
+**A fault of both compilers, and of Elm 0.19.3:** `diff` in a package that was never built (no elm-stuff) waits for ever. `Diff.withEnv` holds the lock of the package home while
+`Details.load` asks for it again. `bump` gives it back first. Not changed here; the cases of `diff` run `make` first.
+
+`ficus.exe` under Wine: `install`, `diff` and `bump` as on Linux (the words of the reports; the paths in them have `\`), `gui --help`, the check of the services. The gate step `winself` has ten cases
+of them (87 checks in all); the rest by hand: `winsmoke.py --only commands`. **Does not work on Windows:**
+
+- `gui run` and `gui pack`: they look for `gui-host`, not `gui-host.exe`; with the host there they end with "execv: unsupported operation (not written for Windows yet)", exit code 1.
+- `make --output=NAME.gui` without `--target` wants the Linux library (`share\ficus\gui-native`) and its report speaks of Linux: on Windows it should mean `--target=win64`, as for other programs (D3).
+- Not tried there: an app made with `--target=win64` or `win64-wasm` by `ficus.exe`; it needs the host's files for Windows (and a wasi-sdk).
