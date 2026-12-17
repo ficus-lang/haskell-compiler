@@ -144,6 +144,8 @@ isKernel m = m `elem`
   , "CommandIO"
   -- WIN-D4a: execv (`gui`)
   , "ExecHost"
+  -- WIN-D4b1: the line input of `repl` (plain lines)
+  , "ReplInput"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 
@@ -160,7 +162,7 @@ roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make"), ("SelfMain", "m
 
 -- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
 notForC :: String -> Bool
-notForC m = any (`isPrefixOf` m) ["Generate.JavaScript", "Generate.Html", "Ficus.Js", "Ficus.ScriptEscape", "Ficus.Mono.Wasm", "Wasm", "WebHtml", "HostReactor", "Gui", "Develop", "Http", "Publish", "Repl", "Bump"]
+notForC m = any (`isPrefixOf` m) ["Generate.JavaScript", "Generate.Html", "Ficus.Js", "Ficus.ScriptEscape", "Ficus.Mono.Wasm", "Wasm", "WebHtml", "HostReactor", "Gui", "Develop", "Http", "Publish", "Bump"]
 
 
 -- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the

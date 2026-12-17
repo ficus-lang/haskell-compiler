@@ -11,12 +11,11 @@ import qualified System.Environment as Env
 
 import Terminal
 
-import Commands (bump, diff, gui, init, install, intro, make, outro, reflow, run, stack, test, versionCmd)     -- T5-E1: the commands that the translated compiler has too
+import Commands (bump, diff, gui, init, install, intro, make, outro, reflow, repl, run, stack, test, versionCmd)     -- T5-E1: the commands that the translated compiler has too
 
 import qualified Develop
 import qualified GuiCmd
 import qualified Publish
-import qualified Repl
 import qualified Run
 
 
@@ -53,45 +52,6 @@ commands progArgs =
     , diff
     , publish
     ]
-
-
--- REPL
-
-
-repl :: Terminal.Command
-repl =
-  let
-    summary =
-      "Open up an interactive programming session. Type in Ficus expressions\
-      \ like (2 + 2) or (String.length \"test\") and see if they equal four!"
-
-    details =
-      "The `repl` command opens up an interactive programming session:"
-
-    example =
-      reflow
-        "Start working through <https://guide.elm-lang.org> to learn how to use this!\
-        \ It has a whole chapter that uses the REPL for everything, so that is probably\
-        \ the quickest way to get started."
-
-    replFlags =
-      flags Repl.Flags
-        |-- flag "interpreter" interpreter "Path to a alternate JS interpreter, like node or nodejs."
-        |-- onOff "no-colors" "Turn off the colors in the REPL. This can help if you are having trouble reading the values. Some terminals use a custom color scheme that diverges significantly from the standard ANSI colors, so another path may be to pick a more standard color scheme."
-  in
-  Terminal.command "repl" (Common summary) details example noArgs replFlags Repl.run
-
-
-interpreter :: Parser String
-interpreter =
-  Parser
-    { _singular = "interpreter"
-    , _plural = "interpreters"
-    , _parser = Just
-    , _suggest = \_ -> return []
-    , _examples = \_ -> return ["node","nodejs"]
-    }
-
 
 
 -- REACTOR

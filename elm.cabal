@@ -142,6 +142,8 @@ executable ficus
         WasmYieldO9
         Publish
         Repl
+        ReplEval
+        ReplInput
         Run
         -- T5-E1: the main of the translated compiler (make and init); not called here
         SelfMain

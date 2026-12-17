@@ -1,0 +1,76 @@
+module Terminal.ReplInput exposing (Line(..), Reader, cancellable, childEval, readLine, readLineWith, setCompletions, withReader)
+
+-- terminal/src/ReplInput.hs (kernel, by hand; WIN-D4b1): the line input of `repl`. Plain lines: the terminal edits them (and keeps no history
+-- file, no completion, no prefilled text: the user types the whole line). The prompt is written and the line is read by t5_repl.c, which
+-- also ends a read on Ctrl+C (the terminal drops what was typed): `Interrupted`. In an evaluation Ctrl+C is the child's (the parent waits
+-- with delegate_ctlc), so `cancellable` has nothing to do.
+
+import Kernel.IO
+import T5.IO exposing (IO)
+import Task
+
+
+type Reader
+    = Reader
+
+
+type Line
+    = Typed String
+    | EndOfInput
+    | Interrupted
+
+
+{-| Does `repl` evaluate in a child process of this program? Here it does.
+-}
+childEval : Bool
+childEval =
+    True
+
+
+withReader : (Reader -> IO a) -> IO a
+withReader body =
+    body Reader
+
+
+setCompletions : Reader -> List ( String, Bool ) -> IO ()
+setCompletions _ _ =
+    T5.IO.ok ()
+
+
+readLine : Reader -> String -> IO Line
+readLine _ prompt =
+    T5.IO.chain (Kernel.IO.putStr prompt)
+        (\_ ->
+            T5.IO.chain (Kernel.IO.hFlush Kernel.IO.stdout)
+                (\_ -> T5.IO.map toLine (Task.onError (\_ -> T5.IO.ok "E") readRaw))
+        )
+
+
+{-| There is no editor: the text that Haskeline would put in front of the cursor is not there.
+-}
+readLineWith : Reader -> String -> String -> IO Line
+readLineWith reader prompt _ =
+    readLine reader prompt
+
+
+cancellable : IO a -> IO a -> IO a
+cancellable _ action =
+    action
+
+
+{-| 'L' and the line, 'E' (end of input) or 'I' (Ctrl+C)
+-}
+toLine : String -> Line
+toLine reply =
+    case String.left 1 reply of
+        "L" ->
+            Typed (String.dropLeft 1 reply)
+
+        "I" ->
+            Interrupted
+
+        _ ->
+            EndOfInput
+
+
+extern task "t5_repl_read" readRaw : Task String String

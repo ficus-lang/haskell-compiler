@@ -11,12 +11,13 @@ module Commands
   , install
   , bump
   , diff
+  , repl
   , stack
   , reflow
   )
   where
 
--- T5-E1: `init`, `make` and `version` (WIN-D3: `run` and `test`; WIN-D4a: `install`, `diff`, `bump` and `gui`), out of Main, so that SelfMain (the translated compiler's main) has them too.
+-- WIN-D4b1: `repl`. T5-E1: `init`, `make` and `version` (WIN-D3: `run` and `test`; WIN-D4a: `install`, `diff`, `bump` and `gui`), out of Main, so that SelfMain (the translated compiler's main) has them too.
 
 import Prelude hiding (init)
 import qualified Data.List as List
@@ -36,6 +37,7 @@ import qualified InitFiles
 import qualified Install
 import qualified Make
 import qualified Native
+import qualified Repl
 import qualified Run
 import qualified Wasm
 import qualified Win64
@@ -344,3 +346,42 @@ versionCmd =
     example = reflow "`ficus --version` prints 0.19.3 on purpose, so tools that parse Elm's version keep working."
   in
   Terminal.command "version" (Common summary) details example noArgs noFlags (\() () -> putStrLn Dist.ficusVersionText)
+
+
+
+-- REPL
+
+
+repl :: Terminal.Command
+repl =
+  let
+    summary =
+      "Open up an interactive programming session. Type in Ficus expressions\
+      \ like (2 + 2) or (String.length \"test\") and see if they equal four!"
+
+    details =
+      "The `repl` command opens up an interactive programming session:"
+
+    example =
+      reflow
+        "Start working through <https://guide.elm-lang.org> to learn how to use this!\
+        \ It has a whole chapter that uses the REPL for everything, so that is probably\
+        \ the quickest way to get started."
+
+    replFlags =
+      flags Repl.Flags
+        |-- flag "interpreter" interpreter "Path to a alternate JS interpreter, like node or nodejs."
+        |-- onOff "no-colors" "Turn off the colors in the REPL. This can help if you are having trouble reading the values. Some terminals use a custom color scheme that diverges significantly from the standard ANSI colors, so another path may be to pick a more standard color scheme."
+  in
+  Terminal.command "repl" (Common summary) details example noArgs replFlags Repl.run
+
+
+interpreter :: Parser String
+interpreter =
+  Parser
+    { _singular = "interpreter"
+    , _plural = "interpreters"
+    , _parser = Just
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["node","nodejs"]
+    }
