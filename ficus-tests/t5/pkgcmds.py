@@ -104,12 +104,12 @@ LOCAL = {"same": (dict(LAST, a="left", b="right", say="Another text."), True), "
 
 def known(text):
     """What is known to differ, taken out. The HTTP library's own words when there is no connection (docs/notes/WIN-D.md, D2: libcurl's and
-    http-client's). An exception that nobody catches: GHC prints the program's name without its folder, and where it was thrown"""
+    http-client's). An exception that nobody catches: GHC prints the program's name (the self-hosted one with its folder, a copy under TOP/bin), and where it was thrown"""
     text = re.sub(r"(?m)^(    )(InternalException \(HostCannotConnect .*|Could not connect to server|SSL connect error)$", r"\1(no connection)", text)
     text = re.sub(r"(Verifying dependencies \(\d+/\d+\)|Compiling \(\d+\))\r?", "", text)      # the progress depends on the threads
     text = re.sub(r"\nHasCallStack backtrace:\n(  .*\n)*", "\n", text)
     names = "|".join(re.escape(n) for n in sorted(PROGRAMS, key=len, reverse=True)) or "(?!)"
-    return re.sub(r"(?m)(^|(?<=in a solid way\.))(?:%s)(?:\.exe)?: " % names, "PROGRAM: ", text).rstrip("\n")
+    return re.sub(r"(?m)(^|(?<=in a solid way\.))(?:\S*[/\\])?(?:%s)(?:\.exe)?: " % names, "PROGRAM: ", text).rstrip("\n")
 
 
 # the names that GHC prints for the programs under test: the real base names of their files (with and without .exe); `ficus` is the name that gui() gives its copies
