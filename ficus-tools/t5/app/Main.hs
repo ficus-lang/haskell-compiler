@@ -4,7 +4,7 @@ module Main (main) where
 import Control.Monad
 import Data.Graph (SCC(..), stronglyConnComp)
 import Data.List (intercalate, isInfixOf, isPrefixOf, nub, partition, sortOn)
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
@@ -15,6 +15,7 @@ import System.Process (readProcess)
 
 import T5.Cells (cellReaders)
 import T5.Embedded (embeddedModule, embeddings)
+import T5.Equality
 import T5.Expect (appendExpect, parseExpect)
 import T5.Fic (Exp(..), Issue(..), Kind(..), Ref(..), Top(..))
 import T5.Front
@@ -76,11 +77,24 @@ main = do
       table <- loadNames (fromMaybe defaultTable (opt "--names"))
       hand <- byHand (opt "--names")
       withProject hiedir (settled $ runPreview table hand out)
+    ("comparisons" : _, Just hiedir, Just out) -> withProject hiedir (runComparisons out)
     ("kernel-io" : _, _, Just out) -> do
       text <- kernelModule (ioTable (fromMaybe defaultTable (opt "--names")))
       createDirectoryIfMissing True (takeDirectory out)
       writeFile out text
     _ -> putStr usage >> exitFailure
+
+
+-- | R17: every Eq and Ord that a name gets at a type with more than lists, numbers and texts in it, and whether Ficus compares the same.
+runComparisons :: FilePath -> Project -> [HMod] -> IO ()
+runComparisons out proj mods = do
+  createDirectoryIfMissing True out
+  let all' = [ (m, u) | m <- mods, u <- comparisons m ]
+      some = [ (m, u, ws) | (m, u) <- all', let ws = inside proj (usType u), not (null ws) || isJust (differs proj u) ]
+  writeFile (out </> "t5-comparisons.tsv") (unlines ("module\tline\tcolumn\tname\tclass\tcontains\tdiffers\ttype" :
+    [ intercalate "\t" [hmName m, show l, show c, usName u, usClass u, intercalate "," ws, fromMaybe "-" (differs proj u), showTy (usType u)]
+    | (m, u, ws) <- some, let (l, c, _, _) = usPos u ]))
+  putStrLn (show (length all') ++ " comparisons, " ++ show (length some) ++ " at types of interest")
 
 
 -- | `lib/` and `kernel/` are beside the table of names.
@@ -194,7 +208,9 @@ translated hand cxOf mods = ([ (m, (cx, map (refused (ficusName cx m)) (put es t
     named f q = f (contextOf (fst q)) q
     contextOf h = fromMaybe (error ("no module " ++ h)) (Map.lookup h contextsOf)
     contextsOf = Map.fromList [ (hmName m, cx) | (m, cx, _) <- plain ]
-    plain = [ (m, cx, [ e { emTop = programMain (hmName m) (emTop e) } | e <- translateDecls cx ]) | m <- mods, let cx = cxOf m ]
+    plain = [ (m, cx, [ e { emTop = programMain (hmName m) (emTop e) } | e <- compared m cx (translateDecls cx) ]) | m <- mods, let cx = cxOf m ]
+    -- R17: what Ficus would compare in another way (T5.Equality)
+    compared m cx es = if isKernel (hmName m) then es else refuse (cxProj cx) m es
     used = Set.fromList [ (home, refName r) | (m, cx, es) <- plain, let back = Map.fromList [ (f, h) | (h, f) <- Map.toList (cxModules cx) ], e <- es, r <- Set.toList (refsOf (emTop e))
                         , home <- if refHome r == "" then [hmName m] else maybe [] pure (Map.lookup (refHome r) back) ]
 

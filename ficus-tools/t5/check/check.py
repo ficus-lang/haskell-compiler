@@ -4,7 +4,7 @@
 2. the subset (unmapped parts left out, listed in the report) must compile to JavaScript and to C;
 3. check/Main.fic on the subset must print what check/Main.hs prints on the Haskell modules, from both;
 4. check/refused, what t5 must refuse because Ficus would not end (refused.py); check/rules, one use of every implemented rule and the laziness traps, translated completely: same output;
-   check/io, a whole program in IO (inio.py); check/file, the system and the module File (files.py); check/doc, Kernel.Doc (docs.py); check/store, the store of
+   check/io, a whole program in IO (inio.py); check/file, the system and the module File (files.py); check/doc, Kernel.Doc (docs.py); check/equal, comparisons (equal.py); check/store, the store of
    the type checker (store.py): these with the hand-written kernels (kernels.py).
 With --all also, over every module of the compiler:
 5. the declarations that are fully mapped, with all they use, compile (alone, and with the kernels);
@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(TOOL))
 sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "attach")); sys.path.insert(0, HERE)
 import mkhome
 import docs
+import equal
 import files as system
 import inio
 import kernels
@@ -145,6 +146,8 @@ def main():
     # T5-K2: the system, and File
     system.check(*program)
     docs.check(*program)
+    # R17: comparisons
+    equal.check(*program)
     # T5-A4: the store of the type checker
     store.check(*program)
     endless.check(*program)
