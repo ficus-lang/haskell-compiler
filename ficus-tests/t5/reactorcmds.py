@@ -216,6 +216,11 @@ CASES = [
     # hostile paths
     ("dot dot", "/src/../notes.txt", [], "GET", 404, {}),
     ("dot dot at the start", "/../etc/passwd", [], "GET", 404, {}),
+    ("dot dot to a file beside the project", "/../secret.txt", [], "GET", 404, {}),
+    ("encoded dot dot beside", "/%2E%2E/secret.txt", [], "GET", 404, {}),
+    ("dot dot and encoded slash beside", "/..%2Fsecret.txt", [], "GET", 404, {}),
+    ("dot dot inside, beside", "/src/../../secret.txt", [], "GET", 404, {}),
+    ("dot dot folder beside", "/../", [], "GET", 404, {}),
     ("encoded dot dot", "/%2E%2E/%2E%2E/etc/passwd", [], "GET", 404, {}),
     ("encoded slashes and dot dot", "/..%2F..%2Fetc%2Fpasswd", [], "GET", 404, {}),
     ("dot dot folder", "/sub/..", [], "GET", 404, {}),
@@ -394,6 +399,7 @@ def main():
     elm = os.path.abspath(a.elm) if a.elm else None
     pkgcmds.use_programs(new, ref, *([elm] if elm else []))
     work = os.path.abspath(a.work); shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
+    open(os.path.join(work, "secret.txt"), "w").write("beside the project: never served\n")
     only = a.only.split(",")
     bad = [0]; count = [0]
 
