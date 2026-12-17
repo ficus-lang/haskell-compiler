@@ -145,6 +145,11 @@ def cases(say, start, d, linux):
     shown = "GET\n/x\n-\n-\nlocalhost".encode()
     ok = lambda: v.ask(G1).endswith(b"\r\n\r\n" + shown)
 
+    def descriptors():
+        pid = subprocess.run(["pgrep", "-f", "^%s localhost 0$" % re.escape(os.path.join(d, "main"))], capture_output=True, text=True).stdout.split()
+        return len(os.listdir("/proc/%s/fd" % pid[0])) if len(pid) == 1 else None
+    before = linux and descriptors()      # with the two that listen
+
     # requests
     r = v.get(b"/x", b"if-modified-since:  Thu, 17 Dec 2026 09:22:34 GMT \t", b"RANGE:bytes=1-2", b"X-Other: \xff\t")
     say(full(r) == 200 and r[2].decode() == "GET\n/x\nThu, 17 Dec 2026 09:22:34 GMT\nbytes=1-2\nlocalhost" and r[1]["content-type"] == "text/plain;charset=utf-8", "the method, the path and the three headers", r)
@@ -257,6 +262,15 @@ def cases(say, start, d, linux):
     except OSError: pass
     stuck.close(); say(n < 40000000, "the one that did not read is cut off", n)
 
+    fast = v.connect(); fast.sendall(b"GET /file/huge HTTP/1.1\r\n" + HOST + b"\r\n"); n = [0]; worst = 0
+    def drain():
+        try:
+            while n[0] >= 0: n[0] += len(fast.recv(1 << 20)) or -1 << 62
+        except OSError: pass
+    reader = threading.Thread(target=drain); reader.start(); time.sleep(0.1)
+    for i in range(5): t = time.time(); good = ok(); worst = max(worst, time.time() - t, 0 if good else 99); time.sleep(0.05)
+    say(worst < 0.5 and n[0] > 1 << 20, "5 others beside a fast reader of 5 GB", (worst, n[0])); reset(fast); n[0] = -1; reader.join()
+
     # clients that go away
     for name, data in (("without a request", b""), ("in a request", G[:9]), ("after a request", G1), ("after a request for 3 MB", b"GET /big HTTP/1.1\r\n" + HOST + b"\r\n"), ("while Ficus works", b"GET /busy HTTP/1.1\r\n" + HOST + b"\r\n")):
         for how, wait, go in (("close", 0, socket.socket.close), ("reset", 0, reset), ("reset later", 0.05, reset)):
@@ -271,8 +285,8 @@ def cases(say, start, d, linux):
     s.close(); say(r[0] == 200 and r[1]["content-length"] == "40000000" and len(r[2]) < 40000000 and ok(), "a file that becomes shorter: the client sees it, the server goes on", (r[0], len(r[2])))
 
     # while Ficus works
-    s = v.connect(); s.sendall(b"GET /busy HTTP/1.1\r\n" + HOST + b"\r\n"); time.sleep(0.1); half = v.connect(); half.sendall(G1[:20]); t = time.time(); good = ok(); took = time.time() - t
-    r = parse(rest(s)); time.sleep(HEAD * 0.75 - 0.9 if HEAD * 0.75 > 0.9 else 0); half.sendall(G1[20:]); h = rest(half); s.close(); half.close()
+    half = v.connect(); half.sendall(G1[:20]); time.sleep(0.1); s = v.connect(); s.sendall(b"GET /busy HTTP/1.1\r\n" + HOST + b"\r\n"); time.sleep(0.1); t = time.time(); good = ok(); took = time.time() - t
+    r = parse(rest(s)); time.sleep(HEAD * 0.7); half.sendall(G1[20:]); h = rest(half); s.close(); half.close()
     say(good and took < 5 and full(r) == 200 and h.endswith(shown), "a request during a long answer waits, and its time stands still", (took, r, h))
 
     # nonsense: changed requests; the server lives, and what it says is HTTP
@@ -294,8 +308,7 @@ def cases(say, start, d, linux):
         if r and parse(r)[0] == 0: bad.append((bytes(x), r[:200]))
     say(not bad and ok(), "requests changed at random", bad[:3])
     if linux:
-        time.sleep(PARTING + 0.3); pid = subprocess.run(["pgrep", "-f", "^%s localhost 0$" % re.escape(os.path.join(d, "main"))], capture_output=True, text=True).stdout.split()
-        say(len(pid) == 1 and len([1 for f in os.listdir("/proc/%s/fd" % pid[0]) if os.readlink("/proc/%s/fd/%s" % (pid[0], f)).startswith("socket:")]) == 2, "no descriptor is left open: the two that listen", pid)
+        time.sleep(PARTING + 0.3); now = descriptors(); say(now == before, "no descriptor is left open", (before, now))
 
     # the end: a large answer on its way is finished, the port is free at once
     s = v.connect(buffer=65536); s.sendall(b"GET /file/large.bin HTTP/1.1\r\n" + HOST + b"\r\n"); first = s.recv(100); idle = v.connect(); port = v.port

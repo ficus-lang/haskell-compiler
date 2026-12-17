@@ -569,6 +569,7 @@ int t5_serve_listen(const char *p, size_t n, int64_t port, int64_t *ok, fic_str 
   if (port < 0 || port > 65535) return fail(err, 'I', "listen", "a port is a number from 0 to 65535", NULL, 0);
   if (n == 0 || n >= sizeof host || memchr(p, 0, n) != NULL) return fail(err, 'I', "listen", "not an IP address, and not localhost", p, n);
   memcpy(host, p, n); host[n] = 0;
+  if (!both && strcspn(host, "%") != strspn(host, "0123456789abcdefABCDEF.:")) return fail(err, 'I', "listen", "not an IP address, and not localhost", p, n);      /* Windows takes [::1] */
   if (both) strcpy(host, "127.0.0.1");
   for (i = 0; ; i++) {
     e = listen_on(host, (int)port, &first, &real);
