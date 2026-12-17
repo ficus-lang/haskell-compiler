@@ -302,7 +302,7 @@ attemptDeclOrExpr lines =
     exprParser = RangeSugar.withFicus True (P.specialize (toExprPosition src) PE.expression)
     declParser = RangeSugar.withFicus True (P.specialize (toDeclPosition src) PD.declaration)
   in
-  do  dResult <- P.fromByteString declParser A.Position src
+  do  dResult <- P.fromByteString declParser endFailure src
       case dResult of
         Right ((decl, _), _) ->
           case decl of
@@ -317,7 +317,7 @@ attemptDeclOrExpr lines =
           | startsWithKeyword "type" lines -> ifFail lines (Type (T.nameFromString [S.ascii|ERR|]) src)
           | startsWithKeyword "port" lines -> pure $ Done Port
           | otherwise ->
-              do  eResult <- P.fromByteString exprParser A.Position src
+              do  eResult <- P.fromByteString exprParser endFailure src
                   case eResult of
                     Right _ ->
                       ifDone lines (Expr src)
@@ -365,6 +365,11 @@ startsWithKeyword keyword lines =
 
 data Failure =
   Failure A.Position Bool
+
+
+endFailure :: Cursor -> Failure
+endFailure c =
+  Failure (A.Position c) False
 
 
 toExprPosition :: BS.ByteString -> ES.Expr -> Cursor -> Failure
