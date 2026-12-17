@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,run,manifest,init,time]
+"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,run,manifest,commands,init,time]
 T5-E1: the translated compiler (NEW, from e1build.py) against the Haskell one (REF) on what `make` and `init` do.
 
 suite  each program of ficus-tests/runall/suite.json: `make MAIN --output=main.c` in a copy of its project, the C byte for byte
@@ -9,6 +9,7 @@ run    WIN-D3: `ficus run` (arguments, stdin, stdout, stderr, exit code, a progr
        against GEN or else REF (what stays visible of the progress lines)
 manifest  elm.json with a "ficus" object: the C settings, a field that is not known, a wrong value: exit code, text and C. Against GEN when it is
        given: REF may be translated too, with the same mistake (T5-eq: every field was "unknown", byte strings compared by their place)
+commands  WIN-D4a: `install`, `diff`, `bump` and `gui` (pkgcmds.py), NEW against GEN or else REF
 init   `echo y | init` in an empty directory, every file it writes (and the exit code, the text)
 time   cold (fresh package home and project, every package built) and warm (a second `make`), RUNS times each, both:
        dx0's commands (init, the counter to HTML, Hello to .c) and test1's runner to .c; CPU s, peak MB, elapsed s
@@ -74,7 +75,7 @@ def main():
     ap.add_argument("--gen")
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-e1-smoke"))
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--only", default="suite,test1,run,manifest,init,time")
+    ap.add_argument("--only", default="suite,test1,run,manifest,commands,init,time")
     a = ap.parse_args()
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
@@ -170,6 +171,12 @@ def main():
             say(got["new"] == got["haskell"] and got["haskell"][0] == code, "manifest, %s: exit code %d, text and C equal" % (name, code))
             if got["new"] != got["haskell"]: print("\n".join("%s exit %d, %d bytes of C\n%s" % (k, v[0], len(v[2]), v[1][-1500:]) for k, v in got.items()))
 
+    if "commands" in only:
+        rc, _, _, _, out = run([sys.executable, os.path.join(HERE, "pkgcmds.py"), "--new", comps["new"], "--ref", os.path.abspath(a.gen) if a.gen else comps["ref"], "--work", os.path.join(work, "commands")],
+                               work, dict(os.environ), os.path.join(work, "commands.log"))
+        say(rc == 0, "install, diff, bump, gui: %s" % out.strip().split("\n")[-1])
+        if rc: print(out[out.find("FAIL"):][:6000])
+
     if "init" in only:
         got = {}
         for k, exe in comps.items():
@@ -181,7 +188,7 @@ def main():
         if got["new"] != got["ref"]:
             for k in comps: print("  %s exit %d files %s\n%s" % (k, got[k][0], sorted(got[k][2]), got[k][1][-1500:]))
         # and the help texts
-        for args in (["--help"], ["make", "--help"], ["run", "--help"], ["test", "--help"], [], ["frobnicate"], ["make", "--frob"]):
+        for args in (["--help"], ["make", "--help"], ["run", "--help"], ["test", "--help"], ["install", "--help"], ["diff", "--help"], ["bump", "--help"], ["gui"], [], ["frobnicate"], ["make", "--frob"]):
             texts = {k: run([exe] + args, work, env_for(homes[k]), os.path.join(work, "help-%s.log" % k))[::4] for k, exe in comps.items()}
             texts = {k: (v[0], v[1]) for k, v in texts.items()}
             print("     %-16s new %s ref: exit %d %d" % (" ".join(args) or "(no args)", "==" if texts["new"] == texts["ref"] else "!=", texts["new"][0], texts["ref"][0]))

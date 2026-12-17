@@ -8,7 +8,8 @@ elm-home-difftest, and test/shapes, test/picky and test/late, made here. What th
 of winnet.Certs from SYSTEM_CERTIFICATE_PATH; libcurl has no such variable, so NEW runs with a library before it that sets CURLOPT_CAINFO.
 
 gui  a made-up share/ficus/gui-host (a shell script) and gui-native (the smallest library that links), as guicmd/run.py and guiapp/run.py have them.
-     Those two, with --elm NEW, are the larger test: see gates.sh, step selfcmds."""
+     Those two, with --elm NEW, are the larger test of it.
+The gate step fixedpoint runs this file through e1smoke.py (part commands)."""
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
