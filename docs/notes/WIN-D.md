@@ -24,7 +24,8 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 | D3 (done, below) | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 330 | `ficus test` writes and starts its own runner |
 | D4a (done, below) | `install`, `diff`, `bump`, `gui` in the self-hosted compiler, on Linux | 120 | a difference from the Haskell compiler |
 | D4c (done, below) | `gui` on Windows; the lock of `diff` | 60 | a Windows host that needs files not here |
-| D4b | `reactor`, `repl`, `publish` | open | `repl` needs a line editor, `reactor` a web server |
+| D4b1 (done, below) | `repl` in the self-hosted compiler, on Linux, with plain lines | 450 | the Haskell repl must not lose anything |
+| D4b | `reactor`, `publish`; `repl` with an editor, on Windows | open | `reactor` needs a web server, `repl` a line editor and the Windows console |
 | D5 | a kit for real Windows with `ficus.exe`, a filled cache, checks like WIN-C's; signing, the archive | 200 | virus scanners, SmartScreen |
 
 ## D1: decisions
@@ -149,3 +150,24 @@ spaces, quotes, a trailing backslash, an empty one, tabs and letters that are no
 says that it needs the Edge WebView2 Runtime (Wine has none); `gui pack` writes an app with the page in it; `gui run` starts the real host, which says the same and keeps its window loop (the test ends it after 25 s).
 **Missing:** `--target=win64-wasm` stops at the WebAssembly compile: it needs a wasi-sdk that runs on Windows (`\opt\wasi-sdk` is the Linux one here), and the reports say so. Not seen: a window on real Windows,
 the WebView2 runtime, a packed app that shows its page.
+
+## D4b1: decisions (branch `feat/win-d4b1`, from feat/win-d4c 130b738e; design: docs/notes/WIN-D4B.md on design/win-d4b, section 4)
+
+- **Line input behind a module:** `ReplInput.hs` (Haskell compiler) with the twin `ficus-tools/t5/kernel/Terminal/ReplInput.fic` (self-hosted, in `isKernel`). `Repl.hs` has no `InputT` and no `StateT` any more:
+  `loop` is plain `IO`, the words that Tab completes are handed over with `setCompletions` (a list in the order of the old `foldrWithKey` chain), `readLine` / `readLineWith` answer `Typed`, `EndOfInput` or `Interrupted`,
+  `cancellable` is Ctrl+C in an evaluation. The compiler's rules (state, `categorize`, the module that an input makes) are in `Repl.hs`; the compile and the interpreter, the root and `getInterpreter` are in `ReplEval.hs`.
+- **Point 2 (the condition): `System.Console.Haskeline.IO` was enough.** `initializeInput` starts the worker thread that runs `InputT`; each read is one `queryInput` with `withInterrupt (handleInterrupt ...)` inside, so the thread that reads
+  gets the `Interrupt`, and the history file is written when `closeInput` ends the worker. Seen on a pseudo-terminal (`ficus-tests/repl/replpty.py`, 21 checks, first written and run on `elmficWIND4C`): history file, three times Up,
+  Left and insert, Tab on `:ex` and on a name of the session and on a type's name (no constructors), prefilled `f ` after an annotation, multi-line, Ctrl+C at the prompt, in a multi-line input and in a running evaluation (`<cancelled>`, state kept),
+  Ctrl+D at the prompt (exit 0) and in a multi-line input (drops it). The same 21 on the new build. A trap of the test, not of the repl: `timeout` in front of the program catches Ctrl+C and sends it on, so the repl gets two.
+  In an evaluation nothing is installed, so GHC's `UserInterrupt` goes to the main thread (`cancellable` catches it); the output is the same.
+- **Plain lines (self-hosted):** `t5_repl.c` reads fd 0 itself (the runtime's `fic_stdin.h` starts a read again after a signal). While it waits, SIGINT is caught without SA_RESTART: the read ends, the handler has written `\n`, the answer is
+  `Interrupted` (the terminal has dropped what was typed), the next prompt is `> `. The prompt is written by the twin. No history file, arrow keys, completion or prefilled text: the user types the whole line, the terminal edits it
+  (`rlwrap` on Linux). A last line without `\n` is a line; on Windows no Ctrl+C yet (D4b-4).
+- **Evaluation in a child (self-hosted only):** `ReplInput.childEval` is False in Haskell, True in the twin. `ReplEval.inChild` writes the source to a temporary file and starts `<own executable> __repl-eval INTERPRETER 0|1 NAME|- FILE`
+  (hidden: `SelfMain` takes it before `Terminal.app`) with `delegate_ctlc`, so Ctrl+C is for the child (and node), not for the session. The exit code decides: 0 the new state counts; -2 (SIGINT) prints `<cancelled>`; anything else (compile error, the
+  program failed, a fault, SIGSEGV) keeps the old state. Both compilers write the JavaScript to a temporary file and give it to the interpreter as its standard input (`UseHandle`; a pipe to a child (`CreatePipe`) is not in the translated compiler): the same text for node.
+- **Point 4, Ficus syntax in the repl (no code):** the repl already reads in the parser's *Ficus mode* (the Elm mode of `Parse.ElmStrict` is not set; `1_000` gives 1000, `0b101` 5, in `elmficWIND4C` too). What is off is the `fic` flag of `Parse.Module.fromByteStringFic`: `extern` declarations and the range operator `..`
+  (`Parse.RangeSugar`; a repl input `[1..3]` waits for more lines today). Reserved words: none are new, the set of 14 in `Parse.Variable.keywordSet` is Elm's. Contextual: `extern` (start of a declaration and a `"` on its line; then `task`, `async`), `derive` (start of a line
+  in the `where` block of a type; that block is Ficus-mode already). **Elm inputs that would change meaning with `fic` on:** none valid that I found: `..` in an expression is an error in Elm (`1..2`, `[1..3]`); the one that is valid Elm and would be read as an extern is a function named
+  `extern` whose first argument is a string pattern (`extern "a" = 1`). `categorize` calls `PE.expression` and `PD.declaration` directly, so the switch is one `P.setModes` with the bit of `RangeSugar.withFicus` there, and `fromRepl`'s `fromByteStringFic`. Not run.
