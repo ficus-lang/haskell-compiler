@@ -1074,7 +1074,7 @@ data ReplArtifacts =
 fromRepl :: File.Writer R.PROJECT -> R.Root -> R.Stuff -> Details.Details -> B.ByteString -> IO (Either Exit.Repl ReplArtifacts)
 fromRepl writer root stuff details source =
   do  env@(Env _ _ _ projectType _ _ _ _) <- makeEnv Reporting.ignorer root stuff details
-      result <- Parse.fromByteString projectType source
+      result <- Parse.fromByteStringRepl projectType source
       case result of
         Left syntaxError ->
           return $ Left $ Exit.ReplBadInput root source $ Error.BadSyntax syntaxError

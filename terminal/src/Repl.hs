@@ -40,6 +40,7 @@ import qualified Parse.Expression as PE
 import qualified Parse.Declaration as PD
 import qualified Parse.Module as PM
 import qualified Parse.Primitives as P
+import qualified Parse.RangeSugar as RangeSugar
 import qualified Parse.Space as PS
 import qualified Parse.Type as PT
 import qualified Parse.Variable as PV
@@ -297,12 +298,13 @@ attemptDeclOrExpr :: Lines -> IO CategorizedInput
 attemptDeclOrExpr lines =
   let
     src = linesToByteString lines
-    exprParser = P.specialize (toExprPosition src) PE.expression
-    declParser = P.specialize (toDeclPosition src) PD.declaration
+    -- REPL-FIC: `a .. b` as in a .fic file (Parse.RangeSugar)
+    exprParser = RangeSugar.withFicus True (P.specialize (toExprPosition src) PE.expression)
+    declParser = RangeSugar.withFicus True (P.specialize (toDeclPosition src) PD.declaration)
   in
   do  dResult <- P.fromByteString declParser A.Position src
       case dResult of
-        Right (decl, _) ->
+        Right ((decl, _), _) ->
           case decl of
             PD.Value _ (A.At _ (Src.Value (A.At _ name) _ _ _)) -> ifDone lines (Decl name src)
             PD.Union _ (A.At _ (Src.Union (A.At _ name) _ _  )) -> ifDone lines (Type name src)

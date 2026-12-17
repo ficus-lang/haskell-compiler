@@ -8,6 +8,7 @@ module Make
   , output
   , docsFile
   , domRecoverParser
+  , writeJsOverlays
   )
   where
 

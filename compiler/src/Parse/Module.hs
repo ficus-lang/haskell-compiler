@@ -3,6 +3,7 @@ module Parse.Module
   ( fromByteString
   , fromByteStringFic
   , fromByteStringMode
+  , fromByteStringRepl
   , ProjectType(..)
   , isKernel
   , chompImports
@@ -52,10 +53,22 @@ fromByteStringFic fic =
 
 -- Ficus (fix/elm-strict): with the Elm mode of Parse.ElmStrict (True for a .elm module of a project): no Ficus syntax
 fromByteStringMode :: Bool -> Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
-fromByteStringMode fic elm projectType source =
+fromByteStringMode fic =
+  fromByteStringWith fic fic
+
+
+-- REPL-FIC: the source of `repl` reads `a .. b` as a .fic module does, but has no `extern` declarations (`extern "a" = 1` keeps its
+-- Elm meaning)
+fromByteStringRepl :: ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
+fromByteStringRepl =
+  fromByteStringWith True False False
+
+
+fromByteStringWith :: Bool -> Bool -> Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
+fromByteStringWith range fic elm projectType source =
   do  result <-
         P.fromByteString
-          (RangeSugar.withFicus fic (ElmStrict.withMode elm (chompModule fic projectType)))     -- Ficcus (ITER-a): `..`
+          (RangeSugar.withFicus range (ElmStrict.withMode elm (chompModule fic projectType)))     -- Ficcus (ITER-a): `..`
           E.ModuleBadEnd source
       case result of
         Right (modul, usedRange) -> return $ (if usedRange then fmap RangeImport.add else id) $ checkModule projectType modul
