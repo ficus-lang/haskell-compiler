@@ -121,7 +121,10 @@ ficus-tests/deadlock/** : deadlock
 ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5 compat2 compat3
 ficus-tests/webhtml/** : webhtml
 terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
-terminal/src/GuiCmd.hs terminal/src/ExecHost.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
+terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
+# WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
+terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
+ficus-tests/t5/wingui.py ficus-tests/t5/winsmoke.py ficus-tests/t5/pkgcmds.py : winself
 ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile
