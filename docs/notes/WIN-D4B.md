@@ -22,7 +22,7 @@ UNMAPPED places in the modules of the two commands. Everything below them (`Buil
 The zeros: `Develop/Socket.hs` has all three, but it is dead code. It is not in `elm.cabal`, nothing imports it, and neither fsnotify nor websockets is a dependency.
 Snap runs its own threads inside the library.
 
-`HostReactor.hs` and `WasmReactor.hs` are something else: the "reactor" form of a compiled program, for the GUI host and for WASM. Both are translated already.
+`HostReactor.hs` and `WasmReactor.hs` are something else (compiled programs for the GUI host and WASM), and are translated already.
 
 ## 2. Server
 
@@ -36,11 +36,10 @@ Ficus's runtime has no HTTP server. `fic_http.h` is the client of elm/http, for 
 | Windows | WIN-B's loop, seen only under Wine | Winsock differs in about 40 lines (`WSAPoll`, `closesocket`) |
 
 **Recommendation: the C server** (`t5_serve.c`). One thread, `poll` over at most 64 connections, so that a connection on which the browser sends nothing blocks nobody. `GET` and `HEAD`,
-headers of at most 16 KB, always `Connection: close`. It hands Ficus a method, a path and three headers; Ficus answers with a status, headers, and bytes or a file. An HTTP server
-for users' programs is a separate feature with its own design.
+headers of at most 16 KB, always `Connection: close`. It hands Ficus a method, a path and three headers; Ficus answers with a status, headers, and bytes or a file.
 
 **Compile in a child process:** for an `.elm` page the server starts its own executable with a hidden command and sends what it writes. A fault of the compiler (`T5.Crash`)
-cannot be caught in Ficus and would end the server. Many compiles in one process are also untested: cells and memory. A child costs little: `make` with everything cached takes 33 ms
+cannot be caught in Ficus and would end the server. Many compiles in one process are also untested. A child costs little: `make` with everything cached takes 33 ms
 in total, and `Develop.hs` reads the caches again for every request anyway.
 
 **Must stay as it is** (seen with curl): `/sub` goes to `/sub/` with 302; `Last-Modified` with 304; one `Range` with 206; 404 for `..`; an unknown type is shown as code;
@@ -52,8 +51,8 @@ the page of `A.elm` equals `make --output=a.html` byte for byte; compile errors 
   avoid the firewall's question (not checked).
 - Only `.elm` is compiled: `F.fic` is shown as source, and the file list does not offer it as a program. This is a gap in our Haskell compiler too; about 5 lines.
 
-**Static files:** four files (70 KB) and the front end, compiled from `reactor/src` (197 KB). A script writes them as C arrays into the build folder, the front end made with the compiler that
-builds stage 1. Nothing generated is committed, and `ficus` stays one file.
+**Static files:** four files (70 KB) and the front end, compiled from `reactor/src` (197 KB). A script writes them as C arrays into the build folder,
+with the front end made by the compiler that builds stage 1. `ficus` stays one file.
 
 ## 3. File watching
 
@@ -63,7 +62,7 @@ The Haskell reactor promises the page **nothing**: no socket, no script that ask
 
 | | Lines | Remarks |
 |---|---|---|
-| inotify and ReadDirectoryChangesW | ~350 | two systems, macOS a third; editors that replace files; nothing on network folders |
+| inotify and ReadDirectoryChangesW | ~350 | two systems, macOS a third; editors that replace files |
 | Polling modification times | ~80 | the project's source files every 500 ms; one code for all systems |
 
 Then polling, with server-sent events instead of web sockets: an ordinary HTTP answer that stays open.
@@ -72,7 +71,7 @@ Then polling, with server-sent events instead of web sockets: an ordinary HTTP a
 
 **How expressions run:** the state is only source text: the imports, types and definitions so far. Each input becomes a whole module `Elm_Repl`, compiled to JavaScript and piped into a new `node`.
 So it needs node (or `nodejs`, or `--interpreter`). The C backend would remove node but need a C compiler, be slower for each line (not measured), and its `Debug.toString` has no colours.
-**Keep node.** Generating C can come later behind an option.
+**Keep node.**
 
 **What users have today** (seen in a terminal):
 
@@ -94,9 +93,7 @@ So it needs node (or `nodejs`, or `--interpreter`). The C backend would remove n
 | isocline 1.1.0 | 10,700 C | MIT | Linux, macOS, Windows; multi-line, history, completion; no prefilled text in its API |
 | linenoise | 2,400 C | BSD-2-Clause | UTF-8, history, completion; no Windows |
 
-readline (GPL) and libedit (no Windows) are out; both from memory, not checked.
-
-**Recommendation: plain lines first, then isocline** if the testers ask for it. It is compiled in like our other C, and nobody but its author has to maintain an editor.
+**Recommendation: plain lines first, then isocline** if the testers ask for it.
 
 **Each evaluation in a child process**, as in the server: the parent keeps the state and reads lines; the child compiles and runs node, and its exit code says whether the new state counts.
 A fault of the compiler then loses one input instead of the session, and Ctrl+C ends the child.
@@ -112,9 +109,8 @@ A fault of the compiler then loses one input instead of the session, and Ctrl+C 
 | Editing and history on Linux | the arrow keys | leave out |
 | `reactor` | the file list, the page of packages, errors in the browser. Instead: `make --output=x.html` and open the file | keep; leave out first if time is short |
 | Live reload | nothing: it never existed | leave out |
-| `Range` | jumping in videos | keep, ~30 lines |
 
-On Linux nobody loses anything as long as the release there is the Haskell compiler. These gaps matter for Windows.
+This matters for Windows first: the Linux release can stay the Haskell compiler.
 
 ## 6. Slices
 
@@ -126,13 +122,13 @@ On Linux nobody loses anything as long as the release there is the Haskell compi
 | D4b-4 Windows | `winself` cases, then the kit: console input, Ctrl+C, firewall, `\` and drives in URLs | 100 + 100 | Wine's console is not Windows' |
 | later | isocline (~150 to connect it); live reload (~80) | | |
 
-**Order:** 1, 2, 3, 4. D4b-1 is useful alone, and tries out the child process that D4b-3 needs.
+**Order:** as numbered. D4b-1 is useful alone, and tries out the child process that D4b-3 needs.
 
 **Tests against the Haskell compiler:**
 
 - `repl`: scripts on a pipe; stdout, stderr and exit code must be equal byte for byte (the 23 inputs tried here are a start). Ctrl+C and Ctrl+D through a pseudo-terminal.
 - `reactor`: the same requests to both servers; status, body and the headers named in section 2 must be equal. Taken out before comparing: `Date`, `Server`, how the length is sent.
-- Both as parts of `e1smoke.py`, so that the gate step `fixedpoint` runs them. Then a browser: file list, a program, an error page.
+- Both as parts of `e1smoke.py`, so that the gate step `fixedpoint` runs them. Then a browser.
 
 ## Not checked
 
