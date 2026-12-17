@@ -2,9 +2,11 @@
    own, Haskeline). The answer is 'L' and the line (without its "\n"), 'E' (the end of the input; a last line without "\n" comes as a line first)
    or 'I' (Ctrl+C: the terminal drops what was typed, the line goes on at the next prompt).
 
-   Linux and macOS: while this waits SIGINT is caught without restarting the read, and a "\n" is written so that the next prompt is on a line of
-   its own (Haskeline's ESC E does the same). Windows: no Ctrl+C here yet (WIN-D4b-4). The runtime's fic_stdin.h is not used: it retries a read that a
-   signal ended, and the repl is the only thing that reads fd 0 in this program. Input beyond the line is kept for the next call. */
+   Linux and macOS: while this waits for input, SIGINT is caught. The program has more than one thread and the signal can be delivered to any of
+   them, so a read that ends with EINTR is not what tells: the handler writes a byte to a pipe and a "\\n" to the terminal (so that the next prompt
+   is on a line of its own, as Haskeline's does), and poll waits for the pipe and for fd 0. On a terminal the end of the input (Ctrl+D) is also
+   followed by a "\\n". Windows: no Ctrl+C here yet (WIN-D4b-4). The runtime's fic_stdin.h is not used: the repl is the only thing that reads fd 0
+   in this program. Input beyond the line is kept for the next call. */
 #include "fic_ffi.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -13,6 +15,7 @@
 #ifdef _WIN32
 #include <io.h>
 #else
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <unistd.h>
@@ -22,11 +25,31 @@ static char *kept;
 static size_t kept_n, kept_cap;
 
 #ifndef _WIN32
+static int wake[2] = { -1, -1 };
+
 static void on_interrupt(int signal_number) {
   ssize_t ignored;
+  int saved = errno;
   (void)signal_number;
   ignored = write(1, "\n", 1);
+  ignored = write(wake[1], "x", 1);
   (void)ignored;
+  errno = saved;
+}
+
+static int wake_up_pipe(void) {
+  if (wake[0] >= 0) return 0;
+  if (pipe(wake) != 0) { wake[0] = wake[1] = -1; return -1; }
+  for (int i = 0; i < 2; i++) {
+    fcntl(wake[i], F_SETFD, FD_CLOEXEC);
+    fcntl(wake[i], F_SETFL, fcntl(wake[i], F_GETFL) | O_NONBLOCK);
+  }
+  return 0;
+}
+
+static void drain(void) {
+  char junk[64];
+  while (read(wake[0], junk, sizeof junk) > 0) {}
 }
 #endif
 
@@ -53,41 +76,46 @@ static int take_line(fic_str *ok) {
 }
 
 int t5_repl_read(fic_str *ok, fic_str *err) {
+#ifndef _WIN32
+  struct sigaction on, before;
+#endif
   (void)err;
   if (take_line(ok)) return 0;
 #ifndef _WIN32
-  struct sigaction on, before;
+  if (wake_up_pipe() != 0) return reply(ok, 'E', "", 0);
+  drain();
   memset(&on, 0, sizeof on);
-  on.sa_handler = on_interrupt;            /* no SA_RESTART: read ends with EINTR */
+  on.sa_handler = on_interrupt;
   sigemptyset(&on.sa_mask);
   sigaction(SIGINT, &on, &before);
 #endif
   for (;;) {
     char chunk[4096];
     long got;
-#ifdef _WIN32
-    got = _read(0, chunk, sizeof chunk);
-#else
-    got = (long)read(0, chunk, sizeof chunk);
-#endif
-    if (got < 0 && errno == EINTR) {
 #ifndef _WIN32
+    struct pollfd pf[2];
+    pf[0].fd = 0; pf[0].events = POLLIN; pf[0].revents = 0;
+    pf[1].fd = wake[0]; pf[1].events = POLLIN; pf[1].revents = 0;
+    if (poll(pf, 2, -1) < 0) {
+      if (errno == EINTR) continue;
       sigaction(SIGINT, &before, NULL);
-#endif
-      kept_n = 0;                          /* what came of the dropped line */
+      return reply(ok, 'E', "", 0);
+    }
+    if (pf[1].revents & POLLIN) {          /* Ctrl+C: the terminal has dropped what was typed */
+      drain();
+      sigaction(SIGINT, &before, NULL);
+      kept_n = 0;
       return reply(ok, 'I', "", 0);
     }
-#ifndef _WIN32
-    if (got < 0 && errno == EAGAIN) {
-      struct pollfd pf;
-      pf.fd = 0; pf.events = POLLIN; pf.revents = 0;
-      if (poll(&pf, 1, -1) < 0 && errno == EINTR) { sigaction(SIGINT, &before, NULL); kept_n = 0; return reply(ok, 'I', "", 0); }
-      continue;
-    }
+    got = (long)read(0, chunk, sizeof chunk);
+    if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+#else
+    got = _read(0, chunk, sizeof chunk);
 #endif
     if (got <= 0) {
 #ifndef _WIN32
       sigaction(SIGINT, &before, NULL);
+      if (got == 0 && !kept_n && isatty(0)) { ssize_t ignored = write(1, "\n", 1); (void)ignored; }
 #endif
       if (kept_n) {                        /* the last line has no "\n" */
         reply(ok, 'L', kept, kept_n);
