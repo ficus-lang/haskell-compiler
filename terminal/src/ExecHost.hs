@@ -16,6 +16,10 @@ import Foreign.Ptr (Ptr, nullPtr)
 import qualified GHC.Foreign
 import GHC.IO.Encoding (getFileSystemEncoding)
 import System.IO (hFlush, stdout)
+import qualified System.Process as Proc
+
+import qualified CommandIO
+import qualified WinHost
 
 
 foreign import ccall unsafe "unistd.h execv" c_execv :: CString -> Ptr CString -> IO CInt
@@ -23,8 +27,20 @@ foreign import ccall unsafe "unistd.h execv" c_execv :: CString -> Ptr CString -
 foreign import ccall unsafe "signal.h signal" c_signal :: CInt -> Ptr () -> IO (Ptr ())
 
 
+-- | Linux: this process becomes the host (execv). Windows has no exec (WIN-D4c): the host is a child with this process's stdin, stdout and
+-- stderr, Ctrl+C is the child's too (delegate_ctlc, as in `ficus run`), and this process ends with its exit code (also one of more than 8 bits)
 execHost :: FilePath -> [String] -> IO a
-execHost host args =
+execHost host args
+  | WinHost.onWindows =
+      do  hFlush stdout
+          code <- Proc.withCreateProcess ((Proc.proc host args) { Proc.delegate_ctlc = True })
+                    (\_ _ _ p -> Proc.waitForProcess p)
+          CommandIO.exitAsProgram code
+  | otherwise = execvHost host args
+
+
+execvHost :: FilePath -> [String] -> IO a
+execvHost host args =
   do  hFlush stdout
       encoding <- getFileSystemEncoding
       let withString = GHC.Foreign.withCString encoding

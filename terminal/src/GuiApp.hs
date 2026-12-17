@@ -17,6 +17,7 @@ module GuiApp
   , shareDir
   , outputId
   , noHostProblem
+  , noWindowsHostProblem
   , windowsNameNote
   )
   where

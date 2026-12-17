@@ -77,6 +77,9 @@ hostTarget out target =
     OutExe name
       | WinHost.onWindows && FP.takeExtension name `elem` ["", ".exe"] && (target == Nothing || target == Just Wasm.TargetNative) ->
           Just Wasm.TargetWin64
+    -- WIN-D4c: a desktop app too; an explicit --target is kept (--target=wasm is the WebAssembly page of the Linux host)
+    OutGui _
+      | WinHost.onWindows && target == Nothing -> Just Wasm.TargetWin64
     _ -> target
 
 

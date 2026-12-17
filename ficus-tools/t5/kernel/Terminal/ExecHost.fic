@@ -1,13 +1,32 @@
 module Terminal.ExecHost exposing (execHost)
 
--- terminal/src/ExecHost.hs (kernel, by hand; WIN-D4a): this process becomes the GUI host.
+-- terminal/src/ExecHost.hs (kernel, by hand; WIN-D4a): `ficus gui`: this process becomes the GUI host (execv).
+-- WIN-D4c: Windows has no exec: the host is a child with this process's three handles, Ctrl+C is the child's too, and this process ends with its exit code.
 
 import Kernel.IO
 import T5.IO exposing (IO)
+import Terminal.CommandIO
 
 
 {-| It comes back only with a failure.
 -}
 execHost : String -> List String -> IO a
 execHost host arguments =
-    T5.IO.chain (Kernel.IO.execute host arguments) (\_ -> T5.IO.exitFailure)
+    if Kernel.IO.os == "mingw32" then
+        T5.IO.chain (Kernel.IO.hFlush Kernel.IO.stdout)
+            (\_ ->
+                T5.IO.chain
+                    (Kernel.IO.withCreateProcess
+                        (let
+                            process =
+                                Kernel.IO.proc host arguments
+                         in
+                         { process | delegate_ctlc = True }
+                        )
+                        (\_ _ _ handle -> Kernel.IO.waitForProcess handle)
+                    )
+                    Terminal.CommandIO.exitAsProgram
+            )
+
+    else
+        T5.IO.chain (Kernel.IO.execute host arguments) (\_ -> T5.IO.exitFailure)
