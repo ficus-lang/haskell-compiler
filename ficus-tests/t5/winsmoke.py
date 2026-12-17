@@ -235,6 +235,7 @@ def main():
             return captured(cmd + args, cwd, dict(env, https_proxy="http://127.0.0.1:%d" % port), stdin)
         os.makedirs(certs.d + "/root", exist_ok=True); shutil.copy(certs.d + "/ca.pem", certs.d + "/root")
         # reports are filled to 80 columns, and the paths in them are longer by "Z:": the words are compared, with / in paths
+        pkgcmds.use_programs(a.exe, a.ref)
         pkgcmds.packages(say, command, ("win", "ref"), os.path.join(work, "commands"), certs, ("install", "diff", "bump"), a.short, lambda k, text: re.sub("-{2,}", "--", " ".join(text.replace("Z:\\", "\\").replace("\\", "/").split())))
         for args, code, has in ((["gui", "--help"], 0, "ficus gui pack PAGE.html"), (["gui", "run", "p.html"], 1, "NO GUI HOST")):
             got = run("win", args, work, homes["win"]); say(got[0] == code and has in got[1] + got[2], "ficus %s: exit %d" % (" ".join(args), code), repr(got))

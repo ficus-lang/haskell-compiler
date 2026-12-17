@@ -108,7 +108,18 @@ def known(text):
     text = re.sub(r"(?m)^(    )(InternalException \(HostCannotConnect .*|Could not connect to server|SSL connect error)$", r"\1(no connection)", text)
     text = re.sub(r"(Verifying dependencies \(\d+/\d+\)|Compiling \(\d+\))\r?", "", text)      # the progress depends on the threads
     text = re.sub(r"\nHasCallStack backtrace:\n(  .*\n)*", "\n", text)
-    return re.sub(r"(?m)(^|(?<=in a solid way\.))\S*(?:ficus-e1|ficus|N[123]|elmfic\w+)(?:\.exe)?: ", "PROGRAM: ", text).rstrip("\n")
+    names = "|".join(re.escape(n) for n in sorted(PROGRAMS, key=len, reverse=True)) or "(?!)"
+    return re.sub(r"(?m)(^|(?<=in a solid way\.))(?:%s)(?:\.exe)?: " % names, "PROGRAM: ", text).rstrip("\n")
+
+
+# the names that GHC prints for the programs under test: the real base names of their files (with and without .exe); `ficus` is the name that gui() gives its copies
+PROGRAMS = {"ficus"}
+
+
+def use_programs(*paths):
+    """call this with the paths of the executables before known() is used: no list of names that the queue's binary may be missing from"""
+    for p in paths:
+        b = os.path.basename(p); PROGRAMS.add(b); PROGRAMS.add(b[:-4] if b.lower().endswith(".exe") else b)
 
 
 def package_json(name, version, modules, deps):
@@ -364,7 +375,7 @@ def main():
     ap.add_argument("--new", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--work"); ap.add_argument("--only", default="install,diff,bump,gui")
     a = ap.parse_args()
     work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="pkgcmds.")); os.makedirs(work, exist_ok=True); only = a.only.split(",")
-    exes = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
+    exes = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}; use_programs(*exes.values())
     count = bad = 0
 
     def say(ok, text, detail=""):
