@@ -48,7 +48,6 @@ import qualified Reporting.Annotation as A
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
 import qualified Reporting.Error.Syntax as ES
-import qualified Reporting.Exit as Exit
 import qualified Reporting.Render.Code as Code
 import qualified Reporting.Report as Report
 import qualified ReplEval
