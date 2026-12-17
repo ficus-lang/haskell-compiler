@@ -165,7 +165,7 @@ connection without a request goes after 1 s. While Ficus works (a compile), noth
 `Connection: close` and a length.
 
 **Test:** `ficus-tests/t5/serve.py`, gate step `t5serve` (2 minutes): the same requests to the program `serve/ServeMain.fic` on Linux with ASan and UBSan (187 checks) and under Wine
-without (185), 0 failed. The server was broken on purpose in 11 ways: the tests see 9. The other two: a length check that the next one covers, and the limit for one turn of a
-connection, which no test needs (a fast reader of 5 GB did not hold up the others even without it).
+without (185), 0 failed. The server was broken on purpose in 11 ways: the tests see 10. The other one is a length
+check that the next check covers.
 
 **Not checked:** real Windows (also how long a browser there waits for a refused ::1), macOS, a computer without IPv6, a browser, more than 400 random requests under Wine (1500 on Linux).
