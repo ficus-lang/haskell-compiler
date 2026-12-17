@@ -1121,7 +1121,8 @@ finalizeReplArtifacts env@(Env _ root stuff projectType _ _ _ _) source modul@(S
       projectTypeToPkg projectType
 
     compileInput ifaces =
-      case Compile.compile pkg ifaces modul of
+      -- REPL-FIC: as `make` to JavaScript (`a .. b` and `Vector` call constrained functions); plain Elm gets what `compile` gives
+      case Compile.compileJs Mode.elm pkg ifaces modul of
         Right (Compile.Artifacts canonical annotations objects) ->
           let
             h = Can._name canonical
