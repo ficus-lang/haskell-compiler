@@ -46,13 +46,13 @@ def write(path, text):
     open(path, "w").write(text)
 
 
-def project(top, name, library):
+def project(top, name, library, cc=("cc",), ar="ar"):     # cc, ar: the tools of the library (winnative.py: those of llvm-mingw)
     d = os.path.join(top, name)
     cffi = {"sources": ["c/shim.c"], "include-dirs": ["inc"], "cflags": ["-Iextra"]}
     if library:
         cffi.update({"libraries": ["mine"], "ldflags": ["-Llib"]})
         write(os.path.join(d, "lib", "mine.c"), "long mine_offset(void) { return 100; }\n")
-        for cmd in (["cc", "-c", "mine.c", "-o", "mine.o"], ["ar", "rcs", "libmine.a", "mine.o"]):
+        for cmd in ([*cc, "-c", "mine.c", "-o", "mine.o"], [ar, "rcs", "libmine.a", "mine.o"]):
             subprocess.run(cmd, cwd=os.path.join(d, "lib"), check=True)
     elm = json.load(open(os.path.join(HERE, "project", "elm.json")))
     elm["ficus"] = {"c-ffi": cffi}

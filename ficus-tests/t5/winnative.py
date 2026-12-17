@@ -257,6 +257,14 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
             shutil.rmtree(os.path.join(d, "tests")); os.makedirs(os.path.join(d, "tests")); open(os.path.join(d, "tests", "CrashTests.elm"), "w").write(test1.CRASH)
             g = win(["test"], d); say(g[0] == 1 and "stopped before its summary" in g[2], "native: ficus test: a crash in a test", show(g))
 
+        # FFI-test: the project under test has "c-ffi" with relative paths in "include-dirs", "cflags" ("-Iextra") and "ldflags" ("-Llib" and a
+        # library of the project); ficus.exe builds the test program in elm-stuff/ficus-test, so they must mean the folder of the project
+        sys.path.insert(0, os.path.join(ROOT, "ficus-tests", "test1")); import cffi
+        include = os.path.join(dist, "share", "ficus", "include"); os.makedirs(include, exist_ok=True); shutil.copy(cffi.HEADER, include)
+        d = cffi.project(top, "c-ffi tests λ 1", True, cc=(mingw,), ar=os.path.join(os.path.dirname(os.path.abspath(mingw)), "llvm-ar"))
+        g = win(["test"], d); say(g[0] == 0 and "TEST RUN PASSED" in g[1], "native: ficus test of a project with c-ffi: relative include-dirs, cflags and ldflags", show(g))
+        g = win(["test"], os.path.join(d, "tests")); say(g[0] == 0 and "TEST RUN PASSED" in g[1], "native: ficus test of a project with c-ffi, started in tests\\", show(g))
+
     if "ffi" in parts or "ctrlc" in parts:
         d = os.path.join(top, "shim λ 1"); shim_project(d)
         g = win(["run", "src/Shim.fic"], d); say(g[:2] == (0, "hi λ 42\n"), "native: a c-ffi shim, with an include folder and a flag", show(g))
