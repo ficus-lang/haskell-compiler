@@ -23,7 +23,8 @@ folder, processes), files have no long paths, and `T5.FilePath` knows only `/`.
 | D2 (done, below) | network; unpacking packages; the search for programs | 480 | error texts; the proxy; needs a real Windows |
 | D3 (done, below) | a build without `--target` means win64; `run`, `test`; finding llvm-mingw beside `ficus.exe`; `.bat` compilers | 330 | `ficus test` writes and starts its own runner |
 | D4a (done, below) | `install`, `diff`, `bump`, `gui` in the self-hosted compiler, on Linux | 120 | a difference from the Haskell compiler |
-| D4b | `reactor`, `repl`, `publish`; `gui` on Windows (below) | open | `repl` needs a line editor, `reactor` a web server |
+| D4c (done, below) | `gui` on Windows; the lock of `diff` | 60 | a Windows host that needs files not here |
+| D4b | `reactor`, `repl`, `publish` | open | `repl` needs a line editor, `reactor` a web server |
 | D5 | a kit for real Windows with `ficus.exe`, a filled cache, checks like WIN-C's; signing, the archive | 200 | virus scanners, SmartScreen |
 
 ## D1: decisions
@@ -125,3 +126,26 @@ of them (87 checks in all); the rest by hand: `winsmoke.py --only commands`. **D
 - `gui run` and `gui pack`: they look for `gui-host`, not `gui-host.exe`; with the host there they end with "execv: unsupported operation (not written for Windows yet)", exit code 1.
 - `make --output=NAME.gui` without `--target` wants the Linux library (`share\ficus\gui-native`) and its report speaks of Linux: on Windows it should mean `--target=win64`, as for other programs (D3).
 - Not tried there: an app made with `--target=win64` or `win64-wasm` by `ficus.exe`; it needs the host's files for Windows (and a wasi-sdk).
+
+## D4c: decisions (branch `feat/win-d4c`)
+
+- **`diff`:** `Diff.withEnv` read the registry under the lock of the package home and kept it while the task ran; the task builds (`Details.load`), which asks for the lock again,
+  so a package that was never built waited for ever (also in Elm 0.19.3). The lock is given back after the registry is read, as `Bump.getEnv` does; each read of docs
+  takes it again (`R.withRegistryLock`). The writer, which is the proof that the lock is held, is no longer in `Env`. Output as before. The cases of pkgcmds.py have two
+  without `elm-stuff`, with a time limit of 240 s.
+- **`gui run`, `gui pack` on Windows:** `ExecHost.execHost` starts `gui-host.exe` as a child (`System.Process`, as `ficus run`): the same three handles, `delegate_ctlc`, then it ends with the
+  host's exit code through `CommandIO.exitAsProgram` (all 32 bits). Linux keeps execv. The twin `Terminal/ExecHost.fic` uses `Kernel.IO.withCreateProcess` for it (the code of D1 and D3, no second one);
+  `t5_io_exec` stays what it was (Windows: "not written for Windows yet") and is not called there. A missing host is `NO GUI HOST FOR WINDOWS` with the path of `gui-host.exe`.
+- **`make --output=NAME.gui` on Windows** without `--target` means `--target=win64` (`Win64.hostTarget`, as for other programs); an explicit `--target` is kept, so `--target=wasm` is still the WebAssembly page on
+  the Linux host's file name, and `--target=native` is not mapped. The reports name Windows files (`gui-native-win64`, `gui-host.exe`). Linux unchanged.
+
+## D4c: result
+
+Linux: pkgcmds.py 24 diff checks with the new cases; gui-cmd 32, guiapp 80, dx0 36, t5 equal. Under Wine 11.23, `ficus.exe` (winself, 105 checks): a fake `gui-host.exe` (wingui.py) gets arguments with
+spaces, quotes, a trailing backslash, an empty one, tabs and letters that are not ASCII exactly as the Linux compiler gives them to its shell script; standard input, stderr, the exit code (69, 3000000000, a crash 0xC0000005 as
+-1073741819 in cmd.exe), Ctrl+C (C000013A), a missing host, a host that is no program, `make --output=x.gui` without `--target` (= win64) and with `--target=wasm`.
+
+**With the host's files of `gui-host-w4/dist`** (`winsmoke.py --only gui --real DIR`, by hand; the files are linked into a test folder, not copied): `--target=win64` and no `--target` write an app (MZ file, 1.1 MB) that starts and
+says that it needs the Edge WebView2 Runtime (Wine has none); `gui pack` writes an app with the page in it; `gui run` starts the real host, which says the same and keeps its window loop (the test ends it after 25 s).
+**Missing:** `--target=win64-wasm` stops at the WebAssembly compile: it needs a wasi-sdk that runs on Windows (`\opt\wasi-sdk` is the Linux one here), and the reports say so. Not seen: a window on real Windows,
+the WebView2 runtime, a packed app that shows its page.

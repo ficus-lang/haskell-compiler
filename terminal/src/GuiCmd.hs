@@ -21,6 +21,7 @@ import System.IO (hPutStr, stderr)
 import ExecHost (execHost)
 import qualified GuiApp
 import qualified Reporting.Exit as Report
+import qualified WinHost
 
 
 data Command
@@ -101,9 +102,9 @@ run command =
 
 findHost :: IO FilePath
 findHost =
-  do  host <- (FP.</> "gui-host") <$> GuiApp.shareDir
+  do  host <- (FP.</> WinHost.withExe "gui-host") <$> GuiApp.shareDir     -- WIN-D4c: gui-host.exe on Windows
       there <- Dir.doesFileExist host
-      if there then return host else fail_ (GuiApp.noHostProblem host)
+      if there then return host else fail_ ((if WinHost.onWindows then GuiApp.noWindowsHostProblem else GuiApp.noHostProblem) host)
 
 
 fail_ :: String -> IO a

@@ -11,7 +11,6 @@ import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.NonEmptyList as NE
 
-import qualified File
 
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
@@ -65,7 +64,6 @@ data Env =
   Env
     { _maybeRoot :: Maybe R.Root
     , _cache     :: R.PackageCache
-    , _writer    :: File.Writer R.PACKAGES
     , _manager   :: Http.Manager
     , _registry  :: Registry.Registry
     }
@@ -76,11 +74,12 @@ withEnv toTask =
   do  maybeRoot <- R.findRoot
       cache     <- R.getPackageCache
       manager   <- Http.getManager
-      R.withRegistryLock cache $ \writer ->
-        do  result <- Registry.latest writer manager cache
-            case result of
-              Right registry -> Task.run $ toTask $ Env maybeRoot cache writer manager registry
-              Left x         -> return $ Left $ Exit.DiffMustHaveLatestRegistry x
+      -- WIN-D4c: the registry is read under the lock of the package home, which is given back before the task runs, as Bump.getEnv does:
+      -- the task builds (Details.load) and that asks for the lock itself, so that holding it waited for ever. Each read of docs takes it again.
+      latest <- R.withRegistryLock cache $ \writer -> Registry.latest writer manager cache
+      case latest of
+        Right registry -> Task.run $ toTask $ Env maybeRoot cache manager registry
+        Left x         -> return $ Left $ Exit.DiffMustHaveLatestRegistry x
 
 
 
@@ -92,7 +91,7 @@ type Task a =
 
 
 diff :: Env -> Args -> Task ()
-diff env@(Env _ _ _ _ registry) args =
+diff env@(Env _ _ _ registry) args =
   case args of
     GlobalInquiry name v1 v2 ->
       case Registry.getVersions' name registry of
@@ -128,15 +127,15 @@ diff env@(Env _ _ _ _ registry) args =
 
 
 getDocs :: Env -> Pkg.Name -> Registry.KnownVersions -> V.Version -> Task Docs.Documentation
-getDocs (Env _ cache writer manager _) name (Registry.KnownVersions latest previous) version =
+getDocs (Env _ cache manager _) name (Registry.KnownVersions latest previous) version =
   if latest == version || elem version previous
-  then Task.eio (Exit.DiffDocsProblem version) $ DD.getDocs writer cache manager name version
+  then Task.eio (Exit.DiffDocsProblem version) $ R.withRegistryLock cache $ \writer -> DD.getDocs writer cache manager name version
   else Task.throw $ Exit.DiffUnknownVersion name version (latest:previous)
 
 
 getLatestDocs :: Env -> Pkg.Name -> Registry.KnownVersions -> Task Docs.Documentation
-getLatestDocs (Env _ cache writer manager _) name (Registry.KnownVersions latest _) =
-  Task.eio (Exit.DiffDocsProblem latest) $ DD.getDocs writer cache manager name latest
+getLatestDocs (Env _ cache manager _) name (Registry.KnownVersions latest _) =
+  Task.eio (Exit.DiffDocsProblem latest) $ R.withRegistryLock cache $ \writer -> DD.getDocs writer cache manager name latest
 
 
 
@@ -144,7 +143,7 @@ getLatestDocs (Env _ cache writer manager _) name (Registry.KnownVersions latest
 
 
 readOutline :: Env -> Task (Pkg.Name, Registry.KnownVersions)
-readOutline (Env maybeRoot _ _ _ registry) =
+readOutline (Env maybeRoot _ _ registry) =
   case maybeRoot of
     Nothing ->
       Task.throw $ Exit.DiffNoOutline
@@ -171,7 +170,7 @@ readOutline (Env maybeRoot _ _ _ registry) =
 
 
 generateDocs :: Env -> Task Docs.Documentation
-generateDocs (Env maybeRoot _ _ _ _) =
+generateDocs (Env maybeRoot _ _ _) =
   case maybeRoot of
     Nothing ->
       Task.throw $ Exit.DiffNoOutline
