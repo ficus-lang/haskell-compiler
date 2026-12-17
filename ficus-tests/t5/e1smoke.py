@@ -12,7 +12,7 @@ time   cold (fresh package home and project, every package built) and warm (a se
        dx0's commands (init, the counter to HTML, Hello to .c) and test1's runner to .c; CPU s, peak MB, elapsed s
 Each project has its own copy of elm-home-difftest, per compiler (no shared caches). Every command runs under systemd-run
 (MemoryMax=10G, no swap), timeout and /usr/bin/time."""
-import argparse, filecmp, glob, json, os, shutil, statistics, subprocess, sys
+import argparse, filecmp, glob, json, os, re, shutil, statistics, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -143,7 +143,9 @@ def main():
                 open(os.path.join(d, "src", "Hello.fic"), "w").write(HELLO); open(os.path.join(d, "c", "shim.c"), "w").write("int shim;\n")
                 rc, _, _, _, out = run([exe, "make", "src/Hello.fic", "--output=hello.c"], d, env_for(mhomes[k]), os.path.join(work, "manifest-%s.log" % k))
                 c = os.path.join(d, "hello.c")
-                got[k] = (rc, out.replace(d, "DIR"), open(c, "rb").read() if os.path.exists(c) else b"")
+                # without the progress, whose lines depend on the threads
+                text = "\n".join(l for l in out.replace(d, "DIR").replace("\r", "\n").split("\n") if l.strip() and not re.match(r"(Verifying dependencies|Compiling) [(.]", l))
+                got[k] = (rc, text, open(c, "rb").read() if os.path.exists(c) else b"")
             say(got["new"] == got["haskell"] and got["haskell"][0] == code, "manifest, %s: exit code %d, text and C equal" % (name, code))
             if got["new"] != got["haskell"]: print("\n".join("%s exit %d, %d bytes of C\n%s" % (k, v[0], len(v[2]), v[1][-1500:]) for k, v in got.items()))
 
