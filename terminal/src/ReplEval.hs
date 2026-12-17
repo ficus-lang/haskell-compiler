@@ -59,7 +59,20 @@ initEnv :: Maybe FilePath -> Bool -> IO Env
 initEnv maybeAlternateInterpreter noColors =
   do  root <- getRoot
       interpreter <- getInterpreter maybeAlternateInterpreter
+      if ReplInput.childEval then keepHomeForChildren else return ()
       return $ Env root interpreter (not noColors)
+
+
+-- | ELM_HOME alone makes each process say that it is deprecated (on a terminal; Root.warnElmHome, once per process): a child of ours would say it
+-- for every input. The home is FICUS_HOME for the children, which is the same folder.
+keepHomeForChildren :: IO ()
+keepHomeForChildren =
+  do  ficusHome <- Env.lookupEnv "FICUS_HOME"
+      elmHome <- Env.lookupEnv "ELM_HOME"
+      case (ficusHome, elmHome) of
+        (Nothing, Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
+        (Just "", Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
+        _ -> return ()
 
 
 

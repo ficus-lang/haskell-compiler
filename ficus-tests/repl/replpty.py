@@ -70,6 +70,8 @@ def part_common(exe, home, cwd, label):
     # Ctrl+D at the prompt ends the session with 0
     t.send("\x04"); code = t.wait(30)
     check(label + " ctrl-d at prompt: exit code 0", code == 0, "exit %r, rest %r" % (code, t.rest()))
+    # ELM_HOME is deprecated: said once at the start on a terminal, not for each input (a child process of the translated compiler says it again)
+    check(label + " the ELM_HOME warning once", t.seen.count("ELM_HOME is deprecated") == 1, "%d times" % t.seen.count("ELM_HOME is deprecated"))
     t.close()
 
 
