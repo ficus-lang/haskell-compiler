@@ -182,7 +182,7 @@ def packages(say, run, keys, work, certs, only, short=False, shown=lambda k, tex
             paths = ((d, "DIR"), (h, "HOME"), (d.replace("/", "\\"), "DIR"), (h.replace("/", "\\"), "HOME"))
             texts = []
             for t in (out, err):
-                t = known(shown(k, t))
+                t = shown(k, known(t.replace("\r\n", "\n")))
                 for p, n in paths: t = t.replace(p, n)
                 texts.append(t)
             asked = sorted(set(re.sub("^(GET|POST) https?://[^/]*", r"\1 ", s) for s in servers[k].seen if not s.startswith("CONNECT")))
