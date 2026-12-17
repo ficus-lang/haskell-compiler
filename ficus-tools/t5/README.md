@@ -23,13 +23,16 @@ database are used. Run everything from the root of the compiler.
    only on some paths, with what R28 (`T5.Delay`) makes of it. `t5-held.tsv`: what a constructor, a list, a tuple or an unknown function gets and that could fail or recurse (Ficus computes it, Haskell may not); `held/` is the test for it. `t5-cells.tsv`: top level values that would read a cell at the start of the program (none is right). `later` in `t5-unmapped.tsv`: a kernel
    that refuses for now (GLSL).
 6. `python3 ficus-tools/t5/check/check.py <compiler>` (a compiler that knows the cells of `Kernel.IORef`, so T5-rules5 or later; it knows them only with `FICUS_SELFHOST=1`, which `check/kernels.py` sets. A translated program that you compile yourself needs the variable too): the pilot modules and the rules fixture against Haskell. It also runs `check/io` (a whole program
-   in `IO`, with loops of 1,000,000 rounds), `check/file` (the system and the module `File`), `check/doc` (documents) and `check/store` (the type
+   in `IO`, with loops of 1,000,000 rounds), `check/file` (the system and the module `File`), `check/doc` (documents), `check/equal` (comparisons, and the ones that t5 refuses) and `check/store` (the type
    checker's store), all with the kernels in `kernel/`. With `--all` (4 minutes) also every module of the compiler: the subset, and the fully mapped declarations with the rest assumed. `check/assumed` has
    what else the assumed check stands on: `held.py` lists the functions that are
    checked by their signature only (the slow ones only with `--slow`; output to C does not need it). `check/issues` has small programs for defects found in the compiler.
    `python3 ficus-tools/t5/check/port_diff.py <port>/src <out> MODULE...`: against the user's Elm in Elm port.
 
-7. `t5 kernel-io --out FILE`: the module `Kernel.IO` with the types of `t5-io.tsv` and no bodies.
+7. `t5 comparisons --hie DIR --out DIR`: `t5-comparisons.tsv`, every Eq and Ord that GHC gives a name at a type with a Map, a Set, a ByteString or a type
+   that `T5.Equality` does not know in it, and whether Ficus compares otherwise than Haskell. `translate` makes those UNMAPPED (R17). A type that
+   compares the same goes into the lists of that module, after somebody has looked at it.
+8. `t5 kernel-io --out FILE`: the module `Kernel.IO` with the types of `t5-io.tsv` and no bodies.
 
 `kernel/` has the modules that are written by hand instead of translated, `.fic` and their C. `kernel/Kernel/IO.fic` with `t5_io.c` is the system (on Windows over
 `t5_win_fs.c` and `t5_win_proc.c`: docs/notes/WIN-D.md), `Kernel/Doc.fic` and `Kernel/Ansi.fic` are ansi-wl-pprint, `Builder/File.fic` is `File`, `Compiler/Type/Store/Persistent.fic` is the type checker's store (flat vectors, `docs/notes/T5-STORE.md`), and `Kernel/IORef.fic` is `Data.IORef` (one operation in the compiler, `Ficus.Mono.Cell`; C only). A program that uses them needs the

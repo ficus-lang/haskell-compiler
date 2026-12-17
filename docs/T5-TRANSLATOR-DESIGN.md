@@ -92,7 +92,7 @@ Each rule is a function in the rule engine with this number. An UNMAPPED case is
 | R14 | `div a b`, `mod a b`, `quot a b`, `rem a b`, `fromIntegral (w :: Word16) :: Int` | `floorDiv a b`, `modBy b a`, `a // b`, `remainderBy b a`, `Word16.toInt w` | Haskell `div` floors, Elm `//` truncates; conversions chosen by the HIE types |
 | R15 | `Char.ord c`, `Char.isDigit c` | `Char.toCode c`, `Char.isDigit c` | Elm Char quirks (decisions file) checked by the harness |
 | R16 | `show n` at `Int`; `show x` at a derived Show type | `String.fromInt n`; `X.toString x` | derived `toString` (A4c) must print what GHC's `show` prints where the text reaches output; otherwise UNMAPPED |
-| R17 | `deriving (Eq, Ord)`; hand written `instance Ord Name where compare = ...` | `derive (compare)`; member `compare` attached to `Name` | `Eq` needs nothing (structural `==`); a hand `Eq` that is not structural → UNMAPPED |
+| R17 | `deriving (Eq, Ord)`; hand written `instance Ord Name where compare = ...` | `derive (compare)`; member `compare` attached to `Name` | `Eq` needs nothing (structural `==`); a hand `Eq` that is not structural → UNMAPPED. Every Eq and Ord that GHC gives a name is looked at with its type (`T5.Equality`): what Ficus would compare otherwise, or is not known, → UNMAPPED; a type variable is decided by the callers |
 | R18 | `(Ord k) => Map k v -> ...`; `forall a.` | constraint dropped or written as a constrained variable (A5 infers it) | rank 2 → UNMAPPED (Stage A1 removed them) |
 | R19 | `!x`, `seq`, `$!`, `{-# UNPACK #-}`, `{-# INLINE #-}` | dropped | Ficus is strict |
 | R20 | `zip [0 ..] xs`; `[ f x \| x <- xs, p x ]` | `List.indexedMap Tuple.pair xs`; `List.filterMap (\x -> if p x then Just (f x) else Nothing) xs` | other infinite lists → UNMAPPED |

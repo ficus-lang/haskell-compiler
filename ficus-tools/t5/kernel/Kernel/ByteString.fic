@@ -12,8 +12,8 @@ module Kernel.ByteString exposing
 -- Data.ByteString, its Char8 and UTF8 functions, strict and lazy in one type (kernel, by hand; C side: t5_text.c).
 --
 -- A ByteString is a piece of a byte vector, so `drop`, `take`, `span`, `lines` copy nothing, as in Haskell: the loops over
--- `drop` are linear. For the same reason `==` must not be used on it, because it compares the vectors too: the translator
--- writes `equal` (t5-names.tsv). `compare`, and with it maps and sets, is the order of the bytes.
+-- `drop` are linear. Two pieces are equal when their bytes are, wherever they lie: the member `eq`, which `==` and List.member use, also
+-- for a ByteString inside another value. `compare`, and with it maps and sets, is the order of the bytes.
 
 import T5.Crash
 import Vector exposing (Vector)
@@ -50,6 +50,10 @@ extern "t5_bytes_sha256" bytesSha256 : Vector Word8 -> Int -> Int -> String
 type ByteString
     = ByteString { bytes : Vector Word8, start : Int, size : Int }
     where
+        eq : ByteString -> ByteString -> Bool
+        eq a b =
+            equal a b
+
         compare : ByteString -> ByteString -> Order
         compare a b =
             Basics.compare (difference a b) 0

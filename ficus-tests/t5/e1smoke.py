@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,run,init,time]
+"""e1smoke.py --new EXE --ref EXE [--gen EXE] [--work DIR] [--runs 3] [--only suite,test1,run,manifest,init,time]
 T5-E1: the translated compiler (NEW, from e1build.py) against the Haskell one (REF) on what `make` and `init` do.
 
 suite  each program of ficus-tests/runall/suite.json: `make MAIN --output=main.c` in a copy of its project, the C byte for byte
@@ -7,12 +7,14 @@ test1  the runner that GEN's (else REF's) `ficus test` writes for ficus-tests/te
        (T5-FP: a translated REF has no `test`, so the Haskell compiler is GEN then)
 run    WIN-D3: `ficus run` (arguments, stdin, stdout, stderr, exit code, a program ended by a signal) and `ficus test` of test1/project, NEW
        against GEN or else REF (what stays visible of the progress lines)
+manifest  elm.json with a "ficus" object: the C settings, a field that is not known, a wrong value: exit code, text and C. Against GEN when it is
+       given: REF may be translated too, with the same mistake (T5-eq: every field was "unknown", byte strings compared by their place)
 init   `echo y | init` in an empty directory, every file it writes (and the exit code, the text)
 time   cold (fresh package home and project, every package built) and warm (a second `make`), RUNS times each, both:
        dx0's commands (init, the counter to HTML, Hello to .c) and test1's runner to .c; CPU s, peak MB, elapsed s
 Each project has its own copy of elm-home-difftest, per compiler (no shared caches). Every command runs under systemd-run
 (MemoryMax=10G, no swap), timeout and /usr/bin/time."""
-import argparse, filecmp, glob, json, os, shutil, statistics, subprocess, sys
+import argparse, filecmp, glob, json, os, re, shutil, statistics, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -72,7 +74,7 @@ def main():
     ap.add_argument("--gen")
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-e1-smoke"))
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--only", default="suite,test1,run,init,time")
+    ap.add_argument("--only", default="suite,test1,run,manifest,init,time")
     a = ap.parse_args()
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
@@ -148,6 +150,25 @@ def main():
                 got[k] = (p.returncode,) + tuple("\n".join(l.split("\r")[-1] for l in t.decode(errors="replace").replace(dirs[k], "DIR").split("\n") if not l.startswith("Duration:")) for t in (p.stdout, p.stderr))
             say(got["new"] == got["ref"] and got["ref"][0] == code, "%s: exit code %d, stdout and stderr equal" % (name, code))
             if got["new"] != got["ref"]: print("new", got["new"], "\nref", got["ref"])
+
+    if "manifest" in only:
+        pair = {"new": comps["new"], "haskell": os.path.abspath(a.gen) if a.gen else comps["ref"]}
+        mhomes = {k: fresh_home(os.path.join(work, "home-manifest-" + k)) for k in pair}
+        outline = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}}, "test-dependencies": {"direct": {}, "indirect": {}}}
+        for name, code, settings in (("every field of c-ffi", 0, {"sources": ["c/shim.c"], "include-dirs": ["c"], "pkg-config": [], "libraries": ["m"], "cflags": ["-DA=1"], "ldflags": []}),
+                                     ("an unknown field of c-ffi", 1, {"sources": ["c/shim.c"], "source": ["c/shim.c"]}), ("a wrong value in c-ffi", 1, {"sources": "c/shim.c"})):
+            got = {}
+            for k, exe in pair.items():
+                d = os.path.join(work, "manifest", k); shutil.rmtree(d, ignore_errors=True); os.makedirs(os.path.join(d, "src")); os.makedirs(os.path.join(d, "c"))
+                json.dump(dict(outline, ficus={"c-ffi": settings}), open(os.path.join(d, "elm.json"), "w"), indent=4)
+                open(os.path.join(d, "src", "Hello.fic"), "w").write(HELLO); open(os.path.join(d, "c", "shim.c"), "w").write("int shim;\n")
+                rc, _, _, _, out = run([exe, "make", "src/Hello.fic", "--output=hello.c"], d, env_for(mhomes[k]), os.path.join(work, "manifest-%s.log" % k))
+                c = os.path.join(d, "hello.c")
+                # without the progress, whose lines depend on the threads
+                text = "\n".join(l for l in out.replace(d, "DIR").replace("\r", "\n").split("\n") if l.strip() and not re.match(r"(Verifying dependencies|Compiling) [(.]", l))
+                got[k] = (rc, text, open(c, "rb").read() if os.path.exists(c) else b"")
+            say(got["new"] == got["haskell"] and got["haskell"][0] == code, "manifest, %s: exit code %d, text and C equal" % (name, code))
+            if got["new"] != got["haskell"]: print("\n".join("%s exit %d, %d bytes of C\n%s" % (k, v[0], len(v[2]), v[1][-1500:]) for k, v in got.items()))
 
     if "init" in only:
         got = {}

@@ -73,6 +73,7 @@ data Ident = Ident
 data Hie = Hie
   { hieIds :: Map.Map Pos [Ident]
   , hieTys :: Map.Map Pos [Ty]
+  , hieGiven :: Map.Map Pos [Ty]      -- ^ the class instances that the name there gets (`Eq ByteString`)
   }
 
 
@@ -151,7 +152,7 @@ parseFile dflags path file = do
 
 indexHie :: HieFile -> Hie
 indexHie hf =
-  Hie (Map.fromListWith (flip (++)) idents) (Map.fromListWith (flip (++)) types)
+  Hie (Map.fromListWith (flip (++)) idents) (Map.fromListWith (flip (++)) types) (Map.fromListWith (flip (++)) given)
   where
     nodes = concatMap flatten (Map.elems (getAsts (hie_asts hf)))
     flatten n = n : concatMap flatten (nodeChildren n)
@@ -163,6 +164,7 @@ indexHie hf =
       , not (any isEvidence (Set.toList (identInfo d)))
       ]
     types = [ (spanPos (nodeSpan n), map (tys !) (nodeType i)) | n <- nodes, i <- infos n, not (null (nodeType i)) ]
+    given = [ (spanPos (nodeSpan n), [tys ! t]) | n <- nodes, i <- infos n, d <- Map.elems (nodeIdentifiers i), EvidenceVarUse `elem` Set.toList (identInfo d), Just t <- [identType d] ]
     isEvidence = \case
       EvidenceVarBind {} -> True
       EvidenceVarUse -> True
