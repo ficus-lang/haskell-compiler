@@ -11,7 +11,6 @@ import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.NonEmptyList as NE
 
-import qualified File
 
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N

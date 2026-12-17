@@ -19,6 +19,7 @@ import e1smoke
 import winnet
 
 ROOT = e1build.ROOT
+LIMIT = [900]      # seconds of a run; a case that must not wait sets it lower (WIN-D4c)
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900"]
 
 APP = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
@@ -168,10 +169,11 @@ def packages(say, run, keys, work, certs, only, short=False, shown=lambda k, tex
         """not what depends on time or on the version of a compiled file"""
         return {os.path.relpath(os.path.join(w, f), d): open(os.path.join(w, f), "rb").read() for w, _, fs in os.walk(d) if "elm-stuff" not in w for f in fs if not f.startswith("artifacts") and f != "lock"}
 
-    def case(name, args, make, code, has, stdin=b"", home=None, online=True, changed=None, built=False):
+    def case(name, args, make, code, has, stdin=b"", home=None, online=True, changed=None, built=False, limit=900):
         """make(directory) writes the project; has: a text that the output must have; changed: whether elm.json must be another one afterwards;
-        built: `make` first. `diff` in a package that was never built waits for ever, with both compilers: it holds the lock of the package home and Details.load asks for it again"""
-        number[0] += 1; got = {}
+        built: `make` first (not needed since WIN-D4c: `diff` in a package that was never built waited for ever, in Elm 0.19.3 too: it held the lock of the package
+        home and Details.load asked for it again); limit: seconds that a run of the command may take"""
+        number[0] += 1; got = {}; LIMIT[0] = limit
         for k in keys:
             d = os.path.join(work, "case%02d" % number[0], k); make(d); h = homes[k]
             if home == "empty": h = os.path.join(work, "case%02d" % number[0], "home", k); os.makedirs(h)
@@ -187,6 +189,7 @@ def packages(say, run, keys, work, certs, only, short=False, shown=lambda k, tex
                 texts.append(t)
             asked = sorted(set(re.sub("^(GET|POST) https?://[^/]*", r"\1 ", s) for s in servers[k].seen if not s.startswith("CONNECT")))
             got[k] = (rc, texts[0], texts[1], after, files(h) if home == "empty" else {}, asked, before != after)
+        LIMIT[0] = 900
         a, b = got[keys[0]], got[ref]
         names = ["exit code", "stdout", "stderr", "the project's files", "the package home", "what the site was asked", "changed"]
         odd = [n for n, x, y in zip(names, a, b) if x != y]
@@ -231,6 +234,8 @@ def packages(say, run, keys, work, certs, only, short=False, shown=lambda k, tex
     if "diff" in only:
         case("diff: local against published, changed", ["diff"], shapes("less"), 0, "MAJOR", built=True)
         case("diff: no change", ["diff"], shapes("same"), 0, "No API changes", built=True)
+        case("diff: a package that was never built (no elm-stuff), in time", ["diff"], shapes("less"), 0, "MAJOR", limit=240)
+        case("diff: the same, with the other direction of change", ["diff"], shapes("more"), 0, "MINOR", limit=240)
         case("diff: two versions", ["diff", "test/shapes", "1.0.0", "2.0.0"], nothing, 0, "MAJOR")
         if not short:
             case("diff: local with more", ["diff"], shapes("more"), 0, "MINOR", built=True)
@@ -281,7 +286,7 @@ int main(int argc, char **argv) {
   return fclose(o) ? 74 : 0;
 }
 """
-HOST = '#!/bin/sh\nfor a in "$@"; do printf "[%s]\\n" "$a"; done\necho to-stderr >&2\n[ -z "$FAKE_PIPE" ] || { kill -PIPE $$; echo alive; }\n[ -z "$FAKE_KILL" ] || kill -TERM $$\nexit ${FAKE_EXIT:-0}\n'
+HOST = '#!/bin/sh\nfor a in "$@"; do printf "[%s]\\n" "$a"; done\necho to-stderr >&2\n[ -z "$FAKE_STDIN" ] || { read l; printf "stdin:%s\\n" "$l"; }\n[ -z "$FAKE_PIPE" ] || { kill -PIPE $$; echo alive; }\n[ -z "$FAKE_KILL" ] || kill -TERM $$\nexit ${FAKE_EXIT:-0}\n'
 PAGE = "module Main exposing (main)\n\nimport Html\n\n\nmain =\n    Html.text \"\"\n"
 
 
@@ -377,7 +382,7 @@ def main():
     def run(k, args, cwd, home, port, stdin=b""):
         env = dict(e1smoke.env_for(home), https_proxy="http://127.0.0.1:%d" % port)
         mine = ["LD_PRELOAD=" + os.path.join(work, "cainfo.so"), "PKGCMDS_CA=" + os.path.join(certs.d, "ca.pem"), "SYSTEM_CERTIFICATE_PATH=" + trust]
-        p = subprocess.run(CAP + ["env"] + mine + [exes[k]] + args, cwd=cwd, env=env, input=stdin, capture_output=True)
+        p = subprocess.run(CAP[:-1] + [str(LIMIT[0])] + ["env"] + mine + [exes[k]] + args, cwd=cwd, env=env, input=stdin, capture_output=True)
         return p.returncode, p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
 
     if set(only) & {"install", "diff", "bump"}: packages(say, run, ("new", "ref"), os.path.join(work, "packages"), certs, only)
