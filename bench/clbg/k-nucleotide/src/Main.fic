@@ -96,22 +96,35 @@ skip =
             )
 
 
-sequence : Vector Word8 -> Task String (Vector Word8)
-sequence codes =
+{-| The lines are kept as they come and the vector is built once, at the end: a callback holds what it
+captures while it runs, so a `push` to a captured vector would copy all of it for every line.
+-}
+sequence : List String -> Int -> Task String (Vector Word8)
+sequence held total =
     readLine
         |> Task.andThen
             (\line ->
                 case line of
                     Just text ->
                         if String.startsWith ">" text then
-                            Task.succeed codes
+                            Task.succeed (pack total held)
 
                         else
-                            sequence (String.foldl (\c v -> Vector.push (Word8.fromInt (code c)) v) codes text)
+                            sequence (text :: held) (total + String.length text)
 
                     Nothing ->
-                        Task.succeed codes
+                        Task.succeed (pack total held)
             )
+
+
+pack : Int -> List String -> Vector Word8
+pack total held =
+    List.foldl (\text codes -> String.foldl push codes text) (Vector.withCapacity total) (List.reverse held)
+
+
+push : Char -> Vector Word8 -> Vector Word8
+push c codes =
+    Vector.push (Word8.fromInt (code c)) codes
 
 
 
@@ -286,7 +299,7 @@ part codes number =
 run : Task String ()
 run =
     skip
-        |> Task.andThen (\_ -> sequence Vector.empty)
+        |> Task.andThen (\_ -> sequence [] 0)
         |> Task.andThen (\codes -> Bench.parMap 7 (part codes))
         |> Task.andThen (\parts -> Console.print (String.concat parts))
 

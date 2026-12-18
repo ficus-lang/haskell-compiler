@@ -3,6 +3,10 @@
     python3 bench/clbg/check.py                  # the sample sizes, against the game's own outputs
     python3 bench/clbg/check.py --size official  # the measured sizes, against the reference C
 
+Timing: `check.py --size official --build DIR` leaves the programs and inputs in DIR, then
+`python3 bench/harness/run.py --cases bench/clbg/cases.json --dir DIR`. mandelbrot, fasta and
+reverse-complement have no `expect` there (binary or up to 1 GB); `check.py` compares those.
+
 The reference sources, their build script and outputs are in the workspace, `bench/ref/clbg/`.
 `pidigits` uses `BigInt`; `pidigits-gmp` calls GMP through the C interface. No timing here.
 
