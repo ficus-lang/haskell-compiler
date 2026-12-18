@@ -6,25 +6,24 @@
    ends the input, as Ctrl+D does on Linux and as Python's console does; anywhere else Ctrl+Z is a character of the line.
    A pipe or a file: ReadFile, the bytes as they are (a "\r" stays, as on Linux; Ctrl+Z is a character).
 
-   Ctrl+C while this waits: a handler of our own takes CTRL_C_EVENT and sets an event; the answer is 'I' and a "\n" is written, as on Linux.
-   The console ends ReadConsoleW by itself then (no characters, ERROR_OPERATION_ABORTED), and drops the line: the event tells that it was
-   Ctrl+C (as CPython's console reader does). A read from a pipe is ended by the handler with CancelSynchronousIo. (Not for the console:
-   Wine's keeps the read that was ended so, and the next line goes to it; Windows' was not tried with it.) The handler is there only while this waits: elsewhere Ctrl+C ends the program as before, and in an
-   evaluation the child is the one to end (the parent swallows it then, t5_win_ctlc). Ctrl+Break is not taken: it ends the program. */
+   Ctrl+C while this waits: a handler of our own takes CTRL_C_EVENT, sets an event and ends the read with CancelSynchronousIo; the answer
+   is 'I' and a "\n" is written, as on Linux. Windows' console ends ReadConsoleW by itself then (no characters, ERROR_OPERATION_ABORTED; as
+   CPython's console reader expects), and the cancel finds nothing; Wine's does not, so the cancel is needed there (and Wine gives the
+   next line to the read that was cancelled: one line is lost, under Wine only). A read that ends with text after Ctrl+C is dropped too.
+   Ctrl+Break is not taken: it ends the program. */
 
 static HANDLE win_woke;                 /* set by the handler */
 static HANDLE win_reader;               /* the thread that reads */
 static volatile LONG win_reading;
 static wchar_t win_high;                /* the first half of a surrogate pair that the last read ended with */
 static int win_line_start = 1;          /* the next character begins a line (a Ctrl+Z there ends the input) */
-static int win_console;                 /* the read is from the console */
 
 static BOOL WINAPI win_on_ctrl(DWORD event) {
   int i;
   if (event != CTRL_C_EVENT) return FALSE;
   SetEvent(win_woke);
   /* the read may just be starting: try again for a while (CancelSynchronousIo finds no read before it is there) */
-  for (i = 0; i < 400 && win_reading && !win_console; i++) {
+  for (i = 0; i < 400 && win_reading; i++) {
     if (CancelSynchronousIo(win_reader)) break;
     Sleep(5);
   }
@@ -61,7 +60,6 @@ static int win_read(fic_str *ok) {
   HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
   DWORD mode = 0;
   int console = in != NULL && in != INVALID_HANDLE_VALUE && GetConsoleMode(in, &mode), answer = 0;
-  win_console = console;
   if (win_woke == NULL && (win_woke = CreateEventW(NULL, TRUE, FALSE, NULL)) == NULL) abort();
   ResetEvent(win_woke);
   if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &win_reader, 0, FALSE, DUPLICATE_SAME_ACCESS)) abort();
@@ -84,6 +82,7 @@ static int win_read(fic_str *ok) {
       answer = 'E';
       break;
     }
+    if (WaitForSingleObject(win_woke, 0) == WAIT_OBJECT_0) { answer = 'I'; break; }
     if (console) {
       if (win_keep_console(w, got)) { answer = 'Z'; break; }
     } else {

@@ -74,8 +74,13 @@ def reactor(say, captured, dos, wenv, exe, ref, mingw, work, short):
                 say(w[0] == 404, "reactor, same: %s (%s): 404 on Windows (%s)" % (name, target, w[0]))
                 continue
             r = view(lin, reactorcmds.request(lin.port, target, extra, method), method)
-            if b"ROOT" in w[2]:          # the project's folder is in the body: its length differs by the longer path of Windows
-                w, r = [(x[0], {h: v for h, v in x[1].items() if h != "content-length"}, x[2]) for x in (w, r)]
+            # Windows' own: a path in a report has `\` (JSON: two), and the project's folder there is longer: then not Content-Length;
+            # an index lists the files in the order of the folder (Elm's code does not sort them), which differs: there the lines are compared
+            body = w[2].replace(b"\\\\", b"/")
+            if body != w[2] or b"ROOT" in w[2]:
+                w, r = [(x[0], {h: v for h, v in x[1].items() if h != "content-length"}, x[2]) for x in ((w[0], w[1], body), r)]
+            if name.startswith("index"):
+                w, r = [(x[0], x[1], b"\n".join(sorted(x[2].split(b"\n")))) for x in (w, r)]
             if name == "index":
                 say(w[0] == r[0] == 200, "reactor, same: %s: status %s" % (name, w[0])); continue
             say(w == r, "reactor, same: %s (%s %s): %s" % (name, method, target, "equal, %d" % r[0] if w == r else reactorcmds.diff_text(w, r)))

@@ -21,6 +21,7 @@ ROOT = e1build.ROOT
 PACKAGES = ["elm/core", "elm/html", "elm/json", "elm/virtual-dom", "elm/browser", "elm/time", "elm/url"]
 # names that a Windows folder cannot hold
 NOT_ON_WINDOWS = {"back\\slash", "trail.", "space ", "con", "nul.txt", "a:b.txt", "ctl\x01.txt"}
+# the scripts of winrepl.CONSOLE: on Windows Ctrl+C is the key (the console makes the signal of it; Wine's only while a read waits)
 # (name, target, status, the body is compared): GET with Host localhost:P on 127.0.0.1, unless the name says ::1
 GETS = [("index", "/", 200, False), ("A.elm", "/src/A.elm", 200, True), ("B.fic", "/src/B.fic", 200, True), ("Bad.elm", "/src/Bad.elm", 200, False),
         ("notes", "/notes.txt", 200, True), ("notes on ::1", "/notes.txt", 200, True), ("elm.js", "/_elm/elm.js", 200, True), ("folder", "/src", 302, False),
@@ -164,7 +165,7 @@ def main():
         cases.append("|".join(["pipe", key] + args))
     for i, (name, cp, steps, want, code) in enumerate(winrepl.CONSOLE):
         key = "console-%d" % (i + 1)
-        put("repl/%s.script" % key, "\r\n".join("sleep 4000" if s == "file MARK" else s for s in steps if not s.startswith("WINE ")) + "\r\n")
+        put("repl/%s.script" % key, "\r\n".join({"file MARK": "sleep 4000", "ctrlc": "type \\c"}.get(s, s) for s in steps if not s.startswith("WINE ")) + "\r\n")
         put("expected/%s.want" % key, "\n".join(w.replace("\n", "\\n") for w in want) + "\n"); put("expected/%s.code" % key, "%d\n" % code)
         cases.append("console|%s|%s|--no-colors" % (key, cp))
 
