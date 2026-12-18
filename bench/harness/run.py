@@ -13,6 +13,8 @@ A cases file is a JSON list of objects:
     lang                 ficus, c, rust or haskell: how a thread count is passed (threads.py)
     threads              [1, 8]: the case is run once per count, as NAME@1 and NAME@8
     pool_min             rust: the smallest thread pool to ask for (threads.py)
+    metric               "kernel": time the program's kernel, not the process (kernel.py): the median,
+                         min, max, spread and noisy status are of it, the wall time is recorded beside it
 In cmd, stdin, expect_file and env values "{dir}" is --dir, "{ref}" is --ref and "{threads}" the count.
 
 stdout goes to a file in TMPDIR, which is compared after the run and removed.
@@ -39,6 +41,7 @@ Exit status: 0 all ok, 1 a program failed, 2 usage, 3 load too high.
 """
 import argparse, datetime, filecmp, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
 
+import kernel
 import threads
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,9 +101,15 @@ def own_seconds():
 
 
 def run_once(case, meas, outpath, timeout):
-    """(wall ms, max RSS KiB, CPU percent, CPU ms used by others) of one run under /usr/bin/time -v;
-    stdout is left in `outpath`"""
+    """(wall ms, max RSS KiB, CPU percent, CPU ms used by others, kernel ms or None) of one run under
+    /usr/bin/time -v; stdout is left in `outpath`"""
     cpus = case.get("cpus")
+    env = dict(os.environ, **case.get("env", {}))
+    timed_kernel = case.get("metric") == "kernel"
+    if timed_kernel:
+        env[kernel.PROFILE_VAR] = meas + ".prof"
+        if os.path.exists(meas + ".prof"):
+            os.remove(meas + ".prof")
     stdin = open(case.get("stdin") or os.devnull, "rb")
     stdout = open(outpath, "wb")
     busy0, own0 = busy_seconds(), own_seconds()
@@ -108,7 +117,7 @@ def run_once(case, meas, outpath, timeout):
     with stdin, stdout:
         p = subprocess.Popen([GNU_TIME, "-v", "-o", meas] + case["cmd"], stdin=stdin, stdout=stdout,
                              stderr=subprocess.PIPE, start_new_session=True,
-                             env=dict(os.environ, **case.get("env", {})),
+                             env=env,
                              preexec_fn=(lambda: os.sched_setaffinity(0, cpus)) if cpus else None)
     try:
         _, err = p.communicate(timeout=timeout)
@@ -126,7 +135,11 @@ def run_once(case, meas, outpath, timeout):
         lines = [l.strip() for l in f]
     rss = next(int(l.split(":", 1)[1]) for l in lines if l.startswith(RSS_KEY))
     cpu = next(int(l.split(":", 1)[1].strip().rstrip("%").replace("?", "0")) for l in lines if l.startswith(CPU_KEY))
-    return ms, rss, cpu, others
+    try:
+        inner = kernel.read(meas + ".prof", err) if timed_kernel else None
+    except ValueError as e:
+        raise Failed(str(e))
+    return ms, rss, cpu, others, inner
 
 
 def file_hash(path):
@@ -154,6 +167,8 @@ def check_output(case, outpath):
 
 def measure(case, a, meas):
     res = {"name": case["name"], "cmd": case["cmd"], "status": "ok", "runs": 0}
+    if "metric" in case:
+        res["metric"] = case["metric"]
     samples, rss, cpu, first = [], [], [], None
     if "threads" in case:
         res["threads"] = case["threads"]
@@ -161,15 +176,18 @@ def measure(case, a, meas):
     res["load_before"] = round(os.getloadavg()[0], 2)
     try:
         for _ in range(1 if a.dry else a.runs):
-            ms, kib, pct, others = run_once(case, meas, outpath, a.timeout)
+            wall, kib, pct, others, inner = run_once(case, meas, outpath, a.timeout)
             out = check_output(case, outpath)
             os.remove(outpath)
             if first is not None and out != first:
                 raise Failed("output differs between runs")
             first = out
-            samples.append({"ms": round(ms, 3), "others_ms": round(others, 1),
-                            "others_pct": round(100 * others / ms, 1),
-                            "noisy": others > max(a.noise / 100 * ms, NOISE_TICKS * TICK * 1e3)})
+            # others_ms is over the whole run, so it is noisy by its share of the run, whatever is timed
+            samples.append({"ms": round(wall if inner is None else inner, 3), "others_ms": round(others, 1),
+                            "others_pct": round(100 * others / wall, 1),
+                            "noisy": others > max(a.noise / 100 * wall, NOISE_TICKS * TICK * 1e3)})
+            if inner is not None:
+                samples[-1]["wall_ms"] = round(wall, 3)
             rss.append(kib)
             cpu.append(pct)
     except (Failed, OSError) as e:
@@ -189,17 +207,22 @@ def measure(case, a, meas):
         elif res["status"] == "ok":
             med = statistics.median(clean)
             res.update(median_ms=round(med, 3), min_ms=min(clean), max_ms=max(clean),
-                       spread_pct=round(100 * (max(clean) - min(clean)) / med, 1))
+                       spread_pct=round(100 * (max(clean) - min(clean)) / med, 1) if med else 0.0)
+            if "metric" in case:
+                res["wall_median_ms"] = round(statistics.median(
+                    x["wall_ms"] for x in samples if not x["noisy"]), 3)
     return res
 
 
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
-    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min"}
+    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric"}
     out = []
     for case in cases:
         if set(case) - known:
             raise ValueError("case %s: unknown keys %s" % (case.get("name"), sorted(set(case) - known)))
+        if case.get("metric", "kernel") != "kernel":
+            raise ValueError("case %s: unknown metric %r" % (case.get("name"), case["metric"]))
         for n in case.get("threads", [None]):
             def fill(w):
                 w = w.replace("{dir}", dirname).replace("{ref}", ref)
@@ -225,13 +248,14 @@ def markdown(doc):
            "gcc: %s. clang: %s. tcc: %s. Ficus: %s (sha8 %s)." % (
                tool("gcc"), tool("clang"), tool("tcc"), os.path.basename(env["ficus"]["path"]), env["ficus"]["sha8"]),
            "",
-           "| program | runs | clean | others max % | median ms | min ms | max ms | spread % | peak RSS MB | CPU % | load before | load after | status |",
-           "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
+           "| program | metric | runs | clean | others max % | median ms | min ms | max ms | spread % | wall median ms | peak RSS MB | CPU % | load before | load after | status |",
+           "|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
     for r in doc["programs"]:
         mb = "%.1f" % (r["peak_rss_kib"] / 1024) if "peak_rss_kib" in r else "-"
-        out.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
-            r["name"], r["runs"], cell(r, "clean_runs", "%d"), cell(r, "others_max_pct", "%.1f"), cell(r, "median_ms", "%.1f"), cell(r, "min_ms", "%.1f"), cell(r, "max_ms", "%.1f"),
-            cell(r, "spread_pct", "%.1f"), mb, cell(r, "cpu_pct", "%d"), r["load_before"], r["load_after"], r["status"]))
+        out.append("| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
+            r["name"], r.get("metric", "wall"), r["runs"], cell(r, "clean_runs", "%d"), cell(r, "others_max_pct", "%.1f"),
+            cell(r, "median_ms", "%.1f"), cell(r, "min_ms", "%.1f"), cell(r, "max_ms", "%.1f"), cell(r, "spread_pct", "%.1f"),
+            cell(r, "wall_median_ms", "%.1f"), mb, cell(r, "cpu_pct", "%d"), r["load_before"], r["load_after"], r["status"]))
     return "\n".join(out) + "\n"
 
 

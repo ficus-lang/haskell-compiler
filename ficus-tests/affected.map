@@ -25,8 +25,10 @@
 docs/guide/** ficus-tests/guide/** : guide
 docs/** **/*.md LICENSE hints/** installers/** rename/** : -
 # the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
-bench/gourdon/src/** : t1c4     # T1c-4: CountSplit.fic is its acceptance program
+bench/gourdon/src/** : t1c4 bench     # T1c-4: CountSplit.fic is its acceptance program
 bench/gourdon/** : -
+# BENCH-T: the benchmark programs, their cases and the harness
+bench/** : bench
 .gitignore **/.gitignore : -
 # T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
 # WIN-D4b2: the server's own test first; the kernel's other modules are below it too

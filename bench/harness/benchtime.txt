@@ -1,0 +1,10 @@
+# The cases of the gate step `benchtime` (gate.py): a case name of gourdon.json, bench/clbg/cases.json or
+# bench/morphic/cases.json, NAME@N for one thread count of a case with "threads". Edit, commit, submit
+# `nq/submit.sh NAME WORKTREE COMMIT benchtime`.
+clbg-spectral-norm-ficus@1
+clbg-spectral-norm-c@1
+morphic-rbtree-ficus
+morphic-rbtree-bi
+morphic-rbtree-perceus
+morphic-rbtree-koka
+gourdon-count-1e9
