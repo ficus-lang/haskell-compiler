@@ -7,6 +7,9 @@ Timing: `check.py --build DIR` leaves the Ficus programs in DIR, then
 `python3 bench/harness/run.py --cases bench/clbg/cases.json --dir DIR` runs them and the C, Rust and
 Haskell references at 1 and 8 threads (`gen_cases.py` writes `cases.json`).
 
+`*/small.txt` are the outputs at the sample sizes of `check.py`, the Benchmarks Game's sample outputs
+(Revised BSD licence, below); the gate step `bench` compares against them.
+
 The reference sources, their build script and outputs are in the workspace, `bench/ref/clbg/`.
 `pidigits` uses `BigInt`; `pidigits-gmp` calls GMP through the C interface. No timing here.
 
