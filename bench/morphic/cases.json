@@ -26,5 +26,11 @@
  {"name": "morphic-primes_sieve-perceus", "cmd": ["{ref}/morphic-build/bin/primes_sieve-perceus"], "stdin": "{dir}/primes_sieve.stdin", "expect_file": "{dir}/primes_sieve.expected"},
  {"name": "morphic-text_stats-ficus", "cmd": ["{dir}/text_stats-ficus"], "stdin": "{dir}/text_stats.stdin", "expect_file": "{dir}/text_stats.expected"},
  {"name": "morphic-text_stats-bi", "cmd": ["{ref}/morphic-build/bin/text_stats-default"], "stdin": "{dir}/text_stats.stdin", "expect_file": "{dir}/text_stats.expected"},
- {"name": "morphic-text_stats-perceus", "cmd": ["{ref}/morphic-build/bin/text_stats-perceus"], "stdin": "{dir}/text_stats.stdin", "expect_file": "{dir}/text_stats.expected"}
+ {"name": "morphic-text_stats-perceus", "cmd": ["{ref}/morphic-build/bin/text_stats-perceus"], "stdin": "{dir}/text_stats.stdin", "expect_file": "{dir}/text_stats.expected"},
+ {"name": "morphic-calc-ficus", "cmd": ["{dir}/calc-ficus"], "stdin": "{dir}/calc.stdin", "expect_file": "{dir}/calc.expected"},
+ {"name": "morphic-calc-bi", "cmd": ["{ref}/morphic-build/bin/calc-default"], "stdin": "{dir}/calc.stdin", "expect_file": "{dir}/calc.expected"},
+ {"name": "morphic-calc-perceus", "cmd": ["{ref}/morphic-build/bin/calc-perceus"], "stdin": "{dir}/calc.stdin", "expect_file": "{dir}/calc.expected"},
+ {"name": "morphic-parse_json-ficus", "cmd": ["{dir}/parse_json-ficus"], "stdin": "{dir}/parse_json.stdin", "expect_file": "{dir}/parse_json.expected"},
+ {"name": "morphic-parse_json-bi", "cmd": ["{ref}/morphic-build/bin/parse_json-default"], "stdin": "{dir}/parse_json.stdin", "expect_file": "{dir}/parse_json.expected"},
+ {"name": "morphic-parse_json-perceus", "cmd": ["{ref}/morphic-build/bin/parse_json-perceus"], "stdin": "{dir}/parse_json.stdin", "expect_file": "{dir}/parse_json.expected"}
 ]

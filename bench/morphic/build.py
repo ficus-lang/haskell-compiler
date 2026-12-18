@@ -26,8 +26,12 @@ CASES = {
     "nqueens_iterative": (5, "nqueens-iterative\n13\n", True, False, None),
     "primes_sieve": (100, "10000\n", True, False, None),
     "text_stats": (30, None, True, False, None),
+    "calc": (200, None, True, False, None),
+    "parse_json": (10, None, True, False, None),
 }
-UPSTREAM_EXPECTED = {"primes_sieve": "primes_10000.txt"}
+UPSTREAM_EXPECTED = {"primes_sieve": "primes_10000.txt", "calc": "calc_values.txt"}
+# these read stdin up to an empty line: the file and one more newline
+INPUT_FILES = {"text_stats": "shakespeare.txt", "calc": "calc_exprs.txt", "parse_json": "citm_catalog.json"}
 MORPHIC_MODES = ["default", "perceus"]
 
 
@@ -52,8 +56,10 @@ def main():
     for name in (a.only.split(",") if a.only else CASES):
         reps, extra, has_ficus, has_koka, size = CASES[name]
         if extra is None:
-            with open(os.path.join(samples, "sample-input", "shakespeare.txt"), "rb") as f:
+            with open(os.path.join(samples, "sample-input", INPUT_FILES[name]), "rb") as f:
                 extra = f.read()
+            if name != "text_stats":
+                extra += b"\n"
         else:
             extra = extra.encode()
         stdin_path = os.path.join(out, name + ".stdin")
@@ -103,7 +109,8 @@ def main():
                 f.write(outputs["morphic-default"])
             if name in UPSTREAM_EXPECTED:
                 with open(os.path.join(samples, "expected-output", UPSTREAM_EXPECTED[name]), "rb") as f:
-                    if f.read() != outputs["morphic-default"]:
+                    upstream = f.read()
+                    if outputs["morphic-default"] not in (upstream, upstream + b"\n"):
                         bad.append(name + " differs from the paper repository's expected output")
         with open(expected_path, "rb") as f:
             want = f.read()
