@@ -18,17 +18,19 @@ import replcmds
 
 SHORT = ["expressions", "definitions", "multi-line", "type error", "runtime crash", "unicode", "carriage returns", "no newline at the end", "help", "interpreter missing"]
 
-# (name, code page, script for wincon (\\r Enter, \\b Backspace, \\z Ctrl+Z), texts that OUT must have in this order, exit code)
+# (name, code page, script for wincon (\\r Enter, \\b Backspace, \\z Ctrl+Z, \\c the key Ctrl+C), texts that OUT must have in this order, exit code).
+# AFTER_CTRLC: Wine's console gives the line after a read that Ctrl+C ended to that read, which is gone: an empty line is typed first there
+# (WINE: what is typed only under Wine; the kit types the same without it).
 CONSOLE = [
     ("code page 850, letters that are not ASCII, Backspace", "850",
      ['type "h\u00e9llo \u03bb \u00fc"\\r', 'wait 1 : String', 'type 1 + 22\\b\\r', 'wait 1 3 : number', 'type \\z\\r'],
      ['"h\u00e9llo \u03bb \u00fc" : String', "3 : number"], 0),
     ("Ctrl+C at the prompt drops what was typed", "1252",
-     ["type 1 + 1\\r", "wait 1 2 : number", "type 40 +", "sleep 500", "ctrlc", "wait 3 > ", "type 7\\r", "wait 1 7 : number", "type \\z\\r"],
-     ["2 : number", "> \n> 7 : number"], 0),
+     ["type 1 + 1\\r", "wait 1 2 : number", "type 40 +", "sleep 500", "type \\c", "wait 3 > ", "WINE type \\r", "type 7\\r", "wait 1 7 : number", "type \\z\\r"],
+     ["2 : number", "> \n> ", "7 : number"], 0),
     ("Ctrl+C in a multi-line input drops it", "65001",
-     ["type (1 +\\r", "wait 1 | ", "ctrlc", "wait 2 > ", "type 8\\r", "wait 1 8 : number", "type \\z\\r"],
-     ["| \n> 8 : number"], 0),
+     ["type (1 +\\r", "wait 1 | ", "type \\c", "wait 2 > ", "WINE type \\r", "type 8\\r", "wait 1 8 : number", "type \\z\\r"],
+     ["| \n> ", "8 : number"], 0),
     ("Ctrl+C in a running evaluation: <cancelled>, the session and its definitions go on", "850",
      ["type x = 5\\r", "wait 1 5 : number", "type loop n = if n < 0 then n else loop (n + 1)\\r", "wait 1 <function>", "type loop 0\\r", "file MARK", "sleep 300", "ctrlc",
       "wait 1 <cancelled>", "type x + 1\\r", "wait 1 6 : number", "type \\z\\r"],
@@ -105,7 +107,11 @@ def repl(say, captured, dos, wenv, exe, ref, mingw, fresh_home, work, short):
     shutil.copy(os.path.join(nodebin, "node.exe"), d)
     before = node.started
     win = run("win", [], b"1 + 2\n", d, {"WINEPATH": ""})
-    ref_ = captured([ref, "repl"], d, dict(env["ref"], PATH="/nonexistent"), b"1 + 2\n")
+    # Linux without node in PATH (systemd-run and timeout by their whole paths: /usr/bin has node too)
+    no_node = ":".join(x for x in env["ref"]["PATH"].split(":") if not any(os.path.exists(os.path.join(x, n)) for n in ("node", "nodejs")))
+    p = subprocess.run([shutil.which("systemd-run"), "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", shutil.which("timeout"), "300", ref, "repl"],
+                       cwd=d, env=dict(env["ref"], PATH=no_node), input=b"1 + 2\n", capture_output=True)
+    ref_ = (p.returncode, p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace"))
     say(win[0] == ref_[0] == 1 and win[2] == ref_[2] and node.started == before, "repl: a node.exe in the current folder only is not taken (exit %d, the same report)" % win[0], repr((win, ref_)))
     win = run("win", ["--interpreter", dos(os.path.join(nodebin, "node.exe"))], b"1 + 2\n", d, {"WINEPATH": ""})
     say(win == got["ref"] and node.started == before + 1, "repl: --interpreter with a whole path", repr(win))
@@ -120,7 +126,7 @@ def repl(say, captured, dos, wenv, exe, ref, mingw, fresh_home, work, short):
     for name, cp, steps, want, code in CONSOLE:
         if short and "running" not in name and "850" not in name: continue
         c = os.path.join(top, "console"); shutil.rmtree(c, ignore_errors=True); os.makedirs(c)
-        open(os.path.join(c, "script.txt"), "w", encoding="utf-8").write("\n".join(s.replace("MARK", dos(mark)) for s in steps) + "\n")
+        open(os.path.join(c, "script.txt"), "w", encoding="utf-8").write("\n".join(s.replace("MARK", dos(mark)).replace("WINE ", "") for s in steps) + "\n")
         g = captured(["wine", os.path.join(top, "wincon.exe"), cp, "out.txt", "err.txt", "script.txt", exe, "repl", "--no-colors"], c, dict(env["win"]), b"")
         out = open(os.path.join(c, "out.txt"), "rb").read().decode(errors="replace") if os.path.exists(os.path.join(c, "out.txt")) else ""
         err = open(os.path.join(c, "err.txt"), "rb").read().decode(errors="replace") if os.path.exists(os.path.join(c, "err.txt")) else ""

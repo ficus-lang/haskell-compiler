@@ -164,7 +164,7 @@ def main():
         cases.append("|".join(["pipe", key] + args))
     for i, (name, cp, steps, want, code) in enumerate(winrepl.CONSOLE):
         key = "console-%d" % (i + 1)
-        put("repl/%s.script" % key, "\r\n".join("sleep 4000" if s == "file MARK" else s for s in steps) + "\r\n")
+        put("repl/%s.script" % key, "\r\n".join("sleep 4000" if s == "file MARK" else s for s in steps if not s.startswith("WINE ")) + "\r\n")
         put("expected/%s.want" % key, "\n".join(w.replace("\n", "\\n") for w in want) + "\n"); put("expected/%s.code" % key, "%d\n" % code)
         cases.append("console|%s|%s|--no-colors" % (key, cp))
 

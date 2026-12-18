@@ -21,7 +21,7 @@ WINDOWS = {"encoded backslash name", "stream name", "device name", "device name 
 # (target, status): only on Windows
 EXTRA = [
     ("/CON", 404), ("/aux.html", 404), ("/com1.txt", 404), ("/LPT9", 404), ("/COM%C2%B9", 404), ("/lpt%C2%B3.txt", 404), ("/conin$", 404),
-    ("/CONOUT$.txt", 404), ("/clock$", 404), ("/nul/", 404), ("/sub/nul", 404), ("/sub/NUL.elm", 404), ("/prn.tar.gz", 404),
+    ("/CONOUT$.txt", 404), ("/clock$", 404), ("/nul/", 404), ("/NUL/README.md", 404), ("/con/", 404), ("/aux/", 404), ("/prn/", 404), ("/com1/", 404), ("/lpt1/", 404), ("/sub/nul", 404), ("/sub/NUL.elm", 404), ("/prn.tar.gz", 404),
     ("/notes.txt::$DATA", 404), ("/notes.txt%3A%3A%24DATA", 404), ("/notes.txt:x", 404), ("/c:notes.txt", 404), ("/C:%5CWindows%5Cwin.ini", 404),
     ("/notes.txt.", 404), ("/notes.txt%20", 404), ("/notes.txt...", 404), ("/sub./inner.txt", 404), ("/sub%20/inner.txt", 404),
     ("/sub%5Cinner.txt", 404), ("/%5C%5Cserver%5Cshare", 404), ("/a%3Cb", 404), ("/a%7Cb", 404), ("/a%2Ab", 404), ("/a%3Fb", 404), ("/a%22b", 404),
@@ -74,6 +74,8 @@ def reactor(say, captured, dos, wenv, exe, ref, mingw, work, short):
                 say(w[0] == 404, "reactor, same: %s (%s): 404 on Windows (%s)" % (name, target, w[0]))
                 continue
             r = view(lin, reactorcmds.request(lin.port, target, extra, method), method)
+            if b"ROOT" in w[2]:          # the project's folder is in the body: its length differs by the longer path of Windows
+                w, r = [(x[0], {h: v for h, v in x[1].items() if h != "content-length"}, x[2]) for x in (w, r)]
             if name == "index":
                 say(w[0] == r[0] == 200, "reactor, same: %s: status %s" % (name, w[0])); continue
             say(w == r, "reactor, same: %s (%s %s): %s" % (name, method, target, "equal, %d" % r[0] if w == r else reactorcmds.diff_text(w, r)))
@@ -107,7 +109,7 @@ def reactor(say, captured, dos, wenv, exe, ref, mingw, work, short):
         reactorcmds.write_project(os.path.join(c, "p"))
         open(os.path.join(c, "script.txt"), "w").write("wait 1 Go to\nsleep 500\nctrlc\n")
         h = os.path.join(top, "home-win")
-        g = captured(["wine", wincon, "850", "out.txt", "err.txt", "script.txt", exe, "reactor", "--port=%d" % reactorcmds.free_port()], os.path.join(c, "p"), dict(wenv, ELM_HOME=dos(h)))
+        g = captured(["wine", wincon, "850", dos(os.path.join(c, "out.txt")), dos(os.path.join(c, "err.txt")), dos(os.path.join(c, "script.txt")), exe, "reactor", "--port=%d" % reactorcmds.free_port()], os.path.join(c, "p"), dict(wenv, ELM_HOME=dos(h)))
         said = g[1].split()
         say(p.returncode == 0 and said == ["C000013A"], "reactor, ctrlc: Ctrl+C on its console ends it (%s)" % said, repr(g) + p.stderr)
     finally:

@@ -5,7 +5,8 @@
  *
  * A new console is made (this program starts itself again in it), its input code page is CODEPAGE (850, 1252, 65001; 0: as it is), and PROGRAM
  * runs there with the console as its standard input and the files OUT and ERR as its output. Then the lines of SCRIPT (UTF-8) are done in turn:
- *   type TEXT      key presses into the console, as typed: \r Enter, \b Backspace, \z Ctrl+Z, \\ a backslash; any other letter as itself
+ *   type TEXT      key presses into the console, as typed: \r Enter, \b Backspace, \z Ctrl+Z, \c Ctrl+C (the key, which the console
+ *                  itself turns into the signal), \\ a backslash; any other letter as itself
  *   wait N TEXT    until OUT has TEXT at least N times (60 s at most; then the rest is not done and the exit code is 93)
  *   file NAME      until the file NAME is there (60 s at most, as wait)
  *   ctrlc          Ctrl+C to the console (GenerateConsoleCtrlEvent: every program on it; this one ignores it)
@@ -46,6 +47,7 @@ static void type(HANDLE in, const wchar_t *t) {
       if (c == L'r') { key(in, L'\r', VK_RETURN, 0); Sleep(20); continue; }
       if (c == L'b') { key(in, L'\b', VK_BACK, 0); Sleep(20); continue; }
       if (c == L'z') { key(in, 0x1A, 'Z', LEFT_CTRL_PRESSED); Sleep(20); continue; }
+      if (c == L'c') { key(in, 0x03, 'C', LEFT_CTRL_PRESSED); Sleep(20); continue; }
     }
     if (c >= L'a' && c <= L'z') key(in, c, (WORD)(c - L'a' + 'A'), 0);
     else if (c >= L'A' && c <= L'Z') key(in, c, (WORD)c, SHIFT_PRESSED);
