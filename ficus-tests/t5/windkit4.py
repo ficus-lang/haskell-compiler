@@ -28,7 +28,7 @@ GETS = [("index", "/", 200, False), ("A.elm", "/src/A.elm", 200, True), ("B.fic"
         ("not found", "/nope.txt", 404, True), ("dot dot", "/src/../notes.txt", 404, False), ("dot dot beside", "/../secret.txt", 404, False),
         ("encoded dot dot", "/%2E%2E/%2E%2E/Windows/win.ini", 404, False), ("drive", "/C:/Windows/win.ini", 404, False),
         ("double slash", "//sub", 404, False), ("NUL in the path", "/notes.txt%00.png", 400, False), ("bad UTF-8", "/%FF%FE", 400, False),
-        ("upper case finds the file", "/NOTES.TXT", 200, True)] + \
+        ("upper case finds the file (shown as code: the type of .TXT is not known)", "/NOTES.TXT", 200, False)] + \
        [("windows " + t, t, s, False) for t, s in winreactor.EXTRA if t not in ("/NOTES.TXT",)]
 RUN = """ficus repl and ficus reactor on Windows: test kit WIN-D4b-4, commit {commit}
 
@@ -159,7 +159,7 @@ def main():
     cases = []
     def put(name, data): open(os.path.join(kit, name), "wb").write(data if isinstance(data, bytes) else data.encode())
     for name, stdin, args in replcmds.CASES:
-        key = re.sub(r"[^a-z0-9]+", "-", name)
+        key = "repl-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
         p = subprocess.run(winsmoke.CAP + [ref, "repl"] + args, cwd=lin, env=env, input=stdin.encode(), capture_output=True)
         put("repl/%s.in" % key, stdin); put("expected/%s.out" % key, p.stdout); put("expected/%s.err" % key, p.stderr); put("expected/%s.code" % key, "%d\n" % p.returncode)
         cases.append("|".join(["pipe", key] + args))
@@ -179,13 +179,13 @@ def main():
     shutil.copytree(proj, os.path.join(lin, "reactor")); shutil.copy(os.path.join(kit, "projects", "secret.txt"), lin)
     s = reactorcmds.Server(ref, lin, "reactor", ["--port=PORT"], project=False)
     cases.append("serve")
-    for name, target, status, body in GETS:
-        key = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    for i, (name, target, status, body) in enumerate(GETS):
+        key = "%d-%s" % (i + 1, re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"))
         address = "::1" if "::1" in name else "127.0.0.1"
         if body:
             g = reactorcmds.request(s.port, target, address=address)
-            if g[0] != status and not name.startswith("upper"): sys.exit("windkit4: Linux gives %s for %s" % (g[0], target))
-            put("expected/get-%s.body" % key, g[2] if g[0] == status else open(os.path.join(proj, "notes.txt"), "rb").read())
+            if g[0] != status: sys.exit("windkit4: Linux gives %s for %s" % (g[0], target))
+            put("expected/get-%s.body" % key, g[2])
         cases.append("get|%s|%s|%s|%d" % (key, address, target, status))
     s.stop()
     cases.append("stop")
@@ -194,7 +194,7 @@ def main():
     blocker = socket.socket(); blocker.bind(("127.0.0.1", 0)); blocker.listen(1); taken = blocker.getsockname()[1]
     p = subprocess.run(winsmoke.CAP + [ref, "reactor", "--port=%d" % taken], cwd=lin, env=env, capture_output=True)
     blocker.close()
-    put("expected/port.err", p.stderr.replace(str(taken + 1).encode(), b"PORT1").replace(str(taken).encode(), b"PORT")); put("expected/port.code", "%d\n" % p.returncode)
+    put("expected/reactor-port.err", p.stderr.replace(str(taken + 1).encode(), b"PORT1").replace(str(taken).encode(), b"PORT")); put("expected/reactor-port.code", "%d\n" % p.returncode)
     put("cases.txt", "\r\n".join(cases) + "\r\n")
     put("RUN.txt", RUN.format(commit=commit).replace("\n", "\r\n"))
     put("reactor.ps1", "\ufeff" + REACTOR_PS1.replace("\n", "\r\n"))

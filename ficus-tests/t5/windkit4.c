@@ -9,8 +9,8 @@
  *   get|NAME|ADDRESS|TARGET|STATUS   one request (GET TARGET, Host: localhost:P) to ADDRESS (127.0.0.1 or ::1): the status, and the body equal
  *                             to expected\get-NAME.body when that file is there
  *   stop                      the server ends
- *   port|ADDRESS              a port taken on ADDRESS by this program: `ficus reactor --port=thatport` ends with expected\port.code and
- *                             says expected\port.err (PORT and PORT1 there are that port and the next)
+ *   port|ADDRESS              a port taken on ADDRESS by this program: `ficus reactor --port=thatport` ends with expected\reactor-port.code
+ *                             and says expected\reactor-port.err (PORT and PORT1 there are that port and the next)
  *   ctrlc|NAME                wincon.exe runs `ficus reactor` and presses Ctrl+C after "Go to": the code it prints is expected\NAME.code
  * Every program writes in work\N only (N: the first number that is free). Nothing here needs a network beyond this computer. */
 #define WIN32_LEAN_AND_MEAN
@@ -110,7 +110,7 @@ static long expected_code(const char *name) {
   snprintf(file, sizeof file, "expected\\%s.code", name);
   t = slurp(path2(kit, file), &n);
   if (t == NULL) return -999;
-  n = strtol(t, NULL, 0); free(t);
+  n = (long)(int)strtoul(t, NULL, 0); free(t);          /* 0xC000013A: the 32 bits of an exit code */
   return n;
 }
 
@@ -296,7 +296,7 @@ static void port_case(char **f) {
   if (taken) {
     char portarg[32];
     PROCESS_INFORMATION p;
-    HANDLE out = file_for(path2(work, "port.out"), 1), e = file_for(path2(work, "port.err"), 1), in = file_for(L"NUL", 0);
+    HANDLE out = file_for(path2(work, "reactor-port.out"), 1), e = file_for(path2(work, "reactor-port.err"), 1), in = file_for(L"NUL", 0);
     long code, len;
     snprintf(portarg, sizeof portarg, "--port=%d", taken);
     wcscpy(line, program_line("bin\\ficus.exe", NULL, 0, "reactor"));
@@ -305,8 +305,8 @@ static void port_case(char **f) {
       char ports[2][16], *at;
       CloseHandle(out); CloseHandle(e); CloseHandle(in);
       code = (long)(int)finish(&p, 120000);
-      err = slurp(path2(work, "port.err"), &len);
-      want = slurp(path2(kit, "expected\\port.err"), &len);
+      err = slurp(path2(work, "reactor-port.err"), &len);
+      want = slurp(path2(kit, "expected\\reactor-port.err"), &len);
       snprintf(ports[0], 16, "%d", taken); snprintf(ports[1], 16, "%d", taken + 1);
       /* PORT1 first: PORT is a part of it */
       for (n = 1; n >= 0 && want; n--) {
@@ -317,7 +317,7 @@ static void port_case(char **f) {
           free(want); want = b;
         }
       }
-      ok = code == expected_code("port") && err && want && strcmp(err, want) == 0;
+      ok = code == expected_code("reactor-port") && err && want && strcmp(err, want) == 0;
       snprintf(text, sizeof text, "reactor: a port in use on %s (%d): exit %ld and the text of Linux", f[1], taken, code);
       say(ok, text, err ? err : "");
     } else say(0, "reactor: a port in use: ficus.exe does not start", "");
