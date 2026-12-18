@@ -127,6 +127,7 @@ ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5 c
 ficus-tests/webhtml/** : webhtml
 terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
 terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
+terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs ficus-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
 # WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
 terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
 ficus-tests/t5/wingui.py ficus-tests/t5/winsmoke.py ficus-tests/t5/pkgcmds.py : winself
