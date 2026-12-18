@@ -1073,8 +1073,10 @@ data ReplArtifacts =
 
 fromRepl :: File.Writer R.PROJECT -> R.Root -> R.Stuff -> Details.Details -> B.ByteString -> IO (Either Exit.Repl ReplArtifacts)
 fromRepl writer root stuff details source =
-  do  env@(Env _ _ _ projectType _ _ _ _) <- makeEnv Reporting.ignorer root stuff details
-      result <- Parse.fromByteString projectType source
+  do  env0 <- makeEnv Reporting.ignorer root stuff details
+      -- REPL-FIC: makeEnv adds the overlay directory to an application only; the repl's own project is a package
+      env@(Env _ _ _ projectType _ _ _ _) <- withOverlayDir env0
+      result <- Parse.fromByteStringRepl projectType source
       case result of
         Left syntaxError ->
           return $ Left $ Exit.ReplBadInput root source $ Error.BadSyntax syntaxError
@@ -1103,6 +1105,15 @@ fromRepl writer root stuff details source =
                       finalizeReplArtifacts env source modul depsStatus resultMVars results
 
 
+withOverlayDir :: Env -> IO Env
+withOverlayDir env@(Env key root stuff projectType srcDirs buildID locals foreigns) =
+  case projectType of
+    Parse.Application -> return env
+    Parse.Package _ ->
+      do  extra <- Flags.getExtraSrcDir
+          return $ Env key root stuff projectType (srcDirs ++ maybe [] (\d -> [AbsoluteSrcDir d]) extra) buildID locals foreigns
+
+
 finalizeReplArtifacts :: Env -> B.ByteString -> Src.Module -> DepsStatus -> ResultDict -> Map.Map Module.Name Result -> IO (Either Exit.Repl ReplArtifacts)
 finalizeReplArtifacts env@(Env _ root stuff projectType _ _ _ _) source modul@(Src.Module _ _ _ imports _ _ _ _ _) depsStatus resultMVars results =
   let
@@ -1110,7 +1121,8 @@ finalizeReplArtifacts env@(Env _ root stuff projectType _ _ _ _) source modul@(S
       projectTypeToPkg projectType
 
     compileInput ifaces =
-      case Compile.compile pkg ifaces modul of
+      -- REPL-FIC: as `make` to JavaScript (`a .. b` and `Vector` call constrained functions); plain Elm gets what `compile` gives
+      case Compile.compileJs Mode.elm pkg ifaces modul of
         Right (Compile.Artifacts canonical annotations objects) ->
           let
             h = Can._name canonical

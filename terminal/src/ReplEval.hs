@@ -22,6 +22,7 @@ import qualified System.IO as IO
 import qualified System.Process as Proc
 
 import qualified File
+import qualified Make
 import qualified String as S
 
 import qualified AST.Prim.Name as N
@@ -92,7 +93,10 @@ evaluate (Env root interpreter ansi) source maybePrint =
   do  result <-
         R.withRootLock root $ \writer stuff ->
         Task.run $
-        do  details <-
+        do  -- REPL-FIC: the modules that Ficus adds to the core library (Vector, ...), as `make` to JavaScript has them
+            _ <- Task.io (Make.writeJsOverlays root)
+
+            details <-
               Task.eio Exit.ReplBadDetails $
                 Details.load writer Reporting.silent root stuff
 
