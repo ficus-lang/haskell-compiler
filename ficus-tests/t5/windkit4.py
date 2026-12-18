@@ -140,7 +140,7 @@ def main():
     ap.add_argument("--mingw", default=os.path.join(os.path.dirname(ROOT), "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
     a = ap.parse_args()
     ref = os.path.abspath(a.ref)
-    commit = re.search(r"\(([0-9a-f]{8})", subprocess.run([ref, "version"], capture_output=True, text=True, check=True).stdout).group(1)
+    commit = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()      # the tests' commit
     kit = os.path.join(os.path.abspath(a.out), "ficus-win-kit-WIN-D4B4-" + commit)
     if os.path.exists(kit): sys.exit("windkit4: %s is there already" % kit)
     for d in ("bin", "expected", "repl", "projects"): os.makedirs(os.path.join(kit, d))

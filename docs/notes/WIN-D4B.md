@@ -211,3 +211,36 @@ device names (a Windows rule). Gates: t5, t5serve, dx0 (36), fixedpoint (holds, 
 
 **Not checked:** Windows (D4b-4: the Windows rules have not run anywhere), macOS, a computer without IPv6, a real browser, the Haskell
 reactor on a package project, pages larger than a few hundred KB.
+
+## D4b-4: `repl` and `reactor` of the self-hosted compiler on Windows (branch `feat/win-d4b4`, from integ/dec20 6d123fc9; binary elmficWIND4B4)
+
+**Console input** (`ficus-tools/t5/kernel/t5_repl_win.h`). On a console, `ReadConsoleW` in the console's own line mode: the console edits the
+line (Backspace, arrows, its history), and the text comes as UTF-16 whatever the code page is (850, 1252), given on as UTF-8 with `\r\n` as
+`\n`. A line that begins with Ctrl+Z (then Enter) is the end, as Ctrl+D on Linux; elsewhere Ctrl+Z is a character. A pipe: the bytes as they
+are. **Ctrl+C** while reading: our handler sets an event and cancels the read (`CancelSynchronousIo`); the answer is `Interrupted` and a
+`\n`, as on Linux. Windows' console ends the read by itself on Ctrl+C (what CPython's reader expects), Wine's does not, hence the cancel.
+In an evaluation the parent swallows Ctrl+C (delegate_ctlc), the child ends with STATUS_CONTROL_C_EXIT, and `WinHost.endedByCtrlC` makes
+that `<cancelled>` (Linux: -2, unchanged). **node** is looked up in PATH only (`t5_win_which`, as since D3): a `node.exe` in the current
+folder is not taken, which Haskell's `findExecutable` (SearchPath) would do; `--interpreter` takes a whole path.
+
+**The Windows rules come from the system:** `Rules.answer` gets `Info.os == "mingw32"`, which t5 maps to `Kernel.IO.os`, a C constant
+by `#ifdef _WIN32` (`t5_io_os`). No flag or variable can set it on Linux.
+
+**Tests under Wine 11.23** (`winsmoke.py` parts `repl` and `reactor`, new files `winrepl.py`, `winreactor.py`, `wincon.c`; the step winself runs
+the short form). `node.exe` is `winstand.exe` by that name: Linux's node runs the program and is killed when the stand-in ends. `wincon.exe`
+makes a console of its own, sets its code page, types key presses into it (`WriteConsoleInputW`: letters, Backspace, Enter, Ctrl+Z, the key
+Ctrl+C) and reads what the program wrote. RESULTS
+
+**Planted faults** (in the translated `Develop/Rules.fic`, ficus.exe rebuilt): FAULTS
+
+**Wine is not Windows here:** after a read that Ctrl+C ended, Wine's console gives the next line to that read (one line is lost; the Wine
+scripts type an empty line first, the kit does not); Ctrl+Z inside a line stops Wine's line editor; Wine turns the key Ctrl+C into the
+signal only while a read waits (the evaluation case sends the signal instead; the kit presses the key); Wine has no device files for names
+that are not there (`/con` is a 404 by being missing, not by the rule) and no PowerShell.
+**Windows' own, by design:** reports in error pages name `src\Bad.elm`; an index lists files in the order of the folder (Elm does not sort).
+
+**Kit** KIT
+
+**Only real Windows can show:** conhost (and Windows Terminal) ending a read on Ctrl+C by itself, no line lost, the key Ctrl+C in an
+evaluation, the line history and editing keys, input in another code page typed on a real keyboard; whether the firewall asks on loopback
+and with `--host=0.0.0.0`; a page in Edge; the device names as real devices; PowerShell's `Invoke-WebRequest`; SmartScreen and Defender.

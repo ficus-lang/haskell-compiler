@@ -10,7 +10,7 @@ host     both loopback addresses answer; another Host is 421; --host=0.0.0.0 has
 port     a port in use on 127.0.0.1 and on ::1: exit code 1 and the text that names --port=N+1, equal to Linux's
 ctrlc    Ctrl+C on the console (wincon.exe): the exit code is STATUS_CONTROL_C_EXIT, no page child is left
 A page is compiled in a child process (`__reactor-page`), so the pages of `same` show the child on Windows."""
-import os, shutil, socket, subprocess, sys, time
+import os, re, shutil, socket, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -27,6 +27,8 @@ EXTRA = [
     ("/sub%5Cinner.txt", 404), ("/%5C%5Cserver%5Cshare", 404), ("/a%3Cb", 404), ("/a%7Cb", 404), ("/a%2Ab", 404), ("/a%3Fb", 404), ("/a%22b", 404),
     ("/console.txt", 200), ("/com10.txt", 200), ("/nul-not.txt", 200), ("/conx", 200), ("/NOTES.TXT", 200), ("/Sub/Inner.txt", 200),
 ]
+# pages of compile errors: they name files
+REPORTS = {"page with errors", "page -dash.elm", "page --help.elm"}
 MORE_FILES = [("console.txt", b"not a device\n"), ("com10.txt", b"not a device either\n"), ("nul-not.txt", b"nor this\n"), ("conx", b"x\n")]
 
 
@@ -74,15 +76,19 @@ def reactor(say, captured, dos, wenv, exe, ref, mingw, work, short):
                 say(w[0] == 404, "reactor, same: %s (%s): 404 on Windows (%s)" % (name, target, w[0]))
                 continue
             r = view(lin, reactorcmds.request(lin.port, target, extra, method), method)
-            # Windows' own: a path in a report has `\` (JSON: two), and the project's folder there is longer: then not Content-Length;
+            # Windows' own: a report names files with `\` and the project's folder by its Windows path, and its tables are as wide as those
+            # paths: there the status and the titles of the reports are compared; the project's folder in a body makes Content-Length differ;
             # an index lists the files in the order of the folder (Elm's code does not sort them), which differs: there the lines are compared
-            body = w[2].replace(b"\\\\", b"/")
-            if body != w[2] or b"ROOT" in w[2]:
-                w, r = [(x[0], {h: v for h, v in x[1].items() if h != "content-length"}, x[2]) for x in ((w[0], w[1], body), r)]
+            if name == "index":           # its list has the names that Windows reads otherwise, and MORE_FILES
+                say(w[0] == r[0] == 200, "reactor, same: %s: status %s" % (name, w[0])); continue
+            if name in REPORTS:
+                w, r = [(x[0], x[1].get("content-type"), sorted(re.findall(rb'"title": ?"([^"]*)"', x[2]))) for x in (w, r)]
+                say(bool(w == r and w[2]), "reactor, same: %s (%s): status and the titles of the reports equal (%s)" % (name, target, w[2]), repr((w, r)))
+                continue
+            if b"ROOT" in w[2]:
+                w, r = [(x[0], {h: v for h, v in x[1].items() if h != "content-length"}, x[2]) for x in (w, r)]
             if name.startswith("index"):
                 w, r = [(x[0], x[1], b"\n".join(sorted(x[2].split(b"\n")))) for x in (w, r)]
-            if name == "index":
-                say(w[0] == r[0] == 200, "reactor, same: %s: status %s" % (name, w[0])); continue
             say(w == r, "reactor, same: %s (%s %s): %s" % (name, method, target, "equal, %d" % r[0] if w == r else reactorcmds.diff_text(w, r)))
         for target, status in EXTRA if not short else [e for e in EXTRA if e[0] in ("/CON", "/com1.txt", "/COM%C2%B9", "/conin$", "/notes.txt::$DATA", "/notes.txt.", "/sub%5Cinner.txt", "/console.txt", "/NOTES.TXT")]:
             g = reactorcmds.request(win.port, target)
