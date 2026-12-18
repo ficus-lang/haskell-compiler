@@ -10,7 +10,7 @@ Nothing leaves this computer: the repositories are bare ones under WORK/remote, 
 https://github.com/ (GIT_CONFIG_GLOBAL); the package site is a dead proxy (Elm's registry comes from the copied package home). Commits
 have fixed dates, so both compilers see the same commit ids. The tree hash is computed here too, from the files themselves, by the
 definition (Ficus.TreeHash): the compilers must agree with it. winsmoke.py runs cases() under Wine (part gitpkg): the same hashes there."""
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, hashlib, json, os, re, secrets, shutil, socketserver, struct, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -104,7 +104,7 @@ def normal(text, d):
     return "\n".join(l.rstrip() for l in text.split("\n") if l.strip() and not re.match(r"\s*(Verifying dependencies|Dependencies (ready|loaded)|Compiling|Starting downloads|Building dependencies|Success! Compiled|  ● )", l))
 
 
-def cases(say, run, keys, work, short=False, wine_paths=None):
+def cases(say, run, keys, work, short=False, wine_paths=None, same=lambda text: text):
     """run every case with each compiler of KEYS: run(k, args, cwd, home, git_on_path, stdin) -> (exit code, stdout, stderr). The
     results of the keys are compared with each other (text, lock, cache)."""
     got = {k: [] for k in keys}
@@ -140,7 +140,7 @@ def cases(say, run, keys, work, short=False, wine_paths=None):
             extra = check() if ok and check else None
             if extra: ok = False
             say(ok, "%s %s: exit %d%s" % (k, name, code, "" if not has else ", " + ", ".join(has)), "exit %d\n%s%s" % (rc, text[-2500:], "\n" + extra if extra else ""))
-            res.append((name, rc, text))
+            res.append((name, rc, same(text)))
 
         files = matrix()
         first = remote.publish("alice/matrix", files, "1.0.0")
@@ -239,6 +239,71 @@ def plain(say, exe, ref, work, env_of):
     for i, (args, *_rest) in enumerate(out["ref"][0]):
         say(out["new"][0][i] == out["ref"][0][i], "plain project, %s: %s byte for byte as %s" % (os.path.basename(exe), " ".join(args), os.path.basename(ref)), "%r\n%r" % (out["new"][0][i], out["ref"][0][i]))
     say(out["new"][1] == out["ref"][1], "plain project, %s: the files" % os.path.basename(exe) + " (elm.json, main.js) byte for byte", "%s %s" % (sorted(out["new"][1]), sorted(out["ref"][1])))
+
+
+class GitStandin(socketserver.ThreadingTCPServer):
+    """the server of winstand.exe by the name git.exe (winnative.py's protocol): Linux git, with the Windows paths of the arguments and
+    of the folder as Linux has them (drive Z: is /)"""
+    allow_reuse_address = daemon_threads = True
+
+    def __init__(self, env):
+        super().__init__(("127.0.0.1", 0), GitAsked)
+        self.git_env, self.token, self.seen = env, secrets.token_hex(16), []
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+        self.env = "%d:%s" % (self.server_address[1], self.token)
+
+
+def unix(text):
+    m = re.match(r"([A-Za-z]):\\(.*)$", text, re.S)
+    return "/" + m.group(2).replace("\\", "/") if m and m.group(1).upper() == "Z" else text
+
+
+class GitAsked(socketserver.StreamRequestHandler):
+    def text(self):
+        b = bytearray()
+        while True:
+            c = self.rfile.read(1)
+            if c in (b"", b"\0"): return b.decode()
+            b += c
+
+    def handle(self):
+        if self.text() != self.server.token: return
+        _me, here = self.text(), self.text()
+        args = [unix(self.text()) for _ in range(int(self.text()))]
+        data = self.rfile.read(int(self.text()))
+        self.server.seen.append(args[:2])
+        p = subprocess.run(CAP + ["git"] + args, cwd=unix(here), env=self.server.git_env, input=data, capture_output=True)
+        self.wfile.write(struct.pack("<I", p.returncode & 0xffffffff) + struct.pack("<I", len(p.stdout)) + p.stdout + struct.pack("<I", len(p.stderr)) + p.stderr)
+
+
+def wine(say, captured, dos, wenv, exe, ref, mingw, work, short=False):
+    """winsmoke part gitpkg: the cases with ficus.exe under Wine (win) and the Linux compiler REF (ref): the same text, locks and
+    cached trees, so the tree hashes are the same on Windows. git.exe is winstand.exe, which runs Linux git through GitStandin."""
+    top = os.path.join(work, "gitpkg"); shutil.rmtree(top, ignore_errors=True); os.makedirs(top)
+    gitbin, nogit = os.path.join(top, "gitbin"), os.path.join(top, "nogit"); os.makedirs(gitbin); os.makedirs(nogit)
+    p = subprocess.run([mingw, "-O1", "-w", "-municode", os.path.join(HERE, "winstand.c"), "-o", os.path.join(gitbin, "git.exe"), "-static", "-lws2_32"], capture_output=True, text=True)
+    if p.returncode: say(False, "gitpkg: winstand.exe as git.exe", p.stderr); return
+    configs = {k: os.path.join(top, "gitconfig-" + k) for k in ("win", "ref")}
+    for k in configs:
+        open(configs[k], "w").write('[url "file://%s/"]\n\tinsteadOf = https://github.com/\n[protocol "file"]\n\tallow = always\n' % os.path.join(top, k, "remote"))
+    server = GitStandin(dict(os.environ, GIT_CONFIG_GLOBAL=configs["win"], GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0"))
+    dead = {"https_proxy": "http://127.0.0.1:9", "http_proxy": "http://127.0.0.1:9"}
+
+    def run(k, args, cwd, home, git, stdin):
+        if k == "win":
+            env = dict(wenv, ELM_HOME=dos(home), FICUS_STANDIN=server.env, WINEPATH=dos(gitbin if git else nogit), **dead)
+            return captured(["wine", exe] + args, cwd, env, stdin)
+        env = dict(e1smoke.env_for(home), GIT_CONFIG_GLOBAL=configs["ref"], GIT_CONFIG_NOSYSTEM="1", **dead)
+        if not git: env["PATH"] = nogit
+        return captured([ref] + args, cwd, env, stdin)
+
+    # reports are filled to 80 columns and Wine's paths are longer: words are compared, with / in paths
+    def shown(k, d): return dos(d) if k == "win" else d
+    got = cases(say, run, ("win", "ref"), top, short, shown,
+                lambda text: " ".join(text.replace("Z:\\", "\\").replace("\\", "/").split()))
+    say(any(a[:1] == ["cat-file"] or a[2:3] == ["cat-file"] or "cat-file" in a for a in server.seen), "gitpkg: ficus.exe ran git through the stand-in (%d runs)" % len(server.seen))
+    server.shutdown()
+    return got
 
 
 def main():

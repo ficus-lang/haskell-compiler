@@ -10,6 +10,7 @@ run    WIN-D3: `ficus run` (arguments, stdin, stdout, stderr, exit code, a progr
 manifest  elm.json with a "ficus" object: the C settings, a field that is not known, a wrong value: exit code, text and C. Against GEN when it is
        given: REF may be translated too, with the same mistake (T5-eq: every field was "unknown", byte strings compared by their place)
 commands  WIN-D4a: `install`, `diff`, `bump` and `gui` (pkgcmds.py), NEW against GEN or else REF
+gitpkg    REG-R1: `install` and `make` with packages from git and ficus.lock (gitpkgcmds.py), NEW against GEN or else REF
 repl      WIN-D4b1: `repl` on a pipe and Ctrl+C, Ctrl+D on a pseudo-terminal (replcmds.py), NEW against GEN or else REF
 reactor   WIN-D4b3: `reactor` (reactorcmds.py): the same requests, status, body and headers, NEW against GEN or else REF; that one against
        Elm's reactor (bin/elm0193 of the workspace, when it is there): different only as decided
@@ -78,7 +79,7 @@ def main():
     ap.add_argument("--gen")
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-e1-smoke"))
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--only", default="suite,test1,run,manifest,commands,repl,reactor,init,time")
+    ap.add_argument("--only", default="suite,test1,run,manifest,commands,gitpkg,repl,reactor,init,time")
     a = ap.parse_args()
     comps = {"new": os.path.abspath(a.new), "ref": os.path.abspath(a.ref)}
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
@@ -178,6 +179,12 @@ def main():
         rc, _, _, _, out = run([sys.executable, os.path.join(HERE, "pkgcmds.py"), "--new", comps["new"], "--ref", os.path.abspath(a.gen) if a.gen else comps["ref"], "--work", os.path.join(work, "commands")],
                                work, dict(os.environ), os.path.join(work, "commands.log"))
         say(rc == 0, "install, diff, bump, gui: %s" % out.strip().split("\n")[-1])
+        if rc: print(out[out.find("FAIL"):][:6000])
+
+    if "gitpkg" in only:
+        rc, _, _, _, out = run([sys.executable, os.path.join(HERE, "gitpkgcmds.py"), "--new", comps["new"], "--compiler", os.path.abspath(a.gen) if a.gen else comps["ref"], "--work", os.path.join(work, "gitpkg")],
+                               work, dict(os.environ), os.path.join(work, "gitpkg.log"))
+        say(rc == 0, "git packages: %s" % out.strip().split("\n")[-1])
         if rc: print(out[out.find("FAIL"):][:6000])
 
     if "repl" in only:
