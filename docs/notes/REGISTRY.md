@@ -224,7 +224,7 @@ refused (the tree needs a root `elm.json`); ranges not accepted.
 
 **Tests.** gitpkgcmds.py (local bare repositories through `insteadOf`): 33 checks Haskell, 96 with the self-hosted twin, winsmoke
 part gitpkg 89 under Wine (git.exe a stand-in running Linux git): the same locks, so the same tree hashes, CRLF and
-`.gitattributes` ignored, symlink, case clash and `aux.txt` refused. Gates: GATES_LINE.
+`.gitattributes` ignored, symlink, case clash and `aux.txt` refused. Gates: gitpkgcmds 33, publishcmds 34, dx0 36, winself 255, t5, fixedpoint (3 stages equal; its e1smoke runs pkgcmds and gitpkg) all 0 failed.
 
 **Not checked.** Real GitHub over https (auth prompts, rate limits); real git for Windows; a symlink planted in the cache
 (`hashFolder` follows it; the content must still hash as locked); a name later published on Elm's site at the same version shares
