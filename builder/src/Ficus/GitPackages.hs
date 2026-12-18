@@ -182,21 +182,20 @@ prepareAll pl offline locked inElm lock deps changed =
   case deps of
     [] -> return (Right (lock, changed))
     (pkg, vsn) : more ->
-      case Map.lookup pkg lock of
-        Just entry | Lock._version entry == vsn ->
+      case filter ((== vsn) . Lock._version) (maybe [] (: []) (Map.lookup pkg lock)) of
+        entry : _ ->
           do  result <- ensure pl offline pkg entry
               case result of
                 Left problem -> return (Left problem)
                 Right extracted -> prepareAll pl offline locked inElm lock more (changed || extracted)
-        _ | inElm pkg ->
-          prepareAll pl offline locked inElm lock more changed
-        _ | locked ->
-          return (Left (P.NotLocked pkg vsn))
-        _ ->
-          do  result <- fetchHelp pl pkg (defaultUrl pkg) (Just vsn) Nothing offline
-              case result of
-                Left problem -> return (Left problem)
-                Right (Fetched _ entry) -> prepareAll pl offline locked inElm (Map.insert pkg entry lock) more True
+        [] ->
+          if inElm pkg then prepareAll pl offline locked inElm lock more changed
+          else if locked then return (Left (P.NotLocked pkg vsn))
+          else
+            do  result <- fetchHelp pl pkg (defaultUrl pkg) (Just vsn) Nothing offline
+                case result of
+                  Left problem -> return (Left problem)
+                  Right (Fetched _ entry) -> prepareAll pl offline locked inElm (Map.insert pkg entry lock) more True
 
 
 -- | the package of a lock entry in the cache, with its hash: True when it had to be taken from git again
@@ -283,8 +282,7 @@ fetchHelp pl pkg url wanted lockedEntry offline =
                 Left (Git.Failure args err) -> return (Left (P.GitFailed pkg url args err))
                 Right tags ->
                   case (wanted, Git.versionTags tags) of
-                    (Nothing, []) | offline -> return (Left (P.OfflineMissing pkg V.one))
-                    (Nothing, []) -> return (Left (P.NoVersionTags pkg url))
+                    (Nothing, []) -> return (Left (if offline then P.OfflineMissing pkg V.one else P.NoVersionTags pkg url))
                     (Just vsn, versions) -> fetchVersion g pl pkg url tags vsn versions lockedEntry offline
                     (Nothing, newest : versions) -> fetchVersion g pl pkg url tags newest (newest : versions) lockedEntry offline
 
@@ -295,10 +293,7 @@ fetchVersion g pl pkg url tags vsn versions lockedEntry offline =
     Nothing ->
       return (Left (if offline then P.OfflineMissing pkg vsn else P.MissingTag pkg vsn url versions))
     Just tag ->
-      case lockedEntry of
-        Just entry | Lock._version entry == vsn && Lock._commit entry /= Git._commit tag ->
-          return (Left (P.MovedTag pkg vsn url (Lock._commit entry) (Git._commit tag)))
-        _ ->
+      if moved lockedEntry then return (Left (P.MovedTag pkg vsn url (maybe "" Lock._commit lockedEntry) (Git._commit tag))) else
           do  have <- Git.hasCommit g (scratchOf pl) (mirrorOf pl pkg) (Git._commit tag)
               fetched <- if have then return (Right ()) else
                            if offline then return (Left (P.OfflineMissing pkg vsn)) else fetchInto g pl pkg url tag
@@ -309,15 +304,19 @@ fetchVersion g pl pkg url tags vsn versions lockedEntry offline =
                       case result of
                         Left problem -> return (Left problem)
                         Right (entries, tree) ->
-                          case lockedEntry of
-                            Just entry | Lock._version entry == vsn && Lock._tree entry /= tree ->
-                              return (Left (P.TreeDiffers pkg vsn url (Lock._tree entry) tree))
-                            _ ->
+                          if differs lockedEntry tree then return (Left (P.TreeDiffers pkg vsn url (maybe "" Lock._tree lockedEntry) tree)) else
                               do  let entry = Lock.Entry vsn (Lock.gitSource url) (Git._commit tag) tree
                                   let dir = R.package (_cache pl) pkg vsn
                                   good <- cachedOk dir entry
                                   if good then return () else removeTree dir >> writeTree dir entry entries
                                   return (Right (Fetched vsn entry))
+
+
+  where
+    sameVersion = maybe False (\entry -> Lock._version entry == vsn)
+    moved e = sameVersion e && maybe False (\entry -> Lock._commit entry /= Git._commit tag') e
+    differs e tree = sameVersion e && maybe False (\entry -> Lock._tree entry /= tree) e
+    tag' = maybe (Git.Tag "" "") id (Git.findTag tags vsn)
 
 
 -- | after `install`: the entry in the lock; the project's details are made again when the lock changed
@@ -380,10 +379,12 @@ cachedOk dir entry =
       if not there then return False else
         do  mark <- BS.readFile (markOf dir)
             case lines (BS8.unpack mark) of
-              [ 'c':'o':'m':'m':'i':'t':' ' : commit, 't':'r':'e':'e':' ' : tree, 'd':'o':'c':'s':' ' : docs ]
-                | commit == Lock._commit entry && tree == Lock._tree entry ->
+              [ 'c':'o':'m':'m':'i':'t':' ' : commit, 't':'r':'e':'e':' ' : tree, 'd':'o':'c':'s':' ' : docs ] ->
+                if commit == Lock._commit entry && tree == Lock._tree entry
+                  then
                     do  now <- TreeHash.hashFolder dir (docs == "yes")
                         return (now == tree)
+                  else return False
               _ ->
                 return False
 

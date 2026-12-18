@@ -150,8 +150,8 @@ tagVersion name =
     _ -> exact name
   where
     exact text = case V.fromChars text of
-      Just v | V.toChars v == text -> Just v
-      _ -> Nothing
+      Just v -> if V.toChars v == text then Just v else Nothing
+      Nothing -> Nothing
 
 
 -- | the tag of a version: X.Y.Z, else vX.Y.Z
@@ -221,9 +221,11 @@ readTree git scratch mirror commit =
                         Left failure -> return (Left (TreeGit failure))
                         Right bytes ->
                           case contents bytes of
-                            Just bodies | length bodies == length files ->
-                              return (Right (zipWith (\(_, path) body -> TreeHash.Entry path body) files bodies))
-                            _ ->
+                            Just bodies ->
+                              return $ if length bodies == length files
+                                then Right (zipWith (\(_, path) body -> TreeHash.Entry path body) files bodies)
+                                else Left TreeCorrupt
+                            Nothing ->
                               return (Left TreeCorrupt)
 
 
@@ -247,9 +249,11 @@ classify recs =
         path = BS8.unpack (BS.drop 1 pathTab)
       in
       case words (BS8.unpack info) of
-        [ mode, "blob", blob ] | mode == "100644" || mode == "100755" -> fmap ((blob, path) :) (classify more)
-        [ "120000", _, _ ] -> Left (TreeSymlink path)
-        [ "160000", "commit", _ ] -> classify more
+        [ mode, kind, blob ] ->
+          if kind == "blob" && (mode == "100644" || mode == "100755") then fmap ((blob, path) :) (classify more)
+          else if mode == "120000" then Left (TreeSymlink path)
+          else if mode == "160000" && kind == "commit" then classify more
+          else Left (TreeMode path mode)
         mode : _ -> Left (TreeMode path mode)
         [] -> Left TreeCorrupt
 
@@ -262,11 +266,11 @@ contents bytes
       let (header, rest) = BS8.break (== '\n') bytes
       in
       case words (BS8.unpack header) of
-        [ _, "blob", size ] | all Char.isDigit size && not (null size) ->
+        [ _, kind, size ] ->
           let n = foldl (\acc d -> acc * 10 + Char.digitToInt d) 0 size
               body = BS.take n (BS.drop 1 rest)
           in
-          if BS.length body == n
+          if kind == "blob" && all Char.isDigit size && not (null size) && BS.length body == n
             then fmap (body :) (contents (BS.drop (n + 2) rest))
             else Nothing
         _ ->

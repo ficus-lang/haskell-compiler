@@ -84,39 +84,38 @@ ficusInstall root pkg given update offline =
         locked <- Task.io (GitPackages.isLocked root pkg)
         oldOutline <- Task.eio Exit.InstallBadOutline (Outline.read root)
         let fromElm = not locked && maybe False (const True) (Registry.getVersions pkg elmRegistry)
-        case oldOutline of
-          _ | fromElm ->
-            case (given, oldOutline) of
-              (Just _, _) -> Task.throw (Exit.InstallGit (P.ElmPackageVersion pkg))
-              (Nothing, Outline.App outline) -> Install.attemptChanges root env oldOutline V.toChars =<< Install.makeAppPlan env pkg outline
-              (Nothing, Outline.Pkg outline) -> Install.attemptChanges root env oldOutline Con.toChars =<< Install.makePkgPlan env pkg outline
+        if fromElm then
+              case (given, oldOutline) of
+                (Just _, _) -> Task.throw (Exit.InstallGit (P.ElmPackageVersion pkg))
+                (Nothing, Outline.App outline) -> Install.attemptChanges root env oldOutline V.toChars =<< Install.makeAppPlan env pkg outline
+                (Nothing, Outline.Pkg outline) -> Install.attemptChanges root env oldOutline Con.toChars =<< Install.makePkgPlan env pkg outline
+          else case oldOutline of
+            Outline.Pkg _ ->
+              Task.throw (Exit.InstallGit (P.GitIntoPackage pkg))
 
-          Outline.Pkg _ ->
-            Task.throw (Exit.InstallGit (P.GitIntoPackage pkg))
+            Outline.App outline@(Outline.AppOutline _ _ direct indirect testDirect testIndirect) ->
+              do  let current = Map.lookup pkg (Map.unions [ direct, indirect, testDirect, testIndirect ])
+                  GitPackages.Fetched vsn entry <- Task.eio Exit.InstallGit (GitPackages.fetchForInstall root pkg given current update offline)
+                  let gitEnv = Solver.Env cache manager connection (GitPackages.addVersions [ (pkg, vsn) ] registry)
+                  case current of
+                    Just old ->
+                      if old == vsn then
+                        Task.io $
+                          do  GitPackages.record root pkg entry
+                              putStrLn "It is already installed!"
+                      else
+                      do  let swap m = if Map.member pkg m then Map.insert pkg vsn m else m
+                          let newOutline = Outline.App outline
+                                { Outline._app_deps_direct = swap direct, Outline._app_deps_indirect = swap indirect
+                                , Outline._app_test_direct = swap testDirect, Outline._app_test_indirect = swap testIndirect }
+                          Install.attemptChanges root gitEnv oldOutline V.toChars
+                            (Install.Changes (Map.singleton pkg (Install.Change old vsn)) newOutline)
+                          recordIfThere root pkg vsn entry
 
-          Outline.App outline@(Outline.AppOutline _ _ direct indirect testDirect testIndirect) ->
-            do  let current = Map.lookup pkg (Map.unions [ direct, indirect, testDirect, testIndirect ])
-                GitPackages.Fetched vsn entry <- Task.eio Exit.InstallGit (GitPackages.fetchForInstall root pkg given current update offline)
-                let gitEnv = Solver.Env cache manager connection (GitPackages.addVersions [ (pkg, vsn) ] registry)
-                case current of
-                  Just old | old == vsn ->
-                    Task.io $
-                      do  GitPackages.record root pkg entry
-                          putStrLn "It is already installed!"
-
-                  Just old ->
-                    do  let swap m = if Map.member pkg m then Map.insert pkg vsn m else m
-                        let newOutline = Outline.App outline
-                              { Outline._app_deps_direct = swap direct, Outline._app_deps_indirect = swap indirect
-                              , Outline._app_test_direct = swap testDirect, Outline._app_test_indirect = swap testIndirect }
-                        Install.attemptChanges root gitEnv oldOutline V.toChars
-                          (Install.Changes (Map.singleton pkg (Install.Change old vsn)) newOutline)
-                        recordIfThere root pkg vsn entry
-
-                  Nothing ->
-                    do  changes <- Install.makeAppPlan gitEnv pkg outline
-                        Install.attemptChanges root gitEnv oldOutline V.toChars changes
-                        recordIfThere root pkg vsn entry
+                    Nothing ->
+                      do  changes <- Install.makeAppPlan gitEnv pkg outline
+                          Install.attemptChanges root gitEnv oldOutline V.toChars changes
+                          recordIfThere root pkg vsn entry
 
 
 -- | the lock gets the entry once the application has the version (the user may have said no)
@@ -124,8 +123,9 @@ recordIfThere :: R.Root -> Pkg.Name -> V.Version -> Lock.Entry -> Task ()
 recordIfThere root pkg vsn entry =
   do  outline <- Task.io (Outline.read root)
       case outline of
-        Right (Outline.App (Outline.AppOutline _ _ direct indirect testDirect testIndirect))
-          | Map.lookup pkg (Map.unions [ direct, indirect, testDirect, testIndirect ]) == Just vsn ->
-              Task.io (GitPackages.record root pkg entry)
+        Right (Outline.App (Outline.AppOutline _ _ direct indirect testDirect testIndirect)) ->
+          if Map.lookup pkg (Map.unions [ direct, indirect, testDirect, testIndirect ]) == Just vsn
+            then Task.io (GitPackages.record root pkg entry)
+            else return ()
         _ ->
           return ()
