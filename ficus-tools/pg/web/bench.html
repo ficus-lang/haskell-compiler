@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>PG-MEASURE</title></head>
+<body>
+<pre id="log">running</pre>
+<script type="module">
+// PG-MEASURE: the WASM compiler in a browser (served by pg_serve.py). Query: wasm=NAME (default ficus.wasm), home=NAME.tar,
+// runs=N. Times: fetch + WebAssembly.compileStreaming (cold start), instantiate, `make` of the counter on a fresh file system
+// (cold: the home without artifacts builds the packages) and again on the same one (warm), the type error; then POST /result.
+import { MemFS, Wasi } from "./pg_wasi.mjs";
+const q = new URLSearchParams(location.search);
+const wasmName = q.get("wasm") || "ficus.wasm", homeName = q.get("home") || "home-src.tar", runs = +(q.get("runs") || 3);
+const log = (s) => (document.getElementById("log").textContent += "\n" + s);
+const out = { agent: navigator.userAgent, wasm: wasmName, home: homeName };
+try {
+  const t0 = performance.now();
+  const mod = await WebAssembly.compileStreaming(fetch(wasmName));
+  out.fetch_compile_ms = +(performance.now() - t0).toFixed(1);
+  const t1 = performance.now();
+  const [home, app, apperr] = await Promise.all([homeName, "app.tar", "apperr.tar"].map(async (n) => new Uint8Array(await (await fetch(n)).arrayBuffer())));
+  out.fetch_bundles_ms = +(performance.now() - t1).toFixed(1);
+  const fresh = (project) => { const m = new MemFS(); m.untar(home, "/elm-home"); m.untar(project, "/"); return m; };
+  const once = async (m) => {
+    const w = new Wasi({ fs: m, args: ["ficus", "make", "src/Main.elm", "--output=main.js"], env: { ELM_HOME: "/elm-home", HOME: "/", PATH: "/" } });
+    const a = performance.now();
+    const inst = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: w.imports });
+    const b = performance.now();
+    const code = w.start(inst);
+    const c = performance.now();
+    const js = m.readFile("/main.js");
+    return { instantiate_ms: +(b - a).toFixed(1), make_ms: +(c - b).toFixed(1), exit: code, peak_mb: +(inst.exports.memory.buffer.byteLength / 1048576).toFixed(1),
+             said: (w.stdout + w.stderr).slice(0, 3000), missing: w.missing, js: js ? new TextDecoder().decode(js) : null };
+  };
+  out.cold = []; out.warm = []; out.error = [];
+  for (let i = 0; i < runs; i++) {
+    const m = fresh(app);
+    const r = await once(m); out.cold.push(r); log("cold " + r.make_ms);
+    m.walk("/main.js") && m.walk("/main.js")[0].dir.delete("main.js");
+    const r2 = await once(m); out.warm.push(r2); log("warm " + r2.make_ms);
+    const r3 = await once(fresh(apperr)); out.error.push(r3); log("error " + r3.make_ms);
+  }
+  if (performance.memory) out.js_heap_mb = +(performance.memory.totalJSHeapSize / 1048576).toFixed(1);
+} catch (e) { out.failure = String(e && e.stack || e); log(out.failure); }
+await fetch("/result", { method: "POST", body: JSON.stringify(out) });
+log("done");
+</script>
+</body>
+</html>
