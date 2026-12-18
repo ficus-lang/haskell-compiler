@@ -12,10 +12,9 @@ the Koka program (it needs `Vector.pop` or a rewrite; group 4).
 
 ## Timing
 
-The paper times only the profiled function; `run.py` times the whole process. The Ficus and Koka programs print
-`kernel_ms T` (all repetitions) on stderr. Morphic programs write theirs when `MORPHIC_PROFILE_PATH` is set.
-`run.py` records neither yet, so for text_stats in particular (5.6 MB read and split, untimed in the paper) the
-process time is not the paper's number.
+The paper times only the profiled function. Every case has `"metric": "kernel"`, so `run.py` records that time, not the
+process time: the Ficus and Koka programs print `kernel_ms T` (all repetitions) on stderr, the Morphic programs write a
+report to `MORPHIC_PROFILE_PATH` (they are built with `--profile`).
 
 ## Where the ports differ from the Morphic sources
 
