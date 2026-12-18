@@ -96,7 +96,12 @@ goodSource source =
 
 goodHex :: [Int] -> String -> Bool
 goodHex sizes text =
-  length text `elem` sizes && all (`elem` "0123456789abcdef") text
+  length text `elem` sizes && all (`elem` hexDigits) text
+
+
+hexDigits :: String
+hexDigits =
+  "0123456789abcdef"
 
 
 goodTree :: String -> Bool
