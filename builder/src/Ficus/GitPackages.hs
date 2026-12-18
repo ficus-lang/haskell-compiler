@@ -296,7 +296,7 @@ fetchVersion g pl pkg url tags vsn versions lockedEntry offline =
       return (Left (if offline then P.OfflineMissing pkg vsn else P.MissingTag pkg vsn url versions))
     Just tag ->
       case lockedEntry of
-        Just entry | Lock._version entry == vsn, Lock._commit entry /= Git._commit tag ->
+        Just entry | Lock._version entry == vsn && Lock._commit entry /= Git._commit tag ->
           return (Left (P.MovedTag pkg vsn url (Lock._commit entry) (Git._commit tag)))
         _ ->
           do  have <- Git.hasCommit g (scratchOf pl) (mirrorOf pl pkg) (Git._commit tag)
@@ -310,7 +310,7 @@ fetchVersion g pl pkg url tags vsn versions lockedEntry offline =
                         Left problem -> return (Left problem)
                         Right (entries, tree) ->
                           case lockedEntry of
-                            Just entry | Lock._version entry == vsn, Lock._tree entry /= tree ->
+                            Just entry | Lock._version entry == vsn && Lock._tree entry /= tree ->
                               return (Left (P.TreeDiffers pkg vsn url (Lock._tree entry) tree))
                             _ ->
                               do  let entry = Lock.Entry vsn (Lock.gitSource url) (Git._commit tag) tree

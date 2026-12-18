@@ -262,7 +262,7 @@ contents bytes
       let (header, rest) = BS8.break (== '\n') bytes
       in
       case words (BS8.unpack header) of
-        [ _, "blob", size ] | all Char.isDigit size, not (null size) ->
+        [ _, "blob", size ] | all Char.isDigit size && not (null size) ->
           let n = foldl (\acc d -> acc * 10 + Char.digitToInt d) 0 size
               body = BS.take n (BS.drop 1 rest)
           in

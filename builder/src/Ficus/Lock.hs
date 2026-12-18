@@ -61,14 +61,15 @@ read root =
   do  there <- Dir.doesFileExist (path root)
       if not there then return (Right Map.empty) else
         do  bytes <- File.readUtf8 (path root)
-            return (either (const (Left ())) Right (D.fromByteString decoder bytes))
+            result <- D.fromByteString decoder bytes
+            return (either (const (Left ())) Right result)
 
 
 decoder :: D.Decoder () Lock
 decoder =
   do  version <- D.field "lock-version" D.int
       if version /= 1 then D.failure () else
-        D.field "packages" (D.dict (Pkg.keyDecoder (const ())) entryDecoder)
+        D.field "packages" (D.dict (Pkg.keyDecoder (\_ -> ())) entryDecoder)
 
 
 entryDecoder :: D.Decoder () Entry
