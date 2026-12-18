@@ -7,6 +7,7 @@
  * runs there with the console as its standard input and the files OUT and ERR as its output. Then the lines of SCRIPT (UTF-8) are done in turn:
  *   type TEXT      key presses into the console, as typed: \r Enter, \b Backspace, \z Ctrl+Z, \\ a backslash; any other letter as itself
  *   wait N TEXT    until OUT has TEXT at least N times (60 s at most; then the rest is not done and the exit code is 93)
+ *   file NAME      until the file NAME is there (60 s at most, as wait)
  *   ctrlc          Ctrl+C to the console (GenerateConsoleCtrlEvent: every program on it; this one ignores it)
  *   sleep MS
  * Then PROGRAM has 60 s to end (else it is ended, exit code 94). What is printed: PROGRAM's exit code in hexadecimal, and a line for
@@ -125,6 +126,11 @@ static int inner(int argc, wchar_t **argv) {
     if (strncmp(text, "type ", 5) == 0) type(in, w + 5);
     else if (strcmp(text, "ctrlc") == 0) GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0);
     else if (strncmp(text, "sleep ", 6) == 0) Sleep((DWORD)atoi(text + 6));
+    else if (strncmp(text, "file ", 5) == 0) {
+      int i;
+      for (i = 0; i < 6000 && GetFileAttributesW(w + 5) == INVALID_FILE_ATTRIBUTES; i++) Sleep(10);
+      if (i >= 6000) { if (log) fprintf(log, "waited in vain: %s\n", text); bad = 1; }
+    }
     else if (strncmp(text, "wait ", 5) == 0) {
       int want = atoi(text + 5), i;
       const char *what = strchr(text + 5, ' ');
