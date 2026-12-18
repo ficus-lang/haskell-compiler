@@ -198,3 +198,34 @@ from GitHub get no line. A name that the index already has as `ficus` is skipped
 5. **Organisation authors:** public membership required: yes (alternative: a `.ficus-owners` file in the repository).
 6. **C changes on update** ask again, by the `"c"` hash: yes (adds to FFI-D8).
 7. **Mirror scope:** every release valid for 0.19, not only the latest (the solver needs older ones): yes.
+
+
+## 8. R1 result (feat/reg-r1, bin/elmficREGR1, 18 Dec)
+
+**Built.** `Ficus.TreeHash` (§2 hash, path rules, folder hash), `Ficus.GitSource` (ls-remote, bare mirror, fetch of one tag,
+ls-tree + cat-file), `Ficus.Lock`, `Ficus.GitProblem` (the boxes), `Ficus.GitPackages` (prepare for make, install), terminal
+`GitCommands`; hooks in Make (`--offline`, `--locked`), Commands (`install author/name X.Y.Z`, `--update`, `--offline`), Exit,
+Details/Solver (locked versions join the registry; offline solver). All translate with 0 UNMAPPED; the self-hosted compiler and
+ficus.exe pass the same tests. Mirrors: `FICUS_HOME/<v>/git/<author>/<name>.git` under a file lock (`git/lock`); trees in
+`packages/…/X.Y.Z/` with a `.ficus-tree` mark (commit, tree, docs). Every git process reads and writes files (stdin a file or
+the null device, stdout and stderr temp files read after exit), `GIT_TERMINAL_PROMPT=0`, `--end-of-options` before URLs and ids.
+
+**Rules as built.** A plain `elm.json` project takes the old Install/Make path unchanged (byte-equal to elmficINTEG21); a version,
+`--offline` or `--locked` there gives NOT A FICUS PROJECT. A name in Elm's registry uses Elm's flow (a version for it: refused).
+`make` checks a locked tree's hash on every run; git is asked only when the cache lacks the tree: then the tag must still exist
+(MISSING TAG) and point at the locked commit (MOVED TAG), and the extracted tree must hash as locked (CHANGED TREE, after one
+removal and refetch). `--offline` uses the mirror's commit, never the network. `install --update` is the only way to take a moved
+tag. `ficus.lock` values are validated (`git+https://` source without spaces or control characters, 40/64 hex commit,
+`sha256:`+64 hex tree) before any reaches git: else BAD FICUS.LOCK.
+
+**Differences from §2 (to R2):** the lock holds git packages only (no `kit`/`elm` entries, no `"c"`); no `"sources"` table; no
+transitive git dependencies; no git package inside a package outline (GIT PACKAGE IN A PACKAGE); `ficus.json`-only packages
+refused (the tree needs a root `elm.json`); ranges not accepted.
+
+**Tests.** gitpkgcmds.py (local bare repositories through `insteadOf`): 33 checks Haskell, 96 with the self-hosted twin, winsmoke
+part gitpkg 89 under Wine (git.exe a stand-in running Linux git): the same locks, so the same tree hashes, CRLF and
+`.gitattributes` ignored, symlink, case clash and `aux.txt` refused. Gates: GATES_LINE.
+
+**Not checked.** Real GitHub over https (auth prompts, rate limits); real git for Windows; a symlink planted in the cache
+(`hashFolder` follows it; the content must still hash as locked); a name later published on Elm's site at the same version shares
+the cache folder (Q1).
