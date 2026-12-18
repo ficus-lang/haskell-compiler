@@ -6,14 +6,12 @@ module Main
 
 
 import Prelude hiding (init)
-import Text.Read (readMaybe)
 import qualified System.Environment as Env
 
 import Terminal
 
-import Commands (bump, diff, gui, init, install, intro, make, outro, reflow, repl, run, stack, test, versionCmd)     -- T5-E1: the commands that the translated compiler has too
+import Commands (bump, diff, gui, init, install, intro, make, outro, reactor, reflow, repl, run, stack, test, versionCmd)     -- T5-E1: the commands that the translated compiler has too
 
-import qualified Develop
 import qualified GuiCmd
 import qualified Publish
 import qualified Run
@@ -52,46 +50,6 @@ commands progArgs =
     , diff
     , publish
     ]
-
-
--- REACTOR
-
-
-reactor :: Terminal.Command
-reactor =
-  let
-    summary =
-      "Compile code with a click. It opens a file viewer in your browser, and\
-      \ when you click on a Ficus file, it compiles and you see the result."
-
-    details =
-      "The `reactor` command starts a local server on your computer:"
-
-    example =
-      reflow
-        "After running that command, you would have a server at <http://localhost:8000>\
-        \ that helps with development. It shows your files like a file viewer. If you\
-        \ click on an Elm file, it will compile it for you! And you can just press\
-        \ the refresh button in the browser to recompile things."
-
-    reactorFlags =
-      flags Develop.Flags
-        |-- flag "port" port_ "The port of the server (default: 8000)"
-  in
-  Terminal.command "reactor" (Common summary) details example noArgs reactorFlags Develop.run
-
-
-port_ :: Parser Int
-port_ =
-  Parser
-    { _singular = "port"
-    , _plural = "ports"
-    , _parser = readMaybe
-    , _suggest = \_ -> return []
-    , _examples = \_ -> return ["3000","8000"]
-    }
-
-
 
 
 -- PUBLISH

@@ -12,15 +12,17 @@ module Commands
   , bump
   , diff
   , repl
+  , reactor
   , stack
   , reflow
   )
   where
 
--- WIN-D4b1: `repl`. T5-E1: `init`, `make` and `version` (WIN-D3: `run` and `test`; WIN-D4a: `install`, `diff`, `bump` and `gui`), out of Main, so that SelfMain (the translated compiler's main) has them too.
+-- WIN-D4b3: `reactor`. WIN-D4b1: `repl`. T5-E1: `init`, `make` and `version` (WIN-D3: `run` and `test`; WIN-D4a: `install`, `diff`, `bump` and `gui`), out of Main, so that SelfMain (the translated compiler's main) has them too.
 
 import Prelude hiding (init)
 import qualified Data.List as List
+import qualified Text.Read as Read
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 
 import qualified Ficus.Dist as Dist
@@ -28,6 +30,7 @@ import Terminal
 import Terminal.Helpers
 
 import qualified Bump
+import qualified Develop
 import qualified Diff
 import qualified FicusTest
 import qualified GuiApp
@@ -384,4 +387,56 @@ interpreter =
     , _parser = Just
     , _suggest = \_ -> return []
     , _examples = \_ -> return ["node","nodejs"]
+    }
+
+
+
+-- REACTOR
+
+
+reactor :: Terminal.Command
+reactor =
+  let
+    summary =
+      "Compile code with a click. It opens a file viewer in your browser, and\
+      \ when you click on a Ficus file, it compiles and you see the result."
+
+    details =
+      "The `reactor` command starts a local server on your computer:"
+
+    example =
+      reflow
+        "After running that command, you would have a server at <http://localhost:8000>\
+        \ that helps with development. It shows your files like a file viewer. If you\
+        \ click on a Ficus or Elm file, it will compile it for you! And you can just press\
+        \ the refresh button in the browser to recompile things. Only this computer\
+        \ reaches the server, unless you give another address with --host."
+
+    reactorFlags =
+      flags Develop.Flags
+        |-- flag "port" port_ "The port of the server (default: 8000)"
+        |-- flag "host" host_ "The address of the server (default: localhost, which is 127.0.0.1 and ::1; 0.0.0.0 is every address of this computer)"
+  in
+  Terminal.command "reactor" (Common summary) details example noArgs reactorFlags Develop.run
+
+
+port_ :: Parser Int
+port_ =
+  Parser
+    { _singular = "port"
+    , _plural = "ports"
+    , _parser = Read.readMaybe
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["3000","8000"]
+    }
+
+
+host_ :: Parser String
+host_ =
+  Parser
+    { _singular = "address"
+    , _plural = "addresses"
+    , _parser = Just
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["localhost","127.0.0.1","0.0.0.0"]
     }

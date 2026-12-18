@@ -1,4 +1,4 @@
-# WIN-D4b: `reactor` and `repl` in the self-hosted compiler (design, 2026-12-17; the server, D4b-2, is at the end)
+# WIN-D4b: `reactor` and `repl` in the self-hosted compiler (design, 2026-12-17; the server, D4b-2, and reactor, D4b-3, are at the end)
 
 Branch `design/win-d4b` from feat/win-d4a 10f51dc2. No code. Measured with `t5 preview` on that commit, `elmficWIND4A` and the stage 1 of WIN-D4a, on Linux.
 `publish` is not part of this note (5 UNMAPPED: a file's size, and pipes for git).
@@ -169,3 +169,45 @@ without (185), 0 failed. The server was broken on purpose in 11 ways: the tests 
 check that the next check covers.
 
 **Not checked:** real Windows (also how long a browser there waits for a refused ::1), macOS, a computer without IPv6, a browser, more than 400 random requests under Wine (1500 on Linux).
+
+## D4b-3: `reactor` in both compilers (branch `feat/win-d4b3`, from integ/dec19 f24dfb0f; binary elmficWIND4B3)
+
+**Shape.** `Develop.Rules` (new, translated) decides every answer: which path gives what, MIME types, the index, not found, the code page,
+Last-Modified and 304, one range, the Host check. `Develop.Serve` only carries requests and answers: Snap in the Haskell compiler, a twin over
+`Kernel.Serve` in the self-hosted one (`kernel/Terminal/Develop/Serve.fic`). `Develop.StaticFiles` has a twin over `t5_asset`, C arrays that
+`ficus-tools/t5/assets.py` writes when the compiler is built (elm.js is reactor/src made with `--optimize`: the Haskell compiler's bytes);
+e1build, winbuild and fixedpoint link it, so `ficus` stays one file. The self-hosted compiler compiles each page in a child of its own
+executable (`__reactor-page SOURCE OUT`, before the command line parser, so `-x.elm` is a file): a crash is a page with status 500, and the
+server goes on. The index is made in the parent. `reactor` moved from Main to Commands; SelfMain has it.
+
+**Both loopback addresses.** Haskell: Snap binds one address per server, so `localhost` is two `httpServe` in two threads, 127.0.0.1 and then ::1
+on the port of the first (its startup hook says when each listens). No ::1: 127.0.0.1 alone; a port in use on either: both stop.
+Self-hosted: `t5_serve.c` (D4b-2). Both print `Go to http://localhost:PORT ...` once they listen; a port in use is exit 1 with `--port=N+1`.
+
+**Path rules** (Rules, both compilers): Snap's getSafePath on the decoded path (relative, no `..` part, parts joined again, so `a//b`
+is `a/b`); a redirect's Location is made of the safe path, percent encoded: one `/` and a name, never `//`. On Windows only also refused
+(404): `\`, `:` (drives, streams), `<>"|?*`, control characters, a dot or space at the end, device names (CON ... LPT9, also with superscript
+digits, CONIN$, CONOUT$, CLOCK$, also with an extension). On Linux nothing is refused that Elm serves: `a\b`, `con`, `trail.`, `a:b.txt`,
+`ctl%01.txt` are served. Hidden files are served, as in Elm.
+
+**Different from Elm's reactor** (reactorcmds.py checks each against bin/elm0193): the address (localhost, not 0.0.0.0) and 421 for another
+Host on loopback; `--host`; `.fic` compiled and runnable in the index; the redirect's Location without the query; `+` stays a plus (Snap: a
+space); ranges as RFC 9110 (an end past the file is cut, a reversed one ignored; Snap: 416), If-Range not read; 405 for methods other than GET
+and HEAD; 400 for `%00`, bad UTF-8, a bad `%`, HTTP/1.1 without Host; the trailing `/` test is on the decoded path (`%2F` at the end counts);
+If-Modified-Since parsed as glibc's strptime does (Elm on Windows: Data.Time); the line `Go to ...` after the bind, not before. Between the
+two compilers: HEAD has a Content-Length only in the self-hosted one (Snap drops it); Snap adds `Server`, and chunks no body.
+
+**Test.** `ficus-tests/t5/reactorcmds.py` (265 checks, 0 failed), a part of e1smoke (`reactor`, in the step fixedpoint): the same 96 requests to both compilers
+(status, body, six headers), hostile paths, Host, both addresses, port in use, a killed child, `.fic`, `make --output=x.html` equal to the page,
+SIGINT (both, and Elm: killed by the signal), and the Haskell reactor against Elm 0.19.3. Broken on purpose in 7 places of Rules: seen 5
+(`..` 14 checks, relative path 6, the trailing `/` 9, Host 6, Location 2); not seen: the NUL check (both servers refuse `%00` first) and the
+device names (a Windows rule). Gates: t5, t5serve, dx0 (36), fixedpoint (holds, 3 stages) pass.
+
+**For the release notes:**
+- `ficus reactor` listens on localhost only (127.0.0.1 and ::1) and answers 421 to a request that names another host (DNS rebinding).
+  `--host=ADDRESS` serves on another IP address, for example `--host=0.0.0.0` for the network.
+- `ficus reactor` compiles `.fic` files like `.elm` files, and the file list offers them as programs.
+- The self-hosted compiler has `reactor` too; each page is compiled in a child process.
+
+**Not checked:** Windows (D4b-4: the Windows rules have not run anywhere), macOS, a computer without IPv6, a real browser, the Haskell
+reactor on a package project, pages larger than a few hundred KB.

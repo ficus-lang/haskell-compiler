@@ -1,0 +1,121 @@
+module Terminal.Develop.Serve exposing (Body(..), Failure(..), Request(..), Response(..), childPages, fileSize, modifiedSeconds, serve)
+
+-- terminal/src/Develop/Serve.hs (kernel, by hand; WIN-D4b3, docs/notes/WIN-D4B.md): the server of `reactor`, here Kernel.Serve over
+-- t5_serve.c, which already refuses what Develop.Serve refuses in the Haskell compiler (another method, a path that is not UTF-8 or has
+-- NUL). `localhost` is 127.0.0.1 and ::1 there. Develop.Rules (translated) decides every answer.
+
+import Kernel.ByteString exposing (ByteString)
+import Kernel.IO
+import Kernel.Serve
+import T5.IO exposing (IO)
+
+
+{-| The path (begins with `/`, decoded once, no query), Host, If-Modified-Since, Range.
+-}
+type Request
+    = Request String (Maybe String) (Maybe String) (Maybe String)
+
+
+type Response
+    = Response Int (List ( String, String )) Body
+
+
+type Body
+    = Bytes ByteString
+    | Whole String
+    | Part String Int Int
+
+
+type Failure
+    = PortInUse
+    | Unavailable String
+
+
+{-| Does `reactor` compile each page in a child process of this program? Here it does: a crash of the compiler is one page.
+-}
+childPages : Bool
+childPages =
+    True
+
+
+modifiedSeconds : String -> IO Int
+modifiedSeconds path =
+    T5.IO.map
+        (\nanos ->
+            if nanos >= 0 then
+                nanos // 1000000000
+
+            else
+                negate ((negate nanos + 999999999) // 1000000000)
+        )
+        (Kernel.IO.getModificationNanos path)
+
+
+fileSize : String -> IO Int
+fileSize path =
+    Kernel.Serve.fileSize path
+
+
+{-| Listen, call `ready` with the port, answer every request with `handler`. Returns only when it cannot listen.
+-}
+serve : String -> Int -> (Int -> IO ()) -> (Request -> IO Response) -> IO Failure
+serve address number ready handler =
+    T5.IO.chain (T5.IO.tryIO (Kernel.Serve.listen address number)) <|
+        \result ->
+            case result of
+                Err e ->
+                    T5.IO.ok
+                        (if e.kind == T5.IO.ResourceBusy then
+                            PortInUse
+
+                         else
+                            Unavailable (T5.IO.showIOException e)
+                        )
+
+                Ok server ->
+                    T5.IO.chain (ready (Kernel.Serve.portOf server)) <|
+                        \_ -> T5.IO.forever (one server handler)
+
+
+one : Kernel.Serve.Server -> (Request -> IO Response) -> IO ()
+one server handler =
+    T5.IO.chain (Kernel.Serve.next server) <|
+        \request ->
+            T5.IO.chain (T5.IO.catchAny (handler (toRequest request)) failed) <|
+                \response ->
+                    T5.IO.catchIO (Kernel.Serve.respond server (toResponse response))
+                        (\_ -> Kernel.Serve.respond server (toResponse (failed500 "the answer could not be sent")))
+
+
+toRequest : Kernel.Serve.Request -> Request
+toRequest r =
+    Request r.path r.host r.ifModifiedSince r.range
+
+
+toResponse : Response -> Kernel.Serve.Response
+toResponse (Response status headers body) =
+    { status = status
+    , headers = headers
+    , content =
+        case body of
+            Bytes bytes ->
+                Kernel.Serve.Bytes bytes
+
+            Whole path ->
+                Kernel.Serve.File path
+
+            Part path start count ->
+                Kernel.Serve.Part path start count
+    }
+
+
+{-| A handler that failed: 500, as Snap's catch500 in the Haskell compiler; the server goes on.
+-}
+failed : T5.IO.Error -> IO Response
+failed e =
+    T5.IO.ok (failed500 (T5.IO.showError e))
+
+
+failed500 : String -> Response
+failed500 why =
+    Response 500 [ ( "Content-Type", "text/plain;charset=utf-8" ) ] (Bytes (Kernel.ByteString.fromString ("500 Internal Server Error\n" ++ why ++ "\n")))

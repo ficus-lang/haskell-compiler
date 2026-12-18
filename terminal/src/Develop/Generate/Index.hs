@@ -118,7 +118,7 @@ getFiles pwd contents =
 
 toFile :: FilePath -> FilePath -> IO File
 toFile pwd path =
-  if takeExtension path == ".elm" then
+  if takeExtension path == ".elm" || takeExtension path == ".fic" then     -- WIN-D4b3: .fic files are programs too
     do  source <- readFile (pwd </> path)
         let hasMain = List.isInfixOf "\nmain " source
         return (File path hasMain)

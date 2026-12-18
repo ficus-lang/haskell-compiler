@@ -146,6 +146,8 @@ isKernel m = m `elem`
   , "ExecHost"
   -- WIN-D4b1: the line input of `repl` (plain lines)
   , "ReplInput"
+  -- WIN-D4b3: the server of `reactor` (Snap; Kernel.Serve over t5_serve.c) and its files (C arrays that assets.py writes)
+  , "Develop.Serve", "Develop.StaticFiles"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 
@@ -162,7 +164,7 @@ roots = [("Make", "run"), ("Terminal", "app"), ("Main", "make"), ("SelfMain", "m
 
 -- | Output that is not C (JavaScript, HTML, WASM), and what an ordinary `make` with its packages in place does not do.
 notForC :: String -> Bool
-notForC m = any (`isPrefixOf` m) ["Generate.JavaScript", "Generate.Html", "Ficus.Js", "Ficus.ScriptEscape", "Ficus.Mono.Wasm", "Wasm", "WebHtml", "HostReactor", "Gui", "Develop", "Http", "Publish", "Bump"]
+notForC m = any (`isPrefixOf` m) ["Generate.JavaScript", "Generate.Html", "Ficus.Js", "Ficus.ScriptEscape", "Ficus.Mono.Wasm", "Wasm", "WebHtml", "HostReactor", "Gui", "Http", "Publish", "Bump"]
 
 
 -- | The translation context of every module. R18's parameter lists belong to all of them: a caller must know what the

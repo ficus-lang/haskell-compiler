@@ -31,6 +31,9 @@ bench/gourdon/** : -
 # T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
 # WIN-D4b2: the server's own test first; the kernel's other modules are below it too
 ficus-tests/t5/serve.py ficus-tests/t5/serve/** : t5serve
+# WIN-D4b3: reactor in both compilers: the rules (Develop.Rules), Snap (Develop.Serve; the twins are in ficus-tools/t5/kernel), the index;
+# reactorcmds.py is a part of e1smoke (step fixedpoint), which also compares the Haskell reactor with Elm's
+terminal/src/Develop.hs terminal/src/Develop/** : t5 t5serve dx0 fixedpoint
 ficus-tools/t5/** ficus-tests/t5/** : t5 t5serve fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
 # packing the testers' build: no harness reads these
 scripts/dist*.sh scripts/Containerfile.static : -
