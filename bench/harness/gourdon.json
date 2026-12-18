@@ -1,0 +1,5 @@
+[
+ {"name": "gourdon-count-1e9", "cmd": ["{dir}/countprimes", "1000000000"], "expect": "50847534\n"},
+ {"name": "gourdon-sieve-1e8", "cmd": ["{dir}/countprimes", "-s", "100000000"], "expect": "5761455\n"},
+ {"name": "gourdon-nth-1e6", "cmd": ["{dir}/countprimes", "-n", "1000000"], "expect": "15485863\n"}
+]
