@@ -526,6 +526,7 @@ executable ficus
         Type.Occurs
         Type.Dump
         Type.Readout
+        Type.Slice
         Type.Recorder
         Type.Recorder.Key
         Type.Solve

@@ -19,6 +19,7 @@ import qualified AST.Prim.TypeVar as T
 import qualified Elm.ModuleName as ModuleName
 import qualified Type.Error as Error
 import qualified Type.Occurs as Occurs
+import qualified Type.Slice as Slice
 import Type.Type as Type
 import qualified Type.UnionFind as UF
 
@@ -73,11 +74,12 @@ unifyWith policy v1 v2 =
   do  answer <-
         case guardedUnify v1 v2 of
           Unify k ->
-            k (Vars 0 [] policy) onSuccess $ \(Vars _ vars _) () ->
-              do  t1 <- Type.toErrorType v1
-                  t2 <- Type.toErrorType v2
-                  UF.union v1 v2 errorDescriptor
-                  return (Err vars t1 t2)
+            Slice.finish $
+              k (Vars 0 [] policy) onSuccess $ \(Vars _ vars _) () ->
+                do  t1 <- Type.toErrorType v1
+                    t2 <- Type.toErrorType v2
+                    UF.union v1 v2 errorDescriptor
+                    return (Slice.Done (Err vars t1 t2))
       case answer of
         Runaway _ ->
           do  -- what was built so far is abandoned: both sides become Error, as for a mismatch
@@ -94,9 +96,9 @@ data Vars =
   Vars !Int [Variable] Policy
 
 
-onSuccess :: Vars -> () -> Check Answer
+onSuccess :: Vars -> () -> Check (Slice.Step Answer)
 onSuccess (Vars _ vars _) () =
-  return (Ok vars)
+  return (Slice.Done (Ok vars))
 
 
 {-# NOINLINE errorDescriptor #-}
@@ -109,14 +111,15 @@ errorDescriptor =
 -- CPS UNIFIER
 
 
+-- Ficus (T5-SO): a continuation's result is a Slice.Step (an Answer, or the rest of the work)
 -- Ficus (T5-A4): the result is always an Answer (it was `forall r. ... IO r`, and a runaway an exception): a continuation
 -- is only ever called last, so `abortRunaway` ends the whole call by not calling any
 newtype Unify a =
   Unify (
     Vars
-    -> (Vars -> a -> Check Answer)
-    -> (Vars -> () -> Check Answer)
-    -> Check Answer
+    -> (Vars -> a -> Check (Slice.Step Answer))
+    -> (Vars -> () -> Check (Slice.Step Answer))
+    -> Check (Slice.Step Answer)
   )
 
 
@@ -237,13 +240,17 @@ guardedUnify left right =
         if equivalent
           then ok (Vars steps vs policy) ()
           else
-            if steps >= stepBudget then return (Runaway False) else
-            do  let vars = Vars (steps + 1) vs policy
-                leftDesc <- UF.get left
-                rightDesc <- UF.get right
-                case actuallyUnify (Context left leftDesc right rightDesc) of
-                  Unify k ->
-                    k vars ok err
+            if steps >= stepBudget then return (Slice.Done (Runaway False)) else
+            let
+              step =
+                do  let vars = Vars (steps + 1) vs policy
+                    leftDesc <- UF.get left
+                    rightDesc <- UF.get right
+                    case actuallyUnify (Context left leftDesc right rightDesc) of
+                      Unify k ->
+                        k vars ok err
+            in
+            if Slice.sliceEnds (steps + 1) then return (Slice.Pause step) else step
 
 
 subUnify :: Variable -> Variable -> Unify ()
@@ -623,7 +630,7 @@ unifyAlias context home name args realVar otherContent =
       merge context Error
 
 
-unifyAliasArgs :: Vars -> Context -> [(T.Var,Variable)] -> [(T.Var,Variable)] -> (Vars -> () -> Check Answer) -> (Vars -> () -> Check Answer) -> Check Answer
+unifyAliasArgs :: Vars -> Context -> [(T.Var,Variable)] -> [(T.Var,Variable)] -> (Vars -> () -> Check (Slice.Step Answer)) -> (Vars -> () -> Check (Slice.Step Answer)) -> Check (Slice.Step Answer)
 unifyAliasArgs vars context args1 args2 ok err =
   case args1 of
     (_,arg1):others1 ->
@@ -728,7 +735,7 @@ unifyStructure context flatType content otherContent =
 -- UNIFY ARGS
 
 
-unifyArgs :: Vars -> Context -> [Variable] -> [Variable] -> (Vars -> () -> Check Answer) -> (Vars -> () -> Check Answer) -> Check Answer
+unifyArgs :: Vars -> Context -> [Variable] -> [Variable] -> (Vars -> () -> Check (Slice.Step Answer)) -> (Vars -> () -> Check (Slice.Step Answer)) -> Check (Slice.Step Answer)
 unifyArgs vars context args1 args2 ok err =
   case args1 of
     arg1:others1 ->
@@ -813,7 +820,7 @@ sameVariable v1 v2 =
 abortRunaway :: Bool -> Unify ()
 abortRunaway isCycle =
   Unify $ \_ _ _ ->
-    return (Runaway isCycle)
+    return (Slice.Done (Runaway isCycle))
 
 
 unifySharedFields :: Context -> Map.Map N.Name (Variable, Variable) -> Map.Map N.Name Variable -> Variable -> Unify ()
