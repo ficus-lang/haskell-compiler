@@ -100,13 +100,13 @@ def small_case(suite, case, out):
         return (suite, prog), c
     name = prog[:-len("-ficus")]
     c["cmd"] = ["{dir}/" + prog]
-    if name == "text_stats":    # its input is in bench/ref: a short one here
-        c["stdin"] = os.path.join(HERE, "gate", "text_stats.stdin")
-        c["expect_file"] = os.path.join(HERE, "gate", "text_stats.txt")
+    fixture = os.path.join(HERE, "gate", name)
+    if os.path.exists(fixture + ".stdin"):     # a short input of our own: the paper's is in bench/ref
+        c["stdin"], c["expect_file"] = fixture + ".stdin", fixture + ".txt"
     else:
         morphic = module(os.path.join(BENCH, "morphic", "build.py"), "morphic_build")
         if name not in morphic.CASES or morphic.CASES[name][1] is None:
-            raise Broken("%s: no input for the gate (gate.py)" % case["name"])
+            raise Broken("%s: no input for the gate (add gate/%s.stdin and .txt)" % (case["name"], name))
         c["stdin"] = os.path.join(out, name + ".stdin")
         with open(c["stdin"], "w", newline="") as f:     # one repetition: the output is that of the last
             f.write("1\n" + morphic.CASES[name][1])
