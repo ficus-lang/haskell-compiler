@@ -39,6 +39,7 @@ import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
 import qualified ReplInput
+import qualified WinHost
 
 import Control.Applicative ((<|>))
 import qualified Data.ByteString as BS
@@ -158,13 +159,14 @@ inChild (Env _ interpreter ansi) source maybePrint =
               Exit.ExitSuccess ->
                 return True
 
-              Exit.ExitFailure (-2) ->
-                -- Ctrl+C went to the child as well, which it ended
-                do  putStrLn "<cancelled>"
-                    return False
-
-              Exit.ExitFailure _ ->
-                return False
+              Exit.ExitFailure n ->
+                if WinHost.endedByCtrlC n
+                then
+                  -- Ctrl+C went to the child as well, which it ended
+                  do  putStrLn "<cancelled>"
+                      return False
+                else
+                  return False
 
 
 -- | The hidden command: interpreter, 1 for colors, the name to print (- for none), the file with the source. Exit code 0 when the input counts.
