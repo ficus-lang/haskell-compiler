@@ -241,7 +241,6 @@ and Snap answer `%00` with 400 before Rules gets a path, on every system; only a
 scripts type an empty line first, the kit does not); Ctrl+Z inside a line stops Wine's line editor; Wine turns the key Ctrl+C into the
 signal only while a read waits (the evaluation case sends the signal instead; the kit presses the key); Wine has no device files for names
 that are not there (`/con` is a 404 by being missing, not by the rule) and no PowerShell.
-
 **Windows' own, by design:** reports in error pages name `src\Bad.elm`; an index lists files in the order of the folder (Elm does not sort);
 `/NOTES.TXT` finds notes.txt and shows it as code (the type table knows `.txt` only, as in Elm).
 
@@ -252,3 +251,4 @@ Edge, the firewall, by hand). Under Wine 99 of 101 pass; the 2 others are Wine's
 **Only real Windows can show:** conhost (and Windows Terminal) ending a read on Ctrl+C by itself, no line lost, the key Ctrl+C in an
 evaluation, the line history and editing keys, input in another code page typed on a real keyboard; whether the firewall asks on loopback
 and with `--host=0.0.0.0`; a page in Edge; the device names as real devices; PowerShell's `Invoke-WebRequest`; SmartScreen and Defender.
+**Gates** (2026-12-17, elmficWIND4B4 = a7975d76): t5 2284 cases equal, t5serve 187 + 185 Wine, dx0 36, fixedpoint 3 stages equal, replcmds 80, reactorcmds 167, winself 166; 0 failed.
