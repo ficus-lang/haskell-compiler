@@ -37,6 +37,8 @@ def main():
     else:
         for name, art in (("home-src", False), ("home-art", True)):
             made[name] = tar(pg_home.make(os.path.join(out, name), art), os.path.join(out, name + ".tar"))
+        for app in ("app", "apperr"):                                   # the projects of bench.html
+            made[app] = tar(os.path.join(HERE, app), os.path.join(out, app + ".tar"))
     report = {k: sizes(v) for k, v in made.items()}
     old = json.load(open(os.path.join(out, "sizes.json"))) if os.path.exists(os.path.join(out, "sizes.json")) else {}
     old.update(report); json.dump(old, open(os.path.join(out, "sizes.json"), "w"), indent=1)
