@@ -142,6 +142,8 @@ executable ficus
         WasmYieldMt
         WasmYieldO9
         Publish
+        PublishGit
+        PublishGuard
         Repl
         ReplEval
         ReplInput
