@@ -160,7 +160,9 @@ toByteString builder =
             Kernel.ByteString.fromVector (write builder [] (Vector.withCapacity 4096))
 
 
-{-| `later`: what comes after the builder.
+{-| `later`: what comes after the builder. PG-1: `write` calls only itself in tail position, so Ficus makes it a loop. The pair
+write/writeLater it replaces called each other in tail position: gcc made jumps of those calls, clang for wasm32 cannot (without
+-mtail-call), so a long builder (an artifacts file) nested a pair of wasm frames per piece, more than 16 MB of stack.
 -}
 write : Builder -> List Builder -> Vector Word8 -> Vector Word8
 write builder later bytes =
@@ -168,27 +170,31 @@ write builder later bytes =
         Append first second ->
             write first (second :: later) bytes
 
-        Empty ->
-            writeLater later bytes
+        _ ->
+            case later of
+                [] ->
+                    writePiece builder bytes
 
+                next :: rest ->
+                    write next rest (writePiece builder bytes)
+
+
+{-| A builder that is not an `Append`.
+-}
+writePiece : Builder -> Vector Word8 -> Vector Word8
+writePiece builder bytes =
+    case builder of
         Text string ->
-            writeLater later (Vector.append bytes (textBytes string))
+            Vector.append bytes (textBytes string)
 
         Bytes more ->
-            writeLater later (Vector.append bytes (Kernel.ByteString.toVector more))
+            Vector.append bytes (Kernel.ByteString.toVector more)
 
         Number width n ->
-            writeLater later (writeNumber width n bytes)
+            writeNumber width n bytes
 
-
-writeLater : List Builder -> Vector Word8 -> Vector Word8
-writeLater later bytes =
-    case later of
-        [] ->
+        _ ->
             bytes
-
-        next :: rest ->
-            write next rest bytes
 
 
 writeNumber : Int -> Int -> Vector Word8 -> Vector Word8
