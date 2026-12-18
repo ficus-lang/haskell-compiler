@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""gen_cases.py -- write cases.json: every program in Ficus, C, Rust and Haskell, at 1 and 8 threads.
+
+"{dir}" holds the Ficus ports (check.py --build DIR), "{ref}" is the workspace's bench/ref.
+The Haskell flags besides -N are those of the game's command lines.
+"""
+import json, os
+
+PROGRAMS = {  # name: (argument, stdin, extra Haskell RTS flags)
+    "binary-trees": ("21", None, ["-K128M", "-H"]),
+    "fannkuch-redux": ("12", None, []),
+    "n-body": ("50000000", None, []),
+    "spectral-norm": ("5500", None, []),
+    "mandelbrot": ("16000", None, []),
+    "fasta": ("25000000", None, []),
+    "k-nucleotide": (None, "fasta.txt", ["-K2048M"]),
+    "reverse-complement": (None, "fasta-100000001.txt", []),
+    "regex-redux": (None, "fasta-5000000.txt", ["-H250M"]),
+    "pidigits": ("10000", None, []),
+}
+BINARY = {"c": "{ref}/clbg/build/%s", "rust": "{ref}/clbg/build/rust-target/release/%s",
+          "haskell": "{ref}/clbg/build/haskell-bin/%s"}
+
+
+def case(name, lang, exe, args, stdin, out):
+    c = {"name": "clbg-%s-%s" % (name, lang), "lang": lang, "threads": [1, 8], "cmd": [exe] + args,
+         "expect_file": "{ref}/clbg/out/%s.txt" % out}
+    if stdin:
+        c["stdin"] = "{ref}/clbg/out/" + stdin
+    return c
+
+
+def cases():
+    for name, (arg, stdin, rts) in PROGRAMS.items():
+        for lang in ("ficus", "c", "rust", "haskell"):
+            exe = "{dir}/" + name if lang == "ficus" else BINARY[lang] % name
+            args = [arg] if arg else ["0"] if lang != "ficus" else []
+            if lang == "c" and name == "fannkuch-redux":
+                args = ["-t", "{threads}"] + args
+            if lang == "haskell" and rts:
+                args = args + ["+RTS"] + rts + ["-RTS"]
+            yield case(name, lang, exe, args, stdin, name)
+    yield case("pidigits-gmp", "ficus", "{dir}/pidigits-gmp", ["10000"], None, "pidigits")
+
+
+if __name__ == "__main__":
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cases.json")
+    with open(out, "w") as f:
+        f.write("[\n" + ",\n".join(" " + json.dumps(c) for c in cases()) + "\n]\n")

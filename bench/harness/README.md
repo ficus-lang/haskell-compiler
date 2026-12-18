@@ -2,7 +2,11 @@
 
     python3 bench/harness/run.py [--runs 7] --name NAME [--expect FILE] --json r.json --md r.md -- CMD ARGS...
     python3 bench/harness/run.py --cases bench/harness/gourdon.json --dir DIR   # DIR holds countprimes
-    add --dry to check without timing
+    python3 bench/harness/run.py --cases bench/clbg/cases.json --dir DIR   # DIR holds the Ficus ports
+    add --dry to check without timing, --only a,b for some cases
+
+A case can name `stdin` and `expect_file`, and `threads: [1, 8]` with `lang` (see `threads.py`):
+each run is pinned to that many cores and the language's own setting is passed.
 
 See the docstring of run.py for what is recorded. `gourdon.json` is the cases file of the prime counter.
 

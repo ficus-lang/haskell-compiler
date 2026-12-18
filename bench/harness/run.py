@@ -4,8 +4,17 @@
   run.py [options] --name NAME [--expect FILE] -- CMD ARGS...
   run.py [options] --cases FILE [--dir DIR]
 
-A cases file is a JSON list of {"name", "cmd": [...], "expect": "stdout text" (optional)};
-"{dir}" in a cmd word is replaced by --dir.
+A cases file is a JSON list of objects:
+    name, cmd [...]      required
+    expect               stdout text                         (optional)
+    expect_file          a file holding the expected stdout  (optional, compared byte for byte)
+    stdin                a file to read as stdin             (default: none)
+    env                  {"NAME": "value"} added to the environment
+    lang                 ficus, c, rust or haskell: how a thread count is passed (threads.py)
+    threads              [1, 8]: the case is run once per count, as NAME@1 and NAME@8
+In cmd, stdin, expect_file and env values "{dir}" is --dir, "{ref}" is --ref and "{threads}" the count.
+
+stdout goes to a file in TMPDIR, which is compared after the run and removed.
 
 Each program is run --runs times. Recorded per program: median, min and max wall time (ms), spread
 ((max - min) / median), peak RSS (/usr/bin/time -v), 1 minute load before and after. Every run must
@@ -27,12 +36,15 @@ clean run has status "noisy" and no median; that does not change the exit status
 Wall time is taken around /usr/bin/time, so it includes that process's start (under 1 ms).
 Exit status: 0 all ok, 1 a program failed, 2 usage, 3 load too high.
 """
-import argparse, datetime, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
+import argparse, datetime, filecmp, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
+
+import threads
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # the workspace: bin/
 GNU_TIME = "/usr/bin/time"
 RSS_KEY = "Maximum resident set size (kbytes):"
+CPU_KEY = "Percent of CPU this job got:"
 TICK = 1.0 / os.sysconf("SC_CLK_TCK")
 NOISE_TICKS = 2       # /proc/stat truncates each counter: smaller differences mean nothing
 
@@ -84,14 +96,21 @@ def own_seconds():
                (resource.getrusage(w) for w in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN)))
 
 
-def run_once(cmd, meas, timeout):
-    """(wall ms, max RSS KiB, stdout, CPU ms used by others) of one run under /usr/bin/time -v"""
+def run_once(case, meas, outpath, timeout):
+    """(wall ms, max RSS KiB, CPU percent, CPU ms used by others) of one run under /usr/bin/time -v;
+    stdout is left in `outpath`"""
+    cpus = case.get("cpus")
+    stdin = open(case.get("stdin") or os.devnull, "rb")
+    stdout = open(outpath, "wb")
     busy0, own0 = busy_seconds(), own_seconds()
     t0 = time.monotonic()
-    p = subprocess.Popen([GNU_TIME, "-v", "-o", meas] + cmd, stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, start_new_session=True)
+    with stdin, stdout:
+        p = subprocess.Popen([GNU_TIME, "-v", "-o", meas] + case["cmd"], stdin=stdin, stdout=stdout,
+                             stderr=subprocess.PIPE, start_new_session=True,
+                             env=dict(os.environ, **case.get("env", {})),
+                             preexec_fn=(lambda: os.sched_setaffinity(0, cpus)) if cpus else None)
     try:
-        out, err = p.communicate(timeout=timeout)
+        _, err = p.communicate(timeout=timeout)
     except BaseException as e:
         os.killpg(p.pid, signal.SIGKILL)      # the program too, not only /usr/bin/time
         p.communicate()
@@ -103,19 +122,47 @@ def run_once(cmd, meas, timeout):
     if p.returncode != 0:
         raise Failed("exit %d: %s" % (p.returncode, err.decode("utf-8", "replace").strip()[-300:]))
     with open(meas) as f:
-        rss = next(int(l.split(":", 1)[1]) for l in f if l.strip().startswith(RSS_KEY))
-    return ms, rss, out, others
+        lines = [l.strip() for l in f]
+    rss = next(int(l.split(":", 1)[1]) for l in lines if l.startswith(RSS_KEY))
+    cpu = next(int(l.split(":", 1)[1].strip().rstrip("%").replace("?", "0")) for l in lines if l.startswith(CPU_KEY))
+    return ms, rss, cpu, others
+
+
+def file_hash(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def check_output(case, outpath):
+    """raise unless stdout is the expected one; give its hash"""
+    def head():
+        with open(outpath, "rb") as f:
+            return f.read(200)
+    if case.get("expect") is not None:
+        want = case["expect"].encode("utf-8")
+        with open(outpath, "rb") as f:
+            if f.read(len(want) + 1) != want:
+                raise Failed("output is not the expected one: %r" % head())
+    if case.get("expect_file") and not filecmp.cmp(outpath, case["expect_file"], shallow=False):
+        raise Failed("output is not that of %s: %r" % (case["expect_file"], head()))
+    return file_hash(outpath)
 
 
 def measure(case, a, meas):
     res = {"name": case["name"], "cmd": case["cmd"], "status": "ok", "runs": 0}
-    samples, rss, first = [], [], None
+    samples, rss, cpu, first = [], [], [], None
+    if "threads" in case:
+        res["threads"] = case["threads"]
+    outpath = meas + ".out"
     res["load_before"] = round(os.getloadavg()[0], 2)
     try:
         for _ in range(1 if a.dry else a.runs):
-            ms, kib, out, others = run_once(case["cmd"], meas, a.timeout)
-            if case.get("expect") is not None and out.decode("utf-8", "replace") != case["expect"]:
-                raise Failed("output is not the expected one: %r" % out[:200])
+            ms, kib, pct, others = run_once(case, meas, outpath, a.timeout)
+            out = check_output(case, outpath)
+            os.remove(outpath)
             if first is not None and out != first:
                 raise Failed("output differs between runs")
             first = out
@@ -123,12 +170,14 @@ def measure(case, a, meas):
                             "others_pct": round(100 * others / ms, 1),
                             "noisy": others > max(a.noise / 100 * ms, NOISE_TICKS * TICK * 1e3)})
             rss.append(kib)
+            cpu.append(pct)
     except (Failed, OSError) as e:
         res.update(status="failed", error=str(e))
     res["load_after"] = round(os.getloadavg()[0], 2)
     res["runs"] = len(samples)
     if rss:
         res["peak_rss_kib"] = max(rss)
+        res["cpu_pct"] = max(cpu)
     if samples and not a.dry:
         res["samples"] = samples
         clean = [x["ms"] for x in samples if not x["noisy"]]
@@ -143,6 +192,29 @@ def measure(case, a, meas):
     return res
 
 
+def expand(cases, dirname, ref):
+    """one run case per thread count, placeholders filled in"""
+    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads"}
+    out = []
+    for case in cases:
+        if set(case) - known:
+            raise ValueError("case %s: unknown keys %s" % (case.get("name"), sorted(set(case) - known)))
+        for n in case.get("threads", [None]):
+            def fill(w):
+                w = w.replace("{dir}", dirname).replace("{ref}", ref)
+                return w if n is None else w.replace("{threads}", str(n))
+            c = dict(case, cmd=[fill(w) for w in case["cmd"]],
+                     env={k: fill(v) for k, v in case.get("env", {}).items()})
+            for key in ("stdin", "expect_file"):
+                if case.get(key):
+                    c[key] = fill(case[key])
+            if n is not None:
+                c.update(name="%s@%d" % (case["name"], n), threads=n, cpus=threads.cpus(n))
+                c["cmd"], c["env"] = threads.apply(case.get("lang"), n, c["cmd"], c["env"])
+            out.append(c)
+    return out
+
+
 def markdown(doc):
     env = doc["environment"]
     cell = lambda r, k, fmt: fmt % r[k] if k in r else "-"
@@ -152,13 +224,13 @@ def markdown(doc):
            "gcc: %s. clang: %s. tcc: %s. Ficus: %s (sha8 %s)." % (
                tool("gcc"), tool("clang"), tool("tcc"), os.path.basename(env["ficus"]["path"]), env["ficus"]["sha8"]),
            "",
-           "| program | runs | clean | others max % | median ms | min ms | max ms | spread % | peak RSS MB | load before | load after | status |",
-           "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
+           "| program | runs | clean | others max % | median ms | min ms | max ms | spread % | peak RSS MB | CPU % | load before | load after | status |",
+           "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
     for r in doc["programs"]:
         mb = "%.1f" % (r["peak_rss_kib"] / 1024) if "peak_rss_kib" in r else "-"
-        out.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
+        out.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
             r["name"], r["runs"], cell(r, "clean_runs", "%d"), cell(r, "others_max_pct", "%.1f"), cell(r, "median_ms", "%.1f"), cell(r, "min_ms", "%.1f"), cell(r, "max_ms", "%.1f"),
-            cell(r, "spread_pct", "%.1f"), mb, r["load_before"], r["load_after"], r["status"]))
+            cell(r, "spread_pct", "%.1f"), mb, cell(r, "cpu_pct", "%d"), r["load_before"], r["load_after"], r["status"]))
     return "\n".join(out) + "\n"
 
 
@@ -173,6 +245,8 @@ def main():
     ap.add_argument("--expect", help="file holding the expected stdout")
     ap.add_argument("--cases")
     ap.add_argument("--dir", default=".")
+    ap.add_argument("--ref", default=os.path.join(WORK_ROOT, "bench", "ref"))
+    ap.add_argument("--only", help="comma separated: cases whose name holds one of these")
     ap.add_argument("--runs", type=int, default=7)
     ap.add_argument("--max-load", type=float, default=0.5)
     ap.add_argument("--noise", type=float, default=5.0, help="percent of one core others may use")
@@ -189,15 +263,16 @@ def main():
 
     if a.cases:
         with open(a.cases) as f:
-            cases = json.load(f)
-        for c in cases:
-            c["cmd"] = [w.replace("{dir}", os.path.abspath(a.dir)) for w in c["cmd"]]
+            try:
+                cases = expand(json.load(f), os.path.abspath(a.dir), os.path.abspath(a.ref))
+            except ValueError as e:
+                ap.error(str(e))
     else:
-        expect = None
-        if a.expect:
-            with open(a.expect) as f:
-                expect = f.read()
-        cases = [{"name": a.name or os.path.basename(cmd[0]), "cmd": cmd, "expect": expect}]
+        cases = [{"name": a.name or os.path.basename(cmd[0]), "cmd": cmd, "expect_file": a.expect}]
+    if a.only:
+        cases = [c for c in cases if any(w in c["name"] for w in a.only.split(","))]
+        if not cases:
+            ap.error("--only matches no case")
 
     load = os.getloadavg()[0]
     if not a.dry and load > a.max_load:

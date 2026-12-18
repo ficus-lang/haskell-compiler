@@ -38,12 +38,6 @@ def main():
     ap.add_argument("--timeout", default="1800")
     a = ap.parse_args()
     os.makedirs(a.build, exist_ok=True)
-    if a.size == "official":
-        # the inputs beside the programs: --build DIR then serves as --dir of cases.json
-        for _, (_, stdin) in CASES.values():
-            link = os.path.join(a.build, stdin) if stdin else None
-            if link and not os.path.lexists(link):
-                os.symlink(os.path.join(a.ref, "out", stdin), link)
     bad = []
     for name in (a.only.split(",") if a.only else CASES):
         exe = os.path.join(a.build, name)
