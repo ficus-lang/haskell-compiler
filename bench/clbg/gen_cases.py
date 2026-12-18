@@ -39,7 +39,10 @@ def cases():
                 args = ["-t", "{threads}"] + args
             if lang == "haskell" and rts:
                 args = args + ["+RTS"] + rts + ["-RTS"]
-            yield case(name, lang, exe, args, stdin, name)
+            c = case(name, lang, exe, args, stdin, name)
+            if lang == "rust" and name == "regex-redux":
+                c["pool_min"] = 2     # waits on a channel inside rayon::scope: deadlocks in a pool of 1
+            yield c
     yield case("pidigits-gmp", "ficus", "{dir}/pidigits-gmp", ["10000"], None, "pidigits")
 
 

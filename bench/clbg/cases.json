@@ -33,7 +33,7 @@
  {"name": "clbg-reverse-complement-haskell", "lang": "haskell", "threads": [1, 8], "cmd": ["{ref}/clbg/build/haskell-bin/reverse-complement", "0"], "expect_file": "{ref}/clbg/out/reverse-complement.txt", "stdin": "{ref}/clbg/out/fasta-100000001.txt"},
  {"name": "clbg-regex-redux-ficus", "lang": "ficus", "threads": [1, 8], "cmd": ["{dir}/regex-redux"], "expect_file": "{ref}/clbg/out/regex-redux.txt", "stdin": "{ref}/clbg/out/fasta-5000000.txt"},
  {"name": "clbg-regex-redux-c", "lang": "c", "threads": [1, 8], "cmd": ["{ref}/clbg/build/regex-redux", "0"], "expect_file": "{ref}/clbg/out/regex-redux.txt", "stdin": "{ref}/clbg/out/fasta-5000000.txt"},
- {"name": "clbg-regex-redux-rust", "lang": "rust", "threads": [1, 8], "cmd": ["{ref}/clbg/build/rust-target/release/regex-redux", "0"], "expect_file": "{ref}/clbg/out/regex-redux.txt", "stdin": "{ref}/clbg/out/fasta-5000000.txt"},
+ {"name": "clbg-regex-redux-rust", "lang": "rust", "threads": [1, 8], "cmd": ["{ref}/clbg/build/rust-target/release/regex-redux", "0"], "expect_file": "{ref}/clbg/out/regex-redux.txt", "stdin": "{ref}/clbg/out/fasta-5000000.txt", "pool_min": 2},
  {"name": "clbg-regex-redux-haskell", "lang": "haskell", "threads": [1, 8], "cmd": ["{ref}/clbg/build/haskell-bin/regex-redux", "0", "+RTS", "-H250M", "-RTS"], "expect_file": "{ref}/clbg/out/regex-redux.txt", "stdin": "{ref}/clbg/out/fasta-5000000.txt"},
  {"name": "clbg-pidigits-ficus", "lang": "ficus", "threads": [1, 8], "cmd": ["{dir}/pidigits", "10000"], "expect_file": "{ref}/clbg/out/pidigits.txt"},
  {"name": "clbg-pidigits-c", "lang": "c", "threads": [1, 8], "cmd": ["{ref}/clbg/build/pidigits", "10000"], "expect_file": "{ref}/clbg/out/pidigits.txt"},

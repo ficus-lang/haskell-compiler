@@ -7,6 +7,9 @@ option is held to N cores too. On top of that each language gets its own setting
     c         OMP_NUM_THREADS=<n>      (a program with its own option takes "{threads}" in its cmd)
     rust      RAYON_NUM_THREADS=<n>    (other pools count the CPUs they are pinned to)
     ficus     FIC_WORKERS=<n>, 0 for one core (0: everything on the loop thread)
+
+A rust case may give `pool_min`: a program that waits inside its own pool deadlocks with a pool of
+one; it gets the larger pool and is still pinned to n cores.
 """
 import glob, os
 
@@ -30,7 +33,7 @@ def cpus(n):
     return set(order[:n])
 
 
-def apply(lang, n, cmd, env):
+def apply(lang, n, cmd, env, pool_min=1):
     """the command and the environment of a run of `lang` on n cores"""
     cmd, env = list(cmd), dict(env)
     if lang == "haskell":
@@ -38,7 +41,7 @@ def apply(lang, n, cmd, env):
     elif lang == "c":
         env["OMP_NUM_THREADS"] = str(n)
     elif lang == "rust":
-        env["RAYON_NUM_THREADS"] = str(n)
+        env["RAYON_NUM_THREADS"] = str(max(n, pool_min))
     elif lang == "ficus":
         env["FIC_WORKERS"] = str(n if n > 1 else 0)
     elif lang is not None:

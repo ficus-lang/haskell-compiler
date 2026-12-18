@@ -12,6 +12,7 @@ A cases file is a JSON list of objects:
     env                  {"NAME": "value"} added to the environment
     lang                 ficus, c, rust or haskell: how a thread count is passed (threads.py)
     threads              [1, 8]: the case is run once per count, as NAME@1 and NAME@8
+    pool_min             rust: the smallest thread pool to ask for (threads.py)
 In cmd, stdin, expect_file and env values "{dir}" is --dir, "{ref}" is --ref and "{threads}" the count.
 
 stdout goes to a file in TMPDIR, which is compared after the run and removed.
@@ -194,7 +195,7 @@ def measure(case, a, meas):
 
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
-    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads"}
+    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min"}
     out = []
     for case in cases:
         if set(case) - known:
@@ -210,7 +211,7 @@ def expand(cases, dirname, ref):
                     c[key] = fill(case[key])
             if n is not None:
                 c.update(name="%s@%d" % (case["name"], n), threads=n, cpus=threads.cpus(n))
-                c["cmd"], c["env"] = threads.apply(case.get("lang"), n, c["cmd"], c["env"])
+                c["cmd"], c["env"] = threads.apply(case.get("lang"), n, c["cmd"], c["env"], case.get("pool_min", 1))
             out.append(c)
     return out
 
