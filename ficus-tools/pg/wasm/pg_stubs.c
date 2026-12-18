@@ -7,7 +7,7 @@
      file locks (flock)                                          always granted: one program per in-memory file system
    and takes the place of three kernel files:
      t5_http.c (libcurl: install, fetch, publish)   t5_serve.c (sockets: reactor)   t5_zlib.c (zlib: the gzip page of --target=wasm)
-   whose functions stop the program with a message (fic_ffi_crash). */
+   whose functions stop the program with a message (fic_ffi_crash), except t5_http_fetch: no connection. */
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -72,10 +72,20 @@ void t5_http_close(void *c) { (void)c; }
 int t5_http_once(void *c, const char *m, const char *u, const char *h, size_t hn, void *r, const char **why) {
   (void)c; (void)m; (void)u; (void)h; (void)hn; (void)r; (void)why; OUT("HTTP"); return 0;
 }
+/* a fetch fails as with no connection (t5_http.c's form: \1, the kind 'O', NUL, curl's text): the builder then works offline from
+   the registry.dat it has, as the Haskell compiler does without a network; a package that is not in the home is reported missing */
 int t5_http_fetch(const char *m, size_t mn, const char *u, size_t un, const char *h, size_t hn, fic_ffi_bytes_t *ok) {
-  (void)m; (void)mn; (void)u; (void)un; (void)h; (void)hn; (void)ok; OUT("downloading a package (HTTP)"); return 1;
+  static const char no[] = "\1O\0Couldn't resolve host name";
+  (void)m; (void)mn; (void)u; (void)un; (void)h; (void)hn;
+  *ok = fic_ffi_bytes((const uint8_t *)no, sizeof no - 1);
+  return 0;
 }
-fic_ffi_vec t5_http_vec(const uint8_t *data, size_t len) { (void)data; (void)len; OUT("HTTP"); fic_ffi_vec v; memset(&v, 0, sizeof v); return v; }
+fic_ffi_vec t5_http_vec(const uint8_t *data, size_t len) {          /* as t5_http.c: the bytes of an answer as a Vector Word8 */
+  void *to;
+  fic_ffi_vec v = fic_ffi_vector_alloc(FIC_EL_U8, len, &to);
+  if (len) memcpy(to, data, len);
+  return v;
+}
 fic_ffi_bytes_t t5_http_bytes(const uint8_t *data, size_t len) { return fic_ffi_bytes(data, len); }
 fic_str t5_http_sha1(const uint8_t *data, size_t len) { (void)data; (void)len; OUT("SHA-1 of a package"); return fic_ffi_string("", 0); }
 int64_t t5_http_zip_check(const uint8_t *d, size_t n) { (void)d; (void)n; OUT("unpacking a package"); return 0; }

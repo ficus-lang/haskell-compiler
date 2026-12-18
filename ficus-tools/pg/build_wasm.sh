@@ -17,7 +17,10 @@ K=$ROOT/ficus-tools/t5/kernel
 for f in $K/t5_io.c $K/t5_text.c $K/t5_repl.c $ROOT/ficus-tools/pg/wasm/pg_stubs.c; do
   $CAP timeout 600 $SDK/bin/clang $FLAGS -I$ROOT/ficus-tools/pg/wasm/include -include pg_compat.h -c $f -o "$OUT/$(basename $f .c).o"
 done
-/usr/bin/time -f "%U %S %M %e" -o "$OUT/clang.time" $CAP timeout 7200 $SDK/bin/clang $FLAGS -c "$STAGE1/project/ficus-e1.c" -o "$OUT/ficus-e1.o" 2> "$OUT/clang.log"
+# REUSE=1: keep OUT/ficus-e1.o (8 minutes, 7.5 GB) when only the kernels changed
+if [ -z "$REUSE" ] || [ ! -f "$OUT/ficus-e1.o" ]; then
+  /usr/bin/time -f "%U %S %M %e" -o "$OUT/clang.time" $CAP timeout 7200 $SDK/bin/clang $FLAGS -c "$STAGE1/project/ficus-e1.c" -o "$OUT/ficus-e1.o" 2> "$OUT/clang.log"
+fi
 $CAP timeout 1200 $SDK/bin/clang $FLAGS -Wl,--stack-first -Wl,-z,stack-size=8388608 -Wl,--max-memory=4294967296 -Wl,--strip-debug \
   "$OUT/ficus-e1.o" "$OUT/t5_io.o" "$OUT/t5_text.o" "$OUT/t5_repl.o" "$OUT/pg_stubs.o" -o "$OUT/ficus.wasm" -lm 2> "$OUT/link.log"
 WO=${WASM_OPT:-$HOME/emsdk-main/upstream/bin/wasm-opt}
