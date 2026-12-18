@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pg_native.py WORK NAME=COMPILER... [--runs 3] [--wasmtime WASM] -- PG-MEASURE: the native compilers (and the WASM one under
+"""pg_native.py WORK NAME=COMPILER... [--runs 3] [--wasmtime WASM] [--offline] -- PG-MEASURE: the native compilers (and the WASM one under
 wasmtime, real files) on the counter of ficus-tools/pg/app: cold (a fresh project without elm-stuff and a fresh ELM_HOME of
 pg_home.py without artifacts), warm (the same project and home again, main.js removed) and the type error (ficus-tools/pg/apperr,
 fresh). Each run: systemd-run --user --scope (MemoryMax=10G, no swap), timeout, /usr/bin/time (elapsed, peak RSS). Medians of
@@ -12,8 +12,11 @@ import pg_home
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--"]
 
 
+OFFLINE = []
+
+
 def timed(cmd, cwd, env, log):
-    p = subprocess.run(CAP + ["/usr/bin/time", "-f", "%e %M", "-o", log + ".time", "timeout", "1200"] + cmd, cwd=cwd, env=env,
+    p = subprocess.run(CAP + ["/usr/bin/time", "-f", "%e %M", "-o", log + ".time", "timeout", "1200"] + OFFLINE + cmd, cwd=cwd, env=env,
                        capture_output=True, text=True, errors="replace")
     e, m = open(log + ".time").read().strip().split("\n")[-1].split()
     open(log, "w").write(p.stdout + p.stderr)
@@ -30,8 +33,9 @@ def setup(work, app):
 
 def command(kind, compiler, wasm):
     if kind == "wasmtime":
-        # the project is mapped to / (as in the browser), the home to /elm-home
-        return lambda proj, home: ["wasmtime", "run", "-W", "max-memory-size=4294967296", "--dir", proj + "::/", "--dir", home + "::/elm-home",
+        # the project is mapped to / (as in the browser), the home to /elm-home; a 4 MB wasm stack (wasmtime's default, 512 KB, is
+        # too small for building the packages: Compiler.Type.Store.Persistent.chain nests)
+        return lambda proj, home: ["wasmtime", "run", "-W", "max-memory-size=4294967296", "-W", "max-wasm-stack=4194304", "--dir", proj + "::/", "--dir", home + "::/elm-home",
                                    "--env", "ELM_HOME=/elm-home", "--env", "HOME=/", wasm, "make", "src/Main.elm", "--output=main.js"]
     return lambda proj, home: [compiler, "make", "src/Main.elm", "--output=main.js"]
 
@@ -39,6 +43,8 @@ def command(kind, compiler, wasm):
 def main():
     work = os.path.abspath(sys.argv[1]); os.makedirs(work, exist_ok=True)
     runs = int(sys.argv[sys.argv.index("--runs") + 1]) if "--runs" in sys.argv else 3
+    # --offline: no network (unshare -rn), as in the browser: online, the compilers fetch the registry's news (Elm's Registry.latest)
+    if "--offline" in sys.argv: OFFLINE[:] = ["unshare", "-rn"]
     targets = [a.split("=", 1) for a in sys.argv[2:] if "=" in a and not a.startswith("--")]
     if "--wasmtime" in sys.argv: targets.append(["wasmtime", sys.argv[sys.argv.index("--wasmtime") + 1]])
     report = {}
