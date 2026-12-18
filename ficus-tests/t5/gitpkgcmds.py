@@ -153,24 +153,32 @@ def cases(say, run, keys, work, short=False, wine_paths=None, same=lambda text: 
         say(open(os.path.join(tree_dir("alice/matrix"), "notes.txt"), "rb").read() == b"line one\r\nline two\r\n" if os.path.exists(os.path.join(tree_dir("alice/matrix"), "notes.txt")) else False,
             "%s the cached tree has notes.txt with its CRLF (no export-ignore, no eol conversion)" % k)
         res.append(("tree", 0, sorted(os.listdir(tree_dir("alice/matrix"))) if os.path.isdir(tree_dir("alice/matrix")) else []))
-        case("make", ["make", "src/Main.elm", "--output=main.js"], 0, ["Main ───> main.js"])
+        case("make", ["make", "src/Main.elm", "--output=main.js"], 0, ["> main.js"])
         before = lock()
         case("install again: lock unchanged", ["install", "alice/matrix", "1.0.0"], 0, ["It is already installed!"], check=lambda: None if lock() == before else "the lock changed")
         case("install without a version: the one the application has", ["install", "alice/matrix"], 0, ["It is already installed!"], check=lambda: None if lock() == before else "the lock changed")
 
         shutil.rmtree(os.path.join(app, "elm-stuff"), ignore_errors=True)
-        case("make --offline, no git on PATH, no network", ["make", "src/Main.elm", "--output=main.js", "--offline"], 0, ["Main ───> main.js"], git=False)
+        case("make --offline, no git on PATH, no network", ["make", "src/Main.elm", "--output=main.js", "--offline"], 0, ["> main.js"], git=False)
 
         # the cache is checked: a changed file and a planted one are noticed and taken again from git
         open(os.path.join(tree_dir("alice/matrix"), "src", "Matrix.elm"), "a").write("\n\nevil : Int\nevil =\n    666\n")
-        case("a changed file in the cache is taken again", ["make", "src/Main.elm", "--output=main.js"], 0, ["Main ───> main.js"],
+        case("a changed file in the cache is taken again", ["make", "src/Main.elm", "--output=main.js"], 0, ["> main.js"],
              check=lambda: None if "evil" not in open(os.path.join(tree_dir("alice/matrix"), "src", "Matrix.elm")).read() else "still changed")
         open(os.path.join(tree_dir("alice/matrix"), "src", "Evil.elm"), "w").write("module Evil exposing (x)\n\nx = 1\n")
-        case("a planted file in the cache is taken out", ["make", "src/Main.elm", "--output=main.js"], 0, ["Main ───> main.js"],
+        case("a planted file in the cache is taken out", ["make", "src/Main.elm", "--output=main.js"], 0, ["> main.js"],
              check=lambda: None if not os.path.exists(os.path.join(tree_dir("alice/matrix"), "src", "Evil.elm")) else "still there")
         good = lock()
         open(os.path.join(app, "ficus.lock"), "wb").write(good.replace(want.encode(), b"sha256:" + b"0" * 64))
         case("a tree that differs from the lock", ["make", "src/Main.elm", "--output=main.js"], 1, ["CHANGED TREE", want])
+        # a lock comes with a project: its values go to git and must never be read as options of git
+        pwned = os.path.join(base, "pwned")
+        for what, bad in (("source", ("git+https://github.com/alice/matrix", "--upload-pack=touch %s" % pwned)), ("source", ("git+https://github.com/alice/matrix", "git+https://x --upload-pack=touch")),
+                          ("commit", (first, "--output=" + pwned)), ("tree", (want, "sha256:x"))):
+            open(os.path.join(app, "ficus.lock"), "wb").write(good.replace(bad[0].encode(), bad[1].encode()))
+            shutil.rmtree(tree_dir("alice/matrix"), ignore_errors=True)
+            case("a lock whose %s is %s" % (what, bad[1].replace(pwned, "PWNED")), ["make", "src/Main.elm", "--output=main.js"], 1, ["BAD FICUS.LOCK"],
+                 check=lambda: None if not os.path.exists(pwned) else "git ran the option")
         open(os.path.join(app, "ficus.lock"), "wb").write(good)
         shutil.rmtree(tree_dir("alice/matrix"), ignore_errors=True)
         case("git missing", ["make", "src/Main.elm", "--output=main.js"], 1, ["GIT NOT FOUND"], git=False)
@@ -183,13 +191,13 @@ def cases(say, run, keys, work, short=False, wine_paths=None, same=lambda text: 
         case("a moved tag, install", ["install", "alice/matrix", "1.0.0"], 1, ["MOVED TAG"], check=lambda: None if lock() == good else "the lock changed")
         case("install --update accepts it", ["install", "--update", "alice/matrix", "1.0.0"], 0, ["It is already installed!"],
              check=lambda: None if entry("alice/matrix") == {"version": "1.0.0", "source": "git+https://github.com/alice/matrix", "commit": moved, "tree": tree_hash(moved_files)} else "lock entry %r" % entry("alice/matrix"))
-        case("make after --update", ["make", "src/Main.elm", "--output=main.js"], 0, ["Main ───> main.js"])
+        case("make after --update", ["make", "src/Main.elm", "--output=main.js"], 0, ["> main.js"])
 
         # a deleted tag
         remote.delete_tag("alice/matrix", "1.0.0")
         shutil.rmtree(tree_dir("alice/matrix"), ignore_errors=True)
         case("a deleted tag, make", ["make", "src/Main.elm", "--output=main.js"], 1, ["MISSING TAG", "no tag 1.0.0 or v1.0.0"])
-        case("a deleted tag, make --offline from the mirror", ["make", "src/Main.elm", "--output=main.js", "--offline"], 0, ["Main ───> main.js"])
+        case("a deleted tag, make --offline from the mirror", ["make", "src/Main.elm", "--output=main.js", "--offline"], 0, ["> main.js"])
         case("a deleted tag, install", ["install", "alice/matrix", "1.0.0"], 1, ["MISSING TAG"])
 
         # trees that are refused
@@ -206,7 +214,7 @@ def cases(say, run, keys, work, short=False, wine_paths=None, same=lambda text: 
         j = json.load(open(os.path.join(app, "elm.json"))); j["dependencies"]["direct"]["alice/other"] = "1.0.0"
         open(os.path.join(app, "elm.json"), "w").write(json.dumps(j, indent=4))
         case("--locked, a git dependency not in the lock", ["make", "src/Main.elm", "--output=main.js", "--locked"], 1, ["NOT IN FICUS.LOCK", "alice/other"])
-        case("make adds it (tag v1.0.0)", ["make", "src/Main.elm", "--output=main.js"], 0, ["Main ───> main.js"],
+        case("make adds it (tag v1.0.0)", ["make", "src/Main.elm", "--output=main.js"], 0, ["> main.js"],
              check=lambda: None if entry("alice/other") == {"version": "1.0.0", "source": "git+https://github.com/alice/other", "commit": other, "tree": tree_hash(other_files)} else "lock entry %r" % entry("alice/other"))
 
         # what only Ficus has, refused in an elm.json project without a "ficus" object
@@ -271,7 +279,7 @@ class GitAsked(socketserver.StreamRequestHandler):
         _me, here = self.text(), self.text()
         args = [unix(self.text()) for _ in range(int(self.text()))]
         data = self.rfile.read(int(self.text()))
-        self.server.seen.append(args[:2])
+        self.server.seen.append(args)
         p = subprocess.run(CAP + ["git"] + args, cwd=unix(here), env=self.server.git_env, input=data, capture_output=True)
         self.wfile.write(struct.pack("<I", p.returncode & 0xffffffff) + struct.pack("<I", len(p.stdout)) + p.stdout + struct.pack("<I", len(p.stderr)) + p.stderr)
 
@@ -281,6 +289,7 @@ def wine(say, captured, dos, wenv, exe, ref, mingw, work, short=False):
     cached trees, so the tree hashes are the same on Windows. git.exe is winstand.exe, which runs Linux git through GitStandin."""
     top = os.path.join(work, "gitpkg"); shutil.rmtree(top, ignore_errors=True); os.makedirs(top)
     gitbin, nogit = os.path.join(top, "gitbin"), os.path.join(top, "nogit"); os.makedirs(gitbin); os.makedirs(nogit)
+    for tool in ("systemd-run", "timeout"): os.symlink(shutil.which(tool), os.path.join(nogit, tool))     # winsmoke's captured finds them by PATH
     p = subprocess.run([mingw, "-O1", "-w", "-municode", os.path.join(HERE, "winstand.c"), "-o", os.path.join(gitbin, "git.exe"), "-static", "-lws2_32"], capture_output=True, text=True)
     if p.returncode: say(False, "gitpkg: winstand.exe as git.exe", p.stderr); return
     configs = {k: os.path.join(top, "gitconfig-" + k) for k in ("win", "ref")}
@@ -300,8 +309,8 @@ def wine(say, captured, dos, wenv, exe, ref, mingw, work, short=False):
     # reports are filled to 80 columns and Wine's paths are longer: words are compared, with / in paths
     def shown(k, d): return dos(d) if k == "win" else d
     got = cases(say, run, ("win", "ref"), top, short, shown,
-                lambda text: " ".join(text.replace("Z:\\", "\\").replace("\\", "/").split()))
-    say(any(a[:1] == ["cat-file"] or a[2:3] == ["cat-file"] or "cat-file" in a for a in server.seen), "gitpkg: ficus.exe ran git through the stand-in (%d runs)" % len(server.seen))
+                lambda text: re.sub("-{2,}", "--", " ".join(text.replace("───>", "--->").replace("Z:\\", "\\").replace("\\", "/").split())))
+    say(any("cat-file" in a for a in server.seen), "gitpkg: ficus.exe ran git through the stand-in (%d runs)" % len(server.seen))
     server.shutdown()
     return got
 

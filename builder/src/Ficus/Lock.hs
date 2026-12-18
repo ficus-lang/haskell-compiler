@@ -72,13 +72,38 @@ decoder =
         D.field "packages" (D.dict (Pkg.keyDecoder (\_ -> ())) entryDecoder)
 
 
+-- | A lock comes with a project (a clone, a pull request), and its values go to git: a source must be `git+https://` and a URL
+-- without spaces or control characters (never an option of git), a commit 40 or 64 hex digits, a tree `sha256:` and 64.
 entryDecoder :: D.Decoder () Entry
 entryDecoder =
-  Entry
-    <$> D.field "version" (D.mapError (const ()) V.decoder)
-    <*> D.field "source" string
-    <*> D.field "commit" string
-    <*> D.field "tree" string
+  do  entry <-
+        Entry
+          <$> D.field "version" (D.mapError (const ()) V.decoder)
+          <*> D.field "source" string
+          <*> D.field "commit" string
+          <*> D.field "tree" string
+      if goodSource (_source entry) && goodHex [40, 64] (_commit entry) && goodTree (_tree entry)
+        then return entry
+        else D.failure ()
+
+
+goodSource :: String -> Bool
+goodSource source =
+  case source of
+    'g':'i':'t':'+':'h':'t':'t':'p':'s':':':'/':'/':rest -> not (null rest) && all (\c -> c > ' ' && c /= '\DEL') rest
+    _ -> False
+
+
+goodHex :: [Int] -> String -> Bool
+goodHex sizes text =
+  length text `elem` sizes && all (`elem` "0123456789abcdef") text
+
+
+goodTree :: String -> Bool
+goodTree tree =
+  case tree of
+    's':'h':'a':'2':'5':'6':':':hex -> goodHex [64] hex
+    _ -> False
 
 
 string :: D.Decoder () String

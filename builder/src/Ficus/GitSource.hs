@@ -119,7 +119,7 @@ data Tag =
 -- | the tags of a repository (a URL, or the path of the mirror when offline)
 remoteTags :: Git -> FilePath -> String -> IO (Either Failure [Tag])
 remoteTags git scratch url =
-  fmap (fmap parseTags) (runOk git scratch [ "ls-remote", "--tags", url ] Nothing)
+  fmap (fmap parseTags) (runOk git scratch [ "ls-remote", "--tags", "--end-of-options", url ] Nothing)
 
 
 parseTags :: BS.ByteString -> [Tag]
@@ -179,7 +179,7 @@ ensureMirror git scratch mirror =
 fetchTag :: Git -> FilePath -> FilePath -> String -> String -> IO (Either Failure ())
 fetchTag git scratch mirror url tag =
   fmap (fmap (const ()))
-    (runOk git scratch [ "--git-dir", mirror, "fetch", "--quiet", "--force", "--no-write-fetch-head", url, "+refs/tags/" ++ tag ++ ":refs/tags/" ++ tag ] Nothing)
+    (runOk git scratch [ "--git-dir", mirror, "fetch", "--quiet", "--force", "--no-write-fetch-head", "--end-of-options", url, "+refs/tags/" ++ tag ++ ":refs/tags/" ++ tag ] Nothing)
 
 
 -- | is this commit in the mirror?
@@ -206,7 +206,7 @@ data TreeProblem
 -- | the files of a commit of the mirror (TreeHash: modes, submodules, paths)
 readTree :: Git -> FilePath -> FilePath -> String -> IO (Either TreeProblem [TreeHash.Entry])
 readTree git scratch mirror commit =
-  do  listing <- runOk git scratch [ "--git-dir", mirror, "ls-tree", "-r", "-z", "--full-tree", commit ] Nothing
+  do  listing <- runOk git scratch [ "--git-dir", mirror, "ls-tree", "-r", "-z", "--full-tree", "--end-of-options", commit ] Nothing
       case listing of
         Left failure -> return (Left (TreeGit failure))
         Right out ->
