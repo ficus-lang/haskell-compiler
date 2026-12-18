@@ -1,0 +1,98 @@
+module Main exposing (main)
+
+{-| Morphic bench_text_stats.mor. Input: repetitions, then the Project Gutenberg Shakespeare (CRLF line ends). The
+words are split once, untimed; the timed kernel is the fold that counts "ROMEO" and "Romeo". Morphic's byte-array
+strings are `String` here.
+-}
+
+import Cli
+import Kernel
+import Vector exposing (Vector)
+
+
+startText : String
+startText =
+    "*** START OF THE PROJECT GUTENBERG EBOOK THE COMPLETE WORKS OF WILLIAM SHAKESPEARE ***\u{000D}"
+
+
+endText : String
+endText =
+    "*** END OF THE PROJECT GUTENBERG EBOOK THE COMPLETE WORKS OF WILLIAM SHAKESPEARE ***\u{000D}"
+
+
+afterPreamble : List String -> List String
+afterPreamble lines =
+    case lines of
+        line :: rest ->
+            if line == startText then
+                rest
+
+            else
+                afterPreamble rest
+
+        [] ->
+            []
+
+
+body : List String -> List String -> List String
+body lines done =
+    case lines of
+        line :: rest ->
+            if line == endText then
+                List.reverse done
+
+            else
+                body rest (line :: done)
+
+        [] ->
+            List.reverse done
+
+
+letterOrSpace : Char -> Char
+letterOrSpace c =
+    let
+        code =
+            Char.toCode c
+    in
+    if (code >= 65 && code <= 90) || (code >= 97 && code <= 122) then
+        c
+
+    else
+        ' '
+
+
+getWords : List String -> Vector String
+getWords lines =
+    String.join "\n" (body (afterPreamble lines) [])
+        |> String.map letterOrSpace
+        |> String.words
+        |> List.filter (\w -> w /= "")
+        |> Vector.fromList
+
+
+computeStats : Vector String -> String
+computeStats words =
+    String.fromInt
+        (Vector.foldl
+            (\word count ->
+                if word == "ROMEO" || word == "Romeo" then
+                    count + 1
+
+                else
+                    count
+            )
+            0
+            words
+        )
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                words =
+                    getWords input
+            in
+            ( \_ -> computeStats words, \s -> s ++ "\n" )
+        )

@@ -1,0 +1,72 @@
+module Kernel exposing (int, main_)
+
+{-| The shape of the Morphic paper's harness (bench/ref/morphic, `samples/lib/bench_common.mor`): the input is stdin,
+whose first line is the repetition count; the kernel runs that many times and the last result is printed. Only the
+repetitions are timed (the paper times only the profiled function): `kernel_ms T` goes to stderr, T for all of them.
+-}
+
+import Cli
+import Clock
+import Console
+import Io
+import Task exposing (Task)
+
+
+{-| `main_ setup` runs `setup` on the lines of stdin after the repetition count; `setup` does the untimed preparation
+and gives the kernel and the function that writes its result.
+-}
+main_ : (List String -> ( () -> a, a -> String )) -> Cli.Program
+main_ setup =
+    Cli.program Io.errorToString
+        (Console.readAll
+            |> Task.andThen
+                (\text ->
+                    case String.split "\n" text of
+                        count :: rest ->
+                            let
+                                ( kernel, render ) =
+                                    setup rest
+                            in
+                            timed (int count) kernel render
+
+                        [] ->
+                            Task.succeed 1
+                )
+        )
+
+
+int : String -> Int
+int text =
+    Maybe.withDefault 0 (String.toInt (String.trim text))
+
+
+timed : Int -> (() -> a) -> (a -> String) -> Task x Int
+timed count kernel render =
+    Clock.monotonic
+        |> Task.andThen
+            (\start ->
+                let
+                    result =
+                        repeat count kernel
+                in
+                Clock.monotonic
+                    |> Task.andThen
+                        (\stop ->
+                            Console.print (render result)
+                                |> Task.andThen (\_ -> Console.eprintLine ("kernel_ms " ++ String.fromFloat (stop - start)))
+                                |> Task.map (\_ -> 0)
+                        )
+            )
+
+
+repeat : Int -> (() -> a) -> a
+repeat count kernel =
+    let
+        result =
+            kernel ()
+    in
+    if count <= 1 then
+        result
+
+    else
+        repeat (count - 1) kernel

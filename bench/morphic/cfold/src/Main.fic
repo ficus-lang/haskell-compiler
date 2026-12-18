@@ -1,0 +1,165 @@
+module Main exposing (main)
+
+{-| Morphic bench_cfold.mor (based on Koka's cfold.kk). Input: repetitions, depth. -}
+
+import Cli
+import Kernel
+
+
+type Expr
+    = Var Int
+    | Val Int
+    | Add Expr Expr
+    | Mul Expr Expr
+
+
+mkExpr : Int -> Int -> Expr
+mkExpr n v =
+    if n == 0 then
+        if v == 0 then
+            Var 1
+
+        else
+            Val v
+
+    else
+        Add (mkExpr (n - 1) (v + 1)) (mkExpr (n - 1) (max (v - 1) 0))
+
+
+appendAdd : Expr -> Expr -> Expr
+appendAdd e0 e3 =
+    case e0 of
+        Add e1 e2 ->
+            Add e1 (appendAdd e2 e3)
+
+        _ ->
+            Add e0 e3
+
+
+appendMul : Expr -> Expr -> Expr
+appendMul e0 e3 =
+    case e0 of
+        Mul e1 e2 ->
+            Mul e1 (appendMul e2 e3)
+
+        _ ->
+            Mul e0 e3
+
+
+reassoc : Expr -> Expr
+reassoc e =
+    case e of
+        Add e1 e2 ->
+            appendAdd (reassoc e1) (reassoc e2)
+
+        Mul e1 e2 ->
+            appendMul (reassoc e1) (reassoc e2)
+
+        _ ->
+            e
+
+
+cfold : Expr -> Expr
+cfold e =
+    case e of
+        Add e1 e2 ->
+            let
+                l =
+                    cfold e1
+
+                r =
+                    cfold e2
+            in
+            case l of
+                Val a ->
+                    case r of
+                        Val b ->
+                            Val (a + b)
+
+                        Add f (Val b) ->
+                            Add (Val (a + b)) f
+
+                        Add (Val b) f ->
+                            Add (Val (a + b)) f
+
+                        _ ->
+                            Add l r
+
+                _ ->
+                    Add l r
+
+        Mul e1 e2 ->
+            let
+                l =
+                    cfold e1
+
+                r =
+                    cfold e2
+            in
+            case l of
+                Val a ->
+                    case r of
+                        Val b ->
+                            Val (a * b)
+
+                        Mul f (Val b) ->
+                            Mul (Val (a * b)) f
+
+                        Mul (Val b) f ->
+                            Mul (Val (a * b)) f
+
+                        _ ->
+                            Mul l r
+
+                _ ->
+                    Mul l r
+
+        _ ->
+            e
+
+
+eval : Expr -> Int
+eval e =
+    case e of
+        Var _ ->
+            0
+
+        Val v ->
+            v
+
+        Add l r ->
+            eval l + eval r
+
+        Mul l r ->
+            eval l * eval r
+
+
+testCfold : Int -> Int
+testCfold depth =
+    let
+        e =
+            mkExpr depth 1
+
+        v1 =
+            eval e
+
+        v2 =
+            eval (cfold (reassoc e))
+    in
+    if v1 == v2 then
+        v2
+
+    else
+        0
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                depth =
+                    Kernel.int (Maybe.withDefault "" (List.head input))
+            in
+            ( \_ -> testCfold depth, \n -> String.fromInt n ++ "\n" )
+        )

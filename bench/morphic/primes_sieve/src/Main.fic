@@ -1,0 +1,73 @@
+module Main exposing (main)
+
+{-| Morphic bench_primes_sieve.mor. Input: repetitions, limit. Morphic's lazy `Iter` pipelines are loops here. -}
+
+import Cli
+import Kernel
+import Vector exposing (Vector)
+
+
+type Primality
+    = Prime
+    | Composite
+
+
+cross : Int -> Int -> Int -> Vector Primality -> Vector Primality
+cross step i limit arr =
+    if i < limit then
+        cross step (i + step) limit (Vector.set i Composite arr)
+
+    else
+        arr
+
+
+outer : Int -> Int -> Vector Primality -> Vector Primality
+outer n limit arr =
+    if n >= limit then
+        arr
+
+    else
+        outer (n + 1)
+            limit
+            (case Vector.get n arr of
+                Just Prime ->
+                    cross n (2 * n) limit arr
+
+                _ ->
+                    arr
+            )
+
+
+sieve : Int -> Vector Primality
+sieve limit =
+    Vector.repeat limit Prime
+        |> Vector.set 0 Composite
+        |> Vector.set 1 Composite
+        |> outer 2 limit
+
+
+render : Vector Primality -> String
+render primes =
+    Vector.toIndexedList primes
+        |> List.filterMap
+            (\( i, status ) ->
+                case status of
+                    Prime ->
+                        Just (String.fromInt i ++ "\n")
+
+                    Composite ->
+                        Nothing
+            )
+        |> String.concat
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                limit =
+                    Kernel.int (Maybe.withDefault "" (List.head input))
+            in
+            ( \_ -> sieve limit, render )
+        )
