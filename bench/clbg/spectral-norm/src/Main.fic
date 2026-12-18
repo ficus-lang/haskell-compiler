@@ -1,0 +1,111 @@
+module Main exposing (main)
+
+{-| Benchmarks Game spectral-norm: each matrix times vector product is cut into slices of rows. -}
+
+import Bench
+import Cli
+import Console
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+at : Int -> Vector Float -> Float
+at i v =
+    case Vector.get i v of
+        Just x ->
+            x
+
+        Nothing ->
+            0
+
+
+a : Int -> Int -> Float
+a i j =
+    1 / toFloat ((i + j) * (i + j + 1) // 2 + i + 1)
+
+
+row : Bool -> Int -> Int -> Float -> Vector Float -> Float
+row transposed i j sum u =
+    if j >= Vector.length u then
+        sum
+
+    else
+        let
+            e =
+                if transposed then
+                    a j i
+
+                else
+                    a i j
+        in
+        row transposed i (j + 1) (sum + e * at j u) u
+
+
+rows : Bool -> Vector Float -> Int -> Int -> Vector Float -> Vector Float
+rows transposed u i end out =
+    if i >= end then
+        out
+
+    else
+        rows transposed u (i + 1) end (Vector.push (row transposed i 0 0 u) out)
+
+
+slices : Int
+slices =
+    32
+
+
+times : Bool -> Vector Float -> Task x (Vector Float)
+times transposed u =
+    let
+        n =
+            Vector.length u
+    in
+    Bench.parMap slices
+        (\k -> rows transposed u (k * n // slices) ((k + 1) * n // slices) Vector.empty)
+        |> Task.map (List.foldl (\part whole -> Vector.append whole part) (Vector.withCapacity n))
+
+
+timesAtA : Vector Float -> Task x (Vector Float)
+timesAtA u =
+    times False u |> Task.andThen (times True)
+
+
+power : Int -> Vector Float -> Task x ( Vector Float, Vector Float )
+power k u =
+    timesAtA u
+        |> Task.andThen
+            (\v ->
+                timesAtA v
+                    |> Task.andThen
+                        (\u2 ->
+                            if k <= 1 then
+                                Task.succeed ( u2, v )
+
+                            else
+                                power (k - 1) u2
+                        )
+            )
+
+
+dot : Int -> Float -> Vector Float -> Vector Float -> Float
+dot i sum x y =
+    if i >= Vector.length x then
+        sum
+
+    else
+        dot (i + 1) (sum + at i x * at i y) x y
+
+
+run : Int -> Task String ()
+run n =
+    power 10 (Vector.repeat n 1)
+        |> Task.andThen
+            (\( u, v ) ->
+                Console.printLine (Bench.fixed 9 (sqrt (dot 0 0 u v / dot 0 0 v v)))
+            )
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 100 |> Task.andThen run)

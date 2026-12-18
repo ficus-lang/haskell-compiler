@@ -1,0 +1,189 @@
+module Main exposing (main)
+
+{-| Benchmarks Game fasta. The tables of the random part are built with `Float32` sums, as the
+reference C does with `float`.
+-}
+
+import Bench
+import Cli
+import Console
+import Float32 exposing (Float32)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+alu : String
+alu =
+    "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGG"
+        ++ "GAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGA"
+        ++ "CCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAAT"
+        ++ "ACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCA"
+        ++ "GCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGG"
+        ++ "AGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCC"
+        ++ "AGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA"
+
+
+iub : List ( Char, Float )
+iub =
+    [ ( 'a', 0.27 ), ( 'c', 0.12 ), ( 'g', 0.12 ), ( 't', 0.27 ), ( 'B', 0.02 ), ( 'D', 0.02 ), ( 'H', 0.02 ), ( 'K', 0.02 ), ( 'M', 0.02 ), ( 'N', 0.02 ), ( 'R', 0.02 ), ( 'S', 0.02 ), ( 'V', 0.02 ), ( 'W', 0.02 ), ( 'Y', 0.02 ) ]
+
+
+homoSapiens : List ( Char, Float )
+homoSapiens =
+    [ ( 'a', 0.302954942668 ), ( 'c', 0.1979883004921 ), ( 'g', 0.1975473066391 ), ( 't', 0.3015094502008 ) ]
+
+
+modulus : Int
+modulus =
+    139968
+
+
+width : Int
+width =
+    60
+
+
+batch : Int
+batch =
+    1024
+
+
+single : Float -> Float
+single x =
+    Float32.toFloat (Float32.fromFloat x)
+
+
+{-| The character for every value of the generator.
+-}
+table : Int -> Float -> Char -> List ( Char, Float ) -> Vector Char -> Vector Char
+table i sum symbol rest out =
+    if i >= modulus then
+        out
+
+    else if single (toFloat i / toFloat modulus) >= sum then
+        case rest of
+            ( symbol2, p ) :: more ->
+                table (i + 1) (single (sum + single p)) symbol2 more (Vector.push symbol2 out)
+
+            [] ->
+                table (i + 1) sum symbol rest (Vector.push symbol out)
+
+    else
+        table (i + 1) sum symbol rest (Vector.push symbol out)
+
+
+tableOf : List ( Char, Float ) -> Vector Char
+tableOf symbols =
+    case symbols of
+        ( c, p ) :: rest ->
+            table 0 (single p) c rest (Vector.withCapacity modulus)
+
+        [] ->
+            Vector.empty
+
+
+next : Int -> Int
+next seed =
+    modBy modulus (seed * 3877 + 29573)
+
+
+
+
+chars : Vector Char -> Int -> Int -> List Char -> ( Int, List Char )
+chars symbols k seed acc =
+    if k == 0 then
+        ( seed, List.reverse acc )
+
+    else
+        let
+            s =
+                next seed
+
+            c =
+                case Vector.get s symbols of
+                    Just x ->
+                        x
+
+                    Nothing ->
+                        '?'
+        in
+        chars symbols (k - 1) s (c :: acc)
+
+
+{-| Up to `batch` lines of random characters; `n` characters are still to do.
+-}
+randomLines : Vector Char -> Int -> Int -> Int -> List String -> ( ( Int, Int ), List String )
+randomLines symbols count n seed acc =
+    if count == 0 || n <= 0 then
+        ( ( n, seed ), List.reverse acc )
+
+    else
+        let
+            ( s, line ) =
+                chars symbols (min width n) seed []
+        in
+        randomLines symbols (count - 1) (n - width) s (String.fromList line :: acc)
+
+
+unlines : List String -> String
+unlines lines =
+    String.join "\n" lines ++ "\n"
+
+
+random : Vector Char -> Int -> Int -> Task x Int
+random symbols n seed =
+    if n <= 0 then
+        Task.succeed seed
+
+    else
+        let
+            ( ( n2, seed2 ), lines ) =
+                randomLines symbols batch n seed []
+        in
+        Console.print (unlines lines) |> Task.andThen (\_ -> random symbols n2 seed2)
+
+
+repeatLines : String -> Int -> Int -> Int -> Int -> List String -> ( ( Int, Int ), List String )
+repeatLines doubled period count n offset acc =
+    if count == 0 || n <= 0 then
+        ( ( n, offset ), List.reverse acc )
+
+    else
+        repeatLines doubled
+            period
+            (count - 1)
+            (n - width)
+            (modBy period (offset + width))
+            (String.slice offset (offset + min width n) doubled :: acc)
+
+
+repeated : String -> Int -> Int -> Int -> Task x ()
+repeated doubled period n offset =
+    if n <= 0 then
+        Task.succeed ()
+
+    else
+        let
+            ( ( n2, offset2 ), lines ) =
+                repeatLines doubled period batch n offset []
+        in
+        Console.print (unlines lines) |> Task.andThen (\_ -> repeated doubled period n2 offset2)
+
+
+run : Int -> Task String ()
+run n =
+    Console.print ">ONE Homo sapiens alu\n"
+        |> Task.andThen (\_ -> repeated (alu ++ alu) (String.length alu) (2 * n) 0)
+        |> Task.andThen (\_ -> Console.print ">TWO IUB ambiguity codes\n")
+        |> Task.andThen (\_ -> random (tableOf iub) (3 * n) 42)
+        |> Task.andThen
+            (\seed ->
+                Console.print ">THREE Homo sapiens frequency\n"
+                    |> Task.andThen (\_ -> random (tableOf homoSapiens) (5 * n) seed)
+            )
+        |> Task.map (\_ -> ())
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 1000 |> Task.andThen run)

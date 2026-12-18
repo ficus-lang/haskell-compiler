@@ -1,0 +1,88 @@
+module Main exposing (main)
+
+{-| Benchmarks Game regex-redux, with `elm/regex`. -}
+
+import Bench
+import Cli
+import Console
+import Io
+import Regex exposing (Regex)
+import Task exposing (Task)
+
+
+regex : String -> Regex
+regex source =
+    Maybe.withDefault Regex.never (Regex.fromString source)
+
+
+variants : List String
+variants =
+    [ "agggtaaa|tttaccct"
+    , "[cgt]gggtaaa|tttaccc[acg]"
+    , "a[act]ggtaaa|tttacc[agt]t"
+    , "ag[act]gtaaa|tttac[agt]ct"
+    , "agg[act]taaa|ttta[agt]cct"
+    , "aggg[acg]aaa|ttt[cgt]ccct"
+    , "agggt[cgt]aa|tt[acg]accct"
+    , "agggta[cgt]a|t[acg]taccct"
+    , "agggtaa[cgt]|[acg]ttaccct"
+    ]
+
+
+substitutions : List ( String, String )
+substitutions =
+    [ ( "tHa[Nt]", "<4>" )
+    , ( "aND|caN|Ha[DS]|WaS", "<3>" )
+    , ( "a[NSt]|BY", "<2>" )
+    , ( "<[^>]*>", "|" )
+    , ( "\\|[^|][^|]*\\|", "-" )
+    ]
+
+
+replaceAll : String -> String -> String -> String
+replaceAll source with text =
+    Regex.replace (regex source) (\_ -> with) text
+
+
+countVariant : String -> Int -> String
+countVariant text i =
+    case List.drop i variants of
+        source :: _ ->
+            source ++ " " ++ String.fromInt (List.length (Regex.find (regex source) text)) ++ "\n"
+
+        [] ->
+            ""
+
+
+report : Int -> String -> Task x ()
+report inputLength clean =
+    Bench.parMap (List.length variants) (countVariant clean)
+        |> Task.andThen
+            (\lines ->
+                let
+                    final =
+                        List.foldl (\( source, with ) text -> replaceAll source with text) clean substitutions
+                in
+                Console.print
+                    (String.concat lines
+                        ++ "\n"
+                        ++ String.fromInt inputLength
+                        ++ "\n"
+                        ++ String.fromInt (String.length clean)
+                        ++ "\n"
+                        ++ String.fromInt (String.length final)
+                        ++ "\n"
+                    )
+            )
+
+
+run : Task String ()
+run =
+    Console.readAll
+        |> Task.mapError Io.errorToString
+        |> Task.andThen (\input -> report (String.length input) (replaceAll ">[^\n]*\n|\n" "" input))
+
+
+main : Cli.Program
+main =
+    Bench.program run

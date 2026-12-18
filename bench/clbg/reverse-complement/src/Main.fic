@@ -1,0 +1,150 @@
+module Main exposing (main)
+
+{-| Benchmarks Game reverse-complement: stdin is read by lines, one sequence at a time is kept as
+complemented bytes and written from its end.
+-}
+
+import Bench
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+width : Int
+width =
+    60
+
+
+batch : Int
+batch =
+    1024
+
+
+complement : Char -> Char
+complement c =
+    case Char.toUpper c of
+        'A' ->
+            'T'
+
+        'C' ->
+            'G'
+
+        'G' ->
+            'C'
+
+        'T' ->
+            'A'
+
+        'U' ->
+            'A'
+
+        'M' ->
+            'K'
+
+        'R' ->
+            'Y'
+
+        'W' ->
+            'W'
+
+        'S' ->
+            'S'
+
+        'Y' ->
+            'R'
+
+        'K' ->
+            'M'
+
+        'V' ->
+            'B'
+
+        'H' ->
+            'D'
+
+        'D' ->
+            'H'
+
+        'B' ->
+            'V'
+
+        other ->
+            other
+
+
+push : Char -> Vector Word8 -> Vector Word8
+push c v =
+    Vector.push (Word8.fromInt (Char.toCode (complement c))) v
+
+
+charsOf : Int -> Int -> Vector Word8 -> List Char -> List Char
+charsOf i end v acc =
+    if i >= end then
+        acc
+
+    else
+        case Vector.get i v of
+            Just w ->
+                charsOf (i + 1) end v (Char.fromCode (Word8.toInt w) :: acc)
+
+            Nothing ->
+                acc
+
+
+{-| Up to `count` lines that end at `end`, going down.
+-}
+linesBelow : Int -> Int -> Vector Word8 -> List String -> ( Int, List String )
+linesBelow count end v acc =
+    if count == 0 || end <= 0 then
+        ( end, List.reverse acc )
+
+    else
+        let
+            start =
+                max 0 (end - width)
+        in
+        linesBelow (count - 1) start v (String.fromList (charsOf start end v []) :: acc)
+
+
+write : Int -> Vector Word8 -> Task x ()
+write end v =
+    if end <= 0 then
+        Task.succeed ()
+
+    else
+        let
+            ( end2, lines ) =
+                linesBelow batch end v []
+        in
+        Console.print (String.join "\n" lines ++ "\n") |> Task.andThen (\_ -> write end2 v)
+
+
+{-| The header of the sequence in hand is already written.
+-}
+sequence : Vector Word8 -> Task String ()
+sequence v =
+    Console.readLine
+        |> Task.mapError Io.errorToString
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Just text ->
+                        if String.startsWith ">" text then
+                            write (Vector.length v) v
+                                |> Task.andThen (\_ -> Console.printLine text)
+                                |> Task.andThen (\_ -> sequence Vector.empty)
+
+                        else
+                            sequence (String.foldl push v text)
+
+                    Nothing ->
+                        write (Vector.length v) v
+            )
+
+
+main : Cli.Program
+main =
+    Bench.program (sequence Vector.empty)

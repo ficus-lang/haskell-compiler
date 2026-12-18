@@ -1,0 +1,86 @@
+module Main exposing (main)
+
+{-| Benchmarks Game binary-trees. -}
+
+import Bench
+import Cli
+import Console
+import Task exposing (Task)
+
+
+type Tree
+    = Nil
+    | Node Tree Tree
+
+
+make : Int -> Tree
+make depth =
+    if depth == 0 then
+        Node Nil Nil
+
+    else
+        Node (make (depth - 1)) (make (depth - 1))
+
+
+check : Tree -> Int
+check tree =
+    case tree of
+        Nil ->
+            0
+
+        Node l r ->
+            1 + check l + check r
+
+
+checkMany : Int -> Int -> Int -> Int
+checkMany count depth acc =
+    if count == 0 then
+        acc
+
+    else
+        checkMany (count - 1) depth (acc + check (make depth))
+
+
+chunks : Int
+chunks =
+    16
+
+
+line : String -> Int -> Int -> String
+line name depth result =
+    name ++ " of depth " ++ String.fromInt depth ++ "\t check: " ++ String.fromInt result
+
+
+depthLine : Int -> Int -> Task x ()
+depthLine maxDepth depth =
+    let
+        iterations =
+            2 ^ (maxDepth - depth + 4)
+    in
+    Bench.parMap chunks (\_ -> checkMany (iterations // chunks) depth 0)
+        |> Task.andThen
+            (\results ->
+                Console.printLine (line (String.fromInt iterations ++ "\t trees") depth (List.sum results))
+            )
+
+
+run : Int -> Task String ()
+run n =
+    let
+        maxDepth =
+            max 6 n
+
+        long =
+            make maxDepth
+
+        depths =
+            List.map (\i -> 4 + 2 * i) (List.range 0 ((maxDepth - 4) // 2))
+    in
+    Console.printLine (line "stretch tree" (maxDepth + 1) (check (make (maxDepth + 1))))
+        |> Task.andThen (\_ -> Task.sequence (List.map (depthLine maxDepth) depths))
+        |> Task.andThen (\_ -> Console.printLine (line "long lived tree" maxDepth (check long)))
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 10 |> Task.andThen run)

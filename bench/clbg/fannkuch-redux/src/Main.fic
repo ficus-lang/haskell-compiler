@@ -1,0 +1,180 @@
+module Main exposing (main)
+
+{-| Benchmarks Game fannkuch-redux: the permutations are cut into blocks, one process each. -}
+
+import Bench
+import Cli
+import Console
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    case Vector.get i v of
+        Just x ->
+            x
+
+        Nothing ->
+            0
+
+
+factorial : Int -> Int
+factorial n =
+    if n <= 1 then
+        1
+
+    else
+        n * factorial (n - 1)
+
+
+{-| Rotate the first `r + 1` elements left by one.
+-}
+rotate : Int -> Int -> Int -> Vector Int -> Vector Int
+rotate i r first perm =
+    if i >= r then
+        Vector.set r first perm
+
+    else
+        rotate (i + 1) r first (Vector.set i (at (i + 1) perm) perm)
+
+
+repeatRotate : Int -> Int -> Vector Int -> Vector Int
+repeatRotate times r perm =
+    if times == 0 then
+        perm
+
+    else
+        repeatRotate (times - 1) r (rotate 0 r (at 0 perm) perm)
+
+
+{-| The permutation number `index`, with its counters, in the order of the generator.
+-}
+seek : Int -> Int -> Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
+seek i index size perm count =
+    if i <= 0 then
+        ( perm, count )
+
+    else
+        let
+            f =
+                factorial i
+
+            d =
+                index // f
+        in
+        seek (i - 1) (index - d * f) size (repeatRotate d i perm) (Vector.set i d count)
+
+
+advance : Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
+advance r perm count =
+    let
+        rotated =
+            rotate 0 r (at 0 perm) perm
+
+        c =
+            at r count + 1
+    in
+    if c <= r then
+        ( rotated, Vector.set r c count )
+
+    else
+        advance (r + 1) rotated (Vector.set r 0 count)
+
+
+copy : Int -> Vector Int -> Vector Int -> Vector Int
+copy i from to =
+    if i >= Vector.length from then
+        to
+
+    else
+        copy (i + 1) from (Vector.set i (at i from) to)
+
+
+reverse : Int -> Int -> Vector Int -> Vector Int
+reverse i j v =
+    if i >= j then
+        v
+
+    else
+        reverse (i + 1) (j - 1) (Vector.swap i j v)
+
+
+flips : Int -> Vector Int -> ( Int, Vector Int )
+flips count v =
+    let
+        first =
+            at 0 v
+    in
+    if first == 0 then
+        ( count, v )
+
+    else
+        flips (count + 1) (reverse 0 first v)
+
+
+loop : Int -> Int -> Vector Int -> Vector Int -> Vector Int -> Int -> Int -> ( Int, Int )
+loop index end perm count work sum most =
+    let
+        ( f, work2 ) =
+            flips 0 (copy 0 perm work)
+
+        sum2 =
+            if modBy 2 index == 0 then
+                sum + f
+
+            else
+                sum - f
+
+        most2 =
+            max most f
+    in
+    if index + 1 >= end then
+        ( sum2, most2 )
+
+    else
+        let
+            ( perm2, count2 ) =
+                advance 1 perm count
+        in
+        loop (index + 1) end perm2 count2 work2 sum2 most2
+
+
+block : Int -> Int -> Int -> ( Int, Int )
+block n size number =
+    let
+        start =
+            number * size
+
+        ( perm, count ) =
+            seek (n - 1) start n (Vector.initialize n identity) (Vector.repeat n 0)
+    in
+    loop start (start + size) perm count (Vector.repeat n 0) 0 0
+
+
+run : Int -> Task String ()
+run n =
+    let
+        blocks =
+            if n > 8 then
+                n * (n - 1) * 2
+
+            else
+                1
+    in
+    Bench.parMap blocks (block n (factorial n // blocks))
+        |> Task.andThen
+            (\results ->
+                Console.printLine
+                    (String.fromInt (List.sum (List.map Tuple.first results))
+                        ++ "\nPfannkuchen("
+                        ++ String.fromInt n
+                        ++ ") = "
+                        ++ String.fromInt (List.foldl (\( _, m ) acc -> max m acc) 0 results)
+                    )
+            )
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 7 |> Task.andThen run)

@@ -1,0 +1,181 @@
+module Main exposing (main)
+
+{-| Benchmarks Game n-body. Five bodies in one vector, seven numbers each: x y z vx vy vz mass. -}
+
+import Bench
+import Cli
+import Console
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+at : Int -> Vector Float -> Float
+at i v =
+    case Vector.get i v of
+        Just x ->
+            x
+
+        Nothing ->
+            0
+
+
+solarMass : Float
+solarMass =
+    4 * pi * pi
+
+
+days : Float
+days =
+    365.24
+
+
+body : ( Float, Float, Float ) -> ( Float, Float, Float ) -> Float -> List Float
+body ( x, y, z ) ( vx, vy, vz ) mass =
+    [ x, y, z, vx * days, vy * days, vz * days, mass * solarMass ]
+
+
+initial : Vector Float
+initial =
+    Vector.fromList
+        (body ( 0, 0, 0 ) ( 0, 0, 0 ) 1
+            ++ body ( 4.84143144246472090230e+00, -1.16032004402742838864e+00, -1.03622044471123109046e-01 )
+                ( 1.66007664274403694446e-03, 7.69901118419740425324e-03, -6.90460016972063023101e-05 )
+                9.54791938424326608810e-04
+            ++ body ( 8.34336671824457987394e+00, 4.12479856412430479406e+00, -4.03523417114321381049e-01 )
+                ( -2.76742510726862411077e-03, 4.99852801234917238300e-03, 2.30417297573763929095e-05 )
+                2.85885980666130812415e-04
+            ++ body ( 1.28943695621391300000e+01, -1.51111514016986304540e+01, -2.23307578892655734350e-01 )
+                ( 2.96460137564761618235e-03, 2.37847173959480950905e-03, -2.96589568540237561520e-05 )
+                4.36624404335156298429e-05
+            ++ body ( 1.53796971148509165061e+01, -2.59193146099879641042e+01, 1.79258772950371181309e-01 )
+                ( 2.68067772490389322440e-03, 1.62824170038242295140e-03, -9.51592254519715870471e-05 )
+                5.15138902046611451319e-05
+        )
+
+
+momentum : Int -> Float -> Float -> Float -> Vector Float -> Vector Float
+momentum i px py pz b =
+    if i >= 35 then
+        b
+            |> Vector.set 3 (negate px / solarMass)
+            |> Vector.set 4 (negate py / solarMass)
+            |> Vector.set 5 (negate pz / solarMass)
+
+    else
+        let
+            m =
+                at (i + 6) b
+        in
+        momentum (i + 7) (px + at (i + 3) b * m) (py + at (i + 4) b * m) (pz + at (i + 5) b * m) b
+
+
+pair : Int -> Int -> Vector Float -> Vector Float
+pair i j b =
+    let
+        dx =
+            at i b - at j b
+
+        dy =
+            at (i + 1) b - at (j + 1) b
+
+        dz =
+            at (i + 2) b - at (j + 2) b
+
+        d2 =
+            dx * dx + dy * dy + dz * dz
+
+        mag =
+            0.01 / (d2 * sqrt d2)
+
+        mi =
+            at (i + 6) b * mag
+
+        mj =
+            at (j + 6) b * mag
+    in
+    b
+        |> Vector.set (i + 3) (at (i + 3) b - dx * mj)
+        |> Vector.set (i + 4) (at (i + 4) b - dy * mj)
+        |> Vector.set (i + 5) (at (i + 5) b - dz * mj)
+        |> Vector.set (j + 3) (at (j + 3) b + dx * mi)
+        |> Vector.set (j + 4) (at (j + 4) b + dy * mi)
+        |> Vector.set (j + 5) (at (j + 5) b + dz * mi)
+
+
+pairs : Int -> Int -> Vector Float -> Vector Float
+pairs i j b =
+    if i >= 28 then
+        b
+
+    else if j >= 35 then
+        pairs (i + 7) (i + 14) b
+
+    else
+        pairs i (j + 7) (pair i j b)
+
+
+move : Int -> Vector Float -> Vector Float
+move i b =
+    if i >= 35 then
+        b
+
+    else
+        move (i + 7)
+            (b
+                |> Vector.set i (at i b + 0.01 * at (i + 3) b)
+                |> Vector.set (i + 1) (at (i + 1) b + 0.01 * at (i + 4) b)
+                |> Vector.set (i + 2) (at (i + 2) b + 0.01 * at (i + 5) b)
+            )
+
+
+steps : Int -> Vector Float -> Vector Float
+steps n b =
+    if n == 0 then
+        b
+
+    else
+        steps (n - 1) (move 0 (pairs 0 7 b))
+
+
+energy : Int -> Int -> Float -> Vector Float -> Float
+energy i j e b =
+    if i >= 35 then
+        e
+
+    else if j >= 35 then
+        energy (i + 7) (i + 7) e b
+
+    else if j == i then
+        let
+            v2 =
+                at (i + 3) b * at (i + 3) b + at (i + 4) b * at (i + 4) b + at (i + 5) b * at (i + 5) b
+        in
+        energy i (j + 7) (e + 0.5 * at (i + 6) b * v2) b
+
+    else
+        let
+            dx =
+                at i b - at j b
+
+            dy =
+                at (i + 1) b - at (j + 1) b
+
+            dz =
+                at (i + 2) b - at (j + 2) b
+        in
+        energy i (j + 7) (e - (at (i + 6) b * at (j + 6) b) / sqrt (dx * dx + dy * dy + dz * dz)) b
+
+
+run : Int -> Task String ()
+run n =
+    let
+        start =
+            momentum 0 0 0 0 initial
+    in
+    Console.printLine (Bench.fixed 9 (energy 0 0 0 start))
+        |> Task.andThen (\_ -> Console.printLine (Bench.fixed 9 (energy 0 0 0 (steps n start))))
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 1000 |> Task.andThen run)
