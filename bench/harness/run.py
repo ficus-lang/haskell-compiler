@@ -15,17 +15,26 @@ The load is checked once, before the first program: above --max-load (0.5) nothi
 exit status is 3. Later programs see the load of the earlier ones, so read their "load before" with
 that in mind.
 
+Noise: around each run /proc/stat is read, and the run's own CPU (rusage of the child, and of this
+harness) is subtracted from the busy time of all CPUs: the rest is what other processes used. A run
+where that is more than --noise (5%) of one core is "noisy". Median, min, max and spread are of the
+clean runs only; every run is in the JSON ("samples"). /proc/stat counts in ticks (10 ms), so less
+than NOISE_TICKS ticks is never noisy: below 0.4 s the check is coarser than 5%. A program with no
+clean run has status "noisy" and no median; that does not change the exit status.
+
 --dry: no load check, one run per program, NO times recorded (RSS and the output check only).
 
 Wall time is taken around /usr/bin/time, so it includes that process's start (under 1 ms).
 Exit status: 0 all ok, 1 a program failed, 2 usage, 3 load too high.
 """
-import argparse, datetime, hashlib, json, os, platform, shutil, signal, statistics, subprocess, sys, tempfile, time
+import argparse, datetime, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # the workspace: bin/
 GNU_TIME = "/usr/bin/time"
 RSS_KEY = "Maximum resident set size (kbytes):"
+TICK = 1.0 / os.sysconf("SC_CLK_TCK")
+NOISE_TICKS = 2       # /proc/stat truncates each counter: smaller differences mean nothing
 
 
 class Failed(Exception):
@@ -62,8 +71,22 @@ def environment(ficus):
     }
 
 
+def busy_seconds():
+    """CPU time all CPUs have spent not idle: user nice system irq softirq steal (guest is in user)"""
+    with open("/proc/stat") as f:
+        v = [int(x) for x in f.readline().split()[1:9]]
+    return (v[0] + v[1] + v[2] + v[5] + v[6] + v[7]) * TICK
+
+
+def own_seconds():
+    """CPU of this process and of the children it has waited for"""
+    return sum(u.ru_utime + u.ru_stime for u in
+               (resource.getrusage(w) for w in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN)))
+
+
 def run_once(cmd, meas, timeout):
-    """(wall ms, max RSS KiB, stdout) of one run under /usr/bin/time -v"""
+    """(wall ms, max RSS KiB, stdout, CPU ms used by others) of one run under /usr/bin/time -v"""
+    busy0, own0 = busy_seconds(), own_seconds()
     t0 = time.monotonic()
     p = subprocess.Popen([GNU_TIME, "-v", "-o", meas] + cmd, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, start_new_session=True)
@@ -76,38 +99,47 @@ def run_once(cmd, meas, timeout):
             raise Failed("no result after %g s" % timeout)
         raise
     ms = (time.monotonic() - t0) * 1e3
+    others = max(0.0, (busy_seconds() - busy0) - (own_seconds() - own0)) * 1e3
     if p.returncode != 0:
         raise Failed("exit %d: %s" % (p.returncode, err.decode("utf-8", "replace").strip()[-300:]))
     with open(meas) as f:
         rss = next(int(l.split(":", 1)[1]) for l in f if l.strip().startswith(RSS_KEY))
-    return ms, rss, out
+    return ms, rss, out, others
 
 
 def measure(case, a, meas):
     res = {"name": case["name"], "cmd": case["cmd"], "status": "ok", "runs": 0}
-    times, rss, first = [], [], None
+    samples, rss, first = [], [], None
     res["load_before"] = round(os.getloadavg()[0], 2)
     try:
         for _ in range(1 if a.dry else a.runs):
-            ms, kib, out = run_once(case["cmd"], meas, a.timeout)
+            ms, kib, out, others = run_once(case["cmd"], meas, a.timeout)
             if case.get("expect") is not None and out.decode("utf-8", "replace") != case["expect"]:
                 raise Failed("output is not the expected one: %r" % out[:200])
             if first is not None and out != first:
                 raise Failed("output differs between runs")
             first = out
-            times.append(ms)
+            samples.append({"ms": round(ms, 3), "others_ms": round(others, 1),
+                            "others_pct": round(100 * others / ms, 1),
+                            "noisy": others > max(a.noise / 100 * ms, NOISE_TICKS * TICK * 1e3)})
             rss.append(kib)
     except (Failed, OSError) as e:
         res.update(status="failed", error=str(e))
     res["load_after"] = round(os.getloadavg()[0], 2)
-    res["runs"] = len(times)
+    res["runs"] = len(samples)
     if rss:
         res["peak_rss_kib"] = max(rss)
-    if times and not a.dry and res["status"] == "ok":
-        med = statistics.median(times)
-        res.update(median_ms=round(med, 3), min_ms=round(min(times), 3), max_ms=round(max(times), 3),
-                   spread_pct=round(100 * (max(times) - min(times)) / med, 1),
-                   all_ms=[round(t, 3) for t in times])
+    if samples and not a.dry:
+        res["samples"] = samples
+        clean = [x["ms"] for x in samples if not x["noisy"]]
+        res["clean_runs"] = len(clean)
+        res["others_max_pct"] = max(x["others_pct"] for x in samples)
+        if res["status"] == "ok" and not clean:
+            res["status"] = "noisy"
+        elif res["status"] == "ok":
+            med = statistics.median(clean)
+            res.update(median_ms=round(med, 3), min_ms=min(clean), max_ms=max(clean),
+                       spread_pct=round(100 * (max(clean) - min(clean)) / med, 1))
     return res
 
 
@@ -120,12 +152,12 @@ def markdown(doc):
            "gcc: %s. clang: %s. tcc: %s. Ficus: %s (sha8 %s)." % (
                tool("gcc"), tool("clang"), tool("tcc"), os.path.basename(env["ficus"]["path"]), env["ficus"]["sha8"]),
            "",
-           "| program | runs | median ms | min ms | max ms | spread % | peak RSS MB | load before | load after | status |",
-           "|---|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
+           "| program | runs | clean | others max % | median ms | min ms | max ms | spread % | peak RSS MB | load before | load after | status |",
+           "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
     for r in doc["programs"]:
         mb = "%.1f" % (r["peak_rss_kib"] / 1024) if "peak_rss_kib" in r else "-"
-        out.append("| %s | %d | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
-            r["name"], r["runs"], cell(r, "median_ms", "%.1f"), cell(r, "min_ms", "%.1f"), cell(r, "max_ms", "%.1f"),
+        out.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
+            r["name"], r["runs"], cell(r, "clean_runs", "%d"), cell(r, "others_max_pct", "%.1f"), cell(r, "median_ms", "%.1f"), cell(r, "min_ms", "%.1f"), cell(r, "max_ms", "%.1f"),
             cell(r, "spread_pct", "%.1f"), mb, r["load_before"], r["load_after"], r["status"]))
     return "\n".join(out) + "\n"
 
@@ -143,6 +175,7 @@ def main():
     ap.add_argument("--dir", default=".")
     ap.add_argument("--runs", type=int, default=7)
     ap.add_argument("--max-load", type=float, default=0.5)
+    ap.add_argument("--noise", type=float, default=5.0, help="percent of one core others may use")
     ap.add_argument("--timeout", type=float, default=600, help="seconds, per run")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--ficus", default=os.path.join(WORK_ROOT, "bin", "elmficHead"), help="recorded, not run")
@@ -185,7 +218,7 @@ def main():
             f.write(markdown(doc))
     else:
         sys.stdout.write(markdown(doc))
-    bad = [r for r in doc["programs"] if r["status"] != "ok"]
+    bad = [r for r in doc["programs"] if r["status"] == "failed"]
     for r in bad:
         print("FAIL %s: %s" % (r["name"], r["error"]))
     print("bench: %d programs, %d failed%s" % (len(doc["programs"]), len(bad), " (dry)" if a.dry else ""))
