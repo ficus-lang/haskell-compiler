@@ -64,4 +64,20 @@ integ/dec16 cannot be translated: `Ficus.Mono.BorrowPath` had pairs of `Bool` in
 ## 6. Open
 
 - The monad still takes 12 % of test1 and 31 % of dx0: a closure and a result cell per step.
-- The two stack overflows: 2,000,000 steps, each a few C frames.
+- (closed by section 7) The two stack overflows: 2,000,000 steps, each a few C frames.
+
+## 7. T5-SO: the two stack overflows (2026-12-18, branch `fix/t5-so` from integ/dec21 e157747b, `bin/elmficT5SO`)
+
+Both compilers have the same guard, 2,000,000 steps a `unify` call (`Type.Unify.stepBudget`). The self-hosted one never reached it:
+the unifier calls the rest of its work from inside each step, and the store monad's bind is not a C tail call (the pair result is
+unboxed and boxed again), so no frame returns before the call ends. At the crash (case 2036) the 1023 MB stack held 1,242,731
+repetitions of one cycle, about 860 bytes each (a round of record rows: 6 binds, 2 `equivalent`). GHC's stack grows on the heap.
+
+Fix (`Type/Slice.hs`): every 1000th step returns the rest of its work (`Pause`) instead of doing it, and `unifyWith` runs it from
+the top. All frames return, because every continuation is called last. The order of the store operations and the step count are
+unchanged, so the answer is too. About 1 MB of stack a slice; a runaway makes 2000 slices.
+
+`tests/types` (287): the self-hosted compiler equals the Haskell one (exit code and text) in 286, GLSL is the other; the Haskell
+compiler's 287 are unchanged. User instructions, before and after: self-hosted test1 cold 17.254 / 17.268 G, dx0 cold 7.423 / 7.357 G,
+warm 4.888 / 4.877 G; Haskell 25.429 / 25.435 G, 3.654 / 3.659 G, 2.315 / 2.319 G. Peak memory, self-hosted: test1 153 to 99 MB,
+dx0 cold 142 to 69 MB (the stack that long unifications had touched).
