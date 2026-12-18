@@ -223,23 +223,31 @@ In an evaluation the parent swallows Ctrl+C (delegate_ctlc), the child ends with
 that `<cancelled>` (Linux: -2, unchanged). **node** is looked up in PATH only (`t5_win_which`, as since D3): a `node.exe` in the current
 folder is not taken, which Haskell's `findExecutable` (SearchPath) would do; `--interpreter` takes a whole path.
 
-**The Windows rules come from the system:** `Rules.answer` gets `Info.os == "mingw32"`, which t5 maps to `Kernel.IO.os`, a C constant
-by `#ifdef _WIN32` (`t5_io_os`). No flag or variable can set it on Linux.
+**The Windows rules come from the system:** `Rules.answer (Info.os == "mingw32")`; t5 maps it to `t5_io_os`, set by `#ifdef _WIN32`.
 
 **Tests under Wine 11.23** (`winsmoke.py` parts `repl` and `reactor`, new files `winrepl.py`, `winreactor.py`, `wincon.c`; the step winself runs
 the short form). `node.exe` is `winstand.exe` by that name: Linux's node runs the program and is killed when the stand-in ends. `wincon.exe`
 makes a console of its own, sets its code page, types key presses into it (`WriteConsoleInputW`: letters, Backspace, Enter, Ctrl+Z, the key
-Ctrl+C) and reads what the program wrote. RESULTS
+Ctrl+C) and reads what the program wrote. `repl` 42 checks: node (PATH, not the current folder, a whole path), the 34 scripts of
+replcmds.py byte for byte equal to the Linux compiler's, 5 consoles (code page 850 with é λ ü, Backspace, Ctrl+C at the prompt, in a
+multi-line input and in an evaluation, `<cancelled>` with the definitions kept, Ctrl+Z). `reactor` 147 checks: reactorcmds.py's requests
+equal to Linux's (or 404 by the Windows rules), 45 Windows paths, both addresses, Host, a port in use on 127.0.0.1 and ::1, Ctrl+C (C000013A). 0 failed.
 
-**Planted faults** (in the translated `Develop/Rules.fic`, ficus.exe rebuilt): FAULTS
+**Planted faults** (in the translated `Develop/Rules.fic`, ficus.exe rebuilt): without the device names, 1 check sees it (`/nul/` is served
+as a folder, 200: Wine has no other device files). Without the NUL check: not seen (147 pass), and no HTTP test can see it: `t5_serve.c`
+and Snap answer `%00` with 400 before Rules gets a path, on every system; only a direct call of `safePath` could.
 
 **Wine is not Windows here:** after a read that Ctrl+C ended, Wine's console gives the next line to that read (one line is lost; the Wine
 scripts type an empty line first, the kit does not); Ctrl+Z inside a line stops Wine's line editor; Wine turns the key Ctrl+C into the
 signal only while a read waits (the evaluation case sends the signal instead; the kit presses the key); Wine has no device files for names
 that are not there (`/con` is a 404 by being missing, not by the rule) and no PowerShell.
-**Windows' own, by design:** reports in error pages name `src\Bad.elm`; an index lists files in the order of the folder (Elm does not sort).
 
-**Kit** KIT
+**Windows' own, by design:** reports in error pages name `src\Bad.elm`; an index lists files in the order of the folder (Elm does not sort);
+`/NOTES.TXT` finds notes.txt and shows it as code (the type table knows `.txt` only, as in Elm).
+
+**Kit** `results/wind-kit/ficus-win-kit-WIN-D4B4-ffadfe57.zip` (run.bat): kit4.exe (windkit4.c, 101 checks: the 34 scripts through a pipe,
+5 consoles with the key Ctrl+C, 58 requests, port, Ctrl+C), reactor.ps1 (Invoke-WebRequest, 9), RUN.txt (repl at a console and in Windows Terminal,
+Edge, the firewall, by hand). Under Wine 99 of 101 pass; the 2 others are Wine's lost line.
 
 **Only real Windows can show:** conhost (and Windows Terminal) ending a read on Ctrl+C by itself, no line lost, the key Ctrl+C in an
 evaluation, the line history and editing keys, input in another code page typed on a real keyboard; whether the firewall asks on loopback
