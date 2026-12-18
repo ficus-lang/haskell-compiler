@@ -50,6 +50,7 @@ import qualified Elm.Magnitude as M
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified File
+import qualified Ficus.GitProblem as GitProblem
 import qualified Http
 import qualified Json.Decode as Decode
 import qualified Json.Encode as Encode
@@ -766,6 +767,7 @@ data Install
   | InstallUnknownPackageOnline Pkg.Name [Pkg.Name]
   | InstallUnknownPackageOffline Pkg.Name [Pkg.Name]
   | InstallBadDetails Details
+  | InstallGit GitProblem.Problem     -- REG-R1: a package from git
 
 
 installToReport :: Install -> Help.Report
@@ -911,6 +913,9 @@ installToReport exit =
 
     InstallBadDetails details ->
       toDetailsReport details
+
+    InstallGit problem ->
+      GitProblem.toReport problem
 
 
 
@@ -1681,6 +1686,7 @@ data Make
   | MakeCannotBuild BuildProblem
   | MakeBadGenerate Generate
   | MakeFicus [String]     -- Ficus: the specializer or the C generator refuses the program
+  | MakeGit GitProblem.Problem     -- REG-R1: a package from git
 
 
 makeToReport :: Make -> Help.Report
@@ -1692,6 +1698,9 @@ makeToReport make =
       in Help.docReport title Nothing
            (D.vcat (map D.fromChars (drop 1 (lines body) ++ more)))
            []
+
+    MakeGit problem ->
+      GitProblem.toReport problem
 
     MakeFicus msgs ->
       Help.docReport "FICUS: the program cannot be compiled to C yet" Nothing

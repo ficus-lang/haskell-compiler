@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages,commands,gui,native,repl,reactor] [--real DIR] [--short] [--winhost DIR] [--native PARTS]
+"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages,commands,gitpkg,gui,native,repl,reactor] [--real DIR] [--short] [--winhost DIR] [--native PARTS]
 WIN-D: the self-hosted compiler on Windows (winbuild.py), run under Wine, against a Linux compiler of the same commit.
 
 layer    wintest.c: the files, locks and processes of t5_win_*.c alone
@@ -13,6 +13,8 @@ packages an empty package home, filled from a package site on this computer (win
          certificate of our own (no login: Wine does not take a 407 for HTTPS): a project with elm/json and elm/html, the output and every file of the packages equal; a bad
          certificate and packages with paths that Windows must not write are refused, and leave nothing behind
 commands (WIN-D4a) `install`, `diff` and `bump` (pkgcmds.py) with the same site; `gui` without a host
+gitpkg   (REG-R1) gitpkgcmds.py: install and make with packages from git (git.exe a stand-in that runs Linux git): text, ficus.lock and the
+         cached trees equal to the Linux compiler's, so the tree hashes are the same on Windows (all cases, also with --short)
 gui      (WIN-D4c) `gui run` and `gui pack` with a fake host for Windows (wingui.py), `make --output=NAME.gui` without --target; --real DIR: apps made with the host's files
 native   winnative.py: programs built (which compiler, which name), run and tested by ficus.exe
 repl     (WIN-D4b-4) winrepl.py: node.exe through PATH, scripts on a pipe against the Linux compiler, a console typed at (wincon.c)
@@ -28,6 +30,7 @@ sys.path.insert(0, HERE)
 import e1build
 import e1smoke
 import pkgcmds
+import gitpkgcmds
 import wingui
 import winbuild
 import winnative
@@ -128,7 +131,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--work")
     ap.add_argument("--mingw", default=os.path.join(os.path.dirname(ROOT), "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
-    ap.add_argument("--only", default="layer,version,make,errors,net,packages,commands,gui,native,repl,reactor"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--native"); ap.add_argument("--real", default="", help="the host's files for Windows (gui-host-w4/dist): part gui makes apps with them")
+    ap.add_argument("--only", default="layer,version,make,errors,net,packages,commands,gitpkg,gui,native,repl,reactor"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--native"); ap.add_argument("--real", default="", help="the host's files for Windows (gui-host-w4/dist): part gui makes apps with them")
     ap.add_argument("--winhost", default=os.path.join(os.path.dirname(ROOT), "tools", "win-host", "llvm-mingw-20261202-ucrt-x86_64"), help="an llvm-mingw that runs on Windows; none: ''")
     a = ap.parse_args()
     work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="winsmoke.")); os.makedirs(work, exist_ok=True)
@@ -244,6 +247,9 @@ def main():
         pkgcmds.packages(say, command, ("win", "ref"), os.path.join(work, "commands"), certs, ("install", "diff", "bump"), a.short, lambda k, text: re.sub("-{2,}", "--", " ".join(text.replace("Z:\\", "\\").replace("\\", "/").split())))
         for args, code, has in ((["gui", "--help"], 0, "ficus gui pack PAGE.html"), (["gui", "run", "p.html"], 1, "NO GUI HOST")):
             got = run("win", args, work, homes["win"]); say(got[0] == code and has in got[1] + got[2], "ficus %s: exit %d" % (" ".join(args), code), repr(got))
+
+    if "gitpkg" in only:   # REG-R1
+        gitpkgcmds.wine(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, work, a.short)
 
     if "gui" in only:      # WIN-D4c
         wingui.gui(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, work, e1smoke.fresh_home, a.winhost if a.winhost and os.path.isdir(a.winhost) else None, a.short,

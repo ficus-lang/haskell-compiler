@@ -51,6 +51,7 @@ import qualified Compile
 import qualified Deps.Registry as Registry
 import qualified Deps.Solver as Solver
 import qualified Deps.Website as Website
+import qualified Ficus.GitPackages as GitPackages
 import qualified Elm.Constraint as Con
 import qualified Elm.Docs as Docs
 import qualified Elm.Interface as I
@@ -265,8 +266,9 @@ initEnv key root stuff =
                 Left problem ->
                   return $ Left $ Exit.DetailsCannotGetRegistry problem
 
-                Right (Solver.Env cache manager connection registry) ->
-                  return $ Right (Env key stuff cache manager connection registry, outline)
+                Right (Solver.Env cache manager connection registry0) ->
+                  do  registry <- GitPackages.addLocked root registry0     -- REG-R1: the git packages of ficus.lock
+                      return $ Right (Env key stuff cache manager connection registry, outline)
 
 
 

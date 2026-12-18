@@ -144,6 +144,7 @@ executable ficus
         Publish
         PublishGit
         PublishGuard
+        GitCommands
         Repl
         ReplEval
         ReplInput
@@ -425,6 +426,11 @@ executable ficus
         Ficus.BuildInfo
         Ficus.Dist
         Ficus.FsProblem
+        Ficus.TreeHash
+        Ficus.GitSource
+        Ficus.Lock
+        Ficus.GitProblem
+        Ficus.GitPackages
         Ficus.JsonMode
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
