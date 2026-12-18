@@ -9,9 +9,8 @@ and its extra test (below). **[S]** = checked in source. Costs in sessions.
   `Reporting.Exit.Help.reportToJson` over `Reporting.Error.toJson`: path, module, problems with `title`, `region`, `message` [S].
 - **Regions**: canonical expressions, patterns and definitions are `A.Located` [S `AST/Canonical.hs`].
 - **Types per node exist**: `Compile.typeCheckTyped` returns `Readout.Typed`, a map from `Key` (region start, end, node kind) to `TType`, for
-  every expression and pattern, plus `_defs` for every definition, locals included [S `Type/Recorder.hs`, `Type/Readout.hs`]. JS-d1 and
-  JsVecElab use it today. There is no `TYPED-IR-DESIGN.md`; this is the data source W7 §6 was missing.
-- **Self-hosted stdin**: only `t5_repl.c` reads fd 0 (line chunks) [S]; LSP framing (`Content-Length`, exact byte counts) needs a small reader.
+  every expression and pattern, plus `_defs` for every definition, locals included [S `Type/Recorder.hs`, `Type/Readout.hs`]. JS-d1 uses
+  it today. This is the data source W7 §6 was missing (`TYPED-IR-DESIGN.md` does not exist).
 - **elm-language-server with `ficus`** (ELMEXT-1): plain Elm keeps every feature. **Extra test**, `elmLS.disableElmLSDiagnostics: true`:
   (a) the "Shapes not defined" errors in `Main.elm` go (they were elm-ls's own); (b) a broken line in `Main.elm` (`TYPE ERROR: uncomment me`)
   reaches the compiler on save: the wrapper log has two `exit=1` calls (11:52, 11:53) with `UNEXPECTED CAPITAL LETTER` at 41:1, and that squiggle
@@ -22,13 +21,13 @@ and its extra test (below). **[S]** = checked in source. Costs in sessions.
 
 Same shape as `reactor` (D4b-3): **`Lsp.Rules`** (pure, translated by t5) decides every answer from a message and the server's state;
 **`Lsp.Transport`** reads and writes framed messages: `ByteString` IO in Haskell, a kernel twin in the self-hosted compiler
-(`Kernel/Lsp.fic` over ~60 lines of C that read exactly N bytes from fd 0, Linux and Windows).
+(`Kernel/Lsp.fic` over ~60 lines of C reading exactly N bytes from fd 0; today only `t5_repl.c` reads fd 0, in line chunks [S]).
 
 **Checking runs in a child** of the same executable (`ficus __lsp-check ROOT FILE...`, like `__reactor-page`): it builds through the cached
 `Details`, type checks the changed modules with `typeCheckTyped`, and writes per module the diagnostics and an **index** (symbols, uses to
 definitions, region to type), using the `Binary` code both compilers already share for `.elmi`. The parent keeps the indexes and answers
-queries from them. Reasons: a compiler crash (`T5.Crash` cannot be caught) costs one check, not the server; many compiles in one self-hosted
-process are untested (D4b); the cabal library split of W7 §8 is not needed for v1; one code path for both compilers. Cost: a process per save
+queries from them. Reasons: a crash (`T5.Crash` cannot be caught) costs one check, not the server; many compiles in one self-hosted process are
+untested (D4b); no cabal split (W7 §8) for v1; one code path. Cost: a process per save
 (`make` fully cached is 33 ms).
 
 **Release and self-hosting:** the Linux release can ship the Haskell `ficus lsp`; Windows ships the self-hosted compiler, so it needs the
@@ -39,11 +38,11 @@ twin. After self-hosting only the translated `Rules` and the twin remain, so not
 | | Initial | Ongoing | Self-hosting |
 |---|---|---|---|
 | **Own** (hand-written JSON-RPC on `compiler/src/Json`) | 4 (v1) | each language feature is already in the compiler | translated |
-| Fork elm-language-server | 6 to 10: tree-sitter grammar, `.fic` module lookup, `ficus.json`, its TypeScript type inference for Vector, sized ints, abilities, attached functions | every Ficus feature twice, in TS; rebases on upstream; node + tree-sitter toolchain | never |
-| Hybrid (fork for editing, `ficus` for diagnostics) | 3 to 5 (grammar must still change: (c) above) | grammar and lookup twice | never |
+| Fork elm-language-server | 6 to 10: grammar, `.fic` lookup, `ficus.json`, its TS type inference for Ficus types | every feature twice, in TS; upstream rebases | never |
+| Hybrid (fork for editing, `ficus` for diagnostics) | 3 to 5 (grammar still changes: (c)) | grammar twice | never |
 
 **Recommend own.** The compiler already has regions, types per node and JSON; the fork would re-implement the type system in TypeScript.
-No new Hackage dependency, so Q7 does not arise (the `lsp` package would not translate to Ficus anyway). Plain Elm projects keep using the
+No new Hackage dependency (Q7 does not arise; the `lsp` package would not translate anyway). Plain Elm projects keep using the
 Elm extension pointed at `ficus` (ELMEXT-1); that is the hybrid we get for free.
 
 ## 3. v1 features and their data
@@ -58,17 +57,16 @@ Elm extension pointed at `ficus` (ELMEXT-1); that is the hybrid we get for free.
 | Formatting | **not advertised** until `ficus format` exists (W7 §5); `.elm` users keep elm-format through the Elm extension; adding it later is 0.5 |
 | Projects | root = nearest `ficus.json` or `elm.json` above the file (as `Make` finds it); one state per root; `.elm` and `.fic` both |
 
-Positions: Elm columns count code points, LSP counts UTF-16 units: converted per line from the document text. Not v1: completion, rename,
-references, diagnostics while typing, workspace symbols.
+Positions: Elm columns are code points, LSP's UTF-16 units: converted per line. Not v1: completion, rename,
+references, diagnostics while typing.
 
 ## 4. Error tolerance
 
-**v1:** a module that does not parse keeps its **last good index**; hover and definition answer from it and say "(from the last successful
-check)"; positions that moved are accepted as wrong until the next good save. Diagnostics are always current.
+**v1:** a module that does not parse keeps its **last good index**; hover and definition answer from it, marked stale;
+moved positions stay wrong until the next good save. Diagnostics are always current.
 **Next (1.5):** **declaration-level recovery** around `Parse.Module`: cut the text at column-0 declaration starts (`where` blocks of attached
 functions are indented, so they stay with their type), parse header and pieces, report each bad piece, and give symbols and definitions
-from the good pieces. Type checking the rest with the bad declarations removed needs the "not defined" errors that name a removed declaration
-suppressed. Full tolerance (a CST with error nodes, shared with format (b)) belongs to the self-hosted stepper parser, as W7 §6 says.
+from the good pieces. Type checking without the bad declarations needs "not defined" errors for them suppressed. Full tolerance (a CST with error nodes, shared with format (b)) belongs to the self-hosted stepper parser, as W7 §6 says.
 
 ## 5. The VS Code extension
 
@@ -77,8 +75,7 @@ plus `where`, `extern`, sized literals, `1_000`, EXPECT pragmas); `vscode-langua
 document selector `ficus`, and `elm` when the root has `ficus.json` or `ficus.elmFiles` is on.
 **Coexistence:** the Elm extension stays for pure Elm projects. In a Ficus project both would serve `.elm` files: the README says to
 disable the Elm extension for that workspace, or set `elmLS.disableElmLSDiagnostics` (tested: (a), (b)).
-**Publishing:** `vsce package`/`vsce publish` under the publisher the user creates (Azure DevOps token); Open VSX for VSCodium optional.
-The extension is not part of self-hosting.
+**Publishing:** `vsce publish` under the user's publisher (Azure DevOps token); Open VSX for VSCodium optional.
 
 ## 6. Slices and tests
 
@@ -92,8 +89,8 @@ The extension is not part of self-hosting.
 
 **Test:** `ficus-tests/lsp/client.py`, a scripted client that starts `ficus lsp`, sends framed requests and compares answers with goldens:
 copies of projects A and B; parse error, type error, error in a `.fic` and in an imported module, fix clears; diagnostics must equal
-`make --report=json` of the same build (regions mapped); definition and hover at listed positions; a killed child; bad framing. Then a gate step,
-and the same script against the twin (as `reactorcmds.py` does).
+`make --report=json` of the same build (regions mapped); definition and hover at listed positions; a killed child; bad framing. A gate step; the same script runs
+against the twin.
 
 ## Questions
 
