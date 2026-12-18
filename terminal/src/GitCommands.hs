@@ -1,0 +1,131 @@
+{-# OPTIONS_GHC -Wall #-}
+-- | REG-R1 (docs/notes/REGISTRY.md §2): `install` and `make` with packages from git. An elm.json project without a "ficus" object
+-- goes to Install.run unchanged (and refuses what only Ficus has: a version, --update, --offline, --locked).
+module GitCommands
+  ( Args(..)
+  , Flags(..)
+  , install
+  , prepareMake
+  )
+  where
+
+
+import qualified Data.Map as Map
+
+import qualified Deps.Registry as Registry
+import qualified Deps.Solver as Solver
+import qualified Elm.Constraint as Con
+import qualified Elm.Outline as Outline
+import qualified Elm.Package as Pkg
+import qualified Elm.Version as V
+import qualified Ficus.Flags as Flags
+import qualified Ficus.GitPackages as GitPackages
+import qualified Ficus.GitProblem as P
+import qualified Ficus.Lock as Lock
+import qualified Install
+import qualified Reporting
+import qualified Reporting.Exit as Exit
+import qualified Reporting.Task as Task
+import qualified Root as R
+
+
+data Args
+  = NoArgs
+  | Install Pkg.Name
+  | InstallVersion Pkg.Name V.Version
+
+
+data Flags =
+  Flags
+    { _update :: Bool
+    , _offline :: Bool
+    }
+
+
+-- | `make`, before Details.load
+prepareMake :: R.Root -> R.Stuff -> Bool -> Bool -> IO (Either P.Problem ())
+prepareMake root stuff offline locked =
+  do  ficus <- GitPackages.isFicusProject root
+      if not ficus
+        then return (if offline || locked then Left (P.NotFicusProject "use --offline or --locked") else Right ())
+        else
+          do  Flags.setOffline offline
+              GitPackages.prepare root stuff offline locked
+
+
+install :: Args -> Flags -> IO ()
+install args (Flags update offline) =
+  do  maybeRoot <- R.findRoot
+      ficus <- maybe (return False) GitPackages.isFicusProject maybeRoot
+      case (maybeRoot, ficus, args) of
+        (Just root, True, Install pkg) -> ficusInstall root pkg Nothing update offline
+        (Just root, True, InstallVersion pkg vsn) -> ficusInstall root pkg (Just vsn) update offline
+        (_, _, InstallVersion _ _) -> refuse "give a version to `install`"
+        _ | update || offline -> refuse "use --update or --offline"
+        (_, _, Install pkg) -> Install.run (Install.Install pkg) ()
+        (_, _, NoArgs) -> Install.run Install.NoArgs ()
+
+
+refuse :: String -> IO ()
+refuse what =
+  Reporting.attempt Exit.installToReport (return (Left (Exit.InstallGit (P.NotFicusProject what))))
+
+
+type Task = Task.Task Exit.Install
+
+
+ficusInstall :: R.Root -> Pkg.Name -> Maybe V.Version -> Bool -> Bool -> IO ()
+ficusInstall root pkg given update offline =
+  Reporting.attempt Exit.installToReport $ Task.run $
+    do  Task.io (Flags.setOffline offline)
+        Solver.Env cache manager connection elmRegistry <- Task.eio Exit.InstallBadRegistry Solver.initEnv
+        registry <- Task.io (GitPackages.addLocked root elmRegistry)
+        let env = Solver.Env cache manager connection registry
+        locked <- Task.io (GitPackages.isLocked root pkg)
+        oldOutline <- Task.eio Exit.InstallBadOutline (Outline.read root)
+        let fromElm = not locked && maybe False (const True) (Registry.getVersions pkg elmRegistry)
+        case oldOutline of
+          _ | fromElm ->
+            case (given, oldOutline) of
+              (Just _, _) -> Task.throw (Exit.InstallGit (P.ElmPackageVersion pkg))
+              (Nothing, Outline.App outline) -> Install.attemptChanges root env oldOutline V.toChars =<< Install.makeAppPlan env pkg outline
+              (Nothing, Outline.Pkg outline) -> Install.attemptChanges root env oldOutline Con.toChars =<< Install.makePkgPlan env pkg outline
+
+          Outline.Pkg _ ->
+            Task.throw (Exit.InstallGit (P.GitIntoPackage pkg))
+
+          Outline.App outline@(Outline.AppOutline _ _ direct indirect testDirect testIndirect) ->
+            do  let current = Map.lookup pkg (Map.unions [ direct, indirect, testDirect, testIndirect ])
+                GitPackages.Fetched vsn entry <- Task.eio Exit.InstallGit (GitPackages.fetchForInstall root pkg given current update offline)
+                let gitEnv = Solver.Env cache manager connection (GitPackages.addVersions [ (pkg, vsn) ] registry)
+                case current of
+                  Just old | old == vsn ->
+                    Task.io $
+                      do  GitPackages.record root pkg entry
+                          putStrLn "It is already installed!"
+
+                  Just old ->
+                    do  let swap m = if Map.member pkg m then Map.insert pkg vsn m else m
+                        let newOutline = Outline.App outline
+                              { Outline._app_deps_direct = swap direct, Outline._app_deps_indirect = swap indirect
+                              , Outline._app_test_direct = swap testDirect, Outline._app_test_indirect = swap testIndirect }
+                        Install.attemptChanges root gitEnv oldOutline V.toChars
+                          (Install.Changes (Map.singleton pkg (Install.Change old vsn)) newOutline)
+                        recordIfThere root pkg vsn entry
+
+                  Nothing ->
+                    do  changes <- Install.makeAppPlan gitEnv pkg outline
+                        Install.attemptChanges root gitEnv oldOutline V.toChars changes
+                        recordIfThere root pkg vsn entry
+
+
+-- | the lock gets the entry once the application has the version (the user may have said no)
+recordIfThere :: R.Root -> Pkg.Name -> V.Version -> Lock.Entry -> Task ()
+recordIfThere root pkg vsn entry =
+  do  outline <- Task.io (Outline.read root)
+      case outline of
+        Right (Outline.App (Outline.AppOutline _ _ direct indirect testDirect testIndirect))
+          | Map.lookup pkg (Map.unions [ direct, indirect, testDirect, testIndirect ]) == Just vsn ->
+              Task.io (GitPackages.record root pkg entry)
+        _ ->
+          return ()

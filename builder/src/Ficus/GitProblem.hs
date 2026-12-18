@@ -1,0 +1,127 @@
+{-# OPTIONS_GHC -Wall #-}
+-- | REG-R1 (docs/notes/REGISTRY.md §2): what goes wrong with a git package, and its report.
+module Ficus.GitProblem
+  ( Problem(..)
+  , toReport
+  )
+  where
+
+
+import qualified Data.List as List
+
+import qualified Elm.Package as Pkg
+import qualified Elm.Version as V
+import qualified Reporting.Doc as D
+import qualified Reporting.Exit.Help as Help
+
+
+data Problem
+  = GitMissing
+  | MovedTag Pkg.Name V.Version String String String      -- url, the locked commit, the commit now
+  | MissingTag Pkg.Name V.Version String [V.Version]       -- url, the version tags there are
+  | NoVersionTags Pkg.Name String                          -- url
+  | TreeDiffers Pkg.Name V.Version String String String    -- url, the locked tree hash, the hash now
+  | BadTree Pkg.Name V.Version String String               -- the path (or ""), why
+  | GitFailed Pkg.Name String [String] String              -- url, git's arguments, git's stderr
+  | NotLocked Pkg.Name V.Version                           -- --locked, and no entry
+  | OfflineMissing Pkg.Name V.Version                      -- --offline, and the commit is not in the mirror
+  | BadLock
+  | ElmPackageVersion Pkg.Name                             -- a version given for a package of Elm's site
+  | GitIntoPackage Pkg.Name                                -- install into a package (ranges: R2)
+  | NotFicusProject String                                 -- what was asked: a version, --update, ...
+
+
+toReport :: Problem -> Help.Report
+toReport problem =
+  case problem of
+    GitMissing ->
+      Help.report "GIT NOT FOUND" Nothing
+        "This project uses packages from git repositories, but I cannot find `git` on your PATH."
+        [ D.reflow "Install git (on Windows: Git for Windows, which puts git.exe on the PATH) and try again." ]
+
+    MovedTag pkg vsn url locked now ->
+      Help.report "MOVED TAG" (Just "ficus.lock")
+        ("The tag " ++ V.toChars vsn ++ " of " ++ Pkg.toChars pkg ++ " points at a different commit than when it was locked:")
+        [ D.indent 4 $ D.vcat
+            [ D.fromChars ("locked:  " ++ short locked ++ "  (ficus.lock)")
+            , D.fromChars ("now:     " ++ short now ++ "  (" ++ url ++ ")")
+            ]
+        , D.reflow ("A published version must never change, so I will not use it. If you trust the new commit, run `ficus install --update "
+            ++ Pkg.toChars pkg ++ "`. Ask the author why the tag moved.")
+        ]
+
+    MissingTag pkg vsn url versions ->
+      Help.report "MISSING TAG" (Just "ficus.lock")
+        ("I need " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ ", but " ++ url ++ " has no tag " ++ V.toChars vsn ++ " or v" ++ V.toChars vsn ++ ".")
+        [ if null versions
+            then D.reflow "It has no version tags at all."
+            else D.reflow ("Its version tags are: " ++ List.intercalate ", " (map V.toChars (List.sort versions)))
+        , D.reflow ("If the package is in your cache, `--offline` still builds. Otherwise pick another version with `ficus install --update "
+            ++ Pkg.toChars pkg ++ " X.Y.Z`.")
+        ]
+
+    NoVersionTags pkg url ->
+      Help.report "NO VERSIONS" Nothing
+        (url ++ " has no tag that names a version (X.Y.Z or vX.Y.Z), so I cannot install " ++ Pkg.toChars pkg ++ " from it.")
+        [ D.reflow "A version of a package is a tag of its repository, like 1.0.0." ]
+
+    TreeDiffers pkg vsn url locked now ->
+      Help.report "CHANGED TREE" (Just "ficus.lock")
+        ("The files of " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ " are not the ones that were locked:")
+        [ D.indent 4 $ D.vcat
+            [ D.fromChars ("locked:  " ++ locked ++ "  (ficus.lock)")
+            , D.fromChars ("now:     " ++ now ++ "  (" ++ url ++ ")")
+            ]
+        , D.reflow "I removed the copy in the package cache and fetched it again, and it still differs, so I will not use it. A published version must never change."
+        , D.reflow ("If you trust the new files, run `ficus install --update " ++ Pkg.toChars pkg ++ "`.")
+        ]
+
+    BadTree pkg vsn path why ->
+      Help.report "PACKAGE REFUSED" Nothing
+        ("I cannot use " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ (if null path then "" else ": the file " ++ path) ++ " " ++ why ++ ".")
+        [ D.reflow "A package's files must be the same on every system, so I refuse symbolic links and names that some systems cannot keep." ]
+
+    GitFailed pkg url args err ->
+      Help.report "GIT FAILED" Nothing
+        ("I ran git for " ++ Pkg.toChars pkg ++ " (" ++ url ++ ") and it failed:")
+        [ D.indent 4 $ D.fromChars ("git " ++ unwords args)
+        , D.indent 4 $ D.vcat (map D.fromChars (take 12 (lines err)))
+        , D.reflow "Is the repository there, and public? Are you online? (`--offline` uses only what is in the cache.)"
+        ]
+
+    NotLocked pkg vsn ->
+      Help.report "NOT IN FICUS.LOCK" (Just "ficus.lock")
+        ("Your project needs " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ " from git, but ficus.lock does not have it, and --locked does not let me add it.")
+        [ D.reflow ("Run `ficus install " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ "` and commit ficus.lock.") ]
+
+    OfflineMissing pkg vsn ->
+      Help.report "NOT IN THE CACHE" Nothing
+        ("With --offline I can only use what is in the package cache, and " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ " is not there.")
+        [ D.reflow "Run the command once without --offline." ]
+
+    BadLock ->
+      Help.report "BAD FICUS.LOCK" (Just "ficus.lock")
+        "I cannot read ficus.lock: it is not a lock file of this compiler."
+        [ D.reflow "It is written by `ficus install` and `ficus make`. If it was edited by hand, take it back from version control, or remove it and run `ficus install` for each git package again." ]
+
+    ElmPackageVersion pkg ->
+      Help.report "VERSION OF AN ELM PACKAGE" Nothing
+        (Pkg.toChars pkg ++ " is a package of Elm's site, and I install those without a version.")
+        [ D.indent 4 $ D.green (D.fromChars ("ficus install " ++ Pkg.toChars pkg))
+        , D.reflow "A version is given only for a package from git."
+        ]
+
+    GitIntoPackage pkg ->
+      Help.report "GIT PACKAGE IN A PACKAGE" Nothing
+        ("I cannot add " ++ Pkg.toChars pkg ++ ", a package from git, to a package yet: a package depends on ranges of versions, and ranges of git tags come later.")
+        [ D.reflow "An application can depend on it." ]
+
+    NotFicusProject what ->
+      Help.report "NOT A FICUS PROJECT" Nothing
+        ("I can only " ++ what ++ " in a Ficus project: one with a ficus.json, or a \"ficus\" object in its elm.json.")
+        [ D.reflow "Packages from git, versions given to `install`, and --update, --offline and --locked are Ficus things. An elm.json project without a \"ficus\" object works as with Elm." ]
+
+
+short :: String -> String
+short =
+  take 8
