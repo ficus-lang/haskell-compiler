@@ -45,7 +45,7 @@ def main():
     for name, path in targets:
         cmd = command("wasmtime" if name == "wasmtime" else "native", path, path)
         d = os.path.join(work, name); os.makedirs(d, exist_ok=True)
-        rows = {"cold": [], "warm": [], "error": []}
+        rows = {"cold": [], "warm": [], "edit": [], "edit_error": [], "error": []}
         for i in range(runs):
             proj, home = setup(os.path.join(d, "run"), "app")
             env = dict(os.environ, ELM_HOME=home); env.pop("FICUS_HOME", None)
@@ -53,6 +53,13 @@ def main():
             if os.path.exists(os.path.join(proj, "main.js")): shutil.copy(os.path.join(proj, "main.js"), os.path.join(d, "main.js")); os.remove(os.path.join(proj, "main.js"))
             rows["warm"].append(timed(cmd(proj, home), proj, env, os.path.join(d, "warm%d.log" % i)))
             if os.path.exists(os.path.join(proj, "main.js")): shutil.copy(os.path.join(proj, "main.js"), os.path.join(d, "main-warm.js"))
+            # the playground's loop: packages built, Main edited (a comment added: Main is compiled again), then a type error in it
+            main = os.path.join(proj, "src", "Main.elm")
+            open(main, "a").write("\n-- edited %d\n" % i)
+            rows["edit"].append(timed(cmd(proj, home), proj, env, os.path.join(d, "edit%d.log" % i)))
+            shutil.copy(os.path.join(HERE, "apperr", "src", "Main.elm"), main)
+            rows["edit_error"].append(timed(cmd(proj, home), proj, env, os.path.join(d, "edit_error%d.log" % i)))
+            open(os.path.join(d, "edit_error.txt"), "w").write(rows["edit_error"][-1]["said"])
             proj, home = setup(os.path.join(d, "run"), "apperr")
             env["ELM_HOME"] = home
             rows["error"].append(timed(cmd(proj, home), proj, env, os.path.join(d, "error%d.log" % i)))
