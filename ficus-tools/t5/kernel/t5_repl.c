@@ -5,15 +5,17 @@
    Linux and macOS: while this waits for input, SIGINT is caught. The program has more than one thread and the signal can be delivered to any of
    them, so a read that ends with EINTR is not what tells: the handler writes a byte to a pipe and a "\\n" to the terminal (so that the next prompt
    is on a line of its own, as Haskeline's does), and poll waits for the pipe and for fd 0. On a terminal the end of the input (Ctrl+D) is also
-   followed by a "\\n". Windows: no Ctrl+C here yet (WIN-D4b-4). The runtime's fic_stdin.h is not used: the repl is the only thing that reads fd 0
+   followed by a "\\n". Windows (WIN-D4b-4): t5_repl_win.h. The runtime's fic_stdin.h is not used: the repl is the only thing that reads fd 0
    in this program. Input beyond the line is kept for the next call. */
 #include "fic_ffi.h"
 #include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #ifdef _WIN32
-#include <io.h>
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #else
 #include <fcntl.h>
 #include <poll.h>
@@ -75,24 +77,48 @@ static int take_line(fic_str *ok) {
   return 1;
 }
 
+/* the end of the input: a last line without "\n" comes as a line first */
+static int end_of_input(fic_str *ok) {
+  if (kept_n) {
+    reply(ok, 'L', kept, kept_n);
+    kept_n = 0;
+    return 0;
+  }
+  return reply(ok, 'E', "", 0);
+}
+
+static void keep(const char *text, size_t n) {
+  if (kept_n + n > kept_cap) {
+    kept_cap = (kept_n + n) * 2;
+    kept = realloc(kept, kept_cap);
+    if (kept == NULL) abort();
+  }
+  memcpy(kept + kept_n, text, n);
+  kept_n += n;
+}
+
+#ifdef _WIN32
+#include "t5_repl_win.h"
+
 int t5_repl_read(fic_str *ok, fic_str *err) {
-#ifndef _WIN32
-  struct sigaction on, before;
-#endif
   (void)err;
   if (take_line(ok)) return 0;
-#ifndef _WIN32
+  return win_read(ok);
+}
+#else
+int t5_repl_read(fic_str *ok, fic_str *err) {
+  struct sigaction on, before;
+  (void)err;
+  if (take_line(ok)) return 0;
   if (wake_up_pipe() != 0) return reply(ok, 'E', "", 0);
   drain();
   memset(&on, 0, sizeof on);
   on.sa_handler = on_interrupt;
   sigemptyset(&on.sa_mask);
   sigaction(SIGINT, &on, &before);
-#endif
   for (;;) {
     char chunk[4096];
     long got;
-#ifndef _WIN32
     struct pollfd pf[2];
     pf[0].fd = 0; pf[0].events = POLLIN; pf[0].revents = 0;
     pf[1].fd = wake[0]; pf[1].events = POLLIN; pf[1].revents = 0;
@@ -109,34 +135,17 @@ int t5_repl_read(fic_str *ok, fic_str *err) {
     }
     got = (long)read(0, chunk, sizeof chunk);
     if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue;
-#else
-    got = _read(0, chunk, sizeof chunk);
-#endif
     if (got <= 0) {
-#ifndef _WIN32
       sigaction(SIGINT, &before, NULL);
       if (got == 0 && !kept_n && isatty(0)) { ssize_t ignored = write(1, "\n", 1); (void)ignored; }
-#endif
-      if (kept_n) {                        /* the last line has no "\n" */
-        reply(ok, 'L', kept, kept_n);
-        kept_n = 0;
-        return 0;
-      }
-      return reply(ok, 'E', "", 0);
+      return end_of_input(ok);
     }
-    if (kept_n + (size_t)got > kept_cap) {
-      kept_cap = (kept_n + (size_t)got) * 2;
-      kept = realloc(kept, kept_cap);
-      if (kept == NULL) abort();
-    }
-    memcpy(kept + kept_n, chunk, (size_t)got);
-    kept_n += (size_t)got;
+    keep(chunk, (size_t)got);
     if (memchr(kept + kept_n - (size_t)got, '\n', (size_t)got)) {
-#ifndef _WIN32
       sigaction(SIGINT, &before, NULL);
-#endif
       take_line(ok);
       return 0;
     }
   }
 }
+#endif

@@ -355,6 +355,7 @@ data Publish
   | PublishBadDetails Details
   | PublishMustHaveLatestRegistry RegistryProblem
   | PublishApplication
+  | PublishFicusPackage FilePath String     -- PUB-0: the file, what only Ficus has
   | PublishNotInitialVersion V.Version
   | PublishAlreadyPublished V.Version
   | PublishInvalidBump V.Version V.Version
@@ -404,6 +405,15 @@ publishToReport publish =
 
     PublishApplication ->
       Help.report "UNPUBLISHABLE" Nothing "I cannot publish applications, only packages!" []
+
+    PublishFicusPackage file what ->
+      Help.report "FICUS PACKAGE" (Just file)
+        "I cannot publish this package: it is a Ficus package, and Ficus packages cannot go to Elm's package site."
+        [ D.reflow $ "It " ++ what ++ "."
+        , D.reflow $
+            "Nothing was sent. A package of Elm code only publishes as before. There is no package site for\
+            \ Ficus packages yet."
+        ]
 
     PublishNotInitialVersion vsn ->
       Help.docReport "INVALID VERSION" Nothing

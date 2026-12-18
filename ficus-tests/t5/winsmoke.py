@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages,commands,gui,native] [--real DIR] [--short] [--winhost DIR] [--native PARTS]
+"""winsmoke.py --exe ficus.exe --ref FICUS [--mingw CLANG] [--zlib DIR] [--work DIR] [--only layer,version,make,errors,net,packages,commands,gui,native,repl,reactor] [--real DIR] [--short] [--winhost DIR] [--native PARTS]
 WIN-D: the self-hosted compiler on Windows (winbuild.py), run under Wine, against a Linux compiler of the same commit.
 
 layer    wintest.c: the files, locks and processes of t5_win_*.c alone
@@ -15,8 +15,11 @@ packages an empty package home, filled from a package site on this computer (win
 commands (WIN-D4a) `install`, `diff` and `bump` (pkgcmds.py) with the same site; `gui` without a host
 gui      (WIN-D4c) `gui run` and `gui pack` with a fake host for Windows (wingui.py), `make --output=NAME.gui` without --target; --real DIR: apps made with the host's files
 native   winnative.py: programs built (which compiler, which name), run and tested by ficus.exe
+repl     (WIN-D4b-4) winrepl.py: node.exe through PATH, scripts on a pipe against the Linux compiler, a console typed at (wincon.c)
+reactor  (WIN-D4b-4) winreactor.py: requests against the Linux reactor, the Windows path rules, both loopback addresses, a port in use, Ctrl+C
 --short (the gate step, winself.py): hello, and one program in the folder with a space; three programs that do not compile; one bad
-         certificate, one hostile archive; commands: three of install, three of diff, two of bump; native: one name of the output, PATH and no compiler, the message for a .bat, run, test, a shim, Ctrl+C.
+         certificate, one hostile archive; commands: three of install, three of diff, two of bump; native: one name of the output, PATH and no compiler, the message for a .bat, run, test, a shim, Ctrl+C;
+         repl: node, ten scripts, two consoles; reactor: the Windows names, both addresses, a port in use, Ctrl+C.
 Each compiler has its own copy of elm-home-difftest (packages, nothing compiled); nothing here leaves this computer."""
 import argparse, filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
@@ -29,6 +32,8 @@ import wingui
 import winbuild
 import winnative
 import winnet
+import winreactor
+import winrepl
 
 ROOT = e1build.ROOT
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900"]
@@ -123,7 +128,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--work")
     ap.add_argument("--mingw", default=os.path.join(os.path.dirname(ROOT), "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
-    ap.add_argument("--only", default="layer,version,make,errors,net,packages,commands,gui,native"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--native"); ap.add_argument("--real", default="", help="the host's files for Windows (gui-host-w4/dist): part gui makes apps with them")
+    ap.add_argument("--only", default="layer,version,make,errors,net,packages,commands,gui,native,repl,reactor"); ap.add_argument("--short", action="store_true"); ap.add_argument("--zlib"); ap.add_argument("--native"); ap.add_argument("--real", default="", help="the host's files for Windows (gui-host-w4/dist): part gui makes apps with them")
     ap.add_argument("--winhost", default=os.path.join(os.path.dirname(ROOT), "tools", "win-host", "llvm-mingw-20261202-ucrt-x86_64"), help="an llvm-mingw that runs on Windows; none: ''")
     a = ap.parse_args()
     work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="winsmoke.")); os.makedirs(work, exist_ok=True)
@@ -246,6 +251,11 @@ def main():
 
     if "native" in only:
         winnative.native(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, e1smoke.fresh_home, work, a.short, a.winhost if a.winhost and os.path.isdir(a.winhost) else None, a.native and a.native.split(","))
+
+    if "repl" in only:       # WIN-D4b-4
+        winrepl.repl(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, e1smoke.fresh_home, work, a.short)
+    if "reactor" in only:
+        winreactor.reactor(say, captured, dos, wenv, os.path.abspath(a.exe), os.path.abspath(a.ref), a.mingw, work, a.short)
 
     subprocess.run(["wineserver", "-k"], env=wenv, capture_output=True)
     print("winsmoke: %d checks, %d failed" % (count, bad))

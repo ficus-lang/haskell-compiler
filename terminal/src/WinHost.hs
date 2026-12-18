@@ -8,6 +8,7 @@ module WinHost
   , percentNote
   , noCompiler
   , exitText
+  , endedByCtrlC
   , ccHelp
   )
   where
@@ -129,6 +130,12 @@ exitText n
   | otherwise = "signal " ++ show (negate n)
   where
     hex k x = if k == (0 :: Int) then "" else hex (k - 1) (x `div` 16) ++ [ Char.toUpper (Char.intToDigit (x `mod` 16)) ]
+
+
+-- | a child that Ctrl+C ended: SIGINT on Linux (-2); STATUS_CONTROL_C_EXIT (0xC000013A) on Windows (WIN-D4b-4)
+endedByCtrlC :: Int -> Bool
+endedByCtrlC n =
+  if onWindows then n == -1073741510 else n == -2
 
 
 -- | the help of `run --cc` and `test --cc`

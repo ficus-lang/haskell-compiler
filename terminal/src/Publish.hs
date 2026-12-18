@@ -14,7 +14,6 @@ import qualified System.Directory as Dir
 import qualified System.Exit as Exit
 import qualified System.Info as Info
 import qualified System.IO as IO
-import qualified System.Process as Process
 
 import qualified Build
 import qualified Deps.Bump as Bump
@@ -31,6 +30,8 @@ import qualified File
 import qualified Http
 import qualified Json.Decode as D
 import qualified Json.String as Json
+import qualified PublishGit
+import qualified PublishGuard
 import qualified Reporting
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
@@ -72,6 +73,9 @@ getEnv :: Task.Task Exit.Publish Env
 getEnv =
   do  root <- Task.mio Exit.PublishNoOutline $ R.findRoot
       cache <- Task.io $ R.getPackageCache
+      -- PUB-0: before the first request: a Ficus package does not go to Elm's package site
+      mark <- Task.io $ PublishGuard.check root cache
+      mapM_ (\(file, what) -> Task.throw (Exit.PublishFicusPackage file what)) mark
       manager <- Task.io $ Http.getManager
       registry <- Task.eio Exit.PublishMustHaveLatestRegistry $ R.withRegistryLock cache $ \writer -> Registry.latest writer manager cache
       outline <- Task.eio Exit.PublishBadOutline $ Outline.read root
@@ -199,18 +203,7 @@ getGit =
           Task.throw Exit.PublishNoGit
 
         Just git ->
-          return $ Git $ \args ->
-            let
-              process =
-                (Process.proc git args)
-                  { Process.std_in  = Process.CreatePipe
-                  , Process.std_out = Process.CreatePipe
-                  , Process.std_err = Process.CreatePipe
-                  }
-            in
-            Process.withCreateProcess process $ \_ _ _ handle ->
-              Process.waitForProcess handle
-
+          return $ Git (PublishGit.run git)
 
 
 -- VERIFY GITHUB TAG
