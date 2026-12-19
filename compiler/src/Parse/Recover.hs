@@ -163,8 +163,9 @@ firstParsing parse header piece candidates =
             _ -> return (Just body)
 
 
--- | a value: its annotation and a definition that never ends, or the definition alone; a custom type: a type with no known
--- constructor. A type alias and a port have no stub.
+-- | a value: its annotation and a definition that never ends, or the definition alone; a custom type: its first lines that
+-- parse (the constructors and members above the mistake), or a type with no known constructor. A type alias and a port have
+-- no stub.
 stubs :: Piece -> [[[Char]]]
 stubs (Piece _ _ body) =
   let
@@ -180,7 +181,8 @@ stubs (Piece _ _ body) =
       case words_ first of
         "type" : "alias" : _ -> []
         "type" : name : rest ->
-          [ pad (before ++ [ "type " ++ List.unwords (name : takeWhile (/= "=") rest) ++ " = ZzStub" ++ name ]) ]
+          [ pad (before ++ firstLines (length code) count code) | count <- [ length code - 1, length code - 2 .. 1 ] ]
+          ++ [ pad (before ++ [ "type " ++ List.unwords (name : takeWhile (/= "=") rest) ++ " = ZzStub" ++ name ]) ]
 
         "port" : _ -> []
         "extern" : _ -> []
@@ -199,6 +201,22 @@ stubs (Piece _ _ body) =
 
         [] ->
           []
+
+
+
+-- | the first `count` lines of a type; a `where` member whose annotation is the last of them gets a definition on the next
+firstLines :: Int -> Int -> [[Char]] -> [[Char]]
+firstLines size count code =
+  let
+    kept = take count code
+    line = concat (take 1 (reverse kept))
+    (indent, rest) = span Char.isSpace line
+    name = concat (take 1 (words_ rest))
+    member = count < size && not (null indent) && isLowerName name && isAnnotation name [ rest ]
+  in
+  if member
+    then kept ++ [ indent ++ name ++ " = let zzStub () = zzStub () in zzStub ()" ]
+    else kept
 
 
 

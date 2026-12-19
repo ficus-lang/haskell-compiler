@@ -179,6 +179,7 @@ comesFrom :: Recover.Names -> Naming.Error -> Bool
 comesFrom (Recover.Names values types ctors) e =
   case e of
     Naming.NotFoundVar _ Nothing name _ -> elem (N.toChars name) values
+    Naming.NotFoundVar _ (Just prefix) _ _ -> elem (Module.prefixToChars prefix) types      -- `Type.member`
     Naming.NotFoundType _ Nothing name _ -> elem (T.nameToChars name) types
     Naming.NotFoundVariant _ Nothing name _ -> elem (N.toChars name) ctors
     Naming.NotFoundMember _ tipe _ _ -> elem tipe types

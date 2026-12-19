@@ -377,7 +377,10 @@ def mixed(exe, env, root):
     check("symbols: a file that is not open is read; a record alias", r and names(r.get("result", [])) == [("P", 23, []), ("size", 13, [])], r)
     write(other, "module Other exposing (..)\n\nf = (\n")
     r = s.symbols(other)
-    check("symbols: a module that does not parse has none", r and r.get("result") == [], r)
+    check("symbols: a broken declaration is listed", r and names(r.get("result", [])) == [("f", 13, [])], r)
+    write(other, "module Other exposing (\n\nf = 1\n")
+    r = s.symbols(other)
+    check("symbols: a module with a broken header has none", r and r.get("result") == [], r)
     os.remove(other)
 
     s.notify("textDocument/didClose", {"textDocument": {"uri": uri(shapes)}})
@@ -548,8 +551,18 @@ def answers(exe, env, root, label, mixed_project):
     write(counter, good.replace("count + delta", "count + delta )"))
     s.save(counter)
     s.diagnostics()
+    check(label + ": nothing to say inside the broken declaration",
+          s.query("hover", counter, "count + delta", offset=8)["result"] is None)
+    r = s.query("hover", counter, "wrap w =")["result"]
+    check(label + ": a declaration beside it is not stale", r is not None and r["stale"] is False, r)
+    write(counter, good)
+    s.save(counter)
+    s.diagnostics()
+    write(counter, good.replace("module Counter exposing (", "module Counter exposing ((", 1))
+    s.save(counter)
+    s.diagnostics()
     r = s.query("hover", counter, "count + delta", offset=8)["result"]
-    check(label + ": after a syntax error the answer is stale", r is not None and r["stale"] is True
+    check(label + ": after a header error the answer is stale", r is not None and r["stale"] is True
           and r["contents"]["value"] == fence("delta : Int") + "\n\n_stale: the file changed since the last successful check_", r)
     r = s.goto(counter, "count + delta", offset=8)
     check(label + ": a stale definition", r is not None and r["stale"] is True, r)
@@ -764,7 +777,10 @@ def symbol_cache(exe, env, root):
     check("symbols: of the open buffer, not yet saved", [n[0] for n in names(now)] == [n[0] for n in names(good)] + ["added"], names(now))
     s.change(main, read(main) + "\nbroken = (\n")
     kept = s.symbols(main)["result"]
-    check("symbols: a buffer that does not parse keeps the last good ones", kept == now, names(kept))
+    check("symbols: a broken declaration keeps its entry", [n[0] for n in names(kept)][-1] == "broken"
+          and names(kept)[:-1] == names(good), names(kept))
+    s.change(main, read(main).replace("module Main exposing (main)", "module Main exposing (main"))
+    check("symbols: a broken header keeps the last good ones", s.symbols(main)["result"] == kept, names(s.symbols(main)["result"]))
     s.stop()
 
 
