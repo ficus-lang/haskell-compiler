@@ -13,6 +13,7 @@ import Terminal
 import Commands (bump, diff, gui, init, install, intro, make, outro, reactor, reflow, repl, run, stack, test, versionCmd)     -- T5-E1: the commands that the translated compiler has too
 
 import qualified GuiCmd
+import qualified Lsp.Server as Server
 import qualified Publish
 import qualified Run
 
@@ -27,6 +28,7 @@ main =
   do  argStrings <- Env.getArgs
       case argStrings of
         "gui" : rest -> GuiCmd.run (GuiCmd.parse rest)     -- G1: before Terminal, the host's own flags pass through
+        "__lsp-check" : rest -> Server.child rest          -- L1: one check of `lsp`, in a process of its own
         _ ->
           do  let (ours, progArgs) = case argStrings of
                                        "run" : rest -> let (before, after) = Run.splitArgs rest in ("run" : before, after)
@@ -49,7 +51,26 @@ commands progArgs =
     , bump
     , diff
     , publish
+    , lsp
     ]
+
+
+-- LSP (not in Commands: the translated compiler has no language server until L5)
+
+
+lsp :: Terminal.Command
+lsp =
+  let
+    details =
+      "The `lsp` command is the language server of Ficus, for editors: it speaks the Language Server Protocol on standard\
+      \ input and output. It reports the errors of a project when a file is opened or saved, and the declarations of a file."
+
+    example =
+      reflow "An editor starts it: ficus lsp"
+  in
+  Terminal.command "lsp" Uncommon details example noArgs
+    (flags Server.Flags |-- onOff "stdio" "Standard input and output; this is the only transport.")
+    Server.run
 
 
 -- PUBLISH

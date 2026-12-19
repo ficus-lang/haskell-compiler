@@ -6,6 +6,8 @@ module Compile
   , compileWith
   , compileTypedWith
   , compileJs
+  , canonicalize
+  , typeCheckTyped
   )
   where
 
