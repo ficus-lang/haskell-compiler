@@ -42,7 +42,7 @@ app.ports.toJs.subscribe(async (m) => {
     const r = await b.compile({ main: m.main, files: { [m.main]: m.source } });
     if (b !== backend) return;
     if (r.ok) run(frame(), r.js);
-    pg.results.push({ main: m.main, ok: r.ok, ms: r.ms, totalMs: r.totalMs, jsBytes: r.js ? r.js.length : 0, at: performance.now() });
+    pg.results.push({ main: m.main, ok: r.ok, ms: r.ms, totalMs: r.totalMs, jsBytes: r.js ? r.js.length : 0, text: r.ok ? "" : String(r.text || "").slice(0, 2000), at: performance.now() });
     send({ kind: "result", ok: r.ok, ms: r.ms, totalMs: r.totalMs, report: r.report, text: r.text || "" });
   } else if (m.kind === "share") {
     const ext = m.main.split(".").pop();

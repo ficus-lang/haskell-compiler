@@ -20,7 +20,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 P=$ROOT/ficus-tools/pg
 S=${S:?set S to a scratch directory}
 OUT=${OUT:-$S/pg}
-STACK=${STACK:-2097152}     # PG-1: 1,920 KB is the smallest that passes (64 KB steps; 1,856 KB traps in the cold package build)
+STACK=${STACK:-4194304}     # PG-2: 4 MB (any program that imports Vector needs 2.05 MB; PG-1 had 2 MB: 1,920 KB passes the cold package build)
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 --"
 wait_mem() {
   while [ "$(free -m | awk '/^Mem:/{print $7}')" -lt 8192 ]; do echo "waiting for 8 GB available ($(date +%T))"; sleep 60; done

@@ -55,16 +55,23 @@ export class MemFS {
     if (!node.dir) { yield [path, node.data.subarray(0, node.size)]; return; }
     for (const [k, v] of node.dir) yield* this.files(path.replace(/\/$/, "") + "/" + k, v);
   }
-  // the files of a ustar archive (Uint8Array) below `at`
+  // the files of a ustar archive (Uint8Array) below `at`. PG-2: a pax header (type x) with "mtime=SECONDS.NANOSECONDS" gives
+  // the next file that modification time exactly (a project's elm-stuff records its sources' times: prebuild_project.mjs);
+  // the clock then continues after the latest time restored, so later writes are still newer.
   untar(tar, at = "/") {
     const dec = new TextDecoder();
     const str = (o, n) => { const s = dec.decode(tar.subarray(o, o + n)); const z = s.indexOf("\0"); return z < 0 ? s : s.slice(0, z); };
-    let o = 0, count = 0;
+    let o = 0, count = 0, pax = null;
     while (o + 512 <= tar.length && tar[o] !== 0) {
       const name = str(o, 100), prefix = str(o + 345, 155), size = parseInt(str(o + 124, 12).trim() || "0", 8), type = String.fromCharCode(tar[o + 156]);
       const full = at.replace(/\/$/, "") + "/" + (prefix ? prefix + "/" : "") + name;
       o += 512;
-      if (type === "0" || type === "\0") { this.writeFile(full, tar.slice(o, o + size)); count++; }
+      if (type === "x") pax = paxMtime(dec.decode(tar.subarray(o, o + size)));
+      else if (type === "0" || type === "\0") {
+        this.writeFile(full, tar.slice(o, o + size)); count++;
+        if (pax !== null) { this.walk(full)[2].mtime = pax; if (pax >= stamp) stamp = pax + 1000n; }
+        pax = null;
+      }
       else if (type === "5") this.mkdirp(full.split("/").filter(Boolean));
       o += Math.ceil(size / 512) * 512;
     }
@@ -286,6 +293,12 @@ export class Wasi {
     wa[0].dir.delete(wa[1]); wb[0].dir.set(wb[1], wa[2]); return E.SUCCESS;
   }
   w_path_readlink() { return E.INVAL; }
+}
+
+// the mtime of a pax extended header ("LEN mtime=S.FRACTION\n" records) in nanoseconds, or null
+function paxMtime(text) {
+  const m = /(?:^|\n)\d+ mtime=(\d+)(?:\.(\d{1,9}))?\n/.exec(text);
+  return m ? BigInt(m[1]) * 1000000000n + BigInt((m[2] || "").padEnd(9, "0")) : null;
 }
 
 function grow(f, need) {

@@ -11,7 +11,11 @@ const HARNESS = `
   window.addEventListener("unhandledrejection", function (e) { post({ pg: "error", message: String(e.reason && e.reason.stack || e.reason) }); });
   ["log", "info", "warn", "error"].forEach(function (k) {
     var f = console[k];
-    console[k] = function () { post({ pg: "console", text: Array.prototype.map.call(arguments, String).join(" ") }); return f.apply(console, arguments); };
+    console[k] = function () {
+      var text = Array.prototype.map.call(arguments, String).join(" ");
+      if (!/^Compiled in DEV mode/.test(text)) post({ pg: "console", text: text });   // Elm's notice for every program without --optimize
+      return f.apply(console, arguments);
+    };
   });
   var timer = 0, send = function () { timer = 0; post({ pg: "output", text: document.body ? document.body.innerText : "" }); };
   new MutationObserver(function () { if (!timer) timer = setTimeout(send, 20); })

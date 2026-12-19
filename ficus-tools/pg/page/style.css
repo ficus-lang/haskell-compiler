@@ -26,6 +26,7 @@ fic-editor .cm-editor.cm-focused { outline: none; }
 .problem-head { display: flex; justify-content: space-between; color: #1b6a8a; font-weight: 600; }
 .problem-place { font-weight: normal; color: #666; }
 .problem-message, .crash, .runtime, #console { font: 13px/1.35 ui-monospace, "DejaVu Sans Mono", monospace; white-space: pre-wrap; margin: 6px 0 0; }
+.problem-message { white-space: pre; overflow-x: auto; }   /* the compiler breaks its lines at 80 columns */
 .c-red { color: #c62828; } .c-green { color: #2e7d32; } .c-yellow { color: #a66b00; } .c-cyan { color: #00838f; }
 .c-blue { color: #1565c0; } .c-magenta { color: #8e24aa; } .c-black { color: #000; } .c-white { color: #777; }
 .console:empty { display: none; }

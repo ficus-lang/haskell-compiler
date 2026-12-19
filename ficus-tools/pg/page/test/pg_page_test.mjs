@@ -5,7 +5,8 @@
 // Per browser: load (first load = navigation start to compiler ready), the first compile (counter); each example picked from
 // the menu (output text in the frame, or the error report); a click on the error (the editor selects line 22); an edit and
 // Ctrl+Enter in the editor (output changes); --warm compiles by Ctrl+Enter (median); a click on the program's button inside the
-// frame; a share link opened in a new tab (same source, same extension, same output). Screenshots to DIR/BROWSER-NAME.png.
+// frame; a share link opened in a new tab (same source, same extension, same output); the local backend (a stub: the page says
+// there is no server) and back to the worker. Screenshots to DIR/BROWSER-NAME.png.
 // Prints one JSON line per browser and exits 1 when a check failed.
 import fs from "node:fs";
 import path from "node:path";
@@ -132,6 +133,17 @@ async function one(name) {
       const ext = await p2.evaluate(() => document.getElementById("ext").value);
       check("share-round-trip", same && ext === "fic" && r.ok && r.output.includes("vector: 1, 2, 3, 250"), JSON.stringify({ same, ext, ok: r.ok }));
       await p2.close();
+    }
+    // the second backend: the local server is a stub (PG-3), so the page says so; then back to the worker, which compiles again
+    {
+      await page.select("#backend", "local");
+      const st = await until(page, () => /did not load/.test(document.getElementById("status").innerText) && document.getElementById("status").innerText, null, 10000)
+        .catch((x) => String(x));
+      check("local-backend-stub", /no local compiler server/.test(st), st);
+      const n = await nResults(page);
+      await page.select("#backend", "worker");
+      const r = await waitResult(page, n, "vector:");
+      check("back-to-worker", r.ok && r.output.includes("vector:"), r.text || r.output);
     }
   } catch (x) {
     check("run", false, x && x.stack);

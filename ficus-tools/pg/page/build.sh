@@ -1,7 +1,8 @@
 #!/bin/sh
 # build.sh (PG-2): the playground as one static folder, OUT (default page/dist), that a website can copy as it is.
 #   WASM=.../ficus.Oz.wasm BUNDLE=.../bundle [OUT=DIR] [ELMFIC=compiler] sh ficus-tools/pg/page/build.sh
-# WASM and BUNDLE (home-prebuilt.tar, app.tar) are what ficus-tools/pg/build.sh writes to $S/pg (STACK 4 MB: PG-2 note).
+# WASM and BUNDLE (home-prebuilt.tar, app.tar) are what ficus-tools/pg/build.sh writes to $S/pg; STACK (default 4 MB) is the
+# WASM build's linker stack size (PG-2 note: a program that imports Vector needs 2.05 MB).
 # The page (src/*.elm) is compiled by ELMFIC (default the workspace's bin/elmficHead) with --optimize, then minified with
 # esbuild when there is one. The editor is the committed vendor/codemirror.js (editor/build_editor.sh). Writes OUT/manifest.json
 # (what the worker loads) and OUT/sizes.txt (raw, gzip -9, brotli -q 11 of every file). Serve: python3 ../web/pg_serve.py OUT.
@@ -23,11 +24,15 @@ cp "$PAGE"/js/*.mjs "$PAGE/../web/pg_wasi.mjs" "$OUT/js/"
 cp "$PAGE"/vendor/* "$OUT/vendor/"
 cp "$PAGE"/examples/* "$OUT/examples/"
 cp "$WASM" "$OUT/ficus.wasm"
-cp "$BUNDLE/home-prebuilt.tar" "$BUNDLE/app.tar" "$OUT/bundle/"
+cp "$BUNDLE/home-prebuilt.tar" "$OUT/bundle/"
+# the project with the overlays compiled (prebuild_project.mjs: Chrome's Worker cannot type-check Vector's overlay); node needs
+# a big stack for that one compile
+$CAP timeout 600 sh -c "ulimit -s 65536 && node --stack-size=60000 '$PAGE/prebuild_project.mjs' --wasm '$WASM' --stack ${STACK:-4194304} \
+  --home '$BUNDLE/home-prebuilt.tar' --app '$BUNDLE/app.tar' --out '$OUT/bundle/project.tar'"
 COMMIT=$(git -C "$ROOT" rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
 cat > "$OUT/manifest.json" <<JSON
 {"wasm": "ficus.wasm", "wasmBytes": $(stat -c %s "$OUT/ficus.wasm"), "wasmSha256": "$(sha256sum "$OUT/ficus.wasm" | cut -c1-16)",
- "home": "bundle/home-prebuilt.tar", "project": "bundle/app.tar", "commit": "$COMMIT", "built": "$(date -u +%Y-%m-%dT%H:%MZ)"}
+ "home": "bundle/home-prebuilt.tar", "project": "bundle/project.tar", "commit": "$COMMIT", "built": "$(date -u +%Y-%m-%dT%H:%MZ)"}
 JSON
 cd "$OUT"
 find . -type f ! -name sizes.txt | sort | while read -r f; do
