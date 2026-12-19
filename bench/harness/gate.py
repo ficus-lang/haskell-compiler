@@ -6,8 +6,10 @@
       run dry (run.py --dry) at a small size against a committed expected output, once per mode (and per
       thread count). Needs nothing under the workspace's bench/ref.
   gate.py benchtime --elm B --work DIR --results DIR [--logs GATE_LOGS] [--script GATES_SH] [--dry]
-      time the cases of benchtime.txt: build, wait until the machine is quiet (quiet.sh), run.py, results
-      in DIR/<job>/ (the job: the last part of GATE_LOGS). A noisy machine prints SKIPPED-noisy and exits 0.
+      time one set of benchtime.txt: build every program of the set, wait until the machine is quiet
+      (quiet.sh, whose lines are printed), run.py, results in DIR/<job>/ (the job: the last part of
+      GATE_LOGS). The set is that of --set, else of the job name benchtime-<set> (nq/submit.sh passes a
+      step nothing else). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
       Needs bench/ref (C references, Morphic, Koka). Refuses to time inside a run with other gate steps.
 """
 import argparse, datetime, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
@@ -153,9 +155,34 @@ def bench(a, out):
     return 1 if failed or broken else 0
 
 
-def selection():
+def selection(wanted):
+    """the lines of one set of benchtime.txt: [(case name, thread count or "", {"runs": .., "timeout": ..})]"""
+    sets, current = {}, None
     with open(os.path.join(HERE, "benchtime.txt")) as f:
-        return [l.strip() for l in f if l.strip() and not l.startswith("#")]
+        for line in f:
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            if line.startswith("["):
+                current = sets.setdefault(line.strip("[]"), [])
+                continue
+            word, *opts = line.split()
+            name, _, n = word.partition("@")
+            current.append((name, n, {k: int(v) for k, v in (o.split("=") for o in opts)}))
+    if wanted not in sets:
+        raise Broken("benchtime.txt has no set %r (sets: %s); name the job benchtime-<set>" % (wanted, " ".join(sets)))
+    return sets[wanted]
+
+
+def wait_quiet(logs):
+    """quiet.sh, its lines into our output as they come"""
+    cmd = ["sh", os.path.join(HERE, "quiet.sh")] + (["--logs", logs] if logs else [])
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as p:
+        last = ""
+        for line in p.stdout:
+            print(line, end="", flush=True)
+            last = line.strip()
+    return p.returncode, last
 
 
 def benchtime(a, out):
@@ -166,13 +193,14 @@ def benchtime(a, out):
             print("benchtime: not run (a timing step is submitted as its own job)")
             return 0
     by_name = {c["name"]: (suite, c) for suite, c in all_cases()}
+    job = os.path.basename(a.logs.rstrip("/")) if a.logs else ""
+    wanted = a.set or (job[len("benchtime-"):] if job.startswith("benchtime-") else "")
     cases, morphic = [], []
-    for word in selection():
-        name, _, n = word.partition("@")
+    for name, n, opts in selection(wanted):
         if name not in by_name:
             raise Broken("benchtime.txt: no case %s" % name)
         suite, case = by_name[name]
-        case = dict(case)
+        case = dict(case, **opts)
         if n:
             case["threads"] = [int(n)]
         if suite == "morphic":
@@ -184,23 +212,19 @@ def benchtime(a, out):
     if morphic:     # inputs, the Ficus and Koka programs, one checked run of each
         capped([sys.executable, "-B", os.path.join(BENCH, "morphic", "build.py"), "--dir", out, "--only",
                 ",".join(dict.fromkeys(morphic)), "--compiler", a.elm, "--ref", os.path.join(WORK, "bench", "ref")], 3600)
+    print("benchtime: set %s, %d cases, all programs built" % (wanted, len(cases)), flush=True)
     if not a.dry:
-        quiet = subprocess.run(["sh", os.path.join(HERE, "quiet.sh")] + (["--logs", a.logs] if a.logs else []),
-                               capture_output=True, text=True)
-        if quiet.returncode:
-            print("benchtime: SKIPPED-noisy (%s)" % quiet.stdout.strip().split("\n")[-1])
+        rc, last = wait_quiet(a.logs)
+        if rc:
+            print("benchtime: SKIPPED-noisy (%s)" % last)
             return 0
-    job = os.path.basename(a.logs.rstrip("/")) if a.logs else "manual-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    dest = os.path.join(a.results, job)
+    dest = os.path.join(a.results, job or "manual-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     os.makedirs(dest, exist_ok=True)
-    rc, text = harness(cases, out, ["--ficus", a.elm, "--json", os.path.join(dest, "benchtime.json"),
-                                    "--md", os.path.join(dest, "benchtime.md")] + (["--dry"] if a.dry else []), 7200)
+    rc, text = harness(cases, out, ["--ficus", a.elm, "--no-load-check", "--json", os.path.join(dest, "benchtime.json"),
+                                    "--md", os.path.join(dest, "benchtime.md")] + (["--dry"] if a.dry else []), 10800)
     for line in text.splitlines():
         if line.startswith("FAIL"):
             print(line)
-    if rc == 3:
-        print("benchtime: SKIPPED-noisy (%s)" % text.strip().split("\n")[-1])
-        return 0
     m = re.search(r"^bench: (\d+) programs, (\d+) failed", text, re.M)
     if not m:
         print("FAIL run.py exit %d: %s" % (rc, text.strip()[-1500:]))
@@ -221,6 +245,7 @@ def main():
     ap.add_argument("--results", default=os.path.join(WORK, "bench", "results"))
     ap.add_argument("--logs")
     ap.add_argument("--script")
+    ap.add_argument("--set")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     a.elm = os.path.abspath(a.elm)

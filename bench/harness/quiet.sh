@@ -34,14 +34,17 @@ others() {
   done
 }
 
-end=$(($(date +%s) + WAIT)); last=
+# every line is for the log: the first state, then one a minute, then the verdict
+say() { echo "quiet: $(date +%T) $*"; }
+end=$(($(date +%s) + WAIT)); next=0
 while :; do
   o=$(others); load=$(cut -d' ' -f1 /proc/loadavg)
   if [ -z "$o" ] && awk -v l="$load" -v m="${QUIET_LOAD:-0.5}" 'BEGIN { exit !(l < m) }'; then
-    echo "quiet: load $load, no other nq job"; exit 0
+    say "quiet: load $load, no other nq job"; exit 0
   fi
   why="load $load${o:+, running: $(echo "$o" | sed 's|.*/||' | tr '\n' ' ')}"
-  [ "$(date +%s)" -ge "$end" ] && { echo "quiet: not after $WAIT s ($why)"; exit 1; }
-  [ -n "$last" ] || { echo "quiet: waiting ($why)"; last=1; }
+  now=$(date +%s)
+  [ "$now" -ge "$end" ] && { say "not quiet after $WAIT s ($why)"; exit 1; }
+  [ "$now" -lt "$next" ] || { say "waiting ($why)"; next=$((now + 60)); }
   sleep 15
 done
