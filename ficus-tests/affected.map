@@ -104,6 +104,8 @@ compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src
 overlay/Iter.fic overlay/Step.elm compiler/src/Ficus/IterOverlay.hs : iter goldens @shared     # ITER-a
 compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** : @shared
 compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c site
+# WASM-SIZE-1: a page's flags, wasm-opt and the compacted shim (also the steps that run page modules)
+terminal/src/WasmSize.hs : wasmsize wasm-ports wasmyield dom webhtml webhttp webfile guir5 compat t5 site
 # elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
 elm.cabal cabal.* : @runner
 compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -pgwasm -site -winself -playground -help     # the front end: eco-js, not eco-native
@@ -137,6 +139,7 @@ ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
 ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5 compat2 compat3
 ficus-tests/webhtml/** : webhtml
+ficus-tests/wasmsize/** : wasmsize
 terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
 terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
 terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs ficus-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload

@@ -2,12 +2,14 @@
 """The gate step `site` (SITE-GATE): the Ficus website built to WebAssembly by the compiler under test, against Elm 0.19.3's
 JavaScript build of the same sources (bin/elm0193, as the website's build-js.sh): the title and DOM text of every route, three
 checks by mouse clicks, no console error, and the size of main.wasm (gzip -9 at most 10% over sizes.json). No screenshots.
+WASM-SIZE-1: the build is made twice, default and --small, and both are checked; sizes.json holds the sizes without wasm-opt
+(a wasm-opt on the machine only makes them smaller).
 The website and packages/syntax-highlight are taken from their git repositories at the commits below (git archive), never from
 the working copies. The website is not public: no page text is stored in this repository; what the Elm build showed is made at
 run time and cached in ${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/ficus-site-cache, by the pins and browser.js.
 
   run.py --elm BIN --root DIR --work DIR     DIR holds bin/elm0193, website/, packages/, elm-home-difftest/; SITE_ROOT overrides it
-  run.py ... --make-sizes                    write sizes.json from this build (after a new pin)"""
+  run.py ... --make-sizes                    write sizes.json from this build (after a new pin; no wasm-opt on PATH)"""
 import argparse, functools, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading
 
 WEBSITE_COMMIT = "95643f2db245c4055221fd8b704acdb004ee6750"      # SITE-guide
@@ -70,12 +72,12 @@ def checkout(root, work):
     return site, env
 
 
-def build(elm, site, env, js):
-    """js: Elm's JavaScript build; else --target=wasm --optimize. The layout of the website's build-js.sh / build.sh."""
+def build(elm, site, env, js, more=()):
+    """js: Elm's JavaScript build; else --target=wasm --optimize and `more`. The layout of the website's build-js.sh / build.sh."""
     out = os.path.join(site, "out")
     os.makedirs(os.path.join(out, "examples"))
     shutil.copytree(os.path.join(site, "assets"), os.path.join(out, "assets"))
-    ext, flags = ("js", ["--optimize"]) if js else ("mjs", ["--target=wasm", "--optimize"])
+    ext, flags = ("js", ["--optimize"]) if js else ("mjs", ["--target=wasm", "--optimize"] + list(more))
     for cwd, name in ((site, "main"), (os.path.join(site, "examples", "bounce"), os.path.join("examples", "bounce"))):
         run([elm, "make", "src/Main.elm"] + flags + ["--output=%s/%s.%s" % (out, name, ext)], "make " + name, 900, cwd=cwd, env=env)
     page(os.path.join(site, "index.html"), os.path.join(out, "index.html"), None if js else "/main.mjs")
@@ -146,9 +148,8 @@ def reference(root, work):
     return got
 
 
-def sizes(out):
-    wasm = os.path.join(out, "main.wasm")
-    if not os.path.isfile(wasm): die("main.wasm was not written")
+def sizes(wasm):
+    if not os.path.isfile(wasm): die("%s was not written" % os.path.basename(wasm))
     packed = subprocess.run(["gzip", "-9", "-n", "-c", wasm], stdout=subprocess.PIPE, check=True).stdout
     return {"raw": os.path.getsize(wasm), "gzip": len(packed)}
 
@@ -174,45 +175,62 @@ def main():
     work = os.path.abspath(a.work)
     shutil.rmtree(work, ignore_errors=True)
     want = reference(root, work)
-    wasm = os.path.join(work, "wasm")
-    site, env = checkout(root, wasm)
-    out = build(os.path.abspath(a.elm), site, env, js=False)
-    got = browse(out, wasm)
-    failed = 0
+    if a.make_sizes and (shutil.which("wasm-opt") or os.environ.get("FICUS_WASM_OPT")):
+        die("--make-sizes: take wasm-opt off PATH and unset FICUS_WASM_OPT first")
+    failed, same, routes, stored = 0, 0, 0, {}
 
     def fail(msg):
         nonlocal failed
         failed += 1
         print("FAIL " + msg)
 
-    for where, e in errors_of(got):
-        fail("console error, %s: %s" % (where, " ".join(e.split())[:300]))
+    try:
+        stored = json.load(open(SIZES, encoding="utf-8"))
+    except (OSError, ValueError):
+        if not a.make_sizes: die("sizes.json is missing")
 
-    same = 0
-    for w, r in zip(want["routes"], got["routes"]):
-        if r["text"] == w["text"]:
-            same += 1
-            continue
-        a_lines, b_lines = w["text"].splitlines(), r["text"].splitlines()
-        k = next((i for i, (x, y) in enumerate(zip(a_lines, b_lines)) if x != y), min(len(a_lines), len(b_lines)))
-        fail("%s: DOM text differs at line %d: Elm %r, Ficus %r" % (r["route"], k + 1,
-             (a_lines[k:k + 1] or ["<end>"])[0][:200], (b_lines[k:k + 1] or ["<end>"])[0][:200]))
-    for key in sorted(want["interactions"]):
-        if got["interactions"].get(key) != want["interactions"][key]:
-            fail("click check %s: Elm %r, Ficus %r" % (key, want["interactions"][key], got["interactions"].get(key)))
+    for mode, more in (("", []), (" --small", ["--small"])):
+        wasm = os.path.join(work, "wasm" + mode.replace(" --", "-"))
+        site, env = checkout(root, wasm)
+        out = build(os.path.abspath(a.elm), site, env, js=False, more=more)
+        got = browse(out, wasm)
+        routes += len(got["routes"])
 
-    now = sizes(out)
+        for where, e in errors_of(got):
+            fail("console error%s, %s: %s" % (mode, where, " ".join(e.split())[:300]))
+
+        for w, r in zip(want["routes"], got["routes"]):
+            if r["text"] == w["text"]:
+                same += 1
+                continue
+            a_lines, b_lines = w["text"].splitlines(), r["text"].splitlines()
+            k = next((i for i, (x, y) in enumerate(zip(a_lines, b_lines)) if x != y), min(len(a_lines), len(b_lines)))
+            fail("%s%s: DOM text differs at line %d: Elm %r, Ficus %r" % (r["route"], mode, k + 1,
+                 (a_lines[k:k + 1] or ["<end>"])[0][:200], (b_lines[k:k + 1] or ["<end>"])[0][:200]))
+        for key in sorted(want["interactions"]):
+            if got["interactions"].get(key) != want["interactions"][key]:
+                fail("click check %s%s: Elm %r, Ficus %r" % (key, mode, want["interactions"][key], got["interactions"].get(key)))
+
+        for name in ("main.wasm", os.path.join("examples", "bounce.wasm")):
+            key = os.path.basename(name) + mode
+            now = sizes(os.path.join(out, name))
+            if a.make_sizes:
+                stored[key] = now
+            old = stored.get(key)
+            if old is None:
+                fail("sizes.json has no %s" % key)
+                continue
+            limit = int(old["gzip"] * GROWTH)
+            print("site: %s raw %d, gzip %d (stored: raw %d, gzip %d; gzip limit %d)"
+                  % (key, now["raw"], now["gzip"], old["raw"], old["gzip"], limit))
+            if now["gzip"] > limit:
+                fail("%s: gzipped %d bytes is more than 10%% over the stored %d" % (key, now["gzip"], old["gzip"]))
+
     if a.make_sizes:
         with open(SIZES, "w", encoding="utf-8") as f:
-            json.dump({"main.wasm": now}, f, indent=1)
+            json.dump(stored, f, indent=1)
             f.write("\n")
-    old = json.load(open(SIZES, encoding="utf-8"))["main.wasm"]
-    limit = int(old["gzip"] * GROWTH)
-    print("site: main.wasm raw %d, gzip %d (stored: raw %d, gzip %d; gzip limit %d)"
-          % (now["raw"], now["gzip"], old["raw"], old["gzip"], limit))
-    if now["gzip"] > limit:
-        fail("main.wasm: gzipped %d bytes is more than 10%% over the stored %d" % (now["gzip"], old["gzip"]))
-    print("site: %d routes, %d same, %d failed" % (len(got["routes"]), same, failed))
+    print("site: %d routes, %d same, %d failed" % (routes, same, failed))
     return 1 if failed else 0
 
 
