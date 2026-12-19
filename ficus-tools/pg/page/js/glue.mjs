@@ -2,12 +2,15 @@
 // backend (backend.mjs), the output frame (run.mjs), share links (share.mjs), the store (store.mjs: IndexedDB), Download and
 // Open (files.mjs, zip.mjs), Ctrl+Enter outside the editor, and a save when the page is hidden (visibilitychange, pagehide).
 // The Elm page decides what is saved and when; see the port messages in src/Main.elm.
+// PG-3: served by `ficus playground` (manifest.json has local: true), the compiler is that server and the project named
+// disk:DIR is the folder on disk (disk.mjs), kept in step at every save; IndexedDB stays on as a second copy.
 // window.pg holds what the browser test reads (ficus-tools/pg/page/test/pg_page_test.mjs): times, the frame's text, results.
 import { BACKENDS, makeBackend } from "./backend.mjs";
 import { encodeProject, decode } from "./share.mjs";
 import { run } from "./run.mjs";
 import { openStore } from "./store.mjs";
 import { projectZip, zipName, download, openFiles } from "./files.mjs";
+import { Disk } from "./disk.mjs";
 
 const t0 = performance.now();
 const q = new URLSearchParams(location.search);
@@ -16,6 +19,20 @@ const [manifest, index] = await Promise.all([getJson("manifest.json"), getJson("
 const examples = await Promise.all(index.map(async (e) => ({
   id: e.id, title: e.title, ext: e.file.split(".").pop(), source: await (await fetch("examples/" + e.file)).text(),
 })));
+
+// PG-3: the local playground. The token is the first part of the path (/TOKEN/), the API is /TOKEN/api.
+const local = !!manifest.local;
+const token = local ? location.pathname.split("/")[1] : null;
+const apiBase = local ? location.origin + "/" + token + "/api" : null;
+const diskId = local ? "disk:" + manifest.dir : null;
+let disk = null, diskProject = null;
+const toElm = [];   // messages for Elm before it starts
+if (local) {
+  disk = new Disk(apiBase, token,
+    (paths) => (app ? send({ kind: "diskChanged", paths }) : toElm.push({ kind: "diskChanged", paths })),
+    (error) => app && send({ kind: "saved", ok: false, error: "disk: " + error }));
+  diskProject = await disk.load();
+}
 
 // the store: what was saved, or why nothing can be
 let store = null, stored = null;
@@ -35,6 +52,11 @@ try {
 const DRAFT = "ficus-playground-draft";
 let draft = null, draftUsed = null;
 try { draft = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch (e) {}
+if (draft && draft.project && local && draft.project.id === diskId) {
+  // the folder is the truth for its project: a draft of it never overrides the files (PG-3 note)
+  try { localStorage.removeItem(DRAFT); } catch (e) {}
+  draft = null;
+}
 if (draft && draft.project && store) {
   const ps = stored ? stored.projects : [], i = ps.findIndex((p) => p.id === draft.project.id);
   draftUsed = false;
@@ -53,19 +75,32 @@ if (draft && draft.project && store) {
 const shared = await decode(location.hash);
 if (shared) history.replaceState(null, "", location.pathname + location.search);
 
-const app = Elm.Main.init({
+// the folder's project: the files on disk, with the tab and dates IndexedDB kept of it
+if (local) {
+  const ps = stored ? stored.projects : [], old = ps.find((p) => p.id === diskId), now = Date.now();
+  const modules = diskProject.modules.length ? diskProject.modules : [];
+  const entry = modules.find((m) => m.path === "Main.elm" || m.path === "Main.fic") || modules[0];
+  const active = old && modules.some((m) => m.path === old.active) ? old.active : entry ? entry.path : "Main.elm";
+  const p = { id: diskId, name: manifest.name || "playground", modules, active, created: old ? old.created : now, updated: now };
+  stored = { projects: ps.filter((q) => q.id !== diskId).concat([p]), last: diskId };
+}
+const backends = local ? [{ id: "local", title: "this computer" }] : BACKENDS;
+
+var app = null;
+app = Elm.Main.init({
   node: document.getElementById("page"),
-  flags: { examples, backends: BACKENDS, now: Date.now(), tz: -new Date().getTimezoneOffset(), storage, stored, shared },
+  flags: { examples, backends, now: Date.now(), tz: -new Date().getTimezoneOffset(), storage, stored, shared,
+           disk: local ? { id: diskId, dir: manifest.dir } : null },
 });
 const send = (m) => app.ports.fromJs.send(m);
 const frame = () => document.getElementById("output");
 const pg = (window.pg = { times: { glue: t0, elm: performance.now() }, output: "", outputs: 0, results: [], errors: [], manifest,
-                          storage, store, draftUsed, saves: 0, saveErrors: [], log: [], persist: null, lastZip: null });
+                          storage, store, draftUsed, saves: 0, saveErrors: [], log: [], persist: null, lastZip: null, disk });
 
 let backend = null;
 async function start(id) {
   if (backend) backend.stop();
-  const b = (backend = makeBackend(id, { manifest, local: q.get("local"), token: q.get("token") }));
+  const b = (backend = makeBackend(id, local ? { manifest, local: apiBase, token } : { manifest, local: q.get("local"), token: q.get("token") }));
   const t = performance.now();
   try {
     const r = await b.init((loaded, total) => b === backend && send({ kind: "progress", loaded, total }));
@@ -124,6 +159,7 @@ const handlers = {
   draft(m) { latest = m.project; if (!saved.has(m.project.id)) saved.set(m.project.id, JSON.stringify(m.project.modules)); },
   async save(m) {
     latest = m.project;
+    if (disk && m.project.id === diskId) disk.sync(m.project.modules);
     if (!store) { send({ kind: "saved", ok: false, error: noStore.error() }); return; }
     const r = await store.save(m.project, m.snapshot, m.drop);
     if (r.ok) {
@@ -139,6 +175,11 @@ const handlers = {
     try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); if (d && d.project.id === m.id) localStorage.removeItem(DRAFT); } catch (e) {}
     if (store) await store.deleteProject(m.id);
   },
+  async diskReload() {
+    const p = await disk.load();
+    send({ kind: "diskModules", modules: p.modules });
+  },
+  async diskKeep() { await disk.keep(latest && latest.id === diskId ? latest.modules : diskProject.modules); },
   async listHistory(m) { send({ kind: "history", id: m.id, items: store ? await store.history(m.id).catch(() => []) : [] }); },
   async loadSnapshot(m) {
     const s = store && (await store.snapshot(m.id, m.at).catch(() => null));
@@ -206,4 +247,9 @@ window.addEventListener("hashchange", async () => {
   if (p) { history.replaceState(null, "", location.pathname + location.search); send({ kind: "load", ...p }); }
 });
 
-start(BACKENDS[0].id);
+for (const m of toElm) send(m);
+if (local) {
+  setInterval(() => disk.poll(), 2000);
+  window.addEventListener("focus", () => disk.poll());
+}
+start(backends[0].id);

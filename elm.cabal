@@ -120,6 +120,10 @@ executable ficus
         ExecHost
         Init
         InitFiles
+        Playground
+        Playground.Assets
+        Playground.Host
+        Playground.Rules
         Lsp.Checks
         Lsp.Hints
         Lsp.Index

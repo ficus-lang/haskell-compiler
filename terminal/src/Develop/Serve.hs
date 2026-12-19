@@ -8,6 +8,7 @@ module Develop.Serve
   , childPages
   , modifiedSeconds
   , fileSize
+  , decodePath
   )
   where
 

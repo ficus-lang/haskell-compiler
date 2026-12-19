@@ -148,6 +148,8 @@ isKernel m = m `elem`
   , "ReplInput"
   -- WIN-D4b3: the server of `reactor` (Snap; Kernel.Serve over t5_serve.c) and its files (C arrays that assets.py writes)
   , "Develop.Serve", "Develop.StaticFiles"
+  -- PG-3: the server, child and system of `playground` (Kernel.Serve with POST, t5_playground.c) and the files of its page
+  , "Playground.Host", "Playground.Assets"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Ficus.Mono.Embed", "Ficus.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 

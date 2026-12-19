@@ -15,6 +15,11 @@ From the glue: {kind:"progress", loaded, total} | {kind:"ready", ms, backend} | 
 being hidden: save now) | {kind:"saved", ok, error, full} | {kind:"storage", state} (state "asking", "persistent" or "best-effort") | {kind:"history", id, items}
 | {kind:"snapshot", id, at, modules} | {kind:"opened", name, modules} | {kind:"openFailed", message}.
 
+PG-3, the local playground (`ficus playground`): the flag `disk` names the project that is the folder on disk (js/disk.mjs
+keeps its files in step with each save). From the glue: {kind:"diskChanged", paths} (files changed outside the page: the
+banner offers to load them) | {kind:"diskModules", modules} (the files on disk, after Load). To the glue: {kind:"diskReload"}
+| {kind:"diskKeep"} (keep the page's text: the next save writes over the files).
+
 Saving: an edit schedules a save 1 s later (a later edit moves it); a structural change (new project, module, rename,
 restore) saves at once; the glue asks for a save when the page is hidden. Elm's outgoing port delivers one message a
 tick, too late for a page being closed, so the glue also writes a draft to localStorage then: the last project it heard
@@ -61,6 +66,7 @@ type alias Flags =
     , storage : { available : Bool, reason : String, persisted : Bool }
     , stored : Maybe Stored
     , shared : Maybe { name : String, modules : List Module }
+    , disk : Maybe { id : String, dir : String }
     }
 
 
@@ -124,6 +130,8 @@ type alias Model =
     , dialog : Dialog
     , notice : Maybe String
     , storage : Storage
+    , disk : Maybe { id : String, dir : String }
+    , diskChanged : List String
     }
 
 
@@ -156,6 +164,8 @@ type Msg
     | RestoreSnapshot
     | Download
     | DismissNotice
+    | DiskReload
+    | DiskKeep
 
 
 main : Program D.Value Model Msg
@@ -174,7 +184,7 @@ main =
 
 flagsDecoder : D.Decoder Flags
 flagsDecoder =
-    D.map7 Flags
+    D.map8 Flags
         (D.field "examples" (D.list (D.map4 Example (D.field "id" D.string) (D.field "title" D.string) (D.field "ext" D.string) (D.field "source" D.string))))
         (D.field "backends" (D.list (D.map2 (\i t -> { id = i, title = t }) (D.field "id" D.string) (D.field "title" D.string))))
         (D.field "now" D.int)
@@ -188,6 +198,7 @@ flagsDecoder =
         )
         (D.field "stored" (D.nullable (D.map2 Stored (D.field "projects" (D.list Project.decoder)) (D.field "last" (D.nullable D.string)))))
         (D.field "shared" (D.nullable sharedDecoder))
+        (D.oneOf [ D.field "disk" (D.nullable (D.map2 (\i d -> { id = i, dir = d }) (D.field "id" D.string) (D.field "dir" D.string))), D.succeed Nothing ])
 
 
 sharedDecoder : D.Decoder { name : String, modules : List Module }
@@ -213,6 +224,7 @@ init raw =
                     , storage = { available = False, reason = "the page could not read its start data", persisted = False }
                     , stored = Nothing
                     , shared = Nothing
+                    , disk = Nothing
                     }
 
         projects =
@@ -268,6 +280,8 @@ init raw =
                         ""
                 , savedAt = Nothing
                 }
+            , disk = flags.disk
+            , diskChanged = []
             }
     in
     case ( flags.shared, lastOne ) of
@@ -714,6 +728,12 @@ update msg m =
         DismissNotice ->
             ( { m | notice = Nothing }, Cmd.none )
 
+        DiskReload ->
+            ( m, send "diskReload" [] )
+
+        DiskKeep ->
+            ( { m | diskChanged = [] }, send "diskKeep" [] )
+
         FromJs v ->
             case D.decodeValue (D.field "kind" D.string) v of
                 Ok kind ->
@@ -878,6 +898,39 @@ fromGlue kind v m =
             else
                 ( m, Cmd.none )
 
+        "diskChanged" ->
+            ( { m | diskChanged = get "paths" (D.list D.string) |> Result.withDefault [] }, Cmd.none )
+
+        "diskModules" ->
+            case ( get "modules" Project.modulesDecoder, m.disk ) of
+                ( Ok modules, Just d ) ->
+                    if m.project.id == d.id then
+                        let
+                            p0 =
+                                m.project
+
+                            active =
+                                if List.any (\md -> md.path == p0.active) modules then
+                                    p0.active
+
+                                else
+                                    (Project.new { id = p0.id, name = p0.name, modules = modules, now = m.now }).active
+                        in
+                        changed True
+                            { m
+                                | project = { p0 | modules = modules, active = active }
+                                , diskChanged = []
+                                , docId = m.docId + 1
+                                , notice = Just "Loaded the files from disk."
+                            }
+                            |> andThen compile
+
+                    else
+                        ( { m | diskChanged = [] }, Cmd.none )
+
+                _ ->
+                    ( m, Cmd.none )
+
         "snapshot" ->
             case ( get "id" D.string, get "at" D.int, get "modules" Project.modulesDecoder ) of
                 ( Ok pid, Ok at, Ok modules ) ->
@@ -951,6 +1004,7 @@ view m =
                 ]
             ]
         , bannerView m
+        , diskBanner m
         , noticeView m
         , projectBar m
         , div [ class "main" ]
@@ -1005,6 +1059,21 @@ bannerView m =
 
         Nothing ->
             text ""
+
+
+{-| PG-3: files of the folder changed by another program. Nothing is written over them until the user decides.
+-}
+diskBanner : Model -> Html Msg
+diskBanner m =
+    if List.isEmpty m.diskChanged then
+        text ""
+
+    else
+        div [ id "disk-banner", class "banner" ]
+            [ text ("Changed on disk by another program: " ++ String.join ", " m.diskChanged ++ ". ")
+            , button [ id "disk-reload", onClick DiskReload, A.title "Load the files from disk into the page" ] [ text "Load from disk" ]
+            , button [ id "disk-keep", onClick DiskKeep, A.title "Keep the page's text; the next save writes it to disk" ] [ text "Keep the page's" ]
+            ]
 
 
 noticeView : Model -> Html Msg
@@ -1257,6 +1326,18 @@ storageText m =
 
                 _ ->
                     "browser storage"
+                        |> (\b ->
+                                case m.disk of
+                                    Just d ->
+                                        if d.id == m.project.id then
+                                            d.dir ++ " and " ++ b
+
+                                        else
+                                            b
+
+                                    Nothing ->
+                                        b
+                           )
     in
     if not m.storage.available then
         "Not saved: no storage"

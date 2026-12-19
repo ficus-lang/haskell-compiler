@@ -87,6 +87,18 @@ app intro outro commands argStrings =
           do  hPutStrLn stdout Dist.versionText
               Exit.exitSuccess
 
+        -- PG-3: `help` is `--help`, and `help COMMAND` is `COMMAND --help`
+        ["help"] ->
+          Error.exitWithOverview intro outro commands
+
+        "help" : given : _ ->
+          case List.find (\cmd -> toName cmd == given) commands of
+            Nothing ->
+              Error.exitWithUnknown given (map toName commands)
+
+            Just (Command _ _ details example forms infos _) ->
+              Error.exitWithHelp (Just given) details example forms infos
+
         given : chunks ->
           do  case List.find (\cmd -> toName cmd == given) commands of
                 Nothing ->

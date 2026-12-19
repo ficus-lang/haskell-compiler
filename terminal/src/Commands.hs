@@ -13,6 +13,7 @@ module Commands
   , diff
   , repl
   , reactor
+  , playground
   , stack
   , reflow
   )
@@ -38,6 +39,7 @@ import qualified GuiCmd
 import qualified Init
 import qualified InitFiles
 import qualified Install
+import qualified Playground
 import qualified Make
 import qualified Native
 import qualified Repl
@@ -418,6 +420,50 @@ reactor =
         |-- flag "host" host_ "The address of the server (default: localhost, which is 127.0.0.1 and ::1; 0.0.0.0 is every address of this computer)"
   in
   Terminal.command "reactor" (Common summary) details example noArgs reactorFlags Develop.run
+
+
+-- PLAYGROUND (PG-3)
+
+
+playground :: Terminal.Command
+playground =
+  let
+    summary =
+      "Write and run programs in your browser, saved to a folder on this computer as you type."
+
+    details =
+      "The `playground` command starts the playground on this computer:"
+
+    example =
+      stack
+        [ reflow
+            "It opens the playground in your browser (--no-browser: it only prints the address). The page compiles with this\
+            \ compiler and keeps your modules in a folder: DIR, by default ficus-playground in your home folder, which gets an\
+            \ elm.json and src/Main.elm when it is empty. Each module is saved about a second after you stop typing, and\
+            \ .playground-history in that folder keeps 20 earlier versions of each. A file that another program changes is never\
+            \ overwritten: the page offers to load it."
+        , reflow
+            "Only this computer reaches the server (127.0.0.1), and only through the address with the random token that the\
+            \ command prints. Ctrl+C stops it."
+        ]
+
+    playgroundFlags =
+      flags Playground.Flags
+        |-- flag "port" port_ "The port of the server (default: a free one)"
+        |-- onOff "no-browser" "Do not open a browser; only print the address."
+  in
+  Terminal.command "playground" (Common summary) details example (optional folder_) playgroundFlags Playground.run
+
+
+folder_ :: Parser FilePath
+folder_ =
+  Parser
+    { _singular = "folder"
+    , _plural = "folders"
+    , _parser = Just
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["ficus-playground","~/work/try"]
+    }
 
 
 port_ :: Parser Int
