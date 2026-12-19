@@ -284,8 +284,20 @@ static fic_ref fic_vdom_no_inner_html_or_form_action(fic_ref key) {
   FIC_RC_DUP(key);
   return key;
 }
-static fic_ref fic_vdom_no_js_uri(fic_ref v) { if (fic_vdom_re_js(v, 0)) return fic_vdom_str(""); FIC_RC_DUP(v); return v; }
-static fic_ref fic_vdom_no_js_or_html_uri(fic_ref v) { if (fic_vdom_re_js(v, 1)) return fic_vdom_str(""); FIC_RC_DUP(v); return v; }
+/* COMPAT-FIX1 (2): elm/virtual-dom 1.0.0 to 1.0.2 give `property`'s Json value to noJavaScriptOrHtmlUri, whose RE.test(value) reads
+   String(value): a value that is not a string (true, 1, null, an object) is tested by its JavaScript text, as fic_vdom_to_string
+   writes it, and kept */
+static int fic_vdom_re_js_any(fic_ref v, int html) {
+  int bad;
+  fic_ref s;
+  if (v->tag == FIC_TAG_STRING) return fic_vdom_re_js(v, html);
+  s = fic_vdom_to_string(v);
+  bad = fic_vdom_re_js(s, html);
+  FIC_RC_DROP(s);
+  return bad;
+}
+static fic_ref fic_vdom_no_js_uri(fic_ref v) { if (fic_vdom_re_js_any(v, 0)) return fic_vdom_str(""); FIC_RC_DUP(v); return v; }
+static fic_ref fic_vdom_no_js_or_html_uri(fic_ref v) { if (fic_vdom_re_js_any(v, 1)) return fic_vdom_str(""); FIC_RC_DUP(v); return v; }
 static fic_ref fic_vdom_no_js_or_html_json(fic_ref v) {
   int bad = 0;
   if (v->tag == FIC_TAG_STRING) bad = fic_vdom_re_js(v, 1);
