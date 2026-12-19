@@ -216,7 +216,7 @@ fromPaths writer style root stuff details paths =
                       rmvar <- Cell.newEmpty
                       resultsMVars <- Fork.forkWithKey Module.toContext (checkModule writer env foreigns rmvar) statuses
                       Cell.put rmvar resultsMVars
-                      rrootMVars <- traverse (Fork.fork_ . checkRoot env resultsMVars) sroots
+                      rrootMVars <- traverse (Fork.fork_ . checkRoot writer env resultsMVars) sroots
                       results <- traverse Fork.await resultsMVars
                       writeDetails writer stuff details results
                       recordBackend typedOutput stuff results
@@ -1355,8 +1355,8 @@ data RootResult
   | ROutsideBlocked
 
 
-checkRoot :: Env -> ResultDict -> RootStatus -> IO RootResult
-checkRoot env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
+checkRoot :: File.Writer R.PROJECT -> Env -> ResultDict -> RootStatus -> IO RootResult
+checkRoot writer env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
   case rootStatus of
     SInside name ->
       return (RInside name)
@@ -1375,13 +1375,13 @@ checkRoot env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
            [] ->
             case depsStatus of
               DepsChange ifaces ->
-                compileOutside env local source ifaces modul
+                compileOutside writer env local source ifaces modul
 
               DepsSame same cached ->
                 do  maybeLoaded <- loadInterfaces stuff same cached
                     case maybeLoaded of
                       Nothing     -> return ROutsideBlocked
-                      Just ifaces -> compileOutside env local source ifaces modul
+                      Just ifaces -> compileOutside writer env local source ifaces modul
 
               DepsBlock ->
                 return ROutsideBlocked
@@ -1391,19 +1391,34 @@ checkRoot env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
                     Error.BadImports (toImportErrors env results imports problems)
 
 
-compileOutside :: Env -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO RootResult
-compileOutside (Env key _ _ projectType _ _ _ _) (Details.Local path time _ _ _ _) source ifaces modul =
+compileOutside :: File.Writer R.PROJECT -> Env -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO RootResult
+compileOutside writer (Env key _ stuff projectType _ _ _ _) (Details.Local path time _ _ _ _) source ifaces modul =
   let
     pkg = projectTypeToPkg projectType
     name = Src.getName modul
   in
-  case Compile.compileWith (Mode.Mode (isFicPath path) False False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
-    Right (Compile.Artifacts canonical annotations objects) ->
-      do  Reporting.report key Reporting.BDone
-          return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects
+  do  typedOutput <- Flags.getTypedOutput
+      -- Ficus (COMPAT-FIX1 (5)): a root outside the source directories, which Elm accepts, is compiled with its types in a build
+      -- to C and its `.types` dump registered, as `compile` does for the project's modules: the C generator finds its `main`
+      let fic = isFicPath path
+      if typedOutput
+        then
+          case Compile.compileTypedWith (Mode.Mode fic fic False) pkg ifaces modul of
+            Right (Compile.Artifacts canonical annotations objects, typed) ->
+              do  writeTypes writer stuff name canonical typed
+                  Reporting.report key Reporting.BDone
+                  return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects
 
-    Left errors ->
-      return $ ROutsideErr $ Error.Module name path time source errors
+            Left errors ->
+              return $ ROutsideErr $ Error.Module name path time source errors
+        else
+          case Compile.compileWith (Mode.Mode fic False False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
+            Right (Compile.Artifacts canonical annotations objects) ->
+              do  Reporting.report key Reporting.BDone
+                  return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects
+
+            Left errors ->
+              return $ ROutsideErr $ Error.Module name path time source errors
 
 
 
