@@ -49,3 +49,29 @@ and in fixedpoint (e1smoke) the same two scripts on stage 1.
 - A draft that the page wrote at close (PG-2b) is dropped for the disk project; the last second of typing can be lost.
 - The build folder copies elm.json one level down: `source-directories` other than `src` break.
 - The token comparison is not constant-time (loopback only).
+
+## PG-3b (19 Dec 2026, fix/pg3b from feat/pg3 22a8414b): the four open items
+
+**Compiles beside other requests.** `Host.serve`'s handler answers `Now response` or `Child prepare finish`. At most one child:
+a newer compile kills the running one (its request answers `{ok: false, cancelled: true}`) before `prepare` writes the build
+folder. Haskell: requests stay under the lock, the child is waited for outside it. Self-hosted, no threads: one loop;
+`t5_serve.c` gained `park`, `resume` and `next_within` (20 ms while a child runs, then `t5_pg_poll`; `t5_pg_start`,
+`t5_pg_kill` replace `t5_pg_run`). The child ends with the server (Linux: PDEATHSIG; Haskell: watches getppid).
+
+**Closing save.** `disk.closing` sends unsaved modules with `fetch(..., {keepalive: true})` (at most 60 KB) at pagehide and at
+visibilitychange to hidden: headless Firefox, closing a tab over WebDriver BiDi, runs no pagehide listener of the page. A save
+whose text is on disk already is 200 whatever its base, so the later sync does no harm.
+
+**source-directories** (`Playground.Dirs`, translated). Directories inside DIR are listed (first one wins), written (new modules
+to the first) and mirrored in the build folder; one outside DIR (absolute or with `..`) is only compiled (absolute in the
+build's elm.json, rewritten by `Outline.encode` with its "ficus" object). No directory inside DIR: no module writes (403).
+Unreadable elm.json or a package: `src`.
+
+**Token** and `Authorization` compared by `Rules.sameSecret` (every character, no early exit).
+
+**Results** (0 failed): pg_client.py 136 checks on Haskell and on self-hosted (+40: concurrency, cancel, child gone at stop,
+already-on-disk save, two directories, token edges); page tests 12 + 16 in Chrome 158 and Firefox 162, both compilers; t5serve linux 210;
+self-hosted ficus.exe under Wine `--quick` 7.
+
+**Decision for the user:** a source directory outside the folder is compiled but never listed or written, so the playground
+still writes only below DIR.
