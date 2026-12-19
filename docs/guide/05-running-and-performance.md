@@ -221,3 +221,24 @@ An `LList` is a `Lazy` list, `Cons a (Lazy (LList a))`: `LList.fromIter it` runs
 step once, and any number of readers share the cells; `LList.toIter` is its iterator (`take n` forces at most `n` tails). Use it
 for an infinite or costly source read piecemeal or more than once; the cost per element is that of `Lazy` (section 5.6), so
 for cheap elements read once an `Iter` is better. As with `Lazy`, build a long list inside a function and do not hold its head.
+
+## 5.8 WebAssembly pages: size
+
+A page (`--output=NAME.mjs`, a WebAssembly `NAME.html`, a `.gui` with `--target=wasm`) is built for both size and speed.
+Two things make it smaller:
+
+- **`--small`** gives the smallest page: clang `-Oz`, and every allocation is a function call. Use it when the download
+  matters more than speed, as for a page that mostly waits for the user. Code that allocates much runs slower: about 1.1
+  times on average over the benchmarks, 1.7 times on the worst of them (binary trees).
+- **`wasm-opt`** of [binaryen](https://github.com/WebAssembly/binaryen) is optional. When `FICUS_WASM_OPT` names one, or
+  one is on `PATH`, ficus runs it on the page and prints which; it costs no speed.
+
+Gzipped `.wasm` of the Ficus website, a large page with a Markdown parser and a syntax highlighter:
+
+| | without `wasm-opt` | with `wasm-opt` |
+|---|--:|--:|
+| default | 376 KB | 340 KB |
+| `--small` | 290 KB | 267 KB |
+
+The JavaScript file beside the module adds 15 KB. A `--debug` build, a command line program (`NAME.wasm`) and a native
+executable are not built this way, and `--small` does not change them.
