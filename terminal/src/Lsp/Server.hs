@@ -362,7 +362,7 @@ child args =
             Just "1" -> waitForever
             _ -> return ()
           -- `make` ends the process with an exit code on a failure: the index is written first for what did check
-          result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing))
+          result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing False False))
           Indexer.write indexDir files
           case result of
             Right () -> return ()
