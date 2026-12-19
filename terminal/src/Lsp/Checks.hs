@@ -14,6 +14,7 @@ import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, readMVar)
 import qualified Control.Exception as E
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.UTF8 as BU
+import qualified Data.List as List
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import GHC.Clock (getMonotonicTime)
 import qualified System.Directory as Dir
@@ -30,8 +31,9 @@ import qualified NullDevice
 
 data Outcome
   = Cancelled
-  -- | the problems of the files, the indexes, the milliseconds it took and, for a child that failed, how
-  | Finished [Rules.FileReport] [Index.Index] Int (Maybe [Char])
+  -- | the problems of the files, those of the files that L4 recovered, the indexes, the milliseconds it took and, for a child
+  -- that failed, how
+  | Finished [Rules.FileReport] [Rules.FileReport] [Index.Index] Int (Maybe [Char])
 
 
 data Running =
@@ -59,7 +61,7 @@ start previous root files seconds deliver =
                     Right outcome -> outcome
                     Left problem ->
                       let how = "failed: " ++ show (problem :: E.SomeException)
-                      in Finished (Rules.crashReport how "") [] 0 (Just how)
+                      in Finished (Rules.crashReport how "") [] [] 0 (Just how)
       _ <- Concurrent.forkIO (E.finally body (putMVar done ()))
       return (Running cancelled done)
 
@@ -121,22 +123,23 @@ runChild cancelled root files seconds =
 
                        TimedOut ->
                          do  let how = "did not finish within " ++ show seconds ++ " s and was ended"
-                             return (Finished (Rules.timeoutReport how) [] ms (Just how))
+                             return (Finished (Rules.timeoutReport how) [] [] ms (Just how))
 
                        Exited code ->
                          do  output <- BS.readFile out
                              report <- Rules.parseReport output
                              indexes <- readIndexes indexDir
+                             recovered <- readRecovered indexDir
                              case (code, report) of
                                (Exit.ExitSuccess, _) ->
-                                 return (Finished [] indexes ms Nothing)
+                                 return (Finished [] [] indexes ms Nothing)
 
                                (_, Just reports) ->
-                                 return (Finished reports indexes ms Nothing)
+                                 return (Finished reports recovered indexes ms Nothing)
 
                                (Exit.ExitFailure n, Nothing) ->
                                  let how = if n < 0 then "was ended by signal " ++ show (negate n) else "ended with exit code " ++ show n
-                                 in return (Finished (Rules.crashReport how (BU.toString output)) indexes ms (Just how)))
+                                 in return (Finished (Rules.crashReport how (BU.toString output)) recovered indexes ms (Just how)))
                 (do  IO.hClose outHandle
                      Dir.removeFile out
                      Dir.removeDirectoryRecursive indexDir)
@@ -146,5 +149,12 @@ runChild cancelled root files seconds =
 readIndexes :: FilePath -> IO [Index.Index]
 readIndexes dir =
   do  names <- Dir.listDirectory dir
-      found <- mapM (\name -> File.readBytes Index.decoder (dir ++ "/" ++ name)) names
+      found <- mapM (\name -> File.readBytes Index.decoder (dir ++ "/" ++ name)) (filter (List.isSuffixOf ".idx") names)
       return [ index | Just index <- found ]
+
+
+readRecovered :: FilePath -> IO [Rules.FileReport]
+readRecovered dir =
+  do  names <- Dir.listDirectory dir
+      found <- mapM (\name -> Rules.parseReport =<< BS.readFile (dir ++ "/" ++ name)) (filter (List.isSuffixOf ".rec") names)
+      return (concat [ reports | Just reports <- found ])

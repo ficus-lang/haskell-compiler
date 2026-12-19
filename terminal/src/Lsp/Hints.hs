@@ -14,7 +14,7 @@ import Lsp.Index (Index(..), Range(..))
 
 
 hints :: Index -> [(Range, [Char])]
-hints (Index _ _ _ _ missing) =
+hints (Index _ _ _ _ missing _) =
   [ (range, "`" ++ name ++ "` has no type annotation.") | (name, range, _) <- missing ]
 
 
@@ -25,7 +25,7 @@ data Insertion =
 
 -- | for the definitions whose name is on a line from `first` to `final` (from 0) and is the first thing there
 insertions :: Index -> Int -> Int -> [Insertion]
-insertions (Index _ source _ _ missing) first final =
+insertions (Index _ source _ _ missing _) first final =
   let
     sourceLines = List.lines source
     ending = if '\r' `elem` source then "\r\n" else "\n"

@@ -854,6 +854,184 @@ def missing(exe, env, root):
     s.stop()
 
 
+BEFORE_RECOVERY = """module Main exposing (main)
+
+import Counter
+import Html exposing (text)
+
+
+type Shape
+    = Square Int
+    | Round Int
+
+
+{-| Doc of area. -}
+area : Shape -> Int
+area shape =
+    case shape of
+        Square side ->
+            side * side
+
+        Round r ->
+            r * r
+
+
+double : Int -> Int
+double n =
+    n * 2
+
+
+label : Int -> String
+label n =
+    Counter.describe n
+
+
+total : Int
+total =
+    double (area (Square 2))
+
+
+main =
+    text (label total)
+"""
+
+
+def titles(got, path):
+    """(title, line from 0) of the errors of a file"""
+    return sorted((d["message"].split("\n")[0], d["range"]["start"]["line"]) for d in got.get(uri(path), []) if d["severity"] == 1)
+
+
+def line_of(text, needle):
+    return text[:text.index(needle)].count("\n")
+
+
+def error_lines(got, path):
+    return sorted(d["range"]["start"]["line"] for d in got.get(uri(path), []) if d["severity"] == 1)
+
+
+def good_below(s, main, label):
+    """hover and definition in the declarations below the broken ones"""
+    got = s.query("hover", main, "text (label total)", offset=6)["result"]
+    check(label + ": hover below, not stale", got and got["contents"]["value"].startswith("```elm\nlabel : Int -> String")
+          and got["stale"] is False, got)
+    got = target(s.goto(main, "text (label total)", offset=12))
+    check(label + ": definition below", got is not None and got[1] == line_of(read(main), "total =\n"), got)
+
+
+def recovery(exe, env, root):
+    """L4: a module with declarations that do not parse"""
+    main = os.path.join(root, "src", "Main.elm")
+    one = BEFORE_RECOVERY.replace("    n * 2\n", "    n * )\n")
+    two = one.replace("            side * side\n", "            side * )\n")
+    three = two.replace("    Counter.describe n\n", "    Counter.describe n )\n")
+    at_ = lambda text, needle: line_of(text, needle)
+    broken = {1: [at_(one, "n * )")], 2: [at_(two, "side * )"), at_(two, "n * )")],
+              3: [at_(three, "side * )"), at_(three, "n * )"), at_(three, "describe n )")]}
+
+    write(main, one)          # the first check of a fresh project: nothing is built yet
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(main)
+    got = s.diagnostics()
+    for count, text in ((1, one), (2, two), (3, three)):
+        if count > 1:
+            write(main, text)
+            s.change(main, text)
+            s.save(main)
+            got = s.diagnostics()
+        label = "recovery %d broken" % count
+        check(label + ": one error for each, no other", error_lines(got, main) == broken[count], titles(got, main))
+        if count == 1:
+            want = make_report(exe, env, root, [main])
+            check(label + ": the message is that of make", want and nonempty(got) == want, (got, want))
+        if count < 3:
+            good_below(s, main, label)
+        hover = s.hover(main, "double (area", 0)
+        check(label + ": hover on a broken name shows its annotation", hover is not None
+              and hover.startswith("```elm\ndouble : Int -> Int"), hover)
+    check("recovery: the partial index is logged", s.logged("partial index of"), s.logs)
+    names_ = [n[0] for n in names(s.symbols(main)["result"])]
+    check("recovery: symbols list every declaration", all(n in names_ for n in ("Shape", "area", "double", "label", "total", "main")), names_)
+
+    typed = one.replace("total =\n    double (area (Square 2))", "total =\n    double \"x\"")
+    write(main, typed)
+    s.change(main, typed)
+    s.save(main)
+    got = s.diagnostics()
+    check("recovery: the type errors of the good declarations too",
+          error_lines(got, main) == sorted([at_(typed, "n * )"), at_(typed, "double \"x\"") ]), titles(got, main))
+    got = s.hover(main, "text (label total)", offset=6)
+    check("recovery: hover beside a type error", got is not None and got.startswith("```elm\nlabel : "), got)
+
+    bad_type = BEFORE_RECOVERY.replace("    | Round Int\n", "    | Round (\n")
+    write(main, bad_type)
+    s.change(main, bad_type)
+    s.save(main)
+    got = s.diagnostics()
+    check("recovery: a broken type that good code uses: one error", len(error_lines(got, main)) == 1, titles(got, main))
+    good_below(s, main, "recovery: broken type")
+    got = s.hover(main, "double (area", offset=8)
+    check("recovery: hover a user of the broken type", got is not None and got.startswith("```elm\narea : Shape -> Int"), got)
+
+    write(main, BEFORE_RECOVERY)
+    s.change(main, BEFORE_RECOVERY)
+    s.save(main)
+    got = s.diagnostics()
+    check("recovery: the fix clears all", not nonempty(got), got)
+    header = BEFORE_RECOVERY.replace("module Main exposing (main)", "module Main exposing (main")
+    write(main, header)
+    s.change(main, header)
+    s.save(main)
+    got = s.diagnostics()
+    want = make_report(exe, env, root, [main])
+    check("recovery: a broken header: the one error of make", want and nonempty(got) == want, (got, want))
+    got = s.query("hover", main, "text (label total)", offset=6)["result"]
+    check("recovery: a broken header: the last good index, stale", got and got["stale"] is True, got)
+    s.stop()
+
+
+FIC_BROKEN = """module Shapes exposing (Shape(..), summary)
+
+
+type Shape
+    = Square Int
+    where
+        area : Shape -> Int
+        area (Square side) =
+            side * )
+
+
+type alias Pair =
+    { a : Int }
+
+
+first : Pair -> Int
+first p =
+    p.a
+
+
+summary : Int -> String
+summary extra =
+    String.fromInt (first { a = extra } + Shape.area (Square 1))
+"""
+
+
+def recovery_fic(exe, env, root):
+    shapes = os.path.join(root, "src", "Shapes.fic")
+    write(shapes, FIC_BROKEN)
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(shapes)
+    got = s.diagnostics()
+    check("recovery .fic: a broken `where` block: one error", error_lines(got, shapes) == [line_of(FIC_BROKEN, "side * )")],
+          titles(got, shapes))
+    got = s.hover(shapes, "first { a")
+    check("recovery .fic: hover below", got is not None and got.startswith("```elm\nfirst : Pair -> Int"), got)
+    got = target(s.goto(shapes, "first { a"))
+    check("recovery .fic: definition", got is not None and got[1] == line_of(FIC_BROKEN, "first p ="), got)
+    s.stop()
+
+
 LARGE = os.path.join(W, "corpus", "apps", "elm-spa-example-master")
 
 
@@ -882,6 +1060,21 @@ def large(exe, env, work):
             times.append(time.monotonic() - begin)
         times.sort()
         print("time large %s: median of 20 %.1f ms (%s)" % (method, (times[9] + times[10]) * 500, "answered" if r.get("result") else "null"))
+
+    good = read(main)
+    for label, text in (("whole", good + "\n\nextra =\n    1\n"), ("one broken declaration", good + "\n\nextra =\n    )\n")):
+        times = []
+        for _ in range(3):
+            write(main, text)
+            s.change(main, text)
+            begin = time.monotonic()
+            s.save(main)
+            got = s.diagnostics()
+            times.append(time.monotonic() - begin)
+        print("time large check, %s: median of 3 %.0f ms" % (label, sorted(times)[1] * 1000))
+    check("large: one broken declaration, one error", len(error_lines(got, main)) == 1, titles(got, main))
+    got = s.hover(main, needle, offset=5)
+    check("large: hover in a partial index", got is not None and got.startswith("```elm\ninit : "), got)
     s.stop()
 
 
@@ -921,6 +1114,8 @@ def main():
         missing(exe, env, copy("A", "T6"))
         framing(exe, env, work)
         ids(exe, env)
+        recovery(exe, env, copy("A", "RC"))
+        recovery_fic(exe, env, copy("B", "RF"))
         answers(exe, env, copy("A", "A4"), "Elm", False)
         answers(exe, env, copy("B", "B4"), "mixed", True)
         large(exe, env, work)

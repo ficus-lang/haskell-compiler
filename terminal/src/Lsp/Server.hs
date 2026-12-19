@@ -29,6 +29,7 @@ import qualified Lsp.Indexer as Indexer
 import qualified Lsp.Query as Query
 import qualified Lsp.Rules as Rules
 import qualified Lsp.Walk as Walk
+import qualified Parse.Recover as Recover
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Parse.Module as Parse
 import qualified Lsp.Transport as Transport
@@ -293,8 +294,16 @@ finished state root trigger files outcome =
     Checks.Cancelled ->
       return state
 
-    Checks.Finished reports indexes ms failure ->
-      do  found <- mapM (locate root trigger) reports
+    Checks.Finished reports recovered indexes ms failure ->
+      do  made <- mapM (locate root trigger) reports
+          -- L4: the problems of a file that was recovered replace those of `make`
+          again <- mapM (locate root trigger) recovered
+          let redone = [ path | (path, _, _) <- again ]
+          let found = [ entry | entry@(path, _, _) <- made, notElem path redone ] ++ again
+          mapM_ (\(Index.Index path _ _ _ _ partial) ->
+                   if partial
+                     then Transport.writeMessage (Rules.logMessage 3 ("ficus lsp: partial index of " ++ path))
+                     else return ()) indexes
           let (published, notifications) = Rules.publish (Rules.addResults state files indexes) root found
           mapM_ Transport.writeMessage notifications
           case failure of
@@ -340,7 +349,7 @@ answer state ident ask uri line character =
             Nothing ->
               return (Rules.nullReply ident)
 
-            Just index@(Index.Index own source defs _ _) ->
+            Just index@(Index.Index own source defs _ _ _) ->
               -- the position is one of the text the user has, which may differ from the indexed one; an edited line keeps its
               -- number, and the answer is marked stale
               let buffer = maybe source id (Rules.openText state uri) in
@@ -360,7 +369,7 @@ answer state ident ask uri line character =
 
 
 hover :: Rules.State -> Rules.Id -> Index.Index -> [Char] -> Maybe [Char] -> Index.Spot [Char] -> IO E_.Value
-hover _ ident (Index.Index own source defs _ _) buffer stale (Index.Spot range label tipe target) =
+hover _ ident (Index.Index own source defs _ _ _) buffer stale (Index.Spot range label tipe target) =
   do  doc <-
         case target of
           Index.There path name ->
@@ -425,7 +434,12 @@ defined path name own source defs =
 parseAny :: Bool -> BS.ByteString -> [Parse.ProjectType] -> IO [([Char], (Index.Range, Int))]
 parseAny fic bytes kinds =
   case kinds of
-    [] -> return []
+    [] ->
+      do  let parse = ElmStrict.parse fic (ElmStrict.isElmModule fic) Parse.Application
+          salvaged <- Recover.salvage parse (BU.toString bytes)
+          case salvaged of
+            Just (_, Just (_, modul)) -> return (Walk.definitions modul)
+            _ -> return []
     kind : rest ->
       do  result <- ElmStrict.parse fic (ElmStrict.isElmModule fic) kind bytes
           case result of
@@ -445,6 +459,15 @@ child args =
           case fault of
             Just "1" -> waitForever
             _ -> return ()
+          -- L4: the imports of a file that does not parse are built first, so that its good declarations can be checked
+          needed <- Indexer.brokenImports files
+          if null needed
+            then return ()
+            else
+              do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing))
+                  case built of
+                    Right () -> return ()
+                    Left code -> const (return ()) (code :: Exit.ExitCode)
           -- `make` ends the process with an exit code on a failure: the index is written first for what did check
           result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing))
           Indexer.write indexDir files

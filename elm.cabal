@@ -130,6 +130,7 @@ executable ficus
         Lsp.Index
         Lsp.Indexer
         Lsp.Query
+        Lsp.Recovery
         Lsp.Rules
         Lsp.Server
         Lsp.Transport
@@ -497,6 +498,7 @@ executable ficus
         Parse.RangeSugar
         Parse.Keyword_TH
         Parse.Module
+        Parse.Recover
         Parse.Number
         Parse.NumberUnderscore
         Parse.Pattern

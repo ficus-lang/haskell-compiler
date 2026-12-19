@@ -54,6 +54,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified Lsp.Hints as Hints
 import qualified Lsp.Index as Index
+import qualified Parse.Recover as Recover
 import qualified AST.Source as Src
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Json.Decode as D
@@ -755,7 +756,7 @@ hintsFor (State docs _ _ indexes (Extra (Options wanted _) broken _ _)) uri =
   case Map.lookup uri docs of
     Just (Doc (Just (Place path _)) _) | wanted && not (Set.member path broken) ->
       case Map.lookup path indexes of
-        Just index@(Index.Index _ source _ _ _) ->
+        Just index@(Index.Index _ source _ _ _ _) ->
           [ hint (List.lines source) found message | (found, message) <- Hints.hints index ]
 
         Nothing ->
@@ -855,7 +856,7 @@ symbolsOf state@(State docs published shutdown indexes (Extra options broken err
 codeActionReply :: State -> Id -> [Char] -> FilePath -> [Char] -> Int -> Int -> E.Value
 codeActionReply state ident uri path disk first final =
   case indexOf state path of
-    Just index@(Index.Index _ source _ _ _) | isStale state path source disk == Nothing ->
+    Just index@(Index.Index _ source _ _ _ _) | isStale state path source disk == Nothing ->
       reply ident (E.array (map (action uri) (Hints.insertions index first final)))
 
     _ ->
@@ -939,13 +940,22 @@ width c =
 -- DOCUMENT SYMBOLS
 
 
--- | the declarations of the parsed module; a module that does not parse has none (L4 will do better)
+-- | the declarations of the parsed module; of one that does not parse, those that L4's recovery keeps (a broken one is listed
+-- when it has a stub)
 parseSymbols :: Bool -> [Char] -> IO (Maybe E.Value)
 parseSymbols fic source =
-  do  result <- ElmStrict.parse fic (ElmStrict.isElmModule fic) Parse.Application (BU.fromString source)
+  do  let parse = ElmStrict.parse fic (ElmStrict.isElmModule fic) Parse.Application
+      let found modul = Just (E.array (moduleSymbols (List.lines source) modul))
+      result <- parse (BU.fromString source)
       case result of
-        Right modul -> return (Just (E.array (moduleSymbols (List.lines source) modul)))
-        Left _ -> return Nothing
+        Right modul ->
+          return (found modul)
+
+        Left _ ->
+          do  salvaged <- Recover.salvage parse source
+              case salvaged of
+                Just (_, Just (_, modul)) -> return (found modul)
+                _ -> return Nothing
 
 
 data Symbol =
@@ -974,7 +984,13 @@ moduleSymbols sourceLines (Src.Module _ _ _ _ values unions aliases _ effects) =
       ++ map aliasSymbol aliases
       ++ portSymbols effects
   in
-  map (encodeSymbol sourceLines) (List.sortOn _whole symbols)
+  -- L4: a stubbed type has a constructor that the source does not have
+  map (encodeSymbol sourceLines) (map withoutStubs (List.sortOn _whole symbols))
+
+
+withoutStubs :: Symbol -> Symbol
+withoutStubs (Symbol name kind whole selection children) =
+  Symbol name kind whole selection [ child | child <- children, not (List.isPrefixOf "ZzStub" (_symbolName child)) ]
 
 
 splitMember :: [Char] -> Maybe ([Char], [Char])
