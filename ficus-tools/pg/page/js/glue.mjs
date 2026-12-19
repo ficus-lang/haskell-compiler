@@ -217,18 +217,21 @@ document.addEventListener("keydown", (e) => {
 // late; so the last draft not yet saved also goes to localStorage at once (read back at the next load, above).
 let latest = null;
 const saved = new Map();   // project id -> JSON of the modules last saved
-const flush = () => {
+// PG-3b: for the folder's project (under `ficus playground`) the draft is not kept: at pagehide its text goes to the server at once
+// (disk.closing: fetch with keepalive, which outlives the page), and the server writes it as any save.
+const flush = (leaving) => {
   const ed = document.querySelector("fic-editor");
   if (latest && ed && ed.dataset.project === latest.id) {
     const modules = latest.modules.map((md) => (md.path === ed.dataset.path ? { ...md, source: ed.text } : md));
-    if (JSON.stringify(modules) !== saved.get(latest.id)) {
+    if (disk && latest.id === diskId) { if (leaving) pg.closing = disk.closing(modules); }
+    else if (JSON.stringify(modules) !== saved.get(latest.id)) {
       try { localStorage.setItem(DRAFT, JSON.stringify({ project: { ...latest, modules, updated: Date.now() } })); pg.drafts = (pg.drafts || 0) + 1; } catch (e) {}
     }
   }
   send({ kind: "flush" });
 };
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
-window.addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(false); });
+window.addEventListener("pagehide", () => flush(true));
 
 async function openPicked(files) {
   try { send({ kind: "opened", ...(await openFiles(files)) }); }

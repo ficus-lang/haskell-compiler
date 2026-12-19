@@ -5,6 +5,7 @@
 // A save names the text it replaces (base: what the page last had from disk; none for a new file). When the file on disk is
 // something else the server refuses (409), and the page is told (onChanged) instead of writing over it. Files changed outside the
 // page are found by polling `list` (every 2 s, and when the window gets the focus).
+// PG-3b: when the page goes away (pagehide) the text not yet saved goes at once, in requests that outlive the page (closing).
 export class Disk {
   constructor(base, token, onChanged, onError) {
     this.base = base.replace(/\/$/, ""); this.token = token;
@@ -14,6 +15,7 @@ export class Disk {
     this.changed = new Set();  // paths changed outside the page and not yet settled (Load or Keep)
     this.queue = Promise.resolve();
     this.busy = 0;
+    this.sending = new Map();  // path -> the text of a save on its way
     this.lastSent = "";
     this.log = [];             // for the test
   }
@@ -50,7 +52,8 @@ export class Disk {
         if (this.changed.has(path) || this.known.get(path) === source) continue;
         const body = { path, source };
         if (this.known.has(path)) body.base = this.known.get(path);
-        const { status, d } = await this.api("save", body);
+        this.sending.set(path, source);
+        const { status, d } = await this.api("save", body).finally(() => this.sending.delete(path));
         this.log.push("save " + path + " " + status);
         if (status === 200) { this.known.set(path, source); this.stats.set(path, d.size + "/" + d.mtime); }
         else if (status === 409) this.mark(path);
@@ -65,6 +68,33 @@ export class Disk {
         else this.onError("deleting " + path + ": " + (d && d.error || status));
       }
     } finally { this.busy--; }
+  }
+
+  // PG-3b: the page goes away. Each module whose text the disk does not have yet is saved with fetch keepalive: the browser sends
+  // it even when the page is gone (at most 64 KB of bodies in all; a larger module waits for the next start). Its base is the
+  // text of a save on its way, else what the page and the disk last agreed on; the server takes a text it has already as saved.
+  closing(modules) {
+    let room = 60000, sent = 0;
+    for (const { path, source } of modules) {
+      if (this.changed.has(path) || this.known.get(path) === source || this.sending.get(path) === source) continue;
+      const body = { path, source }, base = this.sending.has(path) ? this.sending.get(path) : this.known.get(path);
+      if (base !== undefined) body.base = base;
+      const text = JSON.stringify(body), size = new Blob([text]).size;
+      if (size > room) continue;
+      room -= size; sent++;
+      try {
+        fetch(this.base + "/save", { method: "POST", keepalive: true, body: text,
+                                     headers: { "Content-Type": "application/json", Authorization: "Bearer " + this.token } })
+          .then(async (r) => {
+            // the page may stay (bfcache): it then knows what the disk has
+            if (r.status !== 200) return;
+            const d = await r.json();
+            this.known.set(path, source); this.stats.set(path, d.size + "/" + d.mtime);
+          }).catch(() => {});
+      } catch (e) {}
+      this.log.push("closing " + path);
+    }
+    return sent;
   }
 
   mark(path) {

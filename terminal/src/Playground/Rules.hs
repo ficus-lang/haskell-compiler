@@ -34,6 +34,7 @@ module Playground.Rules
   , timeLimitMs
   , memoryMb
   , toInt
+  , sameSecret
   )
   where
 
@@ -91,14 +92,14 @@ route token port (Host.Request method path host origin authorization body) =
   in
   if not (maybe False (\h -> elem (map Char.toLower h) here) host) then
     Answer (refusal 421 "421 Misdirected Request: this server answers http://127.0.0.1:PORT only\n")
-  else if path == "/" ++ token then
+  else if sameSecret path ("/" ++ token) then
     Answer (redirect prefix)
-  else if not (List.isPrefixOf prefix path) || null token then
+  else if not (sameSecret (take (length prefix) path) prefix) || null token then
     Answer (refusal 403 "403 Forbidden: the address must have the playground's token; ficus playground prints it\n")
   else if method == "POST" then
     if not (maybe False (\o -> elem o origins) origin) then
       Answer (refusal 403 "403 Forbidden: Origin\n")
-    else if authorization /= Just ("Bearer " ++ token) then
+    else if not (maybe False (sameSecret ("Bearer " ++ token)) authorization) then
       Answer (refusal 403 "403 Forbidden: Authorization\n")
     else
       case rest of
@@ -117,6 +118,13 @@ route token port (Host.Request method path host origin authorization body) =
       "api/health" -> Health
       _ | List.isPrefixOf "api/" rest -> Answer (refusal 405 "405 Method Not Allowed: api/ takes POST\n")
         | otherwise -> Asset rest
+
+
+-- | PG-3b: equal strings, in a time that depends on their lengths only (the token's length is no secret): every character is
+-- compared, and the first difference does not end the comparison.
+sameSecret :: String -> String -> Bool
+sameSecret a b =
+  length a == length b && List.foldl' (\n (x, y) -> if x == y then n else n + 1) (0 :: Int) (zip a b) == 0
 
 
 headers :: String -> [(String, String)]

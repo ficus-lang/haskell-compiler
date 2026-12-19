@@ -1,8 +1,12 @@
-module Terminal.Playground.Host exposing (Outcome(..), Request(..), fileInfo, homeDirectory, isSymlink, limitChild, nowMillis, openBrowser, runLimited, serve, token)
+module Terminal.Playground.Host exposing (Outcome(..), Reply(..), Request(..), Spec(..), fileInfo, homeDirectory, isSymlink, limitChild, nowMillis, openBrowser, serve, token)
 
 -- terminal/src/Playground/Host.hs (kernel, by hand; PG-3, docs/notes/PG-3.md): what `playground` needs from the system. The server is
 -- Kernel.Serve (t5_serve.c, with POST after allowPosts), on 127.0.0.1 alone; the rest is t5_playground.c. Playground.Rules
 -- (translated) decides every answer.
+--
+-- PG-3b: no threads. One loop waits for a request, or for 20 ms while a compiling child runs, and then looks at the child: the
+-- compile's request is parked meanwhile (Kernel.Serve.park), and answered (resume) when the child ended, was killed at the time
+-- limit, or was killed for a newer compile (Cancelled). At most one child runs.
 
 import Kernel.ByteString exposing (ByteString)
 import Kernel.IO
@@ -18,9 +22,35 @@ type Request
     = Request String String (Maybe String) (Maybe String) (Maybe String) ByteString
 
 
+{-| An answer now, or a child: the IO prepares it (after the child that ran was killed; Err: an answer instead), and the function
+answers when it ended, with the milliseconds it took.
+-}
+type Reply
+    = Now Response
+    | Child (IO (Result Response Spec)) (Int -> Outcome -> IO Response)
+
+
+{-| The program, its arguments, its folder, the files of its output and errors, and the time limit in milliseconds.
+-}
+type Spec
+    = Spec String (List String) String String String Int
+
+
 type Outcome
     = Exited Int
     | TimedOut
+    | Cancelled
+
+
+{-| The child that runs: its number for t5_pg_poll and t5_pg_kill, the parked request, when it began, the limit, the answer.
+-}
+type alias Job =
+    { child : Int
+    , parked : Int
+    , began : Int
+    , limit : Int
+    , finish : Int -> Outcome -> IO Response
+    }
 
 
 bodyMost : Int
@@ -28,10 +58,10 @@ bodyMost =
     8 * 1024 * 1024
 
 
-{-| Listen on 127.0.0.1 and the port (0: a free one), call `ready` with the port, answer every request (the handler gets the port too).
-Returns only when it cannot listen.
+{-| Listen on 127.0.0.1 and the port (0: a free one), call `ready` with the port, answer every request (the handler gets the port too),
+while a child may run. Returns only when it cannot listen.
 -}
-serve : Int -> (Int -> IO ()) -> (Int -> Request -> IO Response) -> IO Failure
+serve : Int -> (Int -> IO ()) -> (Int -> Request -> IO Reply) -> IO Failure
 serve number ready handler =
     T5.IO.chain (Kernel.Serve.allowPosts bodyMost) <|
         \_ ->
@@ -49,17 +79,124 @@ serve number ready handler =
 
                         Ok server ->
                             T5.IO.chain (ready (Kernel.Serve.portOf server)) <|
-                                \_ -> T5.IO.forever (one server (handler (Kernel.Serve.portOf server)))
+                                \_ -> loop server (handler (Kernel.Serve.portOf server)) Nothing
 
 
-one : Kernel.Serve.Server -> (Request -> IO Response) -> IO ()
-one server handler =
-    T5.IO.chain (Kernel.Serve.next server) <|
-        \request ->
-            T5.IO.chain (T5.IO.catchAny (handler (toRequest request)) failed) <|
-                \response ->
-                    T5.IO.catchIO (Kernel.Serve.respond server (toResponse response))
-                        (\_ -> Kernel.Serve.respond server (toResponse (failed500 "the answer could not be sent")))
+loop : Kernel.Serve.Server -> (Request -> IO Reply) -> Maybe Job -> IO Failure
+loop server handler job =
+    T5.IO.chain (waitFor server job) <|
+        \got ->
+            case got of
+                Nothing ->
+                    T5.IO.chain (tick server job) (loop server handler)
+
+                Just request ->
+                    T5.IO.chain (one server handler job request) (loop server handler)
+
+
+waitFor : Kernel.Serve.Server -> Maybe Job -> IO (Maybe Kernel.Serve.Request)
+waitFor server job =
+    case job of
+        Nothing ->
+            T5.IO.map Just (Kernel.Serve.next server)
+
+        Just _ ->
+            Kernel.Serve.nextWithin server 20
+
+
+one : Kernel.Serve.Server -> (Request -> IO Reply) -> Maybe Job -> Kernel.Serve.Request -> IO (Maybe Job)
+one server handler job request =
+    T5.IO.chain (T5.IO.catchAny (handler (toRequest request)) (\e -> T5.IO.map Now (failed e))) <|
+        \reply ->
+            case reply of
+                Now response ->
+                    T5.IO.chain (send server response) (\_ -> T5.IO.ok job)
+
+                Child prepare finish ->
+                    T5.IO.chain (Kernel.Serve.park server) <|
+                        \parked ->
+                            T5.IO.chain (cancel server job) <|
+                                \_ ->
+                                    T5.IO.chain (T5.IO.catchAny prepare (\e -> T5.IO.map Err (failed e))) <|
+                                        \prepared ->
+                                            case prepared of
+                                                Err response ->
+                                                    answerParked server parked response
+
+                                                Ok spec ->
+                                                    T5.IO.catchAny (startChild spec parked finish)
+                                                        (\e -> T5.IO.chain (failed e) (answerParked server parked))
+
+
+startChild : Spec -> Int -> (Int -> Outcome -> IO Response) -> IO (Maybe Job)
+startChild (Spec exe args cwd outFile errFile ms) parked finish =
+    T5.IO.chain nowMillis <|
+        \began ->
+            T5.IO.map (\child -> Just { child = child, parked = parked, began = began, limit = ms, finish = finish })
+                (Kernel.IO.call (startRaw exe (String.concat (List.map (\a -> a ++ "\u{0000}") args)) cwd outFile errFile))
+
+
+{-| No request came for a while: has the child ended, or is its time up?
+-}
+tick : Kernel.Serve.Server -> Maybe Job -> IO (Maybe Job)
+tick server job =
+    case job of
+        Nothing ->
+            T5.IO.ok Nothing
+
+        Just j ->
+            T5.IO.chain (Kernel.IO.call (Task.mapError never (pollRaw j.child))) <|
+                \code ->
+                    T5.IO.chain nowMillis <|
+                        \now ->
+                            if code /= running then
+                                end server j (Exited code) now
+
+                            else if now - j.began >= j.limit then
+                                T5.IO.chain (kill j) (\_ -> end server j TimedOut now)
+
+                            else
+                                T5.IO.ok job
+
+
+{-| The child that runs is killed for a newer compile, and its request answered.
+-}
+cancel : Kernel.Serve.Server -> Maybe Job -> IO ()
+cancel server job =
+    case job of
+        Nothing ->
+            T5.IO.ok ()
+
+        Just j ->
+            T5.IO.chain (kill j) <|
+                \_ -> T5.IO.chain nowMillis (\now -> T5.IO.map (\_ -> ()) (end server j Cancelled now))
+
+
+kill : Job -> IO ()
+kill j =
+    Kernel.IO.call (Task.mapError never (killRaw j.child))
+
+
+end : Kernel.Serve.Server -> Job -> Outcome -> Int -> IO (Maybe Job)
+end server j outcome now =
+    T5.IO.chain (T5.IO.catchAny (j.finish (now - j.began) outcome) failed) (answerParked server j.parked)
+
+
+answerParked : Kernel.Serve.Server -> Int -> Response -> IO (Maybe Job)
+answerParked server parked response =
+    T5.IO.map (\_ -> Nothing)
+        (T5.IO.catchAny (T5.IO.chain (Kernel.Serve.resume server parked) (\_ -> send server response)) (\_ -> T5.IO.ok ()))
+
+
+send : Kernel.Serve.Server -> Response -> IO ()
+send server response =
+    T5.IO.catchIO (Kernel.Serve.respond server (toResponse response))
+        (\_ -> Kernel.Serve.respond server (toResponse (failed500 "the answer could not be sent")))
+
+
+running : Int
+running =
+    -2000
 
 
 toRequest : Kernel.Serve.Request -> Request
@@ -113,22 +250,7 @@ failed500 why =
 -- THE COMPILING CHILD
 
 
-{-| Runs the program in the folder, its output and errors into the two files, and kills it after `ms` milliseconds.
--}
-runLimited : String -> List String -> String -> String -> String -> Int -> IO Outcome
-runLimited exe args cwd outFile errFile ms =
-    T5.IO.map
-        (\code ->
-            if code == -1000 then
-                TimedOut
-
-            else
-                Exited code
-        )
-        (Kernel.IO.call (runRaw exe (String.concat (List.map (\a -> a ++ "\u{0000}") args)) cwd outFile errFile ms))
-
-
-{-| In the child: at most `mb` megabytes of data; the tests' hooks (FICUS_PLAYGROUND_CHILD_WAIT).
+{-| In the child: at most `mb` megabytes of data; on Linux it ends with its parent; the tests' hooks (FICUS_PLAYGROUND_CHILD_WAIT).
 -}
 limitChild : Int -> IO ()
 limitChild mb =
@@ -193,7 +315,9 @@ homeDirectory =
 -- C
 
 
-extern task "t5_pg_run" runRaw : String -> String -> String -> String -> String -> Int -> Task String Int
+extern task "t5_pg_start" startRaw : String -> String -> String -> String -> String -> Task String Int
+extern task "t5_pg_poll" pollRaw : Int -> Task Never Int
+extern task "t5_pg_kill" killRaw : Int -> Task Never ()
 extern task "t5_pg_limit" limitRaw : Int -> Task Never ()
 extern task "t5_pg_open" openRaw : String -> Task Never Int
 extern task "t5_pg_token" tokenRaw : Task Never String

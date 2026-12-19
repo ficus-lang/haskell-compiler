@@ -18,6 +18,10 @@
    Content-Length of at most MOST bytes (none: 411; more: 413; Transfer-Encoding: 400) and a body that is valid UTF-8 without NUL (else
    400). Origin and Authorization come to Ficus as the three headers do (at most once each, printable ASCII). Without it POST is 405.
 
+   PG-3b: Ficus can park the request it has (t5_serve_park: it waits, its time stands still, while Ficus answers others), resume it
+   later (t5_serve_resume, when Ficus has no other) and answer it then; t5_serve_next_within waits at most so long for a request, so
+   that Ficus can look after something else (`playground`'s compiling child) in the same loop, without threads.
+
    Failures are the texts of t5_io.c's fail_with. Windows: Winsock, and files over t5_win_fs.c. */
 #if !defined(_WIN32) && !defined(__APPLE__)
 #define _GNU_SOURCE
@@ -271,13 +275,14 @@ static int parse(const char *h, size_t n, text *out, int *bodiless, int64_t *len
 
 /* ---- connections */
 
-enum state { FREE, READ, BODY, READY, BUSY, WRITE, PARTING };      /* BUSY: Ficus has the request; BODY: the rest of a POST's body */
+enum state { FREE, READ, BODY, READY, BUSY, WRITE, PARTING, PARKED };      /* BUSY: Ficus has the request; BODY: the rest of a POST's body;
+                                                                              PARKED: Ficus put it aside (PG-3b) */
 
 typedef struct {
   sock s;
   enum state state;
   int64_t born, until;      /* until: when it is closed, in READ, WRITE, PARTING */
-  uint64_t number;          /* READY: who was first */
+  uint64_t number;          /* READY: who was first; PARKED: its number for resume */
   char *head;               /* READ: HEAD_MOST bytes */
   size_t have, seen;
   text request;             /* READY; BODY: the head, then what came of the body */
@@ -658,8 +663,8 @@ static void back(void) {                                     /* the time that Fi
   for (i = 0; i < MOST; i++) { server.all[i].born += away; server.all[i].until += away; }
 }
 
-/* waits for the next request; one that had no answer gets a 500 */
-int t5_serve_next(fic_str *ok, fic_str *err) {
+/* waits for the next request until `end` (INT64_MAX: for ever), then *ok is empty; one that had no answer gets a 500 */
+static int next_until(int64_t end, fic_str *ok, fic_str *err) {
   conn *c;
   if (!server.open) return fail(err, 'F', "next", "no server", NULL, 0);
   back();
@@ -667,15 +672,45 @@ int t5_serve_next(fic_str *ok, fic_str *err) {
   for (c = NULL; ; ) {
     int i, some = 0;
     for (i = 0; i < MOST; i++) some |= server.all[i].state == READY;
-    turn(some ? 0 : INT64_MAX);                              /* always one: answers go on while requests come */
+    turn(some ? 0 : end);                                    /* always one: answers go on while requests come */
     for (i = 0; i < MOST; i++) if (server.all[i].state == READY && (c == NULL || server.all[i].number < c->number)) c = &server.all[i];
     if (c != NULL) break;
+    if (end != INT64_MAX && now_ms() >= end) { *ok = fic_ffi_string("", 0); server.left = now_ms(); return 0; }
   }
   c->state = BUSY;
   *ok = fic_ffi_string(c->request.p, c->request.n);
   free(c->request.p); memset(&c->request, 0, sizeof c->request);
   server.left = now_ms();
   return 0;
+}
+
+int t5_serve_next(fic_str *ok, fic_str *err) {
+  return next_until(INT64_MAX, ok, err);
+}
+
+/* PG-3b: as next, but after `ms` milliseconds without a request *ok is empty (ms < 0: as next) */
+int t5_serve_next_within(int64_t ms, fic_str *ok, fic_str *err) {
+  return next_until(ms < 0 ? INT64_MAX : now_ms() + ms, ok, err);
+}
+
+/* PG-3b: the request that Ficus has waits aside; *ok is its number. Its connection is not served meanwhile: a client that went away
+   is found when the answer is sent, which is no failure. */
+int t5_serve_park(int64_t *ok, fic_str *err) {
+  conn *c = server.open ? busy() : NULL;
+  if (c == NULL) return fail(err, 'F', "park", "no request waits for an answer", NULL, 0);
+  c->state = PARKED; c->number = server.count++;
+  *ok = (int64_t)c->number;
+  return 0;
+}
+
+/* PG-3b: the parked request becomes the one that Ficus answers next; Ficus must have no other */
+int t5_serve_resume(int64_t number, fic_str *err) {
+  int i;
+  if (!server.open) return fail(err, 'F', "resume", "no server", NULL, 0);
+  if (busy() != NULL) return fail(err, 'F', "resume", "another request waits for an answer", NULL, 0);
+  for (i = 0; i < MOST; i++)
+    if (server.all[i].state == PARKED && server.all[i].number == (uint64_t)number) { server.all[i].state = BUSY; return 0; }
+  return fail(err, 'F', "resume", "no request is parked with this number", NULL, 0);
 }
 
 /* The connection that waits for an answer with this status and these headers, or NULL and *err: then it still waits, and Ficus can give
@@ -758,7 +793,8 @@ int t5_serve_close(void) {
   for (i = 0; i < server.sockets; i++) sock_close(server.on[i]);
   server.sockets = 0;
   if ((c = busy()) != NULL) refuse(c, 500, now_ms());
-  for (i = 0; i < MOST; i++) if (server.all[i].state == READ || server.all[i].state == BODY || server.all[i].state == READY) drop(&server.all[i]);
+  for (i = 0; i < MOST; i++)
+    if (server.all[i].state == READ || server.all[i].state == BODY || server.all[i].state == READY || server.all[i].state == PARKED) drop(&server.all[i]);
   while (some && now_ms() < end) {
     for (some = 0, i = 0; i < MOST; i++) some |= server.all[i].state != FREE;
     if (some) turn(end);

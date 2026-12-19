@@ -11,8 +11,10 @@ module Playground
 -- 4 GB of data. The work is the folder DIR (default ~/ficus-playground): the page lists DIR/src, saves each module about 1 s after
 -- typing stops, and keeps 20 thinned snapshots of each in DIR/.playground-history. A save names the text it replaces (its base);
 -- when the file on disk is no longer that text the save is refused (409) and the page offers to reload, so a change made outside
--- the page is never overwritten unseen. Only DIR/src/**/*.elm|fic and DIR/elm.json are ever written, and never through a symbolic
--- link. Playground.Rules decides every answer; Playground.Host is the server and the system.
+-- the page is never overwritten unseen. Only modules below the source directories inside DIR (Playground.Dirs: elm.json's, PG-3b;
+-- a new module goes to the first) and DIR/elm.json are ever written, and never through a symbolic link. Playground.Rules decides
+-- every answer; Playground.Host is the server and the system. A compile runs while other requests are answered (PG-3b); a newer
+-- compile stops it.
 
 import qualified Control.Exception as E
 import qualified Data.ByteString as BS
@@ -29,6 +31,7 @@ import qualified System.IO as IO
 
 import qualified Develop.Serve as Serve
 import qualified Playground.Assets as Assets
+import qualified Playground.Dirs as Dirs
 import qualified Playground.Host as Host
 import qualified Playground.Rules as Rules
 
@@ -132,27 +135,37 @@ prepare dir =
 -- ANSWERS
 
 
-answer :: Project -> Int -> Host.Request -> IO Serve.Response
+answer :: Project -> Int -> Host.Request -> IO Host.Reply
 answer project port request =
   case Rules.route (_token project) port request of
     Rules.Answer response ->
-      return response
+      return (Host.Now response)
 
     Rules.Asset name ->
-      return (maybe Rules.notFound (Rules.asset name) (Assets.lookup name))
+      return (Host.Now (maybe Rules.notFound (Rules.asset name) (Assets.lookup name)))
 
     Rules.Manifest ->
-      return (Rules.json 200 (Rules.manifest (_dir project) (FP.takeFileName (FP.dropTrailingPathSeparator (_dir project)))))
+      return (Host.Now (Rules.json 200 (Rules.manifest (_dir project) (FP.takeFileName (FP.dropTrailingPathSeparator (_dir project))))))
 
     Rules.DiskElmJson ->
       do  found <- readTarget project Rules.ElmJson
-          return (maybe Rules.notFound (Rules.asset "elm.json") found)
+          return (Host.Now (maybe Rules.notFound (Rules.asset "elm.json") found))
 
     Rules.Health ->
-      return (Rules.json 200 (Rules.object [ ("ok", "true") ]))
+      return (Host.Now (Rules.json 200 (Rules.object [ ("ok", "true") ])))
+
+    Rules.Call Rules.ApiCompile body ->
+      do  decoded <- Rules.decodeCompile body
+          case decoded of
+            Nothing -> return (Host.Now (Rules.jsonError 400 "a compile is {main, modules: [{path, source}]}"))
+            Just (main, modules) ->
+              case Rules.entryOf main of
+                Just entry | all (Rules.isModulePath . fst) modules && elem entry (map fst modules) ->
+                  return (Host.Child (prepareCompile project entry modules) (finishCompile project))
+                _ -> return (Host.Now (Rules.jsonError 400 "main and every module must be paths below src/"))
 
     Rules.Call api body ->
-      callApi project api body
+      fmap Host.Now (callApi project api body)
 
 
 callApi :: Project -> Rules.Api -> BS.ByteString -> IO Serve.Response
@@ -201,33 +214,57 @@ callApi project api body =
                 _ -> return (Rules.jsonError 400 ("not a module path: " ++ path))
 
     Rules.ApiCompile ->
-      do  decoded <- Rules.decodeCompile body
-          case decoded of
-            Nothing -> return (Rules.jsonError 400 "a compile is {main, modules: [{path, source}]}")
-            Just (main, modules) ->
-              case Rules.entryOf main of
-                Just entry | all (Rules.isModulePath . fst) modules && elem entry (map fst modules) -> compile project entry modules
-                _ -> return (Rules.jsonError 400 "main and every module must be paths below src/")
+      return (Rules.jsonError 400 "a compile is answered by answer")
 
 
 
 -- FILES
 
 
-fileOf :: Project -> Rules.Target -> FilePath
-fileOf project t =
-  case t of
-    Rules.Module path -> _dir project </> "src" </> path
-    Rules.ElmJson -> _dir project </> "elm.json"
+-- | The source directories inside DIR (parts below it), as its elm.json says now.
+dirsOf :: Project -> IO [[String]]
+dirsOf project =
+  fmap Dirs.inside (allDirsOf project)
 
 
--- | No part of the path below DIR (src, its folders, the file) may be a symbolic link: a link could lead out of the project.
-throughLinks :: Project -> Rules.Target -> IO Bool
-throughLinks project t =
+allDirsOf :: Project -> IO [Dirs.SourceDir]
+allDirsOf project =
+  do  found <- readTarget project Rules.ElmJson
+      Dirs.sourceDirs (Maybe.fromMaybe "" found)
+
+
+-- | Where a target is: elm.json, or the module in the first source directory that has it (a file that is no link), else in the first
+-- one (Nothing: there is none inside DIR).
+placeOf :: Project -> Rules.Target -> IO (Maybe FilePath)
+placeOf project t =
   case t of
-    Rules.ElmJson -> Host.isSymlink (_dir project </> "elm.json")
+    Rules.ElmJson -> return (Just (_dir project </> "elm.json"))
     Rules.Module path ->
-      fmap or (mapM Host.isSymlink (prefixes (_dir project </> "src") (FP.splitDirectories path)))
+      do  dirs <- dirsOf project
+          found <- firstWith project path dirs
+          return $ case (found, dirs) of
+            (Just parts, _) -> Just (Dirs.path (_dir project) parts </> path)
+            (Nothing, parts : _) -> Just (Dirs.path (_dir project) parts </> path)
+            (Nothing, []) -> Nothing
+
+
+-- | The first source directory that has the module as a file.
+firstWith :: Project -> String -> [[String]] -> IO (Maybe [String])
+firstWith project path dirs =
+  case dirs of
+    [] -> return Nothing
+    parts : others ->
+      do  let file = Dirs.path (_dir project) parts </> path
+          linked <- throughLinks project file
+          exists <- Dir.doesFileExist file
+          if exists && not linked then return (Just parts) else firstWith project path others
+
+
+-- | No part of the path below DIR (the source directory, its folders, the file) may be a symbolic link: a link could lead out of the
+-- project.
+throughLinks :: Project -> FilePath -> IO Bool
+throughLinks project file =
+  fmap or (mapM Host.isSymlink (drop 1 (prefixes (_dir project) (FP.splitDirectories (FP.makeRelative (_dir project) file)))))
 
 
 -- | The folder, and each path from it to the end: `prefixes "d" ["a", "b"]` is ["d", "d/a", "d/a/b"].
@@ -248,18 +285,35 @@ withSource (path, found, size, time) =
 
 readTarget :: Project -> Rules.Target -> IO (Maybe BS.ByteString)
 readTarget project t =
-  do  linked <- throughLinks project t
-      exists <- Dir.doesFileExist (fileOf project t)
+  case t of
+    Rules.ElmJson -> readFile_ project (_dir project </> "elm.json")
+    Rules.Module _ ->
+      do  place <- placeOf project t
+          maybe (return Nothing) (readFile_ project) place
+
+
+readFile_ :: Project -> FilePath -> IO (Maybe BS.ByteString)
+readFile_ project file =
+  do  linked <- throughLinks project file
+      exists <- Dir.doesFileExist file
       if linked || not exists then return Nothing else
-        do  result <- E.try (BS.readFile (fileOf project t))
+        do  result <- E.try (BS.readFile file)
             return (either (\e -> const Nothing (e :: E.IOException)) Just result)
 
 
--- | The modules below DIR/src (paths, sizes, times), in order; links and names that are no module are left out.
+-- | The modules below the source directories inside DIR (paths, sizes, times), in order; a module in two of them is the first one's;
+-- links and names that are no module are left out.
 listModules :: Project -> IO [(String, Int, Int)]
 listModules project =
-  do  linked <- Host.isSymlink (_dir project </> "src")
-      if linked then return [] else walk (_dir project </> "src") ""
+  do  dirs <- dirsOf project
+      lists <- mapM (\parts -> walkDir (Dirs.path (_dir project) parts)) dirs
+      return (List.nubBy (\(a, _, _) (b, _, _) -> a == b) (concat lists))
+
+
+walkDir :: FilePath -> IO [(String, Int, Int)]
+walkDir folder =
+  do  linked <- Host.isSymlink folder
+      if linked then return [] else walk folder ""
 
 
 walk :: FilePath -> String -> IO [(String, Int, Int)]
@@ -285,32 +339,44 @@ walk root below =
 
 save :: Project -> Rules.Target -> BS.ByteString -> Maybe BS.ByteString -> IO Serve.Response
 save project t source base =
-  do  linked <- throughLinks project t
-      current <- readTarget project t
-      exists <- Dir.doesFileExist (fileOf project t)
-      if linked then return (Rules.jsonError 403 "a symbolic link is on the way to this file")
-      else if current /= base || (base == Nothing && exists) then
-        return (Rules.conflict "the file on disk is not the text that the page last had")
-      else
-        do  result <- E.try (writeAtomically (fileOf project t) source)
-            case result of
-              Left e -> return (Rules.jsonError 500 ("could not write: " ++ show (e :: E.IOException)))
-              Right () ->
-                do  snapshot project t source
-                    info <- Host.fileInfo (fileOf project t)
-                    return $ Rules.json 200 $ Rules.object $
-                      ("ok", "true") : maybe [] (\(size, time) -> [ ("size", B.intDec size), ("mtime", B.intDec time) ]) info
+  do  place <- placeOf project t
+      case place of
+        Nothing -> return (Rules.jsonError 403 "elm.json has no source directory inside the playground's folder")
+        Just file ->
+          do  linked <- throughLinks project file
+              current <- readFile_ project file
+              exists <- Dir.doesFileExist file
+              if linked then return (Rules.jsonError 403 "a symbolic link is on the way to this file")
+              else if current == Just source then saved file   -- PG-3b: already there (the page's closing save, then its sync)
+              else if current /= base || (base == Nothing && exists) then
+                return (Rules.conflict "the file on disk is not the text that the page last had")
+              else
+                do  result <- E.try (writeAtomically file source)
+                    case result of
+                      Left e -> return (Rules.jsonError 500 ("could not write: " ++ show (e :: E.IOException)))
+                      Right () ->
+                        do  snapshot project t source
+                            saved file
+
+
+saved :: FilePath -> IO Serve.Response
+saved file =
+  do  info <- Host.fileInfo file
+      return $ Rules.json 200 $ Rules.object $
+        ("ok", "true") : maybe [] (\(size, time) -> [ ("size", B.intDec size), ("mtime", B.intDec time) ]) info
 
 
 delete :: Project -> Rules.Target -> BS.ByteString -> IO Serve.Response
 delete project t base =
-  do  linked <- throughLinks project t
-      current <- readTarget project t
+  do  place <- placeOf project t
+      let file = Maybe.fromMaybe (_dir project </> "elm.json") place
+      linked <- throughLinks project file
+      current <- readFile_ project file
       if linked then return (Rules.jsonError 403 "a symbolic link is on the way to this file")
-      else if current /= Just base then return (Rules.conflict "the file on disk is not the text that the page last had")
+      else if place == Nothing || current /= Just base then return (Rules.conflict "the file on disk is not the text that the page last had")
       else
         do  snapshot project t base
-            result <- E.try (Dir.removeFile (fileOf project t))
+            result <- E.try (Dir.removeFile file)
             return $ case result of
               Left e -> Rules.jsonError 500 ("could not delete: " ++ show (e :: E.IOException))
               Right () -> Rules.json 200 (Rules.object [ ("ok", "true") ])
@@ -342,47 +408,74 @@ snapshot project t bytes =
 -- COMPILE
 
 
--- | In DIR/.playground-build: elm.json and the page's modules (written only when they changed, so that elm-stuff stays valid), then
--- `make src/ENTRY --output=out.js --report=json` in a child.
-compile :: Project -> String -> [(String, BS.ByteString)] -> IO Serve.Response
-compile project entry modules =
+-- | In DIR/.playground-build: elm.json and the page's modules, each in the source directory that has it on disk (else the first), and
+-- written only when they changed, so that elm-stuff stays valid; then the child `make DIR/ENTRY --output=out.js --report=json`.
+-- Host runs this after it stopped the compile that ran.
+prepareCompile :: Project -> String -> [(String, BS.ByteString)] -> IO (Either Serve.Response Host.Spec)
+prepareCompile project entry modules =
   do  let build = _dir project </> ".playground-build"
       elmJson <- readTarget project Rules.ElmJson
       case elmJson of
-        Nothing -> return (compiled False 0 Nothing Nothing "There is no elm.json in the playground's folder.")
+        Nothing -> return (Left (compiled False 0 Nothing Nothing "There is no elm.json in the playground's folder."))
         Just outline ->
-          do  writeIfChanged (build </> "elm.json") outline
-              old <- walk (build </> "src") ""
-              mapM_ (\(path, _, _) -> if elem path (map fst modules) then return () else Dir.removeFile (build </> "src" </> path)) old
-              mapM_ (\(path, source) -> writeIfChanged (build </> "src" </> path) source) modules
-              let out = build </> "out.js"
-              let outFile = build </> "child-out.txt"
-              let errFile = build </> "child-err.txt"
-              exists <- Dir.doesFileExist out
-              if exists then Dir.removeFile out else return ()
-              start <- Host.nowMillis
-              outcome <- Host.runLimited (_exe project)
-                [ "__playground-compile", show (_memoryMb project), "make", "src/" ++ entry, "--output=out.js", "--report=json" ]
-                build outFile errFile (_limitMs project)
-              end <- Host.nowMillis
-              stdout <- BS.readFile outFile
-              stderr <- BS.readFile errFile
-              case outcome of
-                Host.TimedOut ->
-                  return (compiled False (end - start) Nothing Nothing
-                    ("The compile took longer than " ++ show (div (_limitMs project) 1000) ++ " s and was stopped."))
+          do  all_ <- Dirs.sourceDirs outline
+              let dirs = Dirs.inside all_
+              case dirs of
+                [] -> return (Left (compiled False 0 Nothing Nothing "elm.json has no source directory inside the playground's folder."))
+                first : _ ->
+                  do  writeIfChanged (build </> "elm.json") =<< Dirs.buildOutline (_dir project) all_ outline
+                      placed <- mapM (\(path, source) -> fmap (\found -> (Maybe.fromMaybe first found, path, source)) (firstWith project path dirs)) modules
+                      let wanted = map (\(parts, path, _) -> Dirs.path build parts </> path) placed
+                      mapM_ (\parts -> removeOthers (Dirs.path build parts) wanted) dirs
+                      mapM_ (\(parts, path, source) -> writeIfChanged (Dirs.path build parts </> path) source) placed
+                      let entryParts = case [ parts | (parts, path, _) <- placed, path == entry ] of { parts : _ -> parts; [] -> first }
+                      let out = build </> "out.js"
+                      exists <- Dir.doesFileExist out
+                      if exists then Dir.removeFile out else return ()
+                      return $ Right $ Host.Spec (_exe project)
+                        [ "__playground-compile", show (_memoryMb project), "make", List.intercalate "/" (entryParts ++ [entry]), "--output=out.js", "--report=json" ]
+                        build (build </> "child-out.txt") (build </> "child-err.txt") (_limitMs project)
 
-                Host.Exited code ->
-                  do  made <- Dir.doesFileExist out
-                      if code == 0 && made
-                        then
-                          do  js <- BS.readFile out
-                              return (compiled True (end - start) (Just js) Nothing "")
-                        else
-                          if BS.isPrefixOf "{" stderr
-                            then return (compiled False (end - start) Nothing (Just stderr) "")
-                            else return (compiled False (end - start) Nothing Nothing
-                                   ("The compiler stopped (exit " ++ show code ++ ").\n" ++ BU.toString stdout ++ BU.toString stderr))
+
+-- | The modules below the folder that are not wanted (paths below build).
+removeOthers :: FilePath -> [FilePath] -> IO ()
+removeOthers folder wanted =
+  do  old <- walk folder ""
+      mapM_ (\(path, _, _) -> if elem (folder </> path) wanted then return () else Dir.removeFile (folder </> path)) old
+
+
+-- | The answer to a compile that took `ms` milliseconds.
+finishCompile :: Project -> Int -> Host.Outcome -> IO Serve.Response
+finishCompile project ms outcome =
+  do  let build = _dir project </> ".playground-build"
+      let out = build </> "out.js"
+      case outcome of
+        Host.Cancelled ->
+          return (cancelled "The compile was stopped: a newer compile of this project started.")
+
+        Host.TimedOut ->
+          return (compiled False ms Nothing Nothing
+            ("The compile took longer than " ++ show (div (_limitMs project) 1000) ++ " s and was stopped."))
+
+        Host.Exited code ->
+          do  made <- Dir.doesFileExist out
+              stdout <- BS.readFile (build </> "child-out.txt")
+              stderr <- BS.readFile (build </> "child-err.txt")
+              if code == 0 && made
+                then
+                  do  js <- BS.readFile out
+                      return (compiled True ms (Just js) Nothing "")
+                else
+                  if BS.isPrefixOf "{" stderr
+                    then return (compiled False ms Nothing (Just stderr) "")
+                    else return (compiled False ms Nothing Nothing
+                           ("The compiler stopped (exit " ++ show code ++ ").\n" ++ BU.toString stdout ++ BU.toString stderr))
+
+
+cancelled :: String -> Serve.Response
+cancelled text =
+  Rules.json 200 $ Rules.object
+    [ ("ok", "false"), ("cancelled", "true"), ("ms", "0"), ("js", "null"), ("report", "null"), ("text", Rules.jsonString text) ]
 
 
 compiled :: Bool -> Int -> Maybe BS.ByteString -> Maybe BS.ByteString -> String -> Serve.Response

@@ -1,8 +1,12 @@
 /* t5_playground.c (PG-3, docs/notes/PG-3.md): what `ficus playground` asks of the system in the self-hosted compiler, below
    kernel/Terminal/Playground/Host.fic (the twin of terminal/src/Playground/Host.hs):
-     t5_pg_run     a compiling child with its output and errors in two files, killed at a time limit
+     t5_pg_start   a compiling child with its output and errors in two files; not waited for (PG-3b: the server answers others
+                   meanwhile): its number (the pid; on Windows the process handle)
+     t5_pg_poll    has it ended: -2000 while it runs, else its exit code (and it is waited for)
+     t5_pg_kill    kill it and wait for it
      t5_pg_limit   in that child: at most so many MB of data (Linux RLIMIT_DATA; Windows a job with a process memory limit),
-                   and the tests' hooks FICUS_PLAYGROUND_CHILD_WAIT=1 (wait to be killed) and =alloc (use up the memory)
+                   on Linux it ends with its parent (PG-3b), and the tests' hooks FICUS_PLAYGROUND_CHILD_WAIT=1 (wait to be
+                   killed) and =alloc (use up the memory)
      t5_pg_token   16 random bytes as 32 hex digits
      t5_pg_open    the URL in the desktop's browser, not waited for
      t5_pg_link    is the path a symbolic link (or, on Windows, a reparse point)
@@ -20,6 +24,9 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/resource.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -32,7 +39,7 @@
 #include <string.h>
 #include "fic_ffi.h"
 
-#define TIMED_OUT (-1000)
+#define RUNNING (-2000)
 
 static char *copy(const char *p, size_t n) {
   char *s = malloc(n + 1);
@@ -81,8 +88,8 @@ static void unsplit(char **argv) {
 
 #ifdef _WIN32
 
-int t5_pg_run(const char *exe, size_t e, const char *args, size_t m, const char *cwd, size_t c, const char *out, size_t o,
-              const char *er, size_t r, int64_t ms, int64_t *ok, fic_str *err) {
+int t5_pg_start(const char *exe, size_t e, const char *args, size_t m, const char *cwd, size_t c, const char *out, size_t o,
+                const char *er, size_t r, int64_t *ok, fic_str *err) {
   char **argv = split(exe, e, args, m), *dir = copy(cwd, c), *op = copy(out, o), *ep = copy(er, r);
   int fds[3] = { -2, -1, -1 }, failed;
   void *process = NULL;
@@ -93,11 +100,20 @@ int t5_pg_run(const char *exe, size_t e, const char *args, size_t m, const char 
   if (fds[2] != -1) t5_win_close(fds[2]);
   unsplit(argv); free(dir); free(op); free(ep);
   if (failed) return fail(err, "playground: CreateProcess", strerror(errno), exe, e);
-  if (WaitForSingleObject((HANDLE)process, (DWORD)ms) == WAIT_TIMEOUT) {
-    TerminateProcess((HANDLE)process, 1);
-    t5_win_reap(process);
-    *ok = TIMED_OUT;
-  } else *ok = t5_win_reap(process);
+  *ok = (int64_t)(intptr_t)process;
+  return 0;
+}
+
+int t5_pg_poll(int64_t child, int64_t *ok) {
+  HANDLE process = (HANDLE)(intptr_t)child;
+  *ok = WaitForSingleObject(process, 0) == WAIT_TIMEOUT ? RUNNING : t5_win_reap(process);
+  return 0;
+}
+
+int t5_pg_kill(int64_t child) {
+  HANDLE process = (HANDLE)(intptr_t)child;
+  TerminateProcess(process, 1);
+  t5_win_reap(process);
   return 0;
 }
 
@@ -149,13 +165,11 @@ int t5_pg_link(const char *p, size_t n, int64_t *ok) {
 
 #else
 
-static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
 
-int t5_pg_run(const char *exe, size_t e, const char *args, size_t m, const char *cwd, size_t c, const char *out, size_t o,
-              const char *er, size_t r, int64_t ms, int64_t *ok, fic_str *err) {
+int t5_pg_start(const char *exe, size_t e, const char *args, size_t m, const char *cwd, size_t c, const char *out, size_t o,
+                const char *er, size_t r, int64_t *ok, fic_str *err) {
   char **argv = split(exe, e, args, m), *dir = copy(cwd, c), *op = copy(out, o), *ep = copy(er, r);
-  int fo = open(op, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644), fe = open(ep, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644), status = 0, why;
-  int64_t until;
+  int fo = open(op, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644), fe = open(ep, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644), why;
   pid_t pid = -1;
   free(op); free(ep);
   if (fo != -1 && fe != -1) pid = fork();
@@ -170,20 +184,25 @@ int t5_pg_run(const char *exe, size_t e, const char *args, size_t m, const char 
   if (fe != -1) close(fe);
   unsplit(argv); free(dir);
   if (pid == -1) return fail(err, "playground: fork", strerror(why), exe, e);
-  until = now_ms() + ms;
-  for (;;) {
-    pid_t got = waitpid(pid, &status, WNOHANG);
-    if (got == pid) break;
-    if (got == -1 && errno != EINTR) { *ok = -1; return 0; }
-    if (now_ms() >= until) {
-      kill(pid, SIGKILL);
-      while (waitpid(pid, &status, 0) == -1 && errno == EINTR) { }
-      *ok = TIMED_OUT;
-      return 0;
-    }
-    { struct timespec t = { 0, 20000000 }; nanosleep(&t, NULL); }
-  }
-  *ok = WIFSIGNALED(status) ? -(int64_t)WTERMSIG(status) : WEXITSTATUS(status);
+  *ok = (int64_t)pid;
+  return 0;
+}
+
+static int64_t code_of(int status) { return WIFSIGNALED(status) ? -(int64_t)WTERMSIG(status) : WEXITSTATUS(status); }
+
+int t5_pg_poll(int64_t child, int64_t *ok) {
+  int status = 0;
+  pid_t got;
+  do got = waitpid((pid_t)child, &status, WNOHANG); while (got == -1 && errno == EINTR);
+  *ok = got == 0 ? RUNNING : got == (pid_t)child ? code_of(status) : -1;
+  return 0;
+}
+
+/* only a child that was not waited for yet (t5_pg_poll answered RUNNING): its pid is still its own */
+int t5_pg_kill(int64_t child) {
+  int status = 0;
+  kill((pid_t)child, SIGKILL);
+  while (waitpid((pid_t)child, &status, 0) == -1 && errno == EINTR) { }
   return 0;
 }
 
@@ -192,6 +211,13 @@ int t5_pg_limit(int64_t mb) {
   const char *hook = getenv("FICUS_PLAYGROUND_CHILD_WAIT");
   limit.rlim_cur = limit.rlim_max = (rlim_t)mb * 1024 * 1024;
   setrlimit(RLIMIT_DATA, &limit);
+#ifdef __linux__
+  {                                    /* the child goes when the playground goes; its parent has one thread, so this is that parent */
+    pid_t parent = getppid();
+    prctl(PR_SET_PDEATHSIG, SIGKILL);
+    if (getppid() != parent) _exit(9);
+  }
+#endif
   if (hook && strcmp(hook, "1") == 0) for (;;) sleep(1);
   if (hook && strcmp(hook, "alloc") == 0)
     for (;;) { char *p = malloc(64 << 20); if (p == NULL) exit(3); memset(p, 1, 64 << 20); }

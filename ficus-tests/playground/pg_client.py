@@ -7,8 +7,10 @@ Each server runs with --no-browser on a fresh folder under TMPDIR, with FICUS_HO
 and no network. Checks: the token (missing, wrong, prefix only), Host (another name, none), Origin and Authorization on POST, methods,
 the files of the page, paths that leave src/ (.., absolute, backslash, drive, symbolic links), save with its base (new, stale, outside
 change: 409 and the file kept), history, delete, compile (a program, an error report, a bad request), a body over 8 MB, a port in use,
-the time limit (the child is killed) and the memory limit. --quick: start, compile, save (for Wine). Prints ok/FAIL lines and
-`playground: N checks, M failed`; exit 1 on a failure.
+the time limit (the child is killed) and the memory limit. PG-3b: requests answered while a 20 s compile runs, a newer compile
+cancelling it (one child at a time; the children go with the server), the closing save (a text that is on disk already), two
+source directories (and one outside the folder, compiled only), more token checks. --quick: start, compile, save (for Wine).
+Prints ok/FAIL lines and `playground: N checks, M failed`; exit 1 on a failure.
 """
 import argparse, http.client, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
 
@@ -49,6 +51,9 @@ class Server:
 
     def raw(self, method, path, headers=None, body=None, host=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=120)
+        return self.on(c, method, path, headers, body, host)
+
+    def on(self, c, method, path, headers=None, body=None, host=None):
         c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
         h = {"Host": host if host is not None else "127.0.0.1:%d" % self.port}
         h.update(headers or {})
@@ -159,6 +164,8 @@ def run(a, cmd, work, env):
         s.stop()
     if a.quick: return
     limits(cmd, work, env)
+    concurrent(cmd, work, env)
+    two_dirs(cmd, work, env)
 
 
 def security(s, folder, work):
@@ -208,6 +215,19 @@ def security(s, folder, work):
     check("Authorization: none is 403", st == 403, st)
     st, d, _ = s.api("list", {}, auth="Bearer " + "0" * 32)
     check("Authorization: a wrong token is 403", st == 403, st)
+    # PG-3b: the comparisons are constant-time; these are the edges of it
+    other = lambda t, i: t[:i] + ("0" if t[i] != "0" else "1") + t[i + 1:]
+    for i in (0, 31):
+        st, h, _ = s.raw("GET", "/" + other(tok, i) + "/")
+        check("token: digit %d wrong is 403" % i, st == 403, st)
+        st, d, _ = s.api("list", {}, auth="Bearer " + other(tok, i))
+        check("Authorization: digit %d wrong is 403" % i, st == 403, st)
+    for label, bad in [("one more", "Bearer " + tok + "0"), ("one short", "Bearer " + tok[:-1]), ("bearer", "bearer " + tok),
+                       ("two spaces", "Bearer  " + tok), ("no Bearer", tok), ("upper case", "Bearer " + tok.upper())]:
+        st, d, _ = s.api("list", {}, auth=bad)
+        check("Authorization: %s is 403" % label, st == 403 or (label == "upper case" and tok == tok.upper()), st)
+    st, h, _ = s.raw("GET", "/" + other(tok, 31))
+    check("token: /TOKEN with digit 31 wrong is 403, not a redirect", st == 403, st)
     st, d, _ = s.api("list", {}, origin="http://localhost:%d" % s.port)
     check("Origin: http://localhost:PORT is taken", st == 200, st)
     st, d, raw = s.api("list", {})
@@ -296,6 +316,11 @@ def files(s, folder, work):
     check("history: the newest snapshot is the text saved", open(os.path.join(hist, snaps[-1]), encoding="utf-8").read() == text, snaps)
     tmp = [f for f in os.listdir(os.path.join(src, "Data")) if f != "Stack.elm"]
     check("save: no temporary file left", tmp == [], tmp)
+    # PG-3b: the closing save of a page (keepalive) and its sync can both arrive; a text that is on disk already is saved
+    st, d, raw = s.api("save", {"path": "Data/Stack.elm", "source": text, "base": "some older text"})
+    check("save: the text on disk already is 200 whatever the base", st == 200 and d["ok"], raw)
+    st, d, raw = s.api("save", {"path": "Data/Stack.elm", "source": text})
+    check("save: the text on disk already, as a new file, is 200", st == 200 and d["ok"], raw)
     st, d, raw = s.api("save", {"path": "elm.json", "source": open(os.path.join(folder, "elm.json")).read() + "\n", "base": open(os.path.join(folder, "elm.json")).read()})
     check("save: elm.json can be written", st == 200, raw)
     # delete
@@ -336,6 +361,149 @@ def limits(cmd, work, env):
         st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": main_src}]})
         took = time.time() - t
         check("memory limit: the child fails before the time limit", st == 200 and not d["ok"] and "was stopped" not in d["text"] and took < 25, (took, raw[:300]))
+    finally:
+        s.stop()
+
+
+def concurrent(cmd, work, env):
+    """PG-3b: a compile (its child waits, 20 s limit) while the server answers others; a newer compile cancels it"""
+    folder = os.path.join(work, "pg-busy")
+    build = os.path.join(folder, ".playground-build")
+    env2 = dict(env, FICUS_PLAYGROUND_CHILD_WAIT="1", FICUS_PLAYGROUND_TIMEOUT_MS="20000")
+    s = Server(cmd, folder, env2)
+    results = {}
+
+    def compile_in_thread(key, source):
+        def go():
+            t = time.time()
+            st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": source}]})
+            results[key] = (st, d, raw, time.time() - t, time.time())
+        th = threading.Thread(target=go, daemon=True)
+        th.start()
+        return th
+
+    try:
+        main_src = open(os.path.join(folder, "src", "Main.elm")).read()
+        t0 = time.time()
+        first = compile_in_thread("first", main_src)
+        time.sleep(1.0)
+        kids = compile_children(build)
+        check("busy: the compile's child runs", len(kids) == 1, kids)
+        t = time.time()
+        st, d, raw = s.api("save", {"path": "Main.elm", "source": main_src + "\n-- while compiling\n", "base": main_src})
+        took = time.time() - t
+        check("busy: a save is answered while the compile runs", st == 200 and took < 2 and "first" not in results, (st, took, raw))
+        st, d, raw = s.api("list", {})
+        check("busy: list is answered", st == 200 and "first" not in results, (st, raw))
+        st, d, raw = s.api("project", {})
+        check("busy: the module list (project) is answered", st == 200 and "first" not in results, (st, raw[:200]))
+        st, h, b = s.get("js/disk.mjs")
+        check("busy: a page file is answered", st == 200 and len(b) > 100 and "first" not in results, st)
+        hist = os.path.join(folder, ".playground-history", "Main.elm")
+        check("busy: history is written", os.path.isdir(hist) and len(os.listdir(hist)) >= 1 and "first" not in results, hist)
+        second = compile_in_thread("second", main_src + "\n-- second\n")
+        first.join(10)
+        r = results.get("first")
+        check("cancel: a newer compile stops the running one, which says so", r is not None and r[0] == 200 and r[1] and r[1]["ok"] is False
+              and r[1].get("cancelled") is True and "newer compile" in r[1]["text"] and r[4] - t0 < 8, r and (r[0], r[2][:300], r[4] - t0))
+        time.sleep(0.5)
+        kids2 = compile_children(build)
+        check("cancel: one child at a time (the first was killed)", len(kids2) == 1 and kids2 != kids, (kids, kids2))
+        check("cancel: the newer compile still runs", "second" not in results, results.get("second"))
+        third = compile_in_thread("third", main_src + "\n-- third\n")
+        second.join(10)
+        time.sleep(0.5)
+        check("cancel: again (one child)", results.get("second", (0, {}))[1].get("cancelled") is True and len(compile_children(build)) == 1,
+              (results.get("second"), compile_children(build)))
+        st, d, raw = s.api("save", {"path": "Main.elm", "source": main_src, "base": main_src + "\n-- while compiling\n"})
+        check("busy: a second save while the third compile runs", st == 200 and "third" not in results, (st, raw))
+    finally:
+        s.stop()
+    time.sleep(1.5)
+    left = compile_children(build)
+    check("stop: the compile's child goes with the server", left == [], left)
+    for pid in left:
+        try: os.kill(int(pid), 9)
+        except OSError: pass
+
+
+TWO_MAIN = """module Main exposing (main)
+
+import Html exposing (text)
+import Shared
+import Util
+
+
+main =
+    text (Util.greeting ++ Shared.name)
+"""
+
+
+def two_dirs(cmd, work, env):
+    """PG-3b: elm.json with source-directories src, lib and ../shared (outside the folder: compiled, not listed, never written)"""
+    folder = os.path.join(work, "pg-dirs")
+    shared = os.path.join(work, "shared")
+    for d in (os.path.join(folder, "src"), os.path.join(folder, "lib"), shared):
+        os.makedirs(d)
+    starter = None
+    # the starter elm.json of an empty folder, with three directories
+    s0 = Server(cmd, os.path.join(work, "pg-starter"), env)
+    try:
+        starter = open(os.path.join(work, "pg-starter", "elm.json")).read()
+    finally:
+        s0.stop()
+    open(os.path.join(folder, "elm.json"), "w").write(starter.replace('"src"', '"src",\n        "lib/",\n        "../shared"'))
+    open(os.path.join(folder, "src", "Main.elm"), "w").write(TWO_MAIN)
+    util = 'module Util exposing (greeting)\n\n\ngreeting =\n    "hello from lib "\n'
+    open(os.path.join(folder, "lib", "Util.elm"), "w").write(util)
+    shared_src = 'module Shared exposing (name)\n\n\nname =\n    "and shared"\n'
+    open(os.path.join(shared, "Shared.elm"), "w").write(shared_src)
+    s = Server(cmd, folder, env)
+    try:
+        st, d, raw = s.api("list", {})
+        check("dirs: list has both directories inside, not the one outside", st == 200 and [m["path"] for m in d["modules"]] == ["Main.elm", "Util.elm"], raw)
+        st, d, raw = s.api("project", {})
+        check("dirs: project has lib's text", st == 200 and [m["source"] for m in d["modules"] if m["path"] == "Util.elm"] == [util], raw[:300])
+        st, d, raw = s.api("read", {"path": "Util.elm"})
+        check("dirs: read finds lib/Util.elm", st == 200 and d["source"] == util, raw)
+        st, d, raw = s.api("read", {"path": "Shared.elm"})
+        check("dirs: read does not reach the directory outside", st == 404, raw)
+        util2 = util.replace("hello from lib", "edited in lib")
+        st, d, raw = s.api("save", {"path": "Util.elm", "source": util2, "base": util})
+        check("dirs: a save goes to lib/Util.elm", st == 200 and open(os.path.join(folder, "lib", "Util.elm")).read() == util2
+              and not os.path.exists(os.path.join(folder, "src", "Util.elm")), raw)
+        st, d, raw = s.api("save", {"path": "Extra/New.elm", "source": "module Extra.New exposing (..)\n\n\nx =\n    1\n"})
+        check("dirs: a new module goes to the first directory", st == 200 and os.path.isfile(os.path.join(folder, "src", "Extra", "New.elm")), raw)
+        util3 = util.replace("hello from lib", "unsaved page text")
+        st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": TWO_MAIN}, {"path": "Util.elm", "source": util3}]})
+        check("dirs: compile with lib and ../shared", st == 200 and d["ok"] and "unsaved page text" in (d["js"] or "") and "and shared" in (d["js"] or ""), raw[:600])
+        b = os.path.join(folder, ".playground-build")
+        check("dirs: the build has lib/Util.elm, not src/Util.elm", os.path.isfile(os.path.join(b, "lib", "Util.elm"))
+              and not os.path.exists(os.path.join(b, "src", "Util.elm")), sorted(os.listdir(b)))
+        st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": TWO_MAIN.replace("Util.greeting", "Util.nothing")},
+                                                                          {"path": "Util.elm", "source": util3}]})
+        check("dirs: an error in Main is reported", st == 200 and not d["ok"] and isinstance(d["report"], dict), raw[:400])
+        st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": TWO_MAIN}]})
+        check("dirs: a module that the page dropped leaves the build", st == 200 and not d["ok"] and not os.path.exists(os.path.join(b, "lib", "Util.elm")), raw[:400])
+        st, d, raw = s.api("save", {"path": "Shared.elm", "source": "module Shared exposing (name)\n\n\nname =\n    \"x\"\n"})
+        check("dirs: a module of the outside directory is new in src, the outside file kept", st == 200 and os.path.isfile(os.path.join(folder, "src", "Shared.elm"))
+              and open(os.path.join(shared, "Shared.elm")).read() == shared_src, raw)
+        os.remove(os.path.join(folder, "src", "Shared.elm"))
+        # a source directory that is a link is not listed or written
+        os.symlink(shared, os.path.join(folder, "linked"))
+        el = open(os.path.join(folder, "elm.json")).read()
+        st, d, raw = s.api("save", {"path": "elm.json", "source": el.replace('"lib/"', '"linked"'), "base": el})
+        st, d, raw = s.api("list", {})
+        check("dirs: a linked directory is not listed", st == 200 and [m["path"] for m in d["modules"]] == ["Extra/New.elm", "Main.elm"], raw)
+        st, d, raw = s.api("save", {"path": "Shared.elm", "source": "x", "base": shared_src})
+        check("dirs: nor written through", st == 409 and open(os.path.join(shared, "Shared.elm")).read() == shared_src, raw)
+        el2 = open(os.path.join(folder, "elm.json")).read()
+        st, d, raw = s.api("save", {"path": "elm.json", "source": "{ not json", "base": el2})
+        st, d, raw = s.api("list", {})
+        check("dirs: an elm.json that cannot be read means src", st == 200 and [m["path"] for m in d["modules"]] == ["Extra/New.elm", "Main.elm"], raw)
+        st, d, raw = s.api("save", {"path": "elm.json", "source": el2.replace('"src",', '').replace('"linked",', '').replace('"linked"', ''), "base": "{ not json"})
+        st, d, raw = s.api("save", {"path": "Z.elm", "source": "module Z exposing (..)\n"})
+        check("dirs: no directory inside the folder: nothing is written", st == 403 and not os.path.exists(os.path.join(folder, "Z.elm")), (st, raw, open(os.path.join(folder, "elm.json")).read()[:200]))
     finally:
         s.stop()
 

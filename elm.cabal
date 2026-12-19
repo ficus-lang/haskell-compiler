@@ -122,6 +122,7 @@ executable ficus
         InitFiles
         Playground
         Playground.Assets
+        Playground.Dirs
         Playground.Host
         Playground.Rules
         Lsp.Checks

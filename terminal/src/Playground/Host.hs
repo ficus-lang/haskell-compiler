@@ -1,9 +1,10 @@
 {-# LANGUAGE CPP, ForeignFunctionInterface, OverloadedStrings #-}
 module Playground.Host
   ( Request(..)
+  , Reply(..)
+  , Spec(..)
   , Outcome(..)
   , serve
-  , runLimited
   , limitChild
   , openBrowser
   , token
@@ -18,14 +19,16 @@ module Playground.Host
 -- has a twin by hand, ficus-tools/t5/kernel/Terminal/Playground/Host.fic over Kernel.Serve (t5_serve.c with POST) and t5_playground.c.
 -- Playground.Rules decides every answer; Playground does the files and the compiles.
 --
--- The server listens on 127.0.0.1 alone and answers one request at a time (as t5_serve.c does), so that two compiles never share the
--- build folder. GET and HEAD, and POST with a body of at most 8 MB (else 413); another method is 405.
+-- The server listens on 127.0.0.1 alone and answers one request at a time, except that a compile's child runs while the others are
+-- answered (PG-3b). At most one child runs: a newer compile kills the one that runs (its request is answered Cancelled) before it
+-- writes the build folder. GET and HEAD, and POST with a body of at most 8 MB (else 413); another method is 405.
 
 import qualified Control.Concurrent as Concurrent
-import Control.Concurrent.MVar (newMVar, withMVar)
+import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import qualified Control.Exception as E
 import Control.Monad (forever, when)
 import Control.Monad.Trans (liftIO)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import qualified Crypto.Random as Random
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as BC
@@ -45,6 +48,8 @@ import qualified System.IO as IO
 import qualified System.IO.Error as Error
 import qualified System.Process as Proc
 #if !defined(mingw32_HOST_OS)
+import qualified System.Process.Internals as ProcI
+import System.Posix.Types (CPid(..))
 import Foreign.C.Types (CInt(..))
 import Foreign.Marshal.Alloc (allocaBytes, mallocBytes)
 import Foreign.Marshal.Utils (fillBytes)
@@ -65,6 +70,18 @@ data Request =
   Request String String (Maybe String) (Maybe String) (Maybe String) BS.ByteString
 
 
+-- | What the handler makes of a request: an answer now, or a child. Child: the IO prepares it (after the child that ran was killed;
+-- Left: an answer instead), and the function answers when it ended, with the milliseconds it took.
+data Reply
+  = Now Serve.Response
+  | Child (IO (Either Serve.Response Spec)) (Int -> Outcome -> IO Serve.Response)
+
+
+-- | The program, its arguments, its folder, the files of its output and errors, and the time limit in milliseconds.
+data Spec =
+  Spec FilePath [String] FilePath FilePath FilePath Int
+
+
 bodyMost :: Int
 bodyMost =
   8 * 1024 * 1024
@@ -75,10 +92,11 @@ bodyMost =
 
 
 -- | Listen on 127.0.0.1 and the port (0: a free one), call `ready` with the port, answer every request (the handler gets the port too),
--- one at a time. Returns only when it cannot listen.
-serve :: Int -> (Int -> IO ()) -> (Int -> Request -> IO Serve.Response) -> IO Serve.Failure
+-- one at a time, while a child may run. Returns only when it cannot listen.
+serve :: Int -> (Int -> IO ()) -> (Int -> Request -> IO Reply) -> IO Serve.Failure
 serve port ready handler =
   do  lock <- newMVar ()
+      jobs <- newIORef (0, Nothing)
       known <- Concurrent.newEmptyMVar
       box <- Concurrent.newEmptyMVar
       let hook info = do
@@ -89,7 +107,7 @@ serve port ready handler =
             setStartupHook hook $ setBind "127.0.0.1" $ setPort port $ setVerbose False $
               setAccessLog ConfigNoLog $ setErrorLog ConfigNoLog $ defaultConfig
       _ <- Concurrent.forkIO $
-        httpServe config (site (\rq -> withMVar lock (\_ -> do { actual <- Concurrent.readMVar known; handler actual rq }))) `E.catch` \e ->
+        httpServe config (site (\rq -> do { actual <- Concurrent.readMVar known; one lock jobs (handler actual) rq })) `E.catch` \e ->
           do  _ <- Concurrent.tryPutMVar box (Left (failureOf (e :: E.SomeException)))
               return ()
       result <- Concurrent.takeMVar box
@@ -100,7 +118,67 @@ serve port ready handler =
         Right actual ->
           do  Concurrent.putMVar known actual
               ready actual
-              forever (Concurrent.threadDelay 1000000000)
+              forever (Concurrent.threadDelay 1000000000) `E.finally` withMVar lock (\_ -> stop jobs)
+
+
+-- | The number of the last child, and the child that runs (with its number).
+type Jobs = IORef (Int, Maybe (Int, Proc.ProcessHandle))
+
+
+-- | A request under the lock; a child is waited for outside it, and its answer is made under it again: when a newer compile took
+-- its place meanwhile, the answer is Cancelled.
+one :: MVar () -> Jobs -> (Request -> IO Reply) -> Request -> IO Serve.Response
+one lock jobs handler rq =
+  do  step <- withMVar lock $ \_ ->
+        do  reply <- handler rq
+            case reply of
+              Now response ->
+                return (Left response)
+
+              Child prepare finish ->
+                do  stop jobs
+                    prepared <- prepare
+                    case prepared of
+                      Left response ->
+                        return (Left response)
+
+                      Right spec ->
+                        do  began <- nowMillis
+                            process <- start spec
+                            (n, _) <- readIORef jobs
+                            writeIORef jobs (n + 1, Just (n + 1, process))
+                            return (Right (n + 1, process, spec, began, finish))
+      case step of
+        Left response ->
+          return response
+
+        Right (n, process, Spec _ _ _ _ _ ms, began, finish) ->
+          do  outcome <- waitLimited process ms `E.onException` withMVar lock (\_ -> stop jobs)
+              ended <- nowMillis
+              withMVar lock $ \_ ->
+                do  (last_, current) <- readIORef jobs
+                    case current of
+                      Just (m, _) | m == n ->
+                        do  writeIORef jobs (last_, Nothing)
+                            finish (ended - began) outcome
+
+                      _ ->
+                        finish (ended - began) Cancelled
+
+
+-- | Kills the child that runs, and waits for it.
+stop :: Jobs -> IO ()
+stop jobs =
+  do  (n, current) <- readIORef jobs
+      case current of
+        Nothing ->
+          return ()
+
+        Just (_, process) ->
+          do  writeIORef jobs (n, Nothing)
+              kill process
+              _ <- Proc.waitForProcess process
+              return ()
 
 
 failureOf :: E.SomeException -> Serve.Failure
@@ -176,45 +254,53 @@ reason status =
 -- THE COMPILING CHILD
 
 
--- | How a child ended: its exit code, or killed at the time limit.
+-- | How a child ended: its exit code, killed at the time limit, or killed for a newer compile.
 data Outcome
   = Exited Int
   | TimedOut
+  | Cancelled
 
 
--- | Runs the program in the folder, its output and errors into the two files, and kills it after `ms` milliseconds.
-runLimited :: FilePath -> [String] -> FilePath -> FilePath -> FilePath -> Int -> IO Outcome
-runLimited exe args cwd outFile errFile ms =
+-- | The program in the folder, its output and errors into the two files.
+start :: Spec -> IO Proc.ProcessHandle
+start (Spec exe args cwd outFile errFile _) =
   IO.withBinaryFile outFile IO.WriteMode $ \out ->
   IO.withBinaryFile errFile IO.WriteMode $ \err ->
     do  (_, _, _, process) <- Proc.createProcess (Proc.proc exe args)
               { Proc.cwd = Just cwd, Proc.std_in = Proc.NoStream, Proc.std_out = Proc.UseHandle out, Proc.std_err = Proc.UseHandle err }
-        start <- nowMillis
-        let loop =
-              do  code <- Proc.getProcessExitCode process
-                  case code of
-                    Just Exit.ExitSuccess -> return (Exited 0)
-                    Just (Exit.ExitFailure n) -> return (Exited n)
-                    Nothing ->
-                      do  now <- nowMillis
-                          if now - start >= ms
-                            then
-                              do  kill process
-                                  _ <- Proc.waitForProcess process
-                                  return TimedOut
-                            else
-                              do  Concurrent.threadDelay 20000
-                                  loop
-        loop `E.onException` (kill process >> Proc.waitForProcess process)
+        return process
+
+
+-- | Waits for the child, and kills it after `ms` milliseconds. Another thread may kill it first (stop).
+waitLimited :: Proc.ProcessHandle -> Int -> IO Outcome
+waitLimited process ms =
+  do  begin <- nowMillis
+      let loop =
+            do  code <- Proc.getProcessExitCode process
+                case code of
+                  Just Exit.ExitSuccess -> return (Exited 0)
+                  Just (Exit.ExitFailure n) -> return (Exited n)
+                  Nothing ->
+                    do  now <- nowMillis
+                        if now - begin >= ms
+                          then
+                            do  kill process
+                                _ <- Proc.waitForProcess process
+                                return TimedOut
+                          else
+                            do  Concurrent.threadDelay 20000
+                                loop
+      loop
 
 
 kill :: Proc.ProcessHandle -> IO ()
 kill process =
 #if !defined(mingw32_HOST_OS)
-  do  pid <- Proc.getPid process
-      case pid of
-        Just p -> c_kill (fromIntegral p) 9 >> return ()
-        Nothing -> return ()
+  -- under the handle's lock: a child that was waited for already (its number free again) is not signalled
+  ProcI.withProcessHandle process $ \handle ->
+    case handle of
+      ProcI.OpenHandle pid -> c_kill pid 9 >> return ()
+      _ -> return ()
 #else
   Proc.terminateProcess process
 #endif
@@ -235,6 +321,14 @@ limitChild mb =
 #else
       return ()
 #endif
+#if !defined(mingw32_HOST_OS)
+      -- PG-3b: the child goes when the playground goes (its parent changes)
+      parent <- c_getppid
+      _ <- Concurrent.forkIO $ forever $
+        do  Concurrent.threadDelay 300000
+            now <- c_getppid
+            when (now /= parent) (c_exit 9)
+#endif
       hook <- Env.lookupEnv "FICUS_PLAYGROUND_CHILD_WAIT"
       when (hook == Just "1") $ forever (Concurrent.threadDelay 1000000)
       when (hook == Just "alloc") $ forever eat
@@ -251,7 +345,9 @@ eat =
 
 
 #if !defined(mingw32_HOST_OS)
-foreign import ccall unsafe "kill" c_kill :: CInt -> CInt -> IO CInt
+foreign import ccall unsafe "kill" c_kill :: ProcI.PHANDLE -> CInt -> IO CInt
+foreign import ccall unsafe "getppid" c_getppid :: IO CInt
+foreign import ccall unsafe "_exit" c_exit :: CInt -> IO ()
 foreign import ccall unsafe "setrlimit" c_setrlimit :: CInt -> Ptr () -> IO CInt
 #endif
 
