@@ -1,0 +1,18 @@
+{
+  "name": "ficus-pg-editor",
+  "private": true,
+  "description": "PG-2: CodeMirror 6 for the playground, bundled once by build_editor.sh into ../vendor/codemirror.js",
+  "license": "MIT",
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@lezer/highlight": "1.2.5"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
