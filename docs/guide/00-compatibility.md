@@ -47,16 +47,23 @@ Elm quirks that packages depend on are kept: NaN ordering (L3), 32 bit `Bitwise`
 
 ## 0.3 Known limits of the C backend
 
-From the playability audit (28 Nov):
+`ficus make` builds native programs, WASM and `.c` files (chapter 4, 4.1; chapter 5), and command line programs read stdin,
+files and set an exit code (chapter 6). `Platform.worker`, ports, `Task`, `Process`, `Time`, `Html` and `Browser` programs
+compile; a browser program runs in a page (WebAssembly). The limits, on C and WebAssembly:
 
-- `Browser`, `Html` and `Http` programs do not compile to C.
-- No I/O model yet: input only through the `FIC_FLAGS` and `FIC_PORTS_IN` variables; no argv, stdin, files or exit
-  code. Output goes to ports and `Debug.log`.
-- `make` stops at a `.c` file; you run gcc yourself with `-I` pointing at the compiler's `runtime/`.
-- Derived `encode` and `decoder` are not generated yet.
-- `derive` and sized integers do not compile to JavaScript yet; `Vector` does.
-- There is no `ficus` command yet.
-- Polymorphic recursion through `comparable` or `==` is refused (C and WASM): a function that calls itself at an ever
+- A program that reaches something the C output does not have stops with a message that says what it is (4.1).
+- Native executables refuse `elm/http` and `elm/file`; read and write files there with `FileSystem`. Both work in WASM pages,
+  and a WASM command needs the browser host for them (4.8, 4.9).
+- `elm-explorations/markdown` is JavaScript only (4.9).
+- Reading stdin is refused on WASM (chapter 6).
+- A `case` or `if` that chooses the program on the way to `main` is refused (4.8).
+- A WebAssembly page must give flags of type `Json.Value` (4.8).
+- Two silent differences from Elm (4.8): `==` on a record or custom type value holding `NaN` is `False` even for the same
+  value; and a polymorphic value used at two types is made once for each, which changes `==` on a list with `NaN` in it, and
+  `==` on a function inside it stops the program.
+- A regex search has a step budget, JSON nesting is limited to 1,000,000 levels, and recursion beyond the 1 GB stack kills
+  the program (4.8).
+- Polymorphic recursion through `comparable` or `==` is refused: a function that calls itself at an ever
   larger type, such as `grow x = if x < x then 0 else grow2 ( x, x )` with `grow2 = grow`, stops with "cannot specialize
   `...`: the exact type of its `comparable` or `==` argument grows without end" or "more than 64 instances of it are
   needed that each come from an instance at a smaller type". Elm accepts these programs. Give the function a fixed
