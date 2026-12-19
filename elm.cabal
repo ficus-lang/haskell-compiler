@@ -534,6 +534,7 @@ executable ficus
         Type.Dump
         Type.Readout
         Type.Slice
+        Type.Spine
         Type.Recorder
         Type.Recorder.Key
         Type.Solve

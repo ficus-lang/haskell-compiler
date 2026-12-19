@@ -10,6 +10,7 @@
 module Type.Store.Persistent
   ( M
   , run
+  , loop
   , Point, fresh, get, set, modify, union, equivalent, redundant
   , Pools, newPools, poolCount, readPool, writePool, modifyPool, growPools, freezePools
   , Flag, newFlag, raise, isRaised
@@ -101,6 +102,20 @@ instance Monad (M d) where
         (# value, s1 #) ->
           case callback value of
             M next -> next s1
+
+
+-- | Ficus (STACK-1): `step` again and again from `start`, until it gives Right.  In Ficus this is a loop
+-- (kernel/Compiler/Type/Store/Persistent.fic): a recursion through `>>=` keeps a C frame for each round there.
+loop :: (s -> M d (Either s a)) -> s -> M d a
+loop step start =
+  M $ \s0 -> go start s0
+  where
+    go x s0 =
+      case step x of
+        M first ->
+          case first s0 of
+            (# Left next, s1 #) -> go next s1
+            (# Right answer, s1 #) -> (# answer, s1 #)
 
 
 -- read the store
