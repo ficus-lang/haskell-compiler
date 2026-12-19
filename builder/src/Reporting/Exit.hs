@@ -1496,6 +1496,7 @@ data PackageProblem
   | PP_BadArchiveRequest Http.Error
   | PP_BadArchiveContent String
   | PP_BadArchiveHash String String String
+  | PP_Offline     -- REG-R1b: not in the cache, and --offline
 
 
 toPackageProblemReport :: Pkg.Name -> V.Version -> PackageProblem -> Help.Report
@@ -1505,6 +1506,11 @@ toPackageProblemReport pkg vsn problem =
       Pkg.toChars pkg ++ " " ++ V.toChars vsn
   in
   case problem of
+    PP_Offline ->
+      Help.report "NOT IN THE CACHE" Nothing
+        ("With --offline I can only use what is in the package cache, and " ++ thePackage ++ " is not there.")
+        [ D.reflow "Run the command once without --offline." ]
+
     PP_BadEndpointRequest httpError ->
       toHttpErrorReport "PROBLEM DOWNLOADING PACKAGE" httpError $
         "I need to find the latest download link for " ++ thePackage

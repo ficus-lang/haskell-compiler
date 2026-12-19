@@ -918,6 +918,12 @@ toDocs result =
 
 downloadPackage :: R.PackageCache -> Http.Manager -> Pkg.Name -> V.Version -> IO (Either Exit.PackageProblem ())
 downloadPackage cache manager pkg vsn =
+  do  offline <- Flags.getOffline     -- REG-R1b: `--offline` asks no server, here as in the solver
+      if offline then return (Left Exit.PP_Offline) else downloadFromSite cache manager pkg vsn
+
+
+downloadFromSite :: R.PackageCache -> Http.Manager -> Pkg.Name -> V.Version -> IO (Either Exit.PackageProblem ())
+downloadFromSite cache manager pkg vsn =
   let
     url = Website.metadata pkg vsn "endpoint.json"
   in

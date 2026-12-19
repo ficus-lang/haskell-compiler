@@ -72,6 +72,7 @@ value	System.FileLock	withFileLock	-	Kernel.IO.withFileLock	String -> SharedExcl
 value	System.Directory	doesFileExist	-	Kernel.IO.doesFileExist	String -> IO Bool
 value	System.Directory	doesDirectoryExist	-	Kernel.IO.doesDirectoryExist	String -> IO Bool
 value	System.Directory	createDirectoryIfMissing	-	Kernel.IO.createDirectoryIfMissing	Bool -> String -> IO ()
+value	System.Directory	pathIsSymbolicLink	-	Kernel.IO.pathIsSymbolicLink	String -> IO Bool
 value	System.Directory	listDirectory	-	Kernel.IO.listDirectory	String -> IO (List String)
 value	System.Directory	getDirectoryContents	-	Kernel.IO.getDirectoryContents	String -> IO (List String)
 value	System.Directory	removeFile	-	Kernel.IO.removeFile	String -> IO ()

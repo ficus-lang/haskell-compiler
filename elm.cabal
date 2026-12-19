@@ -429,6 +429,7 @@ executable ficus
         Ficus.TreeHash
         Ficus.GitSource
         Ficus.Lock
+        Ficus.GitPolicy
         Ficus.GitProblem
         Ficus.GitPackages
         Ficus.JsonMode

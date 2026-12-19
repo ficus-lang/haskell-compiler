@@ -229,3 +229,10 @@ part gitpkg 89 under Wine (git.exe a stand-in running Linux git): the same locks
 **Not checked.** Real GitHub over https (auth prompts, rate limits); real git for Windows; a symlink planted in the cache
 (`hashFolder` follows it; the content must still hash as locked); a name later published on Elm's site at the same version shares
 the cache folder (Q1).
+
+**R1b (fix/reg-r1b, the review's blockers).** `Ficus.GitPolicy`: git never supplies the authors `elm` and `elm-explorations`, a name
+of Elm's registry or of the kit (compared without ASCII case), and with no cached registry nothing under `--offline`. A lock entry's
+source is exactly `git+https://github.com/AUTHOR/NAME` of its own name (BAD FICUS.LOCK). The whole lock is checked before the cache
+or a mirror is touched. Mirrors: `FICUS_HOME/<v>/git/url/<SHA-256 of the URL>.git`. A symbolic link anywhere in a cached tree makes
+it be taken again (lstat). Every git call: `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, `-c credential.interactive=never`.
+`--offline` also guards the package download. Left for R2: the cache by tree hash, `--update` asking.
