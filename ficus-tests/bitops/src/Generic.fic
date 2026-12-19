@@ -1,0 +1,18 @@
+module Generic exposing (all, both)
+
+
+both : a -> a -> a
+    where
+        a has and : a -> a -> a
+both p q =
+    and p q
+
+
+all : a -> a -> a
+    where
+        a has or : a -> a -> a
+        a has xor : a -> a -> a
+        a has shiftLeftBy : Int -> a -> a
+        a has shiftRightBy : Int -> a -> a
+all p q =
+    shiftRightBy 1 (shiftLeftBy 40 (or p (xor p q)))

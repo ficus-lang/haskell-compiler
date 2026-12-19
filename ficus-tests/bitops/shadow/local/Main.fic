@@ -1,0 +1,20 @@
+module Main exposing (main)
+
+import Bits
+import Generic
+
+
+lines : List String
+lines =
+    [ Debug.log "project Bits" (String.fromInt Bits.answer)
+    , Debug.log "Int and" (String.fromInt (Generic.both 6 3))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\s _ -> Debug.log "r" s) "" lines |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

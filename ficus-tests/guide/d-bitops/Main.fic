@@ -1,0 +1,39 @@
+module Main exposing (main)
+
+import Int8 exposing (Int8)
+
+
+low : Int -> Int
+low x =
+    x &&& 255
+
+
+pack : Int -> Int -> Int
+pack hi lo =
+    hi <<< 32 ||| lo
+
+
+n : Int8
+n =
+    Int8.fromInt -100
+
+
+lines : List String
+lines =
+    [ Debug.log "low" (String.fromInt (low 0x1234))
+    , Debug.log "pack" (String.fromInt (pack 5 7))
+    , Debug.log "xor" (String.fromInt (12 ^^^ 10))
+    , Debug.log "1 <<< 40" (String.fromInt (1 <<< 40))
+    , Debug.log "-8 >>> 1" (String.fromInt (-8 >>> 1))
+    , Debug.log "1 <<< 64" (String.fromInt (1 <<< 64))
+    , Debug.log "Int8 -100 <<< 8" (Int8.toString (n <<< 8))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\_ m -> m) () lines, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

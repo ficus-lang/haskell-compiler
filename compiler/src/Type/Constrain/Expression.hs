@@ -11,6 +11,7 @@ module Type.Constrain.Expression
 
 import qualified Data.Map.Strict as Map
 
+import qualified AST.BitOps as BitOps
 import qualified AST.Canonical as Can
 import qualified AST.KernelDebug as KernelDebug
 import qualified AST.Prim.Name as N
@@ -23,6 +24,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Index as Index
 import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Annotation as A
+import qualified String as S
 import qualified Reporting.Error.Type as E
 import Reporting.Error.Type (Expected(..), Context(..), SubContext(..), MaybeName(..), Category(..), PExpected(..), PContext(..))
 import qualified Type.Constrain.Pattern as Pattern
@@ -274,7 +276,10 @@ getName (A.At _ expr) =
   case expr of
     Can.VarLocal name        -> FuncName name
     Can.VarTopLevel _ name   -> FuncName name
-    Can.VarForeign _ name _  -> FuncName name
+    -- Ficus (BITOPS): the function of a bitwise operator is named as the operator in the messages
+    Can.VarForeign home name _
+      | Just op <- BitOps.operatorOf home name -> OpName (Op.fromString (S.fromChars op))
+      | otherwise -> FuncName name
     Can.VarCtor _ _ name _ _ -> CtorName name
     Can.VarOperator op _ _ _ -> OpName op
     Can.VarKernel _ name     -> FuncName name

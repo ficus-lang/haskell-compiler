@@ -19,6 +19,7 @@ import qualified AST.Constraints as Constraints
 import qualified AST.Members as AstMembers
 import qualified Data.List as List
 import qualified AST.Selectors as Selectors
+import qualified AST.BitOps as BitOps
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified String as S
@@ -191,8 +192,12 @@ solve env rank pools state constraint =
           (actual, state1) <-
             if Constraints.isWrapped srcType
               then
-                do  -- (A5c) a selector's requirement is named `m$selector` in the messages ("`zero` here")
-                    let useName = if Selectors.isAttachedHome home then Selectors.selectorKey name else name
+                do  -- (A5c) a selector's requirement is named `m$selector` in the messages ("`zero` here"), (BITOPS) the
+                    -- requirement of a bitwise operator by the operator
+                    let useName
+                          | Selectors.isAttachedHome home = Selectors.selectorKey name
+                          | Just op <- BitOps.operatorOf home name = N.fromString (S.fromChars op)
+                          | otherwise = name
                     (real, obligations) <- Members.use region useName actual0
                     return (real, state0 { _pending = obligations ++ _pending state0 })
               else

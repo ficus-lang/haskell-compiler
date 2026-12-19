@@ -28,6 +28,7 @@ module AST.WellKnown
 
 import qualified Data.Map.Strict as Map
 
+import qualified AST.BitOps as BitOps
 import qualified AST.Canonical as Can
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as TV
@@ -52,6 +53,7 @@ data Shape
   | ToString    -- s -> String                 toString (A4c: a member of the built-in types, not a well known name)
   | Step        -- s -> Maybe s                succ pred (A4c: of Bool and Order)
   | Enumerate   -- List s                      enumerate (A4c: of Bool and Order)
+  | Shift       -- Int -> s -> s               shiftLeftBy shiftRightBy (BITOPS: of Int; `and or xor` are Binary)
   deriving (Eq)
 
 
@@ -80,6 +82,9 @@ builtinShapeOf member =
     Nothing | member `elem` ["minValue", "maxValue"] -> Just Value
     Nothing | member `elem` ["succ", "pred"] -> Just Step
     Nothing | member == "enumerate" -> Just Enumerate
+    -- (BITOPS) the attached functions behind the bitwise operators: not well known names either
+    Nothing | BitOps.isShiftMember member -> Just Shift
+    Nothing | BitOps.isMember member -> Just Binary
     Nothing -> Nothing
 
 
@@ -104,6 +109,7 @@ fits home tipe shape written =
     (ToString, [a, b]) -> self a && b == stringType
     (Step, [a, b]) -> self a && b == maybeOf a
     (Enumerate, [a]) -> maybe False self (listElement a)
+    (Shift, [a, b, c]) -> a == int && self b && b == c
     _ -> False
   where
     self t =
@@ -164,6 +170,7 @@ fitsVar var shape written =
     (ToString, [a, b]) -> self a && b == stringType
     (Step, [a, b]) -> self a && b == maybeOf a
     (Enumerate, [a]) -> maybe False self (listElement a)
+    (Shift, [a, b, c]) -> a == int && self b && self c
     _ -> False
   where
     self t =
@@ -192,6 +199,7 @@ expectedText shape tipe =
     ToString -> tipe ++ " -> String"
     Step -> tipe ++ " -> Maybe " ++ tipe
     Enumerate -> "List " ++ tipe
+    Shift -> "Int -> " ++ tipe ++ " -> " ++ tipe
 
 
 -- | the shape as the scheme `(x, shape of x)` (a pair, so that one instantiation gives both the subject and the
@@ -219,6 +227,7 @@ shapeAnnotation shape =
         ToString -> Can.TLambda v stringType
         Step -> Can.TLambda v (maybeOf v)
         Enumerate -> Can.TType ModuleName.list T.list [v]
+        Shift -> Can.TLambda int (Can.TLambda v v)
 
 
 
@@ -277,7 +286,7 @@ builtinOfApp home name arity
 builtinHas :: Builtin -> String -> Bool
 builtinHas kind member =
   case kind of
-    BInt -> member `elem` (numberBundle ++ ["eq", "idiv", "mod", "rem", "zero", "hash", "toString", "minValue", "maxValue"])
+    BInt -> member `elem` (numberBundle ++ ["eq", "idiv", "mod", "rem", "zero", "hash", "toString", "minValue", "maxValue"] ++ BitOps.memberNames)
     BFloat -> member `elem` (numberBundle ++ ["eq", "div", "fromFloat", "zero", "hash", "toString"])
     BString -> member `elem` ["append", "compare", "eq", "hash", "toString"]
     BChar -> member `elem` ["compare", "eq", "hash", "toString"]

@@ -20,6 +20,7 @@ import qualified Data.Maybe as Maybe
 import qualified Graph
 import qualified String as S
 
+import qualified AST.BitOps as BitOps
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints_
 import qualified AST.Selectors as Selectors
@@ -106,7 +107,9 @@ canonicalize env (A.At region expression) =
 
     Src.Op op ->
       do  (Env.Binop _ home name annotation _ _) <- Env.findBinop region env op
-          return (Can.VarOperator op home name annotation)
+          return $
+            -- Ficus (BITOPS): an operator of `Bits` is its function
+            if BitOps.isBitsHome home then Can.VarForeign home name annotation else Can.VarOperator op home name annotation
 
     Src.Negate expr ->
       Can.Negate <$> canonicalize env expr
@@ -293,8 +296,12 @@ toBinopStep makeBinop rootOp@(Env.Binop _ _ _ _ rootAssociativity rootPrecedence
 
 
 toBinop :: Env.Binop -> Can.Expr -> Can.Expr -> Can.Expr
-toBinop (Env.Binop op home name annotation _ _) left right =
-  A.merge left right (Can.Binop op home name annotation left right)
+toBinop (Env.Binop op home name annotation _ _) left right
+  -- Ficus (BITOPS): `x &&& y` is the call of the function of `Bits`, which needs the attached function of the type
+  | BitOps.isBitsHome home =
+      A.merge left right (Can.Call (A.merge left right (Can.VarForeign home name annotation)) [left, right])
+  | otherwise =
+      A.merge left right (Can.Binop op home name annotation left right)
 
 
 

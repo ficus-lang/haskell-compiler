@@ -1,0 +1,6 @@
+module FloatShl exposing (r)
+
+
+r : Float -> Float
+r x =
+    x <<< 2

@@ -54,7 +54,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem, host ]
+  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, bits_, bitsInt, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem, host ]
   ++ [ plain "Step" IterOverlay.stepFileName IterOverlay.stepSource, plain "Iter" IterOverlay.iterFileName IterOverlay.iterSource
      , plain "LList" IterOverlay.llistFileName IterOverlay.llistSource ]
   -- GUI-R3b: the wrappers of Ficus.Host (Ficus.Mono.HostServices); Make writes them only when elm.json lists elm/json
@@ -156,7 +156,7 @@ sizedInt m =
   sized m
     [ "fromInt", "toInt", "toString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount"
     , "countLeadingZeros", "countTrailingZeros" ]
-    [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem" ]
+    [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem", "and", "or", "xor", "shiftLeftBy", "shiftRightBy" ]
 
 
 -- | (JS-b) `Word64` is a BigInt: every function that touches the value is a kernel (also the Elm-written `fromString`, whose
@@ -167,7 +167,7 @@ word64 =
   let o = sized "Word64"
             [ "fromInt", "toInt", "toString", "fromString", "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "popCount"
             , "countLeadingZeros", "countTrailingZeros", "ficPortEncode", "ficPortDecode" ]
-            [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem" ]
+            [ "add", "sub", "mul", "pow", "neg", "abs", "fromInt", "idiv", "mod", "rem", "and", "or", "xor", "shiftLeftBy", "shiftRightBy" ]
   in
   o { joBefore = [ ("elm/core", "Maybe", "Just"), ("elm/core", "Maybe", "Nothing") ] }
 
@@ -184,6 +184,31 @@ int64 =
 bitwise64 :: JsOverlay
 bitwise64 =
   bits "Bitwise64" Overlay.bitwise64Source [ "and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "shiftRightZfBy" ]
+
+
+-- | BITOPS: the operators' module is Ficus code only; the functions of `Int` behind them are the `Bitwise64` kernels
+bits_, bitsInt :: JsOverlay
+bits_ =
+  JsOverlay "Bits" "Bits.elm" (bitsText "Bits.elm") Nothing "" "" [] []
+
+bitsInt =
+  JsOverlay
+    { joModule = "FicOverlayBits"
+    , joFile = "FicOverlayBits.elm"
+    , joSource = bitsText "FicOverlayBits.elm"
+    , joMarker = Just "ficFicOverlayBitsBuiltin"
+    , joRuntimeId = "fic_sized.js"
+    , joRuntime = sizedJsKernel
+    , joBefore = []
+    , joKernels =
+        [ ("ficInt" ++ name, Runtime ("_FicSized_Bitwise64." ++ k))
+        | (name, k) <- [ ("And", "and"), ("Or", "or"), ("Xor", "xor"), ("ShiftLeftBy", "shiftLeftBy"), ("ShiftRightBy", "shiftRightBy") ] ]
+    }
+
+
+bitsText :: String -> String
+bitsText file =
+  maybe (error ("Ficus.JsOverlay: no overlay " ++ file)) id (lookup file Overlay.bitsSources)
 
 
 bits :: String -> String -> [String] -> JsOverlay

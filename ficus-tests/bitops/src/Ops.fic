@@ -1,0 +1,216 @@
+module Ops exposing (main)
+
+{-| BITOPS: every operator on Int (and Int64), Int8 to Int32 and Word8 to Word64. Generated with its expected output. -}
+
+import Int16 exposing (Int16)
+import Int32 exposing (Int32)
+import Int64 exposing (Int64)
+import Int8 exposing (Int8)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+opsInt : Int -> Int -> List String
+opsInt x y =
+    List.map String.fromInt
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 4
+        , x >>> 4
+        , negate x >>> 4
+        , negate x &&& y
+        , negate x ||| y
+        , negate x ^^^ y
+        , negate x <<< 4
+        , x <<< 64
+        , x <<< 65
+        , x >>> 68
+        , x <<< 0
+        , x >>> (-1)
+        , 1 <<< 40
+        , x &&& 0xFF00000000
+        , y <<< 16 >>> 16
+        ]
+
+
+opsInt64 : Int64 -> Int64 -> List String
+opsInt64 x y =
+    List.map String.fromInt
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 4
+        , x >>> 4
+        , negate x >>> 4
+        , negate x &&& y
+        , negate x ||| y
+        , negate x ^^^ y
+        , negate x <<< 4
+        , x <<< 64
+        , x <<< 65
+        , x >>> 68
+        , x <<< 0
+        , x >>> (-1)
+        , 1 <<< 40
+        , x &&& 0xFF00000000
+        , y <<< 16 >>> 16
+        ]
+
+
+opsInt8 : Int8 -> Int8 -> List String
+opsInt8 x y =
+    List.map Int8.toString
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 1
+        , x >>> 1
+        , x <<< 3
+        , x >>> 3
+        , x <<< 7
+        , x >>> 7
+        , x <<< 8
+        , x >>> 8
+        , x <<< 9
+        , x >>> 9
+        ]
+
+
+opsInt16 : Int16 -> Int16 -> List String
+opsInt16 x y =
+    List.map Int16.toString
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 1
+        , x >>> 1
+        , x <<< 3
+        , x >>> 3
+        , x <<< 15
+        , x >>> 15
+        , x <<< 16
+        , x >>> 16
+        , x <<< 17
+        , x >>> 17
+        ]
+
+
+opsInt32 : Int32 -> Int32 -> List String
+opsInt32 x y =
+    List.map Int32.toString
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 1
+        , x >>> 1
+        , x <<< 3
+        , x >>> 3
+        , x <<< 31
+        , x >>> 31
+        , x <<< 32
+        , x >>> 32
+        , x <<< 33
+        , x >>> 33
+        ]
+
+
+opsWord8 : Word8 -> Word8 -> List String
+opsWord8 x y =
+    List.map Word8.toString
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 1
+        , x >>> 1
+        , x <<< 3
+        , x >>> 3
+        , x <<< 7
+        , x >>> 7
+        , x <<< 8
+        , x >>> 8
+        , x <<< 9
+        , x >>> 9
+        ]
+
+
+opsWord16 : Word16 -> Word16 -> List String
+opsWord16 x y =
+    List.map Word16.toString
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 1
+        , x >>> 1
+        , x <<< 3
+        , x >>> 3
+        , x <<< 15
+        , x >>> 15
+        , x <<< 16
+        , x >>> 16
+        , x <<< 17
+        , x >>> 17
+        ]
+
+
+opsWord32 : Word32 -> Word32 -> List String
+opsWord32 x y =
+    List.map Word32.toString
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 1
+        , x >>> 1
+        , x <<< 3
+        , x >>> 3
+        , x <<< 31
+        , x >>> 31
+        , x <<< 32
+        , x >>> 32
+        , x <<< 33
+        , x >>> 33
+        ]
+
+
+opsWord64 : Word64 -> Word64 -> List String
+opsWord64 x y =
+    List.map Word64.toString
+        [ x &&& y
+        , x ||| y
+        , x ^^^ y
+        , x <<< 1
+        , x >>> 1
+        , x <<< 3
+        , x >>> 3
+        , x <<< 63
+        , x >>> 63
+        , x <<< 64
+        , x >>> 64
+        , x <<< 65
+        , x >>> 65
+        ]
+
+
+lines : List String
+lines =
+    [ Debug.log "Int" (String.join " " (opsInt 388062927450 68452085775))
+    , Debug.log "Int64" (String.join " " (opsInt64 388062927450 68452085775))
+    , Debug.log "Int8" (String.join " " (opsInt8 (-100) 90))
+    , Debug.log "Int16" (String.join " " (opsInt16 (-12345) 23130))
+    , Debug.log "Int32" (String.join " " (opsInt32 (-123456789) 1515870810))
+    , Debug.log "Word8" (String.join " " (opsWord8 200 90))
+    , Debug.log "Word16" (String.join " " (opsWord16 51234 23130))
+    , Debug.log "Word32" (String.join " " (opsWord32 3123456789 1515870810))
+    , Debug.log "Word64" (String.join " " (opsWord64 (Word64.complement 6148914691236517205) 1085102592571150095))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\s _ -> Debug.log "r" s) "" lines |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
