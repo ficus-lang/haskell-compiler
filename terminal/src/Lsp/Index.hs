@@ -55,8 +55,9 @@ data Index =
   Index
     { _path :: [Char]                   -- the source file
     , _source :: [Char]                 -- the text the index was made from
-    , _defs :: [([Char], Range)]        -- the definitions of the module, by name
+    , _defs :: [([Char], (Range, Int))]  -- the definitions of the module: name, its region, the row its doc is above
     , _spots :: [Spot [Char]]
+    , _missing :: [([Char], Range, Maybe [Char])]   -- L2b: definitions without annotation, and the annotation to add
     }
 
 
@@ -65,13 +66,13 @@ data Index =
 
 
 encode :: Index -> B.Builder
-encode (Index path source defs spots) =
-  eString path <> eString source <> E.list32 eDef defs <> E.list32 eSpot spots
+encode (Index path source defs spots missing) =
+  eString path <> eString source <> E.list32 eDef defs <> E.list32 eSpot spots <> E.list32 eMissing missing
 
 
 decoder :: D.Decoder Index
 decoder =
-  D.map4 Index dString dString (D.list32 dDef) (D.list32 dSpot)
+  D.map5 Index dString dString (D.list32 dDef) (D.list32 dSpot) (D.list32 dMissing)
 
 
 eString :: [Char] -> B.Builder
@@ -94,14 +95,24 @@ dRange =
   D.map4 (\a b c d -> Range (fromIntegral a) (fromIntegral b) (fromIntegral c) (fromIntegral d)) D.u32 D.u32 D.u32 D.u32
 
 
-eDef :: ([Char], Range) -> B.Builder
-eDef (name, range) =
-  eString name <> eRange range
+eDef :: ([Char], (Range, Int)) -> B.Builder
+eDef (name, (range, docRow)) =
+  eString name <> eRange range <> E.u32 (fromIntegral docRow)
 
 
-dDef :: D.Decoder ([Char], Range)
+dDef :: D.Decoder ([Char], (Range, Int))
 dDef =
-  D.map2 (,) dString dRange
+  D.map3 (\name range docRow -> (name, (range, fromIntegral docRow))) dString dRange D.u32
+
+
+eMissing :: ([Char], Range, Maybe [Char]) -> B.Builder
+eMissing (name, range, annotation) =
+  eString name <> eRange range <> E.maybe eString annotation
+
+
+dMissing :: D.Decoder ([Char], Range, Maybe [Char])
+dMissing =
+  D.map3 (,,) dString dRange (D.maybe dString)
 
 
 eSpot :: Spot [Char] -> B.Builder

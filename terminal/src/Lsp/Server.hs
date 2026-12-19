@@ -11,6 +11,9 @@ module Lsp.Server
 
 import qualified Control.Concurrent as Concurrent
 import qualified Control.Exception as E
+import Control.Monad (filterM)
+import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.UTF8 as BU
 import qualified System.Directory as Dir
@@ -19,8 +22,8 @@ import qualified System.Exit as Exit
 import System.FilePath ((</>))
 import qualified System.FilePath as FP
 import qualified System.IO as IO
-import qualified System.Process as Proc
 
+import qualified Lsp.Checks as Checks
 import qualified Lsp.Index as Index
 import qualified Lsp.Indexer as Indexer
 import qualified Lsp.Query as Query
@@ -30,9 +33,7 @@ import qualified Ficus.ElmStrict as ElmStrict
 import qualified Parse.Module as Parse
 import qualified Lsp.Transport as Transport
 import qualified Make
-import qualified NullDevice
 import qualified Elm.Package as Pkg
-import qualified File
 import qualified Json.Encode as E_
 
 
@@ -46,89 +47,183 @@ newtype Flags =
     }
 
 
+-- | what the loop waits for: a message of the client, or the end of a check
+data Event
+  = Frame Transport.Frame
+  | Checked FilePath Int FilePath [FilePath] Checks.Outcome     -- root, number, trigger, files
+
+
+data Server =
+  Server
+    { _state :: Rules.State
+    , _running :: Map.Map FilePath (Int, Checks.Running)        -- by root: the newest check
+    , _count :: Int
+    , _waiting :: [Rules.Id]                                    -- `ficus/sync` requests
+    }
+
+
 run :: () -> Flags -> IO ()
 run () _ =
   do  Transport.setup
-      loop Rules.initial
+      events <- Concurrent.newChan
+      _ <- Concurrent.forkIO (reader events)
+      loop events (Server Rules.initial Map.empty 0 [])
 
 
-loop :: Rules.State -> IO ()
-loop state =
-  do  frame <- Transport.readFrame
-      case frame of
-        Transport.End ->
-          Exit.exitWith (Exit.ExitFailure 1)
+reader :: Concurrent.Chan Event -> IO ()
+reader events =
+  do  result <- E.try Transport.readFrame
+      case result of
+        Left problem ->
+          do  IO.hPutStrLn IO.stderr ("ficus lsp: " ++ show (problem :: E.SomeException))
+              Concurrent.writeChan events (Frame Transport.End)
 
-        Transport.BadFrame why ->
-          do  Transport.writeMessage (Rules.parseErrorReply why)
-              loop state
-
-        Transport.Body bytes ->
-          do  parsed <- Rules.parseMessage bytes
-              case parsed of
-                Nothing ->
-                  do  Transport.writeMessage (Rules.parseErrorReply "a message that is not JSON-RPC")
-                      loop state
-
-                Just message ->
-                  do  -- one bad message or file must not end the server
-                      result <- E.try (handle state message)
-                      case result of
-                        Right newState ->
-                          loop newState
-
-                        Left problem ->
-                          case E.fromException problem of
-                            Just code ->
-                              E.throwIO (code :: Exit.ExitCode)
-
-                            Nothing ->
-                              do  IO.hPutStrLn IO.stderr ("ficus lsp: " ++ show (problem :: E.SomeException))
-                                  loop state
+        Right frame ->
+          do  Concurrent.writeChan events (Frame frame)
+              case frame of
+                Transport.End -> return ()
+                _ -> reader events
 
 
-handle :: Rules.State -> Rules.Message -> IO Rules.State
-handle state message =
-  do  place <-
-        case message of
-          Rules.DidOpen uri _ -> findPlace uri
-          _ -> return Nothing
-      let (newState, actions) = Rules.step state place message
-      perform newState actions
+loop :: Concurrent.Chan Event -> Server -> IO ()
+loop events server =
+  do  event <- Concurrent.readChan events
+      -- one bad message or file must not end the server
+      result <- E.try (handle events server event)
+      case result of
+        Right next ->
+          loop events next
+
+        Left problem ->
+          case E.fromException problem of
+            Just code ->
+              E.throwIO (code :: Exit.ExitCode)
+
+            Nothing ->
+              do  let why = "ficus lsp: " ++ show (problem :: E.SomeException)
+                  IO.hPutStrLn IO.stderr why
+                  Transport.writeMessage (Rules.logMessage 1 why)
+                  loop events server
 
 
-perform :: Rules.State -> [Rules.Action] -> IO Rules.State
-perform state actions =
+handle :: Concurrent.Chan Event -> Server -> Event -> IO Server
+handle events server event =
+  case event of
+    Frame Transport.End ->
+      stop server (Exit.ExitFailure 1)
+
+    Frame (Transport.BadFrame why) ->
+      do  Transport.writeMessage (Rules.parseErrorReply why)
+          return server
+
+    Frame (Transport.Body bytes) ->
+      do  parsed <- Rules.parseMessage bytes
+          case parsed of
+            Nothing ->
+              do  Transport.writeMessage (Rules.parseErrorReply "a message that is not JSON-RPC")
+                  return server
+
+            Just message ->
+              do  place <-
+                    case message of
+                      Rules.DidOpen uri _ -> findPlace uri
+                      _ -> return Nothing
+                  let (state, actions) = Rules.step (_state server) place message
+                  perform events server { _state = state } actions
+
+    Checked root number trigger files outcome ->
+      case Map.lookup root (_running server) of
+        Just (newest, _) | newest == number ->
+          do  state <- finished (_state server) root trigger files outcome
+              idle server { _state = state, _running = Map.delete root (_running server) }
+
+        _ ->
+          return server
+
+
+-- | ends the children that run, then the server
+stop :: Server -> Exit.ExitCode -> IO a
+stop server code =
+  do  let running = map snd (Map.elems (_running server))
+      mapM_ Checks.cancel running
+      mapM_ (Concurrent.readMVar . Checks._done) running
+      Exit.exitWith code
+
+
+-- | answers the waiting `ficus/sync` requests when no check runs
+idle :: Server -> IO Server
+idle server =
+  if Map.null (_running server)
+    then
+      do  mapM_ (Transport.writeMessage . Rules.nullReply) (reverse (_waiting server))
+          return server { _waiting = [] }
+    else return server
+
+
+perform :: Concurrent.Chan Event -> Server -> [Rules.Action] -> IO Server
+perform events server actions =
   case actions of
     [] ->
-      return state
+      return server
 
     action : rest ->
-      do  newState <-
+      do  let state = _state server
+          next <-
             case action of
               Rules.Send value ->
                 do  Transport.writeMessage value
-                    return state
+                    return server
 
               Rules.Stop clean ->
-                Exit.exitWith (if clean then Exit.ExitSuccess else Exit.ExitFailure 1)
+                stop server (if clean then Exit.ExitSuccess else Exit.ExitFailure 1)
 
               Rules.Symbols ident uri open ->
                 do  let path = maybe "" id (Rules.uriToPath uri)
                     source <- maybe (readSource path) return open
-                    value <- Rules.symbolsReply ident (FP.takeExtension path == ".fic") source
+                    parsed <- Rules.parseSymbols (FP.takeExtension path == ".fic") source
+                    let (newState, value) = Rules.symbolsOf state ident uri parsed
                     Transport.writeMessage value
-                    return state
+                    return server { _state = newState }
 
               Rules.Check root trigger files ->
-                check state root trigger files
+                check events server root trigger files
 
               Rules.Answer ident ask uri line character ->
                 do  value <- answer state ident ask uri line character
                     Transport.writeMessage value
-                    return state
+                    return server
 
-          perform newState rest
+              Rules.CodeActions ident uri first final ->
+                do  path <- canonicalize (maybe "" id (Rules.uriToPath uri))
+                    disk <- readSource path
+                    Transport.writeMessage (Rules.codeActionReply state ident uri path disk first final)
+                    return server
+
+              Rules.IfGone uri ->
+                do  exists <- maybe (return True) Dir.doesFileExist (Rules.uriToPath uri)
+                    if exists then return server else forgetFile server uri
+
+              Rules.Forget uri ->
+                do  exists <- maybe (return True) Dir.doesFileExist (Rules.uriToPath uri)
+                    if exists then return server else forgetFile server uri
+
+              Rules.WhenIdle ident ->
+                idle server { _waiting = ident : _waiting server }
+
+          perform events next rest
+
+
+forgetFile :: Server -> [Char] -> IO Server
+forgetFile server uri =
+  do  let (state, notifications) = Rules.forget (_state server) uri
+      mapM_ Transport.writeMessage notifications
+      return server { _state = state }
+
+
+canonicalize :: FilePath -> IO FilePath
+canonicalize path =
+  do  found <- E.try (Dir.canonicalizePath path)
+      return (either (\problem -> const path (problem :: E.IOException)) id found)
 
 
 -- | the file of a document: a source file that exists, below a directory with elm.json or ficus.json
@@ -171,27 +266,45 @@ readSource path =
 -- CHECK
 
 
-check :: Rules.State -> FilePath -> FilePath -> [FilePath] -> IO Rules.State
-check state root trigger files =
-  do  existing <- filterM' Dir.doesFileExist files
-      if null existing
-        then return state
+-- | starts a check; the one of this project that still runs is cancelled
+check :: Concurrent.Chan Event -> Server -> FilePath -> FilePath -> [FilePath] -> IO Server
+check events server root trigger files =
+  do  existing <- filterM Dir.doesFileExist files
+      distinct <- fmap List.nub (mapM canonicalize existing)
+      if null distinct
+        then return server
         else
-          do  (reports, indexes) <- runChild root existing
-              found <- mapM (locate root trigger) reports
-              let (published, notifications) = Rules.publish state root found
-              mapM_ Transport.writeMessage notifications
-              return (Rules.addIndexes published indexes)
+          do  let previous = fmap snd (Map.lookup root (_running server))
+              case previous of
+                Just running ->
+                  do  Checks.cancel running
+                      Transport.writeMessage (Rules.logMessage 3 ("ficus lsp: cancelled the older check of " ++ root))
+                Nothing ->
+                  return ()
+              let number = _count server + 1
+              running <- Checks.start previous root distinct (Rules.checkSeconds (_state server))
+                           (Concurrent.writeChan events . Checked root number trigger distinct)
+              return server { _running = Map.insert root (number, running) (_running server), _count = number }
 
 
-filterM' :: (a -> IO Bool) -> [a] -> IO [a]
-filterM' keep list =
-  case list of
-    [] -> return []
-    x : xs ->
-      do  kept <- keep x
-          others <- filterM' keep xs
-          return (if kept then x : others else others)
+finished :: Rules.State -> FilePath -> FilePath -> [FilePath] -> Checks.Outcome -> IO Rules.State
+finished state root trigger files outcome =
+  case outcome of
+    Checks.Cancelled ->
+      return state
+
+    Checks.Finished reports indexes ms failure ->
+      do  found <- mapM (locate root trigger) reports
+          let (published, notifications) = Rules.publish (Rules.addResults state files indexes) root found
+          mapM_ Transport.writeMessage notifications
+          case failure of
+            Just how ->
+              Transport.writeMessage (Rules.logMessage 1 ("ficus lsp: the check of " ++ root ++ " " ++ how))
+            Nothing ->
+              return ()
+          Transport.writeMessage (Rules.logMessage 3
+            ("ficus lsp: checked " ++ root ++ ": " ++ show (length files) ++ " file(s), " ++ show ms ++ " ms"))
+          return published
 
 
 -- | a problem of no file is the problem of the file that was saved
@@ -208,48 +321,6 @@ locate root trigger (Rules.FileReport maybePath problems) =
                 if exists then Dir.canonicalizePath full else return trigger
       source <- readSource path
       return (path, source, problems)
-
-
-runChild :: FilePath -> [FilePath] -> IO ([Rules.FileReport], [Index.Index])
-runChild root files =
-  do  exe <- Env.getExecutablePath
-      directory <- Dir.getTemporaryDirectory
-      (out, outHandle) <- IO.openBinaryTempFile directory "lsp-check.txt"
-      let indexDir = out ++ ".idx.d"
-      E.finally
-        (do  -- the child's standard input and output are not the protocol's
-             Dir.createDirectoryIfMissing True indexDir
-             nothing <- IO.openBinaryFile NullDevice.path IO.ReadMode
-             let process = (Proc.proc exe ("__lsp-check" : root : indexDir : files))
-                             { Proc.std_in = Proc.UseHandle nothing
-                             , Proc.std_out = Proc.UseHandle outHandle
-                             , Proc.std_err = Proc.UseHandle outHandle
-                             }
-             code <- Proc.withCreateProcess process $ \_ _ _ handle_ -> Proc.waitForProcess handle_
-             output <- BS.readFile out
-             report <- Rules.parseReport output
-             indexes <- readIndexes indexDir
-             case (code, report) of
-               (Exit.ExitSuccess, _) ->
-                 return ([], indexes)
-
-               (_, Just reports) ->
-                 return (reports, indexes)
-
-               (Exit.ExitFailure n, Nothing) ->
-                 let how = if n < 0 then "was ended by signal " ++ show (negate n) else "ended with exit code " ++ show n
-                 in return (Rules.crashReport how (BU.toString output), indexes))
-        (do  IO.hClose outHandle
-             Dir.removeFile out
-             Dir.removeDirectoryRecursive indexDir)
-
-
--- | an index that cannot be read (a killed child) is skipped
-readIndexes :: FilePath -> IO [Index.Index]
-readIndexes dir =
-  do  names <- Dir.listDirectory dir
-      found <- mapM (\name -> File.readBytes Index.decoder (dir </> name)) names
-      return [ index | Just index <- found ]
 
 
 
@@ -269,36 +340,40 @@ answer state ident ask uri line character =
             Nothing ->
               return (Rules.nullReply ident)
 
-            Just index@(Index.Index own source defs _) ->
-              case Query.spotAt index line character of
+            Just index@(Index.Index own source defs _ _) ->
+              -- the position is one of the text the user has, which may differ from the indexed one; an edited line keeps its
+              -- number, and the answer is marked stale
+              let buffer = maybe source id (Rules.openText state uri) in
+              case Query.spotAt index (maybe line id (Query.mapLine buffer source line)) character of
                 Nothing ->
                   return (Rules.nullReply ident)
 
                 Just spot ->
                   do  current <- readSource own
-                      let stale = current /= source
+                      let stale = Rules.isStale state own source current
                       case ask of
                         Rules.Hover ->
-                          hover state ident index stale spot
+                          hover state ident index buffer stale spot
 
                         Rules.Definition ->
-                          definition state ident own source defs stale spot
+                          definition state ident own source buffer defs (stale /= Nothing) spot
 
 
-hover :: Rules.State -> Rules.Id -> Index.Index -> Bool -> Index.Spot [Char] -> IO E_.Value
-hover _ ident (Index.Index own source defs _) stale (Index.Spot range label tipe target) =
+hover :: Rules.State -> Rules.Id -> Index.Index -> [Char] -> Maybe [Char] -> Index.Spot [Char] -> IO E_.Value
+hover _ ident (Index.Index own source defs _ _) buffer stale (Index.Spot range label tipe target) =
   do  doc <-
         case target of
           Index.There path name ->
             do  found <- defined path name own source defs
                 return $
                   case found of
-                    Just (Query.Place _ (Index.Range row _ _ _) text) -> Query.docComment text (lastPart name) row
+                    Just (Query.Place _ _ row text) -> Query.docComment text (lastPart name) row
                     Nothing -> Nothing
 
           _ ->
             return Nothing
-      return (Rules.hoverReply ident (Query.hoverText stale label tipe doc) source range stale)
+      let (text, found) = inBuffer source buffer range
+      return (Rules.hoverReply ident (Query.hoverText stale label tipe doc) text found (stale /= Nothing))
 
 
 -- | the member's own name of `Type$$member`
@@ -307,17 +382,26 @@ lastPart name =
   reverse (takeWhile (/= '$') (reverse name))
 
 
-definition :: Rules.State -> Rules.Id -> FilePath -> [Char] -> [([Char], Index.Range)] -> Bool -> Index.Spot [Char] -> IO E_.Value
-definition state ident own source defs stale (Index.Spot _ _ _ target) =
+-- | a range of the indexed text as one of the buffer; the indexed one where its lines were edited
+inBuffer :: [Char] -> [Char] -> Index.Range -> ([Char], Index.Range)
+inBuffer source buffer range =
+  maybe (source, range) ((,) buffer) (Query.mapRange source buffer range)
+
+
+definition :: Rules.State -> Rules.Id -> FilePath -> [Char] -> [Char] -> [([Char], (Index.Range, Int))] -> Bool -> Index.Spot [Char] -> IO E_.Value
+definition state ident own source buffer defs stale (Index.Spot _ _ _ target) =
   case target of
     Index.Here range ->
-      return (Rules.definitionReply ident own source range stale state)
+      let (text, found) = inBuffer source buffer range in
+      return (Rules.definitionReply ident own text found stale state)
 
     Index.There path name ->
       do  found <- defined path name own source defs
           return $
             case found of
-              Just (Query.Place file range text) -> Rules.definitionReply ident file text range stale state
+              Just (Query.Place file range _ text) ->
+                let (shown, moved) = if file == own then inBuffer source buffer range else (text, range) in
+                Rules.definitionReply ident file shown moved stale state
               Nothing -> Rules.nullReply ident
 
     Index.NoTarget ->
@@ -325,20 +409,20 @@ definition state ident own source defs stale (Index.Spot _ _ _ target) =
 
 
 -- | a definition by name: in the indexed module from its index, in another by parsing its source (no type check)
-defined :: FilePath -> [Char] -> FilePath -> [Char] -> [([Char], Index.Range)] -> IO (Maybe Query.Place)
+defined :: FilePath -> [Char] -> FilePath -> [Char] -> [([Char], (Index.Range, Int))] -> IO (Maybe Query.Place)
 defined path name own source defs =
   if path == own
-    then return (fmap (\range -> Query.Place own range source) (Query.definitionRange name defs))
+    then return (fmap (\(range, row) -> Query.Place own range row source) (Query.definitionRange name defs))
     else
       do  text <- readSource path
           let fic = FP.takeExtension path == ".fic"
           let bytes = BU.fromString text
           -- a package module may use `port`, `effect` or kernel imports: each way of parsing is tried
           found <- parseAny fic bytes [ Parse.Application, Parse.Package Pkg.kernel, Parse.Package Pkg.dummyName ]
-          return (fmap (\range -> Query.Place path range text) (Query.definitionRange name found))
+          return (fmap (\(range, row) -> Query.Place path range row text) (Query.definitionRange name found))
 
 
-parseAny :: Bool -> BS.ByteString -> [Parse.ProjectType] -> IO [([Char], Index.Range)]
+parseAny :: Bool -> BS.ByteString -> [Parse.ProjectType] -> IO [([Char], (Index.Range, Int))]
 parseAny fic bytes kinds =
   case kinds of
     [] -> return []

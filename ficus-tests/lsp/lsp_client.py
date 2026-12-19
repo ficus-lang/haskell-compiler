@@ -7,7 +7,7 @@ Works on copies of projects/A (plain Elm) and projects/B (.elm and .fic, the ELM
 fresh copy of elm-home-difftest/0.19.3 as FICUS_HOME.  Diagnostics are compared with `make --report=json` of the same build, the regions
 mapped here to UTF-16 positions.  Prints ok/FAIL lines and `lsp: N checks, M failed`; exit 1 on a failure.
 """
-import argparse, json, os, queue, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse
+import argparse, json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))     # the workspace
@@ -35,6 +35,7 @@ class Server:
                                   stderr=subprocess.PIPE, env=env, cwd=cwd)
         self.inbox = queue.Queue()
         self.texts = queue.Queue()
+        self.logs = []                  # window/logMessage texts, in order
         self.ident = 0
         threading.Thread(target=self.reader, daemon=True).start()
 
@@ -53,8 +54,12 @@ class Server:
                 if name.lower() == b"content-length":
                     length = int(value)
             body = out.read(length).decode("utf-8")
+            message = json.loads(body)
+            if message.get("method") == "window/logMessage":
+                self.logs.append(message["params"]["message"])
+                continue
             self.texts.put(body)
-            self.inbox.put(json.loads(body))
+            self.inbox.put(message)
 
     def raw(self, data):
         self.p.stdin.write(data)
@@ -73,6 +78,9 @@ class Server:
         self.raw(self.frame({"jsonrpc": "2.0", "id": self.ident, "method": method, "params": params}))
         return self.receive()
 
+    def logged(self, needle):
+        return [m for m in self.logs if needle in m]
+
     def raw_reply(self):
         """the next reply as written"""
         try:
@@ -87,10 +95,10 @@ class Server:
             return None
 
     def diagnostics(self):
-        """the notifications of one check, {uri: list}; a request after it marks the end"""
+        """the notifications until no check runs, {uri: list}: `ficus/sync` is answered then"""
         self.ident += 1
         marker = self.ident
-        self.raw(self.frame({"jsonrpc": "2.0", "id": marker, "method": "test/marker", "params": {}}))
+        self.raw(self.frame({"jsonrpc": "2.0", "id": marker, "method": "ficus/sync", "params": {}}))
         found = {}
         while True:
             m = self.receive()
@@ -101,9 +109,21 @@ class Server:
             if m.get("method") == "textDocument/publishDiagnostics":
                 found[m["params"]["uri"]] = m["params"]["diagnostics"]
 
-    def initialize(self):
+    def change(self, path, text):
+        self.notify("textDocument/didChange", {"textDocument": {"uri": uri(path), "version": 2}, "contentChanges": [{"text": text}]})
+
+    def close(self, path):
+        self.notify("textDocument/didClose", {"textDocument": {"uri": uri(path)}})
+
+    def actions(self, path, line):
+        r = self.request("textDocument/codeAction", {"textDocument": {"uri": uri(path)}, "context": {"diagnostics": []},
+                         "range": {"start": {"line": line, "character": 0}, "end": {"line": line, "character": 0}}})
+        return (r or {}).get("result")
+
+    def initialize(self, options=None):
         # the numbers and the escaped slash are what a real client may send
-        return self.request("initialize", {"processId": None, "rootUri": None, "capabilities": {"x": [-1, 1.5, 2e3, True]}})
+        return self.request("initialize", {"processId": None, "rootUri": None, "capabilities": {"x": [-1, 1.5, 2e3, True]},
+                                          "initializationOptions": options})
 
     def open(self, path):
         self.notify("textDocument/didOpen",
@@ -210,7 +230,9 @@ def make_report(exe, env, root, files):
 
 
 def nonempty(found):
-    return {k: v for k, v in found.items() if v}
+    """the errors (severity 1); hints are checked by their own tests"""
+    errors = {k: [d for d in v if d["severity"] == 1] for k, v in found.items()}
+    return {k: v for k, v in errors.items() if v}
 
 
 def names(symbols):
@@ -502,7 +524,8 @@ def answers(exe, env, root, label, mixed_project):
     check(label + ": the hover range is in UTF-16",
           r["result"]["range"]["start"] == position(read(counter), "++ who ++", offset=3), r)
 
-    hover("a let function", counter, "wrap word", fence("wrap : a -> { first : a, second : number }"))
+    hover("a let function", counter, "wrap w =", fence("wrap : a -> { first : a, second : number }"))
+    hover("a let function at a use: the instance", counter, "wrap word", fence("wrap : String -> { first : String, second : number }"))
     goto("a let function", counter, "wrap word", at(counter, "wrap w =", length=4))
     hover("a destructured field", counter, "( first, second ) of", fence("first : String"), offset=2)
     goto("a destructured field", counter, "( first, second ) of", at(counter, "{ first, second }", offset=2, length=5), offset=2)
@@ -551,8 +574,7 @@ def ids(exe, env):
 
 
 def l2r(exe, env, root):
-    """L2-R (docs/notes/L2-REVIEW.md): the review's cases, on projects/R. A check named `KNOWN Xn` states the right answer and
-    fails on feat/lsp2 (finding Xn); the others pass. Run with --l2r only (it is not part of the default run)."""
+    """L2-R (docs/notes/L2-REVIEW.md): the review's cases, on projects/R; a check named `Xn` is for finding Xn"""
     src = os.path.join(root, "src")
     probe, helper, ext, crlf = (os.path.join(src, n) for n in ("Probe.elm", "Helper.elm", "Ext.fic", "Crlf.elm"))
     s = Server(exe, env, "/")
@@ -571,22 +593,22 @@ def l2r(exe, env, root):
         check("l2r: " + name, got == want, (got, want))
 
     # wrong answers
-    hover("KNOWN W1 a flex variable does not take the name of a rigid one", probe, "g y", fence("g : b -> ( b, a )"))
-    hover("KNOWN W4 a record field after a comment that holds its name", probe, "x } =", fence("x : number"))
-    goto("KNOWN W4 its definition", probe, "x + y", at(probe, "x } =", length=1))
-    hover("KNOWN W4 a field name that starts a non-ASCII field name", probe, "na }", fence("na : appendable"))
-    goto("KNOWN W4 its definition", probe, "++ na", at(probe, "na }", length=2), offset=3)
-    goto("KNOWN W5 a constructor with its type's name", probe, 'Id "a"', at(helper, "= Id", offset=2, length=2))
+    hover("W1 a flex variable does not take the name of a rigid one", probe, "g y", fence("g : b -> ( b, a )"))
+    hover("W4 a record field after a comment that holds its name", probe, "x } =", fence("x : number"))
+    goto("W4 its definition", probe, "x + y", at(probe, "x } =", length=1))
+    hover("W4 a field name that starts a non-ASCII field name", probe, "na }", fence("na : appendable"))
+    goto("W4 its definition", probe, "++ na", at(probe, "na }", length=2), offset=3)
+    goto("W5 a constructor with its type's name", probe, 'Id "a"', at(helper, "= Id", offset=2, length=2))
 
     # missing answers
     got = s.hover(probe, "pair x y")
-    check("l2r: KNOWN M1 a doc comment that holds {- -}", got is not None and "Make a pair." in got, got)
+    check("l2r: M1 a doc comment that holds {- -}", got is not None and "Make a pair." in got, got)
     got = s.hover(probe, "    Green", offset=4)
-    check("l2r: KNOWN M2 a constructor has its type's doc", got is not None and "The colors." in got, got)
+    check("l2r: M2 a constructor has its type's doc", got is not None and "The colors." in got, got)
 
     # cosmetic
-    hover("KNOWN C1 a polymorphic local at its use", probe, "same 1", fence("same : Int -> Int"))
-    check("l2r: KNOWN C2 the module qualifier is not the name", s.hover(probe, "H.helper") is None)
+    hover("C1 a polymorphic local at its use", probe, "same 1", fence("same : Int -> Int"))
+    check("l2r: C2 the module qualifier is not the name", s.hover(probe, "H.helper") is None)
 
     # answers that are right
     hover("an unannotated top-level", probe, "plain n", fence("plain : number -> number"))
@@ -604,21 +626,27 @@ def l2r(exe, env, root):
     hover("CRLF and an emoji", crlf, "s ++ s", fence("s : String"), offset=5)
     goto("CRLF and an emoji", crlf, "s ++ s", at(crlf, "shout s", offset=6, length=1), offset=5)
 
-    # W2: an unsaved edit (the server asks for no changes: textDocumentSync.change 0). One line more at the top of the buffer.
+    # W2: an unsaved edit. One line more at the top of the buffer.
     text = read(probe)
     new = "-- a note\n" + text
-    s.notify("textDocument/didChange", {"textDocument": {"uri": uri(probe), "version": 2}, "contentChanges": [{"text": new}]})
+    s.change(probe, new)
     r = s.request("textDocument/hover", {"textDocument": {"uri": uri(probe)}, "position": position(new, "pair x y =")})
     result = (r or {}).get("result")
-    check("l2r: KNOWN W2 unsaved buffer, a definition: pair, or marked stale",
+    check("l2r: W2 unsaved buffer, a definition: pair, or marked stale",
           result is not None and (result["stale"] or result["contents"]["value"].startswith(fence("pair :")[:-4])), r)
+    r = s.request("textDocument/definition", {"textDocument": {"uri": uri(probe)}, "position": position(new, "x, y )", offset=0)})
+    result = (r or {}).get("result")
+    moved = position(new, "pair x y =", offset=5)
+    check("l2r: W2 unsaved buffer: positions follow the added line", result is not None and result["stale"] is True
+          and result["range"]["start"] == moved, (r, moved))
     # the type name `String` in `emoji : String -> String`: the index has `word` of the next line there
     r = s.request("textDocument/hover", {"textDocument": {"uri": uri(probe)}, "position": position(new, "emoji : String", offset=8)})
     result = (r or {}).get("result")
-    check("l2r: KNOWN W2 unsaved buffer, a type name: no answer, or marked stale",
+    check("l2r: W2 unsaved buffer, a type name: no answer, or marked stale",
           result is None or result["stale"] is True, r)
 
     # W3: a dependency changes so that the module no longer checks: its index is kept and the file on disk is the same
+    s.change(probe, text)
     s.open(helper)
     s.diagnostics()
     old = read(helper)
@@ -627,8 +655,202 @@ def l2r(exe, env, root):
     got = s.diagnostics()
     check("l2r: the dependency change breaks Probe", len(got.get(uri(probe), [])) > 0, got)
     r = s.query("hover", probe, "(helper 1", offset=1)
-    check("l2r: KNOWN W3 the kept index is marked stale", r is not None and r["result"] is not None and r["result"]["stale"] is True, r)
+    check("l2r: W3 the kept index is marked stale", r is not None and r["result"] is not None and r["result"]["stale"] is True, r)
     write(helper, old)
+    s.save(helper)
+    s.diagnostics()
+    r = s.query("hover", probe, "(helper 1", offset=1)
+    check("l2r: W3 fixed: not stale", r is not None and r["result"] is not None and r["result"]["stale"] is False, r)
+    s.stop()
+
+
+def child_of(server, other=None):
+    """the pid of the check child, once there is one that is not `other`"""
+    for _ in range(600):
+        pids = [p for p in children(server.p.pid) if p != other]
+        if pids:
+            return pids[0]
+        time.sleep(0.05)
+    return None
+
+
+def timeouts(exe, env, root):
+    main = os.path.join(root, "src", "Main.elm")
+    s = Server(exe, dict(env, FICUS_LSP_CHILD_WAIT="1"), "/")
+    s.initialize({"checkTimeout": 2})
+    begin = time.monotonic()
+    s.open(main)
+    pid = child_of(s)
+    got = s.diagnostics()
+    took = time.monotonic() - begin
+    d = got.get(uri(main), [])
+    check("timeout: a hung check is one diagnostic", len(d) == 1 and d[0]["code"] == "CHECK TIMED OUT" and "2 s" in d[0]["message"], got)
+    check("timeout: after the set time, and the child is gone", 1.5 < took < 20 and pid is not None
+          and not os.path.exists("/proc/%d" % pid), (took, pid))
+    check("timeout: it is logged", s.logged("did not finish within 2 s"), s.logs)
+    r = s.symbols(main)
+    check("timeout: the server goes on", r and len(r.get("result", [])) > 0, r)
+    s.stop()
+
+
+def cancelling(exe, env, root):
+    main = os.path.join(root, "src", "Main.elm")
+    s = Server(exe, dict(env, FICUS_LSP_CHILD_WAIT="1"), "/")
+    s.initialize({"checkTimeout": 3})
+    s.open(main)
+    first = child_of(s)
+    r = s.symbols(main)
+    check("cancel: requests are answered while a check runs", r and len(r.get("result", [])) > 0, r)
+    s.save(main)
+    second = child_of(s, first)
+    check("cancel: a newer save ends the older check and starts one", first is not None and second is not None
+          and not os.path.exists("/proc/%d" % first), (first, second, children(s.p.pid)))
+    got = s.diagnostics()
+    d = got.get(uri(main), [])
+    check("cancel: only the newer check reports", len(d) == 1 and d[0]["code"] == "CHECK TIMED OUT", got)
+    check("cancel: it is logged", len(s.logged("cancelled the older check")) == 1, s.logs)
+    s.save(main)
+    third = child_of(s, second)
+    answer, code = s.stop()
+    time.sleep(0.2)
+    check("cancel: shutdown ends a running check", code == 0 and third is not None and not os.path.exists("/proc/%d" % third), (code, third))
+
+
+def logging(exe, env, root):
+    main = os.path.join(root, "src", "Main.elm")
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.notify("initialized", {})
+    s.open(main)
+    s.diagnostics()
+    check("log: the start", s.logged("ficus lsp: started"), s.logs)
+    check("log: each check with its time", [m for m in s.logged("ficus lsp: checked ") if re.search(r"1 file\(s\), \d+ ms$", m)], s.logs)
+    s.stop()
+
+
+def closed(exe, env, root):
+    """diagnostics of a closed file"""
+    src = os.path.join(root, "src")
+    main, extra = os.path.join(src, "Main.elm"), os.path.join(src, "Extra.elm")
+    write(extra, "module Extra exposing (x)\n\n\nx : Int\nx =\n    \"no\"\n")
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(extra)
+    got = s.diagnostics()
+    check("closed: an error", len(nonempty(got).get(uri(extra), [])) == 1, got)
+    s.close(extra)
+    s.open(main)
+    got = s.diagnostics()
+    check("closed: a check of another file keeps its error", len(nonempty(got).get(uri(extra), [])) == 1, got)
+    os.remove(extra)
+    s.notify("workspace/didChangeWatchedFiles", {"changes": [{"uri": uri(extra), "type": 3}]})
+    got = s.diagnostics()
+    check("closed: deleting the file clears it", got == {uri(extra): []}, got)
+    s.save(main)
+    got = s.diagnostics()
+    check("closed: and it stays gone", got == {uri(main): []}, got)
+    s.stop()
+
+
+def symbol_cache(exe, env, root):
+    main = os.path.join(root, "src", "Main.elm")
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(main)
+    s.diagnostics()
+    good = s.symbols(main)["result"]
+    s.change(main, read(main) + "\nadded =\n    1\n")
+    now = s.symbols(main)["result"]
+    check("symbols: of the open buffer, not yet saved", [n[0] for n in names(now)] == [n[0] for n in names(good)] + ["added"], names(now))
+    s.change(main, read(main) + "\nbroken = (\n")
+    kept = s.symbols(main)["result"]
+    check("symbols: a buffer that does not parse keeps the last good ones", kept == now, names(kept))
+    s.stop()
+
+
+UNANNOTATED = """module Main exposing (..)
+
+import Html exposing (text)
+
+
+{-| Doc.
+-}
+double n =
+    n * 2
+
+
+shout who =
+    who ++ "!"
+
+
+pairUp a b =
+    ( a, b )
+
+
+type Shape
+    = Square Int
+
+
+area shape =
+    case shape of
+        Square side ->
+            side * side
+
+
+main =
+    text (shout (String.fromInt (double (area (Square 2)))))
+"""
+
+
+def apply_edits(text, edits):
+    """edits that insert at the start of lines"""
+    lines = text.split("\n")
+    for e in sorted(edits, key=lambda e: -e["range"]["start"]["line"]):
+        assert e["range"]["start"] == e["range"]["end"] and e["range"]["start"]["character"] == 0, e
+        lines.insert(e["range"]["start"]["line"], e["newText"].rstrip("\n"))
+    return "\n".join(lines)
+
+
+def missing(exe, env, root):
+    """the hints for missing annotations and the code action that adds one"""
+    main = os.path.join(root, "src", "Main.elm")
+    write(main, UNANNOTATED)
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(main)
+    got = s.diagnostics()
+    hints = got.get(uri(main), [])
+    check("hints: one for each definition without annotation", sorted(d["message"].split("`")[1] for d in hints)
+          == ["area", "double", "main", "pairUp", "shout"] and all(d["severity"] == 3 for d in hints), got)
+    edits = []
+    for d in hints:
+        found = s.actions(main, d["range"]["start"]["line"])
+        check("hints: an action for " + d["message"].split("`")[1], found and len(found) == 1
+              and found[0]["title"] == "Add type annotation", found)
+        edits += found[0]["edit"]["changes"][uri(main)] if found else []
+    check("hints: no action on another line", s.actions(main, 2) == [])
+    s.change(main, "\n" + UNANNOTATED)
+    check("hints: no action on an unsaved buffer", s.actions(main, 8) == [])
+    annotated = apply_edits(UNANNOTATED, edits)
+    write(main, annotated)
+    s.change(main, annotated)
+    s.save(main)
+    got = s.diagnostics()
+    check("hints: the inserted annotations check and clear the hints", got == {uri(main): []}, (got, annotated))
+    write(main, UNANNOTATED)
+    s.change(main, UNANNOTATED)
+    s.save(main)
+    s.diagnostics()
+    s.close(main)
+    got = s.diagnostics()
+    check("hints: closing the file clears them", got == {uri(main): []}, got)
+    s.stop()
+
+    s = Server(exe, env, "/")
+    s.initialize({"missingAnnotation": False})
+    s.open(main)
+    got = s.diagnostics()
+    check("hints: off by the setting", got == {uri(main): []}, got)
     s.stop()
 
 
@@ -668,7 +890,7 @@ def main():
     ap.add_argument("--elm", required=True)
     ap.add_argument("--elm-home", help="a package home to use (default: a fresh copy of elm-home-difftest/0.19.3)")
     ap.add_argument("--keep", action="store_true")
-    ap.add_argument("--l2r", action="store_true", help="only the L2-R review cases (projects/R; KNOWN checks fail on feat/lsp2)")
+    ap.add_argument("--l2r", action="store_true", help="only the L2-R review cases (projects/R)")
     a = ap.parse_args()
     exe = os.path.abspath(a.elm) if os.path.exists(a.elm) else os.path.join(W, "bin", a.elm)
 
@@ -687,10 +909,16 @@ def main():
             shutil.copytree(os.path.join(HERE, "projects", source), target)
             return target
 
+        l2r(exe, env, copy("R", "R"))
         if a.l2r:
-            l2r(exe, env, copy("R", "R"))
             print("lsp: %d checks, %d failed" % (checks, failed))
             sys.exit(1 if failed else 0)
+        timeouts(exe, env, copy("B", "T1"))
+        cancelling(exe, env, copy("B", "T2"))
+        logging(exe, env, copy("A", "T3"))
+        closed(exe, env, copy("A", "T4"))
+        symbol_cache(exe, env, copy("A", "T5"))
+        missing(exe, env, copy("A", "T6"))
         framing(exe, env, work)
         ids(exe, env)
         answers(exe, env, copy("A", "A4"), "Elm", False)

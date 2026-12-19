@@ -12,9 +12,18 @@ module Lsp.Rules
   , hoverReply
   , definitionReply
   , nullReply
-  , addIndexes
   , indexOf
   , openText
+  , Options(..)
+  , checkSeconds
+  , addResults
+  , forget
+  , isStale
+  , symbolsOf
+  , parseSymbols
+  , codeActionReply
+  , logMessage
+  , timeoutReport
   , step
   , FileReport(..)
   , Problem(..)
@@ -22,7 +31,6 @@ module Lsp.Rules
   , parseReport
   , crashReport
   , publish
-  , symbolsReply
   , uriToPath
   , isSourcePath
   )
@@ -39,10 +47,12 @@ import qualified Data.ByteString.UTF8 as BU
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Word (Word8)
 
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
+import qualified Lsp.Hints as Hints
 import qualified Lsp.Index as Index
 import qualified AST.Source as Src
 import qualified Ficus.ElmStrict as ElmStrict
@@ -64,7 +74,36 @@ data State =
     , _published :: Map.Map FilePath [[Char]]    -- by root: the URIs that have diagnostics
     , _shutdown :: Bool
     , _indexes :: Map.Map FilePath Index.Index  -- L2: the last good index of each file, by canonical path
+    , _extra :: Extra
     }
+
+
+-- | L2b
+data Extra =
+  Extra
+    { _options :: Options
+    , _broken :: Set.Set FilePath                -- files whose last check gave no index
+    , _errors :: Map.Map [Char] [E.Value]        -- by URI: the error diagnostics last published
+    , _symbols :: Map.Map [Char] E.Value         -- by URI: the symbols of the last text that parsed
+    }
+
+
+-- | from `initializationOptions`
+data Options =
+  Options
+    { _missingAnnotation :: Bool
+    , _checkTimeout :: Int                       -- seconds
+    }
+
+
+defaultOptions :: Options
+defaultOptions =
+  Options True 30
+
+
+checkSeconds :: State -> Int
+checkSeconds (State _ _ _ _ (Extra (Options _ seconds) _ _ _)) =
+  seconds
 
 
 -- | an open document: its text and, for a source file in a project, where it is
@@ -85,7 +124,7 @@ data Place =
 
 initial :: State
 initial =
-  State Map.empty Map.empty False Map.empty
+  State Map.empty Map.empty False Map.empty (Extra defaultOptions Set.empty Map.empty Map.empty)
 
 
 
@@ -103,13 +142,17 @@ data Ask
 
 
 data Message
-  = Initialize Id
+  = Initialize Id Options
   | Initialized
   | Shutdown Id
   | Exit
   | DidOpen [Char] [Char]              -- URI, text
   | DidSave [Char] (Maybe [Char])      -- URI, text
   | DidClose [Char]
+  | DidChange [Char] [Char]            -- URI, the whole text
+  | Deleted [[Char]]                   -- URIs of watched files that are gone
+  | CodeAction Id [Char] Int Int       -- URI, first and last line from 0
+  | Sync Id                            -- `ficus/sync`, for tests: answered when no check runs
   | DocumentSymbol Id [Char]
   | Query Id Ask [Char] Int Int        -- URI, line and UTF-16 character from 0
   | UnknownRequest Id [Char]
@@ -135,7 +178,23 @@ messageDecoder =
 
         Just name ->
           case (unescape name, ident) of
-            ("initialize", Just i) -> return (Initialize i)
+            ("initialize", Just i) -> fmap (Initialize i) optionsDecoder
+            ("textDocument/didChange", _) ->
+              D.field "params" $
+                do  uri <- D.field "textDocument" (D.field "uri" text)
+                    changes <- D.field "contentChanges" (D.list (D.field "text" text))
+                    return (if null changes then Ignored else DidChange uri (last changes))
+
+            ("workspace/didChangeWatchedFiles", _) ->
+              D.field "params" (D.field "changes" (fmap gone (D.list ((,) <$> D.field "uri" text <*> D.field "type" D.int))))
+
+            ("textDocument/codeAction", Just i) ->
+              D.field "params" $
+                do  uri <- D.field "textDocument" (D.field "uri" text)
+                    (first, final) <- D.field "range" ((,) <$> D.field "start" (D.field "line" D.int) <*> D.field "end" (D.field "line" D.int))
+                    return (CodeAction i uri first final)
+
+            ("ficus/sync", Just i) -> return (Sync i)
             ("initialized", _) -> return Initialized
             ("shutdown", Just i) -> return (Shutdown i)
             ("exit", _) -> return Exit
@@ -159,6 +218,27 @@ messageDecoder =
 
             (_, Nothing) ->
               return Ignored
+
+
+-- | a deletion is type 3
+gone :: [([Char], Int)] -> Message
+gone changes =
+  Deleted [ uri | (uri, kind) <- changes, kind == 3 ]
+
+
+optionsDecoder :: D.Decoder () Options
+optionsDecoder =
+  D.oneOf
+    [ D.field "params" (D.field "initializationOptions" (makeOptions
+        <$> D.oneOf [ D.field "missingAnnotation" D.bool, return True ]
+        <*> D.oneOf [ D.field "checkTimeout" D.int, return 0 ]))
+    , return defaultOptions
+    ]
+
+
+makeOptions :: Bool -> Int -> Options
+makeOptions missing seconds =
+  Options missing (if seconds > 0 then seconds else _checkTimeout defaultOptions)
 
 
 query :: Id -> Ask -> D.Decoder () Message
@@ -186,7 +266,9 @@ withId raw message =
     put (Id old) = Id (maybe old id raw)
   in
   case message of
-    Initialize i -> Initialize (put i)
+    Initialize i options -> Initialize (put i) options
+    CodeAction i uri first final -> CodeAction (put i) uri first final
+    Sync i -> Sync (put i)
     Shutdown i -> Shutdown (put i)
     DocumentSymbol i uri -> DocumentSymbol (put i) uri
     Query i ask uri line character -> Query (put i) ask uri line character
@@ -371,6 +453,10 @@ data Action
   | Symbols Id [Char] (Maybe [Char])       -- the request, the URI, the open text
   | Answer Id Ask [Char] Int Int           -- hover or definition (L2)
   | Stop Bool                              -- True: after `shutdown`
+  | IfGone [Char]                          -- a closed document: forget it when its file is gone
+  | Forget [Char]                          -- a deleted file
+  | CodeActions Id [Char] Int Int
+  | WhenIdle Id
 
 
 reply :: Id -> E.Value -> E.Value
@@ -407,12 +493,13 @@ capabilities =
           [ "textDocumentSync" ==>
               E.object
                 [ "openClose" ==> E.bool True
-                , "change" ==> E.int 0
+                , "change" ==> E.int 1
                 , "save" ==> E.object [ "includeText" ==> E.bool True ]
                 ]
           , "documentSymbolProvider" ==> E.bool True
           , "hoverProvider" ==> E.bool True
           , "definitionProvider" ==> E.bool True
+          , "codeActionProvider" ==> E.bool True
           ]
     , "serverInfo" ==> E.object [ "name" ==> E.chars "ficus" ]
     ]
@@ -424,22 +511,25 @@ capabilities =
 
 -- | `place`: where the document of a DidOpen is (Lsp.Server finds it)
 step :: State -> Maybe Place -> Message -> (State, [Action])
-step state@(State docs published shutdown indexes) place message =
+step state@(State docs published shutdown indexes extra@(Extra _ broken errors symbols)) place message =
+  let
+    withDocs found = State found published shutdown indexes extra
+  in
   case message of
-    Initialize i ->
-      (state, [ Send (reply i capabilities) ])
+    Initialize i given ->
+      (State docs published shutdown indexes (Extra given broken errors symbols), [ Send (reply i capabilities) ])
 
     Initialized ->
-      (state, [])
+      (state, [ Send (logMessage 3 "ficus lsp: started") ])
 
     Shutdown i ->
-      (State docs published True indexes, [ Send (reply i E.null) ])
+      (State docs published True indexes extra, [ Send (reply i E.null) ])
 
     Exit ->
       (state, [ Stop shutdown ])
 
     DidOpen uri source ->
-      let newState = State (Map.insert uri (Doc place source) docs) published shutdown indexes in
+      let newState = withDocs (Map.insert uri (Doc place source) docs) in
       (newState, check newState uri)
 
     DidSave uri saved ->
@@ -448,11 +538,30 @@ step state@(State docs published shutdown indexes) place message =
           (state, [])
 
         Just (Doc p old) ->
-          let newState = State (Map.insert uri (Doc p (maybe old id saved)) docs) published shutdown indexes in
+          let newState = withDocs (Map.insert uri (Doc p (maybe old id saved)) docs) in
           (newState, check newState uri)
 
+    DidChange uri source ->
+      case Map.lookup uri docs of
+        Nothing -> (state, [])
+        Just (Doc p _) -> (withDocs (Map.insert uri (Doc p source) docs), [])
+
     DidClose uri ->
-      (State (Map.delete uri docs) published shutdown indexes, [])
+      -- the errors of a closed file stay; its hints go
+      let
+        hinted = not (null (hintsFor state uri))
+        clear = if hinted then [ Send (notification uri (Map.findWithDefault [] uri errors)) ] else []
+      in
+      (withDocs (Map.delete uri docs), clear ++ [ IfGone uri ])
+
+    Deleted uris ->
+      (state, map Forget uris)
+
+    CodeAction i uri first final ->
+      (state, [ CodeActions i uri first final ])
+
+    Sync i ->
+      (state, [ WhenIdle i ])
 
     DocumentSymbol i uri ->
       (state, [ Symbols i uri (fmap _text (Map.lookup uri docs)) ])
@@ -467,16 +576,35 @@ step state@(State docs published shutdown indexes) place message =
       (state, [])
 
 
+-- | the files of a check: the saved or opened one, the other open ones of its project and the closed ones that have errors
 check :: State -> [Char] -> [Action]
-check (State docs _ _ _) uri =
+check (State docs published _ _ _) uri =
   case Map.lookup uri docs of
     Just (Doc (Just (Place path root)) _) ->
-      let others = [ p | Doc (Just (Place p r)) _ <- Map.elems docs, r == root, p /= path ]
-      in [ Check root path (path : List.sort others) ]
+      let
+        open = [ p | Doc (Just (Place p r)) _ <- Map.elems docs, r == root ]
+        failing = [ p | other <- Map.findWithDefault [] root published, Just p <- [ uriToPath other ], isSourcePath p ]
+        others = Set.toList (Set.delete path (Set.fromList (open ++ failing)))
+      in
+      [ Check root path (path : others) ]
 
     _ ->
       []
 
+
+-- | the file is gone: its diagnostics are cleared, its index dropped
+forget :: State -> [Char] -> (State, [E.Value])
+forget (State docs published shutdown indexes (Extra options broken errors symbols)) uri =
+  let
+    path = uriToPath uri
+    same other = other == uri || (path /= Nothing && uriToPath other == path)
+    reported = Set.toList (Set.fromList [ other | list <- Map.elems published, other <- list, same other ])
+    drop_ m = maybe m (`Map.delete` m) path
+  in
+  ( State docs (Map.map (filter (not . same)) published) shutdown (drop_ indexes)
+      (Extra options (maybe broken (`Set.delete` broken) path) (Map.filterWithKey (\other _ -> not (same other)) errors) (Map.delete uri symbols))
+  , [ notification other [] | other <- reported ]
+  )
 
 
 -- THE REPORT OF THE CHILD
@@ -569,13 +697,33 @@ crashReport how output =
 
 
 
+timeoutReport :: [Char] -> [FileReport]
+timeoutReport how =
+  [ FileReport Nothing
+      [ Problem "CHECK TIMED OUT" (Span 1 1 1 1)
+          ("The check of this project " ++ how ++ ". Saving again starts a new check; the setting ficus.checkTimeout gives it longer.")
+      ]
+  ]
+
+
+-- | `kind`: 1 error, 2 warning, 3 information
+logMessage :: Int -> [Char] -> E.Value
+logMessage kind message =
+  E.object
+    [ "jsonrpc" ==> E.chars "2.0"
+    , "method" ==> E.chars "window/logMessage"
+    , "params" ==> E.object [ "type" ==> E.int kind, "message" ==> E.chars message ]
+    ]
+
+
+
 -- DIAGNOSTICS
 
 
 -- | the notifications after a check: `files` are the report's problems with the path of each file (canonical) and its text. Every file
 -- that had diagnostics before, and every open file of the project, gets its list again, so that a fixed one is cleared.
 publish :: State -> FilePath -> [(FilePath, [Char], [Problem])] -> (State, [E.Value])
-publish state@(State docs published shutdown indexes) root files =
+publish state@(State docs published shutdown indexes (Extra options broken errors symbols)) root files =
   let
     found =
       Map.fromListWith (\new old -> old ++ new)
@@ -584,19 +732,52 @@ publish state@(State docs published shutdown indexes) root files =
     open =
       [ uri | (uri, Doc (Just (Place _ r)) _) <- Map.toList docs, r == root ]
 
+    before =
+      Map.findWithDefault [] root published
+
     cleared =
-      Map.fromList [ (uri, []) | uri <- Map.findWithDefault [] root published ++ open ]
+      Map.fromList [ (uri, []) | uri <- before ++ open ]
 
     all_ =
       Map.union found cleared
+
+    remaining =
+      Map.union found (foldr Map.delete errors before)
   in
-  ( State docs (Map.insert root (Map.keys found) published) shutdown indexes
-  , [ notification uri diagnostics | (uri, diagnostics) <- Map.toList all_ ]
+  ( State docs (Map.insert root (Map.keys found) published) shutdown indexes (Extra options broken remaining symbols)
+  , [ notification uri (diagnostics ++ hintsFor state uri) | (uri, diagnostics) <- Map.toList all_ ]
   )
 
 
+-- | the hints of an open file whose last check gave an index
+hintsFor :: State -> [Char] -> [E.Value]
+hintsFor (State docs _ _ indexes (Extra (Options wanted _) broken _ _)) uri =
+  case Map.lookup uri docs of
+    Just (Doc (Just (Place path _)) _) | wanted && not (Set.member path broken) ->
+      case Map.lookup path indexes of
+        Just index@(Index.Index _ source _ _ _) ->
+          [ hint (List.lines source) found message | (found, message) <- Hints.hints index ]
+
+        Nothing ->
+          []
+
+    _ ->
+      []
+
+
+hint :: [[Char]] -> Index.Range -> [Char] -> E.Value
+hint sourceLines found message =
+  E.object
+    [ "range" ==> range sourceLines (spanOfIndex found)
+    , "severity" ==> E.int 3
+    , "code" ==> E.chars "MISSING ANNOTATION"
+    , "source" ==> E.chars "ficus"
+    , "message" ==> E.chars message
+    ]
+
+
 uriFor :: State -> FilePath -> [Char]
-uriFor (State docs _ _ _) path =
+uriFor (State docs _ _ _ _) path =
   case [ uri | (uri, Doc (Just (Place p _)) _) <- Map.toList docs, p == path ] of
     uri : _ -> uri
     [] -> pathToUri path
@@ -626,19 +807,72 @@ diagnostic sourceLines (Problem title region message) =
 -- INDEXES AND THEIR ANSWERS (L2)
 
 
-addIndexes :: State -> [Index.Index] -> State
-addIndexes (State docs published shutdown indexes) found =
+-- | after a check of `files`: the indexes it gave; a file without one keeps its old index, which is now stale
+addResults :: State -> [FilePath] -> [Index.Index] -> State
+addResults (State docs published shutdown indexes (Extra options broken errors symbols)) files found =
+  let
+    indexed = Set.fromList (map Index._path found)
+    failed = Set.fromList [ p | p <- files, not (Set.member p indexed) ]
+  in
   State docs published shutdown (List.foldl' (\m i -> Map.insert (Index._path i) i m) indexes found)
+    (Extra options (Set.union failed (Set.difference broken indexed)) errors symbols)
 
 
 indexOf :: State -> FilePath -> Maybe Index.Index
-indexOf (State _ _ _ indexes) path =
+indexOf (State _ _ _ indexes _) path =
   Map.lookup path indexes
 
 
 openText :: State -> [Char] -> Maybe [Char]
-openText (State docs _ _ _) uri =
+openText (State docs _ _ _ _) uri =
   fmap _text (Map.lookup uri docs)
+
+
+-- | why the index of a file is older than what the user has: `disk` is the file's text now. Nothing: it is not.
+isStale :: State -> FilePath -> [Char] -> [Char] -> Maybe [Char]
+isStale (State docs _ _ _ (Extra _ broken _ _)) path source disk =
+  let buffers = [ buffer | Doc (Just (Place p _)) buffer <- Map.elems docs, p == path ] in
+  if disk /= source || any (/= source) buffers
+    then Just "the file changed since the last successful check"
+    else if Set.member path broken then Just "this file did not pass the last check" else Nothing
+
+
+-- | the symbols of a text that parsed are kept; for one that does not, the kept ones answer
+symbolsOf :: State -> Id -> [Char] -> Maybe E.Value -> (State, E.Value)
+symbolsOf state@(State docs published shutdown indexes (Extra options broken errors symbols)) ident uri parsed =
+  case parsed of
+    Just found ->
+      let
+        kept = if Map.member uri docs then Map.insert uri found symbols else symbols
+      in
+      (State docs published shutdown indexes (Extra options broken errors kept), reply ident found)
+
+    Nothing ->
+      (state, reply ident (Map.findWithDefault (E.array []) uri symbols))
+
+
+-- | "Add type annotation", when the index is that of the text the user has
+codeActionReply :: State -> Id -> [Char] -> FilePath -> [Char] -> Int -> Int -> E.Value
+codeActionReply state ident uri path disk first final =
+  case indexOf state path of
+    Just index@(Index.Index _ source _ _ _) | isStale state path source disk == Nothing ->
+      reply ident (E.array (map (action uri) (Hints.insertions index first final)))
+
+    _ ->
+      reply ident (E.array [])
+
+
+action :: [Char] -> Hints.Insertion -> E.Value
+action uri (Hints.Insertion line newText) =
+  let
+    at = E.object [ "line" ==> E.int line, "character" ==> E.int 0 ]
+    edit = E.object [ "range" ==> E.object [ "start" ==> at, "end" ==> at ], "newText" ==> E.chars newText ]
+  in
+  E.object
+    [ "title" ==> E.chars "Add type annotation"
+    , "kind" ==> E.chars "quickfix"
+    , "edit" ==> E.object [ "changes" ==> E.object [ uri ==> E.array [ edit ] ] ]
+    ]
 
 
 nullReply :: Id -> E.Value
@@ -706,12 +940,12 @@ width c =
 
 
 -- | the declarations of the parsed module; a module that does not parse has none (L4 will do better)
-symbolsReply :: Id -> Bool -> [Char] -> IO E.Value
-symbolsReply ident fic source =
+parseSymbols :: Bool -> [Char] -> IO (Maybe E.Value)
+parseSymbols fic source =
   do  result <- ElmStrict.parse fic (ElmStrict.isElmModule fic) Parse.Application (BU.fromString source)
       case result of
-        Right modul -> return (reply ident (E.array (moduleSymbols (List.lines source) modul)))
-        Left _ -> return (reply ident (E.array []))
+        Right modul -> return (Just (E.array (moduleSymbols (List.lines source) modul)))
+        Left _ -> return Nothing
 
 
 data Symbol =

@@ -120,6 +120,8 @@ executable ficus
         ExecHost
         Init
         InitFiles
+        Lsp.Checks
+        Lsp.Hints
         Lsp.Index
         Lsp.Indexer
         Lsp.Query

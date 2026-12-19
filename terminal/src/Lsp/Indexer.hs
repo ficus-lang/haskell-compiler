@@ -143,7 +143,8 @@ indexOf project path =
                           let localizer = Localizer.fromModule modul
                           let found2 = Walk.spots localizer canonical annotations typed source
                           resolved <- resolveAll project path found2
-                          return (Just (Index path source (Walk.definitions modul) resolved))
+                          let missing = Walk.unannotated localizer canonical (map Src.getImportName imports) annotations source
+                          return (Just (Index path source (Walk.definitions modul) resolved missing))
 
 
 interface :: Project -> Module.Name -> IO (Maybe (Module.Name, I.Interface))

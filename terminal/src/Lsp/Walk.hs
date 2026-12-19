@@ -1,16 +1,19 @@
 module Lsp.Walk
   ( spots
   , definitions
+  , unannotated
   )
   where
 
 -- L2: the spots of a module: every local and top-level name with its type and where it is defined, from the canonical AST (the
 -- scope walk) and the types of Type.Readout. Pure.
 
+import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Map as Map
 
 import qualified AST.Canonical as Can
+import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as T
@@ -57,6 +60,66 @@ spots localizer (Can.Module home _ _ decls _ _ _ _) annotations typed source =
     env = Env home localizer annotations typed (List.lines source) tops
   in
   concatMap (topDef env) defs
+
+
+-- | L2b: the top-level definitions without a type annotation: the name, its region and the annotation that would say its inferred
+-- type. Nothing for a type that the module could not write (a type of a module that it does not import).
+unannotated
+  :: Localizer.Localizer
+  -> Can.Module
+  -> [Module.Name]                        -- the imports
+  -> Map.Map N.Name Can.Annotation
+  -> [Char]
+  -> [([Char], Range, Maybe [Char])]
+unannotated localizer (Can.Module home _ _ decls _ _ _ _) imports annotations source =
+  let
+    env = Env home localizer annotations (Readout.Typed Map.empty Map.empty) (List.lines source) Map.empty
+    one def =
+      case def of
+        Can.TypedDef _ _ _ _ _ -> []
+        Can.Def (A.At region name) _ _ ->
+          case shown (N.toChars name) of
+            Nothing -> []
+            Just label ->
+              let
+                member = reverse (takeWhile (/= '.') (reverse label))
+                range = Index.rangeOf region
+                annotation =
+                  case Map.lookup name annotations of
+                    Just (Can.Forall _ tipe) | writable home imports tipe ->
+                      let text = signature env member tipe in
+                      if any (`elem` "?#$") text then Nothing else Just text
+                    _ -> Nothing
+              in
+              -- a derived member has no name of its own in the source
+              if slice (_lines env) range == member then [ (member, range, annotation) ] else []
+  in
+  concatMap one (declList decls)
+
+
+slice :: [[Char]] -> Range -> [Char]
+slice sourceLines (Range sr sc er ec) =
+  case drop (sr - 1) sourceLines of
+    line : _ | sr == er -> take (ec - sc) (drop (sc - 1) line)
+    _ -> ""
+
+
+writable :: ModuleName.Canonical -> [Module.Name] -> Can.Type -> Bool
+writable home imports tipe =
+  let
+    go = writable home imports
+    known (ModuleName.Canonical pkg name) =
+      ModuleName.Canonical pkg name == home || name `elem` imports
+  in
+  case tipe of
+    Can.TLambda a b -> go a && go b
+    Can.TVar _ -> True
+    Can.TType from _ args -> known from && all go args
+    Can.TRecord fields _ -> all (\(Can.FieldType _ t) -> go t) (Map.elems fields)
+    Can.TUnit -> True
+    Can.TPair a b -> go a && go b
+    Can.TTriple a b c -> go a && go b && go c
+    Can.TAlias from _ args _ -> known from && all (go . snd) args
 
 
 declList :: Can.Decls -> [Can.Def]
@@ -171,6 +234,12 @@ pattern env (A.At region pat) =
     both ps = bindAll env ps
 
 
+-- | `H.helper` is the name `helper`: the qualifier is not part of it
+nameOnly :: Range -> [Char] -> Range
+nameOnly range@(Range sr sc er ec) name =
+  if sr == er && '$' `notElem` name then Range sr (max sc (ec - length name)) er ec else range
+
+
 -- | the type of a constructor in a pattern: its argument types to its union
 ctorText :: Env -> ModuleName.Canonical -> T.Name -> Can.Union -> N.Name -> [Char]
 ctorText env home tipe (Can.Union vars alts _ _) name =
@@ -186,20 +255,30 @@ expr env locals (A.At region node) =
   let
     range = Index.rangeOf region
     go = expr env locals
-    use home name tipe =
-      let chars = N.toChars name in
-      spot range chars (Just (signatureOf tipe chars)) (There home chars)
-    signatureOf (Can.Forall _ t) chars = signature env chars t
+    -- the type of this use; Nothing when the recorder has none
+    instanceType = Map.lookup (Recorder.exprKey region node) (Readout._nodes (_typed env))
+    global home name scheme =
+      let
+        chars = N.toChars name
+        here = fmap (\t -> signature env (maybe chars id (shown chars)) (canOf t)) instanceType
+        texts =
+          case (here, scheme) of
+            (Just i, Just s) -> Just (if i == s then s else i ++ "\n```\n\n```elm\n" ++ s)
+            (Nothing, _) -> scheme
+            (_, Nothing) -> here
+      in
+      spot (nameOnly range chars) chars texts (There home chars)
+    use home name (Can.Forall _ t) =
+      global home name (Just (signature env (N.toChars name) t))
   in
   case node of
     Can.VarLocal name ->
       case Map.lookup (N.toChars name) locals of
-        Just (at, printed) -> spot range (N.toChars name) printed (Here at)
+        Just (at, printed) -> spot range (N.toChars name) (maybe printed (Just . typeText env) instanceType) (Here at)
         Nothing -> []
 
     Can.VarTopLevel home name ->
-      let chars = N.toChars name in
-      spot range chars (fmap (annotationText env chars) (Map.lookup name (_annotations env))) (There home chars)
+      global home name (fmap (annotationText env (N.toChars name)) (Map.lookup name (_annotations env)))
 
     Can.VarForeign home name annotation -> use home name annotation
     Can.VarCtor _ home name _ annotation -> use home name annotation
@@ -265,7 +344,7 @@ defKey =
 -- PLACES OF NAMES
 
 
--- | the first place of a whole word in a range (record patterns have one region for all their fields)
+-- | the place of the first field of this name: a record pattern holds only names, commas, braces and comments
 findName :: [[Char]] -> Range -> [Char] -> Range
 findName sourceLines range name =
   case places sourceLines range name of
@@ -283,19 +362,42 @@ findLast sourceLines range name =
 places :: [[Char]] -> Range -> [Char] -> [Range]
 places sourceLines (Range sr sc er ec) name =
   [ Range row col row (col + length name)
-  | (row, line) <- zip [ sr .. er ] (drop (sr - 1) sourceLines)
-  , (col, before, rest) <- zip3 [ 1 .. ] (' ' : line) (List.tails line)
-  , name `List.isPrefixOf` rest
-  , not (isWord before)
-  , not (any isWord (take 1 (drop (length name) rest)))
-  , row > sr || col >= sc
-  , row < er || col < ec
+  | (row, col, word) <- wordsOf 0 (concat
+      [ [ (row, col, c) | (col, c) <- zip [ 1 .. ] line, row > sr || col >= sc, row < er || col < ec ] ++ [ (row, 0, '\n') ]
+      | (row, line) <- zip [ sr .. er ] (drop (sr - 1) sourceLines)
+      ])
+  , word == name
   ]
+
+
+-- | the words of the text outside comments and literals, each with its place; `depth` is that of the block comments
+wordsOf :: Int -> [(Int, Int, Char)] -> [(Int, Int, [Char])]
+wordsOf depth chars =
+  case chars of
+    [] -> []
+    (_, _, '{') : (_, _, '-') : rest -> wordsOf (depth + 1) rest
+    (_, _, '-') : (_, _, '}') : rest | depth > 0 -> wordsOf (depth - 1) rest
+    _ : rest | depth > 0 -> wordsOf depth rest
+    (_, _, '-') : (_, _, '-') : rest -> wordsOf depth (dropWhile (\(_, _, c) -> c /= '\n') rest)
+    (_, _, c) : rest | c == '"' || c == '\'' -> wordsOf depth (afterQuote c rest)
+    (row, col, c) : rest
+      | isWord c ->
+          let (more, after) = span (\(_, _, d) -> isWord d || d == '\'') rest in
+          (row, col, c : map (\(_, _, d) -> d) more) : wordsOf depth after
+      | otherwise -> wordsOf depth rest
+
+
+afterQuote :: Char -> [(Int, Int, Char)] -> [(Int, Int, Char)]
+afterQuote quote chars =
+  case chars of
+    [] -> []
+    (_, _, '\\') : _ : rest -> afterQuote quote rest
+    (_, _, c) : rest -> if c == quote then rest else afterQuote quote rest
 
 
 isWord :: Char -> Bool
 isWord c =
-  c == '_' || c `elem` (['a' .. 'z'] ++ ['A' .. 'Z'] ++ ['0' .. '9'])
+  c == '_' || Char.isAlphaNum c
 
 
 
@@ -316,7 +418,12 @@ signature env name tipe =
 -- | a type of the recorder, with its variables named as Elm names them
 typeText :: Env -> Readout.TType -> [Char]
 typeText env tipe =
-  D.toString (RT.canToDoc (_localizer env) RT.None (toCan (names (Readout.tvars tipe)) tipe))
+  D.toString (RT.canToDoc (_localizer env) RT.None (canOf tipe))
+
+
+canOf :: Readout.TType -> Can.Type
+canOf tipe =
+  toCan (names (Readout.tvars tipe)) tipe
 
 
 -- | the unique names `base#n`: a name written in the source keeps it, others become a, b, ... and number, number1, ...
@@ -338,8 +445,11 @@ names found =
             chosen = maybe base id (List.find (`notElem` used) candidates)
           in
           (Map.insert unique chosen table, chosen : used)
+    -- the names written in the source come first, so that no other variable takes one of them
+    written (unique, _) = takeWhile (/= '#') unique /= "t"
+    (first, others) = List.partition written found
   in
-  fst (List.foldl' step (Map.empty, []) found)
+  fst (List.foldl' step (Map.empty, []) (first ++ others))
 
 
 toCan :: Map.Map [Char] [Char] -> Readout.TType -> Can.Type
@@ -382,18 +492,21 @@ constraint kind =
 -- DEFINITIONS
 
 
--- | the definitions of a parsed module by name, with the region of the name: values, types, constructors, aliases, ports
-definitions :: Src.Module -> [([Char], Range)]
+-- | the definitions of a parsed module by name: the region of the name and the row that its doc comment is above (a constructor's
+-- is its type's). Constructors come before types and aliases: a use of `Id` in an expression or pattern is the constructor.
+definitions :: Src.Module -> [([Char], (Range, Int))]
 definitions (Src.Module _ _ _ _ values unions aliases _ effects) =
   let
-    at name (A.At region _) = (name, Index.rangeOf region)
+    row (A.At region _) = let Range r _ _ _ = Index.rangeOf region in r
+    at name located@(A.At region _) = (name, (Index.rangeOf region, row located))
     value (A.At _ (Src.Value named@(A.At _ name) _ _ _)) = at (N.toChars name) named
-    union (A.At _ (Src.Union named@(A.At _ name) _ ctors)) =
-      at (T.nameToChars name) named : [ at (N.toChars ctor) located | (located@(A.At _ ctor), _) <- ctors ]
+    ctor (A.At _ (Src.Union named _ ctors)) =
+      [ (N.toChars c, (Index.rangeOf region, row named)) | (A.At region c, _) <- ctors ]
+    union (A.At _ (Src.Union named@(A.At _ name) _ _)) = at (T.nameToChars name) named
     alias (A.At _ (Src.Alias named@(A.At _ name) _ _)) = at (T.nameToChars name) named
     ports =
       case effects of
         Src.Ports found -> [ at (N.toChars name) located | Src.Port located@(A.At _ name) _ <- found ]
         _ -> []
   in
-  map value values ++ concatMap union unions ++ map alias aliases ++ ports
+  map value values ++ concatMap ctor unions ++ map union unions ++ map alias aliases ++ ports
