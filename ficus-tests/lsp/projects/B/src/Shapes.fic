@@ -1,0 +1,26 @@
+module Shapes exposing (Shape(..), summary)
+
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+type Shape
+    = Square Int
+    where
+        area : Shape -> Int
+        area (Square side) =
+            side * side
+
+
+sides : Vector Word8
+sides =
+    Vector.fromList [ 1, 2, 3 ]
+
+
+summary : Int -> String
+summary extra =
+    let
+        total =
+            Vector.foldl (\w sum -> sum + Shape.area (Square (Word8.toInt w))) extra sides
+    in
+    "Area: " ++ String.fromInt total
