@@ -6,6 +6,7 @@ snapshot) run under ficus-tests/webfile/drive.mjs as the WASM page (mode wasm) a
 without settled() (IPC_NO_SETTLED=1, the page before R5c on a host that posts its batches), must differ: it is the bug (gui-host
 GuiFile's XFAIL), so the case shows that the fix is what makes the other runs equal."""
 import os, shutil
+import shimtext
 
 CASES = ["FMeta", "FDecode"]
 
@@ -31,11 +32,12 @@ def run_cases(elm, home, work, repo, sh, cap):
             wasm_t = f.read().replace("__FIC_WASM_FILE__", "x.wasm")
         with open(os.path.join(runtime, "fic_transport_ipc.js"), encoding="utf-8") as f:
             ipc_t = f.read()
-        if mjs.count(wasm_t) != 1:
+        ipc = shimtext.swap(mjs, wasm_t, ipc_t)
+        if ipc is None:
             res.append((False, "FAIL R5c %s: x.mjs does not hold the WASM transport's text once" % name))
             continue
         with open(os.path.join(d, "ipc.mjs"), "w", encoding="utf-8") as f:
-            f.write(mjs.replace(wasm_t, ipc_t))
+            f.write(ipc)
         node = cap + ["node", "--max-old-space-size=2048", drive]
         runs = {}
         for mode, extra in (("wasm", {}), ("ipc", {}), ("ipcasync", {}), ("ipcpost", {}), ("control", {"IPC_NO_SETTLED": "1"})):
