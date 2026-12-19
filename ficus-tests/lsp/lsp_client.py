@@ -2,6 +2,7 @@
 """L1, L2 (docs/notes/L1.md, L2.md): a scripted client of `ficus lsp`.
 
   lsp_client.py --elm BIN [--elm-home DIR] [--keep] [--answers OUT] [--same-as FILE]      (BIN: a name in bin/ or a path)
+  lsp_client.py --elm ficus.exe --wine --quick      L5: Windows under wine: initialize, a diagnostic, a hover
 
 Works on copies of projects/A (plain Elm) and projects/B (.elm and .fic, the ELMEXT-1 projects) in a new directory under TMPDIR, with a
 fresh copy of elm-home-difftest/0.19.3 as FICUS_HOME.  Diagnostics are compared with `make --report=json` of the same build, the regions
@@ -18,6 +19,7 @@ W = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))     # the workspace
 
 checks = failed = 0
 ANSWERS = []            # L5: what the checks saw, in order
+WINE = False            # L5: the server is ficus.exe under wine: its paths are Z:\...
 
 
 def check(name, ok, detail=""):
@@ -31,12 +33,12 @@ def check(name, ok, detail=""):
 
 
 def uri(path):
-    return "file://" + urllib.parse.quote(path)
+    return ("file:///Z:" if WINE else "file://") + urllib.parse.quote(path)
 
 
 class Server:
     def __init__(self, exe, env, cwd):
-        self.p = subprocess.Popen([exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.p = subprocess.Popen((["wine"] if WINE else []) + [exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, env=env, cwd=cwd)
         self.inbox = queue.Queue()
         self.pending = []               # messages that came before the reply that request() waited for
@@ -1104,7 +1106,7 @@ LARGE = os.path.join(W, "corpus", "apps", "elm-spa-example-master")
 
 
 def large(exe, env, work):
-    """L2: a larger project; also the times of a hover and a definition (median of 20)"""
+    """L2: a larger project; also the times of a hover, a definition and a check (median of 20)"""
     root = os.path.join(work, "spa")
     shutil.copytree(LARGE, root, ignore=shutil.ignore_patterns("elm-stuff", "tests", "assets"))
     manifest = os.path.join(root, "elm.json")
@@ -1132,18 +1134,46 @@ def large(exe, env, work):
     good = read(main)
     for label, text in (("whole", good + "\n\nextra =\n    1\n"), ("one broken declaration", good + "\n\nextra =\n    )\n")):
         times = []
-        for _ in range(3):
+        for _ in range(20):
             write(main, text)
             s.change(main, text)
             begin = time.monotonic()
             s.save(main)
             got = s.diagnostics()
             times.append(time.monotonic() - begin)
-        print("time large check, %s: median of 3 %.0f ms" % (label, sorted(times)[1] * 1000))
+        times.sort()
+        print("time large check, %s: median of 20 %.0f ms" % (label, (times[9] + times[10]) * 500))
     check("large: one broken declaration, one error", len(error_lines(got, main)) == 1, titles(got, main))
     got = s.hover(main, needle, offset=5)
     check("large: hover in a partial index", got is not None and got.startswith("```elm\ninit : "), got)
     s.stop()
+
+
+def wine_quick(exe, env, root):
+    """L5: ficus.exe under wine (the Windows twin: pipes, the child check, its timeout poll)"""
+    main = os.path.join(root, "src", "Main.elm")
+    good = read(main)
+    bad = good.replace("-- broken = Counter.step", "broken = Counter.step")
+    s = Server(exe, env, root)
+    r = s.initialize()
+    caps = (r or {}).get("result", {}).get("capabilities", {})
+    check("wine: initialize answers with the capabilities", caps.get("hoverProvider") is True, r)
+    s.notify("initialized", {})
+    write(main, bad)
+    s.open(main)
+    got = s.diagnostics()
+    found = [d for d in got.get(uri(main), []) if d["severity"] == 1]
+    check("wine: a type error is a diagnostic on its line", len(found) == 1 and found[0]["code"] == "TYPE MISMATCH"
+          and found[0]["range"]["start"]["line"] == bad.split("\n").index("broken = Counter.step \"one\" 0"), got)
+    write(main, good)
+    s.change(main, good)
+    s.save(main)
+    got = s.diagnostics()
+    check("wine: fixed, the error is gone", got == {uri(main): []}, got)
+    hover = s.hover(main, "Counter.step 1", offset=8)
+    check("wine: hover of an imported name", hover is not None and "step : Int -> Int -> Int" in hover, hover)
+    answer, code = s.stop()
+    check("wine: shutdown and exit", code == 0, (answer, code))
 
 
 def normalized(work, home):
@@ -1176,6 +1206,8 @@ def main():
     ap.add_argument("--l2r", action="store_true", help="only the L2-R review cases (projects/R)")
     ap.add_argument("--answers", help="L5: write the answers the checks saw to this JSON file")
     ap.add_argument("--same-as", help="L5: compare the answers with this file of --answers (one more check)")
+    ap.add_argument("--wine", action="store_true", help="L5: BIN is ficus.exe, run by wine")
+    ap.add_argument("--quick", action="store_true", help="L5: only the wine smoke test")
     a = ap.parse_args()
     exe = os.path.abspath(a.elm) if os.path.exists(a.elm) else os.path.join(W, "bin", a.elm)
 
@@ -1186,6 +1218,10 @@ def main():
             home = os.path.join(work, "home")
             shutil.copytree(os.path.join(W, "elm-home-difftest", "0.19.3"), os.path.join(home, "0.19.3"))
         env = dict(os.environ, FICUS_HOME=os.path.abspath(home))
+        if a.wine:
+            global WINE
+            WINE = True
+            env["WINEDEBUG"] = "-all"
         for name in ("ELM_HOME", "FICUS_LSP_CHILD_WAIT"):
             env.pop(name, None)
 
@@ -1194,6 +1230,10 @@ def main():
             shutil.copytree(os.path.join(HERE, "projects", source), target)
             return target
 
+        if a.quick:
+            wine_quick(exe, env, copy("A", "W"))
+            print("lsp: %d checks, %d failed" % (checks, failed))
+            sys.exit(1 if failed else 0)
         l2r(exe, env, copy("R", "R"))
         if a.l2r:
             print("lsp: %d checks, %d failed" % (checks, failed))

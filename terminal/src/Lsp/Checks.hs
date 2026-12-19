@@ -90,7 +90,7 @@ collect (Running _ _ _ out err indexDir) code ms =
   do  -- `make --report=json` writes its report to one of the two
       first <- BS.readFile out
       second <- BS.readFile err
-      let output = BS.append first second
+      let output = BS.concat [first, second]
       report <- Rules.parseReport output
       indexes <- readIndexes indexDir
       recovered <- readRecovered indexDir
