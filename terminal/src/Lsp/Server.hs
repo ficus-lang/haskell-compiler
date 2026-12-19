@@ -30,6 +30,7 @@ import qualified Lsp.Checks as Checks
 import qualified Lsp.Host as Host
 import qualified Lsp.Index as Index
 import qualified Lsp.Indexer as Indexer
+import qualified Lsp.Offline as Offline
 import qualified Lsp.Query as Query
 import qualified Lsp.Rules as Rules
 import qualified Lsp.Walk as Walk
@@ -333,7 +334,8 @@ finished state root trigger files outcome =
       return state
 
     Checks.Finished reports recovered indexes ms failure ->
-      do  made <- mapM (locate root trigger) reports
+      do  advised <- Offline.advise root reports
+          made <- mapM (locate root trigger) advised
           -- L4: the problems of a file that was recovered replace those of `make`
           again <- mapM (locate root trigger) recovered
           let redone = [ path | (path, _, _) <- again ]
@@ -499,15 +501,16 @@ child args =
               _ -> return ()
             -- L4: the imports of a file that does not parse are built first, so that its good declarations can be checked
             needed <- Indexer.brokenImports files
+            ficus <- Offline.prepare
             if null needed
               then return ()
               else
-                do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing))
+                do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing ficus ficus))
                     case built of
                       Right () -> return ()
                       Left problem -> const (return ()) (problem :: E.SomeException)
             -- `make` ends the process with an exit code on a failure: the index is written first for what did check
-            result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing))
+            result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing ficus ficus))
             Indexer.write indexDir files
             case result of
               Right () -> return ()

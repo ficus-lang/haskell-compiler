@@ -1,0 +1,5 @@
+module OrAppend exposing (r)
+
+
+r a =
+    a ||| 1 ++ "x"

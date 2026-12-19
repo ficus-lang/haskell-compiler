@@ -74,6 +74,26 @@ type Int8
         rem a _ =
             a
 
+        and : Int8 -> Int8 -> Int8
+        and a _ =
+            a
+
+        or : Int8 -> Int8 -> Int8
+        or a _ =
+            a
+
+        xor : Int8 -> Int8 -> Int8
+        xor a _ =
+            a
+
+        shiftLeftBy : Int -> Int8 -> Int8
+        shiftLeftBy _ a =
+            a
+
+        shiftRightBy : Int -> Int8 -> Int8
+        shiftRightBy _ a =
+            a
+
 
 -- KERNEL FUNCTIONS (types only)
 

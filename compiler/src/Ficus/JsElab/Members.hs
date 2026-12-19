@@ -19,6 +19,7 @@ import Control.Monad (replicateM)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
+import qualified AST.BitOps as BitOps
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.Members as Members
@@ -483,6 +484,8 @@ builtinMember member t
         "idiv" | not float -> Just (basics "idiv")
         "mod" | not float -> Just (basics "modBy")
         "rem" | not float -> Just (basics "remainderBy")
+        -- (BITOPS) the functions of the bitwise operators: the overlay's, on the 64 bit pattern (FicOverlayBits)
+        _ | not float, Just f <- BitOps.intFunction member -> Just (Can.VarForeign BitOps.intHome (fromChars f) dummy)
         _ -> Nothing
   | member == "compare" && validFor "compare" t = Just (basics "compare")
   | member == "append" && validFor "append" t = Just (basics "append")

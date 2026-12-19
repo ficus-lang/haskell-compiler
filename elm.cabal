@@ -132,6 +132,7 @@ executable ficus
         Lsp.Host
         Lsp.Index
         Lsp.Indexer
+        Lsp.Offline
         Lsp.Query
         Lsp.Recovery
         Lsp.Rules
@@ -162,6 +163,7 @@ executable ficus
         Publish
         PublishGit
         PublishGuard
+        GitCommands
         Repl
         ReplEval
         ReplInput
@@ -241,6 +243,7 @@ executable ficus
         AST.Optimized
         AST.Members
         AST.WellKnown
+        AST.BitOps
         AST.Derive
         AST.Extern
         AST.KernelDebug
@@ -281,6 +284,7 @@ executable ficus
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector
+        Canonicalize.Environment.PreludeBits
         Canonicalize.RangeSugar
         Canonicalize.Environment.Foreign
         Canonicalize.Environment.Local
@@ -443,6 +447,12 @@ executable ficus
         Ficus.BuildInfo
         Ficus.Dist
         Ficus.FsProblem
+        Ficus.TreeHash
+        Ficus.GitSource
+        Ficus.Lock
+        Ficus.GitPolicy
+        Ficus.GitProblem
+        Ficus.GitPackages
         Ficus.JsonMode
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
@@ -545,6 +555,8 @@ executable ficus
         Type.Occurs
         Type.Dump
         Type.Readout
+        Type.Slice
+        Type.Spine
         Type.Recorder
         Type.Recorder.Key
         Type.Solve

@@ -37,8 +37,8 @@ def uri(path):
 
 
 class Server:
-    def __init__(self, exe, env, cwd):
-        self.p = subprocess.Popen((["wine"] if WINE else []) + [exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    def __init__(self, exe, env, cwd, wrap=()):
+        self.p = subprocess.Popen(list(wrap) + (["wine"] if WINE else []) + [exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, env=env, cwd=cwd)
         self.inbox = queue.Queue()
         self.pending = []               # messages that came before the reply that request() waited for
@@ -1149,6 +1149,56 @@ def large(exe, env, work):
     s.stop()
 
 
+def offline(exe, env, work, copy):
+    """L6: a package that is not in the cache: one diagnostic on the project file, no network, ficus.lock unchanged"""
+    wrap = ["unshare", "-rn"] if shutil.which("unshare") and subprocess.run(["unshare", "-rn", "true"]).returncode == 0 else []
+    closed_proxy = {} if wrap else {name: "http://127.0.0.1:9" for name in ("http_proxy", "https_proxy", "HTTPS_PROXY")}
+    empty = os.path.join(work, "empty-home")
+    partial = os.path.join(work, "partial-home")
+    os.makedirs(empty)
+    shutil.copytree(os.path.join(env["FICUS_HOME"], "0.19.3"), os.path.join(partial, "0.19.3"))
+    shutil.rmtree(os.path.join(partial, "0.19.3", "packages", "elm", "html"))
+    lock = '{\n    "lock-version": 1,\n    "packages": {}\n}\n'
+    for label, home, outline in (("empty cache", empty, "elm.json"), ("one package gone", partial, "elm.json"),
+                                 ("empty cache, ficus.json", empty, "ficus.json")):
+        root = copy("A", "OFF" + str(len(os.listdir(work))))
+        if outline == "ficus.json":
+            os.rename(os.path.join(root, "elm.json"), os.path.join(root, outline))
+            write(os.path.join(root, "ficus.lock"), lock)
+        src = os.path.join(root, "src")
+        main, counter = os.path.join(src, "Main.elm"), os.path.join(src, "Counter.elm")
+        s = Server(exe, dict(env, FICUS_HOME=home, **closed_proxy), "/", wrap)
+        s.initialize()
+        s.open(main)
+        s.open(counter)
+        got = nonempty(s.diagnostics())
+        found = got.get(uri(os.path.join(root, outline)), [])
+        check("offline, %s: one diagnostic, on %s" % (label, outline), list(got) == [uri(os.path.join(root, outline))]
+              and len(found) == 1 and found[0]["code"] == "PACKAGE NOT IN THE CACHE" and "ficus install" in found[0]["message"], got)
+        if outline == "ficus.json":
+            check("offline: ficus.lock is unchanged", read(os.path.join(root, "ficus.lock")) == lock)
+        s.stop()
+
+    # the last good index is kept when a later check finds the package gone
+    root = copy("A", "OFFK")
+    main = os.path.join(root, "src", "Main.elm")
+    s = Server(exe, dict(env, FICUS_HOME=partial, **closed_proxy), "/", wrap)
+    shutil.copytree(os.path.join(env["FICUS_HOME"], "0.19.3", "packages", "elm", "html"),
+                    os.path.join(partial, "0.19.3", "packages", "elm", "html"))
+    s.initialize()
+    s.open(main)
+    good = s.diagnostics()
+    before = s.hover(main, "Counter.step 1", offset=8)
+    shutil.rmtree(os.path.join(partial, "0.19.3", "packages", "elm", "html"))
+    shutil.rmtree(os.path.join(root, "elm-stuff"), ignore_errors=True)
+    s.save(main)
+    got = nonempty(s.diagnostics())
+    after = s.hover(main, "Counter.step 1", offset=8)
+    check("offline: the last good index still answers", not nonempty(good) and list(got) == [uri(os.path.join(root, "elm.json"))]
+          and before is not None and after is not None and after.startswith(before), (good, got, before, after))
+    s.stop()
+
+
 def wine_quick(exe, env, root):
     """L5: ficus.exe under wine (the Windows twin: pipes, the child check, its timeout poll)"""
     main = os.path.join(root, "src", "Main.elm")
@@ -1258,6 +1308,7 @@ def main():
         mixed(exe, env, copy("B", "B2"))
         project_errors(exe, env, copy("A", "A2"))
         killed(exe, env, copy("B", "B3"))
+        offline(exe, env, work, copy)
         same_as(a, work, home)
     finally:
         if a.keep:

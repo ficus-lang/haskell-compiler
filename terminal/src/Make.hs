@@ -31,6 +31,7 @@ import qualified Build
 import qualified Elm.Details as Details
 import qualified Ficus.CorePackages as CorePackages
 import qualified Ficus.Flags as Flags
+import qualified GitCommands
 import qualified Ficus.Mono.CGen as CGen
 import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.WebHttp as WebHttp
@@ -125,6 +126,8 @@ data Flags =
     , _target :: Maybe Wasm.Target  -- W0: `--target=wasm` with `--output=NAME.wasm` (Wasm), else native
     , _appId :: Maybe String     -- GUI-R1: `--id`, with `--output=NAME.gui`
     , _domRecover :: Maybe Bool  -- COMPAT-3: `--dom-recover=on|off` (Ficus.JsDomPatch: default off for JavaScript, on for WASM)
+    , _offline :: Bool           -- REG-R1: `--offline`: no server, git packages from the cache only
+    , _locked :: Bool            -- REG-R1: `--locked`: ficus.lock must not change
     }
 
 
@@ -167,7 +170,7 @@ run paths flags =
 
 
 runFor :: [FilePath] -> Flags -> IO ()
-runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _) =
+runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _ _ _) =
   do  style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
       maybeRoot <- R.findRoot
@@ -276,7 +279,7 @@ debugCProblem cOut =
 
 
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
-runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _) =
+runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
   do  let elmJsonPath = R.elm_json root   -- FFI-a2: elm.json or ficus.json
       setting <- CorePackages.readSetting elmJsonPath
@@ -293,7 +296,7 @@ runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _) =
 
 -- | the result: the executable to build in a second run (resolveOutput), if any
 runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
-runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ domRecover) =
+runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ domRecover offlineFlag lockedFlag) =
   let wasm0 = targetFlag == Just Wasm.TargetWasm in
   let rcMode = not noRcFlag && (rcFlag || rcDefault) in
   R.withRootLock root $ \writer stuff ->
@@ -317,6 +320,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
           -- T1a-2, JS-a: a build to JavaScript gets the overlays that have JavaScript kernels (Ficus.JsOverlay)
           (_ : _, _) -> Task.io (writeJsOverlays root)
           _ -> return []
+      -- REG-R1: the git packages of ficus.lock in the cache, checked, before the details (which are kept while elm.json is unchanged)
+      Task.eio Exit.MakeGit (GitCommands.prepareMake root stuff offlineFlag lockedFlag)
       details <- Task.eio Exit.MakeBadDetails (Details.load writer style root stuff)
       -- GUI-R1: the app's gui.json, read once the manifest is known to be good and before the program is compiled
       guiApp <- case gui of
@@ -699,6 +704,7 @@ writeOverlay root =
       if same then return () else writeFile file Overlay.overlaySource
       writeFile (dir FP.</> Overlay.bitwise64FileName) Overlay.bitwise64Source
       writeFile (dir FP.</> Overlay.vectorFileName) Overlay.vectorSource
+      mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.bitsSources     -- BITOPS
       writeFile (dir FP.</> Conc.concFileName) Conc.concSource     -- T1a: the Concurrent module (Ficus.Mono.Concurrent)
       writeFile (dir FP.</> Lazy.lazyFileName) Lazy.lazySource     -- LAZY-1a: the Lazy module (Ficus.Mono.Lazy)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Io.ioSources     -- IO-a: Cli and Console (Ficus.Mono.Io)

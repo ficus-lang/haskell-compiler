@@ -5,6 +5,7 @@
 module Type.Store.Mutable
   ( M
   , run
+  , loop
   , Point, fresh, get, set, modify, union, equivalent, redundant
   , Pools, newPools, poolCount, readPool, writePool, modifyPool, growPools, freezePools
   , Flag, newFlag, raise, isRaised
@@ -52,6 +53,16 @@ newtype M d a =
 run :: M d a -> a
 run (M io) =
   unsafePerformIO io
+
+
+-- | Ficus (STACK-1): `step` again and again from `start`, until it gives Right.  In Ficus this is a loop
+-- (kernel/Compiler/Type/Store/Persistent.fic): a recursion through `>>=` keeps a C frame for each round there.
+loop :: (s -> M d (Either s a)) -> s -> M d a
+loop step start =
+  do  r <- step start
+      case r of
+        Left next -> loop step next
+        Right answer -> return answer
 
 
 

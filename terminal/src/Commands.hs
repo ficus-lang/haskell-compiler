@@ -38,7 +38,7 @@ import qualified GuiApp
 import qualified GuiCmd
 import qualified Init
 import qualified InitFiles
-import qualified Install
+import qualified GitCommands
 import qualified Playground
 import qualified Make
 import qualified Native
@@ -141,6 +141,8 @@ make =
         |-- flag "target" Win64.targetParser "Ficus: --target=wasm, native, win64 (a Windows x86-64 program, cross-built with a mingw-w64 UCRT compiler such as llvm-mingw) or win64-wasm (with --output=x.gui: the WebAssembly page in the Windows host). WebAssembly needs wasi-sdk 34.x: in WASI_SDK_PATH when that is set, else in <bin>/../share/ficus/wasi-sdk or /opt/wasi-sdk. Without --target the output name decides (see --output); without --output see the description above."
         |-- flag "id" GuiApp.idParser "Ficus: with --output=x.gui, the app id, which names the app's stored data. The default comes from the output name."
         |-- flag "dom-recover" Make.domRecoverParser "Ficus: --dom-recover=on makes a browser program's virtual DOM survive DOM changes made outside it (browser extensions such as translators and password managers): the children on a patch's way are checked, and rendered again when they differ. On by default for WebAssembly, off for JavaScript (where it costs about 30% of a DOM-heavy frame; WebAssembly about 9%)."
+        |-- onOff "offline" "Ficus: ask no server; packages from git come from the cache only."
+        |-- onOff "locked" "Ficus: refuse to change ficus.lock (for CI): every package from git must be in it already."
   in
   Terminal.command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 
@@ -266,11 +268,18 @@ install =
 
     installArgs =
       oneOf
-        [ require0 Install.NoArgs
-        , require1 Install.Install package
+        [ require0 GitCommands.NoArgs
+        , require1 GitCommands.Install package
+        , require2 GitCommands.InstallVersion package version
         ]
+
+    -- REG-R1: a Ficus project takes packages that Elm's site does not have from git (AUTHOR/NAME at a version tag), in ficus.lock
+    installFlags =
+      flags GitCommands.Flags
+        |-- onOff "update" "Ficus: take the package's tag again and accept a new commit (a moved tag) in ficus.lock."
+        |-- onOff "offline" "Ficus: use only the package cache and the git mirrors in FICUS_HOME; ask no server."
   in
-  Terminal.command "install" Uncommon details example installArgs noFlags Install.run
+  Terminal.command "install" Uncommon details example installArgs installFlags GitCommands.install
 
 
 

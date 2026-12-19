@@ -1,0 +1,78 @@
+module Groups exposing (main)
+
+{-| BITOPS: every grouping of board rev 899, the operators as values and at top level constants. -}
+
+
+hi : Int
+hi =
+    5
+
+
+lo : Int
+lo =
+    7
+
+
+x : Int
+x =
+    12
+
+
+mask : Int
+mask =
+    3
+
+
+flags : Int
+flags =
+    1 <<< 40 ||| 1
+
+
+lines : List String
+lines =
+    [ Debug.log "shl left" (String.fromInt (1 <<< 2 <<< 3))
+    , Debug.log "shr left" (String.fromInt (256 >>> 2 >>> 1))
+    , Debug.log "shl shr" (String.fromInt (5 <<< 4 >>> 2))
+    , Debug.log "and and" (String.fromInt (12 &&& 10 &&& 9))
+    , Debug.log "xor xor" (String.fromInt (12 ^^^ 10 ^^^ 9))
+    , Debug.log "or or" (String.fromInt (12 ||| 2 ||| 1))
+    , Debug.log "or and" (String.fromInt (1 ||| 6 &&& 4))
+    , Debug.log "and or" (String.fromInt (6 &&& 4 ||| 1))
+    , Debug.log "xor and" (String.fromInt (1 ^^^ 3 &&& 2))
+    , Debug.log "and xor" (String.fromInt (3 &&& 2 ^^^ 1))
+    , Debug.log "or xor" (String.fromInt (3 ||| 5 ^^^ 1))
+    , Debug.log "xor or" (String.fromInt (5 ^^^ 1 ||| 3))
+    , Debug.log "shl and" (String.fromInt (1 <<< 3 &&& 12))
+    , Debug.log "and shr" (String.fromInt (5 &&& 48 >>> 4))
+    , Debug.log "hi lo" (String.fromInt (hi <<< 32 ||| lo))
+    , Debug.log "and cmp" (Debug.toString (x &&& mask == 0))
+    , Debug.log "or cmp" (Debug.toString (x ||| mask > 14))
+    , Debug.log "xor mul" (String.fromInt (1 ^^^ 2 * 3))
+    , Debug.log "mul xor" (String.fromInt (2 * 3 ^^^ 1))
+    , Debug.log "or add" (String.fromInt (4 ||| 2 + 4))
+    , Debug.log "add or" (String.fromInt (4 + 2 ||| 4))
+    , Debug.log "shl add" (String.fromInt (x <<< 2 + 1))
+    , Debug.log "add shl" (String.fromInt (1 + x <<< 2))
+    , Debug.log "and add" (String.fromInt (5 &&& 3 + 1))
+    , Debug.log "shl idiv" (String.fromInt (100 // 1 <<< 2))
+    , Debug.log "shr mul" (String.fromInt (8 >>> 2 * 3))
+    , Debug.log "apL" (String.fromInt <| 6 &&& 3)
+    , Debug.log "apR" (6 ||| 1 |> String.fromInt)
+    , Debug.log "fold or" (String.fromInt (List.foldl (|||) 0 [ 1, 2, 4 ]))
+    , Debug.log "fold and" (String.fromInt (List.foldr (&&&) 15 [ 14, 13 ]))
+    , Debug.log "fold xor" (String.fromInt (List.foldl (^^^) 0 [ 6, 3 ]))
+    , Debug.log "shl section" (Debug.toString (List.map ((<<<) 1) [ 1, 4 ]))
+    , Debug.log "shr section" (Debug.toString (List.map2 (>>>) [ 64, 64 ] [ 1, 4 ]))
+    , Debug.log "neg shr" (String.fromInt (negate 8 >>> 1))
+    , Debug.log "neg and" (String.fromInt (-1 &&& 255))
+    , Debug.log "constants" (String.fromInt (flags))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\s _ -> Debug.log "r" s) "" lines |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
