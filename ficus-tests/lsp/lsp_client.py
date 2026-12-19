@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""L1 (docs/notes/L1.md): a scripted client of `ficus lsp`.
+"""L1, L2 (docs/notes/L1.md, L2.md): a scripted client of `ficus lsp`.
 
   lsp_client.py --elm BIN [--elm-home DIR] [--keep]      (BIN: a name in bin/ or a path)
 
@@ -34,6 +34,7 @@ class Server:
         self.p = subprocess.Popen([exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, env=env, cwd=cwd)
         self.inbox = queue.Queue()
+        self.texts = queue.Queue()
         self.ident = 0
         threading.Thread(target=self.reader, daemon=True).start()
 
@@ -51,7 +52,9 @@ class Server:
                 name, _, value = line.partition(b":")
                 if name.lower() == b"content-length":
                     length = int(value)
-            self.inbox.put(json.loads(out.read(length).decode("utf-8")))
+            body = out.read(length).decode("utf-8")
+            self.texts.put(body)
+            self.inbox.put(json.loads(body))
 
     def raw(self, data):
         self.p.stdin.write(data)
@@ -69,6 +72,13 @@ class Server:
         self.ident += 1
         self.raw(self.frame({"jsonrpc": "2.0", "id": self.ident, "method": method, "params": params}))
         return self.receive()
+
+    def raw_reply(self):
+        """the next reply as written"""
+        try:
+            return self.texts.get(timeout=60)
+        except queue.Empty:
+            return None
 
     def receive(self, timeout=120):
         try:
@@ -105,10 +115,49 @@ class Server:
     def symbols(self, path):
         return self.request("textDocument/documentSymbol", {"textDocument": {"uri": uri(path)}})
 
+    def query(self, method, path, needle, nth=0, offset=0):
+        return self.request("textDocument/" + method,
+                            {"textDocument": {"uri": uri(path)}, "position": position(read(path), needle, nth, offset)})
+
+    def hover(self, path, needle, nth=0, offset=0):
+        r = self.query("hover", path, needle, nth, offset)
+        result = (r or {}).get("result")
+        return result["contents"]["value"] if result else None
+
+    def goto(self, path, needle, nth=0, offset=0):
+        r = self.query("definition", path, needle, nth, offset)
+        return (r or {}).get("result")
+
     def stop(self):
         answer = self.request("shutdown", None)
         self.notify("exit", None)
         return answer, self.p.wait(timeout=30)
+
+
+def position(text, needle, nth=0, offset=0):
+    """the LSP position of the nth occurrence (from 0) of needle, plus offset code points; UTF-16 units"""
+    at = -1
+    for _ in range(nth + 1):
+        at = text.index(needle, at + 1)
+    at += offset
+    start = text.rfind("\n", 0, at) + 1
+    return {"line": text.count("\n", 0, at), "character": len(text[start:at].encode("utf-16-le")) // 2}
+
+
+def target(result):
+    """(file name, line from 0, start character, end character) of a definition"""
+    if not result:
+        return None
+    r = result["range"]
+    return (os.path.basename(urllib.parse.unquote(result["uri"])), r["start"]["line"], r["start"]["character"], r["end"]["character"])
+
+
+def at(path, needle, nth=0, offset=0, length=None):
+    """what `target` gives for the name at needle"""
+    p = position(read(path), needle, nth, offset)
+    name = needle[offset:] if length is None else None
+    size = length if length is not None else len(name)
+    return (os.path.basename(path), p["line"], p["character"], p["character"] + size)
 
 
 def read(path):
@@ -369,8 +418,167 @@ def killed(exe, env, root):
           len(d) == 1 and d[0]["code"] == "COMPILER CRASH" and "signal 9" in d[0]["message"], got)
     r = s.symbols(main)
     check("child: the server goes on", r and len(r.get("result", [])) > 0, r)
+    r = s.query("hover", main, "update = update", offset=9)
+    check("child: no index after a killed child: hover is null", r is not None and r.get("result") is None, r)
     answer, code = s.stop()
     check("child: and stops cleanly", code == 0, code)
+
+
+EXTRA = """
+
+greet : String -> String
+greet who =
+    "h\u00e9llo \U0001F389 " ++ who ++ String.fromInt (String.length "\u00fc") ++ tail who
+
+
+{-| The last part.
+-}
+tail : String -> String
+tail word =
+    let
+        wrap w =
+            { first = w, second = 1 }
+
+        { first, second } =
+            wrap word
+    in
+    case ( first, second ) of
+        ( text, 1 ) ->
+            (\\( l, r ) -> l) ( text, text )
+
+        _ ->
+            first
+"""
+
+
+def fence(text):
+    return "```elm\n" + text + "\n```"
+
+
+def answers(exe, env, root, label, mixed_project):
+    """L2: hover and definition on the ELMEXT-1 projects"""
+    src = os.path.join(root, "src")
+    main, counter = os.path.join(src, "Main.elm"), os.path.join(src, "Counter.elm")
+    write(counter, read(counter).replace("exposing (describe, step)", "exposing (describe, greet, step)")
+          .replace("step : Int", "{-| Add delta to the count.\n-}\nstep : Int") + EXTRA)
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(main)
+    s.diagnostics()
+    s.open(counter)
+    got = s.diagnostics()
+    check(label + ": the projects with the extra definitions check", not nonempty(got), got)
+
+    def hover(name, path, needle, want, nth=0, offset=0):
+        got = s.hover(path, needle, nth, offset)
+        check(label + ": hover " + name, got == want, (got, want))
+
+    def goto(name, path, needle, want, nth=0, offset=0):
+        got = target(s.goto(path, needle, nth, offset))
+        check(label + ": definition " + name, got == want, (got, want))
+
+    hover("an imported name with its doc", main, "Counter.step 1", fence("step : Int -> Int -> Int") + "\n\nAdd delta to the count.", offset=8)
+    goto("in another module", main, "Counter.step 1", at(counter, "step delta", length=4), offset=8)
+    hover("a local argument", main, "1 count", fence("count : Int"), offset=2)
+    goto("a local argument", main, "1 count", at(main, "update msg count", offset=11, length=5), offset=2)
+    hover("a top-level name", main, "update = update", fence("update : Msg -> Int -> Int"), offset=9)
+    goto("a top-level name", main, "update = update", at(main, "update msg count", length=6), offset=9)
+    hover("a constructor in a pattern", main, "        Increment ->", fence("Increment : Msg"), offset=8)
+    goto("a constructor in a pattern", main, "        Increment ->", at(main, "= Increment", offset=2, length=9), offset=8)
+    goto("a constructor used", main, "onClick Decrement", at(main, "| Decrement", offset=2, length=9), offset=8)
+    got = s.hover(main, "div []", 0)
+    check(label + ": hover a package function, with its type and doc",
+          got is not None and got.startswith("```elm\ndiv :") and "Html msg" in got and len(got) > 80, got)
+    got = target(s.goto(main, "div []"))
+    check(label + ": definition into a package module", got is not None and got[0] == "Html.elm", got)
+    got = target(s.goto(main, "String.fromInt" if "String.fromInt" in read(main) else "Browser.sandbox", offset=8))
+    check(label + ": definition of a second package name", got is not None and got[0] == "Browser.elm", got)
+
+    # the non-ASCII line: positions in UTF-16 (an emoji is two units)
+    hover("after an emoji", counter, "++ who ++", fence("who : String"), offset=3)
+    goto("after an emoji", counter, "++ who ++", at(counter, "greet who", offset=6, length=3), offset=3)
+    hover("a name used before its definition, doc", counter, "++ tail who", fence("tail : String -> String") + "\n\nThe last part.", offset=3)
+    r = s.query("hover", counter, "++ who ++", offset=3)
+    check(label + ": the hover range is in UTF-16",
+          r["result"]["range"]["start"] == position(read(counter), "++ who ++", offset=3), r)
+
+    hover("a let function", counter, "wrap word", fence("wrap : a -> { first : a, second : number }"))
+    goto("a let function", counter, "wrap word", at(counter, "wrap w =", length=4))
+    hover("a destructured field", counter, "( first, second ) of", fence("first : String"), offset=2)
+    goto("a destructured field", counter, "( first, second ) of", at(counter, "{ first, second }", offset=2, length=5), offset=2)
+    hover("a case pattern variable", counter, "( text, text )", fence("text : String"), offset=2)
+    goto("a case pattern variable", counter, "( text, text )", at(counter, "( text, 1 )", offset=2, length=4), offset=2)
+    hover("a lambda argument", counter, "-> l)", fence("l : String"), offset=3)
+    check(label + ": hover on nothing is null", s.hover(counter, "module") is None and s.goto(counter, "module") is None)
+
+    if mixed_project:
+        shapes = os.path.join(src, "Shapes.fic")
+        hover("a .fic export", main, "Shapes.summary", fence("summary : Int -> String"), offset=7)
+        goto("a .fic export", main, "Shapes.summary", at(shapes, "summary extra", length=7), offset=7)
+        s.open(shapes)
+        s.diagnostics()
+        hover("a where member in .fic", shapes, "Shape.area (", fence("Shape.area : Shape -> Int"), offset=6)
+        goto("a .fic local", shapes, "* side", at(shapes, "(Square side)", offset=8, length=4), offset=2)
+
+    # a syntax error: the last good index answers, marked stale
+    good = read(counter)
+    write(counter, good.replace("count + delta", "count + delta )"))
+    s.save(counter)
+    s.diagnostics()
+    r = s.query("hover", counter, "count + delta", offset=8)["result"]
+    check(label + ": after a syntax error the answer is stale", r is not None and r["stale"] is True
+          and r["contents"]["value"] == fence("delta : Int") + "\n\n_stale: the file changed since the last successful check_", r)
+    r = s.goto(counter, "count + delta", offset=8)
+    check(label + ": a stale definition", r is not None and r["stale"] is True, r)
+    write(counter, good)
+    s.save(counter)
+    s.diagnostics()
+    r = s.query("hover", counter, "count + delta", offset=8)["result"]
+    check(label + ": fixed: not stale", r is not None and r["stale"] is False, r)
+    s.stop()
+
+
+def ids(exe, env):
+    """L2: every id comes back exactly as it was sent"""
+    s = Server(exe, env, "/")
+    sent = ['"abc"', '"a\\"b\\u00e9"', "-7", "0", "9007199254740993", "18446744073709551616", '"12"', "1.5"]
+    for ident in sent:
+        body = ('{"jsonrpc":"2.0","params":{"id":5},"method":"test/none","id": %s}' % ident).encode()
+        s.raw(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        got = s.raw_reply()
+        check("ids: " + ident, got is not None and ('"id": ' + ident) in got.replace('"id":' + ident, '"id": ' + ident), got)
+    s.p.kill()
+
+
+LARGE = os.path.join(W, "corpus", "apps", "elm-spa-example-master")
+
+
+def large(exe, env, work):
+    """L2: a larger project; also the times of a hover and a definition (median of 20)"""
+    root = os.path.join(work, "spa")
+    shutil.copytree(LARGE, root, ignore=shutil.ignore_patterns("elm-stuff", "tests", "assets"))
+    manifest = os.path.join(root, "elm.json")
+    write(manifest, read(manifest).replace('"elm-version": "0.19.1"', '"elm-version": "0.19.3"'))
+    main = os.path.join(root, "src", "Main.elm")
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(main)
+    got = s.diagnostics()
+    check("large: it checks", not nonempty(got), got)
+    needle = "Home.init"
+    got = s.hover(main, needle, offset=5)
+    check("large: hover an imported name", got is not None and got.startswith("```elm\ninit : "), got)
+    got = target(s.goto(main, needle, offset=5))
+    check("large: definition in another module", got is not None and got[0] == "Home.elm", got)
+    for method in ("hover", "definition"):
+        times = []
+        for _ in range(20):
+            begin = time.monotonic()
+            r = s.query(method, main, needle, offset=5)
+            times.append(time.monotonic() - begin)
+        times.sort()
+        print("time large %s: median of 20 %.1f ms (%s)" % (method, (times[9] + times[10]) * 500, "answered" if r.get("result") else "null"))
+    s.stop()
 
 
 def main():
@@ -397,6 +605,10 @@ def main():
             return target
 
         framing(exe, env, work)
+        ids(exe, env)
+        answers(exe, env, copy("A", "A4"), "Elm", False)
+        answers(exe, env, copy("B", "B4"), "mixed", True)
+        large(exe, env, work)
         project(exe, env, copy("A", "A"), "Elm")
         b = copy("B", "B")
         os.rename(os.path.join(b, "elm.json"), os.path.join(b, "ficus.json"))

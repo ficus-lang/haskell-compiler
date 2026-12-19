@@ -8,6 +8,13 @@ module Lsp.Rules
   , Action(..)
   , parseMessage
   , parseErrorReply
+  , Ask(..)
+  , hoverReply
+  , definitionReply
+  , nullReply
+  , addIndexes
+  , indexOf
+  , openText
   , step
   , FileReport(..)
   , Problem(..)
@@ -36,6 +43,7 @@ import Data.Word (Word8)
 
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
+import qualified Lsp.Index as Index
 import qualified AST.Source as Src
 import qualified Ficus.ElmStrict as ElmStrict
 import qualified Json.Decode as D
@@ -55,6 +63,7 @@ data State =
     { _docs :: Map.Map [Char] Doc                -- by URI
     , _published :: Map.Map FilePath [[Char]]    -- by root: the URIs that have diagnostics
     , _shutdown :: Bool
+    , _indexes :: Map.Map FilePath Index.Index  -- L2: the last good index of each file, by canonical path
     }
 
 
@@ -76,16 +85,21 @@ data Place =
 
 initial :: State
 initial =
-  State Map.empty Map.empty False
+  State Map.empty Map.empty False Map.empty
 
 
 
 -- MESSAGES
 
 
-data Id
-  = IdInt Int
-  | IdString Json.String
+-- | a request's id as it was written (L2: echoed byte for byte)
+newtype Id =
+  Id BS.ByteString
+
+
+data Ask
+  = Hover
+  | Definition
 
 
 data Message
@@ -97,6 +111,7 @@ data Message
   | DidSave [Char] (Maybe [Char])      -- URI, text
   | DidClose [Char]
   | DocumentSymbol Id [Char]
+  | Query Id Ask [Char] Int Int        -- URI, line and UTF-16 character from 0
   | UnknownRequest Id [Char]
   | Ignored
 
@@ -106,7 +121,7 @@ parseMessage :: BS.ByteString -> IO (Maybe Message)
 parseMessage body =
   do  result <- D.fromByteString messageDecoder (plainNumbers body)
       case result of
-        Right message -> return (Just message)
+        Right message -> return (Just (withId (rawId body) message))
         Left _ -> return Nothing
 
 
@@ -136,6 +151,9 @@ messageDecoder =
             ("textDocument/documentSymbol", Just i) ->
               D.field "params" (D.field "textDocument" (DocumentSymbol i <$> D.field "uri" text))
 
+            ("textDocument/hover", Just i) -> query i Hover
+            ("textDocument/definition", Just i) -> query i Definition
+
             (unknown, Just i) ->
               return (UnknownRequest i unknown)
 
@@ -143,9 +161,83 @@ messageDecoder =
               return Ignored
 
 
+query :: Id -> Ask -> D.Decoder () Message
+query i ask =
+  D.field "params" $
+    do  uri <- D.field "textDocument" (D.field "uri" text)
+        (line, character) <- D.field "position" ((,) <$> D.field "line" D.int <*> D.field "character" D.int)
+        return (Query i ask uri line character)
+
+
+-- | the value of any id: the bytes are read by `rawId`
 idDecoder :: D.Decoder () Id
 idDecoder =
-  D.oneOf [ IdInt <$> D.int, IdString <$> D.jsonString ]
+  D.oneOf [ fmap (const noId) D.int, fmap (const noId) D.jsonString ]
+
+
+noId :: Id
+noId =
+  Id "null"
+
+
+withId :: Maybe BS.ByteString -> Message -> Message
+withId raw message =
+  let
+    put (Id old) = Id (maybe old id raw)
+  in
+  case message of
+    Initialize i -> Initialize (put i)
+    Shutdown i -> Shutdown (put i)
+    DocumentSymbol i uri -> DocumentSymbol (put i) uri
+    Query i ask uri line character -> Query (put i) ask uri line character
+    UnknownRequest i method -> UnknownRequest (put i) method
+    _ -> message
+
+
+-- | the value of the member "id" of the message's object, as written: a number or a string
+rawId :: BS.ByteString -> Maybe BS.ByteString
+rawId body =
+  fmap BS.pack (memberId 0 (byteList body))
+
+
+memberId :: Int -> [Word8] -> Maybe [Word8]
+memberId depth bytes =
+  case bytes of
+    [] -> Nothing
+    b : rest
+      | b == 0x22 ->
+          let
+            (string, after) = stringToken rest
+          in
+          case dropWhile isBlank after of
+            0x3A : value | depth == 1 && string == [ 0x69, 0x64, 0x22 ] -> Just (valueToken (dropWhile isBlank value))
+            _ -> memberId depth after
+      | b == 0x7B || b == 0x5B -> memberId (depth + 1) rest
+      | b == 0x7D || b == 0x5D -> memberId (depth - 1) rest
+      | otherwise -> memberId depth rest
+
+
+-- | after an opening quote: the string with its closing quote, and the rest
+stringToken :: [Word8] -> ([Word8], [Word8])
+stringToken bytes =
+  case bytes of
+    [] -> ([], [])
+    0x5C : c : rest -> let (more, after) = stringToken rest in (0x5C : c : more, after)
+    b : rest
+      | b == 0x22 -> ([ b ], rest)
+      | otherwise -> let (more, after) = stringToken rest in (b : more, after)
+
+
+valueToken :: [Word8] -> [Word8]
+valueToken bytes =
+  case bytes of
+    0x22 : rest -> 0x22 : fst (stringToken rest)
+    _ -> takeWhile isNumberByte bytes
+
+
+isBlank :: Word8 -> Bool
+isBlank b =
+  b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D
 
 
 text :: D.Decoder () [Char]
@@ -238,7 +330,7 @@ outside bytes =
       | b == 0x22 -> b : inside rest
       | b == 0x2D || isDigit b ->
           let (number, after) = span isNumberByte bytes in
-          if all isDigit number
+          if all isDigit number && length number <= 9
             then number ++ outside after
             else 0x30 : outside after
       | otherwise -> b : outside rest
@@ -277,6 +369,7 @@ data Action
   = Send E.Value
   | Check FilePath FilePath [FilePath]     -- root, the file that was opened or saved, the files to check (it first)
   | Symbols Id [Char] (Maybe [Char])       -- the request, the URI, the open text
+  | Answer Id Ask [Char] Int Int           -- hover or definition (L2)
   | Stop Bool                              -- True: after `shutdown`
 
 
@@ -303,8 +396,7 @@ parseErrorReply why =
 encodeId :: Id -> E.Value
 encodeId ident =
   case ident of
-    IdInt n -> E.int n
-    IdString s -> E.jsonString s
+    Id raw -> E.String (B.byteString raw)
 
 
 capabilities :: E.Value
@@ -319,6 +411,8 @@ capabilities =
                 , "save" ==> E.object [ "includeText" ==> E.bool True ]
                 ]
           , "documentSymbolProvider" ==> E.bool True
+          , "hoverProvider" ==> E.bool True
+          , "definitionProvider" ==> E.bool True
           ]
     , "serverInfo" ==> E.object [ "name" ==> E.chars "ficus" ]
     ]
@@ -330,7 +424,7 @@ capabilities =
 
 -- | `place`: where the document of a DidOpen is (Lsp.Server finds it)
 step :: State -> Maybe Place -> Message -> (State, [Action])
-step state@(State docs published shutdown) place message =
+step state@(State docs published shutdown indexes) place message =
   case message of
     Initialize i ->
       (state, [ Send (reply i capabilities) ])
@@ -339,13 +433,13 @@ step state@(State docs published shutdown) place message =
       (state, [])
 
     Shutdown i ->
-      (State docs published True, [ Send (reply i E.null) ])
+      (State docs published True indexes, [ Send (reply i E.null) ])
 
     Exit ->
       (state, [ Stop shutdown ])
 
     DidOpen uri source ->
-      let newState = State (Map.insert uri (Doc place source) docs) published shutdown in
+      let newState = State (Map.insert uri (Doc place source) docs) published shutdown indexes in
       (newState, check newState uri)
 
     DidSave uri saved ->
@@ -354,14 +448,17 @@ step state@(State docs published shutdown) place message =
           (state, [])
 
         Just (Doc p old) ->
-          let newState = State (Map.insert uri (Doc p (maybe old id saved)) docs) published shutdown in
+          let newState = State (Map.insert uri (Doc p (maybe old id saved)) docs) published shutdown indexes in
           (newState, check newState uri)
 
     DidClose uri ->
-      (State (Map.delete uri docs) published shutdown, [])
+      (State (Map.delete uri docs) published shutdown indexes, [])
 
     DocumentSymbol i uri ->
       (state, [ Symbols i uri (fmap _text (Map.lookup uri docs)) ])
+
+    Query i ask uri line character ->
+      (state, [ Answer i ask uri line character ])
 
     UnknownRequest i method ->
       (state, [ Send (errorReply (encodeId i) (-32601) ("unknown method " ++ method)) ])
@@ -371,7 +468,7 @@ step state@(State docs published shutdown) place message =
 
 
 check :: State -> [Char] -> [Action]
-check (State docs _ _) uri =
+check (State docs _ _ _) uri =
   case Map.lookup uri docs of
     Just (Doc (Just (Place path root)) _) ->
       let others = [ p | Doc (Just (Place p r)) _ <- Map.elems docs, r == root, p /= path ]
@@ -478,7 +575,7 @@ crashReport how output =
 -- | the notifications after a check: `files` are the report's problems with the path of each file (canonical) and its text. Every file
 -- that had diagnostics before, and every open file of the project, gets its list again, so that a fixed one is cleared.
 publish :: State -> FilePath -> [(FilePath, [Char], [Problem])] -> (State, [E.Value])
-publish state@(State docs published shutdown) root files =
+publish state@(State docs published shutdown indexes) root files =
   let
     found =
       Map.fromListWith (\new old -> old ++ new)
@@ -493,13 +590,13 @@ publish state@(State docs published shutdown) root files =
     all_ =
       Map.union found cleared
   in
-  ( State docs (Map.insert root (Map.keys found) published) shutdown
+  ( State docs (Map.insert root (Map.keys found) published) shutdown indexes
   , [ notification uri diagnostics | (uri, diagnostics) <- Map.toList all_ ]
   )
 
 
 uriFor :: State -> FilePath -> [Char]
-uriFor (State docs _ _) path =
+uriFor (State docs _ _ _) path =
   case [ uri | (uri, Doc (Just (Place p _)) _) <- Map.toList docs, p == path ] of
     uri : _ -> uri
     [] -> pathToUri path
@@ -523,6 +620,56 @@ diagnostic sourceLines (Problem title region message) =
     , "source" ==> E.chars "ficus"
     , "message" ==> E.chars message
     ]
+
+
+
+-- INDEXES AND THEIR ANSWERS (L2)
+
+
+addIndexes :: State -> [Index.Index] -> State
+addIndexes (State docs published shutdown indexes) found =
+  State docs published shutdown (List.foldl' (\m i -> Map.insert (Index._path i) i m) indexes found)
+
+
+indexOf :: State -> FilePath -> Maybe Index.Index
+indexOf (State _ _ _ indexes) path =
+  Map.lookup path indexes
+
+
+openText :: State -> [Char] -> Maybe [Char]
+openText (State docs _ _ _) uri =
+  fmap _text (Map.lookup uri docs)
+
+
+nullReply :: Id -> E.Value
+nullReply ident =
+  reply ident E.null
+
+
+-- | the Markdown, the spot's range in the indexed source, and whether the index is older than the file
+hoverReply :: Id -> [Char] -> [Char] -> Index.Range -> Bool -> E.Value
+hoverReply ident markdown source found stale =
+  reply ident $
+    E.object
+      [ "contents" ==> E.object [ "kind" ==> E.chars "markdown", "value" ==> E.chars markdown ]
+      , "range" ==> range (List.lines source) (spanOfIndex found)
+      , "stale" ==> E.bool stale
+      ]
+
+
+definitionReply :: Id -> FilePath -> [Char] -> Index.Range -> Bool -> State -> E.Value
+definitionReply ident path source found stale state =
+  reply ident $
+    E.object
+      [ "uri" ==> E.chars (uriFor state path)
+      , "range" ==> range (List.lines source) (spanOfIndex found)
+      , "stale" ==> E.bool stale
+      ]
+
+
+spanOfIndex :: Index.Range -> Span
+spanOfIndex (Index.Range sr sc er ec) =
+  Span sr sc er ec
 
 
 

@@ -120,9 +120,13 @@ executable ficus
         ExecHost
         Init
         InitFiles
+        Lsp.Index
+        Lsp.Indexer
+        Lsp.Query
         Lsp.Rules
         Lsp.Server
         Lsp.Transport
+        Lsp.Walk
         Install
         Make
         Native
