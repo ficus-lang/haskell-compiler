@@ -170,7 +170,11 @@ def main():
                 rc, _, _, _, out = run([exe, "make", "src/Hello.fic", "--output=hello.c"], d, env_for(mhomes[k]), os.path.join(work, "manifest-%s.log" % k))
                 c = os.path.join(d, "hello.c")
                 # without the progress, whose lines depend on the threads
-                text = "\n".join(l for l in out.replace(d, "DIR").replace("\r", "\n").split("\n") if l.strip() and not re.match(r"(Verifying dependencies|Compiling) [(.]", l))
+                lines = [l for l in out.replace(d, "DIR").replace("\r", "\n").split("\n") if l.strip() and not re.match(r"(Verifying dependencies|Compiling) [(.]", l)]
+                # INTEG-23: stdout (progress) and stderr (the report) share one file, so where a progress line lands varies: the
+                # progress lines are compared as a set with counts, the other lines in order (the same lines as before)
+                prog = lambda l: re.match(r"\s*(Dependencies ready!|Starting downloads\.\.\.|\u25cf )", l)
+                text = "\n".join([l for l in lines if not prog(l)] + ["-- progress, sorted:"] + sorted(l for l in lines if prog(l)))
                 got[k] = (rc, text, open(c, "rb").read() if os.path.exists(c) else b"")
             say(got["new"] == got["haskell"] and got["haskell"][0] == code, "manifest, %s: exit code %d, text and C equal" % (name, code))
             if got["new"] != got["haskell"]: print("\n".join("%s exit %d, %d bytes of C\n%s" % (k, v[0], len(v[2]), v[1][-1500:]) for k, v in got.items()))

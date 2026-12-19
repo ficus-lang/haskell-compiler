@@ -12,7 +12,8 @@
 @jsonly  = jsid jsc-identity elmdiff
 # GATES-R4b: suite compiles with the binary under test, so C changes take it; goldens (Elm only) and eco-js (front end) they do not;
 # eco-native (22 min) only for the passes named below and runtime/
-@c       = * -fixedpoint -winself -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
+# INTEG-23: pgwasm (PG-1) reuses fixedpoint's stage 1, so it is left out wherever fixedpoint is: full runs only
+@c       = * -fixedpoint -pgwasm -winself -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
 @jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
 @js      = @jsrt @jsonly elmmode listamb lettime
 @shared  = @c @jsrt jsid jsc-identity elmmode listamb
@@ -33,6 +34,7 @@ bench/gourdon/** : -
 ficus-tests/t5/serve.py ficus-tests/t5/serve/** : t5serve
 # WIN-D4b3: reactor in both compilers: the rules (Develop.Rules), Snap (Develop.Serve; the twins are in ficus-tools/t5/kernel), the index;
 # reactorcmds.py is a part of e1smoke (step fixedpoint), which also compares the Haskell reactor with Elm's
+terminal/src/Lsp/** ficus-tests/lsp/** : lsp     # L1, L2: `ficus lsp` (Main only; the self-hosted compiler has no lsp)
 terminal/src/Develop.hs terminal/src/Develop/** : t5 t5serve dx0 fixedpoint
 ficus-tools/t5/** ficus-tests/t5/** : t5 t5serve fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
 # packing the testers' build: no harness reads these
@@ -88,15 +90,15 @@ compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
 compiler/src/Ficus/Mono/Spec*.hs compiler/src/Ficus/Mono/Spec/** compiler/src/Ficus/Mono/Erase*.hs compiler/src/Ficus/Mono/Lift*.hs : @c eco-native
 compiler/src/Ficus/Mono/Known*.hs compiler/src/Ficus/Mono/CGen*.hs compiler/src/Ficus/Mono/CGen/** : @c eco-native
-compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -winself
-compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint -winself
+compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -pgwasm -winself
+compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint -pgwasm -winself
 compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src/Ficus/Mono/Concurrent.hs compiler/src/Ficus/Mono/Lazy.hs : @shared
 overlay/Iter.fic overlay/Step.elm compiler/src/Ficus/IterOverlay.hs : iter goldens @shared     # ITER-a
 compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** : @shared
 compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c
 # elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
 elm.cabal cabal.* : @runner
-compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -winself     # the front end: eco-js, not eco-native
+compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -pgwasm -winself     # the front end: eco-js, not eco-native
 
 # the acceptance suite of targets/
 targets/** : suite
@@ -130,6 +132,7 @@ terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run /
 terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs ficus-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
 # REG-R1: git installs with ficus.lock (docs/notes/REGISTRY.md); gitpkgcmds.py is also a part of e1smoke (step fixedpoint) and of winsmoke (step winself)
 builder/src/Ficus/TreeHash.hs builder/src/Ficus/GitSource.hs builder/src/Ficus/Lock.hs builder/src/Ficus/GitProblem.hs builder/src/Ficus/GitPackages.hs builder/src/Ficus/GitPolicy.hs terminal/src/GitCommands.hs terminal/src/Install.hs ficus-tests/t5/gitpkgcmds.py : gitpkgcmds t5 fixedpoint winself
+ficus-tests/r1rev/** : gitpkgcmds     # REG-R1b: the review's probe
 # WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
 terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
 ficus-tests/t5/wingui.py ficus-tests/t5/winsmoke.py ficus-tests/t5/pkgcmds.py : winself
