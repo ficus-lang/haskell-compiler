@@ -25,17 +25,7 @@ import winrepl
 ROOT = e1build.ROOT
 ZEROS = "sha256:" + "0" * 64
 RUN_GIT = """
-D. Packages from git, automatic (part gitpkg, about 3 minutes)
- Needs: Git for Windows (https://git-scm.com, "Download for Windows", the 64-bit installer, every option left at its default).
- Install it BEFORE run.bat; in a new Command Prompt, `git --version` must answer. No network is needed: the repositories are in the
- kit (gitpkg\\remotes), git reads them through file:// and never asks github.com. Nothing you have set for git is used (the part
- gives git its own configuration; your own ~/.gitconfig and Git's system settings are not read and not changed).
- run.bat runs it last (kitgit.exe). To run it alone: open a Command Prompt in the kit's folder and type  kitgit.exe
- It writes a line per check to results.txt and ends with  ---- gitpkg: N passed, M failed  (also when git is missing: then the
- first line says so and the rest fail). When a line says FAIL, send back results.txt and work\\gitpkg as a zip; for each failed
- run, work\\gitpkg\\fail-ID.txt has the text ficus.exe gave.
-
-E. Manual https install (5 minutes; needs Git for Windows as in D, and access to github.com)
+D. Manual https install (5 minutes; needs Git for Windows as in E, and access to github.com)
  In a Command Prompt:
     mkdir C:\\ficus-https-test
     cd /d C:\\ficus-https-test
@@ -45,6 +35,16 @@ E. Manual https install (5 minutes; needs Git for Windows as in D, and access to
  (answer y). It should end with "Success!". Copy C:\\ficus-https-test\\ficus.lock into the kit's folder beside results.txt, as
  https-ficus.lock, and send it back with results.txt (and the exact text of the command when it did not say "Success!").
  (Use your own folder names if the kit is elsewhere. FICUS_HOME is not needed here: the packages go to your own package home.)
+
+E. Packages from git, automatic (part gitpkg, about 3 minutes)
+ Needs: Git for Windows (https://git-scm.com, "Download for Windows", the 64-bit installer, every option left at its default).
+ Install it BEFORE run.bat; in a new Command Prompt, `git --version` must answer. No network is needed: the repositories are in the
+ kit (gitpkg\\remotes), git reads them through file:// and never asks github.com. Nothing you have set for git is used (the part
+ gives git its own configuration; your own ~/.gitconfig and Git's system settings are not read and not changed).
+ run.bat runs it last (kitgit.exe). To run it alone: open a Command Prompt in the kit's folder and type  kitgit.exe
+ It writes a line per check to results.txt and ends with  ---- gitpkg: N passed, M failed  (also when git is missing: then the
+ first line says so and the rest fail). When a line says FAIL, send back results.txt and work\\gitpkg as a zip; for each failed
+ run, work\\gitpkg\\fail-ID.txt has the text ficus.exe gave.
 """
 
 
@@ -365,7 +365,7 @@ def try_wine(kit, zpath, wine_dir, mingw):
     server.shutdown()
     text = open(os.path.join(k, "results.txt"), errors="replace").read() if os.path.exists(os.path.join(k, "results.txt")) else p.stdout.decode(errors="replace")
     calls = len(server.seen)
-    flags = all(a[:2] == ["-c", "credential.interactive=never"] for a in server.seen)
+    flags = all(a[:2] == ["-c", "credential.interactive=never"] for a in server.seen if a != ["--version"])     # kitgit.exe's own `git --version`
     return p.returncode, text, calls, flags
 
 
@@ -404,9 +404,9 @@ def main():
     run_txt = open(os.path.join(kit, "RUN.txt"), newline="").read().replace("\r\n", "\n")
     run_txt = run_txt.replace("WIN-D4B4-" + commit, "WIN-GIT-" + commit).replace("test kit WIN-D4b-4", "test kit WIN-GIT (WIN-D4b-4 and git packages)")
     run_txt = run_txt.replace("Without node the repl cases fail; the reactor cases still run. No administrator rights are needed; nothing leaves this computer.",
-                              "Without node the repl cases fail; the reactor cases still run. Part D needs Git for Windows (see D). No administrator rights are\n"
-                              "needed; nothing in A to D leaves this computer (only E asks github.com).")
-    run_txt = run_txt.replace("(twice: kit4.exe, then reactor.ps1)", "(three times: kit4.exe, reactor.ps1, then kitgit.exe for D)")
+                              "Without node the repl cases fail; the reactor cases still run. D and E need Git for Windows (see E). No administrator rights are\n"
+                              "needed; nothing but D leaves this computer (D asks github.com).")
+    run_txt = run_txt.replace("(twice: kit4.exe, then reactor.ps1)", "(three times: kit4.exe, reactor.ps1, then kitgit.exe for E)")
     open(os.path.join(kit, "RUN.txt"), "w", newline="").write((run_txt.rstrip("\n") + "\n" + RUN_GIT.format(commit=commit)).replace("\n", "\r\n"))
     bat = open(os.path.join(kit, "run.bat"), newline="").read()
     bat = bat.replace("WIN-D4b-4", "WIN-GIT").replace("powershell -NoProfile -ExecutionPolicy Bypass -File reactor.ps1\r\n",
@@ -423,7 +423,7 @@ def main():
     if a.wine:
         rc, text, calls, flags = try_wine(kit, z, os.path.abspath(a.wine), a.mingw)
         print(text)
-        print("wine: kitgit.exe exit %d; git.exe (stand-in) ran %d times%s" % (rc, calls, ", each with -c credential.interactive=never" if flags else ", NOT each with -c credential.interactive=never"))
+        print("wine: kitgit.exe exit %d; git.exe (stand-in) ran %d times (one is kitgit.exe's git --version)%s" % (rc, calls, ", each with -c credential.interactive=never" if flags else ", NOT each with -c credential.interactive=never"))
     shutil.rmtree(scratch)
 
 
