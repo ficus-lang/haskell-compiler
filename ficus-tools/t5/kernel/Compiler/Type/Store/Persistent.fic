@@ -1,6 +1,7 @@
 module Compiler.Type.Store.Persistent exposing
     ( M
     , run
+    , loop
     , Point
     , fresh
     , get
@@ -103,6 +104,26 @@ type M d a
 run : M d a -> a
 run (M step) =
     Tuple.first (step empty)
+
+
+{-| STACK-1: `step` again and again from `start`, until it gives `Ok`; a loop (Type.Store.loop: a recursion through `chain` keeps a
+C frame for each round)
+-}
+loop : (s -> M d (Result s a)) -> s -> M d a
+loop step start =
+    M <| \s0 -> loopHelp step start s0
+
+
+loopHelp : (s -> M d (Result s a)) -> s -> Store d -> ( a, Store d )
+loopHelp step x s0 =
+    case step x of
+        M first ->
+            case first s0 of
+                ( Err next, s1 ) ->
+                    loopHelp step next s1
+
+                ( Ok answer, s1 ) ->
+                    ( answer, s1 )
 
 
 map : (a -> b) -> M d a -> M d b
