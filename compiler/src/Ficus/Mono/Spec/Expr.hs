@@ -57,6 +57,7 @@ import Ficus.Mono.Spec.Inference (deadByMembers)
 import Ficus.Mono.Spec.Members (hiddenMembers, memberClone, sizedLiteral)
 import Ficus.Mono.Spec.Resolve (partialApp, lambdaName, resolve)
 import qualified Ficus.Mono.Spec.WorkerWindow as WorkerWindow
+import qualified Ficus.Mono.Spec.WorkerPick as WorkerPick
 
 
 
@@ -712,9 +713,12 @@ specWorker se region fregion f args =
                  else do ref <- resolve se fregion f
                          return (case ref of { RKernel _ (Key ps) _ -> Key (ps ++ flagsPart); _ -> Key flagsPart })
           -- E1 step 3: update and subscriptions are cloned after the rest of the program (`workerPhase`: the existing clones keep their ids)
-          case ([ x | (k, x) <- Map.toList fields, N.toChars k == "update" ], [ x | (k, x) <- Map.toList fields, N.toChars k == "subscriptions" ]) of
-            ([u], [sb]) | not noStepper -> modify' (\st -> st { sWorkerFields = Just (se, u, sb, view) })
-            _ -> return ()
+          let stepperFields =
+                case ([ x | (k, x) <- Map.toList fields, N.toChars k == "update" ], [ x | (k, x) <- Map.toList fields, N.toChars k == "subscriptions" ]) of
+                  ([u], [sb]) | not noStepper -> Just (se, u, sb, view)
+                  _ -> Nothing
+          -- COMPAT-FIX1 (6): noted by its init clone; Spec.WorkerPick makes main's call the one workerPhase clones
+          maybe (return ()) WorkerPick.beginWorker stepperFields
           initId <- case initField of
             A.At _ (Can.Lambda [pat] initBody) ->
               do  i <- freshId
@@ -725,6 +729,7 @@ specWorker se region fregion f args =
                   return i
             -- COMPAT-a E: any other function (`init = start 21`) is applied to the flags in a clone of its own
             _ -> appliedFn se "init" 1 initField
+          maybe (return ()) (const (WorkerPick.endWorker initId)) stepperFields
           return (MExpr cls (MCall (MExpr CRef (MKernel "elm/core:Platform.worker" key)) [MExpr CRef (MGlobal initId)]))
     _ -> unsupported "Platform.worker without a literal record with an `init` field" region
 

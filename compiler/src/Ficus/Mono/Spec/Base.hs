@@ -139,6 +139,8 @@ data S =
     , sAppMsg :: Maybe Class                      -- the class of the program's `msg` (set by `specWorker`)
     , sWorkerFields :: Maybe (SEnv, Can.Expr, Can.Expr, [(String, Can.Expr)])   -- (E1 step 3) `update` and `subscriptions` of the worker, cloned by `workerPhase`; (DOM-b) a browser program's `view`
     , sWorkerArgs :: Maybe [MExpr]                -- (ONCE-a) those clones, made while a `let` around the worker call is open (Spec.WorkerWindow)
+    , sWorkerInit :: Maybe CloneId                -- (COMPAT-FIX1) the `init` clone of that worker call (Spec.WorkerPick)
+    , sWorkerSaved :: Map.Map CloneId ((SEnv, Can.Expr, Can.Expr, [(String, Can.Expr)]), Maybe [MExpr])   -- (COMPAT-FIX1) the other worker calls, by `init`
     , sOnce :: [Once.Group]                       -- (ONCE-c) the values with more than one instance, bound by the lets specialized so far
     , sPorts :: Map.Map String Bool               -- (E2 step 7) the ports of the program (`Module.name`, outgoing?)
     , sMemberTable :: Map.Map (String, MType) CloneId   -- (A3b) the member clones the structural ==/compare helpers call

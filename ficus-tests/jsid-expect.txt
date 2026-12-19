@@ -26,6 +26,11 @@ compat/markdown-simplehtml  *  tail loop with a closure: Markdown.Block.foldl; '
 compat/static               *  COMPAT-3 setter guards
 compat/wrapsandbox          *  COMPAT-3 setter guards
 compat/wrapelement          *  COMPAT-3 setter guards
+compat/filesandbox          *  COMPAT-3 setter guards
+compat/fileelement          *  COMPAT-3 setter guards
+compat/propbool             *  COMPAT-3 setter guards
+compat/emptyflags           *  COMPAT-3 setter guards
+compat/twomain              *  COMPAT-3 setter guards
 compat/visualization-pie    *  COMPAT-3 setter guards
 compat/visualization-bar    *  COMPAT-3 setter guards
 webfile/FMeta               *  COMPAT-3 setter guards

@@ -122,7 +122,9 @@ toReport problem =
     NotFicusProject what ->
       Help.report "NOT A FICUS PROJECT" Nothing
         ("I can only " ++ what ++ " in a Ficus project: one with a ficus.json, or a \"ficus\" object in its elm.json.")
-        [ D.reflow "Packages from git, versions given to `install`, and --update, --offline and --locked are Ficus things. An elm.json project without a \"ficus\" object works as with Elm." ]
+        [ D.reflow "Packages from git, versions given to `install`, and --update, --offline and --locked are Ficus things. An elm.json project without a \"ficus\" object works as with Elm."
+        , D.reflow "To make this a Ficus project, add \"ficus\": {} to its elm.json (or use a ficus.json in place of the elm.json: a folder with both is refused)."
+        ]
 
     ElmFromGit pkg ->
       Help.report "ELM PACKAGE FROM GIT" Nothing

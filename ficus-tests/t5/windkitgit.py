@@ -30,7 +30,9 @@ D. Manual https install (5 minutes; needs Git for Windows as in E, and access to
     mkdir C:\\ficus-https-test
     cd /d C:\\ficus-https-test
     C:\\ficus-kit4\\ficus-win-kit-WIN-GIT-{commit}\\bin\\ficus.exe init
- (answer y). Then:
+ (answer y). Then make it a Ficus project: open its elm.json in Notepad
+    notepad elm.json
+ and add the line   "ficus": {{}},   right after the first {{  (the line before "type"), then save it. Then:
     C:\\ficus-kit4\\ficus-win-kit-WIN-GIT-{commit}\\bin\\ficus.exe install ficus-lang/ficus-git-install-test 1.0.0
  (answer y). It should end with "Success!". Copy C:\\ficus-https-test\\ficus.lock into the kit's folder beside results.txt, as
  https-ficus.lock, and send it back with results.txt (and the exact text of the command when it did not say "Success!").

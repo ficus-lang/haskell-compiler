@@ -2,7 +2,7 @@
 
 State: 28 Nov 2026, `elmficR1`. Draft (COMPAT-1). *Unverified* marks claims with no test result behind them.
 
-Short answer: on every corpus run so far, Ficus accepted and rejected exactly what Elm 0.19.3 did (one typed corpus program is an exception, *unverified* which), and its JavaScript output is Elm's own. The C
+Short answer: on every corpus run so far, Ficus accepted and rejected exactly what Elm 0.19.3 did (one typed corpus program is an exception, *unverified* which), and its JavaScript output is Elm's own, apart from the Elm bugs it fixes there (chapter 4, 4.11: a program that sets DOM properties or attributes gets setter guards). The C
 backend gives Elm's results for pure and library code, apart from the deviations below, but cannot yet run browser,
 HTTP or file programs.
 
@@ -13,7 +13,7 @@ HTTP or file programs.
 | A | Accept or reject verdict (and output) equal to Elm 0.19.3, package and application corpus | full corpus: 3,971 comparisons, all SAME; sample corpus: 1,175 SAME, 0 different | `results/m1-full/summary.md` (5 Nov); gates log, `elmficA4bf` (27 Nov) |
 | A | Same, current binary, full corpus | **[PLACEHOLDER: elmdiff rerun, `results/compat/elmficR1/totals.txt`]** | night queue job `compat-elmdiff` |
 | A | Typed programs corpus (581 programs) | 568 same, 12 rejected by both with the same error, 1 verdict differs (*unverified* which) | gates log (27 Nov) |
-| B | JS output byte identical on Elm only programs | JS identity suite 28 of 28; audit: 6 of 7 `.elm` programs byte identical (the seventh not stated) | gate log (27 Nov); `docs/PLAYABILITY-AUDIT.md` (branch `audit/play`, 28 Nov) |
+| B | JS output byte identical on Elm only programs (apart from the fixes of 4.11) | JS identity suite 28 of 28; audit: 6 of 7 `.elm` programs byte identical (the seventh not stated) | gate log (27 Nov); `docs/PLAYABILITY-AUDIT.md` (branch `audit/play`, 28 Nov) |
 | C | Behaviour equal to Elm on the C backend, pure and library code | 16 of 16 acceptance programs print Elm's bytes; library suite 167 cases, reported as 108 PASS and 59 FIXED, give the expected value, Elm's value except for decided deviations (38 of the first 160 cases) | gate log (27 Nov); `docs/lib-issues/REPORT.md` (8 Nov) |
 | D | Share of corpus packages whose kernels exist on the C path | **[PLACEHOLDER: not measured]** | - |
 

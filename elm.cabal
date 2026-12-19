@@ -436,6 +436,7 @@ executable ficus
         Ficus.Mono.Spec.Expr
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.WorkerWindow
+        Ficus.Mono.Spec.WorkerPick
         Ficus.Mono.Spec.ElmOrder
         Ficus.Mono.Spec.Main
         Ficus.Mono.Embed
@@ -477,6 +478,7 @@ executable ficus
         Ficus.Mono.CGen.Expr
         Ficus.Mono.CGen.Functions
         Ficus.Mono.CGen.Entry
+        Ficus.Mono.CGen.ReplayStub
         Ficus.Mono.CGen.Program
         Ficus.TypesFile
         Generate.C

@@ -25,6 +25,7 @@ import qualified Ficus.Mono.Stdin as Stdin
 import Ficus.Mono.ManagerTable (MgrEntry(..), Slot(..), MapPairs(..), mapCloneAt)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.VDom as VDom
+import qualified Ficus.Mono.CGen.ReplayStub as ReplayStub
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 import qualified Ficus.Mono.PortDesc as PortDesc
@@ -123,7 +124,7 @@ stepperSection info (ud, sd) =
               -- DOM-c: the events' sendToApp (runtime/fic_vdom_event.h), with or without effect managers; without them an empty
               -- event loop, so that the WASM reactor parks fic_main there (runtime/fic_wasm_reactor.c) and the events find the model
               when (isJustV (iView info) && not fx) $
-                do  emit "static void fic_sched_run(void) { fic_browser_replay(); }     /* DOM-c: the reactor parks here; natively the test replay */"
+                do  emit ReplayStub.stubLine     -- COMPAT-FIX1: taken out again when the scheduler is in the program
                     emit ""
               when (isJustV (iView info)) $
                 do  emit "static void fic_browser_send(fic_word fic_w) {"
