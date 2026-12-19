@@ -329,10 +329,12 @@ names found =
         else
           let
             base = takeWhile (/= '#') unique
+            -- one more numbered name than there are used ones: one of them is free
+            numbers = [ 1 .. length used + 1 ] :: [Int]
             candidates =
               if base == "t"
-                then [ [ c ] | c <- ['a' .. 'z'] ] ++ [ "a" ++ show n | n <- [ (1 :: Int) .. ] ]
-                else base : [ base ++ show n | n <- [ (1 :: Int) .. ] ]
+                then [ [ c ] | c <- ['a' .. 'z'] ] ++ [ "a" ++ show n | n <- numbers ]
+                else base : [ base ++ show n | n <- numbers ]
             chosen = maybe base id (List.find (`notElem` used) candidates)
           in
           (Map.insert unique chosen table, chosen : used)

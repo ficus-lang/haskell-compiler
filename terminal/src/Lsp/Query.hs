@@ -109,9 +109,12 @@ fromStart taken above =
 
 breakOn :: [Char] -> [Char] -> Maybe ([Char], [Char])
 breakOn mark s =
-  case [ (before, after) | (before, after) <- zip (List.inits s) (List.tails s), mark `List.isPrefixOf` after ] of
-    found : _ -> Just found
-    [] -> Nothing
+  if mark `List.isPrefixOf` s
+    then Just ([], s)
+    else
+      case s of
+        [] -> Nothing
+        c : rest -> fmap (\(before, after) -> (c : before, after)) (breakOn mark rest)
 
 
 -- | the lines of a comment without its closing mark and the blank lines at both ends
