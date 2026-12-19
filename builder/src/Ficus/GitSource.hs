@@ -46,14 +46,12 @@ data Failure =
 
 
 -- | git on PATH (on Windows git.exe: Kernel.IO's findExecutable is t5_win_which there). It never asks for a password: a missing or
--- private repository fails instead of waiting at a terminal.
+-- private repository fails instead of waiting at a terminal, or at a window of Git Credential Manager (with `run`'s -c).
 findGit :: IO (Maybe Git)
 findGit =
   do  found <- Dir.findExecutable "git"
-      prompt <- Env.lookupEnv "GIT_TERMINAL_PROMPT"
-      case prompt of
-        Nothing -> Env.setEnv "GIT_TERMINAL_PROMPT" "0"
-        Just _ -> return ()
+      Env.setEnv "GIT_TERMINAL_PROMPT" "0"
+      Env.setEnv "GCM_INTERACTIVE" "never"
       return (fmap Git found)
 
 
@@ -73,7 +71,7 @@ run (Git git) scratch args input =
                 return (Just path)
       inHandle <- IO.openFile (maybe nullDevice id inPath) IO.ReadMode
       let process =
-            (Process.proc git args)
+            (Process.proc git ("-c" : "credential.interactive=never" : args))
               { Process.std_in = Process.UseHandle inHandle
               , Process.std_out = Process.UseHandle out
               , Process.std_err = Process.UseHandle err

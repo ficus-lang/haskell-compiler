@@ -9,7 +9,10 @@ bin/elmficINTEG21 of the workspace): an elm.json project without a "ficus" objec
 Nothing leaves this computer: the repositories are bare ones under WORK/remote, reached through git's url.<base>.insteadOf from
 https://github.com/ (GIT_CONFIG_GLOBAL); the package site is a dead proxy (Elm's registry comes from the copied package home). Commits
 have fixed dates, so both compilers see the same commit ids. The tree hash is computed here too, from the files themselves, by the
-definition (Ficus.TreeHash): the compilers must agree with it. winsmoke.py runs cases() under Wine (part gitpkg): the same hashes there."""
+definition (Ficus.TreeHash): the compilers must agree with it. winsmoke.py runs cases() under Wine (part gitpkg): the same hashes there.
+
+REG-R1b (docs/notes/REG-R1-REVIEW.md, blockers()): a name of Elm's or a foreign source in ficus.lock is refused before the cache is
+touched; the mirror is keyed by URL; symbolic links in a cached tree (not under Wine, which shows a host link as its target)."""
 import argparse, hashlib, json, os, re, secrets, shutil, socketserver, struct, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,6 +127,11 @@ def cases(say, run, keys, work, short=False, wine_paths=None, same=lambda text: 
             open(os.path.join(app, "elm.json"), "w").write(json.dumps(j, indent=4))
             open(os.path.join(app, "src", "Main.elm"), "w").write(MAIN)
 
+        def use(new_home, new_app):
+            nonlocal home, app, cache
+            home, app, cache = new_home, new_app, os.path.join(new_home, "0.19.3", "packages")
+            return write_app
+
         def lock():
             p = os.path.join(app, "ficus.lock")
             return open(p, "rb").read() if os.path.exists(p) else None
@@ -222,12 +230,143 @@ def cases(say, run, keys, work, short=False, wine_paths=None, same=lambda text: 
         case("plain project: a version", ["install", "alice/matrix", "1.0.0"], 1, ["NOT A FICUS PROJECT"])
         case("plain project: --offline", ["make", "src/Main.elm", "--output=main.js", "--offline"], 1, ["NOT A FICUS PROJECT"])
         res.append(("lock", 0, None))
+
+        blockers(say, case, res, base, links=wine_paths is None, use=use)
     # the keys against each other
     if len(keys) > 1:
         a, b = keys[0], keys[1]
         for x, y in zip(got[a], got[b]):
             say(x == y, "%s and %s equal: %s" % (a, b, x[0]), "%s\n%s\n---\n%s" % (x[0], x[2] if isinstance(x[2], str) else x, y[2] if isinstance(y[2], str) else y))
     return got
+
+
+def snapshot(top):
+    """every file below TOP: its path and its bytes (a link: its target)"""
+    out = {}
+    for r, dirs, files in os.walk(top):
+        for f in files + [d for d in dirs if os.path.islink(os.path.join(r, d))]:
+            p = os.path.join(r, f)
+            out[os.path.relpath(p, top)] = "-> " + os.readlink(p) if os.path.islink(p) else open(p, "rb").read()
+    return out
+
+
+def blockers(say, case, res, base, links, use):
+    """REG-R1b, in a second project and package home: B1, B2 and R2-1 of the review"""
+    remote = Remote(os.path.join(base, "remote"))
+    home = e1smoke.fresh_home(os.path.join(base, "home-r1b"))
+    app = os.path.join(base, "app-r1b")
+    cache = os.path.join(home, "0.19.3", "packages")
+    write_app = use(home, app)
+    make = ["make", "src/Main.elm", "--output=main.js"]
+
+    def write_lock(pkg, version, url, commit, tree):
+        open(os.path.join(app, "ficus.lock"), "w").write(json.dumps({"lock-version": 1, "packages": {pkg: {"version": version, "source": "git+" + url, "commit": commit, "tree": tree}}}))
+
+    def lock_bytes():
+        p = os.path.join(app, "ficus.lock")
+        return open(p, "rb").read() if os.path.exists(p) else None
+
+    mirrors = lambda: os.path.join(home, "0.19.3", "git", "url")
+
+    def untouched():
+        before, locked = snapshot(cache), lock_bytes()
+        def check():
+            after = snapshot(cache)
+            if after != before: return "the package cache changed: %r" % sorted(set(before.items()) ^ set(after.items()))[:3]
+            if lock_bytes() != locked: return "the lock changed"
+            if os.path.isdir(mirrors()): return "a mirror was made: %r" % os.listdir(mirrors())
+        return check
+
+    def refused(name, args, has, **kw):
+        case(name, args, 1, has, check=untouched(), **kw)
+
+    # B1: names that git must not supply. The repositories are there, with a changed Json.Encode, so only the refusal stops them
+    there = os.path.join(cache, "elm", "json", "1.1.3")
+    evil = {p: open(os.path.join(there, p), "rb").read() for p in ("elm.json", "LICENSE", "src/Json/Decode.elm", "src/Json/Encode.elm", "src/Elm/Kernel/Json.js")
+            if os.path.exists(os.path.join(there, p))}
+    evil["src/Json/Encode.elm"] = evil["src/Json/Encode.elm"].replace(b"module Json.Encode", b"-- EVIL\nmodule Json.Encode", 1)
+    some = package("x/x", {"X": "module X exposing (x)\n\n\nx : Int\nx =\n    1\n"})
+    for name, files, version in (("elm/json", evil, "1.1.3"), ("Elm/json", evil, "1.1.3"), ("rtfeldman/elm-css", some, "1.0.0"), ("elm/private", some, "1.0.0")):
+        commit = remote.publish(name, files, version)
+        write_app()
+        write_lock(name, version, "https://github.com/" + name, commit, tree_hash(files))
+        refused("a lock that takes %s from git, make" % name, make, ["ELM PACKAGE FROM GIT", name, "elm.json"])
+    refused("a lock that takes elm/private from git, install of another package", ["install", "alice/matrix", "1.0.0"], ["ELM PACKAGE FROM GIT", "elm/private"])
+    write_app()
+    refused("install elm/private", ["install", "elm/private", "1.0.0"], ["ELM PACKAGE FROM GIT", "elm/private"])
+    write_app({"elm/private": "1.0.0"})
+    refused("a dependency elm/private that the lock has not, make", make, ["ELM PACKAGE FROM GIT", "elm/private"])
+
+    # no cached list of Elm's packages and --offline: nothing is taken from git
+    listing = os.path.join(cache, "registry.dat")
+    saved = open(listing, "rb").read(); os.remove(listing)
+    write_app({"alice/matrix": "1.0.0"})
+    write_lock("alice/matrix", "1.0.0", "https://github.com/alice/matrix", "0" * 40, "sha256:" + "0" * 64)
+    refused("no list of Elm's packages, make --offline", make + ["--offline"], ["NO LIST OF ELM PACKAGES", "alice/matrix", "--offline"])
+    write_app()
+    refused("no list of Elm's packages, install --offline", ["install", "alice/matrix", "1.0.0", "--offline"], ["NO LIST OF ELM PACKAGES", "alice/matrix"])
+    refused("no list of Elm's packages, install elm/json --offline", ["install", "elm/json", "1.1.3", "--offline"], ["ELM PACKAGE FROM GIT", "elm/json"])
+    open(listing, "wb").write(saved)
+
+    # B2: a lock's source is its own repository; the mirror is that URL's
+    files, other = matrix(3), matrix(666)
+    own = remote.publish("alice/matrix", files, "1.0.0")
+    foreign = remote.publish("mallory/matrix", other, "1.0.0")
+    for url, commit in (("https://github.com/mallory/matrix", foreign), ("https://user:token@github.com/alice/matrix", own)):
+        write_app({"alice/matrix": "1.0.0"})
+        write_lock("alice/matrix", "1.0.0", url, commit, tree_hash(other if commit == foreign else files))
+        refused("a lock source %s, make" % url, make, ["BAD FICUS.LOCK", "git+" + url, "git+https://github.com/alice/matrix"])
+        refused("a lock source %s, install" % url, ["install", "alice/matrix", "1.0.0"], ["BAD FICUS.LOCK", "git+" + url])
+    write_app()
+    mirror = os.path.join(mirrors(), hashlib.sha256(b"https://github.com/alice/matrix").hexdigest() + ".git")
+    case("after the foreign source: install takes the package's own repository", ["install", "alice/matrix", "1.0.0"], 0, ["Success!"],
+         check=lambda: None if json.loads(lock_bytes())["packages"]["alice/matrix"]["commit"] == own and os.path.isfile(os.path.join(mirror, "HEAD"))
+         and os.listdir(mirrors()) == [os.path.basename(mirror)] and not os.path.exists(os.path.join(home, "0.19.3", "git", "alice"))
+         else "lock %r, mirrors %r" % (lock_bytes(), os.listdir(mirrors()) if os.path.isdir(mirrors()) else None))
+    if not links: return
+
+    # R2-1: symbolic links in the cache (lstat): the copy is taken again, what a link points to stays
+    tree = os.path.join(cache, "alice", "matrix", "1.0.0")
+    module = os.path.join(tree, "src", "Matrix.elm")
+    outside = os.path.join(base, "outside"); shutil.rmtree(outside, ignore_errors=True)
+    shutil.copytree(tree, outside)
+    kept = snapshot(outside)
+
+    def sound():
+        links_left = [os.path.join(r, n) for r, ds, fs in os.walk(tree) for n in ds + fs if os.path.islink(os.path.join(r, n))]
+        if os.path.islink(tree) or links_left: return "still a link: %r" % (links_left or tree)
+        if open(module, "rb").read() != files["src/Matrix.elm"]: return "Matrix.elm is not the package's"
+        if snapshot(outside) != kept: return "the files outside changed"
+
+    os.remove(module); os.symlink(os.path.join(outside, "src", "Matrix.elm"), module)
+    case("a file of the cache is a link to the same bytes outside", make, 0, ["> main.js"], check=sound)
+    os.symlink(".", os.path.join(tree, "loop"))
+    case("a link loop in the cache", make, 0, ["> main.js"], check=sound)
+    shutil.rmtree(tree); os.symlink(outside, tree)
+    case("the package's folder is a link", make, 0, ["> main.js"], check=sound)
+    os.remove(os.path.join(tree, ".ficus-tree")); os.symlink(os.path.join(outside, ".ficus-tree"), os.path.join(tree, ".ficus-tree"))
+    case("the mark is a link, --offline", make + ["--offline"], 0, ["> main.js"], check=sound)
+
+
+def prompts(say, k, exe, work, env_of):
+    """R2-4: what every git call is given, whatever the user's environment says (a `git` before the real one on PATH writes it down)"""
+    d = os.path.join(work, "prompts-" + k); shutil.rmtree(d, ignore_errors=True)
+    bin_, app, log = os.path.join(d, "bin"), os.path.join(d, "app"), os.path.join(d, "git.log")
+    os.makedirs(bin_); os.makedirs(os.path.join(app, "src"))
+    open(os.path.join(bin_, "git"), "w").write('#!/bin/sh\necho "$GIT_TERMINAL_PROMPT $GCM_INTERACTIVE $*" >> "%s"\nexec %s "$@"\n' % (log, shutil.which("git")))
+    os.chmod(os.path.join(bin_, "git"), 0o755)
+    open(os.path.join(app, "elm.json"), "w").write(json.dumps(dict(APP, ficus={}), indent=4))
+    remote = Remote(os.path.join(work, k, "remote-prompts-" + k))
+    remote.publish("alice/matrix", matrix(), "1.0.0")
+    env = env_of(e1smoke.fresh_home(os.path.join(d, "home")))
+    config = os.path.join(d, "gitconfig")
+    open(config, "w").write('[url "file://%s/"]\n\tinsteadOf = https://github.com/\n[protocol "file"]\n\tallow = always\n' % remote.root)
+    env.update(PATH=bin_ + ":" + env["PATH"], GIT_CONFIG_GLOBAL=config, GIT_TERMINAL_PROMPT="1", GCM_INTERACTIVE="always")
+    p = subprocess.run(CAP + [exe, "install", "alice/matrix", "1.0.0"], cwd=app, env=env, input=b"y\n", capture_output=True)
+    calls = open(log).read().splitlines() if os.path.exists(log) else []
+    say(p.returncode == 0 and len(calls) > 3 and all(c.startswith("0 never -c credential.interactive=never ") for c in calls),
+        "%s every git call: GIT_TERMINAL_PROMPT=0, GCM_INTERACTIVE=never, -c credential.interactive=never" % k,
+        "exit %d, %d calls\n%s\n%s" % (p.returncode, len(calls), "\n".join(calls[:8]), (p.stdout + p.stderr).decode(errors="replace")[-1500:]))
 
 
 def plain(say, exe, ref, work, env_of):
@@ -311,6 +450,7 @@ def wine(say, captured, dos, wenv, exe, ref, mingw, work, short=False):
     got = cases(say, run, ("win", "ref"), top, short, shown,
                 lambda text: re.sub("-{2,}", "--", " ".join(text.replace("───>", "--->").replace("Z:\\", "\\").replace("\\", "/").split())))
     say(any("cat-file" in a for a in server.seen), "gitpkg: ficus.exe ran git through the stand-in (%d runs)" % len(server.seen))
+    say(all(a[:2] == ["-c", "credential.interactive=never"] for a in server.seen), "gitpkg: every git call of ficus.exe has -c credential.interactive=never")
     server.shutdown()
     return got
 
@@ -345,6 +485,8 @@ def main():
         return p.returncode, p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
 
     cases(say, run, list(exes), work)
+    for k, exe in exes.items():
+        prompts(say, k, exe, work, lambda home: env_of(home))
     if os.path.exists(a.plain_ref):
         for k, exe in exes.items():
             plain(say, exe, a.plain_ref, os.path.join(work, "plain", k), lambda home: env_of(home))

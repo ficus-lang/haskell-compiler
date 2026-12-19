@@ -29,6 +29,9 @@ data Problem
   | ElmPackageVersion Pkg.Name                             -- a version given for a package of Elm's site
   | GitIntoPackage Pkg.Name                                -- install into a package (ranges: R2)
   | NotFicusProject String                                 -- what was asked: a version, --update, ...
+  | ElmFromGit Pkg.Name                                    -- REG-R1b (Ficus.GitPolicy): a name of Elm's or of the kit
+  | ForeignSource Pkg.Name String String                   -- the lock's source, the package's own
+  | NoElmList Pkg.Name                                     -- no list of Elm's packages to check the name against
 
 
 toReport :: Problem -> Help.Report
@@ -120,6 +123,29 @@ toReport problem =
       Help.report "NOT A FICUS PROJECT" Nothing
         ("I can only " ++ what ++ " in a Ficus project: one with a ficus.json, or a \"ficus\" object in its elm.json.")
         [ D.reflow "Packages from git, versions given to `install`, and --update, --offline and --locked are Ficus things. An elm.json project without a \"ficus\" object works as with Elm." ]
+
+    ElmFromGit pkg ->
+      Help.report "ELM PACKAGE FROM GIT" Nothing
+        (Pkg.toChars pkg ++ " is a package of Elm's, so I will not take it from a git repository.")
+        [ D.reflow "The packages on Elm's site, those of the kit that comes with ficus, and all by the authors elm and elm-explorations never come from git."
+        , D.reflow ("Name it in the \"dependencies\" of elm.json instead (`ficus install " ++ Pkg.toChars pkg
+            ++ "` does that). If ficus.lock has an entry for it, remove that entry first.")
+        ]
+
+    ForeignSource pkg source own ->
+      Help.report "BAD FICUS.LOCK" (Just "ficus.lock")
+        ("ficus.lock takes " ++ Pkg.toChars pkg ++ " from a place that is not its repository:")
+        [ D.indent 4 $ D.vcat
+            [ D.fromChars ("locked:  " ++ source)
+            , D.fromChars ("own:     " ++ own)
+            ]
+        , D.reflow ("A package is taken only from the repository of its name. Remove the entry and run `ficus install " ++ Pkg.toChars pkg ++ "` again.")
+        ]
+
+    NoElmList pkg ->
+      Help.report "NO LIST OF ELM PACKAGES" Nothing
+        ("I will not take " ++ Pkg.toChars pkg ++ " from git: I cannot check that it is not a package of Elm's site.")
+        [ D.reflow "There is no cached list of Elm's packages, and with --offline (or without a network) I cannot fetch one. Run the command once online, without --offline." ]
 
 
 short :: String -> String

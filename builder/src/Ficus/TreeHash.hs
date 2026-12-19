@@ -14,7 +14,7 @@
 --   content), in bytewise order of PATH, written `sha256:` and 64 lowercase hex digits.
 --
 -- `hashFolder` gives the same value for the extracted folder: every regular file below it, except `compilerFiles` at its root
--- (docs.json only when the tree had none).
+-- (docs.json only when the tree had none). The caller refuses a folder with a symbolic link first (`hasLink`).
 module Ficus.TreeHash
   ( Entry(..)
   , checkPath
@@ -23,10 +23,14 @@ module Ficus.TreeHash
   , hashLines
   , compilerFiles
   , hashFolder
+  , hasLink
+  , isLink
+  , hashText
   )
   where
 
 
+import qualified Control.Exception as E
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as BS8
 import qualified Data.ByteString.Lazy as BL
@@ -163,6 +167,30 @@ hexSha bytes =
 
 
 -- THE FOLDER
+
+
+-- | is there a symbolic link at this path or anywhere below it? By lstat: a link is never followed, so none can loop.
+hasLink :: FilePath -> IO Bool
+hasLink path =
+  do  link <- isLink path
+      if link then return True else
+        do  folder <- Dir.doesDirectoryExist path
+            if not folder then return False else
+              do  names <- Dir.listDirectory path
+                  found <- mapM (\name -> hasLink (path </> name)) names
+                  return (or found)
+
+
+-- | False also when nothing is there
+isLink :: FilePath -> IO Bool
+isLink path =
+  E.catch (Dir.pathIsSymbolicLink path) (\e -> const (return False) (e :: E.IOException))
+
+
+-- | SHA-256 of an ASCII text, in hex (the folder of a mirror, by its URL)
+hashText :: String -> String
+hashText text =
+  hexSha (BS8.pack text)
 
 
 -- | the hash of an extracted package; `hadDocs`: the tree itself has a docs.json at its root

@@ -5,7 +5,7 @@ module Kernel.IO exposing
     , openFile, openTempFile, openBinaryTempFile, hClose
     , readText, writeText, appendText, readBytes, writeBytes, writeBuilder, readBytesAt, writeBytesAt, Opener(..), withFileLock
     , doesFileExist, doesDirectoryExist, createDirectoryIfMissing, listDirectory, getDirectoryContents, removeFile
-    , removeDirectoryRecursive, renameFile, canonicalizePath, makeAbsolute, getCurrentDirectory, withCurrentDirectory
+    , pathIsSymbolicLink, removeDirectoryRecursive, renameFile, canonicalizePath, makeAbsolute, getCurrentDirectory, withCurrentDirectory
     , getAppUserDataDirectory, getTemporaryDirectory, findExecutable, getPermissions, writable, executable, getModificationNanos, setMode
     , proc, withCreateProcess, waitForProcess, readProcessWithExitCode
     , divertStdout, exitNow, nowMicros, execute
@@ -590,6 +590,11 @@ items text =
 listDirectory : String -> IO (List String)
 listDirectory path =
     T5.IO.map (List.filter (\name -> name /= "." && name /= "..")) (getDirectoryContents path)
+
+
+pathIsSymbolicLink : String -> IO Bool
+pathIsSymbolicLink path =
+    within "pathIsSymbolicLink" (T5.IO.map (\kind -> kind == 3) (kindAt False path))
 
 
 removeFile : String -> IO ()

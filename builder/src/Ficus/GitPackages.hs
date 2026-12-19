@@ -5,7 +5,8 @@
 -- A git package is put where Elm's packages are (`R.package`: FICUS_HOME/<v>/packages/AUTHOR/NAME/X.Y.Z), so that the solver and
 -- Details find and build it unchanged, with a mark `.ficus-tree` (its commit, its tree hash, whether the tree has a docs.json).
 -- Its version is added to the registry in memory (`addLocked`), never to registry.dat. The bare mirror is
--- FICUS_HOME/<v>/git/AUTHOR/NAME.git; git's files and the lock of the mirrors are in FICUS_HOME/<v>/git too.
+-- FICUS_HOME/<v>/git/url/<SHA-256 of the URL>.git (by URL, so that nothing fetched from one place is read for another); git's files
+-- and the lock of the mirrors are in FICUS_HOME/<v>/git too. Ficus.GitPolicy says which names and sources git may supply.
 --
 -- `make` (`prepare`): every git package of the lock must be in the cache with its tree hash; a missing or changed copy is removed
 -- and taken again from git, where the tag must still name the locked commit and the files must have the locked hash. A dependency
@@ -38,6 +39,7 @@ import qualified Elm.Outline as Outline
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified File
+import qualified Ficus.GitPolicy as Policy
 import qualified Ficus.GitProblem as P
 import qualified Ficus.GitSource as Git
 import qualified Ficus.Lock as Lock
@@ -71,7 +73,7 @@ addLocked root registry =
       if not ficus then return registry else
         do  lock <- Lock.read (rootDir root)
             return $ case lock of
-              Right entries -> addVersions [ (pkg, Lock._version e) | (pkg, e) <- Map.toList entries ] registry
+              Right entries -> addVersions [ (pkg, Lock._version e) | (pkg, e) <- Map.toList (Policy.allowed registry entries) ] registry
               Left () -> registry
 
 
@@ -118,9 +120,9 @@ places =
       return (Places cache (home </> "git"))
 
 
-mirrorOf :: Places -> Pkg.Name -> FilePath
-mirrorOf (Places _ gitHome) pkg =
-  gitHome </> (Pkg.toFilePath pkg ++ ".git")
+mirrorOf :: Places -> String -> FilePath
+mirrorOf (Places _ gitHome) url =
+  gitHome </> "url" </> (TreeHash.hashText url ++ ".git")
 
 
 scratchOf :: Places -> FilePath
@@ -133,12 +135,6 @@ withGitLock :: Places -> IO a -> IO a
 withGitLock (Places _ gitHome) action =
   do  Dir.createDirectoryIfMissing True gitHome
       FileLock.withFileLock (gitHome </> "lock") FileLock.Exclusive (\_ -> action)
-
-
--- | where a package's repository is: GitHub, by its name (tests change the URL with git's url.<base>.insteadOf)
-defaultUrl :: Pkg.Name -> String
-defaultUrl pkg =
-  "https://github.com/" ++ Pkg.toUrl pkg
 
 
 urlOf :: Lock.Entry -> String
@@ -162,17 +158,21 @@ prepare root stuff offline locked =
             case (lockResult, outline) of
               (Left (), _) -> return (Left P.BadLock)
               (Right lock, Right (Outline.App (Outline.AppOutline _ _ direct indirect testDirect testIndirect))) ->
-                do  pl <- places
-                    known <- Registry.read (_cache pl)
-                    let deps = Map.toList (Map.unions [ direct, indirect, testDirect, testIndirect ])
-                    let inElm pkg = maybe True (\r -> maybe False (const True) (Registry.getVersions pkg r)) known
-                    result <- withGitLock pl $ prepareAll pl offline locked inElm lock deps False
-                    case result of
+                do  checked <- Policy.checkLock offline lock
+                    case checked of
                       Left problem -> return (Left problem)
-                      Right (newLock, changed) ->
-                        do  if newLock /= lock then File.withWriter (\w -> Lock.write w (rootDir root) newLock) else return ()
-                            if changed || newLock /= lock then forgetDetails stuff else return ()
-                            return (Right ())
+                      Right () ->
+                        do  pl <- places
+                            known <- Registry.read (_cache pl)
+                            let deps = Map.toList (Map.unions [ direct, indirect, testDirect, testIndirect ])
+                            let inElm pkg = maybe True (\r -> maybe False (const True) (Registry.getVersions pkg r)) known
+                            result <- withGitLock pl $ prepareAll pl offline locked inElm lock deps False
+                            case result of
+                              Left problem -> return (Left problem)
+                              Right (newLock, changed) ->
+                                do  if newLock /= lock then File.withWriter (\w -> Lock.write w (rootDir root) newLock) else return ()
+                                    if changed || newLock /= lock then forgetDetails stuff else return ()
+                                    return (Right ())
               _ ->
                 return (Right ())
 
@@ -192,7 +192,8 @@ prepareAll pl offline locked inElm lock deps changed =
           if inElm pkg then prepareAll pl offline locked inElm lock more changed
           else if locked then return (Left (P.NotLocked pkg vsn))
           else
-            do  result <- fetchHelp pl pkg (defaultUrl pkg) (Just vsn) Nothing offline
+            do  named <- Policy.checkName offline pkg
+                result <- either (return . Left) (\_ -> fetchHelp pl pkg (Policy.defaultUrl pkg) (Just vsn) Nothing offline) named
                 case result of
                   Left problem -> return (Left problem)
                   Right (Fetched _ entry) -> prepareAll pl offline locked inElm (Map.insert pkg entry lock) more True
@@ -213,7 +214,7 @@ ensure pl offline pkg entry =
                     case commit of
                       Left problem -> return (Left problem)
                       Right () ->
-                        do  result <- readAndHash g pl pkg (Lock._version entry) (Lock._commit entry)
+                        do  result <- readAndHash g pl pkg (urlOf entry) (Lock._version entry) (Lock._commit entry)
                             case result of
                               Left problem -> return (Left problem)
                               Right (entries, tree) ->
@@ -225,9 +226,9 @@ ensure pl offline pkg entry =
 -- | the locked commit in the mirror: online, the tag must still name it (MOVED TAG, MISSING TAG); offline, the mirror must have it
 lockedCommit :: Git.Git -> Places -> Bool -> Pkg.Name -> Lock.Entry -> IO (Either P.Problem ())
 lockedCommit g pl offline pkg entry =
-  do  let mirror = mirrorOf pl pkg
-      let vsn = Lock._version entry
+  do  let vsn = Lock._version entry
       let url = urlOf entry
+      let mirror = mirrorOf pl url
       have <- Git.hasCommit g (scratchOf pl) mirror (Lock._commit entry)
       if offline
         then return (if have then Right () else Left (P.OfflineMissing pkg vsn))
@@ -261,9 +262,14 @@ fetchForInstall root pkg given current update offline =
       case lockResult of
         Left () -> return (Left P.BadLock)
         Right lock ->
-          do  pl <- places
-              let url = maybe (defaultUrl pkg) urlOf (Map.lookup pkg lock)
-              withGitLock pl $ fetchHelp pl pkg url (maybe current Just given) (if update then Nothing else Map.lookup pkg lock) offline
+          do  checkedLock <- Policy.checkLock offline lock
+              checked <- either (return . Left) (\_ -> Policy.checkName offline pkg) checkedLock
+              case checked of
+                Left problem -> return (Left problem)
+                Right () ->
+                  do  pl <- places
+                      let url = maybe (Policy.defaultUrl pkg) urlOf (Map.lookup pkg lock)
+                      withGitLock pl $ fetchHelp pl pkg url (maybe current Just given) (if update then Nothing else Map.lookup pkg lock) offline
 
 
 fetchHelp :: Places -> Pkg.Name -> String -> Maybe V.Version -> Maybe Lock.Entry -> Bool -> IO (Either P.Problem Fetched)
@@ -272,7 +278,7 @@ fetchHelp pl pkg url wanted lockedEntry offline =
       case git of
         Nothing -> return (Left P.GitMissing)
         Just g ->
-          do  let mirror = mirrorOf pl pkg
+          do  let mirror = mirrorOf pl url
               mirrorThere <- Dir.doesFileExist (mirror </> "HEAD")
               tagsResult <-
                 if offline
@@ -294,13 +300,13 @@ fetchVersion g pl pkg url tags vsn versions lockedEntry offline =
       return (Left (if offline then P.OfflineMissing pkg vsn else P.MissingTag pkg vsn url versions))
     Just tag ->
       if moved lockedEntry then return (Left (P.MovedTag pkg vsn url (maybe "" Lock._commit lockedEntry) (Git._commit tag))) else
-          do  have <- Git.hasCommit g (scratchOf pl) (mirrorOf pl pkg) (Git._commit tag)
+          do  have <- Git.hasCommit g (scratchOf pl) (mirrorOf pl url) (Git._commit tag)
               fetched <- if have then return (Right ()) else
                            if offline then return (Left (P.OfflineMissing pkg vsn)) else fetchInto g pl pkg url tag
               case fetched of
                 Left problem -> return (Left problem)
                 Right () ->
-                  do  result <- readAndHash g pl pkg vsn (Git._commit tag)
+                  do  result <- readAndHash g pl pkg url vsn (Git._commit tag)
                       case result of
                         Left problem -> return (Left problem)
                         Right (entries, tree) ->
@@ -337,7 +343,7 @@ record root pkg entry =
 
 fetchInto :: Git.Git -> Places -> Pkg.Name -> String -> Git.Tag -> IO (Either P.Problem ())
 fetchInto g pl pkg url tag =
-  do  let mirror = mirrorOf pl pkg
+  do  let mirror = mirrorOf pl url
       made <- Git.ensureMirror g (scratchOf pl) mirror
       fetched <- either (return . Left) (const (Git.fetchTag g (scratchOf pl) mirror url (Git._name tag))) made
       case fetched of
@@ -348,15 +354,15 @@ fetchInto g pl pkg url tag =
                 Left (P.GitFailed pkg url [ "fetch", url, Git._name tag ] ("the tag no longer names commit " ++ Git._commit tag ++ " (it moved while I fetched it)"))
 
 
-readAndHash :: Git.Git -> Places -> Pkg.Name -> V.Version -> String -> IO (Either P.Problem ([TreeHash.Entry], String))
-readAndHash g pl pkg vsn commit =
-  do  result <- Git.readTree g (scratchOf pl) (mirrorOf pl pkg) commit
+readAndHash :: Git.Git -> Places -> Pkg.Name -> String -> V.Version -> String -> IO (Either P.Problem ([TreeHash.Entry], String))
+readAndHash g pl pkg url vsn commit =
+  do  result <- Git.readTree g (scratchOf pl) (mirrorOf pl url) commit
       return $ case result of
         Right entries
           | "elm.json" `notElem` map TreeHash._path entries ->
               Left (P.BadTree pkg vsn "" "has no elm.json at the root of the repository (a package with a ficus.json alone comes later)")
           | otherwise -> Right (entries, TreeHash.hash entries)
-        Left (Git.TreeGit (Git.Failure args err)) -> Left (P.GitFailed pkg (mirrorOf pl pkg) args err)
+        Left (Git.TreeGit (Git.Failure args err)) -> Left (P.GitFailed pkg (mirrorOf pl url) args err)
         Left (Git.TreeSymlink path) -> Left (P.BadTree pkg vsn path "is a symbolic link")
         Left (Git.TreeMode path mode) -> Left (P.BadTree pkg vsn path ("has the git mode " ++ mode ++ ", which is not a file"))
         Left (Git.TreePath path why) -> Left (P.BadTree pkg vsn path ("is refused: " ++ why))
@@ -372,10 +378,11 @@ markOf dir =
   dir </> ".ficus-tree"
 
 
--- | is the cached copy this entry's, file for file?
+-- | is the cached copy this entry's, file for file? A symbolic link anywhere in it (or in its place) says no.
 cachedOk :: FilePath -> Lock.Entry -> IO Bool
 cachedOk dir entry =
-  do  there <- Dir.doesFileExist (markOf dir)
+  do  linked <- TreeHash.hasLink dir
+      there <- if linked then return False else Dir.doesFileExist (markOf dir)
       if not there then return False else
         do  mark <- BS.readFile (markOf dir)
             case lines (BS8.unpack mark) of
@@ -402,8 +409,10 @@ writeTree dir entry entries =
 
 removeTree :: FilePath -> IO ()
 removeTree dir =
-  do  there <- Dir.doesDirectoryExist dir
-      if there then Dir.removeDirectoryRecursive dir else return ()
+  do  link <- TreeHash.isLink dir
+      if link then Dir.removeFile dir else     -- the link, never what it points to
+        do  there <- Dir.doesDirectoryExist dir
+            if there then Dir.removeDirectoryRecursive dir else return ()
 
 
 -- | the project's details are made again at the next load (a package's files changed under the same version)
