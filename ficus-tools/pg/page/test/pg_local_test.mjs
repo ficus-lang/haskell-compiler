@@ -4,7 +4,9 @@
 // checks: the folder's Main.elm is in the editor and compiles on this computer; an edit reaches the disk about 1 s later (and a
 // snapshot); a module added in the page is a file, a module deleted is gone; a file changed by another program brings the banner,
 // and its text is not overwritten by the next edit; Load from disk puts the disk's text in the editor; Keep the page's writes the
-// page's text after it; a reload shows the folder; the bad token gives 403. Prints one JSON line per browser; exit 1 on a failure.
+// page's text after it; a reload shows the folder; the bad token gives 403; PG-3b: text typed less than 1 s before the tab is
+// closed is on disk (the closing save, fetch keepalive), and in the editor when the page is opened again. Prints one JSON line per
+// browser; exit 1 on a failure.
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -134,6 +136,24 @@ async function one(name) {
     check("reload-shows-folder", tabs === "Extra.elm,Main.elm" && (await editorText(page)) === outside, tabs);
     check("extra-file-kept", read(path.join(src, "Extra.elm")) !== null);
     res.disk_log = await page.evaluate(() => pg.disk.log.slice(-6));
+
+    // PG-3b: type, close the tab within 1 s (before the autosave), open the page again: the text is there
+    // (the tab is in front: headless Firefox closing a background tab over WebDriver BiDi delivers no pagehide to the page)
+    const last = outside + "-- typed just before closing\n";
+    await page.bringToFront();
+    await setEditor(page, last);
+    const t1 = Date.now();
+    await sleep(250);
+    await page.close({ runBeforeUnload: true });
+    res.close_ms = Date.now() - t1;
+    const closed = await untilNode(() => read(path.join(src, "Main.elm")) === last, 5000);
+    check("closing-tab-saved", closed && res.close_ms < 1000, res.close_ms + " ms; " + read(path.join(src, "Main.elm")));
+    const again = await b.newPage();
+    await again.setViewport({ width: 1280, height: 760 });
+    await again.goto(srv.url, { waitUntil: "load" });
+    await until(again, () => window.pg && pg.times.ready, null, 120000);
+    await until(again, (t) => document.querySelector("fic-editor").text === t, last, 10000).catch(() => null);
+    check("closing-tab-reopened", (await editorText(again)) === last && !(await again.$("#disk-banner")));
   } catch (x) {
     check("run", false, x && x.stack);
   } finally {

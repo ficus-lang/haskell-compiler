@@ -70,7 +70,7 @@ export class Disk {
     } finally { this.busy--; }
   }
 
-  // PG-3b: the page goes away. Each module whose text the disk does not have yet is saved with fetch keepalive: the browser sends
+  // PG-3b: the page is hidden or goes away. Each module whose text the disk does not have yet is saved with fetch keepalive: the browser sends
   // it even when the page is gone (at most 64 KB of bodies in all; a larger module waits for the next start). Its base is the
   // text of a save on its way, else what the page and the disk last agreed on; the server takes a text it has already as saved.
   closing(modules) {
@@ -82,15 +82,17 @@ export class Disk {
       const text = JSON.stringify(body), size = new Blob([text]).size;
       if (size > room) continue;
       room -= size; sent++;
+      this.sending.set(path, source);
       try {
         fetch(this.base + "/save", { method: "POST", keepalive: true, body: text,
                                      headers: { "Content-Type": "application/json", Authorization: "Bearer " + this.token } })
           .then(async (r) => {
-            // the page may stay (bfcache): it then knows what the disk has
+            // the page may stay (hidden, or bfcache): it then knows what the disk has
+            if (this.sending.get(path) === source) this.sending.delete(path);
             if (r.status !== 200) return;
             const d = await r.json();
             this.known.set(path, source); this.stats.set(path, d.size + "/" + d.mtime);
-          }).catch(() => {});
+          }).catch(() => { if (this.sending.get(path) === source) this.sending.delete(path); });
       } catch (e) {}
       this.log.push("closing " + path);
     }
