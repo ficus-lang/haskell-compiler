@@ -356,6 +356,14 @@ isKernelOverlay path name =
       return (inOverlay && Module.toChars name `elem` ["Concurrent", "Bits"])
 
 
+-- | Ficus (COMPAT-FIX1): the files of one module name without the overlay's, when the project has one of that name
+preferProjectFiles :: [FilePath] -> IO [FilePath]
+preferProjectFiles files =
+  do  inOverlay <- mapM isOverlayPath files
+      let other = [ f | (f, False) <- zip files inOverlay ]
+      return (if null other then files else other)
+
+
 -- | Ficus: a module of the overlay directory (Flags.getExtraSrcDir: elm-stuff/ficus-overlay or ficus-overlay-js)
 isOverlayPath :: FilePath -> IO Bool
 isOverlayPath path =
@@ -1246,7 +1254,10 @@ rootInfoIn srcDirs path absolutePath =
 
       [(_, Right names)] ->
         do  let name = Module.fromString (S.fromChars (List.intercalate "." names))
-            matchingFiles <- concat <$> traverse (\d -> File.existingModuleFiles (coerce (toAbsoluteElm d (FP.joinPath names)))) srcDirs
+            matchingFiles0 <- concat <$> traverse (\d -> File.existingModuleFiles (coerce (toAbsoluteElm d (FP.joinPath names)))) srcDirs
+            -- Ficus (COMPAT-FIX1 (4)): the module rule of `crawlModule` for a root too: an overlay module (Clock, Bits, Vector, ...)
+            -- yields to the project's root of the same name
+            matchingFiles <- preferProjectFiles matchingFiles0
             case matchingFiles of
               p1:p2:_ ->
                 return $ Left $ Exit.BP_RootNameDuplicate name p1 p2
