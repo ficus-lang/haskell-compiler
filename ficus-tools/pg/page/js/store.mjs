@@ -17,7 +17,7 @@ const failure = (e) => ({ ok: false, full: !!e && (e.name === "QuotaExceededErro
 const range = (id) => IDBKeyRange.bound([id, -Infinity], [id, Infinity]);
 
 export async function openStore(timeoutMs = 5000) {
-  if (typeof indexedDB === "undefined" || !indexedDB) throw new Error("this browser gives the page no IndexedDB");
+  if (typeof indexedDB === "undefined" || !indexedDB) throw new Error("IndexedDB is missing");
   const open = new Promise((ok, no) => {
     const r = indexedDB.open(NAME, VERSION);
     r.onupgradeneeded = () => {

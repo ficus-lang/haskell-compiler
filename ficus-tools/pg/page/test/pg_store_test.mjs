@@ -121,7 +121,12 @@ async function one(name) {
   const profile = path.join(work, "profile-" + name), dl = path.join(work, "download-" + name);
   fs.rmSync(profile, { recursive: true, force: true }); fs.rmSync(dl, { recursive: true, force: true });
   fs.mkdirSync(profile, { recursive: true }); fs.mkdirSync(dl, { recursive: true });
-  let b = await launch(name, profile);
+  // Firefox saves downloads to dl without asking (Chrome: Browser.setDownloadBehavior below)
+  const dlPrefs = name === "firefox" ? { extraPrefsFirefox: {
+    "browser.download.folderList": 2, "browser.download.dir": dl, "browser.download.useDownloadDir": true,
+    "browser.download.always_ask_before_handling_new_types": false, "browser.download.start_downloads_in_tmp_dir": false,
+    "browser.helperApps.neverAsk.saveToDisk": "application/zip" } } : {};
+  let b = await launch(name, profile, dlPrefs);
   try {
     res.version = await b.version();
     let page = await openPage(b);
@@ -152,7 +157,7 @@ async function one(name) {
       await page.keyboard.type("\n-- kill marker");
       await savedAfter(page, n);
       await kill(b);
-      b = await launch(name, profile);
+      b = await launch(name, profile, dlPrefs);
       page = await openPage(b);
       const t = await editorText(page), notice = await text(page, "#notice");
       check("killed-browser", t.endsWith("-- kill marker") && /Restored your work/.test(notice || ""), JSON.stringify({ tail: t.slice(-40), notice }));
@@ -317,14 +322,13 @@ async function one(name) {
       await page.click("#download");
       const zname = await until(page, () => window.pg && pg.lastZip && pg.lastZip.name, null, 10000);
       zipPath = path.join(dl, zname);
-      if (name === "chrome") {
-        for (let i = 0; i < 100 && !fs.existsSync(zipPath); i++) await sleep(100);
-        res.info.download = fs.existsSync(zipPath) ? "browser download" : "missing";
-      }
-      if (!fs.existsSync(zipPath)) {   // Firefox: the bytes the page handed to the download link
+      for (let i = 0; i < 100 && !(fs.existsSync(zipPath) && !fs.existsSync(zipPath + ".part") && !fs.existsSync(zipPath + ".crdownload")); i++) await sleep(100);
+      await sleep(200);
+      res.info.download = fs.existsSync(zipPath) ? "browser download" : "missing";
+      if (!fs.existsSync(zipPath)) {   // else the bytes the page handed to the download link
         const b64 = await page.evaluate(() => { let s = ""; for (const c of pg.lastZip.bytes) s += String.fromCharCode(c); return btoa(s); });
         fs.writeFileSync(zipPath, Buffer.from(b64, "base64"));
-        res.info.download = res.info.download || "bytes from the page";
+        res.info.download = "bytes from the page (no browser download)";
       }
       res.times.zip_ms = Date.now() - t;
       res.info.zip_bytes = fs.statSync(zipPath).size;
@@ -341,7 +345,7 @@ async function one(name) {
       } catch (x) { build = "FAILED " + (x.stdout || "") + (x.stderr || ""); }
       const built = !/^FAILED/.test(build) && fs.existsSync(path.join(out, "main.js"));
       res.info.zip_build = build.trim().split("\n").pop();
-      check("zip-download", same && elmJson && built, JSON.stringify({ listed, want, elmJson, build: build.slice(-300) }));
+      check("zip-download", same && elmJson && built && res.info.download === "browser download", JSON.stringify({ listed, want, elmJson, download: res.info.download, build: build.slice(-300) }));
     }
 
     // Open: the zip as a new project; then one .elm file
