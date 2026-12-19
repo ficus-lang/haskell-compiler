@@ -550,6 +550,88 @@ def ids(exe, env):
     s.p.kill()
 
 
+def l2r(exe, env, root):
+    """L2-R (docs/notes/L2-REVIEW.md): the review's cases, on projects/R. A check named `KNOWN Xn` states the right answer and
+    fails on feat/lsp2 (finding Xn); the others pass. Run with --l2r only (it is not part of the default run)."""
+    src = os.path.join(root, "src")
+    probe, helper, ext, crlf = (os.path.join(src, n) for n in ("Probe.elm", "Helper.elm", "Ext.fic", "Crlf.elm"))
+    s = Server(exe, env, "/")
+    s.initialize()
+    for path in (probe, ext, crlf):
+        s.open(path)
+        got = s.diagnostics()
+    check("l2r: the project checks", not nonempty(got), got)
+
+    def hover(name, path, needle, want, nth=0, offset=0):
+        got = s.hover(path, needle, nth, offset)
+        check("l2r: " + name, got == want, (got, want))
+
+    def goto(name, path, needle, want, nth=0, offset=0):
+        got = target(s.goto(path, needle, nth, offset))
+        check("l2r: " + name, got == want, (got, want))
+
+    # wrong answers
+    hover("KNOWN W1 a flex variable does not take the name of a rigid one", probe, "g y", fence("g : b -> ( b, a )"))
+    hover("KNOWN W4 a record field after a comment that holds its name", probe, "x } =", fence("x : number"))
+    goto("KNOWN W4 its definition", probe, "x + y", at(probe, "x } =", length=1))
+    hover("KNOWN W4 a field name that starts a non-ASCII field name", probe, "na }", fence("na : appendable"))
+    goto("KNOWN W4 its definition", probe, "++ na", at(probe, "na }", length=2), offset=3)
+    goto("KNOWN W5 a constructor with its type's name", probe, 'Id "a"', at(helper, "= Id", offset=2, length=2))
+
+    # missing answers
+    got = s.hover(probe, "pair x y")
+    check("l2r: KNOWN M1 a doc comment that holds {- -}", got is not None and "Make a pair." in got, got)
+    got = s.hover(probe, "    Green", offset=4)
+    check("l2r: KNOWN M2 a constructor has its type's doc", got is not None and "The colors." in got, got)
+
+    # cosmetic
+    hover("KNOWN C1 a polymorphic local at its use", probe, "same 1", fence("same : Int -> Int"))
+    check("l2r: KNOWN C2 the module qualifier is not the name", s.hover(probe, "H.helper") is None)
+
+    # answers that are right
+    hover("an unannotated top-level", probe, "plain n", fence("plain : number -> number"))
+    hover("a rigid argument", probe, "pair x y", fence("x : a"), offset=5)
+    hover("the record of an update", probe, "rec |", fence("rec : { r | count : Int }"))
+    goto("the record of an update", probe, "rec |", at(probe, "bump rec", offset=5, length=3))
+    goto("exposing (..)", probe, "(helper 1", at(helper, "helper n", length=6), offset=1)
+    goto("an alias", probe, "H.helper", at(helper, "helper n", length=6), offset=2)
+    hover("after two emoji", probe, "word ++ \"", fence("word : String"))
+    hover("a where member", ext, "Box.width", fence("Box.width : Box -> Int") + "\n\nThe width.", offset=4)
+    goto("a where member", ext, "Box.width", at(ext, "width (Box w)", length=5), offset=4)
+    hover("a Vector of a sized int", ext, "bytes\n", fence("bytes : Vector Word8"))
+    hover("a sized int lambda argument", ext, "b acc", fence("b : Word8"))
+    hover("a constructor in a .fic pattern", ext, "Box w)", fence("Box : Int -> Box"))
+    hover("CRLF and an emoji", crlf, "s ++ s", fence("s : String"), offset=5)
+    goto("CRLF and an emoji", crlf, "s ++ s", at(crlf, "shout s", offset=6, length=1), offset=5)
+
+    # W2: an unsaved edit (the server asks for no changes: textDocumentSync.change 0). One line more at the top of the buffer.
+    text = read(probe)
+    new = "-- a note\n" + text
+    s.notify("textDocument/didChange", {"textDocument": {"uri": uri(probe), "version": 2}, "contentChanges": [{"text": new}]})
+    r = s.request("textDocument/hover", {"textDocument": {"uri": uri(probe)}, "position": position(new, "pair x y =")})
+    result = (r or {}).get("result")
+    check("l2r: KNOWN W2 unsaved buffer, a definition: pair, or marked stale",
+          result is not None and (result["stale"] or result["contents"]["value"].startswith(fence("pair :")[:-4])), r)
+    # the type name `String` in `emoji : String -> String`: the index has `word` of the next line there
+    r = s.request("textDocument/hover", {"textDocument": {"uri": uri(probe)}, "position": position(new, "emoji : String", offset=8)})
+    result = (r or {}).get("result")
+    check("l2r: KNOWN W2 unsaved buffer, a type name: no answer, or marked stale",
+          result is None or result["stale"] is True, r)
+
+    # W3: a dependency changes so that the module no longer checks: its index is kept and the file on disk is the same
+    s.open(helper)
+    s.diagnostics()
+    old = read(helper)
+    write(helper, old.replace("helper : Int -> Int\nhelper n =\n    n + 1", "helper : String -> String\nhelper n =\n    n"))
+    s.save(helper)
+    got = s.diagnostics()
+    check("l2r: the dependency change breaks Probe", len(got.get(uri(probe), [])) > 0, got)
+    r = s.query("hover", probe, "(helper 1", offset=1)
+    check("l2r: KNOWN W3 the kept index is marked stale", r is not None and r["result"] is not None and r["result"]["stale"] is True, r)
+    write(helper, old)
+    s.stop()
+
+
 LARGE = os.path.join(W, "corpus", "apps", "elm-spa-example-master")
 
 
@@ -586,6 +668,7 @@ def main():
     ap.add_argument("--elm", required=True)
     ap.add_argument("--elm-home", help="a package home to use (default: a fresh copy of elm-home-difftest/0.19.3)")
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--l2r", action="store_true", help="only the L2-R review cases (projects/R; KNOWN checks fail on feat/lsp2)")
     a = ap.parse_args()
     exe = os.path.abspath(a.elm) if os.path.exists(a.elm) else os.path.join(W, "bin", a.elm)
 
@@ -604,6 +687,10 @@ def main():
             shutil.copytree(os.path.join(HERE, "projects", source), target)
             return target
 
+        if a.l2r:
+            l2r(exe, env, copy("R", "R"))
+            print("lsp: %d checks, %d failed" % (checks, failed))
+            sys.exit(1 if failed else 0)
         framing(exe, env, work)
         ids(exe, env)
         answers(exe, env, copy("A", "A4"), "Elm", False)
