@@ -26,6 +26,8 @@ module Lsp.Rules
 -- Translated by t5 later (the self-hosted twin, L5): plain Haskell.
 
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Builder as B
+import qualified Data.ByteString.Lazy as LBS
 import qualified Data.ByteString.UTF8 as BU
 import qualified Data.Char as Char
 import qualified Data.List as List
@@ -117,31 +119,28 @@ messageDecoder =
           return Ignored                 -- a response; this server sends no requests
 
         Just name ->
-          case (Json.toChars name, ident) of
+          case (unescape name, ident) of
             ("initialize", Just i) -> return (Initialize i)
             ("initialized", _) -> return Initialized
             ("shutdown", Just i) -> return (Shutdown i)
             ("exit", _) -> return Exit
-            -- the client may write the slash of a method as \/
-            (other, _) ->
-              case (unescape other, ident) of
-                ("textDocument/didOpen", _) ->
-                  D.field "params" (D.field "textDocument" (DidOpen <$> D.field "uri" text <*> D.field "text" text))
+            ("textDocument/didOpen", _) ->
+              D.field "params" (D.field "textDocument" (DidOpen <$> D.field "uri" text <*> D.field "text" text))
 
-                ("textDocument/didSave", _) ->
-                  D.field "params" (DidSave <$> D.field "textDocument" (D.field "uri" text) <*> D.maybeField "text" text)
+            ("textDocument/didSave", _) ->
+              D.field "params" (DidSave <$> D.field "textDocument" (D.field "uri" text) <*> D.maybeField "text" text)
 
-                ("textDocument/didClose", _) ->
-                  D.field "params" (D.field "textDocument" (DidClose <$> D.field "uri" text))
+            ("textDocument/didClose", _) ->
+              D.field "params" (D.field "textDocument" (DidClose <$> D.field "uri" text))
 
-                ("textDocument/documentSymbol", Just i) ->
-                  D.field "params" (D.field "textDocument" (DocumentSymbol i <$> D.field "uri" text))
+            ("textDocument/documentSymbol", Just i) ->
+              D.field "params" (D.field "textDocument" (DocumentSymbol i <$> D.field "uri" text))
 
-                (unknown, Just i) ->
-                  return (UnknownRequest i unknown)
+            (unknown, Just i) ->
+              return (UnknownRequest i unknown)
 
-                (_, Nothing) ->
-                  return Ignored
+            (_, Nothing) ->
+              return Ignored
 
 
 idDecoder :: D.Decoder () Id
@@ -151,61 +150,84 @@ idDecoder =
 
 text :: D.Decoder () [Char]
 text =
-  (\s -> unescape (Json.toChars s)) <$> D.jsonString
+  unescape <$> D.jsonString
 
 
--- | the characters of a JSON string (Json.String keeps the escapes)
-unescape :: [Char] -> [Char]
-unescape chars =
-  case chars of
-    [] -> []
-    '\\' : c : rest ->
-      case c of
-        'n' -> '\n' : unescape rest
-        't' -> '\t' : unescape rest
-        'r' -> '\r' : unescape rest
-        'b' -> '\b' : unescape rest
-        'f' -> '\f' : unescape rest
-        'u' -> unescapeCode rest
-        _ -> c : unescape rest
-    c : rest ->
-      c : unescape rest
+-- | the characters of a JSON string (Json.String keeps the escapes). Over the bytes, from backslash to backslash: a document's text
+-- is long, and the twin must not copy the rest of a String at every character
+unescape :: Json.String -> [Char]
+unescape string =
+  BU.toString (strictBytes (unescapeFrom mempty (strictBytes (Json.toBuilder string))))
 
 
-unescapeCode :: [Char] -> [Char]
-unescapeCode chars =
-  let
-    (digits, rest) = splitAt 4 chars
-    code = hexValue digits
-  in
-  if code >= 0xD800 && code < 0xDC00
-    then
-      case rest of
-        '\\' : 'u' : rest2 ->
-          let
-            (digits2, rest3) = splitAt 4 rest2
-            low = hexValue digits2
-          in
-          if low >= 0xDC00 && low < 0xE000
-            then Char.chr (0x10000 + (code - 0xD800) * 0x400 + (low - 0xDC00)) : unescape rest3
-            else '\xFFFD' : unescape rest
-        _ -> '\xFFFD' : unescape rest
+strictBytes :: B.Builder -> BS.ByteString
+strictBytes builder =
+  LBS.toStrict (B.toLazyByteString builder)
+
+
+unescapeFrom :: B.Builder -> BS.ByteString -> B.Builder
+unescapeFrom done bytes =
+  let (plain, rest) = BS.breakSubstring "\\" bytes in
+  if BS.length rest < 2
+    then done <> B.byteString bytes
     else
-      if code >= 0xDC00 && code < 0xE000
-        then '\xFFFD' : unescape rest
-        else Char.chr code : unescape rest
+      let
+        before = done <> B.byteString plain
+        letter = BS.index rest 1
+        after = BS.drop 2 rest
+      in
+      if letter == 0x75       -- u
+        then unescapeCode before after
+        else unescapeFrom (before <> B.word8 (escaped letter)) after
+
+
+escaped :: Word8 -> Word8
+escaped letter =
+  case Char.chr (fromIntegral letter) of
+    'n' -> 10
+    't' -> 9
+    'r' -> 13
+    'b' -> 8
+    'f' -> 12
+    _ -> letter
+
+
+-- | after `\u`: four hex digits, and a second `\uXXXX` for the low half of a surrogate pair
+unescapeCode :: B.Builder -> BS.ByteString -> B.Builder
+unescapeCode done bytes =
+  let
+    code = hexAt bytes 0
+    rest = BS.drop 4 bytes
+    low = if BS.length rest >= 6 && BS.index rest 0 == 0x5C && BS.index rest 1 == 0x75 then hexAt rest 2 else 0
+  in
+  if code >= 0xD800 && code < 0xDC00 && low >= 0xDC00 && low < 0xE000
+    then unescapeFrom (done <> B.charUtf8 (Char.chr (0x10000 + (code - 0xD800) * 0x400 + (low - 0xDC00)))) (BS.drop 6 rest)
+    else
+      if code >= 0xD800 && code < 0xE000
+        then unescapeFrom (done <> B.charUtf8 '\xFFFD') rest
+        else unescapeFrom (done <> B.charUtf8 (Char.chr code)) rest
+
+
+hexAt :: BS.ByteString -> Int -> Int
+hexAt bytes from =
+  hexValue (map (\i -> Char.chr (fromIntegral (BS.index bytes i))) [ from, from + 1, from + 2, from + 3 ])
 
 
 hexValue :: [Char] -> Int
 hexValue =
-  List.foldl' (\n c -> 16 * n + (if Char.isHexDigit c then Char.digitToInt c else 0)) 0
+  List.foldl' (\n c -> 16 * n + (if isHex c then Char.digitToInt c else 0)) 0
+
+
+isHex :: Char -> Bool
+isHex c =
+  elem c ("0123456789abcdefABCDEF" :: [Char])
 
 
 -- | Json.Decode reads natural numbers only (the compiler's own files have no others); any other number of a message becomes 0, as no
 -- message that this server reads has one where it counts
 plainNumbers :: BS.ByteString -> BS.ByteString
 plainNumbers bytes =
-  BS.pack (outside (BS.unpack bytes))
+  BS.pack (outside (byteList bytes))
 
 
 outside :: [Word8] -> [Word8]
@@ -230,6 +252,11 @@ inside bytes =
     b : rest
       | b == 0x22 -> b : outside rest
       | otherwise -> b : inside rest
+
+
+byteList :: BS.ByteString -> [Word8]
+byteList =
+  BS.foldr (:) []
 
 
 isDigit :: Word8 -> Bool
@@ -665,10 +692,10 @@ percentBytes :: [Char] -> [Word8]
 percentBytes chars =
   case chars of
     [] -> []
-    '%' : a : b : rest | Char.isHexDigit a && Char.isHexDigit b ->
+    '%' : a : b : rest | isHex a && isHex b ->
       fromIntegral (hexValue [a, b]) : percentBytes rest
     c : rest ->
-      BS.unpack (BU.fromString [c]) ++ percentBytes rest
+      byteList (BU.fromString [c]) ++ percentBytes rest
 
 
 pathToUri :: FilePath -> [Char]
@@ -677,7 +704,7 @@ pathToUri path =
     slashed = map (\c -> if c == '\\' then '/' else c) path
     absolute = if take 1 slashed == "/" then slashed else '/' : slashed
   in
-  "file://" ++ concatMap percentEncode (BS.unpack (BU.fromString absolute))
+  "file://" ++ concatMap percentEncode (byteList (BU.fromString absolute))
 
 
 percentEncode :: Word8 -> [Char]
