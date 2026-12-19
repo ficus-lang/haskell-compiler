@@ -1,0 +1,4 @@
+dist/
+elm-stuff/
+editor/node_modules/
+test/node_modules/
