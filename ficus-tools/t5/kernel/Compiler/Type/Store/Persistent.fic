@@ -58,7 +58,6 @@ module Compiler.Type.Store.Persistent exposing
 import Compiler.Type.Recorder.Key exposing (DefKey, Key)
 import T5.Crash
 import T5.Map
-import T5.Monad
 import Vector exposing (Vector)
 
 
@@ -144,24 +143,72 @@ map2 func first second =
     ok func |> andMap first |> andMap second
 
 
+-- STACK-1 (docs/notes/STACK-1.md): the four loops run their actions one after the other in a self tail recursive function, which
+-- is a loop in C. Over `chain` (T5.Monad) each element kept a C frame until the whole loop ended (the bind's last call is not a C
+-- tail call, and WASM has none), and a loop over a pool of 3,000 variables needed 3,000 frames. The actions and the order in which
+-- they run are those of T5.Monad's loops, so the result and the store are too.
+
+
 traverse : (a -> M d b) -> List a -> M d (List b)
 traverse func list =
-    T5.Monad.traverse ok map2 func list
+    M <| \s0 -> traverseLoop func list [] s0
+
+
+traverseLoop : (a -> M d b) -> List a -> List b -> Store d -> ( List b, Store d )
+traverseLoop func list done s0 =
+    case list of
+        [] ->
+            ( List.reverse done, s0 )
+
+        x :: rest ->
+            case func x of
+                M step ->
+                    case step s0 of
+                        ( y, s1 ) ->
+                            traverseLoop func rest (y :: done) s1
 
 
 sequence : List (M d a) -> M d (List a)
 sequence list =
-    T5.Monad.traverse ok map2 identity list
+    traverse identity list
 
 
 forEach : (a -> M d b) -> List a -> M d ()
 forEach func list =
-    T5.Monad.forEach ok chain func list
+    M <| \s0 -> ( (), forEachLoop func list s0 )
+
+
+forEachLoop : (a -> M d b) -> List a -> Store d -> Store d
+forEachLoop func list s0 =
+    case list of
+        [] ->
+            s0
+
+        x :: rest ->
+            case func x of
+                M step ->
+                    case step s0 of
+                        ( _, s1 ) ->
+                            forEachLoop func rest s1
 
 
 foldl : (b -> a -> M d b) -> b -> List a -> M d b
 foldl func state list =
-    T5.Monad.foldl ok chain func state list
+    M <| \s0 -> foldlLoop func state list s0
+
+
+foldlLoop : (b -> a -> M d b) -> b -> List a -> Store d -> ( b, Store d )
+foldlLoop func state list s0 =
+    case list of
+        [] ->
+            ( state, s0 )
+
+        x :: rest ->
+            case func state x of
+                M step ->
+                    case step s0 of
+                        ( next, s1 ) ->
+                            foldlLoop func next rest s1
 
 
 {-| a reference of another run, or frozen pools
