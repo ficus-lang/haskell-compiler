@@ -1,0 +1,9 @@
+1
+;;;; a short program for the gate: lambda, let, cond, if, quote, plus and the list primitives
+((lambda (LEN l)
+   (let ((n (LEN LEN l)))
+     (cons n (cons (car l) (cons (quote (x (y . z))) (cons (if (eq? n (plus 1 2)) (cdr l) l) (quote ())))))))
+ (lambda (LEN l)
+   (cond ((pair? l) (plus 1 (LEN LEN (cdr l))))
+         (else 0)))
+ (quote (a b c)))

@@ -1,0 +1,81 @@
+module SparseArray exposing (SparseArray, empty, get, isEmpty, size, update)
+
+{-| Morphic `samples/lib/trie.mor` (MIT), its sparse array: the backing vector exists only when an entry is populated.
+-}
+
+import Vector exposing (Vector)
+
+
+type SparseArray a
+    = SparseArray (() -> Int) (Maybe ( Vector (Maybe a), Int ))
+
+
+size : SparseArray a -> (() -> Int)
+size (SparseArray n _) =
+    n
+
+
+empty : (() -> Int) -> SparseArray a
+empty n =
+    SparseArray n Nothing
+
+
+isEmpty : SparseArray a -> Bool
+isEmpty (SparseArray _ store) =
+    case store of
+        Nothing ->
+            True
+
+        Just _ ->
+            False
+
+
+get : Int -> SparseArray a -> Maybe a
+get i (SparseArray _ store) =
+    case store of
+        Just ( items, _ ) ->
+            Maybe.withDefault Nothing (Vector.get i items)
+
+        Nothing ->
+            Nothing
+
+
+{-| The entry is taken out of the vector before `f` sees it (Morphic's `extract`), so that `f` can change it in place.
+-}
+update : Int -> (Maybe a -> Maybe a) -> SparseArray a -> SparseArray a
+update i f (SparseArray n store) =
+    case store of
+        Just ( items, populated ) ->
+            let
+                value =
+                    Maybe.withDefault Nothing (Vector.get i items)
+
+                holed =
+                    Vector.set i Nothing items
+
+                without =
+                    case value of
+                        Just _ ->
+                            populated - 1
+
+                        Nothing ->
+                            populated
+            in
+            case f value of
+                Just new ->
+                    SparseArray n (Just ( Vector.set i (Just new) holed, without + 1 ))
+
+                Nothing ->
+                    if without > 0 then
+                        SparseArray n (Just ( holed, without ))
+
+                    else
+                        SparseArray n Nothing
+
+        Nothing ->
+            case f Nothing of
+                Just new ->
+                    SparseArray n (Just ( Vector.set i (Just new) (Vector.repeat (n ()) Nothing), 1 ))
+
+                Nothing ->
+                    SparseArray n Nothing

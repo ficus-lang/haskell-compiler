@@ -1,0 +1,152 @@
+module Main exposing (main)
+
+{-| Morphic bench_words_trie.mor with `lib/trie.mor` (MIT): word counts in a trie on the nybbles of the bytes (low one
+first), then one lookup per query. Input: repetitions, the words one a line, an empty line, the queries. Morphic walks a
+lazy iterator of nybbles; here the key is the bytes and a position.
+-}
+
+import Bitwise
+import ByteText exposing (Bytes)
+import Cli
+import Kernel
+import SparseArray exposing (SparseArray)
+import Vector exposing (Vector)
+import Word8
+
+
+type Node v
+    = Node (Maybe v) (SparseArray (Node v))
+
+
+nybble : Int -> Bytes -> Maybe Int
+nybble position key =
+    case Vector.get (position // 2) key of
+        Just byte ->
+            if Bitwise.and position 1 == 0 then
+                Just (Bitwise.and (Word8.toInt byte) 15)
+
+            else
+                Just (Bitwise.shiftRightZfBy 4 (Word8.toInt byte))
+
+        Nothing ->
+            Nothing
+
+
+emptyNode : (() -> Int) -> Node v
+emptyNode n =
+    Node Nothing (SparseArray.empty n)
+
+
+isEmptyNode : Node v -> Bool
+isEmptyNode (Node leaf children) =
+    case leaf of
+        Nothing ->
+            SparseArray.isEmpty children
+
+        Just _ ->
+            False
+
+
+getNode : Bytes -> Int -> Node v -> Maybe v
+getNode key position (Node leaf children) =
+    case nybble position key of
+        Just first ->
+            SparseArray.get first children
+                |> Maybe.andThen (getNode key (position + 1))
+
+        Nothing ->
+            leaf
+
+
+updateNode : Bytes -> Int -> (Maybe v -> Maybe v) -> Node v -> Node v
+updateNode key position f (Node leaf children) =
+    case nybble position key of
+        Just first ->
+            let
+                n =
+                    SparseArray.size children
+            in
+            Node leaf
+                (SparseArray.update first
+                    (\found ->
+                        let
+                            child =
+                                case found of
+                                    Just old ->
+                                        updateNode key (position + 1) f old
+
+                                    Nothing ->
+                                        case f Nothing of
+                                            Just new ->
+                                                updateNode key (position + 1) (\_ -> Just new) (emptyNode n)
+
+                                            Nothing ->
+                                                emptyNode n
+                        in
+                        if isEmptyNode child then
+                            Nothing
+
+                        else
+                            Just child
+                    )
+                    children
+                )
+
+        Nothing ->
+            Node (f leaf) children
+
+
+countWords : Vector Bytes -> Vector Bytes -> Vector Int
+countWords tokens queries =
+    let
+        counts =
+            Vector.foldl
+                (\token trie -> updateNode token 0 (\count -> Just (Maybe.withDefault 0 count + 1)) trie)
+                (emptyNode (\_ -> 16))
+                tokens
+    in
+    Vector.map (\query -> Maybe.withDefault 0 (getNode query 0 counts)) queries
+
+
+{-| The lines up to the first empty one, and the lines after it.
+-}
+block : List String -> List String -> ( List String, List String )
+block lines taken =
+    case lines of
+        line :: rest ->
+            if line == "" then
+                ( List.reverse taken, rest )
+
+            else
+                block rest (line :: taken)
+
+        [] ->
+            ( List.reverse taken, [] )
+
+
+bytesOf : List String -> Vector Bytes
+bytesOf lines =
+    Vector.fromList (List.map ByteText.fromString lines)
+
+
+render : Vector Int -> String
+render counts =
+    String.concat (List.map (\n -> String.fromInt n ++ "\n") (Vector.toList counts))
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                ( wordLines, rest ) =
+                    block input []
+
+                tokens =
+                    bytesOf wordLines
+
+                queries =
+                    bytesOf (ByteText.lines rest)
+            in
+            ( \_ -> countWords tokens queries, render )
+        )

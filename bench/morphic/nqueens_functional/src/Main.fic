@@ -1,0 +1,87 @@
+module Main exposing (main)
+
+{-| Morphic bench_nqueens.mor, `nqueens-functional`: all partial solutions as vectors of vectors. Input: repetitions,
+the benchmark's name, the number of queens. `Vector` has no `pop`: it is `get` and `slice` here, which shortens a
+vector that is not shared in place and copies a shared one, as Morphic's `pop` does.
+-}
+
+import Cli
+import Kernel
+import Vector exposing (Vector)
+
+
+pop : Vector a -> Maybe ( Vector a, a )
+pop v =
+    let
+        n =
+            Vector.length v
+    in
+    case Vector.get (n - 1) v of
+        Just last ->
+            Just ( Vector.slice 0 (n - 1) v, last )
+
+        Nothing ->
+            Nothing
+
+
+safe : Int -> Int -> Vector Int -> Bool
+safe queen diag xs =
+    case pop xs of
+        Nothing ->
+            True
+
+        Just ( qs, q ) ->
+            queen /= q && queen /= (q + diag) && queen /= (q - diag) && safe queen (diag + 1) qs
+
+
+appendSafe : Int -> Vector Int -> Vector (Vector Int) -> Vector (Vector Int)
+appendSafe queen xs xss =
+    if queen <= 0 then
+        xss
+
+    else if safe queen 1 xs then
+        appendSafe (queen - 1) xs (Vector.push (Vector.push queen xs) xss)
+
+    else
+        appendSafe (queen - 1) xs xss
+
+
+extend : Int -> Vector (Vector Int) -> Vector (Vector Int) -> Vector (Vector Int)
+extend queen acc xss =
+    case pop xss of
+        Nothing ->
+            acc
+
+        Just ( rest, xs ) ->
+            extend queen (appendSafe queen xs acc) rest
+
+
+findSolutions : Int -> Int -> Vector (Vector Int)
+findSolutions n queen =
+    if queen == 0 then
+        Vector.singleton Vector.empty
+
+    else
+        extend n Vector.empty (findSolutions n (queen - 1))
+
+
+nqueens : Int -> Int
+nqueens n =
+    Vector.length (findSolutions n n)
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                n =
+                    case input of
+                        _ :: text :: _ ->
+                            Kernel.int text
+
+                        _ ->
+                            0
+            in
+            ( \_ -> nqueens n, \count -> String.fromInt count ++ "\n" )
+        )

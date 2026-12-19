@@ -22,16 +22,23 @@ CASES = {
     "deriv": (10, "8\n", True, True, "8"),
     "rbtree": (10, "rbtree\n420000", True, True, "420000"),
     "rbtree_ck": (10, "rbtree-ck\n420000", True, True, "420000"),
-    "nqueens_functional": (5, "nqueens-functional\n13\n", False, True, "13"),
+    "nqueens_functional": (5, "nqueens-functional\n13\n", True, True, "13"),
     "nqueens_iterative": (5, "nqueens-iterative\n13\n", True, False, None),
     "primes_sieve": (100, "10000\n", True, False, None),
     "text_stats": (30, None, True, False, None),
     "calc": (200, None, True, False, None),
     "parse_json": (10, None, True, False, None),
+    "words_trie": (10, None, True, False, None),
+    "unify": (1, None, True, False, None),
+    "lisp": (30, None, True, False, None),
 }
-UPSTREAM_EXPECTED = {"primes_sieve": "primes_10000.txt", "calc": "calc_values.txt"}
-# these read stdin up to an empty line: the file and one more newline
-INPUT_FILES = {"text_stats": "shakespeare.txt", "calc": "calc_exprs.txt", "parse_json": "citm_catalog.json"}
+UPSTREAM_EXPECTED = {"primes_sieve": "primes_10000.txt", "calc": "calc_values.txt", "words_trie": "udhr_query_counts.txt",
+                     "unify": "unify_solutions.txt"}
+# the input files of a case: each but the first two is followed by one more newline, which ends its block
+INPUT_FILES = {"text_stats": ["shakespeare.txt"], "calc": ["calc_exprs.txt"], "parse_json": ["citm_catalog.json"],
+               "words_trie": ["udhr.txt", "udhr_queries.txt"], "unify": ["unify_problems.txt"],
+               "lisp": ["lisp-interpreter.lisp"]}
+AS_IS = {"text_stats", "lisp"}
 MORPHIC_MODES = ["default", "perceus"]
 
 
@@ -56,10 +63,10 @@ def main():
     for name in (a.only.split(",") if a.only else CASES):
         reps, extra, has_ficus, has_koka, size = CASES[name]
         if extra is None:
-            with open(os.path.join(samples, "sample-input", INPUT_FILES[name]), "rb") as f:
-                extra = f.read()
-            if name != "text_stats":
-                extra += b"\n"
+            extra = b""
+            for part in INPUT_FILES[name]:
+                with open(os.path.join(samples, "sample-input", part), "rb") as f:
+                    extra += f.read() + (b"" if name in AS_IS else b"\n")
         else:
             extra = extra.encode()
         stdin_path = os.path.join(out, name + ".stdin")

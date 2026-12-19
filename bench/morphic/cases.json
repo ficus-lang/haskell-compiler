@@ -15,6 +15,7 @@
  {"name": "morphic-rbtree_ck-bi", "cmd": ["{ref}/morphic-build/bin/rbtree_ck-default"], "stdin": "{dir}/rbtree_ck.stdin", "expect_file": "{dir}/rbtree_ck.expected", "metric": "kernel"},
  {"name": "morphic-rbtree_ck-perceus", "cmd": ["{ref}/morphic-build/bin/rbtree_ck-perceus"], "stdin": "{dir}/rbtree_ck.stdin", "expect_file": "{dir}/rbtree_ck.expected", "metric": "kernel"},
  {"name": "morphic-rbtree_ck-koka", "cmd": ["{dir}/rbtree_ck-koka", "10", "420000"], "expect_file": "{dir}/rbtree_ck.expected", "metric": "kernel"},
+ {"name": "morphic-nqueens_functional-ficus", "cmd": ["{dir}/nqueens_functional-ficus"], "stdin": "{dir}/nqueens_functional.stdin", "expect_file": "{dir}/nqueens_functional.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_functional-bi", "cmd": ["{ref}/morphic-build/bin/nqueens_functional-default"], "stdin": "{dir}/nqueens_functional.stdin", "expect_file": "{dir}/nqueens_functional.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_functional-perceus", "cmd": ["{ref}/morphic-build/bin/nqueens_functional-perceus"], "stdin": "{dir}/nqueens_functional.stdin", "expect_file": "{dir}/nqueens_functional.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_functional-koka", "cmd": ["{dir}/nqueens_functional-koka", "5", "13"], "expect_file": "{dir}/nqueens_functional.expected", "metric": "kernel"},
@@ -32,5 +33,14 @@
  {"name": "morphic-calc-perceus", "cmd": ["{ref}/morphic-build/bin/calc-perceus"], "stdin": "{dir}/calc.stdin", "expect_file": "{dir}/calc.expected", "metric": "kernel"},
  {"name": "morphic-parse_json-ficus", "cmd": ["{dir}/parse_json-ficus"], "stdin": "{dir}/parse_json.stdin", "expect_file": "{dir}/parse_json.expected", "metric": "kernel"},
  {"name": "morphic-parse_json-bi", "cmd": ["{ref}/morphic-build/bin/parse_json-default"], "stdin": "{dir}/parse_json.stdin", "expect_file": "{dir}/parse_json.expected", "metric": "kernel"},
- {"name": "morphic-parse_json-perceus", "cmd": ["{ref}/morphic-build/bin/parse_json-perceus"], "stdin": "{dir}/parse_json.stdin", "expect_file": "{dir}/parse_json.expected", "metric": "kernel"}
+ {"name": "morphic-parse_json-perceus", "cmd": ["{ref}/morphic-build/bin/parse_json-perceus"], "stdin": "{dir}/parse_json.stdin", "expect_file": "{dir}/parse_json.expected", "metric": "kernel"},
+ {"name": "morphic-words_trie-ficus", "cmd": ["{dir}/words_trie-ficus"], "stdin": "{dir}/words_trie.stdin", "expect_file": "{dir}/words_trie.expected", "metric": "kernel"},
+ {"name": "morphic-words_trie-bi", "cmd": ["{ref}/morphic-build/bin/words_trie-default"], "stdin": "{dir}/words_trie.stdin", "expect_file": "{dir}/words_trie.expected", "metric": "kernel"},
+ {"name": "morphic-words_trie-perceus", "cmd": ["{ref}/morphic-build/bin/words_trie-perceus"], "stdin": "{dir}/words_trie.stdin", "expect_file": "{dir}/words_trie.expected", "metric": "kernel"},
+ {"name": "morphic-unify-ficus", "cmd": ["{dir}/unify-ficus"], "stdin": "{dir}/unify.stdin", "expect_file": "{dir}/unify.expected", "metric": "kernel"},
+ {"name": "morphic-unify-bi", "cmd": ["{ref}/morphic-build/bin/unify-default"], "stdin": "{dir}/unify.stdin", "expect_file": "{dir}/unify.expected", "metric": "kernel"},
+ {"name": "morphic-unify-perceus", "cmd": ["{ref}/morphic-build/bin/unify-perceus"], "stdin": "{dir}/unify.stdin", "expect_file": "{dir}/unify.expected", "metric": "kernel"},
+ {"name": "morphic-lisp-ficus", "cmd": ["{dir}/lisp-ficus"], "stdin": "{dir}/lisp.stdin", "expect_file": "{dir}/lisp.expected", "metric": "kernel"},
+ {"name": "morphic-lisp-bi", "cmd": ["{ref}/morphic-build/bin/lisp-default"], "stdin": "{dir}/lisp.stdin", "expect_file": "{dir}/lisp.expected", "metric": "kernel"},
+ {"name": "morphic-lisp-perceus", "cmd": ["{ref}/morphic-build/bin/lisp-perceus"], "stdin": "{dir}/lisp.stdin", "expect_file": "{dir}/lisp.expected", "metric": "kernel"}
 ]

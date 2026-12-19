@@ -1,0 +1,362 @@
+module Main exposing (main)
+
+{-| Morphic bench_unify.mor: syntactic unification over a term store in a vector, in a state monad. Input:
+repetitions, then one problem a line. The timed kernel solves all problems; they are parsed before. Morphic's lazy
+iterators are walked by index.
+-}
+
+import ByteText exposing (Bytes)
+import Cli
+import Kernel
+import Parse exposing (Parse)
+import State exposing (State)
+import Vector exposing (Vector)
+import Word8
+
+
+type VarId
+    = VarId Int
+
+
+type HeadId
+    = HeadId Int
+
+
+type Term
+    = Unknown
+    | Equal VarId
+    | Term HeadId (Vector VarId)
+    | Recursing
+
+
+type Terms
+    = Terms (Vector Term)
+
+
+type Expr
+    = EVar VarId
+    | EHead HeadId (Vector Expr)
+
+
+type Problem
+    = Problem Int VarId (Vector ( VarId, Expr ))
+
+
+varEq : VarId -> VarId -> Bool
+varEq (VarId a) (VarId b) =
+    a == b
+
+
+termAt : Int -> Vector Term -> Term
+termAt i terms =
+    case Vector.get i terms of
+        Just term ->
+            term
+
+        -- cannot happen: a wrong answer would fail the output check
+        Nothing ->
+            Recursing
+
+
+getTerm : VarId -> State Terms Term
+getTerm (VarId id) =
+    State.andThen State.get (\(Terms ts) -> State.pure (termAt id ts))
+
+
+setTerm : VarId -> Term -> State Terms ()
+setTerm (VarId id) new =
+    State.modify (\(Terms ts) -> Terms (Vector.set id new ts))
+
+
+follow : VarId -> State Terms VarId
+follow var =
+    State.andThen (getTerm var)
+        (\term ->
+            case term of
+                Equal v1 ->
+                    State.andThen (follow v1)
+                        (\v2 ->
+                            if varEq v1 v2 then
+                                State.pure v2
+
+                            else
+                                State.andThen (setTerm var (Equal v2)) (\() -> State.pure v2)
+                        )
+
+                _ ->
+                    State.pure var
+        )
+
+
+unifyArgs : Int -> Vector VarId -> Vector VarId -> State Terms Bool
+unifyArgs i left right =
+    case ( Vector.get i left, Vector.get i right ) of
+        ( Just a, Just b ) ->
+            State.andThen (unify a b)
+                (\ok ->
+                    if ok then
+                        unifyArgs (i + 1) left right
+
+                    else
+                        State.pure False
+                )
+
+        _ ->
+            State.pure True
+
+
+unify : VarId -> VarId -> State Terms Bool
+unify v1 v2 =
+    State.andThen (follow v1)
+        (\a ->
+            State.andThen (follow v2)
+                (\b ->
+                    if varEq a b then
+                        State.pure True
+
+                    else
+                        State.andThen (getTerm a)
+                            (\t1 -> State.andThen (getTerm b) (\t2 -> unifyTerms a b t1 t2))
+                )
+        )
+
+
+unifyTerms : VarId -> VarId -> Term -> Term -> State Terms Bool
+unifyTerms a b t1 t2 =
+    case ( t1, t2 ) of
+        -- `follow` never returns a pointer to an `Equal` (Morphic panics)
+        ( Equal _, _ ) ->
+            State.pure False
+
+        ( _, Equal _ ) ->
+            State.pure False
+
+        ( Unknown, _ ) ->
+            State.andThen (setTerm a (Equal b)) (\() -> State.pure True)
+
+        ( _, Unknown ) ->
+            State.andThen (setTerm b (Equal a)) (\() -> State.pure True)
+
+        ( Term h1 args1, Term h2 args2 ) ->
+            State.andThen (setTerm a Recursing)
+                (\() ->
+                    State.andThen (setTerm b Recursing)
+                        (\() -> unifyHeads a b h1 args1 h2 args2)
+                )
+
+        -- the occurs check
+        ( Recursing, _ ) ->
+            State.pure False
+
+        ( _, Recursing ) ->
+            State.pure False
+
+
+unifyHeads : VarId -> VarId -> HeadId -> Vector VarId -> HeadId -> Vector VarId -> State Terms Bool
+unifyHeads a b (HeadId h1) args1 (HeadId h2) args2 =
+    if not (h1 == h2 && Vector.length args1 == Vector.length args2) then
+        State.pure False
+
+    else
+        State.andThen (unifyArgs 0 args1 args2)
+            (\ok ->
+                if ok then
+                    State.andThen (setTerm a (Equal b))
+                        (\() -> State.andThen (setTerm b (Term (HeadId h2) args2)) (\() -> State.pure True))
+
+                else
+                    State.pure False
+            )
+
+
+newTerm : Term -> State Terms VarId
+newTerm term =
+    State.modifyReturn (\(Terms ts) -> ( Terms (Vector.push term ts), VarId (Vector.length ts) ))
+
+
+getExpr : VarId -> State Terms Expr
+getExpr var =
+    State.andThen (follow var)
+        (\v ->
+            State.andThen (getTerm v)
+                (\term ->
+                    case term of
+                        Term h args ->
+                            State.andThen (getExprs 0 args Vector.empty) (\exprs -> State.pure (EHead h exprs))
+
+                        -- `Unknown`; Morphic panics on the two other constructors
+                        _ ->
+                            State.pure (EVar v)
+                )
+        )
+
+
+getExprs : Int -> Vector VarId -> Vector Expr -> State Terms (Vector Expr)
+getExprs i args acc =
+    case Vector.get i args of
+        Just arg ->
+            State.andThen (getExpr arg) (\expr -> getExprs (i + 1) args (Vector.push expr acc))
+
+        Nothing ->
+            State.pure acc
+
+
+mkExpr : Expr -> State Terms VarId
+mkExpr expr =
+    case expr of
+        EVar v ->
+            State.pure v
+
+        EHead h args ->
+            State.andThen (mkExprs 0 args Vector.empty) (\vars -> newTerm (Term h vars))
+
+
+mkExprs : Int -> Vector Expr -> Vector VarId -> State Terms (Vector VarId)
+mkExprs i args acc =
+    case Vector.get i args of
+        Just arg ->
+            State.andThen (mkExpr arg) (\var -> mkExprs (i + 1) args (Vector.push var acc))
+
+        Nothing ->
+            State.pure acc
+
+
+constraintsFrom : Int -> Vector ( VarId, Expr ) -> State Terms Bool
+constraintsFrom i constraints =
+    case Vector.get i constraints of
+        Just ( var, expr ) ->
+            State.andThen (State.andThen (mkExpr expr) (\var2 -> unify var var2))
+                (\ok ->
+                    if ok then
+                        constraintsFrom (i + 1) constraints
+
+                    else
+                        State.pure False
+                )
+
+        Nothing ->
+            State.pure True
+
+
+solve : Problem -> Maybe Expr
+solve (Problem numVars root constraints) =
+    let
+        go =
+            State.andThen (constraintsFrom 0 constraints)
+                (\ok ->
+                    if ok then
+                        State.andThen (getExpr root) (\expr -> State.pure (Just expr))
+
+                    else
+                        State.pure Nothing
+                )
+
+        ( _, result ) =
+            State.run go (Terms (Vector.repeat numVars Unknown))
+    in
+    result
+
+
+parseInt : Parse Int
+parseInt =
+    Parse.many1Fold (Parse.map (Parse.byteRange 48 57) (\x -> Word8.toInt x - 48)) 0 (\x y -> x * 10 + y)
+
+
+parseVar : Parse VarId
+parseVar =
+    Parse.skipPre (Parse.byteEq 63) (Parse.map parseInt VarId)
+
+
+parseHead : Parse HeadId
+parseHead =
+    Parse.skipPre (Parse.byteEq 33) (Parse.map parseInt HeadId)
+
+
+parseExpr : () -> Parse Expr
+parseExpr () =
+    Parse.lazy
+        (\() ->
+            Parse.or (Parse.map parseVar EVar)
+                (Parse.andThen parseHead
+                    (\head ->
+                        Parse.between (Parse.byteEq 40)
+                            (Parse.byteEq 41)
+                            (Parse.andThen (Parse.many0 (parseExpr ())) (\args -> Parse.pure (EHead head args)))
+                    )
+                )
+        )
+
+
+parseCommand : Parse ( VarId, Expr )
+parseCommand =
+    Parse.andThen parseVar
+        (\var ->
+            Parse.skipPre (Parse.byteEq 126)
+                (Parse.andThen (parseExpr ()) (\expr -> Parse.pure ( var, expr )))
+        )
+
+
+parseProblem : Parse Problem
+parseProblem =
+    Parse.andThen parseInt
+        (\numVars ->
+            Parse.skipPre (Parse.byteEq 59)
+                (Parse.andThen parseVar
+                    (\root ->
+                        Parse.skipPre (Parse.byteEq 59)
+                            (Parse.andThen (Parse.sep0 parseCommand (Parse.byteEq 44))
+                                (\constraints -> Parse.pure (Problem numVars root constraints))
+                            )
+                    )
+                )
+        )
+
+
+readProblem : String -> Problem
+readProblem line =
+    case Parse.parseAll (ByteText.fromString line) parseProblem of
+        Just problem ->
+            problem
+
+        -- Morphic panics; this problem would fail the output check
+        Nothing ->
+            Problem 0 (VarId 0) Vector.empty
+
+
+showExpr : Expr -> List String -> List String
+showExpr expr acc =
+    case expr of
+        EVar (VarId id) ->
+            String.fromInt id :: "?" :: acc
+
+        EHead (HeadId id) args ->
+            ")" :: Vector.foldl showExpr ("(" :: String.fromInt id :: "!" :: acc) args
+
+
+render : Vector (Maybe Expr) -> String
+render results =
+    Vector.foldl
+        (\result acc ->
+            case result of
+                Just expr ->
+                    "\n" :: showExpr expr acc
+
+                Nothing ->
+                    "unsat\n" :: acc
+        )
+        []
+        results
+        |> List.reverse
+        |> String.concat
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                problems =
+                    Vector.fromList (List.map readProblem (ByteText.lines input))
+            in
+            ( \_ -> Vector.map solve problems, render )
+        )

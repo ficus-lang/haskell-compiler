@@ -1,0 +1,152 @@
+module HashMap exposing (HashMap, empty, get, insert)
+
+{-| Morphic `samples/lib/hashmap.mor` (MIT), what the interpreter uses of it: buckets of pairs in a vector, the bucket
+changed in place when the map is not shared. The keys are byte strings.
+-}
+
+import ByteText exposing (Bytes)
+import Vector exposing (Vector)
+import Word8
+
+
+type HashMap v
+    = HashMap Int (Bytes -> Int) (Bytes -> Bytes -> Bool) (Vector (Vector ( Bytes, v ))) Int
+
+
+stringHash : Bytes -> Int
+stringHash s =
+    Vector.foldl (\byte acc -> acc * 31 + Word8.toInt byte) 0 s
+
+
+stringEq : Bytes -> Bytes -> Bool
+stringEq a b =
+    Vector.length a == Vector.length b && equalFrom 0 a b
+
+
+equalFrom : Int -> Bytes -> Bytes -> Bool
+equalFrom i a b =
+    case ( Vector.get i a, Vector.get i b ) of
+        ( Just x, Just y ) ->
+            Word8.toInt x == Word8.toInt y && equalFrom (i + 1) a b
+
+        _ ->
+            True
+
+
+empty : HashMap v
+empty =
+    HashMap 8 stringHash stringEq (Vector.repeat 8 Vector.empty) 0
+
+
+bucketIndex : Int -> Int -> Int
+bucketIndex hash size =
+    let
+        positive =
+            if hash < 0 then
+                -hash
+
+            else
+                hash
+    in
+    positive - (positive // size) * size
+
+
+bucketAt : Int -> Vector (Vector ( Bytes, v )) -> Vector ( Bytes, v )
+bucketAt i buckets =
+    Maybe.withDefault Vector.empty (Vector.get i buckets)
+
+
+indexFrom : Int -> Bytes -> (Bytes -> Bytes -> Bool) -> Vector ( Bytes, v ) -> Maybe Int
+indexFrom i key eq entries =
+    case Vector.get i entries of
+        Just ( k, _ ) ->
+            if eq k key then
+                Just i
+
+            else
+                indexFrom (i + 1) key eq entries
+
+        Nothing ->
+            Nothing
+
+
+findFrom : Int -> Bytes -> (Bytes -> Bytes -> Bool) -> Vector ( Bytes, v ) -> Maybe v
+findFrom i key eq entries =
+    case Vector.get i entries of
+        Just ( k, v ) ->
+            if eq k key then
+                Just v
+
+            else
+                findFrom (i + 1) key eq entries
+
+        Nothing ->
+            Nothing
+
+
+get : Bytes -> HashMap v -> Maybe v
+get key (HashMap size hash eq buckets _) =
+    case Vector.get (bucketIndex (hash key) size) buckets of
+        Just bucket ->
+            findFrom 0 key eq bucket
+
+        Nothing ->
+            Nothing
+
+
+insertInternal : Bytes -> v -> HashMap v -> HashMap v
+insertInternal key value (HashMap size hash eq buckets count) =
+    let
+        i =
+            bucketIndex (hash key) size
+
+        hadKey =
+            case findFrom 0 key eq (bucketAt i buckets) of
+                Just _ ->
+                    True
+
+                Nothing ->
+                    False
+
+        -- take the bucket out, so that it is changed in place when only this map holds it
+        bucket =
+            bucketAt i buckets
+
+        holed =
+            Vector.set i Vector.empty buckets
+
+        new =
+            case indexFrom 0 key eq bucket of
+                Just at ->
+                    Vector.set at ( key, value ) bucket
+
+                Nothing ->
+                    Vector.push ( key, value ) bucket
+    in
+    HashMap size
+        hash
+        eq
+        (Vector.set i new holed)
+        (if hadKey then
+            count
+
+         else
+            count + 1
+        )
+
+
+insert : Bytes -> v -> HashMap v -> HashMap v
+insert key value map =
+    resizeIfNeeded (insertInternal key value map)
+
+
+resizeIfNeeded : HashMap v -> HashMap v
+resizeIfNeeded ((HashMap size hash eq buckets count) as map) =
+    if count > (size * 3 // 4) then
+        Vector.foldl
+            (\entries acc -> Vector.foldl (\( k, v ) m -> insertInternal k v m) acc entries)
+            (HashMap (size * 2) hash eq (Vector.repeat (size * 2) Vector.empty) 0)
+            buckets
+
+    else
+        map

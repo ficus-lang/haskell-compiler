@@ -1,14 +1,14 @@
 # Morphic paper benchmarks (MORPHIC-1)
 
-Ports of groups 1 to 3 of `bench/notes/MORPHIC.md` (cfold, deriv, rbtree, rbtree_ck, nqueens_iterative, primes_sieve,
-text_stats, calc, parse_json) to Ficus, with the paper's inputs and repetition counts, against Morphic (borrow inference and Perceus
+Ports of groups 1 to 4 of `bench/notes/MORPHIC.md` (cfold, deriv, rbtree, rbtree_ck, nqueens_iterative, primes_sieve,
+text_stats, calc, parse_json,
+nqueens_functional, words_trie, unify, lisp: all 13) to Ficus, with the paper's inputs and repetition counts, against Morphic (borrow inference and Perceus
 modes) and the Koka originals. Morphic is built by `bench/notes/rebuild/morphic-build.sh`, Koka 3.2.9 by `koka.sh`.
 
     python3 bench/morphic/build.py --dir DIR          # inputs, Ficus and Koka programs, outputs checked byte for byte
     python3 bench/harness/run.py --cases bench/morphic/cases.json --dir DIR [--dry]
 
-`build.py --golden` rewrites `*/expected.txt` from the Morphic borrow-inference output. `nqueens_functional` has only
-the Koka program (it needs `Vector.pop` or a rewrite; group 4).
+`build.py --golden` rewrites `*/expected.txt` from the Morphic borrow-inference output.
 
 ## Timing
 
@@ -23,6 +23,11 @@ report to `MORPHIC_PROFILE_PATH` (they are built with `--profile`).
 - calc, parse_json: the parser library is `common/src/Parse.fic`, `Array Byte` is `Vector Word8`. Top-level parsers are
   constants; those in a recursive group are functions of `()`. parse_json walks vectors by index in its state monad
   where Morphic walks a lazy `Iter`.
+- nqueens_functional: `pop` is `get` and `slice` in the program (in place on an unshared vector).
+- words_trie: the key of the trie is the bytes and a position where Morphic has a lazy iterator of nybbles.
+- unify, lisp: iterators and `Array` helpers are index loops; `Array Byte` is `Vector Word8`; the hash map is
+  `lisp/src/HashMap.fic`. Where Morphic panics, the port gives a wrong value that the output check would catch.
+- lisp: Morphic evaluates a debugging `match` on every result that does nothing; it is left out.
 - Input is read with `Console.readAll`, not line by line.
 - rbtree, nqueens: Koka uses `int32` (upstream), Morphic and Ficus 64-bit Int. Koka's `int` in cfold, deriv and
   rbtree_ck is arbitrary precision.
