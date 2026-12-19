@@ -12,6 +12,7 @@ $CAP timeout 300 ./node_modules/.bin/esbuild entry.js --bundle --minify --format
   --outfile=../vendor/codemirror.js
 {
   echo "vendor/codemirror.js: CodeMirror 6 bundled by editor/build_editor.sh with esbuild $(./node_modules/.bin/esbuild --version)"
+  echo "The light and dark colours (editor/themes.js) are Ficus's own, not a vendored theme."
   echo "All packages MIT licensed (see LICENSE-codemirror.txt). Exact versions:"
   node -e 'const l=require("./package-lock.json").packages;for(const[k,v]of Object.entries(l))if(k&&!k.includes("esbuild"))console.log("  "+k.replace("node_modules/","")+" "+v.version+" "+require("./"+k+"/package.json").license)'
 } > ../vendor/VERSIONS.txt

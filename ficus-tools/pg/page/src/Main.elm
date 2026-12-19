@@ -7,13 +7,16 @@ This module owns the state; the glue only carries it out. Ports:
 To the glue: {kind:"compile", main, files:{path:text}} | {kind:"share", project} | {kind:"backend", id}
 | {kind:"save", project, snapshot:{at,bytes,label}|null, drop:[at]} | {kind:"setLast", id} | {kind:"deleteProject", id}
 | {kind:"listHistory", id} | {kind:"loadSnapshot", id, at} | {kind:"dropSnapshots", id, drop:[at]} | {kind:"download", project}
-| {kind:"draft", project} (when the project or the tab in the editor changes; see "Saving").
+| {kind:"draft", project} (when the project or the tab in the editor changes; see "Saving") | {kind:"theme", choice}
+| {kind:"editHere", id}.
 
 From the glue: {kind:"progress", loaded, total} | {kind:"ready", ms, backend} | {kind:"failed", message}
 | {kind:"result", ok, ms, totalMs, report, text} | {kind:"shared", url} | {kind:"runtime", message} | {kind:"console", text}
 | {kind:"compileKey"} | {kind:"load", name, modules} (a share link pasted into the open page) | {kind:"flush"} (the page is
 being hidden: save now) | {kind:"saved", ok, error, full} | {kind:"storage", state} (state "asking", "persistent" or "best-effort") | {kind:"history", id, items}
-| {kind:"snapshot", id, at, modules} | {kind:"opened", name, modules} | {kind:"openFailed", message}.
+| {kind:"snapshot", id, at, modules} | {kind:"opened", name, modules} | {kind:"openFailed", message}
+| {kind:"lock", id, locked, project} (PG-4, js/guard.mjs: the project is edited in another tab, so this page is read-only;
+or it is this page's again, and `project` is the newest stored copy or null).
 
 PG-3, the local playground (`ficus playground`): the flag `disk` names the project that is the folder on disk (js/disk.mjs
 keeps its files in step with each save). From the glue: {kind:"diskChanged", paths} (files changed outside the page: the
@@ -30,6 +33,7 @@ changed since the last snapshot, a snapshot (History decides which of the 20 to 
 
 import Browser
 import Clock
+import Guard
 import History
 import Html exposing (Html, button, div, header, iframe, input, label, li, node, option, pre, select, span, text, ul)
 import Html.Attributes as A exposing (class, id, selected, value)
@@ -41,6 +45,7 @@ import Process
 import Project exposing (Module, Project)
 import Report
 import Task
+import Theme
 import Time
 
 
@@ -132,6 +137,8 @@ type alias Model =
     , storage : Storage
     , disk : Maybe { id : String, dir : String }
     , diskChanged : List String
+    , theme : String
+    , locked : Bool
     }
 
 
@@ -166,6 +173,8 @@ type Msg
     | DismissNotice
     | DiskReload
     | DiskKeep
+    | PickTheme String
+    | EditHere
 
 
 main : Program D.Value Model Msg
@@ -282,6 +291,8 @@ init raw =
                 }
             , disk = flags.disk
             , diskChanged = []
+            , theme = D.decodeValue (D.field "theme" D.string) raw |> Result.withDefault "system"
+            , locked = False
             }
     in
     case ( flags.shared, lastOne ) of
@@ -361,6 +372,15 @@ compile m =
 -}
 save : String -> Model -> ( Model, Cmd Msg )
 save label m =
+    if m.locked then
+        ( { m | dirty = False, snapDirty = False }, Cmd.none )
+
+    else
+        write label m
+
+
+write : String -> Model -> ( Model, Cmd Msg )
+write label m =
     let
         p0 =
             m.project
@@ -461,6 +481,7 @@ switchTo target m0 =
                         , console = []
                         , dirty = False
                         , snapDirty = False
+                        , locked = False
                     }
             )
         |> andThen
@@ -531,7 +552,7 @@ update msg m =
             ( { m | now = Time.posixToMillis t }, Cmd.none )
 
         Edited s ->
-            if s == (Project.activeModule m.project).source then
+            if m.locked || s == (Project.activeModule m.project).source then
                 ( m, Cmd.none )
 
             else
@@ -658,7 +679,7 @@ update msg m =
                     p =
                         Project.setActive path m.project
                 in
-                ( { m | project = p, docId = m.docId + 1, dirty = True }, send "draft" [ ( "project", Project.encode p ) ] )
+                ( { m | project = p, docId = m.docId + 1, dirty = not m.locked }, send "draft" [ ( "project", Project.encode p ) ] )
 
         StartAddModule ->
             ( { m | dialog = AddingModule "" Nothing }, Cmd.none )
@@ -733,6 +754,12 @@ update msg m =
 
         DiskKeep ->
             ( { m | diskChanged = [] }, send "diskKeep" [] )
+
+        PickTheme c ->
+            ( { m | theme = c }, send "theme" [ ( "choice", E.string c ) ] )
+
+        EditHere ->
+            ( m, send "editHere" [ ( "id", E.string m.project.id ) ] )
 
         FromJs v ->
             case D.decodeValue (D.field "kind" D.string) v of
@@ -931,6 +958,16 @@ fromGlue kind v m =
                 _ ->
                     ( m, Cmd.none )
 
+        "lock" ->
+            if get "id" D.string /= Ok m.project.id then
+                ( m, Cmd.none )
+
+            else if get "locked" D.bool == Ok True then
+                ( { m | locked = True, dirty = False, snapDirty = False, dialog = NoDialog, diskChanged = [] }, Cmd.none )
+
+            else
+                takeOver m.locked (get "project" Project.decoder |> Result.toMaybe) { m | locked = False }
+
         "snapshot" ->
             case ( get "id" D.string, get "at" D.int, get "modules" Project.modulesDecoder ) of
                 ( Ok pid, Ok at, Ok modules ) ->
@@ -944,6 +981,33 @@ fromGlue kind v m =
                     ( m, Cmd.none )
 
         _ ->
+            ( m, Cmd.none )
+
+
+{-| PG-4: the project is this page's: take the stored copy when another tab has written it since. After a locked time
+(`wasLocked`) the stored text wins when it differs; else only a later one does, and never over unsaved typing.
+-}
+takeOver : Bool -> Maybe Project -> Model -> ( Model, Cmd Msg )
+takeOver wasLocked stored m =
+    case stored of
+        Just p ->
+            if not m.dirty && (p.updated > m.project.updated || (wasLocked && p.modules /= m.project.modules)) then
+                compile
+                    { m
+                        | project = p
+                        , docId = m.docId + 1
+                        , history = []
+                        , historyView = Nothing
+                        , shareUrl = Nothing
+                        , dirty = False
+                        , snapDirty = False
+                    }
+                    |> andThen (\m2 -> ( m2, listHistory p.id ))
+
+            else
+                ( m, Cmd.none )
+
+        Nothing ->
             ( m, Cmd.none )
 
 
@@ -986,7 +1050,7 @@ view m =
                         )
                   )
                 ]
-            , select [ id "ext", onInput PickExt, A.title "The entry module is src/Main.elm or src/Main.fic" ]
+            , select [ id "ext", A.disabled m.locked, onInput PickExt, A.title "The entry module is src/Main.elm or src/Main.fic" ]
                 (List.map (\e -> option [ value e, selected (e == Project.mainExt m.project) ] [ text ("Main." ++ e) ]) [ "elm", "fic" ])
             , button [ id "compile", onClick CompileNow, A.disabled (not (isReady m)), A.title "Ctrl+Enter" ] [ text "Compile" ]
             , button [ id "share", onClick Share, A.title "A link that carries every module of the project" ] [ text "Share" ]
@@ -997,6 +1061,7 @@ view m =
                 Nothing ->
                     text ""
             , span [ class "spacer" ] []
+            , Theme.view m.theme PickTheme
             , label [ class "backend" ]
                 [ text "Compiler "
                 , select [ id "backend", onInput PickBackend ]
@@ -1004,6 +1069,7 @@ view m =
                 ]
             ]
         , bannerView m
+        , Guard.banner m.locked EditHere
         , diskBanner m
         , noticeView m
         , projectBar m
@@ -1016,6 +1082,7 @@ view m =
                     , A.attribute "data-path" (Project.activeModule m.project).path
                     , A.property "doc" (E.object [ ( "id", E.int m.docId ), ( "text", E.string (Project.activeModule m.project).source ) ])
                     , A.property "goto" (gotoValue m.goto)
+                    , A.property "locked" (E.bool m.locked)
                     , on "edit" (D.map Edited (D.at [ "detail", "text" ] D.string))
                     , on "compile" (D.succeed CompileNow)
                     ]
@@ -1097,8 +1164,8 @@ projectBar m =
                 (newestFirst (m.project :: m.others))
             )
          , button [ id "new-project", onClick NewProject ] [ text "New" ]
-         , button [ id "rename-project", onClick StartRename ] [ text "Rename" ]
-         , button [ id "delete-project", onClick AskDeleteProject ] [ text "Delete" ]
+         , button [ id "rename-project", A.disabled m.locked, onClick StartRename ] [ text "Rename" ]
+         , button [ id "delete-project", A.disabled m.locked, onClick AskDeleteProject ] [ text "Delete" ]
          , button [ id "history", onClick ToggleHistory, A.classList [ ( "on", m.historyView /= Nothing ) ] ] [ text "History" ]
          , button [ id "download", onClick Download, A.title "The project as a .zip (elm.json and src/)" ] [ text "Download" ]
          , label [ class "open", A.title "A project .zip, or .elm and .fic files, as a new project" ]
@@ -1182,12 +1249,12 @@ tabsView m =
                                 []
 
                             else
-                                [ button [ class "tab-x", A.attribute "data-path" md.path, A.title ("Delete " ++ md.path), onClick (AskDeleteModule md.path) ] [ text "×" ] ]
+                                [ button [ class "tab-x", A.disabled m.locked, A.attribute "data-path" md.path, A.title ("Delete " ++ md.path), onClick (AskDeleteModule md.path) ] [ text "×" ] ]
                            )
                     )
             )
             m.project.modules
-            ++ [ button [ id "add-module", class "tab-add", onClick StartAddModule, A.title "Add a module (.elm or .fic)" ] [ text "+" ] ]
+            ++ [ button [ id "add-module", class "tab-add", A.disabled m.locked, onClick StartAddModule, A.title "Add a module (.elm or .fic)" ] [ text "+" ] ]
         )
 
 
@@ -1224,7 +1291,7 @@ historyView m =
                         div [ class "snap-preview" ]
                             (div [ class "snap-preview-head" ]
                                 [ text ("Snapshot from " ++ Clock.dateTime m.tz m.now snap.at ++ " ")
-                                , button [ id "snap-restore", onClick RestoreSnapshot ] [ text "Restore this snapshot" ]
+                                , button [ id "snap-restore", A.disabled m.locked, onClick RestoreSnapshot ] [ text "Restore this snapshot" ]
                                 ]
                                 :: List.concatMap (\md -> [ div [ class "snap-file" ] [ text md.path ], pre [] [ text md.source ] ]) snap.modules
                             )

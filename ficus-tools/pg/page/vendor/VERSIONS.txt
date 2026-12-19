@@ -1,4 +1,5 @@
 vendor/codemirror.js: CodeMirror 6 bundled by editor/build_editor.sh with esbuild 0.28.2
+The light and dark colours (editor/themes.js) are Ficus's own, not a vendored theme.
 All packages MIT licensed (see LICENSE-codemirror.txt). Exact versions:
   @codemirror/commands 6.11.2 MIT
   @codemirror/language 6.13.1 MIT

@@ -4,6 +4,7 @@
 // The Elm page decides what is saved and when; see the port messages in src/Main.elm.
 // PG-3: served by `ficus playground` (manifest.json has local: true), the compiler is that server and the project named
 // disk:DIR is the folder on disk (disk.mjs), kept in step at every save; IndexedDB stays on as a second copy.
+// PG-4: a project is edited in one tab at a time (guard.mjs); the others show it read-only and write nothing of it.
 // window.pg holds what the browser test reads (ficus-tools/pg/page/test/pg_page_test.mjs): times, the frame's text, results.
 import { BACKENDS, makeBackend } from "./backend.mjs";
 import { encodeProject, decode } from "./share.mjs";
@@ -11,6 +12,7 @@ import { run } from "./run.mjs";
 import { openStore } from "./store.mjs";
 import { projectZip, zipName, download, openFiles } from "./files.mjs";
 import { Disk } from "./disk.mjs";
+import { Guard } from "./guard.mjs";
 
 const t0 = performance.now();
 const q = new URLSearchParams(location.search);
@@ -33,6 +35,9 @@ if (local) {
     (error) => app && send({ kind: "saved", ok: false, error: "disk: " + error }));
   diskProject = await disk.load();
 }
+
+// PG-4: the two-tab guard. locked and yieldProject are below (they need the page).
+const guard = new Guard({ onLocked: (id) => locked(id), onYield: (id) => yieldProject(id) });
 
 // the store: what was saved, or why nothing can be
 let store = null, stored = null;
@@ -57,7 +62,7 @@ if (draft && draft.project && local && draft.project.id === diskId) {
   try { localStorage.removeItem(DRAFT); } catch (e) {}
   draft = null;
 }
-if (draft && draft.project && store) {
+if (draft && draft.project && store && (await guard.mayWrite(draft.project.id))) {   // else: left for the tab that holds it
   const ps = stored ? stored.projects : [], i = ps.findIndex((p) => p.id === draft.project.id);
   draftUsed = false;
   if (i < 0 || ps[i].updated < draft.project.updated) {
@@ -89,7 +94,7 @@ const backends = local ? [{ id: "local", title: "this computer" }] : BACKENDS;
 var app = null;
 app = Elm.Main.init({
   node: document.getElementById("page"),
-  flags: { examples, backends, now: Date.now(), tz: -new Date().getTimezoneOffset(), storage, stored, shared,
+  flags: { examples, backends, now: Date.now(), tz: -new Date().getTimezoneOffset(), storage, stored, shared, theme: window.ficTheme.choice(),
            disk: local ? { id: diskId, dir: manifest.dir } : null },
 });
 const send = (m) => app.ports.fromJs.send(m);
@@ -139,6 +144,58 @@ async function theElmJson() {
   return elmJson;
 }
 
+const editor = () => document.querySelector("fic-editor");
+
+// the lock of the project on show is another tab's: read-only here (the editor at once, the rest through Elm)
+function locked(id) {
+  const ed = editor();
+  if (ed && ed.dataset.project === id) ed.locked = true;
+  pg.locked = true;
+  send({ kind: "lock", id, locked: true, project: null });
+}
+
+// another tab asked for the project: write the text as it is now, then guard.mjs lets the lock go
+async function yieldProject(id) {
+  const ed = editor();
+  if (!latest || latest.id !== id) return;
+  let modules = latest.modules;
+  if (ed && ed.dataset.project === id) {
+    ed.locked = true;
+    modules = modules.map((md) => (md.path === ed.dataset.path ? { ...md, source: ed.text } : md));
+  }
+  if (disk && id === diskId) await disk.sync(modules);
+  if (store && JSON.stringify(modules) !== saved.get(id)) {
+    const r = await store.save({ ...latest, modules, updated: Date.now() }, null, []);
+    if (r.ok) saved.set(id, JSON.stringify(modules));
+  }
+}
+
+async function storedProject(id) {
+  const all = store ? await store.loadAll().catch(() => null) : null;
+  return (all && all.projects.find((q) => q.id === id)) || null;
+}
+
+// "Edit here": the newest copy of the project (the folder's files for the folder's project)
+async function newest(id) {
+  const p = await storedProject(id);
+  if (!disk || id !== diskId) return p;
+  const d = await disk.load(), old = p || latest;
+  const active = d.modules.some((m) => m.path === old.active) ? old.active : d.modules[0] ? d.modules[0].path : old.active;
+  return { ...old, modules: d.modules, active };
+}
+
+// the page shows project id: claim its lock; then take the stored copy, which another tab may have written since this page
+// read it (Elm takes it only when it is newer)
+async function show(id) {
+  const ed = editor();
+  if (ed) ed.locked = false;
+  pg.locked = false;
+  if (!(await guard.claim(id)) || guard.current !== id) return;
+  if (disk && id === diskId) return;   // the folder's files: the polling finds changes
+  const p = await storedProject(id);
+  if (p && guard.current === id) send({ kind: "lock", id, locked: false, project: p });
+}
+
 const noStore = { ok: false, error: () => storage.reason || "no storage" };
 const handlers = {
   async compile(m) {
@@ -156,9 +213,20 @@ const handlers = {
     send({ kind: "shared", url });
   },
   backend(m) { start(m.id); },
+  theme(m) { window.ficTheme.set(m.choice); },
+  async editHere(m) {
+    if (!(await guard.takeover(m.id))) return;
+    const p = await newest(m.id);
+    pg.locked = false;
+    if (p) { latest = p; saved.set(p.id, JSON.stringify(p.modules)); }
+    send({ kind: "lock", id: m.id, locked: false, project: p });
+    const ed = editor();
+    if (ed) ed.locked = false;
+  },
   draft(m) { latest = m.project; if (!saved.has(m.project.id)) saved.set(m.project.id, JSON.stringify(m.project.modules)); },
   async save(m) {
     latest = m.project;
+    if (!(await guard.mayWrite(m.project.id))) return;
     if (disk && m.project.id === diskId) disk.sync(m.project.modules);
     if (!store) { send({ kind: "saved", ok: false, error: noStore.error() }); return; }
     const r = await store.save(m.project, m.snapshot, m.drop);
@@ -169,23 +237,23 @@ const handlers = {
     else pg.saveErrors.push(r.error);
     send({ kind: "saved", ...r });
   },
-  async setLast(m) { if (store) await store.setLast(m.id); },
+  async setLast(m) { const shown = show(m.id); if (store) await store.setLast(m.id); await shown; },
   async deleteProject(m) {
     if (latest && latest.id === m.id) latest = null;   // no draft brings it back
     try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); if (d && d.project.id === m.id) localStorage.removeItem(DRAFT); } catch (e) {}
-    if (store) await store.deleteProject(m.id);
+    if (store && (await guard.mayWrite(m.id))) await store.deleteProject(m.id);
   },
   async diskReload() {
     const p = await disk.load();
     send({ kind: "diskModules", modules: p.modules });
   },
-  async diskKeep() { await disk.keep(latest && latest.id === diskId ? latest.modules : diskProject.modules); },
+  async diskKeep() { if (guard.owns(diskId)) await disk.keep(latest && latest.id === diskId ? latest.modules : diskProject.modules); },
   async listHistory(m) { send({ kind: "history", id: m.id, items: store ? await store.history(m.id).catch(() => []) : [] }); },
   async loadSnapshot(m) {
     const s = store && (await store.snapshot(m.id, m.at).catch(() => null));
     if (s) send({ kind: "snapshot", id: m.id, at: s.at, modules: s.modules });
   },
-  async dropSnapshots(m) { if (store) await store.dropSnapshots(m.id, m.drop); },
+  async dropSnapshots(m) { if (store && (await guard.mayWrite(m.id))) await store.dropSnapshots(m.id, m.drop); },
   async download(m) {
     const bytes = await projectZip(m.project, await theElmJson()), name = zipName(m.project);
     pg.lastZip = { name, bytes };
@@ -223,7 +291,7 @@ const saved = new Map();   // project id -> JSON of the modules last saved
 // pagehide listener of this page), and a hidden page that stays has only saved early.
 const flush = () => {
   const ed = document.querySelector("fic-editor");
-  if (latest && ed && ed.dataset.project === latest.id) {
+  if (latest && ed && ed.dataset.project === latest.id && guard.owns(latest.id)) {
     const modules = latest.modules.map((md) => (md.path === ed.dataset.path ? { ...md, source: ed.text } : md));
     if (disk && latest.id === diskId) pg.closing = disk.closing(modules);
     else if (JSON.stringify(modules) !== saved.get(latest.id)) {
@@ -254,7 +322,8 @@ window.addEventListener("hashchange", async () => {
 
 for (const m of toElm) send(m);
 if (local) {
-  setInterval(() => disk.poll(), 2000);
-  window.addEventListener("focus", () => disk.poll());
+  const poll = () => guard.owns(diskId) && disk.poll();   // PG-4: a read-only tab has no banner for the other tab's saves
+  setInterval(poll, 2000);
+  window.addEventListener("focus", poll);
 }
 start(backends[0].id);

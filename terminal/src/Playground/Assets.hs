@@ -48,6 +48,7 @@ table =
   , ("examples/counter.elm", a13)
   , ("examples/vector.fic", a14)
   , ("examples/type-error.elm", a15)
+  , ("js/guard.mjs", a16)
   ]
 
 
@@ -67,3 +68,4 @@ a12 :: BS.ByteString; a12 = $(Literals.file ("ficus-tools" </> "pg" </> "local" 
 a13 :: BS.ByteString; a13 = $(Literals.file ("ficus-tools" </> "pg" </> "local" </> "examples" </> "counter.elm"))
 a14 :: BS.ByteString; a14 = $(Literals.file ("ficus-tools" </> "pg" </> "local" </> "examples" </> "vector.fic"))
 a15 :: BS.ByteString; a15 = $(Literals.file ("ficus-tools" </> "pg" </> "local" </> "examples" </> "type-error.elm"))
+a16 :: BS.ByteString; a16 = $(Literals.file ("ficus-tools" </> "pg" </> "local" </> "js" </> "guard.mjs"))

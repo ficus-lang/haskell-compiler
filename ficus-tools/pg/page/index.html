@@ -4,6 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ficus playground</title>
+<script>
+// PG-4: the theme, before the first paint. The choice is "system" (follows prefers-color-scheme, also later), "light" or "dark".
+(function () {
+  var KEY = "ficus-playground-theme", dark = window.matchMedia("(prefers-color-scheme: dark)"), choice = "system";
+  try { var c = localStorage.getItem(KEY); if (c === "light" || c === "dark") choice = c; } catch (e) {}
+  function apply() {
+    var theme = choice === "system" ? (dark.matches ? "dark" : "light") : choice;
+    document.documentElement.setAttribute("data-theme", theme);
+    document.dispatchEvent(new Event("fic-theme"));
+  }
+  apply();
+  dark.addEventListener("change", apply);
+  window.ficTheme = {
+    choice: function () { return choice; },
+    set: function (c) {
+      choice = c === "light" || c === "dark" ? c : "system";
+      try { if (choice === "system") localStorage.removeItem(KEY); else localStorage.setItem(KEY, choice); } catch (e) {}
+      apply();
+    }
+  };
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
