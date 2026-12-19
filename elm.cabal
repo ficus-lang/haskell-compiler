@@ -428,6 +428,7 @@ executable ficus
         Ficus.Mono.Spec.Expr
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.WorkerWindow
+        Ficus.Mono.Spec.WorkerPick
         Ficus.Mono.Spec.ElmOrder
         Ficus.Mono.Spec.Main
         Ficus.Mono.Embed
