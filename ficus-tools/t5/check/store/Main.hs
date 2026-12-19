@@ -107,7 +107,15 @@ long n =
             Store.union first p (i * 2)
       x <- Store.get first
       y <- count n 0
-      return (show (x, y))
+      -- STACK-1: Store.loop, n rounds (a loop in Ficus: the small stack of the long run holds)
+      z <- Store.loop (\(k, acc) ->
+             if k == 0
+               then return (Right acc)
+               else
+                 do  p <- Store.fresh k
+                     v <- Store.get p
+                     return (Left (k - 1, acc + v))) (n, 0)
+      return (show (x, y, z))
 
 
 count :: Int -> Int -> M Int Int
