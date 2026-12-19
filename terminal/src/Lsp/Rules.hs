@@ -22,6 +22,7 @@ module Lsp.Rules
   , symbolsOf
   , parseSymbols
   , codeActionReply
+  , rehinted
   , logMessage
   , timeoutReport
   , step
@@ -54,6 +55,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified Lsp.Hints as Hints
 import qualified Lsp.Index as Index
+import qualified Lsp.Query as Query
 import qualified Parse.Recover as Recover
 import qualified AST.Source as Src
 import qualified Ficus.ElmStrict as ElmStrict
@@ -84,8 +86,9 @@ data Extra =
   Extra
     { _options :: Options
     , _broken :: Set.Set FilePath                -- files whose last check gave no index
-    , _errors :: Map.Map [Char] [E.Value]        -- by URI: the error diagnostics last published
+    , _errors :: Map.Map [Char] [([Char], Problem)]   -- by URI: the errors last published, each with the text it is of (L5)
     , _symbols :: Map.Map [Char] E.Value         -- by URI: the symbols of the last text that parsed
+    , _typed :: Map.Map [Char] [([Char], Int)]   -- L5, by URI: the values with an annotation in the buffer's last parse (Lsp.Buffer)
     }
 
 
@@ -103,7 +106,7 @@ defaultOptions =
 
 
 checkSeconds :: State -> Int
-checkSeconds (State _ _ _ _ (Extra (Options _ seconds) _ _ _)) =
+checkSeconds (State _ _ _ _ (Extra (Options _ seconds) _ _ _ _)) =
   seconds
 
 
@@ -125,7 +128,7 @@ data Place =
 
 initial :: State
 initial =
-  State Map.empty Map.empty False Map.empty (Extra defaultOptions Set.empty Map.empty Map.empty)
+  State Map.empty Map.empty False Map.empty (Extra defaultOptions Set.empty Map.empty Map.empty Map.empty)
 
 
 
@@ -458,6 +461,7 @@ data Action
   | Forget [Char]                          -- a deleted file
   | CodeActions Id [Char] Int Int
   | WhenIdle Id
+  | Rehint [Char] [Char] [Char]            -- L5: the URI, the text before and the text of a changed buffer: parse it (Lsp.Buffer), then `rehinted`
 
 
 reply :: Id -> E.Value -> E.Value
@@ -512,13 +516,13 @@ capabilities =
 
 -- | `place`: where the document of a DidOpen is (Lsp.Server finds it)
 step :: State -> Maybe Place -> Message -> (State, [Action])
-step state@(State docs published shutdown indexes extra@(Extra _ broken errors symbols)) place message =
+step state@(State docs published shutdown indexes extra@(Extra options broken errors symbols typed)) place message =
   let
     withDocs found = State found published shutdown indexes extra
   in
   case message of
     Initialize i given ->
-      (State docs published shutdown indexes (Extra given broken errors symbols), [ Send (reply i capabilities) ])
+      (State docs published shutdown indexes (Extra given broken errors symbols typed), [ Send (reply i capabilities) ])
 
     Initialized ->
       (state, [ Send (logMessage 3 "ficus lsp: started") ])
@@ -530,7 +534,10 @@ step state@(State docs published shutdown indexes extra@(Extra _ broken errors s
       (state, [ Stop shutdown ])
 
     DidOpen uri source ->
-      let newState = withDocs (Map.insert uri (Doc place source) docs) in
+      let
+        newState =
+          State (Map.insert uri (Doc place source) docs) published shutdown indexes (Extra options broken errors symbols (Map.delete uri typed))
+      in
       (newState, check newState uri)
 
     DidSave uri saved ->
@@ -545,15 +552,18 @@ step state@(State docs published shutdown indexes extra@(Extra _ broken errors s
     DidChange uri source ->
       case Map.lookup uri docs of
         Nothing -> (state, [])
-        Just (Doc p _) -> (withDocs (Map.insert uri (Doc p source) docs), [])
+        Just (Doc p old) ->
+          -- L5: the buffer's annotations take hints away before a save
+          (withDocs (Map.insert uri (Doc p source) docs), if _missingAnnotation options && placed p then [ Rehint uri old source ] else [])
 
     DidClose uri ->
       -- the errors of a closed file stay; its hints go
       let
         hinted = not (null (hintsFor state uri))
-        clear = if hinted then [ Send (notification uri (Map.findWithDefault [] uri errors)) ] else []
+        closed = State (Map.delete uri docs) published shutdown indexes (Extra options broken errors symbols (Map.delete uri typed))
+        clear = if hinted then [ Send (notification uri (shown closed uri)) ] else []
       in
-      (withDocs (Map.delete uri docs), clear ++ [ IfGone uri ])
+      (closed, clear ++ [ IfGone uri ])
 
     Deleted uris ->
       (state, map Forget uris)
@@ -577,6 +587,13 @@ step state@(State docs published shutdown indexes extra@(Extra _ broken errors s
       (state, [])
 
 
+placed :: Maybe Place -> Bool
+placed place =
+  case place of
+    Just _ -> True
+    Nothing -> False
+
+
 -- | the files of a check: the saved or opened one, the other open ones of its project and the closed ones that have errors
 check :: State -> [Char] -> [Action]
 check (State docs published _ _ _) uri =
@@ -595,7 +612,7 @@ check (State docs published _ _ _) uri =
 
 -- | the file is gone: its diagnostics are cleared, its index dropped
 forget :: State -> [Char] -> (State, [E.Value])
-forget (State docs published shutdown indexes (Extra options broken errors symbols)) uri =
+forget (State docs published shutdown indexes (Extra options broken errors symbols typed)) uri =
   let
     path = uriToPath uri
     same other = other == uri || (path /= Nothing && uriToPath other == path)
@@ -603,7 +620,7 @@ forget (State docs published shutdown indexes (Extra options broken errors symbo
     drop_ m = maybe m (`Map.delete` m) path
   in
   ( State docs (Map.map (filter (not . same)) published) shutdown (drop_ indexes)
-      (Extra options (maybe broken (`Set.delete` broken) path) (Map.filterWithKey (\other _ -> not (same other)) errors) (Map.delete uri symbols))
+      (Extra options (maybe broken (`Set.delete` broken) path) (Map.filterWithKey (\other _ -> not (same other)) errors) (Map.delete uri symbols) typed)
   , [ notification other [] | other <- reported ]
   )
 
@@ -724,11 +741,11 @@ logMessage kind message =
 -- | the notifications after a check: `files` are the report's problems with the path of each file (canonical) and its text. Every file
 -- that had diagnostics before, and every open file of the project, gets its list again, so that a fixed one is cleared.
 publish :: State -> FilePath -> [(FilePath, [Char], [Problem])] -> (State, [E.Value])
-publish state@(State docs published shutdown indexes (Extra options broken errors symbols)) root files =
+publish state@(State docs published shutdown indexes (Extra options broken errors symbols typed)) root files =
   let
     found =
       Map.fromListWith (\new old -> old ++ new)
-        [ (uriFor state path, map (diagnostic (List.lines source)) problems) | (path, source, problems) <- files, not (null problems) ]
+        [ (uriFor state path, map ((,) source) problems) | (path, source, problems) <- files, not (null problems) ]
 
     open =
       [ uri | (uri, Doc (Just (Place _ r)) _) <- Map.toList docs, r == root ]
@@ -744,26 +761,78 @@ publish state@(State docs published shutdown indexes (Extra options broken error
 
     remaining =
       Map.union found (foldr Map.delete errors before)
+
+    newState =
+      State docs (Map.insert root (Map.keys found) published) shutdown indexes (Extra options broken remaining symbols typed)
   in
-  ( State docs (Map.insert root (Map.keys found) published) shutdown indexes (Extra options broken remaining symbols)
-  , [ notification uri (diagnostics ++ hintsFor state uri) | (uri, diagnostics) <- Map.toList all_ ]
+  ( newState
+  , [ notification uri (shown newState uri) | uri <- Map.keys all_ ]
   )
+
+
+-- | L5: what a file shows: its errors and hints, on the lines of its open buffer where those lines are the checked ones
+shown :: State -> [Char] -> [E.Value]
+shown state@(State docs _ _ _ (Extra _ _ errors _ _)) uri =
+  let
+    buffer = fmap _text (Map.lookup uri docs)
+    error_ (source, problem) = maybe (diagnostic (List.lines source) problem) id (onBuffer source buffer problem)
+  in
+  map error_ (Map.findWithDefault [] uri errors) ++ hintsFor state uri
+
+
+-- | the diagnostic of a problem on the buffer's lines, when its lines are unchanged there
+onBuffer :: [Char] -> Maybe [Char] -> Problem -> Maybe E.Value
+onBuffer source buffer (Problem title (Span sr sc er ec) message) =
+  case buffer of
+    Just current ->
+      do  first <- Query.mapLine source current (sr - 1)
+          final <- Query.mapLine source current (er - 1)
+          return (diagnostic (List.lines current) (Problem title (Span (first + 1) sc (final + 1) ec) message))
+
+    Nothing ->
+      Nothing
 
 
 -- | the hints of an open file whose last check gave an index
 hintsFor :: State -> [Char] -> [E.Value]
-hintsFor (State docs _ _ indexes (Extra (Options wanted _) broken _ _)) uri =
+hintsFor state uri =
+  [ hint (List.lines buffer) found message | (buffer, found, message) <- hintList state uri ]
+
+
+-- | the buffer, and the range and message of each hint
+hintList :: State -> [Char] -> [([Char], Index.Range, [Char])]
+hintList (State docs _ _ indexes (Extra (Options wanted _) broken _ _ typed)) uri =
   case Map.lookup uri docs of
-    Just (Doc (Just (Place path _)) _) | wanted && not (Set.member path broken) ->
+    Just (Doc (Just (Place path _)) buffer) | wanted && not (Set.member path broken) ->
       case Map.lookup path indexes of
-        Just index@(Index.Index _ source _ _ _ _) ->
-          [ hint (List.lines source) found message | (found, message) <- Hints.hints index ]
+        Just index ->
+          [ (buffer, found, message) | (_, found, message) <- Hints.hints index buffer (Map.findWithDefault [] uri typed) ]
 
         Nothing ->
           []
 
     _ ->
       []
+
+
+-- | L5: after the parse of a changed buffer (Nothing: it did not parse, the last answer stays); `old` is the text before the change.
+-- The file's diagnostics are sent again when the names of its hints changed: an annotation was typed or taken away, or a definition
+-- was edited (its hint comes back with the next check).
+rehinted :: State -> [Char] -> [Char] -> Maybe [([Char], Int)] -> (State, [E.Value])
+rehinted state@(State docs published shutdown indexes (Extra options broken errors symbols typed)) uri old parsed =
+  case (parsed, Map.lookup uri docs) of
+    (Just names, Just (Doc place _)) ->
+      let
+        before = State (Map.insert uri (Doc place old) docs) published shutdown indexes (Extra options broken errors symbols typed)
+        newState = State docs published shutdown indexes (Extra options broken errors symbols (Map.insert uri names typed))
+        name (_, _, message) = message
+      in
+      if map name (hintList before uri) == map name (hintList newState uri)
+        then (newState, [])
+        else (newState, [ notification uri (shown newState uri) ])
+
+    _ ->
+      (state, [])
 
 
 hint :: [[Char]] -> Index.Range -> [Char] -> E.Value
@@ -810,13 +879,13 @@ diagnostic sourceLines (Problem title region message) =
 
 -- | after a check of `files`: the indexes it gave; a file without one keeps its old index, which is now stale
 addResults :: State -> [FilePath] -> [Index.Index] -> State
-addResults (State docs published shutdown indexes (Extra options broken errors symbols)) files found =
+addResults (State docs published shutdown indexes (Extra options broken errors symbols typed)) files found =
   let
     indexed = Set.fromList (map Index._path found)
     failed = Set.fromList [ p | p <- files, not (Set.member p indexed) ]
   in
   State docs published shutdown (List.foldl' (\m i -> Map.insert (Index._path i) i m) indexes found)
-    (Extra options (Set.union failed (Set.difference broken indexed)) errors symbols)
+    (Extra options (Set.union failed (Set.difference broken indexed)) errors symbols typed)
 
 
 indexOf :: State -> FilePath -> Maybe Index.Index
@@ -831,7 +900,7 @@ openText (State docs _ _ _ _) uri =
 
 -- | why the index of a file is older than what the user has: `disk` is the file's text now. Nothing: it is not.
 isStale :: State -> FilePath -> [Char] -> [Char] -> Maybe [Char]
-isStale (State docs _ _ _ (Extra _ broken _ _)) path source disk =
+isStale (State docs _ _ _ (Extra _ broken _ _ _)) path source disk =
   let buffers = [ buffer | Doc (Just (Place p _)) buffer <- Map.elems docs, p == path ] in
   if disk /= source || any (/= source) buffers
     then Just "the file changed since the last successful check"
@@ -840,24 +909,26 @@ isStale (State docs _ _ _ (Extra _ broken _ _)) path source disk =
 
 -- | the symbols of a text that parsed are kept; for one that does not, the kept ones answer
 symbolsOf :: State -> Id -> [Char] -> Maybe E.Value -> (State, E.Value)
-symbolsOf state@(State docs published shutdown indexes (Extra options broken errors symbols)) ident uri parsed =
+symbolsOf state@(State docs published shutdown indexes (Extra options broken errors symbols typed)) ident uri parsed =
   case parsed of
     Just found ->
       let
         kept = if Map.member uri docs then Map.insert uri found symbols else symbols
       in
-      (State docs published shutdown indexes (Extra options broken errors kept), reply ident found)
+      (State docs published shutdown indexes (Extra options broken errors kept typed), reply ident found)
 
     Nothing ->
       (state, reply ident (Map.findWithDefault (E.array []) uri symbols))
 
 
--- | "Add type annotation", when the index is that of the text the user has
+-- | "Add type annotation" for the definitions on the lines (from 0) of the text the user has (the buffer, else the file): L5, for
+-- those that are as the last check saw them, in a file that passed it
 codeActionReply :: State -> Id -> [Char] -> FilePath -> [Char] -> Int -> Int -> E.Value
-codeActionReply state ident uri path disk first final =
+codeActionReply state@(State _ _ _ _ (Extra _ broken _ _ typed)) ident uri path disk first final =
   case indexOf state path of
-    Just index@(Index.Index _ source _ _ _ _) | isStale state path source disk == Nothing ->
-      reply ident (E.array (map (action uri) (Hints.insertions index first final)))
+    Just index | not (Set.member path broken) ->
+      let buffer = maybe disk id (openText state uri) in
+      reply ident (E.array (map (action uri) (Hints.insertions index buffer (Map.findWithDefault [] uri typed) first final)))
 
     _ ->
       reply ident (E.array [])

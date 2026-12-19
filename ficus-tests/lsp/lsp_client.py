@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """L1, L2 (docs/notes/L1.md, L2.md): a scripted client of `ficus lsp`.
 
-  lsp_client.py --elm BIN [--elm-home DIR] [--keep]      (BIN: a name in bin/ or a path)
+  lsp_client.py --elm BIN [--elm-home DIR] [--keep] [--answers OUT] [--same-as FILE]      (BIN: a name in bin/ or a path)
 
 Works on copies of projects/A (plain Elm) and projects/B (.elm and .fic, the ELMEXT-1 projects) in a new directory under TMPDIR, with a
 fresh copy of elm-home-difftest/0.19.3 as FICUS_HOME.  Diagnostics are compared with `make --report=json` of the same build, the regions
 mapped here to UTF-16 positions.  Prints ok/FAIL lines and `lsp: N checks, M failed`; exit 1 on a failure.
+
+L5: every answer the checks look at (replies, the diagnostics of each `ficus/sync`, single messages) is kept in order; --answers
+writes them as JSON (the scratch directory as <WORK>, times as N ms), --same-as compares them with such a file (one more check), so
+the Haskell and the self-hosted server can be compared.
 """
 import argparse, json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse
 
@@ -13,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 W = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))     # the workspace
 
 checks = failed = 0
+ANSWERS = []            # L5: what the checks saw, in order
 
 
 def check(name, ok, detail=""):
@@ -34,6 +39,7 @@ class Server:
         self.p = subprocess.Popen([exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, env=env, cwd=cwd)
         self.inbox = queue.Queue()
+        self.pending = []               # messages that came before the reply that request() waited for
         self.texts = queue.Queue()
         self.logs = []                  # window/logMessage texts, in order
         self.ident = 0
@@ -75,8 +81,23 @@ class Server:
 
     def request(self, method, params):
         self.ident += 1
-        self.raw(self.frame({"jsonrpc": "2.0", "id": self.ident, "method": method, "params": params}))
-        return self.receive()
+        ident = self.ident
+        self.raw(self.frame({"jsonrpc": "2.0", "id": ident, "method": method, "params": params}))
+        while True:
+            m = self.incoming(120)
+            if m is None or (m.get("id") == ident and "method" not in m):
+                ANSWERS.append({method: m})
+                return m
+            self.pending.append(m)
+
+    def incoming(self, timeout):
+        try:
+            return self.inbox.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def get(self, timeout):
+        return self.pending.pop(0) if self.pending else self.incoming(timeout)
 
     def logged(self, needle):
         return [m for m in self.logs if needle in m]
@@ -89,10 +110,9 @@ class Server:
             return None
 
     def receive(self, timeout=120):
-        try:
-            return self.inbox.get(timeout=timeout)
-        except queue.Empty:
-            return None
+        m = self.get(timeout)
+        ANSWERS.append({"receive": m})
+        return m
 
     def diagnostics(self):
         """the notifications until no check runs, {uri: list}: `ficus/sync` is answered then"""
@@ -101,10 +121,11 @@ class Server:
         self.raw(self.frame({"jsonrpc": "2.0", "id": marker, "method": "ficus/sync", "params": {}}))
         found = {}
         while True:
-            m = self.receive()
+            m = self.get(120)
             if m is None:
-                return {"?": "no answer"}
-            if m.get("id") == marker:
+                found = {"?": "no answer"}
+            if m is None or m.get("id") == marker:
+                ANSWERS.append({"diagnostics": found})
                 return found
             if m.get("method") == "textDocument/publishDiagnostics":
                 found[m["params"]["uri"]] = m["params"]["diagnostics"]
@@ -844,9 +865,40 @@ def missing(exe, env, root):
         check("hints: an action for " + d["message"].split("`")[1], found and len(found) == 1
               and found[0]["title"] == "Add type annotation", found)
         edits += found[0]["edit"]["changes"][uri(main)] if found else []
+    check("hints: each range is the whole name", all(
+        d["range"]["start"]["character"] == 0 and d["range"]["end"]["line"] == d["range"]["start"]["line"]
+        and d["range"]["end"]["character"] == len(d["message"].split("`")[1]) for d in hints), hints)
     check("hints: no action on another line", s.actions(main, 2) == [])
+    # L5: hints and actions of the buffer, before a save
+    def line_of(text, start):
+        return text.split("\n").index(start)
+
+    def inserted_at(found):
+        return found[0]["edit"]["changes"][uri(main)][0]["range"]["start"]["line"] if found and len(found) == 1 else None
+
     s.change(main, "\n" + UNANNOTATED)
-    check("hints: no action on an unsaved buffer", s.actions(main, 8) == [])
+    found = s.actions(main, 8)
+    check("hints: an action on a line that moved in the buffer", inserted_at(found) == 8, found)
+    s.change(main, UNANNOTATED.replace("    n * 2", "    n * 3"))
+    check("hints: no action for a definition that was edited", s.actions(main, 7) == [])
+    s.change(main, UNANNOTATED)
+    s.diagnostics()
+    typed = UNANNOTATED.replace("double n =", "double : Int -> Int\ndouble n =")
+    s.change(main, typed)
+    got = s.diagnostics()
+    shown = got.get(uri(main), [])
+    check("hints: the annotation in the buffer takes its hint away before a save",
+          sorted(d["message"].split("`")[1] for d in shown) == ["area", "main", "pairUp", "shout"], got)
+    shout = [d for d in shown if "`shout`" in d["message"]]
+    check("hints: the others are on their lines of the buffer", shout and shout[0]["range"]["start"]["line"] == line_of(typed, "shout who ="),
+          shout)
+    check("hints: no action for the annotated definition", s.actions(main, line_of(typed, "double n =")) == [])
+    found = s.actions(main, line_of(typed, "shout who ="))
+    check("hints: an action below the typed annotation", inserted_at(found) == line_of(typed, "shout who ="), found)
+    s.change(main, UNANNOTATED)
+    got = s.diagnostics()
+    check("hints: back when the annotation is taken away",
+          sorted(d["message"].split("`")[1] for d in got.get(uri(main), [])) == ["area", "double", "main", "pairUp", "shout"], got)
     annotated = apply_edits(UNANNOTATED, edits)
     write(main, annotated)
     s.change(main, annotated)
@@ -1094,12 +1146,36 @@ def large(exe, env, work):
     s.stop()
 
 
+def normalized(work, home):
+    """the answers as JSON text without what differs from run to run"""
+    text = json.dumps(ANSWERS, indent=1, ensure_ascii=False, sort_keys=True)
+    for path, name in ((home, "<HOME>"), (work, "<WORK>")):
+        text = text.replace(urllib.parse.quote(path), name).replace(path, name)
+    return re.sub(r"\b\d+ ms\b", "N ms", text)
+
+
+def same_as(a, work, home):
+    text = normalized(work, home)
+    if a.answers:
+        with open(a.answers, "w", encoding="utf-8") as f:
+            f.write(text)
+    if a.same_as:
+        mine, theirs = json.loads(text), json.load(open(a.same_as, encoding="utf-8"))
+        first = next((i for i, (x, y) in enumerate(zip(mine, theirs)) if x != y), None)
+        check("answers: the same as %s (%d answers)" % (os.path.basename(a.same_as), len(mine)),
+              first is None and len(mine) == len(theirs),
+              "lengths %d, %d" % (len(mine), len(theirs)) if first is None else
+              "answer %d:\n     %s\n     %s" % (first, json.dumps(mine[first])[:900], json.dumps(theirs[first])[:900]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True)
     ap.add_argument("--elm-home", help="a package home to use (default: a fresh copy of elm-home-difftest/0.19.3)")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--l2r", action="store_true", help="only the L2-R review cases (projects/R)")
+    ap.add_argument("--answers", help="L5: write the answers the checks saw to this JSON file")
+    ap.add_argument("--same-as", help="L5: compare the answers with this file of --answers (one more check)")
     a = ap.parse_args()
     exe = os.path.abspath(a.elm) if os.path.exists(a.elm) else os.path.join(W, "bin", a.elm)
 
@@ -1142,6 +1218,7 @@ def main():
         mixed(exe, env, copy("B", "B2"))
         project_errors(exe, env, copy("A", "A2"))
         killed(exe, env, copy("B", "B3"))
+        same_as(a, work, home)
     finally:
         if a.keep:
             print("kept " + work)
